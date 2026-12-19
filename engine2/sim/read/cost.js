@@ -86,6 +86,9 @@ function costX(k, body, ac, def) {
   let m;
   // T326: "As an additional cost to cast this spell, exile X cards from your graveyard" with {X} in the mana cost (Skeletal
   // Scrying): the one X (107.3a), chosen as it is cast; Game#castable caps it at the cards there, Game#payCostX exiles that many
+  // e2 (Soul Immolation): "As an additional cost to cast this spell, blight X." with no {X} in the mana cost: X chosen as it is
+  // cast, that many -1/-1 counters on a creature you control (Game#payCostX verb 'blight'; its cap: read/restriction.js x_max)
+  if (!def.cost.x && /^blight x$/i.test(body)) return { kind: 'cost_x', verb: 'blight' };
   if (def.cost.x) return k === 'exile_from_graveyard' && (m = /^exile x (creature )?cards from your graveyard$/i.exec(body)) ? { kind: 'cost_x', verb: 'exile_gy', types: m[1] ? ['creature'] : null, manaX: true } : null;
   if (k === 'sacrifice' && (m = /^sacrifice x (creatures|lands|artifacts)$/i.exec(body))) return { kind: 'cost_x', verb: 'sacrifice', types: [m[1].toLowerCase().replace(/s$/, '')] };
   if (k === 'discard' && (m = /^discard x cards( at random)?$/i.exec(body))) return { kind: 'cost_x', verb: 'discard', random: !!m[1] };
@@ -149,7 +152,12 @@ function readAdd(ac, t, def) {
   // T326 (Benevolent River Spirit): "As an additional cost to cast this spell, waterbend {N}." (Game#castable: {N} more generic, idle
   // artifacts and creatures tapped to help, each paying {1}; Game#cast taps them and it is a waterbend)
   { const wm = /^as an additional cost to cast this spell, waterbend \{(\d+)\}\.?(?: \([^)]*\))?$/i.exec(t.trim()); if (wm) return { kind: 'waterbend', n: +wm[1] }; }
+  // e2 (Crashing Wave): "… waterbend {X}.": X chosen as it is cast (the spell's X: Game#castable, helpers in its reach, tapped for {1} each)
+  { const wx = /^(?:as an additional cost to cast this spell, )?waterbend \{x\}\.?(?: \([^)]*\))?$/i.exec(t.trim()); if (wx) return { kind: 'waterbend', n: 'x' }; }
   // T326 (Ruinous Waterbending: "you may waterbend {4}": Game#payWaterbend, artifacts and creatures tapped to help; obj.addPaid; filed as a kicker)
+  // e2 (Water Whip): "As an additional cost to cast this spell, waterbend {5}.": a mandatory waterbend, paid with the spell's mana
+  // (Game#castable adds it, idle artifacts and creatures tapped for its share: Game#waterHelpers; Game#cast bends)
+  { const wb = /^(?:as an additional cost to cast this spell, )?waterbend \{(\d+)\}\.?(?: \([^)]*\))?$/i.exec(t.trim()); if (wb) return { kind: 'waterbend', n: +wb[1] }; }
   { const wb = /^(?:as an additional cost to cast this spell, )?you may waterbend \{(\d+)\}\.?(?: \([^)]*\))?$/i.exec(t.trim()); if (wb) return { kind: 'opt_kw', act: 'waterbend', n: +wb[1] }; }
   if (ac.kind === 'kicker') {
     if (/^multikicker\b/i.test(t) && !(def && def.keywords && def.keywords.has && def.keywords.has('multikicker'))) return { unread: 'multikicker cost not on the keyword: ' + t };
@@ -197,6 +205,15 @@ function readAdd(ac, t, def) {
       if (per == null) return { unread: 'optional additional cost (no cut read): ' + t };
       return { kind: 'sac_any', exileHand: true, colour: COLOUR_OF[xa[1].toLowerCase()], per, ownCut: !st };
     } }
+  // e2 (Gorex, the Tombshell): "… you may exile any number of creature cards from your graveyard. This spell costs {2} less to cast
+  // for each card exiled this way.": the same, the cards from your graveyard (rd.fromGy: Game#sacAnyCands; exiled with the spell, 607.2a)
+  { const xg = /^(?:as an additional cost to cast this spell, )?you may exile any number of (creature|artifact|instant|sorcery|land|enchantment) cards from your graveyard(?:\. this spell costs \{(\d+)\} less to cast for each card exiled this way)?\.?$/i.exec(t.replace(/\s+/g, ' ').trim());
+    if (xg) { const EX_CUT = /^\s*\{(\d+)\} less to cast for each card exiled this way\.?$/i;
+      const st = def && (def.statics || []).map(r => (r.a.effects || []).find(e => e && e.op === 'cost_reduction' && EX_CUT.test((e.n && e.n.formula) || ''))).find(Boolean);
+      const said = def && [t].concat((def.statics || []).map(r => r.a.text || '')).map(x => /this spell costs \{(\d+)\} less to cast for each card exiled this way/i.exec(x)).find(Boolean);
+      const per = xg[2] ? +xg[2] : st ? +EX_CUT.exec(st.n.formula)[1] : said ? +said[1] : null;
+      if (per == null) return { unread: 'optional additional cost (no cut read): ' + t };
+      return { kind: 'sac_any', exileHand: true, fromGy: true, ctype: xg[1].toLowerCase(), per, ownCut: !st }; } }
   // T214: "you may tap any number of untapped creatures you control" with "This spell costs {1} less to cast for each creature
   // tapped this way" (Explosive Singularity): the sac_any path (picks with the cost, Game#sacAnyCands), the picks tapped (601.2h)
   { const ta = /^(?:as an additional cost to cast this spell, )?you may tap any number of untapped (creatures|artifacts) you control\.?$/i.exec(t.trim());
@@ -735,6 +752,11 @@ function readReduction(e, a, def) {
     const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects);
     if (pz.some(x => x.rd && x.rd.costLess && !x.rd.unread)) return { scope: 'by', by: 'play_from_zone' };
   }
+  // e2 (Ethereal Valkyrie): "… exile a card from your hand face down. It becomes foretold. Its foretell cost is its mana cost reduced by
+  // {2}.": the card the exile step put face down becomes foretold, castable on a later turn for that (effects.js cost_reduction
+  // 'foretold_cut': obj.foretold, obj.foretoldCut; Game#spellCost)
+  { const fm = /^its foretell cost is its mana cost reduced by \{(\d+)\}\.?$/i.exec(trim(text));
+    if (fm && a && (a.effects || []).some(x => x && x.op === 'exile' && /\bexile a card from your hand face down\. it becomes foretold\b/i.test(String(x.text || '')))) return { scope: 'by', by: 'foretold_cut', n: +fm[1] }; }
   // T326: "That spell has undaunted." beside the play_from_zone permission of the same ability that reads it (Durnan: rd.undaunted)
   if (/^that spell has undaunted\.?$/i.test(trim(text))) {
     const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects);
@@ -743,6 +765,9 @@ function readReduction(e, a, def) {
   // T326 batch 13 (Saheeli, Filigree Master −4): "You get an emblem with "Artifact spells you cast cost {1} less to cast."": the
   // emblem's static (Game#addEmblem statics), read as one
   if ((a.kind === 'activated' || a.kind === 'loyalty') && text && /you get an emblem with "/i.test(at) && lc(at).includes(lc(trim(text)).replace(/\.$/, ''))) { const r = readReduction(e, { kind: 'static', text, effects: [e] }, def); if (r && !r.unread) return r; }
+  // e2 (Heirloom Epic): "For each mana in this ability's activation cost, you may tap an untapped creature you control rather than pay
+  // that mana.": read/activated.js rd.convokeAct (Game#planActivation taps creatures for the generic part)
+  if (a.kind === 'activated' && /^for each mana in this ability'?s activation cost, you may tap an untapped creature you control rather than pay that mana\.?$/i.test(text.trim())) return { scope: 'ability', by: 'activated' };
   // T326 (Uvilda): "It costs {N} less to cast this way." inside a granted "When the last … counter is removed …" (read/grant_ability.js exile_tick_cast)
   if (/^it costs \{\d+\} less to cast this way\.?$/i.test(trim(text)) && (a.effects || []).some(x => x && x.op === 'grant_ability' && (x.sub || []).includes(e) && require('./grant_ability').TICK_CAST.test(lc(x.text).replace(/^"|"$/g, '').trim()))) return { scope: 'by', by: 'grant_ability' };
   if (a.kind === 'activated' || a.kind === 'mana') return /this ability costs/i.test(both) || !text ? { scope: 'ability', by: 'activated' } : { unread: 'reduction in an activated ability: ' + (text || at).slice(0, 160) };
@@ -827,7 +852,7 @@ function readReduction(e, a, def) {
     if (SAC_CUT_RE.test((e.n && e.n.formula) || '') && (def && def.additional || []).some(ac => additional(ac, def).kind === 'sac_any')) { out.sacWay = true; if (/sacrificed this turn$/i.test(e.n.formula)) out.sacTurn = true; }   // (T326: Dargo's "… and {2} less to cast for each other artifact or creature you've sacrificed this turn")
     { const rc = /^\s*(?:this spell costs )?\{(\d+)\}(?: less to cast)? for each counter removed this way\.?$/i.exec(((e.n && e.n.formula) || e.text || '').trim());   // T326 (Hierophant Bio-Titan)
       if (rc && (def && def.additional || []).some(ac => additional(ac, def).removeAny)) { out.sacWay = true; out.per = +rc[1]; } }
-    if (/^\s*\{\d+\} less to cast for each card exiled this way\.?$/i.test((e.n && e.n.formula) || '') && (def && def.additional || []).some(ac => additional(ac, def).exileHand)) out.sacWay = true;   // T187 (the March cycle)
+    if (/^\s*\{\d+\} less (?:to cast )?for each card exiled this way\.?$/i.test((e.n && e.n.formula) || '') && (def && def.additional || []).some(ac => additional(ac, def).exileHand)) out.sacWay = true;   // T187 (the March cycle)
     if (/^(?:this spell costs )?\{\d+\} less to cast for each (?:creature|artifact) tapped this way\.?$/i.test(((e.n && e.n.formula) || e.text || '').trim()) && (def && def.additional || []).some(ac => additional(ac, def).tapAny)) out.sacWay = true;   // T214 (Explosive Singularity)
     if (e.n && e.n.kind === 'count' && e.n.of && /^party\b|\bin your party\b/i.test(String(e.n.of.text || ''))) out.party = true;   // Sea Gate Colossus (filter.js partySize, 700.8)
     // "for each attacking creature" with no controller named (Ancient Stone Idol): every player's attackers (Game#spellCost)
@@ -1058,6 +1083,8 @@ function readIncrease(e, a, def) {
   { const q = a.kind === 'static' && (/^this spell costs \{(\d+)\} more to cast if it targets (an? [a-z ]+?)\.?$/i.exec(trim(at || text)) || /^this spell costs \{(\d+)\} more to cast if it targets (an? [a-z ]+?)\.?$/i.exec(trim(String(at || '').split('\n')[0]))), aim = q && aimOf(q[2], def);
     if (aim && !aim.self && !aim.host) return { scope: 'self_target_tax', aim, n: +q[1], condRead: true }; }
   if (a.kind === 'static' && SELF_MORE.test(trim(text || at)) && selfMore(def)) return { scope: 'by', by: 'self_more' };   // e2: Game#spellCost
+  // e2 (Benevolent River Spirit): the waterbend additional cost's line, also filed as a static: the additional cost's ('waterbend', Game#castable)
+  if (a.kind === 'static' && /^as an additional cost to cast this spell, waterbend \{\d+\}\.?$/i.test(trim(at || '')) && ((def && def.additional) || []).some(ac => additional(ac, def).kind === 'waterbend')) return { scope: 'by', by: 'additional' };
   // e2 (Carth the Lion): "Planeswalkers' loyalty abilities you activate cost an additional [+1] to activate." (606.4, 118.8): a
   // loyalty cost N becomes N+k (Game#loyMore; loyaltyOptions and activateLoyalty)
   { const q = a.kind === 'static' && /^planeswalkers'? loyalty abilities you activate cost an additional \[\+(\d+)\] to activate\.?$/i.exec(trim(at || text)); if (q) return { scope: 'loyalty_more', n: +q[1] }; }

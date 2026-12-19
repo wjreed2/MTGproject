@@ -171,6 +171,13 @@ function readWords(s, e, a, kind, def) {
     const pv = bs[bs.length - 2];
     if (/^if you do\b/i.test(String(e.text || '').trim()) && pv && pv.op === 'exile' && pv.zone_from === 'graveyard' && pv.n && pv.n.kind === 'fixed') { try { Object.defineProperty(pv, 'rfeAllOrNone', { value: true, enumerable: false, configurable: true }); } catch (_) {} }
     if (bs.length && bs[bs.length - 1] === e && !top.includes(e)) { const r = { form: 'whole_again', ifDo: /^if you do\b/i.test(String(e.text || '').trim()) }; Object.defineProperty(r, 'prior', { value: top, enumerable: false }); return r; } }
+  // e2 (Calamity, Galloping Inferno): "<steps>. Repeat this process once.": the steps before it in the ability, once more (the data's
+  // sub is a copy of them, words dropped: those subs are this one's); effects.js 'prior_once'
+  if (/^repeat this process once$/.test(lc(e.text).replace(/\.$/, '').trim()) && a && Array.isArray(a.effects) && a.effects.includes(e)) {
+    const top = a.effects, prior = top.slice(0, top.indexOf(e));
+    if (prior.length && (!sub.length || (sub.length === prior.length && sub.every((x, i) => x && x.op === prior[i].op)))) {
+      for (const x of sub) try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, configurable: true, writable: true }); } catch (_) {}
+      const r = { form: 'prior_once' }; Object.defineProperty(r, 'prior', { value: prior, enumerable: false }); return r; } }
   // T190 (Lim-Dûl's Vault): "As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in
   // any order, then look at the top five cards of your library." after "Look at the top five cards of your library.": a loop the
   // controller stops (effects.js 'pay_look'); its steps are run here, the data's sub is not
@@ -475,6 +482,18 @@ function readWords(s, e, a, kind, def) {
     // (the token's own words lost "for each opponent": they are this sentence's)
     if (ct && !ct.unread && ct.tapped && (ct.attacking === 'src' || ct.attacking === 'each_opp') && !ct.who) { ct.perOpp = true; ct.attacking = 'each_opp'; return { form: 'once' }; }
   }
+  // e2 (Furygale Flocking): "For each opponent, create two 3/3 … tokens with flying that attack that opponent this turn if able": the
+  // token part makes its number per opponent, each opponent's tokens attacking that player this turn if able (create_token perOpp,
+  // attackEachOpp: o.attackAt; Game#attackAtNow)
+  if ((sub.length === 1 || (sub.length === 2 && sub[1] && sub[1].op === 'restriction')) && sub0.op === 'create_token' && !sub0.condition && /^(?:then )?for each opponent, create (?:an?|one|two|three|four|\d+) [^.]*?\btokens? (?:with [^.]+? )?that attack that (?:opponent|player) this turn if able$/.test(s)) {
+    const ct = require('./create_token').read(sub0, a, def);
+    if (ct && !ct.unread && !ct.who && !ct.attacking) {
+      ct.perOpp = true; ct.attackEachOpp = true;
+      // (the data's "attack … if able" restriction beside it is these words: the tokens' attackAt)
+      if (sub[1]) { Object.defineProperty(sub[1], 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false }); Object.defineProperty(sub[1], 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'create_token', k: 'by' }, configurable: true, writable: true, enumerable: false }); }
+      return { form: 'once' };
+    }
+  }
   // "Put a +1/+1 counter on each attacking creature you control" filed as a repeat over the creatures: one effect, once
   if (sub.length === 1 && !/\bfor each\b|\btimes\b|\brepeat\b/.test(s) && /^(?:then )?put an? [+-]\d\/[+-]\d counter on each [a-z ]+$/.test(s) && SAFE.has(sub0.op)) return { form: 'once' };
   // T6: "Whenever one or more tokens your opponents control enter, for each of them, create a tapped token that's a copy of it"
@@ -524,6 +543,14 @@ function readWords(s, e, a, kind, def) {
   if ((m = /^for each creature your opponents control, create an? ([a-z]+) role token attached to that creature$/.exec(s)) && e.n && e.n.of && e.n.of.controller === 'opp' && sub0 && sub0.op === 'create_token' && sub.slice(1).every(x => x && x.op === 'attach') && sub.length <= 2) {
     for (const x of sub.slice(1)) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
     return { form: 'roles_each', kind: m[1] }; }
+  // e2 (Unexplained Absence): "For each player, exile up to one target nonland permanent that player controls. For each permanent
+  // exiled this way, its controller cloaks the top card of their library.": the controller of each permanent the exile before it
+  // removed (ctx.removedCtls) cloaks (or manifests) their top card (effects.js runList 'removed_ctl_manifest')
+  { const cm = /^for each (?:permanent|creature) exiled this way, its controller (cloaks|manifests) the top card of their library$/.exec(s);
+    const L = (a && a.effects) || [], i = L.indexOf(e);
+    if (cm && i > 0 && L[i - 1] && L[i - 1].op === 'exile' && sub.length === 1 && sub0.op === 'play_from_zone') {
+      try { Object.defineProperty(sub0, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); Object.defineProperty(sub0, 'rd', { value: { key: 'by:repeat_for_each:removed_ctl_manifest', form: 'by', by: 'repeat_for_each:removed_ctl_manifest' }, enumerable: false, configurable: true, writable: true }); } catch (_) {}   // (the 'manifest' in by: read/keyword.js manifestEffect counts it for keyword:cloak)
+      return { form: 'removed_ctl_manifest', cloak: cm[1] === 'cloaks' }; } }
   // T222: "Exile two target creatures. For each of those creatures, its controller reveals cards from the top of their library until they
   // reveal a creature card, puts that card onto the battlefield, then shuffles the rest into their library." (Divergent Transformations;
   // Chaos Mutation: "for each creature exiled this way …, then puts the rest on the bottom of their library in a random order"): for the

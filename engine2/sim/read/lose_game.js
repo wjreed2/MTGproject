@@ -31,7 +31,7 @@ function clauseOf(s) {
   return { head: (cut < 0 ? head : head.slice(cut + 2)).trim(), tail };
 }
 
-const SUBJ = /(?:^|, |\band |\bthen )(you|(?:that|the) player|target (?:opponent|player)|each player (?:this creature|~) attacked this turn|each (?:opponent|player)(?: who doesn't control an? [a-z ,]+?| with exactly (?:\d+|[a-z]+) life)?)$/;
+const SUBJ = /(?:^|, |\band |\bthen )(you|(?:that|the) player|enchanted player|target (?:opponent|player)|each player (?:this creature|~) attacked this turn|each (?:opponent|player)(?: who doesn't control an? [a-z ,]+?| with exactly (?:\d+|[a-z]+) life)?)$/;
 
 function readWords(c, hasCond) {
   let s = c.head, m, when = null;
@@ -48,6 +48,7 @@ function readWords(c, hasCond) {
   let rd = null;
   if (subj === 'you') rd = { who: 'you' };
   else if (/^(?:that|the) player$/.test(subj)) rd = { who: 'that' };
+  else if (subj === 'enchanted player') rd = { who: 'enchanted' };   // e2 (Sinner's Judgment): the player this Aura enchants (effects.js)
   else if ((m = /^target (opponent|player)$/.exec(subj))) rd = { who: 'target_' + m[1] };
   else if (/^each player (?:this creature|~) attacked this turn$/.test(subj)) rd = { who: 'attacked_by_src' };   // T326 (Angel of Destiny): Game#combatPhase records o.atkOpps
   else if ((m = /^each (opponent|player)$/.exec(subj))) rd = { who: m[1] === 'opponent' ? 'opps' : 'all' };
@@ -68,7 +69,7 @@ function read(e, a, def, hasCond) {
   const own = lc(e.text);
   let s = VERB.test(own) ? own : '';
   if (!s && a && a.text) { const t = lc(a.text).replace(/"[^"]*"/g, x => (VERB.test(lc(own)) ? x : x.slice(1, -1))); s = t; }
-  const cond = !!hasCond || !!e.condition || !!(a && ((a.trigger && a.trigger.condition) || a.condition));
+  const cond = !!hasCond || !!e.condition || !!(a && ((a.trigger && a.trigger.condition) || a.condition)) || !!(a && (a.effects || []).some(x => x && x.op === 'branch' && x.condition && (x.sub || []).includes(e)));   // (e2 Sinner's Judgment: the branch it is under holds the "if")
   const key = s + '|' + cond + '|' + ((def && def.name) || '');
   if (e.rd && (e.rd.key === key || e.rd.pact)) return e.rd;
   const c = s ? clauseOf(s + (/\.$/.test(s) ? '' : '.')) : null;

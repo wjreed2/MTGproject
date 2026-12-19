@@ -90,7 +90,7 @@ function cardFacts(def) {
     // (T326: "put a card exiled with it into its owner's graveyard", Foreboding Steamboat: 'linked_to_gy')
     // (T257: "if a card is exiled with it" / "if there are cards exiled with it" (Smirking Spelljacker): its own exiles, 607.2a)
     // (e2 The Aesir Escape Valhalla: a later chapter's "the exiled card" is the one chapter I exiled, linked to the Saga, 607.2a)
-    marks: (/\bthis saga\b/.test(dt) && /\bii — [^\n]*\bthe exiled card\b|\biii — [^\n]*\bthe exiled card\b/.test(dt)) || /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bleaves the battlefield, each player returns to (?:the battlefield|their hand) all cards they own exiled with it\b|\b(?:all|each) (?:(?:permanent|creature|artifact|enchantment|land|instant|sorcery) )?cards? exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b|\bif (?:a card is|there are (?:[a-z0-9]+ or more )?cards) exiled with it\b|\bput an? (?:[a-z]+ )?card exiled with it into its owner'?s graveyard\b|\bas long as a card exiled with it has [a-z ]+\b|\bleaves the battlefield, the exiled card'?s owner may cast that card\b|\b(?:dies|leaves the battlefield), put the cards exiled with it into their owners?'?s?'? hands?\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
+    marks: (/\bthis saga\b/.test(dt) && /\bii — [^\n]*\bthe exiled card\b|\biii — [^\n]*\bthe exiled card\b/.test(dt)) || /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bassimilate an? (?:[a-z]+ )?card exiled with it\b|\bleaves the battlefield, each player returns to (?:the battlefield|their hand) all cards they own exiled with it\b|\b(?:all|each) (?:(?:permanent|creature|artifact|enchantment|land|instant|sorcery) )?cards? exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b|\bif (?:a card is|there are (?:[a-z0-9]+ or more )?cards) exiled with it\b|\bput an? (?:[a-z]+ )?card exiled with it into its owner'?s graveyard\b|\bas long as a card exiled with it has [a-z ]+\b|\bleaves the battlefield, the exiled card'?s owner may cast that card\b|\b(?:dies|leaves the battlefield), put the cards exiled with it into their owners?'?s?'? hands?\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
     // (T291: "…return the exiled card to its owner's hand" (Mesmeric Fiend, Angel of Serenity): the same link, to the hand)
     link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to (?:the battlefield under (?:its|their) owner'?s'? control|(?:its|their) owners?'?s?'? hands?)\b/.test(dt)
       || /\bwhen this [a-z]+ leaves the battlefield, put the exiled cards? onto the battlefield under (?:its|their) owner'?s'? control\b/.test(dt)   // (T326, Savior of Ollenbock)
@@ -553,7 +553,7 @@ function classify(e, rd, w, at, def, a) {
     // next end step, each player discards their hand and returns to their hand each card they exiled this way.": the whole ability
     // (effects.js 'jar'); the data's draw, discard and return are this one's (rdBy)
     if (/^each player exiles all cards from their hand face down$/.test(w) && /\beach player exiles all cards from their hand face down and draws seven cards\. at the beginning of the next end step, each player discards their hand and returns to their hand each card they exiled this way\.?$/.test(at)) {
-      const L = ((a && a.effects) || []).filter(y => y && y !== e), dr = L.find(y => y.op === 'draw'), dc = L.find(y => y.op === 'discard'), rt = L.find(y => y.op === 'return_from_gy');
+      const L = ((a && a.effects) || []).filter(y => y && y !== e), dr = L.find(y => y.op === 'draw'), dc = L.find(y => y.op === 'discard'), rt = L.find(y => y.op === 'return_from_gy' || (y.op === 'play_from_zone' && y.zone_from === 'exile' && y.zone_to === 'hand'));   // (e2 Memory Jar: the return filed as a play_from_zone)
       if (dr && dc && rt && L.length === 3) { for (const y of L) Object.defineProperty(y, 'rdBy', { value: 'exile', configurable: true, writable: true, enumerable: false });
         return set('jar', { dropText: true, faceDown: true, n: 7 }); } }
     if (whose === 'you' && /^(?!you\b)[a-z' ]+? exiles?\b[^.]*\btheir hand\b/.test(w)) { rd.form = 'unread'; rd.unread = 'who exiles from their hand: ' + w; return rd; }
@@ -592,7 +592,7 @@ function classify(e, rd, w, at, def, a) {
     if (/^choose a player at random\. that player exiles (?:a|an|one) [^.]*?\bfrom their graveyard$/.test(w)) return set('graveyard', { whose: 'random_player', whole: false, chooser: 'owner' });
     // P35f (detector): "up to one card of each card type" (Grime Gorger): the per-type choice is not read: a gap, not one card
     if (/\bcards? of each (?:card )?type\b/.test(w)) { rd.unread = w; return set('unread'); }
-    const whole = !!f.all || /^exile (?:target player'?s|that player'?s|their|each opponent'?s|all|your) graveyards?$/.test(w) || /^each player exiles all\b/.test(w) || /^exile all\b/.test(w);
+    const whole = !!f.all || /^exile (?:target player'?s|target opponent'?s|that player'?s|their|each opponent'?s|all|your) graveyards?$/.test(w) || /^each player exiles all\b/.test(w) || /^exile all\b/.test(w);
     // RF3 (who chooses, 109.4): "Target player exiles a card from their graveyard" (Relic of Progenitus, Scrabbling Claws,
     // Graveyard Shovel): that player is the one who exiles, so that player chooses the card (it is not targeted)
     const chooser = !whole && /^(?:then )?(?:target player|target opponent|that player) exiles (?:a|an|one|two|three|x|up to (?:one|two|three|x)) [^.]*?\bfrom (?:their|his or her) graveyard\b/.test(w) ? 'owner' : undefined;
@@ -679,7 +679,10 @@ function classify(e, rd, w, at, def, a) {
       // T326 (King Solomon's Frogs): "for each opponent, exile up to one target permanent that player controls …": one target
       // among each opponent's permanents, each its own choice (115.1; effects.js removeTargets)
       // (Bronzebeak Foragers: the data's target is each_opponent with only the kind as its text: the words say it)
-      eachOpp: (/^for each opponent, up to one target [a-z ,-]+? that player controls$/.test(lc(f.text)) || (e.target && e.target.who === 'each_opponent' && /\bfor each opponent, (?:you may )?exile up to one target [a-z ,-]+? that player controls\b/.test(w))) && /\bfor each opponent, (?:you may )?exile up to one target\b/.test(w) && e.target && e.target.n_targets === 1 || undefined });
+      eachOpp: (/^for each opponent, up to one target [a-z ,-]+? that player controls$/.test(lc(f.text)) || (e.target && e.target.who === 'each_opponent' && /\bfor each opponent, (?:you may )?exile up to one target [a-z ,-]+? that player controls\b/.test(w))) && /\bfor each opponent, (?:you may )?exile up to one target\b/.test(w) && e.target && e.target.n_targets === 1
+        // e2 (Unexplained Absence): "for each player, exile up to one target … that player controls": the same, yours being "up to
+        // one" too (the AI takes none of its own)
+        || (e.target && e.target.who === 'each_player' && e.target.up_to && e.target.n_targets === 1 && /^for each player, exile up to one target [a-z ,-]+? that player controls$/.test(w)) || undefined });
   rd.unread = w || '(no words)';
   return set('unread');
 }

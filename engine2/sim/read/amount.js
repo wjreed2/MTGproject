@@ -192,7 +192,9 @@ function STEP_NOUN(w, verb) {
 function family(s) {
   let m;
   if (/^(?:equal to )?its base power$/.test(s)) return { what: 'basePow' };   // e2 (Curie): the source's base power (its copiable values, 208.4: a copy's own)
-  if (/^(?:the number of cards|for each card) looked at while scrying this way$/.test(s)) return { what: 'scryN' };   // T93: a scry trigger's own event (Elvish Mariner; effects.js emits scry_or_surveil with n)
+  if (/^(?:the number of cards|for each card) looked at while scrying this way$/.test(s)) return { what: 'scryN' };
+  if (/^for each 1 life they paid this way$/.test(s)) return { what: 'paidEach' };
+  if (/^(?:that|the unattached) equipment'?s mana value$/.test(s)) return { what: 'unattachedEqMv' };   // e2 (Captain America: the Equipment its cost unattached, ctx.unattachedEq)   // e2 (Plague of Vermin: filter.js, ctx.paidEach of the player making it)   // T93: a scry trigger's own event (Elvish Mariner; effects.js emits scry_or_surveil with n)
   if (ENERGY.test(s)) return { what: 'fixed', value: s.length / 3, energy: true };
   if ((m = /^(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty)$/.exec(s))) return { what: 'fixed', value: num(m[1]) };
   if (s === 'x') return { what: 'x', from: 'paid' };
@@ -280,6 +282,8 @@ function family(s) {
   // T319: "the number of times it's been cast from the command zone this game" in a trigger about a commander spell being cast
   // (Study Hall: "when you spend this mana to cast your commander, scry X, where X is …"): that commander's casts (903.8)
   if (/^the number of times it'?s been cast from the command zone this game$/.test(s)) return { what: 'cmdCasts', it: true, t22: true };
+  // e2 (Círdan the Shipwright): "a card for each vote they received": the votes the player the effect is about got (effects.js voteAt perSeat)
+  if (/^for each vote they received$/.test(s)) return { what: 'votesGot', perPlayer: true, t22: true };
   if (/^x plus an additional card for each time they'?ve cast a commander from the command zone this game$/.test(s)) return { what: 'cmdCasts', xPlus: true, perPlayer: true, t22: true };
   // T222: "for each opponent who has less life than you" (Great Unclean One), filed as a count of opponents
   if (/^(?:for each |the number of )?opponents? who (?:has|have) less life than you$/.test(s)) return { what: 'count', count: 'oppsLessLife', t22: true };
@@ -848,6 +852,8 @@ function sumPart(p) {
 const PRONOUN_OR_GROUP = /^(?:each|target|another|an?|the|that|those|this|its|their|your|it|them|all|any|other|enchanted|equipped|creatures?|permanents?|lands?|artifacts?)\b/;
 function moreFamily(s) {
   let m;
+  // e2 (ED-E, Lonesome Eyebot): "draw an additional card for each quest counter on ED-E": the count the rest of the words name
+  if ((m = /^an additional card (for each .+)$/.exec(s))) { const r = moreFamily(m[1]); if (r) return r; }
   if ((m = /^(?:for each|the number of) (?:([a-z+/0-9-]+) )?counters? on ([a-z0-9\u00c0-\u024f][a-z0-9\u00c0-\u024f ,.'-]*)$/.exec(s)) && (/^(?:her|him)$/.test(m[2]) || !PRONOUN_OR_GROUP.test(m[2])) && m[1] !== 'counter')
     return { what: 'count', count: 'counters', of: 'self', kind: m[1] || null, lki: true, named: true };
   // 'a +1/+1 counter', 'a soot counter', 'two poison counters' (the data's words for put_counter's number): that many
@@ -1027,6 +1033,9 @@ const OWN = [
   r => r.what === 'carry',
   r => r.what === 'votes',
   r => r.what === 'evtPips',
+  r => r.what === 'scryN',
+  r => r.what === 'paidEach',
+  r => r.what === 'unattachedEqMv',   // e2 (Elminster: "costs {X} less, where X is the number of cards looked at while scrying this way"; filter.js quantity)
   r => r.what === 'lostLifeStart',
   r => r.what === 'enterLifePaid',
   r => r.what === 'stat' && r.of === 'target' && r.stat === 'mv',   // T326 (Fateful Handoff: filter.js quantity, the chosen target's mana value)

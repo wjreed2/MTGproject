@@ -66,6 +66,12 @@ function classify(rec) {
   // T169: "the first time you would create one or more tokens each turn, you may instead create … copies of equipped creature /
   // enchanted permanent" (read/copy_permanent.js form 'first_tokens'): Game#rules tokenCopyFirst, effects.js makeTokens
   if (effs.length === 1 && e.op === 'copy_permanent') { let r = null; try { r = require('./copy_permanent').read(e, a, null); } catch (_) { r = null; } if (r && r.form === 'first_tokens' && !r.unread) return { kind: 'token_copy_first', hostCreature: r.hostCreature }; }
+  // e2 (Jinnie Fay, Jetmir's Second): "If you would create one or more tokens, you may instead create that many <A> or that many <B>"
+  // (two modes, read/modal.js): each creation of yours may become that many of either (Game#rules tokenChoose, effects.js makeTokens)
+  if (effs.length === 1 && effs[0].op === 'modal' && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length === 2 && /^if you would create one or more tokens, you may instead create that many .+ or that many .+\.?$/.test(lc(a.text).trim())) {
+    const ts = effs[0].modes.options.map(o => [].concat(o)[0]).map(x => x && x.op === 'create_token' ? x.token : null);
+    if (ts.every(Boolean)) return { kind: 'token_choose', tokens: ts, may: true };
+  }
   // Token replacements (Doubling Season, Ojer Taq, Chatterfang, Academy Manufactor, Draconic Visitor …) are read by
   // read/create_token.js (rd.form 'modify', rd.mod); Game#rules collects them, effects.js makeTokens applies them.
   if (e.op === 'create_token' || (!effs.length && /\btokens? would be created\b|\bwould create\b[^,]*\btokens?\b/.test(text))) {
@@ -291,6 +297,7 @@ function one(rec, def) {
   // "You draw cards from the bottom of your library rather than the top" (River Song): read/draw.js rd.bottom, Game#draw
   if (/^you draw cards from the bottom of your library rather than the top$/.test(t) && effs.length && effs.every(x => x && x.op === 'draw')) return { form: 'by', by: 'draw', cls: { kind: 'read_elsewhere' } };
   if (/^if you would flip a coin, instead flip two coins and ignore one$/.test(t) && def && def.coinThumb) return { form: 'by', by: 'flip_coin', cls: { kind: 'read_elsewhere' } };
+  if (/^(?:[a-z' -]+ — )?the first time you flip one or more coins each turn, those coins come up heads and you win those flips$/.test(t) && def && def.coinFirstHeads) return { form: 'by', by: 'flip_coin', cls: { kind: 'read_elsewhere' } };   // e2 (Edgar, King of Figaro)
   if (/^if (?:a player|an opponent) would begin an extra turn, that player skips that turn instead$/.test(t) && def && (def.skipStatic || []).some(r => r.step === 'extra_turn' && r.who === (/^if a player/.test(t) ? 'all' : r.who))) return { form: 'by', by: 'skip_step', cls: { kind: 'read_elsewhere' } };
   if (/^buyback \{[^}]*\}$/.test(t) && def && def.keywords && def.keywords.has && def.keywords.has('buyback')) {
     for (const x of effs) if (x && typeof x === 'object' && x.op) { if (!x.rd) { try { const R = require('./' + x.op); if (R && R.read) R.read(x, a, def); } catch (_) { /* no reader */ } } Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'keyword:buyback' }, enumerable: false, writable: true, configurable: true }); }
@@ -452,6 +459,11 @@ function one(rec, def) {
   if (/^as (?:~|this aura) enters, choose a creature$/.test(t) && def && effs.length && effs.every(x => x && (x.op === 'choose' || x.op === 'reveal') && /^choose a creature\.?$/i.test(String(x.text || '').trim()))) {
     let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
     if (RCH && (RCH.enterChoices(def) || []).some(c => c && c.kind === 'any_creature')) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
+  }
+  // e2 (Pramikon, Sky Rampart): "As ~ enters, choose left or right.": read/choose.js 'direction' (Game#_entered obj.chosenDir)
+  if (/^as ~ enters, choose left or right$/.test(t) && def && effs.every(x => x && x.op === 'choose')) {
+    let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
+    if (RCH && (RCH.enterChoices(def) || []).some(c => c && c.kind === 'direction')) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
   }
   // T326 (Scheming Fence): "As this creature enters, you may choose a nonland permanent.": read/choose.js nonland_perm (Game#_entered)
   if (/^as (?:~|this creature) enters, you may choose a nonland permanent$/.test(t) && def && effs.length && effs.every(x => x && x.op === 'choose')) {

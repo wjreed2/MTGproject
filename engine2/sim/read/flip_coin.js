@@ -16,6 +16,9 @@ const VERB = /\bflips? (?:a|two|three|four|five|that many|\d+) coins?\b|\bflip a
 function readWords(s, at) {
   s = s.replace(/^.*?\.["”] then (?=flip a coin\b)/, '').replace(/^then /, '').replace(/^.*?(?:,|\band) then (?=flip a coin\b)/, '').replace(/^.*?, (?=flip a coin\b)/, '').trim();
   if (/^if you would flip a coin, instead flip two coins and ignore one$/.test(s)) return { form: 'thumb' };
+  // e2 (Edgar, King of Figaro): "Two-Headed Coin — The first time you flip one or more coins each turn, those coins come up heads and
+  // you win those flips." (def.coinFirstHeads: filter.js flipCoins wins this player's first flip each turn)
+  if (/^(?:[a-z' -]+ — )?the first time you flip one or more coins each turn, those coins come up heads and you win those flips$/.test(s)) return { form: 'first_heads' };
   if (/^flip a coin(?:\. (?:if you (?:win|lose) the flip|for each flip you won).*)?$/.test(s)) return { form: 'one', may: false };
   if (/^you may flip a coin$/.test(s)) return { form: 'one', may: true };
   if (/^flip a coin until you lose a flip$/.test(s)) return { form: 'until', may: false };
@@ -54,10 +57,10 @@ function read(e, a, def) {
 function parse(def) {
   if (!def) return def;
   const { listOf } = require('./clauses');
-  def.coinThumb = false;
+  def.coinThumb = false; if (def.coinFirstHeads) def.coinFirstHeads = false;   // (no new key on every card: the lock's reading signatures)
   for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
-    for (const e of listOf(a.effects, [])) if (e.op === 'flip_coin') { const rd = read(e, a, def); if (rd && rd.form === 'thumb') def.coinThumb = true; }
+    for (const e of listOf(a.effects, [])) if (e.op === 'flip_coin') { const rd = read(e, a, def); if (rd && rd.form === 'thumb') def.coinThumb = true; if (rd && rd.form === 'first_heads') def.coinFirstHeads = true; }
   }
   return def;
 }

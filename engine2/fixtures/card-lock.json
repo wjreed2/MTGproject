@@ -621,11 +621,8 @@
     "Six-Sided Die": [
      "the deck check never saw this work: 1 — It has base toughness 1 until end of turn.",
      "the deck check never saw this work: 2 — Put two -1/-1 counters on it.",
-     "the deck check never saw this work: 3 — Six-Sided Die deals 3 damage to it and you gain 3 life.",
      "the deck check never saw this work: 4 — It gets -4/-4 until end of turn.",
-     "the deck check never saw this work: 5 — Destroy it.",
-     "the deck check never saw this work: 6 — Exile it.",
-     "the engine can't yet do: 1 — It has base toughness 1 until end of turn."
+     "the deck check never saw this work: 5 — Destroy it."
     ],
     "The Deck of Many Things": [
      "the deck check never saw this work: 1—9 | Return a card at random from your graveyard to your hand.",
@@ -822,12 +819,6 @@
     "Liliana's Triumph": [
      "the deck check never saw this work: Each opponent sacrifices a creature of their choice.",
      "the deck check never saw this work: If you control a Liliana planeswalker, each opponent also discards a card."
-    ],
-    "Pox": [
-     "the deck check never saw this work: Each player loses a third of their life, then discards a third of the cards in their hand, then sacrifices a third of the creatures they control of their choice, then sacrifices a third of the lands they control of their choice.",
-     "the deck check never saw this work: Round up each time.",
-     "the engine can't yet do: Each player loses a third of their life, then discards a third of the cards in their hand, then sacrifices a third of the creatures they control of their choice, then sacrifices a third of the lands they control of their choice.",
-     "the engine can't yet do: Round up each time."
     ],
     "Tergrid, God of Fright": [
      "the deck check never saw this work: {3}{B}: Untap Tergrid's Lantern.",
@@ -1153,11 +1144,6 @@
     "The Eternal Wanderer": [
      "the deck check never saw this work: Return that card to the battlefield under its owner's control at the beginning of that player's next end step.",
      "the engine can't yet do: Return that card to the battlefield under its owner's control at the beginning of that player's next end step."
-    ],
-    "Vronos, Masked Inquisitor": [
-     "the deck check never saw this work: −2: For each opponent, return up to one target nonland permanent that player controls to its owner's hand.",
-     "the engine can't yet do: +1: Up to two other target planeswalkers you control phase out at the beginning of the next end step.",
-     "the engine can't yet do: −2: For each opponent, return up to one target nonland permanent that player controls to its owner's hand."
     ]
    }
   },
@@ -1355,12 +1341,6 @@
     ],
     "Desdemona, Freedom's Edge": [
      "the deck check never saw this work: The escape cost is equal to its mana cost plus exile two other cards from your graveyard."
-    ],
-    "ED-E, Lonesome Eyebot": [
-     "the deck check never saw this work: ED-E My Love — Whenever you attack, if the number of attacking creatures is greater than the number of quest counters on ED-E, put a quest counter on it.",
-     "the deck check never saw this work: {2}, Sacrifice ED-E: Draw a card, then draw an additional card for each quest counter on ED-E.",
-     "the engine can't yet do: ED-E My Love — Whenever you attack, if the number of attacking creatures is greater than the number of quest counters on ED-E, put a quest counter on it.",
-     "the engine can't yet do: {2}, Sacrifice ED-E: Draw a card, then draw an additional card for each quest counter on ED-E."
     ],
     "Gary Clone": [
      "the engine can't yet do: Squad {2} (As an additional cost to cast this spell, you may pay {2} any number of times. When this creature enters, create that many tokens that are copies of it.) Whenever this creature attacks, each creature you control named Gary Clone gets +1/+0 until end of turn."
@@ -1563,8 +1543,7 @@
      "the deck check never saw this work: Whenever you cast a colorless creature spell, manifest the top card of your library."
     ],
     "Unexplained Absence": [
-     "the deck check never saw this work: For each permanent exiled this way, its controller cloaks the top card of their library.",
-     "the engine can't yet do: For each permanent exiled this way, its controller cloaks the top card of their library."
+     "the deck check never saw this work: For each permanent exiled this way, its controller cloaks the top card of their library."
     ],
     "Veiled Ascension": [
      "the deck check never saw this work: When this enchantment enters, put a flying counter on each face-down creature you control."
@@ -1589,9 +1568,6 @@
     ],
     "Katsumasa, the Animator": [
      "the deck check never saw this work: At the beginning of your upkeep, put a +1/+1 counter on each of up to three target noncreature artifacts."
-    ],
-    "Mobilizer Mech": [
-     "the engine can't yet do: Whenever this Vehicle becomes crewed, up to one other target Vehicle you control becomes an artifact creature until end of turn."
     ]
    }
   },

@@ -416,11 +416,11 @@
 },
 {
 "card": "Crashing Wave",
-"variation": "PARKED: an additional-cost / alternative-cost / X waterbend is unread",
+"variation": "additional waterbend {X} read (e2: read/cost.js 'waterbend' n 'x', Game#castable makes it the spell's X; sim-part-e2-test plays it)",
 "steps": [
 {
 "expect": {
-"unread": "kw:Crashing Wave:waterbend:unread"
+"read": "kw:Crashing Wave:waterbend:read"
 }
 }
 ]

@@ -28,6 +28,8 @@ function headOf(text) {
 }
 function readHead(h) {
   let x;
+  // e2 (Erdwal Illuminator): "whenever you investigate (for the first time each turn)": the Clue an investigate effect made (o.investigated)
+  if ((x = /^whenever you investigate( for the first time each turn)?$/.exec(h))) return x[1] ? { whose: 'you', n: 'some', types: null, named: null, investigated: true, first: true } : { whose: 'you', n: 1, types: null, named: null, investigated: true };
   if (/^when you do$/.test(h) || /\binvestigate\b/.test(h) || /^when you control\b/.test(h)) return { unread: h, foreign: true };
   // "whenever one or more tokens you control enter", "whenever a creature token you control enters", "whenever a token enters"
   if ((x = /^whenever (one or more|a|an|two or more|three or more) (?:([a-z]+) )?tokens? (?:(you control|your opponents control|an opponent controls) )?enters?$/.exec(h))) {
@@ -72,6 +74,7 @@ function objFits(G, rd, o) {
   if (!o || !o.isToken) return false;
   if (rd.types && !rd.types.some(t => (t === 'creature' ? (o.home || G).isCreature(o) : o.def.types.has(t)))) return false;
   if (rd.named && !(o.def.subLc || []).includes(rd.named)) return false;
+  if (rd.investigated && !o.investigated) return false;
   return true;
 }
 function fits(G, rd, evt) {

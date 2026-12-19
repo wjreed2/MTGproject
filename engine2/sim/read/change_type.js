@@ -193,6 +193,7 @@ function readClause(c0, quotes, e, a, def, whole) {
   let whereX = null;
   c = c.replace(/, where x is ([^.]+)$/, (m, x) => { whereX = x.trim(); return ''; });
   c = c.replace(/^[•·]\s*/, '');
+  c = c.replace(/^\d+(?:[—–-]\d+)? — (?=(?:it|that creature)\b)/, '');   // e2 (Six-Sided Die): a die result's label ("1 — It has base toughness 1 …")
   c = c.replace(/\byou may have (.+?) become\b/, (m, x) => { sp.may = true; return x + ' becomes'; });
   // P23b: "this creature's base power and toughness become 4/1" is "this creature has base power and toughness 4/1"
   c = c.replace(/^(.+?)'s base power and (?:base )?toughness (?:becomes?|are) (\d+|x)\/(\d+|x)\b(?! or \d)/, '$1 has base power and toughness $2/$3');
@@ -253,6 +254,9 @@ function readClause(c0, quotes, e, a, def, whole) {
   // T22: "This land is every nonbasic land type" (Planar Nexus): each nonbasic land type, beside its own (no mana ability: 305.7 is
   // about basic land types only)
   if ((m = /\b(?:is|are) every nonbasic land type\b/.exec(rest))) { sp.subs = { add: [...LAND_SUBS].filter(x => !BASIC.includes(x)), kind: 'land' }; touched = true; rest = rest.replace(m[0], ' '); }
+  // e2 (Omo, Queen of Vesuva): "Each land with an everything counter on it is every land type in addition to its other types": each
+  // basic and nonbasic land type (305.7: the basic ones' mana abilities too)
+  if ((m = /\b(?:is|are) every land type\b/.exec(rest))) { sp.subs = { add: [...LAND_SUBS], kind: 'land' }; touched = true; rest = rest.replace(m[0], ' '); if (!addition) return null; }
   // T220: "Lands you control gain all basic land types until end of turn" (Energybending): "gain" adds them (305.7: and their mana abilities)
   if ((m = /\bgains? all basic land types\b/.exec(rest))) { sp.subs = { add: BASIC.slice(), kind: 'land' }; touched = true; addition = true; rest = rest.replace(m[0], ' '); }
   if ((m = /\b(?:is|are|becomes?) every basic land type\b/.exec(rest))) { sp.subs = { add: BASIC.slice(), kind: 'land' }; touched = true; rest = rest.replace(m[0], ' '); if (!addition) return null; }
@@ -423,6 +427,9 @@ function readAbility(a, def) {
     // e2 (Fang, Roku's Companion): "… return this card to the battlefield under your control. He's a Spirit in addition to his other
     // types.": the returned card's added subtype is the reanimate's (read/reanimate.js addSub)
     if (/\breturn this card to the battlefield under your control\. (?:he|she)'?s an? [a-z]+ in addition to (?:his|her) other types\.?$/.test(lc(a.text || '').trim()) && (a.effects || []).some(x => x && x.op === 'reanimate')) { put(e, { form: 'by', by: 'reanimate', _t: (a.text || '').length }); continue; }
+    // e2 (Grimoire of the Dead): "… onto the battlefield under your control. They're black Zombies in addition to their other colors and
+    // types.": the returned cards' added colour and subtype are the reanimate's (read/reanimate.js addColour/addSub)
+    if (/\.\s*they'?re (?:white|blue|black|red|green) [a-z]+s in addition to their other colou?rs and types\.?$/.test(lc(a.text || '').trim()) && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; let r = null; try { r = require('./reanimate').read(x, a, def); } catch (_) {} return !!(r && r.addColour && r.addSub); })) { put(e, { form: 'by', by: 'reanimate', _t: (a.text || '').length }); continue; }
     // e2 (Displaced Dinosaurs): "As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its
     // other types": a replacement on the entering permanent (Game#move enteringBecomes, module enteringBecomes below)
     if (enteringBecomes(a.text)) { put(e, { form: 'by', by: 'entering_becomes', _t: (a.text || '').length }); continue; }
@@ -456,6 +463,8 @@ function readAbility(a, def) {
       if (def && (def.isVehicle || (def.subtypes || []).includes('Vehicle'))) {
         const vm = /^(?:[^:]+: )?this vehicle becomes an artifact creature( until end of turn)?(?:\.\s|\.?$)/i.exec(at.trim());
         if (vm && a.kind === 'activated' && (!own || /^this vehicle becomes an artifact creature( until end of turn)?$/.test(own))) { put(e, { form: 'by', by: 'veh_creature', eot: !!vm[1], _t: (a.text || '').length }); continue; }
+        // e2 (Mobilizer Mech): "… up to one other target Vehicle you control becomes an artifact creature until end of turn" (as crewed)
+        if (/^(?:[^,:]+[,:] )?up to one other target vehicle you control becomes an artifact creature until end of turn\.?$/i.test(at.trim()) && e.target && e.target.object) { put(e, { form: 'veh_target', _t: (a.text || '').length }); continue; }
         if (/^during turns other than yours, this vehicle is an artifact creature\.?$/i.test(at.trim()) && a.kind === 'static') { put(e, { form: 'by', by: 'veh_off_turn', condRead: true, _t: (a.text || '').length }); continue; } }
       if ((/^\d+\+ \|/.test(at) || /^station$/i.test(at)) && !own && def && def.keywords && def.keywords.has('station') && bt.includes('creature') && e.becomes.in_addition)   // T22: or filed under the bare keyword line (the reminder's "It's an artifact creature at N+")
       { put(e, { form: 'by', by: 'station', _t: (a.text || '').length }); continue; } }

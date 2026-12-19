@@ -131,6 +131,8 @@ const READ = [
   [/^if (?:this creature|[a-z][a-z0-9' .-]*?) is your commander$/, () => ({ k: 'self_commander' })],
   // T326 (Drizzt Do'Urden: "Whenever a creature dies, if it had power greater than Drizzt's power, …"): the dying creature's last power over this one's
   [/^if it had power greater than (?:this creature|[a-z][a-z0-9' .-]*?)'s power$/, () => ({ k: 'evt_pow_gt_self' })],
+  // e2 (ED-E, Lonesome Eyebot): "if the number of attacking creatures is greater than the number of quest counters on this creature"
+  [/^(?:if )?the number of attacking creatures is greater than the number of ([a-z+/0-9-]+) counters on (?:this creature|~|it|[a-z][a-z0-9' .-]*)$/, m => ({ k: 'attackers_gt_ctr', kind: m[1] })],
   // e2 (the Cases' solve conditions): "creatures you control have total power 8 or greater" (formidable's words too), "there are
   // five colors among permanents you control", "three or more creatures attacked this turn" (every player's, declared: turnLog)
   [/^(?:if|as long as) creatures you control have total power (\d+) or greater$/, m => ({ k: 'total_power', n: +m[1] })],
@@ -872,7 +874,7 @@ const READ_TAIL = [
   [/^as long as an opponent is poisoned$/, () => ({ k: 'opp_poison', n: 1 })],   // Viridian Betrayers
   [/^as long as (?:it|this creature) has (flying|defender|haste|trample|vigilance|reach|deathtouch|lifelink|menace|first strike)$/, m => ({ k: 'self_kw', kw: m[1] })],   // Manor Gargoyle
   [/^(?:activate only )?if this creature doesn'?t have (defender|flying|haste|trample|vigilance|reach|deathtouch|lifelink|menace|first strike)$/, m => ({ k: 'self_kw', kw: m[1], neg: true })],   // T326 batch 11 (Surge Engine)
-  [/^(?:as long as )?(?:it|this creature) has (\w+) or fewer ([a-z+\/0-9-]+) counters on it$/, m => (num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: m[2], cmp: '<=', n: num(m[1]) })],   // Evolved Spinoderm
+  [/^(?:as long as |if )?(?:it|this creature) has (\w+) or fewer ([a-z+\/0-9-]+) counters on it$/, m => (num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: m[2], cmp: '<=', n: num(m[1]) })],   // Evolved Spinoderm
   [/^as long as its controller has (\w+) or more cards in their graveyard$/, m => (num(m[1]) == null ? null : { k: 'host_gy', n: num(m[1]) })],   // So Tiny
   [/^as long as another aura is attached to enchanted creature$/, () => ({ k: 'host_auras', cmp: '>=', n: 2 })],   // Face of Divinity (this Aura and another)
   [/^(?:as long as )?this creature is enchanted by (exactly )?(\w+)(?: or more)? auras?$/, (m, t) => (num(m[2]) == null ? null : { k: 'self_auras', cmp: m[1] ? '=' : '>=', n: num(m[2]) })],   // Timber Paladin
@@ -1039,6 +1041,7 @@ const READ_TAIL = [
   [/^if the creature you control entered this turn$/, () => ({ k: 'aim_entered' })],
   [/^if that player is you$/, () => ({ k: 'that_pl', who: 'that', isYou: true })],   // T326: the target player the ability chose (The Ghoul, Gunslinger; filter.js ctx.tpLast)
   [/^if (that|defending) player controls more (lands|creatures) than (you|each other player)$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: m[3] === 'you' ? 'you' : 'each' })],
+  [/^if defending player has more (cards in hand|life) than you$/, m => ({ k: 'that_pl', who: 'defending', stat: STAT[m[1]], more: 'you' })],   // e2 (Robber of the Rich)
   // T5: "if that player has more cards in hand / more life than each other player" (Battle Angels of Tyr)
   // T5: "Mogis deals 2 damage to that player unless they sacrifice a creature of their choice" (Mogis, God of Slaughter): the
   // player the trigger is about may sacrifice instead (effects.js runList asks them: Table#sacInstead); never a true / false
@@ -1226,6 +1229,8 @@ const READ_TAIL = [
   [/^if you cast them$/, () => ({ k: 'was_cast', who: 'self', neg: false })],   // T228: a plural-named creature's own enters trigger (Ran and Shaw)
   // T228: "if an Assassin crewed it this turn" (Adrestia): a creature of that subtype among those that crewed it this turn (Game#crew crewersTurn)
   [/^if an? ([a-z]+) crewed it this turn$/, m => ({ k: 'crewed_by', sub: m[1] === 'creature' ? null : m[1] })],
+  // e2 (Mighty Servant of Leuk-o): "if it was crewed by exactly two creatures": the crew that just made it crewed (evt.crewers of becomes_crewed)
+  [/^if it was crewed by exactly (one|two|three|four|five) creatures?$/, m => ({ k: 'crewed_n', n: { one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]] })],
   [/^if (it|he|she|they) (was|wasn'?t) cast$/, m => ({ k: 'was_cast', who: m[1] === 'it' ? 'it' : 'self', neg: m[2] !== 'was' })],
   // "if your team controls another Warrior" (Bull-Rush Bruiser): no teams at a Commander table, so your team is you (810 is
   // Two-Headed Giant only); "if this card is in your graveyard with a creature card directly above it" (Death Spark)
@@ -1838,7 +1843,8 @@ const REFLEX_VERB = {
   draw: /\bdraws?\b/, create_token: /\bcreates?\b/, tap: /\btap\b/, discard: /\bdiscard/, surveil: /\bsurveil/, destroy: /\bdestroy/,
   damage: /\bdeals?\b[^.]*\bdamage\b/, reanimate: /\breturn\b|\bput\b[^.]*\bonto the battlefield\b/, play_from_zone: /\bcast\b|\bplay\b/, return_from_gy: /\breturn\b/, bounce: /\breturn\b/, pump: /\bgets?\b/,
   restriction: /\bcan(?:'|no)t (?:be blocked|block)\b/, grant_keyword: /\bgains?\b/, lose_life: /\bloses?\b/, gain_life: /\bgains?\b[^.]*\blife\b/, remove_counter: /\bremove/, search_library: /\bsearch/,
-  reveal: /\breveals?\b/, tuck: /\bshuffle\b[^.]*\binto\b[^.]*\blibrar/,   // e2 (Teferi Akosa of Zhalfir: "Tap … When you do, shuffle target … into its owner's library")
+  reveal: /\breveals?\b/, gain_control: /\bcontrol\b/,   // e2 (Construct a Cosmic Cube: "sacrifice it. When you do, you control target opponent during their next turn")
+  tuck: /\bshuffle\b[^.]*\binto\b[^.]*\blibrar/,   // e2 (Teferi Akosa of Zhalfir: "Tap … When you do, shuffle target … into its owner's library")
   grant_ability: /\bearthbend (?:\d+|x)\b|\bgains? flashback\b/, fight: /\bfights?\b/,   // T326 day A (Earth Rumble): "Earthbend 2. When you do, … fights …"   // T202: "When you do, that player reveals their hand and you choose …" (Biting-Palm Ninja)
 };
 const WHEN_DO = /\bwhen (?:you|they|that player) do(?:es)?,/;

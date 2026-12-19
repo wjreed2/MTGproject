@@ -94,6 +94,9 @@ function costPart(p, selfName) {
   // (P24) a granted ability's cost naming the permanent that gives it (read/grant_ability.js abilityOf words it so)
   if (/^sacrifice the granting permanent$/.test(String(p).trim())) return { k: 'sac_granter' };
   if (/^unattach the granting permanent$/.test(String(p).trim())) return { k: 'unattach_granter' };
+  // e2 (Captain America, First Avenger): "Unattach an Equipment from <this creature>": one Equipment attached to it (Game#activatable;
+  // the effect's "that Equipment" is it: ctx.unattachedEq)
+  { const um = /^unattach an equipment from (.+)$/i.exec(String(p).trim()); if (um) { const w = um[1].toLowerCase(), nm = String(selfName || '').toLowerCase(); if (w === '~' || w === 'this creature' || w === 'this permanent' || (nm && (w === nm || w === nm.split(',')[0].trim()))) return { k: 'unattach_eq' }; } }
   if (/^exile the granting permanent$/.test(String(p).trim())) return { k: 'exile_granter' };
   if (/^tap the granting permanent$/.test(String(p).trim())) return { k: 'tap_granter' };   // T326 (Fishing Pole: "Tap Fishing Pole")   // T42: The Dominion Bracelet
   const s = p.toLowerCase().replace(/[.]+$/, '').trim();
@@ -547,6 +550,8 @@ function readWith(a, line, selfName) {
   rd.exhaust = /^exhaust\s*—/i.test(text) || rd.parts.some(p => p.k === 'exhaust');
   rd.powerup = /^power-up\s*[\u2014-]/i.test(text);   // K4: "Power-up — [cost]: [effect]" (Game#activatable: once per object; its mana cost off if it entered this turn)
   rd.waterbend = /^(?:exhaust — )?waterbend \{/i.test(text) || rd.parts.some(p => p.k === 'waterbend');
+  // e2 (Heirloom Epic): "For each mana in this ability's activation cost, you may tap an untapped creature you control rather than pay that mana"
+  if (/\bfor each mana in this ability'?s activation cost, you may tap an untapped creature you control rather than pay that mana\b/i.test(text)) rd.convokeAct = true;
   rd.boast = /^boast\b|\(activate only if this creature attacked this turn/i.test(text) || rd.parts.some(p => p.k === 'boast');
 
   // (equip's qualifier: read/keyword.js rdKw.equip; a flavor word before a keyword ability, 207.2d: "Murasame — Equip {5}")

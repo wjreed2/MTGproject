@@ -735,7 +735,7 @@ function copyGains(g, t, gains) {
   if (gains.haste) { g.addMod(t, { kw: 'haste' }); g.note(`    ${t.def.name} gains haste`); }
   if (gains.sacEnd) {
     const at = t.bfEntries || 0;
-    later(g, { src: t }, 'end', () => { if (t.zone === 'battlefield' && (t.bfEntries || 0) === at && !t.neutered) (t.home || g).sacrifice(t); });
+    later(g, { src: t }, gains.sacEnd === 'yours' ? 'yourEnd' : 'end', () => { if (t.zone === 'battlefield' && (t.bfEntries || 0) === at && !t.neutered) (t.home || g).sacrifice(t); });
   }
 }
 /**
@@ -1708,6 +1708,9 @@ function wideCounterTargets(g, e, ctx, kind, isPT) {
   if (f.controller === 'you' || (e.target.who && e.target.who !== 'any')) return null;
   const pool = () => (f.controller === 'opp' ? [] : g.bf).concat(g.foreignBf()).filter(fits);
   if (f.all) { if (ctx.announcing) return []; return pool(); }
+  // e2 (Crashing Wave): "distribute three stun counters among any number of tapped creatures your opponents control": no target;
+  // the ones that fit as it resolves (tapped by the step before), the counters split among them (distribution)
+  if (!e.target.n_targets && /\bdistribute\b.*\bamong any number of\b/i.test(String(e.text || '')) && !/\btarget\b/i.test(String(e.text || ''))) { if (ctx.announcing) return []; return pool(); }
   if (!(e.target.n_targets && (harmKind(kind) || f.controller === 'opp'))) return null;
   const n = e.target.n_targets;
   const ts = chosen(g, e, ctx, () => {
@@ -2064,7 +2067,7 @@ function pairPlayers(g, e, ctx) {
   (ctx.tpMulti = ctx.tpMulti || new Map()).set(e, legal.slice(0, 2)); if (ctx.announced) ctx.announced.add(e);
 }
 /** How many cards one seat draws. null when the number cannot be known (a gap). */
-const perPlayerAmt = q => { if (!q || typeof q !== 'object' || q.kind === 'fixed') return false; let r = null; try { r = require('./read/amount').read(q); } catch (_) { r = null; } return !!(r && r.what === 'cmdMv' && r.perPlayer); };
+const perPlayerAmt = q => { if (!q || typeof q !== 'object' || q.kind === 'fixed') return false; let r = null; try { r = require('./read/amount').read(q); } catch (_) { r = null; } return !!(r && (r.what === 'cmdMv' || r.what === 'votesGot') && r.perPlayer); };   // (e2 votesGot: Círdan)
 function drawCount(g, e, ctx, rd, seat) {
   const h = seatGame(g, seat) || g, hand = x => (x && x.you ? x.you.hand.length : (x && x.hand) || 0);
   // T326 (read/draw.js chooseToxic, Goliath Hatchery): a creature of the controller's, chosen now; its total toxic value (0 with none)
@@ -3991,6 +3994,11 @@ const OPS = {
       if (ctx.announcing) return false;
       hit = picks.filter(onBf);
       if (rd.what === 'self_and' && onBf(ctx.src)) hit.unshift(ctx.src);
+      if (rd.later === 'end' && !ctx.carried) {   // e2 (Vronos, read/phase_out.js; ctx.carried: runList's own end-step flow already delayed it): the targets chosen now phase out at the beginning of the next end step
+        const at = hit.map(o => [o, o.bfEntries || 0]);
+        later(g, ctx, 'end', () => { const now = at.filter(([o, k]) => onBf(o) && (o.bfEntries || 0) === k).map(([o]) => o); if (now.length) { g.note(`    ${now.map(o => o.def.name).join(', ')} phase${now.length > 1 ? '' : 's'} out (end step)`); phase(now); } });
+        return hit.length > 0;
+      }
     } else {
       if (ctx.announcing) return false;
       if (rd.what === 'self') hit = [ctx.src];
@@ -4404,11 +4412,12 @@ const OPS = {
     };
     const amount = h => {
       if (rd.half) { const k = candsOf(h).length / 2; return rd.half === 'up' ? Math.ceil(k) : Math.floor(k); }
+      if (rd.third) return Math.ceil(candsOf(h).length / 3);   // e2 (Pox): a third, rounded up
       if (rd.n != null) return rd.n;
       if (rd.nPer) return h.bf.filter(o => F.matches(h, rd.nPer, o, null)).length;   // "for each white permanent they control": that player's own count
       return F.quantity(g, e.n, ctx, 1);
     };
-    if (!rd.half && rd.n == null && !rd.any && F.quantity(g, e.n, ctx, 1) == null) return skip(g, ctx, 'sacrifice amount');
+    if (!rd.half && !rd.third && rd.n == null && !rd.any && F.quantity(g, e.n, ctx, 1) == null) return skip(g, ctx, 'sacrifice amount');
     // "Each player who can't discards a card" (Plaguecrafter): the players with nothing of the kind, before anyone sacrifices
     if (!rd.may && rd.form === 'choose') ctx.couldntWho = players.filter(h => !candsOf(h).length);
     const plans = [];
@@ -4603,6 +4612,12 @@ const OPS = {
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'gain_control: ' + rd.unread); }
     if (!T) return false;
     if (rd.form === 'aura') return false;                                         // Game#controlEnds reads def.rdSteal
+    if (rd.form === 'token_thief') {   // e2 (Crafty Cutpurse, read/gain_control.js): this turn, an opponent's tokens are made under this player's control
+      if (ctx.announcing) return false;
+      (T.tokenThieves = (T.tokenThieves || []).filter(x => x.key === T.turnId())).push({ key: T.turnId(), by: g });
+      g.note(`    this turn, each token that would be created under an opponent's control is created under ${g.name}'s control instead`);
+      return true;
+    }
     if (rd.form === 'rotate') {   // e2 (Aminatou, read/gain_control.js): left is the next seat in turn order (101.4), right the one before
       if (ctx.announcing) return false;
       const seats = T.games.filter(h => h && !h.eliminated && !h.over), n = seats.length;
@@ -4819,7 +4834,9 @@ const OPS = {
         // before it counts its mana value (filter.js stat of 'target'), so this effect owns the choice
         if (rd.of === 'picked' && ctx.announcing) {
           const f = (e.target && e.target.object) || { types: ['creature'] };
-          chosen(g, e, ctx, () => g.bf.filter(o => o.zone === 'battlefield' && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx)).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0)).slice(0, 1));
+          // (e2 Illicit Auction, rd.pickAny: anyone's creature; the AI: an opponent's biggest, else its own)
+          const pool = rd.pickAny ? g.bf.concat(g.foreignBf()) : g.bf;
+          chosen(g, e, ctx, () => { const c = pool.filter(o => o.zone === 'battlefield' && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx)).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0)); const th = rd.pickAny ? c.filter(o => g.isForeign(o)) : []; return (th.length ? th : c).slice(0, 1); });
           return false;
         }
         if (ctx.announcing) return false;
@@ -4840,6 +4857,7 @@ const OPS = {
           const p = randomPick(g, opps, 1)[0]; to = p && !p.dead ? p.game : null;
           if (to) g.note(`    ${cardName(ctx)}: chooses ${to.name} at random`);
         }
+        else if (rd.to === 'bidder') to = ctx.bidWinner && !ctx.bidWinner.eliminated ? ctx.bidWinner : null;   // e2 (Illicit Auction): the auction's high bidder
         else if (rd.to === 'removed_ctl') { const cs = ctx.removedCtls || []; to = cs.length ? cs[cs.length - 1] : null; }   // T320: the exiled permanent's controller
         else if (rd.to === 'chosen_opp' && g.table) {   // t14: "an opponent gains control of it": the controller chooses the opponent as it resolves (not a target, 115.1)
           const opps = g.livingOpps();
@@ -4861,7 +4879,7 @@ const OPS = {
         if (ctx.announcing) return false;
         let n = 0;
         for (const h of (T ? T.games : [g])) for (const o of h.bf.slice()) {
-          if (!o.stolen || o.zone !== 'battlefield' || (rd.nontoken && o.isToken) || !nounOk(o)) continue;
+          if (!o.stolen || o.zone !== 'battlefield' || (rd.nontoken && o.isToken) || !nounOk(o) || (rd.fromMe && h !== g)) continue;
           const owner = o.stolen.from; if (!owner || owner.eliminated || (rd.who === 'you' && owner !== g)) continue;
           h._giveBack(o); if (!o.stolen) n++;
         }
@@ -5327,6 +5345,13 @@ const OPS = {
       for (const p of g.livingOpps()) { const h = p.game; if (h && !h.eliminated && RVOTE.votedWith(V, g, h, rd.voted === 'same') && OPS.create_token(h, e, Object.assign(Object.create(ctx), { votedMaker: h }))) made++; }
       return made > 0;
     }
+    if (rd.who === 'paid_each' && !ctx.paidMaker) {   // e2 (Plague of Vermin): each player who paid, on their own battlefield, as many as they paid
+      if (ctx.announcing) return false;
+      const P = ctx.paidEach; if (!P) return false;
+      let made = 0;
+      for (const [h, k] of P) if (h && !h.eliminated && k > 0 && OPS.create_token(h, e, Object.assign(Object.create(ctx), { paidMaker: h }))) made++;
+      return made > 0;
+    }
     if (rd.who === 'fewest_creatures' && !ctx.fewestMaker) {   // T326 (read/create_token.js, Gor Muldrak): each player tied for the fewest creatures, counted once before any is made
       if (ctx.announcing) return false;
       const hs = [g].concat(g.livingOpps().map(p => p.game)).filter(h => h && !h.eliminated), cnt = h => h.bf.filter(o => h.isCreature(o)).length;
@@ -5344,7 +5369,7 @@ const OPS = {
       if (!h || h.eliminated) return false;
       if (h !== g) return OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' }, rd: Object.assign({}, rd, { who: null, key: rd.key + '|enchanted' }) }), ctx);
     }
-    const sd = rd.who === 'exiled_owner' || rd.perOpp || rd.youMake || ((rd.who === 'chosen_player' || rd.who === 'chosen_opp') && ctx.chosenMaker === g) || (rd.who === 'voted' && ctx.votedMaker === g) || (rd.who === 'fewest_creatures' && ctx.fewestMaker === g) ? 'you' : side(e, ctx, 'you');
+    const sd = rd.who === 'exiled_owner' || rd.perOpp || rd.youMake || ((rd.who === 'chosen_player' || rd.who === 'chosen_opp') && ctx.chosenMaker === g) || (rd.who === 'voted' && ctx.votedMaker === g) || (rd.who === 'fewest_creatures' && ctx.fewestMaker === g) || (rd.who === 'paid_each' && ctx.paidMaker === g) ? 'you' : side(e, ctx, 'you');
     // T184: X summed over the strive opponents still legal
     let n = rd.tpStrive ? (() => { const ps = ((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => p.opp && !p.opp.dead && p.opp.game && !p.opp.game.eliminated && playerLegal(g, p, ctx.src)); if (!ps.length) return null;
         let k = 0; for (const p of ps) { const v = F.quantity(g, rd.n, Object.assign(Object.create(ctx), { tpNow: p }), 0); if (v == null) return null; k += v; } return k; })()
@@ -5386,6 +5411,9 @@ const OPS = {
     if (ctx.copyMade && tok && tok.name === 'Copy Token') return false;      // the copy was already made by the effect that chose what to copy
     ctx.last = [];
     const made = makeTokens(g, def, n, rd, ctx, n);
+    // e2 (Furygale Flocking, read/repeat_for_each.js attackEachOpp): each opponent's share attacks that player this turn if able
+    if (rd.attackEachOpp && made > 0 && g.table) { const ops = g.livingOpps(), per = ops.length ? Math.max(1, Math.round(ctx.last.length / ops.length)) : 0;
+      ctx.last.forEach((o, i) => { const p = ops[Math.min(ops.length - 1, Math.floor(i / per))]; if (p && p.game) o.attackAt = { game: p.game, key: g.table.turnId(), combat: null, by: cardName(ctx) }; }); }
     if (!ctx.announcing) (ctx.madeAll = ctx.madeAll || []).push(...(ctx.last || []).filter(o => o && o.isToken));   // T326: every token this ability made (Liberated Livestock)
     if (rd.leave && made > 0) { const gone = ctx.last.map(o => ({ o, at: o.bfEntries || 0 })); later(g, ctx, rd.leave.when, () => { if (rd.leave.unless === 'blessing' && g.you.blessing) return; if (rd.leave.unless === 'ringbearer' && ctx.src && g.ringBearer === ctx.src && ctx.src.zone === 'battlefield') return; for (const { o, at } of gone) if (o.zone === 'battlefield' && (o.bfEntries || 0) === at) { if (rd.leave.act === 'sacrifice') (o.home || g).sacrifice(o); else (o.home || g).move(o, 'exile'); } }); }
     return made > 0;
@@ -5770,6 +5798,14 @@ const OPS = {
       if (ctx.announcing || !o || o.zone !== 'graveyard') return false;
       o.fbGrant = g.table ? g.table.turnId() : g.turnKey; o.fbGrantCost = null;
       g.note(`    ${o.def.name} gains flashback until end of turn`);
+      return true;
+    }
+    if (rd.form === 'embalm_target') {   // e2 (Cursecloth Wrappings; read/grant_keyword.js): the card chosen, embalm for its mana cost this turn
+      const cands = g.you.graveyard.filter(o => o !== ctx.src && o.def.isCreature && !o.def.noCost && !!o.def.cost && !o.def.keywords.has('embalm'));
+      const [o] = chosen(g, e, ctx, () => { if (!cands.length) return []; const x = g.pilot.chooseFlashbackGrant ? g.pilot.chooseFlashbackGrant(g, cands, ctx.src, 'embalm') : cands[0]; return x && cands.includes(x) ? [x] : []; });
+      if (ctx.announcing || !o || o.zone !== 'graveyard') return false;
+      o.embG = g.table ? g.table.turnId() : g.turnKey;
+      g.note(`    ${o.def.name} gains embalm until end of turn (its mana cost)`);
       return true;
     }
     if (rd.form === 'card_suspend') {
@@ -6819,6 +6855,23 @@ const OPS = {
     const rd = e.rd || RSL.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'search: ' + rd.unread);
     if (rd.form === 'part') return !ctx.announcing && !!ctx.searchDid;
+    // e2 (Doomsday, read/search_library.js 'doomsday'): five cards of the library and graveyard (the person picks; the AI its five best),
+    // the rest of both exiled, the five on top of the library (the AI's order: best on top)
+    if (rd.form === 'doomsday') {
+      if (ctx.announcing) return false;
+      const pool = g.you.library.concat(g.you.graveyard);
+      const val = o => (g.pilot.cardValue ? g.pilot.cardValue(g, o) : o.def.mv || 0) || 0;
+      let picks = g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, pool.slice(), Math.min(5, pool.length), null, `${cardName(ctx)}: the five cards to keep`) || []).filter(o => pool.includes(o)).slice(0, 5) : null;
+      if (!picks || picks.length < Math.min(5, pool.length)) picks = pool.slice().sort((x, y) => val(y) - val(x)).slice(0, 5);
+      const rest = pool.filter(o => !picks.includes(o));
+      for (const o of rest) g.move(o, 'exile');
+      const order = picks.slice().sort((x, y) => val(x) - val(y));   // the worst first: each goes on top in turn
+      for (const o of order) if (o.zone !== 'library') g.move(o, 'library');
+      { const L = g.you.library; for (const o of order) { const i = L.indexOf(o); if (i >= 0) L.splice(i, 1); L.unshift(o); } g.dirty(); }
+      g.note(`    keeps five (${order.slice().reverse().map(o => o.def.name).join(', ')}) on top; ${rest.length} card${rest.length === 1 ? '' : 's'} exiled`);
+      ctx.searchDid = true;
+      return true;
+    }
     // e2 (Druid of the Emerald Grove; read/search_library.js 'held'): a die result's step with the cards the search found (still in
     // the library): all of them to one zone, or one of them there and the other elsewhere (a person chooses which); then shuffle
     if (rd.form === 'held') {
@@ -7020,6 +7073,7 @@ const OPS = {
       searchers++; ctx.searched = true;
       if (lib === who) who.searchedTurn = g.table ? g.table.turnId() : g.turnKey;   // T214: "if an opponent searched their library this turn" (read/branch.js opp_searched)
       who.emit('searches_library', { controller: 'you', own: lib === who });   // P31e: 'searches their library' = their own
+      if (lib === who) searchCast(who);   // e2 (Panglacial Wurm, read/play_from_zone.js 'search_cast')
       // T326: the spell's own "when you search your library this way, …" (read/trigger_searches_library.js thisWay): a reflexive
       // trigger (603.12), its targets chosen when it is put on the stack; once for this resolution
       if (who === g && lib === who && ctx.src && !ctx.searchedThisWay && !ctx.announcing) for (const rec of ctx.src.def.triggers || []) {
@@ -8078,6 +8132,16 @@ const OPS = {
       return put(w, host);
     }
     if (ctx.announcing) return false;
+    if (rd.form === 'face_up_aura') {
+      // e2 (Gift of Doom): the Aura just turned face up, attached to a creature it can enchant (chosen: pilot.chooseCreatures; the AI
+      // picks its own creatures first), or left to the state-based actions
+      const w = ctx.src; if (!w || w.zone !== 'battlefield' || !w.def.isAura) return false;
+      const all = g.bf.concat(g.foreignBf()).filter(o => o !== w && o.zone === 'battlefield' && (o.home || g).isCreature(o));
+      const mine = all.filter(o => (o.home || g) === g), pool = mine.length ? mine : all;
+      const host = pool.length ? ((g.pilot.chooseCreatures(g, pool, 1, 'attach', ctx) || []).find(o => pool.includes(o)) || null) : null;
+      if (!host) { g.note(`    ${w.def.name}: no creature to attach it to`); return false; }
+      return put(w, host);
+    }
     if (rd.form === 'player_choose') {
       // T326: "As this permanent transforms into Curse of Leeches, attach it to a player" (Game#transform): chosen, not targeted
       const w = ctx.src;
@@ -8316,6 +8380,21 @@ const OPS = {
       const cs = [...new Set([].concat(ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile' && !o.def.isLand);
       for (const o of cs) g.plot(o, ctx.src && ctx.src.def.name);
       return cs.length > 0;
+    }
+    if (rd.form === 'novote_put') {   // e2 (read/play_from_zone.js, Círdan): each player who got no votes may put such a card from their hand
+      if (ctx.announcing) return false;
+      const v = ctx.votes; if (!v || !v.perSeat) { skip(g, ctx, 'no player vote on record'); return false; }
+      let n = 0;
+      for (const h of apnap(g, [g].concat(g.livingOpps())).map(x => seatGame(g, x)).filter(Boolean)) {
+        if (h.eliminated || (v.perSeat.get(h) || 0) > 0) continue;
+        const fit = o => rd.kind === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.kind);
+        const c = h.you.hand.filter(fit).sort((a, b) => (b.def.isLand ? -1 : b.def.mv || 0) - (a.def.isLand ? -1 : a.def.mv || 0))[0];
+        if (!c) continue;
+        if (h.pilot.chooseMay && !h.pilot.chooseMay(h, { src: ctx.src }, 'put ' + c.def.name + ' from your hand onto the battlefield')) continue;
+        if (h.move(c, 'battlefield') !== false) { n++; g.note(`    ${h.name} (no votes) puts ${c.def.name} onto the battlefield`); }
+      }
+      if (n && g.table) g.table.settle();
+      return n > 0;
     }
     if (rd.form === 'commanders_in') {   // T344 (read/play_from_zone.js: Tevesh Szat's −10): every commander in a command zone, onto yours
       if (ctx.announcing) return false;
@@ -8696,6 +8775,7 @@ const OPS = {
     else if (rd.who === 'you') ps = [g];
     else if (rd.who === 'that') { const o = thatOppOf(g, ctx) || g.thatOpp; ps = o && !o.dead ? [o.game || o] : []; }
     else if (rd.who === 'opps') ps = g.livingOpps().map(o => o.game || o);
+    else if (rd.who === 'enchanted') { const ep = ctx.src && ctx.src.zone === 'battlefield' && ctx.src.enchantsPlayer; ps = ep && !ep.eliminated ? [ep] : []; }   // e2 (Sinner's Judgment)
     else if (rd.who === 'attacked_by_src') { const sr = ctx.src; ps = sr && sr.atkOppsKey === g.turnKey ? (sr.atkOpps || []).filter(h => h && !h.eliminated && h !== g) : []; }   // T326 (Angel of Destiny)
     else if (rd.who === 'all') ps = [g].concat(g.livingOpps().map(o => o.game || o));
     else return skip(g, ctx, 'lose the game: who');
@@ -9518,6 +9598,12 @@ const OPS = {
       let did = false;
       for (let i = 0; i < k && !g.over; i++) { g.note(`    repeat (${i + 1} of ${k})`); const c = Object.create(ctx); c.picked = new Map(); c.announced = new Set(); c.last = []; did = run(g, rd.prior, c) || did; }
       return did;
+    }
+    if (rd.form === 'prior_once') {                                              // e2 (Calamity): the steps before it, once more
+      if (ctx.announcing) return false;
+      const c = Object.create(ctx); c.picked = new Map(); c.announced = new Set(); c.last = []; c.prevDid = false;
+      g.note('    repeat this process once');
+      return run(g, rd.prior, c) || true;
     }
     if (rd.form === 'whole_again') {                                             // T309: Hoarder's Greed, Insatiable Frugivore
       // the whole ability again, once its branch reached this step (the branch's condition was met); "if you do" needs the step
@@ -11204,11 +11290,12 @@ const OPS = {
       const f = e.target.object;
       // (T326, Scion of Stygia: "choose target creature an opponent controls, then roll a d20. 1—9 | Tap that creature …": an
       // opponent's creature, the rows' "that creature" (ctx.aimed); before, only this player's creatures were looked at)
-      const opp = f.controller === 'opp';
-      const picks = chosen(g, e, ctx, () => { const cands = (opp ? g.foreignBf() : g.bf).filter(o => (o.home || g).isCreature(o) && F.matches(o.home || g, opp ? Object.assign({}, f, { controller: null }) : f, o, ctx.src) && legalTarget(g, o, ctx)); return cands.length ? [(g.pilot.chooseCreatures(g, cands, 1, opp ? 'tap' : 'copy', Object.assign({}, ctx, { copyTarget: !opp })) || []).find(o => cands.includes(o)) || cands[0]] : []; });
+      // (e2, Six-Sided Die: "choose target creature" with no controller: anyone's, the rows' "it"; the AI aims as at a foe's)
+      const opp = f.controller === 'opp' || !f.controller;
+      const picks = chosen(g, e, ctx, () => { const cands = (f.controller === 'opp' ? g.foreignBf() : !f.controller ? g.bf.concat(g.foreignBf()) : g.bf).filter(o => (o.home || g).isCreature(o) && F.matches(o.home || g, opp ? Object.assign({}, f, { controller: null }) : f, o, ctx.src) && legalTarget(g, o, ctx)); return cands.length ? [(g.pilot.chooseCreatures(g, cands, 1, opp ? 'tap' : 'copy', Object.assign({}, ctx, { copyTarget: !opp })) || []).find(o => cands.includes(o)) || cands[0]] : []; });
       if (ctx.announcing) return false;
       if (ctx.announced && ctx.announced.has(e)) ctx.rollTarget = picks[0] || null;
-      if (opp) { const t = (picks || []).filter(o => o && o.zone === 'battlefield' && legalTarget(g, o, ctx)); if (!t.length) { g.note('    no legal target: nothing happens'); return false; } ctx.aimed = t; }
+      if (opp) { const t = (picks || []).filter(o => o && o.zone === 'battlefield' && legalTarget(g, o, ctx)); if (!t.length) { g.note('    no legal target: nothing happens'); return false; } ctx.aimed = t; if (!f.controller) { ctx.last = t.slice(); ctx.dieIt = t[0]; } }
     }
     if (rd.form === 'planar' && !ctx.announcing) return rollPlanar(g, rd.n || 1, ctx);
     // Squid Fire Knight: that player's next roll this turn is one die more, and this player ignores one (rollDiceN reads it)
@@ -11250,6 +11337,9 @@ const OPS = {
     if (!rd.table) return true;                 // the result is read by what follows ("equal to the result")
     const i = rd.table.findIndex(([lo, hi]) => r >= lo && r <= (hi == null ? Infinity : hi));
     if (i < 0) return true;
+    // (e2, Six-Sided Die: "Choose target creature. Roll …  5 — Destroy it.": the rows' "it" is the roll's target, read as the event's object)
+    if (ctx.dieIt) { const it = ctx.dieIt, ev = ctx.evt, bl = ctx.blinked; ctx.dieIt = null; ctx.evt = Object.assign({}, ev || {}, { obj: it }); ctx.blinked = [it]; ctx.dieRowIt = it;
+      try { run(g, e.modes.options[i], ctx); } finally { ctx.evt = ev; ctx.blinked = bl; ctx.dieRowIt = null; } return true; }
     run(g, e.modes.options[i], ctx);
     return true;
   },
@@ -11288,6 +11378,14 @@ const OPS = {
   // Kari Zev's Expertise: "You may cast a spell with mana value 2 or less from your hand without paying its mana cost",
   // filed as a cost reduction in a spell: the free cast, as the play permission reads it.
   cost_reduction(g, e, ctx) {
+    { const r0 = e.rd && e.rd.by ? e.rd : RC_READ(e, ctx);   // (RC_READ re-reads with a stand-in that has no effects: Ignite's play_free would be lost)
+      if (r0 && r0.by === 'foretold_cut') {   // e2 (Ethereal Valkyrie; read/cost.js): the card exiled face down this way is foretold, for its mana cost less {n}
+        if (ctx.announcing) return false;
+        const os = (ctx.last || []).filter(o => o && o.zone === 'exile' && o.exiledFaceDown && !o.stolen);
+        for (const o of os) { o.foretold = g.turnKey; o.foretoldCut = r0.n; }
+        if (os.length) g.note(`    it becomes foretold (its mana cost reduced by {${r0.n}})`);
+        return os.length > 0;
+      } }
     if (e.rd && e.rd.by === 'play_free') {   // (the reading cost.js parse made with the whole ability; RC_READ's stand-in has no effects)   // T37 (Ignite the Future): the cards this resolution's permission gave are free to play
       if (ctx.announcing) return false;
       const objs = (ctx.granted || []).filter(o => o && o.zone === 'exile');
@@ -11638,6 +11736,17 @@ function shapeOp(g, e, ctx, rdOver) {
     return done;
   }
   if (rd.form === 'by') return ctx.announcing ? false : shapeBy(g, e, ctx, rd);
+  if (rd.form === 'veh_target') {   // e2 (Mobilizer Mech; read/change_type.js): up to one other target Vehicle you control is an artifact creature this turn, as crewed
+    const isVeh = o => o.def.isVehicle || (o.def.subtypes || []).includes('Vehicle');
+    const legal = () => g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o !== ctx.src && isVeh(o) && !g.isForeign(o) && legalTarget(g, o, ctx));
+    const objs = chosen(g, e, ctx, () => { const c = legal(); if (g.isHuman && g.pilot.chooseOwnTargets) return (g.pilot.chooseOwnTargets(g, c, 1, { op: 'change_type', src: ctx.src }) || []).filter(o => c.includes(o)).slice(0, 1);
+      return c.filter(o => !g.isCreature(o)).sort((x, y) => (g.chars(y).power || 0) - (g.chars(x).power || 0)).slice(0, 1); });   // the AI: its biggest Vehicle not yet a creature
+    if (ctx.announcing) return false;
+    const done = (objs || []).filter(o => o && o.zone === 'battlefield' && isVeh(o));
+    for (const v of done) { v.crewedKey = (v.home || g).turnKey; g.note(`    ${v.def.name} becomes an artifact creature until end of turn`); }
+    if (done.length) g.dirty();
+    ctx.last = done; return done.length > 0;
+  }
   if (rd.form === 'cda') return false;
   if (rd.form === 'pick_targets') {   // T326 (Sparkshaper Visionary; read/change_type.js): any number of target planeswalkers you control
     const legal = () => g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && [...(g.chars(o).types || o.def.types || [])].includes(rd.kind) && legalTarget(g, o, ctx));
@@ -12049,6 +12158,23 @@ function perCounterSubs(g, e, ctx) {
     memo.push(c);
   }
   return memo.slice(0, n);
+}
+/**
+ * e2 (read/play_from_zone.js 'search_cast', Panglacial Wurm): "While you're searching your library, you may cast this card from your
+ * library": as a player searches their own library, each such card in it they can pay for, cast then (timing ignored: the ruling),
+ * on the stack before the search goes on (it is no longer among the cards searched).
+ */
+function searchCast(h) {
+  const RPZ = require('./read/play_from_zone');
+  for (const o of h.you.library.slice()) {
+    const st = (o.def.statics || []).find(rec => ((rec.a && rec.a.effects) || []).some(x => x && x.op === 'play_from_zone' && (RPZ.read(x, rec.a, o.def) || {}).by === 'search_cast'));
+    if (!st) continue;
+    const info = h.castable(o);
+    if (!info) continue;
+    if (h.pilot.chooseMay && !h.pilot.chooseMay(h, { src: o }, 'cast ' + o.def.name + ' from your library while searching')) continue;
+    h.note(`    ${h.name} casts ${o.def.name} from their library while searching`);
+    h.cast(o, info);
+  }
 }
 function perOppSubs(g, e, ctx) {
   const memo = e._perOpp || Object.defineProperty(e, '_perOpp', { value: new Map(), enumerable: false })._perOpp;
@@ -12882,6 +13008,14 @@ function removal(g, e, ctx, act) {
     if (g.table) g.table.settle();
     return true;
   }
+  // e2 (Six-Sided Die): "Choose target creature. Roll a six-sided die. … 5 — Destroy it. 6 — Exile it.": the roll's target (ctx.dieRowIt)
+  if (!f && xr && xr.anaphor === 'it' && ctx.dieRowIt) {
+    if (ctx.announcing) return false;
+    const o = ctx.dieRowIt; if (o.zone !== 'battlefield' || !legalTarget(g, o, ctx)) return false;
+    ctx.removed = o; act(o, g.isForeign(o) ? o.home : undefined);
+    if (g.table) g.table.settle();
+    return true;
+  }
   // e2 (Lae'zel's Acrobatics): "Return those cards to the battlefield …, then exile them again": no object in the data; "them"
   // is what the return before it put back (ctx.blinked)
   if (!f && e.op === 'exile' && xr && xr.anaphor === 'it' && /^then exile them again\.?$/i.test(String(e.text || '').trim())) {
@@ -13088,10 +13222,11 @@ function removal(g, e, ctx, act) {
         .filter(o => o !== it && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src, ctx.evt && ctx.evt.obj));
     const cands = cands0;
     const optional = !!(e.target && e.target.up_to) || (xr ? !!(xr.upTo || xr.may) : /\b(you may|up to)\b/i.test(e.text || ''));
-    const max = e.target && e.target.n_targets ? e.target.n_targets : (ctx.src && ctx.src.striveTargets) ? Math.min(ctx.src.striveTargets, cands.length) : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);   // P53c strive: as many targets as were paid for
+    const xTo = e.n && e.n.kind === 'x' && xr && xr.xTargets ? Math.min(Math.max(1, ctx.x || 0), cands.length) : 0;   // e2 (Waterbender's Restoration): "exile X target creatures you control": X of them
+    const max = xTo ? xTo : e.target && e.target.n_targets ? e.target.n_targets : (ctx.src && ctx.src.striveTargets) ? Math.min(ctx.src.striveTargets, cands.length) : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);   // P53c strive: as many targets as were paid for
     // (T326, The Neutrinos: "… then return it to the battlefield under your control tapped and attacking": the pick joins the attack)
     const attackBack = e.op === 'exile' && !!(ctx.next && /\breturn (?:it|that card|them) to the battlefield [^.]*\btapped and attacking\b/i.test(String(ctx.next.text || '')));
-    const picks = chosen(g, e, ctx, () => g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src, attackBack, exact: !(e.target && e.target.n_targets) && !!(ctx.src && ctx.src.striveTargets) }));   // T280: strive: exactly as many as paid for
+    const picks = chosen(g, e, ctx, () => g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src, attackBack, exact: !!xTo || (!(e.target && e.target.n_targets) && !!(ctx.src && ctx.src.striveTargets)) }));   // T280: strive: exactly as many as paid for
     // "Its controller creates a 3/3 Beast" (Beast Within): runList / side() follow the removed permanent's controller
     for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(o.home || g); act(o, g.isForeign(o) ? o.home : undefined); }
     return picks.length > 0;
@@ -13654,12 +13789,24 @@ function scryLike(g, e, ctx, away) {
  * tokens), "those tokens plus …" (Chatterfang, Jolene, Academy Manufactor). Tapped / tapped and attacking (508.4: not
  * declared attackers) from rd. Pushes what it made onto ctx.last; returns how many.
  */
+// e2 (Erdwal Illuminator, read/trigger_token_created.js 'investigated'): a Clue an "investigate" effect makes is marked (o.investigated),
+// so "whenever you investigate" hears that token's creation and no other Clue's
+{ const ct = OPS.create_token; OPS.create_token = function (g, e, ctx) { const was = ctx.investigating; ctx.investigating = /\binvestigates?\b/i.test(String(e.text || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || ctx.abilityText || '')); try { return ct.call(this, g, e, ctx); } finally { ctx.investigating = was; } }; }
 function makeTokens(g, def, n, rd, ctx, base) {
   const rules = g.rules();
   for (let pass = 0, seen = new Set(); pass < 4; pass++) {
     const x = rules.tokenReplace.find(r => !seen.has(r) && (def.types.has(r.type) || (def.subLc || []).includes(r.type)));
     if (!x) break; seen.add(x);
     g.note(`    ${def.name} token${n > 1 ? 's' : ''} become${n > 1 ? '' : 's'} ${x.token.name}`); def = tokenDef(x.token);
+  }
+  // e2 (Jinnie Fay, read/replacement.js token_choose): "you may instead create that many <A> or that many <B>": the AI takes the
+  // bigger creature when it beats what was to be made (a creature token smaller, or a token with no power at all is kept); a person is asked
+  for (const tc of rules.tokenChoose || []) {
+    const opts = tc.tokens.map(t => tokenDef(t)), sz = d => d && d.hasPT ? (d.basePower || 0) + (d.baseToughness || 0) : -1;
+    let pick = null;
+    if (g.isHuman && g.pilot.pickOne) { const v = g.pilot.pickOne({ what: 'token_choose', text: `create ${def.name} or instead`, options: ['keep ' + def.name].concat(opts.map(d => d.name)), dflt: 0 }); pick = typeof v === 'number' && v > 0 ? opts[v - 1] : null; }
+    else { const best = opts.slice().sort((x, y) => sz(y) - sz(x))[0]; if (def.types.has('creature') && sz(best) > sz(def)) pick = best; }
+    if (pick) { g.note(`    ${def.name} token${n > 1 ? 's' : ''}: ${n > 1 ? n + ' ' : 'a '}${pick.name} instead`); def = pick; break; }
   }
   // T169 (614.1a): "the first time you would create one or more tokens each turn, you may instead create that many tokens that are
   // copies of equipped creature / enchanted permanent" (Game#rules tokenCopyFirst): only the turn's first creation is offered
@@ -13686,7 +13833,7 @@ function makeTokens(g, def, n, rd, ctx, base) {
   if (n > 0) g.note(`    create ${n > 1 ? n + '× ' : ''}${def.name}${def.hasPT ? ` ${def.basePower}/${def.baseToughness}` : ''} token${n > 1 ? 's' : ''}${rd.tapped ? (attacking ? ', tapped and attacking' : ', tapped') : ''}`);
   let made = 0;
   for (let i = 0; i < n; i++) {
-    const o = g.createToken(def, { tapped: !!rd.tapped });
+    const o = g.createToken(def, { tapped: !!rd.tapped, investigated: !!(ctx && ctx.investigating) && (def.name === 'Clue' || (def.subLc || []).includes('clue')) });
     if (!o) break;                                        // a cap: createToken recorded it once this game
     made++;
     if (attacking && o.zone === 'battlefield') attackAs(g, o, attacking === 'each_opp' ? i : null, ctx);
@@ -13820,6 +13967,7 @@ function tokenCopies(g, e, rd, ctx) {
       : c.of === 'exiled_with' && ctx.exiledWay && ctx.exiledWay.length === 1 && ctx.exiledWay[0].zone === 'exile' ? ctx.exiledWay[0]   // T324: "copies of the exiled card" after a cost that exiled one (Osgir)
       : c.of === 'exiled_with' ? (() => { const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src || (ctx.src && ctx.src.imprinted === o) || (ctx.src && (ctx.src.exileUntil || []).some(x => x.o === o))); return ex.length > 1 ? (g.pilot.chooseCards(g, ex, 1, 'copy') || [])[0] || ex[0] : ex[0]; })()
       : c.of === 'sacrificed' ? ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || null
+      : c.of === 'saddler' ? (() => { const sr = ctx.src, cs = sr && sr.saddledKey === (sr.home || g).turnKeyOf() ? (sr.saddledBy || []).filter(o => o && o.zone === 'battlefield' && o !== sr && !(c.saddlerNonLeg && o.def.isLegendary)) : []; return cs.slice().sort((x, y) => ((y.def.mv || 0) - (x.def.mv || 0)))[0] || null; })()   // e2 (Calamity)
       : c.of === 'copy_of' ? ctx.copyOf || null
       : c.of === 'chosen' ? ctx.copyOrig || null
       : c.of === 'opp_choice' ? (() => {   // one creature each opponent controls, chosen now; one of them is copied (Benthic Anomaly)
@@ -14301,6 +14449,14 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   if (rd.addColour) { const cols = (p.def.colors || []).filter(c => c !== rd.addColour).concat([rd.addColour]); h.recolor(p, cols, null, g); }
   if (rd.addSub) (p.addedSubs = p.addedSubs || []).push({ sub: rd.addSub.toLowerCase(), entry: p.bfEntries || 0 });
   if (rd.addColour || rd.addSub) h.dirty();
+  // e2 (read/reanimate.js assimilate): with a +1/+1 counter; a Borg artifact creature that loses all other creature types (this
+  // object, while it stays: formBase is its own card again when it leaves, Game#move)
+  if (rd.assimilate && p.zone === 'battlefield') {
+    const d = p.def, keep = (d.subtypes || []).filter(t => /^(?:equipment|vehicle|aura|food|clue|treasure)$/i.test(t));   // (a creature card's other subtypes are creature types)
+    p.def = d._borg || (d._borg = Object.assign(Object.create(d), { types: new Set([...d.types, 'artifact', 'creature']), subtypes: keep.concat(['Borg']), subLc: keep.map(t => String(t).toLowerCase()).concat(['borg']), changeling: false, formBase: d.formBase || d }));
+    h.addCounter(p, '+1/+1', 1); h.dirty();
+    g.note(`    ${p.def.name} is assimilated: a Borg artifact creature with a +1/+1 counter`);
+  }
   // "It's an enchantment. (It's not a creature.)" (the Enduring cycle)
   if (rd.enchantment && p.def.isCreature) { p.notCreature = true; h.dirty(); g.note(`    ${p.def.name} is ${rd.addType ? 'an ' + rd.addType : 'an enchantment'} now, not a creature`); }
   if (p.zone === 'battlefield' && h.isCreature(p) && !hostOf) ctx.returnedCreature = p;   // (T29: "attached to that creature" after it)
@@ -14403,6 +14559,24 @@ function gyReturn(g, e, ctx) {
     return true;
   }
   // T326 (Skyship Weatherlight; read/reanimate.js 'exiled_random'): a card at random among those exiled with this source, to its owner's hand
+  if (rd.form === 'assim_per_opp') {   // e2 (read/reanimate.js, Assimilate the Wounded): up to one card of each opponent's graveyard
+    if (ctx.announcing) return false;
+    const tk = g.table ? g.table.turnId() : g.turnKey, out = [];
+    for (const p of g.livingOpps()) { const h = p.game; if (!h) continue;
+      const cs = h.you.graveyard.filter(o => o.def.types.has(rd.kind) && (!rd.thisTurn || o.gyFromBf === tk));
+      const o = cs.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0]; if (!o) continue;
+      const q = putBack(g, o, h, rd, ctx); if (q) out.push(q); }
+    ctx.last = out; return out.length > 0;
+  }
+  if (rd.form === 'assim_exiled') {   // e2 (read/reanimate.js): the best creature card exiled with this source, onto your battlefield assimilated
+    if (ctx.announcing) return false;
+    const cs = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && (!rd.kind || o.def.types.has(rd.kind))));
+    if (!cs.length) { ctx.last = []; return false; }
+    const o = (g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, cs, 1, 'battlefield') || [])[0] : null) || cs.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0];
+    const owner = holderOf(g, o, 'exile') || o.home || g;
+    const p = putBack(g, o, owner, rd, ctx);
+    ctx.last = p ? [p] : []; return !!p;
+  }
   if (rd.form === 'exiled_random') {
     if (ctx.announcing) return false;
     const cs = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src));
@@ -15576,6 +15750,17 @@ function manifestOf(g, e, ctx, rd) {
     if (made.length) ctx.last = made;
     return made.length > 0;
   }
+  if (rd.those) {
+    // e2 (Ghastly Conscription): the cards the exile before it moved, shuffled, each manifested under your control (another player's
+    // card borrowed: they keep owning it)
+    const cs = (ctx.last || []).filter(o => o && o.def && o.zone === 'exile');
+    for (let i = cs.length - 1; i > 0; i--) { const j = Math.floor(g.rng() * (i + 1)); [cs[i], cs[j]] = [cs[j], cs[i]]; }
+    const made = [];
+    for (const c of cs) { const h = (c.home || g); const p = h === g ? c : g.borrow(h, c, 'quiet'); const m = p && g.manifest(p, false); if (m) made.push(typeof m === 'object' ? m : p); }
+    ctx.manifestedWay = (ctx.manifestedWay || 0) + made.length;
+    if (made.length) ctx.last = made;
+    return made.length > 0;
+  }
   if (rd.ctrl) { const h = ctx.exiledControllers && ctx.exiledControllers[0]; return !!(h && !h.eliminated && h.manifest(null, false)); }
   if (rd.oppLib) {
     // "manifest the top card of that player's library" (Orochi Soul-Reaver): their card, face down under your control
@@ -16113,9 +16298,11 @@ function lifeOp(g, e, ctx) {
     const seats = [g].concat(g.livingOpps().map(p => p.game)).filter(h => h && !h.eliminated);
     const order = g.table ? g.table.games.filter(h => seats.includes(h)) : seats, i0 = Math.max(0, order.indexOf(g));
     const turn = order.slice(i0).concat(order.slice(0, i0));
-    const wants = (x, n) => (x.isHuman && x.pilot.chooseMay ? !!x.pilot.chooseMay(x, ctx, `bid ${n} life`) : n <= 4 && x.you.life - n >= 6);
-    let high = 1, by = g;
-    if (g.isHuman && g.pilot.chooseMay) while (high < g.you.life && g.pilot.chooseMay(g, ctx, `open at ${high + 1} life`)) high++;
+    // (e2 Illicit Auction, rd.forCtl: the creature the spell targets; the AI tops while the bid is at most its mana value, at least 2)
+    const lot = rd.forCtl ? [...((ctx.picked && ctx.picked.values()) || [])].flat().find(x => x && x.def && !x.kind) : null, cap = lot ? Math.max(2, lot.def.mv || 0) : 4;
+    const wants = (x, n) => (x.isHuman && x.pilot.chooseMay ? !!x.pilot.chooseMay(x, ctx, `bid ${n} life${lot ? ' for ' + lot.def.name : ''}`) : n <= cap && x.you.life - n >= 6);
+    let high = rd.open != null ? rd.open : 1, by = g;
+    if (rd.open == null && g.isHuman && g.pilot.chooseMay) while (high < g.you.life && g.pilot.chooseMay(g, ctx, `open at ${high + 1} life`)) high++;
     let stood = 0, k = 1;
     for (let guard = 0; guard < 500 && stood < turn.length - 1; guard++, k++) {
       const nx = turn[k % turn.length]; if (nx === by) continue;
@@ -16123,7 +16310,7 @@ function lifeOp(g, e, ctx) {
     }
     g.note(`    the bidding ends at ${high}: ${by.name} is the high bidder and loses ${high} life`);
     ctx.bidWinner = by;
-    by.loseLife(high);
+    if (high > 0) by.loseLife(high);
     return true;
   }
   if (rd.form === 'bid_life') {   // T326 (Mages' Contest; read/lose_life.js)
@@ -16264,6 +16451,25 @@ function lifeOp(g, e, ctx) {
       return true;
     }
     case 'any_amount': {
+      // e2 (Plague of Vermin, rd.each): starting with this player, each in turn may pay any amount; again until a round where none pays
+      // (the person names theirs: pilot.chooseLifeToPay with ctx.paidRound; the AI pays in the first round only, down to a safe life)
+      if (rd.each) {
+        if (ctx.announcing) return false;
+        const T = g.table, games = T ? T.games.filter(h => !h.eliminated) : [g], i0 = Math.max(0, games.indexOf(g)), order = games.slice(i0).concat(games.slice(0, i0));
+        const paid = ctx.paidEach = new Map();
+        for (let round = 0; round < 20; round++) {
+          let any = false;
+          for (const h of order) {
+            if (h.eliminated || (h.lifeFrozen && h.lifeFrozen())) continue;
+            const want = h.isHuman && h.pilot.chooseLifeToPay ? h.pilot.chooseLifeToPay(h, Object.assign(Object.create(ctx), { paidRound: round })) : round === 0 ? Math.max(0, Math.min(5, h.you.life - 12)) : 0;
+            const k = Math.max(0, Math.min(h.you.life, Math.floor(want || 0)));
+            if (k <= 0) continue;
+            h.loseLife(k, { pay: true }); g.note(`    ${h.name} pays ${k} life`); paid.set(h, (paid.get(h) || 0) + k); any = true;
+          }
+          if (!any) break;
+        }
+        return paid.size > 0;
+      }
       // "You may pay any amount of life. If you do, draw that many cards." (Necrodominance): the pilot names it (the person, at a live table)
       // (T326 rd.entering, Phyrexian Processor: the amount stays with the permanent; pilot.chooseLifeToPay names it)
       const k = Math.max(0, Math.min(g.lifeFrozen() ? 0 : g.you.life, Math.floor(g.pilot.chooseLifeToPay ? g.pilot.chooseLifeToPay(g, ctx) : 0)));
@@ -17156,7 +17362,7 @@ function voteAt(g, ctx) {
     cands = all.filter(o => (V.f.notYours === false || (o.home || g) !== g) && (!V.f.nonland || !o.def.isLand) && (V.f.types[0] !== 'creature' || (o.home || g).isCreature(o)));
   }
   const V2 = { kind: V.kind, opts: V.opts, cands, caster: g, src: ctx.src, text, round: !!V.round, secret: !!V.secret };
-  const counts = {}, per = new Map(), byVoter = [];
+  const counts = {}, per = new Map(), byVoter = [], perSeat = new Map();
   // T344: a secret vote or choice ("secretly chooses …, then the choices are revealed"): no one sees another's until all are made
   const hidden = [], say = s => (V.secret ? hidden.push(s) : g.note(s));
   for (const o of V.opts || []) counts[o] = 0;
@@ -17166,7 +17372,12 @@ function voteAt(g, ctx) {
     let n = 1;
     if (!V.round) for (const o of h.bf) { const x = RVOTE.extraOf(o.def); if (x && (!x.may || !h.pilot.chooseVoteExtra || h.pilot.chooseVoteExtra(h, o, V2) !== false)) n += x.n; }
     for (let k = 0; k < n; k++) {
-      if (V.kind === 'choice') {
+      if (V.kind === 'player') {   // e2 (Círdan the Shipwright): a living player; the AI votes for itself (what the votes give is good)
+        const seats = games.filter(x => x && !x.eliminated && !x.over), vh = boss || h;
+        let c = vh.pilot.chooseVotePlayer ? vh.pilot.chooseVotePlayer(vh, ctx.src, Object.assign({}, V2, { seats, forVoter: h })) : (boss ? boss : h);
+        if (!seats.includes(c)) c = h;
+        perSeat.set(c, (perSeat.get(c) || 0) + 1); byVoter.push({ voter: h, vote: c }); say(`    ${h.name} votes for ${c.name}`);
+      } else if (V.kind === 'choice') {
         const vh = boss || h;
         let c = vh.pilot.chooseVote ? vh.pilot.chooseVote(vh, ctx.src, boss ? Object.assign({}, V2, { forVoter: h }) : V2) : V.opts[0];
         if (!V.opts.includes(c)) c = V.opts[0];
@@ -17189,7 +17400,7 @@ function voteAt(g, ctx) {
   }
   if (hidden.length) { g.note(`    the ${V.round ? 'choices' : 'votes'} are revealed:`); for (const s of hidden) g.note(s); }
   const best = Math.max(0, ...per.values());
-  ctx.votes = { counts, top: best ? [...per].filter(([, v]) => v === best).map(([o]) => o) : [], byVoter, per };   // (T326 day A per: the votes each permanent got)
+  ctx.votes = { counts, top: best ? [...per].filter(([, v]) => v === best).map(([o]) => o) : [], byVoter, per, perSeat };   // (e2 perSeat: the votes each player got)   // (T326 day A per: the votes each permanent got)
   // T344: "Whenever players finish voting" (701.38: Erestor of the Council, Model of Unity, Grudge Keeper; cards.js votes_finished):
   // every seat hears it once the vote is done, with who voted for what (a choice round, "each opponent chooses", is no vote)
   if (!V.round && byVoter.length && g.table) for (const h of g.table.games) if (h && !h.eliminated && !h.over) h.emit('votes_finished', { controller: 'you', votes: ctx.votes });
@@ -18827,6 +19038,14 @@ function runList0(g, list, ctx) {
     // T222 (read/repeat_for_each.js 'removed_ctl_reveal', Divergent Transformations / Chaos Mutation): for the controller of each
     // creature the exile removed, in that order: reveal from the top of their library until a creature card, that card onto their
     // battlefield, the rest shuffled in or on the bottom in a random order
+    // e2 (Unexplained Absence; read/repeat_for_each.js 'removed_ctl_manifest'): the controller of each permanent the exile removed, in
+    // that order, cloaks (or manifests) the top card of their own library
+    if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'removed_ctl_manifest') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const cloak = !!rfeOf(e, ctx).cloak; let n = 0;
+      for (const h of (ctx.removedCtls || []).slice()) if (h && !h.eliminated && h.you.library.length && h.manifest(null, cloak)) n++;
+      ctx.prevDid = n > 0; continue;
+    }
     if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'removed_ctl_reveal') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const rdr = rfeOf(e, ctx), sub = e.sub || [];
@@ -19331,6 +19550,9 @@ function grantHosts(g, e, ctx, rd) {
   // "Put a bounty counter on target creature an opponent controls. For as long as that creature has …, it has '…'" (Mathas):
   // "that creature" is the earlier step's target (the counter step leaves no ctx.last)
   if (!hosts && !ctx.announcing && rd.hostIs === 'that' && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) { const pa = priorAim(e, ctx); if (pa && pa.length) hosts = pa.filter(o => o.zone === 'battlefield'); }
+  // e2 (Setessan Tactics: "any number of target creatures each get +1/+1 and gain "{T}: …""): "those target creatures" are the earlier
+  // step's targets, never targets of their own (nothing chosen for this step on announcement)
+  if (!hosts && /^those (?:target )?creatures$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) { const pa = ctx.announcing ? [] : priorAim(e, ctx); hosts = (pa || []).filter(o => o.zone === 'battlefield'); }
   // an object that is not a creature ("target artifact you control gains …", Quicksmith Rebel): that kind of permanent
   if (!hosts) { const ty = ((e.target && e.target.object && e.target.object.types) || []).map(x => String(x).toLowerCase()); hosts = ownTargets(g, e, ctx, { anyController: true, creatures: !(ty.length && !ty.includes('creature')) }); }
   return hosts || [];
