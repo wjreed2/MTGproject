@@ -608,7 +608,10 @@ function manaCostGaps(def) {
     const sacSelfIn = !!mc && !mc.x && !mc.life && mc.mv > 0 && !cost.tap && !cost.untap_symbol && !cost.discard && !cost.life && !cost.other && !cost.remove_counter && !!cost.sacrifice && (/^(?:this|~)\b/i.test(cost.sacrifice.text || '') || /\bsacrifice (?:this|~)\b/i.test(rec.a.text || ''));
     // (e2, Game#sources lifeIn: "{B}, Pay 1 life: Add one mana of any color", Blood Celebrant; played in scripts/sim-part-e2-test.js)
     const lifeIn = !!mc && !mc.x && !mc.life && mc.mv > 0 && !cost.tap && !cost.untap_symbol && !cost.discard && !cost.sacrifice && !cost.remove_counter && !cost.other && cost.life > 0;
-    if ((cost.discard && !discardOne && !discardSac) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ && !varied && !sacSelfIn && !lifeIn)) out.push({ part: 'words:add_mana', reason: 'mana ability with an extra cost (unused): ' + String(rec.a.text || '').slice(0, 80) });
+    // (e2, Game#sources retIn: "{R}, Return this creature to its owner's hand: Add {C}{C}{R}", Grinning Ignus, manaExtra return_self;
+    // played in scripts/sim-part-e2-test.js)
+    const retIn = extra !== null && extra !== undefined && !!mc && !mc.x && !mc.life && mc.mv > 0 && !cost.tap && !cost.untap_symbol && !cost.discard && !cost.sacrifice && !cost.life && !cost.remove_counter && /^return (?:this|~)[a-z ]* to its owner's hand$/i.test(String(cost.other || '').trim());
+    if ((cost.discard && !discardOne && !discardSac) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ && !varied && !sacSelfIn && !lifeIn && !retIn)) out.push({ part: 'words:add_mana', reason: 'mana ability with an extra cost (unused): ' + String(rec.a.text || '').slice(0, 80) });
   }
   return out;
 }

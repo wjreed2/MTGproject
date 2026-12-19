@@ -6433,6 +6433,22 @@ for (const big of [false, true]) row(`Arcane Endeavor: ${big ? 'Divination cast 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Grinning Ignus: {R}, return this creature to its owner's hand: add {C}{C}{R}; activate only as a sorcery");
+row('Grinning Ignus pays for Divination from {U}{R} and goes back to the hand', () => {
+  const H = mk({ me: ['Grinning Ignus', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ig = H.put('me:Grinning Ignus'); const dv = H.put('me:Divination', 'hand');
+  H.cast('me:Divination', { pool: ['U', 'R'] }); H.settle();
+  check('Divination resolved', dv.zone === 'graveyard', [dv.zone, H.log(/Divination|Ignus/, 8)]);
+  check('Grinning Ignus returned to its owner\'s hand for the mana', ig.zone === 'hand' && H.log(/Grinning Ignus: returns to its owner's hand for mana/, 20).length === 1, [ig.zone, H.log(/Ignus/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Grinning Ignus: no {R} for its input, no mana; it stays', () => {
+  const H = mk({ me: ['Grinning Ignus', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ig = H.put('me:Grinning Ignus'); const dv = H.put('me:Divination', 'hand');
+  try { H.cast('me:Divination', { pool: ['U', 'U'] }); H.settle(); } catch (_) {}
+  check('Divination not cast, Ignus on the battlefield', dv.zone === 'hand' && ig.zone === 'battlefield', [dv.zone, ig.zone, H.log(/./, 30), g.bf.map(o => o.def.name)]);
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

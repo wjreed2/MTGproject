@@ -5835,6 +5835,15 @@ class Game {
           this.note(`    ${obj.def.name}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard for mana`); for (const o of picks) this.move(o, 'exile'); });
         continue;
       }
+      // e2 (Grinning Ignus: "{R}, Return this creature to its owner's hand: Add {C}{C}{R}. Activate only as a sorcery."): the
+      // source goes back to its owner's hand as the mana is used; sorcery timing as the spell being paid for began (the mana could
+      // have been made just before it was cast, with the stack empty: 307.1)
+      if (p.k === 'return_self') {
+        if (rd.t.sorcery) { const T = this.table, st = T ? T.stack.filter(x => x !== this._payFor && (x.obj || x) !== this._payFor) : [];
+          if (T ? !(T.active === this && (this.phase === 'main1' || this.phase === 'main2') && !st.length && !this.combat) : !(this.phase === 'main1' || this.phase === 'main2')) return false; }
+        pays.push(() => { if (obj.zone === 'battlefield') { this.note(`    ${obj.def.name}: returns to its owner's hand for mana`); this.move(obj, 'hand'); } });   // (as Game#activate's returnSelf)
+        continue;
+      }
       if (p.k === 'tap_others' && p.power) return null;   // T326: a total-power tap cost (Mossbridge Troll) is no mana ability's
       if (p.k === 'tap_others') {
         // "Tap an untapped creature you control" / "Tap two untapped Foods you control": tapping as a cost (not {T}) ignores summoning
@@ -6162,8 +6171,10 @@ class Game {
         // e2 (Blood Celebrant): "{B}, Pay 1 life: Add one mana of any color.": no {T}, a mana input (paid as a Signet's) and the life
         // (cost.life, paid by Game#pay), used once a payment
         const lifeIn = !extra && !!mc && !mc.x && !mc.life && mc.mv > 0 && !cost.tap && !cost.untap_symbol && !cost.discard && !cost.sacrifice && !cost.remove_counter && !cost.other && cost.life > 0;
-        if (lifeIn) extra = () => this.note(`    ${d.name}: pays ${cost.mana} and ${cost.life} life for mana`);   // (the life: Game#pay, as Treasonous Ogre's)
-        if ((cost.discard && !discardOne && !discardSac) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ && !vary && !sacSelfIn && !lifeIn)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
+        if (lifeIn) extra = () => this.note(`    ${d.name}: pays ${cost.mana} and ${cost.life} life for mana`);
+        // e2 (Grinning Ignus): a mana input beside a cost read as the source's own return to hand (manaExtra return_self): used once, like a Treasure
+        const retIn = !!extra && !!mc && !mc.x && !mc.life && mc.mv > 0 && !cost.tap && !cost.untap_symbol && !cost.discard && !cost.sacrifice && !cost.life && !cost.remove_counter && /^return (?:this|~)[a-z ]* to its owner's hand$/i.test(String(cost.other || '').trim());   // (the life: Game#pay, as Treasonous Ogre's)
+        if ((cost.discard && !discardOne && !discardSac) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ && !vary && !sacSelfIn && !lifeIn && !retIn)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
         const input = mc ? mc.generic : 0, inputPips = mc ? mc.pips : [];
         if (cost.life && (this.you.life <= 12 + cost.life || (this.table && this.table.costBanWhy(this, 'life', true)))) continue;
         let sac = cost.sacrifice;
