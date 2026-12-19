@@ -22820,5 +22820,22 @@ row("Stolen Uniform: Courser 5/3 with op's Bonesplitter; next turn Bonesplitter 
   check('unattached by the Uniform', H.log(/Bonesplitter is unattached from Centaur Courser/).length === 1, H.log(/Bonesplitter/, 8));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Gather Specimens: "If a creature would enter the battlefield under an opponent's control this turn, it enters under your control
+// instead." (read/replacement.js enterGatherTurn; Game#cast Table#enterGather; Game#move, Game#createToken))
+console.log("Gather Specimens: op's Grizzly Bears and Raise the Alarm Soldiers enter under my control this turn; my own Centaur Courser stays mine");
+row("Gather Specimens: op casts Grizzly Bears and Raise the Alarm after it: all three creatures are mine; next turn op's enter as usual", () => {
+  const H = mk({ me: ['Gather Specimens', 'Centaur Courser'], op: ['Grizzly Bears', 'Raise the Alarm', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Gather Specimens', 'hand'); H.settle();
+  H.cast('me:Gather Specimens', { pool: ['U', 'U', 'U', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  H.put('op:Grizzly Bears', 'hand'); H.cast('op:Grizzly Bears', { pool: ['G', 'C'], keepTurn: true }); H.settle();
+  check("Grizzly Bears entered under my control", g.bf.some(x => x.def.name === 'Grizzly Bears') && !o.bf.some(x => x.def.name === 'Grizzly Bears'), [H.bf('me'), H.bf('op'), H.log(/Bears|Gather/, 8)]);
+  H.put('op:Raise the Alarm', 'hand'); H.cast('op:Raise the Alarm', { pool: ['W', 'C'], keepTurn: true }); H.settle();
+  check('both Soldier tokens are mine', g.bf.filter(x => x.isToken && /Soldier/.test(x.def.name)).length === 2 && !o.bf.some(x => x.isToken), [H.bf('me'), H.bf('op')]);
+  H.put('me:Centaur Courser', 'hand'); H.cast('me:Centaur Courser', { pool: ['G', 'C', 'C'], keepTurn: true }); H.settle();
+  check('my own Courser is mine', g.bf.some(x => x.def.name === 'Centaur Courser'), H.bf('me'));
+  H.turn('op', { main1: () => { H.put('op:Hill Giant', 'hand'); H.cast('op:Hill Giant', { pool: ['R', 'C', 'C', 'C'], keepTurn: true }); } });
+  check("next turn: op's Hill Giant is op's", o.bf.some(x => x.def.name === 'Hill Giant'), [H.bf('op'), H.bf('me')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1285,6 +1285,9 @@ class Game {
         return h.move(n, 'battlefield', Object.assign({}, opts, { underOpp: true }));
       }
     }
+    // T326 (Gather Specimens, Table#enterGather): a creature that would enter under an opponent of that player's control enters under theirs
+    if (to === 'battlefield' && from !== 'battlefield' && this.table && !opts.gathered && obj.def && obj.def.types && obj.def.types.has('creature')) { const gt = this.gatherOf();
+      if (gt) { this.note(`    ${obj.def.name} enters under ${gt.name}'s control instead (${this.table.enterGather.src ? this.table.enterGather.src.def.name : 'a replacement'})`); const n = gt.borrow(this, obj, 'quiet'); if (!n) return false; return gt.move(n, 'battlefield', Object.assign({}, opts, { gathered: true })); } }
     if (obj.discardKey) obj.discardKey = null;   // K6b: a new object (400.7); Game#discard stamps it again
     if (to === 'exile' && from === 'battlefield' && this.table && this.trigTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be exiled (a triggered ability you control)`); return false; }   // T36 (The Master, Multiplied)
     if (obj.uncounterable && from === 'stack' && to !== 'stack') obj.uncounterable = false;   // T23: a spell's "can't be countered" ends with the spell (400.7)
@@ -2418,7 +2421,10 @@ class Game {
     for (const h of this.table ? this.table.games : [this]) { if (h.eliminated) continue; const rr = h === this ? r : h.rules(); for (const k of rr.tokenMultAny || []) if (!k.creatures || (def && def.types && def.types.has('creature'))) tm *= k.k; }
     return Math.min(64, r.tokenMult * cr * tm);
   }
+  /** T326 (Gather Specimens): the player whose "enters under your control instead" is live this turn, when this player is their opponent. */
+  gatherOf() { const T = this.table, ge = T && T.enterGather; return ge && ge.key === T.turnId() && ge.g !== this && !ge.g.eliminated && !this.eliminated ? ge.g : null; }
   createToken(def, opts) {
+    { const gt = def && def.types && def.types.has('creature') && !(opts && opts.gathered) ? this.gatherOf() : null; if (gt) { this.note(`    ${def.name} token enters under ${gt.name}'s control instead`); return gt.createToken(def, Object.assign({}, opts, { gathered: true })); } }   // T326 (Gather Specimens)
     // Caps, recorded once a game: past them no more tokens are made (the board already decides the game).
     const capped = why => { this.capped = this.capped || new Set(); if (!this.capped.has(def.name + why)) { this.capped.add(def.name + why); this.skip(def.name, why); this.note(`    (${def.name}: ${why})`); } return null; };
     if (this.bf.length >= this.capOf('permanents', MAX_PERMANENTS)) return capped('permanent cap reached (token not made)');
@@ -8493,6 +8499,7 @@ class Game {
         if (w.who === 'all') { const key = this.dmgKey(); for (const h of this.table ? this.table.games.filter(x => !x.eliminated && !(w.opp && x === this)) : [this]) (h.exileInstead = h.exileInstead || []).push({ key, what: 'creature', caught: [] }); this.note(`    this turn, creatures${w.opp ? " this player's opponents control" : ''} that would die are exiled instead`); }
         else ctx.dieExile = true;
       }
+      if (!fizzled && d.rdReps && d.rdReps.enterGatherTurn && this.table) { this.table.enterGather = { key: this.table.turnId(), g: this, src: obj }; this.note(`    this turn, creatures that would enter under ${this.name}'s opponents' control enter under ${this.name}'s instead`); }   // T326 (Gather Specimens)
       if (!fizzled && d.rdReps && d.rdReps.enterShuffleTurn && this.table) { this.table.enterShuffleTurn = { key: this.table.turnId(), src: obj }; this.note('    this turn, creatures that would enter from exile or after being cast from exile are shuffled into their libraries instead'); }   // T326 (Don't Blink)
       if (!fizzled && d.rdReps && d.rdReps.enterExileTurn && this.table) { this.table.enterExileTurn = { key: this.table.turnId(), nontoken: d.rdReps.enterExileTurn.nontoken, src: obj }; this.note('    this turn, creatures that would enter without being cast are exiled instead'); }   // T92 (Hallowed Moonlight)
       if (!fizzled && d.rdReps && d.rdReps.loseNext && this.table) { this.loseNext = Object.assign({ key: this.table.turnId(), by: obj }, d.rdReps.loseNext); this.note(`    the next time ${this.name} would lose the game this turn, they draw ${d.rdReps.loseNext.draw} cards and their life total becomes ${d.rdReps.loseNext.life} instead`); }   // e2 (Stunning Reversal: read/replacement.js lose_next_turn)

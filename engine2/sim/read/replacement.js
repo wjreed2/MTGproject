@@ -209,6 +209,7 @@ const EACH_PLAY = /\beach player may play lands and cast spells from among cards
 // T326 (Tomorrow, Azami's Familiar): "If you would draw a card, look at the top three cards of your library instead. Put one of those
 // cards into your hand and the rest on the bottom of your library in any order." (Game#drawReplaced 'look_pick'; its look_at and
 // tuck are this replacement's: read/reveal.js, read/tuck.js)
+const GATHER = /^(?:until end of turn, )?if a creature would enter(?: the battlefield)? under an opponent'?s control this turn, it enters under your control instead\.?$/;   // T326 (Gather Specimens)
 const DONT_BLINK = /^until end of turn, if one or more creatures would enter from exile or after being cast from exile, their owners shuffle them into their libraries instead\.?$/;   // T326 (Don't Blink)
 const LOOK_DRAW = /^if you would draw a card, look at the top (two|three|four|five) cards of your library instead\. put one of (?:those cards|them) into your hand and the rest on the bottom of your library in any order\.?$/;
 // T326 (Enduring Renewal): "If you would draw a card, reveal the top card of your library instead. If it's a creature card, put it
@@ -257,6 +258,7 @@ function read(rec, def) {
   const a = rec && rec.a;
   if (!a) return { form: 'unread', unread: '(no ability)' };
   const key = lc(a.text).length + '|' + ((def && def.name) || '');
+  if (def && def.isPermanent === false && GATHER.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { form: 'enter_gather_turn', cls: { kind: 'read_elsewhere' } };   // T326 (Gather Specimens): Game#cast enterGatherTurn
   if (def && def.isPermanent === false && DONT_BLINK.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { form: 'enter_shuffle_turn', cls: { kind: 'read_elsewhere' } };   // T326 (Don't Blink): Game#cast enterShuffleTurn
   if (a.rdRep && (a.rdRep.repKey === key || !def)) return a.rdRep;
   const rd = one(rec, def);
@@ -600,6 +602,9 @@ function parse(def) {
   // their owners shuffle them into their libraries instead.": made as the spell resolves, for the turn (Game#cast enterShuffleTurn;
   // Game#move); its tuck is this reading's (read/tuck.js)
   if (def.isPermanent === false) for (const rec of def.replacements || []) if (rec && rec.a && DONT_BLINK.test(lc(rec.a.text).trim().replace(/\s+/g, ' '))) out.enterShuffleTurn = true;
+  // T326 (Gather Specimens): "If a creature would enter the battlefield under an opponent's control this turn, it enters under your control
+  // instead.": made as the spell resolves, for the turn (Game#cast Table#enterGather; Game#move, Game#createToken)
+  if (def.isPermanent === false) for (const rec of def.replacements || []) if (rec && rec.a && GATHER.test(lc(rec.a.text).trim().replace(/\s+/g, ' '))) out.enterGatherTurn = true;
   // T92: a spell's "Until end of turn, if a creature would enter and it wasn't cast, exile it instead" (Hallowed Moonlight), filed as a
   // branch around an exile: made as the spell resolves, for the turn (Game#cast enterExileTurn; Game#move). It was a play-only gap.
   if (def.isPermanent === false) for (const a of def.abilities || []) for (const e of (a && a.effects) || []) {
@@ -610,7 +615,7 @@ function parse(def) {
     }
   }
   if (out.toStatics) { for (const rec of out.toStatics) { def.replacements.splice(def.replacements.indexOf(rec), 1); (def.statics = def.statics || []).push(rec); } delete out.toStatics; }
-  def.rdReps = out.enterShuffleTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
+  def.rdReps = out.enterGatherTurn || out.enterShuffleTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
   return def;
 }
 /** The unread replacement abilities of a card (the lock: words:replacement). */
@@ -627,4 +632,4 @@ function readRow(row) {
   return read({ a }, def);
 }
 
-module.exports = { EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK };
+module.exports = { GATHER, EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK };

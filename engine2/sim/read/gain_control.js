@@ -358,6 +358,8 @@ function read(e, a, def, clause) {
   s = sub(s);
   const key = s + '|' + ((def && def.name) || '') + '|' + at.length;
   if (e.rd && e.rd.key === key) return e.rd;
+  // T326 (Gather Specimens): the spell's replacement, filed as a control change: read/replacement.js enterGatherTurn plays it
+  if (a && a.kind === 'replacement' && require('./replacement').GATHER.test(at.trim().replace(/\s+/g, ' '))) { const r = { form: 'by', by: 'replacement', key }; Object.defineProperty(e, 'rd', { value: r, enumerable: false, writable: true, configurable: true }); return r; }
   // T326 (Stolen Uniform): "Choose target creature you control and target Equipment. Gain control of that Equipment until end of turn.": the
   // Equipment is this effect's target; the creature is the attach's after it (read/attach.js "attach it to the chosen creature")
   s = s.replace(/^choose target creature you control and target (equipment|aura)\. gain control of that \1 until end of turn\.?$/, 'gain control of target $1 until end of turn');
