@@ -13770,6 +13770,16 @@ function peek(g, e, ctx) {
       g.revealed([pick], 'library'); ctx.last = [pick]; ctx.revealed = looked.filter(o => o !== pick);
       return true;
     }
+    case 'keep_one_top': {   // e2 (Devourer of Destiny; read/reveal.js): one of the looked-at cards back on top (the AI: the one it most wants to draw; a person picks, or none)
+      if (ctx.announcing) return false;
+      const cs = (ctx.revealedWay || []).filter(o => o && o.zone === 'library' && g.you.library.includes(o));
+      if (!cs.length) return false;
+      let one = [].concat((g.pilot.chooseSearch ? g.pilot.chooseSearch(g, cs, 1, { to: 'hand', must: g.isHuman ? 0 : 1, src: ctx.src, looked: true }) : null) || []).find(o => cs.includes(o)) || null;
+      if (!one && !g.isHuman) one = cs.slice().sort((a, b) => (g.pilot.priority ? g.pilot.priority(g, b) - g.pilot.priority(g, a) : 0) || (b.def.mv || 0) - (a.def.mv || 0))[0];
+      ctx.revealedWay = cs.filter(o => o !== one);
+      if (one) { const L = g.you.library; L.splice(L.indexOf(one), 1); L.unshift(one); g.note(`    puts a card back on top`); }
+      return !!one;
+    }
     case 'last_to_hand': {   // T326 (Omnath, Locus of All; read/reveal.js)
       const cs = [].concat(ctx.last || []).filter(o => o && o.def && o.zone === 'library' && g.you.library.includes(o));
       for (const o of cs) g.move(o, 'hand');

@@ -204,6 +204,9 @@ function classify(e, rd, w0, at, a, def) {
   // upkeep, …": the reveal is made before the game (game.js openingHandActions, read/trigger_phase.js rd.opening), not by the trigger
   if (e.op === 'reveal' && /^(?:you may )?reveal this card from your opening hand$/.test(w) && /^you may reveal this card from your opening hand\. if you do, at the beginning of the first upkeep, /.test(lc(at || ''))) return set('by', { by: 'opening', pub: true });
   if (e.op === 'reveal' && /^put it into your hand, whether or not you reveal it$/.test(w)) return set('last_to_hand', { pub: false });
+  // e2 (Devourer of Destiny): "Look at the top four cards of your library. You may put one of those cards back on top of your library.
+  // Exile the rest.": one of the looked-at cards kept on top (effects.js 'keep_one_top'); the rest are read/exile.js 'looked_rest'
+  if (e.op === 'look_at' && /^you may put one of those cards back on top of your library\.?$/.test(lc(e.text || '').trim()) && /\blook at the top \w+ cards of your library\. you may put one of those cards back on top of your library\. exile the rest\b/.test(lc(at || ''))) return set('keep_one_top', { pub: false, may: false });   // (its "you may" is the handler's: a person may keep none)
   // T326 (Sigarda's Splendor): "note your life total": the life total kept on this permanent (effects.js look_at 'note_life';
   // Game#enter notes it as the permanent enters; filter.js 'noted_life')
   if (e.op === 'look_at' && /^note your life total$/.test(w)) return set('note_life', { pub: false });

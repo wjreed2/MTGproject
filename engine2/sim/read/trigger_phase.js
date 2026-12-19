@@ -94,6 +94,8 @@ function read(rec, def, spec) {
   if (rec.keyword || KW_LINE.test(String(rec.a.text || '').trim())) rd = { step: spec.step, keyword: true };
   // T326 batch E (Chancellor of the Forge): "You may reveal this card from your opening hand. If you do, at the beginning of the
   // first upkeep, …": a delayed trigger made before the game (Game#openingHandActions rd.opening), never a step trigger of its own
+  // e2 (Devourer of Destiny): "… at the beginning of your first upkeep, …": this player's own first upkeep (opening 'own': Game#atUpkeep)
+  else if (spec.step === 'upkeep' && /^you may reveal this card from your opening hand\. if you do, at the beginning of your first upkeep, /i.test(String(rec.a.text || '').trim())) { rd = { step: spec.step, whose: 'you', delayed: { whose: 'next' }, opening: 'own' }; Object.defineProperty(rd, 'head', { value: 'at the beginning of your first upkeep', enumerable: false, configurable: true }); }
   else if (spec.step === 'upkeep' && /^you may reveal this card from your opening hand\. if you do, at the beginning of the first upkeep, /i.test(String(rec.a.text || '').trim())) { rd = { step: spec.step, whose: 'each', delayed: { whose: 'next' }, opening: true }; Object.defineProperty(rd, 'head', { value: 'at the beginning of the first upkeep', enumerable: false, configurable: true }); }
   // T326 (Hibernation's End): "Whenever you pay this enchantment's cumulative upkeep, …" filed as an upkeep trigger: cards.js
   // (cumulative upkeep) puts it on the stack once the upkeep is paid (rd.cuPaid); it never fires as a step trigger (whose 'none')

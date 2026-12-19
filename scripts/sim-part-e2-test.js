@@ -6931,6 +6931,39 @@ row("Astrologian's Planisphere", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Breeches, the Blastmaker: your second spell each turn: you may sacrifice an artifact; if you do, flip: when you win, copy that spell; when you lose, damage equal to its mana value to any target");
+for (const win of [true, false]) row(`Breeches, the Blastmaker, ${win ? 'won: Divination is copied' : 'lost: 3 damage (its mana value)'}`, () => {
+  const H = mk({ me: ['Breeches, the Blastmaker', 'Sol Ring', 'Memnite', 'Divination', 'Island', 'Island', 'Island', 'Island', 'Island', 'Island'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const br = H.put('me:Breeches, the Blastmaker'), sr = H.put('me:Sol Ring'); H.put('op:Hill Giant'); H.settle();
+  let i = 0; const r0 = g.rng.bind(g); g.rng = () => (i++ < 1 ? (win ? 0.1 : 0.9) : r0());
+  H.cast('me:Memnite', { keepTurn: true }); H.settle();
+  check('the first spell: no flip, the Sol Ring kept', sr.zone === 'battlefield', [sr.zone, H.log(/Breeches|sacrific|flip/i, 6)]);
+  const hand = g.you.hand.length, l0 = o.you.life;
+  H.cast('me:Divination', { pool: ['U', 'C', 'C'], keepTurn: true }); H.settle();
+  const mm = H.find('me:Memnite', ['battlefield', 'graveyard']);
+  check('the second spell: an artifact sacrificed (Sol Ring or Memnite), a coin flipped', (sr.zone === 'graveyard' || (mm && mm.zone === 'graveyard')) && H.log(/coin flip/i, 10).length > 0, [sr.zone, mm && mm.zone, H.log(/Breeches|sacrific|flip/i, 8)]);
+  if (win) check('won: Divination copied: four cards drawn', g.you.hand.length === hand + 4, [g.you.hand.length, hand, H.log(/cop|draws/i, 8)]);
+  else check('lost: two cards drawn, and Breeches dealt 3 damage (to op or its Hill Giant)', g.you.hand.length === hand + 2 && (l0 - o.you.life === 3 || H.find('op:Hill Giant', ['graveyard'])), [g.you.hand.length, hand, o.you.life, l0, H.log(/damage|draws/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Devourer of Destiny: revealed from the opening hand: at the beginning of your first upkeep, look at the top four, you may put one back on top, exile the rest");
+row('Devourer of Destiny: revealed; at my first upkeep (not op\'s) one of the top four kept, three exiled', () => {
+  const H = mk({ me: ['Devourer of Destiny', 'Hill Giant', 'Lightning Bolt', 'Divination', 'Forest', 'Island', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Devourer of Destiny', 'hand'); H.settle();
+  g.openingHandActions(true);
+  H.turn('op', {});
+  const L = g.you.library, top4 = L.slice(0, 4);
+  check("nothing happens at op's upkeep", top4.every(o => o.zone === 'library'), top4.map(o => o.zone));
+  H.turn('me', {});
+  const ex = top4.filter(o => o.zone === 'exile'), kept = top4.filter(o => o.zone !== 'exile');
+  check('three of the top four exiled; the kept one drawn in the draw step', ex.length === 3 && kept.length === 1 && kept[0].zone === 'hand', [ex.length, kept.map(o => o.def.name + ':' + o.zone), H.log(/Devourer|exile|back on top/i, 8)]);
+  H.turn('op', {}); const n = g.you.exile.length; H.turn('me', {});
+  check('only the first upkeep', g.you.exile.length === n, [g.you.exile.length, n]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

@@ -402,6 +402,8 @@ function walkAbility(a, def) {
     if (!x || typeof x !== 'object') continue;
     const c = lc(x.condition && x.condition.text).replace(/[.,]$/, '').trim();
     if (x.op === 'branch' && c) for (const e of x.sub || []) if (e && e.op === 'copy_spell' && e.rd && e.rd.words && e.rd.words.startsWith(c + ', ')) { const rest = e.rd.words.slice(c.length + 2); delete e.rd; read(e, a, def, rest); }
+    // (e2 Breeches, the Blastmaker: "flip a coin. When you win the flip, copy that spell": the flip's own effects are the win's)
+    if (x.op === 'flip_coin') for (const e of x.sub || []) { const wm = e && e.op === 'copy_spell' && e.rd && e.rd.words && /^(?:when|if) you win the flip, /.exec(e.rd.words); if (wm) { const rest = e.rd.words.slice(wm[0].length); delete e.rd; read(e, a, def, rest); } }
     unCond(x.sub); if (x.modes && x.modes.options) for (const o of x.modes.options) unCond([].concat(o));
   } };
   unCond(a.effects);

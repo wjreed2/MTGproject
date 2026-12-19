@@ -11168,7 +11168,7 @@ class Game {
       if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: o }, `Reveal ${o.def.name} from your opening hand`)) continue;
       this.note(`${o.def.name} is revealed from the opening hand`);
       const g = this, effs = r.a.effects || [], text = r.a.text, f = () => { if (!g.eliminated && !g.over) g.queueDelayed(o, text, { effects: effs }); };
-      (this.table ? this.table.nextUpkeep : (this.atUpkeep = this.atUpkeep || [])).push(f);
+      (this.table && rd.opening !== 'own' ? this.table.nextUpkeep : (this.atUpkeep = this.atUpkeep || [])).push(f);   // (e2 Devourer of Destiny: 'own', this player's first upkeep)
     }
     // e2 (Chancellor of the Annex): "… when each opponent casts their first spell of the game, counter that spell unless that player
     // pays {1}" (read/trigger_cast_spell.js rd.opening): revealed, kept (annexReveals) for Game#cast to queue on each opponent's first spell
