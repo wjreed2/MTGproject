@@ -23974,5 +23974,25 @@ for (const ai of [false, true]) row(`Arni Metalbrow (${ai ? 'AI' : 'person'}): C
   check('op took 6 + 3 + 2 = 11', H.G('op').you.life === 40 - 11, H.G('op').you.life);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Smoky Lounge // Misty Salon: first main phase, add {R}{R} only for Room spells and unlocking doors; unlocking Misty Salon makes an X/X flying Spirit, X = unlocked doors among my Rooms');
+row('Smoky Lounge: the {R}{R} pays to unlock Misty Salon (with {U}{C}); a 2/2 Spirit; the {R}{R} cannot pay for Hill Giant even with {C}{C}', () => {
+  const N = 'Smoky Lounge // Misty Salon';
+  const H = mk({ me: [N, 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const rm = H.put('me:' + N); H.settle();
+  let rr = null, gi = null, sp = null;
+  H.turn('me', { main1: () => {
+    rr = g.you.pool.slice();
+    const hg = H.find('me:Hill Giant'); g.you.library.splice(g.you.library.indexOf(hg), 1); g.you.hand.push(hg); hg.zone = 'hand';
+    g.you.pool.push('C', 'C'); gi = g.castable(hg, 'hand'); g.you.pool.splice(g.you.pool.length - 2, 2);   // {R}{R} + {C}{C}: four mana, but the {R}{R} is Room-only
+    g.you.pool.push('U', 'C');
+    const os = (g.unlockOptions() || []).filter(o => o.obj === rm);
+    if (os.length) g.unlock(os[0]); H.settle();
+    sp = g.bf.find(o => o.isToken && o.def.name === 'Spirit');
+  } });
+  check('{R}{R} added in the first main phase', rr && rr.filter(m => String(m.c || m).includes('R')).length >= 2, rr);
+  check('the restricted {R}{R} cannot cast Hill Giant', !gi, gi);
+  check('Misty Salon unlocked with it: a 2/2 flying Spirit', !!sp && g.chars(sp).power === 2 && rm.unlocked, [!!sp, sp && g.chars(sp).power, H.log(/unlock|Spirit|add/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

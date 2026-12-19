@@ -389,6 +389,7 @@ function family(s) {
   if (/^(?:for )?each one they gained control of this way$/.test(s)) return { what: 'count', count: 'step', step: 'given' };   // (T326: "each card drawn this way", Messenger Jays' discard)
   // T26: 'the number of cards in your library' (Enter the Infinite, Thassa's Oracle): counted as the effect resolves
   if (/^the number of cards in your library$/.test(s)) return { what: 'count', count: 'libYou', t26: true };
+  if (/^the number of unlocked doors among rooms you control$/.test(s)) return { what: 'count', count: 'unlockedDoors', t26: true };   // T326 (Smoky Lounge // Misty Salon: filter.js, 709.5)
   // T26: 'for each {S} spent to cast this spell' (Search for Glory, Tundra Fumarole): the mana from snow sources spent on it
   // (Game#cast obj.spentSnow, one entry per unit)
   if (/^for each \{s\} spent to cast this spell$/.test(s)) return { what: 'count', count: 'snowSpent', t26: true };

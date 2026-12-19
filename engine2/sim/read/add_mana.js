@@ -296,7 +296,7 @@ function spend(text) {
     if (/^turn (?:an? )?(?:permanents?|creatures?) face up$/.test(p)) (sp.faceUp = sp.faceUp || []).push({ kinds: null });   // T157: any face-down permanent (Game#faceUpOptions)
     else if (/^pay a mana cost to turn a manifested creature face up$/.test(p)) (sp.faceUp = sp.faceUp || []).push({ kinds: ['manifest'] });
     else if (/^pay (?:an? )?morph costs?$/.test(p)) (sp.faceUp = sp.faceUp || []).push({ kinds: ['morph', 'megamorph'] });   // (702.37b: a megamorph cost is a morph cost)
-    else if (/^unlock (?:a|that) door$/.test(p)) sp.unlock = true;                       // T157: Game#unlockOptions
+    else if (/^unlock (?:(?:a|that) door|doors)$/.test(p)) sp.unlock = true;                       // T157: Game#unlockOptions
     // T342: foretelling is a special action (702.143a: Game#castable 'foretell_exile', spendOn obj.planMode), not a cast
     else if (/^foretell (?:cards|a card(?: from your hand)?)$/.test(p)) sp.foretell = true;
     // T342: "pay a disturb cost" (Unblinking Observer): the spell cast with disturb (702.146a, Game#castable 'disturb')
