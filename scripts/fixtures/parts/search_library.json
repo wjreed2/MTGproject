@@ -1,0 +1,7390 @@
+{
+ "part": "search_library",
+ "rows": [
+  {
+   "card": "Evolving Wilds",
+   "variation": "find: basic land; to battlefield tapped",
+   "text": "Search for a basic land card, put it onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Evolving Wilds"
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": "Forest"
+     }
+    },
+    {
+     "activate": "me:Evolving Wilds"
+    },
+    {
+     "where": {
+      "me:Evolving Wilds": "graveyard",
+      "me:Forest": "battlefield"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Forest": true
+     }
+    },
+    {
+     "shuffled": {
+      "me": true,
+      "op": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rampant Growth",
+   "variation": "find: basic land; to battlefield tapped",
+   "text": "Search for a basic land card, put that card onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": "Island"
+     }
+    },
+    {
+     "cast": "me:Rampant Growth"
+    },
+    {
+     "where": {
+      "me:Island": "battlefield"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Island": true
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wayfarer's Bauble",
+   "variation": "find: basic land; to battlefield tapped",
+   "text": "{2}, {T}, Sacrifice: search for a basic land card, put it onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Wayfarer's Bauble"
+    },
+    {
+     "search": {
+      "me": "Swamp"
+     }
+    },
+    {
+     "activate": "me:Wayfarer's Bauble"
+    },
+    {
+     "where": {
+      "me:Swamp": "battlefield",
+      "me:Wayfarer's Bauble": "graveyard"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Swamp": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wayfarer's Bauble",
+   "variation": "find: basic land only (a nonbasic is not found)",
+   "text": "basic land card",
+   "steps": [
+    {
+     "put": "me:Wayfarer's Bauble"
+    },
+    {
+     "search": {
+      "me": "Command Tower"
+     }
+    },
+    {
+     "activate": "me:Wayfarer's Bauble"
+    },
+    {
+     "where": {
+      "me:Command Tower": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Command Tower"
+    ]
+   }
+  },
+  {
+   "card": "Expedition Map",
+   "variation": "find: land (type); to hand; revealed",
+   "text": "Search for a land card, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Expedition Map"
+    },
+    {
+     "search": {
+      "me": "Command Tower"
+     }
+    },
+    {
+     "activate": "me:Expedition Map"
+    },
+    {
+     "where": {
+      "me:Command Tower": "hand"
+     }
+    },
+    {
+     "logHas": {
+      "1 card (revealed)": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Command Tower"
+    ]
+   }
+  },
+  {
+   "card": "Fabricate",
+   "variation": "find: artifact (type); to hand; revealed",
+   "text": "Search for an artifact card, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "cast": "me:Fabricate"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "logHas": {
+      "1 card (revealed)": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Sylvan Scrying",
+   "variation": "find: land (type); to hand",
+   "text": "Search for a land card, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Sol Ring",
+       "Command Tower"
+      ]
+     }
+    },
+    {
+     "cast": "me:Sylvan Scrying"
+    },
+    {
+     "where": {
+      "me:Command Tower": "hand",
+      "me:Sol Ring": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring",
+     "Command Tower"
+    ]
+   }
+  },
+  {
+   "card": "Steelshaper's Gift",
+   "variation": "find: subtype (Equipment)",
+   "text": "Search for an Equipment card, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Rancor",
+       "Bonesplitter"
+      ]
+     }
+    },
+    {
+     "cast": "me:Steelshaper's Gift"
+    },
+    {
+     "where": {
+      "me:Bonesplitter": "hand",
+      "me:Rancor": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Bonesplitter",
+     "Rancor"
+    ]
+   }
+  },
+  {
+   "card": "Open the Armory",
+   "variation": "find: subtype (Aura or Equipment)",
+   "text": "Search for an Aura or Equipment card, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Sol Ring",
+       "Rancor"
+      ]
+     }
+    },
+    {
+     "cast": "me:Open the Armory"
+    },
+    {
+     "where": {
+      "me:Rancor": "hand",
+      "me:Sol Ring": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring",
+     "Rancor"
+    ]
+   }
+  },
+  {
+   "card": "Nature's Lore",
+   "variation": "find: subtype (Forest); to battlefield untapped",
+   "text": "Search for a Forest card, put that card onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Island",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Nature's Lore"
+    },
+    {
+     "where": {
+      "me:Forest": "battlefield"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Forest": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Three Visits",
+   "variation": "find: subtype (Forest); to battlefield untapped",
+   "text": "Search for a Forest card, put that card onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Plains"
+      ]
+     }
+    },
+    {
+     "cast": "me:Three Visits"
+    },
+    {
+     "where": {
+      "me:Plains": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Farseek",
+   "variation": "find: subtype alternatives (Plains, Island, Swamp or Mountain); tapped",
+   "text": "Search for a Plains, Island, Swamp, or Mountain card, put it onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Mountain"
+      ]
+     }
+    },
+    {
+     "cast": "me:Farseek"
+    },
+    {
+     "where": {
+      "me:Mountain": "battlefield",
+      "me:Forest": "library"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Mountain": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Squadron Hawk",
+   "variation": "find: by name (named ~); up to three; may",
+   "text": "You may search for up to three cards named Squadron Hawk, reveal them, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Squadron Hawk",
+       "Squadron Hawk",
+       "Squadron Hawk",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "put": "me:Squadron Hawk"
+    },
+    {
+     "count": {
+      "me:hand": "+3",
+      "me:Squadron Hawk": 1
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Squadron Hawk x4",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Tempest Hawk",
+   "variation": "find: by name (named ~)",
+   "text": "You may search for a card named Tempest Hawk, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Tempest Hawk"
+    },
+    {
+     "search": {
+      "me": [
+       "Tempest Hawk"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Tempest Hawk",
+     "accept": true
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Tempest Hawk x2"
+    ]
+   }
+  },
+  {
+   "card": "Tower Winder",
+   "variation": "find: by name (another card) in library and/or graveyard",
+   "text": "You may search your library and/or graveyard for a card named Command Tower, reveal it, and put it into your hand. If you search your library this way, shuffle.",
+   "steps": [
+    {
+     "graveyard": "me:Command Tower"
+    },
+    {
+     "search": {
+      "me": [
+       "Command Tower"
+      ]
+     }
+    },
+    {
+     "put": "me:Tower Winder"
+    },
+    {
+     "where": {
+      "me:Command Tower": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Command Tower",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Ranger-Captain of Eos",
+   "variation": "find: mana value N or less",
+   "text": "You may search for a creature card with mana value 1 or less, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "put": "me:Ranger-Captain of Eos"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "hand",
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Llanowar Elves",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Chord of Calling",
+   "variation": "find: mana value X or less; to battlefield",
+   "text": "Search for a creature card with mana value X or less, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Serra Angel",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Chord of Calling",
+     "x": 4
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Serra Angel": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Green Sun's Zenith",
+   "variation": "find: colour (green) and mana value X; to battlefield",
+   "text": "Search for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle this card into its owner's library.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Goblin Guide",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "cast": "me:Green Sun's Zenith",
+     "x": 1
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "me:Goblin Guide": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Llanowar Elves",
+     "Goblin Guide"
+    ]
+   }
+  },
+  {
+   "card": "Summoner's Pact",
+   "variation": "find: colour (green)",
+   "text": "Search for a green creature card, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Goblin Guide"
+      ]
+     }
+    },
+    {
+     "cast": "me:Summoner's Pact"
+    },
+    {
+     "where": {
+      "me:Goblin Guide": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Goblin Guide",
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "card": "Summoner's Pact",
+   "variation": "find: colour (green), the fitting card",
+   "text": "green creature card",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "cast": "me:Summoner's Pact"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Goblin Guide",
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "card": "Imperial Recruiter",
+   "variation": "find: power 2 or less",
+   "text": "Search for a creature card with power 2 or less, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Shivan Dragon",
+       "Goblin Guide"
+      ]
+     }
+    },
+    {
+     "put": "me:Imperial Recruiter"
+    },
+    {
+     "where": {
+      "me:Goblin Guide": "hand",
+      "me:Shivan Dragon": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Shivan Dragon",
+     "Goblin Guide",
+     "Imperial Recruiter"
+    ]
+   }
+  },
+  {
+   "card": "Recruiter of the Guard",
+   "variation": "find: toughness 2 or less",
+   "text": "Search for a creature card with toughness 2 or less, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Serra Angel",
+       "Silvercoat Lion"
+      ]
+     }
+    },
+    {
+     "put": "me:Recruiter of the Guard"
+    },
+    {
+     "where": {
+      "me:Silvercoat Lion": "hand",
+      "me:Serra Angel": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel",
+     "Silvercoat Lion",
+     "Recruiter of the Guard"
+    ]
+   }
+  },
+  {
+   "card": "Demonic Tutor",
+   "variation": "find: any card; to hand; not revealed",
+   "text": "Search for a card, put that card into your hand, then shuffle.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Demonic Tutor"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "hand"
+     }
+    },
+    {
+     "logHas": {
+      "(revealed)": false
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Grim Tutor",
+   "variation": "find: any card; to hand",
+   "text": "Search for a card, put that card into your hand, then shuffle. You lose 3 life.",
+   "steps": [
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "cast": "me:Grim Tutor"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:life": "-3"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring"
+    ]
+   }
+  },
+  {
+   "card": "Diabolic Tutor",
+   "variation": "find: any card; to hand",
+   "text": "Search for a card, put that card into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Shivan Dragon"
+      ]
+     }
+    },
+    {
+     "cast": "me:Diabolic Tutor"
+    },
+    {
+     "where": {
+      "me:Shivan Dragon": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Shivan Dragon"
+    ]
+   }
+  },
+  {
+   "card": "Vampiric Tutor",
+   "variation": "to: top of library after the shuffle",
+   "text": "Search for a card, then shuffle and put that card on top. You lose 2 life.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "Shivan Dragon"
+      ]
+     }
+    },
+    {
+     "cast": "me:Vampiric Tutor"
+    },
+    {
+     "libTop": {
+      "me": [
+       "Shivan Dragon"
+      ]
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Shivan Dragon"
+    ]
+   }
+  },
+  {
+   "card": "Worldly Tutor",
+   "variation": "to: top after the shuffle; creature; revealed",
+   "text": "Search for a creature card, reveal it, then shuffle and put the card on top.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Sol Ring",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Worldly Tutor"
+    },
+    {
+     "libTop": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "logHas": {
+      "1 card (revealed)": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel",
+     "Sol Ring"
+    ]
+   }
+  },
+  {
+   "card": "Enlightened Tutor",
+   "variation": "to: top after the shuffle; artifact or enchantment",
+   "text": "Search for an artifact or enchantment card, reveal it, then shuffle and put that card on top.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Serra Angel",
+       "Rancor"
+      ]
+     }
+    },
+    {
+     "cast": "me:Enlightened Tutor"
+    },
+    {
+     "libTop": {
+      "me": [
+       "Rancor"
+      ]
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel",
+     "Rancor"
+    ]
+   }
+  },
+  {
+   "card": "Mystical Tutor",
+   "variation": "to: top after the shuffle; instant or sorcery",
+   "text": "Search for an instant or sorcery card, reveal it, then shuffle and put that card on top.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mystical Tutor"
+    },
+    {
+     "libTop": {
+      "me": [
+       "Lightning Bolt"
+      ]
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Lightning Bolt",
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Entomb",
+   "variation": "to: graveyard",
+   "text": "Search for a card, put that card into your graveyard, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Entomb"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "graveyard"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Buried Alive",
+   "variation": "to: graveyard; up to three (two found)",
+   "text": "Search for up to three creature cards, put them into your graveyard, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Serra Angel",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Buried Alive"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "graveyard",
+      "me:Hill Giant": "graveyard",
+      "me:Shivan Dragon": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel",
+     "Hill Giant",
+     "Shivan Dragon"
+    ]
+   }
+  },
+  {
+   "card": "Final Parting",
+   "variation": "several: two cards, one to hand and the other to graveyard",
+   "text": "Search for two cards. Put one into your hand and the other into your graveyard. Then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Serra Angel",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Final Parting"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "hand",
+      "me:Hill Giant": "graveyard"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Cultivate",
+   "variation": "several: up to two basics, one onto the battlefield tapped, the other to hand",
+   "text": "Search for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Island"
+      ]
+     }
+    },
+    {
+     "cast": "me:Cultivate"
+    },
+    {
+     "where": {
+      "me:Forest": "battlefield",
+      "me:Island": "hand"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Forest": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kodama's Reach",
+   "variation": "several: up to two (one found)",
+   "text": "up to two basic land cards …",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Swamp"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Kodama's Reach"
+    },
+    {
+     "where": {
+      "me:Swamp": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Harrow",
+   "variation": "several: up to two basics onto the battlefield untapped",
+   "text": "As an additional cost, sacrifice a land. Search for up to two basic land cards, put them onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Wastes"
+    },
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Mountain"
+      ]
+     }
+    },
+    {
+     "cast": "me:Harrow",
+     "aim": "me:Wastes"
+    },
+    {
+     "where": {
+      "me:Forest": "battlefield",
+      "me:Mountain": "battlefield"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Forest": false,
+      "me:Mountain": false
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Wastes"
+    ]
+   }
+  },
+  {
+   "card": "Burnished Hart",
+   "variation": "several: up to two basics, tapped",
+   "text": "{3}, Sacrifice: search for up to two basic land cards, put them onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Burnished Hart"
+    },
+    {
+     "search": {
+      "me": [
+       "Plains",
+       "Island"
+      ]
+     }
+    },
+    {
+     "activate": "me:Burnished Hart"
+    },
+    {
+     "where": {
+      "me:Plains": "battlefield",
+      "me:Island": "battlefield",
+      "me:Burnished Hart": "graveyard"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Plains": true,
+      "me:Island": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Three Dreams",
+   "variation": "with different names (Auras)",
+   "text": "Search for up to three Aura cards with different names, reveal them, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Rancor",
+       "Rancor#2",
+       "Pacifism"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Three Dreams"
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    },
+    {
+     "where": {
+      "me:Pacifism": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Rancor x2",
+     "Pacifism"
+    ]
+   }
+  },
+  {
+   "card": "Shared Summons",
+   "variation": "with different names (creatures)",
+   "text": "Search for up to two creature cards with different names, reveal them, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Llanowar Elves",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Shared Summons"
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Llanowar Elves x2",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Shared Summons",
+   "variation": "with different names: two of one name is one",
+   "text": "different names",
+   "steps": [
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "cast": "me:Shared Summons"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Llanowar Elves x2"
+    ]
+   }
+  },
+  {
+   "card": "Summoner's Pact",
+   "variation": "the person may find nothing (stated quality, 701.23b)",
+   "text": "green creature card",
+   "steps": [
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Summoner's Pact"
+    },
+    {
+     "prompt": {
+      "what": "search",
+      "min": 0,
+      "private": true
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "search": []
+   },
+   "decks": {
+    "me": [
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "card": "Rampant Growth",
+   "variation": "the person may find nothing (basic land)",
+   "text": "basic land card",
+   "steps": [
+    {
+     "cast": "me:Rampant Growth"
+    },
+    {
+     "prompt": {
+      "what": "search",
+      "min": 0,
+      "private": true
+     }
+    },
+    {
+     "count": {
+      "me:Forest": 0,
+      "me:Island": 0
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "search": []
+   }
+  },
+  {
+   "card": "Steelshaper's Gift",
+   "variation": "the person picks the Equipment",
+   "text": "Equipment card",
+   "steps": [
+    {
+     "cast": "me:Steelshaper's Gift"
+    },
+    {
+     "prompt": {
+      "what": "search",
+      "min": 0,
+      "cands": [
+       "Bonesplitter"
+      ]
+     }
+    },
+    {
+     "where": {
+      "me:Bonesplitter": "hand"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "search": [
+     "Bonesplitter"
+    ]
+   },
+   "decks": {
+    "me": [
+     "Bonesplitter"
+    ]
+   }
+  },
+  {
+   "card": "Demonic Tutor",
+   "variation": "the person must find \"a card\" (701.23d)",
+   "text": "a card",
+   "steps": [
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Demonic Tutor"
+    },
+    {
+     "prompt": {
+      "what": "search",
+      "min": 1,
+      "max": 1,
+      "private": true
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "search": []
+   }
+  },
+  {
+   "card": "Entomb",
+   "variation": "the person must find \"a card\" (701.23d)",
+   "text": "a card",
+   "steps": [
+    {
+     "mark": [
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Entomb"
+    },
+    {
+     "prompt": {
+      "what": "search",
+      "min": 1
+     }
+    },
+    {
+     "count": {
+      "me:graveyard": "+2"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "search": []
+   }
+  },
+  {
+   "card": "Grim Tutor",
+   "variation": "the person must find \"a card\" (701.23d)",
+   "text": "a card",
+   "steps": [
+    {
+     "cast": "me:Grim Tutor"
+    },
+    {
+     "prompt": {
+      "what": "search",
+      "min": 1,
+      "private": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "search": []
+   }
+  },
+  {
+   "card": "Praetor's Grasp",
+   "variation": "whose: target opponent's library; exile face down; that player shuffles",
+   "text": "Search target opponent's library for a card and exile it face down. Then that player shuffles. You may play that card for as long as it remains exiled.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Praetor's Grasp",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile"
+     }
+    },
+    {
+     "faceDown": {
+      "op:Serra Angel": true
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false
+     }
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Bribery",
+   "variation": "whose: target opponent's library; onto the battlefield under your control",
+   "text": "Search target opponent's library for a creature card and put that card onto the battlefield under your control. Then that player shuffles.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "Shivan Dragon"
+      ]
+     }
+    },
+    {
+     "cast": "me:Bribery",
+     "aim": "player:op"
+    },
+    {
+     "controls": {
+      "op:Shivan Dragon": "me"
+     }
+    },
+    {
+     "shuffled": {
+      "op": true
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Shivan Dragon"
+    ]
+   }
+  },
+  {
+   "card": "Acquire",
+   "variation": "whose: target opponent's library; artifact onto your battlefield",
+   "text": "Search target opponent's library for an artifact card and put that card onto the battlefield under your control. Then that player shuffles.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "cast": "me:Acquire",
+     "aim": "player:op"
+    },
+    {
+     "controls": {
+      "op:Sol Ring": "me"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Sol Ring"
+    ]
+   }
+  },
+  {
+   "card": "Extract",
+   "variation": "whose: target player's library; exile face up; that player shuffles",
+   "text": "Search target player's library for a card and exile it. Then that player shuffles.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "Shivan Dragon"
+      ]
+     }
+    },
+    {
+     "cast": "me:Extract",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Shivan Dragon": "exile"
+     }
+    },
+    {
+     "faceDown": {
+      "op:Shivan Dragon": false
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Shivan Dragon"
+    ]
+   }
+  },
+  {
+   "card": "Field of Ruin",
+   "variation": "whose: each player searches their own library",
+   "text": "Destroy target nonbasic land an opponent controls. Each player searches their library for a basic land card, puts it onto the battlefield, then shuffles.",
+   "steps": [
+    {
+     "put": "me:Field of Ruin"
+    },
+    {
+     "put": "op:Command Tower"
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "Forest"
+      ],
+      "op": [
+       "Island"
+      ]
+     }
+    },
+    {
+     "activate": "me:Field of Ruin",
+     "aim": "op:Command Tower"
+    },
+    {
+     "where": {
+      "op:Command Tower": "graveyard",
+      "me:Forest": "battlefield",
+      "op:Island": "battlefield"
+     }
+    },
+    {
+     "shuffled": {
+      "me": true,
+      "op": true
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Command Tower"
+    ]
+   }
+  },
+  {
+   "card": "Veteran Explorer",
+   "variation": "whose: each player may search (one declines: no search, no shuffle)",
+   "text": "When this creature dies, each player may search their library for up to two basic land cards, put them onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Veteran Explorer"
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "pilot": {
+      "op": {
+       "decline": true
+      }
+     }
+    },
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Plains"
+      ]
+     }
+    },
+    {
+     "leave": "me:Veteran Explorer"
+    },
+    {
+     "where": {
+      "me:Forest": "battlefield",
+      "me:Plains": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "op:Island": 0
+     }
+    },
+    {
+     "shuffled": {
+      "me": true,
+      "op": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Path to Exile",
+   "variation": "whose: its controller may search; battlefield tapped",
+   "text": "Exile target creature. Its controller may search their library for a basic land card, put that card onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "op": [
+       "Mountain"
+      ]
+     }
+    },
+    {
+     "cast": "me:Path to Exile",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op:Mountain": "battlefield"
+     }
+    },
+    {
+     "isTapped": {
+      "op:Mountain": true
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Assassin's Trophy",
+   "variation": "whose: its controller may search; untapped",
+   "text": "Destroy target permanent an opponent controls. Its controller may search their library for a basic land card, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "search": {
+      "op": [
+       "Swamp"
+      ]
+     }
+    },
+    {
+     "cast": "me:Assassin's Trophy",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard",
+      "op:Swamp": "battlefield"
+     }
+    },
+    {
+     "isTapped": {
+      "op:Swamp": false
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Sol Ring"
+    ]
+   }
+  },
+  {
+   "card": "Ghost Quarter",
+   "variation": "whose: its controller may search (declines)",
+   "text": "Destroy target land. Its controller may search their library for a basic land card, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Ghost Quarter"
+    },
+    {
+     "put": "op:Command Tower"
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "pilot": {
+      "op": {
+       "decline": true
+      }
+     }
+    },
+    {
+     "activate": "me:Ghost Quarter",
+     "aim": "op:Command Tower"
+    },
+    {
+     "where": {
+      "op:Command Tower": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:Forest": 0,
+      "op:Plains": 0,
+      "op:Island": 0,
+      "op:Swamp": 0,
+      "op:Mountain": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": false
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Command Tower"
+    ]
+   }
+  },
+  {
+   "card": "Tempt with Discovery",
+   "variation": "opponents may search (each opponent who does gives you another land)",
+   "text": "Search for a land card and put it onto the battlefield. Each opponent may search their library for a land card and put it onto the battlefield. For each opponent who searches a library this way, search your library for a land card and put it onto the battlefield. Then each player who searched a library this way shuffles.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Island",
+       "Command Tower"
+      ],
+      "op": [
+       "Mountain"
+      ]
+     }
+    },
+    {
+     "pilot": {
+      "op": {
+       "accept": true
+      }
+     }
+    },
+    {
+     "cast": "me:Tempt with Discovery"
+    },
+    {
+     "where": {
+      "me:Forest": "battlefield",
+      "me:Island": "battlefield",
+      "op:Mountain": "battlefield",
+      "me:Command Tower": "library"
+     }
+    },
+    {
+     "shuffled": {
+      "me": true,
+      "op": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Command Tower"
+    ]
+   }
+  },
+  {
+   "card": "Tempt with Discovery",
+   "variation": "opponents may search (none does: you search once)",
+   "text": "each opponent may search",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Island"
+      ]
+     }
+    },
+    {
+     "pilot": {
+      "op": {
+       "decline": true
+      }
+     }
+    },
+    {
+     "cast": "me:Tempt with Discovery"
+    },
+    {
+     "where": {
+      "me:Forest": "battlefield",
+      "me:Island": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Veteran Explorer",
+   "variation": "each player may search: the opponent searches too",
+   "text": "each player may search their library",
+   "steps": [
+    {
+     "put": "me:Veteran Explorer"
+    },
+    {
+     "search": {
+      "me": [
+       "Forest"
+      ],
+      "op": [
+       "Island",
+       "Swamp"
+      ]
+     }
+    },
+    {
+     "leave": "me:Veteran Explorer"
+    },
+    {
+     "where": {
+      "op:Island": "battlefield",
+      "op:Swamp": "battlefield",
+      "me:Forest": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stranglehold",
+   "variation": "can't search: your opponents can't search libraries",
+   "text": "Your opponents can't search libraries.",
+   "steps": [
+    {
+     "put": "op:Stranglehold"
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Demonic Tutor"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "library"
+     }
+    },
+    {
+     "shuffled": {
+      "me": false
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel",
+     "Demonic Tutor"
+    ],
+    "op": [
+     "Stranglehold"
+    ]
+   }
+  },
+  {
+   "card": "Stranglehold",
+   "variation": "can't search: its controller still searches",
+   "text": "Your opponents can't search libraries.",
+   "steps": [
+    {
+     "put": "me:Stranglehold"
+    },
+    {
+     "search": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Demonic Tutor"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel",
+     "Demonic Tutor"
+    ]
+   }
+  },
+  {
+   "card": "Mindlock Orb",
+   "variation": "can't search: players can't search libraries (its controller too)",
+   "text": "Players can't search libraries.",
+   "steps": [
+    {
+     "put": "me:Mindlock Orb"
+    },
+    {
+     "search": {
+      "me": [
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Rampant Growth"
+    },
+    {
+     "where": {
+      "me:Forest": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Rampant Growth"
+    ]
+   }
+  },
+  {
+   "card": "Aven Mindcensor",
+   "variation": "search only the top four (701.23f): a card below them is not found",
+   "text": "If an opponent would search a library, that player searches the top four cards of that library instead.",
+   "steps": [
+    {
+     "put": "op:Aven Mindcensor"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves",
+      "me:Goblin Guide",
+      "me:Silvercoat Lion",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Demonic Tutor"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "library"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Llanowar Elves",
+     "Goblin Guide",
+     "Silvercoat Lion",
+     "Serra Angel",
+     "Demonic Tutor"
+    ],
+    "op": [
+     "Aven Mindcensor"
+    ]
+   }
+  },
+  {
+   "card": "Aven Mindcensor",
+   "variation": "search only the top four: the person is offered only those",
+   "text": "the top four cards",
+   "steps": [
+    {
+     "put": "op:Aven Mindcensor"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves",
+      "me:Goblin Guide",
+      "me:Silvercoat Lion",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "cast": "me:Summoner's Pact"
+    },
+    {
+     "prompt": {
+      "what": "search",
+      "cands": [
+       "Llanowar Elves"
+      ]
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "search": [
+     "Llanowar Elves"
+    ]
+   },
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Llanowar Elves",
+     "Goblin Guide",
+     "Silvercoat Lion",
+     "Serra Angel",
+     "Summoner's Pact"
+    ],
+    "op": [
+     "Aven Mindcensor"
+    ]
+   }
+  },
+  {
+   "card": "Aven Mindcensor",
+   "variation": "its controller searches the whole library",
+   "text": "If an opponent would search",
+   "steps": [
+    {
+     "put": "me:Aven Mindcensor"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves",
+      "me:Goblin Guide",
+      "me:Silvercoat Lion",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Demonic Tutor"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Llanowar Elves",
+     "Goblin Guide",
+     "Silvercoat Lion",
+     "Serra Angel",
+     "Demonic Tutor"
+    ]
+   }
+  },
+  {
+   "card": "Goblin Recruiter",
+   "variation": "order chosen: any number on top in any order",
+   "text": "search for any number of Goblin cards, reveal them, then shuffle and put them on top of your library in any order.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Goblin Guide",
+       "Goblin Piledriver"
+      ]
+     }
+    },
+    {
+     "pilot": {
+      "me": {
+       "order": [
+        "Goblin Piledriver",
+        "Goblin Guide"
+       ]
+      }
+     }
+    },
+    {
+     "put": "me:Goblin Recruiter"
+    },
+    {
+     "libTop": {
+      "me": [
+       "Goblin Piledriver",
+       "Goblin Guide"
+      ]
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Goblin Guide",
+     "Goblin Piledriver",
+     "Goblin Recruiter"
+    ]
+   }
+  },
+  {
+   "card": "Goblin Recruiter",
+   "variation": "order chosen: the person picks the order",
+   "text": "in any order",
+   "steps": [
+    {
+     "put": "me:Goblin Recruiter"
+    },
+    {
+     "prompt": {
+      "what": "order",
+      "min": 2
+     }
+    },
+    {
+     "libTop": {
+      "me": [
+       "Goblin Guide",
+       "Goblin Piledriver"
+      ]
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "search": [
+     "Goblin Guide",
+     "Goblin Piledriver"
+    ],
+    "order": [
+     "Goblin Guide",
+     "Goblin Piledriver"
+    ]
+   },
+   "decks": {
+    "me": [
+     "Goblin Guide",
+     "Goblin Piledriver",
+     "Goblin Recruiter"
+    ]
+   }
+  },
+  {
+   "card": "Dwarven Recruiter",
+   "variation": "order chosen: any number of Dwarves on top in any order",
+   "text": "search for any number of Dwarf cards, reveal them, then shuffle and put them on top in any order.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Dwarven Recruiter#2"
+      ]
+     }
+    },
+    {
+     "put": "me:Dwarven Recruiter"
+    },
+    {
+     "libTop": {
+      "me": [
+       "Dwarven Recruiter"
+      ]
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Dwarven Recruiter x2"
+    ]
+   }
+  },
+  {
+   "card": "Congregation at Dawn",
+   "variation": "order chosen: up to three creatures on top in any order",
+   "text": "Search for up to three creature cards, reveal them, then shuffle and put those cards on top of your library in any order.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Serra Angel",
+       "Hill Giant",
+       "Shivan Dragon"
+      ]
+     }
+    },
+    {
+     "pilot": {
+      "me": {
+       "order": [
+        "Shivan Dragon",
+        "Serra Angel",
+        "Hill Giant"
+       ]
+      }
+     }
+    },
+    {
+     "cast": "me:Congregation at Dawn"
+    },
+    {
+     "libTop": {
+      "me": [
+       "Shivan Dragon",
+       "Serra Angel",
+       "Hill Giant"
+      ]
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel",
+     "Hill Giant",
+     "Shivan Dragon"
+    ]
+   }
+  },
+  {
+   "card": "Grisly Salvage",
+   "variation": "pick among the cards revealed; no shuffle; the rest milled",
+   "text": "Reveal the top five cards of your library. You may put a creature or land card from among them into your hand. Put the rest into your graveyard.",
+   "steps": [
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Hill Giant",
+      "me:Lightning Bolt",
+      "me:Rancor",
+      "me:Bonesplitter"
+     ]
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Grisly Salvage"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "me:Sol Ring": "graveyard",
+      "me:Bonesplitter": "graveyard"
+     }
+    },
+    {
+     "shuffled": {
+      "me": false
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring",
+     "Hill Giant",
+     "Lightning Bolt",
+     "Rancor",
+     "Bonesplitter"
+    ]
+   }
+  },
+  {
+   "card": "Grisly Salvage",
+   "variation": "mill with fewer cards than asked (library of three)",
+   "text": "Reveal the top five",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Grisly Salvage"
+      ]
+     }
+    },
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Hill Giant",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "library": {
+      "me": 3
+     }
+    },
+    {
+     "search": {
+      "me": "none"
+     }
+    },
+    {
+     "cast": "me:Grisly Salvage"
+    },
+    {
+     "count": {
+      "me:library": 0,
+      "me:graveyard": 4
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring",
+     "Hill Giant",
+     "Lightning Bolt"
+    ]
+   }
+  },
+  {
+   "card": "Satyr Wayfinder",
+   "variation": "pick among: a land from the top four; the rest milled; no shuffle",
+   "text": "When this creature enters, reveal the top four cards of your library. You may put a land card from among them into your hand. Put the rest into your graveyard.",
+   "steps": [
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Command Tower",
+      "me:Hill Giant",
+      "me:Rancor"
+     ]
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "Command Tower"
+      ]
+     }
+    },
+    {
+     "put": "me:Satyr Wayfinder"
+    },
+    {
+     "where": {
+      "me:Command Tower": "hand",
+      "me:Sol Ring": "graveyard",
+      "me:Rancor": "graveyard"
+     }
+    },
+    {
+     "shuffled": {
+      "me": false
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring",
+     "Command Tower",
+     "Hill Giant",
+     "Rancor"
+    ]
+   }
+  },
+  {
+   "card": "Satyr Wayfinder",
+   "variation": "pick among: may take none",
+   "text": "You may put a land card from among them",
+   "steps": [
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Command Tower",
+      "me:Hill Giant",
+      "me:Rancor"
+     ]
+    },
+    {
+     "search": {
+      "me": "none"
+     }
+    },
+    {
+     "put": "me:Satyr Wayfinder"
+    },
+    {
+     "where": {
+      "me:Command Tower": "graveyard"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring",
+     "Command Tower",
+     "Hill Giant",
+     "Rancor"
+    ]
+   }
+  },
+  {
+   "card": "Adaptive Omnitool",
+   "variation": "pick among: reveal an artifact from the top six",
+   "text": "look at the top six cards. You may reveal an artifact card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "put": "me:Adaptive Omnitool"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Sol Ring",
+      "me:Rancor",
+      "me:Lightning Bolt",
+      "me:Forest",
+      "me:Plains"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "attack": "me:Adaptive Omnitool"
+    },
+    {
+     "fire": "me:Adaptive Omnitool"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Sol Ring",
+     "Rancor",
+     "Lightning Bolt"
+    ]
+   }
+  },
+  {
+   "card": "Peregrination",
+   "variation": "scry after a search: the scry choice per card",
+   "text": "Search for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle. Scry 1.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Island"
+      ]
+     }
+    },
+    {
+     "pilot": {
+      "me": {
+       "scryAway": true
+      }
+     }
+    },
+    {
+     "cast": "me:Peregrination"
+    },
+    {
+     "where": {
+      "me:Forest": "battlefield",
+      "me:Island": "hand"
+     }
+    },
+    {
+     "logHas": {
+      "scry 1: 0 on top, 1 on the bottom": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Preordain",
+   "variation": "scry 2: one kept on top, one to the bottom, then draw",
+   "text": "Scry 2, then draw a card.",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "pilot": {
+      "me": {
+       "scryKeep": [
+        "Sol Ring"
+       ]
+      }
+     }
+    },
+    {
+     "cast": "me:Preordain"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "hand"
+     }
+    },
+    {
+     "libBottom": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Sol Ring"
+    ]
+   }
+  },
+  {
+   "card": "Opt",
+   "variation": "scry 1: the person keeps it on top",
+   "text": "Scry 1. Draw a card.",
+   "steps": [
+    {
+     "top": [
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "cast": "me:Opt"
+    },
+    {
+     "prompt": {
+      "what": "scry",
+      "min": 0,
+      "max": 1
+     }
+    },
+    {
+     "where": {
+      "me:Sol Ring": "hand"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "scry": []
+   },
+   "decks": {
+    "me": [
+     "Sol Ring"
+    ]
+   }
+  },
+  {
+   "card": "Consider",
+   "variation": "surveil 1: into the graveyard",
+   "text": "Surveil 1. Draw a card.",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "pilot": {
+      "me": {
+       "scryAway": true
+      }
+     }
+    },
+    {
+     "cast": "me:Consider"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "me:Sol Ring": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Sol Ring"
+    ]
+   }
+  },
+  {
+   "card": "Thought Scour",
+   "variation": "mill with fewer cards than asked (library of one)",
+   "text": "Target player mills two cards. Draw a card.",
+   "steps": [
+    {
+     "library": {
+      "op": 1
+     }
+    },
+    {
+     "cast": "me:Thought Scour",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:library": 0,
+      "op:graveyard": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Urza's Saga",
+   "variation": "find: artifact with mana cost {0} or {1}",
+   "text": "Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Sol Ring",
+       "Bonesplitter",
+       "Mox Opal"
+      ]
+     }
+    },
+    {
+     "put": "me:Urza's Saga",
+     "counters": {
+      "lore": 2
+     }
+    },
+    {
+     "where": {
+      "me:Sol Ring": "battlefield"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring",
+     "Bonesplitter",
+     "Mox Opal"
+    ]
+   }
+  },
+  {
+   "card": "Urza's Saga",
+   "variation": "find: mana cost {0} or {1} (a {1} card fits, a {2} card does not)",
+   "text": "mana cost {0} or {1}",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Bonesplitter"
+      ]
+     }
+    },
+    {
+     "put": "me:Urza's Saga",
+     "counters": {
+      "lore": 2
+     }
+    },
+    {
+     "where": {
+      "me:Bonesplitter": "battlefield"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring",
+     "Bonesplitter",
+     "Mox Opal"
+    ]
+   }
+  },
+  {
+   "card": "Boseiju, Who Endures",
+   "variation": "whose: that player may search (the destroyed land's controller); a land with a basic land type",
+   "text": "Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "op:Command Tower"
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "op": [
+       "Wastes",
+       "Swamp"
+      ]
+     }
+    },
+    {
+     "handAct": "me:Boseiju, Who Endures",
+     "aim": "op:Command Tower"
+    },
+    {
+     "where": {
+      "op:Command Tower": "graveyard",
+      "op:Swamp": "battlefield",
+      "op:Wastes": "library"
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Command Tower",
+     "Wastes"
+    ]
+   }
+  },
+  {
+   "card": "Protean Hulk",
+   "variation": "find: any number with total mana value 6 or less",
+   "text": "When this creature dies, search for any number of creature cards with total mana value 6 or less, put them onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Protean Hulk"
+    },
+    {
+     "search": {
+      "me": [
+       "Llanowar Elves",
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "leave": "me:Protean Hulk"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "me:Hill Giant": "battlefield",
+      "me:Serra Angel": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Llanowar Elves",
+     "Hill Giant",
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Myriad Landscape",
+   "variation": "find: up to two basic lands that share a land type",
+   "text": "Search for up to two basic land cards that share a land type, put them onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Myriad Landscape",
+     "untapped": true
+    },
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Island",
+       "Forest#2"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "activate": "me:Myriad Landscape",
+     "k": 0
+    },
+    {
+     "count": {
+      "me:Forest": 2,
+      "me:Island": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nissa, Resurgent Animist",
+   "variation": "that card: the card the reveal stopped at (an Elf or an Elemental); the rest on the bottom in a random order",
+   "text": "reveal cards from the top of your library until you reveal an Elf or Elemental card. Put that card into your hand and the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "put": "me:Nissa, Resurgent Animist",
+     "quiet": true
+    },
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Hill Giant",
+      "me:Llanowar Elves",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "fire": "me:Nissa, Resurgent Animist",
+     "evtObj": "me:Nissa, Resurgent Animist"
+    },
+    {
+     "fire": "me:Nissa, Resurgent Animist",
+     "evtObj": "me:Nissa, Resurgent Animist"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "hand"
+     }
+    },
+    {
+     "libTop": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring",
+     "Hill Giant",
+     "Llanowar Elves",
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Scapeshift",
+   "variation": "how many: up to that many (lands sacrificed)",
+   "text": "Sacrifice any number of lands. Search for up to that many land cards, put them onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Wastes"
+    },
+    {
+     "put": "me:Command Tower"
+    },
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Island",
+       "Plains"
+      ]
+     }
+    },
+    {
+     "cast": "me:Scapeshift",
+     "aims": [
+      "me:Wastes",
+      "me:Command Tower"
+     ]
+    },
+    {
+     "count": {
+      "me:Forest": 1,
+      "me:Island": 1,
+      "me:Plains": 0
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Wastes",
+     "Command Tower"
+    ]
+   }
+  },
+  {
+   "card": "Dina's Guidance",
+   "variation": "to: hand or graveyard (the AI: hand)",
+   "text": "Search for a creature card, reveal it, put it into your hand or graveyard, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Dina's Guidance"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Dina's Guidance",
+   "variation": "to: hand or graveyard, chosen after the card is found (the person picks the graveyard; T3: not modes)",
+   "text": "into your hand or graveyard",
+   "steps": [
+    {
+     "cast": "me:Dina's Guidance"
+    },
+    {
+     "asked": {
+      "modes": false,
+      "zone": true
+     }
+    },
+    {
+     "where": {
+      "me:Serra Angel": "graveyard"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "search": [
+     "Serra Angel"
+    ],
+    "zone": "into your graveyard"
+   },
+   "decks": {
+    "me": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Radagast the Brown",
+   "variation": "pick among: a creature that shares no creature type with yours",
+   "text": "look at the top X cards … You may reveal a creature card that doesn't share a creature type with a creature you control from among those cards and put it into your hand. Put the rest on the bottom in a random order.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "top": [
+      "me:Elvish Mystic",
+      "me:Hill Giant",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Elvish Mystic",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "put": "me:Radagast the Brown"
+    },
+    {
+     "where": {
+      "me:Elvish Mystic": "library",
+      "me:Hill Giant": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Llanowar Elves",
+     "Elvish Mystic",
+     "Hill Giant",
+     "Sol Ring"
+    ]
+   }
+  },
+  {
+   "card": "Krosan Verge",
+   "variation": "find: a Forest card and a Plains card (one of each); to battlefield tapped",
+   "text": "Search your library for a Forest card and a Plains card, put them onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Krosan Verge",
+     "untapped": true
+    },
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Forest#2",
+       "Plains"
+      ]
+     }
+    },
+    {
+     "activate": "me:Krosan Verge",
+     "k": 0
+    },
+    {
+     "count": {
+      "me:Forest": 1,
+      "me:Plains": 1,
+      "me:Island": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Firemind's Foresight",
+   "variation": "find: by mana value, then the same search again for 2 and 1",
+   "text": "Search for an instant card with mana value 3 … Then repeat this process for instant cards with mana values 2 and 1. Then shuffle.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "Absorb",
+       "Counterspell",
+       "Opt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Firemind's Foresight"
+    },
+    {
+     "where": {
+      "me:Absorb": "hand",
+      "me:Counterspell": "hand",
+      "me:Opt": "hand"
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Absorb",
+     "Counterspell",
+     "Opt"
+    ]
+   }
+  },
+  {
+   "card": "Tiamat",
+   "variation": "find: up to five Dragons not named Tiamat, with different names",
+   "text": "search your library for up to five Dragon cards not named Tiamat that each have different names, reveal them, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Shivan Dragon",
+       "Thunderbreak Regent"
+      ]
+     }
+    },
+    {
+     "cast": "me:Tiamat"
+    },
+    {
+     "where": {
+      "me:Shivan Dragon": "hand",
+      "me:Thunderbreak Regent": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Shivan Dragon",
+     "Thunderbreak Regent"
+    ]
+   }
+  },
+  {
+   "card": "Ringsight",
+   "variation": "find: a card that shares a colour with a legendary creature you control",
+   "text": "Search your library for a card that shares a color with a legendary creature you control, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Krenko, Mob Boss"
+    },
+    {
+     "search": {
+      "me": [
+       "Serra Angel",
+       "Shivan Dragon"
+      ]
+     }
+    },
+    {
+     "cast": "me:Ringsight"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "library",
+      "me:Shivan Dragon": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Krenko, Mob Boss",
+     "Serra Angel",
+     "Shivan Dragon"
+    ]
+   }
+  },
+  {
+   "card": "Sisay, Weatherlight Captain",
+   "variation": "find: mana value less than this creature's power",
+   "text": "Search your library for a legendary permanent card with mana value less than Sisay's power, put that card onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Sisay, Weatherlight Captain"
+    },
+    {
+     "search": {
+      "me": [
+       "Krenko, Mob Boss",
+       "Isamaru, Hound of Konda"
+      ]
+     }
+    },
+    {
+     "activate": "me:Sisay, Weatherlight Captain",
+     "k": 0
+    },
+    {
+     "where": {
+      "me:Krenko, Mob Boss": "library",
+      "me:Isamaru, Hound of Konda": "battlefield"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Krenko, Mob Boss",
+     "Isamaru, Hound of Konda"
+    ]
+   }
+  },
+  {
+   "card": "Nylea, Keen-Eyed",
+   "variation": "that card: the revealed top card, a creature, into your hand",
+   "text": "Reveal the top card of your library. If it's a creature card, put it into your hand.",
+   "steps": [
+    {
+     "put": "me:Nylea, Keen-Eyed"
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "activate": "me:Nylea, Keen-Eyed",
+     "k": 0
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Mystical Teachings",
+   "variation": "find: an instant card or a card with flash (the flash creature)",
+   "text": "Search your library for an instant card or a card with flash, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Ambush Viper"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mystical Teachings"
+    },
+    {
+     "where": {
+      "me:Ambush Viper": "hand",
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Ambush Viper",
+     "Lightning Bolt"
+    ]
+   }
+  },
+  {
+   "card": "Mystical Teachings",
+   "variation": "find: an instant card or a card with flash (the instant)",
+   "text": "Search your library for an instant card or a card with flash, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mystical Teachings"
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "hand",
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Ambush Viper",
+     "Lightning Bolt"
+    ]
+   }
+  },
+  {
+   "card": "Shield-Wall Sentinel",
+   "variation": "find: a creature card with defender",
+   "text": "When this creature enters, you may search your library for a creature card with defender, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Wall of Omens"
+      ]
+     }
+    },
+    {
+     "put": "me:Shield-Wall Sentinel"
+    },
+    {
+     "where": {
+      "me:Wall of Omens": "hand",
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Wall of Omens"
+    ]
+   }
+  },
+  {
+   "card": "Mwonvuli Beast Tracker",
+   "variation": "find: a creature card with one of four keywords (reach)",
+   "text": "When this creature enters, search your library for a creature card with deathtouch, hexproof, reach, or trample and reveal it. Shuffle and put that card on top.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Serra Angel",
+       "Giant Spider"
+      ]
+     }
+    },
+    {
+     "put": "me:Mwonvuli Beast Tracker"
+    },
+    {
+     "where": {
+      "me:Giant Spider": "library",
+      "me:Serra Angel": "library"
+     }
+    },
+    {
+     "libTop": {
+      "me": [
+       "Giant Spider"
+      ]
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel",
+     "Giant Spider"
+    ]
+   }
+  },
+  {
+   "card": "Phantom Carriage",
+   "variation": "find: a card with flashback or disturb; to graveyard",
+   "text": "When this creature enters, you may search your library for a card with flashback or disturb, put it into your graveyard, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Lightning Bolt",
+       "Think Twice"
+      ]
+     }
+    },
+    {
+     "put": "me:Phantom Carriage"
+    },
+    {
+     "where": {
+      "me:Think Twice": "graveyard",
+      "me:Lightning Bolt": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Lightning Bolt",
+     "Think Twice"
+    ]
+   }
+  },
+  {
+   "card": "Transit Mage",
+   "variation": "find: an artifact card with mana value 4 or 5",
+   "text": "When this creature enters, you may search your library for an artifact card with mana value 4 or 5, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Sol Ring",
+       "Solemn Simulacrum"
+      ]
+     }
+    },
+    {
+     "put": "me:Transit Mage"
+    },
+    {
+     "where": {
+      "me:Solemn Simulacrum": "hand",
+      "me:Sol Ring": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring",
+     "Solemn Simulacrum"
+    ]
+   }
+  },
+  {
+   "card": "Tallowisp",
+   "variation": "find: an Aura card with enchant creature",
+   "text": "Whenever you cast a Spirit or Arcane spell, you may search your library for an Aura card with enchant creature, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Tallowisp"
+    },
+    {
+     "search": {
+      "me": [
+       "Wild Growth",
+       "Pacifism"
+      ]
+     }
+    },
+    {
+     "fire": "me:Tallowisp",
+     "accept": true
+    },
+    {
+     "where": {
+      "me:Pacifism": "hand",
+      "me:Wild Growth": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Wild Growth",
+     "Pacifism"
+    ]
+   }
+  },
+  {
+   "card": "Rootless Yew",
+   "variation": "find: a creature card with power or toughness 6 or greater",
+   "text": "When this creature dies, search your library for a creature card with power or toughness 6 or greater, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Rootless Yew"
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Protean Hulk"
+      ]
+     }
+    },
+    {
+     "leave": "me:Rootless Yew"
+    },
+    {
+     "where": {
+      "me:Protean Hulk": "hand",
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Protean Hulk"
+    ]
+   }
+  },
+  {
+   "card": "Remembrance",
+   "variation": "find: a card with the same name as the creature that died",
+   "text": "Whenever a nontoken creature you control dies, you may search your library for a card with the same name as that creature, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Remembrance"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "search": {
+      "me": [
+       "Llanowar Elves",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "leave": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "library"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant x2",
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "card": "Gate to the Afterlife",
+   "variation": "zones: your graveyard, hand, and/or library (found in hand); if the library is searched, shuffle",
+   "text": "Search your graveyard, hand, and/or library for a card named God-Pharaoh's Gift and put it onto the battlefield. If you search your library this way, shuffle.",
+   "steps": [
+    {
+     "put": "me:Gate to the Afterlife"
+    },
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Hill Giant",
+      "me:Hill Giant",
+      "me:Hill Giant",
+      "me:Hill Giant",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "handCards": {
+      "me": [
+       "God-Pharaoh's Gift"
+      ]
+     }
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "God-Pharaoh's Gift"
+      ]
+     }
+    },
+    {
+     "activate": "me:Gate to the Afterlife"
+    },
+    {
+     "where": {
+      "me:God-Pharaoh's Gift": "battlefield"
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant x6",
+     "God-Pharaoh's Gift"
+    ]
+   }
+  },
+  {
+   "card": "Kassandra, Eagle Bearer",
+   "variation": "zones: your graveyard, hand, and library (found in the graveyard)",
+   "text": "When Kassandra enters, search your graveyard, hand, and library for a card named The Spear of Leonidas, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "graveyard": "me:The Spear of Leonidas"
+    },
+    {
+     "search": {
+      "me": [
+       "The Spear of Leonidas"
+      ]
+     }
+    },
+    {
+     "put": "me:Kassandra, Eagle Bearer"
+    },
+    {
+     "where": {
+      "me:The Spear of Leonidas": "battlefield"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "The Spear of Leonidas"
+    ]
+   }
+  },
+  {
+   "card": "Walk with the Ancestors",
+   "variation": "discover 4 filed as a search: a land passed to the bottom, the first nonland of mana value 4 or less cast free",
+   "text": "Return up to one target permanent card from your graveyard to your hand. Discover 4.",
+   "steps": [
+    {
+     "top": [
+      "me:Forest",
+      "me:Serra Angel",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Walk with the Ancestors"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Serra Angel": "library",
+      "me:Forest": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Forest",
+     "Serra Angel",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Primordial Gnawer",
+   "variation": "discover 3 on a dies trigger: the mana value 4 card passed, the 2 cast free",
+   "text": "When this creature dies, discover 3.",
+   "steps": [
+    {
+     "put": "me:Primordial Gnawer"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "leave": "me:Primordial Gnawer"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "card": "Reshape the Earth",
+   "variation": "count: up to ten (a number word past seven)",
+   "text": "Search your library for up to ten land cards, put them onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Island",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Reshape the Earth"
+    },
+    {
+     "where": {
+      "me:Forest": "battlefield",
+      "me:Island": "battlefield",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Forest": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Forest",
+     "Island",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Daru Cavalier",
+   "variation": "find: a card named ~ (the data's own words lost the name)",
+   "text": "When this creature enters, you may search your library for a card named Daru Cavalier, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Daru Cavalier"
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Daru Cavalier"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Daru Cavalier",
+     "accept": true
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Daru Cavalier x2",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Wretched Throng",
+   "variation": "find: a card named ~ on a dies trigger",
+   "text": "When this creature dies, you may search your library for a card named Wretched Throng, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Wretched Throng"
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Wretched Throng"
+      ]
+     }
+    },
+    {
+     "leave": "me:Wretched Throng"
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Wretched Throng x2",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Circuitous Route",
+   "variation": "find: basic land cards and/or Gate cards (one of each)",
+   "text": "Search your library for up to two basic land cards and/or Gate cards, put them onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Azorius Guildgate",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Circuitous Route"
+    },
+    {
+     "where": {
+      "me:Azorius Guildgate": "battlefield",
+      "me:Forest": "battlefield",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Azorius Guildgate": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Azorius Guildgate",
+     "Forest"
+    ]
+   }
+  },
+  {
+   "card": "Shard Convergence",
+   "variation": "find: one of each of four descriptions (a Plains, an Island, a Swamp, and a Mountain card)",
+   "text": "Search your library for a Plains card, an Island card, a Swamp card, and a Mountain card. Reveal those cards, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Plains",
+       "Island",
+       "Swamp",
+       "Mountain"
+      ]
+     }
+    },
+    {
+     "cast": "me:Shard Convergence"
+    },
+    {
+     "where": {
+      "me:Plains": "hand",
+      "me:Island": "hand",
+      "me:Swamp": "hand",
+      "me:Mountain": "hand",
+      "me:Forest": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Forest",
+     "Plains",
+     "Island",
+     "Swamp",
+     "Mountain"
+    ]
+   }
+  },
+  {
+   "card": "Conflux",
+   "variation": "find: one card of each colour (five descriptions, the data's five text-less pieces read as one)",
+   "text": "Search your library for a white card, a blue card, a black card, a red card, and a green card. Reveal those cards, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Sol Ring",
+       "Serra Angel",
+       "Counterspell",
+       "Doom Blade",
+       "Lightning Bolt",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "cast": "me:Conflux"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "hand",
+      "me:Counterspell": "hand",
+      "me:Doom Blade": "hand",
+      "me:Lightning Bolt": "hand",
+      "me:Llanowar Elves": "hand",
+      "me:Sol Ring": "library"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 5
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring",
+     "Serra Angel",
+     "Counterspell",
+     "Doom Blade",
+     "Lightning Bolt",
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "card": "Night Dealings",
+   "variation": "find: a nonland card with mana value X (X theft counters removed)",
+   "text": "{2}{B}{B}, Remove X theft counters from this enchantment: Search your library for a nonland card with mana value X, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Night Dealings",
+     "counters": {
+      "theft": 4
+     }
+    },
+    {
+     "search": {
+      "me": [
+       "Serra Angel",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "activate": "me:Night Dealings",
+     "x": 4
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "me:Serra Angel": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Search for Glory",
+   "variation": "find: one card fitting any of three descriptions (the legendary one)",
+   "text": "Search your library for a snow permanent card, a legendary card, or a Saga card, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Tiamat"
+      ]
+     }
+    },
+    {
+     "cast": "me:Search for Glory"
+    },
+    {
+     "where": {
+      "me:Tiamat": "hand",
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Tiamat"
+    ]
+   }
+  },
+  {
+   "card": "Boundless Realms",
+   "variation": "count: up to X, where X is the number of lands you control (2)",
+   "text": "Search your library for up to X basic land cards, where X is the number of lands you control, put them onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "search": {
+      "me": [
+       "Plains",
+       "Island",
+       "Swamp"
+      ]
+     }
+    },
+    {
+     "cast": "me:Boundless Realms"
+    },
+    {
+     "where": {
+      "me:Plains": "battlefield",
+      "me:Island": "battlefield",
+      "me:Swamp": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Forest x2",
+     "Plains",
+     "Island",
+     "Swamp"
+    ]
+   }
+  },
+  {
+   "card": "Harvest Season",
+   "variation": "count: up to X, where X is the number of tapped creatures you control (1 of 2)",
+   "text": "Search your library for up to X basic land cards, where X is the number of tapped creatures you control, put those cards onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Hill Giant",
+     "tapped": true
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "search": {
+      "me": [
+       "Plains",
+       "Island"
+      ]
+     }
+    },
+    {
+     "cast": "me:Harvest Season"
+    },
+    {
+     "where": {
+      "me:Plains": "battlefield",
+      "me:Island": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Llanowar Elves",
+     "Plains",
+     "Island"
+    ]
+   }
+  },
+  {
+   "card": "Traverse the Outlands",
+   "variation": "count: up to X, where X is the greatest power among creatures you control (3)",
+   "text": "Search your library for up to X basic land cards, where X is the greatest power among creatures you control. Put those cards onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "search": {
+      "me": [
+       "Plains",
+       "Island",
+       "Swamp",
+       "Mountain"
+      ]
+     }
+    },
+    {
+     "cast": "me:Traverse the Outlands"
+    },
+    {
+     "where": {
+      "me:Plains": "battlefield",
+      "me:Island": "battlefield",
+      "me:Swamp": "battlefield",
+      "me:Mountain": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Llanowar Elves",
+     "Plains",
+     "Island",
+     "Swamp",
+     "Mountain"
+    ]
+   }
+  },
+  {
+   "card": "Nightmare Incursion",
+   "variation": "count: up to X cards of target player's library, where X is the number of Swamps you control (2)",
+   "text": "Search target player's library for up to X cards, where X is the number of Swamps you control, and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "cast": "me:Nightmare Incursion",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op:Serra Angel": "exile",
+      "op:Sol Ring": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Swamp x2"
+    ],
+    "op": [
+     "Hill Giant",
+     "Serra Angel",
+     "Sol Ring"
+    ]
+   }
+  },
+  {
+   "card": "Oswald Fiddlebender",
+   "variation": "find: mana value equal to 1 plus the sacrificed artifact's",
+   "text": "{W}, {T}, Sacrifice an artifact: Search your library for an artifact card with mana value equal to 1 plus the sacrificed artifact's mana value, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Oswald Fiddlebender"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "search": {
+      "me": [
+       "Solemn Simulacrum",
+       "Mind Stone"
+      ]
+     }
+    },
+    {
+     "activate": "me:Oswald Fiddlebender"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "graveyard",
+      "me:Mind Stone": "battlefield",
+      "me:Solemn Simulacrum": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring",
+     "Mind Stone",
+     "Solemn Simulacrum"
+    ]
+   }
+  },
+  {
+   "card": "Yisan, the Wanderer Bard",
+   "variation": "find: mana value equal to the number of verse counters (2, the cost's counter counted)",
+   "text": "{2}{G}, {T}, Put a verse counter on Yisan: Search your library for a creature card with mana value equal to the number of verse counters on Yisan, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Yisan, the Wanderer Bard",
+     "counters": {
+      "verse": 1
+     }
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Llanowar Elves",
+       "Ambush Viper"
+      ]
+     }
+    },
+    {
+     "activate": "me:Yisan, the Wanderer Bard"
+    },
+    {
+     "where": {
+      "me:Ambush Viper": "battlefield",
+      "me:Hill Giant": "library",
+      "me:Llanowar Elves": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Ambush Viper",
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "card": "Grozoth",
+   "variation": "find: any number of cards that have mana value 9",
+   "text": "When this creature enters, you may search your library for any number of cards that have mana value 9, reveal them, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Grozoth"
+      ]
+     }
+    },
+    {
+     "put": "me:Grozoth"
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Grozoth x2"
+    ]
+   }
+  },
+  {
+   "card": "Omenpath Journey",
+   "variation": "find: up to five land cards that have different names",
+   "text": "When this enchantment enters, search your library for up to five land cards that have different names, exile them, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Forest",
+       "Island"
+      ]
+     }
+    },
+    {
+     "put": "me:Omenpath Journey"
+    },
+    {
+     "count": {
+      "me:exile": 2
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Forest x2",
+     "Island"
+    ]
+   }
+  },
+  {
+   "card": "Thirsting Roots",
+   "variation": "a modal spell whose bullets are on one line: the next bullet is not read as part of the search",
+   "text": "Choose one — • Search your library for a basic land card, reveal it, put it into your hand, then shuffle. • Proliferate.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Thirsting Roots",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "where": {
+      "me:Forest": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Forest"
+    ]
+   }
+  },
+  {
+   "card": "Dig Up",
+   "variation": "cleave's bracketed words read as cast normally: a basic land card, revealed",
+   "text": "Search your library for a [basic land] card, [reveal it,] put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Dig Up"
+    },
+    {
+     "where": {
+      "me:Forest": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "logHas": {
+      "(revealed)": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Forest"
+    ]
+   }
+  },
+  {
+   "card": "Alpine Houndmaster",
+   "variation": "find: a card named X and/or a card named Y (one of each name)",
+   "text": "When this creature enters, you may search your library for a card named Alpine Watchdog and/or a card named Igneous Cur, reveal them, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Alpine Watchdog",
+       "Igneous Cur"
+      ]
+     }
+    },
+    {
+     "put": "me:Alpine Houndmaster"
+    },
+    {
+     "where": {
+      "me:Alpine Watchdog": "hand",
+      "me:Igneous Cur": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Alpine Watchdog",
+     "Igneous Cur"
+    ]
+   }
+  },
+  {
+   "card": "Skyshroud Sentinel",
+   "variation": "find: up to three cards named ~ (the data's own words lost them)",
+   "text": "When this creature enters, you may search your library for up to three cards named Skyshroud Sentinel, reveal them, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Skyshroud Sentinel",
+       "Skyshroud Sentinel"
+      ]
+     }
+    },
+    {
+     "put": "me:Skyshroud Sentinel"
+    },
+    {
+     "count": {
+      "me:hand": 2
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Skyshroud Sentinel x3"
+    ]
+   }
+  },
+  {
+   "card": "Ajani, Valiant Protector",
+   "variation": "reveal until a creature card: it to hand, the cards before it to the bottom",
+   "text": "+1: Reveal cards from the top of your library until you reveal a creature card. Put that card into your hand and the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "put": "me:Ajani, Valiant Protector"
+    },
+    {
+     "top": [
+      "me:Forest",
+      "me:Sol Ring",
+      "me:Hill Giant",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "activate": "me:Ajani, Valiant Protector",
+     "loyalty": 1
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "me:Serra Angel": "library"
+     }
+    },
+    {
+     "libTop": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Forest",
+     "Sol Ring",
+     "Hill Giant",
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Verdant Succession",
+   "variation": "whose: that creature's controller (your own creature: your library); same name as that creature",
+   "text": "Whenever a green nontoken creature dies, that creature's controller may search their library for a card with the same name as that creature, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Verdant Succession"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "leave": "me:Llanowar Elves"
+    },
+    {
+     "count": {
+      "me:Llanowar Elves": 1
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Llanowar Elves x2",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Memoricide",
+   "variation": "name chosen as it resolves; target player's graveyard, hand and library; exile; that player shuffles (WHO: three seats)",
+   "text": "Choose a nonland card name. Search target player's graveyard, hand, and library for any number of cards with that name and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "graveyard": "op:Lightning Bolt"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Memoricide",
+     "aim": "player:op"
+    },
+    {
+     "logHas": {
+      "chooses the name Lightning Bolt": true
+     }
+    },
+    {
+     "count": {
+      "op:exile": 3,
+      "op:hand": 0,
+      "op:graveyard": 0,
+      "op2:exile": 0,
+      "me:exile": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "op2": false,
+      "me": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3,
+   "decks": {
+    "op": [
+     "Lightning Bolt x2"
+    ],
+    "op2": [
+     "Lightning Bolt x2"
+    ]
+   }
+  },
+  {
+   "card": "Memoricide",
+   "variation": "the person names the card and finds only some (701.23b: a hidden zone, may find fewer)",
+   "text": "Choose a nonland card name. Search target player's graveyard, hand, and library ...",
+   "steps": [
+    {
+     "graveyard": "op:Lightning Bolt"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Memoricide"
+    },
+    {
+     "prompt": {
+      "what": "card_name"
+     }
+    },
+    {
+     "prompt": {
+      "what": "search",
+      "private": true
+     }
+    },
+    {
+     "count": {
+      "op:exile": 0,
+      "op:hand": 1,
+      "op:graveyard": 1
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "target_player": "op",
+    "card_name": "Lightning Bolt",
+    "search": []
+   },
+   "decks": {
+    "op": [
+     "Lightning Bolt x2"
+    ]
+   }
+  },
+  {
+   "card": "Memoricide",
+   "variation": "the person names the card and takes every copy (graveyard, hand, library)",
+   "text": "Choose a nonland card name. Search target player's graveyard, hand, and library ...",
+   "steps": [
+    {
+     "graveyard": "op:Lightning Bolt"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Memoricide"
+    },
+    {
+     "prompt": {
+      "what": "search",
+      "min": 0,
+      "max": 3
+     }
+    },
+    {
+     "count": {
+      "op:exile": 3,
+      "op:hand": 0
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "target_player": "op",
+    "card_name": "Lightning Bolt",
+    "search": [
+     "Lightning Bolt"
+    ]
+   },
+   "decks": {
+    "op": [
+     "Lightning Bolt x2"
+    ]
+   }
+  },
+  {
+   "card": "Slaughter Games",
+   "variation": "name chosen; target opponent's three zones; exile; shuffle",
+   "text": "Choose a nonland card name. Search target opponent's graveyard, hand, and library for any number of cards with that name and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "graveyard": "op:Sol Ring"
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Slaughter Games",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:exile": 2
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Sol Ring x1"
+    ]
+   }
+  },
+  {
+   "card": "Infinite Obliteration",
+   "variation": "creature card name; target opponent; the others not touched (WHO)",
+   "text": "Choose a creature card name. Search target opponent's graveyard, hand, and library for any number of cards with that name and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Infinite Obliteration",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:exile": 2,
+      "op:Llanowar Elves": 1,
+      "op2:exile": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "op2": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3,
+   "decks": {
+    "op": [
+     "Llanowar Elves x2"
+    ],
+    "op2": [
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "card": "Dispossess",
+   "variation": "artifact card name; exile from all three zones",
+   "text": "Choose an artifact card name. Search target opponent's graveyard, hand, and library for any number of cards with the chosen name and exile them.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "graveyard": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Dispossess",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:exile": 2,
+      "op:Sol Ring": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Sol Ring x2"
+    ]
+   }
+  },
+  {
+   "card": "Stain the Mind",
+   "variation": "the choose step names the searched player's card (a separate choose op)",
+   "text": "Choose a nonland card name. Search target player's graveyard, hand, and library for any number of cards with that name and exile them.",
+   "steps": [
+    {
+     "graveyard": "op:Lightning Bolt"
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Stain the Mind",
+     "aim": "player:op"
+    },
+    {
+     "logHas": {
+      "chooses the name Lightning Bolt": true
+     }
+    },
+    {
+     "count": {
+      "op:exile": 2,
+      "me:exile": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Lightning Bolt x1"
+    ],
+    "me": [
+     "Lightning Bolt x1"
+    ]
+   }
+  },
+  {
+   "card": "Splinter",
+   "variation": "same name as the exiled artifact; its controller's zones; all cards (WHO: three seats)",
+   "text": "Exile target artifact. Search its controller's graveyard, hand, and library for all cards with the same name as that artifact and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Splinter",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "count": {
+      "op:exile": 3,
+      "op:hand": 0,
+      "op2:exile": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "op2": false,
+      "me": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3,
+   "decks": {
+    "op": [
+     "Sol Ring x2"
+    ],
+    "op2": []
+   }
+  },
+  {
+   "card": "Eradicate",
+   "variation": "same name as the exiled creature",
+   "text": "Exile target nonblack creature. Search its controller's graveyard, hand, and library for all cards with the same name as that creature and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "graveyard": "op:Llanowar Elves"
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Eradicate",
+     "aim": "op:Llanowar Elves"
+    },
+    {
+     "count": {
+      "op:exile": 3,
+      "op:graveyard": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Llanowar Elves x2"
+    ]
+   }
+  },
+  {
+   "card": "Crumble to Dust",
+   "variation": "same name as the exiled land",
+   "text": "Exile target nonbasic land. Search its controller's graveyard, hand, and library for any number of cards with the same name as that land and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "put": "op:Command Tower"
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Crumble to Dust",
+     "aim": "op:Command Tower"
+    },
+    {
+     "count": {
+      "op:exile": 2
+     }
+    },
+    {
+     "shuffled": {
+      "op": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Command Tower x1"
+    ]
+   }
+  },
+  {
+   "card": "Sowing Salt",
+   "variation": "same name as the exiled land",
+   "text": "Exile target nonbasic land. Search its controller's graveyard, hand, and library for all cards with the same name as that land and exile them.",
+   "steps": [
+    {
+     "put": "op:Command Tower"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Command Tower"
+      ]
+     }
+    },
+    {
+     "cast": "me:Sowing Salt",
+     "aim": "op:Command Tower"
+    },
+    {
+     "count": {
+      "op:exile": 2,
+      "op:hand": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Command Tower x1"
+    ]
+   }
+  },
+  {
+   "card": "The End",
+   "variation": "same name as the exiled creature; that player shuffles",
+   "text": "Exile target creature or planeswalker. Search its controller's graveyard, hand, and library for any number of cards with the same name as that permanent and exile them. That player shuffles, ...",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:The End",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "op:exile": 2
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant x1"
+    ]
+   }
+  },
+  {
+   "card": "Surgical Extraction",
+   "variation": "a card in a graveyard; its OWNER's zones (not the caster's)",
+   "text": "Choose target card in a graveyard other than a basic land card. Search its owner's graveyard, hand, and library for any number of cards with the same name as that card and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "graveyard": "op:Lightning Bolt"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Surgical Extraction"
+    },
+    {
+     "count": {
+      "op:exile": 3,
+      "op:hand": 0,
+      "me:exile": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Lightning Bolt x2"
+    ],
+    "me": [
+     "Lightning Bolt x1"
+    ]
+   }
+  },
+  {
+   "card": "Counterbore",
+   "variation": "same name as the countered spell; its controller's zones",
+   "text": "Counter target spell. Search its controller's graveyard, hand, and library for all cards with the same name as that spell and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Counterbore",
+     "counterOpp": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "op:exile": 3,
+      "op:hand": 0,
+      "op:Hill Giant": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant x2"
+    ]
+   }
+  },
+  {
+   "card": "Pick the Brain",
+   "variation": "delirium: same name as the card exiled from the hand; that player",
+   "text": "Target opponent reveals their hand. You choose a nonland card from it and exile that card. Delirium — ... search that player's graveyard, hand, and library for any number of cards with the same name as the exiled card, exile those cards, then that player shuffles.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Sol Ring",
+      "me:Llanowar Elves",
+      "me:Lightning Bolt",
+      "me:Command Tower"
+     ]
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Pick the Brain",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:exile": 3,
+      "op:hand": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant x2"
+    ]
+   }
+  },
+  {
+   "card": "Pick the Brain",
+   "variation": "no delirium: only the card from the hand",
+   "text": "Delirium — If there are four or more card types among cards in your graveyard, search ...",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Pick the Brain",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:exile": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant x2"
+    ]
+   }
+  },
+  {
+   "card": "Reap Intellect",
+   "variation": "for each card exiled this way: each name (X=2)",
+   "text": "Target opponent reveals their hand. You choose up to X nonland cards from it and exile them. For each card exiled this way, search that player's graveyard, hand, and library for any number of cards with the same name as that card and exile them. Then that player shuffles.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Reap Intellect",
+     "aim": "player:op",
+     "x": 2
+    },
+    {
+     "count": {
+      "op:exile": 5,
+      "op:hand": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant x2",
+     "Sol Ring x1"
+    ]
+   }
+  },
+  {
+   "card": "Maralen of the Mornsong",
+   "variation": "whose: that player (an opponent's draw step; WHO: three seats)",
+   "text": "At the beginning of each player's draw step, that player loses 3 life, searches their library for a card, puts it into their hand, then shuffles.",
+   "steps": [
+    {
+     "put": "me:Maralen of the Mornsong"
+    },
+    {
+     "mark": [
+      "op:hand",
+      "me:hand",
+      "op2:hand",
+      "op:life"
+     ]
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "fire": "me:Maralen of the Mornsong",
+     "controller": "opp",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "op:hand": "1",
+      "me:hand": "0",
+      "op2:hand": "0",
+      "op:life": "-3"
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false,
+      "op2": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Maralen of the Mornsong",
+   "variation": "whose: that player (its controller's own draw step)",
+   "text": "At the beginning of each player's draw step, that player loses 3 life, searches their library for a card, puts it into their hand, then shuffles.",
+   "steps": [
+    {
+     "put": "me:Maralen of the Mornsong"
+    },
+    {
+     "mark": [
+      "op:hand",
+      "me:hand"
+     ]
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "fire": "me:Maralen of the Mornsong"
+    },
+    {
+     "count": {
+      "op:hand": "0",
+      "me:hand": "1"
+     }
+    },
+    {
+     "shuffled": {
+      "op": false,
+      "me": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mornsong Aria",
+   "variation": "whose: that player (an opponent's draw step; WHO: three seats)",
+   "text": "At the beginning of each player's draw step, that player loses 3 life, searches their library for a card, puts it into their hand, then shuffles.",
+   "steps": [
+    {
+     "put": "me:Mornsong Aria"
+    },
+    {
+     "mark": [
+      "op:hand",
+      "me:hand",
+      "op2:hand",
+      "op:life"
+     ]
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "fire": "me:Mornsong Aria",
+     "controller": "opp",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "op:hand": "1",
+      "me:hand": "0",
+      "op2:hand": "0",
+      "op:life": "-3"
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false,
+      "op2": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Mornsong Aria",
+   "variation": "whose: that player (its controller's own draw step)",
+   "text": "At the beginning of each player's draw step, that player loses 3 life, searches their library for a card, puts it into their hand, then shuffles.",
+   "steps": [
+    {
+     "put": "me:Mornsong Aria"
+    },
+    {
+     "mark": [
+      "op:hand",
+      "me:hand"
+     ]
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "fire": "me:Mornsong Aria"
+    },
+    {
+     "count": {
+      "op:hand": "0",
+      "me:hand": "1"
+     }
+    },
+    {
+     "shuffled": {
+      "op": false,
+      "me": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Restorative Technique",
+   "variation": "whose: the target player searches their own library (WHO: three seats)",
+   "text": "Target player gains 2 life, then searches their library for a basic land card, puts it onto the battlefield tapped, then shuffles.",
+   "steps": [
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "cast": "me:Restorative Technique",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "2",
+      "me:life": "0",
+      "op:Forest": 1,
+      "me:Forest": 0,
+      "op2:Forest": 0
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false,
+      "op2": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "seats": 3,
+   "decks": {
+    "op": [
+     "Forest x1"
+    ]
+   }
+  },
+  {
+   "card": "Restorative Technique",
+   "variation": "whose: the caster as the target; the person searches (private prompt)",
+   "text": "Target player gains 2 life, then searches their library for a basic land card, puts it onto the battlefield tapped, then shuffles.",
+   "steps": [
+    {
+     "cast": "me:Restorative Technique"
+    },
+    {
+     "prompt": {
+      "what": "search",
+      "private": true
+     }
+    },
+    {
+     "count": {
+      "me:Plains": 1
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "target_player": "me",
+    "search": [
+     "Plains"
+    ]
+   }
+  },
+  {
+   "card": "Beseech the Queen",
+   "variation": "find: mana value <= a count (lands you control), counted as it resolves",
+   "text": "Search your library for a card with mana value less than or equal to the number of lands you control, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "search": {
+      "me": [
+       "Gray Merchant of Asphodel",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "cast": "me:Beseech the Queen"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "hand",
+      "me:Gray Merchant of Asphodel": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mausoleum Secrets",
+   "variation": "find: black, mana value <= creature cards in your graveyard",
+   "text": "Search your library for a black card with mana value less than or equal to the number of creature cards in your graveyard, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Llanowar Elves",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Gray Merchant of Asphodel",
+       "Murder",
+       "Sol Ring",
+       "Doom Blade"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mausoleum Secrets"
+    },
+    {
+     "where": {
+      "me:Doom Blade": "hand",
+      "me:Murder": "library",
+      "me:Sol Ring": "library",
+      "me:Gray Merchant of Asphodel": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Rampant Rejuvenator",
+   "variation": "how many: up to X, where X is its power (as it last existed) (0/0 with two counters, one more put on it: 3)",
+   "text": "When this creature dies, search your library for up to X basic land cards, where X is this creature's power, put them onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Rampant Rejuvenator",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Forest#2",
+       "Forest#3",
+       "Forest#4",
+       "Forest#5",
+       "Forest#6"
+      ]
+     }
+    },
+    {
+     "leave": "me:Rampant Rejuvenator"
+    },
+    {
+     "count": {
+      "me:Forest": 3
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Fighter Class",
+   "variation": "the data kept only the end of the search sentence: an Equipment card, revealed, to hand",
+   "text": "When this Class enters, search your library for an Equipment card, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": "Swiftfoot Boots"
+     }
+    },
+    {
+     "put": "me:Fighter Class"
+    },
+    {
+     "where": {
+      "me:Swiftfoot Boots": "hand"
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    },
+    {
+     "logHas": {
+      "(revealed)": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Vorinclex // The Grand Evolution",
+   "variation": "the data kept only the end: up to two Forest cards to hand",
+   "text": "When Vorinclex enters, search your library for up to two Forest cards, reveal them, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Forest#2"
+      ]
+     }
+    },
+    {
+     "put": "me:Vorinclex"
+    },
+    {
+     "count": {
+      "me:hand": "2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Nessian Wanderer",
+   "variation": "pick among the top three: a land card, revealed, to hand (\"put that card\"); the rest on the bottom",
+   "text": "look at the top three cards of your library. You may reveal a land card from among them and put that card into your hand. Put the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "put": "me:Nessian Wanderer"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "search": {
+      "me": "Command Tower"
+     }
+    },
+    {
+     "fire": "me:Nessian Wanderer"
+    },
+    {
+     "where": {
+      "me:Command Tower": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Living Phone",
+   "variation": "pick qualifier between \"card\" and \"from among\": a creature with power 2 or less",
+   "text": "You may reveal a creature card with power 2 or less from among them and put it into your hand.",
+   "steps": [
+    {
+     "put": "me:Living Phone"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "leave": "me:Living Phone"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Living Phone",
+   "variation": "power 3 is not offered",
+   "text": "creature card with power 2 or less",
+   "steps": [
+    {
+     "put": "me:Living Phone"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "leave": "me:Living Phone"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Harper Recruiter",
+   "variation": "pick up to one of each description (a Cleric, a Rogue, a Warrior and/or a Wizard card)",
+   "text": "You may reveal a Cleric card, a Rogue card, a Warrior card, and/or a Wizard card from among them and put those cards into your hand. Put the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "put": "me:Harper Recruiter"
+    },
+    {
+     "top": [
+      "me:Soul Warden",
+      "me:Prodigal Sorcerer",
+      "me:Merfolk Looter",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Soul Warden",
+       "Prodigal Sorcerer",
+       "Merfolk Looter",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "fire": "me:Harper Recruiter"
+    },
+    {
+     "where": {
+      "me:Soul Warden": "hand",
+      "me:Prodigal Sorcerer": "hand",
+      "me:Merfolk Looter": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 3
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Marina Vendrell",
+   "variation": "pick: all enchantment cards among the seven revealed; the rest on the bottom",
+   "text": "Reveal the top seven cards of your library. Put all enchantment cards from among them into your hand and the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "top": [
+      "me:Pacifism",
+      "me:Hill Giant",
+      "me:Rancor",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "put": "me:Marina Vendrell"
+    },
+    {
+     "where": {
+      "me:Pacifism": "hand",
+      "me:Rancor": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 2
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Cabaretti Courtyard",
+   "variation": "after the search: 'then shuffle and you gain 1 life' (the data's text-less gain_life is that step); battlefield tapped",
+   "text": "When you do, search your library for a basic land card of one of three types, put it onto the battlefield tapped, then shuffle and you gain 1 life.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Forest"
+      ]
+     }
+    },
+    {
+     "put": "me:Cabaretti Courtyard"
+    },
+    {
+     "where": {
+      "me:Cabaretti Courtyard": "graveyard",
+      "me:Forest": "battlefield"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Forest": true
+     }
+    },
+    {
+     "count": {
+      "me:life": "+1"
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Brokers Hideout",
+   "variation": "after the search: 'then shuffle and you gain 1 life' (the data's text-less gain_life is that step); battlefield tapped",
+   "text": "When you do, search your library for a basic land card of one of three types, put it onto the battlefield tapped, then shuffle and you gain 1 life.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Island"
+      ]
+     }
+    },
+    {
+     "put": "me:Brokers Hideout"
+    },
+    {
+     "where": {
+      "me:Brokers Hideout": "graveyard",
+      "me:Island": "battlefield"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Island": true
+     }
+    },
+    {
+     "count": {
+      "me:life": "+1"
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Riveteers Overlook",
+   "variation": "after the search: 'then shuffle and you gain 1 life' (the data's text-less gain_life is that step); battlefield tapped",
+   "text": "When you do, search your library for a basic land card of one of three types, put it onto the battlefield tapped, then shuffle and you gain 1 life.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Swamp"
+      ]
+     }
+    },
+    {
+     "put": "me:Riveteers Overlook"
+    },
+    {
+     "where": {
+      "me:Riveteers Overlook": "graveyard",
+      "me:Swamp": "battlefield"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Swamp": true
+     }
+    },
+    {
+     "count": {
+      "me:life": "+1"
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Quiet Speculation",
+   "variation": "who: target player's library, into that player's graveyard; 'then the player shuffles' (that player only)",
+   "text": "Search target player's library for up to three cards with flashback and put them into that player's graveyard. Then the player shuffles.",
+   "seats": 3,
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "Deep Analysis",
+       "Think Twice"
+      ]
+     }
+    },
+    {
+     "cast": "me:Quiet Speculation",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Deep Analysis": "graveyard",
+      "op:Think Twice": "graveyard",
+      "op:Faithless Looting": "library"
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false,
+      "op2": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Deep Analysis",
+     "Think Twice",
+     "Faithless Looting"
+    ]
+   }
+  },
+  {
+   "card": "Rootwater Thief",
+   "variation": "who: that player's library (the damaged player), exiled; 'then the player shuffles' (that player only)",
+   "text": "If you do, search that player's library for a card and exile it, then the player shuffles.",
+   "seats": 3,
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Rootwater Thief"
+    },
+    {
+     "search": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "pilot": {
+      "me": {
+       "accept": true
+      }
+     }
+    },
+    {
+     "fire": "me:Rootwater Thief",
+     "k": 0,
+     "opp": "op2"
+    },
+    {
+     "where": {
+      "op2:Serra Angel": "exile",
+      "op:Serra Angel": "library"
+     }
+    },
+    {
+     "shuffled": {
+      "op2": true,
+      "op": false,
+      "me": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Serra Angel"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Long-Term Plans",
+   "variation": "to: third from the top after the shuffle",
+   "text": "Search your library for a card, then shuffle and put that card third from the top.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Long-Term Plans"
+    },
+    {
+     "libNth": {
+      "me": [
+       3,
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Brutalizer Exarch",
+   "variation": "modal: the search mode's sentence ends at its mode (the other mode's 'put target ...' is not read into it); on top after the shuffle",
+   "text": "Search your library for a creature card, reveal it, then shuffle and put that card on top.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "put": "me:Brutalizer Exarch",
+     "quietNo": true
+    },
+    {
+     "pilot": {
+      "me": {}
+     }
+    },
+    {
+     "fire": "me:Brutalizer Exarch",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "libTop": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Grim Servant",
+   "variation": "T3 find: mana value <= your devotion to black (an amount counted on resolution)",
+   "text": "search for a card with mana value less than or equal to your devotion to black, reveal it, put it into your hand. Devotion 3 (Grim Servant 1 + Gray Merchant 2): Murder (3) is found",
+   "steps": [
+    {
+     "put": "me:Gray Merchant of Asphodel"
+    },
+    {
+     "put": "me:Grim Servant"
+    },
+    {
+     "search": {
+      "me": "Murder"
+     }
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "fire": "me:Grim Servant"
+    },
+    {
+     "where": {
+      "me:Murder": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Grim Servant",
+   "variation": "T3 find: mana value <= devotion: above it is not found",
+   "text": "devotion 3: Shivan Dragon (6) stays in the library",
+   "steps": [
+    {
+     "put": "me:Gray Merchant of Asphodel"
+    },
+    {
+     "put": "me:Grim Servant"
+    },
+    {
+     "search": {
+      "me": "Shivan Dragon"
+     }
+    },
+    {
+     "fire": "me:Grim Servant"
+    },
+    {
+     "where": {
+      "me:Shivan Dragon": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Grim Servant",
+   "variation": "T3 find: mana value <= devotion counts only your permanents' black symbols",
+   "text": "devotion 1 (Grim Servant alone; the opponent's Gray Merchant does not count): Murder (3) is not found, Lightning Bolt (1) is",
+   "steps": [
+    {
+     "put": "op:Gray Merchant of Asphodel"
+    },
+    {
+     "put": "me:Grim Servant"
+    },
+    {
+     "search": {
+      "me": [
+       "Murder",
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "fire": "me:Grim Servant"
+    },
+    {
+     "where": {
+      "me:Murder": "library",
+      "me:Lightning Bolt": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Murder",
+     "Lightning Bolt"
+    ]
+   }
+  },
+  {
+   "card": "Moonsilver Key",
+   "variation": "T3 find: an artifact card with a mana ability or a basic land card",
+   "text": "an artifact with a mana ability (Sol Ring) is found and put into the hand",
+   "steps": [
+    {
+     "put": "me:Moonsilver Key"
+    },
+    {
+     "search": {
+      "me": "Sol Ring"
+     }
+    },
+    {
+     "activate": "me:Moonsilver Key"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "hand",
+      "me:Moonsilver Key": "graveyard"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring"
+    ]
+   }
+  },
+  {
+   "card": "Moonsilver Key",
+   "variation": "T3 find: an artifact without a mana ability is not found",
+   "text": "Bonesplitter (no mana ability) stays; Command Tower (not basic) stays",
+   "steps": [
+    {
+     "put": "me:Moonsilver Key"
+    },
+    {
+     "search": {
+      "me": [
+       "Bonesplitter",
+       "Command Tower"
+      ]
+     }
+    },
+    {
+     "activate": "me:Moonsilver Key"
+    },
+    {
+     "where": {
+      "me:Bonesplitter": "library",
+      "me:Command Tower": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Bonesplitter",
+     "Command Tower"
+    ]
+   }
+  },
+  {
+   "card": "Moonsilver Key",
+   "variation": "T3 find: or a basic land card",
+   "text": "a Forest is found",
+   "steps": [
+    {
+     "put": "me:Moonsilver Key"
+    },
+    {
+     "search": {
+      "me": "Forest"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "activate": "me:Moonsilver Key"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    },
+    {
+     "logHas": {
+      "1 card (revealed)": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Neoform",
+   "variation": "T3 to battlefield with an additional +1/+1 counter; mana value 1 plus the sacrificed creature's",
+   "text": "sacrifice Llanowar Elves (1): Sakura-Tribe Elder (2) enters with a +1/+1 counter",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "search": {
+      "me": "Sakura-Tribe Elder"
+     }
+    },
+    {
+     "cast": "me:Neoform"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "me:Sakura-Tribe Elder": "battlefield"
+     }
+    },
+    {
+     "counters": {
+      "me:Sakura-Tribe Elder": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Neoform",
+   "variation": "T3 Neoform: mana value must be exactly 1 more",
+   "text": "sacrifice Llanowar Elves (1): Hill Giant (4) is not found",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "search": {
+      "me": "Hill Giant"
+     }
+    },
+    {
+     "cast": "me:Neoform"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Captain Jean-Luc Picard",
+   "variation": "T3 to battlefield with seven charge counters on it",
+   "text": "tap seven Officers: Uthros Research Craft (a Spacecraft) enters with seven charge counters",
+   "steps": [
+    {
+     "put": "me:Captain Jean-Luc Picard"
+    },
+    {
+     "fire": "me:Captain Jean-Luc Picard"
+    },
+    {
+     "fire": "me:Captain Jean-Luc Picard"
+    },
+    {
+     "fire": "me:Captain Jean-Luc Picard"
+    },
+    {
+     "fire": "me:Captain Jean-Luc Picard"
+    },
+    {
+     "fire": "me:Captain Jean-Luc Picard"
+    },
+    {
+     "fire": "me:Captain Jean-Luc Picard"
+    },
+    {
+     "fire": "me:Captain Jean-Luc Picard"
+    },
+    {
+     "count": {
+      "me:Officer Token": 7
+     }
+    },
+    {
+     "search": {
+      "me": "Uthros Research Craft"
+     }
+    },
+    {
+     "activate": "me:Captain Jean-Luc Picard"
+    },
+    {
+     "where": {
+      "me:Uthros Research Craft": "battlefield"
+     }
+    },
+    {
+     "counters": {
+      "me:Uthros Research Craft": {
+       "charge": 7
+      }
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Uthros Research Craft"
+    ]
+   }
+  },
+  {
+   "card": "Atraxa, Grand Unifier",
+   "variation": "T8 pick: for each card type, a card of that type from among the revealed cards (one card fills one type)",
+   "text": "reveal the top ten; the person takes Sol Ring (artifact), Llanowar Elves (creature), Murder (instant), Cultivate (sorcery), Island (land), Rhystic Study (enchantment), Liliana (planeswalker); Lightning Bolt (a second instant), Shivan Dragon (a second creature), Solemn Simulacrum (artifact creature, both types taken) go to the bottom",
+   "human": "me",
+   "steps": [
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Llanowar Elves",
+      "me:Murder",
+      "me:Lightning Bolt",
+      "me:Cultivate",
+      "me:Island",
+      "me:Rhystic Study",
+      "me:Liliana of the Veil",
+      "me:Shivan Dragon",
+      "me:Solemn Simulacrum"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Sol Ring",
+       "Llanowar Elves",
+       "Murder",
+       "Cultivate",
+       "Island",
+       "Rhystic Study",
+       "Liliana of the Veil",
+       "Lightning Bolt",
+       "Shivan Dragon",
+       "Solemn Simulacrum"
+      ]
+     }
+    },
+    {
+     "put": "me:Atraxa, Grand Unifier"
+    },
+    {
+     "fire": "me:Atraxa, Grand Unifier"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "hand",
+      "me:Llanowar Elves": "hand",
+      "me:Murder": "hand",
+      "me:Cultivate": "hand",
+      "me:Island": "hand",
+      "me:Rhystic Study": "hand",
+      "me:Liliana of the Veil": "hand",
+      "me:Lightning Bolt": "library",
+      "me:Shivan Dragon": "library",
+      "me:Solemn Simulacrum": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Atraxa, Grand Unifier",
+   "variation": "T8 pick: for each card type: an artifact creature may fill the artifact type while another creature fills creature",
+   "text": "Solemn Simulacrum taken first (as the artifact), then Llanowar Elves as the creature; Sol Ring has no type left and stays",
+   "human": "me",
+   "steps": [
+    {
+     "top": [
+      "me:Solemn Simulacrum",
+      "me:Llanowar Elves",
+      "me:Sol Ring",
+      "me:Island",
+      "me:Forest",
+      "me:Murder",
+      "me:Lightning Bolt",
+      "me:Shivan Dragon",
+      "me:Cultivate",
+      "me:Rhystic Study"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Solemn Simulacrum",
+       "Llanowar Elves",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "put": "me:Atraxa, Grand Unifier"
+    },
+    {
+     "fire": "me:Atraxa, Grand Unifier"
+    },
+    {
+     "where": {
+      "me:Solemn Simulacrum": "hand",
+      "me:Llanowar Elves": "hand",
+      "me:Sol Ring": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Atraxa, Grand Unifier",
+   "variation": "T8 pick: for each card type: the person may take none (the rest to the bottom)",
+   "text": "the person declines every type: nothing is put into the hand",
+   "human": "me",
+   "steps": [
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Llanowar Elves",
+      "me:Murder",
+      "me:Island"
+     ]
+    },
+    {
+     "search": {
+      "me": "none"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "put": "me:Atraxa, Grand Unifier"
+    },
+    {
+     "fire": "me:Atraxa, Grand Unifier"
+    },
+    {
+     "count": {
+      "me:hand": "0"
+     }
+    },
+    {
+     "where": {
+      "me:Sol Ring": "library",
+      "me:Murder": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Atraxa, Grand Unifier",
+   "variation": "T8 pick: for each card type on the AI seat: one card per type revealed",
+   "text": "top ten: Sol Ring, Llanowar Elves, Murder, then lands only: the AI takes four cards (artifact, creature, instant, land)",
+   "steps": [
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Llanowar Elves",
+      "me:Murder"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "put": "me:Atraxa, Grand Unifier"
+    },
+    {
+     "fire": "me:Atraxa, Grand Unifier"
+    },
+    {
+     "count": {
+      "me:hand": "+4"
+     }
+    },
+    {
+     "where": {
+      "me:Sol Ring": "hand",
+      "me:Llanowar Elves": "hand",
+      "me:Murder": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Consult the Star Charts",
+   "variation": "T8 pick: kicked, put two of those cards into your hand instead (the plain pick replaced)",
+   "text": "three lands: look at the top three; kicked: Murder and Sol Ring to hand, Shivan Dragon to the bottom",
+   "human": "me",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island#2"
+    },
+    {
+     "put": "me:Island#3"
+    },
+    {
+     "top": [
+      "me:Murder",
+      "me:Sol Ring",
+      "me:Shivan Dragon"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Murder",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "cast": "me:Consult the Star Charts",
+     "kick": true
+    },
+    {
+     "where": {
+      "me:Murder": "hand",
+      "me:Sol Ring": "hand",
+      "me:Shivan Dragon": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Consult the Star Charts",
+   "variation": "T8 pick: not kicked, one of those cards only",
+   "text": "not kicked: Murder to hand; Sol Ring and Shivan Dragon to the bottom",
+   "human": "me",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island#2"
+    },
+    {
+     "put": "me:Island#3"
+    },
+    {
+     "top": [
+      "me:Murder",
+      "me:Sol Ring",
+      "me:Shivan Dragon"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Murder",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "cast": "me:Consult the Star Charts",
+     "kick": false
+    },
+    {
+     "where": {
+      "me:Murder": "hand",
+      "me:Sol Ring": "library",
+      "me:Shivan Dragon": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Consult the Star Charts",
+   "variation": "T8 pick: kicked on the AI seat, two cards",
+   "text": "kicked on the AI seat with three lands: two of the top three to hand",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island#2"
+    },
+    {
+     "put": "me:Island#3"
+    },
+    {
+     "top": [
+      "me:Murder",
+      "me:Sol Ring",
+      "me:Shivan Dragon"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Consult the Star Charts",
+     "kick": true
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Aang's Journey",
+   "variation": "T8 find: kicked, instead a basic land card and a Shrine card (one of each), revealed, into the hand",
+   "text": "kicked: Forest and Honden of Seeing Winds to hand; 2 life",
+   "human": "me",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Honden of Seeing Winds"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Aang's Journey",
+     "kick": true
+    },
+    {
+     "where": {
+      "me:Honden of Seeing Winds": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+2"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Honden of Seeing Winds"
+    ]
+   }
+  },
+  {
+   "card": "Aang's Journey",
+   "variation": "T8 find: not kicked, a basic land card only",
+   "text": "not kicked: the Shrine stays in the library",
+   "human": "me",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Honden of Seeing Winds",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Aang's Journey",
+     "kick": false
+    },
+    {
+     "where": {
+      "me:Honden of Seeing Winds": "library"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Honden of Seeing Winds"
+    ]
+   }
+  },
+  {
+   "card": "Aang's Journey",
+   "variation": "T8 find: kicked on the AI seat: both cards",
+   "text": "kicked on the AI seat: a basic land and the Shrine to hand",
+   "steps": [
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Aang's Journey",
+     "kick": true
+    },
+    {
+     "where": {
+      "me:Honden of Seeing Winds": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Honden of Seeing Winds"
+    ]
+   }
+  },
+  {
+   "card": "Pyre of Heroes",
+   "variation": "T8 find: shares a creature type with the sacrificed creature and mana value 1 plus its mana value",
+   "text": "sacrifice Llanowar Elves (Elf Druid, 1): Elvish Visionary (Elf, 2) found; Elvish Archdruid (Elf, 3) and Lotus Cobra (Snake, 2) are not",
+   "human": "me",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Pyre of Heroes"
+    },
+    {
+     "search": {
+      "me": [
+       "Lotus Cobra",
+       "Elvish Archdruid",
+       "Elvish Visionary"
+      ]
+     }
+    },
+    {
+     "activate": "me:Pyre of Heroes"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "me:Elvish Visionary": "battlefield",
+      "me:Lotus Cobra": "library",
+      "me:Elvish Archdruid": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pyre of Heroes",
+   "variation": "T8 find: shares a creature type: a changeling in the library shares one with any creature (702.73a)",
+   "text": "sacrifice Memnite (Construct, 0): Universal Automaton (changeling, 1) found; Fyndhorn Elves (Elf, 1) is not",
+   "human": "me",
+   "steps": [
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "put": "me:Pyre of Heroes"
+    },
+    {
+     "search": {
+      "me": [
+       "Fyndhorn Elves",
+       "Universal Automaton"
+      ]
+     }
+    },
+    {
+     "activate": "me:Pyre of Heroes"
+    },
+    {
+     "where": {
+      "me:Memnite": "graveyard",
+      "me:Universal Automaton": "battlefield",
+      "me:Fyndhorn Elves": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pyre of Heroes",
+   "variation": "T8 find: shares a creature type: a sacrificed changeling shares one with any creature card",
+   "text": "sacrifice Changeling Outcast (changeling, 1): Lotus Cobra (Snake, 2) found; on the AI seat",
+   "steps": [
+    {
+     "put": "me:Changeling Outcast"
+    },
+    {
+     "put": "me:Pyre of Heroes"
+    },
+    {
+     "activate": "me:Pyre of Heroes"
+    },
+    {
+     "where": {
+      "me:Changeling Outcast": "graveyard",
+      "me:Lotus Cobra": "battlefield"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Lotus Cobra"
+    ]
+   }
+  },
+  {
+   "card": "Descendants' Fury",
+   "variation": "T8 until: a creature card that shares a creature type with the sacrificed creature",
+   "text": "Llanowar Elves deals combat damage, is sacrificed: Lotus Cobra (Snake) revealed and put on the bottom, Elvish Visionary onto the battlefield; Elvish Archdruid (an Elf after it) is not put onto the battlefield (Elvish Visionary draws it)",
+   "human": "me",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Descendants' Fury"
+    },
+    {
+     "top": [
+      "me:Lotus Cobra",
+      "me:Elvish Visionary",
+      "me:Elvish Archdruid"
+     ]
+    },
+    {
+     "combat": {
+      "attackers": [
+       "me:Llanowar Elves"
+      ],
+      "at": "op"
+     }
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "me:Elvish Visionary": "battlefield",
+      "me:Lotus Cobra": "library",
+      "me:Elvish Archdruid": "hand"
+     }
+    },
+    {
+     "libBottom": {
+      "me": [
+       "Lotus Cobra"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "card": "Descendants' Fury",
+   "variation": "T8 until: a sacrificed changeling shares a type with the first creature card",
+   "text": "Changeling Outcast sacrificed: Lotus Cobra is the first creature card and enters",
+   "human": "me",
+   "steps": [
+    {
+     "put": "me:Changeling Outcast"
+    },
+    {
+     "put": "me:Descendants' Fury"
+    },
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Lotus Cobra"
+     ]
+    },
+    {
+     "combat": {
+      "attackers": [
+       "me:Changeling Outcast"
+      ],
+      "at": "op"
+     }
+    },
+    {
+     "where": {
+      "me:Changeling Outcast": "graveyard",
+      "me:Lotus Cobra": "battlefield",
+      "me:Sol Ring": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Scheming Symmetry",
+   "variation": "two target players each search their own library, shuffle, put the card on top (WHO: three seats, two opponents chosen)",
+   "text": "Choose two target players. Each of them searches their library for a card, then shuffles and puts that card on top.",
+   "seats": 3,
+   "decks": {
+    "op": [
+     "Lightning Bolt"
+    ],
+    "op2": [
+     "Counterspell"
+    ]
+   },
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "op": "Lightning Bolt",
+      "op2": "Counterspell"
+     }
+    },
+    {
+     "cast": "me:Scheming Symmetry",
+     "aimPlayers": [
+      "op",
+      "op2"
+     ]
+    },
+    {
+     "libTop": {
+      "op": [
+       "Lightning Bolt"
+      ],
+      "op2": [
+       "Counterspell"
+      ]
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "op2": true,
+      "me": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Scheming Symmetry",
+   "variation": "you and one opponent are the two target players: the third seat does not search (WHO: three seats)",
+   "text": "Choose two target players. Each of them searches their library for a card, then shuffles and puts that card on top.",
+   "seats": 3,
+   "decks": {
+    "op": [
+     "Lightning Bolt"
+    ],
+    "op2": [
+     "Counterspell"
+    ],
+    "me": [
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": "Llanowar Elves",
+      "op": "Lightning Bolt"
+     }
+    },
+    {
+     "cast": "me:Scheming Symmetry",
+     "aimPlayers": [
+      "me",
+      "op"
+     ]
+    },
+    {
+     "libTop": {
+      "me": [
+       "Llanowar Elves"
+      ],
+      "op": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "op2": false,
+      "me": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Planar Genesis",
+   "variation": "pick after 'if you don't' (modal or-else): a land is put onto the battlefield tapped, no card goes to hand",
+   "text": "Look at the top four cards of your library. You may put a land card from among them onto the battlefield tapped. If you don't, put a card from among them into your hand. Put the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "top": [
+      "me:Evolving Wilds",
+      "me:Lightning Bolt",
+      "me:Counterspell",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Planar Genesis",
+     "accept": true
+    },
+    {
+     "where": {
+      "me:Evolving Wilds": "battlefield",
+      "me:Lightning Bolt": "library",
+      "me:Counterspell": "library",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Evolving Wilds": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Planar Genesis",
+   "variation": "pick after 'if you don't': no land among them, the chosen card goes to hand, the rest to the bottom",
+   "text": "Look at the top four cards of your library. You may put a land card from among them onto the battlefield tapped. If you don't, put a card from among them into your hand. Put the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "top": [
+      "me:Lightning Bolt",
+      "me:Counterspell",
+      "me:Hill Giant",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "search": {
+      "me": "Counterspell"
+     }
+    },
+    {
+     "cast": "me:Planar Genesis"
+    },
+    {
+     "where": {
+      "me:Counterspell": "hand",
+      "me:Lightning Bolt": "library",
+      "me:Hill Giant": "library",
+      "me:Serra Angel": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Planar Genesis",
+   "variation": "pick after 'if you don't': the land is declined, a card goes to hand instead",
+   "text": "Look at the top four cards of your library. You may put a land card from among them onto the battlefield tapped. If you don't, put a card from among them into your hand. Put the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "top": [
+      "me:Evolving Wilds",
+      "me:Lightning Bolt",
+      "me:Counterspell",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "search": {
+      "me": "Lightning Bolt"
+     }
+    },
+    {
+     "cast": "me:Planar Genesis",
+     "decline": true
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "hand",
+      "me:Evolving Wilds": "library",
+      "me:Counterspell": "library",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+{"card": "Monumental Henge", "variation": "pick among: a historic card, the data's condition restating the pick is the pick's own (T70)", "text": "{2}{W}{W}, {T}: Look at the top five cards of your library. You may reveal a historic card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.", "steps": [{"put": "me:Monumental Henge", "untapped": true}, {"top": ["me:Hill Giant", "me:Sol Ring", "me:Lightning Bolt", "me:Counterspell", "me:Serra Angel"]}, {"activate": "me:Monumental Henge", "accept": true}, {"where": {"me:Sol Ring": "hand", "me:Hill Giant": "library", "me:Lightning Bolt": "library", "me:Counterspell": "library", "me:Serra Angel": "library"}}, {"skipped": false}]},
+{"card": "Monumental Henge", "variation": "pick among: no historic card among the five, nothing goes to hand", "text": "{2}{W}{W}, {T}: Look at the top five cards of your library. You may reveal a historic card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.", "steps": [{"put": "me:Monumental Henge", "untapped": true}, {"top": ["me:Hill Giant", "me:Llanowar Elves", "me:Lightning Bolt", "me:Counterspell", "me:Serra Angel"]}, {"mark": "me:hand"}, {"activate": "me:Monumental Henge", "accept": true}, {"where": {"me:Hill Giant": "library", "me:Llanowar Elves": "library", "me:Lightning Bolt": "library", "me:Counterspell": "library", "me:Serra Angel": "library"}}, {"skipped": false}]}
+]
+}

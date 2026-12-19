@@ -1,0 +1,954 @@
+{
+ "part": "tap",
+ "rows": [
+  {
+   "card": "Dream's Grip",
+   "variation": "one target",
+   "text": "Choose one — Tap target permanent; or untap target permanent. Entwine {1}.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Dream's Grip",
+     "aim": "op:Serra Angel",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": true,
+      "op:Hill Giant": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Thassa, Deep-Dwelling",
+   "variation": "one target",
+   "text": "{3}{U}: Tap another target creature.",
+   "steps": [
+    {
+     "put": "me:Thassa, Deep-Dwelling"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "activate": "me:Thassa, Deep-Dwelling",
+     "k": 0,
+     "aim": "op:Serra Angel"
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": true,
+      "me:Thassa, Deep-Dwelling": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Verity Circle",
+   "variation": "one target",
+   "text": "{4}{U}: Tap target creature without flying.",
+   "steps": [
+    {
+     "put": "me:Verity Circle"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Verity Circle",
+     "k": 0
+    },
+    {
+     "tapped": {
+      "op:Hill Giant": true,
+      "op:Serra Angel": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dream's Grip",
+   "variation": "one target: your own permanent",
+   "text": "Tap target permanent.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Dream's Grip",
+     "aim": "me:Hill Giant",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tamiyo, Field Researcher",
+   "variation": "up to N; doesn't untap",
+   "text": "−2: Tap up to two target nonland permanents. They don't untap during their controller's next untap step.",
+   "steps": [
+    {
+     "put": "me:Tamiyo, Field Researcher"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Tamiyo, Field Researcher",
+     "loyalty": 1,
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": true,
+      "op:Hill Giant": true
+     }
+    },
+    {
+     "frozen": {
+      "op:Serra Angel": true,
+      "op:Hill Giant": true
+     }
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": true,
+      "op:Hill Giant": true
+     }
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": false,
+      "op:Hill Giant": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Feeling of Dread",
+   "variation": "up to N",
+   "text": "Tap up to two target creatures. Flashback {1}{U}.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "cast": "me:Feeling of Dread",
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": true,
+      "op:Hill Giant": true,
+      "op:Llanowar Elves": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Frost Breath",
+   "variation": "up to N; doesn't untap",
+   "text": "Tap up to two target creatures. Those creatures don't untap during their controller's next untap step.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Frost Breath",
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": true,
+      "op:Hill Giant": true
+     }
+    },
+    {
+     "frozen": {
+      "op:Serra Angel": true
+     }
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": true,
+      "op:Hill Giant": true
+     }
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Feeling of Dread",
+   "variation": "up to N on the person's seat",
+   "text": "Tap up to two target creatures.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Feeling of Dread"
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": true,
+      "op:Hill Giant": false
+     }
+    },
+    {
+     "asked": {
+      "targets": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Frost Breath",
+   "variation": "up to N on the person's seat: none",
+   "text": "Tap up to two target creatures. …",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Frost Breath"
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": false
+     }
+    },
+    {
+     "frozen": {
+      "op:Serra Angel": false
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": []
+   }
+  },
+  {
+   "card": "Tamiyo, Field Researcher",
+   "variation": "up to N on the person's seat",
+   "text": "−2: Tap up to two target nonland permanents. …",
+   "steps": [
+    {
+     "put": "me:Tamiyo, Field Researcher"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Tamiyo, Field Researcher",
+     "loyalty": 1
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": false,
+      "op:Hill Giant": true
+     }
+    },
+    {
+     "frozen": {
+      "op:Hill Giant": true,
+      "op:Serra Angel": false
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Cryptic Command",
+   "variation": "all of a kind (your opponents')",
+   "text": "Choose two — … • Tap all creatures your opponents control. • Draw a card.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Cryptic Command",
+     "modes": [
+      2,
+      3
+     ]
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": true,
+      "op:Hill Giant": true,
+      "me:Llanowar Elves": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Naya Charm",
+   "variation": "all of a kind (target player's)",
+   "text": "Choose one — … • Tap all creatures target player controls.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Naya Charm",
+     "modes": [
+      2
+     ],
+     "aim": "player:op"
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": true,
+      "op:Hill Giant": true,
+      "me:Llanowar Elves": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Blinding Light",
+   "variation": "all of a kind (everyone's)",
+   "text": "Tap all nonwhite creatures.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Blinding Light"
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": false,
+      "op:Hill Giant": true,
+      "me:Llanowar Elves": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Junk Winder",
+   "variation": "doesn't untap (trigger)",
+   "text": "Whenever a token you control enters, tap target nonland permanent an opponent controls. It doesn't untap during its controller's next untap step.",
+   "steps": [
+    {
+     "put": "me:Junk Winder"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "fire": "me:Junk Winder",
+     "k": 0,
+     "aim": "op:Serra Angel"
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": true
+     }
+    },
+    {
+     "frozen": {
+      "op:Serra Angel": true
+     }
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Fear of Sleep Paralysis",
+   "variation": "stun counter, and its own 'Stun counters can't be removed from permanents your opponents control' (122.1d): the opponent's Hill Giant stays tapped and keeps its counter, untap step after untap step",
+   "text": "Eerie — Whenever this creature or another enchantment you control enters …, tap up to one target creature and put a stun counter on it.",
+   "steps": [
+    {
+     "put": "me:Fear of Sleep Paralysis",
+     "quiet": true
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "fire": "me:Fear of Sleep Paralysis",
+     "k": 0,
+     "aim": "op:Hill Giant"
+    },
+    {
+     "tapped": {
+      "op:Hill Giant": true
+     }
+    },
+    {
+     "countersOf": {
+      "op:Hill Giant": {
+       "stun": 1
+      }
+     }
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "op:Hill Giant": true
+     }
+    },
+    {
+     "countersOf": {
+      "op:Hill Giant": {
+       "stun": 1
+      }
+     }
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "op:Hill Giant": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Twiddle",
+   "variation": "tap or untap (AI)",
+   "text": "You may tap or untap target artifact, creature, or land.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Twiddle",
+     "aim": "op:Serra Angel",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Twiddle",
+   "variation": "tap or untap on the person's seat: untap",
+   "text": "You may tap or untap target artifact, creature, or land.",
+   "steps": [
+    {
+     "put": "me:Hill Giant",
+     "tapped": true
+    },
+    {
+     "tap": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Twiddle",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "asked": {
+      "modes": true,
+      "may": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Hill Giant"
+    ],
+    "modes": [
+     1
+    ],
+    "may": true
+   }
+  },
+  {
+   "card": "Derevi, Empyrial Tactician",
+   "variation": "tap or untap (trigger, you may)",
+   "text": "When Derevi enters and whenever a creature you control deals combat damage to a player, you may tap or untap target permanent.",
+   "steps": [
+    {
+     "put": "me:Derevi, Empyrial Tactician",
+     "quiet": true
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "fire": "me:Derevi, Empyrial Tactician",
+     "k": 0,
+     "aim": "op:Serra Angel",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Merrow Reejerey",
+   "variation": "tap or untap: declined on the person's seat",
+   "text": "Whenever you cast a Merfolk spell, you may tap or untap target permanent.",
+   "steps": [
+    {
+     "put": "me:Merrow Reejerey"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "fire": "me:Merrow Reejerey",
+     "k": 0
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": false
+     }
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Serra Angel"
+    ],
+    "modes": [
+     0
+    ],
+    "may": false
+   }
+  },
+  {
+   "card": "Emmara, Soul of the Accord",
+   "variation": "becomes tapped",
+   "text": "Whenever Emmara becomes tapped, create a 1/1 white Soldier creature token with lifelink.",
+   "steps": [
+    {
+     "put": "me:Emmara, Soul of the Accord"
+    },
+    {
+     "cast": "me:Dream's Grip",
+     "aim": "me:Emmara, Soul of the Accord",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "tapped": {
+      "me:Emmara, Soul of the Accord": true
+     }
+    },
+    {
+     "count": {
+      "me:Soldier Token": 1
+     }
+    },
+    {
+     "cast": "me:Feeling of Dread",
+     "aims": [
+      "me:Emmara, Soul of the Accord"
+     ]
+    },
+    {
+     "count": {
+      "me:Soldier Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Magda, Brazen Outlaw",
+   "variation": "becomes tapped",
+   "text": "Whenever a Dwarf you control becomes tapped, create a Treasure token.",
+   "steps": [
+    {
+     "put": "me:Magda, Brazen Outlaw"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Dream's Grip",
+     "aim": "me:Magda, Brazen Outlaw",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "count": {
+      "me:Treasure Token": 1
+     }
+    },
+    {
+     "cast": "me:Twiddle",
+     "aim": "me:Magda, Brazen Outlaw",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "count": {
+      "me:Treasure Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Judge of Currents",
+   "variation": "becomes tapped",
+   "text": "Whenever a Merfolk you control becomes tapped, you may gain 1 life.",
+   "steps": [
+    {
+     "put": "me:Judge of Currents"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Dream's Grip",
+     "aim": "me:Judge of Currents",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "count": {
+      "me:life": "+1"
+     }
+    },
+    {
+     "cast": "me:Feeling of Dread",
+     "aims": [
+      "me:Judge of Currents"
+     ]
+    },
+    {
+     "count": {
+      "me:life": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dream's Grip",
+   "variation": "attacker stays attacking",
+   "text": "Tap target permanent.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "attack": "op:Serra Angel"
+    },
+    {
+     "tap": []
+    },
+    {
+     "cast": "me:Dream's Grip",
+     "aim": "op:Serra Angel",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "tapped": {
+      "op:Serra Angel": true
+     }
+    },
+    {
+     "attacking": {
+      "op:Serra Angel": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thassa, Deep-Dwelling",
+   "variation": "attacker stays attacking",
+   "text": "{3}{U}: Tap another target creature.",
+   "steps": [
+    {
+     "put": "me:Thassa, Deep-Dwelling"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "attack": "op:Serra Angel"
+    },
+    {
+     "activate": "me:Thassa, Deep-Dwelling",
+     "k": 0,
+     "aim": "op:Serra Angel"
+    },
+    {
+     "attacking": {
+      "op:Serra Angel": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Feeling of Dread",
+   "variation": "attacker stays attacking",
+   "text": "Tap up to two target creatures.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "attack": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Feeling of Dread",
+     "aims": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "attacking": {
+      "op:Hill Giant": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tyvar, the Pummeler",
+   "variation": "this permanent (\"tap it\" after its own ability)",
+   "text": "Tap another untapped creature you control: Tyvar gains indestructible until end of turn. Tap it.",
+   "steps": [
+    {
+     "put": "me:Tyvar, the Pummeler"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "activate": "me:Tyvar, the Pummeler",
+     "k": 0
+    },
+    {
+     "tapped": {
+      "me:Tyvar, the Pummeler": true,
+      "me:Llanowar Elves": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Archipelagore",
+   "variation": "up to X targets (X = times it has mutated)",
+   "text": "Whenever this creature mutates, tap up to X target creatures, where X is the number of times this creature has mutated.",
+   "steps": [
+    {
+     "put": "me:Archipelagore",
+     "quiet": true
+    },
+    {
+     "mutated": {
+      "me:Archipelagore": 2
+     }
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "fire": "me:Archipelagore",
+     "k": 0,
+     "aims": [
+      "op:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "tapped": {
+      "op:Hill Giant": true,
+      "op:Serra Angel": true,
+      "op:Llanowar Elves": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Drownyard Temple",
+   "variation": "enters tapped (from the graveyard)",
+   "text": "{3}: Return this card from your graveyard to the battlefield tapped.",
+   "steps": [
+    {
+     "put": "me:Drownyard Temple",
+     "zone": "graveyard"
+    },
+    {
+     "gyActivate": "me:Drownyard Temple"
+    },
+    {
+     "where": {
+      "me:Drownyard Temple": "battlefield"
+     }
+    },
+    {
+     "tapped": {
+      "me:Drownyard Temple": true
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -122,6 +122,13 @@ console.log('Evendo, Waking Haven — "This land enters tapped. {T}: Add {G}. St
   ev.counters.charge = 12; me.dirty();
   const big = src()[0];
   check('at 12+: {G}, {T}: Add {G} for each creature you control (4: Craw Wurm, Hill Giant, Llanowar Elves, Memnite) — pays {G}, makes GGGG', !!big && big.inputPips.join('') === 'G' && !big.input && big.units.join('') === 'GGGG', big && [big.inputPips, big.input, big.units]);
+  check('…and the 12+ ability is read whole: no gap recorded for it (its "12+" is the striation, not a mana condition)', skipsOf(me, 'Evendo, Waking Haven').every(r => /not yet verified/.test(r)), skipsOf(me, 'Evendo, Waking Haven'));
+  // the same card data loaded again (a second table from the same snapshot, as the deck check's games do): the mana
+  // ability's reading cached on the data must not be the one made before the striation's condition came off
+  { const p2 = pod([['Evendo, Waking Haven', 'Hill Giant', 'Llanowar Elves x2'], ['Raging Goblin']]), me2 = p2.g[0];
+    const ev2 = p2.put(me2, 'Evendo, Waking Haven'); p2.put(me2, 'Hill Giant'); p2.put(me2, 'Llanowar Elves'); p2.put(me2, 'Llanowar Elves'); ev2.tapped = false; ev2.counters = { charge: 12 }; me2.dirty();
+    const b2 = [].concat(...me2.sources().filter(x => x.obj === ev2).map(x => x.options || [x])).find(x => (x.inputPips || []).length);
+    check('…a second load of the same card data: 12+ still makes {G} per creature (three: GGG) and records no gap', !!b2 && b2.units.join('') === 'GGG' && skipsOf(me2, 'Evendo, Waking Haven').every(r => /not yet verified/.test(r)), [b2 && b2.units, skipsOf(me2, 'Evendo, Waking Haven')]); }
   const elf2 = put(me, 'Kraken Hatchling'); me.dirty();
   check('…a fifth creature: five', src()[0].units.length === 5, src()[0].units);
   // nothing else makes {G}: the plain {T}: Add {G} still pays for a green spell
@@ -422,8 +429,8 @@ console.log('Curious Colossus — "…each creature target opponent controls los
   const giant = put(op, 'Hill Giant'), angel = put(op, 'Serra Angel'), wurm = put(op2, 'Craw Wurm');
   me.pilot.chooseOpponent = me.pilot.chooseTargetOpp = (gg, opps) => opps.find(p => p.game === op) || opps[0];
   const cc = put(me, 'Curious Colossus');
-  const hit = [giant, angel].every(o => o.neutered) ? op : wurm.neutered ? op2 : null;
-  check('one target opponent: only that player\'s creatures are changed', !!hit && (hit === op ? !wurm.neutered : ![giant, angel].some(o => o.neutered)), [giant.neutered && 1, angel.neutered && 1, wurm.neutered && 1]);
+  const hit = [giant, angel].every(o => o.blank) ? op : wurm.blank ? op2 : null;
+  check('one target opponent: only that player\'s creatures are changed', !!hit && (hit === op ? !wurm.blank : ![giant, angel].some(o => o.blank)), [giant.neutered && 1, angel.neutered && 1, wurm.neutered && 1]);
   const h = hit || op, mine = h === op ? [giant, angel] : [wurm];
   check('…each becomes a Coward in addition to its other types (still a Giant / Angel)', mine.every(o => F_hasSub(h, o, 'coward') && o.def.subLc.some(x => x !== 'coward' && F_hasSub(h, o, x))), mine.map(o => [o.def.name, F_hasSub(h, o, 'coward')]));
   check('…loses all abilities: Serra Angel has no flying or vigilance', h !== op || (!op.hasKw(angel, 'flying') && !op.hasKw(angel, 'vigilance')));

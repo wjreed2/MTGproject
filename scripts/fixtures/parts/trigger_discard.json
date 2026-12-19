@@ -1,0 +1,1115 @@
+{
+ "part": "trigger:discard",
+ "rows": [
+  {
+   "card": "Necropotence",
+   "v": "you discard a card: yours only, once per card",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant",
+      "Mind Rot"
+     ]
+    },
+    {
+     "w": "op",
+     "d": [
+      "Raging Goblin"
+     ]
+    }
+   ],
+   "n": 2
+  },
+  {
+   "card": "Containment Construct",
+   "v": "you discard a card: yours only, once per card",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant",
+      "Mind Rot"
+     ]
+    },
+    {
+     "w": "op",
+     "d": [
+      "Raging Goblin"
+     ]
+    }
+   ],
+   "n": 2
+  },
+  {
+   "card": "Monument to Endurance",
+   "v": "you discard a card: yours only, once per card",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant",
+      "Mind Rot"
+     ]
+    },
+    {
+     "w": "op",
+     "d": [
+      "Raging Goblin"
+     ]
+    }
+   ],
+   "n": 2
+  },
+  {
+   "card": "Sangromancer",
+   "v": "an opponent discards a card: theirs only, once per card",
+   "ev": [
+    {
+     "w": "op",
+     "d": [
+      "Hill Giant",
+      "Mind Rot"
+     ]
+    },
+    {
+     "w": "me",
+     "d": [
+      "Raging Goblin"
+     ]
+    }
+   ],
+   "n": 2
+  },
+  {
+   "card": "Geth's Grimoire",
+   "v": "an opponent discards a card: theirs only, once per card",
+   "ev": [
+    {
+     "w": "op",
+     "d": [
+      "Hill Giant",
+      "Mind Rot"
+     ]
+    },
+    {
+     "w": "me",
+     "d": [
+      "Raging Goblin"
+     ]
+    }
+   ],
+   "n": 2
+  },
+  {
+   "card": "Liliana's Caress",
+   "v": "an opponent discards a card: theirs only, once per card",
+   "ev": [
+    {
+     "w": "op",
+     "d": [
+      "Hill Giant",
+      "Mind Rot"
+     ]
+    },
+    {
+     "w": "me",
+     "d": [
+      "Raging Goblin"
+     ]
+    }
+   ],
+   "n": 2
+  },
+  {
+   "card": "Confessor",
+   "v": "a player discards a card: anyone",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    },
+    {
+     "w": "op",
+     "d": [
+      "Mind Rot"
+     ]
+    }
+   ],
+   "n": 2
+  },
+  {
+   "card": "Spirit Cairn",
+   "v": "a player discards a card: anyone",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    },
+    {
+     "w": "op",
+     "d": [
+      "Mind Rot"
+     ]
+    }
+   ],
+   "n": 2
+  },
+  {
+   "card": "Telekinetic Bonds",
+   "v": "a player discards a card: anyone",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    },
+    {
+     "w": "op",
+     "d": [
+      "Mind Rot"
+     ]
+    }
+   ],
+   "n": 2
+  },
+  {
+   "card": "Faith of the Devoted",
+   "v": "you cycle or discard a card: a cycle and a discard, once each",
+   "ev": [
+    {
+     "w": "me",
+     "c": "Fractured Sanity"
+    },
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    },
+    {
+     "w": "op",
+     "d": [
+      "Mind Rot"
+     ]
+    }
+   ],
+   "n": 2
+  },
+  {
+   "card": "Drake Haven",
+   "v": "you cycle or discard a card: a cycle and a discard, once each",
+   "ev": [
+    {
+     "w": "me",
+     "c": "Fractured Sanity"
+    },
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    },
+    {
+     "w": "op",
+     "d": [
+      "Mind Rot"
+     ]
+    }
+   ],
+   "n": 2
+  },
+  {
+   "card": "Cunning Survivor",
+   "v": "you cycle or discard a card: a cycle and a discard, once each",
+   "ev": [
+    {
+     "w": "me",
+     "c": "Fractured Sanity"
+    },
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    },
+    {
+     "w": "op",
+     "d": [
+      "Mind Rot"
+     ]
+    }
+   ],
+   "n": 2
+  },
+  {
+   "card": "Archfiend of Ifnir",
+   "v": "you cycle or discard another card",
+   "ev": [
+    {
+     "w": "me",
+     "c": "Fractured Sanity"
+    },
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    }
+   ],
+   "n": 2
+  },
+  {
+   "card": "Curator of Mysteries",
+   "v": "you cycle or discard another card",
+   "ev": [
+    {
+     "w": "me",
+     "c": "Fractured Sanity"
+    },
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    }
+   ],
+   "n": 2
+  },
+  {
+   "card": "Horror of the Broken Lands",
+   "v": "you cycle or discard another card",
+   "ev": [
+    {
+     "w": "me",
+     "c": "Fractured Sanity"
+    },
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    }
+   ],
+   "n": 2
+  },
+  {
+   "card": "Curator of Mysteries",
+   "v": "cycle or discard ANOTHER card: cycling itself from the hand does not",
+   "ev": [
+    {
+     "w": "me",
+     "c": "$S"
+    }
+   ],
+   "n": 0,
+   "zone": "hand"
+  },
+  {
+   "card": "Shark Typhoon",
+   "v": "when you cycle this card: cycled from the hand",
+   "ev": [
+    {
+     "w": "me",
+     "c": "$S"
+    }
+   ],
+   "n": 1,
+   "zone": "hand"
+  },
+  {
+   "card": "Shark Typhoon",
+   "v": "when you cycle this card: a plain discard is not a cycle",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "$S"
+     ]
+    }
+   ],
+   "n": 0,
+   "zone": "hand"
+  },
+  {
+   "card": "Decree of Pain",
+   "v": "when you cycle this card: cycled from the hand",
+   "ev": [
+    {
+     "w": "me",
+     "c": "$S"
+    }
+   ],
+   "n": 1,
+   "zone": "hand"
+  },
+  {
+   "card": "Decree of Pain",
+   "v": "when you cycle this card: a plain discard is not a cycle",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "$S"
+     ]
+    }
+   ],
+   "n": 0,
+   "zone": "hand"
+  },
+  {
+   "card": "Fractured Sanity",
+   "v": "when you cycle this card: cycled from the hand",
+   "ev": [
+    {
+     "w": "me",
+     "c": "$S"
+    }
+   ],
+   "n": 1,
+   "zone": "hand"
+  },
+  {
+   "card": "Fractured Sanity",
+   "v": "when you cycle this card: a plain discard is not a cycle",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "$S"
+     ]
+    }
+   ],
+   "n": 0,
+   "zone": "hand"
+  },
+  {
+   "card": "Escape Protocol",
+   "v": "you cycle a card: cycles only, yours only",
+   "ev": [
+    {
+     "w": "me",
+     "c": "Fractured Sanity"
+    },
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    },
+    {
+     "w": "op",
+     "c": "Fractured Sanity"
+    }
+   ],
+   "n": 1
+  },
+  {
+   "card": "Jo Grant",
+   "v": "you cycle a card: cycles only, yours only",
+   "ev": [
+    {
+     "w": "me",
+     "c": "Fractured Sanity"
+    },
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    },
+    {
+     "w": "op",
+     "c": "Fractured Sanity"
+    }
+   ],
+   "n": 1
+  },
+  {
+   "card": "Prickly Marmoset",
+   "v": "you cycle a card: cycles only, yours only",
+   "ev": [
+    {
+     "w": "me",
+     "c": "Fractured Sanity"
+    },
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    },
+    {
+     "w": "op",
+     "c": "Fractured Sanity"
+    }
+   ],
+   "n": 1
+  },
+  {
+   "card": "Astral Slide",
+   "v": "a player cycles a card: anyone, cycles only",
+   "ev": [
+    {
+     "w": "me",
+     "c": "Fractured Sanity"
+    },
+    {
+     "w": "op",
+     "c": "Fractured Sanity"
+    },
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    }
+   ],
+   "n": 2
+  },
+  {
+   "card": "Lightning Rift",
+   "v": "a player cycles a card: anyone, cycles only",
+   "ev": [
+    {
+     "w": "me",
+     "c": "Fractured Sanity"
+    },
+    {
+     "w": "op",
+     "c": "Fractured Sanity"
+    },
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    }
+   ],
+   "n": 2
+  },
+  {
+   "card": "Invigorating Boon",
+   "v": "a player cycles a card: anyone, cycles only",
+   "ev": [
+    {
+     "w": "me",
+     "c": "Fractured Sanity"
+    },
+    {
+     "w": "op",
+     "c": "Fractured Sanity"
+    },
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    }
+   ],
+   "n": 2
+  },
+  {
+   "card": "Flourishing Fox",
+   "v": "you cycle another card",
+   "ev": [
+    {
+     "w": "me",
+     "c": "Fractured Sanity"
+    },
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    }
+   ],
+   "n": 1
+  },
+  {
+   "card": "Drannith Stinger",
+   "v": "you cycle another card",
+   "ev": [
+    {
+     "w": "me",
+     "c": "Fractured Sanity"
+    },
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    }
+   ],
+   "n": 1
+  },
+  {
+   "card": "Drannith Healer",
+   "v": "you cycle another card",
+   "ev": [
+    {
+     "w": "me",
+     "c": "Fractured Sanity"
+    },
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    }
+   ],
+   "n": 1
+  },
+  {
+   "card": "Bone Miser",
+   "v": "creature / land / noncreature-nonland card: one batch of three, each record once",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant",
+      "Forest",
+      "Mind Rot"
+     ]
+    }
+   ],
+   "n": 3
+  },
+  {
+   "card": "Bone Miser",
+   "v": "only the creature record for a creature card",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    }
+   ],
+   "n": 1
+  },
+  {
+   "card": "Surly Badgersaur",
+   "v": "creature / land / noncreature-nonland card: one batch of three, each record once",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant",
+      "Forest",
+      "Mind Rot"
+     ]
+    }
+   ],
+   "n": 3
+  },
+  {
+   "card": "Surly Badgersaur",
+   "v": "only the creature record for a creature card",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    }
+   ],
+   "n": 1
+  },
+  {
+   "card": "Hashaton, Scarab's Fist",
+   "v": "you discard a creature card: not a land",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    },
+    {
+     "w": "me",
+     "d": [
+      "Forest"
+     ]
+    }
+   ],
+   "n": 1
+  },
+  {
+   "card": "Green Goblin, Nemesis",
+   "v": "nonland card / land card: yours, not an opponent's",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    },
+    {
+     "w": "me",
+     "d": [
+      "Forest"
+     ]
+    },
+    {
+     "w": "op",
+     "d": [
+      "Mind Rot"
+     ]
+    }
+   ],
+   "n": 2
+  },
+  {
+   "card": "Waste Not",
+   "v": "an opponent discards creature / land / noncreature-nonland",
+   "ev": [
+    {
+     "w": "op",
+     "d": [
+      "Hill Giant",
+      "Forest",
+      "Mind Rot"
+     ]
+    },
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    }
+   ],
+   "n": 3
+  },
+  {
+   "card": "Aclazotz, Deepest Betrayal // Temple of the Dead",
+   "v": "an opponent discards a land card",
+   "ev": [
+    {
+     "w": "op",
+     "d": [
+      "Forest"
+     ]
+    },
+    {
+     "w": "op",
+     "d": [
+      "Hill Giant"
+     ]
+    },
+    {
+     "w": "me",
+     "d": [
+      "Forest"
+     ]
+    }
+   ],
+   "n": 1
+  },
+  {
+   "card": "Inti, Seneschal of the Sun",
+   "v": "you discard one or more cards: once per batch, that many passed on",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant",
+      "Mind Rot",
+      "Forest"
+     ]
+    },
+    {
+     "w": "me",
+     "d": [
+      "Raging Goblin"
+     ]
+    }
+   ],
+   "n": 2,
+   "amounts": [
+    3,
+    1
+   ]
+  },
+  {
+   "card": "Magmakin Artillerist",
+   "v": "you discard one or more cards: once per batch, that many passed on",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant",
+      "Mind Rot",
+      "Forest"
+     ]
+    },
+    {
+     "w": "me",
+     "d": [
+      "Raging Goblin"
+     ]
+    }
+   ],
+   "n": 2,
+   "amounts": [
+    3,
+    1
+   ]
+  },
+  {
+   "card": "Cryptcaller Chariot",
+   "v": "you discard one or more cards: once per batch, that many passed on",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant",
+      "Mind Rot",
+      "Forest"
+     ]
+    },
+    {
+     "w": "me",
+     "d": [
+      "Raging Goblin"
+     ]
+    }
+   ],
+   "n": 2,
+   "amounts": [
+    3,
+    1
+   ]
+  },
+  {
+   "card": "Urza, Powerstone Prodigy",
+   "v": "one or more artifact cards, only once each turn",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Sol Ring",
+      "Hill Giant"
+     ]
+    },
+    {
+     "w": "me",
+     "d": [
+      "Sol Ring"
+     ]
+    }
+   ],
+   "n": 1
+  },
+  {
+   "card": "Mishra, Excavation Prodigy",
+   "v": "one or more artifact cards, only once each turn",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    },
+    {
+     "w": "me",
+     "d": [
+      "Sol Ring"
+     ]
+    }
+   ],
+   "n": 1
+  },
+  {
+   "card": "Doctor Doom, King of Latveria",
+   "v": "one or more land cards: once per batch",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Forest",
+      "Island",
+      "Hill Giant"
+     ]
+    },
+    {
+     "w": "me",
+     "d": [
+      "Mind Rot"
+     ]
+    }
+   ],
+   "n": 1
+  },
+  {
+   "card": "Rielle, the Everwise",
+   "v": "one or more cards for the first time each turn",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant",
+      "Mind Rot"
+     ]
+    },
+    {
+     "w": "me",
+     "d": [
+      "Forest"
+     ]
+    }
+   ],
+   "n": 1,
+   "amounts": [
+    2
+   ]
+  },
+  {
+   "card": "Veronica, Dissident Scribe",
+   "v": "one or more nonland cards for the first time each turn",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ]
+    },
+    {
+     "w": "me",
+     "d": [
+      "Mind Rot"
+     ]
+    }
+   ],
+   "n": 1
+  },
+  {
+   "card": "Hostile Investigator",
+   "v": "one or more players discard one or more cards: once each turn",
+   "ev": [
+    {
+     "w": "op",
+     "d": [
+      "Hill Giant",
+      "Mind Rot"
+     ]
+    },
+    {
+     "w": "me",
+     "d": [
+      "Forest"
+     ]
+    }
+   ],
+   "n": 1
+  },
+  {
+   "card": "Valiant Rescuer",
+   "v": "you cycle another card for the first time each turn",
+   "ev": [
+    {
+     "w": "me",
+     "c": "Fractured Sanity"
+    },
+    {
+     "w": "me",
+     "c": "Fractured Sanity"
+    }
+   ],
+   "n": 1
+  },
+  {
+   "card": "Guerrilla Tactics",
+   "v": "an opponent's spell or ability causes you to discard this card",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "$S"
+     ],
+     "by": "op"
+    }
+   ],
+   "n": 1,
+   "zone": "hand"
+  },
+  {
+   "card": "Guerrilla Tactics",
+   "v": "your own discard of it does not",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "$S"
+     ],
+     "by": "me"
+    }
+   ],
+   "n": 0,
+   "zone": "hand"
+  },
+  {
+   "card": "Psychic Purge",
+   "v": "an opponent's spell or ability causes you to discard this card",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "$S"
+     ],
+     "by": "op"
+    }
+   ],
+   "n": 1,
+   "zone": "hand"
+  },
+  {
+   "card": "Psychic Purge",
+   "v": "your own discard of it does not",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "$S"
+     ],
+     "by": "me"
+    }
+   ],
+   "n": 0,
+   "zone": "hand"
+  },
+  {
+   "card": "Metrognome",
+   "v": "an opponent's spell or ability causes you to discard this card",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "$S"
+     ],
+     "by": "op"
+    }
+   ],
+   "n": 1,
+   "zone": "hand"
+  },
+  {
+   "card": "Metrognome",
+   "v": "your own discard of it does not",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "$S"
+     ],
+     "by": "me"
+    }
+   ],
+   "n": 0,
+   "zone": "hand"
+  },
+  {
+   "card": "Spiritual Focus",
+   "v": "an opponent's spell or ability causes you to discard a card",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "Hill Giant"
+     ],
+     "by": "op"
+    },
+    {
+     "w": "me",
+     "d": [
+      "Mind Rot"
+     ],
+     "by": "me"
+    },
+    {
+     "w": "me",
+     "d": [
+      "Forest"
+     ]
+    }
+   ],
+   "n": 1
+  },
+  {
+   "card": "Edgar's Awakening",
+   "v": "when you discard this card",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "$S"
+     ]
+    }
+   ],
+   "n": 1,
+   "zone": "hand"
+  },
+  {
+   "card": "Bartered Cow",
+   "v": "when you discard this card",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "$S"
+     ]
+    }
+   ],
+   "n": 1,
+   "zone": "hand"
+  },
+  {
+   "card": "Esper Sojourners",
+   "v": "when you cycle this card (the dies half is its own record)",
+   "ev": [
+    {
+     "w": "me",
+     "c": "$S"
+    }
+   ],
+   "n": 1,
+   "zone": "hand"
+  },
+  {
+   "card": "Ajani's Last Stand",
+   "v": "603.4: 'if you control a Plains' checked as it triggers",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "$S"
+     ],
+     "by": "op"
+    }
+   ],
+   "n": 1,
+   "zone": "hand",
+   "plains": true
+  },
+  {
+   "card": "Ajani's Last Stand",
+   "v": "603.4: no Plains, no trigger",
+   "ev": [
+    {
+     "w": "me",
+     "d": [
+      "$S"
+     ],
+     "by": "op"
+    }
+   ],
+   "n": 0,
+   "zone": "hand"
+  }
+ ]
+}

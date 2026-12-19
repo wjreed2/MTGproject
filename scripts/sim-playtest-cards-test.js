@@ -392,8 +392,8 @@ console.log('Jyoti\'s cards');
   const me = g[0];
   const arch = put(g[1], 'Elvish Archdruid'), elf = put(g[1], 'Llanowar Elves');
   castNow(me, put, 'Imprisoned in the Moon', ['Island', 'Island', 'Island']);
-  const victim = [arch, elf].find(o => o.neutered);
-  check('Imprisoned in the Moon goes on an opponent\'s creature: it is no longer a creature', !!victim && !g[1].isCreature(victim), { arch: !!arch.neutered, elf: !!elf.neutered });
+  const victim = [arch, elf].find(o => o.blank);
+  check('Imprisoned in the Moon goes on an opponent\'s creature: it is no longer a creature', !!victim && !g[1].isCreature(victim), { arch: !!arch.blank, elf: !!elf.blank });
   const src = victim && g[1].sources().find(x => x.obj === victim);
   check('…it taps for {C} only', !!src && src.units.join() === 'C', src && src.units);
   check('…nothing is skipped', !skipsOf(me, 'Imprisoned in the Moon').length, skipsOf(me, 'Imprisoned in the Moon'));
@@ -1088,7 +1088,7 @@ for (const want of ['dragons', 'khans']) {
   const { g, put } = pod([['Windcrag Siege'], []], { pilot: { chooseNamedMode: () => 'mardu' } });
   const me = g[0], ws = put(me, 'Windcrag Siege'); me.dirty();
   const toks0 = me.bf.filter(o => o.isToken).length; me.emit('upkeep'); me.flush();
-  check('Windcrag Siege (Mardu): attack triggers doubled, no upkeep Goblin', ws.chosenMode === 'mardu' && (me.rules().attackTrigExtra || 0) === 1 && me.bf.filter(o => o.isToken).length === toks0 && !skipsOf(me, 'Windcrag Siege').length, { extra: me.rules().attackTrigExtra, toks: me.bf.filter(o => o.isToken).length - toks0 });
+  check('Windcrag Siege (Mardu): attack triggers doubled, no upkeep Goblin', ws.chosenMode === 'mardu' && (me.rules().attackTrigExtra || 0) + (me.rules().attackTrigExtraAny || 0) === 1 && me.bf.filter(o => o.isToken).length === toks0 && !skipsOf(me, 'Windcrag Siege').length, { extra: me.rules().attackTrigExtra, toks: me.bf.filter(o => o.isToken).length - toks0 });
 }
 {
   // Windbrisk Heights: hideaway as it enters — one of the top four exiled face down, three to the bottom.
@@ -1422,11 +1422,11 @@ console.log('Every card tried — owner-deck cards the per-card pass found');
   const me = g[0], op = g[1]; put(me, 'Forest'); put(me, 'Forest'); const sj = put(me, "Serpent's Soul-Jar");
   const theirs = put(op, 'Llanowar Elves'); const n = me.takeControl(theirs, {}); me.flush();
   me.destroy(n); me.flush();
-  const ex = me.you.exile.find(o => o.def.name === 'Llanowar Elves');
+  const ex = me.you.exile.find(o => o.def.name === 'Llanowar Elves'), marked = !!ex && ex.exiledWith === sj;   // (read while it is exiled: a card that leaves exile is a new object, 400.7)
   const rec = sj.def.activated.find(r => /cast a creature spell/i.test(r.a.text || '')), info = rec && me.activatable(sj, rec);
   if (info) { me.activate(sj, rec, info); me.flush(); }
   const c1 = ex && me.castable(ex, 'exile'); if (c1) { me.cast(ex, c1); me.flush(); }
-  check("Serpent's Soul-Jar: an opponent's Elf we controlled dies — their card is exiled with the Jar and we cast it", !!ex && ex.exiledWith === sj && theirs.zone === 'limbo' && !!c1 && me.bf.some(o => o.def.name === 'Llanowar Elves') && !skipsOf(me, "Serpent's Soul-Jar").length,
+  check("Serpent's Soul-Jar: an opponent's Elf we controlled dies — their card is exiled with the Jar and we cast it", !!ex && marked && theirs.zone === 'limbo' && !!c1 && me.bf.some(o => o.def.name === 'Llanowar Elves') && !skipsOf(me, "Serpent's Soul-Jar").length,
     { ex: !!ex, mark: !!(ex && ex.exiledWith === sj), theirs: theirs.zone, c1: !!c1, skips: skipsOf(me, "Serpent's Soul-Jar") });
 }
 

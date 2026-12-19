@@ -1,0 +1,105 @@
+'use strict';
+// P23: what a "power and toughness" sentence says, read once (e.rd on set_pt effects).
+//
+//   characteristic-defining (604.3, layer 7a, in every zone):
+//     "Psychosis Crawler's power and toughness are each equal to the number of cards in your hand."
+//     "Adeline's power is equal to the number of creatures you control."
+//     "Tarmogoyf's power is equal to the number of card types among cards in all graveyards and its toughness is equal
+//      to that number plus 1."
+//       rd = { form: 'cda', p: quantity | null, t: quantity | null, tPlus: N }     (also def.rdCda)
+//   a set base size (613.4b, layer 7b), alone or inside a "becomes …" sentence: read by read/change_type.js with the
+//   rest of that sentence:  rd = { form: 'shape', scope, dur, sp: { pt: { p, t } … } }  or  { form: 'part' }
+//   switching and doubling are the pump reader's (read/pump.js): rd = { form: 'by', by: 'pump' }
+//   anything else: { unread }
+const lc = s => String(s == null ? '' : s).toLowerCase();
+const put = (e, rd) => { Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; };
+const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
+
+const CDA = /^(?:[a-z' ,-]+? — )?(?:~|this (?:creature|card|token|permanent|vehicle))'s (power and toughness are each|power is|toughness is) equal to (.+?)(?: and its toughness is equal to that number(?: plus (\d+|[a-z]+))?)?\.?$/;
+const SHAPE_CHOICE = /^as (?:this creature|~) enters, it becomes your choice of (?:an? \d+\/\d+ creature with [a-z]+, )+(?:or )?an? \d+\/\d+ creature with [a-z]+\.?$/;   // (e2 Corrupted Shapeshifter)
+const quantityOf = (e, words) => {
+  let w = words.trim(), plus = 0;
+  const pm = /^(\d+|[a-z]+) plus (.+)$/.exec(w);
+  if (pm && (NUM[pm[1]] || /^\d+$/.test(pm[1]))) { plus = NUM[pm[1]] || +pm[1]; w = pm[2]; }
+  // (a count the card data gave only words for is those words: "card types among cards in all graveyards")
+  const wordsOnly = e.n && e.n.kind === 'count' && e.n.of && Object.keys(e.n.of).every(k => k === 'text');
+  const q = e.n && (e.n.kind === 'count' || e.n.kind === 'variable' || e.n.kind === 'devotion') && !plus && !wordsOnly ? e.n : { kind: 'variable', formula: w };
+  return { q, plus };
+};
+
+/**
+ * The readings that do not need the "becomes" grammar. True when this effect is settled here.
+ * (called by read/change_type.js for every set_pt effect before it tries the sentence)
+ */
+function early(e, a, def) {
+  const t = (a.text || '').length;
+  const PUMP = require('./pump');
+  if (PUMP.doubling && PUMP.doubling(e)) { put(e, { form: 'by', by: 'pump', _t: t }); return true; }
+  const own = lc(e.text || ''), whole = lc(a.text || '');
+  // T326 (Ms. Marvel, Kamala Khan): the granted "~'s base power is equal to …" is the grant's own (read/grant_ability.js base_power_q)
+  if (/^base power is equal to /.test(own) && /\bgains "[^"]*'s base power is equal to [^"]*"$/.test(whole.trim())) { put(e, { form: 'by', by: 'grant_ability', _t: t }); return true; }
+  // T326 (Serene Master): "Whenever this creature blocks, exchange its power and the power of target creature it's blocking until end
+  // of combat.": each gets the other's power as it resolves, a base power (613.4b) until end of combat (effects.js exchangePower)
+  if (/^exchange its power and the power of target creature it'?s blocking until end of combat\.?$/.test(own.trim()) && a.kind === 'triggered' && a.trigger && a.trigger.event === 'block') { put(e, { form: 'exchange_power', with: 'blocked_target', dur: 'combat', _t: t }); return true; }
+  if (/\bsticker\b/.test(own) || /^(\{[^}]+\})+ — \d+\/\d+$/.test(whole.trim())) { put(e, { form: 'by', by: 'sticker', _t: t }); return true; }
+  // T326 (Evra, Halcyon Witness): "Exchange your life total with ~'s power" is the gain_life beside it (read/gain_life.js
+  // exchange_stat sets the power too)
+  if (/^exchange (?:your|target opponent'?s) life total with [^.]+'s (?:power|toughness)\.?$/.test(own) && (a.effects || []).some(x => x && x !== e && x.op === 'gain_life')) { put(e, { form: 'by', by: 'gain_life', _t: t }); return true; }
+  // T195 (Duplicant, 607.2a imprint): "As long as a card exiled with this creature is a creature card, this creature has the power,
+  // toughness, and creature types of the last creature card exiled with it. It's still a Shapeshifter." Layers 4 and 7b, while a
+  // creature card exiled with it is there (Game#_chars, filter.js subsOf: def.rdImprint)
+  { const nm = def ? lc(def.name).split(' // ')[0] : '', o2 = nm ? own.split(nm).join('~') : own, c = lc((e.condition && e.condition.text) || '');
+    const IMP = /^(?:~|this creature) has the power, toughness, and creature types of the last creature card exiled with (?:it|~|this creature)\.(?: it'?s still an? ([a-z]+)\.)?$/;
+    const m = IMP.exec(o2.trim());
+    if (m && (!c || /^as long as a card exiled with (?:~|this creature) is a creature card$/.test(c.split(nm || '\u0000').join('~').trim()))) {
+      put(e, { form: 'by', by: 'imprint', still: m[1] || null, condRead: true, _t: t }); return true;   // (parse: def.rdImprint)
+    } }
+  // e2 (Corrupted Shapeshifter): "As this creature enters, it becomes your choice of a 3/3 creature with flying, a 2/5 creature with
+  // vigilance, or a 0/12 creature with defender": one choice's base size (613.4b, layer 7b) on itself for as long as it stays, set
+  // as it enters (read/replacement.js runs the choice then, 614.12); the keyword beside it is grant_keyword's
+  { const pm = /^an? (\d+)\/(\d+) creature$/.exec(own.trim());
+    if (pm && a.kind === 'replacement' && SHAPE_CHOICE.test(whole.trim())) { put(e, { form: 'shape', scope: { k: 'self' }, dur: { k: 'perm' }, sp: { pt: { p: +pm[1], t: +pm[2] }, harm: false, quoted: null }, _t: t }); return true; } }
+  if (/^level \d|^\d+\+? \|/m.test(whole) && !own) { put(e, { form: 'by', by: 'keyword', _t: t }); return true; }      // level up / station boxes (k7d, k7e)
+  // a characteristic-defining ability: the card's own static sentence about its own size
+  if (a.kind === 'static' || a.kind === 'cda') {
+    const nm = def ? lc(def.name).split(' // ')[0] : '';
+    for (const line of String(a.text || '').replace(/\([^)]*\)/g, ' ').split(/\n+/)) {
+      let c = lc(line).replace(/\s+/g, ' ').trim();
+      if (nm) { c = c.split(nm).join('~'); const sh = nm.split(/,| the /)[0]; if (sh && sh.length > 2 && sh !== nm) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "(?='s)", 'g'), '~'); }
+      // "Ashaya's power …" on a card whose name holds that word: the card (its short name, however the name is written)
+      { const pm = /^((?:[a-z' ,-]+? — )?)([a-z][a-z -]*?)'s (?=power |toughness )/.exec(c); if (pm && nm && pm[2] !== '~' && nm.split(/[ ,]+/).includes(pm[2])) c = pm[1] + "~'s " + c.slice(pm[0].length); }
+      const m = CDA.exec(c);
+      if (!m) continue;
+      if (e.condition || /\bas long as\b|\bduring\b/.test(c)) break;
+      // T216: the data splits "… and its toughness is equal to that number plus 1" into a second effect whose amount is
+      // "that number plus 1" (Lhurgoyf): the count is the sibling set_pt effect's of the same sentence
+      const sib = /^that number\b/.test(lc(e.n && e.n.formula).trim()) ? (a.effects || []).find(x => x !== e && x.op === 'set_pt' && x.n && x.n.kind === 'count') : null;
+      let { q, plus } = quantityOf(sib || e, m[2]);
+      // T216: "… cards in all graveyards" filed as a graveyard count (Lhurgoyf): every player's graveyard (filter.js of.allGy)
+      if (/\bcards? in all graveyards$/.test(m[2].trim()) && q && q.kind === 'count' && q.of && q.of.zone === 'graveyard' && !q.of.text) q = Object.assign({}, q, { of: Object.assign({}, q.of, { allGy: true }) });
+      const both = /^power and/.test(m[1]), pOnly = /^power is/.test(m[1]), goyf = /and its toughness is equal to that number/.test(c);
+      const tPlus = goyf ? (m[3] ? (NUM[m[3]] || +m[3] || 0) : 0) : 0;
+      // an amount the game has no way to count is not read (the tail: the quantity it needs)
+      if (!require('../filter').countable(q)) { put(e, { unread: 'counted amount not read: ' + String(q.formula || (q.of && q.of.text) || m[2]).slice(0, 100), _t: t }); return true; }
+      const rd = { form: 'cda', p: both || pOnly ? q : null, t: both || goyf ? q : !pOnly ? q : null, plus, tPlus, _t: t };
+      put(e, rd);
+      return true;
+    }
+  }
+  return false;
+}
+
+function parse(def) {
+  for (const d of [def, def && def.backDef].filter(Boolean)) {
+    // read/change_type.js reads the sentences (it runs first and calls early()); here: what the card's own size is
+    let cda = null;
+    for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'set_pt' && e.rd && e.rd.form === 'cda') { cda = cda || { p: null, t: null, plus: 0, tPlus: 0, rec, e }; if (e.rd.p) { cda.p = e.rd.p; cda.plus = e.rd.plus; } if (e.rd.t) { cda.t = e.rd.t; cda.tPlus = e.rd.tPlus; if (!e.rd.p) cda.plusT = e.rd.plus; } }
+    Object.defineProperty(d, 'rdCda', { value: cda, enumerable: false, writable: true, configurable: true });
+    let imp = null;
+    for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'set_pt' && e.rd && e.rd.by === 'imprint') imp = { still: e.rd.still };
+    Object.defineProperty(d, 'rdImprint', { value: imp, enumerable: false, writable: true, configurable: true });   // T195 (Duplicant)
+  }
+}
+function read(e, a, def) { return require('./change_type').read(e, a, def); }
+
+module.exports = { SHAPE_CHOICE, parse, read, of: read, early, CDA };

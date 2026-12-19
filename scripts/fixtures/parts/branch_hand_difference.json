@@ -1,0 +1,7 @@
+{"part":"words:branch + words:condition: \"if that player has more cards in hand than you, draw the difference\"","cards":"fixtures/parts/keyword-k5-cards.json","ops":[],"rows":[
+{"card":"Sandstone Oracle","variation":"the opponent has 4 more cards: I draw 4","steps":[{"handCards":{"me":[],"op":["Opt","Memnite","Hill Giant","Lightning Bolt"]}},{"put":"me:Sandstone Oracle"},{"expect":{"drew 4":"handn:me:4"}}]},
+{"card":"Sandstone Oracle","variation":"the opponent has fewer: I draw nothing","steps":[{"handCards":{"me":["Opt","Memnite"],"op":["Hill Giant"]}},{"put":"me:Sandstone Oracle"},{"expect":{"still 2":"handn:me:2"}}]},
+{"card":"Sandstone Oracle","variation":"equal hands: nothing","steps":[{"handCards":{"me":["Opt"],"op":["Hill Giant"]}},{"put":"me:Sandstone Oracle"},{"expect":{"still 1":"handn:me:1"}}]},
+{"card":"Sandstone Oracle","variation":"the person's seat is the opponent counted","human":"op","steps":[{"handCards":{"me":[],"op":["Opt","Memnite"]}},{"put":"me:Sandstone Oracle"},{"expect":{"drew 2":"handn:me:2"}}]},
+{"card":"Sandstone Oracle","variation":"WHO: the chosen opponent of two (3 seats): never more than the biggest difference","seats":3,"steps":[{"handCards":{"me":[],"op":["Opt"],"op2":["Opt","Memnite","Hill Giant"]}},{"put":"me:Sandstone Oracle"},{"expect":{"at most 3":"handmax:me:3"}}]},
+{"card":"Sandstone Oracle","variation":"read: no words:condition","steps":[{"expect":{"no words:condition":"nocond:Sandstone Oracle"}}]}]}

@@ -1,0 +1,1162 @@
+{
+ "part": "T50: words:choose / words:reveal / words:search_library shapes (12 Dec)",
+ "rows": [
+  {
+   "card": "Kavu Chameleon",
+   "variation": "choose 'becomes the color of your choice' made by change_type (T50 form by): self, until end of turn; the person names red",
+   "decks": {
+    "me": [
+     "Kavu Chameleon"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Kavu Chameleon"
+   ],
+   "do": [
+    {
+     "activate": "me:Kavu Chameleon",
+     "pool": [
+      "G"
+     ]
+    }
+   ],
+   "expect": {
+    "colors": {
+     "me:Kavu Chameleon": "R"
+    },
+    "skips": 0,
+    "asked": [
+     "word: Kavu Chameleon: choose a colour"
+    ]
+   },
+   "ans": {
+    "word": "red"
+   }
+  },
+  {
+   "card": "Rainbow Crow",
+   "variation": "choose 'becomes the color of your choice' made by change_type (T50 form by): self; the person names black",
+   "decks": {
+    "me": [
+     "Rainbow Crow"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Rainbow Crow"
+   ],
+   "do": [
+    {
+     "activate": "me:Rainbow Crow",
+     "pool": [
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "colors": {
+     "me:Rainbow Crow": "B"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "black"
+   }
+  },
+  {
+   "card": "Caldera Kavu",
+   "variation": "choose 'becomes the color of your choice' made by change_type (T50 form by): self (second ability); the person names white",
+   "decks": {
+    "me": [
+     "Caldera Kavu"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Caldera Kavu"
+   ],
+   "do": [
+    {
+     "activate": "me:Caldera Kavu",
+     "k": 1,
+     "pool": [
+      "G"
+     ]
+    }
+   ],
+   "expect": {
+    "colors": {
+     "me:Caldera Kavu": "W"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "white"
+   }
+  },
+  {
+   "card": "Spiritmonger",
+   "variation": "choose 'becomes the color of your choice' made by change_type (T50 form by): self (second ability); the person names blue",
+   "decks": {
+    "me": [
+     "Spiritmonger"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Spiritmonger"
+   ],
+   "do": [
+    {
+     "activate": "me:Spiritmonger",
+     "k": 1,
+     "pool": [
+      "G"
+     ]
+    }
+   ],
+   "expect": {
+    "colors": {
+     "me:Spiritmonger": "U"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "blue"
+   }
+  },
+  {
+   "card": "Distorting Lens",
+   "variation": "choose 'becomes the color of your choice' made by change_type (T50 form by): target permanent of another player (WHO: only that seat's creature changes); the person names blue",
+   "decks": {
+    "me": [
+     "Distorting Lens"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Distorting Lens",
+    "op:Hill Giant",
+    "op2:Grizzly Bears"
+   ],
+   "do": [
+    {
+     "activate": "me:Distorting Lens",
+     "aim": "op:Hill Giant"
+    }
+   ],
+   "expect": {
+    "colors": {
+     "op:Hill Giant": "U",
+     "op2:Grizzly Bears": "G"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "blue"
+   }
+  },
+  {
+   "card": "Tidal Visionary",
+   "variation": "choose 'becomes the color of your choice' made by change_type (T50 form by): target creature, the AI seat",
+   "decks": {
+    "me": [
+     "Tidal Visionary"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Tidal Visionary",
+    "op:Hill Giant"
+   ],
+   "do": [
+    {
+     "activate": "me:Tidal Visionary",
+     "aim": "op:Hill Giant"
+    }
+   ],
+   "expect": {
+    "skips": 0,
+    "log": [
+     "chooses (white|blue|black|red|green)"
+    ]
+   },
+   "ai": true
+  },
+  {
+   "card": "Alchor's Tomb",
+   "variation": "choose 'becomes the color of your choice' made by change_type (T50 form by): target permanent you control, lasts indefinitely (seen after a turn passes)",
+   "decks": {
+    "me": [
+     "Alchor's Tomb",
+     "Llanowar Elves"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Alchor's Tomb",
+    "me:Llanowar Elves"
+   ],
+   "do": [
+    {
+     "activate": "me:Alchor's Tomb",
+     "aim": "me:Llanowar Elves",
+     "pool": [
+      "C",
+      "C"
+     ]
+    },
+    {
+     "turn": "op"
+    }
+   ],
+   "expect": {
+    "colors": {
+     "me:Llanowar Elves": "R"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "red"
+   }
+  },
+  {
+   "card": "Mondo Gecko",
+   "variation": "choose 'becomes the color of your choice' made by change_type (T50 form by) + 'gains hexproof from that color': the person names red; hexproof from red",
+   "decks": {
+    "me": [
+     "Mondo Gecko",
+     "Shock"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Mondo Gecko",
+    [
+     "me:Shock",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "activate": "me:Mondo Gecko",
+     "pool": [
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "colors": {
+     "me:Mondo Gecko": "R"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "red"
+   }
+  },
+  {
+   "card": "Blind Seer",
+   "variation": "choose 'becomes the color of your choice' made by change_type (T50 form by): a target permanent (the creature); the person names green",
+   "decks": {
+    "me": [
+     "Blind Seer"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Blind Seer",
+    "op:Hill Giant"
+   ],
+   "do": [
+    {
+     "activate": "me:Blind Seer",
+     "aim": "op:Hill Giant",
+     "pool": [
+      "C",
+      "U"
+     ]
+    }
+   ],
+   "expect": {
+    "colors": {
+     "op:Hill Giant": "G"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "green"
+   }
+  },
+  {
+   "card": "Mistform Wall",
+   "variation": "choose 'becomes the creature type of your choice' made by change_type (T50 form by): the person names Elf; no longer a Wall, so no defender",
+   "decks": {
+    "me": [
+     "Mistform Wall"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Mistform Wall"
+   ],
+   "do": [
+    {
+     "activate": "me:Mistform Wall",
+     "pool": [
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "subs": {
+     "me:Mistform Wall": [
+      "elf"
+     ]
+    },
+    "noSubs": {
+     "me:Mistform Wall": [
+      "wall"
+     ]
+    },
+    "noKws": {
+     "me:Mistform Wall": [
+      "defender"
+     ]
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "Elf"
+   }
+  },
+  {
+   "card": "Mistform Dreamer",
+   "variation": "choose 'becomes the creature type of your choice' made by change_type (T50 form by): the person names Goblin",
+   "decks": {
+    "me": [
+     "Mistform Dreamer"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Mistform Dreamer"
+   ],
+   "do": [
+    {
+     "activate": "me:Mistform Dreamer",
+     "pool": [
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "subs": {
+     "me:Mistform Dreamer": [
+      "goblin"
+     ]
+    },
+    "noSubs": {
+     "me:Mistform Dreamer": [
+      "illusion"
+     ]
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "Goblin"
+   }
+  },
+  {
+   "card": "Mistform Stalker",
+   "variation": "choose 'becomes the creature type of your choice' made by change_type (T50 form by): the AI seat names a type",
+   "decks": {
+    "me": [
+     "Mistform Stalker"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Mistform Stalker"
+   ],
+   "do": [
+    {
+     "aiType": {
+      "me": "zombie"
+     }
+    },
+    {
+     "activate": "me:Mistform Stalker",
+     "pool": [
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "subs": {
+     "me:Mistform Stalker": [
+      "zombie"
+     ]
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Mistform Wakecaster",
+   "variation": "choose 'becomes the creature type of your choice' made by change_type (T50 form by): self (first ability); the person names Bird",
+   "decks": {
+    "me": [
+     "Mistform Wakecaster"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Mistform Wakecaster"
+   ],
+   "do": [
+    {
+     "activate": "me:Mistform Wakecaster",
+     "pool": [
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "subs": {
+     "me:Mistform Wakecaster": [
+      "bird"
+     ]
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "Bird"
+   }
+  },
+  {
+   "card": "Lobotomy",
+   "variation": "search 'same name as that card / the chosen card' after '<player> reveals their hand. You choose a <kind> card from it' (T50 handPick): target player op (two Hill Giants: hand and library); the person picks Hill Giant from op's hand; every Hill Giant op has in hand, graveyard and library is exiled; op2's is not (WHO, 3 seats)",
+   "decks": {
+    "me": [
+     "Lobotomy"
+    ],
+    "op": [
+     "Hill Giant x2",
+     "Llanowar Elves"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    [
+     "me:Lobotomy",
+     "hand"
+    ],
+    [
+     "op:Hill Giant",
+     "hand"
+    ],
+    [
+     "op:Llanowar Elves",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Lobotomy",
+     "aim": "player:op"
+    }
+   ],
+   "expect": {
+    "count": {
+     "op:Hill Giant@exile": 2,
+     "op:Hill Giant@hand": 0,
+     "op:Hill Giant@library": 0,
+     "op:Llanowar Elves@hand": 1,
+     "op2:Hill Giant@library": 1,
+     "op2:Hill Giant@exile": 0
+    },
+    "asked": [
+     "hand_pick:"
+    ],
+    "skips": 0
+   },
+   "ans": {
+    "hand_pick": "Hill Giant"
+   }
+  },
+  {
+   "card": "Lobotomy",
+   "variation": "search 'same name as that card / the chosen card' after '<player> reveals their hand. You choose a <kind> card from it' (T50 handPick): the person picks Llanowar Elves instead: only it is exiled",
+   "decks": {
+    "me": [
+     "Lobotomy"
+    ],
+    "op": [
+     "Hill Giant x2",
+     "Llanowar Elves"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    [
+     "me:Lobotomy",
+     "hand"
+    ],
+    [
+     "op:Hill Giant",
+     "hand"
+    ],
+    [
+     "op:Llanowar Elves",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Lobotomy",
+     "aim": "player:op"
+    }
+   ],
+   "expect": {
+    "count": {
+     "op:Hill Giant@exile": 0,
+     "op:Llanowar Elves@exile": 1,
+     "op:Hill Giant@hand": 1
+    },
+    "skips": 0
+   },
+   "ans": {
+    "hand_pick": "Llanowar Elves"
+   }
+  },
+  {
+   "card": "Lobotomy",
+   "variation": "search 'same name as that card / the chosen card' after '<player> reveals their hand. You choose a <kind> card from it' (T50 handPick): 'other than a basic land card': only a basic in hand, nothing is chosen, nothing exiled",
+   "decks": {
+    "me": [
+     "Lobotomy"
+    ],
+    "op": [
+     "Hill Giant x1",
+     "Forest x1"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    [
+     "me:Lobotomy",
+     "hand"
+    ],
+    [
+     "op:Forest",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Lobotomy",
+     "aim": "player:op"
+    }
+   ],
+   "expect": {
+    "count": {
+     "op:Forest@hand": 1,
+     "op:Forest@exile": 0,
+     "op:Hill Giant@exile": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Shimian Specter",
+   "variation": "search 'same name as that card / the chosen card' after '<player> reveals their hand. You choose a <kind> card from it' (T50 handPick): combat damage to op; the person picks the nonland Hill Giant; op's Hill Giants exiled, op2's kept (WHO)",
+   "decks": {
+    "me": [
+     "Shimian Specter"
+    ],
+    "op": [
+     "Hill Giant x2",
+     "Forest"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Shimian Specter",
+    [
+     "op:Hill Giant",
+     "hand"
+    ],
+    [
+     "op:Forest",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Shimian Specter",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "count": {
+     "op:Hill Giant@exile": 2,
+     "op:Hill Giant@hand": 0,
+     "op:Forest@hand": 1,
+     "op2:Hill Giant@exile": 0
+    },
+    "skips": 0
+   },
+   "ans": {
+    "hand_pick": "Hill Giant"
+   }
+  },
+  {
+   "card": "Shimian Specter",
+   "variation": "search 'same name as that card / the chosen card' after '<player> reveals their hand. You choose a <kind> card from it' (T50 handPick): the AI seat picks; a nonland card is exiled with every copy",
+   "decks": {
+    "me": [
+     "Shimian Specter"
+    ],
+    "op": [
+     "Hill Giant x2",
+     "Forest"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Shimian Specter",
+    [
+     "op:Hill Giant",
+     "hand"
+    ],
+    [
+     "op:Forest",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Shimian Specter",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "count": {
+     "op:Hill Giant@exile": 2,
+     "op:Forest@hand": 1
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Mind Grind",
+   "variation": "reveal until they reveal X / four land cards, then those cards into their graveyard: the mill beside it does it (T50 read/mill.js lands): X=2, each opponent: both opponents mill through their second land; the caster does not (WHO)",
+   "decks": {
+    "me": [
+     "Mind Grind",
+     "Hill Giant",
+     "Forest"
+    ],
+    "op": [
+     "Hill Giant",
+     "Forest",
+     "Llanowar Elves",
+     "Island",
+     "Swamp",
+     "Mountain",
+     "Grizzly Bears"
+    ],
+    "op2": [
+     "Hill Giant",
+     "Forest",
+     "Llanowar Elves",
+     "Island",
+     "Swamp",
+     "Mountain",
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    [
+     "me:Mind Grind",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "top": {
+      "op": [
+       "Hill Giant",
+       "Forest",
+       "Llanowar Elves",
+       "Island",
+       "Swamp"
+      ],
+      "op2": [
+       "Hill Giant",
+       "Forest",
+       "Llanowar Elves",
+       "Island",
+       "Swamp"
+      ],
+      "me": [
+       "Hill Giant",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mind Grind",
+     "x": 2
+    }
+   ],
+   "expect": {
+    "count": {
+     "op:Hill Giant@graveyard": 1,
+     "op:Island@graveyard": 1,
+     "op:Swamp@graveyard": 0,
+     "op2:Island@graveyard": 1,
+     "me:Hill Giant@library": 1,
+     "op2:Swamp@graveyard": 0,
+     "op:Llanowar Elves@graveyard": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Mind Grind",
+   "variation": "reveal until they reveal X / four land cards, then those cards into their graveyard: the mill beside it does it (T50 read/mill.js lands): X=1 stops at the first land",
+   "decks": {
+    "me": [
+     "Mind Grind"
+    ],
+    "op": [
+     "Hill Giant",
+     "Forest",
+     "Llanowar Elves",
+     "Island",
+     "Swamp",
+     "Mountain",
+     "Grizzly Bears"
+    ],
+    "op2": [
+     "Hill Giant",
+     "Forest",
+     "Llanowar Elves",
+     "Island",
+     "Swamp",
+     "Mountain",
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    [
+     "me:Mind Grind",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "top": {
+      "op": [
+       "Hill Giant",
+       "Forest",
+       "Llanowar Elves",
+       "Island",
+       "Swamp"
+      ],
+      "op2": [
+       "Forest",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mind Grind",
+     "x": 1
+    }
+   ],
+   "expect": {
+    "count": {
+     "op:Hill Giant@graveyard": 1,
+     "op:Forest@graveyard": 1,
+     "op:Llanowar Elves@library": 1,
+     "op2:Forest@graveyard": 1,
+     "op2:Hill Giant@library": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Mirko Vosk, Mind Drinker",
+   "variation": "reveal until they reveal X / four land cards, then those cards into their graveyard: the mill beside it does it (T50 read/mill.js lands): four land cards, the player it damaged (op) only (WHO: op2 untouched)",
+   "decks": {
+    "me": [
+     "Mirko Vosk, Mind Drinker"
+    ],
+    "op": [
+     "Hill Giant",
+     "Forest",
+     "Llanowar Elves",
+     "Island",
+     "Swamp",
+     "Mountain",
+     "Grizzly Bears"
+    ],
+    "op2": [
+     "Hill Giant",
+     "Forest",
+     "Llanowar Elves",
+     "Island",
+     "Swamp",
+     "Mountain",
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Mirko Vosk, Mind Drinker"
+   ],
+   "do": [
+    {
+     "top": {
+      "op": [
+       "Hill Giant",
+       "Forest",
+       "Llanowar Elves",
+       "Island",
+       "Swamp",
+       "Mountain",
+       "Grizzly Bears"
+      ],
+      "op2": [
+       "Hill Giant",
+       "Forest",
+       "Llanowar Elves",
+       "Island",
+       "Swamp",
+       "Mountain",
+       "Grizzly Bears"
+      ]
+     }
+    },
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Mirko Vosk, Mind Drinker",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "count": {
+     "op:Hill Giant@graveyard": 1,
+     "op:Mountain@graveyard": 1,
+     "op:Grizzly Bears@library": 1,
+     "op2:Hill Giant@library": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Mirko Vosk, Mind Drinker",
+   "variation": "reveal until they reveal X / four land cards, then those cards into their graveyard: the mill beside it does it (T50 read/mill.js lands): attacking op2 instead: op2 mills, op does not",
+   "decks": {
+    "me": [
+     "Mirko Vosk, Mind Drinker"
+    ],
+    "op": [
+     "Hill Giant",
+     "Forest",
+     "Llanowar Elves",
+     "Island",
+     "Swamp",
+     "Mountain",
+     "Grizzly Bears"
+    ],
+    "op2": [
+     "Hill Giant",
+     "Forest",
+     "Llanowar Elves",
+     "Island",
+     "Swamp",
+     "Mountain",
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Mirko Vosk, Mind Drinker"
+   ],
+   "do": [
+    {
+     "top": {
+      "op": [
+       "Hill Giant",
+       "Forest",
+       "Llanowar Elves",
+       "Island",
+       "Swamp",
+       "Mountain",
+       "Grizzly Bears"
+      ],
+      "op2": [
+       "Hill Giant",
+       "Forest",
+       "Llanowar Elves",
+       "Island",
+       "Swamp",
+       "Mountain",
+       "Grizzly Bears"
+      ]
+     }
+    },
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Mirko Vosk, Mind Drinker",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "count": {
+     "op2:Hill Giant@graveyard": 1,
+     "op2:Mountain@graveyard": 1,
+     "op2:Grizzly Bears@library": 1,
+     "op:Hill Giant@library": 1
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Muck Drubb",
+   "variation": "choose 'change the target of target spell that targets only a single creature to this creature' (T50 to_self anySpell, must: no question): op's Murder at my Hill Giant now destroys Muck Drubb; Hill Giant unhurt; not asked 'may'",
+   "decks": {
+    "me": [
+     "Muck Drubb",
+     "Hill Giant"
+    ],
+    "op": [
+     "Murder",
+     "Pacifism"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    [
+     "me:Muck Drubb",
+     "hand"
+    ],
+    [
+     "op:Murder",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "op:Murder",
+     "aim": "me:Hill Giant",
+     "hold": true
+    },
+    {
+     "cast": "me:Muck Drubb"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "battlefield",
+     "me:Muck Drubb": "graveyard"
+    },
+    "notAsked": [
+     "may:"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Muck Drubb",
+   "variation": "choose 'change the target of target spell that targets only a single creature to this creature' (T50 to_self anySpell, must: no question): an Aura spell (Pacifism) at op2's Grizzly Bears now enchants Muck Drubb (WHO: another player's creature)",
+   "decks": {
+    "me": [
+     "Muck Drubb",
+     "Hill Giant"
+    ],
+    "op": [
+     "Murder",
+     "Pacifism"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "op2:Grizzly Bears",
+    [
+     "me:Muck Drubb",
+     "hand"
+    ],
+    [
+     "op:Pacifism",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "op:Pacifism",
+     "aim": "op2:Grizzly Bears",
+     "hold": true
+    },
+    {
+     "cast": "me:Muck Drubb"
+    }
+   ],
+   "expect": {
+    "attachedTo": {
+     "op:Pacifism": "me:Muck Drubb"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Muck Drubb",
+   "variation": "choose 'change the target of target spell that targets only a single creature to this creature' (T50 to_self anySpell, must: no question): the AI seat; the Murder aimed at its Hill Giant goes to Muck Drubb",
+   "decks": {
+    "me": [
+     "Muck Drubb",
+     "Hill Giant"
+    ],
+    "op": [
+     "Murder",
+     "Pacifism"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    [
+     "me:Muck Drubb",
+     "hand"
+    ],
+    [
+     "op:Murder",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "op:Murder",
+     "aim": "me:Hill Giant",
+     "hold": true
+    },
+    {
+     "cast": "me:Muck Drubb"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "battlefield",
+     "me:Muck Drubb": "graveyard"
+    },
+    "skips": 0
+   },
+   "ai": true
+  }
+ ]
+}

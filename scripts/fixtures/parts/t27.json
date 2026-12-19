@@ -1,0 +1,2319 @@
+{
+ "part": "t27",
+ "rows": [
+  {
+   "card": "Demand Answers",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): person picks discard: a card discarded, the artifact stays, draws two",
+   "decks": {
+    "me": [
+     "Demand Answers",
+     "Sol Ring",
+     "Opt",
+     "Ponder",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Sol Ring",
+    [
+     "me:Opt",
+     "hand"
+    ]
+   ],
+   "ans": {
+    "additional_cost": "Discard a card"
+   },
+   "do": [
+    {
+     "cast": "me:Demand Answers"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Sol Ring": "battlefield",
+     "me:Opt": "graveyard",
+     "me:Demand Answers": "graveyard"
+    },
+    "hand": {
+     "me": 2
+    },
+    "asked": [
+     "additional_cost"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Demand Answers",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): person picks sacrifice: Sol Ring sacrificed, hand kept",
+   "decks": {
+    "me": [
+     "Demand Answers",
+     "Sol Ring",
+     "Opt",
+     "Ponder",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Sol Ring",
+    [
+     "me:Opt",
+     "hand"
+    ]
+   ],
+   "ans": {
+    "additional_cost": "Sacrifice a artifact"
+   },
+   "do": [
+    {
+     "cast": "me:Demand Answers"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Sol Ring": "graveyard",
+     "me:Opt": "hand"
+    },
+    "hand": {
+     "me": 3
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Demand Answers",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): no artifact: not asked, a card discarded",
+   "decks": {
+    "me": [
+     "Demand Answers",
+     "Opt",
+     "Ponder",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    [
+     "me:Opt",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Demand Answers"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Opt": "graveyard",
+     "me:Demand Answers": "graveyard"
+    },
+    "hand": {
+     "me": 2
+    },
+    "notAsked": [
+     "additional_cost"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Demand Answers",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): neither can be paid (no artifact, empty hand): can't be cast",
+   "decks": {
+    "me": [
+     "Demand Answers"
+    ]
+   },
+   "do": [
+    {
+     "cast": "me:Demand Answers"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Demand Answers": "hand"
+    },
+    "hand": {
+     "me": 1
+    }
+   }
+  },
+  {
+   "card": "Demand Answers",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): AI seat pays the cheaper way (a card from hand over Sol Ring)",
+   "decks": {
+    "op": [
+     "Demand Answers",
+     "Sol Ring",
+     "Forest x7",
+     "Ponder",
+     "Hill Giant"
+    ]
+   },
+   "ai": true,
+   "put": [
+    "op:Sol Ring",
+    "op:Forest",
+    "op:Forest",
+    "op:Forest",
+    "op:Forest",
+    "op:Forest",
+    [
+     "op:Forest",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "op:Demand Answers"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Sol Ring": "battlefield",
+     "op:Demand Answers": "graveyard"
+    },
+    "hand": {
+     "op": 2
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Bone Shards",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): (data in two entries) person sacrifices a creature, destroys target creature",
+   "decks": {
+    "me": [
+     "Bone Shards",
+     "Llanowar Elves",
+     "Opt"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Llanowar Elves",
+    [
+     "me:Opt",
+     "hand"
+    ],
+    "op:Hill Giant"
+   ],
+   "ans": {
+    "additional_cost": "Sacrifice a creature"
+   },
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Bone Shards"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Llanowar Elves": "graveyard",
+     "me:Opt": "hand",
+     "op:Hill Giant": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Bone Shards",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): (data in two entries) person discards instead",
+   "decks": {
+    "me": [
+     "Bone Shards",
+     "Llanowar Elves",
+     "Opt"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Llanowar Elves",
+    [
+     "me:Opt",
+     "hand"
+    ],
+    "op:Hill Giant"
+   ],
+   "ans": {
+    "additional_cost": "Discard a card"
+   },
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Bone Shards"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Llanowar Elves": "battlefield",
+     "me:Opt": "graveyard",
+     "op:Hill Giant": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Dusk Mangler",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): three ways offered; person pays 4 life",
+   "decks": {
+    "me": [
+     "Dusk Mangler",
+     "Llanowar Elves",
+     "Opt"
+    ]
+   },
+   "put": [
+    "me:Llanowar Elves",
+    [
+     "me:Opt",
+     "hand"
+    ]
+   ],
+   "ans": {
+    "additional_cost": "Pay 4 life"
+   },
+   "do": [
+    {
+     "cast": "me:Dusk Mangler"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Dusk Mangler": "battlefield",
+     "me:Llanowar Elves": "battlefield",
+     "me:Opt": "hand"
+    },
+    "life": {
+     "me": 36
+    },
+    "asked": [
+     "additional_cost: Dusk Mangler: pay which additional cost? {Sacrifice a creature | Discard a card | Pay 4 life}"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Dusk Mangler",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): three ways; person sacrifices the creature",
+   "decks": {
+    "me": [
+     "Dusk Mangler",
+     "Llanowar Elves",
+     "Opt"
+    ]
+   },
+   "put": [
+    "me:Llanowar Elves",
+    [
+     "me:Opt",
+     "hand"
+    ]
+   ],
+   "ans": {
+    "additional_cost": "Sacrifice a creature"
+   },
+   "do": [
+    {
+     "cast": "me:Dusk Mangler"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Dusk Mangler": "battlefield",
+     "me:Llanowar Elves": "graveyard",
+     "me:Opt": "hand"
+    },
+    "life": {
+     "me": 40
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Dusk Mangler",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): only life can be paid: not asked, 4 life paid",
+   "decks": {
+    "me": [
+     "Dusk Mangler"
+    ]
+   },
+   "do": [
+    {
+     "cast": "me:Dusk Mangler"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Dusk Mangler": "battlefield"
+    },
+    "life": {
+     "me": 36
+    },
+    "notAsked": [
+     "additional_cost"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Annihilating Glare",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): 'pay {4} or sacrifice an artifact or creature': person sacrifices an artifact (Sol Ring), target destroyed",
+   "decks": {
+    "me": [
+     "Annihilating Glare",
+     "Sol Ring"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Sol Ring",
+    "op:Hill Giant"
+   ],
+   "ans": {
+    "additional_cost": "Sacrifice a artifact"
+   },
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Annihilating Glare"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Sol Ring": "graveyard",
+     "op:Hill Giant": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Annihilating Glare",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): person pays {4}: nothing sacrificed, target destroyed",
+   "decks": {
+    "me": [
+     "Annihilating Glare",
+     "Llanowar Elves"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Llanowar Elves",
+    "op:Hill Giant"
+   ],
+   "ans": {
+    "additional_cost": "Pay {4}"
+   },
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Annihilating Glare"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Llanowar Elves": "battlefield",
+     "op:Hill Giant": "graveyard"
+    },
+    "log": [
+     "pays \\{4\\} as its additional cost"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Deadly Precision",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): 'pay {4} or sacrifice an artifact or creature': person sacrifices an artifact (Sol Ring), target destroyed",
+   "decks": {
+    "me": [
+     "Deadly Precision",
+     "Sol Ring"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Sol Ring",
+    "op:Hill Giant"
+   ],
+   "ans": {
+    "additional_cost": "Sacrifice a artifact"
+   },
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Deadly Precision"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Sol Ring": "graveyard",
+     "op:Hill Giant": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Deadly Precision",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): person pays {4}: nothing sacrificed, target destroyed",
+   "decks": {
+    "me": [
+     "Deadly Precision",
+     "Llanowar Elves"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Llanowar Elves",
+    "op:Hill Giant"
+   ],
+   "ans": {
+    "additional_cost": "Pay {4}"
+   },
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Deadly Precision"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Llanowar Elves": "battlefield",
+     "op:Hill Giant": "graveyard"
+    },
+    "log": [
+     "pays \\{4\\} as its additional cost"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Annihilating Glare",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): only {B} available and an artifact: castable by sacrificing it",
+   "decks": {
+    "me": [
+     "Annihilating Glare",
+     "Mind Stone"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Mind Stone",
+    "me:Swamp",
+    "op:Hill Giant"
+   ],
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Annihilating Glare",
+     "noMana": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Mind Stone": "graveyard",
+     "op:Hill Giant": "graveyard",
+     "me:Annihilating Glare": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Lash of the Balrog",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): (data: whole line + 'or pay {4}') person sacrifices a creature",
+   "decks": {
+    "me": [
+     "Lash of the Balrog",
+     "Llanowar Elves"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Llanowar Elves",
+    "op:Hill Giant"
+   ],
+   "ans": {
+    "additional_cost": "Sacrifice a creature"
+   },
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Lash of the Balrog"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Llanowar Elves": "graveyard",
+     "op:Hill Giant": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Lash of the Balrog",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): AI seat with a token-free board pays the cheaper way",
+   "decks": {
+    "op": [
+     "Lash of the Balrog",
+     "Llanowar Elves"
+    ],
+    "me": [
+     "Hill Giant"
+    ]
+   },
+   "ai": true,
+   "put": [
+    "op:Llanowar Elves",
+    "me:Hill Giant"
+   ],
+   "aim": "me:Hill Giant",
+   "do": [
+    {
+     "cast": "op:Lash of the Balrog"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Llanowar Elves": "graveyard",
+     "me:Hill Giant": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Lightning Axe",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): (data: whole line + 'pay {5}') person pays {5}: no discard, 5 damage",
+   "decks": {
+    "me": [
+     "Lightning Axe",
+     "Opt"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    [
+     "me:Opt",
+     "hand"
+    ],
+    "op:Hill Giant"
+   ],
+   "ans": {
+    "additional_cost": "Pay {5}"
+   },
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Lightning Axe"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Opt": "hand",
+     "op:Hill Giant": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Lightning Axe",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): person discards",
+   "decks": {
+    "me": [
+     "Lightning Axe",
+     "Opt"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    [
+     "me:Opt",
+     "hand"
+    ],
+    "op:Hill Giant"
+   ],
+   "ans": {
+    "additional_cost": "Discard a card"
+   },
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Lightning Axe"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Opt": "graveyard",
+     "op:Hill Giant": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Pumpkin Bombardment",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): 'discard a card or pay {2}': person discards",
+   "decks": {
+    "me": [
+     "Pumpkin Bombardment",
+     "Opt"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ]
+   },
+   "put": [
+    [
+     "me:Opt",
+     "hand"
+    ],
+    "op:Llanowar Elves"
+   ],
+   "ans": {
+    "additional_cost": "Discard a card"
+   },
+   "aim": "op:Llanowar Elves",
+   "do": [
+    {
+     "cast": "me:Pumpkin Bombardment"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Opt": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Betrayer's Bargain",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): 'sacrifice a creature or enchantment or pay {2}': person pays {2}",
+   "decks": {
+    "me": [
+     "Betrayer's Bargain",
+     "Llanowar Elves"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Llanowar Elves",
+    "op:Hill Giant"
+   ],
+   "ans": {
+    "additional_cost": "Pay {2}"
+   },
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Betrayer's Bargain"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Llanowar Elves": "battlefield",
+     "op:Hill Giant": "exile"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Spark Harvest",
+   "variation": "additional cost 'A or B' on one line (T27 read/cost.js orAlts): 'sacrifice a creature or pay {3}{B}': person sacrifices",
+   "decks": {
+    "me": [
+     "Spark Harvest",
+     "Llanowar Elves"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Llanowar Elves",
+    "op:Hill Giant"
+   ],
+   "ans": {
+    "additional_cost": "Sacrifice a creature"
+   },
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Spark Harvest"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Llanowar Elves": "graveyard",
+     "op:Hill Giant": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Stubborn Denial",
+   "variation": "'counter \u2026 unless its controller pays {N}. If <condition>, counter that spell instead' (read/counter_spell.js samePick): no creature with power 4: the person (the spell's controller) pays {1}, Divination resolves",
+   "decks": {
+    "me": [
+     "Divination",
+     "Island x4"
+    ],
+    "op": [
+     "Stubborn Denial",
+     "Island"
+    ]
+   },
+   "put": [
+    "me:Island",
+    "me:Island",
+    "me:Island",
+    "me:Island",
+    "op:Island"
+   ],
+   "ans": {
+    "unless": true
+   },
+   "do": [
+    {
+     "respondWith": {
+      "seat": "op",
+      "card": "Stubborn Denial",
+      "aim": "me:Divination"
+     }
+    },
+    {
+     "cast": "me:Divination",
+     "noMana": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Divination": "graveyard",
+     "op:Stubborn Denial": "graveyard"
+    },
+    "hand": {
+     "me": 2
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Stubborn Denial",
+   "variation": "'counter \u2026 unless its controller pays {N}. If <condition>, counter that spell instead' (read/counter_spell.js samePick): ferocious (Craw Wurm, power 6): countered with no tax offered, though the person could pay",
+   "decks": {
+    "me": [
+     "Divination",
+     "Island x4"
+    ],
+    "op": [
+     "Stubborn Denial",
+     "Island",
+     "Craw Wurm"
+    ]
+   },
+   "put": [
+    "me:Island",
+    "me:Island",
+    "me:Island",
+    "me:Island",
+    "op:Island",
+    "op:Craw Wurm"
+   ],
+   "ans": {
+    "unless": true
+   },
+   "do": [
+    {
+     "respondWith": {
+      "seat": "op",
+      "card": "Stubborn Denial",
+      "aim": "me:Divination"
+     }
+    },
+    {
+     "cast": "me:Divination",
+     "noMana": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Divination": "graveyard"
+    },
+    "hand": {
+     "me": 0
+    },
+    "tapped": {
+     "me:Island#4": false
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Stubborn Denial",
+   "variation": "'counter \u2026 unless its controller pays {N}. If <condition>, counter that spell instead' (read/counter_spell.js samePick): the creature with power 4 must be the caster's: the opponent's Craw Wurm does not count",
+   "decks": {
+    "me": [
+     "Divination",
+     "Island x4",
+     "Craw Wurm"
+    ],
+    "op": [
+     "Stubborn Denial",
+     "Island"
+    ]
+   },
+   "put": [
+    "me:Island",
+    "me:Island",
+    "me:Island",
+    "me:Island",
+    "op:Island",
+    "me:Craw Wurm"
+   ],
+   "ans": {
+    "unless": true
+   },
+   "do": [
+    {
+     "respondWith": {
+      "seat": "op",
+      "card": "Stubborn Denial",
+      "aim": "me:Divination"
+     }
+    },
+    {
+     "cast": "me:Divination",
+     "noMana": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Divination": "graveyard"
+    },
+    "hand": {
+     "me": 2
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Stubborn Denial",
+   "variation": "'counter \u2026 unless its controller pays {N}. If <condition>, counter that spell instead' (read/counter_spell.js samePick): person casts it with ferocious against an AI seat's spell: countered",
+   "decks": {
+    "op": [
+     "Divination",
+     "Island x4"
+    ],
+    "me": [
+     "Stubborn Denial",
+     "Island",
+     "Craw Wurm"
+    ]
+   },
+   "put": [
+    "op:Island",
+    "op:Island",
+    "op:Island",
+    "op:Island",
+    "me:Island",
+    "me:Craw Wurm"
+   ],
+   "do": [
+    {
+     "respondWith": {
+      "seat": "me",
+      "card": "Stubborn Denial",
+      "aim": "op:Divination"
+     }
+    },
+    {
+     "cast": "op:Divination",
+     "noMana": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Divination": "graveyard",
+     "me:Stubborn Denial": "graveyard"
+    },
+    "hand": {
+     "op": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Bring the Ending",
+   "variation": "'counter \u2026 unless its controller pays {N}. If <condition>, counter that spell instead' (read/counter_spell.js samePick): corrupted (3 poison on the spell's controller): countered with no tax",
+   "decks": {
+    "me": [
+     "Divination",
+     "Island x5"
+    ],
+    "op": [
+     "Bring the Ending",
+     "Island"
+    ]
+   },
+   "put": [
+    "me:Island",
+    "me:Island",
+    "me:Island",
+    "me:Island",
+    "me:Island",
+    "op:Island"
+   ],
+   "ans": {
+    "unless": true
+   },
+   "do": [
+    {
+     "poison": {
+      "me": 3
+     }
+    },
+    {
+     "respondWith": {
+      "seat": "op",
+      "card": "Bring the Ending",
+      "aim": "me:Divination"
+     }
+    },
+    {
+     "cast": "me:Divination",
+     "noMana": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Divination": "graveyard"
+    },
+    "hand": {
+     "me": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Bring the Ending",
+   "variation": "'counter \u2026 unless its controller pays {N}. If <condition>, counter that spell instead' (read/counter_spell.js samePick): two poison: the person pays {2} and Divination resolves",
+   "decks": {
+    "me": [
+     "Divination",
+     "Island x5"
+    ],
+    "op": [
+     "Bring the Ending",
+     "Island"
+    ]
+   },
+   "put": [
+    "me:Island",
+    "me:Island",
+    "me:Island",
+    "me:Island",
+    "me:Island",
+    "op:Island"
+   ],
+   "ans": {
+    "unless": true
+   },
+   "do": [
+    {
+     "poison": {
+      "me": 2
+     }
+    },
+    {
+     "respondWith": {
+      "seat": "op",
+      "card": "Bring the Ending",
+      "aim": "me:Divination"
+     }
+    },
+    {
+     "cast": "me:Divination",
+     "noMana": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Divination": "graveyard"
+    },
+    "hand": {
+     "me": 2
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Torment of Hailfire",
+   "variation": "'loses N life unless that player sacrifices a nonland permanent of their choice or discards a card' (Table#punishInstead): X=1 by an AI seat: the person discards (asked), the other AI seat with nothing to give loses 3, the caster nothing",
+   "decks": {
+    "op": [
+     "Torment of Hailfire"
+    ],
+    "me": [
+     "Opt",
+     "Sol Ring"
+    ],
+    "op2": [
+     "Forest"
+    ]
+   },
+   "put": [
+    [
+     "me:Opt",
+     "hand"
+    ],
+    "me:Sol Ring"
+   ],
+   "ans": {
+    "punish": "Discard a card"
+   },
+   "do": [
+    {
+     "cast": "op:Torment of Hailfire",
+     "x": 1
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Opt": "graveyard",
+     "me:Sol Ring": "battlefield"
+    },
+    "life": {
+     "me": 40,
+     "op2": 37,
+     "op": 40
+    },
+    "asked": [
+     "punish"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Torment of Hailfire",
+   "variation": "'loses N life unless that player sacrifices a nonland permanent of their choice or discards a card' (Table#punishInstead): X=2: the process twice; the person sacrifices Sol Ring, then loses 3 (a land is never offered; nothing left the second time: not asked)",
+   "decks": {
+    "op": [
+     "Torment of Hailfire"
+    ],
+    "me": [
+     "Sol Ring"
+    ],
+    "op2": [
+     "Forest"
+    ]
+   },
+   "put": [
+    "me:Sol Ring",
+    "me:Forest"
+   ],
+   "ans": {
+    "punish": {
+     "seq": [
+      "Sacrifice a nonland permanent",
+      "Lose 3 life"
+     ]
+    }
+   },
+   "do": [
+    {
+     "cast": "op:Torment of Hailfire",
+     "x": 2
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Sol Ring": "graveyard",
+     "me:Forest": "battlefield"
+    },
+    "life": {
+     "me": 37,
+     "op2": 34,
+     "op": 40
+    },
+    "askedCount": {
+     "punish": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Torment of Hailfire",
+   "variation": "'loses N life unless that player sacrifices a nonland permanent of their choice or discards a card' (Table#punishInstead): person casts it (X=1): each AI opponent chooses for itself (op sacrifices its spare Llanowar Elves, op2 loses 3); the caster is not asked",
+   "decks": {
+    "me": [
+     "Torment of Hailfire"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ],
+    "op2": [
+     "Forest"
+    ]
+   },
+   "put": [
+    "op:Llanowar Elves"
+   ],
+   "do": [
+    {
+     "cast": "me:Torment of Hailfire",
+     "x": 1
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Llanowar Elves": "graveyard"
+    },
+    "life": {
+     "me": 40,
+     "op": 40,
+     "op2": 37
+    },
+    "notAsked": [
+     "punish"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Nicol Bolas, the Deceiver",
+   "variation": "'loses N life unless that player sacrifices a nonland permanent of their choice or discards a card' (Table#punishInstead): +3 by the person: op sacrifices Llanowar Elves, op2 (lands only, no hand) loses 3",
+   "decks": {
+    "me": [
+     "Nicol Bolas, the Deceiver"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ],
+    "op2": [
+     "Forest"
+    ]
+   },
+   "put": [
+    "me:Nicol Bolas, the Deceiver",
+    "op:Llanowar Elves",
+    "op2:Forest"
+   ],
+   "do": [
+    {
+     "loyalty": "me:Nicol Bolas, the Deceiver",
+     "k": 0
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Llanowar Elves": "graveyard",
+     "op2:Forest": "battlefield"
+    },
+    "life": {
+     "me": 40,
+     "op": 40,
+     "op2": 37
+    },
+    "loyalty": {
+     "me:Nicol Bolas, the Deceiver": 8
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Nicol Bolas, the Deceiver",
+   "variation": "'loses N life unless that player sacrifices a nonland permanent of their choice or discards a card' (Table#punishInstead): +3 by an AI seat: the person (an opponent) loses the life when asked so",
+   "decks": {
+    "op": [
+     "Nicol Bolas, the Deceiver"
+    ],
+    "me": [
+     "Sol Ring",
+     "Opt"
+    ],
+    "op2": []
+   },
+   "put": [
+    "op:Nicol Bolas, the Deceiver",
+    "me:Sol Ring",
+    [
+     "me:Opt",
+     "hand"
+    ]
+   ],
+   "ans": {
+    "punish": "Lose 3 life"
+   },
+   "do": [
+    {
+     "loyalty": "op:Nicol Bolas, the Deceiver",
+     "k": 0
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Sol Ring": "battlefield",
+     "me:Opt": "hand"
+    },
+    "life": {
+     "me": 37,
+     "op2": 37
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Thornplate Intimidator",
+   "variation": "'loses N life unless that player sacrifices a nonland permanent of their choice or discards a card' (Table#punishInstead): ETB, target opponent (the person): asked, sacrifices Sol Ring; the other opponent untouched",
+   "decks": {
+    "op": [
+     "Thornplate Intimidator"
+    ],
+    "me": [
+     "Sol Ring",
+     "Opt"
+    ],
+    "op2": [
+     "Llanowar Elves"
+    ]
+   },
+   "put": [
+    "me:Sol Ring",
+    [
+     "me:Opt",
+     "hand"
+    ],
+    "op2:Llanowar Elves"
+   ],
+   "ans": {
+    "punish": "Sacrifice a nonland permanent"
+   },
+   "aim": "player:me",
+   "do": [
+    {
+     "cast": "op:Thornplate Intimidator",
+     "aim": "player:me",
+     "pool": [
+      "B",
+      "B",
+      "B",
+      "B"
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Sol Ring": "graveyard",
+     "me:Opt": "hand",
+     "op2:Llanowar Elves": "battlefield"
+    },
+    "life": {
+     "me": 40,
+     "op2": 40
+    },
+    "bfCount": {
+     "op:Thornplate Intimidator": 1
+    }
+   }
+  },
+  {
+   "card": "Torment of Venom",
+   "variation": "'loses N life unless that player sacrifices a nonland permanent of their choice or discards a card' (Table#punishInstead): 'another nonland permanent': the targeted creature is not offered; op (Hill Giant + Llanowar Elves) sacrifices the Elves",
+   "decks": {
+    "me": [
+     "Torment of Venom"
+    ],
+    "op": [
+     "Hill Giant",
+     "Llanowar Elves"
+    ]
+   },
+   "put": [
+    "op:Hill Giant",
+    "op:Llanowar Elves"
+   ],
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Torment of Venom"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Llanowar Elves": "graveyard",
+     "op:Hill Giant": "graveyard"
+    },
+    "life": {
+     "op": 40,
+     "op2": 40
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Torment of Venom",
+   "variation": "'loses N life unless that player sacrifices a nonland permanent of their choice or discards a card' (Table#punishInstead): only the targeted creature and lands: its controller loses 3 (WHO: the target's controller, not the caster, not op2)",
+   "decks": {
+    "me": [
+     "Torment of Venom"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "put": [
+    "op:Craw Wurm",
+    "op:Forest"
+   ],
+   "aim": "op:Craw Wurm",
+   "do": [
+    {
+     "cast": "me:Torment of Venom"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Craw Wurm": "battlefield"
+    },
+    "ctrKind": "-1/-1",
+    "ctr": {
+     "op:Craw Wurm": 3
+    },
+    "life": {
+     "op": 37,
+     "me": 40,
+     "op2": 40
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Torment of Venom",
+   "variation": "'loses N life unless that player sacrifices a nonland permanent of their choice or discards a card' (Table#punishInstead): the person's own creature targeted: the person is asked, discards",
+   "decks": {
+    "op": [
+     "Torment of Venom"
+    ],
+    "me": [
+     "Craw Wurm",
+     "Opt"
+    ]
+   },
+   "put": [
+    "me:Craw Wurm",
+    [
+     "me:Opt",
+     "hand"
+    ]
+   ],
+   "ans": {
+    "punish": "Discard a card"
+   },
+   "aim": "me:Craw Wurm",
+   "do": [
+    {
+     "cast": "op:Torment of Venom",
+     "aim": "me:Craw Wurm"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Opt": "graveyard"
+    },
+    "life": {
+     "me": 40,
+     "op": 40
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Perforating Artist",
+   "variation": "'loses N life unless that player sacrifices a nonland permanent of their choice or discards a card' (Table#punishInstead): raid end step after it attacked: each opponent chooses (op sacrifices Llanowar Elves, op2 loses 3)",
+   "decks": {
+    "me": [
+     "Perforating Artist"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ],
+    "op2": [
+     "Forest"
+    ]
+   },
+   "put": [
+    "me:Perforating Artist",
+    "op:Llanowar Elves"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Perforating Artist",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Llanowar Elves": "graveyard"
+    },
+    "life": {
+     "op": 37,
+     "op2": 37,
+     "me": 40
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Perforating Artist",
+   "variation": "'loses N life unless that player sacrifices a nonland permanent of their choice or discards a card' (Table#punishInstead): no attack: no trigger",
+   "decks": {
+    "me": [
+     "Perforating Artist"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ],
+    "op2": [
+     "Forest"
+    ]
+   },
+   "put": [
+    "me:Perforating Artist",
+    "op:Llanowar Elves"
+   ],
+   "do": [
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Llanowar Elves": "battlefield"
+    },
+    "life": {
+     "op": 40,
+     "op2": 40
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Shower of Coals",
+   "variation": "AI aims non-divided 'N damage to each of up to M targets' (effects.js passes the amount to chooseDamageTargets): 2 to each: the AI kills the Llanowar Elves it can, not the 3/3 Hill Giant",
+   "decks": {
+    "op": [
+     "Shower of Coals"
+    ],
+    "me": [
+     "Llanowar Elves",
+     "Hill Giant"
+    ]
+   },
+   "ai": true,
+   "put": [
+    "me:Llanowar Elves",
+    "me:Hill Giant"
+   ],
+   "do": [
+    {
+     "cast": "op:Shower of Coals"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Llanowar Elves": "graveyard",
+     "me:Hill Giant": "battlefield"
+    },
+    "damage": {
+     "me:Hill Giant": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Fall of the Titans",
+   "variation": "AI aims non-divided 'N damage to each of up to M targets' (effects.js passes the amount to chooseDamageTargets): X=3 to each: the AI kills Hill Giant (3/3)",
+   "decks": {
+    "op": [
+     "Fall of the Titans"
+    ],
+    "me": [
+     "Hill Giant"
+    ]
+   },
+   "ai": true,
+   "put": [
+    "me:Hill Giant"
+   ],
+   "do": [
+    {
+     "cast": "op:Fall of the Titans",
+     "x": 3
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "graveyard"
+    },
+    "life": {
+     "me": 40
+    }
+   }
+  },
+  {
+   "card": "Fall of the Titans",
+   "variation": "AI aims non-divided 'N damage to each of up to M targets' (effects.js passes the amount to chooseDamageTargets): X=2: the 3/3 survives untouched; Llanowar Elves dies",
+   "decks": {
+    "op": [
+     "Fall of the Titans"
+    ],
+    "me": [
+     "Hill Giant",
+     "Llanowar Elves"
+    ]
+   },
+   "ai": true,
+   "put": [
+    "me:Hill Giant",
+    "me:Llanowar Elves"
+   ],
+   "do": [
+    {
+     "cast": "op:Fall of the Titans",
+     "x": 2
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "battlefield",
+     "me:Llanowar Elves": "graveyard"
+    },
+    "damage": {
+     "me:Hill Giant": 0
+    }
+   }
+  },
+  {
+   "card": "Chandra, Hope's Beacon",
+   "variation": "AI aims non-divided 'N damage to each of up to M targets' (effects.js passes the amount to chooseDamageTargets): -X (X=2): the AI kills Llanowar Elves",
+   "decks": {
+    "op": [
+     "Chandra, Hope's Beacon"
+    ],
+    "me": [
+     "Llanowar Elves"
+    ]
+   },
+   "ai": true,
+   "put": [
+    "op:Chandra, Hope's Beacon",
+    "me:Llanowar Elves"
+   ],
+   "do": [
+    {
+     "aiLoyaltyX": {
+      "op": 2
+     }
+    },
+    {
+     "loyalty": "op:Chandra, Hope's Beacon",
+     "k": 2
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Llanowar Elves": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Steel Hellkite",
+   "variation": "{X} activation with X=0 (107.3; the person's seat may choose it): after it hit op, X=0 destroys op's mana value 0 permanents (Ornithopter, Memnite), not op's Sol Ring nor op2's Ornithopter",
+   "decks": {
+    "me": [
+     "Steel Hellkite"
+    ],
+    "op": [
+     "Ornithopter",
+     "Memnite",
+     "Sol Ring"
+    ],
+    "op2": [
+     "Ornithopter"
+    ]
+   },
+   "put": [
+    "me:Steel Hellkite",
+    "op:Ornithopter",
+    "op:Memnite",
+    "op:Sol Ring",
+    "op2:Ornithopter"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Steel Hellkite",
+       "op"
+      ]
+     ],
+     "main2Act": {
+      "card": "me:Steel Hellkite",
+      "k": 1,
+      "x": 0,
+      "pool": []
+     }
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Ornithopter": "graveyard",
+     "op:Memnite": "graveyard",
+     "op:Sol Ring": "battlefield",
+     "op2:Ornithopter": "battlefield"
+    },
+    "life": {
+     "op": 35
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Steel Hellkite",
+   "variation": "{X} activation with X=0 (107.3; the person's seat may choose it): X=1 (paid {1}): Sol Ring goes, the 0s stay",
+   "decks": {
+    "me": [
+     "Steel Hellkite"
+    ],
+    "op": [
+     "Ornithopter",
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    "me:Steel Hellkite",
+    "op:Ornithopter",
+    "op:Sol Ring"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Steel Hellkite",
+       "op"
+      ]
+     ],
+     "main2Act": {
+      "card": "me:Steel Hellkite",
+      "k": 1,
+      "x": 1,
+      "pool": [
+       "C"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Ornithopter": "battlefield",
+     "op:Sol Ring": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Scrap Trawler",
+   "variation": "trigger head 'this creature dies or another artifact you control is put into a graveyard from the battlefield' (read/trigger_leave.js): Mind Stone (mv 2) destroyed: returns Sol Ring (mv 1), not Scrap Trawler-sized cards",
+   "decks": {
+    "me": [
+     "Scrap Trawler",
+     "Mind Stone",
+     "Sol Ring",
+     "Shatter",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Scrap Trawler",
+    "me:Mind Stone",
+    [
+     "me:Sol Ring",
+     "graveyard"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Shatter",
+     "aim": "me:Mind Stone"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Mind Stone": "graveyard",
+     "me:Sol Ring": "hand",
+     "me:Scrap Trawler": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Scrap Trawler",
+   "variation": "trigger head 'this creature dies or another artifact you control is put into a graveyard from the battlefield' (read/trigger_leave.js): Scrap Trawler itself dies (mv 3): returns Mind Stone (mv 2)",
+   "decks": {
+    "me": [
+     "Scrap Trawler",
+     "Mind Stone",
+     "Doom Blade"
+    ]
+   },
+   "put": [
+    "me:Scrap Trawler",
+    [
+     "me:Mind Stone",
+     "graveyard"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Doom Blade",
+     "aim": "me:Scrap Trawler"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Scrap Trawler": "graveyard",
+     "me:Mind Stone": "hand"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Scrap Trawler",
+   "variation": "trigger head 'this creature dies or another artifact you control is put into a graveyard from the battlefield' (read/trigger_leave.js): lesser only: Sol Ring (mv 1) destroyed, only a mv-2 artifact in the graveyard: nothing returns",
+   "decks": {
+    "me": [
+     "Scrap Trawler",
+     "Mind Stone",
+     "Sol Ring",
+     "Shatter"
+    ]
+   },
+   "put": [
+    "me:Scrap Trawler",
+    "me:Sol Ring",
+    [
+     "me:Mind Stone",
+     "graveyard"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Shatter",
+     "aim": "me:Sol Ring"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Sol Ring": "graveyard",
+     "me:Mind Stone": "graveyard"
+    }
+   }
+  },
+  {
+   "card": "Scrap Trawler",
+   "variation": "trigger head 'this creature dies or another artifact you control is put into a graveyard from the battlefield' (read/trigger_leave.js): WHO: an opponent's artifact destroyed does not trigger it",
+   "decks": {
+    "me": [
+     "Scrap Trawler",
+     "Ornithopter",
+     "Shatter"
+    ],
+    "op": [
+     "Mind Stone"
+    ]
+   },
+   "put": [
+    "me:Scrap Trawler",
+    "op:Mind Stone",
+    [
+     "me:Ornithopter",
+     "graveyard"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Shatter",
+     "aim": "op:Mind Stone"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Mind Stone": "graveyard",
+     "me:Ornithopter": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Myr Battlesphere",
+   "variation": "'you may tap X untapped Myr you control. If you do, +X/+0 and X damage to the player it's attacking' (read/tap.js n 'x'): the person taps all four Myr: 8 combat + 4 to op; op2 untouched",
+   "decks": {
+    "me": [
+     "Myr Battlesphere"
+    ]
+   },
+   "put": [
+    "me:Myr Battlesphere"
+   ],
+   "ans": {
+    "targets": [
+     "Myr"
+    ]
+   },
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Myr Battlesphere",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 28,
+     "op2": 40,
+     "me": 40
+    },
+    "bfCount": {
+     "me:Myr": 4
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Myr Battlesphere",
+   "variation": "'you may tap X untapped Myr you control. If you do, +X/+0 and X damage to the player it's attacking' (read/tap.js n 'x'): the person taps none: X=0, 4 combat damage only",
+   "decks": {
+    "me": [
+     "Myr Battlesphere"
+    ]
+   },
+   "put": [
+    "me:Myr Battlesphere"
+   ],
+   "ans": {
+    "targets": []
+   },
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Myr Battlesphere",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 36
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Myr Battlesphere",
+   "variation": "'you may tap X untapped Myr you control. If you do, +X/+0 and X damage to the player it's attacking' (read/tap.js n 'x'): AI seat attacking the person taps its four Myr: the person takes 12",
+   "decks": {
+    "op": [
+     "Myr Battlesphere"
+    ]
+   },
+   "put": [
+    "op:Myr Battlesphere"
+   ],
+   "do": [
+    {
+     "turn": "op",
+     "attack": [
+      [
+       "op:Myr Battlesphere",
+       "me"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 28,
+     "op2": 40
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Archdruid's Charm",
+   "variation": "search: 'put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand' (read/search_library.js byType): the person finds Hill Giant: into the hand",
+   "decks": {
+    "me": [
+     "Archdruid's Charm",
+     "Hill Giant",
+     "Forest"
+    ]
+   },
+   "ans": {
+    "search": "Hill Giant"
+   },
+   "do": [
+    {
+     "cast": "me:Archdruid's Charm",
+     "modes": [
+      0
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "hand",
+     "me:Archdruid's Charm": "graveyard"
+    },
+    "log": [
+     "reveals?|Hill Giant"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Archdruid's Charm",
+   "variation": "search: 'put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand' (read/search_library.js byType): the person finds a Forest: onto the battlefield tapped",
+   "decks": {
+    "me": [
+     "Archdruid's Charm",
+     "Hill Giant",
+     "Forest"
+    ]
+   },
+   "ans": {
+    "search": "Forest"
+   },
+   "do": [
+    {
+     "cast": "me:Archdruid's Charm",
+     "modes": [
+      0
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Forest": "battlefield"
+    },
+    "tapped": {
+     "me:Forest": true
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Archdruid's Charm",
+   "variation": "search: 'put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand' (read/search_library.js byType): AI seat: the found card goes by its type; one card only",
+   "decks": {
+    "op": [
+     "Archdruid's Charm",
+     "Craw Wurm"
+    ]
+   },
+   "ai": true,
+   "do": [
+    {
+     "cast": "op:Archdruid's Charm",
+     "modes": [
+      0
+     ]
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Rhoda, Geist Avenger",
+   "variation": "tap trigger 'if it isn't being declared as an attacker' (T23 read/branch.js): an opponent's creature tapped by a spell: a +1/+1 counter",
+   "decks": {
+    "me": [
+     "Rhoda, Geist Avenger",
+     "Pressure Point"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Rhoda, Geist Avenger",
+    "op:Hill Giant"
+   ],
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Pressure Point"
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Rhoda, Geist Avenger": 1
+    },
+    "tapped": {
+     "op:Hill Giant": true
+    }
+   }
+  },
+  {
+   "card": "Rhoda, Geist Avenger",
+   "variation": "tap trigger 'if it isn't being declared as an attacker' (T23 read/branch.js): an opponent's creature tapped as it is declared as an attacker: no counter",
+   "decks": {
+    "me": [
+     "Rhoda, Geist Avenger"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Rhoda, Geist Avenger",
+    "op:Hill Giant"
+   ],
+   "do": [
+    {
+     "turn": "op",
+     "attack": [
+      [
+       "op:Hill Giant",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Rhoda, Geist Avenger": 0
+    }
+   }
+  },
+  {
+   "card": "Rhoda, Geist Avenger",
+   "variation": "tap trigger 'if it isn't being declared as an attacker' (T23 read/branch.js): WHO: the controller's own creature tapped by a spell: no counter",
+   "decks": {
+    "me": [
+     "Rhoda, Geist Avenger",
+     "Pressure Point",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Rhoda, Geist Avenger",
+    "me:Hill Giant"
+   ],
+   "aim": "me:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Pressure Point"
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Rhoda, Geist Avenger": 0
+    }
+   }
+  },
+  {
+   "card": "Karoo",
+   "variation": "'sacrifice it unless you return a [untapped] <land> you control to its owner's hand' (read/branch.js unlessPick): an untapped Plains: it goes back to hand, Karoo stays",
+   "decks": {
+    "me": [
+     "Karoo",
+     "Plains"
+    ]
+   },
+   "put": [
+    "me:Plains",
+    "me:Karoo"
+   ],
+   "do": [],
+   "expect": {
+    "zone": {
+     "me:Karoo": "battlefield",
+     "me:Plains": "hand"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Karoo",
+   "variation": "'sacrifice it unless you return a [untapped] <land> you control to its owner's hand' (read/branch.js unlessPick): no Plains (an Island only): Karoo is sacrificed, the Island stays",
+   "decks": {
+    "me": [
+     "Karoo",
+     "Island"
+    ]
+   },
+   "put": [
+    "me:Island",
+    "me:Karoo"
+   ],
+   "do": [],
+   "expect": {
+    "zone": {
+     "me:Karoo": "graveyard",
+     "me:Island": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Coral Atoll",
+   "variation": "'sacrifice it unless you return a [untapped] <land> you control to its owner's hand' (read/branch.js unlessPick): an untapped Island returns",
+   "decks": {
+    "me": [
+     "Coral Atoll",
+     "Island"
+    ]
+   },
+   "put": [
+    "me:Island",
+    "me:Coral Atoll"
+   ],
+   "do": [],
+   "expect": {
+    "zone": {
+     "me:Coral Atoll": "battlefield",
+     "me:Island": "hand"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Coral Atoll",
+   "variation": "'sacrifice it unless you return a [untapped] <land> you control to its owner's hand' (read/branch.js unlessPick): WHO: an opponent's Island does not count",
+   "decks": {
+    "me": [
+     "Coral Atoll"
+    ],
+    "op": [
+     "Island"
+    ]
+   },
+   "put": [
+    "op:Island",
+    "me:Coral Atoll"
+   ],
+   "do": [],
+   "expect": {
+    "zone": {
+     "me:Coral Atoll": "graveyard",
+     "op:Island": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Crosis's Catacombs",
+   "variation": "'sacrifice it unless you return a [untapped] <land> you control to its owner's hand' (read/branch.js unlessPick): 'a non-Lair land': a Swamp returns",
+   "decks": {
+    "me": [
+     "Crosis's Catacombs",
+     "Swamp"
+    ]
+   },
+   "put": [
+    "me:Swamp",
+    "me:Crosis's Catacombs"
+   ],
+   "do": [],
+   "expect": {
+    "zone": {
+     "me:Crosis's Catacombs": "battlefield",
+     "me:Swamp": "hand"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Crosis's Catacombs",
+   "variation": "'sacrifice it unless you return a [untapped] <land> you control to its owner's hand' (read/branch.js unlessPick): 'a non-Lair land': only itself (a Lair): sacrificed",
+   "decks": {
+    "me": [
+     "Crosis's Catacombs"
+    ]
+   },
+   "put": [
+    "me:Crosis's Catacombs"
+   ],
+   "do": [],
+   "expect": {
+    "zone": {
+     "me:Crosis's Catacombs": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Living Tsunami",
+   "variation": "'sacrifice it unless you return a [untapped] <land> you control to its owner's hand' (read/branch.js unlessPick): upkeep, 'a land': the person returns a Forest",
+   "decks": {
+    "me": [
+     "Living Tsunami",
+     "Forest"
+    ]
+   },
+   "put": [
+    "me:Forest",
+    "me:Living Tsunami"
+   ],
+   "ans": {
+    "unless": true
+   },
+   "do": [
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Living Tsunami": "battlefield"
+    },
+    "skips": 0
+   }
+  }
+ ]
+}

@@ -12,13 +12,13 @@
 // other line keeps the data's record of that line with rec.levelBand set (Game#active gates it). The P/T box is applied as
 // the base P/T in Game#_chars (levelPT). A line no record covers is recorded unread (the card stays flagged).
 
-const norm = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[“”]/g, '"').replace(/[^a-z0-9+{}\/" -]+/g, ' ').replace(/\s+/g, ' ').trim();
-const unread = (def, why) => { def.k7eUnread = (def.k7eUnread || []).concat(why); };
+const norm = s => require('./read/keyword').levelNorm(s);
+// A line the card data's records do not cover is wording not read: the keyword's reading is marked unread (P39b), so the
+// lock gives the card words:keyword:level up and Game#audit records the gap.
+const unread = (def, why) => { def.k7eUnread = (def.k7eUnread || []).concat(why); const r = def.rdKw && def.rdKw['level up']; if (r && !r.unread) def.rdKw['level up'] = Object.assign({}, r, { unread: why }); };
+const RK = require('./read/keyword');
 
 // ── level up ────────────────────────────────────────────────────────────────
-const LEVEL_KW = new Set(['flying', 'first strike', 'double strike', 'trample', 'lifelink', 'vigilance', 'haste', 'menace', 'deathtouch', 'reach',
-  'indestructible', 'shroud', 'hexproof', 'islandwalk', 'swampwalk', 'forestwalk', 'mountainwalk', 'plainswalk', 'defender']);
-const LEVEL_RE = /^level (\d+)(?:\s*-\s*(\d+)|\+)$/i;
 const isLevelCond = c => !!c && (/^\s*(?:at )?level \d+(?:\s*-\s*\d+|\+)/i.test(String(c.text || '')) || /^level(?:_counters)?\s*>=/i.test(String(c.metric || '')));
 /** Remove the data's level conditions from an effect list, unwrapping the branches they guarded. */
 function unguard(list) {
@@ -33,39 +33,25 @@ function unguard(list) {
   }
   return out;
 }
-/** Is a line a keyword list the kernel reads as keywords ("Flying, trample", "This creature can't be blocked.")? */
-function kwLine(line) {
-  const t = String(line || '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[’]/g, "'").replace(/\.\s*$/, '').replace(/\s+/g, ' ').trim();
-  if (t === "this creature can't be blocked") return ['unblockable'];
-  if (t === "this creature can't be blocked except by black creatures") return ['blocked_only_by_black'];
-  const ws = t.split(/\s*,\s*|\s+and\s+/).filter(Boolean);
-  return ws.length && ws.every(w => LEVEL_KW.has(w)) ? ws : null;
-}
 function levelParse(def) {
+  // the wording (cost, striations, P/T boxes, keyword lines) is read by read/keyword.js (rdKw['level up']); unread: nothing runs
+  const rk = RK.kw(def, 'level up');
+  const LISTS = ['triggers', 'statics', 'activated', 'replacements', 'manaAbilities'];
+  if (!rk) return;
   const printed = String(def.faceText || def.text || '');
   const lines = printed.split('\n').map(s => s.trim()).filter(Boolean);
   const lu = lines.findIndex(l => /^level up\b/i.test(l));
-  const cm = lu >= 0 && /^level up ((?:\{[^}]+\})+)/i.exec(lines[lu]);
-  const LISTS = ['triggers', 'statics', 'activated', 'replacements', 'manaAbilities'];
-  if (!cm) { unread(def, 'level up: cost not read'); return; }
-  const tiers = []; let cur = null;
-  for (const line of lines.slice(lu + 1)) {
-    const m = LEVEL_RE.exec(line);
-    if (m) { cur = { lo: +m[1], hi: m[2] != null ? +m[2] : Infinity, pt: null, lines: [] }; tiers.push(cur); continue; }
-    if (!cur) continue;
-    const pt = /^(\d+)\/(\d+)$/.exec(line);
-    if (pt && !cur.pt && !cur.lines.length) { cur.pt = { p: +pt[1], t: +pt[2] }; continue; }
-    cur.lines.push({ text: line, key: norm(line).replace(/\.$/, ''), kws: kwLine(line), done: false });
-  }
-  if (tiers.length !== 2) { unread(def, 'level up: striations not read'); return; }
-  def.levelUp = { cost: cm[1].toUpperCase(), tiers };
+  const tiers = rk.tiers.map(t => Object.assign({}, t, { lines: t.lines.map(l => Object.assign({}, l, { done: false })) }));
+  def.levelUp = { cost: rk.cost, tiers };
+  // the card data's records this replaces (abilities index -> the record that runs, or null): the lock reads these (P39b)
+  const swap = def.rdKwSwap || (def.rdKwSwap = new Map());
   const band = t => ({ lo: t.lo, hi: t.hi });
   // the data's own records: the level up ability, and the striations (a record whose text starts with "LEVEL")
   for (const k of LISTS) {
     const keep = [];
     for (const r of def[k] || []) {
       const t = String((r.a && r.a.text) || '').trim();
-      if (/^level up\b/i.test(t)) continue;
+      if (/^level up\b/i.test(t)) { swap.set(r.idx, null); continue; }
       if (/^level \d/i.test(t)) {
         // a striation record: what it holds beyond the level symbol, the P/T box and keyword lines is one ability line
         const parts = t.split(/\n/).map(s => s.trim()).filter(Boolean);
@@ -77,10 +63,10 @@ function levelParse(def) {
           rest.push(p);
         }
         const abil = tier ? rest.filter(p => !tier.lines.some(l => l.kws && l.key === norm(p).replace(/\.$/, ''))) : rest;
-        if (!tier || abil.length > 1) { if (abil.length) unread(def, 'level up: "' + t.replace(/\n/g, ' / ').slice(0, 70) + '" not read'); continue; }
-        if (!abil.length) continue;
+        if (!tier || abil.length > 1) { if (abil.length) unread(def, 'level up: "' + t.replace(/\n/g, ' / ').slice(0, 70) + '" not read'); swap.set(r.idx, null); continue; }
+        if (!abil.length) { swap.set(r.idx, null); continue; }
         const line = tier.lines.find(l => l.key === norm(abil[0]).replace(/\.$/, ''));
-        if (!line) { unread(def, 'level up: "' + abil[0].slice(0, 70) + '" not read'); continue; }
+        if (!line) { unread(def, 'level up: "' + abil[0].slice(0, 70) + '" not read'); swap.set(r.idx, null); continue; }
         // the effects of that line: the record's effects without the P/T box and the keyword grants
         let effs = unguard(r.a.effects).filter(e => e.op !== 'set_pt' && !(e.op === 'grant_keyword' && tier.lines.some(l => l.kws && l.kws.includes(String(e.keyword || '').toLowerCase()))));
         let a = Object.assign({}, r.a, { effects: effs, text: line.text, condition: isLevelCond(r.a.condition) ? null : r.a.condition });
@@ -90,33 +76,42 @@ function levelParse(def) {
           a = { kind: 'mana', cost: { tap: true }, effects: unguard(effs[0].sub), text: line.text }; list = 'manaAbilities';
         }
         line.done = true;
-        const rec = Object.assign({}, r, { a, levelBand: band(tier) });
+        const rec = Object.assign({}, r, { a, levelBand: band(tier) }); swap.set(r.idx, a);
         if (list === k) keep.push(rec); else def[list].push(rec);
         continue;
       }
       // a record of one line of a striation (by its text), or one the data gated by a level condition
       const key = norm(t).replace(/\.$/, '');
-      if (tiers.some(x => x.lines.some(l => l.kws && l.key === key))) continue;   // a keyword line: rebuilt below
+      if (tiers.some(x => x.lines.some(l => l.kws && l.key === key))) { swap.set(r.idx, null); continue; }   // a keyword line: rebuilt below
       const tier = tiers.find(x => x.lines.some(l => !l.done && !l.kws && l.key === key));
       if (tier) {
         tier.lines.find(l => !l.done && l.key === key).done = true;
-        keep.push(Object.assign({}, r, { a: Object.assign({}, r.a, { effects: unguard(r.a.effects), condition: isLevelCond(r.a.condition) ? null : r.a.condition, trigger: r.a.trigger && isLevelCond(r.a.trigger.condition) ? Object.assign({}, r.a.trigger, { condition: null }) : r.a.trigger }), levelBand: band(tier) }));
+        const a2 = Object.assign({}, r.a, { effects: unguard(r.a.effects), condition: isLevelCond(r.a.condition) ? null : r.a.condition, trigger: r.a.trigger && isLevelCond(r.a.trigger.condition) ? Object.assign({}, r.a.trigger, { condition: null }) : r.a.trigger });
+        keep.push(Object.assign({}, r, { a: a2, levelBand: band(tier) })); swap.set(r.idx, a2);
         continue;
       }
-      if ((r.a.effects || []).some(e => isLevelCond(e.condition))) { unread(def, 'level up: "' + t.slice(0, 70) + '" has a level condition but is no line of a striation'); continue; }
+      if ((r.a.effects || []).some(e => isLevelCond(e.condition))) { unread(def, 'level up: "' + t.slice(0, 70) + '" has a level condition but is no line of a striation'); swap.set(r.idx, null); continue; }
       keep.push(r);
     }
     def[k] = keep;
   }
   // keyword lines: a static of their own, gated by the striation; the keywords are not the card's own
-  const own = new Set(lines.slice(0, lu).flatMap(l => kwLine(l) || []));
+  const own = new Set(lines.slice(0, lu).flatMap(l => RK.levelKwLine(l) || []));
   for (const t of tiers) for (const l of t.lines) {
-    if (/^protection from /i.test(l.text)) { unread(def, 'level up: protection in a striation ("' + l.text + '") not modelled'); continue; }
     if (!l.kws) { if (!l.done) unread(def, 'level up: "' + l.text.slice(0, 70) + '" not read'); continue; }
     def.statics.push({ a: { kind: 'static', applies_to: { or_self: true }, effects: l.kws.map(k => ({ op: 'grant_keyword', keyword: k, duration: 'while_condition', target: { who: 'you', object: { or_self: true } } })), text: 'LEVEL ' + t.lo + (t.hi === Infinity ? '+' : '-' + t.hi) + ' — ' + l.text }, idx: 'level' + t.lo + ':' + l.key, levelBand: band(t) });
     for (const k of l.kws) if (!own.has(k)) { def.keywords.delete(k); if (/walk$/.test(k)) def.keywords.delete('landwalk'); }
   }
-  for (const k of ['protection']) if (tiers.some(t => t.lines.some(l => /^protection from /i.test(l.text)))) { def.keywords.delete(k); }
+  // the P/T box: "it has base power and toughness [P/T]" while in its band (711.2a), a static of layer 7b run by layers.js
+  // (P23's LAY) with the permanent's own timestamp, gated by Game#active (rec.levelBand); off the battlefield, below the
+  // first band or with its abilities lost it has its printed P/T (711.5-6)
+  const sh = [];
+  for (const t of tiers) if (t.pt) {
+    const text = 'LEVEL ' + t.lo + (t.hi === Infinity ? '+' : '-' + t.hi) + ' — ' + t.pt.p + '/' + t.pt.t;
+    const e = { op: 'set_pt', text };
+    sh.push({ rec: { a: { kind: 'static', effects: [e], text }, idx: 'levelpt' + t.lo, levelBand: band(t) }, e, rd: { form: 'shape', scope: { k: 'self' }, dur: { k: 'static' }, sp: { pt: { p: t.pt.p, t: t.pt.t } } }, cond: null, levelPT: true });
+  }
+  if (sh.length) Object.defineProperty(def, 'rdShape', { value: (def.rdShape || []).concat(sh), enumerable: false, writable: true, configurable: true });
   def.activated.push({ a: { kind: 'activated', cost: { mana: def.levelUp.cost }, activation_limit: 'sorcery_only',
     effects: [{ op: 'put_counter', counter_kind: 'level', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { or_self: true } }, text: 'Put a level counter on this permanent' }],
     text: `Level up ${def.levelUp.cost} (${def.levelUp.cost}: Put a level counter on this permanent. Level up only as a sorcery.)` }, idx: 'level up', levelUpKw: true });
@@ -151,7 +146,9 @@ function audit(def) {
   const out = (def.k7eUnread || []).slice();
   const name = def.frontName || def.name;
   const ks = KEYS.filter(k => def.keywords.has(k) || (k === 'level up' && def.levelUp));
-  if (ks.length && !VERIFIED.has(name)) out.push('K7e keyword (' + ks.join(', ') + '): not yet verified by a kernel scenario');
+  // P39b: level up is a verified part (parts-verified.json, scripts/sim-part-keyword-p39b-test.js); a card whose wording is
+  // not read carries words:keyword:level up instead of a per-card list
+  void ks; void name;
   return out;
 }
 

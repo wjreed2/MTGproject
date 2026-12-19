@@ -1,0 +1,424 @@
+{
+ "part": "gain_control",
+ "rows": [
+  {
+   "card": "Commandeer",
+   "variation": "gain control of target spell: a permanent spell enters under the new controller, its card goes home when it leaves",
+   "text": "Gain control of target noncreature spell. You may choose new targets for it.",
+   "seats": 3,
+   "steps": [
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "castable": {
+      "me:Commandeer": false
+     }
+    },
+    {
+     "stack": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Commandeer#2",
+     "aimStack": "op:Sol Ring"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:Sol Ring": 1,
+      "op:Sol Ring": 0,
+      "op2:Sol Ring": 0,
+      "op:Hill Giant": 1,
+      "me:Hill Giant": 0
+     }
+    },
+    {
+     "leave": "me:Sol Ring"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:graveyard": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Aethersnatch",
+   "variation": "gain control of target spell: new targets chosen by the new controller (WHO: the player the stolen spell now targets)",
+   "text": "Gain control of target spell. You may choose new targets for it.",
+   "seats": 3,
+   "steps": [
+    {
+     "stack": "op:Mind Rot",
+     "aim": "player:me"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Forest",
+       "Forest",
+       "Forest"
+      ],
+      "op": [
+       "Plains",
+       "Plains",
+       "Plains"
+      ],
+      "op2": [
+       "Swamp",
+       "Swamp",
+       "Swamp"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "me:Aethersnatch",
+     "aimStack": "op:Mind Rot",
+     "aim": "player:op2",
+     "newTargets": true
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op2:hand": "-2",
+      "me:hand": "0",
+      "op:hand": "0"
+     }
+    },
+    {
+     "where": {
+      "op:Mind Rot": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:graveyard": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Aethersnatch",
+   "variation": "gain control of target spell: the person's seat is asked which spell and whether to choose new targets (WHO: the new target player)",
+   "text": "Gain control of target spell. You may choose new targets for it.",
+   "seats": 3,
+   "human": "me",
+   "answers": {
+    "new_targets": true,
+    "target_player": "op2"
+   },
+   "steps": [
+    {
+     "stack": "op:Mind Rot",
+     "aim": "player:me"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Forest",
+       "Forest",
+       "Forest"
+      ],
+      "op": [
+       "Plains",
+       "Plains",
+       "Plains"
+      ],
+      "op2": [
+       "Swamp",
+       "Swamp",
+       "Swamp"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "me:Aethersnatch",
+     "aimStack": "op:Mind Rot"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "asked": {
+      "target_player": true,
+      "new_targets": true
+     }
+    },
+    {
+     "count": {
+      "op2:hand": "-2",
+      "me:hand": "0",
+      "op:hand": "0"
+     }
+    },
+    {
+     "where": {
+      "op:Mind Rot": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Aethersnatch",
+   "variation": "gain control of target spell: its targets kept (WHO: the stealer was the target and still is)",
+   "text": "Gain control of target spell. You may choose new targets for it.",
+   "seats": 3,
+   "steps": [
+    {
+     "stack": "op:Mind Rot",
+     "aim": "player:me"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Forest",
+       "Forest",
+       "Forest"
+      ],
+      "op": [
+       "Plains",
+       "Plains",
+       "Plains"
+      ],
+      "op2": [
+       "Swamp",
+       "Swamp",
+       "Swamp"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "me:Aethersnatch",
+     "aimStack": "op:Mind Rot",
+     "newTargets": false
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:hand": "-2",
+      "op2:hand": "0",
+      "op:hand": "0"
+     }
+    },
+    {
+     "where": {
+      "op:Mind Rot": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Aethersnatch",
+   "variation": "gain control of target spell: a creature-targeting spell retargeted (WHO: the creature of the third seat dies, not the stealer's)",
+   "text": "Gain control of target spell. You may choose new targets for it.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "stack": "op:Murder",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Aethersnatch",
+     "aimStack": "op:Murder",
+     "aim": "op2:Hill Giant",
+     "newTargets": true
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:Llanowar Elves": 1
+     }
+    },
+    {
+     "where": {
+      "op2:Hill Giant": "graveyard",
+      "op:Murder": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Invert Polarity",
+   "variation": "gain control of that spell on a won flip, counter it on a lost one",
+   "text": "Choose target spell, then flip a coin. If you win the flip, gain control of that spell and you may choose new targets for it. If you lose the flip, counter that spell.",
+   "seats": 3,
+   "steps": [
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Forest",
+       "Forest",
+       "Forest"
+      ],
+      "op": [
+       "Plains",
+       "Plains",
+       "Plains"
+      ],
+      "op2": [
+       "Swamp",
+       "Swamp",
+       "Swamp"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "rng": {
+      "me": 0.1
+     }
+    },
+    {
+     "cast": "me:Invert Polarity",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:hand": "2",
+      "op:hand": "0",
+      "op2:hand": "0"
+     }
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Invert Polarity",
+   "variation": "gain control of that spell on a won flip, counter it on a lost one",
+   "text": "Choose target spell, then flip a coin. If you win the flip, gain control of that spell and you may choose new targets for it. If you lose the flip, counter that spell.",
+   "seats": 3,
+   "steps": [
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Forest",
+       "Forest",
+       "Forest"
+      ],
+      "op": [
+       "Plains",
+       "Plains",
+       "Plains"
+      ],
+      "op2": [
+       "Swamp",
+       "Swamp",
+       "Swamp"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "rng": {
+      "me": 0.9
+     }
+    },
+    {
+     "cast": "me:Invert Polarity",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:hand": "0",
+      "op:hand": "0",
+      "op2:hand": "0"
+     }
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  }
+ ]
+}

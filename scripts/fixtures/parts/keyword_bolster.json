@@ -1,0 +1,484 @@
+{
+"part": "keyword:bolster (701.39)",
+"ops": [],
+"cards": "fixtures/parts/k3-cards.json",
+"note": "read/keyword.js actions() writes the bolster shape onto its put_counter (N counters on a creature with the least toughness among creatures you control, chosen, not targeted; filter.js); SPECIAL.bolster vouches for it.",
+"rows": [
+{
+"card": "Elite Scaleguard",
+"variation": "bolster 2 on ETB: the least-toughness creature (701.39a); the data's 'least toughness' alone was unread before K3",
+"steps": [
+{
+"put": "me:Hill Giant"
+},
+{
+"put": "me:Memnite"
+},
+{
+"cast": "me:Elite Scaleguard"
+},
+{
+"counters": {
+"me:Memnite": {
+"+1/+1": 2
+},
+"me:Hill Giant": {
+"+1/+1": 0
+},
+"me:Elite Scaleguard": {
+"+1/+1": 0
+}
+}
+}
+]
+},
+{
+"card": "Dromoka's Gift",
+"variation": "bolster 4 (a spell): Memnite (1/1), not Hill Giant",
+"steps": [
+{
+"put": "me:Hill Giant"
+},
+{
+"put": "me:Memnite"
+},
+{
+"cast": "me:Dromoka's Gift"
+},
+{
+"counters": {
+"me:Memnite": {
+"+1/+1": 4
+},
+"me:Hill Giant": {
+"+1/+1": 0
+}
+}
+}
+]
+},
+{
+"card": "Aven Tactician",
+"variation": "bolster 1 (the data has no filter text): Memnite",
+"steps": [
+{
+"put": "me:Hill Giant"
+},
+{
+"put": "me:Memnite"
+},
+{
+"cast": "me:Aven Tactician"
+},
+{
+"counters": {
+"me:Memnite": {
+"+1/+1": 1
+},
+"me:Aven Tactician": {
+"+1/+1": 0
+}
+}
+}
+]
+},
+{
+"card": "Sandsteppe Mastodon",
+"variation": "the entering creature itself when it is the least (5/5 vs a 6/... none): only creature",
+"steps": [
+{
+"cast": "me:Sandsteppe Mastodon"
+},
+{
+"counters": {
+"me:Sandsteppe Mastodon": {
+"+1/+1": 5
+}
+}
+}
+]
+},
+{
+"card": "Cached Defenses",
+"variation": "person's seat: a tie (two 1-toughness creatures): the person chooses (701.39a)",
+"human": "me",
+"answers": {
+"targets": [
+"Llanowar Elves"
+]
+},
+"steps": [
+{
+"put": "me:Memnite"
+},
+{
+"put": "me:Llanowar Elves"
+},
+{
+"put": "me:Hill Giant"
+},
+{
+"cast": "me:Cached Defenses"
+},
+{
+"askedAny": true
+},
+{
+"counters": {
+"me:Llanowar Elves": {
+"+1/+1": 3
+},
+"me:Memnite": {
+"+1/+1": 0
+}
+}
+}
+]
+},
+{
+"card": "Honor's Reward",
+"variation": "who: only its controller's creatures (3 seats; an opponent's 1/1 is not chosen)",
+"seats": 3,
+"steps": [
+{
+"put": "me:Hill Giant"
+},
+{
+"put": "op:Memnite"
+},
+{
+"put": "op2:Llanowar Elves"
+},
+{
+"cast": "me:Honor's Reward"
+},
+{
+"counters": {
+"me:Hill Giant": {
+"+1/+1": 2
+},
+"op:Memnite": {
+"+1/+1": 0
+},
+"op2:Llanowar Elves": {
+"+1/+1": 0
+}
+}
+}
+]
+},
+{
+"card": "Scale Blessing",
+"variation": "'Bolster 1, then put a +1/+1 counter on each creature with one': the bolster put found among two",
+"steps": [
+{
+"put": "me:Hill Giant"
+},
+{
+"put": "me:Memnite"
+},
+{
+"cast": "me:Scale Blessing"
+},
+{
+"counters": {
+"me:Memnite": {
+"+1/+1": 2
+},
+"me:Hill Giant": {
+"+1/+1": 0
+}
+}
+}
+]
+},
+{
+"card": "Anafenza, Kin-Tree Spirit",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Anafenza, Kin-Tree Spirit:bolster:read",
+"no words part": "part:Anafenza, Kin-Tree Spirit:bolster:not"
+}
+}
+]
+},
+{
+"card": "Elite Scaleguard",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Elite Scaleguard:bolster:read",
+"no words part": "part:Elite Scaleguard:bolster:not"
+}
+}
+]
+},
+{
+"card": "Optimus Prime, Hero // Optimus Prime, Autobot Leader",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Optimus Prime, Hero // Optimus Prime, Autobot Leader:bolster:read",
+"no words part": "part:Optimus Prime, Hero // Optimus Prime, Autobot Leader:bolster:not"
+}
+}
+]
+},
+{
+"card": "Dromoka, the Eternal",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Dromoka, the Eternal:bolster:read",
+"no words part": "part:Dromoka, the Eternal:bolster:not"
+}
+}
+]
+},
+{
+"card": "Map the Wastes",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Map the Wastes:bolster:read",
+"no words part": "part:Map the Wastes:bolster:not"
+}
+}
+]
+},
+{
+"card": "Gleam of Authority",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Gleam of Authority:bolster:read",
+"no words part": "part:Gleam of Authority:bolster:not"
+}
+}
+]
+},
+{
+"card": "Dragonscale General",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Dragonscale General:bolster:read",
+"no words part": "part:Dragonscale General:bolster:not"
+}
+}
+]
+},
+{
+"card": "Sandsteppe War Riders",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Sandsteppe War Riders:bolster:read",
+"no words part": "part:Sandsteppe War Riders:bolster:not"
+}
+}
+]
+},
+{
+"card": "Abzan Advantage",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Abzan Advantage:bolster:read",
+"no words part": "part:Abzan Advantage:bolster:not"
+}
+}
+]
+},
+{
+"card": "Sandsteppe Mastodon",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Sandsteppe Mastodon:bolster:read",
+"no words part": "part:Sandsteppe Mastodon:bolster:not"
+}
+}
+]
+},
+{
+"card": "Scale Blessing",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Scale Blessing:bolster:read",
+"no words part": "part:Scale Blessing:bolster:not"
+}
+}
+]
+},
+{
+"card": "Abzan Skycaptain",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Abzan Skycaptain:bolster:read",
+"no words part": "part:Abzan Skycaptain:bolster:not"
+}
+}
+]
+},
+{
+"card": "Sunbringer's Touch",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Sunbringer's Touch:bolster:read",
+"no words part": "part:Sunbringer's Touch:bolster:not"
+}
+}
+]
+},
+{
+"card": "Dromoka Captain",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Dromoka Captain:bolster:read",
+"no words part": "part:Dromoka Captain:bolster:not"
+}
+}
+]
+},
+{
+"card": "Honor's Reward",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Honor's Reward:bolster:read",
+"no words part": "part:Honor's Reward:bolster:not"
+}
+}
+]
+},
+{
+"card": "Echoes of the Kin Tree",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Echoes of the Kin Tree:bolster:read",
+"no words part": "part:Echoes of the Kin Tree:bolster:not"
+}
+}
+]
+},
+{
+"card": "Dromoka's Gift",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Dromoka's Gift:bolster:read",
+"no words part": "part:Dromoka's Gift:bolster:not"
+}
+}
+]
+},
+{
+"card": "Enduring Victory",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Enduring Victory:bolster:read",
+"no words part": "part:Enduring Victory:bolster:not"
+}
+}
+]
+},
+{
+"card": "Aven Tactician",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Aven Tactician:bolster:read",
+"no words part": "part:Aven Tactician:bolster:not"
+}
+}
+]
+},
+{
+"card": "Cached Defenses",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Cached Defenses:bolster:read",
+"no words part": "part:Cached Defenses:bolster:not"
+}
+}
+]
+},
+{
+"card": "Sandsteppe Scavenger",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Sandsteppe Scavenger:bolster:read",
+"no words part": "part:Sandsteppe Scavenger:bolster:not"
+}
+}
+]
+},
+{
+"card": "Sandcrafter Mage",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Sandcrafter Mage:bolster:read",
+"no words part": "part:Sandcrafter Mage:bolster:not"
+}
+}
+]
+},
+{
+"card": "Pinion Feast",
+"variation": "printed 'bolster' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Pinion Feast:bolster:read",
+"no words part": "part:Pinion Feast:bolster:not"
+}
+}
+]
+},
+{
+"card": "Unsanctioned Ancient Juggler",
+"variation": "tail: unread wording",
+"steps": [
+{
+"expect": {
+"unread": "kw:Unsanctioned Ancient Juggler:bolster:unread",
+"words part": "part:Unsanctioned Ancient Juggler:bolster:has"
+}
+}
+]
+}
+]
+}

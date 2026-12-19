@@ -1570,3 +1570,183 @@ owner asked to leave it out; its findings are not used), with Vren, Tergrid, Mar
 ### Measured
 
 - Kernel checks 590 → 609. `npm test`, smoke and integration tests pass.
+
+## Fifteenth round — cards the AI never casts, and a Thranduil judge round (2026-12-16)
+
+The playtest dashboard counts, per owner deck, how often a card is cast once it is in hand. Cards cast in under ~10% of
+the games that drew them were traced: every main phase they sat in hand (could the mana pay, the pilot's priority), every
+response window, and how each left the hand. Most were the pilot's valuation, not the rules. Each fix has an
+`expert-<key>` switch and was measured in 400 games against random threes of the eleven house decks the playtest
+server seats (seeds 1–4, 25 pods each, seat 0 switched, the same pods both arms; one standard error is about 1.5 points
+at 10%, 2.1 at 25%, 2.5 at 50%).
+
+| key | what was wrong | deck | wins, off → on |
+|---|---|---|---|
+| `gytutor` | Buried Alive / Entomb priority 78, under every 4-drop creature (84–85): held for turns while the plan waited on the pieces they fetch | Thranduil | 39 → 41 |
+| `spareprot` | protection instants were cast only against targeted removal; the rest sat in hand and went to hand size. Now, at the end of the turn before ours, a spare one whose effect lasts (+1/+1 counter, Role token, life) goes on our best creature; one is kept unless the hand is full | Helga | 92 → 96 |
+| `edictmax` | "sacrifices … with the greatest mana value among …" read the choice as a filter: it matched nothing, so the edict was worth 0 (Flare of Malice never cast) | Vren | |
+| `shrink` | "Target creature gets -5/-5" read as a combat trick of ours (Dismember held for combat, never cast) | Vren | |
+| `wrath1` | a one-sided sweeper was left out of the sweeper logic and nothing else picked it up (In Garruk's Wake never cast) | Vren | |
+| `undying` | "When this creature dies, return it" was no answer to removal (Undying Malice, Not Dead After All) | Vren | |
+| (four together) | | Vren | 200 → 204 |
+| `fetchcol` | a land searched for was the first that fit (all lands scored 75): Elven Passage fetched a third Swamp with green cards waiting | Thranduil | 40 → 41 |
+
+All are inside noise on these decks, and none loses; they are kept as correct play. The engine resolved every one of
+these cards right (Flare of Malice takes the greatest mana value; Dismember kills the creature it is aimed at).
+
+Measured and dropped (no effect): casting a combo piece held in hand with spare mana once no discard outlet is left
+(38 → 38), and a priority bonus for legendary Elves while Thranduil is out (his loot trigger digs; 39 → 39).
+
+### Thranduil judge round (18 games read inline, seeds 5 and 9)
+
+- Won games went off as planned (round 9, the four pieces binned by Entomb, Buried Alive and the loot trigger).
+- Misplays: Buried Alive held behind creatures (game 1: three turns; game 2: never cast, Thranduil held "until the
+  pieces are in" with the card that bins them in hand) → `gytutor`; Elven Passage fetching the wrong colour → `fetchcol`.
+- Not misplays: Lathril, Immaculate Magistrate and Imperious Perfect "stuck in hand" are held on purpose (wanted in
+  the graveyard); Intruder Alarm waits for the go-off turn.
+- What limits the deck is speed, not play: in 200 traced losses Thranduil is out at round 8.3 with three or four
+  pieces still in the library; the combo plan still beats fair play (41 vs 35 wins without it).
+
+### Not fixed
+
+- Helga's Shore Up / Biosynthic Burst untapping Helga for a second tap of her X mana.
+- Zero Point Ballad (an X sweeper) and Blasphemous Edict (each player sacrifices thirteen): left to the sweeper rule.
+- Sephiroth's Exsanguinate and Hero's Downfall: cast late by choice (creatures first, a larger X).
+
+Tests: `scripts/sim-pilot-strategy-test.js` (fixtures in `scripts/fixtures/parts/pilot-strategy-cards.json`), each rule
+on and switched off.
+
+### The loops' other wins (16 Dec, later)
+
+The combo planner knew two Thranduil routes, both ending in Lathril's "each opponent loses 10". The list has more, now
+plans of their own (engine2/sim/combo.js `detectExtras`, considered only next to a deck's own host plan, so no deck that
+had no plan changes):
+
+| key | what it plays | when |
+|---|---|---|
+| `flourish` | the host loop with its tokens from Flourishing Defenses on the battlefield (each counter-paid untap makes one), no Imperious Perfect | as the main plan |
+| `engine` | Devoted Druid + Immaculate Magistrate with no kill piece: unbounded untaps, so the finishers below, then the attack | once a turn, precombat |
+| `alarmwide` | the Intruder Alarm loop with no kill piece, the same finishers | only when they make the attack lethal (the Alarm keeps our creatures tapped after) |
+| `spread` | lethal attackers go to opponents not yet covered (fewest blockers first), not all at the lowest life | any combo deck's attack |
+
+Finishers (`finishLoop`, `pumpAttackers`): tokens into an "each opponent blights" trigger (High Perfect Morcant) until
+no opposing creature is left; tokens into a sacrifice-draw (Vampiric Rites) to dig, with black from an any-colour Elf;
+the loop's mana floated for what the dig finds (Game#manaUnits, so a tutor for Lathril can follow and the kill plan go
+off the same turn); at the declaration of attackers every creature able to attack made lethal (+1/+1 counters, a target
+pump again and again, or a team pump with unbounded mana), the host untapped by its own loop first.
+
+Thranduil (Will's prod list, unmodified), 400 games each arm, same pods: all four off 41 wins → on 49; a new loop ran in
+54 games, 27 of them won. Tests: scripts/sim-pilot-strategy-test.js (45 checks, each rule on and off).
+
+`trample` (Will: "when attacking is the plan Chronicle of Victory helps"): a permanent that gives our creatures trample
+(Chronicle of Victory, chosen Elf) is cast ahead of bodies (91) when a loop that ends in an attack is a piece away; with
+it a pumped attacker is lethal through chump blockers — pumpAttackers sizes a trampler past life plus every blocker's
+toughness, wideLethal counts one trampler per opponent whatever they block with, and `spread` treats such a player as
+covered. 400 games each arm on the unmodified list: identical (49 / 49) — in 200 traced games Chronicle (one copy, six
+mana) was never on the battlefield when a loop attacked (0 of 28). The tests (scripts/sim-pilot-strategy-test.js) show
+the line itself.
+
+## Sixteenth round — five more house decks that play differently (2026-12-17)
+
+Five EDHREC-average lists whose plans the 88 house decks do not cover, added to the house pool
+(`engine2/fixtures/decks`, `judged-decks.json`), each with every card VERIFIED in the catalogue (the tracker's count at
+439f949b) and passing the whole playtest deck check (static, per-card pass, sweep, works-elsewhere waiver) against the
+house pool as it is with them in it.
+
+| deck | plan | win rate (60 pods × 4, par 25%) | judge (rounds 1 → 2) |
+|---|---|---|---|
+| `edhrec-ygra-food` (Ygra, Eater of All) | other creatures are Food: sacrifice, counters | 23% → 21% | 7.4 → 7.3 |
+| `edhrec-chatterfang-squirrels` (Chatterfang, Squirrel General) | Squirrel tokens, forage, sacrifice | 26% → 25% | 7.3 → 7.4 |
+| `edhrec-atla-eggs` (Atla Palani, Nest Tender) | eggs that die into creatures off the top | 19% → 18% | 8.0 → 7.0 |
+| `edhrec-glarb-toplibrary` (Glarb, Calamity's Augur) | lands and big spells off the top of the library | 13% → 13% | 7.3 → 7.5 |
+| `edhrec-ghyrson-pingers` (Ghyrson Starn, Kelermorph) | 1-damage pingers, each doubled | 13% → **46%** (high) | 7.3 → 7.0 |
+
+"Before" is the start of the round, "after" this commit. Ghyrson's jump is the fix below (it had been shooting its own
+pingers); 46% is inside the pool's range (Lonis 4% to Light-Paws 85%) but over the 45% line the fourteenth round flagged: watch it.
+
+### Choosing them
+
+The EDHREC top commanders (year, month, week: 130), minus the 33 already in the pool: 97 average lists, scored against
+the catalogue's per-card state (the card lock's `--catalog` rule, dumped per card). 34 lists were VERIFIED in full. Every
+one was then put through the whole deck check: **only Ygra passed as fetched**. The rest stopped on one to six cards,
+nearly all "the deck check never saw this work". The same holds for the house pool itself: on the current engine only
+12 of the 91 lock-checked house decks have no problem card, so with the strict coverage gate on, the judged pool that
+actually seats is about a dozen decks (`playtest_deck_checks`, account 0). Adding decks that pass is worth more than it
+looked.
+
+Where a list stopped only on a coverage line, the card was played on the seat harness; when it played right, it was
+swapped for the commander's most-included card of the same type (EDHREC commander page, VERIFIED, not already in the
+list). Each fixture lists its swap under `changed`:
+
+- Atla Palani: Marauding Raptor → Hulking Raptor
+- Glarb: Thassa's Oracle → Loot, Exuberant Explorer
+- Ghyrson Starn: Smash to Dust → Fierce Guardianship, Spikefield Hazard → Consider, Urabrask // The Great Work → Young Pyromancer
+  (Scalding Viper → Firespitter Whelp at first; Viper went back in after the fixes below)
+- Chatterfang: Verdant Command → Tear Asunder
+- Ygra: Mirkwood Bats → Warren Soultrader (Ygra passed as fetched while the 27 trial lists were in the folder; with the
+  pool as it ships the sweep no longer reaches Mirkwood Bats' trigger)
+
+Not taken: Zaxara (X spells: Unbound Flourishing is the deck), Animar (Temur Sabertooth is the deck), Bello, Voja (Elves
+again), Gishath and The First Sliver (tribes already in the pool).
+
+### Played wrong although VERIFIED (fixed, rows in `scripts/sim-part-house5-test.js`)
+
+- **Ghyrson Starn, Kelermorph** dealt its 2 damage to the *source* of the 1 damage, so it shot its own Electrostatic
+  Field, Kessig Flamebreather and Chandra's Incinerator on every ping (seen in judge round 1's traces, not flagged by
+  the judge). "to that permanent or player" after a "deals damage to a permanent or player" trigger is now the one dealt
+  the damage (`read/damage.js` `it: 'dealt'`; effects.js takes `evt.to`, else `evt.victim`).
+- **Primordial Hydra**: "double the number of +1/+1 counters on this creature" was filed as the player's own counters
+  (Aetheric Amplifier's form) and doubled nothing (`read/put_counter.js`: not `players` when the words name the permanent).
+- **Neverwinter Hydra**: "roll X d6 … the total of those results" was unread; the Hydra entered as a 0/0 and died
+  (`filter.js`: rolled once through `rollDiceN`, X as paid, 0 when not cast).
+- **The Goose Mother**: "half X, rounded up" was a gap when it was not cast (reanimated, cheated in): X is 0 (107.3m), as
+  bare X already was (`filter.js`, both half-X paths).
+- **A once-each-turn trigger that moves its own source** (Pantlaza's discover into a sweeper) crashed the game
+  (`src.used` reset by the zone change, 400.7): the old object's state is marked.
+
+### Pilot misplays the judge found (fixed)
+
+- **Decking itself on purpose.** Ygra cast Season of Gathering for "draw cards equal to the greatest power" with Ygra at
+  132 power and lost on the spot; Glarb did the same with mandatory draws. `effects.estimate` scores a draw of more cards
+  than the library holds at −100 (704.5b), so no mode chooser or cast decision takes it.
+- **Eating its lands.** Ghyrson flashed back Lava Dart ("Sacrifice a Mountain") on two lands, three times in two rounds.
+  An alternative cost that sacrifices a land is not used under six lands.
+
+### Judge rounds
+
+`sim-judge.js --dir <the five + Chulane, Korvold, Talrand> --games 12 --cover --model sonnet`, seeds 1501 and 1502 (round
+2 on this commit's engine). Mean turn score 7.30 (435 turns) → 7.30 (424 turns); **no `engine_suspect`** either round. Every
+`other`, `wasted_activation` and `pointless_cast` note was read against the trace: the Ghyrson error above was found
+that way. Also checked and right: Manabarbs with Ghyrson (a land tapped costs 1 + 2: Manabarbs is a source its controller
+controls), Marauding Raptor, Thassa's Oracle, Spikefield Hazard, Smash to Dust, Nyxborn Hydra, Torment of Hailfire, Chimil,
+Glorious Sunrise, Unbound Flourishing, Sunbird's Invocation, Mirkwood Bats (each played on the seat harness).
+
+### Still open
+
+- Frantic Search discarding the creatures it then had mana to cast.
+
+### Fixed after the round (17 Dec, Will: "cards proven by tests shouldn't block decks … fix these")
+
+- **The deck check honours `card-lock-proven.json`** (`lib/playtest/proven.js`, shared with the card lock): a proven
+  card's "never saw this work" no longer blocks a deck (it shows as waived, "in a play test (<script>)"); any other kind
+  of record still blocks. The proven file is part of the deck check's engine revision, so a new proof re-checks decks.
+  Marauding Raptor, Thassa's Oracle, Temur Sabertooth, Mirkwood Bats and Spikefield Hazard are proven by the house5 rows.
+- **Temur Sabertooth**: the AI never used the ability (its effects estimate to 0); the "pays and declines" seen was a
+  forced activation on a table with no lands. An ability that returns your own permanent is now worth the best one it
+  would return (its enters-trigger, less half its mana value; nothing if you could not recast it): it returns Wall of
+  Omens and leaves a vanilla creature alone. Same scorer as the target pick (pilot.js rebuyWorth).
+- **Scalding Viper is back in the Ghyrson list** (Firespitter Whelp out). It is "Scalding Viper // Steam Clean", an
+  Adventure; the precheck's record ("Return target nonland permanent …") was Steam Clean's own, not a misattribution as
+  first reported here. The card pass cast Steam Clean at an opponent's Apex Altisaur, which the deck's own pingers and
+  the Altisaur's fights killed before it resolved, so it fizzled every time. The card pass now casts an other-face spell
+  that lost its target once more, at a noncreature permanent (card-pass.js, "other faces as spells").
+- **Skyclave Shade** (Will's Sephiroth list): "Landfall — … if this card is in your graveyard and it's your turn, you may
+  cast it from your graveyard this turn" was never seen. The card pass now puts a card with a graveyard landfall trigger
+  (cards.js rec.gy) into the graveyard and plays a land on its owner's turn. The prod Sephiroth list (17 Dec, with
+  Pitiless Plunderer, Midnight Reaper and Zulaport Cutthroat added) passes the whole deck check, every card verified;
+  the three new cards have play rows in the house5 test.
+- **Draw punishers**: a draw's worth counts the life an opponent's "whenever an opponent draws a card" trigger takes
+  (fixed damage or life loss to that player: Razorkin Needlehead, Sheoldred). A draw that would kill is never made; one
+  that leaves 5 life or less is not worth it. Activated draws, may-draws and draw spells all go through the estimate.
+- Testing note: a pool snapshot written after a deck was loaded carries the old readings (`e.rd` is kept on the IR);
+  re-snapshot after any reader change before sweeping or judging.

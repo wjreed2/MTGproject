@@ -1,0 +1,2505 @@
+{
+ "part": "optional",
+ "ops": [],
+ "rows": [
+  {
+   "card": "Eternal Witness",
+   "variation": "whole effect, person yes",
+   "text": "When this creature enters, you may return target card from your graveyard to your hand.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Eternal Witness",
+     "want": {
+      "who": "you",
+      "gates": "effect"
+     }
+    },
+    {
+     "graveyard": "me:Divination"
+    },
+    {
+     "put": "me:Eternal Witness"
+    },
+    {
+     "fire": "me:Eternal Witness"
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    },
+    {
+     "where": {
+      "me:Divination": "hand"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true
+   }
+  },
+  {
+   "card": "Solemn Simulacrum",
+   "variation": "whole effect, person yes",
+   "text": "When this creature enters, you may search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Solemn Simulacrum",
+     "want": {
+      "who": "you",
+      "gates": "effect"
+     }
+    },
+    {
+     "put": "me:Solemn Simulacrum"
+    },
+    {
+     "mark": "me:library"
+    },
+    {
+     "fire": "me:Solemn Simulacrum"
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    },
+    {
+     "count": {
+      "me:library": "-1"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true
+   }
+  },
+  {
+   "card": "Manglehorn",
+   "variation": "whole effect, person yes",
+   "text": "When this creature enters, you may destroy target artifact.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Manglehorn",
+     "want": {
+      "who": "you",
+      "gates": "effect"
+     }
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "me:Manglehorn"
+    },
+    {
+     "fire": "me:Manglehorn",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true
+   }
+  },
+  {
+   "card": "Eternal Witness",
+   "variation": "whole effect, person no",
+   "text": "When this creature enters, you may return target card from your graveyard to your hand.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Eternal Witness",
+     "want": {
+      "who": "you",
+      "gates": "effect"
+     }
+    },
+    {
+     "graveyard": "me:Divination"
+    },
+    {
+     "put": "me:Eternal Witness"
+    },
+    {
+     "fire": "me:Eternal Witness"
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    },
+    {
+     "where": {
+      "me:Divination": "graveyard"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": false
+   }
+  },
+  {
+   "card": "Solemn Simulacrum",
+   "variation": "whole effect, person no",
+   "text": "When this creature enters, you may search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Solemn Simulacrum",
+     "want": {
+      "who": "you",
+      "gates": "effect"
+     }
+    },
+    {
+     "put": "me:Solemn Simulacrum"
+    },
+    {
+     "mark": "me:library"
+    },
+    {
+     "fire": "me:Solemn Simulacrum"
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    },
+    {
+     "count": {
+      "me:library": "0"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": false
+   }
+  },
+  {
+   "card": "Manglehorn",
+   "variation": "whole effect, person no",
+   "text": "When this creature enters, you may destroy target artifact.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Manglehorn",
+     "want": {
+      "who": "you",
+      "gates": "effect"
+     }
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "me:Manglehorn"
+    },
+    {
+     "fire": "me:Manglehorn",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    },
+    {
+     "where": {
+      "op:Sol Ring": "battlefield"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": false
+   }
+  },
+  {
+   "card": "Eternal Witness",
+   "variation": "whole effect, AI takes it",
+   "text": "When this creature enters, you may return target card from your graveyard to your hand.",
+   "steps": [
+    {
+     "graveyard": "me:Divination"
+    },
+    {
+     "put": "me:Eternal Witness"
+    },
+    {
+     "fire": "me:Eternal Witness"
+    },
+    {
+     "where": {
+      "me:Divination": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Solemn Simulacrum",
+   "variation": "whole effect, AI takes it",
+   "text": "When this creature enters, you may search your library for a basic land card ...",
+   "steps": [
+    {
+     "put": "me:Solemn Simulacrum"
+    },
+    {
+     "mark": "me:library"
+    },
+    {
+     "fire": "me:Solemn Simulacrum"
+    },
+    {
+     "count": {
+      "me:library": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Manglehorn",
+   "variation": "whole effect, AI takes it (an opponent's artifact)",
+   "text": "When this creature enters, you may destroy target artifact.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "me:Manglehorn"
+    },
+    {
+     "fire": "me:Manglehorn",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Growth Spiral",
+   "variation": "one step of several, person yes",
+   "text": "Draw a card. You may put a land card from your hand onto the battlefield.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Growth Spiral",
+     "want": {
+      "who": "you",
+      "gates": "effect",
+      "verb": "put"
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Forest"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:library"
+     ]
+    },
+    {
+     "cast": "me:Growth Spiral"
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    },
+    {
+     "count": {
+      "me:library": "-2",
+      "me:Forest": 1
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true
+   }
+  },
+  {
+   "card": "Satyr Wayfinder",
+   "variation": "one step of several, person yes",
+   "text": "Reveal the top four cards. You may put a land card from among them into your hand. Put the rest into your graveyard.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Satyr Wayfinder",
+     "want": {
+      "who": "you",
+      "gates": "effect"
+     }
+    },
+    {
+     "put": "me:Satyr Wayfinder"
+    },
+    {
+     "top": [
+      "me:Forest",
+      "me:Divination",
+      "me:Lightning Bolt",
+      "me:Counterspell"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "fire": "me:Satyr Wayfinder"
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "me:graveyard": "+3"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true
+   }
+  },
+  {
+   "card": "Grisly Salvage",
+   "variation": "one step of several, person yes",
+   "text": "Reveal the top five cards of your library. You may put a creature or land card from among them into your hand. Put the rest into your graveyard.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Grisly Salvage",
+     "want": {
+      "who": "you",
+      "gates": "effect"
+     }
+    },
+    {
+     "top": [
+      "me:Forest",
+      "me:Divination",
+      "me:Lightning Bolt",
+      "me:Counterspell",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "handCards": {
+      "me": [
+       "Grisly Salvage"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Grisly Salvage"
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    },
+    {
+     "count": {
+      "me:hand": "0",
+      "me:graveyard": "+5"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true
+   }
+  },
+  {
+   "card": "Growth Spiral",
+   "variation": "one step of several, person no",
+   "text": "Draw a card. You may put a land card from your hand onto the battlefield.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Growth Spiral",
+     "want": {
+      "who": "you",
+      "gates": "effect",
+      "verb": "put"
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Forest"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:library"
+     ]
+    },
+    {
+     "cast": "me:Growth Spiral"
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    },
+    {
+     "count": {
+      "me:library": "-2",
+      "me:Forest": 0
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": false
+   }
+  },
+  {
+   "card": "Satyr Wayfinder",
+   "variation": "one step of several, person no",
+   "text": "Reveal the top four cards. You may put a land card from among them into your hand. Put the rest into your graveyard.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Satyr Wayfinder",
+     "want": {
+      "who": "you",
+      "gates": "effect"
+     }
+    },
+    {
+     "put": "me:Satyr Wayfinder"
+    },
+    {
+     "top": [
+      "me:Forest",
+      "me:Divination",
+      "me:Lightning Bolt",
+      "me:Counterspell"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "fire": "me:Satyr Wayfinder"
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    },
+    {
+     "count": {
+      "me:hand": "0",
+      "me:graveyard": "+4"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": false
+   }
+  },
+  {
+   "card": "Grisly Salvage",
+   "variation": "one step of several, person no",
+   "text": "Reveal the top five cards of your library. You may put a creature or land card from among them into your hand. Put the rest into your graveyard.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Grisly Salvage",
+     "want": {
+      "who": "you",
+      "gates": "effect"
+     }
+    },
+    {
+     "top": [
+      "me:Forest",
+      "me:Divination",
+      "me:Lightning Bolt",
+      "me:Counterspell",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "handCards": {
+      "me": [
+       "Grisly Salvage"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Grisly Salvage"
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    },
+    {
+     "count": {
+      "me:hand": "-1",
+      "me:graveyard": "+6"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": false
+   }
+  },
+  {
+   "card": "Dawn of Hope",
+   "variation": "cost in an effect: yes",
+   "text": "Whenever you gain life, you may pay {2}. If you do, draw a card.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Dawn of Hope",
+     "want": {
+      "who": "you",
+      "gates": "cost",
+      "ifDo": true
+     }
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Dawn of Hope"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "fire": "me:Dawn of Hope"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may_pay": true,
+    "may": true
+   }
+  },
+  {
+   "card": "Mishra's Self-Replicator",
+   "variation": "cost in an effect: yes",
+   "text": "Whenever you cast a historic spell, you may pay {1}. If you do, create a token that's a copy of this creature.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Mishra's Self-Replicator",
+     "want": {
+      "who": "you",
+      "gates": "cost",
+      "ifDo": true
+     }
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Mishra's Self-Replicator"
+    },
+    {
+     "fire": "me:Mishra's Self-Replicator"
+    },
+    {
+     "count": {
+      "me:Mishra's Self-Replicator": 2
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may_pay": true,
+    "may": true
+   }
+  },
+  {
+   "card": "Mirrorworks",
+   "variation": "cost in an effect: yes",
+   "text": "Whenever another nontoken artifact you control enters, you may pay {2}. If you do, create a token that's a copy of that artifact.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Mirrorworks",
+     "want": {
+      "who": "you",
+      "gates": "cost",
+      "ifDo": true
+     }
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Mirrorworks"
+    },
+    {
+     "put": "me:Mind Stone"
+    },
+    {
+     "count": {
+      "me:Mind Stone": 2
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may_pay": true,
+    "may": true
+   }
+  },
+  {
+   "card": "Dawn of Hope",
+   "variation": "cost in an effect: no",
+   "text": "Whenever you gain life, you may pay {2}. If you do, draw a card.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Dawn of Hope",
+     "want": {
+      "who": "you",
+      "gates": "cost",
+      "ifDo": true
+     }
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Dawn of Hope"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "fire": "me:Dawn of Hope"
+    },
+    {
+     "count": {
+      "me:hand": "0"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may_pay": false,
+    "may": false
+   }
+  },
+  {
+   "card": "Mishra's Self-Replicator",
+   "variation": "cost in an effect: no",
+   "text": "Whenever you cast a historic spell, you may pay {1}. If you do, create a token that's a copy of this creature.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Mishra's Self-Replicator",
+     "want": {
+      "who": "you",
+      "gates": "cost",
+      "ifDo": true
+     }
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Mishra's Self-Replicator"
+    },
+    {
+     "fire": "me:Mishra's Self-Replicator"
+    },
+    {
+     "count": {
+      "me:Mishra's Self-Replicator": 1
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may_pay": false,
+    "may": false
+   }
+  },
+  {
+   "card": "Mirrorworks",
+   "variation": "cost in an effect: no",
+   "text": "Whenever another nontoken artifact you control enters, you may pay {2}. If you do, create a token that's a copy of that artifact.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Mirrorworks",
+     "want": {
+      "who": "you",
+      "gates": "cost",
+      "ifDo": true
+     }
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Mirrorworks"
+    },
+    {
+     "put": "me:Mind Stone"
+    },
+    {
+     "count": {
+      "me:Mind Stone": 1
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may_pay": false,
+    "may": false
+   }
+  },
+  {
+   "card": "Dawn of Hope",
+   "variation": "cost in an effect: cannot",
+   "text": "Whenever you gain life, you may pay {2}. If you do, draw a card.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Dawn of Hope",
+     "want": {
+      "who": "you",
+      "gates": "cost",
+      "ifDo": true
+     }
+    },
+    {
+     "put": "me:Dawn of Hope"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "fire": "me:Dawn of Hope"
+    },
+    {
+     "count": {
+      "me:hand": "0"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may_pay": true,
+    "may": true
+   }
+  },
+  {
+   "card": "Mishra's Self-Replicator",
+   "variation": "cost in an effect: cannot",
+   "text": "Whenever you cast a historic spell, you may pay {1}. If you do, create a token that's a copy of this creature.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Mishra's Self-Replicator",
+     "want": {
+      "who": "you",
+      "gates": "cost",
+      "ifDo": true
+     }
+    },
+    {
+     "put": "me:Mishra's Self-Replicator"
+    },
+    {
+     "fire": "me:Mishra's Self-Replicator"
+    },
+    {
+     "count": {
+      "me:Mishra's Self-Replicator": 1
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may_pay": true,
+    "may": true
+   }
+  },
+  {
+   "card": "Mirrorworks",
+   "variation": "cost in an effect: cannot",
+   "text": "Whenever another nontoken artifact you control enters, you may pay {2}. If you do, create a token that's a copy of that artifact.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Mirrorworks",
+     "want": {
+      "who": "you",
+      "gates": "cost",
+      "ifDo": true
+     }
+    },
+    {
+     "put": "me:Mirrorworks"
+    },
+    {
+     "put": "me:Mind Stone"
+    },
+    {
+     "count": {
+      "me:Mind Stone": 1
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may_pay": true,
+    "may": true
+   }
+  },
+  {
+   "card": "Springbloom Druid",
+   "variation": "if you do: yes",
+   "text": "When this creature enters, you may sacrifice a land. If you do, search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Springbloom Druid",
+     "want": {
+      "who": "you",
+      "ifDo": true
+     }
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Springbloom Druid"
+    },
+    {
+     "mark": "me:library"
+    },
+    {
+     "fire": "me:Springbloom Druid"
+    },
+    {
+     "count": {
+      "me:library": "-2"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true,
+    "may_sacrifice": true
+   }
+  },
+  {
+   "card": "Vivien on the Hunt",
+   "variation": "if you do: yes",
+   "text": "+2: You may sacrifice a creature. If you do, search your library for a creature card with mana value equal to 1 plus the sacrificed creature's mana value, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Vivien on the Hunt",
+     "want": {
+      "who": "you",
+      "ifDo": true
+     }
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Vivien on the Hunt",
+     "counters": {
+      "loyalty": 3
+     }
+    },
+    {
+     "activate": "me:Vivien on the Hunt",
+     "loyalty": 0
+    },
+    {
+     "where": {
+      "me:Sakura-Tribe Elder": "battlefield"
+     }
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true,
+    "may_sacrifice": true
+   },
+   "decks": {
+    "me": [
+     "Sakura-Tribe Elder"
+    ]
+   }
+  },
+  {
+   "card": "Narset, Jeskai Waymaster",
+   "variation": "if you do: yes",
+   "text": "At the beginning of your end step, you may discard your hand. If you do, draw cards equal to the number of spells you've cast this turn.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Narset, Jeskai Waymaster",
+     "want": {
+      "who": "you",
+      "ifDo": true
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Divination",
+       "Counterspell"
+      ]
+     }
+    },
+    {
+     "put": "me:Narset, Jeskai Waymaster"
+    },
+    {
+     "fire": "me:Narset, Jeskai Waymaster"
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true,
+    "may_discard": true
+   }
+  },
+  {
+   "card": "Risen Reef",
+   "variation": "if you don't: yes",
+   "text": "Look at the top card. If it's a land card, you may put it onto the battlefield tapped. If you don't put the card onto the battlefield, put it into your hand.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Risen Reef",
+     "want": {
+      "who": "you",
+      "ifDont": true
+     }
+    },
+    {
+     "put": "me:Risen Reef"
+    },
+    {
+     "top": "me:Forest"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "fire": "me:Risen Reef"
+    },
+    {
+     "where": {
+      "me:Forest": "battlefield"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true
+   }
+  },
+  {
+   "card": "Springbloom Druid",
+   "variation": "if you do: no",
+   "text": "When this creature enters, you may sacrifice a land. If you do, search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Springbloom Druid",
+     "want": {
+      "who": "you",
+      "ifDo": true
+     }
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Springbloom Druid"
+    },
+    {
+     "mark": "me:library"
+    },
+    {
+     "fire": "me:Springbloom Druid"
+    },
+    {
+     "count": {
+      "me:library": "0"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": false,
+    "may_sacrifice": false
+   }
+  },
+  {
+   "card": "Vivien on the Hunt",
+   "variation": "if you do: no",
+   "text": "+2: You may sacrifice a creature. If you do, search your library for a creature card with mana value equal to 1 plus the sacrificed creature's mana value, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Vivien on the Hunt",
+     "want": {
+      "who": "you",
+      "ifDo": true
+     }
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Vivien on the Hunt",
+     "counters": {
+      "loyalty": 3
+     }
+    },
+    {
+     "activate": "me:Vivien on the Hunt",
+     "loyalty": 0
+    },
+    {
+     "where": {
+      "me:Sakura-Tribe Elder": "library"
+     }
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": false,
+    "may_sacrifice": false
+   },
+   "decks": {
+    "me": [
+     "Sakura-Tribe Elder"
+    ]
+   }
+  },
+  {
+   "card": "Narset, Jeskai Waymaster",
+   "variation": "if you do: no",
+   "text": "At the beginning of your end step, you may discard your hand. If you do, draw cards equal to the number of spells you've cast this turn.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Narset, Jeskai Waymaster",
+     "want": {
+      "who": "you",
+      "ifDo": true
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Divination",
+       "Counterspell"
+      ]
+     }
+    },
+    {
+     "put": "me:Narset, Jeskai Waymaster"
+    },
+    {
+     "fire": "me:Narset, Jeskai Waymaster"
+    },
+    {
+     "count": {
+      "me:hand": 2
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": false,
+    "may_discard": false
+   }
+  },
+  {
+   "card": "Risen Reef",
+   "variation": "if you don't: no",
+   "text": "Look at the top card. If it's a land card, you may put it onto the battlefield tapped. If you don't put the card onto the battlefield, put it into your hand.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Risen Reef",
+     "want": {
+      "who": "you",
+      "ifDont": true
+     }
+    },
+    {
+     "put": "me:Risen Reef"
+    },
+    {
+     "top": "me:Forest"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "fire": "me:Risen Reef"
+    },
+    {
+     "where": {
+      "me:Forest": "hand"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": false
+   }
+  },
+  {
+   "card": "Springbloom Druid",
+   "variation": "if you do: cannot",
+   "text": "When this creature enters, you may sacrifice a land. If you do, search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Springbloom Druid",
+     "want": {
+      "who": "you",
+      "ifDo": true
+     }
+    },
+    {
+     "put": "me:Springbloom Druid"
+    },
+    {
+     "mark": "me:library"
+    },
+    {
+     "fire": "me:Springbloom Druid"
+    },
+    {
+     "count": {
+      "me:library": "0"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true,
+    "may_sacrifice": true
+   }
+  },
+  {
+   "card": "Vivien on the Hunt",
+   "variation": "if you do: cannot",
+   "text": "+2: You may sacrifice a creature. If you do, search your library for a creature card with mana value equal to 1 plus the sacrificed creature's mana value, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Vivien on the Hunt",
+     "want": {
+      "who": "you",
+      "ifDo": true
+     }
+    },
+    {
+     "put": "me:Vivien on the Hunt",
+     "counters": {
+      "loyalty": 3
+     }
+    },
+    {
+     "activate": "me:Vivien on the Hunt",
+     "loyalty": 0
+    },
+    {
+     "where": {
+      "me:Sakura-Tribe Elder": "library"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true,
+    "may_sacrifice": true
+   },
+   "decks": {
+    "me": [
+     "Sakura-Tribe Elder"
+    ]
+   }
+  },
+  {
+   "card": "Narset, Jeskai Waymaster",
+   "variation": "if you do: cannot",
+   "text": "At the beginning of your end step, you may discard your hand. If you do, draw cards equal to the number of spells you've cast this turn.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Narset, Jeskai Waymaster",
+     "want": {
+      "who": "you",
+      "ifDo": true
+     }
+    },
+    {
+     "put": "me:Narset, Jeskai Waymaster"
+    },
+    {
+     "fire": "me:Narset, Jeskai Waymaster"
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true,
+    "may_discard": true
+   }
+  },
+  {
+   "card": "Risen Reef",
+   "variation": "if you don't: cannot",
+   "text": "Look at the top card. If it's a land card, you may put it onto the battlefield tapped. If you don't put the card onto the battlefield, put it into your hand.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Risen Reef",
+     "want": {
+      "who": "you",
+      "ifDont": true
+     }
+    },
+    {
+     "put": "me:Risen Reef"
+    },
+    {
+     "top": "me:Divination"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "fire": "me:Risen Reef"
+    },
+    {
+     "where": {
+      "me:Divination": "hand"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true
+   }
+  },
+  {
+   "card": "Touch the Spirit Realm",
+   "variation": "up to one target: the person chooses none",
+   "text": "When this enchantment enters, exile up to one target artifact or creature until this enchantment leaves the battlefield.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Touch the Spirit Realm",
+     "want": {
+      "gates": "targets",
+      "upTo": 1
+     }
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Touch the Spirit Realm"
+    },
+    {
+     "fire": "me:Touch the Spirit Realm"
+    },
+    {
+     "where": {
+      "op:Llanowar Elves": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": []
+   }
+  },
+  {
+   "card": "Touch the Spirit Realm",
+   "variation": "up to one target: the AI takes an opponent's",
+   "text": "(same)",
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Touch the Spirit Realm"
+    },
+    {
+     "fire": "me:Touch the Spirit Realm"
+    },
+    {
+     "where": {
+      "op:Llanowar Elves": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Touch the Spirit Realm",
+   "variation": "up to one target: nothing to aim at (zero)",
+   "text": "(same)",
+   "steps": [
+    {
+     "put": "me:Touch the Spirit Realm"
+    },
+    {
+     "fire": "me:Touch the Spirit Realm"
+    },
+    {
+     "skipped": false
+    },
+    {
+     "where": {
+      "me:Touch the Spirit Realm": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Terastodon",
+   "variation": "you may destroy up to three targets: the AI takes the opponent's",
+   "text": "When this creature enters, you may destroy up to three target noncreature permanents.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Terastodon",
+     "want": {
+      "who": "you",
+      "gates": "effect",
+      "upTo": 3
+     }
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op:Phyrexian Arena"
+    },
+    {
+     "put": "me:Terastodon"
+    },
+    {
+     "fire": "me:Terastodon",
+     "aims": [
+      "op:Sol Ring",
+      "op:Phyrexian Arena"
+     ]
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard",
+      "op:Phyrexian Arena": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Terastodon",
+   "variation": "up to three targets: zero targets",
+   "text": "(same)",
+   "steps": [
+    {
+     "put": "me:Terastodon"
+    },
+    {
+     "fire": "me:Terastodon",
+     "decline": true
+    },
+    {
+     "skipped": false
+    },
+    {
+     "where": {
+      "me:Terastodon": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Abstergo Entertainment",
+   "variation": "up to one target: an empty graveyard (zero)",
+   "text": "{3}, {T}, Exile Abstergo Entertainment: Return up to one target historic card from your graveyard to your hand, then exile all graveyards.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Abstergo Entertainment",
+     "want": {
+      "gates": "targets",
+      "upTo": 1
+     }
+    },
+    {
+     "put": "me:Abstergo Entertainment"
+    },
+    {
+     "graveyard": "op:Divination"
+    },
+    {
+     "activate": "me:Abstergo Entertainment",
+     "k": 0
+    },
+    {
+     "where": {
+      "op:Divination": "exile",
+      "me:Abstergo Entertainment": "exile"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Skyclave Apparition",
+   "variation": "up to one target: the AI takes an opponent's",
+   "text": "When this creature enters, exile up to one target nonland, nontoken permanent you don't control with mana value 4 or less.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Skyclave Apparition",
+     "want": {
+      "gates": "targets",
+      "upTo": 1
+     }
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "me:Skyclave Apparition"
+    },
+    {
+     "fire": "me:Skyclave Apparition"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Skyclave Apparition",
+   "variation": "up to one target: nothing legal (zero)",
+   "text": "(same)",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Skyclave Apparition"
+    },
+    {
+     "fire": "me:Skyclave Apparition"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Eerie Interlude",
+   "variation": "any number of targets: two of three",
+   "text": "Exile any number of target creatures you control. Return those cards at the beginning of the next end step.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Eerie Interlude",
+     "want": {
+      "gates": "targets",
+      "any": true
+     }
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Elvish Mystic"
+    },
+    {
+     "put": "me:Elvish Visionary"
+    },
+    {
+     "cast": "me:Eerie Interlude",
+     "aims": [
+      "me:Llanowar Elves",
+      "me:Elvish Mystic"
+     ]
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "exile",
+      "me:Elvish Mystic": "exile",
+      "me:Elvish Visionary": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Eerie Interlude",
+   "variation": "any number of targets: none",
+   "text": "(same)",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Eerie Interlude",
+     "decline": true
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Vivien on the Hunt",
+   "variation": "any number of cards: every creature milled",
+   "text": "+1: Mill five cards, then put any number of creature cards milled this way into your hand.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Vivien on the Hunt",
+     "want": {
+      "gates": "amount",
+      "any": true
+     }
+    },
+    {
+     "put": "me:Vivien on the Hunt",
+     "counters": {
+      "loyalty": 3
+     }
+    },
+    {
+     "top": [
+      "me:Llanowar Elves",
+      "me:Divination",
+      "me:Elvish Mystic",
+      "me:Counterspell",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "activate": "me:Vivien on the Hunt",
+     "loyalty": 1
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "hand",
+      "me:Elvish Mystic": "hand",
+      "me:Divination": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Singularity Rupture",
+   "variation": "any number of target players: the opponents only",
+   "text": "Destroy all creatures, then any number of target players each mill half their library, rounded down.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Singularity Rupture",
+     "want": {
+      "gates": "targets",
+      "any": true
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Singularity Rupture"
+      ]
+     }
+    },
+    {
+     "library": {
+      "me": 20,
+      "op": 20
+     }
+    },
+    {
+     "cast": "me:Singularity Rupture",
+     "aims": []
+    },
+    {
+     "count": {
+      "op:library": 10,
+      "me:library": 20
+     }
+    }
+   ],
+   "seats": 2
+  },
+  {
+   "card": "Tempt with Discovery",
+   "variation": "each opponent may: the opponent's seat (person) yes",
+   "text": "Search your library for a land card and put it onto the battlefield. Each opponent may search their library for a land card ... For each opponent who searches a library this way, search your library for a land card ...",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Tempt with Discovery",
+     "want": {
+      "who": "each_opp",
+      "gates": "effect"
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Tempt with Discovery"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:library",
+      "me:library"
+     ]
+    },
+    {
+     "cast": "me:Tempt with Discovery"
+    },
+    {
+     "count": {
+      "op:library": "-1",
+      "me:library": "-2"
+     }
+    },
+    {
+     "askedAny": true
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "may": true,
+    "may_search": true,
+    "tempt": true
+   }
+  },
+  {
+   "card": "Volatile Fault",
+   "variation": "that player may search: the opponent's seat (person) yes",
+   "text": "{1}, {T}, Sacrifice this land: Destroy target nonbasic land an opponent controls. That player may search their library for a basic land card, put it onto the battlefield, then shuffle. You create a Treasure token.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Volatile Fault",
+     "want": {
+      "who": "that",
+      "gates": "effect"
+     }
+    },
+    {
+     "put": "op:Volatile Fault"
+    },
+    {
+     "put": "me:Volatile Fault"
+    },
+    {
+     "mark": "op:library"
+    },
+    {
+     "activate": "me:Volatile Fault",
+     "k": 0,
+     "aim": "op:Volatile Fault"
+    },
+    {
+     "where": {
+      "op:Volatile Fault": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:library": "-1",
+      "me:Treasure Token": 1
+     }
+    },
+    {
+     "askedAny": true
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "may": true,
+    "may_search": true
+   }
+  },
+  {
+   "card": "Tempt with Vengeance",
+   "variation": "each opponent may create: the opponent's seat (person) yes",
+   "text": "Create X 1/1 red Elemental tokens with haste. Each opponent may create X ... For each opponent who does, create X ...",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Tempt with Vengeance",
+     "want": {
+      "who": "each_opp",
+      "gates": "effect"
+     }
+    },
+    {
+     "cast": "me:Tempt with Vengeance",
+     "x": 2
+    },
+    {
+     "count": {
+      "op:Elemental Token": 2,
+      "me:Elemental Token": 4
+     }
+    },
+    {
+     "askedAny": true
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "may": true,
+    "tempt": true
+   }
+  },
+  {
+   "card": "Tempt with Discovery",
+   "variation": "each opponent may: the opponent's seat (person) no",
+   "text": "Search your library for a land card and put it onto the battlefield. Each opponent may search their library for a land card ... For each opponent who searches a library this way, search your library for a land card ...",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Tempt with Discovery",
+     "want": {
+      "who": "each_opp",
+      "gates": "effect"
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Tempt with Discovery"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:library",
+      "me:library"
+     ]
+    },
+    {
+     "cast": "me:Tempt with Discovery"
+    },
+    {
+     "count": {
+      "op:library": "0",
+      "me:library": "-1"
+     }
+    },
+    {
+     "askedAny": true
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "may": false,
+    "may_search": false,
+    "tempt": false
+   }
+  },
+  {
+   "card": "Volatile Fault",
+   "variation": "that player may search: the opponent's seat (person) no",
+   "text": "{1}, {T}, Sacrifice this land: Destroy target nonbasic land an opponent controls. That player may search their library for a basic land card, put it onto the battlefield, then shuffle. You create a Treasure token.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Volatile Fault",
+     "want": {
+      "who": "that",
+      "gates": "effect"
+     }
+    },
+    {
+     "put": "op:Volatile Fault"
+    },
+    {
+     "put": "me:Volatile Fault"
+    },
+    {
+     "mark": "op:library"
+    },
+    {
+     "activate": "me:Volatile Fault",
+     "k": 0,
+     "aim": "op:Volatile Fault"
+    },
+    {
+     "where": {
+      "op:Volatile Fault": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:library": "0",
+      "me:Treasure Token": 1
+     }
+    },
+    {
+     "askedAny": true
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "may": false,
+    "may_search": false
+   }
+  },
+  {
+   "card": "Tempt with Vengeance",
+   "variation": "each opponent may create: the opponent's seat (person) no",
+   "text": "Create X 1/1 red Elemental tokens with haste. Each opponent may create X ... For each opponent who does, create X ...",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Tempt with Vengeance",
+     "want": {
+      "who": "each_opp",
+      "gates": "effect"
+     }
+    },
+    {
+     "cast": "me:Tempt with Vengeance",
+     "x": 2
+    },
+    {
+     "count": {
+      "op:Elemental Token": 0,
+      "me:Elemental Token": 2
+     }
+    },
+    {
+     "askedAny": true
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "may": false,
+    "tempt": false
+   }
+  },
+  {
+   "card": "Eternal Witness",
+   "variation": "asked on resolution (608.2d), not when it triggers",
+   "text": "When this creature enters, you may ...",
+   "steps": [
+    {
+     "graveyard": "me:Divination"
+    },
+    {
+     "run": "holdFire",
+     "card": "me:Eternal Witness",
+     "aim": null,
+     "hold": true
+    },
+    {
+     "expect": {
+      "the trigger waits on the stack": "stack"
+     },
+     "n": 1
+    },
+    {
+     "asked": {
+      "may": false
+     }
+    },
+    {
+     "resolve": true
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true
+   }
+  },
+  {
+   "card": "Solemn Simulacrum",
+   "variation": "asked on resolution (608.2d), not when it triggers",
+   "text": "When this creature enters, you may ...",
+   "steps": [
+    {
+     "run": "holdFire",
+     "card": "me:Solemn Simulacrum",
+     "aim": null,
+     "hold": true
+    },
+    {
+     "expect": {
+      "the trigger waits on the stack": "stack"
+     },
+     "n": 1
+    },
+    {
+     "asked": {
+      "may": false
+     }
+    },
+    {
+     "resolve": true
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true
+   }
+  },
+  {
+   "card": "Manglehorn",
+   "variation": "asked on resolution (608.2d), not when it triggers",
+   "text": "When this creature enters, you may ...",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "run": "holdFire",
+     "card": "me:Manglehorn",
+     "aim": "op:Sol Ring",
+     "hold": true
+    },
+    {
+     "expect": {
+      "the trigger waits on the stack": "stack"
+     },
+     "n": 1
+    },
+    {
+     "asked": {
+      "may": false
+     }
+    },
+    {
+     "resolve": true
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": true
+   }
+  },
+  {
+   "card": "Torrential Gearhulk",
+   "variation": "may cast: the person casts an instant from the graveyard free, then it is exiled",
+   "text": "When this creature enters, you may cast target instant card from your graveyard without paying its mana cost. If that spell would be put into your graveyard, exile it instead.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Torrential Gearhulk",
+     "want": {
+      "gates": "cast"
+     }
+    },
+    {
+     "graveyard": "me:Brainstorm"
+    },
+    {
+     "put": "me:Torrential Gearhulk"
+    },
+    {
+     "fire": "me:Torrential Gearhulk",
+     "aim": "me:Brainstorm"
+    },
+    {
+     "where": {
+      "me:Brainstorm": "exile"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may_cast": true,
+    "may": true
+   }
+  },
+  {
+   "card": "Torrential Gearhulk",
+   "variation": "may cast: a sorcery is not a legal target",
+   "text": "(same)",
+   "steps": [
+    {
+     "graveyard": "me:Divination"
+    },
+    {
+     "put": "me:Torrential Gearhulk"
+    },
+    {
+     "fire": "me:Torrential Gearhulk"
+    },
+    {
+     "where": {
+      "me:Divination": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dreadhorde Arcanist",
+   "variation": "may cast: mana value no greater than its power",
+   "text": "Whenever this creature attacks, you may cast target instant or sorcery card with mana value less than or equal to this creature's power from your graveyard without paying its mana cost. If that spell would be put into your graveyard, exile it instead.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Dreadhorde Arcanist",
+     "want": {
+      "gates": "cast"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Brainstorm"
+     ]
+    },
+    {
+     "put": "me:Dreadhorde Arcanist"
+    },
+    {
+     "fire": "me:Dreadhorde Arcanist",
+     "aim": "me:Brainstorm"
+    },
+    {
+     "where": {
+      "me:Brainstorm": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dreadhorde Arcanist",
+   "variation": "may cast: a costlier card is not cast",
+   "text": "(same)",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Divination"
+     ]
+    },
+    {
+     "put": "me:Dreadhorde Arcanist"
+    },
+    {
+     "fire": "me:Dreadhorde Arcanist"
+    },
+    {
+     "where": {
+      "me:Divination": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rishkar's Expertise",
+   "variation": "may cast: the person declines",
+   "text": "Draw cards equal to the greatest power among creatures you control. You may cast a spell with mana value 5 or less from your hand without paying its mana cost.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Rishkar's Expertise",
+     "want": {
+      "gates": "cast"
+     }
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Divination"
+      ]
+     }
+    },
+    {
+     "cast": "me:Rishkar's Expertise"
+    },
+    {
+     "asked": {
+      "may": false
+     }
+    },
+    {
+     "where": {
+      "me:Divination": "hand"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may_cast": false,
+    "may": false
+   }
+  },
+  {
+   "card": "Rishkar's Expertise",
+   "variation": "may cast: the AI casts a legal one",
+   "text": "(same)",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Divination"
+      ]
+     }
+    },
+    {
+     "cast": "me:Rishkar's Expertise"
+    },
+    {
+     "where": {
+      "me:Divination": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Manglehorn",
+   "variation": "AI declines: its only artifact target is its own",
+   "text": "When this creature enters, you may destroy target artifact.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Manglehorn"
+    },
+    {
+     "fire": "me:Manglehorn"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Overseer of the Damned",
+   "variation": "AI declines: only its own creatures",
+   "text": "When this creature enters, you may destroy target creature.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Overseer of the Damned",
+     "want": {
+      "who": "you",
+      "gates": "effect"
+     }
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Overseer of the Damned"
+    },
+    {
+     "fire": "me:Overseer of the Damned"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "me:Overseer of the Damned": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Enlightened Ascetic",
+   "variation": "AI declines: its only enchantment target is its own",
+   "text": "When this creature enters, you may destroy target enchantment.",
+   "steps": [
+    {
+     "expect": {
+      "the field reads it": "field"
+     },
+     "card": "Enlightened Ascetic",
+     "want": {
+      "who": "you",
+      "gates": "effect"
+     }
+    },
+    {
+     "put": "me:Phyrexian Arena"
+    },
+    {
+     "put": "me:Enlightened Ascetic"
+    },
+    {
+     "fire": "me:Enlightened Ascetic"
+    },
+    {
+     "where": {
+      "me:Phyrexian Arena": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Overseer of the Damned",
+   "variation": "AI takes it on an opponent's creature",
+   "text": "(same)",
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Overseer of the Damned"
+    },
+    {
+     "fire": "me:Overseer of the Damned",
+     "aim": "op:Llanowar Elves"
+    },
+    {
+     "where": {
+      "op:Llanowar Elves": "graveyard"
+     }
+    }
+   ]
+  }
+ ]
+}

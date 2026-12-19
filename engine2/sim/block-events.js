@@ -106,6 +106,15 @@ function readSpec(rec, def) {
   let h = DE.headOf(text.replace(/\battacks, blocks, or becomes the target of a spell\b/i, 'attacks or blocks or becomes the target of a spell'));
   if (!h) return null;
   h = h.replace(/\bthis (vehicle|token)\b/g, 'this creature');
+  // T326: "Whenever a creature blocks this creature, that creature gets -1/-1" (Extraction Integrant's grant): the same event as
+  // "this creature becomes blocked by a creature" (509.3d: once for each creature blocking it), its "that creature" the blocker
+  if (ev === 'becomes_blocked') h = h.replace(/^(?:a|an) creature blocks this creature\b/, 'this creature becomes blocked by a creature');
+  // the damage head runs on to its 'deals' (Giggling Skitterspike: "…becomes the target of a spell, it deals damage …"): the head ends at the comma
+  h = h.replace(/^(.+? (?:attacks or blocks or becomes the target of a spell|attacks or blocks|blocks or becomes blocked)), (?:it|this creature|[a-z]+) (?:deals?|dealt)\b.*$/, '$1');
+  // T148: any block head whose effect says "deal" / "dealt" (headOf runs on to it: "this creature becomes blocked by a creature,
+  // it deals 2 damage to that creature", "…becomes blocked, you may have it deal …", "…blocks, prevent all combat damage that
+  // would be dealt …"): the head ends at its first comma (a head with its own comma was rewritten above)
+  if (/, .*\bdeal/.test(h)) h = h.replace(/^([^,]*? (?:blocks or becomes blocked|becomes blocked|become blocked|blocks|block|attacks or blocks)(?: [^,]+)?), .*$/, '$1');
   const m = /^(.+?) (attacks or blocks or becomes the target of a spell|attacks or blocks|attack or block|blocks or becomes blocked|becomes blocked|become blocked|blocks|block)(?: (.+))?$/.exec(h);
   if (!m) return null;
   // the card's name, or the start of it ("Jedit Ojanen" for Jedit Ojanen of Efrava)
@@ -169,7 +178,7 @@ function instances(g, src, rec, info) {
     for (const { s, ctl } of subjects) {
       if (!sp.subj.test(g, src, { obj: s, ctl })) continue;
       const others = info.pairs.filter(p => (side === 'block' ? p.b === s : p.att === s)).map(p => (side === 'block' ? p.att : p.b));
-      const base = { subj: s, side, controller: ctl === g ? 'you' : 'opp', ag: info.ag, dg: side === 'block' ? ctl : info.pairs.find(p => p.att === s).dg,
+      const base = { subj: s, side, controller: ctl === g ? 'you' : 'opp', opp: ctl === g ? undefined : (g.opps || []).find(p => p.game === ctl), ag: info.ag, dg: side === 'block' ? ctl : info.pairs.find(p => p.att === s).dg,
         blockers: side === 'blocked' ? others : undefined, blocked: side === 'block' ? others : undefined };
       const selfish = sp.subj.self || sp.subj.attached;
       if (r.per === 'once') out.push(Object.assign({ obj: s, others }, base));
@@ -221,6 +230,21 @@ const VERIFIED = new Set([
   'Mothrider Samurai', 'Devoted Retainer', 'Ronin Cavekeeper', 'Ronin Houndmaster', 'Samurai Enforcers', 'Araba Mothrider',
   'Hand of Cruelty', 'Inner-Chamber Guard', 'Hand of Honor', 'Craw Giant', 'Balduvian War-Makers', 'Frost Giant', 'Aerathi Berserker',
   'Horrible Hordes', 'Marhault Elsdragon', 'Wolverine Pack', 'Hunding Gjornersen',
+  // T279: Bushido 2 when it blocks, and its other-Samurai bonus (scripts/sim-part-t279-test.js)
+  'Takeno, Samurai General',
+  // T326: Bushido 1 when it blocks (scripts/sim-part-t326-test.js, Kentaro row)
+  'Kentaro, the Smiling Cat',
 ]);
 
-module.exports = { VERIFIED, spec, instances, condRead, synth, otherFilter };
+/** T126: the missing block half of "whenever ~ attacks or blocks" (Sapphire Dragon: the data holds only the attack trigger). A copy
+ *  of the attack record on the 'block' event; readSpec reads its head ("attacks or blocks": once per block, 509.3). */
+function missingBlockHalf(a, abilities) {
+  if (!a || a.kind !== 'triggered' || !a.trigger || a.trigger.event !== 'attack' || !(a.trigger.subject && a.trigger.subject.or_self)) return null;
+  const t = String(a.text || '').replace(/^[^—,]*— (?=whenever\b)/i, '').trim().toLowerCase();
+  if (!/^whenever (?:this creature|~|this vehicle) attacks or blocks, /.test(t)) return null;
+  if ((abilities || []).some(b => b && b !== a && b.kind === 'triggered' && b.trigger && b.trigger.event === 'block' && String(b.text || '').trim() === String(a.text || '').trim())) return null;
+  const c = JSON.parse(JSON.stringify(a));
+  c.trigger = { event: 'block', subject: { or_self: true }, controller_scope: 'you' };
+  return c;
+}
+module.exports = { missingBlockHalf, VERIFIED, spec, instances, condRead, synth, otherFilter };

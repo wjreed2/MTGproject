@@ -1,0 +1,352 @@
+{
+  "name": "Average Atla Palani, Nest Tender deck (EDHREC)",
+  "commander": "Atla Palani, Nest Tender",
+  "source": "edhrec-average",
+  "source_url": "https://json.edhrec.com/pages/average-decks/atla-palani-nest-tender.json",
+  "archetype_expected": "eggs, dies into creatures",
+  "changed": [
+    "Marauding Raptor -> Hulking Raptor (the deck check never saw Marauding Raptor work in this deck; it plays correctly on the seat harness)"
+  ],
+  "cards": [
+    {
+      "name": "Annie Joins Up",
+      "qty": 1
+    },
+    {
+      "name": "Apex Altisaur",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Ashnod's Altar",
+      "qty": 1
+    },
+    {
+      "name": "Austere Command",
+      "qty": 1
+    },
+    {
+      "name": "Avacyn, Angel of Hope",
+      "qty": 1
+    },
+    {
+      "name": "Beast Within",
+      "qty": 1
+    },
+    {
+      "name": "Blasphemous Act",
+      "qty": 1
+    },
+    {
+      "name": "Boros Charm",
+      "qty": 1
+    },
+    {
+      "name": "Bountiful Promenade",
+      "qty": 1
+    },
+    {
+      "name": "Canopy Vista",
+      "qty": 1
+    },
+    {
+      "name": "Chaos Warp",
+      "qty": 1
+    },
+    {
+      "name": "Cinder Glade",
+      "qty": 1
+    },
+    {
+      "name": "Clifftop Retreat",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Cultivate",
+      "qty": 1
+    },
+    {
+      "name": "Dinosaur Egg",
+      "qty": 1
+    },
+    {
+      "name": "Earthshaker Dreadmaw",
+      "qty": 1
+    },
+    {
+      "name": "Elemental Bond",
+      "qty": 1
+    },
+    {
+      "name": "Etali, Primal Conqueror",
+      "qty": 1
+    },
+    {
+      "name": "Etali, Primal Storm",
+      "qty": 1
+    },
+    {
+      "name": "Evolving Wilds",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Fanatical Devotion",
+      "qty": 1
+    },
+    {
+      "name": "Farseek",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 7
+    },
+    {
+      "name": "Garruk's Uprising",
+      "qty": 1
+    },
+    {
+      "name": "Generous Gift",
+      "qty": 1
+    },
+    {
+      "name": "Ghalta and Mavren",
+      "qty": 1
+    },
+    {
+      "name": "Ghalta, Primal Hunger",
+      "qty": 1
+    },
+    {
+      "name": "Ghalta, Stampede Tyrant",
+      "qty": 1
+    },
+    {
+      "name": "Gisela, Blade of Goldnight",
+      "qty": 1
+    },
+    {
+      "name": "Gishath, Sun's Avatar",
+      "qty": 1
+    },
+    {
+      "name": "Goblin Bombardment",
+      "qty": 1
+    },
+    {
+      "name": "Goring Ceratops",
+      "qty": 1
+    },
+    {
+      "name": "Gruul Signet",
+      "qty": 1
+    },
+    {
+      "name": "Harmonic Prodigy",
+      "qty": 1
+    },
+    {
+      "name": "Heroic Intervention",
+      "qty": 1
+    },
+    {
+      "name": "High Market",
+      "qty": 1
+    },
+    {
+      "name": "Hulking Raptor",
+      "qty": 1
+    },
+    {
+      "name": "Jetmir's Garden",
+      "qty": 1
+    },
+    {
+      "name": "Jungle Shrine",
+      "qty": 1
+    },
+    {
+      "name": "Kodama's Reach",
+      "qty": 1
+    },
+    {
+      "name": "Life Finds a Way",
+      "qty": 1
+    },
+    {
+      "name": "Lightning Greaves",
+      "qty": 1
+    },
+    {
+      "name": "Maskwood Nexus",
+      "qty": 1
+    },
+    {
+      "name": "Mirror Entity",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 5
+    },
+    {
+      "name": "Nature's Lore",
+      "qty": 1
+    },
+    {
+      "name": "Nesting Dragon",
+      "qty": 1
+    },
+    {
+      "name": "Palani's Hatcher",
+      "qty": 1
+    },
+    {
+      "name": "Pantlaza, Sun-Favored",
+      "qty": 1
+    },
+    {
+      "name": "Path to Exile",
+      "qty": 1
+    },
+    {
+      "name": "Phyrexian Altar",
+      "qty": 1
+    },
+    {
+      "name": "Plains",
+      "qty": 5
+    },
+    {
+      "name": "Polyraptor",
+      "qty": 1
+    },
+    {
+      "name": "Quartzwood Crasher",
+      "qty": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "qty": 1
+    },
+    {
+      "name": "Regisaur Alpha",
+      "qty": 1
+    },
+    {
+      "name": "Rhythm of the Wild",
+      "qty": 1
+    },
+    {
+      "name": "Rockfall Vale",
+      "qty": 1
+    },
+    {
+      "name": "Rootborn Defenses",
+      "qty": 1
+    },
+    {
+      "name": "Rootbound Crag",
+      "qty": 1
+    },
+    {
+      "name": "Sacred Foundry",
+      "qty": 1
+    },
+    {
+      "name": "Seedborn Muse",
+      "qty": 1
+    },
+    {
+      "name": "Skullclamp",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Spire Garden",
+      "qty": 1
+    },
+    {
+      "name": "Stomping Ground",
+      "qty": 1
+    },
+    {
+      "name": "Sundering Growth",
+      "qty": 1
+    },
+    {
+      "name": "Sunpetal Grove",
+      "qty": 1
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "qty": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "qty": 1
+    },
+    {
+      "name": "Temple Altisaur",
+      "qty": 1
+    },
+    {
+      "name": "Temple Garden",
+      "qty": 1
+    },
+    {
+      "name": "Thornbite Staff",
+      "qty": 1
+    },
+    {
+      "name": "Three Visits",
+      "qty": 1
+    },
+    {
+      "name": "Vaultborn Tyrant",
+      "qty": 1
+    },
+    {
+      "name": "Verdant Sun's Avatar",
+      "qty": 1
+    },
+    {
+      "name": "Warstorm Surge",
+      "qty": 1
+    },
+    {
+      "name": "Windswept Heath",
+      "qty": 1
+    },
+    {
+      "name": "Wooded Foothills",
+      "qty": 1
+    },
+    {
+      "name": "Worldspine Wurm",
+      "qty": 1
+    },
+    {
+      "name": "Zacama, Primal Calamity",
+      "qty": 1
+    },
+    {
+      "name": "Zetalpa, Primal Dawn",
+      "qty": 1
+    }
+  ]
+}

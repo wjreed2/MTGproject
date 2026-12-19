@@ -1,0 +1,1520 @@
+{
+ "part": "t21",
+ "rows": [
+  {
+   "card": "Chandra, Awakened Inferno",
+   "variation": "-X: the person chooses X=3, 3 damage to the opponent's 3/3, exiled instead of dying; loyalty 6-3",
+   "decks": {
+    "me": [
+     "Chandra, Awakened Inferno"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Chandra, Awakened Inferno",
+    "op:Hill Giant",
+    "op2:Hill Giant"
+   ],
+   "do": [
+    {
+     "loyalty": "me:Chandra, Awakened Inferno",
+     "k": 2,
+     "x": 3,
+     "aim": "op:Hill Giant"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "exile",
+     "op2:Hill Giant": "battlefield"
+    },
+    "loyalty": {
+     "me:Chandra, Awakened Inferno": 3
+    },
+    "asked": [
+     "loyalty_x"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Chandra, Awakened Inferno",
+   "variation": "-X: X=2 is not enough for the 3/3: 2 damage, it stays; loyalty 4",
+   "decks": {
+    "me": [
+     "Chandra, Awakened Inferno"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Chandra, Awakened Inferno",
+    "op:Hill Giant"
+   ],
+   "do": [
+    {
+     "loyalty": "me:Chandra, Awakened Inferno",
+     "k": 2,
+     "x": 2,
+     "aim": "op:Hill Giant"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "battlefield"
+    },
+    "damage": {
+     "op:Hill Giant": 2
+    },
+    "loyalty": {
+     "me:Chandra, Awakened Inferno": 4
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Chandra, Awakened Inferno",
+   "variation": "-X: an AI seat chooses X (3) against the person's 3/3",
+   "decks": {
+    "op": [
+     "Chandra, Awakened Inferno"
+    ],
+    "me": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:Chandra, Awakened Inferno",
+    "me:Hill Giant"
+   ],
+   "do": [
+    {
+     "aiLoyaltyX": {
+      "op": 3
+     }
+    },
+    {
+     "loyalty": "op:Chandra, Awakened Inferno",
+     "k": 2,
+     "aim": "me:Hill Giant"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "exile"
+    },
+    "loyalty": {
+     "op:Chandra, Awakened Inferno": 3
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Chandra, Awakened Inferno",
+   "variation": "-X: X=6 (all its loyalty): the walker goes to the graveyard (0 loyalty, 704.5i)",
+   "decks": {
+    "me": [
+     "Chandra, Awakened Inferno"
+    ],
+    "op": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Chandra, Awakened Inferno",
+    "op:Serra Angel"
+   ],
+   "do": [
+    {
+     "loyalty": "me:Chandra, Awakened Inferno",
+     "k": 2,
+     "x": 6,
+     "aim": "op:Serra Angel"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Serra Angel": "exile",
+     "me:Chandra, Awakened Inferno": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Sorin, Grim Nemesis",
+   "variation": "-X: X damage to target creature and you gain X life (who: the controller gains, not the target's controller)",
+   "decks": {
+    "me": [
+     "Sorin, Grim Nemesis"
+    ],
+    "op": [
+     "Serra Angel"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Sorin, Grim Nemesis",
+    "op:Serra Angel",
+    "op2:Hill Giant"
+   ],
+   "do": [
+    {
+     "loyalty": "me:Sorin, Grim Nemesis",
+     "k": 1,
+     "x": 4,
+     "aim": "op:Serra Angel"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Serra Angel": "graveyard",
+     "op2:Hill Giant": "battlefield"
+    },
+    "life": {
+     "me": 44,
+     "op": 40,
+     "op2": 40
+    },
+    "loyalty": {
+     "me:Sorin, Grim Nemesis": 2
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Sorin, Grim Nemesis",
+   "variation": "-X: an AI seat, X=3 at the person's Hill Giant: it gains 3",
+   "decks": {
+    "op": [
+     "Sorin, Grim Nemesis"
+    ],
+    "me": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:Sorin, Grim Nemesis",
+    "me:Hill Giant"
+   ],
+   "do": [
+    {
+     "aiLoyaltyX": {
+      "op": 3
+     }
+    },
+    {
+     "loyalty": "op:Sorin, Grim Nemesis",
+     "k": 1,
+     "aim": "me:Hill Giant"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "graveyard"
+    },
+    "life": {
+     "op": 43,
+     "me": 40
+    },
+    "loyalty": {
+     "op:Sorin, Grim Nemesis": 3
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Chandra, Flamecaller",
+   "variation": "-X: X damage to each creature, every seat's (who: all three seats)",
+   "decks": {
+    "me": [
+     "Chandra, Flamecaller",
+     "Llanowar Elves"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Chandra, Flamecaller",
+    "me:Llanowar Elves",
+    "op:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "do": [
+    {
+     "loyalty": "me:Chandra, Flamecaller",
+     "k": 2,
+     "x": 3
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Llanowar Elves": "graveyard",
+     "op:Hill Giant": "graveyard",
+     "op2:Serra Angel": "battlefield"
+    },
+    "damage": {
+     "op2:Serra Angel": 3
+    },
+    "loyalty": {
+     "me:Chandra, Flamecaller": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Chandra, Flamecaller",
+   "variation": "-X: X=0 does nothing and costs nothing",
+   "decks": {
+    "me": [
+     "Chandra, Flamecaller"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ]
+   },
+   "put": [
+    "me:Chandra, Flamecaller",
+    "op:Llanowar Elves"
+   ],
+   "do": [
+    {
+     "loyalty": "me:Chandra, Flamecaller",
+     "k": 2,
+     "x": 0
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Llanowar Elves": "battlefield"
+    },
+    "loyalty": {
+     "me:Chandra, Flamecaller": 4
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Ugin, the Spirit Dragon",
+   "variation": "-X: exile each colored permanent with mana value X or less, every seat's; colorless and bigger stay",
+   "decks": {
+    "me": [
+     "Ugin, the Spirit Dragon",
+     "Llanowar Elves",
+     "Sol Ring"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel",
+     "Llanowar Elves"
+    ]
+   },
+   "put": [
+    "me:Ugin, the Spirit Dragon",
+    "me:Llanowar Elves",
+    "me:Sol Ring",
+    "op:Hill Giant",
+    "op2:Serra Angel",
+    "op2:Llanowar Elves"
+   ],
+   "do": [
+    {
+     "loyalty": "me:Ugin, the Spirit Dragon",
+     "k": 1,
+     "x": 4
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Llanowar Elves": "exile",
+     "me:Sol Ring": "battlefield",
+     "op:Hill Giant": "exile",
+     "op2:Serra Angel": "battlefield",
+     "op2:Llanowar Elves": "exile",
+     "me:Ugin, the Spirit Dragon": "battlefield"
+    },
+    "loyalty": {
+     "me:Ugin, the Spirit Dragon": 3
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Tezzeret the Seeker",
+   "variation": "-X: search for an artifact with mana value X or less onto the battlefield (X=1: Sol Ring, not Gilded Lotus)",
+   "decks": {
+    "me": [
+     "Tezzeret the Seeker",
+     "Sol Ring",
+     "Gilded Lotus"
+    ]
+   },
+   "put": [
+    "me:Tezzeret the Seeker"
+   ],
+   "do": [
+    {
+     "loyalty": "me:Tezzeret the Seeker",
+     "k": 1,
+     "x": 1
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Sol Ring": "battlefield",
+     "me:Gilded Lotus": "library"
+    },
+    "loyalty": {
+     "me:Tezzeret the Seeker": 3
+    },
+    "skips": 0
+   },
+   "ans": {
+    "cards": "Sol Ring",
+    "search": "Sol Ring"
+   }
+  },
+  {
+   "card": "Tezzeret the Seeker",
+   "variation": "-X: X=3 may take Gilded Lotus? no (mv 5): only Sol Ring fits",
+   "decks": {
+    "me": [
+     "Tezzeret the Seeker",
+     "Gilded Lotus",
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    "me:Tezzeret the Seeker"
+   ],
+   "do": [
+    {
+     "loyalty": "me:Tezzeret the Seeker",
+     "k": 1,
+     "x": 3
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Gilded Lotus": "library",
+     "me:Sol Ring": "battlefield"
+    },
+    "loyalty": {
+     "me:Tezzeret the Seeker": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Chandra, Hope's Beacon",
+   "variation": "-X: an AI seat, X=3: 3 damage to each of up to two targets (two creatures of the person's) (the AI aims at a player: op2 takes 3, the others none)",
+   "ai": true,
+   "decks": {
+    "op": [
+     "Chandra, Hope's Beacon"
+    ],
+    "me": [
+     "Hill Giant",
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "op:Chandra, Hope's Beacon",
+    "me:Hill Giant",
+    "me:Serra Angel"
+   ],
+   "do": [
+    {
+     "aiLoyaltyX": {
+      "op": 3
+     }
+    },
+    {
+     "loyalty": "op:Chandra, Hope's Beacon",
+     "k": 2
+    }
+   ],
+   "expect": {
+    "loyalty": {
+     "op:Chandra, Hope's Beacon": 2
+    },
+    "skips": 0,
+    "life": {
+     "me": 40,
+     "op": 40,
+     "op2": 37
+    }
+   }
+  },
+  {
+   "card": "Nahiri, Storm of Stone",
+   "variation": "-X: X damage to target tapped creature (the only loyalty ability), X=3",
+   "decks": {
+    "me": [
+     "Nahiri, Storm of Stone"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Nahiri, Storm of Stone",
+    "op:Hill Giant"
+   ],
+   "tap": [
+    "op:Hill Giant"
+   ],
+   "do": [
+    {
+     "loyalty": "me:Nahiri, Storm of Stone",
+     "k": 0,
+     "x": 3,
+     "aim": "op:Hill Giant"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "graveyard"
+    },
+    "loyalty": {
+     "me:Nahiri, Storm of Stone": 3
+    },
+    "asked": [
+     "loyalty_x"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "K-9, Mark I",
+   "variation": "static condition: as long as <its own name> is untapped: other legendary creatures you control have ward {1}",
+   "decks": {
+    "me": [
+     "K-9, Mark I",
+     "Isamaru, Hound of Konda"
+    ],
+    "op": [
+     "Legolas Greenleaf"
+    ]
+   },
+   "put": [
+    "me:K-9, Mark I",
+    "me:Isamaru, Hound of Konda",
+    "op:Legolas Greenleaf"
+   ],
+   "do": [],
+   "expect": {
+    "kws": {
+     "me:Isamaru, Hound of Konda": [
+      "ward"
+     ]
+    },
+    "noKws": {
+     "op:Legolas Greenleaf": [
+      "ward"
+     ],
+     "me:K-9, Mark I": [
+      "ward"
+     ]
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "K-9, Mark I",
+   "variation": "static condition: K-9 tapped: no ward",
+   "decks": {
+    "me": [
+     "K-9, Mark I",
+     "Isamaru, Hound of Konda"
+    ]
+   },
+   "put": [
+    "me:K-9, Mark I",
+    "me:Isamaru, Hound of Konda"
+   ],
+   "do": [
+    {
+     "tapNow": [
+      "me:K-9, Mark I"
+     ]
+    }
+   ],
+   "expect": {
+    "noKws": {
+     "me:Isamaru, Hound of Konda": [
+      "ward"
+     ]
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Elenda, Saint of Dusk",
+   "variation": "static condition: life total greater than the starting life total: +1/+1 and menace",
+   "decks": {
+    "me": [
+     "Elenda, Saint of Dusk"
+    ]
+   },
+   "put": [
+    "me:Elenda, Saint of Dusk"
+   ],
+   "do": [
+    {
+     "gainLife": {
+      "me": 1
+     }
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Elenda, Saint of Dusk": "5/5"
+    },
+    "kws": {
+     "me:Elenda, Saint of Dusk": [
+      "menace"
+     ]
+    },
+    "noLog": []
+   }
+  },
+  {
+   "card": "Elenda, Saint of Dusk",
+   "variation": "static condition: at least 10 greater: another +5/+5 (10/10)",
+   "decks": {
+    "me": [
+     "Elenda, Saint of Dusk"
+    ]
+   },
+   "put": [
+    "me:Elenda, Saint of Dusk"
+   ],
+   "do": [
+    {
+     "gainLife": {
+      "me": 10
+     }
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Elenda, Saint of Dusk": "10/10"
+    },
+    "noLog": []
+   }
+  },
+  {
+   "card": "Elenda, Saint of Dusk",
+   "variation": "static condition: at the starting life total: neither (4/4); an opponent's gain does not count (who)",
+   "decks": {
+    "me": [
+     "Elenda, Saint of Dusk"
+    ],
+    "op": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Elenda, Saint of Dusk"
+   ],
+   "do": [
+    {
+     "gainLife": {
+      "op": 12,
+      "op2": 12
+     }
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Elenda, Saint of Dusk": "4/4"
+    },
+    "noKws": {
+     "me:Elenda, Saint of Dusk": [
+      "menace"
+     ]
+    },
+    "noLog": []
+   }
+  },
+  {
+   "card": "Agent Frank Horrigan",
+   "variation": "static condition: as long as it attacked this turn: indestructible (seen after combat)",
+   "decks": {
+    "me": [
+     "Agent Frank Horrigan"
+    ]
+   },
+   "put": [
+    "me:Agent Frank Horrigan"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Agent Frank Horrigan",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "kws": {
+     "me:Agent Frank Horrigan": [
+      "indestructible"
+     ]
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Agent Frank Horrigan",
+   "variation": "static condition: it did not attack: no indestructible",
+   "decks": {
+    "me": [
+     "Agent Frank Horrigan"
+    ]
+   },
+   "put": [
+    "me:Agent Frank Horrigan"
+   ],
+   "do": [],
+   "expect": {
+    "noKws": {
+     "me:Agent Frank Horrigan": [
+      "indestructible"
+     ]
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Essence Channeler",
+   "variation": "static condition: as long as you've lost life this turn: flying and vigilance",
+   "decks": {
+    "me": [
+     "Essence Channeler"
+    ]
+   },
+   "put": [
+    "me:Essence Channeler"
+   ],
+   "do": [
+    {
+     "loseLife": {
+      "me": 2
+     }
+    }
+   ],
+   "expect": {
+    "kws": {
+     "me:Essence Channeler": [
+      "flying",
+      "vigilance"
+     ]
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Essence Channeler",
+   "variation": "static condition: an opponent lost life, not you (who: the controller only)",
+   "decks": {
+    "me": [
+     "Essence Channeler"
+    ]
+   },
+   "put": [
+    "me:Essence Channeler"
+   ],
+   "do": [
+    {
+     "loseLife": {
+      "op": 2,
+      "op2": 3
+     }
+    }
+   ],
+   "expect": {
+    "noKws": {
+     "me:Essence Channeler": [
+      "flying",
+      "vigilance"
+     ]
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Essence Channeler",
+   "variation": "static condition: an AI seat's Channeler after its controller lost life",
+   "decks": {
+    "op": [
+     "Essence Channeler"
+    ]
+   },
+   "put": [
+    "op:Essence Channeler"
+   ],
+   "do": [
+    {
+     "loseLife": {
+      "op": 1
+     }
+    }
+   ],
+   "expect": {
+    "kws": {
+     "op:Essence Channeler": [
+      "flying",
+      "vigilance"
+     ]
+    },
+    "noKws": {},
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Enter the Infinite",
+   "variation": "amount: the number of cards in your library: draws them all, then puts one back on top",
+   "decks": {
+    "me": [
+     "Enter the Infinite",
+     "Hill Giant",
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    [
+     "me:Enter the Infinite",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Enter the Infinite"
+    }
+   ],
+   "expect": {
+    "libSize": {
+     "me": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Enter the Infinite",
+   "variation": "amount (AI seat): the caster's library only (who: the others keep theirs)",
+   "decks": {
+    "op": [
+     "Enter the Infinite",
+     "Hill Giant"
+    ],
+    "me": [
+     "Serra Angel"
+    ],
+    "op2": [
+     "Craw Wurm"
+    ]
+   },
+   "put": [
+    [
+     "op:Enter the Infinite",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "op:Enter the Infinite"
+    }
+   ],
+   "expect": {
+    "libSize": {
+     "op": 1,
+     "me": 61,
+     "op2": 61
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Invincible Hymn",
+   "variation": "amount: the number of cards in your library: life becomes it",
+   "decks": {
+    "me": [
+     "Invincible Hymn",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    [
+     "me:Invincible Hymn",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Invincible Hymn"
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 61,
+     "op": 40
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Body of Research",
+   "variation": "amount: X +1/+1 counters, X = cards in your library",
+   "decks": {
+    "me": [
+     "Body of Research",
+     "Hill Giant",
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    [
+     "me:Body of Research",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Body of Research"
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Fractal": 62
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Arbiter of Knollridge",
+   "variation": "amount: the highest life total among all players: each player's life becomes it (who: all three seats)",
+   "decks": {
+    "me": [
+     "Arbiter of Knollridge"
+    ]
+   },
+   "put": [
+    [
+     "me:Arbiter of Knollridge",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "gainLife": {
+      "op2": 9
+     }
+    },
+    {
+     "loseLife": {
+      "op": 5
+     }
+    },
+    {
+     "cast": "me:Arbiter of Knollridge"
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 49,
+     "op": 49,
+     "op2": 49
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Arbiter of Knollridge",
+   "variation": "amount (AI seat): the person's 52 is the highest",
+   "decks": {
+    "op": [
+     "Arbiter of Knollridge"
+    ]
+   },
+   "put": [
+    [
+     "op:Arbiter of Knollridge",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "gainLife": {
+      "me": 12
+     }
+    },
+    {
+     "cast": "op:Arbiter of Knollridge"
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 52,
+     "op": 52,
+     "op2": 52
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Arachnogenesis",
+   "variation": "amount: the number of creatures attacking you (two of op's at me; op2's at op do not count)",
+   "decks": {
+    "me": [
+     "Arachnogenesis"
+    ],
+    "op": [
+     "Hill Giant",
+     "Craw Wurm"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    [
+     "me:Arachnogenesis",
+     "hand"
+    ],
+    "op:Hill Giant",
+    "op:Craw Wurm",
+    "op2:Serra Angel"
+   ],
+   "do": [
+    {
+     "attacking": [
+      [
+       "op:Hill Giant",
+       "me"
+      ],
+      [
+       "op:Craw Wurm",
+       "me"
+      ],
+      [
+       "op2:Serra Angel",
+       "op"
+      ]
+     ]
+    },
+    {
+     "cast": "me:Arachnogenesis"
+    }
+   ],
+   "expect": {
+    "bfCount": {
+     "me:Spider": 2
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Arachnogenesis",
+   "variation": "amount: no creature attacking you: none",
+   "decks": {
+    "me": [
+     "Arachnogenesis"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    [
+     "me:Arachnogenesis",
+     "hand"
+    ],
+    "op:Hill Giant"
+   ],
+   "do": [
+    {
+     "attacking": [
+      [
+       "op:Hill Giant",
+       "op2"
+      ]
+     ]
+    },
+    {
+     "cast": "me:Arachnogenesis"
+    }
+   ],
+   "expect": {
+    "bfCount": {
+     "me:Spider": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Ghalta and Mavren",
+   "variation": "amount: the greatest power among other attacking creatures: other than Ghalta itself (12/12, attacking): Hill Giant's 3",
+   "decks": {
+    "me": [
+     "Ghalta and Mavren",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Ghalta and Mavren",
+    "me:Hill Giant"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Ghalta and Mavren",
+       "op"
+      ],
+      [
+       "me:Hill Giant",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Dinosaur": "3/3"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "modes": [
+     0
+    ]
+   }
+  },
+  {
+   "card": "Chain of Smog",
+   "variation": "copier that player: the target player (op, an AI seat) copies it and aims the copy at op2, who declines; the person keeps its hand (who)",
+   "decks": {
+    "me": [
+     "Chain of Smog",
+     "Divination",
+     "Counterspell"
+    ],
+    "op": [
+     "Hill Giant",
+     "Craw Wurm"
+    ],
+    "op2": [
+     "Serra Angel",
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    [
+     "me:Chain of Smog",
+     "hand"
+    ],
+    [
+     "me:Divination",
+     "hand"
+    ],
+    [
+     "me:Counterspell",
+     "hand"
+    ],
+    [
+     "op:Hill Giant",
+     "hand"
+    ],
+    [
+     "op:Craw Wurm",
+     "hand"
+    ],
+    [
+     "op2:Serra Angel",
+     "hand"
+    ],
+    [
+     "op2:Sol Ring",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "aiMay": {
+      "op": true,
+      "op2": false
+     }
+    },
+    {
+     "cast": "me:Chain of Smog",
+     "aim": "player:op"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "graveyard",
+     "op:Craw Wurm": "graveyard",
+     "op2:Serra Angel": "graveyard",
+     "op2:Sol Ring": "graveyard",
+     "me:Divination": "hand",
+     "me:Counterspell": "hand"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "may": false
+   }
+  },
+  {
+   "card": "Chain of Smog",
+   "variation": "copier that player: the target player declines: only it discards",
+   "decks": {
+    "me": [
+     "Chain of Smog"
+    ],
+    "op": [
+     "Hill Giant",
+     "Craw Wurm"
+    ],
+    "op2": [
+     "Serra Angel",
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    [
+     "me:Chain of Smog",
+     "hand"
+    ],
+    [
+     "op:Hill Giant",
+     "hand"
+    ],
+    [
+     "op:Craw Wurm",
+     "hand"
+    ],
+    [
+     "op2:Serra Angel",
+     "hand"
+    ],
+    [
+     "op2:Sol Ring",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "aiMay": {
+      "op": false
+     }
+    },
+    {
+     "cast": "me:Chain of Smog",
+     "aim": "player:op"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "graveyard",
+     "op:Craw Wurm": "graveyard",
+     "op2:Serra Angel": "hand",
+     "op2:Sol Ring": "hand"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Chain of Acid",
+   "variation": "copier that permanent's controller: op's Sol Ring destroyed; op copies it and destroys op2's Sol Ring",
+   "decks": {
+    "me": [
+     "Chain of Acid"
+    ],
+    "op": [
+     "Sol Ring"
+    ],
+    "op2": [
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    [
+     "me:Chain of Acid",
+     "hand"
+    ],
+    "op:Sol Ring",
+    "op2:Sol Ring"
+   ],
+   "do": [
+    {
+     "aiMay": {
+      "op": true,
+      "op2": false
+     }
+    },
+    {
+     "cast": "me:Chain of Acid",
+     "aim": "op:Sol Ring"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Sol Ring": "graveyard",
+     "op2:Sol Ring": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Chain of Acid",
+   "variation": "copier that permanent's controller: the person's own Sol Ring: the person is asked and declines",
+   "decks": {
+    "op": [
+     "Chain of Acid"
+    ],
+    "me": [
+     "Sol Ring"
+    ],
+    "op2": [
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    [
+     "op:Chain of Acid",
+     "hand"
+    ],
+    "me:Sol Ring",
+    "op2:Sol Ring"
+   ],
+   "do": [
+    {
+     "cast": "op:Chain of Acid",
+     "aim": "me:Sol Ring"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Sol Ring": "graveyard",
+     "op2:Sol Ring": "battlefield"
+    },
+    "asked": [
+     "may"
+    ],
+    "skips": 0
+   },
+   "ans": {
+    "may": false
+   }
+  },
+  {
+   "card": "Chain of Vapor",
+   "variation": "copier they (if the player does): op sacrifices a land, then copies it to bounce op2's creature",
+   "decks": {
+    "me": [
+     "Chain of Vapor"
+    ],
+    "op": [
+     "Hill Giant",
+     "Evolving Wilds"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    [
+     "me:Chain of Vapor",
+     "hand"
+    ],
+    "op:Hill Giant",
+    "op:Evolving Wilds",
+    "op2:Serra Angel"
+   ],
+   "do": [
+    {
+     "aiMay": {
+      "op": true,
+      "op2": false
+     }
+    },
+    {
+     "cast": "me:Chain of Vapor",
+     "aim": "op:Hill Giant"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "hand",
+     "op:Evolving Wilds": "graveyard",
+     "op2:Serra Angel": "hand"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Chain of Vapor",
+   "variation": "copier they: the controller does not sacrifice a land: no copy",
+   "decks": {
+    "me": [
+     "Chain of Vapor"
+    ],
+    "op": [
+     "Hill Giant",
+     "Evolving Wilds"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    [
+     "me:Chain of Vapor",
+     "hand"
+    ],
+    "op:Hill Giant",
+    "op:Evolving Wilds",
+    "op2:Serra Angel"
+   ],
+   "do": [
+    {
+     "aiMay": {
+      "op": false
+     }
+    },
+    {
+     "cast": "me:Chain of Vapor",
+     "aim": "op:Hill Giant"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "hand",
+     "op:Evolving Wilds": "battlefield",
+     "op2:Serra Angel": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Chain of Silence",
+   "variation": "copier that creature's controller (if the player does): op sacrifices a land and copies it at another creature",
+   "decks": {
+    "me": [
+     "Chain of Silence",
+     "Hill Giant"
+    ],
+    "op": [
+     "Craw Wurm",
+     "Evolving Wilds"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    [
+     "me:Chain of Silence",
+     "hand"
+    ],
+    "me:Hill Giant",
+    "op:Craw Wurm",
+    "op:Evolving Wilds",
+    "op2:Serra Angel"
+   ],
+   "do": [
+    {
+     "aiMay": {
+      "op": true,
+      "op2": false
+     }
+    },
+    {
+     "cast": "me:Chain of Silence",
+     "aim": "op:Craw Wurm"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Evolving Wilds": "graveyard"
+    },
+    "log": [
+     "copy Chain of Silence"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Chain of Vapor",
+   "variation": "who: an AI casts it at the person's creature: the person (its controller) is asked whether to sacrifice a land, and declines; the AI's own land stays",
+   "ai": false,
+   "decks": {
+    "op": [
+     "Chain of Vapor",
+     "Evolving Wilds"
+    ],
+    "me": [
+     "Hill Giant",
+     "Evolving Wilds"
+    ]
+   },
+   "put": [
+    [
+     "op:Chain of Vapor",
+     "hand"
+    ],
+    "op:Evolving Wilds",
+    "me:Hill Giant",
+    "me:Evolving Wilds"
+   ],
+   "do": [
+    {
+     "cast": "op:Chain of Vapor",
+     "aim": "me:Hill Giant"
+    }
+   ],
+   "ans": {
+    "may": false
+   },
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "hand",
+     "me:Evolving Wilds": "battlefield",
+     "op:Evolving Wilds": "battlefield"
+    },
+    "asked": [
+     "may"
+    ],
+    "noLog": [
+     "copy Chain of Vapor"
+    ],
+    "skips": 0
+   }
+  }
+ ]
+}

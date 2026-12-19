@@ -1,0 +1,464 @@
+{
+ "part": "keyword:ninjutsu",
+ "ops": [],
+ "cards": "./fixtures/parts/p55-cards.json",
+ "rows": [
+  {
+   "card": "Ninja of the Deep Hours",
+   "variation": "Ninjutsu {cost}: after blockers, pay it and return an unblocked attacker you control to hand: the ninja enters tapped and attacking the same player (702.49a, 702.49c), and deals its combat damage (the AI seat)",
+   "text": "Ninjutsu",
+   "steps": [
+    {
+     "put": "me:Raging Goblin"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Ninja of the Deep Hours"
+      ]
+     }
+    },
+    {
+     "run": "ninja:me:Ninja of the Deep Hours"
+    },
+    {
+     "expect": {
+      "the attacker returned to hand": "zone:me:Raging Goblin:hand",
+      "the ninja is on the battlefield": "zone:me:Ninja of the Deep Hours:battlefield",
+      "op took the ninja's 2 (not the Goblin's 1)": "life:op:38"
+     }
+    },
+    {
+     "tapped": {
+      "me:Ninja of the Deep Hours": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fallen Shinobi",
+   "variation": "Ninjutsu {cost}: after blockers, pay it and return an unblocked attacker you control to hand: the ninja enters tapped and attacking the same player (702.49a, 702.49c), and deals its combat damage (the AI seat)",
+   "text": "Ninjutsu",
+   "steps": [
+    {
+     "put": "me:Raging Goblin"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Fallen Shinobi"
+      ]
+     }
+    },
+    {
+     "run": "ninja:me:Fallen Shinobi"
+    },
+    {
+     "expect": {
+      "the attacker returned to hand": "zone:me:Raging Goblin:hand",
+      "the ninja is on the battlefield": "zone:me:Fallen Shinobi:battlefield",
+      "op took the ninja's 5 (not the Goblin's 1)": "life:op:35"
+     }
+    },
+    {
+     "tapped": {
+      "me:Fallen Shinobi": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Prosperous Thief",
+   "variation": "Ninjutsu {cost}: after blockers, pay it and return an unblocked attacker you control to hand: the ninja enters tapped and attacking the same player (702.49a, 702.49c), and deals its combat damage (the AI seat)",
+   "text": "Ninjutsu",
+   "steps": [
+    {
+     "put": "me:Raging Goblin"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Prosperous Thief"
+      ]
+     }
+    },
+    {
+     "run": "ninja:me:Prosperous Thief"
+    },
+    {
+     "expect": {
+      "the attacker returned to hand": "zone:me:Raging Goblin:hand",
+      "the ninja is on the battlefield": "zone:me:Prosperous Thief:battlefield",
+      "op took the ninja's 3 (not the Goblin's 1)": "life:op:37"
+     }
+    },
+    {
+     "tapped": {
+      "me:Prosperous Thief": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Silver-Fur Master",
+   "variation": "Ninjutsu {cost}: after blockers, pay it and return an unblocked attacker you control to hand: the ninja enters tapped and attacking the same player (702.49a, 702.49c), and deals its combat damage (the AI seat)",
+   "text": "Ninjutsu",
+   "steps": [
+    {
+     "put": "me:Raging Goblin"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Silver-Fur Master"
+      ]
+     }
+    },
+    {
+     "run": "ninja:me:Silver-Fur Master"
+    },
+    {
+     "expect": {
+      "the attacker returned to hand": "zone:me:Raging Goblin:hand",
+      "the ninja is on the battlefield": "zone:me:Silver-Fur Master:battlefield",
+      "op took the ninja's 2 (not the Goblin's 1)": "life:op:38"
+     }
+    },
+    {
+     "tapped": {
+      "me:Silver-Fur Master": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mistblade Shinobi",
+   "variation": "Ninjutsu {cost}: after blockers, pay it and return an unblocked attacker you control to hand: the ninja enters tapped and attacking the same player (702.49a, 702.49c), and deals its combat damage (the AI seat)",
+   "text": "Ninjutsu",
+   "steps": [
+    {
+     "put": "me:Raging Goblin"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Mistblade Shinobi"
+      ]
+     }
+    },
+    {
+     "run": "ninja:me:Mistblade Shinobi"
+    },
+    {
+     "expect": {
+      "the attacker returned to hand": "zone:me:Raging Goblin:hand",
+      "the ninja is on the battlefield": "zone:me:Mistblade Shinobi:battlefield",
+      "op took the ninja's 1 (not the Goblin's 1)": "life:op:39"
+     }
+    },
+    {
+     "tapped": {
+      "me:Mistblade Shinobi": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Throat Slitter",
+   "variation": "Ninjutsu {cost}: after blockers, pay it and return an unblocked attacker you control to hand: the ninja enters tapped and attacking the same player (702.49a, 702.49c), and deals its combat damage (the AI seat)",
+   "text": "Ninjutsu",
+   "steps": [
+    {
+     "put": "me:Raging Goblin"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Throat Slitter"
+      ]
+     }
+    },
+    {
+     "run": "ninja:me:Throat Slitter"
+    },
+    {
+     "expect": {
+      "the attacker returned to hand": "zone:me:Raging Goblin:hand",
+      "the ninja is on the battlefield": "zone:me:Throat Slitter:battlefield",
+      "op took the ninja's 2 (not the Goblin's 1)": "life:op:38"
+     }
+    },
+    {
+     "tapped": {
+      "me:Throat Slitter": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ninja of the Deep Hours",
+   "variation": "a blocked attacker cannot be returned: no ninjutsu (702.49a 'unblocked attacker')",
+   "text": "Ninjutsu",
+   "steps": [
+    {
+     "put": "me:Raging Goblin"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Ninja of the Deep Hours"
+      ]
+     }
+    },
+    {
+     "run": "noninja:me:Ninja of the Deep Hours:op:Hill Giant"
+    },
+    {
+     "expect": {
+      "the ninja stays in hand": "zone:me:Ninja of the Deep Hours:hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fallen Shinobi",
+   "variation": "a blocked attacker cannot be returned: no ninjutsu (702.49a 'unblocked attacker')",
+   "text": "Ninjutsu",
+   "steps": [
+    {
+     "put": "me:Raging Goblin"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Fallen Shinobi"
+      ]
+     }
+    },
+    {
+     "run": "noninja:me:Fallen Shinobi:op:Hill Giant"
+    },
+    {
+     "expect": {
+      "the ninja stays in hand": "zone:me:Fallen Shinobi:hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Prosperous Thief",
+   "variation": "a blocked attacker cannot be returned: no ninjutsu (702.49a 'unblocked attacker')",
+   "text": "Ninjutsu",
+   "steps": [
+    {
+     "put": "me:Raging Goblin"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Prosperous Thief"
+      ]
+     }
+    },
+    {
+     "run": "noninja:me:Prosperous Thief:op:Hill Giant"
+    },
+    {
+     "expect": {
+      "the ninja stays in hand": "zone:me:Prosperous Thief:hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ninja of the Deep Hours",
+   "variation": "the opponent's ninja (an AI seat other than the first) swaps in against the person",
+   "text": "Ninjutsu",
+   "steps": [
+    {
+     "put": "op:Raging Goblin"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Ninja of the Deep Hours"
+      ]
+     }
+    },
+    {
+     "run": "ninja:op:Ninja of the Deep Hours"
+    },
+    {
+     "expect": {
+      "the attacker returned to hand": "zone:op:Raging Goblin:hand",
+      "the ninja is on the battlefield": "zone:op:Ninja of the Deep Hours:battlefield",
+      "the person took 2": "life:me:38"
+     }
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Nashi, Moon Sage's Scion",
+   "variation": "the opponent's ninja (an AI seat other than the first) swaps in against the person",
+   "text": "Ninjutsu",
+   "steps": [
+    {
+     "put": "op:Raging Goblin"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Nashi, Moon Sage's Scion"
+      ]
+     }
+    },
+    {
+     "run": "ninja:op:Nashi, Moon Sage's Scion"
+    },
+    {
+     "expect": {
+      "the attacker returned to hand": "zone:op:Raging Goblin:hand",
+      "the ninja is on the battlefield": "zone:op:Nashi, Moon Sage's Scion:battlefield",
+      "the person took 3": "life:me:37"
+     }
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Thousand-Faced Shadow",
+   "variation": "the opponent's ninja (an AI seat other than the first) swaps in against the person",
+   "text": "Ninjutsu",
+   "steps": [
+    {
+     "put": "op:Raging Goblin"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Thousand-Faced Shadow"
+      ]
+     }
+    },
+    {
+     "run": "ninja:op:Thousand-Faced Shadow"
+    },
+    {
+     "expect": {
+      "the attacker returned to hand": "zone:op:Raging Goblin:hand",
+      "the ninja is on the battlefield": "zone:op:Thousand-Faced Shadow:battlefield",
+      "the person took 1": "life:me:39"
+     }
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Ninja of the Deep Hours",
+   "variation": "keyword:ninjutsu read: rdKw.ninjutsu cost (a line with or without reminder text)",
+   "text": "",
+   "steps": [
+    {
+     "expect": {
+      "keyword:ninjutsu read": "kw:Ninja of the Deep Hours:ninjutsu:read",
+      "no words:keyword:ninjutsu": "part:Ninja of the Deep Hours:ninjutsu:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Biting-Palm Ninja",
+   "variation": "keyword:ninjutsu read: rdKw.ninjutsu cost (a line with or without reminder text)",
+   "text": "",
+   "steps": [
+    {
+     "expect": {
+      "keyword:ninjutsu read": "kw:Biting-Palm Ninja:ninjutsu:read",
+      "no words:keyword:ninjutsu": "part:Biting-Palm Ninja:ninjutsu:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kappa Tech-Wrecker",
+   "variation": "keyword:ninjutsu read: rdKw.ninjutsu cost (a line with or without reminder text)",
+   "text": "",
+   "steps": [
+    {
+     "expect": {
+      "keyword:ninjutsu read": "kw:Kappa Tech-Wrecker:ninjutsu:read",
+      "no words:keyword:ninjutsu": "part:Kappa Tech-Wrecker:ninjutsu:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Satoru Umezawa",
+   "variation": "T67 granted: 'Each creature card in your hand has ninjutsu {2}{U}{B}' (Satoru Umezawa): a creature card with no ninjutsu of its own (Hill Giant) swaps in for the unblocked Raging Goblin; op takes Hill Giant's 3 and Satoru's 2, op2 nothing (3 seats)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Raging Goblin"
+    },
+    {
+     "put": "me:Satoru Umezawa"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "run": "ninja:me:Hill Giant"
+    },
+    {
+     "expect": {
+      "the Goblin returned to hand": "zone:me:Raging Goblin:hand",
+      "Hill Giant entered": "zone:me:Hill Giant:battlefield",
+      "Satoru stays": "zone:me:Satoru Umezawa:battlefield",
+      "op took 3 + 2": "life:op:35",
+      "op2 untouched": "life:op2:40"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hill Giant",
+   "variation": "T67 granted: without Satoru Umezawa a creature card with no ninjutsu is never offered",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Raging Goblin"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "run": "noninja:me:Hill Giant"
+    },
+    {
+     "expect": {
+      "Hill Giant still in hand": "zone:me:Hill Giant:hand",
+      "op took the Goblin's 1": "life:op:39"
+     }
+    }
+   ]
+  }
+ ]
+}

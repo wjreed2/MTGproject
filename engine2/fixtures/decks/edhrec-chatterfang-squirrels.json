@@ -1,0 +1,352 @@
+{
+  "name": "Average Chatterfang, Squirrel General deck (EDHREC)",
+  "commander": "Chatterfang, Squirrel General",
+  "source": "edhrec-average",
+  "source_url": "https://json.edhrec.com/pages/average-decks/chatterfang-squirrel-general.json",
+  "archetype_expected": "Squirrel tokens, forage and sacrifice",
+  "changed": [
+    "Verdant Command -> Tear Asunder (the deck check never saw Verdant Command work in this deck; it plays correctly on the seat harness)"
+  ],
+  "cards": [
+    {
+      "name": "Academy Manufactor",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Ashnod's Altar",
+      "qty": 1
+    },
+    {
+      "name": "Assassin's Trophy",
+      "qty": 1
+    },
+    {
+      "name": "Bastion of Remembrance",
+      "qty": 1
+    },
+    {
+      "name": "Beast Within",
+      "qty": 1
+    },
+    {
+      "name": "Beastmaster Ascension",
+      "qty": 1
+    },
+    {
+      "name": "Birds of Paradise",
+      "qty": 1
+    },
+    {
+      "name": "Black Market Connections",
+      "qty": 1
+    },
+    {
+      "name": "Blood Artist",
+      "qty": 1
+    },
+    {
+      "name": "Bojuka Bog",
+      "qty": 1
+    },
+    {
+      "name": "Camellia, the Seedmiser",
+      "qty": 1
+    },
+    {
+      "name": "Chatter of the Squirrel",
+      "qty": 1
+    },
+    {
+      "name": "Chatterstorm",
+      "qty": 1
+    },
+    {
+      "name": "Chitterspitter",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Craterhoof Behemoth",
+      "qty": 1
+    },
+    {
+      "name": "Cultivate",
+      "qty": 1
+    },
+    {
+      "name": "Deadly Dispute",
+      "qty": 1
+    },
+    {
+      "name": "Deep Forest Hermit",
+      "qty": 1
+    },
+    {
+      "name": "Demonic Tutor",
+      "qty": 1
+    },
+    {
+      "name": "Doubling Season",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "For the Common Good",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 9
+    },
+    {
+      "name": "Garruk, Cursed Huntsman",
+      "qty": 1
+    },
+    {
+      "name": "Gilded Goose",
+      "qty": 1
+    },
+    {
+      "name": "Golgari Rot Farm",
+      "qty": 1
+    },
+    {
+      "name": "Golgari Signet",
+      "qty": 1
+    },
+    {
+      "name": "Hazel of the Rootbloom",
+      "qty": 1
+    },
+    {
+      "name": "Hazel's Brewmaster",
+      "qty": 1
+    },
+    {
+      "name": "Heroic Intervention",
+      "qty": 1
+    },
+    {
+      "name": "Honored Dreyleader",
+      "qty": 1
+    },
+    {
+      "name": "Idol of Oblivion",
+      "qty": 1
+    },
+    {
+      "name": "Llanowar Wastes",
+      "qty": 1
+    },
+    {
+      "name": "Mirkwood Bats",
+      "qty": 1
+    },
+    {
+      "name": "Moldervine Reclamation",
+      "qty": 1
+    },
+    {
+      "name": "Nadier's Nightblade",
+      "qty": 1
+    },
+    {
+      "name": "Nature's Lore",
+      "qty": 1
+    },
+    {
+      "name": "Necroblossom Snarl",
+      "qty": 1
+    },
+    {
+      "name": "Oran-Rief, the Vastwood",
+      "qty": 1
+    },
+    {
+      "name": "Overgrown Tomb",
+      "qty": 1
+    },
+    {
+      "name": "Parallel Lives",
+      "qty": 1
+    },
+    {
+      "name": "Path of Ancestry",
+      "qty": 1
+    },
+    {
+      "name": "Peregrin Took",
+      "qty": 1
+    },
+    {
+      "name": "Pitiless Plunderer",
+      "qty": 1
+    },
+    {
+      "name": "Plumb the Forbidden",
+      "qty": 1
+    },
+    {
+      "name": "Prosperous Innkeeper",
+      "qty": 1
+    },
+    {
+      "name": "Putrefy",
+      "qty": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "qty": 1
+    },
+    {
+      "name": "Ravenous Squirrel",
+      "qty": 1
+    },
+    {
+      "name": "Rootcast Apprenticeship",
+      "qty": 1
+    },
+    {
+      "name": "Saw in Half",
+      "qty": 1
+    },
+    {
+      "name": "Scurry Oak",
+      "qty": 1
+    },
+    {
+      "name": "Scurry of Squirrels",
+      "qty": 1
+    },
+    {
+      "name": "Second Harvest",
+      "qty": 1
+    },
+    {
+      "name": "Shamanic Revelation",
+      "qty": 1
+    },
+    {
+      "name": "Skullclamp",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Squirrel Mob",
+      "qty": 1
+    },
+    {
+      "name": "Squirrel Nest",
+      "qty": 1
+    },
+    {
+      "name": "Squirrel Sanctuary",
+      "qty": 1
+    },
+    {
+      "name": "Squirrel Sovereign",
+      "qty": 1
+    },
+    {
+      "name": "Swamp",
+      "qty": 7
+    },
+    {
+      "name": "Swarmyard",
+      "qty": 1
+    },
+    {
+      "name": "Swarmyard Massacre",
+      "qty": 1
+    },
+    {
+      "name": "Sword of the Squeak",
+      "qty": 1
+    },
+    {
+      "name": "Tainted Wood",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Resilience",
+      "qty": 1
+    },
+    {
+      "name": "Tear Asunder",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Malady",
+      "qty": 1
+    },
+    {
+      "name": "The Odd Acorn Gang",
+      "qty": 1
+    },
+    {
+      "name": "The Unbeatable Squirrel Girl",
+      "qty": 1
+    },
+    {
+      "name": "Thornvault Forager",
+      "qty": 1
+    },
+    {
+      "name": "Tireless Provisioner",
+      "qty": 1
+    },
+    {
+      "name": "Toski, Bearer of Secrets",
+      "qty": 1
+    },
+    {
+      "name": "Twilight Mire",
+      "qty": 1
+    },
+    {
+      "name": "Undergrowth Stadium",
+      "qty": 1
+    },
+    {
+      "name": "Valley Rotcaller",
+      "qty": 1
+    },
+    {
+      "name": "Verdant Catacombs",
+      "qty": 1
+    },
+    {
+      "name": "Viridescent Bog",
+      "qty": 1
+    },
+    {
+      "name": "Warren Soultrader",
+      "qty": 1
+    },
+    {
+      "name": "Woodland Cemetery",
+      "qty": 1
+    },
+    {
+      "name": "Yavimaya, Cradle of Growth",
+      "qty": 1
+    },
+    {
+      "name": "Zulaport Cutthroat",
+      "qty": 1
+    }
+  ]
+}

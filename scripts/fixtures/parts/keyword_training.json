@@ -1,0 +1,9 @@
+{"part": "keyword:training (702.149)", "ops": [], "cards": "fixtures/parts/keyword-k8-cards.json", "note": "read/keyword.js DONE training: 'Whenever this creature attacks with another creature with greater power, put a +1/+1 counter on this creature.'",
+"rows":[
+{"card": "Gryff Rider", "variation": "attacks beside a greater power: a counter", "steps": [{"put": "me:Gryff Rider"}, {"put": "me:Hill Giant"}, {"run": "combat:me"}, {"counters": {"me:Gryff Rider": {"+1/+1": 1}}}]},
+{"card": "Gryff Rider", "variation": "beside an equal power: none", "steps": [{"put": "me:Gryff Rider"}, {"put": "me:Runeclaw Bear"}, {"run": "combat:me"}, {"counters": {"me:Gryff Rider": {"+1/+1": 0}}}]},
+{"card": "Parish-Blade Trainee", "variation": "a counter", "steps": [{"put": "me:Parish-Blade Trainee"}, {"put": "me:Runeclaw Bear"}, {"run": "combat:me"}, {"counters": {"me:Parish-Blade Trainee": {"+1/+1": 1}}}]},
+{"card": "Hopeful Initiate", "variation": "alone: none", "steps": [{"put": "me:Hopeful Initiate"}, {"run": "combat:me"}, {"counters": {"me:Hopeful Initiate": {"+1/+1": 0}}}]},
+{"card": "Hopeful Initiate", "variation": "a counter", "steps": [{"put": "me:Hopeful Initiate"}, {"put": "me:Runeclaw Bear"}, {"run": "combat:me"}, {"counters": {"me:Hopeful Initiate": {"+1/+1": 1}}}]},
+{"card": "Apprentice Sharpshooter", "variation": "who: seat 3 attacks, its own trainer", "seats": 3, "steps": [{"put": "op2:Apprentice Sharpshooter"}, {"put": "op2:Hill Giant"}, {"run": "combat:op2"}, {"counters": {"op2:Apprentice Sharpshooter": {"+1/+1": 1}}}]}
+]}

@@ -234,7 +234,9 @@ const castFrom = (g, put, name, opts) => { const o = put(g, name, 'hand'); const
 {
   const { t, g, put } = pod([['Bloodlord of Vaasgoth'], []]);
   const me = g[0]; put(me, 'Bloodlord of Vaasgoth');
-  check('Bloodlord of Vaasgoth ("it gains bloodthirst 3" on a spell): flagged, not modelled', skipsOf(me, 'Bloodlord of Vaasgoth').some(r => /^keyword: bloodthirst/.test(r)), skipsOf(me, 'Bloodlord of Vaasgoth'));
+  // T114: read and played (a Vampire spell cast after an opponent was dealt damage enters with 3 counters: scripts/sim-part-t114-test.js)
+  const bl = me.bf.find(o => o.def.name === 'Bloodlord of Vaasgoth'), gk = bl.def.triggers.flatMap(r => (r.a.effects || []).map(e => [e, r.a])).find(([e]) => e.op === 'grant_keyword');
+  check('Bloodlord of Vaasgoth ("it gains bloodthirst 3" on a spell): read as spell_gains bloodthirst 3, no gap', !skipsOf(me, 'Bloodlord of Vaasgoth').some(r => /bloodthirst/.test(r)) && gk && require('../engine2/sim/read/grant_keyword').read(gk[0], gk[1], bl.def).form === 'spell_gains' && gk[0].rd.n === 3, [skipsOf(me, 'Bloodlord of Vaasgoth'), gk && gk[0].rd]);
 }
 
 console.log('afflict (702.130): whenever it becomes blocked, the defending player loses N life');

@@ -1,0 +1,379 @@
+{
+ "part": "keyword:toxic",
+ "ops": [],
+ "cards": "./fixtures/parts/p55-cards.json",
+ "rows": [
+  {
+   "card": "Tyrranax Rex",
+   "variation": "Toxic N: a player dealt combat damage by it also gets N poison counters (702.164a, 702.164c) (the AI seat attacks)",
+   "text": "Toxic 4",
+   "steps": [
+    {
+     "put": "me:Tyrranax Rex"
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "op has 4 poison": "poison:op:4",
+      "and took 8 damage": "life:op:32"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bloodroot Apothecary",
+   "variation": "Toxic N: a player dealt combat damage by it also gets N poison counters (702.164a, 702.164c) (the AI seat attacks)",
+   "text": "Toxic 2",
+   "steps": [
+    {
+     "put": "me:Bloodroot Apothecary"
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "op has 2 poison": "poison:op:2",
+      "and took 3 damage": "life:op:37"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Myr Convert",
+   "variation": "Toxic N: a player dealt combat damage by it also gets N poison counters (702.164a, 702.164c) (the AI seat attacks)",
+   "text": "Toxic 1",
+   "steps": [
+    {
+     "put": "me:Myr Convert"
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "op has 1 poison": "poison:op:1",
+      "and took 2 damage": "life:op:38"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bloated Contaminator",
+   "variation": "Toxic N: a player dealt combat damage by it also gets N poison counters (702.164a, 702.164c) (the AI seat attacks)",
+   "text": "Toxic 1",
+   "steps": [
+    {
+     "put": "me:Bloated Contaminator"
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "and took 4 damage": "life:op:36",
+      "op has 1 poison from toxic + 1 from its proliferate trigger (701.27a)": "poison:op:2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Venerated Rotpriest",
+   "variation": "Toxic N: a player dealt combat damage by it also gets N poison counters (702.164a, 702.164c) (the AI seat attacks)",
+   "text": "Toxic 1",
+   "steps": [
+    {
+     "put": "me:Venerated Rotpriest"
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "op has 1 poison": "poison:op:1",
+      "and took 1 damage": "life:op:39"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Venomous Brutalizer",
+   "variation": "Toxic N: a player dealt combat damage by it also gets N poison counters (702.164a, 702.164c) (the AI seat attacks)",
+   "text": "Toxic 3",
+   "steps": [
+    {
+     "put": "me:Venomous Brutalizer"
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "op has 3 poison": "poison:op:3",
+      "and took 4 damage": "life:op:36"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Contaminant Grafter",
+   "variation": "toxic in a keyword line with others ('Trample, toxic 1', 'Flying, vigilance, toxic 2', 'Menace, toxic 1')",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Contaminant Grafter"
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "op has 1 poison from toxic + 1 from its proliferate trigger (701.27a)": "poison:op:2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ixhel, Scion of Atraxa",
+   "variation": "toxic in a keyword line with others ('Trample, toxic 1', 'Flying, vigilance, toxic 2', 'Menace, toxic 1')",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Ixhel, Scion of Atraxa"
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "op has 2 poison": "poison:op:2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vishgraz, the Doomhive",
+   "variation": "toxic in a keyword line with others ('Trample, toxic 1', 'Flying, vigilance, toxic 2', 'Menace, toxic 1')",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Vishgraz, the Doomhive"
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "op has 1 poison": "poison:op:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Glissa's Retriever",
+   "variation": "toxic in a keyword line with others ('Trample, toxic 1', 'Flying, vigilance, toxic 2', 'Menace, toxic 1')",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Glissa's Retriever"
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "op has 3 poison": "poison:op:3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Myr Convert",
+   "variation": "the person's seat is attacked by a toxic creature: they get the poison counters",
+   "text": "Toxic 1",
+   "steps": [
+    {
+     "put": "op:Myr Convert"
+    },
+    {
+     "run": "combat:op"
+    },
+    {
+     "expect": {
+      "the person has 1 poison": "poison:me:1"
+     }
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Tyrranax Rex",
+   "variation": "the person's seat is attacked by a toxic creature: they get the poison counters",
+   "text": "Toxic 4",
+   "steps": [
+    {
+     "put": "op:Tyrranax Rex"
+    },
+    {
+     "run": "combat:op"
+    },
+    {
+     "expect": {
+      "the person has 4 poison": "poison:me:4"
+     }
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Bloodroot Apothecary",
+   "variation": "the person's seat is attacked by a toxic creature: they get the poison counters",
+   "text": "Toxic 2",
+   "steps": [
+    {
+     "put": "op:Bloodroot Apothecary"
+    },
+    {
+     "run": "combat:op"
+    },
+    {
+     "expect": {
+      "the person has 2 poison": "poison:me:2"
+     }
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Myr Convert",
+   "variation": "blocked (no trample): no player was dealt damage, so no poison counters (702.164c)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Myr Convert"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "run": "combat:me:op:Hill Giant"
+    },
+    {
+     "expect": {
+      "op has no poison": "poison:op:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Venerated Rotpriest",
+   "variation": "blocked (no trample): no player was dealt damage, so no poison counters (702.164c)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Venerated Rotpriest"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "run": "combat:me:op:Hill Giant"
+    },
+    {
+     "expect": {
+      "op has no poison": "poison:op:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bloodroot Apothecary",
+   "variation": "blocked (no trample): no player was dealt damage, so no poison counters (702.164c)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Bloodroot Apothecary"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "run": "combat:me:op:Hill Giant"
+    },
+    {
+     "expect": {
+      "op has no poison": "poison:op:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Plague Nurse",
+   "variation": "printed and granted instances add up (702.164b): Plague Nurse's 'each other creature you control with toxic gains toxic 1'",
+   "text": "{2}{G}: Each other creature you control with toxic gains toxic 1 until end of turn.",
+   "steps": [
+    {
+     "put": "me:Plague Nurse"
+    },
+    {
+     "put": "me:Myr Convert"
+    },
+    {
+     "activate": "me:Plague Nurse"
+    },
+    {
+     "untap": "me:Plague Nurse"
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "op has 2 (Nurse) + 2 (Myr: 1 printed + 1 granted) poison": "poison:op:4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tyrranax Rex",
+   "variation": "keyword:toxic read: rdKw.toxic param N",
+   "text": "",
+   "steps": [
+    {
+     "expect": {
+      "keyword:toxic read": "kw:Tyrranax Rex:toxic:read",
+      "no words:keyword:toxic": "part:Tyrranax Rex:toxic:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Contaminant Grafter",
+   "variation": "keyword:toxic read: rdKw.toxic param N",
+   "text": "",
+   "steps": [
+    {
+     "expect": {
+      "keyword:toxic read": "kw:Contaminant Grafter:toxic:read",
+      "no words:keyword:toxic": "part:Contaminant Grafter:toxic:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ixhel, Scion of Atraxa",
+   "variation": "keyword:toxic read: rdKw.toxic param N",
+   "text": "",
+   "steps": [
+    {
+     "expect": {
+      "keyword:toxic read": "kw:Ixhel, Scion of Atraxa:toxic:read",
+      "no words:keyword:toxic": "part:Ixhel, Scion of Atraxa:toxic:not"
+     }
+    }
+   ]
+  }
+ ]
+}

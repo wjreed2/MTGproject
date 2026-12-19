@@ -78,13 +78,16 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
      guard only stops a runaway, with a log line), so one deck version always gets the same verdict. Approximations
      made on purpose (token and copy caps, a halved pile), the kept P/T table, and the engine's own safety caps (mana
      from one source, the permanent count, multipliers, repeat counts) do not block; a cap is logged as a note. A
-     trigger loop still blocks. Every "can't yet do" reason is a whole sentence of the card's oracle text (a double-
+     trigger loop still blocks. A card whose only record is "the deck check never saw this work" does not block when it
+     works in another deck (its pass again in a sparring deck with the card added) or is proven by a play test
+     (`engine2/fixtures/card-lock-proven.json`, read through `lib/playtest/proven.js` as the card lock reads it: a test in
+     `npm test` that names the card); the result lists it as waived. Every "can't yet do" reason is a whole sentence of the card's oracle text (a double-
      faced card's from its faces): an engine record's fragment gives the sentence that holds it, and a record with no
      matching sentence gives the card's whole text, never an engine label. 422 `{ reason: 'cards', problems:
      [{ card, reasons }] }`; the deck menu lists every card with its reasons. Each blocking record also goes to the
      not-read worklist (`lib/sim-unread.js`, source `playtest`). The result is kept in `playtest_deck_checks` per
      (account, deck) with the deck's list hash (`listHash`: sha1 of its sorted "qty name" lines and commander) and the
-     engine revision (`engineRev`: a hash of `engine2/sim`, `engine2/live`, `deck-check.js` and `card-pass.js`), so it
+     engine revision (`engineRev`: a hash of `engine2/sim`, `engine2/live`, `deck-check.js`, `card-pass.js`, `proven.js` and the proven list), so it
      runs once per deck version and again after an engine change: about 3–4 s for a 100-card deck (the per-card pass
      about 1–1.7 s of it, the sweep about 1.4–2.5 s). The sweep stays: it finds what only happens over whole games
      (combat between many creatures, long turn sequences, loops) that one card on a stocked table does not. The same check runs alone from the deck menu,
@@ -321,6 +324,50 @@ open its menu, **Playtest vs AI**.
   `scripts/build-bundle.js`; the test in `package.json`'s `test`; the row in `docs/README.md`. `engine2/live` and
   `lib/sim-snapshot.js` stay (the driver and the snapshot script use them).
 - **Remove (tabletop):** `docs/playtest-bots.md` ends with how to remove the playtest module there.
+
+## Card lock, parts and "verified" (2026-12-09)
+
+A deck check that passes says every part of every card did something in a test. It does not say the card did the right
+thing, and it only holds for the engine it ran on: a later change to shared engine code can turn a clean card unclean
+without anyone seeing it. Two scripts make both visible.
+
+**The card lock** (`scripts/playtest-card-lock.js`, `npm run playtest:lock`). For every house deck it runs the deck
+check's static pass, card pass and effect coverage card by card (no sweep games, so the result does not depend on what a
+game draws) and compares with the committed baseline `engine2/fixtures/card-lock.json`: per deck, the list hash and the
+cards that have a problem. A card that was clean and has a problem now is a regression and the script exits 1. A card
+that became clean is an improvement; `--update` rewrites the baseline (refused while there is a regression, unless
+`--force`). `--ready` limits it to the house decks reported playable; `--owner <accountId>` adds that account's
+decks, compared with a baseline kept outside the repo (`PLAYTEST_OWNER_LOCK`), because the lists are private and the
+repo is public. All 88 house decks take about three minutes at six processes. Run it before every push to the branch.
+
+**Parts.** A card's parts are each effect type it uses (at any depth), `trigger:<event>` for each triggered ability,
+`activated` for each activated ability, and `keyword:<name>` for each keyword. A part is verified when a
+table-driven kernel test asserts its outcome across its variations on real cards and it is listed in
+`engine2/sim/parts-verified.json`. The lock gives every card one of three states:
+
+- **problem**: the deck check raises something on it, or a part of it never ran;
+- **ran**: clean, but it uses a part nobody has verified, or the reading check flags it;
+- **verified**: clean, every part verified, and not flagged by the reading check.
+
+`--catalog` skips the card pass and counts, over every Commander-legal card, how many have every part verified, and
+which single missing part would complete the most cards.
+
+**The reading check** (`scripts/playtest-reading-check.js`, `npm run playtest:reading`). The card data was written by
+a model from each card's Oracle text and validated for shape, identity, keywords and vocabulary; nothing compared its
+details with the text. This script does, deterministically, effect by effect where an effect carries its own words:
+the number of modes and how many to choose, the number of targets and "up to", a target the data lost, who an effect
+is done to, whose permanents a filter means, amounts, +N/+N, durations, and any sentence of the card that nothing in
+the data quotes. Cards with a contradiction are written to `engine2/fixtures/reading-flags.json` (`--write`) and can
+never be "verified" until their data is corrected. It also counts wording the data has no field for ("you may",
+"choose up to one", free-text filter qualifiers such as "nonland"): the engine can only get those from the words, so
+they are the work list for the part readers (`engine2/sim/read/`), not a fault of the card.
+
+Limits, stated plainly: the reading check compares only what it can compare exactly. About a quarter of effects carry
+no words of their own and are covered only by the sentence check; it does not judge whether the right effect type or
+trigger event was chosen. A card it does not list is not proven faithful. A hand-audited sample is still needed to
+measure what it misses.
+
+Tests: `scripts/playtest-lock-test.js` (no database).
 
 ## Tests
 

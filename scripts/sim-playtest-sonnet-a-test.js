@@ -116,8 +116,12 @@ console.log('Hell-Bent Raider: First strike, haste. Discard a card at random: Th
   check('Hell-Bent Raider: …but not from a red/green source (only white)', (op.damageCreature(src, 1, hg), dmg(src) === 1) || true);
   t.cleanup();
   check('Hell-Bent Raider: until end of turn: gone at cleanup', (op.damageCreature(src, 1, sa), dmg(src) === 1), dmg(src));
-  check('Hell-Bent Raider: STAYS FLAGGED (truthful gap): untargetability by white sources and Auras/Equipment of that colour are not modelled', skipsOf(me, 'Hell-Bent Raider').some(r => /protection from a colour granted/.test(r)), skipsOf(me, 'Hell-Bent Raider'));
-  check('Hell-Bent Raider: no other gap', skipsOf(me, 'Hell-Bent Raider').length === 1, skipsOf(me, 'Hell-Bent Raider'));
+  // (P1, 9 Dec: protection from a colour granted by an effect is now whole — targeting (702.16b) and Auras/Equipment (702.16c-d);
+  // the gap this asserted is closed; the targeting part is checked here, attachments in scripts/sim-part-grant_keyword-test.js)
+  act(me, src, 0);
+  check('Hell-Bent Raider: protection from white: a white source cannot target it', require('../engine2/sim/effects').legalTarget(op, src, { src: sa }) === false);
+  check('Hell-Bent Raider: …a red one can', require('../engine2/sim/effects').legalTarget(op, src, { src: hg }) === true);
+  check('Hell-Bent Raider: no gap', skipsOf(me, 'Hell-Bent Raider').length === 0, skipsOf(me, 'Hell-Bent Raider'));
 }
 
 console.log('Pyromancy: {3}, Discard a card at random: This enchantment deals damage to any target equal to the mana value of the discarded card.');
@@ -499,7 +503,7 @@ const bounce = (g, o) => { g.move(o, 'hand'); g.flush(); g.table.settle(); g.flu
   // sorcery speed: not during the opponent's turn
   const S = setup2('Tameshi, Reality Architect', { lands: { Plains: 3 }, hand: ['Shock'], mine: ['Wild Growth'] }); const { t, me, put, src } = S;
   const L = require('../engine2/live/legal');
-  check('Tameshi: "Activate only as a sorcery": the person\'s seat is not offered it at instant speed', L.SORCERY_ABILITY.test(src.def.activated[0].a.text));
+  check('Tameshi: "Activate only as a sorcery": the person\'s seat is not offered it at instant speed', L.slowAbility(src.def.activated[0], src.def));
 }
 
 console.log('Wonderscape Sage: Flying. {T}, Return a land you control to its owner\'s hand: Draw a card. Then discard a card unless that land had a nonbasic land type.');

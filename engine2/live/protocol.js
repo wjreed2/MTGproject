@@ -104,6 +104,8 @@
  *   counters    { card: CardRef, counters: {kind: n} }      absolute: the card's counters are now exactly these (loyalty too)
  *   pt          { card: CardRef, power, toughness }         a creature's current power / toughness (weight 0 when it first appears)
  *   damage      { card: CardRef, damage, delta }            damage marked on a creature now (0 at cleanup)
+ *   keywords    { card: CardRef, keywords: string[], granted: string[], lost: string[] }   a creature's keywords changed on the battlefield (current
+ *               list; granted = not printed, lost = printed but gone); a face-down creature's never
  *   status      { card: CardRef, status: string[] }         absolute: what the rules say of a permanent beyond its counters
  *                                                            ('goaded', 'exerted', "doesn't untap", 'no abilities', 'ring-bearer',
  *                                                            'damage prevented' — a fog this turn, 'bestowed' — an Aura cast
@@ -149,7 +151,7 @@
  *   choose    { what: 'targets'|'bottom'|'discard'|'sacrifice'|'aura_host'|…, purpose?: 'damage'|'player'|'counter_spell'|…,
  *               source?: CardRef, min, max, options: (CardOpt | { key: 'player:s', kind: 'player', seat, name, life })[] }
  *             → { choose: [key | ext | name] }                                                    default: the AI's pick
- *   yesno     { what: 'may'|'pay'|'attack_tax'|'dredge'|'echo'|…, card?, amount? }  → { yes: boolean }   default: per prompt
+ *   yesno     { what: 'may'|'pay'|'attack_tax'|'block_tax'|'dredge'|'echo'|…, card?, amount? }  → { yes: boolean }   default: per prompt
  *   x         { what: 'x', card, min, max }               → { value }                              default: max
  *   number    { what, card, min, max }                    → { value }                              default: the AI's pick
  *   modes     { card, min, max, options: [{ index, text }] }   → { modes: [index] }                default: the AI's pick
@@ -178,7 +180,7 @@
  *
  * Intents (checked by the rules; refused with a private `refused` op and its reason if not legal now):
  *   play_land     { id? | card, back? }
- *   cast          { id? | card, mode?, targets?: [key | 'player:s' | { name }], x?, kick?, buyback?, entwine?, replicate?: n, offspring?: bool, squad?: n, splice?: [card], casualty?: card | false, modes?: [index], tap?: [card] }
+ *   cast          { id? | card, mode?, targets?: [key | 'player:s' | { name }], x?, kick?, buyback?, fullCost?: bool, entwine?, replicate?: n, offspring?: bool, squad?: n, splice?: [card], casualty?: card | false, modes?: [index], tap?: [card] }
  *                 targets / modes / x named here are used when the spell asks for them; the rest are prompts
  *   activate      { id? | card, ability?, text?, targets?, x? }    abilities, loyalty, crew, cycling, unlock, …
  *   tap_mana      { card | cards, color? }       tap a mana source into the pool ahead of a payment
@@ -290,7 +292,7 @@ function applyOp(m, op) {
       break;
     }
     case 'game_over': m.over = true; break;
-    default: break;      // say, step, attack, blocks, trigger, ability, resolve, combat_damage, pt, damage, status, refused, drawn, hand: shown, not tracked here
+    default: break;      // reveal, say, step, attack, blocks, trigger, ability, resolve, combat_damage, pt, damage, status, refused, drawn, hand: shown, not tracked here
   }
   return m;
 }

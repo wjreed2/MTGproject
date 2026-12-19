@@ -1,0 +1,1178 @@
+{
+ "part": "who (t14 reading-flag rows)",
+ "note": "T14, 11 Dec: three-seat rows behind two narrowings of the reading check's target_invented (scripts/playtest-reading-check.js eventFollow, giveChosen). 'That player' said once and then 'it' / 'their': the damaged player (op2, with hexproof from Leyline of Sanctity: no target) loses the cards, op nothing. 'An opponent gains control of it': the controller chooses the opponent as it resolves (the person is asked; the AI picks); not a target. Runner: scripts/sim-part-reflexive-test.js. 'The exiled card's owner creates': the owner of the card exiled with Skyclave Apparition gets the token (read/create_token.js exiled_owner). A granted ability's verb inside quotes (Harmonic Sliver, Necrotic Sliver): the granted ability destroys the target it names. Damage replacements filed with a target_opponent (Fiendish Duo, Twinflame Tyrant, Ojer Axonil): the amount changes only for the players the words name; nothing is targeted. 'One or more ... cards are put into your graveyard from anywhere', once each turn (Crawling Infestation, Crawling Sensation): the first card fires it, no more that turn; yours only; Infestation only on your turn.",
+ "rows": [
+  {
+   "card": "Thief of Sanity",
+   "variation": "deals combat damage to a player: that player's library, then their graveyard (no target)",
+   "decks": {
+    "me": [
+     "Thief of Sanity"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Leyline of Sanctity"
+    ]
+   },
+   "put": [
+    "op2:Leyline of Sanctity",
+    "me:Thief of Sanity"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Thief of Sanity",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "n": {
+     "op2:library": 57,
+     "op2:graveyard": 2,
+     "op:library": 61,
+     "op:graveyard": 0,
+     "op:exile": 0
+    },
+    "life": {
+     "op2": 38
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Thief of Sanity",
+   "variation": "deals combat damage to a player: that player's library, then their graveyard (no target)",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Thief of Sanity"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Leyline of Sanctity"
+    ]
+   },
+   "put": [
+    "op2:Leyline of Sanctity",
+    "me:Thief of Sanity"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Thief of Sanity",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "n": {
+     "op2:library": 57,
+     "op2:graveyard": 2,
+     "op:library": 61,
+     "op:graveyard": 0,
+     "op:exile": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Rev, Tithe Extractor",
+   "variation": "deals combat damage to a player: that player's library, then exile it (no target)",
+   "decks": {
+    "me": [
+     "Rev, Tithe Extractor"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Leyline of Sanctity"
+    ]
+   },
+   "put": [
+    "op2:Leyline of Sanctity",
+    "me:Rev, Tithe Extractor"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Rev, Tithe Extractor",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "n": {
+     "op2:library": 59,
+     "me:battlefield": 2,
+     "op:library": 61,
+     "op:exile": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Rev, Tithe Extractor",
+   "variation": "deals combat damage to a player: that player's library, then exile it (no target)",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Rev, Tithe Extractor"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Leyline of Sanctity"
+    ]
+   },
+   "put": [
+    "op2:Leyline of Sanctity",
+    "me:Rev, Tithe Extractor"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Rev, Tithe Extractor",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "n": {
+     "op2:library": 59,
+     "me:battlefield": 2,
+     "op:library": 61,
+     "op:exile": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Edward Kenway",
+   "variation": "deals combat damage to a player: that player's library, then exile it (no target)",
+   "decks": {
+    "me": [
+     "Edward Kenway",
+     "Smuggler's Copter"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Leyline of Sanctity"
+    ]
+   },
+   "put": [
+    "op2:Leyline of Sanctity",
+    "me:Edward Kenway",
+    "me:Smuggler's Copter"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "crew": "me:Smuggler's Copter",
+     "attack": [
+      [
+       "me:Smuggler's Copter",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "n": {
+     "op2:library": 59,
+     "op2:exile": 1,
+     "op:library": 61,
+     "op:exile": 0
+    },
+    "life": {
+     "op2": 37
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Akroan Horse",
+   "variation": "an opponent gains control of it: the person chooses which",
+   "decks": {
+    "me": [
+     "Akroan Horse"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [],
+   "ans": {
+    "targets": "player:2"
+   },
+   "do": [
+    {
+     "cast": "me:Akroan Horse"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Akroan Horse": "battlefield:op2"
+    },
+    "asked": [
+     "ask choose/targets: Akroan Horse: gains control of Akroan Horse: choose an opponent"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Akroan Horse",
+   "variation": "an opponent gains control of it: the person chooses which",
+   "decks": {
+    "me": [
+     "Akroan Horse"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [],
+   "ans": {
+    "targets": "player:1"
+   },
+   "do": [
+    {
+     "cast": "me:Akroan Horse"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Akroan Horse": "battlefield:op"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Akroan Horse",
+   "variation": "an opponent gains control of it: the AI chooses an opponent",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Akroan Horse"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [],
+   "do": [
+    {
+     "cast": "me:Akroan Horse"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Akroan Horse": "battlefield:op"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Wishclaw Talisman",
+   "variation": "an opponent gains control of this artifact: the person chooses which",
+   "decks": {
+    "me": [
+     "Wishclaw Talisman",
+     "Hill Giant"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Wishclaw Talisman"
+   ],
+   "ans": {
+    "targets": "player:2",
+    "search": "Hill Giant"
+   },
+   "do": [
+    {
+     "activate": "me:Wishclaw Talisman",
+     "pool": [
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Wishclaw Talisman": "battlefield:op2"
+    },
+    "asked": [
+     "ask choose/targets: Wishclaw Talisman: gains control of Wishclaw Talisman: choose an opponent"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Wishclaw Talisman",
+   "variation": "an opponent gains control of this artifact: the AI chooses an opponent",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Wishclaw Talisman",
+     "Hill Giant"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Wishclaw Talisman"
+   ],
+   "do": [
+    {
+     "activate": "me:Wishclaw Talisman",
+     "pool": [
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Wishclaw Talisman": "battlefield:op"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Skyclave Apparition",
+   "variation": "the exiled card's owner creates the token (op2's card exiled: op2 gets it, not you, not op)",
+   "decks": {
+    "me": [
+     "Skyclave Apparition",
+     "Swords to Plowshares"
+    ],
+    "op": [
+     "Sol Ring"
+    ],
+    "op2": [
+     "Arcane Signet"
+    ]
+   },
+   "put": [
+    "op:Sol Ring",
+    "op2:Arcane Signet"
+   ],
+   "do": [
+    {
+     "cast": "me:Skyclave Apparition",
+     "aim": "op2:Arcane Signet"
+    },
+    {
+     "cast": "me:Swords to Plowshares",
+     "aim": "me:Skyclave Apparition"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op2:Arcane Signet": "exile",
+     "op:Sol Ring": "battlefield",
+     "me:Skyclave Apparition": "exile"
+    },
+    "n": {
+     "op2:battlefield": 1,
+     "op:battlefield": 1,
+     "me:battlefield": 0
+    },
+    "log": [
+     "Illusion"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Skyclave Apparition",
+   "variation": "the exiled card's owner creates the token (op2's card exiled: op2 gets it, not you, not op)",
+   "decks": {
+    "me": [
+     "Skyclave Apparition",
+     "Swords to Plowshares"
+    ],
+    "op": [
+     "Sol Ring"
+    ],
+    "op2": [
+     "Arcane Signet"
+    ]
+   },
+   "put": [
+    "op:Sol Ring",
+    "op2:Arcane Signet"
+   ],
+   "do": [
+    {
+     "cast": "me:Skyclave Apparition",
+     "aim": "op2:Arcane Signet"
+    },
+    {
+     "cast": "me:Swords to Plowshares",
+     "aim": "me:Skyclave Apparition"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op2:Arcane Signet": "exile",
+     "op:Sol Ring": "battlefield",
+     "me:Skyclave Apparition": "exile"
+    },
+    "n": {
+     "op2:battlefield": 1,
+     "op:battlefield": 1,
+     "me:battlefield": 0
+    },
+    "log": [
+     "Illusion"
+    ],
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Harmonic Sliver",
+   "variation": "a granted ability's verb in quotes: all Slivers have \"When this permanent enters, destroy target artifact or enchantment\"",
+   "decks": {
+    "me": [
+     "Harmonic Sliver"
+    ],
+    "op": [
+     "Sol Ring"
+    ],
+    "op2": [
+     "Arcane Signet"
+    ]
+   },
+   "put": [
+    "op:Sol Ring",
+    "op2:Arcane Signet"
+   ],
+   "do": [
+    {
+     "cast": "me:Harmonic Sliver",
+     "aim": "op2:Arcane Signet"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op2:Arcane Signet": "graveyard",
+     "op:Sol Ring": "battlefield",
+     "me:Harmonic Sliver": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Harmonic Sliver",
+   "variation": "a granted ability's verb in quotes: all Slivers have \"When this permanent enters, destroy target artifact or enchantment\"",
+   "decks": {
+    "me": [
+     "Harmonic Sliver"
+    ],
+    "op": [
+     "Sol Ring"
+    ],
+    "op2": [
+     "Arcane Signet"
+    ]
+   },
+   "put": [
+    "op:Sol Ring",
+    "op2:Arcane Signet"
+   ],
+   "do": [
+    {
+     "cast": "me:Harmonic Sliver",
+     "aim": "op2:Arcane Signet"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op2:Arcane Signet": "graveyard",
+     "op:Sol Ring": "battlefield",
+     "me:Harmonic Sliver": "battlefield"
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Necrotic Sliver",
+   "variation": "a granted ability's verb in quotes: all Slivers have \"{3}, Sacrifice this permanent: Destroy target permanent\"",
+   "decks": {
+    "me": [
+     "Necrotic Sliver"
+    ],
+    "op": [
+     "Sol Ring"
+    ],
+    "op2": [
+     "Arcane Signet"
+    ]
+   },
+   "put": [
+    "op:Sol Ring",
+    "op2:Arcane Signet",
+    "me:Necrotic Sliver"
+   ],
+   "do": [
+    {
+     "activate": "me:Necrotic Sliver",
+     "granted": true,
+     "pool": [
+      "C",
+      "C",
+      "C"
+     ],
+     "aim": "op2:Arcane Signet"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op2:Arcane Signet": "graveyard",
+     "op:Sol Ring": "battlefield",
+     "me:Necrotic Sliver": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Necrotic Sliver",
+   "variation": "a granted ability's verb in quotes: all Slivers have \"{3}, Sacrifice this permanent: Destroy target permanent\"",
+   "decks": {
+    "me": [
+     "Necrotic Sliver"
+    ],
+    "op": [
+     "Sol Ring"
+    ],
+    "op2": [
+     "Arcane Signet"
+    ]
+   },
+   "put": [
+    "op:Sol Ring",
+    "op2:Arcane Signet",
+    "me:Necrotic Sliver"
+   ],
+   "do": [
+    {
+     "activate": "me:Necrotic Sliver",
+     "granted": true,
+     "pool": [
+      "C",
+      "C",
+      "C"
+     ],
+     "aim": "op2:Arcane Signet"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op2:Arcane Signet": "graveyard",
+     "op:Sol Ring": "battlefield",
+     "me:Necrotic Sliver": "graveyard"
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Fiendish Duo",
+   "variation": "damage replacement to an opponent (no target; read/damage.js mod): your Shock at op2 changed, op's Shock at you not, op's Shock at op2 only for 'a source'",
+   "decks": {
+    "me": [
+     "Fiendish Duo",
+     "Shock"
+    ],
+    "op": [
+     "Shock x2"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Fiendish Duo"
+   ],
+   "do": [
+    {
+     "cast": "me:Shock",
+     "aim": "player:op2"
+    },
+    {
+     "cast": "op:Shock",
+     "aim": "player:me"
+    },
+    {
+     "cast": "op:Shock",
+     "aim": "player:op2"
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 38,
+     "op": 40,
+     "op2": 32
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Fiendish Duo",
+   "variation": "damage replacement to an opponent (no target; read/damage.js mod): your Shock at op2 changed, op's Shock at you not, op's Shock at op2 only for 'a source'",
+   "decks": {
+    "me": [
+     "Fiendish Duo",
+     "Shock"
+    ],
+    "op": [
+     "Shock x2"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Fiendish Duo"
+   ],
+   "do": [
+    {
+     "cast": "me:Shock",
+     "aim": "player:op2"
+    },
+    {
+     "cast": "op:Shock",
+     "aim": "player:me"
+    },
+    {
+     "cast": "op:Shock",
+     "aim": "player:op2"
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 38,
+     "op": 40,
+     "op2": 32
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Twinflame Tyrant",
+   "variation": "damage replacement to an opponent (no target; read/damage.js mod): your Shock at op2 changed, op's Shock at you not, op's Shock at op2 only for 'a source'",
+   "decks": {
+    "me": [
+     "Twinflame Tyrant",
+     "Shock"
+    ],
+    "op": [
+     "Shock x2"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Twinflame Tyrant"
+   ],
+   "do": [
+    {
+     "cast": "me:Shock",
+     "aim": "player:op2"
+    },
+    {
+     "cast": "op:Shock",
+     "aim": "player:me"
+    },
+    {
+     "cast": "op:Shock",
+     "aim": "player:op2"
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 38,
+     "op": 40,
+     "op2": 34
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Twinflame Tyrant",
+   "variation": "damage replacement to an opponent (no target; read/damage.js mod): your Shock at op2 changed, op's Shock at you not, op's Shock at op2 only for 'a source'",
+   "decks": {
+    "me": [
+     "Twinflame Tyrant",
+     "Shock"
+    ],
+    "op": [
+     "Shock x2"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Twinflame Tyrant"
+   ],
+   "do": [
+    {
+     "cast": "me:Shock",
+     "aim": "player:op2"
+    },
+    {
+     "cast": "op:Shock",
+     "aim": "player:me"
+    },
+    {
+     "cast": "op:Shock",
+     "aim": "player:op2"
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 38,
+     "op": 40,
+     "op2": 34
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Ojer Axonil, Deepest Might // Temple of Power",
+   "variation": "damage replacement to an opponent (no target; read/damage.js mod): your Shock at op2 changed, op's Shock at you not, op's Shock at op2 only for 'a source'",
+   "decks": {
+    "me": [
+     "Ojer Axonil, Deepest Might // Temple of Power",
+     "Shock"
+    ],
+    "op": [
+     "Shock x2"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Ojer Axonil, Deepest Might"
+   ],
+   "do": [
+    {
+     "cast": "me:Shock",
+     "aim": "player:op2"
+    },
+    {
+     "cast": "op:Shock",
+     "aim": "player:me"
+    },
+    {
+     "cast": "op:Shock",
+     "aim": "player:op2"
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 38,
+     "op": 40,
+     "op2": 34
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Ojer Axonil, Deepest Might // Temple of Power",
+   "variation": "damage replacement to an opponent (no target; read/damage.js mod): your Shock at op2 changed, op's Shock at you not, op's Shock at op2 only for 'a source'",
+   "decks": {
+    "me": [
+     "Ojer Axonil, Deepest Might // Temple of Power",
+     "Shock"
+    ],
+    "op": [
+     "Shock x2"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Ojer Axonil, Deepest Might"
+   ],
+   "do": [
+    {
+     "cast": "me:Shock",
+     "aim": "player:op2"
+    },
+    {
+     "cast": "op:Shock",
+     "aim": "player:me"
+    },
+    {
+     "cast": "op:Shock",
+     "aim": "player:op2"
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 38,
+     "op": 40,
+     "op2": 34
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Opalescence",
+   "variation": "\"is a creature in addition to its other types\" filed as a set_pt alone (read/change_type.js reads the sentence whole)",
+   "decks": {
+    "me": [
+     "Opalescence",
+     "Leyline of Sanctity"
+    ]
+   },
+   "put": [
+    "me:Opalescence",
+    "me:Leyline of Sanctity"
+   ],
+   "do": [],
+   "expect": {
+    "pt": {
+     "me:Leyline of Sanctity": "4/4"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Unctus's Retrofitter",
+   "variation": "\"becomes an artifact creature with base power and toughness 4/4\" filed as a set_pt alone",
+   "decks": {
+    "me": [
+     "Unctus's Retrofitter",
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    "me:Sol Ring"
+   ],
+   "do": [
+    {
+     "cast": "me:Unctus's Retrofitter",
+     "aim": "me:Sol Ring"
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Sol Ring": "4/4"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Crawling Infestation",
+   "variation": "one or more creature cards put into your graveyard from anywhere during your turn, once each turn",
+   "decks": {
+    "me": [
+     "Crawling Infestation",
+     "Hill Giant",
+     "Llanowar Elves"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Crawling Infestation"
+   ],
+   "do": [
+    {
+     "toGy": "me:Hill Giant",
+     "active": "op"
+    },
+    {
+     "toGy": "op:Hill Giant",
+     "active": "me"
+    },
+    {
+     "toGy": "me:Llanowar Elves",
+     "active": "me"
+    }
+   ],
+   "expect": {
+    "n": {
+     "me:battlefield": 2,
+     "op:battlefield": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Crawling Infestation",
+   "variation": "one or more creature cards put into your graveyard from anywhere during your turn, once each turn",
+   "decks": {
+    "me": [
+     "Crawling Infestation",
+     "Hill Giant",
+     "Llanowar Elves"
+    ]
+   },
+   "put": [
+    "me:Crawling Infestation"
+   ],
+   "do": [
+    {
+     "toGy": "me:Hill Giant",
+     "active": "me"
+    },
+    {
+     "toGy": "me:Llanowar Elves",
+     "active": "me"
+    }
+   ],
+   "expect": {
+    "n": {
+     "me:battlefield": 2
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Crawling Sensation",
+   "variation": "one or more land cards put into your graveyard from anywhere for the first time each turn",
+   "decks": {
+    "me": [
+     "Crawling Sensation"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Crawling Sensation"
+   ],
+   "do": [
+    {
+     "toGy": "op:Forest",
+     "active": "me"
+    },
+    {
+     "toGy": "me:Forest",
+     "active": "me"
+    },
+    {
+     "toGy": "me:Island",
+     "active": "me"
+    },
+    {
+     "toGy": "me:Swamp",
+     "active": "op",
+     "newTurn": 2
+    }
+   ],
+   "expect": {
+    "n": {
+     "me:battlefield": 3,
+     "op:battlefield": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Sand Scout",
+   "variation": "one or more land cards put into your graveyard from anywhere, once each turn",
+   "decks": {
+    "me": [
+     "Sand Scout"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Sand Scout"
+   ],
+   "do": [
+    {
+     "toGy": "op:Forest",
+     "active": "op"
+    },
+    {
+     "toGy": "me:Forest",
+     "active": "op"
+    },
+    {
+     "toGy": "me:Island",
+     "active": "op"
+    },
+    {
+     "toGy": "me:Swamp",
+     "active": "me",
+     "newTurn": 2
+    }
+   ],
+   "expect": {
+    "n": {
+     "me:battlefield": 3,
+     "op:battlefield": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Stuffy Doll",
+   "variation": "it deals that much damage to the chosen player (chosen as it entered; not a target: op2 has hexproof)",
+   "decks": {
+    "me": [
+     "Stuffy Doll",
+     "Shock"
+    ],
+    "op": [],
+    "op2": [
+     "Leyline of Sanctity"
+    ]
+   },
+   "put": [
+    "op2:Leyline of Sanctity"
+   ],
+   "ans": {
+    "targets": "player:2"
+   },
+   "do": [
+    {
+     "cast": "me:Stuffy Doll"
+    },
+    {
+     "cast": "me:Shock",
+     "aim": "me:Stuffy Doll"
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 40,
+     "op": 40,
+     "op2": 38
+    },
+    "asked": [
+     "ask choose/targets: Stuffy Doll: choose a player"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Stuffy Doll",
+   "variation": "it deals that much damage to the chosen player: the AI chooses an opponent, its own ping",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Stuffy Doll"
+    ],
+    "op": [],
+    "op2": [
+     "Leyline of Sanctity"
+    ]
+   },
+   "put": [
+    "op2:Leyline of Sanctity",
+    "me:Stuffy Doll"
+   ],
+   "do": [
+    {
+     "activate": "me:Stuffy Doll"
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 40,
+     "op": 39,
+     "op2": 40
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Saskia the Unyielding",
+   "variation": "it deals that much damage to the chosen player (combat damage to op, the chosen op2 takes it too; its choose line is a gap of its own)",
+   "decks": {
+    "me": [
+     "Saskia the Unyielding",
+     "Hill Giant"
+    ],
+    "op": [],
+    "op2": [
+     "Leyline of Sanctity"
+    ]
+   },
+   "put": [
+    "op2:Leyline of Sanctity",
+    "me:Hill Giant"
+   ],
+   "ans": {
+    "targets": "player:2"
+   },
+   "do": [
+    {
+     "cast": "me:Saskia the Unyielding"
+    },
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Hill Giant",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 40,
+     "op": 37,
+     "op2": 37
+    }
+   }
+  }
+ ]
+}

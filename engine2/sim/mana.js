@@ -16,18 +16,24 @@ function parseCost(str) {
     const t = tok.slice(1, -1).toUpperCase();
     if (/^\d+$/.test(t)) { cost.generic += +t; cost.mv += +t; }
     else if (t === 'X') cost.x++;
-    else if (t === 'S') { cost.generic++; cost.mv++; }
+    else if (t === 'S') { cost.pips.push('S'); cost.mv++; }   // T119: {S} is paid only with mana from a snow source (107.4h; planOnce)
     else if (/^[WUBRGC]$/.test(t)) { cost.pips.push(t); cost.mv++; }
     else if (/^[WUBRG]\/P$/.test(t)) { cost.life += 2; cost.mv++; cost.phy.push(t[0]); }            // Phyrexian: 2 life unless phyWay
     else if (/^[WUBRG]\/[WUBRG]$/.test(t)) { cost.pips.push(t[0] + t[2]); cost.mv++; }
     else if (/^[WUBRG]\/[WUBRG]\/P$/.test(t)) { cost.life += 2; cost.mv++; cost.phy.push(t[0] + t[2]); }
-    else if (/^2\/[WUBRG]$/.test(t)) { cost.pips.push(t[2]); cost.mv += 2; }   // twobrid: paid as the colour
+    else if (/^2\/[WUBRG]$/.test(t)) { cost.pips.push(t[2]); cost.mv += 2; (cost.two = cost.two || []).push(t[2]); }   // twobrid: the colour, or {2} (twoWay)
     else if (/^C\/[WUBRG]$/.test(t)) { cost.pips.push('C' + t[2]); cost.mv++; }
   }
   return cost;
 }
 
-function cloneCost(c) { const o = { generic: c.generic, pips: c.pips.slice(), x: c.x, life: c.life, mv: c.mv, raw: c.raw, phy: (c.phy || []).slice() }; if (c.phyMana) o.phyMana = c.phyMana; return o; }
+function cloneCost(c) { const o = { generic: c.generic, pips: c.pips.slice(), x: c.x, life: c.life, mv: c.mv, raw: c.raw, phy: (c.phy || []).slice() }; if (c.phyMana) o.phyMana = c.phyMana; if (c.two) o.two = c.two.slice(); return o; }
+/** Monocoloured hybrid ({2/W}, 107.4e): the cost with k of its twobrid symbols paid as {2} instead of their colour. */
+function twoWay(c, k) {
+  const o = cloneCost(c), n = Math.max(0, Math.min(k | 0, (c.two || []).length));
+  for (let i = 0; i < n; i++) { const j = o.pips.indexOf(o.two[0]); if (j >= 0) o.pips.splice(j, 1); o.generic += 2; o.two.shift(); }
+  return o;
+}
 /** The cost with its first k Phyrexian pips paid with mana (a pip of that colour) instead of 2 life each. */
 function phyWay(c, k) {
   const o = cloneCost(c), n = Math.max(0, Math.min(k | 0, (c.phy || []).length));
@@ -36,49 +42,49 @@ function phyWay(c, k) {
   return o;
 }
 
-// What an add_mana effect produces, as units. `identity` is the commander's colour
-// identity string (e.g. 'R', 'WUB'); "any colour" is clamped to it — off-identity mana
-// is never needed by a legal deck.
-function parseProduced(mana, n, identity) {
-  const any = identity && identity.length ? identity : 'C';
-  const count = Math.max(0, Math.floor(n == null ? 1 : n));
-  const s = String(mana == null ? '' : mana).trim();
-  let unitsOnce;
-  if (/^two mana of different colou?rs$/i.test(s)) unitsOnce = [any, any];
-  else if (/^[WUBRGC](\s+and\s+[WUBRGC])+$/i.test(s)) unitsOnce = s.toUpperCase().match(/\b[WUBRGC]\b/g);
-  else if (!s || /any|chosen|identity|that color|one color/i.test(s)) unitsOnce = [any];
-  else {
-    const braced = (s.match(/\{([WUBRGCS])\}/gi) || []).map(t => t[1].toUpperCase());
-    let letters = braced.length ? braced : (/^[WUBRGC]+$/i.test(s) ? s.toUpperCase().split('') : []);
-    if (!letters.length && /^[WUBRGC](\s*(,|or|,\s*or)\s*[WUBRGC])+$/.test(s)) letters = s.match(/[WUBRGC]/g);
-    if (!letters.length) return null;                                            // unparseable — caller logs
-    const norm = letters.map(l => (l === 'S' ? 'C' : l));
-    // "{U}, {B}, or {R}" and "{U}/{B}/{R}" are a choice of one; "{C}{C}{C}" is all three.
-    unitsOnce = /\bor\b|,|\}\s*\/\s*\{/i.test(s) ? [[...new Set(norm)].join('')] : norm;
-  }
-  // Some IR writes "{B}{R}" with n = 2, counting the symbols rather than repeats: that is one {B}{R}.
-  const reps = unitsOnce.length > 1 && count === unitsOnce.length ? 1 : count;
-  const out = [];
-  for (let i = 0; i < reps; i++) out.push(...unitsOnce);
-  return out;
-}
+// What an add_mana effect's mana field produces, as units (the words are read in engine2/sim/read/add_mana.js, `produced`).
+// `identity` is the commander's colour identity string (e.g. 'R', 'WUB'); `anyUnit` is the unit a non-fixed field makes
+// ('WUBRG' for any colour), else the identity. Effects read on load carry e.rd: use RM.units(e.rd, n, env) for those.
+function parseProduced(mana, n, identity, anyUnit) { return require('./read/add_mana').produced(mana, n, identity, anyUnit); }
 
+// T40: a unit holding NO_GENERIC ('n', never a colour) may pay coloured pips only ("This mana can't be spent to pay generic
+// mana costs", Jegantha, the Wellspring): kept on the unit so the restriction follows it into the pool.
+const NO_GENERIC = 'n';
 const unitPays = (unit, pip) => { for (const c of pip) if (unit.includes(c)) return true; return false; };
 // Narrow units first, so flexible mana is kept for later pips.
-const flex = u => (u === 'C' ? 0 : u.length);
+// T119: a {S} pip (107.4h) takes one unit made by a snow permanent; T122: floating mana only when its unit says it was (tagUnit).
+// T122: floating mana keeps where it came from: a unit in the pool is a plain colour string, or (tagUnit) a String object
+// with a record: `only` (106.6: "Spend this mana only to …": a test (g, spendOn) -> bool; spendOn is the spell, or
+// { abilityOf, rec } for an ability's cost), `snow` (made by a snow source, 107.4h: it may pay {S}), `grant` (a rider for the
+// spell it pays for: "that spell can't be countered") and `from` (the permanent that made it). A unit with no record stays a
+// plain string. planPayment spends a unit with `only` only where its `poolOk` says so (no poolOk: never).
+const isSnowObj = o => !!(o && o.def && o.def.supertypes && o.def.supertypes.has('snow'));
+function tagUnit(u, rec) {
+  if (!rec || !(rec.only || rec.snow || rec.grant)) return u;
+  const t = new String(String(u));
+  if (rec.only) t.only = rec.only;
+  if (rec.snow) t.snow = true;
+  if (rec.grant) t.grant = rec.grant;
+  if (rec.from) t.from = rec.from;
+  return t;
+}
+/** The record a unit made by source entry `s` (Game#sources) carries into the pool: its restriction, snow, rider. */
+const srcRec = s => (s ? { only: s.only || null, snow: isSnowObj(s.obj), grant: s.grant || null, from: s.obj || null } : null);
+const snowUnit = x => (x.src ? isSnowObj(x.src.obj) : !!(x.u && x.u.snow));
+const flex = u => (String(u) === 'C' ? 0 : u.length);
 
 /**
  * Plan a payment. `pool` is floating units; `sources` is [{ id, units, oneShot }] of
  * untapped mana sources (tapping one yields ALL its units). Returns null if unpayable,
  * else { tap: [source ids], poolAfter: [units left floating] }.
  */
-function planPayment(cost, pool, sources) {
+function planPayment(cost, pool, sources, poolOk) {
   // Sources with an input cost (Signets: "{1}, {T}: Add {B}{R}") add that much generic to
   // the bill when they are tapped; iterate until the bill covers the inputs of what is used.
   let extra = 0, extraPips = [];
   for (let iter = 0; iter < 6; iter++) {
     const c = extra || extraPips.length ? { generic: cost.generic + extra, pips: cost.pips.concat(extraPips) } : cost;
-    const r = planOnce(c, pool, sources);
+    const r = planOnce(c, pool, sources, poolOk);
     if (!r) return null;
     const usedSrc = sources.filter(s => r.tap.includes(s.id));
     const need = usedSrc.reduce((n, s) => n + (s.input || 0), 0);
@@ -86,6 +92,18 @@ function planPayment(cost, pool, sources) {
     if (need <= extra && needPips.length <= extraPips.length) {
       // An input cannot be paid with the source's own mana: something else must start the chain.
       if (need + needPips.length > 0 && pool.length + usedSrc.filter(s => !s.input).reduce((n, s) => n + s.units.length, 0) < 1) return null;
+      // e2 (Grinning Ignus: "{R}, Return this creature …: Add {C}{C}{R}"): an input's coloured pips are paid by mana of that colour
+      // from the pool or another source used here, never by the source's own output
+      for (const s of usedSrc) { if (!(s.inputPips || []).length) continue;
+        const rest = pool.map(String).concat(usedSrc.filter(o => o !== s).flatMap(o => o.units.map(String)));
+        for (const pip of s.inputPips) { const i = rest.findIndex(u => unitPays(u, String(pip))); if (i < 0) return null; rest.splice(i, 1); } }
+      // T342: a source that doubles the pool (Doubling Cube, Game#sources doublePool) made its units from the pool as it is: its
+      // input is paid first by mana from other sources tapped for this payment (generic units they paid), so that pool stays whole
+      // T342: a cost "Tap X untapped tokens you control" (Hazel, Game#manaVary tapOthers): X of them that this payment does not
+      // also use as mana sources of their own (a tapped Treasure is not tapped again for its mana)
+      if (usedSrc.some(s => s.tapOthers && s.tapOthers.objs.filter(o => !usedSrc.some(u => u.obj === o)).length < s.tapOthers.k)) return null;
+      const dps = usedSrc.filter(s => s.doublePool);
+      if (dps.length && (r.spentUnits || []).filter(x => x.pip === null && x.src != null && !dps.some(s => s.id === x.src)).length < need + needPips.length) return null;
       return r;
     }
     extra = Math.max(extra, need); if (needPips.length > extraPips.length) extraPips = needPips;
@@ -93,8 +111,11 @@ function planPayment(cost, pool, sources) {
   return null;
 }
 
-function planOnce(cost, pool, sources) {
+function planOnce(cost, pool, sources, poolOk) {
   const need = cost.generic + cost.pips.length;
+  // T122: floating mana with a spending restriction pays only what its restriction allows (kept in the pool otherwise)
+  const kept = pool.filter(u => u && u.only && !(poolOk && poolOk(u)));
+  if (kept.length) pool = pool.filter(u => !kept.includes(u));
   let have = pool.length;
   for (const s of sources) have += s.units.length;
   if (have < need) return null;
@@ -115,7 +136,7 @@ function planOnce(cost, pool, sources) {
   const owner = new Array(units.length).fill(-1);
   const tryPip = (p, seen) => {
     for (let i = 0; i < units.length; i++) {
-      if (seen[i] || !unitPays(units[i].u, pips[p])) continue;
+      if (seen[i] || !(pips[p] === 'S' ? snowUnit(units[i]) : unitPays(units[i].u, pips[p]))) continue;
       seen[i] = true;
       if (owner[i] === -1 || tryPip(owner[i], seen)) { owner[i] = p; return true; }
     }
@@ -129,7 +150,7 @@ function planOnce(cost, pool, sources) {
   const spent = owner.map(p => p !== -1);
   let generic = cost.generic;
   const take = pred => { for (let i = 0; i < units.length && generic > 0; i++) {
-    if (spent[i] || !pred(units[i])) continue; spent[i] = true; generic--; if (units[i].src) used.add(units[i].src); } };
+    if (spent[i] || units[i].u.includes(NO_GENERIC) || !pred(units[i])) continue; spent[i] = true; generic--; if (units[i].src) used.add(units[i].src); } };
   take(x => !x.src);
   take(x => used.has(x.src));
   // Prefer sources that leave no waste: a 2-unit source only when 2+ generic remain.
@@ -139,14 +160,15 @@ function planOnce(cost, pool, sources) {
   take(() => true);
   if (generic > 0) return null;
 
-  const poolAfter = [];
-  units.forEach((x, i) => { if (!spent[i] && (!x.src || used.has(x.src))) poolAfter.push(x.u); });
+  // T122: what a tapped source makes beyond the payment floats with its record (restriction, snow, rider)
+  const poolAfter = kept.slice();
+  units.forEach((x, i) => { if (!spent[i] && (!x.src || used.has(x.src))) poolAfter.push(x.src ? tagUnit(x.u, srcRec(x.src)) : x.u); });
   // What was spent, unit by unit, as the colours each could have been (a pip's unit only as that pip's colours):
   // "if {G} was spent to cast this spell", "if at least three red mana was spent".
   // spentUnits: each unit spent, with the pip it paid (null: generic) and its source id (null: floating mana). Game#cast
   // settles each into the one colour it was spent as (Game#settleSpent).
   const spentUnits = [];
-  units.forEach((x, i) => { if (spent[i]) spentUnits.push({ u: x.u, pip: owner[i] !== -1 ? pips[owner[i]] : null, src: x.src ? x.src.id : null }); });
+  units.forEach((x, i) => { if (spent[i]) spentUnits.push({ u: x.u, pip: owner[i] !== -1 ? pips[owner[i]] : null, src: x.src ? x.src.id : null, grant: (x.src ? x.src.grant : x.u && x.u.grant) || null }); });   // T122: grant = the unit's rider
   return { tap: [...used].map(s => s.id), poolAfter, spentUnits };
 }
 
@@ -189,4 +211,4 @@ function costsFor(def, cost) {
   return out;
 }
 
-module.exports = { COLORS, parseCost, cloneCost, phyWay, parseProduced, planPayment, unitPays, spentNeeds, costsFor };
+module.exports = { tagUnit, srcRec, isSnowObj, NO_GENERIC, COLORS, parseCost, cloneCost, phyWay, twoWay, parseProduced, planPayment, unitPays, spentNeeds, costsFor };

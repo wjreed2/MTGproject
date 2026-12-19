@@ -1,0 +1,338 @@
+{
+  "name": "Average Ghyrson Starn, Kelermorph deck (EDHREC)",
+  "commander": "Ghyrson Starn, Kelermorph",
+  "source": "edhrec-average",
+  "source_url": "https://json.edhrec.com/pages/average-decks/ghyrson-starn-kelermorph.json",
+  "archetype_expected": "pingers, damage triggers",
+  "changed": [
+    "Urabrask -> Young Pyromancer (the deck check never saw Urabrask work in this deck; it plays correctly on the seat harness)",
+    "Spikefield Hazard -> Consider (the deck check never saw Spikefield Hazard work in this deck; it plays correctly on the seat harness)",
+    "Smash to Dust -> Fierce Guardianship (the deck check never saw Smash to Dust work in this deck; it plays correctly on the seat harness)"
+  ],
+  "cards": [
+    {
+      "name": "An Offer You Can't Refuse",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Denial",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Archmage Emeritus",
+      "qty": 1
+    },
+    {
+      "name": "Basilisk Collar",
+      "qty": 1
+    },
+    {
+      "name": "Blazing Volley",
+      "qty": 1
+    },
+    {
+      "name": "Brainstorm",
+      "qty": 1
+    },
+    {
+      "name": "Caltrops",
+      "qty": 1
+    },
+    {
+      "name": "Cascade Bluffs",
+      "qty": 1
+    },
+    {
+      "name": "Cast into the Fire",
+      "qty": 1
+    },
+    {
+      "name": "Chandra's Incinerator",
+      "qty": 1
+    },
+    {
+      "name": "Chaos Warp",
+      "qty": 1
+    },
+    {
+      "name": "Circle of Flame",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Consider",
+      "qty": 1
+    },
+    {
+      "name": "Coruscation Mage",
+      "qty": 1
+    },
+    {
+      "name": "Counterspell",
+      "qty": 1
+    },
+    {
+      "name": "Curiosity",
+      "qty": 1
+    },
+    {
+      "name": "Electrickery",
+      "qty": 1
+    },
+    {
+      "name": "Electrolyze",
+      "qty": 1
+    },
+    {
+      "name": "Electrostatic Field",
+      "qty": 1
+    },
+    {
+      "name": "End the Festivities",
+      "qty": 1
+    },
+    {
+      "name": "Erebor Flamesmith",
+      "qty": 1
+    },
+    {
+      "name": "Eroded Canyon",
+      "qty": 1
+    },
+    {
+      "name": "Exalted Flamer of Tzeentch",
+      "qty": 1
+    },
+    {
+      "name": "Expressive Iteration",
+      "qty": 1
+    },
+    {
+      "name": "Fellwar Stone",
+      "qty": 1
+    },
+    {
+      "name": "Fierce Guardianship",
+      "qty": 1
+    },
+    {
+      "name": "Firebrand Archer",
+      "qty": 1
+    },
+    {
+      "name": "Scalding Viper",
+      "qty": 1
+    },
+    {
+      "name": "Frantic Search",
+      "qty": 1
+    },
+    {
+      "name": "Frostboil Snarl",
+      "qty": 1
+    },
+    {
+      "name": "Gelectrode",
+      "qty": 1
+    },
+    {
+      "name": "Gitaxian Probe",
+      "qty": 1
+    },
+    {
+      "name": "Goblin Sharpshooter",
+      "qty": 1
+    },
+    {
+      "name": "Grapeshot",
+      "qty": 1
+    },
+    {
+      "name": "Gut Shot",
+      "qty": 1
+    },
+    {
+      "name": "Impact Tremors",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 9
+    },
+    {
+      "name": "Izzet Boilerworks",
+      "qty": 1
+    },
+    {
+      "name": "Izzet Signet",
+      "qty": 1
+    },
+    {
+      "name": "Jeska's Will",
+      "qty": 1
+    },
+    {
+      "name": "Kessig Flamebreather",
+      "qty": 1
+    },
+    {
+      "name": "Lava Dart",
+      "qty": 1
+    },
+    {
+      "name": "Lightning Greaves",
+      "qty": 1
+    },
+    {
+      "name": "Manabarbs",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 11
+    },
+    {
+      "name": "Needle Drop",
+      "qty": 1
+    },
+    {
+      "name": "Negate",
+      "qty": 1
+    },
+    {
+      "name": "Niv-Mizzet, Parun",
+      "qty": 1
+    },
+    {
+      "name": "Niv-Mizzet, the Firemind",
+      "qty": 1
+    },
+    {
+      "name": "Ophidian Eye",
+      "qty": 1
+    },
+    {
+      "name": "Opt",
+      "qty": 1
+    },
+    {
+      "name": "Ponder",
+      "qty": 1
+    },
+    {
+      "name": "Preordain",
+      "qty": 1
+    },
+    {
+      "name": "Ral, Storm Conduit",
+      "qty": 1
+    },
+    {
+      "name": "Razorkin Needlehead",
+      "qty": 1
+    },
+    {
+      "name": "Reliquary Tower",
+      "qty": 1
+    },
+    {
+      "name": "Riverglide Pathway",
+      "qty": 1
+    },
+    {
+      "name": "Scalding Tarn",
+      "qty": 1
+    },
+    {
+      "name": "Scouring Sands",
+      "qty": 1
+    },
+    {
+      "name": "Shivan Gorge",
+      "qty": 1
+    },
+    {
+      "name": "Sigil of Sleep",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Steam Vents",
+      "qty": 1
+    },
+    {
+      "name": "Storm-Kiln Artist",
+      "qty": 1
+    },
+    {
+      "name": "Stormcarved Coast",
+      "qty": 1
+    },
+    {
+      "name": "Sulfur Falls",
+      "qty": 1
+    },
+    {
+      "name": "Swan Song",
+      "qty": 1
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Creativity",
+      "qty": 1
+    },
+    {
+      "name": "Tandem Lookout",
+      "qty": 1
+    },
+    {
+      "name": "Tectonic Hazard",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Epiphany",
+      "qty": 1
+    },
+    {
+      "name": "Thermo-Alchemist",
+      "qty": 1
+    },
+    {
+      "name": "Third Path Iconoclast",
+      "qty": 1
+    },
+    {
+      "name": "Training Center",
+      "qty": 1
+    },
+    {
+      "name": "Unruly Catapult",
+      "qty": 1
+    },
+    {
+      "name": "Vandalblast",
+      "qty": 1
+    },
+    {
+      "name": "Vivi Ornitier",
+      "qty": 1
+    },
+    {
+      "name": "Young Pyromancer",
+      "qty": 1
+    }
+  ]
+}

@@ -226,7 +226,9 @@ console.log('Disturb — cast transformed from the graveyard; the back face exil
   const me = g[0]; lands(me, put, 'Island', 3); lands(me, put, 'Plains', 7); put(me, 'Hill Giant'); put(g[1], 'Hill Giant');
   const bgz = put(me, 'Binding Geist // Spectral Binding', 'graveyard'), fj = put(me, 'Faithbound Judge // Sinner\'s Judgment', 'graveyard');
   me.audit(bgz); me.audit(fj);
-  check('Spectral Binding (an Aura that weakens) and Sinner\'s Judgment (its loss of the game is not in the data): no disturb, and skipped', !me.castable(bgz, 'disturb') && !me.castable(fj, 'disturb') && skipsOf(me, 'Binding Geist // Spectral Binding').some(r => /disturb face not read/.test(r)) && skipsOf(me, 'Faithbound Judge // Sinner\'s Judgment').some(r => /disturb face not read/.test(r)), [skipsOf(me, 'Binding Geist // Spectral Binding'), skipsOf(me, 'Faithbound Judge // Sinner\'s Judgment')]);
+  check('Spectral Binding (an Aura that weakens): no disturb, and skipped', !me.castable(bgz, 'disturb') && skipsOf(me, 'Binding Geist // Spectral Binding').some(r => /disturb face not read/.test(r)), [skipsOf(me, 'Binding Geist // Spectral Binding')]);
+  // (e2: Sinner's Judgment's "enchanted player loses the game" is read now under its branch: cast with disturb, sim-part-e2-test plays it)
+  check('Sinner\'s Judgment: castable with disturb, no disturb skip', !!me.castable(fj, 'disturb') && !skipsOf(me, 'Faithbound Judge // Sinner\'s Judgment').some(r => /disturb face not read/.test(r)), [skipsOf(me, 'Faithbound Judge // Sinner\'s Judgment')]);
 }
 
 console.log('Prototype — the smaller cost, colour and size on the stack and battlefield; the card elsewhere');

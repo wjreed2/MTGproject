@@ -1,0 +1,1256 @@
+{
+ "part": "keyword:blitz",
+ "ops": [],
+ "cards": "./fixtures/parts/keyword-k2-cards.json",
+ "rows": [
+  {
+   "card": "Jaxis, the Troublemaker",
+   "text": "Blitz {1}{R}",
+   "variation": "blitz {1}{R} (702.152a): cast for its blitz cost (exact mana) it has haste; at the next end step it is sacrificed, and as it dies its controller draws a card",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Jaxis, the Troublemaker:blitz:{1}{R}",
+      "read": "kw:Jaxis, the Troublemaker:blitz:read",
+      "not words:keyword": "part:Jaxis, the Troublemaker:blitz:not"
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Jaxis, the Troublemaker",
+     "mode": "blitz",
+     "pool": [
+      "C",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Jaxis, the Troublemaker": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Jaxis, the Troublemaker:haste:yes"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Jaxis, the Troublemaker": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Star Athlete",
+   "text": "Blitz {3}{R}",
+   "variation": "blitz {3}{R} (702.152a): cast for its blitz cost (exact mana) it has haste; at the next end step it is sacrificed, and as it dies its controller draws a card",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Star Athlete:blitz:{3}{R}",
+      "read": "kw:Star Athlete:blitz:read",
+      "not words:keyword": "part:Star Athlete:blitz:not"
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Star Athlete",
+     "mode": "blitz",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Star Athlete": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Star Athlete:haste:yes"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Star Athlete": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wave of Rats",
+   "text": "Blitz {4}{B}",
+   "variation": "blitz {4}{B} (702.152a): cast for its blitz cost (exact mana) it has haste; at the next end step it is sacrificed, and as it dies its controller draws a card",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Wave of Rats:blitz:{4}{B}",
+      "read": "kw:Wave of Rats:blitz:read",
+      "not words:keyword": "part:Wave of Rats:blitz:not"
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Wave of Rats",
+     "mode": "blitz",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "B"
+     ]
+    },
+    {
+     "where": {
+      "me:Wave of Rats": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Wave of Rats:haste:yes"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Wave of Rats": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tenacious Underdog",
+   "text": "Blitz—{2}{B}{B}, Pay 2 life",
+   "variation": "blitz {2}{B}{B} + life (702.152a): cast for its blitz cost (exact mana, and the other parts paid) it has haste; at the next end step it is sacrificed, and as it dies its controller draws a card",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Tenacious Underdog:blitz:{2}{B}{B}:life",
+      "read": "kw:Tenacious Underdog:blitz:read",
+      "not words:keyword": "part:Tenacious Underdog:blitz:not"
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Tenacious Underdog",
+     "mode": "blitz",
+     "pool": [
+      "C",
+      "C",
+      "B",
+      "B"
+     ]
+    },
+    {
+     "where": {
+      "me:Tenacious Underdog": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Tenacious Underdog:haste:yes"
+     }
+    },
+    {
+     "expect": {
+      "paid 2 life": "life:me:38"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Tenacious Underdog": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sabin, Master Monk",
+   "text": "Blitz—{2}{R}{R}, Discard a card",
+   "variation": "blitz {2}{R}{R} + discard (702.152a): cast for its blitz cost (exact mana, and the other parts paid) it has haste; at the next end step it is sacrificed, and as it dies its controller draws a card",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Island"
+      ]
+     }
+    },
+    {
+     "expect": {
+      "cost": "cost:Sabin, Master Monk:blitz:{2}{R}{R}:discard",
+      "read": "kw:Sabin, Master Monk:blitz:read",
+      "not words:keyword": "part:Sabin, Master Monk:blitz:not"
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Sabin, Master Monk",
+     "mode": "blitz",
+     "pool": [
+      "C",
+      "C",
+      "R",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Sabin, Master Monk": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Sabin, Master Monk:haste:yes"
+     }
+    },
+    {
+     "count": {
+      "me:graveyard": "+1"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Sabin, Master Monk": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ziatora's Envoy",
+   "text": "Blitz {2}{B}{R}{G}",
+   "variation": "blitz {2}{B}{R}{G} (702.152a): cast for its blitz cost (exact mana) it has haste; at the next end step it is sacrificed, and as it dies its controller draws a card",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Ziatora's Envoy:blitz:{2}{B}{R}{G}",
+      "read": "kw:Ziatora's Envoy:blitz:read",
+      "not words:keyword": "part:Ziatora's Envoy:blitz:not"
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Ziatora's Envoy",
+     "mode": "blitz",
+     "pool": [
+      "C",
+      "C",
+      "B",
+      "R",
+      "G"
+     ]
+    },
+    {
+     "where": {
+      "me:Ziatora's Envoy": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Ziatora's Envoy:haste:yes"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Ziatora's Envoy": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mezzio Mugger",
+   "text": "Blitz {2}{R}",
+   "variation": "blitz {2}{R} (702.152a): cast for its blitz cost (exact mana) it has haste; at the next end step it is sacrificed, and as it dies its controller draws a card",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Mezzio Mugger:blitz:{2}{R}",
+      "read": "kw:Mezzio Mugger:blitz:read",
+      "not words:keyword": "part:Mezzio Mugger:blitz:not"
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Mezzio Mugger",
+     "mode": "blitz",
+     "pool": [
+      "C",
+      "C",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Mezzio Mugger": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Mezzio Mugger:haste:yes"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Mezzio Mugger": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Riveteers Requisitioner",
+   "text": "Blitz {2}{R}",
+   "variation": "blitz {2}{R} (702.152a): cast for its blitz cost (exact mana) it has haste; at the next end step it is sacrificed, and as it dies its controller draws a card",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Riveteers Requisitioner:blitz:{2}{R}",
+      "read": "kw:Riveteers Requisitioner:blitz:read",
+      "not words:keyword": "part:Riveteers Requisitioner:blitz:not"
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Riveteers Requisitioner",
+     "mode": "blitz",
+     "pool": [
+      "C",
+      "C",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Riveteers Requisitioner": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Riveteers Requisitioner:haste:yes"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Riveteers Requisitioner": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Night Clubber",
+   "text": "Blitz {2}{B}",
+   "variation": "blitz {2}{B} (702.152a): cast for its blitz cost (exact mana) it has haste; at the next end step it is sacrificed, and as it dies its controller draws a card",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Night Clubber:blitz:{2}{B}",
+      "read": "kw:Night Clubber:blitz:read",
+      "not words:keyword": "part:Night Clubber:blitz:not"
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Night Clubber",
+     "mode": "blitz",
+     "pool": [
+      "C",
+      "C",
+      "B"
+     ]
+    },
+    {
+     "where": {
+      "me:Night Clubber": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Night Clubber:haste:yes"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Night Clubber": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Caldaia Guardian",
+   "text": "Blitz {2}{G}",
+   "variation": "blitz {2}{G} (702.152a): cast for its blitz cost (exact mana) it has haste; at the next end step it is sacrificed, and as it dies its controller draws a card",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Caldaia Guardian:blitz:{2}{G}",
+      "read": "kw:Caldaia Guardian:blitz:read",
+      "not words:keyword": "part:Caldaia Guardian:blitz:not"
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Caldaia Guardian",
+     "mode": "blitz",
+     "pool": [
+      "C",
+      "C",
+      "G"
+     ]
+    },
+    {
+     "where": {
+      "me:Caldaia Guardian": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Caldaia Guardian:haste:yes"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Caldaia Guardian": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Workshop Warchief",
+   "text": "Blitz {4}{G}{G}",
+   "variation": "blitz {4}{G}{G} (702.152a): cast for its blitz cost (exact mana) it has haste; at the next end step it is sacrificed, and as it dies its controller draws a card",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Workshop Warchief:blitz:{4}{G}{G}",
+      "read": "kw:Workshop Warchief:blitz:read",
+      "not words:keyword": "part:Workshop Warchief:blitz:not"
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Workshop Warchief",
+     "mode": "blitz",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "G",
+      "G"
+     ]
+    },
+    {
+     "where": {
+      "me:Workshop Warchief": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Workshop Warchief:haste:yes"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Workshop Warchief": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mayhem Patrol",
+   "text": "Blitz {1}{R}",
+   "variation": "blitz {1}{R} (702.152a): cast for its blitz cost (exact mana) it has haste; at the next end step it is sacrificed, and as it dies its controller draws a card",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Mayhem Patrol:blitz:{1}{R}",
+      "read": "kw:Mayhem Patrol:blitz:read",
+      "not words:keyword": "part:Mayhem Patrol:blitz:not"
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Mayhem Patrol",
+     "mode": "blitz",
+     "pool": [
+      "C",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Mayhem Patrol": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Mayhem Patrol:haste:yes"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Mayhem Patrol": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pugnacious Pugilist",
+   "text": "Blitz {3}{R}",
+   "variation": "blitz {3}{R} (702.152a): cast for its blitz cost (exact mana) it has haste; at the next end step it is sacrificed, and as it dies its controller draws a card",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Pugnacious Pugilist:blitz:{3}{R}",
+      "read": "kw:Pugnacious Pugilist:blitz:read",
+      "not words:keyword": "part:Pugnacious Pugilist:blitz:not"
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Pugnacious Pugilist",
+     "mode": "blitz",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Pugnacious Pugilist": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Pugnacious Pugilist:haste:yes"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Pugnacious Pugilist": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Plasma Jockey",
+   "text": "Blitz {2}{R}",
+   "variation": "blitz {2}{R} (702.152a): cast for its blitz cost (exact mana) it has haste; at the next end step it is sacrificed, and as it dies its controller draws a card",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Plasma Jockey:blitz:{2}{R}",
+      "read": "kw:Plasma Jockey:blitz:read",
+      "not words:keyword": "part:Plasma Jockey:blitz:not"
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Plasma Jockey",
+     "mode": "blitz",
+     "pool": [
+      "C",
+      "C",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Plasma Jockey": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Plasma Jockey:haste:yes"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Plasma Jockey": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Girder Goons",
+   "text": "Blitz {3}{B}",
+   "variation": "blitz {3}{B} (702.152a): cast for its blitz cost (exact mana) it has haste; at the next end step it is sacrificed, and as it dies its controller draws a card",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Girder Goons:blitz:{3}{B}",
+      "read": "kw:Girder Goons:blitz:read",
+      "not words:keyword": "part:Girder Goons:blitz:not"
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Girder Goons",
+     "mode": "blitz",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "B"
+     ]
+    },
+    {
+     "where": {
+      "me:Girder Goons": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Girder Goons:haste:yes"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Girder Goons": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Caldaia Strongarm",
+   "text": "Blitz {3}{G}",
+   "variation": "blitz {3}{G} (702.152a): cast for its blitz cost (exact mana) it has haste; at the next end step it is sacrificed, and as it dies its controller draws a card",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Caldaia Strongarm:blitz:{3}{G}",
+      "read": "kw:Caldaia Strongarm:blitz:read",
+      "not words:keyword": "part:Caldaia Strongarm:blitz:not"
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Caldaia Strongarm",
+     "mode": "blitz",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "G"
+     ]
+    },
+    {
+     "where": {
+      "me:Caldaia Strongarm": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Caldaia Strongarm:haste:yes"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Caldaia Strongarm": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Riveteers Decoy",
+   "text": "Blitz {3}{G}",
+   "variation": "blitz {3}{G} (702.152a): cast for its blitz cost (exact mana) it has haste; at the next end step it is sacrificed, and as it dies its controller draws a card",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Riveteers Decoy:blitz:{3}{G}",
+      "read": "kw:Riveteers Decoy:blitz:read",
+      "not words:keyword": "part:Riveteers Decoy:blitz:not"
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Riveteers Decoy",
+     "mode": "blitz",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "G"
+     ]
+    },
+    {
+     "where": {
+      "me:Riveteers Decoy": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Riveteers Decoy:haste:yes"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Riveteers Decoy": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Star Athlete",
+   "variation": "blitz on the PERSON'S seat: the legal actions offer the blitz cast; cast for it, haste, sacrificed at the end step and its controller draws (702.152a)",
+   "text": "Blitz {3}{R}",
+   "human": "me",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Star Athlete"
+      ]
+     }
+    },
+    {
+     "expect": {
+      "the person is offered blitz": "legal:me:Star Athlete:blitz:yes"
+     }
+    },
+    {
+     "cast": "me:Star Athlete",
+     "mode": "blitz",
+     "pool": [
+      "R",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Star Athlete": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Jaxis, the Troublemaker",
+   "variation": "blitz on the PERSON'S seat: the legal actions offer the blitz cast (702.152a)",
+   "text": "Blitz {1}{R}",
+   "human": "me",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Jaxis, the Troublemaker"
+      ]
+     }
+    },
+    {
+     "expect": {
+      "the person is offered blitz": "legal:me:Jaxis, the Troublemaker:blitz:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wave of Rats",
+   "variation": "blitz on the PERSON'S seat: the legal actions offer the blitz cast (702.152a)",
+   "text": "Blitz {4}{B}",
+   "human": "me",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Wave of Rats"
+      ]
+     }
+    },
+    {
+     "expect": {
+      "the person is offered blitz": "legal:me:Wave of Rats:blitz:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Star Athlete",
+   "variation": "a blitzed creature that dies BEFORE the end step still draws ('When this creature dies, draw a card', 702.152a); the end step then does nothing more (three seats: only its controller draws)",
+   "text": "Blitz {3}{R}",
+   "seats": 3,
+   "steps": [
+    {
+     "cast": "me:Star Athlete",
+     "mode": "blitz",
+     "pool": [
+      "R",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "leave": "me:Star Athlete"
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": "+0",
+      "op2:hand": "+0"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mezzio Mugger",
+   "variation": "a blitzed creature that dies before the end step draws (702.152a)",
+   "text": "Blitz {2}{R}",
+   "steps": [
+    {
+     "cast": "me:Mezzio Mugger",
+     "mode": "blitz",
+     "pool": [
+      "R",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "leave": "me:Mezzio Mugger"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Riveteers Requisitioner",
+   "variation": "a blitzed creature that dies before the end step draws (702.152a)",
+   "text": "Blitz {2}{R}",
+   "steps": [
+    {
+     "cast": "me:Riveteers Requisitioner",
+     "mode": "blitz",
+     "pool": [
+      "R",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "leave": "me:Riveteers Requisitioner"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Star Athlete",
+   "variation": "cast normally (not blitzed): dying draws nothing, the end step does nothing",
+   "text": "Blitz {3}{R}",
+   "steps": [
+    {
+     "cast": "me:Star Athlete"
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Star Athlete": "battlefield"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "leave": "me:Star Athlete"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Night Clubber",
+   "variation": "blitz, 400.7: a blitzed creature that left and came back is a new object: no sacrifice at the end step",
+   "text": "Blitz {2}{B}",
+   "steps": [
+    {
+     "cast": "me:Night Clubber",
+     "mode": "blitz",
+     "pool": [
+      "B",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "leave": "me:Night Clubber",
+     "to": "hand"
+    },
+    {
+     "put": "me:Night Clubber"
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Night Clubber": "battlefield"
+     }
+    }
+   ]
+  }
+ ]
+}

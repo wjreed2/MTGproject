@@ -1,0 +1,442 @@
+{
+"part": "keyword:extort (702.101)",
+"ops": [],
+"cards": "fixtures/parts/k3-cards.json",
+"note": "read/keyword.js SPECIAL.extort (strictKw): a plain 'Extort' line, rd.n instances; cards.js keywordTriggers: one cast_spell trigger per instance, pays {W/B} (the AI when its mana is idle, the person is asked: chooseMayPay).",
+"rows": [
+{
+"card": "Blind Obedience",
+"variation": "who: casting a spell, each opponent loses 1, you gain the total (702.101a; 3 seats)",
+"seats": 3,
+"steps": [
+{
+"put": "me:Blind Obedience"
+},
+{
+"cast": "me:Opt",
+"pool": [
+"U",
+"B"
+]
+},
+{
+"expect": {
+"op lost 1": "life:op:39",
+"op2 lost 1": "life:op2:39",
+"me gained 2": "life:me:42"
+}
+}
+]
+},
+{
+"card": "Crypt Ghast",
+"variation": "paid with {B} (hybrid {W/B}) (702.101a, 107.4e)",
+"steps": [
+{
+"put": "me:Crypt Ghast"
+},
+{
+"cast": "me:Opt",
+"pool": [
+"U",
+"B"
+]
+},
+{
+"expect": {
+"op lost 1": "life:op:39",
+"me gained 1": "life:me:41"
+}
+}
+]
+},
+{
+"card": "Sorin of House Markov // Sorin, Ravenous Neonate",
+"variation": "paid with {W} (hybrid {W/B})",
+"steps": [
+{
+"put": "me:Sorin of House Markov"
+},
+{
+"cast": "me:Opt",
+"pool": [
+"U",
+"W"
+]
+},
+{
+"expect": {
+"op lost 1": "life:op:39",
+"me gained 1": "life:me:41"
+}
+}
+]
+},
+{
+"card": "Crypt Ghast",
+"variation": "{W/B} cannot be paid with {R}: nothing happens (107.4e; it was {1} before K3)",
+"steps": [
+{
+"put": "me:Crypt Ghast"
+},
+{
+"cast": "me:Opt",
+"pool": [
+"U",
+"R"
+]
+},
+{
+"expect": {
+"op untouched": "life:op:40",
+"me untouched": "life:me:40"
+}
+}
+]
+},
+{
+"card": "Blind Obedience",
+"variation": "who: an opponent's extort does not trigger on my spell (3 seats)",
+"seats": 3,
+"steps": [
+{
+"put": "op:Blind Obedience"
+},
+{
+"cast": "me:Opt",
+"pool": [
+"U",
+"B"
+]
+},
+{
+"expect": {
+"me untouched": "life:me:40",
+"op untouched": "life:op:40",
+"op2 untouched": "life:op2:40"
+}
+}
+]
+},
+{
+"card": "Pontiff of Blight",
+"variation": "each instance triggers: Pontiff's own + the extort it grants Hill Giant (702.101b)",
+"steps": [
+{
+"put": "me:Pontiff of Blight"
+},
+{
+"put": "me:Hill Giant"
+},
+{
+"cast": "me:Opt",
+"pool": [
+"U",
+"B",
+"W"
+]
+},
+{
+"expect": {
+"op lost 2": "life:op:38",
+"me gained 2": "life:me:42"
+}
+}
+]
+},
+{
+"card": "Basilica Screecher",
+"variation": "person's seat: asked, pays: drain",
+"human": "me",
+"answers": {
+"may_pay": true
+},
+"steps": [
+{
+"put": "me:Basilica Screecher"
+},
+{
+"cast": "me:Opt",
+"pool": [
+"U",
+"B"
+]
+},
+{
+"asked": {
+"may_pay": true
+}
+},
+{
+"expect": {
+"op lost 1": "life:op:39",
+"me gained 1": "life:me:41"
+}
+}
+]
+},
+{
+"card": "Thrull Parasite",
+"variation": "person's seat: declines: nothing",
+"human": "me",
+"answers": {
+"may_pay": false
+},
+"steps": [
+{
+"put": "me:Thrull Parasite"
+},
+{
+"cast": "me:Opt",
+"pool": [
+"U",
+"B"
+]
+},
+{
+"asked": {
+"may_pay": true
+}
+},
+{
+"expect": {
+"op untouched": "life:op:40",
+"me untouched": "life:me:40"
+}
+}
+]
+},
+{
+"card": "Tithe Drinker",
+"variation": "who: person's seat, 3 seats: both opponents lose 1",
+"human": "me",
+"seats": 3,
+"answers": {
+"may_pay": true
+},
+"steps": [
+{
+"put": "me:Tithe Drinker"
+},
+{
+"cast": "me:Opt",
+"pool": [
+"U",
+"B"
+]
+},
+{
+"expect": {
+"op lost 1": "life:op:39",
+"op2 lost 1": "life:op2:39",
+"me gained 2 (plus lifelink none)": "life:me:42"
+}
+}
+]
+},
+{
+"card": "Blind Obedience",
+"variation": "printed 'extort' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Blind Obedience:extort:read",
+"no words part": "part:Blind Obedience:extort:not"
+}
+}
+]
+},
+{
+"card": "Crypt Ghast",
+"variation": "printed 'extort' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Crypt Ghast:extort:read",
+"no words part": "part:Crypt Ghast:extort:not"
+}
+}
+]
+},
+{
+"card": "Sorin of House Markov // Sorin, Ravenous Neonate",
+"variation": "printed 'extort' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Sorin of House Markov // Sorin, Ravenous Neonate:extort:read",
+"no words part": "part:Sorin of House Markov // Sorin, Ravenous Neonate:extort:not"
+}
+}
+]
+},
+{
+"card": "Life Insurance",
+"variation": "printed 'extort' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Life Insurance:extort:read",
+"no words part": "part:Life Insurance:extort:not"
+}
+}
+]
+},
+{
+"card": "Pontiff of Blight",
+"variation": "printed 'extort' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Pontiff of Blight:extort:read",
+"no words part": "part:Pontiff of Blight:extort:not"
+}
+}
+]
+},
+{
+"card": "Basilica Screecher",
+"variation": "printed 'extort' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Basilica Screecher:extort:read",
+"no words part": "part:Basilica Screecher:extort:not"
+}
+}
+]
+},
+{
+"card": "Thrull Parasite",
+"variation": "printed 'extort' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Thrull Parasite:extort:read",
+"no words part": "part:Thrull Parasite:extort:not"
+}
+}
+]
+},
+{
+"card": "Tithe Drinker",
+"variation": "printed 'extort' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Tithe Drinker:extort:read",
+"no words part": "part:Tithe Drinker:extort:not"
+}
+}
+]
+},
+{
+"card": "Syndic of Tithes",
+"variation": "printed 'extort' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Syndic of Tithes:extort:read",
+"no words part": "part:Syndic of Tithes:extort:not"
+}
+}
+]
+},
+{
+"card": "Basilica Guards",
+"variation": "printed 'extort' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Basilica Guards:extort:read",
+"no words part": "part:Basilica Guards:extort:not"
+}
+}
+]
+},
+{
+"card": "Treasury Thrull",
+"variation": "printed 'extort' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Treasury Thrull:extort:read",
+"no words part": "part:Treasury Thrull:extort:not"
+}
+}
+]
+},
+{
+"card": "Kingpin's Pet",
+"variation": "printed 'extort' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Kingpin's Pet:extort:read",
+"no words part": "part:Kingpin's Pet:extort:not"
+}
+}
+]
+},
+{
+"card": "The Kingpin of Crime",
+"variation": "printed 'extort' read",
+"steps": [
+{
+"expect": {
+"read": "kw:The Kingpin of Crime:extort:read",
+"no words part": "part:The Kingpin of Crime:extort:not"
+}
+}
+]
+},
+{
+"card": "Syndicate Enforcer",
+"variation": "printed 'extort' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Syndicate Enforcer:extort:read",
+"no words part": "part:Syndicate Enforcer:extort:not"
+}
+}
+]
+},
+{
+"card": "Syndicate Heavy",
+"variation": "printed 'extort' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Syndicate Heavy:extort:read",
+"no words part": "part:Syndicate Heavy:extort:not"
+}
+}
+]
+},
+{
+"card": "Knight of Obligation",
+"variation": "printed 'extort' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Knight of Obligation:extort:read",
+"no words part": "part:Knight of Obligation:extort:not"
+}
+}
+]
+},
+{
+"card": "Vizkopa Confessor",
+"variation": "printed 'extort' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Vizkopa Confessor:extort:read",
+"no words part": "part:Vizkopa Confessor:extort:not"
+}
+}
+]
+}
+]
+}

@@ -1,0 +1,283 @@
+{
+ "part": "choose (T11: retarget to this creature, spree modes)",
+ "ops": [
+  "choose"
+ ],
+ "cards": "./fixtures/parts/t11-cards.json",
+ "rows": [
+  {
+   "card": "Spellskite",
+   "variation": "T11 change a target of target spell or ability to this creature (115.7d): an opponent's Lightning Bolt at my creature now hits Spellskite",
+   "text": "{U/P}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Spellskite"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "cast": "op:Lightning Bolt",
+     "aim": "me:Serra Angel",
+     "hold": true
+    },
+    {
+     "activate": "me:Spellskite"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1,
+      "me:Spellskite": 1
+     }
+    },
+    {
+     "expect": {
+      "dmg:me:Spellskite:3": "dmg:me:Spellskite:3",
+      "dmg:me:Serra Angel:0": "dmg:me:Serra Angel:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spellskite",
+   "variation": "T11 Spellskite is no legal target (Lava Spike targets a player or planeswalker): nothing changes",
+   "text": "{U/P}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Spellskite"
+    },
+    {
+     "life": {
+      "op2": 20
+     }
+    },
+    {
+     "cast": "op:Lava Spike",
+     "aim": "player:op2",
+     "hold": true
+    },
+    {
+     "activate": "me:Spellskite"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op2:life": 17
+     }
+    },
+    {
+     "expect": {
+      "dmg:me:Spellskite:0": "dmg:me:Spellskite:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spellskite",
+   "variation": "T11 a player's Bolt at a player moves to Spellskite (any target)",
+   "text": "{U/P}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Spellskite"
+    },
+    {
+     "cast": "op:Lightning Bolt",
+     "aim": "player:op2",
+     "hold": true
+    },
+    {
+     "activate": "me:Spellskite"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op2:life": 40
+     }
+    },
+    {
+     "expect": {
+      "dmg:me:Spellskite:3": "dmg:me:Spellskite:3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Return the Favor",
+   "variation": "T11 a spree mode's '+ {1} —': change the target of target spell with a single target (the Bolt at op2 goes elsewhere)",
+   "text": "+ {1}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "op:Lightning Bolt",
+     "aim": "player:op2",
+     "hold": true
+    },
+    {
+     "cast": "me:Return the Favor",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op2:life": 40,
+      "op:life": 37
+     }
+    }
+   ]
+  },
+  {
+   "card": "Jaheira, Friend of the Forest",
+   "variation": "T11 'You can have a Background as a second commander' (choose a background's reminder): deck building, nothing in play, no gap",
+   "text": "Background",
+   "steps": [
+    {
+     "put": "me:Jaheira, Friend of the Forest"
+    },
+    {
+     "skipped": false
+    },
+    {
+     "count": {
+      "me:Jaheira, Friend of the Forest": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ganax, Astral Hunter",
+   "variation": "T11 'You can have a Background as a second commander': nothing in play, no gap",
+   "text": "Background",
+   "steps": [
+    {
+     "put": "me:Ganax, Astral Hunter"
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Wyll, Blade of Frontiers",
+   "variation": "T11 'You can have a Background as a second commander': nothing in play, no gap",
+   "text": "Background",
+   "steps": [
+    {
+     "put": "me:Wyll, Blade of Frontiers"
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Single Combat",
+   "variation": "T11 WHO: each player chooses a creature or planeswalker they control, then sacrifices the rest (three seats)",
+   "text": "Each player",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Colossal Dreadmaw"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op2:Llanowar Elves"
+    },
+    {
+     "cast": "me:Single Combat"
+    },
+    {
+     "expect": {
+      "ncre:me:1": "ncre:me:1",
+      "ncre:op:1": "ncre:op:1",
+      "ncre:op2:1": "ncre:op2:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Avatar's Wrath",
+   "variation": "T11 choose up to one target creature (any player's), then airbend all other creatures: the target stays",
+   "text": "Choose up to one",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "put": "op:Colossal Dreadmaw"
+    },
+    {
+     "put": "op2:Llanowar Elves"
+    },
+    {
+     "cast": "me:Avatar's Wrath",
+     "aim": "op:Colossal Dreadmaw"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 0,
+      "op:Colossal Dreadmaw": 1,
+      "op2:Llanowar Elves": 0
+     }
+    },
+    {
+     "where": {
+      "me:Serra Angel": "exile",
+      "op2:Llanowar Elves": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Avatar's Wrath",
+   "variation": "T11 the person's seat is asked which creature stays",
+   "text": "Choose up to one",
+   "human": "me",
+   "answers": {
+    "targets": "Colossal Dreadmaw"
+   },
+   "steps": [
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "put": "op:Colossal Dreadmaw"
+    },
+    {
+     "cast": "me:Avatar's Wrath"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 0,
+      "op:Colossal Dreadmaw": 1
+     }
+    }
+   ]
+  }
+ ]
+}
