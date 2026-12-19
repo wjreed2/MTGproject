@@ -257,6 +257,10 @@ const DRAW = [
   // T92: "If an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips
   // that draw and you draw a card" (Notion Thief): was 'moot' (opponents' scope), so it did nothing
   [/^if an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips that draw and you draw a card$/, () => ({ who: 'opp', cond: null, may: false, effect: 'steal', exceptDS: true })],
+  // T326 (Chains of Mephistopheles): "If a player would draw a card except the first one they draw in each of their draw steps, that player
+  // discards a card instead. If the player discards a card this way, they draw a card. If the player doesn't discard a card this way, they
+  // mill a card." (Game#drawReplaced 'discard_draw')
+  [/^if a player would draw a card except the first one they draw in each of their draw steps, that player discards a card instead\. if the player discards a card this way, they draw a card\. if the player doesn'?t discard a card this way, they mill a card$/, () => ({ who: 'any', cond: null, may: false, effect: 'discard_draw', exceptDS: true })],
   // T326 (Forbidden Crypt): "If you would draw a card, return a card from your graveyard to your hand instead. If you can't, you lose the game."
   [/^if you would draw a card, return a card from your graveyard to your hand instead\. if you can'?t, you lose the game$/, () => ({ who: 'you', cond: null, may: false, effect: 'regrow_or_lose' })],
   [/^if you would draw a card while your library has no cards in it, skip that draw instead$/, () => ({ who: 'you', cond: 'no_library', may: false, effect: 'skip' })],
@@ -591,6 +595,7 @@ function parse(def) {
     }
     else if (rd.form === 'draw') { out.draw.push(rd.draw);
       // T215: the effects the data filed under an exile / return draw replacement are the replacement's (Game#drawReplaced)
+      if (rd.draw.effect === 'discard_draw') for (const x of rec.a.effects || []) if (x && ['discard', 'draw', 'mill'].includes(x.op)) Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });   // T326 (Chains of Mephistopheles)
       if (rd.draw.effect === 'exile_top' || rd.draw.effect === 'reanimate_or_lose') { const walk = es => { for (const x of es || []) { if (!x || typeof x !== 'object') continue; if (['exile', 'play_from_zone', 'reanimate', 'lose_game'].includes(x.op)) Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); for (const k of ['sub', 'then', 'else']) if (x[k]) walk([].concat(x[k])); } }; walk(rec.a.effects); } }
     else if (rd.form === 'die_exile') {
       if (rd.dieExile.who === 'by_self') out.dieBySelf = true; else (out.spellDie = out.spellDie || []).push(rd.dieExile);

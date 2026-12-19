@@ -23820,5 +23820,27 @@ row('Rod of Absorption: a countered spell is not exiled (only as it resolves)', 
   check('countered Divination to the graveyard', dv.zone === 'graveyard', [dv.zone, H.log(/counter/i, 3)]);
   check('Counterspell itself is exiled with Rod', cs.zone === 'exile' && !!cs.exiledWith, cs.zone);
 });
+console.log('Chains of Mephistopheles: a draw other than the first in a draw step is a discard instead, then a draw; with no card to discard, a mill');
+row('Chains of Mephistopheles: Divination = two discard-then-draws; an empty hand mills', () => {
+  const H = mk({ me: ['Divination', 'Hill Giant', 'Gray Ogre'], op: ['Chains of Mephistopheles'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Chains of Mephistopheles'); H.settle();
+  const hg = H.find('me:Hill Giant'), go = H.find('me:Gray Ogre'), dv = H.find('me:Divination');
+  for (const c of [hg, go]) { g.you.library.splice(g.you.library.indexOf(c), 1); g.you.hand.push(c); c.zone = 'hand'; }
+  const lib0 = g.you.library.length;
+  H.cast('me:Divination', { pool: ['U', 'C', 'C'] }); H.settle();
+  check('two cards discarded, two drawn (Divination itself came from the library)', g.you.graveyard.filter(c => c === hg || c === go).length === 2 && g.you.hand.length === 2 && g.you.library.length === lib0 - 3, [g.you.hand.map(c => c.def.name), g.you.graveyard.map(c => c.def.name), H.log(/Chains/i, 4)]);
+  for (const c of g.you.hand.slice()) g.discard(c);
+  const l1 = g.you.library.length, gy1 = g.you.graveyard.length;
+  g.draw(1);
+  check('empty hand: a mill instead of a draw', g.you.hand.length === 0 && g.you.library.length === l1 - 1 && g.you.graveyard.length === gy1 + 1, [g.you.hand.length, H.log(/mills/i, 2)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Chains of Mephistopheles: the first draw of a draw step is not replaced', () => {
+  const H = mk({ me: ['Chains of Mephistopheles', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Chains of Mephistopheles'); H.settle();
+  const h0 = g.you.hand.length, gy0 = g.you.graveyard.length;
+  g.draw(1, { drawStep: true });
+  check('drew normally', g.you.hand.length === h0 + 1 && g.you.graveyard.length === gy0, [h0, g.you.hand.length, H.log(/Chains/i, 2)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -2403,6 +2403,12 @@ class Game {
           const L = this.you.library; for (const c of top) if (c !== pick && L.includes(c)) { L.splice(L.indexOf(c), 1); L.push(c); }
           return 'skip';
         }
+        if (d.effect === 'discard_draw') {   // T326 (Chains of Mephistopheles): discard instead; then draw (not replaced again by it), or mill one
+          const pick = this.you.hand.length ? ((this.pilot.chooseDiscard ? this.pilot.chooseDiscard(this, 1, o) : null) || [])[0] || this.you.hand[0] : null;
+          if (pick && this.you.hand.includes(pick)) { this.note(`    ${o.def.name}: ${this.name} discards instead of drawing, then draws`); this.discard(pick); this.draw(1, { raw: true, rep: true }); }
+          else { this.note(`    ${o.def.name}: ${this.name} has no card to discard: mills a card instead of drawing`); this.mill(1); }
+          return 'skip';
+        }
         if (d.effect === 'regrow_or_lose') {   // T326 (Forbidden Crypt)
           const cands = this.you.graveyard.slice();
           if (!cands.length) { this.note(`    ${o.def.name}: no card to return — ${this.name} loses the game`); this.lose('could not return a card (' + o.def.name + ')'); return 'skip'; }
