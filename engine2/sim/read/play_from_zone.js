@@ -938,6 +938,13 @@ function classify(e, rd, w, at, def, a) {
     // they are exiled, while the condition holds (rd.when, read/branch.js; Game#exilePlayable asks it each time)
     { const cm = /^for as long as (?:they|it|that card|those cards) remains? exiled, you may play (?:them|it|that card|those cards) (if [^,.]+)$/.exec(w);
       if (cm) { const RB = require('./branch'), c = RB.read({ text: cm[1] }); if (c && !c.unread && c.k !== 'text') { rd.dur = 'exiled'; rd.when = { text: cm[1] }; if (e.condition && lc(e.condition.text).trim().replace(/\.$/, '') === cm[1]) rd.condRead = true; return; } } }   // (the data's condition is this permission's, asked as it is played, not as it resolves)
+    // T326 (Hama, the Bloodbender): "For as long as you control Hama, you may cast the exiled card during your turn by waterbending {X}
+    // rather than paying its mana cost, where X is its mana value." (the data files the "for as long as … during your turn" as the
+    // condition): while you control this permanent, on your own turns, its mana cost replaced by a waterbend of its mana value
+    // (Game#spellCost playWater; artifacts and creatures tapped to help, Game#castable waterN)
+    { const ct = e.condition ? /^for as long as you control (.+?), during your turn$/.exec(lc(e.condition.text).trim().replace(/\.$/, '')) : null, sh = nm ? nm.split(',')[0].trim() : '';
+      if (!rd.dur && ct && (ct[1] === sh || ct[1] === '~' || ct[1] === 'this creature') && /^you may cast the exiled card during your turn by waterbending \{x\} rather than paying its mana cost, where x is its mana value$/.test(w)) {
+        rd.dur = 'exiled'; rd.whileSrc = true; rd.when = { text: "if it's your turn" }; rd.water = true; rd.condRead = true; return; } }
     if (!rd.dur) { rd.form = 'unread'; rd.unread = 'permission with no duration: ' + w; return; }
     if (/\bowner may\b|\bits owner\b/.test(w)) { rd.form = 'unread'; rd.unread = 'the owner may play it: ' + w; return; }
     if (/\bfor \{[^}]*\}(?: rather than)?|\brather than (?:paying )?its mana cost\b/.test(w)) { rd.form = 'unread'; rd.unread = 'permission with another cost: ' + w; return; }

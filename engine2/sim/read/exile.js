@@ -611,8 +611,9 @@ function classify(e, rd, w, at, def, a) {
     }
     // T326: "target instant or sorcery card from defending player's graveyard" (Blue Mage's Cane): the filter's words end with
     // the graveyard this reading names (whose); the qualifier is the rest (rd.qual, as "at random" above)
-    if (!rd.ownQual && whose === 'defending' && /\s*\bfrom defending player'?s graveyard$/.test(lc(f.text))) {
-      const qt = lc(f.text).replace(/\s*\bfrom defending player'?s graveyard$/, '').replace(/^(?:an? |one )?(?:card|cards)$/, '').trim(), q = qt ? require('./filter').qualifierUnread(Object.assign({}, f, { text: qt })) : null;
+    // (T326 Hama, the Bloodbender: "up to one noncreature, nonland card from that player's graveyard", whose 'that', the same)
+    if (!rd.ownQual && ((whose === 'defending' && /\s*\bfrom defending player'?s graveyard$/.test(lc(f.text))) || (whose === 'that' && /\s*\bfrom that player'?s graveyard$/.test(lc(f.text))))) {
+      const qt = lc(f.text).replace(/\s*\bfrom (?:defending|that) player'?s graveyard$/, '').replace(/^(?:an? |one )?(?:card|cards)$/, '').trim(), q = qt ? require('./filter').qualifierUnread(Object.assign({}, f, { text: qt })) : null;
       if (q) { rd.unread = 'qualifier: ' + q; return set('unread'); }
       rd.qual = qt || null; rd.ownQual = true;
     }

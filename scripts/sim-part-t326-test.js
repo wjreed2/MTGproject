@@ -23258,5 +23258,39 @@ for (const ai of [true, false]) row(`Susan and a Forest pay {G}{G}; her planeswa
   if (plan) { g.pay(plan); check('Susan tapped for it', su.tapped); }
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Hama, the Bloodbender: target opponent mills three; exile up to one noncreature, nonland card from their graveyard; while you control Hama, cast it on your turn by waterbending {X} (X its mana value)');
+for (const ai of [true, false]) row(`Divination exiled from op's mill; on my turn cast by waterbending {3}: an Island and two idle artifacts, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Hama, the Bloodbender', 'Bonesplitter', 'Short Sword'], op: ['Divination', 'Shock', 'Craw Wurm'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op');
+  for (const n of ['Craw Wurm', 'Shock', 'Divination']) top(H, 'op:' + n);
+  H.put('me:Island'); const go = H.put('me:Bonesplitter'), hg = H.put('me:Short Sword');
+  H.put('me:Hama, the Bloodbender', 'battlefield', { aim: 'op' }); H.settle();
+  const dv = H.find('op:Divination', ['exile', 'graveyard']), sk = H.find('op:Shock', ['exile', 'graveyard']);
+  check('one of Divination / Shock exiled, Craw Wurm left in the graveyard', [dv.zone, sk.zone].filter(z => z === 'exile').length === 1 && o.you.graveyard.some(x => x.def.name === 'Craw Wurm'), [dv.zone, sk.zone, o.you.graveyard.map(x => x.def.name)]);
+  check('Divination is the one exiled', dv.zone === 'exile', [dv.zone, sk.zone]);
+  const h0 = g.you.hand.length;
+  if (!ai) H.ans.may = true;
+  H.turn('me', { main1: () => { const st = g.you.exile.find(x => x.def.name === 'Divination'); const info = st && g.castable(st, 'exile'); if (info) g.cast(st, info); H.settle(); } });
+  check('Divination cast by waterbending {3}', H.log(/waterbends \{3\} rather than paying its mana cost/).length === 1, H.log(/Divination|waterbend/i, 8));
+  check('both artifacts tapped to help', go.tapped && hg.tapped, [go.tapped, hg.tapped]);
+  check('two cards drawn (and the turn\'s draw)', g.you.hand.length >= h0 + 3, [h0, g.you.hand.length]);
+  check('Divination goes to op\'s graveyard', dv.zone === 'graveyard' && o.you.graveyard.includes(dv), [dv.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('not during an opponent\'s turn, and not once Hama has left the battlefield', () => {
+  const H = mk({ me: ['Hama, the Bloodbender', 'Bonesplitter', 'Short Sword'], op: ['Divination', 'Shock', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  for (const n of ['Craw Wurm', 'Shock', 'Divination']) top(H, 'op:' + n);
+  for (let i = 0; i < 3; i++) H.put('me:Island');
+  const hm = H.put('me:Hama, the Bloodbender'); H.settle();
+  const st = g.you.exile.find(x => x.def.name === 'Divination');
+  check('castable on my turn', !!st && !!g.castable(st, 'exile'));
+  H.t.active = o;
+  check('not on op\'s turn', !!st && !g.exilePlayable(st));
+  H.t.active = g;
+  g.move(hm, 'graveyard'); H.settle();
+  check('not once Hama is gone', !!st && !g.exilePlayable(st));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

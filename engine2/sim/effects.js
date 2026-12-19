@@ -15301,6 +15301,7 @@ function grant(g, o, rd, ctx, grp) {
   o.playAffinity = rd.affinity || null;                          // T326 day A (Chiss-Goria): "If you do, it has affinity for artifacts"
   o.playUndaunted = !!rd.undaunted;                             // T326: "That spell has undaunted" (Durnan; Game#spellCost)
   o.playLess = rd.costLess || 0;                                 // T248: "Spells you cast this way cost {2} less" (Urianger Augurelt)
+  if (rd.water) o.playWater = true;                              // T326 (Hama, the Bloodbender): waterbend {its mana value} rather than its mana cost (Game#spellCost)
   if (rd.payLife) o.playLife = o.def.isLand ? false : true;      // T301: "pay life equal to that spell's mana value rather than pay its mana cost" (Xander's Pact)
   o.playExileAfter = !!rd.exileAfter;                          // T194: "If a spell cast this way would be put into your graveyard, exile it instead" (Game#cast)
   if (ctx) (ctx.granted = ctx.granted || []).push(o);   // T37: what this resolution let be played (read/cost.js by play_free)

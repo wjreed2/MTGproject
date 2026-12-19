@@ -6670,6 +6670,7 @@ class Game {
       && (this.table ? this.table.games.filter(h => !h.eliminated) : [this]).some(h => h.bf.some(o => !o.neutered && o.def.statics.some(r => (r.a.effects || []).some(e => e.op === 'cost_reduction' && RC.read(e, r.a, o.def).scope === 'omni_first') && h.active(o, r))))) base = parseCost('');
     if (mode === 'exile' && obj.airbent) base = parseCost('{2}');
     if (mode === 'exile' && (obj.playFree || obj.playLife)) base = parseCost('');
+    if (mode === 'exile' && obj.playWater && !obj.playFree && !obj.playLife) base = parseCost('{' + (d.mv || 0) + '}');   // T326 (Hama, the Bloodbender): a waterbend of its mana value (Game#castable waterN)
     if (mode === 'exile' && obj.playLess && base && !obj.playFree) { base = cloneCost(base); base.generic = Math.max(0, base.generic - obj.playLess); }   // T248: "Spells you cast this way cost {2} less" (Urianger Augurelt; generic only, 601.2f)
     if (mode === 'exile' && obj.playMore && base) { base = cloneCost(base); base.generic += obj.playMore; }   // "A spell cast this way costs {2} more to cast" (Elite Spellbinder)                     // "you may play that card without paying its mana cost" (Urza; X is 0, 107.3b)                  // airbent: its owner may cast it for {2}
     if (obj.anyMana && base && base.pips && base.pips.length) { base = cloneCost(base); base.generic += base.pips.length; base.pips = []; }   // "mana of any type can be spent to cast it"
@@ -7059,7 +7060,7 @@ class Game {
     if (cost.life - 2 * (cost.phy || []).length >= this.you.life && cost.life) return null;
     if (cost.life - 2 * (cost.phy || []).length > 0 && this.table && this.table.costBanWhy(this, 'life')) return null;   // P54b: Karn's Sylex
     if (cost.life - 2 * (cost.phy || []).length > 0 && this.lifeFrozen()) return null;        // 119.8     // Phyrexian pips: phyChoice below
-    let orMana = null, waterN = 0, waterX = false;
+    let orMana = null, waterN = mode === 'exile' && obj.playWater && !obj.playFree && !obj.playLife ? (d.mv || 0) : 0, waterX = false;   // (T326 Hama: the whole cost a waterbend)
     for (const grp of addlGroups(d)) {
       // "Sacrifice a creature or discard a card" (Bone Shards): a choice of one, castable when either can be paid.
       if (grp.length > 1) {
@@ -8019,7 +8020,7 @@ class Game {
     } else obj.delved = null;
     if (info.convoke && info.convoke.length) { for (const o of info.convoke) o.tapped = true; this.dirty(); this.tappedNow(info.convoke); }
     if (info.waterTap && info.waterTap.length) { for (const o of info.waterTap) o.tapped = true; this.dirty(); this.tappedNow(info.waterTap); }   // T326 (Benevolent River Spirit)
-    if (info.waterN) { this.note(`    ${obj.def.name}: waterbends {${info.waterN}} as its additional cost${info.waterTap && info.waterTap.length ? ' (tapping ' + info.waterTap.map(o => o.def.name).join(', ') + ')' : ''}`); this.bend('water'); }
+    if (info.waterN) { this.note(`    ${obj.def.name}: waterbends {${info.waterN}} ${info.mode === 'exile' && obj.playWater ? 'rather than paying its mana cost' : 'as its additional cost'}${info.waterTap && info.waterTap.length ? ' (tapping ' + info.waterTap.map(o => o.def.name).join(', ') + ')' : ''}`); this.bend('water'); }
     // "each creature that convoked this spell" (Lethal Scheme): convoke's creatures, not improvise's artifacts (702.126a)
     { const cv = (info.convoke || []).filter(o => !(info.improvised || []).includes(o)); obj.convokedWith = cv.length ? cv : null; }
     this.castNames.add(d.name);

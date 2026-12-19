@@ -835,6 +835,9 @@ SPECIAL.waterbend = (def, lines) => {
     if (/^as an additional cost to cast this spell, you may waterbend \{\d+\}\.?$/i.test(l) && (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'opt_kw' && r.act === 'waterbend'; })) { forms.push('opt_cost'); continue; }
     // T326 (Benevolent River Spirit): "As an additional cost to cast this spell, waterbend {N}." (read/cost.js 'waterbend', Game#castable)
     if (/^as an additional cost to cast this spell, waterbend \{\d+\}\.?$/i.test(l) && (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'waterbend'; })) { forms.push('cost'); continue; }
+    // T326 (Hama, the Bloodbender): "… you may cast the exiled card during your turn by waterbending {X} rather than paying its mana
+    // cost, where X is its mana value." (read/play_from_zone.js permit rd.water; Game#spellCost playWater, Game#castable waterN)
+    if (/\bby waterbending \{x\} rather than paying its mana cost, where x is its mana value\.?$/i.test(l) && (def.triggers || []).some(r => (r.a.effects || []).some(e => e && e.op === 'play_from_zone' && e.rd && e.rd.water))) { forms.push('permit'); continue; }
     return { unread: l };
   }
   return { param: null, restriction: null, cost: null, n: 1, forms };
