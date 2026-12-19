@@ -561,6 +561,12 @@ function classify(e, rd, w, at, def, a) {
     // the data's condition that only restates the cap ("a spell with mana value X or less") is read here
     if (rd.mvCap && e.condition && /^an? [a-z ]*?spell with mana value (?:x or less|less than or equal to that damage)$/.test(lc(e.condition.text))) rd.condRead = true;
     if (!rd.mvCap) { const am = mvAmt(/^(?:then )?you may cast an? [a-z ]*?spell (?:from your hand )?with mana value less than or equal to (.+?) (?:from your hand )?without paying its mana cost$/.exec(w), def); if (am) { rd.mvCap = 'amt'; rd.mvAmt = am; } }   // T214 (Lady Octopus)
+    // e2 (Arcane Endeavor: "Roll two d8 and choose one result. Draw cards equal to that result. Then you may cast an instant or
+    // sorcery spell with mana value less than or equal to the other result …"): the cap is the roll not chosen (filter.js endeavor)
+    { const ed = /^roll two d(\d+) and choose one result\. /.exec(lc((a && a.text) || ''));
+      if (!rd.mvCap && ed && /^(?:then )?you may cast an? [a-z ]*?spell (?:from your hand )?with mana value less than or equal to the other result (?:from your hand )?without paying its mana cost$/.test(w)) {
+        rd.mvCap = 'endeavor'; rd.mvSides = +ed[1];
+        if (e.condition && /^an? [a-z ]*?spell with mana value less than or equal to the other result$/.test(lc(e.condition.text))) rd.condRead = true; } }
     // T326: "then you may cast an instant or sorcery spell with mana value equal to the number of charge counters on this
     // artifact from your hand without paying its mana cost" (Brain in a Jar): exactly that amount (`mvEq`); the data's
     // condition only restates it

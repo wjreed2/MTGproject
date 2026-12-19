@@ -6416,6 +6416,23 @@ for (const pays of [false, true]) row('Whirlwind Denial: in answer to op\'s Divi
   else check('Whirlwind Denial: Divination countered (op drew nothing)', op.you.library.length === lib && op.you.graveyard.some(o => o.def.name === 'Divination'), [lib, op.you.library.length, H.log(/pays|counter|Divination/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Arcane Endeavor: roll two d8 and choose one; draw that many, then cast an instant or sorcery with mana value up to the other result from your hand free");
+for (const big of [false, true]) row(`Arcane Endeavor: ${big ? 'Divination cast free only when the other result is at least 3' : 'Opt cast free with the other result'}`, () => {
+  const H = mk({ me: ['Arcane Endeavor', 'Opt', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sp = H.put(big ? 'me:Divination' : 'me:Opt', 'hand');
+  const hand0 = g.you.hand.length;
+  H.cast('me:Arcane Endeavor', { pool: ['U', 'U', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const m = (H.log(/rolled \d+ and \d+/, 4).join(' ').match(/chose (\d+), the other is (\d+)/) || []);
+  const ch = +m[1], ot = +m[2];
+  check('rolled two d8: one chosen', m.length === 3 && ch >= 1 && ch <= 8 && ot >= 1 && ot <= 8, [m, H.log(/Endeavor|rolled/i, 6)]);
+  const cast = sp.zone !== 'hand';
+  const want = !big || ot >= 3;
+  check(`${sp.def.name} cast free exactly when its mana value is within the other result`, cast === want && (!cast || sp.zone === 'graveyard'), [ot, sp.zone, H.log(/cast|free/i, 8)]);
+  const drew = g.you.hand.length - hand0 + (cast ? 1 : 0) - (cast ? (big ? 2 : 1) : 0);   // (the cast spell left the hand; Opt draws one, Divination two)
+  check('drew the chosen result', drew === ch, [ch, hand0, g.you.hand.length, cast]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

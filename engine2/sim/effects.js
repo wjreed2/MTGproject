@@ -15440,6 +15440,7 @@ function castPaidNow(g, o, rd, ctx) {
 function mvCapOf(rd, ctx, g) {
   if (rd.mvCap === 'fixed') return rd.mvMax;
   if (rd.mvCap === 'src_power') { const o = ctx.src; return !o ? null : o.zone === 'battlefield' ? (o.home || g).chars(o).power : o.lastPower != null ? o.lastPower : null; }   // T326 batch 11 (Ryan Sinclair; 608.2h)
+  if (rd.mvCap === 'endeavor') { const n = g ? F.quantity(g, { kind: 'variable', formula: 'the other result', rda: { what: 'endeavor', which: 'other', sides: rd.mvSides, words: 'the other result' } }, ctx, null) : null; return n == null || !Number.isFinite(n) ? null : n; }   // e2 (Arcane Endeavor)
   if (rd.mvCap === 'amt') { const n = g ? F.quantity(g, { kind: 'variable', formula: rd.mvAmt }, ctx, null) : null; return n == null || !Number.isFinite(n) ? null : n; }   // T214: "less than or equal to <amount>" (read/amount.js)   // T39: "if that spell's mana value is 4 or less" (Beseech the Mirror)
   if (rd.mvCap === 'x') return ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : null;
   if (rd.mvCap === 'damage') return ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : null;
@@ -15538,7 +15539,7 @@ function castNow(g, e, ctx, rd, ff) {
     case 'hand':
       // "You may cast a noncreature spell from your hand without paying its mana cost" (Yue); "… with mana value 5 or less"
     { // P15b: a cap read as an amount: X of this spell (Electrodominance) or the damage the trigger's event dealt (Buster Sword)
-      const cap = rd.mvCap === 'x' ? (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid) : rd.mvCap === 'damage' ? ctx.evt && ctx.evt.amount : rd.mvCap === 'amt' || rd.mvCap === 'last_mv' ? mvCapOf(rd, ctx, g) : rd.mvMax;
+      const cap = rd.mvCap === 'x' ? (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid) : rd.mvCap === 'damage' ? ctx.evt && ctx.evt.amount : rd.mvCap === 'amt' || rd.mvCap === 'last_mv' || rd.mvCap === 'endeavor' ? mvCapOf(rd, ctx, g) : rd.mvMax;
       if (rd.mvCap === 'evt_lt') {   // T288 (Baral and Kari Zev): lesser mana value than the cast spell, sharing a card type with it
         const sp = ctx.evt && (ctx.evt.spell || ctx.evt.obj); if (!sp || !sp.def) return skip(g, ctx, 'free cast: no spell to compare');
         const mv0 = (sp.def.mv || 0) + (sp.xPaid || 0) * ((sp.def.cost && sp.def.cost.x) || 0), CT = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
