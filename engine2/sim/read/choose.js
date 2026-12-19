@@ -388,6 +388,14 @@ function read(e, a, def) {
   // T326 (Trial of Agony): "Choose two target creatures controlled by the same opponent. That player chooses one of those
   // creatures. ~ deals N damage to that creature, and the other can't block this turn.": effects.js choose 'one_of_two' does the
   // whole sentence (the damage and the restriction after it are read 'by' it)
+  // e2 (Mogg Assassin): "You choose target creature an opponent controls, and that opponent chooses target creature. Flip a coin. If
+  // you win the flip, destroy the creature you chose. If you lose the flip, destroy the creature your opponent chose.": the two targets,
+  // chosen as it is put on the stack (effects.js choose 'pick_pair'; ctx.pairPick for read/destroy.js 'pair_pick'); the second
+  // choose is the first's
+  if (PICK_PAIR.test(lc(a && a.text).replace(/^\{[^:]*: /, ''))) {
+    if (/^you choose target creature an opponent controls$/.test(w)) { e.rd = { key, form: 'pick_pair' }; return e.rd; }
+    if (/^that opponent chooses target creature$/.test(w)) { e.rd = { key, form: 'by', by: 'pick_pair' }; return e.rd; }
+  }
   { const o2 = oneOfTwo(a, def); if (o2) { e.rd = Object.assign({ key, form: 'one_of_two' }, o2); return e.rd; } }
   // T326 (Fight or Flight): "At the beginning of combat on each opponent's turn, separate all creatures that player controls into two
   // piles. Only creatures in the pile of their choice can attack this turn.": effects.js choose 'pile_attack' does both sentences (the
@@ -474,9 +482,10 @@ function nameFits(rd, d) {
 
 /** T326: the Trial of Agony sentence (the whole ability): { dmg: N, opp: bool } or null. */
 const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const PICK_PAIR = /^you choose target creature an opponent controls, and that opponent chooses target creature\. flip a coin\. if you win the flip, destroy the creature you chose\. if you lose the flip, destroy the creature your opponent chose\.$/;
 function oneOfTwo(a, def) {
   let t = lc(a && a.text); const nm = lc(def && def.name); if (nm) t = t.split(nm).join('~');
   const m = /^choose two target creatures controlled by the same (opponent|player)\. that player chooses one of those creatures\. (?:~|this spell) deals (\d+|[a-z]+) damage to that creature, and the other can'?t block this turn\.?$/.exec(t.trim());
   if (!m) return null; const n = /^\d+$/.test(m[2]) ? +m[2] : NUMW[m[2]]; return n ? { dmg: n, opp: m[1] === 'opponent' } : null;
 }
-module.exports = { PILE_ATTACK, oneOfTwo, read, parse, afterShape, phrase, namedModes, enterChoices, cardParts, spellChoice, nameFits, CARD_TYPES, COLOUR };
+module.exports = { PILE_ATTACK, PICK_PAIR, oneOfTwo, read, parse, afterShape, phrase, namedModes, enterChoices, cardParts, spellChoice, nameFits, CARD_TYPES, COLOUR };

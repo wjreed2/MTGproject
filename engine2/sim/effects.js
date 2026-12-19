@@ -2846,6 +2846,12 @@ const OPS = {
     if (rd.form === 'by') return false;                                     // totem armor's own words: Game#umbraSave does it
     // e2 (Bladegriff Prototype; read/destroy.js 'that_choice'): a nonland permanent one of your opponents controls, the target chosen
     // by the player the trigger names (the AI: another player's most valuable, else its own least; a person picks)
+    if (rd.form === 'pair_pick') {   // e2 (Mogg Assassin; read/destroy.js): one of the two the choose 'pick_pair' chose
+      if (ctx.announcing) return false;
+      const o = (ctx.pairPick || [])[rd.side];
+      if (!o || o.zone !== 'battlefield' || !legalTarget(g, o, ctx)) return false;
+      return !!(o.home || g).destroy(o);
+    }
     if (rd.form === 'that_choice') {
       const tp = thatOppOf(g, ctx), h = tp && !tp.dead ? tp.game : null;
       const pool = g.livingOpps().map(p => p.game).filter(Boolean).flatMap(x => x.bf).filter(o => !o.phasedOut && !o.def.types.has('land') && legalTarget(g, o, ctx));
@@ -11153,6 +11159,26 @@ const OPS = {
       const ok = t.filter(o => o && o.zone === 'battlefield');
       if (ok.length) g.note(`    chooses ${ok[0].def.name}`);
       return ok.length > 0;
+    }
+    // e2 (Mogg Assassin; read/choose.js 'pick_pair'): you choose a creature an opponent controls (the AI: its best), that opponent a
+    // creature (the person is asked; the AI: the best one another player controls, else its own least); both targets (ctx.pairPick)
+    if (rd.form === 'pick_pair') {
+      const v = x => (x.def.mv || 0) + Math.max(0, (x.home || g).chars(x).power) / 10;
+      const two = chosen(g, e, ctx, () => {
+        const foes = g.foreignBf().filter(o => (o.home || g).isCreature(o) && legalTarget(g, o, ctx));
+        const pick = (g.pilot.chooseEnemyTargets(g, foes, 1, 'destroy', () => foes) || []).filter(o => foes.includes(o))[0] || foes.slice().sort((x, y) => v(y) - v(x))[0];
+        if (!pick) return [];
+        const h = pick.home;
+        const all = (g.table ? g.table.games.filter(x => !x.eliminated) : [g]).flatMap(x => x.bf.filter(o => x.isCreature(o) && legalTarget(g, o, ctx)));
+        let their = null;
+        if (h.isHuman && h.pilot.chooseCards) their = [].concat(h.pilot.chooseCards(h, all.slice(), 1, null, `${cardName(ctx)}: choose target creature`) || []).find(x => all.includes(x)) || null;
+        if (!their) { const others = all.filter(o => (o.home || g) !== h).sort((x, y) => v(y) - v(x)); their = others[0] || all.slice().sort((x, y) => v(x) - v(y))[0]; }
+        return their ? [pick, their] : [];
+      });
+      ctx.pairPick = two;
+      if (ctx.announcing) return two.length === 2;
+      if (two.length === 2) g.note(`    ${g.name} chooses ${two[0].def.name}; ${two[0].home.name} chooses ${two[1].def.name}`);
+      return two.length === 2;
     }
     if (rd.form === 'one_of_two') {
       const two = chosen(g, e, ctx, () => {
