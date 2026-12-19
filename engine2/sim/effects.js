@@ -8539,6 +8539,12 @@ const OPS = {
         let pool = (ctx.last || []).filter(o => o && (o.zone === 'exile' || (o.zone === 'graveyard' && from === 'graveyard')));
         // "Choose an exiled card an opponent owns with a void counter on it" (Dauthi Voidwalker; read/play_from_zone.js chooseExiled):
         // one card from the opponents' exile, chosen as it resolves
+        if (rd.chooseExiled && rd.chooseExiled.src) {   // e2 (Quintorius; read/play_from_zone.js): a card this source exiled, the AI's most wanted spell
+          const cands = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith && o.exiledWith === ctx.src && !o.def.isLand));
+          const one = ((g.pilot.chooseAnyTarget && g.table && g.pilot.chooseCards ? g.pilot.chooseCards(g, cands, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose target card to cast`) : null) || []).filter(o => cands.includes(o))[0]
+            || cands.slice().sort((a, b) => g.pilot.priority(g, b) - g.pilot.priority(g, a) || (b.def.mv || 0) - (a.def.mv || 0))[0];
+          pool = one ? [(one.home && one.home !== g) ? g.borrow(one.home, one, 'quiet') : one].filter(Boolean) : [];
+        } else
         if (rd.chooseExiled && g.table) {
           const cands = g.table.games.filter(h => h !== g && !h.eliminated).flatMap(h => h.you.exile.filter(o => ((o.counters || {})[rd.chooseExiled.counter] || 0) > 0));
           const val = o => (o.def.isLand ? 0.5 : o.def.mv || 0);
@@ -15251,6 +15257,7 @@ function grant(g, o, rd, ctx, grp) {
   o.playUndaunted = !!rd.undaunted;                             // T326: "That spell has undaunted" (Durnan; Game#spellCost)
   o.playLess = rd.costLess || 0;                                 // T248: "Spells you cast this way cost {2} less" (Urianger Augurelt)
   if (rd.payLife) o.playLife = o.def.isLand ? false : true;      // T301: "pay life equal to that spell's mana value rather than pay its mana cost" (Xander's Pact)
+  o.playBottomAfter = !!rd.bottomAfter;                         // e2 (Quintorius): "If that spell would be put into a graveyard, put it on the bottom of its owner's library instead" (Game#cast / #move)
   o.playExileAfter = !!rd.exileAfter;                          // T194: "If a spell cast this way would be put into your graveyard, exile it instead" (Game#cast)
   if (ctx) (ctx.granted = ctx.granted || []).push(o);   // T37: what this resolution let be played (read/cost.js by play_free)
   o.playVerb = rd.verb === 'cast' ? 'cast' : 'play';            // "you may cast that card": not a land

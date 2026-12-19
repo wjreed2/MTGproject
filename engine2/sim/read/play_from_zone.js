@@ -1299,6 +1299,13 @@ function readCore(e, a, def, nested) {
     rd.free = true; if (/\. you may play\b/.test(at)) rd.verb = 'play';
     const ce = /^choose an exiled card an opponent owns with an? ([a-z]+) counter on it$/.exec(own);
     if (ce) rd.chooseExiled = { owner: 'opp', counter: ce[1] }; else { rd.form = 'unread'; rd.unread = 'choose which exiled card: ' + own; } }
+  // e2 (Quintorius, Loremaster): "Choose target card exiled with Quintorius. You may cast that card this turn without paying its mana
+  // cost. If that spell would be put into a graveyard, put it on the bottom of its owner's library instead.": one card this source
+  // exiled (rd.chooseExiled src), free this turn; the rider (read/tuck.js 'by') sends the spell to the library's bottom (rd.bottomAfter)
+  if (rd.form === 'permit' && rd.free && def) { const nm = lc(String(def.name || '').split(' // ')[0]), sh = nm.split(',')[0];
+    const cq = /^choose target card exiled with (.+?)\. you may cast that card this turn without paying its mana cost$/.exec(own);
+    if (cq && ['~', 'this creature', 'this artifact', 'this enchantment', nm, sh].includes(cq[1])) { rd.chooseExiled = { src: true }; rd.dur = 'turn';
+      if (/\bif that spell would be put into a graveyard, put it on the bottom of its owner'?s library instead\b/.test(at)) rd.bottomAfter = true; } }
   // "You may play that card … for as long as Intet remains on the battlefield" (Intet, the Dreamer): the permission ends when this
   // permanent leaves (rd.whileSrc: effects.js grant o.playWhile, Game#exilePlayable); the data's condition is those words
   if (rd.form === 'permit' && rd.dur === 'exiled' && def) { const nm = lc(String(def.name || '').split(' // ')[0]).trim(), sh = nm.split(',')[0].trim();

@@ -6201,6 +6201,20 @@ row("Quistis Trepe: casts Divination from an opponent's graveyard with red mana;
   check("Quistis Trepe: the opponent's Divination cast (paid with red), two drawn, then exiled", !!cr && dv.zone === 'exile' && g.you.hand.length >= h0 + 2 - 1, [!!cr, dv.zone, g.you.hand.length - h0, H.log(/Quistis|Divination|exile|draw/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 27: Quintorius, Loremaster ({1}{R}{W}, {T}, sacrifice a Spirit: a card exiled with it may be cast free this turn; then to the library's bottom instead of a graveyard)
+row('Quintorius: sacrifices the Spirit, casts the exiled Divination free; it goes to the bottom of the library', () => { const H = mk({ me: ['Quintorius, Loremaster', 'Divination'].concat(Array(20).fill('Island')), op: ['Gray Ogre'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); const q = H.put('me:Quintorius, Loremaster'); q.sick = false; H.t.active = g;
+  const dv = H.put('me:Divination', 'exile'); dv.exiledWith = q;
+  const sp = g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Spirit', types: 'Creature — Spirit', pt: '3/2', colors: ['R', 'W'] }), { tapped: false });
+  const r = H.activate('me:Quintorius, Loremaster', 0, { pool: ['R', 'W', 'C'] }); H.settle();
+  check('Quintorius: activated, the Spirit sacrificed, Divination castable', r === true && sp.zone !== 'battlefield' && g.exilePlayable(dv), [r, sp.zone, dv.zone, dv.playableUntil, H.log(/Quintorius|Spirit|Divination/i, 6)]);
+  const h0 = g.you.hand.length, info = g.castable(dv, 'exile');
+  check('Quintorius: Divination cast for nothing', !!info, info);
+  if (info) { g.cast(dv, info); H.settle(); }
+  const L = g.you.library;
+  check('Quintorius: two cards drawn; Divination on the bottom of the library', g.you.hand.length === h0 + 2 && dv.zone === 'library' && L[L.length - 1] === dv, [g.you.hand.length - h0, dv.zone, L.indexOf(dv), L.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

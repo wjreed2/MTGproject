@@ -1381,6 +1381,7 @@ class Game {
     }
     if (from === to && to !== 'library') return true;
     // Harmonize / flashback paid (Game#cast): exiled instead of going anywhere else as it leaves the stack (702.180a, 702.34a).
+    if (from === 'stack' && obj.stackGyBottom) { obj.stackGyBottom = false; if (to === 'graveyard' && !obj.castCopy) { this.note(`    ${obj.def.name} goes to the bottom of its owner's library instead (it was cast this way)`); to = 'library'; opts = Object.assign({}, opts, { bottom: true }); } }   // e2 (Quintorius)
     if (from === 'stack' && obj.stackGyExile) { obj.stackGyExile = false; if (to === 'graveyard' && !obj.castCopy) { this.note(`    ${obj.def.name} is exiled instead (it was cast this way: exile it instead of putting it into a graveyard)`); to = 'exile'; } }
     if (from === 'stack' && obj.stackExile) { obj.stackExile = false; if (to !== 'exile' && !obj.castCopy) { this.note(`    ${obj.def.name} is exiled instead (it was cast for its ${obj.castMode === 'harmonize' ? 'harmonize' : 'flashback'} cost)`); to = 'exile'; } }
     if (from === 'battlefield') obj.impending = false;                        // impending: only "this permanent's" cost was paid
@@ -8207,6 +8208,7 @@ class Game {
     }
     if (info.mode === 'exile' && obj.playLife) { obj.playLife = false; if (d.mv) { this.note(`    pay ${d.mv} life`); this.loseLife(d.mv, { pay: true }); } }   // Valgavoth: life rather than its mana cost
     if (info.mode === 'exile' && obj.playExileAfter) { info.exileAfter = true; obj.playExileAfter = false; }
+    if (info.mode === 'exile' && obj.playBottomAfter) { obj.stackGyBottom = true; obj.playBottomAfter = false; }   // e2 (Quintorius)
     if (info.mode === 'exile' && obj.playOwnerDraws) this.ownerDrawsPlayed(obj);   // T326 (Apple of Eden: effects.js appleOp)   // T194: the permission's own rider (effects.js grant)
     // T326 (lock hole, Scholar of the Lost Trove / Dreadhorde Arcanist): "If that spell would be put into your graveyard, exile it
     // instead" holds whenever it would go there from the stack: countered too, not only as it resolves (Game#move)
