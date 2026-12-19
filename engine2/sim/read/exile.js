@@ -545,7 +545,7 @@ function classify(e, rd, w, at, def, a) {
     // next end step, each player discards their hand and returns to their hand each card they exiled this way.": the whole ability
     // (effects.js 'jar'); the data's draw, discard and return are this one's (rdBy)
     if (/^each player exiles all cards from their hand face down$/.test(w) && /\beach player exiles all cards from their hand face down and draws seven cards\. at the beginning of the next end step, each player discards their hand and returns to their hand each card they exiled this way\.?$/.test(at)) {
-      const L = ((a && a.effects) || []).filter(y => y && y !== e), dr = L.find(y => y.op === 'draw'), dc = L.find(y => y.op === 'discard'), rt = L.find(y => y.op === 'return_from_gy');
+      const L = ((a && a.effects) || []).filter(y => y && y !== e), dr = L.find(y => y.op === 'draw'), dc = L.find(y => y.op === 'discard'), rt = L.find(y => y.op === 'return_from_gy' || (y.op === 'play_from_zone' && y.zone_from === 'exile' && y.zone_to === 'hand'));   // (e2 Memory Jar: the return filed as a play_from_zone)
       if (dr && dc && rt && L.length === 3) { for (const y of L) Object.defineProperty(y, 'rdBy', { value: 'exile', configurable: true, writable: true, enumerable: false });
         return set('jar', { dropText: true, faceDown: true, n: 7 }); } }
     if (whose === 'you' && /^(?!you\b)[a-z' ]+? exiles?\b[^.]*\btheir hand\b/.test(w)) { rd.form = 'unread'; rd.unread = 'who exiles from their hand: ' + w; return rd; }

@@ -5635,6 +5635,21 @@ row("Borg Cube: nothing exiled with it: it exiles op's Craw Wurm; a second Cube 
   const gaps = H.skips().filter(x => !/K7d keyword \(station\)/.test(x));   // (station: its own part, the K7d kernel's)
   check('no gaps', !gaps.length, gaps);
 });
+console.log("Memory Jar: {T}, sacrifice it: each player exiles their hand face down and draws seven; at the next end step each discards their hand and gets the exiled cards back");
+row("Memory Jar: my Hill Giant + Gray Ogre and op's Craw Wurm exiled, 7 each; at the end step the sevens are discarded and the old hands return", () => {
+  const H = mk({ me: ['Memory Jar', 'Hill Giant', 'Gray Ogre'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const mj = H.put('me:Memory Jar');
+  for (const [x, ns] of [[g, ['me:Hill Giant', 'me:Gray Ogre']], [o, ['op:Craw Wurm']], [o2, []]]) { for (const c of x.you.hand.slice()) x.move(c, 'library'); for (const n of ns) H.put(n, 'hand'); }
+  H.settle();
+  const names = x => x.you.hand.map(c => c.def.name).sort().join();
+  let mid = null, before = null;
+  H.turn('me', { main1: () => { before = names(g); H.activate('me:Memory Jar', 0, { keepTurn: true }); }, main2: () => { mid = { me: g.you.hand.length, op: o.you.hand.length, op2: o2.you.hand.length, ex: g.you.exile.concat(o.you.exile).map(c => c.def.name) }; } });
+  check('after it: 7 cards each, the old hands in exile', !!mid && mid.me === 7 && mid.op === 7 && mid.op2 === 7 && ['Hill Giant', 'Gray Ogre', 'Craw Wurm'].every(n => mid.ex.includes(n)), [mid, H.log(/Jar|exiles|draws/i, 6)]);
+  check('Memory Jar sacrificed', mj.zone === 'graveyard', mj.zone);
+  check('end step: old hands back, the sevens discarded', names(g) === before && /Gray Ogre,Hill Giant/.test(before) && names(o) === 'Craw Wurm' && o2.you.hand.length === 0 && o.you.graveyard.length >= 7, [before, names(g), names(o), o2.you.hand.length, o.you.graveyard.length]);
+  check('no gaps', !H.skips().length, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
