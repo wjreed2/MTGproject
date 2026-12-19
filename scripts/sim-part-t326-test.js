@@ -22707,5 +22707,26 @@ row("Dynaheir: tap it, then Rod of Ruin (3 mana) is not copied; Jayemdae Tome (4
   check('Tome copied: two cards drawn', g.you.hand.length === h0 + 2, [h0, g.you.hand.length, H.log(/Tome|cop/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Uvilda, Dean of Perfection: "{T}: You may exile an instant or sorcery card from your hand and put three refine counters on it. It
+// gains "At the beginning of your upkeep, if this card is exiled, remove a refine counter from it" and "When the last refine counter is
+// removed from this card, if it's exiled, you may cast it. It costs {4} less to cast this way."" (read/grant_ability.js exile_tick /
+// exile_tick_cast; Game#suspendUpkeep, Game#tickCast))
+console.log("Uvilda, Dean of Perfection: Divination exiled with three refine counters; one off each upkeep; cast for {U} after the third");
+row("Uvilda: exile Divination (3 refine); two upkeeps leave 1; the third casts it for {U}: two cards drawn", () => {
+  const H = mk({ me: ['Uvilda, Dean of Perfection', 'Divination', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const uv = H.put('me:Uvilda, Dean of Perfection'); const isl = H.put('me:Island'); H.put('me:Divination', 'hand'); H.settle();
+  H.activate('me:Uvilda, Dean of Perfection', 0, { keepTurn: true }); H.settle();
+  const dv = g.you.exile.find(o => o.def.name === 'Divination');
+  check('Divination exiled with 3 refine counters', !!dv && (dv.counters || {}).refine === 3, [H.z('me','hand'), H.log(null, 12), g.you.exile.map(o => o.def.name), dv && dv.counters]);
+  H.turn('op', {}); H.turn('me', {});
+  check('one refine counter off at my upkeep', dv.counters.refine === 2, [dv.counters]);
+  H.turn('op', {}); H.turn('me', {});
+  check('two off', dv.counters.refine === 1, [dv.counters]);
+  const h0 = g.you.hand.length + g.you.graveyard.filter(o => o.def.name === 'Divination').length;
+  H.turn('op', {}); H.turn('me', {});
+  check('cast: Divination in the graveyard', dv.zone === 'graveyard' || g.you.graveyard.some(o => o.def.name === 'Divination'), [dv.zone, H.log(/Divination|refine/i, 10)]);
+  check('cast for {U} (4 less)', H.log(/Divination is cast from exile \(4 less\)/).length === 1, H.log(/Divination/, 10));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1311,7 +1311,7 @@ class Game {
     if (obj.storedDice && from === 'battlefield') obj.storedDice = null;   // T326 (Centaur of Attention): a new object   // a new object: it no longer "escaped"
     if (from === 'graveyard' && to !== 'graveyard') { const ow = [this].concat(this.table ? this.table.games : []).find(h => h.you.graveyard.includes(obj)); if (ow) ow.turnLog('leftGy').push({ def: obj.def }); obj.leftGyOf = ow || null; }   // P33b: "if a card left your graveyard this turn"
     if (from === 'graveyard' && to !== 'graveyard') { obj.gyCastUntil = 0; obj.gyAdvUntil = 0; }                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
-    if (from === 'exile' && to !== 'exile') { obj.warpedAt = null; obj.exiledWith = null; obj.foretold = null; obj.playableUntil = 0; obj.playUntilOf = null; obj.playMore = 0; obj.playLess = 0; obj.playUndaunted = false; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
+    if (from === 'exile' && to !== 'exile') { obj.tick = null; obj.warpedAt = null; obj.exiledWith = null; obj.foretold = null; obj.playableUntil = 0; obj.playUntilOf = null; obj.playMore = 0; obj.playLess = 0; obj.playUndaunted = false; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
     if (obj.chosenEach && from === 'battlefield' && to !== 'battlefield') obj.chosenEach = null;   // T326 (Archangel of Strife)
     // A finality counter (122.1h): "If this permanent would be put into a graveyard from the battlefield, exile it instead."
@@ -4970,7 +4970,30 @@ class Game {
   /** Is it suspended (702.62b): in exile, with suspend and a time counter on it? */
   suspendedNow(o) { return !!(o && o.zone === 'exile' && this.hasSuspend(o) && o.counters && o.counters.time > 0); }
   /** Each suspended card this player owns triggers at their upkeep (702.62a). */
-  suspendUpkeep() { for (const o of this.you.exile.slice()) if (this.suspendedNow(o)) this.queueDelayed(o, `${o.def.name} (suspend): remove a time counter`, { run: () => this.suspendTick(o) }); }
+  suspendUpkeep() {
+    for (const o of this.you.exile.slice()) if (this.suspendedNow(o)) this.queueDelayed(o, `${o.def.name} (suspend): remove a time counter`, { run: () => this.suspendTick(o) });
+    // T326 (Uvilda, read/grant_ability.js exile_tick): a card that gained "At the beginning of your upkeep, if this card is exiled, remove
+    // a <kind> counter from it" (its controller's upkeep: the player who gave it; the last one off triggers its cast, Game#tickCast)
+    for (const o of this.you.exile.slice()) if (o.tick && o.tick.up && o.tick.ctl === this && ((o.counters || {})[o.tick.kind] || 0) > 0) this.queueDelayed(o, `${o.def.name}: remove a ${o.tick.kind} counter`, { run: () => {
+      if (o.zone !== 'exile' || !o.tick || !((o.counters || {})[o.tick.kind] > 0)) return;
+      o.counters[o.tick.kind]--; this.note(`    ${o.def.name}: a ${o.tick.kind} counter is removed (${o.counters[o.tick.kind]} left)`);
+      if (o.counters[o.tick.kind] === 0 && o.tick.cast) this.queueDelayed(o, `${o.def.name}: the last ${o.tick.kind} counter is removed`, { run: () => this.tickCast(o) });
+    } });
+  }
+  /** T326 (Uvilda): "When the last <kind> counter is removed from this card, if it's exiled, you may cast it. It costs {N} less to cast
+   *  this way.": cast from exile now (the trigger resolving: no timing), its cost less N generic (Game#castable playLess). */
+  tickCast(o) {
+    if (o.zone !== 'exile' || !o.tick) return;
+    const less = o.tick.less || 0, pu = o.playableUntil, pl = o.playLess;
+    o.playableUntil = Infinity; o.playLess = less;
+    let info = null;
+    try { info = this.castable(o, 'exile'); } finally { if (!info) { o.playableUntil = pu; o.playLess = pl; } }
+    if (!info) { this.note(`    ${o.def.name} can't be cast now: it stays in exile`); return; }
+    if (this.pilot.castSuspended && !this.pilot.castSuspended(this, o)) { o.playableUntil = pu; o.playLess = pl; this.note(`    ${o.def.name} stays in exile`); return; }
+    this.note(`${o.def.name} is cast from exile (${less} less)`);
+    this.cast(o, info);
+    if (o.zone === 'exile') { o.playableUntil = pu; o.playLess = pl; }
+  }
   /** Suspend's upkeep trigger resolving: a time counter off; the last one off triggers the cast (702.62a). */
   suspendTick(o) {
     if (!this.suspendedNow(o)) return;

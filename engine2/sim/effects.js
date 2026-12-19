@@ -7501,6 +7501,14 @@ const OPS = {
         return os.length > 0;
       }
       case 'cost_part': return false;                                 // T326: the escape cost sentence of the grant before it (Desdemona)
+      case 'exile_tick': case 'exile_tick_cast': {   // T326 (Uvilda): the card just exiled gains its upkeep tick / its last-counter cast
+        if (ctx.announcing) return false;
+        const o = exiledNowOf(ctx);
+        if (!o || o.zone !== 'exile') return false;
+        o.tick = Object.assign({}, o.tick, { kind: rd.kind, ctl: g }, rd.form === 'exile_tick' ? { up: true } : { cast: true, less: rd.less || 0 });
+        g.note(`    ${o.def.name} gains "${text.replace(/^"|"$/g, '')}"`);
+        return true;
+      }
       case 'escape_target': {   // T326: "target … card in your graveyard gains escape until end of turn" (Confession Dial, Desdemona)
         const fit = o => o.def.isCreature && (!rd.legendary || !!o.def.isLegendary) && (rd.orArtMv == null || o.def.types.has('artifact') || (o.def.mv || 0) <= rd.orArtMv) && !(o.def.alternative || []).some(a => a.name === 'escape');
         const cands = g.you.graveyard.filter(o => o !== ctx.src && fit(o));

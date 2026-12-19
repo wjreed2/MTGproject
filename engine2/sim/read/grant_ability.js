@@ -627,8 +627,16 @@ function emblemGyPerms(text) {
   return out;
 }
 /** A grant_ability effect that resolves → { form, … } or null (unread). */
+// T326 (Uvilda, Dean of Perfection): a card exiled with counters that gains "At the beginning of your upkeep, if this card is exiled,
+// remove a <kind> counter from it" and "When the last <kind> counter is removed from this card, if it's exiled, you may cast it. It
+// costs {N} less to cast this way." (effects.js exile_tick / exile_tick_cast; Game#suspendUpkeep, Game#tickCast)
+const TICK_UP = /^at the beginning of your upkeep, if this card is exiled, remove an? ([a-z]+) counter from it\.?$/;
+const TICK_CAST = /^when the last ([a-z]+) counter is removed from this card, if it's exiled, you may cast it\. it costs \{(\d+)\} less to cast this way\.?$/;
 function formOf(a, e, def) {
   const text = String(e.text || ''), at = String((a && a.text) || ''), gr = e.granted, sub = e.sub || [];
+  { const q = lc(quoted(text)).trim(), u = TICK_UP.exec(q), c = TICK_CAST.exec(q);
+    if (u) return { form: 'exile_tick', kind: u[1] };
+    if (c) return { form: 'exile_tick_cast', kind: c[1], less: +c[2] }; }
   const obj = (e.target && e.target.object) || null;
   const kw = lc(e.keyword).trim();
   // "target attacking creature without flying gains flying until end of turn" filed as an ability grant with the keyword and no
@@ -1111,4 +1119,4 @@ function readStandIn(def, recs) {
   for (const r of SUB_READERS) { try { require('./' + r).parse(mini); } catch (err) { if (process.env.GA_DEBUG) console.log('readStandIn', r, def.name, err.message); } }
   return recs;
 }
-module.exports = { inheritOf, instantLoyalty, read, of, parse, quoted, staticOf, formOf, abilityOf, grantedAbility, readStandIn, EMBLEMS_READ, DRAW_WATCH };
+module.exports = { TICK_CAST, inheritOf, instantLoyalty, read, of, parse, quoted, staticOf, formOf, abilityOf, grantedAbility, readStandIn, EMBLEMS_READ, DRAW_WATCH };
