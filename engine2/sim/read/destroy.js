@@ -256,6 +256,8 @@ function classify(e, rd, w0, at, def, a, own) {
   if (/^destroy all creatures in the pile of that player'?s choice(?:\. they can'?t be regenerated)?$/.test(w) && PILE_DESTROY.test(lc(at || ''))) return set('pile_destroy', { noRegen: /can'?t be regenerated/.test(lc(at || '')) });
   // e2 (Bladegriff Prototype): "Whenever this creature deals combat damage to a player, destroy target nonland permanent of that player's
   // choice that one of your opponents controls": the damaged player picks the target (effects.js destroy 'that_choice')
+  // e2 (Mogg Assassin): "destroy the creature you chose" / "the creature your opponent chose": the pair read/choose.js 'pick_pair' chose (ctx.pairPick)
+  { const pp = /^(?:if you (?:win|lose) the flip, )?destroy the creature (you|your opponent) chose$/.exec(w); if (pp && require('./choose').PICK_PAIR.test(lc(a && a.text).replace(/^\{[^:]*: /, ''))) return set('pair_pick', { side: pp[1] === 'you' ? 0 : 1 }); }
   if (/^destroy target nonland permanent of that player'?s choice that one of your opponents controls$/.test(w) && a && a.trigger && a.trigger.event === 'deal_combat_damage') return set('that_choice', { nonland: true });
   // T326 (Total War): "Whenever a player attacks with one or more creatures, destroy all untapped non-Wall creatures that player
   // controls that didn't attack, except for creatures the player hasn't controlled continuously since the beginning of the turn":

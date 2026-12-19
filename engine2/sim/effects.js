@@ -2846,6 +2846,12 @@ const OPS = {
     if (rd.form === 'by') return false;                                     // totem armor's own words: Game#umbraSave does it
     // e2 (Bladegriff Prototype; read/destroy.js 'that_choice'): a nonland permanent one of your opponents controls, the target chosen
     // by the player the trigger names (the AI: another player's most valuable, else its own least; a person picks)
+    if (rd.form === 'pair_pick') {   // e2 (Mogg Assassin; read/destroy.js): one of the two the choose 'pick_pair' chose
+      if (ctx.announcing) return false;
+      const o = (ctx.pairPick || [])[rd.side];
+      if (!o || o.zone !== 'battlefield' || !legalTarget(g, o, ctx)) return false;
+      return !!(o.home || g).destroy(o);
+    }
     if (rd.form === 'that_choice') {
       const tp = thatOppOf(g, ctx), h = tp && !tp.dead ? tp.game : null;
       const pool = g.livingOpps().map(p => p.game).filter(Boolean).flatMap(x => x.bf).filter(o => !o.phasedOut && !o.def.types.has('land') && legalTarget(g, o, ctx));
@@ -4635,6 +4641,18 @@ const OPS = {
       if (!rp.length && c.length) rp = [c.slice().sort((x, y) => (P === g ? pw(x) - pw(y) : pw(y) - pw(x)))[0]];
     }
     const picks = rd.vs === 'self' ? (ctx.announcing || !ctx.src || ctx.src.zone !== 'battlefield' ? [] : [ctx.src]) : rp || chosen(g, e, ctx, () => {   // (T326 vs 'self', Hans Eriksson: this creature, no target)
+      // e2 (Arena; read/fight.js vs 'opp_choice'): you choose an opponent, who chooses the target among their creatures: the AI
+      // opponent takes one that survives the fight (the strongest), else its least valuable; you choose the opponent whose choice dies
+      if (rd.vs === 'opp_choice') {
+        const dt = !!ref && (ref.home || g).chars(ref).keywords.has('deathtouch');
+        const theirs = P => { const c = P.bf.filter(o => isCr(o) && canAim(o)); if (!c.length) return null;
+          const live = c.filter(o => !dt && (o.home || g).chars(o).toughness - (o.damage || 0) > pw(ref || o));
+          return (live.length ? live.sort((x, y) => pw(y) - pw(x)) : c.sort((x, y) => (x.def.mv || 0) - (y.def.mv || 0) || pw(x) - pw(y)))[0]; };
+        const opts = g.livingOpps().map(p => theirs(p.game)).filter(Boolean);
+        const best = opts.sort((x, y) => (lethal(y) ? 1 : 0) - (lethal(x) ? 1 : 0) || (y.def.mv || 0) - (x.def.mv || 0))[0];
+        if (best) g.note(`    ${best.home.name} chooses ${best.def.name}`);
+        return best ? [best] : [];
+      }
       const c = cands(), foe = c.filter(o => (o.home || g) !== g);
       let p = (g.pilot.chooseEnemyTargets(g, (g.isHuman ? c : foe.filter(lethal)), 1, 'damage', () => (g.isHuman ? c : foe.length ? foe : c)) || []).filter(o => c.includes(o)).slice(0, 1);
       if (!p.length && !rd.upTo && !rd.may && c.length && !g.isHuman) p = [(foe.length ? foe : c).slice().sort((a, b) => pw(a) - pw(b))[0]];
@@ -4648,6 +4666,7 @@ const OPS = {
     if (rd.vs === 'left_opp') { const lp = g.opps.find(p => p.game === leftOpp(g)); if (lp) ctx.tpLast = { opp: lp }; }
     const o = picks[0];
     if (!o || !isCr(o) || !isCr(mine) || o === mine) return false;
+    if (rd.tapBoth) for (const x of [mine, o]) if (!x.tapped) { x.tapped = true; (x.home || g).dirty(); (x.home || g).tappedNow([x]); g.note(`    ${x.def.name} is tapped`); }   // e2 (Arena)
     // the data's second fight effect for one sentence (Prey Upon): the same two creatures fight once (701.14); before 704.3 held
     // the state-based actions to the end of the resolution, the loser's death hid the repeat
     if ((ctx.fought || (ctx.fought = [])).some(x => x[0] === mine && x[1] === o && x[2] !== e && (!e.text || !x[3] || x[3] === e.text))) return false;
@@ -11197,6 +11216,26 @@ const OPS = {
       const ok = t.filter(o => o && o.zone === 'battlefield');
       if (ok.length) g.note(`    chooses ${ok[0].def.name}`);
       return ok.length > 0;
+    }
+    // e2 (Mogg Assassin; read/choose.js 'pick_pair'): you choose a creature an opponent controls (the AI: its best), that opponent a
+    // creature (the person is asked; the AI: the best one another player controls, else its own least); both targets (ctx.pairPick)
+    if (rd.form === 'pick_pair') {
+      const v = x => (x.def.mv || 0) + Math.max(0, (x.home || g).chars(x).power) / 10;
+      const two = chosen(g, e, ctx, () => {
+        const foes = g.foreignBf().filter(o => (o.home || g).isCreature(o) && legalTarget(g, o, ctx));
+        const pick = (g.pilot.chooseEnemyTargets(g, foes, 1, 'destroy', () => foes) || []).filter(o => foes.includes(o))[0] || foes.slice().sort((x, y) => v(y) - v(x))[0];
+        if (!pick) return [];
+        const h = pick.home;
+        const all = (g.table ? g.table.games.filter(x => !x.eliminated) : [g]).flatMap(x => x.bf.filter(o => x.isCreature(o) && legalTarget(g, o, ctx)));
+        let their = null;
+        if (h.isHuman && h.pilot.chooseCards) their = [].concat(h.pilot.chooseCards(h, all.slice(), 1, null, `${cardName(ctx)}: choose target creature`) || []).find(x => all.includes(x)) || null;
+        if (!their) { const others = all.filter(o => (o.home || g) !== h).sort((x, y) => v(y) - v(x)); their = others[0] || all.slice().sort((x, y) => v(x) - v(y))[0]; }
+        return their ? [pick, their] : [];
+      });
+      ctx.pairPick = two;
+      if (ctx.announcing) return two.length === 2;
+      if (two.length === 2) g.note(`    ${g.name} chooses ${two[0].def.name}; ${two[0].home.name} chooses ${two[1].def.name}`);
+      return two.length === 2;
     }
     if (rd.form === 'one_of_two') {
       const two = chosen(g, e, ctx, () => {
