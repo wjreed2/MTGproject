@@ -1799,6 +1799,9 @@ function ownTargets(g, e, ctx, opts) {
     const n = Math.min(e.target.n_targets, cands.length);
     return (g.pilot.chooseCreatures(g, cands, n, e.op === 'put_counter' ? 'counters' : 'pump', ctx) || []).filter(o => cands.includes(o)).slice(0, n);
   }
+  // e2 (Earthshape): an untargeted group whose words name what an earlier step of this resolution made ("each creature you control
+  // with power less than or equal to that land's power", ctx.earthLand): decided as this step resolves, not on announcement
+  if (f && !isTargeted(e) && /\bthat land'?s power\b/i.test(String(f.text || ''))) { if (ctx.announcing) return []; return pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj)); }
   return chosen(g, e, ctx, () => {
     // "Put … counters on target creature" with no controller named (opts.anyController): any creature on the table is a legal
     // target (115.1); the person is offered all of them. The AI still picks among its own.
@@ -3061,6 +3064,14 @@ const OPS = {
       if (ctx.announcing) return false;
       (g.nextCastReturn = (g.nextCastReturn || []).filter(w => w.key === g.turnKey)).push({ key: g.turnKey, types: rd.types, fromHand: rd.fromHand, src: (ctx.src && ctx.src.def.name) || '' });
       g.note(`    the next time ${g.name} casts ${rd.types.join(' or ')} spell${rd.fromHand ? ' from hand' : ''} this turn, it returns to hand as it resolves`); return true;
+    }
+    if (rd.form === 'dmg_one') {   // e2 (read/bounce.js, Kaito, Dancing Shadow): one of the creatures that dealt that combat damage, if you like
+      if (ctx.announcing) return false;
+      const cs = [...new Set(((ctx.evt && ctx.evt.records) || []).map(r => r.src))].filter(o => o && o.zone === 'battlefield' && g.bf.includes(o) && g.isCreature(o));
+      if (!cs.length) return false;
+      const pick = ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cs, 1, 'bounce') : g.pilot.chooseCards(g, cs, 1, 'bounce')) || []).find(o => cs.includes(o));
+      if (!pick) return false;
+      g.note(`    returns ${pick.def.name} to its owner's hand`); g.move(pick, 'hand'); return true;
     }
     if (rd.form === 'self_spell') { if (ctx.announcing) return false; if (ctx.spell && ctx.src && ctx.src.zone === 'stack') { ctx.selfHand = true; return true; } return false; }   // T326 (Research the Deep): Game#resolve
     // T326 (read/bounce.js eachKeeps, Consuming Tide): each player, in turn order, keeps one of their own of the kind, their own
@@ -9964,7 +9975,10 @@ const OPS = {
       const tp = rd.attackAt === 'tgt_opp' ? chosenPlayer(g, e, ctx, () => { const ob = o || [].concat((ctx.picked && ctx.picked.get(e)) || [])[0], c = ob && (ob.home || g); const p = g.livingOpps().filter(q => q.game !== c && !q.game.playerHexproof(g)).sort((a, b) => a.life - b.life)[0]; return p ? { opp: p } : null; }) : null;
       if (ctx.announcing || !o || o.zone !== 'battlefield') return false;
       const h = o.home || g, opps = h.livingOpps();
-      const at = rd.attackAt === 'you' ? g : rd.attackAt === 'tgt_opp' ? (tp && tp.opp && !tp.opp.dead ? tp.opp.game : null) : rd.attackAt === 'that' ? ((thatOppOf(g, ctx) || {}).game || null) : (randomPick(g, opps, 1)[0] || {}).game;
+      // e2 (Territorial Hellkite, rd.notLast): not a player it attacked during its controller's last combat (Game#combatPhase o.lastAtk)
+      const pool = rd.notLast ? opps.filter(q => !(o.lastAtk && o.lastAtk.n === (h.combatsBegun || 0) - 1 && o.lastAtk.games.includes(q.game || q))) : opps;
+      if (rd.notLast && !pool.length) { g.note(`    ${o.def.name}: no opponent it didn't attack during the last combat`); return false; }
+      const at = rd.attackAt === 'you' ? g : rd.attackAt === 'tgt_opp' ? (tp && tp.opp && !tp.opp.dead ? tp.opp.game : null) : rd.attackAt === 'that' ? ((thatOppOf(g, ctx) || {}).game || null) : (randomPick(g, pool, 1)[0] || {}).game;
       if (!at || at === h) { g.note(`    ${o.def.name} cannot attack ${at ? 'its own controller' : 'that player'}: no requirement`); return !!at; }
       // "until the end of your next turn" (rd.untilNext): every combat until g's next turn ends (Game#attackAtNow: a.endSeq)
       o.attackAt = rd.untilNext ? { game: at, by: ctx.src ? ctx.src.def.name : '', until: g, endSeq: (g.turnSeq || 0) + 1 } : { game: at, key: g.table.turnId(), combat: rd.attackCombat ? (h.combatsBegun || 0) : null, by: ctx.src ? ctx.src.def.name : '' };
@@ -10229,6 +10243,8 @@ const OPS = {
     if (rd.form === 'kw' && rd.unread && /^must attack a player other than you: /.test(rd.unread)) return ctx.announcing ? false : skip(g, ctx, 'restriction (' + rd.k + ') not read: ' + String(rd.unread).slice(0, 70));   // T288 (read/restriction.js: "… attacks a player other than you if able")
     if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban', 'loss_ban', 'land_ban', 'act_ban', 'cast_cap', 'search_ban'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
     if (rd.form === 'pw_twice') { if (ctx.announcing) return false; g.pwTwiceKey = g.loyKey(); g.note('    loyalty abilities may be activated twice this turn'); return true; }   // T18 (Game#loyaltyOptions)
+    // e2 (Kaito, Dancing Shadow): "you may activate loyalty abilities of Kaito twice this turn rather than only once": this planeswalker only (Game#loyaltyOptions obj.used.pwMore)
+    if (rd.form === 'pw_twice_self') { if (ctx.announcing) return false; const o = ctx.src; if (!o || o.zone !== 'battlefield' || !o.def.isPlaneswalker) return false; const lk = g.loyKey(); o.used = o.used || {}; if (!(o.used.pwMore && o.used.pwMore.key === lk && o.used.pwMore.n >= 1)) o.used.pwMore = { key: lk, n: 1 }; g.note(`    ${o.def.name}'s loyalty abilities may be activated twice this turn`); return true; }
     // A form that needs what the ability did before (a vow counter, a countered ability, removed attackers) and found none.
     if (rd.form) return false;
     if (rd.unread && !ctx.announcing) return skip(g, ctx, 'restriction (' + rd.k + ') not read: ' + String(rd.unread).slice(0, 70));
@@ -11646,7 +11662,7 @@ function earthbendRead(g, e, ctx) {
   if (n > 0) g.addCounter(land, '+1/+1', n);
   g.dirty();
   g.note(`    earthbend ${n}: ${land.def.name} is a ${g.chars(land).power}/${g.chars(land).toughness} land creature with haste`);
-  ctx.last = [land];
+  ctx.last = [land]; ctx.earthLand = land;   // (e2 Earthshape: "that land's power", filter.js)
   g.bend('earth');
   return true;
 }

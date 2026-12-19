@@ -174,7 +174,9 @@ function structured(a, e, f, def) {
     // "When this creature becomes the target of a spell [an opponent controls], …": its head is read/trigger_becomes_target.js's
     // (by what, whose); Game#_emit asks TBT.fits with the holder as the source
     let tgt = null;
-    if (ev === 'becomes_target') { tgt = require('./trigger_becomes_target').readHead(quoted(e.text || a.text), def); if (tgt.unread || !tgt.self || tgt.first || tgt.onlyIt) return null; }
+    if (ev === 'becomes_target') { tgt = require('./trigger_becomes_target').readHead(quoted(e.text || a.text), def); if (tgt.unread || !tgt.self || tgt.onlyIt) return null;
+      // e2 (Kira, Great Glass-Spinner): "… for the first time each turn, …": the head's (Game#_emit TBT.firstFits); the data's copy of it on the effect is not a condition of its own
+      if (tgt.first) for (const x of sub) if (x.condition && /^for the first time each turn\.?$/i.test(String(x.condition.text || '').trim())) x.condition = null; }
     if (ev) return { kind: 'grant_trigger', filter, attached, event: ev, condition: cond, watch, tgt, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: Object.assign({ event: ev, subject: { or_self: true }, controller_scope: 'you' }, once ? { once_each_turn: true } : {}, yourTurn ? { your_turn: true } : {}), effects: sub, text: quoted(e.text || a.text) } } };
     // "Whenever you cast a noncreature spell / a spell from exile / a spell that shares a creature type with this creature, …"
     // (Black Mage's Rod, Passionate Archaeologist, Folk Hero): the player's cast, heard by every permanent that has it; the head

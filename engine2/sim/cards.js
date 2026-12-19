@@ -2050,6 +2050,9 @@ function keywordTriggers(def) {
     if (e && e.op === 'grant_ability' && !e.granted && !(e.sub && e.sub.length) && e.token && e.token.name
       && new RegExp('^"?whenever this creature deals combat damage to a player(?: or (?:battle|planeswalker))?, create an? ' + String(e.token.name).toLowerCase() + ' token\\.?"?$', 'i').test(String(e.text || '').trim())) {
       e.granted = { kind: 'triggered', event: 'deal_combat_damage' }; e.sub = [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: e.token, text: 'create a ' + e.token.name + ' token' }]; delete e.rd; }
+    // e2 (Kira, Great Glass-Spinner): 'have "Whenever this creature becomes the target of a spell or ability for the first time each
+    // turn, counter …"': the data's copy of the head's "for the first time each turn" on the effect is the head's (grant_ability tgt.first)
+    if (e && e.op === 'grant_ability' && e.granted && e.granted.event === 'becomes_target' && /\bfor the first time each turn, /i.test(String(e.text || ''))) for (const x of e.sub || []) if (x && x.condition && /^for the first time each turn\.?$/i.test(String(x.condition.text || '').trim())) x.condition = null;
     if (e && e.op === 'grant_ability' && e.keyword === 'monarch' && !(e.sub && e.sub.length) && /\byou become the monarch\b/i.test(String(r.a.text || ''))) { e.op = 'become_monarch'; delete e.keyword; delete e.rd; if (!e.text) e.text = 'you become the monarch'; }
   }
   // an instant or sorcery whose printed "Time travel." line the data left without any effect (All of History, All at Once):
@@ -2602,6 +2605,9 @@ function tokenAbilities(text, name) {
     if (inner) token.abilities_text = inner + '.';
     return { kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'create_token', n: { kind: 'fixed', value: NUM[m[1].toLowerCase()] }, token, text: m[0].replace(/^when this (?:token|creature) dies, /i, '') }] };
   });
+  // e2 (Kaito, Dancing Shadow's Drone): "When this token leaves the battlefield, each opponent loses 2 life and you gain 2 life."
+  take(/when this (?:token|creature) leaves the battlefield, each opponent loses (\d+) life and you gain (\d+) life\.?/i, m => ({ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' },
+    effects: [{ op: 'lose_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' } }, { op: 'gain_life', n: { kind: 'fixed', value: +m[2] }, target: { who: 'you' } }], text: m[0].trim() }));
   take(/when this (?:token|aura) is put into a graveyard, each opponent loses (\d+) life\.?/i, m => ({ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'lose_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' } }] }));
   // T199: an Equipment token's "Equipped creature gets +1/+1 and has vigilance, trample, and haste" (Mabel's Cragflame, Nahiri's
   // Stoneforged Blade, Dain's kin): the two statics an Equipment card's data holds (pump layer 7c, grant_keyword layer 6), and the

@@ -5165,6 +5165,69 @@ for (const what of ['Hill Giant', 'Sol Ring']) row('Moritte of the Frost copies 
   }
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Kira, Great Glass-Spinner: the first spell or ability each turn that targets each of my creatures is countered");
+row('Kira, Great Glass-Spinner', () => {
+  const H = mk({ me: ['Kira, Great Glass-Spinner', 'Hill Giant'], op: ['Lightning Bolt', 'Lightning Bolt', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const k = H.put('me:Kira, Great Glass-Spinner'); const hg = H.put('me:Hill Giant'); H.settle();
+  H.t.active = o; o.phase = 'main1';
+  H.cast('op:Lightning Bolt', { aim: 'me:Hill Giant' }); H.settle();
+  check('the first Bolt at the Giant is countered', hg.zone === 'battlefield' && (hg.damage | 0) === 0, [hg.zone, hg.damage, H.log(/Kira|Bolt|counter/i, 6)]);
+  H.cast('op:Lightning Bolt', { aim: 'me:Kira, Great Glass-Spinner' }); H.settle();
+  check('the first Bolt at Kira is countered too (each creature its own first time)', k.zone === 'battlefield', [k.zone, H.log(/Kira|Bolt|counter/i, 6)]);
+  H.cast('op:Lightning Bolt', { aim: 'me:Hill Giant' }); H.settle();
+  check('the second Bolt at the Giant this turn resolves', hg.zone === 'graveyard', [hg.zone, hg.damage, H.log(/Kira|Bolt|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Territorial Hellkite: each combat it attacks an opponent at random it didn't attack last combat; none left: it taps");
+row('Territorial Hellkite', () => {
+  const H = mk({ me: ['Territorial Hellkite'], op: ['Plains'], op2: ['Plains'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); const hk = H.put('me:Territorial Hellkite'); hk.sick = false; H.settle();
+  const l1 = [o.you.life, o2.you.life];
+  H.turn('me', {});
+  const hit1 = o.you.life < l1[0] ? o : o2.you.life < l1[1] ? o2 : null;
+  check('first combat: it attacked an opponent', !!hit1 && hk.lastAtk && hk.lastAtk.games.length === 1, [l1, o.you.life, o2.you.life, H.log(/Hellkite/, 6)]);
+  H.turn('op', {}); H.turn('op2', {}); hk.tapped = false;
+  const l2 = [o.you.life, o2.you.life];
+  H.turn('me', {});
+  const hit2 = o.you.life < l2[0] ? o : o2.you.life < l2[1] ? o2 : null;
+  check('next combat: the other opponent', !!hit2 && hit2 !== hit1, [hit1 && hit1.name, hit2 && hit2.name, H.log(/Hellkite/, 6)]);
+  H.turn('op', {}); H.turn('op2', {}); hk.tapped = false;
+  hk.lastAtk = { n: g.combatsBegun || 0, games: [o, o2] };
+  const l3 = [o.you.life, o2.you.life];
+  H.turn('me', { main1: () => {} });
+  check('no opponent left to choose: it taps and deals nothing', o.you.life === l3[0] && o2.you.life === l3[1] && H.log(/Territorial Hellkite: no opponent|tap/i).length >= 1, [l3, o.you.life, o2.you.life, hk.tapped, H.log(/Hellkite/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Kaito, Dancing Shadow: combat damage lets me return one of those creatures, then Kaito may activate twice this turn; his Drone drains 2 as it leaves");
+row('Kaito, Dancing Shadow', () => {
+  const H = mk({ me: ['Kaito, Dancing Shadow', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const k = H.put('me:Kaito, Dancing Shadow'); k.counters = { loyalty: 5 }; const hg = H.put('me:Hill Giant'); hg.sick = false; H.settle();
+  g.pilot.chooseUpTo = (gg, cs, n, why) => why === 'bounce' ? cs.filter(x => x === hg) : cs.slice(0, n);
+  let twice = null;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']], main2: () => {
+    const zero = g.loyaltyAbilitiesOf(k).find(r => r.loyalty === 0);
+    g.activateLoyalty(k, zero); H.settle();
+    twice = g.loyaltyOptions(k).length > 0;
+    g.activateLoyalty(k, g.loyaltyAbilitiesOf(k).find(r => r.loyalty === -2)); H.settle();
+  } });
+  check('the Giant dealt combat damage and went back to my hand', hg.zone === 'hand', [hg.zone, H.log(/Kaito|Hill Giant|returns/i, 8)]);
+  check('Kaito could activate a second time this turn', twice === true && k.counters.loyalty === 3, [twice, k.counters]);
+  const dr = g.bf.find(x => x.def.name === 'Drone');
+  check('-2: a 2/2 deathtouch Drone', !!dr && g.hasKw(dr, 'deathtouch'), g.bf.map(x => x.def.name));
+  if (dr) { const ol = o.you.life, ml = g.you.life; g.move(dr, 'graveyard'); H.settle();
+    check('the Drone leaving: each opponent loses 2, I gain 2', o.you.life === ol - 2 && g.you.life === ml + 2, [ol, o.you.life, ml, g.you.life]); }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Earthshape: earthbend 3, then my creatures with power up to that land's give hexproof and indestructible; I gain hexproof");
+row('Earthshape', () => {
+  const H = mk({ me: ['Earthshape', 'Forest', 'Gray Ogre', 'Hill Giant', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const f = H.put('me:Forest'); const og = H.put('me:Gray Ogre'), hg = H.put('me:Hill Giant'), cw = H.put('me:Craw Wurm'); H.settle();
+  H.cast('me:Earthshape'); H.settle();
+  check('the Forest is a 3/3 land creature', g.isCreature(f) && g.chars(f).power === 3, [g.isCreature(f), g.chars(f).power, H.log(/earthbend|Earthshape/i, 5)]);
+  check('Ogre and Giant (power <= 3) gained hexproof and indestructible', [og, hg].every(x => g.hasKw(x, 'hexproof') && g.hasKw(x, 'indestructible')), [[og, hg].map(x => [g.hasKw(x, 'hexproof'), g.hasKw(x, 'indestructible')]), H.log(/./, 12)]);
+  check('the Wurm (power 6) did not', !g.hasKw(cw, 'hexproof') && !g.hasKw(cw, 'indestructible'), [g.hasKw(cw, 'hexproof'), g.hasKw(cw, 'indestructible')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

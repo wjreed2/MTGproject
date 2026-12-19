@@ -155,7 +155,8 @@ function classify(e, rd, w0, a) {
   w = w.replace(/^(?:choose one —\s*)?/, '').replace(/^(?:then|and then|and|also),? /, '').replace(/^if you do,? /, '').trim();
   w = w.replace(/^if [^,]+, (?:instead )?(?=(?:you may )?counter\b)/, '').replace(/^instead /, '');   // the branch's own condition ("If the gift was promised, instead counter target spell": runList's instead)
   w = w.replace(/^[a-z ,]+ (?:has|have|gains?) "(?:[^":]*: )?(?=(?:you may )?counter\b)/, '');   // T151: a granted ability read with its grant's words (Sunken Field: "Enchanted land has "{T}: Counter …")
-  w = w.replace(/^you get an emblem with "(?:whenever|when) [^,"]+, (?=counter (?:that spell|it)$)/, '');   // T214: an emblem's trigger read with the emblem's words (Jace, Unraveler of Secrets)
+  w = w.replace(/^you get an emblem with "(?:whenever|when) [^,"]+, (?=counter (?:that spell|it)$)/, '');
+  w = w.replace(/^[a-z ,]+ (?:has|have|gains?) "(?:whenever|when) this creature becomes the target of [^,"]+, (?=counter (?:that spell or ability|that spell|it)$)/, '');   // e2 (Kira, Great Glass-Spinner): a granted becomes-target trigger read with its grant's words   // T214: an emblem's trigger read with the emblem's words (Jace, Unraveler of Secrets)
   w = w.replace(/^gift an? [a-z ]+? (?=counter\b)/, '');                         // "Gift a card" (gift.js) run into the clause (Long River's Pull)
   w = w.replace(/, then (?:proliferate|scry \d+|draw a card|surveil \d+)$/, '');   // the next effect's words run into the clause (Fuel for the Cause)
   if (/^you may /.test(w)) { rd.may = true; w = w.replace(/^you may /, ''); }

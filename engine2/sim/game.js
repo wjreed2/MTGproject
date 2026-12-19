@@ -4119,6 +4119,7 @@ class Game {
         if (k.holder || k.watch || k.event !== event || k.src.neutered) continue;   // (watch: Game#watchGrantRecs)
         if (DMG_EVENTS.has(k.event)) continue;   // P30: Game#_damageTriggers
         if (k.tgt && !TBT.fits(this, k.tgt, evt, evt.obj, F)) continue;   // P24b: a granted "becomes the target of a spell …" head (by what, whose)
+        if (k.tgt && k.tgt.first && !TBT.firstFits(this, k.tgt, evt)) continue;   // e2 (Kira, Great Glass-Spinner): "for the first time each turn", per holder
         // a granted counter trigger ("Whenever one or more counters are put on this creature for the first time each turn",
         // Danny Pink): its head is read/trigger_counter_placed.js's, the holder as the source
         if (TCTR.EVENTS.has(k.event)) { const rc = TCTR.read(k.rec, evt.obj.def); if (rc.unread || rc.foreign || !TCTR.fits(this, rc, evt, evt.obj, F, event)) continue; }
@@ -11112,6 +11113,8 @@ class Game {
       // 508.4: only the creatures declared as attackers "attack" (not myriad's tokens, put onto the battlefield attacking)
       // T326: the players each creature attacked this turn ("each player this creature attacked this turn": Angel of Destiny, read/lose_game.js)
       for (const o of this.combat.declared) { const p = this.attackPlan && this.attackPlan.get(o); if (o.atkOppsKey !== this.turnKey) { o.atkOppsKey = this.turnKey; o.atkOpps = []; } if (p && p.game && !o.atkOpps.includes(p.game)) o.atkOpps.push(p.game); }
+      // e2 (Territorial Hellkite): the players each creature attacked in this combat ("during your last combat")
+      for (const o of this.combat.declared) { const p = this.attackPlan && this.attackPlan.get(o); if (!o.lastAtk || o.lastAtk.n !== (this.combatsBegun || 0)) o.lastAtk = { n: this.combatsBegun || 0, games: [] }; if (p && p.game && !o.lastAtk.games.includes(p.game)) o.lastAtk.games.push(p.game); }
       for (const o of this.combat.declared) if (o.zone === 'battlefield') this.emit('attack', { obj: o, opp: (this.attackPlan && this.attackPlan.get(o)) || undefined });
       // Exalted (702.83a/b): "Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn",
       // once for each instance of exalted among the permanents you control.

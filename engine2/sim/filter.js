@@ -541,6 +541,9 @@ function interpretText(text) {
   // Grishnákh, Brash Instigator: "…with power less than or equal to the amassed Army's power" (the Army its controller has; before Yasova's
   // "power less than …'s power", which would take these words too)
   eat(/\b(?:with )?power less than or equal to the amassed army'?s power\b/g, (g, o, src) => { const h = (src && src.home) || g; const army = h.bf.find(x => x.def.subLc.includes('army')); return !!army && (o.home || g).chars(o).power <= h.chars(army).power; });
+  // e2 (Earthshape): "Earthbend 3. Then each creature you control with power less than or equal to that land's power gains …": the
+  // land this resolution earthbent (effects.js ctx.earthLand), its power now
+  eat(/\b(?:with )?power less than or equal to that land'?s power\b/g, (g, o) => { const c = (g.table || g).runCtx, L = c && c.earthLand; return !!L && L.zone === 'battlefield' && (o.home || g).chars(o).power <= (L.home || g).chars(L).power; });
   // T326: "…with power less than or equal to The Master's power" (The Master, Mesmerist): against the source's power, now. Only
   // when the words name the source (its name or "this creature"): "the tapped creature's power" (Nihiloor), "that land's power"
   // are another object's and stay unread.
