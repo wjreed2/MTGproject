@@ -2155,6 +2155,9 @@ function cardRead(r, def) {
   // T326 batch 12: "You can't cast more than one spell this way each turn." beside "You may cast spells from among cards exiled with
   // this enchantment." (Hedonist's Trove): that permission's own limit (read/play_from_zone.js oncePerTurn, Game#exilePlayable)
   if (k === 'max_one_spell' && /^you can'?t cast more than one spell this way each turn\.?$/i.test(String(r.text || '').trim()) && /\byou may cast spells from among cards exiled with (?:this [a-z]+|~)\. you can'?t cast more than one spell this way each turn\b/i.test(String((def && def.text) || '').replace(/\s+/g, ' '))) { const rd = { key, k, form: 'by', by: 'play_from_zone' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
+  // T326 (Enduring Renewal): "Play with your hand revealed." (as read/reveal.js hands_revealed: public information, nothing the engine
+  // plays differently)
+  if (k === 'other' && /^play with your hand revealed\.?$/i.test(String(r.text || '').trim())) { const rd = { key, k, form: 'hand_revealed' }; Object.defineProperty(r, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   let rd = Object.assign({ key, k }, (k === 'other' || k === 'cast_timing') && actDup(r, def) ? { form: 'by', by: 'activated', timing: null } : fn ? fn(r, def) : { unread: 'kind not read: ' + (r.text || '') });
   // T190: one sentence of rules about the permanent itself, filed once per kind ("Alexios attacks each combat if able, can't be
   // sacrificed, and can't attack its owner."): each entry reads its own clause, only when every clause is read by its kind

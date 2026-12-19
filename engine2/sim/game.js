@@ -2289,6 +2289,14 @@ class Game {
           return 'skip';
         }
         // T215: Out of the Tombs (only with an empty library): a creature card from the graveyard onto the battlefield, else the game is lost
+        if (d.effect === 'reveal_gy') {   // T326 (Enduring Renewal): reveal the top card instead; of the kind, into the graveyard; otherwise the card is drawn
+          const top = this.you.library[0];
+          if (!top) return { n: 1, lose: 0 };   // (nothing revealed: "otherwise, draw a card", from an empty library)
+          const t = d.type, fit = /^non/.test(t) ? !top.def.types.has(t.slice(3)) : top.def.types.has(t);
+          this.note(`    ${o.def.name}: ${this.name} reveals ${top.def.name} instead of drawing`);
+          if (fit) { this.move(top, 'graveyard'); this.note(`    ${top.def.name} into the graveyard`); return 'skip'; }
+          return { n: 1, lose: 0 };
+        }
         if (d.effect === 'look_pick') {   // T326 (Tomorrow, Azami's Familiar): look at the top N instead; one into the hand, the rest on the bottom
           const top = this.you.library.slice(0, d.n);
           this.note(`    ${o.def.name}: ${this.name} looks at the top ${top.length} instead of drawing`);

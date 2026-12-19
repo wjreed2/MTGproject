@@ -21889,5 +21889,30 @@ row('Territory Culler: landfall, Walking Corpse (a creature) on top: into my han
   check('my land: Corpse in hand', H.z('me', 'hand').includes('Walking Corpse'), [H.z('me', 'hand'), H.log(/Culler|Corpse|look/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Enduring Renewal: a draw reveals the top card instead; a creature goes to the graveyard, anything else is drawn; a creature put into my graveyard from the battlefield returns to my hand');
+row('Enduring Renewal: draw step with Walking Corpse on top: Corpse into the graveyard, no card drawn; then Opt on top for a later draw: Opt drawn', () => {
+  const H = mk({ me: ['Enduring Renewal', 'Walking Corpse', 'Opt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Enduring Renewal'); lkTop(H, 'me:Opt'); lkTop(H, 'me:Walking Corpse');
+  const h0 = g.you.hand.length; g.draw(1); H.settle();
+  check('Corpse in graveyard, hand unchanged', H.z('me', 'graveyard').includes('Walking Corpse') && g.you.hand.length === h0, [H.z('me', 'graveyard'), g.you.hand.length - h0, H.log(/Renewal|reveal|Corpse/i, 6)]);
+  g.draw(1); H.settle();
+  check('Opt drawn', H.z('me', 'hand').includes('Opt') && g.you.hand.length === h0 + 1, [H.z('me', 'hand'), H.log(/Renewal|reveal|Opt/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Enduring Renewal: draw two with Walking Corpse then Opt on top: Corpse to the graveyard (that draw replaced), Opt revealed and drawn', () => {
+  const H = mk({ me: ['Enduring Renewal', 'Walking Corpse', 'Opt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Enduring Renewal'); lkTop(H, 'me:Opt'); lkTop(H, 'me:Walking Corpse');
+  const h0 = g.you.hand.length; g.draw(2); H.settle();
+  check('one card drawn (Opt), Corpse in graveyard', g.you.hand.length === h0 + 1 && H.z('me', 'hand').includes('Opt') && H.z('me', 'graveyard').includes('Walking Corpse'), [g.you.hand.length - h0, H.z('me', 'graveyard')]);
+});
+row('Enduring Renewal: my Gray Ogre dies to Lightning Bolt: it returns to my hand; op\'s creature dying does not', () => {
+  const H = mk({ me: ['Enduring Renewal', 'Gray Ogre'], op: ['Lightning Bolt', 'Lightning Bolt', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  H.put('me:Enduring Renewal'); H.put('me:Gray Ogre'); H.put('op:Gray Ogre');
+  H.cast('op:Lightning Bolt', { aim: 'me:Gray Ogre' }); H.settle();
+  check('my Gray Ogre back in hand', H.z('me', 'hand').includes('Gray Ogre') && !H.z('me', 'graveyard').includes('Gray Ogre'), [H.z('me', 'hand'), H.z('me', 'graveyard'), H.log(/Ogre|Renewal/i, 6)]);
+  H.cast('op:Lightning Bolt', { aim: 'op:Gray Ogre', keepTurn: true }); H.settle();
+  check('op Gray Ogre stays in op graveyard', H.z('op', 'graveyard').includes('Gray Ogre'), [H.z('op', 'graveyard')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

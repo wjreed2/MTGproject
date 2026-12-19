@@ -210,7 +210,11 @@ const EACH_PLAY = /\beach player may play lands and cast spells from among cards
 // cards into your hand and the rest on the bottom of your library in any order." (Game#drawReplaced 'look_pick'; its look_at and
 // tuck are this replacement's: read/reveal.js, read/tuck.js)
 const LOOK_DRAW = /^if you would draw a card, look at the top (two|three|four|five) cards of your library instead\. put one of (?:those cards|them) into your hand and the rest on the bottom of your library in any order\.?$/;
+// T326 (Enduring Renewal): "If you would draw a card, reveal the top card of your library instead. If it's a creature card, put it
+// into your graveyard. Otherwise, draw a card." (Game#drawReplaced 'reveal_gy'; its reveal, mill and draw are this replacement's)
+const REVEAL_DRAW = /^if you would draw a card, reveal the top card of your library instead\. if it'?s an? (creature|land|artifact|enchantment|instant|sorcery|noncreature|nonland) card, put it into your graveyard\. otherwise, draw a card\.?$/;
 const DRAW = [
+  [REVEAL_DRAW, m => ({ who: 'you', cond: null, may: false, effect: 'reveal_gy', type: m[1] })],
   [LOOK_DRAW, m => ({ who: 'you', cond: null, may: false, effect: 'look_pick', n: ({ two: 2, three: 3, four: 4, five: 5 })[m[1]] })],
   // T215: "If you would draw a card, exile the top card of your library face down instead" (Asmodeus: the cards are exiled with it),
   // "… exile the top two cards of your library instead. You may play those cards this turn." (Eruth): Game#drawReplaced
@@ -602,4 +606,4 @@ function readRow(row) {
   return read({ a }, def);
 }
 
-module.exports = { EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW };
+module.exports = { EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW };
