@@ -876,7 +876,7 @@ function announce(g, list, ctx) {
           if (rd.form === 'kw_counter_on_it') { ctx.announced.add(e); continue; }   // e2 (Elspeth Resplendent): no modes, no target of its own (the kind is chosen as it resolves)
           if (rd.form === 'damnation') { chosenPlayer(g, e, ctx); ctx.announced.add(e); continue; }   // T326 (Choice of Damnations): the target opponent, now; the rest as it resolves
           if (rd.form === 'villain' && rd.faces === 'target') { const pk = chosenPlayer(g, e, ctx); for (const o of e.modes.options) for (const x of [].concat(o)) if (x && x.target && /^target_(?:opponent|player)$/.test(x.target.who || '')) { (ctx.tpPick = ctx.tpPick || new Map()).set(x, pk); ctx.announced.add(x); } ctx.announced.add(e); continue; }
-          if (rd.form === 'villain' && (rd.faces === 'owner' || rd.lostMin)) { ctx.announced.add(e); continue; }   // (who faces it is known only as it resolves)   // T3: not modes (Dina's Guidance: one search)
+          if (rd.form === 'villain' && (rd.faces === 'owner' || rd.faces === 'most_life' || rd.lostMin)) { ctx.announced.add(e); continue; }   // (who faces it is known only as it resolves)   // T3: not modes (Dina's Guidance: one search)
           // A choice made as it resolves (608.2d: "Create your choice of a Blood, Clue or Food token", "Choose first strike,
           // vigilance or lifelink"), not modes (700.2): nothing is chosen now unless an option names a target
           if (rd.at === 'resolve') {
@@ -9444,11 +9444,14 @@ const OPS = {
       const ownerP = () => { for (const [k, v] of ctx.picked || []) if (k && k.op === 'tuck' && v && v.length) { const o = v[0], ow = (o.stolen && o.stolen.from) || (o.ownerCard && o.ownerCard.h) || o.owner || (g.table ? g.table.games.find(h => h.bf.includes(o) || ['library', 'graveyard', 'hand', 'exile'].some(z => h.you[z].includes(o))) : null) || g; return ow === g ? { game: g, self: true } : g.opps.find(p => p.game === ow) || null; } return null; };
       const tpk = rd.faces === 'target' ? (ctx.tpPick && ctx.tpPick.get(e)) : null;
       const faces = rd.faces === 'each_opp' ? g.livingOpps().filter(p => !rd.lostMin || (p.game && p.game.lostThisTurn() >= rd.lostMin)) : rd.faces === 'target' ? [tpk && tpk.opp].filter(p => p && !p.dead && p.game && !p.game.eliminated && playerLegal(g, tpk, ctx.src))
+        : rd.faces === 'most_life' ? (() => { const ps = g.livingOpps().filter(p => p && !p.dead && p.game && !p.game.eliminated), top = Math.max(...ps.map(p => p.game.you.life)), tied = ps.filter(p => p.game.you.life === top);   // T326 (The Master, Gallifrey's End): a tie, you choose
+          const pk = tied.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, tied, 'the opponent with the most life who faces the villainous choice') : null; return tied.length ? [tied.includes(pk) ? pk : tied[0]] : []; })()
         : [rd.faces === 'owner' ? ownerP() : thatOppOf(g, ctx)].filter(p => p && !p.dead && p.game && !p.game.eliminated);
       if (!faces.length) { g.note('    no player faces the villainous choice'); return false; }
       let did = false; const tw = g.thatOpp;
       try { for (const p of faces) {
         const who = p.game, c2 = Object.assign(Object.create(ctx), { modesFor: who, modeChooser: p.self ? null : p, tpLast: p.self ? { self: true } : { opp: p } });
+        if (rd.faces === 'most_life' && !p.self) { c2.tpPick = new Map(ctx.tpPick || []); for (const o of e.modes.options) for (const x of [].concat(o)) if (x && x.target && x.target.who === 'target_opponent') c2.tpPick.set(x, { opp: p }); }   // T326 (The Master: "They lose 4 life", filed as target opponent)
         if (rd.faces === 'each_opp') c2.evt = Object.assign({}, ctx.evt || {}, { opp: p, controller: 'opp' });   // ("that player" in a step trigger: side() / thatSeat read the event's player)
         const sub = Object.assign({}, e, { modes: Object.assign({}, e.modes, { legal: [0, 1], min: 1, max: 1, choose: 1, repeat: false, free: false, against: true, chooser: who, upTo: false }) });
         let i = Number([].concat(who.pilot.chooseModes(g, sub, c2) || [])[0]); if (i !== 0 && i !== 1) i = 0;

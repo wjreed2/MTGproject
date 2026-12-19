@@ -23873,5 +23873,36 @@ row('Zuko, Conflicted (AI): four turns, four different modes, 8 life', () => {
   check('2 life a turn while Zuko was mine', g.you.life === l0 - 2 * n, [n, l0, g.you.life, H.log(/Zuko/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('The Master, Gallifrey’s End: a nontoken artifact creature of mine dies: I may exile it; the opponent with the most life faces a villainous choice: lose 4 life, or I make a token copy');
+for (const ai of [false, true]) row(`The Master, Gallifrey’s End (${ai ? 'AI' : 'person'}): Ornithopter dies; op2 (most life) faces the choice`, () => {
+  const H = mk({ me: ['The Master, Gallifrey\'s End', 'Ornithopter', 'Shock'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); H.put('me:The Master, Gallifrey\'s End'); H.put('me:Ornithopter'); H.settle();
+  o.you.life = 30; o2.you.life = 35;
+  const orn = g.bf.find(x => x.def.name === 'Ornithopter');
+  H.ans.may = true;
+  H.cast('me:Shock', { pool: ['R'], aim: orn }); H.settle();
+  const tok = g.bf.find(x => x.isToken && x.def.name === 'Ornithopter');
+  check('Ornithopter exiled', orn.zone === 'exile', [orn.zone, H.log(/Master|exile/i, 4)]);
+  check('op2 faced it: lost 4, or I have a token copy; op untouched', o.you.life === 30 && ((o2.you.life === 31 && !tok) || (o2.you.life === 35 && !!tok)), [o.you.life, o2.you.life, !!tok, H.log(/chooses|villain/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('The Master, Gallifrey’s End: declining the exile, no choice', () => {
+  const H = mk({ me: ['The Master, Gallifrey\'s End', 'Ornithopter', 'Shock'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), o2 = H.G('op2'); H.put('me:The Master, Gallifrey\'s End'); H.put('me:Ornithopter'); H.settle();
+  const orn = g.bf.find(x => x.def.name === 'Ornithopter'), l2 = o2.you.life, l1 = H.G('op').you.life;
+  H.ans.may = false;
+  H.cast('me:Shock', { pool: ['R'], aim: orn }); H.settle();
+  check('Ornithopter stays in the graveyard; no one loses life', orn.zone === 'graveyard' && o2.you.life === l2 && H.G('op').you.life === l1, [orn.zone, H.log(/Master|chooses/i, 3)]);
+});
+row('The Master, Gallifrey’s End: op2 at 4 life (the most) takes the token copy rather than die', () => {
+  const H = mk({ me: ['The Master, Gallifrey\'s End', 'Ornithopter', 'Shock'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); H.put('me:The Master, Gallifrey\'s End'); H.put('me:Ornithopter'); H.settle();
+  o.you.life = 3; o2.you.life = 4; o2.pilot.chooseModes = () => [1];
+  const orn = g.bf.find(x => x.def.name === 'Ornithopter');
+  H.ans.may = true;
+  H.cast('me:Shock', { pool: ['R'], aim: orn }); H.settle();
+  const tok = g.bf.find(x => x.isToken && x.def.name === 'Ornithopter');
+  check('a token copy of Ornithopter; op2 still at 4', !!tok && o2.you.life === 4, [o2.you.life, !!tok, H.log(/chooses|token/i, 3)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

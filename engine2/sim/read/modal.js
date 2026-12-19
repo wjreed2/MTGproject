@@ -439,6 +439,8 @@ function readAll(e, text, def) {
     // Is How It Ends: no subject of its own, the owner of what the effect before it targeted, maybe yourself)
     const w2 = lc(et || text).trim(), opts = e.modes.options.every(o => [].concat(o).length && [].concat(o).every(x => x && x.op));
     const m2 = opts && /^(?:then )?(target opponent|each opponent who lost (\d+) or more life this turn|faces) (?:faces )?a villainous choice — (?:[^.]*?), or (?:[^.]*?)\.?$/.exec(w2.replace(/^then faces /, 'faces '));
+    // T326 (The Master, Gallifrey's End): "choose an opponent with the most life among your opponents. That player faces …": that one (a tie: you choose)
+    if (opts && /^(?:you may )?(?:then )?choose an opponent with the most life among your opponents\. that player faces a villainous choice — (?:[^.]*?), or (?:[^.]*?)\.?$/.test(w2) && !/\btarget\b/.test(w2)) return { form: 'villain', faces: 'most_life', modes: null };
     if (m2 && m2[1] === 'target opponent') return { form: 'villain', faces: 'target', modes: null };
     if (m2 && m2[2]) return { form: 'villain', faces: 'each_opp', lostMin: +m2[2], modes: null };
     if (m2 && m2[1] === 'faces' && /^target creature's owner shuffles it into their library,? then faces a villainous choice\b/.test(lc(String(text || '')).trim())) return { form: 'villain', faces: 'owner', modes: null };
