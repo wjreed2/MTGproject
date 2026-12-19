@@ -6034,6 +6034,15 @@ row("Crafty Cutpurse: the opponent's Clue is made under my control this turn", (
   check('Crafty Cutpurse: a later turn, the Clue stays the opponent\'s', clues(go) === 1, [clues(g), clues(go)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 25: Furygale Flocking (for each opponent, two 3/3 flyers that attack that opponent this turn if able; they gain haste)
+row('Furygale Flocking: two Elementals at each opponent, attacking that one', () => { const H = mk({ me: ['Furygale Flocking', 'Gray Ogre', 'Gray Ogre'], op: ['Gray Ogre'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'), g2 = H.G('op2'); let els = [];
+  const l0 = [go.you.life, g2.you.life];
+  H.turn('me', { main1: () => { g.you.pool.push('R', 'R', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C'); const o = g.you.hand.find(x => x.def.name === 'Furygale Flocking') || H.put('me:Furygale Flocking', 'hand'); const info = g.castable(o); if (info) { g.cast(o, info); H.settle(); } els = g.bf.filter(x => x.isToken && x.def.name === 'Elemental'); } });
+  check('Furygale Flocking: four Elementals, two aimed at each opponent', els.length === 4 && els.filter(o => o.attackAt && o.attackAt.game === go).length === 2 && els.filter(o => o.attackAt && o.attackAt.game === g2).length === 2, [els.length, els.map(o => o.attackAt && o.attackAt.game && o.attackAt.game.name)]);
+  check('Furygale Flocking: each opponent took 6 (two 3/3 flyers with haste)', go.you.life === l0[0] - 6 && g2.you.life === l0[1] - 6, [l0, go.you.life, g2.you.life, H.log(/attack|Elemental/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

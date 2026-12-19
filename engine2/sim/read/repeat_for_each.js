@@ -471,6 +471,18 @@ function readWords(s, e, a, kind, def) {
     // (the token's own words lost "for each opponent": they are this sentence's)
     if (ct && !ct.unread && ct.tapped && (ct.attacking === 'src' || ct.attacking === 'each_opp') && !ct.who) { ct.perOpp = true; ct.attacking = 'each_opp'; return { form: 'once' }; }
   }
+  // e2 (Furygale Flocking): "For each opponent, create two 3/3 … tokens with flying that attack that opponent this turn if able": the
+  // token part makes its number per opponent, each opponent's tokens attacking that player this turn if able (create_token perOpp,
+  // attackEachOpp: o.attackAt; Game#attackAtNow)
+  if ((sub.length === 1 || (sub.length === 2 && sub[1] && sub[1].op === 'restriction')) && sub0.op === 'create_token' && !sub0.condition && /^(?:then )?for each opponent, create (?:an?|one|two|three|four|\d+) [^.]*?\btokens? (?:with [^.]+? )?that attack that (?:opponent|player) this turn if able$/.test(s)) {
+    const ct = require('./create_token').read(sub0, a, def);
+    if (ct && !ct.unread && !ct.who && !ct.attacking) {
+      ct.perOpp = true; ct.attackEachOpp = true;
+      // (the data's "attack … if able" restriction beside it is these words: the tokens' attackAt)
+      if (sub[1]) { Object.defineProperty(sub[1], 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false }); Object.defineProperty(sub[1], 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'create_token', k: 'by' }, configurable: true, writable: true, enumerable: false }); }
+      return { form: 'once' };
+    }
+  }
   // "Put a +1/+1 counter on each attacking creature you control" filed as a repeat over the creatures: one effect, once
   if (sub.length === 1 && !/\bfor each\b|\btimes\b|\brepeat\b/.test(s) && /^(?:then )?put an? [+-]\d\/[+-]\d counter on each [a-z ]+$/.test(s) && SAFE.has(sub0.op)) return { form: 'once' };
   // T6: "Whenever one or more tokens your opponents control enter, for each of them, create a tapped token that's a copy of it"
