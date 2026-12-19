@@ -23607,5 +23607,32 @@ row('a Bolt at a player or a non-Golem: no copies', () => {
   check('no copies; Golems untouched', H.log(/copy (Lightning Bolt|Shock)/).length === 0 && golems(H).every(o => !o.damage) && g.you.life === l0 - 3, [H.log(/copy/, 4), g.you.life]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Bohn, Beguiling Balladeer: each nonland card in your hand without foretell has foretell, for its mana cost reduced by {2}');
+for (const ai of [true, false]) row(`Bohn out: foretell Hill Giant for {2}; a later turn, cast it for {1}{R}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Bohn, Beguiling Balladeer', 'Hill Giant', 'Island'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Bohn, Beguiling Balladeer'); H.settle();
+  const hg = H.find('me:Hill Giant', ['hand']) || H.put('me:Hill Giant', 'hand');
+  const isl = H.find('me:Island', ['hand']) || H.put('me:Island', 'hand');
+  H.t.active = g; g.you.pool.push('C', 'C');
+  check('the Island (a land) can\'t be foretold', !g.castable(isl, 'foretell_exile'));
+  const fi = g.castable(hg, 'foretell_exile'); check('Hill Giant can be foretold', !!fi); if (!fi) return;
+  g.cast(hg, fi); g.you.pool.length = 0; H.settle();
+  check('exiled face down, foretold', hg.zone === 'exile' && !!hg.foretold, [hg.zone, hg.foretold]);
+  check('not cast the same turn', !g.castable(hg, 'foretell'));
+  H.t.round++; if (g.turnKey != null) g.turnKey++;
+  g.you.pool.push('R', 'C');
+  check('a later turn: {1}{R} is enough', !!g.castable(hg, 'foretell'), [g.you.pool]);
+  g.you.pool.length = 0;
+  const ob = H.cast('me:Hill Giant', { from: 'exile', mode: 'foretell', pool: ['R', 'C'] });
+  check('Hill Giant on the battlefield', hg.zone === 'battlefield' || g.bf.some(o => o.def.name === 'Hill Giant'), [hg.zone, H.log(/Hill Giant/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no Bohn: Hill Giant can\'t be foretold', () => {
+  const H = mk({ me: ['Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), hg = H.find('me:Hill Giant', ['hand']) || H.put('me:Hill Giant', 'hand');
+  H.t.active = g; g.you.pool.push('C', 'C');
+  check('not foretellable', !g.castable(hg, 'foretell_exile'));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

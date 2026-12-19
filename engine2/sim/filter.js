@@ -624,6 +624,8 @@ function interpretText(text) {
   if (/\bwith an activated ability that isn'?t a mana ability\b/.test(rest)) { preds.push((g, o) => { const h = o.home || g; if ((o.def.activated || []).length && !o.neutered && !(h.lostSince && h.lostSince(o, 0))) return true; try { return (h.grantedAbilities(o) || []).some(x => x && (x.kind === 'activated' || (x.a && x.a.kind === 'activated'))); } catch (_) { return false; } }); rest = rest.replace(/\bwith an activated ability that isn'?t a mana ability\b/, ' '); }
   // e2 (Raggadragga, Goreguts Boss): "creature you control with a mana ability": one of its mana abilities, granted ones included
   if (/\bwith (?:a|one or more) mana abilit(?:y|ies)\b/.test(rest)) { preds.push((g, o) => !!(g.manaRecs ? g.manaRecs(o) : o.def.manaAbilities || []).length); rest = rest.replace(/\bwith (?:a|one or more) mana abilit(?:y|ies)\b/, ' '); }
+  // T326 (Bohn, Beguiling Balladeer): "nonland card without foretell": no foretell of its own (printed, or its alternative cost)
+  if (/\bwithout foretell\b/.test(rest)) { preds.push((g, o) => !(o.def.keywords && o.def.keywords.has('foretell')) && !(o.def.alternative || []).some(a => a && a.name === 'foretell')); rest = rest.replace(/\bwithout foretell\b/, ' '); }
   if (/\bwithout mana abilities\b/.test(rest)) { preds.push((g, o) => !(g.manaRecs ? g.manaRecs(o) : o.def.manaAbilities || []).length); rest = rest.replace(/\bwithout mana abilities\b/, ' '); }
   // T96: "without flying or islandwalk" (Stormtide Leviathan: none of them), and a keyword left alone ("Creature spells with
   // flying you cast cost {1} less", Warden of Evos Isle; "with" is a neutral word)

@@ -732,6 +732,10 @@ function read(e, a, def) {
     const re = /(?:^|: |\. |— )when you next cast an? (creature) spell this turn, it gains haste until end of turn\.?$/;
     const nm = re.exec(cl(text)) || re.exec(cl(at));
     if (nm) { rd.form = 'next_gains'; rd.types = ['creature']; rd.from = null; return (e.rd = rd); } }
+  // T326 (Bohn, Beguiling Balladeer): "Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its
+  // mana cost reduced by {2}.": a card of yours in hand may be foretold (Game#handForetellCut; the foretold card's obj.foretoldCut)
+  if (rd.kw === 'foretell' && kind === 'static') { const m = /^each nonland card in your hand without foretell has foretell\. its foretell cost is equal to its mana cost reduced by \{(\d+)\}\.?$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim());
+    if (m) { rd.form = 'hand_foretell'; rd.cut = +m[1]; return (e.rd = rd); } }
   // T326 day A (Chiss-Goria, Forge Tyrant): "You may cast an artifact spell from among them this turn. If you do, it has affinity for
   // artifacts.": the permission's rider (read/play_from_zone.js rd.affinity; effects.js grant o.playAffinity, Game#spellCost)
   if (rd.kw === 'affinity' && kind !== 'static' && /\byou may cast an? ([a-z]+) spell from among them this turn\. if you do, it has affinity for \1s\b/i.test(String(at || ''))) { rd.form = 'read_elsewhere'; rd.where = 'play_from_zone'; return (e.rd = rd); }

@@ -5873,6 +5873,16 @@ class Game {
   }
   /** Behold: from hand the least useful matching card; on the battlefield (when it must be exiled) only a token or a spare one. */
   /** T326: the <sub> cards in hand, then the <sub> permanents controlled, that can be beheld (701.66a), obj itself not. */
+  /** T326 (Bohn, Beguiling Balladeer): "Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its
+   * mana cost reduced by {N}." (read/grant_keyword.js 'hand_foretell'): N for this card in hand, or null when nothing grants it. */
+  handForetellCut(obj) {
+    if (!obj || obj.zone !== 'hand' || obj.def.isLand || !this.you.hand.includes(obj)) return null;
+    for (const o of this.bf) if (!o.neutered && !o.phasedOut && (o.home || this) === this) for (const r of o.def.statics || []) for (const e of (r.a && r.a.effects) || []) {
+      if (!e || e.op !== 'grant_keyword' || !/^foretell$/i.test(e.keyword || '')) continue;
+      const rd = RD_GK.read(e, r.a, o.def); if (rd && rd.form === 'hand_foretell' && !rd.unread) return rd.cut;
+    }
+    return null;
+  }
   beholdCands(sub, obj) { const is = o => o !== obj && (F.hasSub(this, o, sub) || o.def.types.has(sub)); return this.you.hand.filter(is).concat(this.bf.filter(is)); }
   beholdPick(bc, obj, pay) {
     const is = o => o !== obj && (F.hasSub(this, o, bc.sub) || o.def.types.has(bc.sub));
@@ -6992,7 +7002,8 @@ class Game {
     }
     // Foretell: during your turn, {2} (Ranar: the first each turn for {0}) exiles it face down from hand.
     if (mode === 'foretell_exile') {
-      if (obj.zone !== 'hand' || !obj.def.alternative.some(a => a.name === 'foretell') || (obj.def.keywords.has('foretell') && !RKW.kw(obj.def, 'foretell')) || (this.table && this.table.active !== this)) return null;
+      const granted = obj.zone === 'hand' && !obj.def.alternative.some(a => a.name === 'foretell') && !obj.def.keywords.has('foretell') ? this.handForetellCut(obj) : null;   // T326 (Bohn, Beguiling Balladeer)
+      if (obj.zone !== 'hand' || (granted == null && !obj.def.alternative.some(a => a.name === 'foretell')) || (granted == null && obj.def.keywords.has('foretell') && !RKW.kw(obj.def, 'foretell')) || (this.table && this.table.active !== this)) return null;
       const cost = parseCost(this.foretellKey !== this.turnKey && this.bf.some(o => !o.neutered && !o.phasedOut && /the first card you foretell each turn costs \{0\} to foretell/i.test(o.def.text || '')) ? '{0}' : '{2}');
       const plan = this.planPay(cost, obj);   // T342: mana spendable only to foretell (obj.planMode 'foretell_exile': spendOnly)
       return plan ? { cost, plan, x: 0, mode, delve: 0, convoke: [], kicks: 0, spree: null, buyback: false } : null;
@@ -7882,7 +7893,9 @@ class Game {
     if (info.mode === 'foretell_exile') {
       this.pay(info.plan);
       this.note(`foretell ${obj.def.name} (exiled face down for {${info.cost.generic}})`);
+      const gCut = !obj.def.alternative.some(a => a.name === 'foretell') && !obj.def.keywords.has('foretell') ? this.handForetellCut(obj) : null;   // (T326 Bohn: its foretell cost, its mana cost reduced)
       this.move(obj, 'exile'); obj.foretold = this.turnKey; this.foretellKey = this.turnKey;
+      if (gCut != null) obj.foretoldCut = gCut;
       this.emit('exiled_from_hand', { obj }); this.emit('foretold', { obj });
       this.flush();
       return;
