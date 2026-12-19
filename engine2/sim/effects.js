@@ -5061,6 +5061,11 @@ const OPS = {
             return out;
           }
           const c = cands.filter(o => (o.home || g) !== g);
+          // T326 (The Super Hero Civil War, read/gain_control.js totalMv): "up to two target creatures with total mana value 6 or
+          // less": each next target among those that still fit the total (601.2c)
+          if (rd.totalMv != null) { const out = []; let left = rd.totalMv;
+            for (let i = 0; i < N; i++) { const cs = c.filter(o => !out.includes(o) && (o.def.mv || 0) <= left); if (!cs.length) break; const o = (g.pilot.chooseEnemyTargets(g, cs, 1, 'gain_control', () => cs) || []).find(x => cs.includes(x)); if (!o) break; out.push(o); left -= (o.def.mv || 0); }
+            return out; }
           return c.length && N > 0 ? g.pilot.chooseEnemyTargets(g, c, N, 'gain_control', () => cands).slice(0, N) : [];
         });
         if (ctx.announcing) return false;

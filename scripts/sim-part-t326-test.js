@@ -21676,5 +21676,26 @@ row('a person who answers no to each bid: I open at 1 and never top it', () => {
   check('one player lost life, the bid at least 1; if the others are people answering no too, I lost exactly 1', lost.filter(x => x > 0).length === 1 && (H.t.games.some(h => h !== g && !h.isHuman) || lost[0] === 1), [lost, H.t.games.map(h => h.isHuman), H.log(/bid/i, 3)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("The Super Hero Civil War: I gain control of up to two target creatures with total mana value 6 or less while the Saga remains; II +1/+1 and vigilance; III a fight");
+row('I takes creatures of op whose mana values total 6 or less; when the Saga is sacrificed after III, they go back', () => {
+  const H = mk({ me: ['The Super Hero Civil War'], op: ['Hill Giant', 'Grizzly Bears', 'Craw Wurm', 'Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const cr = ['Hill Giant', 'Grizzly Bears', 'Craw Wurm', 'Serra Angel'].map(n => H.put('op:' + n)); H.settle();
+  H.cast('me:The Super Hero Civil War', { pool: ['R', 'W', 'C', 'C', 'C'] });
+  const mine = () => g.bf.filter(o => o.zone === 'battlefield' && (o.home || g) === g && g.isCreature(o));
+  const took = mine(), tot = took.reduce((t, o) => t + (o.def.mv || 0), 0);
+  check('one or two of op\'s creatures are mine, total mana value 6 or less', took.length >= 1 && took.length <= 2 && tot <= 6, [took.map(o => o.def.name + ':' + o.def.mv), H.log(/control|Civil/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('the AI fits two: with only Hill Giant (4) and Grizzly Bears (2) and Craw Wurm (6), it never takes more than 6 in all', () => {
+  const H = mk({ me: ['The Super Hero Civil War'], op: ['Hill Giant', 'Grizzly Bears', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (const n of ['Hill Giant', 'Grizzly Bears', 'Craw Wurm']) H.put('op:' + n); H.settle();
+  H.cast('me:The Super Hero Civil War', { pool: ['R', 'W', 'C', 'C', 'C'] });
+  const took = g.bf.filter(o => g.isCreature(o)).map(o => o.def.name).sort();
+  check('Craw Wurm alone, or Hill Giant and Grizzly Bears', JSON.stringify(took) === JSON.stringify(['Craw Wurm']) || JSON.stringify(took) === JSON.stringify(['Grizzly Bears', 'Hill Giant']), took);
+  const s = g.bf.find(o => o.def.name === 'The Super Hero Civil War');
+  g.addCounter(s, 'lore', 1); H.settle(); g.addCounter(s, 'lore', 1); H.settle();
+  check('after III the Saga is gone and the stolen creatures are op\'s again (or died fighting)', !g.bf.some(o => o.def.name === 'The Super Hero Civil War') && !g.bf.some(o => g.isCreature(o)), [H.bf('me'), H.bf('op'), H.log(/fights|control|Civil/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
