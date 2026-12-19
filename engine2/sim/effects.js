@@ -7926,22 +7926,27 @@ const OPS = {
       // e2 (Quicksilver Elemental): the source gains the targeted creature's activated and mana abilities until end of turn, as that
       // creature has them now (its granted ones too: Game#activatedOf), each a gained ability of its own (obj.gainedActs / gainedMana)
       case 'copy_acts': {
-        const o = ctx.src; if (!o || o.zone !== 'battlefield') return false;
-        // the target as it goes on the stack: any creature but this one (the AI: the one with the most activated and mana abilities)
+        const o = ctx.src; if (!o || (!rd.hostSub && o.zone !== 'battlefield')) return false;
+        // the target as it goes on the stack: a creature but this one (Quicksilver Elemental), or the kind the words name (Grell
+        // Philosopher: an artifact an opponent controls); the AI: the one with the most activated and mana abilities
+        const D = rd.donor || { type: 'creature', opp: false };
         const score = x => (x.def.activated || []).length + (x.def.manaAbilities || []).length;
-        const cands = () => (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(x => x !== o && !x.phasedOut && h.isCreature(x))).filter(x => legalTarget(g, x, ctx));
-        const picks = chosen(g, e, ctx, () => { const cs = cands().filter(x => score(x) > 0).sort((a, b) => score(b) - score(a)); return g.pilot.chooseCreatures ? [].concat(g.pilot.chooseCreatures(g, cs, 1) || []).filter(x => cs.includes(x)).slice(0, 1) : cs.slice(0, 1); });
+        const kindOk = (h, x) => D.type === 'permanent' ? true : D.type === 'creature' ? h.isCreature(x) : h.isArtifact ? h.isArtifact(x) : x.def.types.has(D.type);
+        const cands = () => (g.table ? g.table.games.filter(h => !h.eliminated && (!D.opp || h !== g)) : D.opp ? [] : [g]).flatMap(h => h.bf.filter(x => x !== o && !x.phasedOut && kindOk(h, x))).filter(x => legalTarget(g, x, ctx));
+        const picks = chosen(g, e, ctx, () => { const cs = cands().filter(x => score(x) > 0).sort((a, b) => score(b) - score(a)); const any = cs.length ? cs : cands(); return D.type === 'creature' && g.pilot.chooseCreatures ? [].concat(g.pilot.chooseCreatures(g, any, 1) || []).filter(x => any.includes(x)).slice(0, 1) : any.slice(0, 1); });
         if (ctx.announcing) return false;
         const donor = picks.find(x => x && !x.kind && x.zone === 'battlefield') || null;
         if (!donor) return false;
-        const H = donor.home || g, until = grantUntil(g, rd), entry = o.bfEntries || 0;
+        const H = donor.home || g, until = grantUntil(g, rd);
         const acts = (donor.def.activated || []).concat(H.grantedAbilities(donor) || []).filter(r => r && r.a && !r.levelUp);
         const manas = (H.manaRecs ? H.manaRecs(donor) : donor.def.manaAbilities || []).filter(r => r && r.a);
-        const mk = (r, k) => ({ a: r.a, idx: 'gained:copy:' + k + ':' + donor.id + ':' + r.idx, granted: true, until, entry, ts: BLANK_STAMP(g), from: donor.def.name });
-        o.gainedActs = (o.gainedActs || []).filter(r => r.entry === entry).concat(acts.map(r => mk(r, 'act')));
-        o.gainedMana = (o.gainedMana || []).filter(r => r.entry === entry).concat(manas.map(r => mk(r, 'mana')));
-        (o.home || g).dirty(); g.dirty();
-        g.note(`    ${o.def.name} gains the activated abilities of ${donor.def.name} (${acts.length + manas.length}) until end of turn`);
+        const hosts = rd.hostSub ? g.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && F.hasSub(g, x, rd.hostSub)) : [o];
+        for (const h of hosts) { const entry = h.bfEntries || 0;
+          const mk = (r, k) => ({ a: r.a, idx: 'gained:copy:' + k + ':' + donor.id + ':' + r.idx, granted: true, until, entry, ts: BLANK_STAMP(g), from: donor.def.name, copiedBy: o.id });
+          h.gainedActs = (h.gainedActs || []).filter(r => r.entry === entry).concat(acts.map(r => mk(r, 'act')));
+          h.gainedMana = (h.gainedMana || []).filter(r => r.entry === entry).concat(manas.map(r => mk(r, 'mana')));
+          g.note(`    ${h.def.name} gains the activated abilities of ${donor.def.name} (${acts.length + manas.length}) until end of turn`); }
+        g.dirty();
         return true;
       }
       // 'It gains "If this creature would leave the battlefield [die], exile it instead …"' (614.1a): Game#move reads

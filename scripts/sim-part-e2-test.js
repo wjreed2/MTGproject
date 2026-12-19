@@ -6522,6 +6522,23 @@ row('Quicksilver Elemental takes Shivan Dragon\'s firebreathing and pays {R} wit
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Grell Philosopher: enters / your upkeep: each Horror you control gains all activated abilities of target artifact an opponent controls until end of turn; blue mana pays those as any colour");
+row('Grell Philosopher takes Robe of Stars\' abilities; {U}{U} pays {1}{W}; Hill Giant gains nothing', () => {
+  const H = mk({ me: ['Grell Philosopher', 'Hill Giant'], op: ['Robe of Stars', 'Mind Stone'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Robe of Stars'); H.put('op:Mind Stone'); const hg = H.put('me:Hill Giant');
+  H.aim(g, 'op:Robe of Stars'); const gp = H.put('me:Grell Philosopher'); H.settle();
+  const rec = g.grantedAbilities(gp).find(r => /^Astral Projection — \{1\}\{W\}: Equipped creature phases out/.test(r.a.text));
+  check('the Horror has the Robe\'s abilities', !!rec && g.grantedAbilities(gp).some(r => /^Equip \{1\}/.test(r.a.text)), g.grantedAbilities(gp).map(r => r.a.text));
+  check('Hill Giant (no Horror) does not', !g.grantedAbilities(hg).some(r => /Astral Projection/.test(r.a.text)), g.grantedAbilities(hg).map(r => r.a.text));
+  const t = g.table, was = t.active; t.active = g;
+  g.you.pool.push('U', 'U'); const uu = !!(rec && g.activatable(gp, rec)); g.you.pool.length = 0;
+  g.you.pool.push('B', 'B'); const bb = !!(rec && g.activatable(gp, rec)); g.you.pool.length = 0; t.active = was;
+  check('{U}{U} pays {1}{W}; {B}{B} does not', uu && !bb, [uu, bb]);
+  H.turn('op');
+  check('gone after the turn', !g.grantedAbilities(gp).some(r => /Astral Projection/.test(r.a.text)), g.grantedAbilities(gp).map(r => r.a.text));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

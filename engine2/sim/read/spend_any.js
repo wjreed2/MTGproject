@@ -18,6 +18,10 @@ function read(text) {
   // creature's abilities": mana of that one colour may pay any coloured symbol (colour) of this permanent's own abilities (scope self)
   { const cm = /^you may spend (white|blue|black|red|green) mana as though it were mana of any colou?r to pay the activation costs of (?:this creature|this permanent|~)'?s abilities$/.exec(t);
     if (cm) return { who: 'you', anyType: false, colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cm[1]], scope: { kind: 'self_abilities' } }; }
+  // e2 (Grell Philosopher): "… gains all activated abilities of target artifact … You may spend blue mana as though it were mana of any
+  // color to activate those abilities.": the abilities this permanent's grant gave (effects.js copy_acts rec.copiedBy)
+  { const cm = /^you may spend (white|blue|black|red|green) mana as though it were mana of any colou?r to activate those abilities$/.exec(t);
+    if (cm) return { who: 'you', anyType: false, colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cm[1]], scope: { kind: 'copied' } }; }
   if (!/\bspend mana\b/.test(t)) return null;
   const m = HEAD.exec(t);
   if (!m) return /^(you|players) (?:may|can) spend mana (as though|of any type)/.test(t) ? { unread: String(text || '') } : null;
@@ -57,6 +61,7 @@ function fits(sp, how, def, obj, g, src, rec) {
   if (sc.kind === 'own_abilities') return how === 'activate' && !!obj && obj === src;
   if (sc.kind === 'inherited') return how === 'activate' && !!obj && obj === src && !!(rec && rec.granted && rec.from);
   if (sc.kind === 'self_abilities') return how === 'activate' && !!obj && obj === src;
+  if (sc.kind === 'copied') return how === 'activate' && !!rec && rec.copiedBy === src.id;
   if (sc.kind === 'abilities') return how === 'activate' && !!obj && (obj.home || g) === g && g.isCreature(obj);
   return false;
 }

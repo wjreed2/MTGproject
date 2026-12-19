@@ -852,7 +852,11 @@ function formOf(a, e, def) {
   const until = untilOf(e);
   // e2 (Quicksilver Elemental): "This creature gains all activated abilities of target creature until end of turn" (cards.js gives
   // it its target): the source gains each activated and mana ability the target has as it resolves (effects.js copy_acts)
-  if (/^(?:this creature|~) gains all activated abilities of target creature until end of turn\.?$/i.test(text.trim()) && until === 'eot' && obj && (obj.types || []).includes('creature') && !obj.or_self) return { form: 'copy_acts', until };
+  if (/^(?:this creature|~) gains all activated abilities of target creature until end of turn\.?$/i.test(text.trim()) && until === 'eot' && obj && (obj.types || []).includes('creature') && !obj.or_self) return { form: 'copy_acts', until, donor: { type: 'creature', opp: false } };
+  // e2 (Grell Philosopher): "each Horror you control gains all activated abilities of target artifact an opponent controls until end
+  // of turn": each permanent of that subtype you control (the data's object) gains them; the target is the one the words name
+  { const gm = /^each ([a-z]+) you control gains all activated abilities of target (creature|artifact|permanent)( an opponent controls)? until end of turn\.?$/i.exec(text.trim());
+    if (gm && until === 'eot' && obj && obj.all && obj.controller === 'you' && (obj.sub || []).length === 1 && lc(obj.sub[0]) === lc(gm[1])) return { form: 'copy_acts', until, hostSub: lc(gm[1]), donor: { type: lc(gm[2]), opp: !!gm[3] } }; }
   // e2 (Roar of the Fifth People): 'II — This Saga gains "Creatures you control have '{T}: Add {R}, {G}, or {W}.'"': the Saga itself
   // keeps that standing mana grant for as long as it stays (effects.js self_static: obj.gainedStatics, Game#rules reads them)
   if (sub.length === 1 && sub[0] && sub[0].op === 'grant_ability' && (until === 'permanent' || !e.duration) && /^(?:[ivx]+ — )?this saga gains "creatures you control have '\{t\}: add [^']+\.?'\.?"\.?$/i.test(String(at || '').trim())) {
