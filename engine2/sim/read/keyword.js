@@ -1810,11 +1810,12 @@ function manifestDreadEffects(def) {
       const steps = o => { const l = [].concat(o || []).map(lc0); return l.length >= 2 && l[0] === 'look at the top two cards of your library' && l.slice(1).every(x => /^(?:then )?(?:put )?(?:one|it) onto the battlefield face down as a 2\/2 creature$|^(?:and |then )?(?:put )?the other into your graveyard$/.test(x)); };
       for (const e of effs) if (e && e.op === 'modal' && e.modes && Array.isArray(e.modes.options)) e.modes.options = e.modes.options.map(o => (steps(o) ? [MD_EFFECT()] : o));
     }
+    // (e2 Turn Inside Out: also "When it dies this turn, manifest dread.", the delayed trigger's: read/branch.js flow 27)
     // e2 (Zimone, Mystery Unraveler): "manifest dread if this is the first time this ability has resolved this turn": a branch
     // whose sub the data spelled out as the reminder's steps: the keyword's own effect under the branch's condition
     { const lc1 = e => String((e && e.text) || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase().replace(/\.$/, '');
       const steps1 = o => { const l = [].concat(o || []).map(lc1); return l.length >= 2 && l[0] === 'look at the top two cards of your library' && l.slice(1).every(x => /^(?:then )?(?:put )?(?:one|it) onto the battlefield face down as a 2\/2 creature$|^(?:and |then )?(?:put )?the other into your graveyard$/.test(x)); };
-      for (const e of effs) if (e && e.op === 'branch' && /^manifest dread if /.test(lc1(e)) && steps1(e.sub)) { e.sub = [MD_EFFECT()]; try { Object.defineProperty(a, 'rdMd', { value: true, enumerable: false }); } catch (_) { /* frozen */ } } }
+      for (const e of effs) if (e && e.op === 'branch' && (/^manifest dread if /.test(lc1(e)) || /^when (?:it|that creature) dies this turn, manifest dread$/.test(lc1(e))) && steps1(e.sub)) { e.sub = [MD_EFFECT()]; try { Object.defineProperty(a, 'rdMd', { value: true, enumerable: false }); } catch (_) { /* frozen */ } } }
     if (a.rdMd) continue;
     if (/^manifest dread\.?$/.test(t)) a.effects = [MD_EFFECT()];
     // e2 (They Came from the Pipes): "manifest dread twice": the keyword action, done two times in a row (701.62)

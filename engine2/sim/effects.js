@@ -1589,6 +1589,15 @@ function moveFrom(g, e, ctx) {
   ctx.moved = { bundle, from };
   return true;
 }
+/** A time counter added to ('add') or removed from ('remove') a suspended card or a permanent; the last one off a suspended card
+ *  casts it (702.62a). Time travel (701.55a) and Jhoira's Timebug (read/put_counter.js 'time_one'). */
+function timeStep(g, o, c) {
+  if (c === 'add') { if (o.zone === 'exile') o.counters.time++; else g.addCounter(o, 'time', 1, { by: g }); g.note(`    ${o.def.name}: a time counter is added`); return true; }
+  if (c !== 'remove') return false;
+  if (o.zone === 'exile') { o.counters.time--; g.note(`    ${o.def.name}: a time counter is removed (${o.counters.time} left)`); if (o.counters.time === 0) g.queueDelayed(o, `${o.def.name} (suspend): the last time counter is removed`, { run: () => g.suspendCast(o) }); }
+  else { g.addCounter(o, 'time', -1, { by: g }); g.note(`    ${o.def.name}: a time counter is removed`); }
+  return true;
+}
 /** rd.form 'another_kind': a counter of a kind already on the permanent (or player) — see read/put_counter.js. */
 function anotherKind(g, e, ctx, rd, by) {
   const f = (e.target && e.target.object) || { types: ['permanent'] };
@@ -6125,6 +6134,15 @@ const OPS = {
     // "Another counter of that kind" — a kind already there (Dathon, Maulfist Revolutionary, Animation Module, Quarry Hauler,
     // Clockspinning, Aven Courier, Contractual Safeguard, Exotic Pets).
     if (rd.form === 'another_kind') return anotherKind(g, e, ctx, rd, by);
+    // e2 (Jhoira's Timebug): "Choose target permanent you control or suspended card you own. If that permanent or card has a time
+    // counter on it, you may remove a time counter from it or put another time counter on it." (timeStep; pilot.chooseTimeTravel)
+    if (rd.form === 'time_one') {
+      const items = () => g.you.exile.filter(o => g.suspendedNow(o)).concat(g.bf.filter(o => (o.home || g) === g && o.zone === 'battlefield' && (o.counters || {}).time > 0 && legalTarget(g, o, ctx)));
+      const o = chosen(g, e, ctx, () => { const c = items(); return c.length ? ((g.pilot.chooseCards ? g.pilot.chooseCards(g, c, 1, 'time') : null) || []).filter(x => c.includes(x)).slice(0, 1).concat(c).slice(0, 1) : []; })[0];
+      if (ctx.announcing) return false;
+      if (!o || !(o.zone === 'exile' ? g.suspendedNow(o) : o.zone === 'battlefield' && (o.counters || {}).time > 0)) return false;
+      const ok = timeStep(g, o, g.pilot.chooseTimeTravel ? g.pilot.chooseTimeTravel(g, o, ctx.src) : null); if (ok) g.dirty(); return ok;
+    }
     // T39: "with one fewer <kind> counter on it" (read/put_counter.js fewer): the return before this put them on as it entered
     // (withCountersOf); with no return, there is nothing to put them on
     if (rd.fewer) { if (ctx.announcing) return false; const ew = ctx.enteredWith && ctx.enteredWith.e === e ? ctx.enteredWith : null; if (ew) ctx.enteredWith = null; return !!ew && ew.objs.some(o => o.zone === 'battlefield' && ((o.counters || {})[ew.kind] || 0) > 0); }
@@ -6581,15 +6599,7 @@ const OPS = {
       if (ctx.announcing) return false;
       const items = g.you.exile.filter(o => g.suspendedNow(o)).concat(g.bf.filter(o => (o.home || g) === g && o.zone === 'battlefield' && (o.counters || {}).time > 0));
       let any = false;
-      for (const o of items) {
-        const c = g.pilot.chooseTimeTravel ? g.pilot.chooseTimeTravel(g, o, ctx.src) : null;
-        if (c === 'add') { if (o.zone === 'exile') o.counters.time++; else g.addCounter(o, 'time', 1, { by: g }); g.note(`    ${o.def.name}: a time counter is added`); any = true; }
-        else if (c === 'remove') {
-          if (o.zone === 'exile') { o.counters.time--; g.note(`    ${o.def.name}: a time counter is removed (${o.counters.time} left)`); if (o.counters.time === 0) g.queueDelayed(o, `${o.def.name} (suspend): the last time counter is removed`, { run: () => g.suspendCast(o) }); }
-          else { g.addCounter(o, 'time', -1, { by: g }); g.note(`    ${o.def.name}: a time counter is removed`); }
-          any = true;
-        }
-      }
+      for (const o of items) any = timeStep(g, o, g.pilot.chooseTimeTravel ? g.pilot.chooseTimeTravel(g, o, ctx.src) : null) || any;
       if (any) g.dirty();
       return any;
     }
@@ -10477,6 +10487,18 @@ const OPS = {
         if (!yes) { act.note(`    ${act.name} declines to end the turn`); return false; } }
       g.table.endTurnReq = { by: g }; ctx.selfExile = true;
       g.note('    ends the turn');
+      return true;
+    }
+    // e2 (Fatespinner): that player chooses one of the steps or phases; they skip each instance of it this turn (Game#skipThis). The
+    // AI gives up what costs it least: combat with nothing ready to attack, else the draw step, else combat
+    if (rd.form === 'chosen') {
+      if (ctx.announcing) return false;
+      const p = thatOppOf(g, ctx), h = p && !p.dead && p.game; if (!h) return false;
+      let pick = h.pilot && h.pilot.chooseSkipStep ? h.pilot.chooseSkipStep(h, rd.steps.slice(), ctx) : null;
+      if (!rd.steps.includes(pick)) { const ready = h.bf.some(o => h.isCreature(o) && !o.tapped && (!o.sick || (h.hasKw && h.hasKw(o, 'haste'))));
+        pick = !ready && rd.steps.includes('combat') ? 'combat' : rd.steps.includes('draw') ? 'draw' : rd.steps.includes('combat') ? 'combat' : rd.steps[0]; }
+      h.skipThis = { k: h.turnKey, step: pick };
+      g.note(`    ${h.name} chooses the ${pick === 'main' ? 'main phase' : pick === 'combat' ? 'combat phase' : pick + ' step'}: skipped this turn`);
       return true;
     }
     if (rd.form !== 'next') return false;                    // a permanent's rule (Game#skipsStep) or Paradox Haze (runList)

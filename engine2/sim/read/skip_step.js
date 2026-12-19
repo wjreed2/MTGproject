@@ -40,6 +40,11 @@ function readWords(s, kind, e) {
   if (/^the player whose turn it is may end the turn$/.test(s)) return { form: 'end_turn', activeMay: true };
   if (/^end the combat phase$/.test(s)) return { form: 'end_combat' };   // T326 (Mandate of Peace): Table#run ends it after this resolves (Game#_endTheCombat)
   if ((m = /^(if it'?s your turn, )?end the turn$/.exec(s))) return m[1] ? { form: 'end_turn', yourTurn: true } : { form: 'end_turn' };   // (the condition: a branch, read again by the handler)
+  // e2 (Fatespinner): "that player chooses draw step, main phase, or combat phase. the player skips each instance of the chosen step
+  // or phase this turn" (500.11): that player's choice as it resolves (effects.js; Game#skipsStep / skipsCombat / the main phases: skipThis)
+  { const c = /^that player chooses ((?:[a-z]+ (?:step|phase), )+or [a-z]+ (?:step|phase))\. the player skips each instance of the chosen step or phase this turn$/.exec(s);
+    if (c) { const ST = { 'draw step': 'draw', 'main phase': 'main', 'combat phase': 'combat', 'upkeep step': 'upkeep' }, steps = c[1].replace(/,? or /, ', ').split(', ').map(x => ST[x]);
+      return steps.every(Boolean) ? { form: 'chosen', who: 'that_player', steps } : null; } }
   if (/^skip the untap step of that turn$/.test(s)) return { form: 'next', who: 'you', step: 'untap', n: 1 };
   // e2 (Ral Zarek, Guest Lecturer): "Target opponent skips their next X turns, where X is the number of coins that came up heads" (the flip before it: ctx.coinHeads)
   if (/^target opponent skips their next x turns, where x is the number of coins that came up heads$/.test(s)) return { form: 'next', who: 'target_opponent', step: 'turn', n: 'heads' };

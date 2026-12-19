@@ -418,6 +418,10 @@ function read(e, a, def, where, ptext, prev) {
   // the amount and no words of its own; the ability's words say the kind and this creature
   if (/^the same number$/.test(formula) && !t && /\bput the same number and kind of counters on (?:this creature|~)\b/.test(aw)) { rd.form = 'same_counters'; rd.from = 'evt_bundle'; rd.onto = 'self'; return rd; }
   if (/^one of each of those kinds\b/.test(formula) || /\bone of each of those kinds of counters\b/.test(t)) { rd.form = 'same_counters'; rd.from = 'evt_kinds'; rd.onto = 'targets'; return rd; }   // Aragorn
+  // e2 (Jhoira's Timebug): "If that permanent or card has a time counter on it, you may remove a time counter from it or put another
+  // time counter on it." after "Choose target permanent you control or suspended card you own." (effects.js 'time_one'; cards.js
+  // files the branch and its two modes as this one effect)
+  if (/^if that permanent or card has a time counter on it, you may remove a time counter from it or put another time counter on it\.?$/.test(t) && /\bchoose target permanent you control or suspended card you own\b/.test(aw)) { rd.form = 'time_one'; return rd; }
   // ── "another counter of that kind" (a kind already on it) ──
   { const w = t + ' ' + aw;
     if (/\bchoose a counter on target (?:permanent or player|permanent or suspended card|[a-z]+(?: you control)?)\b/.test(w) && /\b(?:another counter of that kind|an additional counter of that kind|another of those counters)\b/.test(w)) {

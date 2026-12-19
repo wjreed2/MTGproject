@@ -2063,6 +2063,14 @@ function keywordTriggers(def) {
     // remove chosen as it resolves)
     if (e && e.op === 'modal' && e.modes && (e.modes.options || []).length === 2 && /^choose a counter on target permanent(?: or suspended card)?\. remove that counter from that permanent(?: or card)? or put another of those counters on it\.?$/i.test(String(e.text || '').trim())) {
       const t = e.text, tg = { who: 'any', object: { types: ['permanent'] }, n_targets: 1 }; for (const k of Object.keys(e)) delete e[k]; Object.assign(e, { op: 'put_counter', counter_kind: 'chosen', n: { kind: 'fixed', value: 1 }, target: tg, text: t }); }
+    // e2 (Jhoira's Timebug): "If that permanent or card has a time counter on it, you may remove a time counter from it or put another
+    // time counter on it." filed as a branch on a two-mode modal: one put_counter (read/put_counter.js 'time_one')
+    if (e && e.op === 'branch' && /^if that permanent or card has a time counter on it, you may remove a time counter from it or put another time counter on it\.?$/i.test(String(e.text || '').trim()) && (e.sub || []).length === 1 && e.sub[0].op === 'modal') {
+      const t = e.text, tg = { who: 'you', object: { controller: 'you' } }; for (const k of Object.keys(e)) delete e[k]; Object.assign(e, { op: 'put_counter', counter_kind: 'time', n: { kind: 'fixed', value: 1 }, target: tg, text: t }); }
+    // e2 (Fatespinner): "that player chooses draw step, main phase, or combat phase. The player skips each instance of the chosen
+    // step or phase this turn." filed as a modal of three skip_steps: one skip_step that player chooses (read/skip_step.js 'chosen')
+    if (e && e.op === 'modal' && /^that player chooses ((?:[a-z]+ (?:step|phase), )+or [a-z]+ (?:step|phase))\. the player skips each instance of the chosen step or phase this turn\.?$/i.test(String(e.text || '').trim())) {
+      const t = e.text; for (const k of Object.keys(e)) delete e[k]; Object.assign(e, { op: 'skip_step', text: t }); }
     if (e && e.op === 'grant_ability' && e.keyword === 'monarch' && !(e.sub && e.sub.length) && /\byou become the monarch\b/i.test(String(r.a.text || ''))) { e.op = 'become_monarch'; delete e.keyword; delete e.rd; if (!e.text) e.text = 'you become the monarch'; }
   }
   // an instant or sorcery whose printed "Time travel." line the data left without any effect (All of History, All at Once):

@@ -182,6 +182,11 @@ function grantStatic(ch, rd, src) {
   // the number of a granted annihilator / crew / mobilize instance (Game#kwParamList)
   if (rd.n != null || rd.mobilize != null) { const kp = ch.kwParam || (ch.kwParam = {}); (kp[rd.kw] = kp[rd.kw] || []).push(rd.mobilize != null ? rd.mobilize : rd.n); }
 }
+/** e2: the loyalty a permanent adds to its controller's loyalty costs (read/cost.js scope 'loyalty_more': Carth the Lion). */
+function loyMoreOf(d) {
+  let n = 0; for (const r of d.statics || []) for (const e of ((r.a || r).effects || [])) if (e && e.op === 'cost_increase' && e.rd && e.rd.scope === 'loyalty_more') n += e.rd.n || 0;
+  return n;
+}
 /** T45: life every mana ability of this permanent costs on top of its own cost (read/cost.js scope 'self_mana'). */
 function manaLifeOf(d) {
   if (d._manaLife !== undefined) return d._manaLife;
@@ -9876,6 +9881,8 @@ class Game {
     }
     return extra.length ? d.loyaltyAbilities.concat(extra) : d.loyaltyAbilities;
   }
+  /** e2: what every loyalty cost of yours goes up by (Carth the Lion: read/cost.js 'loyalty_more'). */
+  loyMore() { let n = 0; for (const o of this.bf) if (!o.neutered && !o.phasedOut) n += loyMoreOf(o.def); return n; }
   loyaltyOptions(obj) {
     const d = obj.def, all = this.loyaltyAbilitiesOf(obj);
     if (!all.length || obj.zone !== 'battlefield' || (this.table && this.table.splitSecond())) return [];
@@ -9900,7 +9907,7 @@ class Game {
       if (!Number.isFinite(rec.loyalty)) { if (rec.loyaltyX !== -1) { this.skip(d.frontName || d.name, 'loyalty ability with an X cost'); continue; } if (rec.a.cost && rec.a.cost.sacrifice && !this.loyaltyFodder(obj, rec)) continue; out.push(rec); continue; }
       // "−2: Sacrifice an artifact. If you do, …": needs something to sacrifice that is worth less than what comes back.
       if (rec.a.cost && rec.a.cost.sacrifice && !this.loyaltyFodder(obj, rec)) continue;
-      if (have + rec.loyalty >= 0) out.push(rec);
+      if (have + rec.loyalty + this.loyMore() >= 0) out.push(rec);
     }
     return out;
   }
@@ -10004,7 +10011,11 @@ class Game {
     const c = obj.counters = obj.counters || {};
     // a +N cost puts loyalty counters as a cost (counter replacements that say "an effect" do not apply: Doubling Season);
     // a -N cost removes them
-    if (rec.loyalty > 0) this.putCounters(obj, { loyalty: rec.loyalty }, { cost: true, by: this }); else c.loyalty = (c.loyalty || 0) + rec.loyalty;
+    // e2 (Carth the Lion): "cost an additional [+1]": the cost paid is the printed one plus that (Game#loyMore)
+    { const more = Number.isFinite(rec.loyalty) || xLoy != null ? this.loyMore() : 0, cost = (Number.isFinite(rec.loyalty) ? rec.loyalty : 0) + more;
+      if (more) this.note(`    loyalty cost ${cost >= 0 ? '+' : ''}${cost} (an additional +${more})`);
+      if (!more) { if (rec.loyalty > 0) this.putCounters(obj, { loyalty: rec.loyalty }, { cost: true, by: this }); else c.loyalty = (c.loyalty || 0) + rec.loyalty; }
+      else if (cost > 0) this.putCounters(obj, { loyalty: cost }, { cost: true, by: this }); else c.loyalty = (c.loyalty || 0) + cost; }
     this.dirty();
     this.note(`${obj.def.name} (loyalty ${c.loyalty}): ${(rec.a.text || '').slice(0, 90)}`);
     // "Whenever you activate a loyalty ability" (Ajani Unrelenting): it triggers as the ability is activated
@@ -10910,20 +10921,23 @@ class Game {
     if (this.over) return;
     this.phaseQ = ['combat', 'main2'];                                           // the phases after main 1 (500.8); extra ones go in as main 1 makes them
     this._phase('main1');
-    this.runAtMain(false);                                                       // "…at the beginning of your next main phase" (Mana Drain)
-    this.radStep();
-    this._mainNth = 1; this.emit('precombat_main'); this.flush();
-    for (const o of this.bf.filter(x => x.def.subtypes.includes('Saga'))) this._lore(o);
-    // Paradigm (702.192a, T4): a delayed trigger at the beginning of each of your precombat main phases after the first time a
-    // spell with that name resolved: create a copy of it in exile; you may CAST the copy without paying its mana cost (a spell
-    // on the stack: targets chosen as it is cast, can be countered, "whenever you cast" hears it; Game#castParadigm).
-    if (this.paradigms) for (const [name, p] of this.paradigms) {
-      if (p.from === this.turnSeq || this.over) continue;
-      this.queueDelayed(p.obj, `Paradigm (${name}): at the beginning of your precombat main phase, create a copy of ${name} in exile; you may cast it without paying its mana cost`, { run: () => this.castParadigm(p) });
+    if (this.skipsStep('main')) this.note('main phase skipped');   // e2 (Fatespinner: Game#skipThis)
+    else {
+      this.runAtMain(false);                                                       // "…at the beginning of your next main phase" (Mana Drain)
+      this.radStep();
+      this._mainNth = 1; this.emit('precombat_main'); this.flush();
+      for (const o of this.bf.filter(x => x.def.subtypes.includes('Saga'))) this._lore(o);
+      // Paradigm (702.192a, T4): a delayed trigger at the beginning of each of your precombat main phases after the first time a
+      // spell with that name resolved: create a copy of it in exile; you may CAST the copy without paying its mana cost (a spell
+      // on the stack: targets chosen as it is cast, can be countered, "whenever you cast" hears it; Game#castParadigm).
+      if (this.paradigms) for (const [name, p] of this.paradigms) {
+        if (p.from === this.turnSeq || this.over) continue;
+        this.queueDelayed(p.obj, `Paradigm (${name}): at the beginning of your precombat main phase, create a copy of ${name} in exile; you may cast it without paying its mana cost`, { run: () => this.castParadigm(p) });
+      }
+      if (this.paradigms) this.flush();
+      this.pilot.mainPhase(this); this.flush();
+      if (this.pilot.saddle && !this.over) { this.pilot.saddle(this); this.flush(); }   // P28: Saddle, as a sorcery, before combat
     }
-    if (this.paradigms) this.flush();
-    this.pilot.mainPhase(this); this.flush();
-    if (this.pilot.saddle && !this.over) { this.pilot.saddle(this); this.flush(); }   // P28: Saddle, as a sorcery, before combat
     if (this.skipNext && this.skipNext.all_combat > 0 && this.skipNext.allCombatNot !== this.turnKey) { this.skipNext.all_combat--; this.noCombatKey = this.turnKey; }
     // The phases after the first main phase (500.8): additional phases go in right after the phase that made them
     // (Game#addPhases), the most recently made first; an additional main phase is a postcombat main phase (505.1a).
@@ -10933,7 +10947,7 @@ class Game {
       if (ph === 'combat') { if (ci >= 8) continue; if (this.skipsCombat()) { this.note('combat phase skipped'); continue; } try { this.combatPhase(ci++); } catch (err) { if (!err || !err.endCombat) throw err; this._endTheCombat(err); } }
       else if (ph === 'beginning') this.beginningPhase();                         // T15: Sphinx of the Second Sun (500.8)
       else if (ph === 'upkeep') { this._phase('upkeep'); this.note('additional upkeep step'); this.emit('upkeep'); this._upkeepTriggers(); this.flush(); }   // Obeka (500.8)
-      else { this._phase('main2'); if (ph === 'main2') this.runAtMain(true); this.emit('postcombat_main', { mainNth: (this._mainNth = (this._mainNth || 1) + 1) }); this.flush(); this.pilot.mainPhase(this); this.flush(); }
+      else { this._phase('main2'); if (this.skipsStep('main')) { this.note('main phase skipped'); continue; } if (ph === 'main2') this.runAtMain(true); this.emit('postcombat_main', { mainNth: (this._mainNth = (this._mainNth || 1) + 1) }); this.flush(); this.pilot.mainPhase(this); this.flush(); }
     }
     this.phaseQ = null;
     if (!this.over) {
@@ -10995,6 +11009,7 @@ class Game {
    * first such step; a permanent's "skip your draw step" / "players skip their untap steps" (def.skipStatic) skips every one.
    */
   skipsStep(step) {
+    if (this.skipThis && this.skipThis.k === this.turnKey && this.skipThis.step === step) return true;   // e2 (Fatespinner): each instance this turn
     if (this.skipNext && this.skipNext[step] > 0) { this.skipNext[step]--; return true; }
     for (const h of this.table ? this.table.games : [this]) for (const o of h.bf) for (const r of (!o.neutered && o.def.skipStatic) || []) if (r.step === step && (r.who === 'all' || h === this) && !(r.emptyHand && h.you.hand.length)) return true;
     return false;
@@ -11002,6 +11017,7 @@ class Game {
   /** Is this combat phase skipped? (the next one, the next one this turn, or every one of this turn) */
   skipsCombat() {
     if (this.noCombatKey === this.turnKey) return true;
+    if (this.skipThis && this.skipThis.k === this.turnKey && this.skipThis.step === 'combat') return true;   // e2 (Fatespinner)
     const k = this.table ? this.table.turnId() : this.turnKey;
     if (this.skipNext && this.skipNext.combat_now === k) { this.skipNext.combat_now = null; return true; }
     if (this.skipNext && this.skipNext.combat > 0) { this.skipNext.combat--; return true; }
