@@ -6009,6 +6009,19 @@ row('Captain America: throws the Warhammer (mana value 3) at the Hill Giant', ()
   check('Captain America: no Equipment on him, no throw', r2 === null, r2);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 25: Mizzix, Replica Rider (a spell cast from anywhere but the hand: pay {1}{U/R} to copy it; a permanent copy gains haste, sacrificed at your end step)
+row('Mizzix: Hill Giant cast from exile is copied, the token has haste and is sacrificed at the end step', () => { const H = mk({ me: ['Mizzix, Replica Rider', 'Hill Giant'], op: ['Gray Ogre'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Mizzix, Replica Rider'); const hg = H.put('me:Hill Giant', 'exile'); hg.playableUntil = Infinity; hg.playTurn = null; H.t.active = g;
+  g.you.pool.push('R', 'R', 'R', 'R', 'R', 'R');
+  const info = g.castable(hg, 'exile');
+  check('Mizzix: Hill Giant castable from exile', !!info, info);
+  if (info) { g.cast(hg, info); H.settle(); }
+  const toks = g.bf.filter(o => o.isToken && o.def.name === 'Hill Giant');
+  check('Mizzix: a token copy with haste', toks.length === 1 && g.hasKw(toks[0], 'haste'), [toks.length, H.log(/Mizzix|copy|haste|Hill Giant/i, 8)]);
+  if (toks[0]) { g.endStep.splice(0).forEach(f => (typeof f === 'function' ? f() : f && f.fn && f.fn())); H.settle(); }
+  check('Mizzix: the token is sacrificed at the end step', toks.length === 1 && toks[0].zone !== 'battlefield', toks[0] && toks[0].zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

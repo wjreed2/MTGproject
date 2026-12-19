@@ -407,6 +407,23 @@ function walkAbility(a, def) {
         by(kw, { kw: 'haste', until: null, form: 'read_elsewhere', where: 'copy_spell', by: 'copy_spell' });
         by(tr, { key: 'by:copy_spell', standing: false, st: null, form: 'by', by: 'copy_spell', unread: null });
       } } }
+  // e2 (Mizzix, Replica Rider): "… copy that spell … If the copy is a permanent spell, it gains haste and "At the beginning of your end
+  // step, sacrifice this permanent."": the two grants beside the copy (in the same list, on that condition) are this copy's words;
+  // the token keeps haste and is sacrificed at its controller's next end step (rd.gains sacEnd 'yours': copyGains)
+  { const lists = []; const fl = ys => { if (!Array.isArray(ys)) return; lists.push(ys); for (const y of ys) if (y) { fl(y.sub); } }; fl(a && a.effects);
+    const ifCopy = x => x && x.condition && /^if the copy is a permanent spell$/i.test(String(x.condition.text || '').trim().replace(/\.$/, ''));
+    for (const L of lists) {
+      const e = L.find(x => x && x.op === 'copy_spell' && x.rd && x.rd.form === 'copy');
+      if (!e) continue;
+      const kw = L.find(x => x && x.op === 'grant_keyword' && ifCopy(x) && /\bit gains haste\b/i.test(String(x.text || '') + ' ' + String(a.text || '')));
+      const tr = L.find(x => x && x.op === 'grant_ability' && ifCopy(x) && x.granted && x.granted.kind === 'triggered' && /^at the beginning of your end step, sacrifice this (?:permanent|token)\.?$/i.test(String(x.text || '').trim()));
+      if (!kw || !tr) continue;
+      e.rd.gains = { haste: true, sacEnd: 'yours' };
+      Object.defineProperty(e, '_cpGains', { value: e.rd.gains, enumerable: false, writable: true, configurable: true });
+      const by = (x, v) => Object.defineProperty(x, 'rd', { value: v, enumerable: false, writable: true, configurable: true });
+      by(kw, { kw: 'haste', until: null, form: 'read_elsewhere', where: 'copy_spell', by: 'copy_spell', condRead: true });
+      by(tr, { key: 'by:copy_spell', standing: false, st: null, form: 'by', by: 'copy_spell', unread: null, condRead: true });
+    } }
   // a modal ability whose bullets match its options one to one (Choreographed Sparks): each option's copy reads its own
   // bullet's copy sentence (the clause assigner can hand a text-less copy another mode's words), "you may choose new
   // targets" in that bullet speaking for it

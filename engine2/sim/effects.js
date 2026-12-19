@@ -735,7 +735,7 @@ function copyGains(g, t, gains) {
   if (gains.haste) { g.addMod(t, { kw: 'haste' }); g.note(`    ${t.def.name} gains haste`); }
   if (gains.sacEnd) {
     const at = t.bfEntries || 0;
-    later(g, { src: t }, 'end', () => { if (t.zone === 'battlefield' && (t.bfEntries || 0) === at && !t.neutered) (t.home || g).sacrifice(t); });
+    later(g, { src: t }, gains.sacEnd === 'yours' ? 'yourEnd' : 'end', () => { if (t.zone === 'battlefield' && (t.bfEntries || 0) === at && !t.neutered) (t.home || g).sacrifice(t); });
   }
 }
 /**
