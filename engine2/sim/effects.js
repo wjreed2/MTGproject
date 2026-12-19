@@ -18326,7 +18326,15 @@ function runList0(g, list, ctx) {
       else { const paid = g.oppPays(opp, tax.n, { kind: e.op === 'counter_spell' ? 'counter' : (ctx.evt && ctx.evt.event === 'cast_spell') ? 'cast' : ctx.evt && ctx.evt.event === 'draw' ? 'draw' : 'other', src: ctx.src, spell: aimed && aimed.obj, effect: e, by: g });
         if (tk) (ctx.taxOnce = ctx.taxOnce || new Map()).set(tk, !!paid);
         if (paid) { ctx.prevDid = false; continue; } }
+      // e2 (Power Sink, read/counter_spell.js rd.unpaid): the tax unpaid, that player taps all lands with mana abilities they
+      // control and loses all unspent mana
+      if (e.op === 'counter_spell' && opp.game) { const rdc = RD_CS.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def);
+        if (rdc && rdc.unpaid === 'lands_mana') { const h = opp.game, ls = h.bf.filter(o => !o.tapped && h.isLandObj(o) && (o.def.manaAbilities.length || o.def.tokenMana));
+          for (const o of ls) o.tapped = true;
+          const lost = h.you.pool.length; h.you.pool.length = 0; if (h.you.floatSrc) h.you.floatSrc = [];
+          g.note(`    ${h.you.name || 'that player'} taps ${ls.length} land(s) with mana abilities and loses ${lost} unspent mana`); h.dirty && h.dirty(); } }
     }
+    if (e.rdUnpaid) continue;   // e2 (Power Sink): done by the counter as its tax went unpaid (read/counter_spell.js rd.unpaid)
     // "You may sacrifice this land. If you do, …": the sacrifice is the price.
     if (e.condition && !!RB.flow(e.condition, 13)) {
       if (!ctx.src || ctx.src.zone !== 'battlefield') { ctx.prevDid = false; continue; }

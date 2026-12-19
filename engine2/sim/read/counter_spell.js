@@ -311,6 +311,12 @@ function walkAbility(a, def) {
   const taxed = counters.filter(c => c.rd.unless);
   if (taxed.length) for (const x of a.effects || []) {
     const ct = String((x && x.condition && x.condition.text) || '').trim();
+    // e2: Power Sink's own tail, "they tap all lands with mana abilities they control and lose all unspent mana": rd.unpaid
+    // 'lands_mana' (effects.js: done as the tax goes unpaid); the branch is the counter's (rdUnpaid: skipped as it runs)
+    const ps = x && x.op === 'branch' && /^if (?:that player|they) (?:doesn'?t|does not)$/i.test(ct) && x.sub && x.sub.length === 1 && x.sub[0].op === 'tap'
+      && /^they tap all lands with mana abilities they control and lose all unspent mana\.?$/i.test(String(x.sub[0].text || '').trim()) && taxed.length === 1 && taxed[0].rd.unless.mana === 'x';
+    if (ps) { taxed[0].rd.unpaid = 'lands_mana'; Object.defineProperty(x, 'rdUnpaid', { value: true, writable: true, configurable: true, enumerable: false });
+      const t = x.sub[0]; t.rd = Object.assign({}, t.rd || {}, { form: 'by', by: 'counter_spell', unread: null }); continue; }
     if (x && x.op !== 'counter_spell' && /^if (?:that player|they|he or she) (?:doesn'?t|does not)\b/i.test(ct)) for (const c of taxed) { c.rd.unread = 'what an unpaid tax does: ' + lc(ct + ', ' + ((x.sub && x.sub[0] && x.sub[0].text) || x.text || '')); c.rd.form = 'unread'; }
   }
 }

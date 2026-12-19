@@ -6623,6 +6623,23 @@ row('Onakke Oathkeeper', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Power Sink: counter target spell unless its controller pays {X}; if that player doesn't, they tap all lands with mana abilities they control and lose all unspent mana");
+for (const lands of [1, 5]) row(`Power Sink X=3 on a Hill Giant; op has ${lands} untapped lands and {R} floating`, () => {
+  const H = mk({ me: ['Power Sink'], op: ['Hill Giant', 'Mountain'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op');
+  for (const l of a.bf.filter(o => o.def.isLand)) a.move(l, 'exile');
+  while (a.bf.filter(o => o.def.isLand).length < lands) { const l = a.you.library.find(o => o.def.isLand); if (!l) break; a.move(l, 'battlefield'); }
+  for (const l of a.bf.filter(o => o.def.isLand)) l.tapped = false;
+  const ps = H.put('me:Power Sink', 'hand'); let used = false, xPaid = null;
+  H.resp.me = (gg, v) => { if (used || gg !== g || !v.top || v.top.g === g) return null; used = true; g.you.pool.push('U', 'C', 'C', 'C'); const info = g.castable(ps, 'hand'); if (info) xPaid = info.x; return info ? { obj: ps, info } : null; };
+  const hg = H.find('op:Hill Giant', ['hand']) || H.put('op:Hill Giant', 'hand');
+  H.cast('op:Hill Giant', { pool: ['R', 'R', 'R', 'R', 'R'] }); H.settle();
+  const untapped = a.bf.filter(o => o.def.isLand && !o.tapped).length;
+  if (lands === 1) check('X=3, op cannot pay (one land and the {R}): Hill Giant countered, its land tapped, the floating {R} lost', hg.zone === 'graveyard' && untapped === 0 && a.you.pool.length === 0 && H.log(/taps 1 land\(s\) with mana abilities and loses 1 unspent mana/).length === 1, [xPaid, hg.zone, untapped, a.you.pool, H.log(/Sink|pays|counter|taps/i, 6)]);
+  else check('X=3, op pays (the {R} and two lands): Hill Giant resolves; no lands tapped beyond the payment', hg.zone === 'battlefield' && H.log(/loses \d+ unspent mana/).length === 0, [xPaid, hg.zone, untapped, H.log(/Sink|pays|counter|taps/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
