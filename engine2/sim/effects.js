@@ -2843,6 +2843,20 @@ const OPS = {
       }
     }
     if (rd.form === 'by') return false;                                     // totem armor's own words: Game#umbraSave does it
+    // e2 (Bladegriff Prototype; read/destroy.js 'that_choice'): a nonland permanent one of your opponents controls, the target chosen
+    // by the player the trigger names (the AI: another player's most valuable, else its own least; a person picks)
+    if (rd.form === 'that_choice') {
+      const tp = thatOppOf(g, ctx), h = tp && !tp.dead ? tp.game : null;
+      const pool = g.livingOpps().map(p => p.game).filter(Boolean).flatMap(x => x.bf).filter(o => !o.phasedOut && !o.def.types.has('land') && legalTarget(g, o, ctx));
+      const [o] = chosen(g, e, ctx, () => { if (!h || !pool.length) return [];
+        if (h.isHuman && h.pilot.chooseCards) return [].concat(h.pilot.chooseCards(h, pool.slice(), 1, null, `${cardName(ctx)}: choose the nonland permanent it destroys`) || []).filter(x => pool.includes(x)).slice(0, 1);
+        const v = x => (x.def.mv || 0) + (x.isToken ? 0 : 0.5), others = pool.filter(x => (x.home || g) !== h).sort((a, b) => v(b) - v(a));
+        return others.length ? others.slice(0, 1) : pool.slice().sort((a, b) => v(a) - v(b)).slice(0, 1); });
+      if (ctx.announcing) return false;
+      if (!o || o.zone !== 'battlefield' || !legalTarget(g, o, ctx)) return false;
+      if (h) g.note(`    ${h.name} chooses ${o.def.name}`);
+      return !!(o.home || g).destroy(o);
+    }
     if (rd.form === 'pile_destroy') {   // T326 (Do or Die; read/destroy.js): you split the target player's creatures into two piles; that player chooses the pile destroyed
       if (ctx.announcing) return false;
       const pk = ctx.tpPick && ctx.tpPick.get(e), h = pk ? (pk.self ? g : pk.opp && !pk.opp.dead ? seatGame(g, pk.opp) : null) : null;

@@ -6792,6 +6792,19 @@ row('Wall of Stolen Identity', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Bladegriff Prototype: combat damage to a player: destroy target nonland permanent of that player's choice that one of your opponents controls");
+for (const two of [true, false]) row(`Bladegriff Prototype hits op; ${two ? 'op2 has a Shivan Dragon: op picks it' : 'only op has permanents: op picks its own least (the Memnite)'}`, () => {
+  const H = mk({ me: ['Bladegriff Prototype'], op: ['Hill Giant', 'Memnite'], op2: ['Shivan Dragon'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const hg = H.put('op:Hill Giant'), mm = H.put('op:Memnite'); const sd = two ? H.put('op2:Shivan Dragon') : null; H.settle();
+  const bg = H.put('me:Bladegriff Prototype'); H.settle(); bg.sick = false;
+  o.pilot.chooseBlocks = () => new Map();
+  H.turn('me', { attack: [['me:Bladegriff Prototype', 'op']] });
+  if (two) check('op chose op2\'s Shivan Dragon: destroyed; op keeps its own', sd.zone === 'graveyard' && hg.zone === 'battlefield' && mm.zone === 'battlefield', [sd.zone, hg.zone, mm.zone, H.log(/chooses|destroy|Bladegriff/i, 6)]);
+  else check('op chose its own Memnite: destroyed; the Hill Giant stays', mm.zone === 'graveyard' && hg.zone === 'battlefield', [mm.zone, hg.zone, H.log(/chooses|destroy|Bladegriff/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

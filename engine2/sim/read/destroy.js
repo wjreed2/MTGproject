@@ -254,6 +254,9 @@ function classify(e, rd, w0, at, def, a, own) {
   // player's choice. They can't be regenerated.": the piles and the destroy (effects.js destroy 'pile_destroy'; the separate before
   // it is read 'by' it, read/choose.js)
   if (/^destroy all creatures in the pile of that player'?s choice(?:\. they can'?t be regenerated)?$/.test(w) && PILE_DESTROY.test(lc(at || ''))) return set('pile_destroy', { noRegen: /can'?t be regenerated/.test(lc(at || '')) });
+  // e2 (Bladegriff Prototype): "Whenever this creature deals combat damage to a player, destroy target nonland permanent of that player's
+  // choice that one of your opponents controls": the damaged player picks the target (effects.js destroy 'that_choice')
+  if (/^destroy target nonland permanent of that player'?s choice that one of your opponents controls$/.test(w) && a && a.trigger && a.trigger.event === 'deal_combat_damage') return set('that_choice', { nonland: true });
   // T326 (Total War): "Whenever a player attacks with one or more creatures, destroy all untapped non-Wall creatures that player
   // controls that didn't attack, except for creatures the player hasn't controlled continuously since the beginning of the turn":
   // the attacking player's (the active player's) untapped creatures not attacking, not of that subtype, under their control since
