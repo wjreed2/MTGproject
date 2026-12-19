@@ -19295,6 +19295,9 @@ function grantHosts(g, e, ctx, rd) {
   // "Put a bounty counter on target creature an opponent controls. For as long as that creature has …, it has '…'" (Mathas):
   // "that creature" is the earlier step's target (the counter step leaves no ctx.last)
   if (!hosts && !ctx.announcing && rd.hostIs === 'that' && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) { const pa = priorAim(e, ctx); if (pa && pa.length) hosts = pa.filter(o => o.zone === 'battlefield'); }
+  // e2 (Setessan Tactics: "any number of target creatures each get +1/+1 and gain "{T}: …""): "those target creatures" are the earlier
+  // step's targets, never targets of their own (nothing chosen for this step on announcement)
+  if (!hosts && /^those (?:target )?creatures$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) { const pa = ctx.announcing ? [] : priorAim(e, ctx); hosts = (pa || []).filter(o => o.zone === 'battlefield'); }
   // an object that is not a creature ("target artifact you control gains …", Quicksmith Rebel): that kind of permanent
   if (!hosts) { const ty = ((e.target && e.target.object && e.target.object.types) || []).map(x => String(x).toLowerCase()); hosts = ownTargets(g, e, ctx, { anyController: true, creatures: !(ty.length && !ty.includes('creature')) }); }
   return hosts || [];

@@ -5826,6 +5826,21 @@ row('Cursecloth Wrappings', () => { const H = mk({ me: ['Cursecloth Wrappings', 
   check('Cursecloth Wrappings: a white Zombie token copy, 4/4 with the Wrappings', !!tk && hg.zone === 'exile' && g.chars(tk).power === 4 && (tk.def.subLc || []).includes('zombie'), [!!tk, hg.zone, tk && g.chars(tk).power, tk && tk.def.subLc, H.log(/./, 5)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 22: Setessan Tactics (strive: any number of target creatures each get +1/+1 and gain "{T}: This creature fights another target creature.")
+row('Setessan Tactics', () => { const H = mk({ me: ['Setessan Tactics', 'Hill Giant', 'Grizzly Bears', 'Forest'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op');
+  for (let i = 0; i < 4; i++) H.put('me:Forest');
+  const a = H.put('me:Hill Giant'), b = H.put('me:Grizzly Bears'); a.sick = b.sick = false; const ang = H.put('op:Serra Angel');
+  H.t.active = g;
+  H.cast('me:Setessan Tactics', { keepTurn: true }); H.settle();
+  check('Setessan Tactics: two targets (one {G} more): both +1/+1', g.chars(a).power === 4 && g.chars(b).power === 3 && H.log(/cast Setessan Tactics for 3/, 6).length === 1, [g.chars(a).power, g.chars(b).power, H.log(/./, 6)]);
+  const rec = g.grantedAbilities(a).find(r => /fights another target creature/.test((r.a && r.a.text) || ''));
+  check('Setessan Tactics: each has the fight ability', !!rec && g.grantedAbilities(b).some(r => /fights another/.test((r.a && r.a.text) || '')));
+  const info = rec && g.activatable(a, rec);
+  if (info) { g.activate(a, rec, info); H.settle(); }
+  check('Setessan Tactics: the 4/4 Giant fought the 4/4 Angel: both died', a.zone === 'graveyard' && ang.zone === 'graveyard' && H.log(/Hill Giant fights op's Serra Angel/, 6).length === 1, [a.zone, ang.zone, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
