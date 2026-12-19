@@ -19322,8 +19322,11 @@ function runList0(g, list, ctx) {
         let tk = null; if (dm.who === 'tucked_owner') for (const [k, v] of ctx.picked || []) if (k && k.op === 'tuck' && v && v.length) tk = v[0];
         const D = dm.who === 'tucked_owner' ? ((tk && (g.table ? g.table.games : [g]).find(h => h.you.library.includes(tk))) || null) : g;
         if (!D) { ctx.prevDid = false; continue; }
-        let n = dm.n === 'x' ? (dm.nOf === 'tucked_mv' ? (tk ? tk.def.mv || 0 : null) : F.quantity(g, e.n, ctx, null)) : dm.n;
+        let n = dm.n === 'x' ? (dm.nOf === 'tucked_mv' ? (tk ? tk.def.mv || 0 : null) : dm.nOf === 'atk_power' ? null : F.quantity(g, e.n, ctx, null)) : dm.n;
         if (dm.nOf === 'cost_exiled_mv') n = ctx.costGyExiled && ctx.costGyExiled.length === 1 ? ctx.costGyExiled[0].def.mv || 0 : null;   // T326 (Ellie and Alan): the card the cost exiled (Game#activate)
+        if (dm.nOf === 'atk_power') { const sj = (ctx.rec && ctx.rec.a && ctx.rec.a.trigger && ctx.rec.a.trigger.subject) || {}, ty = sj.types || [];   // T326 (Aloy): the attacking creatures of yours the trigger is about
+          const ps = g.bf.filter(o => o.attacking && !o.phasedOut && g.isCreature(o) && (sj.typesAll ? ty.every(t => o.def.types.has(t) || (t === 'creature' && g.isCreature(o))) : !ty.length || ty.some(t => o.def.types.has(t)))).map(o => g.chars(o).power);
+          n = ps.length ? Math.max(...ps) : null; }
         if (dm.nOf === 'evt_toughness') n = ctx.evt && ctx.evt.obj ? (ctx.evt.obj.zone === 'battlefield' ? g.chars(ctx.evt.obj).toughness : ((ctx.evt.obj.lki && ctx.evt.obj.lki.toughness) != null ? ctx.evt.obj.lki.toughness : g.chars(ctx.evt.obj).toughness)) : null;   // K4: read/play_from_zone.js rd.nOf
         if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'discover amount'); ctx.prevDid = false; continue; }
         const seen = []; let hit = null;

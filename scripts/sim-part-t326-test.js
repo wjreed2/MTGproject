@@ -24014,5 +24014,17 @@ row('Island Sanctuary (AI at 10 life): skips its draw; op’s Hill Giant cannot 
   check('my next turn (drawing normally): the ban is over', !ban2 || !ban2.includes(g), ban2 && ban2.map(x => x.name));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Aloy, Savior of Meridian: whenever one or more artifact creatures I control attack, discover X, X = the greatest power among them');
+for (const ai of [false, true]) row(`Aloy (${ai ? 'AI' : 'person'}): Bronze Sable (2) and Ornithopter (0) attack: discover 2 passes Hill Giant (4), hits Opt`, () => {
+  const H = mk({ me: ['Aloy, Savior of Meridian', 'Bronze Sable', 'Ornithopter', 'Hill Giant', 'Opt', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Aloy, Savior of Meridian'); H.put('me:Bronze Sable'); H.put('me:Ornithopter'); H.settle();
+  for (const o of g.bf) o.sick = false;
+  const opt = top(H, 'me:Opt'), hg = top(H, 'me:Hill Giant'); top(H, 'me:Gray Ogre');   // the draw step takes Gray Ogre
+  H.ans.may = true;
+  H.turn('me', { attack: [['me:Bronze Sable', 'op'], ['me:Ornithopter', 'op']] });
+  check('discover 2: Opt hit (cast or in hand), Hill Giant not', opt.zone !== 'library' && opt.zone !== 'exile' && hg.zone === 'library', [opt.zone, hg.zone, H.log(/discover|Opt|Hill Giant/i, 5)]);
+  check('one trigger for the two attackers', H.log(/Aloy.*triggers/i, 5).length === 1, H.log(/Aloy/i, 5));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
