@@ -5592,6 +5592,49 @@ row("Círdan the Shipwright: op votes for me, op2 votes for op: I draw 2 (my vot
   check('op2 (no votes) put the Craw Wurm onto the battlefield, drew none', cw.zone === 'battlefield' && o2.you.hand.length === h2 - 1, [cw.zone, o2.you.hand.length - h2, H.log(/no votes|Craw Wurm/i, 6)]);
   check('no gaps', !H.skips().length, H.skips());
 });
+console.log("Death Is Irrelevant: artifact creatures you control have indestructible; at the beginning of your end step, assimilate target creature card from a graveyard");
+row("Death Is Irrelevant: my end step: op's Craw Wurm assimilated: mine, a Borg artifact creature 7/5 with a +1/+1 counter, indestructible", () => {
+  const H = mk({ me: ['Death Is Irrelevant'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Death Is Irrelevant');
+  H.put('op:Craw Wurm', 'graveyard');
+  H.turn('me', {});
+  const cw = g.bf.find(x => x.def.name === 'Craw Wurm');
+  check('the Craw Wurm is on my battlefield', !!cw && !o.you.graveyard.some(x => x.def.name === 'Craw Wurm'), [g.bf.map(x => x.def.name), H.log(/Death Is|assimilat|Craw/i, 8)]);
+  check('a +1/+1 counter: 7/5', !!cw && (cw.counters || {})['+1/+1'] === 1 && H.pt('me:Craw Wurm') === '7/5', cw && [cw.counters, H.pt('me:Craw Wurm')]);
+  check('a Borg artifact creature, no longer a Wurm', !!cw && cw.def.types.has('artifact') && g.isCreature(cw) && F_sub(g, cw, 'borg') && !F_sub(g, cw, 'wurm'), cw && [[...cw.def.types], F_sub(g, cw, 'borg'), F_sub(g, cw, 'wurm')]);
+  check('indestructible (an artifact creature I control)', !!cw && g.hasKw(cw, 'indestructible'), cw && g.hasKw(cw, 'indestructible'));
+  check('no gaps', !H.skips().length, H.skips());
+});
+console.log("Assimilation Assessor: when it enters, exile target opponent's graveyard; whenever it attacks, assimilate a creature card exiled with it");
+row("Assimilation Assessor: enters: op's graveyard (Craw Wurm, Lightning Bolt) exiled; attacks: the Craw Wurm assimilated onto my battlefield; the Bolt stays exiled", () => {
+  const H = mk({ me: ['Assimilation Assessor'], op: ['Craw Wurm', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const cw = H.put('op:Craw Wurm', 'graveyard'), lb = H.put('op:Lightning Bolt', 'graveyard');
+  H.t.active = g; g.phase = 'main1';
+  const aa = H.put('me:Assimilation Assessor'); H.settle();
+  check("op's graveyard exiled", cw.zone === 'exile' && lb.zone === 'exile', [cw.zone, lb.zone, H.log(/Assessor|exile/i, 6)]);
+  aa.sick = false;
+  H.turn('me', { attack: [['me:Assimilation Assessor', 'op']] });
+  const w = g.bf.find(x => x.def.name === 'Craw Wurm');
+  check('the Craw Wurm assimilated: mine, a Borg artifact creature with a +1/+1 counter', !!w && w.def.types.has('artifact') && F_sub(g, w, 'borg') && (w.counters || {})['+1/+1'] === 1, [g.bf.map(x => x.def.name), H.log(/assimilat|Craw/i, 6)]);
+  check('the Bolt stays in exile', lb.zone === 'exile', lb.zone);
+  check('no gaps', !H.skips().length, H.skips());
+});
+console.log("Borg Cube: whenever it enters or attacks, assimilate a creature card exiled with it; if you can't, exile up to one target creature");
+row("Borg Cube: nothing exiled with it: it exiles op's Craw Wurm; a second Cube with the Wurm exiled with it assimilates it as it enters", () => {
+  const H = mk({ me: ['Borg Cube', 'Borg Cube'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const cw = H.put('op:Craw Wurm');
+  H.t.active = g; g.phase = 'main1';
+  const c1 = H.put('me:Borg Cube'); H.settle();
+  check("nothing exiled with it: op's Craw Wurm exiled, marked as the Cube's", cw.zone === 'exile' && cw.exiledWith === c1, [cw.zone, cw.exiledWith === c1, H.log(/Borg Cube|exile/i, 6)]);
+  const c2 = H.put('me:Borg Cube', 'hand'); cw.exiledWith = c2; g.move(c2, 'battlefield'); H.settle();   // (as if the second Cube had exiled it)
+  const w = g.bf.find(x => x.def.name === 'Craw Wurm');
+  check('the Craw Wurm assimilated onto my battlefield: a Borg artifact creature with a +1/+1 counter', !!w && w.def.types.has('artifact') && F_sub(g, w, 'borg') && (w.counters || {})['+1/+1'] === 1, [g.bf.map(x => x.def.name), H.log(/assimilat|Craw/i, 6)]);
+  const gaps = H.skips().filter(x => !/K7d keyword \(station\)/.test(x));   // (station: its own part, the K7d kernel's)
+  check('no gaps', !gaps.length, gaps);
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

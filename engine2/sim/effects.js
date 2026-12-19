@@ -14183,6 +14183,14 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   if (rd.addColour) { const cols = (p.def.colors || []).filter(c => c !== rd.addColour).concat([rd.addColour]); h.recolor(p, cols, null, g); }
   if (rd.addSub) (p.addedSubs = p.addedSubs || []).push({ sub: rd.addSub.toLowerCase(), entry: p.bfEntries || 0 });
   if (rd.addColour || rd.addSub) h.dirty();
+  // e2 (read/reanimate.js assimilate): with a +1/+1 counter; a Borg artifact creature that loses all other creature types (this
+  // object, while it stays: formBase is its own card again when it leaves, Game#move)
+  if (rd.assimilate && p.zone === 'battlefield') {
+    const d = p.def, keep = (d.subtypes || []).filter(t => /^(?:equipment|vehicle|aura|food|clue|treasure)$/i.test(t));   // (a creature card's other subtypes are creature types)
+    p.def = d._borg || (d._borg = Object.assign(Object.create(d), { types: new Set([...d.types, 'artifact', 'creature']), subtypes: keep.concat(['Borg']), subLc: keep.map(t => String(t).toLowerCase()).concat(['borg']), changeling: false, formBase: d.formBase || d }));
+    h.addCounter(p, '+1/+1', 1); h.dirty();
+    g.note(`    ${p.def.name} is assimilated: a Borg artifact creature with a +1/+1 counter`);
+  }
   // "It's an enchantment. (It's not a creature.)" (the Enduring cycle)
   if (rd.enchantment && p.def.isCreature) { p.notCreature = true; h.dirty(); g.note(`    ${p.def.name} is ${rd.addType ? 'an ' + rd.addType : 'an enchantment'} now, not a creature`); }
   if (p.zone === 'battlefield' && h.isCreature(p) && !hostOf) ctx.returnedCreature = p;   // (T29: "attached to that creature" after it)
@@ -14279,6 +14287,15 @@ function gyReturn(g, e, ctx) {
     return true;
   }
   // T326 (Skyship Weatherlight; read/reanimate.js 'exiled_random'): a card at random among those exiled with this source, to its owner's hand
+  if (rd.form === 'assim_exiled') {   // e2 (read/reanimate.js): the best creature card exiled with this source, onto your battlefield assimilated
+    if (ctx.announcing) return false;
+    const cs = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && (!rd.kind || o.def.types.has(rd.kind))));
+    if (!cs.length) { ctx.last = []; return false; }
+    const o = (g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, cs, 1, 'battlefield') || [])[0] : null) || cs.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0];
+    const owner = holderOf(g, o, 'exile') || o.home || g;
+    const p = putBack(g, o, owner, rd, ctx);
+    ctx.last = p ? [p] : []; return !!p;
+  }
   if (rd.form === 'exiled_random') {
     if (ctx.announcing) return false;
     const cs = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src));

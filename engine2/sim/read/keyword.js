@@ -1790,6 +1790,21 @@ for (const name of Object.keys(MANIFEST_KW)) {
     return n ? { param: null, forms: ['manifest'], n } : { unread: '(no ability of the card manifests: ' + (linesOf(def).find(l => re.test(l.toLowerCase())) || 'no printed line') + ')' };
   };
 }
+// e2 (Borg Cube, Death Is Irrelevant): "assimilate <card>": each ability that says it has a return read/reanimate.js reads as such
+// (rd.assimilate: +1/+1 counter, Borg artifact creature; effects.js)
+DONE.push('assimilate');
+SPECIAL.assimilate = (def) => {
+  const RA = require('./reanimate');
+  const has = (effs, a) => (effs || []).some(e => e && ((e.op === 'reanimate' || e.op === 'return_from_gy') && (RA.read(e, a, def) || {}).assimilate || ['sub', 'then', 'else'].some(k => e[k] && has([].concat(e[k]), a))));
+  let n = 0;
+  for (const a of (def.abilities || []).concat(def.spell ? [def.spell] : [])) {
+    const t = String(a.text || '').replace(/\([^)]*\)/g, ' ').toLowerCase();
+    if (!/\bassimilate\b/.test(t)) continue;
+    if (!has(a.effects, a)) return { unread: String(a.text || '').replace(/\([^)]*\)/g, '').trim().slice(0, 160) };
+    n++;
+  }
+  return n ? { param: null, n } : { unread: '(no ability of the card assimilates)' };
+};
 /** The P47 keywords whose unread wording the effect or the cast itself reports (Game#audit does not record them twice). */
 module.exports.FACE_KW = new Set(FACE_KW.concat(['transform', 'daybound', 'nightbound'], Object.keys(MANIFEST_KW)));
 /** Morph / megamorph / disguise of `def`: { kind, cost: '{2}{U}' } read above, or null. */
