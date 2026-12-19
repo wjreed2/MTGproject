@@ -1309,7 +1309,7 @@ class Game {
     if (obj.storedDice && from === 'battlefield') obj.storedDice = null;   // T326 (Centaur of Attention): a new object   // a new object: it no longer "escaped"
     if (from === 'graveyard' && to !== 'graveyard') { const ow = [this].concat(this.table ? this.table.games : []).find(h => h.you.graveyard.includes(obj)); if (ow) ow.turnLog('leftGy').push({ def: obj.def }); obj.leftGyOf = ow || null; }   // P33b: "if a card left your graveyard this turn"
     if (from === 'graveyard' && to !== 'graveyard') { obj.gyCastUntil = 0; obj.gyAdvUntil = 0; }                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
-    if (from === 'exile' && to !== 'exile') { obj.warpedAt = null; obj.exiledWith = null; obj.foretold = null; obj.playableUntil = 0; obj.playMore = 0; obj.playLess = 0; obj.playUndaunted = false; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
+    if (from === 'exile' && to !== 'exile') { obj.warpedAt = null; obj.exiledWith = null; obj.foretold = null; obj.foretoldCut = null; obj.playableUntil = 0; obj.playMore = 0; obj.playLess = 0; obj.playUndaunted = false; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
     if (obj.chosenEach && from === 'battlefield' && to !== 'battlefield') obj.chosenEach = null;   // T326 (Archangel of Strife)
     // A finality counter (122.1h): "If this permanent would be put into a graveyard from the battlefield, exile it instead."
@@ -6549,6 +6549,7 @@ class Game {
       if (alt && P50_ALT.has(mode) && d.keywords.has(mode)) { const ac = RKW.altCost(d, mode); if (ac) base = parseCost(ac.mana);
         if (ac && ac.cut === 'commanderMv') { const mv = Math.max(0, ...[this.commander, this.commander2].filter(c => c && (c.zone === 'battlefield' || c.zone === 'command')).map(c => c.def.mv || 0)); base = Object.assign({}, base, { generic: Math.max(0, base.generic - mv), pips: base.pips.slice() }); } } }   // (unread: Game#castable refuses)   // granted flashback / escape: its mana cost or the grant's   // granted flashback: its mana cost
     if (mode === 'miracle' && !d.alternative.some(a => a.name === 'miracle')) { const mg = this.miracleGrant(obj); if (mg && mg.cost) base = parseCost(mg.cost); else if (mg) { base = cloneCost(d.cost); base.generic = Math.max(0, base.generic - mg.cut); } }   // T114: its mana cost reduced by {N}
+    if (mode === 'foretell' && obj.foretoldCut != null && !(d.keywords.has('foretell') && d.alternative.some(a => a.name === 'foretell'))) { base = cloneCost(d.cost); base.generic = Math.max(0, base.generic - obj.foretoldCut); }   // e2 (Ethereal Valkyrie): foretold by another card, its mana cost reduced by {N}
     if (mode === 'mutate') { const ru = RKW.kw(d, 'mutate'); if (ru && ru.cost) base = parseCost(ru.cost); }   // K6b: the cost read/keyword.js reads
     if (mode === 'mayhem') { const rm = RKW.kw(d, 'mayhem'); base = rm && rm.cost ? parseCost(rm.cost) : this.grantedMayhem() ? cloneCost(d.cost) : parseCost(rm && rm.cost); }   // T67: granted (Green Goblin): its mana cost
     if (RETURN_ALT.has(mode)) { const rr = RKW.kw(d, mode); base = parseCost(rr && !rr.unread && rr.cost); }   // POOLA   // K6b: the cost read/keyword.js reads
@@ -6904,7 +6905,7 @@ class Game {
     }
     const exileEffect = this.table && effects.creatureExileEffect(d);
     if (exileEffect && exileEffect.n?.kind !== 'x' && !effects.exileCreatureTargets(this, obj, true).length) return null;
-    if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode) && !(mode === 'miracle' && this.miracleGrant(obj))) return null;   // T114: a granted miracle
+    if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode) && !(mode === 'miracle' && this.miracleGrant(obj)) && !(mode === 'foretell' && obj.foretoldCut != null)) return null;   // (e2 Ethereal Valkyrie: foretold by another card)   // T114: a granted miracle
     // An evoke cost that is not mana ("Evoke—Exile a white card from your hand": read/cost.js) is paid by the seat that
     // chooses what to exile (legal.js substInfo / pilot.js pitchCast): never cast for nothing.
     if (mode === 'evoke' && this._pitchEvoke !== obj && d.alternative.some(a => a.name === 'evoke' && RC.alternative(a, d).kind !== 'mode')) return null;

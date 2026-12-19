@@ -5841,6 +5841,24 @@ row('Setessan Tactics', () => { const H = mk({ me: ['Setessan Tactics', 'Hill Gi
   check('Setessan Tactics: the 4/4 Giant fought the 4/4 Angel: both died', a.zone === 'graveyard' && ang.zone === 'graveyard' && H.log(/Hill Giant fights op's Serra Angel/, 6).length === 1, [a.zone, ang.zone, H.log(/./, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 23: Ethereal Valkyrie (enters or attacks: draw, then exile a card from your hand face down; it becomes foretold, its mana cost reduced by {2})
+row('Ethereal Valkyrie', () => { const H = mk({ me: ['Ethereal Valkyrie', 'Hill Giant', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const ev = H.put('me:Ethereal Valkyrie'); ev.sick = false; for (let i = 0; i < 2; i++) H.put('me:Mountain');
+  g.you.hand.slice().forEach(o => g.move(o, 'library', { bottom: true }));
+  const hg = H.find('me:Hill Giant', ['library', 'hand', 'exile']); if (hg.zone !== 'hand') g.move(hg, 'hand');
+  const ce = g.pilot.chooseExileFromHand; g.pilot.chooseExileFromHand = (h, cands, n, src) => { const x = cands.find(c => c.def.name === 'Hill Giant'); return x ? [x] : ce.call(g.pilot, h, cands, n, src); };
+  let fx = null, sameTurn = null;
+  H.turn('me', { attack: [['me:Ethereal Valkyrie', 'op']], main2: () => { fx = g.you.exile.filter(o => o.foretold === g.turnKey); sameTurn = fx[0] ? !!g.castable(fx[0], 'foretell') : null; } });
+  check('Ethereal Valkyrie: attacked: a card exiled face down and foretold', fx && fx.length === 1 && fx[0].exiledFaceDown, [fx && fx.map(o => o.def.name), H.log(/./, 8)]);
+  check('Ethereal Valkyrie: not castable the turn it was foretold', sameTurn === false, sameTurn);
+  const o = fx && fx[0]; let info = null;
+  H.turn('op', {}); H.turn('op2', {});
+  H.turn('me', { main1: () => { g.you.pool.length = 0; info = o && g.castable(o, 'foretell'); if (info) { g.cast(o, info); H.settle(); } } });
+  const want = o ? Math.max(0, o.def.cost.generic - 2) + o.def.cost.pips.length : -1;
+  check('Ethereal Valkyrie: a later turn: cast for its mana cost less {2}', !!info && g.spellCost(Object.assign({}, o, { zone: 'exile', foretold: 1, foretoldCut: 2 }), 'foretell').generic === Math.max(0, o.def.cost.generic - 2) && o.zone !== 'exile', [!!info, o && o.def.name, o && o.zone, want, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

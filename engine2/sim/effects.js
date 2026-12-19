@@ -11198,6 +11198,14 @@ const OPS = {
   // Kari Zev's Expertise: "You may cast a spell with mana value 2 or less from your hand without paying its mana cost",
   // filed as a cost reduction in a spell: the free cast, as the play permission reads it.
   cost_reduction(g, e, ctx) {
+    { const r0 = RC_READ(e, ctx);
+      if (r0 && r0.by === 'foretold_cut') {   // e2 (Ethereal Valkyrie; read/cost.js): the card exiled face down this way is foretold, for its mana cost less {n}
+        if (ctx.announcing) return false;
+        const os = (ctx.last || []).filter(o => o && o.zone === 'exile' && o.exiledFaceDown && !o.stolen);
+        for (const o of os) { o.foretold = g.turnKey; o.foretoldCut = r0.n; }
+        if (os.length) g.note(`    it becomes foretold (its mana cost reduced by {${r0.n}})`);
+        return os.length > 0;
+      } }
     if (e.rd && e.rd.by === 'play_free') {   // (the reading cost.js parse made with the whole ability; RC_READ's stand-in has no effects)   // T37 (Ignite the Future): the cards this resolution's permission gave are free to play
       if (ctx.announcing) return false;
       const objs = (ctx.granted || []).filter(o => o && o.zone === 'exile');

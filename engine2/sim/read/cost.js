@@ -744,6 +744,11 @@ function readReduction(e, a, def) {
     const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects);
     if (pz.some(x => x.rd && x.rd.costLess && !x.rd.unread)) return { scope: 'by', by: 'play_from_zone' };
   }
+  // e2 (Ethereal Valkyrie): "… exile a card from your hand face down. It becomes foretold. Its foretell cost is its mana cost reduced by
+  // {2}.": the card the exile step put face down becomes foretold, castable on a later turn for that (effects.js cost_reduction
+  // 'foretold_cut': obj.foretold, obj.foretoldCut; Game#spellCost)
+  { const fm = /^its foretell cost is its mana cost reduced by \{(\d+)\}\.?$/i.exec(trim(text));
+    if (fm && a && (a.effects || []).some(x => x && x.op === 'exile' && /\bexile a card from your hand face down\. it becomes foretold\b/i.test(String(x.text || '')))) return { scope: 'by', by: 'foretold_cut', n: +fm[1] }; }
   // T326: "That spell has undaunted." beside the play_from_zone permission of the same ability that reads it (Durnan: rd.undaunted)
   if (/^that spell has undaunted\.?$/i.test(trim(text))) {
     const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects);
