@@ -6390,6 +6390,17 @@ row("Lightstall Inquisitor: op's exiled Hill Giant costs five; op2's exiled Moun
   check('Lightstall: the Mountain entered tapped', mt.zone === 'battlefield' && mt.tapped === true, [mt.zone, mt.tapped]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2: Extract Brain (target opponent chooses X cards from their hand; look at those cards; you may cast a spell from among them free)
+row("Extract Brain, X=2: op chooses two of Mountain, Gray Ogre, Serra Angel; I cast the spell among them free (Serra Angel never offered)", () => {
+  const H = mk({ me: ['Extract Brain'].concat(Array(20).fill('Island')), op: ['Mountain', 'Gray Ogre', 'Serra Angel'].concat(Array(20).fill('Plains')), op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.t.active = g;
+  op.you.hand.splice(0); const mt = H.put('op:Mountain', 'hand'), go = H.put('op:Gray Ogre', 'hand'), sa = H.put('op:Serra Angel', 'hand');
+  H.cast('me:Extract Brain', { aim: 'op', x: 2, pool: ['U', 'B', 'C', 'C'] }); H.settle();
+  check('Extract Brain: op chose two cards (the AI gives the ones worth least to me: not the Serra Angel)', /op chooses 2 cards/.test(H.log(/chooses/i, 3).join(' ')) && sa.zone === 'hand', [H.log(/Extract|chooses|looks/i, 6), sa.zone]);
+  check('Extract Brain: Gray Ogre cast for nothing onto my battlefield', g.bf.some(o => o.def.name === 'Gray Ogre') && go.zone !== 'hand', [H.bf('me'), go.zone, H.log(/Gray Ogre|cast/i, 5)]);
+  check('Extract Brain: the Mountain stays in op hand', mt.zone === 'hand', mt.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

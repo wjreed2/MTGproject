@@ -7263,6 +7263,23 @@ const OPS = {
       g.note(`    ${h.name} chooses ${picked.map(o => o.def.name).join(', ') || 'nothing'}; ${g.name} shuffles`);
       ctx.last = picked; return picked.length > 0;
     }
+    if (e.rd && e.rd.form === 'opp_choose_x') {   // e2 (Extract Brain; read/reveal.js): that opponent chooses X cards from their hand; you look; you may cast one free
+      const p = chosenPlayer(g, e, ctx);
+      if (ctx.announcing) return false;
+      const h = p && p.opp && !p.opp.dead ? p.opp.game : null;
+      if (!h) return false;
+      const X = ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : 0, hand = h.you.hand.slice(), n = Math.min(X || 0, hand.length);
+      if (!n) { g.note(`    ${h.name} chooses no cards`); return false; }
+      let picks = h.isHuman ? (h.pilot.chooseCards(h, hand, n, null, `${cardName(ctx)}: choose ${n} card${n > 1 ? 's' : ''} from your hand for ${g.name} to look at`) || []).filter(o => hand.includes(o)).slice(0, n) : [];
+      if (picks.length < n) picks = picks.concat(hand.filter(o => !picks.includes(o)).sort((x, y) => (x.def.isLand ? 0 : 1) - (y.def.isLand ? 0 : 1) || (x.def.mv || 0) - (y.def.mv || 0))).slice(0, n);   // an AI opponent gives the ones worth least to a free cast: lands, then the cheapest spells
+      g.note(`    ${h.name} chooses ${n} card${n > 1 ? 's' : ''}; ${g.name} looks at ${picks.map(o => o.def.name).join(', ')}`);
+      const best = picks.filter(c => !c.def.isLand && g.pilot.priority(g, c) > 0).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
+      if (!best) return true;
+      const b = g.borrow(h, best, 'quiet');
+      if (!b) return true;
+      if (!(castFreeNow(g, [b], 1) > 0)) unborrow(g, b);
+      return true;
+    }
     if (e.rd && e.rd.form === 'roll') return false;   // T326 (read/reveal.js: runList rolled it)
     if (e.rd && e.rd.form === 'by' && e.rd.by === 'opening') return false;   // T326 (Chancellor of the Spires: game.js openingHandActions revealed it)
     if (e.rd && e.rd.form === 'vote') return !ctx.announcing && !!ctx.votes;   // T326 (Vault 11: voteAt held the vote)
