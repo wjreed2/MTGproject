@@ -22938,5 +22938,33 @@ row("Aragorn: an opponent is tempted -> nothing for Aragorn", () => {
   H.turn('op', {});
   check('no counters on Aragorn', !Object.keys(ar.counters || {}).some(k => ar.counters[k] > 0), [ar.counters]);
 });
+// (Guile: "If a spell or ability you control would counter a spell, instead exile that spell and you may play that card without paying its
+// mana cost." (read/replacement.js counterExilePlay; Table#counter: the counter's controller's permanent))
+console.log("Guile: my Counterspell on the opponent's Hill Giant exiles it instead and I cast it free (it enters under my control); without Guile it is countered");
+row("Guile: I counter the opponent's Hill Giant -> exiled instead, cast by me free, enters under my control", () => {
+  const H = mk({ me: ['Guile', 'Counterspell'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Guile'); H.put('me:Counterspell', 'hand'); H.settle();
+  H.respondWith('me', 'Counterspell', { aim: 'op:Hill Giant' });
+  H.cast('op:Hill Giant');
+  check('not countered', H.log(/Hill Giant is countered/).length === 0, H.log(/Hill Giant|Counterspell|Guile/, 10));
+  const hg = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('Hill Giant on my battlefield', !!hg, [g.bf.map(o => o.def.name), H.log(/Hill Giant|Guile|exile/i, 10)]);
+  check('not on the opponent\'s battlefield', !H.G('op').bf.some(o => o.def.name === 'Hill Giant'), H.G('op').bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Guile: the opponent counters my Hill Giant -> countered as usual (Guile is not theirs)", () => {
+  const H = mk({ me: ['Guile', 'Hill Giant'], op: ['Counterspell'], op2: [] }, { ai: true, cards });
+  H.put('me:Guile'); const c = H.put('me:Hill Giant', 'hand'); H.put('op:Counterspell', 'hand'); H.settle();
+  H.respondWith('op', 'Counterspell', { aim: 'me:Hill Giant' });
+  H.cast('me:Hill Giant');
+  check('countered into my graveyard', H.log(/Hill Giant is countered/).length > 0 && c.zone === 'graveyard', [c.zone, H.log(/Hill Giant|Counterspell/, 8)]);
+});
+row("no Guile: my Counterspell counters Hill Giant into its owner's graveyard", () => {
+  const H = mk({ me: ['Counterspell'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Counterspell', 'hand'); H.settle();
+  H.respondWith('me', 'Counterspell', { aim: 'op:Hill Giant' });
+  H.cast('op:Hill Giant');
+  check('countered', H.log(/Hill Giant is countered/).length > 0 && H.G('op').you.graveyard.some(o => o.def.name === 'Hill Giant'), H.log(/Hill Giant|Counterspell/, 8));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

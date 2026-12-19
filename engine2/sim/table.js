@@ -1137,6 +1137,24 @@ class Table {
     const g = item.g, obj = item.obj, nc = !!(opts && opts.notCounter);
     if (!nc && this.uncounterable(item, opts && opts.bySpell)) { (by || g).note(`    ${obj.def.name} can't be countered`); return false; }
     this.stack.splice(i, 1);
+    // T326 (Guile: "If a spell or ability you control would counter a spell, instead exile that spell and you may play that card without
+    // paying its mana cost"; read/replacement.js counterExilePlay): the counter's controller's permanent; not countered (no counter
+    // event), exiled, then that player may cast it free (another player's card through a stand-in, Game#borrow)
+    const gu = by && !nc && by.bf.find(o => !o.neutered && !o.faceDown && o.def.rdReps && o.def.rdReps.counterExilePlay);
+    if (gu) {
+      g.note(`    ${obj.def.name} is exiled instead of countered (${gu.def.name})`);
+      if (item.copy) return true;                                 // a copy just ceases to exist
+      g.move(obj, 'exile');
+      if (obj.zone !== 'exile' || obj.def.isLand) return true;
+      const may = by.pilot.mayCast ? by.pilot.mayCast(by, obj, 'free') : by.pilot.priority(by, obj) > 0;
+      if (!may) return true;
+      const p = by === g ? obj : by.borrow(g, obj, 'quiet');
+      if (p && !(effects.castFreeNow(by, [p], 1, { force: true }) > 0) && p !== obj && p.zone === 'exile' && p.stolen) {
+        const j = by.you.exile.indexOf(p); if (j >= 0) by.you.exile.splice(j, 1); p.zone = 'gone';
+        if (!g.you.exile.includes(obj)) { obj.zone = 'exile'; g.you.exile.push(obj); } by.dirty(); g.dirty();
+      }
+      return true;
+    }
     g.note(`    ${obj.def.name} is ${nc ? 'exiled' : 'countered'}`);
     if (by && !nc) by._emit('countered_spell', { obj, controller: 'you' });
     if (item.copy) return true;                                   // a copy just ceases to exist
