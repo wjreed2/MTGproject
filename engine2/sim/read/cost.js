@@ -86,6 +86,9 @@ function costX(k, body, ac, def) {
   let m;
   // T326: "As an additional cost to cast this spell, exile X cards from your graveyard" with {X} in the mana cost (Skeletal
   // Scrying): the one X (107.3a), chosen as it is cast; Game#castable caps it at the cards there, Game#payCostX exiles that many
+  // e2 (Soul Immolation): "As an additional cost to cast this spell, blight X." with no {X} in the mana cost: X chosen as it is
+  // cast, that many -1/-1 counters on a creature you control (Game#payCostX verb 'blight'; its cap: read/restriction.js x_max)
+  if (!def.cost.x && /^blight x$/i.test(body)) return { kind: 'cost_x', verb: 'blight' };
   if (def.cost.x) return k === 'exile_from_graveyard' && (m = /^exile x (creature )?cards from your graveyard$/i.exec(body)) ? { kind: 'cost_x', verb: 'exile_gy', types: m[1] ? ['creature'] : null, manaX: true } : null;
   if (k === 'sacrifice' && (m = /^sacrifice x (creatures|lands|artifacts)$/i.exec(body))) return { kind: 'cost_x', verb: 'sacrifice', types: [m[1].toLowerCase().replace(/s$/, '')] };
   if (k === 'discard' && (m = /^discard x cards( at random)?$/i.exec(body))) return { kind: 'cost_x', verb: 'discard', random: !!m[1] };

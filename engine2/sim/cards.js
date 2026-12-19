@@ -1233,6 +1233,14 @@ function castOptions(def, entry) {
   { const BL = /^as an additional cost to cast this spell, (?:blight \d+|put an? -1\/-1 counter on a creature you control)(?: or pay (?:\{[^}]+\})+)?\.?/i;
     if ((def.additional || []).some(ac => /^(?:as an additional cost to cast this spell, )?(?:blight \d+|put an? -1\/-1 counter on a creature you control)(?: or pay (?:\{[^}]+\})+)?\.?$/i.test(String(ac.text || '').trim())))
       for (const a of def.abilities || []) if (a && Array.isArray(a.effects)) a.effects = a.effects.filter(e => !(e && e.op === 'put_counter' && BL.test(String(e.text || '').trim()))); }
+  // e2 (Soul Immolation): "As an additional cost to cast this spell, blight X." paid as it is cast (read/cost.js cost_x 'blight',
+  // Game#payCostX): the data's put_counter copy under that sentence dropped
+  { const BX = /^(?:as an additional cost to cast this spell, )?blight x\.?$/i;
+    if ((def.additional || []).some(ac => BX.test(String(ac.text || '').trim())))
+    { const LINE = /^as an additional cost to cast this spell, blight x\.?$/i;
+      for (const a of def.abilities || []) if (a && Array.isArray(a.effects) && LINE.test(String(a.text || '').trim())) a.effects = a.effects.filter(e => !(e && e.op === 'put_counter' && BX.test(String(e.text || '').trim())));
+      const gone = a => a && a.kind === 'static' && LINE.test(String(a.text || '').trim()) && !(a.effects || []).length;
+      def.abilities = (def.abilities || []).filter(a => !gone(a)); def.statics = (def.statics || []).filter(r => !gone(r.a)); } }
   // T326: the same for "you may exile a <kind> card from your graveyard" (Redemptor Dreadnought: an ability word before it):
   // paid as it is cast (read/cost.js opt_kw 'exile_gy'), the data's static copy dropped
   { const OPT_XG = /^(?:[a-z' ]+ [\u2014\u2013-] )?as an additional cost to cast this spell, you may exile an? (?:(?:creature|artifact|enchantment|land|instant|sorcery|planeswalker) )?card from your graveyard\.?$/i;

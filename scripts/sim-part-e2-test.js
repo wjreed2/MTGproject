@@ -6073,6 +6073,17 @@ row("Waterbender's Restoration: X 2 paid by idle artifacts, both Inspectors blin
   check("Waterbender's Restoration: at the end step both return (two new Clues)", back === 2 && clues === 2, [back, clues, H.log(/return|Clue|Inspector/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 26: Soul Immolation (additional cost blight X, X no more than your greatest toughness: X damage to each opponent and their creatures)
+row('Soul Immolation: Craw Wurm blights 3, 3 damage to each opponent and their creatures', () => { const H = mk({ me: ['Soul Immolation', 'Craw Wurm', 'Gray Ogre'], op: ['Hill Giant', 'Gray Ogre'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'), g2 = H.G('op2'); const cw = H.put('me:Craw Wurm'), mo = H.put('me:Gray Ogre'); const hg = H.put('op:Hill Giant'), oo = H.put('op:Gray Ogre'); H.t.active = g;
+  const l0 = [g.you.life, go.you.life, g2.you.life];
+  const cr = H.cast('me:Soul Immolation', { keepTurn: true, pool: ['R', 'R', 'C', 'C', 'C'] }); H.settle();
+  const m1 = o => (o.counters || {})['-1/-1'] || 0;
+  check('Soul Immolation: cast with X 3, three -1/-1 counters on the Craw Wurm', !!cr && m1(cw) === 3 && cw.zone === 'battlefield' && m1(mo) === 0, [!!cr, m1(cw), cw.zone, m1(mo), H.log(/Soul|blight|X=/i, 6)]);
+  check('Soul Immolation: 3 to each opponent, not to me', go.you.life === l0[1] - 3 && g2.you.life === l0[2] - 3 && g.you.life === l0[0], [l0, g.you.life, go.you.life, g2.you.life]);
+  check("Soul Immolation: the opponent's creatures die, mine live", hg.zone === 'graveyard' && oo.zone === 'graveyard' && mo.zone === 'battlefield', [hg.zone, oo.zone, mo.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

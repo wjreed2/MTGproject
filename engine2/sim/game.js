@@ -7680,16 +7680,22 @@ class Game {
     if (rd.verb === 'exile_gy') return this.gyCostCands(rd, obj);
     const fits = o => o !== obj && o.zone === 'battlefield' && (!rd.types || rd.types.some(t => (t === 'creature' ? this.isCreature(o) : o.def.types.has(t)))) && (!rd.sub || F.hasSub(this, o, rd.sub));
     if (rd.verb === 'return') return this.bf.filter(fits);
+    if (rd.verb === 'blight') return this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || this) === this && this.isCreature(o));   // e2 (Soul Immolation)
     if (rd.verb === 'sacrifice') return this.bf.filter(o => fits(o) && !(this.table && this.table.sacBanWhy(this, o)));
     return [];
   }
   /** T135: X chosen as the spell is cast (601.2b: by its controller; the person is asked), then that many paid (601.2h). */
   payCostX(rd, obj, info) {
-    const cands = this.costXCands(rd, obj), max = cands.length, name = obj.def.name;
-    const dflt = rd.verb === 'exile_gy' ? max : Math.min(max, rd.verb === 'sacrifice' ? 1 : 2);
+    const cands = this.costXCands(rd, obj), name = obj.def.name;
+    // e2 (Soul Immolation): blight X: X counters on one creature, as many as its cap allows (read/restriction.js x_max); the AI
+    // takes the most that leaves one of its creatures alive, or the cap when none would
+    const bCap = rd.verb === 'blight' ? Math.min(20, cands.length ? RS.xMaxOf(obj.def, this) : 0) : 0;
+    const max = rd.verb === 'blight' ? bCap : cands.length;
+    const dflt = rd.verb === 'blight' ? (bCap > 1 ? bCap - 1 : bCap) : rd.verb === 'exile_gy' ? max : Math.min(max, rd.verb === 'sacrifice' ? 1 : 2);
     // T326: X is the mana cost's, already chosen (Game#castable caps it at the cards there): exactly that many
     let n = rd.manaX ? +info.x || 0 : this.pilot.chooseSpellCostX ? +this.pilot.chooseSpellCostX(this, obj, rd.verb, max, dflt) : dflt;
     n = Math.max(0, Math.min(max, Number.isFinite(n) ? n : dflt));
+    if (rd.verb === 'blight') { if (n) this.payBlight(obj, { n, cands }); else this.note(`    ${name}: blights 0 as its additional cost (X=0)`); info.x = n; info.xChosen = true; return; }
     let picks = [];
     if (n && rd.verb === 'discard' && rd.random) { const h = cands.slice(); for (let j = 0; j < n; j++) picks.push(h.splice(Math.floor(this.rng() * h.length), 1)[0]); }
     else if (n && rd.verb === 'discard') picks = (this.pilot.chooseDiscard(this, n, obj, { only: o => cands.includes(o) }) || []);
