@@ -213,7 +213,11 @@ const LOOK_DRAW = /^if you would draw a card, look at the top (two|three|four|fi
 // T326 (Enduring Renewal): "If you would draw a card, reveal the top card of your library instead. If it's a creature card, put it
 // into your graveyard. Otherwise, draw a card." (Game#drawReplaced 'reveal_gy'; its reveal, mill and draw are this replacement's)
 const REVEAL_DRAW = /^if you would draw a card, reveal the top card of your library instead\. if it'?s an? (creature|land|artifact|enchantment|instant|sorcery|noncreature|nonland) card, put it into your graveyard\. otherwise, draw a card\.?$/;
+// T326 (Zur's Weirding): "If a player would draw a card, they reveal it instead. Then any other player may pay 2 life. If a player
+// does, put that card into its owner's graveyard. Otherwise, that player draws a card." (Game#drawReplaced 'pay_mill')
+const PAY_MILL_DRAW = /^if a player would draw a card, they reveal it instead\. then any other player may pay (\w+) life\. if a player does, put that card into its owner'?s graveyard\. otherwise, that player draws a card\.?$/;
 const DRAW = [
+  [PAY_MILL_DRAW, m => (num(m[1]) ? { who: 'any', cond: null, may: false, effect: 'pay_mill', life: num(m[1]) } : null)],
   [REVEAL_DRAW, m => ({ who: 'you', cond: null, may: false, effect: 'reveal_gy', type: m[1] })],
   [LOOK_DRAW, m => ({ who: 'you', cond: null, may: false, effect: 'look_pick', n: ({ two: 2, three: 3, four: 4, five: 5 })[m[1]] })],
   // T215: "If you would draw a card, exile the top card of your library face down instead" (Asmodeus: the cards are exiled with it),
@@ -606,4 +610,4 @@ function readRow(row) {
   return read({ a }, def);
 }
 
-module.exports = { EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW };
+module.exports = { EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW };

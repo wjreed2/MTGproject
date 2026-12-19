@@ -21914,5 +21914,32 @@ row('Enduring Renewal: my Gray Ogre dies to Lightning Bolt: it returns to my han
   check('op Gray Ogre stays in op graveyard', H.z('op', 'graveyard').includes('Gray Ogre'), [H.z('op', 'graveyard')]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Zur's Weirding: a draw is revealed instead; another player may pay 2 life to put it into its owner's graveyard; otherwise it is drawn");
+row("Zur's Weirding (mine), all AI at 40: op draws with Opt on top: op2 (next in turn order) pays 2, Opt into op's graveyard; with Forest on top nobody pays and op draws it", () => {
+  const H = mk({ me: ["Zur's Weirding"], op: ['Opt', 'Forest'], op2: [] }, { ai: true, cards });
+  H.put("me:Zur's Weirding"); const op = H.G('op');
+  lkTop(H, 'op:Opt'); const h0 = op.you.hand.length; op.draw(1); H.settle();
+  check('Opt in op graveyard, op hand unchanged, op2 at 38, me at 40', H.z('op', 'graveyard').includes('Opt') && op.you.hand.length === h0 && H.G('op2').you.life === 38 && H.G('me').you.life === 40, [H.life(), H.z('op', 'graveyard'), H.log(/Weirding|pays|reveal/i, 6)]);
+  lkTop(H, 'op:Forest'); op.draw(1); H.settle();
+  check('Forest drawn, nobody else paid', H.z('op', 'hand').includes('Forest') && op.you.hand.length === h0 + 1 && H.G('op2').you.life === 38 && H.G('me').you.life === 40, [H.life(), H.z('op', 'hand')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Zur's Weirding, a person: op draws Opt; op2 (AI) at 10 declines; I am asked and pay 2: Opt into op's graveyard, me at 38", () => {
+  const H = mk({ me: ["Zur's Weirding"], op: ['Opt'], op2: [] }, { ai: false, cards });
+  H.put("me:Zur's Weirding"); const op = H.G('op'); H.G('op2').you.life = 10; H.ans.may = true;
+  lkTop(H, 'op:Opt'); op.draw(1); H.settle();
+  check('Opt in op graveyard, me 38, op2 10', H.z('op', 'graveyard').includes('Opt') && H.G('me').you.life === 38 && H.G('op2').you.life === 10, [H.life(), H.asked, H.log(/Weirding|pays|reveal/i, 6)]);
+});
+row("Zur's Weirding, a person declines: op draws Opt; op2 at 10 declines, I decline: op draws Opt", () => {
+  const H = mk({ me: ["Zur's Weirding"], op: ['Opt'], op2: [] }, { ai: false, cards });
+  H.put("me:Zur's Weirding"); const op = H.G('op'); H.G('op2').you.life = 10; H.ans.may = false;
+  lkTop(H, 'op:Opt'); op.draw(1); H.settle();
+  check('Opt in op hand, lives unchanged', H.z('op', 'hand').includes('Opt') && H.G('me').you.life === 40, [H.life(), H.asked]);
+});
+row("Zur's Weirding, my own draw (AI): op (next) pays 2 for my Opt; I am never asked about my own draw", () => {
+  const H = mk({ me: ["Zur's Weirding", 'Opt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put("me:Zur's Weirding"); lkTop(H, 'me:Opt'); g.draw(1); H.settle();
+  check('Opt in my graveyard, op 38, me 40', H.z('me', 'graveyard').includes('Opt') && H.G('op').you.life === 38 && g.you.life === 40, [H.life(), H.log(/Weirding|pays/i, 4)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

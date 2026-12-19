@@ -82,7 +82,8 @@ function read(e, a, def, cl) {
   const rd = { key, own, words, form: null, pub: e.op === 'reveal' };
   if (a && a.kind === 'replacement' && require('./discard').NEPH.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return (e.rd = rd); }   
   if (a && a.kind === 'replacement' && require('./replacement').LOOK_DRAW.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return (e.rd = rd); }   // T326 (Tomorrow, Azami's Familiar)
-  if (a && a.kind === 'replacement' && require('./replacement').REVEAL_DRAW.test(lc(a.text).trim().replace(/\s+/g, ' '))) { rd.form = 'by'; rd.by = 'replacement'; return (e.rd = rd); }   // T326 (Enduring Renewal): Game#drawReplaced 'reveal_gy': Game#drawReplaced 'look_pick'   // e2 (Nephalia Academy): Game#discard (nephOf)
+  if (a && a.kind === 'replacement' && require('./replacement').REVEAL_DRAW.test(lc(a.text).trim().replace(/\s+/g, ' '))) { rd.form = 'by'; rd.by = 'replacement'; return (e.rd = rd); }   // T326 (Enduring Renewal): Game#drawReplaced 'reveal_gy'
+  if (a && a.kind === 'replacement' && require('./replacement').PAY_MILL_DRAW.test(lc(a.text).trim().replace(/\s+/g, ' '))) { rd.form = 'by'; rd.by = 'replacement'; return (e.rd = rd); }   // T326 (Zur's Weirding): Game#drawReplaced 'pay_mill': Game#drawReplaced 'look_pick'   // e2 (Nephalia Academy): Game#discard (nephOf)
   e.rd = rd;
   // T326 (Vault 11: Voter's Dilemma): "Each player secretly votes for …, then those votes are revealed." filed as a reveal: the vote
   // itself (read/vote.js; effects.js voteAt casts and reveals it as the ability starts to resolve)

@@ -2289,6 +2289,24 @@ class Game {
           return 'skip';
         }
         // T215: Out of the Tombs (only with an empty library): a creature card from the graveyard onto the battlefield, else the game is lost
+        if (d.effect === 'pay_mill') {   // T326 (Zur's Weirding): revealed instead; each other player in turn order may pay the life (119.4: only with that much); one does: into the graveyard
+          const top = this.you.library[0];
+          if (!top) return { n: 1, lose: 0 };
+          this.note(`    ${o.def.name}: ${this.name} reveals ${top.def.name} instead of drawing`);
+          const T = this.table, games = T ? T.games.filter(x => !x.eliminated) : [this], i0 = games.indexOf(this);
+          const order = games.slice(i0 + 1).concat(games.slice(0, i0)).filter(x => x !== this);
+          let payer = null;
+          for (const p of order) {
+            if (p.lifeFrozen && p.lifeFrozen()) continue;
+            if (p.you.life < d.life) continue;
+            // the AI pays to deny an opponent a spell while it has life to spare (never its own draws: it is not asked for those)
+            const ai = p.you.life >= Math.max(15, d.life + 10) && !(top.def.types && top.def.types.has('land'));
+            const yes = p.isHuman && p.pilot.chooseMay ? !!p.pilot.chooseMay(p, { src: o }, `pay ${d.life} life to put ${this.name}'s ${top.def.name} into their graveyard`) : ai;
+            if (yes) { payer = p; break; }
+          }
+          if (payer) { payer.loseLife(d.life, { pay: true }); this.note(`    ${payer.name} pays ${d.life} life: ${top.def.name} into the graveyard`); this.move(top, 'graveyard'); return 'skip'; }
+          return { n: 1, lose: 0 };
+        }
         if (d.effect === 'reveal_gy') {   // T326 (Enduring Renewal): reveal the top card instead; of the kind, into the graveyard; otherwise the card is drawn
           const top = this.you.library[0];
           if (!top) return { n: 1, lose: 0 };   // (nothing revealed: "otherwise, draw a card", from an empty library)
