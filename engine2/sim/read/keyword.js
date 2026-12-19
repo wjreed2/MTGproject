@@ -1867,6 +1867,8 @@ function manifestDreadEffects(def) {
       let hit = false; const out = [];
       for (const e of effs) {
         const m = e && e.op !== 'play_from_zone' && M_HEAD.exec(lcT(e));
+        // (T326 Jeskai Infiltrator: "… in a face-down pile, shuffle that pile, then manifest those cards": the pile's cards, read/reanimate.js manifest_exiled)
+        if (m && e.op === 'reanimate' && /\bexile it and the top (?:card|two cards|three cards) of your library in a face-down pile, shuffle that pile, then manifest those cards\b/.test(t) && effs.filter(x => x && x.op === 'exile').length >= 2) { out.push(e); continue; }
         if (m) { hit = true; out.push(m[1] === 'manifest dread' ? MD_EFFECT() : M_EFFECT(m[1])); continue; }
         if (hit && e && MD_TAIL.test(lcT(e))) continue;
         out.push(e);
