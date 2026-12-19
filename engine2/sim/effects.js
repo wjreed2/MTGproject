@@ -14189,13 +14189,14 @@ function reattack(g, o, ctx) {
 }
 function attackAs(g, o, each, ctx) {
   o.attacking = true; g.combat.attackers.push(o);
-  if (!g.attackPlan) return;
+  if (!g.attackPlan) { if (g.enteredAttacking) g.enteredAttacking(o); return; }
   const living = g.livingOpps();
   let at = each != null && living.length ? living[each % living.length] : (ctx.src && g.attackPlan.get(ctx.src)) || (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead ? ctx.evt.opp : null) || (ctx.evt && ctx.evt.obj && g.attackPlan.get(ctx.evt.obj)) || null;
   // T100 (508.4): nothing names the player (a "whenever you attack" trigger of a source that is not attacking: Warren Warleader's
   // token copy): its controller chooses which player it attacks (pilot.chooseTokenDefender; the person is asked)
   if ((!at || at.dead) && living.length) at = living.length < 2 || !g.pilot.chooseTokenDefender ? living[0] : g.pilot.chooseTokenDefender(g, o, living, living[0]);
   if (at && !at.dead) { g.attackPlan.set(o, at); if (g.noteDefending) g.noteDefending(o); }
+  if (g.enteredAttacking) g.enteredAttacking(o);
 }
 /** The copiable values with an "except …" applied (707.9b): rd.copy.except fields from read/create_token.js. */
 function exceptDef(d, ex, orig, g) {
@@ -14322,7 +14323,7 @@ function tokenCopies(g, e, rd, ctx) {
         if (!o) break;
         if (pick) { h._auraLand(o, pick); h.dirty(); }
         if (c.except && c.except.haste) o.sick = false;
-        if (opp && h.combat && c.eachOpp === 'attacking') { o.attacking = true; h.combat.attackers.push(o); if (h.attackPlan) { h.attackPlan.set(o, opp); if (h.noteDefending) h.noteDefending(o); } }
+        if (opp && h.combat && c.eachOpp === 'attacking') { o.attacking = true; h.combat.attackers.push(o); if (h.attackPlan) { h.attackPlan.set(o, opp); if (h.noteDefending) h.noteDefending(o); } if (h.enteredAttacking) h.enteredAttacking(o); }
         else if (opp) { (o.mustAttack = o.mustAttack || []).push({ who: opp, turn: h.table ? h.table.turnId() : h.turnKey }); }
         else if (rd.attacking && h.combat && o.zone === 'battlefield') attackAs(h, o, rd.attacking === 'each_opp' ? i : null, ctx);
         ctx.last.push(o);
@@ -16188,7 +16189,7 @@ function putOf(g, e, ctx, rd, f) {
     const tappedBy = rd.sharesTapped ? ((ctx.costTapped || []).map(t => t.obj)) : null;
     const shares = o => !tappedBy || (tappedBy.length > 0 && tappedBy.every(t => { const ts = F.subsOf(t.home || g, t); return F.subsOf(g, o).some(s => ts.includes(s)); }));
     const ff = rd.sharesTapped ? Object.assign({}, f, { text: undefined }) : f;
-    const cands = g.you.hand.filter(o => o.def.isPermanent && F.matches(g, ff, o, ctx.src) && shares(o) && !(o.def.isLegendary && g.bf.some(b => b.def.name === o.def.name)));
+    const cands = g.you.hand.filter(o => o.def.isPermanent && F.matches(g, ff, o, ctx.src, ctx.evt && ctx.evt.obj) && shares(o) && !(o.def.isLegendary && g.bf.some(b => b.def.name === o.def.name)));
     // "Put up to two creature cards from your hand onto the battlefield" (Tooth and Nail): that many, at once.
     // "Put any number of land cards from your hand onto the battlefield tapped" (Wrenn and Seven's 0): every one, or fewer.
     const k = rd.anyNum ? cands.length : rd.kWords ? Math.max(0, F.quantity(g, { kind: 'variable', formula: rd.kWords }, ctx, 0) || 0) : rd.k || 1;

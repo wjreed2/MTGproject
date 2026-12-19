@@ -23959,5 +23959,20 @@ row('Resolute Veggiesaur: three Contact Other Plane rolls in one turn: one count
   check('one counter after the third die', ctr() === 1, [ctr(), H.log(/rolled|Veggiesaur/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Arni Metalbrow: whenever a creature I control attacks or enters attacking, I may pay {1}{R} to put a creature card with lesser mana value from my hand onto the battlefield tapped and attacking');
+for (const ai of [false, true]) row(`Arni Metalbrow (${ai ? 'AI' : 'person'}): Craw Wurm attacks: Hill Giant enters attacking, which triggers again: Gray Ogre enters attacking`, () => {
+  const H = mk({ me: ['Arni Metalbrow', 'Craw Wurm', 'Hill Giant', 'Gray Ogre', 'Mountain', 'Mountain', 'Mountain', 'Mountain'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Craw Wurm'); H.put('me:Arni Metalbrow'); for (let i = 0; i < 4; i++) H.put('me:Mountain'); H.settle();
+  const hg = H.find('me:Hill Giant'), go = H.find('me:Gray Ogre');
+  for (const c of [hg, go]) { g.you.library.splice(g.you.library.indexOf(c), 1); g.you.hand.push(c); c.zone = 'hand'; }
+  for (const o of g.bf) o.sick = false;
+  H.ans.may = true; H.ans.search = 'Hill Giant';
+  if (!ai) H.ans.put = 'Hill Giant';
+  H.turn('me', { attack: [['me:Craw Wurm', 'op']] });
+  check('Hill Giant came in attacking', hg.zone === 'battlefield', [hg.zone, H.log(/Arni|attacking|onto the battlefield/i, 8)]);
+  check('Gray Ogre came in from the second trigger (Hill Giant entering attacking)', go.zone === 'battlefield', [go.zone, H.log(/Arni|attacking|onto the battlefield/i, 8)]);
+  check('op took 6 + 3 + 2 = 11', H.G('op').you.life === 40 - 11, H.G('op').you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
