@@ -1190,6 +1190,9 @@ function readCore(e, a, def, nested) {
   // e2 (Panglacial Wurm): "While you're searching your library, you may cast this card from your library.": as its owner searches
   // their own library, this card may be cast from it (effects.js search_library searchCast)
   if (/^while you'?re searching your library, you may cast this card from your library\.?$/.test(at) && e.zone_from === 'library') { rd.form = 'by'; rd.by = 'search_cast'; return rd; }
+  // e2 (Círdan the Shipwright): "Each player who received no votes may put a permanent card from their hand onto the battlefield":
+  // after a vote for players (read/vote.js 'player'), each player no one voted for, from their own hand (effects.js 'novote_put')
+  if (/^each player who received no votes may put an? (?:permanent|creature|land|artifact|enchantment) card from their hand onto the battlefield$/.test(own) && (require('./vote').of(a && a.text) || {}).kind === 'player') { rd.form = 'novote_put'; rd.kind = /^each player who received no votes may put an? ([a-z]+)/.exec(own)[1]; return rd; }
   // T344 (Opposition Agent): "You may play those cards for as long as they remain exiled, and you may spend mana as though it were
   // mana of any color to cast them": the cards its search rule exiled (read/gain_control.js searchAgent; effects.js grant)
   if (/^you may play those cards for as long as they remain exiled,?$/.test(own) && require('./gain_control').searchAgent(def)) { rd.form = 'by'; rd.by = 'search_agent'; rd.anyMana = true; return rd; }

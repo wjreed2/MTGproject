@@ -5578,6 +5578,20 @@ row("Panglacial Wurm: Rampant Growth's search casts the Wurm from my library wit
   check('seven mana left: the Wurm cast while searching and on the battlefield', pw.zone === 'battlefield', [!!info, pw.zone, H.log(/Rampant|Wurm|search/i, 8)]);
   check('no gaps', !H.skips().length, H.skips());
 });
+console.log("Círdan the Shipwright: secret council: each player votes for a player; each draws a card per vote received; each with no votes may put a permanent card from their hand onto the battlefield");
+row("Círdan the Shipwright: op votes for me, op2 votes for op: I draw 2 (my vote and op's), op draws 1, op2 gets no votes and puts its Craw Wurm onto the battlefield", () => {
+  const H = mk({ me: ['Círdan the Shipwright'], op: [], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  o.pilot.chooseVotePlayer = () => g; o2.pilot.chooseVotePlayer = () => o;
+  const cw = H.find('op2:Craw Wurm') || H.put('op2:Craw Wurm', 'hand'); if (cw.zone !== 'hand') o2.move(cw, 'hand');
+  const h0 = g.you.hand.length, h1 = o.you.hand.length, h2 = o2.you.hand.length;
+  H.t.active = g; g.phase = 'main1';
+  H.put('me:Círdan the Shipwright'); H.settle();
+  check('votes cast and revealed', H.log(/votes for/i, 10).length >= 3, H.log(/vote|Círdan/i, 10));
+  check('I drew 2, op drew 1', g.you.hand.length - h0 === 2 && o.you.hand.length - h1 === 1, [g.you.hand.length - h0, o.you.hand.length - h1]);
+  check('op2 (no votes) put the Craw Wurm onto the battlefield, drew none', cw.zone === 'battlefield' && o2.you.hand.length === h2 - 1, [cw.zone, o2.you.hand.length - h2, H.log(/no votes|Craw Wurm/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

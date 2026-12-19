@@ -2045,7 +2045,7 @@ function announceTargetPlayers(g, e, ctx, rd) {
   if (ctx.announced) ctx.announced.add(e);
 }
 /** How many cards one seat draws. null when the number cannot be known (a gap). */
-const perPlayerAmt = q => { if (!q || typeof q !== 'object' || q.kind === 'fixed') return false; let r = null; try { r = require('./read/amount').read(q); } catch (_) { r = null; } return !!(r && r.what === 'cmdMv' && r.perPlayer); };
+const perPlayerAmt = q => { if (!q || typeof q !== 'object' || q.kind === 'fixed') return false; let r = null; try { r = require('./read/amount').read(q); } catch (_) { r = null; } return !!(r && (r.what === 'cmdMv' || r.what === 'votesGot') && r.perPlayer); };   // (e2 votesGot: Círdan)
 function drawCount(g, e, ctx, rd, seat) {
   const h = seatGame(g, seat) || g, hand = x => (x && x.you ? x.you.hand.length : (x && x.hand) || 0);
   // T326 (read/draw.js chooseToxic, Goliath Hatchery): a creature of the controller's, chosen now; its total toxic value (0 with none)
@@ -8244,6 +8244,21 @@ const OPS = {
       const cs = [...new Set([].concat(ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile' && !o.def.isLand);
       for (const o of cs) g.plot(o, ctx.src && ctx.src.def.name);
       return cs.length > 0;
+    }
+    if (rd.form === 'novote_put') {   // e2 (read/play_from_zone.js, Círdan): each player who got no votes may put such a card from their hand
+      if (ctx.announcing) return false;
+      const v = ctx.votes; if (!v || !v.perSeat) { skip(g, ctx, 'no player vote on record'); return false; }
+      let n = 0;
+      for (const h of apnap(g, [g].concat(g.livingOpps())).map(x => seatGame(g, x)).filter(Boolean)) {
+        if (h.eliminated || (v.perSeat.get(h) || 0) > 0) continue;
+        const fit = o => rd.kind === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.kind);
+        const c = h.you.hand.filter(fit).sort((a, b) => (b.def.isLand ? -1 : b.def.mv || 0) - (a.def.isLand ? -1 : a.def.mv || 0))[0];
+        if (!c) continue;
+        if (h.pilot.chooseMay && !h.pilot.chooseMay(h, { src: ctx.src }, 'put ' + c.def.name + ' from your hand onto the battlefield')) continue;
+        if (h.move(c, 'battlefield') !== false) { n++; g.note(`    ${h.name} (no votes) puts ${c.def.name} onto the battlefield`); }
+      }
+      if (n && g.table) g.table.settle();
+      return n > 0;
     }
     if (rd.form === 'commanders_in') {   // T344 (read/play_from_zone.js: Tevesh Szat's −10): every commander in a command zone, onto yours
       if (ctx.announcing) return false;
@@ -16988,7 +17003,7 @@ function voteAt(g, ctx) {
     cands = all.filter(o => (V.f.notYours === false || (o.home || g) !== g) && (!V.f.nonland || !o.def.isLand) && (V.f.types[0] !== 'creature' || (o.home || g).isCreature(o)));
   }
   const V2 = { kind: V.kind, opts: V.opts, cands, caster: g, src: ctx.src, text, round: !!V.round, secret: !!V.secret };
-  const counts = {}, per = new Map(), byVoter = [];
+  const counts = {}, per = new Map(), byVoter = [], perSeat = new Map();
   // T344: a secret vote or choice ("secretly chooses …, then the choices are revealed"): no one sees another's until all are made
   const hidden = [], say = s => (V.secret ? hidden.push(s) : g.note(s));
   for (const o of V.opts || []) counts[o] = 0;
@@ -16998,7 +17013,12 @@ function voteAt(g, ctx) {
     let n = 1;
     if (!V.round) for (const o of h.bf) { const x = RVOTE.extraOf(o.def); if (x && (!x.may || !h.pilot.chooseVoteExtra || h.pilot.chooseVoteExtra(h, o, V2) !== false)) n += x.n; }
     for (let k = 0; k < n; k++) {
-      if (V.kind === 'choice') {
+      if (V.kind === 'player') {   // e2 (Círdan the Shipwright): a living player; the AI votes for itself (what the votes give is good)
+        const seats = games.filter(x => x && !x.eliminated && !x.over), vh = boss || h;
+        let c = vh.pilot.chooseVotePlayer ? vh.pilot.chooseVotePlayer(vh, ctx.src, Object.assign({}, V2, { seats, forVoter: h })) : (boss ? boss : h);
+        if (!seats.includes(c)) c = h;
+        perSeat.set(c, (perSeat.get(c) || 0) + 1); byVoter.push({ voter: h, vote: c }); say(`    ${h.name} votes for ${c.name}`);
+      } else if (V.kind === 'choice') {
         const vh = boss || h;
         let c = vh.pilot.chooseVote ? vh.pilot.chooseVote(vh, ctx.src, boss ? Object.assign({}, V2, { forVoter: h }) : V2) : V.opts[0];
         if (!V.opts.includes(c)) c = V.opts[0];
@@ -17021,7 +17041,7 @@ function voteAt(g, ctx) {
   }
   if (hidden.length) { g.note(`    the ${V.round ? 'choices' : 'votes'} are revealed:`); for (const s of hidden) g.note(s); }
   const best = Math.max(0, ...per.values());
-  ctx.votes = { counts, top: best ? [...per].filter(([, v]) => v === best).map(([o]) => o) : [], byVoter, per };   // (T326 day A per: the votes each permanent got)
+  ctx.votes = { counts, top: best ? [...per].filter(([, v]) => v === best).map(([o]) => o) : [], byVoter, per, perSeat };   // (e2 perSeat: the votes each player got)   // (T326 day A per: the votes each permanent got)
   // T344: "Whenever players finish voting" (701.38: Erestor of the Council, Model of Unity, Grudge Keeper; cards.js votes_finished):
   // every seat hears it once the vote is done, with who voted for what (a choice round, "each opponent chooses", is no vote)
   if (!V.round && byVoter.length && g.table) for (const h of g.table.games) if (h && !h.eliminated && !h.over) h.emit('votes_finished', { controller: 'you', votes: ctx.votes });
