@@ -132,6 +132,17 @@ const SPENT_BOTH = /^when you spend this mana to cast (a spell) or activate an a
 // it, that creature becomes a copy of …" filed as a static with that head as its condition: the trigger it is (becomes_attached;
 // read/copy_permanent.js 'become_attached' reads the copy and its duration)
 const ATTACH_HEAD = /^whenever this equipment becomes attached to a creature, for as long as this equipment remains attached to it$/i;
+// T326 (Test of Talents): "Search its controller's graveyard, hand, and library for any number of cards with the same name as that
+// spell and exile them." filed as an exile with no search: the search it is (read/search_library.js reads the sentence whole:
+// the countered spell's name, to exile, its owner's; the draw after it is this search's drawHand)
+const SEARCH_EXILE = /^search its controller's graveyard, hand, and library for any number of cards with the same name as that spell and exile them\.?$/i;
+function searchExileRefile(abilities) {
+  return (abilities || []).map(a => {
+    const effs = (a && a.effects) || [];
+    if (!effs.some(e => e && e.op === 'exile' && !e.condition && SEARCH_EXILE.test(String(e.text || '').trim()))) return a;
+    return Object.assign({}, a, { effects: effs.map(e => (e && e.op === 'exile' && !e.condition && SEARCH_EXILE.test(String(e.text || '').trim()) ? { op: 'search_library', target: e.target, text: e.text } : e)) });
+  });
+}
 function attachTriggerRefile(abilities) {
   return (abilities || []).map(a => {
     const effs = (a && a.kind === 'static' && a.effects) || [];
@@ -244,6 +255,19 @@ function theyReturnOwn(a) {
  * control, where X is the number of +1/+1 counters on this creature."): the data files it as X repeats of one counter; it is one
  * distribution of X counters (601.2d), X as the creature last existed (608.2h: read/amount.js lki). Refiled as that put_counter.
  */
+function topXExile(a) {
+  // T326 (Rotisserie Elemental: "If you do, exile the top X cards of your library, where X is the number of skewer counters on
+  // this creature. You may play those cards this turn."): the data files it as X repeats of the exile and the permission; it is
+  // one exile of X cards (X as the source last existed: read/amount.js lki), then the permission. Refiled as those steps.
+  if (!a || !Array.isArray(a.effects)) return null;
+  const i = a.effects.findIndex(e => e && e.op === 'repeat_for_each' && e.n && e.n.kind === 'variable' && Array.isArray(e.sub) && e.sub[0] && e.sub[0].op === 'exile' && /^exile the top x cards of your library\.?$/i.test(String(e.sub[0].text || '').trim())
+    && e.sub.slice(1).every(s => s && s.op === 'play_from_zone')
+    && (m => !!m && m[1].trim().toLowerCase() === String(e.n.formula || '').trim().toLowerCase())(/\bexile the top x cards of your library, where x is ([^.]+)\./i.exec(String(e.text || ''))));
+  if (i < 0) return null;
+  const e = a.effects[i], ifDo = /^if you do, /i.test(String(e.text || '').trim()) && !e.sub[0].condition;
+  const steps = [Object.assign({}, e.sub[0], { n: e.n }, ifDo ? { condition: { text: 'If you do' } } : {})].concat(e.sub.slice(1));   // ("If you do": read/branch.js 'did')
+  return Object.assign({}, a, { effects: a.effects.slice(0, i).concat(steps, a.effects.slice(i + 1)) });
+}
 function distributeX(a) {
   if (!a || !Array.isArray(a.effects) || a.effects.length !== 1) return null;
   const e = a.effects[0], s = e && Array.isArray(e.sub) && e.sub.length === 1 ? e.sub[0] : null;
@@ -508,9 +532,9 @@ function buildDef(entry) {
       }
     }
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
-    def.abilities = spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(attachTriggerRefile(splitSpentRider(face.abilities || [])))))), face);   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
+    def.abilities = spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(attachTriggerRefile(searchExileRefile(splitSpentRider(face.abilities || []))))))), face);   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
-    def.abilities = def.abilities.map(a => emblemWrap(a) || a).map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
+    def.abilities = def.abilities.map(a => emblemWrap(a) || a).map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => topXExile(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];
@@ -745,7 +769,8 @@ const COLOUR_LETTER = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' 
  * part (parseCost), `parts` the rest: { kind: 'life'|'energy'|'sacrifice'|'discard'|'tap', n, what?, random? }. null when
  * any part is not read (the card stays flagged).
  */
-function parseOptCost(raw) {
+function parseOptCost(raw, opts) {
+  const xOk = !!(opts && opts.x);   // (T326: an X part, "Exile X cards …", "Discard X cards": only where the caller chooses X, kwCost's flashback)
   const text = String(raw || '').replace(/\s*\(.*$/, '').replace(/^[—–-]\s*/, '').replace(/\.$/, '').trim();
   if (!text) return null;
   const out = { mana: parseCost(''), parts: [], text };
@@ -774,7 +799,14 @@ function parseOptCost(raw) {
     if ((m = /^exile (a|an|one|two|three) (creature|artifact|land|enchantment|permanent)s? you control$/i.exec(p))) { const w = lc(m[2]); out.parts.push({ kind: 'exile_perm', n: NUMW[lc(m[1])], what: w === 'permanent' ? { controller: 'you' } : { types: [w], controller: 'you' } }); continue; }
     if ((m = /^exile (a|one|two|three|four|five|six) cards? from your graveyard$/i.exec(p))) { out.parts.push({ kind: 'exile_gy', n: NUMW[lc(m[1])] }); continue; }
     // T326 (Summons of Saruman: "Flashback—{3}{U}{R}, Exile X cards from your graveyard"): X chosen as it is cast (601.2b), paid with that many (Game#cast)
-    if (/^exile x cards from your graveyard$/i.test(p)) { out.parts.push({ kind: 'exile_gy', n: 0, x: true }); continue; }
+    if (xOk && /^exile x cards from your graveyard$/i.test(p)) { out.parts.push({ kind: 'exile_gy', n: 0, x: true }); continue; }
+    // T326 (Light Up the Night: "Flashback—{3}{R}, Remove X loyalty counters from among planeswalkers you control"): X chosen as it is
+    // cast (601.2b), that many loyalty counters taken from the caster's planeswalkers (Game#cast, #payOptParts)
+    if (xOk && /^remove x loyalty counters from among planeswalkers you control$/i.test(p)) { out.parts.push({ kind: 'remove_loyalty', n: 0, x: true }); continue; }
+    // T326 (Conflagrate: "Flashback—{R}{R}, Discard X cards"; Firecat Blitz: "Flashback—{R}{R}, Sacrifice X Mountains"): X chosen as it
+    // is cast, that many paid (Game#cast)
+    if (xOk && /^discard x cards$/i.test(p)) { out.parts.push({ kind: 'discard', n: 0, x: true }); continue; }
+    if (xOk && (m = /^sacrifice x (plains|islands|swamps|mountains|forests|lands|creatures|artifacts)$/i.exec(p))) { const w = lc(m[1]).replace(/s$/, ''), basic = { plain: 'Plains', island: 'Island', swamp: 'Swamp', mountain: 'Mountain', forest: 'Forest' }[w]; out.parts.push({ kind: 'sacrifice', n: 0, x: true, what: basic ? { sub: [basic], controller: 'you' } : { types: [w], controller: 'you' } }); continue; }
     // T326 (Kindle the Inner Flame: "Flashback—{1}{R}, Behold three Elementals"): N different <type> permanents you control and
     // <type> cards in your hand chosen and revealed (701.66a); nothing moves (Game#optPartsOk / #payOptParts)
     if ((m = /^behold (a|an|one|two|three|four) ([a-z]+)$/i.exec(p))) { const k = NUMW[lc(m[1])], w = lc(m[2]), sub = k > 1 ? w.replace(/ves$/, 'f').replace(/s$/, '') : w; if (k > 1 && sub === w) return null; out.parts.push({ kind: 'behold', n: k, sub }); continue; }
@@ -1213,6 +1245,9 @@ function castOptions(def, entry) {
   }
   require('./copies').parse(def);             // "enter as a copy of …, except it has "…"" (Copycrook)
   require('./read/pump').parse(def);          // P2: what each "gets +N/+N" says (e.rd), read once
+  // T326 (Magnigoth Treefolk): "For each basic land type among lands you control, this creature has landwalk of that type." filed as a
+  // static repeat_for_each of one landwalk grant: the grant itself (read/grant_keyword.js walkAmong; Game grantStatic adds each walk)
+  for (const a of def.abilities || []) if (a && a.kind === 'static' && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'repeat_for_each' && (a.effects[0].sub || []).length === 1 && a.effects[0].sub[0].op === 'grant_keyword' && /^(?:domain — )?for each basic land type among lands you control, (?:this creature|~) has landwalk of that type\.?$/i.test(String(a.text || '').trim())) a.effects = [Object.assign({}, a.effects[0].sub[0], { rd: undefined })];
   require('./read/repeat_for_each').parse(def);   // P26b: what a "for each" / "N times" effect repeats (e.rd; after read/pump.js turned counted pumps into pumps)
   require('./read/fight').parse(def);             // P26b: who fights whom (e.rd)
   require('./read/proliferate').parse(def);       // P26b: how many times (e.rd)
@@ -1538,6 +1573,9 @@ function finishDef(def) {
     // T149: "Whenever one or more <type> cards leave your graveyard ..." filed as ltb (Thran Vigil, Dredger's Insight): a card
     // leaving a graveyard is the leaves_graveyard event (read/trigger_leaves_graveyard.js), not a permanent leaving the battlefield
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'ltb' && /^whenever (?:one or more|an?) [a-z/ ]*cards? leaves? (?:your|an opponent's) graveyard\b/i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'leaves_graveyard', subject: null });
+    // T326 (Dutiful Knowledge Seeker): "Whenever one or more cards are put into a library from anywhere, …" filed as searches_library
+    // with its own words as the condition: Wan Shi Tong's mill-filed trigger (read/trigger_mill.js 'to_library')
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'searches_library' && /^whenever one or more cards are put into a library from anywhere, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'mill', subject: { all: true }, condition: null });
     // T344: "Whenever players finish voting, …" (701.38; Erestor of the Council, Model of Unity, Grudge Keeper) filed with no trigger:
     // the votes_finished event every seat hears when a vote ends (effects.js voteAt)
     // (Grudge Keeper, Model of Unity: filed as gains_ability_word_bonus)

@@ -176,6 +176,9 @@ function readWords(s, e, a, kind, def) {
   if (/^for each (?:player|opponent), destroy up to one target [a-z ]+? that player controls$/.test(s) && sub.length === 1 && sub0.op === 'destroy' && !sub0.text && sub0.target && sub0.target.up_to && sub0.target.n_targets === 1) return { form: 'once' };
   // T326 (All Suns' Dawn, Rogues' Gallery): "for each color, return up to one target [creature] card of that color from your
   // graveyard to your hand": one return with up to five targets, each of a different color it has (read/reanimate.js perColor), run once
+  // T326 (Doubling Chant): "For each creature you control, you may search your library for a creature card with the same name as that
+  // creature. Put those cards onto the battlefield, then shuffle": one search for all of them (read/search_library.js sameRef 'mine')
+  if (/^for each creature you control, you may search your library for a creature card with the same name as that creature\. put those cards onto the battlefield, then shuffle$/.test(s) && sub.length === 1 && sub0.op === 'search_library' && (require('./search_library').read(sub0, a, def) || {}).sameRef === 'mine') return { form: 'once' };
   if (/^for each color, return up to one target (?:creature )?card of that color from your graveyard to your hand$/.test(s) && sub.length === 1 && (sub0.op === 'return_from_gy' || sub0.op === 'reanimate')) return { form: 'once' };
   // T326 (Mega Flare): "for each opponent, choose up to one target creature that player controls. ~ deals … damage … to each of the
   // chosen creatures": one damage with a target per opponent (read/damage.js to 'per_opp', Shellshock's), run once

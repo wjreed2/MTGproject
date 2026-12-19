@@ -236,6 +236,9 @@ function family(s) {
   if ((m = /^the number of abilities from among ([a-z ,]+?),? and ([a-z ]+) found among creatures you control$/.exec(s))) { const kws = m[1].split(/,\s*/).concat([m[2]]).map(x => x.trim()); if (kws.every(k => /^(?:flying|first strike|double strike|deathtouch|haste|hexproof|indestructible|lifelink|menace|reach|trample|vigilance|defender|flash|shroud|ward|prowess|infect|wither)$/.test(k))) return { what: 'kwAmong', kws, t22: true }; }
   // T326 (Niv-Mizzet, Guildpact): "the number of different color pairs among permanents you control that are exactly two colors"
   if (/^(?:the number of )?different colou?r pairs among permanents you control that are exactly two colou?rs$/.test(s)) return { what: 'colourPairs', t22: true };
+  // T326 (Mastercraft Raptor): "the total power of the exiled cards used to craft it": the cards its craft exiled (Game#craft:
+  // src.craftedWith), their printed power, while they stay in exile (filter.js craftPow)
+  if (/^the total power of the exiled cards used to craft (?:it|~)$/.test(s)) return { what: 'craftPow', t22: true };
   // T212: "all creature cards revealed this way" (Garruk, Caller of Beasts: put all of them into your hand): the revealed cards of
   // that kind (ctx.revealedWay); effects.js drawToHand takes exactly those (rd.kindF)
   if ((m = /^all ([a-z]+ cards?) revealed this way$/.exec(s)) && STEP_NOUN(m[1], 'revealed')) return { what: 'count', count: 'step', step: 'revealed', noun: m[1], kindF: STEP_NOUN(m[1], 'revealed'), all: true };
@@ -259,6 +262,9 @@ function family(s) {
   if ((m = /^(?:x is )?the number of cards you own in exile and in your graveyard that (are (?:instant|sorcery|creature|artifact|enchantment|land) cards(?:, (?:and\/or |or )?are (?:instant|sorcery|creature|artifact|enchantment|land) cards)*)(?:,? and\/or have an adventure)?$/.exec(s))) return { what: 'ownExGy', kinds: m[1].match(/(instant|sorcery|creature|artifact|enchantment|land)/g), adventure: /have an adventure$/.test(s), t22: true };
   // T326: "for each foretold card you own in exile" (Niko Defies Destiny): your exile's cards foretold (Game#foretell obj.foretold)
   if (/^for each foretold card you own in exile$/.test(s)) return { what: 'ownExGy', foretold: true, t22: true };
+  // T326 (Ashiok, Wicked Manipulator: "the top X cards of their library, where X is the total mana value of cards you own in
+  // exile"): your exile's cards (not those you only hold there), a face-down one's mana value 0 (708.2)
+  if (/^(?:x is )?the total mana value of cards you own in exile$/.test(s)) return { what: 'ownExGy', exMv: true, t22: true };
   // T222: the turn's cast log (Game#cast castLog: from, turn, seq): "the number of spells you've cast from anywhere other than your
   // hand this turn" (Impending Flux, Surge of Brilliance: paradox), "the number of instant and sorcery spells cast before that spell
   // this turn" (Sentinel Tower: every player's, before the cast event's spell), "X plus an additional card for each time they've cast a

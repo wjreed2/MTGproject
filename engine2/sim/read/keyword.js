@@ -221,6 +221,15 @@ const SPECIAL = {
     if (named.length && named.every(l => SENTENCE.test(l))) return { param: null, restriction: null, cost: null, n: 0, notPrinted: true, granted: true };
     return { unread: named[0] || '(no printed line)' };
   },
+  // (T326 Goddric, Cloaked Reveler: "Celebration — As long as …, ~ is a Dragon with base power and toughness 4/4, flying, and …":
+  // flying named only in "as long as" sentences is what that change gives (read/change_type.js sp.kws, layers.js), not printed.
+  // Any other unread flying stays unread: a token's "Flying, devour 2." is its own keyword line.)
+  flying(def, lines) {
+    const r = plain('flying')(def, lines);
+    if (!r.unread || def.kwStub || !lines.length) return r;
+    const named = lines.filter(l => /\bflying\b/i.test(l));
+    return named.length && named.every(l => /^(?:[a-z' ]{3,30} — )?as long as\b[^.]*\bflying\b/i.test(l) && SENTENCE.test(l)) ? evergreen('flying')(def, lines) : r;
+  },
   trample: evergreen('trample'), 'first strike': evergreen('first strike'), 'double strike': evergreen('double strike'),
   deathtouch: evergreen('deathtouch'), lifelink: evergreen('lifelink'), menace: evergreen('menace'), vigilance: evergreen('vigilance'),
   haste: evergreen('haste'), defender: evergreen('defender'), indestructible: evergreen('indestructible'), flash: evergreen('flash'),
@@ -1571,7 +1580,10 @@ function kwCost(def, lines, name, opts) {
   const m = re.exec(ls[0]);
   if (!m) return { unread: ls[0] };
   // the line goes on after its cost ("Flashback {3}{R}. This spell costs {X} less to cast this way, …")
-  const words = m[1].trim();
+  let words = m[1].trim();
+  // T326 (Light Up the Night): "…, Remove X loyalty counters from among planeswalkers you control. If you cast this spell this
+  // way, X can't be 0": the second sentence is the card's restriction (read/restriction.js x_min_alt, xAltMinOf)
+  if (o.parts && /\b(?:remove|exile) x\b[^.]*\.\s+if you cast this spell this way, x can'?t be 0$/i.test(words)) words = words.replace(/\.\s+if you cast this spell this way, x can'?t be 0$/i, '');
   if (/\.\s+\S/.test(words)) return { unread: ls[0] };
   const mana = manaWords(words);
   if (mana) {
@@ -1579,7 +1591,7 @@ function kwCost(def, lines, name, opts) {
     return { param: null, restriction: null, cost: mana, parts: [], n: 1, line: ls[0] };
   }
   if (!o.parts) return { unread: ls[0] };
-  const pc = require('../cards').parseOptCost(words);
+  const pc = require('../cards').parseOptCost(words, { x: !!o.x && name === 'flashback' });   // (T326: an X part only where Game#cast chooses it and rows play it: flashback)
   if (!pc) return { unread: ls[0] };
   const ms = words.split(/,\s*/).filter(s => /^(?:\{[^}]+\})+$/.test(s.trim())).join('');
   return { param: null, restriction: null, cost: ms ? ms.toUpperCase() : '{0}', parts: pc.parts, n: 1, line: ls[0] };

@@ -123,6 +123,15 @@ function compileGranted(raw) {
     if (!effects) return null;
     return { trigger: { event: 'upkeep', controller_scope: 'you', once_each_turn: once }, effects };
   }
+  // T326 (Ashiok, Wicked Manipulator's Nightmares): "At the beginning of combat on your turn, [if <condition>,] …": the card data's
+  // shape (Rootha), the intervening "if" (603.4) as the trigger's condition, only when read/branch.js reads it
+  m = /^at the beginning of combat on your turn,? (?:(if [^,]+), )?(.+)$/.exec(t);
+  if (m) {
+    if (m[1] && !require('./read/branch').isRead({ text: m[1] })) return null;
+    const effects = compileEffects(m[2]);
+    if (!effects) return null;
+    return { trigger: Object.assign({ event: 'begin_combat', subject: {}, controller_scope: 'you', once_each_turn: once }, m[1] ? { condition: { text: m[1] } } : {}), effects };
+  }
   // Events about the player, not the creature: every creature that has the ability triggers.
   // T181: "Whenever you draw a card, …" (Teferi, Temporal Pilgrim's Spirit) and "Whenever a land you control enters, …" (Summon:
   // Fat Chocobo's Bird; landfall, 207.2c): events about the player / their lands; every permanent that has the ability triggers

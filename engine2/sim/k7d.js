@@ -146,6 +146,9 @@ const VERIFIED = new Set([
   "Master's Guide-Mural", "Master's Guide-Mural // Master's Manufactory",
   // e2: scripts/sim-part-e2-test.js (the craft with an artifact card from the graveyard, the back face's granted attack trigger)
   'Dire Flail', 'Dire Flail // Dire Blunderbuss',
+  // T326: scripts/sim-part-t326-test.js (the discard-then-draw, the craft with Dinosaurs from the battlefield and graveyard, the
+  // back face's power from the exiled cards: read/amount.js craftPow; person and AI)
+  "Saheeli's Lattice", "Saheeli's Lattice // Mastercraft Raptor",
 ]);
 function audit(def) {
   const out = (def.k7dUnread || []).slice();

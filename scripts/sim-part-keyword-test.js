@@ -31,7 +31,8 @@ console.log('the reader: printed flying / reach, and the wordings it leaves unre
 for (const r of table.reader) {
   const d = sim.loadDeck(deckOf([r.card])).unique.find(x => x.name === r.card);
   const v = d.rdKw && d.rdKw[r.keyword];
-  check(`${r.card}: ${r.keyword} ${r.unread ? 'is unread' : 'is read plainly'}`, v && (!!v.unread === !!r.unread), v);
+  // (T326: Goddric, Cloaked Reveler's flying is named only in its "as long as" change: given by it, not printed)
+  check(`${r.card}: ${r.keyword} ${r.unread ? 'is unread' : r.notPrinted ? 'is not printed (a change gives it)' : 'is read plainly'}`, v && (!!v.unread === !!r.unread) && (!!v.notPrinted === !!r.notPrinted), v);
 }
 { const d = { keywords: new Map([['flying', null]]), text: '{TK}{TK}{TK} — Flying' }; K.parse(d);
   check('a sticker-cost keyword (Ancestral Hot Dog Minotaur shape) is unread', !!d.rdKw.flying.unread, d.rdKw); }

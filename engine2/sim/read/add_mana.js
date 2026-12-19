@@ -589,6 +589,9 @@ function extras(a, rd) {
     // T342: "When you next cast an artifact spell this turn, that spell gains sunburst." (Solar Array): a delayed cast trigger set up
     // as the mana is made (read/grant_keyword.js next_gains; effects.js pushes it onto g.delayedCast)
     if (e.op === 'grant_keyword' && !e.condition) { let gr = null; try { gr = require('./grant_keyword').read(e, a, null); } catch (_) { gr = null; } if (gr && !gr.unread && gr.form === 'next_gains') { riders.push(e); continue; } }
+    // T326 (Foraging Wickermaw): "This creature becomes that color until end of turn": the colour the mana was made in (read/
+    // change_type.js manaColourOf; Game#pay / #tapForMana pass it to Game#manaRiders as ctx.chosenColor)
+    if (e.op === 'change_type' && require('./change_type').manaColourOf(a) && (require('./change_type').read(e, a, null) || {}).form === 'shape') { riders.push(e); continue; }
     if (rd.rider) continue;                                  // "when you spend this mana": read by branch.js W(72)/W(73), not a rider
     // e2 (Shaun & Rebecca, Agents): "{T}: Add {C}. When you do, mill two cards.": a reflexive trigger the mana ability makes (603.12;
     // not a mana ability itself: Game#manaRiders puts it on the queue, it goes on the stack)

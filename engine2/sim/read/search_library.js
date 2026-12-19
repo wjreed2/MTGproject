@@ -609,6 +609,10 @@ function read(e, a, def, done) {
   // "For each card exiled this way, search that player's graveyard, hand, and library for … the same name as that card" (Reap
   // Intellect): every card the step before exiled names what may be found
   const perExiled = /^for each card exiled this way, /.test(s);
+  // T326 (Doubling Chant): "For each creature you control, you may search your library for a creature card with the same name as that
+  // creature. Put those cards onto the battlefield": one search (701.23), up to one card per creature of yours, of its name (sameRef 'mine')
+  const perMine = /^for each creature you control, (?=you may search your library for a creature card with the same name as that creature\b)/.test(s);
+  if (perMine) s = s.replace(/^for each creature you control, /, '');
   // T70: "Choose two target players. Each of them searches their library …" (Scheming Symmetry): whose 'aims', the players
   // chosen as it went on the stack (601.2c; rd.tpN of them), each searching their own library
   { const tp = /^each of them (?=(?:may )?searches )/.test(s) && /\bchoose (two|three|four) target players\. each of them (?:may )?searches\b/.exec(at);
@@ -688,7 +692,8 @@ function read(e, a, def, done) {
     // New Horizons): the shuffle is this search's (the later steps take the found card itself, wherever it is in the library)
     if (!rd.unread && rd.to == null && !rd.shuffle && /\. then shuffle\.?$/.test(at) && (at.match(/\bsearch\b/g) || []).length === 1) rd.shuffle = true;
     // "For each creature you control, … the same name as that creature" (Doubling Chant): one search per creature, not read
-    if (!rd.unread && rd.find && rd.find.sameName && !perExiled && /\bfor each\b[^.]*\bsame name as that\b/.test(at)) rd.unread = 'search qualifier: the same name as each of several';
+    if (!rd.unread && rd.find && rd.find.sameName && perMine) { rd.sameRef = 'mine'; rd.n = 'mine'; rd.upTo = true; }
+    if (!rd.unread && rd.find && rd.find.sameName && !perExiled && !perMine && /\bfor each\b[^.]*\bsame name as that\b/.test(at)) rd.unread = 'search qualifier: the same name as each of several';
     // your graveyard, hand, and/or library: the library is always searched (the handler pools all three), so "If you search
     // your library this way, shuffle" shuffles; "attached to this creature" (Boonweaver Giant) is the attach op's, not read here
     if (!rd.unread && rd.zones && rd.zones.includes('hand')) {
@@ -710,7 +715,13 @@ function read(e, a, def, done) {
         for (const x of all) if (x && x.op === 'draw' && /^that player shuffles, then draws a card for each card exiled from their hand this way\.?$/i.test(String(x.text || '').trim())) { Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'search_library' }; }
       }
     }
-    if (!rd.unread && rd.find && rd.find.sameName && rd.sameRef !== 'exiledNow') {
+    // T326 (Test of Talents): the same draw after any same-name search that exiles ("That player shuffles, then draws a card for each
+    // card exiled from their hand this way"): this search's drawHand (effects.js search_library: the cards it took from a hand)
+    if (!rd.unread && !rd.drawHand && rd.to === 'exile' && rd.find && rd.find.sameName && /\bthat player shuffles, then draws a card for each card exiled from their hand this way\b/.test(at)) {
+      const dr = all.filter(x => x && x.op === 'draw' && /^that player shuffles, then draws a card for each card exiled from their hand this way\.?$/i.test(String(x.text || '').trim()));
+      if (dr.length === 1) { rd.drawHand = true; rd.shuffle = true; Object.defineProperty(dr[0], 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); if (dr[0].rd) dr[0].rd = { key: dr[0].rd.key, form: 'by', by: 'search_library', who: null, may: false, n: null }; }
+    }
+    if (!rd.unread && rd.find && rd.find.sameName && rd.sameRef !== 'exiledNow' && rd.sameRef !== 'mine') {
       const before = all.slice(0, all.indexOf(e));
       if (rd.find.sameName === 'target') rd.sameRef = 'target';
       else if (/^whenever [^,]*\bcreature\b[^,]*\bdies\b/.test(at)) rd.sameRef = 'evt';
