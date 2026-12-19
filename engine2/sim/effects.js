@@ -5617,6 +5617,18 @@ const OPS = {
         g.note(`    ${land.def.name} becomes a ${rd.p}/${rd.t} ${rd.sub[0].toUpperCase() + rd.sub.slice(1)} creature with ${rd.kws.join(', ')} (still a land)`); }
       return any;
     }
+    if (rd.form === 'snow_shape') {   // T326 (Thermal Flux, read/grant_keyword.js): snow gained or lost until end of turn
+      const isSnow = o => !!(o.def.supertypes && o.def.supertypes.has('snow'));
+      const cands = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf).filter(o => !o.phasedOut && isSnow(o) !== rd.add && legalTarget(g, o, ctx));
+      const [t] = chosen(g, e, ctx, () => { if (!cands.length) return []; if (g.isHuman && g.pilot.chooseCards) return [].concat(g.pilot.chooseCards(g, cands, 1, null, rd.add ? 'a nonsnow permanent to make snow' : 'a snow permanent to make nonsnow') || []).filter(o => cands.includes(o)).slice(0, 1);
+        const own = cands.filter(o => !g.isForeign(o)); return [(own.length ? own : cands)[0]]; });
+      if (ctx.announcing) return false;
+      if (!t || t.zone !== 'battlefield') return false;
+      LAY.add(g, t, { supers: rd.add ? { add: ['snow'] } : { lose: ['snow'] } }, 'eot', ctx.src);
+      g.dirty();
+      g.note(`    ${t.def.name} ${rd.add ? 'becomes snow' : "isn't snow"} until end of turn`);
+      return true;
+    }
     if (rd.by === 'copy_spell' || rd.by === 'play_from_zone') return false;   // "The copy gains haste" (Choreographed Sparks): copyStackSpell; T326 the spell cast this way (Strago and Relm): Game#resolve castGains
     if (rd.form === 'spell_gains') return spellGains(g, ctx, rd.kw, rd.n, rd.both);   // T24: Taigam's "that spell gains rebound"
     // T326 (Sigarda's Vanguard, read/grant_keyword.js pick_distinct): any number of creatures, no two with the same power, chosen as

@@ -22874,5 +22874,20 @@ row("Rift Elemental: no time counters anywhere: the ability can't be activated",
   const rec = re.def.activated[0];
   check('not payable', !g.counterPay(re, require('../engine2/sim/read/activated').read(rec.a, re.def).counter), [require('../engine2/sim/read/activated').read(rec.a, re.def).counter]);
 });
+// (Thermal Flux: "Choose one — • Target nonsnow permanent becomes snow until end of turn. • Target snow permanent isn't snow until end of
+// turn. Draw a card at the beginning of the next turn's upkeep." (read/grant_keyword.js snow_shape; layers.js supers))
+console.log("Thermal Flux: my Forest is snow until end of turn; a card drawn at the next upkeep");
+row("Thermal Flux (no snow permanents: the first mode): Forest is snow this turn, not next turn; a card drawn at the next upkeep", () => {
+  const H = mk({ me: ['Thermal Flux', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const fo = H.put('me:Forest'); H.put('me:Thermal Flux', 'hand'); H.settle();
+  const snow = o => !!(o.def.supertypes && o.def.supertypes.has('snow'));
+  let was = null, h0 = 0;
+  H.turn('me', { main1: () => { H.cast('me:Thermal Flux', { pool: ['U'], keepTurn: true }); was = snow(fo); h0 = g.you.hand.length; } });
+  check('Forest was snow during the turn', was === true, [was, H.log(/Thermal|snow/i, 8)]);
+  H.turn('op', {});
+  check('not snow on the next turn', !snow(fo), [snow(fo)]);
+  check('a card drawn at that upkeep', g.you.hand.length >= h0 + 1, [h0, g.you.hand.length, H.log(null, 30)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
