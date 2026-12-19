@@ -358,6 +358,15 @@ function removeThisWay(a) {
   const effects = fix(a.effects);
   return ch ? Object.assign({}, a, { effects }) : null;
 }
+/** T326 (Rainbow Vale): "{T}: Add one mana of any color. An opponent gains control of this land at the beginning of the next end
+ *  step." — the delay said last: filed with it first ("At the beginning of the next end step, …"), as effects.js runList delays it */
+function manaDelayTail(a) {
+  if (!a || a.kind !== 'mana' || !Array.isArray(a.effects)) return null;
+  let ch = false;
+  const effects = a.effects.map(e => { const m = e && e.op === 'gain_control' && /^(an opponent gains control of this land) at the beginning of the next end step\.?$/i.exec(String(e.text || '').trim());
+    if (!m) return e; ch = true; const x = Object.assign({}, e, { text: 'At the beginning of the next end step, ' + m[1].toLowerCase() + '.' }); delete x.rd; return x; });
+  return ch ? Object.assign({}, a, { effects }) : null;
+}
 /** T326 (The Biblioplex, Archghoul of Thraben): "Look at the top card of your library. If it's a <kind> card, you may reveal it and
  *  put it into your hand. If you don't put the card into your hand, you may put it into your graveyard." filed as a branch on the
  *  kind around [reveal, modal(hand | graveyard)]: the graveyard choice is offered whether or not the card is that kind, so the
@@ -564,7 +573,7 @@ function buildDef(entry) {
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
     def.abilities = spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(attachTriggerRefile(searchExileRefile(splitSpentRider(face.abilities || []))))))), face);   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
-    def.abilities = def.abilities.map(a => emblemWrap(a) || a).map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => topXExile(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a).map(a => lookKeepRefile(a) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
+    def.abilities = def.abilities.map(a => emblemWrap(a) || a).map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => topXExile(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a).map(a => lookKeepRefile(a) || a).map(a => manaDelayTail(a) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];

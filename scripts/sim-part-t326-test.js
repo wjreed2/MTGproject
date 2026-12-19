@@ -21993,5 +21993,25 @@ row('Kang the Conqueror: power-up puts a +1/+1 counter and makes an extra turn; 
   check('Specialist refused in the extra turn', !g.activatable(s, puRec(s)));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Rainbow Vale: {T}: add one mana of any color; an opponent gains control of it at the beginning of the next end step');
+row('Rainbow Vale tapped for {U}: at the next end step an opponent (op or op2) controls it; I no longer do', () => {
+  const H = mk({ me: ['Rainbow Vale'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Rainbow Vale'); g.you.pool = [];
+  const plan = g.planPay({ generic: 0, pips: ['U'] }); g.pay(plan); H.settle();
+  check('{U} made', plan && g.you.pool.length === 0);
+  check('still mine before the end step', H.bf('me').some(n => /^Rainbow Vale/.test(n)));
+  H.turn('me', { main1: () => {} });
+  const n = ['op', 'op2'].filter(s => H.bf(s).some(x => /^Rainbow Vale/.test(x))).length;
+  check('an opponent controls it now, I do not', n === 1 && !H.bf('me').some(x => /^Rainbow Vale/.test(x)), [H.bf('me'), H.bf('op'), H.bf('op2'), H.log(/Vale|control/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Rainbow Vale beside an Island: paying {U} taps the Island; the Vale stays untapped and mine after the end step', () => {
+  const H = mk({ me: ['Rainbow Vale', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Rainbow Vale'); H.put('me:Island'); g.you.pool = [];
+  g.pay(g.planPay({ generic: 0, pips: ['U'] })); H.settle();
+  check('Island tapped, Vale untapped', H.bf('me').includes('Island(T)') && H.bf('me').includes('Rainbow Vale'), H.bf('me'));
+  H.turn('me', { main1: () => {} });
+  check('Vale still mine', H.bf('me').some(x => /^Rainbow Vale/.test(x)), [H.bf('me'), H.bf('op')]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
