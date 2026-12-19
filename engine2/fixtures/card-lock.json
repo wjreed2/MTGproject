@@ -213,10 +213,6 @@
     "Jhoira of the Ghitu": [
      "the deck check never saw this work: {2}, Exile a nonland card from your hand: Put four time counters on the exiled card."
     ],
-    "Rift Elemental": [
-     "the deck check never saw this work: {1}{R}, Remove a time counter from a permanent you control or suspended card you own: This creature gets +2/+0 until end of turn.",
-     "the engine can't yet do: {1}{R}, Remove a time counter from a permanent you control or suspended card you own: This creature gets +2/+0 until end of turn."
-    ],
     "Rousing Refrain": [
      "the deck check never saw this work: Add {R} for each card in target opponent's hand."
     ],
@@ -236,8 +232,7 @@
     ],
     "Timecrafting": [
      "the deck check never saw this work: • Put X time counters on target permanent with a time counter on it or suspended card.",
-     "the deck check never saw this work: • Remove X time counters from target permanent or suspended card.",
-     "the engine can't yet do: • Remove X time counters from target permanent or suspended card."
+     "the deck check never saw this work: • Remove X time counters from target permanent or suspended card."
     ],
     "Wibbly-wobbly, Timey-wimey": [
      "the deck check never saw this work: Time travel."
