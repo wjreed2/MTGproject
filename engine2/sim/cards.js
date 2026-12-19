@@ -1936,6 +1936,12 @@ function finishDef(def) {
   });
   // T19: the missing attack half of "whenever ~ enters or attacks" (read/trigger_etb.js missingAttackHalf)
   for (const rec of def.triggers.slice()) { const h = require('./read/trigger_etb').missingAttackHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':attack' })); }
+  // e2 (Desert Warfare): "Whenever you sacrifice a Desert and whenever a Desert card is put into your graveyard from your hand or library,
+  // <effect>": two triggers with the one effect, the sacrifice (read/trigger_sacrifice.js) and the zone change (read/trigger_mill.js)
+  for (const rec of def.triggers.slice()) { const tx = String((rec.a && rec.a.text) || '').trim(), m = /^Whenever you sacrifice (an? [A-Za-z]+) and whenever (an? [A-Za-z]+ card is put into your graveyard from your hand or library), (.+)$/.exec(tx);
+    if (!m || !rec.a.trigger || rec.a.trigger.event !== 'sacrifice') continue;
+    def.triggers.push(Object.assign({}, rec, { a: Object.assign({}, rec.a, { text: 'Whenever ' + m[2] + ', ' + m[3], trigger: { event: 'mill', controller_scope: 'you' } }), idx: rec.idx + ':gy' }));
+    const ai = (def.abilities || []).indexOf(rec.a); rec.a = Object.assign({}, rec.a, { text: 'Whenever you sacrifice ' + m[1] + ', ' + m[3] }); if (ai >= 0) def.abilities[ai] = rec.a; }   // (the record the data filed, and its ability: the sacrifice half)
   for (const rec of def.triggers.slice()) { const h = require('./read/trigger_becomes_target').missingTargetHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':target' })); }   // T97 (Tectonic Giant)
   for (const rec of def.triggers.slice()) { const h = require('./block-events').missingBlockHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':block' })); }   // T126 (Sapphire Dragon)
   // e2 (Norin the Wary): "When a player casts a spell or a creature attacks, exile Norin. Return it …" filed as the whole ability

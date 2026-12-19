@@ -6463,6 +6463,27 @@ row('Ertha Jo copies a Prodigal Pyromancer ping; not Mind Stone\'s draw', () => 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Desert Warfare: whenever you sacrifice a Desert and whenever a Desert card is put into your graveyard from your hand or library, it returns at the beginning of your next end step");
+row('Desert Warfare: a sacrificed Desert and a discarded Desert return at the end step; a milled one too; a sacrificed Forest does not', () => {
+  const H = mk({ me: ['Desert Warfare', 'Desert', 'Desert', 'Desert of the Fervent', 'Aggressive Mining', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Desert Warfare'); const d = H.put('me:Desert'); H.put('me:Aggressive Mining'); const f = H.put('me:Desert of the Fervent', 'hand');
+  g.pilot.chooseSacrifice = (gg, cs, n) => cs.filter(o => o === d).concat(cs.filter(o => o !== d)).slice(0, n);
+  let mid = null;
+  H.turn('me', { main1: () => { H.activate('me:Aggressive Mining', 0, {}); g.discard(f); H.settle(); mid = [d.zone, f.zone]; } });
+  check('both Deserts in the graveyard after the sacrifice and the discard', mid && mid[0] === 'graveyard' && mid[1] === 'graveyard', mid);
+  check('Desert Warfare heard both (sacrifice, from the hand)', H.log(/Desert Warfare triggers \(sacrifice\)/, 30).length === 1 && H.log(/Desert Warfare triggers \(mill\)/, 30).length === 1, H.log(/Desert Warfare/, 10));
+  check('both back on the battlefield under my control at my end step', d.zone === 'battlefield' && f.zone === 'battlefield' && g.bf.includes(d) && g.bf.includes(f), [d.zone, f.zone, H.log(/return/, 6)]);
+  const fo = H.put('me:Forest'); g.pilot.chooseSacrifice = (gg, cs, n) => cs.filter(o => o === fo).slice(0, n);
+  const n0 = H.log(/Desert Warfare triggers/, 60).length;
+  H.turn('me', { main1: () => { H.activate('me:Aggressive Mining', 0, {}); } });
+  check('a sacrificed Forest: no trigger, it stays in the graveyard', fo.zone === 'graveyard' && H.log(/Desert Warfare triggers/, 60).length === n0, [fo.zone, H.log(/Desert Warfare/, 10)]);
+  const d2 = H.put('me:Desert', 'library');
+  let mid2 = null;
+  H.turn('me', { main1: () => { if (d2.zone !== 'library') g.move(d2, 'library'); g.you.library.splice(g.you.library.indexOf(d2), 1); g.you.library.unshift(d2); g.mill(1); H.settle(); mid2 = d2.zone; } });   // (after the turn's draw)
+  check('a Desert milled from the library: in the graveyard, then back at the end step', mid2 === 'graveyard' && d2.zone === 'battlefield', [mid2, d2.zone, H.log(/Desert Warfare|return/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
