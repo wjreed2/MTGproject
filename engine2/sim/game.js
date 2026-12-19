@@ -1769,6 +1769,10 @@ class Game {
       // its exceptions (707.3); one an Aura made a 1/1 with no abilities: its own card (that effect is not copied).
       const base = COPIES.withGrants(copyFace(orig.blank && orig.blank.def0 ? orig.blank.def0 : orig.frontDef && !orig.def.isBack && !orig.cloneOf ? orig.frontDef : LAY.own(orig)), obj.def);
       obj.frontDef = obj.def; obj.cloneOf = base;
+      // e2 (Wall of Stolen Identity, read/trigger_etb.js cloneDone): "When you do, tap the copied creature …": the copier's own reflexive
+      // trigger of this choice, about the creature copied (evt.copied)
+      for (const r of obj.frontDef.triggers || []) { const tr = r.a && r.a.trigger; if (!tr || tr.event !== 'etb' || !TE.read(r, obj.frontDef).cloneDone) continue;
+        this.queue.push({ src: obj, rec: Object.assign({}, r, { a: Object.assign({}, r.a, { trigger: Object.assign({}, tr, { condition: null, event: 'cloned' }) }) }), evt: { obj, copied: orig, event: 'cloned' } }); }
       if (k.vehicleCrew) {
         // A Vehicle artifact with the copied creature's P/T and abilities, crewed like any other.
         const key = '_asVehicle' + k.vehicleCrew;

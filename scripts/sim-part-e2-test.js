@@ -6775,6 +6775,23 @@ row('Sivriss, Nightmare Speaker', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Wall of Stolen Identity: may enter as a copy of any creature (a Wall with defender); when you do, tap the copied creature, and it doesn't untap while you control this");
+row('Wall of Stolen Identity', () => {
+  const H = mk({ me: ['Wall of Stolen Identity'], op: ['Shivan Dragon'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const sd = H.put('op:Shivan Dragon'); H.settle(); sd.tapped = false;
+  H.cast('me:Wall of Stolen Identity'); H.settle();
+  const w = g.bf.find(x => x.frontDef && x.frontDef.name === 'Wall of Stolen Identity');
+  check('it enters as a copy of the Shivan Dragon, a Wall with defender', !!w && w.def.name === 'Shivan Dragon' && g.hasKw(w, 'defender') && (w.def.subLc || []).includes('wall'), [w && w.def.name, w && [...g.chars(w).keywords], H.log(/./, 6)]);
+  check('when it does: the Shivan Dragon is tapped', sd.tapped === true, [sd.tapped, H.log(/tapped|untap/, 4)]);
+  H.turn('op', { attack: [] });
+  check("op's untap step: the Shivan Dragon stays tapped", sd.tapped === true, [sd.tapped]);
+  g.move(w, 'graveyard'); H.settle();
+  H.turn('op2'); H.turn('me', { attack: [] }); H.turn('op', { attack: [] });
+  check('the copy gone: the Shivan Dragon untaps in its next untap step', sd.tapped === false, [sd.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

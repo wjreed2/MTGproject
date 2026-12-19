@@ -5230,6 +5230,13 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'by') { if (rd.by === 'add_mana' && ctx.announcing && playerWho(e)) { const p = chosenPlayer(g, e, ctx); if (p) { ctx.tpPick = ctx.tpPick || new Map(); ctx.tpPick.set(e, p); ctx.drainPl = e; } } else if (rd.by === 'add_mana' && !ctx.announcing) ctx.drainPl = e; return false; }   // T326 (Drain Power): its player is chosen as it goes on the stack, for the add_mana after it
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'tap: ' + rd.unread); }
+    if (rd.form === 'copied') {   // e2 (Wall of Stolen Identity; read/tap.js): the creature this copied (evt.copied)
+      if (ctx.announcing) return false;
+      const o = ctx.evt && ctx.evt.copied;
+      if (!o || o.zone !== 'battlefield') return false;
+      if (!o.tapped) { o.tapped = true; (o.home || g).dirty(); g.note(`    ${o.def.name} is tapped`); }
+      ctx.last = [o]; return true;
+    }
     if (rd.form === 'opp_choice') {   // T326 (Fell Beast's Shriek): each opponent chooses a creature they control (the AI: its weakest), each tapped
       if (ctx.announcing) return false;
       const picks = [];
@@ -11822,6 +11829,8 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   const sj = RS.of(e, { text: ctx.abilityText }).subject;
   const isC = o => anyPermanent || (o.home || g).isCreature(o);
   if (!f || (f.or_self && !f.types && !f.sub && !f.text)) return ctx.src && ctx.src.zone === 'battlefield' && isC(ctx.src) ? [ctx.src] : [];
+  // e2 (Wall of Stolen Identity): "the copied creature": the one the copier copied (Game#_entered's evt.copied)
+  if (/^the copied creature$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.copied) return ctx.evt.copied.zone === 'battlefield' ? [ctx.evt.copied] : [];
   // "it" / "that creature": the permanent the ability is about.
   if (sj.anaphor) {
     // T211: "Those creatures don't untap …" after "Tap all creatures target player controls" (Sleep): every one the step before

@@ -61,6 +61,9 @@ function classify(e, rd, w0, at, a, def) {
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // e2 (Wall of Stolen Identity): "tap the copied creature and it doesn't untap … for as long as you control this creature": the creature
+  // the copier copied (the trigger's evt.copied, Game#_entered); the freeze is the restriction beside it
+  if (/^tap the copied creature\b/.test(w) && /\bas a copy of\b/.test(lc((def && def.text) || ''))) return set('copied');
   // T326 (Fell Beast's Shriek): "Each opponent chooses a creature they control. Tap and goad the chosen creatures.": each opponent's
   // choice made here, those tapped (effects.js tap 'opp_choice'; the goad beside it reads them as ctx.last)
   if (/^tap and goad the chosen creatures$/.test(w) && /\beach opponent chooses a creature they control\. tap and goad the chosen creatures\b/.test(at)) return set('opp_choice', { type: 'creature' });
