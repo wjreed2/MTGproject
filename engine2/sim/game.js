@@ -10250,7 +10250,7 @@ class Game {
       if (r && r.gyAct && !r.unread) this.queue.push({ src: o, rec, evt: { obj, controller: 'you', event: 'activates_ability' } });
     }
     this._actGy = null;
-    this.emit('activates_ability', { obj, kind: kind || null, mana: effs.length > 0 && effs.every(e => e.op === 'add_mana'), tap: !!(a && a.cost && a.cost.tap), xCost: !!(a && a.cost && /\{X\}/i.test(String(a.cost.mana || ''))), controller: 'you', paidAbil: paidAbil || [], spent: spent || 0 });   // (T326 spent: the mana paid to activate it, Dynaheir)
+    this.emit('activates_ability', { obj, kind: kind || null, mana: effs.length > 0 && effs.every(e => e.op === 'add_mana'), tap: !!(a && a.cost && a.cost.tap), xCost: !!(a && a.cost && /\{X\}/i.test(String(a.cost.mana || ''))), controller: 'you', paidAbil: paidAbil || [], spent: spent || 0, abilText: (a && a.text) || null });   // (T326 spent: the mana paid to activate it, Dynaheir)
   }
   /**
    * T342: a mana ability whose mana sets off a trigger as it is spent ("{1}{U}, {T}, Exile seven cards from your graveyard: Add

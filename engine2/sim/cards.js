@@ -1762,6 +1762,9 @@ function finishDef(def) {
     // T29: "Whenever you activate an ability, if it isn't a mana ability, …" / "Whenever an ability of equipped creature is
     // activated, …" filed as a static (Rings of Brighthearth, Illusionist's Bracers, Battlemage's Bracers): an activates_ability
     // trigger (read/trigger_activates_ability.js), not a static (a static never does it; it only recorded a gap when tried)
+    // e2 (Ertha Jo, Frontier Mentor): "Whenever you activate an ability that targets a creature or player, copy that ability." filed
+    // as a becomes_target trigger: an activates_ability trigger (read/trigger_activates_ability.js "that targets")
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'becomes_target' && /^whenever you activate an ability that targets (?:a |an )?[a-z ]+?,/i.test(String(a.text || '').trim())) a.trigger = null;
     if ((a.kind === 'static' || a.kind === 'triggered') && !a.trigger && /^whenever (?:(?:you|an opponent|a player) activates? an? |an ability of (?:equipped|enchanted) creature is activated\b)/i.test(String(a.text || '').trim())) {
       a.kind = 'triggered'; a.trigger = { event: 'activates_ability', controller_scope: 'you', condition: /^[^,]+, if it isn'?t a mana ability,/i.test(String(a.text || '').trim()) ? { text: "if it isn't a mana ability" } : null };
       if (/\bthis ability triggers only once each turn\.?$/i.test(String(a.text || '').trim())) a.trigger.once_each_turn = true;   // e2 (Elrond, Moon-Reader: filed as a trigger with none)

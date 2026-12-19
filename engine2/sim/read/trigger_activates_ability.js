@@ -68,6 +68,9 @@ function readHead(h) {
   if ((y = / without \{t\} in its activation cost$/.exec(s))) { rd.noTap = true; s = s.slice(0, y.index); }
   if ((y = /^(?:a|an) (exhaust|boast|ninjutsu|loyalty|eternalize or embalm) ability$/.exec(s))) { rd.kinds = y[1] === 'eternalize or embalm' ? ['eternalize', 'embalm'] : [y[1]]; return rd; }
   if ((y = / with \{x\} in its activation cost$/.exec(s))) { rd.xCost = true; s = s.slice(0, y.index); }   // (Magus Lucea Kane's delayed trigger: Game#actEvent evt.xCost)
+  // e2 (Ertha Jo, Frontier Mentor): "an ability that targets a creature or player": an ability whose targets are of those kinds
+  // (read from its words: the trigger is heard as the ability is activated, Game#actEvent evt.abilText)
+  if ((y = /^an ability that targets (?:a |an )?((?:creature|player|planeswalker|permanent)(?:(?:, | or )(?:a |an )?(?:creature|player|planeswalker|permanent))*)$/.exec(s))) { rd.tgtKinds = y[1].split(/, | or /).map(x => x.replace(/^an? /, '')); return rd; }
   if (/^an ability$/.test(s)) return rd;
   if ((y = /^a loyalty ability of (enchanted planeswalker|a ([a-z]+) planeswalker)$/.exec(s))) {
     rd.kinds = ['loyalty'];
@@ -116,6 +119,9 @@ function fits(G, rd, evt, src, F, event) {
   if (rd.noTap && evt.tap) return false;
   if (rd.xCost && !evt.xCost) return false;
   if (rd.minSpent && !((evt.spent || 0) >= rd.minSpent)) return false;
+  if (rd.tgtKinds) { const t = String(evt.abilText || '').toLowerCase().replace(/"[^"]*"/g, '').replace(/^[^:]*:/, '');
+    const K = { creature: /\b(?:any target|target (?:[a-z-]+ )*?creature|target (?:[a-z-]+ )*?(?:permanent|planeswalker) or creature)\b/, player: /\b(?:any target|target (?:[a-z-]+ )*?(?:player|opponent))\b/, planeswalker: /\b(?:any target|target (?:[a-z-]+ )*?planeswalker)\b/, permanent: /\btarget (?:[a-z-]+ )*?(?:permanent|creature|artifact|enchantment|land|planeswalker)\b/ };
+    if (!rd.tgtKinds.some(k => K[k] && K[k].test(t))) return false; }
   if (rd.paidBySrc && !(evt.paidAbil || []).some(p => p.obj === src && (!rd.spentText || p.text === rd.spentText))) return false;
   const s = rd.src, o = evt.obj;
   if (s) {

@@ -6449,6 +6449,20 @@ row('Grinning Ignus: no {R} for its input, no mana; it stays', () => {
   check('Divination not cast, Ignus on the battlefield', dv.zone === 'hand' && ig.zone === 'battlefield', [dv.zone, ig.zone, H.log(/./, 30), g.bf.map(o => o.def.name)]);
 });
 
+console.log("Ertha Jo, Frontier Mentor: whenever you activate an ability that targets a creature or player, copy that ability (new targets may be chosen)");
+row('Ertha Jo copies a Prodigal Pyromancer ping; not Mind Stone\'s draw', () => {
+  const H = mk({ me: ['Ertha Jo, Frontier Mentor', 'Prodigal Pyromancer', 'Mind Stone'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Ertha Jo, Frontier Mentor'); const p = H.put('me:Prodigal Pyromancer'); p.sick = false; H.put('me:Mind Stone'); H.put('op:Grizzly Bears');
+  const life = [H.G('op').you.life, H.G('op2').you.life];
+  H.activate('me:Prodigal Pyromancer', 0, {}); H.settle();
+  check('Ertha Jo triggered and copied the ability', H.log(/Ertha Jo, Frontier Mentor triggers \(activates_ability\)/, 10).length === 1 && H.log(/copy Prodigal Pyromancer's ability/, 10).length === 1, H.log(/Ertha|copy/, 10));
+  check('two pings dealt in all (the ability and its copy)', (life[0] - H.G('op').you.life) + (life[1] - H.G('op2').you.life) + (H.find('op:Grizzly Bears', ['graveyard']) ? 2 : 0) >= 2, [life, H.G('op').you.life, H.G('op2').you.life, H.log(/damage/, 6)]);
+  const n0 = H.log(/Ertha Jo, Frontier Mentor triggers \(activates_ability\)/, 40).length;
+  H.activate('me:Mind Stone', 0, { pool: ['C'] }); H.settle();
+  check('an ability with no target: no copy', H.log(/Ertha Jo, Frontier Mentor triggers \(activates_ability\)/, 40).length === n0, H.log(/Ertha|Mind Stone/, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
