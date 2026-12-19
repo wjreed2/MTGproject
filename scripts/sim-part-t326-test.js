@@ -22666,5 +22666,20 @@ row('Mairsil (person) declines: nothing exiled, no ability', () => {
   check('Shivan Dragon stays in hand', sd.zone === 'hand', sd.zone);
   check('no inherited ability', g.grantedAbilities(m).filter(r => r.from).length === 0, null);
 });
+// (Judgment of Alexander: "Prevent all damage that would be dealt to you this turn by sources your opponents control. Whenever damage
+// from a creature is prevented this way, each commander creature you control deals damage equal to its power to that creature."
+// (read/prevent_damage.js then cmd_strike; read/branch.js by_prevent; prevent.js: a reflexive trigger per creature's damage))
+console.log("Judgment of Alexander: op's attackers deal me nothing, and my commander Grizzly Bears deals 2 to each");
+row("Judgment of Alexander: Gray Ogre and Hill Giant deal me combat damage: no damage; Bears deals 2 to each (the Ogre dies)", () => {
+  const H = mk({ me: ['Judgment of Alexander'], op: ['Gray Ogre', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const gb = H.put('me:Grizzly Bears'); const go = H.put('op:Gray Ogre'), hg = H.put('op:Hill Giant'); go.sick = false; hg.sick = false; H.settle();
+  const l0 = g.you.life;
+  H.cast('me:Judgment of Alexander', { pool: ['W', 'W', 'C'], keepTurn: true }); H.settle();
+  const pm = o.opps.find(p => p.game === g); o.damageOpp(pm, 2, { damage: true, combat: true, src: go }); o.damageOpp(pm, 3, { damage: true, combat: true, src: hg }); H.settle();
+  check('no damage to me', g.you.life === l0, [l0, g.you.life, H.log(/prevent|Judgment|Bears|deals/i, 10)]);
+  check('Gray Ogre died to the Bears\' 2', go.zone === 'graveyard', [go.zone, go.damage]);
+  check('Hill Giant was dealt 2', hg.zone === 'graveyard' || (hg.damage | 0) === 2 || H.log(/Grizzly Bears deals 2 damage to Hill Giant/, 12).length === 1, [hg.zone, hg.damage]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1301,6 +1301,7 @@ const READ_TAIL = [
   [/^unless that creature'?s controller has (?:this creature|~|[a-z][a-z0-9' ,-]*?) deal that much damage to them$/, () => ({ k: 'unless_ctl_much' })],
   [/^each player who discarded a card this way$/, () => ({ k: 'disc_each' })],
   [/^if damage is prevented this way$/, () => ({ k: 'by_prevent' })],
+  [/^whenever damage from a creature is prevented this way$/, () => ({ k: 'by_prevent' })],   // T326 (Judgment of Alexander: the prevention's rider, prevent.js cmd_strike)
   [/^when it deals excess damage this way$/, () => ({ k: 'excess_reflex' })],   // T326 (Unleash the Inferno): a reflexive trigger on the damage before it (effects.js REFLEX_IF, ctx.excessDealt)
   [/^if it has the same name as a permanent$/, () => ({ k: 'same_name_perm' })],   // T326 (Retraced Image: the card the reveal before it showed)
   // T326 (Oath of Lieges, Oath of Druids): "that player chooses target player who controls more lands than they do and is their

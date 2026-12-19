@@ -220,6 +220,9 @@ function readThen(r) {
   // T326 (Acolyte's Reward): "If damage is prevented this way, ~ deals that much damage to any target": the spell's second
   // target, chosen as it is cast (effects.js prevent_damage sh.aimTo; prevent.js rider)
   if (/^if damage is prevented this way, ~ deals that much damage to any target$/.test(r)) return { k: 'damage_aim' };
+  // T326 (Judgment of Alexander): "Whenever damage from a creature is prevented this way, each commander creature you control deals damage
+  // equal to its power to that creature": a reflexive trigger (603.12) each time, for a creature source only (prevent.js rider)
+  if (/^whenever damage from a creature is prevented this way, each commander creature you control deals damage equal to its power to that creature$/.test(r)) return { k: 'cmd_strike', reflex: true };
   return undefined;
 }
 const AMT = /^(?:that damage|(\w+) of that damage|all but (\w+) of that damage|half that damage, rounded (up|down))$/;
@@ -380,7 +383,7 @@ function sentencesOf(at, def) {
   return body.split(/(?<=\.)\s+|\s*•\s*|\n/).map(x => x.trim()).filter(Boolean).map(x => x
     .replace(/^[^:"]*?:\s+/, m => (/[{}]|^[+−-]?\d|\b(?:sacrifice|discard|pay|tap|untap|exile|remove|return|put|reveal)\b/.test(m) ? '' : m))
     .replace(/^[a-z' ]+ — /, '').replace(/^[ivx]+(?:, [ivx]+)+ — /, '')   // T221: a Saga's chapters "I, II — " (Summon: Alexander)
-    .replace(/^(?:when(?! damage is prevented this way\b)|whenever|at the beginning of|at end of)\b[^,]*, (?:if [^,]*, )?/, '')   // (T103: a reflexive "when damage is prevented this way" is the shield's own rider)
+    .replace(/^(?:when(?! damage is prevented this way\b)|whenever(?! damage from a creature is prevented this way\b)|at the beginning of|at end of)\b[^,]*, (?:if [^,]*, )?/, '')   // (T103: a reflexive "when damage is prevented this way" is the shield's own rider; T326 Judgment of Alexander: "whenever damage from a creature is prevented this way" too)
     .trim()).filter(Boolean);
 }
 

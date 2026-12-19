@@ -58,6 +58,9 @@ function readWords(s, e, a, kind, def) {
   // e2 (Topography Tracker): "instead it explores, then it explores again": the explore replacement (read/explore.js TWICE;
   // effects.js explore doubles each explore)
   if (require('./explore').TWICE.test(String((a && a.text) || '').trim())) return { form: 'by', by: 'explore' };
+  // T326 (Judgment of Alexander): "each commander creature you control deals damage equal to its power to that creature" under "Whenever
+  // damage from a creature is prevented this way": the prevention's rider does it (read/prevent_damage.js cmd_strike, prevent.js)
+  if (/^each commander creature you control deals damage equal to its power to that creature\.?$/.test(lc(s).trim()) && e.condition && /^whenever damage from a creature is prevented this way\.?$/i.test(String(e.condition.text || '').trim())) return { form: 'by', by: 'prevent_damage' };
   // T326 (Izzet Staticaster: "{T}: This creature deals 1 damage to target creature and each other creature with the same name as that
   // creature."): the damage again to each other creature named as the target of the damage before it (effects.js same_name_dmg)
   if (sub.length === 1 && sub0.op === 'damage' && sub0.n && sub0.n.kind === 'fixed' && !sub0.target && /^and each other creature with the same name as that creature$/.test(s) && a && Array.isArray(a.effects)) {
