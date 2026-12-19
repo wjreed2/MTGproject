@@ -160,6 +160,13 @@ function readWords(s, e, a, kind, def) {
     const pv = bs[bs.length - 2];
     if (/^if you do\b/i.test(String(e.text || '').trim()) && pv && pv.op === 'exile' && pv.zone_from === 'graveyard' && pv.n && pv.n.kind === 'fixed') { try { Object.defineProperty(pv, 'rfeAllOrNone', { value: true, enumerable: false, configurable: true }); } catch (_) {} }
     if (bs.length && bs[bs.length - 1] === e && !top.includes(e)) { const r = { form: 'whole_again', ifDo: /^if you do\b/i.test(String(e.text || '').trim()) }; Object.defineProperty(r, 'prior', { value: top, enumerable: false }); return r; } }
+  // e2 (Calamity, Galloping Inferno): "<steps>. Repeat this process once.": the steps before it in the ability, once more (the data's
+  // sub is a copy of them, words dropped: those subs are this one's); effects.js 'prior_once'
+  if (/^repeat this process once$/.test(lc(e.text).replace(/\.$/, '').trim()) && a && Array.isArray(a.effects) && a.effects.includes(e)) {
+    const top = a.effects, prior = top.slice(0, top.indexOf(e));
+    if (prior.length && (!sub.length || (sub.length === prior.length && sub.every((x, i) => x && x.op === prior[i].op)))) {
+      for (const x of sub) try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, configurable: true, writable: true }); } catch (_) {}
+      const r = { form: 'prior_once' }; Object.defineProperty(r, 'prior', { value: prior, enumerable: false }); return r; } }
   // T190 (Lim-Dûl's Vault): "As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in
   // any order, then look at the top five cards of your library." after "Look at the top five cards of your library.": a loop the
   // controller stops (effects.js 'pay_look'); its steps are run here, the data's sub is not

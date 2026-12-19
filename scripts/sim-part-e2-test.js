@@ -5690,6 +5690,18 @@ row("Gorex, the Tombshell: three creature cards exiled from my graveyard cut {6}
   check('Gorex died: one of them (at random) in my hand', gx.zone === 'graveyard' && back.length === 1 && g.you.hand.length === hand0 + 1, [gx.zone, gy.map(o => o.zone), H.log(/Gorex|random|hand/i, 6)]);
   check('no gaps', !H.skips().length, H.skips());
 });
+console.log("Calamity, Galloping Inferno: attacks while saddled: a tapped and attacking token copy of a nonlegendary creature that saddled it, sacrificed at the next end step; repeat this process once");
+row("Calamity, Galloping Inferno: saddled by Hill Giant, attacks: two tapped and attacking Hill Giant tokens; both sacrificed at the end step", () => {
+  const H = mk({ me: ['Calamity, Galloping Inferno', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const cl = H.put('me:Calamity, Galloping Inferno'), hg = H.put('me:Hill Giant'); cl.sick = hg.sick = false;
+  let mid = null; const life0 = o.you.life;
+  H.turn('me', { main1: () => { g.saddle(cl, [hg]); }, attack: [['me:Calamity, Galloping Inferno', 'op']], main2: () => { mid = g.bf.filter(x => x.def.name === 'Hill Giant' && x.isToken).length; } });
+  check('two Hill Giant tokens made, attacking', mid === 2, [mid, H.log(/Calamity|token|repeat/i, 10)]);
+  check("they hit op (Calamity's 4 + 3 + 3)", life0 - o.you.life >= 10, life0 - o.you.life);
+  check('both tokens gone after the end step', !g.bf.some(x => x.def.name === 'Hill Giant' && x.isToken), g.bf.map(x => x.def.name + (x.isToken ? '*' : '')));
+  check('no gaps', !H.skips().length, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

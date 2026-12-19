@@ -367,6 +367,9 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (of === 'evt' && ((/\bexile (?:this|target|up to one target)? ?[^.]*card from (?:your|a) graveyard\b/.test(before) || /\bexiled? (?:it|that card|target [a-z ]*card|target nonland permanent card)\b/.test(before) || /\bexile target nonland permanent\b/.test(before)) || (prev && /^(exile|reanimate)$/.test(prev.op)))) of = 'last';
     // "When this creature enters / evolves …, create tokens that are copies of it": the trigger's own permanent
     if (of === 'evt' && /^(it|them)\b/.test(what) && /^(?:[^—]*— )?(?:when|whenever|at the beginning of [^,]*, if) this (?:creature|permanent|artifact|enchantment)\b/.test(aw) && !/\b(?:another|other)\b/.test(aw.split(',')[0])) of = 'self';
+    // e2 (Calamity, Galloping Inferno): "choose a nonlegendary creature that saddled it this turn and create … a copy of it": one of the
+    // creatures that saddled the source this turn (702.171b, obj.saddledBy), chosen now (effects.js copy of 'saddler')
+    if (/\bchoose an? (nonlegendary )?creature that saddled (?:it|~|this creature) this turn and create [^.]*\bcopy of it\b/.test(aw)) of = 'saddler';
     // "Choose target creature you control. Create a token that's a copy of that creature. Each opponent may create a token
     // that's a copy of that creature …" (Tempt with Reflections): the one effect with the target copies it; the others copy
     // the creature the first one copied ('chosen': ctx.copyOrig)
@@ -386,6 +389,7 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (!of) { const m = /^(?:an? )?(?:non-?([a-z]+) )?token you control$/.exec(what.trim()); if (m) { of = 'your_token'; notW = m[1] || null; } }
     if (!of) { rd.unread = 'copy of: ' + what.slice(0, 80); return rd; }
     rd.copy = { of, except: ex ? exceptOf(ex) : null };
+    if (of === 'saddler' && /\bchoose a nonlegendary creature that saddled\b/.test(aw)) rd.copy.saddlerNonLeg = true;   // (e2 Calamity)
     if (notW) rd.copy.not = notW;
     // (T326: "Choose target nontoken creature you control that doesn't have the same name as a token you control. Create a token
     // that's a copy of it" (The Apprentice's Folly): the target's own restriction, which the data's target filter leaves out)

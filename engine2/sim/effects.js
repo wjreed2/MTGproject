@@ -9433,6 +9433,12 @@ const OPS = {
       for (let i = 0; i < k && !g.over; i++) { g.note(`    repeat (${i + 1} of ${k})`); const c = Object.create(ctx); c.picked = new Map(); c.announced = new Set(); c.last = []; did = run(g, rd.prior, c) || did; }
       return did;
     }
+    if (rd.form === 'prior_once') {                                              // e2 (Calamity): the steps before it, once more
+      if (ctx.announcing) return false;
+      const c = Object.create(ctx); c.picked = new Map(); c.announced = new Set(); c.last = []; c.prevDid = false;
+      g.note('    repeat this process once');
+      return run(g, rd.prior, c) || true;
+    }
     if (rd.form === 'whole_again') {                                             // T309: Hoarder's Greed, Insatiable Frugivore
       // the whole ability again, once its branch reached this step (the branch's condition was met); "if you do" needs the step
       // before it in the branch done; at most MAX_REPEAT rounds (a cap is a gap)
@@ -13723,6 +13729,7 @@ function tokenCopies(g, e, rd, ctx) {
       : c.of === 'exiled_with' && ctx.exiledWay && ctx.exiledWay.length === 1 && ctx.exiledWay[0].zone === 'exile' ? ctx.exiledWay[0]   // T324: "copies of the exiled card" after a cost that exiled one (Osgir)
       : c.of === 'exiled_with' ? (() => { const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src || (ctx.src && ctx.src.imprinted === o) || (ctx.src && (ctx.src.exileUntil || []).some(x => x.o === o))); return ex.length > 1 ? (g.pilot.chooseCards(g, ex, 1, 'copy') || [])[0] || ex[0] : ex[0]; })()
       : c.of === 'sacrificed' ? ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || null
+      : c.of === 'saddler' ? (() => { const sr = ctx.src, cs = sr && sr.saddledKey === (sr.home || g).turnKeyOf() ? (sr.saddledBy || []).filter(o => o && o.zone === 'battlefield' && o !== sr && !(c.saddlerNonLeg && o.def.isLegendary)) : []; return cs.slice().sort((x, y) => ((y.def.mv || 0) - (x.def.mv || 0)))[0] || null; })()   // e2 (Calamity)
       : c.of === 'copy_of' ? ctx.copyOf || null
       : c.of === 'chosen' ? ctx.copyOrig || null
       : c.of === 'opp_choice' ? (() => {   // one creature each opponent controls, chosen now; one of them is copied (Benthic Anomaly)
