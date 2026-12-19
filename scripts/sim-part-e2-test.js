@@ -6656,6 +6656,21 @@ row('Scriv, the Obligator', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Saving Grace: when it enters, all damage that would be dealt this turn to you and permanents you control is dealt to enchanted creature instead; enchanted creature gets +0/+3");
+row('Saving Grace', () => {
+  const H = mk({ me: ['Saving Grace', 'Hill Giant', 'Gray Ogre'], op: ['Lightning Bolt', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre'); H.settle();
+  H.cast('me:Saving Grace', { aim: 'me:Hill Giant', pool: ['W', 'C'] }); H.settle();
+  const sg = g.bf.find(o => o.def.name === 'Saving Grace');
+  check('Saving Grace on the Hill Giant: a 3/6', !!sg && sg.attachedTo === hg && g.chars(hg).toughness === 6, [sg && sg.attachedTo && sg.attachedTo.def.name, g.chars(hg).toughness, H.log(/./, 5)]);
+  H.cast('op:Lightning Bolt', { aim: 'player:me', pool: ['R'], keepTurn: true }); H.settle();   // (an instant on my turn: the turn stays mine)
+  check('a Bolt at me is dealt to the Hill Giant instead: 40 life, 3 damage on it', g.you.life === 40 && hg.damage === 3, [g.you.life, hg.damage, H.log(/./, 5)]);
+  H.cast('op:Lightning Bolt', { aim: 'me:Gray Ogre', pool: ['R'], keepTurn: true }); H.settle();
+  check('a Bolt at the Gray Ogre goes to the Hill Giant too: the Ogre lives, the Giant (6 damage) dies', go.zone === 'battlefield' && (go.damage || 0) === 0 && hg.zone === 'graveyard', [go.zone, go.damage, hg.zone, hg.damage, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

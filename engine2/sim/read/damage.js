@@ -561,7 +561,10 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     // instead (if it's still on the battlefield)." (Gideon's Sacrifice): sh.chooseOwn, effects.js; prevent.js redirectTo: none once it is gone)
     const co = sh && sh.redirect === 'chosen' && !sh.once && !sh.pool && /^choose an? (creature or planeswalker|creature|planeswalker) you control\. all damage that would be dealt this turn to [^.]+ is dealt to the chosen permanent instead(?: \(if it'?s still on the battlefield\))?\.?$/.exec(lc(a.text || '').trim());
     if (co) { sh.chooseOwn = co[1].split(' or '); if (e.condition && /^if it'?s still on the battlefield$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }
-    if (sh && sh.redirect && (sh.once || sh.pool || (sh.from && sh.from.target) || co) && sh.dur === 'turn') {
+    // (e2 Saving Grace: "When this Aura enters, all damage that would be dealt this turn to you and permanents you control is dealt to
+    // enchanted creature instead.": the Aura's own shield, sent to what it enchants: prevent.js redirectTo 'host')
+    const ho = sh && sh.redirect === 'host' && !sh.once && !sh.pool && a.kind === 'triggered' && /^when this aura enters, all damage that would be dealt this turn to you and permanents you control is dealt to enchanted creature instead\.?$/.test(lc(a.text || '').trim());
+    if (sh && sh.redirect && (sh.once || sh.pool || (sh.from && sh.from.target) || co || ho) && sh.dur === 'turn') {
       const sib = [];
       (function walk(l) { for (const x of l || []) { if (!x) continue; if (x.op === 'prevent_damage') sib.push(x); walk(x.sub); walk(x.then); walk(x.else); } })(a.effects);
       const pv = sib.map(x => PD.read(x, a, def)).find(r => r && r.form === 'shield' && r.redirect === sh.redirect);
