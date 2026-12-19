@@ -140,6 +140,9 @@ function read(e, a, def) {
   // "Enchanted creature loses all abilities and is a …" (Witness Protection) filed here with no keyword: the change of what the
   // permanent is has it (read/change_type.js marks this effect `inShape`; layers.js applies it)
   if (!raw && e.inShape) { rd.form = 'read_elsewhere'; rd.where = 'layers.js'; return (e.rd = rd); }
+  // e2 (Moritte of the Frost): "enter as a copy of …, except …, if it's a creature, it enters with two additional +1/+1 counters on
+  // it and has changeling": the clone's exception (read/copy_permanent.js changelingIfCreature; Game#_entered)
+  if (raw === 'changeling' && a && /\benter as a copy of\b.*\bif it'?s a creature, it enters with (?:an?|two|three) additional [^ ]+ counters? on it and has changeling\.?$/i.test(String(a.text || '').trim())) { rd.form = 'read_elsewhere'; rd.where = 'Game#_entered'; return (e.rd = rd); }
   if (!raw) { rd.unread = 'no keyword: ' + (text || at || '(no words)'); return (e.rd = rd); }
   // T326 (Cairn Wanderer): "As long as a creature card with flying is in a graveyard, this creature has flying. The same is true for
   // fear, …, landwalk, …, protection, …": each keyword its own effect, its condition the graveyards' (Game#gyMirror: landwalk and

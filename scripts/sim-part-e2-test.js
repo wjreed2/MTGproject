@@ -5073,6 +5073,98 @@ row('Jeska, Thrice Reborn', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Vraska the Unseen: +1: until my next turn a creature that deals combat damage to her is destroyed; -7: Assassins make a damaged player lose");
+row('Vraska the Unseen', () => {
+  const H = mk({ me: ['Vraska the Unseen'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const v = H.put('me:Vraska the Unseen'); v.counters = { loyalty: 5 };
+  const hg = H.put('op:Hill Giant'); hg.sick = false;
+  H.turn('me', { main1: () => H.activate('me:Vraska the Unseen', 0, { loyalty: true, keepTurn: true }) });
+  check('+1 to 6', v.counters.loyalty === 6, v.counters);
+  H.turn('op', { attack: [['op:Hill Giant', 'me:Vraska the Unseen']] });
+  check('the Giant dealt 3 to Vraska and was destroyed', v.counters.loyalty === 3 && hg.zone === 'graveyard', [v.counters, hg.zone, H.log(/Vraska|Hill Giant|destroy/i, 8)]);
+  H.turn('me', {});
+  const og = H.put('op:Gray Ogre'); og.sick = false;
+  H.turn('op', { attack: [['op:Gray Ogre', 'me:Vraska the Unseen']] });
+  check('after my next turn the trigger is gone: the Ogre lives', v.zone === 'graveyard' || v.counters.loyalty === 1, [v.zone, v.counters]);
+  check('Ogre lives', og.zone === 'battlefield', og.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Vraska the Unseen: -7 Assassins', () => {
+  const H = mk({ me: ['Vraska the Unseen'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const v = H.put('me:Vraska the Unseen'); v.counters = { loyalty: 7 };
+  const r = H.activate('me:Vraska the Unseen', 2, { loyalty: true });
+  const as = g.you.battlefield.filter(x => x.def.name === 'Assassin');
+  check('-7: three Assassins', as.length === 3, [r, g.you.battlefield.map(x => x.def.name), H.log(/Vraska|Assassin/, 5)]);
+  if (as.length) { for (const a of as) a.sick = false; 
+    H.turn('me', { attack: [['me:Assassin', 'op']] });
+    check('an Assassin hit the opponent: they lose the game', !!(o.eliminated || o.dead || o.lost), [o.eliminated, o.dead, H.log(/Assassin|loses the game/i, 6)]); }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Tranquil Frillback: pay {G} up to three times as it enters, then choose up to that many modes");
+for (const k of [3, 1]) row('Tranquil Frillback: ' + (k === 3 ? 'three {G} paid, three modes' : 'one {G} paid, one mode'), () => {
+  const H = mk({ me: ['Tranquil Frillback'].concat(Array(7).fill('Forest')), op: ['Sol Ring', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  for (let i = 0; i < 7; i++) H.put('me:Forest');
+  const sr = H.put('op:Sol Ring'); const ogre = o.you.library.pop(); ogre.zone = 'graveyard'; o.you.graveyard.push(ogre);
+  let asked = null; g.pilot.choosePayTimes = (gg, src, cost, max) => { asked = max; return k; };
+  g.pilot.chooseModes = (gg, e, ctx) => [0, 1, 2].slice(0, ctx.amount | 0);
+  const life = g.you.life;
+  H.cast('me:Tranquil Frillback'); H.settle(); H.settle();
+  check('offered three payments (the cap)', asked === 3, [asked, H.log(/Frillback|pays/i, 6)]);
+  check('paid ' + k, H.log(new RegExp('pays \\{G\\} × ' + k)).length === 1, H.log(/pays/, 3));
+  check('Sol Ring destroyed', sr.zone !== 'battlefield', sr.zone);
+  check(k >= 2 ? 'their graveyard exiled' : 'their graveyard stays', k >= 2 ? ogre.zone === 'exile' : ogre.zone === 'graveyard', ogre.zone);
+  check(k >= 3 ? 'gained 4' : 'no life gained', g.you.life === life + (k >= 3 ? 4 : 0), [life, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Vrondiss, Rage of Ancients: a die roll lets it deal 1 to itself; enrage makes a 5/4 Dragon Spirit that is sacrificed when it deals damage");
+row('Vrondiss, Rage of Ancients', () => {
+  const H = mk({ me: ['Vrondiss, Rage of Ancients', 'Herald of Hadar'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const v = H.put('me:Vrondiss, Rage of Ancients'); H.put('me:Herald of Hadar'); H.settle(); g.rng = () => 0.5;
+  const ds = () => g.bf.filter(x => x.def.name === 'Dragon Spirit');
+  H.activate('me:Herald of Hadar', 0, { pool: ['B', 'C', 'C', 'C', 'C', 'C'] }); H.settle(); H.settle();
+  check('a die rolled: Vrondiss dealt 1 to itself, a Dragon Spirit made', (v.damage | 0) === 1 && ds().length === 1 && g.chars(ds()[0]).power === 5, [v.damage, ds().length, H.log(/rolled|Vrondiss|Dragon/, 8)]);
+  if (ds().length) { const d = ds()[0]; d.sick = false; const life = o.you.life;
+    H.turn('me', { attack: [['me:Dragon Spirit', 'op']] });
+    check('the Dragon Spirit hit for 5 and was sacrificed', o.you.life === life - 5 && d.zone !== 'battlefield', [life, o.you.life, d.zone, H.log(/Dragon Spirit/, 5)]); }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Ichormoon Gauntlet: my planeswalkers have [0]: Proliferate and [-12]: an extra turn; a noncreature spell adds a counter of a kind already on a permanent");
+row('Ichormoon Gauntlet', () => {
+  const H = mk({ me: ['Ichormoon Gauntlet', 'Vraska the Unseen', 'Healing Salve'], op: ['Vraska the Unseen'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Ichormoon Gauntlet'); const aj = H.put('me:Vraska the Unseen'); aj.counters = { loyalty: 4 }; H.settle();
+  const oaj = H.put('op:Vraska the Unseen');
+  const all = g.loyaltyAbilitiesOf(aj);
+  check('Vraska has her three and the two granted ones', all.length === aj.def.loyaltyAbilities.length + 2 && all.some(r => r.loyalty === 0 && r.granted) && all.some(r => r.loyalty === -12 && r.granted), all.map(r => r.loyalty));
+  check("the opponent's planeswalker gets none", H.G('op').loyaltyAbilitiesOf(oaj).length === oaj.def.loyaltyAbilities.length, H.G('op').loyaltyAbilitiesOf(oaj).length);
+  H.t.active = g; g.phase = 'main1';
+  g.activateLoyalty(aj, all.find(r => r.loyalty === 0)); H.settle();
+  check('[0]: Proliferate: Vraska 4 -> 5', aj.counters.loyalty === 5, [aj.counters, H.log(/proliferat|Vraska/i, 5)]);
+  aj.used = {}; aj.counters.loyalty = 12; const turns = (g.extraTurns || 0) + (H.t.extraTurns ? H.t.extraTurns.length : 0);
+  g.activateLoyalty(aj, g.loyaltyAbilitiesOf(aj).find(r => r.loyalty === -12)); H.settle();
+  check('[-12]: an extra turn', H.log(/extra turn/i).length >= 1, H.log(/extra turn|Vraska/i, 5));
+  const aj2 = oaj; aj2.counters = { loyalty: 3 }; g.pilot.chooseCounterTarget = (gg, ps) => ps.find(x => x === aj2) || ps[0];
+  H.cast('me:Healing Salve'); H.settle();
+  check('a noncreature spell: one more loyalty counter on the chosen planeswalker', aj2.counters.loyalty === 4, [aj2.counters, H.log(/Ichormoon|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Moritte of the Frost: enters as a copy of my permanent, legendary and snow; a creature copy gets two +1/+1 counters and changeling");
+for (const what of ['Hill Giant', 'Sol Ring']) row('Moritte of the Frost copies ' + what, () => {
+  const H = mk({ me: ['Moritte of the Frost', what], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const orig = H.put('me:' + what);
+  g.pilot.chooseCreatures = (gg, cands, n, why) => why === 'copy' ? cands.filter(x => x === orig) : cands.slice(0, n);
+  H.cast('me:Moritte of the Frost'); H.settle();
+  const m = g.bf.find(x => x !== orig && x.def.name === what);
+  check('entered as a copy of ' + what, !!m, [g.bf.map(x => x.def.name), H.log(/Moritte|copy/i, 5)]);
+  if (m) {
+    check('legendary and snow', m.def.isLegendary && m.def.supertypes.has('snow'), [...(m.def.supertypes || [])]);
+    if (what === 'Hill Giant') check('two +1/+1 counters (5/5) and changeling', (m.counters || {})['+1/+1'] === 2 && g.chars(m).power === 5 && !!m.def.changeling, [m.counters, g.chars(m).power, m.def.changeling]);
+    else check('no counters, no changeling', !(m.counters || {})['+1/+1'] && !m.def.changeling, [m.counters, m.def.changeling]);
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

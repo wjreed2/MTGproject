@@ -140,6 +140,8 @@ function readHead(head, n) {
     }
     return { unread: head, part: 'modal' };
   }
+  // e2 (Tranquil Frillback): "When you pay this cost one or more times, choose up to that many": the times paid (effects.js modeCount)
+  if (out.maxX && /(?:^|[.] )when you pay this cost one or more times, choose up to that many\s*[—–]?\s*$/i.test(String(head || "").trim())) { delete out.maxX; out.maxPaid = true; }
   if (out.maxX) return { unread: head, part: 'amounts (P35): choose up to X' };
   return out;
 }

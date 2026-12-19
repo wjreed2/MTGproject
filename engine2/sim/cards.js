@@ -1640,7 +1640,7 @@ function finishDef(def) {
       } }
     // T326 (Farideh, Devil's Chosen): "Dark One's Own Luck — Whenever you roll one or more dice, …" filed under the data's catch-all
     // event: the dice trigger it is (read/trigger_state_trigger.js dice some: once per roll, the ability word dropped)
-    if (a.kind === 'triggered' && (!a.trigger || a.trigger.event === 'gains_ability_word_bonus') && /^(?:[a-z' ,-]+ \u2014 )?whenever you roll one or more dice, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger || {}, { event: 'state_trigger', controller_scope: 'you', condition: null });   // (e2 Feywild Trickster: no trigger at all)
+    if (a.kind === 'triggered' && (!a.trigger || a.trigger.event === 'gains_ability_word_bonus' || (a.trigger.event === 'state_trigger' && a.trigger.condition && /^whenever you roll one or more dice,(?: you may)?$/i.test(String(a.trigger.condition.text || '').trim()))) && /^(?:[a-z' ,-]+ \u2014 )?whenever you roll one or more dice, /i.test(String(a.text || '').trim())) { a.trigger = Object.assign({}, a.trigger || {}, { event: 'state_trigger', controller_scope: 'you', condition: null }); for (const x of a.effects || []) if (x && x.condition && /^whenever you roll one or more dice,(?: you may)?$/i.test(String(x.condition.text || '').trim())) x.condition = null; }   // (e2 Feywild Trickster: no trigger at all; Vrondiss: the head filed as the effect's condition)
     // T326 (Night Shift of the Living Dead): "After you roll a die, you may pay 1 life. If you do, increase or decrease the result by
     // 1. Do this only once each turn." filed as a replacement whose branch has no effects: the roll's own adjustment (read/roll_die.js
     // 'adjust_life', def.diceLifeAdjust; effects.js rollDiceN)
@@ -2527,6 +2527,9 @@ function tokenAbilities(text, name) {
     effects: [{ op: 'restriction', restriction_kind: 'cant_untap', target: { who: 'any', object: { types: ['creature'], text: 'that creature (the creature blocked)' } }, duration: 'while_condition', text: "doesn't untap during its controller's next untap step" }] }));
   // T326: "When this token becomes the target of a spell, sacrifice it." (Jace, Cunning Castaway's Illusion): the trigger the card
   // data files for Labyrinth Guardian's same words
+  // e2 (Vrondiss, Rage of Ancients' Dragon Spirit): "When this token deals damage, sacrifice it."
+  take(/when this (?:token|creature) deals damage, sacrifice it\.?/i, m => ({ kind: 'triggered', trigger: { event: 'deals_damage', subject: { or_self: true }, controller_scope: 'you' },
+    effects: [{ op: 'sacrifice_forced', target: { who: 'controller', object: { or_self: true } } }], text: m[0] }));
   take(/when this (?:token|creature) becomes the target of a spell, sacrifice it\.?/i, m => ({ kind: 'triggered',
     trigger: { event: 'becomes_target', subject: { or_self: true }, controller_scope: 'any', condition: { text: 'of a spell' } },
     effects: [{ op: 'sacrifice_forced', target: { who: 'controller', object: { or_self: true } } }], text: m[0] }));
@@ -2570,6 +2573,9 @@ function tokenAbilities(text, name) {
     text: "At the beginning of your upkeep, sacrifice another creature. If you can't, this token deals " + m[1] + ' damage to you.' }));
   // T326: "Whenever this token deals damage to a planeswalker, destroy that planeswalker." (Vraska, Swarm's Eminence's Assassin):
   // the card data's own shape (Hooded Blightfang's: read/trigger_damage.js reads the recipient from the words)
+  // e2: "Whenever this creature deals combat damage to a player, that player loses the game." (Vraska the Unseen's Assassins)
+  take(/whenever this (?:token|creature) deals combat damage to a player, that player loses the game\.?/i, m => ({ kind: 'triggered', trigger: { event: 'deal_combat_damage', subject: { or_self: true }, controller_scope: 'you' },
+    effects: [{ op: 'lose_game', target: { who: 'any', object: { text: 'that player' } }, text: 'that player loses the game' }], text: m[0].trim() }));
   take(/whenever this (?:token|creature) deals damage to a planeswalker, destroy that planeswalker\.?/i, m => ({ kind: 'triggered', trigger: { event: 'deals_damage', subject: { or_self: true }, controller_scope: 'you' },
     effects: [{ op: 'destroy', target: { who: 'any', object: { types: ['planeswalker'] }, n_targets: 1 }, text: 'destroy that planeswalker' }], text: 'Whenever this token deals damage to a planeswalker, destroy that planeswalker.' }));
   // T87: "When this token leaves the battlefield, it deals N damage to any target." (Weapons Manufacturing's Munitions)

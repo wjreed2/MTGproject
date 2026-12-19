@@ -254,6 +254,7 @@ function modeCount(g, e, ctx) {
   if (rd.diffPlayer) { const ps = diffPlayers(g, e, ctx).length; max = Math.min(max, ps); if (min > max) min = max; }
   if (rd.may) min = 0;   // "you may choose two": none, or the count (pickModes fills one alone up to it)
   // T326 day B: "Choose X." (read/modal.js xExact): exactly X, X as the spell was cast (107.3m); a mode once each without repeat
+  if (rd.maxPaid) max = Math.min(n, Math.max(0, (ctx && ctx.amount) | 0));   // e2 (Tranquil Frillback): up to the times paid
   if (rd.xExact) { const x = Math.max(0, (ctx && (ctx.x ?? (ctx.src && ctx.src.xPaid))) || 0); min = max = rd.repeat ? x : Math.min(n, x); }
   return { min: Math.min(min, max), max, free };
 }
@@ -859,6 +860,7 @@ function announce(g, list, ctx) {
           if (rd.form === 'by' && rd.first) { ctx.announced.add(e); walk([].concat(e.modes.options[0]), depth + 1); continue; }
           // T198: "target opponent faces a villainous choice" (Great Intelligence's Plan): that opponent is the spell's target, chosen
           // now (601.2c); the options are chosen by them as it resolves, "they" in them being that player
+          if (rd.maxPaid && !(ctx.amount > 0)) continue;   // e2 (Tranquil Frillback): chosen by the reflexive step, once the times paid are known
           if (rd.form === 'kw_counter_on_it') { ctx.announced.add(e); continue; }   // e2 (Elspeth Resplendent): no modes, no target of its own (the kind is chosen as it resolves)
           if (rd.form === 'damnation') { chosenPlayer(g, e, ctx); ctx.announced.add(e); continue; }   // T326 (Choice of Damnations): the target opponent, now; the rest as it resolves
           if (rd.form === 'villain' && rd.faces === 'target') { const pk = chosenPlayer(g, e, ctx); for (const o of e.modes.options) for (const x of [].concat(o)) if (x && x.target && /^target_(?:opponent|player)$/.test(x.target.who || '')) { (ctx.tpPick = ctx.tpPick || new Map()).set(x, pk); ctx.announced.add(x); } ctx.announced.add(e); continue; }
@@ -17050,6 +17052,19 @@ function runList0(g, list, ctx) {
       g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you pay this cost one or more times`, { effects: e.sub, carry: Object.assign(carryOf(ctx), { amount: k, reflexRun: true }), evt: ctx.evt });
       ctx.prevDid = true; any = true; continue;
     }
+    // e2 (Tranquil Frillback): "you may pay {G} up to three times. When you pay this cost one or more times, choose up to that
+    // many —": the data's branch on the payment holds the reflexive step; paid as it resolves (at most the cap), then that step
+    // (603.12) with "that many" = the times paid (read/modal.js maxPaid)
+    { const um = e.op === 'branch' && e.sub && e.sub.length && e.condition && !ctx.announcing && /^you may pay ((?:\{[^}]+\})+) up to (two|three|four|five) times$/i.exec(String(e.condition.text || '').trim());
+      if (um && e.sub.every(x => /^when you pay this cost one or more times,/i.test(String(x.text || '')))) {
+        const cap = { two: 2, three: 3, four: 4, five: 5 }[um[2].toLowerCase()];
+        let max = 0; while (max < cap && g.planPay(parseCost(um[1].repeat(max + 1)))) max++;
+        const k = max && g.pilot.choosePayTimes ? Math.max(0, Math.min(max, g.pilot.choosePayTimes(g, ctx.src, um[1], max) | 0)) : 0;
+        if (!k) { ctx.prevDid = false; continue; }
+        { const c = parseCost(um[1].repeat(k)), pl = g.planPay(c); g.pay(g.livePlan ? g.livePlan(c, pl) : pl); g.note(`    pays ${um[1]} × ${k}`); }
+        g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you pay this cost one or more times`, { effects: e.sub, carry: Object.assign(carryOf(ctx), { amount: k, reflexRun: true }), evt: ctx.evt });
+        ctx.prevDid = true; any = true; continue;
+      } }
     if (e.op !== 'branch' && e.condition && PAID_TIMES.test(String(e.condition.text || '').trim()) && !ctx.announcing && list.indexOf(e) >= 0) {
       const pm = /\byou may pay ((?:\{[^}]+\})+) any number of times\b/i.exec(String(ctx.abilityText || '') + ' ' + String(e.text || ''));
       if (!pm) { skip(g, ctx, 'condition: ' + e.condition.text); ctx.prevDid = false; break; }

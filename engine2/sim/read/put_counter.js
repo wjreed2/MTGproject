@@ -420,7 +420,7 @@ function read(e, a, def, where, ptext, prev) {
   if (/^one of each of those kinds\b/.test(formula) || /\bone of each of those kinds of counters\b/.test(t)) { rd.form = 'same_counters'; rd.from = 'evt_kinds'; rd.onto = 'targets'; return rd; }   // Aragorn
   // ── "another counter of that kind" (a kind already on it) ──
   { const w = t + ' ' + aw;
-    if (/\bchoose a counter on target (?:permanent or player|permanent or suspended card|[a-z]+(?: you control)?)\b/.test(w) && /\b(?:another counter of that kind|another of those counters)\b/.test(w)) {
+    if (/\bchoose a counter on target (?:permanent or player|permanent or suspended card|[a-z]+(?: you control)?)\b/.test(w) && /\b(?:another counter of that kind|an additional counter of that kind|another of those counters)\b/.test(w)) {
       rd.form = 'another_kind'; rd.scope = 'one'; rd.players = /\bor player\b/.test(w); rd.orRemove = /\bremove that counter\b/.test(w); return rd; }
     if (/\bfor each kind of counter on target (?:permanent or player|permanent)\b/.test(w) && /\banother counter of that kind\b/.test(w)) {
       rd.form = 'another_kind'; rd.scope = 'each'; rd.players = /\bor player\b/.test(w); rd.orRemove = /\bor remove one from it\b/.test(w); return rd; }
