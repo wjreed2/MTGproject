@@ -6714,6 +6714,21 @@ row('Coveted Falcon', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Arna Kennerüd, Skycaptain: whenever a modified creature you control attacks, double each kind of counter on it, then a token copy of each nontoken permanent attached to it, attached to it");
+row('Arna Kennerüd, Skycaptain', () => {
+  const H = mk({ me: ['Arna Kennerüd, Skycaptain', 'Hill Giant', 'Rancor', 'Bonesplitter', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Arna Kennerüd, Skycaptain'); const hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre'); H.settle(); hg.sick = false; go.sick = false;
+  const rc = H.put('me:Rancor'); rc.attachedTo = hg; const bs = H.put('me:Bonesplitter'); bs.attachedTo = hg; g.addCounter(hg, '+1/+1', 1); g.dirty(); H.settle();
+  check('the Hill Giant: 3/3 + Rancor + Bonesplitter + a +1/+1 counter = 8/4', g.chars(hg).power === 8, [g.chars(hg).power]);
+  o.pilot.chooseBlocks = () => new Map();
+  H.turn('me', { attack: [['me:Hill Giant', 'op'], ['me:Gray Ogre', 'op']] });
+  const toks = g.bf.filter(x => x.isToken && x.attachedTo === hg).map(x => x.def.name).sort();
+  check('it attacks: two +1/+1 counters, and token copies of Rancor and Bonesplitter attached to it', (hg.counters || {})['+1/+1'] === 2 && JSON.stringify(toks) === JSON.stringify(['Bonesplitter', 'Rancor']), [hg.counters, toks, H.log(/Arna|attached|copy|double/i, 8)]);
+  check('13 damage from the Hill Giant (3 + 2 counters + 2x2 Rancor + 2x2 Bonesplitter), 2 from the unmodified Gray Ogre (no copies for it)', o.you.life === 40 - 13 - 2 && !g.bf.some(x => x.isToken && x.attachedTo === go), [o.you.life, H.log(/damage|Arna/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

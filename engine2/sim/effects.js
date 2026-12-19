@@ -10014,6 +10014,22 @@ const OPS = {
     // "For each token you control, create a token that's a copy of that permanent" (Second Harvest): the tokens you control
     // as it resolves, each copied once (the new tokens are not copied again); every kind of token, not only creatures.
     if (rd.form === 'copy_each') return run(g, e.sub, ctx);              // read/copy_permanent.js form 'each' makes every copy (P25b)
+    // e2 (Arna Kennerüd, read/repeat_for_each.js 'copy_attached'): a copy of each nontoken permanent attached to the trigger's
+    // creature, each attached to that creature as it enters (the attachments fixed before any copy is made)
+    if (rd.form === 'copy_attached') {
+      if (ctx.announcing) return false;
+      const host = ctx.evt && ctx.evt.obj;
+      if (!host || host.zone !== 'battlefield') return false;
+      const atts = (g.table ? g.table.games.filter(x => !x.eliminated) : [g]).flatMap(h => h.bf).filter(o => o.attachedTo === host && !o.isToken && !o.phasedOut);
+      if (!atts.length) return false;
+      ctx.parentText = e.text;
+      let did = false; const made = [];
+      try { for (const o of atts) { const before = new Set(g.bf); ctx.copyOf = o; did = run(g, e.sub, ctx) || did;
+        for (const n of g.bf.filter(x => !before.has(x) && x.isToken)) { made.push(n); if ((n.def.isAura || n.def.isEquipment) && host.zone === 'battlefield') { n.attachedTo = host; g.note(`    ${n.def.name} is attached to ${host.def.name}`); } } } } finally { ctx.copyOf = null; }
+      if (host.home && host.home !== g) host.home.dirty(); g.dirty();
+      ctx.last = made;
+      return did;
+    }
     if (rd.form === 'copy_tokens') {
       if (ctx.announcing) return false;
       const toks = g.bf.filter(o => o.isToken && !o.phasedOut && (!rd.type || (rd.type === 'creature' ? g.isCreature(o) : o.def.types.has(rd.type))) && (!rd.filter || F.matches(g, e.n.of, o, ctx.src)));

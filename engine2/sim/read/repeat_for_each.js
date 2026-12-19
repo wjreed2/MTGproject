@@ -316,6 +316,9 @@ function readWords(s, e, a, kind, def) {
     return { form: 'as_is' }; }
   if (e.n && e.n.kind === 'count' && e.n.of && sub.length === 1 && sub0.op === 'damage' && sub0.n && /^(?:equal to )?its power$/i.test(sub0.n.formula || '') && /\beach\b[^.]*\bdeals? damage equal to its power\b/.test(s)) return { form: 'power_sum', plain: /^its power$/i.test(sub0.n.formula || '') };
   if (sub.length === 1 && (sub0.op === 'create_token' || sub0.op === 'copy_permanent') && (m = /^for each (creature |artifact )?token you control, create a token that'?s a copy of that (?:permanent|creature|artifact)$/.exec(s))) return { form: 'copy_tokens', type: m[1] ? m[1].trim() : null };
+  // e2 (Arna Kennerüd, Skycaptain): "Then for each nontoken permanent attached to it, create a token that's a copy of that permanent
+  // attached to that creature": the trigger's creature (evt.obj); each copy enters attached to it (303.4f: no target)
+  if (sub.length === 1 && sub0.op === 'create_token' && /^(?:then )?for each nontoken permanent attached to it, create a token that'?s a copy of that permanent attached to that creature$/.test(s)) return { form: 'copy_attached' };
   // "For each artifact you control, create a token that's a copy of it" (Saheeli, the Gifted) / "For each creature token on the
   // battlefield, its controller creates a token that's a copy of that creature" (Parallel Evolution): the copy part does the
   // whole "for each" (read/copy_permanent.js form 'each', P25b): the sub runs once
