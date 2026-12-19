@@ -1225,6 +1225,8 @@ const READ_TAIL = [
   [/^if you cast them$/, () => ({ k: 'was_cast', who: 'self', neg: false })],   // T228: a plural-named creature's own enters trigger (Ran and Shaw)
   // T228: "if an Assassin crewed it this turn" (Adrestia): a creature of that subtype among those that crewed it this turn (Game#crew crewersTurn)
   [/^if an? ([a-z]+) crewed it this turn$/, m => ({ k: 'crewed_by', sub: m[1] === 'creature' ? null : m[1] })],
+  // e2 (Mighty Servant of Leuk-o): "if it was crewed by exactly two creatures": the crew that just made it crewed (evt.crewers of becomes_crewed)
+  [/^if it was crewed by exactly (one|two|three|four|five) creatures?$/, m => ({ k: 'crewed_n', n: { one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]] })],
   [/^if (it|he|she|they) (was|wasn'?t) cast$/, m => ({ k: 'was_cast', who: m[1] === 'it' ? 'it' : 'self', neg: m[2] !== 'was' })],
   // "if your team controls another Warrior" (Bull-Rush Bruiser): no teams at a Commander table, so your team is you (810 is
   // Two-Headed Giant only); "if this card is in your graveyard with a creature card directly above it" (Death Spark)

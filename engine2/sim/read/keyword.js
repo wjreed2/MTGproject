@@ -2475,11 +2475,12 @@ SPECIAL.rebound = (def, lines) => { const r = plain('rebound')(def, lines); retu
  * 'becomes_crewed' (Game#crew emits it as the crew ability resolves); the card data files it on other events.
  * "Whenever a creature crews a Vehicle" and the like are not this head (read/trigger_tap.js's tail).
  */
-const BECOMES_CREWED = /^(?:[a-z' ,-]+ — )?whenever this vehicle becomes crewed,/i;
+const BECOMES_CREWED = /^(?:[a-z' ,-]+ — )?whenever this vehicle becomes crewed(?: for the first time each turn)?,/i;   // (e2 Mighty Servant of Leuk-o: the first time; the data's once_each_turn and condition are kept)
 function crewedTriggers(def) {
   for (const r of def.triggers || []) {
     if (!BECOMES_CREWED.test(String(r.a.text || '').trim())) continue;
-    r.a = Object.assign({}, r.a, { trigger: { event: 'becomes_crewed', controller_scope: 'you', subject: { or_self: true } } });
+    const first = /becomes crewed for the first time each turn,/i.test(String(r.a.text || '')), t0 = r.a.trigger || {};
+    r.a = Object.assign({}, r.a, { trigger: Object.assign({ event: 'becomes_crewed', controller_scope: 'you', subject: { or_self: true } }, first ? { once_each_turn: true, condition: t0.condition || null } : {}) });
   }
 }
 module.exports.crewedTriggers = crewedTriggers;

@@ -5973,6 +5973,19 @@ row('Plague of Vermin: each player pays, each makes that many Rats', () => { con
   check('Plague of Vermin: op pays 3 and makes 3 Rats; op2 pays none', go.you.life === 12 && rats(go) === 3 && g2.you.life === 10 && rats(g2) === 0, [go.you.life, rats(go), g2.you.life, rats(g2)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 25: Mighty Servant of Leuk-o (first crew each turn, by exactly two creatures: it gains a draw-two combat damage trigger)
+row('Mighty Servant of Leuk-o: crewed by two, the grant; by one, none', () => { const H = mk({ me: ['Mighty Servant of Leuk-o', 'Hill Giant', 'Gray Ogre', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.t.active = g;
+  const m = H.put('me:Mighty Servant of Leuk-o'), a = H.put('me:Hill Giant'), b = H.put('me:Gray Ogre'), w = H.put('me:Craw Wurm'); a.sick = b.sick = w.sick = false;
+  g.crew(m, [w]); H.settle();
+  check('Mighty Servant: crewed by one creature, no grant', !H.log(/./, 12).some(l => /gains|Whenever this creature deals/i.test(l)), H.log(/./, 8));
+  const H2 = mk({ me: ['Mighty Servant of Leuk-o', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me'); H2.t.active = g2;
+  const m2 = H2.put('me:Mighty Servant of Leuk-o'), a2 = H2.put('me:Hill Giant'), b2 = H2.put('me:Gray Ogre'); a2.sick = b2.sick = false;
+  g2.crew(m2, [a2, b2]); H2.settle();
+  check('Mighty Servant: crewed by two, it gains the trigger', H2.log(/gains|Whenever this creature deals combat damage/i, 6).some(l => /gains|Whenever this creature deals/i.test(l)), H2.log(/./, 8));
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

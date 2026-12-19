@@ -87,7 +87,8 @@ function read(rec) {
   const key = String(rec.a.text || '') + '\u0001' + ((tr.condition && tr.condition.text) || '');
   if (tr.rdAct && tr.rdAct.key === key) return tr.rdAct;
   const h = headOf(rec.a.text);
-  const rd = readHead(h);
+  // e2 (Mighty Servant of Leuk-o): "whenever this Vehicle becomes crewed …" filed here: read/keyword.js crewedTriggers files the record that runs on becomes_crewed (Game#crew)
+  const rd = require('./keyword').BECOMES_CREWED.test(String(rec.a.text || '').trim()) ? { hear: 'becomes_crewed', refiled: true } : readHead(h);
   const c = lc(tr.condition && tr.condition.text).trim().replace(/[.,]$/, '').replace(/^(?:whenever|when) /, '');
   if (!rd.unread && c) {
     if (c === "if it isn't a mana ability") { rd.noMana = true; rd.condRead = true; }
