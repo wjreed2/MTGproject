@@ -177,6 +177,13 @@ function structured(a, e, f, def) {
     if (ev === 'becomes_target') { tgt = require('./trigger_becomes_target').readHead(quoted(e.text || a.text), def); if (tgt.unread || !tgt.self || tgt.onlyIt) return null;
       // e2 (Kira, Great Glass-Spinner): "… for the first time each turn, …": the head's (Game#_emit TBT.firstFits); the data's copy of it on the effect is not a condition of its own
       if (tgt.first) for (const x of sub) if (x.condition && /^for the first time each turn\.?$/i.test(String(x.condition.text || '').trim())) x.condition = null; }
+    // T326 (Glowcap Lantern: 'Equipped creature has "Whenever this creature attacks, it explores."'): the data spells the explore's
+    // reminder out as effects; the granted trigger is the explore itself (read/explore.js, the holder explores)
+    if (ev && /^whenever this creature [a-z ]+, it explores\.?$/.test(qt) && !sub.some(x => x && x.op === 'explore')) {
+      const x = { op: 'explore', who: 'self', times: { kind: 'fixed', value: 1 }, text: 'it explores' };
+      Object.defineProperty(x, 'rd', { value: { who: 'self', times: 1 }, enumerable: false, writable: true, configurable: true });
+      sub.splice(0, sub.length, x);
+    }
     if (ev) return { kind: 'grant_trigger', filter, attached, event: ev, condition: cond, watch, tgt, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: Object.assign({ event: ev, subject: { or_self: true }, controller_scope: 'you' }, once ? { once_each_turn: true } : {}, yourTurn ? { your_turn: true } : {}), effects: sub, text: quoted(e.text || a.text) } } };
     // "Whenever you cast a noncreature spell / a spell from exile / a spell that shares a creature type with this creature, …"
     // (Black Mage's Rod, Passionate Archaeologist, Folk Hero): the player's cast, heard by every permanent that has it; the head
@@ -390,6 +397,9 @@ function staticOf(a, e, def) {
   // player's protection, read by Game#playerProtFrom (no damage from what an opponent controls, no target, no enchanting)
   { const pm = !Object.keys(f).length && e.target && e.target.who === 'you' && lc(e.keyword) === 'protection' && /^you have protection from (each of your opponents)\.?$/.exec(lc(e.text || a.text).trim());
     if (pm) return { kind: 'player_prot', prot: pm[1] }; }
+  // T326 (Glowcap Lantern): 'Equipped creature has "You may look at the top card of your library any time"': information only (the
+  // card stays hidden from the other players; no choice of the game's changes), nothing for Game#rules to play
+  if (/^you may look at the top card of your library any time\.?$/.test(lc(e.text || '').trim()) && (f.text ? /^(?:equipped|enchanted) creature$/.test(lc(f.text).trim()) : true)) return { kind: 'grant_info' };
   // T24: 'equipped creature has "Prevent all damage that would be dealt to this creature."' (Caduceus): a standing shield on the
   // host, read by read/prevent_damage.js grantedShield (def.rdPrev, prevent.js)
   if (require('./prevent_damage').grantedShield(e)) return { kind: 'grant_prevent', attached: true };   // (played by prevent.js standing, not Game#rules)

@@ -23043,5 +23043,24 @@ row("Twists and Turns: a seventh land entering transforms it into Mycoid Maze", 
   check('transformed into Mycoid Maze', /Mycoid Maze/.test(tt.def.name), [tt.def.name, H.log(/Twists|Mycoid|transform/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Glowcap Lantern: 'Equipped creature has "You may look at the top card of your library any time" and "Whenever this creature attacks,
+// it explores."' (read/grant_ability.js grant_info: information only; the granted trigger is the explore, read/explore.js))
+console.log("Glowcap Lantern: the equipped Centaur Courser explores as it attacks (a nonland on top: a +1/+1 counter)");
+row("Glowcap Lantern: equipped Centaur Courser attacks -> it explores; a land on top goes to hand, a nonland gives it a +1/+1 counter", () => {
+  const H = mk({ me: ['Glowcap Lantern', 'Centaur Courser', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const gl = H.put('me:Glowcap Lantern'); const cc = H.put('me:Centaur Courser');
+  gl.attachedTo = cc; g.dirty(); H.settle();
+  let topName = null;
+  H.turn('me', { main1: () => { topName = g.you.library[0] && g.you.library[0].def.name; }, attack: [['me:Centaur Courser', 'op']] });
+  check('Centaur Courser explored', H.log(/Centaur Courser explores/).length === 1, [topName, H.log(/explore|Glowcap/i, 8)]);
+  check('a nonland revealed: one +1/+1 counter', topName === 'Forest' || (cc.counters || {})['+1/+1'] === 1, [topName, cc.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Glowcap Lantern unattached: Centaur Courser attacks without exploring", () => {
+  const H = mk({ me: ['Glowcap Lantern', 'Centaur Courser'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Glowcap Lantern'); H.put('me:Centaur Courser'); H.settle();
+  H.turn('me', { attack: [['me:Centaur Courser', 'op']] });
+  check('no explore', H.log(/explores/).length === 0, H.log(/explore/i, 5));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
