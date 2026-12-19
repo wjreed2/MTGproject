@@ -126,9 +126,9 @@ console.log('"Whenever this Vehicle becomes crewed" triggers as the crew ability
   const ran = () => [...((g.skips && g.skips.get('Mobilizer Mech')) || [])].some(x => /becomes crewed/.test(x));
   const before = ran();
   g.crew(m, [h]);
-  // its effect ("up to one other target Vehicle you control becomes an artifact creature") is read/change_type.js's tail
-  // (P23, parked): the trigger resolving is what this part asserts
-  check('Mobilizer Mech crewed: its "becomes crewed" trigger resolves (once, as the crew ability resolves)', !before && ran() && g.isCreature(m) && !g.isCreature(cop), [before, ran(), g.isCreature(m)]);
+  // (e2: its effect, "up to one other target Vehicle you control becomes an artifact creature", is read now: read/change_type.js
+  // veh_target; the trigger resolving makes the Copter a creature this turn, with no gap)
+  check('Mobilizer Mech crewed: its "becomes crewed" trigger resolves (once, as the crew ability resolves)', !before && !ran() && g.isCreature(m) && g.isCreature(cop), [before, ran(), g.isCreature(m), g.isCreature(cop)]);
 }
 {
   const d = defOf('Ghost Ark');
