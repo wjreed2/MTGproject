@@ -23246,5 +23246,17 @@ row('a land on top, AI: put onto the battlefield tapped; attack trigger does it 
   check('Mountain put on attack', g.bf.some(o => o.def.name === 'Mountain'), H.log(/Mountain|reveal/, 6));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Susan Foreman: "If you would planeswalk, instead …" never applies (no planar deck, no planeswalking); {T}: Add {G}');
+for (const ai of [true, false]) row(`Susan and a Forest pay {G}{G}; her planeswalk replacement does nothing, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Susan Foreman', 'Grizzly Bears'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), su = H.put('me:Susan Foreman'); H.put('me:Forest'); su.summoningSick = false; H.settle();
+  const rp = require('../engine2/sim/read/replacement').classify(su.def.replacements[0]);
+  check('the replacement is moot', !!rp && rp.kind === 'moot', rp);
+  const plan = g.planPay({ generic: 0, pips: ['G', 'G'] });
+  check('Susan and the Forest pay {G}{G}', !!plan, plan);
+  if (plan) { g.pay(plan); check('Susan tapped for it', su.tapped); }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
