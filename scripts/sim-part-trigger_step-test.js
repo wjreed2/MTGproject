@@ -84,12 +84,13 @@ console.log('reader: wordings');
   for (const [ev, text, w] of cases) { const rd = R(ev, text); check(`${ev}: "${text.slice(0, 70)}" -> ${w}`, rd.whose === w && !rd.unread, rd); }
   const un = [
     ['upkeep', 'At the beginning of your next upkeep, pay {3}{U}{U}. If you don\'t, you lose the game.'],
-    ['upkeep', 'You may reveal this card from your opening hand. If you do, at the beginning of your first upkeep, draw.'],
     ['upkeep', 'Whenever you win a coin flip, this creature deals 1 damage to any target.'],
     ['end_step', 'At end of combat, exile all creatures blocked by this creature.'],
     ['end_step', 'Exile them at the beginning of the next end step.'],
     ['end_step', 'To solve — You control three or more artifacts.'],
   ];
+  const fu = R('upkeep', 'You may reveal this card from your opening hand. If you do, at the beginning of your first upkeep, draw.');
+  check('"at the beginning of your first upkeep" (opening-hand reveal) is this player\'s own first upkeep (Devourer of Destiny)', fu.whose === 'you' && fu.opening === 'own' && !fu.unread, fu);
   for (const [ev, text] of un) check(`${ev}: "${text.slice(0, 60)}" -> unread (tail)`, !!R(ev, text).unread, R(ev, text));
   const ph = R('upkeep', "At the beginning of enchanted player's first upkeep each turn, that player gets an additional upkeep step after this step.", "enchanted player's first upkeep each turn");
   check('Paradox Haze: enchanted player, first each turn, the condition restates the head', ph.whose === 'enchanted_player' && ph.first && ph.condRead, ph);
