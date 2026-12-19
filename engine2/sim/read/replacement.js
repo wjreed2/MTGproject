@@ -491,6 +491,9 @@ function one(rec, def) {
   // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess, Dissident Mage): the permission's own
   // exile-after (read/play_from_zone.js st.exileAfter; Game#cast exiles it)
   if (/^if a spell cast this way would be put into your graveyard, exile it instead$/.test(t) && def && (def.abilities || []).some(x => x && x.kind !== 'replacement' && (x.effects || []).some(y => y && y.op === 'play_from_zone' && y.rd && y.rd.st && y.rd.st.exileAfter))) return { form: 'by', by: 'play_from_zone', cls: { kind: 'read_elsewhere' } };
+  // e2 (Bilbo, Thief in the Night): "If an instant or sorcery spell cast this way would be put into your graveyard, exile it instead"
+  // filed as its own record: the trigger's cast-now carries it (read/play_from_zone.js rd.paidPick exileAfter / exileKinds)
+  if (/^if an? [a-z]+(?: or [a-z]+)* spell cast this way would be put into your graveyard, exile it instead$/.test(t) && def && (def.abilities || []).some(x => x && x.kind === 'triggered' && (x.effects || []).some(y => y && y.op === 'play_from_zone' && (z => z && z.paidPick && z.exileAfter)(require('./play_from_zone').read(y, x, def))))) return { form: 'by', by: 'play_from_zone', cls: { kind: 'read_elsewhere' } };
   // T115: "If you cast a spell this way, that <kind> enters tapped" (Edgar, Master Machinist): the permission's own rider
   // (read/play_from_zone.js st.entersTapped; Game#_entered taps it)
   if (/^if you cast a spell this way, that [a-z]+ enters(?: the battlefield)? tapped$/.test(t) && def && (def.abilities || []).some(x => x && x.kind !== 'replacement' && (x.effects || []).some(y => y && y.op === 'play_from_zone' && y.rd && y.rd.st && y.rd.st.entersTapped))) return { form: 'by', by: 'play_from_zone', cls: { kind: 'read_elsewhere' } };

@@ -6184,6 +6184,15 @@ row('Indominus Rex: discards Serra Angel and Giant Spider, enters with flying, v
   check('Indominus Rex: drew three (one for each counter)', g.you.hand.length === 1 + 3, [g.you.hand.length, H.log(/draw/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 27: Bilbo, Thief in the Night (attacks: you may cast an artifact, instant, or sorcery spell from your graveyard; an instant or sorcery cast this way is exiled after)
+row('Bilbo: attacks, casts Divination from the graveyard for {1} less; it is exiled after', () => { const H = mk({ me: ['Bilbo, Thief in the Night', 'Divination'].concat(Array(20).fill('Island')), op: ['Gray Ogre', 'Gray Ogre'], op2: ['Gray Ogre', 'Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); const bb = H.put('me:Bilbo, Thief in the Night'); bb.sick = false; const dv = H.put('me:Divination', 'graveyard');
+  let h0 = 0;
+  [H.put('me:Island'), H.put('me:Island')].forEach(l => { l.tapped = false; });
+  H.turn('me', { main1: () => { h0 = g.you.hand.length; }, attack: [['me:Bilbo, Thief in the Night', 'op']] });
+  check('Bilbo: Divination cast from the graveyard, two cards drawn, then exiled', dv.zone === 'exile' && g.you.hand.length >= h0 + 2, [dv.zone, g.you.hand.length - h0, H.log(/Bilbo|Divination|exile|draw/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

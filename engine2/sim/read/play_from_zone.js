@@ -752,6 +752,16 @@ function classify(e, rd, w, at, def, a) {
   // a graveyard, exile it instead." (Chandra, Acolyte of Flame): cast now, during resolution, paying its cost
   // T326: "Whenever you cast an instant or sorcery spell from your hand, you may cast target card with the same name as that spell
   // from your graveyard" (Harness the Storm): the same, the target named as the spell the trigger is about (sameNameEvt)
+  // e2 (Bilbo, Thief in the Night): "Whenever Bilbo attacks, you may cast an artifact, instant, or sorcery spell from your graveyard.
+  // If an instant or sorcery spell cast this way would be put into your graveyard, exile it instead.": one card of those types,
+  // chosen as it resolves (no target), cast now for its cost (rd.paidPick, effects.js 'gy'); the exile only for those kinds
+  { const pk = from === 'graveyard' && !rd.free && a && a.kind === 'triggered' && /^you may cast an? ([a-z]+(?:, [a-z]+)*,? or [a-z]+) spell from your graveyard$/.exec(w);
+    const tys = pk ? pk[1].split(/,? or |, /).map(x => x.trim()) : null;
+    if (tys && tys.every(x => ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'].includes(x))) {
+      const dt = (at + ' ' + lc((def && (def.text || def.oracle_text)) || '').replace(/\n/g, ' ')).replace(/\s+/g, ' ');   // (the data files the rider as its own replacement)
+      rd.form = 'cast_now'; rd.pool = 'gy'; rd.max = 1; rd.paidPick = true; rd.types = tys; rd.exileAfter = /\bspell cast this way would be put into (?:a|your) graveyard, exile it instead\b/.test(dt);
+      const xk = /\bif an? ([a-z]+(?: or [a-z]+)*) spell cast this way would be put into (?:a|your) graveyard, exile it instead\b/.exec(dt); if (rd.exileAfter && xk) rd.exileKinds = xk[1].split(' or ');
+      return; } }
   if (from === 'graveyard' && !rd.free && a && a.kind === 'triggered' && /^you may cast target card with the same name as that spell from your graveyard$/.test(w)) {
     rd.form = 'cast_now'; rd.pool = 'gy'; rd.max = 1; rd.sameNameEvt = true; rd.exileAfter = /exile it instead|exile that card instead/.test(at); return;
   }

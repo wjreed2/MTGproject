@@ -15699,6 +15699,12 @@ function castNow(g, e, ctx, rd, ff) {
       const cap = that && that.def ? that.def.mv || 0 : null;
       if (rd.mvCap === 'countered_mv' && cap == null) { g.note('    nothing was countered: no free cast'); return false; }
       const cands = g.you.graveyard.filter(o => F.matches(g, ff, o, ctx.src) && (pw == null || o.def.mv <= pw) && (cap == null || (o.def.mv || 0) <= cap));
+      if (rd.paidPick) {   // e2 (Bilbo, Thief in the Night; read/play_from_zone.js): one of those types, chosen now, cast for its cost
+        const ok = g.you.graveyard.filter(o => !o.def.isLand && (rd.types || []).some(t => o.def.types.has(t)) && g.castable(o, 'hand')).sort((x, y) => g.pilot.priority(g, y) - g.pilot.priority(g, x));
+        const o = ok.find(x => g.pilot.priority(g, x) > 0);
+        if (!o) return false;
+        return castPaidNow(g, o, Object.assign({}, rd, { exileAfter: rd.exileAfter && (!rd.exileKinds || rd.exileKinds.some(k => o.def.types.has(k))) }), ctx);
+      }
       return castFreeNow(g, cands, rd.max || 1, { exileAfter: rd.exileAfter }) > 0;   // (T326 rd.max Infinity: Chandra Ablaze)
     }
   }
