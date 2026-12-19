@@ -112,6 +112,7 @@ const START_LIFE = 40, OPPONENTS = 3, MAX_HAND = 7;
 const EMPTY_KW = new Set();
 const SPELL_DMG_KW = ['lifelink', 'deathtouch'];
 const SPELL_GAINED_DMG_KW = ['wither', 'infect', 'lifelink', 'deathtouch'];   // T289: Game#srcKw, a spell's gainedKws   // T194: damage keywords a static can give spells (Game#srcKw)
+const RRE_TICK = require('./read/reanimate');   // T326 (Darigaaz Reincarnated: selfTickOf)
 const KEYWORD_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'decayed', 'exalted', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'shadow', 'trample', 'vigilance']);   // 122.1b
 const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
 const PERMANENT_TYPE_SET = new Set(['artifact', 'creature', 'enchantment', 'planeswalker', 'battle']);
@@ -1220,7 +1221,7 @@ class Game {
   gyReplace(obj, from, wasCreature, dry) {
     const zone = k => (k.to === 'exile' ? { to: 'exile', where: null } : k.to === 'hand' ? { to: 'hand', where: null } : { to: 'library', where: k.to });
     const own = obj.def.rdReps && !(from === 'battlefield' && obj.neutered) ? obj.def.rdReps.gy.filter(k => k.what === 'self' && (k.from === 'anywhere' || from === 'battlefield')) : [];
-    if (own.length) return Object.assign(zone(own[0]), { by: obj }, own[0].rider ? { k: own[0], h: obj.home && obj.home.you ? obj.home : this } : {});   // T221: its own rider (Ugin's Nexus), done by its controller
+    if (own.length) return Object.assign(zone(own[0]), { by: obj }, own[0].rider || own[0].counter ? { k: own[0], h: obj.home && obj.home.you ? obj.home : this } : {});   // (T326 Darigaaz: its counters)   // T221: its own rider (Ugin's Nexus), done by its controller
     const ctl = obj.home && obj.home.you ? obj.home : this, cands = [];
     // T2: a spell's "If a card would be put into your graveyard from anywhere this turn, exile that card instead" (Yawgmoth's
     // Will: Game#cast sets gyTurnKey as it resolves)
@@ -1418,9 +1419,9 @@ class Game {
     // "If a card or token would be put into your graveyard from anywhere, exile it instead" (Necrodominance), "…into a
     // graveyard…" (Rest in Peace), "If a card would be put into an opponent's graveyard…" (Leyline of the Void).
     const gz = to === 'graveyard' || (to === 'command' && askedTo === 'graveyard') ? this.gyReplace(obj, from, wasCreature, to === 'command') : null;
-    let gzCounter = null, riderNow = null;
+    let gzCounter = null, gzN = 1, riderNow = null;
     if (to === 'graveyard' && gz) {
-      to = gz.to; comeback = null; gzCounter = gz.k && gz.k.counter && gz.to === 'exile' ? gz.k.counter : null;   // "… exile it with a void counter on it" (Dauthi)
+      to = gz.to; comeback = null; gzCounter = gz.k && gz.k.counter && gz.to === 'exile' ? gz.k.counter : null; gzN = (gz.k && gz.k.counterN) || 1;   // "… exile it with a void counter on it" (Dauthi)
       if (gz.to === 'library') opts = Object.assign({}, opts, gz.where === 'bottom' ? { bottom: true } : {}, { shuffleIn: gz.where === 'shuffle' });
       // T92: the replacement's rider (read/replacement.js gy.rider): done by its controller now (Kalitas), or a reflexive trigger (Head of the Hunt)
       if (gz.to === 'exile' && gz.k && gz.k.rider && gz.h && gz.k.riderEffects && gz.k.riderEffects.length) {
@@ -1515,7 +1516,7 @@ class Game {
     if (to === 'stack') return true;
     if (to === 'library') { if (opts.bottom) this.you.library.push(obj); else if (opts.fromTop > 0) this.you.library.splice(Math.min(opts.fromTop, this.you.library.length), 0, obj); else this.you.library.unshift(obj); if (opts.shuffleIn) this.shuffle(this.you.library); }   // (fromTop: "second from the top" = 1; shuffleIn: a replacement shuffled it in)
     else this.you[to].push(obj);
-    if (gzCounter && to === 'exile') obj.counters = Object.assign({}, obj.counters, { [gzCounter]: 1 });
+    if (gzCounter && to === 'exile') obj.counters = Object.assign({}, obj.counters, { [gzCounter]: gzN });   // (T326 Darigaaz: three egg counters)
     if (gz && gz.k && gz.k.link && gz.by && to === 'exile') obj.exiledWith = gz.by;
     if (to === 'exile' && obj.def) this.noteExiled(obj);   // T326 (Bell Borca)   // T283: exiled by a replacement whose card plays "cards exiled with ~" (607.2a: Valgavoth)
     if (to === 'graveyard' && obj.def.isPermanent && !obj.isToken && !obj.isCopy) this.turnLog('gyPerm').push({ def: obj.def });
@@ -4985,6 +4986,12 @@ class Game {
   /** Each suspended card this player owns triggers at their upkeep (702.62a). */
   suspendUpkeep() {
     for (const o of this.you.exile.slice()) if (this.suspendedNow(o)) this.queueDelayed(o, `${o.def.name} (suspend): remove a time counter`, { run: () => this.suspendTick(o) });
+    // T326 (Darigaaz Reincarnated, read/reanimate.js selfTickOf): its own "if this card is exiled with an egg counter on it" upkeep
+    for (const o of this.you.exile.slice()) { const k = o.def && RRE_TICK.selfTickOf(o.def); if (k && !o.faceDown && !(o.home && o.home !== this) && ((o.counters || {})[k] || 0) > 0) this.queueDelayed(o, `${o.def.name}: remove an ${k} counter`, { run: () => {
+      if (o.zone !== 'exile' || !((o.counters || {})[k] > 0)) return;
+      o.counters[k]--; this.note(`    ${o.def.name}: an ${k} counter is removed (${o.counters[k]} left)`);
+      if (o.counters[k] === 0) { this.note(`    ${o.def.name} returns to the battlefield`); this.move(o, 'battlefield'); }
+    } }); }
     // T326 (Uvilda, read/grant_ability.js exile_tick): a card that gained "At the beginning of your upkeep, if this card is exiled, remove
     // a <kind> counter from it" (its controller's upkeep: the player who gave it; the last one off triggers its cast, Game#tickCast)
     for (const o of this.you.exile.slice()) if (o.tick && o.tick.up && o.tick.ctl === this && ((o.counters || {})[o.tick.kind] || 0) > 0) this.queueDelayed(o, `${o.def.name}: remove a ${o.tick.kind} counter`, { run: () => {

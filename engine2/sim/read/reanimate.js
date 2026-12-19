@@ -73,6 +73,9 @@ function clausesOf(at) {
 const keyOf = (e, a) => lc(e.text).replace(/\.$/, '') + '|' + lc(a && a.text).length + '|' + (e.op || '') + '|' + (e.zone_from || '') + '>' + (e.zone_to || '') + '|' + JSON.stringify((e.target && e.target.object) || null).length + '|' + String((e.condition && e.condition.text) || '').length + '|' + JSON.stringify(e.n || null) + '|' + (e.rdBy || '');
 
 const OPS = new Set(['reanimate', 'return_from_gy']);
+const SELF_TICK = /^at the beginning of your upkeep, if this card is exiled with an? ([a-z]+) counter on it, remove an? \1 counter from it\. then if this card has no \1 counters on it, return it to the battlefield\.?$/;
+/** T326 (Darigaaz Reincarnated): the counter kind of its "if this card is exiled with an egg counter on it" upkeep, or null. */
+function selfTickOf(def) { for (const r of (def && def.triggers) || []) { const m = r && r.a && SELF_TICK.exec(lc(r.a.text).trim()); if (m) return m[1]; } return null; }
 const PARENT = new WeakMap();   // an effect inside a branch → that branch (its condition may be the clause's trailing "if …")
 function listOf(effs, out) {
   for (const e of effs || []) {
@@ -159,6 +162,9 @@ function read(e, a, def, cl) {
   // battlefield, return this card from exile to the battlefield under its owner's control.": a delayed trigger linked to the chosen
   // creature (effects.js gyReturn 'exiled_self_ltb'; the choice is its target: read/choose.js by reanimate)
   if (e.op === 'reanimate' && e.condition && /^when that creature leaves the battlefield$/i.test(String(e.condition.text || '').trim()) && /^return this card from exile to the battlefield under its owner'?s control$/.test(lc(words)) && /\bwhen [^.]* dies, exile it and choose target creature an opponent controls\. when that creature leaves the battlefield, return this card from exile to the battlefield under its owner'?s control\b/.test(lc(a && a.text))) { Object.assign(rd, { form: 'exiled_self_ltb', to: 'battlefield', condRead: true }); return rd; }
+  // T326 (Darigaaz Reincarnated): "At the beginning of your upkeep, if this card is exiled with an egg counter on it, remove an egg counter
+  // from it. Then if this card has no egg counters on it, return it to the battlefield.": its owner's upkeep from exile (Game#suspendUpkeep selfTickOf)
+  if (e.op === 'reanimate' && SELF_TICK.test(lc(a && a.text).trim())) { Object.assign(rd, { form: 'by', by: 'self_tick' }); return rd; }
   if (e.op === 'reanimate' && /^return the other to the battlefield$/.test(lc(words)) && /^separate all creature cards in your graveyard into two piles\. exile the pile of an opponent'?s choice and return the other to the battlefield\.?$/.test(lc(a && a.text))) { Object.assign(rd, { form: 'gy_piles', to: 'battlefield' }); return rd; }
   // T326 (Skyship Weatherlight): "Choose a card at random that was exiled with <this>. Put that card into its owner's hand.": one of
   // the cards linked to this source (607.2a, obj.exiledWith: read/search_library.js rd.link), at random (effects.js gyReturn 'exiled_random')
@@ -850,4 +856,4 @@ function auraTypes(def) {
   const T = '(?:creature|land|artifact|enchantment|planeswalker|permanent)';
   return new RegExp('^' + T + '(?:,? or ' + T + ')*$').test(en) ? en.split(/,? or /) : null;
 }
-module.exports = { dfcAttachTarget, parse, read, readIn, clausesOf, walkAbility, keyOf, auraTypes };
+module.exports = { selfTickOf, SELF_TICK, dfcAttachTarget, parse, read, readIn, clausesOf, walkAbility, keyOf, auraTypes };

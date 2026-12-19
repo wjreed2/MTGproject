@@ -22837,5 +22837,24 @@ row("Gather Specimens: op casts Grizzly Bears and Raise the Alarm after it: all 
   check("next turn: op's Hill Giant is op's", o.bf.some(x => x.def.name === 'Hill Giant'), [H.bf('op'), H.bf('me')]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Darigaaz Reincarnated: "If Darigaaz would die, instead exile it with three egg counters on it. At the beginning of your upkeep, if
+// this card is exiled with an egg counter on it, remove an egg counter from it. Then if this card has no egg counters on it, return it to
+// the battlefield." (read/replacement.js gy counterN; read/reanimate.js selfTickOf; Game#suspendUpkeep))
+console.log("Darigaaz Reincarnated: dies into exile with three egg counters; one comes off each of my upkeeps; back after the third");
+row("Darigaaz dies: exiled with 3 egg counters; my upkeeps take them off (op's do not); back on the battlefield after the third", () => {
+  const H = mk({ me: ['Darigaaz Reincarnated'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const dg = H.put('me:Darigaaz Reincarnated'); H.settle();
+  g.move(dg, 'graveyard'); H.settle();
+  check('exiled with three egg counters, not in the graveyard', dg.zone === 'exile' && (dg.counters || {}).egg === 3, [dg.zone, dg.counters, H.log(/Darigaaz/, 6)]);
+  H.turn('op', {});
+  check("op's upkeep: still 3", dg.counters.egg === 3, [dg.counters]);
+  H.turn('me', {});
+  check('my upkeep: 2', dg.counters.egg === 2, [dg.counters]);
+  H.turn('me', {});
+  check('1', dg.counters.egg === 1, [dg.counters]);
+  H.turn('me', {});
+  check('the third: Darigaaz is back on the battlefield', g.bf.some(x => x.def.name === 'Darigaaz Reincarnated'), [dg.zone, H.bf('me'), H.log(/Darigaaz/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

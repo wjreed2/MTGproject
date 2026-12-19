@@ -359,6 +359,12 @@ function one(rec, def) {
       || (x.op === 'put_counter' && /^put a number of /.test(m[5] || '') && (selfTgt(x) || (x.target && /^(?:you|any)$/.test(x.target.who) && x.target.object && x.target.object.or_self && Object.keys(x.target.object).length === 1)) && x.n && x.n.kind === 'variable' && /^equal to that creature's power$/i.test(String(x.n.formula || '').trim())));
     if (ok && effs.some(x => x && x.op === 'exile')) return { form: 'gy', gy: Object.assign({ what: m[3], other: m[1] === 'another', nontoken: !!m[2], ctl: !m[4] ? 'any' : / you /.test(m[4]) ? 'you' : 'opp', from: 'battlefield', to: 'exile', rider: m[5] ? 'now' : 'reflexive' }, m[6] ? { pay: m[6].toUpperCase() } : {}), cls: { kind: 'read_elsewhere' } };
   }
+  // T326 (Darigaaz Reincarnated): "If ~ would die, instead exile it with three egg counters on it." (Game#move gzCounter, n of them)
+  // (its first name for the card, "Darigaaz")
+  if ((m = /^if (~|[a-z'-]+) would die, instead exile it with (a|an|one|two|three|four|five|six|\d+) ([a-z]+) counters? on it$/.exec(t)) && (m[1] === '~' || m[1] === lc(String((def && def.name) || '').split(/[ ,]/)[0])) && effs.some(x => x && x.op === 'exile') && (m = [m[0], m[2], m[3]])) {
+    const n = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }[m[1]] || +m[1];
+    if (n > 0) return { form: 'gy', gy: { what: 'self', from: 'battlefield', to: 'exile', counter: m[2], counterN: n, dies: true }, cls: { kind: 'read_elsewhere' } };
+  }
   // T221: the same rider on the permanent itself: "If ~ would be put into a graveyard from the battlefield, instead exile it and take
   // an extra turn after this one" (Ugin's Nexus; 614.1a, done by its controller as the replacement)
   if ((m = /^if ~ would (?:die|be put into a graveyard from the battlefield), instead exile it and (create [^.]+|you gain \w+ life|take an extra turn after this one)$/.exec(t))) {
