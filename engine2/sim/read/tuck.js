@@ -358,6 +358,9 @@ function classify(e, rd, w0, at, a, def) {
   if (/^(?:they )?shuffle another creature they own into their library$/.test(w) && (who === 'target_player' || who === 'target_opponent')) return set('they_own', { pos: 'shuffle', chooser: 'that', targeted: false, types: ['creature'] });
   // T326 (Gandalf the Grey): "Put Gandalf on top of its owner's library": the card itself by the first word of its name
   { const m = /^put (.+?) on top of its owner'?s library$/.exec(w); if (m && !isSpellDef(def) && !(e.target && e.target.object && e.target.object.types) && (selfName(m[1], def, true) || (def && m[1] === lc(def.name).split(' ')[0] && m[1].length >= 4))) return set('permanent', { anaphor: null, self: true, pos: 'top' }); }
+  // T326 (The Raven's Warning III): "You may put a card you own from outside the game on top of your library": a Commander game has
+  // no cards outside the game (as read/search_library.js 'outside'): never one (effects.js tuck 'outside')
+  if (/^(?:you may )?put a card you own from outside the game on top of your library$/.test(w)) return set('outside', {});
   // a permanent
   if (/\bspell\b/.test(w) || (f.types || []).includes('spell')) return unread(w);
   const anaphor = /^(?:then )?(?:you may )?(?:put|shuffle) (?:that creature|that land|that artifact|that permanent)\b/.test(w) ? 'that'

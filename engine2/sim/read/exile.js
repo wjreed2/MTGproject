@@ -201,6 +201,12 @@ function classify(e, rd, w, at, def, a) {
   // another part's reader does this clause with its own effect (Suplex's "if that creature would die this turn, exile it
   // instead": read/damage.js dieExile)
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // T326 (Mairsil, the Pretender): "you may exile an artifact or creature card from your hand or graveyard and put a cage counter on it":
+  // one card of those types from either zone, chosen as it resolves (effects.js exile 'hand_gy_pick'); the counter is the data's
+  // put_counter after it ("the exiled card": ctx.last)
+  { const m = /^(you may )?exile an? ((?:[a-z]+ or )?[a-z]+) card from your hand or graveyard and put an? ([a-z+\/-]+) counter on it$/.exec(w);
+    const L = m && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
+    if (m && nx && nx.op === 'put_counter' && lc(nx.counter_kind || '') === m[3]) return set('hand_gy_pick', { may: !!m[1], types: m[2].split(' or ') }); }
   // T326: "each player chooses two nontoken, non-Vehicle creatures they control. Exile them until this Vehicle leaves the
   // battlefield" (Foreboding Steamboat): no targets; each player in turn order chooses that many of their own (effects.js
   // exileBy 'each_chooses'); was read as two targets the controller picked among everyone's

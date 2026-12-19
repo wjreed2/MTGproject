@@ -23,6 +23,7 @@
 //   }
 const lc = s => String(s || '').toLowerCase();
 const EVENTS = new Set(['activates_ability']);
+const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
 const TYPES = new Set(['artifact', 'creature', 'land', 'enchantment', 'planeswalker', 'permanent']);
 const SUBS = new Set(require('../subtypes.json'));
 
@@ -61,6 +62,8 @@ function readHead(h) {
   if (!x) return { unread: h };
   const rd = { hear: 'activates_ability', who: x[1] === 'you' ? 'you' : x[1] === 'a player' ? 'any' : 'opp', kinds: null, noMana: false, noTap: false, src: null };
   let s = x[2], y;
+  // T326 (Dynaheir's delayed trigger): "… by spending four or more mana to activate it" (Game#actEvent evt.spent)
+  if ((y = / by spending (one|two|three|four|five|six|seven|eight|\d+) or more mana to activate it$/.exec(s))) { rd.minSpent = NUMW[y[1]] || +y[1]; s = s.slice(0, y.index); }
   if ((y = / that isn't a mana ability$/.exec(s))) { rd.noMana = true; s = s.slice(0, y.index); }
   if ((y = / without \{t\} in its activation cost$/.exec(s))) { rd.noTap = true; s = s.slice(0, y.index); }
   if ((y = /^(?:a|an) (exhaust|boast|ninjutsu|loyalty|eternalize or embalm) ability$/.exec(s))) { rd.kinds = y[1] === 'eternalize or embalm' ? ['eternalize', 'embalm'] : [y[1]]; return rd; }
@@ -112,6 +115,7 @@ function fits(G, rd, evt, src, F, event) {
   if (rd.noMana && evt.mana) return false;
   if (rd.noTap && evt.tap) return false;
   if (rd.xCost && !evt.xCost) return false;
+  if (rd.minSpent && !((evt.spent || 0) >= rd.minSpent)) return false;
   if (rd.paidBySrc && !(evt.paidAbil || []).some(p => p.obj === src && (!rd.spentText || p.text === rd.spentText))) return false;
   const s = rd.src, o = evt.obj;
   if (s) {

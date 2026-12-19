@@ -22547,5 +22547,209 @@ row('Scheming Fence (person) chooses nothing: no lock, no ability', () => {
   check('op may still activate Pestilence', !T.cantActivateWhy(o, pest, pest.def.activated[0].a), T.cantActivateWhy(o, pest, pest.def.activated[0].a));
   check('Fence has no granted ability', g.grantedAbilities(f).filter(r => r.from).length === 0, null);
 });
+// (Bomb Squad: "Whenever a creature has four or more fuse counters on it, remove all fuse counters from it and destroy it. That
+// creature deals 4 damage to its controller." (state-triggers.js 'a creature has N or more X counters on it', st.each: one state
+// trigger per creature, Game#stateTriggers evt.obj; read/destroy.js "destroy it"))
+console.log("Bomb Squad: a creature reaching four fuse counters is destroyed and deals 4 to its controller");
+row("Bomb Squad: op's Hill Giant at four fuse counters: destroyed, op takes 4; three counters: nothing", () => {
+  const H = mk({ me: ['Bomb Squad'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Bomb Squad'); const hg = H.put('op:Hill Giant'), go = H.put('op:Gray Ogre'); H.settle();
+  g.putCounters(go, { fuse: 3 }, g); H.settle();
+  check('Gray Ogre with three fuse counters stays', go.zone === 'battlefield' && go.counters.fuse === 3, [go.zone, go.counters]);
+  const l0 = o.you.life;
+  g.putCounters(hg, { fuse: 4 }, g); H.settle();
+  check('Hill Giant destroyed', hg.zone === 'graveyard', [hg.zone, H.log(/Bomb|Giant|destroy|fuse/i, 8)]);
+  check('op took 4 from Hill Giant', o.you.life === l0 - 4, [l0, o.you.life]);
+  check('one trigger only', H.log(/Bomb Squad triggers/, 9).length === 1, H.log(/Bomb Squad/, 9));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Bomb Squad: my upkeep adds a fuse counter to each creature with one; the fourth sets it off on my own creature', () => {
+  const H = mk({ me: ['Bomb Squad', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Bomb Squad'); const hg = H.put('me:Hill Giant'); H.settle();
+  g.putCounters(hg, { fuse: 3 }, g); H.settle();
+  const l0 = g.you.life;
+  H.turn('me', {});
+  check('upkeep: fourth fuse counter, Hill Giant destroyed, I take 4', hg.zone === 'graveyard' && g.you.life === l0 - 4, [hg.zone, l0, g.you.life, H.log(/Bomb|Giant|fuse/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Jeskai Infiltrator: "When this creature deals combat damage to a player, exile it and the top card of your library in a face-down
+// pile, shuffle that pile, then manifest those cards." (read/reanimate.js manifest_exiled; effects.js gyReturn: the cards this
+// ability exiled, each manifested))
+console.log("Jeskai Infiltrator: unblockable alone; its combat damage turns it and the top card into two face-down 2/2s");
+row('Jeskai Infiltrator attacks alone, hits op: it and the top card come back as two manifested 2/2s', () => {
+  const H = mk({ me: ['Jeskai Infiltrator', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const ji = H.put('me:Jeskai Infiltrator'); ji.sick = false; const go = H.put('op:Gray Ogre'); go.sick = false;
+  const topc = top(H, 'me:Hill Giant'); H.settle();
+  const l0 = o.you.life;
+  H.turn('me', { attack: [['me:Jeskai Infiltrator', 'op']] });
+  check('op took 2 (Gray Ogre could not block it)', o.you.life === l0 - 2, [l0, o.you.life, H.log(/Infiltrator|block/i, 8)]);
+  const fd = g.bf.filter(c => c.faceDown);
+  check('two face-down 2/2s: the Infiltrator and the top card of the library', fd.length === 2 && fd.includes(ji) && g.bf.includes(ji) && fd.every(c => g.chars(c).power === 2 && g.chars(c).toughness === 2), [fd.map(c => c.def.name), ji.zone, topc.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (The Raven's Warning: "II — Whenever one or more creatures you control with flying deal combat damage to a player this turn, look at
+// that player's hand and draw a card." (read/branch.js turn_when; read/reveal.js the data's "delayed trigger this turn: " prefix)
+// "III — You may put a card you own from outside the game on top of your library." (none in a Commander game: read/tuck.js 'outside'))
+console.log("The Raven's Warning: I a Bird and 2 life; II flyers' combat damage this turn: look at that hand, draw; III nothing outside the game");
+for (const flyer of [true, false]) row(`The Raven's Warning II, ${flyer ? 'Serra Angel hits op: look and draw' : 'Hill Giant hits op: nothing'}`, () => {
+  const H = mk({ me: ["The Raven's Warning", flyer ? 'Serra Angel' : 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const atk = H.put('me:' + (flyer ? 'Serra Angel' : 'Hill Giant')); atk.sick = false;
+  const l0 = g.you.life;
+  const s = H.put("me:The Raven's Warning"); H.settle();
+  check('chapter I: a 1/1 flying Bird, 2 life', g.bf.some(c => c.isToken && c.def.name === 'Bird') && g.you.life === l0 + 2, [g.bf.map(c => c.def.name), l0, g.you.life]);
+  const h0 = g.you.hand.length;
+  H.turn('me', { attack: [['me:' + (flyer ? 'Serra Angel' : 'Hill Giant'), 'op']] }, { op: { blocks: {} } });
+  check('chapter II reached', (s.counters || {}).lore >= 2 || s.zone !== 'battlefield', s.counters);
+  check(flyer ? 'drew for the flyer (beside the draw step)' : 'only the draw step', g.you.hand.length === h0 + (flyer ? 2 : 1), [h0, g.you.hand.length, H.log(/Raven|looks|draw/i, 8)]);
+  check(flyer ? "looked at op's hand" : 'no look', H.log(/op's hand looked at/i, 12).length === (flyer ? 1 : 0), H.log(/look/i, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("The Raven's Warning III: no card outside the game; the Saga goes", () => {
+  const H = mk({ me: ["The Raven's Warning"], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const s = H.put("me:The Raven's Warning"); H.settle();
+  const lib0 = g.you.library.length;
+  for (let i = 0; i < 2; i++) { g.addCounter(s, 'lore', 1); H.settle(); }
+  check('library unchanged, Saga sacrificed', g.you.library.length === lib0 && s.zone === 'graveyard', [lib0, g.you.library.length, s.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Garland, Royal Kidnapper: "Whenever an opponent becomes the monarch, gain control of target creature that player controls for as long
+// as they're the monarch. / Creatures you control but don't own get +2/+2 and can't be sacrificed." (read/gain_control.js
+// that_monarch; read/sacrifice_forced.js notOwned, Game#sacProtected))
+console.log("Garland, Royal Kidnapper: op made monarch, I take op's Hill Giant (5/5, can't be sacrificed) until op stops being the monarch");
+for (const ai of [true, false]) row(`Garland: op becomes the monarch, Hill Giant is mine until I take the crown, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Garland, Royal Kidnapper'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('op:Hill Giant'); H.settle();
+  if (!ai) { H.ans.targets = ['player:' + o.seat]; }
+  H.put('me:Garland, Royal Kidnapper'); H.settle(); H.settle();
+  if (!ai) H.ans.targets = ['Hill Giant'];
+  H.settle();
+  const mine = g.bf.find(c => c.def.name === 'Hill Giant');
+  check('op is the monarch', !!o.you.monarch, [o.you.monarch, H.log(/monarch|Garland/i, 8)]);
+  check('I control Hill Giant', !!mine && !o.bf.some(c => c.def.name === 'Hill Giant'), [g.bf.map(c => c.def.name), H.log(/control|Garland/i, 8)]);
+  if (mine) {
+    check('it is 5/5 (+2/+2: I control it but do not own it)', g.chars(mine).power === 5 && g.chars(mine).toughness === 5, [g.chars(mine).power, g.chars(mine).toughness]);
+    check('it can\'t be sacrificed', g.sacProtected(mine), null);
+    const gar = g.bf.find(c => c.def.name === 'Garland, Royal Kidnapper');
+    check('Garland itself (mine, owned) is not pumped: 3/4', g.chars(gar).power === 3 && g.chars(gar).toughness === 4, [g.chars(gar).power, g.chars(gar).toughness]);
+  }
+  g.becomeMonarch(); H.settle();
+  check('I become the monarch: Hill Giant goes back to op', o.bf.some(c => c.def.name === 'Hill Giant') && !g.bf.some(c => c.def.name === 'Hill Giant'), [o.bf.map(c => c.def.name), g.bf.map(c => c.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Mairsil, the Pretender: "When Mairsil enters, you may exile an artifact or creature card from your hand or graveyard and put a cage
+// counter on it. / Mairsil has all activated abilities of all cards you own in exile with cage counters on them. You may activate
+// each of those abilities only once each turn." (read/exile.js hand_gy_pick; read/grant_ability.js inheritOf own + once; Game#activationWhy))
+console.log("Mairsil, the Pretender: cages Shivan Dragon from the graveyard and uses its firebreathing once a turn");
+for (const ai of [true, false]) row(`Mairsil cages Shivan Dragon: {R}: +1/+0 once this turn, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Mairsil, the Pretender', 'Shivan Dragon'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const sd = H.find('me:Shivan Dragon', ['library']); g.you.library.splice(g.you.library.indexOf(sd), 1); sd.zone = 'graveyard'; g.you.graveyard.push(sd);
+  if (!ai) { H.ans.may = true; H.ans.cards = ['Shivan Dragon']; }
+  const m = H.put('me:Mairsil, the Pretender'); H.settle();
+  check('Shivan Dragon exiled with a cage counter', sd.zone === 'exile' && (sd.counters || {}).cage === 1, [sd.zone, sd.counters, H.log(/Mairsil|exile|cage/i, 6)]);
+  const recs = g.grantedAbilities(m).filter(r => r.from === 'Shivan Dragon');
+  check('Mairsil has its ability', recs.length === 1, g.grantedAbilities(m).map(r => r.a && r.a.text));
+  if (recs.length) {
+    const p0 = g.chars(m).power; g.table.active = g;
+    g.you.pool.push('R'); let info = g.activatable(m, recs[0]); if (info) { g.activate(m, recs[0], info); H.settle(); }
+    check('first activation: +1/+0', g.chars(m).power === p0 + 1, [p0, g.chars(m).power]);
+    g.you.pool.push('R'); const again = g.grantedAbilities(m).find(r => r.from === 'Shivan Dragon');
+    check('second activation this turn refused', !g.activatable(m, again), g.activationWhy ? g.activationWhy(m, again) : null);
+    g.you.pool.length = 0;
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Mairsil (person) declines: nothing exiled, no ability', () => {
+  const H = mk({ me: ['Mairsil, the Pretender', 'Shivan Dragon'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); const sd = H.find('me:Shivan Dragon', ['library']); g.you.library.splice(g.you.library.indexOf(sd), 1); sd.zone = 'hand'; g.you.hand.push(sd);
+  H.ans.may = false;
+  const m = H.put('me:Mairsil, the Pretender'); H.settle();
+  check('Shivan Dragon stays in hand', sd.zone === 'hand', sd.zone);
+  check('no inherited ability', g.grantedAbilities(m).filter(r => r.from).length === 0, null);
+});
+// (Judgment of Alexander: "Prevent all damage that would be dealt to you this turn by sources your opponents control. Whenever damage
+// from a creature is prevented this way, each commander creature you control deals damage equal to its power to that creature."
+// (read/prevent_damage.js then cmd_strike; read/branch.js by_prevent; prevent.js: a reflexive trigger per creature's damage))
+console.log("Judgment of Alexander: op's attackers deal me nothing, and my commander Grizzly Bears deals 2 to each");
+row("Judgment of Alexander: Gray Ogre and Hill Giant deal me combat damage: no damage; Bears deals 2 to each (the Ogre dies)", () => {
+  const H = mk({ me: ['Judgment of Alexander'], op: ['Gray Ogre', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const gb = H.put('me:Grizzly Bears'); const go = H.put('op:Gray Ogre'), hg = H.put('op:Hill Giant'); go.sick = false; hg.sick = false; H.settle();
+  const l0 = g.you.life;
+  H.cast('me:Judgment of Alexander', { pool: ['W', 'W', 'C'], keepTurn: true }); H.settle();
+  const pm = o.opps.find(p => p.game === g); o.damageOpp(pm, 2, { damage: true, combat: true, src: go }); o.damageOpp(pm, 3, { damage: true, combat: true, src: hg }); H.settle();
+  check('no damage to me', g.you.life === l0, [l0, g.you.life, H.log(/prevent|Judgment|Bears|deals/i, 10)]);
+  check('Gray Ogre died to the Bears\' 2', go.zone === 'graveyard', [go.zone, go.damage]);
+  check('Hill Giant was dealt 2', hg.zone === 'graveyard' || (hg.damage | 0) === 2 || H.log(/Grizzly Bears deals 2 damage to Hill Giant/, 12).length === 1, [hg.zone, hg.damage]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Dynaheir, Invoker Adept: "You may activate abilities of other creatures you control as though those creatures had haste. {T}: When
+// you next activate an ability that isn't a mana ability this turn by spending four or more mana to activate it, copy that ability."
+// (read/restriction.js by haste_abilities, Game#_hasteActs other; read/copy_spell.js next_kind minSpent, Game#actEvent evt.spent))
+console.log("Dynaheir, Invoker Adept: other creatures tap as though they had haste; the next 4-mana ability is copied, a 3-mana one is not");
+row("Dynaheir: a Prodigal Sorcerer that just came in can tap for its ability; without Dynaheir it cannot", () => {
+  const H = mk({ me: ['Dynaheir, Invoker Adept', 'Prodigal Sorcerer'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ps = H.put('me:Prodigal Sorcerer'); ps.sick = true; H.settle();
+  check('sick Sorcerer cannot tap alone', g.canTapForCost(ps) === false, [ps.sick]);
+  const dy = H.put('me:Dynaheir, Invoker Adept'); dy.sick = true; H.settle();
+  check('with Dynaheir it can', g.canTapForCost(ps) === true, [ps.sick]);
+  check('not Dynaheir by its own line (its haste is its keyword)', g._hasteActs(dy) === false);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Dynaheir: tap it, then Rod of Ruin (3 mana) is not copied; Jayemdae Tome (4 mana) is: two cards drawn", () => {
+  const H = mk({ me: ['Dynaheir, Invoker Adept', 'Rod of Ruin', 'Jayemdae Tome', 'Island', 'Island', 'Island', 'Island', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const dy = H.put('me:Dynaheir, Invoker Adept'); const rod = H.put('me:Rod of Ruin'); const tome = H.put('me:Jayemdae Tome'); H.settle();
+  H.activate('me:Dynaheir, Invoker Adept', 0, { keepTurn: true }); H.settle();
+  check('Dynaheir tapped', dy.tapped === true);
+  const l0 = o.you.life;
+  H.activate('me:Rod of Ruin', 0, { keepTurn: true, pool: ['C', 'C', 'C'], aim: 'player:' + o.seat }); H.settle();
+  check('Rod dealt 1, not copied', o.you.life === l0 - 1, [l0, o.you.life, H.log(/Rod|cop/i, 8)]);
+  const h0 = g.you.hand.length;
+  H.activate('me:Jayemdae Tome', 0, { keepTurn: true, pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  check('Tome copied: two cards drawn', g.you.hand.length === h0 + 2, [h0, g.you.hand.length, H.log(/Tome|cop/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Uvilda, Dean of Perfection: "{T}: You may exile an instant or sorcery card from your hand and put three refine counters on it. It
+// gains "At the beginning of your upkeep, if this card is exiled, remove a refine counter from it" and "When the last refine counter is
+// removed from this card, if it's exiled, you may cast it. It costs {4} less to cast this way."" (read/grant_ability.js exile_tick /
+// exile_tick_cast; Game#suspendUpkeep, Game#tickCast))
+console.log("Uvilda, Dean of Perfection: Divination exiled with three refine counters; one off each upkeep; cast for {U} after the third");
+row("Uvilda: exile Divination (3 refine); two upkeeps leave 1; the third casts it for {U}: two cards drawn", () => {
+  const H = mk({ me: ['Uvilda, Dean of Perfection', 'Divination', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const uv = H.put('me:Uvilda, Dean of Perfection'); const isl = H.put('me:Island'); H.put('me:Divination', 'hand'); H.settle();
+  H.activate('me:Uvilda, Dean of Perfection', 0, { keepTurn: true }); H.settle();
+  const dv = g.you.exile.find(o => o.def.name === 'Divination');
+  check('Divination exiled with 3 refine counters', !!dv && (dv.counters || {}).refine === 3, [H.z('me','hand'), H.log(null, 12), g.you.exile.map(o => o.def.name), dv && dv.counters]);
+  H.turn('op', {}); H.turn('me', {});
+  check('one refine counter off at my upkeep', dv.counters.refine === 2, [dv.counters]);
+  H.turn('op', {}); H.turn('me', {});
+  check('two off', dv.counters.refine === 1, [dv.counters]);
+  const h0 = g.you.hand.length + g.you.graveyard.filter(o => o.def.name === 'Divination').length;
+  H.turn('op', {}); H.turn('me', {});
+  check('cast: Divination in the graveyard', dv.zone === 'graveyard' || g.you.graveyard.some(o => o.def.name === 'Divination'), [dv.zone, H.log(/Divination|refine/i, 10)]);
+  check('cast for {U} (4 less)', H.log(/Divination is cast from exile \(4 less\)/).length === 1, H.log(/Divination/, 10));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Super-Adaptoid: "Whenever Super-Adaptoid enters or attacks, choose another target creature. If that creature has haste and
+// Super-Adaptoid doesn't, put a haste counter on Super-Adaptoid. Do the same for flying, first strike, …, and vigilance."
+// (read/repeat_for_each.js kw_mirror; read/branch.js by_kw_mirror; effects.js: one counter event))
+console.log("Super-Adaptoid: enters and copies a keyword counter of each keyword its target has; attacking again adds only what it lacks");
+row("Super-Adaptoid enters: the AI aims at Vampire Nighthawk (3 keywords, over Serra Angel's 2): flying, deathtouch, lifelink counters", () => {
+  const H = mk({ me: ['Super-Adaptoid', 'Serra Angel'], op: ['Vampire Nighthawk'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Serra Angel'); H.put('op:Vampire Nighthawk'); H.settle();
+  const sa = H.put('me:Super-Adaptoid'); H.settle();
+  const c = sa.counters || {};
+  check('flying, deathtouch, lifelink counters', c.flying === 1 && c.deathtouch === 1 && c.lifelink === 1 && !c.vigilance, [c, H.log(/Super-Adaptoid/, 6)]);
+  check('it has those keywords', ['flying', 'deathtouch', 'lifelink'].every(k => H.kws('me:Super-Adaptoid').includes(k)), H.kws('me:Super-Adaptoid'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Super-Adaptoid: with Serra Angel the only other creature: flying and vigilance; then no new counter for flying again", () => {
+  const H = mk({ me: ['Super-Adaptoid', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Serra Angel'); H.settle();
+  const sa = H.put('me:Super-Adaptoid'); H.settle();
+  check('flying and vigilance counters', (sa.counters || {}).flying === 1 && sa.counters.vigilance === 1, [sa.counters]);
+  sa.sick = false; H.turn('me', { attack: [['me:Super-Adaptoid', 'op']] });
+  check('attack trigger: nothing new (it has both)', sa.counters.flying === 1 && sa.counters.vigilance === 1, [sa.counters, H.log(/Super-Adaptoid/, 8)]);
+  check('the attack trigger resolved', H.log(/Serra Angel has nothing Super-Adaptoid lacks/).length === 1, H.log(/Super-Adaptoid/, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -58,6 +58,17 @@ function readWords(s, e, a, kind, def) {
   // e2 (Topography Tracker): "instead it explores, then it explores again": the explore replacement (read/explore.js TWICE;
   // effects.js explore doubles each explore)
   if (require('./explore').TWICE.test(String((a && a.text) || '').trim())) return { form: 'by', by: 'explore' };
+  // T326 (Super-Adaptoid): "choose another target creature. If that creature has haste and ~ doesn't, put a haste counter on ~. Do the
+  // same for flying, first strike, …": each keyword counter (122.1b) the target has and the source lacks (effects.js kw_mirror)
+  { const KC = ['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'shadow', 'trample', 'vigilance'];
+    const km = /choose another target creature\. if that creature has ([a-z ]+) and (?:~|[^,.]+) doesn'?t, put an? ([a-z ]+) counter on (?:~|[^,.]+)\. do the same for ([a-z ,]+)\.?$/.exec(lc((a && a.text) || '').trim());
+    if (km && km[1] === km[2] && sub0 && sub0.op === 'put_counter' && /\(matching\)$/.test(String(sub0.counter_kind || '')) && e.target && e.target.object && e.target.object.other) {
+      const kws = [km[1]].concat(km[3].split(/,? and |, /).map(x => x.trim()).filter(Boolean));
+      if (kws.every(k => KC.includes(k))) return { form: 'kw_mirror', kws };
+    } }
+  // T326 (Judgment of Alexander): "each commander creature you control deals damage equal to its power to that creature" under "Whenever
+  // damage from a creature is prevented this way": the prevention's rider does it (read/prevent_damage.js cmd_strike, prevent.js)
+  if (/^each commander creature you control deals damage equal to its power to that creature\.?$/.test(lc(s).trim()) && e.condition && /^whenever damage from a creature is prevented this way\.?$/i.test(String(e.condition.text || '').trim())) return { form: 'by', by: 'prevent_damage' };
   // T326 (Izzet Staticaster: "{T}: This creature deals 1 damage to target creature and each other creature with the same name as that
   // creature."): the damage again to each other creature named as the target of the damage before it (effects.js same_name_dmg)
   if (sub.length === 1 && sub0.op === 'damage' && sub0.n && sub0.n.kind === 'fixed' && !sub0.target && /^and each other creature with the same name as that creature$/.test(s) && a && Array.isArray(a.effects)) {

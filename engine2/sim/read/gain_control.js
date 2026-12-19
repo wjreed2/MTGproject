@@ -42,6 +42,8 @@ const DUR = [
   [/ for as long as (?:it|that creature|that permanent) has an? ([a-z][a-z0-9+/-]*) counter on it$/, 'tgt_counter'],
   // T326 (Eriette, the Beguiler): "for as long as that Aura is attached to it": the becomes_attached trigger's Aura (evt.att)
   [/ for as long as that aura is attached to it$/, 'att_attached'],
+  // T326 (Garland, Royal Kidnapper): "for as long as they're the monarch" after "whenever an opponent becomes the monarch": that player
+  [/ for as long as they'?re the monarch$/, 'that_monarch'],
 ];
 const PERM = '(?:creature|artifact|enchantment|land|planeswalker|permanent|nonland permanent|artifact or creature|noncreature artifact|creature or planeswalker|creature or vehicle)';
 

@@ -766,7 +766,7 @@ class Game {
         if (/^start your engines!?$/i.test(String(rec.a.text || '').trim())) continue;
         if (/each player may play an additional land (?:on|during) each of their turns/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // Game#landPlays   // speed: Game#move (as it enters) and #damageOpp
         if (/creature cards in your graveyard have sneak|cast creature spells from your graveyard using their sneak abilities/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // Ninja Teen: Game#ninjutsuOptions
-        if (/^you may activate abilities of creatures you control as though those creatures had haste\.?$/i.test(String(e.text || rec.a.text || '').trim())) continue;   // canTapForCost
+        if (/^you may activate abilities of (?:other )?creatures you control as though those creatures had haste\.?$/i.test(String(e.text || rec.a.text || '').trim())) continue;   // canTapForCost
         if (/assigns combat damage equal to its toughness rather than its power|can attack as though they didn'?t have defender/i.test(String(e.text || rec.a.text || ''))) continue;   // combatPower, defenderMayAttack
         if (/^\s*start your engines!?\s*(start your engines!?\s*)?$|has all activated abilities of all [a-z]+ cards in (your graveyard|all graveyards)|if (?:this card|[^.]*?) is in your opening hand[^.]*you may begin the game with|enchanted permanent is a colou?rless land with|^\{t\}: add \{c\}$|as you cascade, you may put a land card|nonland permanent cards in your graveyard have retrace|nonartifact spells you cast have improvise|choose a background|^partner with\b/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // pilot castOptions / castable; deck-building
         if (/^(choose a background|partner with [^.]+|partner)\.?$/i.test(String(e.text || rec.a.text || '').replace(/\s*\(.*$/, '').trim())) continue;   // deck-building, nothing in play
@@ -1123,7 +1123,7 @@ class Game {
     // abilities it gained itself ("I — This Saga gains '{2}, {T}: Create …'", Urza's Saga)
     if (obj.gainedActs) { const now = this.table ? this.table.turnId() : this.turnKey; for (const rec of obj.gainedActs) if (!(rec.ts && this.lostSince(obj, rec.ts)) && !(rec.while && !rec.while()) && (rec.until == null || ((rec.until === now || (rec.until.by && (rec.until.by.turnSeq || 0) === rec.until.seq)) && rec.entry === (obj.bfEntries || 0)))) out.push(rec); }   // backup's grants last until end of turn (K7c)
     const inh = obj.def.inherits;
-    if (inh && !inh.holders) for (const c of this.inheritFrom(obj)) for (const rec of c.def.activated) if (!rec.levelUp) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
+    if (inh && !inh.holders) for (const c of this.inheritFrom(obj)) for (const rec of c.def.activated) if (!rec.levelUp) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }, inh.once ? { idx: 'inh:' + c.def.name + ':' + rec.idx, inhOnce: true } : {}));   // (T326 Mairsil: each inherited ability once each turn, its own idx)
     for (const s of this.inheritSources(obj)) for (const c of this.inheritFrom(s)) for (const rec of c.def.activated) if (!rec.levelUp) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));   // T18 (Agatha's Soul Cauldron)
     return out;
   }
@@ -1147,7 +1147,7 @@ class Game {
     const fits = c => !inh.whats || inh.whats.some(w => w === 'historic' ? false : (c.def.subLc || []).includes(w) || c.def.types.has(w));
     if (inh.zone === 'top') { const c = this.you.library[0]; return c && fits(c) ? [c] : []; }
     if (inh.zone === 'chosen') { const cp = obj.chosenPerm, c = cp && cp.o; return c && c !== obj && c.zone === 'battlefield' && (c.moves || 0) === cp.moves && !c.phasedOut ? [c] : []; }   // T326 (Scheming Fence)
-    if (inh.zone === 'exile') return (this.table ? this.table.games : [this]).flatMap(h => h.you.exile).filter(c => (inh.counter ? ((c.counters || {})[inh.counter] || 0) > 0 : (c.exiledWith === obj || obj.imprinted === c)) && fits(c));   // (e2 Rex: inh.counter, any card in exile with that counter)
+    if (inh.zone === 'exile') return (this.table && !inh.own ? this.table.games : [this]).flatMap(h => h.you.exile).filter(c => (inh.counter ? ((c.counters || {})[inh.counter] || 0) > 0 : (c.exiledWith === obj || obj.imprinted === c)) && fits(c));   // (e2 Rex: inh.counter, any card in exile with that counter)
     if (inh.zone === 'battlefield') {
       const all = this.bf.map(o => [o, true]).concat((inh.whose === 'any' || inh.whose === 'opp') && this.table ? this.foreignBf().map(o => [o, false]) : []).filter(([o, mine]) => inh.whose !== 'opp' || !mine);
       return all.filter(([o]) => o !== obj && (!inh.whats || inh.whats.some(w => w === 'creature' ? (o.home || this).isCreature(o) : o.def.types.has(w) || F.hasSub(o.home || this, o, w)))
@@ -1315,7 +1315,7 @@ class Game {
     if (obj.storedDice && from === 'battlefield') obj.storedDice = null;   // T326 (Centaur of Attention): a new object   // a new object: it no longer "escaped"
     if (from === 'graveyard' && to !== 'graveyard') { const ow = [this].concat(this.table ? this.table.games : []).find(h => h.you.graveyard.includes(obj)); if (ow) ow.turnLog('leftGy').push({ def: obj.def }); obj.leftGyOf = ow || null; }   // P33b: "if a card left your graveyard this turn"
     if (from === 'graveyard' && to !== 'graveyard') { obj.gyCastUntil = 0; obj.gyAdvUntil = 0; }                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
-    if (from === 'exile' && to !== 'exile') { obj.warpedAt = null; obj.exiledWith = null; obj.foretold = null; obj.foretoldCut = null; obj.playableUntil = 0; obj.playUntilOf = null; obj.playMore = 0; obj.playLess = 0; obj.playUndaunted = false; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
+    if (from === 'exile' && to !== 'exile') { obj.tick = null; obj.warpedAt = null; obj.exiledWith = null; obj.foretold = null; obj.foretoldCut = null; obj.playableUntil = 0; obj.playUntilOf = null; obj.playMore = 0; obj.playLess = 0; obj.playUndaunted = false; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
     if (obj.chosenEach && from === 'battlefield' && to !== 'battlefield') obj.chosenEach = null;   // T326 (Archangel of Strife)
     // A finality counter (122.1h): "If this permanent would be put into a graveyard from the battlefield, exile it instead."
@@ -2275,6 +2275,7 @@ class Game {
     if (this.trigTokenSafe(obj)) return true;   // T36: a triggered ability we control is resolving (The Master, Multiplied)
     for (const h of (this.table ? this.table.games : [this])) if (h.bf.some(e => e.attachedTo === obj && e.def.rdSac && e.def.rdSac.equipped && !e.phased && !e.neutered)) return true;   // T33: Assault Suit
     if (by && by !== this) for (const o of this.bf) if (o.def.rdSac && o.def.rdSac.fromOpps && !o.phased) return true;
+    if (obj.stolen && this.bf.includes(obj) && this.isCreature(obj) && this.bf.some(o => o.def.rdSac && o.def.rdSac.notOwned && !o.phasedOut && !o.neutered && !o.faceDown)) return true;   // T326 (Garland)
     return false;
   }
   destroy(obj, opts) {
@@ -3159,6 +3160,13 @@ class Game {
         if (rec.a.trigger.event !== 'state_trigger' && !(TCTR.EVENTS.has(rec.a.trigger.event) && !rec.keyword && TCTR.read(rec, src.def).form === 'state') && !(rec.a.trigger.event === 'token_created' && !rec.keyword && P31F.token_created.read(rec, src.def).form === 'state')) continue;   // T73: Endrek Sahr   // T8: Dark Depths, Darksteel Reactor
         const st = ST.read(rec, src.def);
         if (!st) continue;
+        if (st.each) {   // T326 (Bomb Squad): one trigger per object in that state, none again while one for it waits or is on the stack
+          for (const o of st.each(this)) {
+            if (this.queue.some(q => q.src === src && q.rec === rec && q.evt && q.evt.obj === o) || (this.table && this.table.stack.some(it => it.q && it.q.src === src && it.q.rec === rec && it.q.evt && it.q.evt.obj === o))) continue;
+            const oh = o.home || this; this.queue.push({ src, rec, evt: { obj: o, controller: oh === this ? 'you' : 'opp', opp: oh === this ? undefined : this.livingOpps().find(p => p.game === oh), event: 'state_trigger' } });
+          }
+          continue;
+        }
         if (this.queue.some(q => q.src === src && q.rec === rec) || (this.table && this.table.stack.some(it => it.q && it.q.src === src && it.q.rec === rec))) continue;
         if (st(this, src)) this.queue.push({ src, rec, evt: { obj: src, controller: 'you', event: 'state_trigger' } });
       }
@@ -4975,7 +4983,30 @@ class Game {
   /** Is it suspended (702.62b): in exile, with suspend and a time counter on it? */
   suspendedNow(o) { return !!(o && o.zone === 'exile' && this.hasSuspend(o) && o.counters && o.counters.time > 0); }
   /** Each suspended card this player owns triggers at their upkeep (702.62a). */
-  suspendUpkeep() { for (const o of this.you.exile.slice()) if (this.suspendedNow(o)) this.queueDelayed(o, `${o.def.name} (suspend): remove a time counter`, { run: () => this.suspendTick(o) }); }
+  suspendUpkeep() {
+    for (const o of this.you.exile.slice()) if (this.suspendedNow(o)) this.queueDelayed(o, `${o.def.name} (suspend): remove a time counter`, { run: () => this.suspendTick(o) });
+    // T326 (Uvilda, read/grant_ability.js exile_tick): a card that gained "At the beginning of your upkeep, if this card is exiled, remove
+    // a <kind> counter from it" (its controller's upkeep: the player who gave it; the last one off triggers its cast, Game#tickCast)
+    for (const o of this.you.exile.slice()) if (o.tick && o.tick.up && o.tick.ctl === this && ((o.counters || {})[o.tick.kind] || 0) > 0) this.queueDelayed(o, `${o.def.name}: remove a ${o.tick.kind} counter`, { run: () => {
+      if (o.zone !== 'exile' || !o.tick || !((o.counters || {})[o.tick.kind] > 0)) return;
+      o.counters[o.tick.kind]--; this.note(`    ${o.def.name}: a ${o.tick.kind} counter is removed (${o.counters[o.tick.kind]} left)`);
+      if (o.counters[o.tick.kind] === 0 && o.tick.cast) this.queueDelayed(o, `${o.def.name}: the last ${o.tick.kind} counter is removed`, { run: () => this.tickCast(o) });
+    } });
+  }
+  /** T326 (Uvilda): "When the last <kind> counter is removed from this card, if it's exiled, you may cast it. It costs {N} less to cast
+   *  this way.": cast from exile now (the trigger resolving: no timing), its cost less N generic (Game#castable playLess). */
+  tickCast(o) {
+    if (o.zone !== 'exile' || !o.tick) return;
+    const less = o.tick.less || 0, pu = o.playableUntil, pl = o.playLess;
+    o.playableUntil = Infinity; o.playLess = less;
+    let info = null;
+    try { info = this.castable(o, 'exile'); } finally { if (!info) { o.playableUntil = pu; o.playLess = pl; } }
+    if (!info) { this.note(`    ${o.def.name} can't be cast now: it stays in exile`); return; }
+    if (this.pilot.castSuspended && !this.pilot.castSuspended(this, o)) { o.playableUntil = pu; o.playLess = pl; this.note(`    ${o.def.name} stays in exile`); return; }
+    this.note(`${o.def.name} is cast from exile (${less} less)`);
+    this.cast(o, info);
+    if (o.zone === 'exile') { o.playableUntil = pu; o.playLess = pl; }
+  }
   /** Suspend's upkeep trigger resolving: a time counter off; the last one off triggers the cast (702.62a). */
   suspendTick(o) {
     if (!this.suspendedNow(o)) return;
@@ -5828,7 +5859,7 @@ class Game {
   // A land on the battlefield, counting nontoken creatures under Ashaya's "are Forest lands" static.
   isLandObj(o) { return o.def.isLand || (!o.isToken && o.def.isCreature && o.zone === 'battlefield' && !!this.rules().creatureForests); }
   landCount() { return this.bf.filter(o => this.isLandObj(o)).length; }
-  canTapForCost(obj) { return !obj.tapped && (!obj.def.isCreature || !obj.sick || this.hasKw(obj, 'haste') || this._hasteActs()); }
+  canTapForCost(obj) { return !obj.tapped && (!obj.def.isCreature || !obj.sick || this.hasKw(obj, 'haste') || this._hasteActs(obj)); }
   /** The combat damage a creature assigns: its power, or its toughness under "Each creature you control assigns combat damage equal to its toughness rather than its power" (Felothar, Doran). */
   combatPower(o) {
     if (o.noCombatDmg && o.noCombatDmg === this.dmgKey()) return 0;               // "assigns no combat damage this turn"
@@ -5856,7 +5887,12 @@ class Game {
   noMaxHand() { return this._rdFlag('noMaxHand') || this.grants('grantNoMax').some(k => k.src.attachedTo && !k.src.neutered && this.bf.includes(k.src.attachedTo)) || !!this.noMaxGame || (this.noMaxUntil != null && (this.turnSeq || 0) <= this.noMaxUntil) || (this.emblems || []).some(em => RS.emblemNoMax(em.text)) || (this.table ? this.table.games.filter(h => !h.eliminated) : [this]).some(h => h._rdFlag('noMaxHandAll')); }   // "Players have no maximum hand size": any player's permanent
   _rulesText(key, re, own) { const c = this._refresh(); if (c[key] == null) c[key] = this.bf.some(o => { const d = o.def; d._rt = d._rt || {}; if (d._rt[key] == null) d._rt[key] = re.test(own ? String(d.text || '').replace(/["“][^"”]*["”]/g, '') : (d.text || '')); return d._rt[key]; }); return c[key]; }
   /** "You may activate abilities of creatures you control as though those creatures had haste" (Shang-Chi, Tyvar). */
-  _hasteActs() { const c = this._refresh(); if (c.hasteActs == null) c.hasteActs = this.bf.some(o => (o.def._hasteAct != null ? o.def._hasteAct : (o.def._hasteAct = /you may activate abilities of creatures you control as though those creatures had haste/i.test(o.def.text || '')))); return c.hasteActs; }
+  //  T326 (Dynaheir, Invoker Adept): "… of other creatures you control …": every creature but that source.
+  _hasteActs(obj) {
+    const c = this._refresh();
+    if (c.hasteActs == null) c.hasteActs = this.bf.filter(o => { if (o.def._hasteAct == null) { const m = /you may activate abilities of (other )?creatures you control as though those creatures had haste/i.exec(o.def.text || ''); o.def._hasteAct = m ? (m[1] ? 'other' : 'all') : false; } return !!o.def._hasteAct; });
+    return c.hasteActs.some(o => o.def._hasteAct === 'all' || o !== obj);
+  }
   /**
    * Mana rules on every seat's permanents (cards.js manaBonus: Utopia Sprawl, Mirari's Wake, Mana Flare, Crypt Ghast, Vorinclex),
    * as [{ src, home, sp }], with a signature so a seat's mana sources are worked out again when one of them changes.
@@ -6069,7 +6105,7 @@ class Game {
         // creature waits out summoning sickness (302.6), as Game#activate's untap_self
         const untapQ = plain && !cost.tap && cost.untap_symbol;
         if (untapQ) {
-          if (!obj.tapped || (this.isCreature(obj) && obj.sick && !this.hasKw(obj, 'haste') && !this._hasteActs())) continue;
+          if (!obj.tapped || (this.isCreature(obj) && obj.sick && !this.hasKw(obj, 'haste') && !this._hasteActs(obj))) continue;
           extra = () => { obj.tapped = false; this.dirty(); this.untappedNow([obj]); this.note(`    ${d.name}: untaps ({Q}) for mana`); };
         }
         // T326 (Vessel of Volatility): "{1}{R}, Sacrifice this enchantment: Add {R}{R}{R}{R}": no {T}, a mana input, the source
@@ -8788,6 +8824,7 @@ class Game {
     if (rd.boast && obj.attackedKey !== this.turnKey) return `${name}'s boast ability can be activated only if it attacked this turn`;
     obj.used = obj.used || {};
     if (t.once && obj.used['once' + rec.idx]) return `${name}'s ability can be activated only once`;
+    if (rec.inhOnce && obj.used['a' + rec.idx] === this.turnKey) return `${name}: each of those abilities can be activated only once each turn`;   // T326 (Mairsil, the Pretender)
     if (t.onceTurn) {
       // Birgi: "Creatures you control can boast twice during each of your turns rather than once."
       const twice = rd.boast && this.isCreature(obj) && this.bf.some(o => !o.neutered && RA.boastTwice(o.def));
@@ -9147,7 +9184,7 @@ class Game {
       }
       case 'untap_self':
         // {Q} (107.6): untap this permanent as a cost. It must be tapped; a creature's {Q} waits out summoning sickness like {T} (302.6).
-        if (!obj.tapped || (this.isCreature(obj) && obj.sick && !this.hasKw(obj, 'haste') && !this._hasteActs())) return null;
+        if (!obj.tapped || (this.isCreature(obj) && obj.sick && !this.hasKw(obj, 'haste') && !this._hasteActs(obj))) return null;
         X({ untapSelf: true });
         break;
       default: this.skip(obj.def.name, 'ability cost not modelled: ' + p.k); return null;
@@ -9609,7 +9646,7 @@ class Game {
       this.flush();
       return;
     }
-    this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a, info.plan && info.plan.paidAbil);   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
+    this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a, info.plan && info.plan.paidAbil, spent);   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
     const avoidNow = ex && ex.abTax && !ex.abTax.paid ? ex.abTax.fits : null;   // T188 (Kopala): not paid, those may not be targeted
     if (avoidNow) obj.abTargetAvoid = avoidNow;
     try {
@@ -10131,7 +10168,7 @@ class Game {
   }
   /** P31f: an ability was activated (read/trigger_activates_ability.js): its source, its kind, a mana ability, {T} in its cost;
    *  T342: paidAbil, the mana abilities whose mana paid for it (Game#pay plan.paidAbil). */
-  actEvent(obj, kind, a, paidAbil) {
+  actEvent(obj, kind, a, paidAbil, spent) {
     const effs = (a && a.effects) || [];
     // T326 (Neerdiv, Devious Diver): "whenever you … activate an ability of a card in your graveyard" (read/trigger_cast_spell.js gyAct)
     if (obj && (obj.zone === 'graveyard' || this._actGy === obj)) for (const o of this.bf) if (o.zone === 'battlefield' && !o.phasedOut) for (const rec of o.def.triggers || []) {
@@ -10140,7 +10177,7 @@ class Game {
       if (r && r.gyAct && !r.unread) this.queue.push({ src: o, rec, evt: { obj, controller: 'you', event: 'activates_ability' } });
     }
     this._actGy = null;
-    this.emit('activates_ability', { obj, kind: kind || null, mana: effs.length > 0 && effs.every(e => e.op === 'add_mana'), tap: !!(a && a.cost && a.cost.tap), xCost: !!(a && a.cost && /\{X\}/i.test(String(a.cost.mana || ''))), controller: 'you', paidAbil: paidAbil || [] });
+    this.emit('activates_ability', { obj, kind: kind || null, mana: effs.length > 0 && effs.every(e => e.op === 'add_mana'), tap: !!(a && a.cost && a.cost.tap), xCost: !!(a && a.cost && /\{X\}/i.test(String(a.cost.mana || ''))), controller: 'you', paidAbil: paidAbil || [], spent: spent || 0 });   // (T326 spent: the mana paid to activate it, Dynaheir)
   }
   /**
    * T342: a mana ability whose mana sets off a trigger as it is spent ("{1}{U}, {T}, Exile seven cards from your graveyard: Add

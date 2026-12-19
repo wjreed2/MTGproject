@@ -215,6 +215,14 @@ function rider(g, sh, take, src, rec) {
     h.queueDelayed(o, `${name} — when damage is prevented this way, it deals ${take} damage to that source's controller and you draw ${take}`, { run: () => { if (c && !c.eliminated) deal(g, { pl: c }, take, o, {}); if (t.draw && !h.eliminated) { h.note(`    ${h.name} draws ${take}`); h.draw(take); } } });
   }
   else if (t.k === 'damage') { const c = src ? ctlOf(g, src) : null; if (c && o) deal(g, { pl: c }, take, o, {}); }
+  else if (t.k === 'cmd_strike') {   // T326 (Judgment of Alexander): a reflexive trigger for damage from a creature: each commander creature h controls deals damage equal to its power to it
+    if (!src || src.zone !== 'battlefield' || !ctlOf(g, src).isCreature(src)) return;
+    const name = (o && o.def && o.def.name) || 'Judgment';
+    h.queueDelayed(o || null, `${name} — whenever damage from a creature is prevented this way`, { run: () => {
+      if (src.zone !== 'battlefield') return;
+      for (const c of h.bf.filter(x => x.isCommander && !x.phasedOut && h.isCreature(x))) { if (src.zone !== 'battlefield') break; const p = Math.max(0, h.chars(c).power); if (p > 0) { h.note(`    ${c.def.name} deals ${p} damage to ${src.def.name}`); deal(g, { obj: src }, p, c, {}); } }
+    } });
+  }
   else if (t.k === 'reflect') {   // T326 (Comeuppance): a creature source is dealt that much; a noncreature source's controller is
     if (!o || !src) return;
     const sh0 = src.zone === 'battlefield' ? ctlOf(g, src) : null;

@@ -103,6 +103,7 @@ function turnWhen(once, h, raw) {
   else if (/^(?:a|an) [a-z]+ deals combat damage to a player$/.test(h) || /^one or more [a-z]+s(?: and\/or [a-z]+s)? you control deal combat damage to a player$/.test(h)) event = 'deal_combat_damage';
   else if (h === 'you gain life') event = 'lifegain';
   else if (/^(?:a creature you control deals|one or more creatures you control deal) combat damage to (?:a player|one or more players)$/.test(h)) event = 'deal_combat_damage';
+  else if (/^one or more creatures you control with flying deal combat damage to a player$/.test(h)) event = 'deal_combat_damage';   // T326 (The Raven's Warning II)
   const rm = /^(?:whenever|when you next) (.+?) this turn[.,]?$/i.exec(String(raw || '').trim());   // (the printed words: subtypes keep their capital)
   if (!event || !rm) return null;
   let head = 'Whenever ' + (once ? 'you ' : '') + rm[1];
@@ -1305,6 +1306,8 @@ const READ_TAIL = [
   [/^unless that creature'?s controller has (?:this creature|~|[a-z][a-z0-9' ,-]*?) deal that much damage to them$/, () => ({ k: 'unless_ctl_much' })],
   [/^each player who discarded a card this way$/, () => ({ k: 'disc_each' })],
   [/^if damage is prevented this way$/, () => ({ k: 'by_prevent' })],
+  [/^whenever damage from a creature is prevented this way$/, () => ({ k: 'by_prevent' })],
+  [/^if that creature has the keyword and (?:~|[a-z][a-z0-9' ,-]*?) doesn'?t$/, () => ({ k: 'by_kw_mirror' })],   // T326 (Super-Adaptoid: read/repeat_for_each.js kw_mirror checks each keyword)   // T326 (Judgment of Alexander: the prevention's rider, prevent.js cmd_strike)
   [/^when it deals excess damage this way$/, () => ({ k: 'excess_reflex' })],   // T326 (Unleash the Inferno): a reflexive trigger on the damage before it (effects.js REFLEX_IF, ctx.excessDealt)
   [/^if it has the same name as a permanent$/, () => ({ k: 'same_name_perm' })],   // T326 (Retraced Image: the card the reveal before it showed)
   // T326 (Oath of Lieges, Oath of Druids): "that player chooses target player who controls more lands than they do and is their

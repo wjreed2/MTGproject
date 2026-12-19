@@ -768,6 +768,8 @@ function readReduction(e, a, def) {
   // e2 (Heirloom Epic): "For each mana in this ability's activation cost, you may tap an untapped creature you control rather than pay
   // that mana.": read/activated.js rd.convokeAct (Game#planActivation taps creatures for the generic part)
   if (a.kind === 'activated' && /^for each mana in this ability'?s activation cost, you may tap an untapped creature you control rather than pay that mana\.?$/i.test(text.trim())) return { scope: 'ability', by: 'activated' };
+  // T326 (Uvilda): "It costs {N} less to cast this way." inside a granted "When the last … counter is removed …" (read/grant_ability.js exile_tick_cast)
+  if (/^it costs \{\d+\} less to cast this way\.?$/i.test(trim(text)) && (a.effects || []).some(x => x && x.op === 'grant_ability' && (x.sub || []).includes(e) && require('./grant_ability').TICK_CAST.test(lc(x.text).replace(/^"|"$/g, '').trim()))) return { scope: 'by', by: 'grant_ability' };
   if (a.kind === 'activated' || a.kind === 'mana') return /this ability costs/i.test(both) || !text ? { scope: 'ability', by: 'activated' } : { unread: 'reduction in an activated ability: ' + (text || at).slice(0, 160) };
   if (a.kind !== 'static') return { unread: 'reduction made by a ' + (a.kind || 'one-shot') + ' ability: ' + (text || at).slice(0, 160) };
   // Omniscience: spells from your hand for nothing (Game#spellCost); Darksteel Monolith's {0} once each turn (Game#monolithPick);

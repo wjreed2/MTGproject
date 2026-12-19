@@ -16,7 +16,7 @@ const TYPES = new Set(['creature', 'artifact', 'enchantment', 'land', 'planeswal
 /** The state of the trigger's head ("you control no islands"), or null. */
 function stateOf(rec) {
   const t = lc(rec.a && rec.a.text).replace(/\([^)]*\)/g, '').trim();
-  const m = /^when (.+?), (?!if\b)/.exec(t);
+  const m = /^when(?:ever)? (.+?), (?!if\b)/.exec(t);
   return m ? m[1].trim() : null;
 }
 /** "islands" → test(o) for permanents of that type / subtype. */
@@ -70,6 +70,11 @@ function readState(rec, def) {
   if ((m = /^this (?:creature|artifact|enchantment|permanent|land) has no ([^ ]+) counters on it$/.exec(s))) { const k = m[1]; return (g, src) => !((src.counters || {})[k] > 0); }
   // T326 (Garruk Relentless): "this permanent has two or fewer loyalty counters on him / her / it"
   if ((m = /^this (?:creature|artifact|enchantment|permanent|land|planeswalker) has (\w+) or fewer ([^ ]+) counters on (?:it|him|her)$/.exec(s))) { const n = num(m[1]), k = m[2]; if (n == null) return null; return (g, src) => ((src.counters || {})[k] || 0) <= n; }
+  // T326 (Bomb Squad): "a creature has four or more fuse counters on it": a state trigger of each such creature (603.8: once per
+  // object, again only after its ability has left the stack); st.each lists them (Game#stateTriggers evt.obj)
+  if ((m = /^a creature has (\w+) or more ([^ ]+) counters on it$/.exec(s))) { const n = num(m[1]), k = m[2]; if (n == null) return null;
+    const each = g => (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => !o.phasedOut && h.isCreature(o) && ((o.counters || {})[k] || 0) >= n));
+    const f = (g) => each(g).length > 0; f.each = each; return f; }
   // T8: "this artifact has twenty or more charge counters on it" (Darksteel Reactor)
   if ((m = /^this (?:creature|artifact|enchantment|permanent|land) has (\w+) or more ([^ ]+) counters on it$/.exec(s))) { const n = num(m[1]), k = m[2]; if (n == null) return null; return (g, src) => ((src.counters || {})[k] || 0) >= n; }
   // "there are nine or more incarnation counters on this enchantment"

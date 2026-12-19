@@ -3343,6 +3343,20 @@ const OPS = {
     const rd = RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'replace' || rd.form === 'hideaway' || rd.form === 'stack_instead') return false;   // read and done elsewhere
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'exile: ' + rd.unread); }
+    if (rd.form === 'hand_gy_pick') {   // T326 (Mairsil, the Pretender; read/exile.js): one card of those types from your hand or graveyard
+      if (ctx.announcing) return false;
+      const cands = g.you.hand.concat(g.you.graveyard).filter(o => rd.types.some(t => o.def.types.has(t)));
+      if (!cands.length) { ctx.last = []; return false; }
+      const acts = o => (o.def.activated || []).length + (o.def.manaAbilities || []).length;
+      let pick = null;
+      if (g.isHuman) { if (!rd.may || !g.pilot.chooseMay || g.pilot.chooseMay(g, ctx, 'exile an ' + rd.types.join(' or ') + ' card from your hand or graveyard')) pick = [].concat(g.pilot.chooseCards(g, cands, 1, 'exile') || []).find(o => cands.includes(o)) || null; }
+      else pick = cands.filter(o => acts(o) > 0).sort((x, y) => acts(y) - acts(x) || (x.zone === 'graveyard' ? -1 : 1) - (y.zone === 'graveyard' ? -1 : 1) || (y.def.mv || 0) - (x.def.mv || 0))[0] || null;
+      if (!pick) { ctx.last = []; return false; }
+      const from = pick.zone; g.move(pick, 'exile');
+      if (pick.zone !== 'exile') { ctx.last = []; return false; }
+      g.note(`    exiles ${pick.def.name} from the ${from}`); ctx.last = [pick]; (ctx.exiled = ctx.exiled || []).push(pick);
+      return true;
+    }
     // T326 day D (read/exile.js 'src_tokens', Mysterio): the tokens this source made during the stint on the battlefield that
     // just ended (its last known information's moves, one before the move that took it away)
     if (rd.form === 'src_tokens') {
@@ -3569,6 +3583,7 @@ const OPS = {
     // ("… and graveyard into their library": the hand clause before it moved the graveyards, so coverage credits this part too)
     if (rd.form === 'by') { if (rd.by === 'hand_gy' && ctx.handGyDone && !ctx.announcing) COV.paid(e, g); return false; }
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'tuck: ' + rd.unread); }
+    if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to put on top of the library'); return false; }   // T326 (The Raven's Warning; read/tuck.js)
     if (rd.form === 'opp_revealed_bottom') {   // T326 (Memories Returning; read/tuck.js): the chosen opponent picks one revealed card for the bottom
       if (ctx.announcing) return false;
       const cs = (ctx.revealed || []).filter(o => o.zone === 'library' && g.you.library.includes(o));
@@ -4683,7 +4698,8 @@ const OPS = {
       if (SRC_DUR[rd.dur]) { const ws = SRC_DUR[rd.dur].map(k => F.whileFn(g, k, src)); return () => ws.every(w => w()); }
       if (rd.dur === 'tgt_enchanted') return n => !!n && (T ? T.games : [g]).some(h => h.bf.some(x => x.attachedTo === n && x.def.isAura));
       if (rd.dur === 'att_attached') { const att = ctx.evt && ctx.evt.att; return n => !!n && !!att && att.zone === 'battlefield' && att.attachedTo === n; }   // T326 (Eriette)
-      if (rd.dur === 'tgt_counter') return n => !!n && !!n.counters && n.counters[rd.ctr] > 0;   // T320: "for as long as it has a shield counter on it
+      if (rd.dur === 'tgt_counter') return n => !!n && !!n.counters && n.counters[rd.ctr] > 0;
+      if (rd.dur === 'that_monarch') { const p = thatOppOf(g, ctx), mh = p && (p.game || p); return () => !!mh && !mh.eliminated && !!mh.you.monarch; }   // T326 (Garland): while that player is the monarch   // T320: "for as long as it has a shield counter on it
       if (rd.dur === 'your_next') {
         // "until the end of your next turn": holds through the controller's next turn, ends when another turn begins
         const start = T.turnId(); let seen = false;
@@ -7539,6 +7555,14 @@ const OPS = {
         return os.length > 0;
       }
       case 'cost_part': return false;                                 // T326: the escape cost sentence of the grant before it (Desdemona)
+      case 'exile_tick': case 'exile_tick_cast': {   // T326 (Uvilda): the card just exiled gains its upkeep tick / its last-counter cast
+        if (ctx.announcing) return false;
+        const o = exiledNowOf(ctx);
+        if (!o || o.zone !== 'exile') return false;
+        o.tick = Object.assign({}, o.tick, { kind: rd.kind, ctl: g }, rd.form === 'exile_tick' ? { up: true } : { cast: true, less: rd.less || 0 });
+        g.note(`    ${o.def.name} gains "${text.replace(/^"|"$/g, '')}"`);
+        return true;
+      }
       case 'escape_target': {   // T326: "target … card in your graveyard gains escape until end of turn" (Confession Dial, Desdemona)
         const fit = o => o.def.isCreature && (!rd.legendary || !!o.def.isLegendary) && (rd.orArtMv == null || o.def.types.has('artifact') || (o.def.mv || 0) <= rd.orArtMv) && !(o.def.alternative || []).some(a => a.name === 'escape');
         const cands = g.you.graveyard.filter(o => o !== ctx.src && fit(o));
@@ -8908,11 +8932,13 @@ const OPS = {
     // turn, copy it": a delayed trigger for the rest of the turn, used once (603.7c), heard on its controller's activations of that kind
     if (rd.form === 'next_kind') {
       if (ctx.announcing) return false;
-      const text = `Whenever you activate ${/^[aeiou]/.test(rd.kind) ? 'an' : 'a'} ${rd.kind} ability${rd.noMana ? " that isn't a mana ability" : ''}, copy that ability. You may choose new targets for the copy.`;
+      // (T326 Dynaheir: kind null, rd.minSpent: "an ability that isn't a mana ability by spending four or more mana to activate it")
+      const kindW = rd.kind ? `${/^[aeiou]/.test(rd.kind) ? 'an' : 'a'} ${rd.kind} ability` : 'an ability';
+      const text = `Whenever you activate ${kindW}${rd.noMana ? " that isn't a mana ability" : ''}${rd.minSpent ? ` by spending ${rd.minSpent} or more mana to activate it` : ''}, copy that ability. You may choose new targets for the copy.`;
       const eff = { op: 'copy_spell', target: { who: 'you' }, text: 'Copy that ability. You may choose new targets for the copy.' };
-      const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot', trigger: { a: { kind: 'triggered', trigger: { event: 'activates_ability', subject: { text: rd.kind + ' ability' }, controller_scope: 'you' }, effects: [eff], text } } }, null);
+      const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot', trigger: { a: { kind: 'triggered', trigger: { event: 'activates_ability', subject: { text: rd.kind ? rd.kind + ' ability' : 'ability' }, controller_scope: 'you' }, effects: [eff], text } } }, null);
       em.obj.def.triggers[0].once = true;
-      g.note(`    the next ${rd.kind} ability activated this turn is copied`);
+      g.note(`    the next ${rd.kind ? rd.kind + ' ' : ''}ability activated this turn${rd.minSpent ? ' with ' + rd.minSpent + ' or more mana' : ''} is copied`);
       return true;
     }
     // T321: "copy the next loyalty ability you activate this turn when you activate it" (Jaya's Phoenix, form 'next_loyalty'): a
@@ -9370,6 +9396,20 @@ const OPS = {
     if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
     const sub0 = (e.sub || [])[0];
     if (rd.form === 'sub_repeats') return OPS[sub0.op](g, sub0, ctx);
+    if (rd.form === 'kw_mirror') {   // T326 (Super-Adaptoid: read/repeat_for_each.js): a counter of each listed keyword the target has and the source lacks
+      const src = ctx.src, kwOf = o => new Set([...((o.home || g).chars(o).keywords || [])].map(k => String(k).toLowerCase()));
+      const cands = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => o !== src && o.zone === 'battlefield' && (o.home || g).isCreature(o) && legalTarget(g, o, ctx));
+      const gain = o => { if (!src || src.zone !== 'battlefield') return 0; const have = kwOf(src), its = kwOf(o); return rd.kws.filter(k => its.has(k) && !have.has(k)).length; };
+      const [t] = chosen(g, e, ctx, () => { if (!cands.length) return []; if (g.isHuman && g.pilot.chooseCreatures) return [].concat(g.pilot.chooseCreatures(g, cands, 1, 'kw_mirror', ctx) || []).slice(0, 1); return [cands.slice().sort((x, y) => gain(y) - gain(x))[0]]; });
+      if (ctx.announcing) return false;
+      if (!t || t.zone !== 'battlefield' || !src || src.zone !== 'battlefield') return false;
+      const have = kwOf(src), its = kwOf(t), add = rd.kws.filter(k => its.has(k) && !have.has(k));
+      if (!add.length) { g.note(`    ${t.def.name} has nothing ${src.def.name} lacks`); return false; }
+      const b = {}; for (const k of add) b[k] = 1;
+      (src.home || g).putCounters(src, b, { by: g, src });   // (one event: 122.6)
+      g.note(`    ${src.def.name} gets ${add.map(k => 'a ' + k + ' counter').join(', ')} (from ${t.def.name})`);
+      return true;
+    }
     if (rd.form === 'same_name_dmg') {   // T326 (Izzet Staticaster: read/repeat_for_each.js): each other creature named as the damage's target
       if (ctx.announcing) return false;
       const prev = ctx.picked ? [...ctx.picked.keys()].find(k => k && k.op === 'damage' && k.target && k.target.n_targets === 1) : null;   // (the damage before it: its target)
@@ -14415,6 +14455,12 @@ function gyReturn(g, e, ctx) {
 
   if (!rd || rd.form === 'unread' || !rd.form) return skip(g, ctx, 'graveyard return not read: ' + String((rd && rd.unread) || e.text || '').slice(0, 100));
   if (rd.form === 'by') return false;
+  if (rd.form === 'manifest_exiled') {   // T326 (Jeskai Infiltrator; read/reanimate.js): the cards this ability exiled (the pile), each manifested
+    if (ctx.announcing) return false;
+    const cs = g.shuffle((ctx.exiled || []).filter(o => o && o.zone === 'exile' && g.you.exile.includes(o)).slice());
+    let n = 0; for (const o of cs || []) if (g.manifest(o, false)) n++;
+    return n > 0;
+  }
   if (rd.form === 'those_one_bf') {   // e2 (Back for Seconds; read/reanimate.js): one card the return before it took (still in the hand it went to), onto the battlefield instead
     if (ctx.announcing) return false;
     const cs = (ctx.last || []).filter(o => o && o.def && o.zone === 'hand' && g.you.hand.includes(o) && (o.def.mv || 0) <= rd.mvLe && (o.def.isPermanent !== false));
