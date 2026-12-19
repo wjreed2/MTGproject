@@ -7003,8 +7003,11 @@ class Game {
     // Foretell: during your turn, {2} (Ranar: the first each turn for {0}) exiles it face down from hand.
     if (mode === 'foretell_exile') {
       const granted = obj.zone === 'hand' && !obj.def.alternative.some(a => a.name === 'foretell') && !obj.def.keywords.has('foretell') ? this.handForetellCut(obj) : null;   // T326 (Bohn, Beguiling Balladeer)
-      if (obj.zone !== 'hand' || (granted == null && !obj.def.alternative.some(a => a.name === 'foretell')) || (granted == null && obj.def.keywords.has('foretell') && !RKW.kw(obj.def, 'foretell')) || (this.table && this.table.active !== this)) return null;
+      // (T326, Cosmos Charger: "Foretelling cards from your hand costs {1} less and can be done on any player's turn")
+      const charger = this.bf.filter(o => !o.neutered && !o.phasedOut && (o.home || this) === this).map(o => /\bforetelling cards from your hand costs \{(\d+)\} less and can be done on any player'?s turn\b/i.exec(o.def.text || '')).filter(Boolean);
+      if (obj.zone !== 'hand' || (granted == null && !obj.def.alternative.some(a => a.name === 'foretell')) || (granted == null && obj.def.keywords.has('foretell') && !RKW.kw(obj.def, 'foretell')) || (this.table && this.table.active !== this && !charger.length)) return null;
       const cost = parseCost(this.foretellKey !== this.turnKey && this.bf.some(o => !o.neutered && !o.phasedOut && /the first card you foretell each turn costs \{0\} to foretell/i.test(o.def.text || '')) ? '{0}' : '{2}');
+      for (const m of charger) cost.generic = Math.max(0, cost.generic - +m[1]);
       const plan = this.planPay(cost, obj);   // T342: mana spendable only to foretell (obj.planMode 'foretell_exile': spendOnly)
       return plan ? { cost, plan, x: 0, mode, delve: 0, convoke: [], kicks: 0, spree: null, buyback: false } : null;
     }

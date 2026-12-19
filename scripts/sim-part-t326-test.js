@@ -23634,5 +23634,26 @@ row('no Bohn: Hill Giant can\'t be foretold', () => {
   H.t.active = g; g.you.pool.push('C', 'C');
   check('not foretellable', !g.castable(hg, 'foretell_exile'));
 });
+
+console.log('Cosmos Charger: foretelling cards from your hand costs {1} less and can be done on any player\'s turn');
+for (const charger of [true, false]) row(`${charger ? 'Charger out: foretell Starnheim Unleashed on op\'s turn for {1}' : 'no Charger: not on op\'s turn; {2} on mine'}`, () => {
+  const H = mk({ me: ['Cosmos Charger', 'Starnheim Unleashed'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); if (charger) H.put('me:Cosmos Charger'); H.settle();
+  const su = H.find('me:Starnheim Unleashed', ['hand']) || H.put('me:Starnheim Unleashed', 'hand');
+  H.t.active = H.G('op'); g.you.pool.push('C');
+  const fi = g.castable(su, 'foretell_exile');
+  if (charger) {
+    check('foretellable on op\'s turn with {1}', !!fi); if (!fi) return;
+    g.cast(su, fi); g.you.pool.length = 0; H.settle();
+    check('foretold', su.zone === 'exile' && !!su.foretold, su.zone);
+  } else {
+    check('not on op\'s turn', !fi);
+    H.t.active = g;
+    check('{1} is not enough on my turn', !g.castable(su, 'foretell_exile'));
+    g.you.pool.push('C');
+    check('{2} on my turn', !!g.castable(su, 'foretell_exile'));
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

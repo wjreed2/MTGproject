@@ -951,6 +951,9 @@ function readReduction(e, a, def) {
   // T326: "The first card you foretell each turn costs {0} to foretell." (Ranar the Ever-Watchful): the foretell action's {2}
   // (Game#foretellOptions, 702.143a; foretellKey records the turn's first)
   if (a.kind === 'static' && /^the first card you foretell each turn costs \{0\} to foretell\.?$/i.test(trim(at || text))) return { scope: 'by', by: 'foretell_free' };
+  // T326 (Cosmos Charger): "Foretelling cards from your hand costs {1} less and can be done on any player's turn." (Game#foretellCut /
+  // castable 'foretell_exile': the action's {2} less, and not only on your turn)
+  if (a.kind === 'static' && /^foretelling cards from your hand costs \{(\d+)\} less and can be done on any player'?s turn\.?$/i.test(trim(text || at))) return { scope: 'by', by: 'foretell_cheaper' };
   if (/rather than pay (?:its|the) mana cost|foretell|without paying/i.test(both)) return { unread: 'another way to cast: ' + (text || at).slice(0, 160) };
   { const q = a.kind === 'static' && TARGET_CUT.exec(trim(at || text));
     const aim = q && aimOf(q[2], def), kind = q && q[1] ? lc(q[1]) : null;
