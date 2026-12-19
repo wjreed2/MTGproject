@@ -6805,6 +6805,17 @@ for (const two of [true, false]) row(`Bladegriff Prototype hits op; ${two ? 'op2
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Arena: {3}, {T}: tap target creature you control and target creature of an opponent's choice they control; those creatures fight each other");
+for (const big of [false, true]) row(`Arena: ${big ? 'op has a Colossal Dreadmaw that survives the Shivan Dragon: op picks it' : 'op has only creatures that die: op picks its least (the Memnite)'}`, () => {
+  const H = mk({ me: ['Arena', 'Shivan Dragon'], op: ['Grizzly Bears', 'Memnite', 'Colossal Dreadmaw'], op2: [] }, { ai: true, cards });
+  const sd = H.put('me:Shivan Dragon'); H.put('me:Arena'); const gb = H.put('op:Grizzly Bears'), mm = H.put('op:Memnite'); const cd = big ? H.put('op:Colossal Dreadmaw') : null; H.settle();
+  check('activated', H.activate('me:Arena', 0, { pool: ['C', 'C', 'C'] }) === true, H.log(/Arena|chooses|fight|tapped/i, 6));
+  H.settle();
+  if (big) check('the Dreadmaw fought: the Shivan Dragon died, the Dreadmaw lives (5 damage), both tapped', sd.zone === 'graveyard' && cd.zone === 'battlefield' && cd.damage === 5 && cd.tapped && gb.zone === 'battlefield', [sd.zone, cd.zone, cd.damage, cd.tapped, H.log(/Arena|chooses|fight|tapped/i, 6)]);
+  else check('the Memnite fought and died; the Shivan Dragon lives tapped; the Bears untouched', mm.zone === 'graveyard' && sd.zone === 'battlefield' && sd.tapped && gb.zone === 'battlefield', [mm.zone, sd.zone, sd.tapped, H.log(/Arena|chooses|fight|tapped/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

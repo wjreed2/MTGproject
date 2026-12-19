@@ -114,6 +114,10 @@ function readWords(s) {
 // in the ability's first sentence are the fight's own target and its second target.
 function readThose(s, a) {
   if (!/^(?:then )?(?:those|the chosen) creatures fight each other$/.test(s)) return null;   // (T326: "the chosen creatures", Duel for Dominance)
+  // e2 (Arena): "Tap target creature you control and target creature of an opponent's choice they control. Those creatures fight
+  // each other.": you choose an opponent, that player chooses the second target among their creatures; the fight taps both (the taps
+  // are read as the fight's, read/tap.js)
+  if (/^tap target creature you control and target creature of an opponent's choice they control\. those creatures fight each other\.$/.test(lc(a && a.text).replace(/^\{[^:]*: /, ''))) return { who: 'target_own', mutual: 'fight', may: false, those: true, vs: 'opp_choice', tapBoth: true, upTo: false };
   const m = /^choose target ((?:[a-z]+ )*?)creature you control and (target creature (?:you don'?t control|an opponent controls))\./.exec(lc(a && a.text).replace(/^[a-z' ]+ \u2014 /, ''));   // (T326: an ability word first, "Coven — ")
   if (!m) return null;
   // the other effects must be ones that are known to act on the fight's own target as "the creature you control" (pump,

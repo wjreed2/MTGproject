@@ -4618,6 +4618,18 @@ const OPS = {
       if (!rp.length && c.length) rp = [c.slice().sort((x, y) => (P === g ? pw(x) - pw(y) : pw(y) - pw(x)))[0]];
     }
     const picks = rd.vs === 'self' ? (ctx.announcing || !ctx.src || ctx.src.zone !== 'battlefield' ? [] : [ctx.src]) : rp || chosen(g, e, ctx, () => {   // (T326 vs 'self', Hans Eriksson: this creature, no target)
+      // e2 (Arena; read/fight.js vs 'opp_choice'): you choose an opponent, who chooses the target among their creatures: the AI
+      // opponent takes one that survives the fight (the strongest), else its least valuable; you choose the opponent whose choice dies
+      if (rd.vs === 'opp_choice') {
+        const dt = !!ref && (ref.home || g).chars(ref).keywords.has('deathtouch');
+        const theirs = P => { const c = P.bf.filter(o => isCr(o) && canAim(o)); if (!c.length) return null;
+          const live = c.filter(o => !dt && (o.home || g).chars(o).toughness - (o.damage || 0) > pw(ref || o));
+          return (live.length ? live.sort((x, y) => pw(y) - pw(x)) : c.sort((x, y) => (x.def.mv || 0) - (y.def.mv || 0) || pw(x) - pw(y)))[0]; };
+        const opts = g.livingOpps().map(p => theirs(p.game)).filter(Boolean);
+        const best = opts.sort((x, y) => (lethal(y) ? 1 : 0) - (lethal(x) ? 1 : 0) || (y.def.mv || 0) - (x.def.mv || 0))[0];
+        if (best) g.note(`    ${best.home.name} chooses ${best.def.name}`);
+        return best ? [best] : [];
+      }
       const c = cands(), foe = c.filter(o => (o.home || g) !== g);
       let p = (g.pilot.chooseEnemyTargets(g, (g.isHuman ? c : foe.filter(lethal)), 1, 'damage', () => (g.isHuman ? c : foe.length ? foe : c)) || []).filter(o => c.includes(o)).slice(0, 1);
       if (!p.length && !rd.upTo && !rd.may && c.length && !g.isHuman) p = [(foe.length ? foe : c).slice().sort((a, b) => pw(a) - pw(b))[0]];
@@ -4631,6 +4643,7 @@ const OPS = {
     if (rd.vs === 'left_opp') { const lp = g.opps.find(p => p.game === leftOpp(g)); if (lp) ctx.tpLast = { opp: lp }; }
     const o = picks[0];
     if (!o || !isCr(o) || !isCr(mine) || o === mine) return false;
+    if (rd.tapBoth) for (const x of [mine, o]) if (!x.tapped) { x.tapped = true; (x.home || g).dirty(); (x.home || g).tappedNow([x]); g.note(`    ${x.def.name} is tapped`); }   // e2 (Arena)
     // the data's second fight effect for one sentence (Prey Upon): the same two creatures fight once (701.14); before 704.3 held
     // the state-based actions to the end of the resolution, the loser's death hid the repeat
     if ((ctx.fought || (ctx.fought = [])).some(x => x[0] === mine && x[1] === o && x[2] !== e && (!e.text || !x[3] || x[3] === e.text))) return false;
