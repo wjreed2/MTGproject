@@ -213,7 +213,7 @@ function useGaps(def) {
     // ctx.died / exiled / counteredAb ...), never on a bare probe table: D1c-b thisWayGaps asks it WITH the records (the same
     // walk, the same guards). Asked here it is null on every such card (Teferi's Response once D1e walked instants).
     const wayLater = (c, prev) => { if (!prev || !c || !c.text || !/\bthis way\b/i.test(c.text) || /^\s*unless\b/i.test(c.text) || !RB.isRead(c)) return false;
-      let r; try { r = RB.read(c); } catch (_) { return false; } return !!r && (r.k === 'way' || r.k === 'died_way'); };
+      let r; try { r = RB.read(c); } catch (_) { return false; } return !!r && (r.k === 'way' || r.k === 'died_way' || r.k === 'each_died'); };   // (e2: each_died, effects.js runList, Krenko's Buzzcrusher)
     // (T300 Ruinous Path: the data's spelled-out awaken clause is stripped by cards.js and run by the keyword's record, def.awakenDef)
     // T140: "When you pay this cost one or more times" on an effect (not a branch) of an ability that says "you may pay <cost> any
     // number of times": effects.js run pays it and queues the rest (Intrepid / Tainted Adversary)

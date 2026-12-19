@@ -220,6 +220,10 @@ function family(s) {
   // T326: "damage equal to the total mana value of the discarded cards" (Nahiri's Wrath: the cards its additional cost discarded,
   // obj.discardedFor; or the discard before it, ctx.discarded)
   if (/^(?:the )?total mana value of (?:the discarded cards|the cards discarded this way|cards discarded this way)$/.test(s)) return { what: 'discSumMv', t22: true };
+  // e2 (Pair o' Dice Lost): "X, where X is the total of two six-sided dice rolled": rolled once as it resolves (filter.js diceSum)
+  { const dm = /^(?:x, where x is )?the total of (two|three) (six|four|eight|ten|twelve|twenty)-sided dice rolled$/.exec(s); if (dm) return { what: 'diceSum', n: dm[1] === 'two' ? 2 : 3, sides: { four: 4, six: 6, eight: 8, ten: 10, twelve: 12, twenty: 20 }[dm[2]] }; }
+  // e2 (Wernog, Rider's Chaplain): "the number of opponents who investigated this way": the opponents who said yes (ctx.madeBy)
+  if (/^the number of opponents who investigated this way$/.test(s)) return { what: 'madeByYes' };
   // T326 (Goblin Traprunner): "flip three coins; for each flip you win": the wins of the flips the effect makes as it resolves
   // (effects.js create_token flips them, ctx.coinWins)
   if ((m = /^flip (two|three|four|five|\d+) coins[;.,] for each flip you win$/.exec(s))) return { what: 'coinWins', n: num(m[1]), t22: true };
@@ -449,6 +453,7 @@ function family(s) {
   if ((m = /^(?:for each|each|the number of) (?:([a-z+/0-9-]+) )?counters? removed this way$/.exec(s))) return { what: 'carry', step: 'counters_removed', kind: m[1] || null };
   if ((m = /^(?:for each|the number of|(?:the )?amount of|all|all the) (?:([a-z+/0-9-]+) )?counters? on (it|this [a-z]+|~)$/.exec(s)) || (m = /^()([a-z+/0-9-]+) counters? on (this [a-z]+|~)$/.exec(s))) { const k = m[2] && m[1] === '' ? m[2] : m[1]; return { what: 'count', count: 'counters', of: 'self', kind: k && k !== 'counter' ? k : null, lki: true }; }
   if (/^(?:(?:x, where x is )?the number of |for each )?creatures? in your party$|^in your party$/.test(s)) return { what: 'count', count: 'party', whose: 'you' };   // P35b: 700.8 (Cleric, Rogue, Warrior, Wizard: one each)
+  if (/^(?:for each|the number of) (?:creatures?|permanents?) that phased out this way$/.test(s)) return { what: 'count', count: 'step', step: 'phased' };   // e2 (Out of Time): effects.js phase_out ctx.phasedWay
   { const dw = /^for each (creature|permanent|artifact|land|enchantment|planeswalker|nonland permanent) (destroyed|exiled|sacrificed) this way$/.exec(s); if (dw) return { what: 'count', count: 'step', step: 'removed', noun: dw[1], verb: dw[2] }; }   // P35b: what the step before it removed (ctx.removedAll)
   // P35e: what the step before it did, by its own record: discarded (ctx.discarded), tapped (ctx.tappedWay) (revealed / exiled /
   // milled this way stay unread: a reveal from the hand records nothing yet); noun: the cards / creatures of that kind (read/discard.js cardKind)
@@ -1042,7 +1047,7 @@ const OWN = [
   r => r.what === 'stat' && !!r.stepStat,   // T255 (filter.js ownAmount)
   r => r.what === 'stat' && r.of === 'self' && r.named,
   r => r.what === 'stat' && ['died', 'exiledWay', 'thatPerm', 'theyExiled', 'beheld'].includes(r.of),   // T6
-  r => r.what === 'count' && (r.count === 'oppMax' || (r.count === 'step' && r.step === 'drawn') || r.count === 'attackingThem'),   // T6
+  r => r.what === 'count' && (r.count === 'oppMax' || (r.count === 'step' && (r.step === 'drawn' || r.step === 'phased')) || r.count === 'attackingThem'),   // T6
   r => r.what === 'pow2',   // T6
   r => r.what === 'exileMaxMv',   // T99
   r => r.what === 'equipMaxMv',   // T326 (Tetsuo, Imperial Champion: filter.js, the source's Equipment)

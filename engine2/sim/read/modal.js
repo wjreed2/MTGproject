@@ -263,6 +263,14 @@ function readAll(e, text, def) {
       && o.flat().length === 2 && o.flat().some(x => x && x.op === 'play_from_zone') && o.flat().some(x => x && x.op === 'bounce')) {
       for (const x of o.flat()) if (x && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
       return { form: 'hit_bf_or_hand', modes: null }; } }
+  // e2 (Elspeth Resplendent): "Put a +1/+1 counter and a counter from among flying, first strike, lifelink, or vigilance on it."
+  // filed as one mode per keyword counter, each a put_counter: one kind chosen as it resolves, on the creature the +1/+1 counter
+  // went on (effects.js 'kw_counter_on_it')
+  { const o = e.modes.options.map(x => [].concat(x)), m = /^and a counter from among ((?:[a-z ]+, )+)or ([a-z ]+) on it\.?$/.exec(lc(et || text).trim());
+    const kinds = m ? m[1].split(/,\s*/).filter(Boolean).concat([m[2]]).map(x => x.trim()) : null;
+    if (kinds && n === kinds.length && o.every((l, i) => l.length === 1 && l[0] && l[0].op === 'put_counter' && lc(l[0].counter_kind || '') === kinds[i])) {
+      for (const x of o.flat()) if (x && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
+      return { form: 'kw_counter_on_it', kinds, modes: null }; } }
   // e2 (Staff Room): "Whenever a creature you control deals combat damage to a player, turn that creature face up or put a +1/+1
   // counter on it." filed as two modes (transform_flip, put_counter): the creature of the event (effects.js 'faceup_or_counter')
   { const o = e.modes.options.map(x => [].concat(x));

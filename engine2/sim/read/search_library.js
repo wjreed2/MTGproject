@@ -114,6 +114,8 @@ function qualOf(q, find) {
   // (Pyre of Heroes): "that creature" is the sacrificed one (find.shareSac; the handler's env.sacTypes, 702.73a changelings)
   // T326 (Auratouched Mage): "an Aura card that could enchant it": one this ability's source could legally wear (effects.js find.enchantSrc)
   if (eat(/\s+that could enchant it$/)) find.enchantSrc = true;
+  // e2 (Sovereigns of Lost Alara): "an Aura card that could enchant that creature": one the trigger's creature could wear (effects.js find.enchantEvt)
+  if (eat(/\s+that could enchant that creature$/)) find.enchantEvt = true;
   if (eat(/\s+with no abilities$/)) find.noAbil = true;
   if ((m = eat(/\s+that'?s exactly (two|three|four|five) colou?rs$/))) find.nColors = ({ two: 2, three: 3, four: 4, five: 5 })[m[1]];   // T326 (Guildpact Paragon): fits nColors   // T326 (Fang-Druid Summoner): filter.js hasAbilities (effects.js find.noAbil)
   // T326 (Evolving Door): "count the colors of the sacrificed creature, then search your library for a creature card that's exactly
@@ -796,12 +798,15 @@ function read(e, a, def, done) {
           if (x !== tgt[0]) Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false });
           if (x.op === 'mill' || x.op === 'choose') x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'search_library' };   // (read before this search)
         }
-      } else if (!rd.unread && rd.to !== 'oppSplit' && rd.to !== 'randDiff' && later.some(x => /\bchooses?\b|\bthe chosen cards?\b/.test(x))) rd.unread = 'a player chooses among the found cards: ' + (later.find(x => /\bchooses?\b/.test(x)) || '').slice(0, 50); }
+      } else if (!rd.unread && rd.to !== 'oppSplit' && rd.to !== 'randDiff' && !(rd.to === 'exile' && later.join(' ').startsWith('an opponent chooses one of those cards. shuffle that card into your library.')) && later.some(x => /\bchooses?\b|\bthe chosen cards?\b/.test(x))) rd.unread = 'a player chooses among the found cards: ' + (later.find(x => /\bchooses?\b/.test(x)) || '').slice(0, 50); }
     // T219: "search your library for an artifact card, exile it" with another ability of the card about "the exiled card" (Hoarding
     // Dragon, 607.2a): the card exiled is linked to this source (effects.js marks exiledWith; read/bounce.js 'exiled_with')
     if (rd.to === 'exile' && !rd.unread && def && (def.abilities || []).some(b => b !== a && (/\bthe exiled card\b/.test(lc(b.text)) || (def.name && lc(b.text).includes('that was exiled with ' + lc(def.name)))))) rd.link = true;   // (T326: "…a card at random that was exiled with <name>", Skyship Weatherlight)
     // e2 (Curse of Misfortunes): "put it onto the battlefield attached to that player": the Curse enchants the source's enchanted player (effects.js; read/attach.js 'by')
     if (rd.to !== 'hand' && rd.find && rd.find.notNamesOn === 'ench_player' && /\bsearch your library for a curse card that doesn'?t have the same name as a curse attached to enchanted player, put it onto the battlefield attached to that player\b/.test(lc(at))) { rd.auraOn = 'ench_player'; rd.to = 'battlefield'; rd.shuffle = true; }
+    // e2 (Sovereigns of Lost Alara): "… an Aura card that could enchant that creature, put it onto the battlefield attached to that
+    // creature, then shuffle": the trigger's creature wears it as it enters (effects.js auraOn 'evt'; read/attach.js 'by')
+    if (rd.to !== 'hand' && rd.find && rd.find.enchantEvt && a && a.trigger && /\bsearch your library for an aura card that could enchant that creature, put it onto the battlefield attached to that creature, then shuffle\b/.test(lc(at))) { rd.auraOn = 'evt'; rd.to = 'battlefield'; rd.shuffle = true; }
     // T326 batch E (Bitterheart Witch): "… put it onto the battlefield attached to target player": the attach part's target player (read/attach.js 'by' tp)
     if (rd.to !== 'hand' && !rd.auraOn && /\bsearch your library for an? curse card, put it onto the battlefield attached to target player\b/.test(lc(at)) && (a.effects || []).some(x => x && x.op === 'attach' && x.target && x.target.who === 'target_player')) { rd.auraOn = 'target_player'; rd.to = 'battlefield'; }
     return dataSane(rd, e);

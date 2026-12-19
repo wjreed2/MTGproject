@@ -1109,15 +1109,12 @@
   },
   {
    "card": "Sanctum of All",
-   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "variation": "read: Shrine triggers once more while you control six or more Shrines (play rows in sim-part-e2)",
    "steps": [
     {
-     "expect": {
-      "words:extra_trigger": "wpart:Sanctum of All:extra_trigger:has"
-     }
+     "put": "me:Sanctum of All"
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Krang, the All-Powerful",

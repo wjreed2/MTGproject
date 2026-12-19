@@ -14,7 +14,8 @@
 //                       spell, it phases out")
 //           'pair'      "this creature and that creature phase out" (the source and the event's other creature)
 //           'proliferated'  any number of the permanents you control the proliferate before it put counters on (T115)
-//   until   'source_leaves'  "phases out until this enchantment / ~ leaves the battlefield" (it phases in when the source
+//   until   'source_held'    "it can't phase in for as long as you control this Saga": waits while its source stays yours
+//           'source_leaves'  "phases out until this enchantment / ~ leaves the battlefield" (it phases in when the source
 //                            leaves, not before: Game#phaseIns); tapIn: "Tap that creature as it phases in this way"
 //   unread  the words, when not understood (the handler records a gap and does nothing): phasing in, choices of type,
 //           counts from other words, delayed phasing, "can't phase in" durations.
@@ -61,8 +62,13 @@ function readWords(e, s, def, a) {
   // branch read/branch.js paid_times; effects.js phase_out n 'amount')
   { const pm = /^up to that many (other )?target ((?:artifacts|creatures|enchantments|lands|planeswalkers)(?:,? (?:and\/or )?(?:artifacts|creatures|enchantments|lands|planeswalkers))*) phase out$/.exec(body);
     if (pm && /\bwhen you pay this cost one or more times\b/.test(at) && !/ until\b/.test(body.replace(/^.*? phases? out/, ''))) return { what: 'target', n: 'amount', upTo: true, other: !!pm[1] }; }
-  for (const re of UNREAD) if (re.test(body)) return { unread: s };
-  if (/\bcan'?t phase in\b/.test(at)) return { unread: s + " (can't phase in)" };
+  const untapThose = /^untap all creatures, then those creatures phase out until (?:this enchantment|~) leaves the battlefield$/.test(body);   // e2 (Out of Time): read below
+  if (!untapThose) for (const re of UNREAD) if (re.test(body)) return { unread: s };
+  // e2 (The Phasing of Zhalfir): "Another target nonland permanent phases out. It can't phase in for as long as you control this
+  // Saga.": it stays phased out while this permanent's controller keeps it on the battlefield (rd.until 'source_held': Game#untapPhasing
+  // waits; once that ends it phases in at its controller's next untap step, 702.26a)
+  if (/^another target [a-z ]+ phases out\. (?:it|that permanent) can'?t phase in for as long as you control (?:this (?:saga|enchantment|artifact|creature)|~)\.?$/.test(at.replace(/^[^—]*— /, '').trim())) rd.until = 'source_held';
+  else if (/\bcan'?t phase in\b/.test(at)) return { unread: s + " (can't phase in)" };
   const tail = body.replace(/^.*? phases? out/, '');
   if (/^ until (?:this enchantment|this artifact|~|[a-z' ,.]+) leaves the battlefield\b/.test(tail)) {
     rd.until = 'source_leaves';
@@ -70,6 +76,8 @@ function readWords(e, s, def, a) {
     if (e.condition && /\bleaves the battlefield\b/i.test(String(e.condition.text || ''))) rd.condRead = true;   // the duration is this reading's, not a branch
   } else if (/^ until\b/.test(tail)) return { unread: s };
   if (/\bunless\b/.test(s) || (e.condition && /^unless you pay\b/i.test(String(e.condition.text || '')))) rd.unless = true;   // runList's "unless you pay" (Vaporous Djinn)
+  // e2 (Out of Time): "untap all creatures, then those creatures phase out …": every creature on the battlefield (the untap's)
+  if (untapThose && /^(?:then )?those creatures$/.test(subj)) return Object.assign(rd, { what: 'all', whose: 'each' });
   if (/^all permanents you control$|^all lands you control$|^all (?:creatures|artifacts) you control$/.test(subj)) return Object.assign(rd, { what: 'all', whose: 'you' });
   if (/^each creature target player controls$/.test(subj) || /^each creature target player controls\b/.test(s)) return Object.assign(rd, { what: 'all', whose: 'target_player' });
   if (/^each creature target opponent controls$/.test(subj)) return Object.assign(rd, { what: 'all', whose: 'target_opponent' });
@@ -89,6 +97,7 @@ function readWords(e, s, def, a) {
     if (m[1] === 'up to one') { upTo = true; n = 1; }
     else if (m[2]) { upTo = true; n = NUM[m[2]]; }
     else if (/^any number/.test(m[1] || '')) { upTo = true; n = 'any'; }
+    else if (m[3] === 'another') { n = 1; m[4] = 'other '; }
     else if (m[3]) n = NUM[m[3]];
     if (n == null) return { unread: s };
     return Object.assign(rd, { what: 'target', n, upTo, other: !!m[4] || /\bother\b/.test(m[1] || '') });

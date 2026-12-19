@@ -476,6 +476,9 @@ function read(e, a, def) {
       if (e.condition && /^the first (?:nonlegendary )?(?:instant or sorcery|instant|sorcery|creature|artifact|enchantment)? ?spell you cast each turn$/i.test(String(e.condition.text || '').trim())) { rd.condRead = true; rd.condText = e.condition.text; e.condition = null; }
       return (e.rd = rd);
     }
+    // e2 (Silverquill, the Disputant): "Each instant and sorcery spell you cast has casualty 1.": every such spell, not only the first
+    const m2 = /^each (instant and sorcery|instant or sorcery|instant|sorcery|creature|artifact|enchantment) spell you cast has casualty (\d+)\.?$/.exec(la);
+    if (m2) { rd.form = 'spell_kw'; rd.n = +m2[2]; rd.spell = { type: /^instant (?:and|or) sorcery$/.test(m2[1]) ? 'instant and sorcery' : m2[1], non: null, sub: null, from: null }; return (e.rd = rd); }
   }
   // T133: conspire granted to spells (702.78a): "Each noncreature spell you cast has conspire" (Raiding Schemes), "Each red or
   // green instant or sorcery spell you cast has conspire" (Wort), "Each noncreature spell you cast from exile has conspire"

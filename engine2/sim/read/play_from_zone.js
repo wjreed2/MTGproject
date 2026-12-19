@@ -488,6 +488,10 @@ function classify(e, rd, w, at, def, a) {
     && /\b(?:if an? [a-z ]+ card is revealed this way|otherwise|if it'?s an? [a-z ]+ card), put it into your hand\b/.test(at)) { rd.form = 'put'; rd.pool = 'revealed_it_hand'; return; }   // (T326 Garruk, Savage Herald: "If it's a creature card, put it into your hand")
   if (from === 'library' && to === 'battlefield') {
     rd.form = 'put'; rd.pool = 'revealed'; rd.tapped = /\bonto the battlefield tapped\b/.test(w);
+    // e2 (Elspeth Resplendent: "… from among them onto the battlefield with a shield counter on it"): it enters with it (122.6); the
+    // data's put_counter under this put is this put's (rdBy)
+    { const wc = /\bonto the battlefield(?: tapped)? with (an?|one|two|three|\d+) (\+1\/\+1|[a-z]+) counters? on it$/.exec(w);
+      if (wc && num(wc[1])) { rd.withCounters = { [wc[2]]: num(wc[1]) }; for (const x of listOf(e.sub, [])) if (x && x.op === 'put_counter') x.rdBy = 'play_from_zone'; } }
     // T326 (Isolated Watchtower: "If a basic land card is revealed this way, put it onto the battlefield tapped", the data's words
     // being only its object, "basic land card, put onto the battlefield tapped"): the kind is the object's words before the comma
     { const ft = /^((?:basic |nonbasic )?(?:land|creature|artifact|enchantment|permanent) card), put onto the battlefield( tapped)?$/.exec(lc(f.text || '').trim());

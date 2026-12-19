@@ -674,6 +674,7 @@ class Game {
       // Meld: moot without the other half in the deck (Mishra, Claimed by Gix without Phyrexian Dragon Engine).
       if (k === 'meld') { const pm = /a creature named ([^,.]+?) (?:are|is) attacking|and (?:a creature named )?([^,.]+?), and you both own and control them/i.exec(d.text || ''); const partner = pm && (pm[1] || pm[2]); if (partner && !['library', 'hand', 'graveyard', 'exile', 'command'].some(z => (this.you[z] || []).some(o => o.def.name === partner)) && !this.bf.some(o => o.def.name === partner)) continue; }
       if ((d.abilities || []).some(ab => String(ab.text || '').toLowerCase().startsWith(k + ' —'))) continue;   // an ability word: the ability itself is in the data
+      if ((d.restrictions || []).some(r => String((r && r.text) || '').toLowerCase().startsWith(k + ' —')) && (() => { const l = require('./read/ability_word').labelOf(d, k); return !!l && !l.unread; })()) continue;   // e2 (Galactus): a card-level rule under it
       if (require('./read/ability_word').WORDS.includes(k) && !require('./read/ability_word').unreadLines(d, k)) continue;   // K8: an ability word whose every line is read (read/ability_word.js), wherever the data put it (a spell's branch: Foolish Fate)
       // (T326, Seven of Nine: a label word, 207.2c/d, whose every line read/ability_word.js labelOf finds in the data's records)
       { const lab = require('./read/ability_word').labelOf(d, k); if (lab && !lab.unread) continue; }
@@ -986,6 +987,8 @@ class Game {
     // T265: "until your next turn": until this player's next turn begins (its own turns are counted by turnSeq; turnKey also
     // changes on each opponent's turn, so a check made only then saw the emblem alive again after that turn had passed)
     if (em.until === 'next_turn' && em.s0 != null) return (this.turnSeq || 0) === em.s0;
+    // e2 (Season of the Bold): "until the end of your next turn": this turn, the others' turns after it, and the whole of this player's next one
+    if (em.until === 'next_turn_end' && em.s0 != null) return (this.turnSeq || 0) === em.s0 || ((this.turnSeq || 0) === em.s0 + 1 && (T ? T.active === this : true));
     return !(now !== em.t0 && (T ? T.active === this : true) && this.turnKey !== em.k0);
   }
   addEmblem(em, statics) {
@@ -1131,7 +1134,7 @@ class Game {
     // (read/grant_ability.js inheritOf: which cards, in which zone; fields only)
     const fits = c => !inh.whats || inh.whats.some(w => w === 'historic' ? false : (c.def.subLc || []).includes(w) || c.def.types.has(w));
     if (inh.zone === 'top') { const c = this.you.library[0]; return c && fits(c) ? [c] : []; }
-    if (inh.zone === 'exile') return (this.table ? this.table.games : [this]).flatMap(h => h.you.exile).filter(c => (c.exiledWith === obj || obj.imprinted === c) && fits(c));
+    if (inh.zone === 'exile') return (this.table ? this.table.games : [this]).flatMap(h => h.you.exile).filter(c => (inh.counter ? ((c.counters || {})[inh.counter] || 0) > 0 : (c.exiledWith === obj || obj.imprinted === c)) && fits(c));   // (e2 Rex: inh.counter, any card in exile with that counter)
     if (inh.zone === 'battlefield') {
       const all = this.bf.map(o => [o, true]).concat((inh.whose === 'any' || inh.whose === 'opp') && this.table ? this.foreignBf().map(o => [o, false]) : []).filter(([o, mine]) => inh.whose !== 'opp' || !mine);
       return all.filter(([o]) => o !== obj && (!inh.whats || inh.whats.some(w => w === 'creature' ? (o.home || this).isCreature(o) : o.def.types.has(w) || F.hasSub(o.home || this, o, w)))
@@ -5451,6 +5454,16 @@ class Game {
     for (const o of goaded) {
       { const at = this.attackAtNow(o); if (at) { if (!out.includes(o)) out.push(o); this.attackPlan.set(o, at); if (this.walkerPlan) this.walkerPlan.delete(o); continue; } }   // P54g: that player
       { const wr = this.walkerReqNow(o); if (wr && this.mayAttackAt(o, wr.p, wr.walker)) { if (!out.includes(o)) out.push(o); this.attackPlan.set(o, wr.p); this.walkerPlan = this.walkerPlan || new Map(); this.walkerPlan.set(o, wr.walker); continue; } }   // T326: Gideon Jura
+      // e2 (Galactus): "attacks an opponent with the most life among your opponents each combat if able" (read/restriction.js
+      // mustCard must.atMost): one of those it may attack; none of them, and it need not attack
+      if (!o.goad && this.cardMust(o).some(x => x.atMost === 'life')) {
+        const living = this.livingOpps(), top = Math.max(...living.map(p => p.life)), most = living.filter(p => p.life === top && this.mayAttackAt(o, p));
+        if (!most.length) { const i = out.indexOf(o); if (i >= 0 && !attackers.includes(o)) out.splice(i, 1); continue; }
+        const cur = this.attackPlan.get(o);
+        const pick = cur && most.includes(cur) ? cur : most.length > 1 && this.pilot.chooseForcedDefender ? this.pilot.chooseForcedDefender(this, o, most, most[0]) || most[0] : most[0];
+        if (!out.includes(o)) out.push(o);
+        this.attackPlan.set(o, most.includes(pick) ? pick : most[0]); if (this.walkerPlan) this.walkerPlan.delete(o); continue;
+      }
       const gb = this.gambitNow(o), eq = (T && T.games.find(h => h !== this && h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped'))) || this.sameNameGoader(o);   // (T326: or a same-name goad)
       const gd = o.goad ? o.goad : eq ? { by: eq } : null, by = gb ? gb.by : gd ? gd.by : null;
       const living = this.livingOpps(), others = living.filter(p => p.game !== by);
@@ -8339,6 +8352,7 @@ class Game {
         else ctx.dieExile = true;
       }
       if (!fizzled && d.rdReps && d.rdReps.enterExileTurn && this.table) { this.table.enterExileTurn = { key: this.table.turnId(), nontoken: d.rdReps.enterExileTurn.nontoken, src: obj }; this.note('    this turn, creatures that would enter without being cast are exiled instead'); }   // T92 (Hallowed Moonlight)
+      if (!fizzled && d.rdReps && d.rdReps.loseNext && this.table) { this.loseNext = Object.assign({ key: this.table.turnId(), by: obj }, d.rdReps.loseNext); this.note(`    the next time ${this.name} would lose the game this turn, they draw ${d.rdReps.loseNext.draw} cards and their life total becomes ${d.rdReps.loseNext.life} instead`); }   // e2 (Stunning Reversal: read/replacement.js lose_next_turn)
       if (!fizzled && d.rdReps && d.rdReps.gyTurn) { this.gyTurnKey = this.table ? this.table.turnId() : this.turnKey; this.gyTurnBy = obj; this.note(`    this turn, cards that would go to ${this.name}'s graveyard are exiled instead`); }   // T2 (read/replacement.js gy_turn)
       if (fizzled) this.note(`    ${d.name} fizzles (no legal target)`);
       else for (let i = 0; i < times && !this.over; i++) {
@@ -9652,7 +9666,8 @@ class Game {
    * that (Game#phaseInLeft). Control that ended while it was phased out (702.26f) gives it back as it phases in.
    */
   untapPhasing(phasing) {
-    const waits = o => (o.phasedWith && o.phasedWith !== this) || (o.phaseUntil && o.phaseUntil.src && o.phaseUntil.src.zone === 'battlefield') || (o.attachedTo && o.attachedTo.zone === 'phased');
+    // (e2: phaseUntil.held, "can't phase in for as long as you control this Saga": only while it is still that player's)
+    const waits = o => (o.phasedWith && o.phasedWith !== this) || (o.phaseUntil && o.phaseUntil.src && o.phaseUntil.src.zone === 'battlefield' && (!o.phaseUntil.held || (o.phaseUntil.src.home || o.phaseUntil.held) === o.phaseUntil.held)) || (o.attachedTo && o.attachedTo.zone === 'phased');
     for (const o of (this.phased || []).slice()) if (o.zone === 'phased' && !waits(o)) this.phaseIn(o);
     if (phasing.length) this.phaseOutWith(phasing);
   }
@@ -9674,7 +9689,7 @@ class Game {
   /** "Phases out until <source> leaves the battlefield" (Oubliette, The Moment): it phases in as the source leaves (a state check). */
   phaseInLeft() {
     let any = false;
-    for (const o of (this.phased || []).slice()) if (o.zone === 'phased' && o.phaseUntil && o.phaseUntil.src && o.phaseUntil.src.zone !== 'battlefield') any = this.phaseIn(o) || any;
+    for (const o of (this.phased || []).slice()) if (o.zone === 'phased' && o.phaseUntil && !o.phaseUntil.held && o.phaseUntil.src && o.phaseUntil.src.zone !== 'battlefield') any = this.phaseIn(o) || any;
     return any;
   }
   /** One permanent phases out: treated as though it does not exist until this player's next untap step. No leaves- or enters-triggers. */
@@ -11514,7 +11529,6 @@ const K2_WRONG = {
   'Overpowering Attack': '"If it\'s your main phase, there is an additional combat phase after this phase, followed by an additional main phase": none is given in the second main phase (only before combat)',
   'Glacial Dragonhunt': '"When you discard a nonland card this way, … deals 3 damage to target creature": a reflexive trigger, its target chosen after the discard; here the target is chosen as the spell is cast',
   // K7 (bargain cards): sentences other than bargain that the kernel does not play right
-  'Back for Seconds': '"If this spell was bargained, you may put one of those cards with mana value 4 or less onto the battlefield instead": the other returned card does not reach the hand (bargained, Hill Giant and Serra Angel targeted: only the Giant came back)',
   "Kellan's Lightblades": '"Deals 3 damage to target attacking or blocking creature. If this spell was bargained, destroy that creature instead": not verified (in a kernel scenario aimed at an attacking creature neither happened)',
   // Kernel scenarios (scripts/sim-playtest-sonnet-b-test.js) check every sentence of these three, but the card pass cannot yet reach one part, so by the coverage rule they stay flagged
   'Subira, Tulzidi Caravanner': 'every sentence is checked by a kernel scenario, but the card pass never reaches the "draw a card" part (needs a creature that deals combat damage to a player), so it is not proved to run there',

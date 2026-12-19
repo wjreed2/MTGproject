@@ -302,6 +302,8 @@ function inheritOf(at, def) {
   if ((x = /^all ([a-z]+) cards in (your graveyard|all graveyards)$/.exec(src)) && words(x[1])) return { zone: 'graveyard', what: x[1], whats: [x[1]], all: x[2] === 'all graveyards' };
   if ((x = /^all (?:([a-z]+) )?cards exiled with (?:it|this (?:creature|artifact|permanent)|~)$/.exec(src)) && (!x[1] || words(x[1]))) return { zone: 'exile', whats: x[1] ? [x[1]] : null };
   if (src === 'the exiled card') return { zone: 'exile', whats: null };
+  // e2 (Rex, Cyber-Hound): "all cards in exile with brain counters on them": any player's exiled card with that counter, however it got there
+  if ((x = /^all cards in exile with ([a-z]+) counters on them$/.exec(src))) return { zone: 'exile', whats: null, counter: x[1] };
   if (src === "creatures you control that don't have the same name as this creature") return { zone: 'battlefield', whats: ['creature'], whose: 'you', notSameName: true };
   if (src === 'each other creature with a +1/+1 counter on it') return { zone: 'battlefield', whats: ['creature'], whose: 'any', other: true, counter: '+1/+1' };
   if (src === 'all creatures your opponents control') return { zone: 'battlefield', whats: ['creature'], whose: 'opp' };   // T190: Drana and Linvala (Game#inheritFrom: the opponents' creatures)
@@ -711,8 +713,8 @@ function formOf(a, e, def) {
       // type get +3/+3 and have vigilance and hexproof."": the group static on the type the choice before it made (effects.js)
       { const st = /\bof the chosen type\b/i.test(em[1]) ? groupStatic(em[1]) : null;
         if (st && st.some(x => x.target.object.chosenSub) && ((a && a.effects) || []).some(x => x && x.op === 'choose')) return { form: 'emblem', text: em[1], how: 'static', statics: st, chosenType: true }; }
-      if (gr && gr.kind === 'static' && sub.length && sub.every(x => ((x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword && !x.keyword_param)) && !x.condition && x.target && x.target.object && x.target.object.all && !x.target.object.text))
-        return { form: 'emblem', text: em[1], how: 'static' };
+      if (gr && gr.kind === 'static' && sub.length && sub.every(x => ((x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword && (!x.keyword_param || (x.keyword === 'ward' && /^\{\d+\}$/.test(x.keyword_param))))) && !x.condition && x.target && x.target.object && x.target.object.all && !x.target.object.text))
+        return { form: 'emblem', text: em[1], how: 'static' };   // (e2: ward {N} too, Teferi Akosa of Zhalfir: ward.js reads the cost from keyword_param)
       // T326 batch 13 (Saheeli, Filigree Master): group pumps beside a spell cost cut of your own (cards.js emblemWrap), the quotes
       // the emblem's statics (Game#addEmblem; read/cost.js reads the cut as a static)
       if (gr && gr.kind === 'static' && sub.length && sub.some(x => x.op === 'cost_reduction') && sub.every(x => ((x.op === 'pump' && x.pump) || x.op === 'cost_reduction') && !x.condition && x.target && x.target.object && x.target.object.all && !x.target.object.text))
@@ -833,8 +835,8 @@ function formOf(a, e, def) {
   // turn, …" (First Day of Class), "+1: Until your next turn, whenever …": a trigger of the player for a while, kept as a
   // temporary command-zone source (Game#addEmblem until); its head (without the duration) and effects are their own readers'
   if (gr && gr.kind === 'triggered' && gr.event && sub.length && !/"/.test(text)) {
-    const t0 = text.trim().replace(/^(?:[+−-]?(?:\d+|x): )/i, '').replace(/^(?:[ivx]+(?:, [ivx]+)* — )/i, '');
-    let m = /^(until end of turn|this turn|until your next turn),? (whenever .+)$/i.exec(t0) || /^(whenever [^,]+?) this turn(, .+)$/i.exec(t0);
+    const t0 = text.trim().replace(/^(?:[+−-]?(?:\d+|x): )/i, '').replace(/^(?:[ivx]+(?:, [ivx]+)* — )/i, '').replace(/^(?:\{p\})+ — /i, '');   // (e2: a Season's pawprint mode, Season of the Bold)
+    let m = /^(until end of turn|this turn|until your next turn|until the end of your next turn),? (whenever .+)$/i.exec(t0) || /^(whenever [^,]+?) this turn(, .+)$/i.exec(t0);
     // the duration only in the ability's words ("II, III — Until end of turn, whenever a Kraken … attacks, draw a card.", Summon:
     // Leviathan; the effect's words begin at "whenever")
     if (!m && /^whenever /i.test(t0) && e.duration === 'eot') { const lw = new RegExp('(until end of turn|this turn|until your next turn),? ' + t0.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').exec(at); if (lw && ((SCOPE_HEAD.test(t0) && (!OBJECT_EVENTS[gr.event] || OPP_BLOCK_HEAD.test(t0))) || (gr.event === 'attack' && ATTACK_HEAD.test(t0)))) m = [t0, lw[1], t0]; }   // T30: an emblem hears attacks (Game#_emit rdA)   // T30: attack triggers are heard by an emblem (Game#_emit rdA)   // (block and combat events: Game#dispatchBlocks / damage batches, which an emblem is not heard by)
@@ -847,14 +849,14 @@ function formOf(a, e, def) {
       if (bm && !(OBJECT_EVENTS[gr.event] && aboutHolder(lc(quoted(text)), def)) && !/\btarget\b/i.test(hd.slice(bm[0].length)) && !/\bthat (planeswalker|type)\b|\bof that type\b/i.test(hd)) {
         for (const x of sub) { const o = x.target && x.target.object; if (o && /^the entering (creature|permanent|land|artifact)$/i.test(String(o.text || '').trim())) o.text = 'the ' + RegExp.$1.toLowerCase() + ' that entered'; }
         const h2 = 'Whenever a creature' + head.slice(bm[0].length);
-        return { form: 'turn_trigger', head: h2, event: gr.event, until: lead === 'until your next turn' ? 'next_turn' : 'eot', bound: bm[1].toLowerCase() };
+        return { form: 'turn_trigger', head: h2, event: gr.event, until: lead === 'until your next turn' ? 'next_turn' : lead === 'until the end of your next turn' ? 'next_turn_end' : 'eot', bound: bm[1].toLowerCase() };
       }
       if (!/\btarget\b/i.test(hd) && !/^whenever (?:it|this [a-z]+|enchanted|equipped)\b/i.test(hd) && !/\bthat (creature|planeswalker|type)\b|\bof that type\b/i.test(hd))
       {
         // the data names the creature the trigger is about "the entering creature": the event's object, as the effects read it
         for (const x of sub) { const o = x.target && x.target.object; if (o && /^the entering (creature|permanent|land|artifact)$/i.test(String(o.text || '').trim())) o.text = 'the ' + RegExp.$1.toLowerCase() + ' that entered'; }
         const sc = SCOPE_HEAD.exec(head), scope = !sc ? (gr.event === 'attack' && ATTACK_HEAD.test(head) && !/\byou control\b/i.test(head.split(',').slice(-2).join(',')) ? 'any' : null) : /opponent/i.test(sc[1]) ? 'opponent' : /player/i.test(sc[1]) ? 'any' : null;
-        return Object.assign({ form: 'turn_trigger', head: head.charAt(0).toUpperCase() + head.slice(1), event: gr.event, until: lead === 'until your next turn' ? 'next_turn' : 'eot' }, scope ? { scope } : {});
+        return Object.assign({ form: 'turn_trigger', head: head.charAt(0).toUpperCase() + head.slice(1), event: gr.event, until: lead === 'until your next turn' ? 'next_turn' : lead === 'until the end of your next turn' ? 'next_turn_end' : 'eot' }, scope ? { scope } : {});
       }
     }
   }

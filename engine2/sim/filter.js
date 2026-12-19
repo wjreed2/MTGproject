@@ -38,6 +38,9 @@ function interpretText(text) {
       textCache.set(key, out); return out; } }
   // e2: "noncreature; up to one per opponent" (Welcome to . . .): the count is the effect's scope (up_to, each_opponent), not a quality
   eat(/;\s*up to one (?:per|for each) (?:opponent|player)$/);
+  // e2 (Teferi Akosa of Zhalfir): "mana value X or less, where X is the number of creatures tapped this way": the X (an amount the
+  // effect's reader counts, rd.xAmt) is no quality of the object; eaten before "tapped" below reads it as one
+  if (/\bmana value x or less\b/.test(rest)) eat(/,? where x is the number of [a-z]+ tapped this way$/g, () => true);
   // P35: "with mana value less than or equal to the number of cards in your hand", "power less than or equal to the number of
   // creatures you control" (read first, whole: the words of the count are the amount's, not
   // qualifiers of this filter): the count is an amount read/amount.js reads, counted for the source's controller as it is checked
@@ -864,6 +867,11 @@ function controlClause(g, clause, src, not) {
       const kind = m[1].replace(/s$/, ''), names = m[2].split(/, (?:and )?/).map(x => x.trim()).filter(Boolean);
       const fits = o => (kind === 'equipment' ? !!o.def.isEquipment : kind === 'permanent' ? true : kind === 'creature' ? g.isCreature(o) : o.def.types.has(kind));
       if (!names.every(nm => g.bf.some(o => fits(o) && lc(o.def.name) === nm && (o.home || g) === g))) return false; continue; }
+    // e2 (Galactus: "unless you control a creature named Silver Surfer, Galactus's Herald"): one name, its comma part of it
+    if ((m = /^(creature|permanent|artifact|enchantment|land|planeswalker) named ([a-z0-9' -]+, [a-z0-9' -]+)$/.exec(t)) && !/\b(?:and|or)\b/.test(m[2])) {
+      const kind = m[1], name = m[2].trim();
+      const k = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && lc(o.def.name) === name && (kind === 'permanent' || (kind === 'creature' ? g.isCreature(o) : o.def.types.has(kind)))).length;
+      if (!cmp(k, { op, n })) return false; continue; }
     let other = false, distinct = false, pw = null, kw = null;
     if (/^other /.test(t)) { other = true; t = t.slice(6); }
     // T99: "a blue permanent other than Ral" (Ral, Leyline Prodigy): other than the source, named by its (short) name, ~ or "this <type>"
@@ -1200,6 +1208,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'craftPow') { const o = ctx && ctx.src; return o ? (o.craftedWith || []).filter(c => c && c.zone === 'exile').reduce((t, c) => t + (+c.def.basePower || 0), 0) : 0; }   // T326 (Mastercraft Raptor)
   if (r.what === 'kwAmong') return r.kws.filter(k => g.bf.some(o => o.zone === 'battlefield' && g.isCreature(o) && g.hasKw(o, k))).length;   // T326 (Odric, Blood-Cursed)
   if (r.what === 'colourPairs') { const ps = new Set(); for (const o of g.bf) { const cs = [...new Set(g.chars(o).colors || o.def.colors || [])]; if (cs.length === 2) ps.add(cs.sort().join('')); } return ps.size; }   // T326 (Niv-Mizzet, Guildpact)
+  if (r.what === 'madeByYes') { if (!ctx || !ctx.madeBy) return null; let k = 0; for (const v of ctx.madeBy.values()) if (v) k++; return k; }   // e2 (Wernog)
   if (r.what === 'discSumMv') { const L = (ctx && ctx.discarded && ctx.discarded.length ? ctx.discarded : src && src.discardedFor) || []; return L.reduce((k, o) => k + ((o && o.def && o.def.mv) || 0), 0); }   // T326 (Nahiri's Wrath)
   if (r.what === 'gyLeftMaxMv') { const ev = ctx && ctx.evt, L = ev && ev.gyBatch && ev.gyList ? ev.gyList : ev && ev.obj ? [ev.obj] : []; return L.reduce((k, o) => Math.max(k, ((o.frontDef || o.def) && (o.frontDef || o.def).mv) || 0), 0); }   // e2 (Amzu: the batch that left the graveyard, Game#move)
   if (r.what === 'discMaxMv') { const L = ctx && ctx.discarded; return L ? L.reduce((k, o) => Math.max(k, (o.def && o.def.mv) || 0), 0) : 0; }   // T212 (Ill-Timed Explosion)
@@ -1345,6 +1354,13 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'stillExiled') return ((ctx && ctx.exiled) || []).filter(o => o && o.zone === 'exile').length * r.per;
   // T6: "Roll two dN and choose one result … that result … the other result" (Reckless Endeavor): rolled once as it resolves
   // (effects.js rollDiceN: roll triggers, advantage), its controller choosing which is "that result" (pilot.chooseEndeavor)
+  // e2 (Pair o' Dice Lost): the dice rolled once as it resolves (effects.js rollDiceN: roll triggers), their total
+  if (r.what === 'diceSum') {
+    if (!ctx || ctx.announcing) return null;
+    let base = ctx; while (Object.getPrototypeOf(base) && Object.getPrototypeOf(base) !== Object.prototype) base = Object.getPrototypeOf(base);
+    if (base.diceSum == null) { const pre = Array.isArray(ctx.dice) && ctx.dice.length === r.n ? ctx.dice : null; const rs = pre || require('./effects').rollDiceN(g, r.n, r.sides, ctx); base.diceSum = rs.reduce((k, v) => k + v, 0); if (!pre) g.note(`    rolled ${rs.join(' and ')}: ${base.diceSum}`); }   // (the ability's own roll before it, ctx.dice, when there is one)
+    return base.diceSum;
+  }
   if (r.what === 'endeavor') {
     if (!ctx || ctx.announcing) return null;
     let base = ctx; while (Object.getPrototypeOf(base) && Object.getPrototypeOf(base) !== Object.prototype) base = Object.getPrototypeOf(base);   // (the resolution's own ctx: the amount may be worked out on a child of it)
@@ -1525,6 +1541,7 @@ function ownAmount(g, r, ctx) {
   }
   // T6: 'for each card drawn this way': what the draw before it drew (effects.js drawOp ctx.drawnWay); no draw ran: none
   if (r.what === 'count' && r.count === 'step' && r.step === 'drawn') return ctx && ctx.drawnWay != null ? ctx.drawnWay : 0;
+  if (r.what === 'count' && r.count === 'step' && r.step === 'phased') return ctx && ctx.phasedWay ? ctx.phasedWay.length : 0;   // e2 (Out of Time)
   // T326 (Glamdring: "cost {X} less, where X is equipped creature's power"): the source's host as it is (as it last existed if
   // it has left, 608.2h); an Equipment / Aura attached to nothing: 0
   if (r.what === 'stat' && r.of === 'host' && (r.stat === 'power' || r.stat === 'toughness')) { const o0 = (ctx && ctx.staticSrc) || src; if (!o0) return null; const o = o0.attachedTo; if (!o || !o.def) return 0;
@@ -2444,6 +2461,7 @@ function evalRd(g, rd, ctx, src) {
     case 'gy_act': return g.gyActKey === g.dmgKey();   // Game#activate
     case 'played_from': { const pf = g.playFrom && g.playFrom.k === g.dmgKey() ? [...g.playFrom[rd.cast ? 'cast' : 'zones']] : []; const r = rd.zone ? pf.includes(rd.zone) : pf.some(z => z !== rd.notZone); return rd.neg ? !r : r; }   // Game#notePlayFrom
     case 'class_lvl': { const o = (ctx && ctx.staticSrc) || src; return o ? (o.level || 1) >= rd.n : undefined; }   // a Class at that level or higher
+    case 'lki_not_sub': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const subs = o.zone === 'battlefield' ? subsOf(o.home || g, o) : (o.lki && o.lki.subs); if (!subs) return undefined; return !subs.map(x => String(x).toLowerCase()).includes(rd.sub); }   // e2 (Fang)
     case 'lki_ctr': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) return undefined; return Object.values(v.counters || {}).some(n => n > 0); }   // TLV.snapshot
     case 'lki_pow_diff': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) return undefined; return v.power !== o.def.basePower; }   // TLV.snapshot
     case 'lost_last_turn': return g.table ? (rd.opp ? g.livingOpps().some(p => p.game && (p.game.lostLastTurn || 0) > 0) : (g.lostLastTurn || 0) > 0) : undefined;   // P33d (Table#_beginTurn)
@@ -2553,6 +2571,8 @@ function evalRd(g, rd, ctx, src) {
     case 'tax_may': return true;
     case 'died_way': return !!(ctx && ctx.died && ctx.died.length);
     case 'revealed_you': return !!(ctx && ctx.revealedYou);   // T226
+    case 'unless_ctl_much': return false;   // e2 (Craig Boone): the choice is effects.js runList's; nobody has chosen to take it
+    case 'each_died': { if (!ctx) return undefined; const kd = rd.kind; return (ctx.died || []).some(o => o && o.def && (kd === 'permanent' || (o.def.types && o.def.types.has && o.def.types.has(kd)))); }   // e2 (Krenko's Buzzcrusher): any to do it for (effects.js runList runs it once each)
     case 'way': {   // P33f: what the step before recorded, of the kind named (read/branch.js wayOf)
       if (!ctx) return undefined;
       const rec = rd.v === 'gy' ? ctx.wentToGy || (ctx.died && ctx.died.filter(o => o.zone === 'graveyard')) : rd.v === 'died' ? ctx.died

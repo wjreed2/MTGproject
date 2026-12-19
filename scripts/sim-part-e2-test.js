@@ -4555,6 +4555,524 @@ for (const [seq, n] of [[[0.1, 0.9, 0.1, 0.9, 0.9], 2], [[0.9, 0.9, 0.9, 0.9, 0.
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Memories Returning: the chosen opponent (never a target) puts two of the five revealed cards on the bottom; three go to my hand');
+row('Memories Returning, three seats: I choose an opponent, that opponent picks both bottom cards', () => {
+  const H = mk({ me: ['Memories Returning', 'Hill Giant', 'Gray Ogre', 'Memnite', 'Ornithopter', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const five = ['Craw Wurm', 'Ornithopter', 'Memnite', 'Gray Ogre', 'Hill Giant'].map(n => H.put('me:' + n, 'library'));
+  const lib = g.you.library; for (const o of five) { lib.splice(lib.indexOf(o), 1); lib.unshift(o); } H.settle();
+  H.cast('me:Memories Returning', { pool: ['U', 'U', 'C', 'C'] }); H.settle();
+  const ch = H.log(/^\[1\]     chooses (\S+)/, 12), puts = H.log(/puts .+ on the bottom of me's library/, 12);
+  check('one opponent chosen, no target announced', ch.length === 1 && !H.log(/targeting/, 12).length, [ch, H.log(/./, 12)]);
+  const who = ch.length ? /chooses (\S+)/.exec(ch[0])[1] : null;
+  check('that opponent puts two cards on the bottom', puts.length === 2 && puts.every(l => l.includes(who + ' puts')), puts);
+  check('three in my hand, two on the bottom', five.filter(o => o.zone === 'hand').length === 3 && g.you.library.slice(-2).every(o => five.includes(o)), five.map(o => o.zone));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Web of Inertia: at the beginning of combat on each opponent's turn, that player may exile a card from their graveyard; if they don't, their creatures can't attack me this turn");
+for (const yes of [true, false]) row(`Web of Inertia, op ${yes ? 'exiles a card: Gray Ogre may attack me' : "declines: Gray Ogre can't attack me"}`, () => {
+  const H = mk({ me: ['Web of Inertia'], op: ['Gray Ogre', 'Memnite'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Web of Inertia'); const go = H.put('op:Gray Ogre'); go.sick = false; const mn = H.put('op:Memnite', 'graveyard');
+  let asked = null; o.pilot.chooseMay = (gg, c, w) => { asked = w; return yes; };
+  const l0 = g.you.life;
+  H.turn('op', { attack: [['op:Gray Ogre', 'me']] });
+  check('op is asked', !!asked, [asked, H.log(/Web|exile|may/i, 6)]);
+  check(yes ? 'Memnite exiled' : 'Memnite stays', yes ? mn.zone === 'exile' : mn.zone === 'graveyard', mn.zone);
+  check(yes ? 'Gray Ogre attacks me: 2 damage' : "Gray Ogre can't attack me", yes ? g.you.life === l0 - 2 : g.you.life === l0, [g.you.life, l0, H.log(/attack|Gray Ogre/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Web of Inertia on op2's turn: op2 (not op) is asked; op2 declines, its Hill Giant can't attack me but can attack op", () => {
+  const H = mk({ me: ['Web of Inertia'], op: ['Memnite'], op2: ['Hill Giant', 'Ornithopter'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); H.put('me:Web of Inertia'); const hg = H.put('op2:Hill Giant'); hg.sick = false; H.put('op2:Ornithopter', 'graveyard'); H.put('op:Memnite', 'graveyard');
+  const asked = []; o.pilot.chooseMay = () => { asked.push('op'); return true; }; o2.pilot.chooseMay = () => { asked.push('op2'); return false; };
+  const l0 = g.you.life;
+  H.turn('op2', { attack: [['op2:Hill Giant', 'me']] });
+  check('only op2 asked', asked.join() === 'op2', asked);
+  check("Hill Giant can't attack me", g.you.life === l0, [g.you.life, H.log(/attack|Hill Giant/i, 6)]);
+  const lo = o.you.life; H.turn('op2', { attack: [['op2:Hill Giant', 'op']] });
+  check('it can attack op', o.you.life === lo - 3, [o.you.life, lo, H.log(/attack|Hill Giant/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Krenko's Buzzcrusher: enters: for each player, destroy up to one nonbasic land that player controls (no target); each land's controller may search for a basic, tapped");
+row("Krenko's Buzzcrusher, AI: op's Evolving Wilds destroyed, op fetches a tapped basic; my Command Tower spared; op2 has none", () => {
+  const H = mk({ me: ["Krenko's Buzzcrusher", 'Command Tower'], op: ['Evolving Wilds'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); const ct = H.put('me:Command Tower'), ew = H.put('op:Evolving Wilds');
+  const b0 = o.bf.length, g0 = g.bf.length, o20 = o2.bf.length;
+  H.cast("me:Krenko's Buzzcrusher"); H.settle();
+  check('Evolving Wilds destroyed; Command Tower stays', ew.zone === 'graveyard' && ct.zone === 'battlefield', [ew.zone, ct.zone]);
+  const nb = o.bf.filter(x => x.def.isLand && x !== ew);
+  check('op: one tapped basic land', nb.length === 1 && nb[0].tapped && /Basic/.test(nb[0].def.typeLine || nb[0].def.type_line || 'Basic') && o.bf.length === b0, [o.bf.map(x => x.def.name + (x.tapped ? '(T)' : ''))]);
+  check('no search for me or op2', H.log(/searches library/, 6).length === 1 && g.bf.length === g0 + 1 && o2.bf.length === o20, [H.log(/searches/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const mine of [true, false]) row(`Krenko's Buzzcrusher, person: ${mine ? 'I destroy my Command Tower and fetch a basic' : 'I keep my Command Tower'}; op ${mine ? 'fetches' : 'declines to search'}`, () => {
+  const H = mk({ me: ["Krenko's Buzzcrusher", 'Command Tower'], op: ['Evolving Wilds'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), o = H.G('op'); const ct = H.put('me:Command Tower'), ew = H.put('op:Evolving Wilds');
+  H.ans.cards = mine ? ['Command Tower'] : [];
+  o.pilot.chooseMay = () => mine;
+  const ob0 = o.bf.length, gl0 = g.bf.filter(x => x.def.isLand).length;
+  H.cast("me:Krenko's Buzzcrusher"); H.settle();
+  check('asked about my own land only', H.asked.some(q => /^cards: .*\[Command Tower\]$/.test(q)), H.asked);
+  check(mine ? 'Command Tower destroyed, a tapped basic instead' : 'Command Tower stays, no search', mine ? ct.zone === 'graveyard' && g.bf.filter(x => x.def.isLand).length === gl0 && g.bf.some(x => x.def.isLand && x !== ct && x.tapped) : ct.zone === 'battlefield' && !H.asked.some(q => /^may: /.test(q)), [ct.zone, H.asked]);
+  check(mine ? 'op fetches' : 'op declines: no land for op', ew.zone === 'graveyard' && o.bf.length === (mine ? ob0 : ob0 - 1), [o.bf.map(x => x.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Wernog, Rider's Chaplain: enters or leaves: each opponent may investigate; each who doesn't loses 1 life; I investigate 1 + the number who did");
+for (const [a, b, mine] of [[true, false, 2], [false, false, 1], [true, true, 3]]) row(`Wernog: op ${a ? 'investigates' : 'declines'}, op2 ${b ? 'investigates' : 'declines'}: I make ${mine} Clues; enters, then leaves`, () => {
+  const H = mk({ me: ["Wernog, Rider's Chaplain"], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); const ask = [];
+  o.pilot.chooseMay = (gg, c, w) => { ask.push('op ' + w); return a; }; o2.pilot.chooseMay = (gg, c, w) => { ask.push('op2 ' + w); return b; };
+  const clues = h => h.bf.filter(x => x.def.name === 'Clue').length;
+  const w = H.put("me:Wernog, Rider's Chaplain"); H.settle();
+  check('each opponent asked once', ask.join() === 'op investigate,op2 investigate', ask);
+  check(`Clues: me ${mine}, op ${a ? 1 : 0}, op2 ${b ? 1 : 0}`, clues(g) === mine && clues(o) === (a ? 1 : 0) && clues(o2) === (b ? 1 : 0), [clues(g), clues(o), clues(o2), H.log(/Clue|declines/, 6)]);
+  check('those who declined lose 1 life, the others none; I lose none', g.you.life === 40 && o.you.life === (a ? 40 : 39) && o2.you.life === (b ? 40 : 39), [g.you.life, o.you.life, o2.you.life]);
+  g.destroy(w); H.settle();
+  check('leaves: the same again', ask.length === 4 && clues(g) === 2 * mine && o.you.life === (a ? 40 : 38) && o2.you.life === (b ? 40 : 38), [ask, clues(g), o.you.life, o2.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Aether Refinery: energy doubled; {T}: get {E} (two), then may pay one or more {E}: an X/X Aetherborn, X the energy paid");
+for (const k of [3, 0, null]) row(`Aether Refinery: 4 energy, tap: gets 2; ${k == null ? 'the AI chooses' : 'pays ' + k}`, () => {
+  const H = mk({ me: ['Aether Refinery'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Aether Refinery'); g.you.pcounters = { energy: 4 };
+  let have = null; if (k != null) g.pilot.chooseEnergyPay = (gg, h) => { have = h; return k; };
+  H.activate('me:Aether Refinery', 0);
+  const toks = g.bf.filter(x => x.def.name === 'Aetherborn'), paid = 6 - (g.you.pcounters.energy || 0);
+  if (k != null) check('offered all 6 (4 + the doubled 1)', have === 6, have);
+  check(k === 0 ? 'none paid: no token, 6 energy' : `paid ${k == null ? 'X' : k}: one ${k == null ? 'X/X' : k + '/' + k} Aetherborn`, k === 0 ? !toks.length && g.you.pcounters.energy === 6 && !g.you.graveyard.length : toks.length === 1 && paid >= 1 && g.chars(toks[0]).power === paid && g.chars(toks[0]).toughness === paid && (k == null || paid === k), [paid, toks.map(t => g.chars(t).power + '/' + g.chars(t).toughness), H.log(/energy|Aetherborn/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Pair o' Dice Lost: roll two d6; return any number of cards with total mana value X or less (X the total) from my graveyard; exile it");
+for (const [q, X, want] of [[[0.4, 0.2], 5, ['Hill Giant', 'Lightning Bolt']], [[0.1, 0.1], 2, ['Lightning Bolt']], [[0.9, 0.9], 12, null]]) row(`Pair o' Dice Lost rolls ${X}: returns ${want ? want.join(', ') : 'as many as fit'}`, () => {
+  const H = mk({ me: ["Pair o' Dice Lost", 'Lightning Bolt', 'Divination', 'Shivan Dragon', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const gy = ['Lightning Bolt', 'Divination', 'Shivan Dragon', 'Hill Giant'].map(n => H.put('me:' + n, 'graveyard'));
+  const qq = q.slice(); g.rng = () => (qq.length ? qq.shift() : 0.5);
+  const pd = H.cast("me:Pair o' Dice Lost"); H.settle();
+  const back = gy.filter(o => o.zone === 'hand').map(o => o.def.name);
+  check(`one roll of two dice, total ${X}`, H.log(/rolled/, 6).length === 1, H.log(/rolled/, 6));
+  const sum = back.reduce((k, n) => k + gy.find(o => o.def.name === n).def.mv, 0), left = gy.filter(o => o.zone === 'graveyard');
+  check(`back to hand: total mana value ${X} or less, and no card left that would still fit`, sum <= X && back.length > 0 && left.every(o => o.def.mv > X - sum) && (!want || back.sort().join() === want.slice().sort().join()), [back, sum, H.log(/return/, 4)]);
+  check("Pair o' Dice Lost exiled", pd && pd.zone === 'exile', pd && pd.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Silverquill, the Disputant: each instant and sorcery spell I cast has casualty 1 (every one, not only the first)');
+row('Silverquill: two Divinations, each copied for a sacrificed creature; my Hill Giant spell has none; op has none', () => {
+  const H = mk({ me: ['Silverquill, the Disputant', 'Divination', 'Divination', 'Gray Ogre', 'Llanowar Elves', 'Hill Giant'], op: ['Divination'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Silverquill, the Disputant'); const go = H.put('me:Gray Ogre'), le = H.put('me:Llanowar Elves');
+  const d1 = H.put('me:Divination', 'hand'), d2 = H.put('me:Divination', 'hand'), hg = H.put('me:Hill Giant', 'hand'), od = H.put('op:Divination', 'hand');
+  check('Divination: casualty 1; Hill Giant (a creature spell): none; op\'s Divination: none', (g.casualtyOf(d1) || {}).n === 1 && !g.casualtyOf(hg) && !o.casualtyOf(od), [g.casualtyOf(d1), g.casualtyOf(hg), o.casualtyOf(od)]);
+  const sacs = [go, le]; g.pilot.chooseCasualty = (h, ob, cands) => cands.find(x => x === sacs[0]) || null;
+  const h0 = g.you.hand.length;
+  H.cast('me:Divination', { keepTurn: true }); sacs.shift();
+  check('first: Gray Ogre sacrificed, Divination and its copy: four cards', go.zone === 'graveyard' && g.you.hand.length === h0 - 1 + 4, [go.zone, g.you.hand.length - h0, H.log(/casualty|cop|sacrific/i, 6)]);
+  const h1 = g.you.hand.length;
+  H.cast('me:Divination', { keepTurn: true });
+  check('second (the same turn): Llanowar Elves sacrificed, four more', le.zone === 'graveyard' && g.you.hand.length === h1 - 1 + 4, [le.zone, g.you.hand.length - h1]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Sanctum of All: with six or more Shrines, another Shrine's triggered ability triggers an additional time");
+for (const six of [true, false]) row(`Sanctum of All with ${six ? 'six' : 'five'} Shrines: Honden of Cleansing Fire's upkeep trigger ${six ? 'twice' : 'once'}`, () => {
+  const shr = ['Honden of Cleansing Fire', 'Honden of Seeing Winds', "Honden of Night's Reach", 'Honden of Infinite Rage'].concat(six ? ["Honden of Life's Web"] : []);
+  const H = mk({ me: ['Sanctum of All'].concat(shr), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Sanctum of All'); for (const n of shr) H.put('me:' + n);
+  g.pilot.chooseMay = () => false;   // Sanctum's own search: none
+  const l0 = g.you.life, n = shr.length + 1;
+  H.turn('me');
+  const k = H.log(/Honden of Cleansing Fire triggers/, 30).length;
+  check(`${n} Shrines: Cleansing Fire triggers ${six ? 2 : 1} time${six ? 's' : ''}`, k === (six ? 2 : 1), [k, H.log(/triggers/, 30)]);
+  check(`I gain ${2 * n} life each time`, g.you.life >= l0 + 2 * n * k, [g.you.life, l0]);
+  check("Sanctum of All's own trigger is not doubled (not another Shrine)", H.log(/Sanctum of All triggers/, 30).length === 1, H.log(/Sanctum of All triggers/, 30));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Kairi, the Swirling Sky: dies: return any number of target nonland permanents with total mana value 6 or less, or mill six and return up to two instants/sorceries");
+row('Kairi dies, AI on the bounce mode: the targets it keeps total 6 or less (op and op2 permanents)', () => {
+  const H = mk({ me: ['Kairi, the Swirling Sky'], op: ['Shivan Dragon', 'Hill Giant', 'Gray Ogre'], op2: ['Craw Wurm', 'Memnite'] }, { ai: true, cards });
+  const g = H.G('me'); const k = H.put('me:Kairi, the Swirling Sky'); const ps = ['op:Shivan Dragon', 'op:Hill Giant', 'op:Gray Ogre', 'op2:Craw Wurm', 'op2:Memnite'].map(s => H.put(s));
+  g.pilot.chooseModes = () => [0];
+  g.destroy(k); H.settle();
+  const back = ps.filter(o => o.zone === 'hand'), tot = back.reduce((a, o) => a + o.def.mv, 0);
+  check('one or more returned, total mana value 6 or less, and nothing left that still fits', back.length >= 1 && tot <= 6 && ps.filter(o => o.zone === 'battlefield').every(o => o.def.mv > 6 - tot), [back.map(o => o.def.name), tot, H.log(/bounce|total|targeting/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Kairi dies, person picks Hill Giant and Gray Ogre and Memnite (7): kept while they fit (Hill Giant, Memnite: 4)', () => {
+  const H = mk({ me: ['Kairi, the Swirling Sky'], op: ['Shivan Dragon', 'Hill Giant', 'Gray Ogre'], op2: ['Memnite'] }, { ai: false, cards });
+  const g = H.G('me'); const k = H.put('me:Kairi, the Swirling Sky'); const [sd, hg, go, mn] = ['op:Shivan Dragon', 'op:Hill Giant', 'op:Gray Ogre', 'op2:Memnite'].map(s => H.put(s));
+  H.ans.modes = [0]; H.ans.targets = ['Hill Giant', 'Gray Ogre', 'Memnite'];
+  g.destroy(k); H.settle();
+  check('asked for the targets', H.asked.some(q => /^targets: Kairi/.test(q)), H.asked);
+  const tot = [sd, hg, go, mn].filter(o => o.zone === 'hand').reduce((a, o) => a + o.def.mv, 0);
+  check('Hill Giant and Memnite returned (Gray Ogre would make 7); Shivan Dragon stays', hg.zone === 'hand' && mn.zone === 'hand' && go.zone === 'battlefield' && sd.zone === 'battlefield' && tot <= 6, [sd.zone, hg.zone, go.zone, mn.zone, H.log(/bounce|total/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Kairi dies, mill mode: mill six, up to two instants/sorceries back to hand', () => {
+  const H = mk({ me: ['Kairi, the Swirling Sky', 'Lightning Bolt', 'Divination', 'Hill Giant', 'Gray Ogre', 'Memnite', 'Ornithopter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const k = H.put('me:Kairi, the Swirling Sky');
+  const top = ['Lightning Bolt', 'Divination', 'Hill Giant', 'Gray Ogre', 'Memnite', 'Ornithopter'].map(n => H.find('me:' + n)); const L = g.you.library; for (const o of top) { L.splice(L.indexOf(o), 1); L.unshift(o); }
+  g.pilot.chooseModes = () => [1];
+  g.destroy(k); H.settle();
+  check('Lightning Bolt and Divination in hand; the four others in the graveyard', top[0].zone === 'hand' && top[1].zone === 'hand' && top.slice(2).every(o => o.zone === 'graveyard'), [top.map(o => o.def.name + ':' + o.zone), H.log(/mill|return/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('The Phasing of Zhalfir: chapters I, II: another target nonland permanent phases out; it can\'t phase in for as long as you control this Saga');
+row('The Phasing of Zhalfir', () => {
+  const H = mk({ me: ['The Phasing of Zhalfir', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('op:Hill Giant'); H.settle();
+  const pz = H.put('me:The Phasing of Zhalfir'); H.settle();
+  check('chapter I: the Hill Giant phases out', hg.zone === 'phased', [hg.zone, H.log(/./, 5)]);
+  H.turn('op');
+  check("its controller's untap step: it stays phased out (the Saga is still mine)", hg.zone === 'phased', [hg.zone, H.log(/./, 5)]);
+  H.turn('me'); H.turn('op');
+  check('another untap step: still phased out', hg.zone === 'phased', hg.zone);
+  H.put('me:Gray Ogre'); H.settle();
+  H.turn('me');
+  check('chapter III: all creatures destroyed (the Ogre: a Phyrexian for me), the Saga sacrificed; the phased-out Giant is untouched and does not phase in yet', pz.zone === 'graveyard' && hg.zone === 'phased' && g.bf.some(x => x.def.name === 'Phyrexian') && !o.bf.some(x => x.def.name === 'Phyrexian'), [pz.zone, hg.zone, g.bf.map(x => x.def.name), o.bf.map(x => x.def.name)]);
+  H.turn('op');
+  check("the Saga gone: the Giant phases in at its controller's next untap step", hg.zone === 'battlefield' && H.log(/Hill Giant phases in/).length === 1, [hg.zone, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Galactus, Devourer of Worlds: it attacks an opponent with the most life among your opponents each combat if able, unless you control a creature named Silver Surfer, Galactus\'s Herald');
+row('Galactus, Devourer of Worlds', () => {
+  const H = mk({ me: ['Galactus, Devourer of Worlds', "Silver Surfer, Galactus's Herald"], op: ['Hill Giant'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const hg = H.put('op:Hill Giant'); H.settle();
+  const ga = H.put('me:Galactus, Devourer of Worlds'); H.settle(); ga.sick = false;
+  check('it enters: exile target permanent (the Hill Giant)', hg.zone === 'exile', [hg.zone, H.log(/./, 4)]);
+  o.you.life = 30; o2.you.life = 35;
+  H.turn('me', { attack: [] });
+  check('no attack declared: it attacks anyway, at op2 (35 life, the most)', o2.you.life === 35 - g.chars(ga).power && o.you.life === 30 && H.log(/forced: 1 creature must attack/).length === 1, [o.you.life, o2.you.life, H.log(/./, 6)]);
+  H.turn('op'); H.turn('op2'); ga.tapped = false;
+  o.you.life = 40; o2.you.life = 20;
+  const ca = g.pilot.chooseAttackers; g.pilot.chooseAttackers = gg => { gg.attackPlan = new Map([[ga, gg.livingOpps().find(p => p.game === o2)]]); return [ga]; };
+  H.turn('me'); g.pilot.chooseAttackers = ca;
+  check('it would attack op2: it attacks op instead (40 life, the most)', o.you.life === 40 - g.chars(ga).power && o2.you.life === 20, [o.you.life, o2.you.life, H.log(/./, 6)]);
+  H.turn('op'); H.turn('op2'); ga.tapped = false;
+  H.put("me:Silver Surfer, Galactus's Herald"); H.settle();
+  const l1 = o.you.life, l2 = o2.you.life;
+  H.turn('me', { attack: [] });
+  check('with Silver Surfer, Galactus\'s Herald: no requirement; nothing attacks', o.you.life === l1 && o2.you.life === l2 && !g.mustAttackNow(ga), [o.you.life, o2.you.life, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Sovereigns of Lost Alara: whenever a creature you control attacks alone, you may search your library for an Aura card that could enchant that creature, put it onto the battlefield attached to that creature, then shuffle');
+row('Sovereigns of Lost Alara', () => {
+  const H = mk({ me: ['Sovereigns of Lost Alara', 'Gray Ogre', 'Wild Growth', 'Rancor', 'Plains'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  H.put('me:Sovereigns of Lost Alara'); const go = H.put('me:Gray Ogre'); H.settle(); go.sick = false;
+  const ra = g.you.library.find(x => x.def.name === 'Rancor'), wg = g.you.library.find(x => x.def.name === 'Wild Growth');
+  const l0 = o.you.life + o2.you.life;
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] });
+  check('the Ogre attacks alone: Rancor (it could enchant the Ogre) enters attached to it; Wild Growth (Enchant land) is not found', ra.zone === 'battlefield' && ra.attachedTo === go && wg.zone === 'library' && H.log(/put Rancor onto the battlefield attached to Gray Ogre/).length === 1, [ra.zone, wg.zone, H.log(/./, 8)]);
+  check('it hits for 2 +1 (exalted) +2 (Rancor) = 5', l0 - (o.you.life + o2.you.life) === 5, l0 - (o.you.life + o2.you.life));
+  const H2 = mk({ me: ['Sovereigns of Lost Alara', 'Gray Ogre', 'Wild Growth', 'Plains'], op: [], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me'); H2.put('me:Sovereigns of Lost Alara'); const go2 = H2.put('me:Gray Ogre'); H2.settle(); go2.sick = false;
+  const wg2 = g2.you.library.find(x => x.def.name === 'Wild Growth');
+  H2.turn('me', { attack: [['me:Gray Ogre', 'op']] });
+  check('only Wild Growth in the library: no Aura that could enchant the Ogre; nothing enters', wg2.zone === 'library' && !g2.bf.some(x => x.def.isAura), [wg2.zone, H2.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
+
+console.log('Stunning Reversal: the next time you would lose the game this turn, instead draw seven cards and your life total becomes 1; exile it');
+row('Stunning Reversal', () => {
+  const H = mk({ me: ['Stunning Reversal'].concat(Array(10).fill('Plains')), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const sr = H.cast('me:Stunning Reversal'); H.settle();
+  check('it resolves: the shield is set for this turn; the card is exiled', !!g.loseNext && sr.zone === 'exile', [!!g.loseNext, sr.zone, H.log(/./, 4)]);
+  const hand0 = g.you.hand.length; g.you.life = 0; g.sba(); H.settle();
+  check('life 0: instead of losing, draws seven and the life total becomes 1', !g.eliminated && g.you.life === 1 && g.you.hand.length - hand0 === 7, [g.eliminated, g.you.life, g.you.hand.length - hand0, H.log(/./, 3)]);
+  g.you.life = 0; g.sba(); H.settle();
+  check('the next time: used up; it loses', g.eliminated === true, g.eliminated);
+  const H2 = mk({ me: ['Stunning Reversal'].concat(Array(10).fill('Plains')), op: [], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me'); H2.cast('me:Stunning Reversal'); H2.settle();
+  H2.turn('op');
+  g2.you.life = 0; g2.sba(); H2.settle();
+  check('another turn: it no longer applies', g2.eliminated === true, [g2.eliminated, g2.you.life]);
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
+
+console.log("Craig Boone, Novac Guard: whenever you attack with two or more creatures, two quest counters; when you do, damage equal to them to up to one target creature unless that creature's controller has it deal that much damage to them");
+row('Craig Boone, Novac Guard', () => {
+  const play = take => {
+    const H = mk({ me: ['Craig Boone, Novac Guard', 'Gray Ogre', 'Plains'], op: ['Hill Giant', 'Memnite'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), o = H.G('op');
+    const cb = H.put('me:Craig Boone, Novac Guard'); const go = H.put('me:Gray Ogre'); const hg = H.put('op:Hill Giant'); const mn = H.put('op:Memnite'); H.settle(); cb.sick = go.sick = false;
+    if (take != null) o.pilot.chooseUnlessDamage = (h, c, w) => { H.w = w; return take; };
+    const l0 = o.you.life, m0 = g.you.life;
+    H.turn('me', { attack: [['me:Craig Boone, Novac Guard', 'op'], ['me:Gray Ogre', 'op']] });
+    return { H, g, o, cb, hg, mn, l0, m0 };
+  };
+  let r = play(false);
+  check('two attackers: two quest counters; the reflexive trigger targets a creature (Memnite); its controller declines: 2 damage to it', (r.cb.counters || {}).quest === 2 && r.mn.zone === 'graveyard' && r.H.log(/targeting op's Memnite/).length === 1 && r.H.log(/has Craig Boone, Novac Guard deal/).length === 0, [r.cb.counters, r.mn.zone, r.H.log(/./, 8)]);
+  check('no gaps', r.H.skips().length === 0, r.H.skips());
+  r = play(true);
+  check('its controller takes it instead: Memnite lives; op is dealt 2 by Craig Boone', r.mn.zone === 'battlefield' && r.H.log(/op has Craig Boone, Novac Guard deal 2 damage to them/).length === 1 && r.H.w && r.H.w.n === 2 && r.H.w.card === r.mn, [r.mn.zone, r.H.w && r.H.w.n, r.H.log(/./, 8)]);
+  check('no gaps (taken)', r.H.skips().length === 0, r.H.skips());
+});
+
+console.log('Emergent Ultimatum: search for up to three monocolored cards with different names and exile them; an opponent chooses one, shuffled into your library; you may cast the others free; exile it');
+row('Emergent Ultimatum', () => {
+  const H = mk({ me: ['Emergent Ultimatum', 'Craw Wurm', 'Hill Giant', 'Divination', 'Plains', 'Forest'], op: ['Gray Ogre'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('op:Gray Ogre'); H.settle();
+  const eu = H.cast('me:Emergent Ultimatum'); H.settle();
+  const pick = /op2? chooses (.+): shuffled into me's library/.exec(H.log(/chooses .+: shuffled into/).join('\n') || '');
+  check('three monocolored cards exiled; no target announced; one opponent chooses one of them', H.log(/searches library: 3 cards/).length === 1 && !H.log(/targeting/).length && !!pick, H.log(/./, 10));
+  const chosen = pick && g.you.library.find(x => x.def.name === pick[1]);
+  check('the chosen card is shuffled into the library', !!chosen, [pick && pick[1], g.you.library.map(x => x.def.name)]);
+  const others = ['Craw Wurm', 'Hill Giant', 'Divination'].filter(n => !pick || n !== pick[1]);
+  check('the other two are cast without paying their mana costs', others.every(n => H.log(new RegExp('cast ' + n + ' without paying its mana cost')).length === 1), [others, H.log(/without paying/)]);
+  check('Emergent Ultimatum is exiled', eu.zone === 'exile', eu.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Back for Seconds: return up to two target creature cards to your hand; bargained, you may put one of those with mana value 4 or less onto the battlefield instead');
+row('Back for Seconds', () => {
+  const play = barg => {
+    const H = mk({ me: ['Back for Seconds', 'Hill Giant', 'Craw Wurm', 'Sol Ring', 'Plains'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    const hg = H.put('me:Hill Giant'), cw = H.put('me:Craw Wurm'); g.move(hg, 'graveyard'); g.move(cw, 'graveyard'); H.put('me:Sol Ring'); H.settle();
+    g.pilot.wantsOptional = (gg, o, k) => k === 'bargain' ? barg : false;
+    H.cast('me:Back for Seconds'); H.settle();
+    return { H, g, hg, cw };
+  };
+  let r = play(true);
+  check('bargained (Sol Ring sacrificed): both return; the Hill Giant (mana value 4) goes onto the battlefield instead; the Craw Wurm (6) stays in hand', r.H.log(/\(bargain\): sacrifices Sol Ring/).length === 1 && r.hg.zone === 'battlefield' && r.cw.zone === 'hand', [r.hg.zone, r.cw.zone, r.H.log(/./, 6)]);
+  check('no gaps (bargained)', r.H.skips().length === 0, r.H.skips());
+  r = play(false);
+  check('not bargained: both to hand', r.hg.zone === 'hand' && r.cw.zone === 'hand', [r.hg.zone, r.cw.zone]);
+  check('no gaps', r.H.skips().length === 0, r.H.skips());
+});
+
+console.log("Spirit Water Revival: draw two; if its additional cost (waterbend {6}) was paid, instead shuffle your graveyard into your library, draw seven, and no maximum hand size");
+row('Spirit Water Revival', () => {
+  const play = paid => {
+    const H = mk({ me: ['Spirit Water Revival'].concat(Array(12).fill('Plains')), op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    for (const p of g.you.library.filter(x => x.def.name === 'Plains').slice(0, 3)) g.move(p, 'graveyard');
+    g.pilot.wantsOptional = () => paid;
+    const gy0 = g.you.graveyard.length, h0 = g.you.hand.length;
+    const sw = H.cast('me:Spirit Water Revival'); H.settle();
+    return { H, g, sw, gy0, h0 };
+  };
+  let r = play(true);
+  check('waterbent: the graveyard shuffled into the library, seven drawn (not two), no maximum hand size', r.gy0 > 0 && r.g.you.graveyard.length === 0 && r.H.log(/me draws 7/).length === 1 && !r.H.log(/me draws 2/).length && r.H.log(/no maximum hand size/).length === 1 && r.sw.zone === 'exile', [r.gy0, r.g.you.graveyard.length, r.H.log(/./, 6)]);
+  check('no gaps (paid)', r.H.skips().length === 0, r.H.skips());
+  r = play(false);
+  check('not paid: draw two; the graveyard stays', r.H.log(/me draws 2/).length === 1 && !r.H.log(/me draws 7/).length && r.g.you.graveyard.length === r.gy0, [r.g.you.graveyard.length, r.H.log(/./, 4)]);
+  check('no gaps', r.H.skips().length === 0, r.H.skips());
+});
+
+console.log('Nacatl War-Pride: it must be blocked by exactly one creature if able; attacking, X tapped and attacking token copies (X: creatures defending player controls)');
+row('Nacatl War-Pride', () => {
+  const H = mk({ me: ['Nacatl War-Pride', 'Plains'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const nw = H.put('me:Nacatl War-Pride'); H.put('op:Hill Giant'); H.put('op:Gray Ogre'); H.settle(); nw.sick = false;
+  let plan = null; const T = H.t, db = T.declareBlocks.bind(T); T.declareBlocks = (gg, as) => { const r = db(gg, as); if (r && !plan) plan = r; return r; };
+  H.turn('me', { attack: [['me:Nacatl War-Pride', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Nacatl War-Pride', 'op:Gray Ogre': 'me:Nacatl War-Pride' } } });
+  const per = plan ? [...plan].map(([, v]) => v.blockers.length) : [];
+  check('two token copies attack too', H.log(/create 2 token copies of Nacatl War-Pride/).length === 1, H.log(/./, 8));
+  check('both op creatures asked onto the original: each Nacatl is blocked by at most one, both blockers block', per.length === 2 && per.every(n => n === 1), per);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Rex, Cyber-Hound: pay {E}{E}: exile target creature card in a graveyard with a brain counter on it; Rex has all activated abilities of all cards in exile with brain counters on them');
+row('Rex, Cyber-Hound', () => {
+  const H = mk({ me: ['Rex, Cyber-Hound', 'Plains'], op: ['Prodigal Sorcerer', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const rex = H.put('me:Rex, Cyber-Hound'); const ps = H.put('op:Prodigal Sorcerer'); const hg = H.put('op:Hill Giant'); H.settle(); rex.sick = false;
+  o.move(ps, 'graveyard');
+  check('nothing in exile with a brain counter: no borrowed ability', g.grantedAbilities(rex).length === 0, g.grantedAbilities(rex).length);
+  g.you.pcounters = { energy: 2 };
+  H.activate('me:Rex, Cyber-Hound', 0, { aim: 'op:Prodigal Sorcerer' });
+  check("{E}{E} paid: the Sorcerer (op's graveyard) is exiled with a brain counter", ps.zone === 'exile' && (ps.counters || {}).brain === 1 && (g.you.pcounters.energy || 0) === 0, [ps.zone, ps.counters, H.log(/./, 5)]);
+  const gr = g.grantedAbilities(rex);
+  check('Rex has its activated ability ({T}: 1 damage to any target)', gr.length === 1 && /deals 1 damage to any target/.test(gr[0].a.text), gr.map(r => r.a.text));
+  H.turn('op'); H.turn('me', {}); rex.tapped = false;
+  H.t.active = g; const info = g.activatable(rex, gr[0]);
+  if (info) { g.activate(rex, gr[0], info); H.settle(); }
+  check('activated: Rex taps and deals 1 damage', !!info && rex.tapped && H.log(/1 damage to/).length >= 1, [!!info, rex.tapped, H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Gideon's Sacrifice: choose a creature or planeswalker you control; all damage this turn to you and your permanents is dealt to it instead (if it's still on the battlefield)");
+row("Gideon's Sacrifice", () => {
+  const H = mk({ me: ["Gideon's Sacrifice", 'Craw Wurm', 'Savannah Lions', 'Plains'], op: ['Shock', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Plains');   // (a land among the candidates' permanents: only creatures and planeswalkers are offered)
+  const cw = H.put('me:Craw Wurm'), sl = H.put('me:Savannah Lions'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast("me:Gideon's Sacrifice", { keepTurn: true }); H.settle();
+  check('it resolves: I choose the Craw Wurm (not a target)', H.log(/chooses Craw Wurm/).length === 1 && !H.log(/targeting/).length, H.log(/./, 4));
+  const l0 = g.you.life, me = o.opps.find(p => p.game === g);
+  o.damageOpp(me, 3, { src: hg, damage: true }); H.settle();
+  check('3 damage to me: dealt to the Craw Wurm instead', g.you.life === l0 && cw.damage === 3, [g.you.life, l0, cw.damage, H.log(/./, 3)]);
+  H.cast('op:Shock', { aim: 'me:Savannah Lions', keepTurn: true }); H.settle();
+  check('Shock at the Lions: dealt to the Craw Wurm instead (5 in all: it dies); the Lions live', sl.zone === 'battlefield' && cw.zone === 'graveyard', [sl.zone, cw.zone, H.log(/./, 4)]);
+  o.damageOpp(me, 2, { src: hg, damage: true }); H.settle();
+  check('the Wurm gone: damage to me is dealt to me', g.you.life === l0 - 2, [g.you.life, l0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Invasion of New Phyrexia // Teferi Akosa of Zhalfir: −2 emblem (Knights +1/+0 and ward {1}); −3 taps any number, then shuffles a nonland permanent with mana value up to that many");
+row('Teferi Akosa of Zhalfir', () => {
+  const N = 'Invasion of New Phyrexia // Teferi Akosa of Zhalfir';
+  { const H = mk({ me: [N, 'Grizzly Bears', 'Hill Giant'], op: ['Hill Giant', 'Sol Ring'], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    const f = H.put('me:' + N); g.transform(f); f.counters = { loyalty: 4 }; H.settle();
+    H.put('me:Grizzly Bears'); H.put('me:Hill Giant');
+    const hg = H.put('op:Hill Giant'), sr = H.put('op:Sol Ring');
+    check('−3 activated', H.activate('me:Teferi Akosa of Zhalfir', 2, { loyalty: true }) === true, H.log(/Teferi/, 4));
+    check('both creatures tapped', g.bf.filter(o => g.isCreature(o)).every(o => o.tapped), g.bf.map(o => o.def.name + (o.tapped ? '(T)' : '')));
+    check('two tapped: Sol Ring (mana value 1) shuffled away, Hill Giant (4) stays', sr.zone === 'library' && hg.zone === 'battlefield', [sr.zone, hg.zone]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: [N], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), op = H.G('op');
+    const f = H.put('me:' + N); g.transform(f); f.counters = { loyalty: 4 }; H.settle();
+    check('−2 activated: an emblem', H.activate('me:Teferi Akosa of Zhalfir', 1, { loyalty: true }) === true && (g.emblems || []).length === 1, (g.emblems || []).length);
+    const k = g.createToken(require('../engine2/sim').cards.tokenDef({ name: 'Knight', types: 'Creature — Knight', pt: '2/2', colors: ['W', 'U'], abilities_text: 'vigilance' })); H.settle();
+    check('the Knight is 3/2', g.chars(k).power === 3 && g.chars(k).toughness === 2, [g.chars(k).power, g.chars(k).toughness]);
+    H.cast('op:Lightning Bolt', { aim: k, keepTurn: true });
+    check("ward {1} from the emblem: the Bolt's caster pays {1} for the Knight's ward", H.log(/pays \{1\} for Knight's ward/).length === 1, H.log(/ward|Bolt/i, 4));
+    check('no gaps', H.skips().length === 0, H.skips()); }
+});
+
+console.log('Furnace Reins: gain control until end of turn, untap, haste and a granted "deals combat damage: create a Treasure" for the turn');
+row('Furnace Reins', () => {
+  const H = mk({ me: ['Furnace Reins'], op: ['Hill Giant', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  const hg = H.put('op:Hill Giant'); hg.tapped = true; H.put('op:Grizzly Bears');
+  const l0 = op2.you.life;
+  H.turn('me', { main1: () => H.cast('me:Furnace Reins', { aim: hg, keepTurn: true }), attack: [['me:Hill Giant', 'op2']] });
+  check('the borrowed Giant (untapped, hasty) hits op2 for 3', op2.you.life === l0 - 3, [l0, op2.you.life]);
+  check('its granted trigger makes me a Treasure', g.bf.filter(o => o.def.name === 'Treasure').length === 1, H.log(/Treasure|Hill Giant/, 6));
+  check('the Giant goes back to op at end of turn', op.bf.some(o => o.def.name === 'Hill Giant'), op.bf.map(o => o.def.name));
+  const m0 = g.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check("op's own attack later: the grant is gone (no Treasure for op)", g.you.life === m0 - 3 && !op.bf.some(o => o.def.name === 'Treasure'), [m0, g.you.life, op.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Season of the Bold: {P}{P}{P} "until the end of your next turn, whenever you cast a spell, 2 damage to up to one target creature" and {P} tapped Treasures');
+row('Season of the Bold', () => {
+  const H = mk({ me: ['Season of the Bold', 'Memnite', 'Ornithopter', 'Giant Growth'], op: ['Hill Giant', 'Grizzly Bears', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('op:Hill Giant'); const gb = H.put('op:Grizzly Bears'), le = H.put('op:Llanowar Elves');
+  const was = g.pilot.chooseModes; g.pilot.chooseModes = (gg, e, ctx) => { const L = e.modes.legal; if (/Season/.test((ctx && ctx.src && ctx.src.def.name) || '')) return [L.includes(2) ? 2 : 0]; return was.call(g.pilot, gg, e, ctx); };
+  H.cast('me:Season of the Bold');
+  const tr = g.bf.filter(o => o.def.name === 'Treasure');
+  check('{P}{P}{P} + {P} + {P}: two Treasures, both tapped', tr.length === 2 && tr.every(o => o.tapped), tr.map(o => o.tapped));
+  H.cast('me:Memnite');
+  check('a spell this turn: 2 damage kills a 2-toughness creature', gb.zone !== 'battlefield' || le.zone !== 'battlefield', [gb.zone, le.zone]);
+  const T = () => H.log(/Emblem \(Season of the Bold\) triggers/).length;
+  H.turn('op', {}); H.turn('op2', {});
+  let n0 = T();
+  H.turn('me', { main1: () => H.cast('me:Ornithopter', { keepTurn: true }) });
+  check('my next turn: still triggers', T() === n0 + 1, H.log(/Season/, 3));
+  H.turn('op', {}); H.turn('op2', {});
+  n0 = T();
+  H.turn('me', { main1: () => H.cast('me:Giant Growth', { aim: 'me:Memnite', keepTurn: true }) });
+  check('the turn after that: gone', T() === n0, H.log(/Season/, 3));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Elspeth Resplendent: +1 a +1/+1 counter and one keyword counter (chosen as it resolves) on the same creature; −3 a permanent with mana value 3 or less from the top seven, with a shield counter');
+row('Elspeth Resplendent', () => {
+  const H = mk({ me: ['Elspeth Resplendent', 'Grizzly Bears', 'Llanowar Elves', 'Hill Giant'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const el = H.put('me:Elspeth Resplendent'); el.counters = { loyalty: 5 };
+  const gb = H.put('me:Grizzly Bears'); H.put('op:Hill Giant');
+  let asked = null; const was = g.pilot.chooseCounterKind; g.pilot.chooseCounterKind = (gg, src, kinds, why) => { asked = kinds.slice(); return kinds.includes('lifelink') ? 'lifelink' : was.call(g.pilot, gg, src, kinds, why); };
+  check('+1 activated', H.activate('me:Elspeth Resplendent', 0, { loyalty: true, aim: gb }) === true, H.log(/Elspeth/, 3));
+  check('the four kinds offered', JSON.stringify(asked) === JSON.stringify(['flying', 'first strike', 'lifelink', 'vigilance']), asked);
+  check('the Bears: a +1/+1 counter and a lifelink counter (3/3 lifelink)', gb.counters['+1/+1'] === 1 && gb.counters.lifelink === 1 && H.pt('me:Grizzly Bears') === '3/3' && g.hasKw(gb, 'lifelink'), [gb.counters, H.pt('me:Grizzly Bears')]);
+  g.pilot.chooseCounterKind = was;
+  el.counters.loyalty = 5;
+  const le = H.find('me:Llanowar Elves'), hg = H.find('me:Hill Giant');
+  for (const c of [hg, le]) { const z = g.you[c.zone]; z.splice(z.indexOf(c), 1); g.you.library.unshift(c); }
+  check('−3 activated', H.activate('me:Elspeth Resplendent', 1, { loyalty: true }) === true, H.log(/Elspeth/, 3));
+  check('Llanowar Elves (mana value 1) onto the battlefield with a shield counter; Hill Giant (4) to the bottom', le.zone === 'battlefield' && (le.counters || {}).shield === 1 && hg.zone === 'library' && g.you.library[g.you.library.length - 1] !== undefined, [le.zone, le.counters, hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Out of Time: enters, untaps every creature and phases them out until it leaves; a time counter per creature phased out; bare vanishing');
+row('Out of Time', () => {
+  const H = mk({ me: ['Out of Time', 'Grizzly Bears'], op: ['Hill Giant', 'Sol Ring'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const gb = H.put('me:Grizzly Bears'), hg = H.put('op:Hill Giant'), sr = H.put('op:Sol Ring'); hg.tapped = true;
+  H.cast('me:Out of Time');
+  const ot = g.bf.find(o => o.def.name === 'Out of Time');
+  check('both creatures (mine and op\'s) phase out, the Sol Ring stays', gb.zone === 'phased' && hg.zone === 'phased' && sr.zone === 'battlefield', [gb.zone, hg.zone, sr.zone]);
+  check('the tapped Giant was untapped first', !hg.tapped, hg.tapped);
+  check('two time counters (one per creature phased out)', ot && (ot.counters || {}).time === 2, ot && ot.counters);
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('my upkeep: one comes off; they stay phased out', ot.zone === 'battlefield' && ot.counters.time === 1 && gb.zone === 'phased' && hg.zone === 'phased', [ot.zone, ot.counters, gb.zone, hg.zone]);
+  check('one vanishing trigger per upkeep (the data\'s copy of the keyword not run as well)', H.log(/Out of Time triggers \(vanishing\)/).length === 1, H.log(/vanishing/i, 4));
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('the last one: Out of Time is sacrificed; both creatures phase in', ot.zone === 'graveyard' && gb.zone === 'battlefield' && hg.zone === 'battlefield', [ot.zone, gb.zone, hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Fang, Roku's Companion: attacks: another legendary creature you control gets +X/+0 (X its power); dies: if he wasn't a Spirit, returns as a Spirit");
+row("Fang, Roku's Companion", () => {
+  const H = mk({ me: ["Fang, Roku's Companion", 'Rocco, Street Chef'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), F = require('../engine2/sim/filter');
+  const f = H.put("me:Fang, Roku's Companion"), rc = H.put('me:Rocco, Street Chef');
+  H.turn('me', { attack: [["me:Fang, Roku's Companion", 'op2']] });
+  check('attack trigger aimed at Rocco (another legendary creature)', H.log(/targeting Rocco/).length === 1, H.log(/Fang|Rocco/, 4));
+  g.move(f, 'graveyard'); H.settle();
+  const f2 = g.bf.find(o => o.def.name === "Fang, Roku's Companion");
+  check('dies (not a Spirit): back on the battlefield, now a Spirit too', !!f2 && F.subsOf(g, f2).includes('spirit') && F.subsOf(g, f2).includes('dragon'), f2 && F.subsOf(g, f2));
+  g.move(f2, 'graveyard'); H.settle();
+  check('dies again as a Spirit: stays in the graveyard', !g.bf.some(o => o.def.name === "Fang, Roku's Companion") && g.you.graveyard.some(o => o.def.name === "Fang, Roku's Companion"), g.you.graveyard.map(o => o.def.name));
+  check('one return only', H.log(/return Fang, Roku's Companion/).length === 1, H.log(/Fang/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+  void rc;
+});
+
+console.log('The Aesir Escape Valhalla: I exiles a permanent card from your graveyard (life = its mana value); II counters equal to it; III returns the Saga and that card to hand');
+row('The Aesir Escape Valhalla', () => {
+  const H = mk({ me: ['The Aesir Escape Valhalla', 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const hg = H.find('me:Hill Giant'); g.move(hg, 'graveyard');
+  const gb = H.put('me:Grizzly Bears');
+  const l0 = g.you.life;
+  const sg = H.put('me:The Aesir Escape Valhalla'); H.settle();
+  check('I: Hill Giant exiled, linked to the Saga; 4 life', hg.zone === 'exile' && hg.exiledWith === sg && g.you.life === l0 + 4, [hg.zone, hg.exiledWith === sg, g.you.life - l0]);
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('II: four +1/+1 counters (the exiled card\'s mana value) on my creature', (gb.counters || {})['+1/+1'] === 4, gb.counters);
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('III: the Saga and the Hill Giant back in my hand', sg.zone === 'hand' && hg.zone === 'hand', [sg.zone, hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Jeska, Thrice Reborn: 0 triples a creature\'s combat damage to opponents until your next turn; −X X damage to up to three targets; "can be your commander" a deck rule');
+row('Jeska, Thrice Reborn', () => {
+  const H = mk({ me: ['Jeska, Thrice Reborn', 'Hill Giant'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const j = H.put('me:Jeska, Thrice Reborn'); j.counters = { loyalty: 3 };
+  const hg = H.put('me:Hill Giant');
+  let l0 = op.you.life;
+  H.turn('me', { main1: () => H.activate('me:Jeska, Thrice Reborn', 0, { loyalty: true, aim: hg }), attack: [['me:Hill Giant', 'op']] });
+  check('0: the Giant deals triple (9) to op', l0 - op.you.life === 9, l0 - op.you.life);
+  H.turn('op', {}); H.turn('op2', {});
+  l0 = op.you.life;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('my next turn: over (3)', l0 - op.you.life === 3, l0 - op.you.life);
+  const gb = H.put('op:Grizzly Bears'); j.counters.loyalty = 3;
+  g.pilot.chooseLoyaltyX = () => 2;
+  check('−2: 2 damage to the Bears (dies), loyalty 1', H.activate('me:Jeska, Thrice Reborn', 1, { loyalty: true, aim: gb }) === true && gb.zone !== 'battlefield' && j.counters.loyalty === 1, [gb.zone, j.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

@@ -464,6 +464,10 @@ function one(rec, def) {
   // T326 (Lich's Mirror): "If you would lose the game, instead shuffle your hand, your graveyard, and all permanents you own into your
   // library, then draw seven cards and your life total becomes 20." (Table#eliminate, rdReps.loseInstead.mirror)
   if (/^if you would lose the game, instead shuffle your hand, your graveyard, and all permanents you own into your library, then draw seven cards and your life total becomes 20$/.test(t) && def && def.isPermanent !== false) return { form: 'lose_instead_mirror', cls: { kind: 'read_elsewhere' } };
+  // e2 (Stunning Reversal): "The next time you would lose the game this turn, instead draw seven cards and your life total becomes 1."
+  // a spell's one-shot replacement, made as it resolves (Game#cast loseNext; Table#eliminate uses it up)
+  { const m = /^the next time you would lose the game this turn, instead draw (\w+) cards and your life total becomes (\d+)$/.exec(t);
+    if (m && num(m[1]) && def && def.isPermanent === false) return { form: 'lose_next_turn', loseNext: { draw: num(m[1]), life: +m[2] }, cls: { kind: 'read_elsewhere' } }; }
   if (/^(?:[a-z' -]+ — )?if you would lose the game, instead exile ~ and your life total becomes 1$/.test(t) && def && def.isPermanent !== false) return { form: 'lose_instead', cls: { kind: 'read_elsewhere' } };
   // T326 (Nefarious Lich): "If damage would be dealt to you, exile that many cards from your graveyard instead. If you can't, you lose
   // the game." (Game#damageYou, def.rdReps.dmgExileGy) and "If you would gain life, draw that many cards instead" (read/gain_life.js mods)
@@ -546,6 +550,7 @@ function parse(def) {
     else if (rd.form === 'dmg_mill_sub') { out.dmgMillSub = rd.dmgMillSub; for (const e of rec.a.effects || []) if (e && e.op === 'mill') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // e2 (Undead Alchemist)
     else if (rd.form === 'dmg_to_counters') { out.dmgToCounters = rd.dmgToCounters; for (const e of rec.a.effects || []) if (e && (e.op === 'put_counter' || e.op === 'mill')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Szadek)
     else if (rd.form === 'lose_instead_mirror') { out.loseInstead = { mirror: true, draw: 7, life: 20 }; const by = x => { if (x && ['cant_lose', 'tuck', 'draw', 'gain_life'].includes(x.op)) Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }; for (const e of rec.a.effects || []) { by(e); for (const x of (e && e.sub) || []) by(x); } }
+    else if (rd.form === 'lose_next_turn') { out.loseNext = rd.loseNext; for (const e of rec.a.effects || []) if (e && (e.op === 'draw' || e.op === 'gain_life')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // e2 (Stunning Reversal: Game#cast loseNext, Table#eliminate)
     else if (rd.form === 'lose_instead') { out.loseInstead = { exileSelf: true, life: rd.life === 'start' ? 40 : 1 }; for (const e of rec.a.effects || []) if (e && (e.op === 'exile' || e.op === 'cant_lose')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }
     else if (rd.form === 'scry_plus') { out.scryPlus = (out.scryPlus || 0) + rd.scryPlus; for (const e of rec.a.effects || []) if (e && e.op === 'scry') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }
     else if (rd.form === 'enter_sac') {   // T215: the sacrifice the data filed under it is this replacement's (Game#move)
@@ -576,7 +581,7 @@ function parse(def) {
     }
   }
   if (out.toStatics) { for (const rec of out.toStatics) { def.replacements.splice(def.replacements.indexOf(rec), 1); (def.statics = def.statics || []).push(rec); } delete out.toStatics; }
-  def.rdReps = out.drawPlus || out.dmgExileGy || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
+  def.rdReps = out.loseNext || out.drawPlus || out.dmgExileGy || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
   return def;
 }
 /** The unread replacement abilities of a card (the lock: words:replacement). */

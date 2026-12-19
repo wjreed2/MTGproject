@@ -223,6 +223,10 @@ function audit(def) {
       if (!/\bward\b/i.test(own)) continue;
       if (printedLines(own).length) continue;                             // a keyword line (read above)
       if (/\bRole token\b/i.test(own)) continue;                         // Role tokens (their own reading)
+      // e2 (Teferi Akosa of Zhalfir: 'You get an emblem with "Knights you control get +1/+0 and have ward {1}."'): an emblem read
+      // as a standing static (read/grant_ability.js formOf 'emblem' how 'static'; Game#addEmblem): its ward a continuous grant
+      if (/\bemblem\b/i.test(own) && recs.some(r => (r.a.effects || []).some(e => { if (e.op !== 'grant_ability' || !(e.sub || []).some(x => isWard(x) && grantedCost(x, ''))) return false;
+        try { const f = require('./read/grant_ability').formOf(r.a, e, d); return !!f && f.form === 'emblem' && f.how === 'static'; } catch (_) { return false; } }))) continue;
       if (/\bemblem\b/i.test(own)) { out.push('ward: granted by an emblem: not modelled'); continue; }
       for (const s of own.split(/(?<=\.)\s+(?=[A-Z•])/)) {
         if (!/\bward\b/i.test(s)) continue;

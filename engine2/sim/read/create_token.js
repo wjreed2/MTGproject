@@ -322,8 +322,13 @@ function read(e, a, def, where, ptext, prev, effs) {
   // checks each seat's battlefield as it resolves); the clause is its own condition
   { const hm = e.condition && (e.target && e.target.who) === 'each_player' && /^each player who controls an? ([a-z]+)(?: or (?:an? )?([a-z]+))?$/i.exec(String(e.condition.text || '').trim());
     if (hm) { rd.holdTypes = [hm[1], hm[2]].filter(Boolean).map(x => x.toLowerCase()); rd.condRead = true; } }
+  // e2 (Wernog, Rider's Chaplain): "each opponent may investigate.": each opponent's own yes or no (effects.js create_token
+  // eachMay asks them; ctx.madeBy records who did, for "each opponent who doesn't" and "the number of opponents who
+  // investigated this way")
+  if ((e.target && e.target.who) === 'each_opponent' && /^each opponent may investigate\.?$/i.test(String(e.text || '').trim())) rd.eachMay = 'investigate';
   // ── tapped / tapped and attacking ──
-  const sentence = String(own || pw).replace(/^choose target (?:player|opponent)\. /, '').replace(/^when(?:ever)? [^,]+, (?=(?:you )?creates? )/, '');   // (e2 King of the Oathbreakers: the ability's sentence with its trigger head)   // (T326: Wreck Hunter's folded "choose target player.", effects.js handCountKey)
+  // (e2 Season of the Bold: "{P} — Create a tapped Treasure token.": a Season's pawprint mode, its words after the dash)
+  const sentence = String(own || pw).replace(/^(?:\{p\})+ — /, '').replace(/^choose target (?:player|opponent)\. /, '').replace(/^when(?:ever)? [^,]+, (?=(?:you )?creates? )/, '');   // (e2 King of the Oathbreakers: the ability's sentence with its trigger head)   // (T326: Wreck Hunter's folded "choose target player.", effects.js handCountKey)
   if (/\btapped and attacking\b/.test(sentence + ' ' + ab)) { rd.tapped = true; rd.attacking = /\bfor each opponent\b/.test(sentence) ? 'each_opp' : 'src'; }
   else if (/^(?:then )?(?:you )?creates? (?:an? |\w+ |a number of |that many |x )?tapped\b|\btokens? (?:that are|that'?s) tapped\b/.test(sentence) || /^(?:then )?(?:target opponent|each opponent|each player|its controller|that player|they) creates? (?:an? |\w+ )?tapped\b/.test(sentence)) rd.tapped = true;
   else if (tok && tok.tapped) rd.tapped = true;

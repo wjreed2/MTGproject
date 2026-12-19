@@ -389,6 +389,8 @@ const READ = [
   // T326: "If it's a noncreature, nonland card" (Narset Transcendent): neither card type
   [/^if (?:it'?s|that card is|it is) a non(creature|planeswalker|land|artifact|enchantment|instant|sorcery), non(creature|planeswalker|land|artifact|enchantment|instant|sorcery) card$/, m => ({ k: 'and', parts: [{ k: 'card_type', type: m[1], neg: true }, { k: 'card_type', type: m[2], neg: true }] })],   // Oathkeeper, Takeno's Daisho: "if it's a Samurai card" (a subtype; the card types above)
   [/^if it had (?:a counter|counters|one or more counters) on it$/, () => ({ k: 'lki_ctr' })],   // Leader's Talent: as it last existed
+  // e2 (Fang, Roku's Companion: "When Fang dies, if he wasn't a Spirit, …"): a subtype it had, as it last existed (filter.js)
+  [/^if (?:he|she|it|they) (?:wasn'?t|was not|weren'?t) an? ([a-z]+)$/, m => (require('./filter').isSub(m[1]) ? { k: 'lki_not_sub', sub: m[1] } : null)],
   [/^level (\d+); (if .+)$/, (m, t, raw) => { const r = readText(String(raw).replace(/^level \d+;\s*/i, '')); return r.k === 'text' ? null : { k: 'and', parts: [{ k: 'class_lvl', n: +m[1] }, r] }; }],   // a Class level's trigger, its level filed with the condition (Leader's Talent)
   // T287: the data's other order, "<if …>; Class level N" (Hunter's Talent level 3): the same Class level filed with the condition
   [/^(if .+); class level (\d+)(?: or higher)?$/, (m, t, raw) => { const r = readText(String(raw).replace(/;\s*class level \d+(?: or higher)?$/i, '')); return r.k === 'text' ? null : { k: 'and', parts: [{ k: 'class_lvl', n: +m[2] }, r] }; }],
@@ -1278,6 +1280,10 @@ const READ_TAIL = [
   // T326 (Celestial Judgment): "For each different power among creatures on the battlefield, choose a creature with that power.":
   // one creature of each power, chosen by this ability's controller; "not chosen this way" spares them (effects.js runList)
   [/^for each different (power|toughness|mana value) among creatures on the battlefield$/, m => ({ k: 'each_stat_choose', stat: m[1] })],
+  // e2 (Krenko's Buzzcrusher): "For each land destroyed this way, its controller may search …": the effect under it once for each
+  // permanent of that kind the destroy before it put into a graveyard, "its controller" the player who controlled it (ctx.diedCtl;
+  // effects.js runList each_died)
+  [/^for each (land|creature|artifact|enchantment|permanent) destroyed this way$/, m => ({ k: 'each_died', kind: m[1] })],
   // T326 (Call to the Void): the secret choice is the destroy's own reading (read/destroy.js each_chooses pair): the branch runs it
   [/^each player secretly chooses (?:a|an) [a-z ]+ they control and (?:a|an) [a-z ]+ they don'?t control\. then those choices are revealed\.?$/, () => ({ k: 'by_sub' })],
   // T326 (Vivien's Stampede): "At the beginning of the next main phase this turn, draw …": a delayed trigger made as it resolves, the
@@ -1287,6 +1293,9 @@ const READ_TAIL = [
   // the branch (its sub the damage) before the return it stops (effects.js runList unless_tp_dmg)
   [/^unless target opponent has this (?:enchantment|creature|artifact|permanent) deal (\d+|one|two|three|four|five|six|seven) damage to them$/, m => (num(m[1]) ? { k: 'unless_tp_dmg', n: num(m[1]) } : null)],
   // T326 (Mana Clash): its coin loop's own words (read/flip_coin.js clash: the flip_coin op runs the loop; these effects are rdBy)
+  // e2 (Craig Boone, Novac Guard): "… deals damage … to up to one target creature unless that creature's controller has ~ deal that
+  // much damage to them": that controller chooses: the same amount to them instead (effects.js runList unless_ctl_much)
+  [/^unless that creature'?s controller has (?:this creature|~|[a-z][a-z0-9' ,-]*?) deal that much damage to them$/, () => ({ k: 'unless_ctl_much' })],
   [/^each player who discarded a card this way$/, () => ({ k: 'disc_each' })],
   [/^if damage is prevented this way$/, () => ({ k: 'by_prevent' })],
   [/^when it deals excess damage this way$/, () => ({ k: 'excess_reflex' })],   // T326 (Unleash the Inferno): a reflexive trigger on the damage before it (effects.js REFLEX_IF, ctx.excessDealt)
@@ -1822,7 +1831,7 @@ const REFLEX_VERB = {
   draw: /\bdraws?\b/, create_token: /\bcreates?\b/, tap: /\btap\b/, discard: /\bdiscard/, surveil: /\bsurveil/, destroy: /\bdestroy/,
   damage: /\bdeals?\b[^.]*\bdamage\b/, reanimate: /\breturn\b|\bput\b[^.]*\bonto the battlefield\b/, play_from_zone: /\bcast\b|\bplay\b/, return_from_gy: /\breturn\b/, bounce: /\breturn\b/, pump: /\bgets?\b/,
   restriction: /\bcan(?:'|no)t (?:be blocked|block)\b/, grant_keyword: /\bgains?\b/, lose_life: /\bloses?\b/, gain_life: /\bgains?\b[^.]*\blife\b/, remove_counter: /\bremove/, search_library: /\bsearch/,
-  reveal: /\breveals?\b/,
+  reveal: /\breveals?\b/, tuck: /\bshuffle\b[^.]*\binto\b[^.]*\blibrar/,   // e2 (Teferi Akosa of Zhalfir: "Tap … When you do, shuffle target … into its owner's library")
   grant_ability: /\bearthbend (?:\d+|x)\b|\bgains? flashback\b/, fight: /\bfights?\b/,   // T326 day A (Earth Rumble): "Earthbend 2. When you do, … fights …"   // T202: "When you do, that player reveals their hand and you choose …" (Biting-Palm Ninja)
 };
 const WHEN_DO = /\bwhen (?:you|they|that player) do(?:es)?,/;

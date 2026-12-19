@@ -134,6 +134,9 @@ function classify(e, rd, w0, at, a, def) {
   // T326: "Roll a d10. Return up to X cards from among cards exiled with this artifact to their owners' hands, where X is the
   // result." (Bag of Devouring): up to the die's result of them (effects.js ctx.dieResult), its controller choosing which
   if (/^return up to x cards from among cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~) to their owners'? hands, where x is the result$/.test(w) && /\broll a d\d+\. return up to x cards\b/.test(at)) return set('exiled_with', { upToDie: true });
+  // e2 (The Aesir Escape Valhalla): "III — Return this Saga and the exiled card to their owner's hand." split in two: this half is the
+  // card chapter I exiled, linked to the Saga (read/exile.js marks): the cards exiled with it, to their owners' hands
+  if (/^return this saga and the exiled card to their owner'?s'? hands?$/.test(w) && !(f.or_self) && def && require('./exile').cardFacts && require('./exile').cardFacts(def).marks) return set('exiled_with');
   if (/\ball cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~)(?!\w)/.test(w + ' ' + lc(f.text))) return set('exiled_with');
   // e2 (Toluz, Clever Conductor): "When ~ dies, put the cards exiled with it into their owner's hand" (its own exiles, 607.2a)
   if (/^put the cards exiled with it into their owners?'?s?'? hands?$/.test(w) && /^when [^,.]+ (?:dies|leaves the battlefield), put the cards exiled with it\b/.test(at)) return set('exiled_with');
@@ -274,7 +277,12 @@ function classify(e, rd, w0, at, a, def) {
   if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bwhere x is\b|\bwith the (?:least|greatest|highest|lowest)\b|\bthe rest\b|\bthe other\b|\bexcept\b|\bshares? \b/.test(w)) return unread(w);
   const anaphor = /^(?:then )?(?:you may )?return (?:that creature|that land|that artifact|that enchantment|that permanent|that token)\b/.test(w) ? 'that'
     : /^(?:then )?(?:you may )?return (?:it|them)\b/.test(w) ? 'it' : null;
-  { const q = qualifierUnread(rd.sharesType ? Object.assign({}, f, { text: lc(f.text).replace(/^that shares a (?:permanent|card) type with it$/, '') || undefined }) : f); if (q) return unread('qualifier: ' + q); }
+  // e2 (Kairi, the Swirling Sky): "Return any number of target nonland permanents with total mana value 6 or less …": the cap is
+  // the pick's rule (effects.js removal rd.totalMv: the chosen set kept within it), not a quality of each target
+  { const tm = rd.anyNumber && /\s*\bwith total mana value (\d+) or less$/.exec(lc(f.text));
+    if (tm && new RegExp('\\bany number of target [a-z ]+ with total mana value ' + tm[1] + ' or less\\b').test(w)) { rd.totalMv = +tm[1]; rd.tmText = lc(f.text).slice(0, tm.index).trim(); } }
+  { const f2 = rd.totalMv != null ? Object.assign({}, f, { text: rd.tmText || undefined }) : f;
+    const q = qualifierUnread(rd.sharesType ? Object.assign({}, f2, { text: lc(f2.text).replace(/^that shares a (?:permanent|card) type with it$/, '') || undefined }) : f2); if (q) return unread('qualifier: ' + q); }
   // T326: "{U}{B}, Pay 1 life: Return Wydwen to its owner's hand." (Wydwen, the Biting Gale): this permanent by its own name
   { const m = /^(?:then )?(?:you may )?return ([a-z][a-z' -]*?) to its owner'?s hand$/.exec(w), nm = lc(def && def.name);
     if (m && nm && def.isPermanent && !(e.target && e.target.n_targets) && (m[1] === nm || m[1] === nm.split(',')[0].trim() || m[1] === nm.split(' // ')[0])) return set('permanent', { anaphor: null, self: true });

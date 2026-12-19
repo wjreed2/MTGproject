@@ -74,6 +74,10 @@ function classify(e, rd, w0, at, a, def) {
   // of your library.": the chosen opponent (not a target, chosen once: ctx.chosenOpp) puts one of the cards revealed still there on the
   // bottom (effects.js tuck 'opp_revealed_bottom')
   if (/^(?:then )?(?:choose an opponent\. )?they put one on the bottom of your library$/.test(w) && /\breveal the top [a-z]+ cards of your library\. put one of them into your hand\. then choose an opponent\. they put one on the bottom of your library\b/.test(lc(at || ''))) return set('opp_revealed_bottom', { pos: 'bottom', targeted: false });
+  // e2 (Emergent Ultimatum): "Search your library for up to three … cards … and exile them. An opponent chooses one of those cards.
+  // Shuffle that card into your library.": an opponent (chosen once, ctx.chosenOpp; not a target) picks one of the cards the search
+  // exiled, which is shuffled in; the rest stay for what comes after ("the other cards": ctx.last) (effects.js tuck 'opp_found_shuffle')
+  if (/^an opponent chooses one of those cards\. shuffle that card into your library$/.test(w) && /\bsearch your library for up to [a-z]+ [^.]+ and exile them\. an opponent chooses one of those cards\. shuffle that card into your library\b/.test(lc(at))) return set('opp_found_shuffle');
   // T326 (Ancestral Knowledge): "shuffle your library" on its own: nothing put into it, the library shuffled
   if (/^shuffle your library$/.test(w)) return set('shuffle_lib', { pos: 'shuffle' });
   // T326 (The Three Seasons): "Choose three cards in each graveyard. Their owners shuffle those cards into their libraries.": not
@@ -155,6 +159,9 @@ function classify(e, rd, w0, at, a, def) {
   // K8b), so its rest is the cards looked at)
   if (a && a.kind === 'replacement' && require('./discard').LENG.test(String(at || '').toLowerCase().trim())) return set('by', { by: 'replacement' });   // e2 (Library of Leng): Game#discard (read/discard.js lengOf)
   if (a && a.kind === 'replacement' && !/^hideaway \d+ \(/.test(at)) return unread('replacement: ' + w);
+  // e2 (Spirit Water Revival): "Draw two cards. If this spell's additional cost was paid, instead shuffle your graveyard into your
+  // library, draw seven cards, …": the first step of the branch that replaces the draw before it (effects.js runList, RB.insteadOf)
+  if (/^instead shuffle your graveyard into your library$/.test(w) && /^draw (?:a card|\w+ cards)\. if this spell'?s additional cost was paid, instead shuffle your graveyard into your library, draw \w+ cards\b/.test(lc(at).trim())) w = w.replace(/^instead /, '');
   if (/\binstead\b/.test(w) && !(e.condition || rd.branchLead)) return unread(w);
   w = w.replace(/^instead /, '').replace(/ instead$/, '');
   // T326 (Duelist's Flame): "exile up to one nonland card from among them and put the rest on the bottom …": the exile is the
@@ -225,6 +232,10 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Jace, Architect of Thought): "Put one pile into your hand and the other on the bottom of your library in any order" after
   // the piles (read/draw.js piles puts the chosen one in hand): the revealed cards still in the library, in the order you choose
   if (/^put one pile into your hand and the other on the bottom of your library in any order$/.test(w) && /\breveal the top \w+ cards of your library\. an opponent separates those cards into two piles\b/.test(at)) return set('rest', { pos: 'bottom', order: 'any' });
+  // e2 (Teferi Akosa of Zhalfir): "shuffle target <kind> with mana value X or less into its owner's library, where X is the number
+  // of creatures tapped this way": X an amount (rd.xAmt, effects.js xAmtOf sets g._runX; filter.js reads "mana value x or less")
+  { const m = /^shuffle target [a-z ]+? with mana value x or less into its owner'?s library, where x is (the number of [a-z]+ tapped this way)$/.exec(w);
+    if (m) { rd.xAmt = { kind: 'variable', formula: m[1] }; w = w.replace(/, where x is [^,]+$/, ''); } }
   if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bwhere x is\b|\bpiles?\b|\bnot cast\b|\bweren'?t cast\b|\bthat (?:player|opponent) puts\b|\beach opponent\b|\bexcept\b|\bshares?\b|\bmilled\b/.test(w)) return unread(w);
   // "Shuffle this creature and target creature with a stun counter on it into their owners' libraries" (Floodpits Drowner):
   // the data splits one clause in two; the second piece ("and target creature … into their owners' libraries") takes the

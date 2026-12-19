@@ -89,7 +89,8 @@ function cardFacts(def) {
     // (T6: "Add one mana of any of the exiled cards' colors" (Pit of Offerings): the cards its enters ability exiled, 607.2a)
     // (T326: "put a card exiled with it into its owner's graveyard", Foreboding Steamboat: 'linked_to_gy')
     // (T257: "if a card is exiled with it" / "if there are cards exiled with it" (Smirking Spelljacker): its own exiles, 607.2a)
-    marks: /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bleaves the battlefield, each player returns to (?:the battlefield|their hand) all cards they own exiled with it\b|\b(?:all|each) (?:(?:permanent|creature|artifact|enchantment|land|instant|sorcery) )?cards? exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b|\bif (?:a card is|there are (?:[a-z0-9]+ or more )?cards) exiled with it\b|\bput an? (?:[a-z]+ )?card exiled with it into its owner'?s graveyard\b|\bas long as a card exiled with it has [a-z ]+\b|\bleaves the battlefield, the exiled card'?s owner may cast that card\b|\b(?:dies|leaves the battlefield), put the cards exiled with it into their owners?'?s?'? hands?\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
+    // (e2 The Aesir Escape Valhalla: a later chapter's "the exiled card" is the one chapter I exiled, linked to the Saga, 607.2a)
+    marks: (/\bthis saga\b/.test(dt) && /\bii — [^\n]*\bthe exiled card\b|\biii — [^\n]*\bthe exiled card\b/.test(dt)) || /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bleaves the battlefield, each player returns to (?:the battlefield|their hand) all cards they own exiled with it\b|\b(?:all|each) (?:(?:permanent|creature|artifact|enchantment|land|instant|sorcery) )?cards? exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b|\bif (?:a card is|there are (?:[a-z0-9]+ or more )?cards) exiled with it\b|\bput an? (?:[a-z]+ )?card exiled with it into its owner'?s graveyard\b|\bas long as a card exiled with it has [a-z ]+\b|\bleaves the battlefield, the exiled card'?s owner may cast that card\b|\b(?:dies|leaves the battlefield), put the cards exiled with it into their owners?'?s?'? hands?\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
     // (T291: "…return the exiled card to its owner's hand" (Mesmeric Fiend, Angel of Serenity): the same link, to the hand)
     link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to (?:the battlefield under (?:its|their) owner'?s'? control|(?:its|their) owners?'?s?'? hands?)\b/.test(dt)
       || /\bwhen this [a-z]+ leaves the battlefield, put the exiled cards? onto the battlefield under (?:its|their) owner'?s'? control\b/.test(dt)   // (T326, Savior of Ollenbock)
@@ -270,6 +271,10 @@ function classify(e, rd, w, at, def, a) {
     // T288: no put_counter of its own follows (Karn, Scion of Urza's "exile the other with a silver counter on it"): the exile
     // op puts the counter on the cards it exiled (effects.js exile, rd.withCtr)
     else if (ct && !(nx && nx.op === 'put_counter')) rd.withCtr = ct[1]; }
+  // e2 (Rex, Cyber-Hound): "Choose target creature card in a graveyard. Exile it [with a brain counter on it].": "it" is that target,
+  // read as the targeted exile it is
+  { const cm = /(?:^|: )choose target ([a-z]+) card in a graveyard\. exile it\b/.exec(lc(at));
+    if (cm && w === 'exile it' && e.target && e.target.n_targets === 1 && e.target.object && e.target.object.zone === 'graveyard') w = 'exile target ' + cm[1] + ' card from a graveyard'; }
   // T291 detector, narrowed (T298): T288's rd.withCtr reads "exile it with an? X counter on it", but not (a) "on them" and
   // (b) "Its controller may exile it with …" (Livio): the target's CONTROLLER chooses, and the exile op would exile it with no
   // choice (an opponent's creature too). Both stay a gap, never a plain/forced exile.
@@ -599,6 +604,11 @@ function classify(e, rd, w, at, def, a) {
       if (q) { rd.unread = 'qualifier: ' + q; return set('unread'); }
       rd.qual = qt || null; rd.ownQual = true;
     }
+    // e2 (Web of Inertia): "that player may exile a card from their graveyard" with the whole sentence as the filter's words: any
+    // card, that player's choice and that player's yes or no (rd.mayThat; effects.js asks them; declined, nothing is exiled and
+    // "if the player doesn't" goes on)
+    if (rd.mayThat && !rd.ownQual && !whole && /^(?:that player|they) may exile (?:a|an|one) card from their graveyard$/.test(lc(f.text)) && /^(?:that player|they) may exile (?:a|an|one) card from their graveyard$/.test(w)) {
+      rd.qual = null; rd.ownQual = true; return set('graveyard', { whose, whole, chooser: 'owner' }); }
     return set('graveyard', Object.assign(chooser ? { whose, whole, chooser } : { whose, whole }, random ? { random } : {}));
   }
 

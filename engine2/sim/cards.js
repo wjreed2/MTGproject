@@ -978,6 +978,17 @@ function chooseColorsBranch(def) {
     a.effects = [{ op: 'choose', choice: 'color', n: { kind: 'fixed', value: 2 } }];
   }
 }
+// e2 (Galactus, Devourer of Worlds): "~ attacks an opponent with the most life among your opponents each combat if able unless …"
+// filed as a static restriction effect: built as the printed attack requirement record (read/restriction.js mustCard must.atMost,
+// Game#cardMust / forceGoaded), the static taken off
+function mustMostStatic(def) {
+  const RE = /^(?:[a-z0-9' ]+ — )?[a-z0-9' ,-]+ attacks an opponent with the most life among your opponents each combat if able\b/i;
+  for (const a of (def.abilities || []).slice()) {
+    if (!a || a.kind !== 'static' || (a.effects || []).length !== 1 || a.effects[0].op !== 'restriction' || a.effects[0].restriction_kind !== 'must_attack' || !RE.test(String(a.text || '').trim())) continue;
+    def.restrictions = (def.restrictions || []).concat({ kind: 'must_attack', text: String(a.text).trim() });
+    def.abilities = def.abilities.filter(x => x !== a);
+  }
+}
 function flashPermStatic(def) {
   if (!def || !Array.isArray(def.restrictions) || !def.types || !PERMANENT_TYPES.some(t => def.types.has(t))) return;
   for (const r of def.restrictions) {
@@ -1457,6 +1468,7 @@ function finishDef(def) {
   phasesInTrigger(def);                         // e2 (King of the Oathbreakers): a phase-in trigger filed as an enters trigger
   conniveFromCounter(def);                      // e2 (Scorpion, Seething Striker): a connive filed as its counter
   mayMissingSac(def);                           // e2 (Pippin's Bravery): the may's sacrifice the data left out
+  mustMostStatic(def);                          // e2 (Galactus): an attack requirement filed as a static
   flashPermStatic(def);                         // e2 (Hypersonic Dragon): a cast permission filed only as a restriction record
   auraLockStatic(def);                          // T326 (Prison Sentence): an Aura's attack/block/activate lock filed only as restriction records
   scavengeRecord(def);                          // T326 (Boneyard Mycodrax): a printed "Scavenge {cost}" with no graveyard ability in the data
@@ -2071,6 +2083,11 @@ function keywordTriggers(def) {
     // T326 batch 12: "{B}: Regenerate this creature." / "{1}{G}: Regenerate target Beast." filed as a grant_ability with the keyword
     // Regenerate and no granted ability (Toxic Nim, Krosan Warchief, Savage Thallid): the regenerate action (read/regenerate.js)
     if (e && z === 'activated' && e.op === 'grant_ability' && /^regenerate$/i.test(String(e.keyword || '')) && !(e.sub && e.sub.length) && !e.granted && /^[^:]+:\s*regenerate (?:this creature|target [a-z]+)\.?$/i.test(String(r.a.text || '').trim())) { e.op = 'regenerate'; delete e.keyword; delete e.rd; if (!e.text) e.text = String(r.a.text).trim().replace(/^[^:]+:\s*/, ''); }
+    // e2 (Furnace Reins): 'it gains haste and "Whenever this creature deals combat damage to a player or battle, create a Treasure
+    // token."' filed with the token and no granted shape or effects: the granted trigger and its one token (read/grant_ability.js)
+    if (e && e.op === 'grant_ability' && !e.granted && !(e.sub && e.sub.length) && e.token && e.token.name
+      && new RegExp('^"?whenever this creature deals combat damage to a player(?: or (?:battle|planeswalker))?, create an? ' + String(e.token.name).toLowerCase() + ' token\\.?"?$', 'i').test(String(e.text || '').trim())) {
+      e.granted = { kind: 'triggered', event: 'deal_combat_damage' }; e.sub = [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: e.token, text: 'create a ' + e.token.name + ' token' }]; delete e.rd; }
     if (e && e.op === 'grant_ability' && e.keyword === 'monarch' && !(e.sub && e.sub.length) && /\byou become the monarch\b/i.test(String(r.a.text || ''))) { e.op = 'become_monarch'; delete e.keyword; delete e.rd; if (!e.text) e.text = 'you become the monarch'; }
   }
   // an instant or sorcery whose printed "Time travel." line the data left without any effect (All of History, All at Once):
@@ -2344,7 +2361,9 @@ function keywordTriggers(def) {
   if (kw.has('vanishing')) {
     const r = RK.kw(def, 'vanishing');
     if (r) {
-      for (const z of ['replacements', 'statics']) if (def[z]) def[z] = def[z].filter(x => x.keyword || !/^vanishing\b/i.test(String(x.a.text || '').trim()));   // the data's copy of the keyword line ('Vanishing 1' as a replacement): the keyword runs instead
+      for (const z of ['replacements', 'statics']) if (def[z]) def[z] = def[z].filter(x => x.keyword || !/^vanishing\b/i.test(String(x.a.text || '').trim()));
+      // e2 (Out of Time): a bare "Vanishing" the data also filed as triggers of its own (an upkeep remove, a sacrifice): the keyword's
+      if (!r.param && def.triggers) def.triggers = def.triggers.filter(x => x.keyword || !/^vanishing$/i.test(String(x.a.text || '').trim()));   // the data's copy of the keyword line ('Vanishing 1' as a replacement): the keyword runs instead
       if (r.param) def.entersWith = Object.assign({}, def.entersWith || {}, { time: ((def.entersWith || {}).time || 0) + r.param * r.n });
       const has = (g, ctx) => ctx.src.zone === 'battlefield' && ((ctx.src.counters || {}).time || 0) > 0;
       for (let i = 0; i < r.n; i++) {
