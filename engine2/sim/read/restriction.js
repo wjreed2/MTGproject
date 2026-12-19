@@ -486,7 +486,8 @@ function kwsFor(e, a) {
     case 'cant_be_targeted': return /\b(white|blue|black|red|green|nongreen|nonblue|nonblack|nonred|nonwhite|colorless|multicolored|creature|instant|sorcery|aura|equipment)\b/.test(t) ? null : [!t || /opponent/.test(t) ? 'hexproof' : 'shroud'];
     // "This creature attacks each combat if able" (Chaos Dragon), "Other Goblin creatures you control attack each combat if able"
     // (Goblin Rabblemaster), "That token attacks this combat if able" (Legion Warboss): the pseudo-keyword Game#mustAttackNow reads.
-    case 'must_attack': return !t || /\battacks? (?:or blocks? )?(?:each combat|this combat|this turn|each turn)? ?if able\b/.test(t) ? (/attacks? or blocks?/.test(t) ? ['must_attack', 'must_block'] : ['must_attack']) : null;
+    // (T326, Nahiri, the Unforgiving: "attacks a player each combat if able": a forced attacker attacks a player, Game#forceGoaded)
+    case 'must_attack': return !t || /\battacks? (?:or blocks? )?(?:a player )?(?:each combat|this combat|this turn|each turn)? ?if able\b/.test(t) ? (/attacks? or blocks?/.test(t) ? ['must_attack', 'must_block'] : ['must_attack']) : null;
     // "blocks each combat if able", "Target creature blocks this turn if able" (any attacker; "blocks it" / "blocks that creature" names one).
     case 'must_block': if (lureKw(t)) return lureKw(t); return !t || /\bblocks? (?:each combat|this combat|this turn)? ?if able\b/.test(t) ? ['must_block'] : null;
     // P54c lures (509.1c): "All creatures able to block target creature this turn do so" (Roar of Challenge, Bloodscent: either
@@ -879,6 +880,9 @@ function onceOf(e, a, at, t, def) {
   // the target is one creature (rd.lureOne: OPS.restriction aims at it).
   if (kws && kws.includes('lure_all') && e.target && e.target.object && e.target.object.all && /\bblock target creature\b/.test(lc(t + ' ' + at))) return { form: 'kw', harm: false, lureOne: 'target' };
   if (kws && kws.includes('lure_all') && e.target && e.target.object && e.target.object.all && /\bblock (?:this creature|~)(?!\w)/.test(lc(t + ' ' + at))) return { form: 'kw', harm: false, lureOne: 'self' };   // Mortipede
+  // (T326, Nahiri, the Unforgiving: "up to one target creature attacks a player each combat if able": a hindrance the AI aims at an
+  // opponent's creature, as a block requirement; the person may pick any creature)
+  if (kws && kws.length === 1 && kws[0] === 'must_attack' && /\battacks a player each combat if able\b/.test(lc(t)) && e.target && e.target.object && !e.target.object.all && !e.target.object.controller) return { form: 'kw', harm: true };
   if (kws) return { form: 'kw', harm: !kws.some(k => /^lure_/.test(k)) && (kws.includes('cant_block') || kws.includes('cant_attack') || kws.includes('must_block') || kws.some(k => /^no_activate/.test(k))) };
   switch (k) {
     // T123: "can't untap more than <N> <kind>" is a cap the untap step reads from the printed rules (rdr.untapCaps), never a

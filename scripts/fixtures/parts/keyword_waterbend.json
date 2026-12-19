@@ -404,11 +404,12 @@
 },
 {
 "card": "Benevolent River Spirit",
-"variation": "additional waterbend {5} read (e2: read/cost.js 'waterbend', Game#castable; sim-part-e2-test plays it)",
+"variation": "read (T326: 'As an additional cost to cast this spell, waterbend {5}', read/cost.js 'waterbend', Game#castable taps idle helpers for {1} each; played in scripts/sim-part-t326-test.js)",
 "steps": [
 {
 "expect": {
-"read": "kw:Benevolent River Spirit:waterbend:read"
+"read": "kw:Benevolent River Spirit:waterbend:read",
+"no words part": "part:Benevolent River Spirit:waterbend:not"
 }
 }
 ]

@@ -22084,5 +22084,267 @@ row("without Don't Blink (or the turn after it), Cloudshift returns the Ogre", (
   H.cast('me:Cloudshift', { aim: 'me:Gray Ogre', pool: ['W'], keepTurn: true }); H.settle();
   check('Ogre back on the battlefield', H.bf('me').some(n => /^Gray Ogre/.test(n)), [H.bf('me'), H.log(/Cloudshift|Bears/i, 6)]);
 });
+
+console.log('Simic Manipulator: {T}, remove one or more +1/+1 counters from it: gain control of target creature with power less than or equal to the number removed');
+const simicTable = (ai, n) => {
+  const H = mk({ me: ['Simic Manipulator'], op: ['Hill Giant', 'Gray Ogre', 'Wind Drake'], op2: [] }, { ai, cards });
+  H.put('me:Simic Manipulator'); H.put('op:Hill Giant'); H.put('op:Gray Ogre'); H.put('op:Wind Drake');
+  const o = H.ref('me:Simic Manipulator').o; o.counters = { '+1/+1': n }; o.summoningSick = false; H.G('me').dirty();
+  return H;
+};
+row('Simic Manipulator (person): removes 2 of its 3 counters, gains control of Gray Ogre (power 2)', () => {
+  const H = simicTable(false, 3); H.ans.chosen_number = 2;
+  const r = H.activate('me:Simic Manipulator', 0, { aim: 'op:Gray Ogre' });
+  check('activated', r === true, [r, H.asked, H.log(/Simic|control|counter/i, 6)]);
+  check('I control Gray Ogre', !!H.ref('me:Gray Ogre').o && !H.ref('op:Gray Ogre').o, [H.bf('me'), H.bf('op')]);
+  check('one counter left on it', H.ctr('me:Simic Manipulator') === 1, H.ctr('me:Simic Manipulator'));
+  check('WHO: Hill Giant and Wind Drake stay with op', !!H.ref('op:Hill Giant').o && !!H.ref('op:Wind Drake').o, H.bf('op'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Simic Manipulator (person): removes 1, Gray Ogre (power 2) is too big: control stays', () => {
+  const H = simicTable(false, 3); H.ans.chosen_number = 1;
+  H.activate('me:Simic Manipulator', 0, { aim: 'op:Gray Ogre' });
+  check('op still controls Gray Ogre', !!H.ref('op:Gray Ogre').o && !H.ref('me:Gray Ogre').o, [H.bf('me'), H.bf('op'), H.log(/Simic|control|counter/i, 6)]);
+});
+for (const [n, want, not] of [[3, 'Hill Giant', null], [2, null, 'Hill Giant']]) row(`Simic Manipulator (AI): ${n} counters, it removes all and takes a creature of power ${n} or less`, () => {
+  const H = simicTable(true, n);
+  const r = H.activate('me:Simic Manipulator', 0, {});
+  const mine = H.bf('me').filter(x => !/^Simic/.test(x));
+  check('activated, took one creature', r === true && mine.length === 1, [r, H.bf('me'), H.log(/Simic|control|counter/i, 6)]);
+  check('no counters left', H.ctr('me:Simic Manipulator') === 0, H.ctr('me:Simic Manipulator'));
+  if (want) check(`took ${want}`, mine[0] === want, mine);
+  if (not) check(`not ${not} (power 3 > ${n})`, !mine.includes(not) && !!H.ref('op:' + not).o, mine);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Simic Manipulator: no +1/+1 counter: cannot be activated', () => {
+  const H = simicTable(false, 0);
+  check('not activated', H.activate('me:Simic Manipulator', 0, { aim: 'op:Gray Ogre' }) === null);
+});
+row('Simic Manipulator: one counter, every op creature has power 2 or more: no legal target', () => {
+  const H = simicTable(false, 1);
+  const r = H.activate('me:Simic Manipulator', 0, { aim: 'op:Gray Ogre' });
+  check('op keeps all three', H.bf('op').length === 3 && H.bf('me').length === 1, [r, H.bf('me'), H.bf('op')]);
+});
+
+console.log('Immortal Coil: damage to you is prevented, a card from your graveyard exiled per 1 prevented; no cards in your graveyard: you lose');
+const coilTable = (ai, gyCards) => {
+  const H = mk({ me: ['Immortal Coil', 'Gray Ogre', 'Wind Drake', 'Centaur Courser', 'Forest', 'Island'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  for (const c of gyCards) H.put('me:' + c, 'graveyard');
+  H.put('op:Hill Giant'); H.put('me:Immortal Coil');
+  return H;
+};
+for (const ai of [true, false]) row(`Immortal Coil (${ai ? 'AI' : 'person'}): Hill Giant hits me for 3 with 5 cards in my graveyard`, () => {
+  const H = coilTable(ai, ['Forest', 'Island', 'Gray Ogre', 'Wind Drake', 'Centaur Courser']);
+  if (!ai) H.ans.cards = ['Gray Ogre', 'Wind Drake', 'Centaur Courser'];
+  const life0 = H.G('me').you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('no life lost', H.G('me').you.life === life0, [life0, H.G('me').you.life, H.log(/Coil|prevent|Hill Giant/i, 6)]);
+  check('3 cards exiled, 2 left in the graveyard', H.z('me', 'exile').length === 3 && H.z('me', 'graveyard').length === 2, [H.z('me', 'exile'), H.z('me', 'graveyard')]);
+  if (ai) check('AI: the cheapest (both lands among them)', H.z('me', 'exile').includes('Forest') && H.z('me', 'exile').includes('Island'), H.z('me', 'exile'));
+  else check('person: the three creatures they picked', ['Gray Ogre', 'Wind Drake', 'Centaur Courser'].every(x => H.z('me', 'exile').includes(x)), [H.z('me', 'exile'), H.asked]);
+  check('still in the game', !H.G('me').eliminated);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Immortal Coil: 2 cards in my graveyard, 3 damage: all prevented, the graveyard empties, I lose the game', () => {
+  const H = coilTable(true, ['Forest', 'Island']);
+  const life0 = H.G('me').you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('no life lost', H.G('me').you.life === life0, [life0, H.G('me').you.life]);
+  check('graveyard empty', H.z('me', 'graveyard').length === 0, H.z('me', 'graveyard'));
+  check('I lost the game', !!H.G('me').eliminated, H.log(/Coil|lose|loses/i, 6));
+  check('WHO: op still in', !H.G('op').eliminated);
+});
+row('Immortal Coil enters with an empty graveyard: I lose the game', () => {
+  const H = coilTable(true, []);
+  H.turn('me', {});
+  check('I lost the game', !!H.G('me').eliminated, H.log(/Coil|lose|loses/i, 6));
+});
+row('Immortal Coil: {T}, exile two cards from your graveyard: draw a card', () => {
+  const H = coilTable(true, ['Forest', 'Island', 'Gray Ogre']);
+  const hand0 = H.z('me', 'hand').length;
+  const r = H.activate('me:Immortal Coil', 0, {});
+  check('activated', r === true, [r, H.skips()]);
+  check('drew a card', H.z('me', 'hand').length === hand0 + 1, [hand0, H.z('me', 'hand')]);
+  check('two exiled, one left', H.z('me', 'exile').length === 2 && H.z('me', 'graveyard').length === 1, [H.z('me', 'exile'), H.z('me', 'graveyard')]);
+  check('still in the game', !H.G('me').eliminated);
+});
+row('Immortal Coil: one card in the graveyard: cannot be activated', () => {
+  const H = coilTable(true, ['Forest']);
+  check('not activated', H.activate('me:Immortal Coil', 0, {}) === null);
+});
+
+console.log('Parnesse, the Subtle Brush: an opponent targeting you or yours is countered unless they pay 4 life; when you copy a spell, up to one target opponent may copy it too');
+const parTable = (ai) => {
+  const H = mk({ me: ['Parnesse, the Subtle Brush', 'Gray Ogre', 'Lightning Bolt', 'Reverberate'], op: ['Lightning Bolt', 'Hill Giant'], op2: ['Wind Drake'] }, { ai, cards });
+  H.put('me:Parnesse, the Subtle Brush'); H.put('me:Gray Ogre'); H.put('op:Hill Giant'); H.put('op2:Wind Drake');
+  return H;
+};
+row('Parnesse: op (40 life) bolts my Gray Ogre: op pays 4 life, the Ogre dies', () => {
+  const H = parTable(true); const l0 = H.G('op').you.life;
+  H.cast('op:Lightning Bolt', { aim: 'me:Gray Ogre' });
+  check('op paid 4 life', H.G('op').you.life === l0 - 4, [l0, H.G('op').you.life, H.log(/Parnesse|pays|life|Bolt/i, 8)]);
+  check('Gray Ogre died', !H.ref('me:Gray Ogre').o, H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Parnesse: op at 12 life bolts my Gray Ogre: op does not pay, the Bolt is countered', () => {
+  const H = parTable(true); H.G('op').you.life = 12;
+  H.cast('op:Lightning Bolt', { aim: 'me:Gray Ogre' });
+  check('op still at 12', H.G('op').you.life === 12, [H.G('op').you.life, H.log(/Parnesse|pays|life|Bolt|counter/i, 8)]);
+  check('Gray Ogre alive', !!H.ref('me:Gray Ogre').o, H.bf('me'));
+  check('the Bolt in op\'s graveyard', H.z('op', 'graveyard').includes('Lightning Bolt'), H.z('op', 'graveyard'));
+});
+row('Parnesse: op at 3 life cannot pay 4: the Bolt at me is countered', () => {
+  const H = parTable(true); H.G('op').you.life = 3; const l0 = H.G('me').you.life;
+  H.cast('op:Lightning Bolt', { aim: 'me' });
+  check('I took no damage', H.G('me').you.life === l0, [l0, H.G('me').you.life, H.log(/Parnesse|pay|life|Bolt|counter/i, 8)]);
+  check('op still at 3', H.G('op').you.life === 3, H.G('op').you.life);
+});
+row('Parnesse: op bolts op2\'s Wind Drake: no trigger (not me or mine)', () => {
+  const H = parTable(true); const l0 = H.G('op').you.life;
+  H.cast('op:Lightning Bolt', { aim: 'op2:Wind Drake' });
+  check('op paid nothing, Wind Drake died', H.G('op').you.life === l0 && !H.ref('op2:Wind Drake').o, [H.G('op').you.life, H.bf('op2')]);
+});
+row('Parnesse: my own Bolt at my Gray Ogre: no trigger (not an opponent\'s)', () => {
+  const H = parTable(true); const l0 = H.G('me').you.life;
+  H.cast('me:Lightning Bolt', { aim: 'me:Gray Ogre' });
+  check('Gray Ogre died, no life paid', !H.ref('me:Gray Ogre').o && H.G('me').you.life === l0, [H.bf('me'), H.G('me').you.life]);
+});
+row('Parnesse (AI): I copy my Bolt with Reverberate: the AI targets no opponent, no extra copy', () => {
+  const H = parTable(true);
+  H.t.running = true;   // (held on the stack)
+  H.cast('me:Lightning Bolt', { aim: 'op:Hill Giant', hold: true });
+  H.cast('me:Reverberate', { keepTurn: true, hold: true });
+  H.t.running = false; H.settle();
+  check('Hill Giant died', !H.ref('op:Hill Giant').o, [H.bf('op'), H.log(/Bolt|Reverberate|copy|Parnesse/i, 10)]);
+  check('only my copy (no opponent copied it)', H.log(/copy Lightning Bolt/, 30).length === 1 && !H.log(/^\[[23]\]\s+copy/, 30).length, H.log(/cop/i, 10));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Parnesse (person): I copy my Bolt, op2 is the target opponent: op2 copies it at me, and pays 4 life to Parnesse', () => {
+  const H = parTable(false); H.ans.targets = ['player:' + H.G('op2').seat]; H.ans.may = false;
+  const l2 = H.G('op2').you.life, lo = H.G('op').you.life, lm = H.G('me').you.life;
+  H.t.running = true;   // (held on the stack)
+  H.cast('me:Lightning Bolt', { aim: 'op:Hill Giant', hold: true });
+  H.cast('me:Reverberate', { keepTurn: true, hold: true });
+  H.t.running = false; H.settle();
+  const lg = H.log(/Bolt|Reverberate|cop|Parnesse/i, 14);
+  check('the person was asked for the target opponent', H.asked.some(q => /target player to copy that spell/.test(q)), H.asked);
+  check('op2 copied it', lg.some(x => /^\[3\]\s+copy Lightning Bolt/.test(x)), lg);
+  check('its copy aimed at me or mine: Parnesse triggers, op2 pays 4 life (36)', H.G('op2').you.life === l2 - 4 && lg.some(x => /Parnesse.*becomes_target/.test(x)), [H.G('op2').you.life, lg]);
+  check('3 damage to me or one of my creatures', H.G('me').you.life === lm - 3 || H.bf('me').length < 2, [lm, H.G('me').you.life, H.bf('me')]);
+  check('op untouched apart from Hill Giant', H.G('op').you.life === lo, H.G('op').you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Ink-Treader Nephilim: a player casts an instant or sorcery that targets only it: copy it for each other creature it could target, each copy at a different one');
+const inkTable = () => {
+  const H = mk({ me: ['Ink-Treader Nephilim', 'Gray Ogre', 'Lightning Bolt', 'Giant Growth'], op: ['Hill Giant', 'Lightning Bolt', 'Giant Growth'], op2: ['Wind Drake'] }, { ai: true, cards });
+  H.put('me:Ink-Treader Nephilim'); H.put('me:Gray Ogre'); H.put('op:Hill Giant'); H.put('op2:Wind Drake');
+  return H;
+};
+row('Ink-Treader: op bolts it: copies kill Gray Ogre, Hill Giant and Wind Drake; the Nephilim (3/3) dies to the original', () => {
+  const H = inkTable();
+  H.cast('op:Lightning Bolt', { aim: 'me:Ink-Treader Nephilim' });
+  check('Gray Ogre, Hill Giant, Wind Drake died', !H.ref('me:Gray Ogre').o && !H.ref('op:Hill Giant').o && !H.ref('op2:Wind Drake').o, [H.bf('me'), H.bf('op'), H.bf('op2'), H.log(/Ink|copy|Bolt|damage/i, 12)]);
+  check('the Nephilim died to the original Bolt', !H.ref('me:Ink-Treader Nephilim').o, H.bf('me'));
+  check('three copies', H.log(/copy Lightning Bolt/, 20).join(' ').match(/×3/) || H.log(/copy Lightning Bolt/, 20).length === 3, H.log(/copy/, 10));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Ink-Treader: I cast Giant Growth on it: each other creature gets +3/+3 until end of turn', () => {
+  const H = inkTable();
+  H.cast('me:Giant Growth', { aim: 'me:Ink-Treader Nephilim' });
+  check('Nephilim 6/6, Gray Ogre 5/5, Hill Giant 6/6, Wind Drake 5/5', H.pt('me:Ink-Treader Nephilim') === '6/6' && H.pt('me:Gray Ogre') === '5/5' && H.pt('op:Hill Giant') === '6/6' && H.pt('op2:Wind Drake') === '5/5',
+    [H.pt('me:Ink-Treader Nephilim'), H.pt('me:Gray Ogre'), H.pt('op:Hill Giant'), H.pt('op2:Wind Drake'), H.log(/Ink|copy|Growth/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Ink-Treader: a Bolt at Gray Ogre (not the Nephilim): no copies', () => {
+  const H = inkTable();
+  H.cast('op:Lightning Bolt', { aim: 'me:Gray Ogre' });
+  check('only Gray Ogre died', !H.ref('me:Gray Ogre').o && !!H.ref('op:Hill Giant').o && !!H.ref('op2:Wind Drake').o, [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('no copy', !H.log(/copy Lightning Bolt/, 20).length, H.log(/copy/, 6));
+});
+row('Ink-Treader: my own Bolt at it also triggers (any player): the copies are mine', () => {
+  const H = inkTable();
+  H.cast('me:Lightning Bolt', { aim: 'me:Ink-Treader Nephilim' });
+  check('Gray Ogre, Hill Giant, Wind Drake died', !H.ref('me:Gray Ogre').o && !H.ref('op:Hill Giant').o && !H.ref('op2:Wind Drake').o, [H.bf('me'), H.bf('op'), H.bf('op2'), H.log(/Ink|copy|Bolt/i, 10)]);
+});
+
+console.log('Benevolent River Spirit: as an additional cost to cast it, waterbend {5} (artifacts and creatures tapped to help, {1} each)');
+const brsTable = () => {
+  const H = mk({ me: ['Benevolent River Spirit', 'Darksteel Relic', 'Ornithopter', 'Bottle Gnomes'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  return H;
+};
+row('Benevolent River Spirit: {U}{U} plus 5 mana: cast with mana alone, nothing tapped; enters, scry 2', () => {
+  const H = brsTable();
+  const r = H.cast('me:Benevolent River Spirit', { pool: ['U', 'U', 'C', 'C', 'C', 'C', 'C'] });
+  check('cast', !!r && !!H.ref('me:Benevolent River Spirit').o, [H.bf('me'), H.skips()]);
+  check('it waterbent (a bend this turn)', H.G('me').bends && H.G('me').bends.has('water'), H.log(/waterbend/i, 4));
+  check('4/5 with flying', H.pt('me:Benevolent River Spirit') === '4/5' && H.kws('me:Benevolent River Spirit').includes('flying'), [H.pt('me:Benevolent River Spirit'), H.kws('me:Benevolent River Spirit')]);
+  check('scry 2 on entering', H.log(/scry|scries/i, 8).length > 0, H.log(/Spirit|scry/i, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Benevolent River Spirit: {U}{U} plus 2 mana and three idle helpers: the three are tapped for the rest', () => {
+  const H = brsTable();
+  for (const c of ['Darksteel Relic', 'Ornithopter', 'Bottle Gnomes']) { const o = H.put('me:' + c); if (o && H.G('me').isCreature(o)) o.sick = true; }
+  const r = H.cast('me:Benevolent River Spirit', { pool: ['U', 'U', 'C', 'C'] });
+  check('cast', !!r && !!H.ref('me:Benevolent River Spirit').o, [H.bf('me'), H.log(/waterbend|Spirit/i, 4)]);
+  check('Relic, Ornithopter and Bottle Gnomes tapped', ['Darksteel Relic', 'Ornithopter', 'Bottle Gnomes'].every(c => H.ref('me:' + c).o.tapped), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Benevolent River Spirit: {U}{U} plus 1 mana and three helpers (6 of 7): cannot be cast', () => {
+  const H = brsTable();
+  for (const c of ['Darksteel Relic', 'Ornithopter', 'Bottle Gnomes']) { const o = H.put('me:' + c); if (o && H.G('me').isCreature(o)) o.sick = true; }
+  const r = H.cast('me:Benevolent River Spirit', { pool: ['U', 'U', 'C'] });
+  check('not cast', r === null && !H.ref('me:Benevolent River Spirit').o, [r, H.bf('me')]);
+  check('nothing tapped', ['Darksteel Relic', 'Ornithopter', 'Bottle Gnomes'].every(c => !H.ref('me:' + c).o.tapped), H.bf('me'));
+});
+row('Benevolent River Spirit: just {U}{U} plus 4 (6 of 7), no helpers: cannot be cast', () => {
+  const H = brsTable();
+  const r = H.cast('me:Benevolent River Spirit', { pool: ['U', 'U', 'C', 'C', 'C', 'C'] });
+  check('not cast', r === null, r);
+});
+
+console.log('Nahiri, the Unforgiving: +1 up to one target creature attacks a player each combat until your next turn; +1 rummage; 0 a token copy of a creature or Equipment card from your graveyard with mana value less than her loyalty');
+row('Nahiri +1: op\'s Ornithopter (0/2) must attack on op\'s turn; after my next turn begins it need not', () => {
+  const H = mk({ me: ['Nahiri, the Unforgiving'], op: ['Ornithopter'], op2: [] }, { ai: true, cards });
+  H.put('me:Nahiri, the Unforgiving'); const orn = H.put('op:Ornithopter'); orn.sick = false; orn.summoningSick = false;
+  const r = H.activate('me:Nahiri, the Unforgiving', 0, { loyalty: true, aim: 'op:Ornithopter' });
+  check('activated, loyalty 6', r === true && H.ctr('me:Nahiri, the Unforgiving', 'loyalty') === 6, [r, H.ref('me:Nahiri, the Unforgiving').o.counters]);
+  H.turn('op', {});
+  check('Ornithopter attacked a player on op\'s turn', H.log(/Ornithopter/, 30).some(x => /attack/i.test(x)), H.log(/Ornithopter|attack/i, 10));
+  check('while it lasts: it must attack', H.G('op').mustAttackNow(H.ref('op:Ornithopter').o) === true || !!H.G('op').mustAttackNow(H.ref('op:Ornithopter').o));
+  H.turn('op2', {}); H.turn('me', {});
+  check('after my next turn began: no longer must attack', !H.G('op').mustAttackNow(H.ref('op:Ornithopter').o));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Nahiri +1: up to one: with no target chosen it still activates (loyalty 6)', () => {
+  const H = mk({ me: ['Nahiri, the Unforgiving'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Nahiri, the Unforgiving');
+  const r = H.activate('me:Nahiri, the Unforgiving', 0, { loyalty: true });
+  check('activated, loyalty 6', r === true && H.ctr('me:Nahiri, the Unforgiving', 'loyalty') === 6, [r, H.ref('me:Nahiri, the Unforgiving').o.counters]);
+});
+row('Nahiri +1: discard a card, then draw a card', () => {
+  const H = mk({ me: ['Nahiri, the Unforgiving', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Nahiri, the Unforgiving'); H.put('me:Gray Ogre', 'hand'); const h0 = H.z('me', 'hand').length;
+  H.activate('me:Nahiri, the Unforgiving', 1, { loyalty: true });
+  check('hand size kept, Gray Ogre discarded', H.z('me', 'hand').length === h0 && H.z('me', 'graveyard').includes('Gray Ogre'), [h0, H.z('me', 'hand'), H.z('me', 'graveyard')]);
+});
+row('Nahiri 0 (loyalty 4): Gray Ogre (3) copied as a token with haste, exiled at the end step; Hill Giant (4) not a legal choice', () => {
+  const H = mk({ me: ['Nahiri, the Unforgiving', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const n = H.put('me:Nahiri, the Unforgiving'); n.counters.loyalty = 4; H.put('me:Hill Giant', 'graveyard'); H.put('me:Gray Ogre', 'graveyard');
+  const r = H.activate('me:Nahiri, the Unforgiving', 2, { loyalty: true });
+  check('activated', r === true, [r, H.skips()]);
+  check('Gray Ogre exiled from the graveyard, Hill Giant stays', H.z('me', 'exile').includes('Gray Ogre') && H.z('me', 'graveyard').includes('Hill Giant'), [H.z('me', 'exile'), H.z('me', 'graveyard')]);
+  const tok = H.G('me').bf.find(o => o.def.name === 'Gray Ogre' && o.isToken);
+  check('a Gray Ogre token with haste', !!tok && H.kws('me:Gray Ogre').includes('haste'), [H.bf('me'), tok && H.kws('me:Gray Ogre')]);
+  H.turn('me', { main1: () => {} });
+  check('the token is exiled at the end step', !H.G('me').bf.some(o => o.def.name === 'Gray Ogre'), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Nahiri 0 (loyalty 3): Gray Ogre (3) is not less than 3: nothing to exile', () => {
+  const H = mk({ me: ['Nahiri, the Unforgiving', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const n = H.put('me:Nahiri, the Unforgiving'); n.counters.loyalty = 3; H.put('me:Gray Ogre', 'graveyard');
+  H.activate('me:Nahiri, the Unforgiving', 2, { loyalty: true });
+  check('Gray Ogre stays in the graveyard, no token', H.z('me', 'graveyard').includes('Gray Ogre') && !H.bf('me').includes('Gray Ogre'), [H.z('me', 'graveyard'), H.bf('me')]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

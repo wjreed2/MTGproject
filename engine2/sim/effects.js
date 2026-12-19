@@ -707,6 +707,8 @@ function copyStackSpell(g, item, n, why, opts) {
         const newT = aim ? 'forced' : i >= n - twin && twin ? 'may' : (opts.newTargets || 'may');
         copyTargets(g, item, cctx, d.statics.flatMap(rec => rec.a.effects || []), newT, spread, isCounter);
         if (aim && cctx.picked) for (const [k, xs] of cctx.picked) if (xs.length === 1 && !xs[0].kind && xs[0] !== aim && legalTarget(g, aim, cctx)) { cctx.picked.set(k, [aim]); const ap = cctx.anyPick && cctx.anyPick.get(k); if (ap && ap.obj === xs[0]) cctx.anyPick.set(k, Object.assign({}, ap, { obj: aim })); }   // "each copy targets a different one of those creatures" (T225: an 'any target' pick too, Mirrorwing Dragon)
+        // (T326, Ink-Treader Nephilim: a copy whose creature pick is already the aim but whose 'any target' pick went to a player: the aim too)
+        if (aim && cctx.anyPick && cctx.picked) for (const [k, ap] of cctx.anyPick) { const xs = cctx.picked.get(k); if (xs && xs.length === 1 && xs[0] === aim && ap && ap.obj !== aim) cctx.anyPick.set(k, { obj: aim }); }
         for (const x of g.aimedBy(cctx)) spread.add(x);
         // the copy's own creature targets, as the original's were recorded ("… attached to it": roles.js)
         if (ic.aimed) cctx.aimed = g.aimedBy(cctx).filter(o => o && !isPlayerAim(o));
@@ -823,6 +825,7 @@ function announce(g, list, ctx) {
   ctx.picked = ctx.picked || new Map(); ctx.announced = ctx.announced || new Set();
   if (ctx.tfAt == null && ctx.src) ctx.tfAt = ctx.src.tfCount || 0;          // 701.28f: how often its source had transformed as it went on the stack
   const defWas = g._runDef, xWas = g._runX, srcWas = g.announcingSrc, thatWas = g.thatBound, discWas = (g.table || g)._runDiscard; pinDefending(g, ctx);
+  const remWas = (g.table || g)._runRemoved; (g.table || g)._runRemoved = { src: ctx.src || null, n: ctx.removedCounters };   // T326 (Simic Manipulator): the counters the cost removed, for a target's filter (filter.js)
   (g.table || g)._runDiscard = discardedOf(ctx);   // T326 day C (Argentum Masticore): "with mana value … of the discarded card" in a target's filter (filter.js)
   ctx.announcing = true; g.announcingSrc = ctx.src || null;   // whose targets are being chosen (the person's prompt names it)
   g.announceDepth = (g.announceDepth || 0) + 1;   // T239: targets being chosen as an item goes on the stack (live/driver.js chooseOpponent: each item its own answer)
@@ -1000,7 +1003,7 @@ function announce(g, list, ctx) {
       }
     };
     walk(list, 0);
-  } finally { g.announceDepth--; ctx.announcing = false; g._runDef = defWas; g._runX = xWas; g.announcingSrc = srcWas; g.thatBound = thatWas; (g.table || g)._runDiscard = discWas; }
+  } finally { g.announceDepth--; ctx.announcing = false; g._runDef = defWas; g._runX = xWas; g.announcingSrc = srcWas; g.thatBound = thatWas; (g.table || g)._runDiscard = discWas; (g.table || g)._runRemoved = remWas; }
   if (ctx.picked.size && g.opts.trace) {
     const names = [];
     for (const [e, xs] of ctx.picked) if (!ctx.told || !ctx.told.has(e)) { (ctx.told = ctx.told || new Set()).add(e); for (const x of xs) names.push(x.kind ? `${x.g.name}'s ${x.obj ? x.obj.def.name : (x.label || (x.src && x.src.def.name) || 'ability') + ' ability'}` : (x.home && x.home !== g ? `${x.home.name}'s ` : '') + x.def.name); }
@@ -8725,6 +8728,8 @@ const OPS = {
       return true;
     }
     // T326 (read/copy_spell.js rd.ifCtl: Mentor's Guidance): only if you control a permanent of one of those types, as it resolves
+    // T326 (Parnesse): "up to one target opponent": chosen as the trigger goes on the stack; the AI chooses none (the copy would be theirs)
+    if (rd.copier === 'tgt_opp' && ctx.announcing) { if (!(ctx.tpMulti && ctx.tpMulti.has(e))) { if (g.isHuman) announceTargetPlayers(g, e, ctx, { count: { opps: true, n: 1, upTo: true } }); else { (ctx.tpMulti = ctx.tpMulti || new Map()).set(e, []); if (ctx.announced) ctx.announced.add(e); } } return false; }
     if (rd.ifCtl && !ctx.announcing && !g.bf.some(o => o.zone === 'battlefield' && (o.home || g) === g && rd.ifCtl.some(w => (w === 'creature' ? g.isCreature(o) : o.def.types.has(w)) || F.subsOf(g, o).includes(w)))) { g.note(`    no ${rd.ifCtl.join(' / ')} controlled: no copy`); return false; }
     // "You may copy the exiled card. If you do, you may cast the copy without paying its mana cost" (Isochron Scepter): the
     // card exiled with this permanent; the copy is cast (a cast: cast triggers, storm count), and ceases to exist when it
@@ -8897,6 +8902,17 @@ const OPS = {
       const pick = opts.length && g.pilot.chooseRetarget ? g.pilot.chooseRetarget(g, opts, ctx.src, null) : null;
       if (pick && pick.to) setRetarget(g, pick); else if (!rd.retarget.may && opts.length) { const o = opts[0], x = o.aims[0]; setRetarget(g, { it: o.it, k: x.k, was: x.was, to: leastBad(g, o.it, x.cands) }); }
     }
+    // T326 (Parnesse): the target opponent, if one was chosen, may copy it, the copy theirs (the AI when the copy's own targets
+    // hurt only someone else: thatCopyWorth; the person is asked)
+    if (rd.copier === 'tgt_opp') {
+      const p = ((ctx.tpMulti && ctx.tpMulti.get(e)) || [])[0], h = p && p.opp && !p.opp.dead && playerLegal(g, p, ctx.src) ? p.opp.game : null, it = items[0];
+      if (!h || h.eliminated || !it) return false;
+      const f = h.isHuman ? null : thatCopyWorth(h, it);
+      const yes = h.isHuman ? !!(h.pilot.chooseMay && h.pilot.chooseMay(h, ctx, 'copy ' + (it.obj ? it.obj.def.name : 'that spell'))) : !!f;
+      if (!yes) { h.note(`    ${h.name} does not copy ${it.obj ? it.obj.def.name : 'that spell'}`); return false; }
+      if (f) return copyStackSpell(h, Object.assign({}, it, { g: h, ctx: Object.assign({}, it.ctx, { picked: f.picked, announced: f.announced, tpPick: f.tpPick, tpFollow: f.tpFollow || null, anyPick: f.anyPick, tpLast: undefined }) }), 1, null, { newTargets: 'keep' }) || false;
+      return copyStackSpell(h, it, 1, null, { newTargets: 'may' }) || false;
+    }
     // T66: a tempting offer's copy (Tempt with Mayhem): each opponent in turn order may copy the spell, the copy theirs (the AI
     // copies when it has a target that hurts only someone else: thatCopyWorth); ctx.tempted counts those who did
     if (rd.copier === 'tempt' || rd.copier === 'each_other_may') {   // (e2 Curse of Echoes 'each_other_may': each player but the caster)
@@ -8962,7 +8978,9 @@ const OPS = {
       // one copy for each other creature you control the spell could target, each copy aimed at a different one (T225: the
       // copier's creatures: Mirrorwing Dragon's caster)
       const it = items[0];
-      aims = cp.bf.filter(o => o !== ctx.src && cp.isCreature(o) && legalTarget(cp, o, Object.assign({}, it.ctx || {}, { pickMoves: null }))).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
+      // (T326, Ink-Treader Nephilim rd.n.anyWho: each other creature on the battlefield, anyone's)
+      const pool = rd.n.anyWho ? (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : cp.bf) : cp.bf;
+      aims = pool.filter(o => o !== ctx.src && (o.home || cp).isCreature(o) && !o.phasedOut && legalTarget(cp, o, Object.assign({}, it.ctx || {}, { pickMoves: null }))).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
       n = aims.length;
     } else n = rd.n.of === 'x' ? Math.max(0, ctx.x || 0) : F.quantity(g, e.n, ctx, 1);
     // T321: "The copy targets that token" (Frontline Heroism, rd.aimLast): the token the step before made is the copy's target

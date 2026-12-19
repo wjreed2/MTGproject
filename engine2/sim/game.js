@@ -6968,7 +6968,7 @@ class Game {
     if (cost.life - 2 * (cost.phy || []).length >= this.you.life && cost.life) return null;
     if (cost.life - 2 * (cost.phy || []).length > 0 && this.table && this.table.costBanWhy(this, 'life')) return null;   // P54b: Karn's Sylex
     if (cost.life - 2 * (cost.phy || []).length > 0 && this.lifeFrozen()) return null;        // 119.8     // Phyrexian pips: phyChoice below
-    let orMana = null, wbN = 0;
+    let orMana = null, waterN = 0;
     for (const grp of addlGroups(d)) {
       // "Sacrifice a creature or discard a card" (Bone Shards): a choice of one, castable when either can be paid.
       if (grp.length > 1) {
@@ -6985,12 +6985,12 @@ class Game {
       const ac = grp[0], ard = RC.additional(ac, d);
       // (read/cost.js: what is paid here; kicker, gift, spree, buyback, strive and the optional ones are paid on their own paths)
       if (ard.pay === 'none' || ard.pay === 'group') continue;
-      if (ard.pay === 'waterbend') { cost.generic += ard.n; wbN += ard.n; continue; }   // e2 (Water Whip): helpers tapped below, after convoke
       const n = ard.half ? addlHalf(this, ard, obj) : ard.n || ac.n || 1;
       if (ard.pay === 'sacrifice' && ard.half) { if (n === 0) continue; }   // T214: nothing to sacrifice: half of none
       // T326 (read/cost.js 'blight'): blight a creature you control, or pay the mana instead (the AI pays when it has no creature
       // that survives the counters, or none at all)
       if (ard.pay === 'exile_bf') { if (!this.exileBfCands(ard, obj).length) return null; continue; }   // T326 (read/cost.js 'exile_bf')
+      if (ard.pay === 'waterbend') { if (mode !== 'free') { cost.generic += ard.n; waterN += ard.n; } continue; }   // T326 (Benevolent River Spirit): helpers below, before the plan
       if (ard.pay === 'blight') {
         const cr = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o) && (o.home || this) === this);
         const safe = cr.some(o => this.chars(o).toughness > ard.n && o !== obj);
@@ -7260,9 +7260,6 @@ class Game {
         if (this.planPay(c2, obj)) { convoke = cv2; convokePips = cp2; cost.pips = c2.pips; cost.generic = c2.generic; }
       }
     }
-    // e2 (Water Whip): a waterbend additional cost: idle artifacts and creatures (Game#waterHelpers) each pay {1} of its share,
-    // tapped with the cost (kept apart from convoke, like improvise's)
-    if (wbN > 0 && cost.generic > 0) { const avail = this.waterHelpers(obj).filter(o => !convoke.includes(o)), t = avail.slice(0, Math.min(wbN, cost.generic)); convoke = convoke.concat(t); improvised = improvised.concat(t); cost.generic -= t.length; }
     // e2 (read/restriction.js 'no_mana', Hogaak): no mana may pay: convoke (any untapped creature, a coloured symbol by one of that
     // colour) and delve must pay the whole cost, else it can't be cast
     if ((d.restrictions || []).some(r => { const rd = RS.cardRead(r, d); return rd && rd.form === 'no_mana'; })) {
@@ -7275,6 +7272,13 @@ class Game {
     }
     this.lifePips(cost);   // T105 (K'rrik)
     if (cost.phy && cost.phy.length) { const c2 = this.phyChoice(cost, obj, c => this.planPay(c, obj)); if (!c2) return null; Object.assign(cost, c2); }
+    // T326 (Benevolent River Spirit): a waterbend additional cost: idle artifacts and creatures tapped for {1} each of it, the fewest that make the plan
+    let waterTap = null;
+    if (waterN && !this.planPay(cost, obj)) {
+      const help = this.waterHelpers(obj).filter(o => !convoke.includes(o)), tp = [], g0 = cost.generic;
+      for (const o of help) { if (tp.length >= waterN || cost.generic <= 0) break; tp.push(o); cost.generic--; if (this.planPay(cost, obj)) break; }
+      if (this.planPay(cost, obj)) waterTap = tp; else cost.generic = g0;
+    }
     let plan = this.planPay(cost, obj);
     // Twobrid ({2/W}): each symbol its colour or {2} (107.4e); the colour while it pays, else {2} for as many as it takes.
     for (let k = 1; !plan && cost.two && k <= cost.two.length; k++) { const c2 = twoWay(cost, k), p2 = this.planPay(c2, obj); if (p2) { Object.assign(cost, c2); plan = p2; } }
@@ -7316,7 +7320,7 @@ class Game {
       const plan2 = this.planPay(cost2, obj);
       if (plan2) lifeOr = { ac: orMana.ac, cost: cost2, plan: plan2 };
     }
-    return { defiler, cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, kickedWith, kickParts, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, conspire, bargain, bargainPick, harmonizeTap, harmonizeCut };
+    return { waterN, waterTap, defiler, cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, kickedWith, kickParts, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, conspire, bargain, bargainPick, harmonizeTap, harmonizeCut };
   }
   /** T32: the Defilers that offer `obj` a pip cut for life (read/cost.js defilerOf): { src, colour, life } per one this player controls,
    *  for a permanent spell of its colour. */
@@ -7913,6 +7917,8 @@ class Game {
       for (const o of picks) this.move(o, 'exile');
     } else obj.delved = null;
     if (info.convoke && info.convoke.length) { for (const o of info.convoke) o.tapped = true; this.dirty(); this.tappedNow(info.convoke); }
+    if (info.waterTap && info.waterTap.length) { for (const o of info.waterTap) o.tapped = true; this.dirty(); this.tappedNow(info.waterTap); }   // T326 (Benevolent River Spirit)
+    if (info.waterN) { this.note(`    ${obj.def.name}: waterbends {${info.waterN}} as its additional cost${info.waterTap && info.waterTap.length ? ' (tapping ' + info.waterTap.map(o => o.def.name).join(', ') + ')' : ''}`); this.bend('water'); }
     // "each creature that convoked this spell" (Lethal Scheme): convoke's creatures, not improvise's artifacts (702.126a)
     { const cv = (info.convoke || []).filter(o => !(info.improvised || []).includes(o)); obj.convokedWith = cv.length ? cv : null; }
     this.castNames.add(d.name);
@@ -7942,7 +7948,6 @@ class Game {
         this.note(`    ${d.name}: pays ${String(ac.kind).replace(/_/g, ' ')} as its additional cost`);
       }
       const ard = RC.additional(ac, d);
-      if (ard.pay === 'waterbend') { this.bend('water'); this.note(`    ${d.name}: waterbends {${ard.n}} as its additional cost`); continue; }   // e2 (Water Whip): paid with the spell's cost (Game#castable)
       if (ard.kind === 'sac_any' && ard.exileHand && ard.fromGy) { const ps = (obj.sacAny || []).filter(o => o.zone === 'graveyard' && this.you.graveyard.includes(o)); for (const o of ps) { this.move(o, 'exile'); if (o.zone === 'exile') o.exiledWith = obj; } if (ps.length) this.note(`    ${d.name}: exiles ${ps.map(o => o.def.name).join(', ')} from the graveyard as its additional cost`); continue; }   // e2 (Gorex: linked to the spell, 607.2a)
       if (ard.kind === 'sac_any' && ard.exileHand) { const ps = (obj.sacAny || []).filter(o => o.zone === 'hand' && this.you.hand.includes(o)); for (const o of ps) this.move(o, 'exile'); if (ps.length) this.note(`    ${d.name}: exiles ${ps.map(o => o.def.name).join(', ')} from hand as its additional cost`); continue; }   // T187
       if (ard.kind === 'sac_any' && ard.removeAny) { let n = 0; for (const o of obj.sacAny || []) if (o.zone === 'battlefield' && ((o.counters || {})[ard.counter] || 0) > 0) { this.addCounter(o, ard.counter, -1); n++; } obj.sacAnyDone = n; if (n) this.note(`    ${d.name}: removes ${n} ${ard.counter} counter${n > 1 ? 's' : ''} as its additional cost`); continue; }   // T326 (Hierophant Bio-Titan)
@@ -8760,6 +8765,9 @@ class Game {
     }
     if (rc.energy) { const pc = this.you.pcounters || {}; return (pc.energy || 0) >= rc.energy ? { energy: rc.energy } : null; }
     const cs = obj.counters || {};
+    // T326 (Simic Manipulator): "Remove one or more +1/+1 counters from this creature": at least one; the AI all of them, the
+    // person picks how many as it is paid (Game#activate, 602.2b)
+    if (rc.oneOrMore) { const have = cs[rc.kind] || 0, n = x > 0 ? x : have; return n >= 1 && n <= have ? { kind: rc.kind, n, oneOrMore: true, most: have } : null; }
     if (rc.x || rc.any || rc.all) { const have = cs[rc.kind] || 0, n = rc.all ? have : Math.max(0, x || 0); return n <= have ? { kind: rc.kind, n } : null; }
     let kind = rc.kind;
     if (kind === 'any') { kind = Object.keys(cs).filter(k => cs[k] >= rc.n).sort((a, b) => cs[b] - cs[a])[0]; if (!kind) return null; }
@@ -9344,6 +9352,7 @@ class Game {
       }
       else {
         // T15: "Remove any number of storage counters" (602.2b: the number is chosen as the cost is paid): the controller's choice
+        if (info.rc.oneOrMore && this.isHuman && info.rc.most > 1 && this.pilot.chooseNumber) { const k = +this.pilot.chooseNumber(this, obj, 1, info.rc.most); if (Number.isFinite(k) && k >= 1 && k <= info.rc.most) info.rc.n = k; }   // T326 (Simic Manipulator)
         if (info.rc.any && this.pilot.chooseCountersRemoved) { const k = +this.pilot.chooseCountersRemoved(this, obj, info.rc.kind, info.rc.have, a); if (Number.isFinite(k) && k >= 0 && k <= ((obj.counters || {})[info.rc.kind] || 0)) info.rc.n = k; }
         if (info.rc.n) { obj.counters[info.rc.kind] -= info.rc.n; this.note(`    removes ${info.rc.n} ${info.rc.kind} counter${info.rc.n === 1 ? '' : 's'} from ${obj.def.name}`); this.dirty(); }
       }

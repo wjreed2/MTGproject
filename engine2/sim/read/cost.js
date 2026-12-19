@@ -101,7 +101,7 @@ function costX(k, body, ac, def) {
 const PAYS = new Set(['sacrifice', 'discard', 'pay_life', 'tap_untapped', 'exile_gy', 'return_hand', 'cost_x']);
 function payOf(ac, out, t) {
   if (out.kind === 'life_or_mana') return 'group';
-  if (out.kind === 'reveal' || out.kind === 'behold' || out.kind === 'blight' || out.kind === 'exile_bf' || out.kind === 'forage' || out.kind === 'waterbend') return out.kind;   // (e2 'waterbend': Water Whip)
+  if (out.kind === 'reveal' || out.kind === 'behold' || out.kind === 'blight' || out.kind === 'exile_bf' || out.kind === 'forage' || out.kind === 'waterbend') return out.kind;
   if (PAYS.has(out.kind)) return out.kind;
   if (out.kind) return 'none';
   if (ac.kind === 'kicker' || /\byou may\b/i.test(t) || /^gift\b/i.test(t)) return 'none';
@@ -146,6 +146,9 @@ function readAdd(ac, t, def) {
   // T326: the squad reminder's "you may pay {2} any number of times" filed as a kicker (Zephyrim): the squad cost def.opt.squad
   // holds (cards.js castOptions), when it is that cost
   { const sq = /^you may pay ((?:\{[^}]+\})+) any number of times\.?$/i.exec(t.trim()); if (sq && def && def.opt && def.opt.squad && lc(def.opt.squad.text) === lc(sq[1])) return { kind: 'squad' }; }
+  // T326 (Benevolent River Spirit): "As an additional cost to cast this spell, waterbend {N}." (Game#castable: {N} more generic, idle
+  // artifacts and creatures tapped to help, each paying {1}; Game#cast taps them and it is a waterbend)
+  { const wm = /^as an additional cost to cast this spell, waterbend \{(\d+)\}\.?(?: \([^)]*\))?$/i.exec(t.trim()); if (wm) return { kind: 'waterbend', n: +wm[1] }; }
   // T326 (Ruinous Waterbending: "you may waterbend {4}": Game#payWaterbend, artifacts and creatures tapped to help; obj.addPaid; filed as a kicker)
   // e2 (Water Whip): "As an additional cost to cast this spell, waterbend {5}.": a mandatory waterbend, paid with the spell's mana
   // (Game#castable adds it, idle artifacts and creatures tapped for its share: Game#waterHelpers; Game#cast bends)
@@ -994,7 +997,9 @@ function readIncrease(e, a, def) {
   const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
   // T319: the ability's own tax ("This ability costs {1} more to activate for each card in your hand"): read/activated.js moreOf
   if ((a.kind === 'activated' || a.kind === 'mana') && /this ability costs/i.test(both)) { const mo = require('./activated').moreOf(at); if (mo && !mo.unread) return { scope: 'ability', by: 'activated' }; }
-  if (a.kind === 'static' && defilerOf(at) && /^you may pay \d+ life\.?$/i.test(trim(text))) return { scope: 'by', by: 'defiler' };   // T32: Defiler of Flesh's life half (the reduction's reading pays it)
+  if (a.kind === 'static' && defilerOf(at) && /^you may pay \d+ life\.?$/i.test(trim(text))) return { scope: 'by', by: 'defiler' };
+  // T326 (Benevolent River Spirit): the data's static for "As an additional cost to cast this spell, waterbend {N}": the additional cost's reading pays it
+  if (a.kind === 'static' && /^waterbend \{\d+\} — generic may be paid by tapping untapped artifacts or creatures you control$/i.test(trim(text)) && (def && def.additional || []).some(ac => additional(ac, def).kind === 'waterbend')) return { scope: 'by', by: 'additional' };   // T32: Defiler of Flesh's life half (the reduction's reading pays it)
   // T185: a tax for a while, made as a triggered / activated ability or spell resolves: "[<kind>] spells your opponents cast cost
   // {N} more to cast until your next turn / this turn" (Elspeth Conquers Death II): effects.js cost_increase puts it on
   // Table#castBans (rd.tax; its expiry is the cast ban's), Table#spellTax charges it
