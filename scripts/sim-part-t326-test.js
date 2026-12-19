@@ -21748,5 +21748,22 @@ row('-7: the emblem makes my Sol Ring a 5/5 artifact creature at my next beginni
   check('my Sol Ring is a 5/5 artifact creature', g.isCreature(sr) && H.pt('me:Sol Ring') === '5/5' && sr.def.types.has('artifact'), [g.isCreature(sr), H.pt('me:Sol Ring'), H.log(/Sol Ring|emblem|becomes/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Timecrafting: remove X time counters from target permanent or suspended card, or put X on target permanent with a time counter on it or suspended card');
+row("AI, X=3, remove mode: my suspended Rift Bolt (3 time counters) loses all three and is cast; op's Lotus Bloom untouched", () => {
+  const H = mk({ me: ['Timecrafting', 'Rift Bolt'], op: ['Lotus Bloom'], op2: [] }, { ai: true, cards });
+  const rb = H.put('me:Rift Bolt', 'exile'); rb.counters = { time: 3 };
+  const lb = H.put('op:Lotus Bloom', 'exile'); lb.counters = { time: 3 }; H.settle();
+  H.cast('me:Timecrafting', { x: 3, modes: [0], pool: ['R', 'C', 'C', 'C'] });
+  check('Rift Bolt left exile (cast), Lotus Bloom still 3', rb.zone !== 'exile' && lb.counters.time === 3, [rb.zone, rb.counters, lb.counters, H.log(/Timecrafting|Rift|time counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("person, X=2, put mode on op's suspended Lotus Bloom: 3 -> 5", () => {
+  const H = mk({ me: ['Timecrafting', 'Rift Bolt'], op: ['Lotus Bloom'], op2: [] }, { ai: false, cards });
+  const lb = H.put('op:Lotus Bloom', 'exile'); lb.counters = { time: 3 }; H.settle();
+  H.ans.modes = [1]; H.ans.cards = ['Lotus Bloom'];
+  H.cast('me:Timecrafting', { x: 2, modes: [1], pool: ['R', 'C', 'C'] });
+  check('Lotus Bloom has 5 time counters', lb.counters.time === 5, [lb.counters, H.log(/Timecrafting|Lotus|time counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

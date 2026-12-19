@@ -228,8 +228,8 @@ function read(e, a, def, where, ptext, prev) {
     if (m) { rd.form = 'votes_each'; rd.kind = m[2]; rd.tapAfter = /then tap it$/.test(t0); return rd; } }
   // T326: "Put two time counters on target permanent with a time counter on it or suspended card" (Shivan Sand-Mage): one
   // target, a permanent with a time counter or a suspended card in any exile (effects.js timeTarget)
-  { const m = /^put (one|two|three|four|five|a|an|\d+) time counters? on target permanent with a time counter on it or suspended card$/.exec(t0);
-    if (m) { rd.form = 'time_target'; rd.kind = 'time'; rd.ownQual = true; rd.n = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]] || +m[1]; return rd; } }
+  { const m = /^put (one|two|three|four|five|a|an|x|\d+) time counters? on target permanent with a time counter on it or suspended card$/.exec(t0);
+    if (m) { rd.form = 'time_target'; rd.kind = 'time'; rd.ownQual = true; rd.n = m[1] === 'x' ? 'x' : { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]] || +m[1]; return rd; } }   // (T326 x: Timecrafting, X as paid)
   // T326: infect / wither's own reminder (Blight Mamba: the data filed "Infect" as a replacement with its two counters): the keyword
   // is the engine's (Game damage: -1/-1 and poison counters, 702.90 / 702.80), not these effects
   if (a && a.kind === 'replacement' && /^(infect|wither)\.?$/.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has(lc(at).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''))) { rd.form = 'by'; rd.by = 'keyword:' + lc(at).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''); return rd; }

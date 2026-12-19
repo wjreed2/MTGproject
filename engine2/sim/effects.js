@@ -14915,6 +14915,7 @@ function timeEach(g, ctx, n, sign) {
  *  put) or a suspended card in any player's exile, chosen as the spell or ability is put on the stack. The AI takes counters
  *  off its own suspended card with the fewest, and puts them on an opponent's suspended card with the fewest. */
 function timeTarget(g, e, ctx, n, sign) {
+  if (n === 'x') n = Math.max(0, +(ctx.x != null ? ctx.x : g._runX != null ? g._runX : (ctx.src && ctx.src.xPaid) || 0) || 0);   // T326 (Timecrafting): X as paid
   const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
   const homeOf = o => gs.find(h => h.bf.includes(o) || h.you.exile.includes(o)) || null;
   const cands = () => gs.flatMap(h => h.bf.filter(x => (x.home || h) === h && (sign < 0 || ((x.counters || {}).time || 0) > 0)).concat(h.you.exile.filter(x => h.suspendedNow(x))));
