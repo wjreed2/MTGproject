@@ -15854,6 +15854,25 @@ function lifeOp(g, e, ctx) {
     }
     return false;
   }
+  if (rd.form === 'items_hide') {   // T326 (Goblin Game; read/lose_life.js)
+    // Each player secretly names how many items they hide (1 or more; a person is asked, the AI hides 1 plus a quarter of its life, at most
+    // its life less 1, so it is seldom the fewest without paying much); all are revealed at once; each loses that much (ctx.items)
+    if (ctx.announcing) return false;
+    const seats = (g.table ? g.table.games : [g]).filter(h => h && !h.eliminated), items = new Map();
+    for (const h of seats) { const hi = Math.max(1, Math.min(99, h.you.life)); const ai = Math.max(1, Math.min(hi, 1 + Math.floor(Math.max(0, h.you.life) / 4)));
+      const n = h.isHuman && h.pilot.chooseNumber ? h.pilot.chooseNumber(h, ctx.src, 1, hi, { what: 'items', text: 'how many items to hide' }) : ai; items.set(h, Math.max(1, Math.min(99, Math.floor(+n) || 1))); }
+    g.note('    items revealed: ' + seats.map(h => `${h.name} ${items.get(h)}`).join(', '));
+    ctx.items = items;
+    for (const h of seats) h.loseLife(items.get(h));
+    return true;
+  }
+  if (rd.form === 'items_fewest') {   // T326 (Goblin Game): the player(s) who revealed the fewest lose half their life, rounded up
+    if (ctx.announcing) return false;
+    const items = ctx.items; if (!items || !items.size) return skip(g, ctx, 'lose_life: no items were revealed');
+    const live = [...items.keys()].filter(h => !h.eliminated), lo = Math.min(...live.map(h => items.get(h)));
+    for (const h of live.filter(h => items.get(h) === lo)) { const n = Math.ceil(Math.max(0, h.you.life) / 2); g.note(`    ${h.name} revealed the fewest (${lo}): loses ${n} life`); if (n > 0) h.loseLife(n); }
+    return true;
+  }
   if (rd.form === 'bid_any') {   // T326 (Pain's Reward; read/lose_life.js)
     // You open with any bid (a person: asked for each next number, from 1; the AI: 1); then in turn order from you each player may
     // top the high bid, until it stands a whole round. The high bidder loses that much life (ctx.bidWinner: read/draw.js 'bidder').

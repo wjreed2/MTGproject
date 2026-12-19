@@ -21765,5 +21765,19 @@ row("person, X=2, put mode on op's suspended Lotus Bloom: 3 -> 5", () => {
   check('Lotus Bloom has 5 time counters', lb.counters.time === 5, [lb.counters, H.log(/Timecrafting|Lotus|time counter/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Goblin Game: each player hides at least one item; each loses life equal to the items revealed; the fewest (all tied) lose half their life, rounded up');
+row('three AI players at 40: each hides 11 and loses 11 (29); all tied for fewest: each loses 15 (14)', () => {
+  const H = mk({ me: ['Goblin Game'], op: [], op2: [] }, { ai: true, cards });
+  H.cast('me:Goblin Game', { pool: ['R', 'R', 'C', 'C', 'C', 'C', 'C'] });
+  check('each at 14', H.t.games.every(h => h.you.life === 14), [H.life(), H.log(/items|fewest/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a person hides 3 at 40 life (op and op2, AI, hide 11): I lose 3, then I alone revealed the fewest: half of 37 rounded up, 19: I end at 18; they at 29', () => {
+  const H = mk({ me: ['Goblin Game'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.ans.chosen_number = 3;
+  H.cast('me:Goblin Game', { pool: ['R', 'R', 'C', 'C', 'C', 'C', 'C'] });
+  check('me 18, op 29, op2 29', g.you.life === 18 && H.G('op').you.life === 29 && H.G('op2').you.life === 29, [H.life(), H.log(/items|fewest/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
