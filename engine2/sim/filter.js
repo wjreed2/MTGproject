@@ -141,6 +141,10 @@ function interpretText(text) {
     eat(/\b(?:that |which )?blocked or (?:was|were) blocked this turn\b/g, (g, o) => paired(g, o).length > 0);
     // e2 (Wall of Nets): "all creatures blocked by this creature" (at end of combat): the attackers it blocked this combat
     eat(/\b(?:that (?:are|were) )?blocked by (?:this creature|~)$/g, (g, o, src) => !!src && paired(g, o).includes(src) && !!o.attacking);
+    // T326 (Archangel of Strife): "controlled by players who chose war": its controller's word as the source entered (Game#_entered
+    // obj.chosenEach, read/choose.js 'each_word')
+    { const cw = /\bcontrolled by players who chose ([a-z]+)\b/.exec(rest);
+      if (cw) { const w = cw[1]; eat(/\bcontrolled by players who chose [a-z]+\b/g, (g, o, src) => { const ce = src && src.chosenEach; return !!ce && ce.get(o.home || g) === w; }); } }
     // "target creature it's blocking" (Wall of Vipers), "creature this creature is blocking" (Wall of Corpses): an attacker the source blocks now
     eat(/\b(?:that )?(?:it'?s|it is|this creature is) blocking\b/g, (g, o, src) => !!src && !!o.attacking && paired(g, o).includes(src) && inCombat(g, src));
     // "; it can't be regenerated" folded into a filter's words (Molder, Toxin Sliver): the destroy's rider (read/destroy.js noRegen)

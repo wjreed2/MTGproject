@@ -137,6 +137,8 @@ function classify(rec) {
   if (/^if you would gain life, you gain that much life plus (\d+|one|two) instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#gainLife
   if (RM.isMultLine(a.text)) return { kind: 'read_elsewhere' };   // cards.js manaMult (Nyxbloom Ancient, Mana Reflection)
   if (/^as this [a-z]+ enters(?: the battlefield)?, choose [a-z]+ or [a-z]+\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere' };
+  // T326 (Archangel of Strife): "As this creature enters, each player chooses war or peace." (read/choose.js 'each_word', Game#_entered)
+  if (/^as this [a-z]+ enters, each player chooses [a-z]+ or [a-z]+\.?$/.test(lc(a.text).trim()) && (a.effects || []).length && (a.effects || []).every(x => x && x.op === 'choose')) return { kind: 'read_elsewhere' };   // (the choose effect's reading needs the 'each_word' choice: else words:choose)
   if (/^as this (?:enchantment|artifact|permanent) enters, note your life total\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere' };   // T326 (Sigarda's Splendor): Game#enter notes it (obj.notedLife)   // Game#move (the Sieges' "choose Mardu or Jeskai"), Game#active
   if (/^if this [a-z]+ would enter(?: the battlefield)?, you may discard a land card instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#move (Mox Diamond)
   if (/^if it'?s neither day nor night, it becomes day as /.test(lc(a.text))) return { kind: 'read_elsewhere' };

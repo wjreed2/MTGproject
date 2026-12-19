@@ -21716,5 +21716,24 @@ row('the powers swap only until end of combat: blocking a Craw Wurm (6/4), the M
   check('Craw Wurm (dealt 6) died; the Master was dealt 0 (Wurm at power 0) and lives; no damage to me', cw.zone === 'graveyard' && sm.zone === 'battlefield' && g.you.life === l0, [cw.zone, sm.zone, l0 - g.you.life, H.log(/exchange|dies/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Archangel of Strife: as it enters each player chooses war or peace; creatures of players who chose war get +3/+0, of those who chose peace +0/+3");
+row('AI table: I (its controller) choose war, op and op2 peace: my creatures +3/+0, theirs +0/+3', () => {
+  const H = mk({ me: ['Archangel of Strife', 'Hill Giant'], op: ['Grizzly Bears'], op2: ['Gray Ogre'], }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Hill Giant'); H.put('op:Grizzly Bears'); H.put('op2:Gray Ogre'); H.settle();
+  H.cast('me:Archangel of Strife', { pool: ['W', 'W', 'C', 'C', 'C', 'C', 'C'] });
+  check('choices: me war, op peace, op2 peace', H.log(/ me chooses war$/, 3).length === 1 && H.log(/chooses peace/i, 3).length === 2, H.log(/chooses/i, 4));
+  check('Hill Giant 6/3, Archangel 9/6; Grizzly Bears 2/5, Gray Ogre 2/5', H.pt('me:Hill Giant') === '6/3' && H.pt('me:Archangel of Strife') === '9/6' && H.pt('op:Grizzly Bears') === '2/5' && H.pt('op2:Gray Ogre') === '2/5', [H.pt('me:Hill Giant'), H.pt('me:Archangel of Strife'), H.pt('op:Grizzly Bears'), H.pt('op2:Gray Ogre')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a person chooses peace: my creatures +0/+3; when the Archangel leaves, every bonus ends', () => {
+  const H = mk({ me: ['Archangel of Strife', 'Hill Giant'], op: ['Grizzly Bears'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Hill Giant'); H.put('op:Grizzly Bears'); H.settle();
+  H.ans.named_mode = 1;
+  H.cast('me:Archangel of Strife', { pool: ['W', 'W', 'C', 'C', 'C', 'C', 'C'] });
+  check('Hill Giant 3/6 (I chose peace)', H.pt('me:Hill Giant') === '3/6', [H.pt('me:Hill Giant'), H.log(/chooses/i, 4)]);
+  const ar = g.bf.find(o => o.def.name === 'Archangel of Strife'); g.destroy(ar); H.settle();
+  check('after it dies: Hill Giant 3/3, Grizzly Bears 2/2', H.pt('me:Hill Giant') === '3/3' && H.pt('op:Grizzly Bears') === '2/2', [H.pt('me:Hill Giant'), H.pt('op:Grizzly Bears')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
