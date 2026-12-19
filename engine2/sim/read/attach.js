@@ -47,6 +47,8 @@ function readWords(s, def, a) {
   if (/^enchant [a-z ,'-]+$/.test(s) && a && a.kind === 'static') return { form: 'enchant' };
   // an equip ability, with or without its reminder
   if (/^equip\b/.test(s) || (a && a.rd && a.rd.equip)) return { form: 'equip', may };
+  // T326 (Lynde, Cheerful Tormentor): "you may attach a Curse attached to you to one of your opponents" (effects.js 'curse_to_opp')
+  if (/^attach a curse attached to you to one of your opponents$/.test(s)) return { form: 'curse_to_opp', may };
   // K8b: reconfigure's other half, "unattach from a creature" (702.151a; cards.js reconfigureAbilities)
   if (/^reconfigure: unattach$/.test(s)) return { form: 'unattach_self' };
   // T326 (Stolen Uniform): "Attach it to the chosen creature." the Equipment the control change took (ctx.last) onto this effect's own

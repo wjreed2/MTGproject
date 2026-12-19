@@ -806,6 +806,7 @@ class Game {
         if (e.op === 'cost_reduction' && e.condition && RC.read(e, rec.a, d).firstSpell) continue;   // picard (Momo): the condition is the reduction's firstSpell (read/cost.js), Game#spellCost
         // T326 batch E (Xenosquirrels): the die adjust's counter cost and its "if you do" are effects.js adjustDie's (def.diceAdjust)
         if (d.diceAdjust && ((e.op === 'remove_counter' && (require('./read/remove_counter').read(e, rec.a, d) || {}).by === 'roll_die') || (e.op === 'branch' && (e.sub || []).length && e.sub.every(x => x && x.op === 'roll_die')))) continue;   // e2 (Shadow the Hedgehog): the condition is the spell filter's (Game#spellFits artifactMana)
+        if (d.dieRevealPlay && e.rdBy === 'roll_die') continue;   // T326 (Priority Boarding): effects.js rollDiceN does these (read/roll_die.js)
         if (e.op === 'play_from_zone' && (RPZ_S().read(e, rec.a, d) || {}).by === 'search_cast') continue;
         if (e.op === 'lose_life' && (require('./read/lose_life').read(e, rec.a, d) || {}).form === 'mana_loss') continue;   // e2 (Yurlok): the condition is the rule's own event, Game#manaLost
         if (e.op === 'create_token' && e.condition && /^when you do$/i.test(String(e.condition.text || '').trim()) && (rec.a.effects || []).some(x => x.op === 'play_from_zone' && (z => z && z.st && z.st.whenToken)(RPZ_S().read(x, rec.a, d)))) continue;   // e2 (The Fourth Doctor): the permission's use makes it (Game#castFromToken)   // e2 (Panglacial Wurm): its "while you're searching" is effects.js searchCast's
@@ -890,6 +891,7 @@ class Game {
           else if (k.kind === 'grant_cantlose') r.grantCantLose.push(Object.assign({ src: obj }, k));   // T213: Table#_cantStatic (Cloudsteel Kirin)
           else if (k.kind === 'grant_nomax') r.grantNoMax.push(Object.assign({ src: obj }, k));   // T18: Game#noMaxHand (Nerd Rage)
           else if (k.kind === 'grant_activated') { if (e.shapeCond && F.condition(this, e.shapeCond, { src: obj }) !== true) continue; r.grantActivated.push(Object.assign({ src: obj, idx: 'g' + obj.id + ':' + rec.idx }, k)) }
+          else if (k.kind === 'grant_loyalty' && k.ofSrc) (obj.def.loyaltyAbilities || []).forEach((lr, j) => r.grantLoyalty.push(Object.assign({ src: obj, idx: 'gl' + obj.id + ':' + rec.idx + ':src' + j }, k, { a: lr.a, loyalty: lr.loyalty })));   // T326 (Kasmina, Enigma Sage): each of its own
           else if (k.kind === 'grant_loyalty') r.grantLoyalty.push(Object.assign({ src: obj, idx: 'gl' + obj.id + ':' + rec.idx + (k.yours ? ':' + k.loyalty : '') }, k));   // T133: Game#loyaltyAbilitiesOf
         }
       }
@@ -1641,6 +1643,11 @@ class Game {
         if (!ks || ks.length !== c.n) ks = c.opts.slice().sort((x, y) => (pref.indexOf(x) < 0 ? 99 : pref.indexOf(x)) - (pref.indexOf(y) < 0 ? 99 : pref.indexOf(y))).slice(0, c.n);
         obj.chosenKws = ks; this.note(`    ${obj.def.name}: chooses ${ks.join(' and ')}`); continue;
       }
+      if (c.kind === 'card_type' && c.crafted) {   // T326 (Apex Observatory): a card type the two exiled craft materials share (702.167c)
+        const mats = (obj.craftedWith || []).slice(0, 2), sh = (c.opts || CARD_TYPES).filter(t => mats.length === 2 && mats.every(m => m.def && m.def.types && m.def.types.has(t)));
+        if (!sh.length) { this.note(`    ${obj.def.name}: no card type shared among the cards used to craft it`); continue; }
+        obj.chosenCardType = sh.length > 1 && this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, sh, null, {}) : sh[0]; if (!sh.includes(obj.chosenCardType)) obj.chosenCardType = sh[0];
+        this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); continue; }
       if (c.kind === 'card_type') { obj.chosenCardType = this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, c.opts || CARD_TYPES, null, { own: !!c.own }) : 'creature'; this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); }
       else if (c.kind === 'creature_type' && c.byOpp) {   // T326 (read/choose.js byOpp, Callous Oppressor): the opponent chosen picks (the AI: its own most common type)
         const os = this.livingOpps ? this.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
@@ -2405,6 +2412,12 @@ class Game {
           const pick = ((this.pilot.chooseCards ? this.pilot.chooseCards(this, top, 1, 'hand', `${o.def.name}: put one of those cards into your hand`) : null) || []).find(c => top.includes(c)) || top[0];
           this.move(pick, 'hand');
           const L = this.you.library; for (const c of top) if (c !== pick && L.includes(c)) { L.splice(L.indexOf(c), 1); L.push(c); }
+          return 'skip';
+        }
+        if (d.effect === 'discard_draw') {   // T326 (Chains of Mephistopheles): discard instead; then draw (not replaced again by it), or mill one
+          const pick = this.you.hand.length ? ((this.pilot.chooseDiscard ? this.pilot.chooseDiscard(this, 1, o) : null) || [])[0] || this.you.hand[0] : null;
+          if (pick && this.you.hand.includes(pick)) { this.note(`    ${o.def.name}: ${this.name} discards instead of drawing, then draws`); this.discard(pick); this.draw(1, { raw: true, rep: true }); }
+          else { this.note(`    ${o.def.name}: ${this.name} has no card to discard: mills a card instead of drawing`); this.mill(1); }
           return 'skip';
         }
         if (d.effect === 'regrow_or_lose') {   // T326 (Forbidden Crypt)
@@ -8728,6 +8741,12 @@ class Game {
       }
       if (obj.zone === 'stack' && ctx.selfHand && !fizzled && info.mode !== 'flashback' && !info.exileAfter && !ctx.selfExile) { this.note(`    ${d.name} returns to its owner's hand`); this.move(obj, 'hand'); }   // T117: effects.js bounce of the resolving spell itself
       // (K2: an escaped instant or sorcery goes to its owner's graveyard like any other, 702.138a: escape has no exile clause)
+      // T326 (Rod of Absorption, read/replacement.js resolveExile): an instant or sorcery that would go to a graveyard as it resolves is
+      // exiled with the first such permanent on any battlefield instead
+      if (obj.zone === 'stack' && !fizzled && !obj.isCopy && !(paradigm || info.mode === 'flashback' || info.mode === 'beam me up' || info.exileAfter || ctx.selfExile)) {
+        const rod = (this.table ? this.table.games.filter(h => !h.eliminated) : [this]).flatMap(h => h.bf).find(o => o.zone === 'battlefield' && !o.neutered && !o.phasedOut && o.def.rdReps && o.def.rdReps.resolveExile && o.def.rdReps.resolveExile.types.some(t => d.types.has(t)));
+        if (rod) { this.move(obj, 'exile'); if (obj.zone === 'exile') { obj.exiledWith = rod; this.note(`    ${d.name} is exiled with ${rod.def.name}`); } }
+      }
       if (obj.zone === 'stack') this.move(obj, paradigm || info.mode === 'flashback' || info.mode === 'beam me up' || info.exileAfter || ctx.selfExile ? 'exile' : 'graveyard');
       if (ctx.selfExileTime && !fizzled && obj.zone === 'exile' && !obj.isCopy) { obj.counters = Object.assign({}, obj.counters); obj.counters.time = (obj.counters.time || 0) + ctx.selfExileTime; this.note(`    ${d.name} is exiled with ${ctx.selfExileTime} time counter${ctx.selfExileTime === 1 ? '' : 's'}`); }   // T196 (read/exile.js self_spell time)
       // Haunt on an instant or sorcery (702.55a): "When this spell card is put into a graveyard after resolving, exile it haunting target creature."
@@ -10252,7 +10271,8 @@ class Game {
   loyaltyAbilitiesOf(obj) {
     const d = obj.def, extra = [];
     if (obj.zone === 'battlefield' && (this.grants('grantLoyalty') || []).length) for (const k of this.grants('grantLoyalty')) {
-      if (k.yours ? !(obj.def.isPlaneswalker && this.bf.includes(obj) && this.bf.includes(k.src)) : (k.src.attachedTo !== obj || this.lostSince(obj, k.src.ts))) continue;   // (e2 yours: Ichormoon Gauntlet, each planeswalker you control)
+      if (k.yours ? !(obj.def.isPlaneswalker && this.bf.includes(obj) && this.bf.includes(k.src)) : (k.src.attachedTo !== obj || this.lostSince(obj, k.src.ts))) continue;
+      if (k.other && obj === k.src) continue;   // (T326 Kasmina: "each other planeswalker")   // (e2 yours: Ichormoon Gauntlet, each planeswalker you control)
       const cache = k.src._glRecs || (k.src._glRecs = new Map());
       if (!cache.has(k.idx)) cache.set(k.idx, { a: k.a, loyalty: k.loyalty, idx: k.idx, granted: true, granter: k.src });
       extra.push(cache.get(k.idx));

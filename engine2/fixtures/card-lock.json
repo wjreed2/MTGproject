@@ -304,12 +304,7 @@
      "the deck check never saw this work: Whenever a nontoken creature you control enters, flip a coin until you lose a flip."
     ],
     "Mogg Assassin": [
-     "the deck check never saw this work: If you lose the flip, destroy the creature your opponent chose.",
-     "the deck check never saw this work: If you win the flip, destroy the creature you chose.",
-     "the deck check never saw this work: {T}: You choose target creature an opponent controls, and that opponent chooses target creature.",
-     "the engine can't yet do: If you lose the flip, destroy the creature your opponent chose.",
-     "the engine can't yet do: If you win the flip, destroy the creature you chose.",
-     "the engine can't yet do: {T}: You choose target creature an opponent controls, and that opponent chooses target creature."
+     "the deck check never saw this work: {T}: You choose target creature an opponent controls, and that opponent chooses target creature."
     ],
     "Molten Birth": [
      "the deck check never saw this work: If you win the flip, return Molten Birth to its owner's hand."
@@ -696,8 +691,7 @@
      "the deck check never saw this work: If this spell was cast from exile, it deals 5 damage to each opponent and each creature they control instead."
     ],
     "Dream Devourer": [
-     "the deck check never saw this work: Whenever you foretell a card, this creature gets +2/+0 until end of turn.",
-     "the engine can't yet do: Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}. Whenever you foretell a card, this creature gets +2/+0 until end of turn."
+     "the deck check never saw this work: Whenever you foretell a card, this creature gets +2/+0 until end of turn."
     ],
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
@@ -1652,12 +1646,8 @@
      "the deck check never saw this work: {4}, {T}: Remove target attacking or blocking creature from combat."
     ],
     "Mob Verdict": [
-     "the deck check never saw this work: For each vote an opponent received, Mob Verdict deals 2 damage to that player and each creature that player controls.",
      "the deck check never saw this work: For each vote you received, draw a card.",
-     "the deck check never saw this work: Secret council — Each player secretly votes for another player, then those votes are revealed.",
-     "the engine can't yet do: For each vote an opponent received, Mob Verdict deals 2 damage to that player and each creature that player controls.",
-     "the engine can't yet do: For each vote you received, draw a card.",
-     "the engine can't yet do: Secret council — Each player secretly votes for another player, then those votes are revealed."
+     "the deck check never saw this work: Secret council — Each player secretly votes for another player, then those votes are revealed."
     ],
     "Nelly Borca, Impulsive Accuser": [
      "the deck check never saw this work: Whenever Nelly Borca attacks, suspect target creature."
@@ -1773,11 +1763,6 @@
     "Revivify": [
      "the deck check never saw this work: 15+ | Return those cards from your graveyard to the battlefield."
     ],
-    "Rod of Absorption": [
-     "the deck check never saw this work: {X}, {T}, Sacrifice this artifact: You may cast any number of spells from among cards exiled with this artifact with total mana value X or less without paying their mana costs.",
-     "the engine can't yet do: Whenever a player casts an instant or sorcery spell, exile it instead of putting it into a graveyard as it resolves.",
-     "the engine can't yet do: {X}, {T}, Sacrifice this artifact: You may cast any number of spells from among cards exiled with this artifact with total mana value X or less without paying their mana costs."
-    ],
     "Vanish into Memory": [
      "the deck check never saw this work: If you do, discard cards equal to that creature's toughness.",
      "the engine can't yet do: If you do, discard cards equal to that creature's toughness."
@@ -1814,12 +1799,6 @@
   "precon-szarekh-necrons": {
    "hash": "f583f73d67e57d1b8e417ea541896cca13f83646",
    "problems": {
-    "Canoptek Wraith": [
-     "the deck check never saw this work: If you do, choose a land you control.",
-     "the deck check never saw this work: Then search your library for up to two basic land cards which have the same name as the chosen land, put them onto the battlefield tapped, then shuffle.",
-     "the deck check never saw this work: Transdimensional Scout — When this creature deals combat damage to a player, you may pay {3} and sacrifice it.",
-     "the engine can't yet do: Transdimensional Scout — When this creature deals combat damage to a player, you may pay {3} and sacrifice it."
-    ],
     "Triarch Praetorian": [
      "the deck check never saw this work: Dynastic Codes — When this creature enters from a graveyard, you draw two cards and you lose 2 life."
     ]

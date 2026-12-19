@@ -649,14 +649,15 @@ function classify(e, rd, w, at, def, a) {
     // (T326: "… a spell with mana value X from among cards exiled with Kaho …" (Kaho, Minamo Historian: X paid for the ability,
     // rd.mvEq), and paid, "you may cast an Ally spell from among cards you own exiled with this creature" (Boiling Rock Rioter:
     // a subtype the data's filter holds, your own exile only, rd.ownOnly))
-    const fw = new RegExp('^you may cast (an?|any number of) (?:([a-z]+(?:, [a-z]+)*,? (?:or|and/or) [a-z]+|[a-z]+) )?spells?( with mana value x)? from among cards (you own )?exiled with ' + ref + '( without paying (?:its|their) mana costs?)?$').exec(w);
+    const fw = new RegExp('^you may cast (an?|any number of) (?:([a-z]+(?:, [a-z]+)*,? (?:or|and/or) [a-z]+|[a-z]+) )?spells?( with mana value x)? from among cards (you own )?exiled with ' + ref + '( with total mana value x or less)?( without paying (?:its|their) mana costs?)?$').exec(/^cast any number of spells from among cards exiled with .* with total mana value x or less /.test(w) && at.includes('you may ' + w) ? 'you may ' + w : w);   // (the data dropped Rod of Absorption's "You may")
     const TY = ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'];
     let tys = fw && fw[2] ? fw[2].split(/,? (?:or|and\/or) |, /) : null;
     const subOk = !!tys && tys.length === 1 && !TY.includes(tys[0]) && ((e.target && e.target.object && e.target.object.sub) || []).some(x => lc(x) === tys[0]);
     if (subOk) tys = null;
-    if (fw && (fw[5] || (fw[1] !== 'any number of' && !fw[3])) && from === 'exile' && !e.duration && !/\b(?:until end of turn|this turn)\b[^.]*\bfrom among cards exiled with\b/.test(at) && (subOk || !tys || tys.every(x => TY.includes(x)))) {
-      rd.form = 'cast_now'; rd.pool = 'exiled_with'; rd.free = !!fw[5]; rd.max = fw[1] === 'any number of' ? Infinity : 1; rd.types = tys;
+    if (fw && (fw[6] || (fw[1] !== 'any number of' && !fw[3] && !fw[5])) && from === 'exile' && !e.duration && !/\b(?:until end of turn|this turn)\b[^.]*\bfrom among cards exiled with\b/.test(at) && (subOk || !tys || tys.every(x => TY.includes(x)))) {
+      rd.form = 'cast_now'; rd.pool = 'exiled_with'; rd.free = !!fw[6]; rd.max = fw[1] === 'any number of' ? Infinity : 1; rd.types = tys;
       if (fw[3]) rd.mvEq = 'x';
+      if (fw[5]) rd.totalMv = 'x';   // T326 (Rod of Absorption): "… with total mana value X or less": X paid, the spells' sum (effects.js castFreeNow totalMv)
       if (fw[4]) rd.ownOnly = true;
       return; } }
   // T257 (T252's flagged class): play permissions over cards no earlier effect of the ability named, read by which cards they mean
@@ -1291,6 +1292,7 @@ function staticOf(w, at, dt, def) {
 /** T326 (Summons of Saruman): the data filed a piece of this effect's own words as its condition ("an instant or sorcery spell with
  *  mana value X or less from among them"): no condition, the words already read (rd.condRead) */
 function read(e, a, def, nested) {
+  if (e && e.rdBy === 'roll_die' && e.rd && e.rd.form === 'by') return e.rd;   // T326 (Priority Boarding: read/roll_die.js dieRevealPlay)
   const r = readCore(e, a, def, nested);
   const c = e && e.condition && lc(String(e.condition.text || '').trim()).replace(/\.$/, '');
   if (r && r.form && r.form !== 'unread' && !r.unread && c && c.length > 12 && !/^(?:if|when|whenever|unless|as long as|during|only)\b/.test(c) && lc(e.text).includes(c)) r.condRead = true;
@@ -1305,6 +1307,9 @@ function readCore(e, a, def, nested) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = { key, own, words: own || at, form: null };
   e.rd = rd;
+  // T326 (Apex Observatory): "{T}: The next spell you cast this turn of the chosen type can be cast without paying its mana cost.": a
+  // free next-spell cut of the card type chosen as it entered (effects.js play_from_zone 'next_free_chosen'; Game#turnCutsFor)
+  if (own === 'can be cast without paying its mana cost' && lc(f.text) === 'the next spell you cast this turn of the chosen type' && /^(?:\{t\}: )?the next spell you cast this turn of the chosen type can be cast without paying its mana cost\.?$/.test(at.trim())) { rd.form = 'next_free_chosen'; return rd; }
   // T3: the words of a free-casting emblem the data also files as a play_from_zone under it (Tamiyo, Field Researcher's −7):
   // the emblem is read and played by grant_ability (read/grant_ability.js EMBLEMS_READ, Game#spellCost)
   // (the emblem's static is handed to this reader as the ability: its whole sentence is Omniscience's, read/cost.js 'omni')

@@ -119,6 +119,10 @@ function classify(e, rd, w0, at, a, def) {
   }
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // T326 (The Great Aurora): "Each player shuffles all cards from their hand and all permanents they own into their library, then draws
+  // that many cards.": one shuffle of both (form 'hand' perms, permsCount: "that many" counts the cards of both); the data's second
+  // half, "and all permanents they own into their library", is that same step's
+  if (/^and all permanents they own into their library$/.test(lc(e.text || '').trim()) && /^each player shuffles all cards from their hand and all permanents they own into their library, then draws that many cards\./.test(lc(at).trim())) return set('by', { by: 'tuck' });
   // T326: "… exile it and the top six cards of your library in a face-down pile. If you do, shuffle that pile and put it back on
   // top of your library." (Triumph of Saint Katherine): the cards that exile took, in a random order, on top
   if (/^(?:if you do, )?shuffle that pile and put it back on top of your library$/.test(w) && /\bin a face-down pile\. if you do, shuffle that pile and put it back on top of your library\b/.test(lc(at))) return set('exiled', { pos: 'top', order: 'random' });
@@ -291,6 +295,7 @@ function classify(e, rd, w0, at, a, def) {
     const gy = /^(?:each player )?shuffles? (?:your|their) hands? and graveyards? into (?:your|their) librar(?:y|ies)\b/.test(w);
     // T326 (Sway of the Stars): "each player shuffles their hand, graveyard, and all permanents they own into their library"
     if (/^each player shuffles their hand, graveyard, and all permanents they own into their library$/.test(w)) return set('hand', { n: 'all', who: 'each', gy: true, perms: true, pos: 'shuffle' });
+    if (/^each player shuffles all cards from their hand and all permanents they own into their library(?:, then draws that many cards)?$/.test(w) && /^each player shuffles all cards from their hand and all permanents they own into their library, then draws that many cards\./.test(lc(at).trim())) return set('hand', { n: 'all', who: 'each', perms: true, permsCount: true, pos: 'shuffle' });   // T326 (The Great Aurora)
     if (/\bgraveyard\b/.test(w) && !gy) return unread(w);
     if (gy) { const each = who === 'each_player' || /\beach player\b/.test(w + ' ' + at.slice(0, 40)); return set('hand', { n: 'all', who: each ? 'each' : 'you', gy: true }); }
     const each = who === 'each_player' || /\beach player\b/.test(w + ' ' + at.slice(0, 40));

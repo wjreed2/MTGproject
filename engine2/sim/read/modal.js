@@ -112,6 +112,8 @@ function readHead(head, n) {
   // effect beside the modal (read/pump.js); the count is the words before it
   let c0 = (ss[0] || '').replace(/\s*[—–]$/, '');
   { const am = /^(.+?) and [a-z0-9 ,'-]+ gets [+-]\d+\/[+-]\d+ until end of turn$/.exec(c0); if (am && count(am[1], n)) { c0 = am[1]; out.andPump = true; } }
+  // T326 (Zuko, Conflicted): "choose one that hasn't been chosen and you lose 2 life": the life loss is the data's own effect beside the modal
+  { const al = /^(.+?) and you lose (?:\d+|one|two|three|four|five) life$/.exec(c0); if (al && count(al[1], n)) { c0 = al[1]; out.andLose = true; } }
   const c = count(c0, n);
   if (!c) return { unread: head };
   Object.assign(out, c);
@@ -331,6 +333,15 @@ function readAll(e, text, def) {
     for (const o of e.modes.options) { const x = [].concat(o)[0]; Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'modal' }, enumerable: false, writable: true, configurable: true }); }
     return { form: 'reveal_hand_or_top', modes: null };
   }
+  // T326 (Ziatora's Envoy): "look at the top card of your library. You may play a land from the top of your library or cast a spell
+  // with mana value less than or equal to the damage dealt from the top of your library without paying its mana cost. If you don't,
+  // put that card into your hand." filed as three modes: one choice as it resolves (effects.js 'top_play_or_hand'); the modes are
+  // this reading's (rdBy)
+  if (n === 3 && /\byou may play a land from the top of your library or cast a spell with mana value less than or equal to the damage dealt from the top of your library without paying its mana cost\. if you don'?t, put that card into your hand\.?$/.test(lc(text).replace(/\s+/g, ' ').trim())
+    && [].concat(e.modes.options[0])[0].op === 'play_from_zone' && [].concat(e.modes.options[1])[0].op === 'play_from_zone' && [].concat(e.modes.options[2])[0].op === 'draw') {
+    for (const o of e.modes.options) { const x = [].concat(o)[0]; Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'modal' }, enumerable: false, writable: true, configurable: true }); }
+    return { form: 'top_play_or_hand', modes: null };
+  }
   // the modes' words: bullets in the effect's own text or the ability's, whichever lines up
   let ws = null, head = '', cost = null;
   for (const t of [text, et]) { if (!ws && /•/.test(t)) { ws = modeWords(t, n); if (ws) head = t.split(/\s*•/)[0]; } }
@@ -428,6 +439,8 @@ function readAll(e, text, def) {
     // Is How It Ends: no subject of its own, the owner of what the effect before it targeted, maybe yourself)
     const w2 = lc(et || text).trim(), opts = e.modes.options.every(o => [].concat(o).length && [].concat(o).every(x => x && x.op));
     const m2 = opts && /^(?:then )?(target opponent|each opponent who lost (\d+) or more life this turn|faces) (?:faces )?a villainous choice — (?:[^.]*?), or (?:[^.]*?)\.?$/.exec(w2.replace(/^then faces /, 'faces '));
+    // T326 (The Master, Gallifrey's End): "choose an opponent with the most life among your opponents. That player faces …": that one (a tie: you choose)
+    if (opts && /^(?:you may )?(?:then )?choose an opponent with the most life among your opponents\. that player faces a villainous choice — (?:[^.]*?), or (?:[^.]*?)\.?$/.test(w2) && !/\btarget\b/.test(w2)) return { form: 'villain', faces: 'most_life', modes: null };
     if (m2 && m2[1] === 'target opponent') return { form: 'villain', faces: 'target', modes: null };
     if (m2 && m2[2]) return { form: 'villain', faces: 'each_opp', lostMin: +m2[2], modes: null };
     if (m2 && m2[1] === 'faces' && /^target creature's owner shuffles it into their library,? then faces a villainous choice\b/.test(lc(String(text || '')).trim())) return { form: 'villain', faces: 'owner', modes: null };

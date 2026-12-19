@@ -64,6 +64,8 @@ function readWords0(s0, at, def) {
   // T326 (Debt of Loyalty): "You gain control of that creature if it regenerates this way.": the regeneration shield's (read/regenerate.js
   // thenControl; Game#regenerate gives it as the shield is used)
   if (/^you gain control of that creature if it regenerates this way\.?$/.test(lc(String(s0 || '')).trim()) && /^regenerate target creature\. you gain control of that creature if it regenerates this way\.?$/.test(lc(String(at || '')).trim())) return { form: 'by', by: 'regenerate', condRead: true };
+  // T326 (Zuko, Conflicted): "… then return him to the battlefield under an opponent's control" after "Exile <this>": the exile's (read/exile.js self_to_opp)
+  if (/^return (?:him|her|it|them) to the battlefield under an opponent'?s control\.?$/.test(lc(String(s0 || '')).trim()) && new RegExp("\\bexile [^.,]+, then return (?:him|her|it|them) to the battlefield under an opponent'?s control\\b").test(lc(String(at || '')))) return { form: 'by', by: 'exile' };
   // e2 (Crafty Cutpurse): "each token that would be created under an opponent's control this turn is created under your control
   // instead": a replacement for the rest of the turn (Table#tokenThief; Game#createToken makes it on this player's battlefield)
   if (/^each token that would be created under an opponent'?s control this turn is created under your control instead\.?$/.test(lc(String(s0 || '')).trim())) return { form: 'token_thief' };

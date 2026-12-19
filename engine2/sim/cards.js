@@ -1785,6 +1785,9 @@ function finishDef(def) {
         const s0 = e.op === 'branch' && e.condition === null && (e.sub || []).length === 1 ? e.sub[0] : null, pm = s0 && /^you may pay ((?:\{[^}]+\})+)\. if you do, (copy that ability\b.*)$/i.exec(String(s0.text || ''));
         if (pm) { e.condition = { text: 'you may pay ' + pm[1] }; s0.text = pm[2].replace(/^c/, 'C'); }
       } }
+    // T326 (Resolute Veggiesaur): "Whenever you roll your third die each turn, …" filed under the data's catch-all event: the dice trigger it
+    // is (read/trigger_state_trigger.js dice nth)
+    if (a.kind === 'triggered' && (!a.trigger || a.trigger.event === 'gains_ability_word_bonus') && /^whenever you roll your (?:second|third|fourth|fifth) die each turn, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger || {}, { event: 'state_trigger', controller_scope: 'you', condition: { text: String(a.text).trim().split(',')[0] } });
     // T326 (Farideh, Devil's Chosen): "Dark One's Own Luck — Whenever you roll one or more dice, …" filed under the data's catch-all
     // event: the dice trigger it is (read/trigger_state_trigger.js dice some: once per roll, the ability word dropped)
     if (a.kind === 'triggered' && (!a.trigger || a.trigger.event === 'gains_ability_word_bonus' || (a.trigger.event === 'state_trigger' && a.trigger.condition && /^whenever you roll one or more dice,(?: you may)?$/i.test(String(a.trigger.condition.text || '').trim()))) && /^(?:[a-z' ,-]+ \u2014 )?whenever you roll one or more dice, /i.test(String(a.text || '').trim())) { a.trigger = Object.assign({}, a.trigger || {}, { event: 'state_trigger', controller_scope: 'you', condition: null }); for (const x of a.effects || []) if (x && x.condition && /^whenever you roll one or more dice,(?: you may)?$/i.test(String(x.condition.text || '').trim())) x.condition = null; }   // (e2 Feywild Trickster: no trigger at all; Vrondiss: the head filed as the effect's condition)

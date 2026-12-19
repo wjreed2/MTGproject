@@ -344,6 +344,11 @@ function inheritOf(at, def) {
 /** A static grant_ability effect → what Game#rules files, or null (unread). */
 function staticOf(a, e, def) {
   const text = lc(e.text) + ' ' + lc(a.text);
+  // T326 (Kasmina, Enigma Sage): "Each other planeswalker you control has the loyalty abilities of Kasmina.": each loyalty ability
+  // this planeswalker has, on each other planeswalker you control (Game#loyaltyAbilitiesOf, ofSrc)
+  { const nm = def && def.name ? lc(def.name) : null, short = nm ? nm.split(',')[0] : null;
+    const m = /^each other planeswalker you control has the loyalty abilities of (.+?)\.?$/.exec(lc(a.text || '').trim());
+    if (m && a.kind === 'static' && def && def.isPlaneswalker && (m[1] === '~' || m[1] === 'this planeswalker' || m[1] === nm || m[1] === short) && (def.loyaltyAbilities || []).length) return { kind: 'grant_loyalty', yours: true, other: true, ofSrc: true }; }
   let f = (e.target && e.target.object) || a.applies_to || {};
   // an emblem's group the data left out ('You get an emblem with "Swamps you control have \'{T}: Add {B}{B}{B}{B}.\'"', Liliana
   // of the Dark Realms): the group its words name, a subtype's plural, your permanents
