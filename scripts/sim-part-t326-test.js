@@ -22125,5 +22125,52 @@ row('Simic Manipulator: one counter, every op creature has power 2 or more: no l
   const r = H.activate('me:Simic Manipulator', 0, { aim: 'op:Gray Ogre' });
   check('op keeps all three', H.bf('op').length === 3 && H.bf('me').length === 1, [r, H.bf('me'), H.bf('op')]);
 });
+
+console.log('Immortal Coil: damage to you is prevented, a card from your graveyard exiled per 1 prevented; no cards in your graveyard: you lose');
+const coilTable = (ai, gyCards) => {
+  const H = mk({ me: ['Immortal Coil', 'Gray Ogre', 'Wind Drake', 'Centaur Courser', 'Forest', 'Island'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  for (const c of gyCards) H.put('me:' + c, 'graveyard');
+  H.put('op:Hill Giant'); H.put('me:Immortal Coil');
+  return H;
+};
+for (const ai of [true, false]) row(`Immortal Coil (${ai ? 'AI' : 'person'}): Hill Giant hits me for 3 with 5 cards in my graveyard`, () => {
+  const H = coilTable(ai, ['Forest', 'Island', 'Gray Ogre', 'Wind Drake', 'Centaur Courser']);
+  if (!ai) H.ans.cards = ['Gray Ogre', 'Wind Drake', 'Centaur Courser'];
+  const life0 = H.G('me').you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('no life lost', H.G('me').you.life === life0, [life0, H.G('me').you.life, H.log(/Coil|prevent|Hill Giant/i, 6)]);
+  check('3 cards exiled, 2 left in the graveyard', H.z('me', 'exile').length === 3 && H.z('me', 'graveyard').length === 2, [H.z('me', 'exile'), H.z('me', 'graveyard')]);
+  if (ai) check('AI: the cheapest (both lands among them)', H.z('me', 'exile').includes('Forest') && H.z('me', 'exile').includes('Island'), H.z('me', 'exile'));
+  else check('person: the three creatures they picked', ['Gray Ogre', 'Wind Drake', 'Centaur Courser'].every(x => H.z('me', 'exile').includes(x)), [H.z('me', 'exile'), H.asked]);
+  check('still in the game', !H.G('me').eliminated);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Immortal Coil: 2 cards in my graveyard, 3 damage: all prevented, the graveyard empties, I lose the game', () => {
+  const H = coilTable(true, ['Forest', 'Island']);
+  const life0 = H.G('me').you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('no life lost', H.G('me').you.life === life0, [life0, H.G('me').you.life]);
+  check('graveyard empty', H.z('me', 'graveyard').length === 0, H.z('me', 'graveyard'));
+  check('I lost the game', !!H.G('me').eliminated, H.log(/Coil|lose|loses/i, 6));
+  check('WHO: op still in', !H.G('op').eliminated);
+});
+row('Immortal Coil enters with an empty graveyard: I lose the game', () => {
+  const H = coilTable(true, []);
+  H.turn('me', {});
+  check('I lost the game', !!H.G('me').eliminated, H.log(/Coil|lose|loses/i, 6));
+});
+row('Immortal Coil: {T}, exile two cards from your graveyard: draw a card', () => {
+  const H = coilTable(true, ['Forest', 'Island', 'Gray Ogre']);
+  const hand0 = H.z('me', 'hand').length;
+  const r = H.activate('me:Immortal Coil', 0, {});
+  check('activated', r === true, [r, H.skips()]);
+  check('drew a card', H.z('me', 'hand').length === hand0 + 1, [hand0, H.z('me', 'hand')]);
+  check('two exiled, one left', H.z('me', 'exile').length === 2 && H.z('me', 'graveyard').length === 1, [H.z('me', 'exile'), H.z('me', 'graveyard')]);
+  check('still in the game', !H.G('me').eliminated);
+});
+row('Immortal Coil: one card in the graveyard: cannot be activated', () => {
+  const H = coilTable(true, ['Forest']);
+  check('not activated', H.activate('me:Immortal Coil', 0, {}) === null);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

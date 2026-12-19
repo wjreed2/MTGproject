@@ -56,6 +56,8 @@ function readState(rec, def) {
   // "there are no creatures on the battlefield"
   // (T326 Last Laugh: "no creatures are on the battlefield")
   if ((m = /^(?:there are no|no) ([a-z]+) (?:are )?on the battlefield$/.exec(s))) { const k = kindTest(m[1]); if (!k) return null; return g => !all(g).some(o => !o.phasedOut && k(g, o)); }
+  // T326 (Immortal Coil): "there are no cards in your graveyard"
+  if (/^there are no cards in your graveyard$/.test(s)) return g => g.you.graveyard.length === 0;
   // "this creature's power is 7 or greater"
   if ((m = /^this creature's (power|toughness) is (\w+) or (greater|less)$/.exec(s))) { const n = num(m[2]); if (n == null) return null; return (g, src) => { const v = g.chars(src)[m[1]]; return m[3] === 'greater' ? v >= n : v <= n; }; }
   // T326 (Bronze Bombshell): "a player other than this creature's owner controls it": it is held under another player's control (Game#takeControl)
