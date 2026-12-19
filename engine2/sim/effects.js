@@ -16024,6 +16024,13 @@ function lifeOp(g, e, ctx) {
       { const ra = e.n && e.n.rda; if (ctx.x == null && ((ra && ra.x && ra.from === 'words') || /\bpay X life, where X is\b/i.test(ctx.abilityText || ''))) ctx.x = n; }
       return true;
     }
+    case 'lose_all': {
+      // T326 (Lich): "you lose life equal to your life total": all of it; a total of 0 or less loses nothing (107.1b)
+      const k = g.you.life;
+      if (!(k > 0)) { g.note('    loses no life'); return false; }
+      g.loseLife(k); g.note(`    loses ${k} life`); ctx.amount = k;
+      return true;
+    }
     case 'any_amount': {
       // "You may pay any amount of life. If you do, draw that many cards." (Necrodominance): the pilot names it (the person, at a live table)
       // (T326 rd.entering, Phyrexian Processor: the amount stays with the permanent; pilot.chooseLifeToPay names it)

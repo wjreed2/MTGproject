@@ -370,6 +370,8 @@ function one(rec, def) {
   if (/^hideaway \d+\b/.test(t) && effs.some(e => e.op === 'exile')) return { form: 'hideaway', simple: true, cls: { kind: 'read_elsewhere' } };
   // T326 (Phyrexian Processor): "As ~ enters, pay any amount of life." (read/lose_life.js any_amount entering), run as it enters
   if (/^as ~ enters, pay any amount of life\.?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life') return { form: 'enters_pay_life', simple: true, cls: { kind: 'read_elsewhere' } };
+  // T326 (Lich): "As ~ enters, you lose life equal to your life total." (read/lose_life.js lose_all), run as it enters
+  if (/^as ~ enters, you lose life equal to your life total\.?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life') return { form: 'enters_lose_all', simple: true, cls: { kind: 'read_elsewhere' } };
   if (effs.length > 0 && (/etb|enter/.test(ev) || effs.some(e => e.op === 'put_counter' || (e.op === 'branch' && (e.sub || []).some(x => x && x.op === 'put_counter')))) && effs.every(e => (e.op === 'put_counter' && /^enters_(?:with|on)$/.test(RPC.read(e, a, null, 'replacement').form)) || e.op === 'tap'
     // P53 (raid, revolt, morbid): "enters with … counters on it if <condition>" filed as a branch around the enters-with; the branch part reads the condition
     || (e.op === 'branch' && e.condition && RB.isRead(e.condition) && (e.sub || []).length && e.sub.every(x => x && x.op === 'put_counter' && RPC.read(x, a, null, 'replacement').form === 'enters_with'))

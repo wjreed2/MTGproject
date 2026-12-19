@@ -21779,5 +21779,41 @@ row('a person hides 3 at 40 life (op and op2, AI, hide 11): I lose 3, then I alo
   check('me 18, op 29, op2 29', g.you.life === 18 && H.G('op').you.life === 29 && H.G('op2').you.life === 29, [H.life(), H.log(/items|fewest/i, 5)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Lich: as it enters you lose your whole life total and stay in; life gained is cards drawn; damage is that many nontoken permanents sacrificed or the game; Lich to the graveyard loses the game');
+row('Lich cast at 40: I go to 0 and am still in; gaining 3 life draws 3 cards instead, life stays 0', () => {
+  const H = mk({ me: ['Lich'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Lich', { pool: ['B', 'B', 'B', 'B'] }); H.settle();
+  check('Lich on the battlefield, me at 0, not out', H.bf('me').includes('Lich') && g.you.life === 0 && !g.over, [g.you.life, g.over, H.log(/Lich|life/i, 6)]);
+  check('the others at 40', H.G('op').you.life === 40 && H.G('op2').you.life === 40);
+  const h0 = g.you.hand.length; g.gainLife(3); H.settle();
+  check('drew 3, life still 0', g.you.hand.length === h0 + 3 && g.you.life === 0, [g.you.hand.length - h0, g.you.life, H.log(/draw|gain/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Lich at 0 with four lands: Lightning Bolt (3) at me: I go to -3 and sacrifice three nontoken permanents, still in', () => {
+  const H = mk({ me: ['Lich', 'Swamp', 'Island', 'Forest', 'Plains'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Lich', { pool: ['B', 'B', 'B', 'B'] }); H.settle();
+  for (const n of ['Swamp', 'Island', 'Forest', 'Plains']) H.put('me:' + n);
+  H.cast('op:Lightning Bolt', { aim: 'player:me' }); H.settle();
+  const left = g.bf.filter(o => !o.token).length;
+  check('two nontoken permanents left of five (three sacrificed), me still in at -3', left === 2 && g.you.life === -3 && !g.over, [H.bf('me'), g.you.life, g.over, H.log(/sacrific|Lich|damage/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Lich alone at 0: Lightning Bolt at me: one nontoken permanent (Lich itself) sacrificed, then two more can\'t be: I lose the game', () => {
+  const H = mk({ me: ['Lich'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Lich', { pool: ['B', 'B', 'B', 'B'] }); H.settle();
+  H.cast('op:Lightning Bolt', { aim: 'player:me' }); H.settle();
+  check('I am out of the game', !!g.over, [g.over, H.bf('me'), H.log(/sacrific|lose|Lich/i, 8)]);
+  check('op and op2 still in', !H.G('op').over && !H.G('op2').over);
+});
+row('Lich destroyed by Naturalize: it goes to my graveyard and I lose the game (at 0 life or not)', () => {
+  const H = mk({ me: ['Lich', 'Naturalize'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Lich', { pool: ['B', 'B', 'B', 'B'] }); H.settle();
+  H.cast('me:Naturalize', { aim: 'me:Lich', pool: ['G', 'C'] }); H.settle();
+  check('Lich in my graveyard, I am out', H.z('me', 'graveyard').includes('Lich') && !!g.over, [g.over, H.z('me', 'graveyard'), H.log(/Lich|lose/i, 8)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

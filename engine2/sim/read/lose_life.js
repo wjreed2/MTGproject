@@ -33,6 +33,9 @@ function read(e, a, def, where) {
     // T326 (Phyrexian Processor): "As this artifact enters, pay any amount of life.": its controller names it as it enters (614.12),
     // effects.js any_amount keeps it on the permanent (obj.enterLifePaid, read/amount.js enterLifePaid); read/replacement.js runs it
     if (/^as (?:this (?:artifact|creature|permanent)|~) enters, pay any amount of life\.?$/.test(lc(at).trim())) { rd.form = 'any_amount'; rd.entering = true; return rd; }
+    // T326 (Lich): "As this enchantment enters, you lose life equal to your life total.": run as it enters (read/replacement.js
+    // enters_lose_all); effects.js lose_all takes the whole total (nothing when it is 0 or less: 107.1b)
+    if (/^as (?:this (?:enchantment|artifact|creature|permanent)|~) enters, you lose life equal to your life total\.?$/.test(lc(at).trim())) { rd.form = 'lose_all'; rd.entering = true; return rd; }
     // T60: "As this land enters, you may pay N life. If you don't, it enters tapped" (the pay-life MDFC lands): Game#_entersTapped
     // asks and pays it (read/restriction.js entersTappedForm 'pay_life'); read/replacement.js files the record as enters_tapped
     { const pm = /^as (?:this land|~) enters, you may pay (\d+) life\. if you don'?t, it enters tapped\.?$/.exec(lc(at).trim());
