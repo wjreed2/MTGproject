@@ -17334,6 +17334,19 @@ function runList0(g, list, ctx) {
         g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you pay this cost one or more times`, { effects: e.sub, carry: Object.assign(carryOf(ctx), { amount: k, reflexRun: true }), evt: ctx.evt });
         ctx.prevDid = true; any = true; continue;
       } }
+    // T326 (Hawkeye, Master Marksman): the modal's own head "you may pay {1} up to three times. When you do, choose up to that many —"
+    // (read/modal.js paysOwn): paid as it resolves (at most the cap), then the reflexive step (603.12) with the modes, up to the times paid
+    { const pm = e.op === 'modal' && e.modes && !ctx.announcing && !ctx.reflexRun && /\byou may pay ((?:\{[^}]+\})+) up to (two|three|four|five) times\. when you do, choose up to that many/i.exec(String(e.text || ''));
+      const prd = pm && RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def);
+      if (prd && prd.paysOwn) {
+        const cap = { two: 2, three: 3, four: 4, five: 5 }[pm[2].toLowerCase()];
+        let max = 0; while (max < cap && g.planPay(parseCost(pm[1].repeat(max + 1)))) max++;
+        const k = max && g.pilot.choosePayTimes ? Math.max(0, Math.min(max, g.pilot.choosePayTimes(g, ctx.src, pm[1], max) | 0)) : 0;
+        if (!k) { ctx.prevDid = false; continue; }
+        { const c = parseCost(pm[1].repeat(k)), pl = g.planPay(c); g.pay(g.livePlan ? g.livePlan(c, pl) : pl); g.note(`    pays ${pm[1]} × ${k}`); }
+        g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do`, { effects: [e], carry: Object.assign(carryOf(ctx), { amount: k, reflexRun: true }), evt: ctx.evt });
+        ctx.prevDid = true; any = true; continue;
+      } }
     if (e.op !== 'branch' && e.condition && PAID_TIMES.test(String(e.condition.text || '').trim()) && !ctx.announcing && list.indexOf(e) >= 0) {
       const pm = /\byou may pay ((?:\{[^}]+\})+) any number of times\b/i.exec(String(ctx.abilityText || '') + ' ' + String(e.text || ''));
       if (!pm) { skip(g, ctx, 'condition: ' + e.condition.text); ctx.prevDid = false; break; }

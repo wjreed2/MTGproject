@@ -22426,5 +22426,23 @@ row('Without the Aura: Nelly Borca suspects my Gray Ogre', () => {
   H.turn('op', { attack: [['op:Nelly Borca, Impulsive Accuser', 'me']] });
   check('Gray Ogre suspected', !!og.suspected, H.log(/suspect|Nelly/i, 8));
 });
+// (Hawkeye, Master Marksman: "Whenever Hawkeye becomes tapped, you may pay {1} up to three times. When you do, choose up to that
+// many —" (read/modal.js paysOwn; effects.js: the modal's own payment, then the reflexive step with up to that many modes))
+console.log("Hawkeye, Master Marksman: tapped by attacking, pays {1} up to three times, then that many modes");
+for (const k of [2, 0]) row(`Hawkeye attacks, ${k ? 'pays {1} twice: Explosive and Boomerang' : 'pays nothing: no modes'}`, () => {
+  const H = mk({ me: ['Hawkeye, Master Marksman', 'Hill Giant', 'Gray Ogre'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hk = H.put('me:Hawkeye, Master Marksman'); hk.sick = false; lands(H, 'me', 3);
+  H.put('op:Grizzly Bears'); H.settle();
+  let asked = null; g.pilot.choosePayTimes = (gg, src, cost, max) => { asked = max; return k; };
+  let offered = null; g.pilot.chooseModes = (gg, e, ctx) => { offered = ctx.amount; return [1, 2].slice(0, ctx.amount | 0); };
+  const hand = g.you.hand.length, life = o.you.life, l2 = H.G('op2').you.life;
+  H.turn('me', { attack: [['me:Hawkeye, Master Marksman', 'op']] }, { op: { blocks: {} } });
+  check('offered three payments (the cap, three lands)', asked === 3, [asked, H.log(/Hawkeye|pays/i, 6)]);
+  check(k ? 'paid {1} twice' : 'nothing paid', H.log(/pays \{1\} × 2/).length === (k ? 1 : 0), H.log(/pays/, 3));
+  check(k ? 'up to two modes offered' : 'no modes', k ? offered === 2 : offered === null, offered);
+  check(k ? 'Explosive: 2 damage to them beside the 2 combat damage' : 'only the 2 combat damage', life - o.you.life === (k ? 4 : 2) && H.G('op2').you.life === l2, [life, o.you.life, H.G('op2').you.life]);
+  check(k ? 'Boomerang: discarded then drew' : 'no loot', H.log(/discards/i, 9).length === (k ? 1 : 0), H.log(/discard|draw/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
