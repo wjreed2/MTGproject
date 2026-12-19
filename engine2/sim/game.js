@@ -6941,7 +6941,7 @@ class Game {
     if (cost.life - 2 * (cost.phy || []).length >= this.you.life && cost.life) return null;
     if (cost.life - 2 * (cost.phy || []).length > 0 && this.table && this.table.costBanWhy(this, 'life')) return null;   // P54b: Karn's Sylex
     if (cost.life - 2 * (cost.phy || []).length > 0 && this.lifeFrozen()) return null;        // 119.8     // Phyrexian pips: phyChoice below
-    let orMana = null;
+    let orMana = null, waterN = 0;
     for (const grp of addlGroups(d)) {
       // "Sacrifice a creature or discard a card" (Bone Shards): a choice of one, castable when either can be paid.
       if (grp.length > 1) {
@@ -6963,6 +6963,7 @@ class Game {
       // T326 (read/cost.js 'blight'): blight a creature you control, or pay the mana instead (the AI pays when it has no creature
       // that survives the counters, or none at all)
       if (ard.pay === 'exile_bf') { if (!this.exileBfCands(ard, obj).length) return null; continue; }   // T326 (read/cost.js 'exile_bf')
+      if (ard.pay === 'waterbend') { if (mode !== 'free') { cost.generic += ard.n; waterN += ard.n; } continue; }   // T326 (Benevolent River Spirit): helpers below, before the plan
       if (ard.pay === 'blight') {
         const cr = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o) && (o.home || this) === this);
         const safe = cr.some(o => this.chars(o).toughness > ard.n && o !== obj);
@@ -7234,6 +7235,13 @@ class Game {
     }
     this.lifePips(cost);   // T105 (K'rrik)
     if (cost.phy && cost.phy.length) { const c2 = this.phyChoice(cost, obj, c => this.planPay(c, obj)); if (!c2) return null; Object.assign(cost, c2); }
+    // T326 (Benevolent River Spirit): a waterbend additional cost: idle artifacts and creatures tapped for {1} each of it, the fewest that make the plan
+    let waterTap = null;
+    if (waterN && !this.planPay(cost, obj)) {
+      const help = this.waterHelpers(obj).filter(o => !convoke.includes(o)), tp = [], g0 = cost.generic;
+      for (const o of help) { if (tp.length >= waterN || cost.generic <= 0) break; tp.push(o); cost.generic--; if (this.planPay(cost, obj)) break; }
+      if (this.planPay(cost, obj)) waterTap = tp; else cost.generic = g0;
+    }
     let plan = this.planPay(cost, obj);
     // Twobrid ({2/W}): each symbol its colour or {2} (107.4e); the colour while it pays, else {2} for as many as it takes.
     for (let k = 1; !plan && cost.two && k <= cost.two.length; k++) { const c2 = twoWay(cost, k), p2 = this.planPay(c2, obj); if (p2) { Object.assign(cost, c2); plan = p2; } }
@@ -7275,7 +7283,7 @@ class Game {
       const plan2 = this.planPay(cost2, obj);
       if (plan2) lifeOr = { ac: orMana.ac, cost: cost2, plan: plan2 };
     }
-    return { defiler, cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, kickedWith, kickParts, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, conspire, bargain, bargainPick, harmonizeTap, harmonizeCut };
+    return { waterN, waterTap, defiler, cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, kickedWith, kickParts, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, conspire, bargain, bargainPick, harmonizeTap, harmonizeCut };
   }
   /** T32: the Defilers that offer `obj` a pip cut for life (read/cost.js defilerOf): { src, colour, life } per one this player controls,
    *  for a permanent spell of its colour. */
@@ -7872,6 +7880,8 @@ class Game {
       for (const o of picks) this.move(o, 'exile');
     } else obj.delved = null;
     if (info.convoke && info.convoke.length) { for (const o of info.convoke) o.tapped = true; this.dirty(); this.tappedNow(info.convoke); }
+    if (info.waterTap && info.waterTap.length) { for (const o of info.waterTap) o.tapped = true; this.dirty(); this.tappedNow(info.waterTap); }   // T326 (Benevolent River Spirit)
+    if (info.waterN) { this.note(`    ${obj.def.name}: waterbends {${info.waterN}} as its additional cost${info.waterTap && info.waterTap.length ? ' (tapping ' + info.waterTap.map(o => o.def.name).join(', ') + ')' : ''}`); this.bend('water'); }
     // "each creature that convoked this spell" (Lethal Scheme): convoke's creatures, not improvise's artifacts (702.126a)
     { const cv = (info.convoke || []).filter(o => !(info.improvised || []).includes(o)); obj.convokedWith = cv.length ? cv : null; }
     this.castNames.add(d.name);

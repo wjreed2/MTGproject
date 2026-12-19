@@ -22267,5 +22267,40 @@ row('Ink-Treader: my own Bolt at it also triggers (any player): the copies are m
   H.cast('me:Lightning Bolt', { aim: 'me:Ink-Treader Nephilim' });
   check('Gray Ogre, Hill Giant, Wind Drake died', !H.ref('me:Gray Ogre').o && !H.ref('op:Hill Giant').o && !H.ref('op2:Wind Drake').o, [H.bf('me'), H.bf('op'), H.bf('op2'), H.log(/Ink|copy|Bolt/i, 10)]);
 });
+
+console.log('Benevolent River Spirit: as an additional cost to cast it, waterbend {5} (artifacts and creatures tapped to help, {1} each)');
+const brsTable = () => {
+  const H = mk({ me: ['Benevolent River Spirit', 'Darksteel Relic', 'Ornithopter', 'Bottle Gnomes'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  return H;
+};
+row('Benevolent River Spirit: {U}{U} plus 5 mana: cast with mana alone, nothing tapped; enters, scry 2', () => {
+  const H = brsTable();
+  const r = H.cast('me:Benevolent River Spirit', { pool: ['U', 'U', 'C', 'C', 'C', 'C', 'C'] });
+  check('cast', !!r && !!H.ref('me:Benevolent River Spirit').o, [H.bf('me'), H.skips()]);
+  check('it waterbent (a bend this turn)', H.G('me').bends && H.G('me').bends.has('water'), H.log(/waterbend/i, 4));
+  check('4/5 with flying', H.pt('me:Benevolent River Spirit') === '4/5' && H.kws('me:Benevolent River Spirit').includes('flying'), [H.pt('me:Benevolent River Spirit'), H.kws('me:Benevolent River Spirit')]);
+  check('scry 2 on entering', H.log(/scry|scries/i, 8).length > 0, H.log(/Spirit|scry/i, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Benevolent River Spirit: {U}{U} plus 2 mana and three idle helpers: the three are tapped for the rest', () => {
+  const H = brsTable();
+  for (const c of ['Darksteel Relic', 'Ornithopter', 'Bottle Gnomes']) { const o = H.put('me:' + c); if (o && H.G('me').isCreature(o)) o.sick = true; }
+  const r = H.cast('me:Benevolent River Spirit', { pool: ['U', 'U', 'C', 'C'] });
+  check('cast', !!r && !!H.ref('me:Benevolent River Spirit').o, [H.bf('me'), H.log(/waterbend|Spirit/i, 4)]);
+  check('Relic, Ornithopter and Bottle Gnomes tapped', ['Darksteel Relic', 'Ornithopter', 'Bottle Gnomes'].every(c => H.ref('me:' + c).o.tapped), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Benevolent River Spirit: {U}{U} plus 1 mana and three helpers (6 of 7): cannot be cast', () => {
+  const H = brsTable();
+  for (const c of ['Darksteel Relic', 'Ornithopter', 'Bottle Gnomes']) { const o = H.put('me:' + c); if (o && H.G('me').isCreature(o)) o.sick = true; }
+  const r = H.cast('me:Benevolent River Spirit', { pool: ['U', 'U', 'C'] });
+  check('not cast', r === null && !H.ref('me:Benevolent River Spirit').o, [r, H.bf('me')]);
+  check('nothing tapped', ['Darksteel Relic', 'Ornithopter', 'Bottle Gnomes'].every(c => !H.ref('me:' + c).o.tapped), H.bf('me'));
+});
+row('Benevolent River Spirit: just {U}{U} plus 4 (6 of 7), no helpers: cannot be cast', () => {
+  const H = brsTable();
+  const r = H.cast('me:Benevolent River Spirit', { pool: ['U', 'U', 'C', 'C', 'C', 'C'] });
+  check('not cast', r === null, r);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

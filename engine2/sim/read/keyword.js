@@ -831,6 +831,8 @@ SPECIAL.waterbend = (def, lines) => {
     // T326 (Ruinous Waterbending): "As an additional cost to cast this spell, you may waterbend {N}." (read/cost.js opt_kw waterbend:
     // Game#cast pays it with Game#payWaterbend as the spell is cast, 601.2h)
     if (/^as an additional cost to cast this spell, you may waterbend \{\d+\}\.?$/i.test(l) && (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'opt_kw' && r.act === 'waterbend'; })) { forms.push('opt_cost'); continue; }
+    // T326 (Benevolent River Spirit): "As an additional cost to cast this spell, waterbend {N}." (read/cost.js 'waterbend', Game#castable)
+    if (/^as an additional cost to cast this spell, waterbend \{\d+\}\.?$/i.test(l) && (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'waterbend'; })) { forms.push('cost'); continue; }
     return { unread: l };
   }
   return { param: null, restriction: null, cost: null, n: 1, forms };
