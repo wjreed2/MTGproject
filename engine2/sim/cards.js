@@ -1798,6 +1798,16 @@ function finishDef(def) {
       const ge = km && a.kind === 'activated' && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'grant_ability' ? a.effects[0] : null;
       const pz = ge && (ge.sub || []).length === 1 && ge.sub[0] && ge.sub[0].op === 'play_from_zone' ? ge.sub[0] : null;
       if (pz) a.effects = [Object.assign({}, pz, { text: 'until end of turn, each ' + km[1].toLowerCase() + ' card in your graveyard gains "you may play this card from your graveyard."', zone_from: 'graveyard', duration: 'eot' })]; }
+    // e2 (Idol of False Gods): "As long as this artifact has eight or more +1/+1 counters on it, it's a 0/0 creature in addition to its
+    // other types and it has annihilator 2." filed as a branch around unread steps: the shape the data gives Gideon Blackblade's "During
+    // your turn, Gideon Blackblade is a 4/4 … creature": a type change, a set P/T and the keyword, each while the branch's condition holds
+    { const im = /^as long as this (artifact|enchantment|permanent|land) has (\w+) or more (\+1\/\+1|[a-z]+) counters on it, it'?s an? (\d+)\/(\d+) creature in addition to its other types and it has (annihilator|toxic|afflict|rampage|bushido) (\d+)\.?$/i.exec(String(a.text || '').trim());
+      const br = im && a.kind === 'static' && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'branch' && a.effects[0].condition ? a.effects[0] : null;
+      if (br) { const cond = br.condition, self = { who: 'you', object: { or_self: true } };
+        a.layer = { layer: 4 }; a.applies_to = { or_self: true };
+        a.effects = [{ op: 'change_type', becomes: { types: ['creature'], in_addition: true }, duration: 'while_condition', condition: cond },
+          { op: 'set_pt', pump: { p: +im[4], t: +im[5] }, duration: 'while_condition', condition: cond },
+          { op: 'grant_keyword', keyword: im[6].toLowerCase(), keyword_param: im[7], duration: 'while_condition', condition: cond, target: self }]; } }
     // e2 (Quicksilver Elemental): "{U}: This creature gains all activated abilities of target creature until end of turn." filed with
     // the source as its object: the targeted creature is the one whose abilities it gains (read/grant_ability.js copy_acts)
     for (const e of a.kind === 'activated' ? a.effects || [] : []) if (e && e.op === 'grant_ability' && /^(?:this creature|~) gains all activated abilities of target creature until end of turn\.?$/i.test(String(e.text || '').trim()) && e.target && e.target.object && e.target.object.or_self)

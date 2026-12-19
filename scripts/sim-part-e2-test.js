@@ -6588,6 +6588,19 @@ row('Cass: Gray Ogre dies with Holy Strength and Bonesplitter: both onto Hill Gi
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Idol of False Gods: with eight or more +1/+1 counters it's a 0/0 creature in addition to its other types with annihilator 2");
+row('Idol of False Gods: 7 counters an artifact; 8 an 8/8 creature; it attacks: annihilator 2', () => {
+  const H = mk({ me: ['Idol of False Gods'], op: ['Hill Giant', 'Gray Ogre', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.G('op'); const id = H.put('me:Idol of False Gods'); H.put('op:Hill Giant'); H.put('op:Gray Ogre'); H.put('op:Llanowar Elves');
+  id.counters = { '+1/+1': 7 }; g.dirty(); const c7 = g.isCreature(id);
+  id.counters = { '+1/+1': 8 }; g.dirty();
+  check('seven counters: no creature; eight: an 8/8 artifact creature with annihilator', !c7 && g.isCreature(id) && g.chars(id).power === 8 && g.chars(id).toughness === 8 && g.hasKw(id, 'annihilator') && id.def.types.has('artifact'), [c7, g.isCreature(id), g.chars(id)]);
+  id.sick = false; const n0 = a.bf.length;
+  H.turn('me', { attack: [['me:Idol of False Gods', 'op']] });
+  check('annihilator 2: op sacrificed two permanents', H.log(/Idol of False Gods triggers \(annihilator\)/, 20).length === 1 && a.bf.length === n0 - 2, [n0, a.bf.length, H.log(/annihilator|sacrifice/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
