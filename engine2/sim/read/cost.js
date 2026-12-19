@@ -762,6 +762,9 @@ function readReduction(e, a, def) {
   // T326 batch 13 (Saheeli, Filigree Master −4): "You get an emblem with "Artifact spells you cast cost {1} less to cast."": the
   // emblem's static (Game#addEmblem statics), read as one
   if ((a.kind === 'activated' || a.kind === 'loyalty') && text && /you get an emblem with "/i.test(at) && lc(at).includes(lc(trim(text)).replace(/\.$/, ''))) { const r = readReduction(e, { kind: 'static', text, effects: [e] }, def); if (r && !r.unread) return r; }
+  // e2 (Heirloom Epic): "For each mana in this ability's activation cost, you may tap an untapped creature you control rather than pay
+  // that mana.": read/activated.js rd.convokeAct (Game#planActivation taps creatures for the generic part)
+  if (a.kind === 'activated' && /^for each mana in this ability'?s activation cost, you may tap an untapped creature you control rather than pay that mana\.?$/i.test(text.trim())) return { scope: 'ability', by: 'activated' };
   if (a.kind === 'activated' || a.kind === 'mana') return /this ability costs/i.test(both) || !text ? { scope: 'ability', by: 'activated' } : { unread: 'reduction in an activated ability: ' + (text || at).slice(0, 160) };
   if (a.kind !== 'static') return { unread: 'reduction made by a ' + (a.kind || 'one-shot') + ' ability: ' + (text || at).slice(0, 160) };
   // Omniscience: spells from your hand for nothing (Game#spellCost); Darksteel Monolith's {0} once each turn (Game#monolithPick);

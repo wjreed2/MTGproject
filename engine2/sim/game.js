@@ -9296,6 +9296,15 @@ class Game {
         if (plan) tapOther = [].concat(tapOther || [], help.slice(0, k));
       }
     }
+    // e2 (Heirloom Epic, read/activated.js rd.convokeAct): untapped creatures tapped, each for {1} of the cost (the AI: when its mana does not cover it)
+    if (!plan && rd.convokeAct && cost.generic > 0) {
+      const used = new Set(tapOther || []), help = this.bf.filter(o => o !== obj && this.isCreature(o) && !o.tapped && !o.phasedOut && !used.has(o)).sort((p, q) => (q.sick ? 1 : 0) - (p.sick ? 1 : 0) || this.chars(p).power - this.chars(q).power);
+      for (let k = 1; k <= Math.min(help.length, cost.generic) && !plan; k++) {
+        const less = cloneCost(cost); less.generic -= k;
+        plan = this._planLinked(less, srcs, aOn);
+        if (plan) tapOther = [].concat(tapOther || [], help.slice(0, k));
+      }
+    }
     if (!plan) return null;
     return { plan, x, sac, cost, tapOther, tapCands, extra, rc, selfSac: !!sac && sac.length === 1 && sac[0] === obj && rd.sacSelf };
   }

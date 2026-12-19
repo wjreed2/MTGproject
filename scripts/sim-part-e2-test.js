@@ -6043,6 +6043,16 @@ row('Furygale Flocking: two Elementals at each opponent, attacking that one', ()
   check('Furygale Flocking: each opponent took 6 (two 3/3 flyers with haste)', go.you.life === l0[0] - 6 && g2.you.life === l0[1] - 6, [l0, go.you.life, g2.you.life, H.log(/attack|Elemental/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 25: Heirloom Epic ({4}, {T}: draw; each mana of the cost may be paid by tapping an untapped creature you control)
+row('Heirloom Epic: four creatures tapped pay its {4}', () => { const H = mk({ me: ['Heirloom Epic', 'Hill Giant', 'Gray Ogre', 'Craw Wurm', 'Mobilizer Mech'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const he = H.put('me:Heirloom Epic'); const cs = ['Hill Giant', 'Gray Ogre', 'Craw Wurm'].map(n => H.put('me:' + n)); H.t.active = g;
+  const h0 = g.you.hand.length;
+  const r0 = H.activate('me:Heirloom Epic', 0);
+  check('Heirloom Epic: three creatures do not pay {4}', r0 === null, r0);
+  const r = H.activate('me:Heirloom Epic', 0, { pool: ['C'] });
+  check('Heirloom Epic: {C} and three creatures tapped pay it; a card drawn', r === true && cs.every(o => o.tapped) && he.tapped && g.you.hand.length === h0 + 1, [r, cs.map(o => o.tapped), he.tapped, g.you.hand.length - h0, H.log(/Heirloom|tap|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
