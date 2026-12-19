@@ -285,6 +285,12 @@ function classify(e, rd, w, at, def, a) {
   // T326 (Rashmi, Eternities Crafter): "… reveal the top card of your library. You may cast it without paying its mana cost if it's a
   // spell with lesser mana value." the same, gated by the branch it sits in (read/branch.js 'top_lesser_mv')
   if (from === 'library' && /^you may cast it without paying its mana cost$/.test(w) && /(?:^|[.,] )reveal the top card of your library\. you may cast it without paying its mana cost if it'?s a spell with lesser mana value\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'top'; rd.max = 1; rd.free = true; rd.types = null; return; }
+  // T326 (Commander Spock): "Reveal the top card of your library. You may cast that card without paying its mana cost if that
+  // spell's mana value is equal to or less than <amount>.": the top card, free, its mana value within the amount as it resolves
+  // (effects.js castNow 'top' mvCap 'amt'); the data's condition restates the cap
+  { const SC = from === 'library' && /^you may cast (?:that card|it) without paying its mana cost$/.test(w) && /(?:^|[.,] )(?:reveal|look at) the top card of your library\. you may cast (?:that card|it) without paying its mana cost if that spell'?s mana value is (?:equal to or less than|less than or equal to) ([^.]+)\./; const sc = SC ? SC.exec(at) || (a && a.kind === 'triggered' && /\bor attacks\b/.test(at) ? SC.exec(lc(def && def.text)) : null) : null;   // (the attack half of "enters or attacks" keeps the head only)
+    const am = sc && mvAmt(sc, def);
+    if (am && (!e.condition || lc(e.condition.text).trim().replace(/\.$/, '') === "if that spell's mana value is " + /mana value is ((?:equal to or less than|less than or equal to) [^.]+)\./.exec(sc[0])[1])) { rd.form = 'cast_now'; rd.pool = 'top'; rd.max = 1; rd.free = true; rd.types = null; rd.mvCap = 'amt'; rd.mvAmt = am; if (e.condition) rd.condRead = true; return; } }
   // T214: "Whenever you scry or surveil, look at the top card of your library. You may cast that card without paying its mana cost.
   // Do this only once each turn." (Planetarium of Wan Shi Tong): the top card, free, cast at most once a turn per source (rd.onceTurn)
   if (from === 'library' && /^you may cast (?:that card|it) without paying its mana cost\. do this only once each turn$/.test(w) && /\blook at the top card of your library\. you may cast that card without paying its mana cost\. do this only once each turn\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'top'; rd.max = 1; rd.free = true; rd.types = null; rd.onceTurn = true; return; }
@@ -524,6 +530,9 @@ function classify(e, rd, w, at, def, a) {
     // battlefield"): "put it" after a reveal-until is that one card too (before: every revealed permanent, lands and all)
     if (!rd.that && /^(?:you may )?put it onto the battlefield\b/.test(w) && /\buntil you reveal an? [a-z ,-]+ card\b/.test(at)) rd.that = true;
     rd.oneAmong = /\b(?:you may (?:reveal|put) )?(?:a|an|one|up to one) [a-z\-, ]*?card\b[^.]*\bfrom among them\b/.test(w);
+    // T326 (Commander Spock: "If it's a land card, you may put it onto the battlefield tapped", the data's words without the "you may"):
+    // the put is asked (effects.js rd.mayPut)
+    if (/^put it onto the battlefield(?: tapped)?$/.test(w) && (re => re.test(at) || (a && a.kind === 'triggered' && /\bor attacks\b/.test(at) && re.test(lc(def && def.text))))(new RegExp("\\bif it'?s a land card, you may " + w + '\\b'))) rd.mayPut = true;
     return;
   }
   // T214: "you may cast a legendary spell from your hand, from your graveyard, or from among cards you own in exile without paying

@@ -23195,5 +23195,56 @@ for (const ai of [true, false]) row(`chapter IV: Divination and Opt exiled from 
   check('the Saga is gone', !g.bf.some(x => x.def.name === 'The Tale of Tamiyo'));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Commander Spock: strange new worlds: reveal the top card; cast it free if its mana value is at most your differently named lands; a land may go onto the battlefield tapped; still on top: draw it');
+for (const ai of [true, false]) row(`three differently named lands, Divination on top: cast free, no extra draw, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Commander Spock', 'Divination', 'Hill Giant', 'Craw Wurm'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me');
+  for (const n of ['Forest', 'Island', 'Plains']) H.put('me:' + n);
+  for (const n of ['Craw Wurm', 'Hill Giant', 'Divination']) top(H, 'me:' + n);
+  if (!ai) H.ans.may = true;
+  const h0 = g.you.hand.length;
+  H.put('me:Commander Spock'); H.settle();
+  check('Divination cast free', H.log(/cast Divination/).length === 1 && g.you.graveyard.some(o => o.def.name === 'Divination'), H.log(/Divination|cast/, 6));
+  check('two cards drawn by Divination only', g.you.hand.length === h0 + 2 && g.you.hand.some(o => o.def.name === 'Hill Giant') && g.you.hand.some(o => o.def.name === 'Craw Wurm'), g.you.hand.map(o => o.def.name));
+  check('no mana spent', g.bf.filter(o => o.def.isLand && o.tapped).length === 0);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('two lands, both Islands (one name), Divination on top: not cast, still on top, drawn', () => {
+  const H = mk({ me: ['Commander Spock', 'Divination', 'Island', 'Island', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Island'); H.put('me:Island'); H.put('me:Forest');
+  for (const n of ['Hill Giant', 'Divination']) top(H, 'me:' + n);
+  const h0 = g.you.hand.length;
+  H.put('me:Commander Spock'); H.settle();
+  check('Divination not cast', H.log(/cast Divination/).length === 0, H.log(/Divination/, 6));
+  check('Divination drawn', g.you.hand.some(o => o.def.name === 'Divination') && g.you.hand.length === h0 + 1, g.you.hand.map(o => o.def.name));
+  check('Hill Giant now on top', g.you.library[0].def.name === 'Hill Giant');
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const yes of [true, false]) row(`a land on top: ${yes ? 'put onto the battlefield tapped, no draw' : 'declined, still on top, drawn'} (person)`, () => {
+  const H = mk({ me: ['Commander Spock', 'Swamp', 'Hill Giant'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  for (const n of ['Forest', 'Island']) H.put('me:' + n);
+  for (const n of ['Hill Giant', 'Swamp']) top(H, 'me:' + n);
+  H.ans.may = yes;
+  const h0 = g.you.hand.length;
+  H.put('me:Commander Spock'); H.settle();
+  const sw = g.bf.find(o => o.def.name === 'Swamp');
+  if (yes) check('Swamp on the battlefield tapped, nothing drawn', !!sw && sw.tapped && g.you.hand.length === h0, [!!sw, sw && sw.tapped, g.you.hand.map(o => o.def.name)]);
+  else check('Swamp drawn instead', !sw && g.you.hand.some(o => o.def.name === 'Swamp') && g.you.hand.length === h0 + 1, g.you.hand.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a land on top, AI: put onto the battlefield tapped; attack trigger does it again', () => {
+  const H = mk({ me: ['Commander Spock', 'Swamp', 'Mountain', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const n of ['Mountain', 'Hill Giant', 'Swamp']) top(H, 'me:' + n);
+  const sp = H.put('me:Commander Spock'); H.settle();
+  check('Swamp onto the battlefield tapped', g.bf.some(o => o.def.name === 'Swamp' && o.tapped));
+  sp.summoningSick = false; sp.enteredTurn = 0;
+  H.turn('me', { attack: [['me:Commander Spock', 'op']] });
+  check('Mountain put on attack', g.bf.some(o => o.def.name === 'Mountain'), H.log(/Mountain|reveal/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

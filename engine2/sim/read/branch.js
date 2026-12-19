@@ -255,6 +255,8 @@ const READ = [
   // T326 (Rashmi, Eternities Crafter): "if it's a spell with lesser mana value": the card revealed, a nonland card whose mana value is
   // less than the spell that set off the trigger's
   [/^if it'?s a spell with lesser mana value$/, () => ({ k: 'top_lesser_mv' })],
+  // T326 (Commander Spock): "If that card is still on top of your library": the card the reveal before it showed (filter.js still_top)
+  [/^if (?:that card|it) is still on top of your library$/, () => ({ k: 'still_top' })],
   // T326 (Shiko and Narset, Unified): "copy that spell if it targets a permanent or player": the cast spell's own targets
   [/^if it targets a permanent or player$/, () => ({ k: 'evt_targets' })],
   // T326 (Virtus's Maneuver): "For each player, choose friend or foe.": you a friend, each opponent a foe (the readers of the effects

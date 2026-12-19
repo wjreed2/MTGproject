@@ -15567,6 +15567,7 @@ function castNow(g, e, ctx, rd, ff) {
       // P15e: the top card of your library, looked at (Galvanoth): of those types only, free
       const o = g.you.library[0];
       if (!o || o.def.isLand || (rd.types && !rd.types.some(t => o.def.types.has(t)))) return false;
+      if (rd.mvCap) { const cap = mvCapOf(rd, ctx, g); if (cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')'); if ((o.def.mv || 0) > cap) { g.note(`    ${o.def.name}: mana value ${o.def.mv || 0} is more than ${cap}`); return false; } }   // T326 (Commander Spock)
       const src = ctx.src, ok = rd.onceTurn && src ? 'pfzOnce:' + (e.rd && e.rd.key) : null;   // T214: "Do this only once each turn" (cast at most once a turn)
       if (ok && (src.used || {})[ok] === g.turnKey) { g.note('    (already done this turn)'); return false; }
       const did = castFreeNow(g, [o], 1) > 0;
@@ -15940,6 +15941,7 @@ function putOf(g, e, ctx, rd, f) {
     }
     // "You may reveal a creature card … from among them and put it onto the battlefield" (Loot): one of them, chosen.
     if (picks.length > 1 && rd.oneAmong) picks = g.pilot.chooseCards(g, picks, 1, 'battlefield');
+    if (picks.length && rd.mayPut && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'put ' + picks.map(o => o.def.name).join(', ') + ' onto the battlefield' + (tapped ? ' tapped' : ''))) return false;   // (T326 Commander Spock)
     if (picks.length && rd.anyNum) picks = ((g.pilot.chooseUpTo || g.pilot.chooseCards).call(g.pilot, g, picks, picks.length, 'battlefield') || []).filter(o => picks.includes(o));   // T217: any number of them (Aurora Awakener)
     for (const o of picks) g.move(o, 'battlefield', Object.assign({ tapped }, rd.withCounters ? { withCounters: rd.withCounters } : {}));   // (e2 Elspeth Resplendent: "with a shield counter on it")
     ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
