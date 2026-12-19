@@ -358,6 +358,21 @@ function removeThisWay(a) {
   const effects = fix(a.effects);
   return ch ? Object.assign({}, a, { effects }) : null;
 }
+/** T326 (Hans Eriksson): "When you put a creature card onto the battlefield this way, it fights ~." filed as an enters trigger of its own:
+ *  a reflexive trigger of the ability that puts it there (603.12), "When you do" after that ability's put (read/fight.js who 'it', vs
+ *  'self'). List-level: the trigger leaves the list, its fight joins the put's branch. */
+function thisWayFight(list, face) {
+  if (!Array.isArray(list)) return list;
+  const nm = String((face && face.name) || '').toLowerCase();
+  const k = list.findIndex(a => a && a.kind === 'triggered' && /^when you put a creature card onto the battlefield this way, it fights ([^.]+)\.?$/i.test(String(a.text || '').trim()) && (x => x === '~' || x === nm || x === 'this creature')(lc(/fights ([^.]+)\.?$/i.exec(String(a.text || '').trim())[1])) && (a.effects || []).length === 1 && a.effects[0].op === 'fight');
+  if (k < 0) return list;
+  let done = false;
+  const out = list.map((a, i) => { if (i === k || done || !a || a.kind !== 'triggered') return a;
+    const effects = (a.effects || []).map(e => { if (done || !e || e.op !== 'branch' || !(e.sub || []).some(x => x && x.op === 'reanimate' && x.zone_to === 'battlefield')) return e;
+      done = true; return Object.assign({}, e, { sub: e.sub.concat([{ op: 'fight', text: 'it fights ~', condition: { text: 'When you do' } }]) }); });
+    return done ? Object.assign({}, a, { effects }) : a; });
+  return done ? out.filter((a, i) => i !== k) : list;
+}
 /** T326 (Rainbow Vale): "{T}: Add one mana of any color. An opponent gains control of this land at the beginning of the next end
  *  step." — the delay said last: filed with it first ("At the beginning of the next end step, …"), as effects.js runList delays it */
 function manaDelayTail(a) {
@@ -571,7 +586,7 @@ function buildDef(entry) {
       }
     }
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
-    def.abilities = spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(attachTriggerRefile(searchExileRefile(splitSpentRider(face.abilities || []))))))), face);   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
+    def.abilities = thisWayFight(spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(attachTriggerRefile(searchExileRefile(splitSpentRider(face.abilities || []))))))), face), { name: def.name || (face && face.name) });   // (T326: Hans Eriksson: thisWayFight)   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
     def.abilities = def.abilities.map(a => emblemWrap(a) || a).map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => topXExile(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a).map(a => lookKeepRefile(a) || a).map(a => manaDelayTail(a) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.

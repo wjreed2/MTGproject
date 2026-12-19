@@ -22013,5 +22013,32 @@ row('Rainbow Vale beside an Island: paying {U} taps the Island; the Vale stays u
   H.turn('me', { main1: () => {} });
   check('Vale still mine', H.bf('me').some(x => /^Rainbow Vale/.test(x)), [H.bf('me'), H.bf('op')]);
 });
+console.log('Hans Eriksson: attacks: reveal the top card; a creature card enters tapped and attacking, then (when you do) it fights Hans; otherwise the card goes to the hand');
+row('Hans Eriksson attacks op with Grizzly Bears on top: Bears enter tapped and attacking op, then Bears and Hans fight (each dealt the other\'s power)', () => {
+  const H = mk({ me: ['Hans Eriksson', 'Grizzly Bears', 'Opt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hans = H.put('me:Hans Eriksson'); for (const o of g.you.hand.slice()) g.move(o, 'library'); lkTop(H, 'me:Grizzly Bears'); lkTop(H, 'me:Opt');
+  const hp = g.chars(hans).power, ht = g.chars(hans).toughness;
+  H.turn('me', { attack: [['me:Hans Eriksson', 'op']] });
+  const bears = g.bf.find(o => o.def.name === 'Grizzly Bears') || g.you.graveyard.find(o => o.def.name === 'Grizzly Bears');
+  check('Bears put onto the battlefield (fought: on the battlefield or in the graveyard), not in hand', !!bears && !H.z('me', 'hand').includes('Grizzly Bears'), [H.bf('me'), H.z('me', 'graveyard'), H.log(/Hans|Bears|fight|attack/i, 10)]);
+  check('the fight is logged', H.log(/Grizzly Bears fights .*Hans Eriksson|Hans Eriksson fights .*Grizzly Bears/).length > 0, H.log(/fight/i, 4));
+  check('Hans was dealt 2 (Bears\' power) or died of it', hans.zone !== 'battlefield' ? ht <= 2 : hans.damage === 2 || ht > 2, [hans.zone, hans.damage, hp, ht]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Hans Eriksson attacks with Opt on top: Opt goes to my hand, no fight', () => {
+  const H = mk({ me: ['Hans Eriksson', 'Opt', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Hans Eriksson'); for (const o of g.you.hand.slice()) g.move(o, 'library'); lkTop(H, 'me:Opt'); lkTop(H, 'me:Grizzly Bears');
+  H.turn('me', { attack: [['me:Hans Eriksson', 'op']] });
+  check('Opt in hand, no fight', H.z('me', 'hand').includes('Opt') && H.log(/fights/).length === 0, [H.z('me', 'hand'), H.log(/Hans|Opt|fight/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Lurking Predators: an opponent casts a spell: reveal the top card; a creature card goes onto the battlefield (the reveal from the library, effects.js gyReturn fromLib)');
+row('Lurking Predators: op casts Opt with Grizzly Bears on my library top: Bears onto my battlefield', () => {
+  const H = mk({ me: ['Lurking Predators', 'Grizzly Bears'], op: ['Opt'], op2: [] }, { ai: true, cards });
+  H.put('me:Lurking Predators'); lkTop(H, 'me:Grizzly Bears');
+  H.cast('op:Opt', { pool: ['U'] }); H.settle();
+  check('Bears on my battlefield', H.bf('me').some(n => /^Grizzly Bears/.test(n)), [H.bf('me'), H.log(/Lurking|reveal|Bears/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
