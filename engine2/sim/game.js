@@ -1259,6 +1259,24 @@ class Game {
   /** (kept for callers) is a card going to this player's graveyard exiled instead? */
   gyExiled(obj) { const r = this.gyReplace(obj, obj.zone, obj.zone === 'battlefield' && this.isCreature(obj), true); return !!r && r.to === 'exile'; }
   /** A replacement run as the permanent enters ("enters with N counters", the hideaway exile): read/replacement.js. */
+  /** e2 (Indominus Rex, Alpha; read/replacement.js 'enters_discard_kw'): as it enters, discard any number of creature cards; a counter
+   *  of each listed keyword a discarded card has. The AI discards the creature cards that add a keyword not yet had, the cheapest
+   *  first, keeping the best card of its hand. Returns true when this record was it. */
+  entersDiscardKw(obj, rec, entAdd) {
+    const rr = RR.read(rec, obj.def); if (!rr || rr.form !== 'enters_discard_kw') return false;
+    const has = (o, k) => o.def.keywords && o.def.keywords.has && o.def.keywords.has(k);
+    const cands = this.you.hand.filter(o => o !== obj && o.def.types.has('creature'));
+    let picks = this.pilot.chooseEntersDiscard ? this.pilot.chooseEntersDiscard(this, obj, cands, rr.kws) : null;
+    if (!Array.isArray(picks)) {
+      picks = []; const got = new Set();
+      for (const o of cands.slice().sort((x, y) => (x.def.mv || 0) - (y.def.mv || 0))) { const add = rr.kws.filter(k => has(o, k) && !got.has(k)); if (add.length) { picks.push(o); add.forEach(k => got.add(k)); } }
+    }
+    picks = picks.filter((o, i) => cands.includes(o) && picks.indexOf(o) === i);
+    this.note(`    ${obj.def.name}: discards ${picks.length ? picks.map(o => o.def.name).join(', ') : 'nothing'} as it enters`);
+    for (const o of picks) this.discard(o);
+    for (const k of rr.kws) if (picks.some(o => has(o, k))) entAdd(k, 1);
+    return true;
+  }
   _simpleReplacement(rec) { return !!RR.read(rec, null).simple; }
 
   // ── zones ─────────────────────────────────────────────────────────────────
@@ -1900,7 +1918,7 @@ class Game {
     if (obj.def._named && !obj.chosenMode) { const pick = this.pilot.chooseNamedMode ? this.pilot.chooseNamedMode(this, obj, obj.def._named) : null; obj.chosenMode = obj.def._named.includes(pick) ? pick : obj.def._named[0]; this.note(`    ${obj.def.name}: ${obj.chosenMode[0].toUpperCase() + obj.chosenMode.slice(1)} is chosen`); }
     const d = obj.def;
     // T316: what an earlier "as ~ enters" record removed counts for a later one of the same entry ("for each counter removed this way")
-    { let rc; for (const rec of d.replacements) if (this._simpleReplacement(rec)) { const c = { src: obj, x: opts.x, entering: ent }; if (rc != null) c.removedCounters = rc; effects.run(this, rec.a.effects, c); if (c.removedCounters != null) rc = c.removedCounters; } }
+    { let rc; for (const rec of d.replacements) if (this._simpleReplacement(rec)) { if (this.entersDiscardKw(obj, rec, entAdd)) continue; const c = { src: obj, x: opts.x, entering: ent }; if (rc != null) c.removedCounters = rc; effects.run(this, rec.a.effects, c); if (c.removedCounters != null) rc = c.removedCounters; } }
     // a static the data filed for "This creature enters with X counters" (read/put_counter.js): the same replacement (614.1c)
     for (const rec of d.statics) if ((rec.a.effects || []).length && rec.a.effects.every(e => e.op === 'put_counter' && RPC.read(e, rec.a, d, 'static').form === 'enters_with')) effects.run(this, rec.a.effects, { src: obj, x: opts.x, entering: ent });
     // e2 (Urborg Lhurgoyf): "As this creature enters, mill three cards for each time it was kicked." the data files as an enters

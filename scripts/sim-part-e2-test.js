@@ -6173,6 +6173,17 @@ row("Lich's Mastery: losing 3 life exiles three of mine (graveyard first, then h
   check("Lich's Mastery: still on the battlefield", g.bf.some(o => o.def.name === "Lich's Mastery"), g.bf.map(o => o.def.name));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 27: Indominus Rex, Alpha (as it enters, discard any number of creature cards: a counter of each listed keyword they have; enters: draw a card for each counter)
+row('Indominus Rex: discards Serra Angel and Giant Spider, enters with flying, vigilance and reach counters, draws three', () => { const H = mk({ me: ['Indominus Rex, Alpha', 'Serra Angel', 'Giant Spider', 'Craw Wurm'].concat(Array(20).fill('Forest')), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.t.active = g; g.you.hand.splice(0).forEach(o => g.you.library.push(o));
+  const sa = H.put('me:Serra Angel', 'hand'), gs = H.put('me:Giant Spider', 'hand'), cw = H.put('me:Craw Wurm', 'hand');
+  const cr = H.cast('me:Indominus Rex, Alpha', { keepTurn: true, pool: ['U', 'B', 'G', 'G', 'C'] }); H.settle();
+  const ir = g.bf.find(o => o.def.name === 'Indominus Rex, Alpha'), c = (ir && ir.counters) || {};
+  check('Indominus Rex: the Angel and the Spider discarded, the Wurm kept', !!cr && sa.zone === 'graveyard' && gs.zone === 'graveyard' && cw.zone === 'hand', [!!cr, sa.zone, gs.zone, cw.zone, H.log(/Indominus|discard/i, 6)]);
+  check('Indominus Rex: flying, vigilance and reach counters; it has those keywords', c.flying === 1 && c.vigilance === 1 && c.reach === 1 && g.hasKw(ir, 'flying') && g.hasKw(ir, 'reach'), c);
+  check('Indominus Rex: drew three (one for each counter)', g.you.hand.length === 1 + 3, [g.you.hand.length, H.log(/draw/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
