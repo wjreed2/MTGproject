@@ -5562,6 +5562,22 @@ row("Hogaak, Arisen Necropolis: seven mana alone can't cast it; five graveyard c
   check('Hogaak on the battlefield; the Bolts exiled; both creatures tapped', hk.zone === 'battlefield' && bolts.every(b => b.zone === 'exile') && vn.tapped && le.tapped, [hk.zone, bolts.map(b => b.zone), vn.tapped, le.tapped, H.log(/Hogaak|delve|convoke/i, 8)]);
   check('no gaps', !H.skips().length, H.skips());
 });
+console.log("Panglacial Wurm: while you're searching your library, you may cast this card from your library");
+row("Panglacial Wurm: Rampant Growth's search casts the Wurm from my library with the seven mana left; without the mana it stays", () => {
+  const H = mk({ me: ['Rampant Growth', 'Rampant Growth', 'Panglacial Wurm', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const pw = H.put('me:Panglacial Wurm', 'library'); g.you.library.splice(g.you.library.indexOf(pw), 1); g.you.library.splice(5, 0, pw);
+  const rg1 = H.find('me:Rampant Growth') || H.put('me:Rampant Growth', 'hand'); if (rg1.zone !== 'hand') g.move(rg1, 'hand');
+  H.t.active = g; g.phase = 'main1';
+  g.you.pool.length = 0; g.you.pool.push('G', 'C');
+  let info = g.castable(rg1); if (info) g.cast(rg1, info); H.settle();
+  check('no mana left: the Wurm stays in my library', pw.zone === 'library', [!!info, pw.zone, H.log(/Rampant|Wurm|search/i, 6)]);
+  const rg2 = H.put('me:Rampant Growth', 'hand');
+  g.you.pool.length = 0; g.you.pool.push('G', 'C', 'G', 'G', 'C', 'C', 'C', 'C', 'C');
+  info = g.castable(rg2); if (info) g.cast(rg2, info); H.settle();
+  check('seven mana left: the Wurm cast while searching and on the battlefield', pw.zone === 'battlefield', [!!info, pw.zone, H.log(/Rampant|Wurm|search/i, 8)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

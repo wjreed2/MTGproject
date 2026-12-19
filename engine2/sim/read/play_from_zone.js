@@ -1187,6 +1187,9 @@ function readCore(e, a, def, nested) {
   // the emblem is read and played by grant_ability (read/grant_ability.js EMBLEMS_READ, Game#spellCost)
   // (the emblem's static is handed to this reader as the ability: its whole sentence is Omniscience's, read/cost.js 'omni')
   if (/^(?:you may cast spells from your hand )?without paying their mana costs$/.test(own) && /^you may cast spells from your hand without paying their mana costs\.?$/.test(at)) { rd.form = 'by'; rd.by = 'cost_reduction'; return rd; }
+  // e2 (Panglacial Wurm): "While you're searching your library, you may cast this card from your library.": as its owner searches
+  // their own library, this card may be cast from it (effects.js search_library searchCast)
+  if (/^while you'?re searching your library, you may cast this card from your library\.?$/.test(at) && e.zone_from === 'library') { rd.form = 'by'; rd.by = 'search_cast'; return rd; }
   // T344 (Opposition Agent): "You may play those cards for as long as they remain exiled, and you may spend mana as though it were
   // mana of any color to cast them": the cards its search rule exiled (read/gain_control.js searchAgent; effects.js grant)
   if (/^you may play those cards for as long as they remain exiled,?$/.test(own) && require('./gain_control').searchAgent(def)) { rd.form = 'by'; rd.by = 'search_agent'; rd.anyMana = true; return rd; }

@@ -6967,6 +6967,7 @@ const OPS = {
       searchers++; ctx.searched = true;
       if (lib === who) who.searchedTurn = g.table ? g.table.turnId() : g.turnKey;   // T214: "if an opponent searched their library this turn" (read/branch.js opp_searched)
       who.emit('searches_library', { controller: 'you', own: lib === who });   // P31e: 'searches their library' = their own
+      if (lib === who) searchCast(who);   // e2 (Panglacial Wurm, read/play_from_zone.js 'search_cast')
       // T326: the spell's own "when you search your library this way, …" (read/trigger_searches_library.js thisWay): a reflexive
       // trigger (603.12), its targets chosen when it is put on the stack; once for this resolution
       if (who === g && lib === who && ctx.src && !ctx.searchedThisWay && !ctx.announcing) for (const rec of ctx.src.def.triggers || []) {
@@ -11901,6 +11902,23 @@ function perCounterSubs(g, e, ctx) {
     memo.push(c);
   }
   return memo.slice(0, n);
+}
+/**
+ * e2 (read/play_from_zone.js 'search_cast', Panglacial Wurm): "While you're searching your library, you may cast this card from your
+ * library": as a player searches their own library, each such card in it they can pay for, cast then (timing ignored: the ruling),
+ * on the stack before the search goes on (it is no longer among the cards searched).
+ */
+function searchCast(h) {
+  const RPZ = require('./read/play_from_zone');
+  for (const o of h.you.library.slice()) {
+    const st = (o.def.statics || []).find(rec => ((rec.a && rec.a.effects) || []).some(x => x && x.op === 'play_from_zone' && (RPZ.read(x, rec.a, o.def) || {}).by === 'search_cast'));
+    if (!st) continue;
+    const info = h.castable(o);
+    if (!info) continue;
+    if (h.pilot.chooseMay && !h.pilot.chooseMay(h, { src: o }, 'cast ' + o.def.name + ' from your library while searching')) continue;
+    h.note(`    ${h.name} casts ${o.def.name} from their library while searching`);
+    h.cast(o, info);
+  }
 }
 function perOppSubs(g, e, ctx) {
   const memo = e._perOpp || Object.defineProperty(e, '_perOpp', { value: new Map(), enumerable: false })._perOpp;
