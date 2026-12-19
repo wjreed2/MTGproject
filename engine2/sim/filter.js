@@ -749,7 +749,8 @@ function d20Roll(g, ctx, d20Text) {
   const k = per ? Math.max(1, new Set(((g.combat && g.combat.attackers) || []).filter(o => o.zone === 'battlefield' && o.defending && o.defending.game).map(o => o.defending.game)).size) : 1;
   const rolls = []; for (let i = 0; i < k; i++) rolls.push(1 + Math.floor(g.rng() * 20));
   ctx.d20 = Math.max(...rolls); g.note('    rolled ' + (k > 1 ? rolls.join(', ') + ': kept ' + ctx.d20 : ctx.d20));
-  if (g.emit) for (const r of rolls) g.emit('die_roll', { amount: r, sides: 20, controller: 'you', batch: { rolls: [r], sum: r, sides: 20 } });
+  if (g.emit) { const tk = g.table ? g.table.turnId() : g.turnKey; if (!g.diceTurn || g.diceTurn.key !== tk) g.diceTurn = { key: tk, n: 0 };   // (T326: evt.nth, Resolute Veggiesaur)
+    for (const r of rolls) g.emit('die_roll', { amount: r, sides: 20, controller: 'you', batch: { rolls: [r], sum: r, sides: 20 }, nth: ++g.diceTurn.n }); }
   // T326 (Diviner's Portent): "Roll a d20 and add the number of cards in your hand." with no roll effect of its own: the
   // result is the roll changed (706.2), the amount counted as it resolves (read/branch.js d20Mod leaves any other unread)
   const mo = RB.d20Mod(d20Text);

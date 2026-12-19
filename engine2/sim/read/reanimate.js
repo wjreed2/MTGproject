@@ -250,6 +250,7 @@ const MODS = [
     const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5 }; rd.landAura = { type: m[1], n: NUM[m[2]] || +m[2], rad: NUM[m[3]] || +m[3] }; }],
   [/^in any order\b/, rd => { if (rd.to === 'library') rd.anyOrder = true; else rd.orderUnread = true; }],   // e2 (Stillness in Motion): "on top of your library in any order": the owner orders them (the AI: as chosen)
   [/^attached to enchanted creature\b/, rd => { rd.attachHost = true; }],   // Mantle of the Ancients: the Aura's own creature
+  [/^attached to you\b/, rd => { rd.attachYou = true; }],   // T326 (Lynde, Cheerful Tormentor): a Curse back on the battlefield, enchanting this ability's controller (effects.js auraPick player)
   [/^(?:they'?re|it'?s) (?:an? )?(artifact|enchantment)s? in addition to (?:their|its) other types\b/, (rd, m) => { rd.addType = m[1]; }],
   [/^attached to (it|that creature|that token|this creature|a creature you control|target creature you control|target creature)\b/, (rd, m) => { rd.attached = true; rd.attachedTo = m[1]; }],
   [/^attached to creatures you control\b/, rd => { rd.attached = true; rd.attachedTo = 'a creature you control'; }],   // T326 (Storm Herald): each Aura on one its controller chooses   // (T29: which one; 'that creature' after a creature returned before it: Unfinished Business, effects.js putBack0)

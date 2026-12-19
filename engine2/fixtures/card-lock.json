@@ -304,12 +304,7 @@
      "the deck check never saw this work: Whenever a nontoken creature you control enters, flip a coin until you lose a flip."
     ],
     "Mogg Assassin": [
-     "the deck check never saw this work: If you lose the flip, destroy the creature your opponent chose.",
-     "the deck check never saw this work: If you win the flip, destroy the creature you chose.",
-     "the deck check never saw this work: {T}: You choose target creature an opponent controls, and that opponent chooses target creature.",
-     "the engine can't yet do: If you lose the flip, destroy the creature your opponent chose.",
-     "the engine can't yet do: If you win the flip, destroy the creature you chose.",
-     "the engine can't yet do: {T}: You choose target creature an opponent controls, and that opponent chooses target creature."
+     "the deck check never saw this work: {T}: You choose target creature an opponent controls, and that opponent chooses target creature."
     ],
     "Molten Birth": [
      "the deck check never saw this work: If you win the flip, return Molten Birth to its owner's hand."
@@ -696,8 +691,7 @@
      "the deck check never saw this work: If this spell was cast from exile, it deals 5 damage to each opponent and each creature they control instead."
     ],
     "Dream Devourer": [
-     "the deck check never saw this work: Whenever you foretell a card, this creature gets +2/+0 until end of turn.",
-     "the engine can't yet do: Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}. Whenever you foretell a card, this creature gets +2/+0 until end of turn."
+     "the deck check never saw this work: Whenever you foretell a card, this creature gets +2/+0 until end of turn."
     ],
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
@@ -1772,11 +1766,6 @@
     ],
     "Revivify": [
      "the deck check never saw this work: 15+ | Return those cards from your graveyard to the battlefield."
-    ],
-    "Rod of Absorption": [
-     "the deck check never saw this work: {X}, {T}, Sacrifice this artifact: You may cast any number of spells from among cards exiled with this artifact with total mana value X or less without paying their mana costs.",
-     "the engine can't yet do: Whenever a player casts an instant or sorcery spell, exile it instead of putting it into a graveyard as it resolves.",
-     "the engine can't yet do: {X}, {T}, Sacrifice this artifact: You may cast any number of spells from among cards exiled with this artifact with total mana value X or less without paying their mana costs."
     ],
     "Vanish into Memory": [
      "the deck check never saw this work: If you do, discard cards equal to that creature's toughness.",

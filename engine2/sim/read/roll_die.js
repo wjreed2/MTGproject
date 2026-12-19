@@ -116,12 +116,19 @@ function fromModal(def) {
 }
 const ROW = /^\s*(?:\d+\s*[—–-]\s*\d+|\d+ or \d+|\d+ or (?:less|more|greater)|\d+\+?)\s*\|\s*/;
 
+const DIE_REVEAL = /^whenever you roll a die, you may reveal the top card of your library\. do this only once each turn\.?$/i;
+const DIE_REVEAL_PLAY = /^whenever you reveal a card with mana value less than the result this way, you may exile it\. if you do, you may play it this turn\.?$/i;
+function byRoll(a) { for (const e of (a && a.effects) || []) if (e && ['reveal', 'exile', 'play_from_zone'].includes(e.op)) { Object.defineProperty(e, 'rdBy', { value: 'roll_die', enumerable: false, writable: true, configurable: true }); Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'roll_die' }, enumerable: false, writable: true, configurable: true }); } }
 function parse(def) {
   if (!def) return def;
   const { listOf } = require('./clauses');
   def.diceAdvantage = false; def.planarAdvantage = false; def.diceReroll = false; def.diceAdjust = false;
   for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
+    // T326 (Priority Boarding): "Whenever you roll a die, you may reveal the top card of your library. Do this only once each turn." and
+    // "Whenever you reveal a card with mana value less than the result this way, you may exile it. If you do, you may play it this turn."
+    // filed as two statics: the roll's own once-a-turn reveal (def.dieRevealPlay; effects.js rollDiceN)
+    if (k === 'statics' && DIE_REVEAL.test(String(a.text || '').trim()) && (def.statics || []).some(r => r && r.a && DIE_REVEAL_PLAY.test(String(r.a.text || '').trim()))) { def.dieRevealPlay = true; byRoll(a); for (const r of def.statics) if (r && r.a && DIE_REVEAL_PLAY.test(String(r.a.text || '').trim())) byRoll(r.a); }
     for (const e of listOf(a.effects, [])) if (e.op === 'roll_die') { const rd = read(e, a, def); if (rd && rd.form === 'advantage') def.diceAdvantage = true; if (rd && rd.form === 'planar_advantage') def.planarAdvantage = true; if (rd && rd.form === 'reroll') def.diceReroll = true; if (rd && rd.form === 'adjust') def.diceAdjust = true; if (rd && rd.form === 'adjust_life') def.diceLifeAdjust = true; }
   }
   return def;
