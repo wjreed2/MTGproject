@@ -3146,6 +3146,13 @@ class Game {
         if (rec.a.trigger.event !== 'state_trigger' && !(TCTR.EVENTS.has(rec.a.trigger.event) && !rec.keyword && TCTR.read(rec, src.def).form === 'state') && !(rec.a.trigger.event === 'token_created' && !rec.keyword && P31F.token_created.read(rec, src.def).form === 'state')) continue;   // T73: Endrek Sahr   // T8: Dark Depths, Darksteel Reactor
         const st = ST.read(rec, src.def);
         if (!st) continue;
+        if (st.each) {   // T326 (Bomb Squad): one trigger per object in that state, none again while one for it waits or is on the stack
+          for (const o of st.each(this)) {
+            if (this.queue.some(q => q.src === src && q.rec === rec && q.evt && q.evt.obj === o) || (this.table && this.table.stack.some(it => it.q && it.q.src === src && it.q.rec === rec && it.q.evt && it.q.evt.obj === o))) continue;
+            const oh = o.home || this; this.queue.push({ src, rec, evt: { obj: o, controller: oh === this ? 'you' : 'opp', opp: oh === this ? undefined : this.livingOpps().find(p => p.game === oh), event: 'state_trigger' } });
+          }
+          continue;
+        }
         if (this.queue.some(q => q.src === src && q.rec === rec) || (this.table && this.table.stack.some(it => it.q && it.q.src === src && it.q.rec === rec))) continue;
         if (st(this, src)) this.queue.push({ src, rec, evt: { obj: src, controller: 'you', event: 'state_trigger' } });
       }

@@ -53,6 +53,7 @@ function clausesOf(at) {
       .replace(/^(?:when(?:ever)?\b[^,]*, )?until (?:end of turn|your next turn), whenever [^,]*, (?=(?:you may )?destroy\b)/, '')
       .replace(/^(?:when|whenever|at the beginning of|at end of)\b[^,]*, (?:if [^,]*, )?(?=(?:you may |then )?(?:destroy|each|target|choose)\b)/, '')
       .trim();
+    s = s.replace(/^whenever [^,]*, remove all [a-z+\/-]+ counters from it and (?=destroy it\.?$)/, '');   // T326 (Bomb Squad): the remove is its own effect
     if (sents[i + 1] && RIDER_ONLY.test(sents[i + 1])) s += ' ' + sents[i + 1];
     out.push(s);
   }

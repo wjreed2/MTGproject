@@ -22547,5 +22547,30 @@ row('Scheming Fence (person) chooses nothing: no lock, no ability', () => {
   check('op may still activate Pestilence', !T.cantActivateWhy(o, pest, pest.def.activated[0].a), T.cantActivateWhy(o, pest, pest.def.activated[0].a));
   check('Fence has no granted ability', g.grantedAbilities(f).filter(r => r.from).length === 0, null);
 });
+// (Bomb Squad: "Whenever a creature has four or more fuse counters on it, remove all fuse counters from it and destroy it. That
+// creature deals 4 damage to its controller." (state-triggers.js 'a creature has N or more X counters on it', st.each: one state
+// trigger per creature, Game#stateTriggers evt.obj; read/destroy.js "destroy it"))
+console.log("Bomb Squad: a creature reaching four fuse counters is destroyed and deals 4 to its controller");
+row("Bomb Squad: op's Hill Giant at four fuse counters: destroyed, op takes 4; three counters: nothing", () => {
+  const H = mk({ me: ['Bomb Squad'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Bomb Squad'); const hg = H.put('op:Hill Giant'), go = H.put('op:Gray Ogre'); H.settle();
+  g.putCounters(go, { fuse: 3 }, g); H.settle();
+  check('Gray Ogre with three fuse counters stays', go.zone === 'battlefield' && go.counters.fuse === 3, [go.zone, go.counters]);
+  const l0 = o.you.life;
+  g.putCounters(hg, { fuse: 4 }, g); H.settle();
+  check('Hill Giant destroyed', hg.zone === 'graveyard', [hg.zone, H.log(/Bomb|Giant|destroy|fuse/i, 8)]);
+  check('op took 4 from Hill Giant', o.you.life === l0 - 4, [l0, o.you.life]);
+  check('one trigger only', H.log(/Bomb Squad triggers/, 9).length === 1, H.log(/Bomb Squad/, 9));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Bomb Squad: my upkeep adds a fuse counter to each creature with one; the fourth sets it off on my own creature', () => {
+  const H = mk({ me: ['Bomb Squad', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Bomb Squad'); const hg = H.put('me:Hill Giant'); H.settle();
+  g.putCounters(hg, { fuse: 3 }, g); H.settle();
+  const l0 = g.you.life;
+  H.turn('me', {});
+  check('upkeep: fourth fuse counter, Hill Giant destroyed, I take 4', hg.zone === 'graveyard' && g.you.life === l0 - 4, [hg.zone, l0, g.you.life, H.log(/Bomb|Giant|fuse/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
