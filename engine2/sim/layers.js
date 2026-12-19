@@ -62,7 +62,9 @@ function fits(h, ent, src, o, baseOf) {
 /** A permanent's own definition, without what continuous effects make of it: what a copy copies (707.2) and what its name is. */
 const own = o => (o && o.shape ? o.shape.def0 : o && o.def);
 /** The permanents at the table whose static abilities change what others are. */
-function sources(h) { const out = []; for (const sg of h.table ? h.table.games : [h]) for (const src of sg.bf) if (src.def.rdShape || selfLand(src)) out.push(src); return out; }
+function sources(h) { const out = []; for (const sg of h.table ? h.table.games : [h]) { for (const src of sg.bf) if (src.def.rdShape || selfLand(src)) out.push(src);
+  for (const em of sg.emblems || []) if (em.obj && em.obj.def.rdShape && em.until && sg.emblemLive && sg.emblemLive(em)) out.push(em.obj); }   // T326 (Titania's Song: its static kept until end of turn, Game#move)
+  return out; }
 // P48b: "This land is the chosen type" (Multiversal Passage): the land loses its rules text by its own type change (305.7),
 // and that effect, applied in the type layer, is not ended by that loss (613.6): it keeps the setting effect itself.
 function selfLand(src) { const d0 = own(src); if (d0 === src.def || !d0 || !d0.rdShape) return null; const l = d0.rdShape.filter(ent => ent.rd.scope.k === 'self' && ent.rd.sp.landSet); return l.length ? l : null; }
@@ -73,7 +75,7 @@ function candidates(h, srcs) {
   const cands = [];
   for (const src of srcs || sources(h)) {
     const list = src.def.rdShape || selfLand(src), sg = src.home || h;
-    if (!list || src.zone !== 'battlefield' || src.phasedOut || src.faceDown) continue;
+    if (!list || (src.zone !== 'battlefield' && !(src.emblem && src.zone === 'command')) || src.phasedOut || src.faceDown) continue;
     for (const ent of list) {
       if (sg.active && !sg.active(src, ent.rec)) continue;
       cands.push({ ts: src.ts || 0, sp: ent.rd.sp, src, ent, sg });

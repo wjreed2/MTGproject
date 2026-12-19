@@ -354,7 +354,7 @@ class Game {
     // An emblem with a triggered ability (114.1, 114.4; P24): a trigger source in the command zone (its record says emblem)
     for (const em of this.emblems || []) if (em.obj && em.obj.def.triggers.length && this.emblemLive(em)) c.trig.push(em.obj);
     // An emblem with a static ability (114.1, 114.4): a source in the command zone for the rest of the game.
-    for (const em of this.emblems || []) if (em.obj) c.statics.push(em.obj);
+    for (const em of this.emblems || []) if (em.obj && (!em.until || this.emblemLive(em))) c.statics.push(em.obj);   // (T326: an until-end-of-turn one only that long: Titania's Song)
     return c;
   }
   continuous() {
@@ -1369,6 +1369,12 @@ class Game {
     // flying dies" (603.10): good while the card stays where it went (Game#hadKw).
     obj.moves = (obj.moves || 0) + 1;
     if (obj.zone === 'graveyard' && to !== 'graveyard' && obj.def.rdCda && obj.def.isCreature) { const lk = this.chars(obj); obj.lastPower = lk.power; obj.lastToughness = lk.toughness; }   // T326 (Dodgy Jalopy's scavenge): a */* card's power as it last was in the graveyard (604.3: its characteristic-defining ability works there; 608.2h)
+    // T326 (Titania's Song, read/change_type.js lingerStatics): "If this enchantment leaves the battlefield, this effect continues until end
+    // of turn.": its own static records, held by an emblem of its controller's until the turn ends
+    if (obj.zone === 'battlefield' && to !== 'battlefield' && !obj.neutered && !obj.blank && !obj.phasedOut) { const ls = require('./read/change_type').lingerStatics(obj.def);
+      if (ls.length) { const em = { text: ls.map(r => r.a.text).join(' '), from: obj.def.name, until: 'eot' }; this.addEmblem(em, [].concat(...ls.map(r => r.a.effects || [])));
+        if (em.obj) { em.obj.def.statics = ls.map((r, i) => ({ a: r.a, idx: 'emblem:linger:' + i }));
+          const sh = (obj.def.rdShape || []).filter(x => ls.includes(x.rec)); if (sh.length) Object.defineProperty(em.obj.def, 'rdShape', { value: sh, enumerable: false, writable: true, configurable: true }); } this.note(`    ${obj.def.name}'s effect continues until end of turn`); } }
     if (obj.zone === 'battlefield' && to !== 'battlefield') { const bs = this.batchSnap(), bk = bs && bs.kw.get(obj), bl = bk && bs.lk.get(obj), lk = bl || this.chars(obj); obj.lastKw = new Set(bk || lk.keywords); obj.lastPower = lk.power; obj.lastToughness = lk.toughness; obj.lastKwMove = obj.moves; obj.lastAfterlife = bl ? bl.after : obj.lastKw.has('afterlife') ? this.kwParams(obj, 'afterlife') : null; obj.lki = bl ? Object.assign({}, bl.lki, { moves: obj.moves }) : TLV.snapshot(this, obj, F); }   // T276: in a batch, all of it as the batch began   // P27: what it was as it left (603.10a)
     // Leaving at the same time as others (a state-based check, a sweeper): they see each other leave (603.10a).
     { const T = this.table || this; if (obj.zone === 'battlefield' && to !== 'battlefield' && T.lookBack) T.lookBack.push({ obj, g: this }); }

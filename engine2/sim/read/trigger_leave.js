@@ -121,6 +121,9 @@ function readSubject(subj, rd) {
 const LEAVE_VERB = /\b(?:dies|die|leaves?|put into|returned to|sacrifices?|when you do|is put|are put)\b/;
 const VERB = /^(.+?) (dies|die|leaves the battlefield|leave the battlefield|(?:is|are) put into (a|your|an opponent'?s|its owner'?s|their owner'?s|their owners'?|a player'?s)? ?graveyards?(?: from (the battlefield|anywhere other than the battlefield|anywhere|your library|a library|your hand|play))?)(.*)$/;
 function readHead1(text, def, ev) {
+  // T326 (Titania's Song): "If this enchantment leaves the battlefield, this effect continues until end of turn." is no trigger: the
+  // static's own duration (Game#move adds the until-end-of-turn copy as it leaves; read/change_type.js lingerStatics)
+  if (/^if this (?:enchantment|artifact|creature|permanent|land) leaves the battlefield, this effect continues until end of turn\.?$/.test(lc(String(text || '')).trim()) && require('./change_type').lingerStatics(def).length) return { delayed: 'linger', adj: {} };
   let t = String(text || '').replace(/\s*\([^)]*\)?/g, '').trim();
   { const ls = t.split('\n'); t = ls.find(x => /\bwhen(?:ever)?\b/i.test(x)) || ls[0]; }
   let l = lc(t).replace(/\band\/or\b/g, 'or').trim();

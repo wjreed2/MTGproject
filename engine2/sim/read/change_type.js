@@ -373,6 +373,12 @@ function walk(effs, fn) { for (const e of effs || []) { if (!e) continue; fn(e);
 const put = (e, rd) => { Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; };
 
 /** Read every change_type / set_pt effect of one ability. Each sentence is read once; its other effects are 'part'. */
+/** T326 (Titania's Song): the card's change_type statics that a "this effect continues until end of turn" line keeps after it leaves. */
+const LINGER_RE = /^if this (?:enchantment|artifact|creature|permanent|land) leaves the battlefield, this effect continues until end of turn\.?$/;
+function lingerStatics(def) {
+  if (!def || !(def.triggers || []).some(r => r && r.a && LINGER_RE.test(lc(r.a.text || '').trim()))) return [];
+  return (def.statics || []).filter(r => r && r.a && (r.a.effects || []).some(x => x && x.op === 'change_type'));
+}
 function readAbility(a, def) {
   if (!a) return;
   // T326 (Tezzeret the Schemer): 'You get an emblem with "At the beginning of combat on your turn, target artifact you control becomes
@@ -388,6 +394,9 @@ function readAbility(a, def) {
     if (e.rd && e.rd.form && e.rd._t === (a.text || '').length) continue;
     const own = lc(e.text || '').replace(/[.]+$/, '').trim();
     if (e.op === 'set_pt' && require('./set_pt').early(e, a, def)) continue;
+    // T326 (Titania's Song): "If this enchantment leaves the battlefield, this effect continues until end of turn.": the static before it
+    // stays until the turn ends (Game#move: an until-end-of-turn emblem holding the card's own static records)
+    if (e.op === 'change_type' && /^if this (?:enchantment|artifact|creature|permanent|land) leaves the battlefield, this effect continues until end of turn\.?$/.test(lc(a.text || '').trim()) && def && lingerStatics(def).length) { put(e, { form: 'by', by: 'linger', _t: (a.text || '').length }); continue; }
     // T326 (Airtight Alibi): "If it's suspected, it's no longer suspected." (effects.js change_type 'unsuspect')
     if (e.op === 'change_type' && /^(?:if it'?s suspected, )?it'?s no longer suspected$/.test(own)) { put(e, { form: 'unsuspect', condRead: true, _t: (a.text || '').length }); continue; }
     // T326 (Sparkshaper Visionary): "choose any number of target planeswalkers you control. Until end of turn, they become 3/3 …": the
@@ -722,4 +731,4 @@ function manaColourOf(a) {
   const adds = (a.effects || []).filter(x => x && x.op === 'add_mana');
   return adds.length === 1 && /\badd one mana of any colou?r\. this (?:creature|artifact|permanent) becomes that colou?r until end of turn\b/i.test(String(a.text || ''));
 }
-module.exports = { manaColourOf, enteringBecomes, lostAddition, loseShape, parse, read, of, readClause, sentences, describe, subKind, BASIC, LAND_SUBS, ART_SUBS, ENCH_SUBS, KWS };
+module.exports = { lingerStatics, manaColourOf, enteringBecomes, lostAddition, loseShape, parse, read, of, readClause, sentences, describe, subKind, BASIC, LAND_SUBS, ART_SUBS, ENCH_SUBS, KWS };

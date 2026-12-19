@@ -22786,5 +22786,22 @@ row("The Master: cast with Serra Angel out: Serra Angel exiled with a takeover c
   check('The Master is a copy of Serra Angel', !!m && m.def.name === 'Serra Angel' && H.kws('me:Serra Angel').includes('flying'), [g.bf.map(x => x.def.name), H.log(/Master|Serra/, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Titania's Song: "Each noncreature artifact loses all abilities and becomes an artifact creature with power and toughness each equal
+// to its mana value. If this enchantment leaves the battlefield, this effect continues until end of turn." (read/change_type.js
+// lingerStatics; Game#move: an until-end-of-turn emblem with the static; read/trigger_leave.js: the line is no trigger))
+console.log("Titania's Song: artifacts are creatures with P/T equal to mana value; after the Song leaves, until end of turn only");
+row("Titania's Song: Mind Stone 2/2 and op's Sol Ring 1/1; the Song destroyed: still creatures this turn; next turn not", () => {
+  const H = mk({ me: ["Titania's Song", 'Mind Stone'], op: ['Sol Ring'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const ms = H.put('me:Mind Stone'); const sr = H.put('op:Sol Ring'); const ts = H.put("me:Titania's Song"); H.settle();
+  check('Mind Stone is a 2/2 creature', g.isCreature(ms) && H.pt('me:Mind Stone') === '2/2', [g.isCreature(ms), H.pt('me:Mind Stone')]);
+  check("op's Sol Ring is a 1/1 creature", o.isCreature(sr) && H.pt('op:Sol Ring') === '1/1', [o.isCreature(sr), H.pt('op:Sol Ring')]);
+  g.move(ts, 'graveyard'); H.settle();
+  check('Song gone: Mind Stone still a 2/2 creature this turn', ts.zone === 'graveyard' && g.isCreature(ms) && H.pt('me:Mind Stone') === '2/2', [ts.zone, g.isCreature(ms), H.pt('me:Mind Stone')]);
+  check('Sol Ring too', o.isCreature(sr), [o.isCreature(sr)]);
+  H.turn('op', {});
+  check('next turn: Mind Stone is no creature', !g.isCreature(ms), [g.isCreature(ms), H.pt('me:Mind Stone')]);
+  check('nor Sol Ring', !o.isCreature(sr), [o.isCreature(sr)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
