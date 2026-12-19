@@ -193,7 +193,8 @@ function family(s) {
   let m;
   if (/^(?:equal to )?its base power$/.test(s)) return { what: 'basePow' };   // e2 (Curie): the source's base power (its copiable values, 208.4: a copy's own)
   if (/^(?:the number of cards|for each card) looked at while scrying this way$/.test(s)) return { what: 'scryN' };
-  if (/^for each 1 life they paid this way$/.test(s)) return { what: 'paidEach' };   // e2 (Plague of Vermin: filter.js, ctx.paidEach of the player making it)   // T93: a scry trigger's own event (Elvish Mariner; effects.js emits scry_or_surveil with n)
+  if (/^for each 1 life they paid this way$/.test(s)) return { what: 'paidEach' };
+  if (/^(?:that|the unattached) equipment'?s mana value$/.test(s)) return { what: 'unattachedEqMv' };   // e2 (Captain America: the Equipment its cost unattached, ctx.unattachedEq)   // e2 (Plague of Vermin: filter.js, ctx.paidEach of the player making it)   // T93: a scry trigger's own event (Elvish Mariner; effects.js emits scry_or_surveil with n)
   if (ENERGY.test(s)) return { what: 'fixed', value: s.length / 3, energy: true };
   if ((m = /^(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty)$/.exec(s))) return { what: 'fixed', value: num(m[1]) };
   if (s === 'x') return { what: 'x', from: 'paid' };
@@ -1033,7 +1034,8 @@ const OWN = [
   r => r.what === 'votes',
   r => r.what === 'evtPips',
   r => r.what === 'scryN',
-  r => r.what === 'paidEach',   // e2 (Elminster: "costs {X} less, where X is the number of cards looked at while scrying this way"; filter.js quantity)
+  r => r.what === 'paidEach',
+  r => r.what === 'unattachedEqMv',   // e2 (Elminster: "costs {X} less, where X is the number of cards looked at while scrying this way"; filter.js quantity)
   r => r.what === 'lostLifeStart',
   r => r.what === 'enterLifePaid',
   r => r.what === 'stat' && r.of === 'target' && r.stat === 'mv',   // T326 (Fateful Handoff: filter.js quantity, the chosen target's mana value)

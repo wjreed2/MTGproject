@@ -1242,6 +1242,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'madeByYes') { if (!ctx || !ctx.madeBy) return null; let k = 0; for (const v of ctx.madeBy.values()) if (v) k++; return k; }   // e2 (Wernog)
   if (r.what === 'discSumMv') { const L = (ctx && ctx.discarded && ctx.discarded.length ? ctx.discarded : src && src.discardedFor) || []; return L.reduce((k, o) => k + ((o && o.def && o.def.mv) || 0), 0); }   // T326 (Nahiri's Wrath)
   if (r.what === 'gyLeftMaxMv') { const ev = ctx && ctx.evt, L = ev && ev.gyBatch && ev.gyList ? ev.gyList : ev && ev.obj ? [ev.obj] : []; return L.reduce((k, o) => Math.max(k, ((o.frontDef || o.def) && (o.frontDef || o.def).mv) || 0), 0); }   // e2 (Amzu: the batch that left the graveyard, Game#move)
+  if (r.what === 'unattachedEqMv') { const q = ctx && ctx.unattachedEq; return q ? (q.def.mv || 0) : null; }   // e2 (Captain America)
   if (r.what === 'paidEach') return ctx && ctx.paidEach ? ctx.paidEach.get(g) || 0 : 0;   // e2 (Plague of Vermin): the life this player paid in the step before
   if (r.what === 'discMaxMv') { const L = ctx && ctx.discarded; return L ? L.reduce((k, o) => Math.max(k, (o.def && o.def.mv) || 0), 0) : 0; }   // T212 (Ill-Timed Explosion)
   if (r.what === 'count' && r.count === 'notAttacked') {   // T212 (Kratos): that player's creatures with no attack this turn

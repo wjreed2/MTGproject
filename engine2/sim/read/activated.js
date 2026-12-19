@@ -94,6 +94,9 @@ function costPart(p, selfName) {
   // (P24) a granted ability's cost naming the permanent that gives it (read/grant_ability.js abilityOf words it so)
   if (/^sacrifice the granting permanent$/.test(String(p).trim())) return { k: 'sac_granter' };
   if (/^unattach the granting permanent$/.test(String(p).trim())) return { k: 'unattach_granter' };
+  // e2 (Captain America, First Avenger): "Unattach an Equipment from <this creature>": one Equipment attached to it (Game#activatable;
+  // the effect's "that Equipment" is it: ctx.unattachedEq)
+  { const um = /^unattach an equipment from (.+)$/i.exec(String(p).trim()); if (um) { const w = um[1].toLowerCase(), nm = String(selfName || '').toLowerCase(); if (w === '~' || w === 'this creature' || w === 'this permanent' || (nm && (w === nm || w === nm.split(',')[0].trim()))) return { k: 'unattach_eq' }; } }
   if (/^exile the granting permanent$/.test(String(p).trim())) return { k: 'exile_granter' };
   if (/^tap the granting permanent$/.test(String(p).trim())) return { k: 'tap_granter' };   // T326 (Fishing Pole: "Tap Fishing Pole")   // T42: The Dominion Bracelet
   const s = p.toLowerCase().replace(/[.]+$/, '').trim();

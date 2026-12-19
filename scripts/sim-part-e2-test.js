@@ -5998,6 +5998,17 @@ row('ED-E: two attackers give a quest counter; sacrificed with two counters it d
   check('ED-E: sacrificed with two quest counters, three cards drawn', r === true && g2.you.hand.length === h0 + 3 && e2.zone === 'graveyard', [r, g2.you.hand.length - h0, e2.zone, H2.log(/draw|ED-E/i, 6)]);
   check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
 });
+// e2 batch 25: Captain America, First Avenger ({3}, unattach an Equipment from him: damage equal to its mana value, divided)
+row('Captain America: throws the Warhammer (mana value 3) at the Hill Giant', () => { const H = mk({ me: ['Captain America, First Avenger', 'Loxodon Warhammer'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const c = H.put('me:Captain America, First Avenger'), w = H.put('me:Loxodon Warhammer'); w.attachedTo = c; w.eqHost = c; c.sick = false;
+  const hg = H.put('op:Hill Giant'); H.t.active = g;
+  const r = H.activate('me:Captain America, First Avenger', 0, { pool: ['C', 'C', 'C'], aim: 'op:Hill Giant' }); H.settle();
+  check('Captain America: activated, the Warhammer unattached', r === true && w.attachedTo == null && w.zone === 'battlefield', [r, w.attachedTo && w.attachedTo.def.name, H.log(/Captain|Warhammer|damage/i, 6)]);
+  check('Captain America: 3 damage to the Hill Giant (dead)', hg.zone === 'graveyard', [hg.zone, hg.damage, H.log(/damage/i, 4)]);
+  const r2 = H.activate('me:Captain America, First Avenger', 0, { pool: ['C', 'C', 'C'] });
+  check('Captain America: no Equipment on him, no throw', r2 === null, r2);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
