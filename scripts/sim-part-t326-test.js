@@ -22751,5 +22751,161 @@ row("Super-Adaptoid: with Serra Angel the only other creature: flying and vigila
   check('the attack trigger resolved', H.log(/Serra Angel has nothing Super-Adaptoid lacks/).length === 1, H.log(/Super-Adaptoid/, 8));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Gollum, Riddle Master: "As Gollum enters, choose odd or even. Whenever an opponent casts a spell with mana value of the chosen
+// quality, choose one that hasn't been chosen — …" (read/replacement.js by choose; read/trigger_cast_spell.js adj chosenParity))
+console.log("Gollum, Riddle Master: odd chosen; an opponent's odd spells each give a mode not chosen before; an even spell gives nothing");
+row("Gollum (odd): op casts Llanowar Elves and Gray Ogre: two different modes; Grizzly Bears (even): no trigger", () => {
+  const H = mk({ me: ['Gollum, Riddle Master'], op: ['Llanowar Elves', 'Gray Ogre', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const gol = H.put('me:Gollum, Riddle Master'); H.settle();
+  check('a quality chosen as it entered', gol.chosenParity === 'odd' || gol.chosenParity === 'even', [gol.chosenParity]);
+  gol.chosenParity = 'odd';
+  const st = () => [(gol.counters || {})['+1/+1'] || 0, g.you.life, g.you.hand.length];
+  const s0 = st();
+  H.put('op:Grizzly Bears', 'hand'); H.cast('op:Grizzly Bears', { pool: ['G', 'C'], keepTurn: true }); H.settle();
+  check('even: no trigger', JSON.stringify(st()) === JSON.stringify(s0), [s0, st()]);
+  H.put('op:Llanowar Elves', 'hand'); H.cast('op:Llanowar Elves', { pool: ['G'], keepTurn: true }); H.settle();
+  const s1 = st();
+  H.put('op:Gray Ogre', 'hand'); H.cast('op:Gray Ogre', { pool: ['R', 'C', 'C'], keepTurn: true }); H.settle();
+  const s2 = st();
+  const diff = (a, b) => [a[0] !== b[0], a[1] !== b[1], a[2] !== b[2]].map(Number);
+  const d1 = diff(s0, s1), d2 = diff(s1, s2);
+  check('first odd spell: one mode happened', d1.reduce((x, y) => x + y) === 1, [s0, s1, H.log(/Gollum/, 8)]);
+  check('second odd spell: a different mode', d2.reduce((x, y) => x + y) === 1 && d2.findIndex(Boolean) !== d1.findIndex(Boolean), [s1, s2, H.log(/Gollum/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (The Master, Formed Anew: "Body Thief — When you cast this spell, you may exile a creature you control and put a takeover counter on
+// it. You may have The Master enter as a copy of a creature card in exile with a takeover counter on it." (read/copy_permanent.js exCtr;
+// Game#_entered: the cards in exile with that counter))
+console.log("The Master, Formed Anew: exiles Serra Angel with a takeover counter as it is cast, then enters as a copy of it");
+row("The Master: cast with Serra Angel out: Serra Angel exiled with a takeover counter; The Master enters as a 4/4 flying Serra Angel", () => {
+  const H = mk({ me: ['The Master, Formed Anew', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sa = H.put('me:Serra Angel'); H.put('me:The Master, Formed Anew', 'hand'); H.settle();
+  H.cast('me:The Master, Formed Anew', { pool: ['U', 'B'], keepTurn: true }); H.settle();
+  check('Serra Angel exiled with a takeover counter', sa.zone === 'exile' && (sa.counters || {}).takeover === 1, [sa.zone, sa.counters, H.log(/Master|Serra/, 8)]);
+  const m = g.bf.find(x => x.frontDef && x.frontDef.name === 'The Master, Formed Anew');
+  check('The Master is a copy of Serra Angel', !!m && m.def.name === 'Serra Angel' && H.kws('me:Serra Angel').includes('flying'), [g.bf.map(x => x.def.name), H.log(/Master|Serra/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Titania's Song: "Each noncreature artifact loses all abilities and becomes an artifact creature with power and toughness each equal
+// to its mana value. If this enchantment leaves the battlefield, this effect continues until end of turn." (read/change_type.js
+// lingerStatics; Game#move: an until-end-of-turn emblem with the static; read/trigger_leave.js: the line is no trigger))
+console.log("Titania's Song: artifacts are creatures with P/T equal to mana value; after the Song leaves, until end of turn only");
+row("Titania's Song: Mind Stone 2/2 and op's Sol Ring 1/1; the Song destroyed: still creatures this turn; next turn not", () => {
+  const H = mk({ me: ["Titania's Song", 'Mind Stone'], op: ['Sol Ring'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const ms = H.put('me:Mind Stone'); const sr = H.put('op:Sol Ring'); const ts = H.put("me:Titania's Song"); H.settle();
+  check('Mind Stone is a 2/2 creature', g.isCreature(ms) && H.pt('me:Mind Stone') === '2/2', [g.isCreature(ms), H.pt('me:Mind Stone')]);
+  check("op's Sol Ring is a 1/1 creature", o.isCreature(sr) && H.pt('op:Sol Ring') === '1/1', [o.isCreature(sr), H.pt('op:Sol Ring')]);
+  g.move(ts, 'graveyard'); H.settle();
+  check('Song gone: Mind Stone still a 2/2 creature this turn', ts.zone === 'graveyard' && g.isCreature(ms) && H.pt('me:Mind Stone') === '2/2', [ts.zone, g.isCreature(ms), H.pt('me:Mind Stone')]);
+  check('Sol Ring too', o.isCreature(sr), [o.isCreature(sr)]);
+  H.turn('op', {});
+  check('next turn: Mind Stone is no creature', !g.isCreature(ms), [g.isCreature(ms), H.pt('me:Mind Stone')]);
+  check('nor Sol Ring', !o.isCreature(sr), [o.isCreature(sr)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Stolen Uniform: "Choose target creature you control and target Equipment. Gain control of that Equipment until end of turn. Attach it
+// to the chosen creature. When you lose control of that Equipment this turn, if it's attached to a creature you control, unattach it."
+// (read/gain_control.js unattachOnLose; read/attach.js target 'made'; Game#takeControl))
+console.log("Stolen Uniform: take op's Bonesplitter onto my Centaur Courser this turn; it goes back unattached");
+row("Stolen Uniform: Courser 5/3 with op's Bonesplitter; next turn Bonesplitter is op's again and unattached; Courser 3/3", () => {
+  const H = mk({ me: ['Stolen Uniform', 'Centaur Courser'], op: ['Bonesplitter'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const cc = H.put('me:Centaur Courser'); const bs = H.put('op:Bonesplitter'); H.put('me:Stolen Uniform', 'hand'); H.settle();
+  let on = false, pt = null;
+  H.turn('me', { main1: () => { H.cast('me:Stolen Uniform', { pool: ['U', 'C'], keepTurn: true }); const m = g.bf.find(x => x.def.name === 'Bonesplitter'); on = !!m && m.attachedTo === cc; pt = H.pt('me:Centaur Courser'); } });
+  check('during the turn: Bonesplitter is mine, on the Courser', on, [H.log(/Uniform|Bonesplitter/, 8)]);
+  check('Courser 5/3 then', pt === '5/3', pt);
+  const back = o.bf.find(x => x.def.name === 'Bonesplitter');
+  check("Bonesplitter is op's again, unattached", !!back && !back.attachedTo && !g.bf.some(x => x.def.name === 'Bonesplitter'), [o.bf.map(x => x.def.name), back && back.attachedTo && back.attachedTo.def.name, H.log(/Bonesplitter/, 8)]);
+  check('Courser 3/3', H.pt('me:Centaur Courser') === '3/3', H.pt('me:Centaur Courser'));
+  check('unattached by the Uniform', H.log(/Bonesplitter is unattached from Centaur Courser/).length === 1, H.log(/Bonesplitter/, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Gather Specimens: "If a creature would enter the battlefield under an opponent's control this turn, it enters under your control
+// instead." (read/replacement.js enterGatherTurn; Game#cast Table#enterGather; Game#move, Game#createToken))
+console.log("Gather Specimens: op's Grizzly Bears and Raise the Alarm Soldiers enter under my control this turn; my own Centaur Courser stays mine");
+row("Gather Specimens: op casts Grizzly Bears and Raise the Alarm after it: all three creatures are mine; next turn op's enter as usual", () => {
+  const H = mk({ me: ['Gather Specimens', 'Centaur Courser'], op: ['Grizzly Bears', 'Raise the Alarm', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Gather Specimens', 'hand'); H.settle();
+  H.cast('me:Gather Specimens', { pool: ['U', 'U', 'U', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  H.put('op:Grizzly Bears', 'hand'); H.cast('op:Grizzly Bears', { pool: ['G', 'C'], keepTurn: true }); H.settle();
+  check("Grizzly Bears entered under my control", g.bf.some(x => x.def.name === 'Grizzly Bears') && !o.bf.some(x => x.def.name === 'Grizzly Bears'), [H.bf('me'), H.bf('op'), H.log(/Bears|Gather/, 8)]);
+  H.put('op:Raise the Alarm', 'hand'); H.cast('op:Raise the Alarm', { pool: ['W', 'C'], keepTurn: true }); H.settle();
+  check('both Soldier tokens are mine', g.bf.filter(x => x.isToken && /Soldier/.test(x.def.name)).length === 2 && !o.bf.some(x => x.isToken), [H.bf('me'), H.bf('op')]);
+  H.put('me:Centaur Courser', 'hand'); H.cast('me:Centaur Courser', { pool: ['G', 'C', 'C'], keepTurn: true }); H.settle();
+  check('my own Courser is mine', g.bf.some(x => x.def.name === 'Centaur Courser'), H.bf('me'));
+  H.turn('op', { main1: () => { H.put('op:Hill Giant', 'hand'); H.cast('op:Hill Giant', { pool: ['R', 'C', 'C', 'C'], keepTurn: true }); } });
+  check("next turn: op's Hill Giant is op's", o.bf.some(x => x.def.name === 'Hill Giant'), [H.bf('op'), H.bf('me')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Darigaaz Reincarnated: "If Darigaaz would die, instead exile it with three egg counters on it. At the beginning of your upkeep, if
+// this card is exiled with an egg counter on it, remove an egg counter from it. Then if this card has no egg counters on it, return it to
+// the battlefield." (read/replacement.js gy counterN; read/reanimate.js selfTickOf; Game#suspendUpkeep))
+console.log("Darigaaz Reincarnated: dies into exile with three egg counters; one comes off each of my upkeeps; back after the third");
+row("Darigaaz dies: exiled with 3 egg counters; my upkeeps take them off (op's do not); back on the battlefield after the third", () => {
+  const H = mk({ me: ['Darigaaz Reincarnated'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const dg = H.put('me:Darigaaz Reincarnated'); H.settle();
+  g.move(dg, 'graveyard'); H.settle();
+  check('exiled with three egg counters, not in the graveyard', dg.zone === 'exile' && (dg.counters || {}).egg === 3, [dg.zone, dg.counters, H.log(/Darigaaz/, 6)]);
+  H.turn('op', {});
+  check("op's upkeep: still 3", dg.counters.egg === 3, [dg.counters]);
+  H.turn('me', {});
+  check('my upkeep: 2', dg.counters.egg === 2, [dg.counters]);
+  H.turn('me', {});
+  check('1', dg.counters.egg === 1, [dg.counters]);
+  H.turn('me', {});
+  check('the third: Darigaaz is back on the battlefield', g.bf.some(x => x.def.name === 'Darigaaz Reincarnated'), [dg.zone, H.bf('me'), H.log(/Darigaaz/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Rift Elemental: "{1}{R}, Remove a time counter from a permanent you control or suspended card you own: This creature gets +2/+0 until
+// end of turn." (read/activated.js counter from.suspended; Game#counterPay; the last time counter off a suspended card casts it, 702.62a))
+console.log("Rift Elemental: pays with the last time counter of a suspended Lotus Bloom: +2/+0, and Lotus Bloom comes off suspend");
+row("Rift Elemental: Lotus Bloom suspended with 1 time counter: activate: Rift Elemental 3/1, Lotus Bloom cast onto the battlefield", () => {
+  const H = mk({ me: ['Rift Elemental', 'Lotus Bloom'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const re = H.put('me:Rift Elemental'); const lb = H.put('me:Lotus Bloom', 'exile'); lb.counters = { time: 1 }; H.settle();
+  check('Lotus Bloom is suspended', g.suspendedNow(lb), [lb.zone, lb.counters]);
+  H.activate('me:Rift Elemental', 0, { keepTurn: true, pool: ['R', 'C'] }); H.settle();
+  check('Rift Elemental 3/1', H.pt('me:Rift Elemental') === '3/1', [H.pt('me:Rift Elemental'), H.log(/Rift|Lotus/, 8)]);
+  check('Lotus Bloom came off suspend onto the battlefield', g.bf.some(x => x.def.name === 'Lotus Bloom'), [lb.zone, H.bf('me'), H.log(/Lotus/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Rift Elemental: no time counters anywhere: the ability can't be activated", () => {
+  const H = mk({ me: ['Rift Elemental'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const re = H.put('me:Rift Elemental'); H.settle();
+  const rec = re.def.activated[0];
+  check('not payable', !g.counterPay(re, require('../engine2/sim/read/activated').read(rec.a, re.def).counter), [require('../engine2/sim/read/activated').read(rec.a, re.def).counter]);
+});
+// (Thermal Flux: "Choose one — • Target nonsnow permanent becomes snow until end of turn. • Target snow permanent isn't snow until end of
+// turn. Draw a card at the beginning of the next turn's upkeep." (read/grant_keyword.js snow_shape; layers.js supers))
+console.log("Thermal Flux: my Forest is snow until end of turn; a card drawn at the next upkeep");
+row("Thermal Flux (no snow permanents: the first mode): Forest is snow this turn, not next turn; a card drawn at the next upkeep", () => {
+  const H = mk({ me: ['Thermal Flux', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const fo = H.put('me:Forest'); H.put('me:Thermal Flux', 'hand'); H.settle();
+  const snow = o => !!(o.def.supertypes && o.def.supertypes.has('snow'));
+  let was = null, h0 = 0;
+  H.turn('me', { main1: () => { H.cast('me:Thermal Flux', { pool: ['U'], keepTurn: true }); was = snow(fo); h0 = g.you.hand.length; } });
+  check('Forest was snow during the turn', was === true, [was, H.log(/Thermal|snow/i, 8)]);
+  H.turn('op', {});
+  check('not snow on the next turn', !snow(fo), [snow(fo)]);
+  check('a card drawn at that upkeep', g.you.hand.length >= h0 + 1, [h0, g.you.hand.length, H.log(null, 30)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Young Deathclaws: "Each creature card in your graveyard has scavenge. The scavenge cost is equal to its mana cost." (read/grant_ability.js
+// gy_scavenge; Game#graveyardKeywordOptions / useGraveyardKeyword 'scavenge'))
+console.log("Young Deathclaws: Hill Giant in my graveyard scavenges for {3}{R}: three +1/+1 counters on the AI's strongest creature (Young Deathclaws 4/2)");
+row("Young Deathclaws: scavenge Hill Giant (its mana cost): exiled, Young Deathclaws (stronger than Centaur Courser) gets three +1/+1 counters", () => {
+  const H = mk({ me: ['Young Deathclaws', 'Hill Giant', 'Centaur Courser', 'Mountain', 'Mountain', 'Mountain', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const yd = H.put('me:Young Deathclaws'); const cc = H.put('me:Centaur Courser'); const hg = H.put('me:Hill Giant', 'graveyard'); for (let i = 0; i < 4; i++) H.put('me:Mountain'); H.settle();
+  const opt = g.graveyardKeywordOptions().find(o => o.kind === 'scavenge' && o.obj === hg);
+  check('Hill Giant can scavenge', !!opt, g.graveyardKeywordOptions().map(o => o.kind + ':' + o.obj.def.name));
+  if (opt) { g.useGraveyardKeyword(opt); H.settle(); }
+  check('Hill Giant exiled', hg.zone === 'exile', [hg.zone]);
+  check('Young Deathclaws has three +1/+1 counters', (yd.counters || {})['+1/+1'] === 3 && !(cc.counters || {})['+1/+1'], [yd.counters, H.log(/scavenge|Courser/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Young Deathclaws gone: no scavenge for Hill Giant", () => {
+  const H = mk({ me: ['Hill Giant', 'Centaur Courser', 'Mountain', 'Mountain', 'Mountain', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Centaur Courser'); H.put('me:Hill Giant', 'graveyard'); for (let i = 0; i < 4; i++) H.put('me:Mountain'); H.settle();
+  check('no scavenge option', !g.graveyardKeywordOptions().some(o => o.kind === 'scavenge'), g.graveyardKeywordOptions().map(o => o.kind));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

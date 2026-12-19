@@ -384,6 +384,8 @@ function staticOf(a, e, def) {
   // T305: "Each <kind> creature card in your graveyard has encore {X}, where X is its mana value" / "… has encore. Its encore
   // cost is equal to its mana cost" (702.141a; Sliver Gravemother, Graywater's Fixer, Wire Surgeons): Game#graveyardKeywordOptions
   { const ge = gyEncoreOf(a, e); if (ge) return ge; }
+  // T326 (Young Deathclaws): "Each creature card in your graveyard has scavenge. The scavenge cost is equal to its mana cost." (Game#graveyardKeywordOptions)
+  if (/^each creature card in your graveyard has scavenge\. the scavenge cost is equal to its mana cost$/.test(lc(a.text).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''))) return { kind: 'gy_scavenge', words: ['creature'] };
   // T18: "You have protection from each of your opponents" (Absolute Virtue, filed as a protection grant to you; 702.16j): the
   // player's protection, read by Game#playerProtFrom (no damage from what an opponent controls, no target, no enchanting)
   { const pm = !Object.keys(f).length && e.target && e.target.who === 'you' && lc(e.keyword) === 'protection' && /^you have protection from (each of your opponents)\.?$/.exec(lc(e.text || a.text).trim());
