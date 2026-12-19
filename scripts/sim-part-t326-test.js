@@ -23383,5 +23383,29 @@ row('station: tapping Hill Giant (power 3) puts three charge counters on it; at 
   check('Hill Giant tapped, three charge counters', !!info && mg.tapped && (sh.counters || {}).charge === 3, [!!info, mg.tapped, sh.counters]);
   check('a flying artifact creature now', g.isCreature(sh) && g.hasKw(sh, 'flying'), [g.isCreature(sh), g.hasKw(sh, 'flying')]);
 });
+
+console.log('Mystical Tether: flash if you pay {2} more; when it enters, exile target artifact or creature an opponent controls until it leaves');
+row('on op’s turn: castable with {2}{W}+{2}, not with {2}{W}; on my turn {2}{W} is enough', () => {
+  const H = mk({ me: ['Mystical Tether'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), mt = H.put('me:Mystical Tether', 'hand');
+  H.t.active = H.G('op'); g.phase = 'opp';
+  for (const m of ['W', 'C', 'C', 'C', 'C']) g.you.pool.push(m);
+  check('op turn, five mana: castable', !!g.castable(mt, 'hand'));
+  g.you.pool.length = 0; for (const m of ['W', 'C', 'C']) g.you.pool.push(m);
+  check('op turn, its mana cost only: not castable', !g.castable(mt, 'hand'));
+  g.you.pool.length = 0; H.t.active = g; g.phase = 'main1';
+  for (const m of ['W', 'C', 'C']) g.you.pool.push(m);
+  check('my main phase, its mana cost: castable', !!g.castable(mt, 'hand'));
+  g.you.pool.length = 0;
+});
+for (const ai of [true, false]) row(`enters: Craw Wurm exiled; Tether leaves, it comes back, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Mystical Tether'], op: ['Craw Wurm'], op2: [] }, { ai, cards });
+  const g = H.G('me'), cw = H.put('op:Craw Wurm'); H.settle();
+  const mt = H.cast('me:Mystical Tether', { aim: 'op:Craw Wurm' }); H.settle();
+  check('Craw Wurm exiled', cw.zone === 'exile', [cw.zone]);
+  g.move(mt, 'graveyard'); H.settle();
+  check('back when the Tether leaves', H.G('op').bf.some(o => o.def.name === 'Craw Wurm'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

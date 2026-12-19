@@ -612,6 +612,11 @@ function buildDef(entry) {
     // (Rout's data also files it as an alternative cost): the same line read as Rout's (read/cost.js flash_more)
     { const FM = /^you may cast this spell as though it had flash if you pay (?:\{[^}]+\})+ more to cast it\.?$/i, fr = (def.restrictions || []).find(r => r && FM.test(String(r.text || '').trim()));
       if (fr && !def.alternative.some(a => a && FM.test(String(a.text || '').trim()))) def.alternative = def.alternative.concat([{ name: 'other', text: fr.text }]); }
+    // T326 (Mystical Tether): the same line filed as a static with a lone cost_increase: Rout's reading (read/cost.js flash_more), the
+    // static dropped (it is no cost increase of other spells)
+    { const FM = /^you may cast this spell as though it had flash if you pay (?:\{[^}]+\})+ more to cast it\.?$/i;
+      const st = def.abilities.filter(a => a && a.kind === 'static' && FM.test(String(a.text || '').trim()) && (a.effects || []).length === 1 && a.effects[0].op === 'cost_increase');
+      if (st.length) { def.abilities = def.abilities.filter(a => !st.includes(a)); if (!def.alternative.some(a => a && FM.test(String(a.text || '').trim()))) def.alternative = def.alternative.concat([{ name: 'other', text: st[0].text }]); } }
     def.loyalty = face.loyalty != null ? face.loyalty : cf && cf.loyalty != null ? cf.loyalty : (!row.faces_json && !entry.isBack ? row.loyalty : null);
     def.defense = cf && cf.defense != null ? cf.defense : null;
     def.otherFaces = ir.faces.slice(1).filter(f => f && f.types && !(f.types.card || []).every(t => lc(t) === 'card'));
