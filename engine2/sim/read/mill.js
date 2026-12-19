@@ -249,6 +249,17 @@ function parse(def) {
     const es = listOf(a.effects, []).filter(e => e.op === 'mill');
     for (const e of es) { const rd = read(e, a, def); if (rd && rd.form === 'replace') def.rdMillRep = { mult: rd.mult || null, plus: rd.plus || null }; }
     if (es.some(e => e.rd && e.rd.kicked === 'only')) for (const e of es) if (e.rd && e.rd.form === 'mill' && !e.rd.kicked) e.rd.kicked = 'not';
+    // T326 (The Tale of Tamiyo): "Mill two cards. If two cards that share a card type were milled this way, draw a card and repeat
+    // this process.": the mill repeats while the two it milled share a card type, a draw each time (effects.js millOp repeatShare);
+    // the branch is this mill's (rdBy)
+    for (const e of es) {
+      const l = Array.isArray(a.effects) ? a.effects : [], i = l.indexOf(e), nx = i >= 0 ? l[i + 1] : null;
+      if (!e.rd || e.rd.form !== 'mill' || e.rd.who !== 'you' || !/^mill two cards$/.test(e.rd.words || '') || !nx || nx.op !== 'branch') continue;
+      if (!/^if two cards that share a card type were milled this way$/i.test(String((nx.condition && nx.condition.text) || '').trim())) continue;
+      if (!/, draw a card and repeat this process\.?$/i.test(String(nx.text || '')) || (nx.sub || []).length !== 1 || nx.sub[0].op !== 'draw') continue;
+      e.rd.repeatShare = true;
+      Object.defineProperty(nx, 'rdBy', { value: 'mill', enumerable: false, configurable: true, writable: true });
+    }
   }
   // the replacement line the data keeps as words only (Bruvac the Grandiloquent, The Water Crystal: no effect of their own)
   if (!def.rdMillRep) for (const l of lc(def.text).split(/\n|(?<=\.) /)) {

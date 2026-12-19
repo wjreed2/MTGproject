@@ -454,7 +454,7 @@ function walkAbility(a, def) {
   const listOf = (l, x) => { if (!Array.isArray(l)) return null; if (l.includes(x)) return l; for (const y of l) { const r = y && (listOf(y.sub, x) || listOf(y.then, x) || listOf(y.else, x)); if (r) return r; } return null; };
   let nx2 = null;
   for (const e of es) {
-    if (!e.rd || e.rd.form !== 'by' || e.rd.by !== 'cast_copy') continue;
+    if (!e.rd || !((e.rd.form === 'by' && e.rd.by === 'cast_copy') || (e.rd.form === 'unread' && e.rd.unread === 'copy them'))) continue;   // (T326: Tamiyo's "copy them", below)
     const i = list.indexOf(e), nx = i >= 0 ? list[i + 1] : null;
     const w = lc(e.text || '').replace(/\.$/, '');
     const subs = nx && nx.op === 'branch' && /^if you do$/i.test(String((nx.condition && nx.condition.text) || '').trim()) ? (nx.sub || []) : null;
@@ -475,6 +475,11 @@ function walkAbility(a, def) {
       // T326 (Saruman of Many Colors): "exile target … card … from an opponent's graveyard. Copy the exiled card. You may cast the copy
       // without paying its mana cost.": the card the exile before it took (ctx.exiled), copied, the copy cast free
       Object.assign(e.rd, { form: 'cast_copy', of: 'exiled', free: true }); delete e.rd.by;
+      Object.defineProperty(nx2, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
+    } else if (w === 'copy them' && (sl => { const j = sl ? sl.indexOf(e) : -1, px = j > 0 ? sl[j - 1] : null, n2 = j >= 0 ? sl[j + 1] : null; return !!(px && px.op === 'exile' && px.rd && px.rd.form === 'gy_target' && /^exile any number of target [^.]*\bcards from your graveyard$/.test(lc(px.text || '').replace(/\.$/, '')) && n2 && n2.op === 'play_from_zone' && /^you may cast any number of the copies\.?$/.test(lc(n2.text || '')) && (nx2 = n2)); })(listOf(list, e))) {
+      // T326 (The Tale of Tamiyo): "Exile any number of target … cards from your graveyard. Copy them. You may cast any number of
+      // the copies.": each card the exile before it took (ctx.exiled), copied, each copy cast paying its costs
+      Object.assign(e.rd, { form: 'cast_copy', of: 'exiled', all: true, paid: true }); delete e.rd.by; delete e.rd.unread;
       Object.defineProperty(nx2, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
     } else if (/^(?:you may )?copy the exiled card$/.test(w)) { e.rd.form = 'unread'; e.rd.unread = 'cast a copy: ' + w + (said ? '; ' + said : ''); }
     // (other "copy it, and you may cast the copy" wordings: the cast is play_from_zone's, form 'by' as read)

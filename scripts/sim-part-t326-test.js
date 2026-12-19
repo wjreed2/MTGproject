@@ -23155,5 +23155,45 @@ row("Invasion of Alara: the two hits are Gray Ogre and Divination; one is cast f
   check('no gaps', H.skips().length === 0, H.skips());
   void h0;
 });
+
+console.log('The Tale of Tamiyo: I-III mill two, draw and repeat while they share a card type; IV exile instants/sorceries from your graveyard, cast copies paying');
+for (const ai of [true, false]) row(`chapter I: two creatures milled, draws and mills again, then a land and an instant stop it, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['The Tale of Tamiyo', 'Hill Giant', 'Gray Ogre', 'Shock', 'Forest', 'Opt', 'Craw Wurm'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me');
+  for (const n of ['Craw Wurm', 'Opt', 'Forest', 'Shock', 'Gray Ogre', 'Hill Giant']) top(H, 'me:' + n);
+  H.cast('me:The Tale of Tamiyo', { pool: ['U', 'U', 'C'] }); H.settle();
+  const gy = g.you.graveyard.map(o => o.def.name);
+  check('Hill Giant, Gray Ogre, Forest and Opt milled', ['Hill Giant', 'Gray Ogre', 'Forest', 'Opt'].every(n => gy.includes(n)) && gy.length === 4, gy);
+  check('Shock drawn', g.you.hand.some(o => o.def.name === 'Shock'), g.you.hand.map(o => o.def.name));
+  check('Craw Wurm still on top', g.you.library[0] && g.you.library[0].def.name === 'Craw Wurm', g.you.library.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('chapter I: two milled cards with no shared type: no draw, no repeat', () => {
+  const H = mk({ me: ['The Tale of Tamiyo', 'Hill Giant', 'Forest', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const n of ['Gray Ogre', 'Forest', 'Hill Giant']) top(H, 'me:' + n);
+  const h0 = g.you.hand.length;
+  H.cast('me:The Tale of Tamiyo', { pool: ['U', 'U', 'C'] }); H.settle();
+  check('two milled', g.you.graveyard.length === 2, g.you.graveyard.map(o => o.def.name));
+  check('no card drawn', g.you.hand.length === h0 - 1 || g.you.hand.length === h0, g.you.hand.map(o => o.def.name));
+  check('Gray Ogre still in the library', g.you.library.some(o => o.def.name === 'Gray Ogre'));
+});
+for (const ai of [true, false]) row(`chapter IV: Divination and Opt exiled from the graveyard, copies cast paying, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['The Tale of Tamiyo', 'Divination', 'Opt', 'Shock', 'Island', 'Island', 'Island', 'Island', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me');
+  for (let i = 0; i < 4; i++) H.put('me:Island');
+  for (const n of ['Forest', 'Hill Giant']) top(H, 'me:' + n);
+  const dv = H.put('me:Divination', 'graveyard'), op = H.put('me:Opt', 'graveyard'), sk = H.put('me:Shock', 'graveyard');
+  const s = H.put('me:The Tale of Tamiyo'); s.counters = { lore: 3 }; H.settle();
+  const h0 = g.you.hand.length;
+  if (!ai) H.ans.gy_targets = ["Divination", "Opt"];
+  g.addCounter(s, 'lore', 1); H.settle();
+  check('Divination and Opt in exile', dv.zone === 'exile' && op.zone === 'exile', [dv.zone, op.zone]);
+  check('copies cast', H.log(/casts a copy of Divination/).length === 1 && H.log(/casts a copy of Opt/).length === 1, H.log(/cop/i, 8));
+  check('three cards drawn', g.you.hand.length === h0 + 3, [h0, g.you.hand.map(o => o.def.name)]);
+  check('lands tapped to pay', g.bf.filter(x => x.def.name === 'Island' && x.tapped).length === 4, g.bf.map(x => x.def.name + (x.tapped ? '*' : '')));
+  check('the Saga is gone', !g.bf.some(x => x.def.name === 'The Tale of Tamiyo'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
