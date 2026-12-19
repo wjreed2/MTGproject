@@ -454,6 +454,13 @@ function readAll(e, text, def) {
       return Object.assign({ form: 'pay_either', ways, modes: null, at: 'resolve', chooser: 'you' }, wu ? { must: true } : {});
     }
   }
+  // T326 (The Biblioplex; cards.js lookKeepRefile): "you may reveal it and put it into your hand. If you don't put the card into
+  // your hand, you may put it into your graveyard." after a look at the top card, the kind its own condition (e.keepIf): not modal;
+  // effects.js look_keep asks for the hand when the card is that kind, then for the graveyard when it stayed; the two ways are its own
+  if (!ws && n === 2 && e.keepIf) {
+    for (const o of e.modes.options) for (const x of [].concat(o)) if (x) try { Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); } catch (_) {}
+    return { form: 'look_keep', cond: e.keepIf, modes: null, at: 'resolve', chooser: 'you' };
+  }
   if (!ws) {
     // not a modal ability: an "A or B" choice, or another part's words
     const words = et || text;

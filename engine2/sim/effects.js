@@ -8938,6 +8938,20 @@ const OPS = {
     // T190 (read/modal.js 'reveal_hand_or_top', Eladamri, Korvecdal): reveal a card from the hand or the top card of the library
     // (the controller's choice: pilot.chooseRevealHandTop -> a hand card, or null for the top card); a creature card goes onto the
     // battlefield
+    if (rd.form === 'look_keep') {   // T326 (The Biblioplex; read/modal.js): the card looked at goes to the hand (when it is the kind, and asked) or maybe the graveyard
+      if (ctx.announcing) return false;
+      const top = (ctx.revealed || []).filter(o => o.zone === 'library')[0];
+      if (!top) { g.note('    no card looked at'); return false; }
+      const h = libGame(g, top) || g, ok = F.condition(g, { text: rd.cond }, Object.assign({}, ctx, { revealed: [top], last: [top] }));
+      if (ok === null) return skip(g, ctx, 'look_keep: condition not read: ' + rd.cond);
+      const may = (text, ai) => (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, text) : ai);
+      let kept = false;
+      if (ok && may(`reveal ${top.def.name} and put it into your hand`, true)) { h.move(top, 'hand'); g.note(`    reveals ${top.def.name} and puts it into their hand`); kept = true; }
+      // (the AI digs: a card it did not keep goes to the graveyard, as the may-mill of the looked card always played)
+      if (!kept && top.zone === 'library' && may(`put ${top.def.name} into your graveyard`, true)) { h.move(top, 'graveyard'); g.note(`    puts ${top.def.name} into their graveyard`); }
+      else if (!kept) g.note(`    leaves ${top.def.name} on top`);
+      ctx.revealed = null; ctx.prevDid = kept; return true;
+    }
     if (rd.form === 'kwact') {   // T326 (Corpseberry Cultivator; read/modal.js): "you may forage" alone: asked, performed (kwaction.js)
       if (ctx.announcing) return false;
       const KA = require('./kwaction'), ka = { k: 'kwact', act: rd.act, words: rd.words };

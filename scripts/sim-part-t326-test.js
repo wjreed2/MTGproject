@@ -21815,5 +21815,79 @@ row('Lich destroyed by Naturalize: it goes to my graveyard and I lose the game (
   H.cast('me:Naturalize', { aim: 'me:Lich', pool: ['G', 'C'] }); H.settle();
   check('Lich in my graveyard, I am out', H.z('me', 'graveyard').includes('Lich') && !!g.over, [g.over, H.z('me', 'graveyard'), H.log(/Lich|lose/i, 8)]);
 });
+console.log('look at the top card; if it is the kind, may reveal it into hand; if not put into hand, may put it into the graveyard (The Biblioplex, Traveling Botanist, Archghoul of Thraben, Gathering Stone, Sarinth Steelseeker, Territory Culler)');
+const lkTop = (H, s) => { const g = H.G(s.split(':')[0]), o = H.find(s); if (o.zone !== 'library') g.move(o, 'library'); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); return o; };
+row('The Biblioplex with an empty hand: {2},{T}: Opt on top: into my hand (AI)', () => {
+  const H = mk({ me: ['The Biblioplex', 'Opt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:The Biblioplex'); for (const o of g.you.hand.slice()) g.move(o, 'library'); lkTop(H, 'me:Opt');
+  H.activate('me:The Biblioplex', 0, { pool: ['C', 'C'] });
+  check('Opt in hand', H.z('me', 'hand').includes('Opt'), [H.z('me', 'hand'), H.log(/Biblioplex|Opt|look/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('The Biblioplex with three cards in hand: the look ability can\'t be activated', () => {
+  const H = mk({ me: ['The Biblioplex', 'Opt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:The Biblioplex'); while (g.you.hand.length > 3) g.move(g.you.hand[0], 'library'); while (g.you.hand.length < 3) g.move(g.you.library[g.you.library.length - 1], 'hand');
+  const o = g.bf.find(x => x.def.name === 'The Biblioplex'), rec = o.def.activated.find(r => !/^\{T\}: Add/.test(r.a.text || ''));
+  check('activation condition false at 3 cards', g.activationCondition(o, rec.a) === false, [g.you.hand.length]);
+  while (g.you.hand.length < 7) g.move(g.you.library[g.you.library.length - 1], 'hand');
+  check('and true at 7', g.activationCondition(o, rec.a) === true, [g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('The Biblioplex, a person, Forest on top (not an instant or sorcery): not asked for the hand; asked for the graveyard, yes: Forest in my graveyard', () => {
+  const H = mk({ me: ['The Biblioplex', 'Forest'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:The Biblioplex'); for (const o of g.you.hand.slice()) g.move(o, 'library'); lkTop(H, 'me:Forest');
+  H.ans.may = true;
+  H.activate('me:The Biblioplex', 0, { pool: ['C', 'C'] });
+  check('Forest in graveyard, not in hand', H.z('me', 'graveyard').includes('Forest') && !H.z('me', 'hand').includes('Forest'), [H.z('me', 'graveyard'), H.asked, H.log(/Forest|look/i, 6)]);
+  check('asked once (the graveyard), never for the hand', H.asked.filter(q => /^may/.test(q)).length === 1 && !H.asked.some(q => /into your hand/.test(q)), H.asked);
+});
+row('Traveling Botanist tapped by attacking: Forest second from top (Opt drawn in the draw step): Forest into my hand (AI)', () => {
+  const H = mk({ me: ['Traveling Botanist', 'Forest', 'Opt'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Traveling Botanist'); for (const o of H.G('me').you.hand.slice()) H.G('me').move(o, 'library'); lkTop(H, 'me:Forest'); lkTop(H, 'me:Opt');
+  H.turn('me', { attack: [['me:Traveling Botanist', 'op']] });
+  check('Forest drawn into hand by the trigger', H.log(/reveals Forest and puts it into their hand/).length > 0, [H.log(/Botanist|Forest|look/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Archghoul of Thraben dies, a person; Walking Corpse (a Zombie) on top: asked for the hand, no; then the graveyard, yes', () => {
+  const H = mk({ me: ['Archghoul of Thraben', 'Walking Corpse', 'Naturalize'], op: ['Lightning Bolt'], op2: [] }, { ai: false, cards });
+  H.put('me:Archghoul of Thraben'); lkTop(H, 'me:Walking Corpse');
+  H.ans.may = { seq: [false, true] };
+  H.cast('op:Lightning Bolt', { aim: 'me:Archghoul of Thraben' }); H.settle();
+  check('Archghoul and Walking Corpse in my graveyard', H.z('me', 'graveyard').includes('Archghoul of Thraben') && H.z('me', 'graveyard').includes('Walking Corpse'), [H.z('me', 'graveyard'), H.asked, H.log(/Archghoul|Corpse|look/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Archghoul of Thraben dies (AI); Walking Corpse on top: into my hand', () => {
+  const H = mk({ me: ['Archghoul of Thraben', 'Walking Corpse'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  H.put('me:Archghoul of Thraben'); lkTop(H, 'me:Walking Corpse');
+  H.cast('op:Lightning Bolt', { aim: 'me:Archghoul of Thraben' }); H.settle();
+  check('Walking Corpse in hand', H.z('me', 'hand').includes('Walking Corpse'), [H.z('me', 'hand'), H.log(/Archghoul|Corpse|look/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Gathering Stone (AI names its own type, here not Zombie): Walking Corpse on top stays on top; at my upkeep with Zombie chosen, Walking Corpse into my hand', () => {
+  const H = mk({ me: ['Gathering Stone', 'Walking Corpse'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); lkTop(H, 'me:Walking Corpse');
+  H.cast('me:Gathering Stone', { pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  const o = g.bf.find(x => x.def.name === 'Gathering Stone');
+  check('Stone in play, chose a non-Zombie type; Corpse not in hand', !!o && o.chosenType && o.chosenType !== 'zombie' && !H.z('me', 'hand').includes('Walking Corpse'), [o && o.chosenType, H.z('me', 'hand')]);
+  o.chosenType = 'zombie'; lkTop(H, 'me:Walking Corpse');
+  H.turn('me');
+  check('upkeep: reveals Walking Corpse into hand', H.log(/reveals Walking Corpse/i).length > 0 && H.z('me', 'hand').includes('Walking Corpse'), [H.log(/Stone|Corpse|look|reveal/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Sarinth Steelseeker: an artifact I control enters, Forest on top: into my hand (AI)', () => {
+  const H = mk({ me: ['Sarinth Steelseeker', 'Sol Ring', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Sarinth Steelseeker'); lkTop(H, 'me:Forest'); H.put('me:Sol Ring'); H.settle();
+  check('Forest in hand', H.z('me', 'hand').includes('Forest'), [H.z('me', 'hand'), H.log(/Sarinth|Forest|look/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Territory Culler: landfall, Walking Corpse (a creature) on top: into my hand; an opponent\'s land does nothing', () => {
+  const H = mk({ me: ['Territory Culler', 'Forest', 'Walking Corpse'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  H.put('me:Territory Culler'); lkTop(H, 'me:Walking Corpse');
+  H.put('op:Forest'); H.settle();
+  check('op land: Corpse still on top', H.G('me').you.library[0].def.name === 'Walking Corpse');
+  H.put('me:Forest'); H.settle();
+  check('my land: Corpse in hand', H.z('me', 'hand').includes('Walking Corpse'), [H.z('me', 'hand'), H.log(/Culler|Corpse|look/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
