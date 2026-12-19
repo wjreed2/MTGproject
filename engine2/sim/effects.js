@@ -4590,6 +4590,12 @@ const OPS = {
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'gain_control: ' + rd.unread); }
     if (!T) return false;
     if (rd.form === 'aura') return false;                                         // Game#controlEnds reads def.rdSteal
+    if (rd.form === 'token_thief') {   // e2 (Crafty Cutpurse, read/gain_control.js): this turn, an opponent's tokens are made under this player's control
+      if (ctx.announcing) return false;
+      (T.tokenThieves = (T.tokenThieves || []).filter(x => x.key === T.turnId())).push({ key: T.turnId(), by: g });
+      g.note(`    this turn, each token that would be created under an opponent's control is created under ${g.name}'s control instead`);
+      return true;
+    }
     if (rd.form === 'rotate') {   // e2 (Aminatou, read/gain_control.js): left is the next seat in turn order (101.4), right the one before
       if (ctx.announcing) return false;
       const seats = T.games.filter(h => h && !h.eliminated && !h.over), n = seats.length;

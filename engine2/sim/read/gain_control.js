@@ -62,6 +62,9 @@ function readWords0(s0, at, def) {
   // T326 (Debt of Loyalty): "You gain control of that creature if it regenerates this way.": the regeneration shield's (read/regenerate.js
   // thenControl; Game#regenerate gives it as the shield is used)
   if (/^you gain control of that creature if it regenerates this way\.?$/.test(lc(String(s0 || '')).trim()) && /^regenerate target creature\. you gain control of that creature if it regenerates this way\.?$/.test(lc(String(at || '')).trim())) return { form: 'by', by: 'regenerate', condRead: true };
+  // e2 (Crafty Cutpurse): "each token that would be created under an opponent's control this turn is created under your control
+  // instead": a replacement for the rest of the turn (Table#tokenThief; Game#createToken makes it on this player's battlefield)
+  if (/^each token that would be created under an opponent'?s control this turn is created under your control instead\.?$/.test(lc(String(s0 || '')).trim())) return { form: 'token_thief' };
   let s = s0.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().replace(/[.;]$/, '').trim();
   s = s.replace(/^(?:\{[^}]+\})+: /, '');                 // an activated ability's mana cost, filed in the clause
   s = s.replace(/^(?:\{[^}]+\}, )+(?:discard|sacrifice|exile|pay) [a-z0-9 ]+: /, '');   // (T326, Chamber of Manipulation: "{T}, Discard a card: …")

@@ -2422,6 +2422,10 @@ class Game {
     const capped = why => { this.capped = this.capped || new Set(); if (!this.capped.has(def.name + why)) { this.capped.add(def.name + why); this.skip(def.name, why); this.note(`    (${def.name}: ${why})`); } return null; };
     if (this.bf.length >= this.capOf('permanents', MAX_PERMANENTS)) return capped('permanent cap reached (token not made)');
     // No cap on token copies that trigger themselves (Scute Swarm doubles: Will, 10 Dec); the permanent cap above still holds.
+    // e2 (Crafty Cutpurse, Table#tokenThieves): this turn, a token that would be created under this player's control is created
+    // under the thief's instead (the newest such effect; 616.1: the affected player's opponent)
+    { const T = this.table, th = T && (T.tokenThieves || []).filter(x => x.key === T.turnId() && x.by !== this && !x.by.eliminated).pop();
+      if (th && !(opts && opts.stolenTo)) return th.by.createToken(def, Object.assign({}, opts || {}, { stolenTo: true })); }
     const o = this.newObj(def, 'gone'); o.isToken = true;
     // T92: "Until end of turn, if a creature would enter and it wasn't cast, exile it instead" (Hallowed Moonlight): a creature token is
     // exiled instead and ceases to exist (111.7)

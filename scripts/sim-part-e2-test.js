@@ -6022,6 +6022,18 @@ row('Mizzix: Hill Giant cast from exile is copied, the token has haste and is sa
   check('Mizzix: the token is sacrificed at the end step', toks.length === 1 && toks[0].zone !== 'battlefield', toks[0] && toks[0].zone);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 25: Crafty Cutpurse (enters: this turn, each token an opponent would create is created under your control)
+row("Crafty Cutpurse: the opponent's Clue is made under my control this turn", () => { const H = mk({ me: ['Crafty Cutpurse'], op: ['Thraben Inspector', 'Thraben Inspector'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'); H.t.active = go;
+  H.cast('me:Crafty Cutpurse', { keepTurn: true }); H.settle();
+  H.cast('op:Thraben Inspector', { keepTurn: true }); H.settle();
+  const clues = h => h.bf.filter(o => o.isToken && o.def.name === 'Clue').length;
+  check('Crafty Cutpurse: the Clue is mine, none for the opponent', clues(g) === 1 && clues(go) === 0, [clues(g), clues(go), H.log(/Clue|Cutpurse|instead/i, 6)]);
+  H.turn('op2', {}); H.t.active = go;
+  H.cast('op:Thraben Inspector', { keepTurn: true }); H.settle();
+  check('Crafty Cutpurse: a later turn, the Clue stays the opponent\'s', clues(go) === 1, [clues(g), clues(go)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
