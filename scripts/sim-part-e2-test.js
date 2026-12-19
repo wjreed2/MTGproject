@@ -6250,6 +6250,19 @@ row('Osteomancer: Hill Giant cast from the graveyard, three other cards exiled, 
   check('Osteomancer: foraged the three other cards', ['Divination', 'Lightning Bolt', 'Serra Angel'].every(n => g.you.exile.some(o => o.def.name === n)) && !g.you.graveyard.length, [g.you.exile.map(o => o.def.name), g.you.graveyard.map(o => o.def.name)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2: Suppressor Skyguard (whenever a player attacks you, if that player has another opponent who isn't being attacked, prevent all combat damage to you this combat)
+row('Skyguard: op attacks only me (op2 spared): no combat damage to me; op attacks both: the damage is dealt', () => {
+  const H = mk({ me: ['Suppressor Skyguard'].concat(Array(20).fill('Island')), op: ['Hill Giant', 'Gray Ogre'].concat(Array(20).fill('Mountain')), op2: Array(20).fill('Forest') }, { ai: true, cards });
+  const me = H.G('me'), op2 = H.G('op2'); H.put('me:Suppressor Skyguard');
+  H.put('op:Hill Giant').sick = false; H.put('op:Gray Ogre').sick = false;
+  const l0 = me.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me'], ['op:Gray Ogre', 'me']] });
+  check('Skyguard: op2 not attacked: no combat damage to me', me.you.life === l0, [l0, me.you.life, H.log(/Skyguard|prevent|damage/i, 6)]);
+  const l1 = me.you.life, m1 = op2.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me'], ['op:Gray Ogre', 'op2']] });
+  check('Skyguard: both opponents attacked: the damage is dealt', me.you.life < l1 && op2.you.life < m1, [l1, me.you.life, m1, op2.you.life, H.log(/Skyguard|prevent|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

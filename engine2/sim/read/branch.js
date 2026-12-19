@@ -400,7 +400,8 @@ const READ = [
   // T287: the data's other order, "<if …>; Class level N" (Hunter's Talent level 3): the same Class level filed with the condition
   [/^(if .+); class level (\d+)(?: or higher)?$/, (m, t, raw) => { const r = readText(String(raw).replace(/;\s*class level \d+(?: or higher)?$/i, '')); return r.k === 'text' ? null : { k: 'and', parts: [{ k: 'class_lvl', n: +m[2] }, r] }; }],
   [/^(?:as long as|if) you attacked with (an?|\w+ or more) ([a-z]+) this turn$/, m => { const n = /^an?$/.test(m[1]) ? 1 : num(m[1].split(' ')[0]); if (n == null || /^(?:creatures?|tokens?|nontoken|artifacts?)$/.test(m[2])) return null; return { k: 'atk_sub', n, sub: m[2] === 'merfolk' ? 'merfolk' : m[2].replace(/(?<=o)es$|s$/, '') }; }],   // Avengers Assemble! (a Hero), Deepway Navigator (three or more Merfolk)
-  [/^if they aren'?t attacking you$/, () => ({ k: 'not_atk_you' })],   // Mirkwood Trapper: the attacking player's attackers, none at you
+  [/^if they aren'?t attacking you$/, () => ({ k: 'not_atk_you' })],
+  [/^if that player has another opponent who isn'?t being attacked$/, () => ({ k: 'atk_spare_opp' })],   // e2 (Suppressor Skyguard): the attacking player has an opponent other than you none of whose attackers attack   // Mirkwood Trapper: the attacking player's attackers, none at you
   [/^activate only if the number of other ([a-z]+)s you control plus the number of \1 cards in your graveyard is (\w+) or greater$/, m => (num(m[2]) == null ? null : { k: 'sub_bf_gy', sub: m[1], n: num(m[2]) })],   // Cavernous Maw
   [/^(?:activate only )?if you control a creature that fought this turn$/, () => ({ k: 'ctl_fought' })],   // T326 batch 11 (Boxing Ring: effects.js fight's fightKey)
   [/^activate only if you'?re attacking (\w+) or more opponents$/, m => (num(m[1]) == null ? null : { k: 'atk_opps', n: num(m[1]) })],   // Nemesis Phoenix

@@ -2484,6 +2484,10 @@ function evalRd(g, rd, ctx, src) {
     case 'had_to_atk': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const h = o.home || g; return !!h.mustAttackNow(o); }
     // (T326, Thaumaton Torpedo: a changeling has every creature type only (702.73a), not an artifact type such as Spacecraft or Vehicle)
     case 'atk_sub': { const l = g.attackersKey === g.turnKey ? g.attackersList || [] : []; const notCr = /^(?:spacecraft|vehicle|equipment|treasure|food|clue|aura|saga|planet)$/.test(rd.sub); return l.filter(o => (o.def.subLc || []).includes(rd.sub) || (o.def.changeling && !notCr)).length >= rd.n; }   // Game: attackersList
+    // e2 (Suppressor Skyguard): "if that player has another opponent who isn't being attacked": an opponent of the attacking player,
+    // not you, that no attacker attacks (as atk_opps counts the players being attacked)
+    case 'atk_spare_opp': { const ag = (ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.table && g.table.active) || null; if (!ag || ag === g || !ag.table) return undefined; const c = ag.combat; if (!c) return undefined;
+      const hit = new Set((c.declared || c.attackers || []).filter(o => o.defending && o.defending.game).map(o => o.defending.game)); return ag.table.games.some(h => h !== ag && h !== g && !h.eliminated && !hit.has(h)); }
     case 'not_atk_you': { const ag = (ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.table && g.table.active) || null; if (!ag || ag === g) return undefined; const c = ag.combat; if (!c) return undefined; return !(c.declared || c.attackers || []).some(o => o.defending && o.defending.game === g); }
     case 'sub_bf_gy': { const has = o => (o.def.subLc || []).includes(rd.sub); return g.bf.filter(o => o !== src && has(o)).length + g.you.graveyard.filter(has).length >= rd.n; }   // 'other <sub>s you control plus <sub> cards in your graveyard'
     case 'warp_cast': { const o = itOf(g, ctx, src); return o ? o.warpedIn != null && o.warpedIn === (o.moves || 0) : undefined; }   // T326 (Full Bore)
