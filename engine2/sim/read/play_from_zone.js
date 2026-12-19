@@ -1208,6 +1208,10 @@ function staticOf(w, at, dt, def) {
     if (!extra || extra.unread) return null;
     return { kind: 'cast_from', zone: 'exile_with', yourTurn: !!m[1], lands: false, words: [m[2]], ownOnly: true, anyMana: false, life: false, extra };
   }
+  // e2: "During your turn, you may cast cards exiled with ~ and you may cast them as though they had flash. Mana of any type can be
+  // spent to cast those spells." (Azula, Cunning Usurper): spells only, any mana (anyMana), at instant speed (flashRider: Game#flashOk)
+  if ((m = /^(during your turn, )?you may cast cards exiled with (?:this [a-z]+|~|[^.,]+?) and you may cast them as though they had flash\. mana of any type can be spent to cast those spells\.?$/.exec(at2.trim())) && (!t || /^(?:during your turn, )?you may cast cards exiled with /.test(t)))
+    return { kind: 'cast_from', zone: 'exile_with', yourTurn: !!m[1], lands: false, words: null, anyMana: true, life: false, flashRider: true };
   // e2: "Once each turn, you may cast a spell with mana value less than or equal to <amount> from among cards exiled with ~ this
   // turn without paying its mana cost" (Maralen, Fae Ascendant): one spell a turn (oncePerTurn), the amount counted as it is cast
   // (st.mvAmt, rules.js objTest), only cards it exiled this turn (thisTurn), free (Game#exilePlayable)

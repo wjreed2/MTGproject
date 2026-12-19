@@ -5185,6 +5185,9 @@ class Game {
     // T114: "If you cast a spell this way, you may cast it as though it had flash" (Elsha of the Infinite): the top card of the
     // library, cast by that standing permission (read/play_from_zone.js st.flashRider)
     if (obj && obj.zone === 'library' && this.you.library[0] === obj && this.rules().castFrom.some(k => k.zone === 'library' && k.flashRider && k.test(def) && (!k.objTest || k.objTest(obj, this, k.src)) && !(k.when && F.condition(this, k.when, { src: k.src }) !== true))) return true;
+    // e2 (Azula, Cunning Usurper): "you may cast cards exiled with ~ and you may cast them as though they had flash": a card exiled
+    // with a permanent whose standing permission carries the flash (read/play_from_zone.js st.flashRider)
+    if (obj && obj.zone === 'exile' && (obj.exiledWith || obj.viaExiledWith) && this.rules().castFrom.some(k => k.zone === 'exile_with' && k.flashRider && k.src === (obj.exiledWith || obj.viaExiledWith) && k.src.zone === 'battlefield' && (!k.yourTurn || !this.table || this.table.active === this))) return true;
     // a permanent's "You may cast [creature] spells as though they had flash" ('cast_flash'): ours, or anyone's for "any player"
     const perms = this.bf.map(o => [o, true]).concat(this.table ? this.foreignBf().map(o => [o, false]) : []);
     for (const [o, mine] of perms) for (const r of o.def.statics || []) for (const e of (r.a && r.a.effects) || []) {

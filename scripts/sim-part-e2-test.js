@@ -6276,6 +6276,26 @@ row("Steward: exiles the graveyard's lands; Hill Giant taps for the exiled Islan
   check("Steward: Hill Giant has the Island's mana ability", before === 0 && recs.some(r => r.from === 'Island'), [before, recs.map(r => r.from || 'own')]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2: Azula, Cunning Usurper (an opponent exiles a nontoken creature and a nonland graveyard card; during your turn you may cast cards exiled with Azula, as though they had flash, with mana of any type)
+row("Azula: the opponent's Hill Giant and Divination exiled; Hill Giant cast with blue mana at instant speed on my turn, not on theirs", () => {
+  const H = mk({ me: ['Azula, Cunning Usurper'].concat(Array(20).fill('Island')), op: ['Hill Giant', 'Divination'].concat(Array(20).fill('Mountain')), op2: ['Hill Giant', 'Divination'].concat(Array(20).fill('Mountain')) }, { ai: true, cards });
+  const g = H.G('me'); H.t.active = g;
+  for (const sd of ['op', 'op2']) { H.put(sd + ':Hill Giant'); H.put(sd + ':Divination', 'graveyard'); }
+  H.cast('me:Azula, Cunning Usurper', { keepTurn: true, pool: ['U', 'B', 'B', 'C', 'C'] }); H.settle();
+  g.syncExiledWith();
+  const ex = g.you.exile.slice(), hg = ex.find(o => o.def.name === 'Hill Giant'), dv = ex.find(o => o.def.name === 'Divination');
+  check('Azula: a Hill Giant and a Divination exiled with it', !!hg && !!dv, [ex.map(o => o.def.name), H.log(/Azula|exile/i, 6)]);
+  check('Azula: both castable on my turn', !!hg && g.exilePlayable(hg) && !!dv && g.exilePlayable(dv), [hg && g.exilePlayable(hg), dv && g.exilePlayable(dv)]);
+  check('Azula: Hill Giant has flash timing from Azula', !!hg && g.flashOk(hg.def, hg) === true, hg && g.flashOk(hg.def, hg));
+  g.you.pool.length = 0; g.you.pool.push('U', 'U', 'U', 'U');
+  const info = hg && g.castable(hg, 'exile');
+  check('Azula: Hill Giant ({3}{R}) castable with four blue', !!info, info);
+  if (info) { g.cast(hg, info); H.settle(); }
+  check('Azula: Hill Giant on my battlefield', g.bf.some(o => o.def.name === 'Hill Giant'), H.bf('me'));
+  H.t.active = H.G('op'); g.phase = 'opp';
+  check("Azula: not on another player's turn", !!dv && !g.exilePlayable(dv), dv && g.exilePlayable(dv));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
