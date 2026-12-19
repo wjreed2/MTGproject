@@ -2954,6 +2954,14 @@ const OPS = {
       if (r) { (ctx.died = ctx.died || []).push(o); (ctx.diedCtl = ctx.diedCtl || new Map()).set(o, h); }
       return !!r;
     }
+    if (rd.form === 'non_attackers') {   // T326 (Total War, read/destroy.js)
+      if (ctx.announcing) return false;
+      const h = g.table ? g.table.active : g; if (!h || h.eliminated) return false;
+      const victims = h.bf.filter(o => o.zone === 'battlefield' && h.isCreature(o) && !o.tapped && !o.attacking && !o.sick && !F.hasSub(h, o, rd.exceptSub));
+      let n = 0; for (const o of victims) if (h.destroy(o)) { n++; (ctx.died = ctx.died || []).push(o); }
+      g.sba(); if (g.table) g.table.settle();
+      return n > 0;
+    }
     if (rd.form === 'except_chosen') {
       if (ctx.announcing || !ctx.spared) return false;
       let n = 0;

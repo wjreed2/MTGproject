@@ -21508,5 +21508,21 @@ row('Ashiok: paying 2 life for Gitaxian Probe\'s Phyrexian mana exiles the top t
   check('life unchanged, two cards exiled from my library', g.you.life === l0 && g.you.exile.length - ex0 === 2, [l0 - g.you.life, g.you.exile.length - ex0, H.log(/Probe|exile|life/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log("Total War: whenever a player attacks, destroy that player's untapped non-Wall creatures that didn't attack, except those not controlled since the turn began");
+row('op attacks with Hill Giant: its untapped Gray Ogre dies; its Wall, tapped Elves, new Craw Wurm and my creatures stay', () => {
+  const H = mk({ me: ['Total War', 'Gray Ogre'], op: ['Hill Giant', 'Gray Ogre', 'Wall of Wood', 'Llanowar Elves', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Total War'); const mine = H.put('me:Gray Ogre');
+  const hg = H.put('op:Hill Giant'), og = H.put('op:Gray Ogre'), wl = H.put('op:Wall of Wood'), el = H.put('op:Llanowar Elves');
+  // (H.put leaves a permanent not summoning sick; the Craw Wurm is cast in op's turn)
+  H.settle();
+  let cw = null;
+  for (const t of H.t.games) t.pilot.chooseBlocks = () => new Map();
+  H.turn('op', { main1: () => { el.tapped = true; H.cast('op:Craw Wurm', { keepTurn: true }); cw = op.bf.find(o => o.def.name === 'Craw Wurm'); }, attack: [['op:Hill Giant', 'me']] });
+  check("op's Gray Ogre destroyed", og.zone === 'graveyard', [og.zone, H.log(/Total War|destroy|dies/i, 8)]);
+  check('the attacking Hill Giant, the Wall, the tapped Elves and the Craw Wurm that came this turn survive', hg.zone === 'battlefield' && wl.zone === 'battlefield' && el.zone === 'battlefield' && cw && cw.zone === 'battlefield', [hg.zone, wl.zone, el.zone, cw && cw.zone]);
+  check('my Gray Ogre is not that player\'s', mine.zone === 'battlefield', mine.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
