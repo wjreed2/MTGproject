@@ -198,10 +198,17 @@ function readWords(w, e, a, def) {
       const nonland = !!(dr && dr.cf && (dr.cf.notTypes || []).includes('land'));
       if (pv && pv.op === 'reveal' && dr && !dr.unread && dr.caster && dr.n === 1 && nonland === !!cm[2] && (!dr.cf || nonland && Object.keys(dr.cf).length === 1)) return { form: 'by', by: 'discard' };
     } }
+  // e2 (Ichormoon Gauntlet): "Choose a counter on target permanent. Put an additional counter of that kind on that permanent.": the
+  // put_counter step after it (read/put_counter.js another_kind) chooses the permanent and the kind
+  if (/^choose a counter on target permanent$/.test(t) && a && Array.isArray(a.effects)) {
+    const i = a.effects.indexOf(e), nx = i >= 0 ? a.effects[i + 1] : null; let pr = null;
+    try { pr = nx && nx.op === 'put_counter' ? require('./put_counter').read(nx, a, def) : null; } catch (_) { pr = null; }
+    if (pr && !pr.unread && pr.form === 'another_kind' && pr.scope === 'one') return { form: 'by', by: 'put_counter' };
+  }
   // T138: "At the beginning of combat on your turn, choose an opponent at random. <This creature> attacks that player this
   // combat if able" (Raving Dead, Ruhan of the Fomori, Knight Rampager): the random pick is the next effect's, the must_attack
   // restriction read as attack_at 'random_opp' (effects.js picks among its controller's living opponents with the game's rng)
-  if (/^choose an opponent at random$/.test(t) && a && Array.isArray(a.effects)) {
+  if (/^choose an opponent at random(?: that (?:this creature|~) didn'?t attack during your last combat)?$/.test(t) && a && Array.isArray(a.effects)) {
     const i = a.effects.indexOf(e), nx = i >= 0 ? a.effects[i + 1] : null;
     const r = nx && nx.op === 'restriction' ? require('./restriction').of(nx, a) : null;
     if (r && r.form === 'attack_at' && r.attackAt === 'random_opp') return { form: 'by', by: 'attack_at' };

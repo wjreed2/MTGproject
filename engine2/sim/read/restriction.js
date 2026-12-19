@@ -760,10 +760,16 @@ function onResolution(e, at, ot) {
   // Assembles the Titans' chapter III): Game#loyaltyOptions reads g.pwTwiceKey. The static ("each turn", Oath of Teferi) is the
   // printed rule rdr.pwTwice.
   if (/^you may activate the loyalty abilities of planeswalkers you control twice this turn rather than only once\.?$/i.test(t || at.replace(/^[iv]+ — /i, ''))) return { form: 'pw_twice' };
+  // e2 (Kaito, Dancing Shadow): "you may activate loyalty abilities of Kaito twice this turn rather than only once": the source's own (effects.js pw_twice_self)
+  if (/^you may activate (?:the )?loyalty abilities of (?:~|this planeswalker|[a-z][a-z'-]+) twice this turn rather than only once\.?$/i.test(t) && e.duration === 'eot') return { form: 'pw_twice_self' };
   // P54g: one player (508.1d): "<this creature / its name> attacks that player this combat if able" after "choose an opponent at
   // random" (not "... that this creature didn't attack": Territorial Hellkite), and "Target creature an opponent controls attacks
   // you this turn if able" (Alluring Siren). OPS.restriction form attack_at.
   if (k === 'must_attack' && /^(?:this creature|~|[a-z][a-z' ,-]*?) attacks that player this combat if able\.?$/i.test(t) && /\bchoose an opponent at random\.? /i.test(at) && !/didn'?t attack/i.test(at) && e.target && e.target.object && e.target.object.or_self) return { form: 'attack_at', attackAt: 'random_opp', attackCombat: true, attackSelf: true };
+  // e2 (Territorial Hellkite): "choose an opponent at random that this creature didn't attack during your last combat. This creature
+  // attacks that player this combat if able": the random pick leaves out the players it attacked in its controller's last combat
+  // (Game#combatPhase o.lastAtk); none left: no requirement, and the step did nothing (the "If you can't" branch after it)
+  if (k === 'must_attack' && /^(?:this creature|~) attacks that player this combat if able\.?$/i.test(t) && /\bchoose an opponent at random that (?:this creature|~) didn'?t attack during your last combat\. /i.test(at) && e.target && e.target.object && e.target.object.or_self) return { form: 'attack_at', attackAt: 'random_opp', attackCombat: true, attackSelf: true, notLast: true };
   // T302: "Target creature attacks target opponent this turn if able" (Ravener, Dulcet Sirens: the player is a second target,
   // chosen on announcement), "until the end of your next turn, target creature attacks that player each combat if able" after
   // "deals combat damage to a player" (Silver Surfer, Galactus's Herald: the damaged player, rd.untilNext)

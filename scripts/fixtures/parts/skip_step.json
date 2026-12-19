@@ -860,14 +860,13 @@
   },
   {
    "card": "Fatespinner",
-   "variation": "tail: unread (end the turn, extra-turn replacement, choice)",
+   "variation": "chosen (e2): that player chooses draw step, main phase or combat phase and skips each instance this turn (sim-part-e2-test plays it)",
    "text": "",
    "steps": [
     {
      "put": "me:Fatespinner"
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Sundial of the Infinite",

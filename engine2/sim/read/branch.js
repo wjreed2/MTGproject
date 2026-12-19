@@ -228,6 +228,8 @@ const READ = [
   [/^when (?:it|~|this creature|that creature) connives this way$/, () => ({ k: 'did', when: true, who: 'you' })],
   [/^if (they|that player|he or she|the player) (?:don'?t|doesn'?t)\b/, m => ({ k: 'did', neg: true, who: m[1] === 'the player' ? 'that' : m[1] })],
   [/^if you can'?t$/, () => ({ k: 'did', neg: true, who: 'you', cant: true })],
+  // e2 (Territorial Hellkite): "If you can't choose an opponent this way": the random pick before it found none (effects.js attack_at notLast)
+  [/^if you can'?t choose an opponent this way$/, () => ({ k: 'did', neg: true, who: 'you', cant: true })],
   // T326: "If you can't sacrifice a creature, tap this creature and you lose 7 life" (Xathrid Demon): the sacrifice earlier in the
   // ability took nothing (ctx.sacrificedAll), whatever the steps between did
   [/^if you can'?t sacrifice an? ([a-z]+)$/, m => ({ k: 'cant_sac', noun: m[1] })],

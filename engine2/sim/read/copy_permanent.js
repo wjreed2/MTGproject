@@ -100,6 +100,10 @@ function exceptEnter(x, def) {
   // copies is yours (Game#_entered counters when 'yours')
   t = t.replace(/(?:^|,? (?:and )?)it enters with an? ([+\-\d/a-z]+) counter on it if you control that creature/, (_, k) => { (out.counters = out.counters || []).push({ kind: k, when: 'yours' }); return ''; }).replace(/^,?\s*(?:and )?/, '').trim();
   if (!t) return out;
+  // e2 (Moritte of the Frost): "…, and, if it's a creature, it enters with two additional +1/+1 counters on it and has changeling":
+  // the counters and changeling only for a creature (Game#_entered counters when 'creature' n, changelingIfCreature)
+  t = t.replace(/,? and, if it'?s a creature, it enters with (an?|two|three) additional ([+\-\d/a-z]+) counters? on it( and has changeling)?$/, (_, n, k, ch) => { (out.counters = out.counters || []).push({ kind: k, when: 'creature', n: { a: 1, an: 1, two: 2, three: 3 }[n] }); if (ch) out.changelingIfCreature = true; return ''; }).trim();
+  if (!t) return out;
   // T2: "it enters with X additional +1/+1 counters on it" (Altered Ego): X as it was cast (Game#cast obj.paidX)
   t = t.replace(/(?:^|,? (?:and )?)it enters with x additional ([+\-\d/a-z]+) counters on it/, (_, k) => { out.xCounters = k; return ''; }).replace(/^,?\s*(?:and )?/, '').trim();
   if (!t) return out;
@@ -114,7 +118,8 @@ function exceptEnter(x, def) {
   if (r.unread) return r;
   // (T2: its name, legendary, and card types that replace its own: "it's an artifact" with "(It's not a creature.)", Machine
   // God's Effigy; Game#_entered applies them)
-  for (const k of Object.keys(r)) if (!['notLegendary', 'addSubs', 'addTypes', 'kw', 'abilities', 'pt', 'name', 'legendary', 'types'].includes(k)) return { unread: 'except: ' + t.slice(0, 80) };
+  if (r.addSubs && r.addSubs.includes('snow')) { r.addSubs = r.addSubs.filter(x => x !== 'snow'); if (!r.addSubs.length) delete r.addSubs; r.snow = true; }   // e2 (Moritte): "snow in addition to its other types" (a supertype)
+  for (const k of Object.keys(r)) if (!['notLegendary', 'addSubs', 'addTypes', 'kw', 'abilities', 'pt', 'name', 'legendary', 'types', 'snow'].includes(k)) return { unread: 'except: ' + t.slice(0, 80) };
   if (r.types && (r.subs || r.colors)) return { unread: 'except: ' + t.slice(0, 80) };
   if (r.addSubs && r.addSubs.includes('legendary')) { r.addSubs = r.addSubs.filter(x => x !== 'legendary'); if (!r.addSubs.length) delete r.addSubs; r.legendary = true; }   // "it's legendary in addition to its other types" (a supertype)
   return Object.assign(out, r);

@@ -60,6 +60,9 @@ function read(e, a, def) {
   const own = lc(e.text).replace(/\.$/, '');
   // the data's own words, else the ability's one sentence about extra turns or steps
   let s = own && VERB.test(own) ? own : '';
+  // e2 (Ichormoon Gauntlet): a granted loyalty ability in quotes ('… have "[0]: Proliferate" and "[−12]: Take an extra turn after
+  // this one."'): its own words
+  if (!s && a && a.text) { const q = [...String(a.text).matchAll(/"\[[+−-]?\d+\]: ([^"]+)"/g)].map(m => lc(m[1]).replace(/\.$/, '')).filter(x => VERB.test(x)); if (q.length === 1) s = q[0]; }
   if (!s && a && a.text) { const hit = sentences(a.text).map(x => x.replace(/\.$/, '')).filter(x => VERB.test(x)); if (hit.length === 1) s = hit[0]; else if (hit.length > 1 && own) s = hit.find(x => x.includes(own)) || ''; }
   if (nm) s = s.split(nm).join('~');
   const key = s + '|' + ((def && def.name) || '');
