@@ -23436,5 +23436,24 @@ for (const [card, back] of [['Shock', true], ['Mountain', false], ['Hill Giant',
   check(back ? 'in hand' : 'in the graveyard', s.zone === (back ? 'hand' : 'graveyard'), [s.zone, H.asked.slice(-3), H.log(/./, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Psychic Rebuttal: counter target instant or sorcery spell that targets you; spell mastery: you may copy the spell countered this way, new targets allowed');
+for (const mastery of [true, false]) for (const ai of [true, false]) row(`op's Lightning Bolt at me countered; ${mastery ? 'two instants in my graveyard: I copy it' : 'one instant: no copy'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Psychic Rebuttal', 'Shock', 'Opt'], op: ['Lightning Bolt'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op');
+  for (const n of mastery ? ['Shock', 'Opt'] : ['Shock']) g.move(H.find('me:' + n, ['library', 'hand']), 'graveyard');
+  H.ans.may = true;
+  H.t.running = true;
+  const lb = H.cast('op:Lightning Bolt', { aim: 'player:me', hold: true });
+  const l0 = g.you.life, lo = o.you.life + H.G('op2').you.life;
+  H.cast('me:Psychic Rebuttal', { aim: lb, keepTurn: true, hold: true, pool: ['U', 'U', 'C'] });
+  if (!ai) { H.ans.new_targets = true; H.aim(g, 'player:op'); }
+  H.t.running = false; H.settle();
+  check('I took no damage', g.you.life === l0, [l0, g.you.life, H.log(/./, 8)]);
+  check('Bolt countered', lb.zone === 'graveyard', lb.zone);
+  const dealt = lo - (o.you.life + H.G('op2').you.life);
+  check(mastery ? 'the copy dealt 3 to an opponent' : 'no copy', dealt === (mastery ? 3 : 0), [dealt, H.asked.slice(-4), H.log(/copy|Bolt|damage/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1148,6 +1148,7 @@ function counterItem(g, T, it, rd, ctx) {
   // "If that spell is countered this way, …" (Memory Lapse, Dissipate, Remand): the card it was, where it went.
   if (ok && !it.copy && it.obj) ctx.countered = { obj: it.obj, g: it.g, miss: miss || undefined };
   if (ok) ctx.counteredN = (ctx.counteredN || 0) + 1;
+  if (ok && it.kind === 'spell' && it.obj) ctx.counteredIt = it;   // T326 (Psychic Rebuttal): "copy the spell countered this way" (707.10: as it last existed on the stack)
   return ok;
 }
 /**
@@ -9055,6 +9056,7 @@ const OPS = {
       if (rd.src === 'self') items = [{ kind: 'spell', g, obj: ctx.src, ctx, self: true }];
       else if (rd.src === 'cast_way') items = T ? T.stack.filter(x => x.kind === 'spell' && !x.copy && (ctx.castWayAll || []).includes(x.obj)) : [];   // T326 (Finale of Promise)
       else if (rd.src === 'held') { const it = ctx.heldItem; items = it && T && T.stack.includes(it) ? [it] : []; }   // e2 (Wyll's Reversal: choose 'retarget' hold)
+      else if (rd.src === 'countered') { const it = ctx.counteredIt; items = it ? [it] : []; }   // T326 (Psychic Rebuttal): the spell this one countered, off the stack now
       else if (rd.src === 'tempted') { const it = ctx.temptItem; items = it && T && T.stack.includes(it) ? [it] : []; }   // T66: the spell the offer named
       else if (rd.src === 'all' && T) { const mine = k => rd.what.includes(k) ? T.stack.filter(x => x.g === g && x.ctx !== ctx && !x.manaAbility && x.kind === k) : []; items = mine('spell').concat(mine('ability')); }
       else if (rd.src === 'evt') {
