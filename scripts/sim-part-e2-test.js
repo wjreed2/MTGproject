@@ -6163,6 +6163,16 @@ row('Unexpected Results: a nonland top card is cast for free; a land top card go
     check('Unexpected Results: a Forest from the top onto the battlefield, the spell back in hand', !!cr && g.bf.filter(o => o.def.name === 'Forest').length === n0 + 1 && g.you.hand.some(o => o.def.name === 'Unexpected Results'), [!!cr, g.bf.filter(o => o.def.name === 'Forest').length - n0, g.you.hand.map(o => o.def.name), H.log(/Unexpected|Forest|hand/i, 6)]);
     check('no gaps (land)', H.skips().length === 0, H.skips()); }
 });
+// e2 batch 27: Lich's Mastery (whenever you lose life, for each 1 life you lost, exile a permanent you control or a card from your hand or graveyard)
+row("Lich's Mastery: losing 3 life exiles three of mine (graveyard first, then hand)", () => { const H = mk({ me: ["Lich's Mastery", 'Gray Ogre', 'Gray Ogre', 'Hill Giant', 'Craw Wurm'].concat(Array(15).fill('Forest')), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put("me:Lich's Mastery"); H.t.active = g;
+  g.you.hand.splice(0).forEach(o => g.you.library.push(o));
+  const gy = [H.put('me:Gray Ogre', 'graveyard'), H.put('me:Gray Ogre', 'graveyard')], hw = H.put('me:Craw Wurm', 'hand'), hg = H.put('me:Hill Giant', 'hand');
+  g.loseLife(3); H.settle();
+  check("Lich's Mastery: both graveyard cards and the cheaper hand card exiled", gy.every(o => o.zone === 'exile') && hg.zone === 'exile' && hw.zone === 'hand', [gy.map(o => o.zone), hg.zone, hw.zone, H.log(/Lich|exiles/i, 6)]);
+  check("Lich's Mastery: still on the battlefield", g.bf.some(o => o.def.name === "Lich's Mastery"), g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

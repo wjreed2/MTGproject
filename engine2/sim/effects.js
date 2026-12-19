@@ -3343,6 +3343,17 @@ const OPS = {
     const rd = RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'replace' || rd.form === 'hideaway' || rd.form === 'stack_instead') return false;   // read and done elsewhere
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'exile: ' + rd.unread); }
+    if (rd.form === 'own_any') {   // e2 (Lich's Mastery; read/exile.js): one of yours: a graveyard card first, then the least wanted card in hand, then the least valuable permanent (the source last)
+      if (ctx.announcing) return false;
+      const val = o => (o.def.mv || 0) + (o.def.isLand ? 1 : 0);
+      const gy = g.you.graveyard.slice().sort((x, y) => val(x) - val(y)), hand = g.you.hand.slice().sort((x, y) => val(x) - val(y));
+      const bf = g.bf.filter(o => o.zone === 'battlefield' && (o.home || g) === g && !o.phasedOut).sort((x, y) => (x === ctx.src) - (y === ctx.src) || (x.isToken ? -1 : 0) - (y.isToken ? -1 : 0) || val(x) - val(y));
+      const pick = gy[0] || hand[0] || bf[0];
+      if (!pick) return false;
+      const from = pick.zone; g.move(pick, 'exile'); if (pick.zone !== 'exile') return false;
+      g.note(`    exiles ${pick.def.name} from the ${from}`); ctx.last = [pick]; (ctx.exiled = ctx.exiled || []).push(pick);
+      return true;
+    }
     if (rd.form === 'hand_gy_pick') {   // T326 (Mairsil, the Pretender; read/exile.js): one card of those types from your hand or graveyard
       if (ctx.announcing) return false;
       const cands = g.you.hand.concat(g.you.graveyard).filter(o => rd.types.some(t => o.def.types.has(t)));
