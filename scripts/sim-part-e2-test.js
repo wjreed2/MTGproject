@@ -5859,6 +5859,23 @@ row('Ethereal Valkyrie', () => { const H = mk({ me: ['Ethereal Valkyrie', 'Hill 
   check('Ethereal Valkyrie: a later turn: cast for its mana cost less {2}', !!info && g.spellCost(Object.assign({}, o, { zone: 'exile', foretold: 1, foretoldCut: 2 }), 'foretell').generic === Math.max(0, o.def.cost.generic - 2) && o.zone !== 'exile', [!!info, o && o.def.name, o && o.zone, want, H.log(/./, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 23: Chancellor of the Annex (revealed from the opening hand: each opponent's first spell of the game is countered unless they pay {1})
+row('Chancellor of the Annex', () => { const H = mk({ me: ['Chancellor of the Annex'], op: ['Hill Giant', 'Grizzly Bears', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op');
+  const ch = H.find('me:Chancellor of the Annex', ['library', 'hand']); if (ch.zone !== 'hand') g.move(ch, 'hand');
+  g.openingHandActions(true);
+  check('Chancellor of the Annex: revealed from the opening hand', (g.annexReveals || []).length === 1 && H.log(/revealed from the opening hand/, 4).length === 1, H.log(/./, 4));
+  for (const o of go.bf.slice()) if (o.def.isLand) go.move(o, 'library');
+  go.you.pool.length = 0;
+  for (let i = 0; i < 2; i++) H.put('op:Forest');
+  const gb = H.put('op:Grizzly Bears', 'hand');
+  H.t.active = go; H.cast('op:Grizzly Bears', { keepTurn: true, noMana: true }); H.settle();
+  check("Chancellor of the Annex: the opponent's first spell (no mana left for {1}) is countered", gb.zone !== 'battlefield' && H.log(/Grizzly Bears is countered/, 6).length === 1, [gb.zone, H.log(/./, 6)]);
+  go.move(gb, 'hand'); for (const o of go.bf) o.tapped = false;
+  H.cast('op:Grizzly Bears', { keepTurn: true, noMana: true }); H.settle();
+  check('Chancellor of the Annex: their second spell is not', gb.zone === 'battlefield', [gb.zone, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

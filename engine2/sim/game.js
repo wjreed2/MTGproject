@@ -8108,6 +8108,12 @@ class Game {
     // T326 (lock hole, Scholar of the Lost Trove / Dreadhorde Arcanist): "If that spell would be put into your graveyard, exile it
     // instead" holds whenever it would go there from the stack: countered too, not only as it resolves (Game#move)
     obj.stackGyExile = !!info.exileAfter || (info.mode === 'gyextra' && !!d.castSelfGyExile);   // (T326 Glimpse the Cosmos)
+    // e2 (Chancellor of the Annex): this player's first spell of the game sets off each opponent's revealed Chancellor (Game#openingHandActions)
+    this.gameSpellCount = (this.gameSpellCount || 0) + 1;
+    if (this.gameSpellCount === 1 && this.table) for (const h of this.table.games) if (h !== this && !h.eliminated) for (const r of h.annexReveals || []) {
+      const op = h.opps.find(p => p.game === this); if (!op) continue;
+      h.queueDelayed(r.o, `${r.o.def.name} — counter that spell unless that player pays {1}`, { effects: r.rec.a.effects, evt: { obj, spell: obj, controller: 'opp', opp: op, event: 'cast_spell' } });
+    }
     // T326 (The Ruinous Powers): the permission's source's "When you cast a spell this way, …" (read/trigger_cast_spell.js castWay)
     { const ps = info.mode === 'exile' ? obj.permitSrc || (obj.stolen && obj.stolen.card && obj.stolen.card.permitSrc) : null;
       if (ps && ps.def) for (const rec of ps.def.triggers || []) { if (rec.keyword || !rec.a.trigger || rec.a.trigger.event !== 'cast_spell') continue; let r = null; try { r = require('./read/trigger_cast_spell').read(rec, ps.def); } catch (_) { r = null; } if (r && r.castWay) { const own = (obj.stolen && obj.stolen.from) || this; this.queueDelayed(ps, `${ps.def.name} — ${String(rec.a.text || '').replace(/^when you cast a spell this way,\s*/i, '')}`, { effects: rec.a.effects, carry: own !== this ? { thatController: own, removed: obj } : { removed: obj }, evt: { obj, spell: obj, controller: 'you', event: 'cast_spell' } }); } }   // ("its owner": the card's owner, ctx.thatController)
@@ -10894,6 +10900,16 @@ class Game {
       this.note(`${o.def.name} is revealed from the opening hand`);
       const g = this, effs = r.a.effects || [], text = r.a.text, f = () => { if (!g.eliminated && !g.over) g.queueDelayed(o, text, { effects: effs }); };
       (this.table ? this.table.nextUpkeep : (this.atUpkeep = this.atUpkeep || [])).push(f);
+    }
+    // e2 (Chancellor of the Annex): "… when each opponent casts their first spell of the game, counter that spell unless that player
+    // pays {1}" (read/trigger_cast_spell.js rd.opening): revealed, kept (annexReveals) for Game#cast to queue on each opponent's first spell
+    for (const o of this.you.hand.slice()) for (const r of o.def.triggers || []) {
+      if (r.keyword || !r.a || !r.a.trigger || r.a.trigger.event !== 'cast_spell') continue;
+      let rd = null; try { rd = require('./read/trigger_cast_spell').read(r, o.def); } catch (_) { rd = null; }
+      if (!rd || rd.opening !== 'first_spell') continue;
+      if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: o }, `Reveal ${o.def.name} from your opening hand`)) continue;
+      this.note(`${o.def.name} is revealed from the opening hand`);
+      (this.annexReveals = this.annexReveals || []).push({ o, rec: r });
     }
     // T326 (Sphinx of Foresight): "You may reveal this card from your opening hand. If you do, scry 3 at the beginning of your first
     // upkeep." (a static the data files around a branch; read/scry.js opening): revealed, its scry made for this player's first upkeep

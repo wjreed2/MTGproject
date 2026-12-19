@@ -379,6 +379,14 @@ function read(rec, def) {
     Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
     Object.defineProperty(tr, 'rdCast', { value: rd, enumerable: false, configurable: true, writable: true });
     return rd; }
+  // e2 (Chancellor of the Annex): "You may reveal this card from your opening hand. If you do, when each opponent casts their first
+  // spell of the game, counter that spell unless that player pays {1}.": revealed before the game (Game#openingHandActions
+  // annexReveals), queued by Game#cast for each opponent's first spell of the game (rd.opening); never heard as a cast
+  if (/^you may reveal this card from your opening hand\. if you do, when each opponent casts their first spell of the game, /i.test(String(rec.a.text || '').trim()) && (!tr.condition || /^first spell of the game$/i.test(String(tr.condition.text || '').trim()))) {
+    rd = { opening: 'first_spell', who: 'opp', adj: {}, condRead: true };
+    Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
+    Object.defineProperty(tr, 'rdCast', { value: rd, enumerable: false, configurable: true, writable: true });
+    return rd; }
   if (tr.rdCopyWatch) rd = { copyWatch: true, adj: {} };
   else rd = readHead(rec.a.text, def);
   if (!rd.unread) rd.condRead = condRestated(rd, tr.condition, headOf(rec.a.text, def));
@@ -493,7 +501,7 @@ function nthOk(G, rd, evt, src, F) {
 function fits(g, rd, evt, src, F) {
   const o = evt.obj; if (!o) return false;
   if (rd.copyWatch) return false;                                  // queued by copyStackSpell, never by a cast
-  if (rd.castWay) return false;                                    // T326: queued by Game#cast (the permission's source), never heard
+  if (rd.castWay || rd.opening) return false;                     // T326: queued by Game#cast (the permission's source), never heard (e2: rd.opening, Chancellor of the Annex, the same)
   if (evt.copy && !rd.copy) return false;                          // 707.10: a copy is not cast
   const mine = evt.controller !== 'opp';
   const caster = mine ? g : ((evt.opp && evt.opp.game) || o.home || g);
