@@ -2094,6 +2094,7 @@ function keywordTriggers(def) {
   // Ripple N (POOLA, 702.60a): Game#cast (Game#ripple); the data's own 'Ripple N' cast trigger goes.
   if (kw.has('ripple')) kwOwnCopies(def, /^ripple\b/i);
   if (kw.has('haunt')) kwOwnCopies(def, /^haunt\b/i);
+  if (kw.has('demonstrate')) kwOwnCopies(def, /^demonstrate\b/i);   // T326 (Transforming Flourish): Game#cast runs the rule's trigger (702.144a); the data's own copy goes
   if (kw.has('paradigm')) kwOwnCopies(def, /^paradigm\b/i);   // T4: the data's own 'Paradigm (…)' static (Restoration Seminar: exile + copy_spell): Game#castParadigm runs the rule
   if (kw.has('epic')) kwOwnCopies(def, /^epic\b/i);
   if (kw.has('gravestorm')) kwOwnCopies(def, /^gravestorm\b/i);   // T10: Game#cast runs the rule's trigger (702.69a)

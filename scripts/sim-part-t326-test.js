@@ -23062,5 +23062,23 @@ row("Glowcap Lantern unattached: Centaur Courser attacks without exploring", () 
   H.turn('me', { attack: [['me:Centaur Courser', 'op']] });
   check('no explore', H.log(/explores/).length === 0, H.log(/explore/i, 5));
 });
+// (Transforming Flourish: "Demonstrate" (the rule's trigger, Game#cast; the data's own copy dropped, cards.js kwOwnCopies) / "Destroy target
+// artifact or creature you don't control. If that permanent is destroyed this way, its controller exiles cards from the top of their library
+// until they exile a nonland card, then they may cast that card without paying its mana cost." (read/play_from_zone.js byOwner))
+console.log("Transforming Flourish: destroys op's Hill Giant; op exiles Forest then Gray Ogre and casts Gray Ogre free; demonstrate asks once");
+row("Transforming Flourish: no demonstrate copy -> op's Hill Giant destroyed, op exiles until Gray Ogre and casts it free", () => {
+  const H = mk({ me: ['Transforming Flourish'], op: ['Hill Giant', 'Gray Ogre', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('op:Hill Giant'); H.settle();
+  const og = H.find('op:Gray Ogre'), fo = H.find('op:Forest');
+  o.you.library.splice(o.you.library.indexOf(og), 1); o.you.library.unshift(og); o.you.library.splice(o.you.library.indexOf(fo), 1); o.you.library.unshift(fo);
+  let asked = 0; g.pilot.chooseMay = (gg, c, why) => { if (/demonstrate/.test(why || '')) { asked++; return false; } return true; };
+  H.cast('me:Transforming Flourish', { aim: 'op:Hill Giant' });
+  check('demonstrate asked once (no double trigger)', asked === 1, [asked, H.log(/emonstrate/, 6)]);
+  check('Hill Giant destroyed', hg.zone === 'graveyard', [hg.zone]);
+  check('Forest exiled', fo.zone === 'exile', [fo.zone]);
+  check('Gray Ogre cast by op, on op\'s battlefield', og.zone === 'battlefield' && o.bf.includes(og), [og.zone, H.log(/Gray Ogre|exile/i, 8)]);
+  check('no stand-ins left in my exile', g.you.exile.length === 0, g.you.exile.map(x => x.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -15392,6 +15392,15 @@ function castNow(g, e, ctx, rd, ff) {
       // else "last"; the card is what this ability exiled)
       if (!cands.length && rd.verb === 'cast' && /\bthe exiled card\b/.test(String(rd.words || rd.own || ''))) cands = (ctx.exiledBorrowed || []).concat(ctx.exiled || []).filter(o => o && o.zone === 'exile').slice(-1);
       if (!cands.length) return false;
+      // T326 (Transforming Flourish, read/play_from_zone.js byOwner): "then they may cast that card": its owner, who exiled it, casts it
+      if (rd.byOwner) {
+        // (the exile left this player stand-ins for another player's cards, Game#borrow: those go, the card stays in its owner's exile)
+        const real = cands.map(x => (x.stolen && x.stolen.card ? x.stolen.card : x)), c = real.find(x => !x.def.isLand && x.zone === 'exile');
+        for (const x of cands) if (x.stolen) dropBorrow(g, x);
+        if (!c) return false;
+        const h = (g.table ? g.table.games : [g]).find(x => x.you.exile.includes(c)) || g;
+        return castFreeNow(h, [c], 1) > 0;
+      }
       // another player's card ("that player exiles cards from the top of their library …": Bismuth Mindrender): cast through a stand-in
       // T326 (Nathan Drake): paying for it, the first of them (most mana value first) that can be cast now; another player's card is
       // borrowed only for the cast it gets (before: every card was borrowed, and only the first nonland card was tried)
