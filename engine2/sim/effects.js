@@ -11115,11 +11115,12 @@ const OPS = {
       const f = e.target.object;
       // (T326, Scion of Stygia: "choose target creature an opponent controls, then roll a d20. 1—9 | Tap that creature …": an
       // opponent's creature, the rows' "that creature" (ctx.aimed); before, only this player's creatures were looked at)
-      const opp = f.controller === 'opp';
-      const picks = chosen(g, e, ctx, () => { const cands = (opp ? g.foreignBf() : g.bf).filter(o => (o.home || g).isCreature(o) && F.matches(o.home || g, opp ? Object.assign({}, f, { controller: null }) : f, o, ctx.src) && legalTarget(g, o, ctx)); return cands.length ? [(g.pilot.chooseCreatures(g, cands, 1, opp ? 'tap' : 'copy', Object.assign({}, ctx, { copyTarget: !opp })) || []).find(o => cands.includes(o)) || cands[0]] : []; });
+      // (e2, Six-Sided Die: "choose target creature" with no controller: anyone's, the rows' "it"; the AI aims as at a foe's)
+      const opp = f.controller === 'opp' || !f.controller;
+      const picks = chosen(g, e, ctx, () => { const cands = (f.controller === 'opp' ? g.foreignBf() : !f.controller ? g.bf.concat(g.foreignBf()) : g.bf).filter(o => (o.home || g).isCreature(o) && F.matches(o.home || g, opp ? Object.assign({}, f, { controller: null }) : f, o, ctx.src) && legalTarget(g, o, ctx)); return cands.length ? [(g.pilot.chooseCreatures(g, cands, 1, opp ? 'tap' : 'copy', Object.assign({}, ctx, { copyTarget: !opp })) || []).find(o => cands.includes(o)) || cands[0]] : []; });
       if (ctx.announcing) return false;
       if (ctx.announced && ctx.announced.has(e)) ctx.rollTarget = picks[0] || null;
-      if (opp) { const t = (picks || []).filter(o => o && o.zone === 'battlefield' && legalTarget(g, o, ctx)); if (!t.length) { g.note('    no legal target: nothing happens'); return false; } ctx.aimed = t; }
+      if (opp) { const t = (picks || []).filter(o => o && o.zone === 'battlefield' && legalTarget(g, o, ctx)); if (!t.length) { g.note('    no legal target: nothing happens'); return false; } ctx.aimed = t; if (!f.controller) { ctx.last = t.slice(); ctx.dieIt = t[0]; } }
     }
     if (rd.form === 'planar' && !ctx.announcing) return rollPlanar(g, rd.n || 1, ctx);
     // Squid Fire Knight: that player's next roll this turn is one die more, and this player ignores one (rollDiceN reads it)
@@ -11161,6 +11162,9 @@ const OPS = {
     if (!rd.table) return true;                 // the result is read by what follows ("equal to the result")
     const i = rd.table.findIndex(([lo, hi]) => r >= lo && r <= (hi == null ? Infinity : hi));
     if (i < 0) return true;
+    // (e2, Six-Sided Die: "Choose target creature. Roll …  5 — Destroy it.": the rows' "it" is the roll's target, read as the event's object)
+    if (ctx.dieIt) { const it = ctx.dieIt, ev = ctx.evt, bl = ctx.blinked; ctx.dieIt = null; ctx.evt = Object.assign({}, ev || {}, { obj: it }); ctx.blinked = [it]; ctx.dieRowIt = it;
+      try { run(g, e.modes.options[i], ctx); } finally { ctx.evt = ev; ctx.blinked = bl; ctx.dieRowIt = null; } return true; }
     run(g, e.modes.options[i], ctx);
     return true;
   },
@@ -11199,7 +11203,7 @@ const OPS = {
   // Kari Zev's Expertise: "You may cast a spell with mana value 2 or less from your hand without paying its mana cost",
   // filed as a cost reduction in a spell: the free cast, as the play permission reads it.
   cost_reduction(g, e, ctx) {
-    { const r0 = RC_READ(e, ctx);
+    { const r0 = e.rd && e.rd.by ? e.rd : RC_READ(e, ctx);   // (RC_READ re-reads with a stand-in that has no effects: Ignite's play_free would be lost)
       if (r0 && r0.by === 'foretold_cut') {   // e2 (Ethereal Valkyrie; read/cost.js): the card exiled face down this way is foretold, for its mana cost less {n}
         if (ctx.announcing) return false;
         const os = (ctx.last || []).filter(o => o && o.zone === 'exile' && o.exiledFaceDown && !o.stolen);
@@ -12820,6 +12824,14 @@ function removal(g, e, ctx, act) {
     if (!pool.length) { g.note('    no creature attacked this turn'); return false; }
     const o = randomPick(g, pool, 1)[0];
     g.note(`    at random, of ${pool.map(x => x.def.name).join(', ')}: destroy ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`);
+    ctx.removed = o; act(o, g.isForeign(o) ? o.home : undefined);
+    if (g.table) g.table.settle();
+    return true;
+  }
+  // e2 (Six-Sided Die): "Choose target creature. Roll a six-sided die. … 5 — Destroy it. 6 — Exile it.": the roll's target (ctx.dieRowIt)
+  if (!f && xr && xr.anaphor === 'it' && ctx.dieRowIt) {
+    if (ctx.announcing) return false;
+    const o = ctx.dieRowIt; if (o.zone !== 'battlefield' || !legalTarget(g, o, ctx)) return false;
     ctx.removed = o; act(o, g.isForeign(o) ? o.home : undefined);
     if (g.table) g.table.settle();
     return true;

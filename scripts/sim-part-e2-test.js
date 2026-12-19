@@ -5904,6 +5904,17 @@ row('Edgar, King of Figaro', () => { const H = mk({ me: ['Edgar, King of Figaro'
   check('Edgar: a new turn: the first flip is won again', c3.w === 1 && !c3.lost, c3);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 24: Six-Sided Die (choose target creature; roll a six-sided die: six results, each on it)
+for (const r of [1, 2, 3, 4, 5, 6]) row('Six-Sided Die rolls ' + r, () => { const H = mk({ me: ['Six-Sided Die'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op');
+  const hg = H.put('op:Hill Giant'); const l0 = g.you.life;
+  H.t.active = g; g.rng = () => (r - 0.5) / 6;
+  H.cast('me:Six-Sided Die', { keepTurn: true }); H.settle();
+  const c = go.chars(hg), want = { 1: () => hg.zone === 'battlefield' && c.toughness === 1 && c.power === 3, 2: () => ((hg.counters || {})['-1/-1'] || 0) === 2 && c.toughness === 1,
+    3: () => hg.zone === 'graveyard' && g.you.life === l0 + 3, 4: () => hg.zone === 'graveyard', 5: () => hg.zone === 'graveyard', 6: () => hg.zone === 'exile' }[r];
+  check('Six-Sided Die ' + r + ': its result happened to the target', want(), [hg.zone, c.power, c.toughness, hg.counters, g.you.life - l0, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

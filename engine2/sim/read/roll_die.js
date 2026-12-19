@@ -63,7 +63,7 @@ function readWords(s) {
 
 function read(e, a, def) {
   if (!e || e.op !== 'roll_die') return null;
-  const own = lc(e.text).replace(/\.$/, '');
+  const own = lc(e.text).replace(/\.$/, '').replace(/\.\s+\d+\s*[—|].*$/, '');   // (e2 Six-Sided Die: the result rows filed in the roll's own words)
   let s = own && VERB.test(own) ? own : '';
   if (!s && a && a.text) { const hit = sentences(String(a.text).split('\n')[0]).map(x => x.replace(/\.$/, '')).filter(x => VERB.test(x)); if (hit.length === 1) s = hit[0]; }
   if (a && a.kind === 'replacement' && a.text) s = lc(a.text).replace(/^[a-z' ]+ — /, '').replace(/\.$/, '');
@@ -86,7 +86,7 @@ function read(e, a, def) {
 // fromModal makes it the roll it is (op roll_die, e.sides; read below takes the rows from tableOf when the options carry none).
 function tableOf(at, n) {
   const ls = String(at || '').split('\n').map(x => x.trim());
-  if (!ls.length || !/(?:^|[.:]\s|—\s)roll a d(\d+)\.?$/i.test(ls[0])) return null;
+  if (!ls.length || !/(?:^|[.:]\s|—\s)roll a (?:d(\d+)|six-sided die)\.?$/i.test(ls[0])) return null;   // (e2 Six-Sided Die: "roll a six-sided die", a d6)
   const rows = ls.slice(1).map(rangeOf);
   return rows.length === n && rows.every(Boolean) ? rows : null;
 }
@@ -97,8 +97,8 @@ function fromModal(def) {
     const a = rec && (rec.a || rec); if (!a || !a.text) continue;
     for (const e of listOf(a.effects, [])) {
       if (!e || e.op !== 'modal' || !e.modes || !Array.isArray(e.modes.options) || e.sides) continue;
-      const m = /roll a d(\d+)\.?$/i.exec(String(a.text).split('\n')[0].trim());
-      if (m && tableOf(a.text, e.modes.options.length)) { e.op = 'roll_die'; e.sides = +m[1]; }
+      const m = /roll a (?:d(\d+)|(six)-sided die)\.?$/i.exec(String(a.text).split('\n')[0].trim());
+      if (m && tableOf(a.text, e.modes.options.length)) { e.op = 'roll_die'; e.sides = m[2] ? 6 : +m[1]; }
     }
     // the rows' "1—9 | " is the table's, not the words of the steps under it (Scion of Stygia's "1—9 | Tap that creature.",
     // Mathise's "20 | Copy that spell."): the table is kept on the roll (e.rdTable) and each step reads its own words

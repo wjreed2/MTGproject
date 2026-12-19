@@ -193,6 +193,7 @@ function readClause(c0, quotes, e, a, def, whole) {
   let whereX = null;
   c = c.replace(/, where x is ([^.]+)$/, (m, x) => { whereX = x.trim(); return ''; });
   c = c.replace(/^[•·]\s*/, '');
+  c = c.replace(/^\d+(?:[—–-]\d+)? — (?=(?:it|that creature)\b)/, '');   // e2 (Six-Sided Die): a die result's label ("1 — It has base toughness 1 …")
   c = c.replace(/\byou may have (.+?) become\b/, (m, x) => { sp.may = true; return x + ' becomes'; });
   // P23b: "this creature's base power and toughness become 4/1" is "this creature has base power and toughness 4/1"
   c = c.replace(/^(.+?)'s base power and (?:base )?toughness (?:becomes?|are) (\d+|x)\/(\d+|x)\b(?! or \d)/, '$1 has base power and toughness $2/$3');
