@@ -14259,6 +14259,12 @@ function gyReturn(g, e, ctx) {
 
   if (!rd || rd.form === 'unread' || !rd.form) return skip(g, ctx, 'graveyard return not read: ' + String((rd && rd.unread) || e.text || '').slice(0, 100));
   if (rd.form === 'by') return false;
+  if (rd.form === 'manifest_exiled') {   // T326 (Jeskai Infiltrator; read/reanimate.js): the cards this ability exiled (the pile), each manifested
+    if (ctx.announcing) return false;
+    const cs = g.shuffle((ctx.exiled || []).filter(o => o && o.zone === 'exile' && g.you.exile.includes(o)).slice());
+    let n = 0; for (const o of cs || []) if (g.manifest(o, false)) n++;
+    return n > 0;
+  }
   if (rd.form === 'those_one_bf') {   // e2 (Back for Seconds; read/reanimate.js): one card the return before it took (still in the hand it went to), onto the battlefield instead
     if (ctx.announcing) return false;
     const cs = (ctx.last || []).filter(o => o && o.def && o.zone === 'hand' && g.you.hand.includes(o) && (o.def.mv || 0) <= rd.mvLe && (o.def.isPermanent !== false));

@@ -1727,7 +1727,7 @@ module.exports.P50_PLAYED = k => P50_KW.includes(k) || /cycling$/.test(k);
 //       single-faced permanent never transforms).
 //   daybound / nightbound: plain (702.145; table.js applies day and night).
 //   manifest / manifest dread / cloak: { forms: ['manifest'] }   every ability that names the keyword must carry an effect
-//       a reader reads as that keyword (play_from_zone / create_token rd.form 'manifest', read/exile.js 'x_creatures'); an
+//       a reader reads as that keyword (play_from_zone / create_token rd.form 'manifest', read/exile.js 'x_creatures', read/reanimate.js 'manifest_exiled'); an
 //       ability that names it with no such effect (the data dropped it, or filed it as look_at) is unread.
 const FACE_KW = ['morph', 'megamorph', 'disguise'];
 for (const name of FACE_KW) {
@@ -1776,7 +1776,7 @@ SPECIAL.transform = (def) => {
   return { param: null, back: b.name, layout: 'transform', n: 1 };
 };
 const MANIFEST_KW = { manifest: /\bmanifest/, 'manifest dread': /\bmanifests? dread\b/, cloak: /\bcloak/ };
-const manifestEffect = e => !!(e && e.rd && !e.rd.unread && (e.rd.form === 'manifest' || e.rd.form === 'x_creatures' || (e.rd.form === 'by' && /manifest|cloak/.test(e.rd.by || ''))));
+const manifestEffect = e => !!(e && e.rd && !e.rd.unread && (e.rd.form === 'manifest' || e.rd.form === 'x_creatures' || e.rd.form === 'manifest_exiled' || (e.rd.form === 'by' && /manifest|cloak/.test(e.rd.by || ''))));
 function anyManifest(effs) { for (const e of effs || []) { if (!e) continue; if (manifestEffect(e)) return true; for (const k of ['sub', 'then', 'else']) if (e[k] && anyManifest([].concat(e[k]))) return true; if (e.modes && Array.isArray(e.modes.options) && e.modes.options.some(o => anyManifest([].concat(o)))) return true; } return false; }
 for (const name of Object.keys(MANIFEST_KW)) {
   DONE.push(name);

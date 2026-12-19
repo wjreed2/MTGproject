@@ -94,6 +94,9 @@ function read(e, a, def, cl) {
     if (e.rd && e.rd.key === key) return e.rd;
   }
   const own = lc(e.text).replace(/\.$/, '');
+  // T326 (Jeskai Infiltrator): "exile it and the top card of your library in a face-down pile, shuffle that pile, then manifest those
+  // cards": the cards those exiles took, each put onto the battlefield face down as a 2/2 (701.40; effects.js gyReturn 'manifest_exiled')
+  if (/^then manifest those cards$/.test(own) && /\bexile it and the top (?:card|two cards|three cards) of your library in a face-down pile, shuffle that pile, then manifest those cards\b/.test(lc(a && a.text)) && a && (a.effects || []).filter(x => x && x.op === 'exile').length >= 2) { const r = { key, form: 'manifest_exiled', to: 'battlefield', from: 'you', gy: false }; e.rd = r; return r; }
   // T326 (Revival Experiment): "For each permanent type, return up to one card of that type from your graveyard to the battlefield"
   // (effects.js gyReturn 'per_type')
   if (/^for each permanent type, return up to one card of that type from your graveyard to the battlefield$/.test(own)) { const r = { key, form: 'per_type', to: 'battlefield', from: 'you', gy: true }; e.rd = r; return r; }

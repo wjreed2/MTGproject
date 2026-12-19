@@ -22572,5 +22572,20 @@ row('Bomb Squad: my upkeep adds a fuse counter to each creature with one; the fo
   check('upkeep: fourth fuse counter, Hill Giant destroyed, I take 4', hg.zone === 'graveyard' && g.you.life === l0 - 4, [hg.zone, l0, g.you.life, H.log(/Bomb|Giant|fuse/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Jeskai Infiltrator: "When this creature deals combat damage to a player, exile it and the top card of your library in a face-down
+// pile, shuffle that pile, then manifest those cards." (read/reanimate.js manifest_exiled; effects.js gyReturn: the cards this
+// ability exiled, each manifested))
+console.log("Jeskai Infiltrator: unblockable alone; its combat damage turns it and the top card into two face-down 2/2s");
+row('Jeskai Infiltrator attacks alone, hits op: it and the top card come back as two manifested 2/2s', () => {
+  const H = mk({ me: ['Jeskai Infiltrator', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const ji = H.put('me:Jeskai Infiltrator'); ji.sick = false; const go = H.put('op:Gray Ogre'); go.sick = false;
+  const topc = top(H, 'me:Hill Giant'); H.settle();
+  const l0 = o.you.life;
+  H.turn('me', { attack: [['me:Jeskai Infiltrator', 'op']] });
+  check('op took 2 (Gray Ogre could not block it)', o.you.life === l0 - 2, [l0, o.you.life, H.log(/Infiltrator|block/i, 8)]);
+  const fd = g.bf.filter(c => c.faceDown);
+  check('two face-down 2/2s: the Infiltrator and the top card of the library', fd.length === 2 && fd.includes(ji) && g.bf.includes(ji) && fd.every(c => g.chars(c).power === 2 && g.chars(c).toughness === 2), [fd.map(c => c.def.name), ji.zone, topc.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
