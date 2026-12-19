@@ -19656,7 +19656,7 @@ for (const op of Object.keys(OPS)) {
 // T326 (Clockwork Beetle): a removal read as "… at end of combat" (read/remove_counter.js rd.later) is a delayed trigger made now
 { const rc1 = OPS.remove_counter;
   OPS.remove_counter = function (g, e, ctx) {
-    const rd = e && e.op === 'remove_counter' ? RRC.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) : null;
+    const rd = e && e.op === 'remove_counter' ? e.rd : null;   // (the reading made at load, read/remove_counter.js parse: not read again here)
     if (!rd || !rd.later || ctx.announcing || ctx.lateNow) return rc1.call(this, g, e, ctx);
     const c2 = Object.assign({}, ctx, { lateNow: true });
     later(g, ctx, rd.later, () => rc1.call(this, g, e, c2));
