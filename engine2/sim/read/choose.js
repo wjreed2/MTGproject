@@ -295,7 +295,7 @@ function readWords(w, e, a, def) {
   // T50: "change the target of target spell that targets only a single creature to this creature" (Muck Drubb): any spell (an
   // Aura spell too), not optional (must)
   if (/^change the target of target spell that targets only a single creature to (?:this creature|~)$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'to_self', anySpell: true, must: true };
-  if ((m = /^(?:\+ ?\{[^}]+\}(?:\{[^}]+\})* — )?(you may )?(?:change the target of|choose new targets for) target (spell or ability|spell|instant or sorcery spell)( with a single target)?$/.exec(t))) return { form: 'retarget', kind: m[2], single: !!m[3], may: !!m[1] };   // (T11: a spree mode's "+ {1} —", Return the Favor)
+  if ((m = /^(?:\+ ?\{[^}]+\}(?:\{[^}]+\})* — )?(you may )?(?:change the target of|choose new targets for) target (spell or ability|spell|instant or sorcery spell|activated ability)( with a single target)?$/.exec(t))) return { form: 'retarget', kind: m[2], single: !!m[3], may: !!m[1] };   // (T11: a spree mode's "+ {1} —", Return the Favor)
   // e2 (Wyll's Reversal): "Choose target spell or ability with one or more targets." holds that item for the rows after it (hold);
   // "You may choose new targets for that spell or ability." retargets the held one (held)
   if (/^choose target spell or ability with one or more targets$/.test(t)) return { form: 'retarget', kind: 'spell or ability', single: false, may: true, hold: true };

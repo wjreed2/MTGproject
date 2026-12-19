@@ -9698,7 +9698,10 @@ class Game {
     const n = this.newObj(o.def, 'gone');
     // Auras and Equipment stay attached to the permanent under its new controller (a change of control is not a zone change);
     // the state-based check then asks whether each may still be (704.5m "Enchant creature you control", 704.5n).
-    const reattach = (from, to) => { for (const hh of this.table ? this.table.games : [h, this]) for (const x of hh.bf) if (x.attachedTo === from) { x.attachedTo = to; hh.dirty(); } };
+    // (T326, Eriette: a Pacifism-style Aura holds its host as pacifies / goads, the host it as pacified / neutered: the same
+    // permanent, so those follow it too, else 704.5m would take the Aura off a host that never left)
+    const reattach = (from, to) => { for (const hh of this.table ? this.table.games : [h, this]) for (const x of hh.bf) { if (x.attachedTo === from) { x.attachedTo = to; hh.dirty(); } if (x.pacifies === from) { x.pacifies = to; hh.dirty(); } if (x.goads === from) { x.goads = to; hh.dirty(); } }
+      if (from.pacified) { to.pacified = from.pacified; from.pacified = null; } if (from.neutered) { to.neutered = from.neutered; from.neutered = null; } };
     n.stolen = { from: h, card: o }; n.isToken = o.isToken; n.counters = o.counters ? Object.assign({}, o.counters) : null;
     n.damage = o.damage; n.tapped = opts.untap ? false : o.tapped; n.sick = !opts.haste; n.enteredTurn = this.turn;
     if (o.goad) n.goad = o.goad;   // 701.15: a goad is on the permanent; a change of control keeps it

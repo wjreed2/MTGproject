@@ -1320,7 +1320,11 @@ function chooseOppNow(g, e, ctx) {
 /** The AI's "target player": itself when the effect (and those after it about the same player, ctx.tpChain) only helps. */
 // e2 (Invoke Justice): +1/+1 counters distributed among a target player's creatures: the AI's own
 const selfCounters = (e, ctx) => !!(e && e.op === 'put_counter' && (r => r && r.form === 'distribute_player' && (r.kind || '+1/+1') === '+1/+1')(RD_PC.read(e, ctx && ctx.rec ? ctx.rec.a : null, ctx && ctx.src && ctx.src.def)));
-function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []), sc = selfCounters(e, ctx); return (PLAYER_SELF_OPS.has(e.op) || sc) && !ops.some((o, i) => PLAYER_HARM_OPS.has(o) && !(i === 0 && sc)); }
+// T326 (Torrent of Souls: "Creatures target player controls get +2/+0 and gain haste"; Great Oak Guardian): a pump that only adds,
+// or a keyword that only helps, for all of one target player's creatures: the AI's own
+const HELP_KW = /^(?:haste|flying|trample|vigilance|lifelink|deathtouch|first strike|double strike|menace|reach|hexproof|indestructible|shroud)$/i;
+const selfBoost = e => !!(e && e.target && e.target.object && e.target.object.all && ((e.op === 'pump' && e.pump && (+e.pump.p || 0) >= 0 && (+e.pump.t || 0) >= 0 && ((+e.pump.p || 0) + (+e.pump.t || 0)) > 0) || (e.op === 'grant_keyword' && HELP_KW.test(String(e.keyword || '').trim()))));
+function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []), sc = selfCounters(e, ctx); return (PLAYER_SELF_OPS.has(e.op) || sc || selfBoost(e)) && !ops.some((o, i) => PLAYER_HARM_OPS.has(o) && !(i === 0 && sc)); }
 /** "That player" / "target player" in an effect, as runList sets it for each effect: the cursed player, else the event's. */
 function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || aimerOpp(g, ctx) || ctx.modeChooser || stepOpp(g, ctx) || (ctx.tpLast && ctx.tpLast.opp) || null; }   // (tpLast: "target player … that player controls", Yosei)
 // T126: "Whenever ~ becomes the target of a spell or ability an opponent controls, destroy target nonland permanent that player
@@ -4605,6 +4609,7 @@ const OPS = {
     const whileOf = () => {
       if (SRC_DUR[rd.dur]) { const ws = SRC_DUR[rd.dur].map(k => F.whileFn(g, k, src)); return () => ws.every(w => w()); }
       if (rd.dur === 'tgt_enchanted') return n => !!n && (T ? T.games : [g]).some(h => h.bf.some(x => x.attachedTo === n && x.def.isAura));
+      if (rd.dur === 'att_attached') { const att = ctx.evt && ctx.evt.att; return n => !!n && !!att && att.zone === 'battlefield' && att.attachedTo === n; }   // T326 (Eriette)
       if (rd.dur === 'tgt_counter') return n => !!n && !!n.counters && n.counters[rd.ctr] > 0;   // T320: "for as long as it has a shield counter on it
       if (rd.dur === 'your_next') {
         // "until the end of your next turn": holds through the controller's next turn, ends when another turn begins
@@ -9121,6 +9126,19 @@ const OPS = {
     // Spring): the branch held, so the plain effect after it does not happen too.
     const nx = ctx.next;
     if (nx && !nx.condition && /\binstead\b/i.test(e.text || '') && (e.sub || []).some(x => x.op === nx.op)) { const r = (ctx.parentText = e.text || ctx.parentText, run(g, e.sub || [], ctx)); ctx.skipNext = true; return r; }
+    // T326 (Multiple Choice): "If X is 4 or more, do all of the above.": every branch before it in its list, in order, each
+    // as if its own condition held (no sub of its own in the data)
+    if (!(e.sub || []).length && /,\s*do all of the above\.?$/i.test(String(e.text || '').trim())) {
+      if (ctx.announcing) return false;
+      const d = ctx.src && ctx.src.def, lists = [(ctx.rec && ctx.rec.a && ctx.rec.a.effects) || []].concat(d ? [d.effects || [], d.spellEffects || []].concat((d.abilities || []).map(a => (a && a.effects) || [])) : []);
+      const list = lists.find(l => l.includes(e));
+      if (!list) return skip(g, ctx, 'do all of the above: no list');
+      const before = list.slice(0, list.indexOf(e)).filter(x => x && x.op === 'branch' && x.condition);
+      if (!before.length) return skip(g, ctx, 'do all of the above: nothing above');
+      let did = false; ctx.parentText = e.text || ctx.parentText;
+      for (const b of before) did = run(g, b.sub || [], ctx) || did;
+      return did;
+    }
     ctx.parentText = e.text || ctx.parentText; return run(g, e.sub || [], ctx);
   },
   repeat_for_each(g, e, ctx) {
@@ -9771,6 +9789,25 @@ const OPS = {
     const rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
     // "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): read/prevent_damage.js readUnprev, prevent.js
     // Call for Aid (read/restriction.js): "You can't attack that player this turn" / "You can't sacrifice those creatures this turn"
+    // T326 (Mizzium Meddler, read/restriction.js retarget_self): "you may change a target of target spell or ability to this
+    // creature": the item is the trigger's target, one whose targets this creature could take (retargetAims: the item's own
+    // filter, hexproof, 115.7); on resolution the controller may move one of them here (pilot.chooseRetargetSelf; the person is asked)
+    if (rd.form === 'retarget_self') {
+      const T = g.table, me = ctx.src; if (!T || !me) return false;
+      const optsOf = it => { const as = retargetAims(g, it).filter(a => a.was !== me && a.cands.includes(me)).map(a => Object.assign({}, a, { cands: [me] })); return as.length ? { it, aims: as } : null; };
+      const live = () => T.stack.filter(it => it.ctx !== ctx && stackObj(it) !== me).map(optsOf).filter(Boolean);
+      const [aimed] = chosen(g, e, ctx, () => { const opts = live(); if (!opts.length) return [];
+        const p = g.isHuman && g.pilot.chooseRetargetItem ? g.pilot.chooseRetargetItem(g, opts, me) : ((g.pilot.chooseRetargetSelf && g.pilot.chooseRetargetSelf(g, opts, me)) || {}).it || opts[0].it;
+        return p ? [p] : []; });
+      if (ctx.announcing) return false;
+      if (!aimed || me.zone !== 'battlefield' || !T.stack.includes(aimed)) return false;
+      const o = optsOf(aimed); if (!o) return false;
+      const pick = g.isHuman ? (g.pilot.chooseRetarget ? g.pilot.chooseRetarget(g, [o], me, aimed) : null) : (g.pilot.chooseRetargetSelf ? g.pilot.chooseRetargetSelf(g, [o], me) : null);
+      if (!pick || pick.it !== aimed || pick.to !== me) { g.note(`    ${me.def.name}: keeps ${(aimed.obj || aimed.src).def.name}'s targets`); return false; }
+      setRetarget(g, pick);
+      g.note(`    ${(aimed.obj || aimed.src).def.name} now targets ${me.def.name}`);
+      return true;
+    }
     if (rd.form === 'draw_game') { if (ctx.announcing) return false; if (g.table) g.table.drawGame((ctx.src ? ctx.src.def.name : 'an effect') + ': the game is a draw'); return true; }   // T326 (Divine Intervention; read/restriction.js)
     if (rd.form === 'attack_tax_turn') {   // e2 (War Tax, Sivitri; read/restriction.js rd.tax): a cost to attack, this turn or until your next turn
       if (ctx.announcing) return false;
@@ -10718,7 +10755,7 @@ const OPS = {
           if (!pick || !pick.to) return false;
           setRetarget(g, pick); return true;
         }
-        const items = T.stack.filter(it => stackObj(it) && it.obj !== ctx.src && (it.kind === 'spell' || kind === 'spell or ability') && (kind !== 'instant or sorcery spell' || (it.kind === 'spell' && (it.obj.def.types.has('instant') || it.obj.def.types.has('sorcery')))) && (() => {
+        const items = T.stack.filter(it => stackObj(it) && it.obj !== ctx.src && (kind === 'activated ability' ? it.kind === 'ability' && !!(it.ctx && it.ctx.activated) : (it.kind === 'spell' || kind === 'spell or ability')) && (kind !== 'instant or sorcery spell' || (it.kind === 'spell' && (it.obj.def.types.has('instant') || it.obj.def.types.has('sorcery')))) && (() => {
           const xs = aims(it); if (!xs.length) return false;
           if (single && targetCount(it) !== 1) return false;               // "with a single target" (115.7a): exactly one target, a player counted
           if (rd.toSelf) return xs.some(a => a.cands.includes(ctx.src));   // T11 (Spellskite): only a target this could become
@@ -12622,6 +12659,26 @@ function removal(g, e, ctx, act) {
     return ctx.returnedWay.length > 0;
   }
   if (f.or_self && !f.types && !f.sub) { if (ctx.announcing) return false; if (ctx.src && ctx.src.zone === 'battlefield') { act(ctx.src); return true; } return false; }
+  // T326 (read/bounce.js chosenPl, Multiple Choice): the caster may name a player as it resolves; the AI names the opponent whose
+  // least such permanent is worth the most (no one when no opponent has one), the person is asked. That player returns one of
+  // their own, their choice (an AI gives up its least: tapped first, then the cheapest; the person is asked).
+  if (xr && xr.chosenPl) {
+    if (ctx.announcing) return false;
+    const own = Object.assign({}, f, { controller: null });
+    const least = h => h.bf.filter(o => o.zone === 'battlefield' && F.matches(h, own, o, null)).sort((x, y) => (y.tapped ? 1 : 0) - (x.tapped ? 1 : 0) || x.def.mv - y.def.mv);
+    const opps = (g.livingOpps ? g.livingOpps() : []).filter(p => p.game && !p.game.eliminated && least(p.game).length);
+    if (!opps.length) { g.note('    chooses no player'); return false; }
+    const worth = p => { const c = least(p.game)[0]; return c ? c.def.mv || 0 : -1; };
+    const ai = opps.slice().sort((a, b) => worth(b) - worth(a))[0];
+    const pick = g.isHuman && opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, cardName(ctx)) || ai : ai;
+    const og = pick.game, cands = least(og);
+    g.note(`    chooses ${og.name}`);
+    const c = cands.length > 1 && og.isHuman && og.pilot.chooseOwnTargets ? (og.pilot.chooseOwnTargets(og, cands, 1, { op: e.op, optional: false, src: ctx.src }) || [])[0] || cands[0] : cands[0];
+    if (!c) return false;
+    g.note(`    ${og.name} returns ${c.def.name}`);
+    act(c, og);
+    return true;
+  }
   // e2 (Blizzard Specter: "Whenever this creature deals combat damage to a player, … That player returns a permanent they control to
   // its owner's hand"): the data's target_player is the damaged player (thatOppOf), never a target (read/bounce.js thatPlayer)
   const dmgThat = e.target.who === 'target_player' && ctx.trigger && ctx.evt && xr && xr.thatPlayer && !xr.targets && /^(?:deal_combat_damage|deals_damage)$/.test(String((ctx.triggerRec && ctx.triggerRec.a && ctx.triggerRec.a.trigger && ctx.triggerRec.a.trigger.event) || ''));

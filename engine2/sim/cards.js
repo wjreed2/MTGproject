@@ -137,6 +137,14 @@ function attachTriggerRefile(abilities) {
     const effs = (a && a.kind === 'static' && a.effects) || [];
     if (effs.length !== 1 || effs[0].op !== 'copy_permanent' || !effs[0].condition || !ATTACH_HEAD.test(String(effs[0].condition.text || '').trim().replace(/[.,]$/, ''))) return a;
     return Object.assign({}, a, { kind: 'triggered', layer: undefined, trigger: { event: 'becomes_attached', subject: { text: 'this Equipment' }, controller_scope: 'you', condition: null } });
+  }).map(a => {
+    // T326 (Eriette, the Beguiler): "Whenever an Aura you control becomes attached to a nonland permanent an opponent controls with
+    // mana value less than or equal to that Aura's mana value, gain control of that permanent …" filed as a static whose one effect
+    // carries the head as its condition: that trigger, the effect without it (read/trigger_becomes_attached.js reads the head)
+    const effs = (a && a.kind === 'static' && a.effects) || [];
+    const h = effs.length === 1 && effs[0].op === 'gain_control' && effs[0].condition && String(effs[0].condition.text || '').trim().replace(/[.,]$/, '');
+    if (!h || !/^whenever an aura you control becomes attached to /i.test(h)) return a;
+    return Object.assign({}, a, { kind: 'triggered', layer: undefined, effects: [Object.assign({}, effs[0], { condition: null, duration: null })], trigger: { event: 'becomes_attached', subject: null, controller_scope: 'you', condition: null } });
   });
 }
 function splitSpentRider(abilities) {

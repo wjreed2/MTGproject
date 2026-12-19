@@ -40,6 +40,8 @@ const DUR = [
   [/ for as long as that creature is enchanted$/, 'tgt_enchanted'],
   // T320: "for as long as it has a shield counter on it" (Shield Broker): while the permanent taken has a counter of that kind
   [/ for as long as (?:it|that creature|that permanent) has an? ([a-z][a-z0-9+/-]*) counter on it$/, 'tgt_counter'],
+  // T326 (Eriette, the Beguiler): "for as long as that Aura is attached to it": the becomes_attached trigger's Aura (evt.att)
+  [/ for as long as that aura is attached to it$/, 'att_attached'],
 ];
 const PERM = '(?:creature|artifact|enchantment|land|planeswalker|permanent|nonland permanent|artifact or creature|noncreature artifact|creature or planeswalker|creature or vehicle)';
 

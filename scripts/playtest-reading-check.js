@@ -217,10 +217,12 @@ function freeFromCondition(e, a, face, oracle) {
 function drawMoves(e, a, face, oracle) {
   try { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'draw')).read(JSON.parse(JSON.stringify(e)), a && JSON.parse(JSON.stringify(a)), { name: face && face.face_name, text: oracle || '' });
     const w = String(e.text || (a && a.text) || '').toLowerCase();   // into YOUR hand: drawToHand moves to the controller's hand
+    // (T326, 18 Dec: Conundrum Sphinx "each player chooses a card name. Then each player reveals the top card … that player puts it
+    // into their hand … on the bottom": read/reveal.js name_top_each reads all of it, the branches after it 'by' reveal)
     // e2 (Duskmantle Seer): "each player reveals the top card of their library, loses life equal to that card's mana value, then puts
     // it into their hand": the reveal before it reads all of it (read/reveal.js top_each_lose_hand; scripts/sim-part-e2-test.js)
     if (a && (a.effects || []).some(x => x && x.op === 'reveal')) { try { const b = JSON.parse(JSON.stringify(a)), rv = b.effects.find(x => x && x.op === 'reveal');
-      const r2 = require(path.join(ROOT, 'engine2', 'sim', 'read', 'reveal')).read(rv, b, { name: face && face.face_name, text: oracle || '' }); if (r2 && r2.form === 'top_each_lose_hand') return true; } catch (_) { /* flagged */ } }
+      const r2 = require(path.join(ROOT, 'engine2', 'sim', 'read', 'reveal')).read(rv, b, { name: face && face.face_name, text: oracle || '' }); if (r2 && (r2.form === 'top_each_lose_hand' || (r2.form === 'name_top_each' && !r2.unread))) return true; } catch (_) { /* flagged */ } }
     if (rd && !rd.unread && rd.form === 'by' && rd.by === 'reveal') return true;   // T175: the reveal that holds it puts them into the hand, not a draw (read/reveal.js each_top_pick)
     // T326 (Goblin Guide: "defending player reveals the top card … that player puts it into their hand"): the card into its owner's
     // hand (toOwner), the revealing player's (scripts/sim-part-t326-test.js)
@@ -371,6 +373,14 @@ function chosenPlayer(e, a) {
     if (e.op === 'scry' || e.op === 'draw' || e.op === 'discard') { const twin = (es, bs) => { for (let k = 0; k < (es || []).length; k++) { if (es[k] === e) return bs[k]; for (const f of ['sub', 'then', 'else']) { const r = Array.isArray(es[k] && es[k][f]) ? twin(es[k][f], bs[k][f]) : null; if (r) return r; } } return null; };
       const y = twin(a.effects, b.effects) || x, rs = require(path.join(ROOT, 'engine2', 'sim', 'read', e.op)).read(y, b, {});
       if (!!rs && !rs.unread && ((rs.who === 'that' && rs.thatIs === 'chosen') || (e.op === 'discard' && rs.who === 'chosen_opp'))) return true; }
+    // (T326, 18 Dec: Multiple Choice "you may choose a player. They return a creature they control to its owner's hand":
+    // read/bounce.js chosenPl, effects.js bounce: named as it resolves, no target; scripts/sim-part-t326-test.js)
+    if (e.op === 'bounce') { const rb = require(path.join(ROOT, 'engine2', 'sim', 'read', 'bounce')).read(x, b, null); if (rb && !rb.unread && rb.chosenPl) return true; }
+    // (T326, 18 Dec: Infernal Offering "Choose an opponent. You and that player each sacrifice a creature": read/sacrifice_forced.js
+    // who 'you_and_chosen', effects.js chooseOppNow: named as it resolves, no target; scripts/sim-part-t326-test.js)
+    if (e.op === 'sacrifice_forced') { const rs = RSF.read(x, b, null); if (rs && !rs.unread && rs.who === 'you_and_chosen') return true; }
+    // (the same card's "then that player returns a creature card from their graveyard": read/reanimate.js opp_own, chosen as it resolves)
+    if (e.op === 'reanimate') { const rr = require(path.join(ROOT, 'engine2', 'sim', 'read', 'reanimate')).readIn(x, b, null); if (rr && !rr.unread && rr.form === 'opp_own') return true; }
     return chosenOpp(e, a, b, x); } catch (_) { return false; }
 }
 // t34 (12 Dec), target_invented: "Choose an opponent. You and that player each create an X/X green Treefolk creature token."
@@ -746,6 +756,11 @@ function whoChooses(e, a, leaves) {
       if (rx && ((rx.chooser === 'owner' && (rx.form === 'graveyard' || rx.form === 'hand')) || rx.form === 'edict')) return null; }
     // RF3: "choose an opponent. That player returns a card from their graveyard" (read/reanimate.js form 'opp_own': the
     // controller chooses the opponent, that player picks the card, effects.js gyReturn)
+    // (T326, 18 Dec: Infernal Offering "Choose an opponent. Return a creature card from your graveyard to the battlefield, then
+    // that player returns a creature card from their graveyard to the battlefield": the same opp_own read on a reanimate, the
+    // chosen opponent picks theirs; scripts/sim-part-t326-test.js, AI and person, under the opponent's own control)
+    if (w && e.op === 'reanimate') { const rx = (() => { try { return require('../engine2/sim/read/reanimate').readIn(JSON.parse(JSON.stringify(e)), a, null); } catch (_) { return null; } })();
+      if (rx && !rx.unread && rx.form === 'opp_own') return null; }
     if (w && e.op === 'return_from_gy') { const rx = (() => { try { return require('../engine2/sim/read/reanimate').readIn(JSON.parse(JSON.stringify(e)), a, null); } catch (_) { return null; } })();
       if (rx && rx.form === 'opp_own') return null;
       // T126: "target player returns a creature card from their graveyard to their hand" (read/reanimate.js form 'pick', from 'that',
@@ -763,7 +778,9 @@ function whoChooses(e, a, leaves) {
     // that player picks from their own side (effects.js: the person is asked; Mana Breach, Overburden, Sunken Hope)
     // (e2, 17 Dec: also who target_player on a combat-damage trigger, "That player returns a permanent they control" (Blizzard
     // Specter): effects.js bounce dmgThat, the damaged player (thatOppOf). Proven: scripts/sim-part-e2-test.js, three seats)
-    if (w && e.op === 'bounce' && a.kind === 'triggered' && e.target && (e.target.who === 'controller' || (e.target.who === 'target_player' && a.trigger && /^(?:deal_combat_damage|deals_damage)$/.test(a.trigger.event || '')))) { const rx = (() => { try { const a2 = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e); return require('../engine2/sim/read/bounce').read(i >= 0 ? a2.effects[i] : JSON.parse(JSON.stringify(e)), i >= 0 ? a2 : a, null); } catch (_) { return null; } })();
+    // (T326, 18 Dec: also who each_player on an upkeep trigger, "At the beginning of each player's upkeep, that player returns a
+    // permanent they control" (Blood Clock): effects.js bounce upkThat, the player whose upkeep it is. Proven: sim-part-t326-test.js)
+    if (w && e.op === 'bounce' && a.kind === 'triggered' && e.target && (e.target.who === 'controller' || (e.target.who === 'target_player' && a.trigger && /^(?:deal_combat_damage|deals_damage)$/.test(a.trigger.event || '')) || (e.target.who === 'each_player' && a.trigger && a.trigger.event === 'upkeep'))) { const rx = (() => { try { const a2 = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e); return require('../engine2/sim/read/bounce').read(i >= 0 ? a2.effects[i] : JSON.parse(JSON.stringify(e)), i >= 0 ? a2 : a, null); } catch (_) { return null; } })();
       if (rx && rx.thatPlayer && !rx.targets) return null; }
     if (w && e.op === 'tuck') { const rx = (() => { try { const a2 = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e); return require('../engine2/sim/read/tuck').read(i >= 0 ? a2.effects[i] : JSON.parse(JSON.stringify(e)), i >= 0 ? a2 : a, null); } catch (_) { return null; } })();
       if (rx && rx.form === 'hand' && rx.who === 'target') return null; }
@@ -977,7 +994,11 @@ function checkFace(face, oracle, kwNames) {
       // actWhen: Warren Torchmaster). Read on JSON copies. Proven: scripts/sim-part-e2-test.js (the target chosen after the action).
       const rfxBuilt = all.some(x => x && x.op !== 'branch' && !x.condition && /^you may pay ((?:\{[^}]+\})+)\. when you do, /i.test(String(x.text || '').trim()) && !/\{x\}/i.test(String(x.text || '').split('.')[0]))
         || all.some(x => { if (!x || x.op !== 'branch') return false; try { const c = JSON.parse(JSON.stringify(x)); return RB.actWhen(c, a) && !!RB.reflexAct(c); } catch (_) { return false; } });
-      if (rm && !rfx && !rfxFight && !rfxBuilt && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
+      // T326 (18 Dec, Blood Spatter Analysis "Then sacrifice it if it has five or more bloodstain counters on it. When you do, return
+      // target creature card …"): read/branch.js subReflex marks the branch's "When you do," step the action's reflexive trigger
+      // (effects.js runList queues it after the sacrifice, its target chosen then). Read on a JSON copy. Proven: sim-part-t326-test.js
+      const rfxSub = (() => { try { return RB.subReflex(JSON.parse(JSON.stringify(a.effects || []))) > 0; } catch (_) { return false; } })();
+      if (rm && !rfx && !rfxFight && !rfxBuilt && !rfxSub && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
         W('reflexive_lost', `"when you do, ${rm[1].slice(0, 60)}" but the data has no "when you do" branch: its target is chosen as the ability goes on the stack, before the action (603.12)`); }
     // the trigger event
     const ev = a.trigger && a.trigger.event;

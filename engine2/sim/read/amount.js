@@ -231,6 +231,9 @@ function family(s) {
   if ((m = /^(two|three) cards for each flip$/.exec(s))) return { what: 'flipsAll', per: num(m[1]), t22: true };
   // T326 (Curse of Surveillance): "the number of Curses attached to that player": the player the source Aura enchants (filter.js)
   if (/^(?:the number of )?curses attached to (?:that|enchanted) player$/.test(s)) return { what: 'cursesOnEnch', t22: true };
+  // T326 (Odric, Blood-Cursed): "the number of abilities from among flying, first strike, …, and vigilance found among creatures you
+  // control" (each counted once): the listed keywords any creature of yours has (filter.js kwAmong)
+  if ((m = /^the number of abilities from among ([a-z ,]+?),? and ([a-z ]+) found among creatures you control$/.exec(s))) { const kws = m[1].split(/,\s*/).concat([m[2]]).map(x => x.trim()); if (kws.every(k => /^(?:flying|first strike|double strike|deathtouch|haste|hexproof|indestructible|lifelink|menace|reach|trample|vigilance|defender|flash|shroud|ward|prowess|infect|wither)$/.test(k))) return { what: 'kwAmong', kws, t22: true }; }
   // T326 (Niv-Mizzet, Guildpact): "the number of different color pairs among permanents you control that are exactly two colors"
   if (/^(?:the number of )?different colou?r pairs among permanents you control that are exactly two colou?rs$/.test(s)) return { what: 'colourPairs', t22: true };
   // T212: "all creature cards revealed this way" (Garruk, Caller of Beasts: put all of them into your hand): the revealed cards of

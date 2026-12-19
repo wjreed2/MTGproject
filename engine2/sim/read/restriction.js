@@ -979,6 +979,9 @@ function read(e, a, def, where) {
   rd.st = staticOf(e, a);
   // T326 (Jared Carthalion, True Heir): "You can't become the monarch this turn." (effects.js: Game#becomeMonarch refuses until the turn ends)
   if (/^you can'?t become the monarch this turn\.?$/.test(lc(e.text).trim())) { rd.form = 'no_monarch_turn'; return (e.rd = rd); }
+  // T326 (Mizzium Meddler): "you may change a target of target spell or ability to this creature" (115.7: one target of that item
+  // moves to this creature, if it could take it): effects.js restriction retargetSelf
+  if (/^you may change a target of target spell or ability to (?:this creature|~)\.?$/.test(lc(e.text).trim())) { rd.form = 'retarget_self'; return (e.rd = rd); }
   // T326 (Divine Intervention): "the game is a draw" (104.4a: effects.js Table#drawGame)
   if (/^the game is a draw\.?$/.test(lc(e.text).trim())) { rd.form = 'draw_game'; return (e.rd = rd); }
   // P54b: "Tap target permanent. Its activated abilities can't be activated" / "detain target creature" (two effects, one

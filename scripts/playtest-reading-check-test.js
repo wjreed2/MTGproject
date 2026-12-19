@@ -409,5 +409,60 @@ console.log('T42: an opponent chosen, not targeted, by a reader that reads the s
   check('…an exile no reader reads that way: still target_invented', codes(ot, OT).split(',').includes('target_invented'), codes(ot, OT));
 }
 
+console.log('T43: a player chosen as it resolves for a bounce they make (target_invented)');
+{
+  const MC = "If X is 2, you may choose a player. They return a creature they control to its owner's hand.";
+  const bn = w => ({ op: 'bounce', target: { who: 'target_player', object: { types: ['creature'] }, n_targets: 1 }, zone_to: 'hand', text: w });
+  const mc = [ab(MC, [{ op: 'branch', condition: { text: 'If X is 2' }, sub: [bn("you may choose a player. They return a creature they control to its owner's hand.")], text: MC }])];
+  check('Multiple Choice: read/bounce.js chosenPl: not target_invented', !codes(mc, MC).split(',').includes('target_invented'), codes(mc, MC));
+  const TR = "They return a creature they control to its owner's hand.";
+  const tr = [ab(TR, [bn(TR)])];
+  check('…a bounce no player is chosen for: still target_invented', codes(tr, TR).split(',').includes('target_invented'), codes(tr, TR));
+}
+
+console.log('T44: an opponent chosen as it resolves for a sacrifice and a reanimate (target_invented, who_chooses)');
+{
+  const IS = 'Choose an opponent. You and that player each sacrifice a creature.';
+  const is = [ab(IS, [{ op: 'sacrifice_forced', target: { who: 'you', object: { types: ['creature'], controller: 'you' } }, text: IS }, { op: 'sacrifice_forced', target: { who: 'target_opponent', object: { types: ['creature'], controller: 'opp' } }, text: 'You and that player each sacrifice a creature.' }])];
+  check('Infernal Offering sacrifice: read/sacrifice_forced.js you_and_chosen: not target_invented', !codes(is, IS).split(',').includes('target_invented'), codes(is, IS));
+  const IR = 'Choose an opponent. Return a creature card from your graveyard to the battlefield, then that player returns a creature card from their graveyard to the battlefield.';
+  const ir = [ab(IR, [{ op: 'reanimate', target: { who: 'you', object: { types: ['creature'], zone: 'graveyard' } }, text: 'Choose an opponent. Return a creature card from your graveyard to the battlefield' }, { op: 'reanimate', target: { who: 'target_opponent', object: { types: ['creature'], zone: 'graveyard' } }, text: 'then that player returns a creature card from their graveyard to the battlefield.' }])];
+  const c2 = codes(ir, IR).split(',');
+  check('Infernal Offering reanimate: read/reanimate.js opp_own: neither target_invented nor who_chooses', !c2.includes('target_invented') && !c2.includes('who_chooses'), c2);
+  const TR = 'That player returns a creature card from their graveyard to the battlefield.';
+  const tr = [ab(TR, [{ op: 'reanimate', target: { who: 'target_opponent', object: { types: ['creature'], zone: 'graveyard' } }, text: TR }])];
+  check('…no opponent chosen: still target_invented', codes(tr, TR).split(',').includes('target_invented'), codes(tr, TR));
+}
+
+console.log("T45: each player's upkeep, that player returns a permanent they control (who_chooses)");
+{
+  const BC = "At the beginning of each player's upkeep, that player returns a permanent they control to its owner's hand unless they pay 2 life.";
+  const bc = ev => [ab(BC, [{ op: 'bounce', target: { who: 'each_player', object: { controller: 'any', text: 'a permanent they control' } }, zone_to: 'hand', condition: { text: 'unless they pay 2 life' }, text: "that player returns a permanent they control to its owner's hand unless they pay 2 life." }], 'triggered', { trigger: { event: ev } })];
+  check('Blood Clock: upkeep, effects.js bounce upkThat: not who_chooses', !codes(bc('upkeep'), BC).split(',').includes('who_chooses'), codes(bc('upkeep'), BC));
+  check('…the same words on an end-step trigger: still who_chooses', codes(bc('end_step'), BC).split(',').includes('who_chooses'), codes(bc('end_step'), BC));
+}
+
+console.log('T46: "Then sacrifice it if … When you do, return target …" inside a branch (reflexive_lost)');
+{
+  const BS = 'Whenever one or more creatures die, mill a card and put a bloodstain counter on this enchantment. Then sacrifice it if it has five or more bloodstain counters on it. When you do, return target creature card from your graveyard to your hand.';
+  const rt = { op: 'return_from_gy', target: { who: 'you', object: { types: ['creature'], zone: 'graveyard' }, n_targets: 1 }, zone_to: 'hand', text: 'When you do, return target creature card from your graveyard to your hand.' };
+  const br = first => [ab(BS, [{ op: 'mill', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'mill a card' }, { op: 'branch', condition: { text: 'if it has five or more bloodstain counters on it' }, sub: [first, rt], text: 'Then sacrifice it if it has five or more bloodstain counters on it.' }], 'triggered', { trigger: { event: 'dies' } })];
+  const ok = br({ op: 'sacrifice_forced', target: { who: 'you' }, text: '' });
+  check('Blood Spatter Analysis: read/branch.js subReflex: not reflexive_lost', !codes(ok, BS).split(',').includes('reflexive_lost'), codes(ok, BS));
+  const no = br({ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: '' });
+  check('…a step before it that is not the action named: still reflexive_lost', codes(no, BS).split(',').includes('reflexive_lost'), codes(no, BS));
+}
+
+console.log('T47: each player names a card and reveals the top card; named to hand (effect_type)');
+{
+  const CS = "Whenever this creature attacks, each player chooses a card name. Then each player reveals the top card of their library. If the card a player revealed has the name they chose, that player puts it into their hand. If it doesn't, that player puts it on the bottom of their library.";
+  const rv = { op: 'reveal', target: { who: 'each_player' }, text: 'each player chooses a card name. Then each player reveals the top card of their library.' };
+  const dr = { op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'each_player' } };
+  const tk = { op: 'tuck', target: { who: 'each_player' } };
+  const cs = withRv => [ab(CS, (withRv ? [rv] : []).concat([{ op: 'branch', condition: { text: 'If the card a player revealed has the name they chose' }, sub: [dr], text: 'that player puts it into their hand.' }, { op: 'branch', condition: { text: "If it doesn't" }, sub: [tk], text: 'that player puts it on the bottom of their library.' }]), 'triggered', { trigger: { event: 'attack' } })];
+  check('Conundrum Sphinx: read/reveal.js name_top_each reads the hand step: not effect_type', !codes(cs(true), CS).split(',').includes('effect_type'), codes(cs(true), CS));
+  check('…no reveal reading it: still effect_type', codes(cs(false), CS).split(',').includes('effect_type'), codes(cs(false), CS));
+}
+
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

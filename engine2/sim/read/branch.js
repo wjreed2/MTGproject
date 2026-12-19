@@ -1867,6 +1867,19 @@ function joinWhenYouDoAt(abilities, i) {
   const j = Object.assign({}, a, { text: String(a.text).trim() + ' ' + String(b.text).trim(), effects: a.effects.concat(b.effects) });
   return reflexSplit(j) === a.effects.length ? j : null;
 }
+/** T326 (Blood Spatter Analysis: "Then sacrifice it if it has five or more bloodstain counters on it. When you do, return target
+ *  creature card …"): a branch's step whose own words begin "When you do," after the action it names (REFLEX_VERB) is that
+ *  action's reflexive trigger (603.12): marked rdReflex (effects.js announce stops before it, runList queues it once the action was
+ *  done, its target chosen then). Returns how many were marked (the reading check reads it on a copy). */
+function subReflex(effs) {
+  let n = 0;
+  for (const x of effs || []) { if (!x || x.op !== 'branch' || !Array.isArray(x.sub)) continue;
+    for (let j = 1; j < x.sub.length; j++) { const y = x.sub[j], p = x.sub[j - 1], v = p && REFLEX_VERB[p.op];
+      if (y && !y.condition && y.op !== 'branch' && /^when (?:you|they) do,/i.test(String(y.text || '').trim()) && v && !p.condition && v.test(lc(String(x.text || '')).split(WHEN_DO)[0])) {
+        n++; if (!y.rdReflex) { try { Object.defineProperty(y, 'rdReflex', { value: true, enumerable: false, configurable: true }); } catch (_) {} } } }
+    n += subReflex(x.sub); }
+  return n;
+}
 function joinWhenYouDo(abilities) {
   const out = [];
   for (let i = 0; i < (abilities || []).length; i++) { const j = joinWhenYouDoAt(abilities, i); if (j && out.length && out[out.length - 1] === abilities[i - 1]) out[out.length - 1] = j; else out.push(abilities[i]); }
@@ -1891,6 +1904,10 @@ function parse(def) {
     // words go on ". When you do," (once): the same reflexive trigger as reflexAct's one condition; the condition gets its words
     for (const x of a.effects || []) actWhen(x, a);
     for (const x of a.effects || []) { const w = !(x && x.rdPayWhen) && payWhen(x, a); if (w) { try { Object.defineProperty(x, 'rdPayWhen', { value: w, enumerable: false, configurable: true }); } catch (_) {} } }
+    // T326 (Blood Spatter Analysis: "Then sacrifice it if it has five or more bloodstain counters on it. When you do, return target
+    // creature card …"): a branch's step whose own words begin "When you do," after the action it names (REFLEX_VERB) is that
+    // action's reflexive trigger (603.12): effects.js announce stops before it, runList queues it once the action was done
+    subReflex(a.effects);
     if (reflexCost(a) && !a.effects[0].rdReflex) { try { Object.defineProperty(a.effects[0], 'rdReflex', { value: 'cost', enumerable: false, configurable: true }); } catch (_) {} }
   }
   const walk = effs => {
@@ -2034,4 +2051,4 @@ function unlessPick(text) {
   if ((m = /^unless you exile the top (creature )?card of your graveyard$/.exec(t))) return { act: 'exile_gy', n: 1, top: true, type: m[1] ? 'creature' : null };
   return null;
 }
-module.exports = { actWhen, d20Mod, joinWhenYouDo, joinWhenYouDoAt, reflexCost, unlessPick, UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, reflexPay, reflexPayEff, reflexAct, reflexSplit, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };
+module.exports = { actWhen, d20Mod, joinWhenYouDo, joinWhenYouDoAt, reflexCost, unlessPick, UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, reflexPay, reflexPayEff, reflexAct, reflexSplit, subReflex, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };

@@ -20736,5 +20736,144 @@ row("without Living Conundrum the same empty draw loses the game", () => {
   H.turn('me', {}); H.settle();
   check('tried to draw from an empty library: lost', g.drewEmpty || g.eliminated, [g.drewEmpty, g.eliminated]);
 });
+console.log('Multiple Choice: X=2: you may choose a player, they return a creature they control (their choice); X=4: all of the above');
+row("Multiple Choice X=2: I choose op, op returns its own least creature (Hill Giant, not Craw Wurm); nothing of mine", () => {
+  const H = mk({ me: ['Multiple Choice', 'Gray Ogre'], op: ['Hill Giant', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), go = H.put('me:Gray Ogre', 'battlefield'), hg = H.put('op:Hill Giant', 'battlefield'), cw = H.put('op:Craw Wurm', 'battlefield'); H.settle();
+  H.cast('me:Multiple Choice', { pool: ['U', 'C', 'C'], x: 2 }); H.settle();
+  check("op's Hill Giant back in op's hand, Craw Wurm stays", og.you.hand.includes(hg) && cw.zone === 'battlefield', [hg.zone, cw.zone, H.log(/Multiple|return|chooses/i, 6)]);
+  check('my Gray Ogre stays', go.zone === 'battlefield');
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Multiple Choice X=4: scry 1 and draw, op returns a creature, a 4/4 blue and red Elemental", () => {
+  const H = mk({ me: ['Multiple Choice'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), hg = H.put('op:Hill Giant', 'battlefield'); H.settle();
+  { const mc = H.find('me:Multiple Choice'); if (mc.zone !== 'hand') g.move(mc, 'hand'); } const h0 = g.you.hand.length;
+  H.cast('me:Multiple Choice', { pool: ['U', 'C', 'C', 'C', 'C'], x: 4 }); H.settle();
+  const el = g.bf.find(x => x.isToken && /Elemental/.test(x.def.name));
+  check('drew one', g.you.hand.length - h0 === 0, [g.you.hand.length - h0]);
+  check('Hill Giant returned', og.you.hand.includes(hg), [hg.zone]);
+  check('a 4/4 Elemental', !!el && g.chars(el).power === 4 && g.chars(el).toughness === 4, [el && g.chars(el).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Multiple Choice X=3: only a 4/4 Elemental (no draw, no bounce)", () => {
+  const H = mk({ me: ['Multiple Choice'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), hg = H.put('op:Hill Giant', 'battlefield'); H.settle();
+  { const mc = H.find('me:Multiple Choice'); if (mc.zone !== 'hand') g.move(mc, 'hand'); } const h0 = g.you.hand.length;
+  H.cast('me:Multiple Choice', { pool: ['U', 'C', 'C', 'C'], x: 3 }); H.settle();
+  const el = g.bf.filter(x => x.isToken && /Elemental/.test(x.def.name));
+  check('one 4/4 Elemental', el.length === 1 && g.chars(el[0]).power === 4, [el.length]);
+  check('no draw, Hill Giant stays', g.you.hand.length - h0 === -1 && hg.zone === 'battlefield', [g.you.hand.length - h0, hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Multiple Choice X=2 with no opposing creature: no player chosen, my Gray Ogre stays", () => {
+  const H = mk({ me: ['Multiple Choice', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.put('me:Gray Ogre', 'battlefield'); H.settle();
+  H.cast('me:Multiple Choice', { pool: ['U', 'C', 'C'], x: 2 }); H.settle();
+  check('Gray Ogre stays', go.zone === 'battlefield', [go.zone, H.log(/chooses|return/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Blood Spatter Analysis: "When you do, return target creature card": a reflexive trigger, its target chosen after the mill and the sacrifice (603.12)');
+row('Blood Spatter Analysis at four counters, a token dies: the creature card milled now is the one returned', () => {
+  const H = mk({ me: ['Blood Spatter Analysis', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const bs = H.put('me:Blood Spatter Analysis'); bs.counters = Object.assign(bs.counters || {}, { bloodstain: 4 });
+  const go = H.find('me:Gray Ogre'); if (go.zone !== 'library') g.move(go, 'library'); g.you.library.splice(g.you.library.indexOf(go), 1); g.you.library.unshift(go);
+  const tk = g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Soldier', types: 'Creature', pt: '1/1' })); H.settle();
+  g.destroy ? g.destroy(tk) : g.move(tk, 'graveyard'); H.settle();
+  check('sacrificed at the fifth counter', bs.zone === 'graveyard', [bs.zone, bs.counters]);
+  check('Gray Ogre, milled by this trigger, returned to the hand', go.zone === 'hand', [go.zone, H.log(/Blood Spatter|when you do|mill|return/i, 8)]);
+  check('the return is its own reflexive trigger, targeted after the sacrifice', H.log(/./, 12).join('\n').search(/sacrifice Blood Spatter[\s\S]*targeting Gray Ogre[\s\S]*triggers \(delayed\)/) >= 0, H.log(/./, 12));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Odric, Blood-Cursed: enters: a Blood token per ability from the list found among creatures you control (each counted once)');
+row('Odric with Serra Angel and Giant Spider (op has a Colossal Dreadmaw): flying, vigilance, reach: three Blood tokens', () => {
+  const H = mk({ me: ['Odric, Blood-Cursed', 'Serra Angel', 'Giant Spider'], op: ['Colossal Dreadmaw'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Serra Angel'); H.put('me:Giant Spider'); H.put('op:Colossal Dreadmaw'); H.settle();
+  H.cast('me:Odric, Blood-Cursed', { pool: ['R', 'W', 'C'] }); H.settle();
+  const bl = g.bf.filter(o => o.isToken && /Blood/.test(o.def.name));
+  check('three Blood tokens (trample is the opponent\'s, not counted)', bl.length === 3, [bl.length, H.log(/Odric|Blood|create/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Odric alone: no keyword among my creatures: no Blood token', () => {
+  const H = mk({ me: ['Odric, Blood-Cursed'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Odric, Blood-Cursed', { pool: ['R', 'W', 'C'] }); H.settle();
+  check('no Blood token', !g.bf.some(o => o.isToken && /Blood/.test(o.def.name)), g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Torrent of Souls: {B} spent: return up to one creature card from your graveyard; {R} spent: creatures target player controls get +2/+0 and haste (both if both)');
+for (const [pool, b, r] of [[['B', 'R', 'C', 'C', 'C'], true, true], [['R', 'C', 'C', 'C', 'C'], false, true], [['B', 'C', 'C', 'C', 'C'], true, false]]) row(`Torrent of Souls paid ${pool.join('')}: ${b ? 'Gray Ogre returns' : 'no return'}; ${r ? 'my creatures +2/+0 and haste' : 'no pump'}`, () => {
+  const H = mk({ me: ['Torrent of Souls', 'Gray Ogre', 'Hill Giant'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.put('me:Gray Ogre', 'graveyard'), hg = H.put('me:Hill Giant'), cw = H.put('op:Craw Wurm'); H.settle();
+  hg.sick = true;
+  H.cast('me:Torrent of Souls', { pool }); H.settle();
+  check(b ? 'Gray Ogre back on the battlefield' : 'Gray Ogre stays in the graveyard', b ? go.zone === 'battlefield' : go.zone === 'graveyard', [go.zone, H.log(/Torrent|return|get|haste/i, 8)]);
+  check(r ? 'Hill Giant 5/3 with haste' : 'Hill Giant unchanged', r ? g.chars(hg).power === 5 && g.hasKw(hg, 'haste') : g.chars(hg).power === 3 && !g.hasKw(hg, 'haste'), [g.chars(hg).power, [...g.chars(hg).keywords]]);
+  check("op's Craw Wurm unchanged", cw.home.chars(cw).power === 6 && !cw.home.hasKw(cw, 'haste'), [cw.home.chars(cw).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Torrent of Souls, a person paid R: aims it at the opponent: op's Craw Wurm gets +2/+0 and haste, my Hill Giant not", () => {
+  const H = mk({ me: ['Torrent of Souls', 'Hill Giant'], op: ['Craw Wurm'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), hg = H.put('me:Hill Giant'), cw = H.put('op:Craw Wurm'); H.settle();
+  H.ans.target_player = 'op';
+  H.cast('me:Torrent of Souls', { pool: ['R', 'C', 'C', 'C', 'C'] }); H.settle();
+  check("op's Craw Wurm 8/4 with haste", cw.home.chars(cw).power === 8 && cw.home.hasKw(cw, 'haste'), [cw.home.chars(cw).power, H.asked.map(q => JSON.stringify(q).slice(0, 100))]);
+  check('my Hill Giant unchanged', g.chars(hg).power === 3 && !g.hasKw(hg, 'haste'), [g.chars(hg).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Mizzium Meddler: flash; enters: you may change a target of target spell or ability to this creature');
+for (const ai of [true, false]) row(`op's Murder at my Serra Angel, I flash in Mizzium Meddler: Murder now targets the Meddler, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Mizzium Meddler', 'Serra Angel'], op: ['Murder'], op2: [] }, { ai, cards });
+  const sa = H.put('me:Serra Angel'); H.settle();
+  if (!ai) { H.ans.may = true; H.ans.yesno = true; }
+  H.respondWith('me', 'Mizzium Meddler');
+  H.cast('op:Murder', { aim: 'me:Serra Angel', pool: ['B', 'B', 'C'] }); H.settle();
+  const mm = H.find('me:Mizzium Meddler');
+  check('Serra Angel survives', sa.zone === 'battlefield', [sa.zone, H.log(/Meddler|Murder|targets/i, 10), H.asked.map(q => JSON.stringify(q).slice(0, 100))]);
+  check('the Meddler took the Murder', mm.zone === 'graveyard', [mm.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's Murder at my Llanowar Elves (worth less than the Meddler): the AI keeps the target", () => {
+  const H = mk({ me: ['Mizzium Meddler', 'Llanowar Elves'], op: ['Murder'], op2: [] }, { ai: true, cards });
+  const le = H.put('me:Llanowar Elves'); H.settle();
+  H.respondWith('me', 'Mizzium Meddler');
+  H.cast('op:Murder', { aim: 'me:Llanowar Elves', pool: ['B', 'B', 'C'] }); H.settle();
+  const mm = H.G('me').bf.find(o => o.def.name === 'Mizzium Meddler') || H.find('me:Mizzium Meddler');
+  check('Llanowar Elves dies, the Meddler stays', le.zone === 'graveyard' && mm.zone === 'battlefield', [le.zone, mm.zone, H.log(/Meddler|Murder|targets|keeps/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Reroute: change the target of target activated ability with a single target; draw a card');
+for (const ai of [true, false]) row(`op's Prodigal Sorcerer pings my Llanowar Elves; Reroute moves it to op's Gray Ogre, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Reroute', 'Llanowar Elves'], op: ['Prodigal Sorcerer', 'Gray Ogre'], op2: [] }, { ai, cards });
+  const g = H.G('me'), le = H.put('me:Llanowar Elves'), ps = H.put('op:Prodigal Sorcerer'), go = H.put('op:Gray Ogre'); ps.sick = false; H.settle();
+  if (!ai) { H.ans.may = true; H.ans.yesno = true; H.ans.target = 'op:Gray Ogre'; H.ans.targets = 'op:Gray Ogre'; }
+  H.respondWith('me', 'Reroute');
+  const h0 = g.you.hand.length;
+  H.activate('op:Prodigal Sorcerer', 0, { aim: 'me:Llanowar Elves' }); H.settle();
+  check('my Llanowar Elves survives', le.zone === 'battlefield', [le.zone, H.log(/Reroute|Sorcerer|target|damage/i, 10), H.asked.map(q => JSON.stringify(q).slice(0, 120))]);
+  check("the ping moved to op's Gray Ogre", (go.damage || 0) === 1, [go.damage, go.zone]);
+  check('Reroute drew a card', g.you.graveyard.some(o => o.def.name === 'Reroute') && g.you.hand.length >= h0, [g.you.hand.length, h0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Eriette, the Beguiler: an Aura of mine attached to an opponent's nonland permanent of no greater mana value: I control it while the Aura stays on it");
+row("Pacifism (mv 2) on op's Llanowar Elves (mv 1): mine while Pacifism is on it; back to op when Pacifism leaves", () => {
+  const H = mk({ me: ['Eriette, the Beguiler', 'Pacifism'], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'); H.put('me:Eriette, the Beguiler'); const le = H.put('op:Llanowar Elves'); H.settle();
+  H.cast('me:Pacifism', { aim: 'op:Llanowar Elves', pool: ['W', 'C'] }); H.settle();
+  const pa = g.bf.find(o => o.def.name === 'Pacifism');
+  check('Pacifism on the Elves', !!pa && !!pa.attachedTo && pa.attachedTo.def.name === 'Llanowar Elves', [pa && pa.attachedTo && pa.attachedTo.def.name, H.log(/Pacifism|Eriette|control/i, 8)]);
+  check('I control Llanowar Elves', g.bf.some(o => o.def.name === 'Llanowar Elves') && !og.bf.some(o => o.def.name === 'Llanowar Elves'), [g.bf.map(o => o.def.name), og.bf.map(o => o.def.name), H.log(/Eriette|control|gain/i, 8)]);
+  g.move(pa, 'graveyard'); H.settle(); H.turn('op', {});
+  check('Pacifism gone: Llanowar Elves back to op', og.bf.some(o => o.def.name === 'Llanowar Elves') && !g.bf.some(o => o.def.name === 'Llanowar Elves'), [g.bf.map(o => o.def.name), og.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Pacifism (mv 2) on op's Hill Giant (mv 4): no control", () => {
+  const H = mk({ me: ['Eriette, the Beguiler', 'Pacifism'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'); H.put('me:Eriette, the Beguiler'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Pacifism', { aim: 'op:Hill Giant', pool: ['W', 'C'] }); H.settle();
+  check("Hill Giant stays op's", og.bf.includes(hg) && !g.bf.includes(hg), [g.bf.map(o => o.def.name), H.log(/Eriette|control/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
