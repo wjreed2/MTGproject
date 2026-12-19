@@ -75,6 +75,7 @@ const KEYWORDS_SPELLED = new Map([
   // (POOLB: job select moved to KEYWORDS_MODELLED: Game#_entered queues the rule's trigger when the data has no spelled one)
  ['bloodrush', 'activated'],   // (craft: k7d.js runs it from read/keyword.js rdKw.craft, P40b: KEYWORDS_MODELLED)
   ['reinforce', 'activated'],
+  ['transfigure', 'activated'],   // T326 (Fleshwrither): 702.71a, the data's "Transfigure {cost}" record (sacrifice it; search for the same mana value)
 ]);
 /** Does the card data spell keyword `k` out as an ability of its own (KEYWORDS_SPELLED)? */
 function keywordSpelled(def, k) {

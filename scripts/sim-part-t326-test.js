@@ -23670,5 +23670,25 @@ for (const whose of ['me', 'op']) for (const ai of [true, false]) row(`Dream Hal
   check('Craw Wurm on the battlefield, Close Encounter discarded', cw.zone === 'battlefield' && ce.zone === 'graveyard', [cw.zone, ce.zone, H.log(/Dream|discard|Craw/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Fleshwrither: transfigure {1}{B}{B} (sacrifice it: a creature card with the same mana value from the library onto the battlefield; as a sorcery)');
+for (const ai of [true, false]) row(`transfigure: sacrificed, Hill Giant (MV 4) found, not Gray Ogre or Craw Wurm, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Fleshwrither', 'Hill Giant', 'Gray Ogre', 'Craw Wurm'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), fw = H.put('me:Fleshwrither'); H.settle(); fw.sick = false;
+  for (const n of ['Hill Giant', 'Gray Ogre', 'Craw Wurm']) { const o = H.find('me:' + n, ['hand', 'library']); if (o.zone !== 'library') g.move(o, 'library'); }
+  H.ans.search = 'Hill Giant';
+  for (const m of ['B', 'B', 'C']) g.you.pool.push(m);
+  H.activate('me:Fleshwrither', 0); H.settle();
+  check('Fleshwrither sacrificed', fw.zone === 'graveyard', fw.zone);
+  check('Hill Giant on the battlefield; the others still in the library', g.bf.some(o => o.def.name === 'Hill Giant') && !g.bf.some(o => /Gray Ogre|Craw Wurm/.test(o.def.name)), [H.bf('me'), H.asked.slice(-2), H.log(/search|Hill|put/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('transfigure only as a sorcery: not on op\'s turn', () => {
+  const H = mk({ me: ['Fleshwrither'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), fw = H.put('me:Fleshwrither'); H.settle(); fw.sick = false;
+  for (const m of ['B', 'B', 'C']) g.you.pool.push(m);
+  H.t.active = H.G('op');
+  check('not activatable', !g.activatable(fw, fw.def.activated[0]));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
