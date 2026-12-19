@@ -631,10 +631,9 @@
   },
   {
    "card": "Vronos, Masked Inquisitor",
-   "variation": "unread: a tail",
+   "variation": "e2: target … phase out at the beginning of the next end step (read/phase_out.js later 'end'); play row in sim-part-e2-test.js",
    "text": "",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "Out of Time",
