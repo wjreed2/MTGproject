@@ -180,6 +180,10 @@ function classify(e, rd, w0, at, def, a) {
   const set = (form, extra) => { if (rd.mvIf && form !== 'that' && form !== 'unread') { rd.unread = 'mana value condition: ' + w; form = 'unread'; } rd.form = form; Object.assign(rd, extra || {}); return rd; };   // (T326 mvIf: read for the anaphor only)
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   rd.when = 'now';
+  // e2 (Pox): "… then sacrifices a third of the creatures they control of their choice, then sacrifices a third of the lands they control
+  // of their choice. Round up each time.": each player, a third of that kind, rounded up (effects.js amount rd.third)
+  { const ty = f0 && (f0.types || [])[0];
+    if ((ty === 'creature' || ty === 'land') && who0 === 'each_player' && /^each player loses a third of their life, then discards a third of the cards in their hand, then sacrifices a third of the creatures they control of their choice, then sacrifices a third of the lands they control of their choice\. round up each time\.?$/.test(String(at || '').trim()) && e.n && new RegExp('^a third of the ' + ty + 's they control$').test(lc(e.n.formula || ''))) return set('choose', { who: 'each_player', n: null, any: false, half: null, third: 'up', f: { types: [ty], controller: null } }); }
 
   // T187: "Choose target artifact a player controls and target artifact card in that player's graveyard. If both targets are
   // still legal as this ability resolves, that player simultaneously sacrifices the artifact and returns the artifact card to the

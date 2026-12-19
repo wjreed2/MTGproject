@@ -5876,6 +5876,20 @@ row('Chancellor of the Annex', () => { const H = mk({ me: ['Chancellor of the An
   check('Chancellor of the Annex: their second spell is not', gb.zone === 'battlefield', [gb.zone, H.log(/./, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 23: Pox (each player loses a third of their life, discards a third of their hand, sacrifices a third of creatures and of lands; round up)
+row('Pox', () => { const H = mk({ me: ['Pox', 'Swamp', 'Hill Giant', 'Grizzly Bears'], op: ['Hill Giant', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), seats = ['me', 'op', 'op2'].map(n => H.G(n));
+  for (const h of seats) { for (const o of h.bf.slice()) h.move(o, 'library'); h.you.hand.slice().forEach(o => h.move(o, 'library')); }
+  for (let i = 0; i < 4; i++) H.put('me:Swamp'); H.put('me:Hill Giant'); H.put('me:Grizzly Bears');
+  for (let i = 0; i < 3; i++) H.put('op:Forest'); H.put('op:Hill Giant');
+  const oh = H.G('op'); for (let i = 0; i < 4; i++) { const c = oh.you.library[0]; oh.move(c, 'hand'); }
+  const before = seats.map(h => ({ life: h.you.life, hand: h.you.hand.length, cr: h.bf.filter(o => h.isCreature(o)).length, ld: h.bf.filter(o => o.def.isLand).length }));
+  H.t.active = g; H.cast('me:Pox', { keepTurn: true }); H.settle();
+  const after = seats.map(h => ({ life: h.you.life, hand: h.you.hand.length, cr: h.bf.filter(o => h.isCreature(o)).length, ld: h.bf.filter(o => o.def.isLand).length }));
+  const want = before.map(b => ({ life: b.life - Math.ceil(b.life / 3), hand: b.hand - Math.ceil(b.hand / 3), cr: b.cr - Math.ceil(b.cr / 3), ld: b.ld - Math.ceil(b.ld / 3) }));
+  check('Pox: each player loses a third of each, rounded up', JSON.stringify(after) === JSON.stringify(want), [before, after, want, H.log(/./, 12)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

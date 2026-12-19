@@ -4375,11 +4375,12 @@ const OPS = {
     };
     const amount = h => {
       if (rd.half) { const k = candsOf(h).length / 2; return rd.half === 'up' ? Math.ceil(k) : Math.floor(k); }
+      if (rd.third) return Math.ceil(candsOf(h).length / 3);   // e2 (Pox): a third, rounded up
       if (rd.n != null) return rd.n;
       if (rd.nPer) return h.bf.filter(o => F.matches(h, rd.nPer, o, null)).length;   // "for each white permanent they control": that player's own count
       return F.quantity(g, e.n, ctx, 1);
     };
-    if (!rd.half && rd.n == null && !rd.any && F.quantity(g, e.n, ctx, 1) == null) return skip(g, ctx, 'sacrifice amount');
+    if (!rd.half && !rd.third && rd.n == null && !rd.any && F.quantity(g, e.n, ctx, 1) == null) return skip(g, ctx, 'sacrifice amount');
     // "Each player who can't discards a card" (Plaguecrafter): the players with nothing of the kind, before anyone sacrifices
     if (!rd.may && rd.form === 'choose') ctx.couldntWho = players.filter(h => !candsOf(h).length);
     const plans = [];
