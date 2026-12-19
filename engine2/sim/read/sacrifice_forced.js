@@ -588,6 +588,9 @@ const PROTECT = [
   // T33: Assault Suit, "Equipped creature gets +2/+2, has haste, can't attack you …, and can't be sacrificed" (Game#sacProtected:
   // the creature this Equipment is attached to)
   [/^equipped creature\b[^."]*\bcan'?t be sacrificed$/, () => ({ equipped: true })],
+  // T326 (Garland, Royal Kidnapper): "Creatures you control but don't own get +2/+2 and can't be sacrificed." (Game#sacProtected:
+  // a creature its controller took from its owner, o.stolen)
+  [/^creatures you control but don'?t own\b[^."]*\bcan'?t be sacrificed\.?$/, () => ({ notOwned: true })],
 ];
 function protectOf(def) {
   const out = {};

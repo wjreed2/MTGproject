@@ -22612,5 +22612,29 @@ row("The Raven's Warning III: no card outside the game; the Saga goes", () => {
   check('library unchanged, Saga sacrificed', g.you.library.length === lib0 && s.zone === 'graveyard', [lib0, g.you.library.length, s.zone]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Garland, Royal Kidnapper: "Whenever an opponent becomes the monarch, gain control of target creature that player controls for as long
+// as they're the monarch. / Creatures you control but don't own get +2/+2 and can't be sacrificed." (read/gain_control.js
+// that_monarch; read/sacrifice_forced.js notOwned, Game#sacProtected))
+console.log("Garland, Royal Kidnapper: op made monarch, I take op's Hill Giant (5/5, can't be sacrificed) until op stops being the monarch");
+for (const ai of [true, false]) row(`Garland: op becomes the monarch, Hill Giant is mine until I take the crown, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Garland, Royal Kidnapper'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('op:Hill Giant'); H.settle();
+  if (!ai) { H.ans.targets = ['player:' + o.seat]; }
+  H.put('me:Garland, Royal Kidnapper'); H.settle(); H.settle();
+  if (!ai) H.ans.targets = ['Hill Giant'];
+  H.settle();
+  const mine = g.bf.find(c => c.def.name === 'Hill Giant');
+  check('op is the monarch', !!o.you.monarch, [o.you.monarch, H.log(/monarch|Garland/i, 8)]);
+  check('I control Hill Giant', !!mine && !o.bf.some(c => c.def.name === 'Hill Giant'), [g.bf.map(c => c.def.name), H.log(/control|Garland/i, 8)]);
+  if (mine) {
+    check('it is 5/5 (+2/+2: I control it but do not own it)', g.chars(mine).power === 5 && g.chars(mine).toughness === 5, [g.chars(mine).power, g.chars(mine).toughness]);
+    check('it can\'t be sacrificed', g.sacProtected(mine), null);
+    const gar = g.bf.find(c => c.def.name === 'Garland, Royal Kidnapper');
+    check('Garland itself (mine, owned) is not pumped: 3/4', g.chars(gar).power === 3 && g.chars(gar).toughness === 4, [g.chars(gar).power, g.chars(gar).toughness]);
+  }
+  g.becomeMonarch(); H.settle();
+  check('I become the monarch: Hill Giant goes back to op', o.bf.some(c => c.def.name === 'Hill Giant') && !g.bf.some(c => c.def.name === 'Hill Giant'), [o.bf.map(c => c.def.name), g.bf.map(c => c.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

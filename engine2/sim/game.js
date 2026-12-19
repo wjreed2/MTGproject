@@ -2267,6 +2267,7 @@ class Game {
     if (this.trigTokenSafe(obj)) return true;   // T36: a triggered ability we control is resolving (The Master, Multiplied)
     for (const h of (this.table ? this.table.games : [this])) if (h.bf.some(e => e.attachedTo === obj && e.def.rdSac && e.def.rdSac.equipped && !e.phased && !e.neutered)) return true;   // T33: Assault Suit
     if (by && by !== this) for (const o of this.bf) if (o.def.rdSac && o.def.rdSac.fromOpps && !o.phased) return true;
+    if (obj.stolen && this.bf.includes(obj) && this.isCreature(obj) && this.bf.some(o => o.def.rdSac && o.def.rdSac.notOwned && !o.phasedOut && !o.neutered && !o.faceDown)) return true;   // T326 (Garland)
     return false;
   }
   destroy(obj, opts) {
