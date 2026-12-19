@@ -755,7 +755,11 @@ function flipCoins(g, ctx, src, opts) {
   const until = opts ? !!opts.until : /flip a coin until you lose a flip/i.test(ctx.abilityText || (src && src.def.text) || '');
   let w = 0, lost = false;
   const max = opts && opts.max != null ? Math.min(60, opts.max) : 60;   // e2 (Squee's Revenge): "that many times or until you lose a flip"
-  if (max > 0) do { if (g.rng() < p) w++; else { lost = true; break; } } while (until && w < max);   // "until you lose a flip": every win counts (705)
+  // e2 (Edgar, King of Figaro, read/flip_coin.js first_heads): this player's first flip this turn comes up heads and is won
+  const tk = g.table ? g.table.turnId() : g.turnKey;
+  let heads = g.coinFirstTurn !== tk && g.bf.some(o => !o.neutered && !o.phasedOut && o.def.coinFirstHeads);
+  if (max > 0) g.coinFirstTurn = tk;
+  if (max > 0) do { if (heads || g.rng() < p) { w++; heads = false; } else { lost = true; break; } } while (until && w < max);   // "until you lose a flip": every win counts (705)
   ctx.coin = { w, lost };
   if (g.emit) { for (let i = 0; i < w; i++) g.emit('coin_flip', { won: true, controller: 'you' }); if (lost) g.emit('coin_flip', { won: false, controller: 'you' }); }   // P31i: "whenever you / a player win(s) a coin flip" (each flip)
   g.note(`    coin flip: ${lost ? (w ? w + ' won, then lost' : 'lost') : 'won' + (w > 1 ? ' ' + w : '')}`);
@@ -1229,6 +1233,7 @@ function ownAmount(g, r, ctx) {
     let k = 0; for (const h of games) for (const c of h.you.castLog || []) if (c.turn === now && (!r.notHand || c.from !== 'hand') && (!r.types || r.types.some(t => (c.types || []).includes(t))) && (c.seq || 0) < cut) k++;
     return k; }
   if (r.what === 'count' && r.count === 'oppsHurtTurn') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hurtKey === g.dmgKey() && (h.you.hurtN || 0) > 0).length;   // T304
+  if (r.what === 'votesGot') { const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : null, v = ctx && ctx.votes; if (!h || !v || !v.perSeat) return null; return v.perSeat.get(h) || 0; }   // e2 (Círdan; read/amount.js)
   if (r.what === 'cmdCasts' && r.it) { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.isCommander) return null; return g.commander2 ? o.cmdCasts || 0 : g.you.commanderCasts || 0; }   // T319 (Study Hall)
   if (r.what === 'cmdCasts') { const p = !r.you && ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : g; if (!h) return null; return (r.xPlus ? (ctx && ctx.x != null ? ctx.x : 0) : 0) + (h.you.commanderCasts || 0); }   // T222
   if (r.what === 'spentSelf') { const o = ctx && ctx.src; return o && o.def ? (o.wasCast || (o.zone === 'stack' && !o.castCopy) ? o.manaSpent || 0 : 0) : undefined; }   // T326 (Kurbis; Abby's cast trigger: the spell still on the stack)
@@ -1243,6 +1248,8 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'madeByYes') { if (!ctx || !ctx.madeBy) return null; let k = 0; for (const v of ctx.madeBy.values()) if (v) k++; return k; }   // e2 (Wernog)
   if (r.what === 'discSumMv') { const L = (ctx && ctx.discarded && ctx.discarded.length ? ctx.discarded : src && src.discardedFor) || []; return L.reduce((k, o) => k + ((o && o.def && o.def.mv) || 0), 0); }   // T326 (Nahiri's Wrath)
   if (r.what === 'gyLeftMaxMv') { const ev = ctx && ctx.evt, L = ev && ev.gyBatch && ev.gyList ? ev.gyList : ev && ev.obj ? [ev.obj] : []; return L.reduce((k, o) => Math.max(k, ((o.frontDef || o.def) && (o.frontDef || o.def).mv) || 0), 0); }   // e2 (Amzu: the batch that left the graveyard, Game#move)
+  if (r.what === 'unattachedEqMv') { const q = ctx && ctx.unattachedEq; return q ? (q.def.mv || 0) : null; }   // e2 (Captain America)
+  if (r.what === 'paidEach') return ctx && ctx.paidEach ? ctx.paidEach.get(g) || 0 : 0;   // e2 (Plague of Vermin): the life this player paid in the step before
   if (r.what === 'discMaxMv') { const L = ctx && ctx.discarded; return L ? L.reduce((k, o) => Math.max(k, (o.def && o.def.mv) || 0), 0) : 0; }   // T212 (Ill-Timed Explosion)
   if (r.what === 'count' && r.count === 'notAttacked') {   // T212 (Kratos): that player's creatures with no attack this turn
     const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp ? ctx.evt.opp.game : g.table ? g.table.active : g;
@@ -2520,6 +2527,8 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'was_cast': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; const r = !!o.wasCast; return rd.neg ? !r : r; }
     case 'opp_cdmg_legend': { const k = g.table ? g.table.turnId() : g.turnKey; return (g.table ? g.livingOpps() : g.opps.filter(o => !o.dead)).some(p => (p.game || p).legCdmgKey === k); }   // T228 (Blitzball)
+    case 'attackers_gt_ctr': { if (!src) return undefined; const n = (g.table ? g.table.games : [g]).reduce((k, h) => k + h.bf.filter(o => o.attacking && h.isCreature(o)).length, 0); return n > ((src.counters || {})[rd.kind] || 0); }   // e2 (ED-E)
+    case 'crewed_n': { const ev = ctx && ctx.evt; if (!ev || !ev.crewers) return undefined; return ev.crewers.length === rd.n; }   // e2 (Mighty Servant of Leuk-o)
     case 'crewed_by': { const h = src && (src.home || g); if (!src || !h) return undefined; return src.crewersKey === h.turnKey && (src.crewersTurn || []).some(o => !rd.sub || hasSub(h, o, rd.sub)); }   // T228 (Adrestia)
     case 'beheld': return !!(ctx && ctx.src && (ctx.src.revealed || ctx.src.beheld || (rd.ctl && ctx.src.ctlAtCast && ctx.src.ctlAtCast.yes)));   // T326 (Dragon's Fire; Game#cast behold may)
     case 'addl_type': { const sp = ctx && ctx.src; if (!sp || !sp.addlPaid || !sp.chosenType) return false;

@@ -828,6 +828,8 @@ SPECIAL.waterbend = (def, lines) => {
     }
     if (/^ward—waterbend \{\d+\}\.?$/i.test(l)) { forms.push('ward'); continue; }
     if (/\bunless you waterbend \{\d+\}\.?$/i.test(l)) { forms.push('unless'); continue; }
+    // e2 (Water Whip): "As an additional cost to cast this spell, waterbend {N}." (read/cost.js 'waterbend'; Game#castable / #cast)
+    if (/^as an additional cost to cast this spell, waterbend \{(?:\d+|x)\}\.?$/i.test(l) && (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'waterbend'; })) { forms.push('addl'); continue; }   // (e2 Crashing Wave: {X}, Game#castable)
     // T326 (Ruinous Waterbending): "As an additional cost to cast this spell, you may waterbend {N}." (read/cost.js opt_kw waterbend:
     // Game#cast pays it with Game#payWaterbend as the spell is cast, 601.2h)
     if (/^as an additional cost to cast this spell, you may waterbend \{\d+\}\.?$/i.test(l) && (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'opt_kw' && r.act === 'waterbend'; })) { forms.push('opt_cost'); continue; }
@@ -1776,7 +1778,7 @@ SPECIAL.transform = (def) => {
   return { param: null, back: b.name, layout: 'transform', n: 1 };
 };
 const MANIFEST_KW = { manifest: /\bmanifest/, 'manifest dread': /\bmanifests? dread\b/, cloak: /\bcloak/ };
-const manifestEffect = e => !!(e && e.rd && !e.rd.unread && (e.rd.form === 'manifest' || e.rd.form === 'x_creatures' || e.rd.form === 'manifest_exiled' || (e.rd.form === 'by' && /manifest|cloak/.test(e.rd.by || ''))));
+const manifestEffect = e => !!(e && e.rd && !e.rd.unread && (e.rd.form === 'manifest' || e.rd.form === 'x_creatures' || e.rd.form === 'manifest_exiled' || (e.rd.form === 'by' && /manifest|cloak/.test(e.rd.by || '')) || (e.op === 'repeat_for_each' && e.rd.form === 'removed_ctl_manifest')));
 function anyManifest(effs) { for (const e of effs || []) { if (!e) continue; if (manifestEffect(e)) return true; for (const k of ['sub', 'then', 'else']) if (e[k] && anyManifest([].concat(e[k]))) return true; if (e.modes && Array.isArray(e.modes.options) && e.modes.options.some(o => anyManifest([].concat(o)))) return true; } return false; }
 for (const name of Object.keys(MANIFEST_KW)) {
   DONE.push(name);
@@ -1798,6 +1800,21 @@ for (const name of Object.keys(MANIFEST_KW)) {
     return n ? { param: null, forms: ['manifest'], n } : { unread: '(no ability of the card manifests: ' + (linesOf(def).find(l => re.test(l.toLowerCase())) || 'no printed line') + ')' };
   };
 }
+// e2 (Borg Cube, Death Is Irrelevant): "assimilate <card>": each ability that says it has a return read/reanimate.js reads as such
+// (rd.assimilate: +1/+1 counter, Borg artifact creature; effects.js)
+DONE.push('assimilate');
+SPECIAL.assimilate = (def) => {
+  const RA = require('./reanimate');
+  const has = (effs, a) => (effs || []).some(e => e && ((e.op === 'reanimate' || e.op === 'return_from_gy') && (RA.read(e, a, def) || {}).assimilate || ['sub', 'then', 'else'].some(k => e[k] && has([].concat(e[k]), a))));
+  let n = 0;
+  for (const a of (def.abilities || []).concat(def.spell ? [def.spell] : [])) {
+    const t = String(a.text || '').replace(/\([^)]*\)/g, ' ').toLowerCase();
+    if (!/\bassimilate\b/.test(t)) continue;
+    if (!has(a.effects, a)) return { unread: String(a.text || '').replace(/\([^)]*\)/g, '').trim().slice(0, 160) };
+    n++;
+  }
+  return n ? { param: null, n } : { unread: '(no ability of the card assimilates)' };
+};
 /** The P47 keywords whose unread wording the effect or the cast itself reports (Game#audit does not record them twice). */
 module.exports.FACE_KW = new Set(FACE_KW.concat(['transform', 'daybound', 'nightbound'], Object.keys(MANIFEST_KW)));
 /** Morph / megamorph / disguise of `def`: { kind, cost: '{2}{U}' } read above, or null. */
@@ -1814,7 +1831,7 @@ const MD_EFFECT = () => ({ op: 'play_from_zone', keyword: 'Manifest dread', text
 const M_EFFECT = text => ({ op: 'play_from_zone', keyword: null, text, zone_from: 'library', zone_to: 'battlefield', target: { who: 'you' } });
 // an effect whose own words are a manifest (the data filed it as create_token, look_at, reanimate …), and the spelled-out
 // reminder steps of a manifest dread the data split off after it
-const M_HEAD = /^(?:then )?(?:you )?(manifest dread|manifest the top (?:card|two cards) of (?:your|that player's) library)\.?$/;
+const M_HEAD = /^(?:then )?(?:you )?(manifest dread|manifest the top (?:card|two cards) of (?:your|that player's) library|manifest those cards)\.?$/;   // (e2 Ghastly Conscription: 'manifest those cards', the cards exiled before it)
 const MD_TAIL = /^(?:put )?(?:one|it|them) onto the battlefield face down as a 2\/2 creature\.?$|^(?:put )?the other into your graveyard\.?$/;
 function manifestDreadEffects(def) {
   if (!def || !def.keywords || !def.keywords.has || !['manifest dread', 'manifest'].some(k => def.keywords.has(k))) return def;
@@ -1850,6 +1867,8 @@ function manifestDreadEffects(def) {
       let hit = false; const out = [];
       for (const e of effs) {
         const m = e && e.op !== 'play_from_zone' && M_HEAD.exec(lcT(e));
+        // (T326 Jeskai Infiltrator: "… in a face-down pile, shuffle that pile, then manifest those cards": the pile's cards, read/reanimate.js manifest_exiled)
+        if (m && e.op === 'reanimate' && /\bexile it and the top (?:card|two cards|three cards) of your library in a face-down pile, shuffle that pile, then manifest those cards\b/.test(t) && effs.filter(x => x && x.op === 'exile').length >= 2) { out.push(e); continue; }
         if (m) { hit = true; out.push(m[1] === 'manifest dread' ? MD_EFFECT() : M_EFFECT(m[1])); continue; }
         if (hit && e && MD_TAIL.test(lcT(e))) continue;
         out.push(e);
@@ -2376,6 +2395,11 @@ SPECIAL['cumulative upkeep'] = (def, lines) => {
     // T326: "Have an opponent create a 1/1 red Survivor creature token" (Varchild's War-Riders): 'opp_token', an opponent of your
     // choice creates it, each payment
     if ((m = /^have an opponent create an? (\d+)\/(\d+) (white|blue|black|red|green|colorless) ([a-z]+) creature token$/i.exec(pay))) { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: null }[m[3].toLowerCase()], nm = m[4][0].toUpperCase() + m[4].slice(1).toLowerCase(); return { param: null, restriction: null, cost: null, act: 'opp_token', token: { name: nm, types: 'Creature — ' + nm, pt: m[1] + '/' + m[2], colors: C ? [C] : [] }, n: 1 }; }
+    // e2 (Herald of Leshrac): "Gain control of a land you don't control": 'steal_land', each payment one land another player
+    // controls, yours for good (cards.js keywordTriggers)
+    // e2 (Sheltering Ancient): "Put a +1/+1 counter on a creature an opponent controls": 'opp_p1', each payment one such creature
+    if (/^put a \+1\/\+1 counter on a creature an opponent controls$/i.test(pay)) return { param: null, restriction: null, cost: null, act: 'opp_p1', n: 1 };
+    if (/^gain control of a land you don'?t control$/i.test(pay)) return { param: null, restriction: null, cost: null, act: 'steal_land', n: 1 };
     if (/^put a -1\/-1 counter on (?:this creature|this permanent|it)$/i.test(pay)) return { param: null, restriction: null, cost: null, act: 'self_m1', n: 1 };
     // T194: 'draw' (Psychic Vortex), 'add' (Braid of Fire: one fixed mana symbol, into its controller's pool), 'exile_top'
     // (Thought Lash: the top card of your library, exiled), 'coin' (Karplusan Minotaur: a coin flipped, filter.js flipCoins)
@@ -2461,11 +2485,12 @@ SPECIAL.rebound = (def, lines) => { const r = plain('rebound')(def, lines); retu
  * 'becomes_crewed' (Game#crew emits it as the crew ability resolves); the card data files it on other events.
  * "Whenever a creature crews a Vehicle" and the like are not this head (read/trigger_tap.js's tail).
  */
-const BECOMES_CREWED = /^(?:[a-z' ,-]+ — )?whenever this vehicle becomes crewed,/i;
+const BECOMES_CREWED = /^(?:[a-z' ,-]+ — )?whenever this vehicle becomes crewed(?: for the first time each turn)?,/i;   // (e2 Mighty Servant of Leuk-o: the first time; the data's once_each_turn and condition are kept)
 function crewedTriggers(def) {
   for (const r of def.triggers || []) {
     if (!BECOMES_CREWED.test(String(r.a.text || '').trim())) continue;
-    r.a = Object.assign({}, r.a, { trigger: { event: 'becomes_crewed', controller_scope: 'you', subject: { or_self: true } } });
+    const first = /becomes crewed for the first time each turn,/i.test(String(r.a.text || '')), t0 = r.a.trigger || {};
+    r.a = Object.assign({}, r.a, { trigger: Object.assign({ event: 'becomes_crewed', controller_scope: 'you', subject: { or_self: true } }, first ? { once_each_turn: true, condition: t0.condition || null } : {}) });
   }
 }
 module.exports.crewedTriggers = crewedTriggers;
@@ -2813,7 +2838,9 @@ function k2Read(name) {
  */
 function disturbFaceUnread(back) {
   if (!back) return null;
-  for (const rec of back.triggers || []) if (/\bloses the game\b/i.test(rec.a.text || '') && !(rec.a.effects || []).some(e => e.op === 'lose_game')) return 'disturb face not read (never cast with disturb): "' + rec.a.text + '"';
+  // (e2: a lose_game under a branch counts when read/lose_game.js reads it: Sinner's Judgment's "enchanted player loses the game")
+  const loseIn = (rec, es) => (es || []).some(e => e && ((e.op === 'lose_game' && (() => { const rd = require('./lose_game').read(e, rec.a, back, !!e.condition); return !!rd && !rd.unread; })()) || loseIn(rec, e.sub)));
+  for (const rec of back.triggers || []) if (/\bloses the game\b/i.test(rec.a.text || '') && !loseIn(rec, rec.a.effects)) return 'disturb face not read (never cast with disturb): "' + rec.a.text + '"';
   // (T191: unless the face's create_token is read as a copy of enchanted creature, read/create_token.js copy.of 'enchanted' with
   // an except it reads: Ghastly Mimicry, played on three seats in scripts/sim-part-t191-test.js)
   if (/token that'?s a copy of enchanted creature/i.test(back.faceText || back.text || '')) {

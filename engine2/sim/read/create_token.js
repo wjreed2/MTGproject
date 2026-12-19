@@ -367,6 +367,9 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (of === 'evt' && ((/\bexile (?:this|target|up to one target)? ?[^.]*card from (?:your|a) graveyard\b/.test(before) || /\bexiled? (?:it|that card|target [a-z ]*card|target nonland permanent card)\b/.test(before) || /\bexile target nonland permanent\b/.test(before)) || (prev && /^(exile|reanimate)$/.test(prev.op)))) of = 'last';
     // "When this creature enters / evolves …, create tokens that are copies of it": the trigger's own permanent
     if (of === 'evt' && /^(it|them)\b/.test(what) && /^(?:[^—]*— )?(?:when|whenever|at the beginning of [^,]*, if) this (?:creature|permanent|artifact|enchantment)\b/.test(aw) && !/\b(?:another|other)\b/.test(aw.split(',')[0])) of = 'self';
+    // e2 (Calamity, Galloping Inferno): "choose a nonlegendary creature that saddled it this turn and create … a copy of it": one of the
+    // creatures that saddled the source this turn (702.171b, obj.saddledBy), chosen now (effects.js copy of 'saddler')
+    if (/\bchoose an? (nonlegendary )?creature that saddled (?:it|~|this creature) this turn and create [^.]*\bcopy of it\b/.test(aw)) of = 'saddler';
     // "Choose target creature you control. Create a token that's a copy of that creature. Each opponent may create a token
     // that's a copy of that creature …" (Tempt with Reflections): the one effect with the target copies it; the others copy
     // the creature the first one copied ('chosen': ctx.copyOrig)
@@ -386,6 +389,7 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (!of) { const m = /^(?:an? )?(?:non-?([a-z]+) )?token you control$/.exec(what.trim()); if (m) { of = 'your_token'; notW = m[1] || null; } }
     if (!of) { rd.unread = 'copy of: ' + what.slice(0, 80); return rd; }
     rd.copy = { of, except: ex ? exceptOf(ex) : null };
+    if (of === 'saddler' && /\bchoose a nonlegendary creature that saddled\b/.test(aw)) rd.copy.saddlerNonLeg = true;   // (e2 Calamity)
     if (notW) rd.copy.not = notW;
     // (T326: "Choose target nontoken creature you control that doesn't have the same name as a token you control. Create a token
     // that's a copy of it" (The Apprentice's Folly): the target's own restriction, which the data's target filter leaves out)
@@ -430,6 +434,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   else if (/^each opponent who voted for a choice you (?:didn'?t vote|voted) for creates\b/.test(t) && (!e.condition || require('./vote').votedWords(e.condition.text))) { rd.who = 'voted'; rd.voted = require('./vote').votedWords(t); if (e.condition) rd.condRead = true; }
   // T326: "each player who controls the fewest creatures creates a 4/3 … token" (Gor Muldrak): counted as it resolves, every
   // player tied for the fewest makes one on their own battlefield; the data's condition is these words
+  // e2 (Plague of Vermin): "Each player creates a 1/1 black Rat creature token for each 1 life they paid this way.": each player who paid
+  // in the payment before (ctx.paidEach), as many as they paid, on their own battlefield
+  else if (/^each player creates .+ for each 1 life they paid this way\.?$/.test(t)) rd.who = 'paid_each';
   else if (/^each player who controls the fewest creatures creates\b/.test(t) && (!e.condition || /^each player who controls the fewest creatures\.?$/i.test(String(e.condition.text || '').trim()))) { rd.who = 'fewest_creatures'; if (e.condition) rd.condRead = true; }
   // T129: "For each creature exiled / destroyed this way, its controller creates …" (Hour of Need): each removed object's controller
   else if (/^for each (?:nontoken )?(?:creature|permanent|artifact|enchantment)s? (?:exiled|destroyed) this way, its controller creates\b/.test(sentence) && /^for each (?:nontoken )?[a-z]+ (?:exiled|destroyed) this way$/i.test(norm(e.n && e.n.formula))) rd.who = 'removed_ctl';

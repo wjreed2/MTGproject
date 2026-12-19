@@ -64,6 +64,9 @@ function readWords0(s0, at, def) {
   // T326 (Debt of Loyalty): "You gain control of that creature if it regenerates this way.": the regeneration shield's (read/regenerate.js
   // thenControl; Game#regenerate gives it as the shield is used)
   if (/^you gain control of that creature if it regenerates this way\.?$/.test(lc(String(s0 || '')).trim()) && /^regenerate target creature\. you gain control of that creature if it regenerates this way\.?$/.test(lc(String(at || '')).trim())) return { form: 'by', by: 'regenerate', condRead: true };
+  // e2 (Crafty Cutpurse): "each token that would be created under an opponent's control this turn is created under your control
+  // instead": a replacement for the rest of the turn (Table#tokenThief; Game#createToken makes it on this player's battlefield)
+  if (/^each token that would be created under an opponent'?s control this turn is created under your control instead\.?$/.test(lc(String(s0 || '')).trim())) return { form: 'token_thief' };
   let s = s0.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().replace(/[.;]$/, '').trim();
   s = s.replace(/^(?:\{[^}]+\})+: /, '');                 // an activated ability's mana cost, filed in the clause
   s = s.replace(/^(?:\{[^}]+\}, )+(?:discard|sacrifice|exile|pay) [a-z0-9 ]+: /, '');   // (T326, Chamber of Manipulation: "{T}, Discard a card: …")
@@ -81,7 +84,7 @@ function readWords0(s0, at, def) {
   // T180: "that player draws three cards and gains control of this artifact" (Coveted Jewel): the draw is its own effect
   s = s.replace(/^(that player|they|that opponent) draws? (?:a|an|one|two|three|four|five|\d+) cards? and (?=gains? control of )/, '$1 ');
   // a trigger's own words filed in the clause ("whenever this creature blocks …, "), a reflexive "when you do, "
-  s = s.replace(/^(?:whenever|when|at) [^,]+, (?=(?:[a-z ]+ gains? control|gain control|until end of turn, gain|you may gain|exchange))/, '');
+  s = s.replace(/^(?:whenever|when|at) [^,]+, (?=(?:[a-z ]+ gains? control|gain control|until end of turn, gain|you may gain|exchange|you control target (?:player|opponent) during ))/, '');
   // T326 (Sorin, Vampire Lord; Chamber of Manipulation): the quoted ability a grant gives ("each Vampire you control gains \"{T}:
   // Gain control of target creature.\"", "enchanted land has \"…\""): the granted ability's own effect does it (read/grant_ability.js)
   { const gq = /^(?:until end of turn, )?(?:each [a-z]+ you control gains?|enchanted (?:land|creature|permanent) has) "([^"]+)"$/.exec(s);
@@ -136,6 +139,9 @@ function readWords0(s0, at, def) {
   const ab = ' ' + lc(at) + ' ' + (spell ? lc(def.text) : '') + ' ';
   const untap = /\buntap (?:that creature|that permanent|it|those creatures|them|target creature)\b/.test(ab) || /^untap target [a-z ]+ and gain control/.test(s);
   const haste = /\b(?:it|that creature|they|those creatures|the creature) gains? haste\b|\band it gains haste\b|gain haste\b/.test(ab);
+  // e2 (Illicit Auction): the auction's high bidder (read/lose_life.js 'bid_any' open 0: effects.js ctx.bidWinner) gains control of
+  // the spell's target creature (chosen as it is cast: anyone's), for good
+  if (/^(?:the high bidder loses life equal to the high bid )?and gains control of the creature\.?$/.test(s) && /^each player may bid life for control of target creature\. /.test(lc(at).trim())) return { form: 'give', to: 'bidder', of: 'picked', pickAny: true, dur: 'perm' };
   // T42, CR 722: "you control target player during that player's next turn" (Mindslaver, Sorin Markov), "you gain control of
   // target opponent during that player's next turn" (Emrakul, the Promised End), "you control target opponent during their
   // next turn" (The Dominion Bracelet's granted ability): that player's next turn is made by your decisions (Table#controlNextTurn)
@@ -251,6 +257,9 @@ function readWords0(s0, at, def) {
   // the permanents another player controls go back to their owners (each owner's own, or only yours)
   if ((m = /^(each player gains|gain|you gain) control of all (nontoken )?(creatures|permanents|nonland permanents) (they|you) own$/.exec(s)) && (m[4] === 'they') === /^each/.test(m[1]))
     return { form: 'home', who: m[4] === 'they' ? 'each' : 'you', noun: m[3].replace(/s$/, ''), nontoken: !!m[2], dur: 'perm' };
+  // e2 (Herald of Leshrac): "each player gains control of each land they own that you control": only the ones this ability's
+  // controller controls go back to their owners (form 'home' fromMe)
+  if (/^each player gains control of each land they own that you control$/.test(s)) return { form: 'home', who: 'each', noun: 'land', nontoken: false, fromMe: true, dur: 'perm' };
   // exchanges
   // T326: "… and target permanent an opponent controls that shares a card type with it" (Daring Thief), "… and another target
   // permanent that shares one of those types with it" (Legerdemain: artifact or creature): rd.pairShare, checked as a pair (601.2c)

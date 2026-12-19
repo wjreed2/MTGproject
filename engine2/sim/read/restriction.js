@@ -1232,6 +1232,7 @@ function readByPrinted(e, a, def) {
     if (r.keepsDamage && /^damage isn'?t removed from [^.]+ during cleanup steps\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
     if (r.stunStays && /^stun counters can'?t be removed from permanents your opponents control\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
     if (r.defAttackers && /attacked you during their last turn/.test(t)) return true;
+    if (r.nearestDir && /may attack only the nearest opponent in the chosen direction\b/.test(t)) return true;   // e2 (Pramikon): Game#dirBans
     if (r.exhaustAgain && /exhaust abilities as though/.test(t)) return true;
     if (def.isPermanent !== false && [e.text, a && a.text].some(x => { const u = require('./prevent_damage').readUnprev(x || '', def); return u && u.dur === 'static'; })) return true;   // def.rdUnprev (P22b)
     if (r.noAttackAttached && /can'?t be attacked/.test(t)) return true;
@@ -1475,6 +1476,9 @@ function printed(def) {
     stunStays: /(?:^|\n)stun counters can'?t be removed from permanents your opponents control\.?(?: \([^)]*\))?(?:$|\n)/i.test(text) || undefined,
     // Weathered Sentinels: "can attack players who attacked you during their last turn as though it didn't have defender" (Game#mayAttackAt)
     defAttackers: /can attack players who attacked you during their last turn as though it didn'?t have defender/i.test(text),
+    // e2 (Pramikon, Sky Rampart): "Each player may attack only the nearest opponent in the chosen direction and planeswalkers
+    // controlled by that opponent." (Game#dirBans; the direction chosen as it enters: read/choose.js 'direction')
+    nearestDir: /(?:^|\n)each player may attack only the nearest opponent in the chosen direction and planeswalkers controlled by that opponent\.?(?:$|\n)/i.test(text) || undefined,
     // Elvish Refueler: "During your turn, as long as you haven't activated an exhaust ability this turn, you may activate
     // exhaust abilities as though they haven't been activated." (Game#activatable)
     exhaustAgain: /during your turn, as long as you haven'?t activated an exhaust ability this turn, you may activate exhaust abilities as though they haven'?t been activated/i.test(text),
@@ -2183,12 +2187,17 @@ function cardRead(r, def) {
   // T214: "You may cast this card from your graveyard, but not from anywhere else." (Haakon): the graveyard cast is read/cost.js
   // castSelf's; this entry forbids every other zone (Game#castable 'only_from')
   if (/^you may cast this card from your graveyard, but not from anywhere else\.?$/i.test(String(r.text || '').trim())) { const rd = { key, k, form: 'only_from', zones: ['graveyard'] }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
+  // e2 (Hogaak, Arisen Necropolis): "You can't spend mana to cast this spell.": only what convoke, delve and the like pay may pay its
+  // cost (Game#castable noMana)
+  if (/^you can'?t spend mana to cast this spell\.?$/i.test(String(r.text || '').trim())) { const rd = { key, k, form: 'no_mana' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
   // T248: "Activate only once each turn." filed as an entry beside "Crew N. Activate only once each turn." (Luxurious Locomotive):
   // the crew keyword's own reading holds it (read/keyword.js crew once; Game#crew crewActKey)
   if (k === 'other' && /^activate only once each turn\.?$/i.test(String(r.text || '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has('crew')) { let ck = null; try { ck = require('./keyword').kw1(def, 'crew'); } catch (_) { ck = null; } if (ck && ck.once && !ck.unread) { const rd = { key, k, form: 'by', by: 'keyword:crew' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; } }
   // T326 batch 12: "You can't cast more than one spell this way each turn." beside "You may cast spells from among cards exiled with
   // this enchantment." (Hedonist's Trove): that permission's own limit (read/play_from_zone.js oncePerTurn, Game#exilePlayable)
   if (k === 'max_one_spell' && /^you can'?t cast more than one spell this way each turn\.?$/i.test(String(r.text || '').trim()) && /\byou may cast spells from among cards exiled with (?:this [a-z]+|~)\. you can'?t cast more than one spell this way each turn\b/i.test(String((def && def.text) || '').replace(/\s+/g, ' '))) { const rd = { key, k, form: 'by', by: 'play_from_zone' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
+  // e2 (Arcade Gannon): the once-per-turn graveyard cast permission's own sentence, filed again as an entry: the permission's (read/play_from_zone.js)
+  if (k === 'other' && /^once during each of your turns, you may cast an? [a-z]+(?: or [a-z]+)* spell from your graveyard with mana value less than or equal to [^.]+\.?$/i.test(String(r.text || '').trim()) && def && (def.statics || []).some(rec => ((rec.a && rec.a.effects) || []).some(e => { if (!e || e.op !== 'play_from_zone') return false; const x = require('./play_from_zone').read(e, rec.a, def); return !!x && x.form === 'static' && x.st && x.st.mvAmt; }))) { const rd = { key, k, form: 'by', by: 'play_from_zone' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
   // T326 (Enduring Renewal): "Play with your hand revealed." (as read/reveal.js hands_revealed: public information, nothing the engine
   // plays differently)
   if (k === 'other' && /^play with your hand revealed\.?$/i.test(String(r.text || '').trim())) { const rd = { key, k, form: 'hand_revealed' }; Object.defineProperty(r, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
@@ -2238,6 +2247,7 @@ const COLX = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 function genCard(r, def) {
   const t = lc(r && r.text).trim().replace(/\.$/, ''); let m;
   if (require('./skip_step').restrictionSkip(r)) return { form: 'skip_static' };   // T326 (Taigam, Sidisi's Hand): read/skip_step.js def.skipStatic
+  if (/^spend only mana produced by creatures to cast this spell$/.test(t) && def && !def.isLand) return { form: 'creature_mana' };   // e2 (Myr Superion): Game#sourcesFor / #poolFor
   if ((m = /^spend only (white|blue|black|red|green) mana on x$/.exec(t)) && def && def.cost && def.cost.x && !def.isPermanent) return { form: 'x_colour', xColour: COLX[m[1]] };
   if ((m = /^(?:this creature|~) can'?t (attack or block|attack|block) unless you pay \{(\d+)\}( for each \+1\/\+1 counter on it)?$/.exec(selfName(def, t))) && def && def.types && def.types.has && def.types.has('creature'))
     return { form: 'self_tax', selfTax: { n: +m[2], per: m[3] ? '+1/+1' : null, atk: /attack/.test(m[1]), blk: /block/.test(m[1]) } };
@@ -2247,6 +2257,8 @@ function genCard(r, def) {
   // "you may pay {X}. If you do, create X … tokens. X can't be greater than the amount of life you lost this turn" (Mortarion):
   // the ability's X (effects.js, flow 15), not a cast's
   if (/^x can'?t be greater than the amount of life you lost this turn$/.test(t) && def && /\byou may pay \{x\}\. if you do\b/i.test(def.text || def.oracle_text || '')) return { form: 'x_max', xMax: 'life_lost' };
+  // e2 (Soul Immolation): "X can't be greater than the greatest toughness among creatures you control." beside its blight X cost
+  if (/^x can'?t be greater than the greatest toughness among creatures you control$/.test(t) && def && /\bblight x\b/i.test(def.text || def.oracle_text || '')) return { form: 'x_max', xMax: 'greatest_tough' };
   return null;
 }
 /** T168: the most X may be ("X can't be greater than the number of players in the game", 601.2b / 800.4: players still in it), or Infinity. */
@@ -2255,9 +2267,12 @@ function flashXOf(def) { for (const r of (def && def.restrictions) || []) { if (
 const WORD_N = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 function xMaxOf(def, g) {
   for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'x_max' && rd.xMax === 'players') return g && g.table ? g.table.games.filter(h => !h.eliminated).length : 1;
-    if (rd && rd.form === 'x_max' && rd.xMax === 'life_lost') return g && g.lostThisTurn ? g.lostThisTurn() : 0; }
+    if (rd && rd.form === 'x_max' && rd.xMax === 'life_lost') return g && g.lostThisTurn ? g.lostThisTurn() : 0;
+    if (rd && rd.form === 'x_max' && rd.xMax === 'greatest_tough') return g ? g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o)).reduce((m, o) => Math.max(m, g.chars(o).toughness), 0) : 0; }
   return Infinity;
 }
+/** e2 (Myr Superion): "Spend only mana produced by creatures to cast this spell." */
+function creatureManaOf(def) { for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'creature_mana') return true; } return false; }
 /** T155: the colour X must be paid with ("Spend only black mana on X"), or null. */
 function xColourOf(def) { for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'x_colour') return rd.xColour; } return null; }
 /** T155: the creature's own tax to attack (`what` 'atk') or block ('blk') on permanent `o` of game `g`: mana N, or 0. */
@@ -2369,4 +2384,4 @@ function notLegendTok(def) {
   const v = new RegExp('(?:^|\\n)(?:' + nm + '|this creature|~) isn\'?t legendary if it\'?s a token\\.?(?:\\n|$)', 'i').test(String(def.faceText || def.text || ''));
   Object.defineProperty(def, '_nlt', { value: v, writable: true, configurable: true, enumerable: false }); return v;
 }
-module.exports = { lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { creatureManaOf, lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

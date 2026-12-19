@@ -114,13 +114,13 @@
   },
   {
    "card": "Faithbound Judge // Sinner's Judgment",
-   "text": "disturb face not read (never cast with disturb): \"At the beginning of your upkeep, put a judgment counter on this Aura. Then if there are th",
-   "variation": "unread disturb wording (a tail: words:keyword:disturb, never verified)",
+   "text": "Disturb {5}{W}{W}",
+   "variation": "disturb read (e2): the back face's \"enchanted player loses the game\" is read under its branch (sim-part-e2-test plays it)",
    "steps": [
     {
      "expect": {
-      "unread": "kw:Faithbound Judge // Sinner's Judgment:disturb:unread",
-      "the lock keeps it out": "part:Faithbound Judge // Sinner's Judgment:disturb:has"
+      "read": "kw:Faithbound Judge // Sinner's Judgment:disturb:read",
+      "the lock lets it in": "part:Faithbound Judge // Sinner's Judgment:disturb:not"
      }
     }
    ]

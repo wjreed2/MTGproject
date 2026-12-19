@@ -32,6 +32,8 @@ function readState(rec, def) {
     return { unread: 'condition: ' + cond, foreign: true };
   }
   if (AWB.unlocksRoom(rec)) return { form: 'room', hear: 'room_unlocked', condRead: true };
+  // e2 (Mobilizer Mech): "whenever this Vehicle becomes crewed" filed here: Game#crew emits becomes_crewed (read/keyword.js BECOMES_CREWED)
+  if (require('./keyword').BECOMES_CREWED.test(t)) return { form: 'crewed', hear: 'becomes_crewed', condRead: true };
   // T326 (Thought Lash: "When a player doesn't pay this enchantment's cumulative upkeep, that player exiles all cards from their
   // library."): its controller, the one who pays; cards.js (cumulative upkeep) puts it on the stack as the upkeep goes unpaid
   if (/^when a player doesn'?t pay (?:this (?:enchantment|artifact|creature|permanent)|~)'s cumulative upkeep, /.test(t) && def && def.keywords && def.keywords.has('cumulative upkeep')) return { form: 'cu_unpaid', hear: null, condRead: true };
@@ -71,6 +73,9 @@ function readEvent(t, cond, def) {
   // T326 (Coffin Queen): "When this creature becomes untapped or you lose control of this creature, …": the control half (Game#takeControl
   // emits 'lost_control' about the permanent as it leaves its controller; the untap half is read/trigger_tap.js)
   if (/^when (?:this creature|~) becomes untapped or you lose control of (?:this creature|~), /.test(t) && /^you lose control of (?:this creature|~)$/.test(cond.replace(/^when /, ''))) return { form: 'lost_control', hear: 'lost_control', condRead: true };
+  // e2 (Zidane, Tantalus Thief): "Whenever an opponent gains control of a permanent from you, …": Game#takeControl's 'lost_control'
+  // about a permanent of yours that an opponent took (evt.taker), once each
+  if (/^whenever an opponent gains control of a permanent from you, /.test(t)) return { form: 'opp_took', hear: 'lost_control', condRead: true };
   if (/^whenever you roll one or more dice, /.test(t)) return { form: 'dice', hear: 'die_roll', some: true, condRead: true };
   if (/^whenever you roll a die's highest natural result, /.test(t)) return { form: 'dice', hear: 'die_roll', highest: true, condRead: true };
   if ((m = /^whenever you roll an? (\d+) or (\d+), /.exec(t))) return { form: 'dice', hear: 'die_roll', oneOf: [+m[1], +m[2]], condRead: true };   // T326 (Atomwheel Acrobats: that roll, either result; fits)
@@ -123,6 +128,7 @@ function fits(g, rd, evt, src) {
   if (rd.form === 'eoc') return EOC.fought(rd, evt, src);
   if (rd.form === 'daynight') return !rd.to || (evt && evt.to === rd.to);
   if (rd.form === 'room') return !!evt && evt.controller !== 'opp';
+  if (rd.form === 'crewed') return !!evt && evt.obj === src;
   if (!evt) return false;
   if (rd.form === 'monarch') {
     if (rd.who === 'you' ? evt.controller === 'opp' : rd.who === 'opp' ? evt.controller !== 'opp' : false) return false;
@@ -139,6 +145,7 @@ function fits(g, rd, evt, src) {
     b.heard = b.heard || []; if (b.heard.some(([s, r]) => s === src && r === rd)) return false; b.heard.push([src, rd]); return true;
   }
   if (rd.form === 'lost_control') return evt.obj === src;   // T326 (Coffin Queen)
+  if (rd.form === 'opp_took') return evt.controller !== 'opp' && !!evt.taker && evt.taker !== g;   // e2 (Zidane)
   if (rd.form === 'coin') return !!evt.won && (rd.who === 'any' || evt.controller !== 'opp');
   if (rd.form === 'dungeon') return evt.controller !== 'opp';
   if (rd.form === 'prevented') return evt.controller !== 'opp' && evt.amount > 0;

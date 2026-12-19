@@ -11,7 +11,7 @@ const SUPERTYPES = ['legendary', 'basic', 'snow', 'token', 'world'];
 const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle'];
 
 // Keywords the kernel implements (or that cannot matter with no opposing board).
-const KEYWORDS_MODELLED = new Set(['cleave' /* T326: Game#cast mode 'cleave', cleaveDef */, 'provoke', 'job select', 'craft', 'escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'wither', 'modular', 'toxic',
+const KEYWORDS_MODELLED = new Set(['cleave' /* T326: Game#cast mode 'cleave', cleaveDef */, 'assimilate' /* e2: read/reanimate.js rd.assimilate, effects.js */, 'provoke', 'job select', 'craft', 'escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'wither', 'modular', 'toxic',
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
   'crew', 'persist', 'undying', 'delve', 'affinity', 'undaunted', 'phasing', 'poisonous', 'frenzy', 'convoke', 'ascend', 'storm', 'gravestorm',
   'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'surge', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
@@ -845,6 +845,8 @@ function parseOptCost(raw, opts) {
     if ((m = /^pay (\d+) life$/i.exec(p))) { out.parts.push({ kind: 'life', n: +m[1] }); continue; }
     if ((m = /^discard (a|an|one|two|three|four) cards?( at random)?$/i.exec(p))) { out.parts.push({ kind: 'discard', n: NUMW[lc(m[1])], random: !!m[2] }); continue; }
     // T326: "Sacrifice an artifact or creature" (Vayne's Treachery's kicker): one permanent of either type
+    // e2 (Gift of Doom: "Morph—Sacrifice another creature."): one other than the permanent paying it (Game#optPartsOk / #payOptParts skip obj)
+    if ((m = /^sacrifice another (artifact|creature|enchantment|land|permanent)$/i.exec(p))) { const w = lc(m[1]); out.parts.push({ kind: 'sacrifice', n: 1, what: w === 'permanent' ? { controller: 'you' } : { types: [w], controller: 'you' } }); continue; }
     if ((m = /^sacrifice (a|an|one) (artifact|creature|enchantment|land) or (artifact|creature|enchantment|land)$/i.exec(p))) { out.parts.push({ kind: 'sacrifice', n: 1, what: { types: [lc(m[2]), lc(m[3])], controller: 'you' } }); continue; }
     if ((m = /^sacrifice (a|an|one|two|three|four) (lands?|creatures?|artifacts?|plains|islands?|swamps?|mountains?|forests?)$/i.exec(p))) {
       const w = lc(m[2]).replace(/s$/, ''), basic = { plain: 'Plains', island: 'Island', swamp: 'Swamp', mountain: 'Mountain', forest: 'Forest' }[w];
@@ -1246,6 +1248,14 @@ function castOptions(def, entry) {
   { const BL = /^as an additional cost to cast this spell, (?:blight \d+|put an? -1\/-1 counter on a creature you control)(?: or pay (?:\{[^}]+\})+)?\.?/i;
     if ((def.additional || []).some(ac => /^(?:as an additional cost to cast this spell, )?(?:blight \d+|put an? -1\/-1 counter on a creature you control)(?: or pay (?:\{[^}]+\})+)?\.?$/i.test(String(ac.text || '').trim())))
       for (const a of def.abilities || []) if (a && Array.isArray(a.effects)) a.effects = a.effects.filter(e => !(e && e.op === 'put_counter' && BL.test(String(e.text || '').trim()))); }
+  // e2 (Soul Immolation): "As an additional cost to cast this spell, blight X." paid as it is cast (read/cost.js cost_x 'blight',
+  // Game#payCostX): the data's put_counter copy under that sentence dropped
+  { const BX = /^(?:as an additional cost to cast this spell, )?blight x\.?$/i;
+    if ((def.additional || []).some(ac => BX.test(String(ac.text || '').trim())))
+    { const LINE = /^as an additional cost to cast this spell, blight x\.?$/i;
+      for (const a of def.abilities || []) if (a && Array.isArray(a.effects) && LINE.test(String(a.text || '').trim())) a.effects = a.effects.filter(e => !(e && e.op === 'put_counter' && BX.test(String(e.text || '').trim())));
+      const gone = a => a && a.kind === 'static' && LINE.test(String(a.text || '').trim()) && !(a.effects || []).length;
+      def.abilities = (def.abilities || []).filter(a => !gone(a)); def.statics = (def.statics || []).filter(r => !gone(r.a)); } }
   // T326: the same for "you may exile a <kind> card from your graveyard" (Redemptor Dreadnought: an ability word before it):
   // paid as it is cast (read/cost.js opt_kw 'exile_gy'), the data's static copy dropped
   { const OPT_XG = /^(?:[a-z' ]+ [\u2014\u2013-] )?as an additional cost to cast this spell, you may exile an? (?:(?:creature|artifact|enchantment|land|instant|sorcery|planeswalker) )?card from your graveyard\.?$/i;
@@ -1646,6 +1656,9 @@ function finishDef(def) {
       if (gm && a.effects && !a.effects.some(e => e && e.op === 'choose')) a.effects = [{ op: 'choose', text: gm[0] }].concat(a.effects); }
     // (T326 Setzer, Wandering Gambler: filed as deal_combat_damage, the Vehicle line's event, too: any event but its own)
     if (a.kind === 'triggered' && a.trigger && a.trigger.event !== 'state_trigger' && /^whenever (?:you|a player) wins? a coin flip, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
+    // e2 (Zidane, Tantalus Thief): "Whenever an opponent gains control of a permanent from you, …" filed as a leaves trigger: a change of
+    // control is no leaving (read/trigger_state_trigger.js 'opp_took' hears Game#takeControl's lost_control)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event !== 'state_trigger' && /^whenever an opponent gains control of a permanent from you, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
     // T326 (Setzer, Wandering Gambler): "…, flip a coin." filed as a branch on the words "flip a coin" with nothing under it: the flip
     // itself (read/flip_coin.js 'one'; what a won flip does is another trigger's, "whenever you win a coin flip")
     if (a.effects && a.effects.length === 1 && a.effects[0] && a.effects[0].op === 'branch' && !(a.effects[0].sub || []).length && /^(?:you may )?flip a coin\.?$/i.test(String((a.effects[0].condition && a.effects[0].condition.text) || '').trim())) a.effects = [{ op: 'flip_coin', text: String(a.effects[0].condition.text).trim() }];
@@ -2189,6 +2202,10 @@ function keywordTriggers(def) {
     // remove chosen as it resolves)
     if (e && e.op === 'modal' && e.modes && (e.modes.options || []).length === 2 && /^choose a counter on target permanent(?: or suspended card)?\. remove that counter from that permanent(?: or card)? or put another of those counters on it\.?$/i.test(String(e.text || '').trim())) {
       const t = e.text, tg = { who: 'any', object: { types: ['permanent'] }, n_targets: 1 }; for (const k of Object.keys(e)) delete e[k]; Object.assign(e, { op: 'put_counter', counter_kind: 'chosen', n: { kind: 'fixed', value: 1 }, target: tg, text: t }); }
+    // e2 (Arcade Gannon): "Once during each of your turns, you may cast an artifact or Human spell from your graveyard with mana value
+    // less than or equal to …" filed as a modal of one permission per kind: the one standing permission (read/play_from_zone.js)
+    if (e && e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => [].concat(o).every(x => x && x.op === 'play_from_zone')) && /^(?:[a-z' ]+ — )?once during each of your turns, you may cast an? [a-z]+(?: or [a-z]+)+ spell from your graveyard with mana value less than or equal to [^.]+\.?$/i.test(String(r.a.text || '').trim())) {
+      for (const k of Object.keys(e)) delete e[k]; Object.assign(e, { op: 'play_from_zone', zone_from: 'graveyard', target: { who: 'you' }, text: String(r.a.text).trim() }); }
     // e2 (Jhoira's Timebug): "If that permanent or card has a time counter on it, you may remove a time counter from it or put another
     // time counter on it." filed as a branch on a two-mode modal: one put_counter (read/put_counter.js 'time_one')
     if (e && e.op === 'branch' && /^if that permanent or card has a time counter on it, you may remove a time counter from it or put another time counter on it\.?$/i.test(String(e.text || '').trim()) && (e.sub || []).length === 1 && e.sub[0].op === 'modal') {
@@ -2602,6 +2619,33 @@ function keywordTriggers(def) {
           }
           return;
         }
+        if (rc.act === 'opp_p1') {   // e2 (Sheltering Ancient): each payment, a +1/+1 counter on a creature an opponent controls
+          const cr = () => g.foreignBf().filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g).isCreature(o));
+          if (!cr().length) return unpaid();
+          const yes = P ? P.chooseUnless(g, ctx1, { words: `put ${n} +1/+1 counter${n > 1 ? 's' : ''} on creatures your opponents control`, text: '' }) : n <= 3;   // the AI: while cheap
+          if (!yes) return unpaid();
+          for (let i = 0; i < n; i++) {
+            const c0 = cr(); if (!c0.length) break;
+            const pk = (P && P.chooseCreatures ? (P.chooseCreatures(g, c0, 1, 'put a +1/+1 counter on') || [])[0] : null);
+            const o = c0.includes(pk) ? pk : c0.slice().sort((x, y) => ((x.home || g).chars(x).power || 0) - ((y.home || g).chars(y).power || 0))[0];   // the AI: the smallest
+            (o.home || g).addCounter(o, '+1/+1', 1); g.note(`    a +1/+1 counter on ${o.def.name} (cumulative upkeep)`);
+          }
+          return;
+        }
+        if (rc.act === 'steal_land') {   // e2 (Herald of Leshrac): each payment, gain control of a land you don't control (for good)
+          const lands = () => g.foreignBf().filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand);
+          if (lands().length < n) return unpaid();
+          const yes = P ? P.chooseUnless(g, ctx1, { words: `gain control of ${n} land${n > 1 ? 's' : ''} you don't control`, text: '' }) : true;   // the AI: always (it only gains)
+          if (!yes) return unpaid();
+          for (let i = 0; i < n; i++) {
+            const c0 = lands(); if (!c0.length) break;
+            const pk = (P && P.chooseOwnTargets ? (P.chooseOwnTargets(g, c0, 1, { op: 'gain_control', src: s }) || [])[0] : null);
+            const o = c0.includes(pk) ? pk : c0.slice().sort((x, y) => (x.def.supertypes && x.def.supertypes.has('basic') ? 1 : 0) - (y.def.supertypes && y.def.supertypes.has('basic') ? 1 : 0))[0];   // the AI: a nonbasic first
+            const nw = g.takeControl(o, {}); if (nw) g.note(`    gains control of ${o.def.name} (cumulative upkeep)`);
+          }
+          if (g.table) g.table.settle();
+          return;
+        }
         if (rc.act === 'opp_life') {
           const opps = g.livingOpps();
           const yes = opps.length && (P ? P.chooseUnless(g, ctx1, { words: `have an opponent gain ${rc.num} life, ${n} time${n > 1 ? 's' : ''}`, text: '' }) : n * rc.num <= 4);
@@ -2780,6 +2824,14 @@ function tokenAbilities(text, name) {
   take(/[Ww]hen this (?:token|creature) dies, put a loyalty counter on each ([A-Z][a-z]+) you control\.?/, m => { const obj = { types: ['planeswalker'], sub: [m[1]], controller: 'you', all: true };
     return { kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'put_counter', counter_kind: 'loyalty', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: obj }, text: 'put a loyalty counter on each ' + m[1] + ' you control' }] }; });
   take(new RegExp('^(?:' + TOKEN_KEYWORDS.join('|') + ')\\.(?=\\s|$)', 'i'), () => null);   // T132: a keyword sentence first ("Indestructible. Equipped creature ..."): def.keywords has it
+  // e2 (Toggo, Goblin Weaponsmith's Rock): "Equipped creature has '{1}, {T}, Sacrifice Rock: This creature deals 2 damage to any target'":
+  // the granted ability as a printed Equipment's data has it (Blazing Torch: read/grant_ability.js, the sacrifice the granting permanent)
+  take(/equipped creature has ['"‘“]((?:\{[^}]+\}, )*)\{t\}, (sacrifice [^:'"’”]+): (?:this creature|it) deals (\d+) damage to any target\.?['"’”]\.?/i, m => {
+    const tx = m[0].replace(/^equipped creature has ['"‘“]|['"’”]\.?$/gi, '').trim();
+    return { kind: 'static', layer: { layer: 6 }, applies_to: { types: ['creature'], text: 'equipped creature' }, text: m[0].trim(),
+      effects: [{ op: 'grant_ability', target: { who: 'any', object: { types: ['creature'], text: 'equipped creature' } }, duration: 'while_condition',
+        granted: Object.assign({ kind: 'activated', cost_tap: true, cost_other: m[2].replace(/^./, c => c.toUpperCase()) }, m[1] ? { cost_mana: m[1].replace(/,\s*/g, '').toUpperCase() } : {}),
+        sub: [{ op: 'damage', n: { kind: 'fixed', value: +m[3] }, target: { who: 'any', n_targets: 1 } }], text: tx }] }; });
   take(/(?:enchanted|equipped) creature gets ([+-]\d+)\/([+-]\d+)(?:\.|;)/i, m => ({ kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'permanent' }] }));
   // T220: "This token gets +2/+2 as long as an artifact entered the battlefield under your control this turn." (The Prydwen's
   // Knights): the static a card's "This creature gets +N/+N as long as <state>" is (read/pump.js reads the state from its words)

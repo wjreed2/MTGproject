@@ -218,7 +218,9 @@ function lineUnread(def, word, line) {
     // the targets paid for; the grant after it is the pump's own targets, grant_keyword afterPump) and "any number of target
     // creatures each gain '<trigger>'" (Launch the Fleet: grant_ability form 'trigger' on its own targets, ownTargets too)
     const rest = tgt ? [].concat(...(def.abilities || []).filter(a => a.kind === 'static' || a.kind === 'spell').map(a => a.effects || [])).filter(e => e && e !== tgt && e.op !== 'cost_increase' && e.target && e.target.object && !e.target.object.all) : [];
-    const pumpOk = tgt && tgt.op === 'pump' && rest.every(e => e.op === 'grant_keyword' && e.rd && e.rd.afterPump && !e.rd.unread);
+    // (e2, Setessan Tactics: '… each get +1/+1 and gain "{T}: This creature fights another target creature."': a granted ability on
+    // "those target creatures", the pump's own targets: effects.js grant hosts priorAim)
+    const pumpOk = tgt && tgt.op === 'pump' && rest.every(e => (e.op === 'grant_keyword' && e.rd && e.rd.afterPump && !e.rd.unread) || (e.op === 'grant_ability' && /^those (?:target )?creatures$/i.test(String((e.target.object && e.target.object.text) || '').trim())));
     const gaOk = tgt && tgt.op === 'grant_ability' && !rest.length && tgt.rd && tgt.rd.form === 'trigger' && tgt.rd.hostIs === 'target';
     if (tgt && !STRIVE_OPS.has(tgt.op) && !pumpOk && !gaOk && !(tgt.op === 'clone' && tgt.rd && tgt.rd.multi === 'strive')) return 'strive: ' + tgt.op + ' does not count the targets paid for';
   }

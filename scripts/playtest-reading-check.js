@@ -148,6 +148,10 @@ function eventPlayer(a, e) {
   // player", Kotis, Dream-Thief's Bandana): read/reveal.js evtPlayerHead and read/exile.js 'that' take the event's player.
   // Proven: scripts/sim-part-t237-test.js (three seats, the damaged player's library only).
   const head = /^(?:when|whenever)\b([^,]*),/.exec(unquote(String(a.text || '')).toLowerCase().replace(/^[^—]*—\s*(?=when|whenever)/, ''));
+  // e2 (Robber of the Rich): "Whenever this creature attacks, if defending player has …, exile the top card of their library":
+  // the intervening "if" names the attacked player, so "their" is that player (read/exile.js; effects.js the attack's defender).
+  // Proven: scripts/sim-part-e2-test.js (three seats, the attacked player's library only).
+  if (e && e.text && /\btheir (?:library|hand|graveyard)\b/.test(body) && /^whenever\b[^,]*\battacks, if defending player\b/i.test(unquote(String(a.text || '')).replace(/^[^—]*—\s*(?=whenever)/i, '')) && !/\beach (?:opponent|player)\b|\bchooses? (?:an? )?(?:opponent|player)\b/.test(all)) return true;
   const theirOf = /\btheir (?:library|hand|graveyard)\b/.test(body) && !!head && /\b(?:to a player|to an opponent|an opponent|a player)\b/.test(head[1]) && !/\b(?:each|one or more|target)\b/.test(head[1]);
   return (EVENT_PLAYER.test(body) || theirOf) && !/\beach (?:opponent|player)\b|\bchooses? (?:an? )?(?:opponent|player)\b|\bof your choice\b/.test(body + ' ' + all);
 }

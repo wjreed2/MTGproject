@@ -310,7 +310,7 @@ function classify(e, rd, w0, at, def, a) {
   // Messenger Jays: "For each card drawn this way, discard a card" (as many as the draw before it drew)
   if (/^for each card drawn this way,? discard a card$/.test(w)) return set('n', { who: 'you', n: null, nFrom: 'drawn' });
   // Pox: "… then discards a third of the cards in their hand … Round up each time."
-  if (/\bdiscards? a third of the cards in their hand$/.test(w) && /\bround up each time\b/.test(at)) return set('n', { who: who0 === 'each_player' ? 'each_player' : 'that_player', n: null, third: 'up' });
+  if ((/\bdiscards? a third of the cards in their hand$/.test(w) || (/^each player loses a third of their life, then discards a third of the cards in their hand, then sacrifices a third of the creatures they control of their choice, then sacrifices a third of the lands they control of their choice\. round up each time\.?$/.test(String(at || '').trim()) && /^a third of the cards in their hand$/.test(lc((e.n && e.n.formula) || '')))) && /\bround up each time\b/.test(at)) return set('n', { who: who0 === 'each_player' ? 'each_player' : 'that_player', n: null, third: 'up' });
   // the Balance family: "Each player discards cards the same way" (Balancing Act), "Players discard cards and sacrifice
   // creatures the same way" (Magus of the Balance), "Players sacrifice creatures and discard cards the same way" (Restore
   // Balance): each player keeps as many cards as the player with the fewest in hand and discards the rest (keep 'fewest')

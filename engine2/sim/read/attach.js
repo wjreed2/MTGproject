@@ -221,6 +221,9 @@ function read(e, a, def, clause) {
   // T326: 'Noncreature, non-Equipment artifacts you control are Equipment in addition to their other types and have "Equipped
   // creature gets +1/+0" and equip {1}.' (Dan Lewis): the data's granted equip ability has no words of its own; the static's are these
   if (!s && a && a.kind === 'static' && /^[a-z ,-]+ you control are equipment in addition to their other types and have "[^"]+" and equip \{\d+\}\.?$/.test(lc(a.text).trim())) s = 'equip';
+  // e2 (Gift of Doom): "As this Aura is turned face up, you may attach it to a creature." (Game#turnFaceUp runs it as a replacement):
+  // a creature chosen, not targeted (303.4f); unattached, the Aura goes to the graveyard (704.5m)
+  if (/^you may attach it to a creature\.?$/.test(s) && a && /^as this aura is turned face up, you may attach it to a creature\.?$/i.test(String(a.text || '').trim())) return { form: 'face_up_aura' };
   // e2 (Gemcutter Buccaneer: 'Treasures you control are Equipment … and have "Equipped creature gets +2/+0," equip Pirate {1}, and
   // equip {3}.'): each granted equip line the data split out, with no words on its attach (its qualifier the grant's own words)
   if (!s && a && a.kind === 'static' && (a.effects || []).some(x => x && x.op === 'grant_ability' && (x.sub || []).includes(e) && /^equip(?: [a-z]+)? \{\d+\}$/i.test(String(x.text || '').trim()))) s = 'equip';

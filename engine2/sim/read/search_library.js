@@ -799,6 +799,14 @@ function read(e, a, def, done) {
           if (x.op === 'mill' || x.op === 'choose') x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'search_library' };   // (read before this search)
         }
       } else if (!rd.unread && rd.to !== 'oppSplit' && rd.to !== 'randDiff' && !(rd.to === 'exile' && later.join(' ').startsWith('an opponent chooses one of those cards. shuffle that card into your library.')) && later.some(x => /\bchooses?\b|\bthe chosen cards?\b/.test(x))) rd.unread = 'a player chooses among the found cards: ' + (later.find(x => /\bchooses?\b/.test(x)) || '').slice(0, 50); }
+    // e2 (Doomsday): "Search your library and graveyard for five cards and exile the rest. Put the chosen cards on top of your library in
+    // any order.": form 'doomsday' (effects.js: five of the two zones, the rest of both exiled, the five on top); the exile and the put
+    // are this search's (rdBy)
+    if (a && /^search your library and graveyard for five cards and exile the rest\. put the chosen cards on top of your library in any order\./.test(lc(a.text || '').trim())) {
+      rd.unread = undefined; delete rd.unread; rd.form = 'doomsday'; rd.n = 5;
+      const xs = []; const fl = ys => { for (const y of ys || []) if (y) { xs.push(y); fl(y.sub); } }; fl(a.effects);
+      for (const x of xs) if (x !== e && (x.op === 'exile' || x.op === 'tuck')) { Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'search_library' }; }
+    }
     // T219: "search your library for an artifact card, exile it" with another ability of the card about "the exiled card" (Hoarding
     // Dragon, 607.2a): the card exiled is linked to this source (effects.js marks exiledWith; read/bounce.js 'exiled_with')
     if (rd.to === 'exile' && !rd.unread && def && (def.abilities || []).some(b => b !== a && (/\bthe exiled card\b/.test(lc(b.text)) || (def.name && lc(b.text).includes('that was exiled with ' + lc(def.name)))))) rd.link = true;   // (T326: "…a card at random that was exiled with <name>", Skyship Weatherlight)

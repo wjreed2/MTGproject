@@ -62,6 +62,14 @@ function readWords(e, s, def, a) {
   // branch read/branch.js paid_times; effects.js phase_out n 'amount')
   { const pm = /^up to that many (other )?target ((?:artifacts|creatures|enchantments|lands|planeswalkers)(?:,? (?:and\/or )?(?:artifacts|creatures|enchantments|lands|planeswalkers))*) phase out$/.exec(body);
     if (pm && /\bwhen you pay this cost one or more times\b/.test(at) && !/ until\b/.test(body.replace(/^.*? phases? out/, ''))) return { what: 'target', n: 'amount', upTo: true, other: !!pm[1] }; }
+  // e2 (Vronos, Masked Inquisitor): "Up to two other target planeswalkers you control phase out at the beginning of the next end
+  // step.": the targets chosen now, phased out then if still the same objects (effects.js phase_out later 'end')
+  if (/^[^.]*\btarget [^.]* phases? out at the beginning of the next end step$/.test(body)) {
+    const r = readWords(e, s.replace(/ at the beginning of the next end step(?=\.?$)/, ''), def, a);
+    // (when the data files the timing as a condition, runList's flow runs the effect then, its targets already chosen: effects.js
+    // phases at once in that delayed run, ctx.carried)
+    if (r && !r.unread && r.what === 'target' && !r.until) return Object.assign(r, { later: 'end' });
+  }
   const untapThose = /^untap all creatures, then those creatures phase out until (?:this enchantment|~) leaves the battlefield$/.test(body);   // e2 (Out of Time): read below
   if (!untapThose) for (const re of UNREAD) if (re.test(body)) return { unread: s };
   // e2 (The Phasing of Zhalfir): "Another target nonland permanent phases out. It can't phase in for as long as you control this

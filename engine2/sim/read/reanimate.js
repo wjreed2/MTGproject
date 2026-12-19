@@ -116,6 +116,14 @@ function read(e, a, def, cl) {
   // cards the return before it took, one that fits, onto the battlefield in place of the hand (effects.js gyReturn 'those_one_bf')
   { const tm = /^you may put one of those cards with mana value (\d+) or less onto the battlefield instead of putting it into your hand$/.exec(own);
     if (tm && /\breturn up to (?:one|two|three) target [a-z ]*cards? from your graveyard to your hand\. if [^,]+, you may put one of those cards with mana value \d+ or less onto the battlefield instead of putting it into your hand\b/.test(lc((a && a.text) || (def && def.text)).replace(/\s+/g, ' '))) { const r = { key, form: 'those_one_bf', mvLe: +tm[1], may: true }; e.rd = r; return r; } }
+  // e2 (Assimilate the Wounded): "For each opponent, assimilate up to one target creature card from that player's graveyard that was
+  // put there from the battlefield this turn.": up to one such card of each opponent's, onto your battlefield assimilated (effects.js
+  // gyReturn 'assim_per_opp'; the data files it with target who each_opponent and the reminder as its own words)
+  { const am = /^for each opponent, assimilate up to one target ([a-z]+) card from that player'?s graveyard( that was put there from the battlefield this turn)?\.?$/.exec(lc(a && a.text).replace(/\s*\([^)]*\)/g, '').trim());
+    if (am && e.target && e.target.who === 'each_opponent' && (!own || /^assimilate\b/.test(own))) { const r = { key, form: 'assim_per_opp', kind: am[1], thisTurn: !!am[2], to: 'battlefield', control: 'you', assimilate: true, gy: true }; e.rd = r; return r; } }
+  // e2 (Borg Cube, Assimilation Assessor): "assimilate a creature card exiled with it": one card this permanent's own exiles marked
+  // (read/exile.js marks), its controller's choice, onto the battlefield under their control assimilated (effects.js gyReturn 'assim_exiled')
+  { const am = /^assimilate an? ([a-z]+ )?card exiled with (?:it|this [a-z]+)$/.exec(own); if (am) { const r = { key, form: 'assim_exiled', kind: am[1] ? am[1].trim() : null, to: 'battlefield', control: 'you', assimilate: true, gy: false }; e.rd = r; return r; } }
   const ownOk = RETURN_VERB.test(own) && /\b(?:graveyard|battlefield|hand|library|exiled)\b/.test(own);
   let words = (ownOk ? own : lc(cl || own)).replace(/\s*\([^)]*\)/g, '').replace(/\.$/, '').trim();
   // T326 day D (Avatar Destiny: "Return this card to its owner's hand and up to one creature card milled this way to the battlefield
@@ -171,7 +179,7 @@ function read(e, a, def, cl) {
   // T326 (Custodi Squire): "… each player votes for an? <types> card in your graveyard. Return each card with the most votes or tied for
   // most votes to your hand": the cards the vote chose (read/vote.js f.gy; effects.js gyReturn 'voted_gy')
   if (e.op === 'return_from_gy' && /^starting with you, each player votes for an? [a-z, ]+ card in your graveyard\. return each card with the most votes or tied for most votes to your hand\.?$/.test(lc(words).trim())) { Object.assign(rd, { form: 'voted_gy', to: 'hand' }); return rd; }
-  if (e.op === 'return_from_gy' && def && def.name && /^choose a card at random that was exiled with (?:~|this (?:artifact|creature|enchantment|permanent))\. put that card into its owner'?s hand$/.test(lc(words).split(lc(def.name)).join('~'))) { Object.assign(rd, { form: 'exiled_random', to: 'hand' }); return rd; }
+  if (e.op === 'return_from_gy' && def && def.name && /^choose a card at random (?:that was )?exiled with (?:~|this (?:artifact|creature|enchantment|permanent))(?:\.| and) put that card into its owner'?s hand$/.test(lc(words).split(lc(def.name)).join('~').split(lc(def.name).split(',')[0]).join('~'))) { Object.assign(rd, { form: 'exiled_random', to: 'hand' }); return rd; }
   // T326 batch E (Deliver Unto Evil): "Choose up to four target cards in your graveyard. If you control a Bolas planeswalker, return
   // those cards to your hand. Otherwise, an opponent chooses two of them. Leave the chosen cards in your graveyard and put the rest into
   // your hand.": the targets are the first return's; an opponent (not targeted) chooses two of them to stay (effects.js gyReturn opp_keeps)
@@ -465,6 +473,9 @@ function grammar(rd, w) {
   // card is chosen as it resolves, not targeted: one return of a card from your graveyard
   s = s.replace(/^you may choose (an? [a-z ]+? card) in your graveyard\. if you do, return it (to the battlefield\b.*)$/, 'you may return $1 from your graveyard $2');
   s = s.replace(/^(?:if you do|when you do|if you can'?t|otherwise),? /, '');
+  // e2 (Borg Cube, Death Is Irrelevant): "assimilate <card>" (701.x): put it onto the battlefield under your control with a +1/+1
+  // counter; it's a Borg artifact creature and loses all other creature types (effects.js reanimate rd.assimilate)
+  { const as = /^assimilate ((?:up to one |a |an |target )[a-z ,'-]+?)$/.exec(s); if (as) { rd.assimilate = true; s = 'put ' + as[1].replace(/ (exiled with (?:it|this [a-z]+))$/, ' $1') + ' onto the battlefield under your control'; } }
   s = s.replace(/^roll two d\d+ and choose one result\. (?=return\b)/, '');
   // e2 (Pair o' Dice Lost): "Roll two six-sided dice. Return any number of cards with total mana value X or less …, where X is the total
   // of those results": the dice are the amount's (read/amount.js diceSum, the data's X)

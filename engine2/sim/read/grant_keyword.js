@@ -421,6 +421,9 @@ function read(e, a, def) {
   // T326 batch 13: "All nonland permanents are legendary." (Leyline of Singularity): a supertype for every player's nonland
   // permanents while it is there (def.rdAllLegendary; filter.js legendNow, the legend rule in Game#sba)
   if (rd.kw === 'legendary' && kind === 'static' && /^all nonland permanents are legendary\.?$/i.test(String(at || '').trim())) { if (def) Object.defineProperty(def, 'rdAllLegendary', { value: true, enumerable: false, writable: true, configurable: true }); rd.form = 'all_legendary'; return (e.rd = rd); }
+  // e2 (Cursecloth Wrappings): "Target creature card in your graveyard gains embalm until end of turn. The embalm cost is equal to its
+  // mana cost.": the card chosen has embalm for its mana cost this turn (effects.js 'embalm_target': obj.embG, Game#graveyardKeywordOptions)
+  if (rd.kw === 'embalm' && kind !== 'static' && /(?:^|: )target creature card in your graveyard gains embalm until end of turn\. the embalm cost is equal to its mana cost\.?$/i.test(String(at || '').replace(/\s*\([^)]*\)/g, '').trim())) { rd.form = 'embalm_target'; return (e.rd = rd); }
   if (rd.kw === 'flashback') {
     const la = String(at || '').toLowerCase();
     if (!/\b(?:the|its) flashback cost is equal to (?:its|that card's|their) mana cost\b/.test(la)) { rd.unread = 'granted flashback: its cost not read: ' + la.slice(0, 120); return (e.rd = rd); }

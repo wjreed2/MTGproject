@@ -485,6 +485,12 @@ function readAll(e, text, def) {
       for (const o of e.modes.options) for (const x of [].concat(o)) if (x) try { Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); } catch (_) {}
       return { form: 'kwact', act: 'forage', words: 'you may forage', modes: null, at: 'resolve', chooser: 'you' };
     }
+    // e2 (Jinnie Fay, Jetmir's Second): "If you would create one or more tokens, you may instead create that many <A> or that many <B>."
+    // filed as two modes: a token replacement (read/replacement.js token_choose; effects.js makeTokens), its two tokens the options
+    if (n === 2 && /^if you would create one or more tokens, you may instead create that many .+ or that many .+\.?$/.test(lc(words || '').trim()) && e.modes.options.every(o => [].concat(o).length === 1 && [].concat(o)[0] && [].concat(o)[0].op === 'create_token' && [].concat(o)[0].token)) {
+      for (const o of e.modes.options) for (const x of [].concat(o)) try { Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:modal', form: 'by', by: 'modal' }, enumerable: false, writable: true, configurable: true }); } catch (_) {}
+      return { form: 'by', by: 'replacement', modes: null };
+    }
     const part = otherPart(words);
     // modal wordings of its own the engine would play wrong (Seasons' pawprints, "modes that total N"): a gap, not a guess
     return { form: 'unread', modes: null, unread: words || '(no words)', part, parked: !/^modal: /.test(part) };
