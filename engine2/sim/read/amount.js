@@ -1029,6 +1029,7 @@ const OWN = [
   r => r.what === 'carry',
   r => r.what === 'votes',
   r => r.what === 'evtPips',
+  r => r.what === 'scryN',   // e2 (Elminster: "costs {X} less, where X is the number of cards looked at while scrying this way"; filter.js quantity)
   r => r.what === 'lostLifeStart',
   r => r.what === 'enterLifePaid',
   r => r.what === 'stat' && r.of === 'target' && r.stat === 'mv',   // T326 (Fateful Handoff: filter.js quantity, the chosen target's mana value)

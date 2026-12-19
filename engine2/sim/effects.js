@@ -13625,6 +13625,9 @@ function scryLike(g, e, ctx, away) {
  * tokens), "those tokens plus …" (Chatterfang, Jolene, Academy Manufactor). Tapped / tapped and attacking (508.4: not
  * declared attackers) from rd. Pushes what it made onto ctx.last; returns how many.
  */
+// e2 (Erdwal Illuminator, read/trigger_token_created.js 'investigated'): a Clue an "investigate" effect makes is marked (o.investigated),
+// so "whenever you investigate" hears that token's creation and no other Clue's
+{ const ct = OPS.create_token; OPS.create_token = function (g, e, ctx) { const was = ctx.investigating; ctx.investigating = /\binvestigates?\b/i.test(String(e.text || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || ctx.abilityText || '')); try { return ct.call(this, g, e, ctx); } finally { ctx.investigating = was; } }; }
 function makeTokens(g, def, n, rd, ctx, base) {
   const rules = g.rules();
   for (let pass = 0, seen = new Set(); pass < 4; pass++) {
@@ -13666,7 +13669,7 @@ function makeTokens(g, def, n, rd, ctx, base) {
   if (n > 0) g.note(`    create ${n > 1 ? n + '× ' : ''}${def.name}${def.hasPT ? ` ${def.basePower}/${def.baseToughness}` : ''} token${n > 1 ? 's' : ''}${rd.tapped ? (attacking ? ', tapped and attacking' : ', tapped') : ''}`);
   let made = 0;
   for (let i = 0; i < n; i++) {
-    const o = g.createToken(def, { tapped: !!rd.tapped });
+    const o = g.createToken(def, { tapped: !!rd.tapped, investigated: !!(ctx && ctx.investigating) && (def.name === 'Clue' || (def.subLc || []).includes('clue')) });
     if (!o) break;                                        // a cap: createToken recorded it once this game
     made++;
     if (attacking && o.zone === 'battlefield') attackAs(g, o, attacking === 'each_opp' ? i : null, ctx);

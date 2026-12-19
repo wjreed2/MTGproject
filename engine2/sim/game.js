@@ -2409,6 +2409,7 @@ class Game {
     // The card that made it (the table shows that card's own token: Vren's Rat, not another set's 1/1 Rat).
     { const by = (this.table || this).runSrc; const bd = by && (by.frontDef || by.def); if (bd && bd.name && !bd.isToken) o.madeBy = bd.name;
       if (by && by.zone === 'battlefield') { o.madeBySrc = by; o.madeBySrcMoves = by.moves || 0; } }   // T326 day D (effects.js exile 'src_tokens')
+    if (opts && opts.investigated) o.investigated = true;   // e2 (read/trigger_token_created.js 'investigated')
     this.you.battlefield.push(o); o.zone = 'battlefield'; this.dirty();
     this.tokFirstKey = this.turnKey;   // T169: "the first time you would create one or more tokens each turn" (effects.js makeTokens)
     this._entered(o, opts || {});

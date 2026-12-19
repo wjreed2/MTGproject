@@ -5915,6 +5915,26 @@ for (const r of [1, 2, 3, 4, 5, 6]) row('Six-Sided Die rolls ' + r, () => { cons
   check('Six-Sided Die ' + r + ': its result happened to the target', want(), [hg.zone, c.power, c.toughness, hg.counters, g.you.life - l0, H.log(/./, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 25: Erdwal Illuminator (whenever you investigate for the first time each turn, investigate an additional time)
+row('Erdwal Illuminator: the first investigate of the turn makes two Clues, the second one', () => { const H = mk({ me: ['Erdwal Illuminator', 'Thraben Inspector', 'Thraben Inspector'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Erdwal Illuminator'); H.t.active = g;
+  const clues = () => g.bf.filter(o => o.isToken && o.def.name === 'Clue').length;
+  H.cast('me:Thraben Inspector', { keepTurn: true }); H.settle();
+  check('Erdwal: first investigate this turn gives two Clues', clues() === 2, [clues(), H.log(/Clue|investigat|Erdwal/i, 6)]);
+  H.cast('me:Thraben Inspector', { keepTurn: true }); H.settle();
+  check('Erdwal: the second investigate gives one more', clues() === 3, [clues(), H.log(/Clue|investigat|Erdwal/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// e2 batch 25: Elminster (whenever you scry, the next instant or sorcery costs {X} less, X the cards looked at)
+row('Elminster: +2 scry 2, Divination costs {U}', () => { const H = mk({ me: ['Elminster', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const el = H.put('me:Elminster'); H.t.active = g;
+  const r = H.activate('me:Elminster', 0, { loyalty: true }); H.settle();
+  check('Elminster +2 activated', r === true, [r, H.log(/scry|Elminster/i, 6)]);
+  const h0 = g.you.hand.length;
+  const cr = H.cast('me:Divination', { keepTurn: true, pool: ['U'] }); H.settle();
+  check('Divination cast for {U} (two less)', !!cr && g.you.graveyard.some(o => o.def.name === 'Divination'), [cr, H.log(/Divination|scry|less/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
