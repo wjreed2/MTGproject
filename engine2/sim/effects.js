@@ -7867,6 +7867,8 @@ const OPS = {
         // Game's castGain does
         const subs = TEXT_EVT.has(rd.event) && (e.sub || []).some(x => x && x.op === 'exile') ? e.sub.map(x => (x && x.op === 'exile' ? JSON.parse(JSON.stringify(x, (k, v) => (k === 'rd' ? undefined : v))) : x)) : e.sub;   // (the exiles only)
         const rec = { a: { kind: 'triggered', trigger: rd.step || rd.cast || rd.land ? { event: rd.event, controller_scope: 'you' } : { event: rd.event, subject: { or_self: true } }, effects: subs, text: text }, idx: 'gained:' + (ctx.src ? ctx.src.id : 0) + ':' + rd.event, granted: true };
+        // T326 (Massimo, the Magician): "… copy the exiled card" in the granted words: the card this ability exiled, carried with it
+        if (/\bcopy the exiled card\b/i.test(text) && (ctx.exiled || []).length) rec.carry = { exiled: ctx.exiled.slice() };
         if (subs !== e.sub) for (const x of subs) if (x && x.op === 'exile') try { require('./read/exile').read(x, rec.a, hosts[0] && hosts[0].def); } catch (_) { /* read at run */ }
         for (const o of hosts) {
           spellHold(g, o, o => { (o.gained = o.gained || []).push(Object.assign({ event: rd.event, rec, until, entry: o.bfEntries || 0, by: g, ts: BLANK_STAMP(g) }, rd.cast ? { cast: true } : {}, rd.land ? { land: true } : {}, rd.whileCtr ? { whileCtr: rd.whileCtr } : {})); (o.home || g).dirty(); });   // (T282 cast: Game#_emit, the holder as the head's source; T292 spellHold)
@@ -19606,6 +19608,10 @@ function grantHosts(g, e, ctx, rd) {
   let hosts = null;
   if (ctx.picked) for (const [k, xs] of ctx.picked) if (same(k)) { hosts = xs.filter(x => x && !x.kind && x.zone === 'battlefield'); break; }
   if (!hosts && !(ctx.picked && ctx.picked.has(e)) && ctx.aimed && ctx.aimed.length && !ctx.announcing) hosts = ctx.aimed.filter(o => o.zone === 'battlefield');
+  // T326 (Massimo, the Magician): "Whenever … another creature you control enters, exile … card … from your graveyard. If a card is
+  // exiled this way, that creature gains …": the creature that entered, when nothing earlier in the ability was a permanent
+  if (!hosts && !ctx.announcing && rd.hostIs === 'that' && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && ctx.evt && ctx.evt.event === 'etb' && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && (ctx.evt.obj.home || g).isCreature(ctx.evt.obj)
+    && !(ctx.last || []).some(o => o && o.zone === 'battlefield') && !(ctx.picked && [...ctx.picked.values()].flat().some(o => o && o.def && o.zone === 'battlefield'))) hosts = [ctx.evt.obj];
   if (!hosts && rd.hostIs === 'that' && ctx.last && ctx.last.length) hosts = ctx.announcing ? [] : ctx.last.filter(o => o.zone === 'battlefield');
   // T292: "it gains …" said of the spell a cast trigger is about (Rivaz of the Claw, "that creature spell"): a permanent spell on
   // the stack; the grant waits on it and is the permanent's as it enters from that stay on the stack (608.3, 400.7: spellHold)

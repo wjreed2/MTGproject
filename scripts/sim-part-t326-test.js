@@ -23505,5 +23505,35 @@ row('a legendary creature spell first: no demonstrate; the Hill Giant after it s
   check('Hill Giant copied', giants(H, 'me', 'Hill Giant').length === 2, [giants(H, 'me', 'Hill Giant').length, H.log(/demonstrate|copy/, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Massimo, the Magician: a creature of mine enters: exile up to one instant or sorcery card with MV 1 from my graveyard; that creature gains "combat damage to a player: copy the exiled card, cast the copy free"');
+for (const ai of [true, false]) row(`Massimo enters, exiles Lightning Bolt; hits op: a free Bolt copy, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Massimo, the Magician', 'Lightning Bolt'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op');
+  const lb = H.find('me:Lightning Bolt', ['library', 'hand']); g.move(lb, 'graveyard');
+  H.ans.may = true; H.ans.gy_targets = 'Lightning Bolt';
+  const m = H.cast('me:Massimo, the Magician', { pool: ['U', 'R', 'W'] }); H.settle();
+  check('Bolt exiled', lb.zone === 'exile', [lb.zone, H.log(/./, 6)]);
+  check('Massimo gained the trigger', (m.gained || []).some(k => k.event === 'deal_combat_damage'), [(m.gained || []).map(k => k.event)]);
+  m.sick = false;
+  if (!ai) H.aim(g, 'player:op');
+  const l0 = o.you.life + H.G('op2').you.life;
+  H.turn('me', { attack: [['me:Massimo, the Magician', 'op']] });
+  const lost = l0 - (o.you.life + H.G('op2').you.life);
+  check('combat damage plus a 3-damage Bolt copy', lost === g.chars(m).power + 3, [lost, H.asked.slice(-4), H.log(/Bolt|copy|damage/i, 8)]);
+  check('the exiled Bolt stays exiled', lb.zone === 'exile', lb.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Massimo out; Hill Giant enters with Bolt in my graveyard: the Giant gains it, not Massimo; empty graveyard: no grant', () => {
+  const H = mk({ me: ['Massimo, the Magician', 'Lightning Bolt', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), m = H.put('me:Massimo, the Magician'); H.settle();
+  const lb = H.find('me:Lightning Bolt', ['library', 'hand']); g.move(lb, 'graveyard');
+  const hg = H.cast('me:Hill Giant', { pool: ['R', 'C', 'C', 'C'] }); H.settle();
+  const has = o => (o.gained || []).some(k => k.event === 'deal_combat_damage');
+  check('Bolt exiled; the Giant gained it; Massimo did not', lb.zone === 'exile' && has(hg) && !has(m), [lb.zone, has(hg), has(m)]);
+  const go = H.cast('me:Gray Ogre', { pool: ['R', 'C', 'C'] }); H.settle();
+  check('Gray Ogre: nothing to exile, no grant', !has(go));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

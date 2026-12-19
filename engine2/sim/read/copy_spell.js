@@ -490,6 +490,12 @@ function walkAbility(a, def) {
       // (Surge to Victory; 603.7c): the card the spell exiled, carried on the delayed trigger (Game#armLater carry.exiled)
       Object.assign(e.rd, { form: 'cast_copy', of: 'carried', free: true }); delete e.rd.by;
       Object.defineProperty(nx, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
+    } else if (/^copy the exiled card$/.test(w) && nx && nx.op === 'play_from_zone' && /^you may cast the copy without paying its mana cost\.?$/.test(lc(nx.text || '')) && a && a.kind === 'triggered' && /^whenever this creature [^"]*, copy the exiled card\. you may cast the copy without paying its mana cost\.?$/.test(lc(a.text || '').trim()) && def && /\bif a card is exiled this way, (?:that|this|the) creature gains "whenever this creature [^"]*, copy the exiled card\. you may cast the copy without paying its mana cost\.?"/.test(lc(def.text || ''))) {
+      // T326 (Massimo, the Magician): "exile up to one target … card … If a card is exiled this way, that creature gains "Whenever
+      // this creature deals combat damage to a player, copy the exiled card. You may cast the copy without paying its mana cost."":
+      // the card that exile took, carried on the granted trigger (effects.js grant_ability 'trigger' rec.carry)
+      Object.assign(e.rd, { form: 'cast_copy', of: 'carried', free: true }); delete e.rd.by;
+      Object.defineProperty(nx, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
     } else if (/^copy the exiled card$/.test(w) && (sl => { const j = sl ? sl.indexOf(e) : -1, px = j > 0 ? sl[j - 1] : null, n2 = j >= 0 ? sl[j + 1] : null; return !!(px && px.op === 'exile' && n2 && n2.op === 'play_from_zone' && /^you may cast the copy without paying its mana cost\.?$/.test(lc(n2.text || '')) && /^exile target [^.]*\bcard\b[^.]* from (?:an opponent's|a|your|target player's) graveyard$/.test(lc(px.text || '').replace(/\.$/, '')) && (nx2 = n2)); })(listOf(a.effects, e))) {
       // T326 (Saruman of Many Colors): "exile target … card … from an opponent's graveyard. Copy the exiled card. You may cast the copy
       // without paying its mana cost.": the card the exile before it took (ctx.exiled), copied, the copy cast free
