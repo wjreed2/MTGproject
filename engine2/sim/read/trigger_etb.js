@@ -427,6 +427,8 @@ function missingAttackHalf(a, abilities) {
   const t = String(a.text || '').replace(/^[^—]*— /, '').trim().toLowerCase();
   if (!/^when(?:ever)? [^,]+? enters or attacks, /.test(t)) return null;
   if ((abilities || []).some(b => b && b !== a && b.kind === 'triggered' && b.trigger && b.trigger.event === 'attack' && String(b.text || '').trim() === String(a.text || '').trim())) return null;
+  // T326 (Commander Spock): the data's own attack half, its words cut after the first sentence and without the ability word
+  if ((abilities || []).some(b => { if (!b || b === a || b.kind !== 'triggered' || !b.trigger || b.trigger.event !== 'attack') return false; const bt = String(b.text || '').replace(/^[^—]*— /, '').trim().toLowerCase(); return /^when(?:ever)? [^,]+? enters or attacks, /.test(bt) && t.startsWith(bt.replace(/\.$/, '')); })) return null;
   const c = JSON.parse(JSON.stringify(a));
   c.trigger = Object.assign({}, c.trigger, { event: 'attack', subject: { or_self: true } });
   return c;

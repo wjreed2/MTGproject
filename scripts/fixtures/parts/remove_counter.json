@@ -1067,13 +1067,6 @@
     "may": true,
     "targets": "Hill Giant"
    }
-  },
-  {
-   "card": "Clockwork Beetle",
-   "variation": "tail: \"at end of combat\" (a delayed removal)",
-   "text": "Whenever this creature attacks or blocks, remove a +1/+1 counter from it at end of combat.",
-   "steps": [],
-   "unreadOk": true
   }
  ]
 }

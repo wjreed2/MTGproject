@@ -56,6 +56,9 @@ function readWords(s, e) {
   // T326 (Bounty of the Hunt): "For each +1/+1 counter you put on a creature this way, remove a +1/+1 counter from that creature at the
   // beginning of the next cleanup step": the counters the distribute before it put, each creature its own (effects.js ctx.putEach)
   if ((m = /^remove an? ([+-]\d\/[+-]\d) counter from that creature at the beginning of the next cleanup step$/.exec(s))) return { form: 'undo_put', kind: m[1], when: 'cleanup' };
+  // T326 (Clockwork Beetle): "Whenever this creature attacks or blocks, remove a +1/+1 counter from it at end of combat": one of
+  // that kind from this permanent, later (a delayed trigger made now, 603.7: effects.js rd.later 'combat')
+  if ((m = /^remove an? ([+-]\d\/[+-]\d) counter from (?:it|~|this creature) at end of combat$/.exec(s)) && e && e.rdSelfCombat) return { form: 'kind', from: 'self', kind: m[1], n: 1, later: 'combat' };
   // T326: "put a charge counter on it or remove one from it" (Immard, the Stormcleaver; Jinxed Choker): one counter of the kind
   // the put half names (the data's counter_kind), from this permanent
   if (/^remove one from (?:it|~)$/.test(s) && e && e.counter_kind && e.target && e.target.object && e.target.object.or_self) return { form: 'kind', from: 'self', kind: lc(e.counter_kind), n: 1 };
@@ -162,6 +165,7 @@ function read(e, a, def) {
   // decrease the result by 1.": the cost of the die adjust its roll_die sub reads (read/roll_die.js 'adjust', def.diceAdjust; effects.js adjustDie)
   else if (/^after you roll a die, you may remove a \+1\/\+1 counter from this creature\. if you do, increase or decrease the result by 1\.?$/.test(lc(a && a.text).trim()) && ((a && a.effects) || []).some(x => x && x.op === 'branch' && [].concat(x.sub || []).some(y => y && y.op === 'roll_die'))) rd = { form: 'by', by: 'roll_die' };
   else {
+    if (a && a.kind === 'triggered' && a.trigger && /^(?:attack|block|attack_or_block|attacks_or_blocks)$/.test(String(a.trigger.event || '')) && a.trigger.subject && a.trigger.subject.or_self && !e.rdSelfCombat) Object.defineProperty(e, 'rdSelfCombat', { value: true, enumerable: false, configurable: true, writable: true });   // (T326 Clockwork Beetle)
     const own = PD.norm(e.text || '', def).replace(/\.$/, '').trim();
     if (/^(?:you may )?move any number of \+1\/\+1 counters from ~$/.test(own) && e.target && e.target.object && e.target.object.or_self) rd = { form: 'move_any' };
     let words = own;

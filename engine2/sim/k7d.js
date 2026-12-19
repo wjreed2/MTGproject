@@ -149,6 +149,8 @@ const VERIFIED = new Set([
   // T326: scripts/sim-part-t326-test.js (the discard-then-draw, the craft with Dinosaurs from the battlefield and graveyard, the
   // back face's power from the exiled cards: read/amount.js craftPow; person and AI)
   "Saheeli's Lattice", "Saheeli's Lattice // Mastercraft Raptor",
+  // T326: scripts/sim-part-t326-test.js (station by Hill Giant's power, a flying artifact creature at 3+; the enters / dies discard-draw)
+  'U.S.S. Enterprise-C, Time-Tossed',
 ]);
 function audit(def) {
   const out = (def.k7dUnread || []).slice();

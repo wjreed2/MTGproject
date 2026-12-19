@@ -439,11 +439,12 @@
 },
 {
 "card": "Hama, the Bloodbender",
-"variation": "PARKED: an additional-cost / alternative-cost / X waterbend is unread",
+"variation": "read (T326): 'you may cast the exiled card during your turn by waterbending {X} rather than paying its mana cost, where X is its mana value' (read/play_from_zone.js permit rd.water; play rows in sim-part-t326-test.js)",
 "steps": [
 {
 "expect": {
-"unread": "kw:Hama, the Bloodbender:waterbend:unread"
+"read": "kw:Hama, the Bloodbender:waterbend:read",
+"no words": "part:Hama, the Bloodbender:waterbend:not"
 }
 }
 ]
