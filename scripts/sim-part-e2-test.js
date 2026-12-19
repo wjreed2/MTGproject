@@ -5746,6 +5746,17 @@ row('Mobilizer Mech', () => { const H = mk({ me: ['Mobilizer Mech', "Smuggler's 
   check('Mobilizer Mech: one trigger only', H.log(/Smuggler's Copter becomes an artifact creature/, 10).length === 1, H.log(/becomes an artifact/, 4));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 22: Construct a Cosmic Cube (the seventh plan counter: sacrifice it; when you do, you control target opponent during their next turn)
+row('Construct a Cosmic Cube', () => { const H = mk({ me: ['Construct a Cosmic Cube', 'Hill Giant'], op: ['Hill Giant'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me');
+  const cube = H.put('me:Construct a Cosmic Cube');
+  g.addCounter(cube, 'plan', 6); H.settle();
+  check('Construct a Cosmic Cube: six plan counters, still here', cube.zone === 'battlefield', [cube.zone, H.log(/./, 4)]);
+  g.addCounter(cube, 'plan', 1); H.settle();
+  check('Construct a Cosmic Cube: the seventh: sacrificed', cube.zone === 'graveyard', [cube.zone, H.log(/./, 6)]);
+  check('Construct a Cosmic Cube: you will control an opponent during their next turn', H.log(/you will control .* during their next turn/, 4).length === 1, H.log(/./, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

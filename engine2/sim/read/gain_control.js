@@ -79,7 +79,7 @@ function readWords0(s0, at, def) {
   // T180: "that player draws three cards and gains control of this artifact" (Coveted Jewel): the draw is its own effect
   s = s.replace(/^(that player|they|that opponent) draws? (?:a|an|one|two|three|four|five|\d+) cards? and (?=gains? control of )/, '$1 ');
   // a trigger's own words filed in the clause ("whenever this creature blocks …, "), a reflexive "when you do, "
-  s = s.replace(/^(?:whenever|when|at) [^,]+, (?=(?:[a-z ]+ gains? control|gain control|until end of turn, gain|you may gain|exchange))/, '');
+  s = s.replace(/^(?:whenever|when|at) [^,]+, (?=(?:[a-z ]+ gains? control|gain control|until end of turn, gain|you may gain|exchange|you control target (?:player|opponent) during ))/, '');
   // T326 (Sorin, Vampire Lord; Chamber of Manipulation): the quoted ability a grant gives ("each Vampire you control gains \"{T}:
   // Gain control of target creature.\"", "enchanted land has \"…\""): the granted ability's own effect does it (read/grant_ability.js)
   { const gq = /^(?:until end of turn, )?(?:each [a-z]+ you control gains?|enchanted (?:land|creature|permanent) has) "([^"]+)"$/.exec(s);
