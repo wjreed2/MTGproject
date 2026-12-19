@@ -6,7 +6,7 @@
 {"card":"Excalbian Gamemaster","variation":"an ETB: X Officer tokens","steps":[{"put":"me:Plains"},{"put":"me:Forest"},{"put":"me:Island"},{"put":"me:Island#2"},{"cast":"me:Excalbian Gamemaster"},{"expect":{"3 Officers":"tokens:me:Officer:3"}}]},
 {"card":"Species 8472","variation":"an ETB: gain life equal to the count; WHO: only its controller (3 seats)","seats":3,"steps":[{"put":"me:Plains"},{"put":"me:Forest"},{"put":"me:Island"},{"put":"me:Island#2"},{"cast":"me:Species 8472"},{"expect":{"me 43":"life:me:43","op 40":"life:op:40","op2 40":"life:op2:40"}}]},
 {"card":"Species 8472","variation":"the person's seat","human":"me","steps":[{"put":"me:Plains"},{"put":"me:Forest"},{"put":"me:Island"},{"put":"me:Island#2"},{"cast":"me:Species 8472"},{"expect":{"me 43":"life:me:43"}}]},
-{"card":"Commander Spock","variation":"a line under 'Strange new worlds' with words no reader reads: words:keyword:strange new worlds (a tail)","steps":[{"expect":{"aw":"aw:Commander Spock:strange new worlds:unread"}}]},
+{"card":"Commander Spock","variation":"every line under 'Strange new worlds' is read (T326: the free cast within the count, read/play_from_zone.js)","steps":[{"expect":{"aw":"aw:Commander Spock:strange new worlds:read"}}]},
 {"card":"Warp Speed","variation":"every line under 'Strange new worlds' is read","steps":[{"expect":{"aw":"aw:Warp Speed:strange new worlds:read"}}]},
 {"card":"Captain Pike, Fullness of Time","variation":"every line under 'Strange new worlds' is read","steps":[{"expect":{"aw":"aw:Captain Pike, Fullness of Time:strange new worlds:read"}}]},
 {"card":"Colossal Clone Master","variation":"every line under 'Strange new worlds' is read","steps":[{"expect":{"aw":"aw:Colossal Clone Master:strange new worlds:read"}}]},
