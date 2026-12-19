@@ -627,6 +627,8 @@ function interpretText(text) {
   if (/\bwith an activated ability that isn'?t a mana ability\b/.test(rest)) { preds.push((g, o) => { const h = o.home || g; if ((o.def.activated || []).length && !o.neutered && !(h.lostSince && h.lostSince(o, 0))) return true; try { return (h.grantedAbilities(o) || []).some(x => x && (x.kind === 'activated' || (x.a && x.a.kind === 'activated'))); } catch (_) { return false; } }); rest = rest.replace(/\bwith an activated ability that isn'?t a mana ability\b/, ' '); }
   // e2 (Raggadragga, Goreguts Boss): "creature you control with a mana ability": one of its mana abilities, granted ones included
   if (/\bwith (?:a|one or more) mana abilit(?:y|ies)\b/.test(rest)) { preds.push((g, o) => !!(g.manaRecs ? g.manaRecs(o) : o.def.manaAbilities || []).length); rest = rest.replace(/\bwith (?:a|one or more) mana abilit(?:y|ies)\b/, ' '); }
+  // T326 (Bohn, Beguiling Balladeer): "nonland card without foretell": no foretell of its own (printed, or its alternative cost)
+  if (/\bwithout foretell\b/.test(rest)) { preds.push((g, o) => !(o.def.keywords && o.def.keywords.has('foretell')) && !(o.def.alternative || []).some(a => a && a.name === 'foretell')); rest = rest.replace(/\bwithout foretell\b/, ' '); }
   if (/\bwithout mana abilities\b/.test(rest)) { preds.push((g, o) => !(g.manaRecs ? g.manaRecs(o) : o.def.manaAbilities || []).length); rest = rest.replace(/\bwithout mana abilities\b/, ' '); }
   // T96: "without flying or islandwalk" (Stormtide Leviathan: none of them), and a keyword left alone ("Creature spells with
   // flying you cast cost {1} less", Warden of Evos Isle; "with" is a neutral word)
@@ -1925,7 +1927,7 @@ function quantity0(g, n, ctx, dflt) {
   // sac_any picks (Game#cast obj.sacAnyDone; read/amount.js gives the "2 plus 2 life" around it)
   // T326 (Monstrous Emergence): "the power of the creature you chose or the card you revealed": the creature its behold cost
   // took (Game#cast obj.beheldPower, as it was then); none chosen yet (a spell not cast): none
-  if (/^(?:x, where x is )?(?:the )?power of the creature you chose or the card you revealed$/.test(f.trim()) && src && src.def) return src.beheldPower != null ? Math.max(0, src.beheldPower) : 0;
+  if (/^(?:x, where x is )?(?:the )?power of (?:the creature you chose or the card you revealed|the chosen creature or card)$/.test(f.trim()) && src && src.def) return src.beheldPower != null ? Math.max(0, src.beheldPower) : 0;
   { const sacAnyLine = () => !!(src && src.def && (src.def.additional || []).some(x => require('./read/cost').additional(x, src.def).kind === 'sac_any'));   // (none recorded: none sacrificed)
     if (/^for each [a-z]+ sacrificed this way$/.test(f.trim()) && src && (src.sacAnyDone != null || sacAnyLine())) return src.sacAnyDone || 0;
     if (/^(?:x, where x is )?the total power of the sacrificed creatures$/.test(f.trim()) && src && (src.sacAnyPower != null || sacAnyLine())) return src.sacAnyPower || 0; }   // T326 (Corpse Cobble, Soulblast: Game#cast obj.sacAnyPower)

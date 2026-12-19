@@ -1960,6 +1960,8 @@ class Game {
       if (!r) this.skip(d.name, 'living weapon not read: ' + ((d.rdKw && d.rdKw['living weapon'] && d.rdKw['living weapon'].unread) || ''));
       else for (let i = 0; i < (r.n || 1); i++) this.queue.push({ src: obj, rec: LIVING_WEAPON_REC, evt: { obj, controller: 'you', event: 'etb' } });
     }
+    // T326 (Ekthi, Contaminator Priest): living weapon granted by a static as it enters (an Equipment you control): one trigger
+    else if (!opts.noCarrier && !obj.neutered && this.hasKw(obj, 'living weapon')) this.queue.push({ src: obj, rec: LIVING_WEAPON_REC, evt: { obj, controller: 'you', event: 'etb' } });
     // POOLB job select (702.182a): "When this Equipment enters, create a 1/1 colorless Hero creature token, then attach this to
     // it." The data's spelled-out trigger plays when it has one (create_token + attach); otherwise the rule's own, on the stack.
     if (!opts.noCarrier && d.keywords.has('job select') && !obj.neutered && !(d.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && /^\s*job select\b|^\s*when this equipment enters, create a 1\/1 colou?rless hero creature token, then attach this to it\b/i.test(r.a.text || ''))) {   // (T202: the data spelling the rule's trigger out as its reminder words, Paladin's Arms: one Hero, not two)
@@ -4514,15 +4516,25 @@ class Game {
     const d = obj && obj.def;
     if (!d || d.isLand || (obj.zone !== 'hand' && obj.zone !== 'command')) return [];
     const out = [];
-    for (const o of this.bf) for (const r of o.def.statics || []) {
+    // (T326 Dream Halls, rk.anyone: a permanent anyone controls gives every player's spells the cost)
+    const srcs = this.table ? this.table.games.filter(h => !h.eliminated).flatMap(h => h === this ? h.bf : h.bf.map(o => ({ o, other: true }))) : this.bf;
+    for (const s0 of srcs) { const o = s0.o || s0, other = !!s0.other; for (const r of o.def.statics || []) {
       for (const e of (r.a && r.a.effects) || []) {
+        if (other && !(e && e.op === 'cost_reduction' && (RC.read(e, r.a, o.def) || {}).anyone)) continue;
         // T326: "You may pay eight {E} rather than pay the mana cost for permanent spells you cast" (Nissa, Worldsoul Speaker)
         if (e && e.op === 'play_from_zone') { const ea = RC.energyAlt(r.a && r.a.text); if (!ea || !this.active(o, r) || (ea.perm && !d.isPermanent) || ((this.you.pcounters || {}).energy || 0) < ea.energy) continue;
           const cost = Object.assign(parseCost(''), { energy: ea.energy, raw: ea.energy + ' energy' }); if (obj.zone === 'command') { const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts; cost.generic += 2 * n; }
           out.push({ src: o, cost, once: false }); continue; }
         if (!e || e.op !== 'cost_reduction') continue;
         const rk = RC.read(e, r.a, o.def);
-        if (!rk || rk.by !== 'granted' || !this.active(o, r)) continue;
+        if (!rk || rk.by !== 'granted' || !(o.home || this).active(o, r)) continue;
+        if (rk.discardShare) {   // T326 (Dream Halls): a card in hand sharing a color with the spell
+          const cols = d.colors || [];
+          if (!cols.length || !this.you.hand.some(x => x !== obj && (x.def.colors || []).some(c => cols.includes(c)))) continue;
+          const cost = Object.assign(parseCost(''), { discardShare: true, raw: 'discarding a card that shares a color with it' });
+          if (obj.zone === 'command') { const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts; cost.generic += 2 * n; }
+          out.push({ src: o, cost, once: false }); continue;
+        }
         if (rk.kinds && !(rk.kinds.types.every(t => d.types.has(t)) && rk.kinds.subs.every(x => (d.subLc || []).includes(x) || (d.subLc || []).includes(x.replace(/s$/, '')) || !!d.changeling))) continue;
         if (rk.handOnly && obj.zone !== 'hand') continue;
         if (rk.once && (o.grantKey === this.turnKey || (this.table && this.table.active !== this))) continue;
@@ -4531,7 +4543,7 @@ class Game {
         if (obj.zone === 'command') { const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts, tl = RC.taxLife(d); if (tl != null) cost.life = (cost.life || 0) + tl * n; else cost.generic += 2 * n; }   // (T214: Liesa)
         out.push({ src: o, cost, once: !!rk.once });
       }
-    }
+    } }
     return out;
   }
   freeOnceSrc(obj) {
@@ -5885,9 +5897,28 @@ class Game {
   }
   /** Behold: from hand the least useful matching card; on the battlefield (when it must be exiled) only a token or a spare one. */
   /** T326: the <sub> cards in hand, then the <sub> permanents controlled, that can be beheld (701.66a), obj itself not. */
+  /** T326 (Bohn, Beguiling Balladeer): "Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its
+   * mana cost reduced by {N}." (read/grant_keyword.js 'hand_foretell'): N for this card in hand, or null when nothing grants it. */
+  handForetellCut(obj) {
+    if (!obj || obj.zone !== 'hand' || obj.def.isLand || !this.you.hand.includes(obj)) return null;
+    for (const o of this.bf) if (!o.neutered && !o.phasedOut && (o.home || this) === this) for (const r of o.def.statics || []) for (const e of (r.a && r.a.effects) || []) {
+      if (!e || e.op !== 'grant_keyword' || !/^foretell$/i.test(e.keyword || '')) continue;
+      const rd = RD_GK.read(e, r.a, o.def); if (rd && rd.form === 'hand_foretell' && !rd.unread) return rd.cut;
+    }
+    return null;
+  }
   beholdCands(sub, obj) { const is = o => o !== obj && (F.hasSub(this, o, sub) || o.def.types.has(sub)); return this.you.hand.filter(is).concat(this.bf.filter(is)); }
   beholdPick(bc, obj, pay) {
     const is = o => o !== obj && (F.hasSub(this, o, bc.sub) || o.def.types.has(bc.sub));
+    // T326 (Close Encounter): a creature you control or a warped creature card you own in exile; its power is the spell's damage:
+    // the person picks, the AI the one with the most power
+    if (bc.warped) {
+      const pw = o => (o.zone === 'battlefield' ? this.chars(o).power : o.def.basePower != null ? o.def.basePower : +o.def.power || 0);
+      const cands = this.bf.filter(o => o !== obj && this.isCreature(o)).concat(this.you.exile.filter(o => o.warpedAt != null && o.def.isCreature && (o.owner == null || o.owner === this)));
+      if (!cands.length) return null;
+      if (this.isHuman && this.pilot.chooseBehold && pay && cands.length > 1) return this.pilot.chooseBehold(this, cands, obj, bc) || cands[0];
+      return cands.slice().sort((a, b) => pw(b) - pw(a))[0];
+    }
     // POOLA: the person chooses among every way (701.66a: a <quality> permanent they control, or a <quality> card from their hand);
     // asked only as the cost is paid (pay), never while legality is checked
     if (this.isHuman && this.pilot.chooseBehold) {
@@ -7011,8 +7042,12 @@ class Game {
     }
     // Foretell: during your turn, {2} (Ranar: the first each turn for {0}) exiles it face down from hand.
     if (mode === 'foretell_exile') {
-      if (obj.zone !== 'hand' || !obj.def.alternative.some(a => a.name === 'foretell') || (obj.def.keywords.has('foretell') && !RKW.kw(obj.def, 'foretell')) || (this.table && this.table.active !== this)) return null;
+      const granted = obj.zone === 'hand' && !obj.def.alternative.some(a => a.name === 'foretell') && !obj.def.keywords.has('foretell') ? this.handForetellCut(obj) : null;   // T326 (Bohn, Beguiling Balladeer)
+      // (T326, Cosmos Charger: "Foretelling cards from your hand costs {1} less and can be done on any player's turn")
+      const charger = this.bf.filter(o => !o.neutered && !o.phasedOut && (o.home || this) === this).map(o => /\bforetelling cards from your hand costs \{(\d+)\} less and can be done on any player'?s turn\b/i.exec(o.def.text || '')).filter(Boolean);
+      if (obj.zone !== 'hand' || (granted == null && !obj.def.alternative.some(a => a.name === 'foretell')) || (granted == null && obj.def.keywords.has('foretell') && !RKW.kw(obj.def, 'foretell')) || (this.table && this.table.active !== this && !charger.length)) return null;
       const cost = parseCost(this.foretellKey !== this.turnKey && this.bf.some(o => !o.neutered && !o.phasedOut && /the first card you foretell each turn costs \{0\} to foretell/i.test(o.def.text || '')) ? '{0}' : '{2}');
+      for (const m of charger) cost.generic = Math.max(0, cost.generic - +m[1]);
       const plan = this.planPay(cost, obj);   // T342: mana spendable only to foretell (obj.planMode 'foretell_exile': spendOnly)
       return plan ? { cost, plan, x: 0, mode, delve: 0, convoke: [], kicks: 0, spree: null, buyback: false } : null;
     }
@@ -7892,6 +7927,11 @@ class Game {
     }
     const castFrom = foreignGy ? 'graveyard' : obj.zone;   // hand, graveyard, library, exile, command — "whenever you cast a spell from your graveyard" cares
     if (info.mode === 'granted' && info.grant && info.grant.cost.evidence && !require('./kwaction').perform(this, { act: 'evidence', n: info.grant.cost.evidence }, obj)) this.skip(obj.def.name, 'cost not paid: collect evidence ' + info.grant.cost.evidence);   // T326 (Conspiracy Unraveler)
+    if (info.mode === 'granted' && info.grant && info.grant.cost.discardShare) {   // T326 (Dream Halls): the discard, a card sharing a color with it
+      const cols = obj.def.colors || [], is = x => x !== obj && (x.def.colors || []).some(c => cols.includes(c));
+      const pick = (this.pilot.chooseDiscard(this, 1, obj, { only: is }) || []).find(is) || this.you.hand.find(is);
+      if (pick) this.discard(pick, { cost: true }); else this.skip(obj.def.name, 'cost not paid: discard a card that shares a color');
+    }
     if (info.mode === 'granted' && info.grant && info.grant.cost.energy) { const pc = this.you.pcounters = this.you.pcounters || {}; pc.energy = Math.max(0, (pc.energy || 0) - info.grant.cost.energy); }   // T326 (Nissa, Worldsoul Speaker)
     if (info.mode === 'granted' && info.grant) { if (info.grant.once) info.grant.src.grantKey = this.turnKey; this.note(`    ${info.grant.src.def.name}: ${obj.def.name} cast for ${info.grant.cost.life ? info.grant.cost.life + ' life' : info.grant.cost.raw || 'its other cost'} rather than its mana cost`); }
     const realName = obj.def.name;
@@ -7901,7 +7941,9 @@ class Game {
     if (info.mode === 'foretell_exile') {
       this.pay(info.plan);
       this.note(`foretell ${obj.def.name} (exiled face down for {${info.cost.generic}})`);
+      const gCut = !obj.def.alternative.some(a => a.name === 'foretell') && !obj.def.keywords.has('foretell') ? this.handForetellCut(obj) : null;   // (T326 Bohn: its foretell cost, its mana cost reduced)
       this.move(obj, 'exile'); obj.foretold = this.turnKey; this.foretellKey = this.turnKey;
+      if (gCut != null) obj.foretoldCut = gCut;
       this.emit('exiled_from_hand', { obj }); this.emit('foretold', { obj });
       this.flush();
       return;
@@ -11833,6 +11875,9 @@ function beholdCost(ac) {
   // T326: "choose a creature you control or reveal a creature card from your hand" (Monstrous Emergence): behold a creature, the
   // one chosen kept for "the power of the creature you chose or the card you revealed" (obj.beheldPick, filter.js)
   if (/^(?:as an additional cost to cast this spell, )?choose a creature you control or reveal a creature card from your hand\.?$/i.test(String(ac.text || '').trim())) return (ac._behold = { sub: 'creature', exile: false });
+  // T326 (Close Encounter): "choose a creature you control or a warped creature card you own in exile": the same, its other pool a
+  // creature card of yours warped into exile (702.185a, obj.warpedAt) in place of the hand
+  if (/^(?:as an additional cost to cast this spell, )?choose a creature you control or a warped creature card you own in exile\.?$/i.test(String(ac.text || '').trim())) return (ac._behold = { sub: 'creature', exile: false, warped: true });
   // (T326, Kinsbaile Aspirant: "behold a Kithkin or pay {2}": orPay, paid in generic mana when there is nothing to behold)
   // (T326, Hulk's Thunderclap: "you may behold a Gamma creature": the type, a creature of it)
   return (ac._behold = m ? Object.assign({ sub: m[2].toLowerCase(), exile: !!m[3] }, m[1] ? { may: true } : {}, m[4] != null ? { orPay: +m[4] } : {}) : null);   // (e2, Dispelling Exhale: "you may behold a Dragon")

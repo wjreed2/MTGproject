@@ -259,6 +259,7 @@ function read(e, a, def, clause) {
   if (!rd && /^attached to target player\.?$/.test(s) && e.target && /^target_(?:player|opponent)$/.test(e.target.who || '') && /\bsearch your library for an? curse card, put it onto the battlefield attached to target player\b/.test(lc(a && a.text))) { rd = { form: 'by', by: 'search_library', may: false, tp: true }; }   // (no rdBy: announce skips rdBy effects, and the player is chosen there)
   if (!rd && s) rd = readWords(s, def, a);
   if (!rd && !s && e.target && e.target.object && e.target.n_targets && a && /^equip\b/i.test(String(a.text || '').trim())) rd = { form: 'equip', may: false };
+  if (!rd && !s && e.target && e.target.object && e.target.n_targets && a && a.kind === 'activated' && /^fortify (?:\{[^}]+\})+$/i.test(String(a.text || '').trim())) rd = { form: 'fortify', may: false };   // T326 (Darksteel Garrison)
   rd = rd || { unread: s || lc(a && a.text) || '(no words)' };
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });

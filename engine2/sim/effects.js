@@ -1148,6 +1148,7 @@ function counterItem(g, T, it, rd, ctx) {
   // "If that spell is countered this way, …" (Memory Lapse, Dissipate, Remand): the card it was, where it went.
   if (ok && !it.copy && it.obj) ctx.countered = { obj: it.obj, g: it.g, miss: miss || undefined };
   if (ok) ctx.counteredN = (ctx.counteredN || 0) + 1;
+  if (ok && it.kind === 'spell' && it.obj) ctx.counteredIt = it;   // T326 (Psychic Rebuttal): "copy the spell countered this way" (707.10: as it last existed on the stack)
   return ok;
 }
 /**
@@ -7941,6 +7942,8 @@ const OPS = {
         // Game's castGain does
         const subs = TEXT_EVT.has(rd.event) && (e.sub || []).some(x => x && x.op === 'exile') ? e.sub.map(x => (x && x.op === 'exile' ? JSON.parse(JSON.stringify(x, (k, v) => (k === 'rd' ? undefined : v))) : x)) : e.sub;   // (the exiles only)
         const rec = { a: { kind: 'triggered', trigger: rd.step || rd.cast || rd.land ? { event: rd.event, controller_scope: 'you' } : { event: rd.event, subject: { or_self: true } }, effects: subs, text: text }, idx: 'gained:' + (ctx.src ? ctx.src.id : 0) + ':' + rd.event, granted: true };
+        // T326 (Massimo, the Magician): "… copy the exiled card" in the granted words: the card this ability exiled, carried with it
+        if (/\bcopy the exiled card\b/i.test(text) && (ctx.exiled || []).length) rec.carry = { exiled: ctx.exiled.slice() };
         if (subs !== e.sub) for (const x of subs) if (x && x.op === 'exile') try { require('./read/exile').read(x, rec.a, hosts[0] && hosts[0].def); } catch (_) { /* read at run */ }
         for (const o of hosts) {
           spellHold(g, o, o => { (o.gained = o.gained || []).push(Object.assign({ event: rd.event, rec, until, entry: o.bfEntries || 0, by: g, ts: BLANK_STAMP(g) }, rd.cast ? { cast: true } : {}, rd.land ? { land: true } : {}, rd.whileCtr ? { whileCtr: rd.whileCtr } : {})); (o.home || g).dirty(); });   // (T282 cast: Game#_emit, the holder as the head's source; T292 spellHold)
@@ -8137,6 +8140,18 @@ const OPS = {
       // (the data gave some equips no target: then it is chosen now)
       const host = ctx.equipHost || chosen(g, e, ctx, () => (cands.length ? g.pilot.chooseCreatures(g, cands.filter(o => o !== src.attachedTo), 1, 'attach', ctx).slice(0, 1) : []))[0];
       if (!host || !cands.includes(host)) { if (host) g.note(`    ${src.def.name}: ${host.def.name} is no longer there to equip`); return false; }
+      return put(src, host);
+    }
+    // T326 (Darksteel Garrison): fortify (702.67a): this Fortification onto the land you control targeted as it was activated;
+    // gone, or no longer yours, and nothing happens
+    if (rd.form === 'fortify') {
+      const src = ctx.src;
+      const cands = src ? g.bf.filter(o => o !== src && (o.home || g) === g && o.zone === 'battlefield' && o.def.isLand && legalTarget(g, o, { src })) : [];
+      const pick = () => { const c = cands.filter(o => o !== src.attachedTo); return c.length ? [c.slice().sort((x, y) => (y.def.isBasic ? 0 : 1) - (x.def.isBasic ? 0 : 1))[0]] : []; };
+      if (ctx.announcing) { chosen(g, e, ctx, pick); return false; }
+      if (!src || src.zone !== 'battlefield') return false;
+      const host = chosen(g, e, ctx, pick)[0];
+      if (!host || !cands.includes(host)) { if (host) g.note(`    ${src.def.name}: ${host.def.name} is no longer there to fortify`); return false; }
       return put(src, host);
     }
     // T326 (Tamiyo's Compleation; read/attach.js 'unattach_host'): the Aura's enchanted Equipment becomes unattached
@@ -9176,6 +9191,7 @@ const OPS = {
       if (rd.src === 'self') items = [{ kind: 'spell', g, obj: ctx.src, ctx, self: true }];
       else if (rd.src === 'cast_way') items = T ? T.stack.filter(x => x.kind === 'spell' && !x.copy && (ctx.castWayAll || []).includes(x.obj)) : [];   // T326 (Finale of Promise)
       else if (rd.src === 'held') { const it = ctx.heldItem; items = it && T && T.stack.includes(it) ? [it] : []; }   // e2 (Wyll's Reversal: choose 'retarget' hold)
+      else if (rd.src === 'countered') { const it = ctx.counteredIt; items = it ? [it] : []; }   // T326 (Psychic Rebuttal): the spell this one countered, off the stack now
       else if (rd.src === 'tempted') { const it = ctx.temptItem; items = it && T && T.stack.includes(it) ? [it] : []; }   // T66: the spell the offer named
       else if (rd.src === 'all' && T) { const mine = k => rd.what.includes(k) ? T.stack.filter(x => x.g === g && x.ctx !== ctx && !x.manaAbility && x.kind === k) : []; items = mine('spell').concat(mine('ability')); }
       else if (rd.src === 'evt') {
@@ -9274,7 +9290,9 @@ const OPS = {
       const it = items[0];
       // (T326, Ink-Treader Nephilim rd.n.anyWho: each other creature on the battlefield, anyone's)
       const pool = rd.n.anyWho ? (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : cp.bf) : cp.bf;
-      aims = pool.filter(o => o !== ctx.src && (o.home || cp).isCreature(o) && !o.phasedOut && legalTarget(cp, o, Object.assign({}, it.ctx || {}, { pickMoves: null }))).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
+      // (T326, Precursor Golem: rd.n.sub, each other Golem; rd.n.notAimed, not the one the spell already targets, the source may be one)
+      const aimedNow = rd.n.notAimed && it && it.ctx ? new Set(cp.aimedBy(it.ctx)) : null;
+      aims = pool.filter(o => (rd.n.notAimed ? !aimedNow.has(o) : o !== ctx.src) && (!rd.n.sub || F.hasSub(o.home || cp, o, rd.n.sub)) && (o.home || cp).isCreature(o) && !o.phasedOut && legalTarget(cp, o, Object.assign({}, it.ctx || {}, { pickMoves: null }))).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
       n = aims.length;
     } else n = rd.n.of === 'x' ? Math.max(0, ctx.x || 0) : F.quantity(g, e.n, ctx, 1);
     // T321: "The copy targets that token" (Frontline Heroism, rd.aimLast): the token the step before made is the copy's target
@@ -19336,6 +19354,18 @@ function runList0(g, list, ctx) {
       for (const h of order) for (const x of ctls.filter(c => c === h)) { void x; if (!h.eliminated && OPS.search_library(h, Object.assign({}, S), { src: ctx.src, quiet: true, abilityText: S.text })) did = true; }
       ctx.prevDid = did; any = any || did; continue;
     }
+    // T326 (Wave of Vitriol, read/repeat_for_each.js 'sac_ctl_search'): for each land a player sacrificed this way, that player's search
+    if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'sac_ctl_search') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const rdr = rfeOf(e, ctx); let did = false;
+      const S = { op: 'search_library', zone_from: 'library', zone_to: 'battlefield', target: { who: 'you', object: { types: ['land'], supertypes: ['basic'], zone: 'library' } }, text: 'You may search your library for a basic land card, put it onto the battlefield tapped, then shuffle.' };
+      for (const [h, os] of ctx.sacrificedBy || new Map()) {
+        if (!h || h.eliminated) continue;
+        const k = (os || []).filter(o => o && o.def && o.def.types && o.def.types.has(rdr.kind)).length;
+        for (let i = 0; i < k && !h.over; i++) if (OPS.search_library(h, Object.assign({}, S), { src: ctx.src, quiet: true, abilityText: S.text })) did = true;
+      }
+      ctx.prevDid = did; any = any || did; continue;
+    }
     if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'removed_ctl_token') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const made = new Map();
@@ -19807,6 +19837,10 @@ function grantHosts(g, e, ctx, rd) {
   let hosts = null;
   if (ctx.picked) for (const [k, xs] of ctx.picked) if (same(k)) { hosts = xs.filter(x => x && !x.kind && x.zone === 'battlefield'); break; }
   if (!hosts && !(ctx.picked && ctx.picked.has(e)) && ctx.aimed && ctx.aimed.length && !ctx.announcing) hosts = ctx.aimed.filter(o => o.zone === 'battlefield');
+  // T326 (Massimo, the Magician): "Whenever … another creature you control enters, exile … card … from your graveyard. If a card is
+  // exiled this way, that creature gains …": the creature that entered, when nothing earlier in the ability was a permanent
+  if (!hosts && !ctx.announcing && rd.hostIs === 'that' && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && ctx.evt && ctx.evt.event === 'etb' && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && (ctx.evt.obj.home || g).isCreature(ctx.evt.obj)
+    && !(ctx.last || []).some(o => o && o.zone === 'battlefield') && !(ctx.picked && [...ctx.picked.values()].flat().some(o => o && o.def && o.zone === 'battlefield'))) hosts = [ctx.evt.obj];
   if (!hosts && rd.hostIs === 'that' && ctx.last && ctx.last.length) hosts = ctx.announcing ? [] : ctx.last.filter(o => o.zone === 'battlefield');
   // T292: "it gains …" said of the spell a cast trigger is about (Rivaz of the Claw, "that creature spell"): a permanent spell on
   // the stack; the grant waits on it and is the permanent's as it enters from that stay on the stack (608.3, 400.7: spellHold)

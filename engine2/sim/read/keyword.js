@@ -45,7 +45,7 @@ const K8_NUMBERED = ['rampage', 'annihilator', 'afterlife', 'hideaway'];
 DONE.push(...K8_NUMBERED, 'dethrone', 'training', 'enlist', 'for mirrodin!');
 DONE.push('behold', 'increment', 'amplify', 'ripple', 'impending', 'awaken', 'demonstrate', 'champion', 'haunt', 'epic'); NUMBERED.add('amplify'); NUMBERED.add('ripple');   // POOLA (increment: plain, cards.js keyword trigger)
 DONE.push('provoke', 'paradigm');   // T4 (paradigm: plain 'Paradigm', Game#castParadigm): plain 'Provoke' (702.39; cards.js keywordTriggers builds the trigger)
-DONE.push('ingest', 'spectacle', 'escalate', 'casualty', 'spree', 'harmonize', 'reinforce', 'recruit', 'conspire', 'airbend', 'reconfigure', 'waterbend', 'aura swap');   // K8b
+DONE.push('ingest', 'spectacle', 'escalate', 'casualty', 'spree', 'harmonize', 'reinforce', 'recruit', 'conspire', 'airbend', 'reconfigure', 'waterbend', 'aura swap', 'fortify');   // K8b (T326: fortify)
 for (const k of K8_NUMBERED) NUMBERED.add(k);
 
 /** The card's own printed lines, reminder text removed. */
@@ -850,6 +850,15 @@ SPECIAL['aura swap'] = (def, lines) => {
   const ls = lines.map(l => l.replace(/\([^)]*\)/g, '').trim()).filter(l => /^aura swap\b/i.test(l));
   const m = ls.length === 1 && /^aura swap\s*((?:\{[^}]+\})+)\.?$/i.exec(ls[0]);
   const ok = m && (def.activated || []).some(r => r && r.a && /^aura swap\b/i.test(String(r.a.text || '').trim()) && (r.a.effects || []).length === 1 && /^exchange this aura with an aura card in your hand\.?$/i.test(String(r.a.effects[0].text || '').trim()));
+  return ok ? { param: null, restriction: null, cost: m[1].toUpperCase(), n: 1 } : { unread: ls[0] || '(no printed line)' };
+};
+// T326 (Darksteel Garrison): fortify (702.67a): "Fortify <mana>" (rd.cost): "[Cost]: Attach this Fortification to target land you
+// control. Activate only as a sorcery." The data keeps it as its own activated record, a land you control its target
+// (read/attach.js 'fortify'; effects.js attach)
+SPECIAL.fortify = (def, lines) => {
+  const ls = lines.map(l => l.replace(/\([^)]*\)/g, '').trim()).filter(l => /^fortify\b/i.test(l));
+  const m = ls.length === 1 && /^fortify\s*((?:\{[^}]+\})+)\.?$/i.exec(ls[0]);
+  const ok = m && (def.activated || []).some(r => r && r.a && /^fortify\b/i.test(String(r.a.text || '').trim()) && r.a.activation_limit === 'sorcery_only' && (r.a.effects || []).length === 1 && r.a.effects[0].op === 'attach' && r.a.effects[0].target && r.a.effects[0].target.object && (r.a.effects[0].target.object.types || []).join() === 'land' && r.a.effects[0].target.object.controller === 'you');
   return ok ? { param: null, restriction: null, cost: m[1].toUpperCase(), n: 1 } : { unread: ls[0] || '(no printed line)' };
 };
 SPECIAL.reconfigure = (def, lines) => {

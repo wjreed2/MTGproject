@@ -25,7 +25,7 @@ const ADD_HEAD = /^(?:as an additional cost to cast this spell,\s*)/i;
 /** "reveal a Dinosaur card from your hand [or pay {1}]" (Game#castable revealCost). */
 const REVEAL = /^(?:as an additional cost to cast this spell, )?(?:you may )?reveal (?:a|an) ([a-z ]+?) card from your hand(?: or pay \{(\d+)\})?\.?$/i;
 /** "behold a Dragon [and exile it]" (Game#castable beholdCost); T326 (Kinsbaile Aspirant): "behold a Kithkin or pay {2}" (orPay). */
-const BEHOLD = /^(?:as an additional cost to cast this spell, )?(?:(?:you may )?behold (?:a|an) ([a-z]+)(?: creature)?( and exile it)?(?: or pay \{\d+\})?|you may choose a creature type and behold two creatures of that type|choose a creature you control or reveal a creature card from your hand)\.?$/i;   // (T326: Monstrous Emergence, behold a creature in its older words)   // (T326: the chosen-type pair, Celestial Reunion: Game beholdCost typeChoice)
+const BEHOLD = /^(?:as an additional cost to cast this spell, )?(?:(?:you may )?behold (?:a|an) ([a-z]+)(?: creature)?( and exile it)?(?: or pay \{\d+\})?|you may choose a creature type and behold two creatures of that type|choose a creature you control or reveal a creature card from your hand|choose a creature you control or a warped creature card you own in exile)\.?$/i;   // (T326: Monstrous Emergence, behold a creature in its older words)   // (T326: the chosen-type pair, Celestial Reunion: Game beholdCost typeChoice)
 /** "pay 5 life or pay {2}" (Redirect Lightning): a choice of the two (Game addlGroups). */
 const LIFE_OR_MANA = [/^(?:as an additional cost to cast this spell, )?pay (\d+) life or pay ((?:\{[^}]+\})+)\.?$/i, /^(?:as an additional cost to cast this spell, )?pay ((?:\{[^}]+\})+) or pay (\d+) life\.?$/i];
 const STRIVE = /^(?:strive\b.*|this spell )costs? ((?:\{[^}]+\})+) more to cast for each target beyond the first/i;   // P53c: the data drops "Strive —" (Kiora's Dismissal)
@@ -932,6 +932,9 @@ function readReduction(e, a, def) {
     // (T326 Conspiracy Unraveler: "You may collect evidence 10 rather than pay the mana cost for spells you cast": rk.evidence,
     // Game#grantedAlts offers it while the graveyard holds enough, kwaction.js collects it as the spell is cast)
     { const q3 = !q1 && /^you may collect evidence (\d+) rather than pay the mana cost for spells you cast\.?(?: \([^)]*\))?$/i.exec(t0); if (q3) return { scope: 'by', by: 'granted', evidence: +q3[1] }; }
+    // (T326 Dream Halls: "Rather than pay the mana cost for a spell, its controller may discard a card that shares a color with that
+    // spell.": every player's spells (rk.anyone), a card of the same color discarded from the hand (Game#grantedAlts / #cast)
+    if (!q1 && /^rather than pay the mana cost for a spell, its controller may discard a card that shares a colou?r with that spell\.?$/i.test(t0)) return { scope: 'by', by: 'granted', discardShare: true, anyone: true };
     const q2 = !q1 && /^once during each of your turns, you may cast (?:a spell from your hand|an? ([a-z ]+?) spell) by paying life equal to its mana value rather than paying its mana cost\.?$/i.exec(t0);
     const kw = q1 ? q1[2] : q2 ? q2[1] : null, ws = kw ? lc(kw).split(/\s+/) : [];
     if ((q1 || q2) && ws.every(w => SPELL_TYPES.includes(w) || subOk(w))) return Object.assign({ scope: 'by', by: 'granted' }, q1 ? { mana: /^\{x\}$/i.test(q1[1]) ? 'mv' : q1[1].toUpperCase() } : Object.assign({ life: 'mv', once: 'your_turn' }, /a spell from your hand/i.test(t0) ? { handOnly: true } : {}), ws.length ? { kinds: { types: ws.filter(w => SPELL_TYPES.includes(w)), subs: ws.filter(w => !SPELL_TYPES.includes(w)) } } : {});
@@ -951,6 +954,9 @@ function readReduction(e, a, def) {
   // T326: "The first card you foretell each turn costs {0} to foretell." (Ranar the Ever-Watchful): the foretell action's {2}
   // (Game#foretellOptions, 702.143a; foretellKey records the turn's first)
   if (a.kind === 'static' && /^the first card you foretell each turn costs \{0\} to foretell\.?$/i.test(trim(at || text))) return { scope: 'by', by: 'foretell_free' };
+  // T326 (Cosmos Charger): "Foretelling cards from your hand costs {1} less and can be done on any player's turn." (Game#foretellCut /
+  // castable 'foretell_exile': the action's {2} less, and not only on your turn)
+  if (a.kind === 'static' && /^foretelling cards from your hand costs \{(\d+)\} less and can be done on any player'?s turn\.?$/i.test(trim(text || at))) return { scope: 'by', by: 'foretell_cheaper' };
   if (/rather than pay (?:its|the) mana cost|foretell|without paying/i.test(both)) return { unread: 'another way to cast: ' + (text || at).slice(0, 160) };
   { const q = a.kind === 'static' && TARGET_CUT.exec(trim(at || text));
     const aim = q && aimOf(q[2], def), kind = q && q[1] ? lc(q[1]) : null;

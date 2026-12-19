@@ -204,6 +204,10 @@ function readWords(s, e, a, kind, def) {
   // T326 day B (Doomsday Confluence): "Choose X. You may choose the same mode more than once." the modal's own count (read/modal.js
   // xExact, effects.js modeCount): the modal runs once and picks X modes
   if (/^choose x\. you may choose the same mode more than once$/.test(s) && sub.length === 1 && sub0.op === 'modal' && (require('./modal').read(sub0, a, def) || {}).xExact) return { form: 'once' };
+  // T326 (Precursor Golem): "that player copies that spell for each other Golem that spell could target. Each copy targets a
+  // different one of those Golems.": the copy makes one per such Golem itself (read/copy_spell.js n per_creature sub): run once
+  { const pm = /^that player copies that spell for each other ([a-z]+) that spell could target\. each copy targets a different one of those ([a-z]+)$/.exec(s);
+    if (pm && (pm[2] === pm[1] + 's' || pm[2] === pm[1]) && sub.length === 1 && sub0.op === 'copy_spell') return { form: 'once' }; }
   // T29 (Mardu Siegebreaker): "for each opponent, create a tapped token that's a copy of the exiled card attacking that
   // opponent": the copy makes one per opponent itself (read/create_token.js copy.eachOpp 'attacking'): run once
   if (/^for each opponent, create a tapped token that'?s a copy of [^.]+? attacking that (?:opponent|player)$/.test(s) && sub.length === 1 && sub0.op === 'create_token') {
@@ -593,6 +597,10 @@ function readWords(s, e, a, kind, def) {
   { const L = (a && a.effects) || [], i = L.indexOf(e);
     if (/^(?:then )?each player creates an? [^,]+? token for each card they revealed this way$/.test(s) && sub.length === 1 && sub0 && sub0.op === 'create_token' && i > 0 && L[i - 1] && L[i - 1].op === 'reveal'
       && /^each player (?:may )?reveals? any number of [a-z ,]+ cards? from their hand\.?$/.test(lc(L[i - 1].text || '').trim())) return { form: 'removed_ctl_token', revealed: true }; }
+  // T326 (Wave of Vitriol): "For each land sacrificed this way, its controller may search their library for a basic land card and put
+  // it onto the battlefield tapped. Then each player who searched their library this way shuffles.": per land each player
+  // sacrificed (ctx.sacrificedBy), that player's search (effects.js runList sac_ctl_search)
+  if (/^for each land sacrificed this way, its controller may search their library for a basic land card and put it onto the battlefield tapped\. then each player who searched their library this way shuffles$/.test(s) && sub.length === 1 && sub0.op === 'search_library') return { form: 'sac_ctl_search', kind: 'land' };
   if (/^for each (?:creature|permanent) (?:exiled|destroyed|put into a graveyard|that died) this way, its controller creates\b/.test(s) && sub0 && sub0.op === 'create_token') return { form: 'removed_ctl_token' };
   // T326 (From the Ashes): "For each land destroyed this way, its controller may search their library for a basic land card and put it
   // onto the battlefield. Then each player who searched their library this way shuffles": one search per land, by the player who

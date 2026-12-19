@@ -514,10 +514,12 @@ function classify(e, rd, w0, at, def, a) {
     } }
   // T3: "any number of artifacts, enchantments, and/or tokens" (Lich-Knights' Conquest): a permanent of any of those kinds
   // (`anyOf`; a token is any token permanent)
-  { const lm = /^((?:[a-z]+s, )+)(?:and\/or|or|and) ([a-z]+s)$/.exec(rest);
-    const K = { artifacts: { types: ['artifact'] }, enchantments: { types: ['enchantment'] }, creatures: { types: ['creature'] }, lands: { types: ['land'] }, planeswalkers: { types: ['planeswalker'] }, tokens: { token: true } };
+  // (T326 Wave of Vitriol: "all artifacts, enchantments, and nonbasic lands": a nonbasic land among them; the data's own text
+  // "nonbasic lands (artifacts and enchantments unrestricted)" only says the same)
+  { const lm = /^((?:[a-z]+s, )+)(?:and\/or|or|and) ((?:nonbasic )?[a-z]+s)$/.exec(rest);
+    const K = { artifacts: { types: ['artifact'] }, enchantments: { types: ['enchantment'] }, creatures: { types: ['creature'] }, lands: { types: ['land'] }, 'nonbasic lands': { types: ['land'], text: 'nonbasic' }, planeswalkers: { types: ['planeswalker'] }, tokens: { token: true } };
     const ws = lm ? lm[1].split(/,\s*/).filter(Boolean).concat([lm[2]]) : null;
-    if (ws && ws.length >= 3 && ws.every(x => K[x]) && (!f0 || !f0.text || /sacrific|,/.test(lc(f0.text)) || !f0.types)) return set(all ? 'all' : 'choose', { who, n, any, half, f: { types: ['permanent'], controller: who === 'you' ? 'you' : null }, anyOf: ws.map(x => K[x]) }); }
+    if (ws && ws.length >= 3 && ws.every(x => K[x]) && (!f0 || !f0.text || /sacrific|,|\bunrestricted\)/.test(lc(f0.text)) || !f0.types)) return set(all ? 'all' : 'choose', { who, n, any, half, f: { types: ['permanent'], controller: who === 'you' ? 'you' : null }, anyOf: ws.map(x => K[x]) }); }
   // the filter: the data's object when it says what kind, else the noun
   let f;
   const fromNoun = nounFilter(rest);

@@ -48,6 +48,7 @@ const COLOURS = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 /** T24: a cast trigger's 'it / that spell gains rebound' (Taigam, Ojer Pakpatiq): its words. */
 const SPELL_GAINS = /^whenever you cast an? [a-z ,]*?spell from your hand, (?:if [^,]+, )?(?:it|that spell) gains rebound\.?$/;
 const GRANT_READ = new Set([
+  'living weapon',   // T326 (Ekthi, Contaminator Priest: "Each Equipment you control has living weapon"): game.js enters, LIVING_WEAPON_REC
   'flying', 'reach', 'trample', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'menace', 'vigilance', 'haste',
   'indestructible', 'hexproof', 'shroud', 'defender', 'fear', 'intimidate', 'shadow', 'skulk', 'horsemanship', 'unblockable',
   'infect', 'wither', 'flanking', 'exalted', 'prowess', 'persist', 'undying', 'myriad', 'afflict', 'battle cry', 'mentor',
@@ -602,6 +603,14 @@ function read(e, a, def) {
       if (e.condition && /^the first spell you cast(?: from (?:exile|your hand|your graveyard|anywhere other than your hand))? each turn$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
       return (e.rd = rd);
     }
+    // T326 (Elda, Conjurer of Spectacle): "The first nonlegendary creature spell you cast each turn has demonstrate": the first of
+    // that kind this turn (Game#spellFits firstKind)
+    if (kind === 'static' && (m = /^the first (nonlegendary )?(creature|artifact|enchantment|instant|sorcery|noncreature) spell you cast each turn has ([a-z]+)\.?$/.exec(la)) && m[3] === K) {
+      rd.form = 'spell_kw'; rd.spell = { type: m[2] === 'noncreature' ? null : m[2], non: m[2] === 'noncreature' ? 'creature' : null, from: null, firstKind: true };
+      if (m[1]) rd.spell.nonLegendary = true;
+      if (e.condition && /^the first (?:nonlegendary )?[a-z]+ spell you cast each turn$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+      return (e.rd = rd);
+    }
     // T133: "the next instant spell and the next sorcery spell you cast this turn each have cascade" (Smoldering Stagecoach): one
     // spell_next entry per "the next …" (Game#spellGrantsNow uses each up by the first spell that fits it)
     if (kind !== 'static' && (m = /\b(the next (?:non)?(?:creature|artifact|enchantment|instant|sorcery) spell(?: and the next (?:non)?(?:creature|artifact|enchantment|instant|sorcery) spell)+) you cast this turn each have ([a-z]+)\b/.exec(la)) && m[2] === K) {
@@ -728,6 +737,10 @@ function read(e, a, def) {
     const re = /(?:^|: |\. |— )when you next cast an? (creature) spell this turn, it gains haste until end of turn\.?$/;
     const nm = re.exec(cl(text)) || re.exec(cl(at));
     if (nm) { rd.form = 'next_gains'; rd.types = ['creature']; rd.from = null; return (e.rd = rd); } }
+  // T326 (Bohn, Beguiling Balladeer): "Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its
+  // mana cost reduced by {2}.": a card of yours in hand may be foretold (Game#handForetellCut; the foretold card's obj.foretoldCut)
+  if (rd.kw === 'foretell' && kind === 'static') { const m = /^each nonland card in your hand without foretell has foretell\. its foretell cost is equal to its mana cost reduced by \{(\d+)\}\.?$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim());
+    if (m) { rd.form = 'hand_foretell'; rd.cut = +m[1]; return (e.rd = rd); } }
   // T326 day A (Chiss-Goria, Forge Tyrant): "You may cast an artifact spell from among them this turn. If you do, it has affinity for
   // artifacts.": the permission's rider (read/play_from_zone.js rd.affinity; effects.js grant o.playAffinity, Game#spellCost)
   if (rd.kw === 'affinity' && kind !== 'static' && /\byou may cast an? ([a-z]+) spell from among them this turn\. if you do, it has affinity for \1s\b/i.test(String(at || ''))) { rd.form = 'read_elsewhere'; rd.where = 'play_from_zone'; return (e.rd = rd); }
