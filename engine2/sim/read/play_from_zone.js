@@ -336,6 +336,16 @@ function classify(e, rd, w, at, def, a) {
       else if (/\bcosts? \{[^}]*\} (?:more|less)\b|\brather than\b/.test(at) && !cm) { rd.form = 'unread'; rd.unread = 'the owner may play it, another cost: ' + at.slice(0, 140); }
       return;
     } }
+  // e2 (Lightstall Inquisitor): "each opponent exiles a card from their hand and may play that card for as long as it remains exiled.
+  // Each spell cast this way costs {1} more to cast. Each land played this way enters tapped.": the owner's permission (rd.owner) on
+  // the card each exiled, its riders costMore and landTapped (the data's cost_increase and enters_tapped restriction: rdBy)
+  if (from === 'exile' && who === 'each_opponent' && /^may play that card for as long as it remains exiled$/.test(w)) {
+    const lm = /\beach opponent exiles a card from their hand and may play that card for as long as it remains exiled\. each spell cast this way costs \{(\d+)\} more to cast\. each land played this way enters tapped\.?$/.exec(at.trim());
+    if (lm) {
+      rd.form = 'permit'; rd.owner = true; rd.verb = 'play'; rd.free = false; rd.dur = 'exiled'; rd.costMore = +lm[1]; rd.landTapped = true;
+      for (const x of listOf(a && a.effects, [])) if ((x.op === 'cost_increase' && /^each spell cast this way costs \{\d+\} more to cast\.?$/.test(lc(x.text))) || (x.op === 'restriction' && /^each land played this way enters tapped\.?$/.test(lc(x.text)))) { try { Object.defineProperty(x, 'rdBy', { value: 'play_from_zone', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ } }
+      return;
+    } }
   // "Whenever a creature is dealt damage, its controller may exile that many cards from the top of their library. They may play
   // those cards until the end of their next turn." (Expedited Inheritance): the cards that player exiled from their OWN library,
   // so the owner's permission (rd.owner), for that long

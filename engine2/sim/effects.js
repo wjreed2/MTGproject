@@ -8610,7 +8610,7 @@ const OPS = {
           // "They may play those cards …" (Expedited Inheritance): another player's cards that this resolution exiled come back as
           // stand-ins in this player's exile (Game#borrow); the owner's permission is on the real card, so the stand-in goes
           pool = pool.map(o => { if (o.stolen && o.stolen.card && o.stolen.card.zone === 'exile') { const c = o.stolen.card; dropBorrow(g, o); return c; } return o; });
-          for (const o of pool) { const h = o.home || g; grant(h, o, rd, ctx); o.playMore = rd.costMore && (!rd.costMoreOpp || h !== g) ? rd.costMore : 0;
+          for (const o of pool) { const h = o.home || g; grant(h, o, rd, ctx); o.playMore = rd.costMore && (!rd.costMoreOpp || h !== g) ? rd.costMore : 0; o.playLandTapped = !!rd.landTapped;   // (e2 Lightstall Inquisitor: "each land played this way enters tapped", Game#playLand)
             // T326 (Memory Vessel, rd.yours): "until your next turn" is this player's next turn, also for another owner's card
             if (rd.yours && h !== g) { o.playableUntil = Infinity; o.playTurn = null; o.playUntilOf = { game: g, seq: g.turnSeq || 0 }; } }
           g.note(`    ${pool.map(o => o.def.name).join(', ')}: its owner may ${rd.verb} it ${DUR_WORDS[rd.dur] || ''}`.trimEnd());

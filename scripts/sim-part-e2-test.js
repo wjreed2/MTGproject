@@ -6367,6 +6367,29 @@ row("Roar of the Fifth People: chapter I's two Dinosaurs; after chapter II the c
   check("Roar: after chapter II, the Saga's grant to creatures you control (Hill Giant taps for R, G or W)", mid === 1 && src.length > 0 && src.some(u => /R/.test(u) && /G/.test(u) && /W/.test(u)), [mid, src, H.log(/Roar|gains/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2: Lightstall Inquisitor (each opponent exiles a card from their hand and may play it while it stays exiled; spells cast this way cost {1} more; lands enter tapped)
+row("Lightstall Inquisitor: op's exiled Hill Giant costs five; op2's exiled Mountain enters tapped", () => {
+  const H = mk({ me: ['Lightstall Inquisitor'].concat(Array(20).fill('Plains')), op: ['Hill Giant'].concat(Array(20).fill('Mountain')), op2: ['Mountain'].concat(Array(20).fill('Forest')) }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); H.t.active = g;
+  for (const h of [op, op2]) h.you.hand.splice(0);
+  const hg = H.put('op:Hill Giant', 'hand'), mt = H.put('op2:Mountain', 'hand');
+  H.cast('me:Lightstall Inquisitor', { keepTurn: true, pool: ['W', 'C'] }); H.settle();
+  check('Lightstall: each opponent exiled the card in their hand', hg.zone === 'exile' && mt.zone === 'exile', [hg.zone, mt.zone, H.log(/Lightstall|exile/i, 6)]);
+  H.t.active = op; op.phase = 'main1';
+  check("Lightstall: op may play its Hill Giant (in op's own exile)", op.exilePlayable(hg) && op.you.exile.includes(hg) && !g.you.exile.includes(hg), [op.exilePlayable(hg), g.you.exile.map(o => o.def.name)]);
+  op.you.pool.length = 0; op.you.pool.push('R', 'C', 'C', 'C');
+  check('Lightstall: four mana is not enough (it costs {1} more)', !op.castable(hg, 'exile'), op.castable(hg, 'exile'));
+  op.you.pool.push('C');
+  const info = op.castable(hg, 'exile');
+  check('Lightstall: five mana casts it', !!info, info);
+  if (info) { op.cast(hg, info); H.settle(); }
+  check('Lightstall: Hill Giant on op battlefield', hg.zone === 'battlefield', hg.zone);
+  H.t.active = op2; op2.phase = 'main1'; op2.you.landsPlayed = 0;
+  check('Lightstall: op2 may play its Mountain', op2.exilePlayable(mt), op2.exilePlayable(mt));
+  op2.playLand(mt);
+  check('Lightstall: the Mountain entered tapped', mt.zone === 'battlefield' && mt.tapped === true, [mt.zone, mt.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
