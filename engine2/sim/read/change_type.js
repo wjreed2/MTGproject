@@ -253,6 +253,9 @@ function readClause(c0, quotes, e, a, def, whole) {
   // T22: "This land is every nonbasic land type" (Planar Nexus): each nonbasic land type, beside its own (no mana ability: 305.7 is
   // about basic land types only)
   if ((m = /\b(?:is|are) every nonbasic land type\b/.exec(rest))) { sp.subs = { add: [...LAND_SUBS].filter(x => !BASIC.includes(x)), kind: 'land' }; touched = true; rest = rest.replace(m[0], ' '); }
+  // e2 (Omo, Queen of Vesuva): "Each land with an everything counter on it is every land type in addition to its other types": each
+  // basic and nonbasic land type (305.7: the basic ones' mana abilities too)
+  if ((m = /\b(?:is|are) every land type\b/.exec(rest))) { sp.subs = { add: [...LAND_SUBS], kind: 'land' }; touched = true; rest = rest.replace(m[0], ' '); if (!addition) return null; }
   // T220: "Lands you control gain all basic land types until end of turn" (Energybending): "gain" adds them (305.7: and their mana abilities)
   if ((m = /\bgains? all basic land types\b/.exec(rest))) { sp.subs = { add: BASIC.slice(), kind: 'land' }; touched = true; addition = true; rest = rest.replace(m[0], ' '); }
   if ((m = /\b(?:is|are|becomes?) every basic land type\b/.exec(rest))) { sp.subs = { add: BASIC.slice(), kind: 'land' }; touched = true; rest = rest.replace(m[0], ' '); if (!addition) return null; }

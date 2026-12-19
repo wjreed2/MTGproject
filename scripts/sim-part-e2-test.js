@@ -5531,6 +5531,19 @@ row("Grimoire of the Dead: three counters: my Gray Ogre, op's Hill Giant and op2
   check('each is a black Zombie', back.every(z), back.map(x => x && [x.def.colors, F_sub(g, x, 'zombie')]));
   check('no gaps', !H.skips().length, H.skips());
 });
+console.log("Omo, Queen of Vesuva: when it enters, an everything counter on up to one target land and up to one target creature; such a land is every land type, such a nonland creature every creature type");
+row("Omo, Queen of Vesuva: enters: my Plains and Gray Ogre get everything counters; the Plains is a Swamp and a Gate too, the Ogre a Zombie and an Elf", () => {
+  const H = mk({ me: ['Omo, Queen of Vesuva', 'Plains', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const pl = H.put('me:Plains'), go = H.put('me:Gray Ogre');
+  H.t.active = g; g.phase = 'main1';
+  H.put('me:Omo, Queen of Vesuva'); H.settle();
+  const ev = x => ((x.counters || {}).everything || 0) > 0;
+  check('the Plains and the Ogre have everything counters', ev(pl) && ev(go), [pl.counters, go.counters, H.log(/Omo|everything/i, 8)]);
+  check('the Plains is every land type', ['plains', 'swamp', 'forest', 'gate', 'desert'].every(t => F_sub(g, pl, t)), ['plains', 'swamp', 'forest', 'gate', 'desert'].map(t => F_sub(g, pl, t)));
+  check('the Ogre is every creature type', ['ogre', 'zombie', 'elf'].every(t => F_sub(g, go, t)), ['ogre', 'zombie', 'elf'].map(t => F_sub(g, go, t)));
+  check('no gaps', !H.skips().length, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
