@@ -214,6 +214,8 @@ function costPart(p, selfName) {
   if (/^exile one or more other artifacts you control with total mana value x$/.test(s)) return { k: 'exile_art_x' };
   // Tapping other permanents you control as a cost (no summoning sickness for them: 302.6 applies only to {T}/{Q}).
   if ((m = /^tap (an untapped|another untapped|another) (creature) you control$/.exec(s))) return { k: 'tap_others', n: 1, another: true, f: filterWords('creature'), station: false };
+  // T326 (Radiant, Serra Archangel): "Tap another untapped creature you control with flying": the same, of those with the keyword (fits f.kw)
+  if ((m = /^tap (an|another) untapped creature you control with (flying|haste|defender)$/.exec(s))) return { k: 'tap_others', n: 1, another: m[1] === 'another', f: filterWords('creature with ' + m[2]) };
   // T326: "Tap any number of untapped creatures you control other than this creature with total power 10 or greater" (Mossbridge
   // Troll): other creatures, together that much power (Game#activatable: the AI's fewest, strongest first; live: the person's pick)
   if ((m = /^tap any number of untapped creatures you control other than (?:this creature|~) with total power (\d+) or (?:greater|more)$/.exec(s))) return { k: 'tap_others', n: 0, power: +m[1], another: true, f: filterWords('creature') };

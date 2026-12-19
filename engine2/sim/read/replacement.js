@@ -83,6 +83,12 @@ function classify(rec) {
     if (m && m.kind === 'set') return { kind: 'token_set', only: m.only, tokens: m.tokens, plus: m.plus };
     if (e.op === 'create_token') return null;
   }
+  // T326 (Susan Foreman): "If you would planeswalk, instead look at the top two cards of your planar deck, …" (701.31): no planar
+  // deck and no planeswalking in these games (T315, effects.js 'planechase'), so it never applies; its effects are this line's (rdBy)
+  if (/^if you would planeswalk, instead [^.]*\bplanar deck\b[^.]*\.?$/.test(lc(a.text).trim())) {
+    for (const x of (a.effects || [])) if (x && typeof x === 'object') Object.defineProperty(x, 'rdBy', { value: 'replacement', enumerable: false, configurable: true, writable: true });
+    return { kind: 'moot' };
+  }
   // "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead" (Wilt-Leaf
   // Liege): read/discard.js oppDiscardOf; Game#discard applies it.
   if (require('./discard').oppDiscardLine(String(a.text || '').trim())) return { kind: 'read_elsewhere' };

@@ -13888,6 +13888,7 @@ function scryLike(g, e, ctx, away) {
     // T326 (Eligeth, Crossroads Augur; read/replacement.js scryDraw): "If you would scry a number of cards, draw that many cards instead"
     if (away === 'library') { const el = h.bf.find(o => o.def.rdReps && o.def.rdReps.scryDraw && !o.neutered && !o.phasedOut); if (el) { h.note(`    ${el.def.name}: draws ${n} instead of scrying`); h.draw(n); any = true; continue; } }
     const r = scryCards(h, n, away);
+    if (away === 'graveyard' && h === g) ctx.wentToGy = [].concat(ctx.wentToGy || [], r.gone || []);   // T326 (Chandra, Chill of Compliance): "put into your graveyard this way"
     { const k = h.table ? h.table.turnId() : h.turnKey; if (!h.scryTurn || h.scryTurn.k !== k) h.scryTurn = { k, scry: 0, surveil: 0 }; h.scryTurn[e.op] = (h.scryTurn[e.op] || 0) + 1; }   // T326 batch 11: "for the first time each turn" (Whispering Snitch: Game#_emit)
     h.emit('scry_or_surveil', Object.assign({ kind: e.op, n, bottom: away === 'library' ? r.gone.length : 0, gone: r.gone.length }, away === 'library' && r.gone.length ? { amount: r.gone.length } : {}));   // T93: amount = the cards put on the bottom ("exile that many": The Temporal Anchor, the only "that many" scry trigger)
     if (h !== g && h.flush) h.flush();
@@ -15400,6 +15401,7 @@ function grant(g, o, rd, ctx, grp) {
   o.playAffinity = rd.affinity || null;                          // T326 day A (Chiss-Goria): "If you do, it has affinity for artifacts"
   o.playUndaunted = !!rd.undaunted;                             // T326: "That spell has undaunted" (Durnan; Game#spellCost)
   o.playLess = rd.costLess || 0;                                 // T248: "Spells you cast this way cost {2} less" (Urianger Augurelt)
+  if (rd.water) o.playWater = true;                              // T326 (Hama, the Bloodbender): waterbend {its mana value} rather than its mana cost (Game#spellCost)
   if (rd.payLife) o.playLife = o.def.isLand ? false : true;      // T301: "pay life equal to that spell's mana value rather than pay its mana cost" (Xander's Pact)
   o.playBottomAfter = !!rd.bottomAfter;                         // e2 (Quintorius): "If that spell would be put into a graveyard, put it on the bottom of its owner's library instead" (Game#cast / #move)
   o.playExileAfter = !!rd.exileAfter;                          // T194: "If a spell cast this way would be put into your graveyard, exile it instead" (Game#cast)
@@ -15668,6 +15670,7 @@ function castNow(g, e, ctx, rd, ff) {
       // P15e: the top card of your library, looked at (Galvanoth): of those types only, free
       const o = g.you.library[0];
       if (!o || o.def.isLand || (rd.types && !rd.types.some(t => o.def.types.has(t)))) return false;
+      if (rd.mvCap) { const cap = mvCapOf(rd, ctx, g); if (cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')'); if ((o.def.mv || 0) > cap) { g.note(`    ${o.def.name}: mana value ${o.def.mv || 0} is more than ${cap}`); return false; } }   // T326 (Commander Spock)
       const src = ctx.src, ok = rd.onceTurn && src ? 'pfzOnce:' + (e.rd && e.rd.key) : null;   // T214: "Do this only once each turn" (cast at most once a turn)
       if (ok && (src.used || {})[ok] === g.turnKey) { g.note('    (already done this turn)'); return false; }
       const did = castFreeNow(g, [o], 1) > 0;
@@ -16054,6 +16057,7 @@ function putOf(g, e, ctx, rd, f) {
     }
     // "You may reveal a creature card … from among them and put it onto the battlefield" (Loot): one of them, chosen.
     if (picks.length > 1 && rd.oneAmong) picks = g.pilot.chooseCards(g, picks, 1, 'battlefield');
+    if (picks.length && rd.mayPut && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'put ' + picks.map(o => o.def.name).join(', ') + ' onto the battlefield' + (tapped ? ' tapped' : ''))) return false;   // (T326 Commander Spock)
     if (picks.length && rd.anyNum) picks = ((g.pilot.chooseUpTo || g.pilot.chooseCards).call(g.pilot, g, picks, picks.length, 'battlefield') || []).filter(o => picks.includes(o));   // T217: any number of them (Aurora Awakener)
     for (const o of picks) g.move(o, 'battlefield', Object.assign({ tapped }, rd.withCounters ? { withCounters: rd.withCounters } : {}));   // (e2 Elspeth Resplendent: "with a shield counter on it")
     ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
@@ -19788,6 +19792,16 @@ for (const op of Object.keys(OPS)) {
     if (!rd || !rd.later || ctx.announcing || ctx.lateNow) return pc1.call(this, g, e, ctx);
     const c2 = Object.assign({}, ctx, { lateNow: true });
     later(g, ctx, rd.later, () => pc1.call(this, g, e, c2));
+    return true;
+  };
+}
+// T326 (Clockwork Beetle): a removal read as "… at end of combat" (read/remove_counter.js rd.later) is a delayed trigger made now
+{ const rc1 = OPS.remove_counter;
+  OPS.remove_counter = function (g, e, ctx) {
+    const rd = e && e.op === 'remove_counter' ? e.rd : null;   // (the reading made at load, read/remove_counter.js parse: not read again here)
+    if (!rd || !rd.later || ctx.announcing || ctx.lateNow) return rc1.call(this, g, e, ctx);
+    const c2 = Object.assign({}, ctx, { lateNow: true });
+    later(g, ctx, rd.later, () => rc1.call(this, g, e, c2));
     return true;
   };
 }

@@ -224,6 +224,16 @@ function interpretText(text) {
   eat(/\b(?:a player )?casts? their second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);   // Lotho: the spell is its caster's second this turn
   // Radagast, Volo: "that doesn't share a creature type with a creature you control [or a creature card in your graveyard]".
   eat(/\b(?:that )?doesn'?t share a creature type with a creature you control(?: or a creature card in your graveyard)?\b/g, (g, o) => !sharesType(g, o, /graveyard/.test(key)));
+  // T326 (Mistform Warchief: "Creature spells you cast that share a creature type with this creature cost {1} less"): the object
+  // and the source (src: the permanent whose static it is) have a creature type in common, the source's as it is now (its
+  // chosen type, changeling: every type)
+  eat(/\b(?:that )?shares? a creature type with (?:this creature|~)\b/g, (g, o, src) => {
+    if (!src || !o || o === src) return false;
+    const ct = (x, sub) => !!(x.def.isCreature || x.def.types.has('kindred') || x.def.types.has('tribal')) && (x.def.keywords && x.def.keywords.has('changeling') ? 'all' : sub);
+    const a = ct(o, o.zone === 'battlefield' ? subsOf(o.home || g, o) : (o.def.subLc || []).slice()), b = ct(src, src.zone === 'battlefield' ? subsOf(src.home || g, src) : (src.def.subLc || []).slice());
+    if (!a || !b) return false;
+    if (a === 'all') return b === 'all' || b.length > 0; if (b === 'all') return a.length > 0;
+    return a.some(x => b.includes(x)); });
   eat(/\bwith no abilities\b/g, (g, o) => !hasAbilities(g, o));   // T326 (Jasmine Boreal of the Seven)
   eat(/\bwith the same name as that creature\b/g, (g, o, src) => !!src && o.def.name === src.def.name);   // Mirror Box: src is the creature pumped
   // T278: "target creature with the same name as this creature" (the quoted ability of a clone's exception, Evil Twin, Callidus
@@ -2479,6 +2489,10 @@ function evalRd(g, rd, ctx, src) {
     case 'friend_foe': return true;   // T326 (Virtus's Maneuver: the choice is read into the effects under it)
     case 'opp_made_way': return ctx && !ctx.announcing ? (ctx.copyMakers || []).some(h => h !== g) : undefined;   // T326 (Lucy MacLean)
     case 'evt_targets': { if (!ctx || !ctx.evt || !ctx.evt.obj) return undefined; const sp = ctx.evt.obj, it = (g.casting && g.casting.obj === sp && g.casting) || (g.table ? g.table.stack : []).find(x => x.obj === sp); if (!it) return false; return stackTargets(it).some(x => x && (x.you || (x.def && x.zone === 'battlefield'))); }   // T326 (Shiko and Narset: a player (a seat) or a permanent)
+    case 'gy_way': { if (!ctx || ctx.announcing) return undefined; const cs = [].concat(ctx.wentToGy || []).filter(o => o && o.def && o.zone === 'graveyard');   // T326 (Chandra, Chill of Compliance)
+      return cs.some(o => rd.kinds.every(k => { const n = /^non/.test(k), t = k.replace(/^non/, ''), has = t === 'creature' ? !!o.def.isCreature : t === 'land' ? !!o.def.isLand : o.def.types.has(t); return n ? !has : has; })); }
+    case 'start_deck': return (g.startDeckSize || 0) >= rd.n;   // T326 (Whtz, the Bibliophile)
+    case 'still_top': { if (!ctx || ctx.announcing) return undefined; const c = (ctx.revealedWay || [])[0]; return !!c && g.you.library[0] === c; }   // T326 (Commander Spock: the reveal's card, effects.js ctx.revealedWay)
     case 'top_lesser_mv': { if (!ctx || ctx.announcing) return undefined; const c = [].concat(ctx.revealed || []).find(o => o && o.zone === 'library') || g.you.library[0], sp = ctx.evt && ctx.evt.obj; if (!c || !sp) return false; return !c.def.isLand && (c.def.mv || 0) < ((sp.def && sp.def.mv) || 0) + (sp.castX || 0); }   // T326 (Rashmi)
     case 'moved_way': return ctx && !ctx.announcing ? (ctx.movedWay || 0) > 0 : undefined;   // T326 (Black Panther)
     case 'guessed_right': return ctx && ctx.guessedRight != null ? !!ctx.guessedRight !== !!rd.neg : (ctx && ctx.guessedRight === null && !ctx.announcing ? false : undefined);   // (null: no guess was made, neither branch)   // T326 (Gollum)

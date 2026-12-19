@@ -490,6 +490,9 @@ function grammar(rd, w) {
   // put one of them onto the battlefield under your control": the condition is the branch's, the sacrifice its own effect;
   // "one of them" the cards the mill before it put there (rd.milled)
   s = s.replace(/^if one or more ([a-z]+) cards were put into that graveyard this way, sacrifice (?:this artifact|~) and (?=put one of them onto the battlefield under your control$)/, '');
+  // T326 (Chandra, Chill of Compliance): "Surveil 1. If you put a noncreature, nonland card into your graveyard this way, put that
+  // card into your hand.": the card the surveil put there (ctx.wentToGy, form 'this_way'); the branch's condition picks its kind
+  if (/^if you put an? (?:non)?[a-z]+(?:, (?:non)?[a-z]+)+ card into your graveyard this way, put that card into your hand$/.test(s)) { s = 'return that card from your graveyard to your hand'; rd.thisWay = true; rd.yours = true; rd.gyWay = true; }
   const m = SENTENCE.exec(s);
   if (!m) return 'no return sentence';
   if (m[1]) rd.may = true;
@@ -779,7 +782,7 @@ function classify(e, rd, w, at, def, a) {
     if (rd.control == null) rd.control = 'owner';
     return;
   }
-  if (rd.thisWay && rd.to === 'battlefield') { rd.form = 'this_way'; return; }
+  if (rd.thisWay && (rd.to === 'battlefield' || rd.gyWay)) { rd.form = 'this_way'; return; }
   // P31j (D14): "it" in a trigger whose own intervening if keeps this card in your graveyard ("At the beginning of your upkeep, if
   // this card is in your graveyard, you may pay {1}{B}{B}. If you do, return it to your hand", Pyre Zombie) is this card
   if (anaph && selfInGy(a)) { rd.form = 'self'; rd.obj = 'self'; return; }
