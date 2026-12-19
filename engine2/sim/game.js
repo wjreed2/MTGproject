@@ -7409,6 +7409,12 @@ class Game {
       if (e.op === 'branch' && e.sub && !e.condition && !this.targetsAvailable(e.sub, obj, o2)) return false;
       // T326 day A (Gryff's Boon): "Return this card from your graveyard to the battlefield attached to target creature" (read/
       // reanimate.js rd.attachedTo): its target is a creature on the battlefield, not a card in a graveyard
+      // T326 (Vengeful Strangler, read/reanimate.js rd.attachTgt): "… attached to target creature or planeswalker an opponent controls"
+      if (e.op === 'reanimate' && e.rd && e.rd.form === 'evt' && e.rd.attachedTo === 'target' && e.rd.attachTgt) {
+        const ts = e.rd.attachTgt.types;
+        if (!this.foreignBf().some(x => x.zone === 'battlefield' && !x.phasedOut && ts.some(t => (t === 'creature' ? (x.home || this).isCreature(x) : x.def.types.has(t))) && effects.legalTarget(this, x, { src: obj }))) return false;
+        continue;
+      }
       if (e.op === 'return_from_gy' && e.rd && e.rd.form === 'self' && e.rd.attachedTo === 'target creature') {
         if (!(this.table ? this.table.games.filter(h => !h.eliminated) : [this]).some(h => h.bf.some(x => x !== obj && x.zone === 'battlefield' && h.isCreature(x) && effects.legalTarget(this, x, { src: obj })))) return false;
         continue;

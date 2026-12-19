@@ -1886,6 +1886,7 @@ function thatSeat(g, e, ctx, rd) {
   if (rd.thatIs === 'chosen' && g.table) return chooseOppNow(g, e, ctx);
   if (rd.thatIs === 'chosen_other') { const cp = (ctx.src && ctx.src.chosenPlayers) || [], v = ctx.evt && ctx.evt.victim; if (!v || !cp.includes(v)) return null; return seatOfGame(g, cp.find(h => h !== v)); }   // e2 (Sower of Discord: read/gain_life.js)
   if (rd.thatIs === 'combat_attacker') { const T = g.table, h = T ? T.active : g; return h ? seatOfGame(g, h) : null; }   // T326 (read/lose_life.js: Souls of the Faultless)
+  if (rd.thatIs === 'host_ctl') { const h = ctx.src && (ctx.src.attachedTo || ctx.src.lastHost); return h ? seatOfGame(g, h.home || g) : null; }   // T326 (read/lose_life.js: Strangling Grasp; the host may have been the permanent sacrificed)
   if (rd.thatIs === 'defending') { const d = F.defendingGame(g, ctx.src, ctx.evt && ctx.evt.obj); if (d && d !== 'many') return seatOfGame(g, d); }   // T114 (read/lose_life.js)
   if (rd.thatIs === 'attacker') { const ev = ctx.evt; if (!ev) return null; if (ev.obj && ev.obj.home) return seatOfGame(g, ev.obj.home); return ev.controller === 'opp' ? (ev.opp && !ev.opp.dead ? ev.opp : null) : g; }   // "that attacking player" (Curse of Chaos)
   const pick = (ctx.tpPick && ctx.tpPick.get(e)) || (ctx.tpFollow && ctx.tpFollow.get(e));
@@ -7305,7 +7306,7 @@ const OPS = {
     if (rd.form === 'solve') { if (ctx.announcing) return false; if (!src || src.zone !== 'battlefield' || src.solved) return false; src.solved = true; g.dirty(); g.note(`    ${src.def.name} is solved`); return true; }   // e2 (the Cases, 719.3b)
     if (rd.form === 'ct') return shapeOp(g, e, ctx, rd.ct);       // P23c: a type change filed as transform_flip (read/transform_flip.js)
     if (e.rdPrep) return ctx.announcing ? false : prepareSelf(g, ctx);   // T8: "this creature becomes prepared" filed as transform_flip (read/keyword.js SPECIAL.prepared)
-    if (rd.form === 'by') return ctx.announcing ? false : (rd.by === 'daynight' || rd.by === 'keyword' || rd.by === 'rooms') ? false : skip(g, ctx, 'transform_flip (' + rd.by + ') not modelled');
+    if (rd.form === 'by') return ctx.announcing ? false : (rd.by === 'daynight' || rd.by === 'keyword' || rd.by === 'rooms' || rd.by === 'reanimate') ? false : skip(g, ctx, 'transform_flip (' + rd.by + ') not modelled');   // (T326 'reanimate': the return before it puts it back transformed, Vengeful Strangler)
     if (rd.form === 'daynight') { if (ctx.announcing || !g.table) return false; g.table.setDayNight(rd.day ? 'day' : 'night'); return true; }
     const sc = rd.scope || {};
     const itObjs = () => { const c = [].concat(ctx.last || [], ctx.blinked || [], ctx.aimed ? [].concat(ctx.aimed) : [], ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : []).filter(o => o && o.zone === 'battlefield'); return c.length ? [c[0]] : src && src.zone === 'battlefield' ? [src] : []; };
@@ -14008,7 +14009,7 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   // Aura stays (303.4f), an Equipment enters unattached
   const tokHost = rd.attachedTo === 'that token' ? (ctx.thatToken && ctx.thatToken.zone === 'battlefield' ? ctx.thatToken : null) : undefined;
   if (tokHost !== undefined && tokHost && o.def.isAura && ctl.enchantOk(Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' }), tokHost, { untargeted: true }) !== true) { g.note(`    ${o.def.name} can't enchant ${tokHost.def.name}: it stays in the graveyard (303.4f)`); return null; }
-  const tgtHost = rd.attachedTo === 'target creature' ? (ctx.tgtHost && ctx.tgtHost.zone === 'battlefield' ? ctx.tgtHost : null) : undefined;   // T326 day A (gyReturn 'self')
+  const tgtHost = rd.attachedTo === 'target creature' || rd.attachedTo === 'target' ? (ctx.tgtHost && ctx.tgtHost.zone === 'battlefield' ? ctx.tgtHost : null) : undefined;   // T326 day A (gyReturn 'self')
   const hostOf = tgtHost !== undefined ? tgtHost : tokHost !== undefined ? tokHost : rd.attachHost ? (ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null) : yoursHost !== undefined ? yoursHost : thatHost;
   if (thatHost !== undefined && o.def.isAura && thatHost && (ctl.enchantOk(Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' }), thatHost, { untargeted: true }) !== true)) { g.note(`    ${o.def.name} can't enchant ${thatHost.def.name}: it stays in the graveyard (303.4f)`); return null; }
   if (thatHost === null && !o.def.isAura) { g.note(`    ${o.def.name}: the creature is gone, it is not returned attached`); }
@@ -14513,6 +14514,19 @@ function gyReturn(g, e, ctx) {
     case 'chosen': case 'evt': {
       // "Return it / that card …": the card an earlier "choose target … card" chose (ctx.chosen), else the event's card (a dies
       // trigger's creature), else the cards the step before it found (milled / exiled this way), if still in the graveyard.
+      // T326 (Vengeful Strangler, read/reanimate.js rd.attachedTo 'target'): "… transformed under your control attached to target
+      // creature or planeswalker an opponent controls": that permanent is targeted as the trigger goes on the stack (one the Aura
+      // face could enchant); no longer legal as it resolves: the ability does nothing and the card stays (608.2b)
+      if (rd.attachedTo === 'target' && rd.attachTgt) {
+        const card = ctx.evt && ctx.evt.obj, back = card && (card.frontDef || card.def) && (card.frontDef || card.def).backDef;
+        const cands = () => g.foreignBf().filter(x => x.zone === 'battlefield' && !x.phasedOut && rd.attachTgt.types.some(t => (t === 'creature' ? (x.home || g).isCreature(x) : !!(x.home || g).chars(x) && x.def.types.has(t))) && legalTarget(g, x, ctx)
+          && (!back || !back.isAura || g.enchantOk(Object.assign({}, card, { def: back, home: g, attachedTo: null, zone: 'stack' }), x, { untargeted: true }) === true));   // (asked of its controller: "an opponent controls" is mine)
+        const pickF = () => { const cs = cands(); return cs.length ? ((g.pilot.chooseEnemyTargets(g, cs, 1, 'destroy', () => cs) || []).filter(x => cs.includes(x)).slice(0, 1)) : []; };
+        if (ctx.announcing) { chosen(g, e, ctx, pickF); return false; }
+        const host = (chosen(g, e, ctx, pickF) || [])[0];
+        if (!host || !cands().includes(host)) { g.note(`    ${card ? (card.frontDef || card.def).name : 'it'}: its target is gone (608.2b)`); return false; }
+        ctx.tgtHost = host;
+      }
       if (ctx.announcing) return false;
       const lp = lastPick(ctx);
       // T313 (Heart-Shaped Herb): "You may sacrifice a creature. If you do, return that card …": the card the sacrifice just before put

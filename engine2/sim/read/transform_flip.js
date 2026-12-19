@@ -91,6 +91,9 @@ function readOne(e, a, def) {
   const own = norm(e.text || '', def), whole = lc(a.text || '');
   if (/^this (?:case|~) becomes solved$/.test(own) && def && (def.subtypes || []).includes('Case')) return { form: 'solve', _t: t };   // e2 (the Cases: cards.js's solve record, 719.3b)
   for (const [re, by] of BY) if (re.test(own) || (!own && re.test(whole))) return { form: 'by', by, _t: t };
+  // T326 (Vengeful Strangler): "return it to the battlefield transformed under your control attached to target …": the return
+  // (read/reanimate.js rd.attachedTo 'target') puts the card back with its back face up; nothing of its own
+  if (require('./reanimate').dfcAttachTarget(a) && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; const r = require('./reanimate').readIn(x, a, def); return !!r && r.attachedTo === 'target' && r.transformed; })) return { form: 'by', by: 'reanimate', _t: t };
   // e2 (Ashcloud Phoenix): the bare keyword line "Morph {4}{R}{R}" filed as an activated transform_flip: the keyword's (its own
   // face-up cost, read/keyword.js faceUpKw; Game#faceUpCost)
   { const km = /^(morph|megamorph|disguise) ((?:\{[^}]+\})+)$/i.exec(String(a.text || '').trim().replace(/\.$/, ''));

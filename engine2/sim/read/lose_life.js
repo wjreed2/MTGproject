@@ -95,6 +95,9 @@ function read(e, a, def, where) {
     && sibling(a, e, 'lose_life', x => /^(?:and |then )?the attacking player loses\b/.test(lc(x.text)))) { rd.who = 'you'; return rd; }
   G.common(e, w, rd, at);
   if (rd.unread) return rd;
+  // T326 (Strangling Grasp): "enchanted permanent's controller sacrifices a nonland permanent of their choice, then that player loses
+  // 1 life": that player is the enchanted permanent's controller (effects.js thatSeat 'host_ctl'), not the step's player
+  if (rd.who === 'that' && /^(?:then )?that player loses (?:\w+|x) life$/.test(w.replace(/\.$/, '')) && /\benchanted (?:permanent|creature)'s controller sacrifices [^,.]+, then that player loses (?:\w+|x) life\b/.test(lc(at))) rd.thatIs = 'host_ctl';
   // T30: "Whenever a nonland permanent an opponent owns enters the battlefield under your control, they lose life …" (Brainstealer
   // Dragon): "they" is that permanent's owner, not the trigger's controller
   if (rd.who === 'that' && /^(?:they|he or she)\b/.test(w) && a && a.trigger && /\ban opponent owns\b/i.test(String((a.trigger.subject && a.trigger.subject.text) || ''))) rd.who = 'owner';

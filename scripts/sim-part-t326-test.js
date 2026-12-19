@@ -21552,5 +21552,42 @@ row('with no creature named Fenric, chapter III fights nothing: the Mutant stays
   check('no Fenric (chapter II had no nontoken creature), the Mutant is unharmed', mu().length === 1 && !mu()[0].damage && !H.log(/fights/i, 20).length, [mu().length, H.log(/fights|Fenric/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Vengeful Strangler // Strangling Grasp: when it dies, it returns transformed, attached to target creature or planeswalker an opponent controls");
+row('Strangler dies: it returns as Strangling Grasp on op\'s Hill Giant; my upkeep: op sacrifices a nonland permanent and loses 1 life', () => {
+  const H = mk({ me: ['Vengeful Strangler // Strangling Grasp'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), vs = H.put('me:Vengeful Strangler // Strangling Grasp'), hg = H.put('op:Hill Giant'); H.settle();
+  g.destroy(vs); H.settle();
+  const gr = g.bf.find(o => o.def.name === 'Strangling Grasp');
+  check('Strangling Grasp is on the battlefield under my control, enchanting Hill Giant', !!gr && gr.attachedTo === hg && gr.def.isAura, [gr && gr.def.name, gr && gr.attachedTo && gr.attachedTo.def.name, vs.zone, H.log(/Strangl|return|transform|target/i, 8)]);
+  const l0 = op.you.life;
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('op sacrificed Hill Giant (its only nonland permanent) and lost 1 life', hg.zone === 'graveyard' && op.you.life === l0 - 1, [hg.zone, l0 - op.you.life, H.log(/sacrific|loses/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('with only a planeswalker an opponent controls, the Aura goes on it', () => {
+  const H = mk({ me: ['Vengeful Strangler // Strangling Grasp'], op: ['Ajani Goldmane'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), vs = H.put('me:Vengeful Strangler // Strangling Grasp'), aj = H.put('op:Ajani Goldmane'); H.settle();
+  g.destroy(vs); H.settle();
+  const gr = g.bf.find(o => o.def.name === 'Strangling Grasp');
+  check('Strangling Grasp enchants Ajani', !!gr && gr.attachedTo === aj, [gr && gr.attachedTo && gr.attachedTo.def.name, vs.zone, H.log(/Strangl|return|target/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('with no creature or planeswalker an opponent controls, the trigger is removed: the card stays in my graveyard', () => {
+  const H = mk({ me: ['Vengeful Strangler // Strangling Grasp', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), vs = H.put('me:Vengeful Strangler // Strangling Grasp'); H.put('me:Hill Giant'); H.settle();
+  g.destroy(vs); H.settle();
+  check('in the graveyard, front face, nothing on the battlefield', vs.zone === 'graveyard' && vs.def.name === 'Vengeful Strangler // Strangling Grasp' && !g.bf.some(o => /Strangl/.test(o.def.name)), [vs.zone, vs.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('op has two creatures: the upkeep sacrifice costs op one of them and 1 life; my life is unchanged', () => {
+  const H = mk({ me: ['Vengeful Strangler // Strangling Grasp'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), vs = H.put('me:Vengeful Strangler // Strangling Grasp'), hg = H.put('op:Hill Giant'), og = H.put('op:Gray Ogre'); H.settle();
+  g.destroy(vs); H.settle();
+  check('the Grasp enchants one of op\'s creatures', g.bf.some(o => o.def.name === 'Strangling Grasp' && (o.attachedTo === hg || o.attachedTo === og)));
+  const l0 = op.you.life, m0 = g.you.life;
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('exactly one of op\'s creatures sacrificed, op lost 1 life, I lost none', [hg, og].filter(o => o.zone === 'graveyard').length === 1 && op.you.life === l0 - 1 && g.you.life === m0, [hg.zone, og.zone, l0 - op.you.life, m0 - g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
