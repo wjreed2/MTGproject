@@ -6484,6 +6484,27 @@ row('Desert Warfare: a sacrificed Desert and a discarded Desert return at the en
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Ashiok, Nightmare Muse: +1 Nightmare token (attacks or blocks: each opponent exiles their top two); -3 bounce a nonland permanent, then its owner exiles a card from their hand");
+row('Ashiok, Nightmare Muse: -3 bounces Hill Giant, op exiles a card from their hand', () => {
+  const H = mk({ me: ['Ashiok, Nightmare Muse'], op: ['Hill Giant', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const a = H.G('op'); H.put('me:Ashiok, Nightmare Muse'); const hg = H.put('op:Hill Giant'); H.put('op:Grizzly Bears', 'hand');
+  const h0 = a.you.hand.length;
+  H.activate('me:Ashiok, Nightmare Muse', 1, { loyalty: true, aim: 'op:Hill Giant' }); H.settle();
+  check('Hill Giant left the battlefield; op exiled one card from their hand (the bounced one counted)', hg.zone !== 'battlefield' && a.you.exile.length === 1 && a.you.hand.length === h0, [hg.zone, a.you.exile.map(o => o.def.name), a.you.hand.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Ashiok, Nightmare Muse: +1 Nightmare attacks: each opponent exiles their top two', () => {
+  const H = mk({ me: ['Ashiok, Nightmare Muse'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Ashiok, Nightmare Muse');
+  H.activate('me:Ashiok, Nightmare Muse', 0, { loyalty: true });
+  const tok = g.bf.find(o => o.def.name === 'Nightmare');
+  check('a 2/3 Nightmare token', !!tok && g.chars(tok).power === 2 && g.chars(tok).toughness === 3, tok && g.chars(tok));
+  tok.sick = false; const ex0 = [H.G('op').you.exile.length, H.G('op2').you.exile.length];
+  H.turn('me', { attack: [['me:Nightmare', 'op']] });
+  check('each opponent exiled their top two cards', H.G('op').you.exile.length === ex0[0] + 2 && H.G('op2').you.exile.length === ex0[1] + 2, [ex0, H.G('op').you.exile.length, H.G('op2').you.exile.length, H.log(/Nightmare|exile/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

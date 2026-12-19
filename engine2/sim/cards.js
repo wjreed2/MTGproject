@@ -2749,6 +2749,13 @@ function tokenAbilities(text, name) {
   take(new RegExp(CP + ': draw a card\\.?', 'i'), m => ({ kind: 'activated', cost: cost(m[1]), effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: you }] }));
   take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): search your library for a basic land card, put it onto the battlefield tapped, then shuffle\.?/i, m => ({ kind: 'activated', cost: cost(m[1]),
     effects: [{ op: 'search_library', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['land'], text: 'basic land card' } }, zone_from: 'library', zone_to: 'battlefield', text: 'Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.' }] }));
+  // e2 (Ashiok, Nightmare Muse's Nightmare): "Whenever this token attacks or blocks, each opponent exiles the top two cards of their
+  // library.": the attack and the block triggers the card data files for "attacks or blocks" (Embalmed Brawler), each with the exile
+  // the data files for the same words (Sire of Stagnation's "exiles the top two cards of their library")
+  take(/whenever this (?:token|creature) attacks or blocks, each opponent exiles the top (two|three|four|five) cards of their library\.?/i, m => {
+    const tx = m[0].trim(), eff = () => [{ op: 'exile', target: { who: 'each_opponent' }, zone_from: 'library', zone_to: 'exile', n: { kind: 'fixed', value: NUM[m[1].toLowerCase()] }, text: 'each opponent exiles the top ' + m[1].toLowerCase() + ' cards of their library' }];
+    out.push({ kind: 'triggered', trigger: { event: 'block', controller_scope: 'you', subject: { or_self: true } }, effects: eff(), text: tx });
+    return { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you', subject: { or_self: true } }, effects: eff(), text: tx }; });
   // T326: "Whenever this token blocks a creature, that creature doesn't untap during its controller's next untap step."
   // (Mesmerizing Benthid's Illusions): the trigger the card data files for Wall of Frost's same words
   take(/whenever this (?:token|creature) blocks a creature, that creature doesn'?t untap during its controller'?s next untap step\.?/i, () => ({ kind: 'triggered',
