@@ -174,6 +174,10 @@ function classify(e, rd, w0, a) {
   // "Counter all spells your opponents control and all abilities your opponents control" (Glen Elendra's Answer, Kadena's Silencer)
   { const m = /^(?:counter )?(?:and )?all (spells|abilities|spells and abilities) your opponents control(?: and all abilities your opponents control)?$/.exec(w);
     if (m) return set('all', { spells: /spells/.test(m[1]) ? [spellAlt('')] : null, abilities: /abilities/.test(m[1]) || /and all abilities/.test(w) ? { activated: true, triggered: true, from: null } : null, ctl: 'opp' }); }
+  // e2 (Whirlwind Denial; cards.js unwraps the data's for-each): "For each spell and ability your opponents control, counter it unless
+  // its controller pays {4}": each of them, each controller asked for that tax on their own (effects.js counter_spell 'all' eachTax)
+  { const m = /^for each spell and ability your opponents control, counter it unless its controller pays \{(\d+)\}$/.exec(w);
+    if (m) return set('all', { spells: [spellAlt('')], abilities: { activated: true, triggered: true, from: null }, ctl: 'opp', eachTax: +m[1] }); }
   // T214: "Counter all other spells" (Reverse the Polarity), "… and counter all abilities" (Summary Dismissal): every player's (not this one)
   { const m = /^(?:counter )?all (?:other )?(spells|abilities)$/.exec(w);
     if (m) return set('all', { spells: m[1] === 'spells' ? [spellAlt('')] : null, abilities: m[1] === 'abilities' ? { activated: true, triggered: true, from: null } : null, ctl: null }); }

@@ -239,6 +239,13 @@ function classify(e, rd, w0, at, a, def) {
   // battlefield, then puts the rest into their graveyard. You do the same with the top three cards of your library. If two creatures
   // are put onto the battlefield this way, those creatures fight each other.": all of it (effects.js reveal 'feud'); the steps after
   // this one are its words (claimed)
+  // e2 (Extract Brain): "Target opponent chooses X cards from their hand. Look at those cards. You may cast a spell from among them
+  // without paying its mana cost.": all of it (effects.js reveal 'opp_choose_x'); the steps after this one are its words (claimed)
+  if (e.op === 'reveal' && /^target opponent chooses x cards from their hand\. look at those cards$/.test(w) && /^target opponent chooses x cards from their hand\. look at those cards\. you may cast a spell from among them without paying its mana cost\.?$/.test(lc(at || '').trim())) {
+    const L = (a && a.effects) || [], i = L.indexOf(e);
+    if (i >= 0) for (const x of L.slice(i + 1)) claim(x);
+    return set('opp_choose_x', { pub: false });
+  }
   // e2 (Clone Shell, Summoner's Egg): "turn the exiled card face up" (an imprint's card, exiled face down with this object:
   // obj.exiledWith; 607.2a): it is shown, and "it" for the rest of the ability (effects.js reveal 'face_up')
   if (/^turn the exiled card face up$/.test(w)) return set('face_up', { pub: true });

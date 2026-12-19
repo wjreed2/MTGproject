@@ -858,7 +858,7 @@ class Game {
       // Harold and Bob as an Aura (effects putBack, def.landAuraGrant): "Enchanted Forest has '{T}: Add three mana of any one
       // color. You get two rad counters.'"
       if (d.landAuraGrant && obj.attachedTo) r.grantMana.push({ kind: 'grant_mana', src: obj, attached: true, tap: true, any: true, anyColour: true, oneColour: true, n: d.landAuraGrant.n, rad: d.landAuraGrant.rad });
-      for (const rec of d.statics) {
+      for (const rec of (obj.gainedStatics || []).length ? d.statics.concat(obj.gainedStatics.filter(r => r.entry === (obj.bfEntries || 0))) : d.statics) {   // (e2: a Saga's gained standing grant, Roar of the Fifth People)
         if (!this.active(obj, rec)) continue;
         for (const e of rec.a.effects || []) {
           const k = R.classifyStatic(rec, e);
@@ -1341,7 +1341,7 @@ class Game {
     if (obj.storedDice && from === 'battlefield') obj.storedDice = null;   // T326 (Centaur of Attention): a new object   // a new object: it no longer "escaped"
     if (from === 'graveyard' && to !== 'graveyard') { const ow = [this].concat(this.table ? this.table.games : []).find(h => h.you.graveyard.includes(obj)); if (ow) ow.turnLog('leftGy').push({ def: obj.def }); obj.leftGyOf = ow || null; }   // P33b: "if a card left your graveyard this turn"
     if (from === 'graveyard' && to !== 'graveyard') { obj.gyCastUntil = 0; obj.gyAdvUntil = 0; }                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
-    if (from === 'exile' && to !== 'exile') { obj.tick = null; obj.warpedAt = null; obj.exiledWith = null; obj.foretold = null; obj.foretoldCut = null; obj.playableUntil = 0; obj.playUntilOf = null; obj.playMore = 0; obj.playLess = 0; obj.playUndaunted = false; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
+    if (from === 'exile' && to !== 'exile') { obj.tick = null; obj.warpedAt = null; obj.exiledWith = null; obj.foretold = null; obj.foretoldCut = null; obj.playableUntil = 0; obj.playUntilOf = null; obj.playMore = 0; obj.playLandTapped = false; obj.playLess = 0; obj.playUndaunted = false; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
     if (obj.chosenEach && from === 'battlefield' && to !== 'battlefield') obj.chosenEach = null;   // T326 (Archangel of Strife)
     // A finality counter (122.1h): "If this permanent would be put into a graveyard from the battlefield, exile it instead."
@@ -4044,7 +4044,7 @@ class Game {
         const rdM0 = tr.event === 'mill' && !rec.keyword ? require('./read/trigger_mill').read(rec) : null, rdM = rdM0 && !rdM0.unread ? rdM0 : null;   // K5: an unread head keeps its old path (the lock: words:trigger:mill)
         if (rdM) {
           if (event !== rdM.hear || !evt.obj) continue;
-          if (rdM.hear === 'to_graveyard' && (rdM.from === 'nonbf' ? evt.from === 'battlefield' : rdM.from !== 'any' && evt.from !== 'library')) continue;
+          if (rdM.hear === 'to_graveyard' && (rdM.from === 'nonbf' ? evt.from === 'battlefield' : rdM.from === 'hand_library' ? evt.from !== 'hand' && evt.from !== 'library' : rdM.from !== 'any' && evt.from !== 'library')) continue;
           if (rdM.self && evt.obj !== src) continue;   // T229: "when this card is put into your graveyard from your library"
           if (rdM.sub && !((evt.obj.def && evt.obj.def.subLc) || []).includes(rdM.sub)) continue;   // T229: "a Lhurgoyf permanent card" 
           if ((rdM.hear === 'to_graveyard' || rdM.hear === 'to_library') && evt.obj.isToken) continue;   // a token is not a card
@@ -5856,6 +5856,15 @@ class Game {
           this.note(`    ${obj.def.name}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard for mana`); for (const o of picks) this.move(o, 'exile'); });
         continue;
       }
+      // e2 (Grinning Ignus: "{R}, Return this creature to its owner's hand: Add {C}{C}{R}. Activate only as a sorcery."): the
+      // source goes back to its owner's hand as the mana is used; sorcery timing as the spell being paid for began (the mana could
+      // have been made just before it was cast, with the stack empty: 307.1)
+      if (p.k === 'return_self') {
+        if (rd.t.sorcery) { const T = this.table, st = T ? T.stack.filter(x => x !== this._payFor && (x.obj || x) !== this._payFor) : [];
+          if (T ? !(T.active === this && (this.phase === 'main1' || this.phase === 'main2') && !st.length && !this.combat) : !(this.phase === 'main1' || this.phase === 'main2')) return false; }
+        pays.push(() => { if (obj.zone === 'battlefield') { this.note(`    ${obj.def.name}: returns to its owner's hand for mana`); this.move(obj, 'hand'); } });   // (as Game#activate's returnSelf)
+        continue;
+      }
       if (p.k === 'tap_others' && p.power) return null;   // T326: a total-power tap cost (Mossbridge Troll) is no mana ability's
       if (p.k === 'tap_others') {
         // "Tap an untapped creature you control" / "Tap two untapped Foods you control": tapping as a cost (not {T}) ignores summoning
@@ -6202,8 +6211,10 @@ class Game {
         // e2 (Blood Celebrant): "{B}, Pay 1 life: Add one mana of any color.": no {T}, a mana input (paid as a Signet's) and the life
         // (cost.life, paid by Game#pay), used once a payment
         const lifeIn = !extra && !!mc && !mc.x && !mc.life && mc.mv > 0 && !cost.tap && !cost.untap_symbol && !cost.discard && !cost.sacrifice && !cost.remove_counter && !cost.other && cost.life > 0;
-        if (lifeIn) extra = () => this.note(`    ${d.name}: pays ${cost.mana} and ${cost.life} life for mana`);   // (the life: Game#pay, as Treasonous Ogre's)
-        if ((cost.discard && !discardOne && !discardSac) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ && !vary && !sacSelfIn && !lifeIn)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
+        if (lifeIn) extra = () => this.note(`    ${d.name}: pays ${cost.mana} and ${cost.life} life for mana`);
+        // e2 (Grinning Ignus): a mana input beside a cost read as the source's own return to hand (manaExtra return_self): used once, like a Treasure
+        const retIn = !!extra && !!mc && !mc.x && !mc.life && mc.mv > 0 && !cost.tap && !cost.untap_symbol && !cost.discard && !cost.sacrifice && !cost.life && !cost.remove_counter && /^return (?:this|~)[a-z ]* to its owner's hand$/i.test(String(cost.other || '').trim());   // (the life: Game#pay, as Treasonous Ogre's)
+        if ((cost.discard && !discardOne && !discardSac) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ && !vary && !sacSelfIn && !lifeIn && !retIn)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
         const input = mc ? mc.generic : 0, inputPips = mc ? mc.pips : [];
         if (cost.life && (this.you.life <= 12 + cost.life || (this.table && this.table.costBanWhy(this, 'life', true)))) continue;
         let sac = cost.sacrifice;
@@ -8899,7 +8910,8 @@ class Game {
     const fromExile = obj.zone === 'exile';
     if (fromExile && obj.playGroup) { for (const o of this.you.exile) if (o !== obj && o.playGroup === obj.playGroup) o.playableUntil = 0; obj.playGroup = null; }   // T80: "play one of those cards": a land played ends the rest too
     this.you.landsPlayed++;
-    this.move(obj, 'battlefield', { played: true });
+    const tapIt = fromExile && !!obj.playLandTapped;   // e2 (Lightstall Inquisitor): "Each land played this way enters tapped"
+    this.move(obj, 'battlefield', tapIt ? { played: true, tapped: true } : { played: true });
     if (fromExile) this.emit('play_from_exile', { obj });
     // a land with two or more card types played (Dryad Arbor, an artifact land): "whenever you play a card with two or more card
     // types" (Rendmaw; read/trigger_cast_spell.js rd.playCard) hears it
@@ -10297,7 +10309,7 @@ class Game {
       if (r && r.gyAct && !r.unread) this.queue.push({ src: o, rec, evt: { obj, controller: 'you', event: 'activates_ability' } });
     }
     this._actGy = null;
-    this.emit('activates_ability', { obj, kind: kind || null, mana: effs.length > 0 && effs.every(e => e.op === 'add_mana'), tap: !!(a && a.cost && a.cost.tap), xCost: !!(a && a.cost && /\{X\}/i.test(String(a.cost.mana || ''))), controller: 'you', paidAbil: paidAbil || [], spent: spent || 0 });   // (T326 spent: the mana paid to activate it, Dynaheir)
+    this.emit('activates_ability', { obj, kind: kind || null, mana: effs.length > 0 && effs.every(e => e.op === 'add_mana'), tap: !!(a && a.cost && a.cost.tap), xCost: !!(a && a.cost && /\{X\}/i.test(String(a.cost.mana || ''))), controller: 'you', paidAbil: paidAbil || [], spent: spent || 0, abilText: (a && a.text) || null });   // (T326 spent: the mana paid to activate it, Dynaheir)
   }
   /**
    * T342: a mana ability whose mana sets off a trigger as it is spent ("{1}{U}, {T}, Exile seven cards from your graveyard: Add

@@ -92,6 +92,11 @@ function planPayment(cost, pool, sources, poolOk) {
     if (need <= extra && needPips.length <= extraPips.length) {
       // An input cannot be paid with the source's own mana: something else must start the chain.
       if (need + needPips.length > 0 && pool.length + usedSrc.filter(s => !s.input).reduce((n, s) => n + s.units.length, 0) < 1) return null;
+      // e2 (Grinning Ignus: "{R}, Return this creature …: Add {C}{C}{R}"): an input's coloured pips are paid by mana of that colour
+      // from the pool or another source used here, never by the source's own output
+      for (const s of usedSrc) { if (!(s.inputPips || []).length) continue;
+        const rest = pool.map(String).concat(usedSrc.filter(o => o !== s).flatMap(o => o.units.map(String)));
+        for (const pip of s.inputPips) { const i = rest.findIndex(u => unitPays(u, String(pip))); if (i < 0) return null; rest.splice(i, 1); } }
       // T342: a source that doubles the pool (Doubling Cube, Game#sources doublePool) made its units from the pool as it is: its
       // input is paid first by mana from other sources tapped for this payment (generic units they paid), so that pool stays whole
       // T342: a cost "Tap X untapped tokens you control" (Hazel, Game#manaVary tapOthers): X of them that this payment does not
