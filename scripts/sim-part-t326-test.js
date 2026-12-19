@@ -23705,5 +23705,24 @@ for (const ai of [true, false]) row(`Bonesplitter and Command Tower go, my Fores
   check('each fetched one basic land, tapped', gotMe.length === 1 && gotOp.length === 1 && gotMe[0].tapped && gotOp[0].tapped && gotMe[0].def.isBasic !== false, [gotMe.map(x => [x.def.name, x.tapped]), gotOp.map(x => [x.def.name, x.tapped]), H.log(/search|sacrific/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('The Great Aurora: each player shuffles their hand and permanents they own into their library, draws that many; each may put lands from hand onto the battlefield; exile it');
+for (const ai of [true, false]) row(`me: 2 in hand + Hill Giant + Forest; op: 1 in hand + Gray Ogre; each draws that many, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['The Great Aurora', 'Hill Giant', 'Forest', 'Shock', 'Opt'], op: ['Gray Ogre', 'Lightning Bolt'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op');
+  const hg = H.put('me:Hill Giant'), fo = H.put('me:Forest'), go = H.put('op:Gray Ogre'); H.settle();
+  const ga = H.find('me:The Great Aurora', ['library', 'hand']);
+  g.you.hand.slice().forEach(x => { if (x !== ga) g.move(x, 'library'); }); o.you.hand.slice().forEach(x => o.move(x, 'library'));
+  for (const n of ['Shock', 'Opt']) { const x = H.find('me:' + n, ['library']); g.move(x, 'hand'); }
+  o.move(H.find('op:Lightning Bolt', ['library']), 'hand');
+  H.ans.may = true;
+  H.cast('me:The Great Aurora', { pool: ['G', 'G', 'G', 'C', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const landsMe = g.bf.filter(x => x.def.isLand).length, landsOp = o.bf.filter(x => x.def.isLand).length;
+  check('Hill Giant, Forest and Gray Ogre shuffled away', ![hg, fo, go].some(x => x.zone === 'battlefield'), [hg.zone, fo.zone, go.zone]);
+  check('I drew 4 (hand + lands put)', g.you.hand.length + landsMe === 4, [g.you.hand.length, landsMe, H.log(/draws|shuffles|onto the battlefield/i, 10)]);
+  check('op drew 2', o.you.hand.length + landsOp === 2, [o.you.hand.length, landsOp]);
+  check('The Great Aurora exiled', ga.zone === 'exile', ga.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
