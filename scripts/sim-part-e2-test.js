@@ -5672,6 +5672,24 @@ row("Vronos, Masked Inquisitor: +1 aimed at my Vraska: Vraska stays until the en
   check('phased back in on my next turn', vr.zone === 'battlefield', [vr.zone, H.log(/phase/i, 10)]);
   check('no gaps', !H.skips().length, H.skips());
 });
+console.log("Gorex, the Tombshell: as an additional cost, exile any number of creature cards from your graveyard, {2} less each; whenever it attacks or dies, a card at random exiled with it to its owner's hand");
+row("Gorex, the Tombshell: three creature cards exiled from my graveyard cut {6}: cast for {B}{B}; it dies: one of them returns to my hand", () => {
+  const H = mk({ me: ['Gorex, the Tombshell', 'Gray Ogre', 'Hill Giant', 'Craw Wurm', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const gx = H.find('me:Gorex, the Tombshell') || H.put('me:Gorex, the Tombshell', 'hand'); if (gx.zone !== 'hand') g.move(gx, 'hand');
+  const gy = ['Gray Ogre', 'Hill Giant', 'Craw Wurm'].map(n => H.put('me:' + n, 'graveyard')), lb = H.put('me:Lightning Bolt', 'graveyard');
+  H.t.active = g; g.phase = 'main1';
+  g.you.pool.length = 0; g.you.pool.push('B', 'B');
+  const info = g.castable(gx);
+  check('castable for {B}{B} with three creature cards to exile', !!info, !!info);
+  if (info) g.cast(gx, info); H.settle();
+  check('Gorex on the battlefield; the three creature cards exiled with it; the Bolt stays', gx.zone === 'battlefield' && gy.every(o => o.zone === 'exile' && o.exiledWith === gx) && lb.zone === 'graveyard', [gx.zone, gy.map(o => [o.zone, o.exiledWith === gx]), lb.zone, H.log(/Gorex|exiles/i, 6)]);
+  const hand0 = g.you.hand.length;
+  g.destroy ? g.destroy(gx) : g.move(gx, 'graveyard'); H.settle();
+  const back = gy.filter(o => o.zone === 'hand');
+  check('Gorex died: one of them (at random) in my hand', gx.zone === 'graveyard' && back.length === 1 && g.you.hand.length === hand0 + 1, [gx.zone, gy.map(o => o.zone), H.log(/Gorex|random|hand/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

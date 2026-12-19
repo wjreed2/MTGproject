@@ -197,6 +197,15 @@ function readAdd(ac, t, def) {
       if (per == null) return { unread: 'optional additional cost (no cut read): ' + t };
       return { kind: 'sac_any', exileHand: true, colour: COLOUR_OF[xa[1].toLowerCase()], per, ownCut: !st };
     } }
+  // e2 (Gorex, the Tombshell): "… you may exile any number of creature cards from your graveyard. This spell costs {2} less to cast
+  // for each card exiled this way.": the same, the cards from your graveyard (rd.fromGy: Game#sacAnyCands; exiled with the spell, 607.2a)
+  { const xg = /^(?:as an additional cost to cast this spell, )?you may exile any number of (creature|artifact|instant|sorcery|land|enchantment) cards from your graveyard(?:\. this spell costs \{(\d+)\} less to cast for each card exiled this way)?\.?$/i.exec(t.replace(/\s+/g, ' ').trim());
+    if (xg) { const EX_CUT = /^\s*\{(\d+)\} less to cast for each card exiled this way\.?$/i;
+      const st = def && (def.statics || []).map(r => (r.a.effects || []).find(e => e && e.op === 'cost_reduction' && EX_CUT.test((e.n && e.n.formula) || ''))).find(Boolean);
+      const said = def && [t].concat((def.statics || []).map(r => r.a.text || '')).map(x => /this spell costs \{(\d+)\} less to cast for each card exiled this way/i.exec(x)).find(Boolean);
+      const per = xg[2] ? +xg[2] : st ? +EX_CUT.exec(st.n.formula)[1] : said ? +said[1] : null;
+      if (per == null) return { unread: 'optional additional cost (no cut read): ' + t };
+      return { kind: 'sac_any', exileHand: true, fromGy: true, ctype: xg[1].toLowerCase(), per, ownCut: !st }; } }
   // T214: "you may tap any number of untapped creatures you control" with "This spell costs {1} less to cast for each creature
   // tapped this way" (Explosive Singularity): the sac_any path (picks with the cost, Game#sacAnyCands), the picks tapped (601.2h)
   { const ta = /^(?:as an additional cost to cast this spell, )?you may tap any number of untapped (creatures|artifacts) you control\.?$/i.exec(t.trim());
@@ -825,7 +834,7 @@ function readReduction(e, a, def) {
     if (SAC_CUT_RE.test((e.n && e.n.formula) || '') && (def && def.additional || []).some(ac => additional(ac, def).kind === 'sac_any')) { out.sacWay = true; if (/sacrificed this turn$/i.test(e.n.formula)) out.sacTurn = true; }   // (T326: Dargo's "… and {2} less to cast for each other artifact or creature you've sacrificed this turn")
     { const rc = /^\s*(?:this spell costs )?\{(\d+)\}(?: less to cast)? for each counter removed this way\.?$/i.exec(((e.n && e.n.formula) || e.text || '').trim());   // T326 (Hierophant Bio-Titan)
       if (rc && (def && def.additional || []).some(ac => additional(ac, def).removeAny)) { out.sacWay = true; out.per = +rc[1]; } }
-    if (/^\s*\{\d+\} less to cast for each card exiled this way\.?$/i.test((e.n && e.n.formula) || '') && (def && def.additional || []).some(ac => additional(ac, def).exileHand)) out.sacWay = true;   // T187 (the March cycle)
+    if (/^\s*\{\d+\} less (?:to cast )?for each card exiled this way\.?$/i.test((e.n && e.n.formula) || '') && (def && def.additional || []).some(ac => additional(ac, def).exileHand)) out.sacWay = true;   // T187 (the March cycle)
     if (/^(?:this spell costs )?\{\d+\} less to cast for each (?:creature|artifact) tapped this way\.?$/i.test(((e.n && e.n.formula) || e.text || '').trim()) && (def && def.additional || []).some(ac => additional(ac, def).tapAny)) out.sacWay = true;   // T214 (Explosive Singularity)
     if (e.n && e.n.kind === 'count' && e.n.of && /^party\b|\bin your party\b/i.test(String(e.n.of.text || ''))) out.party = true;   // Sea Gate Colossus (filter.js partySize, 700.8)
     // "for each attacking creature" with no controller named (Ancient Stone Idol): every player's attackers (Game#spellCost)

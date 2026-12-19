@@ -7908,6 +7908,7 @@ class Game {
       }
       const ard = RC.additional(ac, d);
       if (ard.pay === 'waterbend') { this.bend('water'); this.note(`    ${d.name}: waterbends {${ard.n}} as its additional cost`); continue; }   // e2 (Water Whip): paid with the spell's cost (Game#castable)
+      if (ard.kind === 'sac_any' && ard.exileHand && ard.fromGy) { const ps = (obj.sacAny || []).filter(o => o.zone === 'graveyard' && this.you.graveyard.includes(o)); for (const o of ps) { this.move(o, 'exile'); if (o.zone === 'exile') o.exiledWith = obj; } if (ps.length) this.note(`    ${d.name}: exiles ${ps.map(o => o.def.name).join(', ')} from the graveyard as its additional cost`); continue; }   // e2 (Gorex: linked to the spell, 607.2a)
       if (ard.kind === 'sac_any' && ard.exileHand) { const ps = (obj.sacAny || []).filter(o => o.zone === 'hand' && this.you.hand.includes(o)); for (const o of ps) this.move(o, 'exile'); if (ps.length) this.note(`    ${d.name}: exiles ${ps.map(o => o.def.name).join(', ')} from hand as its additional cost`); continue; }   // T187
       if (ard.kind === 'sac_any' && ard.removeAny) { let n = 0; for (const o of obj.sacAny || []) if (o.zone === 'battlefield' && ((o.counters || {})[ard.counter] || 0) > 0) { this.addCounter(o, ard.counter, -1); n++; } obj.sacAnyDone = n; if (n) this.note(`    ${d.name}: removes ${n} ${ard.counter} counter${n > 1 ? 's' : ''} as its additional cost`); continue; }   // T326 (Hierophant Bio-Titan)
       if (ard.kind === 'sac_any' && ard.tapAny) { const ps = (obj.sacAny || []).filter(o => o.zone === 'battlefield' && !o.tapped); for (const o of ps) o.tapped = true; obj.sacAnyDone = ps.length; obj.sacAnyTapped = ps.slice();   /* T326: "the number of creatures tapped this way" */ if (ps.length) { this.dirty(); this.tappedNow(ps); this.note(`    ${d.name}: taps ${ps.map(o => o.def.name).join(', ')} as its additional cost`); } continue; }   // T214
@@ -8561,6 +8562,7 @@ class Game {
     const d = obj.def, ac = (d.additional || []).find(x => RC.additional(x, d).kind === 'sac_any');
     if (!ac) return null;
     const rd = RC.additional(ac, d);
+    if (rd.exileHand && rd.fromGy) return this.you.graveyard.filter(o => o !== obj && o.def.types.has(rd.ctype));   // e2 (Gorex)
     if (rd.exileHand) return this.you.hand.filter(o => o !== obj && (o.def.colors || []).includes(rd.colour));   // T187 (the March cycle)
     if (rd.removeAny) { const out = []; for (const o of this.bf) if (o.zone === 'battlefield' && !o.phasedOut && (o.home || this) === this && this.isCreature(o)) for (let i = 0; i < ((o.counters || {})[rd.counter] || 0); i++) out.push(o); return out; }   // T326 (Hierophant Bio-Titan): one entry per counter
     if (rd.tapAny) return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && !o.tapped && (o.home || this) === this && rd.types.some(t => (t === 'creature' ? this.isCreature(o) : o.def.types.has(t))));   // T214 (Explosive Singularity)
@@ -8576,7 +8578,7 @@ class Game {
     const noCut = (obj.def.additional || []).some(x => RC.additional(x, obj.def).noCut);   // T326 (Devouring Greed): no cut, the spell counts them
     const cap = c0.x || cpE || noCut ? cands.length : Math.ceil((c0.generic || 0) / per);   // (T187: with an {X} the cut goes on to X: 601.2f)
     const exH = (obj.def.additional || []).some(x => RC.additional(x, obj.def).exileHand), tpA = (obj.def.additional || []).some(x => RC.additional(x, obj.def).tapAny), pick = exH ? this.pilot.chooseExileHandAny : tpA ? this.pilot.chooseTapAny : this.pilot.chooseSacAny;
-    const allOf = (obj.def.additional || []).some(x => { const r = RC.additional(x, obj.def); return r.all || r.removeAny; });   // (T326: a counter removed hurts nothing the cut is not worth: as many as cut the cost)   // T326 (Soulblast): every one, no choice
+    const allOf = (obj.def.additional || []).some(x => { const r = RC.additional(x, obj.def); return r.all || r.removeAny || r.fromGy; });   // (e2 fromGy: graveyard cards cost the AI nothing it keeps)   // (T326: a counter removed hurts nothing the cut is not worth: as many as cut the cost)   // T326 (Soulblast): every one, no choice
     const picks = this.isHuman || allOf ? cands.slice() : (pick ? pick.call(this.pilot, this, cands, obj) || [] : []).filter(o => cands.includes(o));
     return picks.slice(0, cap);
   }
