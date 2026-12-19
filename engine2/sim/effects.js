@@ -8793,7 +8793,9 @@ const OPS = {
       // of 'exiled_with': the card exiled with this permanent; of 'last': one the earlier clause exiled, each cast once
       const done = ctx.castCopied || (ctx.castCopied = new Set());
       const ex = rd.of === 'exiled' ? (ctx.exiled || []).filter(o => o && o.zone === 'exile' && !done.has(o)) : rd.of === 'carried' ? (ctx.carried ? (ctx.exiled || []).filter(o => o && o.zone === 'exile') : []) : rd.of === 'last' ? (ctx.last || []).filter(o => o && o.zone === 'exile' && !done.has(o)) : (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src || ctx.src.imprinted === o);
-      if (rd.all) { let any = false; for (const c of ex) { if (g.over) break; done.add(c); any = g.castCopyOf(c, ctx.src.def.name, { must: !!rd.must }) || any; } if (!ex.length) g.note('    no exiled card: nothing to copy'); return any; }   // T26 (Arcane Bombardment): each one, each copy cast or not
+      // (T326 rd.byEvt, Eye of the Storm: "that player copies …": the player whose cast the trigger is about casts the copies)
+      const cg = rd.byEvt ? (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || g : g;
+      if (rd.all) { let any = false; for (const c of ex) { if (cg.over) break; done.add(c); any = cg.castCopyOf(c, ctx.src.def.name, { must: !!rd.must }) || any; } if (!ex.length) g.note('    no exiled card: nothing to copy'); return any; }   // T26 (Arcane Bombardment): each one, each copy cast or not
       const card = ex.length > 1 ? (g.pilot.chooseCards(g, ex, 1, 'copy') || [])[0] || ex[0] : ex[0];
       if (!card) { g.note('    no exiled card: nothing to copy'); return false; }
       done.add(card);

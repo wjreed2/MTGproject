@@ -22966,5 +22966,31 @@ row("no Guile: my Counterspell counters Hill Giant into its owner's graveyard", 
   H.cast('op:Hill Giant');
   check('countered', H.log(/Hill Giant is countered/).length > 0 && H.G('op').you.graveyard.some(o => o.def.name === 'Hill Giant'), H.log(/Hill Giant|Counterspell/, 8));
 });
+// (Eye of the Storm: "Whenever a player casts an instant or sorcery card, exile it. Then that player copies each instant or sorcery card
+// exiled with this enchantment. For each copy, the player may cast the copy without paying its mana cost." (read/exile.js evt_spell, any
+// player's; read/copy_spell.js cast_copy exiled_with byEvt: the caster casts the copies))
+console.log("Eye of the Storm: the opponent's Lightning Bolt is exiled and the opponent casts a copy; my Divination then is exiled and I cast copies of both");
+row("Eye of the Storm: op casts Lightning Bolt -> exiled with Eye, op casts a copy; I cast Divination -> exiled, I cast copies of Bolt and Divination", () => {
+  const H = mk({ me: ['Eye of the Storm', 'Divination'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const eye = H.put('me:Eye of the Storm'); const lb = H.put('op:Lightning Bolt', 'hand'); const dv = H.put('me:Divination', 'hand'); H.settle();
+  const l0 = H.G('me').you.life;
+  H.cast('op:Lightning Bolt', { aim: 'player:me' });
+  check('Lightning Bolt exiled with Eye', lb.zone === 'exile' && lb.exiledWith === eye, [lb.zone, !!lb.exiledWith, H.log(/Bolt|Eye/, 10)]);
+  check('op cast a copy of Lightning Bolt', H.log(/casts a copy of Lightning Bolt/).length === 1, H.log(/Bolt|copy/, 10));
+  check('the card itself did not resolve twice', !o.you.graveyard.some(x => x.def.name === 'Lightning Bolt'), o.you.graveyard.map(x => x.def.name));
+  const h0 = g.you.hand.length;
+  H.cast('me:Divination');
+  check('Divination exiled with Eye', dv.zone === 'exile' && dv.exiledWith === eye, [dv.zone, H.log(/Divination|Eye/, 10)]);
+  check('I cast copies of both', H.log(/casts a copy of Lightning Bolt/).length === 2 && H.log(/casts a copy of Divination/).length === 1, H.log(/copy/, 12));
+  check('two cards drawn (the Divination copy)', g.you.hand.length === h0 - 1 + 2, [h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+  void l0;
+});
+row("Eye of the Storm: a creature spell is not exiled", () => {
+  const H = mk({ me: ['Eye of the Storm', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Eye of the Storm'); const hg = H.put('me:Hill Giant', 'hand'); H.settle();
+  H.cast('me:Hill Giant');
+  check('Hill Giant resolves', hg.zone === 'battlefield', [hg.zone]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

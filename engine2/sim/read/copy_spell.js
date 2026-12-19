@@ -493,6 +493,14 @@ function walkAbility(a, def) {
     e.rd.form = 'cast_copy'; e.rd.of = 'exiled_with'; e.rd.free = true; e.rd.all = true; delete e.rd.unread; delete e.rd.by;
     Object.defineProperty(nx, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
   }
+  // T326 (Eye of the Storm): "Then that player copies each instant or sorcery card exiled with this enchantment. For each copy, the
+  // player may cast the copy without paying its mana cost.": as Arcane Bombardment's, the copies cast by the player whose cast the
+  // trigger is about (rd.byEvt: effects.js)
+  for (const e of es) {
+    const w = lc(e.text || '').trim().replace(/\.$/, '');
+    if (!/^then that player copies each instant or sorcery card exiled with this (?:enchantment|artifact|creature|permanent)\. for each copy, the player may cast the copy without paying its mana cost$/.test(w) || !a || !a.trigger || a.trigger.event !== 'cast_spell') continue;
+    e.rd.form = 'cast_copy'; e.rd.of = 'exiled_with'; e.rd.free = true; e.rd.all = true; e.rd.byEvt = true; delete e.rd.unread; delete e.rd.by;
+  }
   // T326 batch E (Zethi, Arcane Blademaster): "copy each exiled card you own with a kick counter on it. You may cast the copies.":
   // every such card stays in exile; each copy may be cast, paying its costs (form 'cast_copy', of 'kick_own', all, paid); the cast
   // clause is this one's (rdDone)

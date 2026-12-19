@@ -114,6 +114,7 @@ function readSpellWords(s0) {
     s = s.slice(0, s.length - m[0].length).trim();
   }
   s = s.replace(/^(?:an?|another) /, w => { if (/another/.test(w)) out.adj.other = true; return ''; });
+  if (/\s+cards?$/.test(s) || s === 'card') out.adj.card = true;   // T326 (Eye of the Storm: "casts an instant or sorcery card"): a card, never a copy (707.12)
   s = s.replace(/\s+(?:spells?|cards?)$/, '');
   if (s === 'spell' || s === 'card' || s === '') { out.alts.push({ noun: 'spell', all: [] }); return out; }
   if (/\b(?:with|that|whose|named|exiled|chosen|same|equal|than|using|shares?)\b/.test(s)) return { unread: s0 };
@@ -454,6 +455,7 @@ function adjFits(a, o, src, G) {
   if (a.anyStatN != null) { const n = a.anyStatN, cr = d.isCreature || (d.types && d.types.has('creature')); if (!(mv === n || (cr && ((d.basePower != null ? d.basePower : d.power) === n || (d.baseToughness != null ? d.baseToughness : d.toughness) === n)))) return false; }   // T326 batch 11: printed power / toughness of a creature spell (208.3)
   if (a.chosenNumStat) { const n = src ? src.chosenNumber : null; if (n == null) return false; const cr = d.isCreature || (d.types && d.types.has('creature')); if (!(mv === n || (cr && ((d.basePower != null ? d.basePower : d.power) === n || (d.baseToughness != null ? d.baseToughness : d.toughness) === n)))) return false; }   // T180
   if (a.notOwned && !(o.stolen || o.ownerCard || o.borrowed)) return false;
+  if (a.card && o.castCopy) return false;
   if (a.newType && G && subs.some(s => G.bf.some(x => G.isCreature(x) && F0.hasSub(G, x, s)) || G.you.graveyard.some(x => x.def.isCreature && (x.def.subLc || []).includes(s)))) return false;   // Volo: none of its types is among them
   if (a.newType && !d.isCreature) return false;
   if (a.sharesSrc && !sharesType(G, o, src)) return false;
