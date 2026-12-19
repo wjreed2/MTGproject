@@ -7205,6 +7205,7 @@ const OPS = {
     return did;
   },
   reveal(g, e, ctx) {
+    if (e.rd && e.rd.shuffleFirst && !ctx.announcing) { g.shuffle(g.you.library); g.note('    shuffles their library'); }   // e2 (Unexpected Results; read/reveal.js)
     if (e.rd && e.rd.form === 'by' && e.rd.by === 'tuck') return !ctx.announcing;   // e2 (Vendilion Clique: read/tuck.js hand_pick reveals the chosen card; the may's first step, so the steps after it run)
     if (e.rd && e.rd.form === 'bid') return bidOp(g, ctx);
     if (e.rd && e.rd.form === 'opp_kinds') {   // T326 (Guided Passage; read/reveal.js): the library revealed; an opponent chooses a creature, a land and a noncreature nonland card from it for your hand; shuffle

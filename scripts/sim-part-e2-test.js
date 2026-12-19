@@ -6148,6 +6148,21 @@ row("Khorvath's Fury: I discard three and draw four; each opponent takes damage 
   check("Khorvath's Fury: op takes 2, op2 takes 4, I take none", go.you.life === l0[1] - 2 && g2.you.life === l0[2] - 4 && g.you.life === l0[0], [l0, g.you.life, go.you.life, g2.you.life]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 27: Unexpected Results (shuffle, reveal the top card: a nonland is cast free; a land may go onto the battlefield and this returns to hand)
+row('Unexpected Results: a nonland top card is cast for free; a land top card goes onto the battlefield and the spell returns', () => {
+  { const H = mk({ me: ['Unexpected Results'].concat(Array(20).fill('Craw Wurm')), op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.t.active = g; const ur = H.put('me:Unexpected Results', 'hand'); g.you.library = g.you.library.filter(o => o.def.name === 'Craw Wurm');
+    const n0 = g.bf.filter(o => o.def.name === 'Craw Wurm').length;
+    const cr = H.cast('me:Unexpected Results', { keepTurn: true, pool: ['G', 'U', 'C', 'C'] }); H.settle();
+    check('Unexpected Results: a Craw Wurm from the top cast free', !!cr && g.bf.filter(o => o.def.name === 'Craw Wurm').length === n0 + 1 && g.you.graveyard.some(o => o.def.name === 'Unexpected Results'), [!!cr, g.bf.filter(o => o.def.name === 'Craw Wurm').length - n0, H.log(/Unexpected|shuffle|Craw Wurm|cast/i, 6)]);
+    check('no gaps (nonland)', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Unexpected Results'].concat(Array(20).fill('Forest')), op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.t.active = g; const ur = H.put('me:Unexpected Results', 'hand'); g.you.library = g.you.library.filter(o => o.def.name === 'Forest');
+    const n0 = g.bf.filter(o => o.def.name === 'Forest').length;
+    const cr = H.cast('me:Unexpected Results', { keepTurn: true, pool: ['G', 'U', 'C', 'C'] }); H.settle();
+    check('Unexpected Results: a Forest from the top onto the battlefield, the spell back in hand', !!cr && g.bf.filter(o => o.def.name === 'Forest').length === n0 + 1 && g.you.hand.some(o => o.def.name === 'Unexpected Results'), [!!cr, g.bf.filter(o => o.def.name === 'Forest').length - n0, g.you.hand.map(o => o.def.name), H.log(/Unexpected|Forest|hand/i, 6)]);
+    check('no gaps (land)', H.skips().length === 0, H.skips()); }
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
