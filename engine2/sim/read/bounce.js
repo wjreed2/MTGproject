@@ -81,6 +81,9 @@ function classify(e, rd, w0, at, a, def) {
   // Enigma Thief): the data gave it no words, so the ability's clause is read here; in play each opponent's copy has the words after
   // "for each opponent," and a target among that player's permanents (effects.js perOppSubs)
   if (/^for each opponent, (?=return up to one target [a-z ]+? that player controls to its owner'?s hand$)/.test(w) && a && (a.effects || []).some(x => x && x.op === 'repeat_for_each' && (x.sub || []).includes(e) && /^for each opponent,/i.test(String(x.text || '').trim()))) w = w.replace(/^for each opponent, /, '');
+  // e2 (Vronos, Masked Inquisitor): the same clause filed as one bounce with no repeat (target who each_opponent, one): up to one
+  // target among each opponent's permanents, each its own choice (rd.eachOpp; effects.js removal)
+  if (/^for each opponent, return up to one target [a-z ]+? that player controls to its owner'?s hand$/.test(w) && e.target && e.target.who === 'each_opponent' && e.target.n_targets === 1 && e.target.up_to && !(a && (a.effects || []).some(x => x && x.op === 'repeat_for_each' && (x.sub || []).includes(e)))) { w = w.replace(/^for each opponent, /, ''); rd.eachOpp = true; }
   // T226: "exile that card instead of putting it into your graveyard as it resolves. If you do, return it to your hand at the
   // beginning of the next end step" (Feather): the exile's 'stack_instead' does both (effects.js runList: featherBack, skipNext)
   // T326: "Return target exiled card with flashback you own to your hand." (Runic Repetition): a card in exile, targeted (effects.js

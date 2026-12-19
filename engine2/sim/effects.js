@@ -3957,6 +3957,11 @@ const OPS = {
       if (ctx.announcing) return false;
       hit = picks.filter(onBf);
       if (rd.what === 'self_and' && onBf(ctx.src)) hit.unshift(ctx.src);
+      if (rd.later === 'end' && !ctx.carried) {   // e2 (Vronos, read/phase_out.js; ctx.carried: runList's own end-step flow already delayed it): the targets chosen now phase out at the beginning of the next end step
+        const at = hit.map(o => [o, o.bfEntries || 0]);
+        later(g, ctx, 'end', () => { const now = at.filter(([o, k]) => onBf(o) && (o.bfEntries || 0) === k).map(([o]) => o); if (now.length) { g.note(`    ${now.map(o => o.def.name).join(', ')} phase${now.length > 1 ? '' : 's'} out (end step)`); phase(now); } });
+        return hit.length > 0;
+      }
     } else {
       if (ctx.announcing) return false;
       if (rd.what === 'self') hit = [ctx.src];

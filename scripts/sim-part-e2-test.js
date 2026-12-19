@@ -5650,6 +5650,28 @@ row("Memory Jar: my Hill Giant + Gray Ogre and op's Craw Wurm exiled, 7 each; at
   check('end step: old hands back, the sevens discarded', names(g) === before && /Gray Ogre,Hill Giant/.test(before) && names(o) === 'Craw Wurm' && o2.you.hand.length === 0 && o.you.graveyard.length >= 7, [before, names(g), names(o), o2.you.hand.length, o.you.graveyard.length]);
   check('no gaps', !H.skips().length, H.skips());
 });
+console.log("Vronos, Masked Inquisitor: +1: up to two other target planeswalkers you control phase out at the beginning of the next end step; -2: for each opponent, return up to one target nonland permanent that player controls to its owner's hand");
+row("Vronos, Masked Inquisitor: -2: op's Craw Wurm and op2's Hill Giant return to their hands; my Gray Ogre stays", () => {
+  const H = mk({ me: ['Vronos, Masked Inquisitor', 'Gray Ogre'], op: ['Craw Wurm'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me');
+  const v = H.put('me:Vronos, Masked Inquisitor'), go = H.put('me:Gray Ogre'), cw = H.put('op:Craw Wurm'), hg = H.put('op2:Hill Giant'); H.settle();
+  H.turn('me', { main1: () => H.activate('me:Vronos, Masked Inquisitor', 1, { loyalty: true, keepTurn: true }) });
+  check("op's Craw Wurm and op2's Hill Giant in their owners' hands", cw.zone === 'hand' && hg.zone === 'hand', [cw.zone, hg.zone, H.log(/Vronos|return/i, 8)]);
+  check('my Gray Ogre stays', go.zone === 'battlefield', go.zone);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row("Vronos, Masked Inquisitor: +1 aimed at my Vraska: Vraska stays until the end step, then phases out; back in on my next untap", () => {
+  const H = mk({ me: ['Vronos, Masked Inquisitor', 'Vraska the Unseen'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const v = H.put('me:Vronos, Masked Inquisitor'), vr = H.put('me:Vraska the Unseen'); H.settle();
+  let mid = null;
+  H.turn('me', { main1: () => { g.wantTarget = vr; H.activate('me:Vronos, Masked Inquisitor', 0, { loyalty: true, keepTurn: true }); g.wantTarget = null; }, main2: () => { mid = !!vr.phasedOut; } });
+  check('still phased in during main 2', mid === false, [mid, H.log(/Vronos|phase/i, 8)]);
+  check('phased out at the end step', vr.zone === 'phased', [vr.zone, H.log(/phase/i, 6)]);
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('phased back in on my next turn', vr.zone === 'battlefield', [vr.zone, H.log(/phase/i, 10)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
