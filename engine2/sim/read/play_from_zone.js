@@ -1307,6 +1307,9 @@ function readCore(e, a, def, nested) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = { key, own, words: own || at, form: null };
   e.rd = rd;
+  // T326 (Apex Observatory): "{T}: The next spell you cast this turn of the chosen type can be cast without paying its mana cost.": a
+  // free next-spell cut of the card type chosen as it entered (effects.js play_from_zone 'next_free_chosen'; Game#turnCutsFor)
+  if (own === 'can be cast without paying its mana cost' && lc(f.text) === 'the next spell you cast this turn of the chosen type' && /^(?:\{t\}: )?the next spell you cast this turn of the chosen type can be cast without paying its mana cost\.?$/.test(at.trim())) { rd.form = 'next_free_chosen'; return rd; }
   // T3: the words of a free-casting emblem the data also files as a play_from_zone under it (Tamiyo, Field Researcher's −7):
   // the emblem is read and played by grant_ability (read/grant_ability.js EMBLEMS_READ, Game#spellCost)
   // (the emblem's static is handed to this reader as the ability: its whole sentence is Omniscience's, read/cost.js 'omni')

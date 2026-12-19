@@ -1642,6 +1642,11 @@ class Game {
         if (!ks || ks.length !== c.n) ks = c.opts.slice().sort((x, y) => (pref.indexOf(x) < 0 ? 99 : pref.indexOf(x)) - (pref.indexOf(y) < 0 ? 99 : pref.indexOf(y))).slice(0, c.n);
         obj.chosenKws = ks; this.note(`    ${obj.def.name}: chooses ${ks.join(' and ')}`); continue;
       }
+      if (c.kind === 'card_type' && c.crafted) {   // T326 (Apex Observatory): a card type the two exiled craft materials share (702.167c)
+        const mats = (obj.craftedWith || []).slice(0, 2), sh = (c.opts || CARD_TYPES).filter(t => mats.length === 2 && mats.every(m => m.def && m.def.types && m.def.types.has(t)));
+        if (!sh.length) { this.note(`    ${obj.def.name}: no card type shared among the cards used to craft it`); continue; }
+        obj.chosenCardType = sh.length > 1 && this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, sh, null, {}) : sh[0]; if (!sh.includes(obj.chosenCardType)) obj.chosenCardType = sh[0];
+        this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); continue; }
       if (c.kind === 'card_type') { obj.chosenCardType = this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, c.opts || CARD_TYPES, null, { own: !!c.own }) : 'creature'; this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); }
       else if (c.kind === 'creature_type' && c.byOpp) {   // T326 (read/choose.js byOpp, Callous Oppressor): the opponent chosen picks (the AI: its own most common type)
         const os = this.livingOpps ? this.livingOpps().filter(p => p.game && !p.game.eliminated) : [];

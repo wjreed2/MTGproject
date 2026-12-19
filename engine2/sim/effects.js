@@ -8466,6 +8466,13 @@ const OPS = {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
     if (rd.ifDidnt && !ctx.announcing && ctx.prevDid) return false;   // T326 (Spark of Creativity: "If you don't" after the may-damage)
     if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to cast'); return false; }   // (T326: read/play_from_zone.js)
+    if (rd.form === 'next_free_chosen') {   // T326 (Apex Observatory, read/play_from_zone.js): the next spell this turn of the source's chosen card type, free
+      if (ctx.announcing) return false;
+      const ty = ctx.src && ctx.src.chosenCardType; if (!ty) return skip(g, ctx, 'next free spell: no chosen card type');
+      (g.turnCuts = g.turnCuts || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, next: true, kind: ty, words: null, fromExile: false, n: 0, free: true, from: cardName(ctx) });
+      g.note(`    the next ${ty} spell cast this turn: without paying its mana cost`);
+      return true;
+    }
     if (rd.form === 'exiled_with_perms') {                            // e2 (Pyxis of Pandemonium: read/play_from_zone.js)
       if (ctx.announcing) return false;
       const games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];

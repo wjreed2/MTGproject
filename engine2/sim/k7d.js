@@ -151,6 +151,9 @@ const VERIFIED = new Set([
   "Saheeli's Lattice", "Saheeli's Lattice // Mastercraft Raptor",
   // T326: scripts/sim-part-t326-test.js (station by Hill Giant's power, a flying artifact creature at 3+; the enters / dies discard-draw)
   'U.S.S. Enterprise-C, Time-Tossed',
+  // T326: scripts/sim-part-t326-test.js (the craft with two creature cards from the graveyard, the back face's shared-type choice and
+  // its free next spell of that type; person and AI)
+  'Eye of Ojer Taq', 'Eye of Ojer Taq // Apex Observatory',
 ]);
 function audit(def) {
   const out = (def.k7dUnread || []).slice();

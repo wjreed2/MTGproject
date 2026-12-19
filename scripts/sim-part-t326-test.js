@@ -23927,5 +23927,25 @@ row('Priority Boarding: a revealed card with mana value not less than the result
   g.rng = rng;
   check('Craw Wurm (6) not exiled by a 3', cw.zone !== 'exile', [cw.zone, H.log(/Priority|rolled/i, 4)]);
 });
+console.log('Eye of Ojer Taq // Apex Observatory: crafted with two cards that share a card type; Apex Observatory chooses a shared type; {T}: the next spell of that type this turn is free');
+for (const ai of [false, true]) row(`Eye of Ojer Taq (${ai ? 'AI' : 'person'}): craft with Hill Giant and Gray Ogre from the graveyard: creature; tap: Craw Wurm free`, () => {
+  const N = 'Eye of Ojer Taq // Apex Observatory';
+  const H = mk({ me: [N, 'Hill Giant', 'Gray Ogre', 'Craw Wurm'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:' + N); H.settle();
+  for (const nm of ['Hill Giant', 'Gray Ogre']) { const c = H.find('me:' + nm); g.you.library.splice(g.you.library.indexOf(c), 1); g.you.graveyard.push(c); c.zone = 'graveyard'; }
+  H.t.active = g; g.phase = 'main1';
+  const eye = g.bf.find(o => /Eye of Ojer Taq/.test(o.def.name));
+  const k = eye.def.activated.findIndex(r => /craft/i.test(r.a.text || ''));
+  H.activate('me:' + N, k, { pool: 'CCCCCC'.split('') });
+  const ap = g.bf.find(o => /Apex Observatory/.test(o.def.name));
+  check('Apex Observatory, chosen type creature', !!ap && ap.chosenCardType === 'creature', [ap && ap.chosenCardType, H.bf('me'), H.log(/craft|chooses/i, 4)]);
+  ap.tapped = false;
+  H.activate('me:Apex Observatory', 0, {});
+  const cw = H.find('me:Craw Wurm');
+  H.cast('me:Craw Wurm', { pool: [], keepTurn: true }); H.settle();
+  check('Craw Wurm cast without paying its mana cost', cw.zone === 'battlefield', [cw.zone, H.log(/Craw|next/i, 4)]);
+  check('the cut is used up: the next creature is not free', !g.turnCutsFor(H.find('me:Hill Giant') || cw).some(t => t.free), g.turnCuts);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
