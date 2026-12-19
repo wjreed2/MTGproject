@@ -2481,6 +2481,8 @@ function evalRd(g, rd, ctx, src) {
     case 'friend_foe': return true;   // T326 (Virtus's Maneuver: the choice is read into the effects under it)
     case 'opp_made_way': return ctx && !ctx.announcing ? (ctx.copyMakers || []).some(h => h !== g) : undefined;   // T326 (Lucy MacLean)
     case 'evt_targets': { if (!ctx || !ctx.evt || !ctx.evt.obj) return undefined; const sp = ctx.evt.obj, it = (g.casting && g.casting.obj === sp && g.casting) || (g.table ? g.table.stack : []).find(x => x.obj === sp); if (!it) return false; return stackTargets(it).some(x => x && (x.you || (x.def && x.zone === 'battlefield'))); }   // T326 (Shiko and Narset: a player (a seat) or a permanent)
+    case 'gy_way': { if (!ctx || ctx.announcing) return undefined; const cs = [].concat(ctx.wentToGy || []).filter(o => o && o.def && o.zone === 'graveyard');   // T326 (Chandra, Chill of Compliance)
+      return cs.some(o => rd.kinds.every(k => { const n = /^non/.test(k), t = k.replace(/^non/, ''), has = t === 'creature' ? !!o.def.isCreature : t === 'land' ? !!o.def.isLand : o.def.types.has(t); return n ? !has : has; })); }
     case 'start_deck': return (g.startDeckSize || 0) >= rd.n;   // T326 (Whtz, the Bibliophile)
     case 'still_top': { if (!ctx || ctx.announcing) return undefined; const c = (ctx.revealedWay || [])[0]; return !!c && g.you.library[0] === c; }   // T326 (Commander Spock: the reveal's card, effects.js ctx.revealedWay)
     case 'top_lesser_mv': { if (!ctx || ctx.announcing) return undefined; const c = [].concat(ctx.revealed || []).find(o => o && o.zone === 'library') || g.you.library[0], sp = ctx.evt && ctx.evt.obj; if (!c || !sp) return false; return !c.def.isLand && (c.def.mv || 0) < ((sp.def && sp.def.mv) || 0) + (sp.castX || 0); }   // T326 (Rashmi)

@@ -259,6 +259,9 @@ const READ = [
   [/^if (?:that card|it) is still on top of your library$/, () => ({ k: 'still_top' })],
   // T326 (Whtz, the Bibliophile): "if you had 200 or more cards in your starting deck" (filter.js start_deck: Game#startDeckSize)
   [/^if you had (\d+) or more cards in your starting deck$/, m => ({ k: 'start_deck', n: +m[1] })],
+  // T326 (Chandra, Chill of Compliance): "If you put a noncreature, nonland card into your graveyard this way" after a surveil: a card
+  // it put there (effects.js scryLike ctx.wentToGy) of every kind named (filter.js gy_way)
+  [/^if you put an? ((?:non)?[a-z]+(?:, (?:non)?[a-z]+)+) card into your graveyard this way$/, m => (m[1].split(', ').every(k => /^(?:non)?(?:creature|land|artifact|enchantment|instant|sorcery|planeswalker|battle)$/.test(k)) ? { k: 'gy_way', kinds: m[1].split(', ') } : null)],
   // T326 (Shiko and Narset, Unified): "copy that spell if it targets a permanent or player": the cast spell's own targets
   [/^if it targets a permanent or player$/, () => ({ k: 'evt_targets' })],
   // T326 (Virtus's Maneuver): "For each player, choose friend or foe.": you a friend, each opponent a foe (the readers of the effects

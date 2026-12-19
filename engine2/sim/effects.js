@@ -13802,6 +13802,7 @@ function scryLike(g, e, ctx, away) {
     // T326 (Eligeth, Crossroads Augur; read/replacement.js scryDraw): "If you would scry a number of cards, draw that many cards instead"
     if (away === 'library') { const el = h.bf.find(o => o.def.rdReps && o.def.rdReps.scryDraw && !o.neutered && !o.phasedOut); if (el) { h.note(`    ${el.def.name}: draws ${n} instead of scrying`); h.draw(n); any = true; continue; } }
     const r = scryCards(h, n, away);
+    if (away === 'graveyard' && h === g) ctx.wentToGy = [].concat(ctx.wentToGy || [], r.gone || []);   // T326 (Chandra, Chill of Compliance): "put into your graveyard this way"
     { const k = h.table ? h.table.turnId() : h.turnKey; if (!h.scryTurn || h.scryTurn.k !== k) h.scryTurn = { k, scry: 0, surveil: 0 }; h.scryTurn[e.op] = (h.scryTurn[e.op] || 0) + 1; }   // T326 batch 11: "for the first time each turn" (Whispering Snitch: Game#_emit)
     h.emit('scry_or_surveil', Object.assign({ kind: e.op, n, bottom: away === 'library' ? r.gone.length : 0, gone: r.gone.length }, away === 'library' && r.gone.length ? { amount: r.gone.length } : {}));   // T93: amount = the cards put on the bottom ("exile that many": The Temporal Anchor, the only "that many" scry trigger)
     if (h !== g && h.flush) h.flush();

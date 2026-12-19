@@ -23425,5 +23425,16 @@ row('a small starting deck: {3} to activate; 200 cards: free', () => {
   check('drew a card and gained 1', g.you.hand.length === h0 + 1 && g.you.life === l0 + 1, [g.you.hand.length - h0, g.you.life - l0]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Chandra, Chill of Compliance: +1: surveil 1; if you put a noncreature, nonland card into your graveyard this way, put that card into your hand');
+for (const [card, back] of [['Shock', true], ['Mountain', false], ['Hill Giant', false]]) for (const ai of [true, false]) row(`surveil ${card} to the graveyard: ${back ? 'to hand' : 'stays'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Chandra, Chill of Compliance', card], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), c = H.put('me:Chandra, Chill of Compliance'); H.settle();
+  const s = top(H, 'me:' + card);
+  H.ans.scry = card; if (ai) g.pilot.chooseScry = (gg, cs) => ({ top: [], away: cs });
+  H.activate('me:Chandra, Chill of Compliance', 0, { loyalty: true }); H.settle();
+  check(back ? 'in hand' : 'in the graveyard', s.zone === (back ? 'hand' : 'graveyard'), [s.zone, H.asked.slice(-3), H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
