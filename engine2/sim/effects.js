@@ -5307,6 +5307,13 @@ const OPS = {
       for (const p of g.livingOpps()) { const h = p.game; if (h && !h.eliminated && RVOTE.votedWith(V, g, h, rd.voted === 'same') && OPS.create_token(h, e, Object.assign(Object.create(ctx), { votedMaker: h }))) made++; }
       return made > 0;
     }
+    if (rd.who === 'paid_each' && !ctx.paidMaker) {   // e2 (Plague of Vermin): each player who paid, on their own battlefield, as many as they paid
+      if (ctx.announcing) return false;
+      const P = ctx.paidEach; if (!P) return false;
+      let made = 0;
+      for (const [h, k] of P) if (h && !h.eliminated && k > 0 && OPS.create_token(h, e, Object.assign(Object.create(ctx), { paidMaker: h }))) made++;
+      return made > 0;
+    }
     if (rd.who === 'fewest_creatures' && !ctx.fewestMaker) {   // T326 (read/create_token.js, Gor Muldrak): each player tied for the fewest creatures, counted once before any is made
       if (ctx.announcing) return false;
       const hs = [g].concat(g.livingOpps().map(p => p.game)).filter(h => h && !h.eliminated), cnt = h => h.bf.filter(o => h.isCreature(o)).length;
@@ -5324,7 +5331,7 @@ const OPS = {
       if (!h || h.eliminated) return false;
       if (h !== g) return OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' }, rd: Object.assign({}, rd, { who: null, key: rd.key + '|enchanted' }) }), ctx);
     }
-    const sd = rd.who === 'exiled_owner' || rd.perOpp || rd.youMake || ((rd.who === 'chosen_player' || rd.who === 'chosen_opp') && ctx.chosenMaker === g) || (rd.who === 'voted' && ctx.votedMaker === g) || (rd.who === 'fewest_creatures' && ctx.fewestMaker === g) ? 'you' : side(e, ctx, 'you');
+    const sd = rd.who === 'exiled_owner' || rd.perOpp || rd.youMake || ((rd.who === 'chosen_player' || rd.who === 'chosen_opp') && ctx.chosenMaker === g) || (rd.who === 'voted' && ctx.votedMaker === g) || (rd.who === 'fewest_creatures' && ctx.fewestMaker === g) || (rd.who === 'paid_each' && ctx.paidMaker === g) ? 'you' : side(e, ctx, 'you');
     // T184: X summed over the strive opponents still legal
     let n = rd.tpStrive ? (() => { const ps = ((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => p.opp && !p.opp.dead && p.opp.game && !p.opp.game.eliminated && playerLegal(g, p, ctx.src)); if (!ps.length) return null;
         let k = 0; for (const p of ps) { const v = F.quantity(g, rd.n, Object.assign(Object.create(ctx), { tpNow: p }), 0); if (v == null) return null; k += v; } return k; })()
@@ -16290,6 +16297,25 @@ function lifeOp(g, e, ctx) {
       return true;
     }
     case 'any_amount': {
+      // e2 (Plague of Vermin, rd.each): starting with this player, each in turn may pay any amount; again until a round where none pays
+      // (the person names theirs: pilot.chooseLifeToPay with ctx.paidRound; the AI pays in the first round only, down to a safe life)
+      if (rd.each) {
+        if (ctx.announcing) return false;
+        const T = g.table, games = T ? T.games.filter(h => !h.eliminated) : [g], i0 = Math.max(0, games.indexOf(g)), order = games.slice(i0).concat(games.slice(0, i0));
+        const paid = ctx.paidEach = new Map();
+        for (let round = 0; round < 20; round++) {
+          let any = false;
+          for (const h of order) {
+            if (h.eliminated || (h.lifeFrozen && h.lifeFrozen())) continue;
+            const want = h.isHuman && h.pilot.chooseLifeToPay ? h.pilot.chooseLifeToPay(h, Object.assign(Object.create(ctx), { paidRound: round })) : round === 0 ? Math.max(0, Math.min(5, h.you.life - 12)) : 0;
+            const k = Math.max(0, Math.min(h.you.life, Math.floor(want || 0)));
+            if (k <= 0) continue;
+            h.loseLife(k, { pay: true }); g.note(`    ${h.name} pays ${k} life`); paid.set(h, (paid.get(h) || 0) + k); any = true;
+          }
+          if (!any) break;
+        }
+        return paid.size > 0;
+      }
       // "You may pay any amount of life. If you do, draw that many cards." (Necrodominance): the pilot names it (the person, at a live table)
       // (T326 rd.entering, Phyrexian Processor: the amount stays with the permanent; pilot.chooseLifeToPay names it)
       const k = Math.max(0, Math.min(g.lifeFrozen() ? 0 : g.you.life, Math.floor(g.pilot.chooseLifeToPay ? g.pilot.chooseLifeToPay(g, ctx) : 0)));

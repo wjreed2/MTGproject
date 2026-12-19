@@ -5964,6 +5964,15 @@ row('Doomsday: five cards left in the library, the rest exiled, half the life lo
   check('Doomsday: 10 life lost (half of 19, rounded up)', g.you.life === 9, g.you.life);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 25: Plague of Vermin (each player pays any amount of life, rounds until no one pays; a Rat per life paid)
+row('Plague of Vermin: each player pays, each makes that many Rats', () => { const H = mk({ me: ['Plague of Vermin'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'), g2 = H.G('op2'); H.t.active = g; g.you.life = 20; go.you.life = 15; g2.you.life = 10;
+  H.cast('me:Plague of Vermin', { keepTurn: true }); H.settle();
+  const rats = h => h.bf.filter(o => o.isToken && o.def.name === 'Rat').length;
+  check('Plague of Vermin: I pay 5 and make 5 Rats', g.you.life === 15 && rats(g) === 5, [g.you.life, rats(g), H.log(/pays|Rat/i, 8)]);
+  check('Plague of Vermin: op pays 3 and makes 3 Rats; op2 pays none', go.you.life === 12 && rats(go) === 3 && g2.you.life === 10 && rats(g2) === 0, [go.you.life, rats(go), g2.you.life, rats(g2)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

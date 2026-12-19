@@ -434,6 +434,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   else if (/^each opponent who voted for a choice you (?:didn'?t vote|voted) for creates\b/.test(t) && (!e.condition || require('./vote').votedWords(e.condition.text))) { rd.who = 'voted'; rd.voted = require('./vote').votedWords(t); if (e.condition) rd.condRead = true; }
   // T326: "each player who controls the fewest creatures creates a 4/3 … token" (Gor Muldrak): counted as it resolves, every
   // player tied for the fewest makes one on their own battlefield; the data's condition is these words
+  // e2 (Plague of Vermin): "Each player creates a 1/1 black Rat creature token for each 1 life they paid this way.": each player who paid
+  // in the payment before (ctx.paidEach), as many as they paid, on their own battlefield
+  else if (/^each player creates .+ for each 1 life they paid this way\.?$/.test(t)) rd.who = 'paid_each';
   else if (/^each player who controls the fewest creatures creates\b/.test(t) && (!e.condition || /^each player who controls the fewest creatures\.?$/i.test(String(e.condition.text || '').trim()))) { rd.who = 'fewest_creatures'; if (e.condition) rd.condRead = true; }
   // T129: "For each creature exiled / destroyed this way, its controller creates …" (Hour of Need): each removed object's controller
   else if (/^for each (?:nontoken )?(?:creature|permanent|artifact|enchantment)s? (?:exiled|destroyed) this way, its controller creates\b/.test(sentence) && /^for each (?:nontoken )?[a-z]+ (?:exiled|destroyed) this way$/i.test(norm(e.n && e.n.formula))) rd.who = 'removed_ctl';
