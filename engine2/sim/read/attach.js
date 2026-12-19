@@ -87,6 +87,8 @@ function readWords(s, def, a) {
   // Auras (wAny), chosen as it resolves; "it" is the trigger's own creature (the ability's source: host 'self')
   if (/^(?:you may )?attach to (?:it|~|this creature) any number of auras on the battlefield$/.test(s) && a && a.kind === 'triggered' && /^whenever (?:~|this creature) (?:attacks|blocks|attacks or blocks)\b/.test(lc(a.text).replace(new RegExp('^whenever ' + lc((def && def.name) || '').split(',')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b'), 'whenever ~')))
     return { form: 'any_to', wKinds: ['aura'], host: 'self', kind: 'creature', whose: 'any', may, wAny: true };
+  // T326 (Arcanum Wings): aura swap's own ability "Exchange this Aura with an Aura card in your hand." (702.65a; effects.js aura_swap)
+  if (/^exchange this aura with an aura card in your hand$/.test(s) && a && a.kind === 'activated' && /^aura swap\b/i.test(String(a.text || '').trim()) && def && def.isAura) return { form: 'aura_swap' };
   // e2 (Bruna): "[you may] put onto the battlefield attached to it any number of Aura cards that could enchant it from your graveyard
   // and/or hand": Aura cards of those zones onto the source, chosen as it resolves (effects.js aura_any_self)
   if (/^(?:you may )?put onto the battlefield attached to (?:it|~|this creature) any number of aura cards that could enchant it from your (graveyard and\/or hand|hand and\/or graveyard)$/.test(s) && a && a.kind === 'triggered')

@@ -22444,5 +22444,30 @@ for (const k of [2, 0]) row(`Hawkeye attacks, ${k ? 'pays {1} twice: Explosive a
   check(k ? 'Boomerang: discarded then drew' : 'no loot', H.log(/discards/i, 9).length === (k ? 1 : 0), H.log(/discard|draw/i, 6));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Arcanum Wings: "Aura swap {2}{U} ({2}{U}: Exchange this Aura with an Aura card in your hand.)" (702.65; read/keyword.js
+// SPECIAL['aura swap'], read/attach.js aura_swap, effects.js: Wings to hand, the Aura card onto the battlefield on the same creature))
+console.log("Arcanum Wings: aura swap with Holy Strength in hand; with nothing that can enchant a creature, no exchange");
+for (const hand of ['Holy Strength', 'Wild Growth', null]) row(`Arcanum Wings aura swap, ${hand ? hand + ' in hand' : 'empty hand'}`, () => {
+  const H = mk({ me: ['Arcanum Wings', 'Grizzly Bears'].concat(hand ? [hand] : []), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const gb = H.put('me:Grizzly Bears'); const w = H.put('me:Arcanum Wings'); w.attachedTo = gb; H.settle();
+  if (hand) { const c = H.find('me:' + hand, ['library']); g.you.library.splice(g.you.library.indexOf(c), 1); c.zone = 'hand'; g.you.hand.push(c); }
+  check('Bears flies with Wings on', g.chars(gb).keywords.has('flying'), [...g.chars(gb).keywords]);
+  const swap = hand === 'Holy Strength';
+  if (swap) H.ans.cards = ['Holy Strength'];
+  H.activate('me:Arcanum Wings', 0, { pool: ['U', 'C', 'C'] }); H.settle();
+  const hs = g.bf.find(c => c.def.name === 'Holy Strength');
+  check(swap ? 'Wings back in hand' : 'Wings stays on Bears', swap ? w.zone === 'hand' : (w.zone === 'battlefield' && w.attachedTo === gb), [w.zone, H.log(/Wings|exchange|Holy/i, 6)]);
+  check(swap ? 'Holy Strength enchants Bears: 3/4, no flying' : 'Bears still flies', swap ? (hs && hs.attachedTo === gb && g.chars(gb).power === 3 && g.chars(gb).toughness === 4 && !g.chars(gb).keywords.has('flying')) : g.chars(gb).keywords.has('flying'), [hs && hs.attachedTo && hs.attachedTo.def.name, g.chars(gb).power, g.chars(gb).toughness]);
+  if (hand === 'Wild Growth') check('Wild Growth stays in hand (enchant land)', g.you.hand.some(c => c.def.name === 'Wild Growth'), g.you.hand.map(c => c.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Arcanum Wings aura swap from an AI seat: its pilot puts Holy Strength on its own Bears', () => {
+  const H = mk({ me: [], op: ['Arcanum Wings', 'Grizzly Bears', 'Holy Strength'], op2: [] }, { ai: true, cards });
+  const o = H.G('op'); const gb = H.put('op:Grizzly Bears'); const w = H.put('op:Arcanum Wings'); w.attachedTo = gb; H.settle();
+  const c = H.find('op:Holy Strength', ['library']); o.you.library.splice(o.you.library.indexOf(c), 1); c.zone = 'hand'; o.you.hand.push(c);
+  H.activate('op:Arcanum Wings', 0, { pool: ['U', 'C', 'C'] }); H.settle();
+  check('Wings to its hand, Holy Strength on its Bears', w.zone === 'hand' && c.zone === 'battlefield' && c.attachedTo === gb, [w.zone, c.zone, H.log(/Wings|exchange|Holy/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

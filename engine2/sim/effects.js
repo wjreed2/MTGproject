@@ -8128,6 +8128,26 @@ const OPS = {
       g.note(`    put ${o.def.name} onto the battlefield attached to ${t.def.name}`);
       return o.attachedTo === t;
     }
+    if (rd.form === 'aura_swap') {
+      // T326 (Arcanum Wings): aura swap (702.65b): this Aura returns to its owner's hand and an Aura card from that hand is put onto
+      // the battlefield attached to what this one enchanted (not cast: 303.4f). An exchange where either half can't happen does
+      // nothing (701.12b): the Aura gone or unattached, or no Aura card in hand that could enchant that object. "You may": the
+      // person picks one or none; the AI the Aura its pilot would put there, if any.
+      if (ctx.announcing) return false;
+      const w = ctx.src, t = w && w.attachedTo;
+      if (!w || w.zone !== 'battlefield' || !t || t.zone !== 'battlefield') return false;
+      const cands = g.you.hand.filter(o => o.def.isAura && g.enchantOk(o, t, { untargeted: true }) === true);
+      if (!cands.length) { g.note(`    ${w.def.name}: no Aura card in hand to exchange`); return false; }
+      const o = g.isHuman ? ((g.pilot.chooseCards(g, cands, 1, 'battlefield') || []).filter(x => cands.includes(x)))[0]
+        : (t.home || g) === g && g.pilot.chooseOwnAura ? g.pilot.chooseOwnAura(g, cands, t) : null;
+      if (!o) return false;
+      g.move(w, 'hand');
+      if (w.zone !== 'hand') return false;
+      g.move(o, 'battlefield'); if (o.zone !== 'battlefield') return false;
+      g._auraLand(o, { auraPick: { host: t } }); g.dirty();
+      g.note(`    exchange ${w.def.name} with ${o.def.name}: ${o.def.name} enchants ${t.def.name}`);
+      return o.attachedTo === t;
+    }
     if (rd.form === 'aura_any_self') {
       // e2 (Bruna): any number of Aura cards from hand and/or graveyard that could enchant the source, onto the battlefield attached
       // to it (not cast: 303.4f). The person picks any number; the AI each one its pilot would put on its own creature.

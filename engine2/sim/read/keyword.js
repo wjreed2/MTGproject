@@ -45,7 +45,7 @@ const K8_NUMBERED = ['rampage', 'annihilator', 'afterlife', 'hideaway'];
 DONE.push(...K8_NUMBERED, 'dethrone', 'training', 'enlist', 'for mirrodin!');
 DONE.push('behold', 'increment', 'amplify', 'ripple', 'impending', 'awaken', 'demonstrate', 'champion', 'haunt', 'epic'); NUMBERED.add('amplify'); NUMBERED.add('ripple');   // POOLA (increment: plain, cards.js keyword trigger)
 DONE.push('provoke', 'paradigm');   // T4 (paradigm: plain 'Paradigm', Game#castParadigm): plain 'Provoke' (702.39; cards.js keywordTriggers builds the trigger)
-DONE.push('ingest', 'spectacle', 'escalate', 'casualty', 'spree', 'harmonize', 'reinforce', 'recruit', 'conspire', 'airbend', 'reconfigure', 'waterbend');   // K8b
+DONE.push('ingest', 'spectacle', 'escalate', 'casualty', 'spree', 'harmonize', 'reinforce', 'recruit', 'conspire', 'airbend', 'reconfigure', 'waterbend', 'aura swap');   // K8b
 for (const k of K8_NUMBERED) NUMBERED.add(k);
 
 /** The card's own printed lines, reminder text removed. */
@@ -839,6 +839,14 @@ SPECIAL.waterbend = (def, lines) => {
 };
 // K8b: reconfigure (702.151a): "Reconfigure <mana>" (rd.cost); cards.js makes both its abilities from it. "Reconfigure—Pay
 // {2} or {E}{E}{E}" (Razorfield Ripper) is unread.
+// T326 (Arcanum Wings): aura swap (702.65a): "Aura swap <mana>" (rd.cost): "[Cost]: You may exchange this Aura with an Aura card in
+// your hand." The data keeps that ability as its own record (read/attach.js aura_swap; effects.js the exchange, 702.65b / 701.12b)
+SPECIAL['aura swap'] = (def, lines) => {
+  const ls = lines.map(l => l.replace(/\([^)]*\)/g, '').trim()).filter(l => /^aura swap\b/i.test(l));
+  const m = ls.length === 1 && /^aura swap\s*((?:\{[^}]+\})+)\.?$/i.exec(ls[0]);
+  const ok = m && (def.activated || []).some(r => r && r.a && /^aura swap\b/i.test(String(r.a.text || '').trim()) && (r.a.effects || []).length === 1 && /^exchange this aura with an aura card in your hand\.?$/i.test(String(r.a.effects[0].text || '').trim()));
+  return ok ? { param: null, restriction: null, cost: m[1].toUpperCase(), n: 1 } : { unread: ls[0] || '(no printed line)' };
+};
 SPECIAL.reconfigure = (def, lines) => {
   const ls = lines.filter(l => /^reconfigure\b/i.test(l));
   const m = ls.length === 1 && /^reconfigure\s*((?:\{[^}]+\})+)\.?$/i.exec(ls[0].trim());
