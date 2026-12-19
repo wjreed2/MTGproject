@@ -11,7 +11,7 @@ const SUPERTYPES = ['legendary', 'basic', 'snow', 'token', 'world'];
 const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle'];
 
 // Keywords the kernel implements (or that cannot matter with no opposing board).
-const KEYWORDS_MODELLED = new Set(['cleave' /* T326: Game#cast mode 'cleave', cleaveDef */, 'assimilate' /* e2: read/reanimate.js rd.assimilate, effects.js */, 'provoke', 'job select', 'craft', 'escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'wither', 'modular', 'toxic',
+const KEYWORDS_MODELLED = new Set(['cleave' /* T326: Game#cast mode 'cleave', cleaveDef */, 'fortify' /* T326: read/attach.js 'fortify', effects.js attach */, 'assimilate' /* e2: read/reanimate.js rd.assimilate, effects.js */, 'provoke', 'job select', 'craft', 'escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'wither', 'modular', 'toxic',
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
   'crew', 'persist', 'undying', 'delve', 'affinity', 'undaunted', 'phasing', 'poisonous', 'frenzy', 'convoke', 'ascend', 'storm', 'gravestorm',
   'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'surge', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',

@@ -8031,6 +8031,18 @@ const OPS = {
       if (!host || !cands.includes(host)) { if (host) g.note(`    ${src.def.name}: ${host.def.name} is no longer there to equip`); return false; }
       return put(src, host);
     }
+    // T326 (Darksteel Garrison): fortify (702.67a): this Fortification onto the land you control targeted as it was activated;
+    // gone, or no longer yours, and nothing happens
+    if (rd.form === 'fortify') {
+      const src = ctx.src;
+      const cands = src ? g.bf.filter(o => o !== src && (o.home || g) === g && o.zone === 'battlefield' && o.def.isLand && legalTarget(g, o, { src })) : [];
+      const pick = () => { const c = cands.filter(o => o !== src.attachedTo); return c.length ? [c.slice().sort((x, y) => (y.def.isBasic ? 0 : 1) - (x.def.isBasic ? 0 : 1))[0]] : []; };
+      if (ctx.announcing) { chosen(g, e, ctx, pick); return false; }
+      if (!src || src.zone !== 'battlefield') return false;
+      const host = chosen(g, e, ctx, pick)[0];
+      if (!host || !cands.includes(host)) { if (host) g.note(`    ${src.def.name}: ${host.def.name} is no longer there to fortify`); return false; }
+      return put(src, host);
+    }
     // T326 (Tamiyo's Compleation; read/attach.js 'unattach_host'): the Aura's enchanted Equipment becomes unattached
     if (rd.form === 'unattach_host') {
       const w = ctx.src && ctx.src.attachedTo;

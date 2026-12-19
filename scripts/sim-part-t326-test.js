@@ -23535,5 +23535,36 @@ row('Massimo out; Hill Giant enters with Bolt in my graveyard: the Giant gains i
   check('Gray Ogre: nothing to exile, no grant', !has(go));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Darksteel Garrison: fortified land has indestructible; whenever it becomes tapped, target creature gets +1/+1 until end of turn; fortify {3}');
+for (const ai of [true, false]) row(`fortify a Forest: Stone Rain does not destroy it; tapping it pumps a creature, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Darksteel Garrison', 'Forest', 'Hill Giant'], op: ['Stone Rain'], op2: [] }, { ai, cards });
+  const g = H.G('me'), dg = H.put('me:Darksteel Garrison'), f = H.put('me:Forest'), hg = H.put('me:Hill Giant'); H.settle();
+  for (const m of ['C', 'C', 'C']) g.you.pool.push(m);
+  if (!ai) H.aim(g, 'me:Forest');
+  H.activate('me:Darksteel Garrison', 0); H.settle();
+  check('attached to the Forest', dg.attachedTo === f, [dg.attachedTo && dg.attachedTo.def.name, H.log(/./, 5)]);
+  check('the Forest is indestructible', g.hasKw(f, 'indestructible'));
+  H.cast('op:Stone Rain', { aim: 'me:Forest', pool: ['R', 'C', 'C'] }); H.settle();
+  check('the Forest survives Stone Rain', f.zone === 'battlefield', [f.zone, H.log(/Stone Rain|destroy|indestructible/i, 5)]);
+  const p0 = g.chars(hg).power;
+  if (!ai) H.aim(g, 'me:Hill Giant');
+  f.tapped = true; g.tappedNow([f]); H.settle();
+  check('Hill Giant +1/+1', g.chars(hg).power === p0 + 1, [p0, g.chars(hg).power, H.log(/tap|\+1/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('fortify is sorcery speed: not on the opponent\'s turn; the Garrison stays when the land leaves', () => {
+  const H = mk({ me: ['Darksteel Garrison', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), dg = H.put('me:Darksteel Garrison'), f = H.put('me:Forest'); H.settle();
+  const rec = dg.def.activated.find(r => /^fortify/i.test(r.a.text));
+  for (const m of ['C', 'C', 'C']) g.you.pool.push(m);
+  H.t.active = H.G('op');
+  check('not activatable on op\'s turn', !g.activatable(dg, rec));
+  H.t.active = g;
+  H.activate('me:Darksteel Garrison', 0); H.settle();
+  check('attached', dg.attachedTo === f);
+  g.move(f, 'hand'); H.settle();
+  check('the Garrison stays, unattached', dg.zone === 'battlefield' && (!dg.attachedTo || dg.attachedTo.zone !== 'battlefield'), [dg.zone, dg.attachedTo && dg.attachedTo.zone]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
