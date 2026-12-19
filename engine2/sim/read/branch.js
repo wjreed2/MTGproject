@@ -130,6 +130,8 @@ const READ = [
   [/^if (?:this creature|[a-z][a-z0-9' .-]*?) is your commander$/, () => ({ k: 'self_commander' })],
   // T326 (Drizzt Do'Urden: "Whenever a creature dies, if it had power greater than Drizzt's power, …"): the dying creature's last power over this one's
   [/^if it had power greater than (?:this creature|[a-z][a-z0-9' .-]*?)'s power$/, () => ({ k: 'evt_pow_gt_self' })],
+  // e2 (ED-E, Lonesome Eyebot): "if the number of attacking creatures is greater than the number of quest counters on this creature"
+  [/^(?:if )?the number of attacking creatures is greater than the number of ([a-z+/0-9-]+) counters on (?:this creature|~|it|[a-z][a-z0-9' .-]*)$/, m => ({ k: 'attackers_gt_ctr', kind: m[1] })],
   // e2 (the Cases' solve conditions): "creatures you control have total power 8 or greater" (formidable's words too), "there are
   // five colors among permanents you control", "three or more creatures attacked this turn" (every player's, declared: turnLog)
   [/^(?:if|as long as) creatures you control have total power (\d+) or greater$/, m => ({ k: 'total_power', n: +m[1] })],

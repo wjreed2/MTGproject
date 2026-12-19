@@ -5986,6 +5986,18 @@ row('Mighty Servant of Leuk-o: crewed by two, the grant; by one, none', () => { 
   check('Mighty Servant: crewed by two, it gains the trigger', H2.log(/gains|Whenever this creature deals combat damage/i, 6).some(l => /gains|Whenever this creature deals/i.test(l)), H2.log(/./, 8));
   check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
 });
+// e2 batch 25: ED-E, Lonesome Eyebot (attack: a quest counter while attackers outnumber them; {2}, sac: draw one plus one per quest counter)
+row('ED-E: two attackers give a quest counter; sacrificed with two counters it draws three', () => { const H = mk({ me: ['ED-E, Lonesome Eyebot', 'Hill Giant', 'Gray Ogre', 'Gray Ogre'], op: ['Gray Ogre'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); const e = H.put('me:ED-E, Lonesome Eyebot'), hg = H.put('me:Hill Giant'); e.sick = hg.sick = false;
+  H.turn('me', { attack: [['me:ED-E, Lonesome Eyebot', 'op'], ['me:Hill Giant', 'op']] });
+  check('ED-E: a quest counter after attacking with two', ((e.counters || {}).quest || 0) === 1, [e.counters, H.log(/attack|quest|ED-E/i, 8)]);
+  const H2 = mk({ me: ['ED-E, Lonesome Eyebot'], op: [], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me'); const e2 = H2.put('me:ED-E, Lonesome Eyebot'); e2.counters = { quest: 2 }; H2.t.active = g2;
+  const h0 = g2.you.hand.length;
+  const r = H2.activate('me:ED-E, Lonesome Eyebot', 0, { pool: ['C', 'C'] }); H2.settle();
+  check('ED-E: sacrificed with two quest counters, three cards drawn', r === true && g2.you.hand.length === h0 + 3 && e2.zone === 'graveyard', [r, g2.you.hand.length - h0, e2.zone, H2.log(/draw|ED-E/i, 6)]);
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

@@ -851,6 +851,8 @@ function sumPart(p) {
 const PRONOUN_OR_GROUP = /^(?:each|target|another|an?|the|that|those|this|its|their|your|it|them|all|any|other|enchanted|equipped|creatures?|permanents?|lands?|artifacts?)\b/;
 function moreFamily(s) {
   let m;
+  // e2 (ED-E, Lonesome Eyebot): "draw an additional card for each quest counter on ED-E": the count the rest of the words name
+  if ((m = /^an additional card (for each .+)$/.exec(s))) { const r = moreFamily(m[1]); if (r) return r; }
   if ((m = /^(?:for each|the number of) (?:([a-z+/0-9-]+) )?counters? on ([a-z0-9\u00c0-\u024f][a-z0-9\u00c0-\u024f ,.'-]*)$/.exec(s)) && (/^(?:her|him)$/.test(m[2]) || !PRONOUN_OR_GROUP.test(m[2])) && m[1] !== 'counter')
     return { what: 'count', count: 'counters', of: 'self', kind: m[1] || null, lki: true, named: true };
   // 'a +1/+1 counter', 'a soot counter', 'two poison counters' (the data's words for put_counter's number): that many
