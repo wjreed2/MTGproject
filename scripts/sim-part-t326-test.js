@@ -22172,5 +22172,67 @@ row('Immortal Coil: one card in the graveyard: cannot be activated', () => {
   const H = coilTable(true, ['Forest']);
   check('not activated', H.activate('me:Immortal Coil', 0, {}) === null);
 });
+
+console.log('Parnesse, the Subtle Brush: an opponent targeting you or yours is countered unless they pay 4 life; when you copy a spell, up to one target opponent may copy it too');
+const parTable = (ai) => {
+  const H = mk({ me: ['Parnesse, the Subtle Brush', 'Gray Ogre', 'Lightning Bolt', 'Reverberate'], op: ['Lightning Bolt', 'Hill Giant'], op2: ['Wind Drake'] }, { ai, cards });
+  H.put('me:Parnesse, the Subtle Brush'); H.put('me:Gray Ogre'); H.put('op:Hill Giant'); H.put('op2:Wind Drake');
+  return H;
+};
+row('Parnesse: op (40 life) bolts my Gray Ogre: op pays 4 life, the Ogre dies', () => {
+  const H = parTable(true); const l0 = H.G('op').you.life;
+  H.cast('op:Lightning Bolt', { aim: 'me:Gray Ogre' });
+  check('op paid 4 life', H.G('op').you.life === l0 - 4, [l0, H.G('op').you.life, H.log(/Parnesse|pays|life|Bolt/i, 8)]);
+  check('Gray Ogre died', !H.ref('me:Gray Ogre').o, H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Parnesse: op at 12 life bolts my Gray Ogre: op does not pay, the Bolt is countered', () => {
+  const H = parTable(true); H.G('op').you.life = 12;
+  H.cast('op:Lightning Bolt', { aim: 'me:Gray Ogre' });
+  check('op still at 12', H.G('op').you.life === 12, [H.G('op').you.life, H.log(/Parnesse|pays|life|Bolt|counter/i, 8)]);
+  check('Gray Ogre alive', !!H.ref('me:Gray Ogre').o, H.bf('me'));
+  check('the Bolt in op\'s graveyard', H.z('op', 'graveyard').includes('Lightning Bolt'), H.z('op', 'graveyard'));
+});
+row('Parnesse: op at 3 life cannot pay 4: the Bolt at me is countered', () => {
+  const H = parTable(true); H.G('op').you.life = 3; const l0 = H.G('me').you.life;
+  H.cast('op:Lightning Bolt', { aim: 'me' });
+  check('I took no damage', H.G('me').you.life === l0, [l0, H.G('me').you.life, H.log(/Parnesse|pay|life|Bolt|counter/i, 8)]);
+  check('op still at 3', H.G('op').you.life === 3, H.G('op').you.life);
+});
+row('Parnesse: op bolts op2\'s Wind Drake: no trigger (not me or mine)', () => {
+  const H = parTable(true); const l0 = H.G('op').you.life;
+  H.cast('op:Lightning Bolt', { aim: 'op2:Wind Drake' });
+  check('op paid nothing, Wind Drake died', H.G('op').you.life === l0 && !H.ref('op2:Wind Drake').o, [H.G('op').you.life, H.bf('op2')]);
+});
+row('Parnesse: my own Bolt at my Gray Ogre: no trigger (not an opponent\'s)', () => {
+  const H = parTable(true); const l0 = H.G('me').you.life;
+  H.cast('me:Lightning Bolt', { aim: 'me:Gray Ogre' });
+  check('Gray Ogre died, no life paid', !H.ref('me:Gray Ogre').o && H.G('me').you.life === l0, [H.bf('me'), H.G('me').you.life]);
+});
+row('Parnesse (AI): I copy my Bolt with Reverberate: the AI targets no opponent, no extra copy', () => {
+  const H = parTable(true);
+  H.t.running = true;   // (held on the stack)
+  H.cast('me:Lightning Bolt', { aim: 'op:Hill Giant', hold: true });
+  H.cast('me:Reverberate', { keepTurn: true, hold: true });
+  H.t.running = false; H.settle();
+  check('Hill Giant died', !H.ref('op:Hill Giant').o, [H.bf('op'), H.log(/Bolt|Reverberate|copy|Parnesse/i, 10)]);
+  check('only my copy (no opponent copied it)', H.log(/copy Lightning Bolt/, 30).length === 1 && !H.log(/^\[[23]\]\s+copy/, 30).length, H.log(/cop/i, 10));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Parnesse (person): I copy my Bolt, op2 is the target opponent: op2 copies it at me, and pays 4 life to Parnesse', () => {
+  const H = parTable(false); H.ans.targets = ['player:' + H.G('op2').seat]; H.ans.may = false;
+  const l2 = H.G('op2').you.life, lo = H.G('op').you.life, lm = H.G('me').you.life;
+  H.t.running = true;   // (held on the stack)
+  H.cast('me:Lightning Bolt', { aim: 'op:Hill Giant', hold: true });
+  H.cast('me:Reverberate', { keepTurn: true, hold: true });
+  H.t.running = false; H.settle();
+  const lg = H.log(/Bolt|Reverberate|cop|Parnesse/i, 14);
+  check('the person was asked for the target opponent', H.asked.some(q => /target player to copy that spell/.test(q)), H.asked);
+  check('op2 copied it', lg.some(x => /^\[3\]\s+copy Lightning Bolt/.test(x)), lg);
+  check('its copy aimed at me or mine: Parnesse triggers, op2 pays 4 life (36)', H.G('op2').you.life === l2 - 4 && lg.some(x => /Parnesse.*becomes_target/.test(x)), [H.G('op2').you.life, lg]);
+  check('3 damage to me or one of my creatures', H.G('me').you.life === lm - 3 || H.bf('me').length < 2, [lm, H.G('me').you.life, H.bf('me')]);
+  check('op untouched apart from Hill Giant', H.G('op').you.life === lo, H.G('op').you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

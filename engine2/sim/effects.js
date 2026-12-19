@@ -8682,6 +8682,8 @@ const OPS = {
       return true;
     }
     // T326 (read/copy_spell.js rd.ifCtl: Mentor's Guidance): only if you control a permanent of one of those types, as it resolves
+    // T326 (Parnesse): "up to one target opponent": chosen as the trigger goes on the stack; the AI chooses none (the copy would be theirs)
+    if (rd.copier === 'tgt_opp' && ctx.announcing) { if (!(ctx.tpMulti && ctx.tpMulti.has(e))) { if (g.isHuman) announceTargetPlayers(g, e, ctx, { count: { opps: true, n: 1, upTo: true } }); else { (ctx.tpMulti = ctx.tpMulti || new Map()).set(e, []); if (ctx.announced) ctx.announced.add(e); } } return false; }
     if (rd.ifCtl && !ctx.announcing && !g.bf.some(o => o.zone === 'battlefield' && (o.home || g) === g && rd.ifCtl.some(w => (w === 'creature' ? g.isCreature(o) : o.def.types.has(w)) || F.subsOf(g, o).includes(w)))) { g.note(`    no ${rd.ifCtl.join(' / ')} controlled: no copy`); return false; }
     // "You may copy the exiled card. If you do, you may cast the copy without paying its mana cost" (Isochron Scepter): the
     // card exiled with this permanent; the copy is cast (a cast: cast triggers, storm count), and ceases to exist when it
@@ -8853,6 +8855,17 @@ const OPS = {
       const opts = [{ it, aims: retargetAims(g, it).filter(x => x.cands.length) }].filter(o => o.aims.length);
       const pick = opts.length && g.pilot.chooseRetarget ? g.pilot.chooseRetarget(g, opts, ctx.src, null) : null;
       if (pick && pick.to) setRetarget(g, pick); else if (!rd.retarget.may && opts.length) { const o = opts[0], x = o.aims[0]; setRetarget(g, { it: o.it, k: x.k, was: x.was, to: leastBad(g, o.it, x.cands) }); }
+    }
+    // T326 (Parnesse): the target opponent, if one was chosen, may copy it, the copy theirs (the AI when the copy's own targets
+    // hurt only someone else: thatCopyWorth; the person is asked)
+    if (rd.copier === 'tgt_opp') {
+      const p = ((ctx.tpMulti && ctx.tpMulti.get(e)) || [])[0], h = p && p.opp && !p.opp.dead && playerLegal(g, p, ctx.src) ? p.opp.game : null, it = items[0];
+      if (!h || h.eliminated || !it) return false;
+      const f = h.isHuman ? null : thatCopyWorth(h, it);
+      const yes = h.isHuman ? !!(h.pilot.chooseMay && h.pilot.chooseMay(h, ctx, 'copy ' + (it.obj ? it.obj.def.name : 'that spell'))) : !!f;
+      if (!yes) { h.note(`    ${h.name} does not copy ${it.obj ? it.obj.def.name : 'that spell'}`); return false; }
+      if (f) return copyStackSpell(h, Object.assign({}, it, { g: h, ctx: Object.assign({}, it.ctx, { picked: f.picked, announced: f.announced, tpPick: f.tpPick, tpFollow: f.tpFollow || null, anyPick: f.anyPick, tpLast: undefined }) }), 1, null, { newTargets: 'keep' }) || false;
+      return copyStackSpell(h, it, 1, null, { newTargets: 'may' }) || false;
     }
     // T66: a tempting offer's copy (Tempt with Mayhem): each opponent in turn order may copy the spell, the copy theirs (the AI
     // copies when it has a target that hurts only someone else: thatCopyWorth); ctx.tempted counts those who did

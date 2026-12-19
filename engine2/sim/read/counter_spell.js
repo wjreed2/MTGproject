@@ -121,6 +121,9 @@ function unlessOf(w, rd) {
   // T326 (Molten Influence): "… unless its controller has <this spell> deal 4 damage to them": rd.unless { act: 'damage', n } (Table#unlessAct)
   { const dm = /\s*unless (?:its controller|that player|that spell'?s controller) has (?:~|this spell|[a-z',-]+(?: [a-z',-]+){0,4}) deal (\d+) damage to them$/.exec(w);
     if (dm) { rd.unless = { act: 'damage', n: +dm[1] }; return { w: w.slice(0, dm.index), ok: true }; } }
+  // T326 (Parnesse, the Subtle Brush): "… unless that player pays 4 life": rd.unless { act: 'life', n } (Table#unlessAct)
+  { const lm = /\s*unless (?:its controller|that player|they|that spell'?s controller) pays? (\d+) life$/.exec(w);
+    if (lm) { rd.unless = { act: 'life', n: +lm[1] }; return { w: w.slice(0, lm.index), ok: true }; } }
   const m = /\s*unless (?:its controller|that player|they|that spell'?s controller|its owner) pays? (.+)$/.exec(w);
   if (!m) return { w, ok: true };
   const rest = w.slice(0, m.index), u = m[1].replace(/\.$/, '').trim();

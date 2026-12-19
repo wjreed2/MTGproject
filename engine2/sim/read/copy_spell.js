@@ -290,6 +290,10 @@ function classify(e, rd, w0, a, def) {
   if (/^each other player may copy that spell and may choose new targets for the copy they control$/.test(w) && /^whenever enchanted player casts an? (?:instant or sorcery|instant|sorcery) spell\b/.test(at))
     return set('copy', { src: 'evt', what: 'spell', copier: 'each_other_may', may: false, newTargets: 'may', spells: [{ types: [], notTypes: [], colours: [] }], abilities: null, n: { k: 'fixed', n: 1 }, except: null, once: false });
   if (/^each other player copies (?:that spell|it)$/.test(w)) return set('copy', { src: 'evt', what: 'spell', copier: 'each_other', spells: [{ types: [], notTypes: [], colours: [] }], abilities: null });
+  // T326 (Parnesse, the Subtle Brush): "Whenever you copy a spell, up to one target opponent may also copy that spell. They may
+  // choose new targets for that copy.": copier 'tgt_opp' (effects.js: the opponent chosen as the trigger goes on the stack decides)
+  if (/^up to one target opponent may also copy that spell(?:\.? they may choose new targets for (?:that|the) copy)?\.?$/.test(w) && /^whenever you copy (?:an? )?spell, up to one target opponent may also copy that spell\. they may choose new targets for (?:that|the) copy\.?$/.test(at.trim()))
+    return set('copy', { src: 'evt', what: 'spell', copier: 'tgt_opp', may: false, newTargets: 'may', spells: [{ types: [], notTypes: [], colours: [] }], abilities: null, n: { k: 'fixed', n: 1 }, except: null, once: false });
   // T21: the "chain" spells (Chain of Smog, Chain of Acid, Chain of Vapor, Chain of Silence): another player may copy this spell
   // as it resolves, and may choose new targets for the copy (707.10c): copier 'that_player' (the target player of the effect
   // before it) or 'that_ctl' (the controller of the permanent the effect before it targeted, as it last existed); did: "If the

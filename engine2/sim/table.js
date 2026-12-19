@@ -489,8 +489,10 @@ class Table {
   unlessAct(viewer, og, act, info) {
     if (!og || og.eliminated) return false;
     if (act.act === 'discard' && og.you.hand.length < act.n) { viewer.note(`    ${og.name} has no card to discard`); return false; }
+    if (act.act === 'life' && !(og.you.life >= act.n)) { viewer.note(`    ${og.name} can't pay ${act.n} life`); return false; }   // (119.4: only with that much life)
     const yes = og.pilot.chooseUnlessAct ? og.pilot.chooseUnlessAct(og, act, info) : true;
-    if (!yes) { viewer.note(`    ${og.name} does not ${act.act === 'discard' ? 'discard' : act.act === 'discard_hand' ? 'discard their hand' : act.act === 'damage' ? 'take the damage' : 'exile their graveyard'}`); return false; }
+    if (!yes) { viewer.note(`    ${og.name} does not ${act.act === 'discard' ? 'discard' : act.act === 'discard_hand' ? 'discard their hand' : act.act === 'damage' ? 'take the damage' : act.act === 'life' ? `pay ${act.n} life` : 'exile their graveyard'}`); return false; }
+    if (act.act === 'life') { og.loseLife(act.n, { pay: true }); viewer.note(`    ${og.name} pays ${act.n} life instead`); og.flush && og.flush(); return true; }   // T326 (Parnesse)
     // T326 (Molten Influence): the counter's source deals that much damage to them (as the counter resolves; its controller is the viewer)
     if (act.act === 'damage') {
       const opp = viewer.opps.find(p => p.game === og);
