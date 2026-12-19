@@ -559,6 +559,10 @@ function readOf(n) {
   // T326 (Beacon Bolt): "the total number of instant and sorcery cards you own in exile and in your graveyard" (filter.js ownExGy)
   { const ex = /^(?:the total number of |the number of )?((?:instant|sorcery|creature|artifact|enchantment|land)(?: and (?:instant|sorcery|creature|artifact|enchantment|land))*) cards you own in exile and in your graveyard$/i.exec(String((n.kind === 'count' ? n.of && n.of.text : n.formula) || '').trim());
     if (ex) return { what: 'ownExGy', kinds: ex[1].toLowerCase().split(' and '), words: ex[0], t22: true }; }
+  // T326 (Volo, Itinerant Scholar): "for each creature type noted for target permanent you control named <name>": the types the
+  // named permanent noted (Game#cast o.noted); filter.js quantity0 counts them for the targeted one (effects.js pins it)
+  { const vm = n.kind === 'count' && n.of && /^creature types? noted for (?:target )?permanent you control named (.+)$/i.exec(String(n.of.text || '').trim());
+    if (vm) return { what: 'notedTypes', named: vm[1], words: n.of.text, t22: true }; }
   if (n.kind === 'count' && /^the number of colors it is$/i.test(String((n.of && n.of.text) || '').trim())) return { what: 'colorsIt', words: n.of.text, t22: true };   // T326 (Jared Carthalion; t22: read by its fields, filter.js ownAmount)
   if (n.kind === 'count') {
     const of = n.of || {};

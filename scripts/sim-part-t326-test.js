@@ -24026,5 +24026,19 @@ for (const ai of [false, true]) row(`Aloy (${ai ? 'AI' : 'person'}): Bronze Sabl
   check('one trigger for the two attackers', H.log(/Aloy.*triggers/i, 5).length === 1, H.log(/Aloy/i, 5));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Volo, Itinerant Scholar: the Journal notes a new creature type per creature spell; {2},{T}: draw a card for each type noted');
+for (const ai of [false, true]) row(`Volo (${ai ? 'AI' : 'person'}): cast Grizzly Bears, Gray Ogre and Balduvian Bears: two types noted, {2},{T} draws 2`, () => {
+  const H = mk({ me: ['Volo, Itinerant Scholar', 'Grizzly Bears', 'Gray Ogre', 'Balduvian Bears', 'Opt', 'Opt', 'Opt'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Volo, Itinerant Scholar'); H.settle();
+  const j = g.bf.find(o => o.def.name === "Volo's Journal");
+  check('the Journal is made', !!j, g.bf.map(o => o.def.name));
+  for (const nm of ['Grizzly Bears', 'Gray Ogre', 'Balduvian Bears']) { H.cast('me:' + nm, { pool: 'GGRR' }); H.settle(); }
+  check('two types noted (Bear, Ogre), the second Bear not again', j && (j.noted || []).length === 2, j && j.noted);
+  const vo = g.bf.find(o => o.def.name === 'Volo, Itinerant Scholar'); vo.sick = false;
+  const h0 = g.you.hand.length;
+  H.activate('me:Volo, Itinerant Scholar', 0, { pool: 'CC' }); H.settle();
+  check('drew 2', g.you.hand.length === h0 + 2, [h0, g.you.hand.length, H.log(/Volo|draw/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
