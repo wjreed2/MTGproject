@@ -14567,6 +14567,23 @@ function gyReturn(g, e, ctx) {
       }
       return ctx.last.length > 0;
     }
+    case 'per_type': {
+      // T326 (Revival Experiment, read/reanimate.js 'per_type'): "For each permanent type, return up to one card of that type from
+      // your graveyard to the battlefield": one card (or none) chosen for each permanent type in turn, a card chosen once only;
+      // they enter at the same time; ctx.returnedWay ("for each card returned this way")
+      if (ctx.announcing) return false;
+      const picks = [];
+      for (const t of ['artifact', 'battle', 'creature', 'enchantment', 'land', 'planeswalker']) {
+        const cs = g.you.graveyard.filter(o => !picks.includes(o) && o.def.types.has(t));
+        if (!cs.length) continue;
+        const p = (g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cs, 1, 'battlefield') : g.pilot.chooseCards(g, cs, 1, 'battlefield')) || [];
+        const o = p.find(x => cs.includes(x)); if (o) picks.push(o);
+      }
+      ctx.returnedWay = []; ctx.last = [];
+      for (const o of picks) { if (o.zone !== 'graveyard') continue; const q = putBack(g, o, g, Object.assign({}, rd, { control: 'owner' }), ctx); if (q) { ctx.returnedWay.push(q); ctx.last.push(q); } }
+      if (ctx.returnedWay.length) g.note(`    return ${ctx.returnedWay.map(o => o.def.name).join(', ')} → battlefield`);
+      return ctx.returnedWay.length > 0;
+    }
     case 'revealed': {
       // "Put all land cards revealed this way into your hand" (Wrenn and Seven) filed as a return: the cards just revealed.
       if (ctx.announcing || !ctx.revealed) return false;

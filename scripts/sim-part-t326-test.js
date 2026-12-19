@@ -21618,5 +21618,27 @@ row('drawn from the library (not from the graveyard): no life; an opponent\'s Br
   check('op gains 2, I gain none', op.you.life === o0 + 2 && g.you.life === l0, [op.you.life - o0, g.you.life - l0]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Revival Experiment: for each permanent type, return up to one card of that type from your graveyard to the battlefield; lose 3 life for each; exile it");
+row('artifact, creature, land and planeswalker cards come back (one creature of two); I lose 12; the spell is exiled', () => {
+  const H = mk({ me: ['Revival Experiment', 'Sol Ring', 'Hill Giant', 'Llanowar Elves', 'Ajani Goldmane', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const gyc = ['Sol Ring', 'Hill Giant', 'Llanowar Elves', 'Ajani Goldmane', 'Forest'].map(n => { const o = H.find('me:' + n, ['library']); g.move(o, 'graveyard'); return o; });
+  H.settle(); const l0 = g.you.life;
+  const re = H.cast('me:Revival Experiment');
+  const back = gyc.filter(o => o.zone === 'battlefield').map(o => o.def.name);
+  check('Sol Ring, Ajani, Forest and exactly one of the two creatures returned', back.includes('Sol Ring') && back.includes('Ajani Goldmane') && back.includes('Forest') && back.filter(n => n === 'Hill Giant' || n === 'Llanowar Elves').length === 1 && back.length === 4, [back, H.log(/return|Revival/i, 6)]);
+  check('I lost 12 life', g.you.life === l0 - 12, l0 - g.you.life);
+  check('Revival Experiment exiled', re && re.zone === 'exile', re && re.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('only an instant and a creature in my graveyard: the creature returns, I lose 3', () => {
+  const H = mk({ me: ['Revival Experiment', 'Hill Giant', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const n of ['Hill Giant', 'Lightning Bolt']) g.move(H.find('me:' + n, ['library']), 'graveyard');
+  H.settle(); const l0 = g.you.life;
+  H.cast('me:Revival Experiment');
+  check('Hill Giant on the battlefield, Bolt still in the graveyard, 3 life lost', g.bf.some(o => o.def.name === 'Hill Giant') && g.you.graveyard.some(o => o.def.name === 'Lightning Bolt') && g.you.life === l0 - 3, [H.bf('me'), l0 - g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -959,7 +959,7 @@ function fam274(s) {
   if (/^(?:where x is )?the amount of \{e\} paid this way$/.test(s)) return { what: 't274', k: 'energyPaid' };   // T326 (Pia Nalaar: read/branch.js FLOW 39)
   if (R("differently named dungeons? you'?ve completed").test(s)) return { what: 't274', k: 'dungeonsNamed' };   // (dungeons.js complete: g.dungeonsCompleted)
   if (R('creatures? chosen before it').test(s)) return { what: 't274', k: 'chosenBefore' };
-  if (R('(?:plains|islands|swamps|mountains|forests|lands?|creatures?|artifacts?|enchantments?|permanents?) returned this way').test(s)) return { what: 't274', k: 'returnedWay' };   // (read/bounce.js anyOwn)
+  if (R('(?:plains|islands|swamps|mountains|forests|lands?|creatures?|artifacts?|enchantments?|permanents?|cards?) returned this way').test(s)) return { what: 't274', k: 'returnedWay' };   // (T326 cards: Revival Experiment, effects.js gyReturn 'per_type')   // (read/bounce.js anyOwn)
   if (/^the number of colou?rs among those creatures$/.test(s)) return { what: 't274', k: 'colorsThose' };
   // T295: '2 life for each black creature target opponent controls' (Starlight, Honorable Scout, Renewing Dawn, Divine
   // Congregation): that player is a target of its own, chosen as the effect goes on the stack (effects.js handCountKey), whose

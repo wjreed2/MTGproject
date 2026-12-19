@@ -94,6 +94,9 @@ function read(e, a, def, cl) {
     if (e.rd && e.rd.key === key) return e.rd;
   }
   const own = lc(e.text).replace(/\.$/, '');
+  // T326 (Revival Experiment): "For each permanent type, return up to one card of that type from your graveyard to the battlefield"
+  // (effects.js gyReturn 'per_type')
+  if (/^for each permanent type, return up to one card of that type from your graveyard to the battlefield$/.test(own)) { const r = { key, form: 'per_type', to: 'battlefield', from: 'you', gy: true }; e.rd = r; return r; }
   // T326 (Harness Infinity, Morality Shift): "Exchange your hand and graveyard." / "Exchange your graveyard and library. Then shuffle
   // your library.": every card of each zone goes to the other at once, nothing discarded or milled (effects.js gyReturn
   // 'exchange_zones'); the data's discard / mill of the same words is this one's
