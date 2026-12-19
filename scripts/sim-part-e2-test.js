@@ -5499,6 +5499,23 @@ row('Arcade Gannon: no counters: Sol Ring stays; one counter: Sol Ring cast from
   check('my next turn: offered again', again === true || again === 'cast', again);
   check('no gaps', !H.skips().length, H.skips());
 });
+console.log("Unexplained Absence: for each player, exile up to one target nonland permanent that player controls; each exiled permanent's controller cloaks the top card of their library");
+row("Unexplained Absence: op's Hill Giant and op2's Craw Wurm exiled; op and op2 each get a face-down 2/2 ward {2}; I keep mine", () => {
+  const H = mk({ me: ['Unexplained Absence', 'Gray Ogre'], op: ['Hill Giant'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const ua = H.find('me:Unexplained Absence') || H.put('me:Unexplained Absence', 'hand'); if (ua.zone !== 'hand') g.move(ua, 'hand');
+  const mine = H.put('me:Gray Ogre'), hg = H.put('op:Hill Giant'), cw = H.put('op2:Craw Wurm');
+  H.t.active = g; g.phase = 'main1';
+  g.you.pool.length = 0; g.you.pool.push('W', 'W', 'W', 'C', 'C', 'C', 'C');
+  const info = g.castable(ua);
+  if (info) g.cast(ua, info); H.settle();
+  const fd = h => h.you.battlefield.filter(x => x.faceDown);
+  check('Hill Giant and Craw Wurm exiled; my Ogre stays', hg.zone === 'exile' && cw.zone === 'exile' && mine.zone === 'battlefield', [!!info, hg.zone, cw.zone, mine.zone, H.log(/Absence|exile|cloak/i, 8)]);
+  check('op and op2 each cloaked one card; I did not', fd(o).length === 1 && fd(o2).length === 1 && fd(g).length === 0, [fd(o).length, fd(o2).length, fd(g).length]);
+  const c = fd(o)[0];
+  check('the cloaked card is a 2/2 with ward', !!c && o.chars(c).power === 2 && o.chars(c).toughness === 2 && o.hasKw(c, 'ward'), c && [o.chars(c).power, o.chars(c).toughness, o.hasKw(c, 'ward')]);
+  check('no gaps', !H.skips().length, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

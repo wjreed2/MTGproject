@@ -671,7 +671,10 @@ function classify(e, rd, w, at, def, a) {
       // T326 (King Solomon's Frogs): "for each opponent, exile up to one target permanent that player controls …": one target
       // among each opponent's permanents, each its own choice (115.1; effects.js removeTargets)
       // (Bronzebeak Foragers: the data's target is each_opponent with only the kind as its text: the words say it)
-      eachOpp: (/^for each opponent, up to one target [a-z ,-]+? that player controls$/.test(lc(f.text)) || (e.target && e.target.who === 'each_opponent' && /\bfor each opponent, (?:you may )?exile up to one target [a-z ,-]+? that player controls\b/.test(w))) && /\bfor each opponent, (?:you may )?exile up to one target\b/.test(w) && e.target && e.target.n_targets === 1 || undefined });
+      eachOpp: (/^for each opponent, up to one target [a-z ,-]+? that player controls$/.test(lc(f.text)) || (e.target && e.target.who === 'each_opponent' && /\bfor each opponent, (?:you may )?exile up to one target [a-z ,-]+? that player controls\b/.test(w))) && /\bfor each opponent, (?:you may )?exile up to one target\b/.test(w) && e.target && e.target.n_targets === 1
+        // e2 (Unexplained Absence): "for each player, exile up to one target … that player controls": the same, yours being "up to
+        // one" too (the AI takes none of its own)
+        || (e.target && e.target.who === 'each_player' && e.target.up_to && e.target.n_targets === 1 && /^for each player, exile up to one target [a-z ,-]+? that player controls$/.test(w)) || undefined });
   rd.unread = w || '(no words)';
   return set('unread');
 }

@@ -513,6 +513,14 @@ function readWords(s, e, a, kind, def) {
   if ((m = /^for each creature your opponents control, create an? ([a-z]+) role token attached to that creature$/.exec(s)) && e.n && e.n.of && e.n.of.controller === 'opp' && sub0 && sub0.op === 'create_token' && sub.slice(1).every(x => x && x.op === 'attach') && sub.length <= 2) {
     for (const x of sub.slice(1)) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
     return { form: 'roles_each', kind: m[1] }; }
+  // e2 (Unexplained Absence): "For each player, exile up to one target nonland permanent that player controls. For each permanent
+  // exiled this way, its controller cloaks the top card of their library.": the controller of each permanent the exile before it
+  // removed (ctx.removedCtls) cloaks (or manifests) their top card (effects.js runList 'removed_ctl_manifest')
+  { const cm = /^for each (?:permanent|creature) exiled this way, its controller (cloaks|manifests) the top card of their library$/.exec(s);
+    const L = (a && a.effects) || [], i = L.indexOf(e);
+    if (cm && i > 0 && L[i - 1] && L[i - 1].op === 'exile' && sub.length === 1 && sub0.op === 'play_from_zone') {
+      try { Object.defineProperty(sub0, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); Object.defineProperty(sub0, 'rd', { value: { key: 'by:repeat_for_each:removed_ctl_manifest', form: 'by', by: 'repeat_for_each:removed_ctl_manifest' }, enumerable: false, configurable: true, writable: true }); } catch (_) {}   // (the 'manifest' in by: read/keyword.js manifestEffect counts it for keyword:cloak)
+      return { form: 'removed_ctl_manifest', cloak: cm[1] === 'cloaks' }; } }
   // T222: "Exile two target creatures. For each of those creatures, its controller reveals cards from the top of their library until they
   // reveal a creature card, puts that card onto the battlefield, then shuffles the rest into their library." (Divergent Transformations;
   // Chaos Mutation: "for each creature exiled this way …, then puts the rest on the bottom of their library in a random order"): for the

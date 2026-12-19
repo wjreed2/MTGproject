@@ -18628,6 +18628,14 @@ function runList0(g, list, ctx) {
     // T222 (read/repeat_for_each.js 'removed_ctl_reveal', Divergent Transformations / Chaos Mutation): for the controller of each
     // creature the exile removed, in that order: reveal from the top of their library until a creature card, that card onto their
     // battlefield, the rest shuffled in or on the bottom in a random order
+    // e2 (Unexplained Absence; read/repeat_for_each.js 'removed_ctl_manifest'): the controller of each permanent the exile removed, in
+    // that order, cloaks (or manifests) the top card of their own library
+    if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'removed_ctl_manifest') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const cloak = !!rfeOf(e, ctx).cloak; let n = 0;
+      for (const h of (ctx.removedCtls || []).slice()) if (h && !h.eliminated && h.you.library.length && h.manifest(null, cloak)) n++;
+      ctx.prevDid = n > 0; continue;
+    }
     if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'removed_ctl_reveal') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const rdr = rfeOf(e, ctx), sub = e.sub || [];
