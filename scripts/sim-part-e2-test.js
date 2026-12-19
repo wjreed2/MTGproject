@@ -5702,6 +5702,22 @@ row("Calamity, Galloping Inferno: saddled by Hill Giant, attacks: two tapped and
   check('both tokens gone after the end step', !g.bf.some(x => x.def.name === 'Hill Giant' && x.isToken), g.bf.map(x => x.def.name + (x.isToken ? '*' : '')));
   check('no gaps', !H.skips().length, H.skips());
 });
+console.log("Assimilate the Wounded: for each opponent, assimilate up to one target creature card from that player's graveyard that was put there from the battlefield this turn");
+row("Assimilate the Wounded: op's Craw Wurm and op2's Gray Ogre died this turn: both assimilated; op2's older Hill Giant stays", () => {
+  const H = mk({ me: ['Assimilate the Wounded'], op: ['Craw Wurm'], op2: ['Gray Ogre', 'Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const aw = H.find('me:Assimilate the Wounded') || H.put('me:Assimilate the Wounded', 'hand'); if (aw.zone !== 'hand') g.move(aw, 'hand');
+  const hg = H.put('op2:Hill Giant', 'graveyard');
+  const cw = H.put('op:Craw Wurm'), go = H.put('op2:Gray Ogre');
+  H.t.active = g; g.phase = 'main1';
+  o.move(cw, 'graveyard'); o2.move(go, 'graveyard'); H.settle();
+  g.you.pool.length = 0; g.you.pool.push('B', 'B', 'B', 'C', 'C', 'C', 'C');
+  const info = g.castable(aw); if (info) g.cast(aw, info); H.settle();
+  const mine = n => g.bf.find(x => x.def.name === n);
+  check('Craw Wurm and Gray Ogre on my battlefield, assimilated', ['Craw Wurm', 'Gray Ogre'].every(n => { const x = mine(n); return x && F_sub(g, x, 'borg') && (x.counters || {})['+1/+1'] === 1; }), [!!info, g.bf.map(x => x.def.name), H.log(/Assimilate|assimilat/i, 6)]);
+  check("op2's Hill Giant (an earlier turn) stays in its graveyard", hg.zone === 'graveyard', hg.zone);
+  check('no gaps', !H.skips().length, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

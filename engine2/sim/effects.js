@@ -14313,6 +14313,15 @@ function gyReturn(g, e, ctx) {
     return true;
   }
   // T326 (Skyship Weatherlight; read/reanimate.js 'exiled_random'): a card at random among those exiled with this source, to its owner's hand
+  if (rd.form === 'assim_per_opp') {   // e2 (read/reanimate.js, Assimilate the Wounded): up to one card of each opponent's graveyard
+    if (ctx.announcing) return false;
+    const tk = g.table ? g.table.turnId() : g.turnKey, out = [];
+    for (const p of g.livingOpps()) { const h = p.game; if (!h) continue;
+      const cs = h.you.graveyard.filter(o => o.def.types.has(rd.kind) && (!rd.thisTurn || o.gyFromBf === tk));
+      const o = cs.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0]; if (!o) continue;
+      const q = putBack(g, o, h, rd, ctx); if (q) out.push(q); }
+    ctx.last = out; return out.length > 0;
+  }
   if (rd.form === 'assim_exiled') {   // e2 (read/reanimate.js): the best creature card exiled with this source, onto your battlefield assimilated
     if (ctx.announcing) return false;
     const cs = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && (!rd.kind || o.def.types.has(rd.kind))));

@@ -110,6 +110,11 @@ function read(e, a, def, cl) {
   // cards the return before it took, one that fits, onto the battlefield in place of the hand (effects.js gyReturn 'those_one_bf')
   { const tm = /^you may put one of those cards with mana value (\d+) or less onto the battlefield instead of putting it into your hand$/.exec(own);
     if (tm && /\breturn up to (?:one|two|three) target [a-z ]*cards? from your graveyard to your hand\. if [^,]+, you may put one of those cards with mana value \d+ or less onto the battlefield instead of putting it into your hand\b/.test(lc((a && a.text) || (def && def.text)).replace(/\s+/g, ' '))) { const r = { key, form: 'those_one_bf', mvLe: +tm[1], may: true }; e.rd = r; return r; } }
+  // e2 (Assimilate the Wounded): "For each opponent, assimilate up to one target creature card from that player's graveyard that was
+  // put there from the battlefield this turn.": up to one such card of each opponent's, onto your battlefield assimilated (effects.js
+  // gyReturn 'assim_per_opp'; the data files it with target who each_opponent and the reminder as its own words)
+  { const am = /^for each opponent, assimilate up to one target ([a-z]+) card from that player'?s graveyard( that was put there from the battlefield this turn)?\.?$/.exec(lc(a && a.text).replace(/\s*\([^)]*\)/g, '').trim());
+    if (am && e.target && e.target.who === 'each_opponent' && (!own || /^assimilate\b/.test(own))) { const r = { key, form: 'assim_per_opp', kind: am[1], thisTurn: !!am[2], to: 'battlefield', control: 'you', assimilate: true, gy: true }; e.rd = r; return r; } }
   // e2 (Borg Cube, Assimilation Assessor): "assimilate a creature card exiled with it": one card this permanent's own exiles marked
   // (read/exile.js marks), its controller's choice, onto the battlefield under their control assimilated (effects.js gyReturn 'assim_exiled')
   { const am = /^assimilate an? ([a-z]+ )?card exiled with (?:it|this [a-z]+)$/.exec(own); if (am) { const r = { key, form: 'assim_exiled', kind: am[1] ? am[1].trim() : null, to: 'battlefield', control: 'you', assimilate: true, gy: false }; e.rd = r; return r; } }
