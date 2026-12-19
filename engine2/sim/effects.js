@@ -8331,6 +8331,16 @@ const OPS = {
       const host = (g.pilot.chooseCreatures(g, cands, 1, 'attach', ctx) || []).find(o => cands.includes(o)) || cands[0];
       return put(w, host);
     }
+    if (rd.form === 'lki_equips') {   // e2 (Cass, Hand of Vengeance, read/attach.js): the dead creature's Equipment you control, onto the return's target
+      if (ctx.announcing) return false;
+      const dead = ctx.evt && ctx.evt.obj, v = dead && dead.lki;
+      let host = ctx.tgtHost && ctx.tgtHost.zone === 'battlefield' ? ctx.tgtHost : null; if (!host && ctx.picked) for (const xs of ctx.picked.values()) { const h = [].concat(xs || []).find(x => x && x.def && !x.kind && x.zone === 'battlefield' && (x.home || g).isCreature(x)); if (h) { host = h; break; } }
+      if (!host && ctx.aimed) host = ctx.aimed.find(x => x && x.def && x.zone === 'battlefield') || null;
+      const eqs = ((v && v.equips) || []).filter(x => x && x.zone === 'battlefield' && (x.home || g) === g && x.def.isEquipment);
+      if (!host || !eqs.length) return false;
+      let did = false; for (const x of eqs) if (x.attachedTo !== host && put(x, host)) did = true;
+      return did;
+    }
     if (rd.form === 'found_aura') {   // T326 (Auratouched Mage, read/attach.js): the Aura card the search found, from the library onto the source
       if (ctx.announcing) return false;
       const t = ctx.src, o = [].concat(ctx.last || []).find(x => x && x.def && x.def.isAura && x.zone === 'library' && g.you.library.includes(x));
@@ -15145,6 +15155,18 @@ function gyReturn(g, e, ctx) {
     if (rd.who === 'each_opponent') ctx.tempted = [...did].filter(h => h !== g).length;
     return ctx.last.length > 0;
   }
+  // e2 (Cass, Hand of Vengeance): "return any number of Aura cards that were attached to it from your graveyard to the battlefield
+  // attached to target creature": the creature is targeted as the trigger goes on the stack (as 'self' above); the cards are the
+  // Auras on the dead creature as it last existed (read/trigger_leave.js snapshot auras) now in your graveyard
+  const wereOn = rd.form === 'pick' && /^aura cards that were attached to it$/.test(String(rd.what || '')) ? (() => { const d = ctx.evt && ctx.evt.obj, v = d && d.lki; return v && v.auras ? v.auras : []; })() : null;
+  if (rd.form === 'pick' && rd.attachedTo === 'target creature') {
+    const me = ctx.src, cands = () => (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(x => x.zone === 'battlefield' && !x.phasedOut && x !== (ctx.evt && ctx.evt.obj) && (x.home || g).isCreature(x) && legalTarget(g, x, ctx));
+    const pickF = () => { const cs = cands(), mine = cs.filter(x => (x.home || g) === g); const c = mine.length ? mine : cs; return c.length ? ((g.pilot.chooseCreatures(g, c, 1, 'attach', ctx) || []).filter(x => c.includes(x)).slice(0, 1)) : []; };
+    if (ctx.announcing) { chosen(g, e, ctx, pickF); return false; }
+    const host = (chosen(g, e, ctx, pickF) || [])[0];
+    if (!host || !cands().includes(host)) { g.note(`    ${me ? me.def.name : 'it'}: its target is gone (608.2b)`); return false; }
+    ctx.tgtHost = host;
+  }
   // whose graveyards
   const seats = rd.form === 'aura' || rd.from === 'any' ? [g].concat(g.table ? g.livingOpps().map(p => p.game) : [])
     : rd.from === 'opp' ? (g.table ? g.livingOpps().map(p => p.game) : [])
@@ -15158,6 +15180,7 @@ function gyReturn(g, e, ctx) {
   else if (rd.thisWay && rd.yours && ctx.carried && Array.isArray(ctx.wentToGy)) pool = ctx.wentToGy.filter(o => o.zone === 'graveyard' && g.you.graveyard.includes(o));   // e2 (Paranormal Analyst: manifest dread's card)
   else if (rd.form === 'this_way') pool = (ctx.wentToGy || (ctx.sacrificedAll && [].concat(ctx.sacrificedAll)) || []).filter(o => o.zone === 'graveyard' && (!rd.yours || g.you.graveyard.includes(o)));
   else pool = [].concat(...seats.map(h => h.you.graveyard));
+  if (wereOn) pool = pool.filter(o => wereOn.includes(o));   // (e2 Cass: only the Auras that were on it)
   // T326 (Helm of Obedience): "put one of them onto the battlefield under your control" after an opponent's mill: the milled
   // cards are in their graveyard (the reading's own 'you' names no graveyard: none of the milled cards is in yours)
   if (rd.milled && rd.from === 'you' && ctx.milled && ctx.milled.length && !ctx.milled.some(o => g.you.graveyard.includes(o))) pool = ctx.milled.filter(o => o && o.zone === 'graveyard');

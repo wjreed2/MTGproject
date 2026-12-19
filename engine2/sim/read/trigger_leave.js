@@ -327,7 +327,7 @@ function snapshot(g, o, F) {
     hurtKey: o.hurtKey, hurtBy: o.hurtBy ? o.hurtBy.slice() : null,
     ...(() => { const on = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(x => x.attachedTo === o).map(x => [h, x]));
       return { equipped: on.some(([, x]) => x.def.isEquipment), enchanted: on.some(([, x]) => x.def.isAura), ownAura: on.some(([h, x]) => x.def.isAura && h === (o.home || g)),
-        auraCtl: on.filter(([, x]) => x.def.isAura).map(([h]) => h) }; })(),   // T6: each Aura's controller (Hateful Eidolon)
+        auraCtl: on.filter(([, x]) => x.def.isAura).map(([h]) => h), equips: on.filter(([, x]) => x.def.isEquipment).map(([, x]) => x), auras: on.filter(([, x]) => x.def.isAura).map(([, x]) => x) }; })(),   // T6: each Aura's controller (Hateful Eidolon); e2: the Equipment on it (Cass, Hand of Vengeance)
   };
 }
 /** What the object was: its battlefield last known information, or (a card that never was there) the card itself. */

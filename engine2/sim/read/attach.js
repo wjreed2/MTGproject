@@ -188,6 +188,10 @@ function readWords(s, def, a) {
     const hostToken = it && !self && m[1] === 'that token' && !!a && (a.effects || []).some(x => x && x.op === 'create_token') && (a.effects || []).some(x => x && x.op === 'reanimate');
     return Object.assign({ form: 'host', wearer: it && !self ? 'made' : 'self', host: m[1] === 'that creature' ? 'that' : 'it', may }, asAura ? { asAura: true } : {}, hostToken ? { hostToken: true } : {});
   }
+  // e2 (Cass, Hand of Vengeance): "… return any number of Aura cards that were attached to it from your graveyard to the battlefield
+  // attached to target creature, then attach any number of Equipment that were attached to it to that creature": the Equipment on the
+  // creature as it died (read/trigger_leave.js snapshot equips) that you control, onto the return's target (effects.js lki_equips)
+  if (/^(?:then )?attach any number of equipment that were attached to it to that creature$/.test(s) && a && /\battached to target creature, then attach any number of equipment that were attached to it to that creature\b/.test(lc(a.text))) return { form: 'lki_equips' };
   // T326 (Liberated Livestock): "create a … Cat …, a … Bird … and a … Ox token. For each of those tokens, you may put an Aura card
   // from your hand and/or graveyard onto the battlefield attached to it": each token this ability made (ctx.madeAll), one Aura each
   if (/^for each of those tokens, you may put an aura card from your hand and\/or graveyard onto the battlefield attached to it$/.test(s) && a && (a.effects || []).some(x => x && x.op === 'create_token')) return { form: 'aura_each_made' };

@@ -6576,6 +6576,18 @@ row('The Hunger Tide Rises IV: three Insects sacrificed: Grizzly Bears (mana val
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Cass, Hand of Vengeance: a creature you control dies enchanted or equipped: its Aura cards return attached to target creature, its Equipment attach to that creature");
+row('Cass: Gray Ogre dies with Holy Strength and Bonesplitter: both onto Hill Giant; another Holy Strength in the graveyard stays', () => {
+  const H = mk({ me: ['Cass, Hand of Vengeance', 'Gray Ogre', 'Hill Giant', 'Bonesplitter', 'Holy Strength', 'Holy Strength'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Cass, Hand of Vengeance'); const go = H.put('me:Gray Ogre'), hg = H.put('me:Hill Giant');
+  const bs = H.put('me:Bonesplitter'); bs.attachedTo = go; const hs = H.put('me:Holy Strength'); hs.attachedTo = go; const other = H.put('me:Holy Strength', 'graveyard'); g.dirty();
+  H.aim(g, 'me:Hill Giant');
+  g.destroy(go); H.settle();
+  check('Holy Strength back, attached to Hill Giant; the other stays in the graveyard', hs.zone === 'battlefield' && hs.attachedTo === hg && other.zone === 'graveyard', [hs.zone, hs.attachedTo && hs.attachedTo.def.name, other.zone]);
+  check('Bonesplitter attached to Hill Giant: 6/5', bs.attachedTo === hg && g.chars(hg).power === 6 && g.chars(hg).toughness === 5, [bs.attachedTo && bs.attachedTo.def.name, g.chars(hg)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
