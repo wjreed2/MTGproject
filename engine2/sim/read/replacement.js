@@ -131,7 +131,7 @@ function classify(rec) {
       const ex = rd.except || {};
       return { kind: 'clone', filter: Object.assign({}, rd.filter || (e.target && e.target.object) || { types: ['creature'] }), non: rd.non || null, whose: rd.whose, tapped: !!rd.tapped, untilEot: !!rd.untilEot,
         vehicleCrew: ex.vehicleCrew || null, notLegendary: !!ex.notLegendary, haste: (ex.kw || []).includes('haste'), kw: ex.kw || null, addSubs: ex.addSubs || null, addTypes: ex.addTypes || null, counters: ex.counters || null, abilities: ex.abilities || null, pt: ex.pt || null, keepOwn: !!ex.keepOwn, thisTurn: !!rd.thisTurn,
-        name: ex.name || null, legendary: !!ex.legendary, setTypes: ex.types || null, xCounters: ex.xCounters || null, powerMin: rd.powerMin != null ? rd.powerMin : null, mvSpent: !!rd.mvSpent, gy: rd.gy || null, kwIfNot: ex.kwIfNot || null, snow: !!ex.snow, changelingIfCreature: !!ex.changelingIfCreature };   // T2; T178 gy (a card in a graveyard)
+        name: ex.name || null, legendary: !!ex.legendary, setTypes: ex.types || null, xCounters: ex.xCounters || null, powerMin: rd.powerMin != null ? rd.powerMin : null, mvSpent: !!rd.mvSpent, gy: rd.gy || null, exCtr: rd.exCtr || null, kwIfNot: ex.kwIfNot || null, snow: !!ex.snow, changelingIfCreature: !!ex.changelingIfCreature };   // T2; T178 gy (a card in a graveyard)
     }
   }
   if (/^if you would gain life, you gain that much life plus (\d+|one|two) instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#gainLife
@@ -452,7 +452,7 @@ function one(rec, def) {
   // T316: with "~ has protection from the chosen player" on the same line (True-Name Nemesis): read/grant_keyword.js protChosenPlayer plays it
   // T344: "As this creature enters, secretly choose an opponent." (Guardian Archon): the same choice, kept hidden (choose.js secret)
   // (T326 day C: "choose another creature you control", Dauntless Bodyguard: choose.js own_creature)
-  if (/^as ~ enters, (?:secretly )?choose (?:(?:a|an) (?:[a-z ]+|number between \d+ and \d+)|another creature you control|\d+, \d+,? or \d+ at random)(?:\.\s*~ has protection from the chosen player)?$/.test(t) && def && effs.every(x => x && (x.op === 'choose' || (x.op === 'branch' && !(x.sub || []).length && !x.then && !x.else) || (x.op === 'grant_keyword' && /protection from the chosen player/.test(t) && x.rd && x.rd.protChosenPlayer)))) {
+  if (/^as ~ enters, (?:secretly )?choose (?:(?:a|an) (?:[a-z ]+|number between \d+ and \d+)|odd or even|another creature you control|\d+, \d+,? or \d+ at random)(?:\.\s*~ has protection from the chosen player)?$/.test(t) && def && effs.every(x => x && (x.op === 'choose' || (x.op === 'branch' && !(x.sub || []).length && !x.then && !x.else) || (x.op === 'grant_keyword' && /protection from the chosen player/.test(t) && x.rd && x.rd.protChosenPlayer)))) {
     let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
     if (RCH && (def.rdChoose || []).length && !RCH.cardParts(def).some(p => /^words:/.test(p))) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
   }

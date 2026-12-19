@@ -57,6 +57,8 @@ function enterOf(text, def) {
   // T178: "any land card in a graveyard" (Echoing Deeps): a CARD in a graveyard is copied (707.2: its copiable values); rd.gy
   // 'any' | 'you' names which graveyards Game#_entered offers
   { const g = / card in (a|your) graveyard$/.exec(wh); if (g) { rd.gy = g[1] === 'your' ? 'you' : 'any'; wh = wh.slice(0, g.index); } }
+  // T326 (The Master, Formed Anew): "a creature card in exile with a takeover counter on it": a CARD in any exile with that counter (rd.exCtr)
+  { const x = / card in exile with an? ([a-z]+) counter on it$/.exec(wh); if (x && !rd.gy) { rd.exCtr = x[1]; wh = wh.slice(0, x.index); } }
   // T326 (Jwari Shapeshifter): "any Ally creature on the battlefield": a creature of that subtype
   { const sm = /^(?:a|an|any|another) ([a-z]+) creature ?(on the battlefield|you control|an opponent controls)?$/.exec(wh);
     if (sm && !rd.gy && !TYPES.has(sm[1]) && !/^non/.test(sm[1]) && require('./filter').isSub(sm[1])) {
@@ -66,7 +68,7 @@ function enterOf(text, def) {
       return rd;
     } }
   const w = /^(?:a|an|any|another) ((?:non[a-z]+ )*)((?:[a-z]+(?:, | or |, or ))*[a-z]+) ?(on the battlefield|you control|an opponent controls)?$/.exec(wh);
-  if (rd.gy && w && w[3]) return Object.assign(rd, { unread: 'enter as a copy of: ' + what.slice(0, 80) });
+  if ((rd.gy || rd.exCtr) && w && w[3]) return Object.assign(rd, { unread: 'enter as a copy of: ' + what.slice(0, 80) });
   if (!w || !w[2].split(/, or |, | or /).every(x => TYPES.has(x))) return Object.assign(rd, { unread: 'enter as a copy of: ' + what.slice(0, 80) });
   const ts = w[2].split(/, or |, | or /), CARD = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker'];
   rd.filter = ts.includes('permanent') ? { types: ['permanent'] } : Object.assign({ types: ts.filter(x => CARD.includes(x)) }, ts.some(x => !CARD.includes(x)) ? { sub: ts.filter(x => !CARD.includes(x)).map(x => x.charAt(0).toUpperCase() + x.slice(1)) } : {});

@@ -98,6 +98,7 @@ function readSpellWords(s0) {
     else if ((m = /\s+that has an adventure$/.exec(s))) out.adj.hasAdventure = true;   // T148: a card with an Adventure (715.1; Edgewall Innkeeper)
     else if ((m = /\s+of the chosen colou?r$/.exec(s))) out.adj.chosenColour = true;
     else if ((m = /\s+of the chosen type$/.exec(s))) out.adj.chosenType = true;
+    else if ((m = /\s+with mana value of the chosen quality$/.exec(s))) out.adj.chosenParity = true;   // T326 (Gollum, Riddle Master): odd or even, chosen as it entered (src.chosenParity)
     else if ((m = /\s+with the chosen name$/.exec(s))) out.adj.chosenName = true;   // e2 (Curse of Silence): the name its source chose (src.chosenName)
     // T180 (Talion, the Kindly Lord): "a spell with mana value, power, or toughness equal to the chosen number" (the source's
     // number chosen as it entered, Game#_entered obj.chosenNumber; power and toughness only a creature spell has, 208.1)
@@ -448,6 +449,7 @@ function adjFits(a, o, src, G) {
   if (a.chosenColour && !(src && src.chosenColor && cols.includes(String(src.chosenColor)[0] === 'b' && /blue/i.test(src.chosenColor) ? 'U' : (COLOURS[lc(src.chosenColor)] || src.chosenColor)))) return false;
   if (a.chosenType && !(src && src.chosenType && subs.includes(lc(src.chosenType)))) return false;
   if (a.chosenName && !(src && src.chosenName && d.name === src.chosenName)) return false;   // e2 (Curse of Silence)
+  if (a.chosenParity && !(src && src.chosenParity && ((mv % 2 === 1) === (src.chosenParity === 'odd')))) return false;   // T326 (Gollum: zero is even)
   if (a.chosenColours && !(src && src.chosenColors && src.chosenColors.some(c => cols.includes(c)))) return false;   // T326 day B (Tablet of the Guilds)
   if (a.anyStatN != null) { const n = a.anyStatN, cr = d.isCreature || (d.types && d.types.has('creature')); if (!(mv === n || (cr && ((d.basePower != null ? d.basePower : d.power) === n || (d.baseToughness != null ? d.baseToughness : d.toughness) === n)))) return false; }   // T326 batch 11: printed power / toughness of a creature spell (208.3)
   if (a.chosenNumStat) { const n = src ? src.chosenNumber : null; if (n == null) return false; const cr = d.isCreature || (d.types && d.types.has('creature')); if (!(mv === n || (cr && ((d.basePower != null ? d.basePower : d.power) === n || (d.baseToughness != null ? d.baseToughness : d.toughness) === n)))) return false; }   // T180

@@ -2095,7 +2095,10 @@ function makePilot(options) {
         const fed = o => (info.op === 'exile' ? g.bf.reduce((n, s) => n + s.def.triggers.filter(r => r.a.trigger.event === 'exiled' && (!r.a.trigger.subject || F.matches(g, r.a.trigger.subject, o, s, o))).length, 0) : 0);
         // (T326: returned tapped and attacking (The Neutrinos): a creature not attacking yet adds its power to the attack)
         const joins = o => (info.attackBack && g.isCreature(o) && !o.attacking && !o.tapped && o !== info.src ? Math.max(0, g.chars(o).power) : 0);
-        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : etbValue(g, o) + fed(o) + joins(o) - (o === info.src ? 0.25 : 0));
+        // (T326 The Master, Formed Anew: exiled with the counter its own "enter as a copy of a creature card in exile with a <kind> counter"
+        // names: it comes back as that creature (Game#_entered k.exCtr), so a good creature of ours is worth it)
+        const cloneBack = info.op === 'exile' && info.src && !info.src.isToken && (info.src.def.replacements || []).some(r => { const k = RULES.classifyReplacement(r); return !!(k && k.kind === 'clone' && k.exCtr); });
+        const worth = o => (info.op === 'bounce' ? rebuyWorth(g, o, info.src) : o.isToken ? -100 : etbValue(g, o) + fed(o) + joins(o) + (cloneBack && g.isCreature(o) ? 1 + (o.def.mv || 0) : 0) - (o === info.src ? 0.25 : 0));
         const good = fresh.filter(o => worth(o) > 0).sort((a, b) => worth(b) - worth(a));
         picks = good.slice(0, max);
         if (!picks.length && !info.optional && cands.length) {

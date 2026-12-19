@@ -1709,7 +1709,8 @@ class Game {
       const k = R.classifyReplacement(rec);
       if (!k || k.kind !== 'clone') continue;
       if (k.raid && !this.attackedThisTurn) continue;   // T326 (Protean Raider): raid
-      const pool = k.gy ? (k.gy === 'you' || !this.table ? this.you.graveyard : [].concat(...[this].concat(this.table.games.filter(h => h !== this && !h.eliminated)).map(h => h.you.graveyard)))   // T178: "any land card in a graveyard" (Echoing Deeps)
+      const pool = k.exCtr ? (this.table ? this.table.games.filter(h => !h.eliminated) : [this]).flatMap(h => h.you.exile.filter(o => !o.faceDown && ((o.counters || {})[k.exCtr] || 0) > 0))   // T326 (The Master, Formed Anew)
+        : k.gy ? (k.gy === 'you' || !this.table ? this.you.graveyard : [].concat(...[this].concat(this.table.games.filter(h => h !== this && !h.eliminated)).map(h => h.you.graveyard)))   // T178: "any land card in a graveyard" (Echoing Deeps)
         : k.whose === 'opp' ? this.foreignBf() : k.whose === 'any' ? this.bf.concat(this.foreignBf()) : this.bf;
       const landsToo = (k.filter.types || []).includes('land');   // Copy Land: a land is what it copies (P25b)
       const fit = o => o !== obj && nonOk(o) && (landsToo || !o.def.isLand) && !o.oppOwned && F.matches(o.home || this, Object.assign({}, k.filter, { controller: null, other: false }), o, obj) && (k.notLegendary || k.vehicleCrew || !o.def.isLegendary);

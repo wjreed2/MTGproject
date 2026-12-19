@@ -22751,5 +22751,40 @@ row("Super-Adaptoid: with Serra Angel the only other creature: flying and vigila
   check('the attack trigger resolved', H.log(/Serra Angel has nothing Super-Adaptoid lacks/).length === 1, H.log(/Super-Adaptoid/, 8));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Gollum, Riddle Master: "As Gollum enters, choose odd or even. Whenever an opponent casts a spell with mana value of the chosen
+// quality, choose one that hasn't been chosen — …" (read/replacement.js by choose; read/trigger_cast_spell.js adj chosenParity))
+console.log("Gollum, Riddle Master: odd chosen; an opponent's odd spells each give a mode not chosen before; an even spell gives nothing");
+row("Gollum (odd): op casts Llanowar Elves and Gray Ogre: two different modes; Grizzly Bears (even): no trigger", () => {
+  const H = mk({ me: ['Gollum, Riddle Master'], op: ['Llanowar Elves', 'Gray Ogre', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const gol = H.put('me:Gollum, Riddle Master'); H.settle();
+  check('a quality chosen as it entered', gol.chosenParity === 'odd' || gol.chosenParity === 'even', [gol.chosenParity]);
+  gol.chosenParity = 'odd';
+  const st = () => [(gol.counters || {})['+1/+1'] || 0, g.you.life, g.you.hand.length];
+  const s0 = st();
+  H.put('op:Grizzly Bears', 'hand'); H.cast('op:Grizzly Bears', { pool: ['G', 'C'], keepTurn: true }); H.settle();
+  check('even: no trigger', JSON.stringify(st()) === JSON.stringify(s0), [s0, st()]);
+  H.put('op:Llanowar Elves', 'hand'); H.cast('op:Llanowar Elves', { pool: ['G'], keepTurn: true }); H.settle();
+  const s1 = st();
+  H.put('op:Gray Ogre', 'hand'); H.cast('op:Gray Ogre', { pool: ['R', 'C', 'C'], keepTurn: true }); H.settle();
+  const s2 = st();
+  const diff = (a, b) => [a[0] !== b[0], a[1] !== b[1], a[2] !== b[2]].map(Number);
+  const d1 = diff(s0, s1), d2 = diff(s1, s2);
+  check('first odd spell: one mode happened', d1.reduce((x, y) => x + y) === 1, [s0, s1, H.log(/Gollum/, 8)]);
+  check('second odd spell: a different mode', d2.reduce((x, y) => x + y) === 1 && d2.findIndex(Boolean) !== d1.findIndex(Boolean), [s1, s2, H.log(/Gollum/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (The Master, Formed Anew: "Body Thief — When you cast this spell, you may exile a creature you control and put a takeover counter on
+// it. You may have The Master enter as a copy of a creature card in exile with a takeover counter on it." (read/copy_permanent.js exCtr;
+// Game#_entered: the cards in exile with that counter))
+console.log("The Master, Formed Anew: exiles Serra Angel with a takeover counter as it is cast, then enters as a copy of it");
+row("The Master: cast with Serra Angel out: Serra Angel exiled with a takeover counter; The Master enters as a 4/4 flying Serra Angel", () => {
+  const H = mk({ me: ['The Master, Formed Anew', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sa = H.put('me:Serra Angel'); H.put('me:The Master, Formed Anew', 'hand'); H.settle();
+  H.cast('me:The Master, Formed Anew', { pool: ['U', 'B'], keepTurn: true }); H.settle();
+  check('Serra Angel exiled with a takeover counter', sa.zone === 'exile' && (sa.counters || {}).takeover === 1, [sa.zone, sa.counters, H.log(/Master|Serra/, 8)]);
+  const m = g.bf.find(x => x.frontDef && x.frontDef.name === 'The Master, Formed Anew');
+  check('The Master is a copy of Serra Angel', !!m && m.def.name === 'Serra Angel' && H.kws('me:Serra Angel').includes('flying'), [g.bf.map(x => x.def.name), H.log(/Master|Serra/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
