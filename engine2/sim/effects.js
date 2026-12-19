@@ -13154,10 +13154,11 @@ function removal(g, e, ctx, act) {
         .filter(o => o !== it && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src, ctx.evt && ctx.evt.obj));
     const cands = cands0;
     const optional = !!(e.target && e.target.up_to) || (xr ? !!(xr.upTo || xr.may) : /\b(you may|up to)\b/i.test(e.text || ''));
-    const max = e.target && e.target.n_targets ? e.target.n_targets : (ctx.src && ctx.src.striveTargets) ? Math.min(ctx.src.striveTargets, cands.length) : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);   // P53c strive: as many targets as were paid for
+    const xTo = e.n && e.n.kind === 'x' && xr && xr.xTargets ? Math.min(Math.max(1, ctx.x || 0), cands.length) : 0;   // e2 (Waterbender's Restoration): "exile X target creatures you control": X of them
+    const max = xTo ? xTo : e.target && e.target.n_targets ? e.target.n_targets : (ctx.src && ctx.src.striveTargets) ? Math.min(ctx.src.striveTargets, cands.length) : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);   // P53c strive: as many targets as were paid for
     // (T326, The Neutrinos: "… then return it to the battlefield under your control tapped and attacking": the pick joins the attack)
     const attackBack = e.op === 'exile' && !!(ctx.next && /\breturn (?:it|that card|them) to the battlefield [^.]*\btapped and attacking\b/i.test(String(ctx.next.text || '')));
-    const picks = chosen(g, e, ctx, () => g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src, attackBack, exact: !(e.target && e.target.n_targets) && !!(ctx.src && ctx.src.striveTargets) }));   // T280: strive: exactly as many as paid for
+    const picks = chosen(g, e, ctx, () => g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src, attackBack, exact: !!xTo || (!(e.target && e.target.n_targets) && !!(ctx.src && ctx.src.striveTargets)) }));   // T280: strive: exactly as many as paid for
     // "Its controller creates a 3/3 Beast" (Beast Within): runList / side() follow the removed permanent's controller
     for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(o.home || g); act(o, g.isForeign(o) ? o.home : undefined); }
     return picks.length > 0;

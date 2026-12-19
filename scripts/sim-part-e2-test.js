@@ -6062,6 +6062,17 @@ row('Lightning, Security Sergeant: the exiled Hill Giant is playable while Light
   check('Lightning gone: the Hill Giant may no longer be played', L0.zone !== 'battlefield' && !g.exilePlayable(hg), [L0.zone, hg.zone, hg.playableUntil]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 26: Waterbender's Restoration (additional cost waterbend {X}: exile X target creatures you control, back at the next end step)
+row("Waterbender's Restoration: X 2 paid by idle artifacts, both Inspectors blinked at the end step", () => { const H = mk({ me: ["Waterbender's Restoration", 'Thraben Inspector', 'Thraben Inspector', 'Bonesplitter', 'Loxodon Warhammer', 'Gray Ogre', 'Gray Ogre'], op: ['Gray Ogre'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); const ti = [H.put('me:Thraben Inspector'), H.put('me:Thraben Inspector')]; const b = H.put('me:Bonesplitter'), w = H.put('me:Loxodon Warhammer'); H.t.active = g;
+  const cr = H.cast("me:Waterbender's Restoration", { keepTurn: true, pool: ['U', 'U'] }); H.settle();
+  check("Waterbender's Restoration: cast with X 2 (helpers tapped), both Inspectors exiled", !!cr && ti.every(o => o.zone === 'exile'), [!!cr, ti.map(o => o.zone), H.log(/Restoration|waterbend|exile/i, 8)]);
+  const nClue = () => g.bf.filter(o => o.isToken && o.def.name === 'Clue').length, c0 = nClue();
+  g.endStep.splice(0).forEach(f => (typeof f === 'function' ? f() : f && f.fn && f.fn())); H.settle();
+  const back = g.bf.filter(o => o.def.name === 'Thraben Inspector').length, clues = nClue() - c0;
+  check("Waterbender's Restoration: at the end step both return (two new Clues)", back === 2 && clues === 2, [back, clues, H.log(/return|Clue|Inspector/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

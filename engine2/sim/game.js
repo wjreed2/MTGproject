@@ -7158,6 +7158,9 @@ class Game {
         x = Math.min(x, effects.exileCreatureTargets(this, obj, !!this.isHuman).length);
         if (x < xLo) return null;
       }
+      // e2 (Waterbender's Restoration): "Exile X target creatures you control": no more X than creatures of yours to point it at
+      { const xm = (d.abilities || []).concat((d.statics || []).map(r => r.a)).flatMap(a => (a && a.effects) || []).find(e => e && e.n && e.n.kind === 'x' && e.rd && e.rd.xTargets && e.target && e.target.who === 'you' && e.target.object && (e.target.object.types || []).includes('creature'));
+        if (xm) { x = Math.min(x, this.bf.filter(o => this.isCreature(o) && !this.hasKw(o, 'shroud') && !o.phasedOut).length); if (x < xLo) return null; } }
       // "Sacrifice X Zombies, then …" (Empty the Laboratory): no more X than there are of them to sacrifice.
       { const sx = (d.abilities || []).flatMap(a => a.effects || []).find(e => e && e.op === 'sacrifice_forced' && e.n && e.n.kind === 'x' && e.target && e.target.who === 'you' && e.target.object);
         if (sx && !this.isHuman) { x = Math.min(x, F.select(this, sx.target.object, obj).length); if (x < xLo) return null; } }
