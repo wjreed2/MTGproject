@@ -598,6 +598,14 @@ function read(e, a, def) {
       if (e.condition && /^the first spell you cast(?: from (?:exile|your hand|your graveyard|anywhere other than your hand))? each turn$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
       return (e.rd = rd);
     }
+    // T326 (Elda, Conjurer of Spectacle): "The first nonlegendary creature spell you cast each turn has demonstrate": the first of
+    // that kind this turn (Game#spellFits firstKind)
+    if (kind === 'static' && (m = /^the first (nonlegendary )?(creature|artifact|enchantment|instant|sorcery|noncreature) spell you cast each turn has ([a-z]+)\.?$/.exec(la)) && m[3] === K) {
+      rd.form = 'spell_kw'; rd.spell = { type: m[2] === 'noncreature' ? null : m[2], non: m[2] === 'noncreature' ? 'creature' : null, from: null, firstKind: true };
+      if (m[1]) rd.spell.nonLegendary = true;
+      if (e.condition && /^the first (?:nonlegendary )?[a-z]+ spell you cast each turn$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+      return (e.rd = rd);
+    }
     // T133: "the next instant spell and the next sorcery spell you cast this turn each have cascade" (Smoldering Stagecoach): one
     // spell_next entry per "the next …" (Game#spellGrantsNow uses each up by the first spell that fits it)
     if (kind !== 'static' && (m = /\b(the next (?:non)?(?:creature|artifact|enchantment|instant|sorcery) spell(?: and the next (?:non)?(?:creature|artifact|enchantment|instant|sorcery) spell)+) you cast this turn each have ([a-z]+)\b/.exec(la)) && m[2] === K) {

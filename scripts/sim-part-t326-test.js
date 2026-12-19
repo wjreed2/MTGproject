@@ -23479,5 +23479,31 @@ row('Batterskull (its own living weapon) with Ekthi: one Germ, not two', () => {
   check('one Germ', germs(g).length === 1, [germs(g).length, H.log(/Germ|living/, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Elda, Conjurer of Spectacle: the first nonlegendary creature spell you cast each turn has demonstrate');
+const giants = (H, seat, n) => H.G(seat).bf.filter(o => o.def.name === n);
+for (const ai of [true, false]) row(`Hill Giant first: copied by me and an opponent; Gray Ogre after: not, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Elda, Conjurer of Spectacle', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Elda, Conjurer of Spectacle'); H.settle();
+  H.ans.may = true;
+  if (ai) g.pilot.chooseMay = () => true;
+  H.cast('me:Hill Giant', { pool: ['R', 'C', 'C', 'C'] }); H.settle();
+  const oppCopies = giants(H, 'op', 'Hill Giant').length + giants(H, 'op2', 'Hill Giant').length;
+  check('two Hill Giants of mine (one a token)', giants(H, 'me', 'Hill Giant').length === 2, [giants(H, 'me', 'Hill Giant').length, H.log(/demonstrate|copy/, 6)]);
+  check('an opponent has a Hill Giant token', oppCopies === 1, oppCopies);
+  H.cast('me:Gray Ogre', { pool: ['R', 'C', 'C'] }); H.settle();
+  check('Gray Ogre: just the one', giants(H, 'me', 'Gray Ogre').length === 1, giants(H, 'me', 'Gray Ogre').length);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a legendary creature spell first: no demonstrate; the Hill Giant after it still has it', () => {
+  const H = mk({ me: ['Elda, Conjurer of Spectacle', 'Ekthi, Contaminator Priest', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Elda, Conjurer of Spectacle'); H.settle();
+  g.pilot.chooseMay = () => true;
+  H.cast('me:Ekthi, Contaminator Priest', { pool: ['W', 'C', 'C', 'C'] }); H.settle();
+  check('one Ekthi', g.bf.filter(o => o.def.name === 'Ekthi, Contaminator Priest').length === 1);
+  H.cast('me:Hill Giant', { pool: ['R', 'C', 'C', 'C'] }); H.settle();
+  check('Hill Giant copied', giants(H, 'me', 'Hill Giant').length === 2, [giants(H, 'me', 'Hill Giant').length, H.log(/demonstrate|copy/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
