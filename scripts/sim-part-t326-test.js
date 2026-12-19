@@ -23332,5 +23332,19 @@ row('an Illusion spell costs {1} less, a Giant does not; after it becomes a Gian
   check('Mistform Dreamer no longer cheaper', gen(md) === 2, gen(md));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Radiant, Serra Archangel: tap another untapped creature you control with flying: protection from the color of your choice until end of turn');
+for (const ai of [true, false]) row(`Suntail Hawk (flying) tapped for it; Gray Ogre (no flying) can't pay; Radiant itself can't, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Radiant, Serra Archangel', 'Suntail Hawk', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), r = H.put('me:Radiant, Serra Archangel'), go = H.put('me:Gray Ogre'); H.settle();
+  const rec = r.def.activated[0];
+  check('not payable with only Gray Ogre', !g.activatable(r, rec));
+  const hk = H.put('me:Suntail Hawk'); H.settle();
+  check('payable with Suntail Hawk', !!g.activatable(r, rec));
+  H.activate('me:Radiant, Serra Archangel', 0); H.settle();
+  check('Suntail Hawk tapped, Radiant and Gray Ogre not', hk.tapped && !r.tapped && !go.tapped, [hk.tapped, r.tapped, go.tapped]);
+  check('Radiant has protection from a colour', g.hasKw(r, 'protection') || H.log(/protection from/i).length >= 1, H.log(/protection/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
