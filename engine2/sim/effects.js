@@ -3373,6 +3373,21 @@ const OPS = {
     const rd = RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'replace' || rd.form === 'hideaway' || rd.form === 'stack_instead') return false;   // read and done elsewhere
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'exile: ' + rd.unread); }
+    if (rd.form === 'self_to_opp') {   // T326 (Zuko, Conflicted; read/exile.js): exiled, then back under an opponent's control (the person chooses which)
+      if (ctx.announcing) return false;
+      const o = ctx.src, home = o && (o.home || g);
+      if (!o || o.zone !== 'battlefield' || !g.table) return false;
+      home.move(o, 'exile'); if (o.zone !== 'exile') return false;
+      const owner = g.table.games.find(h => h.you.exile.includes(o)) || g;
+      const opps = owner.livingOpps().filter(p => p.game && !p.game.eliminated);
+      if (!opps.length) return true;
+      const p = (owner.pilot.chooseNamedOpp ? owner.pilot.chooseNamedOpp(owner, opps, o.def.name + ' returns under the control of') : null) || opps[0], h = opps.includes(p) ? p.game : opps[0].game;
+      const n = h.borrow(owner, o, 'quiet'); if (!n) return true;
+      h.move(n, 'battlefield', { underOpp: true });
+      g.note(`    ${o.def.name} returns to the battlefield under ${h.name}'s control`);
+      ctx.last = [n];
+      return true;
+    }
     if (rd.form === 'own_any') {   // e2 (Lich's Mastery; read/exile.js): one of yours: a graveyard card first, then the least wanted card in hand, then the least valuable permanent (the source last)
       if (ctx.announcing) return false;
       const val = o => (o.def.mv || 0) + (o.def.isLand ? 1 : 0);

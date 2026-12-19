@@ -112,6 +112,8 @@ function readHead(head, n) {
   // effect beside the modal (read/pump.js); the count is the words before it
   let c0 = (ss[0] || '').replace(/\s*[—–]$/, '');
   { const am = /^(.+?) and [a-z0-9 ,'-]+ gets [+-]\d+\/[+-]\d+ until end of turn$/.exec(c0); if (am && count(am[1], n)) { c0 = am[1]; out.andPump = true; } }
+  // T326 (Zuko, Conflicted): "choose one that hasn't been chosen and you lose 2 life": the life loss is the data's own effect beside the modal
+  { const al = /^(.+?) and you lose (?:\d+|one|two|three|four|five) life$/.exec(c0); if (al && count(al[1], n)) { c0 = al[1]; out.andLose = true; } }
   const c = count(c0, n);
   if (!c) return { unread: head };
   Object.assign(out, c);

@@ -23842,5 +23842,36 @@ row('Chains of Mephistopheles: the first draw of a draw step is not replaced', (
   g.draw(1, { drawStep: true });
   check('drew normally', g.you.hand.length === h0 + 1 && g.you.graveyard.length === gy0, [h0, g.you.hand.length, H.log(/Chains/i, 2)]);
 });
+console.log('Zuko, Conflicted: at the beginning of your first main phase, choose a mode not chosen before and lose 2 life; the last mode gives Zuko to an opponent');
+row('Zuko, Conflicted (person): draw, then +1/+1 counter, then exile and return under an opponent’s control; each mode once', () => {
+  const H = mk({ me: ['Zuko, Conflicted', 'Hill Giant', 'Gray Ogre', 'Craw Wurm'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Zuko, Conflicted'); H.settle();
+  const z = H.find('me:Zuko, Conflicted', ['battlefield']) || g.bf.find(x => x.def.name === 'Zuko, Conflicted');
+  const l0 = g.you.life;
+  H.ans.modes = [0]; H.turn('me', {});
+  check('mode 1: 2 life lost', g.you.life === l0 - 2, [l0, g.you.life, H.log(/Zuko|life/i, 6)]);
+  const h1 = g.you.hand.length;
+  H.ans.modes = [1]; H.turn('me', {});
+  check('mode 2: a +1/+1 counter on Zuko', (z.counters || {})['+1/+1'] === 1, [z.counters, H.log(/Zuko|mode/i, 6)]);
+  H.ans.modes = [0]; H.turn('me', {});
+  check('mode 1 again is not allowed: another mode chosen', g.you.life === l0 - 6, [g.you.life, H.log(/Zuko|chosen|mode/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Zuko, Conflicted: exile and return under an opponent’s control', () => {
+  const H = mk({ me: ['Zuko, Conflicted'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Zuko, Conflicted'); H.settle();
+  H.ans.modes = [3]; H.turn('me', {});
+  const zo = H.G('op').bf.concat(H.G('op2').bf).find(x => x.def.name === 'Zuko, Conflicted');
+  check('Zuko is now on an opponent’s battlefield', !!zo && !g.bf.some(x => x.def.name === 'Zuko, Conflicted'), [H.log(/Zuko/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Zuko, Conflicted (AI): four turns, four different modes, 8 life', () => {
+  const H = mk({ me: ['Zuko, Conflicted'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Zuko, Conflicted'); H.settle();
+  const l0 = g.you.life; let n = 0;
+  for (let i = 0; i < 4 && g.bf.some(x => x.def.name === 'Zuko, Conflicted'); i++) { H.turn('me', {}); n++; }
+  check('2 life a turn while Zuko was mine', g.you.life === l0 - 2 * n, [n, l0, g.you.life, H.log(/Zuko/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
