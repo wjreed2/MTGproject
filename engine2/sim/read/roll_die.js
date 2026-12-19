@@ -122,7 +122,7 @@ function byRoll(a) { for (const e of (a && a.effects) || []) if (e && ['reveal',
 function parse(def) {
   if (!def) return def;
   const { listOf } = require('./clauses');
-  def.diceAdvantage = false; def.planarAdvantage = false; def.diceReroll = false; def.diceAdjust = false; def.dieRevealPlay = false;
+  def.diceAdvantage = false; def.planarAdvantage = false; def.diceReroll = false; def.diceAdjust = false;
   for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
     // T326 (Priority Boarding): "Whenever you roll a die, you may reveal the top card of your library. Do this only once each turn." and
