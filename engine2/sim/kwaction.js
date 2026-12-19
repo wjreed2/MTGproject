@@ -14,7 +14,7 @@ const gyMv = g => g.you.graveyard.reduce((s, c) => s + (c.def.mv || 0), 0);
 const sacCands = (g, act, src) => g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && !(act.other && o === src) && act.types.some(t => (t === 'creature' ? g.isCreature(o) : (g.chars(o).types || o.def.types).has(t))));
 function can(g, act, src) {
   if (act.act === 'sac') return sacCands(g, act, src).length > 0;   // T202
-  if (act.act === 'forage') return g.you.graveyard.length >= 3 || foods(g).length > 0;
+  if (act.act === 'forage') return g.you.graveyard.filter(c => c !== act.not).length >= 3 || foods(g).length > 0;   // (e2: act.not, a card being cast from there)
   // T326 (Lamplight Phoenix): "exile it and collect evidence N": it must still be in the graveyard, and is not evidence itself
   if (act.act === 'evidence' && act.exileIt) return !!src && g.you.graveyard.includes(src) && gyMv(g) - (src.def.mv || 0) >= act.n;
   if (act.act === 'evidence') return gyMv(g) >= act.n;
@@ -39,12 +39,12 @@ function perform(g, act, src) {
     return g.sacrifice(pick);
   }
   if (act.act === 'forage') {
-    const fs = foods(g), ex = g.you.graveyard.length >= 3;
+    const gy = g.you.graveyard.filter(c => c !== act.not), fs = foods(g), ex = gy.length >= 3;
     const way = ex && fs.length ? (g.pilot.chooseForage ? g.pilot.chooseForage(g, fs, src) : 'exile') : ex ? 'exile' : 'food';
     if (way === 'exile') {
-      let picks = (g.pilot.chooseExileFromGraveyard ? g.pilot.chooseExileFromGraveyard(g, g.you.graveyard.slice(), 3) : null) || [];
-      picks = picks.filter(c => g.you.graveyard.includes(c)).slice(0, 3);
-      if (picks.length < 3) picks = picks.concat(g.you.graveyard.filter(c => !picks.includes(c)).slice(0, 3 - picks.length));
+      let picks = (g.pilot.chooseExileFromGraveyard ? g.pilot.chooseExileFromGraveyard(g, gy.slice(), 3) : null) || [];
+      picks = picks.filter(c => gy.includes(c)).slice(0, 3);
+      if (picks.length < 3) picks = picks.concat(gy.filter(c => !picks.includes(c)).slice(0, 3 - picks.length));
       for (const c of picks) g.move(c, 'exile');
       g.note(`    forages: exiles ${picks.map(c => c.def.name).join(', ')} from the graveyard`);
     } else {

@@ -41,6 +41,10 @@ function read(e, a, def, cl) {
   const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
   const rd = { key, own, words, form: null };
   e.rd = rd;
+  // e2 (Quintorius, Loremaster): "If that spell would be put into a graveyard, put it on the bottom of its owner's library instead."
+  // after "You may cast that card this turn without paying its mana cost": the permission's rider (read/play_from_zone.js rd.bottomAfter;
+  // Game#move from the stack)
+  if (/^if that spell would be put into a graveyard, put it on the bottom of its owner'?s library instead$/.test(own) && /\byou may cast that card this turn without paying its mana cost\. if that spell would be put into a graveyard, put it on the bottom of its owner'?s library instead\b/.test(lc(a && a.text))) { rd.form = 'by'; rd.by = 'play_from_zone'; return rd; }
   if (a && a.kind === 'replacement' && /^if (?:~|this creature) would deal combat damage to a creature, prevent that damage and that creature'?s owner shuffles it into their library\.?$/.test(lc(a.text).replace(lc(def && def.name || '~'), '~').trim())) { rd.form = 'by'; rd.by = 'prevent_damage'; return rd; }   // e2 (Weeping Angel): read/prevent_damage.js then 'shuffle_that' (prevent.js)
   if (a && a.kind === 'replacement' && require('./discard').NEPH.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return rd; }   
   if (a && a.kind === 'replacement' && require('./replacement').LOOK_DRAW.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return rd; }

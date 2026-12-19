@@ -3372,6 +3372,17 @@ const OPS = {
     const rd = RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'replace' || rd.form === 'hideaway' || rd.form === 'stack_instead') return false;   // read and done elsewhere
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'exile: ' + rd.unread); }
+    if (rd.form === 'own_any') {   // e2 (Lich's Mastery; read/exile.js): one of yours: a graveyard card first, then the least wanted card in hand, then the least valuable permanent (the source last)
+      if (ctx.announcing) return false;
+      const val = o => (o.def.mv || 0) + (o.def.isLand ? 1 : 0);
+      const gy = g.you.graveyard.slice().sort((x, y) => val(x) - val(y)), hand = g.you.hand.slice().sort((x, y) => val(x) - val(y));
+      const bf = g.bf.filter(o => o.zone === 'battlefield' && (o.home || g) === g && !o.phasedOut).sort((x, y) => (x === ctx.src) - (y === ctx.src) || (x.isToken ? -1 : 0) - (y.isToken ? -1 : 0) || val(x) - val(y));
+      const pick = gy[0] || hand[0] || bf[0];
+      if (!pick) return false;
+      const from = pick.zone; g.move(pick, 'exile'); if (pick.zone !== 'exile') return false;
+      g.note(`    exiles ${pick.def.name} from the ${from}`); ctx.last = [pick]; (ctx.exiled = ctx.exiled || []).push(pick);
+      return true;
+    }
     if (rd.form === 'hand_gy_pick') {   // T326 (Mairsil, the Pretender; read/exile.js): one card of those types from your hand or graveyard
       if (ctx.announcing) return false;
       const cands = g.you.hand.concat(g.you.graveyard).filter(o => rd.types.some(t => o.def.types.has(t)));
@@ -7252,6 +7263,7 @@ const OPS = {
     return did;
   },
   reveal(g, e, ctx) {
+    if (e.rd && e.rd.shuffleFirst && !ctx.announcing) { g.shuffle(g.you.library); g.note('    shuffles their library'); }   // e2 (Unexpected Results; read/reveal.js)
     if (e.rd && e.rd.form === 'by' && e.rd.by === 'tuck') return !ctx.announcing;   // e2 (Vendilion Clique: read/tuck.js hand_pick reveals the chosen card; the may's first step, so the steps after it run)
     if (e.rd && e.rd.form === 'bid') return bidOp(g, ctx);
     if (e.rd && e.rd.form === 'opp_kinds') {   // T326 (Guided Passage; read/reveal.js): the library revealed; an opponent chooses a creature, a land and a noncreature nonland card from it for your hand; shuffle
@@ -8575,6 +8587,12 @@ const OPS = {
         let pool = (ctx.last || []).filter(o => o && (o.zone === 'exile' || (o.zone === 'graveyard' && from === 'graveyard')));
         // "Choose an exiled card an opponent owns with a void counter on it" (Dauthi Voidwalker; read/play_from_zone.js chooseExiled):
         // one card from the opponents' exile, chosen as it resolves
+        if (rd.chooseExiled && rd.chooseExiled.src) {   // e2 (Quintorius; read/play_from_zone.js): a card this source exiled, the AI's most wanted spell
+          const cands = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith && o.exiledWith === ctx.src && !o.def.isLand));
+          const one = ((g.pilot.chooseAnyTarget && g.table && g.pilot.chooseCards ? g.pilot.chooseCards(g, cands, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose target card to cast`) : null) || []).filter(o => cands.includes(o))[0]
+            || cands.slice().sort((a, b) => g.pilot.priority(g, b) - g.pilot.priority(g, a) || (b.def.mv || 0) - (a.def.mv || 0))[0];
+          pool = one ? [(one.home && one.home !== g) ? g.borrow(one.home, one, 'quiet') : one].filter(Boolean) : [];
+        } else
         if (rd.chooseExiled && g.table) {
           const cands = g.table.games.filter(h => h !== g && !h.eliminated).flatMap(h => h.you.exile.filter(o => ((o.counters || {})[rd.chooseExiled.counter] || 0) > 0));
           const val = o => (o.def.isLand ? 0.5 : o.def.mv || 0);
@@ -8656,7 +8674,8 @@ const OPS = {
         // P15b: "Mill a card. You may play that card this turn." (Tablet of Discovery): the cards the effect before it put into
         // the graveyard; a spell is cast later for its cost (Game#castFromOptions), a land played with the land play (gyLands)
         if (ctx.announcing) return false;
-        const pool = [].concat(rd.self ? [ctx.src] : ctx.milled || ctx.last || []).filter(o => o && o.zone === 'graveyard' && g.you.graveyard.includes(o) && (rd.verb === 'play' || !o.def.isLand));   // (T301 rd.self: the card itself, Skyclave Shade)
+        const kindOk = o => rd.gyKind === 'legendary' ? !!o.def.isLegendary : o.def.types.has(rd.gyKind) || (o.def.subLc || []).includes(rd.gyKind);   // (e2, Kethis: rd.gyKind, every such card there)
+        const pool = [].concat(rd.gyKind ? g.you.graveyard.filter(kindOk) : rd.self ? [ctx.src] : ctx.milled || ctx.last || []).filter(o => o && o.zone === 'graveyard' && g.you.graveyard.includes(o) && (rd.verb === 'play' || !o.def.isLand));   // (T301 rd.self: the card itself, Skyclave Shade)
         if (!pool.length) return false;
         for (const o of pool) { o.gyCastUntil = g.turnSeq; o.gyCastTurn = g.table ? g.table.turnId() : null; o.gyPlayLand = o.def.isLand; }
         g.note(`    may ${rd.verb} ${pool.map(o => o.def.name).join(', ')} from the graveyard this turn`);
@@ -8693,7 +8712,7 @@ const OPS = {
         // T290: pool 'milled': only the cards the ability's mill put into graveyards, still there (none: nothing to cast)
         const objs = rd.pool === 'milled' ? [].concat(ctx.milled || []).filter(o => o && o.zone === 'graveyard') : null;
         if (objs && !objs.some(o => !o.def.isLand)) return false;
-        (g.gyOneTurn = g.gyOneTurn || []).push({ objs, seq: g.turnSeq, key: g.table ? g.table.turnId() : g.turnKey, f: ff, src: ctx.src, used: false, many: !!rd.many, kinds: rd.kinds || null, anyGy: !!rd.anyGy, exileAfter: !!rd.exileAfter });   // (T183: anyGy / exileAfter, The Great Work)   // P15e: many / kinds (Liliana, Untouched by Death)
+        (g.gyOneTurn = g.gyOneTurn || []).push({ objs, seq: g.turnSeq, key: g.table ? g.table.turnId() : g.turnKey, f: ff, src: ctx.src, used: false, many: !!rd.many, kinds: rd.kinds || null, anyGy: !!rd.anyGy, exileAfter: !!rd.exileAfter, extra: rd.extra || null, castCounters: rd.castCounters || null, castCountersType: rd.castCountersType || null });   // (T183: anyGy / exileAfter, The Great Work)   // P15e: many / kinds (Liliana, Untouched by Death)
         g.note(objs ? `    may cast a spell from among ${objs.map(o => o.def.name).join(', ')} this turn` : rd.anyGy ? `    may cast ${(rd.kinds || []).join(' and ')} spells from any graveyard this turn` : `    may cast a spell from the graveyard this turn`);
         return true;
       }
@@ -13741,7 +13760,7 @@ function scryCards(g, n, away) {
   for (const o of cards) lib.splice(lib.indexOf(o), 1);
   lib.unshift(...top, ...gone);
   const wasB = g._gyBatch; g._gyBatch = { events: [] };     // one event: "whenever one or more cards are put into your graveyard from your library" hears it once
-  try { for (const o of gone) { if (away === 'graveyard') g.move(o, 'graveyard'); else g.move(o, 'library', { bottom: true }); } } finally { g._gyBatch = wasB; }
+  try { for (const o of gone) { if (away === 'graveyard') { g.move(o, 'graveyard'); if (o.zone === 'graveyard') o.surveilKey = g.turnKey; } else g.move(o, 'library', { bottom: true }); } } finally { g._gyBatch = wasB; }   // (e2: surveilKey, "cards in your graveyard you've surveilled this turn", Eye of Duskmantle)
   if (g.opts.trace) g.note(`    ${away === 'graveyard' ? 'surveil' : 'scry'} ${cards.length}: ${top.length} on top${gone.length ? ', ' + gone.length + (away === 'graveyard' ? ' into the graveyard' : ' on the bottom') : ''}`);
   g.dirty();
   return { top, gone };
@@ -15304,6 +15323,7 @@ function grant(g, o, rd, ctx, grp) {
   o.playLess = rd.costLess || 0;                                 // T248: "Spells you cast this way cost {2} less" (Urianger Augurelt)
   if (rd.water) o.playWater = true;                              // T326 (Hama, the Bloodbender): waterbend {its mana value} rather than its mana cost (Game#spellCost)
   if (rd.payLife) o.playLife = o.def.isLand ? false : true;      // T301: "pay life equal to that spell's mana value rather than pay its mana cost" (Xander's Pact)
+  o.playBottomAfter = !!rd.bottomAfter;                         // e2 (Quintorius): "If that spell would be put into a graveyard, put it on the bottom of its owner's library instead" (Game#cast / #move)
   o.playExileAfter = !!rd.exileAfter;                          // T194: "If a spell cast this way would be put into your graveyard, exile it instead" (Game#cast)
   if (ctx) (ctx.granted = ctx.granted || []).push(o);   // T37: what this resolution let be played (read/cost.js by play_free)
   o.playVerb = rd.verb === 'cast' ? 'cast' : 'play';            // "you may cast that card": not a land
@@ -15764,6 +15784,12 @@ function castNow(g, e, ctx, rd, ff) {
       const cap = that && that.def ? that.def.mv || 0 : null;
       if (rd.mvCap === 'countered_mv' && cap == null) { g.note('    nothing was countered: no free cast'); return false; }
       const cands = g.you.graveyard.filter(o => F.matches(g, ff, o, ctx.src) && (pw == null || o.def.mv <= pw) && (cap == null || (o.def.mv || 0) <= cap));
+      if (rd.paidPick) {   // e2 (Bilbo, Thief in the Night; read/play_from_zone.js): one of those types, chosen now, cast for its cost
+        const ok = g.you.graveyard.filter(o => !o.def.isLand && (rd.types || []).some(t => o.def.types.has(t)) && g.castable(o, 'hand')).sort((x, y) => g.pilot.priority(g, y) - g.pilot.priority(g, x));
+        const o = ok.find(x => g.pilot.priority(g, x) > 0);
+        if (!o) return false;
+        return castPaidNow(g, o, Object.assign({}, rd, { exileAfter: rd.exileAfter && (!rd.exileKinds || rd.exileKinds.some(k => o.def.types.has(k))) }), ctx);
+      }
       return castFreeNow(g, cands, rd.max || 1, { exileAfter: rd.exileAfter }) > 0;   // (T326 rd.max Infinity: Chandra Ablaze)
     }
   }
@@ -19421,7 +19447,7 @@ for (const op of ['draw', 'bounce']) { const f0 = OPS[op]; OPS[op] = function (g
     const bfCtl = !ctx.announcing && g.table ? new Map(g.table.games.flatMap(h => h.bf.map(o => [o, h]))) : null, had = new Set(ctx.removedAll || []);
     const r = exile0.call(this, g, e, ctx);
     if (bfCtl) for (const [o, h] of bfCtl) if (o.zone !== 'battlefield' && !had.has(o) && !(ctx.removedAll || []).includes(o)) (ctx.removedCtls = ctx.removedCtls || []).push(h);
-    if (marks) for (const h of seats) for (const o of h.you.exile) if (!before.has(o)) { o.exiledWith = ctx.src; o.exiledSeq = ++EXILED_SEQ; }   // T195: the order, for "the last … exiled with it" (Game#lastImprinted)
+    if (marks) for (const h of seats) for (const o of h.you.exile) if (!before.has(o)) { o.exiledWith = ctx.src; o.exiledSeq = ++EXILED_SEQ; o.exiledWithTurn = g.table ? g.table.turnId() : g.turnKey; }   // T195: the order, for "the last … exiled with it" (Game#lastImprinted)
     if (link) homes.forEach((h, i) => { for (const o of h.you.exile) if (!seen[i].has(o)) (ctx.src.linkedExile = ctx.src.linkedExile || []).push({ o, h, entry: ctx.src.bfEntries || 0, moves: o.moves || 0 }); });
     return r;
   }; }

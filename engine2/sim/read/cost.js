@@ -770,6 +770,9 @@ function readReduction(e, a, def) {
   if (a.kind === 'activated' && /^for each mana in this ability'?s activation cost, you may tap an untapped creature you control rather than pay that mana\.?$/i.test(text.trim())) return { scope: 'ability', by: 'activated' };
   // T326 (Uvilda): "It costs {N} less to cast this way." inside a granted "When the last … counter is removed …" (read/grant_ability.js exile_tick_cast)
   if (/^it costs \{\d+\} less to cast this way\.?$/i.test(trim(text)) && (a.effects || []).some(x => x && x.op === 'grant_ability' && (x.sub || []).includes(e) && require('./grant_ability').TICK_CAST.test(lc(x.text).replace(/^"|"$/g, '').trim()))) return { scope: 'by', by: 'grant_ability' };
+  // e2 (Quistis Trepe): "…, and mana of any type can be spent to cast that spell." beside a cast-now from a graveyard: that permission's
+  // own any-mana (read/play_from_zone.js rd.anyMana)
+  if (a.kind === 'triggered' && /^and mana of any type can be spent to cast that spell\.?$/i.test(trim(text)) && (a.effects || []).some(x => x && x.op === 'play_from_zone' && (z => z && z.form === 'cast_now' && z.anyMana)(require('./play_from_zone').read(x, a, def)))) return { scope: 'by', by: 'play_from_zone' };
   if (a.kind === 'activated' || a.kind === 'mana') return /this ability costs/i.test(both) || !text ? { scope: 'ability', by: 'activated' } : { unread: 'reduction in an activated ability: ' + (text || at).slice(0, 160) };
   if (a.kind !== 'static') return { unread: 'reduction made by a ' + (a.kind || 'one-shot') + ' ability: ' + (text || at).slice(0, 160) };
   // Omniscience: spells from your hand for nothing (Game#spellCost); Darksteel Monolith's {0} once each turn (Game#monolithPick);
@@ -1060,6 +1063,9 @@ function readIncrease(e, a, def) {
   // mana value rather than pay its mana cost." (Bolas's Citadel): the life is the permission's (read/play_from_zone.js
   // cast_from life; Game#castFromOptions pays it as the spell is cast)
   if (/^if you cast a spell this way, pay life equal to its mana value rather than pay(?:ing)? its mana cost\.?$/i.test(trim(text)) && /\bcast spells from the top of your library\b/i.test(at)) return { scope: 'by', by: 'play_from_zone' };
+  // e2 (Eye of Duskmantle): "you pay life equal to its mana value rather than paying its mana cost" on a spell cast from among cards
+  // in your graveyard you've surveilled this turn: the permission's own rider (read/play_from_zone.js staticOf life)
+  if (/^(?:if you cast a spell this way, )?you pay life equal to its mana value rather than paying its mana cost\.?$/i.test(trim(text)) && /\bcast spells from among cards in your graveyard you'?ve surveilled this turn\. if you cast a spell this way, you pay life equal to its mana value rather than paying its mana cost\b/i.test(at)) return { scope: 'by', by: 'play_from_zone' };
   // T326 batch E (Catalyst Stone): "Flashback costs your opponents pay cost {2} more.": generic mana on an opponent's spell cast
   // by flashback (601.2f; Game#spellCost mode 'flashback')
   { const fb = a.kind === 'static' && /^flashback costs your opponents pay cost \{(\d+)\} more\.?$/i.exec(trim(text)); if (fb) return { scope: 'kwcost', kw: 'flashback', who: 'opp', n: +fb[1] }; }
@@ -1231,6 +1237,7 @@ function gyExtraPart(s, name) {
     const types = m[3] ? m[3].trim().split(/ and\/or | or /) : null;
     if (!types || types.every(x => ['creature', 'artifact', 'land', 'enchantment', 'instant', 'sorcery', 'planeswalker'].includes(x))) return { k: 'gy_exile', n: exNum(m[1]), types };
   }
+  if (t === 'foraging') return { k: 'forage' };   // e2 (Osteomancer Adept): "by foraging" (701.61a; kwaction.js)
   // (e2: also "removing a counter from a creature you control", Falco Spara)
   if ((m = /^removing (.+) from (among )?(.+) you control$/.exec(t))) {
     const rc = require('./activated').counterCost(m[1] + ' from ' + (m[2] || '') + m[3] + ' you control', name);

@@ -6137,6 +6137,204 @@ row('The Fourth Doctor: Bonesplitter cast from the top makes a Food; once a turn
   check("The Fourth Doctor: Gaea's Cradle played, a Food made, no more top plays this turn", gc.zone === 'battlefield' && food() === f0 + 1 && !g.castFromOptions().some(c => c.obj === lw), [gc.zone, food() - f0]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 27: Khorvath's Fury (for each player, friend or foe: each friend wheels for that many plus one, each foe takes damage equal to their hand)
+row("Khorvath's Fury: I discard three and draw four; each opponent takes damage equal to their hand", () => { const H = mk({ me: ["Khorvath's Fury", 'Gray Ogre', 'Gray Ogre', 'Gray Ogre', 'Hill Giant', 'Hill Giant', 'Hill Giant', 'Hill Giant', 'Hill Giant', 'Hill Giant'], op: ['Gray Ogre', 'Gray Ogre', 'Gray Ogre'], op2: ['Gray Ogre', 'Gray Ogre', 'Gray Ogre', 'Gray Ogre', 'Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'), g2 = H.G('op2'); H.t.active = g;
+  for (const h of [g, go, g2]) h.you.hand.splice(0).forEach(o => h.you.library.push(o));
+  const mine = ['Gray Ogre', 'Gray Ogre', 'Gray Ogre'].map(n => H.put('me:' + n, 'hand')); H.put('op:Gray Ogre', 'hand'); H.put('op:Gray Ogre', 'hand'); for (let i = 0; i < 4; i++) H.put('op2:Gray Ogre', 'hand');
+  const l0 = [g.you.life, go.you.life, g2.you.life];
+  const cr = H.cast("me:Khorvath's Fury", { keepTurn: true, pool: ['R', 'C', 'C', 'C', 'C'] }); H.settle();
+  check("Khorvath's Fury: my three discarded, four drawn", !!cr && mine.every(o => o.zone === 'graveyard') && g.you.hand.length === 4, [!!cr, mine.map(o => o.zone), g.you.hand.length, H.log(/Khorvath|discard|draw/i, 6)]);
+  check("Khorvath's Fury: op takes 2, op2 takes 4, I take none", go.you.life === l0[1] - 2 && g2.you.life === l0[2] - 4 && g.you.life === l0[0], [l0, g.you.life, go.you.life, g2.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// e2 batch 27: Unexpected Results (shuffle, reveal the top card: a nonland is cast free; a land may go onto the battlefield and this returns to hand)
+row('Unexpected Results: a nonland top card is cast for free; a land top card goes onto the battlefield and the spell returns', () => {
+  { const H = mk({ me: ['Unexpected Results'].concat(Array(20).fill('Craw Wurm')), op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.t.active = g; const ur = H.put('me:Unexpected Results', 'hand'); g.you.library = g.you.library.filter(o => o.def.name === 'Craw Wurm');
+    const n0 = g.bf.filter(o => o.def.name === 'Craw Wurm').length;
+    const cr = H.cast('me:Unexpected Results', { keepTurn: true, pool: ['G', 'U', 'C', 'C'] }); H.settle();
+    check('Unexpected Results: a Craw Wurm from the top cast free', !!cr && g.bf.filter(o => o.def.name === 'Craw Wurm').length === n0 + 1 && g.you.graveyard.some(o => o.def.name === 'Unexpected Results'), [!!cr, g.bf.filter(o => o.def.name === 'Craw Wurm').length - n0, H.log(/Unexpected|shuffle|Craw Wurm|cast/i, 6)]);
+    check('no gaps (nonland)', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Unexpected Results'].concat(Array(20).fill('Forest')), op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.t.active = g; const ur = H.put('me:Unexpected Results', 'hand'); g.you.library = g.you.library.filter(o => o.def.name === 'Forest');
+    const n0 = g.bf.filter(o => o.def.name === 'Forest').length;
+    const cr = H.cast('me:Unexpected Results', { keepTurn: true, pool: ['G', 'U', 'C', 'C'] }); H.settle();
+    check('Unexpected Results: a Forest from the top onto the battlefield, the spell back in hand', !!cr && g.bf.filter(o => o.def.name === 'Forest').length === n0 + 1 && g.you.hand.some(o => o.def.name === 'Unexpected Results'), [!!cr, g.bf.filter(o => o.def.name === 'Forest').length - n0, g.you.hand.map(o => o.def.name), H.log(/Unexpected|Forest|hand/i, 6)]);
+    check('no gaps (land)', H.skips().length === 0, H.skips()); }
+});
+// e2 batch 27: Lich's Mastery (whenever you lose life, for each 1 life you lost, exile a permanent you control or a card from your hand or graveyard)
+row("Lich's Mastery: losing 3 life exiles three of mine (graveyard first, then hand)", () => { const H = mk({ me: ["Lich's Mastery", 'Gray Ogre', 'Gray Ogre', 'Hill Giant', 'Craw Wurm'].concat(Array(15).fill('Forest')), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put("me:Lich's Mastery"); H.t.active = g;
+  g.you.hand.splice(0).forEach(o => g.you.library.push(o));
+  const gy = [H.put('me:Gray Ogre', 'graveyard'), H.put('me:Gray Ogre', 'graveyard')], hw = H.put('me:Craw Wurm', 'hand'), hg = H.put('me:Hill Giant', 'hand');
+  g.loseLife(3); H.settle();
+  check("Lich's Mastery: both graveyard cards and the cheaper hand card exiled", gy.every(o => o.zone === 'exile') && hg.zone === 'exile' && hw.zone === 'hand', [gy.map(o => o.zone), hg.zone, hw.zone, H.log(/Lich|exiles/i, 6)]);
+  check("Lich's Mastery: still on the battlefield", g.bf.some(o => o.def.name === "Lich's Mastery"), g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// e2 batch 27: Indominus Rex, Alpha (as it enters, discard any number of creature cards: a counter of each listed keyword they have; enters: draw a card for each counter)
+row('Indominus Rex: discards Serra Angel and Giant Spider, enters with flying, vigilance and reach counters, draws three', () => { const H = mk({ me: ['Indominus Rex, Alpha', 'Serra Angel', 'Giant Spider', 'Craw Wurm'].concat(Array(20).fill('Forest')), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.t.active = g; g.you.hand.splice(0).forEach(o => g.you.library.push(o));
+  const sa = H.put('me:Serra Angel', 'hand'), gs = H.put('me:Giant Spider', 'hand'), cw = H.put('me:Craw Wurm', 'hand');
+  const cr = H.cast('me:Indominus Rex, Alpha', { keepTurn: true, pool: ['U', 'B', 'G', 'G', 'C'] }); H.settle();
+  const ir = g.bf.find(o => o.def.name === 'Indominus Rex, Alpha'), c = (ir && ir.counters) || {};
+  check('Indominus Rex: the Angel and the Spider discarded, the Wurm kept', !!cr && sa.zone === 'graveyard' && gs.zone === 'graveyard' && cw.zone === 'hand', [!!cr, sa.zone, gs.zone, cw.zone, H.log(/Indominus|discard/i, 6)]);
+  check('Indominus Rex: flying, vigilance and reach counters; it has those keywords', c.flying === 1 && c.vigilance === 1 && c.reach === 1 && g.hasKw(ir, 'flying') && g.hasKw(ir, 'reach'), c);
+  check('Indominus Rex: drew three (one for each counter)', g.you.hand.length === 1 + 3, [g.you.hand.length, H.log(/draw/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// e2 batch 27: Bilbo, Thief in the Night (attacks: you may cast an artifact, instant, or sorcery spell from your graveyard; an instant or sorcery cast this way is exiled after)
+row('Bilbo: attacks, casts Divination from the graveyard for {1} less; it is exiled after', () => { const H = mk({ me: ['Bilbo, Thief in the Night', 'Divination'].concat(Array(20).fill('Island')), op: ['Gray Ogre', 'Gray Ogre'], op2: ['Gray Ogre', 'Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); const bb = H.put('me:Bilbo, Thief in the Night'); bb.sick = false; const dv = H.put('me:Divination', 'graveyard');
+  let h0 = 0;
+  [H.put('me:Island'), H.put('me:Island')].forEach(l => { l.tapped = false; });
+  H.turn('me', { main1: () => { h0 = g.you.hand.length; }, attack: [['me:Bilbo, Thief in the Night', 'op']] });
+  check('Bilbo: Divination cast from the graveyard, two cards drawn, then exiled', dv.zone === 'exile' && g.you.hand.length >= h0 + 2, [dv.zone, g.you.hand.length - h0, H.log(/Bilbo|Divination|exile|draw/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// e2 batch 27: Quistis Trepe (enters: you may cast target instant or sorcery card from a graveyard, mana of any type; exiled after)
+row("Quistis Trepe: casts Divination from an opponent's graveyard with red mana; exiled after", () => { const H = mk({ me: ['Quistis Trepe'].concat(Array(20).fill('Island')), op: ['Divination', 'Gray Ogre'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'); H.t.active = g; const dv = H.put('op:Divination', 'graveyard');
+  const h0 = g.you.hand.length;
+  const cr = H.cast('me:Quistis Trepe', { keepTurn: true, pool: ['U', 'C', 'C', 'R', 'R', 'R'] }); H.settle();
+  check("Quistis Trepe: the opponent's Divination cast (paid with red), two drawn, then exiled", !!cr && dv.zone === 'exile' && g.you.hand.length >= h0 + 2 - 1, [!!cr, dv.zone, g.you.hand.length - h0, H.log(/Quistis|Divination|exile|draw/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// e2 batch 27: Quintorius, Loremaster ({1}{R}{W}, {T}, sacrifice a Spirit: a card exiled with it may be cast free this turn; then to the library's bottom instead of a graveyard)
+row('Quintorius: sacrifices the Spirit, casts the exiled Divination free; it goes to the bottom of the library', () => { const H = mk({ me: ['Quintorius, Loremaster', 'Divination'].concat(Array(20).fill('Island')), op: ['Gray Ogre'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); const q = H.put('me:Quintorius, Loremaster'); q.sick = false; H.t.active = g;
+  const dv = H.put('me:Divination', 'exile'); dv.exiledWith = q;
+  const sp = g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Spirit', types: 'Creature — Spirit', pt: '3/2', colors: ['R', 'W'] }), { tapped: false });
+  const r = H.activate('me:Quintorius, Loremaster', 0, { pool: ['R', 'W', 'C'] }); H.settle();
+  check('Quintorius: activated, the Spirit sacrificed, Divination castable', r === true && sp.zone !== 'battlefield' && g.exilePlayable(dv), [r, sp.zone, dv.zone, dv.playableUntil, H.log(/Quintorius|Spirit|Divination/i, 6)]);
+  const h0 = g.you.hand.length, info = g.castable(dv, 'exile');
+  check('Quintorius: Divination cast for nothing', !!info, info);
+  if (info) { g.cast(dv, info); H.settle(); }
+  const L = g.you.library;
+  check('Quintorius: two cards drawn; Divination on the bottom of the library', g.you.hand.length === h0 + 2 && dv.zone === 'library' && L[L.length - 1] === dv, [g.you.hand.length - h0, dv.zone, L.indexOf(dv), L.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// e2: Maralen, Fae Ascendant (exiles the top two of an opponent's library as an Elf or Faerie enters; once each turn, cast one of them free this turn if its mana value is at most your Elves and Faeries)
+row('Maralen: exiles two; casts the one-mana card free, not the four-mana one, once a turn, this turn only', () => { const lib = ['Llanowar Elves', 'Hill Giant', 'Llanowar Elves'].concat(Array(20).fill('Swamp'));
+  const H = mk({ me: ['Maralen, Fae Ascendant', 'Llanowar Elves'].concat(Array(20).fill('Island')), op: lib, op2: lib }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Llanowar Elves'); H.t.active = g;
+  for (const s of ['op', 'op2']) { const L = H.G(s).you.library; for (const n of ['Hill Giant', 'Llanowar Elves']) { const i = L.findIndex(o => o.def.name === n); if (i >= 0) L.unshift(L.splice(i, 1)[0]); } }
+  H.cast('me:Maralen, Fae Ascendant', { keepTurn: true, pool: ['B', 'G', 'U', 'C', 'C'] }); H.settle();
+  const ex = g.you.exile.slice();
+  check('Maralen: two cards exiled from an opponent', ex.length === 2, [ex.map(o => o.def.name), H.log(/Maralen|exile/i, 6)]);
+  const elf = ex.find(o => o.def.name === 'Llanowar Elves'), hg = ex.find(o => o.def.name === 'Hill Giant');
+  check('Maralen: the Elf (1) castable, the Hill Giant (4 > 2 Elves and Faeries) not', !!elf && g.exilePlayable(elf) && !!hg && !g.exilePlayable(hg), [ex.map(o => o.def.name), elf && g.exilePlayable(elf), hg && g.exilePlayable(hg)]);
+  const info = elf && g.castable(elf, 'exile');
+  check('Maralen: the Elf cast for nothing', !!info, info);
+  if (info) { g.cast(elf, info); H.settle(); }
+  check('Maralen: the Elf on my battlefield', g.bf.some(o => o.def.name === 'Llanowar Elves' && o !== H.find && o.zone === 'battlefield' && ex.includes(o) || (elf && elf.stolen && elf.stolen.card.zone === 'battlefield')), [elf && elf.zone, elf && elf.stolen && elf.stolen.card.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// e2: Osteomancer Adept ({T}: until end of turn, cast creature spells from your graveyard by foraging as well; each enters with a finality counter)
+row('Osteomancer: Hill Giant cast from the graveyard, three other cards exiled, it enters with a finality counter; not before the tap', () => {
+  const H = mk({ me: ['Osteomancer Adept', 'Hill Giant', 'Divination', 'Lightning Bolt', 'Serra Angel'].concat(Array(20).fill('Mountain')), op: ['Gray Ogre'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); const oa = H.put('me:Osteomancer Adept'); oa.sick = false; H.t.active = g;
+  const hg = H.put('me:Hill Giant', 'graveyard'); for (const n of ['Divination', 'Lightning Bolt', 'Serra Angel']) H.put('me:' + n, 'graveyard');
+  const gyOpt = () => g.castFromOptions().filter(c => c.obj.zone === 'graveyard').map(c => c.obj.def.name).sort();
+  g.you.pool.push('R', 'R', 'R', 'R');
+  check('Osteomancer: nothing from the graveyard before the tap', !gyOpt().length, gyOpt());
+  g.you.pool.length = 0;
+  const r = H.activate('me:Osteomancer Adept', 0, {}); H.settle();
+  check('Osteomancer: activated, no counter put anywhere by the rider', r === true && !Object.keys(oa.counters || {}).some(k => (oa.counters[k] || 0) > 0), [r, oa.counters, H.log(/Osteomancer/i, 4)]);
+  g.you.pool.push('R', 'R', 'R', 'R');
+  check('Osteomancer: Hill Giant offered (Serra Angel too costly)', JSON.stringify(gyOpt()) === JSON.stringify(['Hill Giant']), gyOpt());
+  const o = g.castFromOptions().find(c => c.obj === hg);
+  if (o) { if (o.mark) o.mark(); g.cast(o.obj, o.info); H.settle(); }
+  check('Osteomancer: Hill Giant on the battlefield with a finality counter', hg.zone === 'battlefield' && (hg.counters || {}).finality === 1, [hg.zone, hg.counters, H.log(/Hill Giant|forage/i, 6)]);
+  check('Osteomancer: foraged the three other cards', ['Divination', 'Lightning Bolt', 'Serra Angel'].every(n => g.you.exile.some(o => o.def.name === n)) && !g.you.graveyard.length, [g.you.exile.map(o => o.def.name), g.you.graveyard.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// e2: Suppressor Skyguard (whenever a player attacks you, if that player has another opponent who isn't being attacked, prevent all combat damage to you this combat)
+row('Skyguard: op attacks only me (op2 spared): no combat damage to me; op attacks both: the damage is dealt', () => {
+  const H = mk({ me: ['Suppressor Skyguard'].concat(Array(20).fill('Island')), op: ['Hill Giant', 'Gray Ogre'].concat(Array(20).fill('Mountain')), op2: Array(20).fill('Forest') }, { ai: true, cards });
+  const me = H.G('me'), op2 = H.G('op2'); H.put('me:Suppressor Skyguard');
+  H.put('op:Hill Giant').sick = false; H.put('op:Gray Ogre').sick = false;
+  const l0 = me.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me'], ['op:Gray Ogre', 'me']] });
+  check('Skyguard: op2 not attacked: no combat damage to me', me.you.life === l0, [l0, me.you.life, H.log(/Skyguard|prevent|damage/i, 6)]);
+  const l1 = me.you.life, m1 = op2.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me'], ['op:Gray Ogre', 'op2']] });
+  check('Skyguard: both opponents attacked: the damage is dealt', me.you.life < l1 && op2.you.life < m1, [l1, me.you.life, m1, op2.you.life, H.log(/Skyguard|prevent|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// e2: Steward of the Harvest (exiles up to three land cards from your graveyard; creatures you control have all activated abilities of those cards)
+row("Steward: exiles the graveyard's lands; Hill Giant taps for the exiled Island's blue", () => {
+  const H = mk({ me: ['Steward of the Harvest', 'Island', 'Hill Giant'].concat(Array(20).fill('Mountain')), op: ['Gray Ogre'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); hg.sick = false; H.t.active = g;
+  const isl = H.put('me:Island', 'graveyard');
+  const before = g.manaRecs(hg).length;
+  H.cast('me:Steward of the Harvest', { keepTurn: true, pool: ['G', 'C', 'C', 'C'] }); H.settle();
+  const st = g.bf.find(o => o.def.name === 'Steward of the Harvest');
+  check('Steward: the Island exiled with it', isl.zone === 'exile' && !!st && isl.exiledWith === st, [isl.zone, H.log(/Steward|exile/i, 5)]);
+  const recs = g.manaRecs(hg);
+  check("Steward: Hill Giant has the Island's mana ability", before === 0 && recs.some(r => r.from === 'Island'), [before, recs.map(r => r.from || 'own')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// e2: Azula, Cunning Usurper (an opponent exiles a nontoken creature and a nonland graveyard card; during your turn you may cast cards exiled with Azula, as though they had flash, with mana of any type)
+row("Azula: the opponent's Hill Giant and Divination exiled; Hill Giant cast with blue mana at instant speed on my turn, not on theirs", () => {
+  const H = mk({ me: ['Azula, Cunning Usurper'].concat(Array(20).fill('Island')), op: ['Hill Giant', 'Divination'].concat(Array(20).fill('Mountain')), op2: ['Hill Giant', 'Divination'].concat(Array(20).fill('Mountain')) }, { ai: true, cards });
+  const g = H.G('me'); H.t.active = g;
+  for (const sd of ['op', 'op2']) { H.put(sd + ':Hill Giant'); H.put(sd + ':Divination', 'graveyard'); }
+  H.cast('me:Azula, Cunning Usurper', { keepTurn: true, pool: ['U', 'B', 'B', 'C', 'C'] }); H.settle();
+  g.syncExiledWith();
+  const ex = g.you.exile.slice(), hg = ex.find(o => o.def.name === 'Hill Giant'), dv = ex.find(o => o.def.name === 'Divination');
+  check('Azula: a Hill Giant and a Divination exiled with it', !!hg && !!dv, [ex.map(o => o.def.name), H.log(/Azula|exile/i, 6)]);
+  check('Azula: both castable on my turn', !!hg && g.exilePlayable(hg) && !!dv && g.exilePlayable(dv), [hg && g.exilePlayable(hg), dv && g.exilePlayable(dv)]);
+  check('Azula: Hill Giant has flash timing from Azula', !!hg && g.flashOk(hg.def, hg) === true, hg && g.flashOk(hg.def, hg));
+  g.you.pool.length = 0; g.you.pool.push('U', 'U', 'U', 'U');
+  const info = hg && g.castable(hg, 'exile');
+  check('Azula: Hill Giant ({3}{R}) castable with four blue', !!info, info);
+  if (info) { g.cast(hg, info); H.settle(); }
+  check('Azula: Hill Giant on my battlefield', g.bf.some(o => o.def.name === 'Hill Giant'), H.bf('me'));
+  H.t.active = H.G('op'); g.phase = 'opp';
+  check("Azula: not on another player's turn", !!dv && !g.exilePlayable(dv), dv && g.exilePlayable(dv));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// e2: Kethis, the Hidden Hand (exile two legendary cards from your graveyard: until end of turn, each legendary card in your graveyard gains "You may play this card from your graveyard.")
+row("Kethis: after the exile, the graveyard's remaining legendary cards are playable (the Cradle as the land play), Hill Giant not", () => {
+  const leg = ['Azula, Cunning Usurper', 'Maralen, Fae Ascendant', 'Quintorius, Loremaster', 'Bilbo, Birthday Celebrant', "Gaea's Cradle"];
+  const H = mk({ me: ['Kethis, the Hidden Hand', 'Hill Giant'].concat(leg, Array(20).fill('Island')), op: ['Gray Ogre'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Kethis, the Hidden Hand'); H.t.active = g;
+  const hg = H.put('me:Hill Giant', 'graveyard'); const ls = leg.filter(n => n !== "Gaea's Cradle").map(n => H.put('me:' + n, 'graveyard'));
+  check('Kethis: nothing playable from the graveyard before', !g.castFromOptions().some(c => c.obj.zone === 'graveyard') && !g.gyLands().length, g.gyLands().length);
+  ls.push(H.put("me:Gaea's Cradle", 'graveyard'));
+  const pk = g.pilot.chooseExileFromGraveyard; g.pilot.chooseExileFromGraveyard = (h, cs, n) => cs.filter(o => !o.def.isLand).slice(0, n);   // (the cost: two nonland legendary cards)
+  const r = H.activate('me:Kethis, the Hidden Hand', 0, {}); H.settle(); g.pilot.chooseExileFromGraveyard = pk;
+  const left = ls.filter(o => o.zone === 'graveyard');
+  check('Kethis: activated, two legendary cards exiled', r === true && left.length === 3 && hg.zone === 'graveyard', [r, left.map(o => o.def.name), H.log(/Kethis|exile|may play/i, 5)]);
+  g.you.pool.length = 0; g.you.pool.push('U', 'U', 'B', 'B', 'G', 'R', 'W', 'C', 'C', 'C');
+  const opts = g.castFromOptions().filter(c => c.obj.zone === 'graveyard').map(c => c.obj), lands = [...g.gyLands()];
+  check('Kethis: the Cradle still there (a land to play)', left.some(o => o.def.isLand), left.map(o => o.def.name));
+  check('Kethis: each remaining legendary card playable, Hill Giant not', left.every(o => o.def.isLand ? lands.includes(o) : opts.includes(o)) && !opts.includes(hg), [left.map(o => o.def.name), opts.map(o => o.def.name), lands.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// e2: Eye of Duskmantle (play lands and cast spells from among cards in your graveyard you've surveilled this turn; spells for life equal to mana value)
+row("Eye of Duskmantle: the surveilled Hill Giant cast for 4 life, the surveilled Forest playable; an older graveyard card not", () => {
+  const H = mk({ me: ['Eye of Duskmantle', 'Consider', 'Consider', 'Hill Giant', 'Forest', 'Gray Ogre'].concat(Array(20).fill('Island')), op: ['Gray Ogre'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Eye of Duskmantle'); H.t.active = g;
+  const og = H.put('me:Gray Ogre', 'graveyard');
+  const L = g.you.library; const top = n => { const i = L.findIndex(o => o.def.name === n); L.unshift(L.splice(i, 1)[0]); };
+  top('Forest'); top('Island'); top('Hill Giant');   // Hill Giant, Island, Forest on top
+  const ps = g.pilot.chooseScry; g.pilot.chooseScry = (h, cs) => ({ top: cs.filter(o => o.def.name === 'Island'), away: cs.filter(o => o.def.name !== 'Island') });
+  H.cast('me:Consider', { keepTurn: true, pool: ['U'] }); H.settle();
+  H.cast('me:Consider', { keepTurn: true, pool: ['U'] }); H.settle(); g.pilot.chooseScry = ps;
+  const hg = g.you.graveyard.find(o => o.def.name === 'Hill Giant'), fo = g.you.graveyard.find(o => o.def.name === 'Forest');
+  check('Eye: Hill Giant and the Forest surveilled into the graveyard', !!hg && !!fo, [g.you.graveyard.map(o => o.def.name), H.log(/surveil|Consider/i, 6)]);
+  g.you.pool.length = 0;
+  const opts = g.castFromOptions().filter(c => c.obj.zone === 'graveyard');
+  check('Eye: Hill Giant offered with no mana, the Gray Ogre (not surveilled) not', opts.some(c => c.obj === hg) && !opts.some(c => c.obj === og), opts.map(c => c.obj.def.name));
+  check('Eye: the surveilled Forest playable, by the land play', !!fo && [...g.gyLands()].includes(fo), [...g.gyLands()].map(o => o.def.name));
+  const life = g.you.life, o = opts.find(c => c.obj === hg);
+  if (o) { if (o.mark) o.mark(); g.cast(o.obj, o.info); H.settle(); }
+  check('Eye: Hill Giant cast for 4 life', hg.zone === 'battlefield' && g.you.life === life - 4, [hg.zone, life, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
