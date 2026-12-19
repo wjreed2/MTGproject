@@ -22469,5 +22469,25 @@ row('Arcanum Wings aura swap from an AI seat: its pilot puts Holy Strength on it
   check('Wings to its hand, Holy Strength on its Bears', w.zone === 'hand' && c.zone === 'battlefield' && c.attachedTo === gb, [w.zone, c.zone, H.log(/Wings|exchange|Holy/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (The Brothers' War II: "Choose two target players. Until your next turn, each creature they control attacks the other chosen player
+// each combat if able." (read/restriction.js attack_pair, read/choose.js by restriction; effects.js h.attackPair; Game#attackAtNow))
+console.log("The Brothers' War: chapter II makes op's and op2's creatures attack each other until my next turn");
+for (const ai of [true, false]) row(`The Brothers' War II picks op and op2: Hill Giant attacks op2, Gray Ogre attacks op, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ["The Brothers' War"], op: ['Hill Giant'], op2: ['Gray Ogre'] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); const hg = H.put('op:Hill Giant'), go = H.put('op2:Gray Ogre'); hg.sick = false; go.sick = false; H.settle();
+  if (!ai) H.ans.targets = ['player:' + H.G('op').seat, 'player:' + H.G('op2').seat];
+  H.cast("me:The Brothers' War", { pool: ['R', 'C', 'C', 'C'] });
+  const s = g.bf.find(x => x.def.name === "The Brothers' War");
+  check('chapter I: two Powerstones', g.bf.filter(x => x.def.name === 'Powerstone').length === 2, g.bf.map(x => x.def.name));
+  g.addCounter(s, 'lore', 1); H.settle();
+  check('op\'s Hill Giant must attack op2', o.attackAtNow(hg) && o.attackAtNow(hg).game === o2, [H.log(/Brothers|attacks/i, 6)]);
+  check('op2\'s Gray Ogre must attack op', o2.attackAtNow(go) && o2.attackAtNow(go).game === o, null);
+  const me0 = g.you.life, l2 = o2.you.life;
+  H.turn('op', {}, { op2: { blocks: {} } });
+  check('Hill Giant hit op2 for 3, not me', o2.you.life === l2 - 3 && g.you.life === me0, [me0, g.you.life, l2, o2.you.life, H.log(/attack/i, 6)]);
+  H.turn('me', {});
+  check('my next turn: the requirement is over', !o.attackAtNow(hg) && !o2.attackAtNow(go), null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

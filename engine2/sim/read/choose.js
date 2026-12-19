@@ -275,6 +275,8 @@ function readWords(w, e, a, def) {
   if (/^(?:then )?planeswalk$|^(?:then )?chaos ensues$/.test(t)) return { form: 'planechase' };
   // T315: "target opponent" filed on its own beside "Target creature attacks target opponent this turn if able" (Dulcet
   // Sirens, Ravener): the restriction's own reading (attack_at 'tgt_opp') chooses that player as its second target
+  // T326 (The Brothers' War II): "Choose two target players." the restriction after it chooses them (read/restriction.js attack_pair)
+  if (/^choose two target players\.?$/.test(t) && a && Array.isArray(a.effects) && a.effects.some(x => x && x !== e && x.op === 'restriction' && (() => { const r = require('./restriction').of(x, a); return r && !r.unread && r.form === 'attack_pair'; })())) return { form: 'by', by: 'restriction' };
   if (/^target opponent$/.test(t) && a && Array.isArray(a.effects) && a.effects.some(x => x && x !== e && x.op === 'restriction' && (() => { const r = require('./restriction').of(x, a); return r && !r.unread && r.form === 'attack_at' && r.attackAt === 'tgt_opp'; })())) return { form: 'by', by: 'restriction' };
   // T315: "you may reselect which player or permanent <an attacking creature> is attacking" (Portal Mage, Misleading Signpost,
   // Tuvok, Windshaper Planetar; 506.4, the attack is not declared again): who 'target' (n targets, upTo) or 'each' attacking creature

@@ -855,6 +855,7 @@ function announce(g, list, ctx) {
             const o = g.livingOpps().filter(p => p.game && !ats.includes(p.game) && !p.game.playerHexproof(g)).sort((x, y) => x.game.you.life - y.game.you.life)[0];
             return o ? { opp: o } : null; });
         }
+        if (e && e.op === 'restriction' && !(ctx.tpMulti && ctx.tpMulti.has(e)) && (RS.of(e, { text: ctx.abilityText }, 'triggered') || {}).form === 'attack_pair') { pairPlayers(g, e, ctx); continue; }   // T326 (The Brothers' War II)
         if (e && e.rdCond === 'next_draw') continue;   // T55: the replacement's targets are chosen as it applies, at the draw
         if (e && e.rdCond === 'turn_when') {   // T16: the delayed trigger's own targets are chosen as it triggers (603.7c, 603.3d)
           // …but "Choose target opponent. Whenever … to that player this turn" targets the opponent now, as the spell is cast
@@ -2046,6 +2047,14 @@ function announceTargetPlayers(g, e, ctx, rd) {
   const picks = g.pilot.chooseTargetPlayers ? g.pilot.chooseTargetPlayers(g, legal, min, max, ctx, e) : legal.slice(0, max);
   (ctx.tpMulti = ctx.tpMulti || new Map()).set(e, picks || []);
   if (ctx.announced) ctx.announced.add(e);
+}
+// T326 (The Brothers' War II, restriction attack_pair): "Choose two target players": the person asked; an AI seat two opponents, else
+// an opponent and itself
+function pairPlayers(g, e, ctx) {
+  if (ctx.tpMulti && ctx.tpMulti.has(e)) return;
+  if (g.isHuman) return announceTargetPlayers(g, e, ctx, { count: { n: 2 } });
+  const legal = g.livingOpps().map(o => ({ opp: o })).concat([{ self: true }]).filter(p => playerLegal(g, p, ctx.src));
+  (ctx.tpMulti = ctx.tpMulti || new Map()).set(e, legal.slice(0, 2)); if (ctx.announced) ctx.announced.add(e);
 }
 /** How many cards one seat draws. null when the number cannot be known (a gap). */
 const perPlayerAmt = q => { if (!q || typeof q !== 'object' || q.kind === 'fixed') return false; let r = null; try { r = require('./read/amount').read(q); } catch (_) { r = null; } return !!(r && r.what === 'cmdMv' && r.perPlayer); };
@@ -10123,6 +10132,18 @@ const OPS = {
       o.attackAt = rd.untilNext ? { game: at, by: ctx.src ? ctx.src.def.name : '', until: g, endSeq: (g.turnSeq || 0) + 1 } : { game: at, key: g.table.turnId(), combat: rd.attackCombat ? (h.combatsBegun || 0) : null, by: ctx.src ? ctx.src.def.name : '' };
       h.dirty();
       g.note(`    ${o.def.name} attacks ${at.name} ${rd.untilNext ? 'each combat until the end of your next turn' : rd.attackCombat ? 'this combat' : 'this turn'} if able`);
+      return true;
+    }
+    // T326 (The Brothers' War II): two target players chosen on announcement (the person asked; an AI seat: two opponents, else
+    // an opponent and itself); as it resolves, until g's next turn each creature either player controls attacks the other each
+    // combat if able (h.attackPair, Game#attackAtNow). A player no longer legal: no requirement for either.
+    if (rd.form === 'attack_pair' && g.table) {
+      if (ctx.announcing) { pairPlayers(g, e, ctx); return false; }
+      const ps = ((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null)).filter(Boolean);
+      if (ps.length !== 2 || ps[0] === ps[1]) { g.note('    the two chosen players are not both there: no requirement'); return false; }
+      const [x, y] = ps;
+      for (const [h, other] of [[x, y], [y, x]]) { (h.attackPair = h.attackPair || []).push({ game: other, until: g, seq: g.turnSeq || 0, by: ctx.src ? ctx.src.def.name : '' }); h.dirty(); }
+      g.note(`    until ${g.name}'s next turn, each creature ${x.name} controls attacks ${y.name} and each creature ${y.name} controls attacks ${x.name} each combat if able`);
       return true;
     }
     // Trench Behemoth: "Landfall — target creature an opponent controls attacks during its controller's next combat phase if able."

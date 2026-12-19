@@ -779,6 +779,10 @@ function onResolution(e, at, ot) {
   if (k === 'must_attack' && /^target creature attacks target opponent this turn if able\.?$/i.test(t) && e.target && e.target.n_targets === 1 && e.target.object && !e.target.object.controller) return { form: 'attack_at', attackAt: 'tgt_opp' };
   if (k === 'must_attack' && /^until the end of your next turn, target creature attacks that player each combat if able\.?$/i.test(t) && /^whenever (?:this creature|~|[a-z][a-z' ,-]*?) deals combat damage to a player, /i.test(at) && e.target && e.target.n_targets === 1 && e.target.object && !e.target.object.controller) return { form: 'attack_at', attackAt: 'that', untilNext: true };
   if (k === 'must_attack' && /^(?:target creature an opponent controls )?attacks you this turn if able\.?$/i.test(t) && e.target && e.target.n_targets === 1 && e.target.object && e.target.object.controller === 'opp') return { form: 'attack_at', attackAt: 'you' };
+  // T326 (The Brothers' War II): "Choose two target players. Until your next turn, each creature they control attacks the other
+  // chosen player each combat if able.": the two players chosen as it goes on the stack; a requirement of each player's creatures
+  // (508.1d, every creature they control in that time: not a set of objects, 611.2c), Game#attackAtNow attackPair
+  if (k === 'must_attack' && (!lc(t).trim() || /^until your next turn, each creature they control attacks the other chosen player each combat if able\.?$/.test(lc(t).trim())) && /(?:^|— )choose two target players\. until your next turn, each creature they control attacks the other chosen player each combat if able\.?$/.test(lc(at).trim())) return { form: 'attack_pair' };
   if ((k === 'must_attack' || !k) && /\bcreatures your opponents control attack this turn if able\b/i.test(t + ' ' + at)) return { form: 'opps_attack_turn' };
   if ((k === 'must_attack' || k === 'cant_attack') && /that combat/i.test(t)) return { form: 'gambit' };   // Illusionist's Gambit (before attack_bar: the same words)
   if (k === 'cant_attack' && /\bthey can'?t attack you or planeswalkers you control\b/i.test(ot + ' ' + t + ' ' + at)) return { form: 'attack_bar' };

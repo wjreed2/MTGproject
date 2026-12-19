@@ -5408,6 +5408,12 @@ class Game {
       const hg = x.attachedTo.home || T.games.find(q => q.bf.includes(x.attachedTo)), p = hg && hg !== this ? this.livingOpps().find(q => q.game === hg) : null;
       if (p && this.mayAttackAt(o, p)) return p;
     }
+    // T326 (The Brothers' War II, effects.js attack_pair): each creature this player controls attacks the other chosen player, until
+    // the next turn of the Saga's controller begins
+    if (T && o && this.attackPair && this.attackPair.length && this.isCreature(o)) {
+      this.attackPair = this.attackPair.filter(x => !x.until.dead && (x.until.turnSeq || 0) === x.seq);
+      for (const x of this.attackPair) { const p = this.livingOpps().find(q => q.game === x.game); if (p && this.mayAttackAt(o, p)) return p; }
+    }
     if (!a || !T) return null;
     if (a.until) { const u = a.until, n = u.turnSeq || 0; if (u.dead || n > a.endSeq || (n === a.endSeq && T.active !== u)) return null; }   // T302: until the end of u's next turn
     else if (a.key !== T.turnId() || (a.combat != null && (this.combatsBegun || 0) !== a.combat)) return null;
