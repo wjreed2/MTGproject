@@ -3566,6 +3566,7 @@ const OPS = {
     // ("… and graveyard into their library": the hand clause before it moved the graveyards, so coverage credits this part too)
     if (rd.form === 'by') { if (rd.by === 'hand_gy' && ctx.handGyDone && !ctx.announcing) COV.paid(e, g); return false; }
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'tuck: ' + rd.unread); }
+    if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to put on top of the library'); return false; }   // T326 (The Raven's Warning; read/tuck.js)
     if (rd.form === 'opp_revealed_bottom') {   // T326 (Memories Returning; read/tuck.js): the chosen opponent picks one revealed card for the bottom
       if (ctx.announcing) return false;
       const cs = (ctx.revealed || []).filter(o => o.zone === 'library' && g.you.library.includes(o));

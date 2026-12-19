@@ -22587,5 +22587,30 @@ row('Jeskai Infiltrator attacks alone, hits op: it and the top card come back as
   check('two face-down 2/2s: the Infiltrator and the top card of the library', fd.length === 2 && fd.includes(ji) && g.bf.includes(ji) && fd.every(c => g.chars(c).power === 2 && g.chars(c).toughness === 2), [fd.map(c => c.def.name), ji.zone, topc.zone]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (The Raven's Warning: "II — Whenever one or more creatures you control with flying deal combat damage to a player this turn, look at
+// that player's hand and draw a card." (read/branch.js turn_when; read/reveal.js the data's "delayed trigger this turn: " prefix)
+// "III — You may put a card you own from outside the game on top of your library." (none in a Commander game: read/tuck.js 'outside'))
+console.log("The Raven's Warning: I a Bird and 2 life; II flyers' combat damage this turn: look at that hand, draw; III nothing outside the game");
+for (const flyer of [true, false]) row(`The Raven's Warning II, ${flyer ? 'Serra Angel hits op: look and draw' : 'Hill Giant hits op: nothing'}`, () => {
+  const H = mk({ me: ["The Raven's Warning", flyer ? 'Serra Angel' : 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const atk = H.put('me:' + (flyer ? 'Serra Angel' : 'Hill Giant')); atk.sick = false;
+  const l0 = g.you.life;
+  const s = H.put("me:The Raven's Warning"); H.settle();
+  check('chapter I: a 1/1 flying Bird, 2 life', g.bf.some(c => c.isToken && c.def.name === 'Bird') && g.you.life === l0 + 2, [g.bf.map(c => c.def.name), l0, g.you.life]);
+  const h0 = g.you.hand.length;
+  H.turn('me', { attack: [['me:' + (flyer ? 'Serra Angel' : 'Hill Giant'), 'op']] }, { op: { blocks: {} } });
+  check('chapter II reached', (s.counters || {}).lore >= 2 || s.zone !== 'battlefield', s.counters);
+  check(flyer ? 'drew for the flyer (beside the draw step)' : 'only the draw step', g.you.hand.length === h0 + (flyer ? 2 : 1), [h0, g.you.hand.length, H.log(/Raven|looks|draw/i, 8)]);
+  check(flyer ? "looked at op's hand" : 'no look', H.log(/op's hand looked at/i, 12).length === (flyer ? 1 : 0), H.log(/look/i, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("The Raven's Warning III: no card outside the game; the Saga goes", () => {
+  const H = mk({ me: ["The Raven's Warning"], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const s = H.put("me:The Raven's Warning"); H.settle();
+  const lib0 = g.you.library.length;
+  for (let i = 0; i < 2; i++) { g.addCounter(s, 'lore', 1); H.settle(); }
+  check('library unchanged, Saga sacrificed', g.you.library.length === lib0 && s.zone === 'graveyard', [lib0, g.you.library.length, s.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -103,6 +103,7 @@ function turnWhen(once, h, raw) {
   else if (/^(?:a|an) [a-z]+ deals combat damage to a player$/.test(h) || /^one or more [a-z]+s(?: and\/or [a-z]+s)? you control deal combat damage to a player$/.test(h)) event = 'deal_combat_damage';
   else if (h === 'you gain life') event = 'lifegain';
   else if (/^(?:a creature you control deals|one or more creatures you control deal) combat damage to (?:a player|one or more players)$/.test(h)) event = 'deal_combat_damage';
+  else if (/^one or more creatures you control with flying deal combat damage to a player$/.test(h)) event = 'deal_combat_damage';   // T326 (The Raven's Warning II)
   const rm = /^(?:whenever|when you next) (.+?) this turn[.,]?$/i.exec(String(raw || '').trim());   // (the printed words: subtypes keep their capital)
   if (!event || !rm) return null;
   let head = 'Whenever ' + (once ? 'you ' : '') + rm[1];

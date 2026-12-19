@@ -140,6 +140,9 @@ const VASTLANDS = /\beach player looks at the top five cards of their library an
 const SA_PILES = /\breveal the top (?:[a-z]+|\d+|x plus one) cards of your library and separate them into two piles\. an opponent chooses one of those piles\. put (?:that pile into your hand and the other into your graveyard|a card from the chosen pile into your hand, then put all other cards revealed this way on the bottom of your library in any order)\b/;   // (e2 Truth or Tale: one card of the chosen pile, the rest to the bottom: read/draw.js 'opp_picks_one')
 function classify(e, rd, w0, at, a, def) {
   let w = w0, m0;
+  // T326 (The Raven's Warning II): the data's "delayed trigger this turn: " before the effect of a "whenever … this turn" delayed
+  // trigger (read/branch.js turn_when): the words after it ("that player" is the event's)
+  if (/^delayed trigger this turn: /.test(w || '') && e.condition && (() => { try { return require('./branch').read(e.condition).k === 'turn_when'; } catch (_) { return false; } })()) w = w.replace(/^delayed trigger this turn: /, '');
   // (T326, Tezzeret, Master of Metal: the data's condition "until you reveal an artifact card" only restates the reveal's own words)
   const untilOwn = e.condition && /^until (?:you reveal an? [a-z ]+? card|(?:x|two|three|four|five) land cards are revealed)$/i.test(String(e.condition.text || '').trim().replace(/\.$/, '')) && lc(e.text || w0 || "").includes(lc(e.condition.text).trim().replace(/\.$/, ""));
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); if ((form === 'until' || (form === 'by' && rd.by === 'mill')) && untilOwn) rd.condRead = true; return rd; };
