@@ -892,12 +892,14 @@ function classify(e, rd, w, at, def, a) {
       && /\bexile the top card of each (?:player'?s|opponent'?s) library\. you may cast a spell from among those cards\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = false; return; }
     // "You may cast that card. If you don't, …" (Chandra, Torch of Defiance): cast now, during resolution, for its cost (608.2g)
     if (/^you may cast (?:that card|it|the exiled card)$/.test(w) && !/\b(?:during|for as long|until|this turn|while)\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = false; return; }
-    rd.form = 'permit'; rd.dur = durOf(w, at, e);
+    // "for as long as you control Lightning" (Lightning, Security Sergeant): the card's short name is this permanent
+    const wSelf = (() => { const sh = nm ? nm.split(',')[0].trim() : ''; return sh.length >= 3 ? w.split('for as long as you control ' + sh).join('for as long as you control ~') : w; })();
+    rd.form = 'permit'; rd.dur = durOf(wSelf, at, e);
     if (/^you may (?:play|cast) the exiled nonland card\b/.test(w)) rd.nonland = true;   // T326: "until they exile a nonland card. … you may cast the exiled nonland card" (Black Widow, Super Spy): not the lands exiled on the way
     // P15d: "You may play it until you exile another card with this artifact" (Unstable Amulet): for as long as it is exiled,
     // until this source's next exile ends it (untilNext)
     if (/^you may (?:play|cast) (?:it|that card) until you exile another card with (?:this [a-z]+|~)$/.test(w)) { rd.dur = 'exiled'; rd.untilNext = true; if (e.condition && /^until you exile another card with (?:this [a-z]+|~)$/.test(lc(e.condition.text).trim())) rd.condRead = true; return; }   // (T300: the data's condition is the duration's words, Furious Rise)
-    if (/for as long as you control (?:this|~|it\b)|for as long as [^.,]*? remains on the battlefield/.test(w)) rd.whileSrc = true;
+    if (/for as long as you control (?:this|~|it\b)|for as long as [^.,]*? remains on the battlefield/.test(wSelf)) rd.whileSrc = true;
     // T20: "During any turn you attacked with a token, you may play that card" (Neyali, Suns' Vanguard): for as long as it is
     // exiled, on each turn the condition holds (rd.when, asked by Game#exilePlayable)
     { const dm = /^during any turn you attacked with an? ([a-z]+), you may play (?:that card|it)$/.exec(w);

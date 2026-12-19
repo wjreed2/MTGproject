@@ -6053,6 +6053,15 @@ row('Heirloom Epic: four creatures tapped pay its {4}', () => { const H = mk({ m
   check('Heirloom Epic: {C} and three creatures tapped pay it; a card drawn', r === true && cs.every(o => o.tapped) && he.tapped && g.you.hand.length === h0 + 1, [r, cs.map(o => o.tapped), he.tapped, g.you.hand.length - h0, H.log(/Heirloom|tap|draw/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 26: Lightning, Security Sergeant (combat damage to a player: exile your top card; you may play it for as long as you control Lightning)
+row('Lightning, Security Sergeant: the exiled Hill Giant is playable while Lightning stays', () => { const H = mk({ me: ['Lightning, Security Sergeant', 'Hill Giant', 'Gray Ogre', 'Gray Ogre', 'Gray Ogre'], op: ['Gray Ogre', 'Gray Ogre'], op2: ['Gray Ogre', 'Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); const L0 = H.put('me:Lightning, Security Sergeant'); L0.sick = false; let hg = null;
+  H.turn('me', { main1: () => { hg = H.find('me:Hill Giant', ['library']); const L = g.you.library; L.splice(L.indexOf(hg), 1); L.unshift(hg); }, attack: [['me:Lightning, Security Sergeant', 'op']] });
+  check('Lightning: the Hill Giant was exiled and may be played', hg && hg.zone === 'exile' && g.exilePlayable(hg), [hg && hg.zone, hg && hg.playableUntil, H.log(/Lightning|exile|Hill Giant/i, 6)]);
+  g.destroy(L0); H.settle();
+  check('Lightning gone: the Hill Giant may no longer be played', L0.zone !== 'battlefield' && !g.exilePlayable(hg), [L0.zone, hg.zone, hg.playableUntil]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
