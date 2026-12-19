@@ -23947,5 +23947,17 @@ for (const ai of [false, true]) row(`Eye of Ojer Taq (${ai ? 'AI' : 'person'}): 
   check('the cut is used up: the next creature is not free', !g.turnCutsFor(H.find('me:Hill Giant') || cw).some(t => t.free), g.turnCuts);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Resolute Veggiesaur: whenever I roll my third die each turn, a +1/+1 counter');
+row('Resolute Veggiesaur: three Contact Other Plane rolls in one turn: one counter, on the third', () => {
+  const H = mk({ me: ['Resolute Veggiesaur', 'Contact Other Plane', 'Contact Other Plane', 'Contact Other Plane'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Resolute Veggiesaur'); H.settle();
+  const v = g.bf.find(o => o.def.name === 'Resolute Veggiesaur'), ctr = () => (v.counters || {})['+1/+1'] || 0;
+  H.cast('me:Contact Other Plane', { pool: ['U', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  H.cast('me:Contact Other Plane', { pool: ['U', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('no counter after two dice', ctr() === 0, [ctr(), H.log(/rolled|Veggiesaur/i, 4)]);
+  H.cast('me:Contact Other Plane', { pool: ['U', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('one counter after the third die', ctr() === 1, [ctr(), H.log(/rolled|Veggiesaur/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

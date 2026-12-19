@@ -12167,7 +12167,9 @@ function rollDiceN(g, n, sides, ctx, table) {
   ctx.dice = rolls;
   if (sides === 20 && rolls.length && ctx.d20 == null) ctx.d20 = Math.max(...rolls);                  // the d20 result tables read this one
   g.note(`    rolled ${rolls.join(', ') || 'nothing'} (d${sides})`);
-  { const batch = { rolls, sum: rolls.reduce((a, b) => a + b, 0), sides }; for (const r of rolls) g.emit('die_roll', { amount: r, sides, controller: 'you', batch }); }   // P31i: one roll is one batch ("one or more dice")
+  { const batch = { rolls, sum: rolls.reduce((a, b) => a + b, 0), sides }, tk = g.table ? g.table.turnId() : g.turnKey;
+    if (!g.diceTurn || g.diceTurn.key !== tk) g.diceTurn = { key: tk, n: 0 };   // T326 (Resolute Veggiesaur): this player's dice this turn (evt.nth)
+    for (const r of rolls) g.emit('die_roll', { amount: r, sides, controller: 'you', batch, nth: ++g.diceTurn.n }); }   // P31i: one roll is one batch ("one or more dice")
   return rolls;
 }
 
@@ -12195,7 +12197,8 @@ function rollPlanar(g, n, ctx) {
   if (extra) faces.splice(faces.indexOf('blank') >= 0 ? faces.indexOf('blank') : 0, 1);   // all faces do the same here
   ctx.planar = faces;
   g.note(`    rolled the planar die: ${faces.join(', ')} (no plane: nothing happens)`);
-  { const batch = { rolls: [], sum: 0, sides: null }; for (let i = 0; i < faces.length; i++) g.emit('die_roll', { amount: null, planar: faces[i], controller: 'you', batch }); }
+  { const batch = { rolls: [], sum: 0, sides: null }, tk = g.table ? g.table.turnId() : g.turnKey; if (!g.diceTurn || g.diceTurn.key !== tk) g.diceTurn = { key: tk, n: 0 };
+    for (let i = 0; i < faces.length; i++) g.emit('die_roll', { amount: null, planar: faces[i], controller: 'you', batch, nth: ++g.diceTurn.n }); }
   return true;
 }
 

@@ -77,6 +77,7 @@ function readEvent(t, cond, def) {
   // about a permanent of yours that an opponent took (evt.taker), once each
   if (/^whenever an opponent gains control of a permanent from you, /.test(t)) return { form: 'opp_took', hear: 'lost_control', condRead: true };
   if (/^whenever you roll one or more dice, /.test(t)) return { form: 'dice', hear: 'die_roll', some: true, condRead: true };
+  if ((m = /^whenever you roll your (second|third|fourth|fifth) die each turn,? /.exec(t + ' '))) return { form: 'dice', hear: 'die_roll', nth: { second: 2, third: 3, fourth: 4, fifth: 5 }[m[1]], condRead: true };   // T326 (Resolute Veggiesaur: effects.js rollDiceN evt.nth)
   if (/^whenever you roll a die's highest natural result, /.test(t)) return { form: 'dice', hear: 'die_roll', highest: true, condRead: true };
   if ((m = /^whenever you roll an? (\d+) or (\d+), /.exec(t))) return { form: 'dice', hear: 'die_roll', oneOf: [+m[1], +m[2]], condRead: true };   // T326 (Atomwheel Acrobats: that roll, either result; fits)
   if ((m = /^whenever you roll an? (\d+) or higher, /.exec(t))) return { form: 'dice', hear: 'die_roll', min: +m[1], condRead: true };   // T326 (Monoxa, Midway Manager: the branch on these words checks the roll, filter.js)
@@ -140,6 +141,7 @@ function fits(g, rd, evt, src) {
     if (evt.controller === 'opp') return false;
     if (rd.highest) return evt.amount != null && !!evt.sides && evt.amount === evt.sides;   // a natural result (adjustments come later)
     if (rd.natural) return evt.amount === rd.natural && !evt.planar;
+    if (rd.nth) return evt.nth === rd.nth;   // T326 (Resolute Veggiesaur): this player's Nth die this turn
     if (rd.oneOf) return evt.amount != null && rd.oneOf.includes(evt.amount);   // T326 (Atomwheel Acrobats): each die with one of those results   // "a natural 20": the die's own face (effects.js emits the roll before any adjustment)
     const b = evt.batch; if (!b) return true;                                                // one or more dice: once per roll (706.2)
     b.heard = b.heard || []; if (b.heard.some(([s, r]) => s === src && r === rd)) return false; b.heard.push([src, rd]); return true;
