@@ -3235,6 +3235,15 @@ const OPS = {
       g.move(c, 'hand'); g.note(`    into the hand: ${c.def.name}`); ctx.last = [c];
       return true;
     }
+    // T326 (Invasion of Alara, read/bounce.js until_hits_one): one of the cards the exile-until stopped on, still in exile, chosen
+    if (rd.form === 'until_hits_one') {
+      if (ctx.announcing) return false;
+      const cs = (ctx.untilHits || (ctx.untilHit ? [ctx.untilHit] : [])).filter(c => c && c.zone === 'exile' && g.you.exile.includes(c));
+      if (!cs.length) return false;
+      const c = cs.length > 1 ? ((g.pilot.chooseCards ? g.pilot.chooseCards(g, cs.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0)), 1, 'hand', 'Put one of them into your hand') : null) || []).find(x => cs.includes(x)) || cs[0] : cs[0];
+      g.move(c, 'hand'); g.note(`    into the hand: ${c.def.name}`); ctx.last = [c];
+      return true;
+    }
     // "Put one of them / that card into your hand": from the cards just looked at or revealed (121.1: not a draw)
     if (rd.form === 'pick') {
       if (ctx.announcing) return false;
@@ -15392,6 +15401,8 @@ function castNow(g, e, ctx, rd, ff) {
       // else "last"; the card is what this ability exiled)
       if (!cands.length && rd.verb === 'cast' && /\bthe exiled card\b/.test(String(rd.words || rd.own || ''))) cands = (ctx.exiledBorrowed || []).concat(ctx.exiled || []).filter(o => o && o.zone === 'exile').slice(-1);
       if (!cands.length) return false;
+      // T326 (Invasion of Alara, read/play_from_zone.js fromHits): "one of those two cards": the cards the exile-until stopped on
+      if (rd.fromHits) cands = (ctx.untilHits || []).filter(o => o && o.zone === 'exile');
       // T326 (Transforming Flourish, read/play_from_zone.js byOwner): "then they may cast that card": its owner, who exiled it, casts it
       if (rd.byOwner) {
         // (the exile left this player stand-ins for another player's cards, Game#borrow: those go, the card stays in its owner's exile)

@@ -193,6 +193,9 @@ function classify(e, rd, w0, at, a, def) {
     if (types.includes('spell')) return unread(w); }
   // T40: "exile cards from the top of your library until you exile a nonland card. You may cast it … If you don't, put that
   // card into your hand" (Breaching Dragonstorm): the card that exile stopped on (ctx.untilHit), if it is still in exile
+  // T326 (Invasion of Alara): "exile cards … until you exile two nonland cards with mana value 4 or less. You may cast one of those two
+  // cards … Put one of them into your hand.": one of the two the exile stopped on still in exile (ctx.untilHits), chosen
+  if (e.zone_from === 'exile' && /^put one of them into your hand$/.test(w) && /\bexile cards from the top of your library until you exile two [^.]*cards\b[^.]*\. you may cast one of those two cards without paying its mana cost\. put one of them into your hand\b/.test(at)) return set('until_hits_one');
   if (e.zone_from === 'exile' && /^(?:if you don'?t,? )?put (?:that card|it) into your hand$/.test(w) && /\bexile cards from the top of your library until you exile a nonland card\b(?! with| that)/.test(at)) return set('until_hit');
   // "exile the top four cards of your library. You may cast any number of spells from among them … Put the rest into your
   // hand." (Glorious Purpose): the cards that exile took, those still in exile (effects.js 'exiled'; a card cast has left)

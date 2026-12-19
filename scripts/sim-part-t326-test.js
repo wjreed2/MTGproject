@@ -23137,5 +23137,23 @@ row("Saruman: second spell Grizzly Bears (MV 2) -> only Lightning Bolt (MV 1) ca
   const { H, dv, lb } = saruman('Grizzly Bears');
   check('Lightning Bolt exiled, Divination in the graveyard', lb.zone === 'exile' && dv.zone === 'graveyard', [lb.zone, dv.zone, H.log(/exile|copy/i, 6)]);
 });
+// (Invasion of Alara: "When this Siege enters, exile cards from the top of your library until you exile two nonland cards with mana value 4
+// or less. You may cast one of those two cards without paying its mana cost. Put one of them into your hand. Then put the other cards
+// exiled this way on the bottom of your library in a random order." (read/play_from_zone.js fromHits; read/bounce.js until_hits_one))
+console.log("Invasion of Alara: exiles Forest, Shivan Dragon, Gray Ogre, Divination; casts one of Gray Ogre / Divination free, the other to hand; Forest and Shivan Dragon to the bottom");
+row("Invasion of Alara: the two hits are Gray Ogre and Divination; one is cast free, the other goes to hand; the rest to the bottom", () => {
+  const H = mk({ me: ['Invasion of Alara', 'Forest', 'Shivan Dragon', 'Gray Ogre', 'Divination', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const fo = H.find('me:Forest'), sd = H.find('me:Shivan Dragon'), go = H.find('me:Gray Ogre'), dv = H.find('me:Divination'), hg = H.find('me:Hill Giant');
+  for (const c of [hg, dv, go, sd, fo]) { g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(c); }
+  const h0 = g.you.hand.length;
+  H.cast('me:Invasion of Alara');
+  const cast = [go, dv].filter(c => c.zone === 'battlefield' || c.zone === 'graveyard'), hand = [go, dv].filter(c => c.zone === 'hand');
+  check('one of the two cast', cast.length === 1, [go.zone, dv.zone, H.log(/Invasion|exile|cast|hand/i, 12)]);
+  check('the other into my hand', hand.length === 1, [go.zone, dv.zone]);
+  check('Forest and Shivan Dragon on the bottom of my library', fo.zone === 'library' && sd.zone === 'library' && g.you.library.indexOf(fo) >= g.you.library.length - 2 && g.you.library.indexOf(sd) >= g.you.library.length - 2, [fo.zone, sd.zone]);
+  check('Hill Giant not exiled (it stopped at the second hit)', hg.zone === 'library', [hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+  void h0;
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
