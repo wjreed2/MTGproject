@@ -250,6 +250,9 @@ const DRAW = [
   // permission (play 'while': that turn, while this permanent stays; read/play_from_zone.js reads it as this one's)
   [/^if a player would draw a card, that player exiles that card face up instead$/, () => ({ who: 'any', cond: null, may: false, effect: 'exile_top', n: 1, faceDown: false, playEach: true })],
   [/^if you would draw a card, you may skip that draw instead$/, () => ({ who: 'you', cond: null, may: true, effect: 'skip' })],
+  // T326 (Island Sanctuary): "If you would draw a card during your draw step, instead you may skip that draw. If you do, until your next
+  // turn, you can't be attacked except by creatures with flying and/or islandwalk." (Game#drawReplaced dsOnly; Game#attackBansOf sanctuary)
+  [/^if you would draw a card during your draw step, instead you may skip that draw\. if you do, until your next turn, you can'?t be attacked except by creatures with flying and\/or islandwalk$/, () => ({ who: 'you', cond: null, may: true, effect: 'skip', dsOnly: true, sanctuary: true })],
   [/^if a player would draw a card, that player skips that draw instead$/, () => ({ who: 'any', cond: null, may: false, effect: 'skip' })],
   // T19: "If an opponent would draw two or more cards, instead you and that player each draw a card" (Alms Collector): the whole
   // draw of N >= 2 cards is replaced (Game#draw, effect 'share'; each draw of one card is not)
@@ -595,6 +598,7 @@ function parse(def) {
     }
     else if (rd.form === 'draw') { out.draw.push(rd.draw);
       // T215: the effects the data filed under an exile / return draw replacement are the replacement's (Game#drawReplaced)
+      if (rd.draw.sanctuary) for (const x of rec.a.effects || []) if (x && ['skip_step', 'restriction'].includes(x.op)) Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });   // T326 (Island Sanctuary)
       if (rd.draw.effect === 'discard_draw') for (const x of rec.a.effects || []) if (x && ['discard', 'draw', 'mill'].includes(x.op)) Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });   // T326 (Chains of Mephistopheles)
       if (rd.draw.effect === 'exile_top' || rd.draw.effect === 'reanimate_or_lose') { const walk = es => { for (const x of es || []) { if (!x || typeof x !== 'object') continue; if (['exile', 'play_from_zone', 'reanimate', 'lose_game'].includes(x.op)) Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); for (const k of ['sub', 'then', 'else']) if (x[k]) walk([].concat(x[k])); } }; walk(rec.a.effects); } }
     else if (rd.form === 'die_exile') {

@@ -168,6 +168,9 @@ function readHead(text, def, ev, keyword) {
   // K5: "whenever ~ attacks while you control a creature with power 4 or greater", "whenever an opponent attacks you while
   // you're the monarch": a condition on the trigger (an intervening one: checked as it triggers), read by read/branch.js
   else if ((m = /^(.*\battacks?(?: you)?) while (.+)$/.exec(head))) { const c = 'if ' + m[2].replace(/^you have the most life or are tied for most life$/, 'you have the most life or are tied for the most life'); if (!require('./branch').isRead({ text: c })) return { unread: head }; rd.whileCond = c; head = m[1]; }
+  // T326 (Arni Metalbrow): "whenever a creature you control attacks or enters attacking": put onto the battlefield attacking too (508.4;
+  // Game#enteredAttacking 'enters_attacking')
+  if ((m = /^(.*\battacks?) or enters? attacking$/.exec(head))) { rd.entersAttacking = true; head = m[1]; }
   if ((m = /^(.*\battacks?) or (enters?|blocks?|dies|becomes the target of a spell(?: an opponent controls)?)$/.exec(head))) {
     rd.pair = /^enter/.test(m[2]) ? 'etb' : /^block/.test(m[2]) ? 'block' : m[2] === 'dies' ? 'dies' : 'becomes_target'; head = m[1];
   } else if ((m = /^(when(?:ever)? .+?) (?:enters?|blocks?) or (attacks?)$/.exec(head))) { rd.pair = 'etb'; head = m[1] + ' ' + m[2]; }
@@ -232,6 +235,7 @@ function readHead(text, def, ev, keyword) {
     else if ((x0 = /^(?:a player|an opponent) who controls (\w+) or more (lands|creatures|artifacts|enchantments)$/.exec(rest)) && num(x0[1])) { rd.at = 'ctrlN'; rd.atN = num(x0[1]); rd.atType = x0[2].slice(0, -1); }   // T228 (Owlbear Cub): what the attacked player controls, as declared
     else if (rest) { const at = atOf(rest); if (!at) return { unread: head }; rd.at = at; }
     rd.hear = [rd.unblocked ? 'unblocked' : 'attack'];
+    if (rd.entersAttacking && !rd.unblocked) rd.hear.push('enters_attacking');
     // (not forwarded: only your own attackers; T180: an opponent's attackers that attack YOU are heard by the defending player,
     // Game#combat's 'unblocked' to the defender: "Whenever one or more creatures an opponent controls attack you and aren't
     // blocked", Coveted Jewel)
@@ -332,7 +336,7 @@ function fits(g, rd, evt, src, F, event) {
   const ag = mine ? g : ((evt.opp && evt.opp.game) || null);         // the attacking player
   if (!ag) return false;
   const once = key => { src.used = src.used || {}; const v = ag.seat + ':' + (ag.combatsBegun || 0); if (src.used[key] === v) return false; src.used[key] = v; return true; };
-  if (event === 'attack' || event === 'unblocked') {
+  if (event === 'attack' || event === 'unblocked' || event === 'enters_attacking') {
     const o = evt.obj; if (!o) return false;
     if (rd.saddled && !(ag.isSaddled && ag.isSaddled(o))) return false;
     const D = mine ? (evt.opp && evt.opp.game) || defOf(ag, o) : (evt.victim || defOf(ag, o));

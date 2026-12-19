@@ -2364,8 +2364,10 @@ class Game {
           return 'skip';
         }
         if (d.effect === 'skip') {
-          if (d.may) { const dflt = this.you.library.length ? 0 : 1; const k = this.pilot.chooseReplacement && this.isHuman ? this.pilot.chooseReplacement(this, { what: 'draw', src: o, text: `${o.def.name}: you would draw a card` }, ['Draw the card', 'Skip this draw']) : dflt; if (k !== 1) continue; }
+          if (d.dsOnly && !(this.phase === 'draw' && (!this.table || this.table.active === this))) continue;   // T326 (Island Sanctuary): "during your draw step"
+          if (d.may) { const dflt = this.you.library.length ? (d.sanctuary && (this.you.life <= 15 || this.you.hand.length >= 4) ? 1 : 0) : 1;   /* (the AI takes the sanctuary when low or with a full hand) */ const k = this.pilot.chooseReplacement && this.isHuman ? this.pilot.chooseReplacement(this, { what: 'draw', src: o, text: `${o.def.name}: you would draw a card` }, ['Draw the card', 'Skip this draw']) : dflt; if (k !== 1) continue; }
           this.note(`    ${this.name} skips a draw (${o.def.name})`);
+          if (d.sanctuary) { this.sanctuaryKey = this.turnSeq || 0; this.note(`    until ${this.name}'s next turn, only creatures with flying or islandwalk can attack them`); }
           return 'skip';
         }
         if (d.exceptDS && dsFirst) continue;   // "except the first one they draw in each of their draw steps"
@@ -5510,6 +5512,8 @@ class Game {
   attackBansOf(o) {
     const a = o.attackBan && o.attackBan.key === this.turnKey ? o.attackBan.games : [], b = this.attackBanTurn && this.attackBanTurn.key === this.turnKey ? this.attackBanTurn.games : [];
     const c = this.dirBans();
+    // T326 (Island Sanctuary, Game#drawReplaced sanctuary): until that player's next turn, only creatures with flying or islandwalk attack them
+    if (this.table) for (const q of this.livingOpps()) { const qg = q.game || q; if (qg && qg.sanctuaryKey != null && qg.sanctuaryKey === (qg.turnSeq || 0) && !this.hasKw(o, 'flying') && !this.hasKw(o, 'islandwalk') && !c.includes(qg)) c.push(qg); }
     return a.length || b.length || c.length ? a.concat(b, c) : null;
   }
   /** e2 (Pramikon, Sky Rampart): "Each player may attack only the nearest opponent in the chosen direction and planeswalkers controlled
@@ -8633,7 +8637,7 @@ class Game {
       this.move(obj, 'battlefield', { x: info.x, attachTo: into, withCounters: imp ? { time: imp.n } : undefined, tapped: !!sneak });
       obj.wasCast = true; obj.sneakPaid = !!sneak; obj.sneakKey = sneak ? sneak.key : null;   // (T326 Karai: "if her sneak cost was paid this turn")
       // Sneak: tapped and attacking (the player or planeswalker the returned creature attacked), if still in that combat
-      if (sneak && obj.zone === 'battlefield' && this.combat && sneak.key === this.turnKey) { obj.attacking = true; obj.ninjutsuKey = this.turnKey; this.combat.attackers.push(obj); if (sneak.at && this.attackPlan) { this.attackPlan.set(obj, sneak.at); this.noteDefending(obj); } }
+      if (sneak && obj.zone === 'battlefield' && this.combat && sneak.key === this.turnKey) { obj.attacking = true; obj.ninjutsuKey = this.turnKey; this.combat.attackers.push(obj); if (sneak.at && this.attackPlan) { this.attackPlan.set(obj, sneak.at); this.noteDefending(obj); } this.enteredAttacking(obj); }
       // 702.174b: "When this permanent enters, if its gift cost was paid, [effect]."
       if (gifted && (d.gift || (d.formBase && d.formBase.gift))) { obj.giftTo = gifted; obj.gift = true; this.queueDelayed(obj, `${d.name} — when this permanent enters, if its gift cost was paid: the gift`, { run: () => { if (obj.giftTo === gifted) GIFT.give(this, obj); } }); }
       // Evoke: sacrificed as it enters. Dash: haste, back to hand at end of turn. Blitz: haste, sacrificed at end of turn, a card when it dies.
@@ -8753,6 +8757,8 @@ class Game {
       if (!fizzled && !obj.isCopy && !obj.castCopy && d.keywords.has('haunt') && obj.zone === 'graveyard') this.queue.push({ src: obj, rec: HAUNT_REC, evt: { card: obj, at: obj.moves } });   // a card played from exile (impulse draw) goes to the graveyard like any other
     }
   }
+  /** T326 (Arni Metalbrow): a creature put onto the battlefield attacking (508.4) — "attacks or enters attacking" (read/trigger_attack.js entersAttacking) hears it. */
+  enteredAttacking(o) { if (o && o.zone === 'battlefield') this.emit('enters_attacking', { obj: o, controller: 'you', opp: this.attackPlan ? this.attackPlan.get(o) : null }); }
   /** Haunt (702.55a, POOLA): "exile it haunting target creature" (any creature that can be targeted). The AI haunts an
    *  opponent's creature most likely to die (least toughness), else its own; the person chooses (pilot.chooseHaunt). */
   haunt(card) {
@@ -10910,7 +10916,7 @@ class Game {
     const arrive = () => {
       if (!this.combat || (ninja.zone !== 'hand' && ninja.zone !== 'command' && !(opt && opt.sneak && ninja.zone === 'graveyard'))) return;
       this.move(ninja, 'battlefield', { tapped: true });
-      if (ninja.zone === 'battlefield') { ninja.attacking = true; ninja.ninjutsuKey = this.turnKey; this.combat.attackers.push(ninja); if (at && this.attackPlan) { this.attackPlan.set(ninja, at); this.noteDefending(ninja); } }
+      if (ninja.zone === 'battlefield') { ninja.attacking = true; ninja.ninjutsuKey = this.turnKey; this.combat.attackers.push(ninja); if (at && this.attackPlan) { this.attackPlan.set(ninja, at); this.noteDefending(ninja); } this.enteredAttacking(ninja); }
       if (ninja.isCommander && this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn;
       this.dirty();
     };
@@ -12123,7 +12129,7 @@ const MYRIAD_REC = { a: { kind: 'triggered', trigger: { event: 'attack', control
       if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'create a token copy of ' + o.def.name + ' attacking ' + (p.name || (p.game && p.game.name) || 'that player'))) continue;
       const t = g.createToken(def0, { tapped: true });
       if (!t) break;
-      t.attacking = true; t.attackedKey = g.turnKey; if (g.combat) g.combat.attackers.push(t); if (g.attackPlan) g.attackPlan.set(t, p); g.noteDefending(t); made.push(t);
+      t.attacking = true; t.attackedKey = g.turnKey; if (g.combat) g.combat.attackers.push(t); if (g.attackPlan) g.attackPlan.set(t, p); g.noteDefending(t); g.enteredAttacking(t); made.push(t);
     }
     if (made.length) { g.note(`    myriad: ${made.length} token cop${made.length > 1 ? 'ies' : 'y'} of ${o.def.name} attack the other opponents`); g.afterCombat.push(() => { for (const t of made) if (t.zone === 'battlefield' && !(t.home || g).trigTokenSafe(t, true)) g.move(t, 'exile'); }); }   // T36: myriad's exile is a triggered ability (The Master, Multiplied)
     g.dirty();

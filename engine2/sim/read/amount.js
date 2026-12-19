@@ -389,6 +389,7 @@ function family(s) {
   if (/^(?:for )?each one they gained control of this way$/.test(s)) return { what: 'count', count: 'step', step: 'given' };   // (T326: "each card drawn this way", Messenger Jays' discard)
   // T26: 'the number of cards in your library' (Enter the Infinite, Thassa's Oracle): counted as the effect resolves
   if (/^the number of cards in your library$/.test(s)) return { what: 'count', count: 'libYou', t26: true };
+  if (/^the number of unlocked doors among rooms you control$/.test(s)) return { what: 'count', count: 'unlockedDoors', t26: true };   // T326 (Smoky Lounge // Misty Salon: filter.js, 709.5)
   // T26: 'for each {S} spent to cast this spell' (Search for Glory, Tundra Fumarole): the mana from snow sources spent on it
   // (Game#cast obj.spentSnow, one entry per unit)
   if (/^for each \{s\} spent to cast this spell$/.test(s)) return { what: 'count', count: 'snowSpent', t26: true };
@@ -558,6 +559,10 @@ function readOf(n) {
   // T326 (Beacon Bolt): "the total number of instant and sorcery cards you own in exile and in your graveyard" (filter.js ownExGy)
   { const ex = /^(?:the total number of |the number of )?((?:instant|sorcery|creature|artifact|enchantment|land)(?: and (?:instant|sorcery|creature|artifact|enchantment|land))*) cards you own in exile and in your graveyard$/i.exec(String((n.kind === 'count' ? n.of && n.of.text : n.formula) || '').trim());
     if (ex) return { what: 'ownExGy', kinds: ex[1].toLowerCase().split(' and '), words: ex[0], t22: true }; }
+  // T326 (Volo, Itinerant Scholar): "for each creature type noted for target permanent you control named <name>": the types the
+  // named permanent noted (Game#cast o.noted); filter.js quantity0 counts them for the targeted one (effects.js pins it)
+  { const vm = n.kind === 'count' && n.of && /^creature types? noted for (?:target )?permanent you control named (.+)$/i.exec(String(n.of.text || '').trim());
+    if (vm) return { what: 'notedTypes', named: vm[1], words: n.of.text, t22: true }; }
   if (n.kind === 'count' && /^the number of colors it is$/i.test(String((n.of && n.of.text) || '').trim())) return { what: 'colorsIt', words: n.of.text, t22: true };   // T326 (Jared Carthalion; t22: read by its fields, filter.js ownAmount)
   if (n.kind === 'count') {
     const of = n.of || {};

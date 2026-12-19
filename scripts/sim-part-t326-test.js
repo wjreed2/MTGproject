@@ -23959,5 +23959,86 @@ row('Resolute Veggiesaur: three Contact Other Plane rolls in one turn: one count
   check('one counter after the third die', ctr() === 1, [ctr(), H.log(/rolled|Veggiesaur/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Arni Metalbrow: whenever a creature I control attacks or enters attacking, I may pay {1}{R} to put a creature card with lesser mana value from my hand onto the battlefield tapped and attacking');
+for (const ai of [false, true]) row(`Arni Metalbrow (${ai ? 'AI' : 'person'}): Craw Wurm attacks: Hill Giant enters attacking, which triggers again: Gray Ogre enters attacking`, () => {
+  const H = mk({ me: ['Arni Metalbrow', 'Craw Wurm', 'Hill Giant', 'Gray Ogre', 'Mountain', 'Mountain', 'Mountain', 'Mountain'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Craw Wurm'); H.put('me:Arni Metalbrow'); for (let i = 0; i < 4; i++) H.put('me:Mountain'); H.settle();
+  const hg = H.find('me:Hill Giant'), go = H.find('me:Gray Ogre');
+  for (const c of [hg, go]) { g.you.library.splice(g.you.library.indexOf(c), 1); g.you.hand.push(c); c.zone = 'hand'; }
+  for (const o of g.bf) o.sick = false;
+  H.ans.may = true; H.ans.search = 'Hill Giant';
+  if (!ai) H.ans.put = 'Hill Giant';
+  H.turn('me', { attack: [['me:Craw Wurm', 'op']] });
+  check('Hill Giant came in attacking', hg.zone === 'battlefield', [hg.zone, H.log(/Arni|attacking|onto the battlefield/i, 8)]);
+  check('Gray Ogre came in from the second trigger (Hill Giant entering attacking)', go.zone === 'battlefield', [go.zone, H.log(/Arni|attacking|onto the battlefield/i, 8)]);
+  check('op took 6 + 3 + 2 = 11', H.G('op').you.life === 40 - 11, H.G('op').you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Smoky Lounge // Misty Salon: first main phase, add {R}{R} only for Room spells and unlocking doors; unlocking Misty Salon makes an X/X flying Spirit, X = unlocked doors among my Rooms');
+row('Smoky Lounge: the {R}{R} pays to unlock Misty Salon (with {U}{C}); a 2/2 Spirit; the {R}{R} cannot pay for Hill Giant even with {C}{C}', () => {
+  const N = 'Smoky Lounge // Misty Salon';
+  const H = mk({ me: [N, 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const rm = H.put('me:' + N); H.settle();
+  let rr = null, gi = null, sp = null;
+  H.turn('me', { main1: () => {
+    rr = g.you.pool.slice();
+    const hg = H.find('me:Hill Giant'); g.you.library.splice(g.you.library.indexOf(hg), 1); g.you.hand.push(hg); hg.zone = 'hand';
+    g.you.pool.push('C', 'C'); gi = g.castable(hg, 'hand'); g.you.pool.splice(g.you.pool.length - 2, 2);   // {R}{R} + {C}{C}: four mana, but the {R}{R} is Room-only
+    g.you.pool.push('U', 'C');
+    const os = (g.unlockOptions() || []).filter(o => o.obj === rm);
+    if (os.length) g.unlock(os[0]); H.settle();
+    sp = g.bf.find(o => o.isToken && o.def.name === 'Spirit');
+  } });
+  check('{R}{R} added in the first main phase', rr && rr.filter(m => String(m.c || m).includes('R')).length >= 2, rr);
+  check('the restricted {R}{R} cannot cast Hill Giant', !gi, gi);
+  check('Misty Salon unlocked with it: a 2/2 flying Spirit', !!sp && g.chars(sp).power === 2 && rm.unlocked, [!!sp, sp && g.chars(sp).power, H.log(/unlock|Spirit|add/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Island Sanctuary: in my draw step I may skip the draw; if I do, until my next turn only creatures with flying or islandwalk can attack me');
+row('Island Sanctuary (AI at 10 life): skips its draw; op’s Hill Giant cannot attack me, Wind Drake can', () => {
+  const H = mk({ me: ['Island Sanctuary'], op: ['Hill Giant', 'Wind Drake'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Island Sanctuary'); H.put('op:Hill Giant'); H.put('op:Wind Drake'); H.settle();
+  for (const x of o.bf) x.sick = false;
+  g.you.life = 10; const h0 = g.you.hand.length;
+  H.turn('me', {});
+  check('my draw skipped', g.you.hand.length === h0, [h0, g.you.hand.length, H.log(/skips|Sanctuary/i, 3)]);
+  const hg = o.bf.find(x => x.def.name === 'Hill Giant'), wd = o.bf.find(x => x.def.name === 'Wind Drake');
+  const ban = o.attackBansOf(hg), banD = o.attackBansOf(wd);
+  check('Hill Giant may not attack me', !!ban && ban.includes(g), ban && ban.map(x => x.name));
+  check('Wind Drake may attack me', !banD || !banD.includes(g), banD && banD.map(x => x.name));
+  H.turn('op', { attack: [['op:Hill Giant', 'me'], ['op:Wind Drake', 'me']] });
+  check('only Wind Drake’s 2 hit me', g.you.life === 8, [g.you.life, H.log(/attack|Hill Giant|Wind Drake/i, 6)]);
+  g.you.life = 30; g.you.hand.length = 0;   // (no reason to skip now)
+  H.turn('me', {});
+  const ban2 = o.attackBansOf(hg);
+  check('my next turn (drawing normally): the ban is over', !ban2 || !ban2.includes(g), ban2 && ban2.map(x => x.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Aloy, Savior of Meridian: whenever one or more artifact creatures I control attack, discover X, X = the greatest power among them');
+for (const ai of [false, true]) row(`Aloy (${ai ? 'AI' : 'person'}): Bronze Sable (2) and Ornithopter (0) attack: discover 2 passes Hill Giant (4), hits Opt`, () => {
+  const H = mk({ me: ['Aloy, Savior of Meridian', 'Bronze Sable', 'Ornithopter', 'Hill Giant', 'Opt', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Aloy, Savior of Meridian'); H.put('me:Bronze Sable'); H.put('me:Ornithopter'); H.settle();
+  for (const o of g.bf) o.sick = false;
+  const opt = top(H, 'me:Opt'), hg = top(H, 'me:Hill Giant'); top(H, 'me:Gray Ogre');   // the draw step takes Gray Ogre
+  H.ans.may = true;
+  H.turn('me', { attack: [['me:Bronze Sable', 'op'], ['me:Ornithopter', 'op']] });
+  check('discover 2: Opt hit (cast or in hand), Hill Giant not', opt.zone !== 'library' && opt.zone !== 'exile' && hg.zone === 'library', [opt.zone, hg.zone, H.log(/discover|Opt|Hill Giant/i, 5)]);
+  check('one trigger for the two attackers', H.log(/Aloy.*triggers/i, 5).length === 1, H.log(/Aloy/i, 5));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Volo, Itinerant Scholar: the Journal notes a new creature type per creature spell; {2},{T}: draw a card for each type noted');
+for (const ai of [false, true]) row(`Volo (${ai ? 'AI' : 'person'}): cast Grizzly Bears, Gray Ogre and Balduvian Bears: two types noted, {2},{T} draws 2`, () => {
+  const H = mk({ me: ['Volo, Itinerant Scholar', 'Grizzly Bears', 'Gray Ogre', 'Balduvian Bears', 'Opt', 'Opt', 'Opt'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Volo, Itinerant Scholar'); H.settle();
+  const j = g.bf.find(o => o.def.name === "Volo's Journal");
+  check('the Journal is made', !!j, g.bf.map(o => o.def.name));
+  for (const nm of ['Grizzly Bears', 'Gray Ogre', 'Balduvian Bears']) { H.cast('me:' + nm, { pool: 'GGRR' }); H.settle(); }
+  check('two types noted (Bear, Ogre), the second Bear not again', j && (j.noted || []).length === 2, j && j.noted);
+  const vo = g.bf.find(o => o.def.name === 'Volo, Itinerant Scholar'); vo.sick = false;
+  const h0 = g.you.hand.length;
+  H.activate('me:Volo, Itinerant Scholar', 0, { pool: 'CC' }); H.settle();
+  check('drew 2', g.you.hand.length === h0 + 2, [h0, g.you.hand.length, H.log(/Volo|draw/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
