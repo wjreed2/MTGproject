@@ -22084,5 +22084,46 @@ row("without Don't Blink (or the turn after it), Cloudshift returns the Ogre", (
   H.cast('me:Cloudshift', { aim: 'me:Gray Ogre', pool: ['W'], keepTurn: true }); H.settle();
   check('Ogre back on the battlefield', H.bf('me').some(n => /^Gray Ogre/.test(n)), [H.bf('me'), H.log(/Cloudshift|Bears/i, 6)]);
 });
+
+console.log('Simic Manipulator: {T}, remove one or more +1/+1 counters from it: gain control of target creature with power less than or equal to the number removed');
+const simicTable = (ai, n) => {
+  const H = mk({ me: ['Simic Manipulator'], op: ['Hill Giant', 'Gray Ogre', 'Wind Drake'], op2: [] }, { ai, cards });
+  H.put('me:Simic Manipulator'); H.put('op:Hill Giant'); H.put('op:Gray Ogre'); H.put('op:Wind Drake');
+  const o = H.ref('me:Simic Manipulator').o; o.counters = { '+1/+1': n }; o.summoningSick = false; H.G('me').dirty();
+  return H;
+};
+row('Simic Manipulator (person): removes 2 of its 3 counters, gains control of Gray Ogre (power 2)', () => {
+  const H = simicTable(false, 3); H.ans.chosen_number = 2;
+  const r = H.activate('me:Simic Manipulator', 0, { aim: 'op:Gray Ogre' });
+  check('activated', r === true, [r, H.asked, H.log(/Simic|control|counter/i, 6)]);
+  check('I control Gray Ogre', !!H.ref('me:Gray Ogre').o && !H.ref('op:Gray Ogre').o, [H.bf('me'), H.bf('op')]);
+  check('one counter left on it', H.ctr('me:Simic Manipulator') === 1, H.ctr('me:Simic Manipulator'));
+  check('WHO: Hill Giant and Wind Drake stay with op', !!H.ref('op:Hill Giant').o && !!H.ref('op:Wind Drake').o, H.bf('op'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Simic Manipulator (person): removes 1, Gray Ogre (power 2) is too big: control stays', () => {
+  const H = simicTable(false, 3); H.ans.chosen_number = 1;
+  H.activate('me:Simic Manipulator', 0, { aim: 'op:Gray Ogre' });
+  check('op still controls Gray Ogre', !!H.ref('op:Gray Ogre').o && !H.ref('me:Gray Ogre').o, [H.bf('me'), H.bf('op'), H.log(/Simic|control|counter/i, 6)]);
+});
+for (const [n, want, not] of [[3, 'Hill Giant', null], [2, null, 'Hill Giant']]) row(`Simic Manipulator (AI): ${n} counters, it removes all and takes a creature of power ${n} or less`, () => {
+  const H = simicTable(true, n);
+  const r = H.activate('me:Simic Manipulator', 0, {});
+  const mine = H.bf('me').filter(x => !/^Simic/.test(x));
+  check('activated, took one creature', r === true && mine.length === 1, [r, H.bf('me'), H.log(/Simic|control|counter/i, 6)]);
+  check('no counters left', H.ctr('me:Simic Manipulator') === 0, H.ctr('me:Simic Manipulator'));
+  if (want) check(`took ${want}`, mine[0] === want, mine);
+  if (not) check(`not ${not} (power 3 > ${n})`, !mine.includes(not) && !!H.ref('op:' + not).o, mine);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Simic Manipulator: no +1/+1 counter: cannot be activated', () => {
+  const H = simicTable(false, 0);
+  check('not activated', H.activate('me:Simic Manipulator', 0, { aim: 'op:Gray Ogre' }) === null);
+});
+row('Simic Manipulator: one counter, every op creature has power 2 or more: no legal target', () => {
+  const H = simicTable(false, 1);
+  const r = H.activate('me:Simic Manipulator', 0, { aim: 'op:Gray Ogre' });
+  check('op keeps all three', H.bf('op').length === 3 && H.bf('me').length === 1, [r, H.bf('me'), H.bf('op')]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

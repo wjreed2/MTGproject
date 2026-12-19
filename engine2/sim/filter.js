@@ -560,6 +560,12 @@ function interpretText(text) {
   // Yasova Dragonclaw: "…with power less than Yasova Dragonclaw's power" — the creature's power against the source's, now.
   eat(/\b(?:with )?power less than (?!or equal)[a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && (o.home || g).chars(o).power < g.chars(src).power);
   eat(/\bwith mana value less than (?!or equal)[a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv < g.chars(src).power);
+  // T326 (Simic Manipulator): "…with power less than or equal to the number of +1/+1 counters removed this way": the counters the
+  // ability's cost removed (ctx.removedCounters), as its targets are chosen (effects.js announce: _runRemoved, the cost is paid
+  // first) and as it resolves (runCtx)
+  eat(/\b(?:with )?power less than or equal to the number of (\+1\/\+1 |[a-z]+ )?counters removed this way\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx, an = T._runRemoved;
+    const n = rc && rc.src === src && rc.removedCounters != null ? rc.removedCounters : an && an.src === src && an.n != null ? an.n : null; if (n == null) return false;
+    return (o.home || g).chars(o).power <= n; });
   // Loot, Exuberant Explorer: "…with mana value less than or equal to the number of lands you control"
   // T326 (Profaner of the Dead): "with toughness less than the exploited creature's toughness": its last known stat on the
   // 'exploits' event the resolving trigger is about (Game EXPLOIT_REC otherPower / otherToughness; effects.js run: holder.runCtx)

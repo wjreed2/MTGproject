@@ -8710,6 +8710,9 @@ class Game {
     }
     if (rc.energy) { const pc = this.you.pcounters || {}; return (pc.energy || 0) >= rc.energy ? { energy: rc.energy } : null; }
     const cs = obj.counters || {};
+    // T326 (Simic Manipulator): "Remove one or more +1/+1 counters from this creature": at least one; the AI all of them, the
+    // person picks how many as it is paid (Game#activate, 602.2b)
+    if (rc.oneOrMore) { const have = cs[rc.kind] || 0, n = x > 0 ? x : have; return n >= 1 && n <= have ? { kind: rc.kind, n, oneOrMore: true, most: have } : null; }
     if (rc.x || rc.any || rc.all) { const have = cs[rc.kind] || 0, n = rc.all ? have : Math.max(0, x || 0); return n <= have ? { kind: rc.kind, n } : null; }
     let kind = rc.kind;
     if (kind === 'any') { kind = Object.keys(cs).filter(k => cs[k] >= rc.n).sort((a, b) => cs[b] - cs[a])[0]; if (!kind) return null; }
@@ -9294,6 +9297,7 @@ class Game {
       }
       else {
         // T15: "Remove any number of storage counters" (602.2b: the number is chosen as the cost is paid): the controller's choice
+        if (info.rc.oneOrMore && this.isHuman && info.rc.most > 1 && this.pilot.chooseNumber) { const k = +this.pilot.chooseNumber(this, obj, 1, info.rc.most); if (Number.isFinite(k) && k >= 1 && k <= info.rc.most) info.rc.n = k; }   // T326 (Simic Manipulator)
         if (info.rc.any && this.pilot.chooseCountersRemoved) { const k = +this.pilot.chooseCountersRemoved(this, obj, info.rc.kind, info.rc.have, a); if (Number.isFinite(k) && k >= 0 && k <= ((obj.counters || {})[info.rc.kind] || 0)) info.rc.n = k; }
         if (info.rc.n) { obj.counters[info.rc.kind] -= info.rc.n; this.note(`    removes ${info.rc.n} ${info.rc.kind} counter${info.rc.n === 1 ? '' : 's'} from ${obj.def.name}`); this.dirty(); }
       }

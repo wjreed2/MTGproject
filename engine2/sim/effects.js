@@ -823,6 +823,7 @@ function announce(g, list, ctx) {
   ctx.picked = ctx.picked || new Map(); ctx.announced = ctx.announced || new Set();
   if (ctx.tfAt == null && ctx.src) ctx.tfAt = ctx.src.tfCount || 0;          // 701.28f: how often its source had transformed as it went on the stack
   const defWas = g._runDef, xWas = g._runX, srcWas = g.announcingSrc, thatWas = g.thatBound, discWas = (g.table || g)._runDiscard; pinDefending(g, ctx);
+  const remWas = (g.table || g)._runRemoved; (g.table || g)._runRemoved = { src: ctx.src || null, n: ctx.removedCounters };   // T326 (Simic Manipulator): the counters the cost removed, for a target's filter (filter.js)
   (g.table || g)._runDiscard = discardedOf(ctx);   // T326 day C (Argentum Masticore): "with mana value … of the discarded card" in a target's filter (filter.js)
   ctx.announcing = true; g.announcingSrc = ctx.src || null;   // whose targets are being chosen (the person's prompt names it)
   g.announceDepth = (g.announceDepth || 0) + 1;   // T239: targets being chosen as an item goes on the stack (live/driver.js chooseOpponent: each item its own answer)
@@ -1000,7 +1001,7 @@ function announce(g, list, ctx) {
       }
     };
     walk(list, 0);
-  } finally { g.announceDepth--; ctx.announcing = false; g._runDef = defWas; g._runX = xWas; g.announcingSrc = srcWas; g.thatBound = thatWas; (g.table || g)._runDiscard = discWas; }
+  } finally { g.announceDepth--; ctx.announcing = false; g._runDef = defWas; g._runX = xWas; g.announcingSrc = srcWas; g.thatBound = thatWas; (g.table || g)._runDiscard = discWas; (g.table || g)._runRemoved = remWas; }
   if (ctx.picked.size && g.opts.trace) {
     const names = [];
     for (const [e, xs] of ctx.picked) if (!ctx.told || !ctx.told.has(e)) { (ctx.told = ctx.told || new Set()).add(e); for (const x of xs) names.push(x.kind ? `${x.g.name}'s ${x.obj ? x.obj.def.name : (x.label || (x.src && x.src.def.name) || 'ability') + ' ability'}` : (x.home && x.home !== g ? `${x.home.name}'s ` : '') + x.def.name); }

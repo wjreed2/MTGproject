@@ -549,7 +549,7 @@ function readWith(a, line, selfName) {
   // (equip's qualifier: read/keyword.js rdKw.equip; a flavor word before a keyword ability, 207.2d: "Murasame — Equip {5}")
   const kwText = text.trim().replace(/^[A-Z][^—.]{0,40} — (?=(?:equip|reconfigure|level up|craft with|station)\b)/i, '');
   { const tm = /\btarget attacking creature( you control)?\b/i.exec(text); if (tm) rd.aimAttacking = { own: !!tm[1] }; }
-  if (rd.counter && rd.counter.oneOrMore && !rd.counter.from) bad.push('remove one or more counters from this permanent');   // T324: read only from other permanents
+  // (T326, Simic Manipulator: "Remove one or more +1/+1 counters from this creature" is paid from this permanent, Game#counterPay)
   const tm = timing(line, a.activation_limit);
   rd.t = tm.t;
   if (tm.unread) bad.push(tm.unread);
