@@ -6539,6 +6539,17 @@ row('Grell Philosopher takes Robe of Stars\' abilities; {U}{U} pays {1}{W}; Hill
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Spry and Mighty: choose exactly two creatures you control; draw X and they get +X/+X and trample, X the difference between their powers");
+row('Spry and Mighty: Hill Giant and Llanowar Elves: draw 2, each +2/+2 and trample', () => {
+  const H = mk({ me: ['Spry and Mighty', 'Hill Giant', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'), le = H.put('me:Llanowar Elves');
+  const sp = H.put('me:Spry and Mighty', 'hand'); const h0 = g.you.hand.length;
+  H.cast('me:Spry and Mighty', { keepTurn: true }); H.settle();
+  check('drew two (the difference 3 - 1)', g.you.hand.length === h0 - 1 + 2, [h0, g.you.hand.length, H.log(/draw/, 4)]);
+  check('Hill Giant 5/5 and Llanowar Elves 3/3, both with trample', g.chars(hg).power === 5 && g.chars(hg).toughness === 5 && g.chars(le).power === 3 && g.chars(le).toughness === 3 && g.hasKw(hg, 'trample') && g.hasKw(le, 'trample'), [g.chars(hg), g.chars(le)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

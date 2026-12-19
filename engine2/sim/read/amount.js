@@ -1298,6 +1298,10 @@ function parse(def) {
       each(def, (e, r, k) => { if (k !== 'n' || !e.n || (e.n.rda && e.n.rda.what === 'endeavor')) return; const f = lc(e.n.formula).trim();
         if (/^(?:a number of [^ ]+ counters )?(?:equal to )?that result$/.test(f)) e.n.rda = { what: 'endeavor', which: 'chosen', sides: +gm[1], words: e.n.formula, lock: r && r.lock };
         else if (/^(?:equal to )?the other result$/.test(f)) e.n.rda = { what: 'endeavor', which: 'other', sides: +gm[1], words: e.n.formula, lock: r && r.lock }; }); }
+  // e2 (Spry and Mighty: "Choose exactly two creatures you control. You draw X cards and the chosen creatures get +X/+X …, where X is
+  // the difference between the chosen creatures' powers"): the two the pump's choice holds (filter.js chosen_diff)
+  if (/^choose exactly two creatures you control\. /.test(t))
+    each(def, (e, r, k) => { if (k !== 'n' || !e.n) return; if (/^the difference between the chosen creatures' powers$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'chosen_diff', stat: 'power', words: e.n.formula, lock: r && r.lock }; });
   // T6: "Whenever a creature … is dealt excess [noncombat] damage, <it> deals damage equal to the excess …" (Toralf): the
   // trigger's own amount (read/trigger_damage.js excess form: damage-events.js gives the event the excess as its amount)
   if (/^whenever [^.]* is dealt excess (?:noncombat |combat )?damage, [^.]*\bdeals damage equal to the excess\b/.test(t))

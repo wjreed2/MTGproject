@@ -1400,6 +1400,13 @@ function ownAmount(g, r, ctx) {
     if (base.diceSum == null) { const pre = Array.isArray(ctx.dice) && ctx.dice.length === r.n ? ctx.dice : null; const rs = pre || require('./effects').rollDiceN(g, r.n, r.sides, ctx); base.diceSum = rs.reduce((k, v) => k + v, 0); if (!pre) g.note(`    rolled ${rs.join(' and ')}: ${base.diceSum}`); }   // (the ability's own roll before it, ctx.dice, when there is one)
     return base.diceSum;
   }
+  if (r.what === 'chosen_diff') {   // e2 (Spry and Mighty): the two creatures chosen (the pump's two picks); fewer than two: no difference
+    if (!ctx || ctx.announcing) return null;
+    let two = null; if (ctx.picked) for (const v of ctx.picked.values()) { const xs = [].concat(v || []).filter(y => y && y.def && !y.kind); if (xs.length === 2) { two = xs; break; } }
+    if (!two) return 0;
+    const pw = o => { const H = o.home || g; return o.zone === 'battlefield' ? H.chars(o)[r.stat] || 0 : o.lastPower || 0; };
+    return Math.abs(pw(two[0]) - pw(two[1]));
+  }
   if (r.what === 'endeavor') {
     if (!ctx || ctx.announcing) return null;
     let base = ctx; while (Object.getPrototypeOf(base) && Object.getPrototypeOf(base) !== Object.prototype) base = Object.getPrototypeOf(base);   // (the resolution's own ctx: the amount may be worked out on a child of it)
