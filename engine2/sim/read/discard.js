@@ -97,7 +97,7 @@ function fits(o, f, x) {
 // The clauses of an ability's text that make someone discard (not an activation cost, not an additional cost).
 function clausesOf(at) {
   const body = lc(at).replace(/\([^)]*\)/g, '');
-  const sents = body.split(/(?<=\.)\s+|(?<=\.")\s+(?=[a-z])|\s*•\s*|\n/).map(s => s.trim()).filter(Boolean);
+  const sents = body.split(/(?<=\.)(?<!(?:^|[^a-z])[a-wyz]\.)\s+|(?<=\.")\s+(?=[a-z])|\s*•\s*|\n/)   // (T326: not after a one-letter abbreviation, "u.s.s. enterprise-c").map(s => s.trim()).filter(Boolean);
   const out = [];
   for (let s of sents) {
     s = s.replace(/^[ivx]+(?:, [ivx]+)* — /, '').replace(/^\+ (?:\{[^}]+\})+ — /, '').replace(/^[a-z' .-]+ — /, '').trim();

@@ -23346,5 +23346,42 @@ for (const ai of [true, false]) row(`Suntail Hawk (flying) tapped for it; Gray O
   check('Radiant has protection from a colour', g.hasKw(r, 'protection') || H.log(/protection from/i).length >= 1, H.log(/protection/i, 4));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('U.S.S. Enterprise-C, Time-Tossed: when it enters or dies, you may discard your hand; if you do, draw a card for each card discarded this way');
+for (const yes of [true, false]) row(`enters with three cards in hand: ${yes ? 'discards them, draws three' : 'declines, keeps them'} (person)`, () => {
+  const H = mk({ me: ['U.S.S. Enterprise-C, Time-Tossed', 'Hill Giant', 'Gray Ogre', 'Shock'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  for (const n of ['Hill Giant', 'Gray Ogre', 'Shock']) g.move(H.find('me:' + n, ['library']), 'hand');
+  const before = g.you.hand.slice();
+  H.ans.may_discard = yes;
+  const sh = H.put('me:U.S.S. Enterprise-C, Time-Tossed'); H.settle();
+  if (yes) {
+    check('the three cards discarded', before.every(o => o.zone === 'graveyard'), before.map(o => o.zone));
+    check('three new cards drawn', g.you.hand.length === 3 && g.you.hand.every(o => !before.includes(o)), g.you.hand.map(o => o.def.name));
+  } else check('hand kept', g.you.hand.length === 3 && before.every(o => o.zone === 'hand'), g.you.hand.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('dies with two cards in hand, AI: the dies half asks the same (two discarded, two drawn)', () => {
+  const H = mk({ me: ['U.S.S. Enterprise-C, Time-Tossed', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const sh = H.put('me:U.S.S. Enterprise-C, Time-Tossed'); H.settle();
+  for (const n of ['Hill Giant', 'Gray Ogre']) g.move(H.find('me:' + n, ['library']), 'hand');
+  const before = g.you.hand.slice(), n0 = H.log(/discard/i).length;
+  g.move(sh, 'graveyard'); H.settle();
+  const did = before.every(o => o.zone === 'graveyard');
+  check('dies trigger: either all discarded and as many drawn, or none', did ? g.you.hand.length === before.length && g.you.hand.every(o => !before.includes(o)) : before.every(o => o.zone === 'hand'), [did, g.you.hand.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('station: tapping Hill Giant (power 3) puts three charge counters on it; at 3+ it is a flying artifact creature', () => {
+  const H = mk({ me: ['U.S.S. Enterprise-C, Time-Tossed', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), sh = H.put('me:U.S.S. Enterprise-C, Time-Tossed'); H.settle();
+  check('not a creature with no charge counter', !g.isCreature(sh));
+  const mg = H.put('me:Hill Giant'); mg.sick = true;
+  const T = g.table, was = T.active; T.active = g; g.phase = 'main1';
+  const sr = sh.def.activated.find(r => r.station), info = sr && g.activatable(sh, sr);
+  if (info) { g.activate(sh, sr, Object.assign({}, info, { tapOther: mg })); H.settle(); } T.active = was;
+  check('Hill Giant tapped, three charge counters', !!info && mg.tapped && (sh.counters || {}).charge === 3, [!!info, mg.tapped, sh.counters]);
+  check('a flying artifact creature now', g.isCreature(sh) && g.hasKw(sh, 'flying'), [g.isCreature(sh), g.hasKw(sh, 'flying')]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
