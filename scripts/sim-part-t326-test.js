@@ -23770,5 +23770,26 @@ row('a land on top after this turn\'s land play: it goes to the hand', () => {
   H.turn('me', { main1: () => { g.you.landsPlayed = g.landPlays(); }, attack: [['me:Ziatora\'s Envoy', 'op']] });
   check('Forest in hand', t.zone === 'hand', [t.zone, H.log(/Forest|hand/i, 5)]);
 });
+
+console.log('Lynde, Cheerful Tormentor: a Curse put into your graveyard from the battlefield returns attached to you at the next end step; at your upkeep, you may move a Curse on you to an opponent and draw two');
+for (const ai of [true, false]) row(`Curse of Opulence (on op) to my graveyard: back at the end step, enchanting me; my upkeep: onto an opponent, I draw two, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Lynde, Cheerful Tormentor', 'Curse of Opulence'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Lynde, Cheerful Tormentor'); H.settle();
+  H.cast('me:Curse of Opulence', { aim: 'player:op', pool: ['R'] }); H.settle();
+  const cu = g.bf.find(x => x.def.name === 'Curse of Opulence');
+  check('the Curse enchants op', cu && cu.enchantsPlayer === o, cu && cu.enchantsPlayer && cu.enchantsPlayer.name);
+  g.move(cu, 'graveyard'); H.settle();
+  H.ans.may = true;
+  H.turn('me', {});
+  const back = g.bf.find(x => x.def.name === 'Curse of Opulence');
+  check('back on the battlefield enchanting me', back && back.enchantsPlayer === g, [back && back.enchantsPlayer && back.enchantsPlayer.name, H.log(/Curse|Lynde|end step/i, 6)]);
+  H.turn('op', {});
+  const h0 = g.you.hand.length;
+  if (!ai) H.aim(g, 'player:op');
+  H.turn('me', {});
+  check('my upkeep: the Curse now enchants an opponent', back && back.enchantsPlayer && back.enchantsPlayer !== g, [back.enchantsPlayer && back.enchantsPlayer.name, H.log(/Curse|draw/i, 6)]);
+  check('I drew two (plus the draw step)', g.you.hand.length - h0 === 3, [g.you.hand.length - h0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

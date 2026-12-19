@@ -8215,6 +8215,19 @@ const OPS = {
       g.note(`    ${w.def.name} now enchants ${to.name}`);
       return true;
     }
+    if (rd.form === 'curse_to_opp') {   // T326 (Lynde, Cheerful Tormentor): a Curse enchanting you moves to an opponent of your choice
+      if (ctx.announcing) return false;
+      const curses = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && o.def.isAura && (o.def.subLc || []).includes('curse') && o.enchantsPlayer === g);
+      const opps = g.livingOpps().map(p => p.game).filter(h => h && !h.eliminated);
+      if (!curses.length || !opps.length) return false;
+      if (rd.may && g.pilot.chooseMay && g.pilot.chooseMay(g, ctx, 'attach a Curse attached to you to an opponent') === false) return false;
+      const w = curses.length > 1 && g.pilot.chooseCards ? ([].concat(g.pilot.chooseCards(g, curses, 1, null, 'Choose a Curse attached to you') || [])[0] || curses[0]) : curses[0];
+      const to = g.pilot.choosePlayerForAura ? g.pilot.choosePlayerForAura(g, w) : opps[0];
+      const dest = opps.includes(to) ? to : opps.slice().sort((a, b) => a.you.life - b.you.life)[0];
+      w.enchantsPlayer = dest; (w.home || g).dirty(); g.dirty();
+      g.note(`    ${w.def.name} now enchants ${dest.name}`);
+      return true;
+    }
     if (rd.form === 'player_random') {
       // a curse moves to another opponent of its controller's, at random (not a target)
       const w = ctx.src;
@@ -14485,7 +14498,8 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   const hostOf = tgtHost !== undefined ? tgtHost : tokHost !== undefined ? tokHost : rd.attachHost ? (ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null) : yoursHost !== undefined ? yoursHost : thatHost;
   if (thatHost !== undefined && o.def.isAura && thatHost && (ctl.enchantOk(Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' }), thatHost, { untargeted: true }) !== true)) { g.note(`    ${o.def.name} can't enchant ${thatHost.def.name}: it stays in the graveyard (303.4f)`); return null; }
   if (thatHost === null && !o.def.isAura) { g.note(`    ${o.def.name}: the creature is gone, it is not returned attached`); }
-  if (o.def.isAura && hostOf !== undefined) {
+  if (o.def.isAura && rd.attachYou) pick = { auraPick: { player: g } };   // T326 (Lynde, Cheerful Tormentor): "attached to you"
+  else if (o.def.isAura && hostOf !== undefined) {
     if (!hostOf) { g.note(`    ${o.def.name} has nothing to be attached to: it stays in the graveyard (303.4f)`); return null; }
     pick = { auraPick: { host: hostOf } };
   } else if (o.def.isAura && !rd.faceDownForest) {
