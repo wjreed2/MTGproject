@@ -6969,7 +6969,7 @@ class Game {
     if (cost.life - 2 * (cost.phy || []).length >= this.you.life && cost.life) return null;
     if (cost.life - 2 * (cost.phy || []).length > 0 && this.table && this.table.costBanWhy(this, 'life')) return null;   // P54b: Karn's Sylex
     if (cost.life - 2 * (cost.phy || []).length > 0 && this.lifeFrozen()) return null;        // 119.8     // Phyrexian pips: phyChoice below
-    let orMana = null, waterN = 0;
+    let orMana = null, waterN = 0, waterX = false;
     for (const grp of addlGroups(d)) {
       // "Sacrifice a creature or discard a card" (Bone Shards): a choice of one, castable when either can be paid.
       if (grp.length > 1) {
@@ -6991,7 +6991,7 @@ class Game {
       // T326 (read/cost.js 'blight'): blight a creature you control, or pay the mana instead (the AI pays when it has no creature
       // that survives the counters, or none at all)
       if (ard.pay === 'exile_bf') { if (!this.exileBfCands(ard, obj).length) return null; continue; }   // T326 (read/cost.js 'exile_bf')
-      if (ard.pay === 'waterbend') { if (mode !== 'free') { cost.generic += ard.n; waterN += ard.n; } continue; }   // T326 (Benevolent River Spirit): helpers below, before the plan
+      if (ard.pay === 'waterbend') { if (ard.n === 'x') { cost.x = (cost.x || 0) + 1; waterX = true; continue; } if (mode !== 'free') { cost.generic += ard.n; waterN += ard.n; } continue; }   // (e2 Crashing Wave: waterbend {X} is the spell's X)   // T326 (Benevolent River Spirit): helpers below, before the plan
       if (ard.pay === 'blight') {
         const cr = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o) && (o.home || this) === this);
         const safe = cr.some(o => this.chars(o).toughness > ard.n && o !== obj);
@@ -7116,7 +7116,7 @@ class Game {
     }
     let x = 0;
     if (cost.x) {
-      const spare = this.available(obj) - cost.generic - cost.pips.length + harmonizePow;
+      const spare = this.available(obj) - cost.generic - cost.pips.length + harmonizePow + (waterX ? this.waterHelpers(obj).length : 0);   // (e2 Crashing Wave: the helpers pay the waterbend {X})
       x = Math.floor(spare / cost.x);
       // (X may be 0 by the rules; the AI never casts an X spell for nothing. The person's seat sets xMin 0: human.js.)
       // ("X can't be 0", read/restriction.js xMinOf: the person's seat too.)
@@ -7148,6 +7148,7 @@ class Game {
         for (let i = 0; i < x * cost.x; i++) cost.pips.push(xc);
       } else
       cost.generic = Math.max(0, cost.generic + x * cost.x);
+      if (waterX) waterN += x;   // e2 (Crashing Wave): the X is a waterbend: helpers tapped for it below
     }
     // Multikicker: as many kicks as the spare mana pays for; a card that is nothing unkicked waits for one.
     let kicks = 0, kickX = 0;

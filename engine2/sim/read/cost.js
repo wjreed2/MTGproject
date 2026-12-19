@@ -149,6 +149,8 @@ function readAdd(ac, t, def) {
   // T326 (Benevolent River Spirit): "As an additional cost to cast this spell, waterbend {N}." (Game#castable: {N} more generic, idle
   // artifacts and creatures tapped to help, each paying {1}; Game#cast taps them and it is a waterbend)
   { const wm = /^as an additional cost to cast this spell, waterbend \{(\d+)\}\.?(?: \([^)]*\))?$/i.exec(t.trim()); if (wm) return { kind: 'waterbend', n: +wm[1] }; }
+  // e2 (Crashing Wave): "… waterbend {X}.": X chosen as it is cast (the spell's X: Game#castable, helpers in its reach, tapped for {1} each)
+  { const wx = /^as an additional cost to cast this spell, waterbend \{x\}\.?(?: \([^)]*\))?$/i.exec(t.trim()); if (wx) return { kind: 'waterbend', n: 'x' }; }
   // T326 (Ruinous Waterbending: "you may waterbend {4}": Game#payWaterbend, artifacts and creatures tapped to help; obj.addPaid; filed as a kicker)
   // e2 (Water Whip): "As an additional cost to cast this spell, waterbend {5}.": a mandatory waterbend, paid with the spell's mana
   // (Game#castable adds it, idle artifacts and creatures tapped for its share: Game#waterHelpers; Game#cast bends)

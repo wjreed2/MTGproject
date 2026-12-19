@@ -1700,6 +1700,9 @@ function wideCounterTargets(g, e, ctx, kind, isPT) {
   if (f.controller === 'you' || (e.target.who && e.target.who !== 'any')) return null;
   const pool = () => (f.controller === 'opp' ? [] : g.bf).concat(g.foreignBf()).filter(fits);
   if (f.all) { if (ctx.announcing) return []; return pool(); }
+  // e2 (Crashing Wave): "distribute three stun counters among any number of tapped creatures your opponents control": no target;
+  // the ones that fit as it resolves (tapped by the step before), the counters split among them (distribution)
+  if (!e.target.n_targets && /\bdistribute\b.*\bamong any number of\b/i.test(String(e.text || '')) && !/\btarget\b/i.test(String(e.text || ''))) { if (ctx.announcing) return []; return pool(); }
   if (!(e.target.n_targets && (harmKind(kind) || f.controller === 'opp'))) return null;
   const n = e.target.n_targets;
   const ts = chosen(g, e, ctx, () => {

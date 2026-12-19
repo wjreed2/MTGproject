@@ -5935,6 +5935,15 @@ row('Elminster: +2 scry 2, Divination costs {U}', () => { const H = mk({ me: ['E
   check('Divination cast for {U} (two less)', !!cr && g.you.graveyard.some(o => o.def.name === 'Divination'), [cr, H.log(/Divination|scry|less/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 25: Crashing Wave (additional cost waterbend {X}; tap up to X target creatures, then distribute three stun counters)
+row('Crashing Wave: waterbend {2} with two idle artifacts, both foes tapped and stunned', () => { const H = mk({ me: ['Crashing Wave', 'Bonesplitter', 'Loxodon Warhammer'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const b = H.put('me:Bonesplitter'), w = H.put('me:Loxodon Warhammer'); const hg = H.put('op:Hill Giant'), go = H.put('op:Gray Ogre'); H.t.active = g;
+  const cr = H.cast('me:Crashing Wave', { keepTurn: true, pool: ['U', 'U'] }); H.settle();
+  const st = o => (o.counters || {}).stun || 0;
+  check('Crashing Wave: cast with X 2, the two artifacts tapped for it', !!cr && b.tapped && w.tapped, [cr, b.tapped, w.tapped, H.log(/Crashing|waterbend|tap/i, 8)]);
+  check('Crashing Wave: both opposing creatures tapped, three stun counters among them', hg.tapped && go.tapped && st(hg) + st(go) === 3, [hg.tapped, go.tapped, st(hg), st(go)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

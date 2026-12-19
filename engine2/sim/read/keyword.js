@@ -829,7 +829,7 @@ SPECIAL.waterbend = (def, lines) => {
     if (/^ward—waterbend \{\d+\}\.?$/i.test(l)) { forms.push('ward'); continue; }
     if (/\bunless you waterbend \{\d+\}\.?$/i.test(l)) { forms.push('unless'); continue; }
     // e2 (Water Whip): "As an additional cost to cast this spell, waterbend {N}." (read/cost.js 'waterbend'; Game#castable / #cast)
-    if (/^as an additional cost to cast this spell, waterbend \{\d+\}\.?$/i.test(l) && (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'waterbend'; })) { forms.push('addl'); continue; }
+    if (/^as an additional cost to cast this spell, waterbend \{(?:\d+|x)\}\.?$/i.test(l) && (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'waterbend'; })) { forms.push('addl'); continue; }   // (e2 Crashing Wave: {X}, Game#castable)
     // T326 (Ruinous Waterbending): "As an additional cost to cast this spell, you may waterbend {N}." (read/cost.js opt_kw waterbend:
     // Game#cast pays it with Game#payWaterbend as the spell is cast, 601.2h)
     if (/^as an additional cost to cast this spell, you may waterbend \{\d+\}\.?$/i.test(l) && (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'opt_kw' && r.act === 'waterbend'; })) { forms.push('opt_cost'); continue; }
