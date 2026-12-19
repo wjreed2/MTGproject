@@ -6231,6 +6231,25 @@ row('Maralen: exiles two; casts the one-mana card free, not the four-mana one, o
   check('Maralen: the Elf on my battlefield', g.bf.some(o => o.def.name === 'Llanowar Elves' && o !== H.find && o.zone === 'battlefield' && ex.includes(o) || (elf && elf.stolen && elf.stolen.card.zone === 'battlefield')), [elf && elf.zone, elf && elf.stolen && elf.stolen.card.zone]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2: Osteomancer Adept ({T}: until end of turn, cast creature spells from your graveyard by foraging as well; each enters with a finality counter)
+row('Osteomancer: Hill Giant cast from the graveyard, three other cards exiled, it enters with a finality counter; not before the tap', () => {
+  const H = mk({ me: ['Osteomancer Adept', 'Hill Giant', 'Divination', 'Lightning Bolt', 'Serra Angel'].concat(Array(20).fill('Mountain')), op: ['Gray Ogre'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); const oa = H.put('me:Osteomancer Adept'); oa.sick = false; H.t.active = g;
+  const hg = H.put('me:Hill Giant', 'graveyard'); for (const n of ['Divination', 'Lightning Bolt', 'Serra Angel']) H.put('me:' + n, 'graveyard');
+  const gyOpt = () => g.castFromOptions().filter(c => c.obj.zone === 'graveyard').map(c => c.obj.def.name).sort();
+  g.you.pool.push('R', 'R', 'R', 'R');
+  check('Osteomancer: nothing from the graveyard before the tap', !gyOpt().length, gyOpt());
+  g.you.pool.length = 0;
+  const r = H.activate('me:Osteomancer Adept', 0, {}); H.settle();
+  check('Osteomancer: activated, no counter put anywhere by the rider', r === true && !Object.keys(oa.counters || {}).some(k => (oa.counters[k] || 0) > 0), [r, oa.counters, H.log(/Osteomancer/i, 4)]);
+  g.you.pool.push('R', 'R', 'R', 'R');
+  check('Osteomancer: Hill Giant offered (Serra Angel too costly)', JSON.stringify(gyOpt()) === JSON.stringify(['Hill Giant']), gyOpt());
+  const o = g.castFromOptions().find(c => c.obj === hg);
+  if (o) { if (o.mark) o.mark(); g.cast(o.obj, o.info); H.settle(); }
+  check('Osteomancer: Hill Giant on the battlefield with a finality counter', hg.zone === 'battlefield' && (hg.counters || {}).finality === 1, [hg.zone, hg.counters, H.log(/Hill Giant|forage/i, 6)]);
+  check('Osteomancer: foraged the three other cards', ['Divination', 'Lightning Bolt', 'Serra Angel'].every(n => g.you.exile.some(o => o.def.name === n)) && !g.you.graveyard.length, [g.you.exile.map(o => o.def.name), g.you.graveyard.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

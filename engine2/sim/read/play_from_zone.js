@@ -740,6 +740,20 @@ function classify(e, rd, w, at, def, a) {
   if (from === 'graveyard' && !rd.free && /^(?:until end of turn, )?you may cast a spell from among (?:those|the milled) cards(?: this turn)?$/.test(w) && durOf(w, '', e) === 'turn') {
     const l = (a && a.effects) || [], i = l.indexOf(e);
     if (i > 0 && l.slice(0, i).some(x => x && x.op === 'mill')) { rd.form = 'gy_one_turn'; rd.pool = 'milled'; rd.anyGy = true; rd.dur = 'turn'; return; } }
+  // e2: "Until end of turn, you may cast creature spells from your graveyard by foraging in addition to paying their other costs.
+  // If you cast a spell this way, that creature enters with a finality counter on it." (Osteomancer Adept): any number this turn,
+  // each with the extra costs (read/cost.js gyExtraParts: rd.extra) and castRider's rider (rd.castCounters); the data's rider
+  // put_counter is this reading's (rdBy)
+  { const gf = /^(?:until end of turn, )?you may cast ([a-z]+(?: and [a-z]+)?) spells from your graveyard by (.+?) in addition to paying their other costs$/.exec(w);
+    if (gf && from === 'graveyard' && !rd.free && new RegExp('(?:^|[.:]\\s)until end of turn, ' + gf[0].replace(/^until end of turn, /, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.').test(at)) {
+      const kinds = gf[1].split(' and '), extra = require('./cost').gyExtraParts(gf[2]), rider = castRider(at, kinds);
+      if (extra && !extra.unread && rider && !rider.entersTapped) {
+        rd.form = 'gy_one_turn'; rd.many = true; rd.kinds = kinds; rd.extra = extra; rd.dur = 'turn';
+        if (rider.castCounters) { rd.castCounters = rider.castCounters; rd.castCountersType = rider.castCountersType; }
+        for (const x of listOf(a && a.effects, [])) if (x !== e && x.op === 'put_counter' && x.condition && /^if you cast a spell this way\.?$/i.test(String(x.condition.text || '').trim())) { try { Object.defineProperty(x, 'rdBy', { value: 'play_from_zone', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ } }
+        return;
+      }
+    } }
   { const ga = /^you may cast ([a-z]+(?: and [a-z]+)?) spells from your graveyard this turn$/.exec(w);
     if (ga && from === 'graveyard' && !rd.free) { rd.form = 'gy_one_turn'; rd.many = true; rd.kinds = ga[1].split(' and '); return; } }
   // P15b: "Mill a card. You may play that card this turn." (Tablet of Discovery, Ark of Hunger): the cards just put into the

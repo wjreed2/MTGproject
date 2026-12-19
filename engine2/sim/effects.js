@@ -8676,7 +8676,7 @@ const OPS = {
         // T290: pool 'milled': only the cards the ability's mill put into graveyards, still there (none: nothing to cast)
         const objs = rd.pool === 'milled' ? [].concat(ctx.milled || []).filter(o => o && o.zone === 'graveyard') : null;
         if (objs && !objs.some(o => !o.def.isLand)) return false;
-        (g.gyOneTurn = g.gyOneTurn || []).push({ objs, seq: g.turnSeq, key: g.table ? g.table.turnId() : g.turnKey, f: ff, src: ctx.src, used: false, many: !!rd.many, kinds: rd.kinds || null, anyGy: !!rd.anyGy, exileAfter: !!rd.exileAfter });   // (T183: anyGy / exileAfter, The Great Work)   // P15e: many / kinds (Liliana, Untouched by Death)
+        (g.gyOneTurn = g.gyOneTurn || []).push({ objs, seq: g.turnSeq, key: g.table ? g.table.turnId() : g.turnKey, f: ff, src: ctx.src, used: false, many: !!rd.many, kinds: rd.kinds || null, anyGy: !!rd.anyGy, exileAfter: !!rd.exileAfter, extra: rd.extra || null, castCounters: rd.castCounters || null, castCountersType: rd.castCountersType || null });   // (T183: anyGy / exileAfter, The Great Work)   // P15e: many / kinds (Liliana, Untouched by Death)
         g.note(objs ? `    may cast a spell from among ${objs.map(o => o.def.name).join(', ')} this turn` : rd.anyGy ? `    may cast ${(rd.kinds || []).join(' and ')} spells from any graveyard this turn` : `    may cast a spell from the graveyard this turn`);
         return true;
       }

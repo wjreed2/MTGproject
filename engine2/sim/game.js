@@ -7721,6 +7721,7 @@ class Game {
       else if (p.k === 'sac') { if (this.gyExtraSacCands(p, obj).length < p.n) return false; }
       else if (p.k === 'gy_exile') { exile += p.n; if (this.gyCostCands({ types: p.types }, obj).length < p.n) return false; }
       else if (p.k === 'counters') { if (!this.counterPay(obj, p.rc)) return false; }
+      else if (p.k === 'forage') { if (!require('./kwaction').can(this, { act: 'forage', not: obj }, obj)) return false; }   // e2 (Osteomancer Adept): not the spell's own card
       else { this.skip(obj.def.name, 'cast from the graveyard: cost not modelled: ' + p.k); return false; }
     }
     if (exile && this.you.graveyard.filter(o => o !== obj).length < exile) return false;
@@ -7745,6 +7746,7 @@ class Game {
         for (const o of cands) { if (picks.length >= p.n) break; if (!picks.includes(o)) picks.push(o); }
         this.note(`    ${d.name}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard to cast it`); for (const o of picks) this.move(o, 'exile'); obj.exiledFor = picks;
       }
+      else if (p.k === 'forage') require('./kwaction').perform(this, { act: 'forage', not: obj }, obj);   // e2 (Osteomancer Adept)
       else if (p.k === 'counters') {
         const rc = this.counterPay(obj, p.rc); if (!rc) continue;
         const ok = k => rc.kinds ? rc.kinds.includes(k) : rc.kind === 'any' || k === rc.kind;
@@ -9782,7 +9784,8 @@ class Game {
         if (o.def.isLand || out.some(x => x.obj === o) || (p.objs ? !p.objs.includes(o) : p.kinds ? !p.kinds.some(w => o.def.types.has(w) || o.def.subLc.includes(w)) : !F.matches(this, p.f, o, p.src))) continue;
         const info = this.castable(o, 'hand');
         if (info && p.exileAfter) info.exileAfter = true;
-        if (info) out.push({ obj: o, info, mark: () => { if (!p.many) p.used = true; } });   // P15e: "Zombie spells" (many): any number
+        if (info && p.extra && !this.gyExtraOk(o, p.extra)) continue;   // e2 (Osteomancer Adept): "by foraging in addition to paying their other costs": payable now
+        if (info) out.push({ obj: o, info, extra: p.extra || null, mark: () => { if (!p.many) p.used = true; if (p.extra) o.gyExtraGrant = { parts: p.extra, src: p.src }; if (p.castCounters && (!p.castCountersType || o.def.types.has(p.castCountersType))) o.castCounters = { key: this.turnKey, c: p.castCounters, src: p.src.def.name }; } });   // P15e: "Zombie spells" (many): any number
       }
     }
     // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will): every spell there

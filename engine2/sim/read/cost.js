@@ -1234,6 +1234,7 @@ function gyExtraPart(s, name) {
     const types = m[3] ? m[3].trim().split(/ and\/or | or /) : null;
     if (!types || types.every(x => ['creature', 'artifact', 'land', 'enchantment', 'instant', 'sorcery', 'planeswalker'].includes(x))) return { k: 'gy_exile', n: exNum(m[1]), types };
   }
+  if (t === 'foraging') return { k: 'forage' };   // e2 (Osteomancer Adept): "by foraging" (701.61a; kwaction.js)
   // (e2: also "removing a counter from a creature you control", Falco Spara)
   if ((m = /^removing (.+) from (among )?(.+) you control$/.exec(t))) {
     const rc = require('./activated').counterCost(m[1] + ' from ' + (m[2] || '') + m[3] + ' you control', name);
