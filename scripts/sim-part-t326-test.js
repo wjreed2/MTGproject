@@ -23455,5 +23455,29 @@ for (const mastery of [true, false]) for (const ai of [true, false]) row(`op's L
   check(mastery ? 'the copy dealt 3 to an opponent' : 'no copy', dealt === (mastery ? 3 : 0), [dealt, H.asked.slice(-4), H.log(/copy|Bolt|damage/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Ekthi, Contaminator Priest: other Phyrexians you control get +1/+1; each Equipment you control has living weapon');
+const germs = g => g.bf.filter(o => o.def.name === 'Phyrexian Germ');
+for (const ai of [true, false]) row(`Bonesplitter enters: a Germ carries it (3/1 with Ekthi); without Ekthi none, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Ekthi, Contaminator Priest', 'Bonesplitter'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Ekthi, Contaminator Priest'); H.settle();
+  const b = H.cast('me:Bonesplitter', { pool: ['C'] }); H.settle();
+  const gs = germs(g);
+  check('one Germ, Bonesplitter on it', gs.length === 1 && b.attachedTo === gs[0], [gs.length, b.zone, b.attachedTo && b.attachedTo.def.name, H.log(/./, 6)]);
+  check('the Germ is 3/1', gs[0] && g.chars(gs[0]).power === 3 && g.chars(gs[0]).toughness === 1, gs[0] && [g.chars(gs[0]).power, g.chars(gs[0]).toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no Ekthi: Bonesplitter enters with no Germ', () => {
+  const H = mk({ me: ['Bonesplitter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.cast('me:Bonesplitter', { pool: ['C'] }); H.settle();
+  check('no Germ', germs(g).length === 0, germs(g).length);
+});
+row('Batterskull (its own living weapon) with Ekthi: one Germ, not two', () => {
+  const H = mk({ me: ['Ekthi, Contaminator Priest', 'Batterskull'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Ekthi, Contaminator Priest'); H.settle();
+  H.cast('me:Batterskull', { pool: ['C', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('one Germ', germs(g).length === 1, [germs(g).length, H.log(/Germ|living/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

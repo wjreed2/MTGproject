@@ -48,6 +48,7 @@ const COLOURS = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 /** T24: a cast trigger's 'it / that spell gains rebound' (Taigam, Ojer Pakpatiq): its words. */
 const SPELL_GAINS = /^whenever you cast an? [a-z ,]*?spell from your hand, (?:if [^,]+, )?(?:it|that spell) gains rebound\.?$/;
 const GRANT_READ = new Set([
+  'living weapon',   // T326 (Ekthi, Contaminator Priest: "Each Equipment you control has living weapon"): game.js enters, LIVING_WEAPON_REC
   'flying', 'reach', 'trample', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'menace', 'vigilance', 'haste',
   'indestructible', 'hexproof', 'shroud', 'defender', 'fear', 'intimidate', 'shadow', 'skulk', 'horsemanship', 'unblockable',
   'infect', 'wither', 'flanking', 'exalted', 'prowess', 'persist', 'undying', 'myriad', 'afflict', 'battle cry', 'mentor',
