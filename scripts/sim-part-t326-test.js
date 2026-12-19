@@ -23407,5 +23407,23 @@ for (const ai of [true, false]) row(`enters: Craw Wurm exiled; Tether leaves, it
   check('back when the Tether leaves', H.G('op').bf.some(o => o.def.name === 'Craw Wurm'));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Whtz, the Bibliophile: no maximum deck size (a deck-building rule); {3}, {T}: draw a card and gain 1 life, {3} less with 200 or more cards in your starting deck');
+row('a small starting deck: {3} to activate; 200 cards: free', () => {
+  const H = mk({ me: ['Whtz, the Bibliophile'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), w = H.put('me:Whtz, the Bibliophile'); H.settle(); w.sick = false;
+  const rec = w.def.activated.find(r => /draw a card/i.test(r.a.text));
+  check('the starting deck is counted', g.startDeckSize > 0 && g.startDeckSize < 200, g.startDeckSize);
+  check('no mana: not activatable', !g.activatable(w, rec));
+  for (const m of ['C', 'C', 'C']) g.you.pool.push(m);
+  check('{3}: activatable', !!g.activatable(w, rec));
+  g.you.pool.length = 0;
+  g.startDeckSize = 200;
+  const h0 = g.you.hand.length, l0 = g.you.life;
+  check('200 cards: activatable with no mana', !!g.activatable(w, rec));
+  H.activate('me:Whtz, the Bibliophile', w.def.activated.indexOf(rec)); H.settle();
+  check('drew a card and gained 1', g.you.hand.length === h0 + 1 && g.you.life === l0 + 1, [g.you.hand.length - h0, g.you.life - l0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

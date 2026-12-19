@@ -264,6 +264,7 @@ class Game {
     // a second commander (partner with, 903.3c): its own command-zone object, its own tax (903.8) and commander damage (903.10a)
     this.commander2 = deck.commander2 ? this.newObj(deck.commander2, 'command') : null;
     if (this.commander2) { this.commander2.isCommander = true; this.you.command.push(this.commander2); }
+    this.startDeckSize = deck.defs.length + (this.commander ? 1 : 0) + (this.commander2 ? 1 : 0);   // T326 (Whtz): "cards in your starting deck" (the commanders are in it, 903.5)
   }
 
   // ── bookkeeping ───────────────────────────────────────────────────────────
