@@ -1269,6 +1269,7 @@ function staticOf(w, at, dt, def) {
 /** T326 (Summons of Saruman): the data filed a piece of this effect's own words as its condition ("an instant or sorcery spell with
  *  mana value X or less from among them"): no condition, the words already read (rd.condRead) */
 function read(e, a, def, nested) {
+  if (e && e.rdBy === 'roll_die' && e.rd && e.rd.form === 'by') return e.rd;   // T326 (Priority Boarding: read/roll_die.js dieRevealPlay)
   const r = readCore(e, a, def, nested);
   const c = e && e.condition && lc(String(e.condition.text || '').trim()).replace(/\.$/, '');
   if (r && r.form && r.form !== 'unread' && !r.unread && c && c.length > 12 && !/^(?:if|when|whenever|unless|as long as|during|only)\b/.test(c) && lc(e.text).includes(c)) r.condRead = true;

@@ -12111,6 +12111,21 @@ function rollDiceN(g, n, sides, ctx, table) {
     g.note(`    ${ns.def.name}: pays 1 life, the result ${rolls[best.i]} becomes ${best.v}`);
     rolls[best.i] = best.v;
   }
+  // T326 (Priority Boarding, read/roll_die.js def.dieRevealPlay): once each turn, after a roll, its controller may reveal the top card;
+  // one with mana value less than the result may be exiled and played this turn (the AI reveals, and exiles what it would play)
+  for (const pb of g.bf.filter(o => !o.neutered && !o.phasedOut && o.def.dieRevealPlay && (!o.used || o.used.dieReveal !== (g.table ? g.table.turnId() : g.turnKey)))) {
+    if (!rolls.length || !g.you.library.length) break;
+    if (g.isHuman && g.pilot.chooseMay && !g.pilot.chooseMay(g, Object.assign({}, ctx, { src: pb }), 'reveal the top card of your library')) continue;
+    (pb.used = pb.used || {}).dieReveal = g.table ? g.table.turnId() : g.turnKey;
+    const top = g.you.library[0], r = rolls[0];
+    g.note(`    ${pb.def.name}: reveals ${top.def.name}`);
+    if (!((top.def.mv || 0) < r)) continue;
+    const want = g.isHuman && g.pilot.chooseMay ? g.pilot.chooseMay(g, Object.assign({}, ctx, { src: pb }), 'exile ' + top.def.name + ' (you may play it this turn)') : (top.def.isLand || g.pilot.priority(g, top) > 0);
+    if (!want) continue;
+    g.move(top, 'exile'); if (top.zone !== 'exile') continue;
+    grant(g, top, { form: 'permit', dur: 'turn', verb: 'play' }, { src: pb });
+    g.note(`    ${pb.def.name}: exiles ${top.def.name}; it may be played this turn`);
+  }
   ctx.dice = rolls;
   if (sides === 20 && rolls.length && ctx.d20 == null) ctx.d20 = Math.max(...rolls);                  // the d20 result tables read this one
   g.note(`    rolled ${rolls.join(', ') || 'nothing'} (d${sides})`);

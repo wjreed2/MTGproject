@@ -23904,5 +23904,28 @@ row('The Master, Gallifrey’s End: op2 at 4 life (the most) takes the token cop
   const tok = g.bf.find(x => x.isToken && x.def.name === 'Ornithopter');
   check('a token copy of Ornithopter; op2 still at 4', !!tok && o2.you.life === 4, [o2.you.life, !!tok, H.log(/chooses|token/i, 3)]);
 });
+console.log('Priority Boarding: once each turn, after I roll a die, I may reveal my top card; one with mana value less than the result may be exiled and played this turn');
+for (const ai of [false, true]) row(`Priority Boarding (${ai ? 'AI' : 'person'}): a d20 of 11 reveals Hill Giant (4): exiled, cast this turn`, () => {
+  const H = mk({ me: ['Priority Boarding', 'Contact Other Plane', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Priority Boarding'); H.settle();
+  const hg = top(H, 'me:Hill Giant');
+  const rng = g.rng; g.rng = () => 0.5;
+  H.ans.may = true;
+  H.cast('me:Contact Other Plane', { pool: ['U', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  g.rng = rng;
+  check('Hill Giant exiled and playable this turn', hg.zone === 'exile' && hg.playableUntil != null, [hg.zone, hg.playableUntil, H.log(/Priority|rolled/i, 4)]);
+  H.cast('me:Hill Giant', { pool: ['R', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('Hill Giant cast from exile', hg.zone === 'battlefield', [hg.zone, H.log(/Hill Giant/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Priority Boarding: a revealed card with mana value not less than the result stays on top', () => {
+  const H = mk({ me: ['Priority Boarding', 'Contact Other Plane', 'Craw Wurm', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Priority Boarding'); H.settle();
+  const cw = top(H, 'me:Craw Wurm');
+  const rng = g.rng; g.rng = () => 0.1;   // a 3
+  H.cast('me:Contact Other Plane', { pool: ['U', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  g.rng = rng;
+  check('Craw Wurm (6) not exiled by a 3', cw.zone !== 'exile', [cw.zone, H.log(/Priority|rolled/i, 4)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
