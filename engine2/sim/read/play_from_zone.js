@@ -904,6 +904,12 @@ function classify(e, rd, w, at, def, a) {
     // exiled, on each turn the condition holds (rd.when, asked by Game#exilePlayable)
     { const dm = /^during any turn you attacked with an? ([a-z]+), you may play (?:that card|it)$/.exec(w);
       if (dm && !rd.dur) { const RB = require('./branch'), c = RB.read({ text: 'if you attacked with a ' + dm[1] + ' this turn' }); if (c && !c.unread && c.k !== 'text') { rd.dur = 'exiled'; rd.when = { text: 'if you attacked with a ' + dm[1] + ' this turn' }; return; } } }
+    // e2 (Robber of the Rich): "During any turn you attacked with a Rogue, you may cast that card and you may spend mana as though it
+    // were mana of any color to cast that spell.": the data split the "during" off as the condition; the same as Neyali's (rd.when)
+    { const ct = e.condition && /^during any turn you attacked with an? ([a-z]+)\.?$/.exec(lc(e.condition.text).trim());
+      if (ct && !rd.dur && /^you may (?:play|cast) (?:that card|it)(?: and you may spend mana as though it were mana of any (?:colou?r|type) to cast that spell)?$/.test(w)) {
+        const wt = 'if you attacked with a ' + ct[1] + ' this turn', c = require('./branch').read({ text: wt });
+        if (c && !c.unread && c.k !== 'text') { rd.dur = 'exiled'; rd.when = { text: wt }; rd.condRead = true; return; } } }
     // T326 batch 12: "During any turn you attacked with three or more creatures, you may play that card." (Boros Strike-Captain): the
     // same, the count of this turn's attackers (read/branch.js attacked_n); the data's restated condition is this one (condRead)
     { const dn = /^during any turn you attacked with ((?:two|three|four|five) or more creatures), you may play (?:that card|it)$/.exec(w);

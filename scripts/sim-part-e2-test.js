@@ -6095,6 +6095,24 @@ row('Myr Superion: two Forests do not cast it, two Llanowar Elves do', () => { c
   check('Myr Superion: cast with the Elves, the Forests untouched', ms.zone === 'battlefield' && es.every(o => o.tapped) && fs.every(l => !l.tapped), [ms.zone, es.map(o => o.tapped), fs.map(l => l.tapped)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 26: Robber of the Rich (attacks: if defending player has more cards in hand than you, exile their top card; cast it during any turn you attacked with a Rogue, mana of any color)
+row("Robber of the Rich: exiles the attacked player's Hill Giant, castable this turn", () => { const H = mk({ me: ['Robber of the Rich', 'Gray Ogre', 'Gray Ogre', 'Gray Ogre'], op: ['Hill Giant', 'Gray Ogre', 'Gray Ogre', 'Gray Ogre', 'Gray Ogre', 'Gray Ogre'], op2: ['Hill Giant', 'Gray Ogre', 'Gray Ogre', 'Gray Ogre', 'Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op2'); const rr = H.put('me:Robber of the Rich'); rr.sick = false; let hg = null, ok = null, sb = null;
+  ['Gray Ogre', 'Gray Ogre', 'Gray Ogre'].forEach(n => H.put('op2:' + n, 'hand'));
+  H.turn('me', { main1: () => { g.you.hand.splice(0).forEach(o => g.move(o, 'graveyard')); hg = H.find('op2:Hill Giant', ['library']); const L = go.you.library; L.splice(L.indexOf(hg), 1); L.unshift(hg); }, attack: [['me:Robber of the Rich', 'op2']], main2: () => { sb = g.you.exile.find(o => o.def.name === 'Hill Giant'); ok = !!sb && g.exilePlayable(sb); } });
+  check('Robber of the Rich: the attacked player\'s Hill Giant exiled (not the other opponent\'s), castable after attacking with the Rogue', hg && hg.zone === 'exile' && ok === true && H.G('op').you.exile.length === 0, [hg && hg.zone, ok, H.log(/Robber|exile|Hill Giant/i, 6)]);
+  H.turn('op', {}); H.turn('op2', {});
+  let later = null; H.turn('me', { main1: () => { later = sb && sb.zone === 'exile' ? g.exilePlayable(sb) : 'gone'; } });
+  check('Robber of the Rich: a turn without attacking, not castable', later === false, later);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Robber of the Rich: the defender has fewer cards in hand, nothing exiled', () => { const H = mk({ me: ['Robber of the Rich', 'Gray Ogre', 'Gray Ogre', 'Gray Ogre'], op: ['Hill Giant', 'Gray Ogre', 'Gray Ogre'], op2: ['Gray Ogre', 'Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'); const rr = H.put('me:Robber of the Rich'); rr.sick = false;
+  ['Gray Ogre', 'Gray Ogre', 'Gray Ogre'].forEach(n => H.put('me:' + n, 'hand'));
+  H.turn('me', { main1: () => { go.you.hand.splice(0).forEach(o => go.move(o, 'graveyard')); }, attack: [['me:Robber of the Rich', 'op']] });
+  check('Robber of the Rich: no card exiled', go.you.exile.length === 0 && !g.you.exile.some(o => o.home === go), [go.you.exile.map(o => o.def.name), H.log(/Robber|exile/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });

@@ -1040,6 +1040,7 @@ const READ_TAIL = [
   [/^if the creature you control entered this turn$/, () => ({ k: 'aim_entered' })],
   [/^if that player is you$/, () => ({ k: 'that_pl', who: 'that', isYou: true })],   // T326: the target player the ability chose (The Ghoul, Gunslinger; filter.js ctx.tpLast)
   [/^if (that|defending) player controls more (lands|creatures) than (you|each other player)$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: m[3] === 'you' ? 'you' : 'each' })],
+  [/^if defending player has more (cards in hand|life) than you$/, m => ({ k: 'that_pl', who: 'defending', stat: STAT[m[1]], more: 'you' })],   // e2 (Robber of the Rich)
   // T5: "if that player has more cards in hand / more life than each other player" (Battle Angels of Tyr)
   // T5: "Mogis deals 2 damage to that player unless they sacrifice a creature of their choice" (Mogis, God of Slaughter): the
   // player the trigger is about may sacrifice instead (effects.js runList asks them: Table#sacInstead); never a true / false
