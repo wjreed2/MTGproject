@@ -56,6 +56,7 @@ function phrase(p) {
   if (/^a nonbasic land card name$/.test(p)) return { kind: 'card_name', land: true, nonbasic: true };
   if (/^a card name other than a basic land card name$/.test(p)) return { kind: 'card_name', notBasicLand: true };
   if (/^another creature you control$/.test(p)) return { kind: 'own_creature' };
+  if (/^a nonland permanent$/.test(p)) return { kind: 'nonland_perm' };   // T326 (Scheming Fence): Game#_entered obj.chosenPerm (enterChoices keeps it only with the lock and inherit lines)
   if (/^a creature$/.test(p)) return { kind: 'any_creature' };   // T326 (Metamorphic Alteration): Game#_entered obj.chosenPerm, obj.chosenCopyBase (enterChoices keeps it only for a copy of the chosen creature)   // T326 day C (Dauntless Bodyguard): Game#_entered obj.chosenPerm
   if (/^an opponent$/.test(p)) return { kind: 'opponent' };
   if (/^a player$/.test(p)) return { kind: 'player' };
@@ -76,7 +77,7 @@ function phrase(p) {
 }
 
 // "As this enters, [look at …, then] choose …" on a printed line: the choice words.
-const ENTERS = /^as (?:this|it|~|[a-z0-9 ,'-]+?) enters(?: the battlefield)?(?: or is turned face up)?, (?:[^.]*?, then )?(?:you )?(?:secretly )?choose (.+?)\.?$/;
+const ENTERS = /^as (?:this|it|~|[a-z0-9 ,'-]+?) enters(?: the battlefield)?(?: or is turned face up)?, (?:[^.]*?, then )?(?:you )?(?:may )?(?:secretly )?choose (.+?)\.?$/;
 function enterLines(def) {
   const nm = lc(def && def.name), out = [];
   for (const line of String((def && def.text) || '').split('\n')) {
@@ -129,6 +130,9 @@ function enterChoices(def) {
     // T344: "secretly choose an opponent" (Guardian Archon, Emissary of Grudges): the same choice, kept hidden from the other
     // players until a "Reveal the player you chose" cost shows it (Game#_entered obj.secret; read/activated.js reveal_choice)
     if (r && /\bsecretly choose\b/.test(l)) r.secret = true;
+    // "you may choose": none is a choice too; read only where the card says so (T326 Scheming Fence), else the line stays unread
+    if (r && r.kind === 'nonland_perm' && !(/\bactivated abilities of the chosen permanent can'?t be activated\b/.test(lc(def.text)) && /\bhas all activated abilities of the chosen permanent except for loyalty abilities\b/.test(lc(def.text)))) r = null;
+    if (/\byou may (?:secretly )?choose\b/.test(l)) { if (!r || r.kind !== 'nonland_perm') continue; r.may = true; }   // (other "you may choose" lines: not this reader's, as before)
     // T326 (Anointed Peacekeeper): "As this creature enters, look at an opponent's hand, then choose any card name": the name is chosen
     // having seen that hand (Game#_entered lookOpp; pilot.chooseCardName ctx.seenHand)
     if (r && r.kind === 'card_name' && /, look at an opponent'?s hand, then choose\b/.test(l)) r.lookOpp = true;

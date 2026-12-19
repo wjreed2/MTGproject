@@ -22514,5 +22514,38 @@ row('Memory Vessel: exiled cards playable by their owners until my next turn; ha
   check('my next turn: op\'s exiled cards no longer playable', hg.zone !== 'exile' || !o.exilePlayable(hg), [hg.zone]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Scheming Fence: "As this creature enters, you may choose a nonland permanent. / Activated abilities of the chosen permanent can't be
+// activated. / This creature has all activated abilities of the chosen permanent except for loyalty abilities. You may spend mana
+// as though it were mana of any color to activate those abilities." (read/choose.js nonland_perm, Game#_entered obj.chosenPerm;
+// read/restriction.js chosen_perm, Table#actBanWhy; read/grant_ability.js inherit zone 'chosen'; read/spend_any.js inherited))
+console.log("Scheming Fence: chooses op's Pestilence: op can't use it, Fence can, paying {B} with white mana");
+for (const ai of [true, false]) row(`Scheming Fence takes Pestilence's ability, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Scheming Fence'], op: ['Pestilence', 'Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), T = g.table; const pest = H.put('op:Pestilence'); const hg = H.put('op:Hill Giant'); H.settle();
+  if (!ai) H.ans.cards = ['Pestilence'];
+  const f = H.put('me:Scheming Fence'); H.settle();
+  check('Fence chose Pestilence', f.chosenPerm && f.chosenPerm.o === pest, [f.chosenPerm && f.chosenPerm.o.def.name, H.log(/Fence/, 4)]);
+  const prec = pest.def.activated[0];
+  check('op can\'t activate Pestilence', !!T.cantActivateWhy(o, pest, prec.a), T.cantActivateWhy(o, pest, prec.a));
+  const recs = g.grantedAbilities(f).filter(r => r.from === 'Pestilence');
+  check('Fence has Pestilence\'s ability', recs.length === 1, g.grantedAbilities(f).map(r => r.a && r.a.text));
+  if (recs.length) {
+    g.you.pool.push('W'); const info = g.activatable(f, recs[0]);
+    check('payable with white mana (spend as any color)', !!info, null);
+    const l0 = o.you.life, d0 = hg.damage | 0;
+    if (info) { T.active = g; g.activate(f, recs[0], info); H.settle(); }
+    check('Pestilence\'s ability ran: 1 damage to op and to Hill Giant', o.you.life === l0 - 1 && (hg.damage | 0) === d0 + 1, [l0, o.you.life, hg.damage, H.log(/Pestilence|Fence|damage/i, 6)]);
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Scheming Fence (person) chooses nothing: no lock, no ability', () => {
+  const H = mk({ me: ['Scheming Fence'], op: ['Pestilence'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), o = H.G('op'), T = g.table; const pest = H.put('op:Pestilence'); H.settle();
+  H.ans.may = false;
+  const f = H.put('me:Scheming Fence'); H.settle();
+  check('no permanent chosen', !f.chosenPerm, f.chosenPerm && f.chosenPerm.o.def.name);
+  check('op may still activate Pestilence', !T.cantActivateWhy(o, pest, pest.def.activated[0].a), T.cantActivateWhy(o, pest, pest.def.activated[0].a));
+  check('Fence has no granted ability', g.grantedAbilities(f).filter(r => r.from).length === 0, null);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

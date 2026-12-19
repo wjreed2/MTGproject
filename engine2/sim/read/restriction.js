@@ -1040,6 +1040,9 @@ function read(e, a, def, where) {
   // T115: "If you cast a spell this way, that <kind> enters tapped" (Edgar): the graveyard permission's rider (read/play_from_zone.js
   // st.entersTapped), read there only when the card's permission holds it
   if (!rd.form && /^if you cast a spell this way, that [a-z]+ enters(?: the battlefield)? tapped\.?$/.test(lc(at).trim()) && def && (def.abilities || []).some(x => x && x.kind !== 'replacement' && (x.effects || []).some(y => y && y.op === 'play_from_zone' && ((y.rd && y.rd.st) || ((require('./play_from_zone').read(y, x, def) || {}).st) || {}).entersTapped))) { rd.form = 'by'; rd.by = 'play_from_zone'; }
+  // T326 (Scheming Fence): "Activated abilities of the chosen permanent can't be activated." the permanent chosen as it entered
+  // (read/choose.js nonland_perm, obj.chosenPerm): Table#actBanWhy, mana abilities too (605.1a)
+  if (!rd.form && rd.k === 'cant_activate' && where === 'static' && CHOSEN_LOCK.test(lc(at).trim()) && lockChosenOf(def)) { rd.form = 'by'; rd.by = 'chosen_perm'; delete rd.unread; }
   // T326 (Airtight Alibi): "Enchanted creature … can't become suspected": effects.js suspectBanned (every suspect checks it)
   if (!rd.form && /^can'?t become suspected\.?$/.test(lc(e.text).trim()) && def && def.isAura && /\benchanted creature\b[^.]*\bcan'?t become suspected\b/.test(lc(at))) { rd.form = 'by'; rd.by = 'suspect'; }
   // e2 (The Phasing of Zhalfir): "It can't phase in for as long as you control this Saga." after "Another target … phases out": the
@@ -2339,6 +2342,15 @@ function parse(def) {
   }
 }
 /** A card's printed rules, read now if the def was built without the reader (a def made at runtime). */
+// T326 (Scheming Fence): a static "Activated abilities of the chosen permanent can't be activated." on a card whose entering choice
+// is a nonland permanent (read/choose.js nonland_perm): Table#actBanWhy asks this of each permanent with a chosenPerm
+const CHOSEN_LOCK = /^activated abilities of the chosen permanent can'?t be activated\.?$/;
+function lockChosenOf(def) {
+  if (!def) return false; if ('_lockChosen' in def) return def._lockChosen;
+  const v = (def.statics || []).some(r => r && r.a && CHOSEN_LOCK.test(lc(r.a.text).trim()) && (r.a.effects || []).some(e => e && e.op === 'restriction' && e.restriction_kind === 'cant_activate'))
+    && (require('./choose').enterChoices(def) || []).some(c => c && c.kind === 'nonland_perm');
+  Object.defineProperty(def, '_lockChosen', { value: v, writable: true, configurable: true, enumerable: false }); return v;
+}
 function rdr(def) { return def ? (def.rdr || (def.rdr = printed(def))) : null; }
 /** e.rd, read now if the effect was built after the card was loaded (a granted or runtime effect). */
 function of(e, a, where) { return (e.rd && (!a || !a.text || e.rd.key.indexOf('|' + String(a.text || '') + '|') >= 0)) ? e.rd : read(e, a || {}, null, where || 'spell'); }
@@ -2350,4 +2362,4 @@ function notLegendTok(def) {
   const v = new RegExp('(?:^|\\n)(?:' + nm + '|this creature|~) isn\'?t legendary if it\'?s a token\\.?(?:\\n|$)', 'i').test(String(def.faceText || def.text || ''));
   Object.defineProperty(def, '_nlt', { value: v, writable: true, configurable: true, enumerable: false }); return v;
 }
-module.exports = { MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

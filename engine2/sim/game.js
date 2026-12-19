@@ -1142,6 +1142,7 @@ class Game {
     // (read/grant_ability.js inheritOf: which cards, in which zone; fields only)
     const fits = c => !inh.whats || inh.whats.some(w => w === 'historic' ? false : (c.def.subLc || []).includes(w) || c.def.types.has(w));
     if (inh.zone === 'top') { const c = this.you.library[0]; return c && fits(c) ? [c] : []; }
+    if (inh.zone === 'chosen') { const cp = obj.chosenPerm, c = cp && cp.o; return c && c !== obj && c.zone === 'battlefield' && (c.moves || 0) === cp.moves && !c.phasedOut ? [c] : []; }   // T326 (Scheming Fence)
     if (inh.zone === 'exile') return (this.table ? this.table.games : [this]).flatMap(h => h.you.exile).filter(c => (inh.counter ? ((c.counters || {})[inh.counter] || 0) > 0 : (c.exiledWith === obj || obj.imprinted === c)) && fits(c));   // (e2 Rex: inh.counter, any card in exile with that counter)
     if (inh.zone === 'battlefield') {
       const all = this.bf.map(o => [o, true]).concat((inh.whose === 'any' || inh.whose === 'opp') && this.table ? this.foreignBf().map(o => [o, false]) : []).filter(([o, mine]) => inh.whose !== 'opp' || !mine);
@@ -1639,6 +1640,14 @@ class Game {
         obj.chosenPerm = pick && cands.includes(pick) ? { o: pick, moves: pick.moves || 0 } : null; this.note(`    ${obj.def.name}: chooses ${obj.chosenPerm ? pick.def.name : 'no creature'}`); }
       // T326 (Metamorphic Alteration): "As this Aura enters, choose a creature": any creature on the battlefield; its copiable values
       // as chosen are kept (obj.chosenCopyBase) for "Enchanted creature is a copy of the chosen creature" (Game#auraCopies)
+      // T326 (Scheming Fence): "As this creature enters, you may choose a nonland permanent": any player's other than itself (the
+      // person picks one or none; the AI an opponent's with the most activated abilities, highest mana value first, else none)
+      else if (c.kind === 'nonland_perm') { const cands = this.bf.concat(this.table ? this.foreignBf() : []).filter(o => o !== obj && !o.phasedOut && !(o.home || this).isLandObj(o));
+        const acts = o => (o.def.activated || []).length + (o.def.manaAbilities || []).length;
+        const pick = !cands.length ? null : this.isHuman ? (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: obj }, 'choose a nonland permanent') ? null : [].concat(this.pilot.chooseCards(this, cands, 1, 'choose', `${obj.def.name}: choose a nonland permanent`) || []).find(o => cands.includes(o)) || null)
+          : cands.filter(o => (o.home || this) !== this && acts(o) > 0).sort((a, b) => acts(b) - acts(a) || (b.def.mv || 0) - (a.def.mv || 0))[0] || null;
+        obj.chosenPerm = pick ? { o: pick, moves: pick.moves || 0 } : null;
+        this.note(`    ${obj.def.name}: chooses ${pick ? pick.def.name : 'no permanent'}`); }
       else if (c.kind === 'any_creature') { const cands = this.bf.concat(this.table ? this.foreignBf() : []).filter(o => o !== obj && !o.phasedOut && (o.home || this).isCreature(o));
         const val = o => (o.def.mv || 0) + (o.home || this).chars(o).power + (o.home || this).chars(o).toughness;
         const pick = !cands.length ? null : this.isHuman && this.pilot.chooseCreatures ? ([].concat(this.pilot.chooseCreatures(this, cands, 1, 'copy', { src: obj, copyTarget: true }) || []).find(o => cands.includes(o)) || null) : cands.slice().sort((a, b) => val(b) - val(a))[0];
@@ -11610,7 +11619,10 @@ function spendAnyRecs(d) {
   const out = [];
   for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
     if (!e || !['grant_ability', 'restriction', 'cost_reduction', 'add_mana'].includes(e.op)) continue;   // (T326 add_mana: Nathan Drake)
-    const sp = SA.read(e.text || rec.a.text);
+    let sp = SA.read(e.text || rec.a.text);
+    // T326 (Scheming Fence): the data's grant holds only "all activated abilities of …"; the sentence after it in the line is the
+    // spend rule for those inherited abilities
+    if (!sp && e.op === 'grant_ability' && e.text) { const sp2 = SA.read(String(rec.a.text || '').trim().split(/\.\s+/).pop()); if (sp2 && !sp2.unread && sp2.scope && sp2.scope.kind === 'inherited') sp = sp2; }
     if (sp && !sp.unread) { out.push({ rec, sp }); break; }
   }
   return out;
