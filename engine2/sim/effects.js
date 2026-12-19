@@ -5972,7 +5972,8 @@ const OPS = {
       if (rd.tapAfter) { const tp = hit.filter(o => o.zone === 'battlefield' && !o.tapped); for (const o of tp) o.tapped = true; if (tp.length) { g.dirty(); if (g.tappedNow) g.tappedNow(tp); } }
       ctx.last = hit; return hit.length > 0;
     }
-    const kind = rd.kind || '+1/+1';
+    // T326 (Aragorn, Company Leader; read/put_counter.js choiceKinds): "your choice of a counter from among …", picked as it resolves
+    const kind = rd.form === 'put' && rd.choiceKinds && rd.choiceKinds.length ? (!ctx.announcing && g.pilot.chooseCounterKind ? g.pilot.chooseCounterKind(g, ctx.src, rd.choiceKinds) : rd.choiceKinds[0]) : rd.kind || '+1/+1';
     const by = { by: g };
     if (rd.form === 'time_each') return ctx.announcing ? false : timeEach(g, ctx, rd.n, 1);   // T326: Dust of Moments
     // e2 (Elrond): one counter on each of up to X targets, X counted now (the scry event): the same effect with that many targets

@@ -550,6 +550,9 @@ function read(e, a, def, where, ptext, prev) {
   // ── "target player puts … on each creature they control" / "each creature target player controls" ──
   if (who === 'target_player' && obj && obj.all) rd.eachPlayer = true;
   if (/\bup to\b/.test(t) || (obj && e.target.up_to)) rd.upTo = true;
+  // T326 (Aragorn, Company Leader): "put your choice of a counter from among first strike, vigilance, deathtouch, and lifelink on ~": one
+  // counter of a kind its controller picks as it resolves (effects.js; pilot.chooseCounterKind), as "enters with your choice of" does
+  if (rd.form === 'put' && kind && / \(chosen\)$/.test(kind) && /\byour choice of an? counter from among\b/.test(t || aw)) rd.choiceKinds = kind.replace(/ \(chosen\)$/, '').split(/,? or |, /).map(s => s.trim()).filter(Boolean);
   if (!kind && !rd.unread) rd.unread = 'counter kind: ' + (t || aw).slice(0, 100);
   return rd;
 }

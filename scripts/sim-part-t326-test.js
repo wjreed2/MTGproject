@@ -22907,5 +22907,36 @@ row("Young Deathclaws gone: no scavenge for Hill Giant", () => {
   const g = H.G('me'); H.put('me:Centaur Courser'); H.put('me:Hill Giant', 'graveyard'); for (let i = 0; i < 4; i++) H.put('me:Mountain'); H.settle();
   check('no scavenge option', !g.graveyardKeywordOptions().some(o => o.kind === 'scavenge'), g.graveyardKeywordOptions().map(o => o.kind));
 });
+// (Aragorn, Company Leader: "Whenever the Ring tempts you, if you chose a creature other than Aragorn as your Ring-bearer, put your choice
+// of a counter from among first strike, vigilance, deathtouch, and lifelink on Aragorn." (the data files no event: read/trigger_state_trigger.js
+// 'ring' head, moved to state_trigger as Galadriel's) and "Whenever you put one or more counters on Aragorn, put one of each of those kinds
+// of counters on up to one other target creature." (read/put_counter.js same_counters evt_kinds))
+console.log("Aragorn, Company Leader: tempted with Hill Giant as Ring-bearer: a keyword counter on Aragorn, then one of that kind on Hill Giant; Aragorn as bearer: nothing");
+row("Aragorn: the Ring tempts me, Hill Giant chosen -> a first strike/vigilance/deathtouch/lifelink counter on Aragorn and the same kind on Hill Giant", () => {
+  const H = mk({ me: ['Aragorn, Company Leader', 'Hill Giant', 'Call of the Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ar = H.put('me:Aragorn, Company Leader'); const hg = H.put('me:Hill Giant'); H.put('me:Call of the Ring'); H.settle();
+  g.pilot.chooseRingBearer = (gg, cands) => cands.find(o => o.def.name === 'Hill Giant') || cands[0];
+  H.turn('me', {});
+  const KW = ['first strike', 'vigilance', 'deathtouch', 'lifelink'];
+  const ak = Object.keys(ar.counters || {}).filter(k => KW.includes(k) && ar.counters[k] > 0);
+  check('one keyword counter on Aragorn', ak.length === 1 && ar.counters[ak[0]] === 1, [ar.counters, H.log(/Aragorn|Ring|counter/i, 10)]);
+  check('the same kind on Hill Giant', ak.length === 1 && (hg.counters || {})[ak[0]] === 1, [hg.counters, ar.counters]);
+  const kws = o => { const k = g.chars(o).keywords; return k && k.has ? k : new Set(k || []); };
+  check('Hill Giant has that keyword', ak.length === 1 && kws(hg).has(ak[0]), [ak, [...kws(hg)]]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Aragorn: the Ring tempts me, Aragorn chosen as Ring-bearer -> no counter", () => {
+  const H = mk({ me: ['Aragorn, Company Leader', 'Hill Giant', 'Call of the Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ar = H.put('me:Aragorn, Company Leader'); const hg = H.put('me:Hill Giant'); H.put('me:Call of the Ring'); H.settle();
+  g.pilot.chooseRingBearer = (gg, cands) => cands.find(o => o === ar) || cands[0];
+  H.turn('me', {});
+  check('no counters on Aragorn or Hill Giant', !Object.keys(ar.counters || {}).some(k => ar.counters[k] > 0) && !Object.keys(hg.counters || {}).some(k => hg.counters[k] > 0), [ar.counters, hg.counters, H.log(/Aragorn|Ring/i, 8)]);
+});
+row("Aragorn: an opponent is tempted -> nothing for Aragorn", () => {
+  const H = mk({ me: ['Aragorn, Company Leader', 'Hill Giant'], op: ['Call of the Ring', 'Centaur Courser'], op2: [] }, { ai: true, cards });
+  const ar = H.put('me:Aragorn, Company Leader'); H.put('me:Hill Giant'); H.put('op:Call of the Ring'); H.put('op:Centaur Courser'); H.settle();
+  H.turn('op', {});
+  check('no counters on Aragorn', !Object.keys(ar.counters || {}).some(k => ar.counters[k] > 0), [ar.counters]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
