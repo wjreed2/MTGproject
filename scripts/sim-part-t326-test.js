@@ -21697,5 +21697,24 @@ row('the AI fits two: with only Hill Giant (4) and Grizzly Bears (2) and Craw Wu
   check('after III the Saga is gone and the stolen creatures are op\'s again (or died fighting)', !g.bf.some(o => o.def.name === 'The Super Hero Civil War') && !g.bf.some(o => g.isCreature(o)), [H.bf('me'), H.bf('op'), H.log(/fights|control|Civil/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Serene Master: whenever it blocks, exchange its power and the power of target creature it's blocking until end of combat");
+row('Serene Master (0/2) blocks Hill Giant (3/3): they exchange powers, the Giant dies, the Master survives; after combat it is 0/2 again', () => {
+  const H = mk({ me: ['Serene Master'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), sm = H.put('me:Serene Master'), hg = H.put('op:Hill Giant'); H.settle();
+  g.pilot.chooseBlocks = (gg, atts) => new Map([[atts.find(o => o.def.name === 'Hill Giant'), [sm]]]);
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('Hill Giant died, Serene Master lives with no damage left', hg.zone === 'graveyard' && sm.zone === 'battlefield', [hg.zone, sm.zone, H.log(/exchange|dies|Serene|Giant/i, 8)]);
+  check('the Master is 0/2 again after combat', H.pt('me:Serene Master') === '0/2', H.pt('me:Serene Master'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('the powers swap only until end of combat: blocking a Craw Wurm (6/4), the Master is 6/2 and the Wurm 0/4 in combat: the Wurm dies, the Master lives', () => {
+  const H = mk({ me: ['Serene Master'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), sm = H.put('me:Serene Master'), cw = H.put('op:Craw Wurm'); H.settle();
+  g.pilot.chooseBlocks = (gg, atts) => new Map([[atts.find(o => o.def.name === 'Craw Wurm'), [sm]]]);
+  const l0 = g.you.life;
+  H.turn('op', { attack: [['op:Craw Wurm', 'me']] });
+  check('Craw Wurm (dealt 6) died; the Master was dealt 0 (Wurm at power 0) and lives; no damage to me', cw.zone === 'graveyard' && sm.zone === 'battlefield' && g.you.life === l0, [cw.zone, sm.zone, l0 - g.you.life, H.log(/exchange|dies/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

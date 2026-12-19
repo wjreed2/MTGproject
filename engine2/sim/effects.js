@@ -11380,8 +11380,24 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
 /** set_pt has no op of its own in the table: a doubling or a switch is the pump reader's, the rest is a shape. */
 function setPT(g, e, ctx) {
   const rd = shapeRead(e, ctx);
+  if (rd.form === 'exchange_power') return exchangePower(g, e, ctx);
   if (rd.form === 'by' && rd.by === 'pump') { const dr = PUMP.doubling(e); if (!dr) return null; return dr.switch ? OPS.pump(g, PUMP_OF.get(e) || (PUMP_OF.set(e, Object.assign({}, e, { op: 'pump' })), PUMP_OF.get(e)), ctx) : doublePT(g, e, ctx, dr); }
   return shapeOp(g, e, ctx);
+}
+// T326 (Serene Master, read/set_pt.js 'exchange_power'): "exchange its power and the power of target creature it's blocking until end of
+// combat": the attacker it blocks is targeted as the trigger goes on the stack; as it resolves each gets the other's power then, a set
+// base power (layer 7b, Game#_chars m.setPow) until end of combat; either gone or the target illegal: nothing (608.2b)
+function exchangePower(g, e, ctx) {
+  const src = ctx.src, T = g.table;
+  const cands = () => (T ? T.games : [g]).flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && o !== src && (o.home || g).isCreature(o) && F.matches(g, { text: "it's blocking" }, o, src) && legalTarget(g, o, ctx));
+  const pk = chosen(g, e, ctx, () => { const cs = cands(); return cs.length ? ((g.pilot.chooseEnemyTargets(g, cs, 1, 'damage', () => cs) || []).filter(x => cs.includes(x)).slice(0, 1)) : []; });
+  if (ctx.announcing) return false;
+  const o = pk[0];
+  if (!o || !cands().includes(o) || !src || src.zone !== 'battlefield' || !g.isCreature(src)) return false;
+  const h = o.home || g, a = g.chars(src).power, b = h.chars(o).power;
+  g.addMod(src, { setPow: b, until: 'combat' }); h.addMod(o, { setPow: a, until: 'combat' });
+  g.note(`    ${src.def.name} and ${o.def.name} exchange power until end of combat: ${a} ↔ ${b}`);
+  return true;
 }
 const RD_SHAPE = require('./read/change_type');
 const RD_TF = require('./read/transform_flip');
