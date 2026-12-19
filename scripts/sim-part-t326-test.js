@@ -21716,5 +21716,178 @@ row('the powers swap only until end of combat: blocking a Craw Wurm (6/4), the M
   check('Craw Wurm (dealt 6) died; the Master was dealt 0 (Wurm at power 0) and lives; no damage to me', cw.zone === 'graveyard' && sm.zone === 'battlefield' && g.you.life === l0, [cw.zone, sm.zone, l0 - g.you.life, H.log(/exchange|dies/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Archangel of Strife: as it enters each player chooses war or peace; creatures of players who chose war get +3/+0, of those who chose peace +0/+3");
+row('AI table: I (its controller) choose war, op and op2 peace: my creatures +3/+0, theirs +0/+3', () => {
+  const H = mk({ me: ['Archangel of Strife', 'Hill Giant'], op: ['Grizzly Bears'], op2: ['Gray Ogre'], }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Hill Giant'); H.put('op:Grizzly Bears'); H.put('op2:Gray Ogre'); H.settle();
+  H.cast('me:Archangel of Strife', { pool: ['W', 'W', 'C', 'C', 'C', 'C', 'C'] });
+  check('choices: me war, op peace, op2 peace', H.log(/ me chooses war$/, 3).length === 1 && H.log(/chooses peace/i, 3).length === 2, H.log(/chooses/i, 4));
+  check('Hill Giant 6/3, Archangel 9/6; Grizzly Bears 2/5, Gray Ogre 2/5', H.pt('me:Hill Giant') === '6/3' && H.pt('me:Archangel of Strife') === '9/6' && H.pt('op:Grizzly Bears') === '2/5' && H.pt('op2:Gray Ogre') === '2/5', [H.pt('me:Hill Giant'), H.pt('me:Archangel of Strife'), H.pt('op:Grizzly Bears'), H.pt('op2:Gray Ogre')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a person chooses peace: my creatures +0/+3; when the Archangel leaves, every bonus ends', () => {
+  const H = mk({ me: ['Archangel of Strife', 'Hill Giant'], op: ['Grizzly Bears'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Hill Giant'); H.put('op:Grizzly Bears'); H.settle();
+  H.ans.named_mode = 1;
+  H.cast('me:Archangel of Strife', { pool: ['W', 'W', 'C', 'C', 'C', 'C', 'C'] });
+  check('Hill Giant 3/6 (I chose peace)', H.pt('me:Hill Giant') === '3/6', [H.pt('me:Hill Giant'), H.log(/chooses/i, 4)]);
+  const ar = g.bf.find(o => o.def.name === 'Archangel of Strife'); g.destroy(ar); H.settle();
+  check('after it dies: Hill Giant 3/3, Grizzly Bears 2/2', H.pt('me:Hill Giant') === '3/3' && H.pt('op:Grizzly Bears') === '2/2', [H.pt('me:Hill Giant'), H.pt('op:Grizzly Bears')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Tezzeret the Schemer: -7 emblem: at the beginning of combat on your turn, target artifact you control becomes an artifact creature with base power and toughness 5/5");
+row('-7: the emblem makes my Sol Ring a 5/5 artifact creature at my next beginning of combat, not on op\'s turn', () => {
+  const H = mk({ me: ['Tezzeret the Schemer', 'Sol Ring'], op: ['Sol Ring'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), tz = H.put('me:Tezzeret the Schemer'), sr = H.put('me:Sol Ring'), osr = H.put('op:Sol Ring');
+  tz.counters = Object.assign({}, tz.counters, { loyalty: 7 }); H.settle();
+  H.activate('me:Tezzeret the Schemer', 2, { loyalty: true });
+  check('I have the emblem', (g.you.emblems || []).length === 1 || (g.emblems || []).length === 1, [g.you.emblems, g.emblems, H.log(/emblem/i, 3)]);
+  H.turn('op', {});
+  check('op\'s Sol Ring is not a creature (not my turn, not mine)', !op.isCreature(osr) && !g.isCreature(sr));
+  H.turn('op2', {}); H.turn('me', {});
+  check('my Sol Ring is a 5/5 artifact creature', g.isCreature(sr) && H.pt('me:Sol Ring') === '5/5' && sr.def.types.has('artifact'), [g.isCreature(sr), H.pt('me:Sol Ring'), H.log(/Sol Ring|emblem|becomes/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Timecrafting: remove X time counters from target permanent or suspended card, or put X on target permanent with a time counter on it or suspended card');
+row("AI, X=3, remove mode: my suspended Rift Bolt (3 time counters) loses all three and is cast; op's Lotus Bloom untouched", () => {
+  const H = mk({ me: ['Timecrafting', 'Rift Bolt'], op: ['Lotus Bloom'], op2: [] }, { ai: true, cards });
+  const rb = H.put('me:Rift Bolt', 'exile'); rb.counters = { time: 3 };
+  const lb = H.put('op:Lotus Bloom', 'exile'); lb.counters = { time: 3 }; H.settle();
+  H.cast('me:Timecrafting', { x: 3, modes: [0], pool: ['R', 'C', 'C', 'C'] });
+  check('Rift Bolt left exile (cast), Lotus Bloom still 3', rb.zone !== 'exile' && lb.counters.time === 3, [rb.zone, rb.counters, lb.counters, H.log(/Timecrafting|Rift|time counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("person, X=2, put mode on op's suspended Lotus Bloom: 3 -> 5", () => {
+  const H = mk({ me: ['Timecrafting', 'Rift Bolt'], op: ['Lotus Bloom'], op2: [] }, { ai: false, cards });
+  const lb = H.put('op:Lotus Bloom', 'exile'); lb.counters = { time: 3 }; H.settle();
+  H.ans.modes = [1]; H.ans.cards = ['Lotus Bloom'];
+  H.cast('me:Timecrafting', { x: 2, modes: [1], pool: ['R', 'C', 'C'] });
+  check('Lotus Bloom has 5 time counters', lb.counters.time === 5, [lb.counters, H.log(/Timecrafting|Lotus|time counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Goblin Game: each player hides at least one item; each loses life equal to the items revealed; the fewest (all tied) lose half their life, rounded up');
+row('three AI players at 40: each hides 11 and loses 11 (29); all tied for fewest: each loses 15 (14)', () => {
+  const H = mk({ me: ['Goblin Game'], op: [], op2: [] }, { ai: true, cards });
+  H.cast('me:Goblin Game', { pool: ['R', 'R', 'C', 'C', 'C', 'C', 'C'] });
+  check('each at 14', H.t.games.every(h => h.you.life === 14), [H.life(), H.log(/items|fewest/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a person hides 3 at 40 life (op and op2, AI, hide 11): I lose 3, then I alone revealed the fewest: half of 37 rounded up, 19: I end at 18; they at 29', () => {
+  const H = mk({ me: ['Goblin Game'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.ans.chosen_number = 3;
+  H.cast('me:Goblin Game', { pool: ['R', 'R', 'C', 'C', 'C', 'C', 'C'] });
+  check('me 18, op 29, op2 29', g.you.life === 18 && H.G('op').you.life === 29 && H.G('op2').you.life === 29, [H.life(), H.log(/items|fewest/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Lich: as it enters you lose your whole life total and stay in; life gained is cards drawn; damage is that many nontoken permanents sacrificed or the game; Lich to the graveyard loses the game');
+row('Lich cast at 40: I go to 0 and am still in; gaining 3 life draws 3 cards instead, life stays 0', () => {
+  const H = mk({ me: ['Lich'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Lich', { pool: ['B', 'B', 'B', 'B'] }); H.settle();
+  check('Lich on the battlefield, me at 0, not out', H.bf('me').includes('Lich') && g.you.life === 0 && !g.over, [g.you.life, g.over, H.log(/Lich|life/i, 6)]);
+  check('the others at 40', H.G('op').you.life === 40 && H.G('op2').you.life === 40);
+  const h0 = g.you.hand.length; g.gainLife(3); H.settle();
+  check('drew 3, life still 0', g.you.hand.length === h0 + 3 && g.you.life === 0, [g.you.hand.length - h0, g.you.life, H.log(/draw|gain/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Lich at 0 with four lands: Lightning Bolt (3) at me: I go to -3 and sacrifice three nontoken permanents, still in', () => {
+  const H = mk({ me: ['Lich', 'Swamp', 'Island', 'Forest', 'Plains'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Lich', { pool: ['B', 'B', 'B', 'B'] }); H.settle();
+  for (const n of ['Swamp', 'Island', 'Forest', 'Plains']) H.put('me:' + n);
+  H.cast('op:Lightning Bolt', { aim: 'player:me' }); H.settle();
+  const left = g.bf.filter(o => !o.token).length;
+  check('two nontoken permanents left of five (three sacrificed), me still in at -3', left === 2 && g.you.life === -3 && !g.over, [H.bf('me'), g.you.life, g.over, H.log(/sacrific|Lich|damage/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Lich alone at 0: Lightning Bolt at me: one nontoken permanent (Lich itself) sacrificed, then two more can\'t be: I lose the game', () => {
+  const H = mk({ me: ['Lich'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Lich', { pool: ['B', 'B', 'B', 'B'] }); H.settle();
+  H.cast('op:Lightning Bolt', { aim: 'player:me' }); H.settle();
+  check('I am out of the game', !!g.over, [g.over, H.bf('me'), H.log(/sacrific|lose|Lich/i, 8)]);
+  check('op and op2 still in', !H.G('op').over && !H.G('op2').over);
+});
+row('Lich destroyed by Naturalize: it goes to my graveyard and I lose the game (at 0 life or not)', () => {
+  const H = mk({ me: ['Lich', 'Naturalize'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Lich', { pool: ['B', 'B', 'B', 'B'] }); H.settle();
+  H.cast('me:Naturalize', { aim: 'me:Lich', pool: ['G', 'C'] }); H.settle();
+  check('Lich in my graveyard, I am out', H.z('me', 'graveyard').includes('Lich') && !!g.over, [g.over, H.z('me', 'graveyard'), H.log(/Lich|lose/i, 8)]);
+});
+console.log('look at the top card; if it is the kind, may reveal it into hand; if not put into hand, may put it into the graveyard (The Biblioplex, Traveling Botanist, Archghoul of Thraben, Gathering Stone, Sarinth Steelseeker, Territory Culler)');
+const lkTop = (H, s) => { const g = H.G(s.split(':')[0]), o = H.find(s); if (o.zone !== 'library') g.move(o, 'library'); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); return o; };
+row('The Biblioplex with an empty hand: {2},{T}: Opt on top: into my hand (AI)', () => {
+  const H = mk({ me: ['The Biblioplex', 'Opt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:The Biblioplex'); for (const o of g.you.hand.slice()) g.move(o, 'library'); lkTop(H, 'me:Opt');
+  H.activate('me:The Biblioplex', 0, { pool: ['C', 'C'] });
+  check('Opt in hand', H.z('me', 'hand').includes('Opt'), [H.z('me', 'hand'), H.log(/Biblioplex|Opt|look/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('The Biblioplex with three cards in hand: the look ability can\'t be activated', () => {
+  const H = mk({ me: ['The Biblioplex', 'Opt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:The Biblioplex'); while (g.you.hand.length > 3) g.move(g.you.hand[0], 'library'); while (g.you.hand.length < 3) g.move(g.you.library[g.you.library.length - 1], 'hand');
+  const o = g.bf.find(x => x.def.name === 'The Biblioplex'), rec = o.def.activated.find(r => !/^\{T\}: Add/.test(r.a.text || ''));
+  check('activation condition false at 3 cards', g.activationCondition(o, rec.a) === false, [g.you.hand.length]);
+  while (g.you.hand.length < 7) g.move(g.you.library[g.you.library.length - 1], 'hand');
+  check('and true at 7', g.activationCondition(o, rec.a) === true, [g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('The Biblioplex, a person, Forest on top (not an instant or sorcery): not asked for the hand; asked for the graveyard, yes: Forest in my graveyard', () => {
+  const H = mk({ me: ['The Biblioplex', 'Forest'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:The Biblioplex'); for (const o of g.you.hand.slice()) g.move(o, 'library'); lkTop(H, 'me:Forest');
+  H.ans.may = true;
+  H.activate('me:The Biblioplex', 0, { pool: ['C', 'C'] });
+  check('Forest in graveyard, not in hand', H.z('me', 'graveyard').includes('Forest') && !H.z('me', 'hand').includes('Forest'), [H.z('me', 'graveyard'), H.asked, H.log(/Forest|look/i, 6)]);
+  check('asked once (the graveyard), never for the hand', H.asked.filter(q => /^may/.test(q)).length === 1 && !H.asked.some(q => /into your hand/.test(q)), H.asked);
+});
+row('Traveling Botanist tapped by attacking: Forest second from top (Opt drawn in the draw step): Forest into my hand (AI)', () => {
+  const H = mk({ me: ['Traveling Botanist', 'Forest', 'Opt'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Traveling Botanist'); for (const o of H.G('me').you.hand.slice()) H.G('me').move(o, 'library'); lkTop(H, 'me:Forest'); lkTop(H, 'me:Opt');
+  H.turn('me', { attack: [['me:Traveling Botanist', 'op']] });
+  check('Forest drawn into hand by the trigger', H.log(/reveals Forest and puts it into their hand/).length > 0, [H.log(/Botanist|Forest|look/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Archghoul of Thraben dies, a person; Walking Corpse (a Zombie) on top: asked for the hand, no; then the graveyard, yes', () => {
+  const H = mk({ me: ['Archghoul of Thraben', 'Walking Corpse', 'Naturalize'], op: ['Lightning Bolt'], op2: [] }, { ai: false, cards });
+  H.put('me:Archghoul of Thraben'); lkTop(H, 'me:Walking Corpse');
+  H.ans.may = { seq: [false, true] };
+  H.cast('op:Lightning Bolt', { aim: 'me:Archghoul of Thraben' }); H.settle();
+  check('Archghoul and Walking Corpse in my graveyard', H.z('me', 'graveyard').includes('Archghoul of Thraben') && H.z('me', 'graveyard').includes('Walking Corpse'), [H.z('me', 'graveyard'), H.asked, H.log(/Archghoul|Corpse|look/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Archghoul of Thraben dies (AI); Walking Corpse on top: into my hand', () => {
+  const H = mk({ me: ['Archghoul of Thraben', 'Walking Corpse'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  H.put('me:Archghoul of Thraben'); lkTop(H, 'me:Walking Corpse');
+  H.cast('op:Lightning Bolt', { aim: 'me:Archghoul of Thraben' }); H.settle();
+  check('Walking Corpse in hand', H.z('me', 'hand').includes('Walking Corpse'), [H.z('me', 'hand'), H.log(/Archghoul|Corpse|look/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Gathering Stone (AI names its own type, here not Zombie): Walking Corpse on top stays on top; at my upkeep with Zombie chosen, Walking Corpse into my hand', () => {
+  const H = mk({ me: ['Gathering Stone', 'Walking Corpse'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); lkTop(H, 'me:Walking Corpse');
+  H.cast('me:Gathering Stone', { pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  const o = g.bf.find(x => x.def.name === 'Gathering Stone');
+  check('Stone in play, chose a non-Zombie type; Corpse not in hand', !!o && o.chosenType && o.chosenType !== 'zombie' && !H.z('me', 'hand').includes('Walking Corpse'), [o && o.chosenType, H.z('me', 'hand')]);
+  o.chosenType = 'zombie'; lkTop(H, 'me:Walking Corpse');
+  H.turn('me');
+  check('upkeep: reveals Walking Corpse into hand', H.log(/reveals Walking Corpse/i).length > 0 && H.z('me', 'hand').includes('Walking Corpse'), [H.log(/Stone|Corpse|look|reveal/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Sarinth Steelseeker: an artifact I control enters, Forest on top: into my hand (AI)', () => {
+  const H = mk({ me: ['Sarinth Steelseeker', 'Sol Ring', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Sarinth Steelseeker'); lkTop(H, 'me:Forest'); H.put('me:Sol Ring'); H.settle();
+  check('Forest in hand', H.z('me', 'hand').includes('Forest'), [H.z('me', 'hand'), H.log(/Sarinth|Forest|look/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Territory Culler: landfall, Walking Corpse (a creature) on top: into my hand; an opponent\'s land does nothing', () => {
+  const H = mk({ me: ['Territory Culler', 'Forest', 'Walking Corpse'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  H.put('me:Territory Culler'); lkTop(H, 'me:Walking Corpse');
+  H.put('op:Forest'); H.settle();
+  check('op land: Corpse still on top', H.G('me').you.library[0].def.name === 'Walking Corpse');
+  H.put('me:Forest'); H.settle();
+  check('my land: Corpse in hand', H.z('me', 'hand').includes('Walking Corpse'), [H.z('me', 'hand'), H.log(/Culler|Corpse|look/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

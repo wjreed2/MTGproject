@@ -378,7 +378,12 @@ const put = (e, rd) => { Object.defineProperty(e, 'rd', { value: rd, enumerable:
 /** Read every change_type / set_pt effect of one ability. Each sentence is read once; its other effects are 'part'. */
 function readAbility(a, def) {
   if (!a) return;
-  const list = []; walk(a.effects, e => { if (OPS.has(e.op)) list.push(e); });
+  // T326 (Tezzeret the Schemer): 'You get an emblem with "At the beginning of combat on your turn, target artifact you control becomes
+  // …"': the emblem's own effects (the grant's sub) are read with the emblem's quoted ability, not the loyalty ability around it
+  const inEmblem = new Set();
+  if (/\byou get an emblem with "/i.test(String(a.text || ''))) walk(a.effects, x => { if (x.op === 'grant_ability' && Array.isArray(x.sub) && x.sub.length && x.text && x.granted && x.granted.kind === 'triggered' && x.granted.event) {
+    walk(x.sub, y => inEmblem.add(y)); readAbility({ kind: 'triggered', text: x.text, effects: x.sub, trigger: { event: x.granted.event } }, def); } });
+  const list = []; walk(a.effects, e => { if (OPS.has(e.op) && !inEmblem.has(e)) list.push(e); });
   if (!list.length) return;
   const { list: sents, quotes } = sentences(a.text || '');
   const used = new Map();

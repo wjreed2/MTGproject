@@ -15,6 +15,12 @@ function read(e, a, def, where) {
   // T326 (Pain's Reward): each player may bid, you open at any number, each in turn order may top it; the high bidder loses that
   // much and draws (effects.js lifeOp 'bid_any': ctx.bidWinner, read/draw.js who 'bidder')
   if (/^the high bidder loses life equal to the high bid$/.test(lc(e.text || '').trim().replace(/\.$/, '')) && /each player may bid life\. you start the bidding with a bid of any number\. in turn order, each player may top the high bid\. the bidding ends if the high bid stands\. the high bidder loses life equal to the high bid and draws (?:a card|\w+ cards)\.?/.test(lc(at).trim())) { rd.form = 'bid_any'; return rd; }
+  // T326 (Goblin Game): "Each player hides at least one item, then all players reveal them simultaneously. Each player loses life equal
+  // to the number of items they revealed." (each player names a number, 1 or more, secretly: effects.js lifeOp 'items_hide', ctx.items)
+  // and "The player who revealed the fewest items then loses half their life, rounded up. If two or more players are tied for fewest,
+  // each loses half their life, rounded up." ('items_fewest'; the data's condition is this sentence's subject)
+  if (/^each player hides at least one item, then all players reveal them simultaneously\. each player loses life equal to the number of items they revealed\.?$/.test(lc(e.text || '').trim())) { rd.form = 'items_hide'; rd.who = 'each'; return rd; }
+  if (/^the player who revealed the fewest items then loses half their life, rounded up\. if two or more players are tied for fewest, each loses half their life, rounded up\.?$/.test(lc(e.text || '').trim()) && (!e.condition || /^the player who revealed the fewest items \(or all tied for fewest\)$/i.test(String(e.condition.text || '').trim()))) { rd.form = 'items_fewest'; rd.who = 'each'; rd.condRead = true; return rd; }
   if (/^you and target spell'?s controller bid life\. you start the bidding with a bid of 1\. in turn order, each player may top the high bid\. the bidding ends if the high bid stands\. the high bidder loses life equal to the high bid\.?$/.test(lc(e.text || '').trim())) { rd.form = 'bid_life'; return rd; }
   if (/^any player may pay half their life, rounded up\.?$/.test(lc(e.text).trim())) { rd.form = 'any_pay_half'; rd.who = 'any'; return rd; }
   const all = w + ' ' + f;
@@ -27,6 +33,9 @@ function read(e, a, def, where) {
     // T326 (Phyrexian Processor): "As this artifact enters, pay any amount of life.": its controller names it as it enters (614.12),
     // effects.js any_amount keeps it on the permanent (obj.enterLifePaid, read/amount.js enterLifePaid); read/replacement.js runs it
     if (/^as (?:this (?:artifact|creature|permanent)|~) enters, pay any amount of life\.?$/.test(lc(at).trim())) { rd.form = 'any_amount'; rd.entering = true; return rd; }
+    // T326 (Lich): "As this enchantment enters, you lose life equal to your life total.": run as it enters (read/replacement.js
+    // enters_lose_all); effects.js lose_all takes the whole total (nothing when it is 0 or less: 107.1b)
+    if (/^as (?:this (?:enchantment|artifact|creature|permanent)|~) enters, you lose life equal to your life total\.?$/.test(lc(at).trim())) { rd.form = 'lose_all'; rd.entering = true; return rd; }
     // T60: "As this land enters, you may pay N life. If you don't, it enters tapped" (the pay-life MDFC lands): Game#_entersTapped
     // asks and pays it (read/restriction.js entersTappedForm 'pay_life'); read/replacement.js files the record as enters_tapped
     { const pm = /^as (?:this land|~) enters, you may pay (\d+) life\. if you don'?t, it enters tapped\.?$/.exec(lc(at).trim());

@@ -1597,6 +1597,7 @@ const WORDS = [
   /^(?:their |your )?first (multicolored|instant|sorcery|creature) spell each turn$/,   // 190 (filter: first spell of a kind this turn)
   /^if it'?s the first ([a-z]+) spell(?:, the first ([a-z]+) spell)?,? or the first ([a-z]+) spell(?: other than ([a-z ,'-]+?))? you'?ve cast this turn$/,   // 191
   /^if (?:it|that creature) had (no|a|an|one or more|two or more|three or more) ([a-z0-9+\/-]+) counters? on it$/,   // 192 (P27: the counters it had as it last existed, 603.10a)
+  /^(?:activate only )?if you have exactly (zero|one|two|three|four|five|six|seven|eight|\d+) or (zero|one|two|three|four|five|six|seven|eight|\d+) cards in hand$/,   // 193 (T326 The Biblioplex)
 ];
 const legacyNorm = t => lc(t).trim().replace(/[.,]$/, '');
 /** Every WORDS pattern's match on this condition's words, read once (cond.rd.w). */

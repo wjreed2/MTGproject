@@ -358,6 +358,36 @@ function removeThisWay(a) {
   const effects = fix(a.effects);
   return ch ? Object.assign({}, a, { effects }) : null;
 }
+/** T326 (The Biblioplex, Archghoul of Thraben): "Look at the top card of your library. If it's a <kind> card, you may reveal it and
+ *  put it into your hand. If you don't put the card into your hand, you may put it into your graveyard." filed as a branch on the
+ *  kind around [reveal, modal(hand | graveyard)]: the graveyard choice is offered whether or not the card is that kind, so the
+ *  branch is the modal's own (e.keepIf; read/modal.js look_keep, effects.js asks both). */
+function lookKeepRefile(a) {
+  if (!a || !Array.isArray(a.effects)) return null;
+  const t = String(a.text || '').replace(/\s+/g, ' ');
+  if (!/\blook at the top card of your library\. if it'?s (?:an? [a-z ,]+? card|a card of the chosen type), you may reveal it and put it into your hand\. if you don'?t put the card into your hand, you may put it into your graveyard\b/i.test(t)) return null;
+  const l = a.effects, i = l.findIndex((e, k) => e && e.op === 'look_at' && l[k + 1] && l[k + 1].op === 'branch');
+  if (i < 0) return null;
+  const b = l[i + 1], ct = String((b.condition && b.condition.text) || '').trim(), sub = [].concat(b.sub || []);
+  if (!/^if it'?s (?:an? [a-z ,]+? card|a card of the chosen type)$/i.test(ct)) return null;
+  const W = 'you may reveal it and put it into your hand. If you don\'t put the card into your hand, you may put it into your graveyard.';
+  // the other filing (Traveling Botanist): [reveal, draw to hand] in the kind's branch, then a branch "If you don't put the card into
+  // your hand" around the graveyard: the same two ways, one modal
+  { const nb = l[i + 2], ns = nb && nb.op === 'branch' && /^if you don'?t put the card into your hand$/i.test(String((nb.condition && nb.condition.text) || '').trim()) ? [].concat(nb.sub || []) : null;
+    const dr = sub.find(x => x && x.op === 'draw'), mi = ns && ns.length === 1 && ns[0] && ns[0].op === 'mill' ? ns[0] : null;
+    // (Gathering Stone: one reveal, "you may reveal it and put it into your hand", the hand's way)
+    const rh = !dr && sub.length === 1 && sub[0] && sub[0].op === 'reveal' && /^you may reveal it and put it into your hand$/i.test(String(sub[0].text || '').trim()) ? sub[0] : null;
+    if (mi && rh) return Object.assign({}, a, { effects: l.slice(0, i + 1).concat([{ op: 'modal', modes: { choose: 1, options: [[rh], [mi]] }, keepIf: ct, text: W }], l.slice(i + 3)) });
+    if (mi && dr && sub.length === 2 && sub.some(x => x && x.op === 'reveal' && /^you may reveal it$/i.test(String(x.text || '').trim())))
+      return Object.assign({}, a, { effects: l.slice(0, i + 1).concat([{ op: 'modal', modes: { choose: 1, options: [[dr], [mi]] }, keepIf: ct, text: W }], l.slice(i + 3)) }); }
+  const md = sub.find(x => x && x.op === 'modal');
+  if (!md || !sub.every(x => x && (x.op === 'modal' || (x.op === 'reveal' && /^you may reveal it$/i.test(String(x.text || '').trim()))))) return null;
+  const o = (md.modes && md.modes.options || []).map(x => [].concat(x));
+  if (o.length !== 2 || !o[0][0] || o[0][0].op !== 'draw' || !o[1][0] || o[1][0].op !== 'mill') return null;
+  const m = Object.assign({}, md, { keepIf: ct, text: W });
+  delete m.rd;
+  return Object.assign({}, a, { effects: l.slice(0, i + 1).concat([m], l.slice(i + 2)) });
+}
 /** T326: "Create two 1/1 white Warrior creature tokens. They gain first strike until end of turn." (Mardu Charm) with the
  *  keyword filed as the token's own ability ("first strike until end of turn"): the token as printed, then the grant to the
  *  tokens just made (read/grant_keyword.js lastRef), as the data files it elsewhere (Saheeli's Thopters). Modes too. */
@@ -534,7 +564,7 @@ function buildDef(entry) {
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
     def.abilities = spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(attachTriggerRefile(searchExileRefile(splitSpentRider(face.abilities || []))))))), face);   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
-    def.abilities = def.abilities.map(a => emblemWrap(a) || a).map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => topXExile(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
+    def.abilities = def.abilities.map(a => emblemWrap(a) || a).map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => topXExile(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a).map(a => lookKeepRefile(a) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];

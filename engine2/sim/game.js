@@ -1303,6 +1303,7 @@ class Game {
     if (from === 'graveyard' && to !== 'graveyard') { obj.gyCastUntil = 0; obj.gyAdvUntil = 0; }                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
     if (from === 'exile' && to !== 'exile') { obj.warpedAt = null; obj.exiledWith = null; obj.foretold = null; obj.playableUntil = 0; obj.playMore = 0; obj.playLess = 0; obj.playUndaunted = false; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
+    if (obj.chosenEach && from === 'battlefield' && to !== 'battlefield') obj.chosenEach = null;   // T326 (Archangel of Strife)
     // A finality counter (122.1h): "If this permanent would be put into a graveyard from the battlefield, exile it instead."
     if (from === 'battlefield' && to === 'graveyard' && obj.counters && obj.counters.finality > 0) { this.note(`    ${obj.def.name} is exiled instead (finality counter)`); to = 'exile'; }
     // T215: "If this land would enter, sacrifice two untapped lands instead. If you do, put this land onto the battlefield. If you
@@ -1631,6 +1632,15 @@ class Game {
         let k = this.pilot.chooseDirection ? this.pilot.chooseDirection(this, obj) : null;
         if (k !== 'left' && k !== 'right') { const L = this.nearestOpp('left'), R = this.nearestOpp('right'); k = L && R && (R.you ? R.you.life : 99) < (L.you ? L.you.life : 99) ? 'right' : 'left'; }
         obj.chosenDir = k; this.note(`    ${obj.def.name}: chooses ${k}`); }
+      // T326 (Archangel of Strife, read/choose.js 'each_word'): each player in turn order chooses one of the words (a person is asked;
+      // the AI: the first word, war, for its own creatures' power when it controls the source or has the most creature power on the
+      // table, else the second, peace); kept per player while the object stays (obj.chosenEach; filter.js "players who chose X")
+      else if (c.kind === 'each_word') {
+        const T = this.table, seats = T ? T.games.filter(h => !h.eliminated) : [this], i0 = Math.max(0, seats.indexOf(T && T.active ? T.active : this)), order = seats.slice(i0).concat(seats.slice(0, i0));
+        const pw = h => h.bf.filter(o => h.isCreature(o)).reduce((t, o) => t + Math.max(0, h.chars(o).power), 0), top = Math.max(...order.map(pw));
+        const m = new Map();
+        for (const h of order) { const pick = h.isHuman && h.pilot.chooseNamedMode ? h.pilot.chooseNamedMode(h, obj, c.opts.slice()) : (h === this || (pw(h) === top && top > 0) ? c.opts[0] : c.opts[1]); m.set(h, c.opts.includes(pick) ? pick : c.opts[0]); this.note(`    ${h.name} chooses ${m.get(h)}`); }
+        obj.chosenEach = m; }
       else if (c.kind === 'parity') { const k = this.pilot.chooseParity ? this.pilot.chooseParity(this, obj, c) : null; obj.chosenParity = k === 'odd' || k === 'even' ? k : 'even'; this.note(`    ${obj.def.name}: chooses ${obj.chosenParity}`); }   // P48c
       else if (c.kind === 'number' && c.random && c.opts) { const rng = (this.table && this.table.rng) || this.rng || Math.random; obj.chosenNumber = c.opts[Math.floor(rng() * c.opts.length)]; this.note(`    ${obj.def.name}: ${obj.chosenNumber} is chosen at random`); }   // T326 (Haktos the Unscarred)
       else if (c.kind === 'number') { const hi = c.hi == null ? 20 : c.hi; obj.chosenNumber = this.pilot.chooseNumber ? this.pilot.chooseNumber(this, obj, c.lo, hi, { choice: c }) : c.lo; this.note(`    ${obj.def.name}: chooses ${obj.chosenNumber}`); }
