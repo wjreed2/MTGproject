@@ -93,6 +93,9 @@ function read(e, a, def, cl) {
   e.rd = rd;
   // T326 (Vault 11: Voter's Dilemma): "Each player secretly votes for …, then those votes are revealed." filed as a reveal: the vote
   // itself (read/vote.js; effects.js voteAt casts and reveals it as the ability starts to resolve)
+  // e2 (Demonlord Belzenlok; cards.js files the procedure as one step): exile from the top until a nonland card, that card to hand; again
+  // while its mana value is N or more; 1 damage to you per card put into your hand (effects.js reveal 'exile_until_repeat')
+  { const bz = e.op === 'reveal' && /^exile cards from the top of your library until you exile a nonland card, then put that card into your hand\. if the card'?s mana value is (\d+) or greater, repeat this process\. [^.]+ deals 1 damage to you for each card put into your hand this way\.?$/.exec(words); if (bz) { rd.form = 'exile_until_repeat'; rd.mv = +bz[1]; return (e.rd = rd); } }
   if (e.op === 'reveal' && /\bsecretly votes for\b.*\bthen those votes are revealed$/.test(words)) { const V = require('./vote').of(a && a.text); if (V && !V.unread && V.secret) { rd.form = 'vote'; return rd; } }
   // T344 (Sauron's Ransom): "Choose an opponent. They look at the top four cards of your library and separate them into a
   // face-down pile and a face-up pile. Put one pile into your hand and the other into your graveyard.": that opponent (chosen as

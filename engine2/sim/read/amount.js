@@ -384,7 +384,9 @@ function family(s) {
   // ("other attacking creatures": T22's reading below, other than the source)
   if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness) among ()attacking creatures$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: 'attacking creatures', attacking: true };
   // T6: 'for each card drawn this way' (Struggle for Project Purity, Ancient Excavation): the cards the draw before it drew (ctx.drawnWay)
-  if (/^(?:for )?each cards? drawn this way$/.test(s)) return { what: 'count', count: 'step', step: 'drawn' };   // (T326: "each card drawn this way", Messenger Jays' discard)
+  if (/^(?:for )?each cards? drawn this way$/.test(s)) return { what: 'count', count: 'step', step: 'drawn' };
+  // e2 (Coveted Falcon): "for each one they gained control of this way": the permanents the give before it handed over (ctx.givenWay)
+  if (/^(?:for )?each one they gained control of this way$/.test(s)) return { what: 'count', count: 'step', step: 'given' };   // (T326: "each card drawn this way", Messenger Jays' discard)
   // T26: 'the number of cards in your library' (Enter the Infinite, Thassa's Oracle): counted as the effect resolves
   if (/^the number of cards in your library$/.test(s)) return { what: 'count', count: 'libYou', t26: true };
   // T26: 'for each {S} spent to cast this spell' (Search for Glory, Tundra Fumarole): the mana from snow sources spent on it
@@ -1298,6 +1300,10 @@ function parse(def) {
       each(def, (e, r, k) => { if (k !== 'n' || !e.n || (e.n.rda && e.n.rda.what === 'endeavor')) return; const f = lc(e.n.formula).trim();
         if (/^(?:a number of [^ ]+ counters )?(?:equal to )?that result$/.test(f)) e.n.rda = { what: 'endeavor', which: 'chosen', sides: +gm[1], words: e.n.formula, lock: r && r.lock };
         else if (/^(?:equal to )?the other result$/.test(f)) e.n.rda = { what: 'endeavor', which: 'other', sides: +gm[1], words: e.n.formula, lock: r && r.lock }; }); }
+  // e2 (Spry and Mighty: "Choose exactly two creatures you control. You draw X cards and the chosen creatures get +X/+X …, where X is
+  // the difference between the chosen creatures' powers"): the two the pump's choice holds (filter.js chosen_diff)
+  if (/^choose exactly two creatures you control\. /.test(t))
+    each(def, (e, r, k) => { if (k !== 'n' || !e.n) return; if (/^the difference between the chosen creatures' powers$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'chosen_diff', stat: 'power', words: e.n.formula, lock: r && r.lock }; });
   // T6: "Whenever a creature … is dealt excess [noncombat] damage, <it> deals damage equal to the excess …" (Toralf): the
   // trigger's own amount (read/trigger_damage.js excess form: damage-events.js gives the event the excess as its amount)
   if (/^whenever [^.]* is dealt excess (?:noncombat |combat )?damage, [^.]*\bdeals damage equal to the excess\b/.test(t))

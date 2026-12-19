@@ -116,6 +116,9 @@ const LOCKS = [
   // T215: Collective Restraint, "{X} for each creature they control that's attacking you, where X is the number of basic land
   // types among lands you control" (domain): Table#taxX xDomain
   [/creatures can'?t attack you unless (?:its|their) controller pays \{x\} for each creature they control that'?s attacking you, where x is the number of basic land types among lands you control\.?$/i, () => ({ kind: 'attack_tax', n: 0, xDomain: true })],
+  // e2: Onakke Oathkeeper, "Creatures can't attack planeswalkers you control unless their controller pays {1} for each creature
+  // they control that's attacking a planeswalker you control": the tax on attacks on your planeswalkers only (Table#attackTax onWalker)
+  [/creatures can'?t attack planeswalkers you control unless (?:its|their) controller pays \{(\d+)\} for each creature they control that'?s attacking a planeswalker you control\.?$/i, m => ({ kind: 'attack_tax', n: +m[1], pwOnly: true })],
   [/creatures can'?t attack you (?:or planeswalkers you control )?unless (?:its|their) controller pays \{(\d+)\}/i, (m, t) => ({ kind: 'attack_tax', n: +m[1], untapped: /as long as (this creature|[^.,]+) is untapped, creatures can'?t attack you/i.test(t) })],
   // T28: Archangel of Tithes, "As long as this creature is attacking, creatures can't block unless their controller pays {1} for
   // each of those creatures" (509.1d: a cost to block, each blocking creature's controller; Table#blockTax, Table#payBlockTax).
@@ -1853,7 +1856,7 @@ function atkCard(r, def) {
   // "Defender" / "Defender, flying" filed as a restriction: the keyword's own part (Game#cantAttackWhy reads the keyword).
   if (/^defender(?:,|$)/.test(t) && kws.has('defender')) return { form: 'by', by: 'keyword' };
   // Propaganda, Collective Restraint: an attack tax on the players attacking you (Table#attackTax reads the card's lock).
-  if (/^creatures can'?t attack you (?:or planeswalkers you control )?unless their controller pays\b/.test(t)) {
+  if (/^creatures can'?t attack (?:you (?:or planeswalkers you control )?|planeswalkers you control )unless their controller pays\b/.test(t)) {
     const lk = locksIn(r.text).find(l => l.kind === 'attack_tax');
     return lk ? { form: 'by', by: 'attack_tax' } : { unread: r.text };
   }

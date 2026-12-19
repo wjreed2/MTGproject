@@ -1807,6 +1807,32 @@ function finishDef(def) {
       const ge = km && a.kind === 'activated' && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'grant_ability' ? a.effects[0] : null;
       const pz = ge && (ge.sub || []).length === 1 && ge.sub[0] && ge.sub[0].op === 'play_from_zone' ? ge.sub[0] : null;
       if (pz) a.effects = [Object.assign({}, pz, { text: 'until end of turn, each ' + km[1].toLowerCase() + ' card in your graveyard gains "you may play this card from your graveyard."', zone_from: 'graveyard', duration: 'eot' })]; }
+    // e2 (Idol of False Gods): "As long as this artifact has eight or more +1/+1 counters on it, it's a 0/0 creature in addition to its
+    // other types and it has annihilator 2." filed as a branch around unread steps: the shape the data gives Gideon Blackblade's "During
+    // your turn, Gideon Blackblade is a 4/4 … creature": a type change, a set P/T and the keyword, each while the branch's condition holds
+    { const im = /^as long as this (artifact|enchantment|permanent|land) has (\w+) or more (\+1\/\+1|[a-z]+) counters on it, it'?s an? (\d+)\/(\d+) creature in addition to its other types and it has (annihilator|toxic|afflict|rampage|bushido) (\d+)\.?$/i.exec(String(a.text || '').trim());
+      const br = im && a.kind === 'static' && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'branch' && a.effects[0].condition ? a.effects[0] : null;
+      if (br) { const cond = br.condition, self = { who: 'you', object: { or_self: true } };
+        a.layer = { layer: 4 }; a.applies_to = { or_self: true };
+        a.effects = [{ op: 'change_type', becomes: { types: ['creature'], in_addition: true }, duration: 'while_condition', condition: cond },
+          { op: 'set_pt', pump: { p: +im[4], t: +im[5] }, duration: 'while_condition', condition: cond },
+          { op: 'grant_keyword', keyword: im[6].toLowerCase(), keyword_param: im[7], duration: 'while_condition', condition: cond, target: self }]; } }
+    // e2 (Demonlord Belzenlok): "exile cards from the top of your library until you exile a nonland card, then put that card into your
+    // hand. If the card's mana value is 4 or greater, repeat this process. ~ deals 1 damage to you for each card put into your hand this
+    // way." filed as three steps around an unread repeat: one procedure (read/reveal.js 'exile_until_repeat')
+    if (a.kind === 'triggered' && /^(?:when [^,]+ enters, )?exile cards from the top of your library until you exile a nonland card, then put that card into your hand\. if the card'?s mana value is (\d+) or greater, repeat this process\. [^.]+ deals 1 damage to you for each card put into your hand this way\.?$/i.test(String(a.text || '').trim()) && (a.effects || []).length === 3 && a.effects[0] && a.effects[0].op === 'reveal')
+      a.effects = [Object.assign({}, a.effects[0], { text: String(a.text).trim().replace(/^when [^,]+ enters, /i, '') })];
+    // e2 (Eater of Virtue): "As long as a card exiled with Eater of Virtue has flying, equipped creature has flying. The same is true for
+    // first strike, …, and vigilance." filed as a for-each around a keywordless grant: one grant per keyword, as the data files Cairn
+    // Wanderer's graveyard mirror (read/grant_keyword.js ex_mirror; Game#gyMirror over the cards exiled with it)
+    { const xm = a.kind === 'static' && /^as long as a card exiled with [^,]+? has ([a-z ]+?), equipped creature has \1\. the same is true for ([a-z ,]+?)\.?$/i.exec(String(a.text || '').trim());
+      if (xm && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'repeat_for_each') {
+        const list = [xm[1]].concat(xm[2].split(/,\s*(?:and\s+)?|\s+and\s+/)).map(x => x.trim().toLowerCase()).filter(Boolean);
+        a.effects = list.map(k => ({ op: 'grant_keyword', keyword: k, duration: 'while_condition', text: 'equipped creature has ' + k })); } }
+    // e2 (Quicksilver Elemental): "{U}: This creature gains all activated abilities of target creature until end of turn." filed with
+    // the source as its object: the targeted creature is the one whose abilities it gains (read/grant_ability.js copy_acts)
+    for (const e of a.kind === 'activated' ? a.effects || [] : []) if (e && e.op === 'grant_ability' && /^(?:this creature|~) gains all activated abilities of target creature until end of turn\.?$/i.test(String(e.text || '').trim()) && e.target && e.target.object && e.target.object.or_self)
+      e.target = { who: 'any', object: { types: ['creature'], text: 'target creature' }, n_targets: 1 };
     // e2 (Whirlwind Denial): "For each spell and ability your opponents control, counter it unless its controller pays {4}." filed as a
     // for-each around a targeted counter with the tax as its condition: one counter of them all, each with its own tax (read/counter_spell.js)
     if (/^for each spell and ability your opponents control, counter it unless its controller pays \{\d+\}\.?$/i.test(String(a.text || '').trim()) && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'repeat_for_each' && (a.effects[0].sub || []).length === 1 && a.effects[0].sub[0] && a.effects[0].sub[0].op === 'counter_spell')
@@ -2738,7 +2764,14 @@ function tokenAbilities(text, name) {
   // T326: an Aura token's own words (The Rani, Preston Garvey): "enchant creature;" is its keyword (tokenDef); "Enchanted creature
   // gets +2/+2 and is goaded." and "Enchanted land has '{T}: Add one mana of any color.'" are the statics a printed Aura's data
   // holds for those words (Shiny Impetus, Unbridled Growth); before the token's own mana ability, which the quoted one is not
-  take(/^enchant (?:creature|land)\s*[;.]/i, () => null);
+  take(/^enchant (?:creature|land)\s*(?:[;.]|\n)/i, () => null);   // (e2: or its own line, Scriv's Contract)
+  // e2 (Scriv, the Obligator's Contract): "Whenever enchanted creature attacks, it gets +2/+0 until end of turn if it's attacking one
+  // of your opponents. Otherwise, its controller loses 2 life.": the attack trigger the card data files for a printed Aura's
+  // "Whenever enchanted creature attacks" (event_player's rad-counter Aura), its pump and the other arm
+  take(/whenever enchanted creature attacks, it gets \+(\d+)\/\+(\d+) until end of turn if it'?s attacking one of your opponents\. otherwise, its controller loses (\d+) life\.?/i, m => ({ kind: 'triggered',
+    trigger: { event: 'attack', subject: { text: 'enchanted creature' }, controller_scope: 'any' },
+    effects: [{ op: 'branch', condition: { text: "if it's attacking one of your opponents" }, sub: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, target: { who: 'any', object: { text: 'enchanted creature' }, n_targets: 1 }, duration: 'eot', text: 'it gets +' + m[1] + '/+' + m[2] + ' until end of turn' }] },
+      { op: 'branch', condition: { text: 'Otherwise' }, sub: [{ op: 'lose_life', n: { kind: 'fixed', value: +m[3] }, target: { who: 'controller' }, text: 'its controller loses ' + m[3] + ' life' }] }] }));
   take(/enchanted creature gets \+(\d+)\/\+(\d+) and is goaded\.?(?=\s|$)/i, m => ({ kind: 'static', layer: { layer: 7, sublayer: 'c' }, applies_to: { types: ['creature'], text: 'enchanted creature' },
     effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'while_condition' }, { op: 'goad', target: { who: 'any', object: { types: ['creature'], text: 'enchanted creature' } }, duration: 'while_condition' }], text: 'Enchanted creature gets +' + m[1] + '/+' + m[2] + ' and is goaded.' }));
   take(/enchanted land has ['"‘“]\{t\}: add one mana of any color\.?['"’”]\.?(?=\s|$)/i, () => ({ kind: 'static', layer: { layer: 6 }, applies_to: { types: ['land'], text: 'enchanted land' },
@@ -2758,6 +2791,20 @@ function tokenAbilities(text, name) {
   take(new RegExp(CP + ': draw a card\\.?', 'i'), m => ({ kind: 'activated', cost: cost(m[1]), effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: you }] }));
   take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): search your library for a basic land card, put it onto the battlefield tapped, then shuffle\.?/i, m => ({ kind: 'activated', cost: cost(m[1]),
     effects: [{ op: 'search_library', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['land'], text: 'basic land card' } }, zone_from: 'library', zone_to: 'battlefield', text: 'Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.' }] }));
+  // e2 (Ashiok, Nightmare Muse's Nightmare): "Whenever this token attacks or blocks, each opponent exiles the top two cards of their
+  // library.": the attack and the block triggers the card data files for "attacks or blocks" (Embalmed Brawler), each with the exile
+  // the data files for the same words (Sire of Stagnation's "exiles the top two cards of their library")
+  take(/whenever this (?:token|creature) attacks or blocks, each opponent exiles the top (two|three|four|five) cards of their library\.?/i, m => {
+    const tx = m[0].trim(), eff = () => [{ op: 'exile', target: { who: 'each_opponent' }, zone_from: 'library', zone_to: 'exile', n: { kind: 'fixed', value: NUM[m[1].toLowerCase()] }, text: 'each opponent exiles the top ' + m[1].toLowerCase() + ' cards of their library' }];
+    out.push({ kind: 'triggered', trigger: { event: 'block', controller_scope: 'you', subject: { or_self: true } }, effects: eff(), text: tx });
+    return { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you', subject: { or_self: true } }, effects: eff(), text: tx }; });
+  // e2 (Smoke Spirits' Aid's Smoke Blessing): "When enchanted creature dies, it deals 1 damage to its controller and you create a
+  // Treasure token.": the dies trigger the card data files for a printed Aura's "When enchanted creature dies" (Sticky Fingers), the
+  // damage as Gimli, Counter of Kills' "deals 1 damage to that creature's controller", the Treasure as Goldspan Dragon's
+  take(/when enchanted creature dies, it deals (\d+) damage to its controller and you create a treasure token\.?/i, m => ({ kind: 'triggered',
+    trigger: { event: 'dies', subject: { types: ['creature'], text: 'enchanted creature' }, controller_scope: 'any' },
+    effects: [{ op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'controller' }, text: 'it deals ' + m[1] + ' damage to its controller' },
+      { op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Treasure', types: 'Artifact — Treasure', predefined: true }, text: 'you create a Treasure token' }] }));
   // T326: "Whenever this token blocks a creature, that creature doesn't untap during its controller's next untap step."
   // (Mesmerizing Benthid's Illusions): the trigger the card data files for Wall of Frost's same words
   take(/whenever this (?:token|creature) blocks a creature, that creature doesn'?t untap during its controller'?s next untap step\.?/i, () => ({ kind: 'triggered',
@@ -3007,7 +3054,7 @@ function tokenDef(spec) {
   };
   // T326: an Aura token's "enchant creature / land" (The Rani's Mark of the Rani, Preston Garvey's Settlement): its enchant keyword
   // (702.5; read/keyword.js enchantOf, Game's 704.5m check)
-  { const en = /^\s*enchant (creature|land)\s*[;.]/i.exec(String(spec.abilities_text || '')); if (en && tl.subtypes.some(x => /^aura$/i.test(x))) def.keywords.set('enchant', en[1].toLowerCase()); }
+  { const en = /^\s*enchant (creature|land)\s*(?:[;.]|\n)/i.exec(String(spec.abilities_text || '')); if (en && tl.subtypes.some(x => /^aura$/i.test(x))) def.keywords.set('enchant', en[1].toLowerCase()); }
   // T192: crew N (702.122) as one of the token's keyword items ("flying, crew 3"; a Vehicle token "with crew 1"): Game#crew
   // runs it from def.crew (finishDef; read/keyword.js reads the item)
   { const cr = /(?:^|[,;]\s*|\band\s+)crew (\d+)\.?\s*(?=[,;]|$)/i.exec(String(spec.abilities_text || '').replace(/\([^)]*\)/g, '').trim()); if (cr && /\bvehicle\b/i.test(spec.types || '')) def.keywords.set('crew', cr[1]); }

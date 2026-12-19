@@ -560,7 +560,7 @@ class Game {
       const { src, e } = ce;
       if (ce.self ? src !== obj : !F.matches(this, ce.filter, obj, src, null, { basePT: true })) continue;
       ctx.obj = obj;
-      if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'gy_mirror') { if (!(blk && (src.ts || 0) < blk.ts)) this.gyMirror(ch, e.rd.mirror, src); continue; }   // T326 (Cairn Wanderer): its condition is the graveyards'
+      if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'gy_mirror') { if (!(blk && (src.ts || 0) < blk.ts)) this.gyMirror(ch, e.rd.mirror, src, e.rd.pool); continue; }   // T326 (Cairn Wanderer): its condition is the graveyards'
       if (e.condition) { ctx.src = ce.holder ? obj : src; const cr = ce.holder ? F.condition(this, e.condition, { src: obj, obj }) : this._staticCond(c, e.condition, ctx); if (cr == null && e.op === 'grant_keyword') this.skip(src.def.frontName || src.def.name, 'grant_keyword: condition not read: ' + (e.condition.text || '(no words)')); if (cr !== true) continue; }
       ctx.src = src;
       if (COV.COV.on) COV.staticHit(src, ce.rec, this);
@@ -808,6 +808,7 @@ class Game {
         if (d.diceAdjust && ((e.op === 'remove_counter' && (require('./read/remove_counter').read(e, rec.a, d) || {}).by === 'roll_die') || (e.op === 'branch' && (e.sub || []).length && e.sub.every(x => x && x.op === 'roll_die')))) continue;   // e2 (Shadow the Hedgehog): the condition is the spell filter's (Game#spellFits artifactMana)
         if (d.dieRevealPlay && e.rdBy === 'roll_die') continue;   // T326 (Priority Boarding): effects.js rollDiceN does these (read/roll_die.js)
         if (e.op === 'play_from_zone' && (RPZ_S().read(e, rec.a, d) || {}).by === 'search_cast') continue;
+        if (e.op === 'lose_life' && (require('./read/lose_life').read(e, rec.a, d) || {}).form === 'mana_loss') continue;   // e2 (Yurlok): the condition is the rule's own event, Game#manaLost
         if (e.op === 'create_token' && e.condition && /^when you do$/i.test(String(e.condition.text || '').trim()) && (rec.a.effects || []).some(x => x.op === 'play_from_zone' && (z => z && z.st && z.st.whenToken)(RPZ_S().read(x, rec.a, d)))) continue;   // e2 (The Fourth Doctor): the permission's use makes it (Game#castFromToken)   // e2 (Panglacial Wurm): its "while you're searching" is effects.js searchCast's
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
@@ -1775,6 +1776,10 @@ class Game {
       // its exceptions (707.3); one an Aura made a 1/1 with no abilities: its own card (that effect is not copied).
       const base = COPIES.withGrants(copyFace(orig.blank && orig.blank.def0 ? orig.blank.def0 : orig.frontDef && !orig.def.isBack && !orig.cloneOf ? orig.frontDef : LAY.own(orig)), obj.def);
       obj.frontDef = obj.def; obj.cloneOf = base;
+      // e2 (Wall of Stolen Identity, read/trigger_etb.js cloneDone): "When you do, tap the copied creature …": the copier's own reflexive
+      // trigger of this choice, about the creature copied (evt.copied)
+      for (const r of obj.frontDef.triggers || []) { const tr = r.a && r.a.trigger; if (!tr || tr.event !== 'etb' || !TE.read(r, obj.frontDef).cloneDone) continue;
+        this.queue.push({ src: obj, rec: Object.assign({}, r, { a: Object.assign({}, r.a, { trigger: Object.assign({}, tr, { condition: null, event: 'cloned' }) }) }), evt: { obj, copied: orig, event: 'cloned' } }); }
       if (k.vehicleCrew) {
         // A Vehicle artifact with the copied creature's P/T and abilities, crewed like any other.
         const key = '_asVehicle' + k.vehicleCrew;
@@ -2947,8 +2952,8 @@ class Game {
   }
   /** T326 (Cairn Wanderer; read/grant_keyword.js 'gy_mirror'): `kw` while a creature card in any graveyard has it; landwalk and
    *  protection: every landwalk / protection quality such a card has (702.14c, 702.16). */
-  gyMirror(ch, kw, src) {
-    const cards = []; for (const h of this.table ? this.table.games : [this]) for (const c of h.you.graveyard) if (c.def && c.def.isCreature) cards.push(c);
+  gyMirror(ch, kw, src, pool) {
+    const cards = []; for (const h of this.table ? this.table.games : [this]) for (const c of pool === 'exiled' ? h.you.exile : h.you.graveyard) if (c.def && (pool === 'exiled' ? c.exiledWith === src && !c.faceDown : c.def.isCreature)) cards.push(c);   // (e2 'exiled': Eater of Virtue's cards exiled with it)
     const has = (d, k) => !!(d.keywords && d.keywords.has(k)) && !(d.rdKw && d.rdKw[k] && d.rdKw[k].notPrinted);
     if (kw === 'landwalk') { for (const c of cards) for (const k of (c.def.keywords ? c.def.keywords.keys() : [])) if (/walk$/.test(k) && has(c.def, k)) ch.keywords.add(k); return; }
     if (kw === 'protection') { for (const c of cards) { const qs = has(c.def, 'protection') ? RKW.protFrom(c.def) : null; for (const q of qs || []) { ch.keywords.add('protection'); (ch.prot = ch.prot || []).push('from ' + q); (ch.protSrc = ch.protSrc || [])[ch.prot.length - 1] = src; } } return; }
@@ -6693,6 +6698,19 @@ class Game {
     }
     return false;
   }
+  /**
+   * e2 (Yurlok of Scorch Thrash, read/lose_life.js 'mana_loss'): "A player losing unspent mana causes that player to lose that much
+   * life": `n` mana this player just lost; each such permanent in play makes them lose that much.
+   */
+  manaLost(n) {
+    if (!(n > 0)) return;
+    const LL = require('./read/lose_life');
+    for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) {
+      if (o.neutered || o.phasedOut || o.faceDown) continue;
+      for (const r of o.def.statics || []) for (const e of (r.a && r.a.effects) || []) if (e.op === 'lose_life' && (LL.read(e, r.a, o.def) || {}).form === 'mana_loss') {
+        this.note(`  ${o.def.name}: ${this.name} loses ${n} life (${n} unspent mana lost)`); this.loseLife(n); }
+    }
+  }
   emptyPool() {
     if (!this.you.pool.length) { if (this.you.floatSrc && this.you.floatSrc.length) this.you.floatSrc = []; return; }
     // "You don't lose unspent green mana as steps and phases end" (Fangorn, Omnath), and THIS mana kept until end of turn
@@ -6710,6 +6728,7 @@ class Game {
     }
     if (R0.manaInto) for (const u of lost) kept.push(R0.manaInto);
     this.you.pool = kept; this.dirty();
+    if (!R0.manaInto && lost.length) this.manaLost(lost.length);
     if (this.you.floatSrc) { const left = kept.slice(); this.you.floatSrc = this.you.floatSrc.filter(f => { const k = left.indexOf(f.u); if (k < 0) return false; left.splice(k, 1); return true; }); }
   }
 
@@ -6908,7 +6927,7 @@ class Game {
     for (const p of pipCut) { let i = cost.pips.indexOf(p); if (i < 0) i = cost.pips.findIndex(x => x.length > 1 && x.includes(p)); if (i >= 0) cost.pips.splice(i, 1); }
     // "You may spend mana as though it were mana of any color [to cast <kind> spells]" (609.4b; read/spend_any.js): after the
     // cuts, each coloured symbol may be paid with any mana ({C} too for "mana of any type")
-    { const sa = this.spendAnyFor('cast', d, obj); if (sa) return SA.widen(cost, sa.anyType); }
+    { const sa = this.spendAnyFor('cast', d, obj); if (sa) return SA.widen(cost, sa.anyType, sa.colour); }
     return cost;
   }
   /**
@@ -6927,7 +6946,7 @@ class Game {
         if (sp.who === 'you' && h !== this) continue;
         if (!h.active(o, rec)) continue;
         if (!SA.fits(sp, how, def, obj, this, o, abRec)) continue;
-        if (!out || sp.anyType) out = { anyType: !!sp.anyType, src: o };
+        if (!out || sp.anyType || (out.colour && !sp.colour)) out = { anyType: !!sp.anyType, colour: sp.colour || null, src: o };   // (a rule of every colour wins over one colour's)
       }
     }
     return out;
@@ -9459,7 +9478,7 @@ class Game {
     // during its controller's turn (Table#actTax; 601.2f via 602.2b)
     { const at = this.table ? this.table.actTax(this, a, obj) + this.table.hostActTax(obj) : 0; if (at) { cost = cloneCost(cost); cost.generic += at; X({ actTax: at }); } }   // (T326: an Aura's on this permanent, Oppressive Rays)
     // "You may spend mana as though it were mana of any color [to activate abilities of creatures you control]" (read/spend_any.js)
-    { const sa = this.spendAnyFor('activate', obj.def, obj, rec); if (sa) cost = SA.widen(cost, sa.anyType); }
+    { const sa = this.spendAnyFor('activate', obj.def, obj, rec); if (sa) cost = SA.widen(cost, sa.anyType, sa.colour); }
     // Tapping the source for its own ability removes it as a mana source.
     const srcs = c.tap ? this.sourcesFor({ abilityOf: obj, rec }).filter(s => s.obj !== obj) : this.sourcesFor({ abilityOf: obj, rec });
     // T122: floating mana restricted to this ability's kind pays it (poolOk); a source that makes one colour of a choice

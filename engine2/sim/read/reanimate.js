@@ -97,6 +97,9 @@ function read(e, a, def, cl) {
     if (e.rd && e.rd.key === key) return e.rd;
   }
   const own = lc(e.text).replace(/\.$/, '');
+  // e2 (Sivriss, Nightmare Speaker): the return inside "For each opponent, you mill a card, then return that card from your graveyard to
+  // your hand unless that player pays 3 life": the for-each's (read/repeat_for_each.js 'opp_mill_return'), its condition too
+  if (!own && e.op === 'return_from_gy' && /\bfor each opponent, you mill a card, then return that card from your graveyard to your hand unless that player pays \d+ life\b/.test(lc(a && a.text))) return (e.rd = { key, own, form: 'by', by: 'repeat_for_each', condRead: true });
   // T326 (Jeskai Infiltrator): "exile it and the top card of your library in a face-down pile, shuffle that pile, then manifest those
   // cards": the cards those exiles took, each put onto the battlefield face down as a 2/2 (701.40; effects.js gyReturn 'manifest_exiled')
   if (/^then manifest those cards$/.test(own) && /\bexile it and the top (?:card|two cards|three cards) of your library in a face-down pile, shuffle that pile, then manifest those cards\b/.test(lc(a && a.text)) && a && (a.effects || []).filter(x => x && x.op === 'exile').length >= 2) { const r = { key, form: 'manifest_exiled', to: 'battlefield', from: 'you', gy: false }; e.rd = r; return r; }
@@ -110,6 +113,9 @@ function read(e, a, def, cl) {
     if (xm && xm[1] !== xm[2] && (xm[1] === 'graveyard' || xm[2] === 'graveyard')) { const r = { key, form: 'exchange_zones', z: [xm[1], xm[2]], shuffle: !!xm[3] || xm[1] === 'library' || xm[2] === 'library' }; e.rd = r; return r; } }
   // T326 (Fang-Druid Summoner): "search your library and/or graveyard for …" filed again as a return of its graveyard half ("and/or
   // graveyard for …"): the search's (read/search_library.js zones library + graveyard)
+  // e2 (The Hunger Tide Rises): the whole "search your library and/or graveyard for … and put it onto the battlefield" filed again
+  // as a return: the search's, as above
+  if (/^search your library and\/or graveyard for\b/.test(own) && a && listOf(a.effects || [], []).some(x => x && x !== e && x.op === 'search_library' && lc(String(x.text || '')).startsWith(own.slice(0, 60)))) { const r = { key, form: 'by', by: 'search_library', condRead: true, gy: true }; e.rd = r; return r; }   // (its condition, the search's cap again, is the search's)
   if (/^and\/or graveyard for\b/.test(own) && a && listOf(a.effects || [], []).some(x => x && x !== e && x.op === 'search_library' && /\bsearch your library and\/or graveyard\b/i.test(String(x.text || '')))) { const r = { key, form: 'by', by: 'search_library' }; e.rd = r; return r; }
   // e2 (Back for Seconds): "Return up to two target creature cards from your graveyard to your hand. If this spell was bargained, you
   // may put one of those cards with mana value 4 or less onto the battlefield instead of putting it into your hand.": one of the

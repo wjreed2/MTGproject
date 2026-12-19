@@ -27,6 +27,9 @@ function read(e, a, def, where) {
   if (/^the player who revealed the fewest items then loses half their life, rounded up\. if two or more players are tied for fewest, each loses half their life, rounded up\.?$/.test(lc(e.text || '').trim()) && (!e.condition || /^the player who revealed the fewest items \(or all tied for fewest\)$/i.test(String(e.condition.text || '').trim()))) { rd.form = 'items_fewest'; rd.who = 'each'; rd.condRead = true; return rd; }
   if (/^you and target spell'?s controller bid life\. you start the bidding with a bid of 1\. in turn order, each player may top the high bid\. the bidding ends if the high bid stands\. the high bidder loses life equal to the high bid\.?$/.test(lc(e.text || '').trim())) { rd.form = 'bid_life'; return rd; }
   if (/^any player may pay half their life, rounded up\.?$/.test(lc(e.text).trim())) { rd.form = 'any_pay_half'; rd.who = 'any'; return rd; }
+  // e2 (Yurlok of Scorch Thrash): "A player losing unspent mana causes that player to lose that much life." (a standing rule: Game#manaLost,
+  // as steps and phases end and as an effect empties a pool, Power Sink)
+  if (/^a player losing unspent mana causes that player to lose that much life\.?$/.test(lc(at || '').trim())) { rd.form = 'mana_loss'; rd.who = 'that'; rd.condRead = true; return rd; }
   const all = w + ' ' + f;
   let m;
   if (where === 'replacement') {
@@ -93,6 +96,12 @@ function read(e, a, def, where) {
   // (effects.js thatSeat, rd.thatIs 'attacker'). Only on an attack trigger, where that player is known.
   const atkTrig = a && a.trigger && a.trigger.event === 'attack';
   if (atkTrig && /^(?:and |then )?the attacking player loses (?:\w+|x) life$/.test(w.replace(/\.$/, ''))) {
+    G.common(e, w, rd, at); if (rd.unread && !/^who: /.test(rd.unread)) return rd;
+    delete rd.unread; rd.who = 'that'; rd.thatIs = 'attacker'; return rd;
+  }
+  // e2 (Scriv, the Obligator's Contract): "Whenever enchanted creature attacks, … Otherwise, its controller loses 2 life": the
+  // attacking creature's controller (rd.thatIs 'attacker', as the attacking player above)
+  if (atkTrig && /^enchanted creature$/i.test(String((a.trigger.subject && a.trigger.subject.text) || '')) && /^(?:otherwise, )?its controller loses (?:\w+|x) life$/.test(w.replace(/\.$/, ''))) {
     G.common(e, w, rd, at); if (rd.unread && !/^who: /.test(rd.unread)) return rd;
     delete rd.unread; rd.who = 'that'; rd.thatIs = 'attacker'; return rd;
   }

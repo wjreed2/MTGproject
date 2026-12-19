@@ -151,6 +151,11 @@ function read(e, a, def) {
   { const gm = kind === 'static' && /^as long as a creature card with ([a-z ]+?) is in a graveyard, this creature has \1\. the same is true for ([a-z ,]+?)\.$/i.exec(String(at || '').trim());
     if (gm) { const list = [gm[1]].concat(gm[2].split(/,\s*(?:and\s+)?|\s+and\s+/)).map(s => s.trim().toLowerCase()).filter(Boolean);
       if (list.includes(String(rd.kw || '').toLowerCase())) { rd.form = 'gy_mirror'; rd.mirror = String(rd.kw).toLowerCase(); rd.condRead = true; return (e.rd = rd); } } }
+  // e2 (Eater of Virtue): "As long as a card exiled with ~ has flying, equipped creature has flying. The same is true for …": the same
+  // mirror over the cards exiled with the source (cards.js files one grant per keyword; Game#gyMirror 'exiled')
+  { const xm = kind === 'static' && /^as long as a card exiled with [^,]+? has ([a-z ]+?), equipped creature has \1\. the same is true for ([a-z ,]+?)\.?$/i.exec(String(at || '').trim());
+    if (xm) { const list = [xm[1]].concat(xm[2].split(/,\s*(?:and\s+)?|\s+and\s+/)).map(s => s.trim().toLowerCase()).filter(Boolean);
+      if (list.includes(String(rd.kw || '').toLowerCase())) { rd.form = 'gy_mirror'; rd.mirror = String(rd.kw).toLowerCase(); rd.pool = 'exiled'; rd.condRead = true; return (e.rd = rd); } } }
   // T326: "choose any number of creatures with different powers. Those creatures gain double strike until end of turn." (Sigarda's
   // Vanguard): chosen as it resolves (not targeted), no two with the same power (effects.js grant_keyword pick_distinct)
   if (/^choose any number of creatures with different powers\. those creatures gain [a-z ]+ until end of turn\.?$/i.test(text) && f && /^creatures with different powers$/i.test(String(f.text || '').trim())) { rd.form = 'pick_distinct'; rd.distinct = 'power'; rd.ownQual = true; return (e.rd = rd); }

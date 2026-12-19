@@ -87,6 +87,9 @@ function interpretText(text) {
     // cards: effects.js play_from_zone pool 'revealed'), not a qualifier of each card
     eat(/\bfrom among (?:them|those cards)$/g, () => true);
     eat(/\byou (?:both )?own and control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) === me && !o.stolen; });
+    // e2 (Coveted Falcon): "target permanent you own but don't control": another player controls it, taken from the source's
+    // controller (Game#takeControl marks o.stolen.from; Game#ownerSeat)
+    eat(/\byou own but don'?t control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) !== me && !!o.stolen && o.stolen.from === me; });
     // T194: "creatures enchanted player controls" (Curse of Death's Hold, Overwhelming Splendor): controlled by the player the
     // source Aura enchants (Game obj.enchantsPlayer, 303.4); an Aura enchanting no player matches nothing
     eat(/\benchanted player controls\b/g, (g, o, src) => !!(src && src.enchantsPlayer) && (o.home || g) === src.enchantsPlayer);
@@ -1413,6 +1416,13 @@ function ownAmount(g, r, ctx) {
     if (base.diceSum == null) { const pre = Array.isArray(ctx.dice) && ctx.dice.length === r.n ? ctx.dice : null; const rs = pre || require('./effects').rollDiceN(g, r.n, r.sides, ctx); base.diceSum = rs.reduce((k, v) => k + v, 0); if (!pre) g.note(`    rolled ${rs.join(' and ')}: ${base.diceSum}`); }   // (the ability's own roll before it, ctx.dice, when there is one)
     return base.diceSum;
   }
+  if (r.what === 'chosen_diff') {   // e2 (Spry and Mighty): the two creatures chosen (the pump's two picks); fewer than two: no difference
+    if (!ctx || ctx.announcing) return null;
+    let two = null; if (ctx.picked) for (const v of ctx.picked.values()) { const xs = [].concat(v || []).filter(y => y && y.def && !y.kind); if (xs.length === 2) { two = xs; break; } }
+    if (!two) return 0;
+    const pw = o => { const H = o.home || g; return o.zone === 'battlefield' ? H.chars(o)[r.stat] || 0 : o.lastPower || 0; };
+    return Math.abs(pw(two[0]) - pw(two[1]));
+  }
   if (r.what === 'endeavor') {
     if (!ctx || ctx.announcing) return null;
     let base = ctx; while (Object.getPrototypeOf(base) && Object.getPrototypeOf(base) !== Object.prototype) base = Object.getPrototypeOf(base);   // (the resolution's own ctx: the amount may be worked out on a child of it)
@@ -1593,6 +1603,7 @@ function ownAmount(g, r, ctx) {
   }
   // T6: 'for each card drawn this way': what the draw before it drew (effects.js drawOp ctx.drawnWay); no draw ran: none
   if (r.what === 'count' && r.count === 'step' && r.step === 'drawn') return ctx && ctx.drawnWay != null ? ctx.drawnWay : 0;
+  if (r.what === 'count' && r.count === 'step' && r.step === 'given') return ctx && ctx.givenWay != null ? ctx.givenWay : 0;   // e2 (Coveted Falcon)
   if (r.what === 'count' && r.count === 'step' && r.step === 'phased') return ctx && ctx.phasedWay ? ctx.phasedWay.length : 0;   // e2 (Out of Time)
   // T326 (Glamdring: "cost {X} less, where X is equipped creature's power"): the source's host as it is (as it last existed if
   // it has left, 608.2h); an Equipment / Aura attached to nothing: 0
@@ -2263,6 +2274,7 @@ function evtPowGap(g, ctx, src) {
 function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
   switch (rd.k) {
+    case 'atk_your_opp': { const o = (evo && evo.def && evo.attacking) ? evo : itOf(g, ctx, src); if (!o || !o.attacking) return undefined; const h = o.home || g, p = h.attackPlan && h.attackPlan.get(o); if (!p || !p.game) return undefined; return p.game !== g && !(h.walkerPlan && h.walkerPlan.get(o)); }   // e2 (Scriv's Contract)
     case 'lone_atk': { const o = (evo && evo.def && evo.attacking) ? evo : itOf(g, ctx, src); if (!o || !o.defending || !o.defending.game) return undefined; const c = (o.home || g).combat; if (!c) return undefined; return !(c.declared || c.attackers).some(x => x !== o && x.defending && x.defending.game === o.defending.game); }   // 'no other creatures are attacking that player'
     case 'hit_other': return src ? src.hitCrKey === (src.home || g).dmgKey() : undefined;   // 'dealt damage to another creature this turn' (Game#noteDamage)
     case 'host_col': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const hg = h.home || g, ch = hg.chars ? hg.chars(h) : null; return ((ch && ch.colors) || h.def.colors || []).includes(rd.c); }   // the Aura's creature is <colour>

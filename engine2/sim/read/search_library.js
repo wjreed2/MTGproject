@@ -846,6 +846,11 @@ function parse(def) {
         const m = /^(?:you may )?(reveal )?(?:a|an|one) ([a-z' -]+?) card from among (?:them|those cards)$/.exec(lc(String(e.condition.text || '').replace(/\([^)]*\)/g, ' ')));
         const d = m && !!m[1] === !!e.rd.reveal ? descOf(m[2]) : null;
         if (d && d.alts && JSON.stringify(d.alts) === JSON.stringify(e.rd.find.alts)) e.rd.condRead = true; }
+      // e2 (The Hunger Tide Rises): "… a creature card with mana value less than or equal to the number of creatures sacrificed this
+      // way …" with the cap filed again as the condition: the find's own mana value cap (rd.find.mv)
+      if (e.op === 'search_library' && e.condition && e.rd && !e.rd.unread && e.rd.find && e.rd.find.mv && e.rd.find.mv.op === '<=' && e.rd.find.mv.amt) {
+        const m = /^mana value less than or equal to (.+)$/.exec(lc(String(e.condition.text || '').trim()));
+        if (m && lc(String(e.rd.find.mv.amt.formula || '')).trim() === m[1].trim()) e.rd.condRead = true; }
       restated(e.sub); if (e.then) restated([].concat(e.then)); if (e.else) restated([].concat(e.else)); } };
     restated(a.effects);
     // T70: "You may A. If you don't, put a card from among them into your hand." (Planar Genesis) filed as two modes that
