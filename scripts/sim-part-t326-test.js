@@ -23994,5 +23994,25 @@ row('Smoky Lounge: the {R}{R} pays to unlock Misty Salon (with {U}{C}); a 2/2 Sp
   check('Misty Salon unlocked with it: a 2/2 flying Spirit', !!sp && g.chars(sp).power === 2 && rm.unlocked, [!!sp, sp && g.chars(sp).power, H.log(/unlock|Spirit|add/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Island Sanctuary: in my draw step I may skip the draw; if I do, until my next turn only creatures with flying or islandwalk can attack me');
+row('Island Sanctuary (AI at 10 life): skips its draw; op’s Hill Giant cannot attack me, Wind Drake can', () => {
+  const H = mk({ me: ['Island Sanctuary'], op: ['Hill Giant', 'Wind Drake'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Island Sanctuary'); H.put('op:Hill Giant'); H.put('op:Wind Drake'); H.settle();
+  for (const x of o.bf) x.sick = false;
+  g.you.life = 10; const h0 = g.you.hand.length;
+  H.turn('me', {});
+  check('my draw skipped', g.you.hand.length === h0, [h0, g.you.hand.length, H.log(/skips|Sanctuary/i, 3)]);
+  const hg = o.bf.find(x => x.def.name === 'Hill Giant'), wd = o.bf.find(x => x.def.name === 'Wind Drake');
+  const ban = o.attackBansOf(hg), banD = o.attackBansOf(wd);
+  check('Hill Giant may not attack me', !!ban && ban.includes(g), ban && ban.map(x => x.name));
+  check('Wind Drake may attack me', !banD || !banD.includes(g), banD && banD.map(x => x.name));
+  H.turn('op', { attack: [['op:Hill Giant', 'me'], ['op:Wind Drake', 'me']] });
+  check('only Wind Drake’s 2 hit me', g.you.life === 8, [g.you.life, H.log(/attack|Hill Giant|Wind Drake/i, 6)]);
+  g.you.life = 30; g.you.hand.length = 0;   // (no reason to skip now)
+  H.turn('me', {});
+  const ban2 = o.attackBansOf(hg);
+  check('my next turn (drawing normally): the ban is over', !ban2 || !ban2.includes(g), ban2 && ban2.map(x => x.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

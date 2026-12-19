@@ -2364,8 +2364,10 @@ class Game {
           return 'skip';
         }
         if (d.effect === 'skip') {
-          if (d.may) { const dflt = this.you.library.length ? 0 : 1; const k = this.pilot.chooseReplacement && this.isHuman ? this.pilot.chooseReplacement(this, { what: 'draw', src: o, text: `${o.def.name}: you would draw a card` }, ['Draw the card', 'Skip this draw']) : dflt; if (k !== 1) continue; }
+          if (d.dsOnly && !(this.phase === 'draw' && (!this.table || this.table.active === this))) continue;   // T326 (Island Sanctuary): "during your draw step"
+          if (d.may) { const dflt = this.you.library.length ? (d.sanctuary && (this.you.life <= 15 || this.you.hand.length >= 4) ? 1 : 0) : 1;   /* (the AI takes the sanctuary when low or with a full hand) */ const k = this.pilot.chooseReplacement && this.isHuman ? this.pilot.chooseReplacement(this, { what: 'draw', src: o, text: `${o.def.name}: you would draw a card` }, ['Draw the card', 'Skip this draw']) : dflt; if (k !== 1) continue; }
           this.note(`    ${this.name} skips a draw (${o.def.name})`);
+          if (d.sanctuary) { this.sanctuaryKey = this.turnSeq || 0; this.note(`    until ${this.name}'s next turn, only creatures with flying or islandwalk can attack them`); }
           return 'skip';
         }
         if (d.exceptDS && dsFirst) continue;   // "except the first one they draw in each of their draw steps"
@@ -5509,6 +5511,8 @@ class Game {
   attackBansOf(o) {
     const a = o.attackBan && o.attackBan.key === this.turnKey ? o.attackBan.games : [], b = this.attackBanTurn && this.attackBanTurn.key === this.turnKey ? this.attackBanTurn.games : [];
     const c = this.dirBans();
+    // T326 (Island Sanctuary, Game#drawReplaced sanctuary): until that player's next turn, only creatures with flying or islandwalk attack them
+    if (this.table) for (const q of this.livingOpps()) { const qg = q.game || q; if (qg && qg.sanctuaryKey != null && qg.sanctuaryKey === (qg.turnSeq || 0) && !this.hasKw(o, 'flying') && !this.hasKw(o, 'islandwalk') && !c.includes(qg)) c.push(qg); }
     return a.length || b.length || c.length ? a.concat(b, c) : null;
   }
   /** e2 (Pramikon, Sky Rampart): "Each player may attack only the nearest opponent in the chosen direction and planeswalkers controlled
