@@ -2783,6 +2783,14 @@ function tokenAbilities(text, name) {
   take(/[Ww]hen this (?:token|creature) dies, put a loyalty counter on each ([A-Z][a-z]+) you control\.?/, m => { const obj = { types: ['planeswalker'], sub: [m[1]], controller: 'you', all: true };
     return { kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'put_counter', counter_kind: 'loyalty', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: obj }, text: 'put a loyalty counter on each ' + m[1] + ' you control' }] }; });
   take(new RegExp('^(?:' + TOKEN_KEYWORDS.join('|') + ')\\.(?=\\s|$)', 'i'), () => null);   // T132: a keyword sentence first ("Indestructible. Equipped creature ..."): def.keywords has it
+  // e2 (Toggo, Goblin Weaponsmith's Rock): "Equipped creature has '{1}, {T}, Sacrifice Rock: This creature deals 2 damage to any target'":
+  // the granted ability as a printed Equipment's data has it (Blazing Torch: read/grant_ability.js, the sacrifice the granting permanent)
+  take(/equipped creature has ['"‘“]((?:\{[^}]+\}, )*)\{t\}, (sacrifice [^:'"’”]+): (?:this creature|it) deals (\d+) damage to any target\.?['"’”]\.?/i, m => {
+    const tx = m[0].replace(/^equipped creature has ['"‘“]|['"’”]\.?$/gi, '').trim();
+    return { kind: 'static', layer: { layer: 6 }, applies_to: { types: ['creature'], text: 'equipped creature' }, text: m[0].trim(),
+      effects: [{ op: 'grant_ability', target: { who: 'any', object: { types: ['creature'], text: 'equipped creature' } }, duration: 'while_condition',
+        granted: Object.assign({ kind: 'activated', cost_tap: true, cost_other: m[2].replace(/^./, c => c.toUpperCase()) }, m[1] ? { cost_mana: m[1].replace(/,\s*/g, '').toUpperCase() } : {}),
+        sub: [{ op: 'damage', n: { kind: 'fixed', value: +m[3] }, target: { who: 'any', n_targets: 1 } }], text: tx }] }; });
   take(/(?:enchanted|equipped) creature gets ([+-]\d+)\/([+-]\d+)(?:\.|;)/i, m => ({ kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'permanent' }] }));
   // T220: "This token gets +2/+2 as long as an artifact entered the battlefield under your control this turn." (The Prydwen's
   // Knights): the static a card's "This creature gets +N/+N as long as <state>" is (read/pump.js reads the state from its words)

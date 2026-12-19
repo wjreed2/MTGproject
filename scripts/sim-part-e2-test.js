@@ -5783,6 +5783,24 @@ row('Herald of Leshrac', () => { const H = mk({ me: ['Herald of Leshrac', 'Swamp
   check('Herald of Leshrac: it left; the land went back to its owner', !g.bf.some(o => o.def.isLand && o.stolen) && go.bf.filter(o => o.def.isLand).length === 2, [g.bf.map(o => o.def.name), go.bf.map(o => o.def.name), H.log(/./, 5)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// e2 batch 22: Toggo, Goblin Weaponsmith (landfall: a Rock Equipment token; equipped creature has "{1}, {T}, Sacrifice Rock: 2 damage to any target")
+row('Toggo, Goblin Weaponsmith', () => { const H = mk({ me: ['Toggo, Goblin Weaponsmith', 'Hill Giant', 'Mountain'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op');
+  H.put('me:Toggo, Goblin Weaponsmith'); const hg = H.put('me:Hill Giant'); hg.sick = false; H.put('op:Grizzly Bears');
+  const mt = H.find('me:Mountain', ['library', 'hand']); g.move(mt, 'battlefield'); H.settle();
+  const rock = g.bf.find(o => o.isToken && o.def.name === 'Rock');
+  check('Toggo: landfall made a Rock Equipment token', !!rock && rock.def.isEquipment !== false, [g.bf.map(o => o.def.name), H.log(/./, 5)]);
+  if (!rock) return;
+  rock.attachedTo = hg; g.dirty(); H.settle();
+  const rec = g.grantedAbilities(hg).find(r => /deals 2 damage/i.test((r.a && r.a.text) || ''));
+  check('Toggo: the equipped Giant has the Rock ability', !!rec);
+  H.t.active = g; g.you.pool.push('C'); const l0 = go.you.life;
+  const info = rec && g.activatable(hg, rec);
+  check('Toggo: activatable for {1}', !!info);
+  if (info) { g.activate(hg, rec, info); g.you.pool.length = 0; H.settle(); }
+  check('Toggo: Rock sacrificed, the Giant tapped, 2 damage dealt (the opponent or the Bears)', rock.zone !== 'battlefield' && hg.tapped && (go.you.life === l0 - 2 || !go.bf.some(o => o.def.name === 'Grizzly Bears')), [rock.zone, hg.tapped, go.bf.map(o => o.def.name), go.you.life, H.G('op2').you.life, H.log(/./, 12)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log('Armed and Armored: Vehicles you control become artifact creatures until end of turn; choose a Dwarf you control, attach any number of your Equipment to it');
 row('Armed and Armored', () => {
   const H = mk({ me: ['Armed and Armored', 'Dwarven Blastminer', 'Bonesplitter', 'Loxodon Warhammer', "Smuggler's Copter", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
