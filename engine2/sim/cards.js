@@ -1576,7 +1576,7 @@ function finishDef(def) {
   chooseColorsBranch(def);                      // T326 (Seal of the Guildpact): "As this enters, choose two colors." filed as a bare branch
   enchantLineAlone(def);                        // e2 (Temporal Isolation): "Flash\nEnchant creature" filed as one static
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
-  def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; def.exileAbilities = []; def.ninjutsu = null;
+  def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; delete def.exileAbilities; def.ninjutsu = null;
   // T223: a Vehicle is a creature only while crewed (Game#isCreature) when it HAS crew (702.122); one with no crew keyword becomes a
   // creature only by its own words (Weatherlight Compleated's phyresis counters, Phantom Train, Honeymoon Hearse): a plain artifact
   // to the engine, its change_type making it a creature (before, it was "never crewed" and could never be one)
@@ -1644,7 +1644,7 @@ function finishDef(def) {
     if (a.kind === 'activated') {
       const rz = require('./read/activated').read(a, def);
       if (rz.zone === 'hand') { def.handAbilities.push(rec); return; }
-      if (rz.zone === 'exile') { rec.gyKeep = true; def.exileAbilities.push(rec); return; }   // T3 (Torrent Elemental)
+      if (rz.zone === 'exile') { rec.gyKeep = true; (def.exileAbilities = def.exileAbilities || []).push(rec); return; }   // T3 (Torrent Elemental; only on a card that has one)
       if (rz.zone === 'graveyard' || rz.zone === 'command') { if (rz.gyKeep) rec.gyKeep = true; if (rz.gyExileKinds) rec.gyExileKinds = rz.gyExileKinds; (rz.zone === 'command' ? def.cmdAbilities : def.gyAbilities).push(rec); return; }
     }
     // T249 (Clamavus: "Each creature you control gets +1/+1 for each +1/+1 counter on it", its "for each …" filed as the pump's
