@@ -9268,6 +9268,15 @@ const OPS = {
     if (e.rdPrep) return prepareSelf(g, ctx);   // K4: "this creature becomes prepared" filed as its reminder (read/keyword.js SPECIAL.prepared)
     const rd = RD_CPS.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'noop') return false;          // the next clause's / that mechanic's own code
+    if (rd.form === 'helix') {   // c5c34c (Spellweaver Helix; filter.js helix_name): copy the other card exiled with it, cast the copy free; the card stays
+      if (ctx.announcing) return false;
+      const o = ctx.helixOther; if (!o || o.zone !== 'exile') return false;
+      const h = (g.table ? g.table.games : [g]).find(x => x.you.exile.includes(o)) || g;
+      const c = h !== g ? g.borrow(h, o, 'quiet') : o; if (!c) return false;
+      const n = castFreeNow(g, [c], 1, { exileAfter: true, copy: cardName(ctx), keepXw: true });
+      if (!(n > 0) && c !== o) dropBorrow(g, c);
+      return n > 0;
+    }
     if (rd.form === 'rand_pick') {   // T326 (Mysterious Stranger: read/copy_spell.js): one of the cards exiled this way, at random
       if (ctx.announcing) return false;
       const cs = [...new Set([].concat(ctx.exiled || [], ctx.last || []))].filter(o => o && o.zone === 'exile');

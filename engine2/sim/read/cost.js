@@ -793,6 +793,8 @@ function readReduction(e, a, def) {
   // own any-mana (read/play_from_zone.js rd.anyMana)
   if (a.kind === 'triggered' && /^and mana of any type can be spent to cast that spell\.?$/i.test(trim(text)) && (a.effects || []).some(x => x && x.op === 'play_from_zone' && (z => z && z.form === 'cast_now' && z.anyMana)(require('./play_from_zone').read(x, a, def)))) return { scope: 'by', by: 'play_from_zone' };
   if (a.kind === 'activated' || a.kind === 'mana') return /this ability costs/i.test(both) || !text ? { scope: 'ability', by: 'activated' } : { unread: 'reduction in an activated ability: ' + (text || at).slice(0, 160) };
+  // c5c34c (Spellweaver Helix): "If you do, you may cast the copy without paying its mana cost.": the copy's own free cast (read/copy_spell.js helix)
+  if (a.kind === 'triggered' && /^you may cast the copy without paying its mana cost\.?$/i.test(trim(text)) && /^whenever a player casts a card, if it has the same name as one of the cards exiled with this artifact, you may copy the other\. if you do, you may cast the copy without paying its mana cost\.?$/i.test(lc(at).trim())) return { scope: 'by', by: 'copy_spell' };
   if (a.kind !== 'static') return { unread: 'reduction made by a ' + (a.kind || 'one-shot') + ' ability: ' + (text || at).slice(0, 160) };
   // Omniscience: spells from your hand for nothing (Game#spellCost); Darksteel Monolith's {0} once each turn (Game#monolithPick);
   // Aluren (a table rule: read/restriction.js lock 'aluren').

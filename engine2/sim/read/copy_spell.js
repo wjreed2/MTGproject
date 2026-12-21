@@ -127,6 +127,9 @@ function classify(e, rd, w0, a, def) {
   // wordless copy under it: casualty's (def.casualty: Game#castable / cast copy the spell), never a copy of this ability's own
   if (!w && !lc(e.text).trim() && def && def.casualty && /^casualty (?:\d+|x)\b/.test(lc(a && a.text).trim())) return set('by', { by: 'casualty' });
   if (!w) return unread('(no words)');
+  // c5c34c (Spellweaver Helix): "you may copy the other. If you do, you may cast the copy without paying its mana cost.": the other card
+  // exiled with it (filter.js helix_name: ctx.helixOther), copied and cast free, the card staying (effects.js copy_spell 'helix')
+  if (/^you may copy the other$/.test(w) && /^whenever a player casts a card, if it has the same name as one of the cards exiled with this artifact, you may copy the other\. if you do, you may cast the copy without paying its mana cost\.?$/.test(lc(at).trim())) return set('helix', { condRead: false });
   // T326 (Mysterious Stranger): "choose one of them at random and copy it. You may cast the copy without paying its mana cost.": one of
   // the cards exiled this way at random (effects.js 'rand_pick' narrows ctx.last); the next clause casts its copy (read/play_from_zone.js copyAfter)
   if (/^choose one of them at random and copy it$/.test(w) && /\. you may cast the copy without paying its mana cost\.?$/.test(lc(a && a.text))) return set('rand_pick');

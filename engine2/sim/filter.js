@@ -2341,6 +2341,14 @@ function evalRd(g, rd, ctx, src) {
       return wrong;
     }
     case 'per_exiled_rider': return true;   // c5c34c (The Parting of the Ways: the put_counter's own each)
+    case 'helix_name': {   // c5c34c (Spellweaver Helix): the spell cast has the name of one card exiled with this artifact; the other is what is copied
+      const sp = ctx && ctx.evt && (ctx.evt.obj || ctx.evt.spell); if (!sp || !sp.def || !src) return false;
+      const xs = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src);
+      const nm = String(sp.def.name || '').toLowerCase(), hit = xs.find(o => String(o.def.name || '').toLowerCase() === nm);
+      const other = hit ? xs.find(o => o !== hit) : null;
+      if (ctx) ctx.helixOther = other || null;
+      return !!other;
+    }
     case 'gy_tax_rider': return false;   // c5c34c (Mavinda: the rider is the cast's, Game#spellCost gyTaxUnlessOwn)
     case 'exiled_way_n': return !!ctx && (ctx.exiledWayN || 0) >= rd.n;   // c5c34c (Portent of Calamity)
     case 'exiled_n': { if (!src) return undefined; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src).length >= rd.n; }

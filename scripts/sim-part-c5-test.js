@@ -1389,5 +1389,24 @@ row("Parting of the Ways: I suspends the nonland cards with mana-value time coun
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+const HELIX = 'Spellweaver Helix';
+console.log("Spellweaver Helix: imprint two sorcery cards from one graveyard; whenever a player casts a card with the name of one, you may copy the other and cast the copy free");
+row("Spellweaver Helix: Divination and Lava Axe imprinted; op casts Divination: a free copy of Lava Axe (5 to an opponent), Lava Axe stays imprinted; a Lightning Bolt cast does nothing", () => {
+  const H = mk({ me: [HELIX, 'Divination', 'Lava Axe', 'Lightning Bolt', 'Hill Giant x20'], op: ['Divination', 'Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  const dv = H.put('me:Divination', 'graveyard') || H.find('me:Divination', ['graveyard']); const la = H.put('me:Lava Axe', 'graveyard') || H.find('me:Lava Axe', ['graveyard']);
+  H.put('me:' + HELIX); H.settle();
+  const hx = g.bf.find(o => o.def.name === HELIX);
+  check('both imprinted', dv.zone === 'exile' && la.zone === 'exile' && dv.exiledWith === hx && la.exiledWith === hx, [dv.zone, la.zone, dv.exiledWith === hx, la.exiledWith === hx, H.log(/Helix|exile/, 5)]);
+  const opp = () => H.G('op').you.life + H.G('op2').you.life, l0 = opp();
+  H.cast('op:Divination', {}); H.settle();
+  check('a free copy of Lava Axe: 5 damage to an opponent; Lava Axe still imprinted', l0 - opp() === 5 && la.zone === 'exile' && la.exiledWith === hx, [l0 - opp(), la.zone, la.exiledWith === hx, H.log(/Lava Axe|Helix|copy/, 6)]);
+  const l1 = opp();
+  H.cast('me:Lightning Bolt', { aim: 'player:op' }); H.settle();
+  check('Lightning Bolt (no imprinted name): only its own 3', l1 - opp() === 3, [l1 - opp(), H.log(/Lava Axe|Bolt/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
