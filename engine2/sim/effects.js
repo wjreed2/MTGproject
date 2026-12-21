@@ -9079,6 +9079,7 @@ const OPS = {
     else if (rd.who === 'you') ps = [g];
     else if (rd.who === 'that') { const o = thatOppOf(g, ctx) || g.thatOpp; ps = o && !o.dead ? [o.game || o] : []; }
     else if (rd.who === 'opps') ps = g.livingOpps().map(o => o.game || o);
+    else if (rd.who === 'owner_it') { const o = (ctx.evt && ctx.evt.obj) || (ctx.last || [])[0]; const h = o && o.def ? ((o.ownerCard && o.ownerCard.h) || (o.stolen && o.stolen.from) || g.ownerOf(o)) : null; ps = h && !h.eliminated ? [h] : []; }   // T326 (The Deck of Many Things: the dead creature's owner; a borrowed one's: Game#move ownerCard)
     else if (rd.who === 'enchanted') { const ep = ctx.src && ctx.src.zone === 'battlefield' && ctx.src.enchantsPlayer; ps = ep && !ep.eliminated ? [ep] : []; }   // e2 (Sinner's Judgment)
     else if (rd.who === 'attacked_by_src') { const sr = ctx.src; ps = sr && sr.atkOppsKey === g.turnKey ? (sr.atkOpps || []).filter(h => h && !h.eliminated && h !== g) : []; }   // T326 (Angel of Destiny)
     else if (rd.who === 'all') ps = [g].concat(g.livingOpps().map(o => o.game || o));
@@ -19106,7 +19107,7 @@ function runList0(g, list, ctx) {
       if (!that && ctx.last) that = ctx.last.find(crit) || null;
       if (!that && ctx.picked && e.rd && e.rd.whenDies) that = (ctx.picked.get(e) || []).find(crit) || null;   // T226: the effect's own target (Cryptek)
       if (!that && !gone) { ctx.prevDid = false; continue; }
-      const clip = t => String(t || '').replace(/^(?:choose (?:another )?target [^.]*\.\s*)?when (?:that creature|it|the (?:creature|permanent) (?:an opponent controls|you don'?t control)) dies(?: under your control)? this turn,\s*/i, '');
+      const clip = t => String(t || '').replace(/^(?:choose (?:another )?target [^.]*\.\s*)?when (?:that creature|it|the (?:creature|permanent) (?:an opponent controls|you don'?t control)) dies(?: under your control)?(?: this turn)?,\s*/i, '');
       const ifC = f40 && f40[1] ? { text: f40[1] } : null;
       // (each copy keeps its effect's reading, e.rd, which is not enumerable: the delayed trigger's ability has none of the words)
       const keepRd = (x, c) => { if (x.rd && !c.rd) try { Object.defineProperty(c, 'rd', { value: x.rd, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } return c; };
@@ -19121,7 +19122,7 @@ function runList0(g, list, ctx) {
         g.queueDelayed(src, text, { effects: later, carry: Object.assign({}, carry, { last: [dead] }), evt: { obj: dead, opp: dead.home && dead.home !== g && g.opps ? g.opps.find(p => p.game === dead.home) : null } });
       };
       if (!that) fn(gone);                                       // it already died as this resolved (Searing Blood's 2 damage)
-      else (that.whenDies = that.whenDies || []).push({ turn: ctrW || /^when that token dies$/i.test(c27) ? 'any' : tid, fn });   // (T326 Tatsumasa: no "this turn")
+      else (that.whenDies = that.whenDies || []).push({ turn: ctrW || /^when that (?:token|creature) dies$/i.test(c27) ? 'any' : tid, fn });   // (T326 Tatsumasa: no "this turn")
       ctx.prevDid = true; any = true; continue;
     }
     // "If that spell is countered this way, put it on top of its owner's library / exile it / return it to its owner's hand

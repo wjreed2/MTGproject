@@ -24671,5 +24671,33 @@ row('a 6: Robot and Treasure; then {4} with that Treasure: two dice, 4s: two Rob
   check('a 1: no token', H.log(/rolled 1 \(d6\)/).length === 1 && robots() === 3, [robots(), H.log(/rolled/, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (The Deck of Many Things: "{2}, {T}: Roll a d20 and subtract the number of cards in your hand. If the result is 0 or less, discard your hand.
+// 1—9 | Return a card at random … / 10—19 | Draw two cards. / 20 | Put a creature card from any graveyard onto the battlefield under your
+// control. When that creature dies, its owner loses the game." (read/branch.js FLOW 27 "when that creature dies", whenever; read/lose_game.js
+// owner_it; scripts/playtest-card-lock.js dieOwn: the result is the roll's)
+console.log('The Deck of Many Things: d20 minus hand size; 0 or less: discard hand; 20: a creature from any graveyard, whose owner loses when it dies');
+row("a 20 with an empty hand: op's Hill Giant from op's graveyard is mine; Bolted on a later turn: op loses the game", () => {
+  const H = mk({ me: ['The Deck of Many Things', 'Lightning Bolt'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:The Deck of Many Things'); H.put('op:Hill Giant', 'graveyard'); H.settle();
+  g.rng = () => 0.99;
+  H.activate('me:The Deck of Many Things', 0, { pool: ['C', 'C'], keepTurn: true }); H.settle();
+  check('rolled 20, result 20; the Giant under my control', H.log(/rolled 20 \(d20\)/).length === 1 && g.bf.some(o => o.def.name === 'Hill Giant'), [H.log(/rolled|result|return/, 4), H.bf('me')]);
+  g.rng = Math.random;
+  H.turn('op', {}); H.turn('op2', {});
+  H.turn('me', { main1: () => { H.cast('me:Lightning Bolt', { pool: 'R', aim: 'me:Hill Giant', keepTurn: true }); H.settle(); } });
+  check('op (its owner) loses the game, not me', op.eliminated && !g.eliminated, [op.eliminated, g.eliminated, H.log(/loses the game/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('three cards in hand, a 2: result -1: discard the hand; a 12 with an empty hand: draw two', () => {
+  const H = mk({ me: ['The Deck of Many Things', 'Forest', 'Island', 'Plains', 'Swamp', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:The Deck of Many Things'); for (const n of ['Forest', 'Island', 'Plains']) H.put('me:' + n, 'hand'); H.settle();
+  g.rng = () => 0.05;
+  H.activate('me:The Deck of Many Things', 0, { pool: ['C', 'C'], keepTurn: true }); H.settle();
+  check('result -1: hand discarded', g.you.hand.length === 0 && H.log(/result -1 \(-3\)/).length === 1 && H.log(/discards 3 cards/).length === 1, [g.you.hand.length, H.log(/result|discard/, 5)]);
+  const dk = g.bf.find(o => o.def.name === 'The Deck of Many Things'); dk.tapped = false; g.rng = () => 0.57;
+  H.activate('me:The Deck of Many Things', 0, { pool: ['C', 'C'], keepTurn: true }); H.settle();
+  check('a 12: two cards drawn, nothing discarded', g.you.hand.length === 2 && H.log(/rolled 12 \(d20\)/).length === 1, [g.you.hand.length, H.log(/rolled|result/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
