@@ -9,6 +9,7 @@
     "Loyal Warhound": { "test": "scripts/sim-part-picard-test.js", "why": "picard: played by name (behind on lands: a tapped Plains from the library; level: none)" },
     "Nick Fury, Spymaster": { "test": "scripts/sim-part-picard-test.js", "why": "picard: played by name (attacks alone: draw, Gray Ogre put in tapped and attacking with indestructible, the MV 4 card stays)" },
     "Sunstar Expansionist": { "test": "scripts/sim-part-picard-test.js", "why": "picard: played by name (behind on lands: a Lander token; landfall +1/+0)" },
+    "Tamiyo, Field Researcher": { "test": "scripts/sim-playtest-bf-test.js", "why": "pilot-threat (21 Dec): played by name (+1 targets one creature of each side; combat damage by either, blocked or not, draws its controller a card; ends at their next turn). The pilot's new removal aim changed Ms. Bumbleflower's sparring games so the +1 no longer came up there." },
     "We Ride at Dawn": { "test": "scripts/sim-part-picard-test.js", "why": "picard: played by name (the commander attacks: a Mercenary; Picard convoked for {W}; a nonlegendary creature has no convoke)" },
     "Marauding Raptor": {"test": "scripts/sim-part-house5-test.js", "why": "house5: played by name (each other creature you control that enters takes 2 damage, and the Raptor gets +2/+0 when that hits a Dinosaur)"},
     "Thassa's Oracle": {"test": "scripts/sim-part-house5-test.js", "why": "house5: played by name; it wins with devotion at least the library size and only looks otherwise"},
