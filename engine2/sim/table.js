@@ -720,6 +720,7 @@ class Table {
     for (const { l, s, o } of ls) {
       if (l.kind !== 'spell_tax') continue;
       if (l.chosenName && !(o && o.chosenName && obj.def.name === o.chosenName)) continue;   // T215: Disruptor Flute
+      if (l.chosenCardType && !(o && o.chosenCardType && obj.def.types.has(o.chosenCardType))) continue;   // c5c34c (Arachne, Psionic Weaver)
       if (l.onTurn === 'lock' && this.active !== s) continue;          // "during your turn": the lock's controller's turn
       if (l.onTurn === 'not_caster' && this.active === g) continue;    // "except during its controller's turn"
       if (l.from && !l.from.includes(obj.zone)) continue;               // "cast from graveyards or from exile" (asked before it moves)

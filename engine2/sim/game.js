@@ -1650,7 +1650,14 @@ class Game {
         if (!sh.length) { this.note(`    ${obj.def.name}: no card type shared among the cards used to craft it`); continue; }
         obj.chosenCardType = sh.length > 1 && this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, sh, null, {}) : sh[0]; if (!sh.includes(obj.chosenCardType)) obj.chosenCardType = sh[0];
         this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); continue; }
-      if (c.kind === 'card_type') { obj.chosenCardType = this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, c.opts || CARD_TYPES, null, { own: !!c.own }) : 'creature'; this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); }
+      if (c.kind === 'card_type' && c.lookOpp) {   // c5c34c (Arachne, Psionic Weaver; read/choose.js lookOpp): an opponent's hand looked at, then the type
+        const os = this.livingOpps ? this.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
+        const p = os.length > 1 && this.pilot.chooseNamedOpp ? this.pilot.chooseNamedOpp(this, os, "look at that player's hand") || os[0] : os[0], h = p && p.game;
+        if (h) { this.looked(h.you.hand.slice(), 'hand', this); this.note(`    ${obj.def.name}: looks at ${h.name}'s hand (${h.you.hand.length})`); }
+        const opts = c.opts || CARD_TYPES;
+        obj.chosenCardType = this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, opts, null, { seenHand: h ? h.you.hand.slice() : [] }) : opts[0]; if (!opts.includes(obj.chosenCardType)) obj.chosenCardType = opts[0];
+        this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); }
+      else if (c.kind === 'card_type') { obj.chosenCardType = this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, c.opts || CARD_TYPES, null, { own: !!c.own }) : 'creature'; this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); }
       else if (c.kind === 'creature_type' && c.byOpp) {   // T326 (read/choose.js byOpp, Callous Oppressor): the opponent chosen picks (the AI: its own most common type)
         const os = this.livingOpps ? this.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
         const p = os.length > 1 && this.pilot.chooseNamedOpp ? this.pilot.chooseNamedOpp(this, os, 'chooses a creature type') || os[0] : os[0];
@@ -11135,6 +11142,15 @@ class Game {
     for (const o of this.bf) {
       if (!o.faceDown) continue;
       const u = this.faceUpCost(o);
+      // c5c34c (Bane of the Living, "Morph {X}{B}{B}"): X chosen now; a person gets one option for each X, the AI its best X
+      if (u && u.cost && u.cost.x && !u.parts) {
+        const base = Object.assign({}, u.cost, { x: 0, pips: (u.cost.pips || []).slice() }), withX = x => Object.assign({}, base, { generic: (base.generic || 0) + x * u.cost.x });
+        const xs = []; for (let x = 0; x <= 20; x++) { const p = this.planPay(withX(x), { faceUpOf: o, kind: u.kind }); if (!p) break; xs.push([x, p]); }
+        if (!xs.length) continue;
+        const pick = this.isHuman ? xs : [xs.find(([x]) => x === faceUpBestX(this, o, xs.map(([v]) => v))) || xs[xs.length - 1]];
+        for (const [x, p] of pick) out.push({ obj: o, kind: u.kind, cost: withX(x), plan: p, x });
+        continue;
+      }
       const plan = u && (!u.parts || this.optPartsOk(u, o)) && this.planPay(u.cost, { faceUpOf: o, kind: u.kind });   // T157: mana spendable only to turn it face up (T326: and its other parts payable)
       if (plan) out.push(Object.assign({ obj: o, kind: u.kind, cost: u.cost, plan }, u.parts ? { parts: u.parts } : {}));
     }
@@ -11181,6 +11197,7 @@ class Game {
     this.note(`turn ${opt.obj.faceDown.def.name} face up for ${opt.cost.generic + opt.cost.pips.length} (${opt.kind})`);
     if (opt.parts && !this.optPartsOk(opt, opt.obj)) return false;
     this.pay(opt.plan); this.turnMana += opt.cost.generic + opt.cost.pips.length;
+    if (opt.x != null) opt.obj.paidX = opt.x;   // c5c34c (Bane of the Living: the X of its morph cost, its face-up trigger's X; filter.js quantity src.paidX)
     if (opt.parts) this.payOptParts(opt, opt.obj, 1, opt.kind);   // T326: the morph cost's other parts (Fathom Seer)
     this.turnFaceUp(opt.obj, opt.kind);
     this.flush();
@@ -12450,6 +12467,20 @@ function faceUpCutOf(def) {
   for (const a of def.abilities || []) for (const e of (a && a.effects) || []) if (e && e.op === 'cost_reduction') { const r = require('./read/cost').read(e, a, def); if (r && r.by === 'face_up') out = r; }
   try { Object.defineProperty(def, '_fuCut', { value: out, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
   return out;
+}
+/** c5c34c: the AI's X for a "Morph {X}…" cost (Bane of the Living: "all creatures get -X/-X"): the X that kills the most of the
+ *  others' creatures' worth less its own (itself counted at its real toughness); with no such trigger, the most it can pay. */
+function faceUpBestX(g, o, xs) {
+  const real = o.faceDown && o.faceDown.def;
+  if (!real || !(real.triggers || []).some(r => /\bturned face up\b[^.]*\ball creatures get -x\/-x\b/i.test(r.a.text || ''))) return xs[xs.length - 1];
+  const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(c => !c.phasedOut && (c.home || h).isCreature(c)).map(c => [h, c]));
+  let best = xs[0], bestS = -Infinity;
+  for (const x of xs) {
+    let s = 0;
+    for (const [h, c] of all) { const t = c === o ? +real.toughness || 0 : (c.home || h).chars(c).toughness; if (t > x) continue; const v = (c.def.mv || 1) + (c.isToken ? 0 : 1); s += (c.home || h) === g ? -v : v; }
+    if (s > bestS) { bestS = s; best = x; }
+  }
+  return best;
 }
 function morphOf(def) {
   if (!def || def._morph !== undefined) return def ? def._morph : null;

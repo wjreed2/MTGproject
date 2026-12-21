@@ -138,6 +138,7 @@ function enterChoices(def) {
     // T326 (Anointed Peacekeeper): "As this creature enters, look at an opponent's hand, then choose any card name": the name is chosen
     // having seen that hand (Game#_entered lookOpp; pilot.chooseCardName ctx.seenHand)
     if (r && r.kind === 'card_name' && /, look at an opponent'?s hand, then choose\b/.test(l)) r.lookOpp = true;
+    if (r && r.kind === 'card_type' && /, look at an opponent'?s hand, then choose\b/.test(l)) r.lookOpp = true;   // c5c34c (Arachne, Psionic Weaver: Game#_entered; pilot.chooseCardType seenHand)
     out.push(r || { unread: l });
   }
   def.rdChoose = out.length ? out : null;

@@ -555,7 +555,7 @@ function legalActions(g, opts) {
   // Turning a face-down permanent face up: a special action, any time they have priority.
   for (const f of quietly(g, () => (g.faceUpOptions ? g.faceUpOptions() : []))) {
     const real = f.obj.faceDown.def;
-    out.push({ id: 'act:' + keyOf(f.obj) + '#faceup', type: 'activate', card: { key: keyOf(f.obj), name: real.name, zone: 'battlefield' }, ability: 'faceup', label: `Turn ${faceName(real)} face up (${f.kind})`, cost: costText(f.cost), speed: 'instant', faceUp: true, _: { kind: 'faceup', obj: f.obj, opt: f } });
+    out.push({ id: 'act:' + keyOf(f.obj) + '#faceup' + (f.x != null ? ':x' + f.x : ''), type: 'activate', card: { key: keyOf(f.obj), name: real.name, zone: 'battlefield' }, ability: 'faceup', label: `Turn ${faceName(real)} face up (${f.kind}${f.x != null ? ', X=' + f.x : ''})`, cost: costText(f.cost), speed: 'instant', faceUp: true, _: { kind: 'faceup', obj: f.obj, opt: f } });
   }
   // Activated abilities of permanents.
   // T158: another player's permanent whose ability any player may activate (read/any_activate.js; Game#activatable checks it)

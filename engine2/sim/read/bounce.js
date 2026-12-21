@@ -56,6 +56,9 @@ function classify(e, rd, w0, at, a, def) {
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // c5c34c (Portent of Calamity): "Then put the rest of the exiled cards into your hand.": the cards its per-type exile took that are
+  // still in exile (the one cast is gone; effects.js bounce 'exiled_rest')
+  if (/^(?:then )?put the rest of the exiled cards into your hand$/.test(w) && /\bfor each card type, you may exile a card of that type from among them\b/.test(at)) return set('exiled_rest');
   if (/^if that spell is countered this way\b/.test(cond) || / instead of into (?:that player'?s|its owner'?s|their|his or her) graveyard$/.test(w)) return set('countered');   // a countered spell's "instead" destination (runList)
   // e2 (Soulfire Grand Master): "The next time you cast an instant or sorcery spell from your hand this turn, put that card into your
   // hand instead of into your graveyard as it resolves": a rider on that spell (Game#cast nextCastReturn; it returns as buyback does)

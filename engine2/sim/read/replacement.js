@@ -466,9 +466,9 @@ function one(rec, def) {
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // T326 (Anointed Peacekeeper): "As this creature enters, look at an opponent's hand, then choose any card name": the choice and the
   // look are read/choose.js's (lookOpp; Game#_entered)
-  if (/^as (?:~|this creature) enters, look at an opponent'?s hand, then choose (?:a|any) [a-z ,]*?card name$/.test(t) && def && effs.length && effs.every(x => x && (x.op === 'choose' || x.op === 'look_at'))) {
+  if (/^as (?:~|this creature) enters, look at an opponent'?s hand, then choose (?:(?:a|any) [a-z ,]*?card name|a card type(?: other than [a-z]+)?)$/.test(t) && def && effs.length && effs.every(x => x && (x.op === 'choose' || x.op === 'look_at'))) {   // (c5c34c: a card type, Arachne, Psionic Weaver)
     let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
-    if (RCH && RCH.enterChoices && (RCH.enterChoices(def) || []).some(c => c && c.kind === 'card_name' && c.lookOpp)) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
+    if (RCH && RCH.enterChoices && (RCH.enterChoices(def) || []).some(c => c && (c.kind === 'card_name' || c.kind === 'card_type') && c.lookOpp)) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
   }
   // T326 (Alhammarret, High Arbiter): "As ~ enters, each opponent reveals their hand. You choose the name of a nonland card revealed this
   // way.": read/choose.js revealOpps (Game#_entered)

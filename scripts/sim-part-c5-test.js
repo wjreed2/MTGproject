@@ -1003,5 +1003,110 @@ row("Lynde: both opponents have Leyline of Sanctity (hexproof): the Curse on me 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log('Portent of Calamity: reveal the top X; for each card type, you may exile a card of that type from among them; the rest to the graveyard; four or more exiled: cast one free; the rest of the exiled cards into your hand');
+const PORTENT_TOP = (H, names) => { const g = H.G('me'); const cs = names.map(n => { const c = H.find('me:' + n, ['library', 'hand']); const z = g.you[c.zone]; z.splice(z.indexOf(c), 1); c.zone = 'library'; return c; }); g.you.library.unshift(...cs); return cs; };
+row('Portent X=6: Ornithopter, Sol Ring, Lightning Bolt, Forest, Divination, Hill Giant revealed: five exiled (one type each), one creature to the graveyard; one cast free, the other four to hand', () => {
+  const H = mk({ me: ['Portent of Calamity', 'Ornithopter', 'Sol Ring', 'Lightning Bolt', 'Forest', 'Divination', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const cs = PORTENT_TOP(H, ['Ornithopter', 'Sol Ring', 'Lightning Bolt', 'Forest', 'Divination', 'Hill Giant']);
+  H.cast('me:Portent of Calamity', { x: 6, pool: ['U', 'C', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const cre = [cs[0], cs[5]], gyC = cre.filter(o => o.zone === 'graveyard');
+  check('one of the two creatures (Ornithopter, Hill Giant) to the graveyard, the other exiled for creature', gyC.length === 1 && cs.slice(1, 5).every(o => o.zone !== 'graveyard' && o.zone !== 'library'), [cs.map(o => o.def.name + ':' + o.zone), H.log(/exiles|Portent|cast|hand/i, 8)]);
+  const inHand = cs.filter(o => o.zone === 'hand');
+  check('one of the five cast free, the other four in my hand, none left in exile', H.log(/cast .* without paying its mana cost/).length === 1 && inHand.length === 4 && !cs.some(o => o.zone === 'exile'), [cs.map(o => o.def.name + ':' + o.zone), H.log(/cast|exiles/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Portent X=3: Ornithopter, Sol Ring, Hill Giant: two exiled (Sol Ring for artifact, one creature), the other creature to the graveyard; fewer than four: no cast, both to hand', () => {
+  const H = mk({ me: ['Portent of Calamity', 'Ornithopter', 'Sol Ring', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const cs = PORTENT_TOP(H, ['Ornithopter', 'Sol Ring', 'Hill Giant']);
+  H.cast('me:Portent of Calamity', { x: 3, pool: ['U', 'C', 'C', 'C'] }); H.settle();
+  check('Sol Ring and one creature in hand, the other creature in the graveyard, nothing cast', cs[1].zone === 'hand' && [cs[0], cs[2]].filter(o => o.zone === 'hand').length === 1 && [cs[0], cs[2]].filter(o => o.zone === 'graveyard').length === 1 && !g.bf.some(o => o.def.name === 'Sol Ring'), [cs.map(o => o.def.name + ':' + o.zone), H.log(/exiles|cast|hand/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+
+console.log("Arachne, Psionic Weaver: as it enters, look at an opponent's hand, then choose a card type other than creature; spells of the chosen type cost {1} more");
+row("Arachne: op's hand is two Lightning Bolts and a Divination: instant chosen; op's Bolt and my own Bolt cost {1} more, Divination does not", () => {
+  const H = mk({ me: ['Arachne, Psionic Weaver', 'Lightning Bolt', 'Hill Giant x20'], op: ['Lightning Bolt', 'Lightning Bolt', 'Divination', 'Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  for (const n of ['Lightning Bolt', 'Lightning Bolt', 'Divination']) { const c = og.you.library.find(o => o.def.name === n && o.zone === 'library'); og.you.library.splice(og.you.library.indexOf(c), 1); c.zone = 'hand'; og.you.hand.push(c); }
+  const mb = H.find('me:Lightning Bolt'); if (mb.zone !== 'hand') { g.you.library.splice(g.you.library.indexOf(mb), 1); mb.zone = 'hand'; g.you.hand.push(mb); }
+  H.cast('me:Arachne, Psionic Weaver', { aim: 'player:op', pool: ['W', 'C', 'C'] }); H.settle();
+  const ar = g.bf.find(o => o.def.name === 'Arachne, Psionic Weaver');
+  check("Arachne looked at op's hand and chose instant", !!ar && ar.chosenCardType === 'instant' && H.log(/looks at op's hand/).length === 1, [ar && ar.chosenCardType, H.log(/Arachne/, 6)]);
+  const ob = og.you.hand.find(o => o.def.name === 'Lightning Bolt'), dv = og.you.hand.find(o => o.def.name === 'Divination');
+  check("op's Bolt taxed {1}; my Bolt taxed {1}; Divination not", H.t.spellTax(og, ob) === 1 && H.t.spellTax(g, mb) === 1 && H.t.spellTax(og, dv) === 0, [H.t.spellTax(og, ob), H.t.spellTax(g, mb), H.t.spellTax(og, dv)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+
+console.log("Foggy Swamp Visions: waterbend {X}; exile X target creature cards from graveyards; a token copy of each; at the beginning of your next end step, sacrifice those tokens");
+row("Foggy Swamp Visions X=2: Serra Angel (mine) and Gray Ogre (op's) exiled from the graveyards; token copies under my control; sacrificed at my end step", () => {
+  const H = mk({ me: ['Foggy Swamp Visions', 'Serra Angel', 'Hill Giant x20'], op: ['Gray Ogre', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const sa = H.find('me:Serra Angel'); g.move(sa, 'graveyard'); const go = H.find('op:Gray Ogre'); og.move(go, 'graveyard'); H.settle();
+  let mid = null;
+  H.turn('me', { main1: () => { H.cast('me:Foggy Swamp Visions', { x: 2, pool: ['B', 'B', 'C', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle(); mid = g.bf.filter(o => o.isToken).map(o => o.def.name).sort().join(); } });
+  check('both cards exiled', sa.zone === 'exile' && go.zone === 'exile', [sa.zone, go.zone, H.log(/Foggy|exile|copy|token/i, 8)]);
+  check('two token copies (Gray Ogre, Serra Angel) on my side after it resolved', mid === 'Gray Ogre,Serra Angel', [mid, H.log(/token|copy/i, 6)]);
+  check('both sacrificed at my end step', !g.bf.some(o => o.isToken), [g.bf.filter(o => o.isToken).map(o => o.def.name), H.log(/sacrific/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+
+const PLARGG = 'Plargg, Dean of Chaos';
+console.log("Plargg, Dean of Chaos // Augusta, Dean of Order: {4}{R}, {T}: reveal until a nonlegendary, nonland card with mana value 3 or less, cast it free, the rest on the bottom; Augusta: other tapped creatures +1/+0, untapped +0/+1; whenever you attack, untap each creature you control, then tap any number");
+row('Plargg: Forest, Isamaru (legendary), Gray Ogre on top: Gray Ogre cast free; Forest and Isamaru to the bottom', () => {
+  const H = mk({ me: [PLARGG, 'Forest', 'Isamaru, Hound of Konda', 'Gray Ogre', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:' + PLARGG);
+  const cs = ['Forest', 'Isamaru, Hound of Konda', 'Gray Ogre'].map(n => { const c = H.find('me:' + n, ['library', 'hand']); const z = g.you[c.zone]; z.splice(z.indexOf(c), 1); c.zone = 'library'; return c; }); g.you.library.unshift(...cs);
+  H.activate('me:' + PLARGG, 1, { pool: ['R', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('Gray Ogre on the battlefield (cast free)', cs[2].zone === 'battlefield' && H.log(/cast Gray Ogre without paying/).length === 1, [cs[2].zone, H.log(/reveal|cast|Plargg/i, 8)]);
+  const L = g.you.library, bot = L.slice(-2);
+  check('Forest and Isamaru on the bottom', bot.includes(cs[0]) && bot.includes(cs[1]), [cs.map(o => o.zone), L.indexOf(cs[0]), L.indexOf(cs[1]), L.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Augusta: I attack with one Hill Giant; all untap, then the attacker is tapped: it is 4/3, the one at home 3/4', () => {
+  const H = mk({ me: [PLARGG, 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const pl = H.put('me:' + PLARGG); g.transform(pl); H.settle();
+  const a1 = H.put('me:Hill Giant'), a2 = H.put('me:Hill Giant');
+  let seen = null;
+  H.turn('me', { attack: [['me:Hill Giant#1', 'op']], main2: () => { seen = [a1.tapped, a2.tapped, g.chars(a1).power + '/' + g.chars(a1).toughness, g.chars(a2).power + '/' + g.chars(a2).toughness]; } });
+  check('Augusta is the face up', pl.def.name === 'Augusta, Dean of Order', pl.def.name);
+  check('after combat: the attacker tapped 4/3, the other untapped 3/4', !!seen && seen[0] === true && seen[1] === false && seen[2] === '4/3' && seen[3] === '3/4', [seen, H.log(/Augusta|untap|tap/i, 6)]);
+  check('op took 4', H.G('op').you.life === 36, H.G('op').you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+
+console.log('Bane of the Living: morph {X}{B}{B}; when turned face up, all creatures get -X/-X until end of turn');
+const BANE_DOWN = H => { const g = H.G('me'), c = H.find('me:Bane of the Living'); g.putFaceDown(c, 'morph'); g.move(c, 'battlefield'); c.sick = false; H.settle(); return c; };
+row("Bane (AI), five mana (BB + 3): X=2 (kills op's Gray Ogre; X=3 would also kill my Hill Giant and Bane): Ogre dies, both Hill Giants and Bane live", () => {
+  const H = mk({ me: ['Bane of the Living', 'Hill Giant x20'], op: ['Gray Ogre', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const bane = BANE_DOWN(H); const mine = H.put('me:Hill Giant'), ogre = H.put('op:Gray Ogre'), ohg = H.put('op:Hill Giant');
+  for (const m of ['B', 'B', 'C', 'C', 'C']) g.you.pool.push(m);
+  const opts = g.faceUpOptions();
+  check('one AI option, X=2', opts.length === 1 && opts[0].x === 2, opts.map(o => o.x));
+  g.payFaceUp(opts[0]); H.settle(); g.you.pool.length = 0;
+  check('Bane face up, paidX 2', !bane.faceDown && bane.def.name === 'Bane of the Living' && bane.paidX === 2, [bane.def.name, bane.paidX]);
+  check('Gray Ogre died; Hill Giants 1/1, Bane 2/1', ogre.zone === 'graveyard' && H.pt('me:Hill Giant') === '1/1' && H.pt('op:Hill Giant') === '1/1' && H.pt('me:Bane of the Living') === '2/1', [ogre.zone, H.pt('me:Hill Giant'), H.pt('op:Hill Giant'), H.pt('me:Bane of the Living'), H.log(/Bane|turned|-2/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Bane, a person: one face-up option for each X it can pay (0 to 3 with five mana)', () => {
+  const H = mk({ me: ['Bane of the Living', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  BANE_DOWN(H);
+  for (const m of ['B', 'B', 'C', 'C', 'C']) g.you.pool.push(m);
+  const xs = g.faceUpOptions().map(o => o.x).join();
+  g.you.pool.length = 0;
+  check('X 0,1,2,3 offered', xs === '0,1,2,3', xs);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

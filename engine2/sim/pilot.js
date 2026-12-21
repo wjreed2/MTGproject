@@ -2626,6 +2626,11 @@ function makePilot(options) {
       // the chosen type revealed this way into your hand"): the type most cards left in its library have (its list, not their order)
       if (how && how.lib) { for (const o of g.you.library) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1); const b = [...n].sort((a, c) => c[1] - a[1])[0]; return b && b[1] > 0 ? b[0] : opts[0]; }
       // T326 (Creeping Renaissance): "return all cards of the chosen type from your graveyard": the type most of them have
+      // c5c34c (Arachne, Psionic Weaver: "spells of the chosen type cost {1} more", everyone's): the type the hand it looked at has most
+      // nonland cards of, less half its own hand's
+      if (how && how.seenHand) { for (const o of how.seenHand) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1);
+        for (const o of g.you.hand) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) - 0.5);
+        const b = [...n].sort((a, c) => c[1] - a[1])[0]; return b && b[1] > 0 ? b[0] : (opts.includes('instant') ? 'instant' : opts[0]); }
       if (how && how.gy) { for (const o of g.you.graveyard) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1); const b = [...n].sort((a, c) => c[1] - a[1])[0]; return b ? b[0] : opts[0]; }
       for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1);
       // T29: "destroy all permanents of the chosen type" (Season of Gathering): what it costs the opponents less what it costs us

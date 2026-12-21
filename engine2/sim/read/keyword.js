@@ -1760,6 +1760,9 @@ for (const name of FACE_KW) {
       }
       const m = new RegExp('^' + name + ' ((?:\\{[^}x]+\\})+)$').exec(it);
       if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), kind: name, n: 1 };
+      // c5c34c (Bane of the Living: "Morph {X}{B}{B}"): X chosen as it is turned face up (Game#faceUpOptions; the permanent's paidX)
+      const mx = name === 'morph' && /^morph ((?:\{x\})(?:\{[^}x]+\})+)$/.exec(it);
+      if (mx) return { param: null, restriction: null, cost: mx[1].toUpperCase(), kind: name, n: 1 };
       // T326 (Fathom Seer: "Morph—Return two Islands you control to their owner's hand"): a cost of parts other than mana (cards.js
       // parseOptCost; Game#faceUpOptions / #payFaceUp pay them), no {X}
       const mw = new RegExp('^' + name + '\\s*[—–-]\\s*(.+?)\\.?$').exec(it), pc = mw && !/\{x\}/i.test(mw[1]) ? require('../cards').parseOptCost(mw[1]) : null;

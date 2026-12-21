@@ -438,6 +438,11 @@ function readWords(s, e, a, kind, def) {
   // T278: "Destroy up to X target artifacts. If X is 5 or more, for each artifact destroyed this way, create a token that's a copy
   // of it." (Red Sun's Twilight): the artifacts the destroy before it destroyed (ctx.died; 608.2h: as they last existed on the
   // battlefield, 707.2), one copy of each; "those tokens" the copies made; rd.pool 'died'
+  // c5c34c (Foggy Swamp Visions): "Exile X target creature cards from graveyards. For each creature card exiled this way, create a
+  // token that's a copy of it.": the cards the exile before it took (ctx.exiled), still in exile; rd.pool 'exiled_way'
+  if (/^for each creature card exiled this way, create a token that'?s a copy of it$/.test(s) && sub.length === 1 && ['create_token', 'clone', 'copy_permanent'].includes(sub0.op)
+    && a && listOf(a.effects || [], []).some(x => x && x.op === 'exile' && x.target && x.target.object && String(x.target.object.types) === 'creature'))
+    return { form: 'copy_counted', pool: 'exiled_way', tapAtk: false, notLeg: false, words: [], type: 'creature' };
   if (/^for each artifact destroyed this way, create a token that'?s a copy of it$/.test(s) && sub.length === 1 && ['create_token', 'clone', 'copy_permanent'].includes(sub0.op)
     && a && listOf(a.effects || [], []).some(x => x && x.op === 'destroy' && x.target && x.target.object && String(x.target.object.types) === 'artifact' && !x.target.object.all))
     return { form: 'copy_counted', pool: 'died', tapAtk: false, notLeg: false, words: [], type: 'artifact' };

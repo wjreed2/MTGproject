@@ -1,4 +1,5 @@
 'use strict';
+const PORTENT = /\breveal the top x cards of your library\. for each card type, you may exile a card of that type from among them\. put the rest into your graveyard\. you may cast a spell from among the exiled cards without paying its mana cost if you exiled four or more cards this way\. then put the rest of the exiled cards into your hand\.?$/;   // c5c34c
 const ALLURE = /\ban opponent exiles a nonland card from among them, then you put the rest into your hand\. that opponent may cast the exiled card without paying its mana cost\.?$/;
 // Reader for the part exile (P10, 9 Dec): every wording decision about an exile effect is made here, once, when the card is
 // loaded. The handler (effects.js OPS.exile, its wrapper, removal() for an exile, and the exile cases of runList) reads only
@@ -464,6 +465,9 @@ function classify(e, rd, w, at, def, a) {
     // you put the rest into your hand. That opponent may cast the exiled card without paying its mana cost.": the opponent's pick
     // (effects.js 'allure'; read/play_from_zone.js 'allure_cast' is the cast)
     if (/^an opponent exiles a nonland card from among them$/.test(w) && pvTop && ALLURE.test(at)) return set('allure', { dropText: true });
+    // c5c34c (Portent of Calamity): "For each card type, you may exile a card of that type from among them.": as many of the
+    // revealed cards as have card types apart (one type each; effects.js exile 'per_type', ctx.exiledWayN for the "four or more")
+    if (/^for each card type, you may exile a card of that type from among them$/.test(w) && pvTop && PORTENT.test(at)) return set('per_type', { dropText: true });
     if (/\bfrom among them$/.test(w) && !/^exile the top\b/.test(w)) { rd.unread = 'exile from among the cards looked at: ' + w; return set('unread'); } }
   // the top of a library
   if (from === 'library' || /\b(?:the )?top (?:\w+ )?(?:cards?|half) of (?:your|their|his or her|its owner's|that player's|target player's|target opponent's|each player's|each opponent's|an opponent's) library\b|\bcards from the top of (?:your|their|each player's) library\b/.test(w)) {

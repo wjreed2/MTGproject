@@ -3176,6 +3176,13 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'bounce: ' + rd.unread); }
     if (rd.form === 'by') return false;                                     // another part's code does it (Hellkite Courser: play_from_zone)
+    if (rd.form === 'exiled_rest') {   // c5c34c (Portent of Calamity; read/bounce.js): the per-type exile's cards still in exile, into your hand
+      if (ctx.announcing) return false;
+      const cs = (ctx.perTypeExiled || []).filter(o => o && o.zone === 'exile' && g.you.exile.includes(o));
+      for (const o of cs) g.move(o, 'hand');
+      if (cs.length) g.note(`    puts ${cs.map(o => o.def.name).join(', ')} into hand`);
+      return cs.length > 0;
+    }
     if (rd.form === 'next_cast_return') {   // e2 (read/bounce.js, Soulfire Grand Master): waits for that spell this turn (Game#cast)
       if (ctx.announcing) return false;
       (g.nextCastReturn = (g.nextCastReturn || []).filter(w => w.key === g.turnKey)).push({ key: g.turnKey, types: rd.types, fromHand: rd.fromHand, src: (ctx.src && ctx.src.def.name) || '' });
@@ -3489,6 +3496,24 @@ const OPS = {
       const xs = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.putWith && o.putWith.src === s && o.putWith.entry === (s.bfEntries || 0)).map(o => [h, o]));
       for (const [h, o] of xs) { h.note(`    exiles ${o.def.name} (put onto the battlefield with ${s.def.name})`); h.move(o, 'exile'); }
       ctx.last = xs.map(([, o]) => o); return xs.length > 0;
+    }
+    if (rd.form === 'per_type') {   // c5c34c (Portent of Calamity; read/exile.js): one revealed card for each card type, each card counting for one of its types
+      if (ctx.announcing) return false;
+      const TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
+      const cs = (ctx.revealed || []).filter(o => o && o.zone === 'library' && g.you.library.includes(o));
+      const tys = o => TYPES.filter(t => o.def.types.has(t) || (t === 'kindred' && o.def.types.has('tribal')));
+      // the most cards with a type apart each (a matching: cards to types)
+      const match = list => { const own = new Map(); const tryC = (c, seen) => { for (const t of tys(c)) { if (seen.has(t)) continue; seen.add(t); if (!own.has(t) || tryC(own.get(t), seen)) { own.set(t, c); return true; } } return false; };
+        for (const c of list) tryC(c, new Set()); return [...own.values()]; };
+      let pick;
+      if (g.isHuman && g.pilot.chooseCards) { const want = [].concat(g.pilot.chooseCards(g, cs.slice(), cs.length, null, `${cardName(ctx)}: exile one card of each card type (any number)`) || []).filter(o => cs.includes(o)); pick = match(want); }
+      else pick = match(cs.slice().sort((x, y) => tys(x).length - tys(y).length || (y.def.mv || 0) - (x.def.mv || 0)));
+      for (const o of pick) exileCard(g, o);
+      const out = pick.filter(o => o.zone === 'exile');
+      ctx.revealed = (ctx.revealed || []).filter(o => !out.includes(o));
+      ctx.last = out.slice(); ctx.exiled = (ctx.exiled || []).concat(out); ctx.perTypeExiled = out.slice(); ctx.exiledWayN = out.length;
+      g.note(`    exiles ${out.length ? out.map(o => o.def.name).join(', ') : 'nothing'}`);
+      return out.length > 0;
     }
     if (rd.form === 'allure') {   // T326 (Allure of the Unknown; read/exile.js): an opponent (you choose; the person is asked) exiles a nonland card of the revealed
       if (ctx.announcing) return false;
@@ -10382,6 +10407,7 @@ const OPS = {
       if (rd.pool === 'gy') toks = g.you.graveyard.filter(o => o.def.types.has('creature'));
       else if (rd.pool === 'exile_ctr') toks = g.you.exile.filter(o => o.def.types.has('creature') && g.ownerOf(o) === g && o.counters && o.counters[rd.counter] > 0);
       else if (rd.pool === 'died') toks = [...new Set(ctx.died || [])].filter(o => o && o.def && o.def.types.has('artifact'));
+      else if (rd.pool === 'exiled_way') toks = [...new Set(ctx.exiled || [])].filter(o => o && o.def && o.zone === 'exile' && o.def.types.has('creature'));   // c5c34c (Foggy Swamp Visions)
       else if (rd.pool === 'names') {
         const byName = new Map();
         for (const o of g.bf) if (!o.phasedOut && o.isToken && (o.home || g) === g && (g.isCreature(o) || o.def.types.has('artifact'))) { const k = o.def.name; if (!byName.has(k)) byName.set(k, []); byName.get(k).push(o); }
@@ -12811,6 +12837,7 @@ function tapPicks(g, e, ctx, rd, verb) {
         const picks = (g.isHuman ? g.pilot.chooseOwnTargets(g, cands, cands.length, { op: 'tap_cost', optional: true, src: ctx.src }) || [] : cands).filter(o => cands.includes(o));
         ctx.x = picks.length; return picks;
       }
+      if (rd.pick === 'attackers') return (g.isHuman ? g.pilot.chooseOwnTargets(g, cands, cands.length, { op: 'tap_cost', optional: true, src: ctx.src }) || [] : cands.filter(o => o.attacking)).filter(o => cands.includes(o));   // c5c34c (Augusta, Dean of Order)
       let n = rd.n === 'any' ? cands.length : rd.n === 'ctr' ? (((ctx.src && ctx.src.zone === 'battlefield' ? ctx.src.counters : ctx.src && ctx.src.lastCounters) || {})[rd.ctr] || 0) : rd.n;
       if (rd.asMany) n = Math.min(n, cands.length);                               // T224: "for each fade counter": as many as they can
       if (!n) return [];

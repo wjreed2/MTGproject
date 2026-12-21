@@ -673,6 +673,8 @@ function classify(e, rd, w0, at, a, def) {
   let kwAlt = null;
   { const mk = /^(reveal cards from the top of your library until you reveal )an? ([a-z]+) card, a card with ([a-z' ]+?), or an? ([a-z]+) card$/.exec(w);
     if (mk) { kwAlt = [mk[3]]; w = mk[1] + 'a ' + mk[2] + ' or ' + mk[4] + ' card'; } }
+  // c5c34c (Plargg, Dean of Chaos): "a nonlegendary, nonland card": both qualifiers on the one card (descOf reads them as one)
+  w = w.replace(/ until you reveal a nonlegendary, nonland card$/, ' until you reveal a nonlegendary nonland card');
   if ((m = /^(?:shuffle your library, then )?reveal cards from the top of (?:your library|it) until you reveal (a|an|one|two|three|four|five|x) ([a-z ,]+?) cards?$/.exec(w))) {
     const d = RSL.descOf(m[2]);
     if (!d || d.any || / and |,/.test(m[2])) return unread(w);

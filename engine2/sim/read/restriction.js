@@ -152,6 +152,7 @@ const LOCKS = [
   // T326 (Anointed Peacekeeper): "Spells your opponents cast with the chosen name cost {2} more to cast." / "Activated abilities of
   // sources with the chosen name cost {2} more to activate unless they're mana abilities.": the name its permanent chose (Table#spellTax,
   // Table#actTax: the source's name)
+  [/(?:^|\n)spells of the chosen type cost \{(\d+)\} more to cast\.?(?:$|\n)/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], all: true, chosenCardType: true })],   // c5c34c (Arachne, Psionic Weaver: o.chosenCardType, a card type chosen as it enters; Table#spellTax)
   [/(?:^|\n)spells your opponents cast with the chosen name cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], chosenName: true })],
   // e2 (Curse of Silence): "Spells with the chosen name enchanted player casts cost {2} more to cast.": the enchanted player only (Table#locksOn enchanted)
   [/(?:^|\n)spells with the chosen name enchanted player casts cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], chosenName: true, enchanted: true })],
