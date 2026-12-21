@@ -359,6 +359,9 @@ function classify(e, rd, w0, at, a, def) {
   if (/^(?:you may )?look at face-down creatures (?:you don'?t control|your opponents control) (?:at )?any time$/.test(w)) return set('static', { what: 'face_down_any_time', pub: false });
   if (/^(?:you |players )?play with the top card of (?:your|their) librar(?:y|ies) revealed$/.test(w)) return set('static', { what: 'top_revealed', pub: true });
   // trip3 (Sen Triplets): "… that player … plays with their hand revealed" this turn: information only, as below
+  // trip3 (Shared Fate): "Each player may look at cards they exiled with this enchantment": its face-down cards (read/replacement.js
+  // SHARED_DRAW), information only
+  if (w === 'each player may look at cards they exiled with this enchantment' && require('./replacement').SHARED_DRAW.test(String((def && def.text) || '').toLowerCase())) return set('static', { what: 'exiled', pub: false });
   if (w === 'plays with their hand revealed' && /^at the beginning of your upkeep, choose target opponent\. this turn, that player can'?t cast spells or activate abilities and plays with their hand revealed\. you may play lands and cast spells from that player'?s hand this turn\.?$/.test(String((a && a.text) || '').toLowerCase().trim())) return set('static', { what: 'hands_revealed', pub: true });
   if (/^(?:players|your opponents|each player|each opponent) plays? with (?:their|his or her) hands? revealed$/.test(w)) return set('static', { what: 'hands_revealed', pub: true });
   if (/^(?:you may )?look at (?:the )?cards? exiled with (?:this [a-z]+|~)$|^you may look at (?:it|that card|those cards|them) for as long as (?:it|they) remains? exiled$/.test(w)) return set('static', { what: 'exiled', pub: false });

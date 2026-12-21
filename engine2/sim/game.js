@@ -2553,6 +2553,17 @@ class Game {
         if (d.exceptDS && dsFirst) continue;   // "except the first one they draw in each of their draw steps"
         if (d.effect === 'steal') { this.note(`    ${this.name} skips a draw: ${h.name} draws instead (${o.def.name})`); h.draw(1); if (h.flush) h.flush(); return 'skip'; }
         // T215: Asmodeus (face down, exiled with it), Eruth (you may play them this turn): the top N exiled instead of the draw
+        if (d.effect === 'exile_opp_top') {   // trip3 (Shared Fate): an opponent's top card, face down, exiled by this player with it
+          const opps = this.livingOpps().map(p => p.game).filter(x => x && !x.eliminated);
+          let p = null;
+          if (this.isHuman && this.live && this.live.chooseOpponent) { const c = this.live.chooseOpponent(this); p = c && c.game; }
+          if (!p || !opps.includes(p)) p = opps.filter(x => x.you.library.length).sort((x, y) => x.you.library.length - y.you.library.length)[0] || opps[0] || null;   /* (the AI: the shortest library that has a card, nearest decking) */
+          const c = p && p.you.library[0];
+          if (!c) { this.note(`    ${o.def.name}: ${this.name} would draw a card; no opponent's library has a card to exile`); return 'skip'; }
+          p.move(c, 'exile'); c.exiledWith = o; c.exiledFaceDown = true; c.sharedBy = { g: this, src: o, entry: o.bfEntries || 0 };
+          this.note(`    ${o.def.name}: ${this.name} exiles the top card of ${p.name}'s library face down instead of drawing`);
+          return 'skip';
+        }
         if (d.effect === 'exile_top') {
           const top = this.you.library.slice(0, d.n), T = this.table;
           for (const c of top) { this.move(c, 'exile'); c.exiledWith = o; if (d.faceDown) c.exiledFaceDown = true;
@@ -8497,7 +8508,7 @@ class Game {
     // mana of any color pays for it where the permission says so
     if (obj.home && obj.home !== this && this.oppPlayOf(obj)) {
       const h = obj.home, z = obj.zone, any = !!this.oppPlayOf(obj).anyMana, p = this.borrow(h, obj, 'quiet'); if (!p) return;
-      this.note(`    ${obj.def.name} from ${z === 'hand' ? h.name + "'s hand" : 'the top of ' + h.name + "'s library"}`); obj = p; foreignTop = z; if (any) obj.anyMana = true;
+      this.note(`    ${obj.def.name} from ${z === 'hand' ? h.name + "'s hand" : z === 'exile' ? h.name + "'s exile" : 'the top of ' + h.name + "'s library"}`); obj = p; foreignTop = z; if (any) obj.anyMana = true;
     } else
     if (obj.home && obj.home !== this && obj.zone === 'graveyard' && obj.home.you.graveyard.includes(obj)) {
       const h = obj.home, p = this.borrow(h, obj, 'quiet'); if (!p) return;
@@ -9580,7 +9591,7 @@ class Game {
     this.queueDelayed(s, `${s.def.name} — exile the top card of ${this.name}'s library`, { run: () => { const c = this.you.library[0]; if (!c) return; this.move(c, 'exile'); if (c.zone === 'exile') { c.exiledWith = s; this.note(`    ${this.name} exiles ${c.def.name} with ${s.def.name}`); } } });
   }
   playLand(obj, opts) {
-    if (obj && obj.home && obj.home !== this && this.oppPlayOf(obj)) { const h = obj.home, z = obj.zone, p = this.borrow(h, obj, 'quiet'); if (!p) return; this.note(`    ${obj.def.name} from ${z === 'hand' ? h.name + "'s hand" : 'the top of ' + h.name + "'s library"}`); obj = p; }   // trip3 (Xanathar, Sen Triplets): played as this player's
+    if (obj && obj.home && obj.home !== this && this.oppPlayOf(obj)) { const h = obj.home, z = obj.zone, p = this.borrow(h, obj, 'quiet'); if (!p) return; this.note(`    ${obj.def.name} from ${z === 'hand' ? h.name + "'s hand" : z === 'exile' ? h.name + "'s exile" : 'the top of ' + h.name + "'s library"}`); obj = p; }   // trip3 (Xanathar, Sen Triplets): played as this player's
     if (obj && obj.zone === 'exile' && obj.xwTopSrc && (obj.exiledWith || obj.viaExiledWith) === obj.xwTopSrc) this.shareTop(obj);   // trip3 (Share the Spoils)
     if (obj && obj.zone === 'exile' && obj.playOwnerDraws) this.ownerDrawsPlayed(obj);   // T326 (Apple of Eden: effects.js appleOp)
     if (obj && obj.zone === 'exile' && obj.xwEverSrc && (obj.exiledWith || obj.viaExiledWith) === obj.xwEverSrc) { const s = obj.xwEverSrc; (s.used = s.used || {}).xwOnce = true; obj.xwEverSrc = null; }   // trip3 (Kotose): the one card played
@@ -10601,12 +10612,19 @@ class Game {
     return p.h.you.hand.slice();
   }
   /** Every other player's card this player may play now (the top card, the hand), each with its permission. */
-  oppPlayCards() { const t = this.oppTopCard(); return (t ? [t] : []).concat(this.oppHandCards()); }
+  oppPlayCards() { const t = this.oppTopCard(); return (t ? [t] : []).concat(this.oppHandCards(), this.sharedExiled()); }
+  /** trip3 (Shared Fate: Game#drawReplaced 'exile_opp_top'): the cards this player exiled with it, while it stays on the battlefield. */
+  sharedExiled() {
+    const out = [];
+    for (const h of this.table ? this.table.games : []) if (h !== this && !h.eliminated) for (const c of h.you.exile) { const s = c.sharedBy; if (s && s.g === this && s.src.zone === 'battlefield' && (s.src.bfEntries || 0) === s.entry) out.push(c); }
+    return out;
+  }
   /** The permission that lets this player play another player's card `o`, or null. */
   oppPlayOf(o) {
     if (!o) return null;
     if (o.zone === 'library' && o === this.oppTopCard()) return this.oppTopPlay;
     if (o.zone === 'hand' && this.oppHandCards().includes(o)) return this.oppHandPlay;
+    if (o.zone === 'exile' && this.sharedExiled().includes(o)) return { anyMana: false };
     return null;
   }
   castFromOptions() {

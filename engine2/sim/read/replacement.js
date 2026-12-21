@@ -280,6 +280,10 @@ const DRAW = [
   // its static "Each player may play lands and cast spells from among cards they exiled with this artifact this turn" is the
   // permission (play 'while': that turn, while this permanent stays; read/play_from_zone.js reads it as this one's)
   [/^if a player would draw a card, that player exiles that card face up instead$/, () => ({ who: 'any', cond: null, may: false, effect: 'exile_top', n: 1, faceDown: false, playEach: true })],
+  // trip3 (Shared Fate): "If a player would draw a card, that player exiles the top card of one of their opponents' libraries face down
+  // instead.": an opponent the drawing player chooses; the card is exiled with this permanent, marked as that player's (Game#drawReplaced
+  // 'exile_opp_top'; its static "Each player may look at … and play … from among those cards": Game#oppPlayCards)
+  [/^if a player would draw a card, that player exiles the top card of one of their opponents'? libraries face down instead$/, () => ({ who: 'any', cond: null, may: false, effect: 'exile_opp_top', faceDown: true })],
   [/^if you would draw a card, you may skip that draw instead$/, () => ({ who: 'you', cond: null, may: true, effect: 'skip' })],
   // T326 (Island Sanctuary): "If you would draw a card during your draw step, instead you may skip that draw. If you do, until your next
   // turn, you can't be attacked except by creatures with flying and/or islandwalk." (Game#drawReplaced dsOnly; Game#attackBansOf sanctuary)
@@ -758,4 +762,5 @@ function readRow(row) {
   return read({ a }, def);
 }
 
-module.exports = { cycloneOf, COUNTER_EXILE, GATHER, EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK };
+const SHARED_DRAW = /\bif a player would draw a card, that player exiles the top card of one of their opponents'? libraries face down instead\b/;
+module.exports = { SHARED_DRAW, cycloneOf, COUNTER_EXILE, GATHER, EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK };

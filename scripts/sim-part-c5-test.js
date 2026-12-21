@@ -3272,5 +3272,42 @@ row("Space Beleren -5: the AI destroys the sector with the opponent's creatures,
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Shared Fate: a draw exiles the top card of an opponent's library face down instead; each player may play lands and cast spells from among the cards they exiled with it");
+function sfate() {
+  const H = mk({ me: ['Shared Fate', 'Mountain x20'], op: ['Lightning Bolt', 'Swamp x20'], op2: ['Lightning Bolt', 'Island x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); myTurn(H);
+  const sf = H.put('me:Shared Fate');
+  for (const h of [op, op2]) { const b = h.you.library.find(o => o.def.name === 'Lightning Bolt'); h.you.library.splice(h.you.library.indexOf(b), 1); h.you.library.unshift(b); }
+  return { H, g, op, op2, sf };
+}
+row("Shared Fate: I would draw: an opponent's top card (Lightning Bolt) is exiled face down by me instead; my hand is unchanged", () => {
+  const { H, g, op, op2 } = sfate(); const h0 = g.you.hand.length;
+  g.draw(1); H.settle();
+  const ex = [op, op2].flatMap(h => h.you.exile).filter(c => c.sharedBy && c.sharedBy.g === g);
+  check('one card exiled face down, mine to play; no draw', ex.length === 1 && ex[0].exiledFaceDown && g.you.hand.length === h0, [ex.map(c => c.def.name), g.you.hand.length - h0, H.log(/Shared Fate/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Shared Fate: I cast the exiled Lightning Bolt (paying its cost) at an opponent", () => {
+  const { H, g, op, op2 } = sfate();
+  g.draw(1); H.settle();
+  const bolt = g.sharedExiled()[0];
+  check('it is among the cards I may play', bolt && bolt.def.name === 'Lightning Bolt' && g.oppPlayCards().includes(bolt), bolt && bolt.def.name);
+  g.you.pool.push('R'); const info = g.castable(bolt, 'hand');
+  check('castable with {R}', !!info, info);
+  const tgt = (bolt.home || g) === op ? op2 : op; const l0 = tgt.you.life;
+  H.aim(g, 'player:' + (tgt === op ? 'op' : 'op2'));
+  g.cast(bolt, info); H.settle();
+  check('Bolt resolved (an opponent took 3); it ended in its owner\'s graveyard', op.you.life + op2.you.life === 80 - 3 && bolt.zone === 'graveyard', [op.you.life, op2.you.life, bolt.zone, H.log(/Bolt/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Shared Fate: an opponent's draw exiles one of the other players' top cards for them, not for me; gone with Shared Fate, nobody plays them", () => {
+  const { H, g, op, op2, sf } = sfate(); const h0 = op.you.hand.length;
+  op.draw(1); H.settle();
+  check('op exiled a card instead of drawing; not mine to play', op.you.hand.length === h0 && op.sharedExiled().length === 1 && g.sharedExiled().length === 0, [op.you.hand.length - h0, op.sharedExiled().length, g.sharedExiled().length]);
+  g.destroy(sf); H.settle();
+  check('Shared Fate gone: no longer playable', op.sharedExiled().length === 0, op.sharedExiled().length);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
