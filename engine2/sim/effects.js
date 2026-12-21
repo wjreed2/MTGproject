@@ -9213,6 +9213,13 @@ const OPS = {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
     if (rd.ifDidnt && !ctx.announcing && ctx.prevDid) return false;   // T326 (Spark of Creativity: "If you don't" after the may-damage)
     if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to cast'); return false; }   // (T326: read/play_from_zone.js)
+    if (rd.form === 'word_cmd') {   // trip3 (Word of Command): the player the look targeted (Game#wordCommand)
+      if (ctx.announcing) return false;
+      const lk = ctx.tpPick ? [...ctx.tpPick.keys()].find(k => k && k.op === 'look_at') : null, tp = lk ? ctx.tpPick.get(lk) : null;
+      const h = tp && tp.opp && !tp.opp.dead && playerLegal(g, tp, ctx.src) ? tp.opp.game : null;
+      if (!h || h.eliminated) { g.note('    no target opponent'); return false; }
+      return g.wordCommand(h, ctx.src);
+    }
     if (rd.form === 'gy_evt_put') return OPS.gain_control(g, Object.defineProperty({ op: 'gain_control', text: '' }, 'rd', { value: { key: 'pfz:gy_evt_put', form: 'gy_evt_put', unlessLife: rd.unlessLife, condRead: true }, enumerable: false }), ctx);   // trip3 (Nazgûl Battle-Mace)
     if (rd.form === 'attraction') { if (!ctx.announcing) g.note(`    ${g.name} has no Attraction deck: no Attraction is opened`); return false; }   // trip3 (701.51a; read/attraction.js)
     if (rd.form === 'next_free_chosen') {   // T326 (Apex Observatory, read/play_from_zone.js): the next spell this turn of the source's chosen card type, free

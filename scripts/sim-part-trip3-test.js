@@ -2625,6 +2625,45 @@ row('Capricopian: the attacked player pays {2}, a +1/+1 counter, and it attacks 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+// trip3 (Word of Command; read/play_from_zone.js word_cmd, cards.js wordCmdRefile, Game#wordCommand): the caster chooses a card from
+// the target opponent's hand; the opponent plays it if able, with their lands' mana only, the caster making their choices
+console.log('Word of Command: the chosen card played by its owner, lands\' mana only, the caster choosing its targets');
+const wordCmd = (opHand, land) => {
+  const H = mk({ me: ['Word of Command', 'Gray Ogre'], op: opHand.concat(['Llanowar Elves', 'Sol Ring']), op2: [] }, { ai: true, cards });
+  H.put('me:Gray Ogre'); H.put('op:Llanowar Elves'); H.put('op:Sol Ring'); for (let i = 0; i < 3; i++) H.put('op:' + land);
+  for (const n of opHand) H.put('op:' + n, 'hand');
+  H.put('me:Word of Command', 'hand'); H.cast('me:Word of Command', { pool: ['B', 'B'] }); H.settle();
+  return H;
+};
+row('Word of Command: Lightning Bolt, aimed by the caster at the opponent\'s own creature', () => {
+  const H = wordCmd(['Lightning Bolt', 'Hill Giant'], 'Mountain'), mg = H.G('me'), og = H.G('op');
+  check('it chose Lightning Bolt (an instant the player can pay for) over Hill Giant', H.log(/Word of Command: chooses Lightning Bolt from op's hand/).length === 1, H.log(/chooses/));
+  check('op cast it with a Mountain; its own Llanowar Elves died; nobody lost life', H.z('op', 'graveyard').includes('Llanowar Elves') && H.z('op', 'graveyard').includes('Lightning Bolt') && mg.you.life === 40 && og.you.life === 40 && H.G('op2').you.life === 40 && H.bf('me').includes('Gray Ogre') && og.bf.filter(o => o.tapped).map(o => o.def.name).join() === 'Mountain', [H.z('op', 'graveyard'), H.bf('op'), H.bf('me')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Word of Command: Divination, paid with Islands (Sol Ring and Llanowar Elves are not lands)', () => {
+  const H = wordCmd(['Divination', 'Hill Giant'], 'Island'), og = H.G('op');
+  check('op cast Divination with its three Islands and drew two', H.log(/op casts Divination/).length === 1 && H.z('op', 'graveyard').includes('Divination') && og.you.hand.length === 3 && og.bf.filter(o => o.tapped).length === 3 && og.bf.filter(o => o.tapped).every(o => o.def.name === 'Island'), [H.bf('op'), H.z('op', 'hand')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Word of Command: Hill Giant ({3}{R}) with three Mountains: not able (Sol Ring\'s and the Elves\' mana may not be used)', () => {
+  const H = wordCmd(['Hill Giant'], 'Mountain'), og = H.G('op');
+  check('chosen, not cast, still in hand; nothing tapped', H.log(/op can't cast Hill Giant/).length === 1 && H.z('op', 'hand').includes('Hill Giant') && og.bf.every(o => !o.tapped), [H.log(/Hill Giant/), H.bf('op')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Word of Command: cast on the opponent\'s turn, a land card is played (their land play)', () => {
+  const H = mk({ me: ['Word of Command', 'Gray Ogre'], op: ['Forest', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  H.put('op:Mountain'); H.put('op:Forest', 'hand'); H.put('me:Word of Command', 'hand');
+  H.turn('op', { main1: () => { H.cast('me:Word of Command', { pool: ['B', 'B'], keepTurn: true }); H.settle(); } }); H.settle();
+  check('op played the Forest it was made to, and no other land that turn', H.log(/op plays Forest/).length === 1 && H.bf('op').filter(n => /^Forest/.test(n)).length === 1 && H.G('op').you.landsPlayed === 1, [H.bf('op'), H.z('op', 'hand'), H.log(/Forest/)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Word of Command: a land card on the caster\'s turn is not played (305.3: only on its owner\'s turn)', () => {
+  const H = wordCmd(['Forest'], 'Mountain');
+  check('op did not play the Forest', !H.bf('op').includes('Forest') && H.z('op', 'hand').includes('Forest') && H.log(/op can't play Forest/).length === 1, [H.bf('op'), H.log(/Forest/)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

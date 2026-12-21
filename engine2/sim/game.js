@@ -201,6 +201,37 @@ function manaLifeOf(d) {
  *  keeps for this time on the battlefield. */
 function liveGainedSt(o) { const L = o && o.gainedStatics; return L && L.length ? L.filter(r => r.entry === (o.bfEntries || 0)) : []; }
 
+/**
+ * trip3 (Word of Command: Game#wordCommand): the pilot of a player another player controls: what harms is aimed away from the
+ * controller (its own things last, the least valuable of them first), what helps goes where it helps least, and a "may" is declined;
+ * any other choice is the player's own pilot's.
+ */
+function wordPilot(base, ctl) {
+  const isCtl = x => !!x && (x === ctl || x.home === ctl || x.game === ctl || x.player === ctl || (x.player && x.player.game === ctl) || (x.opp && x.opp.game === ctl));
+  const p = Object.create(base);
+  p.chooseEnemyTargets = function (gg, cands, n, ...r) {
+    const ord = (base.chooseEnemyTargets.call(base, gg, cands, cands.length, ...r) || []).filter(x => cands.includes(x));
+    const all = ord.concat(cands.filter(x => !ord.includes(x)));
+    return all.filter(x => !isCtl(x)).concat(all.filter(isCtl).reverse()).slice(0, n);
+  };
+  p.chooseOwnTargets = function (gg, cands, max, info) {
+    const ord = (base.chooseOwnTargets.call(base, gg, cands, cands.length, info) || []).filter(x => cands.includes(x));
+    return cands.filter(x => !ord.includes(x)).concat(ord.slice().reverse()).slice(0, max);
+  };
+  // damage (spec.cands: { obj } / { opp } / { self }): the player's own creature it kills (the strongest), the player, a third
+  // player's, the controller's last; divided damage all to the first
+  p.chooseDamageTargets = function (gg, ctx, spec) {
+    const cs = (spec && spec.cands) || [], per = spec.amount;   // (one target: no amount passed; as effects.js lethal, it kills)
+    const own = x => x.self || (x.obj && (x.obj.home || gg) === gg), kills = x => { const o = x.obj, h = o && (o.home || gg); return !!o && h.isCreature(o) && (per == null || Math.max(1, h.chars(o).toughness - (o.damage || 0)) <= per); };
+    const pw = x => { const o = x.obj, h = o && (o.home || gg); return o && h.isCreature(o) ? h.chars(o).power : 0; };
+    const score = x => (isCtl(x.obj) || (x.opp && x.opp.game === ctl) ? 0 : own(x) ? (x.obj ? (kills(x) ? 4 + pw(x) / 100 : 2) : 3) : 1);
+    const ord = cs.slice().sort((a, b) => score(b) - score(a));
+    return ord.slice(0, spec.divided ? Math.max(1, spec.min || 0) : spec.n || 1);
+  };
+  p.chooseMay = () => false;
+  return p;
+}
+
 class Game {
   // CR 722 (T42): "You control target player during that player's next turn" (Mindslaver). While this seat's turn is controlled
   // (Table#_ctlTurn sets turnCtl = { by }), every decision the engine hands this seat's pilot is made by the controller's
@@ -6506,6 +6537,7 @@ class Game {
     return { units: out, same, from, freeze };
   }
   sources() {
+    if (this._landSrcOnly) { this._landSrcOnly = false; try { return this.sources().filter(x => x.obj && x.obj.zone === 'battlefield' && this.isLandObj(x.obj)); } finally { this._landSrcOnly = true; } }   // trip3 (Word of Command: Game#wordCommand): its lands' mana only
     // T76: a mana ability that counts cards in hand (read/add_mana.js revealHand) is rebuilt when the hand changes
     const revealsHand = d => { if (!Object.prototype.hasOwnProperty.call(d, '_rvh')) Object.defineProperty(d, '_rvh', { value: (d.manaAbilities || []).some(r => r && r.a && !!(RM.ability(r.a) || {}).revealHand), enumerable: false, configurable: true }); return d._rvh; };
     LAY.fresh(this);
@@ -9550,6 +9582,35 @@ class Game {
   shareTop(obj) {
     const s = obj.xwTopSrc; obj.xwTopSrc = null;
     this.queueDelayed(s, `${s.def.name} — exile the top card of ${this.name}'s library`, { run: () => { const c = this.you.library[0]; if (!c) return; this.move(c, 'exile'); if (c.zone === 'exile') { c.exiledWith = s; this.note(`    ${this.name} exiles ${c.def.name} with ${s.def.name}`); } } });
+  }
+  /**
+   * trip3 (Word of Command; read/play_from_zone.js word_cmd): this player looks at `h`'s hand and chooses a card; `h` plays it if able,
+   * with only its lands' mana (sources() _landSrcOnly), this player making `h`'s choices as it is cast and while it resolves (the
+   * table's stack item is wrapped: wordPilot). The AI chooses the most costly instant or sorcery it can pay for (the player's own
+   * answer misspent), else a card it can't play (nothing happens), else a land, else a permanent spell.
+   */
+  wordCommand(h, src) {
+    const nm = src ? src.def.name : 'Word of Command', hand = h.you.hand.slice();
+    h.looked(hand, 'hand', this);
+    if (!hand.length) { this.note(`    ${nm}: ${h.name}'s hand is empty`); return false; }
+    const landOk = o => (!h.table || h.table.active === h) && h.you.landsPlayed < h.landPlays();   // 305.3: a land only on its own turn, with a land play left
+    const cast = o => { h._landSrcOnly = true; try { return h.castable(o, 'hand'); } catch (_) { return null; } finally { h._landSrcOnly = false; } };
+    const can = o => (o.def.isLand ? landOk(o) : !!cast(o));
+    const rank = o => { const c = can(o); return c && !o.def.isLand && !o.def.isPermanent ? 3 + (o.def.mv || 0) / 100 : !c ? 2 : o.def.isLand ? 1 : 0; };
+    const pick = (this.isHuman && this.pilot.chooseCards ? (this.pilot.chooseCards(this, hand, 1, null, `${nm}: choose a card from ${h.name}'s hand`) || []).find(o => hand.includes(o)) : null) || hand.slice().sort((a, b) => rank(b) - rank(a))[0];
+    this.note(`    ${nm}: chooses ${pick.def.name} from ${h.name}'s hand`);
+    if (pick.def.isLand) {
+      if (!landOk(pick)) { this.note(`    ${h.name} can't play ${pick.def.name}`); return true; }
+      h.note(`    ${h.name} plays ${pick.def.name}`); h.playLand(pick); return true;
+    }
+    const pw = h.pilot; h.pilot = wordPilot(pw, this);
+    let info = null;
+    try { info = cast(pick); if (info) { h._landSrcOnly = true; h.note(`    ${h.name} casts ${pick.def.name} (${this.name} chooses)`); h.cast(pick, info); } }
+    finally { h._landSrcOnly = false; h.pilot = pw; }
+    if (!info) { this.note(`    ${h.name} can't cast ${pick.def.name}`); return true; }
+    const it = this.table ? this.table.stack.slice().reverse().find(x => x && x.kind === 'spell' && x.g === h && x.obj === pick) : null;
+    if (it) { const r = it.resolve, ctl = this; it.resolve = () => { const p0 = h.pilot; h.pilot = wordPilot(p0, ctl); try { return r(); } finally { h.pilot = p0; } }; }
+    return true;
   }
   playLand(obj, opts) {
     if (obj && obj.home && obj.home !== this && this.oppPlayOf(obj)) { const h = obj.home, z = obj.zone, p = this.borrow(h, obj, 'quiet'); if (!p) return; this.note(`    ${obj.def.name} from ${z === 'hand' ? h.name + "'s hand" : 'the top of ' + h.name + "'s library"}`); obj = p; }   // trip3 (Xanathar, Sen Triplets): played as this player's
