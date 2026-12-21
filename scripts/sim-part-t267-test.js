@@ -76,15 +76,16 @@ for (const n of ['Priest of the Haunted Edge', 'Viridian Lorebearers', 'Knight o
 console.log('the lock: amounts the engine cannot count are words:quantity');
 // (T274: Coat of Arms and Maraxus of Keld are read and counted now (scripts/sim-part-t274-test.js); the static-pump example (Coram, the Undertaker since T326: Centaur of Attention is read) is a
 // wording still unread, and the two old examples are checked verified and played below)
-check('Coram, the Undertaker: static pump with a formula', qGaps('Coram, the Undertaker').some(u => /^static pump with a formula: /.test(u.reason)), qGaps('Coram, the Undertaker'));
+check('Coram, the Undertaker: read now (T326 filter.js greatest power among creature cards in all graveyards; played in scripts/sim-part-t326-test.js), no words:quantity', !qGaps('Coram, the Undertaker').length, qGaps('Coram, the Undertaker'));
 check('Centaur of Attention: read now (T326 amount.js storedMode; played in scripts/sim-part-t326-test.js), no words:quantity', !qGaps('Centaur of Attention').length, qGaps('Centaur of Attention'));
 for (const n of ['Coat of Arms', 'Maraxus of Keld']) check(`${n}: read now (T274), no words:quantity`, !qGaps(n).length, qGaps(n));
 check('Candlekeep Inspiration: read now (T326 amount.js ownExGy; played in scripts/sim-part-t326-test.js), no words:quantity', !qGaps('Candlekeep Inspiration').length, qGaps('Candlekeep Inspiration'));
 console.log('the lock: amounts play answers are not flagged');
 for (const n of ['Toxic Deluge', 'Frost Giant', 'Drogskol Reinforcements', 'Strength-Testing Hammer', 'Ebony Fly']) check(`${n}: no words:quantity`, !qGaps(n).length, qGaps(n));
-// Coram, the Undertaker really does nothing in play (the flag is not a false alarm)
-{ const H = mk({ me: ['Coram, the Undertaker', 'Hill Giant'] }, { ai: true, cards }); H.put('me:Coram, the Undertaker');
-  check('Coram, the Undertaker in play: the pump is skipped (what the flag stands for)', H.skips().some(x => /static pump with a formula/.test(x)), H.skips()); }
+// T326: Coram, the Undertaker in play: +X/+0 for the greatest power among creature cards in all graveyards (Hill Giant, 3)
+{ const H = mk({ me: ['Coram, the Undertaker', 'Hill Giant'] }, { ai: true, cards }); H.put('me:Coram, the Undertaker'); const a = H.pt('me:Coram, the Undertaker'); H.put('me:Hill Giant', 'graveyard'); H.settle();
+  const b = H.pt('me:Coram, the Undertaker');
+  check('Coram, the Undertaker in play: +3/+0 once a Hill Giant is in a graveyard, no gap', b.split('/')[0] - a.split('/')[0] === 3 && b.split('/')[1] === a.split('/')[1] && !H.skips().length, [a, b, H.skips()]); }
 // T274: Coat of Arms and Maraxus of Keld in play: the counted amounts
 { const H = mk({ me: ['Coat of Arms', 'Hill Giant', 'Llanowar Elves'], op: ['Llanowar Elves'] }, { ai: true, cards }); H.put('me:Coat of Arms'); H.put('me:Hill Giant'); H.put('me:Llanowar Elves'); H.put('op:Llanowar Elves');
   check('Coat of Arms in play: each Llanowar Elves (one other Elf) is 2/2, the Hill Giant 3/3, no gap', H.pt('me:Llanowar Elves') === '2/2' && H.pt('op:Llanowar Elves') === '2/2' && H.pt('me:Hill Giant') === '3/3' && !H.skips().some(x => /formula/.test(x)), [H.pt('me:Llanowar Elves'), H.pt('op:Llanowar Elves'), H.pt('me:Hill Giant'), H.skips()]); }
