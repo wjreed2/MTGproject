@@ -825,6 +825,7 @@ class Game {
         if (d.diceAdjust && ((e.op === 'remove_counter' && (require('./read/remove_counter').read(e, rec.a, d) || {}).by === 'roll_die') || (e.op === 'branch' && (e.sub || []).length && e.sub.every(x => x && x.op === 'roll_die')))) continue;   // e2 (Shadow the Hedgehog): the condition is the spell filter's (Game#spellFits artifactMana)
         if (d.dieRevealPlay && e.rdBy === 'roll_die') continue;   // T326 (Priority Boarding): effects.js rollDiceN does these (read/roll_die.js)
         if (e.op === 'play_from_zone' && (RPZ_S().read(e, rec.a, d) || {}).by === 'search_cast') continue;
+        if (e.op === 'clone' && e.rd && e.rd.asAttach && !e.rd.unread) continue;   // c5c34c (Dinosaur Headdress): Game#attachCheck runs it as it becomes attached
         if (e.op === 'lose_life' && (require('./read/lose_life').read(e, rec.a, d) || {}).form === 'mana_loss') continue;   // e2 (Yurlok): the condition is the rule's own event, Game#manaLost
         if (e.op === 'create_token' && e.condition && /^when you do$/i.test(String(e.condition.text || '').trim()) && (rec.a.effects || []).some(x => x.op === 'play_from_zone' && (z => z && z.st && z.st.whenToken)(RPZ_S().read(x, rec.a, d)))) continue;   // e2 (The Fourth Doctor): the permission's use makes it (Game#castFromToken)   // e2 (Panglacial Wurm): its "while you're searching" is effects.js searchCast's
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
@@ -3342,6 +3343,9 @@ class Game {
       // T326: "As this Equipment becomes attached to a creature, choose a color" (Sanctuary Blade; read/replacement.js attachChoose):
       // its controller chooses now; "the last chosen color" is this one (o.chosenColor, the static's protection reads it)
       if (o.def.rdReps && o.def.rdReps.attachChoose === 'colour' && !o.neutered && this.isCreature(now) && this.pilot.chooseColor) { const c = this.pilot.chooseColor(this, o, { choice: 'protection' }); if (c) { o.chosenColor = c; this.note(`    ${o.def.name}: chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[c] || c}`); this.dirty(); } }
+      // c5c34c (Dinosaur Headdress, read/copy_permanent.js asAttach): "As this Equipment becomes attached to a creature, choose an exiled
+      // creature card used to craft this Equipment. Equipped creature is a copy of the chosen card." (its static, run now)
+      if (!o.neutered && this.isCreature(now)) for (const rec of o.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e && e.op === 'clone' && e.rd && e.rd.asAttach) effects.run(this, [e], { src: o, rec });
       const hg = now.home || this; hg.emit('becomes_attached', { obj: now, att: o, attBy: this, controller: 'you' });   // on the host's controller (its own triggers hear it as theirs)
     }
   }

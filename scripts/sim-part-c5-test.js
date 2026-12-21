@@ -2465,5 +2465,23 @@ row("Opportunistic Dragon enters, op has Elite Vanguard (a Human) and Hill Giant
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Paleontologist's Pick-Axe // Dinosaur Headdress: crafted with creatures; the Headdress attaches as it enters; the equipped creature is a copy of a chosen material");
+row("craft Paleontologist's Pick-Axe with Serra Angel from my graveyard: Dinosaur Headdress attaches to Hill Giant, which becomes a copy of Serra Angel (4/4 flying); unattached, it is Hill Giant again", () => {
+  const N = "Paleontologist's Pick-Axe // Dinosaur Headdress";
+  const H = mk({ me: [N, 'Serra Angel', 'Hill Giant', 'Island x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const px = H.put('me:' + N); px.sick = false; const hg = H.put('me:Hill Giant'); H.settle();
+  const sa = H.find('me:Serra Angel', ['library', 'hand']); g.move(sa, 'graveyard');
+  const ci = px.def.activated.findIndex(r => r.idx === 'craft' || /^Craft with/.test((r.a && r.a.text) || ''));
+  const r = H.activate('me:' + N, ci, { pool: ['C', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  const hd = g.bf.find(x => x.def.name === 'Dinosaur Headdress');
+  check('crafted: Dinosaur Headdress, Serra Angel exiled; attached to the Hill Giant', !!r && !!hd && sa.zone === 'exile' && !!hd.attachedTo, [ci, !!r, !!hd, sa.zone, hd && hd.attachedTo && hd.attachedTo.def.name, H.log().slice(-6)]);
+  if (!hd || !hd.attachedTo) return;
+  const host = hd.attachedTo;
+  check('the equipped creature is a copy of Serra Angel: 4/4 flying', host.def.name === 'Serra Angel' && g.chars(host).power === 4 && g.hasKw(host, 'flying'), [host.def.name, g.chars(host).power, g.hasKw(host, 'flying'), H.log(/copy|Headdress/, 4)]);
+  hd.attachedTo = null; g.dirty(); g.attachCheck && g.attachCheck(); H.settle();
+  check('unattached: Hill Giant again', host.def.name === 'Hill Giant', [host.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

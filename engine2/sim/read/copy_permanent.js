@@ -145,6 +145,11 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    a copy while it stays attached (copy-fx.js until.attachedBy); the data's condition is the duration (condRead) ──
   if (/^that creature becomes a copy of a creature card exiled with (?:this equipment|~)$/.test(t) && /^whenever (?:this equipment|~) becomes attached to a creature, for as long as (?:this equipment|~) remains attached to it, that creature becomes a copy\b/.test(aw)) {
     rd.form = 'become_attached'; rd.condRead = true; return rd; }
+  // c5c34c (Dinosaur Headdress): "As this Equipment becomes attached to a creature, choose an exiled creature card used to craft this
+  // Equipment. Equipped creature is a copy of the chosen card.": as it becomes attached (Game#attachCheck runs it), the creature it is
+  // attached to, a copy of one of its craft materials while it stays attached (rd.crafted: the cards obj.craftedWith in exile)
+  if (/^as (?:this equipment|~) becomes attached to a creature, choose an exiled creature card used to craft (?:this equipment|~)\. equipped creature is a copy of the (?:last )?chosen card\.?$/.test(aw.replace(/\s+/g, ' ').trim())) {
+    rd.form = 'become_attached'; rd.crafted = true; rd.asAttach = true; return rd; }
   // (e2 Blade of Shared Souls: "…, for as long as this Equipment remains attached to it, you may have that creature become a copy
   // of another target creature you control": the same duration, of the effect's own target (chosen as the trigger goes on the
   // stack; 115.1), the creature it is attached to asked first)
