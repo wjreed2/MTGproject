@@ -314,6 +314,10 @@ function inheritOf(at, def) {
   // trip3 (Locus of Enlightenment): "~ has each activated ability of the exiled cards used to craft it. You may activate each of those
   // abilities only once each turn." (702.167c: the cards its craft exiled, Game craftedWith; once: each inherited ability its own idx)
   if (/^(?:this (?:artifact|creature|permanent|land)|it|~) has each activated ability of the exiled cards used to craft it\. you may activate each of those abilities only once each turn$/.test(t)) return { zone: 'crafted', whats: null, once: true };
+  // c5c34c (Koh, the Face Stealer): "~ has all activated and triggered abilities of the last chosen card": the card its "Pay 1 life:
+  // Choose a creature card exiled with ~" chose last (obj.chosenCard, effects.js choose 'exiled_with_pick'), while it is still exiled
+  // with ~ (Game#inheritFrom 'chosenCard'); its triggered abilities too (trig: Game#watchGrantRecs)
+  if (/^~ has all activated and triggered abilities of the last chosen card$/.test(t)) return { zone: 'chosenCard', whats: null, trig: true };
   // trip3 (Nicol Bolas, Dragon-God): "~ has all loyalty abilities of all other planeswalkers on the battlefield.": anyone's
   // (Game#loyaltyAbilitiesOf inherits.loyalty)
   if (/^(?:~|this planeswalker) has all loyalty abilities of all other planeswalkers on the battlefield$/.test(t)) return { zone: 'battlefield', whats: ['planeswalker'], whose: 'any', other: true, loyalty: true };
@@ -884,6 +888,9 @@ function formOf(a, e, def) {
       // spell cast this way …, exile it instead": Jaya Ballard): the emblem holds read/play_from_zone.js's standing permissions
       // (rules.js classifyStatic: lands from the graveyard, cast_from graveyard), Game#rules reads them as its statics
       if (!toOpp) { const ps = emblemGyPerms(em[1]); if (ps) return { form: 'emblem', text: em[1], how: 'grant', grantE: ps }; }
+      // (c5) an activated ability of the emblem itself ("{1}{B}, Sacrifice a creature: You gain X life …": Ob Nixilis of the Black
+      // Oath): its cost and effects are the granted ability's, activated from the command zone (Game#addEmblem em.act)
+      if (!toOpp && gr && gr.kind === 'activated' && sub.length && /^(?:\{[^}]+\}|sacrifice|pay|discard|exile|remove)[^:"]*:\s/i.test(em[1].trim())) return { form: 'emblem', text: em[1], how: 'activated' };
       // T326 (Tibalt, Cosmic Impostor): 'you get an emblem with "You may play cards exiled with Tibalt, Cosmic Impostor, and you may spend
       // mana as though it were mana of any color to cast those spells."': the permanent's own cards exiled with it, for good (the emblem
       // stays linked to the permanent that gave it: Game#addEmblem linkSrc; 607.2a, o.exiledWith), read as read/play_from_zone.js reads a permanent's
@@ -1131,6 +1138,8 @@ function read(e, a, def, where) {
   a = a || {};
   const key = String(e.text || '') + '|' + String(a.text || '').length + '|' + (where || '') + '|' + ((def && def.name) || '');
   if (e.rd && (e.rd.key === key || !where || e.rd.by === 'copy_spell' || e.rd.by === 'play_from_zone')) return e.rd;   // (a copy's own words: read/copy_spell.js; T326 a cast-now's: read/play_from_zone.js castWayBranch)
+  // T326 (Bronzehide Lion): the returned Aura's own ability, not a grant (read/reanimate.js creatureAura; effects.js putBack)
+  if (a.kind === 'triggered' && require('./reanimate').CREATURE_AURA.test(lc(a.text || '').trim()) && (a.effects || []).filter(x => x && x.op === 'grant_ability').length === 1 && (a.effects || []).some(x => x && x.op === 'reanimate')) { e.rd = { key, form: 'by', by: 'reanimate', standing: false }; return e.rd; }
   // c5c34c (The Eighth Doctor): the exile rider of the graveyard permission beside it (read/play_from_zone.js leaveExile; Game#_entered)
   if (/^if this permanent would leave the battlefield, exile it instead of putting it anywhere else\.?$/i.test(String(e.text || '').trim()) && (a.effects || []).some(y => y && y.op === 'play_from_zone' && ((require('./play_from_zone').read(y, a, def) || {}).st || {}).leaveExile)) { const rd = { key, standing: false, st: null, form: 'by', by: 'play_from_zone', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // trip3 (The Masamune): 'Equipped creature has "If a creature dying causes a triggered ability of this creature or an emblem you own to

@@ -586,7 +586,8 @@ function delayedGrant(a) {
   });
   return ch ? Object.assign({}, a, { effects }) : null;
 }
-const BACK_INDICATOR = { 'Avacyn, the Purifier': ['R'], 'Ajani, Nacatl Avenger': ['R', 'W'] };   // c5c34c (Archangel Avacyn): see buildDef
+const BACK_INDICATOR = { 'Avacyn, the Purifier': ['R'], 'Ajani, Nacatl Avenger': ['R', 'W'], 'Seafaring Werewolf': ['G', 'U'], 'Moonrage Brute': ['R'],
+  'Ephara, Ever-Sheltering': ['W', 'U'], 'Insidious Mist': ['U'], 'Incited Rabble': ['R'], 'Unholy Fiend': ['B'] };   // c5c34c (Archangel Avacyn, Suspicious Stowaway, Brutal Cathar, Invasion of Theros, Elusive Tormentor, Town Gossipmonger, Cloistered Youth): see buildDef
 function buildDef(entry) {
   const ir = entry.ir || null, row = entry.row || {};
   const face = ir && ir.faces && ir.faces[0];
@@ -597,6 +598,8 @@ function buildDef(entry) {
   };
   // trip3 (meld, 701.42): the melded card this one names (lib/sim-snapshot.js entry.meld), built when the pair melds (Game#meld)
   if (entry.meld && entry.meld.ir) Object.defineProperty(def, 'meldEntry', { value: entry.meld, enumerable: false, configurable: true, writable: true });
+  // c5 (Garth One-Eye): the cards its ability names, carried by the snapshot (lib/sim-snapshot.js entry.named), built as they are copied
+  if (entry.named && entry.named.length) Object.defineProperty(def, 'namedEntries', { value: entry.named, enumerable: false, configurable: true, writable: true });
   // A face's own printed text, from the catalog's faces_json (a double-faced card's row has no oracle_text of its own).
   if (!row.oracle_text && face) { const cf = catalogFace(row, face, entry); if (cf && cf.oracle_text) def.faceText = cf.oracle_text; }
   let tl;

@@ -554,7 +554,7 @@ console.log('reading check');
     ['echo', { name: 'Test Imp', keywords: new Map([['echo', 'Discard a card']]), text: 'Flying\nEcho\u2014Discard a card.', abilities: [] }, { name: 'Test Guide', keywords: new Map([['echo', '{3}{W}{W}']]), text: 'Echo {3}{W}{W}', abilities: [] }],
     ['cumulative upkeep', { name: 'Test Grunt', keywords: new Map([['cumulative upkeep', "Return a land you control to its owner's hand"]]), text: "Cumulative upkeep\u2014Return a land you control to its owner's hand.", abilities: [] }, { name: 'Test Remora', keywords: new Map([['cumulative upkeep', '{1}']]), text: 'Cumulative upkeep {1}', abilities: [] }],
     ['crew', { name: 'Test Barge', keywords: new Map([['crew', '3']]), text: 'Crew 3 for each opponent.', abilities: [] }, { name: 'Test Copter', keywords: new Map([['crew', '1']]), text: 'Flying\nCrew 1', abilities: [] }],
-    ['bestow', { name: 'Test Phoenix', keywords: new Map([['bestow', '{1}{R}']]), text: 'Bestow\u2014{1}{R}, Collect evidence 6.', abilities: [] }, { name: 'Test Nantuko', keywords: new Map([['bestow', '{1}{G}']]), text: 'Bestow {1}{G}', abilities: [] }],
+    // (c5: "Bestow\u2014{R}, Collect evidence 6." is read now: read/keyword.js bestow evidence, game.js castable/cast; played in sim-part-c5-test.js, Detective's Phoenix)
     // (e2: "Emerge from artifact {cost}" is read now: read/keyword.js emerge from, live/legal.js emergeFrom; played in sim-part-e2-test.js, Crabomination)
   ];
   // T192: "Sacrifice a creature" (the old odd case) is read now (act 'sac'; played in sim-part-t192-test.js): a plain keyword
