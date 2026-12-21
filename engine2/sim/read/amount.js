@@ -284,6 +284,12 @@ function family(s) {
   // (Study Hall: "when you spend this mana to cast your commander, scry X, where X is …"): that commander's casts (903.8)
   if (/^the number of times it'?s been cast from the command zone this game$/.test(s)) return { what: 'cmdCasts', it: true, t22: true };
   // e2 (Círdan the Shipwright): "a card for each vote they received": the votes the player the effect is about got (effects.js voteAt perSeat)
+  // trip3 (Grothama, All-Devouring): "the amount of damage dealt to Grothama this turn by sources they controlled": per player, the damage
+  // the source took this turn from sources that player controlled (Game#noteDealt o.dmgBy; filter.js dmgBySeat)
+  // trip3 (Genesis of the Daleks): "the total power of Daleks that died this turn": every player's creatures of that subtype (or any
+  // creature) that died this turn, each with its power as it last existed (Game#move: the died log's pow; filter.js diedPow)
+  { const dp = /^the total power of ([a-z]+?)s? that died this turn$/.exec(s); if (dp && (dp[1] === 'creature' || new Set(require('../subtypes.json')).has(dp[1]))) return { what: 'diedPow', sub: dp[1] === 'creature' ? null : dp[1], t22: true }; }
+  if (/^the amount of damage dealt to (?:~|this creature|[a-z][a-z'-]*) this turn by sources they controlled$/.test(s)) return { what: 'dmgBySeat', perPlayer: true, t22: true };
   if (/^for each vote they received$/.test(s)) return { what: 'votesGot', perPlayer: true, t22: true };
   if (/^x plus an additional card for each time they'?ve cast a commander from the command zone this game$/.test(s)) return { what: 'cmdCasts', xPlus: true, perPlayer: true, t22: true };
   // T222: "for each opponent who has less life than you" (Great Unclean One), filed as a count of opponents
@@ -412,6 +418,7 @@ function family(s) {
   // T25: "the number of differently named lands you control" (All-Fates Scroll; K5's strange new worlds): the distinct names among
   // your lands (filter.js quantity, the data's of.text 'differently named lands you control')
   if (/^(?:the number of |for each )?differently named lands you control$/.test(s)) return { what: 'count', count: 'namedLands', whose: 'you', t25: true };
+  if (/^(?:the number of |for each )?differently named tokens you control$/.test(s)) return { what: 'count', count: 'namedTokens', whose: 'you' };   // c5c34c (Neriv, Crackling Vanguard: filter.js quantity)
   // T22: 'the number of counters it had on it' (Felisa: "whenever a nontoken creature you control dies"): the dies event's
   // creature as it last existed (608.2h; Game#move lastCounters), every kind
   // (T181: "if it had one or more counters on it, you may put that number of +1/+1 counters on target creature", Yuna, Grand
@@ -583,7 +590,8 @@ function readOf(n) {
     if (/^cast this turn from anywhere other than your hand$/i.test(String(of.text || '').trim()) && (of.types || []).join() === 'spell') return { what: 'castLog', notHand: true, words: of.text, t22: true };   // T222: Surge of Brilliance, filed as a count of spells
     if (/^card types among spells you'?ve cast this turn$/i.test(String(of.text || '').trim())) return { what: 'castLog', cardTypes: true, words: of.text, t22: true };   // T326: April O'Neil, Hacktivist (filter.js castLog: the distinct card types, 205.2a)
     if (/^tapped creatures? its controller controls$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'hostCtlTapped', words: of.text, t22: true };   // T212: Observed Stasis (the enchanted creature's controller)
-    if (/^differently named lands you control$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'namedLands', whose: 'you', words: of.text };   // T25: All-Fates Scroll (filter.js quantity)
+    if (/^differently named lands you control$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'namedLands', whose: 'you', words: of.text };
+    if (/^differently named tokens you control$/i.test(String(of.text || '').trim()) && of.token) return { what: 'count', count: 'namedTokens', whose: 'you', words: of.text };   // c5c34c (Neriv, Crackling Vanguard)   // T25: All-Fates Scroll (filter.js quantity)
     // P35c: "each opponent who can't discard a card" filed as a count: the players the step before found unable (ctx.couldntDiscardWho / couldntWho)
     if (/^(?:each )?(?:opponents?|players?) who can'?t\b/i.test(String(of.text || '').trim())) return { what: 'carry', step: 'couldnt', words: of.text };
     // P35c: "card types among cards in your graveyard" / "charge counters on it" filed as a count: the family reads them, not the filter
@@ -945,6 +953,7 @@ function fam274(s) {
   // T326 (Ravenloft Adventurer): "for each card they own in exile with a hit counter on it" (the data: "card defending player owns in
   // exile with a hit counter on it"): the defending player's own exiled cards with that kind of counter (filter.js defExCtr)
   if ((m = R('cards? defending player owns in exile with an? ([a-z]+) counter on it').exec(s))) return { what: 't274', k: 'defExCtr', kind: m[1] };
+  if (R('(?:each )?kinds? of counters? on (?:it|this creature|this permanent)').test(s)) return { what: 't274', k: 'ctrKindsSelf' };   // the source's own (a granted trigger's: the creature that has it)
   if ((m = R('different kinds of counters among (permanents|creatures|artifacts|lands) you control').exec(s))) return { what: 't274', k: 'ctrKinds', nn: ppNoun(m[1]) };
   // (T310: "among other creatures you control", Ascendant Acolyte: not the source itself)
   if ((m = R('(?:([a-z]+|[+-]\\d+\\/[+-]\\d+) )?counters? (?:on|among) (other )?(permanents|creatures|artifacts|lands) you control').exec(s)) && m[1] !== 'different') return Object.assign({ what: 't274', k: 'ctrsYou', kind: m[1] || null, nn: ppNoun(m[3]) }, m[2] ? { other: true } : {});

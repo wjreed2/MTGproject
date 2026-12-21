@@ -69,6 +69,9 @@ function readWords(s, xOk) {
     if (whose === 'that_player' && m[3]) return { form: 'target', whose, n, upTo: !!m[1], may, forever, ownQual: true };
     return { form: 'target', whose, n, upTo: !!m[1], may, forever };
   }
+  // c5 (Slicer, Hired Muscle): "if you do, untap ~, goad it, and it can't be sacrificed this turn": the source itself, given to that
+  // player just before (the untap and the sacrifice ban are read/untap.js's and read/restriction.js's)
+  if (/^if you do, untap ~, goad it, and it can'?t be sacrificed this turn$/.test(s)) return { form: 'self', whose: 'any', may: false, forever: false };
   if (/^goad (?:it|them|that creature|those creatures)$/.test(s) || /^(?:tap|untap|put a \+1\/\+1 counter on) (?:(?:up to one )?target creature(?: [a-z' ]+)?|that creature) and goad (?:it|them)$/.test(s)
     || /^untap and goad (?:that creature|it)$/.test(s) || /^untap all attacking creatures and goad them$/.test(s)) return { form: 'it', whose: 'any', may, forever };
   // "Then goad all suspected creatures" (701.60): each suspected creature at resolution, whoever controls it (Nelly Borca)

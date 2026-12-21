@@ -34,6 +34,7 @@ function read(e, a, def, cl) {
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (f.text || '') + '|' + (e.target && e.target.n_targets || '');
   // (T326: not an unread reading of an effect with no words of its own: a granted ability's effects are read again with the
   // quoted words, read/grant_ability.js readGranted; Pathway Arrows)
+  if (e.rdBy === 'damage') { e.rd = { key, own, form: 'by', by: 'damage' }; return e.rd; }   // trip3 (Master of the Wild Hunt): the pack's damage taps them (read/damage.js pack_hunt)
   if (e.rd && (e.rd.key === key || (e.rd.form && (!own ? e.rd.form !== 'unread' : e.rd.own === own)))) return e.rd;
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
@@ -121,6 +122,10 @@ function classify(e, rd, w0, at, a, def) {
   // "you may tap N untapped <kind> you control" (no target): an optional choice of your own as it resolves
   // (T147: "another untapped Merfolk you control" / "two other untapped creatures you control", Meanders Guide, Gravelgill
   // Scoundrel, Tidal Terror: never this permanent, which own_choice never offers)
+  // c5c34c (Augusta, Dean of Order): "Whenever you attack, untap each creature you control, then tap any number of untapped creatures
+  // you control." (the data drops "untapped"): any of them, chosen as it resolves; the AI taps its attackers (its other tapped
+  // creatures get +1/+0, the untapped +0/+1: effects.js own_choice pick 'attackers')
+  if (/^(?:then )?tap any number of (?:untapped )?creatures you control$/.test(w) && /\bwhenever you attack, untap each creature you control, then tap any number of (?:untapped )?creatures you control\b/.test(at)) return set('own_choice', { n: 'any', kind: { types: ['creature'] }, may: false, pick: 'attackers' });
   { const m = /^(?:you may )?tap (\w+|any number of|another)(?: other)? untapped ([a-z ,/]+?) you control$/.exec(w);
     if (m && !/\btarget\b/.test(m[0])) {
       const n = m[1] === 'any number of' ? 'any' : m[1] === 'x' ? 'x' : m[1] === 'another' ? 1 : num(m[1]);   // (T27: "you may tap X untapped Myr you control", Myr Battlesphere: X is how many are tapped, ctx.x)
@@ -163,13 +168,18 @@ function classify(e, rd, w0, at, a, def) {
     const whose = /\byour opponents control\b|\ban opponent controls\b|\beach opponent controls\b|\bdefending player controls\b/.test(w) || f.controller === 'opp' ? 'opp'
       : /\b(?:target player|that player|target opponent|chosen player) controls\b/.test(w) || who === 'target_player' || who === 'target_opponent' ? 'player'
         : f.controller === 'you' || /\byou control\b/.test(w) ? 'you' : 'any';
+    // T3 (Torrent Elemental: "Whenever this creature attacks, tap all creatures defending player controls."): the player the attacker
+    // attacks (effects.js tap pool 'defending': the attack event's player)
+    if (/^tap all creatures defending player controls$/.test(w) && a && a.trigger && a.trigger.event === 'attack') return set('all', { whose: 'defending', filter: null });
     if (/\bdefending player\b/.test(w)) return unread(w);
     return set('all', { whose, filter: f.types || f.sub || f.text || f.colors ? null : allNoun(w) });
   }
   // targets
   if (/\btarget\b/.test(w) || (e.target && e.target.n_targets)) {
     const whose = f.controller === 'opp' || /\b(?:an opponent|your opponents) controls?\b|\byou don'?t control\b/.test(w) ? 'opp' : f.controller === 'you' || /\byou control\b/.test(w) ? 'you' : 'any';
-    if (/\bdefending player controls\b|\bthat player controls\b/.test(w)) return set('target', { whose: 'opp', ofPlayer: /\bdefending player\b/.test(w) ? 'defending' : 'that', filter: Object.keys(f).length ? null : nounOf(w) });
+    // (c5c34c Delirium: "Tap target creature that player controls. That creature deals …": the creature tapped is "that creature",
+    // ctx.last for the damage after it, read/damage.js)
+    if (/\bdefending player controls\b|\bthat player controls\b/.test(w)) return set('target', Object.assign({ whose: 'opp', ofPlayer: /\bdefending player\b/.test(w) ? 'defending' : 'that', filter: Object.keys(f).length ? null : nounOf(w) }, /^tap target creature that player controls\. that creature deals\b/.test(lc(a && a.text)) ? { lastSet: true } : {}));
     if (!f.types && !f.sub && !nounOf(w) && !f.text) return unread(w);
     return set('target', { whose, filter: f.types || f.sub || f.text ? null : nounOf(w) });
   }

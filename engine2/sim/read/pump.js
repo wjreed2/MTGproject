@@ -112,6 +112,10 @@ function readOne(e, abilityText) {
   // creature on the table that fits (effects.js pump's table-wide branch), not only the controller's own
   { const o = e.target && e.target.object; if (o && !o.all && !o.controller && e.target.who === 'any' && !e.target.n_targets && /^each (?:other )?(?:non[a-z]+ |[a-z]+ )?creature gets? [+\-−–]/i.test(own) && !/\b(?:you|opponents?|that player|defending player) controls?\b/i.test(own)) rd.eachAll = true; }
   rd.youControl = /\byou control\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + own);
+  // c5c34c (Hand of Vecna): "equipped creature or a creature you control named Vecna gets +X/+X …": one of those, chosen as it
+  // resolves (no target): the Equipment's host or a creature of yours with that name (effects.js pump hostOrNamed)
+  { const hn = /^equipped creature or a creature you control named ([a-z][a-z' ,-]*)$/i.exec(String((e.target && e.target.object && e.target.object.text) || '').trim());
+    if (hn) { rd.hostOrNamed = hn[1]; rd.ownQual = true; } }
   { const m = AURA_INSTEAD.exec(own + ' ' + at);
     if (m) rd.aura = { p: +m[1], t: +m[2], own: AURA_INSTEAD.test(own), clause: !(e.target && e.target.object) && /^enchanted creature gets [^.]* instead\.?$/i.test(own) }; }
   // Doubling (701.10, tripling 701.11) — only from the effect's own words, or the ability's when the effect has none.

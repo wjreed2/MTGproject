@@ -227,6 +227,8 @@ const VERIFIED = new Set([
   "Sam, Loyal Attendant",
   // T305: partner with Haldan (the target player, its controller, searches Haldan into the hand): scripts/sim-part-t305-test.js (three seats)
   "Pako, Arcane Retriever",
+  // c5c34c: partner with Pako, cast from hand (its controller searches Pako into the hand): scripts/sim-part-c5-test.js (three seats, two seats casting)
+  "Haldan, Avid Arcanist",
   // T326: partner with Amy Pond, entering off suspend (its controller searches Amy Pond into the hand): scripts/sim-part-t326-test.js (three seats)
   "Rory Williams",
   // T326: partner with Khorvath Brightflame, cast from hand (its controller searches Khorvath into the hand): scripts/sim-part-t326-test.js (person and AI)

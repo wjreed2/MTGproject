@@ -731,10 +731,9 @@
   },
   {
    "card": "Alchemist's Gambit",
-   "variation": "tail (unread)",
+   "variation": "read (cleave: the bracketed loss is dropped when cleaved; played in scripts/sim-part-c5-test.js)",
    "text": "\u2026",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   }
  ]
 }

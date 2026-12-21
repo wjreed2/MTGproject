@@ -174,10 +174,12 @@ function readClause(c0, quotes, e, a, def, whole) {
   // T30: the condition of the branch this effect sits in ("If X is 6 or more, those permanents are 4/4 creatures …", Dance of
   // the Manse): the branch checks it (read/branch.js), only when that reading holds it
   { const pc = e && a && parentCond(a.effects, e); const w = pc && pc.text ? 'if ' + lc(pc.text).replace(/^if /, '').replace(/[.,]+$/, '').trim() + ', ' : null;
-    if (w && c.startsWith(w) && require('./branch').isRead(pc)) c = c.slice(w.length); }
+    if (w && c.startsWith(w) && require('./branch').isRead(pc)) c = c.slice(w.length);
+    else if (w && c.startsWith(w.replace(/^if this creature /, 'if ~ ')) && require('./branch').isRead(pc)) c = c.slice(w.replace(/^if this creature /, 'if ~ ').length); }   // (c5c34c Kellan: the card's name in the words, cards.js ownNameCond)
   // e2 (Iron Man Armor): the effect's own condition ("{2}: If this Equipment isn't a creature, it becomes …"), checked by runList
   { const ec = e && e.condition; const w = ec && ec.text ? 'if ' + lc(ec.text).replace(/^if /, '').replace(/[.,]+$/, '').trim() + ', ' : null;
-    if (w && c.startsWith(w) && require('./branch').isRead(ec)) c = c.slice(w.length); }
+    if (w && c.startsWith(w) && require('./branch').isRead(ec)) c = c.slice(w.length);
+    else if (w && c.startsWith(w.replace(/^if this creature /, 'if ~ ')) && require('./branch').isRead(ec)) c = c.slice(w.replace(/^if this creature /, 'if ~ ').length); }   // (c5c34c Kellan: the card's name in the words, cards.js ownNameCond)
   // P23b: the trigger's intervening "if" (603.4), which the card data keeps as the trigger's condition and Game checks
   // ("When an opponent casts a creature spell, if this permanent is an enchantment, it becomes a 4/4 Giant creature")
   { const tc = a && a.trigger && a.trigger.condition; const w = tc && tc.text ? 'if ' + lc(tc.text).replace(/^if /, '').replace(/[.,]+$/, '').trim() + ', ' : null;
@@ -210,6 +212,9 @@ function readClause(c0, quotes, e, a, def, whole) {
   // T220: "you may have the base power and toughness of other creatures you control become equal to Tanazir Quandrix's power and
   // toughness until end of turn": the source's size as it resolves (608.2h), each of those creatures' base size (613.4b)
   c = c.replace(/^the base power and toughness of (.+?) becomes? equal to (~|this creature)'s power and toughness\b/, '$1 have base power and toughness equal to this creature\'s power and toughness');
+  // trip3 (Sita Varma, Masked Racer): "… of each other creature you control become equal to Sita Varma's power until end of turn": both
+  // equal to the source's power as it resolves
+  c = c.replace(/^the base power and toughness of (.+?) becomes? equal to (~|this creature)'s power(?! and)\b/, '$1 have base power and toughness each equal to this creature\'s power');
   // "target attacking Vampire that isn't a Demon becomes …": the subject's own "isn't" is the filter's (the card data has it)
   c = c.replace(/ that (?:isn't|aren't|is not|are not) an? ([a-z]+)(?= (?:becomes?|has|have|is|are|loses?|gains?)\b)/, ' non$1');
   let lead = '';
@@ -274,6 +279,7 @@ function readClause(c0, quotes, e, a, def, whole) {
   // (T326: "… a Treefolk creature with haste and base power and toughness equal to this creature's power and toughness" (Woodcaller
   // Automaton): the source's size as it resolves (608.2h))
   else if ((m = /^(?:has|have) base power and toughness equal to that creature's power and toughness(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "that creature's power" }, t: { q: "that creature's toughness" } }; touched = true; rest = rest.replace(m[0], ' '); }
+  else if ((m = /^(?:has|have) base power and toughness each equal to (?:this creature|~)'s power(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "this creature's power" }, t: { q: "this creature's power" } }; touched = true; rest = rest.replace(m[0], '').trim(); }   // trip3 (Sita Varma)
   else if ((m = /(?:^(?:has|have)|\b(?:with|and)) base power and toughness equal to (?:this creature|~)'s power and toughness(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "this creature's power" }, t: { q: "this creature's toughness" } }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /^(?:has|have) base (power|toughness) equal to (the number of [^,.]+?|that creature's (?:power|toughness)|(?:\d+ plus )?the greatest power among other creatures you control)(?= until|,|$)/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: { q: m[2] }, t: null } : { p: null, t: { q: m[2] } }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /\b(?:has|have) base (power|toughness) (\d+)\b/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: +m[2], t: null } : { p: null, t: +m[2] }; touched = true; rest = rest.replace(m[0], ' '); }
@@ -420,10 +426,30 @@ function readAbility(a, def) {
     if (e.rd && e.rd.form && e.rd._t === (a.text || '').length) continue;
     const own = lc(e.text || '').replace(/[.]+$/, '').trim();
     if (e.op === 'set_pt' && require('./set_pt').early(e, a, def)) continue;
+    // c5 (Ultra Magnus, Armored Carrier; Blitzwing, Adaptive Assailant): the data's own record of the keyword line "Living metal": the
+    // keyword is Game#isCreature's (read/keyword.js livingMetal)
+    if (e.op === 'change_type' && /^living metal\.?$/.test(lc(a.text || '').trim()) && def && require('./keyword').livingMetal(def)) { put(e, { form: 'by', by: 'keyword', _t: (a.text || '').length }); continue; }
     // T326 (Titania's Song): "If this enchantment leaves the battlefield, this effect continues until end of turn.": the static before it
     // stays until the turn ends (Game#move: an until-end-of-turn emblem holding the card's own static records)
     if (e.op === 'change_type' && /^if this (?:enchantment|artifact|creature|permanent|land) leaves the battlefield, this effect continues until end of turn\.?$/.test(lc(a.text || '').trim()) && def && lingerStatics(def).length) { put(e, { form: 'by', by: 'linger', _t: (a.text || '').length }); continue; }
     // T326 (Airtight Alibi): "If it's suspected, it's no longer suspected." (effects.js change_type 'unsuspect')
+    // trip3 (Sleight of Mind, Magical Hack, Artificial Evolution, Whim of Volrath): a text-changing effect (612): one color word,
+    // basic land type or creature type of the target spell or permanent replaced with another (text-fx.js; effects.js 'text_swap')
+    if (e.op === 'change_type' && /^for as long as this (?:enchantment|artifact|creature|permanent) remains on the battlefield, exchange the text boxes of those creatures$/.test(own) && e.target && e.target.n_targets === 2) { put(e, { form: 'text_box_swap', _t: (a.text || '').length }); continue; }   // trip3 (Exchange of Words): text-fx.js boxSwap
+    if (e.op === 'change_type') {
+      const W = { 'color word': 'color', 'basic land type': 'land', 'creature type': 'creature' };
+      const ow = own.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/[.]+$/, '');
+      const at = lc(a.text || '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ');
+      const tm = /^change the text(?: of (target spell or permanent|target permanent|target spell))? by replacing all instances of one (color word|basic land type|creature type) with another(?: or one (color word|basic land type) with another)?( until end of turn)?$/.exec(ow);
+      const tgt = tm && (tm[1] || (/\bchange the text of (target spell or permanent|target permanent|target spell) by replacing\b/.exec(at) || [])[1]);
+      if (tm && tgt) {
+        const notTo = (/\bthe new (?:creature type|color word|basic land type) can'?t be ([a-z]+)\b/.exec(at) || [])[1] || null;
+        // the data's "choose one creature type and another" beside it: this effect's own choice
+        walk(a.effects, x => { if (x !== e && x.op === 'choose' && /^one (?:creature type|color word|basic land type) and another\b/i.test(String(x.text || '').trim())) { x.rdBy = 'change_type'; x.rd = { form: 'by', by: 'change_type' }; } });
+        put(e, { form: 'text_swap', kinds: [W[tm[2]]].concat(tm[3] ? [W[tm[3]]] : []), spells: /spell/.test(tgt), permanents: /permanent/.test(tgt), until: tm[4] || e.duration === 'eot' || /\bby replacing all instances of one [a-z ]+ with another(?: or one [a-z ]+ with another)? until end of turn\b/.test(at) ? 'eot' : null, notTo, _t: (a.text || '').length });
+        continue;
+      }
+    }
     if (e.op === 'change_type' && /^(?:if it'?s suspected, )?it'?s no longer suspected$/.test(own)) { put(e, { form: 'unsuspect', condRead: true, _t: (a.text || '').length }); continue; }
     // T326 (Sparkshaper Visionary): "choose any number of target planeswalkers you control. Until end of turn, they become 3/3 …": the
     // pick step (its targets the shape after it acts on: effects.js 'pick_targets' ctx.last)
@@ -523,12 +549,15 @@ function readAbility(a, def) {
       if (okScope && sp.subs && (sp.subs.add || []).length === 1 && sp.subs.add[0] === '$type' && !sp.types) { sp.offBfChosen = true; put(e, { form: 'part', of: first, _t: T }); continue; }
       if (okScope && JSON.stringify((sp.types || {}).add) === '["artifact"]' && !sp.subs) { sp.offBfTypes = { types: ['artifact'], of: 'creature' }; put(e, { form: 'part', of: first, _t: T }); continue; }
     }
-    // T326 (Rukarumel, Biologist): "Slivers you control and nontoken creatures you control are the chosen type in addition to their other
-    // creature types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield.", the
-    // type chosen as it entered: the shape's scope is either kind (scope.anyOf, layers.js fits), the cards off the battlefield as
-    // Arcane Adaptation's (offBfChosen: filter.js extraSubs)
-    if (def && (a.effects || []).filter(x => x && OPS.has(x.op)).length === 1 && /^slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types\. the same is true for creature spells you control and creature cards you own that aren't on the battlefield\.?$/.test(lc(a.text).trim().replace(/\s+/g, ' ')) && require('./choose').enterChoices(def).some(c => c && c.kind === 'creature_type')) {
-      put(e, { form: 'shape', scope: { k: 'each', filter: { types: ['creature'], controller: 'you', all: null }, whose: 'you', other: false, anyOf: [{ sub: ['Sliver'] }, { token: false }] }, dur: { k: 'static' }, sp: { subs: { add: ['$type'], kind: 'creature' }, chosen: 'src', harm: false, quoted: null, offBfChosen: true }, _t: T }); continue;
+    // c5c34c (Rukarumel, Biologist): "Slivers you control and nontoken creatures you control are the chosen type in addition to their other
+    // creature types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield.": the
+    // Arcane Adaptation change (the chosen type, offBfChosen), its scope either of two groups (layers.js scope.either)
+    if (e.op === 'change_type' && a.kind === 'static' && /^slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types\. the same is true for creature spells you control and creature cards you own that aren't on the battlefield\.?$/.test(lc(a.text).trim())) {
+      const r = readClause('creatures you control are the chosen type in addition to their other creature types', [], e, Object.assign({}, a, { applies_to: { types: ['creature'], controller: 'you', all: true } }), def, lc(a.text));
+      if (r && r.sp && r.sp.subs && (r.sp.subs.add || [])[0] === '$type' && r.scope && r.scope.k === 'each') {
+        put(e, { form: 'shape', scope: { k: 'each', filter: { types: ['creature'] }, whose: 'you', other: false, either: [{ sub: 'sliver' }, { nontoken: true }] }, dur: { k: 'static' }, sp: Object.assign({}, r.sp, { offBfChosen: true }), _t: T });
+        continue;
+      }
     }
     // ea806f (Leyline of Transformation, Conspiracy): both sentences filed as this one effect, with no shape beside it: "Creatures you
     // control are the chosen type[ in addition to their other types]. The same is true for creature spells you control and creature

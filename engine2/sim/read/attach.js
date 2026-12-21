@@ -37,6 +37,7 @@ function readWords(s, def, a) {
   s = s.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().replace(/[.;]$/, '').trim();
   s = s.replace(/^\d+(?:—\d+)? \| /, '').replace(/^if you do, /, '');
   s = s.replace(/^if an? [a-z ,-]+? (?:is|was) put onto the battlefield this way, (?=(?:you may )?attach it\b)/, '');   // T97: the branch's condition (read/branch.js 'way' 'put'), Armored Skyhunter
+  if (/^then attach them to another creature$/.test(s) && a && require('./gain_control').FUMBLE.test(String(a.text || '').toLowerCase().trim())) return { form: 'by', by: 'gain_control' };   // c5c34c (Fumble: gain_control fumble attaches them)
   // "create a 2/1 Dwarf Berserker token, then attach this Equipment to it": the create is create_token's; the attach is ours
   s = s.replace(/^(?:create|manifest|put) [^"]*?(?:, then| and) (?=(?:you may )?attach )/, '');
   s = s.replace(/^(?:then|and) /, '').replace(/^you may /, () => { may = true; return ''; }).replace(/^then /, '').trim();
@@ -51,6 +52,8 @@ function readWords(s, def, a) {
   if (/^attach a curse attached to you to one of your opponents$/.test(s)) return { form: 'curse_to_opp', may };
   // K8b: reconfigure's other half, "unattach from a creature" (702.151a; cards.js reconfigureAbilities)
   if (/^reconfigure: unattach$/.test(s)) return { form: 'unattach_self' };
+  // c5c34c (Elbrus, the Binding Blade): "When equipped creature deals combat damage to a player, unattach Elbrus, then transform it."
+  if (/^unattach ~$/.test(s) && def && def.subLc && def.subLc.includes('equipment')) return { form: 'unattach_self' };
   // T326 (Stolen Uniform): "Attach it to the chosen creature." the Equipment the control change took (ctx.last) onto this effect's own
   // target, chosen with it; "When you lose control of that Equipment this turn, … unattach it." the control change's (read/gain_control.js)
   if (/^attach it to the chosen creature$/.test(s) && a && /^choose target creature you control and target (?:equipment|aura)\. gain control of that (?:equipment|aura) until end of turn\./.test(String(a.text || '').toLowerCase())) return { form: 'target', wearer: 'made', whose: 'you', kind: 'creature', quals: [], upTo: false, may };
@@ -257,14 +260,22 @@ function read(e, a, def, clause) {
   if (!rd && /\brole token attached to\b/.test(lc(a && a.text)) && (!s || /^attached to\b|\brole token attached to\b/.test(s))) rd = { form: 'role', may: false };
   // e2 (Curse of Misfortunes): the Curse the search puts onto the battlefield enchants that player (read/search_library.js auraOn)
   if (!rd && /^put it onto the battlefield attached to that player(?:, then shuffle)?\.?$/.test(s) && /\bsearch your library for a curse card that doesn'?t have the same name as a curse attached to enchanted player, put it onto the battlefield attached to that player\b/.test(lc(a && a.text))) { rd = { form: 'by', by: 'search_library', may: false }; if (!e.rdBy) Object.defineProperty(e, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); }
+  // T3 (Necrotic Plague): the return's own "attached to that creature" (read/reanimate.js chooser 'evtCtl')
+  if (!rd && /^return this card from its owner'?s graveyard to the battlefield attached to that creature\.?$/.test(s) && /^when enchanted creature dies, its controller chooses target creature one of their opponents controls\. return this card from its owner'?s graveyard to the battlefield attached to that creature\.?$/.test(lc(a && a.text).trim())) { rd = { form: 'by', by: 'return_from_gy', may: false }; if (!e.rdBy) Object.defineProperty(e, 'rdBy', { value: 'return_from_gy', configurable: true, writable: true, enumerable: false }); }
+  // trip3 (Radiant Grace): the return's own "… transformed under your control attached to target opponent" (read/reanimate.js attachOpp)
+  if (!rd && /^return this card to the battlefield transformed under your control attached to target opponent\.?$/.test(s) && /^when enchanted creature dies, return this card to the battlefield transformed under your control attached to target opponent\.?$/.test(lc(a && a.text).trim())) { rd = { form: 'by', by: 'return_from_gy', may: false }; if (!e.rdBy) Object.defineProperty(e, 'rdBy', { value: 'return_from_gy', enumerable: false }); }
   // e2 (Sovereigns of Lost Alara): the Aura the search puts onto the battlefield enchants the trigger's creature (read/search_library.js auraOn 'evt')
   if (!rd && /^attached to that creature, then shuffle\.?$/.test(s) && /\bsearch your library for an aura card that could enchant that creature, put it onto the battlefield attached to that creature, then shuffle\b/.test(lc(a && a.text))) { rd = { form: 'by', by: 'search_library', may: false }; if (!e.rdBy) Object.defineProperty(e, 'rdBy', { value: 'search_library', enumerable: false }); }
   // T326 batch E (Bitterheart Witch): "search your library for a Curse card, put it onto the battlefield attached to target
   // player": the Curse the search puts onto the battlefield enchants that target player (read/search_library.js auraOn 'target')
+  // c5c34c (Accursed Witch): "When this creature dies, return it to the battlefield transformed under your control attached to target
+  // opponent.": the target opponent only (chosen as the trigger goes on the stack); the transform_flip return puts the Curse back
+  // face enchanting that player (effects.js transform_flip 'return', ctx.tpPick), or nothing if that player is no longer legal (608.2b)
+  if (!rd && /^attached to target opponent\.?$/.test(s) && e.target && e.target.who === 'target_opponent' && /^when this creature dies, return it to the battlefield transformed under your control attached to target opponent\.?$/.test(lc(a && a.text).trim())) { rd = { form: 'by', by: 'transform_flip', may: false, tp: true }; }
   if (!rd && /^attached to target player\.?$/.test(s) && e.target && /^target_(?:player|opponent)$/.test(e.target.who || '') && /\bsearch your library for an? curse card, put it onto the battlefield attached to target player\b/.test(lc(a && a.text))) { rd = { form: 'by', by: 'search_library', may: false, tp: true }; }   // (no rdBy: announce skips rdBy effects, and the player is chosen there)
   if (!rd && s) rd = readWords(s, def, a);
   if (!rd && !s && e.target && e.target.object && e.target.n_targets && a && /^equip\b/i.test(String(a.text || '').trim())) rd = { form: 'equip', may: false };
-  if (!rd && !s && e.target && e.target.object && e.target.n_targets && a && a.kind === 'activated' && /^fortify (?:\{[^}]+\})+$/i.test(String(a.text || '').trim())) rd = { form: 'fortify', may: false };   // T326 (Darksteel Garrison)
+  if (!rd && !s && e.target && e.target.object && e.target.n_targets && a && a.kind === 'activated' && /^fortify (?:\{[^}]+\})+$/i.test(String(a.text || '').replace(/\s*\([^)]*\)/g, '').trim())) rd = { form: 'fortify', may: false };   // T326 (Darksteel Garrison)
   rd = rd || { unread: s || lc(a && a.text) || '(no words)' };
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });

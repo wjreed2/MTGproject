@@ -692,7 +692,7 @@ DONE.push('web-slinging', 'beam me up');
 // no such effect (All of History, All at Once: no spell effect at all) is unread.
 SPECIAL['time travel'] = (def, lines) => {
   const all = [def, def.backDef].filter(Boolean).flatMap(d => ['statics', 'triggers', 'activated'].flatMap(z => (d[z] || []).flatMap(r => (r.a && r.a.effects) || [])));
-  const deep = e => !!e && typeof e === 'object' && ((e.op === 'proliferate' && (/time travel/i.test(String(e.text || '') + ' ' + String(e.keyword || '')) || e.counter_kind === 'time')) || Object.keys(e).some(k => k !== 'rd' && !k.startsWith('_') && (Array.isArray(e[k]) ? e[k].some(deep) : e[k] && typeof e[k] === 'object' && deep(e[k]))));   // (a repeat around it: The Tenth Doctor)
+  const deep = e => !!e && typeof e === 'object' && ((e.op === 'proliferate' && (/time travel/i.test(String(e.text || '') + ' ' + String(e.keyword || '')) || e.counter_kind === 'time')) || (e.op === 'remove_counter' && /^time travel(?:, then time travel)+\.?$/i.test(String(e.text || '').trim())) || Object.keys(e).some(k => k !== 'rd' && !k.startsWith('_') && (Array.isArray(e[k]) ? e[k].some(deep) : e[k] && typeof e[k] === 'object' && deep(e[k]))));   // (a repeat around it: The Tenth Doctor)
   return all.some(deep) ? { param: null, restriction: null, cost: null, n: 1 } : { unread: lines.find(l => /time travel/i.test(l)) || '(no time travel effect in the data)' };
 };
 DONE.push('time travel');
@@ -979,9 +979,9 @@ function actions(def) {
         if (N !== 'x') e.n = { kind: 'fixed', value: N };
         e.counter_kind = '+1/+1';
       } else {
-        if (N === 'x') { e.kwAct = { name, n: N, unread: noRem(a.text).trim() }; continue; }   // support X: unread (SPECIAL.support); the handler records the gap
+        // support X: up to X targets, X as paid (107.3a; effects.js counts them from the X paid)
         e.n = { kind: 'fixed', value: 1 }; e.counter_kind = '+1/+1';
-        e.target = { who: 'any', object: Object.assign({ types: ['creature'] }, perm ? { other: true } : {}), up_to: true, n_targets: N };
+        e.target = Object.assign({ who: 'any', object: Object.assign({ types: ['creature'] }, perm ? { other: true } : {}), up_to: true }, N === 'x' ? {} : { n_targets: N });
       }
       delete e.rd;
       e.kwAct = { name, n: N };
@@ -1226,6 +1226,8 @@ function craftOwnRecord(a) {
 }
 /** Is ability `a` of `def` a keyword's own copy the engine never runs (the card lock counts it under keyword:<name>)? */
 function ownRecord(def, a) {
+  // c5 (Blitzwing, Cruel Tormentor): the data's static copy of the read "More Than Meets the Eye {cost}" line (Game#castable 'mtmte' casts it)
+  if (def && a && a.kind === 'static' && /^more than meets the eye\b/i.test(String(a.text || '').trim()) && def.keywords && def.keywords.has && def.keywords.has('more than meets the eye') && kw(def, 'more than meets the eye')) return true;
   if (def && def.keywords && def.keywords.has && def.keywords.has('craft') && craftOwnRecord(a)) return true;
   if (module.exports.eternalizeOwnRecord(def, a) || module.exports.replicateOwnRecord(def, a) || (module.exports.fuseOwnRecord(a) && !!kw(def, 'fuse'))) return true;   // K6   // K6: the data's spelled-out eternalize (Game#graveyardKeywordOptions runs the keyword's)
   // K6b: the data's spelled-out 'Start your engines!' (speed starts at 1 / goes up): Game#_entered and Game#damageOpp run the keyword's
@@ -1387,6 +1389,8 @@ function tokenForms(name, s, def) {
   // T326: "When you do, … deals X damage …, where X is the amassed Army's power" (Foray of Orcs): the Army the amass before it put
   // counters on (amount.js 'amassed', effects.js ctx.amassed), not a token of its own
   if (name === 'amass' && /\bwhere x is the amassed army'?s power\b/.test(s)) out.push('amassed');
+  // (Grishnákh: "… target … with power less than or equal to the amassed Army's power": read/gain_control.js rd.army, filter.js)
+  if (name === 'amass' && /\bwith power less than or equal to the amassed army'?s power\b/.test(s)) out.push('amassed');
   if (new RegExp('\\bsacrific(?:e|es|ed|ing) ' + NUMWORD + '?\\s?(?:untapped |tapped )?(?:[a-z]+ )?' + N + '\\b').test(s)) out.push('sacrifice');
   // e2 (Skullport Merchant): "Sacrifice another creature or a Treasure": the cost's filter takes either (filter.js interpretText)
   else if (new RegExp('\\bsacrific(?:e|es|ed|ing) (?:another |an? )?(?:creature|artifact|enchantment|land|planeswalker) or an? ' + N + '\\b').test(s)) out.push('sacrifice');
@@ -1666,9 +1670,9 @@ SPECIAL.cipher = (def, lines) => {
   return def.types && (def.types.has('instant') || def.types.has('sorcery')) ? r : { unread: 'cipher on a card that is not an instant or sorcery' };
 };
 // K7: freerunning (702.173a): "Freerunning [mana cost]" (rd.cost; cards.js def.freerunning, Game#castable mode 'freerunning'
-// once an Assassin or commander of ours dealt combat damage to a player this turn).
-// (T326, Escape Detection: "Freerunning—Return a blue creature you control to its owner's hand": a cost that is not mana is read as
-// its parts, cost {0}: Game#castable checks them (optPartsOk), Game#cast pays them (payOptParts))
+// once an Assassin or commander of ours dealt combat damage to a player this turn). A cost that is not mana ("Freerunning—Return
+// a blue creature you control to its owner's hand", Escape Detection) is read by cards.js parseOptCost (rd.parts: def.freerunParts,
+// paid by Game#cast; Game#castable checks they can be).
 SPECIAL.freerunning = (def, lines) => kwCost(def, lines, 'freerunning', { x: true, parts: true });
 // K7: blight (keyword action: that player puts N -1/-1 counters on a creature they control). Each printed line naming it is
 //   a cost  "As an additional cost to cast this spell, [you may] blight N[ or pay {c}]." (read/cost.js, part cost:additional),
@@ -1760,6 +1764,9 @@ for (const name of FACE_KW) {
       }
       const m = new RegExp('^' + name + ' ((?:\\{[^}x]+\\})+)$').exec(it);
       if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), kind: name, n: 1 };
+      // trip3 (Bane of the Living): "Morph {X}{B}{B}": X chosen as it is turned face up (107.3; Game#faceUpOptions), the face-up trigger's X
+      const mx = new RegExp('^' + name + ' ((?:\\{x\\})(?:\\{[^}x]+\\})+)$').exec(it);
+      if (mx) return { param: null, restriction: null, cost: mx[1].toUpperCase(), kind: name, n: 1, x: true };
       // T326 (Fathom Seer: "Morph—Return two Islands you control to their owner's hand"): a cost of parts other than mana (cards.js
       // parseOptCost; Game#faceUpOptions / #payFaceUp pay them), no {X}
       const mw = new RegExp('^' + name + '\\s*[—–-]\\s*(.+?)\\.?$').exec(it), pc = mw && !/\{x\}/i.test(mw[1]) ? require('../cards').parseOptCost(mw[1]) : null;
@@ -1792,7 +1799,7 @@ SPECIAL.transform = (def) => {
   return { param: null, back: b.name, layout: 'transform', n: 1 };
 };
 const MANIFEST_KW = { manifest: /\bmanifest/, 'manifest dread': /\bmanifests? dread\b/, cloak: /\bcloak/ };
-const manifestEffect = e => !!(e && e.rd && !e.rd.unread && (e.rd.form === 'manifest' || e.rd.form === 'x_creatures' || e.rd.form === 'manifest_exiled' || (e.rd.form === 'by' && /manifest|cloak/.test(e.rd.by || '')) || (e.op === 'repeat_for_each' && e.rd.form === 'removed_ctl_manifest')));
+const manifestEffect = e => !!(e && e.rd && !e.rd.unread && (e.rd.form === 'manifest' || e.rd.form === 'x_creatures' || e.rd.form === 'manifest_exiled' || (e.rd.form === 'by' && /manifest|cloak/.test(e.rd.by || '')) || (e.op === 'repeat_for_each' && (e.rd.form === 'removed_ctl_manifest' || e.rd.form === 'dread_times'))));
 function anyManifest(effs) { for (const e of effs || []) { if (!e) continue; if (manifestEffect(e)) return true; for (const k of ['sub', 'then', 'else']) if (e[k] && anyManifest([].concat(e[k]))) return true; if (e.modes && Array.isArray(e.modes.options) && e.modes.options.some(o => anyManifest([].concat(o)))) return true; } return false; }
 for (const name of Object.keys(MANIFEST_KW)) {
   DONE.push(name);
@@ -2101,7 +2108,7 @@ SPECIAL.discover = (def) => {
     // (T175: "If the discovered card's mana value is less than N, … equal to the difference": the amount read/amount.js reads
     // as discoverGap, effects.js discover keeps ctx.discovered)
     const gapRead = /\bif the discovered card'?s mana value is less than \d+, [^.]*\bequal to the difference\b/i.test(t) && (function has(es) { return (es || []).some(e => e && ((e.n && /^(?:equal to )?the difference$/i.test(String(e.n.formula || '').trim())) || has([].concat(e.sub || [], e.then || [], e.else || [])))); })(a.effects);   // the same words read/amount.js reads as discoverGap (that reader may run after this one)
-    if ((/\bdiscover(?:ed)? card\b|\bdiscover again\b/i.test(t) && !gapRead) || !discRead(a, def)) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
+    if ((/\bdiscover(?:ed)? card\b|\bdiscover again\b(?! for the same value)/i.test(t) && !gapRead) || !discRead(a, def)) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
     n++;
   }
   if (n) return { param: null, restriction: null, cost: null, n };
@@ -2114,7 +2121,8 @@ DONE.push('discover');
 // second activation by the same object, 400.7; Game#activate marks it). Lines that only name exhaust abilities ("whenever
 // you activate an exhaust ability", Elvish Refueler, Boom Scholar) are their own parts' (trigger, restriction, cost_reduction).
 SPECIAL.exhaust = (def) => {
-  const printed = String((def.faceText || '') + '\n' + (def.text || '')).split('\n').filter(l => /^\s*exhaust\s*[\u2014-]/i.test(l)).length;
+  // (trip3 Avatar Kuruk: a back face's faceText and text hold the same line: each printed line once, by its cost)
+  const printed = new Set(String((def.faceText || '') + '\n' + (def.text || '')).split('\n').map(l => l.trim()).filter(l => /^exhaust\s*[\u2014-]/i.test(l)).map(l => l.split(':')[0].toLowerCase())).size;   // (the cost head: a faceText line may be cut short)
   const RA = require('./activated');
   const recs = (def.abilities || []).filter(a => a && a.kind === 'activated' && RA.read(a, def).exhaust);
   if (printed && recs.length >= printed) return { param: null, restriction: null, cost: null, n: printed };
@@ -2640,6 +2648,8 @@ SPECIAL.double = (def) => {
     const t = noAw(String(a.text || '').replace(/\([^)]*\)/g, ' '));
     if (!DOUBLE_WORD.test(t)) continue;
     if (a.rdRep && a.rdRep.form === 'damage_mod' && a.rdRep.cls && a.rdRep.cls.mult === 2) { n++; continue; }
+    // trip3 (Game of Chaos): "Double the life stakes with each flip." after its two flip branches: effects.js chaosLoop doubles them
+    if (/\bdouble the life stakes with each flip\.?$/i.test(t.trim()) && (a.effects || []).filter(e => e && e.op === 'branch' && /^if you (?:win|lose) the flip, you (?:gain|lose) 1 life and (?:target|that) opponent (?:loses|gains) 1 life, and (?:you decide|that player decides) whether to flip again\.?$/i.test(String(e.text || '').trim())).length === 2) { n++; continue; }
     const vs = regenEffects(a.effects, []).map(e => dblRead(e, a, def)).filter(Boolean);
     if (vs.includes('no') || !vs.includes('yes')) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
     n++;
@@ -2877,7 +2887,7 @@ const OVERLOAD_OK = new Set(['tap', 'discard', 'damage', 'bounce', 'destroy', 'e
 function overloadCopyOk(e) { if (e.op !== 'copy_permanent') return false; try { const r = require('./copy_permanent').of(e, null, null); return !!(r && r.form === 'token' && r.multi === 1 && r.copy && r.copy.of === 'target'); } catch (_) { return false; } }
 function overloadWhy(def) {
   const bad = [];
-  const walk = es => { for (const e of es || []) { if (!e) continue; if (e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))) && (!(OVERLOAD_OK.has(e.op) || overloadCopyOk(e)) || ((DOUBLE_WORD.test(String(e.text || '')) || (e.rd && (e.rd.form === 'double' || e.rd.double))) && !(e.rd && e.rd.thisWay)))) bad.push(e.op + ': ' + String(e.text || '').slice(0, 80)); walk(e.sub); } };
+  const walk = es => { for (const e of es || []) { if (!e) continue; if (e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))) && (!(OVERLOAD_OK.has(e.op) || overloadCopyOk(e) || (e.op === 'copy_permanent' && (() => { try { const r = require('./copy_permanent').read(e, null, def); return !!r && !r.unread && r.copy && r.copy.of === 'target' && !r.copy.except; } catch (_) { return false; } })())) || ((DOUBLE_WORD.test(String(e.text || '')) || (e.rd && (e.rd.form === 'double' || e.rd.double))) && !(e.rd && e.rd.thisWay)))) bad.push(e.op + ': ' + String(e.text || '').slice(0, 80)); walk(e.sub); } };
   // T20: "then double the number of +1/+1 counters on each creature that had a +1/+1 counter put on it this way" (Fangs of
   // Kalonia): the doubling follows the counters the put made (put_counter rd.thisWay, ctx.counterPut), one target or each
   const thisWayDbl = a => (a.effects || []).some(x => x && x.op === 'put_counter' && x.rd && x.rd.form === 'double' && x.rd.thisWay) && (a.effects || []).filter(x => x && x.op === 'put_counter').length === 2;
@@ -2890,6 +2900,36 @@ module.exports.overloadWhy = overloadWhy;
 // rows at three seats), so it is no longer held unread.
 function spliceWhy(def) { return null; }
 for (const k of K2_KW) { DONE.push(k); SPECIAL[k] = k2Read(k); if (k === 'splice') { const b1 = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = b1(def, lines), why = !r.unread && !r.notPrinted && spliceWhy(def); return why ? { unread: why } : r; }; } if (k === 'overload') { const b0 = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = b0(def, lines), why = !r.unread && !r.notPrinted && overloadWhy(def); return why ? { unread: why } : r; }; } if (k === 'disturb') { const base = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = base(def, lines), why = !r.unread && !r.notPrinted && disturbFaceUnread(def.backDef); return why ? { unread: why } : r; }; } module.exports.KEEP_PLAY_KW.add(k); }
+// c5c34c (20 Dec): the Transformers keywords. "More Than Meets the Eye {cost}" (702.162a: cast this card converted, its back
+// face up, for that cost rather than its mana cost; Game#castable mode 'mtmte'): rd.cost, read as K2's costs are (mana only,
+// one line). "Convert" (701.50a: transform, said of a converting card) on a transforming double-faced card: its sentences
+// are read/transform_flip.js's ("convert: each face"). "Living metal" (702.161a: as long as it's your turn, this Vehicle is
+// also a creature; Game#isCreature): plain, and only on a Vehicle.
+DONE.push('more than meets the eye', 'convert', 'living metal');
+SPECIAL['more than meets the eye'] = (def, lines) => {
+  const r = k2Read('more than meets the eye')(def, [...new Set(lines)]);   // (the data repeats the line in faceText and text: Blitzwing)
+  if (r.unread || r.notPrinted) return r;
+  return def.layout === 'transform' && !def.isBack && def.backDef ? r : { unread: r.line + ' (not the front face of a transforming card)' };
+};
+SPECIAL.convert = (def) => (def.layout === 'transform' ? { param: null, restriction: null, cost: null, n: 1 } : { unread: 'convert on a card with no other face (' + (def.layout || 'normal') + ')' });
+SPECIAL['living metal'] = (def, lines) => {
+  const r = plain('living metal')(def, lines);
+  if (r.unread) return r;
+  return (def.subLc || []).includes('vehicle') && def.hasPT ? r : { unread: 'living metal on a permanent that is not a Vehicle with power and toughness' };
+};
+// Offering (702.48, c5): "[Quality] offering" (Patron of the Moon's Moonfolk, Blast-Furnace Hellkite's artifact): param, the
+// quality in lower case (a creature type or a card type). Cast from hand any time you could cast an instant by sacrificing a
+// permanent with it, the spell's total cost reduced by that permanent's mana cost, color included (live/legal.js altInfo 'offering')
+DONE.push('offering');
+SPECIAL.offering = (def, lines) => {
+  const CT = require('../data/creature-types.json'), types = new Set((Array.isArray(CT) ? CT : Object.keys(CT)).map(t => String(t).toLowerCase()));
+  const hits = [...new Set(lines)].map(l => /^([a-z][a-z' -]*?) offering$/i.exec(l.trim())).filter(Boolean);
+  if (hits.length !== 1) return { unread: lines.find(l => /\boffering\b/i.test(l)) || '(no printed line)' };
+  const q = hits[0][1].toLowerCase();
+  return types.has(q) || q === 'artifact' ? { param: q, restriction: null, cost: null, n: 1 } : { unread: hits[0][0] };
+};
+module.exports.offeringOf = def => { const r = def && def.keywords && def.keywords.has && def.keywords.has('offering') ? kw(def, 'offering') : null; return r ? r.param : null; };
+module.exports.livingMetal = def => !!(def && def.keywords && def.keywords.has && def.keywords.has('living metal') && kw(def, 'living metal'));
 /** K2: the read cost of one of these keywords, { mana, parts, exileN?, onto? }, or null (absent, unread, or not the card's own). */
 module.exports.k2Cost = function (def, name) { const r = kw(def, name); return r && !r.notPrinted && r.cost ? { mana: r.cost, parts: r.parts || [], exileN: r.exileN, exileTypes: r.exileTypes, onto: r.onto, words: r.words } : null; };
 module.exports.K2_KW = K2_KW;

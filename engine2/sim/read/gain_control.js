@@ -58,6 +58,8 @@ function readWords(s0, at, def) {
   if (rd && rd.dur === 'tgt_counter' && !rd.ctr) { const m = / for as long as (?:it|that creature|that permanent) has an? ([a-z][a-z0-9+/-]*) counter on it\.?$/.exec(lc(s0)); if (m) rd.ctr = m[1]; else return null; }
   return rd;
 }
+const CX = /^choose any number of creatures target player controls\. choose the same number of creatures another target player controls\. those players exchange control of those creatures\.?$/;
+const FUMBLE = /^return target creature to its owner'?s hand\. gain control of all auras and equipment that were attached to it, then attach them to another creature\.?$/;
 const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 function readWords0(s0, at, def) {
   let m;
@@ -66,6 +68,14 @@ function readWords0(s0, at, def) {
   if (/^you gain control of that creature if it regenerates this way\.?$/.test(lc(String(s0 || '')).trim()) && /^regenerate target creature\. you gain control of that creature if it regenerates this way\.?$/.test(lc(String(at || '')).trim())) return { form: 'by', by: 'regenerate', condRead: true };
   // T326 (Zuko, Conflicted): "… then return him to the battlefield under an opponent's control" after "Exile <this>": the exile's (read/exile.js self_to_opp)
   if (/^return (?:him|her|it|them) to the battlefield under an opponent'?s control\.?$/.test(lc(String(s0 || '')).trim()) && new RegExp("\\bexile [^.,]+, then return (?:him|her|it|them) to the battlefield under an opponent'?s control\\b").test(lc(String(at || '')))) return { form: 'by', by: 'exile' };
+  // c5c34c (Scrambleverse): "For each nonland permanent, choose a player at random. Then each player gains control of each permanent
+  // for which they were chosen. Untap those permanents.": every nonland permanent to a random player (effects.js gain_control
+  // scramble; the untap after it is of those, ctx.last)
+  if (/^for each nonland permanent, choose a player at random\. then each player gains control of each permanent for which they were chosen\.?$/.test(lc(String(s0 || '')).trim())) return { form: 'scramble' };
+  // c5c34c (Fumble): "Return target creature to its owner's hand. Gain control of all Auras and Equipment that were attached to it,
+  // then attach them to another creature.": the Auras and Equipment the returned creature wore (lastHost), now yours, each onto
+  // one other creature (effects.js gain_control fumble; the attach after it is this one's)
+  if (/^gain control of all auras and equipment that were attached to it,?(?: then attach them to another creature)?\.?$/.test(lc(String(s0 || '')).trim()) && FUMBLE.test(lc(String(at || '')).trim())) return { form: 'fumble' };
   // e2 (Crafty Cutpurse): "each token that would be created under an opponent's control this turn is created under your control
   // instead": a replacement for the rest of the turn (Table#tokenThief; Game#createToken makes it on this player's battlefield)
   if (/^each token that would be created under an opponent'?s control this turn is created under your control instead\.?$/.test(lc(String(s0 || '')).trim())) return { form: 'token_thief' };
@@ -364,10 +374,20 @@ const LOSE_TAP = /\bwhen you lose control of (?:the|that) creature, tap it\b/;
 const LOSE_UNATTACH = /\bwhen you lose control of that (?:equipment|aura) this turn, if it'?s attached to a creature you control, unattach it\.?$/;
 function read(e, a, def, clause) {
   if (!e || e.op !== 'gain_control') return null;
+  if (e.rdBy === 'repeat_for_each') return (e.rd = { form: 'by', by: e.rdBy });   // trip3 (Thieves' Auction): the repeat's own put (read/repeat_for_each.js auction)
   const nm = lc(def && def.name), short = nm.split(/,| \/\/ /)[0].trim();
   let s = lc(clause != null ? clause : e.text);
   if (!s && a && (a.kind === 'static' || VERB.test(lc(a.text)))) s = lc(a.text);   // an effect filed without words: its ability's
   const at = lc(a && a.text);
+  // c5c34c (Cultural Exchange): "Choose any number of creatures target player controls. Choose the same number of creatures another
+  // target player controls. Those players exchange control of those creatures.": the two players chosen as it is cast (the first
+  // effect, effects.js gain_control cx), the creatures and the exchange as it resolves (the last)
+  if ([at, lc(def && def.text)].some(t => CX.test(t.replace(/\s*\([^)]*\)/g, '').trim()))) {   // (its reminder "(This effect lasts indefinitely.)" aside; the card's text when run with one sentence of it)
+    const role = [/^choose any number of creatures target player controls\.?$/, /^choose the same number of creatures another target player controls\.?$/, /^those players exchange control of those creatures\.?$/].findIndex(re => re.test(lc(e.text).trim())); if (role >= 0) return { form: 'cx', role, dur: 'perm' }; }
+  // c5c34c (Risky Move): "When you gain control of this enchantment from another player, choose a creature you control and an opponent.
+  // Flip a coin. If you lose the flip, that opponent gains control of that creature.": the creature and the opponent chosen as it
+  // resolves (not targets, 115.1), given on a lost flip (the branch's own flip; effects.js gain_control 'give' of 'chosen_mine')
+  if ((/^(?:if you lose the flip, )?that opponent gains control of that creature\.?$/.test(s.trim()) || s.trim() === at.trim()) && /\bchoose a creature you control and an opponent\. flip a coin\. if you lose the flip, that opponent gains control of that creature\.?$/.test(at.trim())) return { form: 'give', to: 'chosen_opp', of: 'chosen_mine', dur: 'perm' };
   // (T326: "<Name> of <Place>" calls itself by its first name: "Starke" for Starke of Rath)
   const first = (/^([a-z'-]{4,}) of [a-z]/.exec(short) || [])[1];
   const sub = t => { if (nm) t = t.split(nm).join('~'); if (short && short.length > 3) t = t.split(short).join('~'); if (first) t = t.replace(new RegExp('\\b' + first + '\\b', 'g'), '~'); return t; };
@@ -462,4 +482,4 @@ function of(e, ctx) {
  */
 const AGENT = /\byou control your opponents while they'?re searching their libraries\.\s*while an opponent is searching their library, they exile each card they find\. you may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any colou?r to cast them\b/;
 function searchAgent(def) { if (!def) return false; if (def._searchAgent === undefined) { const t = lc(def.text || '').replace(/\s+/g, ' '); try { Object.defineProperty(def, '_searchAgent', { value: AGENT.test(t), enumerable: false, configurable: true, writable: true }); } catch (_) { return AGENT.test(t); } } return def._searchAgent; }
-module.exports = { LOSE_UNATTACH, read, parse, readWords, readAbility, of, searchAgent };
+module.exports = { FUMBLE, LOSE_UNATTACH, read, parse, readWords, readAbility, of, searchAgent };

@@ -145,6 +145,9 @@ function read(e, a, def) {
   // it and has changeling": the clone's exception (read/copy_permanent.js changelingIfCreature; Game#_entered)
   if (raw === 'changeling' && a && /\benter as a copy of\b.*\bif it'?s a creature, it enters with (?:an?|two|three) additional [^ ]+ counters? on it and has changeling\.?$/i.test(String(a.text || '').trim())) { rd.form = 'read_elsewhere'; rd.where = 'Game#_entered'; return (e.rd = rd); }
   if (!raw) { rd.unread = 'no keyword: ' + (text || at || '(no words)'); return (e.rd = rd); }
+  // trip3 (Primal Prayers): "If you cast a spell this way, you may cast it as though it had flash" after a cost the permanent gives
+  // (read/cost.js energyAlt flash: Game#grantedAlts, Game#flashOk)
+  if (raw === 'flash' && kind === 'static' && /^you may cast it as though it had flash\.?$/i.test(text) && (require('./cost').energyAlt(at) || {}).flash) { rd.form = 'by'; rd.by = 'granted_cost'; rd.condRead = true; return (e.rd = rd); }
   // T326 (Cairn Wanderer): "As long as a creature card with flying is in a graveyard, this creature has flying. The same is true for
   // fear, …, landwalk, …, protection, …": each keyword its own effect, its condition the graveyards' (Game#gyMirror: landwalk and
   // protection are each instance a card there has)
@@ -164,6 +167,10 @@ function read(e, a, def) {
   // "gains your choice of …" (Gideon Blackblade, Wingnut, Jodah's Avenger): a choice of keyword, not modelled
   // "gains your choice of vigilance, lifelink, or indestructible" (Gideon Blackblade, Wingnut, Jodah's Avenger): `choice`
   // = [{ kw, prot? }], one picked as it resolves (pilot.chooseKeyword; the person is asked)
+  // c5 (Blitzwing, Adaptive Assailant): "choose flying or indestructible at random. ~ gains that ability until end of turn.": one of
+  // the two at random as it resolves (effects.js grant_keyword choice rd.random, the game's rng); the choose before it is this one's
+  { const cm = /^chosen ability \(([a-z ]+) or ([a-z ]+)\)$/.exec(raw), am = cm && new RegExp('\\bchoose ' + cm[1] + ' or ' + cm[2] + ' at random\\. (?:~|this [a-z]+|it|[a-z][a-z\' -]*) gains that ability until end of turn\\b').exec(lc0(norm(String(at || ''))));
+    if (cm && am && GRANT_READ.has(cm[1]) && GRANT_READ.has(cm[2])) { rd.form = 'choice'; rd.choice = [{ kw: cm[1] }, { kw: cm[2] }]; rd.kw = cm[1] + '|' + cm[2]; rd.random = true; return (e.rd = rd); } }
   if (/,|\bor\b/.test(raw) || /\byour choice of\b/i.test(text)) {
     const list = /,|\bor\b/.test(raw) ? raw : ((/\byour choice of (.+?)(?: until end of turn)?\.?$/i.exec(text) || [])[1] || '').toLowerCase();
     const items = list.split(/,\s*(?:or\s+)?|\s+or\s+/).map(x => x.trim()).filter(Boolean).map(x => {
@@ -422,6 +429,9 @@ function read(e, a, def) {
   // e2 (Herigast, Erupting Nullkite): "Each creature spell you cast has emerge. The emerge cost is equal to its mana cost.": granted to
   // creature cards cast from hand, the cost their own mana cost (live/legal.js altOf: rd.cost 'mana_cost')
   if (rd.kw === 'emerge' && kind === 'static' && /^each creature spell you cast has emerge\. the emerge cost is equal to its mana cost\.?$/i.test(String(at || '').trim())) { rd.form = 'card_grant'; rd.zone = 'hand'; rd.cost = 'mana_cost'; rd.cardType = 'creature'; return (e.rd = rd); }
+  // trip3 (Falkenrath Gorger): "Each Vampire creature card you own that isn't on the battlefield has madness. The madness cost is equal
+  // to its mana cost.": granted to those cards wherever they are but the battlefield (Game#discard, Game#castable 'madness')
+  if (rd.kw === 'madness' && kind === 'static' && /^each [a-z ]+ cards? you own that (?:isn't|aren't) on the battlefield ha(?:s|ve) madness\. the madness cost is equal to its mana cost\.?$/i.test(String(at || '').trim())) { rd.form = 'card_grant'; rd.zone = 'anywhere'; rd.cost = 'mana_cost'; delete rd.unread; return (e.rd = rd); }
   if (rd.kw === 'sneak' && kind === 'static' && /\bcreature cards in your graveyard have sneak\b/i.test(at)) { rd.form = 'card_grant'; rd.zone = 'graveyard'; rd.cost = param || null; return (e.rd = rd); }
   // Flashback granted to graveyard cards, its cost their mana cost (702.34): a static "Each instant and sorcery card in your
   // graveyard has flashback" (Lier): 'card_grant' (Game#hasFlashback); "… gains flashback until end of turn" (Past in Flames,
@@ -444,6 +454,11 @@ function read(e, a, def) {
     if (/\beach [a-z ]*cards? in your graveyard gains? flashback until end of turn\b/.test(la)) { rd.form = 'fb_turn'; return (e.rd = rd); }
     rd.unread = 'granted flashback: ' + la.slice(0, 120); return (e.rd = rd);
   }
+  // trip3 (Amazing Spider-Man): "Each legendary spell you cast that's one or more colors has web-slinging {G}{W}{U}." — a cost the spells
+  // this player casts from hand may be cast for, returning a tapped creature (702.188a; Game#returnAltKw, form 'spell_kw')
+  { const wm = rd.kw === 'web-slinging' && kind === 'static' && /^each (legendary )?spell you cast(?: that'?s one or more colors)? has web-slinging ((?:\{[^}]+\})+)$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''));
+    if (wm) { rd.form = 'spell_kw'; rd.cost = wm[2].toUpperCase(); if (wm[1]) rd.legendary = true; if (/one or more colors/.test(String(at || '').toLowerCase())) rd.colored = true;
+      rd.parts = [{ kind: 'return', n: 1, what: { types: ['creature'], controller: 'you', tapped: true }, text: "return a tapped creature you control to its owner's hand" }]; return (e.rd = rd); } }
   // trip3 (Niv-Mizzet, Supreme): "Each instant and sorcery card in your graveyard that's exactly two colors has jump-start." — a standing
   // grant to those cards (form 'gy_kw': rules.js classifyStatic → Game#gyKw; nColors: exactly that many colours)
   { const gm = rd.kw === 'jump-start' && kind === 'static' && /^each ((?:instant|sorcery)(?: and (?:instant|sorcery))?) cards? in your graveyard(?: that'?s exactly (two|three) colors)? ha(?:s|ve) jump-start$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''));
@@ -759,6 +774,12 @@ function read(e, a, def) {
   // T326 (Thermal Flux): "Target nonsnow permanent becomes snow until end of turn." / "Target snow permanent isn't snow until end of turn.":
   // the supertype for the turn (effects.js snow_shape: a layers.js shape, 205.4a)
   if ((rd.kw === 'snow' || rd.kw === 'not snow') && rd.until === 'eot' && e.target && e.target.n_targets === 1 && /^target (?:non)?snow permanent (?:becomes snow|isn'?t snow) until end of turn\.?$/i.test(String(e.text || '').trim())) { rd.form = 'snow_shape'; rd.add = rd.kw === 'snow'; return (e.rd = rd); }
+  // c5 (Blaster, Combat DJ): "Other nontoken artifact creatures and Vehicles you control have modular 1": Game#grantedModular reads the
+  // static (the counters as each enters, 702.43a / 614.12; the dies trigger, Game#emit)
+  if (rd.kw === 'modular' && kind === 'static' && /^other nontoken artifact creatures and vehicles you control have modular (\d+)\.?$/i.test(String(at || '').trim()) && String(e.keyword_param || '').trim() === /(\d+)\.?$/.exec(String(at).trim())[1]) { rd.form = 'read_elsewhere'; rd.where = 'modular_grant'; rd.n = +e.keyword_param; return (e.rd = rd); }
+  // c5c34c (Kodama of the Center Tree): "~ has soulshift X, where X is the number of Spirits you control.": its own soulshift, X counted
+  // as the trigger chooses its target (cards.js soulshift trigger, mv_cmp spirits; filter.js)
+  if (rd.kw === 'soulshift' && kind === 'static' && def && / has soulshift x, where x is the number of spirits you control\.?$/i.test(String(at || '').trim()) && String(at).toLowerCase().startsWith(String(def.name).toLowerCase() + ' has ')) { rd.form = 'read_elsewhere'; rd.where = 'soulshift_spirits'; return (e.rd = rd); }
   if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|lure_one_by:[a-z]+$|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
   if (rd.kw === 'phasing' && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }
@@ -825,6 +846,10 @@ function read(e, a, def) {
   // (T326 day C: "choose another creature you control" as it enters (read/choose.js own_creature, Game#_entered obj.chosenPerm):
   // that creature gets it (rd.chosenPerm, effects.js grant_keyword))
   if (rd.form === 'plain' && !rd.unread && (!f || /^the chosen creature$/i.test(norm(f.text))) && /\bthe chosen creature (?:gains|has|gets)\b/i.test(String(e.text || '') || at) && def && require('./choose').enterChoices(def).some(c => c.kind === 'own_creature')) rd.chosenPerm = true;
+  // c5c34c (Optimus Prime, Autobot Leader): "bolster N. The chosen creature gains <kw> until end of turn": the creature the bolster chose
+  if (rd.form === 'plain' && !rd.unread && /^the chosen creature gains\b/i.test(String(e.text || '').trim()) && /\bbolster \d+\. the chosen creature gains\b/i.test(at)) rd.chosenBolster = true;
+  // c5c34c detector: "The chosen creature gains …" with no choice this reader keeps (the data's filter has no words): a gap, not a creature of the AI's pick
+  if (rd.form === 'plain' && !rd.unread && !rd.chosenPerm && !rd.chosenBolster && /^the chosen creature (?:gains|has|gets)\b/i.test(String(e.text || '').trim())) rd.unread = 'the chosen creature: no choice kept for this grant: ' + e.text;
   if (rd.form === 'plain' && !rd.unread && !rd.chosenPerm && (!f || /^the chosen (?:creature|permanent)$/i.test(norm(f.text))) && /\bthe chosen (?:creature|permanent) (?:gains|has|gets)\b/i.test(String(e.text || '') || at)) rd.unread = 'the chosen object of an "as it enters, choose" is not kept for this grant: ' + (e.text || at);
   return (e.rd = rd);
 }
@@ -837,4 +862,10 @@ function parse(def) {
   for (const a of def.abilities || []) if (a && a.effects) walk(a.effects, a, def);
 }
 
-module.exports = { SPELL_GAINS, parse, read, protQuality, GRANT_READ, lasting };
+/** c5: the modular N a static of `def` gives its controller's other nontoken artifact creatures and Vehicles (Blaster, Combat DJ), or 0. */
+function modularGrant(def) {
+  let n = 0;
+  for (const rec of (def && def.statics) || []) for (const e of (rec.a && rec.a.effects) || []) if (e && e.op === 'grant_keyword' && /^modular$/i.test(String(e.keyword || ''))) { const r = read(e, rec.a, def); if (r && r.where === 'modular_grant') n += r.n; }
+  return n;
+}
+module.exports = { SPELL_GAINS, parse, read, protQuality, GRANT_READ, lasting, modularGrant };

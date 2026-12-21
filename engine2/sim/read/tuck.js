@@ -131,6 +131,9 @@ function classify(e, rd, w0, at, a, def) {
   // T190: "Then shuffle and put the last cards you looked at this way on top in any order." (Lim-Dûl's Vault): the cards the look
   // (and the repeat's looks, read/repeat_for_each.js 'pay_look') saw last (ctx.last): the library shuffled, then they go on top
   if (/^(?:then )?shuffle and put the last cards you looked at this way on top(?: of your library)? in any order$/.test(w) && a && (a.effects || []).some(x => x && x.op === 'look_at')) return set('looked_last', { pos: 'top', order: 'any' });
+  // T3 (Muse Vortex): "… into your hand and the rest on the bottom of your library in a random order" after an exile from the top of
+  // the library: the cards this ability exiled still in exile (form 'exiled')
+  if (e.zone_from === 'exile' && /^(?:and )?the rest on the bottom of your library in a random order$/.test(w) && /\bput the exiled instant and sorcery cards that weren'?t cast this way into your hand and the rest on the bottom of your library in a random order\b/.test(lc(at))) return set('exiled', { pos: 'bottom', order: 'random' });
   if (/^the rest on the bottom of their library in a random order$/.test(w) && require('./reveal').VASTLANDS.test(lc(at).replace(/\s+/g, ' '))) return set('by', { by: 'reveal' });   // T175: Explore the Vastlands (read/reveal.js each_top_pick)
   if (/^if that spell is countered this way\b/.test(cond) || / instead of into (?:that player'?s|its owner'?s|their|his or her) graveyard$/.test(w)) { const p = posOf(w, e); return set('by', Object.assign({ by: 'counter' }, p || { pos: null })); }
   // T174: "If you don't cast it, put it on the bottom of your library" after "reveal / look at the top card of your library"
@@ -143,6 +146,9 @@ function classify(e, rd, w0, at, a, def) {
   // e2 (Bucolic Ranch; cards.js): "If you don't put it into your hand, you may put it on the bottom of your library" after "look at
   // the top card of your library": the card looked at, if it is still in the library (the hand took it: nothing), you choose
   if (/^if you don'?t put it into your hand, you may put it on the bottom of your library$/.test(own0(e)) && /\blook at the top card of your library\b/.test(lc(at))) return set('rest', { pos: 'bottom', n: 1, order: null, may: true, words: 'put it on the bottom of your library' });
+  // T3 (Gustha's Scepter): "When you lose control of this artifact, put all cards exiled with this artifact into their owner's
+  // graveyard." (no words of its own): every card its exile marked (607.2a), each into its owner's graveyard (effects.js tuck)
+  if (!w && e.zone_from === 'exile' && /^when you lose control of this (?:artifact|creature|enchantment|permanent), put all cards exiled with this (?:artifact|creature|enchantment|permanent) into their owners?'?s?'? graveyards?\.?$/.test(lc(at).trim())) return set('exiled_with_gy');
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '');
   if (/^if [^,]+, (?:instead )?(?:you may )?(?:put|shuffle)\b/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
@@ -222,6 +228,11 @@ function classify(e, rd, w0, at, a, def) {
   // (Herald of Amity: the seven not cast stayed in exile)
   // (T196: "Put that card onto the battlefield and the rest on the bottom …" (Venture Forth): the data's own effect starts at
   // "the rest", the verb is the sentence's)
+  // trip3 (The Day of the Doctor): "Exile cards from the top of your library until you exile a legendary card. You may play that card
+  // for as long as this Saga remains on the battlefield. Put the rest of those exiled cards on the bottom …": the card it stopped on
+  // stays in exile (exceptHit: ctx.untilHit), the others go to the bottom
+  if (/^put the rest of those exiled cards on the bottom of your library in a random order$/.test(w) && sibling(a, e, 'exile') && sibling(a, e, 'play_from_zone') && /\bexile cards from the top of your library until you exile an? [a-z ]+ card\. you may play that card\b/.test(at) && !/\b(?:look at|reveals?|revealed)\b/.test(at))
+    return set('exiled', { pos: 'bottom', order: 'random', exceptHit: true });
   if ((/^put (?:the rest|each other card exiled this way|the other cards exiled this way) on the bottom of your library in a random order$/.test(w)
        || (/^the rest on the bottom of your library in a random order$/.test(w) && /\. put (?:that card|those [a-z ]*cards) onto the battlefield and the rest on the bottom of your library in a random order\b/.test(at)))
       && sibling(a, e, 'exile') && sibling(a, e, 'play_from_zone') && /\bexile (?:cards from the top of your library until|the top [a-z]+ cards of your library\.)/.test(at) && !/\b(?:look at|reveals?|revealed)\b/.test(at))

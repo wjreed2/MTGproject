@@ -2,7 +2,7 @@
 "part": "keyword:support (701.41)",
 "ops": [],
 "cards": "fixtures/parts/k3-cards.json",
-"note": "read/keyword.js actions() writes support N onto its put_counter: one +1/+1 counter on each of up to N target creatures ('other' on a permanent); support X unread (the handler records the gap).",
+"note": "read/keyword.js actions() writes support N onto its put_counter: one +1/+1 counter on each of up to N target creatures ('other' on a permanent); support X: up to X targets, X as paid.",
 "rows": [
 {
 "card": "Gladehart Cavalry",
@@ -183,12 +183,12 @@
 },
 {
 "card": "Blitzball Stadium",
-"variation": "tail: unread wording",
+"variation": "printed 'support' read (support X: X as paid)",
 "steps": [
 {
 "expect": {
-"unread": "kw:Blitzball Stadium:support:unread",
-"words part": "part:Blitzball Stadium:support:has"
+"read": "kw:Blitzball Stadium:support:read",
+"no words part": "part:Blitzball Stadium:support:not"
 }
 }
 ]
@@ -243,12 +243,12 @@
 },
 {
 "card": "The Crowd Goes Wild",
-"variation": "tail: unread wording",
+"variation": "printed 'support' read (support X: X as paid)",
 "steps": [
 {
 "expect": {
-"unread": "kw:The Crowd Goes Wild:support:unread",
-"words part": "part:The Crowd Goes Wild:support:has"
+"read": "kw:The Crowd Goes Wild:support:read",
+"no words part": "part:The Crowd Goes Wild:support:not"
 }
 }
 ]

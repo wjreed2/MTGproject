@@ -136,7 +136,9 @@ function planOnce(cost, pool, sources, poolOk) {
   const owner = new Array(units.length).fill(-1);
   const tryPip = (p, seen) => {
     for (let i = 0; i < units.length; i++) {
-      if (seen[i] || !(pips[p] === 'S' ? snowUnit(units[i]) : unitPays(units[i].u, pips[p]))) continue;
+      // c5c34c (Draugr Necromancer): 'R~S', a coloured symbol also payable with mana from a snow source (Game#spellCost snowAny)
+      const pp = String(pips[p]), so = pp.endsWith('~S');
+      if (seen[i] || !(pp === 'S' ? snowUnit(units[i]) : so ? snowUnit(units[i]) || unitPays(units[i].u, pp.slice(0, -2)) : unitPays(units[i].u, pp))) continue;
       seen[i] = true;
       if (owner[i] === -1 || tryPip(owner[i], seen)) { owner[i] = p; return true; }
     }

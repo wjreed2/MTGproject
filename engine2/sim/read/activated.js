@@ -28,6 +28,7 @@
  *              roll { sides }                         "Roll a d8" (e2: the result is obj.costRoll)
  *              energy { n }                           "Pay {E}{E}"
  *              life { n } | life_identity             "Pay 2 life" written in the words; War Room's identity count
+ *              life_hand                               "Pay 1 life for each card in your hand" (Hand of Vecna)
  *              craft_art | exile_art_x                Craft-with-artifact backs; Fabrication Foundry
  *              exhaust | waterbend | boast            the ability word written as a cost
  *   rd.counter  a.cost.remove_counter read: { n, kind, any, all, energy } (kind 'any' = a counter of any kind) — only from
@@ -210,6 +211,7 @@ function costPart(p, selfName) {
   if ((m = /^exile (an?|another) (.+?) you control$/.exec(s))) { const f = filterWords(m[2]); if (!f || f.kw || !f.types.length && !f.subs.length) return null; return { k: 'exile_own', n: 1, f, another: m[1] === 'another' }; }
   if ((m = new RegExp('^pay ' + N + ' life$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'life', n }; }
   if (/^pay life equal to the number of colou?rs in your commanders?'? colou?r identity$/.test(s)) return { k: 'life_identity' };
+  if (/^pay 1 life for each card in your hand$/.test(s)) return { k: 'life_hand' };   // c5c34c (Hand of Vecna's equip): the hand counted as it is paid (Game#activatable)
   if ((m = /^sacrifice x ([a-z]+?)s$/.exec(s))) return { k: 'sac_x', kind: m[1] };
   if ((m = new RegExp('^sacrifice ' + N + ' (.+)$').exec(s)) && num(m[1]) > 1) { const f = filterWords(m[2]); if (!f || f.kw) return null; return { k: 'sac_n', n: num(m[1]), f }; }
   if (/^exile this artifact, exile another artifact you control or an artifact card from your graveyard$/.test(s)) return { k: 'craft_art' };
@@ -258,6 +260,9 @@ function elsewhereOf(a, other) {
   if (o === 'exile this card from your graveyard' || o === 'put this card from your graveyard on the bottom of your library') return 'graveyard';
   if (/unblocked attack/.test(o) || /^(commander )?ninjutsu\b/i.test(t)) return 'ninjutsu';
   if (o === 'equip') return 'equip';
+  // "Any time you could mulligan and this card is in your hand, you may exile all the cards from your hand, then draw that many
+  // cards" (Serum Powder): no ability on the battlefield; done at the opening hand (Game#setup, before each keep-or-mulligan)
+  if (/^any time you could mulligan and this card is in your hand$/.test(o)) return 'mulligan';
   return null;
 }
 
@@ -452,6 +457,9 @@ function readWith(a, line, selfName) {
           const rc = counterCost(p.replace(/^remove /, ''), selfName);
           if (rc && !rc.unread) { rd.counter = rc; continue; }
         }
+        // c5 (Jetfire, Ingenious Scientist): the data's cost.remove_counter also left whole in the words ("Remove one or more +1/+1
+        // counters from among artifacts you control"): the same cost, read once from remove_counter below (rd.counter)
+        if (c.remove_counter && p === 'remove ' + String(c.remove_counter).toLowerCase().trim()) continue;
         // T190: "Sacrifice Mount Doom and a legendary artifact" filed in the words (no data sacrifice): this permanent, and one other
         // permanent of that kind (602.2b: two different permanents; the same pieces FIX5 builds from a data sacrifice)
         { const sm2 = !c.sacrifice && /^sacrifice this (?:permanent|land|artifact|creature|enchantment) and (?:an?|another) ([a-z ]+)$/.exec(p), f2 = sm2 && filterWords(sm2[1].replace(/ you control$/, ''));   // (e2: "this land and a creature you control", Great Hall of Starnheim: a sacrifice is always your own)
@@ -495,6 +503,9 @@ function readWith(a, line, selfName) {
       if (!o || m || sacOther || blightOnly || tapOthers) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); }
     }
     else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'command' && e.target && e.target.object && e.target.object.or_self)) { rd.zone = 'command'; rd.gyKeep = true; }
+    // T3 (Torrent Elemental): "{3}{B/G}{B/G}: Put this card from exile onto the battlefield tapped. Activate only as a sorcery.": it
+    // works from exile (def.exileAbilities; Game#graveyardActivatable, pilot graveyardAbilityOption)
+    else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'exile') && /^\{[^}]*\}(?:\{[^}]*\})*: put this card from exile onto the battlefield(?: tapped)?\.(?: activate only as a sorcery\.)?$/i.test(String(a.text || '').trim())) { rd.zone = 'exile'; rd.gyKeep = true; }
     // P15d: "{4}: Put this card from your hand onto the battlefield" (Talon Gates of Madara): activated from the hand
     else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'hand' && e.target && e.target.object && e.target.object.or_self) && /^\{[^}]*\}: put this card from your hand onto the battlefield\.?$/i.test(String(a.text || ''))) { rd.zone = 'hand'; rd.handStay = true; }   // not discarded: the effect moves it
     if (rd.zone === 'hand' && rd.elsewhere === 'hand') rd.elsewhere = null;

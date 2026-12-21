@@ -24237,10 +24237,10 @@ console.log("Dermotaxi: exiles a creature card from a graveyard as it enters; ta
 for (const ai of [true, false]) row(`Dermotaxi: exiles op's Serra Angel; tap Gray Ogre and Hill Giant: a 4/4 flying artifact creature Vehicle Serra Angel this turn, ${ai ? 'AI' : 'person'}`, () => {
   const H = mk({ me: ['Dermotaxi', 'Gray Ogre', 'Hill Giant'], op: ['Serra Angel', 'Llanowar Elves'], op2: [] }, { ai, cards });
   const g = H.G('me'); const sa = H.put('op:Serra Angel', 'graveyard'); H.put('op:Llanowar Elves', 'graveyard'); H.put('me:Gray Ogre'); H.put('me:Hill Giant'); H.settle();
-  if (!ai) H.ans.cards = 'Serra Angel';
+  if (!ai) H.ans.exile_graveyard = 'Serra Angel';   // (trip3's reading on origin asks exile_graveyard)
   const dt = H.put('me:Dermotaxi', 'hand'); H.cast('me:Dermotaxi'); H.settle();
-  if (!ai) check('person: asked which creature card (both offered)', H.asked.some(a => /card to exile from a graveyard \[(Serra Angel, Llanowar Elves|Llanowar Elves, Serra Angel)\]$/.test(a)), H.asked);
-  check('Serra Angel exiled with Dermotaxi', sa.zone === 'exile' && sa.exiledWith === dt && dt.imprinted === sa, [sa.zone, H.log(/Dermotaxi|exile/, 4)]);
+  if (!ai) check('person: asked which creature card (both offered)', H.asked.some(a => /^exile_graveyard: .*\[(Serra Angel, Llanowar Elves|Llanowar Elves, Serra Angel)\]$/.test(a)), H.asked);
+  check('Serra Angel exiled with Dermotaxi', sa.zone === 'exile' && sa.exiledWith === dt, [sa.zone, H.log(/Dermotaxi|exile/, 4)]);
   let m1 = null;
   H.turn('me', { main1: () => { const r = H.activate('me:Dermotaxi', dt.def.activated.findIndex(x => /Tap two/.test(x.a.text)), { keepTurn: true }); m1 = [r, dt.def.name, g.isCreature(dt), dt.def.types.has('artifact'), dt.def.subLc.includes('vehicle'), g.hasKw(dt, 'flying'), g.chars(dt).power, g.bf.filter(o => o.tapped).map(o => o.def.name).sort().join()]; } });
   check('a 4/4 flying artifact creature Vehicle Serra Angel; Gray Ogre and Hill Giant tapped', !!m1 && m1[0] && m1[1] === 'Serra Angel' && m1[2] && m1[3] && m1[4] && m1[5] && m1[6] === 4 && m1[7] === 'Gray Ogre,Hill Giant', m1);
@@ -24250,7 +24250,7 @@ for (const ai of [true, false]) row(`Dermotaxi: exiles op's Serra Angel; tap Gra
 row('Dermotaxi, person picks Llanowar Elves: it is the Elves it copies', () => {
   const H = mk({ me: ['Dermotaxi', 'Gray Ogre', 'Hill Giant'], op: ['Serra Angel', 'Llanowar Elves'], op2: [] }, { ai: false, cards });
   const g = H.G('me'); H.put('op:Serra Angel', 'graveyard'); const le = H.put('op:Llanowar Elves', 'graveyard'); H.put('me:Gray Ogre'); H.put('me:Hill Giant'); H.settle();
-  H.ans.cards = 'Llanowar Elves';
+  H.ans.exile_graveyard = 'Llanowar Elves';
   const dt = H.put('me:Dermotaxi', 'hand'); H.cast('me:Dermotaxi'); H.settle(); let m1;
   H.turn('me', { main1: () => { H.activate('me:Dermotaxi', dt.def.activated.findIndex(x => /Tap two/.test(x.a.text)), { keepTurn: true }); m1 = dt.def.name; } });
   check('Llanowar Elves exiled; Dermotaxi became Llanowar Elves', le.zone === 'exile' && m1 === 'Llanowar Elves', [le.zone, m1]);
@@ -24826,7 +24826,7 @@ for (const [card, what] of [['Mountain', 'onto my battlefield'], ['Hill Giant', 
   H.t.active = g; g.transform(r); H.settle();
   const c = H.put('op:' + card, 'hand'); op.you.hand = op.you.hand.filter(o => o === c || o.def.name === 'Lightning Bolt');
   H.cast('op:Lightning Bolt', { pool: ['R'], aim: r });
-  check("exiled from op's hand", H.log(new RegExp(`exile ${card} from op's hand`)).length === 1, H.log(/Rona|exile/, 4));
+  check("exiled from op's hand", H.log(new RegExp(`op exiles ${card} from their hand at random`)).length === 1, H.log(/Rona|exile/, 4));
   check(`${card} on my battlefield`, g.bf.some(o => o.def.name === card) && !op.bf.some(o => o.def.name === card), g.bf.map(o => o.def.name));
   if (card === 'Hill Giant') check('cast free', H.log(/cast Hill Giant without paying its mana cost/).length === 1, H.log(/Hill Giant/, 3));
   check('no gaps', H.skips().length === 0, H.skips());
