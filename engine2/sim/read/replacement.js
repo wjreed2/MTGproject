@@ -65,7 +65,7 @@ function classify(rec) {
   if (ev === 'lose_unspent_mana' || /would lose unspent mana/.test(text)) { const p = RM.persists(text, 'mana_persists'); return p && p.into ? { kind: 'mana_persists', colors: null, into: p.into } : null; }
   // T169: "the first time you would create one or more tokens each turn, you may instead create … copies of equipped creature /
   // enchanted permanent" (read/copy_permanent.js form 'first_tokens'): Game#rules tokenCopyFirst, effects.js makeTokens
-  if (effs.length === 1 && e.op === 'copy_permanent') { let r = null; try { r = require('./copy_permanent').read(e, a, null); } catch (_) { r = null; } if (r && r.form === 'first_tokens' && !r.unread) return { kind: 'token_copy_first', hostCreature: r.hostCreature }; }
+  if (effs.length === 1 && (e.op === 'copy_permanent' || e.op === 'clone')) { let r = null; try { r = require('./copy_permanent').read(e, a, null); } catch (_) { r = null; } if (r && r.form === 'first_tokens' && !r.unread) return Object.assign({ kind: 'token_copy_first', hostCreature: r.hostCreature }, r.choose ? { choose: true, myTurn: !!r.myTurn } : {}); }   // (T326 Esix: the data's clone op)
   // e2 (Jinnie Fay, Jetmir's Second): "If you would create one or more tokens, you may instead create that many <A> or that many <B>"
   // (two modes, read/modal.js): each creation of yours may become that many of either (Game#rules tokenChoose, effects.js makeTokens)
   if (effs.length === 1 && effs[0].op === 'modal' && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length === 2 && /^if you would create one or more tokens, you may instead create that many .+ or that many .+\.?$/.test(lc(a.text).trim())) {

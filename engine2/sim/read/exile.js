@@ -567,6 +567,10 @@ function classify(e, rd, w, at, def, a) {
       const L = ((a && a.effects) || []).filter(y => y && y !== e), dr = L.find(y => y.op === 'draw'), dc = L.find(y => y.op === 'discard'), rt = L.find(y => y.op === 'return_from_gy' || (y.op === 'play_from_zone' && y.zone_from === 'exile' && y.zone_to === 'hand'));   // (e2 Memory Jar: the return filed as a play_from_zone)
       if (dr && dc && rt && L.length === 3) { for (const y of L) Object.defineProperty(y, 'rdBy', { value: 'exile', configurable: true, writable: true, enumerable: false });
         return set('jar', { dropText: true, faceDown: true, n: 7 }); } }
+    // T326 (Rona, Tolarian Obliterator: "Whenever a source deals damage to Rona, that source's controller exiles a card from their hand
+    // at random."): on a damage trigger, the player who controls the source that dealt it (effects.js exilePlayers 'source_ctl': the
+    // event's damage records)
+    if (/^that source'?s controller exiles a card from their hand at random$/.test(w) && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'dealt_damage') return set('hand', { dropText: true, whose: 'source_ctl', chooser: 'owner', n: 1, random: true });
     if (whose === 'you' && /^(?!you\b)[a-z' ]+? exiles?\b[^.]*\btheir hand\b/.test(w)) { rd.form = 'unread'; rd.unread = 'who exiles from their hand: ' + w; return rd; }
     // e2 (Crabomination): "target opponent exiles …, and a card at random from their hand": one card of that hand at random (effects.js exile 'hand' rd.random)
     if (whose !== 'you' && /^(?:(?:target opponent|that player|each opponent) exiles? )?(?:and )?a card at random from their hand$/.test(w)) return set('hand', { dropText: true, whose, chooser: 'owner', n: 1, random: true });

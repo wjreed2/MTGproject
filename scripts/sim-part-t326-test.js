@@ -24816,5 +24816,72 @@ row("turn 1: pays {U}, transforms, two mana (the transform); next turn: two mana
   check("Rekindled's enters-or-transforms trigger heard the transform", evs.some(x => /Rekindled.*\|transforms$/.test(x)), evs);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Rona, Herald of Invasion // Rona, Tolarian Obliterator: "Whenever a source deals damage to Rona, that source's controller exiles a card from
+// their hand at random. If it's a land card, you may put it onto the battlefield under your control. Otherwise, you may cast it without paying
+// its mana cost." (read/exile.js whose 'source_ctl': the damage records' controller; read/play_from_zone.js 'put_last'))
+console.log("Rona, Tolarian Obliterator: the damage source's controller exiles a card at random from hand; a land onto my battlefield, else I cast it free");
+for (const [card, what] of [['Mountain', 'onto my battlefield'], ['Hill Giant', 'cast by me without paying its mana cost']]) row(`op Bolts Rona with only ${card} left in hand: ${card} exiled, ${what}`, () => {
+  const H = mk({ me: ['Rona, Herald of Invasion // Rona, Tolarian Obliterator'], op: ['Lightning Bolt', card], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const r = H.put('me:Rona, Herald of Invasion // Rona, Tolarian Obliterator'); H.settle();
+  H.t.active = g; g.transform(r); H.settle();
+  const c = H.put('op:' + card, 'hand'); op.you.hand = op.you.hand.filter(o => o === c || o.def.name === 'Lightning Bolt');
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: r });
+  check("exiled from op's hand", H.log(new RegExp(`exile ${card} from op's hand`)).length === 1, H.log(/Rona|exile/, 4));
+  check(`${card} on my battlefield`, g.bf.some(o => o.def.name === card) && !op.bf.some(o => o.def.name === card), g.bf.map(o => o.def.name));
+  if (card === 'Hill Giant') check('cast free', H.log(/cast Hill Giant without paying its mana cost/).length === 1, H.log(/Hill Giant/, 3));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Esix, Fractal Bloom: "The first time you would create one or more tokens during each of your turns, you may instead choose a creature other
+// than Esix and create that many tokens that are copies of that creature." (read/copy_permanent.js first_tokens choose + myTurn; the T169
+// replacement, Game#rules tokenCopyFirst, effects.js makeTokens: the AI the creature worth most))
+console.log("Esix, Fractal Bloom: my turn's first tokens become copies of the best creature; the second creation and other turns are untouched");
+row("my turn: Raise the Alarm makes two Serra Angels (op's Angel the best creature); a second Raise the Alarm two Soldiers", () => {
+  const H = mk({ me: ['Esix, Fractal Bloom', 'Hill Giant', 'Raise the Alarm', 'Raise the Alarm'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Esix, Fractal Bloom'); H.put('me:Hill Giant'); H.put('op:Serra Angel'); H.settle();
+  H.t.active = g;
+  H.cast('me:Raise the Alarm', { pool: ['W', 'C'] });
+  check('two Serra Angel tokens', g.bf.filter(o => o.isToken && o.def.name === 'Serra Angel').length === 2, g.bf.filter(o => o.isToken).map(o => o.def.name));
+  H.cast('me:Raise the Alarm', { pool: ['W', 'C'] });
+  check('then two Soldiers', g.bf.filter(o => o.isToken && o.def.name === 'Soldier').length === 2, g.bf.filter(o => o.isToken).map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("in op's turn: Raise the Alarm makes two Soldiers", () => {
+  const H = mk({ me: ['Esix, Fractal Bloom', 'Hill Giant', 'Raise the Alarm'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Esix, Fractal Bloom'); H.put('me:Hill Giant'); H.put('op:Serra Angel'); H.settle();
+  H.t.active = op;
+  H.cast('me:Raise the Alarm', { pool: ['W', 'C'], keepTurn: true });
+  check('two Soldiers', g.bf.filter(o => o.isToken && o.def.name === 'Soldier').length === 2, g.bf.filter(o => o.isToken).map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Neyith of the Dire Hunt: "Whenever one or more creatures you control fight or become blocked, draw a card." (read/trigger_state_trigger.js
+// 'fights': effects.js fight emits 'fights' once a fight to each fighter's controller; block-events.js reads the blocked half) / "At the
+// beginning of combat on your turn, you may pay {2}{R/G}. If you do, double target creature's power until end of turn. That creature must
+// be blocked this combat if able." (read/restriction.js lure_one, "this combat"))
+console.log("Neyith of the Dire Hunt: a card for a fight, a card for a batch of blocked attackers; pays to double a creature's power, a lure");
+row("Prey Upon: Neyith fights op's Elves: one card", () => {
+  const H = mk({ me: ['Neyith of the Dire Hunt', 'Prey Upon'], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ny = H.put('me:Neyith of the Dire Hunt'); const le = H.put('op:Llanowar Elves'); H.settle();
+  const h0 = g.you.hand.length;
+  H.cast('me:Prey Upon', { pool: ['G'], aim: [ny, le] });
+  check('fought; the Elves died; one card', le.zone === 'graveyard' && g.you.hand.length - h0 === 1, [le.zone, g.you.hand.length - h0, H.log(/fights|Neyith/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Hill Giant and Bears attack, both blocked: one card (one or more, one batch)", () => {
+  const H = mk({ me: ['Neyith of the Dire Hunt', 'Hill Giant', 'Grizzly Bears'], op: ['Llanowar Elves', 'Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Neyith of the Dire Hunt'); H.put('me:Hill Giant'); H.put('me:Grizzly Bears'); H.put('op:Llanowar Elves'); H.put('op:Serra Angel'); H.settle();
+  H.turn('me', { attack: [['me:Hill Giant', 'op'], ['me:Grizzly Bears', 'op']] }, { op: { blocks: { 'op:Llanowar Elves': 'me:Hill Giant', 'op:Serra Angel': 'me:Grizzly Bears' } } });
+  check('the blocked trigger once', H.log(/Neyith of the Dire Hunt triggers \(becomes_blocked\)/).length === 1, H.log(/Neyith/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("three Mountains: pays {2}{R/G} at the beginning of combat: the target's power doubled for the turn, it must be blocked", () => {
+  const H = mk({ me: ['Neyith of the Dire Hunt', 'Hill Giant', 'Mountain', 'Mountain', 'Mountain'], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ny = H.put('me:Neyith of the Dire Hunt'); const hg = H.put('me:Hill Giant'); for (let i = 0; i < 3; i++) H.put('me:Mountain'); H.put('op:Llanowar Elves'); H.settle();
+  let seen = null;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']], main2: () => { seen = [ny, hg].map(o => [o.def.name, g.chars(o).power, o.def.basePower, [...g.chars(o).keywords].includes('lure_one')]); } });
+  const t = seen.find(x => x[3]);
+  check('paid', H.log(/pays \{2\}\{R\/G\}/).length === 1, H.log(/Neyith|pays/, 4));
+  check('a creature of mine doubled with the lure', !!t && t[1] === 2 * t[2], seen);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

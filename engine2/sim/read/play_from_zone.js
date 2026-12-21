@@ -377,6 +377,11 @@ function classify(e, rd, w, at, def, a) {
   // (Spell Queller): no duration, so now, during resolution (608.2g), by its OWNER, from the cards exiled with the source
   if (from === 'exile' && (who === 'owner' || !who) && /^the exiled card'?s owner may cast (?:that card|it)( without paying its mana cost)?$/.test(w)) {
     rd.form = 'cast_now'; rd.pool = 'owner_exiled_with'; rd.max = 1; rd.free = FREE.test(w); return; }
+  // T326 (Rona, Tolarian Obliterator): "… that source's controller exiles a card from their hand at random. If it's a land card, you may put
+  // it onto the battlefield under your control.": that exiled card (ctx.last), this player its controller (effects.js 'put_last'); the
+  // branch's condition reads the kind
+  if (from === 'exile' && to === 'battlefield' && /^you may put it onto the battlefield under your control$/.test(w) && /\bexiles? a card from their hand at random\. if it'?s a land card, you may put it onto the battlefield under your control\b/.test(at)) {
+    rd.form = 'put_last'; rd.may = true; rd.land = true; return; }
   // e2 (lock hole, Omen Machine: "At the beginning of each player's draw step, that player exiles the top card of their library. If
   // it's a land card, the player puts it onto the battlefield. Otherwise, the player casts it without paying its mana cost if able":
   // the Machine's controller cast the opponent's card): on a trigger of each player's own step, "the player" is the player whose

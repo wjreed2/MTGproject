@@ -176,6 +176,11 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    Moonlit Meditation; 614.1a): form 'first_tokens' (Game#rules tokenCopyFirst, effects.js makeTokens) ──
   { const ft = a && a.kind === 'replacement' && /^(as long as this equipment is attached to a creature, )?the first time you would create one or more tokens each turn, you may instead create that many tokens that are copies of (equipped creature|enchanted permanent)\.?$/.exec(aw);
     if (ft) { rd.form = 'first_tokens'; rd.may = true; rd.hostCreature = !!ft[1] || ft[2] === 'equipped creature'; return rd; } }
+  // T326 (Esix, Fractal Bloom): "The first time you would create one or more tokens during each of your turns, you may instead choose a
+  // creature other than Esix and create that many tokens that are copies of that creature.": the same replacement, only in its
+  // controller's turns, the creature chosen as it applies (any creature but the source; rd.choose, rd.myTurn)
+  if (a && a.kind === 'replacement' && /^the first time you would create one or more tokens during each of your turns, you may instead choose a creature other than [^,.]+? and create that many tokens that are copies of that creature\.?$/.test(aw)) {
+    rd.form = 'first_tokens'; rd.may = true; rd.choose = true; rd.myTurn = true; return rd; }
   // ── T326 (Infinite Reflection): "When this Aura enters attached to a creature, each other nontoken creature you control becomes a copy
   //    of that creature." (effects.js others_into_host: the creature it is attached to, 707.2 for good) and "Nontoken creatures you control
   //    enter as a copy of enchanted creature." (614.1c on every other nontoken creature of yours entering: Game#_entered, othersEnterHost) ──
