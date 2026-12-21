@@ -369,6 +369,10 @@ function sourceOf(subj, def, hd, prev) {
   // e2 (Requiem Monolith): "That creature's controller may have this artifact deal 1 damage to it": this permanent, to the target
   // creature, only if that creature's controller says so (effects.js dealDamage rd.mayCtl)
   if (/^that creature's controller may have (?:~|this (?:artifact|creature|enchantment|permanent))$/.test(s)) return { from: 'self', mayCtl: true };
+  // c5c34c (Pandemonium): "Whenever a creature enters, that creature's controller may have it deal damage equal to its power to any
+  // target of their choice": the entering creature deals it; its controller says yes or no and chooses the target (effects.js
+  // dmgAims chooser, dealDamage mayEvtCtl)
+  if (/^that creature's controller may have it$/.test(s)) return { from: 'evt', mayEvtCtl: true, chooser: 'evt_ctl' };
   // T224: "Target opponent may have Risk Factor deal 4 damage to them. If that player doesn't, ..." : only that player may, chosen
   // as a target on the stack (effects.js chosenPlayer)
   if (/^target (?:opponent|player) may have (?:~|it|this [a-z]+|[a-z ,'-]+?)$/.test(s) && (s.replace(/^target (?:opponent|player) may have /, '') === name || s.endsWith(' ' + short) || /^(?:~|it|this [a-z]+)$/.test(s.replace(/^target (?:opponent|player) may have /, '')) || name.startsWith(s.replace(/^target (?:opponent|player) may have /, '')))) return { from: 'self', volunteer: 'target' };
@@ -538,6 +542,9 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   // T326 (Molten Influence): "Counter target … spell unless its controller has <this spell> deal 4 damage to them": the counter's choice
   // (read/counter_spell.js unless act 'damage'; Table#unlessAct deals it)
   if (/^(?:[a-z',-]+ ){0,4}deals? (\d+) damage to them\.?$/.test(own.trim()) && /^counter target [a-z ]*spell unless its controller has [a-z',-]+(?: [a-z',-]+){0,4} deal \d+ damage to them\.?$/.test(at.trim())) { rd.form = 'by'; rd.by = 'counter_spell'; return rd; }
+  // c5c34c (Delirium): "Tap target creature that player controls. That creature deals damage equal to its power to the player.": the
+  // creature the tap took (ctx.last) deals it, to its controller (the active player: effects.js dealDamage src_ctl)
+  if (/^tap target creature that player controls\. that creature deals damage equal to its power to the player\. /.test(at) && e.n && /^(?:damage )?equal to its power$/.test(lc(e.n.formula))) { Object.assign(rd, { from: 'last', amount: 'power', to: 'player', player: 'src_ctl' }); return rd; }
   if (VOTES_OPP_DMG.test(at)) { rd.form = 'by'; rd.by = 'repeat_for_each'; return rd; }   // e2 (Mob Verdict: repeat_for_each 'votes_opp_damage' deals it)
   if (a && require('./choose').oneOfTwo(a, def)) { rd.form = 'by'; rd.by = 'choose'; return rd; }   // T326 (Trial of Agony: choose 'one_of_two' deals it)   // T326 (Mana Clash: read/flip_coin.js clash deals it)
   // e2 (Impulsive Maneuvers): "[If you win the flip,] the next time that creature would deal combat damage this turn, it deals
@@ -597,6 +604,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     if (!mo.unread && e.condition && /^if [^.]*\bwould deal damage\b/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
     return rd;
   }
+  // c5 (Megatron, Destructive Force): "If excess damage would be dealt to that creature this way, instead that damage is dealt to that
+  // creature's controller [and you convert ~]": the damage before it deals the excess to the controller (rd.excess); this one is that
+  if (/^instead that damage is dealt to that creature'?s controller$/.test(own.trim()) && /\bif excess damage would be dealt to that creature this way, instead that damage is dealt to that creature'?s controller\b/.test(at)) { rd.form = 'excess'; return rd; }
   // "…excess damage is dealt to that creature's controller instead" (Ram Through's second sentence)
   if (/^excess damage$/.test(lc(e.n && e.n.formula)) || /\bexcess damage is dealt to\b/.test(W)) { rd.form = 'excess'; return rd; }
 
@@ -629,6 +639,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     // ability counted; else what the part before it did (Valakut Exploration: "put them into their owner's graveyard, then …")
     // (T322: right after a remove_counter step, "that much" is the number of counters it removed: Ashling the Pilgrim)
     rd.amount = 'that_much'; rd.muchFrom = e._first ? 'evt' : e._afterRm ? 'removed' : 'last';
+    // c5c34c (Arcee, Sharpshooter): an activated ability whose cost removes "one or more" / X counters: the counters that cost removed (Game#activate ctx.removedCounters)
+    if (rd.muchFrom === 'evt' && a && a.kind === 'activated' && /^[^:"]*\bremove (?:one or more|any number of|x) [^:"]*\bcounters? from [^:"]+:/.test(lc(a.text))) rd.muchFrom = 'removed';
     // T326: a delayed trigger's own "that much" ("until end of turn, whenever he deals combat damage to an opponent, he deals that
     // much damage to …": Human Torch): the event's damage, not what its maker carried
     if (rd.muchFrom === 'last' && /\buntil (?:end of turn|your next turn), whenever (?:he|she|it|this creature) deals (?:combat )?damage to [^,]+, (?:he|she|it|this creature) deals that much damage\b/.test(lc(a && a.text))) rd.muchFrom = 'evt';
@@ -804,6 +816,10 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
       // controls"): the data's two targets count the source's; this one is one, among the source's controller's (effects.js dmgAims srcCtl)
       if (rd.from === 'aim' && rd.fromAim && aim.another && ((t && t.n_targets === 2 && aim.n === 2) || aim.n === 1) && /^(?:[a-z' ]+ )?to another target creature that player controls$/.test(toW.trim())) {
         aim.n = 1; aim.min = 1; if (rd.fromAim.theirs) aim.srcCtl = true; }   // (e2: Breaking of the Fellowship's data counts this one alone: n 1)
+      // c5c34c: "any target of an opponent's choice" (Karplusan Minotaur: an opponent you choose picks it, effects.js dmgAims chooser
+      // 'opp'), "… of their choice" (Pandemonium: the chooser its source read, chooser 'evt_ctl'): who chooses, not a quality of the target
+      { const cw = /(?:^| )of (an opponent'?s|their) choice$/.exec((aim.filter && aim.filter.text) || toW.trim());
+        if (cw && (cw[1] !== 'their' || rd.chooser)) { if (cw[1] !== 'their') rd.chooser = 'opp'; if (aim.filter && aim.filter.text) { const r = aim.filter.text.replace(/(?:^| )of (?:an opponent'?s|their) choice$/, '').trim(); if (!r || r === 'any target') { delete aim.filter.text; if (!Object.keys(aim.filter).length) delete aim.filter; } else aim.filter.text = r; } } }
       rd.aim = aim;
     } else if (who === 'any' && !Object.keys(o).length && t.n_targets === 1 && !W.trim()) {
       rd.to = 'aim'; rd.aim = { player: 'all', creature: true, planeswalker: true, battle: true, n: 1, min: 1 };
@@ -825,6 +841,7 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   }
 
   // "…If the creature you control has trample, excess damage is dealt to that creature's controller instead"
+  if (rd.to === 'aim' && rd.aim && rd.aim.creature && !rd.aim.player && /\bdeals damage equal to [^.]* to target creature\. if excess damage would be dealt to that creature this way, instead that damage is dealt to that creature'?s controller\b/.test(at)) rd.excess = 'controller';   // c5 (Megatron)
   if (/\bexcess damage is dealt to (?:that creature'?s|its) controller instead\b/.test(bw)) { rd.excess = 'controller'; if (/\bif the creature you control has trample\b/.test(bw)) rd.excessIf = 'trample'; }
   if (rd.from === 'aim_own' && rd.fromAim && o.controller === 'you' && rd.to === 'aim' && !rd.aim) delete rd.fromAim.filter;
   // T326 (a silent misreading found, Shellshock): "For each opponent, choose up to one target creature that player controls. ~ deals

@@ -32,11 +32,13 @@ const NUM = { a: 1, an: 1, zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, 
 const COLOUR_W = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 /** T24: 'If X is N or more, … the damage can't be prevented' (Banefire): read/damage.js noPreventX. */
 const XUNPREV = /\bif x is (\d+) or more, [^.]*\bthe damage can'?t be prevented\b/;
+let _UCT = null; const UNC_CT = () => _UCT || (_UCT = new Set(require('../data/creature-types.json').map(s => String(s).toLowerCase())));
 function uncSpec(q) {
   const out = { types: [], colours: [] };
   for (const w of lc(q).split(/[\s,]+/).filter(x => x && x !== 'and' && x !== 'or')) {
     if (COLOUR_W[w]) out.colours.push(COLOUR_W[w]);
     else if (/^(non)?(creature|artifact|enchantment|instant|sorcery|planeswalker)$/.test(w)) out.types.push(w);
+    else if (UNC_CT().has(w)) (out.subs = out.subs || []).push(w);   // c5c34c (Goldbug, Scrappy Scout): "Human spells you control can't be countered"
     else return { unread: w };
   }
   return out;
@@ -150,6 +152,7 @@ const LOCKS = [
   // T326 (Anointed Peacekeeper): "Spells your opponents cast with the chosen name cost {2} more to cast." / "Activated abilities of
   // sources with the chosen name cost {2} more to activate unless they're mana abilities.": the name its permanent chose (Table#spellTax,
   // Table#actTax: the source's name)
+  [/(?:^|\n)spells of the chosen type cost \{(\d+)\} more to cast\.?(?:$|\n)/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], all: true, chosenCardType: true })],   // c5c34c (Arachne, Psionic Weaver: o.chosenCardType, a card type chosen as it enters; Table#spellTax)
   [/(?:^|\n)spells your opponents cast with the chosen name cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], chosenName: true })],
   // e2 (Curse of Silence): "Spells with the chosen name enchanted player casts cost {2} more to cast.": the enchanted player only (Table#locksOn enchanted)
   [/(?:^|\n)spells with the chosen name enchanted player casts cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], chosenName: true, enchanted: true })],
@@ -357,7 +360,7 @@ function castSpec(words, o) {
   const colors = [], types = [];
   for (const w of lc(words).trim().split(/\s+/).filter(Boolean)) {
     if (COLOUR_W[w]) colors.push(COLOUR_W[w]);
-    else if (/^(?:non)?(?:creature|artifact|enchantment|instant|sorcery|planeswalker|land|battle|legendary)$/.test(w)) types.push(w);
+    else if (/^(?:non)?(?:creature|artifact|enchantment|instant|sorcery|planeswalker|land|battle|legendary|permanent)$/.test(w)) types.push(w);
     else return null;
   }
   const who = lc(o.who), l = { kind: 'no_cast_spec', colors, types };
@@ -662,7 +665,7 @@ const NO_REGEN = /^(?:it|they|that creature|those creatures|the destroyed creatu
 const NO_REGEN_TURN = /^(?:it|that creature|this creature|target creature|those creatures|a creature dealt damage this way|the creature dealt damage)? ?can'?t be regenerated this turn\b/i;
 const noRegenIn = t => /\b(?:it|they|that creature|those creatures) can'?t be regenerated\b/i.test(String(t || ''));
 const untapsNot = t => /doesn'?t untap|don'?t untap/i.test(String(t || ''));
-const LOSE_KW = '(hexproof|indestructible|flying|trample|shroud|vigilance|reach|lifelink|deathtouch|menace|first strike|double strike|haste|defender|ward|shadow|flanking|infect|protection|all landwalk abilities|(?:swamp|island|forest|mountain|plains|desert)walk)';   // T49: landwalks (Hammerheim's 'all landwalk abilities': every walk, read/keyword.js WALKS)   // T18: protection (every 'protection from'; table.js protTexts honours ch.noProt)
+const LOSE_KW = '(banding and all "bands with other" abilities|hexproof|indestructible|flying|trample|shroud|vigilance|reach|lifelink|deathtouch|menace|first strike|double strike|haste|defender|ward|shadow|flanking|infect|protection|all landwalk abilities|(?:swamp|island|forest|mountain|plains|desert)walk)';   // T49: landwalks (Hammerheim's 'all landwalk abilities': every walk, read/keyword.js WALKS)   // T18: protection (every 'protection from'; table.js protTexts honours ch.noProt)
 // P54d: 'loses' too (one creature: "That creature loses flying until end of turn", "This creature gets -2/+2 and loses flying")
 // T18: "... and can't have hexproof or shroud" (Arcane Lighthouse) after the loss: the same keywords, already kept off after every gain
 // until the loss ends (Game#chars mods loseKw), so it is the loss itself (loseKws checks the second list is within the first).
@@ -673,6 +676,7 @@ const LOSE_ST = new RegExp('^(?:[a-z ,/+0-9-]+ )?loses? ' + LOSE_KW + '((?:,? (?
 function loseKws(t, re) {
   const m = re.exec(String(t || '').trim()); if (!m) return null;
   const lost = (m[1] + ' ' + (m[2] || '')).toLowerCase().match(new RegExp(LOSE_KW, 'g'));
+  { const bx = lost.indexOf('banding and all "bands with other" abilities'); if (bx >= 0) lost.splice(bx, 1, 'banding', 'bands with other'); }   // trip3 (Tolaria)
   const ix = lost.indexOf('all landwalk abilities');
   if (ix >= 0) lost.splice(ix, 1, 'swampwalk', 'islandwalk', 'forestwalk', 'mountainwalk', 'plainswalk', 'desertwalk', 'nonbasic landwalk', 'snow landwalk', 'legendary landwalk', 'landwalk');
   if (re === LOSE_RE && m[3]) { const kept = (m[3] + ' ' + (m[4] || '')).toLowerCase().match(new RegExp(LOSE_KW, 'g')); if (!kept.every(k => lost.includes(k))) return null; }
@@ -1085,6 +1089,9 @@ function read(e, a, def, where) {
   // T326: "If that card is an enchantment card, it enters tapped and attacking" after a put from the hand (Summoner's Grimoire):
   // the put's own (read/play_from_zone.js rd.attackIf)
   if (/^it enters tapped and attacking\.?$/.test(lc(e.text).trim()) && /\bfrom your hand onto the battlefield\. if that card is an? [a-z]+ card, it enters tapped and attacking\b/.test(lc(at)) && sibOf(a, x => x.op === 'play_from_zone')) { rd.form = 'by'; rd.by = 'play_from_zone'; }
+  // c5c34c (Alchemist's Gambit): "Take an extra turn after this one. During that turn, damage can't be prevented.": the extra turn the
+  // spell made (effects.js unprev_extra: prevent.js unprev, Table#unprevExtra)
+  if (!rd.form && /^during that turn, damage can'?t be prevented\.?$/.test(lc(e.text).trim()) && /\btake an extra turn after this one\. during that turn, damage can'?t be prevented\b/.test(lc(at)) && (sibOf(a, x => x.op === 'extra_turn') || (def && (def.statics || []).some(r => r && sibOf(r.a, x => x.op === 'extra_turn'))) || (a && !a.effects && !def))) rd.form = 'unprev_extra';   // (the cleaved spell's: read again as it resolves)
   { const u = (!where || where === 'spell' || where === 'triggered' || where === 'activated') && require('./prevent_damage').readUnprev(e.text || at, def);
     if (u && u.dur === 'turn' && !u.by && !u.combat) rd.form = 'unprev'; else if (u && u.dur === 'this' && /\bdeals?\b/.test(lc(at))) { rd.form = 'by'; rd.by = 'damage'; } }   // the same ability deals it (Volcano Hellion; not Banefire's "if X is 5 or more")
   // P54j: a deck-building rule filed on an ability ("Daretti, Scrap Savant can be your commander", "A deck can have any number of
@@ -1100,6 +1107,11 @@ function read(e, a, def, where) {
   if (!rd.form && rd.k === 'cant_activate' && !String(e.text || '').trim() && a && a.kind === 'activated' && def && /\bactivate only if\b/i.test(at)) {
     const ra = require('./activated').read(a, def);
     if (ra && !ra.unread && ra.t && ra.t.conds.length && a.effects.filter(x => x && x.op === 'restriction').length === 1) { rd.form = 'by'; rd.by = 'activated'; rd.kws = null; rd.st = null; } }
+  // trip3 (Tolaria: "… Activate only during any upkeep step." filed as an effect of the ability): read/activated.js timing reads it
+  // onto the ability (rd.t.step 'upkeep', stepOf; Game#activatable honours it)
+  if (!rd.form && rd.k === 'other' && a && a.kind === 'activated' && def && /^activate only during (?:any|your|each|an opponent'?s) upkeep(?: step)?\.?$/i.test(String(e.text || '').trim())) {
+    const ra = require('./activated').read(a, def);
+    if (ra && !ra.unread && ra.t && ra.t.step === 'upkeep') { rd.form = 'by'; rd.by = 'activated'; rd.kws = null; rd.st = null; } }
   // P54k: "<you / your opponents / players> can't win the game [this turn]" filed beside the ability's cant_lose effect (Platinum
   // Angel, Angel's Grace, Abyssal Persecutor, Everybody Lives!): read/cant_lose.js reads the whole sentence (rd.noWin, Table#cantWin);
   // read here only when that effect is read and stops the same win. A granted one (Cloudsteel Kirin) stays unread there and here.
@@ -1185,6 +1197,9 @@ function read(e, a, def, where) {
     if (w === "you can't attack that player this turn") { delete rd.unread; rd.form = 'no_attack_that'; }
     else if (w === "you can't sacrifice those creatures this turn") { delete rd.unread; rd.form = 'no_sac_those'; }
   }
+  // c5 (Slicer, Hired Muscle): "you may have that player gain control of ~ until end of turn. If you do, untap ~, goad it, and it can't be
+  // sacrificed this turn.": the source itself, this turn (effects.js restriction 'no_sac_self', Game#sacProtected sacSafe)
+  if (!rd.form && !lc(e.text).trim() && /\byou may have that player gain control of ([a-z0-9,' -]+?) until end of turn\. if you do, untap \1, goad it, and it can'?t be sacrificed this turn\./.test(lc(at))) { delete rd.unread; rd.form = 'no_sac_self'; rd.kws = null; rd.st = null; }
   const isStatic = where === 'static' || (where !== 'triggered' && where !== 'activated' && where !== 'spell' && where !== 'replacement' && where !== 'mana' && (e.duration === 'while_condition'));
   if (where === 'static' && !rd.unread) {
     if (!rd.st && !rd.form && !readByPrinted(e, a, def)) rd.unread = (e.text || at).slice(0, 140) || '(no words)';

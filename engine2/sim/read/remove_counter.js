@@ -166,6 +166,7 @@ function read(e, a, def) {
   if (e.rd && e.rd.key === key) return e.rd;
   let rd = null;
   if (e.rdMove) rd = { form: 'move' };
+  else if (/^time travel(?:, then time travel)+\.?$/.test(lc(e.text || '').trim())) rd = { form: 'time_travel', n: lc(e.text).split('time travel').length - 1 };   // c5c34c (The Parting of the Ways II: effects.js remove_counter)
   else if (e.rdBy) rd = { form: 'by', by: e.rdBy };
   // T326 batch E (Xenosquirrels): "After you roll a die, you may remove a +1/+1 counter from this creature. If you do, increase or
   // decrease the result by 1.": the cost of the die adjust its roll_die sub reads (read/roll_die.js 'adjust', def.diceAdjust; effects.js adjustDie)

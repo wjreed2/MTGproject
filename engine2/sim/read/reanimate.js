@@ -91,12 +91,17 @@ function listOf(effs, out) {
 function read(e, a, def, cl) {
   if (!e || !OPS.has(e.op)) return null;
   const key = keyOf(e, a);
+  // c5c34c (Audacious Swap): "If it's a land card, they put it onto the battlefield": the card the owner's exile took, onto that owner's battlefield (effects.js runList)
+  if (/^they put it onto the battlefield\.?$/.test(lc(e.text).trim()) && require('./play_from_zone').SWAP_TOP.test(lc((a && a.text) || (def && def.text) || ''))) { e.rd = { key, form: 'by', by: 'owner_swap' }; return e.rd; }
   if (e.rd && e.rd.key === key) return e.rd;
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
   }
   const own = lc(e.text).replace(/\.$/, '');
+  // c5c34c (Builder's Talent): the data's copy of the level 3 trigger's return inside the "{4}{W}: Level 3" grant: the card's own
+  // level_up trigger is the return (cards.js rec.minLevel; read/grant_ability.js 'class_level')
+  if (!own && a && a.kind === 'activated' && /^(?:\{[^}]+\})+: level \d+\.?$/i.test(String(a.text || '').trim())) return (e.rd = { key, own, form: 'by', by: 'class_level' });
   // e2 (Sivriss, Nightmare Speaker): the return inside "For each opponent, you mill a card, then return that card from your graveyard to
   // your hand unless that player pays 3 life": the for-each's (read/repeat_for_each.js 'opp_mill_return'), its condition too
   if (!own && e.op === 'return_from_gy' && /\bfor each opponent, you mill a card, then return that card from your graveyard to your hand unless that player pays \d+ life\b/.test(lc(a && a.text))) return (e.rd = { key, own, form: 'by', by: 'repeat_for_each', condRead: true });
@@ -148,6 +153,11 @@ function read(e, a, def, cl) {
     if (km) wd = km[1].replace(/\.$/, '').trim();
   }
   words = wd;
+  // c5 (Estrid, the Masked): "Return all non-Aura enchantment cards from your graveyard to the battlefield, then do the same for
+  // Aura cards.": the data's two returns, in order; each one's own half (the Auras come back after the others, so they can be
+  // attached to them)
+  { const sm = /^return all non-aura ([a-z]+) cards from your graveyard to the battlefield, then do the same for aura cards$/.exec(lc(words || ''));
+    if (sm) words = own === 'then do the same for aura cards' ? 'return all aura cards from your graveyard to the battlefield' : 'return all non-aura ' + sm[1] + ' cards from your graveyard to the battlefield'; }
   // e2 (Call Damage Control): a mode "• Target artifact card." under "Choose up to two. Return those cards from your graveyard to
   // your hand.": the sentence's verb, the mode's own target in place of "those cards" (read/modal.js returnThose)
   { const tm = /^(target [a-z]+ card)$/.exec(String(own || '').trim());
@@ -212,6 +222,7 @@ const MODS = [
   [/^tapped\b/, rd => { rd.tapped = true; }],
   [/^transformed\b/, rd => { rd.transformed = true; }],
   [/^flipped\b/, rd => { rd.flipped = true; }],   // trip3 (Homura, Human Ascendant): a flip card comes back with its flipped half up (710; effects.js putBack)
+  [/^converted\b/, rd => { rd.transformed = true; }],   // c5c34c (Optimus Prime, Hero): convert is transform (701.50a)
   // T313 (Deathmist Raptor): "… to the battlefield face up or face down": its controller chooses as it enters (effects.js putBack0;
   // face down only a card with morph / megamorph / disguise, 702.37 / 702.168: the cost that turns it up)
   [/^face up or face down\b/, rd => { rd.faceUpOrDown = true; }],
@@ -891,6 +902,7 @@ function parse(def) {
 
 /** At run time, an effect parse never saw (a copy, a granted ability): read its whole ability as parse would, then this one. */
 function readIn(e, a, def) {
+  if (e && e.op === 'reanimate' && /^they put it onto the battlefield\.?$/.test(lc(e.text).trim()) && require('./play_from_zone').SWAP_TOP.test(lc((a && a.text) || (def && def.text) || ''))) return read(e, a, def, null);   // c5c34c (Audacious Swap): owner_swap, before the walk
   if (a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) { try { walkAbility(a, def); } catch (_) { /* read alone below */ } }
   return e.rd && e.rd.form && e.rd.key === keyOf(e, a) ? e.rd : read(e, a, def, null);
 }

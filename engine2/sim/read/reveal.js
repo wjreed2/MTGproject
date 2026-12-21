@@ -70,6 +70,9 @@ function read(e, a, def, cl) {
   // e2 (Vendilion Clique): "that player reveals the chosen card, puts it on the bottom of their library": read/tuck.js hand_pick shows it
   if (/^that player reveals the chosen card$/.test(own) && /\byou may choose a nonland card from it\. if you do, that player reveals the chosen card, puts it on the bottom of their library\b/.test(lc((a && a.text) || '') + ' ' + lc((def && def.text) || '').replace(/\s+/g, ' '))) { const r = { key, own, form: 'by', by: 'tuck' }; Object.defineProperty(e, 'rd', { value: r, enumerable: false, configurable: true, writable: true }); return r; }
   // e2 (Vault 21: House Gambit): "Reveal up to five nonland cards from your hand. For each of those cards that has the same mana value
+  // c5c34c (Rosheen, Roaring Prophet): 'Reveal any number of cards with {X} in their mana cost in your hand' in a mana ability whose mana is
+  // one {C}{C} per card revealed: read/add_mana.js revealHand (Game#sources reveals them as the mana is made)
+  if ((!own || /^reveal any number of cards with \{x\} in their mana costs? in your hand$/.test(own)) && a && a.kind === 'mana' && /^\{t\}: reveal any number of cards with \{x\} in their mana costs? in your hand\. /i.test(String(a.text || '').trim()) && (() => { try { return !!(require('./add_mana').ability(a) || {}).revealHand; } catch (_) { return false; } })()) { e.rd = { key, own, words: own, form: 'by', by: 'add_mana' }; return e.rd; }
   // as another card revealed this way, …": the reveal is the count's own (read/repeat_for_each.js 'reveal_same_mv')
   if (/^reveal up to \w+ nonland cards from your hand$/.test(own) && /\breveal up to \w+ nonland cards from your hand\. for each of those cards that has the same mana value as another card revealed this way\b/.test(lc(a && a.text))) { e.rd = { key, own, words: own, form: 'by', by: 'repeat_for_each' }; return e.rd; }
   // e2 (Pyxis of Pandemonium): "Each player turns face up all cards they own exiled with this artifact, then puts all permanent cards
@@ -217,6 +220,7 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Chancellor of the Spires): "You may reveal this card from your opening hand. If you do, at the beginning of the first
   // upkeep, …": the reveal is made before the game (game.js openingHandActions, read/trigger_phase.js rd.opening), not by the trigger
   if (e.op === 'reveal' && /^(?:you may )?reveal this card from your opening hand$/.test(w) && /^you may reveal this card from your opening hand\. if you do, at the beginning of the first upkeep, /.test(lc(at || ''))) return set('by', { by: 'opening', pub: true });
+  if (e.op === 'reveal' && /^its controller reveals cards from the top of their library until they reveal a card that shares a card type with it$/.test(w) && lc(at || '').includes('for each permanent exiled this way, its controller reveals cards from the top of their library until they reveal a card that shares a card type with it, puts that card onto the battlefield, then shuffles')) return set('by', { by: 'repeat_for_each', pub: true });   // c5c34c (Chaotic Transformation: repeat_for_each 'polymorph_each')
   if (e.op === 'reveal' && /^put it into your hand, whether or not you reveal it$/.test(w)) return set('last_to_hand', { pub: false });
   // e2 (Devourer of Destiny): "Look at the top four cards of your library. You may put one of those cards back on top of your library.
   // Exile the rest.": one of the looked-at cards kept on top (effects.js 'keep_one_top'); the rest are read/exile.js 'looked_rest'
@@ -705,6 +709,8 @@ function classify(e, rd, w0, at, a, def) {
   let kwAlt = null;
   { const mk = /^(reveal cards from the top of your library until you reveal )an? ([a-z]+) card, a card with ([a-z' ]+?), or an? ([a-z]+) card$/.exec(w);
     if (mk) { kwAlt = [mk[3]]; w = mk[1] + 'a ' + mk[2] + ' or ' + mk[4] + ' card'; } }
+  // c5c34c (Plargg, Dean of Chaos): "a nonlegendary, nonland card": both qualifiers on the one card (descOf reads them as one)
+  w = w.replace(/ until you reveal a nonlegendary, nonland card$/, ' until you reveal a nonlegendary nonland card');
   if ((m = /^(?:shuffle your library, then )?reveal cards from the top of (?:your library|it) until you reveal (a|an|one|two|three|four|five|x) ([a-z ,]+?) cards?$/.exec(w))) {
     const d = RSL.descOf(m[2]);
     if (!d || d.any || / and |,/.test(m[2])) return unread(w);

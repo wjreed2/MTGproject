@@ -174,10 +174,12 @@ function readClause(c0, quotes, e, a, def, whole) {
   // T30: the condition of the branch this effect sits in ("If X is 6 or more, those permanents are 4/4 creatures …", Dance of
   // the Manse): the branch checks it (read/branch.js), only when that reading holds it
   { const pc = e && a && parentCond(a.effects, e); const w = pc && pc.text ? 'if ' + lc(pc.text).replace(/^if /, '').replace(/[.,]+$/, '').trim() + ', ' : null;
-    if (w && c.startsWith(w) && require('./branch').isRead(pc)) c = c.slice(w.length); }
+    if (w && c.startsWith(w) && require('./branch').isRead(pc)) c = c.slice(w.length);
+    else if (w && c.startsWith(w.replace(/^if this creature /, 'if ~ ')) && require('./branch').isRead(pc)) c = c.slice(w.replace(/^if this creature /, 'if ~ ').length); }   // (c5c34c Kellan: the card's name in the words, cards.js ownNameCond)
   // e2 (Iron Man Armor): the effect's own condition ("{2}: If this Equipment isn't a creature, it becomes …"), checked by runList
   { const ec = e && e.condition; const w = ec && ec.text ? 'if ' + lc(ec.text).replace(/^if /, '').replace(/[.,]+$/, '').trim() + ', ' : null;
-    if (w && c.startsWith(w) && require('./branch').isRead(ec)) c = c.slice(w.length); }
+    if (w && c.startsWith(w) && require('./branch').isRead(ec)) c = c.slice(w.length);
+    else if (w && c.startsWith(w.replace(/^if this creature /, 'if ~ ')) && require('./branch').isRead(ec)) c = c.slice(w.replace(/^if this creature /, 'if ~ ').length); }   // (c5c34c Kellan: the card's name in the words, cards.js ownNameCond)
   // P23b: the trigger's intervening "if" (603.4), which the card data keeps as the trigger's condition and Game checks
   // ("When an opponent casts a creature spell, if this permanent is an enchantment, it becomes a 4/4 Giant creature")
   { const tc = a && a.trigger && a.trigger.condition; const w = tc && tc.text ? 'if ' + lc(tc.text).replace(/^if /, '').replace(/[.,]+$/, '').trim() + ', ' : null;
@@ -405,6 +407,9 @@ function readAbility(a, def) {
     if (e.rd && e.rd.form && e.rd._t === (a.text || '').length) continue;
     const own = lc(e.text || '').replace(/[.]+$/, '').trim();
     if (e.op === 'set_pt' && require('./set_pt').early(e, a, def)) continue;
+    // c5 (Ultra Magnus, Armored Carrier; Blitzwing, Adaptive Assailant): the data's own record of the keyword line "Living metal": the
+    // keyword is Game#isCreature's (read/keyword.js livingMetal)
+    if (e.op === 'change_type' && /^living metal\.?$/.test(lc(a.text || '').trim()) && def && require('./keyword').livingMetal(def)) { put(e, { form: 'by', by: 'keyword', _t: (a.text || '').length }); continue; }
     // T326 (Titania's Song): "If this enchantment leaves the battlefield, this effect continues until end of turn.": the static before it
     // stays until the turn ends (Game#move: an until-end-of-turn emblem holding the card's own static records)
     if (e.op === 'change_type' && /^if this (?:enchantment|artifact|creature|permanent|land) leaves the battlefield, this effect continues until end of turn\.?$/.test(lc(a.text || '').trim()) && def && lingerStatics(def).length) { put(e, { form: 'by', by: 'linger', _t: (a.text || '').length }); continue; }
@@ -521,6 +526,16 @@ function readAbility(a, def) {
       if (okScope && sp.everyCreature) { sp.offBfCreatures = true; put(e, { form: 'part', of: first, _t: T }); continue; }
       if (okScope && sp.subs && (sp.subs.add || []).length === 1 && sp.subs.add[0] === '$type' && !sp.types) { sp.offBfChosen = true; put(e, { form: 'part', of: first, _t: T }); continue; }
       if (okScope && JSON.stringify((sp.types || {}).add) === '["artifact"]' && !sp.subs) { sp.offBfTypes = { types: ['artifact'], of: 'creature' }; put(e, { form: 'part', of: first, _t: T }); continue; }
+    }
+    // c5c34c (Rukarumel, Biologist): "Slivers you control and nontoken creatures you control are the chosen type in addition to their other
+    // creature types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield.": the
+    // Arcane Adaptation change (the chosen type, offBfChosen), its scope either of two groups (layers.js scope.either)
+    if (e.op === 'change_type' && a.kind === 'static' && /^slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types\. the same is true for creature spells you control and creature cards you own that aren't on the battlefield\.?$/.test(lc(a.text).trim())) {
+      const r = readClause('creatures you control are the chosen type in addition to their other creature types', [], e, Object.assign({}, a, { applies_to: { types: ['creature'], controller: 'you', all: true } }), def, lc(a.text));
+      if (r && r.sp && r.sp.subs && (r.sp.subs.add || [])[0] === '$type' && r.scope && r.scope.k === 'each') {
+        put(e, { form: 'shape', scope: { k: 'each', filter: { types: ['creature'] }, whose: 'you', other: false, either: [{ sub: 'sliver' }, { nontoken: true }] }, dur: { k: 'static' }, sp: Object.assign({}, r.sp, { offBfChosen: true }), _t: T });
+        continue;
+      }
     }
     if (e.target && e.target.object && /aren't on the battlefield/.test(lc(e.target.object.text || '')) && !ownS) {
       const first = sibs.find(x => x !== e && x.rd && x.rd.form === 'shape');
