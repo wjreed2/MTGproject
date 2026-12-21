@@ -91,6 +91,8 @@ function readEvent(t, cond, def) {
   if (/^when you gain control of this (?:enchantment|creature|artifact|permanent) from another player, /.test(t)) return { form: 'gained_control', hear: 'gained_control', condRead: true };
   // c5c34c (Curator of Sun's Creation): 'Whenever you discover, …': effects.js discover's 'discovered' (701.57c: found a card or not), evt.n its value
   if (/^whenever you discover, /.test(t)) return { form: 'discovered', hear: 'discovered', condRead: true };
+  // c5c34c (Psychic Battle): "Whenever a player chooses one or more targets, …": Game#becameTargets's 'targets_chosen' (any player's)
+  if (/^whenever a player chooses one or more targets, /.test(t) && (!cond || /^(?:whenever )?a player chooses one or more targets$/.test(cond))) return { form: 'targets', hear: 'targets_chosen', condRead: true };
   if (/^whenever you roll one or more dice, /.test(t)) return { form: 'dice', hear: 'die_roll', some: true, condRead: true };
   if (/^whenever you roll to visit your attractions, /.test(t)) return { form: 'dice', hear: 'die_roll', visit: true, condRead: true };   // trip3 ("Lifetime" Pass Holder: only a roll to visit, 701.52a; effects.js evt.visit)
   if ((m = /^whenever you roll your (second|third|fourth|fifth) die each turn,? /.exec(t + ' '))) return { form: 'dice', hear: 'die_roll', nth: { second: 2, third: 3, fourth: 4, fifth: 5 }[m[1]], condRead: true };   // T326 (Resolute Veggiesaur: effects.js rollDiceN evt.nth)
@@ -171,6 +173,7 @@ function fits(g, rd, evt, src) {
   }
   if (rd.form === 'lost_control') return evt.obj === src;   // T326 (Coffin Queen)
   if (rd.form === 'discovered') return evt.controller !== 'opp';   // c5c34c (Curator of Sun's Creation)
+  if (rd.form === 'targets') return !!evt.itemCtx;   // c5c34c (Psychic Battle): any player's
   if (rd.form === 'gained_control') return evt.obj === src && evt.controller !== 'opp';   // c5c34c (Risky Move)
   if (rd.form === 'opp_took') return evt.controller !== 'opp' && !!evt.taker && evt.taker !== g;   // e2 (Zidane)
   if (rd.form === 'coin') return (rd.lost ? evt.won === false : !!evt.won) && (rd.who === 'any' || evt.controller !== 'opp');
@@ -188,6 +191,7 @@ function synth(g, src, rec) {
   if (rd.form === 'dice') return { h: g, ev: 'die_roll', payload: { amount: 6, sides: 6, controller: 'you', batch: { rolls: [6], sum: 6, sides: 6 } } };
   if (rd.form === 'coin') return { h: g, ev: 'coin_flip', payload: { won: !rd.lost, controller: 'you' } };
   if (rd.form === 'dungeon') return { h: g, ev: 'dungeon_completed', payload: { controller: 'you' } };
+  if (rd.form === 'targets') return { h: g, ev: 'targets_chosen', payload: { controller: 'you', chooser: g, itemCtx: {} } };
   if (rd.form === 'prevented') return { h: g, ev: 'damage_prevented', payload: { controller: 'you', amount: 2 } };
   return null;
 }

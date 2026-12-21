@@ -4649,6 +4649,10 @@ class Game {
       if (crime) this.crimeKey = this.table ? this.table.turnId() : this.turnKey;   // "as long as you've committed a crime this turn" (filter.js turn/crime)
       if (crime && this.listens('commits_crime')) this.emit('commits_crime', { controller: 'you', spell: spell || null });
     }       // ward (702.21): one trigger per instance, on the warded permanent's controller; sits on the same event as read/trigger_becomes_target.js
+    // c5c34c (Psychic Battle): "Whenever a player chooses one or more targets": once per spell or ability with targets as it is put on
+    // the stack (forwarded to every seat; the item's ctx rides along); a change of targets made by Psychic Battle itself is quiet
+    // (table.psyQuiet, effects.js reveal psy_battle)
+    if (ctx && !(this.table && this.table.psyQuiet) && ((objs && objs.length) || (ctx.tpPick && [...ctx.tpPick.values()].some(Boolean)) || (ctx.picked && [...ctx.picked.values()].some(xs => xs && xs.length)))) this.emit('targets_chosen', { controller: 'you', chooser: this, itemCtx: ctx, spell: spell || null });
     if (!this.listens('becomes_target')) return;
     // A triggered ability whose words name no target has none (115.1): "that creature" is the event's object, picked for the
     // effect, not targeted (Willbreaker, Fractured Loyalty would otherwise set themselves off for ever).
@@ -12889,7 +12893,7 @@ const KERNEL_EVENTS = new Set(['fights', 'forages', 'gives_gift', 'trains', 'men
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'energy', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_command', 'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
-  'votes_finished', 'player_lost', 'shuffles', 'end_combat', 'turn_ends', 'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked', 'becomes_monarch', 'coin_flip', 'last_time_counter', 'commits_crime']);   // T204: Game#becameTargets emits commits_crime (P31e); it was missing here, so every crime trigger read 'never happens in play'
+  'votes_finished', 'player_lost', 'shuffles', 'end_combat', 'turn_ends', 'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked', 'becomes_monarch', 'coin_flip', 'last_time_counter', 'commits_crime', 'targets_chosen']);   // T204: Game#becameTargets emits commits_crime (P31e); it was missing here, so every crime trigger read 'never happens in play'
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();

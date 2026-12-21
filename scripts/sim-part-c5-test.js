@@ -2616,5 +2616,32 @@ row("Archangel Avacyn enters beside Elite Vanguard: indestructible this turn; th
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Psychic Battle: whenever a player chooses one or more targets, each player reveals their top card; the greatest mana value alone may change the target or targets; a tie: unchanged; its own change triggers nothing");
+function psyRow(tops) {
+  const H = mk({ me: ['Psychic Battle', 'Hill Giant', 'Craw Wurm', 'Island x20'], op: ['Lightning Bolt', 'Gray Ogre', 'Craw Wurm', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  H.put('me:Psychic Battle'); const hg = H.put('me:Hill Giant'); const go = H.put('op:Gray Ogre');
+  const top = (h, n) => { const c = h.you.library.find(x => x.def.name === n); h.you.library.splice(h.you.library.indexOf(c), 1); h.you.library.unshift(c); };
+  for (const [h, n] of [[g, tops[0]], [o, tops[1]], [o2, 'Forest']]) top(h, n);
+  H.cast('op:Lightning Bolt', { aim: hg });
+  return { H, g, o, hg, go };
+}
+row("op bolts my Hill Giant; I reveal Craw Wurm (6), they Forests: I move the Bolt to op's Gray Ogre", () => {
+  const { H, hg, go } = psyRow(['Craw Wurm', 'Forest']);
+  check('Hill Giant lives, Gray Ogre dies', hg.zone === 'battlefield' && go.zone === 'graveyard', [hg.zone, go.zone, H.log(/Psychic|reveals|target|Bolt/, 8)]);
+  check('Psychic Battle triggered once (its own change is quiet)', H.log().filter(l => /Psychic Battle triggers/.test(l)).length === 1, H.log(/Psychic Battle triggers/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op bolts my Hill Giant; op and I both reveal Craw Wurm: tied, the Bolt stays on Hill Giant", () => {
+  const { H, hg, go } = psyRow(['Craw Wurm', 'Craw Wurm']);
+  check('Hill Giant dies, Gray Ogre lives', hg.zone === 'graveyard' && go.zone === 'battlefield', [hg.zone, go.zone, H.log(/Psychic|reveals|tied/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op bolts my Hill Giant; op reveals Craw Wurm, I a Forest: op keeps its own target", () => {
+  const { H, hg, go } = psyRow(['Forest', 'Craw Wurm']);
+  check('Hill Giant dies, Gray Ogre lives', hg.zone === 'graveyard' && go.zone === 'battlefield', [hg.zone, go.zone, H.log(/Psychic|reveals|leaves/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

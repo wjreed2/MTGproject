@@ -7717,6 +7717,26 @@ const OPS = {
     if (e.rd && e.rd.shuffleFirst && !ctx.announcing) { g.shuffle(g.you.library); g.note('    shuffles their library'); }   // e2 (Unexpected Results; read/reveal.js)
     if (e.rd && e.rd.form === 'by' && e.rd.by === 'tuck') return !ctx.announcing;   // e2 (Vendilion Clique: read/tuck.js hand_pick reveals the chosen card; the may's first step, so the steps after it run)
     if (e.rd && e.rd.form === 'bid') return bidOp(g, ctx);
+    if (e.rd && e.rd.form === 'psy_battle') {   // c5c34c (Psychic Battle; read/reveal.js)
+      // each player reveals their top card (it stays there); the one with the greatest mana value alone may change the target or
+      // targets of the spell or ability whose targets were chosen (the event's item, still on the stack: retargetAims / setRetarget);
+      // a tie: unchanged. The AI changes them only on an opponent's item (pilot.chooseRetarget: off its own things, onto theirs)
+      if (ctx.announcing) return false;
+      const T = g.table, ic = ctx.evt && ctx.evt.itemCtx;
+      const shown = (T ? T.games.filter(h => !h.eliminated) : [g]).map(h => [h, h.you.library[0] || null]);
+      for (const [h, c] of shown) g.note(`    ${h.name} reveals ${c ? c.def.name + ' (mana value ' + (c.def.mv || 0) + ')' : 'no card'}`);
+      const mvs = shown.filter(([, c]) => c).map(([h, c]) => [h, c.def.mv || 0]);
+      if (!mvs.length) return true;
+      const top = Math.max(...mvs.map(x => x[1])), best = mvs.filter(x => x[1] === top);
+      if (best.length > 1) { g.note('    tied for greatest: the targets remain unchanged'); return true; }
+      const W = best[0][0], it = T && ic ? T.stack.find(x => x.ctx === ic) : null;
+      if (!it) { g.note(`    ${W.name} reveals the greatest; the spell or ability is no longer on the stack`); return true; }
+      const opts = [{ it, aims: retargetAims(W, it).filter(x => x.cands.length) }].filter(o => o.aims.length);
+      const pick = opts.length && it.g !== W && W.pilot.chooseRetarget ? W.pilot.chooseRetarget(W, opts, ctx.src, null) : null;
+      if (pick && pick.to) { const q0 = T.psyQuiet; T.psyQuiet = true; try { setRetarget(W, pick); } finally { T.psyQuiet = q0; } }
+      else g.note(`    ${W.name} reveals the greatest and leaves the targets`);
+      return true;
+    }
     if (e.rd && e.rd.form === 'visit') {   // trip3 (read/attraction.js): roll to visit your Attractions (701.52a): a d6 is rolled (a die roll); none is visited
       if (ctx.announcing) return false;
       const was = ctx.visitRoll; ctx.visitRoll = true;
