@@ -709,6 +709,10 @@ function classify(e, rd, w0, at, a, def) {
   // mana-value bound on the card found (find.mv, a number: fits() compares it)
   let mvTail = null; const wMv = w;
   { const mt = / card with mana value (\d+) or (greater|less)$/.exec(w); if (mt) { mvTail = { op: mt[2] === 'less' ? '<=' : '>=', n: +mt[1] }; w = w.slice(0, mt.index) + ' card'; } }
+  // trip3 (Lukka, Coppercoat Outcast): "Exile target creature you control, then reveal cards from the top of your library until you
+  // reveal a creature card with greater mana value": greater than the creature the exile before it took (effects.js ref 'exiled')
+  { const mt = / card with greater mana value$/.exec(w), L = mt ? listOf(a && a.effects, []) : [];
+    if (mt && L.slice(0, Math.max(0, L.indexOf(e))).some(x => x.op === 'exile')) { mvTail = { op: '>', ref: 'exiled' }; w = w.slice(0, mt.index) + ' card'; } }
   // T322: "... until you reveal a creature card with mana value equal to the result" after "Roll a d8." (Bag of Tricks): the die
   // just rolled (ctx.dieResult; ref 'die', the handler compares it)
   { const mt = / card with mana value equal to the result$/.exec(w), L = mt ? listOf(a && a.effects, []) : [];

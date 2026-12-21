@@ -538,17 +538,15 @@
   },
   {
    "card": "Cloudsteel Kirin",
-   "variation": "tail (unread)",
+   "variation": "read by read/grant_ability.js (its granted ability claims the cant_lose, rdBy)",
    "text": "\u2026",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "The Book of Exalted Deeds",
-   "variation": "tail (unread)",
+   "variation": "read by read/grant_ability.js (its granted ability claims the cant_lose, rdBy)",
    "text": "\u2026",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "Gideon of the Trials",

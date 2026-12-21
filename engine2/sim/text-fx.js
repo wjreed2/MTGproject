@@ -168,7 +168,7 @@ function endTurn(g) {
  * Each creature is its card built again with the other's rules text (its abilities and keywords; not its name, types, cost
  * or size). `o.boxFx` = { base, def, src, entry }; the state-based check (Game#sba, endWhile) puts each back once `src` is gone.
  */
-function boxSwap(g, a, b, src) {
+function boxSwap(g, a, b, src, perm) {
   const C = require('./cards');
   const ea = C.entryOf(a.def.formBase || a.def), eb = C.entryOf(b.def.formBase || b.def);
   if (!ea || !eb) return false;
@@ -184,7 +184,7 @@ function boxSwap(g, a, b, src) {
     return nd;
   };
   const na = make(ea, fa, a.def, fb, b.def, eb), nb = make(eb, fb, b.def, fa, a.def, ea);
-  for (const [o, nd] of [[a, na], [b, nb]]) { o.boxFx = { base: o.def, def: nd, src, entry: src ? src.bfEntries || 0 : 0 }; o.def = nd; const h = o.home || g; h.dirty(); }
+  for (const [o, nd] of [[a, na], [b, nb]]) { o.boxFx = { base: o.def, def: nd, src, entry: src ? src.bfEntries || 0 : 0 }; if (perm) o.boxFx.perm = true; o.def = nd; const h = o.home || g; h.dirty(); }
   (g.table || g).textWhile = true; if (g.table) g.table.crossDirty = true;
   return true;
 }
@@ -195,7 +195,7 @@ function endWhile(g) {
     const x = o.boxFx; if (!x) continue;
     if (o.def !== x.def) { o.boxFx = null; continue; }
     any = true;
-    if (x.src && x.src.zone === 'battlefield' && (x.src.bfEntries || 0) === x.entry) continue;
+    if (x.perm || (x.src && x.src.zone === 'battlefield' && (x.src.bfEntries || 0) === x.entry)) continue;   /* perm: Deadpool's exchange lasts */
     o.def = x.base; o.boxFx = null; h.note(`    ${o.def.name}: its own text box again`); h.dirty(); if (h.table) h.table.crossDirty = true;
   }
   if (!any) (g.table || g).textWhile = false;

@@ -506,7 +506,7 @@ function interpretText(text) {
   eat(/\buntapped\b/g, (g, o) => !o.tapped);
   eat(/\btapped\b/g, (g, o) => !!o.tapped);
   eat(/\bsuspected\b/g, (g, o) => !!o.suspected);   // e2 (Case of the Stashed Skeleton: "you control no suspected Skeletons", 701.60)
-  eat(/\b(shares?|sharing) (a|at least one) creature type with (it|that creature|your commander)\b/g, (g, o, src, ref) => {
+  eat(/\b(shares?|sharing) (a|at least one) creature type with (it|that creature|the target creature|your commander)\b/g, (g, o, src, ref) => {   // (trip3 Killer: 'the target creature', the ref)
     const r = /commander/.test(key) ? g.commander : (ref || src);
     if (!r) return false;
     // 702.73a: a changeling is every creature type, so it shares one with any creature that has a creature type (P34)
@@ -1221,6 +1221,7 @@ function amount274(g, r, ctx) {
     case 'crTypesOf': { const o = obj; if (!o || !o.def) return null; const all = o.def.keywords && o.def.keywords.has('changeling'); const k = all ? Infinity : (o.zone === 'battlefield' ? subsOf(o.home || g, o) : o.def.subLc || []).length; return r.max != null ? Math.min(r.max, k) : all ? null : k; }
     // T279 (Starlight Spectacular): the creatures chosen before this one (effects.js pump rd.perObj 'order': ctx.chosenIdx)
     case 'energyPaid': return ctx && ctx.energyPaid != null ? ctx.energyPaid : null;   // T279 (effects.js pump payE)
+    case 'stickerVowels': return 0;   // trip3 (_____ Goblin): no player brings a sticker sheet (read/attach.js sticker), no sticker is put
     case 'attractionsVisited': return 0;   // trip3 (read/attraction.js): no player has an Attraction deck, none is visited (701.52a)
     case 'dungeonsNamed': return new Set(me.dungeonsCompleted || []).size;   // T279 (Ellywick Tumblestrum's emblem; dungeons.js complete)
     case 'returnedWay': return ctx && Array.isArray(ctx.returnedWay) ? ctx.returnedWay.length : null;   // T279 (effects.js removal anyOwn)
@@ -1729,6 +1730,7 @@ function turnTally(g, r, ctx) {
     if (r.tally === 'lost') return h.lostThisTurn();
     if (r.tally === 'drawn') return h.you.drawnThisTurn || 0;
     if (r.tally === 'gained') return h.lifeGainTurn || 0;   // T107
+    if (r.tally === 'energyOut') return h.energyLostNow();   // trip3 (Blaster Hulk; T23 Game you.pcounters)
     if (r.tally === 'discarded') return h.turnLog('discarded').length;   // P35e
     if (r.tally === 'attackedWith') return h.turnLog('attackedWith').length;   // T326 (Search Party Captain)
     if (r.tally === 'spells') { const n = r.kind === 'creature' ? (h.you.creatureSpellsThisTurn || 0) : r.kind === 'instant and sorcery' ? (h.you.instSorcSpellsThisTurn || 0) : r.kind === 'noncreature' ? (h.you.spellsThisTurn || 0) - (h.you.creatureSpellsThisTurn || 0) : (h.you.spellsThisTurn || 0); return n; }

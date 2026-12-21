@@ -2388,6 +2388,14 @@ function keywordTriggers(def) {
   if (kw.has('time travel')) for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
     if (e && e.op === 'put_counter' && e.counter_kind === 'time' && /^time travel\.?$/i.test(String(e.text || '').trim())) { e.op = 'proliferate'; e.keyword = 'Time Travel'; delete e.rd; delete e.target; delete e.counter_kind; }
   }
+  // trip3 (Coward // Killer): a "Time travel." line the data filed as its reminder's steps (choose; add a time counter; or remove one):
+  // the one keyword action
+  if (kw.has('time travel')) for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) {
+    const L = (r.a && r.a.effects) || [];
+    if (/^time travel\.?$/i.test(String(r.a && r.a.text || '').trim()) && L.length === 3 && L[0] && L[0].op === 'choose' && L[1] && L[1].op === 'put_counter' && L[1].counter_kind === 'time' && L[2] && L[2].op === 'remove_counter'
+      && /^for each suspended card you own and each permanent you control with a time counter on it, you may add or remove a time counter/i.test(String(L[0].text || '').trim()))
+      r.a.effects = [{ op: 'proliferate', keyword: 'Time Travel', text: 'Time travel.' }];
+  }
   // T326: the kicker's own cost filed as an effect ("optional kicker cost: sacrifice an artifact or creature", Stomped by the Foot):
   // the cost is the kicker's (read/keyword.js parts, Game#cast kickParts), never an effect of the spell that sacrifices
   if (def.keywords && def.keywords.has && def.keywords.has('kicker')) for (const r of def.statics || []) if (r.a && Array.isArray(r.a.effects) && r.a.effects.some(e => e && /^optional kicker cost:/i.test(String(e.text || '')))) {

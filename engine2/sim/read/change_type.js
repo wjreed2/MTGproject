@@ -164,7 +164,8 @@ function readClause(c0, quotes, e, a, def, whole) {
   // (T326 day C, Lizard, Connors's Curse: a short name that is also the subtype the effect gives, "becomes a green Lizard creature",
   // stays a word)
   const subWord = sh => !!(e && e.becomes && [].concat(e.becomes.sub || []).some(x => lc(x) === sh));
-  if (nm) c = c.split(nm).join('~'); { const sh = nm.split(/,| of the | the /)[0]; if (sh && sh.length > 3 && sh !== nm && !subWord(sh)) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
+  if (nm && !subWord(nm)) c = c.split(nm).join('~'); {   // (trip3 Coward: the whole name, a subtype the effect gives, stays a word too)
+    const sh = nm.split(/,| of the | the /)[0]; if (sh && sh.length > 3 && sh !== nm && !subWord(sh)) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
   const sp = {}; let still = false;
   // the cost, the trigger's head and the chapter number are not the sentence
   c = c.replace(/^(?:[ivx]+(?:, [ivx]+)* — )/, '').replace(/^[a-z' ]{3,30} — /, '');
@@ -443,6 +444,9 @@ function readAbility(a, def) {
     // T326 (Airtight Alibi): "If it's suspected, it's no longer suspected." (effects.js change_type 'unsuspect')
     // trip3 (Sleight of Mind, Magical Hack, Artificial Evolution, Whim of Volrath): a text-changing effect (612): one color word,
     // basic land type or creature type of the target spell or permanent replaced with another (text-fx.js; effects.js 'text_swap')
+    // trip3 (Deadpool, Trading Card): "As ~ enters, you may exchange his text box and another creature's." (read/replacement.js
+    // enters_box_swap): this one and another creature, for good (effects.js 'text_box_swap' self)
+    if (e.op === 'change_type' && /^you may exchange (?:his|her|its|their) text box and another creature's$/.test(own) && /^as (?:~|this [a-z]+|[^,]+) enters, /i.test(String(a.text || ''))) { put(e, { form: 'text_box_swap', self: true, may: true, _t: (a.text || '').length }); continue; }
     if (e.op === 'change_type' && /^for as long as this (?:enchantment|artifact|creature|permanent) remains on the battlefield, exchange the text boxes of those creatures$/.test(own) && e.target && e.target.n_targets === 2) { put(e, { form: 'text_box_swap', _t: (a.text || '').length }); continue; }   // trip3 (Exchange of Words): text-fx.js boxSwap
     if (e.op === 'change_type') {
       const W = { 'color word': 'color', 'basic land type': 'land', 'creature type': 'creature' };
@@ -607,6 +611,11 @@ function readAbility(a, def) {
       // is its last clause; the steps before it are their own effects (siblings with those ops)
       { const tl = !e.text && /^if you do, [^.]*?, and (it becomes [^.,]+ in addition to its other (?:creature )?types)\.?$/i.exec(c);
         if (tl && sibs.some(x => x !== e && x.op === 'put_counter') && sibs.some(x => x !== e && x.op === 'grant_keyword')) c = tl[1]; }
+      // trip3 (Coward): "Target creature can't block this turn and becomes a Coward in addition to its other types until end of turn": the
+      // can't-block half is the restriction beside it (the same words); the change is the rest, on the same target
+      let oneAim = false;   // (the one target of the sentence: the restriction's, ctx.aimed)
+      { const cb = /^target creature can'?t block this turn and (becomes an? [a-z]+ in addition to its other types until end of turn)\.?$/i.exec(c);
+        if (cb && sibs.some(x => x !== e && x.op === 'restriction' && (!x.text || lc(x.text) === lc(c)))) { c = 'Target creature ' + cb[1]; oneAim = true; } }
       { const isA = /^if it'?s an? ([a-z]+), (?=it )/i.exec(c); if (isA && e.condition == null && sibs.some(x => x.op === 'branch' && x.condition && lc(x.condition.text).trim() === lc(isA[0]).replace(/, $/, '').trim() && (x.sub || []).includes(e))) c = c.slice(isA[0].length); }
       if (sents[idx + 1] && /^(it|that|they)('s|'re| is| are) still\b/i.test(sents[idx + 1])) c = c.replace(/[.]+$/, '') + ', ' + sents[idx + 1];
       if (used.has(idx)) { const first = used.get(idx); if (first.rd && first.rd.form === 'shape') { put(e, Object.assign({ form: 'part', of: first, _t: T }, first.rd.condRead && e.condition && first.condition && lc(e.condition.text) === lc(first.condition.text) ? { condRead: true } : {})); done = true; break; } continue; }
@@ -628,6 +637,7 @@ function readAbility(a, def) {
       let r = null;
       try { r = readClause(c, quotes, pickData(e, list), a, def, sents.length === 1 ? a.text : (/^until /i.test(sents[idx]) ? sents[idx] : "")); } catch (err) { if (process.env.RD_DEBUG) console.error(err); r = null; }
       if (!r) { firstWords = firstWords || c; continue; }
+      if (oneAim) r.scope = { k: 'it' };
       used.set(idx, e);
       // T190: a quoted characteristic-defining P/T ("becomes a creature with haste and "This creature's power and toughness are
       // each equal to the number of lands you control."", Druid Class): the size of what it becomes (layers.js counts it as it

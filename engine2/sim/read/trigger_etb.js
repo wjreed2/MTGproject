@@ -242,6 +242,11 @@ function read(rec, def) {
   const key = String(rec.a.text || '') + '\u0001' + ((tr.condition && tr.condition.text) || '');
   if (tr.rdEtb && tr.rdEtb.key === key) return tr.rdEtb;
   let rd;
+  // trip3 (Aboleth Spawn): "Whenever a creature entering under an opponent's control causes a triggered ability of that creature to
+  // trigger, …": no enters head of its own (hear only evt.watch); Game#_emit queues it beside each enters trigger of an opponent's creature
+  // that its own entering caused (copy_spell src 'evt' finds that trigger on the stack)
+  if (/^(?:[^—]{1,60}—\s*)?whenever a creature entering under an opponent's control causes a triggered ability of that creature to trigger,/i.test(String(rec.a.text || '').trim())) rd = { watch: 'opp_etb_trigger', n: 1, adj: {}, condRead: true };
+  else
   // A door ("When you unlock this door") is not an entering (709.5): it is the room's own event, not read here.
   if (/^when you unlock this door\b/i.test(String(rec.a.text || '').replace(/^[^—]{1,60}—\s*/, ''))) rd = { self: true, door: true, n: 1, adj: {} };   // 709.5h: also when the Room enters with this door unlocked (cast as it)
   // "As this creature enters, …" is a replacement (614.12), not a trigger.
@@ -283,7 +288,7 @@ function read(rec, def) {
   }
   else rd = readHead(rec.a.text, def);
   if (!rd.unread && !rd.thatEntered && !rd.trigTax) {
-    rd.condRead = condRestated(rd, tr.condition) || !!rd.laterCond || !!rd.cloneDone;
+    rd.condRead = condRestated(rd, tr.condition) || !!rd.laterCond || !!rd.cloneDone || (!!rd.watch && /^causes a triggered ability of that creature to trigger$/i.test(String((tr.condition && tr.condition.text) || "").trim()));   // (trip3 Aboleth Spawn: the watch head)
     // e2 (Mistbind Clique): "When a Faerie is championed with this creature, …" (702.72): not an enters trigger; cards.js champion
     // queues it when the keyword exiles a card of that kind (rd.championed: never on the plain enters event)
     { const cm = /^when an? ([a-z]+) is championed with (?:this creature|~)$/i.exec(String((tr.condition && tr.condition.text) || '').trim()); if (cm && rd.self) { rd.championed = cm[1].toLowerCase(); rd.condRead = true; } }
@@ -366,6 +371,7 @@ function objFits1(G, rd, o, src, F) {
  */
 function fits(g, rd, evt, src, F) {
   const o = evt.obj; if (!o) return false;
+  if (rd.watch || evt.watch) return !!(rd.watch && evt.watch && evt.watch.kind === rd.watch);   // (trip3 Aboleth Spawn: only the queued watch event)
   const mine = evt.controller !== 'opp';
   if (rd.self || (rd.orSelf && o === src)) {
     if (o !== src || !mine) return false;

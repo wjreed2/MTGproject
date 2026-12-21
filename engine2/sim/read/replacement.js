@@ -460,6 +460,9 @@ function one(rec, def) {
     return { form: 'enters_strip', mult: 2, types: ['artifact', 'creature', 'enchantment'], simple: true, cls: { kind: 'read_elsewhere' } }; }
   if (/^as ~ enters, pay any amount of life\.?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life') return { form: 'enters_pay_life', simple: true, cls: { kind: 'read_elsewhere' } };
   // T326 (Lich): "As ~ enters, you lose life equal to your life total." (read/lose_life.js lose_all), run as it enters
+  // trip3 (Deadpool, Trading Card): "As ~ enters, you may exchange his text box and another creature's." (614.12, done as it enters:
+  // read/change_type.js 'text_box_swap' self; effects.js; text-fx.js boxSwap, for good)
+  if (/^as ~ enters, you may exchange (?:his|her|its|their) text box and another creature's$/.test(t) && effs.length === 1 && effs[0].op === 'change_type') return { form: 'enters_box_swap', simple: true, cls: { kind: 'read_elsewhere' } };
   if (/^as ~ enters, you lose life equal to your life total\.?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life') return { form: 'enters_lose_all', simple: true, cls: { kind: 'read_elsewhere' } };
   if (effs.length > 0 && (/etb|enter/.test(ev) || effs.some(e => e.op === 'put_counter' || (e.op === 'branch' && (e.sub || []).some(x => x && x.op === 'put_counter')))) && effs.every(e => (e.op === 'put_counter' && /^enters_(?:with|on)$/.test(RPC.read(e, a, null, 'replacement').form)) || e.op === 'tap'
     // P53 (raid, revolt, morbid): "enters with … counters on it if <condition>" filed as a branch around the enters-with; the branch part reads the condition
@@ -495,6 +498,12 @@ function one(rec, def) {
   // itself (read/set_pt.js) and that keyword (read/grant_keyword.js plain, on itself, for as long as it stays)
   if (effs.length === 1 && effs[0].op === 'modal' && require('./set_pt').SHAPE_CHOICE.test(t) && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2
     && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 2 && L[0] && L[0].op === 'set_pt' && L[1] && L[1].op === 'grant_keyword' && selfTgt(L[1]); }))
+    return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  // trip3 (Mimeoplasm, Revered One): "As ~ enters, exile up to X creature cards from your graveyard. It enters with three +1/+1 counters
+  // on it for each creature card exiled this way": both run as it enters (614.1c, Game#_entered), the exile first (its X the spell's;
+  // the cards marked exiled with it, 607.2a, for "a creature card exiled with it"), the count carried to the counters
+  if (/^as ~ enters, exile up to x creature cards from your graveyard\. it enters with (?:a|one|two|three) \+1\/\+1 counters? on it for each creature card exiled this way$/.test(t) && effs.length === 2
+    && effs[0].op === 'exile' && effs[0].n && effs[0].n.kind === 'x' && effs[1].op === 'put_counter' && RPC.read(effs[1], a, null, 'replacement').form === 'enters_with')
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // T316: "As ~ enters, remove all counters from all permanents. ~ enters with a +1/+1 counter on it for each counter removed
   // this way" (Thief of Blood): the data files the two sentences as two records of the same line; both run as it enters (614.1c,

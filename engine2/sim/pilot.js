@@ -1088,6 +1088,14 @@ function makePilot(options) {
         break;
       }
     }
+    // trip3 (Henzie "Toolbox" Torre): a blitz another permanent grants (Game#grantKwCard), tried as a printed one: main phase 1, the card
+    // not castable the ordinary way
+    if (g.phase === 'main1') for (const o of g.you.hand) {
+      if (o.def.isLand || out.some(x => x.obj === o) || o.def.alternative.some(a => a.name === 'blitz') || !g.grantKwCard(o, 'blitz')) continue;
+      const pr = priority(g, o), info = pr > 0 && g.castable(o, 'blitz'); if (!info) continue;
+      if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
+      out.push({ obj: o, info, pr: pr - 5 });
+    }
     // Mutate: onto a creature already in play — the merged creature can attack now if the host could,
     // and "whenever this creature mutates" fires. Preferred over the ordinary cast when a host exists.
     for (const o of g.you.hand.concat(g.you.command)) {
@@ -1237,6 +1245,11 @@ function makePilot(options) {
       const info = g.castable(o, 'plot_exile'); if (!info) continue;
       if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
       out.push({ obj: o, info, pr: trig ? Math.max(2, pr - 1) : 2 });
+    }
+    // trip3 (Fblthp, Lost on the Range): the top card of the library, plotted for its mana cost when it is worth casting and mana is spare
+    if (g.phase === 'main2' && ex('plot') && g.you.library[0] && !g.you.library[0].def.isLand && g.plotTopOk && g.plotTopOk()) {
+      const o = g.you.library[0], pr = priority(g, o), info = pr > 0 && g.castable(o, 'plot_exile');
+      if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr: 2 });
     }
     for (const o of g.you.exile) if (o.foretold && o.foretold !== g.turnKey) { const pr = priority(g, o), info = pr > 0 && g.castable(o, 'foretell'); if (info) out.push({ obj: o, info, pr }); }
     // Aftermath: the second half, from the graveyard only, then exiled.
@@ -2098,7 +2111,13 @@ function makePilot(options) {
       return cands.slice().sort((a, b) => (mine(a) ? 1 : 0) - (mine(b) ? 1 : 0) || (mine(a) ? worth(a) - worth(b) : worth(b) - worth(a))).slice(0, n);
     },
     /** Exile N cards from this player's own hand because an effect makes them: the ones it values least. */
-    chooseExileFromHand(g, cands, n) {
+    chooseExileFromHand(g, cands, n, src) {
+      // trip3 (Alaundo the Seer): a card exiled with time counters equal to its mana value that it casts free when the last comes off
+      // (read/grant_ability.js exile_tick_cast free): a spell, the costliest that is back within four ticks, else the cheapest
+      if (src && src.def && /time counters on it equal to its mana value\. it gains "when the last time counter is removed from this card, if it's exiled, you may cast it without paying its mana cost/i.test(String(src.def.text || ''))) {
+        const nl = cands.filter(o => !o.def.isLand && (o.def.mv || 0) > 0), soon = nl.filter(o => o.def.mv <= 4);
+        if (nl.length) return (soon.length ? soon.sort((a, b) => b.def.mv - a.def.mv) : nl.sort((a, b) => a.def.mv - b.def.mv)).slice(0, n);
+      }
       return cands.slice().sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n);
     },
     /** T177 (Aminatou's Augury): a spell of several card types cast with "one spell of each card type" permissions uses up ONE

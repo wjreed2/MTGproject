@@ -517,6 +517,8 @@ function grammar(rd, w) {
   // (c5c34c The Borg Queen: "assimilate that card", the creature card exiled before it)
   { const as = /^assimilate ((?:up to one |a |an |target )[a-z ,'-]+?|that card)$/.exec(s); if (as) { rd.assimilate = true; s = 'put ' + as[1].replace(/ (exiled with (?:it|this [a-z]+))$/, ' $1') + ' onto the battlefield under your control'; } }
   s = s.replace(/^roll two d\d+ and choose one result\. (?=return\b)/, '');
+  // trip3 (Comet, Stellar Pup): a die result's mode "3 — [−1], then return a card …": the loyalty change is the remove_counter beside it
+  s = s.replace(/^\d+(?: or \d+)? — \[[+\u2212-]\d+\], then (?=return\b)/, '');
   // e2 (Pair o' Dice Lost): "Roll two six-sided dice. Return any number of cards with total mana value X or less …, where X is the total
   // of those results": the dice are the amount's (read/amount.js diceSum, the data's X)
   if (/^roll two six-sided dice\. return any number of cards with total mana value x or less from your graveyard to your hand, where x is the total of those results$/.test(s)) s = s.replace(/^roll two six-sided dice\. /, '').replace(/, where x is the total of those results$/, '');   // e2 (Grave Endeavor): the dice are the amount's (read/amount.js endeavor)
