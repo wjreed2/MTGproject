@@ -607,6 +607,9 @@ function readWords(s, e, a, kind, def) {
       && /^those players put the exiled cards onto the battlefield, then shuffle\.?$/.test(lc(sub[2].text || '').trim())) {
       for (const x of sub) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, configurable: true, writable: true }); } catch (_) {} }
       return { form: 'removed_ctl_reveal', rest: 'shuffle', kinds: ['artifact', 'creature'], exileFirst: true, destroyed: true }; } }
+  // c5c34c (Tombstone Stairwell): "each player creates a 2/2 black Zombie creature token with haste named Tombspawn for each creature
+  // card in their graveyard": each player, as many as the creature cards in their own graveyard (effects.js removed_ctl_token gyEach)
+  if (/^each player creates an? [^,]+? token(?: with [a-z ]+?)?(?: named [a-z]+)? for each creature card in their graveyard$/.test(s) && sub.length === 1 && sub0 && sub0.op === 'create_token') return { form: 'removed_ctl_token', gyEach: 'creature' };
   // T326 (Kamahl's Summons): "Then each player creates a 2/2 … token for each card they revealed this way": one token per card, by the
   // player who revealed it (the reveal before it read whose 'each': effects.js ctx.revealedEach)
   { const L = (a && a.effects) || [], i = L.indexOf(e);

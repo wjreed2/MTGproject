@@ -1168,7 +1168,7 @@ const READ_TAIL = [
   [/^if this creature has (defender|flying|trample|haste|vigilance|reach|menace|first strike|double strike|deathtouch|lifelink)$/, m => ({ k: 'has_kw', who: 'self', kw: m[1] })],
   [/^if it doesn'?t have (defender|flying|trample|haste|vigilance|reach|menace|first strike|double strike|deathtouch|lifelink)$/, m => ({ k: 'has_kw', who: 'it', kw: m[1], neg: true })],
   [/^if it'?s not suspected$/, () => ({ k: 'state', who: 'it', what: 'suspected', neg: true })],
-  [/^if this creature is on the battlefield$/, () => ({ k: 'on_bf' })],
+  [/^if this (?:creature|enchantment|artifact|permanent) is on the battlefield$/, () => ({ k: 'on_bf' })],   // (c5c34c: Tombstone Stairwell's enchantment)
   // P/T of the event's creature against this creature's: "if that creature's power is greater than this creature's" (Pelt
   // Collector), "if that creature has greater power or toughness than this creature" (Evolving Adaptive), "if it has greater
   // power or toughness than Hulkling", "if its power is greater than this creature's power or its toughness is greater than

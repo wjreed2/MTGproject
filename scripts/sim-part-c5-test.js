@@ -1598,5 +1598,33 @@ row("cast: a Wall; at level 1 Mind Stone entering does nothing; level 2: the nex
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+const TSTAIR = 'Tombstone Stairwell';
+console.log("Tombstone Stairwell: each upkeep each player creates a 2/2 haste Zombie named Tombspawn per creature card in their graveyard; at each end step and when it leaves, those tokens are destroyed");
+row("my upkeep: me (2 creature cards in graveyard) makes two Tombspawn, op (1) one, op2 none; the end step destroys them", () => {
+  const H = mk({ me: [TSTAIR, 'Swamp x4', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const st = H.put('me:' + TSTAIR); for (let i = 0; i < 4; i++) H.put('me:Swamp');
+  H.put('me:Hill Giant', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); H.put('op:Hill Giant', 'graveyard');
+  const ts = h => h.bf.filter(x => x.isToken && x.def.name === 'Tombspawn');
+  let mid = null;
+  H.turn('me', { main2: () => { mid = [ts(g).length, ts(o).length, ts(o2).length, ts(g)[0] && g.chars(ts(g)[0]).power]; } });
+  check('upkeep: 2 / 1 / 0 Tombspawn, 2/2s', mid && mid[0] === 2 && mid[1] === 1 && mid[2] === 0 && mid[3] === 2, [mid, H.log(/Tombspawn|Stairwell|cumulative|age/i, 10)]);
+  check('Stairwell kept (cumulative upkeep paid)', st.zone === 'battlefield', [st.zone]);
+  check('end step: all destroyed', ts(g).length === 0 && ts(o).length === 0, [ts(g).length, ts(o).length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the Stairwell leaves the battlefield: its tokens are destroyed at once", () => {
+  const H = mk({ me: [TSTAIR, 'Swamp x4', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const st = H.put('me:' + TSTAIR); for (let i = 0; i < 4; i++) H.put('me:Swamp');
+  H.put('op:Hill Giant', 'graveyard');
+  const ts = h => h.bf.filter(x => x.isToken && x.def.name === 'Tombspawn');
+  let before = null, after = null;
+  H.turn('me', { main2: () => { before = ts(o).length; g.destroy(st); H.settle(); after = ts(o).length; } });
+  check('op had one Tombspawn; destroyed as the Stairwell left', before === 1 && after === 0, [before, after, H.log(/Tombspawn|Stairwell/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

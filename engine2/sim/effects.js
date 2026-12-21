@@ -2959,7 +2959,7 @@ const OPS = {
     // T326 batch K (read/destroy.js 'src_tokens', Saproling Burst): the tokens this source made during the stint that just ended
     if (rd.form === 'src_tokens') {
       if (ctx.announcing) return false;
-      const s = ctx.src, was = s && s.lki ? s.lki.moves - 1 : null;
+      const s = ctx.src, was = s && s.zone === 'battlefield' ? s.moves || 0 : s && s.lki ? s.lki.moves - 1 : null;   // (c5c34c: still there, Tombstone Stairwell's end step: this stint's)
       if (was == null) return false;
       const toks = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.isToken && o.madeBySrc === s && o.madeBySrcMoves === was).map(o => [h, o]));
       let n = 0; for (const [h, o] of toks) if (h.destroy(o, rd.noRegen ? { noRegen: true } : undefined)) { n++; (ctx.died = ctx.died || []).push(o); }
@@ -19884,7 +19884,7 @@ function runList0(g, list, ctx) {
       // T309 rd.nontoken (Declaration in Stone): only the nontoken creatures removed count
       // T326 rd.targets (Soul of Emancipation, "for each of those permanents"): each target the destroy before it chose, destroyed or not
       const prevE = rdr.targets ? list[list.indexOf(e) - 1] : null, tPicked = prevE && ctx.picked ? (ctx.picked.get(prevE) || []).filter(o => o && !o.kind) : null;
-      const controllers = rdr.revealed ? (ctx.revealedEach || []).map(x => x[1]) : tPicked ? tPicked.map(o => o.home || g) : gone ? gone.map(o => o.home || g) : rdr.nontoken ? (ctx.removedAll || []).filter(o => o && !o.isToken).map(o => o.home || g) : ctx.exiledControllers || (ctx.removedAll || []).map(o => o.home || g);
+      const controllers = rdr.gyEach ? apnap(g, [g].concat(g.livingOpps())).map(x => seatGame(g, x)).filter(Boolean).flatMap(h => Array(h.you.graveyard.filter(c => c.def.types && c.def.types.has(rdr.gyEach)).length).fill(h)) : rdr.revealed ? (ctx.revealedEach || []).map(x => x[1]) : tPicked ? tPicked.map(o => o.home || g) : gone ? gone.map(o => o.home || g) : rdr.nontoken ? (ctx.removedAll || []).filter(o => o && !o.isToken).map(o => o.home || g) : ctx.exiledControllers || (ctx.removedAll || []).map(o => o.home || g);
       const token = Object.assign({}, e.sub[0], { target: { who: 'you' }, n: { kind: 'fixed', value: rdr.n || 1 } });
       const tokenCtx = { src: ctx.src, phantom: false, quiet: true };
       const frame = COV.COV.on ? COV.enter(g, e.sub[0], tokenCtx) : null;

@@ -2121,6 +2121,14 @@ function finishDef(def) {
       if (Array.isArray(def.abilities)) def.abilities.push(a);
     }
   }
+  // c5c34c (Tombstone Stairwell): "At the beginning of each end step and when this enchantment leaves the battlefield, …" filed as
+  // the end step's trigger alone: the leaving half is a record of its own, the same words (read/destroy.js src_tokens)
+  for (const r of (def.triggers || []).slice()) {
+    const ra = r && r.a;
+    if (!ra || !ra.trigger || ra.trigger.event !== 'end_step' || !/^at the beginning of each end step and when this [a-z]+ leaves the battlefield, /i.test(String(ra.text || '').trim())) continue;
+    const lt = String(ra.text).trim().replace(/^at the beginning of each end step and when (this [a-z]+) leaves the battlefield, /i, (m0, w) => 'When ' + w + ' leaves the battlefield, ');
+    def.triggers.push({ a: Object.assign({}, ra, { text: lt, trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you', condition: null } }), idx: r.idx + ':ltb', endLtb: true });
+  }
   // K8b: reconfigure <mana> (702.151a): "[Cost]: Attach this permanent to another target creature you control. Activate only as a
   // sorcery." and "[Cost]: Unattach this permanent. Activate only if this permanent is attached to a creature and only as a
   // sorcery." Both made here from read/keyword.js rdKw.reconfigure; the data's own (often missing: The Reality Chip, Rabbit
