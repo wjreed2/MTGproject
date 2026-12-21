@@ -2851,6 +2851,31 @@ row('Spell Syphon: two blue permanents: op\'s Hill Giant countered with one spar
   }
 });
 
+// trip3 (Bartered Cow): "When this creature dies and when you discard this card, create a Food token." (read/trigger_leave.js: the
+// discard half is its own record)
+row('Bartered Cow: one Food when it dies, one when it is discarded', () => {
+  for (const how of ['dies', 'discard']) {
+    const H = mk({ me: ['Bartered Cow'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    if (how === 'dies') { const c = H.put('me:Bartered Cow'); g.sacrifice(c); } else { const c = H.put('me:Bartered Cow', 'hand'); g.discard(c); }
+    H.settle();
+    check(how + ': one Food', H.bf('me').filter(n => n.startsWith('Food')).length === 1 && H.z('me', 'graveyard').includes('Bartered Cow'), [H.bf('me'), H.z('me', 'graveyard')]);
+    check(how + ': no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+// trip3 (Creeping Chill): "When Creeping Chill is put into your graveyard from your library, you may exile it. If you do, …"
+// (read/trigger_mill.js: the card's own name, a trigger from the graveyard)
+row('Creeping Chill: milled, exiled from the graveyard: 3 damage to each opponent, 3 life', () => {
+  const H = mk({ me: ['Creeping Chill'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), c = H.put('me:Creeping Chill', 'library'), L = g.you.library; L.splice(L.indexOf(c), 1); L.unshift(c);
+  const lv = H.t.games.map(x => x.you.life);
+  g.mill(1); H.settle();
+  const d = H.t.games.map((x, i) => x.you.life - lv[i]);
+  check('exiled; me +3, op -3, op2 -3', H.z('me', 'exile').includes('Creeping Chill') && d.join() === '3,-3,-3', [d, H.z('me', 'exile'), H.log(/Creeping/)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

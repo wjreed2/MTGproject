@@ -168,6 +168,8 @@ function readHead1(text, def, ev) {
   // half is read/trigger_cast_spell.js's record)
   // (T326, Kratos, Stoic Father: "Whenever you attack with one or more Gods and whenever a God dies": the attack half is its own record)
   { const km = /^whenever you attack with [a-z ]+? and (whenever (?:a|an|another) [a-z]+ dies(?:,.*)?)$/.exec(l); if (km) { rd.pair = 'attack'; l = km[1]; } }
+  // trip3 (Bartered Cow): "When this creature dies and when you discard this card, …": the discard half is read/trigger_discard.js's record
+  { const dm = /^(when this [a-z]+ dies) and when you discard (?:this card|~)(,.*)?$/.exec(l); if (dm) { rd.pair = 'discard'; l = dm[1] + (dm[2] || ''); } }
   { const pm = /^(when(?:ever)?) (?:you cycle (?:this card|~)|you cast (?:this spell|~)|this [a-z]+ enters|~ enters|an opponent casts a spell during your turn) and when(?:ever)? (.*)$/.exec(l); if (pm) { rd.pair = /cycle/.test(l.slice(0, 30)) ? 'cycle' : /an opponent casts/.test(l.slice(0, 30)) ? 'opp_cast' : /cast/.test(l.slice(0, 30)) ? 'cast' : 'etb'; l = pm[1] + ' ' + pm[2]; } }
   // the head ends at the first comma after its verb ("whenever another Goblin, Orc, or Army you control dies, …")
   let head; { const ps = l.split(/,\s/); let i = 0; head = ps[0]; while (!LEAVE_VERB.test(head) && i + 1 < ps.length) head += ', ' + ps[++i]; if (!LEAVE_VERB.test(head)) head = ps[0]; }
