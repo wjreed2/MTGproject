@@ -949,6 +949,7 @@ function fam274(s) {
   if ((m = R("(?:([a-z]+) )?cards? in (?:your )?opponents' (hand|graveyard)s?").exec(s)) && (!m[1] || PP_CARD.has(m[1]))) return { what: 't274', k: 'oppCards', zone: m[2], cardType: m[1] || null };
   if ((m = R('(.+?) you control').exec(s))) { const nn = ppNoun(m[1]); if (nn && nn.alts && nn.words.length) return { what: 'count', count: 'pp', zone: 'battlefield', who: 'you', noun: m[1], nn }; }
   if ((m = R('(.+?) defending player controls').exec(s))) { const nn = ppNoun(m[1]); if (nn) return { what: 't274', k: 'defPerms', nn }; }
+  if (R('(?:each )?kinds? of counters? on (?:it|this creature|this permanent)').test(s)) return { what: 't274', k: 'ctrKindsSelf' };   // the source's own (a granted trigger's: the creature that has it)
   if ((m = R('different kinds of counters among (permanents|creatures|artifacts|lands) you control').exec(s))) return { what: 't274', k: 'ctrKinds', nn: ppNoun(m[1]) };
   // (T310: "among other creatures you control", Ascendant Acolyte: not the source itself)
   if ((m = R('(?:([a-z]+|[+-]\\d+\\/[+-]\\d+) )?counters? (?:on|among) (other )?(permanents|creatures|artifacts|lands) you control').exec(s)) && m[1] !== 'different') return Object.assign({ what: 't274', k: 'ctrsYou', kind: m[1] || null, nn: ppNoun(m[3]) }, m[2] ? { other: true } : {});

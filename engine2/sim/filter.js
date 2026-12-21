@@ -576,7 +576,10 @@ function interpretText(text) {
   eat(/^you and permanents you control$/g, null);
   // Grishnákh, Brash Instigator: "…with power less than or equal to the amassed Army's power" (the Army its controller has; before Yasova's
   // "power less than …'s power", which would take these words too)
-  eat(/\b(?:with )?power less than or equal to the amassed army'?s power\b/g, (g, o, src) => { const h = (src && src.home) || g; const army = h.bf.find(x => x.def.subLc.includes('army')); return !!army && (o.home || g).chars(o).power <= h.chars(army).power; });
+  eat(/\b(?:with )?power less than or equal to the amassed army'?s power\b/g, (g, o, src) => { const h = (src && src.home) || g; const army = h.bf.find(x => x.def.subLc.includes('army'));
+    // (no Army yet: the target is being chosen as the ability is announced, before its amass N makes one with N counters, 701.47a)
+    if (!army) { const am = src && src.def && /\bamass (?:[a-z]+ )?(\d+)\b/i.exec(String(src.def.text || '')); return !!am && (o.home || g).chars(o).power <= +am[1]; }
+    return (o.home || g).chars(o).power <= h.chars(army).power; });
   // e2 (Earthshape): "Earthbend 3. Then each creature you control with power less than or equal to that land's power gains …": the
   // land this resolution earthbent (effects.js ctx.earthLand), its power now
   eat(/\b(?:with )?power less than or equal to that land'?s power\b/g, (g, o) => { const c = (g.table || g).runCtx, L = c && c.earthLand; return !!L && L.zone === 'battlefield' && (o.home || g).chars(o).power <= (L.home || g).chars(L).power; });
@@ -1162,6 +1165,7 @@ function amount274(g, r, ctx) {
     case 'tpPerms': return null;   // T295: counted by quantity (the player chosen as a target, keyed on the amount)
     case 'defPerms': { const d = defendingGame(g, src, obj); if (!d || d === 'many') return d === 'many' ? null : 0; return d.bf.filter(o => ppFits(d, o, r.nn, src)).length; }
     case 'ctrsYou': return me.bf.filter(o => (!r.other || o !== src) && ppFits(me, o, r.nn, src)).reduce((k, o) => k + Object.entries(o.counters || {}).filter(([c, v]) => v > 0 && (!r.kind || c === r.kind)).reduce((a, [, v]) => a + v, 0), 0);
+    case 'ctrKindsSelf': return src && src.counters ? Object.values(src.counters).filter(v => v > 0).length : 0;
     case 'ctrKinds': { const ks = new Set(); for (const o of me.bf) if (ppFits(me, o, r.nn, src)) for (const [c, v] of Object.entries(o.counters || {})) if (v > 0) ks.add(c); return ks.size; }
     // ("it": the creature the effect is about: its object, else the event's creature (a blocked creature's trigger), else the source)
     case 'blockers': { const o = [obj, ctx && ctx.evt && ctx.evt.obj, src].find(x => x && x.zone === 'battlefield' && (x.home || g).isCreature(x)) || src; if (!o) return null; const n = (o.home || g).blockersOf(o).length; return r.beyond ? Math.max(0, n - 1) : n; }
@@ -2561,6 +2565,7 @@ function evalRd(g, rd, ctx, src) {
     case 'searched_not_named': { const c = ctx && [].concat(ctx.last || [])[0]; if (!c || !c.def || !ctx.tpName) return false; return c.def.types.has(rd.type) && c.def.name !== ctx.tpName; }   // T326 (Sphinx Ambassador)
     case 'bid_won': if (ctx && ctx.announcing) return true; return ctx && ctx.bidWon != null ? !!ctx.bidWon : undefined;   // T326 (Mages' Contest: as it is cast, the counter's target is chosen, 601.2c)
     case 'secret_match': return ctx && ctx.secretMatch != null ? !!ctx.secretMatch : undefined;   // T326 (Expert-Level Safe)
+    case 'self_dealt_pl': { const o = src || (ctx && ctx.src), ev = ctx && ctx.evt, v = ev && ev.victim; if (!o || !v) return undefined; const k = g.dmgKey(); return (o.dealtPlKey === k && o.dealtPl ? o.dealtPl.get(v.game || v) || 0 : 0) >= rd.n; }   // trip3 (Vessel of the All-Consuming)
     case 'self_dealt': { const o = src || (ctx && ctx.src); if (!o) return undefined; const k = g.dmgKey(); return (o.dealtAmtKey === k ? o.dealtAmt || 0 : 0) >= rd.n; }   // T326 (Chandra, Fire of Kaladesh)
     case 'revealed_shares_type': { if (!ctx || ctx.announcing) return undefined; const sp = ctx.evt && ctx.evt.obj; if (!sp) return false;   // T326 (Gandalf, Westward Voyager)
       const CT = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'], st = CT.filter(t => sp.def.types.has(t));

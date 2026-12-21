@@ -248,9 +248,10 @@ function lineUnread(def, word, line) {
   // activated ability ("Imprint — {T}: Exile target artifact card from a graveyard") read by read/activated.js. What the other
   // lines do with "the exiled card" is their own effects' parts (linked abilities, 607).
   if (word === 'imprint') {
-    const r = recOf(def, line, ['triggers', 'activated', 'manaAbilities']);
+    const r = recOf(def, line, ['triggers', 'activated', 'manaAbilities', 'replacements']);
     if (!r) return 'imprint: no ability for: ' + body.slice(0, 80);
-    if (r.kind === 'triggers') {
+    if (r.kind === 'replacements') { const rr = require('./replacement').read(r.r, def); if (rr && rr.unread) return 'imprint: ' + String(rr.unread).slice(0, 80); }   // (trip3 Dermotaxi: "As this Vehicle enters, exile …")
+    else if (r.kind === 'triggers') {
       const ev = r.r.a.trigger && r.r.a.trigger.event; let rd = null;
       try { rd = require('./trigger_' + ev).read(r.r, def); } catch (_) { return 'imprint filed as ' + ev + ': ' + body.slice(0, 80); }
       if (rd && rd.unread) return 'imprint head: ' + String(rd.unread).slice(0, 80);

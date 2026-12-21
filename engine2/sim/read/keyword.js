@@ -979,9 +979,9 @@ function actions(def) {
         if (N !== 'x') e.n = { kind: 'fixed', value: N };
         e.counter_kind = '+1/+1';
       } else {
-        if (N === 'x') { e.kwAct = { name, n: N, unread: noRem(a.text).trim() }; continue; }   // support X: unread (SPECIAL.support); the handler records the gap
+        // support X: up to X targets, X as paid (107.3a; effects.js counts them from the X paid)
         e.n = { kind: 'fixed', value: 1 }; e.counter_kind = '+1/+1';
-        e.target = { who: 'any', object: Object.assign({ types: ['creature'] }, perm ? { other: true } : {}), up_to: true, n_targets: N };
+        e.target = Object.assign({ who: 'any', object: Object.assign({ types: ['creature'] }, perm ? { other: true } : {}), up_to: true }, N === 'x' ? {} : { n_targets: N });
       }
       delete e.rd;
       e.kwAct = { name, n: N };
@@ -1389,6 +1389,8 @@ function tokenForms(name, s, def) {
   // T326: "When you do, … deals X damage …, where X is the amassed Army's power" (Foray of Orcs): the Army the amass before it put
   // counters on (amount.js 'amassed', effects.js ctx.amassed), not a token of its own
   if (name === 'amass' && /\bwhere x is the amassed army'?s power\b/.test(s)) out.push('amassed');
+  // (Grishnákh: "… target … with power less than or equal to the amassed Army's power": read/gain_control.js rd.army, filter.js)
+  if (name === 'amass' && /\bwith power less than or equal to the amassed army'?s power\b/.test(s)) out.push('amassed');
   if (new RegExp('\\bsacrific(?:e|es|ed|ing) ' + NUMWORD + '?\\s?(?:untapped |tapped )?(?:[a-z]+ )?' + N + '\\b').test(s)) out.push('sacrifice');
   // e2 (Skullport Merchant): "Sacrifice another creature or a Treasure": the cost's filter takes either (filter.js interpretText)
   else if (new RegExp('\\bsacrific(?:e|es|ed|ing) (?:another |an? )?(?:creature|artifact|enchantment|land|planeswalker) or an? ' + N + '\\b').test(s)) out.push('sacrifice');
@@ -1668,8 +1670,9 @@ SPECIAL.cipher = (def, lines) => {
 };
 // K7: freerunning (702.173a): "Freerunning [mana cost]" (rd.cost; cards.js def.freerunning, Game#castable mode 'freerunning'
 // once an Assassin or commander of ours dealt combat damage to a player this turn). A cost that is not mana ("Freerunning—Return
-// a blue creature you control to its owner's hand", Escape Detection) is unread.
-SPECIAL.freerunning = (def, lines) => kwCost(def, lines, 'freerunning', { x: true });
+// a blue creature you control to its owner's hand", Escape Detection) is read by cards.js parseOptCost (rd.parts: def.freerunParts,
+// paid by Game#cast; Game#castable checks they can be).
+SPECIAL.freerunning = (def, lines) => kwCost(def, lines, 'freerunning', { x: true, parts: true });
 // K7: blight (keyword action: that player puts N -1/-1 counters on a creature they control). Each printed line naming it is
 //   a cost  "As an additional cost to cast this spell, [you may] blight N[ or pay {c}]." (read/cost.js, part cost:additional),
 //           "<costs>, Blight N[, …]: …" (read/activated.js, part activated), "Ward—Blight N." (read/ward.js, keyword:ward):
@@ -2117,7 +2120,8 @@ DONE.push('discover');
 // second activation by the same object, 400.7; Game#activate marks it). Lines that only name exhaust abilities ("whenever
 // you activate an exhaust ability", Elvish Refueler, Boom Scholar) are their own parts' (trigger, restriction, cost_reduction).
 SPECIAL.exhaust = (def) => {
-  const printed = String((def.faceText || '') + '\n' + (def.text || '')).split('\n').filter(l => /^\s*exhaust\s*[\u2014-]/i.test(l)).length;
+  // (trip3 Avatar Kuruk: a back face's faceText and text hold the same line: each printed line once, by its cost)
+  const printed = new Set(String((def.faceText || '') + '\n' + (def.text || '')).split('\n').map(l => l.trim()).filter(l => /^exhaust\s*[\u2014-]/i.test(l)).map(l => l.split(':')[0].toLowerCase())).size;   // (the cost head: a faceText line may be cut short)
   const RA = require('./activated');
   const recs = (def.abilities || []).filter(a => a && a.kind === 'activated' && RA.read(a, def).exhaust);
   if (printed && recs.length >= printed) return { param: null, restriction: null, cost: null, n: printed };
@@ -2643,6 +2647,8 @@ SPECIAL.double = (def) => {
     const t = noAw(String(a.text || '').replace(/\([^)]*\)/g, ' '));
     if (!DOUBLE_WORD.test(t)) continue;
     if (a.rdRep && a.rdRep.form === 'damage_mod' && a.rdRep.cls && a.rdRep.cls.mult === 2) { n++; continue; }
+    // trip3 (Game of Chaos): "Double the life stakes with each flip." after its two flip branches: effects.js chaosLoop doubles them
+    if (/\bdouble the life stakes with each flip\.?$/i.test(t.trim()) && (a.effects || []).filter(e => e && e.op === 'branch' && /^if you (?:win|lose) the flip, you (?:gain|lose) 1 life and (?:target|that) opponent (?:loses|gains) 1 life, and (?:you decide|that player decides) whether to flip again\.?$/i.test(String(e.text || '').trim())).length === 2) { n++; continue; }
     const vs = regenEffects(a.effects, []).map(e => dblRead(e, a, def)).filter(Boolean);
     if (vs.includes('no') || !vs.includes('yes')) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
     n++;

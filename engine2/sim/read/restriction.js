@@ -183,6 +183,8 @@ const LOCKS = [
   // T326 (Uphill Battle): "Creatures played by your opponents enter tapped." (cast: Game#_entered from the stack)
   [/(?:^|\n|\. )creatures played by your opponents enter (?:the battlefield )?tapped\.?(?:$|\n)/i, () => ({ kind: 'enter_tapped', types: ['creature'], played: true })],
   [/(nonbasic |snow )?lands your opponents control enter (?:the battlefield )?tapped/i, m => ({ kind: 'enter_tapped', types: ['land'], nonbasic: /nonbasic/i.test(m[1] || ''), snow: /snow/i.test(m[1] || '') })],
+  // trip3 (Radiant Restraints): "Creatures enchanted player controls enter tapped." (a Curse: only the enchanted player, Table#locksOn l.enchanted)
+  [/(?:^|\n|\. )creatures enchanted player controls enter (?:the battlefield )?tapped\.?(?:$|\n)/i, () => ({ kind: 'enter_tapped', types: ['creature'], enchanted: true })],
   // P44: Orb of Dreams, "Permanents enter tapped." (every player's, not the Orb itself: it is not on the battlefield yet).
   [/(?:^|\n|\. )permanents enter (?:the battlefield )?tapped\.?(?:$|\n)/i, () => ({ kind: 'enter_tapped', types: ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'], all: true })],
   // P33f (DET4 D1d): "Artifacts your opponents control enter tapped" (Manglehorn), "Non-Phyrexian creatures enter tapped"
@@ -663,7 +665,7 @@ const NO_REGEN = /^(?:it|they|that creature|those creatures|the destroyed creatu
 const NO_REGEN_TURN = /^(?:it|that creature|this creature|target creature|those creatures|a creature dealt damage this way|the creature dealt damage)? ?can'?t be regenerated this turn\b/i;
 const noRegenIn = t => /\b(?:it|they|that creature|those creatures) can'?t be regenerated\b/i.test(String(t || ''));
 const untapsNot = t => /doesn'?t untap|don'?t untap/i.test(String(t || ''));
-const LOSE_KW = '(hexproof|indestructible|flying|trample|shroud|vigilance|reach|lifelink|deathtouch|menace|first strike|double strike|haste|defender|ward|shadow|flanking|infect|protection|all landwalk abilities|(?:swamp|island|forest|mountain|plains|desert)walk)';   // T49: landwalks (Hammerheim's 'all landwalk abilities': every walk, read/keyword.js WALKS)   // T18: protection (every 'protection from'; table.js protTexts honours ch.noProt)
+const LOSE_KW = '(banding and all "bands with other" abilities|hexproof|indestructible|flying|trample|shroud|vigilance|reach|lifelink|deathtouch|menace|first strike|double strike|haste|defender|ward|shadow|flanking|infect|protection|all landwalk abilities|(?:swamp|island|forest|mountain|plains|desert)walk)';   // T49: landwalks (Hammerheim's 'all landwalk abilities': every walk, read/keyword.js WALKS)   // T18: protection (every 'protection from'; table.js protTexts honours ch.noProt)
 // P54d: 'loses' too (one creature: "That creature loses flying until end of turn", "This creature gets -2/+2 and loses flying")
 // T18: "... and can't have hexproof or shroud" (Arcane Lighthouse) after the loss: the same keywords, already kept off after every gain
 // until the loss ends (Game#chars mods loseKw), so it is the loss itself (loseKws checks the second list is within the first).
@@ -674,6 +676,7 @@ const LOSE_ST = new RegExp('^(?:[a-z ,/+0-9-]+ )?loses? ' + LOSE_KW + '((?:,? (?
 function loseKws(t, re) {
   const m = re.exec(String(t || '').trim()); if (!m) return null;
   const lost = (m[1] + ' ' + (m[2] || '')).toLowerCase().match(new RegExp(LOSE_KW, 'g'));
+  { const bx = lost.indexOf('banding and all "bands with other" abilities'); if (bx >= 0) lost.splice(bx, 1, 'banding', 'bands with other'); }   // trip3 (Tolaria)
   const ix = lost.indexOf('all landwalk abilities');
   if (ix >= 0) lost.splice(ix, 1, 'swampwalk', 'islandwalk', 'forestwalk', 'mountainwalk', 'plainswalk', 'desertwalk', 'nonbasic landwalk', 'snow landwalk', 'legendary landwalk', 'landwalk');
   if (re === LOSE_RE && m[3]) { const kept = (m[3] + ' ' + (m[4] || '')).toLowerCase().match(new RegExp(LOSE_KW, 'g')); if (!kept.every(k => lost.includes(k))) return null; }
@@ -1110,6 +1113,11 @@ function read(e, a, def, where) {
   if (!rd.form && rd.k === 'cant_activate' && !String(e.text || '').trim() && a && a.kind === 'activated' && def && /\bactivate only if\b/i.test(at)) {
     const ra = require('./activated').read(a, def);
     if (ra && !ra.unread && ra.t && ra.t.conds.length && a.effects.filter(x => x && x.op === 'restriction').length === 1) { rd.form = 'by'; rd.by = 'activated'; rd.kws = null; rd.st = null; } }
+  // trip3 (Tolaria: "… Activate only during any upkeep step." filed as an effect of the ability): read/activated.js timing reads it
+  // onto the ability (rd.t.step 'upkeep', stepOf; Game#activatable honours it)
+  if (!rd.form && rd.k === 'other' && a && a.kind === 'activated' && def && /^activate only during (?:any|your|each|an opponent'?s) upkeep(?: step)?\.?$/i.test(String(e.text || '').trim())) {
+    const ra = require('./activated').read(a, def);
+    if (ra && !ra.unread && ra.t && ra.t.step === 'upkeep') { rd.form = 'by'; rd.by = 'activated'; rd.kws = null; rd.st = null; } }
   // P54k: "<you / your opponents / players> can't win the game [this turn]" filed beside the ability's cant_lose effect (Platinum
   // Angel, Angel's Grace, Abyssal Persecutor, Everybody Lives!): read/cant_lose.js reads the whole sentence (rd.noWin, Table#cantWin);
   // read here only when that effect is read and stops the same win. A granted one (Cloudsteel Kirin) stays unread there and here.

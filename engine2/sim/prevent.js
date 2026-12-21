@@ -251,6 +251,13 @@ function rider(g, sh, take, src, rec) {
     require('./coverage').alias(x, t.eff);
     require('./effects').run(h, [x], { src: sh.obj || null, abilityText: '' });
   }
+  else if (t.k === 'give_chosen_opp') {   // trip3 (Khârn the Betrayer): the permanent, to an opponent of its controller's choice
+    const on = rec.obj || sh.toObj; if (!on || on.zone !== 'battlefield') return;
+    const hc = ctlOf(g, on), opps = hc ? hc.livingOpps() : [];
+    if (!opps.length) return;
+    const p = (opps.length > 1 && hc.pilot.chooseNamedOpp ? hc.pilot.chooseNamedOpp(hc, opps, `gains control of ${on.def.name}`) : null) || opps[0], to = p.game || p;
+    if (to && to !== hc && !to.eliminated) { to.takeControl(on, {}); g.note(`    ${to.name} gains control of ${on.def.name}`); }
+  }
   else if (t.k === 'shuffle_that') {   // e2 (Weeping Angel): "that creature's owner shuffles it into their library"
     const on = rec.obj || sh.toObj; if (!on || on.zone !== 'battlefield') return;
     const hc = ctlOf(g, on); hc.move(on, 'library');

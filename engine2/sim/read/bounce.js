@@ -157,8 +157,13 @@ function classify(e, rd, w0, at, a, def) {
   if (who === 'each_player' && /^each player returns to their hand all cards they own exiled with it$/.test(w) && /^when this [a-z]+ leaves the battlefield\b/.test(at)) return set('exiled_with');
   // T134: "Return / Put a card exiled with this creature / this Saga to / into its owner's hand" (Bane Alley Broker, Roads Go Ever,
   // Ever On): one card its exile marked (607.2a), chosen by this ability's controller as it resolves (no target)
+  // T3 (Gustha's Scepter): "Return a card you own exiled with this artifact to your hand": one of those its controller owns (rd.youOwn)
+  if (!/\btarget\b/.test(w) && /^return a card you own exiled with (?:this (?:artifact|creature|enchantment|permanent)|~) to your hand$/.test(w)) return set('exiled_with', { one: true, youOwn: true });
   if (!/\btarget\b/.test(w) && /^(?:return|put) a card exiled with (?:this (?:artifact|creature|enchantment|permanent|saga)|~) (?:to its owner'?s hand|into its owner'?s hand)$/.test(w)) return set('exiled_with', { one: true });
   if (e.zone_from === 'exile' && /\bthe exiled card\b/.test(w) && (/\bbeholds?\b|\bbehold\b/.test(at + ' ' + lc(def && def.text)) || !!(def && def.keywords && def.keywords.has && def.keywords.has('behold')))) return set('beheld');   // the behold is the card's cost, not this ability's
+  // T3 (Muse Vortex): "Then put the exiled instant and sorcery cards that weren't cast this way into your hand" after a free cast from
+  // among them: the cards this ability exiled of those types still in exile (a card cast left it)
+  if (e.zone_from === 'exile' && /^(?:then )?put the exiled instant and sorcery cards that weren'?t cast this way into your hand$/.test(w) && (a && a.effects || []).some(x => x && x.op === 'play_from_zone')) return set('exiled', { types: ['instant', 'sorcery'] });
   // c5 (Flamewar, Brash Veteran): "Put all exiled cards you own with intel counters on them into your hand": every card of yours in
   // exile with a counter of that kind on it (effects.js bounce 'exiled_ctr')
   { const m = /^put all exiled cards you own with ([a-z+\/0-9-]+) counters on them into your hand$/.exec(w); if (m) return set('exiled_ctr', { ctr: m[1] }); }

@@ -145,6 +145,9 @@ function read(e, a, def) {
   // it and has changeling": the clone's exception (read/copy_permanent.js changelingIfCreature; Game#_entered)
   if (raw === 'changeling' && a && /\benter as a copy of\b.*\bif it'?s a creature, it enters with (?:an?|two|three) additional [^ ]+ counters? on it and has changeling\.?$/i.test(String(a.text || '').trim())) { rd.form = 'read_elsewhere'; rd.where = 'Game#_entered'; return (e.rd = rd); }
   if (!raw) { rd.unread = 'no keyword: ' + (text || at || '(no words)'); return (e.rd = rd); }
+  // trip3 (Primal Prayers): "If you cast a spell this way, you may cast it as though it had flash" after a cost the permanent gives
+  // (read/cost.js energyAlt flash: Game#grantedAlts, Game#flashOk)
+  if (raw === 'flash' && kind === 'static' && /^you may cast it as though it had flash\.?$/i.test(text) && (require('./cost').energyAlt(at) || {}).flash) { rd.form = 'by'; rd.by = 'granted_cost'; rd.condRead = true; return (e.rd = rd); }
   // T326 (Cairn Wanderer): "As long as a creature card with flying is in a graveyard, this creature has flying. The same is true for
   // fear, …, landwalk, …, protection, …": each keyword its own effect, its condition the graveyards' (Game#gyMirror: landwalk and
   // protection are each instance a card there has)

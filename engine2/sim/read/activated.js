@@ -260,6 +260,9 @@ function elsewhereOf(a, other) {
   if (o === 'exile this card from your graveyard' || o === 'put this card from your graveyard on the bottom of your library') return 'graveyard';
   if (/unblocked attack/.test(o) || /^(commander )?ninjutsu\b/i.test(t)) return 'ninjutsu';
   if (o === 'equip') return 'equip';
+  // "Any time you could mulligan and this card is in your hand, you may exile all the cards from your hand, then draw that many
+  // cards" (Serum Powder): no ability on the battlefield; done at the opening hand (Game#setup, before each keep-or-mulligan)
+  if (/^any time you could mulligan and this card is in your hand$/.test(o)) return 'mulligan';
   return null;
 }
 

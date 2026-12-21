@@ -1176,6 +1176,16 @@ function makePilot(options) {
       if (i >= 0) out.splice(i, 1);
       out.push({ obj: o, info, pr });
     }
+    // Offering (trip3, 702.48): the offering cost (a permanent of its type sacrificed, its cost taken off) when cheaper.
+    for (const o of g.you.hand) {
+      if (!o.def.offering || !ex('offering')) continue;   // (the ablation "expert-offering" turns it off, as c5's live offeringWanted)
+      const pr = priority(g, o), info = pr > 0 && g.castable(o, 'offering');
+      if (!info || (reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) continue;
+      const i = out.findIndex(x => x.obj === o), was = i >= 0 ? out[i].info : null;
+      if (was && was.cost.generic + was.cost.pips.length <= info.cost.generic + info.cost.pips.length) continue;
+      if (i >= 0) out.splice(i, 1);
+      out.push({ obj: o, info, pr });
+    }
     for (const o of g.you.hand) {
       if (!o.def.impending || out.some(x => x.obj === o)) continue;
       const pr = priority(g, o), info = pr > 0 && g.castable(o, 'impending');
@@ -1461,6 +1471,19 @@ function makePilot(options) {
     return null;
   }
 
+  // trip3 (Q, Stacking the Deck; Game#exileCopyAct): an exiled card's "Exile a card from your hand: Create a copy of this card. You
+  // may cast the copy." when the copy can be paid now and is worth more than the card it costs (a land once this turn's is played)
+  function exileCopyOption(g) {
+    for (const o of g.you.exile || []) {
+      if (!g.exileCopyOk || !g.exileCopyOk(o)) continue;
+      const pr = priority(g, o);
+      if (!(pr > 0) || !g.exileCopyMake(o, false)) continue;
+      const worth = x => (x.def.isLand ? (g.you.landsPlayed >= g.landPlays() ? 0 : 3) : Math.max(0, priority(g, x)));
+      const fodder = g.you.hand.slice().sort((a, b) => worth(a) - worth(b))[0];
+      if (fodder && worth(fodder) < pr) return { obj: o, fodder };
+    }
+    return null;
+  }
   function cycleOption(g) {
     // P50: every read cycling instance is a hand ability (read/keyword.js cyclingRecords; handAbilityOption uses it). A cycling
     // keyword whose words are unread is not cycled from its parameter (Edge of Autumn's "Sacrifice a land" was free).
@@ -1803,6 +1826,7 @@ function makePilot(options) {
       }
       const ga = graveyardAbilityOption(g);
       if (ga) { g.activateFromGraveyard(ga.obj, ga.rec, ga.info); continue; }
+      { const qc = exileCopyOption(g); if (qc && g.exileCopyAct(qc.obj, qc.fodder)) continue; }
       const cyc = cycleOption(g);
       if (cyc) { g.cycle(cyc.obj, cyc.cost, cyc.plan); continue; }
       break;

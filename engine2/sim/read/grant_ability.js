@@ -58,7 +58,7 @@ function quoted(t) {
 }
 
 /** Kernel trigger events a granted trigger can use (data event → the event the kernel emits). */
-const OBJECT_EVENTS = { etb: 'etb', dies: 'dies', ltb: 'ltb', put_into_graveyard: 'put_into_graveyard', becomes_untapped: 'becomes_untapped', counter_placed: 'counter_placed', attack: 'attack', block: 'block', becomes_blocked: 'becomes_blocked', deal_combat_damage: 'deal_combat_damage', deals_damage: 'deals_damage', dealt_damage: 'dealt_damage', becomes_tapped: 'becomes_tapped', becomes_target: 'becomes_target' };
+const OBJECT_EVENTS = { etb: 'etb', dies: 'dies', ltb: 'ltb', put_into_graveyard: 'put_into_graveyard', becomes_untapped: 'becomes_untapped', counter_placed: 'counter_placed', attack: 'attack', block: 'block', becomes_blocked: 'becomes_blocked', deal_combat_damage: 'deal_combat_damage', deals_damage: 'deals_damage', dealt_damage: 'dealt_damage', becomes_tapped: 'becomes_tapped', becomes_target: 'becomes_target', sacrifice: 'sacrifice' };   // (trip3 sacrifice: Nazgûl Battle-Mace, heard as read/trigger_leave.js reads it)
 const PLAYER_EVENTS = new Set(['upkeep', 'end_step', 'lifegain', 'turn_begins', 'begin_combat', 'draw_step']);
 
 /** Is the grant written for the permanent this Aura / Equipment is on? */
@@ -311,6 +311,9 @@ function inheritOf(at, def) {
     if (hs && SUBS().has(hs[1])) return { zone: 'exile', whats: ['creature'], holders: { whose: 'you', types: [], sub: hs[1] } }; }
   // T190 (Drana and Linvala): the spend-any sentence after it is the restriction effect's own (read/spend_any.js, Game#spendAnyFor)
   t = t.replace(/\. you may spend mana as though it were mana of any colou?r to activate those abilities$/, '');
+  // trip3 (Locus of Enlightenment): "~ has each activated ability of the exiled cards used to craft it. You may activate each of those
+  // abilities only once each turn." (702.167c: the cards its craft exiled, Game craftedWith; once: each inherited ability its own idx)
+  if (/^(?:this (?:artifact|creature|permanent|land)|it|~) has each activated ability of the exiled cards used to craft it\. you may activate each of those abilities only once each turn$/.test(t)) return { zone: 'crafted', whats: null, once: true };
   let m = /^(?:as long as (.+?), )?(?:this (?:creature|artifact|permanent)|it|~) has all activated abilities of (.+)$/.exec(t);
   if (!m) return null;
   const cond = m[1] || null, src = m[2];
@@ -633,7 +636,7 @@ function groupStatic(words) {
   return out;
 }
 const DMG_HEARD = new Set(['deal_combat_damage', 'deals_damage', 'dealt_damage']);
-const TEXT_HEARD = new Set(['etb', 'dies', 'ltb', 'put_into_graveyard']);
+const TEXT_HEARD = new Set(['etb', 'dies', 'ltb', 'put_into_graveyard', 'sacrifice']);
 // T286 (611.2a): kw_now / static_now given by a one-shot ability that names no duration hold for good (rd.lasting)
 const lastingOf = (e, a) => (require('./grant_keyword').lasting(e, a) ? { lasting: true } : {});
 const untilOf = e => (e.duration === 'permanent' || e.duration === 'while_condition' ? 'permanent' : e.duration === 'until_your_next_turn' ? 'next_turn' : 'eot');
@@ -667,7 +670,10 @@ function formOf(a, e, def) {
   const text = String(e.text || ''), at = String((a && a.text) || ''), gr = e.granted, sub = e.sub || [];
   { const q = lc(quoted(text)).trim(), u = TICK_UP.exec(q), c = TICK_CAST.exec(q);
     if (u) return { form: 'exile_tick', kind: u[1] };
-    if (c) return { form: 'exile_tick_cast', kind: c[1], less: +c[2] }; }
+    if (c) return { form: 'exile_tick_cast', kind: c[1], less: +c[2] };
+    // trip3 (Q, Stacking the Deck): the card just exiled gains "Exile a card from your hand: Create a copy of this card. You may
+    // cast the copy. Activate only during your turn and only if this card is exiled." (effects.js exile_copy; Game#exileCopyAct)
+    if (/^exile a card from your hand: create a copy of this card\. you may cast the copy\. activate only during your turn and only if this card is exiled\.?$/.test(q)) { for (const x of sub) if (x && (x.op === 'copy_spell' || x.op === 'play_from_zone')) try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } return { form: 'exile_copy' }; } }
   const obj = (e.target && e.target.object) || null;
   const kw = lc(e.keyword).trim();
   // c5c34c (Builder's Talent): "{W}: Level 2" whose data files the next level's ability as a grant: gaining the level is cards.js's
@@ -907,7 +913,7 @@ function formOf(a, e, def) {
   // Who gets it: the words outside the quotation marks (a "target" inside them is the granted ability's own).
   const ot = String((obj && obj.text) || '').trim();
   const outside = at.split('"')[0];
-  const hostIs = /^(?:it|that [a-z]+|the returned (?:creature|card|permanent|land|artifact)(?: card)?|the (?:land|creature|permanent|card|artifact) put onto the battlefield(?: this way)?)$/i.test(ot) ? 'that'   // T292: "the returned creature" (Carnage) is the permanent the effect before it handled, as leave_exile reads it
+  const hostIs = /^(?:it|that [a-z]+|the returned (?:creature|card|permanent|land|artifact)(?: card)?|the (?:land|creature|permanent|card|artifact) put onto the battlefield(?: this way)?|the (?:creature |artifact |land )?cards put onto the battlefield this way)$/i.test(ot) ? 'that'   // T292: "the returned creature" (Carnage) is the permanent the effect before it handled, as leave_exile reads it
     : obj && obj.or_self && !(e.target && e.target.n_targets) ? 'self' : obj && obj.all ? 'each' : 'target';
   const targeted = hostIs === 'target' && (!!(e.target && e.target.n_targets) || /\btarget\b/i.test(ot) || /\btarget\b/i.test(outside));
   // "Until end of turn, whenever you cast a spell, copy it" (Jace Reawakened), "Whenever a creature you control enters this

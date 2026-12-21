@@ -72,6 +72,12 @@ function read(e, a, def, hasCond) {
   const cond = !!hasCond || !!e.condition || !!(a && ((a.trigger && a.trigger.condition) || a.condition)) || !!(a && (a.effects || []).some(x => x && x.op === 'branch' && x.condition && (x.sub || []).includes(e)));   // (e2 Sinner's Judgment: the branch it is under holds the "if")
   const key = s + '|' + cond + '|' + ((def && def.name) || '');
   if (e.rd && (e.rd.key === key || e.rd.pact)) return e.rd;
+  // trip3 (Vessel of the All-Consuming): "Whenever this creature deals damage to a player, if it has dealt 10 or more damage to that
+  // player this turn, they lose the game.": they are that player (the trigger's condition: read/branch.js self_dealt_pl)
+  if (/^they lose the game\.?$/.test(own) && a && a.trigger && a.trigger.event === 'deals_damage' && /^whenever (?:this creature|~) deals damage to a player, if it has dealt \w+ or more damage to that player this turn, they lose the game\.?$/.test(lc(a.text).trim())) {
+    const rd = { who: 'that', when: null, key };
+    Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd;
+  }
   // c5c34c (Alchemist's Gambit): "Take an extra turn after this one. During that turn, damage can't be prevented. [At the beginning of
   // that turn's end step, you lose the game.]" with the loss in a cleave card's square brackets: those words (cast for its cleave
   // cost, cards.js cleaveDef removes them: no loss, rd.cleavedOut)

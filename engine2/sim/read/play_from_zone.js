@@ -265,6 +265,7 @@ function classify(e, rd, w, at, def, a) {
   // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will, Magus of the Will, Gaea's
   // Will): every card there this turn, lands with the land play, spells for their costs as their types allow (gy_turn_all)
   if (from === 'graveyard' && /^until end of turn, you may play lands and cast spells from your graveyard\.?$/.test(w)) { rd.form = 'gy_turn_all'; rd.dur = 'turn'; return; }
+  if (from === 'graveyard' && !rd.free && /^you may cast spells from your graveyard this turn\.?$/.test(w)) { rd.form = 'gy_turn_all'; rd.dur = 'turn'; rd.spellsOnly = true; return; }   // trip3 (Forgotten Cellar): spells only (Game#castFromOptions gyAllTurn; no land play, Game#gyLands gyAllLands)
   // T178: "Whenever ~ attacks, until end of turn, you may look at the top card of your library any time and you may play cards from
   // the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost."
   // (Gwenom, Remorseless): a permission for the rest of the turn (form 'top_turn', Game#rules castFrom via g.topTurn; `life`:
@@ -450,6 +451,9 @@ function classify(e, rd, w, at, def, a) {
   // T178: "if this card is exiled, put it onto the battlefield [tapped and] attacking" (Senu): the trigger's own card, from exile
   // T3 (Torrent Elemental): "{3}{B/G}{B/G}: Put this card from exile onto the battlefield tapped.": an ability that works from exile
   // (read/activated.js zone 'exile'), its own card
+  // trip3 (Rona, Tolarian Obliterator): "… exiles a card from their hand at random. If it's a land card, you may put it onto the
+  // battlefield under your control.": that card (effects.js put pool 'last_exiled'; the branch's condition is its own)
+  if (from === 'exile' && to === 'battlefield' && /^you may put it onto the battlefield under your control$/.test(w) && /\bexiles a card from their hand at random\. if it'?s a land card, you may put it onto the battlefield under your control\b/.test(at)) { rd.form = 'put'; rd.pool = 'last_exiled'; rd.may = true; return; }
   if (from === 'exile' && (!a || a.kind === 'activated')) { const m = /^put this card from exile onto the battlefield( tapped)?$/.exec(w); if (m) { rd.form = 'put'; rd.pool = 'self_exile'; rd.tapped = !!m[1]; return; } }
   if (from === 'exile' && f.or_self && a && a.kind === 'triggered' && /^put (?:it|this card) onto the battlefield( tapped)?(?: and)?( attacking)?$/.test(w) && /\bif this card is (?:exiled|in exile)\b/.test(at)) { const m = /^put (?:it|this card) onto the battlefield( tapped)?(?: and)?( attacking)?$/.exec(w); rd.form = 'put'; rd.pool = 'self_exile'; rd.tapped = !!m[1]; if (m[2]) rd.attacking = 'src'; return; }
   if (/\bcommander\b/.test(w) && /from the command zone/.test(w)) { rd.form = 'commander'; rd.put = /onto the battlefield/.test(w); rd.haste = /\bhaste\b/.test(at); rd.backEnd = /return it to the command zone/.test(at); return; }
@@ -769,6 +773,9 @@ function classify(e, rd, w, at, def, a) {
     return;
   }
   // ── a permission on cards in your graveyard ──
+  // trip3 (Kaldring, the Rimestaff): "You may play target snow permanent card from your graveyard this turn. If you do, it enters
+  // tapped.": that card, a land too (played with the land play), and it enters tapped (effects.js gy_target verb 'play', tapIn)
+  if (from === 'graveyard' && !rd.free && /^you may play target [a-z ]*permanent card from your graveyard this turn\. if you do, it enters tapped$/.test(w)) { rd.form = 'gy_target'; rd.verb = 'play'; rd.tapIn = true; return; }
   if (from === 'graveyard' && !rd.free && /^you may cast target\b/.test(w) && (e.duration === 'eot' || /\bthis turn\b/.test(w))) { rd.form = 'gy_target'; rd.exileAfter = /exile it instead|exile that card instead/.test(at);
     // c5c34c (Mavinda, Students' Advocate): "If that spell doesn't target a creature you control, it costs {8} more to cast this way."
     // (Game#spellCost gyTaxUnlessOwn: the tax, or targets that include a creature you control; the data's branch and cost_increase are this)
@@ -927,6 +934,11 @@ function classify(e, rd, w, at, def, a) {
       if (rd.form === 'cast_now' && /^you may cast instant and sorcery spells with mana value x or less from among them without paying their mana costs$/.test(w)) {
         rd.mvCap = 'x'; rd.max = Infinity; rd.castTypes = ['instant', 'sorcery'];
         if (e.condition && /^instant and sorcery spells with mana value x or less$/.test(lc(e.condition.text))) rd.condRead = true;
+        return; }
+      // T3 (Muse Vortex): "You may cast an instant or sorcery spell with mana value X or less from among them without paying its mana cost"
+      if (rd.form === 'cast_now' && /^you may cast an instant or sorcery spell with mana value x or less from among them without paying its mana cost$/.test(w) && !/\bwhere x is\b/.test(at)) {
+        rd.mvCap = 'x'; rd.max = 1; rd.castTypes = ['instant', 'sorcery'];
+        if (e.condition && /^(?:an )?instant or sorcery spell with mana value x or less$/.test(lc(e.condition.text))) rd.condRead = true;
         return; }
       if (rd.form === 'cast_now' && /^you may cast (?:any number of spells|an? spell) with mana value x or less from among them without paying (?:its|their) mana costs?$/.test(w)) {
         rd.mvCap = /where x is the amount of damage dealt\b/.test(at) ? 'damage' : /\bwhere x is\b/.test(at) ? null : 'x';
@@ -1334,6 +1346,11 @@ function staticOf(w, at, dt, def) {
     if (!am) return null;
     return { kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: false, words: null, anyMana: false, life: false, oncePerTurn: true, mvAmt: am, thisTurn: true, free: true };
   }
+  // trip3 (Kotose, the Silent Spider): "For as long as you control Kotose, you may play one of the exiled cards, and you may spend mana
+  // as though it were mana of any color to cast it.": the cards its enters ability exiled (linked: read/exile.js marks, read/search_library.js
+  // link), one of them ever (onceEver: Game#exilePlayable / #cast / #playLand), any mana; only while it is on the battlefield
+  if (/^for as long as you control (?:~|this [a-z]+|[^,]+), you may play one of the exiled cards, and you may spend mana as though it were mana of any colou?r to cast it\.?$/.test(at2.trim()) && (!t || /^for as long as you control [^,]+, you may play one of the exiled cards\b/.test(t)))
+    return { kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: true, words: null, anyMana: true, life: false, onceEver: true };
   // c5c34c (Hauken's Insight): "Once during each of your turns, you may play a land or cast a spell from among the cards exiled with this
   // permanent without paying its mana cost.": one land or spell a turn in all (onceAny: Game#exilePlayable / cast / playLand), free
   if (/^once during each of your turns, you may play a land or cast a spell from among the cards exiled with (?:this permanent|~) without paying its mana cost\.?$/.test(at2.trim()))
@@ -1372,6 +1389,15 @@ function readCore(e, a, def, nested) {
   // trip3: "open an Attraction" / "open two Attractions" and their reminder "put the top card of your Attraction deck onto the
   // battlefield" (701.51a): no player has an Attraction deck, so nothing is opened (read/attraction.js; effects.js 'attraction')
   if (require('./attraction').isOpen(own)) { rd.form = 'attraction'; return rd; }
+  // trip3 (Chandra, Pyromaster's -7): "You may cast the copies without paying their mana costs" after "copy it three times" (read/copy_spell.js
+  // pick_times): the card chosen, cast once per copy (effects.js castNow 'last' times)
+  if (/^you may cast the copies without paying their mana costs$/.test(own) && /\bchoose an? (?:instant or sorcery|instant|sorcery) card exiled this way and copy it (?:two|three|four) times\. you may cast the copies without paying their mana costs\.?$/.test(at)) { Object.assign(rd, { form: 'cast_now', pool: 'last', copyAfter: true, max: 1, free: true, times: true }); return rd; }
+  // trip3 (Nazgûl Battle-Mace's granted trigger): "Whenever an opponent sacrifices a nontoken permanent, put that card onto the
+  // battlefield under your control unless that player pays 3 life": the event's card from that graveyard (effects.js: gain_control's
+  // 'gy_evt_put', as Prince of Thralls)
+  { const sm = /\bwhenever an opponent sacrifices a nontoken permanent, put that card onto the battlefield under your control unless that player pays (\w+) life\b/.exec(own + ' | ' + at);
+    const n = sm ? num(sm[1]) || 0 : 0;
+    if (sm && n > 0 && e.zone_from === 'graveyard' && e.zone_to === 'battlefield') { rd.form = 'gy_evt_put'; rd.unlessLife = n; rd.condRead = true; return rd; } }
   // T326 (Apex Observatory): "{T}: The next spell you cast this turn of the chosen type can be cast without paying its mana cost.": a
   // free next-spell cut of the card type chosen as it entered (effects.js play_from_zone 'next_free_chosen'; Game#turnCutsFor)
   if (own === 'can be cast without paying its mana cost' && lc(f.text) === 'the next spell you cast this turn of the chosen type' && /^(?:\{t\}: )?the next spell you cast this turn of the chosen type can be cast without paying its mana cost\.?$/.test(at.trim())) { rd.form = 'next_free_chosen'; return rd; }
