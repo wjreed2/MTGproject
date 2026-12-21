@@ -25418,9 +25418,10 @@ row("combat on my turn: one player out: nothing taken; the condition reads two o
 });
 row("the gain control itself: all goaded and/or suspected creatures (op's suspected Hill Giant, op2's goaded Craw Wurm), not op's plain Serra Angel; untapped, haste", () => {
   const H = mk({ me: ['Hot Pursuit'], op: ['Hill Giant', 'Serra Angel'], op2: ['Craw Wurm'] }, { ai: true, cards });
-  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2'); const hg = H.put('op:Hill Giant'), gb = H.put('op:Serra Angel'), cw = H.put('op2:Craw Wurm'); H.settle();
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2'); const hg = H.put('op:Hill Giant'), cw = H.put('op2:Craw Wurm'); H.settle();
   hg.suspected = true; o2.goad(cw, og); hg.tapped = true;
-  const hp = H.put('me:Hot Pursuit'); H.settle();
+  const hp = H.put('me:Hot Pursuit'); H.settle();   // (its enters suspect lands on one of these two, whichever the AI picks)
+  H.put('op:Serra Angel'); H.settle();
   const rec = hp.def.triggers.find(r => r.a.trigger && r.a.trigger.event === 'begin_combat');
   // (its "if two or more players have lost the game" is checked in the row above: here the trigger resolves as if it held)
   g.queue.push({ src: hp, rec: Object.assign({}, rec, { a: Object.assign({}, rec.a, { trigger: Object.assign({}, rec.a.trigger, { condition: null }) }) }), evt: { event: 'begin_combat' } }); g.flush(); H.settle();

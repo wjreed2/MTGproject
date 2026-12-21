@@ -2323,7 +2323,7 @@ function makePilot(options) {
     },
     chooseOkoExchange(g, own, opposing, src) {
       const a = this.chooseOwnTargets(g, own, 1, { op: 'gain_control', src });
-      const b = this.chooseEnemyTargets(g, opposing, 1, 'gain_control');
+      const b = this.chooseEnemyTargets(g, opposing, 1, 'exchange');   // (theirs gets one of mine back: no aimLead/aimFoe)
       return a.length && b.length ? [a[0], b[0]] : [];
     },
     /** Combat, attackers declared and unblocked: swap ninjas in for the least useful attackers. */
@@ -3883,8 +3883,10 @@ function makePilot(options) {
       const wardV = new Map();
       for (const o of cands) { const c = o && !o.kind && o.home && o.home !== g ? WARD.costFor(g, o, reserve) : []; wardV.set(o, c === null ? Infinity : c.reduce((s, alts) => s + Math.min(...alts.map(a => wardCostValue(g, a, reserve))), 0)); }
       // Who it hurts: the most dangerous opponent's permanents (aimLead), and the creatures of an opponent who attacked us on
-      // their last turn (aimFoe: they are the ones coming at us; Game#attackedMeLast).
-      const foes = ex('aimfoe') && g.table && P.aimFoe ? new Set(g.livingOpps().filter(p => g.attackedMeLast(p)).map(p => p.game)) : null;
+      // their last turn (aimFoe: they are the ones coming at us; Game#attackedMeLast). Not an exchange of control: that hands
+      // its controller one of ours.
+      if (op === 'exchange') lead = null;
+      const foes = op !== 'exchange' && ex('aimfoe') && g.table && P.aimFoe ? new Set(g.livingOpps().filter(p => g.attackedMeLast(p)).map(p => p.game)) : null;
       const val = o => threat(g, o) + (lead && o.home === lead ? P.aimLead : 0) + (foes && foes.has(o.home) && (o.home || g).isCreature(o) ? P.aimFoe : 0) - (wardV.get(o) === Infinity ? 0 : wardV.get(o) || 0);
       const lost = o => (wardV.get(o) === Infinity ? 1 : 0);
       const spread = g.spreadTargets;                          // replicate's copies: each at something not yet aimed at, when there is one
