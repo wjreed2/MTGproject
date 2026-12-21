@@ -2838,6 +2838,19 @@ row('Second Chance: at 5 life, sacrificed and an extra turn; at 10 life, nothing
   }
 });
 
+// trip3 (Spell Syphon): "Counter target spell unless its controller pays {1} for each blue permanent you control." (read/
+// counter_spell.js: the colour's permanents, read/amount.js)
+row('Spell Syphon: two blue permanents: op\'s Hill Giant countered with one spare land, resolves with two', () => {
+  for (const n of [1, 2]) {
+    const H = mk({ me: ['Spell Syphon', 'Merfolk Looter', 'Prodigal Sorcerer'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    H.put('me:Merfolk Looter'); H.put('me:Prodigal Sorcerer'); H.put('me:Spell Syphon', 'hand'); for (let i = 0; i < n; i++) H.put('op:Mountain');
+    H.respondWith('me', 'Spell Syphon'); H.cast('op:Hill Giant', { hold: true, pool: ['R', 'R', 'R', 'R'] }); H.settle();
+    const on = H.bf('op').some(x => x.startsWith('Hill Giant'));
+    check(n + ' spare land(s): Hill Giant ' + (n >= 2 ? 'resolves' : 'countered'), on === (n >= 2) && H.z('me', 'graveyard').includes('Spell Syphon'), [H.bf('op'), H.z('op', 'graveyard'), H.log(/Syphon|Hill Giant|pay/i)]);
+    check(n + ': no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

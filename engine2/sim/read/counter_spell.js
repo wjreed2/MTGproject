@@ -143,7 +143,8 @@ function unlessOf(w, rd) {
   else if (/^\{x\}, where x is (?:its|that spell'?s) mana value$/.test(u)) rd.unless = { mana: 'mv', per: null };
   else if ((mm = /^\{x\}, where x is (.+)$/.exec(u)) && !/\b(?:its|it|that spell|the spell|that player|they|their)\b/.test(mm[1]) && amountOk(mm[1])) rd.unless = { mana: 0, per: null, q: amt(mm[1]), qk: 1 };
   // (not a colour-word noun or "revealed this way": filter.js quantity has no count for those words and gives null = 0)
-  else if ((mm = /^\{(\d+)\} for each (.+)$/.exec(u)) && !/\b(?:its|it|that spell|the spell|that player|they|their)\b/.test(mm[2]) && !/^(?:white|blue|black|red|green|colorless|multicolored) |\brevealed\b/.test(mm[2]) && amountOk('for each ' + mm[2])) rd.unless = { mana: 0, per: null, q: amt('for each ' + mm[2]), qk: +mm[1] };
+  // (trip3, Spell Syphon: "{1} for each blue permanent you control" is counted: read/amount.js permanents of that colour)
+  else if ((mm = /^\{(\d+)\} for each (.+)$/.exec(u)) && !/\b(?:its|it|that spell|the spell|that player|they|their)\b/.test(mm[2]) && (!/^(?:white|blue|black|red|green|colorless|multicolored) |\brevealed\b/.test(mm[2]) || /^(?:white|blue|black|red|green) permanents? you control$/.test(mm[2])) && amountOk('for each ' + mm[2])) rd.unless = { mana: 0, per: null, q: amt('for each ' + mm[2]), qk: +mm[1] };
   else return { w: rest, ok: false, why: 'unless ' + u };
   return { w: rest, ok: true };
 }
