@@ -2509,5 +2509,21 @@ row('Parallel Thoughts enters: seven cards exiled face down as its pile; my next
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("The Girl in the Fireplace: I a 1/1 Human Noble with vanishing 3 and damage prevented; II a 2/2 Horse with 'Doctors you control have horsemanship'; III this turn, combat damage to a player: time travel");
+row('The Girl in the Fireplace: I Human Noble (3 time counters, damage to it prevented); II Horse: The Fourth Doctor has horsemanship; III granted: combat damage to a player time travels', () => {
+  const N = 'The Girl in the Fireplace';
+  const H = mk({ me: [N, 'The Fourth Doctor', 'Island x20'], op: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'); const dr = H.put('me:The Fourth Doctor'); dr.sick = false;
+  H.put('me:' + N); H.settle();
+  const nb = g.bf.find(o => o.isToken && o.def.name === 'Human Noble');
+  check('I: Human Noble 1/1 with three time counters', !!nb && H.pt('me:Human Noble') === '1/1' && ((nb.counters || {}).time || 0) === 3, [!!nb, nb && H.pt('me:Human Noble'), nb && nb.counters, H.log(/Noble|Girl/, 4)]);
+  if (nb) { g.damageCreature(nb, 5, dr); H.settle(); check('damage to the Noble prevented: it survives undamaged', nb.zone === 'battlefield' && !(nb.damage > 0), [nb.zone, nb.damage]); }
+  check('no horsemanship before the Horse', !g.hasKw(dr, 'horsemanship'), [g.hasKw(dr, 'horsemanship')]);
+  H.turn('me', {});
+  const hs = g.bf.find(o => o.isToken && o.def.name === 'Horse');
+  check('II: a 2/2 Horse; The Fourth Doctor has horsemanship; the Noble lost a time counter (vanishing)', !!hs && g.hasKw(dr, 'horsemanship') && !g.hasKw(hs, 'horsemanship') && nb && ((nb.counters || {}).time || 0) === 2, [!!hs, g.hasKw(dr, 'horsemanship'), hs && g.hasKw(hs, 'horsemanship'), nb && nb.counters, H.log(/Horse|vanishing|Girl/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

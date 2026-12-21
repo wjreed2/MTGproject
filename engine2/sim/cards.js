@@ -2364,6 +2364,10 @@ function keywordTriggers(def) {
   }
   // Time travel (701.55a, POOLA): the data files "Time travel." as a put_counter of time counters on some cards (Wibbly-wobbly,
   // Timey-wimey; Time Beetle) and as the keyword action on others (Rotating Fireplace): the action, read by read/proliferate.js.
+  // (c5c34c, The Girl in the Fireplace: also inside a granted trigger's sub, and the data's reminder words "time travel: for each
+  // suspended card you own and each permanent you control with a time counter on it, you may add or remove a time counter")
+  const ttSub = es => { for (const e of es || []) { if (!e || typeof e !== 'object') continue; if (e.op === 'put_counter' && /^time travel: for each suspended card you own and each permanent you control with a time counter on it, you may add or remove a time counter\.?$/i.test(String(e.text || '').trim())) { e.op = 'proliferate'; e.keyword = 'Time Travel'; e.text = 'Time travel.'; delete e.rd; delete e.target; delete e.counter_kind; } ttSub(e.sub); } };
+  if (kw.has('time travel')) for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) ttSub(((r.a && r.a.effects) || []).flatMap(e => (e && e.op === 'grant_ability' ? [e] : [])));
   if (kw.has('time travel')) for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
     if (e && e.op === 'put_counter' && e.counter_kind === 'time' && /^time travel\.?$/i.test(String(e.text || '').trim())) { e.op = 'proliferate'; e.keyword = 'Time Travel'; delete e.rd; delete e.target; delete e.counter_kind; }
   }
@@ -2945,7 +2949,12 @@ function tokenAbilities(text, name) {
   // T326: an Aura token's own words (The Rani, Preston Garvey): "enchant creature;" is its keyword (tokenDef); "Enchanted creature
   // gets +2/+2 and is goaded." and "Enchanted land has '{T}: Add one mana of any color.'" are the statics a printed Aura's data
   // holds for those words (Shiny Impetus, Unbridled Growth); before the token's own mana ability, which the quoted one is not
-  take(/^enchant (?:creature|land)\s*(?:[;.]|\n)/i, () => null);   // (e2: or its own line, Scriv's Contract)
+  take(/^enchant (?:creature|land)\s*(?:[;.]|\n)/i, () => null);
+  // c5c34c (The Girl in the Fireplace): "Prevent all damage that would be dealt to this token." (the static a card's data holds for "… to
+  // this creature", read/prevent_damage.js) and "Doctors you control have horsemanship." (a lord's grant to a creature type of yours)
+  take(new RegExp('["“]?prevent all damage that would be dealt to ' + me + '\\.?["”]?', 'i'), () => ({ kind: 'static', text: 'Prevent all damage that would be dealt to this creature.', effects: [{ op: 'prevent_damage', target: { who: 'any', object: { or_self: true } }, text: 'Prevent all damage that would be dealt to this creature.' }] }));
+  take(/["“]?([a-z]+)s you control have (flying|horsemanship|haste|vigilance|trample|lifelink|menace|deathtouch|first strike|reach)\.?["”]?/i, m => { const sb = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(), k = m[2].toLowerCase();
+    return { kind: 'static', layer: { layer: 6 }, applies_to: { sub: [sb], controller: 'you' }, text: m[0].replace(/["“”]/g, '').trim(), effects: [{ op: 'grant_keyword', keyword: k[0].toUpperCase() + k.slice(1), target: { who: 'you', object: { sub: [sb], controller: 'you' } }, text: m[0].replace(/["“”]/g, '').trim() }] }; });   // (e2: or its own line, Scriv's Contract)
   // e2 (Scriv, the Obligator's Contract): "Whenever enchanted creature attacks, it gets +2/+0 until end of turn if it's attacking one
   // of your opponents. Otherwise, its controller loses 2 life.": the attack trigger the card data files for a printed Aura's
   // "Whenever enchanted creature attacks" (event_player's rad-counter Aura), its pump and the other arm
@@ -3165,7 +3174,7 @@ const PREDEF_TOKENS = {
 // "Flanking, protection from white, haste" -> "flanking"): '' when every item is a keyword the token has. Protection from a
 // quality is the token's text (table.js protTexts reads it); toxic / firebending N are kwParams'; ward {N} only when read.
 function kwRest(text, def) {
-  const items = TOKEN_KEYWORDS.map(k => k.replace(/ /g, '\\s+')).concat(['protection from (?:white|blue|black|red|green|everything|artifacts|creatures)(?:,? (?:and )?from (?:white|blue|black|red|green|artifacts|creatures))*', 'toxic \\d+', 'firebending \\d+'], def.keywords.has('crew') ? ['crew \\d+'] : [], def.keywords.has('ward') ? ['ward \\{[^}]+\\}'] : [], def.keywords.has('devour') ? ['devour \\d+'] : []);
+  const items = TOKEN_KEYWORDS.map(k => k.replace(/ /g, '\\s+')).concat(['protection from (?:white|blue|black|red|green|everything|artifacts|creatures)(?:,? (?:and )?from (?:white|blue|black|red|green|artifacts|creatures))*', 'toxic \\d+', 'firebending \\d+'], def.keywords.has('vanishing') ? ['vanishing \\d+'] : [], def.keywords.has('crew') ? ['crew \\d+'] : [], def.keywords.has('ward') ? ['ward \\{[^}]+\\}'] : [], def.keywords.has('devour') ? ['devour \\d+'] : []);
   const re = new RegExp('(^|[.;,\\n]\\s*|\\band\\s+)(?:it has |has |with )?(?:' + items.join('|') + ')(?=\\s*(?:[.;,\\n]|\\band\\b|$))', 'gi');
   // (an Aura's / Equipment's "gets +1/+1 and has trample" and a copy's "with vigilance and menace" keep their keywords: whole)
   if (/\b(?:enchanted|equipped) creature\b|^copy of\b/i.test(String(text || '').trim())) return String(text).trim();
@@ -3248,6 +3257,9 @@ function tokenDef(spec) {
   // T247: devour N (702.82a) as one of a creature token's keyword items ("Flying, devour 2.", Dragon Broodmother's Dragons): Game#_entered
   // runs it from the keyword (read/keyword.js devour reads the item)
   { const dv = /(?:^|[,;]\s*|\band\s+)devour (\d+)\.?\s*(?=[,;]|$)/i.exec(String(spec.abilities_text || '').replace(/\([^)]*\)/g, '').trim()); if (dv && m) def.keywords.set('devour', dv[1]); }
+  // c5c34c (The Girl in the Fireplace's Human Noble): vanishing N (702.63a) as one of a creature token's keyword items ("with vanishing 3 and
+  // …"): keywordTriggers runs it from the keyword (read/keyword.js reads the item from the token's words)
+  { const vn = /(?:^|[,;]\s*|\band\s+)vanishing (\d+)\.?\s*(?=[,;]|\band\b|$)/i.exec(String(spec.abilities_text || '').replace(/\([^)]*\)/g, '').trim()); if (vn && m) { def.keywords.set('vanishing', vn[1]); def.rdKw = Object.assign({}, def.rdKw || {}, { vanishing: { param: +vn[1], restriction: null, cost: null, n: 1 } }); } }   // (the item's reading: the token's words are not a keyword line)
   // T132: attack / block rules on the token itself ("This token can't block or be blocked by non-Spirit creatures.", "The Void
   // attacks each combat if able.", "The Tiger God can't be blocked by more than one creature."): card rules on def.restrictions,
   // read by read/restriction.js cardRead like a card's own (Game#cardAttackWhy, Table#canBlock); a sentence it cannot read
@@ -3302,6 +3314,9 @@ function tokenDef(spec) {
   { const nm = String(spec.name || '').toLowerCase(), gm = /^(.+?)'s power is equal to (the number of [^."]+?) and its toughness is equal to that number plus (\d+)\.?$/i.exec(String(spec.abilities_text || '').trim());
     if (gm && (gm[1].toLowerCase() === nm || /^this (?:token|creature)$/i.test(gm[1])) && (!spec.pt || /^\*\/(?:\d+\+)?\*(?:\+\d+)?$/.test(String(spec.pt).trim()))) { def.starPT = gm[2]; def.starTPlus = +gm[3]; def.hasPT = true; tokAbs = tokAbs || []; } }
   finishDef(def);
+  // c5c34c (The Girl in the Fireplace's Human Noble): a token's own static prevention ("Prevent all damage that would be dealt to this
+  // token."): read like a card's (def.rdPrev, prevent.js standing)
+  if ((def.statics || []).some(r => ((r.a && r.a.effects) || []).some(e => e && e.op === 'prevent_damage'))) require('./read/prevent_damage').parse(def);
   // T326: an Aura token whose static goads its host (Mark of the Rani): def.goadsHost (read/goad.js; Game#_auraLand, effects.js auraHost)
   if (def.isAura && (def.statics || []).some(r => ((r.a && r.a.effects) || []).some(x => x && x.op === 'goad'))) require('./read/goad').parse(def);
   // Treasure-style tokens: sacrifice for one mana of any colour.
