@@ -6975,6 +6975,7 @@ const OPS = {
     const rd = e.rd || RSL.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'search: ' + rd.unread);
     if (rd.form === 'part') return !ctx.announcing && !!ctx.searchDid;
+    if (rd.form === 'attraction') { if (!ctx.announcing) g.note(`    ${g.name} has no Attraction deck: no Attraction is opened`); return false; }   // trip3 (701.51a; read/attraction.js)
     // e2 (Doomsday, read/search_library.js 'doomsday'): five cards of the library and graveyard (the person picks; the AI its five best),
     // the rest of both exiled, the five on top of the library (the AI's order: best on top)
     if (rd.form === 'doomsday') {
@@ -7354,6 +7355,13 @@ const OPS = {
     if (e.rd && e.rd.shuffleFirst && !ctx.announcing) { g.shuffle(g.you.library); g.note('    shuffles their library'); }   // e2 (Unexpected Results; read/reveal.js)
     if (e.rd && e.rd.form === 'by' && e.rd.by === 'tuck') return !ctx.announcing;   // e2 (Vendilion Clique: read/tuck.js hand_pick reveals the chosen card; the may's first step, so the steps after it run)
     if (e.rd && e.rd.form === 'bid') return bidOp(g, ctx);
+    if (e.rd && e.rd.form === 'visit') {   // trip3 (read/attraction.js): roll to visit your Attractions (701.52a): a d6 is rolled (a die roll); none is visited
+      if (ctx.announcing) return false;
+      const was = ctx.visitRoll; ctx.visitRoll = true;
+      const r = rollDiceN(g, 1, 6, ctx); ctx.visitRoll = was;
+      g.note(`    ${g.name} controls no Attractions: none is visited`);
+      return r.length > 0;
+    }
     if (e.rd && e.rd.form === 'exile_until_repeat') {   // e2 (Demonlord Belzenlok; read/reveal.js): until a nonland card, to hand; again while its mana value is rd.mv+
       if (ctx.announcing) return false;
       let got = 0;
@@ -8153,6 +8161,7 @@ const OPS = {
     // resolves; a target is chosen as the ability goes on the stack.
     const rd = RAT.of(e, ctx);
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'attach: ' + rd.unread); }
+    if (rd.form === 'sticker') { if (!ctx.announcing) g.note(`    ${g.name} has no sticker sheet: no sticker is put`); return false; }   // trip3 (read/attach.js)
     if (rd.form === 'enchant') return false;                                           // the enchant line: rdKw.enchant (P38c)
     if (rd.form === 'by' && rd.by === 'gain_control') return false;   // T326 (Stolen Uniform): Game#takeControl unattachOnLose
     if (rd.form === 'by' && rd.tp) { if (ctx.announcing) chosenPlayer(g, e, ctx); return false; }   // T326 batch E (Bitterheart Witch): the target player only; the search attaches (auraOn 'target_player')
@@ -8580,6 +8589,7 @@ const OPS = {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
     if (rd.ifDidnt && !ctx.announcing && ctx.prevDid) return false;   // T326 (Spark of Creativity: "If you don't" after the may-damage)
     if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to cast'); return false; }   // (T326: read/play_from_zone.js)
+    if (rd.form === 'attraction') { if (!ctx.announcing) g.note(`    ${g.name} has no Attraction deck: no Attraction is opened`); return false; }   // trip3 (701.51a; read/attraction.js)
     if (rd.form === 'next_free_chosen') {   // T326 (Apex Observatory, read/play_from_zone.js): the next spell this turn of the source's chosen card type, free
       if (ctx.announcing) return false;
       const ty = ctx.src && ctx.src.chosenCardType; if (!ty) return skip(g, ctx, 'next free spell: no chosen card type');
@@ -12363,7 +12373,7 @@ function rollDiceN(g, n, sides, ctx, table) {
   g.note(`    rolled ${rolls.join(', ') || 'nothing'} (d${sides})`);
   { const batch = { rolls, sum: rolls.reduce((a, b) => a + b, 0), sides }, tk = g.table ? g.table.turnId() : g.turnKey;
     if (!g.diceTurn || g.diceTurn.key !== tk) g.diceTurn = { key: tk, n: 0 };   // T326 (Resolute Veggiesaur): this player's dice this turn (evt.nth)
-    for (const r of rolls) g.emit('die_roll', { amount: r, sides, controller: 'you', batch, nth: ++g.diceTurn.n }); }   // P31i: one roll is one batch ("one or more dice")
+    for (const r of rolls) g.emit('die_roll', { amount: r, sides, controller: 'you', batch, nth: ++g.diceTurn.n, visit: ctx.visitRoll || undefined }); }   // P31i (trip3: visit = a roll to visit your Attractions, 701.52a): one roll is one batch ("one or more dice")
   return rolls;
 }
 
@@ -12897,7 +12907,9 @@ function exileBy(g, e, ctx, rd) {
       const n = rd.anyNumber ? 99 : rd.nX ? Math.max(0, xWhere != null ? xWhere : (ctx.x || 0)) : rd.n || 1, ff = Object.assign({}, f, { zone: null, controller: null, all: null }, rd.lastSub ? { rdLastSub: rd.lastSub } : {});   // (T326 rd.lastSub: Tamiyo planeswalker, filter.js)
       const games = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).filter(h => rd.gy === 'you' ? h === g : rd.gy === 'opp' ? h !== g : true);
       const picks = chosen(g, e, ctx, () => {
-        let cands = games.flatMap(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, ctx.src, ctx.evt && ctx.evt.obj)));   // (T326 ref: the event's object, Saruman's "than that spell")
+        let cands = games.flatMap(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, ctx.src, ctx.evt && ctx.evt.obj)));
+        // trip3 (Myra the Magnificent): "target instant or sorcery card with mana value X" whose filter the data dropped (read/exile.js mvX): X paid
+        if (rd.mvX) { const X = ctx.x != null ? ctx.x : g._runX != null ? g._runX : 0; cands = cands.filter(c => (c.def.mv || 0) === X); }   // (T326 ref: the event's object, Saruman's "than that spell")
         // T323 rd.bfToo: creatures on the battlefield are targets too (legal ones: 702.11, 702.18); the AI takes opponents'
         // creatures first (biggest), then graveyard cards, never its own creatures
         if (rd.bfToo) {

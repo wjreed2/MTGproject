@@ -59,6 +59,9 @@ function read(e, a, def, cl) {
   if (e.rdBy && e.rdBy !== 'reveal' && e.rd && e.rd.form === 'by') return e.rd;   // T222: another reader's effect does this clause (read/repeat_for_each.js removed_ctl_reveal)
   const own = lc(e.text).replace(/\.$/, '');
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_to || '');
+  // trip3 (Line Cutter, Command Performance): "roll to visit your Attractions" (701.52a): a six-sided die is rolled; no player has
+  // an Attraction, so none is visited (read/attraction.js; effects.js reveal 'visit')
+  if (require('./attraction').isVisit(own)) { e.rd = { key, form: 'visit' }; return e.rd; }
   // T326 (Metamorphic Alteration): "As this Aura enters, choose a creature." filed as a reveal: read/choose.js any_creature's choice
   if (/^choose a creature$/.test(own) && a && a.kind === 'replacement' && /^as (?:this aura|~) enters, choose a creature\.?$/.test(lc(a.text).split(lc(def && def.name || '\u0000')).join('~').trim()) && require('./choose').enterChoices(def).some(c => c && c.kind === 'any_creature')) return (e.rd = { key, form: 'by', by: 'choose' });
   // T326 (Alhammarret, High Arbiter): "As ~ enters, each opponent reveals their hand. You choose the name …": the enters choice's (Game#_entered revealOpps)

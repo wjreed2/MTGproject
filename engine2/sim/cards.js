@@ -45,6 +45,7 @@ const KEYWORDS_MOOT = new Set([
   'adapt', 'amass', 'populate', 'conjure', 'venture into the dungeon', 'support', 'bolster', 'connive', 'incubate', 'discover',
   'learn', 'seek', 'role token', 'the ring tempts you', 'time travel', 'suspect', 'collect evidence', 'forage', 'endure',
   'behold', 'blight', 'double', 'triple', 'heal', 'recruit',   // (K8b: recruit, read/draw.js form 'recruit')
+  'open an attraction', 'roll to visit your attractions',   // trip3: the card's own effects (read/attraction.js: no Attraction deck, 701.51a / 701.52a)
   'fateseal',   // T326 (Mesmeric Sliver: read/keyword.js SPECIAL.fateseal, the look read/reveal.js reads)
   // ability words: the ability is in the card data on its own
   'landfall', 'magecraft', 'raid', 'morbid', 'threshold', 'delirium', 'metalcraft', 'constellation', 'heroic', 'battalion',
@@ -1922,6 +1923,14 @@ function finishDef(def) {
     // T326 (Atomwheel Acrobats): "Whenever you roll a 1 or 2, …" filed as gains_ability_word_bonus with the head as its condition: the
     // die_roll state trigger (read/trigger_state_trigger.js oneOf)
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'gains_ability_word_bonus' && /^whenever you roll an? \d+ or \d+, /i.test(String(a.text || '').trim()) && /^whenever you roll an? \d+ or \d+$/i.test(String((a.trigger.condition && a.trigger.condition.text) || '').trim())) a.trigger = { event: 'state_trigger', subject: { or_self: true }, controller_scope: 'you', condition: null };
+    // trip3 ("Lifetime" Pass Holder, filed under upkeep): "Whenever you roll to visit your Attractions, if you roll a 6, …" is the die_roll
+    // state trigger of a roll to visit (read/trigger_state_trigger.js dice visit; effects.js reveal 'visit'); its "if you roll a 6" the branch's
+    if (a.kind === 'triggered' && /^whenever you roll to visit your attractions, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger || {}, { event: 'state_trigger', subject: { or_self: true }, controller_scope: 'you', condition: null });
+    // trip3 (Complaints Clerk, filed with no event and the head on its effect; Dee Kay, Finder of the Lost, filed under the catch-all
+    // event): "Whenever you roll a N, …" is the die_roll state trigger (read/trigger_state_trigger.js dice exact); the head is the trigger's
+    if (a.kind === 'triggered' && (!a.trigger || !a.trigger.event || (a.trigger.event === 'gains_ability_word_bonus' && (!a.trigger.condition || /^whenever you roll an? \d+$/i.test(String(a.trigger.condition.text || '').trim())))) && /^whenever you roll an? \d+, /i.test(String(a.text || '').trim())) {
+      a.trigger = Object.assign({}, a.trigger || {}, { event: 'state_trigger', subject: { or_self: true }, controller_scope: 'you', condition: null });
+      for (const e of a.effects || []) if (e && e.condition && /^whenever you roll an? \d+$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) e.condition = null; }
     if (a.kind === 'triggered' && a.trigger && /\b(return|put|exile) this card from your graveyard\b/i.test(a.text || '')) { rec.gy = true; def.hasGyTrigger = true; }   // T93: exile too (Council's Deliberation, Kozilek's Return, Ugin's Binding)
     // "Enchantment creatures" is both types at once, not either.
     // (a modal ability's modes too: "target artifact creature you control" in Mirage Mockery's first mode)

@@ -405,7 +405,7 @@ function classify(e, rd, w, at, def, a) {
       const n = rd.n || (nm ? num(nm[1]) : nn ? num(nn[1]) : 1);
       // T323: "target creatures from the battlefield and/or creature cards from graveyards" (Angel of Serenity): each target is
       // a creature on the battlefield or a creature card in a graveyard (rd.bfToo; before, only graveyards were looked at)
-      return set('gy_target', Object.assign({ gy, n: n || 1, nX: !!(nm && nm[1] === 'x') || !!(nn && nn[1] === 'x'), anyNumber: /\bany number of target\b/.test(w) }, lastSubOf(w, f), (/\btarget [a-z ]*creatures? from the battlefield and\/or creature cards? from graveyards\b/.test(w) || /\btarget creature from the battlefield or creature card from a graveyard\b/.test(w)) ? { bfToo: true } : {}));
+      return set('gy_target', Object.assign({ gy, n: n || 1, nX: !!(nm && nm[1] === 'x') || !!(nn && nn[1] === 'x'), anyNumber: /\bany number of target\b/.test(w) }, lastSubOf(w, f), /\btarget [a-z ]*cards? with mana value x from\b/.test(w) && !/\bmana value x\b/.test(lc((f && f.text) || '')) ? { mvX: true } : {}, (/\btarget [a-z ]*creatures? from the battlefield and\/or creature cards? from graveyards\b/.test(w) || /\btarget creature from the battlefield or creature card from a graveyard\b/.test(w)) ? { bfToo: true } : {}));
     } }
 
   // cascade's and discover's own reminder text (702.85a, 701.57a): the keyword does the exiling and the casting itself

@@ -281,7 +281,8 @@ const READ = [
   [/^if (\w+) or more \{e\} (?:was|were) paid this way$/, m => (num(m[1]) == null ? null : { k: 'energy_paid', n: num(m[1]) })],   // T326 (Wheel of Potential: ctx.energyPaid, filter.js)
   [/^if no (?:creature|permanent) got votes$/, () => ({ k: 'no_votes' })],   // T326 (Vault 11: Voter's Dilemma: the ability's vote, ctx.votes; filter.js)
   [/^if there are (\w+) or more different names among unlocked doors of rooms you control$/, m => (num(m[1]) == null ? null : { k: 'room_door_names', n: num(m[1]) })],   // T326 (Promising Stairs: filter.js)
-  [/^whenever you roll an? (\d+)$/, m => ({ k: 'die_result', n: +m[1], op: '=' })],   // T326 (Night Shift of the Living Dead: that roll exactly)
+  [/^whenever you roll an? (\d+)$/, m => ({ k: 'die_result', n: +m[1], op: '=' })],
+  [/^if you roll an? (\d+)$/, m => ({ k: 'die_result', n: +m[1], op: '=' })],   // trip3 ("Lifetime" Pass Holder: the roll to visit that triggered it, ctx.evt)   // T326 (Night Shift of the Living Dead: that roll exactly)
   [/^if the roll was (\d+) or (higher|greater|more|less|lower)$/, m => ({ k: 'die_result', n: +m[1], op: /less|lower/.test(m[2]) ? '<=' : '>=' })],   // T326 (Monoxa, Midway Manager: the die_roll event's result, filter.js)
   [/^if the result is (\d+)$/, m => ({ k: 'die_result', n: +m[1], op: '=' })],
   // T326 (Farideh, Devil's Chosen): "If any of those results was 10 or higher" in a "whenever you roll one or more dice" trigger: any die of that roll
@@ -638,6 +639,8 @@ const READ = [
   [/^(?:if|as long as|unless) you have an enduring story$/, (m, t) => ({ k: 'story', neg: /^unless\b/.test(t) })],   // T10 storied (Game#storyCheck)
   [/^(?:if |as long as )?you have a full party$/, () => ({ k: 'party' })],
   [/^(?:if|as long as) you'?ve completed a dungeon$/, () => ({ k: 'dungeon' })],
+  [/^(?:if|as long as) you'?ve visited an attraction this turn$/, () => ({ k: 'attraction_visited' })],
+  [/^for as long as that attraction is on the battlefield, whenever you visit it$/, () => ({ k: 'attraction_visited' })],   // trip3 (Myra the Magnificent): never (read/attraction.js)   // trip3 (Soul Swindler): no player has an Attraction (read/attraction.js): false
   [/^if you haven'?t completed (lost mine of phandelver|tomb of annihilation|dungeon of the mad mage|undercity)$/, m => ({ k: 'dungeon', name: m[1], neg: true })],   // P26f (Acererak)
   [/^if x is (\w+) or (more|less)$/, m => (num(m[1]) == null ? null : { k: 'x', cmp: m[2] === 'more' ? '>=' : '<=', n: num(m[1]) })],
   // P33 for P44d's attack conditions (read/restriction.js condOf hands its words here as "if …"): Lupine Prototype, Bontu the

@@ -1184,6 +1184,7 @@ function amount274(g, r, ctx) {
     case 'crTypesOf': { const o = obj; if (!o || !o.def) return null; const all = o.def.keywords && o.def.keywords.has('changeling'); const k = all ? Infinity : (o.zone === 'battlefield' ? subsOf(o.home || g, o) : o.def.subLc || []).length; return r.max != null ? Math.min(r.max, k) : all ? null : k; }
     // T279 (Starlight Spectacular): the creatures chosen before this one (effects.js pump rd.perObj 'order': ctx.chosenIdx)
     case 'energyPaid': return ctx && ctx.energyPaid != null ? ctx.energyPaid : null;   // T279 (effects.js pump payE)
+    case 'attractionsVisited': return 0;   // trip3 (read/attraction.js): no player has an Attraction deck, none is visited (701.52a)
     case 'dungeonsNamed': return new Set(me.dungeonsCompleted || []).size;   // T279 (Ellywick Tumblestrum's emblem; dungeons.js complete)
     case 'returnedWay': return ctx && Array.isArray(ctx.returnedWay) ? ctx.returnedWay.length : null;   // T279 (effects.js removal anyOwn)
     case 'chosenBefore': return ctx && ctx.chosenIdx != null ? ctx.chosenIdx : null;
@@ -2508,6 +2509,7 @@ function evalRd(g, rd, ctx, src) {
     case 'moved_way': return ctx && !ctx.announcing ? (ctx.movedWay || 0) > 0 : undefined;   // T326 (Black Panther)
     case 'guessed_right': return ctx && ctx.guessedRight != null ? !!ctx.guessedRight !== !!rd.neg : (ctx && ctx.guessedRight === null && !ctx.announcing ? false : undefined);   // (null: no guess was made, neither branch)   // T326 (Gollum)
     case 'mv_guess': return false;   // T326 (Master of Predicaments): effects.js runList plays the choice, the guess and the cast
+    case 'attraction_visited': return false;   // trip3 (read/attraction.js): no player has an Attraction deck, so none is ever visited (701.52a)
     case 'die_parity': return false;   // T326 (Attempted Murder): effects.js repeat 'dice_parity' runs these steps itself
     case 'die_result': { if (rd.any) { const ev = ctx && ctx.evt; if (!ev || ev.event !== 'die_roll') return undefined; const rs = ev.batch && ev.batch.events ? ev.batch.events.map(x => x.amount) : [ev.amount]; return rs.some(r => typeof r === 'number' && r >= rd.n); }   // T326 (Farideh: any die of the roll)
       const r = ctx && (ctx.dieResult != null ? ctx.dieResult : ctx.evt && ctx.evt.event === 'die_roll' ? ctx.evt.amount : null); if (r == null) return undefined;   // (T326 Monoxa: in a "whenever you roll" trigger, that roll)
