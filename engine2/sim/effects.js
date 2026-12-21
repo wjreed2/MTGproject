@@ -897,6 +897,8 @@ function announce(g, list, ctx) {
           if (rd.form === 'kw_counter_on_it') { ctx.announced.add(e); continue; }   // e2 (Elspeth Resplendent): no modes, no target of its own (the kind is chosen as it resolves)
           if (rd.form === 'damnation') { chosenPlayer(g, e, ctx); ctx.announced.add(e); continue; }   // T326 (Choice of Damnations): the target opponent, now; the rest as it resolves
           if (rd.form === 'villain' && rd.faces === 'target') { const pk = chosenPlayer(g, e, ctx); for (const o of e.modes.options) for (const x of [].concat(o)) if (x && x.target && /^target_(?:opponent|player)$/.test(x.target.who || '')) { (ctx.tpPick = ctx.tpPick || new Map()).set(x, pk); ctx.announced.add(x); } ctx.announced.add(e); continue; }
+          // c5c34c (Hunted by The Family): 'up to four target creatures you don\'t control', chosen now (601.2c); each one's controller chooses as it resolves
+          if (rd.form === 'villain' && rd.faces === 'each_target') { chosen(g, e, ctx, () => { const cands = g.foreignBf().filter(o => !o.phasedOut && (o.home || g).isCreature(o) && legalTarget(g, o, ctx)), n = (e.target && e.target.n_targets) || 1; return (g.pilot.chooseEnemyTargets(g, cands, n, 'villainous choice', () => cands) || []).filter(o => cands.includes(o)).slice(0, n); }); ctx.announced.add(e); continue; }
           if (rd.form === 'villain' && (rd.faces === 'owner' || rd.faces === 'most_life' || rd.lostMin)) { ctx.announced.add(e); continue; }   // (who faces it is known only as it resolves)   // T3: not modes (Dina's Guidance: one search)
           // A choice made as it resolves (608.2d: "Create your choice of a Blood, Clue or Food token", "Choose first strike,
           // vigilance or lifelink"), not modes (700.2): nothing is chosen now unless an option names a target
@@ -9953,6 +9955,22 @@ const OPS = {
       // T198: 'target' the opponent chosen as it was cast (announce), 'owner' the owner of what the effect before it targeted (you
       // too), lostMin "each opponent who lost N or more life this turn"
       const ownerP = () => { for (const [k, v] of ctx.picked || []) if (k && k.op === 'tuck' && v && v.length) { const o = v[0], ow = (o.stolen && o.stolen.from) || (o.ownerCard && o.ownerCard.h) || o.owner || (g.table ? g.table.games.find(h => h.bf.includes(o) || ['library', 'graveyard', 'hand', 'exile'].some(z => h.you[z].includes(o))) : null) || g; return ow === g ? { game: g, self: true } : g.opps.find(p => p.game === ow) || null; } return null; };
+      // c5c34c (Hunted by The Family, read/modal.js 'each_target'): for each target still on the battlefield under another player's control
+      // (608.2b), that creature's controller faces the choice; the option runs with that creature as "that creature" / "it"
+      if (rd.faces === 'each_target') {
+        const ts = ((ctx.picked && ctx.picked.get(e)) || []).filter(o => o && o.zone === 'battlefield' && g.isForeign(o) && (o.home || g).isCreature(o) && legalTarget(g, o, ctx));
+        if (!ts.length) { g.note('    no target left: no one faces the villainous choice'); return false; }
+        let did = false; const tw = g.thatOpp;
+        try { for (const o of ts) {
+          const h = o.home || g, p = g.opps.find(x => x.game === h); if (!p || h.eliminated) continue;
+          const c2 = Object.assign(Object.create(ctx), { modesFor: h, modeChooser: p, tpLast: { opp: p }, last: [o], evt: Object.assign({}, ctx.evt || {}, { obj: o, opp: p, controller: 'opp' }) });
+          const sub = Object.assign({}, e, { modes: Object.assign({}, e.modes, { legal: [0, 1], min: 1, max: 1, choose: 1, repeat: false, free: false, against: true, chooser: h, upTo: false }) });
+          let i = Number([].concat(h.pilot.chooseModes(g, sub, c2) || [])[0]); if (i !== 0 && i !== 1) i = 0;
+          g.note(`    ${h.name || 'an opponent'} chooses for ${o.def.name}: ${String([].concat(e.modes.options[i]).map(x => x.text || x.op).join(', ')).slice(0, 80)}`);
+          g.thatOpp = p; did = run(g, [].concat(e.modes.options[i]), c2) || did;
+        } } finally { g.thatOpp = tw; }
+        return did;
+      }
       const tpk = rd.faces === 'target' ? (ctx.tpPick && ctx.tpPick.get(e)) : null;
       const faces = rd.faces === 'each_opp' ? g.livingOpps().filter(p => !rd.lostMin || (p.game && p.game.lostThisTurn() >= rd.lostMin)) : rd.faces === 'target' ? [tpk && tpk.opp].filter(p => p && !p.dead && p.game && !p.game.eliminated && playerLegal(g, tpk, ctx.src))
         : rd.faces === 'most_life' ? (() => { const ps = g.livingOpps().filter(p => p && !p.dead && p.game && !p.game.eliminated), top = Math.max(...ps.map(p => p.game.you.life)), tied = ps.filter(p => p.game.you.life === top);   // T326 (The Master, Gallifrey's End): a tie, you choose

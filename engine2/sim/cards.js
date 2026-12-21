@@ -1921,6 +1921,10 @@ function finishDef(def) {
         Object.defineProperty(ct, 'rdOwnSentence', { value: true, enumerable: false, writable: true, configurable: true });
         return [ct, kw]; });
     }
+    // c5c34c (Hunted by The Family): the villainous choice's 'That creature becomes a 1/1 white Human creature and loses all abilities.' is read
+    // from its own sentence (read/change_type.js rdOwnSentence), not the ability's head around it (read/modal.js each_target)
+    if (/^choose up to (?:one|two|three|four|five) target creatures you don'?t control\. for each of them, that creature'?s controller faces a villainous choice — /i.test(String(a.text || '').trim()))
+      for (const md of (a.effects || []).filter(e => e && e.op === 'modal' && e.modes && Array.isArray(e.modes.options))) for (const o of md.modes.options) for (const x of [].concat(o)) if (x && x.op === 'set_pt' && x.text) Object.defineProperty(x, 'rdOwnSentence', { value: true, enumerable: false, writable: true, configurable: true });
     // trip3 (Portent Tracker): "Choose target battle. If an opponent protects it, remove a defense counter from it. Otherwise, put a
     // defense counter on it.": one target battle (the data gives each branch a target of its own, a "Battle" subtype): the first
     // branch's removal holds it; the put is on that same battle (rdPrevE: read/put_counter.js anaphor 'prev')

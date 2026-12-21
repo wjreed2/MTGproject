@@ -2022,5 +2022,31 @@ row("Curator: Geological Appraiser's discover 3 finds a Gray Ogre; Curator disco
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Hunted by The Family: up to four target creatures you don\'t control; each one\'s controller faces a villainous choice');
+row("Hunted on op's Serra Angel and op2's Gray Ogre: op picks the 1/1 Human (no flying), op2 picks my token copy", () => {
+  const H = mk({ me: ['Hunted by The Family', 'Hill Giant x20'], op: ['Serra Angel', 'Hill Giant x20'], op2: ['Gray Ogre', 'Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const angel = H.put('op:Serra Angel'), ogre = H.put('op2:Gray Ogre');
+  o.pilot.chooseModes = () => [0]; o2.pilot.chooseModes = () => [1];
+  myTurn(H);
+  const r = H.cast('me:Hunted by The Family', { keepTurn: true }); H.settle();
+  const ca = o.chars(angel);
+  check('Hunted resolved', !!r && r.zone === 'graveyard', r && r.zone);
+  check('the Angel: a 1/1 white Human creature with no abilities (no flying), still op\'s', ca.power === 1 && ca.toughness === 1 && (angel.def.colors || []).join('') === 'W' && require('../engine2/sim/filter').hasSub(o, angel, 'human') && !require('../engine2/sim/filter').hasSub(o, angel, 'angel') && !o.hasKw(angel, 'flying') && o.bf.includes(angel), [ca.power, ca.toughness, angel.def.colors, o.hasKw(angel, 'flying'), H.log(/chooses|Angel|Ogre|token/, 8)]);
+  check('op2 keeps its Ogre; I get a token copy of Gray Ogre', o2.bf.includes(ogre) && g.bf.some(x => x.isToken && x.def.name === 'Gray Ogre'), [g.bf.map(x => x.def.name + (x.isToken ? '(token)' : ''))]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Hunted, the AI opponents choose for themselves: for each target, either it is a 1/1 Human or I have a token copy of it", () => {
+  const H = mk({ me: ['Hunted by The Family', 'Hill Giant x20'], op: ['Serra Angel', 'Hill Giant x20'], op2: ['Gray Ogre', 'Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const angel = H.put('op:Serra Angel'), ogre = H.put('op2:Gray Ogre');
+  myTurn(H);
+  H.cast('me:Hunted by The Family', { keepTurn: true }); H.settle();
+  const one = (h, x) => h.chars(x).power === 1 || g.bf.some(y => y.isToken && y.def.name === x.def.name);
+  check('each target: one of the two', one(o, angel) && one(o2, ogre), [o.chars(angel).power, o2.chars(ogre).power, g.bf.map(x => x.def.name), H.log(/chooses/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -449,6 +449,15 @@ function readAll(e, text, def) {
   if (!ws && n === 2) {
     // (Sycorax Commander: the whole trigger's words, an ability word and the trigger head before the choice)
     const vw = lc(et || text).trim().replace(/^(?:[a-z' ]+ — )?(?:when|whenever) [^,—]+, (?=(?:each opponent|that player) faces a villainous choice — )/, '');
+    // c5c34c (Hunted by The Family): "Choose up to four target creatures you don't control. For each of them, that creature's controller
+    // faces a villainous choice — That creature becomes …, or you create a token that's a copy of it.": each target's controller faces
+    // it, "that creature" / "it" that target (effects.js faces 'each_target'); the becomes step read with its own words (read/change_type.js)
+    if (e.target && e.target.n_targets && /^choose up to (?:one|two|three|four|five) target creatures you don'?t control\. for each of them, that creature'?s controller faces a villainous choice — [^.]*?, or [^.]*?\.?$/.test(lc(et || text).trim())) {
+      const CT = require('./change_type'); let ok = true;
+      for (const o of e.modes.options) for (const x of [].concat(o)) if (x && x.op === 'set_pt') {
+        const r = CT.read(x, { text: x.text || '', effects: [x], kind: 'activated' }, def); if (!r || r.unread || r.form !== 'shape' || !r.scope || r.scope.k !== 'it') ok = false; }
+      if (ok) return { form: 'villain', faces: 'each_target', modes: null };
+    }
     const m = /^(?:then )?(each opponent|that player) faces a villainous choice — (?:[^.]*?), or (?:[^.]*?)\.?$/.exec(vw);
     if (m && !/\btarget\b/.test(lc(et || text)) && e.modes.options.every(o => [].concat(o).length && [].concat(o).every(x => x && x.op))) return { form: 'villain', faces: m[1] === 'each opponent' ? 'each_opp' : 'that', modes: null };
     // T198: "Then target opponent faces …" (Great Intelligence's Plan: the opponent is a target, chosen as the spell is cast), "each
