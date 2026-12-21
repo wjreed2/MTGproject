@@ -97,6 +97,9 @@ function read(e, a, def, cl) {
     if (e.rd && e.rd.key === key) return e.rd;
   }
   const own = lc(e.text).replace(/\.$/, '');
+  // c5c34c (Builder's Talent): the data's copy of the level 3 trigger's return inside the "{4}{W}: Level 3" grant: the card's own
+  // level_up trigger is the return (cards.js rec.minLevel; read/grant_ability.js 'class_level')
+  if (!own && a && a.kind === 'activated' && /^(?:\{[^}]+\})+: level \d+\.?$/i.test(String(a.text || '').trim())) return (e.rd = { key, own, form: 'by', by: 'class_level' });
   // e2 (Sivriss, Nightmare Speaker): the return inside "For each opponent, you mill a card, then return that card from your graveyard to
   // your hand unless that player pays 3 life": the for-each's (read/repeat_for_each.js 'opp_mill_return'), its condition too
   if (!own && e.op === 'return_from_gy' && /\bfor each opponent, you mill a card, then return that card from your graveyard to your hand unless that player pays \d+ life\b/.test(lc(a && a.text))) return (e.rd = { key, own, form: 'by', by: 'repeat_for_each', condRead: true });

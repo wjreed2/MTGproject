@@ -1574,5 +1574,29 @@ row("levels 2 and 3; upkeep exiles Lightning Bolt; not castable until another sp
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+const BTAL = "Builder's Talent";
+console.log("Builder's Talent: enters with a 0/4 Wall; level 2: a noncreature, nonland permanent entering puts a +1/+1 counter on a creature you control; level 3: return a noncreature, nonland permanent card from your graveyard");
+row("cast: a Wall; at level 1 Mind Stone entering does nothing; level 2: the next Mind Stone puts a counter on the Wall; level 3 returns a Mind Stone from the graveyard", () => {
+  const H = mk({ me: [BTAL, 'Mind Stone x3', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:' + BTAL, { pool: ['W', 'C'] }); H.settle();
+  const bt = H.find('me:' + BTAL, ['battlefield']);
+  const wall = g.bf.find(o => o.isToken && o.def.name === 'Wall');
+  const wpt = wall ? g.chars(wall).power + '/' + g.chars(wall).toughness : null;
+  check('a 0/4 Wall token', wpt === '0/4', [wpt]);
+  H.cast('me:Mind Stone', { pool: ['C', 'C'] }); H.settle();
+  check('level 1: no counter', ((wall.counters || {})['+1/+1'] || 0) === 0, wall.counters);
+  H.activate('me:' + BTAL, 0, { pool: ['W'] }); H.settle();
+  check('level 2', bt.level === 2, bt.level);
+  H.cast('me:Mind Stone', { pool: ['C', 'C'] }); H.settle();
+  check('level 2: Mind Stone entering puts a +1/+1 counter on the Wall', ((wall.counters || {})['+1/+1'] || 0) === 1, [wall.counters, H.log(/Builder|counter/, 6)]);
+  H.put('me:Mind Stone', 'graveyard');
+  H.activate('me:' + BTAL, 1, { pool: ['W', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('level 3: Mind Stone returned from the graveyard', bt.level === 3 && g.bf.filter(o => o.def.name === 'Mind Stone').length === 3, [bt.level, g.bf.filter(o => o.def.name === 'Mind Stone').length, H.log(/Builder|return|Mind Stone/, 8)]);
+  check('and that Mind Stone entering adds another counter (level 2 ability)', ((wall.counters || {})['+1/+1'] || 0) === 2, wall.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1526,8 +1526,8 @@ const WORDS = [
   /^(?:adamant — )?if (?:((?:\{[wubrgc]\})+)|at least (\w+) (white|blue|black|red|green|colorless) mana|at least (\w+) mana of the same colou?r) was spent to cast (?:it|this spell|that spell)$/,   // 74
   /^if mana from a treasure was spent to cast (it|that spell|this spell)$/,   // 75
   /^if it targets an? ([a-z]+)(?: or ([a-z]+))? spell$/,   // 76
-  /^becomes level (\d+)$/,   // 77
-  /^(?:this class is )?level (\d+)$/,   // 78
+  /^(?:this class )?becomes level (\d+)$/,   // 77 (c5c34c, Builder's Talent: "this Class becomes level 3": the trigger's own level, rec.minLevel)
+  /^(?:this class is )?level (\d+)(?: or higher)?$/,   // 78 (c5c34c, Builder's Talent: "this Class is level 2 or higher": rec.minLevel, cards.js)
   /^deals combat damage to a player$/,   // 79
   /^a spell or ability you control counters a spell$/,   // 80
   /^becomes the target of a spell$/,   // 81

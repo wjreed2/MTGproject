@@ -660,6 +660,9 @@ function formOf(a, e, def) {
     if (c) return { form: 'exile_tick_cast', kind: c[1], less: +c[2] }; }
   const obj = (e.target && e.target.object) || null;
   const kw = lc(e.keyword).trim();
+  // c5c34c (Builder's Talent): "{W}: Level 2" whose data files the next level's ability as a grant: gaining the level is cards.js's
+  // (rec.levelUp, a level counter effect in its place), the level's own ability is the card's next record (rec.minLevel)
+  if (a && a.kind === 'activated' && /^(?:\{[^}]+\})+: level (\d+)\.?$/i.test(at.trim()) && /^level \d+$/i.test(text.trim())) return { form: 'by', by: 'class_level' };
   // c5c34c (Monk Class, level 3): "exile the top card of your library. For as long as it remains exiled, it has "You may cast this
   // card from exile as long as you've cast another spell this turn."": the card just exiled may be cast while it stays exiled, the
   // condition asked each time (effects.js exile_cast_if: o.playWhen, Game#exilePlayable)
