@@ -8023,6 +8023,29 @@ const OPS = {
     if (e.rd && e.rd.shuffleFirst && !ctx.announcing) { g.shuffle(g.you.library); g.note('    shuffles their library'); }   // e2 (Unexpected Results; read/reveal.js)
     if (e.rd && e.rd.form === 'by' && e.rd.by === 'tuck') return !ctx.announcing;   // e2 (Vendilion Clique: read/tuck.js hand_pick reveals the chosen card; the may's first step, so the steps after it run)
     if (e.rd && e.rd.form === 'bid') return bidOp(g, ctx);
+    if (e.rd && e.rd.form === 'vapors') {   // c5 (Noxious Vapors; read/reveal.js)
+      if (ctx.announcing) return false;
+      const T = g.table, gs = T ? T.games.filter(h => !h.eliminated) : [g];
+      for (const h of gs) {
+        const hand = h.you.hand.slice(); if (!hand.length) continue;
+        h.note(`    ${h.name} reveals: ${hand.map(o => o.def.name).join(', ') || 'nothing'}`);
+        const keep = new Set(hand.filter(o => o.def.isLand));
+        // the person picks one card per colour; the AI keeps as many as it can: the colours with the fewest cards first, each a card
+        // not kept yet (the highest mana value), else one already kept
+        const ofC = c => hand.filter(o => !o.def.isLand && (o.def.colors || []).includes(c));
+        for (const c of ['W', 'U', 'B', 'R', 'G'].filter(c => ofC(c).length).sort((x, y) => ofC(x).length - ofC(y).length)) {
+          const of = ofC(c);
+          let pick = null;
+          if (h.isHuman && h.pilot.chooseCards) { const v = h.pilot.chooseCards(h, of, 1, 'keep_colour_' + c, ctx); pick = [].concat(v || []).find(o => of.includes(o)) || null; }
+          if (!pick) pick = of.filter(o => !keep.has(o)).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0] || of[0];
+          keep.add(pick);
+        }
+        const gone = hand.filter(o => !keep.has(o));
+        if (gone.length) h.discardAll(gone);
+        h.note(`    ${h.name} keeps ${[...keep].map(o => o.def.name).join(', ') || 'nothing'}; discards ${gone.length}`);
+      }
+      return true;
+    }
     if (e.rd && e.rd.form === 'psy_battle') {   // c5c34c (Psychic Battle; read/reveal.js)
       // each player reveals their top card (it stays there); the one with the greatest mana value alone may change the target or
       // targets of the spell or ability whose targets were chosen (the event's item, still on the stack: retargetAims / setRetarget);

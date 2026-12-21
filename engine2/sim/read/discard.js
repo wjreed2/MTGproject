@@ -165,6 +165,8 @@ function classify(e, rd, w0, at, def, a) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   rd.when = 'now';
+  // c5 (Noxious Vapors): "… then discards all other nonland cards": read/reveal.js 'vapors' does it
+  if (/^(?:then )?(?:each player )?discards all other nonland cards$/.test(lc(e.text || '').trim().replace(/\.$/, '')) && /\bchooses one card of each colou?r from it, then discards all other nonland cards\b/.test(lc((a && a.text) || ''))) return set('by', { by: 'reveal' });
   // T326 (Harness Infinity): "Exchange your hand and graveyard." filed as a discard and a return: the return does the exchange (no
   // card is discarded: read/reanimate.js 'exchange_zones')
   if (/^exchange your (?:hand|graveyard|library) and (?:hand|graveyard|library)\.?$/.test(lc(e.text).trim()) && a && (a.effects || []).some(x => x && x !== e && x.op === 'return_from_gy' && /^exchange your\b/i.test(String(x.text || '').trim()))) return set('by', { by: 'exchange_zones' });

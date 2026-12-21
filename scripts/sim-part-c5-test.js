@@ -3434,5 +3434,19 @@ row("Weight of Conscience: Llanowar Elves and Grizzly Bears share no type: not a
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Noxious Vapors: each player reveals their hand, keeps one card of each colour (and their lands), and discards all other nonland cards");
+row("Noxious Vapors: my hand Bolt, Shivan Dragon, Lightning Helix, Counterspell, Dark Ritual, Sol Ring, Swamp: keeps one red (Shivan, the highest), Helix for white, Counterspell, Ritual and the Swamp; Bolt and Sol Ring go", () => {
+  const H = mk({ me: ['Noxious Vapors', 'Lightning Bolt', 'Shivan Dragon', 'Lightning Helix', 'Counterspell', 'Dark Ritual', 'Sol Ring', 'Swamp x20'], op: ['Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  for (const n of ['Lightning Bolt', 'Shivan Dragon', 'Lightning Helix', 'Counterspell', 'Dark Ritual', 'Sol Ring', 'Swamp']) { const o = H.find('me:' + n, ['library']); g.move(o, 'hand'); }
+  const oh0 = op.you.hand.length;
+  H.cast('me:Noxious Vapors', { pool: ['B', 'B', 'C'] });
+  const hand = g.you.hand.map(o => o.def.name).sort();
+  check('kept: Counterspell, Dark Ritual, Lightning Helix, Shivan Dragon, Swamp', JSON.stringify(hand) === JSON.stringify(['Counterspell', 'Dark Ritual', 'Lightning Helix', 'Shivan Dragon', 'Swamp']), [hand, H.log(/keeps|reveals|Vapors/, 6)]);
+  check('Bolt and Sol Ring in the graveyard', ['Lightning Bolt', 'Sol Ring'].every(n => g.you.graveyard.some(o => o.def.name === n)), g.you.graveyard.map(o => o.def.name));
+  check('the opponent\'s hand of lands only: kept', op.you.hand.length === oh0, [op.you.hand.length, oh0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
