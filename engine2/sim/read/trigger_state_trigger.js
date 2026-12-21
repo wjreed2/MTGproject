@@ -73,6 +73,12 @@ function readEvent(t, cond, def) {
   // T326 (Coffin Queen): "When this creature becomes untapped or you lose control of this creature, …": the control half (Game#takeControl
   // emits 'lost_control' about the permanent as it leaves its controller; the untap half is read/trigger_tap.js)
   if (/^when (?:this creature|~) becomes untapped or you lose control of (?:this creature|~), /.test(t) && /^you lose control of (?:this creature|~)$/.test(cond.replace(/^when /, ''))) return { form: 'lost_control', hear: 'lost_control', condRead: true };
+  // T3 (Gustha's Scepter): "When you lose control of this artifact, …": Game#takeControl's 'lost_control', and the one Game#emit adds
+  // as it leaves the battlefield (you no longer control it then either)
+  if (/^when you lose control of (?:this (?:artifact|creature|enchantment|permanent)|~), /.test(t) && /^(?:when )?you lose control of (?:this (?:artifact|creature|enchantment|permanent)|~)$/.test(cond)) return { form: 'lost_control', hear: 'lost_control', condRead: true, left: true };
+  // (trip3 Khârn the Betrayer: the card's own name, after its label word)
+  { const nm = /^when you lose control of ([^,]+), /.exec(t), nc = /^(?:when )?you lose control of (.+)$/.exec(cond);
+    if (nm && nc && nm[1] === nc[1] && selfWord(nm[1], def)) return { form: 'lost_control', hear: 'lost_control', condRead: true, left: true }; }
   // e2 (Zidane, Tantalus Thief): "Whenever an opponent gains control of a permanent from you, …": Game#takeControl's 'lost_control'
   // about a permanent of yours that an opponent took (evt.taker), once each
   if (/^whenever an opponent gains control of a permanent from you, /.test(t)) return { form: 'opp_took', hear: 'lost_control', condRead: true };

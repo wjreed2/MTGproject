@@ -965,6 +965,7 @@ function altKeywordOptions(def) {
     const rk = k === 'freerunning' ? require('./read/keyword').kw(def, 'freerunning') : null;
     const m = k === 'freerunning' ? null : new RegExp('(?:^|\\n)' + k + '\\s*((?:\\{[^}]+\\})+)', 'i').exec(own);
     def[k] = k === 'freerunning' ? (rk ? rk.cost : null) : mana(def.keywords.get(k)) || (m ? m[1].toUpperCase() : null);
+    if (rk && rk.parts && rk.parts.length) def.freerunParts = rk.parts;   // a cost that is not mana (Escape Detection: Game#castable / Game#cast)
     if (!def[k]) def.optUnread = (def.optUnread || []).concat(k + ' cost not read: ' + (def.keywords.get(k) || '(none)'));
     drop(new RegExp('^' + k + '\\b|\\bits ' + k + ' cost if\\b', 'i'));
   }
@@ -1767,6 +1768,17 @@ function finishDef(def) {
       a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'any' };
       a.effects = (a.effects || []).map(x => x && x.condition && /^when enchanted player loses the game$/i.test(String(x.condition.text || '').trim()) ? Object.assign({}, x, { condition: null }) : x);
     }
+    // trip3 (The War Doctor): "Whenever one or more other permanents phase out and whenever one or more other cards are put into exile
+    // from anywhere, …" filed as a leaves trigger: the exile batches (read/trigger_exiled.js phased: also Game#phaseOutWith's batches)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'ltb' && /^whenever one or more other permanents phase out and whenever one or more other cards are put into exile from anywhere, /i.test(String(a.text || '').trim())) a.trigger = { event: 'exiled', controller_scope: 'any', condition: null };
+    // trip3 (Forgotten Cellar): "When you unlock this door, …" filed as a transforms trigger: a door's own trigger (read/trigger_etb.js
+    // door; Game#unlock)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'transforms' && /^when you unlock this door, /i.test(String(a.text || '').trim())) a.trigger = { event: 'etb', subject: { or_self: true }, controller_scope: 'you', condition: null };
+    // trip3 (Avatar Aang): "Whenever you waterbend, earthbend, firebend, or airbend, …" filed as a combat damage trigger whose
+    // condition is its head: the bend event of any of the four (Game#bend emits it for each kind)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'deal_combat_damage' && (!a.trigger.condition || /^whenever you waterbend, earthbend, firebend, or airbend$/i.test(String(a.trigger.condition.text || '').trim())) && /^whenever you waterbend, earthbend, firebend, or airbend, /i.test(String(a.text || '').trim())) a.trigger = { event: 'bend', controller_scope: 'you', condition: null };
+    // T3 (Dream Devourer): "Whenever you foretell a card, …" filed as an exiled trigger whose condition is its own head: Game's foretold event
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'exiled' && /^whenever you foretell a card, /i.test(String(a.text || '').trim()) && (!a.trigger.condition || /^whenever you foretell a card$/i.test(String(a.trigger.condition.text || '').trim()))) a.trigger = { event: 'foretold', controller_scope: 'you', condition: null };
     if (a.kind === 'triggered' && !a.trigger && /^whenever (a player|an opponent) loses the game, /i.test(String(a.text || '').trim())) {
       const who =/^whenever an opponent/i.test(String(a.text).trim()) ? 'opp' : 'any';
       a.trigger = { event: 'player_lost', controller_scope: who === 'opp' ? 'opponent' : 'any', condition: null, who };
@@ -2311,6 +2323,13 @@ function keywordTriggers(def) {
     if (e && e.op === 'modal' && /^(?:this (?:aura|enchantment|creature|artifact)|~) deals (\d+) damage to that player or a planeswalker that player controls\.?$/i.test(String(e.text || '').trim()) && e.modes && Array.isArray(e.modes.options) && e.modes.options.length === 2 && e.modes.options.every(o => [].concat(o).length === 1 && [].concat(o)[0].op === 'damage')) {
       const d0 = [].concat(e.modes.options[0])[0];
       r.a.effects[r.a.effects.indexOf(e)] = { op: 'damage', n: d0.n, target: { who: 'that_player' }, text: e.text };
+    }
+    // trip3 (Hidetsugu Consumes All): "Exile this Saga, then return it to the battlefield transformed under your control." filed as the
+    // exile, a reanimate of the same words and a transform_flip "transformed": the shape Okiba Reckoner Raid's data has (the exile,
+    // then the transform_flip with the return's words: read/transform_flip.js 'return')
+    if (e && e.op === 'exile' && /^exile this saga\.?$/i.test(String(e.text || '').trim())) {
+      const L = r.a.effects, i = L.indexOf(e), rn = L[i + 1], tf = L[i + 2];
+      if (rn && tf && rn.op === 'reanimate' && tf.op === 'transform_flip' && /^then return it to the battlefield transformed under your control\.?$/i.test(String(rn.text || '').trim()) && /^transformed$/i.test(String(tf.text || '').trim())) { tf.text = rn.text; delete tf.rd; L.splice(i + 1, 1); if (e.target && e.target.object && e.target.object.or_self) e.target = { who: 'you', object: { or_self: true } }; delete e.zone_from; delete e.rd; }
     }
     // T326 (Okiba Reckoner Raid): "Exile this Saga" filed with no target: this permanent, as the data files Fable of the Mirror-Breaker's
     if (e && e.op === 'exile' && !e.target && /^exile this (?:saga|creature|permanent|enchantment|artifact|land)\.?$/i.test(String(e.text || '').trim())) e.target = { who: 'you', object: { or_self: true } };

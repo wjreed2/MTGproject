@@ -255,6 +255,9 @@ const READ = [
   [/^if they match$/, () => ({ k: 'secret_match' })],   // T326 (Expert-Level Safe: effects.js reveal 'secret_num', ctx.secretMatch)
   [/^if they guessed right$/, () => ({ k: 'guessed_right' })],
   // T326 (Chandra, Fire of Kaladesh): "If Chandra has dealt 3 or more damage this turn": this object, its name or "this creature" (Game#noteDealt obj.dealtAmt)
+  // trip3 (Vessel of the All-Consuming): "Whenever this creature deals damage to a player, if it has dealt 10 or more damage to that
+  // player this turn": what this object dealt the damaged player this turn (Game#noteDealt obj.dealtPl; filter.js the event's victim)
+  [/^if it has dealt (\w+) or more damage to that player this turn$/, (m, t, raw) => (num(m[1]) == null ? null : { k: 'self_dealt_pl', n: num(m[1]) })],
   [/^if (?!(?:a|an|another|that|target|each|any|one|it)\b)(?:this [a-z]+|~|[a-z][a-z'-]*) has dealt (\w+) or more damage this turn$/, m => (num(m[1]) == null ? null : { k: 'self_dealt', n: num(m[1]) })],
   // T326 (Rashmi, Eternities Crafter): "if it's a spell with lesser mana value": the card revealed, a nonland card whose mana value is
   // less than the spell that set off the trigger's

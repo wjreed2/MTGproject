@@ -981,6 +981,7 @@ function readReduction(e, a, def) {
   { const q = a.kind === 'static' && /^the first spell you cast with \{x\} in its mana cost each turn costs \{\d+\} less to cast(?: for each [^.]+)?\.?$/i.exec(trim(at || text)); if (q) return { scope: 'spells', filter: {}, firstX: true }; }
   let filter = a.applies_to || (e.target && e.target.object) || null;
   if (!filter) { const sc = scopeFromText(text || at); if (sc) filter = sc.filter; }
+  if (!filter && a.kind === 'static' && /^spells you cast cost \{w\}\{u\}\{b\}\{r\}\{g\} less to cast\.?$/i.test(trim(at || text))) filter = {};   // trip3 (Aang, Master of Elements): every spell of yours; the cut is the coloured symbols (cutSymbols; a pip the spell lacks takes nothing, 601.2f)
   if (!filter) return { unread: 'cost reduction with no readable scope: ' + (text || at).slice(0, 160) };
   const out = { scope: 'spells', filter };
   // picard (Momo, Friendly Flier): "The first non-Lemur creature spell with flying you cast during each of your turns costs {1}
@@ -1273,7 +1274,12 @@ const unreadAlternative = def => ((def && def.alternative) || []).some(a => !!al
  *  energy and the kind, or null. Filed as play_from_zone (read/play_from_zone.js gives it to this path); Game#grantedAlts. */
 const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 function energyAlt(text) {
-  const m = /^you may pay (one|two|three|four|five|six|seven|eight|nine|ten) \{e\} rather than pay the mana cost for (permanent )?spells you cast\.?$/i.exec(String(text || '').trim().replace(/\s+/g, ' '));
-  return m ? { energy: NUMW[m[1].toLowerCase()], perm: !!m[2] } : null;
+  const t = String(text || '').trim().replace(/\s+/g, ' ');
+  const m = /^you may pay (one|two|three|four|five|six|seven|eight|nine|ten) \{e\} rather than pay the mana cost for (permanent )?spells you cast\.?$/i.exec(t);
+  if (m) return { energy: NUMW[m[1].toLowerCase()], perm: !!m[2] };
+  // trip3 (Primal Prayers): "You may cast creature spells with mana value 3 or less by paying {E} rather than paying their mana
+  // costs. If you cast a spell this way, you may cast it as though it had flash." (Game#grantedAlts: kind, mana value; Game#flashOk)
+  const c = /^you may cast (creature|artifact|enchantment|instant|sorcery|planeswalker) spells with mana value (\d+) or less by paying ((?:\{e\})+) rather than paying their mana costs\.(?: if you cast a spell this way, you may cast it as though it had flash\.?)?$/i.exec(t);
+  return c ? { energy: c[3].length / 3, type: c[1].toLowerCase(), mvMax: +c[2], flash: /as though it had flash/i.test(t) } : null;
 }
 module.exports = { selfMore, energyAlt, taxLife, flashMore, castSelf, gyExtraParts, defilerOf, otherManaAlt, aimOf, aimFits, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };
