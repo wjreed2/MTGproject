@@ -1408,5 +1408,27 @@ row("Spellweaver Helix: Divination and Lava Axe imprinted; op casts Divination: 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+const LEORI = 'Leori, Sparktouched Hunter';
+console.log("Leori, Sparktouched Hunter: whenever it deals combat damage to a player, choose a planeswalker type; until end of turn, whenever you activate an ability of a planeswalker of that type, copy it");
+row("Leori hits op: chooses Jace; Jace Beleren's +2 (each player draws) is copied: op draws two; Liliana's ability (another type) is not", () => {
+  const H = mk({ me: [LEORI, 'Jace Beleren', 'Liliana of the Veil', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:' + LEORI); H.put('me:Jace Beleren'); H.put('me:Liliana of the Veil');
+  let d = null, lili = null;
+  H.turn('me', { attack: [['me:' + LEORI, 'op']], main2: () => {
+    const h0 = o.you.hand.length;
+    H.activate('me:Jace Beleren', 0, { loyalty: true, keepTurn: true }); H.settle();
+    d = o.you.hand.length - h0;
+    const lv = g.bf.find(x => x.def.name === 'Liliana of the Veil'); const before = H.log(/copy|copies/, 50).length;
+    H.activate('me:Liliana of the Veil', 0, { loyalty: true, keepTurn: true }); H.settle();
+    lili = H.log(/copy|copies/, 50).length - before;
+  } });
+  check('Leori chose jace', H.log(/chooses jace/, 10).length > 0, H.log(/Leori|chooses/, 6));
+  check("Jace's +2 copied: op drew two", d === 2, [d, H.log(/Jace|copy|draw/, 8)]);
+  check("Liliana's +1 not copied (not the chosen type)", lili === 0, [lili, H.log(/Liliana|copy/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

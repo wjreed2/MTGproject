@@ -906,6 +906,10 @@ function formOf(a, e, def) {
       const hd = head.split(',')[0];
       // about one creature ("whenever that creature / target creature deals damage this turn", Spiritualize, Hunter's
       // Insight): read as "a creature …", bound to the creature the effect chose (Game#_triggerCtx rec.bound)
+      // c5c34c (Leori, Sparktouched Hunter): "Until end of turn, whenever you activate an ability of a planeswalker of that type, copy that
+      // ability.": the planeswalker type the ability chose before it (the emblem keeps it: effects.js turn_trigger chosenType)
+      if (gr.event === 'activates_ability' && /^whenever you activate an ability of a planeswalker of that type$/i.test(hd) && !lead === false && lead === 'until end of turn')
+        return { form: 'turn_trigger', head: 'Whenever you activate an ability of a planeswalker of the chosen type' + head.slice(hd.length), event: gr.event, until: 'eot', chosenType: true };
       const bm = /^whenever (that|target) creature\b/i.exec(hd);
       if (bm && !(OBJECT_EVENTS[gr.event] && aboutHolder(lc(quoted(text)), def)) && !/\btarget\b/i.test(hd.slice(bm[0].length)) && !/\bthat (planeswalker|type)\b|\bof that type\b/i.test(hd)) {
         for (const x of sub) { const o = x.target && x.target.object; if (o && /^the entering (creature|permanent|land|artifact)$/i.test(String(o.text || '').trim())) o.text = 'the ' + RegExp.$1.toLowerCase() + ' that entered'; }

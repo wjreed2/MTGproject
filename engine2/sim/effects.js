@@ -8121,7 +8121,8 @@ const OPS = {
         // bound to one creature: the target of this effect, or the creature an earlier part chose ("that creature")
         let bound = null;
         if (rd.bound) { bound = (rd.bound === 'target' ? ctx.boundTo || [] : ctx.aimed && ctx.aimed.length ? ctx.aimed : ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield'); if (!bound.length) return skip(g, ctx, 'turn trigger: no creature to watch'); }
-        g.addEmblem({ text: rd.head, from: cardName(ctx), effects: e.sub || [], until: rd.until, bound, trigger: { a: { kind: 'triggered', trigger: { event: rd.event, subject: { or_self: true }, controller_scope: rd.scope || 'you' }, effects: e.sub, text: rd.head } } }, null);
+        const em = g.addEmblem({ text: rd.head, from: cardName(ctx), effects: e.sub || [], until: rd.until, bound, trigger: { a: { kind: 'triggered', trigger: { event: rd.event, subject: { or_self: true }, controller_scope: rd.scope || 'you' }, effects: e.sub, text: rd.head } } }, null);
+        if (rd.chosenType && em && em.obj) em.obj.chosenType = ctx.chosenType || (ctx.src && ctx.src.chosenType) || null;   // c5c34c (Leori: "of that type", read/trigger_activates_ability.js chosenType)
         return true;
       }
       case 'player_trigger': {
@@ -11823,6 +11824,7 @@ const OPS = {
       g.note(`    ${cardName(ctx)}: chooses ${COLOUR_WORD[ctx.chosenColor]}`);
       return true;
     }
+    if (rd.kind === 'pw_type') { keep('chosenType', g.pwTypeChoice(src)); g.note(`    ${cardName(ctx)}: chooses ${ctx.chosenType}`); return true; }   // c5c34c (Leori, Sparktouched Hunter)
     if (rd.kind === 'creature_type') {
       if (ctx.typeChosen) return true;
       ctx.typeChosen = true;
