@@ -219,6 +219,8 @@ function classifyStatic(rec, e) {
   // T189: the ability granted "if you do" to what a standing permission beside it played or cast (Serra Paragon): that
   // permission's (st.gainRec below; Game#_entered), never a standing grant of its own
   if (e.op === 'grant_ability' && gainOf(a, e)) return { kind: 'moot' };
+  // c5c34c (The Eighth Doctor): the exile rider of the permission beside it (read/play_from_zone.js leaveExile)
+  if (e.op === 'grant_ability' && /^if this permanent would leave the battlefield, exile it instead of putting it anywhere else\.?$/i.test(String(e.text || '').trim()) && (a.effects || []).some(y => y && y.op === 'play_from_zone' && ((require('./read/play_from_zone').read(y, a, null) || {}).st || {}).leaveExile)) return { kind: 'moot' };
   if (e.op === 'grant_ability') return GA.of(e, a).st || null;   // P24: read once (read/grant_ability.js)
   // trip3 (Niv-Mizzet, Supreme): a keyword the grant gives cards in your graveyard (read/grant_keyword.js 'gy_kw'): Game#gyKw
   if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'gy_kw' && !e.rd.unread) return Object.assign({ kind: 'gy_kw', kw: e.rd.kw, n: null, words: e.rd.words, yourTurn: false }, e.rd.nColors ? { nColors: e.rd.nColors } : {});
@@ -316,7 +318,7 @@ function classifyStatic(rec, e) {
       const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(c => c.exiledWith === src);
       return ex.some(c => CT.some(t => c.def.types.has(t) && o.def.types.has(t))); };
     const landTest = st.landWords ? d => st.landWords.every(w => w === 'historic' ? hist(d) : w === 'snow' ? !!(d.supertypes && d.supertypes.has('snow')) : d.subLc.includes(w)) : null;
-    return Object.assign({}, st, { test: d => (!words || words.length > 0) && typeTest(d) && mvOk(d), objTest, landTest }, gainRec ? { gainRec } : {});
+    return Object.assign({}, st, { test: d => (!words || words.length > 0) && typeTest(d) && mvOk(d) && (!st.permOnly || !!d.isPermanent), objTest, landTest }, gainRec ? { gainRec } : {});   // (c5c34c permOnly: The Eighth Doctor's "historic permanent spell")
   }
   return null;
 }

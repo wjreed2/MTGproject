@@ -535,7 +535,11 @@ const FREEZE_SELF = /^this (?:land|artifact|creature|permanent) doesn'?t untap d
 // Sacellum Godspeaker): { words, units: ['C','C'], types: [...], minPower }. Game#sources makes the mana for as many matching
 // cards as are in the hand (revealing more than needed costs nothing: the planner spends only what it uses) and reveals them.
 const REVEAL_HAND = /^\{T\}: reveal any number of ((artifact|creature|land|enchantment|instant|sorcery|legendary) cards?(?: with power (\d+) or greater)?) (?:in|from) your hand\. add ((?:\{[WUBRGC]\})+) for each card revealed this way\.?$/i;
+// c5c34c (Rosheen, Roaring Prophet): "{T}: Reveal any number of cards with {X} in their mana cost in your hand. Add {C}{C} for each card
+// revealed this way. Spend this mana only on costs that contain {X}.": type 'xcost' (the restriction is the ability's own sentence, a.rdMana.only)
+const REVEAL_X = /^\{T\}: reveal any number of cards with \{x\} in their mana costs? (?:in|from) your hand\. add ((?:\{[WUBRGC]\})+) for each card revealed this way\.(?: spend this mana only on costs that contain \{x\}\.?)?$/i;
 function revealHand(txt) {
+  { const x = REVEAL_X.exec(String(txt || '').trim()); if (x) return { words: 'cards with {x} in their mana cost', type: 'xcost', minPower: null, units: x[1].match(/[WUBRGC]/g) }; }
   const m = REVEAL_HAND.exec(String(txt || '').trim());
   if (!m) return null;
   return { words: m[1].toLowerCase(), type: m[2].toLowerCase(), minPower: m[3] != null ? +m[3] : null, units: m[4].match(/[WUBRGC]/g) };
@@ -543,6 +547,8 @@ function revealHand(txt) {
 /** T76: the cards in `hand` (game objects) a revealHand reading counts. */
 function revealHandCards(rh, hand) {
   return (hand || []).filter(o => { const d = o.def; if (!d) return false;
+    if (o.planMode) return false;   // c5c34c (Rosheen): the card being cast is on the stack as its costs are paid (601.2a, 601.2g), not in the hand
+    if (rh.type === 'xcost') return /\{x\}/i.test(String((d.cost && d.cost.raw) || ''));
     const typed = rh.type === 'legendary' ? !!(d.supertypes && d.supertypes.has('legendary')) : d.types.has(rh.type);
     return typed && (rh.minPower == null || (d.types.has('creature') && Number(d.basePower) >= rh.minPower)); });
 }
@@ -571,6 +577,7 @@ function extras(a, rd) {
     if (!e || !e.op || e.op === 'add_mana' || e.op === 'damage' || e.op === 'choose' || e.op === 'modal') continue;
     if (e.op === 'restriction' && (rd.only || rd.noGeneric || rd.lasts || e.restriction_kind === 'mana_persists')) continue;
     if (e.op === 'branch' && rd.grant && rd.grant.branch === e) continue;
+    if (e.op === 'reveal' && rd.revealHand) continue;   // c5c34c (Rosheen): the reveal Game#sources makes with the mana (revealHand)
     // T259: "When you next cast a spell with {X} in its mana cost this turn, …" (Brass Infiniscope, Chocobo Camp): a delayed
     // trigger the mana ability makes as it resolves (603.7c; read/branch.js turn_when, effects.js turnWhen); its effects are
     // read by their own readers when it triggers

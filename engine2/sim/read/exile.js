@@ -1,4 +1,5 @@
 'use strict';
+const PORTENT = /\breveal the top x cards of your library\. for each card type, you may exile a card of that type from among them\. put the rest into your graveyard\. you may cast a spell from among the exiled cards without paying its mana cost if you exiled four or more cards this way\. then put the rest of the exiled cards into your hand\.?$/;   // c5c34c
 const ALLURE = /\ban opponent exiles a nonland card from among them, then you put the rest into your hand\. that opponent may cast the exiled card without paying its mana cost\.?$/;
 // Reader for the part exile (P10, 9 Dec): every wording decision about an exile effect is made here, once, when the card is
 // loaded. The handler (effects.js OPS.exile, its wrapper, removal() for an exile, and the exile cases of runList) reads only
@@ -81,6 +82,8 @@ function cardFacts(def) {
   // (T93: the card's own name stands for "this permanent": "cards exiled with The Temporal Anchor", "exiled with Valgavoth")
   const nm = lc(String(def.frontName || def.name || '').split(' // ')[0]), short = nm.split(',')[0].trim();
   let dt = lc(def.text);
+  // c5c34c (Jacob Hauken, Inspector // Hauken's Insight): a transforming card's back face plays "the cards exiled with this permanent" its front exiled (the same object)
+  if (def.backDef && def.backDef !== def && /\bexiled with this permanent\b/i.test(String(def.backDef.text || '')) && !/\bexiled with\b/.test(dt)) dt += '\n' + lc(def.backDef.text);
   for (const x of [nm, short]) if (x && x.length > 2) dt = dt.split('exiled with ' + x).join('exiled with ~');
   const f = {
     // P53d: an Imprint card's exile is linked to it (607.2a) whatever its other lines call the card ("exiled with it", "the
@@ -145,6 +148,9 @@ function classify(e, rd, w, at, def, a) {
   // T326 day B (Etrata, Deadly Fugitive's granted "Turn this creature face up. If you can't, exile it, then you may cast the exiled
   // card …"): the branch's condition the data left on the words; "it" is this creature
   if (/^if you can'?t, exile it, then you may cast the exiled card\b/.test(w) && e.condition == null) w = w.replace(/^if you can'?t, /, '').replace(/, then you may cast the exiled card\b.*$/, '');
+  // c5c34c (Alchemist's Gambit): "[At the beginning of that turn's end step, you lose the game.] Exile Alchemist's Gambit.": a cleave card's
+  // square-bracketed sentence before it is another effect's (read/lose_game.js), not this exile's words
+  if (def && (def.alternative || []).some(x => x && x.name === 'cleave') && /^\[[^\]]*\]\s*exile /.test(w)) w = w.replace(/^\[[^\]]*\]\s*/, '');
   // T326 (Abstract Performance): "Exile the top four cards of your library in a face-down pile, then exile the top four cards of your
   // library in a face-up pile. An opponent chooses one of those piles. Put that pile into your graveyard. Look at the cards in the
   // other pile. You may cast a spell from among them without paying its mana cost. Put the rest into your hand.": the whole ability
@@ -474,6 +480,9 @@ function classify(e, rd, w, at, def, a) {
     // you put the rest into your hand. That opponent may cast the exiled card without paying its mana cost.": the opponent's pick
     // (effects.js 'allure'; read/play_from_zone.js 'allure_cast' is the cast)
     if (/^an opponent exiles a nonland card from among them$/.test(w) && pvTop && ALLURE.test(at)) return set('allure', { dropText: true });
+    // c5c34c (Portent of Calamity): "For each card type, you may exile a card of that type from among them.": as many of the
+    // revealed cards as have card types apart (one type each; effects.js exile 'per_type', ctx.exiledWayN for the "four or more")
+    if (/^for each card type, you may exile a card of that type from among them$/.test(w) && pvTop && PORTENT.test(at)) return set('per_type', { dropText: true });
     if (/\bfrom among them$/.test(w) && !/^exile the top\b/.test(w)) { rd.unread = 'exile from among the cards looked at: ' + w; return set('unread'); } }
   // the top of a library
   if (from === 'library' || /\b(?:the )?top (?:\w+ )?(?:cards?|half) of (?:your|their|his or her|its owner's|that player's|target player's|target opponent's|each player's|each opponent's|an opponent's) library\b|\bcards from the top of (?:your|their|each player's) library\b/.test(w)) {
@@ -603,6 +612,8 @@ function classify(e, rd, w, at, def, a) {
       : who === 'each_opponent' || /\beach opponent'?s graveyard\b/.test(w) ? 'each_opponent'
       : who === 'target_player' || who === 'target_opponent' || /\btarget (?:player|opponent)'?s graveyard\b/.test(w) ? 'target'
       : /\bthat player'?s graveyard\b/.test(w) ? 'that'
+      // c5c34c (Soundwave, Sonic Spy): "whenever … deal combat damage to a player, exile target … from their graveyard": the damaged player's
+      : /\bfrom their graveyard\b/.test(w) && /^whenever [^,]*\bdeals? combat damage to a player\b/.test(at) ? 'that'
       : /\bdefending player'?s graveyard\b/.test(w) ? 'defending'          // T326 (Blue Mage's Cane): filter.js defendingGame (effects.js exilePlayers0)
       : f.controller === 'opp' || /\ban opponent'?s graveyard\b/.test(w) ? 'opp'
       : /\bfrom a graveyard\b/.test(w) ? 'any' : 'you';                       // "a card from a graveyard": any player's, yours too
@@ -631,8 +642,8 @@ function classify(e, rd, w, at, def, a) {
     // T326: "target instant or sorcery card from defending player's graveyard" (Blue Mage's Cane): the filter's words end with
     // the graveyard this reading names (whose); the qualifier is the rest (rd.qual, as "at random" above)
     // (T326 Hama, the Bloodbender: "up to one noncreature, nonland card from that player's graveyard", whose 'that', the same)
-    if (!rd.ownQual && ((whose === 'defending' && /\s*\bfrom defending player'?s graveyard$/.test(lc(f.text))) || (whose === 'that' && /\s*\bfrom that player'?s graveyard$/.test(lc(f.text))))) {
-      const qt = lc(f.text).replace(/\s*\bfrom (?:defending|that) player'?s graveyard$/, '').replace(/^(?:an? |one )?(?:card|cards)$/, '').trim(), q = qt ? require('./filter').qualifierUnread(Object.assign({}, f, { text: qt })) : null;
+    if (!rd.ownQual && ((whose === 'defending' && /\s*\bfrom defending player'?s graveyard$/.test(lc(f.text))) || (whose === 'that' && /\s*\bfrom (?:that player'?s|their) graveyard$/.test(lc(f.text))))) {
+      const qt = lc(f.text).replace(/\s*\bfrom (?:(?:defending|that) player'?s|their) graveyard$/, '').replace(/^(?:an? |one )?(?:card|cards)$/, '').trim(), q = qt ? require('./filter').qualifierUnread(Object.assign({}, f, { text: qt })) : null;
       if (q) { rd.unread = 'qualifier: ' + q; return set('unread'); }
       rd.qual = qt || null; rd.ownQual = true;
     }

@@ -202,6 +202,9 @@ function read(e, a, def, where, ptext, prev) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = e.rd = { key, form: 'put', kind: null };
   const t0 = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
+  // c5c34c (The Parting of the Ways I): "For each nonland card exiled this way, put a number of time counters on that card equal to its
+  // mana value.": each nonland card this ability exiled (effects.js put_counter 'per_exiled_mv'; the grant after it: ctx.suspendOnly)
+  if (/^for each nonland card exiled this way, put a number of time counters on that card equal to its mana value$/.test(t0)) { rd.form = 'per_exiled_mv'; rd.kind = 'time'; rd.nonland = true; rd.condRead = true; return rd; }
   // T326 (Aegis of the Legion: "Whenever equipped creature mentors a creature, put a shield counter on that creature."): the
   // mentored creature (the 'mentors' event's object), not a target (effects.js put_counter evt_obj)
   if (a && a.kind === 'triggered' && /^whenever equipped creature mentors a creature, put an? [a-z0-9+\/-]+ counter on that creature\.?$/.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim())) { rd.form = 'evt_obj'; rd.kind = lc(e.counter_kind); return rd; }
@@ -309,6 +312,12 @@ function read(e, a, def, where, ptext, prev) {
   // T97: "exile it with a hit counter on it" (Mari, the Killing Quill): the data's counter step after the exile, no target: the
   // card that exile just exiled (effects.js exIt, ctx.last)
   if (prev && prev.op === 'exile' && !text && kind && !obj && new RegExp('\\bexile (?:it|that card|that creature) with an? ' + kind.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + ' counter on it\\b').test(aw)) rd.inExile = true;
+  // c5 (Flamewar, Streetwise Operative): "exile that many cards from the top of your library face down. Put an intel counter on each
+  // of them.": one counter on each card that exile just exiled (effects.js exIt); the data's amount was the words "each of them"
+  if (prev && prev.op === 'exile' && kind && (formula === 'each of them' || e._exEach) && /^put an? [a-z+\/0-9-]+ counter on each of them\.?$/.test(lc(String(e.text || '')).trim()) && /\bexile [^.]*\bcards? from the top of your library(?: face down)?\. put an? [a-z+\/0-9-]+ counter on each of them\b/.test(aw)) { rd.inExile = true; rd.exEach = true; e.n = { kind: 'fixed', value: 1 }; e._exEach = true; }   // (e._exEach: the key changes with the amount, so the next read sees it)
+  // c5c34c (Pako, Arcane Retriever: "exile the top card of each player's library and put a fetch counter on each of them"): one on
+  // each card that exile just exiled (effects.js exIt); the data's target was each player, and no counter was put
+  if (prev && prev.op === 'exile' && kind && /^and put an? [a-z+\/0-9-]+ counter on each of them\.?$/.test(lc(String(e.text || '')).trim()) && /\bexile the top card of each player'?s library and put an? [a-z+\/0-9-]+ counter on each of them\b/.test(aw)) { rd.inExile = true; rd.exEach = true; if (!e.n) e.n = { kind: 'fixed', value: 1 }; }
   // T326: "Put four time counters on each of those cards that has suspend" (Ecstatic Beauty): of the cards just exiled, only those
   // with suspend (Game#hasSuspend; the data's condition is that qualifier: effects.js rd.hasSuspend)
   if (kind === 'time' && /^put (?:a|one|two|three|four|five|six|\d+) time counters? on each of those cards that has suspend$/.test(t) && e.condition && /^each of those cards that has suspend$/.test(lc(String(e.condition.text || '').trim()))) { rd.hasSuspend = true; rd.condRead = true; }

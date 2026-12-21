@@ -136,7 +136,7 @@ const RS = require('./read/restriction');
 const RKW = require('./read/keyword');   // P52: landwalks, protection (walkBlocked, protFrom)
 const lockKinds = RS.lockKinds;
 /** Does a card (def) fit lock words ['noncreature'], ['nonartifact'], ['nonphyrexian'], ['creature'] ([] = every spell)? */
-function typesOk(d, types) { return !types || !types.length || types.every(t => { const neg = t.startsWith('non'), w = neg ? t.slice(3) : t; const has = (d.types && d.types.has(w)) || (d.subLc || []).includes(w); return neg ? !has : has; }); }
+function typesOk(d, types) { return !types || !types.length || types.every(t => { const neg = t.startsWith('non'), w = neg ? t.slice(3) : t; const has = w === 'permanent' ? !!d.isPermanent : (d.types && d.types.has(w)) || (d.subLc || []).includes(w);  /* c5c34c (Codie: permanent spells) */ return neg ? !has : has; }); }
 function locksOf(def) { return def.isPermanent && !def.isToken ? RS.rdr(def).locks : []; }
 
 // What a reviewer needs to judge a turn (trace only): what the player still held and could pay for,
@@ -721,6 +721,7 @@ class Table {
     for (const { l, s, o } of ls) {
       if (l.kind !== 'spell_tax') continue;
       if (l.chosenName && !(o && o.chosenName && obj.def.name === o.chosenName)) continue;   // T215: Disruptor Flute
+      if (l.chosenCardType && !(o && o.chosenCardType && obj.def.types.has(o.chosenCardType))) continue;   // c5c34c (Arachne, Psionic Weaver)
       if (l.onTurn === 'lock' && this.active !== s) continue;          // "during your turn": the lock's controller's turn
       if (l.onTurn === 'not_caster' && this.active === g) continue;    // "except during its controller's turn"
       if (l.from && !l.from.includes(obj.zone)) continue;               // "cast from graveyards or from exile" (asked before it moves)
@@ -1106,7 +1107,8 @@ class Table {
       if (!ts || ts.unread || o.neutered || o.faceDown) continue;
       const ty = !ts.types.length || ts.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)));
       const co = !ts.colours.length || ts.colours.some(c => (d.colors || []).includes(c));
-      if (ty && co) return true;
+      const sb = !ts.subs || ts.subs.some(t => (d.subLc || []).includes(t) || !!d.changeling);   // c5c34c (Goldbug): a creature type
+      if (ty && co && sb) return true;
     }
     // "Creature spells can't be countered" (Leyline of Lifeforce): any player's permanent, any player's spell (P44).
     for (const h of this.games) {
@@ -1116,7 +1118,8 @@ class Table {
         if (!ts || ts.unread || o.neutered || o.faceDown) continue;
         const ty = !ts.types.length || ts.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)));
         const co = !ts.colours.length || ts.colours.some(c => (d.colors || []).includes(c));
-        if (ty && co) return true;
+        const sb = !ts.subs || ts.subs.some(t => (d.subLc || []).includes(t) || !!d.changeling);
+        if (ty && co && sb) return true;
       }
     }
     return false;

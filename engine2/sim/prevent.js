@@ -377,6 +377,8 @@ function floor(pl, n) {
 function unprev(T, sg, combat, src) {
   if (!T || !T.games) return false;
   if (T.unprevTurn && T.unprevTurn.until === T.turnId() && (!T.unprevTurn.combat || combat)) return true;
+  // c5c34c (Alchemist's Gambit): the extra turn that spell made (the first extra turn its caster takes after it resolved)
+  { const x = T.unprevExtra; if (x && T.active === x.g && x.g.extraTurnNow && (x.g.turnSeq || 0) > x.after) { if (x.turn == null) x.turn = T.turnId(); if (x.turn === T.turnId()) return true; } }
   for (const g of T.games) {
     if (g.eliminated) continue;
     for (const o of g.bf) {

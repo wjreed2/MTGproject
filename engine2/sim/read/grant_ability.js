@@ -434,6 +434,8 @@ function staticOf(a, e, def) {
     if (pm && SUBS().has(pm[1])) return { kind: 'grant_prowl', sub: pm[1], cost: pm[2].toUpperCase() }; }
   if (require('./sacrifice_forced').END_TOKENS.test(lc(a.text || '').trim().replace(/\s+/g, ' '))) return { kind: 'end_nosac' };   // e2 (Zurgo): Game#sacProtected (read/sacrifice_forced.js endTokens)
   if (/^commander creatures you own have "room abilities of dungeons you own trigger an additional time\.?"\.?$/.test(lc(a.text || '').trim())) return { kind: 'read_elsewhere', by: 'room_cmdr' };   // e2 (Dungeon Delver): dungeons.js, a row checks it
+  if (require('./cost').cmdrFirstOf(a.text)) return { kind: 'read_elsewhere', by: 'cmdr_first' };
+  if (SCION_DRAW.test(lc(a.text || '').trim())) { (function mark(l) { for (const x of l || []) { if (!x) continue; try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); Object.defineProperty(x, 'rd', { value: { form: 'by', by: 'grant_ability' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } mark(x.sub); } })(e && e.sub); return { kind: 'read_elsewhere', by: 'cmdr_draw' }; }   // c5c34c (Scion of Halaster): Game#draw, a row checks it   // c5c34c (Acolyte of Bahamut): Game#spellCost, a row checks it
   // Read where they apply: doubled room abilities (effects venture), Ranar's free foretell.
   if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere', by: 'card' };
   let m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text);
@@ -584,6 +586,8 @@ function gyEncoreOf(a, e) {
   if (!words.every(w => w === 'outlaw' || FLASH_TYPES.has(w) || SUBS().has(w))) return null;
   return { kind: 'gy_encore', words, cost: /mana value$/.test(t) ? 'mv' : 'mana_cost' };
 }
+// c5c34c (Scion of Halaster): the commander's first-draw replacement (Game#draw cmdrDraw)
+const SCION_DRAW = /^commander creatures you own have "the first time you would draw a card each turn, instead look at the top two cards of your library\. put one of them into your graveyard and the other back on top of your library\. then draw a card\.?"\.?$/;
 const FLASH_TYPES = new Set(['creature', 'noncreature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'colorless', 'historic']);
 let _SUBS = null; const SUBS = () => _SUBS || (_SUBS = new Set(require('../subtypes.json').map(x => String(x).toLowerCase())));
 /** A standing permission to cast spells as though they had flash → { kind: 'cast_flash', spellTypes, anyPlayer, firstEachTurn } or null. */
@@ -672,6 +676,14 @@ function formOf(a, e, def) {
     if (/^exile a card from your hand: create a copy of this card\. you may cast the copy\. activate only during your turn and only if this card is exiled\.?$/.test(q)) { for (const x of sub) if (x && (x.op === 'copy_spell' || x.op === 'play_from_zone')) try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } return { form: 'exile_copy' }; } }
   const obj = (e.target && e.target.object) || null;
   const kw = lc(e.keyword).trim();
+  // c5c34c (Builder's Talent): "{W}: Level 2" whose data files the next level's ability as a grant: gaining the level is cards.js's
+  // (rec.levelUp, a level counter effect in its place), the level's own ability is the card's next record (rec.minLevel)
+  if (a && a.kind === 'activated' && /^(?:\{[^}]+\})+: level (\d+)\.?$/i.test(at.trim()) && /^level \d+$/i.test(text.trim())) return { form: 'by', by: 'class_level' };
+  // c5c34c (Monk Class, level 3): "exile the top card of your library. For as long as it remains exiled, it has "You may cast this
+  // card from exile as long as you've cast another spell this turn."": the card just exiled may be cast while it stays exiled, the
+  // condition asked each time (effects.js exile_cast_if: o.playWhen, Game#exilePlayable)
+  if (a && a.kind === 'triggered' && obj && obj.zone === 'exile' && e.duration === 'while_condition' && /\bfor as long as it remains exiled, it has "you may cast this card from exile as long as you'?ve cast another spell this turn\.?"/.test(lc(at))
+    && sub.length === 1 && sub[0].op === 'play_from_zone' && sub[0].condition && require('./branch').read(sub[0].condition).k === 'turn') return { form: 'exile_cast_if', cond: sub[0].condition };
   // "target attacking creature without flying gains flying until end of turn" filed as an ability grant with the keyword and no
   // words of its own (Landroval, Horizon Witness): the keyword grant's (effects.js kw_now -> grant_keyword)
   if (/^(?:flying|trample|haste|vigilance|lifelink|deathtouch|first strike|double strike|menace|reach|hexproof|indestructible)$/.test(kw) && !text.trim() && !gr && !sub.length && e.duration === 'eot' && !e.condition && obj && e.target && e.target.n_targets === 1) return { form: 'kw_now', kws: [kw] };
@@ -918,6 +930,10 @@ function formOf(a, e, def) {
       const hd = head.split(',')[0];
       // about one creature ("whenever that creature / target creature deals damage this turn", Spiritualize, Hunter's
       // Insight): read as "a creature …", bound to the creature the effect chose (Game#_triggerCtx rec.bound)
+      // c5c34c (Leori, Sparktouched Hunter): "Until end of turn, whenever you activate an ability of a planeswalker of that type, copy that
+      // ability.": the planeswalker type the ability chose before it (the emblem keeps it: effects.js turn_trigger chosenType)
+      if (gr.event === 'activates_ability' && /^whenever you activate an ability of a planeswalker of that type$/i.test(hd) && !lead === false && lead === 'until end of turn')
+        return { form: 'turn_trigger', head: 'Whenever you activate an ability of a planeswalker of the chosen type' + head.slice(hd.length), event: gr.event, until: 'eot', chosenType: true };
       const bm = /^whenever (that|target) creature\b/i.exec(hd);
       if (bm && !(OBJECT_EVENTS[gr.event] && aboutHolder(lc(quoted(text)), def)) && !/\btarget\b/i.test(hd.slice(bm[0].length)) && !/\bthat (planeswalker|type)\b|\bof that type\b/i.test(hd)) {
         for (const x of sub) { const o = x.target && x.target.object; if (o && /^the entering (creature|permanent|land|artifact)$/i.test(String(o.text || '').trim())) o.text = 'the ' + RegExp.$1.toLowerCase() + ' that entered'; }
@@ -1031,6 +1047,8 @@ function read(e, a, def, where) {
   a = a || {};
   const key = String(e.text || '') + '|' + String(a.text || '').length + '|' + (where || '') + '|' + ((def && def.name) || '');
   if (e.rd && (e.rd.key === key || !where || e.rd.by === 'copy_spell' || e.rd.by === 'play_from_zone')) return e.rd;   // (a copy's own words: read/copy_spell.js; T326 a cast-now's: read/play_from_zone.js castWayBranch)
+  // c5c34c (The Eighth Doctor): the exile rider of the graveyard permission beside it (read/play_from_zone.js leaveExile; Game#_entered)
+  if (/^if this permanent would leave the battlefield, exile it instead of putting it anywhere else\.?$/i.test(String(e.text || '').trim()) && (a.effects || []).some(y => y && y.op === 'play_from_zone' && ((require('./play_from_zone').read(y, a, def) || {}).st || {}).leaveExile)) { const rd = { key, standing: false, st: null, form: 'by', by: 'play_from_zone', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // T326 (Wonder Man, Hollywood Hero): "Each power-up ability of permanents you control can be activated an additional time.": how
   // often a power-up ability may be activated (read/activated.js powerUpMore, Game#activatable), no ability granted
   if (/^each power-up ability of permanents you control can be activated an additional time\.?$/i.test(String(e.text || a.text || '').trim())) { const rd = { key, standing: false, st: null, form: 'by', by: 'activated', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
@@ -1078,7 +1096,7 @@ function read(e, a, def, where) {
   // checks. What the kernel does with them is unchanged (st / form stay); the card is not counted verified.
   // (T326 batch 12: 'Enchanted land has "Untap this land during each other player's untap step."' (Urban Burgeoning): Game#_othersUntap
   // plays it, a row checks it: not parked)
-  else if (standing ? (st.kind === 'moot' || (st.kind === 'read_elsewhere' && st.by !== 'untap_step' && st.by !== 'room_cmdr')) : fm.parked) { rd.unread = String(e.text || a.text || '(no words)').slice(0, 200); rd.parked = standing ? st.kind + (st.by ? ':' + st.by : '') : fm.form; }
+  else if (standing ? (st.kind === 'moot' || (st.kind === 'read_elsewhere' && st.by !== 'untap_step' && st.by !== 'room_cmdr' && st.by !== 'cmdr_first' && st.by !== 'cmdr_draw')) : fm.parked) { rd.unread = String(e.text || a.text || '(no words)').slice(0, 200); rd.parked = standing ? st.kind + (st.by ? ':' + st.by : '') : fm.form; }
   // (T247's soulbond-pair leave-grant detector is gone: T268 Game#snapLeaveGrants looks back, 603.10a; scripts/sim-part-t268-test.js)
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;
@@ -1165,4 +1183,4 @@ function readStandIn(def, recs) {
   for (const r of SUB_READERS) { try { require('./' + r).parse(mini); } catch (err) { if (process.env.GA_DEBUG) console.log('readStandIn', r, def.name, err.message); } }
   return recs;
 }
-module.exports = { TICK_CAST, inheritOf, instantLoyalty, read, of, parse, quoted, staticOf, formOf, abilityOf, grantedAbility, readStandIn, EMBLEMS_READ, DRAW_WATCH };
+module.exports = { SCION_DRAW, TICK_CAST, inheritOf, instantLoyalty, read, of, parse, quoted, staticOf, formOf, abilityOf, grantedAbility, readStandIn, EMBLEMS_READ, DRAW_WATCH };

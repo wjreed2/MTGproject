@@ -125,6 +125,9 @@ function read(e, a, def, cl) {
   // its own words, unless they are only the rider (the data folded "Destroy target creature. It can't be regenerated." into
   // the rider's words) or name no destruction at all
   const ownDestroys = /\bdestroy/.test(own);
+  // c5c34c (The Tabernacle at Pendrell Vale): 'All creatures have "At the beginning of your upkeep, destroy this creature unless
+  // you pay {1}."': the data gave the granted destroy no words and the clause is the grant's; the quoted ability's, after its lead
+  { const gq = !ownDestroys && /^[a-z ]+ have "at the beginning of your upkeep, (destroy this creature) unless you pay (?:\{\d+\})+\.?"$/.exec(lc(cl || at)); if (gq && /^unless you pay /.test(lc(e.condition && e.condition.text))) cl = gq[1]; }   // (the payment: the effect's condition, effects.js runList0)
   const words = (ownDestroys ? own : lc(cl || own)).replace(/\.$/, '');
   const rd = { key, own, words, form: null };
   e.rd = rd;
@@ -147,6 +150,9 @@ function classify(e, rd, w0, at, def, a, own) {
   { const om = /^destroy all ([a-z]+)s or all ([a-z]+)s\. ([a-z]+)s destroyed this way can'?t be regenerated\.?$/.exec(lc(String((a && a.text) || '')).trim());
     const ty = f.all && !f.controller && !f.text && (f.types || []).length === 1 ? f.types[0] : null;
     if (om && ty && (ty === om[1] || ty === om[2]) && (w === 'destroy all ' + om[1] + 's or all ' + om[2] + 's' || /^[a-z]+s destroyed this way can'?t be regenerated$/.test(w))) w = 'destroy all ' + ty + 's' + (ty === om[3] ? ". they can't be regenerated" : ''); }
+  // c5c34c (The Parting of the Ways III): "for each opponent, destroy up to one target artifact that player controls": up to one target
+  // among each opponent's permanents, each its own choice (rd.eachOpp; effects.js removeTargets)
+  if (/^for each opponent, destroy up to one target [a-z ,-]+? that player controls$/.test(w) && who === 'each_opponent' && (e.target.n_targets === 1 || (!e.target.n_targets && e.n && e.n.value === 1)) && e.target.up_to) { w = w.replace(/^for each opponent, /, ''); rd.eachOpp = true; }
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   // e2 (Crooked Scales): the flip's own wordless "If you win the flip" destroy is the sentence that says so, not the last one
@@ -183,6 +189,10 @@ function classify(e, rd, w0, at, def, a, own) {
   // T326 batch K (Saproling Burst): "When this enchantment leaves the battlefield, destroy all tokens created with this enchantment.
   // They can't be regenerated.": the tokens it made during the stint that just ended (effects.js destroy 'src_tokens')
   if (/^destroy all tokens created with (?:this (?:enchantment|artifact|creature|permanent)|~)(?:\. they can'?t be regenerated)?$/.test(w) && a && a.trigger && a.trigger.event === 'ltb') return set('src_tokens', { targets: false, noRegen: /\bcan'?t be regenerated\b/.test(w) || rd.noRegen });
+  // c5c34c (Tombstone Stairwell): "At the beginning of each end step and when this enchantment leaves the battlefield, destroy all tokens
+  // created with this enchantment.": the end step's, the tokens of its stint now (live: effects.js src_tokens); the leaving half
+  // is a record of its own (cards.js 'end_ltb')
+  if (/^destroy all tokens created with (?:this (?:enchantment|artifact|creature|permanent)|~)(?:\. they can'?t be regenerated)?$/.test(w) && a && a.trigger && a.trigger.event === 'end_step' && /^at the beginning of each end step and when this [a-z]+ leaves the battlefield, /i.test(String(a.text || '').trim())) return set('src_tokens', { targets: false, noRegen: /\bcan'?t be regenerated\b/.test(w) || rd.noRegen });
   // T326: "choose target nonland permanent you control and up to two target nonland permanents you don't control. Destroy one of
   // them at random." (Capricious Efreet): the targets, then one of those still legal at random (effects.js destroy rand_of)
   { const m = /^choose target (nonland )?permanent you control and up to (\w+) target (nonland )?permanents you don'?t control; one of them at random$/.exec(lc(f.text || '').trim());
@@ -269,6 +279,11 @@ function classify(e, rd, w0, at, def, a, own) {
   // choice that one of your opponents controls": the damaged player picks the target (effects.js destroy 'that_choice')
   // e2 (Mogg Assassin): "destroy the creature you chose" / "the creature your opponent chose": the pair read/choose.js 'pick_pair' chose (ctx.pairPick)
   { const pp = /^(?:if you (?:win|lose) the flip, )?destroy the creature (you|your opponent) chose$/.exec(w); if (pp && require('./choose').PICK_PAIR.test(lc(a && a.text).replace(/^\{[^:]*: /, ''))) return set('pair_pick', { side: pp[1] === 'you' ? 0 : 1 }); }
+  // c5c34c (Volcanic Offering): "… and target nonbasic land of an opponent's choice you don't control": an opponent you choose picks
+  // that target as the spell goes on the stack (effects.js destroy 'opp_choice'; the AI opponent: another player's most valuable,
+  // else its own least)
+  { const oc = /^(?:and )?(?:destroy )?target (nonbasic land|land|creature|artifact|enchantment|nonland permanent|permanent) of an opponent'?s choice you don'?t control$/.exec(w);
+    if (oc) return set('opp_choice', { kind: oc[1].replace(/^non(?:basic|land) /, ''), nonbasic: /^nonbasic /.test(oc[1]), nonland: /^nonland /.test(oc[1]), targets: true }); }
   if (/^destroy target nonland permanent of that player'?s choice that one of your opponents controls$/.test(w) && a && a.trigger && a.trigger.event === 'deal_combat_damage') return set('that_choice', { nonland: true });
   // T326 (Total War): "Whenever a player attacks with one or more creatures, destroy all untapped non-Wall creatures that player
   // controls that didn't attack, except for creatures the player hasn't controlled continuously since the beginning of the turn":

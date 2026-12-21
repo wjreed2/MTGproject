@@ -378,6 +378,7 @@ function pickWords(s, rd) {
   // "Discover 4." (701.57a) filed as a search (Hidden Courtyard, Buried Treasure): the discover code in run() does it
   // (form 'discover', n); "Discover X, where …" and "discover again for the same value" stay unread
   if ((m = /^discover (\d+)$/.exec(s))) { rd.form = 'discover'; rd.n = +m[1]; return rd; }
+  if (/^discover again for the same value$/.test(s)) { rd.form = 'discover'; rd.n = 'x'; rd.nOf = 'evt_n'; return rd; }   // c5c34c (Curator of Sun's Creation): the triggering discover's value (effects.js evt.n)
   // "For each card type, you may put a card of that type from among the revealed cards into your hand" (Atraxa, Grand
   // Unifier): up to one card for each of the eight card types (205.2a), a card filling one type only (find.each)
   if ((m = /^for each card type, you may put a card of that type from among (?:them|those cards|the revealed cards) (into your hand|into your graveyard|onto the battlefield)$/.exec(s))) {

@@ -21,6 +21,9 @@ function readWords(op, s) {
   if (!m) return null;
   return { who: m[1] === 'you' ? 'you' : m[1] === 'target player' ? 'target_player' : 'target_opponent' };
 }
+// c5c34c (Starscream, Seeker Leader): "Whenever ~ deals combat damage to a player, [if there is no monarch,] that player becomes the
+// monarch": who 'that', the damaged player (effects.js crownWho: ctx.evt.opp)
+const THAT_DAMAGED = /^whenever [^,]*\bdeals? combat damage to a player, (?:if there is no monarch, )?that player becomes the monarch\.?$/;
 
 function read(e, a, def) {
   if (!e || !PART[e.op]) return null;
@@ -38,7 +41,7 @@ function read(e, a, def) {
   if (!s && !lc(a && a.text) && (!e.target || !e.target.who || e.target.who === 'you')) s = e.op === 'take_initiative' ? 'you take the initiative' : 'you become the monarch';
   const key = e.op + '|' + s + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
-  const rd = (s && readWords(e.op, s)) || { unread: s || lc(a && a.text) || '(no words)' };
+  const rd = (s && readWords(e.op, s)) || (e.op === 'become_monarch' && s === 'that player becomes the monarch' && THAT_DAMAGED.test(lc(a && a.text)) ? { who: 'that' } : null) || { unread: s || lc(a && a.text) || '(no words)' };
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;

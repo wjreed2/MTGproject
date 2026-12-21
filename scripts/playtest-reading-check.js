@@ -549,6 +549,14 @@ function notATarget(e, a) {
     // opponent chosen as it enters (a replacement: nothing goes on the stack, nothing is targeted); Game's enters replacement
     // looks at that hand and names a card (o.chosenName). Proven: scripts/sim-part-t326-test.js (three seats; the named card's
     // ability can't be activated, a mana ability still can).
+    // c5c34c (Zur's Weirding): "If a player would draw a card, they reveal it instead. Then any other player may pay 2 life. …": the
+    // drawing player, no target (read/reveal.js 'by' replacement; Game#draw pay_mill). Proven: scripts/sim-part-t326-test.js
+    // (three seats: the next player in turn order pays, a person is asked)
+    if ((e.op === 'reveal' || e.op === 'draw') && a.kind === 'replacement' && /^if a player would draw a card, they reveal it instead\. then any other player may pay 2 life\b/i.test(String(a.text || '').trim())) return true;
+    // c5c34c (Lynde, Cheerful Tormentor): "you may attach a Curse attached to you to one of your opponents": read/attach.js
+    // curse_to_opp chooses an opponent, no target (hexproof does not stop it). Proven: scripts/sim-part-c5-test.js (both
+    // opponents under Leyline of Sanctity: the Curse still moves)
+    if (e.op === 'attach' && /^you may attach a curse attached to you to one of your opponents$/i.test(String(e.text || '').trim().replace(/\.$/, ''))) return true;
     if (e.op === 'look_at' && a.kind === 'replacement' && /^as (?:this [a-z]+|~) enters(?: the battlefield)?, look at an opponent's hand, then choose any card name\.?$/i.test(String(a.text || '').trim())) return true;
     // e2 (17 Dec): a static ability of an Aura with "Enchant player" about "creatures enchanted player controls" (Curse of the
     // Nightly Hunt): filter.js reads the words as the permanents of the player the Aura enchants (src.enchantsPlayer), chosen as
@@ -783,6 +791,9 @@ function whoOther(e, a, leaves) {
       if (i > 0 && !/\btarget (?:player|opponent)\b/.test(at) && /\btarget (?:[a-z,'-]+ ){0,4}?(?:creature|permanent|artifact|enchantment|land|planeswalker|spell)\b/.test(pre) && /\ban opponent controls\b|\btarget [a-z ,'-]*?'s controller\b|\bits controller\b/.test(pre)) continue;
     }
     if (who === 'controller' && e.op === 'put_counter' && /^that (?:opponent|player)$|(?:^its|'s) controller$/.test(m[1]) && pcSourceCtl(e, a)) continue;
+    // c5c34c (Bronze Bombshell): "when a player other than this creature's owner controls it, that player sacrifices it": the
+    // controller is that player (a state trigger the data files as a static; read/sacrifice_forced.js 'that' of evt). Proven: scripts/sim-part-c5-test.js (three seats)
+    if (who === 'controller' && e.op === 'sacrifice_forced' && m[1] === 'that player' && /^when a player other than (?:this creature|~)'s owner controls it, that player sacrifices it\b/.test(String(a.text || '').toLowerCase())) continue;
     return `"${m[1]} …" but who is ${who} (${e.op}): ${c.slice(0, 90)}`;
   }
   return null;
@@ -838,6 +849,9 @@ function whoChooses(e, a, leaves) {
     // T326 (Mutiny): "target creature an opponent controls deals damage … to another target creature that player controls": read/damage.js
     // aim.srcCtl, the source target's controller's (effects.js dmgAims). Proven: scripts/sim-part-t326-test.js (three seats)
     if (m && e.op === 'damage') { try { const b = JSON.parse(JSON.stringify(a)), x = b.effects[(a.effects || []).indexOf(e)]; RDMG.parse({ text: String(a.text || ''), [{ static: 'statics', triggered: 'triggers', activated: 'activated' }[a.kind] || 'statics']: [{ a: b }] }); const rd = x.rd; if (rd && !rd.unread && rd.aim && rd.aim.srcCtl) return null; } catch (_) { /* flagged below */ } }
+    // c5c34c (Garland, Royal Kidnapper): "whenever an opponent becomes the monarch, gain control of target creature that player controls":
+    // read/gain_control.js whose 'that', the new monarch's. Proven: scripts/sim-part-c5-test.js (three seats: op2's creature is no choice)
+    if (m && e.op === 'gain_control' && a.kind === 'triggered' && /^whenever an opponent becomes the monarch, gain control of target creature that player controls\b/.test(at)) return null;
     if (m) return `"${m[0]}": one player's, but the filter is ${(e.target.object && e.target.object.controller) || 'any'} (every opponent's at a table)`;
   }
   if (CHOOSER_OPS.has(e.op)) {
@@ -1073,7 +1087,7 @@ function checkFace(face, oracle, kwNames) {
       if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && a.kind === 'activated' && /\bthis ability costs\b/.test(al) && !(e.op === 'cost_reduction' && RA.cutOf(a.text)) && !(e.op === 'cost_increase' && RA.moreOf(a.text) && !RA.moreOf(a.text).unread)) W('effect_type', `${e.op} as an effect of the ability whose own cost it changes: ${at.trim().slice(0, 90)}`);
       // (T326 day C, The Dominion Bracelet: a granted ability's own "This ability costs {X} less to activate" inside the quotes this
       // check drops: read/activated.js T42 { power }, proven in scripts/sim-part-turn-control-test.js)
-      if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && !anyManaRider(e, a) && !grantedTickReduction(e, a) && !spendAnyStatic(e, a) && !grantedTargetTax(e, a) && !(e.op === 'cost_reduction' && /\bthis ability costs \{x\} less to activate\b/i.test(String(e.text || '')) && /"[^"]*\bthis ability costs \{x\} less to activate\b/i.test(String(a.text || ''))) && !/\bcosts?\b|\bless\b|\bmore\b|\baffinity\b|\bconvoke\b|\bimprovise\b|\bdelve\b|\bundaunted\b|\bpays?\b|\bkicker\b|\bentwine\b|\bescalate\b|\bbuyback\b/.test(al)) W('effect_type', `${e.op}, but the words change no cost: ${at.trim().slice(0, 90)}`);
+      if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && !anyManaRider(e, a) && !grantedTickReduction(e, a) && !spendAnyStatic(e, a) && !grantedTargetTax(e, a) && !(/\bcosts? \{[0-9x]+\} (?:less|more) to cast\b/i.test(String(e.text || '')) && String(a.text || '').toLowerCase().includes('"' + String(e.text || '').toLowerCase().replace(/\.$/, '')))   /* c5c34c (Saheeli, Filigree Master: an emblem's quoted cost line, its own effect) */ && !(e.op === 'cost_reduction' && /\bthis ability costs \{x\} less to activate\b/i.test(String(e.text || '')) && /"[^"]*\bthis ability costs \{x\} less to activate\b/i.test(String(a.text || ''))) && !/\bcosts?\b|\bless\b|\bmore\b|\baffinity\b|\bconvoke\b|\bimprovise\b|\bdelve\b|\bundaunted\b|\bpays?\b|\bkicker\b|\bentwine\b|\bescalate\b|\bbuyback\b/.test(al)) W('effect_type', `${e.op}, but the words change no cost: ${at.trim().slice(0, 90)}`);
     }
     cur = a.effects[0] || null;
     // D7 (DET2, 11 Dec audit: Ancient Bronze Dragon): "… When you do, <… target …>" is a reflexive trigger (603.12), its target

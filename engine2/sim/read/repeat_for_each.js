@@ -440,6 +440,15 @@ function readWords(s, e, a, kind, def) {
   // T278: "Destroy up to X target artifacts. If X is 5 or more, for each artifact destroyed this way, create a token that's a copy
   // of it." (Red Sun's Twilight): the artifacts the destroy before it destroyed (ctx.died; 608.2h: as they last existed on the
   // battlefield, 707.2), one copy of each; "those tokens" the copies made; rd.pool 'died'
+  // c5c34c (Chaotic Transformation): "For each permanent exiled this way, its controller reveals cards from the top of their library
+  // until they reveal a card that shares a card type with it, puts that card onto the battlefield, then shuffles." (effects.js
+  // repeat_for_each 'polymorph_each': the whole of it; the sub's reveal and put are this form's, read/reveal.js 'by')
+  if (s === 'for each permanent exiled this way, its controller reveals cards from the top of their library until they reveal a card that shares a card type with it, puts that card onto the battlefield, then shuffles') return { form: 'polymorph_each' };
+  // c5c34c (Foggy Swamp Visions): "Exile X target creature cards from graveyards. For each creature card exiled this way, create a
+  // token that's a copy of it.": the cards the exile before it took (ctx.exiled), still in exile; rd.pool 'exiled_way'
+  if (/^for each creature card exiled this way, create a token that'?s a copy of it$/.test(s) && sub.length === 1 && ['create_token', 'clone', 'copy_permanent'].includes(sub0.op)
+    && a && listOf(a.effects || [], []).some(x => x && x.op === 'exile' && x.target && x.target.object && String(x.target.object.types) === 'creature'))
+    return { form: 'copy_counted', pool: 'exiled_way', tapAtk: false, notLeg: false, words: [], type: 'creature' };
   if (/^for each artifact destroyed this way, create a token that'?s a copy of it$/.test(s) && sub.length === 1 && ['create_token', 'clone', 'copy_permanent'].includes(sub0.op)
     && a && listOf(a.effects || [], []).some(x => x && x.op === 'destroy' && x.target && x.target.object && String(x.target.object.types) === 'artifact' && !x.target.object.all))
     return { form: 'copy_counted', pool: 'died', tapAtk: false, notLeg: false, words: [], type: 'artifact' };
@@ -600,6 +609,9 @@ function readWords(s, e, a, kind, def) {
       && /^those players put the exiled cards onto the battlefield, then shuffle\.?$/.test(lc(sub[2].text || '').trim())) {
       for (const x of sub) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, configurable: true, writable: true }); } catch (_) {} }
       return { form: 'removed_ctl_reveal', rest: 'shuffle', kinds: ['artifact', 'creature'], exileFirst: true, destroyed: true }; } }
+  // c5c34c (Tombstone Stairwell): "each player creates a 2/2 black Zombie creature token with haste named Tombspawn for each creature
+  // card in their graveyard": each player, as many as the creature cards in their own graveyard (effects.js removed_ctl_token gyEach)
+  if (/^each player creates an? [^,]+? token(?: with [a-z ]+?)?(?: named [a-z]+)? for each creature card in their graveyard$/.test(s) && sub.length === 1 && sub0 && sub0.op === 'create_token') return { form: 'removed_ctl_token', gyEach: 'creature' };
   // T326 (Kamahl's Summons): "Then each player creates a 2/2 … token for each card they revealed this way": one token per card, by the
   // player who revealed it (the reveal before it read whose 'each': effects.js ctx.revealedEach)
   { const L = (a && a.effects) || [], i = L.indexOf(e);

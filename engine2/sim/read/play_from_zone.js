@@ -436,6 +436,11 @@ function classify(e, rd, w, at, def, a) {
   // cards without paying its mana cost.": one of the two the exile stopped on (rd.fromHits: effects.js castNow, ctx.untilHits)
   if (from === 'exile' && /^you may cast one of those two cards without paying its mana cost$/.test(w) && /\bexile cards from the top of your library until you exile two [^.]*cards\b/.test(lc(at))) {
     rd.form = 'cast_now'; rd.pool = 'last'; rd.free = true; rd.verb = 'cast'; rd.max = 1; rd.fromHits = true; return; }
+  // c5c34c (Audacious Swap): "The owner of target nonenchantment permanent shuffles it into their library, then exiles the top card of
+  // their library. If it's a land card, they put it onto the battlefield. Otherwise, they may cast it without paying its mana cost.": the
+  // owner casts the card their exile took (effects.js castNow byOwner, as Transforming Flourish)
+  if (who === 'owner' && from === 'exile' && /^they may cast it without paying its mana cost$/.test(w) && SWAP_TOP.test(lc((a && a.text) || (def && def.text) || '')))
+    { rd.form = 'cast_now'; rd.pool = 'last'; rd.free = true; rd.verb = 'cast'; rd.one = true; rd.byOwner = true; return; }
   // T326 (Transforming Flourish): "… its controller exiles cards from the top of their library until they exile a nonland card, then they
   // may cast that card without paying its mana cost": the player who exiled it casts it (rd.byOwner: effects.js castNow, the card's owner)
   if (who === 'controller' && from === 'exile' && /^then they may cast that card without paying its mana cost$/.test(w) && /\bits controller exiles cards from the top of their library until they exile a nonland card, then they may cast that card without paying its mana cost\b/.test(lc(at))) {
@@ -771,7 +776,11 @@ function classify(e, rd, w, at, def, a) {
   // trip3 (Kaldring, the Rimestaff): "You may play target snow permanent card from your graveyard this turn. If you do, it enters
   // tapped.": that card, a land too (played with the land play), and it enters tapped (effects.js gy_target verb 'play', tapIn)
   if (from === 'graveyard' && !rd.free && /^you may play target [a-z ]*permanent card from your graveyard this turn\. if you do, it enters tapped$/.test(w)) { rd.form = 'gy_target'; rd.verb = 'play'; rd.tapIn = true; return; }
-  if (from === 'graveyard' && !rd.free && /^you may cast target\b/.test(w) && (e.duration === 'eot' || /\bthis turn\b/.test(w))) { rd.form = 'gy_target'; rd.exileAfter = /exile it instead|exile that card instead/.test(at); return; }
+  if (from === 'graveyard' && !rd.free && /^you may cast target\b/.test(w) && (e.duration === 'eot' || /\bthis turn\b/.test(w))) { rd.form = 'gy_target'; rd.exileAfter = /exile it instead|exile that card instead/.test(at);
+    // c5c34c (Mavinda, Students' Advocate): "If that spell doesn't target a creature you control, it costs {8} more to cast this way."
+    // (Game#spellCost gyTaxUnlessOwn: the tax, or targets that include a creature you control; the data's branch and cost_increase are this)
+    { const tx = /\bif that spell doesn'?t target a creature you control, it costs \{(\d+)\} more to cast this way\b/.exec(at); if (tx) rd.taxUnlessOwn = +tx[1]; }
+    return; }
   if (from === 'graveyard' && !rd.free && /^choose target [a-z ]*card in your graveyard\. you may cast that card this turn\.?$/.test(w || at.replace(/^[^:]*:\s*/, ''))) { rd.form = 'gy_target'; return; }
   // "…then choose an instant or sorcery card in your graveyard. You may cast it this turn. If that spell would be put into
   // your graveyard, exile it instead." (Mission Briefing): chosen on resolution, not targeted
@@ -882,12 +891,24 @@ function classify(e, rd, w, at, def, a) {
   // ── the cards just exiled (or revealed, or copied) ──
   // T326 (Neera, Treasure Keeper): "Reveal cards from the top of your library until you reveal a nonland card [with …]. You may cast
   // that card without paying its mana cost": the card the reveal stopped on, if it is still in the library (effects.js castNow 'reveal_hit')
+  // c5c34c (The Seventh Doctor): "If they guessed wrong, you may cast it without paying its mana cost": the card chosen in hand
+  // for the guess (read/branch.js guess_mv; effects.js castNow 'guess')
+  if (from === 'hand' && rd.free && /^you may cast it without paying its mana cost$/.test(w) && /\bchoose a card in your hand\. defending player guesses whether that card'?s mana value is greater than the number of artifacts you control\. if they guessed wrong, you may cast it without paying its mana cost\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'guess'; rd.max = 1; return; }
   if (from === 'library' && rd.free && /^you may cast that card without paying its mana cost$/.test(w) && /\breveal cards from the top of your library until you reveal an? [^.]+\. you may cast that card without paying its mana cost\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'reveal_hit'; rd.max = 1; rd.one = true; return; }
   if (from === 'exile' || from === 'library' && /\b(?:that card|it|them|those cards)\b/.test(w) && !rd.free) {
     // "Copy it. You may cast the copy [without paying its mana cost]" (Flawless Forgery, Mizzix's Mastery, Isochron Scepter):
     // the card is cast and stays in exile afterwards (rd.copyAfter)
     if (/\bcast (?:the|that) cop(?:y|ies)\b|\bany number of the copies\b|\bcast the copies\b/.test(w)) {
       rd.form = 'cast_now'; rd.pool = 'last'; rd.copyAfter = true; rd.max = /\bany number of\b|\bthe copies\b/.test(w) ? Infinity : 1;
+      // c5c34c (Wizard's Spellbook): a die table's rows are each their own: only this row's words say whether the copy is free, paid
+      // another way ("by paying {1} rather than paying its mana cost": altPay), or cast from among every card exiled with it
+      if (/(?:^|\n|\. )\d+(?:[—–-]\d+)? \| /.test(at)) {
+        rd.free = FREE.test(w);
+        const mc = /^you may cast the copy by paying ((?:\{(?:\d+|[wubrgc])\})+) rather than paying its mana cost$/.exec(w);
+        if (mc) { rd.free = true; rd.altPay = 'mana'; rd.altCost = mc[1].toUpperCase(); }
+        if (/^you may cast any number of the copies without paying their mana costs$/.test(w) && /\b\d+ \| copy each card exiled with (?:this (?:artifact|permanent)|~)\. you may cast any number of the copies\b/.test(at)) rd.pool = 'exiled_with';
+        return;
+      }
       rd.free = FREE.test(w) || FREE.test(at); return;
     }
     if (rd.free && (from === 'exile' || from === 'library')) {
@@ -996,8 +1017,8 @@ function classify(e, rd, w, at, def, a) {
     if (/for as long as you control (?:this|~|it\b)|for as long as [^.,]*? remains on the battlefield/.test(wSelf)) rd.whileSrc = true;
     // T20: "During any turn you attacked with a token, you may play that card" (Neyali, Suns' Vanguard): for as long as it is
     // exiled, on each turn the condition holds (rd.when, asked by Game#exilePlayable)
-    { const dm = /^during any turn you attacked with an? ([a-z]+), you may play (?:that card|it)$/.exec(w);
-      if (dm && !rd.dur) { const RB = require('./branch'), c = RB.read({ text: 'if you attacked with a ' + dm[1] + ' this turn' }); if (c && !c.unread && c.k !== 'text') { rd.dur = 'exiled'; rd.when = { text: 'if you attacked with a ' + dm[1] + ' this turn' }; return; } } }
+    { const dm = /^during any turn you attacked with an? ([a-z]+), you may play (?:that card|it|those cards|them)$/.exec(w);   // (c5c34c: "those cards", Neriv, Crackling Vanguard: the data's condition is these words, condRead)
+      if (dm && !rd.dur) { const RB = require('./branch'), c = RB.read({ text: 'if you attacked with a ' + dm[1] + ' this turn' }); if (c && !c.unread && c.k !== 'text') { rd.dur = 'exiled'; rd.when = { text: 'if you attacked with a ' + dm[1] + ' this turn' }; if (e.condition && lc(e.condition.text).trim().replace(/\.$/, '') === 'during any turn you attacked with a ' + dm[1]) rd.condRead = true; return; } } }
     // e2 (Robber of the Rich): "During any turn you attacked with a Rogue, you may cast that card and you may spend mana as though it
     // were mana of any color to cast that spell.": the data split the "during" off as the condition; the same as Neyali's (rd.when)
     { const ct = e.condition && /^during any turn you attacked with an? ([a-z]+)\.?$/.exec(lc(e.condition.text).trim());
@@ -1119,6 +1140,11 @@ function onceFree(at) {
 // your turns whichever was used (key 'cf'+id, lands through Game#gyLands); st.gains = the granted ability's words, done by the
 // grant_ability effect beside it (rules.js classifyStatic st.gainRec; Game#_entered gives it to what was played or cast this way)
 function onceLandOrCast(at) {
+  // c5c34c (The Eighth Doctor): "play a historic land or cast a historic permanent spell from your graveyard. If you do, it gains "If this
+  // permanent would leave the battlefield, exile it instead …"": historic only (rules.js landTest / permOnly), and what was played or
+  // cast this way is exiled if it would leave (Game#_entered castLeaveExile, Game#move exileInstead)
+  if (/^once during each of your turns, you may play a historic land or cast a historic permanent spell from your graveyard\. if you do, it gains "if this permanent would leave the battlefield, exile it instead of putting it anywhere else\.?"\.?$/.test(String(at || '').trim()))
+    return { kind: 'cast_from', zone: 'graveyard', once: true, yourTurn: true, lands: true, landsOwn: true, landWords: ['historic'], words: ['historic'], permOnly: true, leaveExile: true };
   const m = /^once during each of your turns, you may play a land from your graveyard or cast (?:a|an) ([a-z]+(?: or [a-z]+)*) spell( with mana value (\d+) or less)? from your graveyard\.(?: if you do, it gains "([^"]+)"\.?)?$/.exec(String(at || '').trim());
   if (!m) return null;
   const words = m[1].split(' or ');
@@ -1148,6 +1174,7 @@ function staticOf(w, at, dt, def) {
   { const fx = /^you may cast spells from the top of your library by (.+) in addition to paying their other costs\.?$/.exec(String(at || '').trim());
     if (fx && (!w || w.replace(/\.$/, '') === fx[1] + ' in addition to paying their other costs')) { const extra = require('./cost').gyExtraParts(fx[1]); if (extra && !extra.unread) return { kind: 'cast_from', zone: 'library', lands: false, words: null, extra }; return null; } }
   { const of = onceFree(at); if (of) return of; }
+  { const ol = onceLandOrCast(at); if (ol && ol.leaveExile) return ol; }   // c5c34c (The Eighth Doctor: filed as one static, not modes)
   // e2 (Arcade Gannon: "For Auld Lang Syne — Once during each of your turns, you may cast an artifact or Human spell from your graveyard
   // with mana value less than or equal to the number of quest counters on ~."): once in each of your turns, its mana value capped by
   // that amount as it is cast (rules.js classifyStatic st.mvAmt, counted from the source)
@@ -1253,6 +1280,21 @@ function staticOf(w, at, dt, def) {
   // borrows it, Game#exilePlayable)
   if ((m = /^(during your turn, )?you may play cards you don'?t own with ([a-z]+) counters on them from exile(, and mana of any type can be spent to cast those spells)?\.?$/.exec(at.split(/\.(?: |$)/)[0] + '.')) && t === (m[0].replace(/^during your turn, /, '').replace(/\.$/, '')))
     return { kind: 'cast_from', zone: 'exile_counter', counter: m[2], notOwn: true, yourTurn: !!m[1], lands: true, words: null, anyMana: !!m[3] };
+  // c5c34c (Evelyn, the Covetous): "Once each turn, you may play a card from exile with a collection counter on it if it was exiled by an
+  // ability you controlled, and you may spend mana as though it were mana of any color to cast it": any player's card whose counter this
+  // player's ability put (o.ctrBy), one land or spell a turn (onceAny: Game#exilePlayable / cast / playLand)
+  if ((m = /^once each turn, you may play a card from exile with an? ([a-z]+) counter on it if it was exiled by an ability you controlled, and you may spend mana as though it were mana of any colou?r to cast it\.?$/.exec(at.trim())) && (!t || m[0].replace(/^once each turn, /, '').startsWith(t.replace(/\.$/, '').replace(/^once each turn, /, ''))))
+    return { kind: 'cast_from', zone: 'exile_counter', counter: m[1], notOwn: false, ownOnly: false, byYou: true, yourTurn: false, lands: true, words: null, anyMana: true, onceAny: true };
+  // c5c34c (Draugr Necromancer): 'You may cast spells from among cards in exile your opponents own with ice counters on them, and you may spend
+  // mana from snow sources as though it were mana of any color to cast those spells': other players' cards (Game#syncExiledWith borrows
+  // them), spells only; snowAny: a coloured symbol of theirs may also be paid with mana from a snow source (Game#spellCost, mana.js '~S')
+  if ((m = /^you may cast spells from among cards in exile your opponents own with ([a-z]+) counters on them(, and you may spend mana from snow sources as though it were mana of any colou?r to cast those spells)?\.?$/.exec(at.trim())) && (!t || m[0].replace(/\.$/, '').startsWith(t.replace(/\.$/, ''))))
+    return { kind: 'cast_from', zone: 'exile_counter', counter: m[1], notOwn: true, yourTurn: false, lands: false, words: null, anyMana: false, snowAny: !!m[2] };
+  // c5c34c (Haldan, Avid Arcanist): "You may play lands and cast noncreature spells from among cards you exiled that have fetch
+  // counters on them, and you may spend mana as though it were mana of any color to cast those spells": any player's card, the
+  // counter put by this player (o.ctrBy, effects.js put_counter in exile; Game#exilePlayable byYou)
+  if ((m = /^you may play lands and cast noncreature spells from among cards you exiled that have ([a-z]+) counters on them, and you may spend mana as though it were mana of any colou?r to cast those spells\.?$/.exec(at.split(/\.(?: |$)/)[0] + '.')) && (!t || t.replace(/\.$/, '') === m[0].replace(/\.$/, '')))
+    return { kind: 'cast_from', zone: 'exile_counter', counter: m[1], notOwn: false, ownOnly: false, byYou: true, notTypes: ['creature'], yourTurn: false, lands: true, words: null, anyMana: true };
   // T225: "You may play lands and cast spells from among cards you own in exile with croak counters on them" (Grolnok): the
   // Tinybones form for the player's own cards (st.ownOnly; Game#exilePlayable)
   if ((m = /^you may play lands and cast spells from among cards you own in exile with ([a-z]+) counters on them\.?$/.exec(at.split(/\.(?: |$)/)[0] + '.')) && (!t || t.replace(/\.$/, '') === m[0].replace(/\.$/, '')))
@@ -1266,6 +1308,11 @@ function staticOf(w, at, dt, def) {
   // with this enchantment" (Theater of Horrors): a condition read by read/branch.js, asked each time (Game#exilePlayable: when)
   // T82: "During your turn, as long as you've sacrificed a nontoken permanent this turn, you may play cards exiled with this
   // creature" (Evendo Brushrazer): the same, the condition read by read/branch.js
+  // c5c34c (Ian Malcolm, Chaotician): "During each player's turn, that player may cast a spell from among the cards they don't own exiled
+  // with Ian Malcolm, and mana of any type can be spent to cast it.": every player's permission, on their own turn, for the cards exiled
+  // with it that another player owns (Game#exilePlayable / syncExiledWith: eachPlayer, notOwn)
+  if (/^during each player'?s turn, that player may cast a spell from among the cards they don'?t own exiled with (?:~|this creature|ian malcolm), and mana of any type can be spent to cast it\.?$/.test(lc(at).replace(/ian malcolm, chaotician/g, 'ian malcolm').trim()))
+    return { kind: 'cast_from', zone: 'exile_with', yourTurn: true, lands: false, words: null, anyMana: true, life: false, eachPlayer: true, notOwn: true };
   // T130: "You may look at [the] cards exiled with this <permanent>, and you may play lands and cast spells from among those cards"
   // (Kheru Mind-Eater, Colfenor's Plans: the cards were exiled face down; the look is the look_at's): the same permission
   const LOOK_HEAD = /^you may look at (?:the )?cards exiled with (this [a-z]+|~), and you may play lands and cast spells from among those cards\.?$/;
@@ -1304,6 +1351,10 @@ function staticOf(w, at, dt, def) {
   // link), one of them ever (onceEver: Game#exilePlayable / #cast / #playLand), any mana; only while it is on the battlefield
   if (/^for as long as you control (?:~|this [a-z]+|[^,]+), you may play one of the exiled cards, and you may spend mana as though it were mana of any colou?r to cast it\.?$/.test(at2.trim()) && (!t || /^for as long as you control [^,]+, you may play one of the exiled cards\b/.test(t)))
     return { kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: true, words: null, anyMana: true, life: false, onceEver: true };
+  // c5c34c (Hauken's Insight): "Once during each of your turns, you may play a land or cast a spell from among the cards exiled with this
+  // permanent without paying its mana cost.": one land or spell a turn in all (onceAny: Game#exilePlayable / cast / playLand), free
+  if (/^once during each of your turns, you may play a land or cast a spell from among the cards exiled with (?:this permanent|~) without paying its mana cost\.?$/.test(at2.trim()))
+    return { kind: 'cast_from', zone: 'exile_with', yourTurn: true, lands: true, words: null, anyMana: false, life: false, free: true, onceAny: true };
   if ((m = /^(during your turn, )?(?:(if|as long as) ([^,]+), )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards|play lands from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
     && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(m[3] ? at2.replace(m[2] + ' ' + m[3] + ',', '') : at2)) {
     let when = null;
@@ -1515,4 +1566,5 @@ function parse(def) {
   for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities', 'cmdAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walk(a.effects, a, def); }
 }
 
-module.exports = { parse, read, of, durOf, onceFree, onceLandOrCast, CHOOSE_GY_CAST, CONTROLLER_MANIFESTS };
+const SWAP_TOP = /\bthe owner of target [a-z ]+ shuffles it into their library, then exiles the top card of their library\. if it'?s a land card, they put it onto the battlefield\. otherwise, they may cast it without paying its mana cost\b/;
+module.exports = { SWAP_TOP, parse, read, of, durOf, onceFree, onceLandOrCast, CHOOSE_GY_CAST, CONTROLLER_MANIFESTS };
