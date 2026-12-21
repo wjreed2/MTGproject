@@ -674,7 +674,8 @@ function readOf(n) {
     // T22: "equal to the number of creatures target player controls" (Will of the Mardu): that player, a target of its own
     // (effects.js handCountKey; chosen as the spell goes on the stack), counted by filter.js quantity0
     if (/^(?:another )?target (?:player|opponent) controls$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'tpPerms', words: of.text, t22: true };   // (T326 "another target player": Biomantic Mastery)
-    if (/^(?:creatures? )?in your party$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'party', whose: 'you', words: of.text };   // P35b: "for each creature in your party" filed as a count
+    // (trip3, Sea Gate Colossus: the data's "party — up to one each of Cleric, Rogue, Warrior, and Wizard": the same count, 700.8)
+    if (/^(?:(?:creatures? )?in your party|party \u2014 up to one each of cleric, rogue, warrior, and wizard)$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'party', whose: 'you', words: of.text };   // P35b: "for each creature in your party" filed as a count
     // T186: "a Junk token for each opponent you attacked" (Rose, Cutthroat Raider, at end of combat on your turn): the opponents
     // attacked this turn (filter.js quantity: Game#attackedByTurn), a count of players, never a filter on permanents
     if (/^(?:each )?opponents? you attacked(?: this turn)?$/i.test(String(of.text || '').trim()) && !(of.types || []).length) return { what: 'count', count: 'players', whose: 'opp', noun: 'opponents you attacked this turn' };

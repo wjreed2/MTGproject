@@ -2765,6 +2765,19 @@ row('Unnatural Aggression: Hill Giant fights Gray Ogre; the Ogre is exiled, not 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+// trip3 (Sea Gate Colossus): "This spell costs {1} less to cast for each creature in your party" (read/amount.js: the data's
+// "party — up to one each of …" count is the party, 700.8)
+row('Sea Gate Colossus: a Cleric, a Wizard and a Rogue: {3} less; with two Clerics only {1}', () => {
+  for (const [names, cut] of [[['Soul Warden', 'Prodigal Sorcerer', 'Merfolk Looter'], 3], [['Soul Warden', 'Soul Warden'], 1]]) {
+    const H = mk({ me: ['Sea Gate Colossus', 'Soul Warden x2', 'Prodigal Sorcerer', 'Merfolk Looter'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); for (const n of names) H.put('me:' + n); for (let i = 0; i < 7; i++) H.put('me:Island');
+    const sg = H.put('me:Sea Gate Colossus', 'hand'), info = g.castable(sg, 'hand');
+    const mv = info && info.cost ? info.cost.generic + info.cost.pips.length : null;
+    check(names.join(', ') + ': costs ' + (sg.def.mv - cut), mv === sg.def.mv - cut, [mv, sg.def.mv]);
+    check(names.length + ': no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
