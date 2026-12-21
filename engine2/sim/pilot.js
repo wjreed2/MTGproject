@@ -1149,7 +1149,7 @@ function makePilot(options) {
     }
     for (const o of g.you.graveyard) if (g.hasFlashback(o)) add(o, 'flashback');
     for (const o of g.you.graveyard) if (RKWp.kw(o.def, 'beam me up')) add(o, 'beam me up');   // POOLA (Game#castable refuses an unread one)
-    for (const o of g.you.hand) if (RKWp.kw(o.def, 'web-slinging') && !out.some(x => x.obj === o)) add(o, 'web-slinging');
+    for (const o of g.you.hand) if ((RKWp.kw(o.def, 'web-slinging') || (g.returnAltKw && g.returnAltKw(o, 'web-slinging'))) && !out.some(x => x.obj === o)) add(o, 'web-slinging');   // (trip3: or granted, Amazing Spider-Man)
     for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'escape') || (g.escapeGrant && g.escapeGrant(o))) add(o, 'escape');
     // Harmonize (K7b): from the graveyard whenever it is worth casting (the creature to tap: chooseHarmonize).
     for (const o of g.you.graveyard) if (g.hasHarmonize(o) && !o.def.isLand) add(o, 'harmonize');

@@ -589,6 +589,8 @@ const PROTECT = [
   [/^(?:this (?:artifact|creature|permanent|enchantment|land)|~) can'?t be sacrificed\.?$/, () => ({ self: true })],
   [/\bcan'?t be sacrificed\b/, (s, nm) => (nm && [nm, short(nm)].some(x => x && new RegExp('^' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b[^."]*\\bcan\'?t be sacrificed\\b').test(s)) ? { self: true } : null)],
   [/^spells and abilities your opponents control can'?t cause you to sacrifice permanents\.?$/, () => ({ fromOpps: true })],
+  // trip3 (Tamiyo, Collector of Tales): "… can't cause you to discard cards or sacrifice permanents" (Game#discard: noOppDiscard)
+  [/^spells and abilities your opponents control can'?t cause you to discard cards or sacrifice permanents\.?$/, () => ({ fromOpps: true, noOppDiscard: true })],
   // T326 (Quark, Humble Proprietor): "You can't sacrifice Treasure tokens." (Game#cantSacYours: neither as a cost nor to an effect)
   [/^you can'?t sacrifice treasure tokens\.?$/, () => ({ yourTreasures: true })],
   // T36: "Triggered abilities you control can't cause you to sacrifice or exile creature tokens you control." (The Master,

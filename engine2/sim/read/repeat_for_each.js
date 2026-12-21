@@ -703,6 +703,12 @@ function read(e, a, def) {
   const s = wordsOf(e, a);
   const key = s + '|' + ((def && def.name) || '') + '|' + (e.sub || []).map(x => x && x.op).join(',');
   if (e.rd && e.rd.key === key) return e.rd;
+  // trip3 (Valgavoth's Onslaught): "Manifest dread X times" filed as a repeat of a reveal named "Manifest dread": the manifests themselves
+  // (effects.js 'dread_times': manifestOf dread each time; ctx.blinked: "… on each of those creatures", read/put_counter.js)
+  if (/^manifest dread (?:x|a|one|two|three|four|five|\d+) times$/.test(s) && (e.sub || []).length === 1 && e.sub[0] && e.sub[0].op === 'reveal' && /^manifest dread\.?$/i.test(String(e.sub[0].text || '').trim())) {
+    const x = e.sub[0]; x.rdBy = 'repeat_for_each'; try { Object.defineProperty(x, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* fixed */ }
+    const rd0 = { form: 'dread_times', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
+  }
   const rd = readWords(s, e, a, a && a.kind, def) || { unread: s || lc(a && a.text) || '(no words)' };
   rd.key = key;
   // a counted pump with nothing to repeat: read/pump.js turns it into a pump and gives it its own (enumerable) e.rd

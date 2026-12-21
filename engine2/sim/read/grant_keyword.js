@@ -444,6 +444,11 @@ function read(e, a, def) {
     if (/\beach [a-z ]*cards? in your graveyard gains? flashback until end of turn\b/.test(la)) { rd.form = 'fb_turn'; return (e.rd = rd); }
     rd.unread = 'granted flashback: ' + la.slice(0, 120); return (e.rd = rd);
   }
+  // trip3 (Amazing Spider-Man): "Each legendary spell you cast that's one or more colors has web-slinging {G}{W}{U}." — a cost the spells
+  // this player casts from hand may be cast for, returning a tapped creature (702.188a; Game#returnAltKw, form 'spell_kw')
+  { const wm = rd.kw === 'web-slinging' && kind === 'static' && /^each (legendary )?spell you cast(?: that'?s one or more colors)? has web-slinging ((?:\{[^}]+\})+)$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''));
+    if (wm) { rd.form = 'spell_kw'; rd.cost = wm[2].toUpperCase(); if (wm[1]) rd.legendary = true; if (/one or more colors/.test(String(at || '').toLowerCase())) rd.colored = true;
+      rd.parts = [{ kind: 'return', n: 1, what: { types: ['creature'], controller: 'you', tapped: true }, text: "return a tapped creature you control to its owner's hand" }]; return (e.rd = rd); } }
   // trip3 (Niv-Mizzet, Supreme): "Each instant and sorcery card in your graveyard that's exactly two colors has jump-start." — a standing
   // grant to those cards (form 'gy_kw': rules.js classifyStatic → Game#gyKw; nColors: exactly that many colours)
   { const gm = rd.kw === 'jump-start' && kind === 'static' && /^each ((?:instant|sorcery)(?: and (?:instant|sorcery))?) cards? in your graveyard(?: that'?s exactly (two|three) colors)? ha(?:s|ve) jump-start$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''));

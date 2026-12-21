@@ -200,6 +200,9 @@ const GY = [
   // T326 (Wheel of Sun and Moon): "If a card would be put into enchanted player's graveyard from anywhere, instead that card is revealed
   // and put on the bottom of that player's library": the player this Aura enchants (Game#gyReplace whose 'enchanted'), shown
   [/^if a card would be put into enchanted player'?s graveyard from anywhere, instead that card is revealed and put on the bottom of that player'?s library$/, () => ({ what: 'card', tokens: false, whose: 'enchanted', from: 'anywhere', to: 'bottom', reveal: true })],
+  // trip3 (Abandoned Sarcophagus): "If a card that has a cycling ability would be put into your graveyard from anywhere and it wasn't
+  // cycled, exile it instead": a card with a cycling keyword, unless it is being cycled (Game#gyReplace cycling, notCycled: obj.cyclingNow)
+  [/^if a card that has a cycling ability would be put into your graveyard from anywhere and it wasn'?t cycled, exile it instead$/, () => ({ what: 'card', tokens: false, whose: 'you', from: 'anywhere', to: 'exile', cycling: true, notCycled: true })],
   // T326 (Dryad Militant): "If an instant or sorcery card would be put into a graveyard from anywhere, exile it instead": those types
   [/^if an instant or sorcery card would be put into a graveyard from anywhere, exile it instead$/, () => ({ what: 'card', tokens: false, whose: 'any', from: 'anywhere', to: 'exile', types: ['instant', 'sorcery'] })],
   // T326 (Sanctifier en-Vec): "If a black or red permanent, spell, or card not on the battlefield would be put into a graveyard,

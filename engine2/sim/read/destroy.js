@@ -55,6 +55,10 @@ function clausesOf(at) {
       .trim();
     s = s.replace(/^whenever [^,]*, remove all [a-z+\/-]+ counters from it and (?=destroy it\.?$)/, '');   // T326 (Bomb Squad): the remove is its own effect
     if (sents[i + 1] && RIDER_ONLY.test(sents[i + 1])) s += ' ' + sents[i + 1];
+    // trip3 (Genesis of the Daleks): "… faces a villainous choice — Destroy all Daleks and <more>, or destroy all non-Daleks": each
+    // option's destroy is a clause of its own (the words after "and <another player's action>" are that effect's)
+    { const vm = /\bfaces a villainous choice — (.+)$/.exec(sents[i]);
+      if (vm) { for (const o of vm[1].replace(/\.$/, '').split(/, or /)) { const d = o.replace(/ and (?=(?:each|you|that player|target)\b).*$/, '').trim(); if (/^destroy\b/.test(d)) out.push(d); } continue; } }
     out.push(s);
   }
   return out;

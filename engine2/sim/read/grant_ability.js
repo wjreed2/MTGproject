@@ -392,6 +392,12 @@ function staticOf(a, e, def) {
   // "[During your turn,] <kinds> cards in your graveyard have retrace / dredge N" (Six, Deeproot Historian, The Necrobloom;
   // 702.81, 702.52): a keyword the cards have where they are, read by Game#gyKw (castable 'retrace', live/legal.js, the AI's
   // graveyard casts, Game#draw's dredge)
+  // trip3 (Pulmonic Sliver): 'All Slivers have "If this permanent would be put into a graveyard, you may put it on top of its owner's
+  // library instead."': a replacement every Sliver on the battlefield has, any player's (614.1a; Game#move reads it as one leaves the
+  // battlefield for a graveyard, its controller choosing). The quoted tuck is this grant's.
+  { const tm = /^all ([a-z]+)s have "if this permanent would be put into a graveyard, you may put it on top of its owner'?s library instead\.?"\.?$/.exec(lc(a.text || '').trim());
+    if (tm && SUBS().has(tm[1])) { for (const x of e.sub || []) try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+      return { kind: 'top_instead', sub: tm[1] }; } }
   { const gk = gyKwOf(a, e); if (gk) return gk; }
   // T326: "During your turn, each non-Lesson instant and sorcery card in your graveyard has flashback. The flashback cost is equal to
   // that card's mana cost." / "… each Lesson card in your graveyard has flashback {1}." (Iroh, Grand Lotus): Game#hasFlashback, the

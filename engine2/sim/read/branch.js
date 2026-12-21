@@ -122,6 +122,10 @@ function turnWhen(once, h, raw) {
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage', 'bounce', 'discard']);   // T55
 const READ = [
+  // trip3 (Path of the Enigma): "Starting with you, each player votes for planeswalk or chaos. If planeswalk gets more votes, planeswalk. If
+  // chaos gets more votes or the vote is tied, chaos ensues." filed as one branch with no steps: the votes are cast (effects.js voteAt), and
+  // with no planar deck in these games neither outcome does anything (701.31, 901: Planechase only)
+  [/^starting with you, each player votes for planeswalk or chaos\. if planeswalk gets more votes, planeswalk\. if chaos gets more votes or the vote is tied, chaos ensues\.?$/, () => ({ k: 'planechase_vote' })],
   // T326 (Ashiok, Wicked Manipulator's Nightmares): "if a card was put into exile this turn", the same turn memory as "if one or
   // more cards were put into exile this turn" (READ_TAIL; Game#move exiledN). Here: a WORDS pattern names "a card … put into".
   [/^if a card was put into exile this turn$/, () => ({ k: 'turn', what: 'exiled', n: 1 })],

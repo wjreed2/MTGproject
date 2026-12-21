@@ -73,6 +73,7 @@ function copyOf(w, e, where, self) {
   if (/^(enchanted creature|enchanted permanent|enchanted artifact|enchanted land|enchanted enchantment)\b/.test(w)) return 'enchanted';   // (T11: Mechanized Production's artifact)
   if (/^(?:(?:a|the) )?(?:creature )?card (?:you )?exiled with (?:this|cards named)\b|^the exiled card\b|^the exiled creature card\b/.test(w)) return 'exiled_with';
   if (/^the sacrificed creature\b/.test(w)) return 'sacrificed';
+  if (/^the blighted creature\b/.test(w)) return 'blighted';   // trip3 (Grub, Notorious Auntie): the creature the blight before it put the counters on (effects.js ctx.blighted)
   if (/^that permanent\b|^that token\b/.test(w)) return 'copy_of';
   if (/^(it|that creature|that card|that artifact|that permanent|that enchantment|that land|the creature|them)\b/.test(w)) return where === 'it_left' ? 'self' : 'evt';
   return null;

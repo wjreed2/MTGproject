@@ -56,7 +56,8 @@ const CLASH = /^(?:clash with an opponent(?:[:.] .*)?|each clashing player revea
 function read(e, a, def, cl) {
   if (!e || (e.op !== 'reveal' && e.op !== 'look_at')) return null;
   { const ga = require('./clauses').grantedAbility(e, a); if (ga) { a = ga; cl = undefined; } }   // T326 (Duelist's Flame): a granted quoted ability's own
-  if (e.rdBy && e.rdBy !== 'reveal' && e.rd && e.rd.form === 'by') return e.rd;   // T222: another reader's effect does this clause (read/repeat_for_each.js removed_ctl_reveal)
+  if (e.rdBy && e.rdBy !== 'reveal' && e.rd && e.rd.form === 'by') return e.rd;
+  if (e.rdBy === 'reveal' && e.rd && e.rd.key === 'by:reveal') return e.rd;   // trip3 (Hostile Negotiations): a reveal step another reveal's reading claimed (claim below)   // T222: another reader's effect does this clause (read/repeat_for_each.js removed_ctl_reveal)
   const own = lc(e.text).replace(/\.$/, '');
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_to || '');
   // trip3 (Line Cutter, Command Performance): "roll to visit your Attractions" (701.52a): a six-sided die is rolled; no player has
@@ -104,6 +105,16 @@ function read(e, a, def, cl) {
   // face-down pile and a face-up pile. Put one pile into your hand and the other into your graveyard.": that opponent (chosen as
   // it resolves, no target) separates them; you choose a pile not seeing the face-down one's cards (effects.js downPiles). The
   // data's branch for the hand / graveyard sentence is this one's (rdBy).
+  // trip3 (Hostile Negotiations): "Exile the top three cards of your library in a face-down pile, then exile the top three cards of your
+  // library in another face-down pile. Look at the cards in each pile, then turn a pile of your choice face up. An opponent chooses one
+  // of those piles. Put that pile into your hand and the other into your graveyard.": the two piles exiled, one turned face up, an
+  // opponent you choose gives you one (effects.js downPiles 'two_exiled'); the exile, reveal, hand and graveyard steps are its words
+  { const hm = e.op === 'look_at' && words === 'look at the cards in each pile' && /\bexile the top (one|two|three|four|five|\d+) cards of your library in a face-down pile, then exile the top \1 cards of your library in another face-down pile\. look at the cards in each pile, then turn a pile of your choice face up\. an opponent chooses one of those piles\. put that pile into your hand and the other into your graveyard\b/.exec(lc(a && a.text));
+    if (hm) { const effs = (a && a.effects) || [], i = effs.indexOf(e);
+      const before = effs.slice(Math.max(0, i - 2), i), after = effs.slice(i + 1, i + 4);
+      if (before.length === 2 && before.every(x => x && x.op === 'exile') && after.length === 3 && after[0] && after[0].op === 'reveal' && after[1] && after[1].op === 'bounce' && after[2] && after[2].op === 'mill') {
+        for (const x of before.concat(after)) claim(x);
+        rd.form = 'piles_down'; rd.who = 'two_exiled'; rd.n = ({ one: 1, two: 2, three: 3, four: 4, five: 5 })[hm[1]] || +hm[1]; return rd; } } }
   { const pm = e.op === 'look_at' && /^they look at the top (one|two|three|four|five|six|seven|\d+) cards? of your library and separate them into a face-down pile and a face-up pile$/.exec(words);
     if (pm && /\bchoose an opponent\. they look at\b/.test(lc(a && a.text))) {
       const effs = (a && a.effects) || [], nx = effs[effs.indexOf(e) + 1];
@@ -472,6 +483,18 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Psychic Surgery: "Whenever an opponent shuffles their library, you may look at the top two cards of that library."): that
   // library is the shuffling player's (the event's player: 'that')
   if (/^(?:you may )?look at the top (?:card|\w+ cards) of that library$/.test(w) && a && a.trigger && /^whenever an opponent shuffles their library\b/.test(lc(a.text))) w = w.replace(/of that library$/, "of that player's library");
+  // trip3 (Warp World): "Each player shuffles all permanents they own into their library, then reveals that many cards from the top of
+  // their library. Each player puts all artifact, creature, and land cards revealed this way onto the battlefield, then does the same for
+  // enchantment cards, then puts all cards revealed this way that weren't put onto the battlefield on the bottom of their library.": the
+  // whole ability (effects.js reveal 'warp'), its other effects claimed
+  if (/^(?:then )?(?:each player )?reveals? that many cards from the top of their library$/.test(w) && a && /^each player shuffles all permanents they own into their library, then reveals that many cards from the top of their library\. each player puts all artifact, creature, and land cards revealed this way onto the battlefield, then does the same for enchantment cards, then puts all cards revealed this way that weren'?t put onto the battlefield on the bottom of their library\.?$/.test(lc(a.text).trim())) {
+    for (const x of (a.effects || [])) if (x && x !== e && (x.op === 'tuck' || x.op === 'reanimate')) claim(x);
+    return set('warp', { pub: true });
+  }
+  // trip3 (Tamiyo, Collector of Tales): "Choose a nonland card name, then reveal the top four cards of your library": the name is the
+  // choose effect's before it (read/choose.js card_name); this is the reveal
+  { const cm = /^choose an? (?:nonland )?card name, then ((?:reveal|look at) the top .+)$/.exec(w), L = (a && a.effects) || [], i = L.indexOf(e);
+    if (cm && i > 0 && L[i - 1] && L[i - 1].op === 'choose' && L[i - 1].choice === 'card_name') w = cm[1]; }
   // the top N of a library
   { const re = new RegExp('^(?:' + SUBJ_RE + ' )?(?:(?:shuffles? (?:your|their) library, then )?)(reveals?|looks? at) the top (card|(\\w+) cards) of (your|their|target player\'s|target opponent\'s|that player\'s|that opponent\'s|each player\'s|each opponent\'s|an opponent\'s|defending player\'s|its owner\'s) library(.*)$');
     if ((m = re.exec(w))) {

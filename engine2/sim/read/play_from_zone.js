@@ -1162,6 +1162,9 @@ function staticOf(w, at, dt, def) {
   // T20: "you may play cards from the top of your library" (Fortune Teller's Talent): lands and spells, any of them
   if (/^you may play (?:cards from the top of your library|the top card of your library)\.?$/.test(t)) return { kind: 'cast_from', zone: 'library', lands: true, words: null };   // T326: "you may play the top card of your library" (The Lunar Whale, under its "as long as")
   if ((m = /you may (play lands and )?cast spells from the top of your library/.exec(t))) return { kind: 'cast_from', zone: 'library', lands: !!m[1], words: null, life: /pay life equal to its mana value rather than/.test(at + ' ' + t) };
+  // trip3 (Abandoned Sarcophagus): "You may cast spells that have a cycling ability from your graveyard": any number, each a card
+  // with a cycling keyword of any kind (rules.js st.cycling)
+  if (/^you may cast spells that have a cycling ability from your graveyard\.?$/.test(t)) return { kind: 'cast_from', zone: 'graveyard', lands: false, words: null, cycling: true };
   // P15e: "You may [play lands and] cast Insect spells from your graveyard" (Zask): any number, each a card of those types or
   // subtypes, as its type allows (the lands are their own effect); no rider in the sentence
   if ((m = /^(?:you may )?(?:play lands and )?cast ([a-z]+(?: and [a-z]+)?) spells from your graveyard\.?$/.exec(t)) && /^you may (?:play lands and )?cast [a-z]+(?: and [a-z]+)? spells from your graveyard\.?$/.test(at))

@@ -283,6 +283,12 @@ function family(s) {
   // (Study Hall: "when you spend this mana to cast your commander, scry X, where X is …"): that commander's casts (903.8)
   if (/^the number of times it'?s been cast from the command zone this game$/.test(s)) return { what: 'cmdCasts', it: true, t22: true };
   // e2 (Círdan the Shipwright): "a card for each vote they received": the votes the player the effect is about got (effects.js voteAt perSeat)
+  // trip3 (Grothama, All-Devouring): "the amount of damage dealt to Grothama this turn by sources they controlled": per player, the damage
+  // the source took this turn from sources that player controlled (Game#noteDealt o.dmgBy; filter.js dmgBySeat)
+  // trip3 (Genesis of the Daleks): "the total power of Daleks that died this turn": every player's creatures of that subtype (or any
+  // creature) that died this turn, each with its power as it last existed (Game#move: the died log's pow; filter.js diedPow)
+  { const dp = /^the total power of ([a-z]+?)s? that died this turn$/.exec(s); if (dp && (dp[1] === 'creature' || new Set(require('../subtypes.json')).has(dp[1]))) return { what: 'diedPow', sub: dp[1] === 'creature' ? null : dp[1], t22: true }; }
+  if (/^the amount of damage dealt to (?:~|this creature|[a-z][a-z'-]*) this turn by sources they controlled$/.test(s)) return { what: 'dmgBySeat', perPlayer: true, t22: true };
   if (/^for each vote they received$/.test(s)) return { what: 'votesGot', perPlayer: true, t22: true };
   if (/^x plus an additional card for each time they'?ve cast a commander from the command zone this game$/.test(s)) return { what: 'cmdCasts', xPlus: true, perPlayer: true, t22: true };
   // T222: "for each opponent who has less life than you" (Great Unclean One), filed as a count of opponents

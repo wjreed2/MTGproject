@@ -284,6 +284,19 @@ function readAll(e, text, def) {
     if (kinds && n === kinds.length && o.every((l, i) => l.length === 1 && l[0] && l[0].op === 'put_counter' && lc(l[0].counter_kind || '') === kinds[i])) {
       for (const x of o.flat()) if (x && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
       return { form: 'kw_counter_on_it', kinds, modes: null }; } }
+  // trip3 (Lavabrink Floodgates): "At the beginning of each player's upkeep, that player may put a doom counter on this artifact or
+  // remove a doom counter from it." filed as a put mode and a remove mode: the upkeep's player chooses one or neither (effects.js
+  // 'ctr_toggle')
+  { const o = e.modes.options.map(x => [].concat(x)), m = /^that player may put an? ([a-z]+) counter on (?:this [a-z]+|~) or remove an? ([a-z]+) counter from it\.?$/.exec(lc(et || text).trim());
+    if (m && m[1] === m[2] && n === 2 && o[0].length === 1 && o[1].length === 1 && o[0][0] && o[0][0].op === 'put_counter' && o[1][0] && o[1][0].op === 'remove_counter' && o.every(l => lc(l[0].counter_kind || '') === m[1])) {
+      for (const x of o.flat()) if (x && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
+      return { form: 'ctr_toggle', kind: m[1], modes: null, mayWords: 'that player may put or remove a ' + m[1] + ' counter' }; } }
+  // trip3 (Marina Vendrell): "Lock or unlock a door of target Room you control." filed as a lock mode (tap) and an unlock mode (untap):
+  // not modes, one target Room; which door is locked or unlocked is chosen as it resolves (effects.js 'room_door'; 709.5)
+  { const o = e.modes.options.map(x => [].concat(x));
+    if (/^lock or unlock a door of target room you control\.?$/.test(lc(et || text).trim()) && n === 2 && o.every(l => l.length === 1 && l[0] && (l[0].op === 'tap' || l[0].op === 'untap'))) {
+      for (const x of o.flat()) if (x && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
+      return { form: 'room_door', modes: null }; } }
   // e2 (Staff Room): "Whenever a creature you control deals combat damage to a player, turn that creature face up or put a +1/+1
   // counter on it." filed as two modes (transform_flip, put_counter): the creature of the event (effects.js 'faceup_or_counter')
   { const o = e.modes.options.map(x => [].concat(x));
@@ -441,7 +454,7 @@ function readAll(e, text, def) {
     // T198: "Then target opponent faces …" (Great Intelligence's Plan: the opponent is a target, chosen as the spell is cast), "each
     // opponent who lost N or more life this turn faces …" (Davros), "<Target creature's owner shuffles it …>, then faces …" (This
     // Is How It Ends: no subject of its own, the owner of what the effect before it targeted, maybe yourself)
-    const w2 = lc(et || text).trim(), opts = e.modes.options.every(o => [].concat(o).length && [].concat(o).every(x => x && x.op));
+    const w2 = lc(et || text).trim().replace(/^[ivx]+(?:, [ivx]+)* — /, ''), opts = e.modes.options.every(o => [].concat(o).length && [].concat(o).every(x => x && x.op));
     const m2 = opts && /^(?:then )?(target opponent|each opponent who lost (\d+) or more life this turn|faces) (?:faces )?a villainous choice — (?:[^.]*?), or (?:[^.]*?)\.?$/.exec(w2.replace(/^then faces /, 'faces '));
     // T326 (The Master, Gallifrey's End): "choose an opponent with the most life among your opponents. That player faces …": that one (a tie: you choose)
     if (opts && /^(?:you may )?(?:then )?choose an opponent with the most life among your opponents\. that player faces a villainous choice — (?:[^.]*?), or (?:[^.]*?)\.?$/.test(w2) && !/\btarget\b/.test(w2)) return { form: 'villain', faces: 'most_life', modes: null };

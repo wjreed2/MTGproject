@@ -1451,9 +1451,13 @@ class Table {
     }
     return '';
   }
+  /** trip3 (Invasion Plans): "The attacking player chooses how each creature blocks each combat" on any battlefield (read/restriction.js 'attacker_blocks'). */
+  attackerBlocks() {
+    return this.games.some(h => !h.eliminated && h.bf.some(src => !src.neutered && !src.phasedOut && (src.def.statics || []).some(rec => h.active(src, rec) && (rec.a.effects || []).some(e => e && e.op === 'restriction' && e.rd && e.rd.form === 'attacker_blocks'))));
+  }
   declareBlocks(ag, assignments) {
     const out = new Map();
-    try { return this._declareBlocks(ag, assignments, out); } finally { if (this.blockChooser && this.blockChooser.by === ag) this.blockChooser = null; }   // T36: one combat
+    try { return this._declareBlocks(ag, assignments, out); } finally { if (this.blockChooser && this.blockChooser.by === ag && !this.blockChooser.turn) this.blockChooser = null; }   // T36: one combat
   }
   _declareBlocks(ag, assignments, out) {
     const byDef = new Map();
@@ -1462,7 +1466,7 @@ class Table {
       const cmd = new Map(atts.map(a => [a, a.isCommander ? (ag.opps.find(p => p.game === dg).cmdDmg || 0) : null]));
       // T36: "you choose which creatures block this combat and how" (Odric; Table#blockChooser): the attacking player declares the
       // defender's blocks. The AI declares none; the person is asked for each defending player. Requirements below still apply.
-      const bc = this.blockChooser && this.blockChooser.key === this.turnId() && this.blockChooser.by === ag ? ag : null;
+      const bc = (this.blockChooser && this.blockChooser.key === this.turnId() && this.blockChooser.by === ag) || this.attackerBlocks() ? ag : null;
       const blocks = bc ? (ag.isHuman && ag.pilot.chooseBlocks ? ag.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd, chooser: ag }) : new Map()) : dg.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd });
       if (bc) dg.note(`  ${ag.name} chooses how ${dg.name}'s creatures block`);
       let one = !!this.locked(dg, 'one_blocker');                    // Silent Arbiter: one blocker each combat, for anyone

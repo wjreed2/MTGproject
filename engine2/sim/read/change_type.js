@@ -210,6 +210,9 @@ function readClause(c0, quotes, e, a, def, whole) {
   // T220: "you may have the base power and toughness of other creatures you control become equal to Tanazir Quandrix's power and
   // toughness until end of turn": the source's size as it resolves (608.2h), each of those creatures' base size (613.4b)
   c = c.replace(/^the base power and toughness of (.+?) becomes? equal to (~|this creature)'s power and toughness\b/, '$1 have base power and toughness equal to this creature\'s power and toughness');
+  // trip3 (Sita Varma, Masked Racer): "… of each other creature you control become equal to Sita Varma's power until end of turn": both
+  // equal to the source's power as it resolves
+  c = c.replace(/^the base power and toughness of (.+?) becomes? equal to (~|this creature)'s power(?! and)\b/, '$1 have base power and toughness each equal to this creature\'s power');
   // "target attacking Vampire that isn't a Demon becomes …": the subject's own "isn't" is the filter's (the card data has it)
   c = c.replace(/ that (?:isn't|aren't|is not|are not) an? ([a-z]+)(?= (?:becomes?|has|have|is|are|loses?|gains?)\b)/, ' non$1');
   let lead = '';
@@ -273,6 +276,7 @@ function readClause(c0, quotes, e, a, def, whole) {
   // (T326: "… a Treefolk creature with haste and base power and toughness equal to this creature's power and toughness" (Woodcaller
   // Automaton): the source's size as it resolves (608.2h))
   else if ((m = /^(?:has|have) base power and toughness equal to that creature's power and toughness(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "that creature's power" }, t: { q: "that creature's toughness" } }; touched = true; rest = rest.replace(m[0], ' '); }
+  else if ((m = /^(?:has|have) base power and toughness each equal to (?:this creature|~)'s power(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "this creature's power" }, t: { q: "this creature's power" } }; touched = true; rest = rest.replace(m[0], '').trim(); }   // trip3 (Sita Varma)
   else if ((m = /(?:^(?:has|have)|\b(?:with|and)) base power and toughness equal to (?:this creature|~)'s power and toughness(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "this creature's power" }, t: { q: "this creature's toughness" } }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /^(?:has|have) base (power|toughness) equal to (the number of [^,.]+?|that creature's (?:power|toughness)|(?:\d+ plus )?the greatest power among other creatures you control)(?= until|,|$)/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: { q: m[2] }, t: null } : { p: null, t: { q: m[2] } }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /\b(?:has|have) base (power|toughness) (\d+)\b/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: +m[2], t: null } : { p: null, t: +m[2] }; touched = true; rest = rest.replace(m[0], ' '); }
