@@ -183,6 +183,12 @@ function classify(e, rd, w0, a, def) {
   // other creature anyone controls (effects.js per_creature anyWho)
   if (/^copy the spell for each other creature that spell could target(?:\. each copy targets a different one of those creatures)?$/.test(w) && /^whenever a player casts an instant or sorcery spell, if that spell targets only (?:this creature|~), copy the spell for each other creature that spell could target\. each copy targets a different one of those creatures\.?$/.test(at.trim()))
     return set('copy', { src: 'evt', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: 'you', newTargets: 'forced', n: { k: 'per_creature', anyWho: true } });
+  // c5c34c (Exterminator Magmarch): "Whenever you cast an instant or sorcery spell that targets only a single nonland permanent an opponent
+  // controls, if another opponent controls one or more nonland permanents that spell could target, choose one of those permanents. Copy
+  // that spell. The copy targets the chosen permanent.": one copy aimed at a nonland permanent of another opponent (effects.js rd.aimOtherOpp;
+  // none: no copy, as the intervening if, 603.4)
+  if (/^choose one of those permanents\. copy that spell\. the copy targets the chosen permanent$/.test(w) && /^whenever you cast an instant or sorcery spell that targets only a single nonland permanent an opponent controls, if another opponent controls one or more nonland permanents that spell could target, /.test(lc(at).trim()))
+    return set('copy', { src: 'evt', what: 'spell', spells: [{ types: ['instant', 'sorcery'], notTypes: [], colours: [] }], copier: 'you', newTargets: 'forced', n: { k: 'fixed', n: 1 }, aimOtherOpp: true });
   // T326 (Precursor Golem): "Whenever a player casts an instant or sorcery spell that targets only a single Golem, that player copies
   // that spell for each other Golem that spell could target. Each copy targets a different one of those Golems.": the caster copies
   // it, one copy aimed at each other Golem on the battlefield (effects.js per_creature sub, notAimed)

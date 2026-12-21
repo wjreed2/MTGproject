@@ -9644,6 +9644,12 @@ const OPS = {
     if (rd.aimLast) { const tok = (ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield'); if (tok.length !== 1) { g.skip(cardName(ctx), 'copy: no token for "the copy targets that token"'); return false; } aims = [tok[0]]; n = 1; }
     // e2 (Ivy, Gleeful Spellthief): "The copy targets ~": this permanent, if the copy could target it (707.10c: else as it was)
     if (rd.aimSelf) { const s0 = ctx.src; const it0 = items[0]; if (s0 && s0.zone === 'battlefield' && it0 && legalTarget(cp, s0, Object.assign({}, it0.ctx || {}, { pickMoves: null }))) { aims = [s0]; n = 1; } }
+    // c5c34c (Exterminator Magmarch, read/copy_spell.js aimOtherOpp): a nonland permanent of an opponent other than the one whose permanent
+    // the spell targets, that the spell could target (the AI: the costliest); none: no copy (the intervening if, 603.4)
+    if (rd.aimOtherOpp) { const it0 = items[0], cs = otherOppAims(cp, it0);
+      if (!cs.length) { g.note(`    ${cardName(ctx)}: no other opponent's nonland permanent the spell could target`); return false; }
+      const pk = cs.length > 1 && cp.pilot.chooseEnemyTargets ? (cp.pilot.chooseEnemyTargets(cp, cs.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0)), 1, 'copy', () => cs) || []).find(o => cs.includes(o)) : null;
+      aims = [pk || cs.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0]]; n = 1; g.note(`    ${cardName(ctx)}: chooses ${aims[0].def.name}`); }
     if (!n) return false;
     let any = false;
     for (const it of items) {
@@ -20710,4 +20716,14 @@ for (const op of Object.keys(OPS)) {
     return true;
   };
 }
-module.exports = { castFreeNow, copiableOf, handCountKey, targetCount, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
+/** c5c34c (Exterminator Magmarch): the nonland permanents of opponents of `g` other than the controller of the single permanent stack
+ *  item `it` targets, that it could target (read/copy_spell.js aimOtherOpp; filter.js its intervening if) */
+function otherOppAims(g, it) {
+  const T = g.table; if (!T || !it) return [];
+  const aimed = it.ctx ? g.aimedBy(it.ctx).filter(o => o && o.def && !o.kind) : [], tgtCtl = aimed.length === 1 ? (aimed[0].home || g) : null;
+  if (!tgtCtl) return [];
+  return T.games.filter(h => !h.eliminated && h !== g && h !== tgtCtl).flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && !o.phasedOut && !o.def.isLand && legalTarget(g, o, Object.assign({}, it.ctx || {}, { pickMoves: null })));
+}
+/** The same, for the spell `obj` on the stack (its item). */
+function otherOppAimsOf(g, obj) { const T = g.table; const it = T && obj ? T.stack.find(x => x.kind === 'spell' && x.obj === obj) : null; return otherOppAims(g, it); }
+module.exports = { otherOppAimsOf, castFreeNow, copiableOf, handCountKey, targetCount, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };

@@ -1784,5 +1784,25 @@ row("X = 1 with my Hill Giant and op's Gray Ogre out: the Ogre is exiled, my Hil
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Exterminator Magmarch: an instant or sorcery of mine that targets only a single nonland permanent an opponent controls: a copy aimed at another opponent's nonland permanent it could target");
+row("Murder at op's Gray Ogre: the copy kills op2's Hill Giant", () => {
+  const H = mk({ me: ['Exterminator Magmarch', 'Murder', 'Hill Giant x20'], op: ['Gray Ogre', 'Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  H.put('me:Exterminator Magmarch'); const ogre = H.put('op:Gray Ogre'), hg = H.put('op2:Hill Giant');
+  H.cast('me:Murder', { aim: ogre });
+  check("Gray Ogre and op2's Hill Giant destroyed", ogre.zone === 'graveyard' && hg.zone === 'graveyard', [ogre.zone, hg.zone, H.log(/Magmarch|copy|Murder|destroy/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op2 has no nonland permanent: no copy; Murder at my own Hill Giant: no trigger", () => {
+  const H = mk({ me: ['Exterminator Magmarch', 'Murder x2', 'Hill Giant x20'], op: ['Gray Ogre', 'Hill Giant x20'], op2: ['Forest', 'Hill Giant x20'] }, { ai: true, cards });
+  H.put('me:Exterminator Magmarch'); const ogre = H.put('op:Gray Ogre'); H.put('op2:Forest');
+  H.cast('me:Murder', { aim: ogre });
+  check('Gray Ogre destroyed, no copy', ogre.zone === 'graveyard' && H.log(/copy Murder/).length === 0, [ogre.zone, H.log(/Magmarch|copy/, 6)]);
+  const mine = H.put('me:Hill Giant'), hg2 = H.put('op2:Hill Giant');
+  H.cast('me:Murder', { aim: mine });
+  check("my Hill Giant destroyed; op2's Hill Giant untouched (no trigger)", mine.zone === 'graveyard' && hg2.zone === 'battlefield' && H.log(/copy Murder/).length === 0, [mine.zone, hg2.zone, H.log(/Magmarch|copy/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
