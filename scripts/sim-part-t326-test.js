@@ -24562,5 +24562,28 @@ console.log("Ravenloft Adventurer: an opponent's dying creature is exiled with a
     check('no gaps', [a, b, c].every(x => x.H.skips().length === 0), [a.H.skips(), b.H.skips(), c.H.skips()]);
   });
 }
+// (Oscorp Industries: a bare "Mayhem" on a land (702.191a: "You may play this card from your graveyard if you discarded it this turn"):
+// read/keyword.js mayhem land; Game#mayhemLandOk / #gyLands; "When this land enters from a graveyard, you lose 2 life.")
+console.log('Oscorp Industries: mayhem on a land: played from the graveyard the turn it was discarded');
+row('discarded in main 1: the AI plays it from the graveyard; it enters tapped; its trigger: I lose 2', () => {
+  const H = mk({ me: ['Oscorp Industries'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const os = H.put('me:Oscorp Industries', 'hand'); H.settle();
+  let offered;
+  H.turn('me', { main1: () => { g.discard(os); offered = g.gyLands().includes(os); H.sim.makePilot({ interaction: 'fire' }).mainPhase(g); } });
+  check('offered after the discard', offered === true, offered);
+  check('played from the graveyard, tapped', os.zone === 'battlefield' && os.tapped && H.log(/play Oscorp Industries from graveyard/).length === 1, [os.zone, os.tapped, H.log(/Oscorp/, 4)]);
+  check('lost 2 life', g.you.life === 38, g.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('put into the graveyard without a discard: not offered; discarded on an earlier turn: not offered now', () => {
+  const H = mk({ me: ['Oscorp Industries', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const os = H.put('me:Oscorp Industries', 'graveyard'); const mt = H.put('me:Mountain', 'hand'); H.settle();
+  check('milled-style: not offered', !g.gyLands().includes(os), g.gyLands().map(o => o.def.name));
+  g.discard(mt);
+  H.turn('op', {}); H.turn('op2', {});
+  let later; H.turn('me', { main1: () => { later = g.gyLands().length; } });
+  check('no graveyard land offered on a later turn', later === 0, later);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

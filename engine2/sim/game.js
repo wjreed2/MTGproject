@@ -8947,6 +8947,7 @@ class Game {
       for (const o of this.you.graveyard) if (o.def.isLand && (!k.objTest || k.objTest(o, this))) out.add(o);
     }
     if (this.gyAllTurn != null && this.gyAllTurn === (this.table ? this.table.turnId() : this.turnKey)) for (const o of this.you.graveyard) if (o.def.isLand) out.add(o);   // P15e: Yawgmoth's Will
+    for (const o of this.you.graveyard) if (this.mayhemLandOk(o)) out.add(o);   // T326 (Oscorp Industries): mayhem on a land
     // P15b: "You may play that card this turn" on a land put into the graveyard (Tablet of Discovery)
     for (const o of this.you.graveyard) if (o.gyPlayLand && o.gyCastUntil >= this.turnSeq && (!o.gyCastTurn || !this.table || o.gyCastTurn === this.table.turnId())) out.add(o);
     return [...out];
@@ -8970,6 +8971,7 @@ class Game {
       const r = this.rules();
       if (!(r.landsFromTop || (r.topLandTests || []).some(f => f(obj.def)))) { const k = (r.topLandOnce || []).find(x => (x.src.used || {})['cf' + x.id] !== this.turnKey && (!x.landTest || x.landTest(obj.def))); if (k) { k.src.used = k.src.used || {}; k.src.used['cf' + k.id] = this.turnKey; if (k.whenToken) this.castFromToken(k); } }
     }
+    else if (obj.zone === 'graveyard' && this.mayhemLandOk(obj)) { /* its own mayhem: no standing permission used */ }
     else if (obj.zone === 'graveyard') {
       const r = this.rules();
       if (r.landsFromGraveyard && (r.gyLandFree || this.gyLandKey !== this.turnKey)) this.gyLandKey = this.turnKey;
@@ -10907,6 +10909,12 @@ class Game {
 
   // ── ninjutsu, crew, transform ─────────────────────────────────────────────
   /** Ninjas that could swap in for an unblocked attacker right now. */
+  /** T326 (Oscorp Industries): a land with a bare mayhem (read/keyword.js land), in our graveyard, discarded this turn: playable (702.191a). */
+  mayhemLandOk(obj) {
+    if (!obj || obj.zone !== 'graveyard' || !obj.def.isLand || !this.you.graveyard.includes(obj)) return false;
+    const r = RKW.kw(obj.def, 'mayhem');
+    return !!(r && r.land) && obj.discardKey === (this.table ? this.table.turnId() : this.turnKey);
+  }
   /** K6b: may `obj` be cast with mayhem now (702.191a): a card in our graveyard, with a read mayhem cost, discarded this turn. */
   mayhemOk(obj) {
     if (!obj || obj.zone !== 'graveyard' || !this.you.graveyard.includes(obj) || obj.def.isLand) return false;

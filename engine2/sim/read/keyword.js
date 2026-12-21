@@ -2988,7 +2988,9 @@ module.exports.maxSpeedOff = (g, def, rec) => {
 // other words, a bare "Mayhem" (Oscorp Industries: a land played from the graveyard) is unread. Game#ninjutsuOptions casts a
 // sneak card from rdKw; Game#castable mode 'mayhem' casts from the graveyard a card discarded this turn (obj.discardKey).
 SPECIAL.sneak = (def, lines) => kwCost(def, lines, 'sneak');
-SPECIAL.mayhem = (def, lines) => kwCost(def, lines, 'mayhem');
+// T326 (Oscorp Industries): a bare "Mayhem" on a land (702.191a: "You may play this card from your graveyard if you discarded it
+// this turn"): no cost; Game#gyLands offers it as the land drop (Game#mayhemLandOk)
+SPECIAL.mayhem = (def, lines) => { if (def && def.isLand) { const ls = kwItems(lines).filter(l => /^mayhem\b/i.test(l)); if (ls.length === 1 && /^mayhem\.?$/i.test(ls[0].replace(/\s*\([^)]*\)\s*$/, '').trim())) return { param: null, restriction: null, cost: null, parts: [], n: 1, land: true, line: ls[0] }; } return kwCost(def, lines, 'mayhem'); };
 for (const k of ['sneak', 'mayhem']) if (!DONE.includes(k)) DONE.push(k);
 { const k6a = module.exports.k6AltKeyword;
   /** K6b: the data's "Sneak {…}" / "Mayhem {…}" alternative-cost record of a card whose keyword is read is the keyword's line. */
