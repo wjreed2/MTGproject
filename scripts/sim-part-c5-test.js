@@ -2497,5 +2497,17 @@ row("The Myriad Pools: cast Serra Angel using its {U}: Ornithopter becomes a cop
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Parallel Thoughts: enters, search seven cards into a face-down exiled pile; draws may instead take the pile's top card");
+row('Parallel Thoughts enters: seven cards exiled face down as its pile; my next draw takes the top card of the pile instead', () => {
+  const H = mk({ me: ['Parallel Thoughts', 'Serra Angel', 'Lightning Bolt', 'Hill Giant x10', 'Island x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const pt = H.put('me:Parallel Thoughts'); H.settle();
+  const pile = pt.pile || [];
+  check('a pile of seven, exiled face down, linked to it', pile.length === 7 && pile.every(c => c.zone === 'exile' && c.faceDown && c.exiledWith === pt), [pile.length, pile.map(c => c.zone + (c.faceDown ? ':fd' : '')), H.log(/Parallel|pile|search/, 4)]);
+  const top = pile[0], lib0 = g.you.library.length;
+  g.draw(1); H.settle();
+  check('the draw took the top card of the pile (library untouched); six left', top && top.zone === 'hand' && g.you.library.length === lib0 && pt.pile.length === 6, [top && top.zone, g.you.library.length - lib0, pt.pile.length, H.log(/Parallel|pile|draw/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

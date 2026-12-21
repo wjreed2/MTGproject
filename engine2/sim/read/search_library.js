@@ -484,6 +484,10 @@ function read(e, a, def, done) {
   const unbr = t => (t == null ? t : String(t).replace(/[[\]]/g, ''));
   let own = strip(clean(unbr(e.text), def));
   let at = clean(unbr(a && a.text), def);
+  // c5c34c (Parallel Thoughts): "search your library for seven cards, exile them in a face-down pile, and shuffle that pile. Then shuffle
+  // your library.": seven cards of the searcher's choice, exiled face down as this permanent's pile (src.pile, in a random order;
+  // effects.js search 'pile'), read by its draw replacement (Game#drawReplaced 'pile_top')
+  if (/^search your library for seven cards, exile them in a face-down pile, and shuffle that pile\. then shuffle your library\.?$/.test(String(own || at || '').trim())) return { key: 'pile7', form: 'pile', n: 7, may: false, to: 'exile' };
   // A keyword that is a search (702.29 typecycling, 702.53 transmute): its reminder text is the search.
   { const kc = /^(basic land|[a-z]+)cycling\b/.exec(at), tm = /^transmute\b/.test(at);
     if (kc && !/\bsearch\b/.test(at)) at = 'search your library for a' + (/^[aeiou]/.test(kc[1]) ? 'n ' : ' ') + kc[1] + ' card, reveal it, put it into your hand, then shuffle.';

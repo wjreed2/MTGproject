@@ -2430,6 +2430,16 @@ class Game {
         if (d.selfCtr && ((o.counters || {})[d.selfCtr.kind] || 0) < d.selfCtr.min) continue;   // T283: "as long as ~ has N or more <kind> counters on it"
         // T283: "you may instead search your library for a card, put that card into your hand, then shuffle" (Archmage Ascension; 614.6:
         // not a draw). The AI always takes it (a chosen card for a random one, and no loss from an empty library); the person is asked.
+        // c5c34c (Parallel Thoughts): the top card of the pile its enters search exiled face down (o.pile), into the hand (614.6: not a
+        // draw). The AI always takes it while there is one (the seven were chosen); the person is asked.
+        if (d.effect === 'pile_top') {
+          const pile = (o.pile || []).filter(c => c.zone === 'exile'); o.pile = pile;
+          if (!pile.length) continue;
+          if (d.may && this.isHuman && this.pilot.chooseReplacement && this.pilot.chooseReplacement(this, { what: 'draw', src: o, text: `${o.def.name}: you would draw a card` }, ['Draw the card', 'Put the top card of the pile into your hand instead']) !== 1) continue;
+          const top = pile.shift(); top.faceDown = false; this.move(top, 'hand');
+          this.note(`    ${o.def.name}: ${this.name} puts the top card of the pile into their hand instead of drawing (${pile.length} left)`);
+          return 'skip';
+        }
         if (d.effect === 'tutor') {
           if (d.may && this.isHuman && this.pilot.chooseReplacement && this.pilot.chooseReplacement(this, { what: 'draw', src: o, text: `${o.def.name}: you would draw a card` }, ['Draw the card', 'Search your library for a card instead']) !== 1) continue;
           const lib = this.you.library.slice();

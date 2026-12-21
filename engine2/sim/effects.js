@@ -7206,6 +7206,18 @@ const OPS = {
     const rd = e.rd || RSL.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'search: ' + rd.unread);
     if (rd.form === 'part') return !ctx.announcing && !!ctx.searchDid;
+    if (rd.form === 'pile') {   // c5c34c (Parallel Thoughts, read/search_library.js): seven cards, exiled face down as the source's pile, shuffled; then the library
+      if (ctx.announcing) return false;
+      const lib = g.you.library.slice(), n = Math.min(rd.n || 7, lib.length);
+      const pk = [...new Set(n ? (g.pilot.chooseSearch(g, lib, n, { to: 'hand', must: n, src: ctx.src }) || []) : [])].filter(o => lib.includes(o)).slice(0, n);
+      for (const o of lib) if (pk.length < n && !pk.includes(o)) pk.push(o);
+      const ex = [];
+      for (const o of pk) { g.move(o, 'exile'); if (o.zone === 'exile') { o.faceDown = true; if (ctx.src) o.exiledWith = ctx.src; ex.push(o); } }
+      if (ctx.src) ctx.src.pile = g.shuffle(ex.slice());
+      g.shuffle(g.you.library); ctx.searchDid = ex.length > 0;
+      g.note(`    searches for ${ex.length} card${ex.length === 1 ? '' : 's'}, exiles them face down in a pile, shuffles it; shuffles the library`);
+      return ex.length > 0;
+    }
     // trip3 (Arachnus Spinner): "… put it onto the battlefield attached to target creature": the creature is chosen as the ability
     // goes on the stack (601.2c); the Aura enters on it below (auraOn 'target')
     // (the AI as for the Aura itself: Pilot#chooseAuraHost, among the creatures it could enchant: an Aura that hurts goes on an opponent's)

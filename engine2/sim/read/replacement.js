@@ -256,6 +256,9 @@ const DRAW = [
   [/^if you would draw a card while your library has no cards in it, instead return a creature card from your graveyard to the battlefield\. if you can'?t, you lose the game$/, () => ({ who: 'you', cond: 'no_library', may: false, effect: 'reanimate_or_lose' })],
   // T283: "[As long as ~ has N or more <kind> counters on it, ]if you would draw a card, you may instead search your library for a card,
   // put that card into your hand, then shuffle" (Archmage Ascension): Game#drawReplaced 'tutor' (selfCtr: checked at each draw)
+  // c5c34c (Parallel Thoughts): "If you would draw a card, you may instead put the top card of the pile you exiled into your hand" (the pile:
+  // its enters search, read/search_library.js 'pile', o.pile; Game#drawReplaced 'pile_top')
+  [/^if you would draw a card, you may instead put the top card of the pile you exiled into your hand$/, () => ({ who: 'you', cond: null, may: true, effect: 'pile_top' })],
   [/^(?:as long as ~ has (\w+) or more ([a-z]+) counters on it, )?if you would draw a card, you may instead search your library for a card, put that card into your hand, then shuffle$/, m => (m[1] && !num(m[1]) ? null : Object.assign({ who: 'you', cond: null, may: true, effect: 'tutor' }, m[1] ? { selfCtr: { kind: m[2], min: num(m[1]) } } : {}))],
   // e2 (Uba Mask): "If a player would draw a card, that player exiles that card face up instead." (the top card, exiled with it);
   // its static "Each player may play lands and cast spells from among cards they exiled with this artifact this turn" is the
