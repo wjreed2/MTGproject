@@ -128,6 +128,9 @@ class LiveTable extends Table {
  *   onTable     optional (table, driver) => void, called once the table exists (tests)
  * @param {object} port  blocking: emit(op), ask(prompt) → answer, next(ctx) → event, poll() → event[], lookup(name) → entry|null
  */
+// AI seats at the live table now and then leave mana up with nothing behind it (pilot.js P.bluff): a person reads open mana,
+// the AI seats of a simulation only with P.wary, so only here.
+const LIVE_BLUFF = 0.1;
 function playLive(config, port) {
   const c = Object.assign({ humanSeat: 0, seed: 1, maxTurns: 40, respond: 'able', stops: null, ownStack: true, autoPass: true, playOn: true }, config);
   if (!c.human || !c.opponents || c.opponents.length < 1) throw new Error('playLive: need a human deck and at least one opponent');
@@ -140,7 +143,7 @@ function playLive(config, port) {
   for (let i = 0; i < n; i++) {
     if (i === hs) { seats.push({ deck: humanDeck, name: c.human.commander || c.human.name || 'You', pilot: D.pilot }); continue; }
     const fx = c.opponents[oi], plan = planLinks(fx);
-    seats.push({ deck: loadDeck(fx), name: fx.commander || fx.name, pilot: makePilot({ interaction: 'fire', planLinks: plan.links, combos: plan.combos, skill: c.skill, params: (c.params && c.params[oi]) || null }) });
+    seats.push({ deck: loadDeck(fx), name: fx.commander || fx.name, pilot: makePilot({ interaction: 'fire', planLinks: plan.links, combos: plan.combos, skill: c.skill, params: Object.assign({ bluff: LIVE_BLUFF }, (c.params && c.params[oi]) || {}) }) });
     oi++;
   }
   const T = new LiveTable(seats, { rng: mulberry32(c.seed), maxTurns: c.maxTurns, trace: true }, D);
