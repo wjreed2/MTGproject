@@ -2176,5 +2176,25 @@ row("Curse of Inertia on op; op2 attacks me (not op): no trigger", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Arachnus Spinner: tap an untapped Spider you control: search your graveyard and/or library for Arachnus Web, onto the battlefield attached to target creature; shuffle if the library was searched');
+row("Arachnus Spinner, Arachnus Web in my library; op has Gray Ogre: the Web enters attached to the Ogre", () => {
+  const H = mk({ me: ['Arachnus Spinner', 'Arachnus Web', 'Hill Giant x20'], op: ['Gray Ogre', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sp = H.put('me:Arachnus Spinner'); const og = H.put('op:Gray Ogre');
+  myTurn(H);
+  const web = H.find('me:Arachnus Web', ['library', 'hand']); if (web.zone === 'hand') g.move(web, 'library');
+  const r = H.activate('me:Arachnus Spinner', 0); H.settle();
+  check('the Web is on the battlefield attached to the Ogre; the Spinner tapped', !!r && web.zone === 'battlefield' && web.attachedTo === og && sp.tapped, [!!r, web.zone, web.attachedTo && web.attachedTo.def.name, sp.tapped, H.log(/Arachnus|Ogre/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Arachnus Spinner, Arachnus Web in my graveyard: found there, attached to op's Gray Ogre", () => {
+  const H = mk({ me: ['Arachnus Spinner', 'Arachnus Web', 'Hill Giant x20'], op: ['Gray Ogre', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sp = H.put('me:Arachnus Spinner'); const og = H.put('op:Gray Ogre');
+  myTurn(H);
+  const web = H.find('me:Arachnus Web', ['library', 'hand']); g.move(web, 'graveyard');
+  const r = H.activate('me:Arachnus Spinner', 0); H.settle();
+  check('the Web came from the graveyard onto the Ogre', !!r && web.zone === 'battlefield' && web.attachedTo === og, [!!r, web.zone, web.attachedTo && web.attachedTo.def.name, H.log(/Arachnus|Ogre/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
