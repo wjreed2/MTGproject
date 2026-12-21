@@ -1136,6 +1136,12 @@ function read(e, a, def, where) {
       return rd; } }
   // T326 (Wonder Man, Hollywood Hero): "Each power-up ability of permanents you control can be activated an additional time.": how
   // often a power-up ability may be activated (read/activated.js powerUpMore, Game#activatable), no ability granted
+  // trip3 (Wicker Picker): "Creature spells you cast have sticker kicker {1}. (You may pay an additional {1} as you cast a creature
+  // spell. If you do, you get {TK}, then you may put a sticker on it.)": an optional additional cost those spells have (Game#stickerKickSpec,
+  // Game#castable); paid, its controller gets a ticket counter; no sticker sheet in these games, so no sticker is put
+  { const m = /^(creature|artifact|enchantment|instant|sorcery)? ?spells you cast have sticker kicker ((?:\{[0-9wubrgc]\})+)\.?(?:\s*\(.*)?$/i.exec(String(a.text || '').trim());
+    if (m && (!a.kind || a.kind === 'static') && /^sticker kicker /i.test(String(e.text || '').trim())) { const rd = { key, standing: false, st: null, form: 'sticker_kicker', cost: m[2].toUpperCase(), spell: { type: m[1] ? m[1].toLowerCase() : null, non: null, from: null }, unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
+  if (a.kind === 'static' && require('./change_type').EQUIP_MV.test(String(a.text || '').toLowerCase().trim())) { for (const x of [].concat(e.sub || [])) if (x && typeof x === 'object') Object.defineProperty(x, 'rdBy', { value: 'change_type', enumerable: false, configurable: true, writable: true }); const rd = { key, standing: false, st: null, form: 'by', by: 'change_type', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }   // trip3 (Bludgeon Brawl: layers.js equipMv)
   if (/^each power-up ability of permanents you control can be activated an additional time\.?$/i.test(String(e.text || a.text || '').trim())) { const rd = { key, standing: false, st: null, form: 'by', by: 'activated', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // T326 (Tyvar the Bellicose): 'Each creature you control has "Whenever a mana ability of this creature resolves, put a number of +1/+1
   // counters on it equal to the amount of mana this creature produced. This ability triggers only once each turn."': Game#manaTapped

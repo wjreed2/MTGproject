@@ -1099,6 +1099,9 @@ function read(e, a, def, where) {
   if (!rd.form && /^if you cast a spell this way, that [a-z]+ enters(?: the battlefield)? tapped\.?$/.test(lc(at).trim()) && def && (def.abilities || []).some(x => x && x.kind !== 'replacement' && (x.effects || []).some(y => y && y.op === 'play_from_zone' && ((y.rd && y.rd.st) || ((require('./play_from_zone').read(y, x, def) || {}).st) || {}).entersTapped))) { rd.form = 'by'; rd.by = 'play_from_zone'; }
   // T326 (Mairsil, the Pretender): "You may activate each of those abilities only once each turn." after "… has all activated abilities
   // of all cards you own in exile with … counters on them": the inherit's own limit (read/grant_ability.js inheritOf once)
+  // trip3 (Capricopian): "Only the player this creature is attacking may activate this ability and only during the declare attackers
+  // step.": who may activate it and when (read/any_activate.js attacked, Game#activatable), nothing the ability does
+  if (!rd.form && /^only the player this creature is attacking may activate this ability and only during the declare attackers step\.?$/.test(lc(e.text || '').trim()) && (require('./any_activate').ofDef(def) || {}).attacked) { rd.form = 'by'; rd.by = 'any_activate'; rd.kws = null; rd.st = null; delete rd.unread; }
   if (!rd.form && where === 'static' && /^you may activate each of those abilities only once each turn\.?$/.test(lc(e.text || '').trim()) && def && (require('./grant_ability').inheritOf(at, def) || {}).once) { rd.form = 'by'; rd.by = 'grant_ability'; delete rd.unread; }
   // T326 (Scheming Fence): "Activated abilities of the chosen permanent can't be activated." the permanent chosen as it entered
   // (read/choose.js nonland_perm, obj.chosenPerm): Table#actBanWhy, mana abilities too (605.1a)
@@ -1290,6 +1293,7 @@ function readByPrinted(e, a, def) {
     if (r.selfInstantLoyalty && /loyalty abilities may be activated on any player'?s turn at instant speed|activate loyalty abilities of .* on any player'?s turn/.test(t)) return true;
     if (r.selfInstantLoyalty === 'entered' && /^you may activate (?:her|his|its|their) loyalty abilities any time you could cast an instant\.?$/.test(lc(e.text).trim())) return true;   // T201
     if (r.pwTwice && /loyalty abilities of planeswalkers you control twice each turn/.test(t)) return true;
+    if (r.pwTwiceSelf && /^you may activate the loyalty abilities of .+ twice each turn rather than only once\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;   // trip3
     if (r.equipFlash && /activate equip abilities any time you could cast an instant/.test(t)) return true;
     if (r.landsUntapped && /enter untapped/.test(t)) return true;
     if ((r.noCountersSelf || r.noCountersEnchanted) && /can'?t have counters put on/.test(t)) return true;
@@ -1518,6 +1522,9 @@ function printed(def) {
       if (/(?:^|\n|\. )as long as (?:~|this planeswalker) entered this turn, you may activate (?:her|his|its|their) loyalty abilities any time you could cast an instant\./.test(t)) return 'entered';
       return /(?:^|\n|\. )you may activate loyalty abilities of (?:~|this planeswalker) on any player'?s turn any time you could cast an instant\./.test(t) || undefined; })(),
     pwTwice: /(?:^|\n|\. )you may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once\./i.test(text),
+    // trip3 (Urza, Planeswalker): "You may activate the loyalty abilities of ~ twice each turn rather than only once." its own (Game#loyaltyOptions)
+    pwTwiceSelf: (() => { const short = String(def.name || '').split(/,| \/\/ /)[0].trim().toLowerCase(); if (!short) return undefined;
+      return /(?:^|\n|\. )you may activate the loyalty abilities of ~ twice each turn rather than only once\./.test(lc(def.text).split(short).join('~')) || undefined; })(),
     // Flickering Ward: "This effect doesn't remove this Aura" (table.js protTexts, 704.5m).
     keepsAura: /this effect doesn'?t remove/i.test(text),
     // T326 Skullbriar: "Counters remain on ~ as it moves to any zone other than a player's hand or library." (Game#move)
@@ -2156,6 +2163,7 @@ function otherCard(r, def) {
   if (/^you can'?t activate this ability during combat$/.test(t.replace(/\.$/, ''))) { const RA = require('./activated'), w = t.replace(/\.$/, '');
     const abil = [].concat(def && def.abilities || []).map(a => a && (a.a || a)).filter(a => a && (a.kind === 'activated' || a.cost));
     return abil.some(a => lc(a.text).includes(w) && !(RA.read(a, def) || {}).unread && ((RA.read(a, def) || {}).t || {}).notCombat) ? { form: 'by', by: 'activated' } : { unread: text }; }
+  if (/^only the player this creature is attacking may activate this ability and only during the declare attackers step$/.test(t.replace(/\.$/, ''))) { const x = require('./any_activate').ofDef(def); return x && x.attacked ? { form: 'by', by: 'any_activate' } : { unread: text }; }   // trip3 (Capricopian)
   if (/^only your opponents may activate this ability(?: and only as a sorcery)?$/.test(t)) { const x = require('./any_activate').ofDef(def); return x && x.oppsOnly ? { form: 'by', by: 'any_activate' } : { unread: text }; }   // T162 (Soul Ransom)
   if (ACT_TIMING.test(t) || /^(?:activate (?:no more than|this ability only)|any player may activate)\b/.test(t)) {
     const RA = require('./activated');

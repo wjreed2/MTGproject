@@ -10,8 +10,15 @@ const SENT = /\bany player may activate this ability( but only during their draw
 const OPPS = /\bonly your opponents may activate this ability\b/i;
 const lc = s => String(s || '').toLowerCase();
 const acts = def => [].concat(def && def.abilities || []).map(a => a && (a.a || a)).filter(a => a && a.kind === 'activated');
+// trip3 (Capricopian): "Only the player this creature is attacking may activate this ability and only during the declare attackers
+// step.": { attacked } (Game#activatable: the player it attacks, not a planeswalker's or battle's, in the declare attackers step)
+const ATT = /\bonly the player this creature is attacking may activate this ability and only during the declare attackers step\b/i;
 function readDef(def) {
   if (!def) return null;
+  if (ATT.test(String(def.text || '')) && !SENT.test(String(def.text || '')) && !OPPS.test(String(def.text || ''))) {
+    const xs = acts(def), own = xs.filter(a => ATT.test(a.text || '')); const a = own.length === 1 ? own[0] : !own.length && xs.length === 1 ? xs[0] : null;
+    return a ? { a, attacked: true } : null;
+  }
   if (OPPS.test(String(def.text || '')) && !SENT.test(String(def.text || '')) && (String(def.text || '').match(new RegExp(OPPS.source, 'gi')) || []).length === 1) {
     const xs = acts(def); return xs.length === 1 ? { a: xs[0], drawStep: false, oppsOnly: true } : null;
   }

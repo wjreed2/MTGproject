@@ -221,6 +221,9 @@ function costPart(p, selfName) {
   // c5c34c (Baron Helmut Zemo): "Exile any number of black cards from your graveyard with fifteen or more black mana symbols among
   // their mana costs" (Game#activatable exileGyPips: cards of that colour whose cost symbols of it add up to N or more)
   if ((m = /^exile any number of (white|blue|black|red|green) cards from your graveyard with ([a-z]+|\d+) or more \1 mana symbols among their mana costs$/.exec(s)) && num(m[2]) > 0) return { k: 'exile_gy_pips', color: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]], min: num(m[2]) };
+  // trip3 (The Book of Vile Darkness): "Exile ~ and artifacts you control named A and B": this permanent and one artifact you control of
+  // each name (Game#activatable exileNamed; the exiled cards are ctx.exiledWay)
+  if ((m = /^exile (.+?) and artifacts you control named (.+?) and (.+)$/.exec(s)) && (m[1] === '~' || m[1] === 'this artifact' || m[1] === 'this permanent' || (selfName && m[1] === String(selfName).toLowerCase()))) return { k: 'exile_named', names: [m[2], m[3]] };
   // trip3 (The Capitoline Triad): "Exile any number of historic cards from your graveyard with total mana value 30 or greater": cards of
   // the graveyard whose mana values add up to at least N (Game#activatable exileGyMv; the AI exiles the fewest, highest first)
   if ((m = /^exile any number of (historic|artifact|creature|legendary) cards from your graveyard with total mana value (\d+) or greater$/.exec(s))) return { k: 'exile_gy_mv', what: m[1], n: +m[2] };

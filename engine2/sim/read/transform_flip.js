@@ -98,6 +98,14 @@ function branchCond(a, e) { let hit = null; const walk = es => { for (const x of
 function readOne(e, a, def) {
   const t = (a.text || '').length;
   const own = norm(e.text || '', def), whole = lc(a.text || '');
+  // trip3 (meld, 701.42): "[then] meld them into <name>." after "exile them", with "you both own and control" in the ability: the pair is
+  // exiled and melded into one permanent (effects.js transform_flip 'meld', Game#meld); the exile before it is this one's (claimed)
+  { const mm = /^(?:then )?meld them into (.+?)\.?$/i.exec(String(e.text || '').trim());
+    const pm = mm && /\ban? (creature|artifact|land) named (.+?)(?:, (?:exile them|you may pay)\b| are attacking\b)/i.exec(String(a.text || ''));
+    if (mm && pm && /\byou both own and control\b/.test(whole)) {
+      walk(a.effects, x => { if (x !== e && x.op === 'exile' && (/^(?:exile them)?$/i.test(String(x.text || '').trim()) || /^if you both own and control\b/i.test(String(x.text || '').trim()))) Object.defineProperty(x, 'rdBy', { value: 'transform_flip', enumerable: false, configurable: true, writable: true }); });
+      return { form: 'meld', into: mm[1].trim(), kind: pm[1].toLowerCase(), partner: pm[2].trim(), attacking: /\bare attacking\b/.test(whole), tappedAttacking: /\bit enters tapped and attacking\b/.test(whole), _t: t };
+    } }
   if (/^this (?:case|~) becomes solved$/.test(own) && def && (def.subtypes || []).includes('Case')) return { form: 'solve', _t: t };   // e2 (the Cases: cards.js's solve record, 719.3b)
   for (const [re, by] of BY) if (re.test(own) || (!own && re.test(whole))) return { form: 'by', by, _t: t };
   // trip3 (Radiant Grace): "When enchanted creature dies, return this card to the battlefield transformed under your control attached to

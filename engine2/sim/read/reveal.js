@@ -139,6 +139,14 @@ function read(e, a, def, cl) {
       if (nx && nx.op === 'branch' && /^put one pile into your hand and the other into your graveyard\.?$/i.test(String((nx.condition && nx.condition.text) || '').trim())) {
         try { Object.defineProperty(nx, 'rdBy', { value: 'look_at', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }
         rd.form = 'piles_down'; rd.who = 'chosen_opp'; rd.n = ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 })[pm[1]] || +pm[1]; return rd; } } }
+  // trip3 (The Celestial Toymaker): "look at the top three cards of your library. Exile any number of them in a face-down pile and the rest
+  // in a face-up pile. Defending player chooses one of those piles. Put that pile into your hand.": the piles exiled, the defending player
+  // picks the pile for your hand (effects.js downPiles 'def_picks'); the exile and the choice after it are its words (claimed)
+  { const tm = e.op === 'look_at' && /^look at the top (one|two|three|four|five|\d+) cards? of your library$/.exec(words);
+    if (tm && /\blook at the top \w+ cards? of your library\. exile any number of them in a face-down pile and the rest in a face-up pile\. defending player chooses one of those piles\. put that pile into your hand\.?$/.test(lc(a && a.text))) {
+      const effs = (a && a.effects) || [], i = effs.indexOf(e), rest = effs.slice(i + 1);
+      if (rest.length && rest.every(x => x && (x.op === 'exile' || x.op === 'reveal'))) { for (const x of rest) claim(x);
+        rd.form = 'piles_down'; rd.who = 'def_picks'; rd.n = ({ one: 1, two: 2, three: 3, four: 4, five: 5 })[tm[1]] || +tm[1]; return rd; } } }
   // T326 (Riddles in the Dark): "Look at the top four cards of your library and separate them into a face-down pile and a face-up
   // pile. An opponent chooses one of the piles. Put that pile into your hand and the other into your graveyard.": you separate them,
   // an opponent you choose picks the pile for your hand not seeing the face-down one's cards (effects.js downPiles 'opp_picks'); the

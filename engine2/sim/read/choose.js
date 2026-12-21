@@ -292,6 +292,8 @@ function readWords(w, e, a, def) {
   // T326 (The Brothers' War II): "Choose two target players." the restriction after it chooses them (read/restriction.js attack_pair)
   if (/^choose two target players\.?$/.test(t) && a && Array.isArray(a.effects) && a.effects.some(x => x && x !== e && x.op === 'restriction' && (() => { const r = require('./restriction').of(x, a); return r && !r.unread && r.form === 'attack_pair'; })())) return { form: 'by', by: 'restriction' };
   if (/^target opponent$/.test(t) && a && Array.isArray(a.effects) && a.effects.some(x => x && x !== e && x.op === 'restriction' && (() => { const r = require('./restriction').of(x, a); return r && !r.unread && r.form === 'attack_at' && r.attackAt === 'tgt_opp'; })())) return { form: 'by', by: 'restriction' };
+  // trip3 (Capricopian): "then you may reselect which player this creature is attacking": the source itself, players only (506.4)
+  if (/^(?:then )?you may reselect which player this creature is attacking$/.test(t)) return { form: 'reattack', who: 'self', playersOnly: true };
   // T315: "you may reselect which player or permanent <an attacking creature> is attacking" (Portal Mage, Misleading Signpost,
   // Tuvok, Windshaper Planetar; 506.4, the attack is not declared again): who 'target' (n targets, upTo) or 'each' attacking creature
   if ((m = /^(?:choose (up to )?(one|two|three) target attacking creatures?\. for each of them, |(for each attacking creature, ))?you may reselect which player or permanent (target attacking creature|that creature) is attacking$/.exec(t))) {

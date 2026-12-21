@@ -23,7 +23,7 @@
 {"card":"Infesting Radroach","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Infesting Radroach:mill:read"}}]},
 {"card":"Sand Scout","variation":"'one or more ... cards are put into your graveyard from anywhere', once each turn: read (T14; played in who-t14.json)","steps":[{"expect":{"read":"trig:Sand Scout:mill:read"}}]},
 {"card":"Gaea's Blessing","variation":"'when this card is put into your graveyard from your library', heard from the graveyard (T229; played in sim-part-t229-test.js)","steps":[{"expect":{"read":"trig:Gaea's Blessing:mill:read"}}]},
-{"card":"Titania, Voice of Gaea","variation":"its mill-event head is not read: words:trigger:mill (a tail)","steps":[{"expect":{"read":"trig:Titania, Voice of Gaea:mill:unread"}}]},
+{"card":"Titania, Voice of Gaea","variation":"its mill-event head is read: one or more land cards from anywhere, once a batch (trip3; scripts/sim-part-trip3-test.js plays it)","steps":[{"expect":{"read":"trig:Titania, Voice of Gaea:mill:read"}}]},
 {"card":"Undead Alchemist","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Undead Alchemist:mill:read"}}]},
 {"card":"Polluted Cistern // Dim Oubliette","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Polluted Cistern // Dim Oubliette:mill:read"}}]},
 {"card":"Grolnok, the Omnivore","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Grolnok, the Omnivore:mill:read"}}]},
