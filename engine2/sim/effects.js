@@ -15994,6 +15994,7 @@ function castFreeNow(g, cands, max, opts) {
     const info = g.castable(c, 'free');
     if (!info) continue;
     if (opts && opts.exileAfter) info.exileAfter = true;
+    if (opts && opts.keepXw && c.exiledWith) c.keepXw = c.exiledWith;   // c5c34c: back in exile after, still exiled with it (Game#resolve)
     c.castFree = true;
     g.cast(c, info); n++;
     if (opts && opts.totalMv != null) opts.mvSum = (opts.mvSum || 0) + (o.def.mv || 0);
@@ -16020,6 +16021,7 @@ function castPaidNow(g, o, rd, ctx) {
   const info = g.castable(o, 'hand');
   if (!info) { g.note(`    can't cast ${o.def.name} now`); return false; }
   if (rd.exileAfter || rd.copyAfter) info.exileAfter = true;
+  if (rd.copyAfter && o.exiledWith) o.keepXw = o.exiledWith;   // c5c34c (Wizard's Spellbook): the card stays exiled with its source
   g.cast(o, info);
   return true;
 }
@@ -16043,6 +16045,7 @@ function altPayCast(g, rd, o) {
   const n = o.def.mv || 0, pc = g.you.pcounters || {}, can = rd.altPay === 'mana' ? !!mplan : rd.altPay === 'life' ? g.you.life - n > 0 : rd.altPay === 'discard' ? g.you.hand.length > 1 || (g.you.hand.length > 0 && !g.you.hand.includes(o)) : (pc.energy || 0) >= n;
   if (!can || (g.pilot.mayCast ? !g.pilot.mayCast(g, o, rd.altPay) : g.pilot.priority(g, o) <= 0 || (rd.altPay === 'life' && g.you.life <= n + 8))) return false;
   const info = g.castable(o, 'free'); if (!info) return false;
+  if (rd.copyAfter) { info.exileAfter = true; if (o.exiledWith) o.keepXw = o.exiledWith; }   // c5c34c (Wizard's Spellbook: the copy is cast, the card stays in exile, still its)
   if (rd.altPay === 'mana') { g.pay(g.livePlan ? g.livePlan(mcost, mplan) : mplan); g.note(`    pays ${rd.altCost} rather than its mana cost`); }
   else if (rd.altPay === 'life') { g.note(`    pay ${n} life`); g.loseLife(n); }
   else if (rd.altPay === 'discard') { const d = (g.pilot.chooseDiscard(g, 1, o) || []).filter(x => g.you.hand.includes(x) && x !== o)[0] || g.you.hand.find(x => x !== o); g.note(`    discard ${d.def.name}`); g.discard(d); }   // P15d: Cruelclaw
@@ -16344,7 +16347,7 @@ function castNow(g, e, ctx, rd, ff) {
         const ps = cands.map(o => (o.home && o.home !== g ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);
         const tm = rd.totalMv ? mvCapOf({ mvCap: rd.totalMv }, ctx, g) : null;
         if (rd.totalMv && tm == null) return skip(g, ctx, 'cast from exile: X not known');
-        const k = castFreeNow(g, ps, rd.max || 1, tm != null ? { totalMv: tm } : undefined);
+        const k = castFreeNow(g, ps, rd.max || 1, Object.assign(tm != null ? { totalMv: tm } : {}, rd.copyAfter ? { exileAfter: true, copy: cardName(ctx), keepXw: true } : {}));   // (c5c34c Wizard's Spellbook: copies of every card exiled with it; the cards stay, still its)
         for (const p of ps) if (!cands.includes(p) && p.zone === 'exile' && g.you.exile.includes(p)) g.you.exile.splice(g.you.exile.indexOf(p), 1);
         return k > 0;
       }

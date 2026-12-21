@@ -885,6 +885,15 @@ function classify(e, rd, w, at, def, a) {
     // the card is cast and stays in exile afterwards (rd.copyAfter)
     if (/\bcast (?:the|that) cop(?:y|ies)\b|\bany number of the copies\b|\bcast the copies\b/.test(w)) {
       rd.form = 'cast_now'; rd.pool = 'last'; rd.copyAfter = true; rd.max = /\bany number of\b|\bthe copies\b/.test(w) ? Infinity : 1;
+      // c5c34c (Wizard's Spellbook): a die table's rows are each their own: only this row's words say whether the copy is free, paid
+      // another way ("by paying {1} rather than paying its mana cost": altPay), or cast from among every card exiled with it
+      if (/(?:^|\n|\. )\d+(?:[—–-]\d+)? \| /.test(at)) {
+        rd.free = FREE.test(w);
+        const mc = /^you may cast the copy by paying ((?:\{(?:\d+|[wubrgc])\})+) rather than paying its mana cost$/.exec(w);
+        if (mc) { rd.free = true; rd.altPay = 'mana'; rd.altCost = mc[1].toUpperCase(); }
+        if (/^you may cast any number of the copies without paying their mana costs$/.test(w) && /\b\d+ \| copy each card exiled with (?:this (?:artifact|permanent)|~)\. you may cast any number of the copies\b/.test(at)) rd.pool = 'exiled_with';
+        return;
+      }
       rd.free = FREE.test(w) || FREE.test(at); return;
     }
     if (rd.free && (from === 'exile' || from === 'library')) {

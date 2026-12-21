@@ -374,6 +374,8 @@ function classify(e, rd, w0, a, def) {
   // copies if able without paying their mana costs." (Spelltwine): every card this ability exiled (ctx.exiled), each copy cast,
   // not optional ("if able": must, 608.2g / 117.1)
   if (/^copy those cards\. cast the copies if able without paying their mana costs$/.test(w) && a && (a.effects || []).filter(x => x && x.op === 'exile' && x !== e && x.target && x.target.n_targets).length >= 2) return set('cast_copy', { of: 'exiled', all: true, free: true, must: true });
+  // c5c34c (Wizard's Spellbook): "20 | Copy each card exiled with this artifact.": a die row's own words, the cast after it (read/play_from_zone.js)
+  if (/^\d+(?:[—–-]\d+)? \| copy each card exiled with (?:this artifact|~)$/.test(w) && /\bmay cast any number of the copies\b/.test(at)) return set('by', { by: 'cast_copy' });
   // (e2: Panoptic Mirror: "you may copy a card exiled with this artifact", one of the cards it imprinted)
   if (/^copy (?:that|the exiled|those exiled|the) cards?\b|^copy each card exiled\b|^copy the card\b|^(?:you may )?copy a card exiled with this (?:artifact|permanent|creature|enchantment)$/.test(w)) return /\bcast the copy\b|\bmay cast (?:it|them|the copies)\b/.test(at) ? set('by', { by: 'cast_copy' }) : unread(w0);
   // a target

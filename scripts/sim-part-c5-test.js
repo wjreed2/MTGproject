@@ -1331,5 +1331,41 @@ row("Elbrus: Grizzly Bears (3/2 with it) hits op: Elbrus unattached and transfor
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+const SPELLBOOK = "Wizard's Spellbook";
+console.log("Wizard's Spellbook: {T}: exile target instant or sorcery card from a graveyard, roll a d20; 1-9 copy it, may cast the copy; 10-19 the same for {1}; 20 copy each card exiled with it, cast any number free");
+const wsRow = (label, rng, pool, fn) => row(label, () => {
+  const H = mk({ me: [SPELLBOOK, 'Lightning Bolt', 'Divination', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  const sb = H.put('me:' + SPELLBOOK) || g.bf.find(o => o.def.name === SPELLBOOK);
+  const bolt = H.put('me:Lightning Bolt', 'graveyard') || H.find('me:Lightning Bolt', ['graveyard']);
+  H.settle(); g.rng = () => rng;
+  const life0 = H.G('op').you.life + H.G('op2').you.life;
+  fn(H, g, sb, bolt, () => { const r = H.activate('me:' + SPELLBOOK, 0, { pool, keepPool: true }); g.you.pool.length = 0; return r; }, life0);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+wsRow("Spellbook, a 1: Lightning Bolt exiled, its copy cast paying {R} (3 damage); the card stays exiled with it", 0, ['R'], (H, g, sb, bolt, act, life0) => {
+  const r = act();
+  const dealt = life0 - H.G('op').you.life - H.G('op2').you.life;
+  check('Bolt cast for {R}: 3 damage to an opponent; Bolt in exile, still exiled with the Spellbook', r === true && dealt === 3 && bolt.zone === 'exile' && bolt.exiledWith === sb, [r, dealt, bolt.zone, bolt.exiledWith === sb, H.log(/Bolt|roll|copy/i, 8)]);
+});
+wsRow("Spellbook, a 1 with no mana: the copy is not cast free (it must be paid)", 0, [], (H, g, sb, bolt, act, life0) => {
+  act();
+  const dealt = life0 - H.G('op').you.life - H.G('op2').you.life;
+  check('no mana: no Bolt cast; Bolt exiled with the Spellbook', dealt === 0 && bolt.zone === 'exile' && bolt.exiledWith === sb, [dealt, bolt.zone, H.log(/Bolt|roll|copy|cast/i, 8)]);
+});
+wsRow("Spellbook, an 11: the copy cast by paying {1} rather than its mana cost", 0.5, ['C'], (H, g, sb, bolt, act, life0) => {
+  act();
+  const dealt = life0 - H.G('op').you.life - H.G('op2').you.life;
+  check('Bolt cast for {1}: 3 damage; still exiled with the Spellbook', dealt === 3 && bolt.zone === 'exile' && bolt.exiledWith === sb, [dealt, bolt.zone, H.log(/Bolt|roll|copy|pays/i, 8)]);
+});
+wsRow("Spellbook, a 20: copies of each card exiled with it (Divination from before, Bolt now) cast free; both stay its", 0.99, [], (H, g, sb, bolt, act, life0) => {
+  const dv = H.find('me:Divination', ['library']); g.move(dv, 'exile'); dv.exiledWith = sb;
+  const h0 = g.you.hand.length;
+  act();
+  const dealt = life0 - H.G('op').you.life - H.G('op2').you.life;
+  check('Divination drew two, Bolt dealt 3, no mana; both still exiled with the Spellbook', g.you.hand.length - h0 === 2 && dealt === 3 && dv.zone === 'exile' && dv.exiledWith === sb && bolt.zone === 'exile' && bolt.exiledWith === sb, [g.you.hand.length - h0, dealt, dv.zone, dv.exiledWith === sb, bolt.zone, bolt.exiledWith === sb, H.log(/Bolt|Divination|roll|copy/i, 8)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
