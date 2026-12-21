@@ -200,6 +200,9 @@ function read(e, a, def) {
   if (!text && f && /^the created tokens?$/i.test(norm(f.text))) rd.lastRef = true;
   // T260: "Create X tokens that are copies of … . They gain haste." (Rionya, Orthion): the tokens it made, not the source
   if (/^they gain\b/i.test(text.trim()) && /\bcreate\b[^.]*\btokens?\b[^.]*\.\s*they gain\b/i.test(at)) rd.lastRef = true;
+  // T326 (Hot Pursuit): "gain control of all … creatures until end of turn. Untap them. They gain haste until end of turn.": the creatures
+  // the control change took (ctx.last, carried by the untap between)
+  if ((/^they gain\b/i.test(text.trim()) || (!text.trim() && f && /^they$/i.test(norm(f.text)))) && /\bgain control of all [^.]+\. untap them\. they gain\b/i.test(at)) rd.lastRef = true;
   // T300 (Aven Mimeomancer): "… has flying for as long as it has a feather counter on it" (611.2b): the grant lasts while the
   // object has that counter (effects.js grant_keyword: the mod's while, Game#_refresh expires it); the data's condition is these words
   { const wc = /^for as long as (?:it|that creature) has an? ([a-z0-9+\/-]+) counter on it$/i.exec(String((e.condition && e.condition.text) || '').trim());
@@ -564,7 +567,7 @@ function read(e, a, def) {
   // (Agrus Kos) and "you may suspect one of the other creatures" (Frantic Scapegoat's second ability) are other mechanics.
   // P54e: the data also files "suspect it" as menace + a cant_block restriction (Person of Interest, Clandestine Meddler, Nelly
   // Borca, Presumed Dead's granted trigger): the same designation (the restriction half is read by read/restriction.js as 'by').
-  if (rd.kw === 'menace' && /^suspect\b/i.test(String(e.text || '').trim())) rd.kw = 'suspect';
+  if ((rd.kw === 'menace' || rd.kw === 'suspected') && /^suspect\b/i.test(String(e.text || '').trim())) rd.kw = 'suspect';   // (T326 Hot Pursuit: filed as 'suspected')
   if (rd.kw === 'suspect') {
     // "you may suspect one of the other creatures. If you do, this creature is no longer suspected" (Frantic Scapegoat): it passes on
     if (/\bone of the other creatures\b.*\bno longer suspected\b/i.test(at)) rd.passOn = true;

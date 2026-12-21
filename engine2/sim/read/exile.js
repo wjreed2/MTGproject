@@ -451,7 +451,7 @@ function classify(e, rd, w, at, def, a) {
       const n = rd.n || (nm ? num(nm[1]) : nn ? num(nn[1]) : 1);
       // T323: "target creatures from the battlefield and/or creature cards from graveyards" (Angel of Serenity): each target is
       // a creature on the battlefield or a creature card in a graveyard (rd.bfToo; before, only graveyards were looked at)
-      return set('gy_target', Object.assign({ gy, n: n || 1, nX: !!(nm && nm[1] === 'x') || !!(nn && nn[1] === 'x'), anyNumber: /\bany number of target\b/.test(w) }, lastSubOf(w, f), /\btarget [a-z ]*cards? with mana value x from\b/.test(w) && !/\bmana value x\b/.test(lc((f && f.text) || '')) ? { mvX: true } : {}, (/\btarget [a-z ]*creatures? from the battlefield and\/or creature cards? from graveyards\b/.test(w) || /\btarget creature from the battlefield or creature card from a graveyard\b/.test(w)) ? { bfToo: true } : {}));
+      return set('gy_target', Object.assign({ gy, n: n || 1, nX: !!(nm && nm[1] === 'x') || !!(nn && nn[1] === 'x'), anyNumber: /\bany number of target\b/.test(w) }, /\bup to that many target\b/.test(w) ? { thatMany: true } : {}, lastSubOf(w, f), /\btarget [a-z ]*cards? with mana value x from\b/.test(w) && !/\bmana value x\b/.test(lc((f && f.text) || '')) ? { mvX: true } : {}, (/\btarget [a-z ]*creatures? from the battlefield and\/or creature cards? from graveyards\b/.test(w) || /\btarget creature from the battlefield or creature card from a graveyard\b/.test(w)) ? { bfToo: true } : {}));
     } }
 
   // cascade's and discover's own reminder text (702.85a, 701.57a): the keyword does the exiling and the casting itself
@@ -629,7 +629,7 @@ function classify(e, rd, w, at, def, a) {
     // as the discard's Blackmail wording); the reveal before it is this one's (read/reveal.js by 'exile')
     { const rv = /^you choose one of those cards\. that player exiles it$/.test(w) && whose !== 'you' && /\breveals (a|one|two|three|four|x|a number of) cards? from their hand\b/.exec(at);
       if (rv) return set('hand', { dropText: true, whose, chooser: 'you', n: 1, revealN: rv[1] === 'x' || rv[1] === 'a number of' ? null : num(rv[1]) }); }
-    const chooser = whose === 'you' ? 'owner' : /\byou choose\b|^you may exile a\b/.test(w) || /\byou choose\b|\blook at target opponent's hand\b/.test(at) ? 'you' : 'owner';
+    const chooser = whose === 'you' ? 'owner' : /\byou choose\b|^you may exile a\b|^for each opponent, exile an? [a-z ]+ card they revealed this way\b/.test(w) || /\byou choose\b|\blook at target opponent's hand\b/.test(at) ? 'you' : 'owner';
     const nm = /\bexiles? (\w+) cards?\b/.exec(w);
     const until = rd.until || (/\buntil (?:this|~)(?!\w)[a-z ]*? leaves the battlefield\b/.test(at) && /\bexile\b[^.]*\buntil\b/.test(at) ? 'leaves' : null);
     return set('hand', { dropText: /^(?:(?:a|an|one|two|three|that) )?(?:nonland |nonartifact, nonland |instant or sorcery |creature )?cards? (?:you choose|of their choice|from it)?$|^(?:a|an) nonland card$/.test(lc(f.text)) || !f.text || /^that player exiles (?:a|one) card from their hand\.?$/.test(lc(f.text)), whose, chooser, imprint, n: rd.n || (nm ? num(nm[1]) : null) || 1, anyNumber: /\bany number of cards\b/.test(w), all: /\bexile all (?:the )?cards from\b/.test(w), until, nonland: /\bnonland\b/.test(w + ' ' + lc(f.text)) });

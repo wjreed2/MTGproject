@@ -972,9 +972,17 @@ class Table {
   // priority passes around the table starting with whoever last acted — or the active player
   // after something resolves. A player who acts gets priority again. When everyone passes in a
   // row the top of the stack resolves; with an empty stack the step ends.
-  nextLiving(g) { const n = this.games.length; for (let k = 1; k < n; k++) { const v = this.games[(g.seat + k) % n]; if (!v.eliminated) return v; } return null; }
-  orderFrom(g) { const n = this.games.length, s = g ? g.seat : 0, out = []; for (let k = 0; k < n; k++) { const v = this.games[(s + k) % n]; if (!v.eliminated) out.push(v); } return out; }
-  push(item) { this.stack.push(item); this.holder = item.g; }
+  // (T326, Aeon Engine: turn order runs the other way once reversed, this.dir -1 (effects.js 'reverse_turns'); APNAP and "the next
+  // player" follow it (101.4); left and right do not change)
+  nextLiving(g) { const n = this.games.length, d = this.dir || 1; for (let k = 1; k < n; k++) { const v = this.games[(((g.seat + d * k) % n) + n) % n]; if (!v.eliminated) return v; } return null; }
+  orderFrom(g) { const n = this.games.length, s = g ? g.seat : 0, d = this.dir || 1, out = []; for (let k = 0; k < n; k++) { const v = this.games[(((s + d * k) % n) + n) % n]; if (!v.eliminated) out.push(v); } return out; }
+  push(item) { this.stack.push(item); this.holder = item.g; this.stackPut(item); }
+  /** T326 (Grip of Chaos; read/trigger_stack_put.js): a spell or ability was put onto the stack, its targets chosen: every living
+   *  seat hears stack_put (controller 'you' for the item's own seat). Only while some permanent listens for it (none: no cost). */
+  stackPut(item) {
+    if (!item || !item.g || !this.games.some(h => !h.eliminated && h.bf.some(o => (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'stack_put')))) return;
+    for (const h of this.games) if (!h.eliminated) h.emit('stack_put', { item, obj: item.obj || item.src || null, controller: h === item.g ? 'you' : 'opp' });
+  }
   /** State-based actions everywhere, then pending triggers onto the stack in turn order from the active player. */
   collect() {
     for (let pass = 0; pass < 20 && !this.over; pass++) {
@@ -996,6 +1004,7 @@ class Table {
           if (!(ctx.picked && [...ctx.picked.values()].some(xs => xs && xs.length)) && !(ctx.tpPick && ctx.tpPick.size) && !(ctx.anyPick && ctx.anyPick.size) && !ctx.aim && g.targetsAvailable && !g.targetsAvailable(q.rec.a.effects || [], q.src)) { g.note(`    ${q.src.def.name}'s trigger has no legal target: removed from the stack`); continue; }
           g.becameTargets(g.aimedBy(ctx), null, ctx);
           this.stack.push({ kind: 'ability', trigger: true, q, g, src: q.src, label: q.src.def.name, effs: q.rec.a.effects || [], ctx, resolve: () => g._resolveTrigger(q, ctx) });
+          this.stackPut(this.stack[this.stack.length - 1]);   // (T326 Grip of Chaos)
           any = true;
         }
       }
@@ -1278,6 +1287,7 @@ class Table {
   /** Why `blocker` (dg's) can't block `attacker` (ag's), for the person: ' (the plain reason)' or ''. */
   /** P54i: the "<creatures> can't block creatures you control" lock of ag's that stops `b` (dg's) blocking ag's attackers, or null. */
   noBlockYours(dg, b, ag) {
+    if (b.duty && b.duty.by === ag && ((b.counters || {})[b.duty.ctr] || 0) > 0) return { o: { def: { name: b.duty.name } }, l: { words: "it can't block creatures you control" } };   // T326 (Immortal Obligation, read/goad.js duty)
     const ls = this.locked(dg, 'no_block_yours');
     return (ls && ls.find(x => x.s === ag && !x.o.phasedOut && RS.fitsSpec(x.l.spec, dg, b, null, null, { src: x.o, s: x.s }))) || null;
   }
@@ -1712,7 +1722,7 @@ class Table {
   _beginTurn(g, extra) {
     this.dayNightStep(this.active);
     { const was = this._turnIdNow; for (const v of this.games) { v.lostLastTurn = was && v.lossKey === was ? v.lossTurn : 0; v.crEnteredLast = was && v._tl && v._tl.k === was ? v._tl.entered.map(x => x.obj) : []; } }   // (+ Ephara: creatures that entered under each player's control last turn, Game#turnLog)   // P33d: "if you lost life last turn" (Game#markLoss)
-    for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura && !o.goad.whileCtl) o.goad = null;
+    for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura && !o.goad.whileCtl && !o.goad.whileCtr) o.goad = null;
     this.active = g; this.turnX = extra ? (this.turnX || 0) + 1 : 0; this._turnIdNow = this.turnId();
     this.monarchAtTurn = this.games.find(v => !v.eliminated && v.you.monarch) || null;
     for (const v of this.games) v.lifeTurnStart = v.you.life;   // T326 day D (Sengir, the Dark Baron: "that player's life total as the turn began", filter.js)   // P31i: "if you were the monarch as the turn began" (Knights of the Black Rose)
@@ -1736,11 +1746,17 @@ class Table {
     for (const g of this.games) { g.turn = 0; g.setup(); }
     for (const g of this.games) g.openingHandActions(g === this.games[0]);     // Gemstone Caverns, Leylines: the first seat starts
     const opening = this.log.length;
+    // each round is one turn slot per seat; the next seat is the one after the last in turn order (T326 Aeon Engine: this.dir, set
+    // as a turn is taken, so the order can reverse mid-round; unreversed this is seat 0, 1, 2, … every round)
+    let at = 0;
     for (this.round = 1; this.round <= this.opts.maxTurns; this.round++) {
-      for (const g of this.games) {
+      for (let slot = 0; slot < this.games.length; slot++) {
+        const g = this.games[at], n = this.games.length;
+        at = (((g.seat + (this.dir || 1)) % n) + n) % n;
         if (this.over) break;
         if (g.eliminated) continue;
         this.seatTurn(g);
+        at = (((g.seat + (this.dir || 1)) % n) + n) % n;   // (the order as it stands after this turn: reversed during it, the seat before is next)
         // One entry per player turn, for the review timeline: where its log ends and how the table stands.
         if (this.opts.trace) this.timeline.push({ round: this.round, seat: g.seat, to: this.log.length,
           life: this.games.map(x => (x.eliminated ? null : x.you.life)),

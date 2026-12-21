@@ -25166,5 +25166,1150 @@ row("the spend rule: a blue symbol and a red/green hybrid symbol become white; {
   const w = SA.widen({ generic: 1, pips: ['U', 'C', 'RG'] }, sp.anyType, sp.colour, sp.only);
   check('pips U and RG become W, C kept', JSON.stringify(w.pips) === '["W","C","W"]' && w.generic === 1, w);
 });
+// (Mycosynth Lattice: "All permanents are artifacts in addition to their other types." / "All cards that aren't on the battlefield,
+// spells, and permanents are colorless." (read/change_type.js offBfColors all, filter.js colsOf) / "Players may spend mana as though it
+// were mana of any color." (read/spend_any.js))
+console.log("Mycosynth Lattice: every permanent an artifact; every card, spell and permanent colourless; any mana pays any colour");
+row("op's Hill Giant a colourless artifact creature; my Llanowar Elves in hand and op's Serra Angel in its graveyard colourless; {3}{R} paid with green", () => {
+  const H = mk({ me: ['Mycosynth Lattice', 'Llanowar Elves', 'Hill Giant'], op: ['Hill Giant', 'Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), F = require('../engine2/sim/filter');
+  H.put('me:Mycosynth Lattice'); const oh = H.put('op:Hill Giant'); const le = H.put('me:Llanowar Elves', 'hand'); const sa = H.put('op:Serra Angel', 'graveyard'); H.settle();
+  check("op's Hill Giant: artifact creature, colourless", oh.def.types.has('artifact') && og.isCreature(oh) && (oh.def.colors || []).length === 0 && F.matches(og, { text: 'colorless creature', types: ['creature'] }, oh), [[...oh.def.types], oh.def.colors]);
+  check('Llanowar Elves in my hand colourless', F.colsOf(g, le).length === 0 && !F.matches(g, { text: 'green card' }, le), F.colsOf(g, le));
+  check("op's Serra Angel in its graveyard colourless", F.colsOf(og, sa).length === 0, F.colsOf(og, sa));
+  const hg = H.put('me:Hill Giant', 'hand'); H.cast('me:Hill Giant', { pool: ['G', 'G', 'G', 'G'] }); H.settle();
+  check('Hill Giant cast with four green', hg.zone === 'battlefield', hg.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("a red spell is colourless: op's Kor Firewalker (a player casts a red spell) does not trigger", () => {
+  const H = mk({ me: ['Mycosynth Lattice', 'Hill Giant'], op: ['Kor Firewalker'], op2: [] }, { ai: true, cards });
+  H.put('me:Mycosynth Lattice'); H.put('op:Kor Firewalker'); H.put('me:Hill Giant', 'hand'); H.settle();
+  const og = H.G('op'), l0 = og.you.life; H.cast('me:Hill Giant', { pool: ['R', 'R', 'R', 'R'] }); H.settle();
+  check('no life gained', og.you.life === l0, [l0, og.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Painter's Servant: "As this creature enters, choose a color." / "All cards that aren't on the battlefield, spells, and permanents are
+// the chosen color in addition to their other colors." (the shape's '$color', layers.js chosenCols; filter.js colsOf all))
+console.log("Painter's Servant: every card, spell and permanent is the chosen colour too");
+row("chosen blue: op's Hill Giant red and blue; my Llanowar Elves in hand green and blue; op's Serra Angel in its graveyard white and blue; Kor Firewalker still sees a red spell", () => {
+  const H = mk({ me: ["Painter's Servant", 'Llanowar Elves', 'Hill Giant'], op: ['Hill Giant', 'Serra Angel', 'Kor Firewalker'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), F = require('../engine2/sim/filter');
+  g.pilot.chooseColor = () => 'U';
+  const oh = H.put('op:Hill Giant'); const le = H.put('me:Llanowar Elves', 'hand'); const sa = H.put('op:Serra Angel', 'graveyard'); H.put('op:Kor Firewalker'); H.settle();
+  const ps = H.put("me:Painter's Servant", 'hand'); H.cast("me:Painter's Servant", { pool: ['C', 'C'] }); H.settle();
+  check('chose blue', ps.chosenColor === 'U', ps.chosenColor);
+  check("op's Hill Giant red and blue", ['R', 'U'].every(c => (oh.def.colors || []).includes(c)) && F.matches(og, { text: 'blue creature', types: ['creature'] }, oh), oh.def.colors);
+  check('Llanowar Elves in hand green and blue', ['G', 'U'].every(c => F.colsOf(g, le).includes(c)), F.colsOf(g, le));
+  check("op's Serra Angel in its graveyard white and blue", ['W', 'U'].every(c => F.colsOf(og, sa).includes(c)), F.colsOf(og, sa));
+  const l0 = og.you.life; H.cast('me:Hill Giant', { pool: ['R', 'R', 'R', 'R'] }); H.settle();
+  check('Kor Firewalker: my Hill Giant is still red (1 life)', og.you.life === l0 + 1, [l0, og.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Split Decision: "Will of the council — Choose target instant or sorcery spell. Starting with you, each player votes for denial or
+// duplication. If denial gets more votes, counter the spell. If duplication gets more votes or the vote is tied, copy the spell. You may
+// choose new targets for the copy." (effects.js voteAt; read/counter_spell.js / read/copy_spell.js: "the spell" is the targeted one))
+console.log("Split Decision: the vote counters op's Lightning Bolt (denial) or copies it (duplication or a tie)");
+for (const [label, votes, want] of [['denial 2-1: the Bolt is countered, Serra Angel unhurt', { me: 'denial', op: 'duplication', op2: 'denial' }, 'counter'], ['duplication 2-1: the Bolt and a copy, 6 damage', { me: 'duplication', op: 'duplication', op2: 'denial' }, 'copy']]) row(`Split Decision on op's Lightning Bolt at my Serra Angel: ${label}`, () => {
+  const H = mk({ me: ['Split Decision', 'Serra Angel'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sa = H.put('me:Serra Angel'); H.put('me:Split Decision', 'hand'); H.settle();
+  for (const s of ['me', 'op', 'op2']) H.G(s).pilot.chooseVote = (h, src, v) => votes[s];
+  H.G('me').pilot.chooseNewTargets = () => false;
+  H.respondWith('me', 'Split Decision', { aim: 'op:Lightning Bolt' });
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: sa }); H.settle();
+  if (want === 'counter') { check('Lightning Bolt countered', H.log(/Lightning Bolt is countered/, 20).length === 1, H.log(/Bolt|Split|vote|counter/i, 10)); check('Serra Angel alive, no damage', sa.zone === 'battlefield' && !(sa.damage > 0), [sa.zone, sa.damage]); }
+  else { check('one copy of the Bolt, both deal 3: Serra Angel dies', H.log(/copy Lightning Bolt ×1/, 20).length === 1 && H.log(/3 damage to (?:me's )?Serra Angel/, 20).length === 2 && sa.zone !== 'battlefield', [sa.zone, H.log(/Bolt|Split|vote|copy/i, 10)]); }
+  check('Split Decision targets the Bolt once; three votes', H.log(/targeting op's Lightning Bolt/, 20).length === 1 && H.log(/votes for/, 20).length === 3, H.log(/Split|targeting|votes/, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (The Face of Boe: "{T}: You may cast a spell with suspend from your hand. If you do, pay its suspend cost rather than its mana cost.
+// Activate only as a sorcery." (read/play_from_zone.js pool 'hand_suspend'; read/cost.js: the "rather than" is that cast's; effects.js
+// castNow, altPayCast with the card's suspend mana))
+console.log("The Face of Boe: {T}: cast a suspend card from hand for its suspend cost");
+row("Ancestral Vision (no mana cost, suspend {U}) cast for {U}: draw three; a hand with only Hill Giant: nothing cast", () => {
+  const H = mk({ me: ['The Face of Boe', 'Ancestral Vision', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const fb = H.put('me:The Face of Boe'); fb.sick = false; const av = H.put('me:Ancestral Vision', 'hand'); H.put('me:Hill Giant', 'hand'); H.settle();
+  const k = fb.def.activated.findIndex(x => /suspend/i.test(x.a.text || ''));
+  const h0 = g.you.hand.length; H.activate('me:The Face of Boe', k, { pool: ['U'] }); H.settle();
+  check('Ancestral Vision cast for {U} and resolved: three cards drawn', av.zone === 'graveyard' && g.you.hand.length === h0 - 1 + 3 && H.log(/pays \{U\} rather than its mana cost/, 10).length === 1, [av.zone, h0, g.you.hand.length, H.log(/Face of Boe|Ancestral|pays|draw/i, 8)]);
+  check('Face of Boe tapped', fb.tapped, fb.tapped);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Rift Bolt (suspend 1—{R}) cast for {R} at op: 3 damage; without red mana it is not cast", () => {
+  for (const pool of [['R'], ['U']]) {
+    const H = mk({ me: ['The Face of Boe', 'Rift Bolt'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), og = H.G('op'); const fb = H.put('me:The Face of Boe'); fb.sick = false; const rb = H.put('me:Rift Bolt', 'hand'); H.settle();
+    const l0 = og.you.life; H.activate('me:The Face of Boe', fb.def.activated.findIndex(x => /suspend/i.test(x.a.text || '')), { pool, aim: 'op' }); H.settle();
+    if (pool[0] === 'R') check('Rift Bolt cast for {R}, resolved: op took 3', rb.zone === 'graveyard' && og.you.life === l0 - 3, [rb.zone, H.log(/Rift Bolt|damage|pays/i, 6)]);
+    else check('no red: Rift Bolt stays in hand', rb.zone === 'hand', rb.zone);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+// (The Valeyard: "If an opponent would face a villainous choice, they face that choice an additional time." (read/replacement.js
+// 'by' extra_trigger, read/extra_trigger.js villain_extra: Game#rules villainExtra, effects.js villain repeats the choice) / "While
+// voting, you may vote an additional time." (read/vote.js extraOf, effects.js voteAt))
+console.log("The Valeyard: an opponent faces a villainous choice twice; I may vote an additional time");
+row("my Valeyard, I cast Sycorax Commander: op (3 cards) takes the damage twice (6); with op's Valeyard instead, op faces it once and op2 twice", () => {
+  for (const mine of [true, false]) {
+    const H = mk({ me: ['Sycorax Commander', 'The Valeyard'], op: ['Craw Wurm', 'Craw Wurm', 'Craw Wurm', 'The Valeyard'], op2: ['Craw Wurm'] }, { ai: true, cards });
+    const op = H.G('op'), op2 = H.G('op2'); for (let i = 0; i < 3; i++) H.put('op:Craw Wurm', 'hand'); H.put('op2:Craw Wurm', 'hand');
+    H.put(mine ? 'me:The Valeyard' : 'op:The Valeyard'); H.settle();
+    let n1 = 0, n2 = 0; op.pilot.chooseModes = () => { n1++; return [1]; }; op2.pilot.chooseModes = () => { n2++; return [1]; };
+    const l1 = op.you.life, l2 = op2.you.life;
+    H.cast('me:Sycorax Commander', { pool: ['R', 'R', 'B', 'B'] }); H.settle();
+    if (mine) check('op chose twice: 3 + 3 damage; op2 chose twice: 1 + 1', n1 === 2 && n2 === 2 && l1 - op.you.life === 6 && l2 - op2.you.life === 2, [n1, n2, l1 - op.you.life, l2 - op2.you.life, H.log(/chooses/, 6)]);
+    else check("op's Valeyard: op (its controller) chose once (3), op2 (op's opponent) twice (1 + 1)", n1 === 1 && n2 === 2 && l1 - op.you.life === 3 && l2 - op2.you.life === 2, [n1, n2, l1 - op.you.life, l2 - op2.you.life, H.log(/chooses/, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row("my Valeyard, Tyrant's Choice: I vote death twice, op and op2 vote torture: tied, torture (each opponent loses 4); declining the extra vote: torture 2-1 too, one vote of mine", () => {
+  for (const extra of [true, false]) {
+    const H = mk({ me: ["Tyrant's Choice", 'The Valeyard'], op: ['Hill Giant'], op2: ['Hill Giant'] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:The Valeyard'); H.put('op:Hill Giant'); H.put('op2:Hill Giant'); H.settle();
+    g.pilot.chooseVote = () => 'death'; H.G('op').pilot.chooseVote = () => 'torture'; H.G('op2').pilot.chooseVote = () => 'torture';
+    let asked = 0; g.pilot.chooseVoteExtra = () => { asked++; return extra; };
+    H.cast("me:Tyrant's Choice", { pool: ['B', 'B', 'B', 'B'] }); H.settle();
+    const mineV = H.log(/\bme votes for death/, 10).length;
+    check(extra ? 'asked about the extra vote; voted death twice' : 'declined: voted death once', asked === 1 && mineV === (extra ? 2 : 1), [asked, mineV, H.log(/votes/, 8)]);
+    check('torture: op and op2 lost 4, Hill Giants alive', H.G('op').you.life === 36 && H.G('op2').you.life === 36 && H.bf('op').includes('Hill Giant'), [H.life(), H.bf('op')]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+// (Cruel Entertainment: "Choose target player and another target player. The first player controls the second player during the second
+// player's next turn, and the second player controls the first player during the first player's next turn." (read/gain_control.js
+// 'turn_swap'; effects.js: two player targets, Table#controlNextTurn both ways, CR 722))
+console.log("Cruel Entertainment: two target players each control the other's next turn");
+row("AI me casts it: two different players chosen; each controls the other's next turn; the second's turn is run by the first", () => {
+  const H = mk({ me: ['Cruel Entertainment', 'Hill Giant'], op: ['Hill Giant'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me');
+  const ok = H.cast('me:Cruel Entertainment', { pool: ['B', 'B', 'B', 'B', 'B', 'B', 'B'], keepTurn: true }); H.settle();
+  const pend = H.t.turnCtlPending || [];
+  check('cast and resolved', !!ok && H.find('me:Cruel Entertainment').zone === 'graveyard', [!!ok, H.log(/Cruel|control/, 6)]);
+  const [a, b] = pend.length === 2 ? [pend[0].by, pend[0].target] : [null, null];
+  check('two pending controls: a over b and b over a, a and b different', pend.length === 2 && a && b && a !== b && pend[1].by === b && pend[1].target === a, pend.map(c => c.by.name + '>' + c.target.name));
+  if (a && b) {
+    const sb = ['me', 'op', 'op2'].find(s => H.G(s) === b), sa = ['me', 'op', 'op2'].find(s => H.G(s) === a);
+    H.turn(sb, {});
+    check(`${sa} controlled ${sb} during ${sb}'s turn`, H.log(new RegExp(`\] ${sa} controls ${sb} during this turn`), 40).length === 1, H.log(/controls/, 5));
+    check('the control of b is used up, a\'s is still waiting', !(H.t.turnCtlPending || []).some(c => c.target === b) && (H.t.turnCtlPending || []).some(c => c.target === a && c.by === b), (H.t.turnCtlPending || []).map(c => c.by.name + '>' + c.target.name));
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the person casts it: asked for the first player (op) and then another (op2); op and op2 control each other's next turns", () => {
+  const H = mk({ me: ['Cruel Entertainment'], op: ['Hill Giant'], op2: ['Hill Giant'] }, { cards });
+  const seq = ['op', 'op2']; let i = 0; H.ans.target_player = () => seq[i++];
+  H.cast('me:Cruel Entertainment', { pool: ['B', 'B', 'B', 'B', 'B', 'B', 'B'], keepTurn: true }); H.settle();
+  const qs = H.asked.filter(q => /^target_player/.test(q));
+  const pend = (H.t.turnCtlPending || []).map(c => c.by.name + '>' + c.target.name);
+  check('asked for a target player twice', qs.length === 2, qs);
+  check('op controls op2, op2 controls op', pend.length === 2 && pend.includes('op>op2') && pend.includes('op2>op'), pend);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the person answers op both times: the second target cannot be op again (another player is taken)", () => {
+  const H = mk({ me: ['Cruel Entertainment'], op: ['Hill Giant'], op2: ['Hill Giant'] }, { cards });
+  H.ans.target_player = 'op';
+  H.cast('me:Cruel Entertainment', { pool: ['B', 'B', 'B', 'B', 'B', 'B', 'B'], keepTurn: true }); H.settle();
+  const pend = H.t.turnCtlPending || [];
+  check('two controls between op and a different player', pend.length === 2 && pend[0].by.name === 'op' && pend[0].target !== pend[0].by && pend[1].target.name === 'op', pend.map(c => c.by.name + '>' + c.target.name));
+});
+// (Superior Spider-Man: "Mind Swap — You may have Superior Spider-Man enter as a copy of any creature card in a graveyard, except his
+// name is Superior Spider-Man and he's a 4/4 Spider Human Hero in addition to his other types. When you do, exile that card."
+// (read/copy_permanent.js: gy 'any', the exception's pronouns, exileCopied; Game#_entered exiles the card copied))
+console.log("Superior Spider-Man: enters as a copy of a creature card in any graveyard (named Superior Spider-Man, 4/4, + Spider Human Hero); that card is exiled");
+row("Serra Angel in op's graveyard: Spider-Man is a 4/4 flying vigilance Angel Spider Human Hero named Superior Spider-Man; Serra Angel exiled", () => {
+  const H = mk({ me: ['Superior Spider-Man'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const sa = H.put('op:Serra Angel', 'graveyard'); H.settle();
+  H.cast('me:Superior Spider-Man', { pool: ['U', 'B', 'U', 'B'] }); H.settle();
+  const g = H.G('me'), o = g.bf.find(x => x.cloneOf || x.def.name === 'Superior Spider-Man'), c = o && g.chars(o);
+  check('a copy of Serra Angel, named Superior Spider-Man, 4/4', !!o && !!o.cloneOf && o.def.name === 'Superior Spider-Man' && c.power === 4 && c.toughness === 4, [o && o.def.name, c && [c.power, c.toughness], H.log(/Spider|copy|Serra/, 6)]);
+  check('flying and vigilance (Serra Angel\'s), Angel + Spider Human Hero', !!o && o.def.keywords.has('flying') && o.def.keywords.has('vigilance') && ['Angel', 'Spider', 'Human', 'Hero'].every(t => (o.def.subtypes || []).map(x => x.toLowerCase()).includes(t.toLowerCase())), o && [[...o.def.keywords.keys()], o.def.subtypes]);
+  check('Serra Angel exiled from op\'s graveyard', sa.zone === 'exile', sa.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("no creature card in any graveyard: Superior Spider-Man enters as himself (4/4), nothing exiled", () => {
+  const H = mk({ me: ['Superior Spider-Man'], op: [], op2: [] }, { ai: true, cards });
+  H.cast('me:Superior Spider-Man', { pool: ['U', 'B', 'U', 'B'] }); H.settle();
+  const g = H.G('me'), o = g.bf.find(x => x.def.name === 'Superior Spider-Man');
+  check('on the battlefield, no copy, 4/4', !!o && !o.cloneOf && g.chars(o).power === 4, [!!o, o && o.cloneOf]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Immortal Obligation: "Return target creature card from an opponent's graveyard to the battlefield under their control with a duty
+// counter on it. For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and
+// can't block creatures you control." (read/goad.js duty: goad.whileCtr, o.duty; read/restriction.js 'by' goad; Game#lockAttackWhy,
+// Table#noBlockYours))
+console.log("Immortal Obligation: an opponent's creature card returns to them with a duty counter: goaded, can't attack me or my permanents, can't block my creatures");
+row("Hill Giant from op's graveyard: op's again, duty counter, goaded by me; can't attack me (can op2), can't block my Grizzly Bears; counter gone: all of it ends", () => {
+  const H = mk({ me: ['Immortal Obligation', 'Grizzly Bears'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  const hg = H.put('op:Hill Giant', 'graveyard'); const gb = H.put('me:Grizzly Bears'); H.settle();
+  H.cast('me:Immortal Obligation', { pool: ['W', 'W'], aim: 'op:Hill Giant' }); H.settle();
+  check('Hill Giant on op\'s battlefield with a duty counter', hg.zone === 'battlefield' && og.bf.includes(hg) && (hg.counters || {}).duty === 1, [hg.zone, og.bf.includes(hg), hg.counters, H.log(/Hill Giant|duty|goad/, 6)]);
+  check('goaded (by me)', og.isGoaded ? og.isGoaded(hg) : (hg.goad && hg.goad.by === g), hg.goad && hg.goad.by && hg.goad.by.name);
+  const atMe = og.opps.find(p => p.game === g), at2 = og.opps.find(p => p.game === o2);
+  hg.sick = false;
+  check("can't attack me; can attack op2", !og.mayAttackAt(hg, atMe) && og.mayAttackAt(hg, at2), [og.mayAttackAt(hg, atMe), og.mayAttackAt(hg, at2)]);
+  check("can't block my Grizzly Bears", !H.t.canBlock(og, hg, g, gb), H.t.canBlock(og, hg, g, gb));
+  hg.counters.duty = 0; og.dirty();
+  check('no duty counter: may attack me and block my Bears, no longer goaded', og.mayAttackAt(hg, atMe) && !!H.t.canBlock(og, hg, g, gb) && !require('../engine2/sim/filter.js').isGoaded(og, hg), [og.mayAttackAt(hg, atMe), H.t.canBlock(og, hg, g, gb)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's turn: the goaded Hill Giant attacks, and attacks op2 (not me)", () => {
+  const H = mk({ me: ['Immortal Obligation'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  const hg = H.put('op:Hill Giant', 'graveyard'); H.settle();
+  H.cast('me:Immortal Obligation', { pool: ['W', 'W'], aim: 'op:Hill Giant' }); H.settle();
+  const l2 = o2.you.life, l1 = g.you.life;
+  H.turn('op', {});
+  check('op2 took 3 from Hill Giant; I took none', o2.you.life === l2 - 3 && g.you.life === l1, [o2.you.life - l2, g.you.life - l1, H.log(/Hill Giant/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Ashling, the Limitless: "Elemental permanent spells you cast from your hand gain evoke {4} as you cast them. / Whenever you sacrifice
+// a nontoken Elemental, create a token that's a copy of it. The token gains haste until end of turn. At the beginning of your next end
+// step, sacrifice it unless you pay {W}{U}{B}{R}{G}." (read/grant_ability.js evoke_grant: Game#evokeGrant, castable mode 'evoke';
+// read/sacrifice_forced.js: the delayed "sacrifice it unless you pay" clause, when yourEnd))
+console.log("Ashling, the Limitless: Elemental permanent spells from hand gain evoke {4}; a sacrificed nontoken Elemental becomes a hasty token copy, sacrificed at my next end step unless I pay WUBRG");
+row("Air Elemental ({3}{U}{U}) evoked for {4} with Ashling: it is sacrificed, a hasty Air Elemental token copy is made; the end step without WUBRG: the token is sacrificed", () => {
+  const H = mk({ me: ['Ashling, the Limitless', 'Air Elemental', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Ashling, the Limitless'); const ae = H.put('me:Air Elemental', 'hand'); const hg = H.put('me:Hill Giant', 'hand'); H.settle();
+  check('Air Elemental has a granted evoke {4}; Hill Giant (no Elemental) none', g.evokeGrant(ae) === '{4}' && !g.evokeGrant(hg), [g.evokeGrant(ae), g.evokeGrant(hg)]);
+  H.cast('me:Air Elemental', { mode: 'evoke', pool: ['C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  const tok = g.bf.find(o => o.isToken && o.def.name === 'Air Elemental');
+  check('Air Elemental sacrificed (evoke), in the graveyard', ae.zone === 'graveyard', [ae.zone, H.log(/Air Elemental|evoke|sacrific/i, 8)]);
+  check('a token copy of Air Elemental, 4/4 flying, with haste this turn', !!tok && g.chars(tok).power === 4 && g.hasKw(tok, 'flying') && g.hasKw(tok, 'haste'), [!!tok, tok && g.chars(tok).power]);
+  g.you.pool.length = 0;
+  H.turn('me', {});
+  check('my next end step came with no WUBRG: the token was sacrificed', !!tok && tok.zone !== 'battlefield', [tok && tok.zone, H.log(/Air Elemental|unless|W\}\{U/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("with WUBRG open at my end step, the AI pays and keeps the token", () => {
+  const H = mk({ me: ['Ashling, the Limitless', 'Air Elemental', 'Plains', 'Island', 'Swamp', 'Mountain', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Ashling, the Limitless'); H.put('me:Air Elemental', 'hand'); for (const l of ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']) H.put('me:' + l); H.settle();
+  H.cast('me:Air Elemental', { mode: 'evoke', pool: ['C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  const tok = g.bf.find(o => o.isToken && o.def.name === 'Air Elemental');
+  H.turn('me', {});
+  check('paid {W}{U}{B}{R}{G}: the token stays', !!tok && tok.zone === 'battlefield', [tok && tok.zone, H.log(/Air Elemental|pays|unless/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Hot Pursuit: "When this enchantment enters, suspect target creature an opponent controls. As long as this enchantment remains on the
+// battlefield, that creature is also goaded. / At the beginning of combat on your turn, if two or more players have lost the game, gain
+// control of all goaded and/or suspected creatures until end of turn. Untap them. They gain haste until end of turn." (read/grant_keyword.js
+// 'suspected' filed: suspect; read/goad.js whileSrc; read/branch.js players_lost; read/gain_control.js 'all' goadSus))
+console.log("Hot Pursuit: suspect an opponent's creature, goaded while it stays; with two players out, take all goaded/suspected creatures for the turn");
+row("enters: op's Hill Giant suspected (menace, can't block) and goaded by me; Hot Pursuit leaves: no longer goaded, still suspected", () => {
+  const H = mk({ me: ['Hot Pursuit'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const og = H.G('op'), F = require('../engine2/sim/filter.js'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Hot Pursuit', { pool: ['R', 'R'], aim: 'op:Hill Giant' }); H.settle();
+  const hp = H.G('me').bf.find(o => o.def.name === 'Hot Pursuit');
+  check('Hill Giant suspected: menace', !!hg.suspected && og.hasKw(hg, 'menace'), [hg.suspected, H.log(/suspect|goad/i, 5)]);
+  check('goaded', F.isGoaded(og, hg), hg.goad);
+  H.G('me').move(hp, 'graveyard'); H.settle();
+  check('Hot Pursuit gone: not goaded, still suspected', !F.isGoaded(og, hg) && !!hg.suspected, [F.isGoaded(og, hg), hg.suspected]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("combat on my turn: one player out: nothing taken; the condition reads two or more players lost", () => {
+  const H = mk({ me: ['Hot Pursuit'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), F = require('../engine2/sim/filter.js'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Hot Pursuit', { pool: ['R', 'R'], aim: 'op:Hill Giant' }); H.settle();
+  H.G('op2').eliminated = true; for (const x of H.t.games) for (const p of x.opps || []) if (p.game === H.G('op2')) p.dead = true;
+  const cond = { text: 'if two or more players have lost the game' };
+  check('one player out: the condition is false', F.condition(g, cond, { src: g.bf.find(o => o.def.name === 'Hot Pursuit') }) === false, F.condition(g, cond, {}));
+  H.turn('me', {});
+  check('Hill Giant still op\'s', og.bf.some(o => o.def.name === 'Hill Giant'), og.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the gain control itself: all goaded and/or suspected creatures (op's suspected Hill Giant, op2's goaded Craw Wurm), not op's plain Serra Angel; untapped, haste", () => {
+  const H = mk({ me: ['Hot Pursuit'], op: ['Hill Giant', 'Serra Angel'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2'); const hg = H.put('op:Hill Giant'), gb = H.put('op:Serra Angel'), cw = H.put('op2:Craw Wurm'); H.settle();
+  hg.suspected = true; o2.goad(cw, og); hg.tapped = true;
+  const hp = H.put('me:Hot Pursuit'); H.settle();
+  const rec = hp.def.triggers.find(r => r.a.trigger && r.a.trigger.event === 'begin_combat');
+  // (its "if two or more players have lost the game" is checked in the row above: here the trigger resolves as if it held)
+  g.queue.push({ src: hp, rec: Object.assign({}, rec, { a: Object.assign({}, rec.a, { trigger: Object.assign({}, rec.a.trigger, { condition: null }) }) }), evt: { event: 'begin_combat' } }); g.flush(); H.settle();
+  const nm = n => g.bf.find(o => o.def.name === n);   // (a permanent changing control is a new object on its new side: Game#takeControl)
+  check('took Hill Giant and Craw Wurm, not Serra Angel', !!nm('Hill Giant') && !!nm('Craw Wurm') && og.bf.some(o => o.def.name === 'Serra Angel'), [g.bf.map(o => o.def.name), H.log(/control|gain/i, 6)]);
+  check('untapped, haste; my Hot Pursuit untouched', !nm('Hill Giant').tapped && g.hasKw(nm('Hill Giant'), 'haste') && g.hasKw(nm('Craw Wurm'), 'haste'), [nm('Hill Giant').tapped, H.log(/untap|haste/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Vazi, Keen Negotiator: "{T}: Target opponent creates X Treasure tokens, where X is the number of Treasure tokens you created this turn. /
+// Whenever an opponent casts a spell or activates an ability, if mana from a Treasure was spent to cast it or activate it, put a +1/+1
+// counter on target creature, then draw a card." (read/amount.js treasuresMade: Game#_entered treasuresTurn; read/trigger_cast_spell.js
+// oppAct: Game#_emit hears an opponent's activation; read/branch.js treasure_evt: the event's treasureMana))
+console.log("Vazi, Keen Negotiator: an opponent gets as many Treasures as I made this turn; an opponent's spell or activation paid with Treasure mana: a +1/+1 counter, I draw");
+const vaziTreasure = g => g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }));
+row("I made two Treasures this turn: {T}: op creates two; with none made, op creates none", () => {
+  for (const made of [2, 0]) {
+    const H = mk({ me: ['Vazi, Keen Negotiator'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), og = H.G('op'); H.put('me:Vazi, Keen Negotiator'); H.settle();
+    for (let i = 0; i < made; i++) vaziTreasure(g); H.settle();
+    H.activate('me:Vazi, Keen Negotiator', 0, { aim: 'op' }); H.settle();
+    const n = og.bf.filter(o => o.isToken && /treasure/i.test(o.def.name)).length;
+    check(`made ${made}: op has ${made} Treasures, op2 none`, n === made && !H.G('op2').bf.some(o => o.isToken), [n, H.log(/Vazi|Treasure/, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row("op casts Grizzly Bears with a Treasure's mana: Vazi triggers (counter, I draw); cast without Treasure mana: nothing", () => {
+  for (const tr of [true, false]) {
+    const H = mk({ me: ['Vazi, Keen Negotiator', 'Hill Giant'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), og = H.G('op'); H.put('me:Vazi, Keen Negotiator'); H.settle();
+    if (tr) vaziTreasure(og); H.settle();
+    const h0 = g.you.hand.length;
+    H.cast('op:Grizzly Bears', { pool: tr ? ['G'] : ['G', 'G'] }); H.settle();
+    const ctr = [...g.bf, ...og.bf].reduce((n, o) => n + ((o.counters || {})['+1/+1'] || 0), 0);
+    if (tr) check('triggered: one +1/+1 counter, I drew a card', ctr === 1 && g.you.hand.length === h0 + 1, [ctr, g.you.hand.length - h0, H.log(/Vazi|Treasure|draw/i, 8)]);
+    else check('no Treasure mana: no trigger', ctr === 0 && g.you.hand.length === h0, [ctr, g.you.hand.length - h0]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row("op activates Forsworn Paladin's {2}{B} with a Treasure's mana: Vazi triggers (counter, I draw)", () => {
+  const H = mk({ me: ['Vazi, Keen Negotiator'], op: ['Forsworn Paladin'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'); H.put('me:Vazi, Keen Negotiator'); const fp = H.put('op:Forsworn Paladin'); vaziTreasure(og); H.settle();
+  og.pilot.chooseCreatures = () => [fp];
+  const h0 = g.you.hand.length;
+  H.activate('op:Forsworn Paladin', 1, { pool: ['B', 'C'] }); H.settle();
+  const ctr = [...g.bf, ...og.bf].reduce((n, o) => n + ((o.counters || {})['+1/+1'] || 0), 0);
+  check('triggered on the activation: a counter, I drew', ctr === 1 && g.you.hand.length === h0 + 1, [ctr, g.you.hand.length - h0, H.log(/Vazi|Treasure|Paladin/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Midnight Crusader Shuttle: "Whenever this Vehicle attacks, defending player faces a villainous choice — That player sacrifices a creature
+// of their choice, or you gain control of a creature of your choice that player controls until end of turn. If you gain control of a
+// creature this way, tap it, and it's attacking that player." (read/modal.js faces 'defending'; read/gain_control.js pick_that "of your
+// choice"; read/tap.js taken_attack: effects.js puts it into the attack))
+console.log("Midnight Crusader Shuttle: attacks: the defending player sacrifices a creature, or I take one of theirs this turn, tapped and attacking them");
+for (const pick of [0, 1]) row(`crewed, attacks op; op chooses ${pick ? 'to give me a creature: I take Serra Angel, tapped and attacking op' : 'to sacrifice: their Serra Angel goes'}`, () => {
+  const H = mk({ me: ['Midnight Crusader Shuttle', 'Hill Giant'], op: ['Serra Angel', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const sh = H.put('me:Midnight Crusader Shuttle'), crewer = H.put('me:Hill Giant'), sa = H.put('op:Serra Angel'); sh.sick = false; crewer.sick = false; H.settle();
+  og.pilot.chooseModes = () => [pick];
+  g.pilot.chooseCreatures = (gg, cs, n, why) => why === 'gain_control' ? cs.filter(o => o.def.name === 'Serra Angel').slice(0, 1) : cs.slice(0, n);
+  const l0 = og.you.life;
+  H.turn('me', { main1: () => { g.crew(sh, [crewer]); }, attack: [['me:Midnight Crusader Shuttle', 'op']] });
+  const mine = g.bf.find(o => o.def.name === 'Serra Angel');
+  if (pick) {
+    check('op took 7: the Shuttle (3) and the Angel I took (4), unblocked', l0 - og.you.life === 7, [l0 - og.you.life, H.log(/damage|Serra/i, 8)]);
+    check('the Angel went back to op as the turn ended', og.bf.includes(sa) || og.bf.some(o => o.def.name === 'Serra Angel'), og.bf.map(o => o.def.name));
+    check('the Angel was put into the attack', H.log(/Serra Angel is tapped and attacking op/, 30).length === 1, H.log(/Serra/, 8));
+  } else check('op sacrificed Serra Angel; I took nothing; op took only the Shuttle\'s 3', sa.zone === 'graveyard' && !mine && l0 - og.you.life === 3, [sa.zone, l0 - og.you.life, H.log(/sacrific/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Jon Irenicus, Shattered One: "At the beginning of your end step, target opponent gains control of up to one target creature you control.
+// Put two +1/+1 counters on it and tap it. It's goaded for the rest of the game and it gains "This creature can't be sacrificed." /
+// Whenever a creature you own but don't control attacks, you draw a card." (read/gain_control.js give targets creature; read/tap.js given;
+// read/goad.js forever; read/grant_ability.js no_sac perm; read/trigger_attack.js ownedByYou))
+console.log("Jon Irenicus, Shattered One: my end step: an opponent gets my creature (+2 counters, tapped, goaded for good, can't be sacrificed); it attacks: I draw");
+row("my end step: op gets my Grizzly Bears (4/4, tapped, goaded by me, can't be sacrificed); op's turn: it attacks op2 and I draw", () => {
+  const H = mk({ me: ['Jon Irenicus, Shattered One', 'Grizzly Bears', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2'), F = require('../engine2/sim/filter.js');
+  H.put('me:Jon Irenicus, Shattered One'); H.put('me:Grizzly Bears'); H.put('me:Hill Giant'); H.settle();
+  g.targetOpp = () => g.opps.find(p => p.game === og);
+  H.turn('me', {});
+  const gb = og.bf.find(o => o.def.name === 'Grizzly Bears');
+  check('op controls my Grizzly Bears (I own it); Hill Giant stays mine', !!gb && og.ownerSeat(gb) === g && g.bf.some(o => o.def.name === 'Hill Giant'), [og.bf.map(o => o.def.name), H.log(/Jon|Grizzly|control/i, 8)]);
+  check('two +1/+1 counters (4/4), tapped', !!gb && (gb.counters || {})['+1/+1'] === 2 && og.chars(gb).power === 4 && gb.tapped, gb && [gb.counters, gb.tapped]);
+  check('goaded by me, for good; it can\'t be sacrificed', !!gb && F.isGoaded(og, gb) && gb.goad.by === g && gb.goad.forever && og.sacProtected(gb, og), gb && [gb.goad && gb.goad.forever, og.sacProtected(gb, og)]);
+  const h0 = g.you.hand.length, l2 = o2.you.life, l1 = g.you.life;
+  H.turn('op', {});
+  check('op\'s turn: the goaded Bears attacked op2 (not me): op2 took 4, I drew a card', o2.you.life === l2 - 4 && g.you.life === l1 && g.you.hand.length === h0 + 1, [l2 - o2.you.life, l1 - g.you.life, g.you.hand.length - h0, H.log(/Grizzly|draw|Jon/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Bumi, King of Three Trials: "When Bumi enters, choose up to X, where X is the number of Lesson cards in your graveyard — • three +1/+1 counters on Bumi
+// • Target player scries 3. • Earthbend 3." (read/modal.js maxQ; read/repeat_for_each.js once; read/earthbend.js ofDef finds the modal in the wrapper))
+console.log("Bumi, King of Three Trials: ETB modes up to the number of Lessons in my graveyard");
+row("2 Lessons in my graveyard: Bumi enters and up to 2 different modes run, once each", () => {
+  const H = mk({ me: ['Bumi, King of Three Trials', 'Environmental Sciences', 'Introduction to Annihilation', 'Forest'], op: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Forest'); H.settle();
+  for (const n of ['Environmental Sciences', 'Introduction to Annihilation']) { const c = g.you.hand.find(o => o.def.name === n) || g.you.library.find(o => o.def.name === n); if (c) g.move(c, 'graveyard'); }
+  check('2 Lessons in my graveyard', g.you.graveyard.length === 2, g.you.graveyard.map(o => o.def.name));
+  H.put('me:Bumi, King of Three Trials'); H.settle();
+  const bumi = g.bf.find(o => o.def.name === 'Bumi, King of Three Trials');
+  const fo = g.bf.find(o => o.def.name === 'Forest');
+  const bc = ((bumi && bumi.counters) || {})['+1/+1'] || 0, fc = ((fo && fo.counters) || {})['+1/+1'] || 0;
+  const scried = H.log(/scr(y|ies)/i, 4).length > 0;
+  const ran = (bc === 3 ? 1 : 0) + (fc === 3 ? 1 : 0) + (scried ? 1 : 0);
+  check('1 or 2 modes ran (never all 3), none twice', ran >= 1 && ran <= 2 && bc <= 3 && fc <= 3, [bc, fc, scried, H.log(/Bumi|scr|earthbend|counter/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("no Lessons in my graveyard: Bumi enters and no mode runs", () => {
+  const H = mk({ me: ['Bumi, King of Three Trials', 'Forest'], op: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Forest'); H.put('me:Bumi, King of Three Trials'); H.settle();
+  const bumi = g.bf.find(o => o.def.name === 'Bumi, King of Three Trials'), fo = g.bf.find(o => o.def.name === 'Forest');
+  check('no counters anywhere, no scry', !((bumi.counters || {})['+1/+1']) && !((fo.counters || {})['+1/+1']) && H.log(/scr(y|ies)/i, 4).length === 0, [bumi.counters, fo.counters, H.log(/Bumi/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Secret of Bloodbending: "As an additional cost to cast this spell, you may waterbend {10}. You control target opponent during their
+// next combat phase. If this spell's additional cost was paid, you control that player during their next turn instead. Exile ~."
+// (read/gain_control.js turn combat / that; Game#_combatCtlOn))
+console.log("Secret of Bloodbending: I control an opponent's next combat phase (their whole next turn if I waterbended)");
+row("not paid: I control op's next combat phase only: op's Hill Giant doesn't attack me; the spell is exiled", () => {
+  const H = mk({ me: ['Secret of Bloodbending'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  H.put('op:Hill Giant'); H.settle();
+  g.targetOpp = () => g.opps.find(p => p.game === og);
+  H.cast('me:Secret of Bloodbending', { pool: 'UUUU' }); H.settle();
+  check('the spell is exiled; op\'s next combat phase will be mine', g.you.exile.some(o => o.def.name === 'Secret of Bloodbending') && og.combatCtl && og.combatCtl.by === g && !(g.table.turnCtlPending || []).length, [g.you.exile.map(o => o.def.name), H.log(/Secret|control/i, 6)]);
+  const l1 = g.you.life;
+  H.turn('op', {});
+  check('op\'s combat phase was mine (only that phase): I took no damage from Hill Giant', g.you.life === l1 && H.log(/controls op during this combat phase/i, 40).length > 0 && H.log(/combat phase is no longer controlled/i, 40).length > 0 && !og.turnCtl, [l1 - g.you.life, H.log(/control|Hill Giant|attack/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("paid (waterbend {10}): I control op's whole next turn instead, not just its combat phase", () => {
+  const H = mk({ me: ['Secret of Bloodbending'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('op:Hill Giant'); H.settle();
+  g.targetOpp = () => g.opps.find(p => p.game === og);
+  H.cast('me:Secret of Bloodbending', { pool: 'UUUUCCCCCCCCCC' }); H.settle();
+  check('additional cost paid: op\'s next turn is mine, no combat-only control', !og.combatCtl && (g.table.turnCtlPending || []).some(c => c.target === og && c.by === g), [og.combatCtl, H.log(/Secret|control|waterbend/i, 8)]);
+  H.turn('op', {});
+  check('op\'s turn was controlled by me', H.log(/controls op during this turn/i, 60).length > 0, H.log(/control/i, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Perplexing Chimera: "Whenever an opponent casts a spell, you may exchange control of this creature and that spell. If you do, you may
+// choose new targets for the spell." (read/gain_control.js swap_spell; effects.js stealSpell + takeControl))
+console.log("Perplexing Chimera: an opponent's spell for my Chimera");
+row("op casts Hill Giant: I exchange: Hill Giant enters under my control, op gets the Chimera", () => {
+  const H = mk({ me: ['Perplexing Chimera'], op: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Perplexing Chimera'); H.settle();
+  H.cast('op:Hill Giant', { pool: 'RRRR' }); H.settle();
+  const hg = g.bf.find(o => o.def.name === 'Hill Giant'), ch = og.bf.find(o => o.def.name === 'Perplexing Chimera');
+  check('Hill Giant is mine (op owns it); Chimera is op\'s (I own it)', !!hg && !!ch && g.ownerSeat(hg) === og && og.ownerSeat(ch) === g && !og.bf.some(o => o.def.name === 'Hill Giant'), [g.bf.map(o => o.def.name), og.bf.map(o => o.def.name), H.log(/Chimera|Hill Giant|control/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op casts Lightning Bolt at my Grizzly Bears: I exchange, choose a new target, and my Bears live", () => {
+  const H = mk({ me: ['Perplexing Chimera', 'Grizzly Bears'], op: ['Lightning Bolt', 'Grizzly Bears'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Perplexing Chimera'); H.put('me:Grizzly Bears'); H.put('op:Grizzly Bears'); H.settle();
+  const mine = g.bf.find(o => o.def.name === 'Grizzly Bears');
+  H.cast('op:Lightning Bolt', { pool: 'R', aim: mine }); H.settle();
+  check('op controls the Chimera now; Lightning Bolt was mine and didn\'t kill my Bears', og.bf.some(o => o.def.name === 'Perplexing Chimera') && g.bf.some(o => o.def.name === 'Grizzly Bears'), [g.bf.map(o => o.def.name), og.bf.map(o => o.def.name), H.log(/Chimera|Bolt|target|control/i, 10)]);
+  check('the Bolt is back in its owner\'s graveyard', og.you.graveyard.some(o => o.def.name === 'Lightning Bolt'), og.you.graveyard.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Tahngarth, First Mate: "Whenever an opponent attacks with one or more creatures, if Tahngarth is tapped, you may have that opponent gain
+// control of Tahngarth until end of combat. If you do, choose a player or planeswalker that opponent is attacking. Tahngarth is attacking
+// that player or planeswalker." (read/gain_control.js lend_attack; read/choose.js + read/restriction.js by; Game#takeControl eoc))
+console.log("Tahngarth, First Mate: lent to an attacking opponent until end of combat, attacking one of its defenders");
+row("tapped Tahngarth; op attacks op2: Tahngarth joins op's attack on op2 and comes back after combat", () => {
+  const H = mk({ me: ['Tahngarth, First Mate'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  H.put('me:Tahngarth, First Mate'); H.put('op:Hill Giant'); H.settle();
+  g.bf.find(o => o.def.name === 'Tahngarth, First Mate').tapped = true;
+  const l2 = o2.you.life, l1 = g.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'op2']] });
+  check('op2 took Hill Giant (3) + Tahngarth (5); I took nothing', o2.you.life === l2 - 8 && g.you.life === l1, [l2 - o2.you.life, l1 - g.you.life, H.log(/Tahngarth|attack|control/i, 10)]);
+  check('Tahngarth is mine again after combat', g.bf.some(o => o.def.name === 'Tahngarth, First Mate') && !og.bf.some(o => o.def.name === 'Tahngarth, First Mate'), [g.bf.map(o => o.def.name), og.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op attacking only me: Tahngarth is not lent", () => {
+  const H = mk({ me: ['Tahngarth, First Mate'], op: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Tahngarth, First Mate'); H.put('op:Hill Giant'); H.settle();
+  g.bf.find(o => o.def.name === 'Tahngarth, First Mate').tapped = true;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('Tahngarth never left me (op attacks only me)', !H.log(/controls Tahngarth until end of combat/i, 40).length && g.bf.some(o => o.def.name === 'Tahngarth, First Mate'), H.log(/Tahngarth/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("untapped Tahngarth: the trigger's 'if Tahngarth is tapped' fails: not lent", () => {
+  const H = mk({ me: ['Tahngarth, First Mate'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o2 = H.G('op2');
+  H.put('me:Tahngarth, First Mate'); H.put('op:Hill Giant'); H.settle();
+  const l2 = o2.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'op2']] });
+  check('op2 took only Hill Giant (3); Tahngarth stayed with me', o2.you.life === l2 - 3 && !H.log(/controls Tahngarth until end of combat/i, 40).length, [l2 - o2.you.life, H.log(/Tahngarth/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Valki, God of Lies // Tibalt, Cosmic Impostor: "When Valki enters, each opponent reveals their hand. For each opponent, exile a creature
+// card they revealed this way until Valki leaves the battlefield. / {X}: Choose a creature card exiled with Valki with mana value X. Valki
+// becomes a copy of that card." // "As Tibalt enters, you get an emblem with "You may play cards exiled with Tibalt, Cosmic Impostor, and you
+// may spend mana as though it were mana of any color to cast those spells."" (read/exile.js chooser you; read/choose.js by clone;
+// read/copy_permanent.js exiledWith mvX; read/replacement.js as_enter_emblem; read/grant_ability.js emblemLinkedPerm; Game#addEmblem linkSrc)
+console.log("Valki, God of Lies // Tibalt, Cosmic Impostor: steal-a-creature-card and copy it; Tibalt's emblem plays what Tibalt exiles");
+row("Valki enters: I exile a creature card from op's hand (my choice); {4}: Valki becomes a copy of Hill Giant; Valki leaves: the card goes back", () => {
+  const H = mk({ me: ['Valki, God of Lies', 'Lightning Bolt'], op: ['Grizzly Bears', 'Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('op:Grizzly Bears', 'hand'); H.put('op:Hill Giant', 'hand');
+  g.pilot.chooseCards = (gg, c) => [c.find(o => o.def.name === 'Hill Giant') || c[0]];
+  H.cast('me:Valki, God of Lies', { pool: 'BC' }); H.settle();
+  const ex = og.you.exile.find(o => o.def.name === 'Hill Giant');
+  check('Hill Giant is exiled with Valki; Grizzly Bears stays in op\'s hand', !!ex && og.you.hand.some(o => o.def.name === 'Grizzly Bears'), [og.you.exile.map(o => o.def.name), og.you.hand.map(o => o.def.name), H.log(/Valki|reveal|exile/i, 8)]);
+  check('{2}: nothing with mana value 2 exiled: no copy', H.activate('me:Valki, God of Lies', 0, { x: 2, pool: ['C', 'C'] }) !== undefined && g.bf.some(o => o.def.name === 'Valki, God of Lies // Tibalt, Cosmic Impostor' || o.def.name === 'Valki, God of Lies'), g.bf.map(o => o.def.name));
+  H.activate('me:Valki, God of Lies', 0, { x: 4, pool: ['C', 'C', 'C', 'C'] });
+  const v = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('{4}: Valki is now a copy of Hill Giant (3/3)', !!v && g.chars(v).power === 3 && g.chars(v).toughness === 3, [g.bf.map(o => o.def.name), H.log(/copy|Valki/i, 6)]);
+  H.cast('me:Lightning Bolt', { pool: 'R', aim: v }); H.settle();
+  check('the copy dies: Hill Giant goes back to op\'s hand', og.you.hand.some(o => o.def.name === 'Hill Giant') && !og.you.exile.some(o => o.def.name === 'Hill Giant'), [og.you.hand.map(o => o.def.name), H.log(/Hill Giant|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Tibalt enters: I get the emblem; +2 exiles each library's top card; I may play op's exiled card with any mana, even after Tibalt is gone", () => {
+  const H = mk({ me: ['Valki, God of Lies', 'Forest', 'Lightning Bolt'], op: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  { const c = H.put('op:Hill Giant', 'library'), L = og.you.library; L.splice(L.indexOf(c), 1); L.unshift(c); }
+  H.cast('me:Valki, God of Lies', { mode: 'back', pool: 'BRCCCCC' }); H.settle();
+  const tb = g.bf.find(o => /Tibalt/.test(o.def.name));
+  check('Tibalt is on the battlefield; I have the emblem', !!tb && (g.emblems || []).some(em => /cards exiled with Tibalt/i.test(em.text)), [g.bf.map(o => o.def.name), (g.emblems || []).map(em => em.text), H.log(/emblem|Tibalt/i, 6)]);
+  H.activate('me:Tibalt, Cosmic Impostor', 0, { loyalty: true });
+  const gb = og.you.exile.find(o => o.def.name === 'Hill Giant');
+  check('+2: op\'s Hill Giant exiled with Tibalt', !!gb && gb.exiledWith === tb, [og.you.exile.map(o => o.def.name), H.log(/exile/i, 6)]);
+  tb.counters.loyalty = 0; g.sba && g.sba(); H.settle();
+  check('Tibalt is gone', !g.bf.some(o => /Tibalt/.test(o.def.name)), g.bf.map(o => o.def.name));
+  g.syncExiledWith();
+  const mine = g.you.exile.find(o => o.def.name === 'Hill Giant');
+  check('I may still cast op\'s Hill Giant from exile, with any type of mana', !!mine && g.exilePlayable(mine) && mine.anyMana === true, [!!mine, mine && g.exilePlayable(mine)]);
+  g.table.active = g; g.you.pool.push('G', 'G', 'G', 'G');
+  const info = mine && g.castable(mine, 'exile');
+  check('cast it with {G}{G}{G}{G} (Hill Giant is red): it enters under my control', !!info && (g.cast(mine, info), H.settle(), g.bf.some(o => o.def.name === 'Hill Giant')), [!!info, g.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Rohirrim Chargers: "You may exert this creature as it attacks. / Whenever you exert a creature, reveal cards from the top of your library
+// until you reveal an Equipment card. Put that card onto the battlefield attached to that creature, then put the rest on the bottom of your
+// library in a random order." (read/keyword.js exert plain; read/trigger_state_trigger.js exerts; read/attach.js put_to_evt; Game#_plainExerts))
+console.log("Rohirrim Chargers: exerted as it attacks; the exert digs up an Equipment and attaches it");
+row("Chargers attacks: exerted; Bonesplitter (under a Forest) enters attached to it; the Forest goes to the bottom; Chargers stays tapped next untap", () => {
+  const H = mk({ me: ['Rohirrim Chargers', 'Bonesplitter'], op: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Rohirrim Chargers'); H.settle();
+  { const L = g.you.library, b = H.put('me:Bonesplitter', 'library'); L.splice(L.indexOf(b), 1); L.unshift(b); const f = L.find(o => o.def.name === 'Forest' && o !== b); L.splice(L.indexOf(f), 1); L.unshift(f); const d = L.find(o => o.def.name === 'Plains'); L.splice(L.indexOf(d), 1); L.unshift(d); }
+  const n0 = g.you.library.length, l0 = og.you.life;
+  H.turn('me', { attack: [['me:Rohirrim Chargers', 'op']] });
+  const ch = g.bf.find(o => o.def.name === 'Rohirrim Chargers'), bs = g.bf.find(o => o.def.name === 'Bonesplitter');
+  check('Chargers was exerted; Bonesplitter is on the battlefield attached to it', !!ch && ch.exerted && !!bs && bs.attachedTo === ch, [ch && ch.exerted, bs && bs.attachedTo && bs.attachedTo.def.name, H.log(/exert|Bonesplitter|reveal/i, 10)]);
+  check('the Forest under the Plains drawn went to the bottom', g.you.library[g.you.library.length - 1].def.name === 'Forest', g.you.library.slice(-2).map(o => o.def.name));
+  check('op took Chargers\' power +2 (Bonesplitter attached before damage)', og.you.life === l0 - (g.chars(ch).power), [l0 - og.you.life, g.chars(ch).power]);
+  H.turn('op', {}); H.turn('me', {});
+  check('exerted: Chargers didn\'t untap during my next untap step', g.bf.find(o => o.def.name === 'Rohirrim Chargers').tapped, H.log(/untap|Chargers/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("no Equipment in my library: Chargers is still exerted (it has the watcher); the reveal finds nothing and the cards go back", () => {
+  const H = mk({ me: ['Rohirrim Chargers'], op: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Rohirrim Chargers'); H.settle();
+  const n0 = g.you.library.length;
+  H.turn('me', { attack: [['me:Rohirrim Chargers', 'op']] });
+  check('no Equipment entered; my library keeps its cards (less the draw)', !g.bf.some(o => o.attachedTo) && g.you.library.length === n0 - 1, [g.you.library.length, n0, H.log(/reveal|exert/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Stangg, Echo Warrior: "Whenever Stangg attacks, create Stangg Twin, a legendary 3/4 red and green Human Warrior creature token. It enters
+// tapped and attacking. For each Aura and Equipment attached to Stangg, create a token that's a copy of it attached to Stangg Twin. Sacrifice
+// all tokens created this way at the beginning of the next end step." (read/repeat_for_each.js copy_attached; read/copy_permanent.js by;
+// read/sacrifice_forced.js "all tokens created this way" (ctx.last))
+console.log("Stangg, Echo Warrior: the Twin attacks with copies of Stangg's Auras and Equipment; all of them go at the end step");
+row("Stangg (Rancor, Bonesplitter) attacks: Stangg Twin enters attacking with a Rancor and a Bonesplitter token; op takes both; all three tokens go at end step", () => {
+  const H = mk({ me: ['Stangg, Echo Warrior', 'Rancor', 'Bonesplitter'], op: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const st = H.put('me:Stangg, Echo Warrior'); const r = H.put('me:Rancor'); const b = H.put('me:Bonesplitter');
+  r.attachedTo = st; b.attachedTo = st; g.dirty(); H.settle();
+  const l0 = og.you.life;
+  let mid = null;
+  H.turn('me', { attack: [['me:Stangg, Echo Warrior', 'op']], main2: () => { mid = g.bf.filter(o => o.isToken).map(o => [o.def.name, o.attachedTo ? o.attachedTo.def.name : null]); } });
+  const tw = ['Stangg Twin', null], rt = ['Rancor', 'Stangg Twin'], bt = ['Bonesplitter', 'Stangg Twin'];
+  check('after combat: Stangg Twin with a Rancor token and a Bonesplitter token attached', !!mid && [tw, rt, bt].every(x => mid.some(y => y[0] === x[0] && y[1] === x[1])) && mid.length === 3, mid);
+  check('op took Stangg (3/4 +4/+0 = 7) and the Twin (3/4 +4/+0 = 7): 14', og.you.life === l0 - 14, [l0 - og.you.life, H.log(/Stangg|Twin|attach|token/i, 10)]);
+  check('end step: all tokens created this way are sacrificed; Stangg keeps its own Rancor and Bonesplitter', !g.bf.some(o => o.isToken) && r.attachedTo === st && b.attachedTo === st, [g.bf.map(o => o.def.name + (o.isToken ? '*' : ''))]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Stangg with nothing attached: just the Twin, sacrificed at end step", () => {
+  const H = mk({ me: ['Stangg, Echo Warrior'], op: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Stangg, Echo Warrior'); H.settle();
+  const l0 = og.you.life;
+  H.turn('me', { attack: [['me:Stangg, Echo Warrior', 'op']] });
+  check('op took 3 + 3 = 6; no tokens left after the end step', og.you.life === l0 - 6 && !g.bf.some(o => o.isToken), [l0 - og.you.life, g.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Three Dog, Galaxy News DJ: "Whenever you attack, you may pay {2} and sacrifice an Aura attached to Three Dog. When you sacrifice an Aura
+// this way, for each other attacking creature you control, create a token that's a copy of that Aura attached to that creature."
+// (read/sacrifice_forced.js attached_aura; read/repeat_for_each.js sac_aura_each; read/copy_permanent.js by))
+console.log("Three Dog, Galaxy News DJ: pay {2}, sacrifice its Aura, a token copy of it on each other attacker");
+row("Three Dog (Rancor), Hill Giant and Gray Ogre attack: {2} paid, Rancor sacrificed (back to hand), a Rancor token on each of the other two", () => {
+  const H = mk({ me: ['Three Dog, Galaxy News DJ', 'Rancor', 'Hill Giant', 'Gray Ogre', 'Forest', 'Mountain'], op: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const td = H.put('me:Three Dog, Galaxy News DJ'), r = H.put('me:Rancor'); H.put('me:Hill Giant'); H.put('me:Gray Ogre'); H.put('me:Forest'); H.put('me:Mountain');
+  r.attachedTo = td; g.dirty(); H.settle();
+  let mid = null;
+  H.turn('me', { attack: [['me:Three Dog, Galaxy News DJ', 'op'], ['me:Hill Giant', 'op'], ['me:Gray Ogre', 'op']], main2: () => { mid = g.bf.filter(o => o.isToken).map(o => [o.def.name, o.attachedTo && o.attachedTo.def.name]); } });
+  check('a Rancor token on Hill Giant and on Gray Ogre; none on Three Dog', !!mid && mid.length === 2 && ['Hill Giant', 'Gray Ogre'].every(n => mid.some(x => x[0] === 'Rancor' && x[1] === n)), [mid, H.log(/Three Dog|Rancor|pays|sacrific/i, 10)]);
+  check('{2} paid; the real Rancor was sacrificed (and returned to my hand by its own trigger)', H.log(/pays \{2\}/, 20).length > 0 && g.you.hand.some(o => o.def.name === 'Rancor') && !g.bf.some(o => o.def.name === 'Rancor' && !o.isToken), [H.log(/pays|Rancor/i, 8), g.you.hand.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Three Dog attacks alone: the AI doesn't pay or sacrifice (no other attacker)", () => {
+  const H = mk({ me: ['Three Dog, Galaxy News DJ', 'Rancor', 'Forest', 'Mountain'], op: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const td = H.put('me:Three Dog, Galaxy News DJ'), r = H.put('me:Rancor'); H.put('me:Forest'); H.put('me:Mountain');
+  r.attachedTo = td; g.dirty(); H.settle();
+  H.turn('me', { attack: [['me:Three Dog, Galaxy News DJ', 'op']] });
+  check('Rancor stays on Three Dog; no tokens', r.zone === 'battlefield' && r.attachedTo === td && !g.bf.some(o => o.isToken), [r.zone, H.log(/Three Dog|declines|Rancor/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Chef's Kiss: "Gain control of target spell that targets only a single permanent or player. Copy it, then reselect the targets at random for
+// the spell and the copy. The new targets can't be you or a permanent you control." (read/gain_control.js spell single; read/copy_spell.js kiss))
+console.log("Chef's Kiss: steal a single-target spell, copy it, both re-aimed at random away from me and mine");
+row("op's Lightning Bolt at my Hill Giant: Kiss takes it; the Bolt and its copy hit op/op2 or their creatures, never me or mine", () => {
+  const H = mk({ me: ["Chef's Kiss", 'Hill Giant'], op: ['Lightning Bolt', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  const hg = H.put('me:Hill Giant'); H.put('op:Gray Ogre'); H.settle();
+  g.rng = (() => { let i = 0; const v = [0.99, 0.0]; return () => v[i++ % v.length]; })();
+  H.respondWith('me', "Chef's Kiss");
+  H.cast('op:Lightning Bolt', { pool: 'R', aim: hg }); H.settle();
+  check('I responded with Chef\'s Kiss and took the Bolt', H.log(/gains control of Lightning Bolt/i, 40).length > 0 && !H.asked.some(x => /NOT CASTABLE/.test(x)), [H.asked, H.log(/Kiss|control/i, 6)]);
+  check('my Hill Giant lives, my life is untouched', g.bf.includes(hg) && hg.damage === 0 && g.you.life === 40, [g.bf.map(o => o.def.name), hg.damage, g.you.life]);
+  const dealt = (40 - og.you.life) + (40 - o2.you.life) + (og.bf.some(o => o.def.name === 'Gray Ogre') ? 0 : 3);
+  check('two Bolts (the stolen one and its copy) went elsewhere: 6 damage among op, op2 and Gray Ogre', dealt === 6, [40 - og.you.life, 40 - o2.you.life, og.bf.map(o => o.def.name), H.log(/Bolt|now targets|keeps|copy|control/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Kiss with nothing to take (no spell on the stack): can't be cast", () => {
+  const H = mk({ me: ["Chef's Kiss"], op: [] }, { ai: true, cards });
+  check('no target: not castable', H.cast("me:Chef's Kiss", { pool: 'RRR' }) === null, H.log(/Kiss/i, 4));
+});
+// (Zevlor, Elturel Exile: "{2}, {T}: When you next cast an instant or sorcery spell that targets only a single opponent or a single permanent
+// an opponent controls this turn, for each other opponent, choose that player or a permanent they control, copy that spell, and the copy
+// targets the chosen player or permanent." (read/copy_spell.js next_zev / zev_each; Game rec.evtTest))
+console.log("Zevlor, Elturel Exile: the next single-opponent spell is copied at each other opponent");
+row("{2},{T}; Giant Growth on my own creature doesn't use it; Lightning Bolt at op: a copy hits op2", () => {
+  const H = mk({ me: ['Zevlor, Elturel Exile', 'Giant Growth', 'Lightning Bolt', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  H.put('me:Zevlor, Elturel Exile'); const hg = H.put('me:Hill Giant'); H.settle();
+  check('activated', H.activate('me:Zevlor, Elturel Exile', 0, { pool: ['C', 'C'] }) === true, H.log(/Zevlor|next/i, 4));
+  H.cast('me:Giant Growth', { pool: 'G', aim: hg }); H.settle();
+  check('Giant Growth on my creature: no copy', !H.log(/copy/i, 10).some(l => /Giant Growth/.test(l)), H.log(/Giant Growth|copy/i, 6));
+  const lo = og.you.life, l2 = o2.you.life;
+  H.cast('me:Lightning Bolt', { pool: 'R', aim: 'op' }); H.settle();
+  check('op took 3 from the Bolt, op2 took 3 from its copy', lo - og.you.life === 3 && l2 - o2.you.life === 3, [lo - og.you.life, l2 - o2.you.life, H.log(/Bolt|copy|targets/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Bolt at op's Gray Ogre: the copy goes to a permanent of op2's (their Hill Giant), not to op2", () => {
+  const H = mk({ me: ['Zevlor, Elturel Exile', 'Lightning Bolt'], op: ['Gray Ogre'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  H.put('me:Zevlor, Elturel Exile'); const ogre = H.put('op:Gray Ogre'); H.put('op2:Hill Giant'); H.settle();
+  H.activate('me:Zevlor, Elturel Exile', 0, { pool: ['C', 'C'] });
+  const l2 = o2.you.life;
+  H.cast('me:Lightning Bolt', { pool: 'R', aim: ogre }); H.settle();
+  check('Gray Ogre and op2\'s Hill Giant both died; op2\'s life untouched', !og.bf.some(o => o.def.name === 'Gray Ogre') && !o2.bf.some(o => o.def.name === 'Hill Giant') && o2.you.life === l2, [og.bf.map(o => o.def.name), o2.bf.map(o => o.def.name), H.log(/Bolt|copy|targets/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// T326 (Bloodthirsty Adversary): "When this creature enters, you may pay {2}{R} any number of times. When you pay this cost one or more
+// times, put that many +1/+1 counters on this creature, then exile up to that many target instant and/or sorcery cards with mana value 3
+// or less from your graveyard and copy them. You may cast any number of the copies without paying their mana costs." (read/repeat_for_each.js
+// 'paid_times', read/copy_spell.js cast_copy of 'exiled' all free)
+console.log("Bloodthirsty Adversary: paid twice, two counters, two graveyard spells exiled and cast free");
+row("enters with 6 spare mana: pays {2}{R} twice, 2 counters, Bolt and Shock exiled from the graveyard and cast as free copies", () => {
+  const H = mk({ me: ['Bloodthirsty Adversary', 'Lightning Bolt', 'Shock', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  const bolt = H.put('me:Lightning Bolt', 'graveyard'), shock = H.put('me:Shock', 'graveyard'); H.put('me:Divination', 'graveyard'); H.settle();
+  const lives = og.you.life + o2.you.life;
+  H.cast('me:Bloodthirsty Adversary', { pool: ['R', 'C', 'R', 'R', 'C', 'C', 'C', 'C'] }); H.settle();
+  const adv = H.find('me:Bloodthirsty Adversary', ['battlefield']);
+  check('paid twice', H.log(/pays \{2\}\{R\} × 2/, 20).length === 1, H.log(/pays|Adversary/, 10));
+  check('two +1/+1 counters', adv && ((adv.counters || {})['+1/+1'] || 0) === 2, adv && adv.counters);
+  check('Bolt and Shock exiled, Divination left (mv 3 but a sorcery: either may go; up to two)', bolt.zone === 'exile' && shock.zone === 'exile', [bolt.zone, shock.zone]);
+  check('5 damage dealt to opponents by the free copies', lives - (og.you.life + o2.you.life) === 5, [lives - (og.you.life + o2.you.life), H.log(/casts a copy|damage/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("no spare mana after casting it: pays nothing, no counters, nothing exiled", () => {
+  const H = mk({ me: ['Bloodthirsty Adversary', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const bolt = H.put('me:Lightning Bolt', 'graveyard'); H.settle();
+  H.cast('me:Bloodthirsty Adversary', { pool: ['R', 'C'] }); H.settle();
+  const adv = H.find('me:Bloodthirsty Adversary', ['battlefield']);
+  check('on the battlefield, no counters', adv && !((adv.counters || {})['+1/+1']), adv && adv.counters);
+  check('Bolt still in the graveyard', bolt.zone === 'graveyard', bolt.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// T326 (Mirror Match): "Cast this spell only during the declare blockers step. For each creature attacking you or a planeswalker you
+// control, create a token that's a copy of that creature and that's blocking that creature. Exile those tokens at end of combat."
+// (read/repeat_for_each.js 'mirror_block'; pilot: cast once blocks are declared when an attacker faces it)
+console.log("Mirror Match: a blocking token copy of each creature attacking you, exiled at end of combat");
+row("op attacks me with Hill Giant and Horned Turtle: Mirror Match after blocks, the Giants trade, the Turtle copy is exiled at end of combat, I take nothing", () => {
+  const H = mk({ me: ['Mirror Match', 'Island', 'Island', 'Island', 'Island', 'Island', 'Island'], op: ['Hill Giant', 'Horned Turtle'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  for (let i = 0; i < 6; i++) H.put('me:Island');
+  H.put('me:Mirror Match', 'hand');
+  const hg = H.put('op:Hill Giant'), ht = H.put('op:Horned Turtle'); H.settle();
+  { const base = H.sim.makePilot({ interaction: 'fire' }); g.pilot.respond = (gg, v) => base.respond.call(g.pilot, gg, v); }   // (the AI's own responses, as sim-part-t162)
+  const life = g.you.life;
+  let midTokens = null;
+  H.turn('op', { attack: [['op:Hill Giant', 'me'], ['op:Horned Turtle', 'me']] });
+  check('Mirror Match cast', H.log(/cast Mirror Match/, 40).length >= 1, H.log(/Mirror|block|token/i, 12));
+  check('no damage to me', g.you.life === life, [life, g.you.life]);
+  check('op\'s Hill Giant died (blocked by its copy)', hg.zone === 'graveyard', hg.zone);
+  check('Horned Turtle still alive', ht.zone === 'battlefield', ht.zone);
+  check('no token copies left on my battlefield', !g.bf.some(o => o.isToken), g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("cast only during the declare blockers step: not castable in my main phase", () => {
+  const H = mk({ me: ['Mirror Match', 'Island', 'Island', 'Island', 'Island', 'Island', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (let i = 0; i < 6; i++) H.put('me:Island');
+  const mm = H.put('me:Mirror Match', 'hand'); H.settle();
+  check('not castable now', !g.castable(mm, 'hand'), 'castable');
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op attacks op2, not me: Mirror Match stays in my hand", () => {
+  const H = mk({ me: ['Mirror Match', 'Island', 'Island', 'Island', 'Island', 'Island', 'Island'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (let i = 0; i < 6; i++) H.put('me:Island');
+  const mm = H.put('me:Mirror Match', 'hand');
+  H.put('op:Hill Giant'); H.settle();
+  { const base = H.sim.makePilot({ interaction: 'fire' }); g.pilot.respond = (gg, v) => base.respond.call(g.pilot, gg, v); }
+  H.turn('op', { attack: [['op:Hill Giant', 'op2']] });
+  check('still in hand', mm.zone === 'hand', mm.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// T326 (Kaya, Spirits' Justice): "Whenever one or more creatures you control and/or creature cards in your graveyard are put into exile,
+// you may choose a creature card from among them. Until end of turn, target token you control becomes a copy of it, except it has
+// flying." (cards.js re-files it as an exiled trigger; read/trigger_exiled.js kind 'creature'; read/copy_permanent.js 'batch_card_token')
+// "−2: Exile target creature you control. For each other player, exile up to one target creature that player controls." (per_opp)
+console.log("Kaya, Spirits' Justice: a token becomes a copy of a creature card exiled from your battlefield or graveyard");
+const kayaSpirit = g => g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Spirit', types: 'Creature — Spirit', pt: '1/1', colors: ['W', 'B'] }));
+row("Swords to Plowshares on my Hill Giant: my Spirit token becomes a Hill Giant with flying until end of turn", () => {
+  const H = mk({ me: ["Kaya, Spirits' Justice", 'Swords to Plowshares', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put("me:Kaya, Spirits' Justice"); const hg = H.put('me:Hill Giant'); const tk = kayaSpirit(g); H.settle();
+  H.cast('me:Swords to Plowshares', { aim: hg }); H.settle();
+  check('Hill Giant exiled', hg.zone === 'exile', hg.zone);
+  check('the token is a Hill Giant 3/3 with flying', tk.zone === 'battlefield' && tk.def.name === 'Hill Giant' && g.chars(tk).power === 3 && g.chars(tk).keywords.has('flying'), [tk.zone, tk.def.name, g.chars(tk).power, [...g.chars(tk).keywords]]);
+  check('still a token', tk.isToken === true, tk.isToken);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the copy ends at end of turn: the token is a 1/1 Spirit again", () => {
+  const H = mk({ me: ["Kaya, Spirits' Justice", 'Swords to Plowshares', 'Hill Giant', 'Plains', 'Plains'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put("me:Kaya, Spirits' Justice"); const hg = H.put('me:Hill Giant'); const tk = kayaSpirit(g); H.settle();
+  let mid = null;
+  H.turn('me', { main1: () => { H.cast('me:Swords to Plowshares', { aim: hg, keepTurn: true }); H.settle(); mid = tk.def.name; } });
+  check('a Hill Giant during the turn', mid === 'Hill Giant', mid);
+  check('a Spirit after it', tk.def.name === 'Spirit' && g.chars(tk).power === 1, [tk.def.name, g.chars(tk).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("+2: surveil 2, then Gray Ogre exiled from my graveyard: my token becomes a Gray Ogre with flying", () => {
+  const H = mk({ me: ["Kaya, Spirits' Justice", 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put("me:Kaya, Spirits' Justice"); const ogre = H.put('me:Gray Ogre', 'graveyard'); const tk = kayaSpirit(g); H.settle();
+  H.activate("me:Kaya, Spirits' Justice", 0, { loyalty: true, aim: ogre }); H.settle();
+  check('Gray Ogre exiled', ogre.zone === 'exile', [ogre.zone, H.log(/exile|surveil/i, 6)]);
+  check('the token is a Gray Ogre with flying', tk.def.name === 'Gray Ogre' && g.chars(tk).keywords.has('flying'), [tk.def.name, H.log(/copy|token/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("an opponent's creature exiled: no trigger, the token stays a Spirit", () => {
+  const H = mk({ me: ["Kaya, Spirits' Justice", 'Swords to Plowshares'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put("me:Kaya, Spirits' Justice"); const hg = H.put('op:Hill Giant'); const tk = kayaSpirit(g); H.settle();
+  H.cast('me:Swords to Plowshares', { aim: hg }); H.settle();
+  check('op\'s Hill Giant exiled', hg.zone === 'exile', hg.zone);
+  check('the token is still a Spirit', tk.def.name === 'Spirit', tk.def.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("−2: my Gray Ogre and one creature of each opponent exiled; my token becomes the Gray Ogre", () => {
+  const H = mk({ me: ["Kaya, Spirits' Justice", 'Gray Ogre'], op: ['Hill Giant'], op2: ['Horned Turtle'] }, { ai: true, cards });
+  const g = H.G('me');
+  const k = H.put("me:Kaya, Spirits' Justice"); const ogre = H.put('me:Gray Ogre'), hg = H.put('op:Hill Giant'), ht = H.put('op2:Horned Turtle'); const tk = kayaSpirit(g); H.settle();
+  H.activate("me:Kaya, Spirits' Justice", 2, { loyalty: true }); H.settle();
+  check('all three exiled', ogre.zone === 'exile' && hg.zone === 'exile' && ht.zone === 'exile', [ogre.zone, hg.zone, ht.zone, H.log(/exile/i, 8)]);
+  check('the token became my Gray Ogre (the only creature of mine exiled)', tk.def.name === 'Gray Ogre', [tk.def.name, H.log(/copy|token/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// T326 (Grip of Chaos): "Whenever a spell or ability is put onto the stack, if it has a single target, reselect its target at random.
+// (Select from among all legal targets.)" (cards.js: one stack_put trigger; read/trigger_stack_put.js; Table#push / #collect;
+// read/choose.js 'reselect_random')
+console.log("Grip of Chaos: each single-target spell or ability has its target reselected at random");
+const gripRng = (H, v) => { for (const s of ['me', 'op', 'op2']) H.G(s).rng = () => v; };
+row("rng 0: Lightning Bolt at op is reselected and keeps op (3 to op)", () => {
+  const H = mk({ me: ['Grip of Chaos', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const og = H.G('op'); H.put('me:Grip of Chaos'); H.settle(); gripRng(H, 0);
+  const lo = og.you.life;
+  H.cast('me:Lightning Bolt', { aim: 'op' }); H.settle();
+  check('Grip triggered', H.log(/Grip of Chaos triggers/, 12).length === 1, H.log(/Grip|Bolt|target/i, 8));
+  check('kept its target', H.log(/keeps its target/, 12).length === 1, H.log(/Grip|Bolt|target/i, 8));
+  check('op took 3', lo - og.you.life === 3, lo - og.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("rng 0.999: the Bolt's target moves to the last legal target; op takes nothing", () => {
+  const H = mk({ me: ['Grip of Chaos', 'Lightning Bolt'], op: [], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2'); H.put('me:Grip of Chaos'); const hg = H.put('op2:Hill Giant'); H.settle(); gripRng(H, 0.999);
+  const lo = og.you.life, l2 = o2.you.life, lm = g.you.life;
+  H.cast('me:Lightning Bolt', { aim: 'op' }); H.settle();
+  check('op untouched', og.you.life === lo, [lo, og.you.life, H.log(/Grip|Bolt|target/i, 8)]);
+  check('3 damage landed elsewhere', (l2 - o2.you.life) + (lm - g.you.life) === 3 || hg.zone === 'graveyard' || (hg.damage || 0) === 3, [l2 - o2.you.life, lm - g.you.life, hg.zone, hg.damage]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Divination has no target: no trigger", () => {
+  const H = mk({ me: ['Grip of Chaos', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Grip of Chaos'); H.settle();
+  H.cast('me:Divination'); H.settle();
+  check('no Grip trigger', H.log(/Grip of Chaos triggers/, 12).length === 0, H.log(/Grip/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("an activated ability (Prodigal Pyromancer's ping at op) triggers it too; rng 0 keeps op", () => {
+  const H = mk({ me: ['Grip of Chaos', 'Prodigal Pyromancer'], op: [], op2: [] }, { ai: true, cards });
+  const og = H.G('op'); H.put('me:Grip of Chaos'); const pp = H.put('me:Prodigal Pyromancer'); pp.sick = false; pp.enteredTurn = -1; H.settle(); gripRng(H, 0);
+  const lo = og.you.life;
+  H.activate('me:Prodigal Pyromancer', 0, { aim: 'op' }); H.settle();
+  check('Grip triggered on the activation', H.log(/Grip of Chaos triggers/, 12).length === 1, H.log(/Grip|Pyromancer|target/i, 8));
+  check('op took 1', lo - og.you.life === 1, lo - og.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("a triggered ability (Flametongue Kavu's enters trigger, 4 to a creature) triggers it too: rng 0.999 moves it to the last legal creature", () => {
+  const H = mk({ me: ['Grip of Chaos', 'Flametongue Kavu'], op: ['Hill Giant'], op2: ['Horned Turtle'] }, { ai: true, cards });
+  H.put('me:Grip of Chaos'); const hg = H.put('op:Hill Giant'), ht = H.put('op2:Horned Turtle'); H.settle(); gripRng(H, 0.999);
+  H.cast('me:Flametongue Kavu'); H.settle();
+  check('Grip triggered on the Kavu trigger', H.log(/Grip of Chaos triggers/, 20).length >= 1, H.log(/Grip|Kavu|target/i, 10));
+  check('4 damage dealt to one creature', [hg, ht, H.find('me:Flametongue Kavu', ['battlefield', 'graveyard'])].some(o => o && (o.zone === 'graveyard' || (o.damage || 0) === 4)), H.log(/damage|Grip|dies/i, 10));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// T326 (Sudden Substitution): "Split second. Exchange control of target noncreature spell and target creature. Then the spell's
+// controller may choose new targets for it." (read/gain_control.js SUBST 'exch_spell' / 'exch_creature'; effects.js stealSpell 'may')
+console.log("Sudden Substitution: an opponent's spell for my creature; I may aim the spell anew");
+row("op's Lightning Bolt at me: I take the Bolt and give op my Gray Ogre; the Bolt no longer hits me", () => {
+  const H = mk({ me: ['Sudden Substitution', 'Gray Ogre'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const ogre = H.put('me:Gray Ogre'); H.settle();
+  H.respondWith('me', 'Sudden Substitution');
+  H.cast('op:Lightning Bolt', { pool: 'R', aim: 'player:me' }); H.settle();
+  check('Substitution cast', H.log(/cast Sudden Substitution/, 30).length === 1 && !H.asked.some(x => /NOT CASTABLE/.test(x)), [H.asked, H.log(/Substitution|control/i, 6)]);
+  check('I took control of the Bolt', H.log(/gains control of Lightning Bolt/i, 30).length > 0, H.log(/control/i, 6));
+  check('op controls my Gray Ogre', og.bf.includes(ogre) || (ogre.home === g && og.bf.includes(ogre)) || H.log(/op gains control of Gray Ogre/, 30).length === 1, [og.bf.map(o => o.def.name), H.log(/control/i, 6)]);
+  check('my life untouched', g.you.life === 40, g.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's Lightning Bolt at me with no creature anywhere: no creature target, Substitution not cast, I take 3", () => {
+  const H = mk({ me: ['Sudden Substitution'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.respondWith('me', 'Sudden Substitution');
+  H.cast('op:Lightning Bolt', { pool: 'R', aim: 'player:me' }); H.settle();
+  check('not cast', H.log(/cast Sudden Substitution/, 30).length === 0, H.log(/Substitution/i, 6));
+  check('I took 3', g.you.life === 37, g.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("split second: while it is on the stack op can't respond", () => {
+  const H = mk({ me: ['Sudden Substitution', 'Gray Ogre'], op: ['Lightning Bolt', 'Shock'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Gray Ogre'); H.settle();
+  H.respondWith('me', 'Sudden Substitution');
+  H.respondWith('op', 'Shock', { aim: 'player:me' });
+  H.cast('op:Lightning Bolt', { pool: 'R', aim: 'player:me' }); H.settle();
+  check('op\'s Shock not cast in response to Substitution', H.log(/cast Shock/, 30).length === 0 || H.log(/cast Shock/, 30).length === 1 && H.log(/cast Sudden Substitution/, 30).length === 1 && H.log(/./, 60).findIndex(l => /cast Shock/.test(l)) < H.log(/./, 60).findIndex(l => /cast Sudden Substitution/.test(l)), H.log(/cast/i, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// T326 (Aeon Engine): "{T}, Exile this artifact: Reverse the game's turn order." (read/restriction.js 'reverse_turns'; effects.js:
+// Table#dir = -dir; Table#play takes the seat after the last in the current direction, nextLiving / orderFrom read it)
+console.log("Aeon Engine: the turn order runs the other way");
+row("activate: the Engine is exiled; the next seat after me is op2 now, not op", () => {
+  const H = mk({ me: ['Aeon Engine'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), T = g.table;
+  const ae = H.put('me:Aeon Engine'); ae.tapped = false; H.settle();
+  check('before: op is next', T.nextLiving(g) === H.G('op'), T.nextLiving(g).name);
+  H.activate('me:Aeon Engine', 0, { keepTurn: true }); H.settle();
+  check('Engine exiled', g.you.exile.includes(ae) && !g.bf.includes(ae), ae.zone);
+  check('dir reversed', T.dir === -1, T.dir);
+  check('after: op2 is next', T.nextLiving(g) === H.G('op2'), T.nextLiving(g).name);
+  check('order from me: me, op2, op', T.orderFrom(g).map(x => x.seat).join() === [g.seat, H.G('op2').seat, H.G('op').seat].join(), T.orderFrom(g).map(x => x.seat));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("enters tapped: no activation the turn it is played", () => {
+  const H = mk({ me: ['Aeon Engine'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ae = H.put('me:Aeon Engine'); H.settle();
+  check('tapped', ae.tapped === true, ae.tapped);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("twice reversed: back to the first order", () => {
+  const H = mk({ me: ['Aeon Engine'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), T = g.table;
+  const ae = H.put('me:Aeon Engine'); ae.tapped = false; H.settle();
+  H.activate('me:Aeon Engine', 0, { keepTurn: true }); H.settle();
+  T.dir = -(T.dir || 1);
+  check('op next again', T.nextLiving(g) === H.G('op'), T.nextLiving(g).name);
+});
+row("Table#play: reversed during seat 0's first turn, seat 2 takes the next turn, then 1, then 0", () => {
+  const { Table } = require('../engine2/sim/table');
+  const order = [];
+  const games = [0, 1, 2, 3].map(s => ({ seat: s, name: 'S' + s, eliminated: false, turn: 0, you: { life: 40 }, bf: [], setup() {}, openingHandActions() {} }));
+  const fake = { games, opts: { maxTurns: 2 }, log: [], note() {}, dir: 1,
+    seatTurn(g) { order.push(g.seat); if (order.length === 1) this.dir = -1; } };
+  Table.prototype.play.call(fake);
+  check('order 0,3,2,1 then 0,3,2,1', order.join() === '0,3,2,1,0,3,2,1', order);
+  const o2 = [], f2 = Object.assign({}, fake, { dir: undefined, seatTurn(g) { o2.push(g.seat); } });
+  Table.prototype.play.call(f2);
+  check('unreversed: 0,1,2,3 each round', o2.join() === '0,1,2,3,0,1,2,3', o2);
+  const o3 = [], f3 = Object.assign({}, fake, { dir: undefined, seatTurn(g) { o3.push(g.seat); if (o3.length === 2) { this.dir = -1; games[0].eliminated = true; } } });
+  Table.prototype.play.call(f3); games[0].eliminated = false;
+  check('reversed on seat 1 with seat 0 out: 0,1 then 3,2,1,3', o3.join() === '0,1,3,2,1,3', o3);
+});
+// T326 (Bamboozling Beeble): "{1}, {T}: The next time target player would roll one or more dice this turn, instead they roll that many
+// dice plus one and you choose one of those rolls to ignore." (filed as a scry: cards.js makes it the die roll, read/roll_die.js
+// next_extra; effects.js rollDiceN: one die more, the Beeble's controller ignores one: the highest of another's roll, the lowest of its own)
+console.log("Bamboozling Beeble: the next roll this turn is one die more, and I ignore one");
+row("aimed at op: op's next roll is two dice, I ignore the higher; the roll after is one die", () => {
+  const H = mk({ me: ['Bamboozling Beeble'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), E = require('../engine2/sim/effects');
+  const bb = H.put('me:Bamboozling Beeble'); bb.summoningSick = false; bb.enteredTurn = -1; H.settle();
+  H.activate('me:Bamboozling Beeble', 0, { keepTurn: true, pool: ['C'], aim: 'player:op' }); H.settle();
+  check('op marked', og.nextDiceExtra && og.nextDiceExtra.by === g, og.nextDiceExtra && og.nextDiceExtra.src);
+  check('Beeble tapped', bb.tapped === true, bb.tapped);
+  const r = E.rollDiceN(og, 1, 6, {});
+  check('one result', r.length === 1, r);
+  check('I ignore one', H.log(/ignores a roll of \d \(Bamboozling Beeble\)/, 10).length === 1, H.log(/ignores|roll/i, 6));
+  const r2 = E.rollDiceN(og, 1, 6, {});
+  check('only once', r2.length === 1 && H.log(/ignores a roll of/, 10).length === 1, H.log(/ignores/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("aimed at me: I roll one die more and drop the lowest (rolls seeded high and low)", () => {
+  const H = mk({ me: ['Bamboozling Beeble'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), E = require('../engine2/sim/effects');
+  const bb = H.put('me:Bamboozling Beeble'); bb.summoningSick = false; bb.enteredTurn = -1; H.settle();
+  H.activate('me:Bamboozling Beeble', 0, { keepTurn: true, pool: ['C'], aim: 'player:me' }); H.settle();
+  check('me marked', g.nextDiceExtra && g.nextDiceExtra.by === g, g.nextDiceExtra);
+  const seq = [0.0, 0.99]; let i = 0; const was = g.rng; g.rng = () => seq[i++ % 2];
+  const r = E.rollDiceN(g, 1, 6, {}); g.rng = was;
+  check('kept the 6', r.length === 1 && r[0] === 6, r);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("aimed at op, seeded 1 and 6: I make op keep the 1", () => {
+  const H = mk({ me: ['Bamboozling Beeble'], op: [], op2: [] }, { ai: true, cards });
+  const og = H.G('op'), E = require('../engine2/sim/effects');
+  const bb = H.put('me:Bamboozling Beeble'); bb.summoningSick = false; bb.enteredTurn = -1; H.settle();
+  H.activate('me:Bamboozling Beeble', 0, { keepTurn: true, pool: ['C'], aim: 'player:op' }); H.settle();
+  const seq = [0.0, 0.99]; let i = 0; const was = og.rng; og.rng = () => seq[i++ % 2];
+  const r = E.rollDiceN(og, 1, 6, {}); og.rng = was;
+  check('op keeps 1', r.length === 1 && r[0] === 1, r);
+});
+// T326 (Synthesis Pod): "{1}{U/P}, {T}, Exile a spell you control: Target opponent reveals cards from the top of their library until they
+// reveal a card with mana value equal to 1 plus the exiled spell's mana value. Exile that card, then that player shuffles. You may cast
+// that exiled card without paying its mana cost." (read/activated.js 'exile_spell': Game#activatable, the spell off the stack into exile,
+// ctx.exiledWay; read/reveal.js: effects.js peekUntilOther hitTo 'exile', the amount counted as it resolves; the cast: play_from_zone
+// cast_now; pilot.respond: the AI trades a cheap spell of its own on the stack)
+console.log("Synthesis Pod: my spell on the stack for an opponent's card of one more mana value, cast free");
+const podSetup = (opLib) => {
+  const H = mk({ me: ['Synthesis Pod', 'Gray Ogre', 'Hill Giant', 'Island'], op: ['Hill Giant', 'Forest', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  { const base = H.sim.makePilot({ interaction: 'fire' }); g.pilot.respond = (gg, v) => base.respond.call(g.pilot, gg, v); }
+  const pod = H.put('me:Synthesis Pod'); pod.tapped = false; H.put('me:Island'); H.put('me:Island');
+  for (const n of opLib.slice().reverse()) { const c = H.put('op:' + n, 'library'), L = og.you.library; L.splice(L.indexOf(c), 1); L.unshift(c); }
+  H.settle();
+  return { H, g, og, pod };
+};
+const podRec = pod => pod.def.activated.findIndex(r => /Exile a spell you control/.test(r.a.text));
+row("I cast Gray Ogre (3): the AI exiles it with the Pod; op reveals to Hill Giant (4), it is exiled, op shuffles; I cast it free", () => {
+  const { H, g, og, pod } = podSetup(['Forest', 'Forest', 'Hill Giant']);
+  const ogre = H.put('me:Gray Ogre', 'hand');
+  H.cast('me:Gray Ogre', { pool: 'RRR' }); H.settle();
+  check('Pod activated, tapped', pod.tapped === true && H.log(/exiles Gray Ogre from the stack to pay/, 40).length === 1, H.log(/Pod|exiles|stack/i, 8));
+  check('Ogre in my exile, not on the battlefield', g.you.exile.includes(ogre) && !g.bf.includes(ogre), ogre.zone);
+  const hg = g.bf.find(o => o.def.name === 'Hill Giant');
+  check("op's Hill Giant on my battlefield, exiled first", !!hg && H.log(/Hill Giant is exiled/, 40).length === 1, g.bf.map(o => o.def.name));
+  check('cast without paying', H.log(/cast Hill Giant/i, 40).length >= 1, H.log(/Hill Giant/, 8));
+  check('the Forests stay in op library', og.you.library.filter(o => o.def.name === 'Forest').length >= 2, og.you.library.length);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("I cast Hill Giant (4): too costly to trade, the Pod stays untapped and the Giant resolves", () => {
+  const { H, g, pod } = podSetup(['Forest', 'Gray Ogre']);
+  H.put('me:Hill Giant', 'hand');
+  H.cast('me:Hill Giant', { pool: 'RRRR' }); H.settle();
+  check('Pod untapped', pod.tapped === false, H.log(/Pod/, 4));
+  check('Giant on my battlefield', g.bf.some(o => o.def.name === 'Hill Giant'), g.bf.map(o => o.def.name));
+});
+row("no spell of mine on the stack: the Pod can't be activated", () => {
+  const { H, g, pod } = podSetup([]);
+  check('not activatable', !g.activatable(pod, pod.def.activated[podRec(pod)]), 'activatable');
+});
+row("no card of that mana value in op's library: all revealed, none exiled, nothing cast; my Ogre stays exiled", () => {
+  const { H, g, og, pod } = podSetup([]);
+  for (const o of og.you.library.slice()) if ((o.def.mv || 0) === 4) { og.you.library.splice(og.you.library.indexOf(o), 1); }
+  const ogre = H.put('me:Gray Ogre', 'hand'); const n0 = og.you.library.length;
+  H.cast('me:Gray Ogre', { pool: 'RRR' }); H.settle();
+  check('Pod used', pod.tapped === true, H.log(/Pod|stack/i, 6));
+  check('none fits', H.log(/reveals \d+ cards? \(none fits\)/, 30).length === 1, H.log(/reveals/, 4));
+  check('library kept whole', og.you.library.length === n0, [n0, og.you.library.length]);
+  check('Ogre exiled', g.you.exile.includes(ogre), ogre.zone);
+});
+// T326 (Mana Cache): "At the beginning of each player's end step, put a charge counter on this enchantment for each untapped land that
+// player controls. Remove a charge counter from this enchantment: Add {C}. Any player may activate this ability but only during their
+// turn before the end step." (read/any_activate.js manaOf: Game#sources, each player's own turn before its end step, another player's
+// Mana Cache too; a no-{T} counter-cost mana ability is used once per counter in one payment)
+console.log("Mana Cache: charge counters for each player's untapped lands; anyone spends them on their own turn");
+const { parseCost: pcMC } = require('../engine2/sim/mana');
+row("op's end step: one counter for each of op's untapped lands (my untapped Island not counted)", () => {
+  const H = mk({ me: ['Mana Cache', 'Island'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const mc = H.put('me:Mana Cache'); H.put('op:Forest'); H.put('op:Forest'); H.put('op:Forest'); H.put('me:Island'); H.settle();
+  H.turn('op', {});
+  check('3 charge counters', (mc.counters || {}).charge === 3, mc.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's main phase: op pays {5} with three Forests and two of my Mana Cache's counters", () => {
+  const H = mk({ me: ['Mana Cache'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const mc = H.put('me:Mana Cache'); H.put('op:Forest'); H.put('op:Forest'); H.put('op:Forest'); H.settle(); mc.counters = { charge: 2 };
+  let r = {};
+  H.turn('op', { main1: () => { r.op = og.sources().filter(s => s.obj === mc).length; r.me = g.sources().filter(s => s.obj === mc).length;
+    r.six = !!og.planPay(pcMC('{6}')); const p = og.planPay(pcMC('{5}')); r.five = !!p; if (p) og.pay(p); r.left = (mc.counters || {}).charge; } });
+  check("op may use my Cache on op's turn (two uses)", r.op === 2, r.op);
+  check("I may not, on op's turn", r.me === 0, r.me);
+  check('{5} payable, {6} not', r.five && !r.six, r);
+  check('both counters spent', r.left === 0, r.left);
+  check('still mine', g.bf.includes(mc), mc.zone);
+});
+row("my turn: my Cache is mine to use in main phase, not in my end step; op can't use it on my turn", () => {
+  const H = mk({ me: ['Mana Cache'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const mc = H.put('me:Mana Cache'); H.settle(); mc.counters = { charge: 1 };
+  let r = {};
+  H.turn('me', { main1: () => { r.m1 = g.sources().filter(s => s.obj === mc).length; r.op = og.sources().filter(s => s.obj === mc).length;
+    const was = g.phase; g.phase = 'end'; g.dirty(); r.end = g.sources().filter(s => s.obj === mc).length; g.phase = was; g.dirty(); } });
+  check('main 1: one use', r.m1 === 1, r.m1);
+  check('op: none', r.op === 0, r.op);
+  check('end step: none', r.end === 0, r.end);
+});
+row("no counters: no mana from it", () => {
+  const H = mk({ me: ['Mana Cache'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mc = H.put('me:Mana Cache'); H.settle();
+  let n = -1; H.turn('me', { main1: () => { n = g.sources().filter(s => s.obj === mc).length; } });
+  check('none', n === 0, n);
+});
+// T326 (Elrond of the White Council): "Secret council — When Elrond enters, each player secretly votes for fellowship or aid, then those
+// votes are revealed. For each fellowship vote, the voter chooses a creature they control. You gain control of each creature chosen this
+// way, and they gain "This creature can't attack its owner." Then for each aid vote, put a +1/+1 counter on each creature you control."
+// (read/vote.js; read/gain_control.js vote_chosen: effects.js, the voter's weakest for the AI, o.noAtkOwner: Game#cardAttackWhy; the
+// counters: read/amount.js votes; pilot.chooseVote: the caster's own fellowship vote takes nothing)
+console.log("Elrond of the White Council: fellowship voters give me a creature that can't attack them; aid votes are +1/+1 counters");
+row("op votes fellowship, me and op2 aid: op gives its weakest creature; it can't attack op, can attack op2; two counters each", () => {
+  const H = mk({ me: ['Elrond of the White Council'], op: ['Gray Ogre', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  const ogre = H.put('op:Gray Ogre'), hg = H.put('op:Hill Giant'); H.settle();
+  const votes = { me: 'aid', op: 'fellowship', op2: 'aid' };
+  for (const s of ['me', 'op', 'op2']) H.G(s).pilot.chooseVote = (h, src, v) => votes[s];
+  H.cast('me:Elrond of the White Council', { pool: 'GUCCC' }); H.settle();
+  const el = g.bf.find(o => o.def.name === 'Elrond of the White Council');
+  check('Elrond in play', !!el, g.bf.map(o => o.def.name));
+  check('I control the Ogre', !!(H.ogre = g.bf.find(o => o.def.name === 'Gray Ogre')) && !og.bf.includes(ogre), [g.bf.map(o => o.def.name), og.bf.map(o => o.def.name)]);
+  check('op keeps its Hill Giant', og.bf.includes(hg), og.bf.map(o => o.def.name));
+  check("Ogre can't attack op", !!g.cardAttackWhy(H.ogre, { game: og }), g.cardAttackWhy(H.ogre, { game: og }));
+  check('Ogre may attack op2', !g.cardAttackWhy(H.ogre, { game: o2 }), g.cardAttackWhy(H.ogre, { game: o2 }));
+  check('two counters on Elrond and on the Ogre', (el.counters || {})['+1/+1'] === 2 && (H.ogre.counters || {})['+1/+1'] === 2, [el.counters, H.ogre.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the AI votes: everyone aid (opponents don't hand over a creature, the caster's fellowship would take nothing): three counters", () => {
+  const H = mk({ me: ['Elrond of the White Council'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const ogre = H.put('op:Gray Ogre'); H.settle();
+  H.cast('me:Elrond of the White Council', { pool: 'GUCCC' }); H.settle();
+  const el = g.bf.find(o => o.def.name === 'Elrond of the White Council');
+  check('the Ogre stays with op', og.bf.includes(ogre), og.bf.map(o => o.def.name));
+  check('three counters on Elrond', (el.counters || {})['+1/+1'] === 3, el.counters);
+  check('votes all aid', H.log(/votes for aid/i, 20).length === 3, H.log(/votes for/i, 6));
+});
+row("op2 votes fellowship with no creature: nothing taken; op votes fellowship and gives its only creature", () => {
+  const H = mk({ me: ['Elrond of the White Council'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const ogre = H.put('op:Gray Ogre'); H.settle();
+  const votes = { me: 'aid', op: 'fellowship', op2: 'fellowship' };
+  for (const s of ['me', 'op', 'op2']) H.G(s).pilot.chooseVote = (h, src, v) => votes[s];
+  H.cast('me:Elrond of the White Council', { pool: 'GUCCC' }); H.settle();
+  check('I control the Ogre', !!(H.ogre = g.bf.find(o => o.def.name === 'Gray Ogre')), g.bf.map(o => o.def.name));
+  check('op2 had none', H.log(/op2 controls no creature to choose/, 20).length === 1, H.log(/chooses|controls no/, 6));
+  check('one counter on the Ogre', (H.ogre.counters || {})['+1/+1'] === 1, H.ogre.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("my turn: the Ogre I took is told to attack op (its owner): refused; told to attack op2: op2 takes 2", () => {
+  const H = mk({ me: ['Elrond of the White Council'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  H.put('op:Gray Ogre'); H.settle();
+  const votes = { me: 'aid', op: 'fellowship', op2: 'aid' };
+  for (const s of ['me', 'op', 'op2']) H.G(s).pilot.chooseVote = (h, src, v) => votes[s];
+  H.cast('me:Elrond of the White Council', { pool: 'GUCCC' }); H.settle();
+  const ogre = g.bf.find(o => o.def.name === 'Gray Ogre'); ogre.sick = false; ogre.enteredTurn = -1;
+  const l1 = og.you.life, l2 = o2.you.life;
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] });
+  check('op took nothing', og.you.life === l1, [l1, og.you.life, H.log(/Gray Ogre|attack/i, 6)]);
+  const ogre2 = g.bf.find(o => o.def.name === 'Gray Ogre'); if (ogre2) { ogre2.sick = false; ogre2.tapped = false; }
+  H.turn('me', { attack: [['me:Gray Ogre', 'op2']] });
+  check("op2 took the Ogre's damage", o2.you.life < l2, [l2, o2.you.life, H.log(/Gray Ogre|attack/i, 6)]);
+});
+// T326 (Magar of the Magic Strings): "{1}{B}{R}: Note the name of target instant or sorcery card in your graveyard and put it onto the
+// battlefield face down. It's a 3/3 creature with "Whenever this creature deals combat damage to a player, you may create a copy of the card
+// with the noted name. You may cast the copy without paying its mana cost" and "If this creature would leave the battlefield, exile it
+// instead of putting it anywhere else."" (read/reanimate.js 'noted_down': effects.js gyReturn, Game#putFaceDown as a 3/3, obj.noted,
+// obj.gained, obj.exileInstead; read/copy_spell.js of 'noted': Game#castCopyOf)
+console.log("Magar of the Magic Strings: an instant or sorcery face down as a 3/3; its combat damage casts a free copy; it leaves to exile");
+const magarUp = () => {
+  const H = mk({ me: ['Magar of the Magic Strings', 'Lightning Bolt', 'Shock'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const mg = H.put('me:Magar of the Magic Strings'); mg.sick = false; mg.enteredTurn = -1;
+  const lb = H.put('me:Lightning Bolt', 'graveyard'); H.put('me:Shock', 'graveyard'); H.settle();
+  H.activate('me:Magar of the Magic Strings', 0, { keepTurn: true, pool: ['B', 'R', 'C'], aim: 'me:Lightning Bolt' }); H.settle();
+  return { H, g, og, mg, lb };
+};
+row("activate on Lightning Bolt: it enters face down as a nameless 3/3 creature; the name is noted", () => {
+  const { H, g, lb } = magarUp();
+  check('on my battlefield face down', g.bf.includes(lb) && !!lb.faceDown, [lb.zone, !!lb.faceDown]);
+  check('a 3/3 creature', g.isCreature(lb) && g.chars(lb).power === 3 && g.chars(lb).toughness === 3, [g.chars(lb).power, g.chars(lb).toughness]);
+  check('nameless', lb.def.name === 'face-down creature', lb.def.name);
+  check('noted Lightning Bolt', lb.noted && lb.noted.name === 'Lightning Bolt', lb.noted && lb.noted.name);
+  check('Shock still in graveyard', g.you.graveyard.some(o => o.def.name === 'Shock'), g.you.graveyard.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the face-down creature deals combat damage to op: I cast a copy of Lightning Bolt free", () => {
+  const { H, g, og, lb } = magarUp();
+  lb.sick = false; lb.enteredTurn = -1;
+  const l0 = og.you.life;
+  H.turn('me', { attack: [['me:face-down creature', 'op']] });
+  check('the copy was cast', H.log(/casts a copy of Lightning Bolt/, 80).length === 1, H.log(/copy|Lightning|face-down/i, 8));
+  check('op lost 3 from combat and more from the Bolt copy (or the Bolt hit something)', og.you.life <= l0 - 3, [l0, og.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("it is destroyed: exiled instead, not to the graveyard", () => {
+  const { H, g, lb } = magarUp();
+  g.destroy ? g.destroy(lb) : g.move(lb, 'graveyard'); H.settle();
+  check('exiled', lb.zone === 'exile' && g.you.exile.includes(lb), lb.zone);
+  check('not in graveyard', !g.you.graveyard.includes(lb), g.you.graveyard.map(o => o.def.name));
+});
+row("no instant or sorcery card in my graveyard: Magar can't be activated", () => {
+  const H = mk({ me: ['Magar of the Magic Strings'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mg = H.put('me:Magar of the Magic Strings'); H.settle();
+  check('not activatable', !g.activatable(mg, mg.def.activated[0]), 'activatable');
+});
+// T326 (Vesuvan Shapeshifter): "As this creature enters or is turned face up, you may choose another creature on the battlefield. If you
+// do, until this creature is turned face down, it becomes a copy of that creature, except it has "At the beginning of your upkeep, you may
+// turn this creature face down." Morph {1}{U}" (read/copy_permanent.js faceUp: Game#_entered, Game#turnFaceUp faceUpCopy; the quoted
+// upkeep ability: cards.js tokenAbilities, read/transform_flip.js 'face_down': Game#turnFaceDown, the copy ended, its own card face down)
+console.log("Vesuvan Shapeshifter: a copy as it enters or is turned face up; at upkeep it may turn face down to copy again");
+row("cast: it enters as a copy of op's Serra Angel, with the upkeep ability", () => {
+  const H = mk({ me: ['Vesuvan Shapeshifter'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Serra Angel'); H.settle();
+  H.cast('me:Vesuvan Shapeshifter', { pool: 'UUCCC' }); H.settle();
+  const v = g.bf.find(o => (o.frontDef || o.def).name === 'Vesuvan Shapeshifter' || o.def.name === 'Serra Angel');
+  check('a copy of Serra Angel', v && v.def.name === 'Serra Angel' && g.chars(v).power === 4, v && [v.def.name, g.chars(v).power]);
+  check('it has the upkeep ability', v && (v.def.triggers || []).some(r => /turn this creature face down/i.test(r.a.text || '')), v && (v.def.triggers || []).map(r => r.a.text));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("turned face down: a nameless 2/2, its own card under it; turned face up: it copies again (Serra Angel); down and up once more", () => {
+  const H = mk({ me: ['Vesuvan Shapeshifter', 'Gray Ogre'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Serra Angel'); H.put('me:Gray Ogre'); H.settle();
+  H.cast('me:Vesuvan Shapeshifter', { pool: 'UUCCC' }); H.settle();
+  const v = g.bf.find(o => o.frontDef && o.frontDef.name === 'Vesuvan Shapeshifter');
+  check('down', g.turnFaceDown(v) && !!v.faceDown && v.def.name === 'face-down creature' && g.chars(v).power === 2, v && [v.def.name, g.chars(v).power]);
+  check('the card face down is Vesuvan', v.faceDown && v.faceDown.def.name === 'Vesuvan Shapeshifter', v.faceDown && v.faceDown.def.name);
+  check('morph cost {1}{U}', !!g.faceUpCost(v), g.faceUpCost(v));
+  g.turnFaceUp(v, 'morph'); H.settle();
+  check('up: a copy of Serra Angel', v.def.name === 'Serra Angel' && !v.faceDown, [v.def.name, !!v.faceDown]);
+  check('down again: Vesuvan face down', g.turnFaceDown(v) && v.faceDown && v.faceDown.def.name === 'Vesuvan Shapeshifter', v.faceDown && v.faceDown.def.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("my upkeep: it copied my Gray Ogre; op now has Serra Angel: the AI turns it face down, then up for {1}{U}, a Serra Angel", () => {
+  const H = mk({ me: ['Vesuvan Shapeshifter', 'Gray Ogre', 'Island'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Gray Ogre'); for (let i = 0; i < 4; i++) H.put('me:Island'); H.settle();
+  H.cast('me:Vesuvan Shapeshifter', { pool: 'UUCCC' }); H.settle();
+  const v = g.bf.find(o => o.frontDef && o.frontDef.name === 'Vesuvan Shapeshifter');
+  check('copied the Ogre', v && v.def.name === 'Gray Ogre', v && v.def.name);
+  H.put('op:Serra Angel'); H.settle();
+  { const base = H.sim.makePilot({ interaction: 'fire' }); g.pilot.mainPhase = gg => base.mainPhase.call(g.pilot, gg); }   // (the real AI's main phase)
+  H.turn('me', {});
+  check('turned face down at upkeep', H.log(/Vesuvan Shapeshifter is turned face down/, 200).length === 1, H.log(/face down|face up|Vesuvan/i, 8));
+  check('now a Serra Angel copy (turned face up for its morph cost)', v.def.name === 'Serra Angel' && !v.faceDown, [v.def.name, !!v.faceDown, H.log(/face up|copy/i, 6)]);
+});
+row("my upkeep with nothing better to copy: it stays as it is", () => {
+  const H = mk({ me: ['Vesuvan Shapeshifter', 'Island'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Serra Angel'); for (let i = 0; i < 4; i++) H.put('me:Island'); H.settle();
+  H.cast('me:Vesuvan Shapeshifter', { pool: 'UUCCC' }); H.settle();
+  const v = g.bf.find(o => o.frontDef && o.frontDef.name === 'Vesuvan Shapeshifter');
+  H.turn('me', {});
+  check('still Serra Angel, face up', v.def.name === 'Serra Angel' && !v.faceDown, [v.def.name, !!v.faceDown]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

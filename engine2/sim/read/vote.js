@@ -58,6 +58,9 @@ function of(text) {
       if (O) {
         // (T344 (Expropriate): "For each money vote, choose a permanent owned by the voter …": the voter of that vote, OPS.branch vote_each)
         rest = rest.replace(new RegExp('(\\bfor each ' + O + ' vote, [^.]*?)\\bowned by the voter\\b', 'g'), '$1 ')
+          // T326 (Elrond of the White Council): "For each fellowship vote, the voter chooses a creature they control. You gain control of each
+          // creature chosen this way …" (read/gain_control.js vote_chosen)
+          .replace(new RegExp('\\bfor each ' + O + ' vote, the voter chooses a creature they control\\b', 'g'), ' ')
           .replace(new RegExp('\\b(?:for each|the number of|twice the number of) ' + O + ' votes?\\b', 'g'), ' ')
           .replace(new RegExp('\\bif ' + O + ' gets more votes(?: or the vote is tied)?\\b', 'g'), ' ')
           .replace(/\beach colou?r with the most votes or tied for (?:the )?most votes\b/g, ' ');   // T326 (Council Guardian: grant_keyword protVotes)

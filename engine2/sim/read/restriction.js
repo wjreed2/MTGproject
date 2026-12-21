@@ -1034,6 +1034,8 @@ function read(e, a, def, where) {
   // T158: "Any player may activate this ability" is who may activate it (read/any_activate.js, Game#activatable), not part of
   // what the ability does: the sentence is read without it.
   if (AA_SENT.test(e.text || '') || AA_SENT.test(at)) { e = Object.assign({}, e, { text: String(e.text || '').replace(AA_SENT, '').trim() }); at = at.replace(AA_SENT, '').trim(); }
+  // T326 (Tahngarth, First Mate): "<it> is attacking that player or planeswalker" after the lend: the control change's (effects.js gain_control 'lend_attack')
+  { const m = /\bhave that opponent gain control of ([^.]+?) until end of combat\. if you do, choose a player or planeswalker that opponent is attacking\. \1 is attacking that player or planeswalker\b/.exec(lc(at)); if (m && new RegExp('^(?:' + m[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '|~) is attacking that player or planeswalker\\.?$').test(lc(e.text || '').trim().replace(lc((def && def.name) || '') || /$^/, '~'))) return { key, form: 'by', by: 'gain_control' }; }
   const ot = (e.target && e.target.object && e.target.object.text) || '';
   const rd = { key, k: e.restriction_kind || 'other', binds: bindsOf(e, a), dur: durOf(e, a), kws: kwsFor(e, a), st: null, form: null, subject: subjectOf(e) };
   // "This creature enters tapped" as a replacement (not "creatures your opponents control enter tapped"): Game#_entersTapped.
@@ -1057,12 +1059,18 @@ function read(e, a, def, where) {
   // T326 (Chaos Dragon): "each player rolls a d20. If one or more opponents had the highest result, this creature can't attack those
   // players or planeswalkers they control this combat.": the roll's own ban (effects.js roll_die 'each': obj.attackBan, Game#mayAttackAt)
   if (/^this creature can'?t attack those players or planeswalkers they control this combat\.?$/.test(lc(e.text).trim()) && a && Array.isArray(a.effects) && a.effects.some((x, i) => x && x.op === 'roll_die' && a.effects[i + 1] === e) && /\beach player rolls an? d\d+\. if one or more opponents had the highest result\b/.test(lc(at))) { rd.form = 'by'; rd.by = 'roll_die'; return (e.rd = rd); }
+  // T326 (Immortal Obligation): the returned creature's "can't attack you or a permanent you control, and can't block creatures you
+  // control" while its duty counter stays: read with the goad of the same sentence (read/goad.js duty: o.duty, Game#lockAttackWhy,
+  // Table#noBlockYours)
+  if ((e.restriction_kind === 'cant_attack' || e.restriction_kind === 'cant_block') && /\bfor as long as that creature has an? [a-z]+ counter on it, it is goaded, can'?t attack you or a permanent you control, and can'?t block creatures you control\.?$/.test(lc(at).trim()) && a && (a.effects || []).some(x => x && x.op === 'goad')) { rd.form = 'by'; rd.by = 'goad'; return (e.rd = rd); }
   // trip3 (Zilortha, Strength Incarnate): "Lethal damage dealt to creatures you control is determined by their power rather than their
   // toughness." (a static: Game#sba 704.5g reads it, Game#lethalByPower: damage marked, at least the creature's power)
   if (/^lethal damage dealt to creatures you control is determined by their power rather than their toughness\.?$/.test(lc(at).trim()) && a && a.kind === 'static') { rd.form = 'lethal_by_power'; return (e.rd = rd); }
   // trip3 (Invasion Plans): "The attacking player chooses how each creature blocks each combat." (a static: Table#declareBlocks,
   // Table#attackerBlocks: every attacking player declares the defenders' blocks)
   if (/^the attacking player chooses how each creature blocks each combat\.?$/.test(lc(at).trim()) && a && a.kind === 'static') { rd.form = 'attacker_blocks'; return (e.rd = rd); }
+  // T326 (Aeon Engine): "Reverse the game's turn order." (the table's direction: Table#dir, read by Table#play, nextLiving, orderFrom)
+  if (/^reverse the game'?s turn order\.?$/.test(lc(e.text).trim())) { rd.form = 'reverse_turns'; return (e.rd = rd); }
   // T326 (Divine Intervention): "the game is a draw" (104.4a: effects.js Table#drawGame)
   if (/^the game is a draw\.?$/.test(lc(e.text).trim())) { rd.form = 'draw_game'; return (e.rd = rd); }
   // P54b: "Tap target permanent. Its activated abilities can't be activated" / "detain target creature" (two effects, one
@@ -2253,6 +2261,9 @@ function cardRead(r, def) {
   if (k === 'cast_timing' && r.flashStatic) { const rd = { key, k, form: 'by', by: 'grant_keyword' }; Object.defineProperty(r, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // T158: Well of Knowledge's "Any player may activate this ability but only during their draw step" is filed as cast_timing
   if (k === 'cast_timing' && /^any player may activate this ability\b/i.test(String(r.text || '').trim()) && require('./any_activate').ofDef(def)) { const rd = { key, k, form: 'by', by: 'any_activate' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
+  // T326 (Mana Cache): "Any player may activate this ability but only during their turn before the end step." filed as other, about the
+  // card's mana ability (read/any_activate.js manaOf; Game#sources)
+  if (k === 'other' && /^any player may activate this ability but only during their turn before the end step\.?$/i.test(String(r.text || '').trim()) && require('./any_activate').manaOf(def)) { const rd = { key, k, form: 'by', by: 'any_activate' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
   // T214: "You may cast this card from your graveyard, but not from anywhere else." (Haakon): the graveyard cast is read/cost.js
   // castSelf's; this entry forbids every other zone (Game#castable 'only_from')
   if (/^you may cast this card from your graveyard, but not from anywhere else\.?$/i.test(String(r.text || '').trim())) { const rd = { key, k, form: 'only_from', zones: ['graveyard'] }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }

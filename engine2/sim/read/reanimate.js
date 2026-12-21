@@ -95,6 +95,22 @@ function read(e, a, def, cl) {
   // c5c34c (Audacious Swap): "If it's a land card, they put it onto the battlefield": the card the owner's exile took, onto that owner's battlefield (effects.js runList)
   if (/^they put it onto the battlefield\.?$/.test(lc(e.text).trim()) && require('./play_from_zone').SWAP_TOP.test(lc((a && a.text) || (def && def.text) || ''))) { e.rd = { key, form: 'by', by: 'owner_swap' }; return e.rd; }
   if (e.rd && e.rd.key === key) return e.rd;
+  // T326 (Magar of the Magic Strings): "Note the name of target instant or sorcery card in your graveyard and put it onto the battlefield
+  // face down. It's a 3/3 creature with "Whenever this creature deals combat damage to a player, …" and "If this creature would leave the
+  // battlefield, exile it instead of putting it anywhere else."": the card face down as an N/N creature (Game#putFaceDown as), its name noted
+  // (obj.noted), the quoted trigger gained (obj.gained; read/copy_spell.js of 'noted') and the exile instead (obj.exileInstead); the
+  // records after it are this one's words (claimed)
+  { const ND = /^(?:\{[^}]+\})+: note the name of target instant or sorcery card in your graveyard and put it onto the battlefield face down\. it'?s a (\d+)\/(\d+) creature with "(whenever this creature deals combat damage to a player, [^"]+)" and "if this creature would leave the battlefield, exile it instead of putting it anywhere else\."\.?$/;
+    const nm = ND.exec(lc(a && a.text).trim());
+    if (nm && e.op === 'reanimate' && /^note the name of target instant or sorcery card in your graveyard and put it onto the battlefield face down\.?$/.test(lc(e.text).trim())) {
+      const L = listOf(a.effects, []), i = L.indexOf(e), rest = L.slice(i + 1);
+      const trig = rest.find(x => x && x.op === 'grant_ability' && x.granted && x.granted.kind === 'triggered' && x.granted.event === 'deal_combat_damage');
+      const ltb = rest.find(x => x && x.op === 'grant_ability' && /^if this creature would leave the battlefield, exile it instead of putting it anywhere else\.?$/i.test(String(x.text || '').trim()));
+      if (i >= 0 && trig && ltb) {
+        for (const x of rest) if (x && (x.op === 'change_type' || x.op === 'set_pt' || x === ltb || x === trig)) x.rdBy = 'reanimate';
+        for (const y of ltb.sub || []) if (y) y.rdBy = 'reanimate';
+        return (e.rd = { key, own: lc(e.text).replace(/\.$/, ''), form: 'noted_down', gy: true, pt: nm[1] + '/' + nm[2], trig });
+      } } }
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;

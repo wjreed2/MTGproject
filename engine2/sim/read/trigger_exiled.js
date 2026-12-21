@@ -46,6 +46,9 @@ function readHead(text, def) {
     else if (x[1]) rd.from = ['graveyard', 'battlefield'];
     return rd;
   }
+  // T326 (Kaya, Spirits' Justice): "whenever one or more creatures you control and/or creature cards in your graveyard are put into exile":
+  // one batch (603.2c) of creatures from your battlefield (tokens too) and creature cards from your graveyard (rd.kind)
+  if (!alt && /^whenever one or more creatures you control and\/or creature cards in your graveyard are put into exile$/.test(h)) return { form: 'cards', from: ['battlefield', 'graveyard'], whose: 'you', during: null, alt: null, kind: 'creature' };
   // trip3 (The War Doctor): "whenever one or more other permanents phase out and whenever one or more other cards are put into exile
   // from anywhere": two batches, each once (603.2c): the exile batches, and the phasing batches (Game#phaseOutWith 'phased_out',
   // evt.phased); other: not the listener itself; cards: no token is a card
@@ -110,6 +113,7 @@ function cardFits(G, rd, evt) {
   if (rd.during === 'your_turn' && G.table && G.table.active !== G) return false;
   if (rd.alt && evt.from === 'battlefield' && evt.by === G && altKind(rd.alt.kind, evt.obj)) return true;
   if (rd.from && !rd.from.includes(evt.from)) return false;
+  if (rd.kind && !altKind(rd.kind, evt.obj)) return false;   // (T326 Kaya, Spirits' Justice: creatures only)
   if (rd.whose === 'you' && evt.controller === 'opp') return false;
   if (rd.whose === 'opp' && evt.controller !== 'opp') return false;
   return true;
@@ -135,7 +139,7 @@ function synth(g, src, rec) {
   if (rd.form === 'cards') {
     if (rd.whose === 'opp' && g.table) { for (const h of g.table.games) if (h !== g && !h.eliminated) { const o = h.you.graveyard[0] || h.you.library[0]; if (o) return { h, ev: 'exiled', payload: { obj: o, from: o.zone, controller: 'you', exBatch: 'synth:' + (synth.n = (synth.n || 0) + 1) } }; } return null; }
     const from = rd.from ? rd.from[0] : 'graveyard', pool = from === 'battlefield' ? g.bf : g.you[from] || [];
-    const o = pool.find(x => x !== src) || g.you.graveyard[0] || g.you.library[0];
+    const o = pool.find(x => x !== src && (!rd.kind || altKind(rd.kind, x))) || (rd.kind ? null : g.you.graveyard[0] || g.you.library[0]);
     return o ? { h: g, ev: 'exiled', payload: { obj: o, from, controller: 'you', exBatch: 'synth:' + (synth.n = (synth.n || 0) + 1) } } : null;
   }
   // a permanent at the table the head names, as if put into exile from the battlefield (seen as it is)
@@ -149,4 +153,4 @@ function synth(g, src, rec) {
   }
   return null;
 }
-module.exports = { read, parse, fits, synth, readHead, batchCount, EVENTS };
+module.exports = { cardFits, read, parse, fits, synth, readHead, batchCount, EVENTS };

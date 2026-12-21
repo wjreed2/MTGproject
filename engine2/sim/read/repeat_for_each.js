@@ -1,4 +1,8 @@
 'use strict';
+// T326 (Stangg, Echo Warrior): the token made first ("create <Name>, a … token") then "for each aura and equipment attached to ~, create a
+// token that's a copy of it attached to <Name>"
+const SAC_AURA = /\bsacrifice an aura attached to [^.]+\. when you sacrifice an aura this way, for each other attacking creature you control, create a token that'?s a copy of that aura attached to that creature\./;
+const COPY_ATTACHED = /\bcreate ([a-z' -]+), an? [^.]*\btoken\b[^.]*\.(?: [^.]+\.)? for each aura and equipment attached to [^,]+, create a token that'?s a copy of it attached to \1\./;
 // Reader for the part repeat_for_each (P26b, 10 Dec): what a "for each …" / "… N times" / "repeat this process" effect
 // repeats and how, read once when the card is loaded. effects.js OPS.repeat_for_each (and its runList cases) read e.rd only:
 //
@@ -231,6 +235,8 @@ function readWords(s, e, a, kind, def) {
   if (/^for each opponent, choose up to one target creature that player controls\. [^.]*\bdeals [^.]*\bdamage\b[^.]* to each of the chosen creatures$/.test(s) && sub.length === 1 && sub0.op === 'damage' && (require('./damage').read(sub0, a, def) || {}).to === 'per_opp') return { form: 'once' };
   // T326 day B (Doomsday Confluence): "Choose X. You may choose the same mode more than once." the modal's own count (read/modal.js
   // xExact, effects.js modeCount): the modal runs once and picks X modes
+  // T326 (Bumi, King of Three Trials): "choose up to X, where X is …" filed as a repeat over the modal: the modal once, its count X (read/modal.js maxQ)
+  if (/^choose up to x, where x is .+$/.test(s) && sub.length === 1 && sub0.op === 'modal' && (require('./modal').read(sub0, a, def) || {}).maxQ) return { form: 'once' };
   if (/^choose x\. you may choose the same mode more than once$/.test(s) && sub.length === 1 && sub0.op === 'modal' && (require('./modal').read(sub0, a, def) || {}).xExact) return { form: 'once' };
   // T326 (Precursor Golem): "that player copies that spell for each other Golem that spell could target. Each copy targets a
   // different one of those Golems.": the copy makes one per such Golem itself (read/copy_spell.js n per_creature sub): run once
@@ -412,13 +418,14 @@ function readWords(s, e, a, kind, def) {
   // "until <its name> leaves the battlefield" (Haytham Kenway), "into its owner's library third from the top" (Riptide
   // Gearhulk: the tuck reader reads the position), and "for each player" (Demonic Junker: every living player, you too)
   { const nm = lc(def && def.name), s2 = s.replace(/\.? \((?:zero|0) is even\.?\)$/, '').split(nm && nm.length > 2 ? nm : '\u0000').join('~');
+    // (T326, Kaya, Spirits' Justice: "for each other player": every other player is an opponent here (no teams), as "for each opponent")
     // T6: "When you do, for each opponent, …" (The Balrog of Moria: the reflexive trigger's own words) and "For any number of
     // opponents, destroy target … that player controls" (Windgrace's Judgment: a target of each opponent you choose; none for the rest)
-    const re = /^(?:when you do, )?for (each|any number of) (opponents?|player), (?:exile|destroy|return|gain control of|tap|put) (?:up to one )?target [a-z -]+? that player controls(?: with an? (?:even|odd) mana value)?(?: until (?:this [a-z]+|~) leaves the battlefield| until end of turn| to its owner's hand| into its owner's library (?:second|third|fourth|fifth) from the top| on top of its owner's library| on the bottom of its owner's library)?$/;
+    const re = /^(?:when you do, )?for (each|any number of) (opponents?|player|other player), (?:exile|destroy|return|gain control of|tap|put) (?:up to one )?target [a-z -]+? that player controls(?: with an? (?:even|odd) mana value)?(?: until (?:this [a-z]+|~) leaves the battlefield| until end of turn| to its owner's hand| into its owner's library (?:second|third|fourth|fifth) from the top| on top of its owner's library| on the bottom of its owner's library)?$/;
     const m2 = re.exec(s2);
     const anyOpps = !!m2 && m2[1] === 'any number of' && m2[2] === 'opponents';
     if (m2 && (m2[1] === 'each' ? m2[2] !== 'opponents' && /\bup to one target\b/.test(s2) : anyOpps) && sub.length === 1 && ['exile', 'destroy', 'bounce', 'gain_control', 'tap', 'tuck'].includes(sub0.op) && sub0.target && sub0.target.object && (sub0.target.up_to || anyOpps))
-      return Object.assign({ form: 'per_opp', subText: (e.text ? String(e.text).trim() : s).replace(/\.? \((?:zero|0) is even\.?\)$/i, '').replace(/^(?:when you do, )?for (?:each|any number of) (?:opponents?|player), /i, '') }, m2[2] === 'player' ? { players: 'all' } : {}, anyOpps ? { anyOpps: true } : {}, /^when you do, /.test(s2) ? { whenDo: true } : {}); }
+      return Object.assign({ form: 'per_opp', subText: (e.text ? String(e.text).trim() : s).replace(/\.? \((?:zero|0) is even\.?\)$/i, '').replace(/^(?:when you do, )?for (?:each|any number of) (?:opponents?|other player|player), /i, '') }, m2[2] === 'player' ? { players: 'all' } : {}, anyOpps ? { anyOpps: true } : {}, /^when you do, /.test(s2) ? { whenDo: true } : {}); }
   // T144: the same one-target-per-opponent shape with another verb: "For each opponent, <name> deals 3 damage to up to one
   // target creature that player controls" (Tri-Sentinel), "goad up to one target creature that player controls" (Sontaran
   // General), "you create a token that's a copy of up to one target creature that player controls" (Elminster's Simulacrum)
@@ -751,6 +758,30 @@ function read(e, a, def) {
   const s = wordsOf(e, a);
   const key = s + '|' + ((def && def.name) || '') + '|' + (e.sub || []).map(x => x && x.op).join(',');
   if (e.rd && e.rd.key === key) return e.rd;
+  // T326 (Stangg, Echo Warrior): "create <a named token> … For each Aura and Equipment attached to ~, create a token that's a copy of it
+  // attached to <that token>.": each attached to this permanent copied once, the copy attached to the token the ability just made; ctx.last
+  // then holds that token and the copies ("all tokens created this way", read/sacrifice_forced.js) (effects.js 'copy_attached_made')
+  // T326 (Three Dog, Galaxy News DJ): "When you sacrifice an Aura this way, for each other attacking creature you control, create a token
+  // that's a copy of that Aura attached to that creature.": the Aura the sacrifice before it took (ctx.sacAura), a copy on each (effects.js)
+  if (/^for each other attacking creature you control, create a token that'?s a copy of that aura attached to that creature$/.test(s) && SAC_AURA.test(lc((a && a.text) || ''))) {
+    const rd0 = { form: 'sac_aura_each', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
+  }
+  // T326 (Mirror Match): "For each creature attacking you or a planeswalker you control, create a token that's a copy of that creature
+  // and that's blocking that creature.": each such attacker copied, the token put onto the battlefield blocking it (509.1 does not
+  // apply: it was never declared as a blocker; 506.3); the tokens are ctx.last ("those tokens", read/exile.js later) (effects.js 'mirror_block')
+  if (/^for each creature attacking you or a planeswalker you control, create a token that'?s a copy of that creature and that'?s blocking that creature$/.test(s)) {
+    const rd0 = { form: 'mirror_block', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
+  }
+  if (/^for each aura and equipment attached to [^,]+, create a token that'?s a copy of it attached to .+$/.test(s) && COPY_ATTACHED.test(lc((a && a.text) || ''))) {
+    const rd0 = { form: 'copy_attached_made', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
+  }
+  // T326 (Bloodthirsty Adversary): "you may pay {2}{R} any number of times. When you pay this cost one or more times, <the rest>" filed
+  // as a repeat whose condition is the payment: the Adversary cycle's reflexive step (603.12), its subs that step's effects with "that
+  // many" = the times paid (effects.js, as the data's branch on the payment)
+  if (e.condition && /^when you pay this cost one or more times[.,]?$/i.test(String(e.condition.text || '').trim()) && (e.sub || []).length
+    && /^any number of times you pay (?:\{[^}]+\})+$/i.test(String((e.n && e.n.formula) || '').trim()) && /\byou may pay (?:\{[^}]+\})+ any number of times\. when you pay this cost one or more times\b/.test(lc((a && a.text) || ''))) {
+    const rd0 = { form: 'paid_times', key, condRead: true }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
+  }
   // trip3 (Valgavoth's Onslaught): "Manifest dread X times" filed as a repeat of a reveal named "Manifest dread": the manifests themselves
   // (effects.js 'dread_times': manifestOf dread each time; ctx.blinked: "… on each of those creatures", read/put_counter.js)
   if (/^manifest dread (?:x|a|one|two|three|four|five|\d+) times$/.test(s) && (e.sub || []).length === 1 && e.sub[0] && e.sub[0].op === 'reveal' && /^manifest dread\.?$/i.test(String(e.sub[0].text || '').trim())) {
@@ -789,3 +820,5 @@ function parse(def) {
   return def;
 }
 module.exports = { read, parse, readWords, wordsOf };
+module.exports.COPY_ATTACHED = COPY_ATTACHED;
+module.exports.SAC_AURA = SAC_AURA;

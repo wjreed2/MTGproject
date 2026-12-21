@@ -84,7 +84,9 @@ function ofDef(def) {
     const a = r.a || r;
     if (!EB_TEXT.test(strip(a.text))) continue;
     const es = a.effects || [];
-    const modal = es.find(e => e && e.op === 'modal' && e.modes && e.modes.options);
+    const isModal = e => e && e.op === 'modal' && e.modes && e.modes.options;
+    // (T326, Bumi, King of Three Trials: the modal filed inside a repeat_for_each of "choose up to X, where X is …", read/repeat_for_each.js once)
+    const modal = es.find(isModal) || (es.length === 1 && es[0] && es[0].op === 'repeat_for_each' && (es[0].sub || []).length === 1 && isModal(es[0].sub[0]) ? es[0].sub[0] : null);
     if (modal) {
       // "Choose one — … • Earthbend 3.": each mode's list against its own line
       const lines = strip(a.text).split(/\s*•\s*/).slice(1);

@@ -665,6 +665,15 @@ function emblemGyPerms(text) {
     out.push({ op: 'play_from_zone', text: x }); }
   return out;
 }
+function emblemLinkedPerm(text, def) {
+  const m = /^you may play cards exiled with (.+?), and you may spend mana as though it were mana of any colou?r to cast those spells\.?$/i.exec(String(text || '').trim());
+  if (!m || !def) return null;
+  const names = new Set([def.name, def.frontName, def.faceName].concat(String(def.name || '').split(' // ')).filter(Boolean).map(x => lc(x)));
+  if (!names.has(lc(m[1]))) return null;
+  const x = 'You may play cards exiled with ~, and you may spend mana as though it were mana of any color to cast those spells.';
+  const e2 = { op: 'play_from_zone', zone_from: 'exile', text: x }, k = require('../rules').classifyStatic({ a: { kind: 'static', effects: [e2], text: x } }, e2);
+  return k && k.kind === 'cast_from' && k.zone === 'exile_with' && k.anyMana && k.lands ? [e2] : null;
+}
 /** A grant_ability effect that resolves → { form, … } or null (unread). */
 // T326 (Uvilda, Dean of Perfection): a card exiled with counters that gains "At the beginning of your upkeep, if this card is exiled,
 // remove a <kind> counter from it" and "When the last <kind> counter is removed from this card, if it's exiled, you may cast it. It
@@ -747,6 +756,8 @@ function formOf(a, e, def) {
   // T326: "gain control of target … until the end of your next turn. It gains "This permanent can't be sacrificed" until the end
   // of your next turn." (Stilt-Man): the permanent the effect before it took, can't be sacrificed for that long (Game#sacProtected)
   if (/^this permanent can'?t be sacrificed\.?$/i.test(quoted(text).trim()) && obj && /^it$/i.test(String(obj.text || '').trim()) && /\bit gains "this permanent can'?t be sacrificed" until the end of your next turn\b/i.test(at)) return { form: 'no_sac', dur: 'your_next' };
+  // T326 (Jon Irenicus, Shattered One): "It's goaded for the rest of the game and it gains "This creature can't be sacrificed."": for good
+  if (/^this creature can'?t be sacrificed\.?$/i.test(quoted(text).trim() || text.trim()) && obj && /^it$/i.test(String(obj.text || '').trim()) && /\bit'?s goaded for the rest of the game and it gains "this creature can'?t be sacrificed\.?"/i.test(at)) return { form: 'no_sac', dur: 'perm' };
   if (DRAW_WATCH.test(text.trim()) && obj) return { form: 'draw_watch', n: (e.target && e.target.n_targets) || 2 };
   // T37: a trigger's "until your next turn, if a source would deal damage to that player or a permanent that player controls, it
   // deals double that damage instead" (Lightning, Army of One's stagger): a damage replacement held by this player until their
@@ -873,6 +884,10 @@ function formOf(a, e, def) {
       // spell cast this way …, exile it instead": Jaya Ballard): the emblem holds read/play_from_zone.js's standing permissions
       // (rules.js classifyStatic: lands from the graveyard, cast_from graveyard), Game#rules reads them as its statics
       if (!toOpp) { const ps = emblemGyPerms(em[1]); if (ps) return { form: 'emblem', text: em[1], how: 'grant', grantE: ps }; }
+      // T326 (Tibalt, Cosmic Impostor): 'you get an emblem with "You may play cards exiled with Tibalt, Cosmic Impostor, and you may spend
+      // mana as though it were mana of any color to cast those spells."': the permanent's own cards exiled with it, for good (the emblem
+      // stays linked to the permanent that gave it: Game#addEmblem linkSrc; 607.2a, o.exiledWith), read as read/play_from_zone.js reads a permanent's
+      if (!toOpp) { const ps = emblemLinkedPerm(em[1], def); if (ps) return { form: 'emblem', text: em[1], how: 'grant', grantE: ps, linked: true }; }
       // T244 (114.4): the emblem's static ability is one a permanent's would be read as, held by the emblem in the command zone:
       // a keyword for cards in your graveyard ('Instant and sorcery cards in your graveyard have retrace.': Game#gyKw via
       // Game#rules), a standing prevention ('If a source would deal damage to you …, prevent all but 1 of that damage.':
@@ -1143,6 +1158,10 @@ function read(e, a, def, where) {
     const rd = { key, standing: false, st: null, form: 'by', by: 'mana_counters', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
     for (const x of [].concat(e.sub || [])) if (x) { try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) {} }
     return rd; }
+  // T326 (Ashling, the Limitless): "Elemental permanent spells you cast from your hand gain evoke {4} as you cast them.": that cost is an
+  // evoke cost of those cards in your hand (Game#evokeGrant: Game#castable mode 'evoke', the pilot, live/legal.js); no ability granted
+  { const m = a.kind === 'static' && /^([a-z]+) (permanent|creature) spells you cast from your hand gain evoke ((?:\{[0-9wubrgc]\})+) as you cast them\.?(?: \(.*\))?$/.exec(lc(a.text).trim());
+    if (m && String(e.keyword || '').toLowerCase() === 'evoke') { const rd = { key, standing: false, st: null, form: 'by', by: 'evoke_grant', sub: m[1], kind: m[2], cost: m[3].toUpperCase(), unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
   // T190: words that are part of what a permanent becomes (read/change_type.js marks it inShape: a quoted characteristic-defining
   // P/T, layers.js applies it as the shape's size)
   // T244: the emblem inside a granted loyalty ability (Teferi's Talent): the outer grant's reading holds it (staticOf grant_loyalty,

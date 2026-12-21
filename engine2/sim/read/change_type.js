@@ -603,6 +603,12 @@ function readAbility(a, def) {
         const add = / in addition to their other types\./.test(lc(a.text));
         put(e, { form: 'shape', scope: { k: 'each', filter: { types: ['creature'], controller: 'you', all: null }, whose: 'you', other: false }, dur: { k: 'static' }, sp: Object.assign({ subs: add ? { add: ['$type'], kind: 'creature' } : { set: ['$type'], kind: 'creature' }, chosen: 'src', harm: false, quoted: null }, add ? { offBfChosen: true } : { offBfChosenSet: true }), _t: T }); continue;
     }
+    // T326 (Mycosynth Lattice, Painter's Servant): "All cards that aren't on the battlefield, spells, and permanents are colorless." /
+    // "… are the chosen color in addition to their other colors.": every player's permanents (a static shape, layers.js; the chosen
+    // colour of the source, chosenCols) and every card and spell elsewhere (sp.offBfColors all: filter.js colsOf)
+    { const cm = /^all cards that aren't on the battlefield, spells, and permanents are (colou?rless|the chosen colou?r in addition to their other colou?rs)\.?$/.exec(lc(a.text).trim().replace(/\s+/g, ' '));
+      if (cm && def && (a.effects || []).filter(x => x && OPS.has(x.op)).length === 1) { const c = /^colou?rless$/.test(cm[1]) ? { set: [] } : { add: ['$color'] };
+        put(e, { form: 'shape', scope: { k: 'each', filter: { types: ['permanent'], controller: 'any', all: null }, whose: 'any', other: false }, dur: { k: 'static' }, sp: Object.assign({ colors: c, harm: false, offBfColors: Object.assign({ of: 'any', all: true }, c) }, c.add ? { chosenC: 'src' } : {}), _t: T }); continue; } }
     // T326 (Celestial Dawn): "Nonland permanents you control are white. The same is true for spells you control and nonland cards you
     // own that aren't on the battlefield.": the colour on the battlefield (a static shape, layers.js) and on those cards elsewhere
     // (sp.offBfColors -> def.rdOffColors: filter.js colsOf)
