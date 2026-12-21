@@ -901,6 +901,10 @@ function onceOf(e, a, at, t, def) {
   // Heroism, Valor Made Real, Mounted Archers) and "assign its combat damage this turn as though it weren't blocked" (Gurzigost,
   // Predatory Focus) filed as other: the flag on what it names until the turn ends (Table#blockCap, Table#duel).
   if (!k || k === 'other') { const xk = kwsFor(e, { text: at }); if (xk && xk.length && xk.every(x => x === 'block_any' || x === 'as_unblocked' || /^extra_block:\d+$/.test(x))) return { form: 'kw', harm: false }; }
+  // c5c34c (Opportunistic Dragon): "gain control of that permanent, it loses all abilities, and it can't attack or block": the
+  // change_type before it ("it loses all abilities", read/change_type.js shape sp.kws) already gives that permanent cant_attack
+  // and cant_block for as long as the source stays; this half restates it (played alone it would land on the source)
+  if (k === 'cant_attack_or_block' && a && /\bgain control of that permanent, it loses all abilities, and it can'?t attack or block\b/.test(lc(at)) && (a.effects || []).some(x => x && x.op === 'change_type')) return { form: 'by', by: 'change_type' };
   if (k && permitKw(t)) return /^backup \d+$/i.test(at.trim()) ? { form: 'by', by: 'keyword:backup' } : { form: 'kw', harm: false };
   if (!k || k === 'other') return null;
   if (k === 'must_block' && /^you choose how those creatures block\.?$/.test(lc(t).trim()) && HORDE_BLOCK.test(lc(at).trim()) && e.target && e.target.object && e.target.object.all) return { form: 'kw', harm: true, chooser: 'turn' };

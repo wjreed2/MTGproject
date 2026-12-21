@@ -381,6 +381,13 @@ function interpretText(text) {
     const ws = lm ? lm[1].split(/,? or |, /).map(x => x.trim()).filter(Boolean) : [];
     if (lm && ws.length >= 3 && ws.every(x => CT.includes(x) || require('./read/filter').isSub(x))) {
       rest = ' '; preds.push((g, o) => ws.some(x => CT.includes(x) ? o.def.types.has(x) : (o.zone === 'battlefield' ? hasSub(g, o, x) : o.def.subLc.includes(x)))); } }
+  // c5c34c (Opportunistic Dragon): "target Human or artifact an opponent controls": a subtype or a card type, either one (the
+  // whole filter text is the two words; the controller is the data's)
+  { const tm = /^\s*(?:an? )?([a-z]+) or ([a-z]+)\s*$/.exec(rest);
+    const CT = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'], isS = x => require('./read/filter').isSub(x);
+    if (tm && ((CT.includes(tm[2]) && isS(tm[1]) && !CT.includes(tm[1])) || (CT.includes(tm[1]) && isS(tm[2]) && !CT.includes(tm[2])))) {
+      const ws = [tm[1], tm[2]]; rest = ' ';
+      preds.push((g, o) => ws.some(x => CT.includes(x) ? ((o.zone === 'battlefield' ? ((o.home || g).chars(o).types || o.def.types) : o.def.types).has(x)) : (o.zone === 'battlefield' ? hasSub(o.home || g, o, x) : o.def.subLc.includes(x)))); } }
   eat(/\binstant or sorcery\b/g, (g, o) => o.def.types.has('instant') || o.def.types.has('sorcery'));
   eat(/\bnon-?commanders?\b/g, (g, o) => !o.isCommander);   // T217: "each noncommander creature" (Subjugate the Hobbits; 903.3)
   eat(/\bthat entered (the battlefield )?this turn\b/g, (g, o) => o.enteredTurn === g.turn);

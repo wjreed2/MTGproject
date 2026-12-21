@@ -2464,6 +2464,16 @@ row("Opportunistic Dragon enters, op has Elite Vanguard (a Human) and Hill Giant
   check('Elite Vanguard mine; Hill Giant still op\'s', g.bf.some(x => x.def.name === 'Elite Vanguard') && o.bf.some(x => x.def.name === 'Hill Giant'), [g.bf.map(x => x.def.name), H.log(/Dragon|Vanguard|control/, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row("Opportunistic Dragon enters, op has Bonesplitter (an artifact) and Hill Giant (neither): Bonesplitter is taken, with no abilities", () => {
+  const H = mk({ me: ['Opportunistic Dragon', 'Mountain x20'], op: ['Bonesplitter', 'Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const bs = H.put('op:Bonesplitter'); H.put('op:Hill Giant');
+  const od = H.put('me:Opportunistic Dragon'); od.sick = false; H.settle();
+  const mine = g.bf.find(x => x.def.name === 'Bonesplitter');
+  check('Bonesplitter mine; Hill Giant still op\'s', !!mine && !o.bf.some(x => x.def.name === 'Bonesplitter') && o.bf.some(x => x.def.name === 'Hill Giant'), [g.bf.map(x => x.def.name), H.log(/Dragon|Bonesplitter|control/, 6)]);
+  check('Bonesplitter has no abilities (no equip)', !!mine && (mine.def.activated || []).length === 0, mine && (mine.def.activated || []).map(r => r.a && r.a.text));
+  check('the Dragon itself can still attack', !g.hasKw(od, 'cant_attack') && !g.cantAttackWhy(od), [g.hasKw(od, 'cant_attack'), g.cantAttackWhy(od)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 
 console.log("Paleontologist's Pick-Axe // Dinosaur Headdress: crafted with creatures; the Headdress attaches as it enters; the equipped creature is a copy of a chosen material");
 row("craft Paleontologist's Pick-Axe with Serra Angel from my graveyard: Dinosaur Headdress attaches to Hill Giant, which becomes a copy of Serra Angel (4/4 flying); unattached, it is Hill Giant again", () => {
