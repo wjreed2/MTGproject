@@ -378,6 +378,11 @@ function classify(e, rd, w, at, def, a) {
   // (Spell Queller): no duration, so now, during resolution (608.2g), by its OWNER, from the cards exiled with the source
   if (from === 'exile' && (who === 'owner' || !who) && /^the exiled card'?s owner may cast (?:that card|it)( without paying its mana cost)?$/.test(w)) {
     rd.form = 'cast_now'; rd.pool = 'owner_exiled_with'; rd.max = 1; rd.free = FREE.test(w); return; }
+  // T326 (Rona, Tolarian Obliterator): "… that source's controller exiles a card from their hand at random. If it's a land card, you may put
+  // it onto the battlefield under your control.": that exiled card (ctx.last), this player its controller (effects.js 'put_last'); the
+  // branch's condition reads the kind
+  if (from === 'exile' && to === 'battlefield' && /^you may put it onto the battlefield under your control$/.test(w) && /\bexiles? a card from their hand at random\. if it'?s a land card, you may put it onto the battlefield under your control\b/.test(at)) {
+    rd.form = 'put_last'; rd.may = true; rd.land = true; return; }
   // e2 (lock hole, Omen Machine: "At the beginning of each player's draw step, that player exiles the top card of their library. If
   // it's a land card, the player puts it onto the battlefield. Otherwise, the player casts it without paying its mana cost if able":
   // the Machine's controller cast the opponent's card): on a trigger of each player's own step, "the player" is the player whose
@@ -450,6 +455,9 @@ function classify(e, rd, w, at, def, a) {
   // ctx.evtCaster), one of the cards exiled with it from any player's exile but the one just exiled, free
   if (/^they may cast a spell from among other cards exiled with (?:this artifact|~) without paying its mana cost$/.test(w) && /^whenever a player casts a spell from their hand, that player exiles it\. if the player does, they may cast\b/.test(lc(at)))
     { rd.form = 'cast_now'; rd.pool = 'xw_evt'; rd.free = true; rd.verb = 'cast'; rd.max = 1; rd.who = 'you'; return; }
+  // T326 (Urabrask, Heretic Praetor): "…, the next time they would draw a card this turn, instead they exile the top card of their library.
+  // They may play it this turn.": the drawing player's own permission, run in their seat as "you" (effects.js next_draw_they)
+  if (from === 'exile' && /^they may play it this turn$/.test(w) && /\bthe next time they would draw a card this turn, instead they exile the top card of their library\. they may play it this turn\b/.test(lc(at))) { rd.form = 'by'; rd.by = 'next_draw_they'; return; }
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }
@@ -894,6 +902,9 @@ function classify(e, rd, w, at, def, a) {
   // T326: "Search target opponent's library for an instant or sorcery card. You may cast that card without paying its mana cost.
   // Then that player shuffles." (Knowledge Exploitation): the card the search found, left in that library (ctx.last), cast now
   if (from === 'library' && rd.free && /^you may cast that card without paying its mana cost$/.test(w) && /\bsearch target (?:opponent|player)'s library for an? [a-z ]+ card\. you may cast that card without paying its mana cost\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.one = true; return; }
+  // T326 (Sunforger): "Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its
+  // mana cost. Then shuffle.": the card the search found, left in the library (ctx.last), cast now (Knowledge Exploitation's form)
+  if (from === 'library' && rd.free && /^cast that card without paying its mana cost$/.test(w) && /\bsearch your library for an? [a-z0-9 ]+ card(?: with mana value \d+ or less)? and cast that card without paying its mana cost\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.one = true; return; }
   // ── the cards just exiled (or revealed, or copied) ──
   // T326 (Neera, Treasure Keeper): "Reveal cards from the top of your library until you reveal a nonland card [with …]. You may cast
   // that card without paying its mana cost": the card the reveal stopped on, if it is still in the library (effects.js castNow 'reveal_hit')
@@ -1273,6 +1284,11 @@ function staticOf(w, at, dt, def) {
   // this turn (st.milled 'surveil': effects.js scryCards marks them), lands with the land play (landsOwn: its objTest), spells for life
   if (/^you may play lands and cast spells from among cards in your graveyard you'?ve surveilled this turn\. if you cast a spell this way, you pay life equal to its mana value rather than paying its mana cost\.?$/.test(at.trim()))
     return { kind: 'cast_from', zone: 'graveyard', lands: true, landsOwn: true, words: null, milled: 'surveil', life: true };
+  // T326 (Coram, the Undertaker): "During each of your turns, you may play a land and cast a spell from among cards in graveyards that
+  // were put there from libraries this turn": any player's graveyard (anyGy), the cards a library put there this turn (milled 'lib':
+  // the owner's turn mark, rules.js), one land (its own once key, landSep) and one spell each of your turns
+  if (/^during each of your turns, you may play a land and cast a spell from among cards in graveyards that were put there from libraries this turn\.?$/.test(String(at || '').trim()))
+    return { kind: 'cast_from', zone: 'graveyard', once: true, yourTurn: true, lands: true, landsOwn: true, landSep: true, anyGy: true, words: null, milled: 'lib' };
   if (/cast a permanent spell of each permanent type from your graveyard/.test(at + ' ' + t)) return { kind: 'cast_from', zone: 'graveyard', perType: true, yourTurn: true, lands: true, words: ['permanent'] };
   // "Once during each of your turns, you may cast an instant or sorcery spell from your graveyard" (Kess), "an Aura or
   // Equipment spell" (Danitha), "a permanent spell with mana value 2 or less" (Lurrus)

@@ -1866,6 +1866,9 @@ function finishDef(def) {
     // e2 (Ertha Jo, Frontier Mentor): "Whenever you activate an ability that targets a creature or player, copy that ability." filed
     // as a becomes_target trigger: an activates_ability trigger (read/trigger_activates_ability.js "that targets")
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'becomes_target' && /^whenever you activate an ability that targets (?:a |an )?[a-z ]+?,/i.test(String(a.text || '').trim())) a.trigger = null;
+    // T326 (Ashnod the Uncaring): "Whenever you activate an ability of an artifact or creature that isn't a mana ability, if one or more
+    // permanents were sacrificed to activate it, …" filed as a sacrifice trigger: an activates_ability one, its condition kept
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'sacrifice' && /^whenever (?:you|an opponent|a player) activates? an ability of [a-z, ]+?(?: that isn'?t a mana ability)?, if one or more permanents were sacrificed to activate it,/i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'activates_ability', subject: null });
     if ((a.kind === 'static' || a.kind === 'triggered') && !a.trigger && /^whenever (?:(?:you|an opponent|a player) activates? an? |an ability of (?:equipped|enchanted) creature is activated\b)/i.test(String(a.text || '').trim())) {
       a.kind = 'triggered'; a.trigger = { event: 'activates_ability', controller_scope: 'you', condition: /^[^,]+, if it isn'?t a mana ability,/i.test(String(a.text || '').trim()) ? { text: "if it isn't a mana ability" } : null };
       if (/\bthis ability triggers only once each turn\.?$/i.test(String(a.text || '').trim())) a.trigger.once_each_turn = true;   // e2 (Elrond, Moon-Reader: filed as a trigger with none)
@@ -2076,9 +2079,14 @@ function finishDef(def) {
       const ts = f.types.map(lc), other2 = ts.find(t => t === 'artifact' || t === 'enchantment' || t === 'land');
       if (ts.includes('creature') && other2 && new RegExp('\\b' + other2 + ' creatures?\\b', 'i').test(a.text || '') && !new RegExp('\\b' + other2 + '(s)?(,| or| and) (a |an )?creatures?\\b', 'i').test(a.text || '')) f.typesAll = true;
     }
+    // ea806f (Secret Invasion): "target creature other than enchanted creature" (equipped too): the data's `other` names the Aura;
+    // the host is excluded as well (filter.js matches otherHost)
+    for (const e of flatE(a.effects)) { const f = e && e.target && e.target.object; if (f && f.other && /\btarget [a-z ]*?creatures? other than (?:the )?(?:enchanted|equipped) creature\b/i.test(e.text || a.text || '')) f.otherHost = true; }
     // a spell's "Add {R}{R}{R}" (Desperate Ritual) is its effect, not a mana ability (605.1: only activated or triggered abilities are)
     // (P11b) a mana ability that works from the hand ("Exile this card from your hand: Add {R}", Simian Spirit Guide): Game#sources
     if (isManaAbility(a) && a.cost && require('./read/activated').read(a, def).handExile) { (def.handMana = def.handMana || []).push(rec); return; }
+    // T326 (Jack-o'-Lantern): a mana ability whose cost exiles this card from your graveyard works from there (Game#sources gyMana)
+    if (isManaAbility(a) && a.cost && require('./read/activated').read(a, def).gyManaSelf) { (def.gyMana = def.gyMana || []).push(rec); return; }
     if (isManaAbility(a) && !(a.kind === 'mana' && !a.cost && (def.types.has('instant') || def.types.has('sorcery')))) def.manaAbilities.push(rec);
     else if (a.kind === 'triggered' || (a.kind === 'ward_like' && a.trigger)) { if (a.trigger) def.triggers.push(rec); }
     else if (a.kind === 'activated') {

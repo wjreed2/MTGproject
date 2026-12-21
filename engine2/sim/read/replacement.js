@@ -65,7 +65,7 @@ function classify(rec) {
   if (ev === 'lose_unspent_mana' || /would lose unspent mana/.test(text)) { const p = RM.persists(text, 'mana_persists'); return p && p.into ? { kind: 'mana_persists', colors: null, into: p.into } : null; }
   // T169: "the first time you would create one or more tokens each turn, you may instead create … copies of equipped creature /
   // enchanted permanent" (read/copy_permanent.js form 'first_tokens'): Game#rules tokenCopyFirst, effects.js makeTokens
-  if (effs.length === 1 && e.op === 'copy_permanent') { let r = null; try { r = require('./copy_permanent').read(e, a, null); } catch (_) { r = null; } if (r && r.form === 'first_tokens' && !r.unread) return { kind: 'token_copy_first', hostCreature: r.hostCreature }; }
+  if (effs.length === 1 && (e.op === 'copy_permanent' || e.op === 'clone')) { let r = null; try { r = require('./copy_permanent').read(e, a, null); } catch (_) { r = null; } if (r && r.form === 'first_tokens' && !r.unread) return Object.assign({ kind: 'token_copy_first', hostCreature: r.hostCreature }, r.choose ? { choose: true, myTurn: !!r.myTurn } : {}); }   // (T326 Esix: the data's clone op)
   // e2 (Jinnie Fay, Jetmir's Second): "If you would create one or more tokens, you may instead create that many <A> or that many <B>"
   // (two modes, read/modal.js): each creation of yours may become that many of either (Game#rules tokenChoose, effects.js makeTokens)
   if (effs.length === 1 && effs[0].op === 'modal' && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length === 2 && /^if you would create one or more tokens, you may instead create that many .+ or that many .+\.?$/.test(lc(a.text).trim())) {
@@ -134,6 +134,10 @@ function classify(rec) {
   // read/copy_permanent.js (P25b, form 'enter'); Game#_entered applies it. Unread: not classified (a gap).
   // (T326 Protean Raider: "Raid — If you attacked this turn, you may have this creature enter as a copy of …": the data's branch
   // around the clone; Game#_entered asks attackedThisTurn, raid)
+  // ea806f (Dermotaxi): "Imprint — As this Vehicle enters, exile a creature card from a graveyard." (614.12: as it enters; Game#_entered
+  // exiles one, linked to it: exiledWith, imprinted)
+  { const m = /^(?:imprint — )?as this [a-z]+ enters, exile an? (creature|artifact|land|instant|sorcery|enchantment|planeswalker) card from a graveyard\.?$/.exec(lc(a.text).trim());
+    if (m && effs.length === 1 && e.op === 'exile') return { kind: 'enter_exile_gy', type: m[1] }; }
   const raidBr = effs.length === 1 && e.op === 'branch' && (e.sub || []).length === 1 && e.sub[0] && e.sub[0].op === 'clone' && /^if you attacked this turn$/i.test(String((e.condition && e.condition.text) || '').trim()) ? e.sub[0] : null;
   if (raidBr) { const r0 = classify({ a: Object.assign({}, a, { effects: [raidBr] }) }); return r0 && r0.kind === 'clone' ? Object.assign(r0, { raid: true }) : null; }
   if ((ev === 'etb' || (ev === 'enters the battlefield' && /\benter as a copy of\b/.test(lc(a.text)))) && (e.op === 'clone' || e.op === 'copy_permanent')) {   // (T326 Quicksilver Gargantuan, Protean Raider: the data's event words)
@@ -144,7 +148,8 @@ function classify(rec) {
       const ex = rd.except || {};
       return { kind: 'clone', filter: Object.assign({}, rd.filter || (e.target && e.target.object) || { types: ['creature'] }), non: rd.non || null, whose: rd.whose, tapped: !!rd.tapped, untilEot: !!rd.untilEot,
         vehicleCrew: ex.vehicleCrew || null, notLegendary: !!ex.notLegendary, haste: (ex.kw || []).includes('haste'), kw: ex.kw || null, addSubs: ex.addSubs || null, addTypes: ex.addTypes || null, counters: ex.counters || null, abilities: ex.abilities || null, pt: ex.pt || null, keepOwn: !!ex.keepOwn, thisTurn: !!rd.thisTurn,
-        name: ex.name || null, legendary: !!ex.legendary, setTypes: ex.types || null, xCounters: ex.xCounters || null, powerMin: rd.powerMin != null ? rd.powerMin : null, mvSpent: !!rd.mvSpent, gy: rd.gy || null, exCtr: rd.exCtr || null, kwIfNot: ex.kwIfNot || null, snow: !!ex.snow, changelingIfCreature: !!ex.changelingIfCreature };   // T2; T178 gy (a card in a graveyard)
+        name: ex.name || null, legendary: !!ex.legendary, setTypes: ex.types || null, xCounters: ex.xCounters || null, powerMin: rd.powerMin != null ? rd.powerMin : null, mvSpent: !!rd.mvSpent, gy: rd.gy || null, exCtr: rd.exCtr || null, kwIfNot: ex.kwIfNot || null, snow: !!ex.snow, changelingIfCreature: !!ex.changelingIfCreature,
+        gyBf: !!rd.gyBf || undefined, gyLib: !!rd.gyLib || undefined, hasteEot: !!rd.hasteEot || undefined, addColors: ex.addColors || undefined, ptOwn: !!ex.ptOwn || undefined, keepColor: !!ex.keepColor || undefined };   // (ea806f: Activated Sleeper, The Fourteenth Doctor, Lazotep Convert)   // T2; T178 gy (a card in a graveyard)
     }
   }
   if (/^if you would gain life, you gain that much life plus (\d+|one|two) instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#gainLife
@@ -214,6 +219,9 @@ const GY = [
   [new RegExp("^if ~ would be put into (?:a|your|its owner's) graveyard from anywhere, " + DEST + ' instead$'), m => ({ what: 'self', from: 'anywhere', to: dest(m[1]) })],
   [new RegExp('^if ~ would die, ' + DEST + ' instead$'), m => ({ what: 'self', from: 'battlefield', to: dest(m[1]) })],
   [new RegExp('^if (a|another) (nontoken )?(creature|permanent)( an opponent controls| you control)? would (?:die|be put into a graveyard), ' + DEST + ' instead$'), m => ({ what: m[3], other: m[1] === 'another', nontoken: !!m[2], ctl: !m[4] ? 'any' : / you /.test(m[4]) ? 'you' : 'opp', from: 'battlefield', to: dest(m[5]) })],
+  // T326 (Ravenloft Adventurer): "If a creature an opponent controls would die, instead exile it and put a hit counter on it": the
+  // exile carries the counter (Game#move gzCounter, as Dauthi Voidwalker's)
+  [/^if a creature an opponent controls would die, instead exile it and put an? ([a-z]+) counter on it$/, m => ({ what: 'creature', other: false, nontoken: false, ctl: 'opp', from: 'battlefield', to: 'exile', counter: m[1] })],
   // c5c34c (Draugr Necromancer): 'If a nontoken creature an opponent controls would die, exile that card with an ice counter on it instead': the exiled card gets the counter (Game#move gzCounter)
   [/^if a (nontoken )?creature an opponent controls would die, exile (?:it|that card) with an? ([a-z]+) counter on it instead$/, m => ({ what: 'creature', other: false, nontoken: !!m[1], ctl: 'opp', from: 'battlefield', to: 'exile', counter: m[2] })],
   // T326 (Etching of Kumano): "If a creature dealt damage this turn by a source you controlled would die, exile it instead" (Game#gyReplace hurtByYou)
@@ -434,6 +442,12 @@ function one(rec, def) {
     if (kws && kws.every(k => KWC.includes(k)) && effs.length && effs.every(x => x && (x.op === 'discard' || x.op === 'put_counter'))) {
       for (const y of effs) Object.defineProperty(y, 'rdBy', { value: 'replacement', configurable: true, writable: true, enumerable: false });
       return { form: 'enters_discard_kw', kws, simple: true, cls: { kind: 'read_elsewhere' } }; } }
+  // T326 (Sin, Unending Cataclysm): "As ~ enters, remove all counters from any number of artifacts, creatures, and enchantments. ~ enters
+  // with X +1/+1 counters on it, where X is twice the number of counters removed this way.": chosen and done as it enters
+  // (Game#entersStrip); the data's remove and counter steps are this reading's
+  if (/^as ~ enters, remove all counters from any number of artifacts, creatures, and enchantments\. ~ enters with x \+1\/\+1 counters on it, where x is twice the number of counters removed this way\.?$/.test(t) && effs.length === 2 && effs.every(x => x && (x.op === 'remove_counter' || x.op === 'put_counter'))) {
+    for (const y of effs) Object.defineProperty(y, 'rdBy', { value: 'replacement', configurable: true, writable: true, enumerable: false });
+    return { form: 'enters_strip', mult: 2, types: ['artifact', 'creature', 'enchantment'], simple: true, cls: { kind: 'read_elsewhere' } }; }
   if (/^as ~ enters, pay any amount of life\.?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life') return { form: 'enters_pay_life', simple: true, cls: { kind: 'read_elsewhere' } };
   // T326 (Lich): "As ~ enters, you lose life equal to your life total." (read/lose_life.js lose_all), run as it enters
   // trip3 (Deadpool, Trading Card): "As ~ enters, you may exchange his text box and another creature's." (614.12, done as it enters:

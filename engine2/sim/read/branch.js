@@ -207,6 +207,9 @@ const READ = [
   // T55: "{1}: The next time you would draw a card this turn, <effect> instead" (the Words of … cycle): a one-shot replacement
   // of its controller's next draw this turn (614.1a); runList makes it (effects.js nextDraw), Game#draw applies it once
   [/^the next time you would draw a card this turn$/, () => ({ k: 'next_draw' })],
+  // T326 (Urabrask, Heretic Praetor): "At the beginning of each opponent's upkeep, the next time they would draw a card this turn, instead
+  // they exile the top card of their library. They may play it this turn.": that player's next draw (effects.js nextDrawThey)
+  [/^the next time they would draw a card this turn, instead$/, () => ({ k: 'next_draw_they' })],
   // T10: "you may forage. If you do" / "you may collect evidence 4. If you do" / "… When you do": the keyword action is the
   // choice (701.61a, 701.59a); runList asks, performs it (engine2/sim/kwaction.js) and runs the rest only if it was done
   // T202: "When this Siege enters, you may sacrifice an artifact or creature. When you do, exile target …" (Invasion of New
@@ -1370,6 +1373,8 @@ const READ_TAIL = [
   [/^as (?:this [a-z]+|~) enters(?: the battlefield)?, choose two players\.?$/, () => ({ k: 'enter_choice' })],
   [/^each player whose coin comes up tails$/, () => ({ k: 'by_flip' })],
   [/^until both players'? coins come up heads on the same flip$/, () => ({ k: 'by_flip' })],
+  // T326 (Y'shtola Rhul): "if it's the first end step of the turn" (Game#yourTurn endNth)
+  [/^(?:then )?if it'?s the first end step of the turn$/, () => ({ k: 'first_end_step' })],
   // T326 (Etrata, the Silencer): "That player loses the game if they own three or more exiled cards with hit counters on them."
   [/^that player loses the game if they own (\w+) or more exiled cards with ([a-z]+) counters on them\.?$/, m => (num(m[1]) ? { k: 'owns_exiled_ctr', n: num(m[1]), kind: m[2] } : null)],
   // T326 (Dance with Calamity): "If the total mana value of the cards exiled this way is 13 or less" (ctx.exiled; read/exile.js pushLuck)
@@ -1705,7 +1710,7 @@ const FLOW = [
   [/^when you (?:next cast an?|cast your next) ([a-z]+)(?: or ([a-z]+))? spell this turn$/i, true],   // 24 (effects.js)
   [/^at the beginning of (the|your) next (end step|upkeep)$/i, true],   // 25 (effects.js)
   [/^if that'?s another creature$/i, true],   // 26 (effects.js)
-  [/^when(?:ever)? (?:that creature|it|this creature|a creature dealt damage this way) dies(?: under your control)? this turn$|^when that creature dies, if it has an? [a-z0-9+\/-]+ counter on it$|^when that token dies$/i, true],   // 27 (T326 Tatsumasa: "when that token dies", the token it made, whenever that is) (T326 Xira: no "this turn", an intervening counter check) (effects.js; T326: "it … under your control" Desperate Measures, "this creature" Golden Guardian, "whenever a creature dealt damage this way" Ghired's Belligerence)
+  [/^when(?:ever)? (?:that creature|it|this creature|a creature dealt damage this way) dies(?: under your control)? this turn$|^when that creature dies, if it has an? [a-z0-9+\/-]+ counter on it$|^when that token dies$|^when that creature dies$/i, true],   // 27 (T326 The Deck of Many Things: "when that creature dies", no "this turn": whenever it dies) (T326 Tatsumasa: "when that token dies", the token it made, whenever that is) (T326 Xira: no "this turn", an intervening counter check) (effects.js; T326: "it … under your control" Desperate Measures, "this creature" Golden Guardian, "whenever a creature dealt damage this way" Ghired's Belligerence)
   [/^if (?:that|the|an? (?:permanent|artifact|creature|enchantment|planeswalker|battle|land|instant|sorcery)(?:(?:,|,? or) (?:artifact|creature|enchantment|planeswalker|battle|land|instant|sorcery))*) spell is countered this way$/i, true],   // 28 (effects.js; T171: "the spell", Delay)
   [/^at end of combat$/i, true],   // 29 (effects.js)
   [/^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep)$/i, true],   // 30 (effects.js)
@@ -1788,6 +1793,9 @@ function insteadOf(e) {
   // T326: "If …, instead counter that spell, scry 2, then draw a card" (Bane's Contingency): the replacement repeats the counter
   // before it word for word, so nothing is replaced: the rest is added
   if (/\binstead counter that spell, /i.test(e.text || '') && !/\binstead\b[^.]*\binstead\b/i.test(e.text || '')) { INSTEAD.set(e, false); return false; }
+  // T326 (Mr. House, President and CEO): "If you rolled 6 or higher, instead create that token and a Treasure token": the token before it
+  // is made again, so nothing is replaced: the data's sub (the Treasure alone) is added
+  if (e.op === 'branch' && /\binstead create that token and an? [^.]*\btoken\.?$/i.test(e.text || '') && [].concat(e.sub || []).length === 1 && e.sub[0].op === 'create_token') { INSTEAD.set(e, false); return false; }
   // T326 (Cleansing Meditation: "Destroy all enchantments. Threshold — If …, instead destroy all enchantments, then return all cards in
   // your graveyard destroyed this way to the battlefield"): the data's branch holds only the step after "then"; the step before it
   // repeats the mass effect the ability already did, so nothing is replaced: the rest is added
@@ -2056,6 +2064,7 @@ function parse(def) {
         words(e.condition);
         // T16: a "whenever … this turn" delayed trigger is the effect's own flow (effects.js turnWhen), not a true/false
         // (only effects whose play in Game#draw's place is table-tested: Words of Wind's each-player bounce returned one permanent)
+        if (read(e.condition).k === 'next_draw_they' && !e.rdCond && e.op === 'exile') { try { Object.defineProperty(e, 'rdCond', { value: 'next_draw_they', enumerable: false, configurable: true, writable: true }); } catch (_) {} }   // T326 (Urabrask)
         if (read(e.condition).k === 'next_draw' && !e.rdCond && NEXT_DRAW_OPS.has(e.op)) { try { Object.defineProperty(e, 'rdCond', { value: 'next_draw', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         // T158: "Any player may activate this ability [but only during …]" filed as the effect's condition (Armageddon Clock): who
         // may activate it and when (read/any_activate.js, Game#activatable), read when that reader finds the ability it is about

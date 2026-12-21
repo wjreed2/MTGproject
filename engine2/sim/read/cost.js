@@ -976,6 +976,9 @@ function readReduction(e, a, def) {
   // this turn, mana abilities included (Game#actTypesNow: Game#activate and Game#manaTapped record each)
   { const f = /^the first activated ability of an? (artifact|creature|land|planeswalker|enchantment) you activate each turn costs \{(\d+)\} less to activate\.?$/i.exec(trim(at || text).replace(/\s+/g, ' '));
     if (f) return { scope: 'ability', by: 'group', types: [lc(f[1])], mine: true, n: +f[2], floor: 0, first: true }; }
+  // T326 (Professor Hojo): "The first activated ability you activate during your turn that targets a creature you control costs {2}
+  // less to activate.": once each of your turns (Game#firstOwnTargetCut; the ability may then target only your creatures)
+  { const q = a.kind === 'static' && /^the first activated ability you activate during your turn that targets a creature you control costs \{(\d+)\} less to activate\.?$/i.exec(trim(at || text)); if (q) return { scope: 'first_ab_own_target', n: +q[1] }; }
   if (/abilities you activate|equip cost|activated abilities|to activate/i.test(both)) return { unread: 'ability cost reduction: ' + (text || at).slice(0, 160) };
   // T37: "If this spell was cast from a graveyard, you may play cards this way without paying their mana costs." (Ignite the
   // Future): the cards the same ability's play_from_zone permission just gave become free to play (OPS.cost_reduction, ctx.granted)
@@ -1076,8 +1079,11 @@ function readIncrease(e, a, def) {
     if (q && (!k || SPELL_TYPES.includes(k.replace(/^non/, ''))) && (e.duration === 'until_your_next_turn' || e.duration === 'eot') && new RegExp('(?:^|[.\\n—] *)' + (e.duration === 'eot' ? 'this turn|until end of turn' : 'until your next turn') + ', ' + trim(text).replace(/[.{}]/g, '\\$&'), 'i').test(at)) return { scope: 'timed', who: 'opp', types: k ? [k] : [], n: +q[2], until: e.duration === 'eot' ? 'eot' : 'next_turn' }; }
   let RS = null; try { RS = require('./restriction'); } catch (_) { RS = null; }
   const locks = RS ? RS.locksIn(at || text) : [];
-  { const q = a.kind === 'static' && TARGET_TAX.exec(trim(at || text)), aim = q && aimOf(q[1], def);
-    if (aim) return { scope: 'target', who: 'opp', aim, n: q[2] ? +q[2] : 0, life: q[3] ? +q[3] : 0, kind: null }; }
+  // T326 (Monastery Siege): "• Dragons — Spells your opponents cast that target you or a permanent you control cost {2} more
+  // to cast.": the mode's name in front is the record's condition (read/branch.js named_mode); "you or …" adds the player as an
+  // aim (aim.player: Game#spellCost targetIf.players, Game#playerHexproof while that spell is cast)
+  { const tx = trim(at || text).replace(/^• [A-Za-z]+ — /, ''), q = a.kind === 'static' && TARGET_TAX.exec(tx), yo = q && /^you or (.+)$/i.exec(q[1]), aim = q && aimOf(yo ? yo[1] : q[1], def);
+    if (aim && (!yo || (!aim.self && !aim.host && aim.ctl === 'you'))) return { scope: 'target', who: 'opp', aim: yo ? Object.assign({}, aim, { player: true }) : aim, n: q[2] ? +q[2] : 0, life: q[3] ? +q[3] : 0, kind: null }; }
   // T213: the same tax granted to a group of your permanents ('Creatures you control with flying have "Spells your opponents cast
   // that target this creature cost {2} more to cast."', Jubilant Skybonder; 'Creatures and enchantments you control have "…
   // this permanent …"', Callaphe): each of them carries it, which is the tax on spells that target one of them (601.2f); the

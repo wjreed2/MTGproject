@@ -57,7 +57,8 @@ function fits(h, ent, src, o, baseOf) {
   // what it is as this effect starts to apply (613.6): never with the effect's own change on it (an artifact made a creature
   // is still "each noncreature artifact")
   const d1 = o.def; o.def = base;
-  try { return FLT().matches(oh, f, o, src); } finally { o.def = d1; }
+  // (T326 scope.anyOf, Rukarumel: "Slivers you control and nontoken creatures you control": either kind)
+  try { return FLT().matches(oh, f, o, src) && (!sc.anyOf || sc.anyOf.some(x => FLT().matches(oh, x, o, src))); } finally { o.def = d1; }
 }
 
 /** Every shape effect on permanent `o` (controlled by `h`) right now, in timestamp order. */
@@ -113,7 +114,7 @@ function collect(h, o, base, srcs, cands0) {
 }
 
 function prune(st) {
-  const cr = st.types.has('creature') || st.types.has('kindred');
+  const cr = st.types.has('creature') || st.types.has('kindred') || !!st.asCreature;
   st.subs = st.subs.filter(s => { const k = KIND(s); return k === 'creature' ? cr : k === 'land' ? st.types.has('land') : k === 'artifact' ? st.types.has('artifact') : st.types.has('enchantment'); });
   if (!cr) st.every = false;
 }
@@ -151,6 +152,10 @@ function compute(base, effs) {
     for (let sb of [sp.subs, sp.subs2]) {
       if (!sb) continue;
       sb = chosenSubs(sb, ef.src);
+      // (T326 Lifecraft Engine: "Vehicle creatures you control are the chosen creature type …": a group of creatures, so what it applies to
+      // was a creature as it was matched (filter.js, Game#isCreature: a crewed Vehicle, a creature by Game#crew and no type of layers.js):
+      // the creature types it adds stay (prune))
+      if (sb.kind === 'creature' && ef.ent && ef.ent.rd && ef.ent.rd.scope && ef.ent.rd.scope.k === 'each' && ((ef.ent.rd.scope.filter || {}).types || []).includes('creature')) st.asCreature = true;
       if (sb.set) { st.subs = st.subs.filter(s => KIND(s) !== sb.kind); if (sb.kind === 'creature') st.every = false; for (const s of sb.set) addSub(st, s); if (sb.kind === 'land' && sp.landSet) st.landSet = Math.max(st.landSet || 0, ef.ts) || true; }
       else for (const s of sb.add) addSub(st, s);
     }
@@ -163,15 +168,18 @@ function compute(base, effs) {
   for (const ef of effs) { let c = ef.sp.colors; if (!c) continue; c = chosenCols(c, ef.src); if (c.set) st.colors = c.set.slice(); else for (const x of c.add) if (!st.colors.includes(x)) st.colors.push(x); }
   // 613.1f
   for (const ef of effs) if (ef.sp.loseAbilities) { st.lost = Math.max(st.lost || 0, ef.ts) || 1; if (ef.sp.mana) st.mana = ef.sp.mana; st.treasure = !!ef.sp.treasure; }
+  // (T326 The Irencrag: what it gains with the loss, "it gains equip {3} and "…" and loses all other abilities" (read/change_type.js
+  // sp.gains): the text of the new definition, built after the loss)
+  for (const ef of effs) if (ef.sp.loseAbilities && typeof ef.sp.gains === 'string' && ef.ts >= (st.lost || 0)) st.gains = ef.sp.gains;
   if (st.landSet && st.types.has('land')) st.lost = Math.max(st.lost || 0, st.landSet === true ? 1 : st.landSet) || 1;
   // …and the keywords a change brings with it ("becomes a 3/3 creature with haste"): had if given after the loss
   { const ks = []; for (const ef of effs) if (ef.sp.kws && !(st.lost && ef.ts < st.lost)) for (const k of ef.sp.kws) if (!ks.includes(k)) ks.push(k); st.kws = ks.sort(); }
   // 613.4b
   for (const ef of effs) { const pt = ef.sp.pt; if (!pt) continue; st.pt = st.pt || { p: null, t: null }; if (pt.p != null) { st.pt.p = pt.p; st.pt.pSrc = ef.src; } if (pt.t != null) { st.pt.t = pt.t; st.pt.tSrc = ef.src; } }
-  st.key = [[...st.types].sort().join(','), [...st.supers].sort().join(','), st.subs.join(','), st.every ? '*' : '', st.colors.join(''), st.lost ? 'L' + (st.treasure ? 'T' : '') : '', (st.mana || []).join(''), st.named || '', st.kws.join(',')].join('|');
+  st.key = [[...st.types].sort().join(','), [...st.supers].sort().join(','), st.subs.join(','), st.every ? '*' : '', st.colors.join(''), st.lost ? 'L' + (st.treasure ? 'T' : '') : '', (st.mana || []).join(''), st.named || '', st.kws.join(','), st.gains || ''].join('|');
   return st;
 }
-const baseKey = d => [[...d.types].sort().join(','), [...d.supertypes].sort().join(','), [...new Set((d.subtypes || []).map(lc))].join(','), d.changeling ? '*' : '', (d.colors || []).join(''), '', '', '', ''].join('|');
+const baseKey = d => [[...d.types].sort().join(','), [...d.supertypes].sort().join(','), [...new Set((d.subtypes || []).map(lc))].join(','), d.changeling ? '*' : '', (d.colors || []).join(''), '', '', '', '', ''].join('|');
 
 /** A definition that is `proto` with these characteristics its own (a frozen or read-only one on the prototype is no bar). */
 function derive(proto, props) { const d = Object.create(proto); for (const k of Object.keys(props)) Object.defineProperty(d, k, { value: props[k], writable: true, enumerable: true, configurable: true }); return d; }
@@ -188,10 +196,10 @@ function defFor(base, st) {
   if (st.lost) {
     const line = [...st.supers, ...st.types].map(cap).join(' ') + (subsCap.length ? ' — ' + subsCap.join(' ') : '');
     const pt = isC && base.basePower != null && base.baseToughness != null ? base.basePower + '/' + base.baseToughness : isC ? '0/0' : null;
-    const plain = C.tokenDef({ name: st.named || base.name, types: line, pt, colors: st.colors.slice(), abilities_text: '' });
+    const plain = C.tokenDef({ name: st.named || base.name, types: line, pt, colors: st.colors.slice(), abilities_text: st.gains || '' });
     d = derive(plain, {
       name: st.named || base.name, isToken: !!base.isToken, cost: base.cost, mv: base.mv, oracleId: base.oracleId || null, qty: base.qty, layout: base.layout,
-      frontName: base.frontName, isBack: base.isBack, noCost: base.noCost, keywords: new Map(), text: '', faceText: '', blankOf: base, shapeOf: base, unmodelledText: null,
+      frontName: base.frontName, isBack: base.isBack, noCost: base.noCost, keywords: st.gains ? new Map(plain.keywords) : new Map(), text: st.gains || '', faceText: '', blankOf: base, shapeOf: base, unmodelledText: null,
       backDef: base.backDef || null, rdShape: null, rdCda: null,
       subtypes: subsCap, subLc: st.subs.slice(),   // T181: tokenDef names a subtype-less line after its name ("Forest" losing every land type stayed a Forest)
     });

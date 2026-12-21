@@ -10,6 +10,7 @@
 //                                             the data sometimes splits the pair into one record per direction (Brimstone
 //                                             Vandal): each record then hears only its own change (to 'night' / 'day')
 //   { form: 'room', hear: 'room_unlocked' }   Eerie's "and whenever you fully unlock a Room" (Game#unlock)
+//   { form: 'fights', hear: 'fights' }        "whenever one or more creatures you control fight" (effects.js fight)
 //   { form: 'monarch' | 'ring' | 'dice' | 'coin' | 'dungeon' }   P31i: readEvent below
 //   { unread, foreign: true }                 every other head (Attractions,
 //                                             stickers, phasing, unattach, lose control, cumulative upkeep, ...): the lock
@@ -32,6 +33,9 @@ function readState(rec, def) {
     return { unread: 'condition: ' + cond, foreign: true };
   }
   if (AWB.unlocksRoom(rec)) return { form: 'room', hear: 'room_unlocked', condRead: true };
+  // T326 (Neyith of the Dire Hunt: "Whenever one or more creatures you control fight or become blocked, …"): the fight half (effects.js fight
+  // emits 'fights' to each fighter's controller, once a fight); the data's becomes_blocked record of the same words is the other half
+  if (/^whenever one or more creatures you control fight or become blocked, /.test(t)) return { form: 'fights', hear: 'fights', condRead: true };
   // e2 (Mobilizer Mech): "whenever this Vehicle becomes crewed" filed here: Game#crew emits becomes_crewed (read/keyword.js BECOMES_CREWED)
   if (require('./keyword').BECOMES_CREWED.test(t)) return { form: 'crewed', hear: 'becomes_crewed', condRead: true };
   // T326 (Thought Lash: "When a player doesn't pay this enchantment's cumulative upkeep, that player exiles all cards from their
@@ -146,6 +150,7 @@ function fits(g, rd, evt, src) {
   if (rd.form === 'daynight') return !rd.to || (evt && evt.to === rd.to);
   if (rd.form === 'room') return !!evt && evt.controller !== 'opp';
   if (rd.form === 'crewed') return !!evt && evt.obj === src;
+  if (rd.form === 'fights') return !!evt && evt.controller !== 'opp';   // (T326 Neyith)
   if (!evt) return false;
   if (rd.form === 'monarch') {
     if (rd.who === 'you' ? evt.controller === 'opp' : rd.who === 'opp' ? evt.controller !== 'opp' : false) return false;

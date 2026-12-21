@@ -9,7 +9,8 @@
 //          types: ['creature'] | null, sub: '<subtype>' | null, notSub: '<subtype>' | null,
 //          into: '<face name>' | null,                 "transforms into Ravager of the Fells": that face only
 //          ifCreature: bool,                           "…, if it's a creature," (checked as the trigger fires, 603.4)
-//          faceDownOnly: bool }                        "a face-down permanent you control is turned face up" (every one is)
+//          faceDownOnly: bool,                         "a face-down permanent you control is turned face up" (every one is)
+//          main1: bool }                               "… and at the beginning of your first main phase": hears precombat_main too
 //   rd = { alias: 'daynight' | 'mutates' }            a head that is another event's (Game aliasOf hears it)
 //   rd = { unread: '<head>', needs: '<part>' }         the trigger never fires (Game records the gap); the lock gives the card
 //                                                      words:trigger:<event>
@@ -36,7 +37,7 @@ function subject(s, rd) {
 function parseHead(t, names) {
   let h = lc(t).replace(/^(?:[a-z' ]+ — )/, '');
   // a face's own name (it may hold commas: "transforms into Avacyn, the Purifier") is one word here
-  (names || []).forEach((n, i) => { h = h.split('transforms into ' + n + ',').join('transforms into \u00a7' + i + ',').split('transforms into ' + n + ' and at the beginning of your first main phase,').join('transforms into \u00a7' + i + ' and at the beginning of your first main phase,'); });
+  (names || []).forEach((n, i) => { h = h.split('transforms into ' + n + ',').join('transforms into \u00a7' + i + ',').split('transforms into ' + n + ' and at ').join('transforms into \u00a7' + i + ' and at '); });
   let m;
   if (/^whenever day becomes night or night becomes day\b/.test(h)) return { alias: 'daynight' };
   if (/^whenever this creature mutates\b/.test(h)) return { alias: 'mutates' };

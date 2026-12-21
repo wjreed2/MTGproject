@@ -70,6 +70,9 @@ function readState(rec, def) {
   if ((m = /^this (?:creature|artifact|enchantment|permanent|land) has no ([^ ]+) counters on it$/.exec(s))) { const k = m[1]; return (g, src) => !((src.counters || {})[k] > 0); }
   // T326 (Garruk Relentless): "this permanent has two or fewer loyalty counters on him / her / it"
   if ((m = /^this (?:creature|artifact|enchantment|permanent|land|planeswalker) has (\w+) or fewer ([^ ]+) counters on (?:it|him|her)$/.exec(s))) { const n = num(m[1]), k = m[2]; if (n == null) return null; return (g, src) => ((src.counters || {})[k] || 0) <= n; }
+  // T326 (The Millennium Calendar): "there are 1,000 or more time counters on ~" (the name at the end): the source's counters
+  { const nm = lc(def && (def.frontName || def.name)).split(' // ')[0].trim();
+    if ((m = /^there are (\w+|\d{1,3}(?:,\d{3})+) or more ([^ ]+) counters on (.+)$/.exec(s)) && (m[3] === nm || m[3] === 'it' || /^this (?:artifact|permanent|creature|enchantment)$/.test(m[3]))) { const n = num(m[1]) != null ? num(m[1]) : (/^\d{1,3}(?:,\d{3})+$/.test(m[1]) ? +m[1].replace(/,/g, '') : null), k = m[2]; if (n == null) return null; return (g, src) => ((src.counters || {})[k] || 0) >= n; } }
   // T326 (Bomb Squad): "a creature has four or more fuse counters on it": a state trigger of each such creature (603.8: once per
   // object, again only after its ability has left the stack); st.each lists them (Game#stateTriggers evt.obj)
   if ((m = /^a creature has (\w+) or more ([^ ]+) counters on it$/.exec(s))) { const n = num(m[1]), k = m[2]; if (n == null) return null;
@@ -85,7 +88,9 @@ function readState(rec, def) {
 function condRead(rec) {
   const c = lc(rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text).trim().replace(/[.,]$/, '').replace(/^(whenever|when) /, '');
   const s = stateOf(rec);
-  return !c || (!!s && (s === c || s.includes(c) || c.includes(s)) && !/\bif\b/.test(c));
+  // (T326 The Millennium Calendar: the head names the card, the data's condition says "it": "there are N or more K counters on it")
+  const on = x => x.replace(/^(there are \S+ or more [^ ]+ counters) on .+$/, '$1 on it');
+  return !c || (!!s && (s === c || s.includes(c) || c.includes(s) || on(s) === on(c)) && !/\bif\b/.test(c));
 }
 
 // Cards whose state triggers (and every other sentence) a kernel scenario has played (scripts/sim-playtest-ev2-test.js).

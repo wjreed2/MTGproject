@@ -511,6 +511,12 @@ function readWords(s, e, a, kind, def) {
   // Adeline: one token per opponent, each attacking its own opponent)
   { const m = /^(?:whenever [^,]+, )?(for each opponent, (?:you )?create an? [a-z0-9/ ]+? creature token that'?s tapped and attacking that (?:opponent|player))$/.exec(s);
     if (m && sub.length === 1 && sub0.op === 'create_token') return { form: 'lead', subText: m[1] }; }
+  // T326 (Shredder, Shadow Master): "for each other opponent, create a token that's a copy of ~ tapped and attacking that player, except
+  // it isn't legendary": the copy makes one per opponent other than the defending player (read/create_token.js eachOpp, notDefending)
+  if (sub.length === 1 && sub0.op === 'copy_permanent' && !sub0.condition && /^for each other opponent, create a token that'?s a copy of [^.]+? tapped and attacking that player(?:, except [^.]+)?$/.test(s)) {
+    const cp = require('./copy_permanent').read(sub0, a, def);
+    if (cp && !cp.unread && cp.copy && cp.copy.eachOpp === 'attacking' && cp.copy.notDefending) return { form: 'once' };
+  }
   // T26: "for each opponent, create a 1/1 red Goblin creature token that's tapped and attacking that player" (Ainok Strike
   // Leader) filed as a repeat around the token: the token part makes one per opponent, each attacking its own opponent
   // (read/create_token.js perOpp, attacking 'each_opp', as Adeline's): the sub runs once

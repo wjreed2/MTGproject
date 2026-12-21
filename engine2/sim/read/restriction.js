@@ -120,6 +120,9 @@ const LOCKS = [
   [/creatures can'?t attack you unless (?:its|their) controller pays \{x\} for each creature they control that'?s attacking you, where x is the number of basic land types among lands you control\.?$/i, () => ({ kind: 'attack_tax', n: 0, xDomain: true })],
   // e2: Onakke Oathkeeper, "Creatures can't attack planeswalkers you control unless their controller pays {1} for each creature
   // they control that's attacking a planeswalker you control": the tax on attacks on your planeswalkers only (Table#attackTax onWalker)
+  // T326 (Nils, Discipline Enforcer): "Each creature with one or more counters on it can't attack you or planeswalkers you control unless
+  // its controller pays {X}, where X is the number of counters on that creature.": per attacker, its own counters (Table#taxX a)
+  [/^each creature with one or more counters on it can'?t attack you (?:or planeswalkers you control )?unless its controller pays \{x\}, where x is the number of counters on that creature\.?$/i, () => ({ kind: 'attack_tax', n: 0, xCounters: true })],
   [/creatures can'?t attack planeswalkers you control unless (?:its|their) controller pays \{(\d+)\} for each creature they control that'?s attacking a planeswalker you control\.?$/i, m => ({ kind: 'attack_tax', n: +m[1], pwOnly: true })],
   [/creatures can'?t attack you (?:or planeswalkers you control )?unless (?:its|their) controller pays \{(\d+)\}/i, (m, t) => ({ kind: 'attack_tax', n: +m[1], untapped: /as long as (this creature|[^.,]+) is untapped, creatures can'?t attack you/i.test(t) })],
   // T28: Archangel of Tithes, "As long as this creature is attacking, creatures can't block unless their controller pays {1} for
@@ -533,7 +536,7 @@ const LURE_SUBJ = '(?:target creature|enchanted creature|equipped creature|this 
 // (T326: "All creatures your opponents control able to block that creature this turn do so" (You Look Upon the Tarrasque): only
 // opponents' creatures block it anyway)
 const LURE_ALL = new RegExp('(?:^|[.\\n]\\s*|: |— |, and |\\band )all creatures (?:your opponents control )?able to block ' + LURE_SUBJ + '(?: this turn)? do so(?:[.,;"]|$)');
-const LURE_ONE = new RegExp('(?:^|[.\\n]\\s*|: |— |, and |\\band |, )(?:' + LURE_SUBJ + ' )?must be blocked(?: each combat)?(?: this turn)? if able(?:[.,;"]|$)');
+const LURE_ONE = new RegExp('(?:^|[.\\n]\\s*|: |— |, and |\\band |, )(?:' + LURE_SUBJ + ' )?must be blocked(?: each combat)?(?: this turn| this combat)? if able(?:[.,;"]|$)');   // (T326 Neyith of the Dire Hunt: "this combat")
 // T326: "<it> must be blocked by a <Subtype> if able" (Ace's Baseball Bat): lure_one_by:<subtype>, one blocker of that subtype
 const LURE_BY = new RegExp('(?:^|[.\\n]\\s*|: |— |, and |\\band |, )(?:' + LURE_SUBJ + ' )?must be blocked by an? ([a-z]+)(?: this turn)? if able(?:[.,;"]|$)');
 function lureKw(t) { t = lc(t).trim(); if (!t) return null; if (LURE_ALL.test(t)) return ['lure_all']; if (LURE_ONE.test(t)) return ['lure_one']; const b = LURE_BY.exec(t), sb = b && subOf(b[1]); return sb ? ['lure_one_by:' + sb] : null; }
@@ -1042,6 +1045,9 @@ function read(e, a, def, where) {
   // T326 (Portal Manipulator): "choose target player and any number of target attacking creatures their opponents control. Those
   // creatures are now attacking that player." (506.4: reselected, not declared again): effects.js restriction nowAttacking
   if (/^those creatures are now attacking that player\.?$/.test(lc(e.text).trim()) && /\bchoose target player and any number of target attacking creatures their opponents control\. those creatures are now attacking that player\b/.test(lc(at))) { rd.form = 'now_attacking'; return (e.rd = rd); }
+  // T326 (Chaos Dragon): "each player rolls a d20. If one or more opponents had the highest result, this creature can't attack those
+  // players or planeswalkers they control this combat.": the roll's own ban (effects.js roll_die 'each': obj.attackBan, Game#mayAttackAt)
+  if (/^this creature can'?t attack those players or planeswalkers they control this combat\.?$/.test(lc(e.text).trim()) && a && Array.isArray(a.effects) && a.effects.some((x, i) => x && x.op === 'roll_die' && a.effects[i + 1] === e) && /\beach player rolls an? d\d+\. if one or more opponents had the highest result\b/.test(lc(at))) { rd.form = 'by'; rd.by = 'roll_die'; return (e.rd = rd); }
   // trip3 (Zilortha, Strength Incarnate): "Lethal damage dealt to creatures you control is determined by their power rather than their
   // toughness." (a static: Game#sba 704.5g reads it, Game#lethalByPower: damage marked, at least the creature's power)
   if (/^lethal damage dealt to creatures you control is determined by their power rather than their toughness\.?$/.test(lc(at).trim()) && a && a.kind === 'static') { rd.form = 'lethal_by_power'; return (e.rd = rd); }

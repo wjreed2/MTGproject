@@ -72,10 +72,6 @@
     "Mavinda, Students' Advocate": [
      "the deck check never saw this work: If that spell doesn't target a creature you control, it costs {8} more to cast this way.",
      "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead."
-    ],
-    "Sunforger": [
-     "the deck check never saw this work: {R}{W}, Unattach this Equipment: Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its mana cost.",
-     "the engine can't yet do: {R}{W}, Unattach this Equipment: Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its mana cost."
     ]
    }
   },
@@ -384,9 +380,6 @@
    "problems": {
     "Bottle-Cap Blast": [
      "the deck check never saw this work: If excess damage was dealt to a permanent this way, create that many tapped Treasure tokens."
-    ],
-    "Lifecraft Engine": [
-     "the engine can't yet do: Vehicle creatures you control are the chosen creature type in addition to their other types."
     ],
     "Magda, Brazen Outlaw": [
      "the deck check never saw this work: Sacrifice five Treasures: Search your library for an artifact or Dragon card, put that card onto the battlefield, then shuffle."

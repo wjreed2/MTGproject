@@ -362,7 +362,7 @@
   },
   {
    "card": "Lifecraft Engine",
-   "variation": "Vehicle creatures you control are the chosen type (TAIL: crew is no layer-4 change)",
+   "variation": "Vehicle creatures you control are the chosen type (T326: read; a crewed Vehicle is matched as a creature, the type kept: layers.js asCreature; played in scripts/sim-part-t326-test.js)",
    "text": "Vehicle creatures you control are the chosen creature type in addition to their other types.",
    "steps": [
     {
@@ -399,12 +399,14 @@
     {
      "is": {
       "me:Lifecraft Engine": {
-       "creature": true
+       "creature": true,
+       "subs": [
+        "elf"
+       ]
       }
      }
     }
-   ],
-   "tail": true
+   ]
   },
   {
    "card": "Alloy Golem",
