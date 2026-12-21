@@ -790,7 +790,7 @@ function whoAmountGap(e, a, q, rda) {
   const t = (own || ((a.effects || []).filter(x => x && x.n).length === 1 ? String(a.text || '') : '')).toLowerCase().replace(/\([^)]*\)/g, '');
   const m = /\b(?:equal to|for each|where x is)\b([^.]*)/.exec(t); if (!m) return null;
   const ph = m[1];
-  if (/^\s*(?:each )?(?:opponent|player)\b/.test(ph)) return null;   // "for each opponent, … that player controls": a loop over players, not a count
+  if (/^\s*(?:each )?(?:other )?(?:opponent|player)\b/.test(ph)) return null;   // "for each opponent, … that player controls": a loop over players, not a count (T326 Zevlor: "for each other opponent")
   if (/\btarget (?:opponent|player)(?:'s| controls?\b)|\bthe chosen player\b/.test(ph)) return 'amount counts a chosen player\'s, no player chosen: ' + m[0].trim();
   if (rda.whose === 'opp' && /\b(?:that player|that opponent|defending player)(?:'s| controls?\b)|\bthey control\b|\btheir (?:hand|graveyard|library)\b/.test(ph)) return 'amount counts one player\'s, read as every opponent\'s: ' + m[0].trim();
   return null;

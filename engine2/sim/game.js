@@ -4352,6 +4352,7 @@ class Game {
         // An ability that works from the graveyard ("return this card from your graveyard…") does not work anywhere else.
         if (rec.gy && !(rec.gyBoth && src.zone === 'battlefield') && src.zone !== 'graveyard') continue;   // (T326 gyBoth: Quakebringer)
         if (rec.ex ? src.zone !== 'exile' : (src.zone === 'exile' && src !== extra && src.def.hasExTrigger)) continue;   // T178: only its exile triggers work there (Senu); a card that just left for exile still hears its own leaving
+        if (rec.evtTest && !rec.evtTest(evt)) continue;   // T326 (Zevlor): a delayed trigger's own test of the event ("that targets only a single opponent …")
         if (rec.once) { if (rec.fired) continue; rec.fired = true; }     // T16: "when you next … this turn": it triggers only once (603.7c)
         this.queue.push({ src, rec, evt });
         if (rdCt) for (let i = TCTR.times(rdCt, evt); i > 1; i--) this.queue.push({ src, rec, evt });
@@ -8777,7 +8778,7 @@ class Game {
           if (manas.length) h.gainedMana = (h.gainedMana || []).filter(r => r.entry === w.entry).concat(manas.map(r => mk(r, 'mana')));
           this.note(`    ${h.def.name} gains the activated abilities of ${d.name} (${acts.length + manas.length}) until end of turn`); this.dirty();
         } }); } }
-    this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: aimed, nTargets: pre ? effects.targetCount({ ctx: pre }) : aimed.length, castLog: this.you.castLog.slice(), expend });   // (T289 nTargets: a player counted, 115.7a)
+    this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: aimed, nTargets: pre ? effects.targetCount({ ctx: pre }) : aimed.length, castLog: this.you.castLog.slice(), expend, castCtx: pre || null });   // (T326 castCtx: the spell's targets as cast, Zevlor's rec.evtTest)   // (T289 nTargets: a player counted, 115.7a)
     // Volo's Journal: "Whenever you cast a creature spell, note one of its creature types that hasn't been noted" — kept on the Journal.
     // A triggered ability: it goes on the stack above the spell and the type is chosen as it resolves.
     if (d.isCreature) for (const j of this.bf) if (/note one of its creature types that hasn'?t been noted for/i.test(j.def.text || '')) {

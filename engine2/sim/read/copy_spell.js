@@ -110,6 +110,14 @@ function classify(e, rd, w0, a, def) {
   if (/^then copy all other activated and triggered abilities you control$/.test(w)) return set('noop');
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // T326 (Zevlor, Elturel Exile): "{2}, {T}: When you next cast an instant or sorcery spell that targets only a single opponent or a single
+  // permanent an opponent controls this turn, for each other opponent, choose that player or a permanent they control, copy that spell, and
+  // the copy targets the chosen player or permanent.": a delayed trigger for the rest of the turn, once, on the next such spell (effects.js
+  // 'next_zev'); its effect (the emblem's, 'zev_each') one copy per other opponent, aimed at that player or a permanent of theirs
+  if (/^(?:when you next cast [^,]+(?:,[^,]+)*?, )?for each other opponent, choose that player or a permanent they control, copy that spell, and the copy targets the chosen player or permanent$/.test(w)) {
+    if (e.condition && /^when you next cast an instant or sorcery spell that targets only a single opponent or a single permanent an opponent controls this turn$/.test(lc(e.condition.text).trim().replace(/[.,]$/, ''))) return set('next_zev', { condRead: true });
+    if (!e.condition || /^(?:whenever you cast an instant or sorcery spell, )?for each other opponent, choose that player or a permanent they control/.test(at)) return set('zev_each', {});
+  }
   // T326 (Repeated Reverberation): "When you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn,
   // copy that spell or ability twice …": one delayed trigger (effects.js form 'next_rr'); the data's condition is its head
   if (/^when you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn, copy that spell or ability twice\. you may choose new targets for the copies\.?$/.test(at.trim()) && (!e.condition || /^when you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn$/.test(lc(String(e.condition.text || '')).trim().replace(/[.,]$/, ''))))

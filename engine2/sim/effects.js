@@ -1518,6 +1518,13 @@ function retargetAims(g, it) {
   }
   return out;
 }
+/** T326 (Zevlor): a spell whose only target is a single opponent or a single permanent an opponent controls: { was, cands } (retargetAims), else null. */
+function zevAim(g, it) {
+  if (targetCount(it) !== 1) return null;
+  const ra = retargetAims(g, it)[0]; if (!ra) return null;
+  const w = ra.was, h = isPlayerAim(w) ? w.player : (w.home || it.g);
+  return h && h !== g && !h.eliminated ? ra : null;
+}
 /** The AI's pick when it must change a target it doesn't care about: an opponent's thing (the spell's controller's first), else anything. */
 function leastBad(g, it, cands) {
   const own = x => (isPlayerAim(x) ? x.player : (x.home || g)) === g;
@@ -9850,6 +9857,41 @@ const OPS = {
       }
       g.note('    the next instant or sorcery spell or loyalty ability this turn is copied twice');
       return true;
+    }
+    // T326 (Zevlor, Elturel Exile; read/copy_spell.js next_zev): a delayed trigger for the rest of the turn, once (603.7c), on its controller's
+    // next instant or sorcery spell that targets only a single opponent or a single permanent an opponent controls (rec.evtTest)
+    if (rd.form === 'next_zev') {
+      if (ctx.announcing) return false;
+      const text = 'Whenever you cast an instant or sorcery spell, for each other opponent, choose that player or a permanent they control, copy that spell, and the copy targets the chosen player or permanent.';
+      const eff = { op: 'copy_spell', target: { who: 'you' }, text: 'For each other opponent, choose that player or a permanent they control, copy that spell, and the copy targets the chosen player or permanent.' };
+      const tr = { event: 'cast_spell', subject: { types: ['instant', 'sorcery'], or_self: true }, controller_scope: 'you' };
+      const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot', trigger: { a: { kind: 'triggered', trigger: tr, effects: [eff], text } } }, null);
+      const r = em.obj.def.triggers[0]; r.once = true;
+      r.evtTest = evt => { const T = g.table; if (!T || !evt || !evt.obj) return false; const it = T.stack.find(x => x.kind === 'spell' && x.obj === evt.obj) || (evt.castCtx ? { kind: 'spell', g, obj: evt.obj, ctx: evt.castCtx } : null); return !!it && !!zevAim(g, it); };
+      g.note('    the next instant or sorcery spell this turn that targets only a single opponent or one of their permanents is copied for each other opponent');
+      return true;
+    }
+    if (rd.form === 'zev_each') {
+      if (ctx.announcing) return false;
+      const T = g.table, it = T && ctx.evt && ctx.evt.obj && T.stack.find(x => x.kind === 'spell' && x.obj === ctx.evt.obj);
+      const za = it && zevAim(g, it); if (!za) return false;
+      const was = za.was, wasG = isPlayerAim(was) ? was.player : (was.home || it.g);
+      let any = false;
+      for (const h of T.games.filter(x => !x.eliminated && x !== g && x !== wasG)) {
+        const cands = za.cands.filter(y => (isPlayerAim(y) ? y.player : (y.home || g)) === h);
+        if (!cands.length) { g.note(`    ${h.name}: nothing the spell could target`); continue; }
+        // the AI: the same kind of target as the original (a player for a player; else their most costly permanent the spell could target)
+        const pl = cands.find(isPlayerAim), perms = cands.filter(y => !isPlayerAim(y)).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0));
+        let to = isPlayerAim(was) ? (pl || perms[0]) : (perms[0] || pl);
+        if (g.isHuman && g.pilot.chooseEnemyTargets && perms.length) { const c = (g.pilot.chooseEnemyTargets(g, perms, 1, 'copy', () => perms) || [])[0]; if (c && perms.includes(c)) to = c; }
+        const before = T.stack.length;
+        copyStackSpell(g, it, 1, null, { newTargets: 'keep', noTwin: true });
+        if (T.stack.length <= before) continue;
+        const cpIt = T.stack[T.stack.length - 1], ra2 = retargetAims(g, cpIt)[0];
+        if (ra2 && to !== ra2.was) setRetarget(g, { it: cpIt, k: ra2.k, was: ra2.was, to });
+        any = true;
+      }
+      return any;
     }
     if (rd.form === 'next_x') {
       if (ctx.announcing) return false;

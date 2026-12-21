@@ -25760,5 +25760,31 @@ row("Kiss with nothing to take (no spell on the stack): can't be cast", () => {
   const H = mk({ me: ["Chef's Kiss"], op: [] }, { ai: true, cards });
   check('no target: not castable', H.cast("me:Chef's Kiss", { pool: 'RRR' }) === null, H.log(/Kiss/i, 4));
 });
+// (Zevlor, Elturel Exile: "{2}, {T}: When you next cast an instant or sorcery spell that targets only a single opponent or a single permanent
+// an opponent controls this turn, for each other opponent, choose that player or a permanent they control, copy that spell, and the copy
+// targets the chosen player or permanent." (read/copy_spell.js next_zev / zev_each; Game rec.evtTest))
+console.log("Zevlor, Elturel Exile: the next single-opponent spell is copied at each other opponent");
+row("{2},{T}; Giant Growth on my own creature doesn't use it; Lightning Bolt at op: a copy hits op2", () => {
+  const H = mk({ me: ['Zevlor, Elturel Exile', 'Giant Growth', 'Lightning Bolt', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  H.put('me:Zevlor, Elturel Exile'); const hg = H.put('me:Hill Giant'); H.settle();
+  check('activated', H.activate('me:Zevlor, Elturel Exile', 0, { pool: ['C', 'C'] }) === true, H.log(/Zevlor|next/i, 4));
+  H.cast('me:Giant Growth', { pool: 'G', aim: hg }); H.settle();
+  check('Giant Growth on my creature: no copy', !H.log(/copy/i, 10).some(l => /Giant Growth/.test(l)), H.log(/Giant Growth|copy/i, 6));
+  const lo = og.you.life, l2 = o2.you.life;
+  H.cast('me:Lightning Bolt', { pool: 'R', aim: 'op' }); H.settle();
+  check('op took 3 from the Bolt, op2 took 3 from its copy', lo - og.you.life === 3 && l2 - o2.you.life === 3, [lo - og.you.life, l2 - o2.you.life, H.log(/Bolt|copy|targets/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Bolt at op's Gray Ogre: the copy goes to a permanent of op2's (their Hill Giant), not to op2", () => {
+  const H = mk({ me: ['Zevlor, Elturel Exile', 'Lightning Bolt'], op: ['Gray Ogre'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  H.put('me:Zevlor, Elturel Exile'); const ogre = H.put('op:Gray Ogre'); H.put('op2:Hill Giant'); H.settle();
+  H.activate('me:Zevlor, Elturel Exile', 0, { pool: ['C', 'C'] });
+  const l2 = o2.you.life;
+  H.cast('me:Lightning Bolt', { pool: 'R', aim: ogre }); H.settle();
+  check('Gray Ogre and op2\'s Hill Giant both died; op2\'s life untouched', !og.bf.some(o => o.def.name === 'Gray Ogre') && !o2.bf.some(o => o.def.name === 'Hill Giant') && o2.you.life === l2, [og.bf.map(o => o.def.name), o2.bf.map(o => o.def.name), H.log(/Bolt|copy|targets/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
