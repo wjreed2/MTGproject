@@ -126,7 +126,10 @@ const SAC_CUT_RE = /^\s*\{\d+\} less (?:to cast )?for each (?:nonland )?(?:perma
 function readAdd(ac, t, def) {
   const lt = lc(t);
   for (const re of LIFE_OR_MANA) if (re.test(t)) return { kind: 'life_or_mana' };
-  if (ac.alt && ac.kind === 'forage' && /^forage$/i.test(t.trim())) return { kind: 'forage', n: 1 };   // T326 day A: one way of an "or" line (Game#addlPayable, #cast)
+  if (ac.alt && ac.kind === 'forage' && /^forage$/i.test(t.trim())) return { kind: 'forage', n: 1 };
+  // c5c34c (Urgent Necropsy): "collect evidence X, where X is the total mana value of the permanents this spell targets": X is known
+  // only once the targets are chosen (601.2c before 601.2h): Game#cast collects it after the announce (targets it can't pay for dropped)
+  if (/^(?:as an additional cost to cast this spell, )?collect evidence x, where x is the total mana value of the permanents this spell targets\.?$/i.test(t.trim())) return { kind: 'evidence_tgt' };   // T326 day A: one way of an "or" line (Game#addlPayable, #cast)
   // T326 (Tegwyll's Scouring): "tapping three untapped creatures you control with flying" of "You may cast this spell as though it had
   // flash by tapping …": paid only when it is cast at a time a sorcery could not be (read/restriction.js flashTap; Game#cast taps them)
   if (ac.kind === 'tap_untapped' && def && /\bas though it had flash by tapping (?:two|three|four|five|\d+) untapped creatures you control with [a-z]+ in addition to paying its other costs\b/i.test(String(def.text || ''))) return { kind: 'flash_tap' };
@@ -1112,7 +1115,7 @@ function readIncrease(e, a, def) {
   if (locks.some(l => l.kind === 'attack_tax')) return { scope: 'attack', by: 'restriction' };      // Propaganda: Table#attackTax
   if (locks.some(l => l.kind === 'block_tax')) return { scope: 'block', by: 'restriction' };        // T28 Archangel of Tithes: Table#blockTax
   // T29: "This spell costs {1} more to cast for each target beyond the first." with no strive word (Fireball): the same cost
-  if (/^this spell costs? (?:\{[^}]+\})+ more to cast for each target beyond the first\.?$/i.test(trim(at || text))) return { scope: 'strive', by: 'strive' };
+  if ([at, text].some(w => /^this spell costs? (?:\{[^}]+\})+ more to cast for each target beyond the first\.?$/i.test(trim(w)))) return { scope: 'strive', by: 'strive' };   // (c5c34c Officious Interrogation: the static's words are the whole spell's; the effect's own sentence)
   if ((/^strive\b/i.test(at.trim()) || ((def && def.additional) || []).some(x => /^strive\b/i.test(String(x.text || '').trim()))) && /for each target beyond the first/i.test(both)) return { scope: 'strive', by: 'strive' };
   if (/^(?:multi)?kicker\b/i.test(at.trim()) || /^(?:multi)?kicker\b/i.test(text.trim())) return { scope: 'kicker', by: 'kicker' };
   // T29: "You may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its

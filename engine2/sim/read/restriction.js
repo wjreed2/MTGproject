@@ -1021,6 +1021,9 @@ function subjectOf(e) {
  * 'replacement' | 'mana'. Returns e.rd.
  */
 const AA_SENT = /[;.]?\s*any player may activate(?: this ability(?: but only during their draw step)?)?\.?\s*$/i;
+const POISON_ONE = /^if you would get one or more poison counters, instead you get one poison counter and you can'?t get additional poison counters this turn\.?$/;
+/** c5c34c (Melira, the Living Cure): the permanent's replacement caps its controller's poison (Game: you.poison's setter). */
+function poisonOne(def) { return !!def && (def.abilities || []).some(x => x && x.kind === 'replacement' && POISON_ONE.test(lc(x.text).trim())); }
 function read(e, a, def, where) {
   if (!e || e.op !== 'restriction') return null;
   let at = String((a && a.text) || ''), key = (e.text || '') + '|' + at + '|' + (e.restriction_kind || '') + '|' + (where || '');
@@ -1038,6 +1041,9 @@ function read(e, a, def, where) {
   rd.st = staticOf(e, a);
   // T326 (Jared Carthalion, True Heir): "You can't become the monarch this turn." (effects.js: Game#becomeMonarch refuses until the turn ends)
   if (/^you can'?t become the monarch this turn\.?$/.test(lc(e.text).trim())) { rd.form = 'no_monarch_turn'; return (e.rd = rd); }
+  // c5c34c (Melira, the Living Cure): "If you would get one or more poison counters, instead you get one poison counter and you can't get
+  // additional poison counters this turn": the replacement's own rider (Game: you.poison's setter, POISON_ONE)
+  if (/^you can'?t get additional poison counters this turn\.?$/.test(lc(e.text).trim()) && POISON_ONE.test(lc(at).trim())) { rd.form = 'poison_one'; return (e.rd = rd); }
   // T326 (Kang the Conqueror): "Take an extra turn after this one. During that turn, power-up abilities can't be activated.": that
   // extra turn's ban (effects.js powerup_ban_extra; Table#seatTurn sets it as the turn begins, Game#activatable)
   if (/^during that turn, power-up abilities can'?t be activated\.?$/.test(lc(e.text).trim()) && a && (a.effects || []).some(x => x && x.op === 'extra_turn')) { rd.form = 'powerup_ban_extra'; return (e.rd = rd); }
@@ -2320,6 +2326,8 @@ function genCard(r, def) {
   // the ability's X (effects.js, flow 15), not a cast's
   if (/^x can'?t be greater than the amount of life you lost this turn$/.test(t) && def && /\byou may pay \{x\}\. if you do\b/i.test(def.text || def.oracle_text || '')) return { form: 'x_max', xMax: 'life_lost' };
   // e2 (Soul Immolation): "X can't be greater than the greatest toughness among creatures you control." beside its blight X cost
+  // c5c34c (Winter's Chill): "X can't be greater than the number of snow lands you control."
+  if (/^x can'?t be greater than the number of snow lands you control$/.test(t) && def && def.cost && def.cost.x) return { form: 'x_max', xMax: 'snow_lands' };
   if (/^x can'?t be greater than the greatest toughness among creatures you control$/.test(t) && def && /\bblight x\b/i.test(def.text || def.oracle_text || '')) return { form: 'x_max', xMax: 'greatest_tough' };
   return null;
 }
@@ -2330,6 +2338,7 @@ const WORD_N = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, se
 function xMaxOf(def, g) {
   for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'x_max' && rd.xMax === 'players') return g && g.table ? g.table.games.filter(h => !h.eliminated).length : 1;
     if (rd && rd.form === 'x_max' && rd.xMax === 'life_lost') return g && g.lostThisTurn ? g.lostThisTurn() : 0;
+    if (rd && rd.form === 'x_max' && rd.xMax === 'snow_lands') return g ? g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && g.isLandObj(o) && !!(o.def.supertypes && o.def.supertypes.has('snow'))).length : 0;   // c5c34c (Winter's Chill)
     if (rd && rd.form === 'x_max' && rd.xMax === 'greatest_tough') return g ? g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o)).reduce((m, o) => Math.max(m, g.chars(o).toughness), 0) : 0; }
   return Infinity;
 }
@@ -2446,4 +2455,4 @@ function notLegendTok(def) {
   const v = new RegExp('(?:^|\\n)(?:' + nm + '|this creature|~) isn\'?t legendary if it\'?s a token\\.?(?:\\n|$)', 'i').test(String(def.faceText || def.text || ''));
   Object.defineProperty(def, '_nlt', { value: v, writable: true, configurable: true, enumerable: false }); return v;
 }
-module.exports = { creatureManaOf, lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { poisonOne, creatureManaOf, lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

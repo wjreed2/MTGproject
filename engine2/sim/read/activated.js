@@ -167,6 +167,8 @@ function costPart(p, selfName) {
   // T326 batch 12: "Exile cards from your graveyard equal to the number of opponents you have" (Araumi): n is counted as it is
   // activated (Game#activatable gy_exile oppsN)
   if (/^exile cards from your graveyard equal to the number of opponents you have$/.test(s)) return { k: 'gy_exile', n: 1, kind: '', self: false, oppsN: true };
+  // c5c34c (Say Its Name): "Exile this card and two other cards named Say Its Name from your graveyard": the card and that many of its namesakes
+  if ((m = /^exile this card and (two|three|four|five|six|\d+) other cards named (?:this permanent|~|this card) from your graveyard$/.exec(s))) return { k: 'gy_exile', n: num(m[1]), kind: '', self: true, named: true };
   if ((m = GY_EXILE_COST.exec(s))) {
     const w = m[1].toLowerCase(), kind = (m[3] || '').toLowerCase();
     if (kind && !GY_KINDS.has(kind)) return null;
@@ -491,6 +493,7 @@ function readWith(a, line, selfName) {
     else if (rd.parts.some(p => p.k === 'hand_reveal')) { rd.zone = 'hand'; rd.handStay = true; rd.handReveal = true; }
     else if (o === 'discard this card' || o === 'discard this card (from hand)' || (c.discard === 1 && !o && (/cycling\b/i.test(String(a.text || "")) || /\bdiscard this card\b/.test(head)))) rd.zone = 'hand';
     else if (o === 'exile this card from your graveyard') { rd.zone = 'graveyard'; rd.gyManaSelf = true; }
+    else if (rd.parts.some(p => p.k === 'gy_exile' && p.named)) rd.zone = 'graveyard';   // c5c34c (Say Its Name): the card and its namesakes, from the graveyard (Game#graveyardActivatable namedEx)
     else if (/\b(return|put) this card (?:and (?:up to one other )?target [a-z]+ card )?from your graveyard\b/i.test(String(a.text || "")) && !(c.sacrifice && (c.sacrifice.or_self || /^this\b/i.test(c.sacrifice.text || '')))) {
       // P19: a sacrifice of another permanent ("Sacrifice a land", Earthquake Dragon) is paid from the battlefield; the ability still works here.
       const m = /^exile (?:an?|one) ((?:[a-z]+)(?: or [a-z]+)?) card from your graveyard$/.exec(o);

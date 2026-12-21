@@ -50,6 +50,9 @@ const CHOICES_ASSUMED = new Set(['color', 'creature_type', 'basic_land_type', 'c
 const plainScope = s => !s || Object.keys(s).every(k => k === 'controller' || s[k] == null || s[k] === false || (k === 'text' && /^(a |any )?sources? you control$/i.test(s[k])));
 
 /** The forms read before P22 (moved here whole from rules.js): { kind, … } | null. */
+const CYCLONE = /^if a cycling ability of another nonland card would cause you to draw a card, instead exile cards from the top of your library until you exile a card that shares a card type with the cycled card\. you may cast that card without paying its mana cost\. then put the exiled cards that weren'?t cast this way on the bottom of your library in a random order\.?$/;
+/** c5c34c (Unpredictable Cyclone): the card's cycling-draw replacement (Game#cycle). */
+function cycloneOf(def) { return !!def && (def.abilities || []).some(a => a && a.kind === 'replacement' && CYCLONE.test(String(a.text || '').toLowerCase().replace(/\s+/g, ' ').trim())); }
 function classify(rec) {
   const a = rec.a, effs0 = a.effects || [];
   // T326 (Bitter Feud): the data files "As this enchantment enters, choose two players." as a branch around the replacement's
@@ -92,6 +95,10 @@ function classify(rec) {
   // "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead" (Wilt-Leaf
   // Liege): read/discard.js oppDiscardOf; Game#discard applies it.
   if (require('./discard').oppDiscardLine(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
+  // c5c34c (Unpredictable Cyclone): Game#cycle replaces the cycling draw (CYCLONE); its effects are this line's (rdBy)
+  if (CYCLONE.test(String(a.text || '').toLowerCase().replace(/\s+/g, ' ').trim())) { for (const x of (a.effects || [])) if (x && typeof x === 'object') Object.defineProperty(x, 'rdBy', { value: 'replacement', enumerable: false, configurable: true, writable: true }); return { kind: 'read_elsewhere' }; }
+  if (require('./restriction').poisonOne({ abilities: [a] })) return { kind: 'read_elsewhere' };
+  if (/^if you would roll one or more six-sided dice, instead roll them and you may exchange one result with this creature's base power or base toughness\.?$/.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };   // c5c34c (Vedalken Squirrel-Whacker): effects.js rollDiceN (diceSwapOf)   // c5c34c (Melira, the Living Cure): Game (you.poison's setter)
   if (require('./discard').LENG.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };
   if (require('./discard').NEPH.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };   // e2 (Nephalia Academy): read/discard.js nephOf, Game#discard   // e2 (Library of Leng): read/discard.js lengOf, Game#discard
   if (/^if a creature you control would connive, instead you draw a card, then that creature connives\.?$/.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };   // T326 (Leader, Super-Genius): effects.js connive, read/draw.js connivePre
@@ -257,6 +264,9 @@ const DRAW = [
   [/^if you would draw a card while your library has no cards in it, instead return a creature card from your graveyard to the battlefield\. if you can'?t, you lose the game$/, () => ({ who: 'you', cond: 'no_library', may: false, effect: 'reanimate_or_lose' })],
   // T283: "[As long as ~ has N or more <kind> counters on it, ]if you would draw a card, you may instead search your library for a card,
   // put that card into your hand, then shuffle" (Archmage Ascension): Game#drawReplaced 'tutor' (selfCtr: checked at each draw)
+  // c5c34c (Parallel Thoughts): "If you would draw a card, you may instead put the top card of the pile you exiled into your hand" (the pile:
+  // its enters search, read/search_library.js 'pile', o.pile; Game#drawReplaced 'pile_top')
+  [/^if you would draw a card, you may instead put the top card of the pile you exiled into your hand$/, () => ({ who: 'you', cond: null, may: true, effect: 'pile_top' })],
   [/^(?:as long as ~ has (\w+) or more ([a-z]+) counters on it, )?if you would draw a card, you may instead search your library for a card, put that card into your hand, then shuffle$/, m => (m[1] && !num(m[1]) ? null : Object.assign({ who: 'you', cond: null, may: true, effect: 'tutor' }, m[1] ? { selfCtr: { kind: m[2], min: num(m[1]) } } : {}))],
   // e2 (Uba Mask): "If a player would draw a card, that player exiles that card face up instead." (the top card, exiled with it);
   // its static "Each player may play lands and cast spells from among cards they exiled with this artifact this turn" is the
@@ -485,6 +495,10 @@ function one(rec, def) {
   // chosen by its controller as it enters (614.12; the modal op asks the person). Not "escapes with" (only when escaped).
   if (effs.length === 1 && effs[0].op === 'modal' && /^~ enters with your choice of (?:an? [a-z+/0-9 ]+?(?:, an? [a-z+/0-9 ]+?)*,? or an? [a-z+/0-9 ]+? counter|an? [+/0-9]+, [a-z ]+, or [a-z ]+ counter|two different counters on it from among [a-z ,]+)\b/.test(t)
     && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2 && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 1 && L[0] && L[0].op === 'put_counter' && L[0].counter_kind && (!L[0].n || (L[0].n.kind === 'fixed' && L[0].n.value === 1)) && selfTgt(L[0]); }))
+    return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  // c5c34c (Vedalken Squirrel-Whacker): "As ~ enters, roll a six-sided die twice. Its base power becomes the first result and its base
+  // toughness becomes the second result": run as it enters (614.12; read/set_pt.js dice_pt)
+  if (effs.length === 1 && effs[0].op === 'set_pt' && /^as (?:~|this creature) enters, roll a six-sided die twice\. its base power becomes the first result and its base toughness becomes the second result\.?$/.test(t.trim()))
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // e2 (Corrupted Shapeshifter): "As this creature enters, it becomes your choice of a 3/3 creature with flying, a 2/5 creature with
   // vigilance, or a 0/12 creature with defender": a choice of its controller's as it enters (614.12), each option a base size on
@@ -737,4 +751,4 @@ function readRow(row) {
   return read({ a }, def);
 }
 
-module.exports = { COUNTER_EXILE, GATHER, EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK };
+module.exports = { cycloneOf, COUNTER_EXILE, GATHER, EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK };

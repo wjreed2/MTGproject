@@ -712,10 +712,9 @@
   },
   {
    "card": "Frodo, Sauron's Bane",
-   "variation": "tail (unread)",
+   "variation": "c5c34c: read ('if the Ring has tempted you four or more times this game', granted ability; played in scripts/sim-part-c5-test.js)",
    "text": "\u2026",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "The Deck of Many Things",

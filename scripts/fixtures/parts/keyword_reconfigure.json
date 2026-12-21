@@ -579,11 +579,11 @@
 },
 {
 "card": "Razorfield Ripper",
-"variation": "'Reconfigure\u2014Pay {2} or {E}{E}{E}' is unread",
+"variation": "'Reconfigure\u2014Pay {2} or {E}{E}{E}' is read (c5c34c: either cost; rows in scripts/sim-part-c5-test.js)",
 "steps": [
 {
 "expect": {
-"unread": "kw:Razorfield Ripper:reconfigure:unread"
+"read": "kw:Razorfield Ripper:reconfigure:read"
 }
 }
 ]

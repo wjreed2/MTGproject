@@ -63,6 +63,12 @@ function read(e, a, def, cl) {
   // trip3 (Line Cutter, Command Performance): "roll to visit your Attractions" (701.52a): a six-sided die is rolled; no player has
   // an Attraction, so none is visited (read/attraction.js; effects.js reveal 'visit')
   if (require('./attraction').isVisit(own)) { e.rd = { key, form: 'visit' }; return e.rd; }
+  // c5c34c (Psychic Battle): "each player reveals the top card of their library. The player who reveals the card with the greatest
+  // mana value may change the target or targets. If two or more cards are tied for greatest, the target or targets remain unchanged.
+  // …": the reveal, the greatest and the change (effects.js reveal 'psy_battle'); the branch and the choice under it are its words
+  if (own === 'each player reveals the top card of their library' && /\. the player who reveals the card with the greatest mana value may change the target or targets\. if two or more cards are tied for greatest, the target or targets remain unchanged\./.test(lc(a && a.text))) {
+    const effs = (a && a.effects) || [], nx = effs[effs.indexOf(e) + 1];
+    if (nx && nx.op === 'branch') { claim(nx); for (const x of nx.sub || []) claim(x); e.rd = { key, own, words: own, form: 'psy_battle' }; return e.rd; } }
   // T326 (Mr. House, President and CEO): "Roll a six-sided die plus an additional six-sided die for each mana from Treasures spent to
   // activate this ability" filed as a reveal: 1 + that mana d6s (ctx.treasureMana, Game#activate; effects.js reveal 'roll_treasure')
   if (/^roll a six-sided die plus an additional six-sided die for each mana from treasures spent to activate this ability$/.test(own) && a && a.kind === 'activated') { e.rd = { key, form: 'roll_treasure', sides: 6 }; return e.rd; }

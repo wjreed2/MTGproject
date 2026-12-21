@@ -54,6 +54,7 @@ const KINDS = [
   [/either of the circled colou?rs/, () => ({ colours: 'circled' })],   // Cryptic Spires (Game#manaEnv: two of the deck's colours)
   [/exiled cards?'?s? colou?rs|colou?rs of the exiled card/, () => ({ colours: 'imprinted' })],
   [/any of this (?:creature|permanent|artifact)'?s colou?rs/, () => ({ colours: 'own_colours' })],
+  [/for each colou?r among the exiled cards used to craft (?:this creature|it|~)/, () => ({ colours: 'each_among', among: { zone: 'crafted' } })],   // c5c34c (Sunbird Effigy): its craft materials (Game: obj.craftedWith)
   [/for each colou?r among (monocolou?red )?(permanents|creatures) you control/, m => ({ colours: 'each_among', among: { zone: 'battlefield', mono: !!m[1], types: m[2] === 'creatures' ? ['creature'] : null } })],
   [/any colou?r among legendary creatures and planeswalkers you control/, () => ({ colours: 'among', among: { zone: 'battlefield', legendary: true, types: ['creature', 'planeswalker'] } })],
   [/any colou?r among legendary permanents you control/, () => ({ colours: 'among', among: { zone: 'battlefield', legendary: true } })],

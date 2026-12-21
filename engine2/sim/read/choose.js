@@ -267,6 +267,7 @@ function readWords(w, e, a, def) {
   // the choice (read/grant_keyword.js form 'choice': effects.js asks the pilot or the person); this restates it
   if ((m0 => m0 && a && Array.isArray(a.effects) && a.effects.some(x => x && x.op === 'grant_keyword' && (x.rd || require('./grant_keyword').read(x, a, def)) && x.rd.form === 'choice' && !x.rd.unread && x.rd.choice.length === m0[1].split(/,? or |, /).length && m0[1].split(/,? or |, /).every(k => x.rd.choice.some(c => c.kw === k.trim()))))(/^your choice of ([a-z, ]+?)\.?$/.exec(t))) return { form: 'by', by: 'grant_keyword' };
   // T326 (Coin of Fate): "An opponent chooses one of the exiled cards." the reanimate's choice (read/reanimate.js coin_split)
+  if (/^choose another target creature or artifact$/.test(t) && /^exile [^:]+: choose another target creature or artifact\. when it'?s put into a graveyard this turn, return that card to the battlefield under its owner'?s control\.?$/.test(at)) return { form: 'save_target' };   // c5c34c (Melira, the Living Cure): the delayed return after it watches it (effects.js choose; runList FLOW 27)
   if (/^choose target creature an opponent controls$/.test(t) && /\bwhen [^.]* dies, exile it and choose target creature an opponent controls\. when that creature leaves the battlefield, return this card from exile to the battlefield under its owner'?s control\b/.test(at)) return { form: 'link_target' };   // T326 (Lucius the Eternal: its target is the delayed trigger's link, effects.js choose)
   // T326 (Clara Oswald): "If ~ is your commander, choose a color before the game begins. ~ is the chosen color.": the commander's colour,
   // chosen as the game begins (Game#openingHandActions, obj.chosenColor; the change_type beside it reads it)
@@ -382,6 +383,16 @@ const PILE_ATTACK = /^at the beginning of combat on each opponent'?s turn, separ
 function read(e, a, def) {
   if (!e || e.op !== 'choose') return null;
   const w = words(e, a), key = w + '|' + lc(a && a.text) + '|' + (e.choice || '') + '|' + ((a && a.kind) || '');
+  // c5c34c (Winter's Chill): "Choose X target attacking creatures. For each of those creatures, its controller may pay {1} or {2}. If that
+  // player doesn't, destroy that creature at end of combat. If that player pays only {1}, prevent all combat damage that would be dealt
+  // to and dealt by that creature this combat.": X targets (announced: effects.js choose 'winters_chill'); each controller's payment
+  // (Table#payTax: {2}, else {1}); the two branches and their steps are this reading's
+  if (/^choose x target attacking creatures\.?$/.test(w) && /^choose x target attacking creatures\. for each of those creatures, its controller may pay \{1\} or \{2\}\. if that player doesn'?t, destroy that creature at end of combat\. if that player pays only \{1\}, prevent all combat damage that would be dealt to and dealt by that creature this combat\.?$/.test(lc(a && a.text).trim())) {
+    const effs = (a && a.effects) || [], i = effs.indexOf(e), bs = effs.slice(i + 1, i + 3);
+    if (bs.length === 2 && bs.every(x => x && x.op === 'branch')) {
+      const by = x => { try { Object.defineProperty(x, 'rdBy', { value: 'choose', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:choose', form: 'by', by: 'choose' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } };
+      for (const b of bs) { by(b); for (const x of b.sub || []) by(x); }
+      e.rd = { key, form: 'winters_chill' }; return e.rd; } }
   if (e.rdBy === 'search_library') { if (!(e.rd && e.rd.key === key && e.rd.form === 'by')) e.rd = { key, form: 'by', by: 'search_library' }; return e.rd; }   // T172: the search's oppSplit makes this choice (read after an earlier unread pass)
   if (e.rd && e.rd.key === key) return e.rd;
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }
