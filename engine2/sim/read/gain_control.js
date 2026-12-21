@@ -154,6 +154,10 @@ function readWords0(s0, at, def) {
   // e2 (Illicit Auction): the auction's high bidder (read/lose_life.js 'bid_any' open 0: effects.js ctx.bidWinner) gains control of
   // the spell's target creature (chosen as it is cast: anyone's), for good
   if (/^(?:the high bidder loses life equal to the high bid )?and gains control of the creature\.?$/.test(s) && /^each player may bid life for control of target creature\. /.test(lc(at).trim())) return { form: 'give', to: 'bidder', of: 'picked', pickAny: true, dur: 'perm' };
+  // T326 (Cruel Entertainment): "Choose target player and another target player. The first player controls the second player during
+  // the second player's next turn, and the second player controls the first player during the first player's next turn." (CR 722):
+  // two player targets (effects.js gain_control 'turn_swap': the second leaves out the first), each controls the other's next turn
+  if ([at, def && def.text].some(t => /^choose target player and another target player\. /.test(lc(t).trim())) && (m = /^(?:and )?the (first|second) player controls the (?:first|second) player during the (?:first|second) player's next turn$/.exec(s)) && !/the (first|second) player controls the \1 player/.test(s)) return { form: 'turn_swap', first: m[1] === 'first', dur: 'turn', condRead: true };
   // T42, CR 722: "you control target player during that player's next turn" (Mindslaver, Sorin Markov), "you gain control of
   // target opponent during that player's next turn" (Emrakul, the Promised End), "you control target opponent during their
   // next turn" (The Dominion Bracelet's granted ability): that player's next turn is made by your decisions (Table#controlNextTurn)

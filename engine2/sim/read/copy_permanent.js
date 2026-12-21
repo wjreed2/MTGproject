@@ -41,6 +41,9 @@ function enterOf(text, def) {
   // ea806f (The Fourteenth Doctor): "… enter as a copy of <what>. If you do, it gains haste until end of turn": haste for this turn
   // only (Game#_entered: an until-end-of-turn mod), and only when it did copy something
   s = s.replace(/\. if you do, it gains haste until end of turn$/, () => { rd.hasteEot = true; return ''; });
+  // T326 (Superior Spider-Man): "… enter as a copy of any creature card in a graveyard, except …. When you do, exile that card.": the
+  // card copied is exiled once it has entered (Game#_entered rd.exileCopied)
+  s = s.replace(/\. when you do, exile that card$/, () => { rd.exileCopied = true; return ''; });
   let m = /^(?:you may have )?(?:this [a-z]+|~|it|[a-z0-9' ,.-]+?) enters?( tapped)? as a copy of (.+)$/.exec(s.replace(/^you may have /, ''))
     || /^as (?:this [a-z]+|~|it|[a-z0-9' ,.-]+?) enters(?: the battlefield)?, you may have it become a copy of (.+)$/.exec(s);
   if (!m) return { form: 'enter', unread: 'enter as a copy: ' + s.slice(0, 100) };
@@ -133,6 +136,7 @@ function exceptEnter(x, def) {
   // T2: "his name is …" (Chameleon), an elided subject after a comma ("it isn't legendary, is an artifact …, and has myriad":
   // Auton Soldier)
   t = t.replace(/^(?:his|her) name is /, 'its name is ').replace(/, (?=(?:is|has) )/g, ', it ');
+  t = t.replace(/ and (?:he|she)'?s /, " and it's ").replace(/ in addition to (?:his|her) other types$/, ' in addition to its other types');   // T326 (Superior Spider-Man)
   // T178: "it has vanishing 3 if that creature doesn't have vanishing" (Flesh Duplicate): the keyword with its number, only when
   // the copied creature lacks it (Game#_entered kwIfNot: the keyword's triggers and its time counters as it enters)
   { const v = /^it has (vanishing) (\d+) if that creature doesn'?t have \1$/.exec(t); if (v) { out.kwIfNot = { kw: v[1], n: +v[2] }; return out; } }

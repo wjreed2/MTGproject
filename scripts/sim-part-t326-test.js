@@ -25274,5 +25274,63 @@ row("my Valeyard, Tyrant's Choice: I vote death twice, op and op2 vote torture: 
     check('no gaps', H.skips().length === 0, H.skips());
   }
 });
+// (Cruel Entertainment: "Choose target player and another target player. The first player controls the second player during the second
+// player's next turn, and the second player controls the first player during the first player's next turn." (read/gain_control.js
+// 'turn_swap'; effects.js: two player targets, Table#controlNextTurn both ways, CR 722))
+console.log("Cruel Entertainment: two target players each control the other's next turn");
+row("AI me casts it: two different players chosen; each controls the other's next turn; the second's turn is run by the first", () => {
+  const H = mk({ me: ['Cruel Entertainment', 'Hill Giant'], op: ['Hill Giant'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me');
+  const ok = H.cast('me:Cruel Entertainment', { pool: ['B', 'B', 'B', 'B', 'B', 'B', 'B'], keepTurn: true }); H.settle();
+  const pend = H.t.turnCtlPending || [];
+  check('cast and resolved', !!ok && H.find('me:Cruel Entertainment').zone === 'graveyard', [!!ok, H.log(/Cruel|control/, 6)]);
+  const [a, b] = pend.length === 2 ? [pend[0].by, pend[0].target] : [null, null];
+  check('two pending controls: a over b and b over a, a and b different', pend.length === 2 && a && b && a !== b && pend[1].by === b && pend[1].target === a, pend.map(c => c.by.name + '>' + c.target.name));
+  if (a && b) {
+    const sb = ['me', 'op', 'op2'].find(s => H.G(s) === b), sa = ['me', 'op', 'op2'].find(s => H.G(s) === a);
+    H.turn(sb, {});
+    check(`${sa} controlled ${sb} during ${sb}'s turn`, H.log(new RegExp(`\] ${sa} controls ${sb} during this turn`), 40).length === 1, H.log(/controls/, 5));
+    check('the control of b is used up, a\'s is still waiting', !(H.t.turnCtlPending || []).some(c => c.target === b) && (H.t.turnCtlPending || []).some(c => c.target === a && c.by === b), (H.t.turnCtlPending || []).map(c => c.by.name + '>' + c.target.name));
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the person casts it: asked for the first player (op) and then another (op2); op and op2 control each other's next turns", () => {
+  const H = mk({ me: ['Cruel Entertainment'], op: ['Hill Giant'], op2: ['Hill Giant'] }, { cards });
+  const seq = ['op', 'op2']; let i = 0; H.ans.target_player = () => seq[i++];
+  H.cast('me:Cruel Entertainment', { pool: ['B', 'B', 'B', 'B', 'B', 'B', 'B'], keepTurn: true }); H.settle();
+  const qs = H.asked.filter(q => /^target_player/.test(q));
+  const pend = (H.t.turnCtlPending || []).map(c => c.by.name + '>' + c.target.name);
+  check('asked for a target player twice', qs.length === 2, qs);
+  check('op controls op2, op2 controls op', pend.length === 2 && pend.includes('op>op2') && pend.includes('op2>op'), pend);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the person answers op both times: the second target cannot be op again (another player is taken)", () => {
+  const H = mk({ me: ['Cruel Entertainment'], op: ['Hill Giant'], op2: ['Hill Giant'] }, { cards });
+  H.ans.target_player = 'op';
+  H.cast('me:Cruel Entertainment', { pool: ['B', 'B', 'B', 'B', 'B', 'B', 'B'], keepTurn: true }); H.settle();
+  const pend = H.t.turnCtlPending || [];
+  check('two controls between op and a different player', pend.length === 2 && pend[0].by.name === 'op' && pend[0].target !== pend[0].by && pend[1].target.name === 'op', pend.map(c => c.by.name + '>' + c.target.name));
+});
+// (Superior Spider-Man: "Mind Swap — You may have Superior Spider-Man enter as a copy of any creature card in a graveyard, except his
+// name is Superior Spider-Man and he's a 4/4 Spider Human Hero in addition to his other types. When you do, exile that card."
+// (read/copy_permanent.js: gy 'any', the exception's pronouns, exileCopied; Game#_entered exiles the card copied))
+console.log("Superior Spider-Man: enters as a copy of a creature card in any graveyard (named Superior Spider-Man, 4/4, + Spider Human Hero); that card is exiled");
+row("Serra Angel in op's graveyard: Spider-Man is a 4/4 flying vigilance Angel Spider Human Hero named Superior Spider-Man; Serra Angel exiled", () => {
+  const H = mk({ me: ['Superior Spider-Man'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const sa = H.put('op:Serra Angel', 'graveyard'); H.settle();
+  H.cast('me:Superior Spider-Man', { pool: ['U', 'B', 'U', 'B'] }); H.settle();
+  const g = H.G('me'), o = g.bf.find(x => x.cloneOf || x.def.name === 'Superior Spider-Man'), c = o && g.chars(o);
+  check('a copy of Serra Angel, named Superior Spider-Man, 4/4', !!o && !!o.cloneOf && o.def.name === 'Superior Spider-Man' && c.power === 4 && c.toughness === 4, [o && o.def.name, c && [c.power, c.toughness], H.log(/Spider|copy|Serra/, 6)]);
+  check('flying and vigilance (Serra Angel\'s), Angel + Spider Human Hero', !!o && o.def.keywords.has('flying') && o.def.keywords.has('vigilance') && ['Angel', 'Spider', 'Human', 'Hero'].every(t => (o.def.subtypes || []).map(x => x.toLowerCase()).includes(t.toLowerCase())), o && [[...o.def.keywords.keys()], o.def.subtypes]);
+  check('Serra Angel exiled from op\'s graveyard', sa.zone === 'exile', sa.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("no creature card in any graveyard: Superior Spider-Man enters as himself (4/4), nothing exiled", () => {
+  const H = mk({ me: ['Superior Spider-Man'], op: [], op2: [] }, { ai: true, cards });
+  H.cast('me:Superior Spider-Man', { pool: ['U', 'B', 'U', 'B'] }); H.settle();
+  const g = H.G('me'), o = g.bf.find(x => x.def.name === 'Superior Spider-Man');
+  check('on the battlefield, no copy, 4/4', !!o && !o.cloneOf && g.chars(o).power === 4, [!!o, o && o.cloneOf]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

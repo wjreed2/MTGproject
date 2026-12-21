@@ -1848,6 +1848,9 @@ class Game {
       const base = COPIES.withGrants(copyFace(orig.blank && orig.blank.def0 ? orig.blank.def0 : orig.frontDef && !orig.def.isBack && !orig.cloneOf ? orig.frontDef : LAY.own(orig)), obj.def);
       if (obj.frontDef) obj.dfcFront = obj.frontDef;   // (ea806f: a back face, above)
       obj.frontDef = obj.def; obj.cloneOf = base;
+      // T326 (Superior Spider-Man, read/copy_permanent.js exileCopied): "When you do, exile that card.": the graveyard card copied is
+      // exiled from its owner's graveyard as the copy enters (the reflexive trigger, 603.12, is resolved at once here)
+      if (k.exileCopied && orig.zone === 'graveyard') { const h = (this.table ? this.table.games : [this]).find(x => x.you.graveyard.includes(orig)); if (h) { h.move(orig, 'exile'); this.note(`    ${obj.frontDef.name}: exiles ${orig.def.name}, the card it copies`); } }
       // e2 (Wall of Stolen Identity, read/trigger_etb.js cloneDone): "When you do, tap the copied creature …": the copier's own reflexive
       // trigger of this choice, about the creature copied (evt.copied)
       for (const r of obj.frontDef.triggers || []) { const tr = r.a && r.a.trigger; if (!tr || tr.event !== 'etb' || !TE.read(r, obj.frontDef).cloneDone) continue;

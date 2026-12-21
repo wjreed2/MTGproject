@@ -5005,6 +5005,23 @@ const OPS = {
     }
     // T42, CR 722: "You control target player during that player's next turn": the player chosen on the stack (chosenPlayer;
     // gone or no longer legal on resolution: runList leaves it out); Table#_ctlTurn hands that turn's decisions to g's pilot
+    // T326 (Cruel Entertainment, read/gain_control.js 'turn_swap'): two target players, the second another than the first; as it
+    // resolves each controls the other during that one's next turn (both still legal targets: runList leaves out an illegal one)
+    if (rd.form === 'turn_swap') {
+      if (ctx.announcing) {
+        const x0 = ctx.tpExclude; if (!rd.first && ctx.swapPick) ctx.tpExclude = [ctx.swapPick];
+        let p; try { p = chosenPlayer(g, e, ctx); } finally { ctx.tpExclude = x0; }
+        if (rd.first) ctx.swapPick = p || null;
+        return false;
+      }
+      const h = ctx.tpNow ? (ctx.tpNow.self ? g : ctx.tpNow.opp && !ctx.tpNow.opp.dead ? ctx.tpNow.opp.game : null) : null;
+      if (rd.first) { ctx.swapFirst = h && !h.eliminated ? h : null; return false; }
+      const a = ctx.swapFirst; ctx.swapFirst = null;
+      if (!a || !h || h === a || h.eliminated || a.eliminated) { g.note('    no two players: no one controls another\'s turn'); return false; }
+      ctx.turnCtl = T.controlNextTurn(h, a); T.controlNextTurn(a, h);
+      g.note(`    ${a.name} will control ${h.name} during their next turn, and ${h.name} will control ${a.name} during theirs`);
+      return true;
+    }
     if (rd.form === 'turn') {
       let h = null;
       if (ctx.tpNow && !ctx.announcing) h = ctx.tpNow.self ? g : ctx.tpNow.opp && !ctx.tpNow.opp.dead ? ctx.tpNow.opp.game : null;
@@ -20095,7 +20112,7 @@ function runList0(g, list, ctx) {
       if (!yes) { g.note(`    ${g.name} declines: ${e.rdMay.words}`); ctx.prevDid = false; break; }
       ctx.mayAsked = e; ctx.mayAskedRd = e.rd || null; ctx.mayYesFor = e; ctx.mayYesSeat = g;
     }
-    if (e.condition && !tax && !unlessDone && !(e.rd && e.rd.condRead) && !e.rdCond && !(ctx.activated && !!RB.flow(e.condition, 31)) && !((e.op === 'create_token' || (e.op === 'branch' && !!RB.flow(e.condition, 32))) && require('./read/keyword').amassOf(e, ctx.rec && ctx.rec.a))) {   // (T216: an amass's no-Army token: its "if you don't control an Army" is the amass action's own, below; T289: also filed as a branch after an effect that did something — Saruman's Trickery's counter — where "if you don't" read as "if you didn't do that")   // ("…and only if", "Activate only during your upkeep": an activation condition, checked as it was activated)
+    if (e.condition && !tax && !unlessDone && !(e.rd && e.rd.condRead) && !e.rdCond && !(e.op === 'gain_control' && RGC.of(e, ctx).form === 'turn_swap') && !(ctx.activated && !!RB.flow(e.condition, 31)) && !((e.op === 'create_token' || (e.op === 'branch' && !!RB.flow(e.condition, 32))) && require('./read/keyword').amassOf(e, ctx.rec && ctx.rec.a))) {   // (T216: an amass's no-Army token: its "if you don't control an Army" is the amass action's own, below; T289: also filed as a branch after an effect that did something — Saruman's Trickery's counter — where "if you don't" read as "if you didn't do that")   // ("…and only if", "Activate only during your upkeep": an activation condition, checked as it was activated)
       // "Otherwise" is the other arm of the condition just before it.
       const otherwise = RB.isOtherwise(e.condition);
       const r = ctx.mayPay && ctx.mayPay.paid && RB.isDid(e.condition, ['you', 'they']) ? true
