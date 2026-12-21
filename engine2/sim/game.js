@@ -9064,6 +9064,7 @@ class Game {
     // emblem): the emblem's ability was used (effect coverage; nothing else reads this).
     if (COV.COV.on && info.mode === 'hand' && obj.manaSpent === 0 && (d.mv || 0) > 0) for (const em of this.emblems || []) if (em.effects && /^you may cast spells from your hand without paying their mana costs/i.test(em.text || '')) for (const x of em.effects) COV.paid(x, this);
     obj.castX = info.x && info.cost && d.cost.x ? info.x * d.cost.x : 0;      // a spell's X counts toward its mana value on the stack
+    const gySelf = info.mode === 'hand' && obj.zone === 'graveyard' && !!d.castSelfGyExile;   // c5 (Eelectrocute: cast by its own permission from the graveyard)
     this.move(obj, 'stack');
     this.audit(obj);
     // Targets are chosen as the spell is cast, before anything triggers on the cast ("…that targets only Zada").
@@ -9101,7 +9102,7 @@ class Game {
     if (info.mode === 'exile' && obj.playOwnerDraws) this.ownerDrawsPlayed(obj);   // T326 (Apple of Eden: effects.js appleOp)   // T194: the permission's own rider (effects.js grant)
     // T326 (lock hole, Scholar of the Lost Trove / Dreadhorde Arcanist): "If that spell would be put into your graveyard, exile it
     // instead" holds whenever it would go there from the stack: countered too, not only as it resolves (Game#move)
-    obj.stackGyExile = !!info.exileAfter || (info.mode === 'gyextra' && !!d.castSelfGyExile);   // (T326 Glimpse the Cosmos)
+    obj.stackGyExile = !!info.exileAfter || (info.mode === 'gyextra' && !!d.castSelfGyExile) || gySelf;   // (T326 Glimpse the Cosmos)
     // e2 (Chancellor of the Annex): this player's first spell of the game sets off each opponent's revealed Chancellor (Game#openingHandActions)
     this.gameSpellCount = (this.gameSpellCount || 0) + 1;
     if (this.gameSpellCount === 1 && this.table) for (const h of this.table.games) if (h !== this && !h.eliminated) for (const r of h.annexReveals || []) {

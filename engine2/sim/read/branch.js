@@ -612,6 +612,7 @@ const READ = [
   [/^(?:if|as long as) this (creature|artifact) or another \1 entered the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[1], other: false })],
   // T82: "as long as you've sacrificed a nontoken permanent this turn" (Evendo Brushrazer): Game#sacrifice's sacTurn (nontoken: its non-token words)
   [/^(?:if|as long as) you(?:'ve| have)? sacrificed an? (nontoken )?([a-z]+) this turn$/, m => (m[1] ? { k: 'turn', what: 'sacrificed', word: m[2], nontoken: true } : { k: 'turn', what: 'sacrificed', word: m[2] })],
+  [/^(?:if|as long as) you(?:'ve| have) rolled an? (\d+) this turn$/, m => ({ k: 'turn', what: 'rolled_face', n: +m[1] })],   // c5 (Eelectrocute): a die of yours showed it this turn (effects.js rollDiceN diceTurn.faces)
   [/^if (no|one or more) permanents left the battlefield this turn$/, m => ({ k: 'turn', what: 'left_any', neg: m[1] === 'no' })],   // Sarevok, Deathbringer
   [/^if you sacrificed one or more ([a-z]+?)s this turn$/, m => ({ k: 'turn', what: 'sacrificed', word: m[1] })],   // Sawblade Skinripper
   // ---- coin flips (one flip per resolution, filter.js flipCoins; "flip until you lose" stops at two wins)

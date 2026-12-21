@@ -3546,5 +3546,34 @@ row("Bladecoil Serpent: put onto the battlefield (not cast): nothing", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Eelectrocute: 2 damage to any target; cast from your graveyard as long as you've rolled a 6 this turn, exiled instead of going back");
+function eel(face) {
+  const H = mk({ me: ['Eelectrocute', 'Mountain x20'], op: ['Hill Giant', 'Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const e = H.put('me:Eelectrocute', 'graveyard');
+  if (face) { const r0 = g.rng; g.rng = () => (face - 0.5) / 6; require('../engine2/sim/effects').rollDiceN(g, 1, 6, { src: e }); g.rng = r0; }
+  return { H, g, op, e };
+}
+row("Eelectrocute: rolled a 6 this turn: cast from the graveyard at op (2 damage), then exiled", () => {
+  const { H, g, op, e } = eel(6);
+  check('may be cast from the graveyard', g.castSelfOk(e), [g.castSelfOk(e), H.log(/rolled/, 2)]);
+  H.cast('me:Eelectrocute', { from: 'graveyard', pool: ['R', 'C'], aim: 'player:op' });
+  check('op at 38; Eelectrocute exiled', op.you.life === 38 && e.zone === 'exile', [op.you.life, e.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Eelectrocute: rolled a 5 this turn: not castable from the graveyard", () => {
+  const { H, g, e } = eel(5);
+  check('not castable from the graveyard', !g.castSelfOk(e), [H.log(/rolled/, 2)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Eelectrocute: cast from hand at Hill Giant: 2 damage, to the graveyard as usual", () => {
+  const H = mk({ me: ['Eelectrocute', 'Mountain x20'], op: ['Hill Giant', 'Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const hg = H.put('op:Hill Giant'); const e = H.put('me:Eelectrocute', 'hand');
+  H.cast('me:Eelectrocute', { pool: ['R', 'C'], aim: hg });
+  check('Hill Giant has 2 damage; Eelectrocute in the graveyard', hg.damage === 2 && e.zone === 'graveyard', [hg.damage, hg.zone, e.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

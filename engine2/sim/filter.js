@@ -2983,6 +2983,7 @@ function evalRd(g, rd, ctx, src) {
         case 'p11_yours': return g.p11Key === g.dmgKey();
         case 'gy_bf': { const fit = x => rd.kinds.some(w => (w === 'permanent' ? true : w === 'creature' ? x.creature : x.def.types.has(w))); return (rd.any && g.table ? g.table.games : [g]).some(h => h.turnLog('gyBf').some(fit)); }
         case 'gy_not_bf': return g.turnLog('gyNotBf').length >= rd.n;
+        case 'rolled_face': { const tk = g.table ? g.table.turnId() : g.turnKey; return !!(g.diceTurn && g.diceTurn.key === tk && g.diceTurn.faces && g.diceTurn.faces.has(rd.n)); }   // c5 (Eelectrocute)
         case 'sacrificed': { const ws = g.sacTurn && g.sacTurn.key === g.turnKey ? (rd.nontoken ? g.sacTurn.nontoken : g.sacTurn.words) : null; return !!(ws && (ws.has(rd.word) || (rd.word === 'permanent' && ws.size > 0))); }
         // ---- P33g
         case 'was_blocked': case 'fought': {   // Game#dispatchBlocks (blockedKey on the attacker, blockingKey on the blocker); o.attackedKey

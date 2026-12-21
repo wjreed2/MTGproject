@@ -298,6 +298,9 @@ function classify(e, rd, w, at, def, a) {
   if (/^if a card would be put into your graveyard from anywhere this turn, exile (?:that card|it) instead$/.test(w) && (!cond || /^if a card would be put into your graveyard from anywhere this turn$/.test(cond))) return set('gy_turn', { condRead: true });
   { const m = /\binstead\b/.test(w) && /^if an? (permanent|creature) (you control )?would (?:die|be put into a graveyard from the battlefield) this turn, exile it instead$/.exec(w);
     if (m) return set('turn_instead', { what: m[1], yours: !!m[2] }); }
+  // c5 (Eelectrocute): "You may cast this card from your graveyard as long as …. If you cast it this way and it would be put into your
+  // graveyard, exile it instead.": that cast's (read/cost.js castSelf gyExile; Game#cast stackGyExile)
+  if (/^if you cast (?:this card|it) this way and it would be put into your graveyard, exile it instead$/.test(w) && def && a && a.kind !== 'replacement' && (require('./cost').castSelf(def) || {}).gyExile) return set('by', { by: 'cast_self', condRead: true });
   if (/\binstead\b/.test(w) && /\bwould (?:die|be put into|leave)\b/.test(w + ' ' + cond) && !/^exile those auras at the beginning of\b/.test(w)) return set('replace');
   if (/^(?:if [^,]+, )?(?:instead )?exile (?:it|them|that card|that creature|that spell|those cards)\b[^.]* instead\b/.test(w)) return set('replace');
 
