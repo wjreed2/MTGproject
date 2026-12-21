@@ -580,6 +580,11 @@ function roomDoorPick(g, ctx) {
   if (g.isHuman && g.pilot.chooseCards) return (g.pilot.chooseCards(g, c, 1, 'room') || []).filter(o => c.includes(o)).slice(0, 1);
   return c.filter(o => !o.unlocked).concat(c.filter(o => o.unlocked)).slice(0, 1);
 }
+/** The deck check's coverage: the door mode done ('tap' lock, 'untap' unlock) is the IR mode of that op, seen working. */
+function roomDoorSeen(g, e, ctx, op) {
+  if (!COV.COV.on || !e.modes || !e.modes.options) return;
+  for (const x of e.modes.options.flatMap(o => [].concat(o)).filter(x => x && x.op === op)) { const fr = COV.enter(g, x, ctx); if (fr) { COV.credit(); COV.leave(fr, ctx); } }
+}
 /** Targets chosen outside an effect list (an Aura spell's): recorded as announced picks under `key`. */
 function pin(g, ctx, key, objs) {
   ctx.picked = ctx.picked || new Map(); ctx.announced = ctx.announced || new Set();
@@ -9552,7 +9557,7 @@ const OPS = {
       if (!o.unlocked && (o.frontDef || o.def.backDef)) {
         // a locked door: unlock it (the person may lock the open one instead)
         const lockOpen = g.isHuman && g.pilot.chooseMay && g.pilot.chooseMay(g, ctx, `lock the open door of ${front.name} instead of unlocking the locked one`);
-        if (!lockOpen) { g.unlock({ obj: o, locked: o.frontDef ? o.frontDef : o.def.backDef, free: true }); return true; }
+        if (!lockOpen) { g.unlock({ obj: o, locked: o.frontDef ? o.frontDef : o.def.backDef, free: true }); roomDoorSeen(g, e, ctx, 'untap'); return true; }
         g.note(`    ${front.name}: both doors locked is not a Room state the engine keeps (a gap)`); return skip(g, ctx, 'room: locking the only open door');
       }
       if (!o.unlocked || !o.frontDef || !o.frontDef.backDef) return false;
@@ -9563,6 +9568,7 @@ const OPS = {
       if (lockL) { o.def = R; o.frontDef = L; } else { o.def = L; o.frontDef = null; }
       o.unlocked = false; g.dirty();
       g.note(`    lock ${lockL ? L.name : R.name} (${L.frontName || L.name})`);
+      roomDoorSeen(g, e, ctx, 'tap');
       return true;
     }
     if (rd.form === 'kw_counter_on_it') {   // e2 (Elspeth Resplendent, read/modal.js): one keyword counter, chosen now, on the creature the step before chose
