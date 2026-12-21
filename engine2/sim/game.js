@@ -228,6 +228,20 @@ class Game {
     this.you = { life: START_LIFE, library: [], hand: [], battlefield: [], graveyard: [], exile: [], command: [],
       pool: [], landsPlayed: 0, landPlays: 1, commanderCasts: 0, extraTurns: 0, spellsThisTurn: 0,
       monarch: false, blessing: false, drawnThisTurn: 0 };
+    // c5c34c (Melira, the Living Cure; read/restriction.js poisonOne): "If you would get one or more poison counters, instead you get one
+    // poison counter and you can't get additional poison counters this turn". Every site that gives poison (Game#givePlayerCounter,
+    // infect, toxic, poisonous, proliferate) writes you.poison: a rise is replaced here.
+    { const me = this; let pv = 0;
+      Object.defineProperty(this.you, 'poison', { enumerable: true, configurable: true, get: () => pv, set: v => {
+        v = +v || 0;
+        if (v > pv) {
+          const now = me.table ? me.table.turnId() : me.turnKey;
+          if (me.poisonOneKey === now) { me.note(`    ${me.name} can't get additional poison counters this turn`); return; }
+          const m = (me.bf || []).find(o => o.zone === 'battlefield' && !o.phasedOut && require('./read/restriction').poisonOne(o.def));
+          if (m) { me.poisonOneKey = now; if (v - pv > 1) me.note(`    ${m.def.name}: ${me.name} gets one poison counter instead of ${v - pv}`); v = pv + 1; }
+        }
+        pv = v;
+      } }); }
     // T23: energy paid or lost this turn ("Activate only if you've paid or lost four or more {E} this turn": Izzet
     // Generatorium; 107.14). Every site that pays or removes energy writes you.pcounters.energy: each drop is counted for this
     // turn (energyLostNow). The object is made once and kept (code holds `pc = you.pcounters = you.pcounters || {}`); another

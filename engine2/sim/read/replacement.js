@@ -92,6 +92,7 @@ function classify(rec) {
   // "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead" (Wilt-Leaf
   // Liege): read/discard.js oppDiscardOf; Game#discard applies it.
   if (require('./discard').oppDiscardLine(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
+  if (require('./restriction').poisonOne({ abilities: [a] })) return { kind: 'read_elsewhere' };   // c5c34c (Melira, the Living Cure): Game (you.poison's setter)
   if (require('./discard').LENG.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };
   if (require('./discard').NEPH.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };   // e2 (Nephalia Academy): read/discard.js nephOf, Game#discard   // e2 (Library of Leng): read/discard.js lengOf, Game#discard
   if (/^if a creature you control would connive, instead you draw a card, then that creature connives\.?$/.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };   // T326 (Leader, Super-Genius): effects.js connive, read/draw.js connivePre

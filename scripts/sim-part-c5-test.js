@@ -2196,5 +2196,45 @@ row("Arachnus Spinner, Arachnus Web in my graveyard: found there, attached to op
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Melira, the Living Cure: one poison counter instead of more, then none this turn; Exile Melira: another target creature or artifact returns when it's put into a graveyard this turn");
+row('Melira: three poison counters given: one; two more this turn: none; next turn one again', () => {
+  const H = mk({ me: ['Melira, the Living Cure', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Melira, the Living Cure'); myTurn(H);
+  g.givePlayerCounter('poison', 3); const a = g.you.poison;
+  g.you.poison += 2; const b = g.you.poison;   // (an infect hit writes you.poison itself)
+  H.turn('op', {}); g.givePlayerCounter('poison', 4); const c = g.you.poison;
+  check('1, still 1, then 2 the next turn', a === 1 && b === 1 && c === 2, [a, b, c, H.log(/poison/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Without Melira: three poison counters are three', () => {
+  const H = mk({ me: ['Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); g.givePlayerCounter('poison', 3); g.you.poison += 2;
+  check('5 poison', g.you.poison === 5, [g.you.poison]);
+});
+row("Exile Melira choosing my Hill Giant; the Giant is put into my graveyard: it returns to the battlefield", () => {
+  const H = mk({ me: ['Melira, the Living Cure', 'Hill Giant', 'Gray Ogre x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const me = H.put('me:Melira, the Living Cure'); const hg = H.put('me:Hill Giant'); myTurn(H);
+  const r = H.activate('me:Melira, the Living Cure', 0); H.settle();
+  g.move(hg, 'graveyard'); g.flush(); H.settle();
+  check('Melira exiled; the Giant back on the battlefield', !!r && me.zone === 'exile' && g.bf.some(o => o.def.name === 'Hill Giant'), [!!r, me.zone, hg.zone, g.bf.map(o => o.def.name), H.log(/Melira|Giant|return/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Exile Melira choosing my Sol Ring (an artifact); Sol Ring goes to my graveyard: it returns", () => {
+  const H = mk({ me: ['Melira, the Living Cure', 'Sol Ring', 'Gray Ogre x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Melira, the Living Cure'); const sr = H.put('me:Sol Ring'); myTurn(H);
+  const r = H.activate('me:Melira, the Living Cure', 0); H.settle();
+  g.move(sr, 'graveyard'); g.flush(); H.settle();
+  check('Sol Ring back on the battlefield', !!r && g.bf.some(o => o.def.name === 'Sol Ring'), [!!r, sr.zone, g.bf.map(o => o.def.name), H.log(/Melira|Sol Ring|return/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Exile Melira choosing my Hill Giant; the Giant dies the next turn: it stays in the graveyard", () => {
+  const H = mk({ me: ['Melira, the Living Cure', 'Hill Giant', 'Gray Ogre x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Melira, the Living Cure'); const hg = H.put('me:Hill Giant'); myTurn(H);
+  H.activate('me:Melira, the Living Cure', 0); H.settle();
+  H.turn('op', {}); g.move(hg, 'graveyard'); g.flush(); H.settle();
+  check('the Giant stays in the graveyard', hg.zone === 'graveyard' && !g.bf.some(o => o.def.name === 'Hill Giant'), [hg.zone, H.log(/Melira|Giant|return/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

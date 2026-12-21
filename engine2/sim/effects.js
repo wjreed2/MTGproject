@@ -11719,6 +11719,17 @@ const OPS = {
     }
     // T326 (Lucius the Eternal; read/choose.js 'link_target'): a target creature an opponent controls, chosen as the trigger goes on the
     // stack; the delayed return after it watches that creature (gyReturn 'exiled_self_ltb')
+    // c5c34c (Melira, the Living Cure; read/choose.js 'save_target'): another target creature or artifact, chosen as the ability goes on
+    // the stack (the AI: its own most valuable one); the delayed return after it watches it (runList FLOW 27)
+    if (rd.form === 'save_target') {
+      const t = chosen(g, e, ctx, () => { const c = [g, ...(g.table ? g.table.games.filter(h => !h.eliminated && h !== g) : [])].flatMap(h => h.bf.filter(o => o !== ctx.src && (h.isCreature(o) || o.def.types.has('artifact')) && legalTarget(g, o, ctx)));
+        if (g.isHuman && g.pilot.chooseEnemyTargets) return [].concat(g.pilot.chooseEnemyTargets(g, c, 1, 'the creature or artifact to return', () => c) || []).filter(o => c.includes(o)).slice(0, 1);
+        return c.filter(o => !g.isForeign(o)).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0)).slice(0, 1); }) || [];
+      if (ctx.announcing) return false;
+      const ok = t.filter(o => o && o.zone === 'battlefield');
+      if (ok.length) g.note(`    chooses ${ok[0].def.name}`);
+      return ok.length > 0;
+    }
     if (rd.form === 'link_target') {
       const t = chosen(g, e, ctx, () => { const c = (g.table ? g.table.games.filter(h => !h.eliminated && h !== g) : []).flatMap(h => h.bf.filter(o => h.isCreature(o) && legalTarget(g, o, ctx)));
         return (g.pilot.chooseEnemyTargets ? g.pilot.chooseEnemyTargets(g, c, 1, 'exile', () => c) : c).slice(0, 1); }) || [];
@@ -19667,7 +19678,7 @@ function runList0(g, list, ctx) {
     if (e.condition && (!!RB.flow(e.condition, 27) || f40 || (e.op === 'reanimate' && e.rd && e.rd.whenDies))) {   // (T300: read/reanimate.js whenDies on its own target, Adarkar Valkyrie)
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       // (T326: "When the permanent you don't control dies this turn", Devouring Tendrils: its creature or planeswalker target, 700.4)
-      const permW = f40 && /^when the permanent\b/i.test(String(e.condition.text || '').trim());
+      const permW = (f40 && /^when the permanent\b/i.test(String(e.condition.text || '').trim())) || /^when it'?s put into a graveyard this turn$/i.test(String(e.condition.text || '').trim());   // (c5c34c Melira: a creature or artifact)
       const before = list.slice(0, Math.max(0, list.indexOf(e))), crit = o => o && !o.kind && o.def && o.zone === 'battlefield' && (permW || (o.home || g).isCreature(o)) && (!f40 || (o.home || g) !== g);
       let that = null, gone = null;
       // T326: FLOW 27's other subjects: "this creature" (Golden Guardian: the source), "a creature dealt damage this way" (Ghired's
@@ -19691,7 +19702,7 @@ function runList0(g, list, ctx) {
       if (!that && ctx.last) that = ctx.last.find(crit) || null;
       if (!that && ctx.picked && e.rd && e.rd.whenDies) that = (ctx.picked.get(e) || []).find(crit) || null;   // T226: the effect's own target (Cryptek)
       if (!that && !gone) { ctx.prevDid = false; continue; }
-      const clip = t => String(t || '').replace(/^(?:choose (?:another )?target [^.]*\.\s*)?when (?:that creature|it|the (?:creature|permanent) (?:an opponent controls|you don'?t control)) dies(?: under your control)? this turn,\s*/i, '');
+      const clip = t => String(t || '').replace(/^(?:choose (?:another )?target [^.]*\.\s*)?when (?:that creature|it|the (?:creature|permanent) (?:an opponent controls|you don'?t control)) dies(?: under your control)? this turn,\s*/i, '').replace(/^when it'?s put into a graveyard this turn,\s*/i, '');
       const ifC = f40 && f40[1] ? { text: f40[1] } : null;
       // (each copy keeps its effect's reading, e.rd, which is not enumerable: the delayed trigger's ability has none of the words)
       const keepRd = (x, c) => { if (x.rd && !c.rd) try { Object.defineProperty(c, 'rd', { value: x.rd, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } return c; };
