@@ -2830,5 +2830,53 @@ row("Phoenix cast from hand for its mana cost: a 2/2 flying haste creature; no e
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Suspicious Stowaway // Seafaring Werewolf: can't be blocked; combat damage to a player: draw, then discard (front) / draw (back); daybound / nightbound; the back face is green and blue (its colour indicator)");
+function stowAttack(H, g, o, a) {
+  const pOf = h => g.opps.find(q => q.game === h);
+  for (const x of H.t.games) x.pilot.chooseBlocks = () => new Map();
+  let once = true; g.pilot.chooseAttackers = h => { if (!once) return []; once = false; h.attackPlan = new Map([[a, pOf(o)]]); return [a]; };
+  g.pilot.chooseDefender = (h, x) => h.attackPlan && h.attackPlan.get(x);
+  H.t.active = g; g.extraCombats = 0; g.phase = 'combat'; g.combatPhase(0); H.settle();
+}
+row("Stowaway cast (it becomes day) attacks op: op loses 1, I draw then discard (hand size the same); a turn with no spells: night, it is Seafaring Werewolf, green and blue, 2/1; it attacks: op loses 2, I draw", () => {
+  const N = 'Suspicious Stowaway // Seafaring Werewolf';
+  const H = mk({ me: [N, 'Mountain x20'], op: ['Grizzly Bears', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); myTurn(H); H.t.dayNight = null;
+  const st = H.cast('me:' + N, { pool: ['U', 'U'] }); st.sick = false;
+  check('a 1/1 on the battlefield; it is day', !!st && st.zone === 'battlefield' && H.t.dayNight === 'day', [st && st.zone, H.t.dayNight]);
+  const gb = H.put('op:Grizzly Bears'); gb.sick = false;
+  check('it cannot be blocked: Grizzly Bears can block a creature, not it', !H.t.canBlock(o, gb, g, st), [H.t.canBlock(o, gb, g, st)]);
+  let l0 = o.you.life, h0 = g.you.hand.length;
+  stowAttack(H, g, o, st);
+  check('op took 1; I drew and discarded (hand the same, a card in my graveyard)', o.you.life === l0 - 1 && g.you.hand.length === h0 && g.you.graveyard.length >= 1, [l0 - o.you.life, h0, g.you.hand.length, g.you.graveyard.length, H.log(/Stowaway|draw|discard/, 6)]);
+  g.you.spellsThisTurn = 0; H.t.dayNightStep(g); H.settle();
+  const c = g.chars(st);
+  check('night: Seafaring Werewolf, 2/1, green and blue', H.t.dayNight === 'night' && st.def.name === 'Seafaring Werewolf' && c.power === 2 && c.toughness === 1 && [...(c.colors || st.def.colors || [])].sort().join('') === 'GU', [H.t.dayNight, st.def.name, c.power, c.toughness, c.colors, st.def.colors]);
+  st.tapped = false; myTurn(H); l0 = o.you.life; h0 = g.you.hand.length;
+  stowAttack(H, g, o, st);
+  check('Seafaring Werewolf cannot be blocked either', !H.t.canBlock(o, gb, g, st));
+  check('op took 2; I drew a card (no discard)', o.you.life === l0 - 2 && g.you.hand.length === h0 + 1, [l0 - o.you.life, h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Brutal Cathar // Moonrage Brute: enters or transforms into Brutal Cathar: exile target creature an opponent controls until it leaves; daybound. Moonrage Brute: red, first strike, ward—pay 3 life; nightbound");
+row("Cathar cast: Hill Giant exiled; night: Moonrage Brute, red 3/3 first strike; day again: back to Cathar, Gray Ogre exiled; Cathar dies: both come back", () => {
+  const N = 'Brutal Cathar // Moonrage Brute';
+  const H = mk({ me: [N, 'Mountain x20'], op: ['Hill Giant', 'Gray Ogre', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); myTurn(H); H.t.dayNight = null;
+  const hg = H.put('op:Hill Giant');
+  const bc = H.cast('me:' + N, { pool: ['W', 'W', 'W'], aim: hg }); H.settle();
+  check('Hill Giant exiled; it is day', hg.zone === 'exile' && H.t.dayNight === 'day', [hg.zone, H.t.dayNight, H.log(/Cathar|exile/, 4)]);
+  const go = H.put('op:Gray Ogre');
+  g.you.spellsThisTurn = 0; H.t.dayNightStep(g); H.settle();
+  const c = g.chars(bc);
+  check('night: Moonrage Brute, red 3/3, first strike; Gray Ogre still on the battlefield', bc.def.name === 'Moonrage Brute' && c.power === 3 && c.toughness === 3 && [...(c.colors || bc.def.colors || [])].join('') === 'R' && g.hasKw(bc, 'first strike') && go.zone === 'battlefield', [bc.def.name, c.power, c.toughness, c.colors, bc.def.colors, g.hasKw(bc, 'first strike'), go.zone]);
+  g.you.spellsThisTurn = 2; H.t.dayNightStep(g); H.settle();
+  check('day: Brutal Cathar again; Gray Ogre exiled (it transformed into Brutal Cathar)', H.t.dayNight === 'day' && bc.def.name === N && go.zone === 'exile', [H.t.dayNight, bc.def.name, go.zone, H.log(/Cathar|exile|transform/, 6)]);
+  g.destroy ? g.destroy(bc) : g.move(bc, 'graveyard'); H.settle();
+  check('Cathar gone: Hill Giant and Gray Ogre back on the battlefield', bc.zone === 'graveyard' && o.bf.some(x => x.def.name === 'Hill Giant') && o.bf.some(x => x.def.name === 'Gray Ogre'), [bc.zone, o.bf.map(x => x.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

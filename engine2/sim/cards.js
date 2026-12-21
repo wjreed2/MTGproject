@@ -557,7 +557,7 @@ function delayedGrant(a) {
   });
   return ch ? Object.assign({}, a, { effects }) : null;
 }
-const BACK_INDICATOR = { 'Avacyn, the Purifier': ['R'] };   // c5c34c (Archangel Avacyn): see buildDef
+const BACK_INDICATOR = { 'Avacyn, the Purifier': ['R'], 'Seafaring Werewolf': ['G', 'U'], 'Moonrage Brute': ['R'] };   // c5c34c (Archangel Avacyn, Suspicious Stowaway, Brutal Cathar): see buildDef
 function buildDef(entry) {
   const ir = entry.ir || null, row = entry.row || {};
   const face = ir && ir.faces && ir.faces[0];
