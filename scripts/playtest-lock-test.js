@@ -430,7 +430,9 @@ console.log('reading check');
   check('a blight effect line with no blight effect in the data is words:keyword:blight; an additional-cost line is not (cost:additional reads it)', ps('blight', null, 'When this creature enters, blight 1.').has('words:keyword:blight') && !ps('blight', null, 'As an additional cost to cast this spell, blight 1 or pay {3}.').has('words:keyword:blight'));
   { const sp = (types) => L.partsOf({ name: 'Test K7 cipher', keywords: new Map([['cipher', null]]), types: new Set(types), text: 'Target opponent loses 3 life.\nCipher', abilities: [] });
     check('"Cipher" on a sorcery is keyword:cipher only; on a creature words:keyword:cipher', !sp(['sorcery']).has('words:keyword:cipher') && sp(['creature']).has('words:keyword:cipher')); }
-  check('"Freerunning {1}{B}" is keyword:freerunning only; "Freerunning—Return a blue creature ..." is words:keyword:freerunning', !ps('freerunning', '{1}{B}', 'Freerunning {1}{B}').has('words:keyword:freerunning') && ps('freerunning', null, "Freerunning\u2014Return a blue creature you control to its owner's hand.").has('words:keyword:freerunning'));
+  // (T326: "Freerunning—Return a blue creature you control to its owner's hand." (Escape Detection) is read now, as its parts: a cost
+  // no part reader takes, "Put a +1/+1 counter on a creature you control", is the unread sample)
+  check('"Freerunning {1}{B}" is keyword:freerunning only; "Freerunning—Put a +1/+1 counter on a creature you control." is words:keyword:freerunning; "Freerunning—Return a blue creature …" is read', !ps('freerunning', '{1}{B}', 'Freerunning {1}{B}').has('words:keyword:freerunning') && ps('freerunning', null, "Freerunning\u2014Put a +1/+1 counter on a creature you control.").has('words:keyword:freerunning') && !ps('freerunning', null, "Freerunning\u2014Return a blue creature you control to its owner's hand.").has('words:keyword:freerunning'));
 }
 {
   console.log('K6: miracle / assist / retrace / replicate / boast / umbra armor / dredge / bloodrush / battle cry / eternalize / fuse wordings read/keyword.js leaves unread give words:keyword:<name>');

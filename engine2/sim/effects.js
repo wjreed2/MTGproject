@@ -14988,12 +14988,17 @@ function putBack0(g, o, owner, rd, ctx, extra) {
     const d = p.def, key = '_landAura:' + rd.landAura.type;
     p.def = d[key] || (d[key] = Object.assign(Object.create(d), { types: new Set(['enchantment']), isCreature: false, isLand: false, isArtifact: false, isAura: true, auraNeedsHost: true,
       subtypes: ['Aura'], subLc: ['aura'], triggers: [], statics: [], activated: [], replacements: [], manaAbilities: [], gyAbilities: [], handAbilities: [], loyaltyAbilities: [],
-      keywords: new Map(), text: '', basePower: null, baseToughness: null, intrinsicMana: [], formBase: d.formBase || d, landAuraGrant: { n: rd.landAura.n, rad: rd.landAura.rad } }));
+      keywords: new Map(), text: '', basePower: null, baseToughness: null, intrinsicMana: [], formBase: d.formBase || d }, rd.landAura.grants ? {} : { landAuraGrant: { n: rd.landAura.n, rad: rd.landAura.rad } }));
+    // T326 (Old-Growth Troll, rd.landAura.grants): the abilities the Aura gives the land it enchants: the return's grant_ability
+    // effects' standing grants (Game#rules landAuraSts, attached)
+    if (rd.landAura.grants && !p.def.landAuraSts) { const a0 = (ctx.rec && ctx.rec.a) || ctx.ability || ((d.formBase || d).triggers || []).map(r => r && r.a).find(x => x && (x.effects || []).some(y => y && y.op === 'grant_ability' && y.rdBy === 'reanimate')), GA = require('./read/grant_ability');
+      const sts = ((a0 && a0.effects) || []).filter(x => x && x.op === 'grant_ability' && x.rdBy === 'reanimate').map(x => { const r = GA.of(x, a0, d); return r && r.st ? Object.assign({}, r.st, { attached: true, filter: null }) : null; });
+      if (sts.length && sts.every(Boolean)) p.def.landAuraSts = sts; else g.skip(cardName(ctx), 'land Aura: a granted ability not read'); }
   }
   h.move(p, 'battlefield', opts);
   if (p.zone !== 'battlefield') return null;
   if (pick) { h._auraLand(p, pick); h.dirty(); }
-  if (landHost) { p.attachedTo = landHost; p.ts = require('./blank').stamp(h); h.dirty(); g.note(`    ${p.def.name} enchants ${landHost.def.name}: "{T}: Add ${rd.landAura.n} mana of any one color. You get ${rd.landAura.rad} rad counters."`); }
+  if (landHost) { p.attachedTo = landHost; p.ts = require('./blank').stamp(h); p.notCreature = true; /* (T326, Old-Growth Troll: back as the noncreature Aura: its "if it was a creature" is false when it leaves, Game#move wasNonCreature) */ h.dirty(); g.note(rd.landAura.grants ? `    ${p.def.name} enchants ${landHost.def.name}` : `    ${p.def.name} enchants ${landHost.def.name}: "{T}: Add ${rd.landAura.n} mana of any one color. You get ${rd.landAura.rad} rad counters."`); }
   else if (hostOf && p.def.subLc && p.def.subLc.includes('equipment')) { p.attachedTo = hostOf; p.ts = require('./blank').stamp(h); h.dirty(); g.note(`    attach ${p.def.name} to ${hostOf.def.name}`); }
   // "They're artifacts in addition to their other types" (The War in Heaven, rd.addType): this object, while it stays (formBase
   // is its own card again when it leaves, Game#move)

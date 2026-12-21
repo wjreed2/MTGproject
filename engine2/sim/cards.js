@@ -1772,6 +1772,9 @@ function finishDef(def) {
     // e2 (Ertha Jo, Frontier Mentor): "Whenever you activate an ability that targets a creature or player, copy that ability." filed
     // as a becomes_target trigger: an activates_ability trigger (read/trigger_activates_ability.js "that targets")
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'becomes_target' && /^whenever you activate an ability that targets (?:a |an )?[a-z ]+?,/i.test(String(a.text || '').trim())) a.trigger = null;
+    // T326 (Ashnod the Uncaring): "Whenever you activate an ability of an artifact or creature that isn't a mana ability, if one or more
+    // permanents were sacrificed to activate it, …" filed as a sacrifice trigger: an activates_ability one, its condition kept
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'sacrifice' && /^whenever (?:you|an opponent|a player) activates? an ability of [a-z, ]+?(?: that isn'?t a mana ability)?, if one or more permanents were sacrificed to activate it,/i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'activates_ability', subject: null });
     if ((a.kind === 'static' || a.kind === 'triggered') && !a.trigger && /^whenever (?:(?:you|an opponent|a player) activates? an? |an ability of (?:equipped|enchanted) creature is activated\b)/i.test(String(a.text || '').trim())) {
       a.kind = 'triggered'; a.trigger = { event: 'activates_ability', controller_scope: 'you', condition: /^[^,]+, if it isn'?t a mana ability,/i.test(String(a.text || '').trim()) ? { text: "if it isn't a mana ability" } : null };
       if (/\bthis ability triggers only once each turn\.?$/i.test(String(a.text || '').trim())) a.trigger.once_each_turn = true;   // e2 (Elrond, Moon-Reader: filed as a trigger with none)

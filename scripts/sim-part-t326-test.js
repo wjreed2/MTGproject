@@ -25041,5 +25041,89 @@ row("chosen type: on my Hill Giant, my Sliver token, the Gray Ogre in my graveya
   check("op's Serra Angel not", !F.subsOf(g, sa).includes('dragon'), F.subsOf(g, sa));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Old-Growth Troll: "When Old-Growth Troll dies, if it was a creature, return it to the battlefield. It's an Aura enchantment with enchant
+// Forest you control and "Enchanted Forest has '{T}: Add {G}{G}' and '{1}, {T}, Sacrifice this land: Create a tapped 4/4 green Troll Warrior
+// creature token with trample.'"" (read/reanimate.js landAura grants: the Aura sentence and the two grants are the return's; effects.js
+// landAuraSts on the Aura, Game#rules gives them to its Forest; back as a noncreature, it does not return again))
+console.log("Old-Growth Troll: dies, returns as an Aura on a Forest: {G}{G}, or sacrifice the Forest for a 4/4 Troll Warrior");
+const trollDies = extra => { const H = mk({ me: ['Old-Growth Troll', 'Forest', 'Mountain'].concat(extra || []), op: ['Lightning Bolt', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const tr = H.put('me:Old-Growth Troll'); const fo = H.put('me:Forest'); H.put('me:Mountain'); for (const n of extra || []) H.put('me:' + n); H.settle();
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: tr }); H.cast('op:Lightning Bolt', { pool: ['R'], aim: tr }); H.settle(); return { H, g, tr, fo }; };
+row("two Bolts kill the Troll: it returns as an Aura enchanting my Forest; the Forest taps for {G}{G}", () => {
+  const { H, g, tr, fo } = trollDies();
+  const src = g.sources().find(s => s.obj === fo);
+  check('an Aura enchantment on the Forest, not a creature', tr.zone === 'battlefield' && tr.attachedTo === fo && tr.def.types.has('enchantment') && !g.isCreature(tr), [tr.zone, tr.attachedTo && tr.attachedTo.def.name, [...tr.def.types]]);
+  check('the Forest makes {G}{G}', !!src && src.units.join('') === 'GG', src && src.units);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("no Forest: the Troll stays in the graveyard (303.4f)", () => {
+  const H = mk({ me: ['Old-Growth Troll', 'Mountain'], op: ['Lightning Bolt', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const tr = H.put('me:Old-Growth Troll'); H.put('me:Mountain'); H.settle();
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: tr }); H.cast('op:Lightning Bolt', { pool: ['R'], aim: tr }); H.settle();
+  check('in the graveyard', tr.zone === 'graveyard', [tr.zone, H.log(/Troll/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the enchanted Forest's {1}, {T}, sacrifice (the Mountain pays): a tapped 4/4 trample Troll Warrior; the Aura goes to the graveyard and does not return (a second Forest there)", () => {
+  const { H, g, tr, fo } = trollDies(['Forest']);
+  H.t.active = g; const rec = g.grantedAbilities(fo).find(x => x.a && /Troll Warrior/.test(x.a.text || '')); const info = rec && g.activatable(fo, rec);
+  if (info) g.activate(fo, rec, info); H.settle();
+  const tw = g.bf.find(o => o.isToken && /Troll Warrior/.test(o.def.name));
+  check('activated: the Forest sacrificed, the token tapped 4/4 with trample', !!info && fo.zone === 'graveyard' && !!tw && tw.tapped && g.chars(tw).power === 4 && g.chars(tw).toughness === 4 && g.hasKw(tw, 'trample'), [!!info, fo.zone, tw && [tw.tapped, g.chars(tw).power, g.chars(tw).toughness]]);
+  check('the Troll in the graveyard, not back', tr.zone === 'graveyard', [tr.zone, H.log(/Troll/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Ashnod the Uncaring: "Whenever you activate an ability of an artifact or creature that isn't a mana ability, if one or more permanents
+// were sacrificed to activate it, you may copy that ability. You may choose new targets for the copy." (cards.js: filed as a sacrifice
+// trigger, an activates_ability one; read/trigger_activates_ability.js sacPaid; Game#actEvent evt.sacPaid: the activation's own costs,
+// not a mana source sacrificed for its mana))
+console.log("Ashnod the Uncaring: an artifact's or creature's ability whose cost sacrificed a permanent is copied; not a Treasure for mana");
+row("Mind Stone's {1}, {T}, sacrifice: draw a card: copied, two cards", () => {
+  const H = mk({ me: ['Ashnod the Uncaring', 'Mind Stone', 'Wastes'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Ashnod the Uncaring'); const ms = H.put('me:Mind Stone'); H.put('me:Wastes'); H.settle();
+  const h0 = g.you.hand.length; H.activate('me:Mind Stone', 0, { pool: [] });
+  check('two cards', ms.zone === 'graveyard' && g.you.hand.length - h0 === 2, [ms.zone, g.you.hand.length - h0, H.log(/Ashnod|Mind Stone|cop/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Viscera Seer sacrifices a Hill Giant: scry 1, copied: two scries", () => {
+  const H = mk({ me: ['Ashnod the Uncaring', 'Viscera Seer', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Ashnod the Uncaring'); H.put('me:Viscera Seer'); const hg = H.put('me:Hill Giant'); H.settle();
+  g.pilot.chooseSacrifice = (gg, f, n) => [hg];
+  H.activate('me:Viscera Seer', 0, { pool: [] });
+  check('the Giant sacrificed; the ability copied (Ashnod triggers once)', hg.zone === 'graveyard' && H.log(/Ashnod the Uncaring triggers/).length === 1 && H.log(/scry/i, 10).length >= 2, [hg.zone, H.log(/Ashnod|scry|cop/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Jayemdae Tome's {4}, {T}: draw a card, paid with three Wastes and a Treasure sacrificed for mana: not copied", () => {
+  const H = mk({ me: ['Ashnod the Uncaring', 'Jayemdae Tome', 'Wastes', 'Wastes', 'Wastes'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Ashnod the Uncaring'); H.put('me:Jayemdae Tome'); for (let i = 0; i < 3; i++) H.put('me:Wastes');
+  g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true })); H.settle();
+  const h0 = g.you.hand.length; H.activate('me:Jayemdae Tome', 0, { pool: [] });
+  check('the Treasure used, one card, no copy', !g.bf.some(o => o.def.name === 'Treasure') && g.you.hand.length - h0 === 1 && H.log(/Ashnod the Uncaring triggers/).length === 0, [g.you.hand.length - h0, H.log(/Ashnod|Treasure|Tome/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Escape Detection: "Freerunning—Return a blue creature you control to its owner's hand." (read/keyword.js freerunning: a cost that is
+// not mana is its parts, cost {0}; Game#castable optPartsOk, Game#cast payOptParts) / "Return target creature to its owner's hand. Draw
+// a card.")
+console.log("Escape Detection: freerunning by returning a blue creature of mine; bounce target creature, draw");
+row("my commander (Grizzly Bears) dealt combat damage: freerunning returns my Merfolk of the Pearl Trident; op's Hill Giant to op's hand; a card", () => {
+  const H = mk({ me: ['Escape Detection', 'Merfolk of the Pearl Trident'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mf = H.put('me:Merfolk of the Pearl Trident'); const hg = H.put('op:Hill Giant'); H.settle();
+  const bears = g.bf.find(o => o.isCommander) || H.put('me:Grizzly Bears'); bears.sick = false;
+  const ed = H.find('me:Escape Detection'); if (ed.zone !== 'hand') g.move(ed, 'hand');
+  const before = g.castable(ed, 'freerunning');
+  let info = null, h0 = 0, h1 = 0;
+  H.turn('me', { attack: [['me:' + bears.def.name, 'op']], main2: () => { info = g.castable(ed, 'freerunning'); if (info) { h0 = g.you.hand.length; H.cast('me:Escape Detection', { mode: 'freerunning', aim: hg, pool: [], keepTurn: true }); h1 = g.you.hand.length; } } });
+  check('not castable for freerunning before combat damage', !before, !!before);
+  check('cast for freerunning: no mana, the Merfolk returned to my hand', !!info && info.cost.generic === 0 && info.cost.pips.length === 0 && mf.zone === 'hand', [info && info.cost, mf.zone, H.log(/Escape|Merfolk|return/i, 6)]);
+  check("op's Hill Giant in op's hand; the Merfolk back and a card drawn (hand +1)", hg.zone === 'hand' && ed.zone === 'graveyard' && h1 - h0 === 1, [hg.zone, ed.zone, h0, h1]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("no blue creature: freerunning cannot be paid", () => {
+  const H = mk({ me: ['Escape Detection', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Hill Giant'); H.settle();
+  const ed = H.find('me:Escape Detection'); if (ed.zone !== 'hand') g.move(ed, 'hand');
+  g.freerunKey = g.turnKey;
+  check('not castable for freerunning', !g.castable(ed, 'freerunning'), 'castable');
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -446,6 +446,9 @@ function readAbility(a, def) {
         if (cond) for (const x of a.effects || []) if (x && x.op === 'grant_keyword' && !x.condition) x.condition = cond;
         continue; }
       if (pk) { put(e, { unread: (a.text || '').slice(0, 120), parked: pk, _t: (a.text || '').length }); continue; } }
+    // T326 (Old-Growth Troll): "… return it to the battlefield. It's an Aura enchantment with enchant Forest you control and …": the
+    // reanimate's (read/reanimate.js landAura grants)
+    if (/\breturn it to the battlefield\. it'?s an aura enchantment with enchant (?:forest|island|swamp|mountain|plains|land) you control and "enchanted (?:forest|island|swamp|mountain|plains|land) has '[^']+' and '[^']+'\.?'?"\.?$/.test(lc(a.text || '').trim()) && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; let r = null; try { r = require('./reanimate').read(x, a, def); } catch (_) {} return !!(r && r.landAura && r.landAura.grants); })) { put(e, { form: 'by', by: 'reanimate', _t: (a.text || '').length }); continue; }
     // e2 (Fang, Roku's Companion): "… return this card to the battlefield under your control. He's a Spirit in addition to his other
     // types.": the returned card's added subtype is the reanimate's (read/reanimate.js addSub)
     if (/\breturn this card to the battlefield under your control\. (?:he|she)'?s an? [a-z]+ in addition to (?:his|her) other types\.?$/.test(lc(a.text || '').trim()) && (a.effects || []).some(x => x && x.op === 'reanimate')) { put(e, { form: 'by', by: 'reanimate', _t: (a.text || '').length }); continue; }
