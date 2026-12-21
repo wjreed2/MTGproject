@@ -397,6 +397,9 @@ function read(e, a, def) {
   if (!e || e.op !== 'prevent_damage') return null;
   const key = lc(e.text) + '|' + lc(a && a.text).length + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
+  // trip3 (Desperate Gambit): "If you lose the flip, the next time it would deal damage this turn, prevent that damage.": a once shield on
+  // the source the spell chose (read/choose.js source_pick: ctx.chosenSrc), this turn
+  if (e.target && e.target.object && /^the chosen source, the next time it would deal damage$/i.test(String(e.target.object.text || '').trim()) && /^choose a source you control and flip a coin\. if you win the flip, the next time that source would deal damage this turn, it deals double that damage instead\. if you lose the flip, the next time it would deal damage this turn, prevent that damage\.?$/.test(lc(a && a.text).trim())) { e.rd = { key, amount: 'all', pool: false, once: true, combat: null, to: { k: 'any' }, from: { chosenSrc: true }, both: false, redirect: null, then: null, cond: null, dur: 'turn', form: 'shield' }; return e.rd; }
   const all = listOf((a && a.effects) || [e], []).filter(x => x.op === 'prevent_damage');
   const ss = sentencesOf((a && a.text) || e.text || '', def);
   const mine = ss.map((x, i) => ({ x, i })).filter(o => VERB.test(o.x));

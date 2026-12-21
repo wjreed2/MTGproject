@@ -21,6 +21,7 @@ function readWords(s, at) {
   if (/^(?:[a-z' -]+ — )?the first time you flip one or more coins each turn, those coins come up heads and you win those flips$/.test(s)) return { form: 'first_heads' };
   if (/^flip a coin(?:\. (?:if you (?:win|lose) the flip|for each flip you won).*)?$/.test(s)) return { form: 'one', may: false };
   if (/^you may flip a coin$/.test(s)) return { form: 'one', may: true };
+  if (/^choose a source you control and flip a coin$/.test(s)) return { form: 'one', may: false };   // trip3 (Desperate Gambit: the choice is the choose effect's, read/choose.js source_pick)
   if (/^flip a coin until you lose a flip$/.test(s)) return { form: 'until', may: false };
   // e2 (Ral Zarek, Guest Lecturer): "Flip five coins. Target opponent skips their next X turns, where X is the number of coins that came up heads" (no call: ctx.coinHeads)
   { const hm = /^flip (two|three|four|five|six|seven) coins$/.exec(s); if (hm && /\bwhere x is the number of coins that came up heads\b/.test(String(at || ''))) return { form: 'heads', may: false, n: { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 }[hm[1]] }; }

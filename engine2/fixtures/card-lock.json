@@ -248,12 +248,6 @@
   "edhrec-krark-coinflip": {
    "hash": "515b22569034aea501995702bdb80c613c7976e7",
    "problems": {
-    "Desperate Gambit": [
-     "the deck check never saw this work: Choose a source you control and flip a coin.",
-     "the deck check never saw this work: If you win the flip, the next time that source would deal damage this turn, it deals double that damage instead.",
-     "the engine can't yet do: Choose a source you control and flip a coin.",
-     "the engine can't yet do: Choose a source you control and flip a coin. If you win the flip, the next time that source would deal damage this turn, it deals double that damage instead. If you lose the flip, the next time it would deal damage this turn, prevent that damage."
-    ],
     "Double Vision": [
      "the deck check never saw this work: Whenever you cast your first instant or sorcery spell each turn, copy that spell.",
      "the engine can't yet do: Whenever you cast your first instant or sorcery spell each turn, copy that spell."
@@ -548,14 +542,7 @@
      "the deck check never saw this work: If one or more opponents had the highest result, this creature can't attack those players or planeswalkers they control this combat."
     ],
     "Comet, Stellar Pup": [
-     "the deck check never saw this work: 0: Roll a six-sided die.",
-     "the deck check never saw this work: 3 — [−1], then return a card with mana value 2 or less from your graveyard to your hand.",
-     "the deck check never saw this work: 4 or 5 — Comet deals damage equal to the number of loyalty counters on him to a creature or player, then [−2].",
-     "the deck check never saw this work: 6 — [+1], and you may activate Comet's loyalty ability two more times this turn.",
-     "the engine can't yet do: 0: Roll a six-sided die.",
-     "the engine can't yet do: 3 — [−1], then return a card with mana value 2 or less from your graveyard to your hand.",
-     "the engine can't yet do: 4 or 5 — Comet deals damage equal to the number of loyalty counters on him to a creature or player, then [−2].",
-     "the engine can't yet do: 6 — [+1], and you may activate Comet's loyalty ability two more times this turn."
+     "the deck check never saw this work: 6 — [+1], and you may activate Comet's loyalty ability two more times this turn."
     ],
     "Contraband Livestock": [
      "the deck check never saw this work: 1—9 | Its controller creates a 4/4 green Ox creature token.",
@@ -759,15 +746,12 @@
    "hash": "9b449e3d158a8a4868bd8e7278220b24e544f698",
    "problems": {
     "Deadpool, Trading Card": [
-     "the engine can't yet do: As Deadpool enters, you may exchange his text box and another creature's."
+     "the deck check never saw this work: At the beginning of your upkeep, you lose 3 life.",
+     "the deck check never saw this work: {3}, Sacrifice this creature: Each other player draws a card."
     ],
     "Emiel the Blessed": [
      "the deck check never saw this work: If it's a Unicorn, put two +1/+1 counters on it instead.",
      "the deck check never saw this work: Whenever another creature you control enters, you may pay {G/W}."
-    ],
-    "Nicol Bolas, Dragon-God": [
-     "the deck check never saw this work: +1: You draw a card.",
-     "the engine can't yet do: Nicol Bolas has all loyalty abilities of all other planeswalkers on the battlefield."
     ],
     "Primevals' Glorious Rebirth": [
      "the deck check never saw this work: Return all legendary permanent cards from your graveyard to the battlefield."
@@ -1066,9 +1050,7 @@
     ],
     "Guff Rewrites History": [
      "the deck check never saw this work: Each player may cast the nonland card they exiled without paying its mana cost.",
-     "the deck check never saw this work: For each player, choose target nonenchantment, nonland permanent that player controls.",
-     "the engine can't yet do: Each player may cast the nonland card they exiled without paying its mana cost.",
-     "the engine can't yet do: For each player, choose target nonenchantment, nonland permanent that player controls."
+     "the deck check never saw this work: Each player who controlled one of those permanents exiles cards from the top of their library until they exile a nonland card, then puts the rest on the bottom of their library in a random order."
     ],
     "Ichormoon Gauntlet": [
      "the deck check never saw this work: Whenever you cast a noncreature spell, choose a counter on target permanent."
@@ -1706,13 +1688,6 @@
    "problems": {
     "Extract Brain": [
      "the deck check never saw this work: You may cast a spell from among them without paying its mana cost."
-    ],
-    "Nihiloor": [
-     "the deck check never saw this work: When Nihiloor enters, for each opponent, tap up to one untapped creature you control.",
-     "the deck check never saw this work: When you do, gain control of target creature that player controls with power less than or equal to the tapped creature's power for as long as you control Nihiloor.",
-     "the deck check never saw this work: Whenever you attack with a creature an opponent owns, you gain 2 life and that player loses 2 life.",
-     "the engine can't yet do: When Nihiloor enters, for each opponent, tap up to one untapped creature you control.",
-     "the engine can't yet do: Whenever you attack with a creature an opponent owns, you gain 2 life and that player loses 2 life."
     ],
     "Phantom Steed": [
      "the deck check never saw this work: Sacrifice that token at end of combat.",

@@ -436,6 +436,11 @@ function pickWords(s, rd) {
     rd.form = 'among'; rd.n = numOf(m[1]); rd.find = { any: true }; const z = zoneOf(m[2]); rd.to = z.to; rd.tapped = !!z.tapped; rd.may = /you may/.test(s);
     return restOf(m[3], rd);
   }
+  // trip3 (Hew the Entwood): "Choose any number of artifact and/or land cards revealed this way. Put all nonland cards chosen this way onto
+  // the battlefield, then put all land cards chosen this way onto the battlefield tapped": any of them, the lands tapped, the others first
+  if (/^choose any number of artifact and\/or land cards revealed this way\. put all nonland cards chosen this way onto the battlefield, then put all land cards chosen this way onto the battlefield tapped,?$/.test(s)) {
+    rd.form = 'among'; rd.may = false; rd.upTo = true; rd.n = 'all'; rd.find = { alts: descOf('artifact and/or land').alts }; rd.to = 'battlefield'; rd.tapped = false; rd.landTapped = true; rd.rest = null; return rd;
+  }
   // "you may reveal a creature card from among them and put it into your hand", "put up to two land cards from among them onto the battlefield tapped"
   const pm = /^(?:then )?(you may )?(reveal |put )(.*)$/.exec(s.replace(/^and (up to (?:one|two|three|\w+) )/, 'put $1'));
   if (pm) {

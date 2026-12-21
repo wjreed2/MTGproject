@@ -221,8 +221,13 @@ function costPart(p, selfName) {
   // c5c34c (Baron Helmut Zemo): "Exile any number of black cards from your graveyard with fifteen or more black mana symbols among
   // their mana costs" (Game#activatable exileGyPips: cards of that colour whose cost symbols of it add up to N or more)
   if ((m = /^exile any number of (white|blue|black|red|green) cards from your graveyard with ([a-z]+|\d+) or more \1 mana symbols among their mana costs$/.exec(s)) && num(m[2]) > 0) return { k: 'exile_gy_pips', color: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]], min: num(m[2]) };
+  // trip3 (The Capitoline Triad): "Exile any number of historic cards from your graveyard with total mana value 30 or greater": cards of
+  // the graveyard whose mana values add up to at least N (Game#activatable exileGyMv; the AI exiles the fewest, highest first)
+  if ((m = /^exile any number of (historic|artifact|creature|legendary) cards from your graveyard with total mana value (\d+) or greater$/.exec(s))) return { k: 'exile_gy_mv', what: m[1], n: +m[2] };
   // Tapping other permanents you control as a cost (no summoning sickness for them: 302.6 applies only to {T}/{Q}).
   if ((m = /^tap (an untapped|another untapped|another) (creature) you control$/.exec(s))) return { k: 'tap_others', n: 1, another: true, f: filterWords('creature'), station: false };
+  // trip3 (Karn, Living Legacy's emblem): "Tap an untapped artifact you control": any untapped artifact of yours (302.6: not {T}, so no summoning sickness)
+  if (/^tap an untapped artifact you control$/.test(s)) return { k: 'tap_others', n: 1, another: false, f: filterWords('artifact'), station: false };
   // T326 (Radiant, Serra Archangel): "Tap another untapped creature you control with flying": the same, of those with the keyword (fits f.kw)
   if ((m = /^tap (an|another) untapped creature you control with (flying|haste|defender)$/.exec(s))) return { k: 'tap_others', n: 1, another: m[1] === 'another', f: filterWords('creature with ' + m[2]) };
   // T326: "Tap any number of untapped creatures you control other than this creature with total power 10 or greater" (Mossbridge
@@ -513,6 +518,7 @@ function readWith(a, line, selfName) {
       if (!o || m || sacOther || blightOnly || tapOthers) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); }
     }
     else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'command' && e.target && e.target.object && e.target.object.or_self)) { rd.zone = 'command'; rd.gyKeep = true; }
+    else if (a.emblemAct) { rd.zone = 'command'; rd.gyKeep = true; }   // trip3 (Karn, Living Legacy): an emblem's activated ability works from the command zone (Game#addEmblem cmdAbilities)
     // T3 (Torrent Elemental): "{3}{B/G}{B/G}: Put this card from exile onto the battlefield tapped. Activate only as a sorcery.": it
     // works from exile (def.exileAbilities; Game#graveyardActivatable, pilot graveyardAbilityOption)
     else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'exile') && /^\{[^}]*\}(?:\{[^}]*\})*: put this card from exile onto the battlefield(?: tapped)?\.(?: activate only as a sorcery\.)?$/i.test(String(a.text || '').trim())) { rd.zone = 'exile'; rd.gyKeep = true; }

@@ -66,7 +66,7 @@ function fits(h, ent, src, o, baseOf) {
 const own = o => (o && o.shape ? o.shape.def0 : o && o.def);
 /** The permanents at the table whose static abilities change what others are. */
 function sources(h) { const out = []; for (const sg of h.table ? h.table.games : [h]) { for (const src of sg.bf) if (src.def.rdShape || selfLand(src)) out.push(src);
-  for (const em of sg.emblems || []) if (em.obj && em.obj.def.rdShape && em.until && sg.emblemLive && sg.emblemLive(em)) out.push(em.obj); }   // T326 (Titania's Song: its static kept until end of turn, Game#move)
+  for (const em of sg.emblems || []) if (em.obj && em.obj.def.rdShape && (!em.until || (sg.emblemLive && sg.emblemLive(em)))) out.push(em.obj); }   // T326 (Titania's Song: its static kept until end of turn, Game#move; trip3 The Capitoline Triad: for good)
   return out; }
 // P48b: "This land is the chosen type" (Multiversal Passage): the land loses its rules text by its own type change (305.7),
 // and that effect, applied in the type layer, is not ended by that loss (613.6): it keeps the setting effect itself.
@@ -161,7 +161,7 @@ function compute(base, effs) {
     }
     if (sp.everyCreature && (st.types.has('creature') || st.types.has('kindred'))) st.every = true;
     if (sp.supers) { for (const s of sp.supers.add || []) st.supers.add(s); for (const s of sp.supers.lose || []) st.supers.delete(s); }
-    if (sp.named) st.named = sp.named;
+    if (sp.named) st.named = sp.named === '$name' ? ((ef.src && ef.src.chosenName) || st.named) : sp.named;   // (trip3 Psychic Paper: the name its source chose)
   }
   prune(st);
   // 613.1e
@@ -270,6 +270,7 @@ function refresh(h, o, srcs, cands) {
 /** Is there anything for this module to do at this table? */
 function busy(h) {
   for (const g of h.table ? h.table.games : [h]) for (const o of g.bf) if (o.fx || o.shape || o.def.rdShape) return true;
+  for (const g of h.table ? h.table.games : [h]) for (const em of g.emblems || []) if (em.obj && em.obj.def.rdShape) return true;   // trip3 (The Capitoline Triad)
   return false;
 }
 

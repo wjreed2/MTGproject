@@ -997,6 +997,7 @@ function makePilot(options) {
     const top = g.you.library[0];
     if (top && g.topLand() === top) lands = [top];
     else if (g.gyLands().length) lands = g.gyLands();
+    { const ol = g.oppPlayCards ? g.oppPlayCards().filter(o => o.def.isLand) : []; if (ol.length) lands = ol; }   // trip3 (Xanathar, Sen Triplets): another player's land costs no card of ours
     if (!lands.length) {
       // A modal double-faced card with a land on the back: play it as a land when short on lands.
       const backs = (g.handPlayBanWhy && g.handPlayBanWhy() ? [] : g.you.hand).filter(o => o.def.backDef && o.def.backDef.isLand && o.def.layout === 'modal_dfc');      // a transforming card's land back is never played from hand
@@ -1473,6 +1474,12 @@ function makePilot(options) {
       }
     }
     // Abilities that work from the command zone (Derevi: "Put Derevi onto the battlefield from the command zone"), on the same path.
+    // (trip3 Karn, Living Legacy: an emblem's activated ability, used when what it does is worth it, after the main phase's spells)
+    for (const em of g.emblems || []) { const o = em.obj; if (!o || !o.def.cmdAbilities) continue; for (const rec of o.def.cmdAbilities) {
+      if (effects.estimate(g, rec.a.effects || [], { src: o }) <= 0) continue;
+      const info = g.graveyardActivatable(o, rec);
+      if (info) return { obj: o, rec, info };
+    } }
     for (const o of g.you.command || []) for (const rec of o.def.cmdAbilities || []) {
       const info = g.graveyardActivatable(o, rec);
       if (info) return { obj: o, rec, info };
