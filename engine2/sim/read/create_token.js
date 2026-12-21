@@ -329,6 +329,12 @@ function read(e, a, def, where, ptext, prev, effs) {
   { const sm = /^target_opponent$/.test((e.target && e.target.who) || '') && e.target.up_to && e.target.n_targets == null && def && require('./ability_word').striveOf(def)
       && /(?:^|\. )choose any number of target opponents\b/.test(aw) && /^create x [^.]*?tokens?, where x is the number of ([a-z ]+) those opponents control\.?$/.exec(t);
     if (sm) { rd.youMake = rd.tpStrive = true; rd.n = { kind: 'variable', formula: 'the number of ' + sm[1] + ' that player controls' }; } }
+  // c5c34c (Officious Interrogation): "This spell costs {W}{U} more to cast for each target beyond the first. Choose any number of target
+  //    players. Investigate X times, where X is the total number of creatures those players control.": the same strive count over
+  //    players (you too: rd.tpAll), X the sum of each still-legal player's creatures, that many Clues
+  { const sm = (e.target && e.target.who) === 'target_player' && e.target.n_targets == null && def && require('./ability_word').striveOf(def)
+      && /^choose any number of target players\. investigate x times, where x is the total number of ([a-z]+) those players control\.?$/.exec(t);
+    if (sm) { rd.youMake = rd.tpStrive = rd.tpAll = true; rd.n = { kind: 'variable', formula: 'the number of ' + sm[1] + ' that player controls' }; } }
   if (e.condition && /^each opponent attacking that player does the same\.?$/i.test(String(e.condition.text || '').trim()) && /^whenever enchanted player is attacked\b/.test(aw)) rd.sameForAttackers = rd.condRead = true;
   // T5: "Each player who controls an artifact or enchantment creates …" (Fade from History): only those players (runList
   // checks each seat's battlefield as it resolves); the clause is its own condition

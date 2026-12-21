@@ -45,6 +45,7 @@ function core(w) {
       .replace(/^[+-]\d+\/[+-]\d+ (?:until end of turn )?(?=for each )/, '')
       // T326: the data's 'experience counters you have' with its "for each" cut off (Azula, Ruthless Firebender)
       .replace(/^(experience|energy|rad|poison|ticket) counters you have$/, 'for each $1 counter you have')
+      .replace(/^(?:where x is )?the amount of \{e\} you have$/, 'for each energy counter you have')   // c5c34c (Razorfield Ripper: "where X is the amount of {E} you have")
       // T326: the recipient folded into the amount ('2 damage to target tapped creature for each card you've drawn this turn',
       // Niko Aris): the damage effect reads its target from its own words; the amount is the rest
       .replace(/^(\d+) damage to (?:any target|target [a-z ,'-]+?) (?=for each )/, '$1 damage ');
@@ -247,6 +248,7 @@ function family(s) {
   // T326 (Mastercraft Raptor): "the total power of the exiled cards used to craft it": the cards its craft exiled (Game#craft:
   // src.craftedWith), their printed power, while they stay in exile (filter.js craftPow)
   if (/^the total power of the exiled cards used to craft (?:it|~)$/.test(s)) return { what: 'craftPow', t22: true };
+  if (/^the number of colou?rs among the exiled cards used to craft (?:it|~|this creature)$/.test(s)) return { what: 'craftColours', t22: true };   // c5c34c (Sunbird Effigy): filter.js craftColours
   // T212: "all creature cards revealed this way" (Garruk, Caller of Beasts: put all of them into your hand): the revealed cards of
   // that kind (ctx.revealedWay); effects.js drawToHand takes exactly those (rd.kindF)
   if ((m = /^all ([a-z]+ cards?) revealed this way$/.exec(s)) && STEP_NOUN(m[1], 'revealed')) return { what: 'count', count: 'step', step: 'revealed', noun: m[1], kindF: STEP_NOUN(m[1], 'revealed'), all: true };

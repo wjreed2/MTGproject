@@ -144,6 +144,13 @@ function read(e, a, def) {
   // e2 (Moritte of the Frost): "enter as a copy of …, except …, if it's a creature, it enters with two additional +1/+1 counters on
   // it and has changeling": the clone's exception (read/copy_permanent.js changelingIfCreature; Game#_entered)
   if (raw === 'changeling' && a && /\benter as a copy of\b.*\bif it'?s a creature, it enters with (?:an?|two|three) additional [^ ]+ counters? on it and has changeling\.?$/i.test(String(a.text || '').trim())) { rd.form = 'read_elsewhere'; rd.where = 'Game#_entered'; return (e.rd = rd); }
+  // c5c34c (Wretched Bonemass): "This creature has flying as long as an exiled card used to craft it has flying. The same is true for
+  // first strike, …, protection, …": the mirror over the cards its craft exiled (Game#gyMirror 'crafted'); the data files flying
+  // alone and the rest as one grant with no keyword (rd.mirror: that list)
+  { const cm = kind === 'static' && /^(?:this creature|~) has ([a-z ]+?) as long as an exiled card used to craft it has \1\. the same is true for ([a-z ,]+?)\.?$/i.exec(String(at || '').trim());
+    if (cm) { const first = cm[1].toLowerCase(), rest = cm[2].split(/,\s*(?:and\s+)?|\s+and\s+/).map(x => x.trim().toLowerCase()).filter(Boolean);
+      if (!raw && /^the same is true for /i.test(String(text || '').trim())) { rd.form = 'gy_mirror'; rd.mirror = rest; rd.pool = 'crafted'; rd.condRead = true; return (e.rd = rd); }
+      if (raw === first) { rd.form = 'gy_mirror'; rd.mirror = first; rd.pool = 'crafted'; rd.condRead = true; return (e.rd = rd); } } }
   if (!raw) { rd.unread = 'no keyword: ' + (text || at || '(no words)'); return (e.rd = rd); }
   // trip3 (Primal Prayers): "If you cast a spell this way, you may cast it as though it had flash" after a cost the permanent gives
   // (read/cost.js energyAlt flash: Game#grantedAlts, Game#flashOk)

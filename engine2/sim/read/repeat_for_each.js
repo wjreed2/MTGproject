@@ -97,6 +97,26 @@ function readWords(s, e, a, kind, def) {
     const ex = ((a && a.effects) || []).filter(x => x && x.op === 'exile');
     if (ex.length === 1) { for (const x of [ex[0], sub0, sub[1]]) Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
       return { form: 'oversimplify' }; } }
+  // c5c34c (Stangg, Echo Warrior): "For each Aura and Equipment attached to Stangg, create a token that's a copy of it attached to Stangg
+  // Twin. Sacrifice all tokens created this way at the beginning of the next end step.": a token copy of each, attached to the token the
+  // ability made (ctx.madeAll), then every token the ability made sacrificed at the next end step (effects.js 'attached_copies'); the
+  // copy and the sacrifice are this reading's
+  if (/^for each aura and equipment attached to [^,]+, create a token that'?s a copy of it attached to [^.]+$/.test(s) && sub.length === 1 && sub0.op === 'copy_permanent') {
+    const effs = (a && a.effects) || [], sac = effs[effs.indexOf(e) + 1];
+    if (sac && sac.op === 'sacrifice_forced' && /^sacrifice all tokens created this way at the beginning of the next end step\.?$/i.test(String(sac.text || '').trim())) {
+      for (const x of [sub0, sac]) Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+      return { form: 'attached_copies' }; } }
+  // c5c34c (Riku of Many Paths): "choose up to X, where X is the number of times you chose a mode for that spell — …" filed as a
+  // repeat over its modal: one choice of up to X modes (read/modal.js maxSpellModes), once
+  if (/^choose up to x, where x is the number of times you chose a mode for that spell\b/.test(s) && sub.length === 1 && sub0.op === 'modal') return { form: 'once' };
+  // c5c34c (Nihiloor): "for each opponent, tap up to one untapped creature you control. When you do, gain control of target creature
+  // that player controls with power less than or equal to the tapped creature's power for as long as you control ~": per opponent,
+  // a tap of your own (the cost of the reflexive "when you do", 603.12) and the take it pays for (effects.js 'tap_steal'); the tap
+  // and the take under it are this reading's
+  if (/^for each opponent, tap up to one untapped creature you control\. when you do, gain control of target creature that player controls with power less than or equal to the tapped creature'?s power for as long as you control [^.]+$/.test(s)
+    && sub.length === 2 && sub0.op === 'tap' && sub[1].op === 'gain_control') {
+    for (const x of sub) Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+    return { form: 'tap_steal' }; }
   // e2 (Chaos Defiler): "for each opponent, choose a nonland permanent that player controls. Destroy one of them chosen at
   // random.": a choice (not a target) among each opponent's nonland permanents, then one of the chosen destroyed at random
   // (effects.js 'choose_destroy_random'); the destroy under it is this reading's

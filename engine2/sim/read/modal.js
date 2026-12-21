@@ -155,6 +155,9 @@ function readHead(head, n) {
   // T326 (Hawkeye, Master Marksman): "you may pay {1} up to three times. When you do, choose up to that many —": the same count,
   // the payment read as it resolves (effects.js: the modal's own payment, then the reflexive step)
   if (out.maxX && /\byou may pay (?:\{[^}]+\})+ up to (?:two|three|four|five) times\. when you do, choose up to that many\s*[—–]?\s*$/i.test(String(head || "").trim())) { delete out.maxX; out.maxPaid = true; out.paysOwn = true; }
+  // c5c34c (Riku of Many Paths): "choose up to X, where X is the number of times you chose a mode for that spell": the triggering
+  // spell's modes chosen as it was cast (Game#cast obj.castModes; effects.js modeCount)
+  if (out.maxX && /\bchoose up to x, where x is the number of times you chose a mode for that spell\s*[—–]?\s*$/i.test(String(head || "").trim())) { delete out.maxX; out.maxSpellModes = true; }
   if (out.maxX) return { unread: head, part: 'amounts (P35): choose up to X' };
   return out;
 }
@@ -539,7 +542,10 @@ function readAll(e, text, def) {
   // Tiered (702.183): "• Fire — {0} — Fire Magic deals 1 damage …": exactly one mode, its cost paid with the cast
   if ((!cost || cost === 'tiered') && (kws.has('tiered') || /^\s*tiered\b/i.test(head))) {
     const tw = tierWords(ws);
-    if (tw && !/\bchosen\b/i.test(head.replace(/\([^)]*\)/g, ' '))) return { form: 'modes', modes: tw.map(readMode), min: 1, max: 1, chooser: 'you', repeat: false, unchosen: null, more: null, cost: 'tiered', at: 'cast', diffNames };
+    // c5c34c (Vincent's Limit Break): "… and has the chosen base power and toughness. • Galian Beast — {0} — 3/2.": each tier is
+    // only a size; the mode's set_pt reads it (read/set_pt.js tier_pt: the head's target, until end of turn)
+    const tierPt = tw && tw.every(w => /^\d+\/\d+\.?$/.test(w)) && /\bhas the chosen base power and toughness\.?\s*$/i.test(head.replace(/\([^)]*\)/g, ' ').trim());
+    if (tw && (tierPt || !/\bchosen\b/i.test(head.replace(/\([^)]*\)/g, ' ')))) return { form: 'modes', modes: tw.map(readMode), min: 1, max: 1, chooser: 'you', repeat: false, unchosen: null, more: null, cost: 'tiered', at: 'cast', diffNames };
     return { form: 'unread', modes: ws.map(readMode), unread: head || text, part: 'keyword:tiered', parked: false };
   }
   const modes = ws.map(readMode);

@@ -68,7 +68,7 @@ const esc = x => x.replace(/[.*+?^${}()|[\]\\!]/g, '\\$&');
 // "multicolored instant or sorcery", "white or blue", "noncreature", "Spirit or Arcane", "Beast or Bird creature",
 // "phyrexian creature or artifact creature" → { alts, adj } or { unread }
 const ADJ = {
-  legendary: a => { a.legendary = true; }, nonlegendary: a => { a.legendary = false; }, historic: a => { a.historic = true; },
+  legendary: a => { a.legendary = true; }, nonlegendary: a => { a.legendary = false; }, historic: a => { a.historic = true; }, modal: a => { a.modal = true; },
   outlaw: a => { a.outlaw = true; }, colorless: a => { a.colourless = true; }, multicolored: a => { a.multicolour = true; },
   monocolored: a => { a.mono = true; }, kicked: a => { a.kicked = true; }, permanent: a => { a.permanent = true; }, snow: a => { a.snow = true; },
   another: a => { a.other = true; }, other: a => { a.other = true; }, adventure: a => { a.adventure = true; },
@@ -435,6 +435,7 @@ function adjFits(a, o, src, G) {
   const F = G && require('../filter'), cols = F && F.colsOf ? F.colsOf(G, o) : d.colors || [];   // T326 (Celestial Dawn: your spells' colour off the battlefield)
   if (a.legendary != null && (sup.has('legendary') || !!d.isLegendary) !== a.legendary) return false;
   if (a.snow && !sup.has('snow')) return false;
+  if (a.modal && !(o.castModes > 0)) return false;   // c5c34c (Riku of Many Paths): a mode chosen as it was cast (Game#cast)
   if (a.historic && !(sup.has('legendary') || d.isLegendary || d.types.has('artifact') || subs.includes('saga'))) return false;
   if (a.outlaw && !['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'].some(s => subs.includes(s))) return false;
   if (a.permanent && !d.isPermanent) return false;

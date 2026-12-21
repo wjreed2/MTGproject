@@ -480,6 +480,12 @@ function grammar(rd, w) {
   // (rd.oppSplit; effects.js gyReturn), "the other" the one left (rd.obj 'split_other')
   { const r = /^choose (up to two|two) target ([a-z ]+? cards) in your graveyard\. an opponent chooses one of them\. return that card (to your hand|to the battlefield(?: under your control)?)$/.exec(s);
     if (r) { rd.oppSplit = true; s = 'return ' + r[1] + ' target ' + r[2] + ' from your graveyard ' + r[3]; } }
+  // c5c34c (Neyam Shai Murad): "you may have that player return target permanent card from their graveyard to their hand": the
+  // damaged player's own card back to their hand; "that player chooses a permanent card in your graveyard, then you put it onto the
+  // battlefield under your control": that player picks one of yours (rd.oppChoose 'that': effects.js opp_choose, ctx.evt.opp)
+  { const r = /^you may have that player return (target [a-z ]+? card) from their graveyard to their hand$/.exec(s); if (r) { rd.haveThat = true; s = 'you may return ' + r[1] + ' from their graveyard to their hand'; } }
+  { const r = /^that player chooses an? (permanent|creature|artifact|enchantment|land) card in your graveyard, then you put it onto the battlefield under your control$/.exec(s);
+    if (r) { rd.oppChoose = 'that'; s = 'return each ' + r[1] + ' card from your graveyard to the battlefield under your control'; } }
   // T226: "defending player chooses a nonlegendary creature card in your graveyard. You return that card to the battlefield"
   // (Drana, the Last Bloodchief): the defending player chooses one; it returns under your control
   { const r = /^defending player chooses an? (nonlegendary )?creature card in your graveyard\. you return that card to the battlefield\b(.*)$/.exec(s);
@@ -508,7 +514,8 @@ function grammar(rd, w) {
   s = s.replace(/^(?:if you do|when you do|if you can'?t|otherwise),? /, '');
   // e2 (Borg Cube, Death Is Irrelevant): "assimilate <card>" (701.x): put it onto the battlefield under your control with a +1/+1
   // counter; it's a Borg artifact creature and loses all other creature types (effects.js reanimate rd.assimilate)
-  { const as = /^assimilate ((?:up to one |a |an |target )[a-z ,'-]+?)$/.exec(s); if (as) { rd.assimilate = true; s = 'put ' + as[1].replace(/ (exiled with (?:it|this [a-z]+))$/, ' $1') + ' onto the battlefield under your control'; } }
+  // (c5c34c The Borg Queen: "assimilate that card", the creature card exiled before it)
+  { const as = /^assimilate ((?:up to one |a |an |target )[a-z ,'-]+?|that card)$/.exec(s); if (as) { rd.assimilate = true; s = 'put ' + as[1].replace(/ (exiled with (?:it|this [a-z]+))$/, ' $1') + ' onto the battlefield under your control'; } }
   s = s.replace(/^roll two d\d+ and choose one result\. (?=return\b)/, '');
   // trip3 (Comet, Stellar Pup): a die result's mode "3 — [−1], then return a card …": the loyalty change is the remove_counter beside it
   s = s.replace(/^\d+(?: or \d+)? — \[[+\u2212-]\d+\], then (?=return\b)/, '');
@@ -804,6 +811,9 @@ function classify(e, rd, w, at, def, a) {
   if (rd.chooseOpp && rd.who === 'that_player') { rd.form = 'opp_own'; rd.from = 'own'; return; }
   // Mimic Vat: "return each other card exiled with this artifact to its owner's graveyard"
   if (rd.obj === 'exiled' && rd.to === 'graveyard') { rd.form = 'exiled_other'; return; }
+  // c5c34c (The Borg Queen): "target opponent exiles cards … until they exile a creature card. Assimilate that card.": that creature
+  // card onto YOUR battlefield assimilated (effects.js gyReturn 'assim_that'), the rest left for the step after it
+  if (rd.assimilate && rd.obj === 'that' && e.zone_from === 'exile' && /\buntil they exile an? creature card\. assimilate that card\b/.test(lc(at || ''))) { rd.form = 'assim_that'; rd.control = 'you'; rd.mine = false; return; }
   if (e.zone_from === 'exile' || rd.obj === 'exiled') {
     rd.form = 'blink'; rd.mine = rd.control === 'you';
     if (/^put all cards from the pile of your choice onto the battlefield under your control$/.test(rd.words || '')) { rd.pile = true; rd.mine = false; }   // T326 (Boneyard Parley: effects.js runList 'opp_piles')

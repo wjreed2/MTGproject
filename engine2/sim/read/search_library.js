@@ -395,6 +395,13 @@ function pickWords(s, rd) {
     rd.form = 'among'; rd.may = true; rd.upTo = true; rd.n = ts.length; rd.find = { any: true, each: ts.map(t => descOf(t).alts) };
     const z = zoneOf(m[1]); rd.to = z.to; rd.tapped = !!z.tapped; rd.rest = null; return rd;
   }
+  // c5c34c (Selective Adaptation): "Choose from among them a card with flying, a card with first strike, and so on for double
+  // strike, …, and vigilance. Put one of the chosen cards onto the battlefield," : up to one card for each keyword (find.each, a card
+  // fills one keyword only); rd.oneBf: one chosen card onto the battlefield, the other chosen cards into the hand (the next step, 'part')
+  { const km = /^choose from among (?:them|those cards|the revealed cards) a card with ([a-z ]+), a card with ([a-z ]+), and so on for ([a-z ,]+?),? and ([a-z ]+)\. put one of the chosen cards onto the battlefield,?$/.exec(s);
+    const ks = km && [km[1], km[2], ...km[3].split(/, /), km[4]].map(x => x.trim());
+    if (ks && ks.every(k => FIND_KW.has(k))) { rd.form = 'among'; rd.may = false; rd.upTo = true; rd.n = ks.length; rd.find = { any: true, each: ks.map(k => ({ kw: [k] })) }; rd.to = 'hand'; rd.oneBf = true; rd.tapped = false; rd.rest = null; return rd; } }
+  if (/^the other chosen cards into your hand,?$/.test(s)) { rd.form = 'part'; return rd; }
   // e2 (Green Sun's Twilight): "Choose a creature card and/or a land card from among them. Put those cards into your hand": the pick
   // of one of each (find.each), into the hand; "If X is 5 or more, instead put the chosen cards onto the battlefield or into your
   // hand and the rest …": this pick goes onto the battlefield then (rd.insteadXBf, read below), the branch only moves the rest; the AI never
@@ -491,6 +498,10 @@ function read(e, a, def, done) {
   const unbr = t => (t == null ? t : String(t).replace(/[[\]]/g, ''));
   let own = strip(clean(unbr(e.text), def));
   let at = clean(unbr(a && a.text), def);
+  // c5c34c (Parallel Thoughts): "search your library for seven cards, exile them in a face-down pile, and shuffle that pile. Then shuffle
+  // your library.": seven cards of the searcher's choice, exiled face down as this permanent's pile (src.pile, in a random order;
+  // effects.js search 'pile'), read by its draw replacement (Game#drawReplaced 'pile_top')
+  if (/^search your library for seven cards, exile them in a face-down pile, and shuffle that pile\. then shuffle your library\.?$/.test(String(own || at || '').trim())) return { key: 'pile7', form: 'pile', n: 7, may: false, to: 'exile' };
   // A keyword that is a search (702.29 typecycling, 702.53 transmute): its reminder text is the search.
   { const kc = /^(basic land|[a-z]+)cycling\b/.exec(at), tm = /^transmute\b/.test(at);
     if (kc && !/\bsearch\b/.test(at)) at = 'search your library for a' + (/^[aeiou]/.test(kc[1]) ? 'n ' : ' ') + kc[1] + ' card, reveal it, put it into your hand, then shuffle.';

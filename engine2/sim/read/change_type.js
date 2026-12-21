@@ -391,6 +391,7 @@ function lingerStatics(def) {
   if (!def || !(def.triggers || []).some(r => r && r.a && LINGER_RE.test(lc(r.a.text || '').trim()))) return [];
   return (def.statics || []).filter(r => r && r.a && (r.a.effects || []).some(x => x && x.op === 'change_type'));
 }
+const OPP_TAKE = /(?:^|\. )for as long as (?:this creature|~) remains on the battlefield, gain control of that permanent, it loses all abilities, and it can'?t attack or block\.?$/;
 function readAbility(a, def) {
   if (!a) return;
   // T326 (Kitesail Larcenist): "When this creature enters, for each player, choose up to one other target artifact or creature that player
@@ -421,6 +422,13 @@ function readAbility(a, def) {
   walk(a.effects, x => { if (OPS.has(x.op) && x.rdOwnSentence && x.text && x.text !== a.text && !inEmblem.has(x)) { inEmblem.add(x); readAbility({ kind: a.kind, text: x.text, effects: [x] }, def); } });
   const list = []; walk(a.effects, e => { if (OPS.has(e.op) && !inEmblem.has(e)) list.push(e); });
   if (!list.length) return;
+  // c5c34c (Opportunistic Dragon): "For as long as this creature remains on the battlefield, gain control of that permanent, it loses all
+  // abilities, and it can't attack or block.": the permanent taken (scope 'it') loses all abilities and can't attack or block (the
+  // v7 restriction keywords cant_attack / cant_block, same timestamp: layers.js keeps them) while this creature stays (while_src)
+  if (OPP_TAKE.test(String(a.text || '').toLowerCase().replace(/\s+/g, ' '))) {
+    for (const e of list) if (e.op === 'change_type' && !(e.rd && (e.rd.form || e.rd.unread))) put(e, { form: 'shape', scope: { k: 'it' }, dur: { k: 'while_src' }, sp: { loseAbilities: true, kws: ['cant_attack', 'cant_block'], harm: true, quoted: null }, _t: (a.text || '').length });
+    if (list.every(e => e.rd && (e.rd.form || e.rd.unread))) return;
+  }
   const { list: sents, quotes } = sentences(a.text || '');
   const used = new Map();
   for (const e of list) {
