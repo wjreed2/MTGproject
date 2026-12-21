@@ -4978,6 +4978,21 @@ const OPS = {
       for (const h of seats) for (const o of M.get(h)) { if (o.zone === 'battlefield' && h.takeControl(o, {})) did = true; }
       return did;
     }
+    // T326 (Perplexing Chimera, read/gain_control.js 'swap_spell'): this permanent and the spell that triggered it change hands
+    // (701.12b: both or neither: the spell still on the stack under its caster, this still on the battlefield under g); the spell
+    // becomes g's (stealSpell: new targets if the words allow, a permanent spell enters under g's control) and this, the caster's
+    if (rd.form === 'swap_spell') {
+      if (ctx.announcing) return false;
+      const sp = ctx.evt && ctx.evt.obj, me = ctx.src;
+      const item = T && sp && T.stack.find(x => x.obj === sp && x.kind === 'spell');
+      const from = item && item.g;
+      if (!item || !from || from === g || from.eliminated || !me || me.zone !== 'battlefield' || (me.home || g) !== g) { g.note('    the exchange can\'t happen: nothing changes hands'); return false; }
+      if (!stealSpell(g, item, rd.newTargets)) return false;
+      const n = from.takeControl(me, {});
+      g.note(`    ${from.name} gains control of ${me.def.name}`);
+      if (n) (ctx.last = ctx.last || []).push(n);
+      return true;
+    }
     if (rd.form === 'by') return false;                                           // T326: another part's code does it (the granted ability's own effect)
     if (rd.form === 'vote_boss') { if (ctx.announcing) return false; T.voteBoss = { g, turn: T.turnId() }; g.note(`    ${g.name} chooses how each player votes this turn`); return true; }   // T326 (Illusion of Choice)
     // T72: "Gain control of target [noncreature] spell" (Commandeer, Aethersnatch, Invert Polarity): the spell is chosen as
@@ -5025,15 +5040,24 @@ const OPS = {
     }
     if (rd.form === 'turn') {
       let h = null;
-      if (ctx.tpNow && !ctx.announcing) h = ctx.tpNow.self ? g : ctx.tpNow.opp && !ctx.tpNow.opp.dead ? ctx.tpNow.opp.game : null;
+      if (rd.who === 'that') {   // T326 (Secret of Bloodbending): the player the control effect before it targets (its pick)
+        if (ctx.announcing) return false;
+        const p = ctx.ctlThatE && ctx.tpPick ? ctx.tpPick.get(ctx.ctlThatE) : null;
+        h = p && playerLegal(g, p, ctx.src) ? (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null) : null;
+      } else if (ctx.tpNow && !ctx.announcing) h = ctx.tpNow.self ? g : ctx.tpNow.opp && !ctx.tpNow.opp.dead ? ctx.tpNow.opp.game : null;
       else {
         // the words say which player may be targeted (the data may file it as who 'any': Sorin Markov): one stand-in per effect
         let ew = e;
         if (playerWho(e) !== rd.who) { ew = TC_STAND.get(e); if (!ew) { ew = Object.assign({}, e, { target: Object.assign({}, e.target, { who: rd.who, object: null }) }); TC_STAND.set(e, ew); } }
-        const p = chosenPlayer(g, ew, ctx); if (ctx.announcing) return false;
+        const p = chosenPlayer(g, ew, ctx); if (ctx.announcing) { ctx.ctlThatE = ew; return false; }
         h = p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null);
       }
       if (!h || h.eliminated) return false;
+      if (rd.combat) {   // T326 (Secret of Bloodbending): only that player's next combat phase (Game#combatPhase)
+        if (h !== g) h.combatCtl = { target: h, by: g, afterExtra: 0 };
+        g.note(`    ${h === g ? 'you control your own next combat phase (nothing changes)' : 'you will control ' + h.name + ' during their next combat phase'}`);
+        return true;
+      }
       ctx.turnCtl = T.controlNextTurn(h, g);
       g.note(`    ${h === g ? 'you control your own next turn (nothing changes)' : 'you will control ' + h.name + ' during their next turn'}`);
       return true;

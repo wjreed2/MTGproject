@@ -11895,7 +11895,7 @@ class Game {
     let ci = 0, n = 0;
     while (this.phaseQ.length && !this.over && n++ < 30) {
       const ph = this.phaseQ.shift();
-      if (ph === 'combat') { if (ci >= 8) continue; if (this.skipsCombat()) { this.note('combat phase skipped'); continue; } try { this.combatPhase(ci++); } catch (err) { if (!err || !err.endCombat) throw err; this._endTheCombat(err); } }
+      if (ph === 'combat') { if (ci >= 8) continue; if (this.skipsCombat()) { this.note('combat phase skipped'); continue; } const cc = this._combatCtlOn(); try { this.combatPhase(ci++); } catch (err) { if (!err || !err.endCombat) throw err; this._endTheCombat(err); } finally { if (cc) this._combatCtlOff(); } }
       else if (ph === 'beginning') this.beginningPhase();                         // T15: Sphinx of the Second Sun (500.8)
       else if (ph === 'upkeep') { this._phase('upkeep'); this.note('additional upkeep step'); this.emit('upkeep'); this._upkeepTriggers(); this.flush(); }   // Obeka (500.8)
       else { this._phase('main2'); if (this.skipsStep('main')) { this.note('main phase skipped'); continue; } if (ph === 'main2') this.runAtMain(true); this.emit('postcombat_main', { mainNth: (this._mainNth = (this._mainNth || 1) + 1) }); this.flush(); this.pilot.mainPhase(this); this.flush(); }
@@ -12023,6 +12023,19 @@ class Game {
     else { this.emit('draw_step'); this.draw(1, { drawStep: true }); this._othersDraw(); }
     this.flush();
   }
+  /**
+   * T326 (Secret of Bloodbending, effects.js gain_control 'turn' combat): "You control target opponent during their next combat phase":
+   * this player's next combat phase (one that is skipped is not taken) is made by the controller's decisions (turnCtl, as for a
+   * controlled turn, CR 722), from its beginning to its end. A controlled turn already in hand is left as it is.
+   */
+  _combatCtlOn() {
+    const c = this.combatCtl; if (!c || this.turnCtl) return false;
+    this.combatCtl = null;
+    if (c.by.eliminated || c.by === this) return false;
+    this.turnCtl = c; this.note(`${c.by.name} controls ${this.name} during this combat phase`);
+    return true;
+  }
+  _combatCtlOff() { if (this.turnCtl) { this.note(`${this.name}'s combat phase is no longer controlled by ${this.turnCtl.by.name}`); this.turnCtl = null; } }
   combatPhase(index) {
     this._phase('combat');
     this.combatsBegun = (this.combatsBegun || 0) + 1;                        // "attacks during its controller's next combat phase if able" counts these

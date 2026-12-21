@@ -162,6 +162,11 @@ function readWords0(s0, at, def) {
   // target opponent during that player's next turn" (Emrakul, the Promised End), "you control target opponent during their
   // next turn" (The Dominion Bracelet's granted ability): that player's next turn is made by your decisions (Table#controlNextTurn)
   if ((m = /^(?:you )?(?:gain )?control (?:of )?(target player|target opponent) during (?:that player's|their) next turn$/.exec(s))) return { form: 'turn', who: m[1] === 'target player' ? 'target_player' : 'target_opponent', dur: 'turn' };
+  // T326 (Secret of Bloodbending): "You control target opponent during their next combat phase": that player's next combat phase
+  // only (Game#combatPhase: combatCtl); "If this spell's additional cost was paid, you control that player during their next turn
+  // instead.": the paid branch's own effect (filed with no words of its own) is the same player's next turn (effects.js 'that')
+  if ((m = /^you control (target player|target opponent) during their next combat phase$/.exec(s))) return { form: 'turn', who: m[1] === 'target player' ? 'target_player' : 'target_opponent', dur: 'turn', combat: true };
+  if (/\byou control target (?:player|opponent) during their next combat phase\. if this spell's additional cost was paid, you control that player during their next turn instead\b/.test(s)) return { form: 'turn', who: 'that', dur: 'turn' };
   // T344: the one creature of that player's the controller chooses as it resolves (no target)
   // T326 (Midnight Crusader Shuttle): "you gain control of a creature of your choice that player controls until end of turn" in a
   // villainous choice: the creature of that player's (g.thatOpp, the one facing it) you choose as it resolves
@@ -298,6 +303,9 @@ function readWords0(s0, at, def) {
   }
   // P25b: "exchange control of this creature and up to one target creature an opponent controls" (Gilded Drake)
   if ((m = new RegExp('^exchange control of (this ' + PERM + '|~) and up to one (target ' + PERM + '(?: an opponent controls| you don\'t control)?)$').exec(s))) return { form: 'exchange', self: true, a: m[1], b: m[2], upTo: true, dur: 'perm' };
+  // T326 (Perplexing Chimera): "Whenever an opponent casts a spell, you may exchange control of this creature and that spell. If you
+  // do, you may choose new targets for the spell.": the cast spell (the event's) for this permanent (effects.js 'swap_spell')
+  if (new RegExp('^exchange control of (?:this ' + PERM + '|~) and that spell$').test(s) && /^whenever an opponent casts a spell, /.test(lc(String(at || '')).trim())) return { form: 'swap_spell', newTargets: /\bif you do, you may choose new targets for (?:the|that) spell\b/.test(lc(String(at || ''))) ? 'may' : 'keep', dur: 'perm' };
   // "exchange control of two target permanents that share a card type" (Shifting Loyalties, Role Reversal), "… two target
   // creatures you don't control" (Visions of Duplicity), "… two target nonlegendary creatures" (Djinn of Infinite Deceits)
   // (T326: "two target nonbasic, noncreature permanents that share a card type" (The Trickster-God's Heist): rd.nonbasic, rd.noncreature)
@@ -480,7 +488,8 @@ function of(e, ctx) {
   // the effect's place in it (the object's def is a copy of the card's: the reading made as it loaded is not on this effect)
   let a = ctx && ctx.rec && ctx.rec.a ? ctx.rec.a : ctx && ctx.abilityText ? { text: ctx.abilityText } : null;
   let orig = null;
-  if (!a && !e.text && ctx && ctx.spell && ctx.src && ctx.src.def) for (const rec of ctx.src.def.statics || []) { const effs = (rec.a && rec.a.effects) || []; orig = effs.includes(e) ? e : effs.find(x => x && x.op === 'gain_control' && !x.text && JSON.stringify(x) === JSON.stringify(e)) || null; if (orig) { a = rec.a; break; } }
+  if (!a && !e.text && ctx && ctx.spell && ctx.src && ctx.src.def) for (const rec of ctx.src.def.statics || []) { const effs = require('./clauses').listOf((rec.a && rec.a.effects) || [], []);   // (a branch's own effect too: Secret of Bloodbending)
+    orig = effs.includes(e) ? e : effs.find(x => x && x.op === 'gain_control' && !x.text && JSON.stringify(x) === JSON.stringify(e)) || null; if (orig) { a = rec.a; break; } }
   if (a && orig) { const c = assign(a, 'gain_control', VERB).get(orig); if (c) return read(e, a, ctx.src.def, c.clause || c.own) || { unread: '(no reading)' }; }
   return read(e, a, ctx && ctx.src && ctx.src.def, null) || { unread: '(no reading)' };
 }

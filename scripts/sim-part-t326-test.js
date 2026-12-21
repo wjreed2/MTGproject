@@ -25536,5 +25536,54 @@ row("no Lessons in my graveyard: Bumi enters and no mode runs", () => {
   check('no counters anywhere, no scry', !((bumi.counters || {})['+1/+1']) && !((fo.counters || {})['+1/+1']) && H.log(/scr(y|ies)/i, 4).length === 0, [bumi.counters, fo.counters, H.log(/Bumi/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Secret of Bloodbending: "As an additional cost to cast this spell, you may waterbend {10}. You control target opponent during their
+// next combat phase. If this spell's additional cost was paid, you control that player during their next turn instead. Exile ~."
+// (read/gain_control.js turn combat / that; Game#_combatCtlOn))
+console.log("Secret of Bloodbending: I control an opponent's next combat phase (their whole next turn if I waterbended)");
+row("not paid: I control op's next combat phase only: op's Hill Giant doesn't attack me; the spell is exiled", () => {
+  const H = mk({ me: ['Secret of Bloodbending'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  H.put('op:Hill Giant'); H.settle();
+  g.targetOpp = () => g.opps.find(p => p.game === og);
+  H.cast('me:Secret of Bloodbending', { pool: 'UUUU' }); H.settle();
+  check('the spell is exiled; op\'s next combat phase will be mine', g.you.exile.some(o => o.def.name === 'Secret of Bloodbending') && og.combatCtl && og.combatCtl.by === g && !(g.table.turnCtlPending || []).length, [g.you.exile.map(o => o.def.name), H.log(/Secret|control/i, 6)]);
+  const l1 = g.you.life;
+  H.turn('op', {});
+  check('op\'s combat phase was mine (only that phase): I took no damage from Hill Giant', g.you.life === l1 && H.log(/controls op during this combat phase/i, 40).length > 0 && H.log(/combat phase is no longer controlled/i, 40).length > 0 && !og.turnCtl, [l1 - g.you.life, H.log(/control|Hill Giant|attack/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("paid (waterbend {10}): I control op's whole next turn instead, not just its combat phase", () => {
+  const H = mk({ me: ['Secret of Bloodbending'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('op:Hill Giant'); H.settle();
+  g.targetOpp = () => g.opps.find(p => p.game === og);
+  H.cast('me:Secret of Bloodbending', { pool: 'UUUUCCCCCCCCCC' }); H.settle();
+  check('additional cost paid: op\'s next turn is mine, no combat-only control', !og.combatCtl && (g.table.turnCtlPending || []).some(c => c.target === og && c.by === g), [og.combatCtl, H.log(/Secret|control|waterbend/i, 8)]);
+  H.turn('op', {});
+  check('op\'s turn was controlled by me', H.log(/controls op during this turn/i, 60).length > 0, H.log(/control/i, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Perplexing Chimera: "Whenever an opponent casts a spell, you may exchange control of this creature and that spell. If you do, you may
+// choose new targets for the spell." (read/gain_control.js swap_spell; effects.js stealSpell + takeControl))
+console.log("Perplexing Chimera: an opponent's spell for my Chimera");
+row("op casts Hill Giant: I exchange: Hill Giant enters under my control, op gets the Chimera", () => {
+  const H = mk({ me: ['Perplexing Chimera'], op: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Perplexing Chimera'); H.settle();
+  H.cast('op:Hill Giant', { pool: 'RRRR' }); H.settle();
+  const hg = g.bf.find(o => o.def.name === 'Hill Giant'), ch = og.bf.find(o => o.def.name === 'Perplexing Chimera');
+  check('Hill Giant is mine (op owns it); Chimera is op\'s (I own it)', !!hg && !!ch && g.ownerSeat(hg) === og && og.ownerSeat(ch) === g && !og.bf.some(o => o.def.name === 'Hill Giant'), [g.bf.map(o => o.def.name), og.bf.map(o => o.def.name), H.log(/Chimera|Hill Giant|control/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op casts Lightning Bolt at my Grizzly Bears: I exchange, choose a new target, and my Bears live", () => {
+  const H = mk({ me: ['Perplexing Chimera', 'Grizzly Bears'], op: ['Lightning Bolt', 'Grizzly Bears'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Perplexing Chimera'); H.put('me:Grizzly Bears'); H.put('op:Grizzly Bears'); H.settle();
+  const mine = g.bf.find(o => o.def.name === 'Grizzly Bears');
+  H.cast('op:Lightning Bolt', { pool: 'R', aim: mine }); H.settle();
+  check('op controls the Chimera now; Lightning Bolt was mine and didn\'t kill my Bears', og.bf.some(o => o.def.name === 'Perplexing Chimera') && g.bf.some(o => o.def.name === 'Grizzly Bears'), [g.bf.map(o => o.def.name), og.bf.map(o => o.def.name), H.log(/Chimera|Bolt|target|control/i, 10)]);
+  check('the Bolt is back in its owner\'s graveyard', og.you.graveyard.some(o => o.def.name === 'Lightning Bolt'), og.you.graveyard.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
