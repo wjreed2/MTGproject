@@ -163,6 +163,9 @@ const VERIFIED = new Set([
   // c5c34c: scripts/sim-part-c5-test.js (crafted with two creature cards from the graveyard; Bonemass's size and the keywords of the
   // exiled materials, lost when one leaves exile)
   'Altar of the Wretched', 'Altar of the Wretched // Wretched Bonemass',
+  // c5c34c: scripts/sim-part-c5-test.js (crafted with three cards of three colours from the graveyard; Effigy's size and its mana of
+  // each colour among the materials)
+  'Sunbird Standard', 'Sunbird Standard // Sunbird Effigy',
 ]);
 function audit(def) {
   const out = (def.k7dUnread || []).slice();

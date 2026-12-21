@@ -6232,7 +6232,7 @@ class Game {
     } else if (rd.colours === 'own_colours') env.own = obj ? (this.chars(obj).colors || obj.def.colors || []).join('') : '';
     else if (rd.colours === 'among' || rd.colours === 'each_among') {
       const am = rd.among || {};
-      const pool = am.zone === 'graveyard' ? this.you.graveyard : this.bf;
+      const pool = am.zone === 'crafted' ? ((obj && obj.craftedWith) || []).filter(c => c && c.zone === 'exile') : am.zone === 'graveyard' ? this.you.graveyard : this.bf;   // (c5c34c 'crafted': Sunbird Effigy)
       env.among = pool.filter(o => (!am.legendary || o.def.isLegendary) && (!am.types || am.types.some(t => (t === 'creature' && am.zone !== 'graveyard') ? this.isCreature(o) : o.def.types.has(t)))
         && (!am.mono || (o.def.colors || []).filter(c => /[WUBRG]/.test(c)).length === 1)).map(cols).join('');
     } else if (rd.colours === 'could_produce') {

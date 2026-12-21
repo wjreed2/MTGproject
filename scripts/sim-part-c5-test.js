@@ -2386,5 +2386,22 @@ row('Urgent Necropsy with one Hill Giant (4) in my graveyard: Serra Angel (5) is
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Sunbird Standard // Sunbird Effigy: crafted; Effigy's P/T = colours among the materials; it taps for one mana of each of those colours");
+row('craft Sunbird Standard with Serra Angel, Typhoid Rats and Lightning Bolt from my graveyard: Sunbird Effigy 3/3; it pays {W}{B}{R} alone', () => {
+  const N = 'Sunbird Standard // Sunbird Effigy';
+  const H = mk({ me: [N, 'Serra Angel', 'Typhoid Rats', 'Lightning Bolt', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sb = H.put('me:' + N); H.settle(); sb.sick = false;
+  const ms = ['Serra Angel', 'Typhoid Rats', 'Lightning Bolt'].map(n => H.find('me:' + n, ['library', 'hand'])); for (const c of ms) g.move(c, 'graveyard');
+  const r = H.activate('me:' + N, 0, { pool: ['C', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  const ef = g.bf.find(x => x.def.name === 'Sunbird Effigy');
+  check('crafted: Sunbird Effigy, the three materials exiled', !!r && !!ef && ms.every(c => c.zone === 'exile'), [!!r, !!ef, ms.map(c => c.zone), H.log().slice(-4)]);
+  if (!ef) return;
+  check('3/3', H.pt('me:Sunbird Effigy') === '3/3', [H.pt('me:Sunbird Effigy')]);
+  ef.sick = false; for (const o of g.bf) if (o !== ef && o.def.isLand) g.move(o, 'graveyard');
+  const plan = g.planPay({ generic: 0, pips: ['W', 'B', 'R'] }), plan2 = g.planPay({ generic: 0, pips: ['G'] });
+  check('{W}{B}{R} payable from the Effigy alone; {G} not', !!plan && !plan2, [!!plan, !!plan2]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
