@@ -15074,21 +15074,23 @@ function copyPermanent(g, e, ctx) {
   if (rd.form === 'become_target') {
     // T178 (Saheeli, Sublime Artificer): both targets chosen on the stack; the first becomes a copy of the second (707.2, its
     // exception 707.9b) until end of turn. Either target illegal as it resolves: no copy (608.2b).
-    const fits = (o, w) => !o.phasedOut && (!w.you || !g.isForeign(o)) && (!w.sub || F.hasSub(o.home || g, o, w.sub)) && w.types.some(t => t === 'permanent' || (t === 'creature' ? (o.home || g).isCreature(o) : o.def.types.has(t))) && legalTarget(g, o, ctx);
-    const pool = () => g.bf.concat(g.foreignBf());
+    // (c5c34c, The Animus: w.legendary; w.exCtr: a creature CARD in any exile with that counter, the second target)
+    const fits = (o, w) => w.exCtr ? (o.zone === 'exile' && ((o.counters || {})[w.exCtr] || 0) > 0 && w.types.every(t => o.def.types.has(t)) && !(ctx.pickMoves && ctx.pickMoves.has(o) && (o.moves || 0) !== ctx.pickMoves.get(o))) : (o.zone === 'battlefield' && !o.phasedOut && (!w.you || !g.isForeign(o)) && (!w.legendary || !!o.def.isLegendary) && (!w.sub || F.hasSub(o.home || g, o, w.sub)) && w.types.some(t => t === 'permanent' || (t === 'creature' ? (o.home || g).isCreature(o) : o.def.types.has(t))) && legalTarget(g, o, ctx));
+    const exPool = () => (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.you.exile);
+    const pool = w => (w && w.exCtr ? exPool() : g.bf.concat(g.foreignBf()));
     const picks = chosen(g, e, ctx, () => {
-      const ca = pool().filter(o => fits(o, rd.first)); if (!ca.length) return [];
+      const ca = pool(rd.first).filter(o => fits(o, rd.first)); if (!ca.length) return [];
       let a;
       if (g.isHuman) a = (g.pilot.chooseCreatures(g, ca, 1, 'copy_into', ctx) || []).find(o => ca.includes(o));
-      else { const cb0 = pool().filter(o => fits(o, rd.second)); const best = (g.pilot.chooseCreatures(g, cb0, 1, 'copy', Object.assign({}, ctx, { copyTarget: true })) || [])[0]; a = ca.filter(o => o !== best).sort((x, y) => (x.isToken ? 0 : 1) - (y.isToken ? 0 : 1) || (x.def.mv || 0) - (y.def.mv || 0))[0]; }
+      else { const cb0 = pool(rd.second).filter(o => fits(o, rd.second)); const best = rd.second.exCtr ? null : (g.pilot.chooseCreatures(g, cb0, 1, 'copy', Object.assign({}, ctx, { copyTarget: true })) || [])[0]; a = ca.filter(o => o !== best).sort((x, y) => (x.isToken ? 0 : 1) - (y.isToken ? 0 : 1) || (x.def.mv || 0) - (y.def.mv || 0))[0]; }
       if (!a) return [];
-      const cb = pool().filter(o => o !== a && fits(o, rd.second)); if (!cb.length) return [];
-      ctx.copyTarget = true; let b; try { b = (g.pilot.chooseCreatures(g, cb, 1, 'copy', ctx) || []).find(o => cb.includes(o)); } finally { ctx.copyTarget = false; }
+      const cb = pool(rd.second).filter(o => o !== a && fits(o, rd.second)); if (!cb.length) return [];
+      ctx.copyTarget = true; let b; try { b = rd.second.exCtr && !g.isHuman ? cb.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0] : (g.pilot.chooseCreatures(g, cb, 1, 'copy', ctx) || []).find(o => cb.includes(o)); } finally { ctx.copyTarget = false; }
       return b ? [a, b] : [];
     });
     if (ctx.announcing) return false;
     const all = (ctx.picked && ctx.picked.get(e)) || picks;
-    if (all.length !== 2 || !picks.includes(all[0]) || !picks.includes(all[1]) || all[0].zone !== 'battlefield' || all[1].zone !== 'battlefield') return false;
+    if (all.length !== 2 || !picks.includes(all[0]) || !picks.includes(all[1]) || !fits(all[0], rd.first) || !fits(all[1], rd.second)) return false;   // (either no longer legal: no copy, 608.2b)
     const [self, orig] = all;
     becomeCopy(g, self, orig, rd, ctx);
     g.note(`    ${(self.frontDef || self.def).name} becomes a copy of ${orig.def.name}${untilWords(rd.until)}`);

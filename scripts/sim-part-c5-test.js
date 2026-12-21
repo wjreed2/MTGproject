@@ -1825,5 +1825,32 @@ row("only creature and land cards exiled: nothing chosen, nothing cast", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+const RAGA = 'Ragavan, Nimble Pilferer';
+console.log("The Animus: my end step: exile up to one legendary creature card from a graveyard with a memory counter; {T}, sorcery: until my next turn a legendary creature of mine becomes a copy of a creature card in exile with a memory counter");
+row("end step: op's Ragavan exiled with a memory counter; {T}: Isamaru becomes a copy of Ragavan until my next turn", () => {
+  const H = mk({ me: ['The Animus', 'Isamaru, Hound of Konda', 'Hill Giant x20'], op: [RAGA, 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:The Animus'); const isa = H.put('me:Isamaru, Hound of Konda'); const rg = H.put('op:' + RAGA, 'graveyard');
+  H.turn('me', {});
+  check('Ragavan exiled with a memory counter', rg.zone === 'exile' && ((rg.counters || {}).memory || 0) === 1, [rg.zone, rg.counters, H.log(/Animus|Ragavan|memory/, 8)]);
+  myTurn(H);
+  const r = H.activate('me:The Animus', 0, { keepTurn: true });
+  check('Isamaru is now a copy of Ragavan', !!r && isa.def.name === RAGA, [r, isa.def.name, H.log(/Animus|copy/, 6)]);
+  H.turn('op', {});
+  check("still Ragavan through op's turn", isa.def.name === RAGA, isa.def.name);
+  H.turn('me', {});
+  check('my next turn: Isamaru again', isa.def.name === 'Isamaru, Hound of Konda', isa.def.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("no creature card in exile with a memory counter: {T} can't be activated (no second target)", () => {
+  const H = mk({ me: ['The Animus', 'Isamaru, Hound of Konda', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  H.put('me:The Animus'); const isa = H.put('me:Isamaru, Hound of Konda'); const hg = H.put('op:Hill Giant', 'exile');
+  myTurn(H);
+  const r = H.activate('me:The Animus', 0, { keepTurn: true });
+  check("Isamaru unchanged; not activated (no second target, 602.2b)", r === null && isa.def.name === "Isamaru, Hound of Konda", [r, isa.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

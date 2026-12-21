@@ -7878,6 +7878,13 @@ class Game {
         if (!this.foreignBf().some(x => x.zone === 'battlefield' && !x.phasedOut && ts.some(t => (t === 'creature' ? (x.home || this).isCreature(x) : x.def.types.has(t))) && effects.legalTarget(this, x, { src: obj }))) return false;
         continue;
       }
+      // c5c34c (The Animus, read/copy_permanent.js become_target rd.second.exCtr): its second target a creature card in any exile with that counter
+      if (e.op === 'copy_permanent' && e.rd && e.rd.form === 'become_target' && e.rd.second && e.rd.second.exCtr) {
+        const ex = e.rd.second.exCtr, gs = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
+        if (!gs.some(h => h.you.exile.some(x => ((x.counters || {})[ex] || 0) > 0 && e.rd.second.types.every(t => x.def.types.has(t))))) return false;
+        if (!this.bf.some(x => x.zone === 'battlefield' && !x.phasedOut && x.def.isLegendary && this.isCreature(x) && effects.legalTarget(this, x, { src: obj }))) return false;
+        continue;
+      }
       if (e.op === 'return_from_gy' && e.rd && e.rd.form === 'self' && e.rd.attachedTo === 'target creature') {
         if (!(this.table ? this.table.games.filter(h => !h.eliminated) : [this]).some(h => h.bf.some(x => x !== obj && x.zone === 'battlefield' && h.isCreature(x) && effects.legalTarget(this, x, { src: obj })))) return false;
         continue;
@@ -9246,6 +9253,8 @@ class Game {
       try {
       if (te && this.table && !this.bf.concat(this.foreignBf()).some(o => (o.home || this).isCreature(o) && (!te.target.object.other || o !== obj) && F.matches(this, Object.assign({}, te.target.object, { controller: null, other: false }, te.rd && te.rd.blockReq === 'tgt2' ? { text: null } : typeof te.target.object.text === 'string' && /\s*\([^)]*\)$/.test(te.target.object.text) ? { text: te.target.object.text.replace(/\s*\([^)]*\)$/, '') } : {}), o, obj) && effects.legalTarget(this, o, { src: obj }))) return null;   // P54i: the data's 'blocks a second target creature' is the requirement, not a filter
       } finally { this._xOpen = xo0; } }
+    // c5c34c (The Animus): a become_target copy whose second target is a card in exile with a counter (Game#targetsAvailable)
+    if ((a.effects || []).some(e => e && e.op === 'copy_permanent' && e.rd && e.rd.form === 'become_target' && e.rd.second && e.rd.second.exCtr) && !this.targetsAvailable(a.effects, obj)) return null;
     if (this.actTimingWhy(obj, rec, rd)) return null;
     let tapOther = null, extra = null, tapCands = null;
     const X = o => { extra = Object.assign(extra || {}, o); };

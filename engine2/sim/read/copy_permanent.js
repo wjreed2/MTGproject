@@ -211,6 +211,11 @@ function read(e, a, def, where, ptext, prev, effs) {
           return unread((bw && bw.unread) || 'becomes a copy, except: ' + x); } } }
       return rd;
     } }
+  // ── c5c34c (The Animus): "{T}: Until your next turn, target legendary creature you control becomes a copy of target creature card in
+  //    exile with a memory counter on it. Activate only as a sorcery.": the second target a card in any exile with that counter (effects.js
+  //    become_target rd.second.exCtr; 707.2, 611.2b) ──
+  if (/^target legendary creature you control becomes a copy of target creature card in exile with a memory counter on it$/.test(t) && /^\{t\}: until your next turn, target legendary creature you control becomes a copy of target creature card in exile with a memory counter on it\. activate only as a sorcery\.?$/.test(aw)) {
+    rd.form = 'become_target'; rd.first = { types: ['creature'], you: true, legendary: true }; rd.second = { types: ['creature'], exCtr: 'memory' }; rd.until = 'next_turn'; return rd; }
   // ── T178: "Target artifact you control becomes a copy of another target artifact or creature you control until end of turn,
   //    except it's an artifact in addition to its other types" (Saheeli, Sublime Artificer; 707.2, 707.9b): two targets, the
   //    first becomes a copy of the second: form 'become_target' (first { types, you }, second { types, you }, until, except) ──
