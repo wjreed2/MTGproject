@@ -47,6 +47,7 @@ function phrase(p) {
   if (/^left or right$/.test(p)) return { kind: 'direction' };   // e2 (Pramikon, Sky Rampart): obj.chosenDir (Game#attackBansOf)
   if ((m = /^a colou?r other than (white|blue|black|red|green)$/.exec(p))) return { kind: 'color', not: COLOUR[m[1]] };
   if (/^a creature type$/.test(p)) return { kind: 'creature_type' };
+  if (/^a planeswalker type$/.test(p)) return { kind: 'pw_type' };   // c5c34c (Deification: obj.chosenType, a planeswalker subtype; Game#_entered)
   if ((m = /^a creature type other than ([a-z-]+)$/.exec(p))) return { kind: 'creature_type', not: m[1] };
   if (/^(?:a|any) card name$/.test(p)) return { kind: 'card_name' };
   if (/^a nonland card name$/.test(p)) return { kind: 'card_name', nonland: true };
@@ -138,6 +139,7 @@ function enterChoices(def) {
     // T326 (Anointed Peacekeeper): "As this creature enters, look at an opponent's hand, then choose any card name": the name is chosen
     // having seen that hand (Game#_entered lookOpp; pilot.chooseCardName ctx.seenHand)
     if (r && r.kind === 'card_name' && /, look at an opponent'?s hand, then choose\b/.test(l)) r.lookOpp = true;
+    if (r && r.kind === 'card_type' && /, look at an opponent'?s hand, then choose\b/.test(l)) r.lookOpp = true;   // c5c34c (Arachne, Psionic Weaver: Game#_entered; pilot.chooseCardType seenHand)
     out.push(r || { unread: l });
   }
   def.rdChoose = out.length ? out : null;
@@ -213,6 +215,11 @@ function readWords(w, e, a, def) {
     const i = a.effects.indexOf(e), nx = i >= 0 ? a.effects[i + 1] : null; let pr = null;
     try { pr = nx && nx.op === 'put_counter' ? require('./put_counter').read(nx, a, def) : null; } catch (_) { pr = null; }
     if (pr && !pr.unread && pr.form === 'another_kind' && pr.scope === 'one') return { form: 'by', by: 'put_counter' };
+  }
+  // c5 (Blitzwing): "choose flying or indestructible at random. ~ gains that ability …": the grant after it chooses (read/grant_keyword.js rd.random)
+  if (/^choose [a-z ]+ or [a-z ]+ at random$/.test(t) && a && Array.isArray(a.effects)) {
+    const nx = a.effects[a.effects.indexOf(e) + 1];
+    if (nx && nx.op === 'grant_keyword') { let r = null; try { r = require('./grant_keyword').read(nx, a, def); } catch (_) { r = null; } if (r && r.form === 'choice' && r.random) return { form: 'by', by: 'grant_keyword' }; }
   }
   // T138: "At the beginning of combat on your turn, choose an opponent at random. <This creature> attacks that player this
   // combat if able" (Raving Dead, Ruhan of the Fomori, Knight Rampager): the random pick is the next effect's, the must_attack
@@ -378,6 +385,7 @@ function read(e, a, def) {
   if (e.rdBy === 'search_library') { if (!(e.rd && e.rd.key === key && e.rd.form === 'by')) e.rd = { key, form: 'by', by: 'search_library' }; return e.rd; }   // T172: the search's oppSplit makes this choice (read after an earlier unread pass)
   if (e.rd && e.rd.key === key) return e.rd;
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }
+  if (e.rdBy === 'change_type') { e.rd = { key, form: 'by', by: 'change_type' }; return e.rd; }   // trip3 (Artificial Evolution): the text change's own two types (read/change_type.js text_swap)
   // e2 (Storage Matrix): "each player chooses artifact, creature, or land during their untap step": the untap step's own choice
   // (read/restriction.js untapCaps choose, Game#_untapCapHeld)
   if (/^each player chooses [a-z, ]+ during their untap step$/.test(w) && def && (require('./restriction').rdr(def).untapCaps || []).some(c => c.choose)) { e.rd = { key, form: 'by', by: 'untapCaps' }; return e.rd; }   // P45b: read/reveal.js read these words (a clash)

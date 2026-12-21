@@ -369,6 +369,8 @@ function readWords(s, e, a, kind, def) {
   // "For each card exiled this way, copy it, and you may cast the copy …" (Mizzix's Mastery): the sub once per card the
   // exile before it exiled, with that card as "it" (ctx.last / ctx.exiled of one card)
   if (/^for each card exiled this way, copy it\b/.test(s) && sub.length) return { form: 'each_exiled' };
+  // trip3 (Foggy Swamp Visions): "For each creature card exiled this way, create a token that's a copy of it.": the same, the copy step once per card
+  if (/^for each (?:creature |artifact |permanent )?card exiled this way, create a token that'?s a copy of it$/.test(s) && sub.length === 1 && sub[0].op === 'copy_permanent') return { form: 'each_exiled' };
   // T326 (Attempted Murder): "Roll X six-sided dice. For each even result, <A>. For each odd result, <B>.": the dice, then each
   // branch's steps once per result of its parity (read/branch.js 'die_parity' only names them)
   if (/^roll (?:x|a|one|two|three|four|five|\d+) six-sided dice?$/.test(s) && sub.length && sub.every(x => x.op === 'branch' && /^for each (?:even|odd) result$/i.test(String((x.condition && x.condition.text) || '').trim()))) return { form: 'dice_parity' };
@@ -438,6 +440,15 @@ function readWords(s, e, a, kind, def) {
   // T278: "Destroy up to X target artifacts. If X is 5 or more, for each artifact destroyed this way, create a token that's a copy
   // of it." (Red Sun's Twilight): the artifacts the destroy before it destroyed (ctx.died; 608.2h: as they last existed on the
   // battlefield, 707.2), one copy of each; "those tokens" the copies made; rd.pool 'died'
+  // c5c34c (Chaotic Transformation): "For each permanent exiled this way, its controller reveals cards from the top of their library
+  // until they reveal a card that shares a card type with it, puts that card onto the battlefield, then shuffles." (effects.js
+  // repeat_for_each 'polymorph_each': the whole of it; the sub's reveal and put are this form's, read/reveal.js 'by')
+  if (s === 'for each permanent exiled this way, its controller reveals cards from the top of their library until they reveal a card that shares a card type with it, puts that card onto the battlefield, then shuffles') return { form: 'polymorph_each' };
+  // c5c34c (Foggy Swamp Visions): "Exile X target creature cards from graveyards. For each creature card exiled this way, create a
+  // token that's a copy of it.": the cards the exile before it took (ctx.exiled), still in exile; rd.pool 'exiled_way'
+  if (/^for each creature card exiled this way, create a token that'?s a copy of it$/.test(s) && sub.length === 1 && ['create_token', 'clone', 'copy_permanent'].includes(sub0.op)
+    && a && listOf(a.effects || [], []).some(x => x && x.op === 'exile' && x.target && x.target.object && String(x.target.object.types) === 'creature'))
+    return { form: 'copy_counted', pool: 'exiled_way', tapAtk: false, notLeg: false, words: [], type: 'creature' };
   if (/^for each artifact destroyed this way, create a token that'?s a copy of it$/.test(s) && sub.length === 1 && ['create_token', 'clone', 'copy_permanent'].includes(sub0.op)
     && a && listOf(a.effects || [], []).some(x => x && x.op === 'destroy' && x.target && x.target.object && String(x.target.object.types) === 'artifact' && !x.target.object.all))
     return { form: 'copy_counted', pool: 'died', tapAtk: false, notLeg: false, words: [], type: 'artifact' };
@@ -604,6 +615,9 @@ function readWords(s, e, a, kind, def) {
       && /^those players put the exiled cards onto the battlefield, then shuffle\.?$/.test(lc(sub[2].text || '').trim())) {
       for (const x of sub) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, configurable: true, writable: true }); } catch (_) {} }
       return { form: 'removed_ctl_reveal', rest: 'shuffle', kinds: ['artifact', 'creature'], exileFirst: true, destroyed: true }; } }
+  // c5c34c (Tombstone Stairwell): "each player creates a 2/2 black Zombie creature token with haste named Tombspawn for each creature
+  // card in their graveyard": each player, as many as the creature cards in their own graveyard (effects.js removed_ctl_token gyEach)
+  if (/^each player creates an? [^,]+? token(?: with [a-z ]+?)?(?: named [a-z]+)? for each creature card in their graveyard$/.test(s) && sub.length === 1 && sub0 && sub0.op === 'create_token') return { form: 'removed_ctl_token', gyEach: 'creature' };
   // T326 (Kamahl's Summons): "Then each player creates a 2/2 … token for each card they revealed this way": one token per card, by the
   // player who revealed it (the reveal before it read whose 'each': effects.js ctx.revealedEach)
   { const L = (a && a.effects) || [], i = L.indexOf(e);
@@ -709,6 +723,20 @@ function read(e, a, def) {
   const s = wordsOf(e, a);
   const key = s + '|' + ((def && def.name) || '') + '|' + (e.sub || []).map(x => x && x.op).join(',');
   if (e.rd && e.rd.key === key) return e.rd;
+  // trip3 (Valgavoth's Onslaught): "Manifest dread X times" filed as a repeat of a reveal named "Manifest dread": the manifests themselves
+  // (effects.js 'dread_times': manifestOf dread each time; ctx.blinked: "… on each of those creatures", read/put_counter.js)
+  if (/^manifest dread (?:x|a|one|two|three|four|five|\d+) times$/.test(s) && (e.sub || []).length === 1 && e.sub[0] && e.sub[0].op === 'reveal' && /^manifest dread\.?$/i.test(String(e.sub[0].text || '').trim())) {
+    const x = e.sub[0]; x.rdBy = 'repeat_for_each'; try { Object.defineProperty(x, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* fixed */ }
+    const rd0 = { form: 'dread_times', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
+  }
+  // trip3 (Thieves' Auction): "Starting with you, each player chooses one of the exiled cards and puts it onto the battlefield tapped
+  // under their control. Repeat this process until all cards exiled this way have been chosen." after an exile of all of them: the
+  // draft (effects.js 'auction'; the data's gain_control step is its put)
+  if (/^starting with you, each player chooses one of the exiled cards and puts it onto the battlefield tapped under their control\. repeat this process until all cards exiled this way have been chosen$/.test(s)
+    && a && (a.effects || []).some(x => x && x !== e && x.op === 'exile' && x.target && x.target.object && x.target.object.all)) {
+    for (const x of e.sub || []) if (x && x.op === 'gain_control') { x.rdBy = 'repeat_for_each'; try { Object.defineProperty(x, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* fixed */ } }
+    const rd0 = { form: 'auction', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
+  }
   const rd = readWords(s, e, a, a && a.kind, def) || { unread: s || lc(a && a.text) || '(no words)' };
   rd.key = key;
   // a counted pump with nothing to repeat: read/pump.js turns it into a pump and gives it its own (enumerable) e.rd

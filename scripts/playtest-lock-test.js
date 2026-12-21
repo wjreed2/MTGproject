@@ -430,9 +430,8 @@ console.log('reading check');
   check('a blight effect line with no blight effect in the data is words:keyword:blight; an additional-cost line is not (cost:additional reads it)', ps('blight', null, 'When this creature enters, blight 1.').has('words:keyword:blight') && !ps('blight', null, 'As an additional cost to cast this spell, blight 1 or pay {3}.').has('words:keyword:blight'));
   { const sp = (types) => L.partsOf({ name: 'Test K7 cipher', keywords: new Map([['cipher', null]]), types: new Set(types), text: 'Target opponent loses 3 life.\nCipher', abilities: [] });
     check('"Cipher" on a sorcery is keyword:cipher only; on a creature words:keyword:cipher', !sp(['sorcery']).has('words:keyword:cipher') && sp(['creature']).has('words:keyword:cipher')); }
-  // (T326: "Freerunning—Return a blue creature you control to its owner's hand." (Escape Detection) is read now, as its parts: a cost
-  // no part reader takes, "Put a +1/+1 counter on a creature you control", is the unread sample)
-  check('"Freerunning {1}{B}" is keyword:freerunning only; "Freerunning—Put a +1/+1 counter on a creature you control." is words:keyword:freerunning; "Freerunning—Return a blue creature …" is read', !ps('freerunning', '{1}{B}', 'Freerunning {1}{B}').has('words:keyword:freerunning') && ps('freerunning', null, "Freerunning\u2014Put a +1/+1 counter on a creature you control.").has('words:keyword:freerunning') && !ps('freerunning', null, "Freerunning\u2014Return a blue creature you control to its owner's hand.").has('words:keyword:freerunning'));
+  // (trip3: "Freerunning—Return a blue creature you control to its owner's hand" (Escape Detection) is read now: cards.js parseOptCost)
+  check('"Freerunning {1}{B}" and "Freerunning—Return a blue creature ..." are keyword:freerunning only; "Freerunning—Exile a card named Fred ..." is words:keyword:freerunning', !ps('freerunning', '{1}{B}', 'Freerunning {1}{B}').has('words:keyword:freerunning') && !ps('freerunning', null, "Freerunning\u2014Return a blue creature you control to its owner's hand.").has('words:keyword:freerunning') && ps('freerunning', null, 'Freerunning\u2014Exile a card named Fred from your hand.').has('words:keyword:freerunning'));
 }
 {
   console.log('K6: miracle / assist / retrace / replicate / boast / umbra armor / dredge / bloodrush / battle cry / eternalize / fuse wordings read/keyword.js leaves unread give words:keyword:<name>');
@@ -496,7 +495,8 @@ console.log('reading check');
   check('"Devour Elf 2" (a quality the reader does not know) is words:keyword:devour', ps('devour', 'Elf 2', 'Devour Elf 2').has('words:keyword:devour'));
   { const def = (k, text, abilities) => { const d = { name: 'Test K3b', keywords: new Map([[k, null]]), text, abilities, types: new Set(['creature']) }; require('../engine2/sim/read/keyword').actions(d); return d; };
     const pc = (n, extra) => Object.assign({ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'fixed', value: n }, target: { who: 'you' } }, extra || {});
-    check('"Support X." is words:keyword:support', L.partsOf(def('support', 'Support X.', [{ kind: 'static', text: 'Support X.', effects: [pc(1, { target: { who: 'any', up_to: true } })] }])).has('words:keyword:support'));
+    // (trip3: support X is read now, up to X targets with X as paid: effects.js; a line with no counters in the data stays unread)
+    check('"Support X." is keyword:support only; with no counters in the data, words:keyword:support', !L.partsOf(def('support', 'Support X.', [{ kind: 'static', text: 'Support X.', effects: [pc(1, { target: { who: 'any', up_to: true } })] }])).has('words:keyword:support') && L.partsOf(def('support', 'Support X.', [{ kind: 'static', text: 'Support X.', effects: [] }])).has('words:keyword:support'));
     check('"{T}: Adapt 2." with no condition in the data: the reader adds it, keyword:adapt only', !L.partsOf(def('adapt', '{T}: Adapt 2.', [{ kind: 'activated', text: '{T}: Adapt 2.', effects: [pc(2)] }])).has('words:keyword:adapt'));
     check('"{T}: Adapt 2." with no counter effect at all is words:keyword:adapt', L.partsOf(def('adapt', '{T}: Adapt 2.', [{ kind: 'activated', text: '{T}: Adapt 2.', effects: [] }])).has('words:keyword:adapt'));
     check('"{TK}{TK} — Whenever this creature attacks, bolster 1." is words:keyword:bolster', L.partsOf(def('bolster', '{TK}{TK} \u2014 Whenever this creature attacks, bolster 1.', [{ kind: 'triggered', trigger: { event: 'attack' }, text: '{TK}{TK} \u2014 Whenever this creature attacks, bolster 1.', effects: [pc(1)] }])).has('words:keyword:bolster')); }
@@ -661,7 +661,8 @@ console.log('reading check');
   // sim-part-t326 rows turn them face up); a card of a creature type revealed is not
   check('Morph\u2014Reveal a blue card is keyword:morph only', !L.partsOf(morph('Morph\u2014Reveal a blue card in your hand.')).has('words:keyword:morph'), [...L.partsOf(morph('Morph\u2014Reveal a blue card in your hand.'))]);
   check('Morph\u2014Reveal a Dragon card is words:keyword:morph', L.partsOf(morph('Morph\u2014Reveal a Dragon card in your hand.')).has('words:keyword:morph'));
-  check('Morph {X}{B}{B} is words:keyword:morph', L.partsOf(morph('Morph {X}{B}{B}')).has('words:keyword:morph'));
+  // trip3 (Bane of the Living): X in a morph cost is chosen as it is turned face up (Game#faceUpX; the trigger reads it as evt.faceUpX)
+  check('Morph {X}{B}{B} is keyword:morph only', !L.partsOf(morph('Morph {X}{B}{B}')).has('words:keyword:morph'), [...L.partsOf(morph('Morph {X}{B}{B}'))]);
   const dis = { name: 'Test Disguise', keywords: new Map([['disguise', null]]), text: 'Disguise {5}{R}. This cost is reduced by {1} for each instant and sorcery card in your graveyard.', abilities: [] };
   check('a reduced disguise cost is words:keyword:disguise', L.partsOf(dis).has('words:keyword:disguise'));
   const md = (text, effects) => ({ name: 'Test Dread', keywords: new Map([['manifest dread', null]]), text, abilities: [{ kind: 'triggered', text, trigger: { event: 'etb' }, effects }] });

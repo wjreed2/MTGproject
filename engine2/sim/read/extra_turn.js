@@ -43,7 +43,7 @@ function readWords(s, e) {
   }
   // T15: "there is an additional beginning phase after this phase" (Sphinx / Shadow of the Second Sun, 500.8): untap, upkeep
   // and draw steps right after the current phase of the turn being taken (the reminder in parentheses is not a rule)
-  if (/^there is an additional beginning phase after this phase$/.test(s.replace(/\s*\([^)]*\)/g, '').trim())) return { form: 'beginning', who: 'active', n: 1 };
+  if (/^there is an additional beginning phase after this phase$/.test(s.replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''))) return { form: 'beginning', who: 'active', n: 1 };   // (c5c34c, Cyclonus: "If you do, …. (reminder)")
   if (/^you get an additional upkeep step after this step$/.test(s)) return { form: 'upkeep', who: 'you', n: 1 };
   // T326 (Y'shtola Rhul): "there is an additional end step after this step" (500.8): Game#yourTurn runs the end step again
   if (/^there is an additional end step after this step$/.test(s)) return { form: 'end_step', who: 'you', n: 1 };

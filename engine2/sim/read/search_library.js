@@ -158,6 +158,7 @@ function qualOf(q, find) {
   else if ((m = eat(/\s+that shares? a colou?r with (?:this planeswalker|this creature|this permanent|~)/))) find.shareColour = { self: true };   // T326 (Kasmina, Enigma Sage: the planeswalker whose ability it is)
   if ((m = eat(/\s+named ~/))) find.name = 'self';
   else if ((m = eat(/\s+named ([a-z0-9][a-z0-9 ,'-]*?)(?=$| with )/))) find.name = m[1].trim();
+  eat(/\s+you own(?= with | that |$)/);   // trip3 (Turtles Forever): a library's cards are all its owner's (nothing to check)
   if (eat(/\s+(?:with|that have) different names/)) find.diffNames = true;
   if (eat(/\s+with different powers/)) find.diffPowers = true;   // T326 (Threats Undetected: effects.js search, one card for each power)
   // T326: "a creature card with the same total power and toughness" (Wild Pair): the trigger's creature's power plus toughness, as
@@ -208,6 +209,7 @@ function searchWords(s, rd, e) {
   // in your library is one you own
   { const tf = /^your library and\/or outside the game for exactly (two|three|four|five) ([a-z ]+?) cards you own with different names\b/.exec(rest);
     if (tf) rest = 'your library for ' + tf[1] + ' ' + tf[2] + ' cards with different names' + rest.slice(tf[0].length); }
+  rest = rest.replace(/^your library and\/or outside the game\b/, 'your library');   // trip3 (Turtles Forever): the same, the library only
   const z = ZONE_RE.exec(rest);
   if (!z) { rd.unread = 'search where: ' + rest.slice(0, 50); return rd; }
   const whoseW = z[1], zoneW = z[2];
@@ -341,6 +343,9 @@ function actions(r, rd, form) {
   else if ((m = eat(new RegExp('\\b(?:and )?exiles? ' + OBJ + '( face down)?')))) { rd.to = 'exile'; rd.faceDown = !!m[1]; rd.toWhose = 'owner'; }
   // T3: "put that card onto the battlefield with an additional +1/+1 counter on it" (Neoform), "with seven charge counters on
   // it" (Captain Jean-Luc Picard): it enters with them (122.6; Game#move withCounters)
+  // trip3 (Arachnus Spinner): "put it onto the battlefield attached to target creature": the Aura enters on the ability's own target
+  // creature (effects.js auraOn 'target'; 303.4f), when it is still legal and could wear it
+  if (rd.to === 'battlefield' && eat(/\battached to target creature\b/)) rd.auraOn = 'target';
   if (rd.to === 'battlefield' && (m = eat(/\bwith (an additional|an?|one|two|three|four|five|six|seven|eight|nine|ten)(?: additional)? ([a-z0-9+\/-]+) counters? on (?:it|them)\b/))) rd.withCounters = { [m[2]]: m[1] === 'an additional' ? 1 : numOf(m[1]) };
   if (eat(/\b(?:and |, )?(?:then )?(?:that player |the player |they )?(?:shuffles?|shuffle)(?: (?:your|their|that) library)?\b/)) rd.shuffle = true;
   void HAND;
@@ -382,6 +387,7 @@ function pickWords(s, rd) {
   // "Discover 4." (701.57a) filed as a search (Hidden Courtyard, Buried Treasure): the discover code in run() does it
   // (form 'discover', n); "Discover X, where …" and "discover again for the same value" stay unread
   if ((m = /^discover (\d+)$/.exec(s))) { rd.form = 'discover'; rd.n = +m[1]; return rd; }
+  if (/^discover again for the same value$/.test(s)) { rd.form = 'discover'; rd.n = 'x'; rd.nOf = 'evt_n'; return rd; }   // c5c34c (Curator of Sun's Creation): the triggering discover's value (effects.js evt.n)
   // "For each card type, you may put a card of that type from among the revealed cards into your hand" (Atraxa, Grand
   // Unifier): up to one card for each of the eight card types (205.2a), a card filling one type only (find.each)
   if ((m = /^for each card type, you may put a card of that type from among (?:them|those cards|the revealed cards) (into your hand|into your graveyard|onto the battlefield)$/.exec(s))) {
@@ -496,6 +502,13 @@ function read(e, a, def, done) {
   if (require('./attraction').isOpen(own || at)) { e.rd = { key, form: 'attraction' }; return e.rd; }
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }   // P45b: read/reveal.js read these words as the reveal's
   if (e.rdBy === 'search_library') { e.rd = { key, form: 'part' }; return e.rd; }       // T172: an earlier search read these words (oppSplit)
+  // trip3 (Rootweaver Druid): "each opponent may search their library for up to three basic land cards. They each put one of those cards
+  // onto the battlefield tapped under your control and the rest onto the battlefield tapped under their control. Then each player who
+  // searched their library this way shuffles.": one reading (effects.js 'gift_lands'; the data's two puts are its steps: rdBy)
+  { const gm = /^(?:when this creature enters, )?each opponent may search their library for up to (two|three|four|\d+) basic land cards\. they each put one of those cards onto the battlefield tapped under your control and the rest onto the battlefield tapped under their control\. then each player who searched their library this way shuffles\.?$/.exec(lc(a && a.text).trim());
+    if (gm && e.target && e.target.who === 'each_opponent') {
+      for (const x of (a.effects || [])) if (x && x !== e && x.op === 'play_from_zone') { x.rdBy = 'search_library'; try { x.rd = { form: 'by', by: 'search_library' }; } catch (_) { /* fixed */ } }
+      e.rd = { key, form: 'gift_lands', n: { two: 2, three: 3, four: 4 }[gm[1]] || +gm[1] }; return e.rd; } }
   // T326 (Collision of Realms): "Each player who shuffled a nontoken creature into their library this way reveals cards from the top of
   // their library until they reveal a creature card, then puts that card onto the battlefield and the rest on the bottom of their library
   // in a random order.": each such player (the tuck before it: ctx.removedAll), effects.js 'collision'; the condition is this reading's
@@ -800,9 +813,9 @@ function read(e, a, def, done) {
       const os3 = !rd.unread && rd.to == null && rd.reveal && i >= 0 && (/^an opponent chooses (one|two|three|four|five)(?: of (?:them|those cards))\. put the chosen cards? into your (hand|graveyard) and the rest into your (hand|graveyard)\.(?: then shuffle\.?)?$/.exec(lj)
         || (m => m && [m[0], m[1], 'library', m[2] === 'onto the battlefield' ? 'battlefield' : 'hand'])(/^an opponent chooses (one|two|three|four|five)(?: of (?:them|those cards))\. shuffle the chosen cards? into your library and put the rest (into your hand|onto the battlefield)\.?(?: exile (?:~|this spell|[a-z' ,-]+)\.?)?$/.exec(lj))   // (T326 Ecological Appreciation: the rest onto the battlefield)
         // e2 (Elemental Teachings): "… Put the chosen cards into your graveyard and the rest onto the battlefield tapped, then shuffle."
-        || (m => m && [m[0], m[1], 'graveyard', 'battlefield_tapped'])(/^an opponent chooses (one|two|three|four|five)(?: of (?:them|those cards))\. put the chosen cards? into your graveyard and the rest onto the battlefield tapped, then shuffle\.?$/.exec(lj))
-        // T326 (Turtles Forever): "… Put the chosen cards into your hand and shuffle the rest into your library."
-        || (m => m && [m[0], m[1], 'hand', 'library'])(/^an opponent chooses (one|two|three|four|five)(?: of (?:them|those cards))\. put the chosen cards? into your hand and shuffle the rest into your library\.?$/.exec(lj)));
+        // trip3 (Turtles Forever): "… Put the chosen cards into your hand and shuffle the rest into your library."
+        || (m => m && [m[0], m[1], 'hand', 'library'])(/^an opponent chooses (one|two|three|four|five)(?: of (?:them|those cards))\. put the chosen cards? into your hand and shuffle the rest into your library\.?$/.exec(lj))
+        || (m => m && [m[0], m[1], 'graveyard', 'battlefield_tapped'])(/^an opponent chooses (one|two|three|four|five)(?: of (?:them|those cards))\. put the chosen cards? into your graveyard and the rest onto the battlefield tapped, then shuffle\.?$/.exec(lj)));
       if (os3 && os3[2] !== os3[3]) { rd.to = 'oppSplit'; rd.oppSplit = { n: numOf(os3[1]), chosen: os3[2], rest: os3[3], anyOpp: true }; rd.shuffle = true;
         const xs = []; const fl = ys => { for (const y of ys || []) if (y) { xs.push(y); fl(y.sub); } }; fl(a && a.effects);
         for (const x of xs) if (x !== e && x.op !== 'reveal' && x.op !== 'branch' && !(x.op === 'exile' && def && new RegExp('^exile (?:~|this spell|' + lc(String(def.name || '')).replace(/[^a-z0-9 ]/g, '.') + ')\\.?$').test(lc(x.text || '').trim()))) { Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'search_library' }; }
@@ -835,7 +848,7 @@ function read(e, a, def, done) {
     }
     // T219: "search your library for an artifact card, exile it" with another ability of the card about "the exiled card" (Hoarding
     // Dragon, 607.2a): the card exiled is linked to this source (effects.js marks exiledWith; read/bounce.js 'exiled_with')
-    if (rd.to === 'exile' && !rd.unread && def && (def.abilities || []).some(b => b !== a && (/\bthe exiled card\b/.test(lc(b.text)) || (def.name && lc(b.text).includes('that was exiled with ' + lc(def.name)))))) rd.link = true;   // (T326: "…a card at random that was exiled with <name>", Skyship Weatherlight)
+    if (rd.to === 'exile' && !rd.unread && def && (def.abilities || []).some(b => b !== a && (/\bthe exiled card\b|\bone of the exiled cards\b/.test(lc(b.text)) || (def.name && lc(b.text).includes('that was exiled with ' + lc(def.name)))))) rd.link = true;   // (T326: "…a card at random that was exiled with <name>", Skyship Weatherlight)
     // e2 (Curse of Misfortunes): "put it onto the battlefield attached to that player": the Curse enchants the source's enchanted player (effects.js; read/attach.js 'by')
     if (rd.to !== 'hand' && rd.find && rd.find.notNamesOn === 'ench_player' && /\bsearch your library for a curse card that doesn'?t have the same name as a curse attached to enchanted player, put it onto the battlefield attached to that player\b/.test(lc(at))) { rd.auraOn = 'ench_player'; rd.to = 'battlefield'; rd.shuffle = true; }
     // e2 (Sovereigns of Lost Alara): "… an Aura card that could enchant that creature, put it onto the battlefield attached to that

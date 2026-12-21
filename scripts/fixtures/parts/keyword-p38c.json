@@ -106,7 +106,5 @@
   {"eq": "Commander's Plate", "fits": "commander", "not": "Hill Giant", "qual": "commander"},
   {"eq": "Unstable Molecule Suit", "fits": "commander", "not": "Hill Giant", "qual": "commander"}
  ],
- "tails": [
-  ["Hand of Vecna", "equip"]
- ]
+ "tails": []
 }

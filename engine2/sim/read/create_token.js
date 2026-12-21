@@ -73,6 +73,7 @@ function copyOf(w, e, where, self) {
   if (/^(enchanted creature|enchanted permanent|enchanted artifact|enchanted land|enchanted enchantment)\b/.test(w)) return 'enchanted';   // (T11: Mechanized Production's artifact)
   if (/^(?:(?:a|the) )?(?:creature )?card (?:you )?exiled with (?:this|cards named)\b|^the exiled card\b|^the exiled creature card\b/.test(w)) return 'exiled_with';
   if (/^the sacrificed creature\b/.test(w)) return 'sacrificed';
+  if (/^the blighted creature\b/.test(w)) return 'blighted';   // trip3 (Grub, Notorious Auntie): the creature the blight before it put the counters on (effects.js ctx.blighted)
   if (/^that permanent\b|^that token\b/.test(w)) return 'copy_of';
   if (/^(it|that creature|that card|that artifact|that permanent|that enchantment|that land|the creature|them)\b/.test(w)) return where === 'it_left' ? 'self' : 'evt';
   return null;
@@ -253,7 +254,7 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    Garvey): the host is the effect's own target, chosen as it goes on the stack; the token is created attached to it
   //    (effects.js create_token auraHost; 303.4f: not cast, no enchant check against a target of its own) ──
   if (tok && /\baura\b/i.test(String(tok.types || '')) && !/\brole\b/i.test(String(tok.types || '') + ' ' + name) && e.target && e.target.object && e.target.n_targets === 1) {
-    const hm = /\battached to (another |up to one )?target (creature|land)( you control| an opponent controls)?(?=[.,]|$| that\b| it\b)/.exec(t + ' ' + aw);
+    const hm = /\battached to (another |up to one )?target (creature|land|permanent)( you control| an opponent controls)?(?=[.,]|$| that\b| it\b)/.exec(t + ' ' + aw);   // (c5: permanent, Estrid, the Masked's Mask)
     const ty = hm && (e.target.object.types || []);
     if (hm && ty.length === 1 && ty[0] === hm[2] && !!hm[1] === !!(e.target.object.other || e.target.up_to) && (!hm[3] || e.target.object.controller === (hm[3] === ' you control' ? 'you' : 'opp'))) rd.auraHost = { kind: hm[2], other: hm[1] === 'another ', upTo: hm[1] === 'up to one ', whose: hm[3] === ' you control' ? 'you' : hm[3] ? 'opp' : null };
   }

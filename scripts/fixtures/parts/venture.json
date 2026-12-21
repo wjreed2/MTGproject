@@ -662,10 +662,9 @@
   },
   {
    "card": "TARDIS",
-   "variation": "planeswalk (Planechase, not a dungeon): unread, a tail",
+   "variation": "you may planeswalk (Planechase, 701.31): read as nothing outside Planechase, like Path of the Schemer",
    "text": "you may planeswalk",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   }
  ]
 }

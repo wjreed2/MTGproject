@@ -56,7 +56,8 @@ const CLASH = /^(?:clash with an opponent(?:[:.] .*)?|each clashing player revea
 function read(e, a, def, cl) {
   if (!e || (e.op !== 'reveal' && e.op !== 'look_at')) return null;
   { const ga = require('./clauses').grantedAbility(e, a); if (ga) { a = ga; cl = undefined; } }   // T326 (Duelist's Flame): a granted quoted ability's own
-  if (e.rdBy && e.rdBy !== 'reveal' && e.rd && e.rd.form === 'by') return e.rd;   // T222: another reader's effect does this clause (read/repeat_for_each.js removed_ctl_reveal)
+  if (e.rdBy && e.rdBy !== 'reveal' && e.rd && e.rd.form === 'by') return e.rd;
+  if (e.rdBy === 'reveal' && e.rd && e.rd.key === 'by:reveal') return e.rd;   // trip3 (Hostile Negotiations): a reveal step another reveal's reading claimed (claim below)   // T222: another reader's effect does this clause (read/repeat_for_each.js removed_ctl_reveal)
   const own = lc(e.text).replace(/\.$/, '');
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_to || '');
   // trip3 (Line Cutter, Command Performance): "roll to visit your Attractions" (701.52a): a six-sided die is rolled; no player has
@@ -72,6 +73,9 @@ function read(e, a, def, cl) {
   // e2 (Vendilion Clique): "that player reveals the chosen card, puts it on the bottom of their library": read/tuck.js hand_pick shows it
   if (/^that player reveals the chosen card$/.test(own) && /\byou may choose a nonland card from it\. if you do, that player reveals the chosen card, puts it on the bottom of their library\b/.test(lc((a && a.text) || '') + ' ' + lc((def && def.text) || '').replace(/\s+/g, ' '))) { const r = { key, own, form: 'by', by: 'tuck' }; Object.defineProperty(e, 'rd', { value: r, enumerable: false, configurable: true, writable: true }); return r; }
   // e2 (Vault 21: House Gambit): "Reveal up to five nonland cards from your hand. For each of those cards that has the same mana value
+  // c5c34c (Rosheen, Roaring Prophet): 'Reveal any number of cards with {X} in their mana cost in your hand' in a mana ability whose mana is
+  // one {C}{C} per card revealed: read/add_mana.js revealHand (Game#sources reveals them as the mana is made)
+  if ((!own || /^reveal any number of cards with \{x\} in their mana costs? in your hand$/.test(own)) && a && a.kind === 'mana' && /^\{t\}: reveal any number of cards with \{x\} in their mana costs? in your hand\. /i.test(String(a.text || '').trim()) && (() => { try { return !!(require('./add_mana').ability(a) || {}).revealHand; } catch (_) { return false; } })()) { e.rd = { key, own, words: own, form: 'by', by: 'add_mana' }; return e.rd; }
   // as another card revealed this way, …": the reveal is the count's own (read/repeat_for_each.js 'reveal_same_mv')
   if (/^reveal up to \w+ nonland cards from your hand$/.test(own) && /\breveal up to \w+ nonland cards from your hand\. for each of those cards that has the same mana value as another card revealed this way\b/.test(lc(a && a.text))) { e.rd = { key, own, words: own, form: 'by', by: 'repeat_for_each' }; return e.rd; }
   // e2 (Pyxis of Pandemonium): "Each player turns face up all cards they own exiled with this artifact, then puts all permanent cards
@@ -107,6 +111,16 @@ function read(e, a, def, cl) {
   // face-down pile and a face-up pile. Put one pile into your hand and the other into your graveyard.": that opponent (chosen as
   // it resolves, no target) separates them; you choose a pile not seeing the face-down one's cards (effects.js downPiles). The
   // data's branch for the hand / graveyard sentence is this one's (rdBy).
+  // trip3 (Hostile Negotiations): "Exile the top three cards of your library in a face-down pile, then exile the top three cards of your
+  // library in another face-down pile. Look at the cards in each pile, then turn a pile of your choice face up. An opponent chooses one
+  // of those piles. Put that pile into your hand and the other into your graveyard.": the two piles exiled, one turned face up, an
+  // opponent you choose gives you one (effects.js downPiles 'two_exiled'); the exile, reveal, hand and graveyard steps are its words
+  { const hm = e.op === 'look_at' && words === 'look at the cards in each pile' && /\bexile the top (one|two|three|four|five|\d+) cards of your library in a face-down pile, then exile the top \1 cards of your library in another face-down pile\. look at the cards in each pile, then turn a pile of your choice face up\. an opponent chooses one of those piles\. put that pile into your hand and the other into your graveyard\b/.exec(lc(a && a.text));
+    if (hm) { const effs = (a && a.effects) || [], i = effs.indexOf(e);
+      const before = effs.slice(Math.max(0, i - 2), i), after = effs.slice(i + 1, i + 4);
+      if (before.length === 2 && before.every(x => x && x.op === 'exile') && after.length === 3 && after[0] && after[0].op === 'reveal' && after[1] && after[1].op === 'bounce' && after[2] && after[2].op === 'mill') {
+        for (const x of before.concat(after)) claim(x);
+        rd.form = 'piles_down'; rd.who = 'two_exiled'; rd.n = ({ one: 1, two: 2, three: 3, four: 4, five: 5 })[hm[1]] || +hm[1]; return rd; } } }
   { const pm = e.op === 'look_at' && /^they look at the top (one|two|three|four|five|six|seven|\d+) cards? of your library and separate them into a face-down pile and a face-up pile$/.exec(words);
     if (pm && /\bchoose an opponent\. they look at\b/.test(lc(a && a.text))) {
       const effs = (a && a.effects) || [], nx = effs[effs.indexOf(e) + 1];
@@ -209,6 +223,7 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Chancellor of the Spires): "You may reveal this card from your opening hand. If you do, at the beginning of the first
   // upkeep, …": the reveal is made before the game (game.js openingHandActions, read/trigger_phase.js rd.opening), not by the trigger
   if (e.op === 'reveal' && /^(?:you may )?reveal this card from your opening hand$/.test(w) && /^you may reveal this card from your opening hand\. if you do, at the beginning of the first upkeep, /.test(lc(at || ''))) return set('by', { by: 'opening', pub: true });
+  if (e.op === 'reveal' && /^its controller reveals cards from the top of their library until they reveal a card that shares a card type with it$/.test(w) && lc(at || '').includes('for each permanent exiled this way, its controller reveals cards from the top of their library until they reveal a card that shares a card type with it, puts that card onto the battlefield, then shuffles')) return set('by', { by: 'repeat_for_each', pub: true });   // c5c34c (Chaotic Transformation: repeat_for_each 'polymorph_each')
   if (e.op === 'reveal' && /^put it into your hand, whether or not you reveal it$/.test(w)) return set('last_to_hand', { pub: false });
   // e2 (Devourer of Destiny): "Look at the top four cards of your library. You may put one of those cards back on top of your library.
   // Exile the rest.": one of the looked-at cards kept on top (effects.js 'keep_one_top'); the rest are read/exile.js 'looked_rest'
@@ -475,6 +490,18 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Psychic Surgery: "Whenever an opponent shuffles their library, you may look at the top two cards of that library."): that
   // library is the shuffling player's (the event's player: 'that')
   if (/^(?:you may )?look at the top (?:card|\w+ cards) of that library$/.test(w) && a && a.trigger && /^whenever an opponent shuffles their library\b/.test(lc(a.text))) w = w.replace(/of that library$/, "of that player's library");
+  // trip3 (Warp World): "Each player shuffles all permanents they own into their library, then reveals that many cards from the top of
+  // their library. Each player puts all artifact, creature, and land cards revealed this way onto the battlefield, then does the same for
+  // enchantment cards, then puts all cards revealed this way that weren't put onto the battlefield on the bottom of their library.": the
+  // whole ability (effects.js reveal 'warp'), its other effects claimed
+  if (/^(?:then )?(?:each player )?reveals? that many cards from the top of their library$/.test(w) && a && /^each player shuffles all permanents they own into their library, then reveals that many cards from the top of their library\. each player puts all artifact, creature, and land cards revealed this way onto the battlefield, then does the same for enchantment cards, then puts all cards revealed this way that weren'?t put onto the battlefield on the bottom of their library\.?$/.test(lc(a.text).trim())) {
+    for (const x of (a.effects || [])) if (x && x !== e && (x.op === 'tuck' || x.op === 'reanimate')) claim(x);
+    return set('warp', { pub: true });
+  }
+  // trip3 (Tamiyo, Collector of Tales): "Choose a nonland card name, then reveal the top four cards of your library": the name is the
+  // choose effect's before it (read/choose.js card_name); this is the reveal
+  { const cm = /^choose an? (?:nonland )?card name, then ((?:reveal|look at) the top .+)$/.exec(w), L = (a && a.effects) || [], i = L.indexOf(e);
+    if (cm && i > 0 && L[i - 1] && L[i - 1].op === 'choose' && L[i - 1].choice === 'card_name') w = cm[1]; }
   // the top N of a library
   { const re = new RegExp('^(?:' + SUBJ_RE + ' )?(?:(?:shuffles? (?:your|their) library, then )?)(reveals?|looks? at) the top (card|(\\w+) cards) of (your|their|target player\'s|target opponent\'s|that player\'s|that opponent\'s|each player\'s|each opponent\'s|an opponent\'s|defending player\'s|its owner\'s) library(.*)$');
     if ((m = re.exec(w))) {
@@ -546,6 +573,15 @@ function classify(e, rd, w0, at, a, def) {
         return set('duel', { two: dm[1] === 'two target players' });
       }
       return unread(w);
+    } }
+  // T3 (Reweave: "Target permanent's controller sacrifices it. If the player does, they reveal cards from the top of their library
+  // until they reveal a permanent card that shares a card type with the sacrificed permanent, put that card onto the battlefield, then
+  // shuffle."): the sacrificing player's library (whose 'owner': the sacrificed permanent's controller); the move and the shuffle
+  // after it (filed as a search) are this effect's (claimed)
+  { const L = listOf(a && a.effects, []), i = L.indexOf(e), n1 = L[i + 1] && clean(L[i + 1].text || '', def).replace(/\.$/, '');
+    if (/^they reveal cards from the top of their library until they reveal a permanent card that shares a card type with the sacrificed permanent$/.test(w) && i >= 0 && n1 === 'put that card onto the battlefield, then shuffle') {
+      claim(L[i + 1]);
+      return set('until', { whose: 'owner', find: { alts: RSL.descOf('permanent').alts }, want: 1, pub: true, hitTo: 'battlefield', hitCtl: 'owner', rest: 'shuffle', shareType: 'removed' });
     } }
   const shareRemoved = / card that shares a card type with (?:that permanent|it|the destroyed permanent|the exiled permanent)$/.test(w);
   if ((m = new RegExp('^' + SUBJ_RE + ' reveals cards from the top of their library until (?:they reveal (a|an) ([a-z ,]+?) card|(a|an) ([a-z ,]+?) card is revealed)$').exec(w.replace(/ card that shares a card type with (?:that permanent|it|the destroyed permanent|the exiled permanent)$/, ' card')))) {
@@ -676,6 +712,8 @@ function classify(e, rd, w0, at, a, def) {
   let kwAlt = null;
   { const mk = /^(reveal cards from the top of your library until you reveal )an? ([a-z]+) card, a card with ([a-z' ]+?), or an? ([a-z]+) card$/.exec(w);
     if (mk) { kwAlt = [mk[3]]; w = mk[1] + 'a ' + mk[2] + ' or ' + mk[4] + ' card'; } }
+  // c5c34c (Plargg, Dean of Chaos): "a nonlegendary, nonland card": both qualifiers on the one card (descOf reads them as one)
+  w = w.replace(/ until you reveal a nonlegendary, nonland card$/, ' until you reveal a nonlegendary nonland card');
   if ((m = /^(?:shuffle your library, then )?reveal cards from the top of (?:your library|it) until you reveal (a|an|one|two|three|four|five|x) ([a-z ,]+?) cards?$/.exec(w))) {
     const d = RSL.descOf(m[2]);
     if (!d || d.any || / and |,/.test(m[2])) return unread(w);

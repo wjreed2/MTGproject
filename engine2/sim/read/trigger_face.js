@@ -72,13 +72,12 @@ function parseHead(t, names) {
     if (!subject(m[1], rd)) return null;
     return rest(m[3]);
   }
-  // T326 (Ashling, Rimebound): "Whenever this creature transforms into <this face> and at the beginning of your first main phase, …": one
-  // ability, two moments (603.2): the transform into that face, and the start of each first main phase of its controller (Game#takeTurn
-  // precombat_main, own game only; rd.main1)
-  if ((m = /^whenever (this creature) transforms into (\u00a7\d+) and at the beginning of your (?:first|precombat) main phase, (.*)$/.exec(h))) {
-    rd.hear = ['transforms', 'precombat_main']; rd.main1 = true;
-    if (!subject(m[1], rd)) return null;
-    rd.into = names[+m[2].slice(1)];
+  // trip3 (Ashling, Rimebound): "Whenever this creature transforms into <this face> and at the beginning of your first main phase, …":
+  // both, the main phase half on its controller's turn (rd.alsoMain; fits: the precombat_main event, which carries no object)
+  if ((m = /^whenever (this creature|~) transforms into \u00a7(\d+) and at the beginning of your first main phase, (.*)$/.exec(h))) {
+    rd.hear = ['transforms', 'precombat_main']; rd.alsoMain = true;
+    if (!subject(m[1], rd) || rd.who !== 'self') return null;
+    rd.into = names[+m[2]];
     return rest(m[3]);
   }
   if ((m = /^when(?:ever)? (.+?) (enters or )?transforms(?: into ([^,]+))?, (.*)$/.exec(h))) {
@@ -109,6 +108,7 @@ function read(rec, def) {
 }
 /** Does this event fit the reading? (`event` one of rd.hear; evt.obj the permanent; src the trigger's source.) */
 function fits(g, rd, evt, src, F) {
+  if (rd.alsoMain && evt && evt.event === 'precombat_main') return evt.controller !== 'opp' && (!g.table || g.table.active === g) && (!rd.into || lc((src.def && src.def.name) || '') === lc(rd.into));   // trip3 (Ashling, Rimebound)
   const o = evt && evt.obj;
   if (!o) return false;
   if (rd.who === 'self') return o === src && (!rd.into || lc((o.def && o.def.name) || '') === lc(rd.into));

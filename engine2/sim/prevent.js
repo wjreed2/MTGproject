@@ -251,6 +251,13 @@ function rider(g, sh, take, src, rec) {
     require('./coverage').alias(x, t.eff);
     require('./effects').run(h, [x], { src: sh.obj || null, abilityText: '' });
   }
+  else if (t.k === 'give_chosen_opp') {   // trip3 (Khârn the Betrayer): the permanent, to an opponent of its controller's choice
+    const on = rec.obj || sh.toObj; if (!on || on.zone !== 'battlefield') return;
+    const hc = ctlOf(g, on), opps = hc ? hc.livingOpps() : [];
+    if (!opps.length) return;
+    const p = (opps.length > 1 && hc.pilot.chooseNamedOpp ? hc.pilot.chooseNamedOpp(hc, opps, `gains control of ${on.def.name}`) : null) || opps[0], to = p.game || p;
+    if (to && to !== hc && !to.eliminated) { to.takeControl(on, {}); g.note(`    ${to.name} gains control of ${on.def.name}`); }
+  }
   else if (t.k === 'shuffle_that') {   // e2 (Weeping Angel): "that creature's owner shuffles it into their library"
     const on = rec.obj || sh.toObj; if (!on || on.zone !== 'battlefield') return;
     const hc = ctlOf(g, on); hc.move(on, 'library');
@@ -370,6 +377,8 @@ function floor(pl, n) {
 function unprev(T, sg, combat, src) {
   if (!T || !T.games) return false;
   if (T.unprevTurn && T.unprevTurn.until === T.turnId() && (!T.unprevTurn.combat || combat)) return true;
+  // c5c34c (Alchemist's Gambit): the extra turn that spell made (the first extra turn its caster takes after it resolved)
+  { const x = T.unprevExtra; if (x && T.active === x.g && x.g.extraTurnNow && (x.g.turnSeq || 0) > x.after) { if (x.turn == null) x.turn = T.turnId(); if (x.turn === T.turnId()) return true; } }
   for (const g of T.games) {
     if (g.eliminated) continue;
     for (const o of g.bf) {

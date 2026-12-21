@@ -29,7 +29,7 @@ const MAX_TRIGGERS = 20000;
 
 const FORWARDED = new Set(['to_library' /* T326 (Wan Shi Tong) */, 'creature_card_gy', 'player_attacks', 'player_attacked', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
   'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'lifeloss', 'mill', 'becomes_tapped', 'tapped_for_mana', 'becomes_untapped', 'ltb', 'searches_library', 'scry_or_surveil', 'becomes_target', 'to_graveyard', 'precombat_main', 'postcombat_main',
-  'turned_face_up', 'transforms', 'counter_placed', 'leaves_gy', 'commits_crime', 'token_created', 'exiled', 'activates_ability', 'shuffles', 'end_combat', 'becomes_monarch', 'coin_flip', 'becomes_attached']);   // T227: becomes_attached   // P31i   // P31f   // P47: "whenever a permanent is turned face up" hears other players' (Aphetto Runecaster)   // P31e: main phases (each player's first main phase)
+  'turned_face_up', 'transforms', 'counter_placed', 'leaves_gy', 'commits_crime', 'token_created', 'exiled', 'phased_out', 'activates_ability', 'shuffles', 'end_combat', 'becomes_monarch', 'coin_flip', 'becomes_attached']);   // T227: becomes_attached   // P31i   // P31f   // P47: "whenever a permanent is turned face up" hears other players' (Aphetto Runecaster)   // P31e: main phases (each player's first main phase)
 const UNBLOCKABLE = ['unblockable'];   // shadow, horsemanship, fear, intimidate: blockable by some creatures (canBlock)
 
 // Rules a permanent sets for other players, read from its text once per card.
@@ -136,7 +136,7 @@ const RS = require('./read/restriction');
 const RKW = require('./read/keyword');   // P52: landwalks, protection (walkBlocked, protFrom)
 const lockKinds = RS.lockKinds;
 /** Does a card (def) fit lock words ['noncreature'], ['nonartifact'], ['nonphyrexian'], ['creature'] ([] = every spell)? */
-function typesOk(d, types) { return !types || !types.length || types.every(t => { const neg = t.startsWith('non'), w = neg ? t.slice(3) : t; const has = (d.types && d.types.has(w)) || (d.subLc || []).includes(w); return neg ? !has : has; }); }
+function typesOk(d, types) { return !types || !types.length || types.every(t => { const neg = t.startsWith('non'), w = neg ? t.slice(3) : t; const has = w === 'permanent' ? !!d.isPermanent : (d.types && d.types.has(w)) || (d.subLc || []).includes(w);  /* c5c34c (Codie: permanent spells) */ return neg ? !has : has; }); }
 function locksOf(def) { return def.isPermanent && !def.isToken ? RS.rdr(def).locks : []; }
 
 // What a reviewer needs to judge a turn (trace only): what the player still held and could pay for,
@@ -273,6 +273,7 @@ class Table {
     for (const v of this.games) if (v.atCleanup && v.atCleanup.length) { v.runAt(v.atCleanup); v.flush(); }   // T326: "at the beginning of the next cleanup step" (Thawing Glaciers; 514.3a)
     for (const v of this.games) { for (const o of v.bf) { if (!(!o.neutered && !o.faceDown && RS.rdr(o.def).keepsDamage)) o.damage = 0; v.expireMods(o, m => m.until === 'eot'); if (o.shapeCrew) { o.shapeCrew = undefined; o.crewedKey = null; } } v.dirty(); }   // (T326 batch 12: a Vehicle made a creature until end of turn, effects.js shapeCrew)
     if (this.games[0]) require('./copy-fx').endTurn(this.games[0]);        // T234: copies until end of turn (707.2 with a duration)
+    if (this.games[0]) require('./text-fx').endTurn(this.games[0]);        // trip3: text changes until end of turn (612)
     if (this.games[0]) require('./layers').endTurn(this.games[0]);        // "until end of turn" changes of type, colour and base size (514.2)
     this.settle();
   }
@@ -720,6 +721,7 @@ class Table {
     for (const { l, s, o } of ls) {
       if (l.kind !== 'spell_tax') continue;
       if (l.chosenName && !(o && o.chosenName && obj.def.name === o.chosenName)) continue;   // T215: Disruptor Flute
+      if (l.chosenCardType && !(o && o.chosenCardType && obj.def.types.has(o.chosenCardType))) continue;   // c5c34c (Arachne, Psionic Weaver)
       if (l.onTurn === 'lock' && this.active !== s) continue;          // "during your turn": the lock's controller's turn
       if (l.onTurn === 'not_caster' && this.active === g) continue;    // "except during its controller's turn"
       if (l.from && !l.from.includes(obj.zone)) continue;               // "cast from graveyards or from exile" (asked before it moves)
@@ -1108,7 +1110,8 @@ class Table {
       if (!ts || ts.unread || o.neutered || o.faceDown) continue;
       const ty = !ts.types.length || ts.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)));
       const co = !ts.colours.length || ts.colours.some(c => (d.colors || []).includes(c));
-      if (ty && co) return true;
+      const sb = !ts.subs || ts.subs.some(t => (d.subLc || []).includes(t) || !!d.changeling);   // c5c34c (Goldbug): a creature type
+      if (ty && co && sb) return true;
     }
     // "Creature spells can't be countered" (Leyline of Lifeforce): any player's permanent, any player's spell (P44).
     for (const h of this.games) {
@@ -1118,7 +1121,8 @@ class Table {
         if (!ts || ts.unread || o.neutered || o.faceDown) continue;
         const ty = !ts.types.length || ts.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)));
         const co = !ts.colours.length || ts.colours.some(c => (d.colors || []).includes(c));
-        if (ty && co) return true;
+        const sb = !ts.subs || ts.subs.some(t => (d.subLc || []).includes(t) || !!d.changeling);
+        if (ty && co && sb) return true;
       }
     }
     return false;
@@ -1454,9 +1458,13 @@ class Table {
     }
     return '';
   }
+  /** trip3 (Invasion Plans): "The attacking player chooses how each creature blocks each combat" on any battlefield (read/restriction.js 'attacker_blocks'). */
+  attackerBlocks() {
+    return this.games.some(h => !h.eliminated && h.bf.some(src => !src.neutered && !src.phasedOut && (src.def.statics || []).some(rec => h.active(src, rec) && (rec.a.effects || []).some(e => e && e.op === 'restriction' && e.rd && e.rd.form === 'attacker_blocks'))));
+  }
   declareBlocks(ag, assignments) {
     const out = new Map();
-    try { return this._declareBlocks(ag, assignments, out); } finally { if (this.blockChooser && this.blockChooser.by === ag) this.blockChooser = null; }   // T36: one combat
+    try { return this._declareBlocks(ag, assignments, out); } finally { if (this.blockChooser && this.blockChooser.by === ag && !this.blockChooser.turn) this.blockChooser = null; }   // T36: one combat
   }
   _declareBlocks(ag, assignments, out) {
     const byDef = new Map();
@@ -1465,7 +1473,7 @@ class Table {
       const cmd = new Map(atts.map(a => [a, a.isCommander ? (ag.opps.find(p => p.game === dg).cmdDmg || 0) : null]));
       // T36: "you choose which creatures block this combat and how" (Odric; Table#blockChooser): the attacking player declares the
       // defender's blocks. The AI declares none; the person is asked for each defending player. Requirements below still apply.
-      const bc = this.blockChooser && this.blockChooser.key === this.turnId() && this.blockChooser.by === ag ? ag : null;
+      const bc = (this.blockChooser && this.blockChooser.key === this.turnId() && this.blockChooser.by === ag) || this.attackerBlocks() ? ag : null;
       const blocks = bc ? (ag.isHuman && ag.pilot.chooseBlocks ? ag.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd, chooser: ag }) : new Map()) : dg.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd });
       if (bc) dg.note(`  ${ag.name} chooses how ${dg.name}'s creatures block`);
       let one = !!this.locked(dg, 'one_blocker');                    // Silent Arbiter: one blocker each combat, for anyone

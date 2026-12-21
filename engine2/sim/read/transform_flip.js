@@ -29,12 +29,18 @@ const RULES = [
   [new RegExp('^(?:exile (?:' + SELF + '|it), )?(?:then )?return (' + SELF + '|it) to the battlefield \\(front face up\\)$'),
     (m, c) => ({ form: 'return', from: /^exile /.test(c) ? 'exile' : 'moved', what: m[1] === 'it' ? 'it' : 'self', tapped: false, ctl: 'owner', front: true })],
   [/^transformed$/, () => ({ form: 'return', from: 'moved', what: 'it', tapped: false, ctl: 'owner', rider: true })],
+  [/^flipped$/, () => ({ form: 'return', from: 'moved', what: 'it', tapped: false, ctl: 'owner', rider: true, flip: true })],   // trip3 (Homura): "return it to the battlefield flipped" (read/reanimate.js flipped: effects.js putBack)
   // e2 (Esper Origins): "exile it, then put it onto the battlefield transformed under its owner's control" (the exile is its own step)
   [new RegExp('^(?:then )?put (' + SELF + '|it) onto the battlefield (tapped and )?transformed under (your|its owner\'s) control$'),
     m => ({ form: 'return', from: 'moved', what: m[1] === 'it' ? 'it' : 'self', tapped: !!m[2], ctl: m[3] === 'your' ? 'you' : 'owner' })],
   // e2 (Aang, at the Crossroads): "transform Aang at the beginning of the next upkeep": a delayed trigger (603.7) about this object
   [new RegExp('^(?:then )?transform ' + SELF + ' at the beginning of the next upkeep$'), () => ({ form: 'transform', may: false, scope: { k: 'self' }, then: null, later: 'upkeep' })],
+  // c5 (Ultra Magnus, Tactician; Slicer, High-Speed Antagonist): "convert ~ / it at end of combat": a delayed trigger at the end of this
+  // combat about this object ("it": the source of its own trigger)
+  [new RegExp('^(?:then )?(?:transform|convert) (?:' + SELF + '|it) at end of combat$'), () => ({ form: 'transform', may: false, scope: { k: 'self' }, then: null, later: 'combat' })],
   // transform / convert
+  // c5 (Blaster, Morale Booster): "If ~ has no +1/+1 counters on it, convert it.": "it" is the permanent the condition is about, itself
+  [new RegExp('^if ' + SELF + ' has no [a-z+/0-9-]+ counters on it, (?:transform|convert) it$'), () => ({ form: 'transform', may: false, scope: { k: 'self' }, then: null })],
   [new RegExp('^(?:then )?(you may )?(?:transform|convert) (' + SELF + '|it|him|her|that (?:creature|permanent|artifact|land))(?:, then untap it)?$'),
     (m, c) => ({ form: 'transform', may: !!m[1], scope: { k: new RegExp('^' + SELF + '$').test(m[2]) ? 'self' : 'it' }, then: /then untap it$/.test(c) ? 'untap' : null })],
   [/^(?:then )?(you may )?(?:transform|convert) (?:(up to one|any number of|all|each) )?(?:(another|other) )?(target )?([a-z -]+?)( you control)?$/,
@@ -94,6 +100,9 @@ function readOne(e, a, def) {
   const own = norm(e.text || '', def), whole = lc(a.text || '');
   if (/^this (?:case|~) becomes solved$/.test(own) && def && (def.subtypes || []).includes('Case')) return { form: 'solve', _t: t };   // e2 (the Cases: cards.js's solve record, 719.3b)
   for (const [re, by] of BY) if (re.test(own) || (!own && re.test(whole))) return { form: 'by', by, _t: t };
+  // trip3 (Radiant Grace): "When enchanted creature dies, return this card to the battlefield transformed under your control attached to
+  // target opponent.": the return (read/reanimate.js attachOpp; effects.js gyReturn 'self') puts it back with its back face up
+  if (/^when enchanted creature dies, return this card to the battlefield transformed under your control attached to target opponent\.?$/.test(whole.trim()) && (a.effects || []).some(x => x && x.op === 'return_from_gy')) return { form: 'by', by: 'reanimate', _t: t };
   // T326 (Vengeful Strangler): "return it to the battlefield transformed under your control attached to target …": the return
   // (read/reanimate.js rd.attachedTo 'target') puts the card back with its back face up; nothing of its own
   if (require('./reanimate').dfcAttachTarget(a) && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; const r = require('./reanimate').readIn(x, a, def); return !!r && r.attachedTo === 'target' && r.transformed; })) return { form: 'by', by: 'reanimate', _t: t };
@@ -124,6 +133,8 @@ function readOne(e, a, def) {
   }
   // T326 (Azor's Gateway): "…, you gain 5 life, untap ~, and transform it.": "it" is the card the list untapped, itself
   if (!/\btransform (?!it\b)/.test(own)) for (const s2 of clauses(a.text)) { if (/, untap ~,? and transform it$/.test(norm(s2, def))) return { form: 'transform', may: false, scope: { k: 'self' }, then: null, _t: t }; }
+  // c5 (Flamewar, Brash Veteran): "Put a +1/+1 counter on ~ and convert it.": "it" is the card the counter went on, itself
+  if (!/\b(?:transform|convert) (?!it\b)/.test(own)) for (const s2 of clauses(a.text)) { if (/^put an? \+1\/\+1 counter on ~ and (?:transform|convert) it$/.test(norm(s2, def))) return { form: 'transform', may: false, scope: { k: 'self' }, then: null, _t: t }; }
   // P23c: a "becomes" sentence the card data filed as transform_flip (Liquimetal Coating, Opal Acrolith, Thundersteel
   // Colossus's crew line, Shimmering Mirage): no transform / flip / face words, so it is a type change; read/change_type.js
   // reads it as it reads its own (form 'ct': the change_type reading the handler applies), else it stays unread

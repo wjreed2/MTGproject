@@ -30,7 +30,7 @@ function read(e, a, def) {
   const key = 'venture|' + s + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
   // T315: Planechase's "planeswalk" (701.31) filed under venture (Path of the Animist): no planar deck in these games, nothing happens
-  const rd = /^(?:then )?planeswalk$/.test(s) ? { planechase: true } : (s && readWords(s)) || (fieldsOnly ? { into: 'dungeon', fieldsOnly: true } : { unread: s || lc(a && a.text) || '(no words)' });
+  const rd = /^(?:then )?(?:you may )?planeswalk$/.test(s) ? { planechase: true } : (s && readWords(s)) || (fieldsOnly ? { into: 'dungeon', fieldsOnly: true } : { unread: s || lc(a && a.text) || '(no words)' });
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;

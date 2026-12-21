@@ -151,6 +151,9 @@ function lineUnread(def, word, line) {
     // e2 (Galactus: "Insatiable Hunger — ~ attacks … each combat if able unless you control a creature named …"): the line is a
     // card-level rule read/restriction.js reads whole, its "unless" with it (cardRead's when): not a branch's condition
     if (/^if able unless /i.test(t) && (def.restrictions || []).some(r => r && normKey(String(r.text || '').replace(new RegExp('^' + esc(word) + ' — ', 'i'), '')) === normKey(body) && (() => { const rd = require('./restriction').cardRead(r, def); return !!(rd && !rd.unread && rd.must && rd.must.when); })())) continue;
+    // c5c34c (Ultra Magnus, Armored Carrier): "attacking creatures you control gain …. If those creatures have total power 8 or greater":
+    // those are the attacking creatures you control (cards.js puts those words in the data's condition)
+    if (/^if those creatures have total power \d+ or greater$/i.test(t) && /\battacking creatures you control gain [^.]*\. if those creatures have total power \d+ or greater\b/i.test(body)) t = t.replace(/^if those creatures/i, 'if attacking creatures you control');
     if (!RB.isRead({ text: t })) return t;
   }
   // K8b: "… instead <step>, then <step>" (Precognitive Perception's "instead scry 3, then draw three cards"): the data's branch
@@ -248,9 +251,10 @@ function lineUnread(def, word, line) {
     // (ea806f, Dermotaxi: "Imprint — As this Vehicle enters, exile a creature card from a graveyard": a replacement read/replacement.js
     // classifies (enter_exile_gy))
     { const rr = recOf(def, line, ['replacements']); if (rr) return require('./replacement').classify(rr.r) ? null : 'imprint: replacement not read: ' + body.slice(0, 80); }
-    const r = recOf(def, line, ['triggers', 'activated', 'manaAbilities']);
+    const r = recOf(def, line, ['triggers', 'activated', 'manaAbilities', 'replacements']);
     if (!r) return 'imprint: no ability for: ' + body.slice(0, 80);
-    if (r.kind === 'triggers') {
+    if (r.kind === 'replacements') { const rr = require('./replacement').read(r.r, def); if (rr && rr.unread) return 'imprint: ' + String(rr.unread).slice(0, 80); }   // (trip3 Dermotaxi: "As this Vehicle enters, exile …")
+    else if (r.kind === 'triggers') {
       const ev = r.r.a.trigger && r.r.a.trigger.event; let rd = null;
       try { rd = require('./trigger_' + ev).read(r.r, def); } catch (_) { return 'imprint filed as ' + ev + ': ' + body.slice(0, 80); }
       if (rd && rd.unread) return 'imprint head: ' + String(rd.unread).slice(0, 80);

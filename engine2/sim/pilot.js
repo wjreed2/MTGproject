@@ -1125,6 +1125,17 @@ function makePilot(options) {
     }
     if (g.commander && g.commander.zone === 'command') add(g.commander, 'command');
     if (g.commander2 && g.commander2.zone === 'command') add(g.commander2, 'command');   // partner with (903.3c)
+    // c5c34c: more than meets the eye (702.162a): converted, its back face up, for that cost, from the hand or the command zone;
+    // unless the card cast the ordinary way is worth more (its front face's priority above the back face's).
+    for (const o of g.you.hand.concat([g.commander, g.commander2].filter(c => c && c.zone === 'command'))) {
+      if (!o.def.backDef || !RKWp.kw(o.def, 'more than meets the eye')) continue;
+      // (a crewless Vehicle back face scores 0 on its own; living metal makes it a creature on our turn: the card's value then)
+      const pb0 = priority(g, { def: o.def.backDef, isCommander: o.isCommander }), pf = priority(g, o), i = out.findIndex(x => x.obj === o), pb = pb0 > 0 ? pb0 : pf;
+      if (pb <= 0 || (i >= 0 && !(pb0 > pf))) continue;
+      const info = g.castable(o, 'mtmte'); if (!info || (reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) continue;
+      if (i >= 0) out.splice(i, 1);
+      out.push({ obj: o, info, pr: pb });
+    }
     // Bestow: for the bestow cost whenever it can be paid and one of our creatures would take the bonus — it is never
     // worse than the creature, which stays behind if the host leaves — unless the Aura harms what it enchants
     // (Trickster's Elk). Otherwise it is cast as a creature (the ordinary option above).
@@ -1149,7 +1160,7 @@ function makePilot(options) {
     }
     for (const o of g.you.graveyard) if (g.hasFlashback(o)) add(o, 'flashback');
     for (const o of g.you.graveyard) if (RKWp.kw(o.def, 'beam me up')) add(o, 'beam me up');   // POOLA (Game#castable refuses an unread one)
-    for (const o of g.you.hand) if (RKWp.kw(o.def, 'web-slinging') && !out.some(x => x.obj === o)) add(o, 'web-slinging');
+    for (const o of g.you.hand) if ((RKWp.kw(o.def, 'web-slinging') || (g.returnAltKw && g.returnAltKw(o, 'web-slinging'))) && !out.some(x => x.obj === o)) add(o, 'web-slinging');   // (trip3: or granted, Amazing Spider-Man)
     for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'escape') || (g.escapeGrant && g.escapeGrant(o))) add(o, 'escape');
     // Harmonize (K7b): from the graveyard whenever it is worth casting (the creature to tap: chooseHarmonize).
     for (const o of g.you.graveyard) if (g.hasHarmonize(o) && !o.def.isLand) add(o, 'harmonize');
@@ -1159,6 +1170,16 @@ function makePilot(options) {
     if (g.freerunOk()) for (const o of g.you.hand.concat(g.commander && g.commander.zone === 'command' ? [g.commander] : [])) {
       if (!(o.def.freerunning || (g.freerunCost && g.freerunCost(o)))) continue;   // (T326 day A: a granted one, Ezio)
       const pr = priority(g, o), info = pr > 0 && g.castable(o, 'freerunning');
+      if (!info || (reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) continue;
+      const i = out.findIndex(x => x.obj === o), was = i >= 0 ? out[i].info : null;
+      if (was && was.cost.generic + was.cost.pips.length <= info.cost.generic + info.cost.pips.length) continue;
+      if (i >= 0) out.splice(i, 1);
+      out.push({ obj: o, info, pr });
+    }
+    // Offering (trip3, 702.48): the offering cost (a permanent of its type sacrificed, its cost taken off) when cheaper.
+    for (const o of g.you.hand) {
+      if (!o.def.offering || !ex('offering')) continue;   // (the ablation "expert-offering" turns it off, as c5's live offeringWanted)
+      const pr = priority(g, o), info = pr > 0 && g.castable(o, 'offering');
       if (!info || (reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) continue;
       const i = out.findIndex(x => x.obj === o), was = i >= 0 ? out[i].info : null;
       if (was && was.cost.generic + was.cost.pips.length <= info.cost.generic + info.cost.pips.length) continue;
@@ -1441,9 +1462,28 @@ function makePilot(options) {
       const info = g.graveyardActivatable(o, rec);
       if (info) return { obj: o, rec, info };
     }
+    // T3: abilities that work from exile (Torrent Elemental: "Put this card from exile onto the battlefield tapped")
+    for (const o of g.you.exile || []) for (const rec of o.def.exileAbilities || []) {
+      if (effects.estimate(g, rec.a.effects || [], { src: o }) <= 0) continue;
+      const info = g.graveyardActivatable(o, rec);
+      if (info) return { obj: o, rec, info };
+    }
     return null;
   }
 
+  // trip3 (Q, Stacking the Deck; Game#exileCopyAct): an exiled card's "Exile a card from your hand: Create a copy of this card. You
+  // may cast the copy." when the copy can be paid now and is worth more than the card it costs (a land once this turn's is played)
+  function exileCopyOption(g) {
+    for (const o of g.you.exile || []) {
+      if (!g.exileCopyOk || !g.exileCopyOk(o)) continue;
+      const pr = priority(g, o);
+      if (!(pr > 0) || !g.exileCopyMake(o, false)) continue;
+      const worth = x => (x.def.isLand ? (g.you.landsPlayed >= g.landPlays() ? 0 : 3) : Math.max(0, priority(g, x)));
+      const fodder = g.you.hand.slice().sort((a, b) => worth(a) - worth(b))[0];
+      if (fodder && worth(fodder) < pr) return { obj: o, fodder };
+    }
+    return null;
+  }
   function cycleOption(g) {
     // P50: every read cycling instance is a hand ability (read/keyword.js cyclingRecords; handAbilityOption uses it). A cycling
     // keyword whose words are unread is not cycled from its parameter (Edge of Autumn's "Sacrifice a land" was free).
@@ -1786,6 +1826,7 @@ function makePilot(options) {
       }
       const ga = graveyardAbilityOption(g);
       if (ga) { g.activateFromGraveyard(ga.obj, ga.rec, ga.info); continue; }
+      { const qc = exileCopyOption(g); if (qc && g.exileCopyAct(qc.obj, qc.fodder)) continue; }
       const cyc = cycleOption(g);
       if (cyc) { g.cycle(cyc.obj, cyc.cost, cyc.plan); continue; }
       break;
@@ -2537,6 +2578,12 @@ function makePilot(options) {
       const worth = sac.isToken ? 0 : (sac.def.mv || 0) + Math.max(0, g.chars(sac).power || 0) / 2 + (sac.def.triggers.some(r => r.a.trigger && r.a.trigger.event === 'dies') ? -1 : 0);
       return worth < (obj.def.mv || 0) - 2;
     },
+    /** c5: offering (702.48, ex('offering')): as emerge, the permanent sacrificed worth less than what the spell gains */
+    offeringWanted(g, obj, sac) {
+      if (!ex('offering') || !sac || sac.isCommander || priority(g, obj) <= 0 || handCast(g, obj)) return false;
+      const worth = sac.isToken ? 0 : (sac.def.mv || 0) + (g.isCreature(sac) ? Math.max(0, g.chars(sac).power || 0) / 2 : 0);
+      return worth < (obj.def.mv || 0) - 2;
+    },
     /**
      * Warp (ex('warp')): a turn or more early, for a creature whose entering, haste or attack is worth having for a turn
      * (it is exiled at the end step and cast again later from exile).
@@ -2611,6 +2658,11 @@ function makePilot(options) {
       // the chosen type revealed this way into your hand"): the type most cards left in its library have (its list, not their order)
       if (how && how.lib) { for (const o of g.you.library) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1); const b = [...n].sort((a, c) => c[1] - a[1])[0]; return b && b[1] > 0 ? b[0] : opts[0]; }
       // T326 (Creeping Renaissance): "return all cards of the chosen type from your graveyard": the type most of them have
+      // c5c34c (Arachne, Psionic Weaver: "spells of the chosen type cost {1} more", everyone's): the type the hand it looked at has most
+      // nonland cards of, less half its own hand's
+      if (how && how.seenHand) { for (const o of how.seenHand) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1);
+        for (const o of g.you.hand) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) - 0.5);
+        const b = [...n].sort((a, c) => c[1] - a[1])[0]; return b && b[1] > 0 ? b[0] : (opts.includes('instant') ? 'instant' : opts[0]); }
       if (how && how.gy) { for (const o of g.you.graveyard) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1); const b = [...n].sort((a, c) => c[1] - a[1])[0]; return b ? b[0] : opts[0]; }
       for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1);
       // T29: "destroy all permanents of the chosen type" (Season of Gathering): what it costs the opponents less what it costs us

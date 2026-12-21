@@ -617,10 +617,9 @@
   },
   {
    "card": "The Pandorica",
-   "variation": "unread: a tail",
+   "variation": "trip3: untap another target nonland permanent, then it phases out while The Pandorica stays tapped (read/phase_out.js until source_tapped); play row in sim-part-trip3-test.js",
    "text": "",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "Teferi, Timeless Voyager",

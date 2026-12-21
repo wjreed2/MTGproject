@@ -159,7 +159,7 @@
   {
    "card": "March of Progress",
    "text": "Overload {6}{U}",
-   "variation": "overload of a token copy of one target (T326: read/keyword.js overloadCopyOk; one copy of each, sim-part-t326-test.js rows)",
+   "variation": "overload {6}{U} (702.96a-b): read since trip3 (the each form of copy_permanent's 'for each creature chosen this way'; played in scripts/sim-part-trip3-test.js)",
    "steps": [
     {
      "expect": {

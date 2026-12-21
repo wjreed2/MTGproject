@@ -22,6 +22,8 @@ const KEYWORDS_MODELLED = new Set(['cleave' /* T326: Game#cast mode 'cleave', cl
   'plot', 'monstrosity', 'riot', 'ravenous', 'bargain', 'harmonize', 'freerunning', 'impending',   // K7b: Game#castable
   'fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with',   // K7c: k7c.js
   'station',   // K7d: k7d.js
+  'more than meets the eye', 'convert', 'living metal',   // c5c34c: Game#castable 'mtmte', read/transform_flip.js, Game#isCreature
+  'offering',   // c5c34c: live/legal.js altInfo 'offering' (the person's cast mode, the AI seats' live/driver.js aiAltCasts), as emerge
   'compleated',   // P40: Game#cast obj.phyLife, Game#_entered (702.150a)
   'level up',   // K7e: k7e.js
   'sunburst',   // P39b: cards.js keywordTriggers + Game#_entered, from read/keyword.js
@@ -648,7 +650,8 @@ function buildDef(entry) {
     // (cast transformed: disturb) and on the battlefield alike.
     if (def.layout === 'transform') back.mv = def.mv;
     // the back face's printed power and toughness are the card row's (the card data's own figure is not always the printed one)
-    { const f2 = Array.isArray(row.faces_json) ? row.faces_json[1] : null; if (def.layout === 'transform' && back.hasPT && f2 && /^-?\d+$/.test(String(f2.power)) && /^-?\d+$/.test(String(f2.toughness))) { back.basePower = +f2.power; back.baseToughness = +f2.toughness; } }
+    { const f2 = Array.isArray(row.faces_json) ? row.faces_json[1] : null; if (def.layout === 'transform' && (back.hasPT || (back.subLc || []).includes('vehicle')) && f2 &&/^-?\d+$/.test(String(f2.power)) && /^-?\d+$/.test(String(f2.toughness))) { if (!back.hasPT) back.hasPT = true; back.basePower = +f2.power; back.baseToughness = +f2.toughness; } }   // (c5c34c: a Vehicle back face the card data gave no P/T, Arcee, Acrobatic Coupe: the row's)
+    if (back.rdKw && (back.keywords.has('convert') || back.keywords.has('living metal'))) { delete back.rdKw.convert; delete back.rdKw['living metal']; }   // c5c34c: read again now that the face is whole (layout, P/T)
     def.backDef = back;
     if (def.layout === 'transform') def.identity = Array.isArray(row.color_identity_json) ? row.color_identity_json : null;   // P47: read/keyword.js transform (a back face's colour indicator)
     // e2 (Westvale Abbey // Ormendahl): the card data has no colour indicator (204). When neither face has a coloured mana symbol
@@ -829,8 +832,13 @@ function buildDef(entry) {
   require('./read/amount').parse(def);        // P35: every amount's words read once (n.rda)
   require('./read/amount').mark(def);         // P35: an amount no one can work out marks its effect unread (after every part reader, castOptions' and these)
   require('./read/optional').parse(def);      // P37: "you may" / "up to N" / "any number of": who decides and what it gates; last, after every part reader (e.rdMay, e.rd.may)
+  // trip3: the card's data, kept for a text-changing effect (text-fx.js builds the card again from its words changed, 612)
+  if (!entry.isBack && entry.faceIndex == null && entry.row && entry.ir) for (const d of [def, def.backDef, def.prepDef].filter(Boolean)) if (!ENTRY.has(d)) ENTRY.set(d, entry);
   return def;
 }
+const ENTRY = new WeakMap();
+/** The card data a def was built from (a face: its card's), or null. */
+const entryOf = d => (d && (ENTRY.get(d) || (d.formBase && ENTRY.get(d.formBase)))) || null;
 
 const NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
 const COLOUR_LETTER = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
@@ -960,8 +968,16 @@ function altKeywordOptions(def) {
     const rk = k === 'freerunning' ? require('./read/keyword').kw(def, 'freerunning') : null;
     const m = k === 'freerunning' ? null : new RegExp('(?:^|\\n)' + k + '\\s*((?:\\{[^}]+\\})+)', 'i').exec(own);
     def[k] = k === 'freerunning' ? (rk ? rk.cost : null) : mana(def.keywords.get(k)) || (m ? m[1].toUpperCase() : null);
+    if (rk && rk.parts && rk.parts.length) def.freerunParts = rk.parts;   // a cost that is not mana (Escape Detection: Game#castable / Game#cast)
     if (!def[k]) def.optUnread = (def.optUnread || []).concat(k + ' cost not read: ' + (def.keywords.get(k) || '(none)'));
     drop(new RegExp('^' + k + '\\b|\\bits ' + k + ' cost if\\b', 'i'));
+  }
+  // trip3: offering (702.48: "Snake offering"): cast any time you could cast an instant by sacrificing a permanent of that subtype,
+  // paying the difference in mana costs (Game#castable / #spellCost mode 'offering', Game#offerCands). Only on a card that has it.
+  if (def.keywords.has('offering')) {
+    const sub = String(def.keywords.get('offering') || '').trim().toLowerCase();
+    if (/^[a-z]+$/.test(sub) && new RegExp('(?:^|\\n)' + sub + ' offering\\b', 'i').test(own)) { def.offering = sub; drop(/^[a-z]+ offering\b/i); }
+    else def.optUnread = (def.optUnread || []).concat('offering not read: ' + (sub || '(none)'));
   }
   if (def.keywords.has('impending')) {
     const re = /^\s*(\d+)\s*[—–-]\s*((?:\{[^}]+\})+)\s*$/;
@@ -1197,6 +1213,42 @@ function shareHostAll(def) {
     if (f && !f.controller && !f.all && /^shares? a (?:colou?r|creature type) with (?:equipped|enchanted) creature$/.test(String(f.text || '')) && /^creatures that share\b/i.test(String(a.text || '').trim())) a.applies_to = Object.assign({}, f, { all: true });
   }
 }
+// c5 (Blast-Furnace Hellkite): "Creatures attacking your opponents have double strike" filed as creatures "you" control: no
+// controller is named, so any player's creature attacking one of your opponents (filter.js "attacking your opponents")
+function attackingOppsAll(def) {
+  for (const a of def.abilities || []) {
+    const f = a && a.kind === 'static' && a.applies_to;
+    if (f && f.controller === 'you' && /^creatures attacking (?:one of )?your opponents$/.test(String(f.text || '')) && /^creatures attacking (?:one of )?your opponents\b/i.test(String(a.text || '').trim())) a.applies_to = Object.assign({}, f, { controller: 'any' });
+  }
+}
+// c5c34c (Kellan, Planar Trailblazer): "{1}{R}: If Kellan is a Scout, it becomes …" filed with the card's own (short) name in the
+// condition: the condition is this creature's (read/branch.js 'is', who 'self')
+function ownNameCond(def) {
+  const full = String(def.name || '').split(' // ')[0], short = full.split(',')[0].trim();
+  if (!short || !def.types || !def.types.has || !def.types.has('creature')) return;
+  const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp('^(if|as long as) (?:' + esc(full) + '|' + esc(short) + ') (is|isn\'t) (an? [a-z]+)$', 'i');
+  (function walk(l) { for (const e of l || []) { if (!e || typeof e !== 'object') continue; const c = e.condition, t = c && String(c.text || '').trim();
+    if (t && re.test(t)) e.condition = Object.assign({}, c, { text: t.replace(re, (m0, a, b, x) => a + ' this creature ' + b + ' ' + x) }), delete e.condition.rd;
+    walk(e.sub); walk(e.then); walk(e.else); } })((def.abilities || []).flatMap(a => (a && a.effects) || []));
+  // one condition over every effect of the ability ("If Kellan is a Detective, it becomes a 3/2 … Rogue and gains double strike"):
+  // asked once, before any of them (608.2c), not again after the first has made it a Rogue: one branch holding them all
+  for (const a of def.abilities || []) {
+    const es = (a && a.effects) || [], t = es.length > 1 && es[0] && es[0].condition && String(es[0].condition.text || '');
+    if (!t || !/^(if|as long as) this creature (is|isn't) an? [a-z]+$/i.test(t) || !es.every(e => e && e.condition && String(e.condition.text || '') === t)) continue;
+    a.effects = [{ op: 'branch', condition: { text: t }, sub: es.map(e => { const x = Object.assign({}, e); delete x.condition; return x; }), text: a.text }];
+  }
+}
+// c5c34c (Glittering Frost): "Enchanted land is snow." filed as a granted keyword Snow with no subject: snow is a supertype
+// (205.4a), not a keyword; the host's type line gains it (read/change_type.js supers, layer 4)
+function enchantedSnow(def) {
+  for (const a of def.abilities || []) {
+    if (!a || a.kind !== 'static' || !/^enchanted (land|creature|permanent|artifact) is snow\.?$/i.test(String(a.text || '').trim()) || !Array.isArray(a.effects) || a.effects.length !== 1) continue;
+    const e = a.effects[0], ty = /^enchanted (\w+)/i.exec(a.text.trim())[1].toLowerCase();
+    if (!e || e.op !== 'grant_keyword' || String(e.keyword || '').toLowerCase() !== 'snow' || e.target || e.condition) continue;
+    a.effects = [{ op: 'change_type', target: { who: 'any', object: Object.assign(ty === 'permanent' ? {} : { types: [ty] }, { text: 'enchanted ' + ty }) }, becomes: { in_addition: true }, duration: 'while_condition', text: a.text.trim() }];
+  }
+}
 // T326: "As long as equipped creature is a Human or an Angel, it has vigilance" (Bladed Bracers) filed with the condition's words
 // as the target's too ("equipped creature is a Human or an Angel"): the target is the subject; the condition (read/branch.js
 // 'is', host) is what asks the rest
@@ -1236,6 +1288,9 @@ function castOptions(def, entry) {
   mayHaveYouDrawBranch(def);
   payWhenBranch(def);
   shareHostAll(def);
+  attackingOppsAll(def);
+  enchantedSnow(def);
+  ownNameCond(def);
   condCopiedTarget(def);
   hostColourSubject(def);
   for (const a of def.abilities || []) if (a && Array.isArray(a.effects)) a.effects = splitCtlDamage(a.effects);
@@ -1571,7 +1626,7 @@ function finishDef(def) {
   chooseColorsBranch(def);                      // T326 (Seal of the Guildpact): "As this enters, choose two colors." filed as a bare branch
   enchantLineAlone(def);                        // e2 (Temporal Isolation): "Flash\nEnchant creature" filed as one static
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
-  def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; def.ninjutsu = null;
+  def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; delete def.exileAbilities; def.ninjutsu = null;
   // T223: a Vehicle is a creature only while crewed (Game#isCreature) when it HAS crew (702.122); one with no crew keyword becomes a
   // creature only by its own words (Weatherlight Compleated's phyresis counters, Phantom Train, Honeymoon Hearse): a plain artifact
   // to the engine, its change_type making it a creature (before, it was "never crewed" and could never be one)
@@ -1612,7 +1667,20 @@ function finishDef(def) {
   // T88: an amass effect with no words of its own reads its ability's (read/keyword.js amassOf, cached on the effect)
   { const RK = require('./read/keyword'), walkA = (a, es) => { for (const e of es || []) { if (e && typeof e === 'object') RK.amassOf(e, a); if (e && e.sub) walkA(a, e.sub); } };
     for (const a of def.abilities) if (a && /\bamass/i.test(String(a.text || ''))) walkA(a, a.effects); }
+  // c5c34c (Ultra Magnus, Armored Carrier): "Whenever ~ attacks, attacking creatures you control gain indestructible until end of turn. If
+  // those creatures have total power 8 or greater, …": "those creatures" are the attacking creatures you control; the condition says
+  // so in its own words (read/branch.js total_power atk), "those creatures" alone stays unread
+  for (const a of def.abilities) {
+    if (!a || a.kind !== 'triggered' || !/\battacking creatures you control gain [^.]*\. if those creatures have total power \d+ or greater\b/i.test(String(a.text || ''))) continue;
+    (function walk(es) { for (const e of es || []) { if (!e || typeof e !== 'object') continue;
+      const m = e.condition && /^if those creatures have total power (\d+) or greater$/i.exec(String(e.condition.text || '').trim());
+      if (m) e.condition = Object.assign({}, e.condition, { text: 'If attacking creatures you control have total power ' + m[1] + ' or greater', rd: undefined });
+      walk(e.sub); walk([].concat(e.then || [])); walk([].concat(e.else || [])); } })(a.effects);
+  }
   def.abilities.forEach((a, idx) => {
+    // c5 (Jetfire, Ingenious Scientist): "…: Target player adds that much {C}." filed as a mana ability: it targets, so it is not one
+    // (605.1a); an activated ability that uses the stack, as Radiant Lotus's
+    if (a && a.kind === 'mana' && a.cost && /^[^"]*?:\s*target player adds\b/i.test(String(a.text || ''))) a.kind = 'activated';
     const rec = { a, idx };
     // "Sacrifice this creature" filed as an unread cost (Caustic Caterpillar, Seal of Cleansing): the sacrifice-itself cost
     if (a.cost && !a.cost.sacrifice && /^sacrifice (this|~) ?(creature|enchantment|artifact|permanent|land|equipment|aura|vehicle)?$/i.test(String(a.cost.other || '').trim())) a.cost = Object.assign({}, a.cost, { sacrifice: { or_self: true }, other: null });
@@ -1639,6 +1707,7 @@ function finishDef(def) {
     if (a.kind === 'activated') {
       const rz = require('./read/activated').read(a, def);
       if (rz.zone === 'hand') { def.handAbilities.push(rec); return; }
+      if (rz.zone === 'exile') { rec.gyKeep = true; (def.exileAbilities = def.exileAbilities || []).push(rec); return; }   // T3 (Torrent Elemental; only on a card that has one)
       if (rz.zone === 'graveyard' || rz.zone === 'command') { if (rz.gyKeep) rec.gyKeep = true; if (rz.gyExileKinds) rec.gyExileKinds = rz.gyExileKinds; (rz.zone === 'command' ? def.cmdAbilities : def.gyAbilities).push(rec); return; }
     }
     // T249 (Clamavus: "Each creature you control gets +1/+1 for each +1/+1 counter on it", its "for each …" filed as the pump's
@@ -1662,10 +1731,22 @@ function finishDef(def) {
     { const gm = /secretly choose a number between \d+ and \d+ that hasn'?t been chosen\. if you do, an opponent guesses which number you chose, then you reveal the number you chose\./i.exec(String(a.text || ''));
       if (gm && a.effects && !a.effects.some(e => e && e.op === 'choose')) a.effects = [{ op: 'choose', text: gm[0] }].concat(a.effects); }
     // (T326 Setzer, Wandering Gambler: filed as deal_combat_damage, the Vehicle line's event, too: any event but its own)
-    if (a.kind === 'triggered' && a.trigger && a.trigger.event !== 'state_trigger' && /^whenever (?:you|a player) wins? a coin flip, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event !== 'state_trigger' && /^whenever (?:you|a player) (?:wins?|loses?) a coin flip, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });   // (c5c34c: and loses, Karplusan Minotaur)
     // e2 (Zidane, Tantalus Thief): "Whenever an opponent gains control of a permanent from you, …" filed as a leaves trigger: a change of
     // control is no leaving (read/trigger_state_trigger.js 'opp_took' hears Game#takeControl's lost_control)
     if (a.kind === 'triggered' && a.trigger && a.trigger.event !== 'state_trigger' && /^whenever an opponent gains control of a permanent from you, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
+    // c5c34c (Risky Move): "When you gain control of this enchantment from another player, …" filed as an upkeep trigger (the line
+    // before it): a change of control (read/trigger_state_trigger.js 'gained_control' hears Game#takeControl's gained_control)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event !== 'state_trigger' && /^when you gain control of this (?:enchantment|creature|artifact|permanent) from another player, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
+    // c5c34c (Mindlink Mech): 'Whenever this Vehicle becomes crewed for the first time each turn, …' filed with no trigger and its head as the
+    // effect's condition: the data's shape for that head (Mighty Servant of Leuk-o), which read/keyword.js crewedTriggers makes becomes_crewed
+    if (a.kind === 'triggered' && !(a.trigger && a.trigger.event) && /^whenever this vehicle becomes crewed for the first time each turn, /i.test(String(a.text || '').trim())) {
+      a.trigger = { event: 'activates_ability', subject: { or_self: true, text: 'this Vehicle becomes crewed for the first time each turn' }, controller_scope: 'you', once_each_turn: true, condition: null };   // (Mighty Servant of Leuk-o's shape)
+      if (Array.isArray(a.effects)) a.effects = a.effects.map(x => (x && x.condition && /^whenever this vehicle becomes crewed for the first time each turn$/i.test(String(x.condition.text || '').trim()) ? Object.assign({}, x, { condition: undefined }) : x));
+    }
+    // c5c34c (Curator of Sun's Creation): 'Whenever you discover, …' filed under another event: discovering (read/trigger_state_trigger.js
+    // 'discovered' hears effects.js discover's 'discovered'), its once-each-turn kept
+    if (a.kind === 'triggered' && /^whenever you discover, /i.test(String(a.text || '').trim()) && !(a.trigger && a.trigger.event === 'state_trigger')) a.trigger = { event: 'state_trigger', subject: null, condition: null, once_each_turn: /\bthis ability triggers only once each turn\.?$/i.test(String(a.text || '').trim()) || undefined };
     // T326 (Setzer, Wandering Gambler): "…, flip a coin." filed as a branch on the words "flip a coin" with nothing under it: the flip
     // itself (read/flip_coin.js 'one'; what a won flip does is another trigger's, "whenever you win a coin flip")
     if (a.effects && a.effects.length === 1 && a.effects[0] && a.effects[0].op === 'branch' && !(a.effects[0].sub || []).length && /^(?:you may )?flip a coin\.?$/i.test(String((a.effects[0].condition && a.effects[0].condition.text) || '').trim())) a.effects = [{ op: 'flip_coin', text: String(a.effects[0].condition.text).trim() }];
@@ -1719,6 +1800,8 @@ function finishDef(def) {
     // T326 day D (Sengir, the Dark Baron): "Whenever another player loses the game, …" filed as a lifeloss trigger: the player_lost
     // event (Table#eliminate: each other seat hears it, so "another" always holds)
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'lifeloss' && /^whenever another player loses the game, /i.test(String(a.text || '').trim())) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'any' };
+    // c5c34c (Withengar Unbound): "Whenever a player loses the game, …" filed as a state trigger: the player_lost event (Table#eliminate)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'state_trigger' && /^whenever a player loses the game, /i.test(String(a.text || '').trim())) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'any' };
     // e2 (Zagoth Mamba): "Whenever this creature mutates, …" with no trigger in the data: the mutate event of the creature itself
     // (the shape the data gives Archipelagore's; Game aliasOf hears 'mutates' for this object only)
     if (a.kind === 'triggered' && !a.trigger && /^whenever this creature mutates, /i.test(String(a.text || '').trim())) a.trigger = { event: 'mutates', controller_scope: 'you', subject: { or_self: true } };
@@ -1761,6 +1844,17 @@ function finishDef(def) {
       a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'any' };
       a.effects = (a.effects || []).map(x => x && x.condition && /^when enchanted player loses the game$/i.test(String(x.condition.text || '').trim()) ? Object.assign({}, x, { condition: null }) : x);
     }
+    // trip3 (The War Doctor): "Whenever one or more other permanents phase out and whenever one or more other cards are put into exile
+    // from anywhere, …" filed as a leaves trigger: the exile batches (read/trigger_exiled.js phased: also Game#phaseOutWith's batches)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'ltb' && /^whenever one or more other permanents phase out and whenever one or more other cards are put into exile from anywhere, /i.test(String(a.text || '').trim())) a.trigger = { event: 'exiled', controller_scope: 'any', condition: null };
+    // trip3 (Forgotten Cellar): "When you unlock this door, …" filed as a transforms trigger: a door's own trigger (read/trigger_etb.js
+    // door; Game#unlock)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'transforms' && /^when you unlock this door, /i.test(String(a.text || '').trim())) a.trigger = { event: 'etb', subject: { or_self: true }, controller_scope: 'you', condition: null };
+    // trip3 (Avatar Aang): "Whenever you waterbend, earthbend, firebend, or airbend, …" filed as a combat damage trigger whose
+    // condition is its head: the bend event of any of the four (Game#bend emits it for each kind)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'deal_combat_damage' && (!a.trigger.condition || /^whenever you waterbend, earthbend, firebend, or airbend$/i.test(String(a.trigger.condition.text || '').trim())) && /^whenever you waterbend, earthbend, firebend, or airbend, /i.test(String(a.text || '').trim())) a.trigger = { event: 'bend', controller_scope: 'you', condition: null };
+    // T3 (Dream Devourer): "Whenever you foretell a card, …" filed as an exiled trigger whose condition is its own head: Game's foretold event
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'exiled' && /^whenever you foretell a card, /i.test(String(a.text || '').trim()) && (!a.trigger.condition || /^whenever you foretell a card$/i.test(String(a.trigger.condition.text || '').trim()))) a.trigger = { event: 'foretold', controller_scope: 'you', condition: null };
     if (a.kind === 'triggered' && !a.trigger && /^whenever (a player|an opponent) loses the game, /i.test(String(a.text || '').trim())) {
       const who =/^whenever an opponent/i.test(String(a.text).trim()) ? 'opp' : 'any';
       a.trigger = { event: 'player_lost', controller_scope: who === 'opp' ? 'opponent' : 'any', condition: null, who };
@@ -1855,6 +1949,10 @@ function finishDef(def) {
         Object.defineProperty(ct, 'rdOwnSentence', { value: true, enumerable: false, writable: true, configurable: true });
         return [ct, kw]; });
     }
+    // c5c34c (Hunted by The Family): the villainous choice's 'That creature becomes a 1/1 white Human creature and loses all abilities.' is read
+    // from its own sentence (read/change_type.js rdOwnSentence), not the ability's head around it (read/modal.js each_target)
+    if (/^choose up to (?:one|two|three|four|five) target creatures you don'?t control\. for each of them, that creature'?s controller faces a villainous choice — /i.test(String(a.text || '').trim()))
+      for (const md of (a.effects || []).filter(e => e && e.op === 'modal' && e.modes && Array.isArray(e.modes.options))) for (const o of md.modes.options) for (const x of [].concat(o)) if (x && x.op === 'set_pt' && x.text) Object.defineProperty(x, 'rdOwnSentence', { value: true, enumerable: false, writable: true, configurable: true });
     // trip3 (Portent Tracker): "Choose target battle. If an opponent protects it, remove a defense counter from it. Otherwise, put a
     // defense counter on it.": one target battle (the data gives each branch a target of its own, a "Battle" subtype): the first
     // branch's removal holds it; the put is on that same battle (rdPrevE: read/put_counter.js anaphor 'prev')
@@ -2081,6 +2179,14 @@ function finishDef(def) {
       def.triggers.push({ a, idx: 'case_solve', caseSolve: true });
       if (Array.isArray(def.abilities)) def.abilities.push(a);
     }
+  }
+  // c5c34c (Tombstone Stairwell): "At the beginning of each end step and when this enchantment leaves the battlefield, …" filed as
+  // the end step's trigger alone: the leaving half is a record of its own, the same words (read/destroy.js src_tokens)
+  for (const r of (def.triggers || []).slice()) {
+    const ra = r && r.a;
+    if (!ra || !ra.trigger || ra.trigger.event !== 'end_step' || !/^at the beginning of each end step and when this [a-z]+ leaves the battlefield, /i.test(String(ra.text || '').trim())) continue;
+    const lt = String(ra.text).trim().replace(/^at the beginning of each end step and when (this [a-z]+) leaves the battlefield, /i, (m0, w) => 'When ' + w + ' leaves the battlefield, ');
+    def.triggers.push({ a: Object.assign({}, ra, { text: lt, trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you', condition: null } }), idx: r.idx + ':ltb', endLtb: true });
   }
   // K8b: reconfigure <mana> (702.151a): "[Cost]: Attach this permanent to another target creature you control. Activate only as a
   // sorcery." and "[Cost]: Unattach this permanent. Activate only if this permanent is attached to a creature and only as a
@@ -2313,6 +2419,13 @@ function keywordTriggers(def) {
     if (e && e.op === 'modal' && /^(?:this (?:aura|enchantment|creature|artifact)|~) deals (\d+) damage to that player or a planeswalker that player controls\.?$/i.test(String(e.text || '').trim()) && e.modes && Array.isArray(e.modes.options) && e.modes.options.length === 2 && e.modes.options.every(o => [].concat(o).length === 1 && [].concat(o)[0].op === 'damage')) {
       const d0 = [].concat(e.modes.options[0])[0];
       r.a.effects[r.a.effects.indexOf(e)] = { op: 'damage', n: d0.n, target: { who: 'that_player' }, text: e.text };
+    }
+    // trip3 (Hidetsugu Consumes All): "Exile this Saga, then return it to the battlefield transformed under your control." filed as the
+    // exile, a reanimate of the same words and a transform_flip "transformed": the shape Okiba Reckoner Raid's data has (the exile,
+    // then the transform_flip with the return's words: read/transform_flip.js 'return')
+    if (e && e.op === 'exile' && /^exile this saga\.?$/i.test(String(e.text || '').trim())) {
+      const L = r.a.effects, i = L.indexOf(e), rn = L[i + 1], tf = L[i + 2];
+      if (rn && tf && rn.op === 'reanimate' && tf.op === 'transform_flip' && /^then return it to the battlefield transformed under your control\.?$/i.test(String(rn.text || '').trim()) && /^transformed$/i.test(String(tf.text || '').trim())) { tf.text = rn.text; delete tf.rd; L.splice(i + 1, 1); if (e.target && e.target.object && e.target.object.or_self) e.target = { who: 'you', object: { or_self: true } }; delete e.zone_from; delete e.rd; }
     }
     // T326 (Okiba Reckoner Raid): "Exile this Saga" filed with no target: this permanent, as the data files Fable of the Mirror-Breaker's
     if (e && e.op === 'exile' && !e.target && /^exile this (?:saga|creature|permanent|enchantment|artifact|land)\.?$/i.test(String(e.text || '').trim())) e.target = { who: 'you', object: { or_self: true } };
@@ -2558,6 +2671,8 @@ function keywordTriggers(def) {
   RK.renownTriggers(def);
   RK.crewedTriggers(def);   // P51: "whenever this Vehicle becomes crewed" (Game#crew)
   const dropKw = re => { for (const z of ['replacements', 'triggers', 'statics']) if (def[z]) def[z] = def[z].filter(r => r.keyword || !re.test(String(r.a.text || '').trim())); };
+  // c5c34c (Bifur): the data's own 'Storied' static holding the reminder's words (branch + choose) goes: Game#storyCheck runs the keyword
+  if (kw.has('storied')) { const swap = def.rdKwSwap || (def.rdKwSwap = new Map()); for (const z of ['replacements', 'triggers', 'statics']) if (def[z]) def[z] = def[z].filter(r => { if (r.keyword || !/^storied$/i.test(String(r.a.text || '').trim())) return true; if (typeof r.idx === 'number') swap.set(r.idx, null); return false; }); }
   // Sunburst (702.44a): "If this object is entering the battlefield as a creature, it enters with a +1/+1 counter on it for
   // each color of mana spent to cast it. Otherwise, it enters with that many charge counters on it." Game#_entered counts
   // (read/keyword.js coloursSpent); def.sunburst = the instances (702.44c). The card data's spelled-out copies go.
@@ -2587,6 +2702,15 @@ function keywordTriggers(def) {
           target: { who: 'you', object: { sub: ['Spirit'], controller: 'you', zone: 'graveyard', mv_cmp: { op: '<=', n: r.param } }, n_targets: 1 } }],
         text: `Soulshift ${r.param} (When this creature dies, ${words}.)` }, idx: idx++, keyword: true, soulshift: r.param });
     }
+  }
+  // c5c34c (Kodama of the Center Tree): "~ has soulshift X, where X is the number of Spirits you control.": the soulshift trigger, X the
+  // Spirits its controller controls as the trigger targets (filter.js mv_cmp spirits; read/grant_keyword.js 'soulshift_spirits')
+  if (/\bhas soulshift X, where X is the number of Spirits you control\./.test(String(def.text || '')) && !(def.triggers || []).some(r => r && r.soulshift)) {
+    const words = 'you may return target Spirit card with mana value X or less from your graveyard to your hand, where X is the number of Spirits you control';
+    def.triggers.push({ a: { kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' },
+      effects: [{ op: 'return_from_gy', zone_from: 'graveyard', zone_to: 'hand', text: 'you may return target Spirit card with mana value X or less from your graveyard to your hand',
+        target: { who: 'you', object: { sub: ['Spirit'], controller: 'you', zone: 'graveyard', mv_cmp: { op: '<=', n: 0, spirits: true } }, n_targets: 1 } }],
+      text: `Soulshift X (When this creature dies, ${words}.)` }, idx: idx++, keyword: true, soulshift: 'X' });
   }
   // Renown N (702.112a): "When this creature deals combat damage to a player, if it isn't renowned, put N +1/+1 counters on
   // it and it becomes renowned." An intervening if (603.4): checked as it triggers and as it resolves. A new object is not
@@ -3120,6 +3244,12 @@ function tokenDef(spec) {
   // T326: an Aura token's "enchant creature / land" (The Rani's Mark of the Rani, Preston Garvey's Settlement): its enchant keyword
   // (702.5; read/keyword.js enchantOf, Game's 704.5m check)
   { const en = /^\s*enchant (creature|land)\s*(?:[;.]|\n)/i.exec(String(spec.abilities_text || '')); if (en && tl.subtypes.some(x => /^aura$/i.test(x))) def.keywords.set('enchant', en[1].toLowerCase()); }
+  // c5c34c (Estrid, the Masked's Mask): "enchant permanent and umbra armor": both keywords and nothing else (702.5, 702.89); the words
+  // as the printed lines read/keyword.js reads them
+  let kwOnlyAura = false;
+  { const eu = /^\s*enchant (creature|land|permanent|artifact)(?: and (umbra|totem) armor)?\.?\s*$/i.exec(String(spec.abilities_text || ''));
+    if (eu && tl.subtypes.some(x => /^aura$/i.test(x))) { def.keywords.set('enchant', eu[1].toLowerCase()); if (eu[2]) def.keywords.set(eu[2].toLowerCase() + ' armor', null);
+      def.text = 'Enchant ' + eu[1].toLowerCase() + (eu[2] ? '\n' + eu[2][0].toUpperCase() + eu[2].slice(1).toLowerCase() + ' armor' : ''); kwOnlyAura = true; } }
   // T192: crew N (702.122) as one of the token's keyword items ("flying, crew 3"; a Vehicle token "with crew 1"): Game#crew
   // runs it from def.crew (finishDef; read/keyword.js reads the item)
   { const cr = /(?:^|[,;]\s*|\band\s+)crew (\d+)\.?\s*(?=[,;]|$)/i.exec(String(spec.abilities_text || '').replace(/\([^)]*\)/g, '').trim()); if (cr && /\bvehicle\b/i.test(spec.types || '')) def.keywords.set('crew', cr[1]); }
@@ -3131,7 +3261,7 @@ function tokenDef(spec) {
   // read by read/restriction.js cardRead like a card's own (Game#cardAttackWhy, Table#canBlock); a sentence it cannot read
   // stays in the token's words (unbuilt: the play skip and the lock's words:create_token).
   { const rs = tokenSelfRules(spec.abilities_text, spec.name); if (rs) { def.restrictions.push(...rs.rules); spec = Object.assign({}, spec, { abilities_text: rs.rest }); } }
-  let tokAbs = spec.abilities_text ? tokenAbilities(spec.abilities_text, spec.name) : [];   // (T326: the token's own name: tokenAbilities me)
+  let tokAbs = kwOnlyAura ? [] : spec.abilities_text ? tokenAbilities(spec.abilities_text, spec.name) : [];   // (T326: the token's own name: tokenAbilities me)
   // One triggered or activated ability in the granted-ability grammar ("Whenever you cast a noncreature spell,
   // this token deals 1 damage to each opponent."): compiled from its text.
   if (!tokAbs && spec.abilities_text && !/\n/.test(spec.abilities_text.trim())) {
@@ -3251,4 +3381,4 @@ function cdaNoEffects(def) {
     if (!require('./read/set_pt').early(e, a, d) || !e.rd || e.rd.form !== 'cda') a.effects = [];
   }
 }
-module.exports = { cleaveDef, TOKEN_KEYWORDS, awakenClause, everyType, keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };
+module.exports = { entryOf, cleaveDef, TOKEN_KEYWORDS, awakenClause, everyType, keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };

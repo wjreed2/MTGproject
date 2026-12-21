@@ -283,6 +283,9 @@ function readHead(text, def) {
   // or a land played that has them (Game#playLand emits 'play_card'; rd.playCard, rd.minTypes)
   // T326 (Recycle, Null Profusion): "Whenever you play a card" filed twice, as a cast trigger and a landfall one (read/trigger_landfall.js
   // reads the land played): this half is any spell you cast
+  // c5 (Prowl, Stoic Strategist): "Whenever a player plays a card exiled with ~": any player casts it, or plays it as a land
+  // (Game#playLand 'play_card'), straight from among the cards this permanent exiled (Game#move obj.leftXw)
+  if (/^whenever a player plays a card exiled with ~$/.test(head)) { Object.assign(rd, { xwSrc: true, playCard: true }); return rd; }
   if (/^whenever you play a card$/.test(head)) { const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts }); Object.assign(rd.adj, f.adj); return rd; }
   if (/^whenever you play a card with two or more card types$/.test(head)) { const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts, playCard: true, minTypes: 2 }); Object.assign(rd.adj, f.adj); return rd; }
   if (/^whenever you roll one or more dice$/.test(head)) return { alias: 'die_roll', adj: {} };
@@ -528,6 +531,7 @@ function fits(g, rd, evt, src, F) {
   if (rd.commanderSpell && !(o.isCommander && !evt.copy)) return false;     // T319: the spell is your commander
   if (rd.minTypes && ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].filter(t => o.def.types && o.def.types.has(t)).length < rd.minTypes) return false;   // Rendmaw
   if (evt.event === 'play_card' && !rd.playCard) return false;
+  if (rd.xwSrc && !(o.leftXw && o.leftXw === src)) return false;   // c5 (Prowl)
   if (rd.srcAttacking && !(src && src.zone === 'battlefield' && src.attacking)) return false;   // T23
   if (rd.ctlCommander && !g.bf.some(x => x.isCommander && (x.owner || g) === g)) return false;   // T326 batch 11 (903.3: your commander, on the battlefield under your control)
   if (rd.srcCtr && !(src && src.zone === 'battlefield' && ((src.counters && src.counters[rd.srcCtr.kind]) || 0) >= rd.srcCtr.n)) return false;   // T326 batch 11
@@ -548,6 +552,26 @@ function fits(g, rd, evt, src, F) {
   }
   if (rd.targets) {
     const tg = (evt.targets || []).filter(Boolean), tk = rd.targets;
+    let hits = targetHits(g, tk, evt, src, F);
+    // T289: "with a single target" / "with two or more targets" (k 'any'): every target counts, a player too (115.7a; Game#cast
+    // evt.nTargets); Lightning Bolt aimed at a player is a spell with a single target
+    if (tk.k === 'any' && evt.nTargets != null && evt.nTargets > tg.length) {
+      if (tk.min && evt.nTargets < tk.min) return false;
+      if (tk.single && evt.nTargets !== 1) return false;
+      return true;
+    }
+    if (!hits.length) return false;
+    if (tk.min && hits.length < tk.min) return false;
+    if (tk.only && hits.length !== tg.length) return false;
+    if (tk.single && new Set(tg).size !== 1) return false;
+  }
+  return true;
+}
+/** The cast spell's targets (as announced, evt.targets) that the head's "that targets <…>" words name (c5c34c: split out of fits,
+ *  so "put that many +1/+1 counters" counts them: Arcee, Acrobatic Coupe; filter.js quantity). */
+function targetHits(g, tk, evt, src, F) {
+  {
+    const tg = (evt.targets || []).filter(Boolean);
     const isC = x => x && x.def && (x.home || g).isCreature && (x.home || g).isCreature(x);
     const is1 = (x, t) => (t === 'permanent' ? true : t === 'creature' ? isC(x) : x.def.types.has(t) || (F ? F.hasSub(x.home || g, x, t) : (x.def.subLc || []).includes(t)));
     const modOk = x => !tk.modified || (!!x.counters && Object.values(x.counters).some(v => v > 0)) || (x.home || g).bf.some(y => y.attachedTo === x && (y.def.isEquipment || y.def.isAura));
@@ -558,20 +582,9 @@ function fits(g, rd, evt, src, F) {
     else if (tk.k === 'not_own') hits = tg.filter(x => typeOk(x) && (x.home || g) !== g);
     else if (tk.k === 'any') hits = tg;
     else hits = tg.filter(typeOk);
-    // T289: "with a single target" / "with two or more targets" (k 'any'): every target counts, a player too (115.7a; Game#cast
-    // evt.nTargets); Lightning Bolt aimed at a player is a spell with a single target
-    if (tk.k === 'any' && evt.nTargets != null && evt.nTargets > tg.length) {
-      if (tk.min && evt.nTargets < tk.min) return false;
-      if (tk.single && evt.nTargets !== 1) return false;
-      return true;
-    }
     if (tk.notSelf) hits = hits.filter(x => x !== src);   // e2 (Ivy)
-    if (!hits.length) return false;
-    if (tk.min && hits.length < tk.min) return false;
-    if (tk.only && hits.length !== tg.length) return false;
-    if (tk.single && new Set(tg).size !== 1) return false;
+    return hits;
   }
-  return true;
 }
 
 // ---------------------------------------------------------------------------------------------------- statics
@@ -590,4 +603,4 @@ function hearsCopy(rec, def) {
   return !rd.unread && !!rd.copy;
 }
 
-module.exports = { read, readHead, parse, fits, hearsCopy, spellFits, readSpellWords, extraOf, extraFits, EXTRA_RE };
+module.exports = { read, readHead, parse, fits, targetHits, hearsCopy, spellFits, readSpellWords, extraOf, extraFits, EXTRA_RE };

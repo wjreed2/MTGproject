@@ -122,6 +122,19 @@ function turnWhen(once, h, raw) {
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage', 'bounce', 'discard']);   // T55
 const READ = [
+  [/^if that creature shares a colou?r with the mana that land produced$/, () => ({ k: 'shares_mana_colour' })],   // c5c34c (C.A.M.P.: filter.js; the tapped_for_mana event's colour, Game#manaTapped)
+  [/^if it has the same name as one of the cards exiled with this artifact$/, () => ({ k: 'helix_name' })],   // c5c34c (Spellweaver Helix: filter.js; ctx.helixOther)
+  [/^for each nonland card exiled this way$/, () => ({ k: 'per_exiled_rider' })],   // c5c34c (The Parting of the Ways: read/put_counter.js per_exiled_mv does the each; true as it runs)
+  // c5c34c (The Seventh Doctor): the controller chooses a card in hand, the defending player guesses whether its mana value is
+  // greater than the artifacts its controller controls (filter.js guess_mv: ctx.guessCard; effects.js play_from_zone pool 'guess')
+  [/^choose a card in your hand\. defending player guesses whether that card'?s mana value is greater than the number of artifacts you control\. if they guessed wrong$/, () => ({ k: 'guess_mv', vs: 'artifacts' })],
+  [/^if that spell doesn'?t target a creature you control$/, () => ({ k: 'gy_tax_rider' })],   // c5c34c (Mavinda, Students' Advocate: read/play_from_zone.js taxUnlessOwn; never true as the ability resolves)
+  // (here, not in READ_TAIL: WORDS 49 "if you exiled a … card this way" matches it and would keep it from the tail)
+  [/^if you exiled (\w+) or more cards this way$/, m => (num(m[1]) == null ? null : { k: 'exiled_way_n', n: num(m[1]) })],   // c5c34c (Portent of Calamity: ctx.exiledWayN, effects.js exile 'per_type')
+  // trip3 (Path of the Enigma): "Starting with you, each player votes for planeswalk or chaos. If planeswalk gets more votes, planeswalk. If
+  // chaos gets more votes or the vote is tied, chaos ensues." filed as one branch with no steps: the votes are cast (effects.js voteAt), and
+  // with no planar deck in these games neither outcome does anything (701.31, 901: Planechase only)
+  [/^starting with you, each player votes for planeswalk or chaos\. if planeswalk gets more votes, planeswalk\. if chaos gets more votes or the vote is tied, chaos ensues\.?$/, () => ({ k: 'planechase_vote' })],
   // T326 (Ashiok, Wicked Manipulator's Nightmares): "if a card was put into exile this turn", the same turn memory as "if one or
   // more cards were put into exile this turn" (READ_TAIL; Game#move exiledN). Here: a WORDS pattern names "a card … put into".
   [/^if a card was put into exile this turn$/, () => ({ k: 'turn', what: 'exiled', n: 1 })],
@@ -136,6 +149,11 @@ const READ = [
   // e2 (the Cases' solve conditions): "creatures you control have total power 8 or greater" (formidable's words too), "there are
   // five colors among permanents you control", "three or more creatures attacked this turn" (every player's, declared: turnLog)
   [/^(?:if|as long as) creatures you control have total power (\d+) or greater$/, m => ({ k: 'total_power', n: +m[1] })],
+  // c5 (Ultra Magnus, Armored Carrier): "Whenever ~ attacks, attacking creatures you control gain indestructible … If those creatures have total
+  // power 8 or greater, …": the attacking creatures you control now (filter.js total_power atk)
+  // c5 (Blitzwing, Cruel Tormentor): "target opponent loses life equal to … If no life is lost this way, …": the lose_life before it (effects.js ctx.lifeLost)
+  [/^if no life is lost this way$/, () => ({ k: 'no_life_way' })],
+  [/^if attacking creatures you control have total power (\d+) or greater$/, m => ({ k: 'total_power', n: +m[1], atk: true })],   // (c5c34c: cards.js says "those creatures" in these words, Ultra Magnus only)
   [/^(?:if|as long as) there are (\w+) colou?rs among permanents you control$/, m => (num(m[1]) ? { k: 'colors_among', n: num(m[1]) } : null)],
   [/^if (\w+) or more creatures attacked this turn$/, m => (num(m[1]) ? { k: 'n_attacked', n: num(m[1]) } : null)],
   // e2 (Springheart Nantuko): "If you didn't create a token this way" after "you may pay …. If you do, create a token …": the
@@ -178,6 +196,9 @@ const READ = [
   // this turn, untap each creature you control" (All-Out Assault): a delayed triggered ability the effect makes (603.7c), for
   // the rest of the turn (once, for "when you next"). runList makes it (effects.js turnWhen); its head is read by the trigger
   // reader of its event, like any trigger. Not about one object ("that creature", "target creature"): those are bound.
+  // c5c34c (Optimus Prime, Autobot Leader): "bolster 2. The chosen creature gains trample … When that creature deals combat damage to a
+  // player this turn, convert ~": once (603.7c), about the creature the effect before it acted on (effects.js turnWhen rd.lastObj)
+  [/^when that creature deals combat damage to a player this turn$/, () => ({ k: 'turn_when', event: 'deal_combat_damage', head: 'Whenever a creature deals combat damage to a player', once: true, those: true, lastObj: true })],
   [/^(whenever|when you next) (.+?) this turn$/, (m, t, raw) => turnWhen(m[1] !== 'whenever', m[2], raw)],
   // T265: "Until your next turn, whenever <event>, <effect>" (Tamiyo Meets the Story Circle), "until end of turn, whenever …"
   // (Electric Seaweed) where the data keeps the duration in the condition: the same delayed trigger, lasting until its
@@ -254,6 +275,9 @@ const READ = [
   [/^if they match$/, () => ({ k: 'secret_match' })],   // T326 (Expert-Level Safe: effects.js reveal 'secret_num', ctx.secretMatch)
   [/^if they guessed right$/, () => ({ k: 'guessed_right' })],
   // T326 (Chandra, Fire of Kaladesh): "If Chandra has dealt 3 or more damage this turn": this object, its name or "this creature" (Game#noteDealt obj.dealtAmt)
+  // trip3 (Vessel of the All-Consuming): "Whenever this creature deals damage to a player, if it has dealt 10 or more damage to that
+  // player this turn": what this object dealt the damaged player this turn (Game#noteDealt obj.dealtPl; filter.js the event's victim)
+  [/^if it has dealt (\w+) or more damage to that player this turn$/, (m, t, raw) => (num(m[1]) == null ? null : { k: 'self_dealt_pl', n: num(m[1]) })],
   [/^if (?!(?:a|an|another|that|target|each|any|one|it)\b)(?:this [a-z]+|~|[a-z][a-z'-]*) has dealt (\w+) or more damage this turn$/, m => (num(m[1]) == null ? null : { k: 'self_dealt', n: num(m[1]) })],
   // T326 (Rashmi, Eternities Crafter): "if it's a spell with lesser mana value": the card revealed, a nonland card whose mana value is
   // less than the spell that set off the trigger's
@@ -1083,6 +1107,7 @@ const READ_TAIL = [
   // T128: "If excess damage was dealt this way" (Orbital Plunge), "… to that creature / to a creature this way" (Torch the Witness,
   // Vikya, Scorching Stalwart: a planeswalker's excess does not count)
   [/^if excess damage was dealt to (?:that|a) creature this way$/, () => ({ k: 'excess_way', cr: true })],
+  [/^if excess damage would be dealt to that creature this way$/, () => ({ k: 'excess_way', would: true })],   // c5 (Megatron): the damage before it sent it to the controller (effects.js ctx.excessWould)
   [/^if excess damage was dealt(?: to a permanent)? this way$/, () => ({ k: 'excess_way' })],   // (T300: Orbital Plunge, one creature dealt damage: "to a permanent" left out)
   // T16: "if three or more mana from creatures was spent to cast it" (Inga and Esika): the units the spell was paid with, by
   // what made each (Game#settleSpent obj.spentKinds)
@@ -1154,7 +1179,7 @@ const READ_TAIL = [
   [/^if this creature has (defender|flying|trample|haste|vigilance|reach|menace|first strike|double strike|deathtouch|lifelink)$/, m => ({ k: 'has_kw', who: 'self', kw: m[1] })],
   [/^if it doesn'?t have (defender|flying|trample|haste|vigilance|reach|menace|first strike|double strike|deathtouch|lifelink)$/, m => ({ k: 'has_kw', who: 'it', kw: m[1], neg: true })],
   [/^if it'?s not suspected$/, () => ({ k: 'state', who: 'it', what: 'suspected', neg: true })],
-  [/^if this creature is on the battlefield$/, () => ({ k: 'on_bf' })],
+  [/^if this (?:creature|enchantment|artifact|permanent) is on the battlefield$/, () => ({ k: 'on_bf' })],   // (c5c34c: Tombstone Stairwell's enchantment)
   // P/T of the event's creature against this creature's: "if that creature's power is greater than this creature's" (Pelt
   // Collector), "if that creature has greater power or toughness than this creature" (Evolving Adaptive), "if it has greater
   // power or toughness than Hulkling", "if its power is greater than this creature's power or its toughness is greater than
@@ -1338,7 +1363,8 @@ const READ_TAIL = [
   [/^if (?:this creature|this vehicle|~) attacked or blocked this combat$/, () => ({ k: 'eoc_fought' })],   // T326 (Daredevil Dragster: the end-of-combat event's fighters, read/trigger_turn_ends.js)
   [/^if one or more ([a-z]+) cards were put into that graveyard this way$/, m => ({ k: 'milled_type', type: m[1] })],   // T326 (Helm of Obedience: the mill before it, ctx.milled)
   [/^if the revealed land card was an? [a-z]+$/, () => ({ k: 'by_dmg_double' })],   // T326 (Goblin Charbelcher: read/damage.js doubleIfHit on the damage before it)
-  [/^if mana from a treasure was spent to activate this ability$/, () => ({ k: 'treasure_act' })],   // T326 (Forsworn Paladin: Game#activate ctx.treasureMana)
+  [/^if mana from a treasure was spent to activate this ability$/, () => ({ k: 'treasure_act' })],
+  [/^if life was paid to activate it$/, () => ({ k: 'life_paid_act' })],   // c5c34c (Verrak, Warped Sengir: the activation's life, Game#actEvent evt.lifePaid)   // T326 (Forsworn Paladin: Game#activate ctx.treasureMana)
   // T326 (Brass Herald): "As this creature enters, choose a creature type." filed as a branch with no sub: the choice is made as it
   // enters (game.js enterChoices, read/choose.js); the branch itself does nothing
   // ("Choose a card name." is not here: The Clone Saga III heads a delayed trigger with it, READ_TAIL choose_name_then)
@@ -1513,8 +1539,8 @@ const WORDS = [
   /^(?:adamant — )?if (?:((?:\{[wubrgc]\})+)|at least (\w+) (white|blue|black|red|green|colorless) mana|at least (\w+) mana of the same colou?r) was spent to cast (?:it|this spell|that spell)$/,   // 74
   /^if mana from a treasure was spent to cast (it|that spell|this spell)$/,   // 75
   /^if it targets an? ([a-z]+)(?: or ([a-z]+))? spell$/,   // 76
-  /^becomes level (\d+)$/,   // 77
-  /^(?:this class is )?level (\d+)$/,   // 78
+  /^(?:this class )?becomes level (\d+)$/,   // 77 (c5c34c, Builder's Talent: "this Class becomes level 3": the trigger's own level, rec.minLevel)
+  /^(?:this class is )?level (\d+)(?: or higher)?$/,   // 78 (c5c34c, Builder's Talent: "this Class is level 2 or higher": rec.minLevel, cards.js)
   /^deals combat damage to a player$/,   // 79
   /^a spell or ability you control counters a spell$/,   // 80
   /^becomes the target of a spell$/,   // 81

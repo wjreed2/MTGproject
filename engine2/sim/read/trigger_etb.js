@@ -274,8 +274,15 @@ function read(rec, def) {
   else if (def && !def.isPermanent && /^when that (?:permanent|creature) enters, /i.test(String(rec.a.text || '').trim())
     && (def.statics || []).some(r => r && r.a && (r.a.effects || []).some(e => e && (e.op === 'reanimate' || e.op === 'return_from_gy') && e.target && e.target.n_targets === 1 && /\bto the battlefield\b/i.test(String(e.text || '')))))
     rd = { thatEntered: true, condRead: true };
+  // trip3 (Strict Proctor): "Whenever a permanent entering causes a triggered ability to trigger, counter that ability unless its
+  // controller pays {2}.": no enters trigger of its own; a tax on each ability an entering sets off (Game#_resolveTrigger trigTax),
+  // its counter step that tax (rdBy)
+  else if (/^whenever a permanent entering causes a triggered ability to trigger, counter that ability unless its controller pays \{(\d+)\}\.?$/i.test(String(rec.a.text || '').trim())) {
+    rd = { trigTax: +/\{(\d+)\}/.exec(rec.a.text)[1], condRead: true };
+    for (const e of rec.a.effects || []) if (e && e.op === 'counter_spell') e.rdBy = 'trigger_etb';
+  }
   else rd = readHead(rec.a.text, def);
-  if (!rd.unread && !rd.thatEntered) {
+  if (!rd.unread && !rd.thatEntered && !rd.trigTax) {
     rd.condRead = condRestated(rd, tr.condition) || !!rd.laterCond || !!rd.cloneDone;
     // e2 (Mistbind Clique): "When a Faerie is championed with this creature, …" (702.72): not an enters trigger; cards.js champion
     // queues it when the keyword exiles a card of that kind (rd.championed: never on the plain enters event)
@@ -379,7 +386,7 @@ function fits(g, rd, evt, src, F) {
     else if (evt.from !== rd.from) return false;
   }
   if (rd.championed) return false;   // e2: cards.js champion queues it
-  if (rd.cloneDone || rd.thatEntered) return false;   // (trip3 thatEntered: Game#armLater queues it)   // e2: Game#_entered queues it as the copy is made (Wall of Stolen Identity)
+  if (rd.cloneDone || rd.thatEntered || rd.trigTax) return false;   // (trip3 thatEntered: Game#armLater queues it)   // e2: Game#_entered queues it as the copy is made (Wall of Stolen Identity)
   if (rd.selfCtr && !(src && src.zone === 'battlefield' && ((src.counters || {})[rd.selfCtr] || 0) > 0)) return false;
   if (rd.during) {
     const T = g.table, ag = T ? T.active : g, inCombat = !!(ag && ag.phase === 'combat' && ag.combat);
