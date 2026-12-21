@@ -460,6 +460,10 @@ function notATarget(e, a) {
     // opponent chosen as it enters (a replacement: nothing goes on the stack, nothing is targeted); Game's enters replacement
     // looks at that hand and names a card (o.chosenName). Proven: scripts/sim-part-t326-test.js (three seats; the named card's
     // ability can't be activated, a mana ability still can).
+    // c5c34c (Lynde, Cheerful Tormentor): "you may attach a Curse attached to you to one of your opponents": read/attach.js
+    // curse_to_opp chooses an opponent, no target (hexproof does not stop it). Proven: scripts/sim-part-c5-test.js (both
+    // opponents under Leyline of Sanctity: the Curse still moves)
+    if (e.op === 'attach' && /^you may attach a curse attached to you to one of your opponents$/i.test(String(e.text || '').trim().replace(/\.$/, ''))) return true;
     if (e.op === 'look_at' && a.kind === 'replacement' && /^as (?:this [a-z]+|~) enters(?: the battlefield)?, look at an opponent's hand, then choose any card name\.?$/i.test(String(a.text || '').trim())) return true;
     // e2 (17 Dec): a static ability of an Aura with "Enchant player" about "creatures enchanted player controls" (Curse of the
     // Nightly Hunt): filter.js reads the words as the permanents of the player the Aura enchants (src.enchantsPlayer), chosen as

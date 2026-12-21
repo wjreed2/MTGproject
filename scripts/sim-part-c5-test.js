@@ -988,5 +988,20 @@ row("Bronze Bombshell: my own Bombshell under my control: nothing happens", () =
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Lynde, Cheerful Tormentor: \"attach a Curse attached to you to one of your opponents\" is no target (303.4: an Aura moved, not cast)");
+row("Lynde: both opponents have Leyline of Sanctity (hexproof): the Curse on me still moves to one; I draw two", () => {
+  const H = mk({ me: ['Lynde, Cheerful Tormentor', 'Curse of Opulence', 'Hill Giant x20'], op: ['Leyline of Sanctity', 'Hill Giant x20'], op2: ['Leyline of Sanctity', 'Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Lynde, Cheerful Tormentor'); H.put('op:Leyline of Sanctity'); H.put('op2:Leyline of Sanctity');
+  const cu = H.put('me:Curse of Opulence'); cu.enchantsPlayer = g; g.dirty(); H.settle();
+  H.ans.may = true;
+  const h0 = g.you.hand.length;
+  H.turn('me', {});
+  check('the Curse enchants an opponent (hexproof)', cu.zone === 'battlefield' && !!cu.enchantsPlayer && cu.enchantsPlayer !== g, [cu.zone, cu.enchantsPlayer && cu.enchantsPlayer.name, H.log(/Curse|Lynde/i, 6)]);
+  check('I drew two (plus the draw step)', g.you.hand.length - h0 === 3, [g.you.hand.length - h0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
