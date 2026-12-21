@@ -2565,5 +2565,36 @@ row("Nihiloor took op's Serra Angel; I attack op2 with the Angel and my Hill Gia
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Riku of Many Paths: whenever you cast a modal spell, choose up to X modes, X the times you chose a mode for that spell: exile the top card (play it through your next turn), a +1/+1 counter and trample on Riku, a 1/1 flying Bird");
+function rikuRow(spell, n, picks, extra) {
+  const H = mk({ me: ['Riku of Many Paths', spell, 'Hill Giant', 'Island x30'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const rk = H.put('me:Riku of Many Paths'); myTurn(H);
+  const hg = H.find('me:Hill Giant', ['library', 'hand']); g.move(hg, 'graveyard');
+  const top = g.you.library[0];
+  let seen = null; const cm = g.pilot.chooseModes;
+  g.pilot.chooseModes = (h, e, ctx) => { if (ctx && ctx.src === rk && h === g) { seen = e.modes.max; return picks; } return cm.call(g.pilot, h, e, ctx); };
+  H.cast('me:' + spell); H.settle();
+  return { H, g, rk, top, seen: () => seen };
+}
+row("cast Kolaghan's Command (two modes) with Riku: up to 2 of Riku's modes; I choose the counter and the Bird", () => {
+  const { H, g, rk, seen } = rikuRow("Kolaghan's Command", 2, [1, 2]);
+  check('Riku asked for up to 2', seen() === 2, [seen(), H.log(/Riku|mode/, 6)]);
+  check('Riku has a +1/+1 counter and trample; a 1/1 flying Bird', ((rk.counters || {})['+1/+1'] || 0) === 1 && g.hasKw(rk, 'trample') && g.bf.some(x => x.isToken && /Bird/.test(x.def.name) && g.hasKw(x, 'flying')), [rk.counters, g.hasKw(rk, 'trample'), g.bf.filter(x => x.isToken).map(x => x.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("cast Fiery Confluence (three modes) with Riku: up to 3; I choose all three: the top card exiled and playable, the counter, the Bird", () => {
+  const { H, g, rk, top, seen } = rikuRow('Fiery Confluence', 3, [0, 1, 2]);
+  check('Riku asked for up to 3', seen() === 3, [seen(), H.log(/Riku|mode/, 6)]);
+  check('the top card exiled, playable; the counter; the Bird', top.zone === 'exile' && ((rk.counters || {})['+1/+1'] || 0) === 1 && g.bf.some(x => x.isToken && /Bird/.test(x.def.name)), [top.def.name, top.zone, rk.counters, g.bf.filter(x => x.isToken).map(x => x.def.name), H.log(/Riku|exile|play/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("cast Lightning Bolt (not modal) with Riku: no trigger", () => {
+  const H = mk({ me: ['Riku of Many Paths', 'Lightning Bolt', 'Island x30'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const rk = H.put('me:Riku of Many Paths'); myTurn(H);
+  H.cast('me:Lightning Bolt'); H.settle();
+  check('no Riku trigger, no Bird', !H.log().some(l => /Riku of Many Paths triggers/.test(l)) && !g.bf.some(x => x.isToken), [H.log(/Riku/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

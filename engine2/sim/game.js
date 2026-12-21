@@ -8654,6 +8654,9 @@ class Game {
       this.castCtrWatch = this.castCtrWatch.filter(w => seq === w.seq || (seq === w.seq + 1 && mine));
       for (const w of this.castCtrWatch) { const k = this.givePlayerCounter(w.kind, w.n, w.by); if (k > 0) this.note(`    ${w.name}: ${this.name} gets ${w.n} ${w.kind} counter${w.n !== 1 ? 's' : ''} (cast a spell)`); }
     }
+    // c5c34c (Riku of Many Paths): the times a mode was chosen for this spell as it was cast (700.2: a modal spell; 700.2d the same
+    // mode again counts each time; read/trigger_cast_spell.js adj.modal, effects.js modeCount maxSpellModes)
+    if (pre && pre.modePicks) { let k = 0; for (const p of pre.modePicks.values()) k += (p || []).length; if (k) obj.castModes = k; }
     this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: aimed, nTargets: pre ? effects.targetCount({ ctx: pre }) : aimed.length, castLog: this.you.castLog.slice(), expend });   // (T289 nTargets: a player counted, 115.7a)
     // Volo's Journal: "Whenever you cast a creature spell, note one of its creature types that hasn't been noted" — kept on the Journal.
     // A triggered ability: it goes on the stack above the spell and the type is chosen as it resolves.

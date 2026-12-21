@@ -155,6 +155,9 @@ function readHead(head, n) {
   // T326 (Hawkeye, Master Marksman): "you may pay {1} up to three times. When you do, choose up to that many —": the same count,
   // the payment read as it resolves (effects.js: the modal's own payment, then the reflexive step)
   if (out.maxX && /\byou may pay (?:\{[^}]+\})+ up to (?:two|three|four|five) times\. when you do, choose up to that many\s*[—–]?\s*$/i.test(String(head || "").trim())) { delete out.maxX; out.maxPaid = true; out.paysOwn = true; }
+  // c5c34c (Riku of Many Paths): "choose up to X, where X is the number of times you chose a mode for that spell": the triggering
+  // spell's modes chosen as it was cast (Game#cast obj.castModes; effects.js modeCount)
+  if (out.maxX && /\bchoose up to x, where x is the number of times you chose a mode for that spell\s*[—–]?\s*$/i.test(String(head || "").trim())) { delete out.maxX; out.maxSpellModes = true; }
   if (out.maxX) return { unread: head, part: 'amounts (P35): choose up to X' };
   return out;
 }

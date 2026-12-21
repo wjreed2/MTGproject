@@ -256,7 +256,8 @@ function modeCount(g, e, ctx) {
   if (rd.diffPlayer) { const ps = diffPlayers(g, e, ctx).length; max = Math.min(max, ps); if (min > max) min = max; }
   if (rd.may) min = 0;   // "you may choose two": none, or the count (pickModes fills one alone up to it)
   // T326 day B: "Choose X." (read/modal.js xExact): exactly X, X as the spell was cast (107.3m); a mode once each without repeat
-  if (rd.maxPaid) max = Math.min(n, Math.max(0, (ctx && ctx.amount) | 0));   // e2 (Tranquil Frillback): up to the times paid
+  if (rd.maxPaid) max = Math.min(n, Math.max(0, (ctx && ctx.amount) | 0));
+  if (rd.maxSpellModes) { const o = ctx && ctx.evt && ctx.evt.obj; max = Math.min(n, Math.max(0, (o && o.castModes) | 0)); min = 0; }   // c5c34c (Riku of Many Paths)   // e2 (Tranquil Frillback): up to the times paid
   if (rd.xExact) { const x = Math.max(0, (ctx && (ctx.x ?? (ctx.src && ctx.src.xPaid))) || 0); min = max = rd.repeat ? x : Math.min(n, x); }
   return { min: Math.min(min, max), max, free };
 }

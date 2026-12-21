@@ -89,6 +89,9 @@ function readWords(s, e, a, kind, def) {
     const ex = ((a && a.effects) || []).filter(x => x && x.op === 'exile');
     if (ex.length === 1) { for (const x of [ex[0], sub0, sub[1]]) Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
       return { form: 'oversimplify' }; } }
+  // c5c34c (Riku of Many Paths): "choose up to X, where X is the number of times you chose a mode for that spell — …" filed as a
+  // repeat over its modal: one choice of up to X modes (read/modal.js maxSpellModes), once
+  if (/^choose up to x, where x is the number of times you chose a mode for that spell\b/.test(s) && sub.length === 1 && sub0.op === 'modal') return { form: 'once' };
   // c5c34c (Nihiloor): "for each opponent, tap up to one untapped creature you control. When you do, gain control of target creature
   // that player controls with power less than or equal to the tapped creature's power for as long as you control ~": per opponent,
   // a tap of your own (the cost of the reflexive "when you do", 603.12) and the take it pays for (effects.js 'tap_steal'); the tap
