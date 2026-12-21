@@ -45,6 +45,7 @@ function core(w) {
       .replace(/^[+-]\d+\/[+-]\d+ (?:until end of turn )?(?=for each )/, '')
       // T326: the data's 'experience counters you have' with its "for each" cut off (Azula, Ruthless Firebender)
       .replace(/^(experience|energy|rad|poison|ticket) counters you have$/, 'for each $1 counter you have')
+      .replace(/^(?:where x is )?the amount of \{e\} you have$/, 'for each energy counter you have')   // c5c34c (Razorfield Ripper: "where X is the amount of {E} you have")
       // T326: the recipient folded into the amount ('2 damage to target tapped creature for each card you've drawn this turn',
       // Niko Aris): the damage effect reads its target from its own words; the amount is the rest
       .replace(/^(\d+) damage to (?:any target|target [a-z ,'-]+?) (?=for each )/, '$1 damage ');

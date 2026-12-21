@@ -1812,7 +1812,10 @@ function ownTargets(g, e, ctx, opts) {
     const pa = priorAim(e, Object.assign({}, ctx, { aimed: null })); if (pa) return pa.filter(o => o.zone === 'battlefield'); }   // (the announced pick: ctx.aimed held the Sprite itself here)
   if (bare) {
     // "it gets…" — the object the trigger is about, else the source itself.
-    if (!f && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && ctx.evt.obj !== ctx.src && (!creatureOnly || g.isCreature(ctx.evt.obj))
+    // (c5c34c Razorfield Ripper: "whenever this creature or equipped creature attacks, … it gets": the data's or_self object, the event's
+    // creature the source's host: that creature)
+    const hostEvt = f && f.or_self && Object.keys(f).length === 1 && ctx.src && ctx.evt && ctx.evt.obj && ctx.src.attachedTo === ctx.evt.obj;
+    if ((!f || hostEvt) && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && ctx.evt.obj !== ctx.src && (!creatureOnly || g.isCreature(ctx.evt.obj))
         && /\b(it|that creature|that permanent|the creature)\b/i.test(e.text || ctx.parentText || '')) return untargeted([ctx.evt.obj]);   // T219: "The creature gets …" (Trepanation Blade)
     // (T31: "Target creature gets +1/+1 … That creature gets an additional +4/+4 …" (Wild Might): the anaphor of a spell is what the
     // effect before it targeted, below; never the spell itself)

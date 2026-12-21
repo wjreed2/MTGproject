@@ -843,7 +843,7 @@ SPECIAL.waterbend = (def, lines) => {
   return { param: null, restriction: null, cost: null, n: 1, forms };
 };
 // K8b: reconfigure (702.151a): "Reconfigure <mana>" (rd.cost); cards.js makes both its abilities from it. "Reconfigure—Pay
-// {2} or {E}{E}{E}" (Razorfield Ripper) is unread.
+// {2} or {E}{E}{E}" (Razorfield Ripper): rd.alt, the energy cost (c5c34c).
 // T326 (Arcanum Wings): aura swap (702.65a): "Aura swap <mana>" (rd.cost): "[Cost]: You may exchange this Aura with an Aura card in
 // your hand." The data keeps that ability as its own record (read/attach.js aura_swap; effects.js the exchange, 702.65b / 701.12b)
 SPECIAL['aura swap'] = (def, lines) => {
@@ -864,6 +864,9 @@ SPECIAL.fortify = (def, lines) => {
 SPECIAL.reconfigure = (def, lines) => {
   const ls = lines.filter(l => /^reconfigure\b/i.test(l));
   const m = ls.length === 1 && /^reconfigure\s*((?:\{[^}]+\})+)\.?$/i.exec(ls[0].trim());
+  // c5c34c (Razorfield Ripper): "Reconfigure—Pay {2} or {E}{E}{E}": either cost, each a pair of abilities (cards.js: alt, an energy payment)
+  const m2 = !m && ls.length === 1 && /^reconfigure\s*[—–-]\s*pay ((?:\{\d+\})+) or ((?:\{e\})+)\.?$/i.exec(ls[0].replace(/\([^)]*\)/g, '').trim());
+  if (m2) return { param: null, restriction: null, cost: m2[1].toUpperCase(), alt: 'Pay ' + m2[2].toUpperCase(), n: 1 };
   return m ? { param: null, restriction: null, cost: m[1].toUpperCase(), n: 1 } : { unread: ls[0] || lines.find(l => /reconfigure/i.test(l)) || '(no printed line)' };
 };
 // K8b: ingest (702.115a), plain ("Ingest"); cards.js ingestTriggers gives the card one rule-worded trigger per instance.

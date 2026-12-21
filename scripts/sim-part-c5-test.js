@@ -2698,5 +2698,46 @@ row("Winter's Chill can't be cast outside combat", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Razorfield Ripper: it or the equipped creature attacks: {E}, then +X/+X, X the {E} you have; reconfigure, paying {2} or {E}{E}{E}");
+function ripAttack(H, g, att) {
+  const o = H.G('op'), pOf = h => g.opps.find(q => q.game === h);
+  for (const x of H.t.games) x.pilot.chooseBlocks = () => new Map();
+  let once = true; g.pilot.chooseAttackers = h => { if (!once) return []; once = false; h.attackPlan = new Map([[att, pOf(o)]]); return [att]; };
+  g.pilot.chooseDefender = (h, a) => h.attackPlan && h.attackPlan.get(a);
+  H.t.active = g; g.extraCombats = 0; g.phase = 'combat'; g.combatPhase(0); H.settle();
+}
+const energy = g => (g.you.pcounters && g.you.pcounters.energy) || 0;
+row("Razorfield Ripper (3/3) attacks with 2 {E}: 3 {E}, +3/+3: op takes 6", () => {
+  const H = mk({ me: ['Razorfield Ripper', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const rr = H.put('me:Razorfield Ripper'); rr.sick = false; g.givePlayerCounter('energy', 2);
+  const l0 = o.you.life; ripAttack(H, g, rr);
+  check('3 energy; op lost 6', energy(g) === 3 && o.you.life === l0 - 6, [energy(g), l0 - o.you.life, H.log(/Ripper|energy|\+/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("reconfigure paying {E}{E}{E} (no mana): attached to Hill Giant, not a creature; the Giant attacks: 1 {E}, +1/+1: op takes 4", () => {
+  const H = mk({ me: ['Razorfield Ripper', 'Hill Giant', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const rr = H.put('me:Razorfield Ripper'); const hg = H.put('me:Hill Giant'); hg.sick = false; myTurn(H); g.givePlayerCounter('energy', 3);
+  g.pilot.chooseOwnTargets = (gg, c) => c.filter(x => x === hg);
+  const ai = rr.def.activated.findIndex(r => r.idx === 'reconfigure-alt');
+  const r = H.activate('me:Razorfield Ripper', ai, { pool: [], keepTurn: true }); H.settle();
+  check('attached to Hill Giant, 0 energy, Ripper not a creature', rr.attachedTo === hg && energy(g) === 0 && !g.isCreature(rr), [ai, !!r, rr.attachedTo && rr.attachedTo.def.name, energy(g), g.isCreature(rr), H.log(/Reconfigure|Ripper|attach/, 6)]);
+  const l0 = o.you.life; ripAttack(H, g, hg);
+  check('1 energy; op lost 4', energy(g) === 1 && o.you.life === l0 - 4, [energy(g), l0 - o.you.life, H.log(/Giant|energy|\+/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("reconfigure paying {2}: attached; unattach paying {E}{E}{E}: a creature again", () => {
+  const H = mk({ me: ['Razorfield Ripper', 'Hill Giant', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); const rr = H.put('me:Razorfield Ripper'); const hg = H.put('me:Hill Giant'); myTurn(H);
+  g.pilot.chooseOwnTargets = (gg, c) => c.filter(x => x === hg);
+  const ai = rr.def.activated.findIndex(r => r.idx === 'reconfigure-kw');
+  H.activate('me:Razorfield Ripper', ai, { pool: ['C', 'C'], keepTurn: true }); H.settle();
+  check('attached to Hill Giant for {2}', rr.attachedTo === hg, [ai, rr.attachedTo && rr.attachedTo.def.name, H.log(/Reconfigure|attach/, 4)]);
+  g.givePlayerCounter('energy', 3);
+  const ui = rr.def.activated.findIndex(r => r.idx === 'reconfigure-alt-un');
+  H.activate('me:Razorfield Ripper', ui, { pool: [], keepTurn: true }); H.settle();
+  check('unattached for {E}{E}{E}: a creature, 0 energy', !rr.attachedTo && g.isCreature(rr) && energy(g) === 0, [ui, rr.attachedTo && rr.attachedTo.def.name, g.isCreature(rr), energy(g), H.log(/Reconfigure|attach/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

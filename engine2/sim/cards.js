@@ -2202,6 +2202,11 @@ function finishDef(def) {
       def.activated = def.activated.filter(x => !/^reconfigure\b/i.test(String(x.a.text || '').trim()));
       def.activated.push({ a: { kind: 'activated', cost: { mana: r.cost }, effects: [{ op: 'attach', text: 'Reconfigure', target: { who: 'you', object: { types: ['creature'], controller: 'you', other: true }, n_targets: 1 } }], text: 'Reconfigure ' + r.cost }, idx: 'reconfigure-kw' });
       def.activated.push({ a: { kind: 'activated', cost: { mana: r.cost }, effects: [{ op: 'attach', text: 'Reconfigure: unattach' }], text: 'Reconfigure ' + r.cost + ' (unattach)', onlyAttached: true }, idx: 'reconfigure-un' });
+      // c5c34c (Razorfield Ripper): the other cost ("or {E}{E}{E}"): the same two abilities paid with energy
+      if (r.alt) {
+        def.activated.push({ a: { kind: 'activated', cost: { other: r.alt }, effects: [{ op: 'attach', text: 'Reconfigure', target: { who: 'you', object: { types: ['creature'], controller: 'you', other: true }, n_targets: 1 } }], text: 'Reconfigure ' + r.alt }, idx: 'reconfigure-alt' });
+        def.activated.push({ a: { kind: 'activated', cost: { other: r.alt }, effects: [{ op: 'attach', text: 'Reconfigure: unattach' }], text: 'Reconfigure ' + r.alt + ' (unattach)', onlyAttached: true }, idx: 'reconfigure-alt-un' });
+      }
     }
   }
   // Equip {N} the card data names only as a keyword (Wand of Orcus): the equip ability (702.6a), "attach to target creature
