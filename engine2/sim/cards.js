@@ -2624,6 +2624,8 @@ function keywordTriggers(def) {
   RK.renownTriggers(def);
   RK.crewedTriggers(def);   // P51: "whenever this Vehicle becomes crewed" (Game#crew)
   const dropKw = re => { for (const z of ['replacements', 'triggers', 'statics']) if (def[z]) def[z] = def[z].filter(r => r.keyword || !re.test(String(r.a.text || '').trim())); };
+  // c5c34c (Bifur): the data's own 'Storied' static holding the reminder's words (branch + choose) goes: Game#storyCheck runs the keyword
+  if (kw.has('storied')) { const swap = def.rdKwSwap || (def.rdKwSwap = new Map()); for (const z of ['replacements', 'triggers', 'statics']) if (def[z]) def[z] = def[z].filter(r => { if (r.keyword || !/^storied$/i.test(String(r.a.text || '').trim())) return true; if (typeof r.idx === 'number') swap.set(r.idx, null); return false; }); }
   // Sunburst (702.44a): "If this object is entering the battlefield as a creature, it enters with a +1/+1 counter on it for
   // each color of mana spent to cast it. Otherwise, it enters with that many charge counters on it." Game#_entered counts
   // (read/keyword.js coloursSpent); def.sunburst = the instances (702.44c). The card data's spelled-out copies go.

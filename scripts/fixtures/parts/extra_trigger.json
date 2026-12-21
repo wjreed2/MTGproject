@@ -1166,15 +1166,15 @@
   },
   {
    "card": "Bifur, Melodic Rider",
-   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "variation": "read (as long as you have an enduring story: the rule's condition; played in scripts/sim-part-c5-test.js)",
    "steps": [
     {
      "expect": {
-      "words:extra_trigger": "wpart:Bifur, Melodic Rider:extra_trigger:has"
+      "no words": "wpart:Bifur, Melodic Rider:extra_trigger:not",
+      "src_trigger_extra": "xt:Bifur, Melodic Rider:src_trigger_extra"
      }
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Lwaxana Troi, Charming Guest",

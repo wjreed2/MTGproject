@@ -1966,5 +1966,16 @@ for (const out of [false, true]) row(`Acolyte of Bahamut: ${out ? 'my commander 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Bifur, Melodic Rider: storied; as long as you have an enduring story, a Dwarf\'s triggered abilities trigger an additional time');
+for (const story of [true, false]) row(`Bifur cast onto ${story ? 'two Sol Rings (three artifacts / legendaries): an enduring story, its enter trigger twice: 2 counters' : 'one Sol Ring: no enduring story, 1 counter'}`, () => {
+  const H = mk({ me: ['Bifur, Melodic Rider', 'Sol Ring', 'Sol Ring', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); H.put('me:Sol Ring'); if (story) H.put('me:Sol Ring');
+  myTurn(H);
+  const b = H.cast('me:Bifur, Melodic Rider', { keepTurn: true }); H.settle();
+  const n = [hg, b].reduce((t, x) => t + ((x && x.counters && x.counters['+1/+1']) || 0), 0);
+  check(`Bifur on the battlefield; enduring story ${story}; ${story ? 2 : 1} +1/+1 counter(s) put`, !!b && b.zone === 'battlefield' && !!g.you.story === story && n === (story ? 2 : 1), [b && b.zone, g.you.story, n, (b && b.counters) || null, H.log(/Bifur|counter|enduring/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
