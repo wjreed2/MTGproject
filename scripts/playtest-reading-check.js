@@ -341,8 +341,11 @@ function asEntersChoice(a) {
 //    'run', done by Game#_enter as it enters (614.12). Proven: scripts/sim-part-e2-test.js (kicked 0, 1, 2 times; its P/T).
 //  - "If this enchantment leaves the battlefield, this effect continues until end of turn." (Titania's Song): the static's own
 //    duration (read/change_type.js lingerStatics; Game#move keeps an until-end-of-turn copy). Proven: scripts/sim-part-t326-test.js.
-function notATrigger(a, abilities) {
+//  - "If ~ and a creature named … are attacking, …, then meld them into …" (Mishra, Claimed by Gix): the second half of the line's
+//    "Whenever you attack" trigger; cards.js ifTriggerJoin makes it a branch of that trigger. Proven: scripts/sim-part-trip3-test.js.
+function notATrigger(a, abilities, oracle) {
   if (!a || a.kind !== 'triggered') return false;
+  try { if (oracle && !require(path.join(ROOT, 'engine2', 'sim', 'cards')).ifTriggerJoin(abilities || [], oracle).includes(a)) return true; } catch (_) { /* flagged */ }
   try { const rd = TETB.read({ a: JSON.parse(JSON.stringify(a)) }, {}); if (rd && rd.asEnters === 'run') return true; } catch (_) { /* flagged */ }
   try { const recs = k => (abilities || []).filter(b => b && b.kind === k).map(b => ({ a: b }));
     const CT = require(path.join(ROOT, 'engine2', 'sim', 'read', 'change_type'));
@@ -1137,7 +1140,7 @@ function checkFace(face, oracle, kwNames) {
     const ev = a.trigger && a.trigger.event;
     if (a.kind === 'triggered' && ev === 'landfall' && /\bplays? a land\b/.test(al) && !landPlayed(a)) W('trigger_event', `landfall (a land entering), but the words say "plays a land": ${at.trim().slice(0, 90)}`);
     if (a.kind === 'triggered' && ev === 'draw' && /\bconnives?\b/.test(al) && !/\bdraws?\b/.test(al) && !conniveHeard(a, face)) W('trigger_event', `draw, but the words say "connives": ${at.trim().slice(0, 90)}`);
-    if (a.kind === 'triggered' && ev && !['saga_chapter'].includes(ev) && !kwLine && !/^\s*to solve\b/.test(al) && !/\b(?:when|whenever|at the beginning|at end|at the end|after)\b/.test(al) && !untapStep(a) && !bounceUntap(a, face, oracle) && !curseRider(a) && !headlessHalf(a, abilities) && !asEntersChoice(a) && !notATrigger(a, abilities) && !/^\s*this [a-z]+ escapes with "/i.test(String(a.text || ""))) W('trigger_event', `a triggered ability (${ev}), but the words have no "when", "whenever" or "at": ${at.trim().slice(0, 90)}`);
+    if (a.kind === 'triggered' && ev && !['saga_chapter'].includes(ev) && !kwLine && !/^\s*to solve\b/.test(al) && !/\b(?:when|whenever|at the beginning|at end|at the end|after)\b/.test(al) && !untapStep(a) && !bounceUntap(a, face, oracle) && !curseRider(a) && !headlessHalf(a, abilities) && !asEntersChoice(a) && !notATrigger(a, abilities, oracle) && !/^\s*this [a-z]+ escapes with "/i.test(String(a.text || ""))) W('trigger_event', `a triggered ability (${ev}), but the words have no "when", "whenever" or "at": ${at.trim().slice(0, 90)}`);
     // a target the words never name
     // trip3 (21 Dec, Mesmeric Sliver: All Slivers have "When this permanent enters, you may fateseal 1."): fateseal (701.29a) looks at
     // "an opponent's library", the opponent chosen as it resolves; the data files its look and bottom as target_opponent, which
