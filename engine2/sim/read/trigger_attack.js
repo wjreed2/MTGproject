@@ -182,6 +182,9 @@ function readHead(text, def, ev, keyword) {
   } else if ((m = /^(when(?:ever)? .+?) (?:enters?|blocks?) or (attacks?)$/.exec(head))) { rd.pair = 'etb'; head = m[1] + ' ' + m[2]; }
   // "and isn't blocked": the unblocked event (509.1h)
   if ((m = /^(.*\battacks?(?: [a-z ]+?)?) and (?:isn't|aren't) blocked$/.exec(head))) { rd.unblocked = true; head = m[1]; }
+  // c5c34c (Nihiloor): "whenever you attack with a creature an opponent owns": once for each such attacker (the creature is the
+  // event's object; "that player" its owner): a creature you control that attacks, taken from its owner (o.stolen; objOk oppOwns)
+  if (head === 'whenever you attack with a creature an opponent owns') { if (!readSubject('a creature you control', rd)) return { unread: head }; rd.oppOwns = true; rd.hear = ['attack']; return rd; }
   // ---- players: "whenever you attack …"
   if ((m = /^when(?:ever)? you attack(?: (.+))?$/.exec(head))) {
     // "you attack a player or planeswalker with …" (Rigo): any attack but a battle's, the same as "you attack with …"
@@ -315,6 +318,7 @@ const declared = ag => ((ag && ag.combat && (ag.combat.declared || ag.combat.att
 function objOk(G, rd, o, src, F) {
   if (rd.other && o === src) return false;
   const a = rd.adj || {};
+  if (rd.oppOwns && !(o.stolen && o.stolen.from)) return false;   // c5c34c (Nihiloor)
   if (a.equipped && !(G.bf || []).some(x => x.attachedTo === o && x.def.isEquipment)) return false;
   if (a.manaAb && !(G.manaRecs ? G.manaRecs(o) : o.def.manaAbilities || []).length) return false;   // e2 (Raggadragga)
   if (a.enchanted && !(G.table ? G.table.games.flatMap(h => h.bf) : G.bf || []).some(x => x.attachedTo === o && x.def.isAura)) return false;   // e2

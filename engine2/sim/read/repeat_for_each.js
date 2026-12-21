@@ -89,6 +89,14 @@ function readWords(s, e, a, kind, def) {
     const ex = ((a && a.effects) || []).filter(x => x && x.op === 'exile');
     if (ex.length === 1) { for (const x of [ex[0], sub0, sub[1]]) Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
       return { form: 'oversimplify' }; } }
+  // c5c34c (Nihiloor): "for each opponent, tap up to one untapped creature you control. When you do, gain control of target creature
+  // that player controls with power less than or equal to the tapped creature's power for as long as you control ~": per opponent,
+  // a tap of your own (the cost of the reflexive "when you do", 603.12) and the take it pays for (effects.js 'tap_steal'); the tap
+  // and the take under it are this reading's
+  if (/^for each opponent, tap up to one untapped creature you control\. when you do, gain control of target creature that player controls with power less than or equal to the tapped creature'?s power for as long as you control [^.]+$/.test(s)
+    && sub.length === 2 && sub0.op === 'tap' && sub[1].op === 'gain_control') {
+    for (const x of sub) Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+    return { form: 'tap_steal' }; }
   // e2 (Chaos Defiler): "for each opponent, choose a nonland permanent that player controls. Destroy one of them chosen at
   // random.": a choice (not a target) among each opponent's nonland permanents, then one of the chosen destroyed at random
   // (effects.js 'choose_destroy_random'); the destroy under it is this reading's

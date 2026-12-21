@@ -10861,6 +10861,30 @@ const OPS = {
       try { for (const o of toks) { ctx.last = [o]; did = run(g, e.sub || [], ctx) || did; } } finally { ctx.last = l0; ctx.eqTaken = t0; }
       return did;
     }
+    if (rd.form === 'tap_steal') {   // c5c34c (Nihiloor; read/repeat_for_each.js)
+      // per opponent in turn order: tap up to one untapped creature you control; when you do (603.12, resolved in line: the sim has
+      // no window between), gain control of target creature that player controls with power at most the tapped one's, while you
+      // control the source (F.whileFn control_src). The AI pairs each opponent's best creature it can take with the smallest
+      // creature of its own that is big enough; nothing to take: no tap ("up to one")
+      if (ctx.announcing) return false;
+      const src = ctx.src, ctl = F.whileFn(g, 'control_src', src), val = (h, o) => { const c = h.chars(o); return c.power * 2 + c.toughness + (o.def.cmc || 0); };
+      let did = false;
+      for (const p of g.livingOpps()) { if (g.over) break;
+        const h = p.game; if (!h || h.eliminated) continue;
+        if (!ctl()) break;
+        const mine = g.bf.filter(o => o.zone === 'battlefield' && !o.tapped && !o.phasedOut && g.isCreature(o)).sort((a, b) => g.chars(a).power - g.chars(b).power);
+        const theirs = h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && legalTarget(g, o, ctx)).sort((a, b) => val(h, b) - val(h, a));
+        let pick = null;
+        for (const t of theirs) { const tp = h.chars(t).power, m = mine.find(x => g.chars(x).power >= tp); if (m) { pick = [m, t]; break; } }
+        if (!pick) { g.note(`    ${src.def.name}: nothing of ${h.name}'s to take, no creature tapped`); continue; }
+        const [m, t] = pick; m.tapped = true; g.dirty(); g.tappedNow([m]); g.note(`    ${m.def.name} is tapped (power ${g.chars(m).power})`);
+        if (!legalTarget(g, t, ctx) || h.chars(t).power > g.chars(m).power) continue;
+        let n = null; n = g.takeControl(t, { while: () => ctl(n), by: src });
+        if (n) did = true;
+      }
+      for (const x of e.sub || []) COV.paid(x, g);
+      return did;
+    }
     if (rd.form === 'flip_per_opp') {   // T326 (Mutalith Vortex Beast; read/repeat_for_each.js)
       const [fc, lose] = e.sub;
       if (ctx.announcing) return false;

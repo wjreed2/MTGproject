@@ -2525,5 +2525,45 @@ row('The Girl in the Fireplace: I Human Noble (3 time counters, damage to it pre
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Nihiloor: enters, for each opponent tap up to one untapped creature you control; when you do, take one of that player's creatures with power at most the tapped one's while you control Nihiloor; you attack with a creature an opponent owns: gain 2, its owner loses 2");
+row("Nihiloor enters, op has Serra Angel (power 4), op2 Gray Ogre; I have Craw Wurm and Hill Giant: each opponent's creature taken (a creature of mine tapped for each); Nihiloor leaves: both go back", () => {
+  const H = mk({ me: ['Nihiloor', 'Hill Giant', 'Craw Wurm', 'Swamp x20'], op: ['Serra Angel', 'Forest x20'], op2: ['Gray Ogre', 'Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); H.put('op:Serra Angel'); H.put('op2:Gray Ogre'); const hg = H.put('me:Hill Giant'), cw = H.put('me:Craw Wurm'); myTurn(H);
+  const ni = H.put('me:Nihiloor'); H.settle();
+  const has = n => g.bf.some(x => x.def.name === n);
+  check('Serra Angel and Gray Ogre on my battlefield', has('Serra Angel') && has('Gray Ogre') && !o.bf.some(x => x.def.name === 'Serra Angel') && !o2.bf.some(x => x.def.name === 'Gray Ogre'), [g.bf.map(x => x.def.name), H.log(/Nihiloor|tapped|control/, 8)]);
+  check('Craw Wurm (6) tapped for the Angel, one power-3 creature (Nihiloor or Hill Giant) for the Ogre', cw.tapped && (ni.tapped !== hg.tapped), [cw.tapped, ni.tapped, hg.tapped]);
+  g.destroy(g.bf.find(x => x.def.name === 'Nihiloor')); H.settle();
+  check('Nihiloor gone: both back with their owners', o.bf.some(x => x.def.name === 'Serra Angel') && o2.bf.some(x => x.def.name === 'Gray Ogre') && !has('Serra Angel') && !has('Gray Ogre'), [g.bf.map(x => x.def.name), H.log(/control|Serra|Ogre/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Nihiloor enters, op has only Craw Wurm (power 6) and I have Hill Giant: nothing to take, nothing tapped", () => {
+  const H = mk({ me: ['Nihiloor', 'Hill Giant', 'Swamp x20'], op: ['Craw Wurm', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('op:Craw Wurm'); const hg = H.put('me:Hill Giant'); myTurn(H);
+  const ni = H.put('me:Nihiloor'); H.settle();
+  check('Craw Wurm stays; Nihiloor and Hill Giant untapped', o.bf.some(x => x.def.name === 'Craw Wurm') && !ni.tapped && !hg.tapped, [o.bf.map(x => x.def.name), ni.tapped, hg.tapped, H.log(/Nihiloor|tapped/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Nihiloor took op's Serra Angel; I attack op2 with the Angel and my Hill Giant: I gain 2 and op (the Angel's owner) loses 2, once", () => {
+  const H = mk({ me: ['Nihiloor', 'Hill Giant', 'Craw Wurm', 'Swamp x20'], op: ['Serra Angel', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); H.put('op:Serra Angel'); H.put('me:Craw Wurm'); myTurn(H);
+  H.put('me:Nihiloor'); H.settle();
+  const sa = g.bf.find(x => x.def.name === 'Serra Angel');
+  check('Serra Angel taken', !!sa, [g.bf.map(x => x.def.name)]);
+  if (!sa) return;
+  const giant = H.put('me:Hill Giant'); for (const x of [sa, giant]) { x.sick = false; x.tapped = false; }
+  const l0 = g.you.life, lo = o.you.life, lo2 = o2.you.life;
+  const pOf = h => g.opps.find(p => p.game === h);
+  for (const x of H.t.games) x.pilot.chooseBlocks = () => new Map();
+  let once = true;
+  g.pilot.chooseAttackers = h => { if (!once) return []; once = false; h.attackPlan = new Map([[sa, pOf(o2)], [giant, pOf(o2)]]); return [sa, giant]; };
+  g.pilot.chooseDefender = (h, a) => h.attackPlan && h.attackPlan.get(a);
+  H.t.active = g; g.extraCombats = 0; g.phase = 'combat'; g.combatPhase(0); H.settle();
+  check('I gained 2; op lost 2; op2 lost only combat damage (4 + 3)', g.you.life === l0 + 2 && o.you.life === lo - 2 && o2.you.life === lo2 - 7, [g.you.life - l0, o.you.life - lo, o2.you.life - lo2, H.log(/Nihiloor|life|loses|gain/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

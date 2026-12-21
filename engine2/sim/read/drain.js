@@ -23,6 +23,9 @@ function read(e, a, def, where) {
   // who loses: the subject of "loses" (the words), else the data
   const lm = /(?:^|\. |, |and |then )((?:up to one )?(?:each|all|target|that|the|defending|enchanted|its|their|they|[a-z ,'-]*?'s) ?[a-z' ]*?) loses? \w+ life\b/.exec(w);
   rd.who = (lm && G.subjectOf(lm[1].trim())) || G.dataWho(e);
+  // c5c34c (Nihiloor): "Whenever you attack with a creature an opponent owns, you gain 2 life and that player loses 2 life": that
+  // player is the attacker's owner (effects.js ownerSeat: a taken creature's stolen.from), not the player it attacks
+  if (rd.who === 'that' && /^whenever you attack with a creature an opponent owns, you gain \w+ life and that player loses \w+ life\.?$/.test(lc(at).trim())) rd.who = 'owner';
   if (/^you may have\b/.test(w)) rd.may = true;
   // T69: "Whenever you gain life this turn, each opponent loses that much life." (Vizkopa Guildmage) filed as a drain: runList makes
   // the delayed trigger (read/branch.js turn_when, effects.js turnWhen); its effect, "each opponent loses that much life" (the life
