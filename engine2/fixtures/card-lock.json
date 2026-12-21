@@ -71,8 +71,7 @@
     ],
     "Mavinda, Students' Advocate": [
      "the deck check never saw this work: If that spell doesn't target a creature you control, it costs {8} more to cast this way.",
-     "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead.",
-     "the engine can't yet do: If that spell doesn't target a creature you control, it costs {8} more to cast this way."
+     "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead."
     ],
     "Sunforger": [
      "the deck check never saw this work: {R}{W}, Unattach this Equipment: Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its mana cost.",
@@ -283,10 +282,6 @@
     "Jaya Ballard": [
      "the deck check never saw this work: −8: You get an emblem with \"You may cast instant and sorcery spells from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead.\""
     ],
-    "Karplusan Minotaur": [
-     "the deck check never saw this work: Whenever you lose a coin flip, this creature deals 1 damage to any target of an opponent's choice.",
-     "the engine can't yet do: Whenever you lose a coin flip, this creature deals 1 damage to any target of an opponent's choice."
-    ],
     "Krark, the Thumbless": [
      "the deck check never saw this work: If you lose the flip, return that spell to its owner's hand."
     ],
@@ -319,10 +314,6 @@
     ],
     "Return the Favor": [
      "the deck check never saw this work: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability."
-    ],
-    "Risky Move": [
-     "the deck check never saw this work: When you gain control of this enchantment from another player, choose a creature you control and an opponent.",
-     "the engine can't yet do: When you gain control of this enchantment from another player, choose a creature you control and an opponent."
     ],
     "Tibalt's Trickery": [
      "the deck check never saw this work: Then they put the exiled cards on the bottom of their library in a random order.",
@@ -1097,11 +1088,7 @@
      "the deck check never saw this work: Whenever you cast a planeswalker spell, you may return this card from your graveyard to the battlefield."
     ],
     "Leori, Sparktouched Hunter": [
-     "the deck check never saw this work: Until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability.",
-     "the deck check never saw this work: Whenever Leori deals combat damage to a player, choose a planeswalker type.",
-     "the deck check never saw this work: You may choose new targets for the copies.",
-     "the engine can't yet do: Until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability.",
-     "the engine can't yet do: Whenever Leori deals combat damage to a player, choose a planeswalker type."
+     "the deck check never saw this work: You may choose new targets for the copies."
     ],
     "Mila, Crafty Companion": [
      "the deck check never saw this work: +1: You may discard a card.",
@@ -1371,9 +1358,7 @@
      "the deck check never saw this work: Lieutenant — As long as you control your commander, this creature gets +2/+2 and has \"Whenever this creature attacks, it deals 7 damage to target creature defending player controls.\""
     ],
     "Volcanic Offering": [
-     "the deck check never saw this work: Destroy target nonbasic land you don't control and target nonbasic land of an opponent's choice you don't control.",
-     "the deck check never saw this work: Volcanic Offering deals 7 damage to target creature you don't control and 7 damage to target creature of an opponent's choice you don't control.",
-     "the engine can't yet do: Destroy target nonbasic land you don't control and target nonbasic land of an opponent's choice you don't control."
+     "the deck check never saw this work: Destroy target nonbasic land you don't control and target nonbasic land of an opponent's choice you don't control."
     ]
    }
   },
@@ -1397,8 +1382,7 @@
    "hash": "6f9e106b6014b2c2ee5864cbde12cd9fc2e7fe16",
    "problems": {
     "Betor, Ancestor's Voice": [
-     "the deck check never saw this work: Return up to one target creature card with mana value less than or equal to the amount of life you lost this turn from your graveyard to the battlefield.",
-     "the engine can't yet do: Return up to one target creature card with mana value less than or equal to the amount of life you lost this turn from your graveyard to the battlefield."
+     "the deck check never saw this work: Return up to one target creature card with mana value less than or equal to the amount of life you lost this turn from your graveyard to the battlefield."
     ],
     "Canopy Gargantuan": [
      "the deck check never saw this work: At the beginning of your upkeep, put a number of +1/+1 counters on each other creature you control equal to that creature's toughness.",
@@ -1420,9 +1404,6 @@
     ],
     "Harsh Mercy": [
      "the deck check never saw this work: Each player chooses a creature type."
-    ],
-    "Rukarumel, Biologist": [
-     "the engine can't yet do: Slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types."
     ]
    }
   },
@@ -1432,10 +1413,6 @@
     "Goblin Dark-Dwellers": [
      "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead.",
      "the deck check never saw this work: When this creature enters, you may cast target instant or sorcery card with mana value 3 or less from your graveyard without paying its mana cost."
-    ],
-    "Haldan, Avid Arcanist": [
-     "the engine can't yet do: Partner with Pako, Arcane Retriever (When this creature enters, target player may put Pako into their hand from their library, then shuffle.) You may play lands and cast noncreature spells from among cards you exiled that have fetch counters on them, and you may spend mana as though it were mana of any color to cast those spells.",
-     "the engine can't yet do: You may play lands and cast noncreature spells from among cards you exiled that have fetch counters on them, and you may spend mana as though it were mana of any color to cast those spells."
     ],
     "Jace, Architect of Thought": [
      "the deck check never saw this work: You may cast those cards without paying their mana costs.",
