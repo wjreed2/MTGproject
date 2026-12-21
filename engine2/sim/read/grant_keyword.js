@@ -448,6 +448,10 @@ function read(e, a, def) {
     if (/\beach [a-z ]*cards? in your graveyard gains? flashback until end of turn\b/.test(la)) { rd.form = 'fb_turn'; return (e.rd = rd); }
     rd.unread = 'granted flashback: ' + la.slice(0, 120); return (e.rd = rd);
   }
+  // trip3 (Niv-Mizzet, Supreme): "Each instant and sorcery card in your graveyard that's exactly two colors has jump-start." — a standing
+  // grant to those cards (form 'gy_kw': rules.js classifyStatic → Game#gyKw; nColors: exactly that many colours)
+  { const gm = rd.kw === 'jump-start' && kind === 'static' && /^each ((?:instant|sorcery)(?: and (?:instant|sorcery))?) cards? in your graveyard(?: that'?s exactly (two|three) colors)? ha(?:s|ve) jump-start$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''));
+    if (gm) { rd.form = 'gy_kw'; rd.words = gm[1].split(' and '); if (gm[2]) rd.nColors = gm[2] === 'two' ? 2 : 3; return (e.rd = rd); } }
   // T326: "target instant or sorcery card in your graveyard gains jump-start until end of turn" (Filigree Racer; 702.133a):
   // 'js_target', the card chosen castable from the graveyard this turn by jump-start (obj.gyKwGrant, Game#gyKw)
   if (rd.kw === 'jump-start' && (kind !== 'static' || (def && !def.isPermanent)) && /\btarget [a-z ]*cards? in your graveyard gains jump-start until end of turn\b/.test(String(at || '').toLowerCase())) { rd.form = 'js_target'; return (e.rd = rd); }

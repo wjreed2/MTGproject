@@ -69,6 +69,10 @@ function readSubject(s, rd) {
   if ((x = /^(.+) (?:your opponents control|an opponent controls)$/.exec(s))) { rd.whose = 'opp'; s = x[1]; }
   // K5: "a goaded creature" (701.15), "one or more modified creatures you control" (700.9: counters, Equipment or your Auras on
   // it), "a creature you control that's enchanted or equipped"
+  // trip3 (Rhuk, Hexgold Nabber): "an equipped creature you control other than ~": another one (rd.other)
+  if ((x = /^(.+?) other than ~$/.exec(s))) { rd.other = true; s = x[1]; }
+  // trip3 (Balthier and Fran): "a Vehicle crewed by ~ this turn": a Vehicle this creature crewed this turn (Game#crew crewersTurn)
+  if ((x = /^(.+?) crewed by ~ this turn$/.exec(s))) { rd.crewedBySrc = true; s = x[1]; }
   if ((x = /^goaded (.+)$/.exec(s))) { rd.adj.goaded = true; s = x[1]; }
   if ((x = /^modified (.+)$/.exec(s))) { rd.adj.modified = true; s = x[1]; }
   if ((x = /^(.+?) that'?s enchanted or equipped$/.exec(s))) { rd.adj.enchOrEquip = true; s = x[1]; }
@@ -123,6 +127,7 @@ function readHead(text, def, ev, keyword) {
     const nw = new Set(lc(def && def.name).split(/[^\p{L}0-9'"]+/u).filter(w => w.length > 0 && !/^(?:the|of|and|a)$/.test(w)));
     if (cm && lc(cm[1]).split(/[^\p{L}0-9'"]+/u).some(w => nw.has(w))) l = l.replace(lc(cm[1]), '~'); }
   for (const n of names(def)) l = l.replace(new RegExp('^(when(?:ever)? )' + esc(n) + '(?![a-z])'), '$1~');
+  for (const n of names(def)) l = l.replace(new RegExp('\\b(crewed by|other than) ' + esc(n) + '(?![a-z])'), '$1 ~');   // trip3 (Balthier and Fran; Rhuk, Hexgold Nabber)
   // wordings the older generic path in Game#_emit still decides (Tenuous Truce's player pair, Mangara's "attacks with creatures,
   // if two or more of those …", Mishra's "if … are attacking"; Kestia's is read now, readSubject enchOrEnchantment):
   // left to it (rd.legacy), and unread for the card lock, so those cards are never counted verified (parked in TAILS)
@@ -340,6 +345,7 @@ function fits(g, rd, evt, src, F, event) {
   if (event === 'attack' || event === 'unblocked' || event === 'enters_attacking') {
     const o = evt.obj; if (!o) return false;
     if (rd.saddled && !(ag.isSaddled && ag.isSaddled(o))) return false;
+    if (rd.crewedBySrc && !(o.crewersKey === ag.turnKey && (o.crewersTurn || []).includes(src))) return false;
     const D = mine ? (evt.opp && evt.opp.game) || defOf(ag, o) : (evt.victim || defOf(ag, o));
     if (rd.self || rd.orAttached) {
       const isSelf = o === src && mine;

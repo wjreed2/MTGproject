@@ -64,6 +64,9 @@ const RULES = [
   [/^(you may )?turn target (creature|permanent)( an opponent controls| you don't control)? face down\. it's an? (\d+)\/(\d+) ((?:[a-z]+ )*?)(artifact )?creature\.?$/,
     (m, c, e) => (e.target && e.target.object ? { form: 'face_down', may: !!m[1], scope: { k: 'target', filter: e.target.object, n: 1, opp: !!m[3] },
       as: { pt: m[4] + '/' + m[5], subs: m[6].trim() ? m[6].trim().split(' ') : [], artifact: !!m[7] } } : null)],
+  // trip3 (Weaver of Lies): "turn any number of target creatures with morph abilities other than this creature face down": targets
+  // with morph or megamorph (702.37b), not this one (effects.js face_down 'target', n 'any', morph)
+  [/^turn any number of target creatures with morph abilities other than this creature face down$/, (m, c, e) => (e.target && e.target.object ? { form: 'face_down', may: false, scope: { k: 'target', filter: { types: ['creature'] }, n: 'any', morph: true, other: true } } : null)],
   // day and night
   [/^(?:it )?becomes? (day|night)$/, m => ({ form: 'daynight', day: m[1] === 'day' })],
 ];

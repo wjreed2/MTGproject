@@ -1021,6 +1021,9 @@ function read(e, a, def, where) {
   // T326 (Portal Manipulator): "choose target player and any number of target attacking creatures their opponents control. Those
   // creatures are now attacking that player." (506.4: reselected, not declared again): effects.js restriction nowAttacking
   if (/^those creatures are now attacking that player\.?$/.test(lc(e.text).trim()) && /\bchoose target player and any number of target attacking creatures their opponents control\. those creatures are now attacking that player\b/.test(lc(at))) { rd.form = 'now_attacking'; return (e.rd = rd); }
+  // trip3 (Zilortha, Strength Incarnate): "Lethal damage dealt to creatures you control is determined by their power rather than their
+  // toughness." (a static: Game#sba 704.5g reads it, Game#lethalByPower: damage marked, at least the creature's power)
+  if (/^lethal damage dealt to creatures you control is determined by their power rather than their toughness\.?$/.test(lc(at).trim()) && a && a.kind === 'static') { rd.form = 'lethal_by_power'; return (e.rd = rd); }
   // T326 (Divine Intervention): "the game is a draw" (104.4a: effects.js Table#drawGame)
   if (/^the game is a draw\.?$/.test(lc(e.text).trim())) { rd.form = 'draw_game'; return (e.rd = rd); }
   // P54b: "Tap target permanent. Its activated abilities can't be activated" / "detain target creature" (two effects, one

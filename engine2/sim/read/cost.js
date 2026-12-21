@@ -242,6 +242,9 @@ function readAdd(ac, t, def) {
   // branch.js 'paid' what 'additional' reads "if this spell was cast using teamwork")
   { const tw = /^(?:as an additional cost to cast this spell, )?you may tap any number of (?:untapped )?creatures you control with total power (\d+) or more\.?$/i.exec(t.trim());
     if (tw) return { kind: 'opt_kw', act: 'teamwork', n: +tw[1] }; }
+  // (trip3, Go Nuts!: the data's text "Teamwork 3 (optional): tap any number of creatures you control with total power 3 or more")
+  { const to = /^teamwork (\d+) \(optional\): tap any number of (?:untapped )?creatures you control with total power (\d+) or more\.?$/i.exec(t.trim());
+    if (to && to[1] === to[2]) return { kind: 'opt_kw', act: 'teamwork', n: +to[1] }; }
   // (T326, Repulsor Blast: the data's text is the keyword alone, "Teamwork 2", with the keyword on the card)
   { const tk = /^teamwork (\d+)$/i.exec(t.trim());
     if (tk && def && (def.keywords && def.keywords.has ? def.keywords.has('teamwork') : /\bteamwork \d+\b/i.test(String(def.text || '')))) return { kind: 'opt_kw', act: 'teamwork', n: +tk[1] }; }
@@ -709,6 +712,9 @@ function turnCutWords(e, text) {
 function readReduction(e, a, def) {
   const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
   if (a.kind === 'static') { const df = defilerOf(at); if (df) return df; }
+  // trip3 (Heart of Kiran): "You may remove a loyalty counter from a planeswalker you control rather than pay ~'s crew cost.": its crew
+  // cost paid another way (Game#crew opts.loyaltyFrom; pilot.js crew takes it when its creatures cannot crew)
+  if (a.kind === 'static' && def && /^(?:you may )?remove a loyalty counter from a planeswalker you control rather than pay (?:the|its|[^.]+?'s) crew cost\.?$/i.test(trim(at)) && /\bcrew \d/i.test(String(def.text || ''))) return { scope: 'by', by: 'crew_loyalty' };
   // T326 (Fugitive Codebreaker): "Disguise {5}{R}. This cost is reduced by {1} for each instant and sorcery card in your graveyard."
   // (the keyword's line): the turn-face-up cost, generic mana off for each such card (Game#faceUpCost, 702.168)
   { const fu = a.kind === 'static' && /^(?:disguise|morph|megamorph) (?:\{[^}]+\})+\. this cost is reduced by \{(\d+)\} for each (instant and sorcery|instant or sorcery|creature|land|artifact|enchantment) cards? in your graveyard\.?$/i.exec(trim(at.replace(/\s*\([^)]*\)/g, '')));
@@ -740,6 +746,10 @@ function readReduction(e, a, def) {
   if (a.kind !== 'static') {
     const tm = /^(the next (?:(noncreature|creature|artifact|instant or sorcery|instant|sorcery) )?spell you cast this turn costs|(artifact|creature|noncreature|instant and sorcery) spells you cast this turn cost) \{(\d+)\} less to cast\.?$/i.exec(trim(text || at).replace(/\s+/g, ' ').replace(/^(?:[ivx]+(?:, [ivx]+)*) [—–-] /i, ''));   // (a chapter's "II — ")
     if (tm) return { scope: 'turn', next: !!/^the next/i.test(tm[1]), kind: lc(tm[2] || tm[3] || '').replace(' and ', ' or ') || null, n: +tm[4] };
+    // trip3 (Don & Raph, Hard Science): "the next noncreature spell you cast this turn has affinity for artifacts": {1} less for each
+    // artifact its controller controls as it is cast (702.41a; Game#spellCost tc.affinity, counted then)
+    { const af = /^the next (?:(noncreature|creature|artifact|instant or sorcery|instant|sorcery) )?spell you cast this turn has affinity for artifacts\.?$/i.exec(trim(text || at).replace(/\s+/g, ' '));
+      if (af && (a.kind === 'triggered' || a.kind === 'activated')) return { scope: 'turn', next: true, kind: af[1] ? lc(af[1]) : null, n: 0, affinity: 'artifact' }; }
     const tw = turnCutWords(e, text || at) || (text && /^can be cast without paying its mana cost\.?$/i.test(trim(text)) ? turnCutWords(e, at) : null);
     // T326: the data's condition only restates the cut's own "the next <kind> spell you cast this turn" (Invasion of the Giants III)
     if (tw && !tw.unread && tw.next && e && e.condition && /^the next (?:[a-z ,/-]+ )?spell you cast this turn$/i.test(trim(e.condition.text || '')) && lc(text || at).includes(lc(trim(e.condition.text)))) tw.condRead = true;
@@ -761,6 +771,11 @@ function readReduction(e, a, def) {
   // 'foretold_cut': obj.foretold, obj.foretoldCut; Game#spellCost)
   { const fm = /^its foretell cost is its mana cost reduced by \{(\d+)\}\.?$/i.exec(trim(text));
     if (fm && a && (a.effects || []).some(x => x && x.op === 'exile' && /\bexile a card from your hand face down\. it becomes foretold\b/i.test(String(x.text || '')))) return { scope: 'by', by: 'foretold_cut', n: +fm[1] }; }
+  // trip3 (Aisha of Sparks and Smoke): "without paying its mana cost" split off a cast-now from the hand (read/play_from_zone.js, free)
+  if (/^without paying its mana cost\.?$/i.test(trim(text)) && a && a.kind === 'triggered') {
+    const pz = (a.effects || []).filter(x => x && x.op === 'play_from_zone');
+    if (pz.length === 1 && (z => z && !z.unread && z.form === 'cast_now' && z.free)(require('./play_from_zone').read(pz[0], a, def))) return { scope: 'by', by: 'play_from_zone' };
+  }
   // T326: "That spell has undaunted." beside the play_from_zone permission of the same ability that reads it (Durnan: rd.undaunted)
   if (/^that spell has undaunted\.?$/i.test(trim(text))) {
     const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects);

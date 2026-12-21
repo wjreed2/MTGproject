@@ -59,6 +59,12 @@ function readWords(s, e) {
   // T326 (Clockwork Beetle): "Whenever this creature attacks or blocks, remove a +1/+1 counter from it at end of combat": one of
   // that kind from this permanent, later (a delayed trigger made now, 603.7: effects.js rd.later 'combat')
   if ((m = /^remove an? ([+-]\d\/[+-]\d) counter from (?:it|~|this creature) at end of combat$/.exec(s)) && e && e.rdSelfCombat) return { form: 'kind', from: 'self', kind: m[1], n: 1, later: 'combat' };
+  // trip3 (Portent Tracker; cards.js rdFromTarget): "Choose target battle. If an opponent protects it, remove a defense counter from
+  // it": the ability's one target, held by this step (from 'target')
+  if (e && e.rdFromTarget && (m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters? from it$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'target', kind: m[2], n: num(m[1]) };
+  // trip3 (Systems Override): "If you do, remove ten charge counters from it at the beginning of the next end step": that many of
+  // the kind from the permanent the spell put them on (its one target, from 'aimed': effects.js ctx.picked), later (a delayed trigger made now, 603.7: rd.later)
+  if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters? from ' + IT + ' at the beginning of the next end step$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'aimed', kind: m[2], n: num(m[1]), later: 'end' };
   // T326: "put a charge counter on it or remove one from it" (Immard, the Stormcleaver; Jinxed Choker): one counter of the kind
   // the put half names (the data's counter_kind), from this permanent
   if (/^remove one from (?:it|~)$/.test(s) && e && e.counter_kind && e.target && e.target.object && e.target.object.or_self) return { form: 'kind', from: 'self', kind: lc(e.counter_kind), n: 1 };

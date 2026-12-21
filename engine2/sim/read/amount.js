@@ -304,6 +304,9 @@ function family(s) {
   // T326: "their total power" after "whenever one or more <creatures> you control attack" (Vulpine Harvester): the attacking creatures
   // the trigger's subject names, their powers summed as it resolves (filter.js; no attack trigger subject: null, unread in play)
   if (/^their total power$/.test(s)) return { what: 'atkSubjPower', t22: true };
+  // trip3 (Song of Inspiration: "Choose up to two target permanent cards in your graveyard. … You gain life equal to their total mana
+  // value."): the cards the ability targeted (ctx.picked), as they are now; none targeted: filter.js gives null (a gap)
+  if (/^their total mana value$/.test(s)) return { what: 'aimedMv', t22: true };
   // T212: "the number of attacking Zombies" (Varina: "whenever you attack with one or more Zombies"): the attacking creatures of that
   // subtype, any player's (only the attacking player's creatures attack in a combat)
   if ((m = /^the number of attacking ([a-z]+?)s?$/.exec(s)) && !/^(?:creature|permanent|token|card)$/.test(m[1])) return { what: 'count', count: 'attackingSub', sub: m[1] === 'zombie' ? 'zombie' : m[1], t22: true };
@@ -594,8 +597,8 @@ function readOf(n) {
     // T110: 'died under your control this turn' filed with types ['creature'] (Body Count): the type is the noun of the words
     { const t1 = of.text && (of.types || []).length === 1 && /^(?:died|left the battlefield|sacrificed)\b.*\bthis turn$/i.test(String(of.text).trim()) ? turnTally(core('for each ' + of.types[0] + ' that ' + String(of.text).trim().toLowerCase())) : null; if (t1 && (t1.whose !== 'you' || of.controller === 'you')) return Object.assign(t1, { words: of.text, t6: true }); }
     // T310: '<type> that died this turn' filed with the type in its words as well (Sautekh Immortal: "for each creature that died
-    // this turn"): the turn's own record, as the block above
-    { const dm = of.text && (of.types || []).length === 1 && new RegExp('^' + String(of.types[0]).toLowerCase() + 's? (that (?:died|left the battlefield)\\b.*\\bthis turn)$').exec(String(of.text).trim().toLowerCase());
+    // this turn"): the turn's own record, as the block above (trip3, Nevinyrral: "each creature that died this turn")
+    { const dm = of.text && (of.types || []).length === 1 && new RegExp('^(?:each )?' + String(of.types[0]).toLowerCase() + 's? (that (?:died|left the battlefield)\\b.*\\bthis turn)$').exec(String(of.text).trim().toLowerCase());
       const t1 = dm ? turnTally(core('for each ' + String(of.types[0]).toLowerCase() + ' ' + dm[1])) : null; if (t1 && (t1.whose !== 'you' || of.controller === 'you')) return Object.assign(t1, { words: of.text, t6: true }); }
     // T310: '<type> target opponent controls' filed as a count with its type (Gideon, Champion of Justice: "for each creature
     // target opponent controls"): that player, a target of its own (effects.js handCountKey), counted by filter.js quantity
@@ -970,6 +973,7 @@ function fam274(s) {
   if ((m = /^for each of its creature types(?:, to a maximum of (\d+|ten|five|three))?$/.exec(s))) return { what: 't274', k: 'crTypesOf', max: m[1] ? num(m[1]) : null };
   if (R('\\{e\\} paid this way').test(s)) return { what: 't274', k: 'energyPaid' };   // (read/pump.js payE)
   if (/^(?:where x is )?the amount of \{e\} paid this way$/.test(s)) return { what: 't274', k: 'energyPaid' };   // T326 (Pia Nalaar: read/branch.js FLOW 39)
+  if (R("attractions? you'?ve visited this turn").test(s)) return { what: 't274', k: 'attractionsVisited' };   // trip3 (Squirrel Squatters; read/attraction.js): 0
   if (R("differently named dungeons? you'?ve completed").test(s)) return { what: 't274', k: 'dungeonsNamed' };   // (dungeons.js complete: g.dungeonsCompleted)
   if (R('creatures? chosen before it').test(s)) return { what: 't274', k: 'chosenBefore' };
   if (R('(?:plains|islands|swamps|mountains|forests|lands?|creatures?|artifacts?|enchantments?|permanents?|cards?) returned this way').test(s)) return { what: 't274', k: 'returnedWay' };   // (T326 cards: Revival Experiment, effects.js gyReturn 'per_type')   // (read/bounce.js anyOwn)

@@ -127,6 +127,13 @@ function read(e, a, def, cl) {
   const words = (ownDestroys ? own : lc(cl || own)).replace(/\.$/, '');
   const rd = { key, own, words, form: null };
   e.rd = rd;
+  // trip3 (Black Hole): "and up to X other target creatures, where X is the number of Attractions you've visited this turn": no
+  // player has an Attraction (read/attraction.js), X is 0: no other target (effects.js 'none')
+  // trip3 (Merieke Ri Berit): "When ~ leaves the battlefield or becomes untapped, destroy that creature. It can't be regenerated." beside
+  // "{T}: Gain control of target creature for as long as you control ~": that creature is the one this source took (effects.js rd.took)
+  if (/^destroy that creature(?:\. it can'?t be regenerated)?$/.test(words) && a && a.kind === 'triggered' && /^when ~ leaves the battlefield or becomes untapped, destroy that creature\./.test(lc(a.text).split(lc(def && def.name || '\u0000')).join('~'))
+    && (def && (def.activated || []).some(r => r && r.a && /\bgain control of target creature for as long as you control (?:~|[a-z' ,-]+)\.?$/i.test(String(r.a.text || '').split(':').slice(1).join(':').trim())))) { rd.form = 'permanent'; rd.took = true; rd.noRegen = /can'?t be regenerated/.test(words) || /it can'?t be regenerated/.test(lc(a.text)); rd.regenNext = true; rd.targets = false; return rd; }
+  if (/^and up to x other target [a-z ]+?, where x is the number of attractions you'?ve visited this turn$/.test(words)) { rd.form = 'none'; rd.attraction = true; return rd; }
   classify(e, rd, words, at, def, a, own);
   return rd;
 }
