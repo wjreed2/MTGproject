@@ -972,8 +972,10 @@ class Table {
   // priority passes around the table starting with whoever last acted — or the active player
   // after something resolves. A player who acts gets priority again. When everyone passes in a
   // row the top of the stack resolves; with an empty stack the step ends.
-  nextLiving(g) { const n = this.games.length; for (let k = 1; k < n; k++) { const v = this.games[(g.seat + k) % n]; if (!v.eliminated) return v; } return null; }
-  orderFrom(g) { const n = this.games.length, s = g ? g.seat : 0, out = []; for (let k = 0; k < n; k++) { const v = this.games[(s + k) % n]; if (!v.eliminated) out.push(v); } return out; }
+  // (T326, Aeon Engine: turn order runs the other way once reversed, this.dir -1 (effects.js 'reverse_turns'); APNAP and "the next
+  // player" follow it (101.4); left and right do not change)
+  nextLiving(g) { const n = this.games.length, d = this.dir || 1; for (let k = 1; k < n; k++) { const v = this.games[(((g.seat + d * k) % n) + n) % n]; if (!v.eliminated) return v; } return null; }
+  orderFrom(g) { const n = this.games.length, s = g ? g.seat : 0, d = this.dir || 1, out = []; for (let k = 0; k < n; k++) { const v = this.games[(((s + d * k) % n) + n) % n]; if (!v.eliminated) out.push(v); } return out; }
   push(item) { this.stack.push(item); this.holder = item.g; this.stackPut(item); }
   /** T326 (Grip of Chaos; read/trigger_stack_put.js): a spell or ability was put onto the stack, its targets chosen: every living
    *  seat hears stack_put (controller 'you' for the item's own seat). Only while some permanent listens for it (none: no cost). */
@@ -1718,11 +1720,17 @@ class Table {
     for (const g of this.games) { g.turn = 0; g.setup(); }
     for (const g of this.games) g.openingHandActions(g === this.games[0]);     // Gemstone Caverns, Leylines: the first seat starts
     const opening = this.log.length;
+    // each round is one turn slot per seat; the next seat is the one after the last in turn order (T326 Aeon Engine: this.dir, set
+    // as a turn is taken, so the order can reverse mid-round; unreversed this is seat 0, 1, 2, … every round)
+    let at = 0;
     for (this.round = 1; this.round <= this.opts.maxTurns; this.round++) {
-      for (const g of this.games) {
+      for (let slot = 0; slot < this.games.length; slot++) {
+        const g = this.games[at], n = this.games.length;
+        at = (((g.seat + (this.dir || 1)) % n) + n) % n;
         if (this.over) break;
         if (g.eliminated) continue;
         this.seatTurn(g);
+        at = (((g.seat + (this.dir || 1)) % n) + n) % n;   // (the order as it stands after this turn: reversed during it, the seat before is next)
         // One entry per player turn, for the review timeline: where its log ends and how the table stands.
         if (this.opts.trace) this.timeline.push({ round: this.round, seat: g.seat, to: this.log.length,
           life: this.games.map(x => (x.eliminated ? null : x.you.life)),

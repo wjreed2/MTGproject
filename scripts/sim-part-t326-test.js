@@ -25988,5 +25988,136 @@ row("split second: while it is on the stack op can't respond", () => {
   check('op\'s Shock not cast in response to Substitution', H.log(/cast Shock/, 30).length === 0 || H.log(/cast Shock/, 30).length === 1 && H.log(/cast Sudden Substitution/, 30).length === 1 && H.log(/./, 60).findIndex(l => /cast Shock/.test(l)) < H.log(/./, 60).findIndex(l => /cast Sudden Substitution/.test(l)), H.log(/cast/i, 8));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// T326 (Aeon Engine): "{T}, Exile this artifact: Reverse the game's turn order." (read/restriction.js 'reverse_turns'; effects.js:
+// Table#dir = -dir; Table#play takes the seat after the last in the current direction, nextLiving / orderFrom read it)
+console.log("Aeon Engine: the turn order runs the other way");
+row("activate: the Engine is exiled; the next seat after me is op2 now, not op", () => {
+  const H = mk({ me: ['Aeon Engine'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), T = g.table;
+  const ae = H.put('me:Aeon Engine'); ae.tapped = false; H.settle();
+  check('before: op is next', T.nextLiving(g) === H.G('op'), T.nextLiving(g).name);
+  H.activate('me:Aeon Engine', 0, { keepTurn: true }); H.settle();
+  check('Engine exiled', g.you.exile.includes(ae) && !g.bf.includes(ae), ae.zone);
+  check('dir reversed', T.dir === -1, T.dir);
+  check('after: op2 is next', T.nextLiving(g) === H.G('op2'), T.nextLiving(g).name);
+  check('order from me: me, op2, op', T.orderFrom(g).map(x => x.seat).join() === [g.seat, H.G('op2').seat, H.G('op').seat].join(), T.orderFrom(g).map(x => x.seat));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("enters tapped: no activation the turn it is played", () => {
+  const H = mk({ me: ['Aeon Engine'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ae = H.put('me:Aeon Engine'); H.settle();
+  check('tapped', ae.tapped === true, ae.tapped);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("twice reversed: back to the first order", () => {
+  const H = mk({ me: ['Aeon Engine'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), T = g.table;
+  const ae = H.put('me:Aeon Engine'); ae.tapped = false; H.settle();
+  H.activate('me:Aeon Engine', 0, { keepTurn: true }); H.settle();
+  T.dir = -(T.dir || 1);
+  check('op next again', T.nextLiving(g) === H.G('op'), T.nextLiving(g).name);
+});
+row("Table#play: reversed during seat 0's first turn, seat 2 takes the next turn, then 1, then 0", () => {
+  const { Table } = require('../engine2/sim/table');
+  const order = [];
+  const games = [0, 1, 2, 3].map(s => ({ seat: s, name: 'S' + s, eliminated: false, turn: 0, you: { life: 40 }, bf: [], setup() {}, openingHandActions() {} }));
+  const fake = { games, opts: { maxTurns: 2 }, log: [], note() {}, dir: 1,
+    seatTurn(g) { order.push(g.seat); if (order.length === 1) this.dir = -1; } };
+  Table.prototype.play.call(fake);
+  check('order 0,3,2,1 then 0,3,2,1', order.join() === '0,3,2,1,0,3,2,1', order);
+  const o2 = [], f2 = Object.assign({}, fake, { dir: undefined, seatTurn(g) { o2.push(g.seat); } });
+  Table.prototype.play.call(f2);
+  check('unreversed: 0,1,2,3 each round', o2.join() === '0,1,2,3,0,1,2,3', o2);
+  const o3 = [], f3 = Object.assign({}, fake, { dir: undefined, seatTurn(g) { o3.push(g.seat); if (o3.length === 2) { this.dir = -1; games[0].eliminated = true; } } });
+  Table.prototype.play.call(f3); games[0].eliminated = false;
+  check('reversed on seat 1 with seat 0 out: 0,1 then 3,2,1,3', o3.join() === '0,1,3,2,1,3', o3);
+});
+// T326 (Bamboozling Beeble): "{1}, {T}: The next time target player would roll one or more dice this turn, instead they roll that many
+// dice plus one and you choose one of those rolls to ignore." (filed as a scry: cards.js makes it the die roll, read/roll_die.js
+// next_extra; effects.js rollDiceN: one die more, the Beeble's controller ignores one: the highest of another's roll, the lowest of its own)
+console.log("Bamboozling Beeble: the next roll this turn is one die more, and I ignore one");
+row("aimed at op: op's next roll is two dice, I ignore the higher; the roll after is one die", () => {
+  const H = mk({ me: ['Bamboozling Beeble'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), E = require('../engine2/sim/effects');
+  const bb = H.put('me:Bamboozling Beeble'); bb.summoningSick = false; bb.enteredTurn = -1; H.settle();
+  H.activate('me:Bamboozling Beeble', 0, { keepTurn: true, pool: ['C'], aim: 'player:op' }); H.settle();
+  check('op marked', og.nextDiceExtra && og.nextDiceExtra.by === g, og.nextDiceExtra && og.nextDiceExtra.src);
+  check('Beeble tapped', bb.tapped === true, bb.tapped);
+  const r = E.rollDiceN(og, 1, 6, {});
+  check('one result', r.length === 1, r);
+  check('I ignore one', H.log(/ignores a roll of \d \(Bamboozling Beeble\)/, 10).length === 1, H.log(/ignores|roll/i, 6));
+  const r2 = E.rollDiceN(og, 1, 6, {});
+  check('only once', r2.length === 1 && H.log(/ignores a roll of/, 10).length === 1, H.log(/ignores/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("aimed at me: I roll one die more and drop the lowest (rolls seeded high and low)", () => {
+  const H = mk({ me: ['Bamboozling Beeble'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), E = require('../engine2/sim/effects');
+  const bb = H.put('me:Bamboozling Beeble'); bb.summoningSick = false; bb.enteredTurn = -1; H.settle();
+  H.activate('me:Bamboozling Beeble', 0, { keepTurn: true, pool: ['C'], aim: 'player:me' }); H.settle();
+  check('me marked', g.nextDiceExtra && g.nextDiceExtra.by === g, g.nextDiceExtra);
+  const seq = [0.0, 0.99]; let i = 0; const was = g.rng; g.rng = () => seq[i++ % 2];
+  const r = E.rollDiceN(g, 1, 6, {}); g.rng = was;
+  check('kept the 6', r.length === 1 && r[0] === 6, r);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("aimed at op, seeded 1 and 6: I make op keep the 1", () => {
+  const H = mk({ me: ['Bamboozling Beeble'], op: [], op2: [] }, { ai: true, cards });
+  const og = H.G('op'), E = require('../engine2/sim/effects');
+  const bb = H.put('me:Bamboozling Beeble'); bb.summoningSick = false; bb.enteredTurn = -1; H.settle();
+  H.activate('me:Bamboozling Beeble', 0, { keepTurn: true, pool: ['C'], aim: 'player:op' }); H.settle();
+  const seq = [0.0, 0.99]; let i = 0; const was = og.rng; og.rng = () => seq[i++ % 2];
+  const r = E.rollDiceN(og, 1, 6, {}); og.rng = was;
+  check('op keeps 1', r.length === 1 && r[0] === 1, r);
+});
+// T326 (Synthesis Pod): "{1}{U/P}, {T}, Exile a spell you control: Target opponent reveals cards from the top of their library until they
+// reveal a card with mana value equal to 1 plus the exiled spell's mana value. Exile that card, then that player shuffles. You may cast
+// that exiled card without paying its mana cost." (read/activated.js 'exile_spell': Game#activatable, the spell off the stack into exile,
+// ctx.exiledWay; read/reveal.js: effects.js peekUntilOther hitTo 'exile', the amount counted as it resolves; the cast: play_from_zone
+// cast_now; pilot.respond: the AI trades a cheap spell of its own on the stack)
+console.log("Synthesis Pod: my spell on the stack for an opponent's card of one more mana value, cast free");
+const podSetup = (opLib) => {
+  const H = mk({ me: ['Synthesis Pod', 'Gray Ogre', 'Hill Giant', 'Island'], op: ['Hill Giant', 'Forest', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  { const base = H.sim.makePilot({ interaction: 'fire' }); g.pilot.respond = (gg, v) => base.respond.call(g.pilot, gg, v); }
+  const pod = H.put('me:Synthesis Pod'); pod.tapped = false; H.put('me:Island'); H.put('me:Island');
+  for (const n of opLib.slice().reverse()) { const c = H.put('op:' + n, 'library'), L = og.you.library; L.splice(L.indexOf(c), 1); L.unshift(c); }
+  H.settle();
+  return { H, g, og, pod };
+};
+const podRec = pod => pod.def.activated.findIndex(r => /Exile a spell you control/.test(r.a.text));
+row("I cast Gray Ogre (3): the AI exiles it with the Pod; op reveals to Hill Giant (4), it is exiled, op shuffles; I cast it free", () => {
+  const { H, g, og, pod } = podSetup(['Forest', 'Forest', 'Hill Giant']);
+  const ogre = H.put('me:Gray Ogre', 'hand');
+  H.cast('me:Gray Ogre', { pool: 'RRR' }); H.settle();
+  check('Pod activated, tapped', pod.tapped === true && H.log(/exiles Gray Ogre from the stack to pay/, 40).length === 1, H.log(/Pod|exiles|stack/i, 8));
+  check('Ogre in my exile, not on the battlefield', g.you.exile.includes(ogre) && !g.bf.includes(ogre), ogre.zone);
+  const hg = g.bf.find(o => o.def.name === 'Hill Giant');
+  check("op's Hill Giant on my battlefield, exiled first", !!hg && H.log(/Hill Giant is exiled/, 40).length === 1, g.bf.map(o => o.def.name));
+  check('cast without paying', H.log(/cast Hill Giant/i, 40).length >= 1, H.log(/Hill Giant/, 8));
+  check('the Forests stay in op library', og.you.library.filter(o => o.def.name === 'Forest').length >= 2, og.you.library.length);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("I cast Hill Giant (4): too costly to trade, the Pod stays untapped and the Giant resolves", () => {
+  const { H, g, pod } = podSetup(['Forest', 'Gray Ogre']);
+  H.put('me:Hill Giant', 'hand');
+  H.cast('me:Hill Giant', { pool: 'RRRR' }); H.settle();
+  check('Pod untapped', pod.tapped === false, H.log(/Pod/, 4));
+  check('Giant on my battlefield', g.bf.some(o => o.def.name === 'Hill Giant'), g.bf.map(o => o.def.name));
+});
+row("no spell of mine on the stack: the Pod can't be activated", () => {
+  const { H, g, pod } = podSetup([]);
+  check('not activatable', !g.activatable(pod, pod.def.activated[podRec(pod)]), 'activatable');
+});
+row("no card of that mana value in op's library: all revealed, none exiled, nothing cast; my Ogre stays exiled", () => {
+  const { H, g, og, pod } = podSetup([]);
+  for (const o of og.you.library.slice()) if ((o.def.mv || 0) === 4) { og.you.library.splice(og.you.library.indexOf(o), 1); }
+  const ogre = H.put('me:Gray Ogre', 'hand'); const n0 = og.you.library.length;
+  H.cast('me:Gray Ogre', { pool: 'RRR' }); H.settle();
+  check('Pod used', pod.tapped === true, H.log(/Pod|stack/i, 6));
+  check('none fits', H.log(/reveals \d+ cards? \(none fits\)/, 30).length === 1, H.log(/reveals/, 4));
+  check('library kept whole', og.you.library.length === n0, [n0, og.you.library.length]);
+  check('Ogre exiled', g.you.exile.includes(ogre), ogre.zone);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

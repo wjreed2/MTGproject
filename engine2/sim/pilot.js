@@ -3757,6 +3757,15 @@ function makePilot(options) {
       const top = v.top, P = this;
       if (top) {
         if (top.g === g) {
+          // T326 (Synthesis Pod): an ability whose cost exiles a spell of yours (read/activated.js 'exile_spell') trades it for a card of
+          // one more mana value from an opponent's library, cast free: the AI trades a cheap spell of its own (mana value 3 or less, not
+          // a copy, not its commander)
+          if (top.kind === 'spell' && !top.copy && top.obj && (top.obj.def.mv || 0) <= 3 && !top.obj.isCommander) for (const o of g.bf) for (const rec of o.def.activated || []) {
+            const rd = rec.a && RA.read(rec.a, o.def);
+            if (!rd || !(rd.parts || []).some(p => p.k === 'exile_spell')) continue;
+            const info = g.activatable(o, rec);
+            if (info) return { obj: o, rec, info };
+          }
           // Holding priority: with your own spell on the stack, cast a spell that copies it.
           if (top.kind !== 'spell' || top.copy || top.obj.def.isPermanent || spellThreat(g, top.obj) < 4) return null;
           for (const o of g.you.hand) {

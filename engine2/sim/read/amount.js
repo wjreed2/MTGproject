@@ -112,7 +112,7 @@ const WHO = [
   [/^that (?:creature|permanent|card|token|saga)'?s?$/, 'that']   /* (T326: 'that Saga's mana value', Narci: the event's Saga) */, [/^(?:that|the) spell'?s?$/, 'spell'],
   [/^the sacrificed (?:creature|permanent|artifact|enchantment|land)'?s?$/, 'sacrificed'], [/^the (?:exiled|revealed|milled|returned|chosen) card'?s?$/, 'card'], [/^the card'?s$/, 'card'],   // (T255: "the card's mana value", Ruin Raider)
   [/^the discarded card'?s?$/, 'discarded'], [/^the amassed army'?s?$/, 'amassed'],   // T85: the Army the amass before it put counters on (ctx.amassed)
-  [/^the exiled (?:creature|artifact|permanent)'?s?$/, 'exiledWay'],   // T263: 'the exiled creature's mana value' (Food Chain: the cost's exile, ctx.exiledWay); (T298: T263 had put the T85 'amassed' entry inside this comment: Surrounded by Orcs milled 0)
+  [/^the exiled (?:creature|artifact|permanent|spell)'?s?$/, 'exiledWay'],   /* (T326 Synthesis Pod: 'the exiled spell's', the cost's spell) */   // T263: 'the exiled creature's mana value' (Food Chain: the cost's exile, ctx.exiledWay); (T298: T263 had put the T85 'amassed' entry inside this comment: Surrounded by Orcs milled 0)
   [/^(?:enchanted|equipped) creature'?s?$/, 'host'], [/^target creature'?s?$/, 'target'],
 ];
 const whoOf = w => { for (const [re, k] of WHO) if (re.test(w)) return k; return null; };

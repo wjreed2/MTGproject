@@ -589,6 +589,15 @@ function classify(e, rd, w0, at, a, def) {
       claim(L[i + 1]);
       return set('until', { whose: 'owner', find: { alts: RSL.descOf('permanent').alts }, want: 1, pub: true, hitTo: 'battlefield', hitCtl: 'owner', rest: 'shuffle', shareType: 'removed' });
     } }
+  // T326 (Synthesis Pod): "Target opponent reveals cards from the top of their library until they reveal a card with mana value equal to
+  // <amount>. Exile that card, then that player shuffles.": that player's library; the card found is exiled (ctx.last: the cast after it)
+  // and the library shuffled (effects.js peekUntilOther, the amount counted as it resolves); the exile step's words are this effect's (claimed)
+  { const mm = new RegExp('^' + SUBJ_RE + ' reveals cards from the top of their library until they reveal a card with mana value equal to (.+)$').exec(w);
+    if (mm) { const whose = SUBJ[mm[1]], q = { kind: 'variable', formula: mm[2] }, A = require('./amount').read(q);
+      const L = listOf(a && a.effects, []), i = L.indexOf(e), n1 = L[i + 1] && clean(L[i + 1].text || '', def).replace(/\.$/, '');
+      if (!['aim', 'that', 'owner'].includes(whose) || !A || A.unread || i < 0 || n1 !== 'exile that card, then that player shuffles') return unread(w);
+      claim(L[i + 1]);
+      return set('until', { whose, find: { alts: RSL.descOf('card').alts, mv: { op: '=', amt: q } }, want: 1, pub: true, hitTo: 'exile', rest: 'shuffle' }); } }
   const shareRemoved = / card that shares a card type with (?:that permanent|it|the destroyed permanent|the exiled permanent)$/.test(w);
   if ((m = new RegExp('^' + SUBJ_RE + ' reveals cards from the top of their library until (?:they reveal (a|an) ([a-z ,]+?) card|(a|an) ([a-z ,]+?) card is revealed)$').exec(w.replace(/ card that shares a card type with (?:that permanent|it|the destroyed permanent|the exiled permanent)$/, ' card')))) {
     const whose = SUBJ[m[1]];

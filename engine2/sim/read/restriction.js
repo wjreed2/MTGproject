@@ -1066,6 +1066,8 @@ function read(e, a, def, where) {
   // trip3 (Invasion Plans): "The attacking player chooses how each creature blocks each combat." (a static: Table#declareBlocks,
   // Table#attackerBlocks: every attacking player declares the defenders' blocks)
   if (/^the attacking player chooses how each creature blocks each combat\.?$/.test(lc(at).trim()) && a && a.kind === 'static') { rd.form = 'attacker_blocks'; return (e.rd = rd); }
+  // T326 (Aeon Engine): "Reverse the game's turn order." (the table's direction: Table#dir, read by Table#play, nextLiving, orderFrom)
+  if (/^reverse the game'?s turn order\.?$/.test(lc(e.text).trim())) { rd.form = 'reverse_turns'; return (e.rd = rd); }
   // T326 (Divine Intervention): "the game is a draw" (104.4a: effects.js Table#drawGame)
   if (/^the game is a draw\.?$/.test(lc(e.text).trim())) { rd.form = 'draw_game'; return (e.rd = rd); }
   // P54b: "Tap target permanent. Its activated abilities can't be activated" / "detain target creature" (two effects, one

@@ -11533,6 +11533,9 @@ const OPS = {
       g.note(`    ${(aimed.obj || aimed.src).def.name} now targets ${me.def.name}`);
       return true;
     }
+    if (rd.form === 'reverse_turns') {   // T326 (Aeon Engine, read/restriction.js): the turn order runs the other way from now (Table#dir)
+      if (ctx.announcing) return false; const T = g.table; if (!T) return false;
+      T.dir = -(T.dir || 1); g.note(`    the turn order is reversed: ${T.dir === -1 ? 'right' : 'left'} from here`); return true; }
     if (rd.form === 'draw_game') { if (ctx.announcing) return false; if (g.table) g.table.drawGame((ctx.src ? ctx.src.def.name : 'an effect') + ': the game is a draw'); return true; }   // T326 (Divine Intervention; read/restriction.js)
     if (rd.form === 'attack_tax_turn') {   // e2 (War Tax, Sivitri; read/restriction.js rd.tax): a cost to attack, this turn or until your next turn
       if (ctx.announcing) return false;
@@ -15370,13 +15373,17 @@ function peekUntilOther(g, e, rd, ctx, seats) {
     // "that shares a card type with that permanent" (Wild Magic Surge): the permanent removed before, as it last existed
     const rt = rd.shareType === 'removed' && ctx.removed ? [...((ctx.removed.lki && ctx.removed.lki.types) || ctx.removed.def.types || [])].map(x => String(x).toLowerCase()) : null;
     if (rd.shareType && !rt) return skip(g, ctx, 'reveal until: no permanent to share a card type with');
-    const fit = d => RRV.fits(rd.find, d) && (!rt || [...(d.types || [])].some(x => rt.includes(String(x).toLowerCase())));
+    // T326 (Synthesis Pod): "a card with mana value equal to <amount>" (rd.find.mv.amt), counted now
+    const qEnv = rd.find && rd.find.mv && rd.find.mv.amt ? { mv: F.quantity(g, rd.find.mv.amt, ctx, null) } : undefined;
+    if (qEnv && qEnv.mv == null) return skip(g, ctx, 'reveal until: what mana value');
+    const fit = d => RRV.fits(rd.find, d, qEnv) && (!rt || [...(d.types || [])].some(x => rt.includes(String(x).toLowerCase())));
     while (i < lib.length && !fit(lib[i].def)) i++;
     const shown = lib.slice(0, Math.min(i + 1, lib.length)), hit = i < lib.length ? lib[i] : null;
     h.revealed(shown, 'library');
     g.note(`    ${h.name} reveals ${shown.length} card${shown.length === 1 ? '' : 's'}${hit ? ', ' + hit.def.name + ' fits' : ' (none fits)'}`);
     ctx.revealed = shown; ctx.revealedWay = shown.slice(); ctx.revealHits = hit ? [hit] : []; ctx.revealHit = hit; ctx.revealOwner = h; ctx.revealNone = !shown.length;
     if (hit && rd.hitTo === 'battlefield') { h.move(hit, 'battlefield'); ctx.last = [hit]; }
+    if (hit && rd.hitTo === 'exile') { h.move(hit, 'exile'); h.note(`    ${hit.def.name} is exiled`); ctx.last = [hit]; ctx.exiled = [hit]; }   // T326 (Synthesis Pod)
     const rest = shown.filter(o => o !== hit && o.zone === 'library' && lib.includes(o));
     if (rd.rest === 'shuffle') h.shuffle(lib);
     else if (rd.rest === 'bottom_any' || rd.rest === 'bottom_random') {

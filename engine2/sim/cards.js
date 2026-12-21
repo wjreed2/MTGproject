@@ -2055,6 +2055,9 @@ function finishDef(def) {
     { const lz = a.kind === 'replacement' && /^if your life total would be reduced to 0 or less, instead transform (?:this creature|[^.]+?) and your life total becomes (\d+)\. then if (?:this creature|[^.]+?) didn'?t transform this way, you lose the game\.?$/i.exec(String(a.text || '').trim()); if (lz) def.lifeZeroTransform = +lz[1]; }
     if (a.kind === 'replacement' && /^after you roll a die, you may pay 1 life\. if you do, increase or decrease the result by 1\. do this only once each turn\.?$/i.test(String(a.text || '').trim()))
       a.effects = [{ op: 'roll_die', text: 'increase or decrease the result by 1' }];
+    // T326 (Bamboozling Beeble): "The next time target player would roll one or more dice this turn, instead they roll that many dice
+    // plus one and you choose one of those rolls to ignore." filed as a scry: the die roll Squid Fire Knight's words are (read/roll_die.js next_extra)
+    for (const x of a.effects || []) if (x && x.op === 'scry' && /^the next time target player would roll one or more dice this turn, instead they roll that many dice plus one,? (?:and|then) you choose one of those rolls to ignore\.?$/i.test(String(x.text || '').trim())) { x.op = 'roll_die'; delete x.n; }
     // T326: "When you roll a natural 20, return this card from your graveyard to your hand." filed as a static (Critical Hit): a
     // die-roll trigger (read/trigger_state_trigger.js dice natural), heard from the graveyard (below)
     if (a.kind === 'static' && !a.trigger && /^when(?:ever)? you roll a natural \d+, /i.test(String(a.text || '').trim())) { a.kind = 'triggered'; a.trigger = { event: 'state_trigger', controller_scope: 'you', condition: null };

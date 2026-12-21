@@ -9748,6 +9748,12 @@ class Game {
       // (P11b) "Put a card from your hand on top of your library": any card in hand
       case 'hand_top': if (this.you.hand.length < p.n || (!this.isHuman && this.pilot.wantsDiscard && !this.pilot.wantsDiscard(this, p.n))) return null; X({ handTop: p.n }); break;
       // (P11b) "Exile a creature you control" (The Soul Stone, Altar of Bhaal): a permanent of yours of that kind, exiled as the cost is paid
+      // T326 (Synthesis Pod, read/activated.js): a spell of this player's on the stack, a copy too (707.10: a copy is a spell)
+      case 'exile_spell': {
+        const cands = this.table ? this.table.stack.filter(it => it.kind === 'spell' && it.g === this && it.obj && it.obj.zone === 'stack') : [];
+        if (!cands.length) return null;
+        X({ exileSpell: { cands } }); break;
+      }
       case 'exile_own': {
         const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (!p.another || o !== obj) && RA.fits(this, F, p.f, o));
         if (cands.length < p.n || (!this.isHuman && !cands.some(o => o !== obj && !o.isCommander))) return null;
@@ -9855,7 +9861,7 @@ class Game {
     // (trip3, Arachnus Spinner: a search of the graveyard whose target is the creature the found Aura enters on is not one)
     if ((a.effects || []).some(e => e.target && e.target.n_targets && e.target.object && !e.target.object.all && (e.target.object.zone === 'graveyard' || (e.zone_from === 'graveyard' && !(e.rd && e.rd.whenDies) && !(e.op === 'search_library' && !e.target.object.zone))) && RA.saysTarget(e) && !/\bX\b/.test(JSON.stringify(e.target.object))) && !this.targetsAvailable(a.effects, obj)) return null;
     // A cost that costs a card or a land is never paid for an ability with no legal target (602.2b: targets are chosen first; none, no activation).
-    if (extra && (extra.blight || extra.discardRandom || extra.returnOwn || extra.sacN || extra.exileTop || extra.exileOwn || extra.handTop || extra.lifeHalf || (extra.discardN && extra.discardOnly))) {
+    if (extra && (extra.blight || extra.discardRandom || extra.returnOwn || extra.sacN || extra.exileTop || extra.exileOwn || extra.exileSpell || extra.handTop || extra.lifeHalf || (extra.discardN && extra.discardOnly))) {
       { // T15: an X chosen by the cost (energy, a discarded card's mana value) is the X the targets are checked with
         const px = extra && (extra.discardMvX ? extra.discardMvX.st.x : extra.energyX ? extra.energyX.dflt : null), was = this._runX;
         if (px != null) this._runX = px;
@@ -10182,6 +10188,22 @@ class Game {
       const link = /\bexiled with (?:this|~)\b/i.test(String((a && a.text) || ''));
       for (const o of picks) { this.note(`    exiles ${o.def.name} to pay`); this.move(o, 'exile'); if (link && o.zone === 'exile') o.exiledWith = obj; }
       costExiled = picks;   // T263: "the exiled creature's mana value" (Food Chain: ctx.exiledWay)
+    }
+    // T326 (Synthesis Pod): the spell leaves the stack into exile (a copy ceases to exist); "the exiled spell's mana value" is its own (ctx.exiledWay)
+    if (ex && ex.exileSpell && this.table) {
+      const T = this.table, live = ex.exileSpell.cands.filter(it => T.stack.includes(it) && it.obj.zone === 'stack');
+      const pk = (this.pilot.chooseCostCards ? this.pilot.chooseCostCards(this, live.map(it => it.obj), 1, obj, 'exile_spell') : null) || [];
+      const it = live.find(x => pk.includes(x.obj)) || live.slice().sort((x, y) => (x.obj.def.mv || 0) - (y.obj.def.mv || 0))[0];
+      if (!it) this.skip(obj.def.name, 'cost not paid: no spell of yours on the stack');
+      else {
+        T.stack.splice(T.stack.indexOf(it), 1);
+        const sp = it.obj, mv = sp.def.mv || 0;
+        if (sp.frontDef) { sp.def = sp.frontDef; sp.frontDef = null; }
+        if (it.copy) this.note(`    exiles the copy of ${sp.def.name} to pay (it ceases to exist)`);
+        else { this.note(`    exiles ${sp.def.name} from the stack to pay`); this.move(sp, 'exile'); }
+        sp.lki = Object.assign({}, sp.lki || {}, { mv });
+        costExiled = [sp];
+      }
     }
     if (ex && ex.processOpp) {   // T54: "Put a card an opponent owns from exile into that player's graveyard"
       const live = this.table ? this.table.games.filter(h => h !== this).flatMap(h => h.you.exile.filter(o => o.zone === 'exile' && !o.viaExiledWith)) : [];
