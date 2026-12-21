@@ -2250,6 +2250,9 @@ function cardRead(r, def) {
   if (k === 'cast_timing' && r.flashStatic) { const rd = { key, k, form: 'by', by: 'grant_keyword' }; Object.defineProperty(r, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // T158: Well of Knowledge's "Any player may activate this ability but only during their draw step" is filed as cast_timing
   if (k === 'cast_timing' && /^any player may activate this ability\b/i.test(String(r.text || '').trim()) && require('./any_activate').ofDef(def)) { const rd = { key, k, form: 'by', by: 'any_activate' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
+  // T326 (Mana Cache): "Any player may activate this ability but only during their turn before the end step." filed as other, about the
+  // card's mana ability (read/any_activate.js manaOf; Game#sources)
+  if (k === 'other' && /^any player may activate this ability but only during their turn before the end step\.?$/i.test(String(r.text || '').trim()) && require('./any_activate').manaOf(def)) { const rd = { key, k, form: 'by', by: 'any_activate' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
   // T214: "You may cast this card from your graveyard, but not from anywhere else." (Haakon): the graveyard cast is read/cost.js
   // castSelf's; this entry forbids every other zone (Game#castable 'only_from')
   if (/^you may cast this card from your graveyard, but not from anywhere else\.?$/i.test(String(r.text || '').trim())) { const rd = { key, k, form: 'only_from', zones: ['graveyard'] }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }

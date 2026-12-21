@@ -32,4 +32,18 @@ function of(a, def) {
   // the same ability: by object, or by its words (a granted copy or a re-read record)
   return r.a === a || lc(r.a.text).trim() === lc(a.text).trim() ? r : null;
 }
-module.exports = { of, ofDef };
+// T326 (Mana Cache): "Remove a charge counter from this enchantment: Add {C}. Any player may activate this ability but only during their
+// turn before the end step." on a mana ability: { a, ownTurn } (Game#sources: each player's own turn before its end step, another
+// player's permanent too; its controller's only then as well)
+const MANA_SENT = /\bany player may activate this ability but only during their turn before the end step\b/i;
+const MCACHE = new WeakMap();
+function manaOf(def) {
+  if (!def || typeof def !== 'object') return null;
+  if (!MCACHE.has(def)) {
+    const t = String(def.text || ''), n = (t.match(new RegExp(MANA_SENT.source, 'gi')) || []).length;
+    const own = n === 1 ? (def.manaAbilities || []).filter(r => r && r.a && MANA_SENT.test(r.a.text || '')) : [];
+    MCACHE.set(def, own.length === 1 ? { a: own[0].a, ownTurn: true } : null);
+  }
+  return MCACHE.get(def);
+}
+module.exports = { of, ofDef, manaOf };

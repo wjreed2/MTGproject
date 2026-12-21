@@ -333,6 +333,13 @@ function classify(e, rd, w0, a, def) {
   }
   // Ulalek: every spell of yours on the stack, then every other activated and triggered ability of yours (707.10)
   if (/^copy all spells you control, then copy all other activated and triggered abilities you control$/.test(w)) return set('copy', { what: 'spell_or_ability', src: 'all', ctl: 'you' });
+  // T326 (Magar of the Magic Strings, its gained trigger): "you may create a copy of the card with the noted name. You may cast the copy
+  // without paying its mana cost": the card the permanent noted (obj.noted, read/reanimate.js 'noted_down'), copied and cast free (the
+  // sibling cast is this one's: claimed)
+  if (/^you may create a copy of the card with the noted name\.?$/.test(String(e.text || '').toLowerCase().trim())) {
+    const es = (a && a.effects) || [], sibs = es.includes(e) ? es : ((es.find(x => x && (x.sub || []).includes(e)) || {}).sub || []);   // (in the gaining ability's words: the grant's own list)
+    const sib = sibs.find(x => x && x !== e && x.op === 'play_from_zone' && /^you may cast the copy without paying its mana cost\.?$/i.test(String(x.text || '').trim()));
+    if (sib) { sib.rdBy = 'copy_spell'; return set('cast_copy', { of: 'noted', free: true }); } }
   if (/^copy all spells you control$/.test(w)) return set('copy', { what: 'spell', src: 'all', ctl: 'you' });
   if (/^(?:for each card exiled this way, )?copy (?:it|that card)(?:,? and|, then) you may cast the copy without paying its mana cost$/.test(w)) {
     // (T326: ", then" (Shiko, Paragon of the Way), whose data also files "you may cast the copy …" as a play_from_zone of its own:

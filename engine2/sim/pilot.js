@@ -3284,7 +3284,10 @@ function makePilot(options) {
         return notCaster.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0];
       }
       const t = String(v.text || '').toLowerCase(), esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const score = o => { let sc = 0; for (const sen of t.split(/(?<=\.)\s+/)) if (new RegExp('\\b(?:' + esc(o) + ') (?:vote|gets more votes)|\\bwho chose (?:' + esc(o) + ')\\b').test(sen)) {   // (T344: a choice round)
+      // T326 (Elrond of the White Council): "For each <opt> vote, the voter chooses a creature they control. You gain control of each
+      // creature chosen this way …": the sentence after it is that option's (joined); the caster's own such vote takes nothing (worth 0)
+      const sens = t.split(/(?<=\.)\s+/).reduce((L, x) => { if (L.length && /^you gain control of each creature chosen this way\b/.test(x) && /\bthe voter chooses a creature they control\.$/.test(L[L.length - 1])) L[L.length - 1] += ' ' + x; else L.push(x); return L; }, []);
+      const score = o => { let sc = 0; for (const sen of sens) if (!(me && new RegExp('\\b' + esc(o) + ' vote, the voter chooses a creature they control\\b').test(sen)) && new RegExp('\\b(?:' + esc(o) + ') (?:vote|gets more votes)|\\bwho chose (?:' + esc(o) + ')\\b').test(sen)) {   // (T344: a choice round)
         if (/\b(?:destroy|sacrifices?|loses?|discards?|damage|extra turn|gain control|exile)\b/.test(sen)) sc += 3;
         if (/\bdraws?\b/.test(sen)) sc += 2;
         if (/\b(?:treasures?|tokens?|counters?|life|investigate|search)\b/.test(sen)) sc += 1; }

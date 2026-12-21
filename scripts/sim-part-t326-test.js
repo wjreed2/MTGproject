@@ -26119,5 +26119,150 @@ row("no card of that mana value in op's library: all revealed, none exiled, noth
   check('library kept whole', og.you.library.length === n0, [n0, og.you.library.length]);
   check('Ogre exiled', g.you.exile.includes(ogre), ogre.zone);
 });
+// T326 (Mana Cache): "At the beginning of each player's end step, put a charge counter on this enchantment for each untapped land that
+// player controls. Remove a charge counter from this enchantment: Add {C}. Any player may activate this ability but only during their
+// turn before the end step." (read/any_activate.js manaOf: Game#sources, each player's own turn before its end step, another player's
+// Mana Cache too; a no-{T} counter-cost mana ability is used once per counter in one payment)
+console.log("Mana Cache: charge counters for each player's untapped lands; anyone spends them on their own turn");
+const { parseCost: pcMC } = require('../engine2/sim/mana');
+row("op's end step: one counter for each of op's untapped lands (my untapped Island not counted)", () => {
+  const H = mk({ me: ['Mana Cache', 'Island'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const mc = H.put('me:Mana Cache'); H.put('op:Forest'); H.put('op:Forest'); H.put('op:Forest'); H.put('me:Island'); H.settle();
+  H.turn('op', {});
+  check('3 charge counters', (mc.counters || {}).charge === 3, mc.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's main phase: op pays {5} with three Forests and two of my Mana Cache's counters", () => {
+  const H = mk({ me: ['Mana Cache'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const mc = H.put('me:Mana Cache'); H.put('op:Forest'); H.put('op:Forest'); H.put('op:Forest'); H.settle(); mc.counters = { charge: 2 };
+  let r = {};
+  H.turn('op', { main1: () => { r.op = og.sources().filter(s => s.obj === mc).length; r.me = g.sources().filter(s => s.obj === mc).length;
+    r.six = !!og.planPay(pcMC('{6}')); const p = og.planPay(pcMC('{5}')); r.five = !!p; if (p) og.pay(p); r.left = (mc.counters || {}).charge; } });
+  check("op may use my Cache on op's turn (two uses)", r.op === 2, r.op);
+  check("I may not, on op's turn", r.me === 0, r.me);
+  check('{5} payable, {6} not', r.five && !r.six, r);
+  check('both counters spent', r.left === 0, r.left);
+  check('still mine', g.bf.includes(mc), mc.zone);
+});
+row("my turn: my Cache is mine to use in main phase, not in my end step; op can't use it on my turn", () => {
+  const H = mk({ me: ['Mana Cache'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const mc = H.put('me:Mana Cache'); H.settle(); mc.counters = { charge: 1 };
+  let r = {};
+  H.turn('me', { main1: () => { r.m1 = g.sources().filter(s => s.obj === mc).length; r.op = og.sources().filter(s => s.obj === mc).length;
+    const was = g.phase; g.phase = 'end'; g.dirty(); r.end = g.sources().filter(s => s.obj === mc).length; g.phase = was; g.dirty(); } });
+  check('main 1: one use', r.m1 === 1, r.m1);
+  check('op: none', r.op === 0, r.op);
+  check('end step: none', r.end === 0, r.end);
+});
+row("no counters: no mana from it", () => {
+  const H = mk({ me: ['Mana Cache'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mc = H.put('me:Mana Cache'); H.settle();
+  let n = -1; H.turn('me', { main1: () => { n = g.sources().filter(s => s.obj === mc).length; } });
+  check('none', n === 0, n);
+});
+// T326 (Elrond of the White Council): "Secret council — When Elrond enters, each player secretly votes for fellowship or aid, then those
+// votes are revealed. For each fellowship vote, the voter chooses a creature they control. You gain control of each creature chosen this
+// way, and they gain "This creature can't attack its owner." Then for each aid vote, put a +1/+1 counter on each creature you control."
+// (read/vote.js; read/gain_control.js vote_chosen: effects.js, the voter's weakest for the AI, o.noAtkOwner: Game#cardAttackWhy; the
+// counters: read/amount.js votes; pilot.chooseVote: the caster's own fellowship vote takes nothing)
+console.log("Elrond of the White Council: fellowship voters give me a creature that can't attack them; aid votes are +1/+1 counters");
+row("op votes fellowship, me and op2 aid: op gives its weakest creature; it can't attack op, can attack op2; two counters each", () => {
+  const H = mk({ me: ['Elrond of the White Council'], op: ['Gray Ogre', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  const ogre = H.put('op:Gray Ogre'), hg = H.put('op:Hill Giant'); H.settle();
+  const votes = { me: 'aid', op: 'fellowship', op2: 'aid' };
+  for (const s of ['me', 'op', 'op2']) H.G(s).pilot.chooseVote = (h, src, v) => votes[s];
+  H.cast('me:Elrond of the White Council', { pool: 'GUCCC' }); H.settle();
+  const el = g.bf.find(o => o.def.name === 'Elrond of the White Council');
+  check('Elrond in play', !!el, g.bf.map(o => o.def.name));
+  check('I control the Ogre', !!(H.ogre = g.bf.find(o => o.def.name === 'Gray Ogre')) && !og.bf.includes(ogre), [g.bf.map(o => o.def.name), og.bf.map(o => o.def.name)]);
+  check('op keeps its Hill Giant', og.bf.includes(hg), og.bf.map(o => o.def.name));
+  check("Ogre can't attack op", !!g.cardAttackWhy(H.ogre, { game: og }), g.cardAttackWhy(H.ogre, { game: og }));
+  check('Ogre may attack op2', !g.cardAttackWhy(H.ogre, { game: o2 }), g.cardAttackWhy(H.ogre, { game: o2 }));
+  check('two counters on Elrond and on the Ogre', (el.counters || {})['+1/+1'] === 2 && (H.ogre.counters || {})['+1/+1'] === 2, [el.counters, H.ogre.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the AI votes: everyone aid (opponents don't hand over a creature, the caster's fellowship would take nothing): three counters", () => {
+  const H = mk({ me: ['Elrond of the White Council'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const ogre = H.put('op:Gray Ogre'); H.settle();
+  H.cast('me:Elrond of the White Council', { pool: 'GUCCC' }); H.settle();
+  const el = g.bf.find(o => o.def.name === 'Elrond of the White Council');
+  check('the Ogre stays with op', og.bf.includes(ogre), og.bf.map(o => o.def.name));
+  check('three counters on Elrond', (el.counters || {})['+1/+1'] === 3, el.counters);
+  check('votes all aid', H.log(/votes for aid/i, 20).length === 3, H.log(/votes for/i, 6));
+});
+row("op2 votes fellowship with no creature: nothing taken; op votes fellowship and gives its only creature", () => {
+  const H = mk({ me: ['Elrond of the White Council'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const ogre = H.put('op:Gray Ogre'); H.settle();
+  const votes = { me: 'aid', op: 'fellowship', op2: 'fellowship' };
+  for (const s of ['me', 'op', 'op2']) H.G(s).pilot.chooseVote = (h, src, v) => votes[s];
+  H.cast('me:Elrond of the White Council', { pool: 'GUCCC' }); H.settle();
+  check('I control the Ogre', !!(H.ogre = g.bf.find(o => o.def.name === 'Gray Ogre')), g.bf.map(o => o.def.name));
+  check('op2 had none', H.log(/op2 controls no creature to choose/, 20).length === 1, H.log(/chooses|controls no/, 6));
+  check('one counter on the Ogre', (H.ogre.counters || {})['+1/+1'] === 1, H.ogre.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("my turn: the Ogre I took is told to attack op (its owner): refused; told to attack op2: op2 takes 2", () => {
+  const H = mk({ me: ['Elrond of the White Council'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  H.put('op:Gray Ogre'); H.settle();
+  const votes = { me: 'aid', op: 'fellowship', op2: 'aid' };
+  for (const s of ['me', 'op', 'op2']) H.G(s).pilot.chooseVote = (h, src, v) => votes[s];
+  H.cast('me:Elrond of the White Council', { pool: 'GUCCC' }); H.settle();
+  const ogre = g.bf.find(o => o.def.name === 'Gray Ogre'); ogre.sick = false; ogre.enteredTurn = -1;
+  const l1 = og.you.life, l2 = o2.you.life;
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] });
+  check('op took nothing', og.you.life === l1, [l1, og.you.life, H.log(/Gray Ogre|attack/i, 6)]);
+  const ogre2 = g.bf.find(o => o.def.name === 'Gray Ogre'); if (ogre2) { ogre2.sick = false; ogre2.tapped = false; }
+  H.turn('me', { attack: [['me:Gray Ogre', 'op2']] });
+  check("op2 took the Ogre's damage", o2.you.life < l2, [l2, o2.you.life, H.log(/Gray Ogre|attack/i, 6)]);
+});
+// T326 (Magar of the Magic Strings): "{1}{B}{R}: Note the name of target instant or sorcery card in your graveyard and put it onto the
+// battlefield face down. It's a 3/3 creature with "Whenever this creature deals combat damage to a player, you may create a copy of the card
+// with the noted name. You may cast the copy without paying its mana cost" and "If this creature would leave the battlefield, exile it
+// instead of putting it anywhere else."" (read/reanimate.js 'noted_down': effects.js gyReturn, Game#putFaceDown as a 3/3, obj.noted,
+// obj.gained, obj.exileInstead; read/copy_spell.js of 'noted': Game#castCopyOf)
+console.log("Magar of the Magic Strings: an instant or sorcery face down as a 3/3; its combat damage casts a free copy; it leaves to exile");
+const magarUp = () => {
+  const H = mk({ me: ['Magar of the Magic Strings', 'Lightning Bolt', 'Shock'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const mg = H.put('me:Magar of the Magic Strings'); mg.sick = false; mg.enteredTurn = -1;
+  const lb = H.put('me:Lightning Bolt', 'graveyard'); H.put('me:Shock', 'graveyard'); H.settle();
+  H.activate('me:Magar of the Magic Strings', 0, { keepTurn: true, pool: ['B', 'R', 'C'], aim: 'me:Lightning Bolt' }); H.settle();
+  return { H, g, og, mg, lb };
+};
+row("activate on Lightning Bolt: it enters face down as a nameless 3/3 creature; the name is noted", () => {
+  const { H, g, lb } = magarUp();
+  check('on my battlefield face down', g.bf.includes(lb) && !!lb.faceDown, [lb.zone, !!lb.faceDown]);
+  check('a 3/3 creature', g.isCreature(lb) && g.chars(lb).power === 3 && g.chars(lb).toughness === 3, [g.chars(lb).power, g.chars(lb).toughness]);
+  check('nameless', lb.def.name === 'face-down creature', lb.def.name);
+  check('noted Lightning Bolt', lb.noted && lb.noted.name === 'Lightning Bolt', lb.noted && lb.noted.name);
+  check('Shock still in graveyard', g.you.graveyard.some(o => o.def.name === 'Shock'), g.you.graveyard.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the face-down creature deals combat damage to op: I cast a copy of Lightning Bolt free", () => {
+  const { H, g, og, lb } = magarUp();
+  lb.sick = false; lb.enteredTurn = -1;
+  const l0 = og.you.life;
+  H.turn('me', { attack: [['me:face-down creature', 'op']] });
+  check('the copy was cast', H.log(/casts a copy of Lightning Bolt/, 80).length === 1, H.log(/copy|Lightning|face-down/i, 8));
+  check('op lost 3 from combat and more from the Bolt copy (or the Bolt hit something)', og.you.life <= l0 - 3, [l0, og.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("it is destroyed: exiled instead, not to the graveyard", () => {
+  const { H, g, lb } = magarUp();
+  g.destroy ? g.destroy(lb) : g.move(lb, 'graveyard'); H.settle();
+  check('exiled', lb.zone === 'exile' && g.you.exile.includes(lb), lb.zone);
+  check('not in graveyard', !g.you.graveyard.includes(lb), g.you.graveyard.map(o => o.def.name));
+});
+row("no instant or sorcery card in my graveyard: Magar can't be activated", () => {
+  const H = mk({ me: ['Magar of the Magic Strings'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mg = H.put('me:Magar of the Magic Strings'); H.settle();
+  check('not activatable', !g.activatable(mg, mg.def.activated[0]), 'activatable');
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

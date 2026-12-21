@@ -5060,6 +5060,32 @@ const OPS = {
     // as it is cast (the AI: an opponent's spell worth the most, and its own least valuable creature); as it resolves, the spell's
     // controller gains control of the creature and the creature's controller of the spell (701.12b: nothing when one player controls
     // both or either target is gone), then the spell's new controller may choose new targets for it (stealSpell 'may')
+    // T326 (Elrond of the White Council, read/gain_control.js vote_chosen): each voter of that option chooses a creature they control (the
+    // AI: its weakest); you gain control of each, and each can't attack its owner (o.noAtkOwner: Game#cardAttackWhy)
+    if (rd.form === 'vote_chosen') {
+      if (ctx.announcing) return false;
+      const V = ctx.votes; if (!V || !V.byVoter) return skip(g, ctx, 'no votes were cast');
+      const took = [];
+      for (const { voter: h } of V.byVoter.filter(x => x.vote === rd.opt)) {
+        if (!h || h.eliminated) continue;
+        const cs = h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && !took.includes(o));
+        if (!cs.length) { g.note(`    ${h.name} controls no creature to choose`); continue; }
+        const weak = (x, y) => ((h.chars(x).power || 0) + (x.def.mv || 0)) - ((h.chars(y).power || 0) + (y.def.mv || 0));
+        const c = (h.isHuman && h.pilot.chooseCreatures ? (h.pilot.chooseCreatures(h, cs, 1, 'give_control', ctx) || []).find(o => cs.includes(o)) : null) || cs.slice().sort(weak)[0];
+        g.note(`    ${h.name} chooses ${c.def.name}`); took.push(c);
+      }
+      const now = [];
+      for (const c of took) {
+        const ctl = (g.table ? g.table.games : [g]).find(h => !h.eliminated && h.bf.includes(c));
+        if (!ctl || c.zone !== 'battlefield') continue;
+        const n = ctl !== g ? g.takeControl(c, {}) || null : c;   // (Game#takeControl: the permanent under its new controller)
+        if (!n) continue;
+        now.push(n);
+        if (rd.noAtkOwner) { n.noAtkOwner = true; g.note(`    ${n.def.name} can't attack its owner`); }
+      }
+      ctx.last = now;
+      return took.length > 0;
+    }
     if (rd.form === 'exch_spell' || rd.form === 'exch_creature') {
       const fitsS = it => it && it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && it.obj !== ctx.src && it.ctx !== ctx && T.stack.includes(it) && !it.obj.def.types.has('creature');
       const ctlOf = o => T.games.find(h => !h.eliminated && h.bf.includes(o)) || null;
@@ -9854,6 +9880,12 @@ const OPS = {
         g.note(`    casts a copy of ${card.def.name}` + (rd.less ? ` for {${rd.less}} less` : ''));
         g.cast(cp, ci);
         return true;
+      }
+      // T326 (Magar of the Magic Strings; read/copy_spell.js of 'noted'): a copy of the card with the noted name (obj.noted), cast free
+      if (rd.of === 'noted') {
+        const nd = ctx.src && ctx.src.noted;
+        if (!nd || !nd.def) { g.note('    no card name was noted: nothing to copy'); return false; }
+        return g.castCopyOf({ def: nd.def, zone: 'gone' }, ctx.src.def.name);
       }
       // T326 batch E (Zethi, Arcane Blademaster; read/copy_spell.js of 'kick_own'): each card you own in exile with a kick counter
       // on it stays there; a copy of each may be cast, paying its costs (707.12)
@@ -16281,6 +16313,30 @@ function gyReturn(g, e, ctx) {
 
   if (!rd || rd.form === 'unread' || !rd.form) return skip(g, ctx, 'graveyard return not read: ' + String((rd && rd.unread) || e.text || '').slice(0, 100));
   if (rd.form === 'by') return false;
+  // T326 (Magar of the Magic Strings; read/reanimate.js 'noted_down'): the target instant or sorcery card from your graveyard onto the
+  // battlefield face down as an N/N creature (Game#putFaceDown as), its name noted (obj.noted); it gains the quoted trigger (obj.gained,
+  // its copy read/copy_spell.js of 'noted') and is exiled if it would leave (obj.exileInstead). The AI: the card of greatest mana value.
+  if (rd.form === 'noted_down') {
+    const picks = chosen(g, e, ctx, () => { const cs = g.you.graveyard.filter(o => o.def && (o.def.types.has('instant') || o.def.types.has('sorcery')));
+      if (!cs.length) return [];
+      const p = g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, cs, 1, 'reanimate') || []).find(o => cs.includes(o)) : cs.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
+      return p ? [p] : []; });
+    if (ctx.announcing) return picks.length > 0;
+    const c = (picks || [])[0];
+    if (!c || c.zone !== 'graveyard' || !g.you.graveyard.includes(c)) { g.note('    the card is gone: nothing happens'); return false; }
+    const real = c.def;
+    g.note(`    notes the name ${real.name}; it enters face down as a ${rd.pt} creature`);
+    g.putFaceDown(c, 'noted', { pt: rd.pt });
+    g.move(c, 'battlefield');
+    if (c.zone !== 'battlefield') return false;
+    c.noted = { name: real.name, def: real };
+    c.exileInstead = { die: false, until: null, entry: c.bfEntries || 0, ts: BLANK_STAMP(g) };
+    const tr = rd.trig, text = String(tr.text || '');
+    const rec = { a: { kind: 'triggered', trigger: { event: 'deal_combat_damage', subject: { or_self: true } }, effects: tr.sub || [], text }, idx: 'gained:' + (ctx.src ? ctx.src.id : 0) + ':noted', granted: true };
+    (c.gained = c.gained || []).push({ event: 'deal_combat_damage', rec, until: null, entry: c.bfEntries || 0, by: g, ts: BLANK_STAMP(g) });
+    g.dirty(); ctx.last = [c];
+    return true;
+  }
   if (rd.form === 'manifest_exiled') {   // T326 (Jeskai Infiltrator; read/reanimate.js): the cards this ability exiled (the pile), each manifested
     if (ctx.announcing) return false;
     const cs = g.shuffle((ctx.exiled || []).filter(o => o && o.zone === 'exile' && g.you.exile.includes(o)).slice());

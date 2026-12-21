@@ -418,6 +418,18 @@ function read(e, a, def, clause) {
     const r = { form: isSpell ? 'exch_spell' : 'exch_creature', key: 'subst|' + (isSpell ? 1 : 2) };
     Object.defineProperty(e, 'rd', { value: r, enumerable: false, writable: true, configurable: true }); return r;
   }
+  // T326 (Elrond of the White Council): "… For each fellowship vote, the voter chooses a creature they control. You gain control of each
+  // creature chosen this way, and they gain "This creature can't attack its owner."": each such voter's creature, chosen as it resolves
+  // (read/vote.js; effects.js gain_control vote_chosen); the quoted rule is this effect's (the grant_ability record claimed: o.noAtkOwner,
+  // Game#cardAttackWhy)
+  { const vm = /\bfor each ([a-z][a-z' -]*?) vote, the voter chooses a creature they control\. you gain control of each creature chosen this way, and they gain "this creature can'?t attack its owner\."/.exec(at);
+    if (vm && /^you gain control of each creature chosen this way, and they gain "this creature can'?t attack its owner\."/.test(s.trim())) {
+      const V = require('./vote').of(a && a.text);
+      if (V && !V.unread && (V.opts || []).includes(vm[1])) {
+        for (const x of (a && a.effects) || []) if (x && x.op === 'grant_ability' && /^this creature can'?t attack its owner\.?$/i.test(String(x.text || '').trim())) { x.rdBy = 'gain_control'; for (const y of x.sub || []) if (y && y.op === 'restriction' && /^this creature can'?t attack its owner\.?$/i.test(String(y.text || '').trim())) y.rdBy = 'gain_control'; }
+        const r = { form: 'vote_chosen', opt: vm[1], noAtkOwner: true, key: 'vote_chosen|' + vm[1] };
+        Object.defineProperty(e, 'rd', { value: r, enumerable: false, writable: true, configurable: true }); return r;
+      } } }
   // c5c34c (Cultural Exchange): "Choose any number of creatures target player controls. Choose the same number of creatures another
   // target player controls. Those players exchange control of those creatures.": the two players chosen as it is cast (the first
   // effect, effects.js gain_control cx), the creatures and the exchange as it resolves (the last)

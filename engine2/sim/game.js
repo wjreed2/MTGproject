@@ -5774,8 +5774,10 @@ class Game {
    * read/restriction.js atkCard: rd.atk, fields only): the rule's words, or ''. With no `p`: why it can attack no one.
    */
   cardAttackWhy(o, p) {
+    // T326 (Elrond of the White Council, read/gain_control.js vote_chosen): a gained "This creature can't attack its owner."
+    if (o && o.noAtkOwner && p && p.game && this.ownerSeat(o) === p.game) return `${o.def.name} can't attack its owner`;
     const T = this._rulesT(), rules = T.cardRules(o, 'atk');
-    if (!rules.length) return '';
+    if (!rules.length && !(o && o.noAtkOwner)) return '';
     if (!p) {
       const opps = this.table ? this.livingOpps() : [null];
       let why = '';
@@ -6446,6 +6448,11 @@ class Game {
     const landMana = this.table ? this.table.locksOn(this).filter(x => x.l.kind === 'land_mana').map(x => x.l) : [];
     { const lct = (this.table || this).landColourTurn; if (lct && lct.key === (this.table ? this.table.turnId() : this.turnKey)) landMana.push({ kind: 'land_mana', min: 1, unit: lct.unit, coloured: true }); }   // trip3 (Hall of Gemstone): coloured mana only
     if (landMana.length || (c.sourcesSig && /\|lm/.test(c.sourcesSig))) sig += '|lm' + landMana.map(l => l.unit + l.min + (l.amount ? 'a' : '') + (l.coloured ? 'c' : '')).join(',');
+    // T326 (Mana Cache; read/any_activate.js manaOf): a mana ability any player may activate only during their own turn before the
+    // end step: this player's window, and another player's such permanents in it (their counters in the signature)
+    const anyWin = (!this.table || this.table.active === this) && this.phase !== 'end' && this.phase !== 'opp';
+    const anyMana = this.table ? this.table.games.filter(h => h !== this && !h.eliminated).flatMap(h => h.bf.filter(o => !o.phasedOut && RAA.manaOf(o.def))) : [];
+    if (anyMana.length || this.bf.some(o => RAA.manaOf(o.def))) sig += '|am' + (anyWin ? 1 : 0) + anyMana.concat(this.bf.filter(o => RAA.manaOf(o.def))).map(o => o.id + ':' + JSON.stringify(o.counters || {})).join(',');
     if (c.sources && c.sourcesSig === sig) return c.sources;
     c.sourcesSig = sig;
     const out = c.sources = [];
@@ -6453,8 +6460,8 @@ class Game {
     // "If you tap a permanent for mana, it produces twice / three times as much" (Mana Reflection, Nyxbloom Ancient).
     const multAll = this.bf.reduce((m, o) => m * (o.def.manaMult || 1), 1);
     const multB = this.bf.reduce((m, o) => m * (o.def.manaMultBasic || 1), 1);   // basic lands only (Virtue of Strength)
-    for (const obj of this.bf) {
-      const d = obj.def;
+    for (const obj of anyWin && anyMana.length ? this.bf.concat(anyMana) : this.bf) {
+      const d = obj.def, foreign = !this.bf.includes(obj);
       if (this.cantSacYours(obj)) continue;   // T326 (Quark): a Treasure token (its one ability sacrifices it) that can't be sacrificed makes no mana
       if (this.table && this.table.cantActivateWhy(this, obj)) continue;   // its mana abilities can't be activated either (605.1a; T119: a Treasure under Collector Ouphe too)
       if (d.tokenMana) {
@@ -6473,10 +6480,11 @@ class Game {
       // A land set to a basic land type until end of turn (Moonbow Illusionist, 305.7): only that type's mana ability.
       { const lt = obj.mods && obj.mods.find(m => m.landType); if (lt && d.isLand) { const u = { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }[lt.landType]; if (u && !obj.tapped) out.push({ id: obj.id, obj, units: [u] }); continue; } }
       const gm = this.grants('grantMana');
-      const grants = gm.length ? gm.filter(k => (k.attached ? k.src.attachedTo === obj && (!k.attWhile || F.matches(this, k.attWhile, obj, k.src)) : F.matches(k.g || this, k.filter, obj, k.src)) && !this.lostSince(obj, k.src.ts)) : [];
-      const typed = d.isLand ? rules.landUnits : (rules.creatureForests && d.isCreature && !obj.isToken && obj.zone === 'battlefield') ? (this.canTapForCost(obj) ? ['G', ...rules.landUnits] : []) : [];
-      const manaRecs = (d.inherits || obj.gainedMana || this.inheritSources(obj).length ? this.manaRecs(obj) : d.manaAbilities).filter(rec => !RKW.maxSpeedOff(this, d, rec));   // K6b: max speed (702.178a)
-      if (!manaRecs.length && !d.intrinsicMana.length && !grants.length && !typed.length) continue;
+      const grants = gm.length && !foreign ? gm.filter(k => (k.attached ? k.src.attachedTo === obj && (!k.attWhile || F.matches(this, k.attWhile, obj, k.src)) : F.matches(k.g || this, k.filter, obj, k.src)) && !this.lostSince(obj, k.src.ts)) : [];
+      const typed = foreign ? [] : d.isLand ? rules.landUnits : (rules.creatureForests && d.isCreature && !obj.isToken && obj.zone === 'battlefield') ? (this.canTapForCost(obj) ? ['G', ...rules.landUnits] : []) : [];
+      const manaRecs = (d.inherits || obj.gainedMana || this.inheritSources(obj).length ? this.manaRecs(obj) : d.manaAbilities).filter(rec => !RKW.maxSpeedOff(this, d, rec))   // K6b: max speed (702.178a)
+        .filter(rec => { const am = RAA.manaOf(d); return am && am.a === rec.a ? anyWin : !foreign; });   // T326 (Mana Cache): its window; another's permanent: only that ability
+      if (!manaRecs.length && (foreign || !d.intrinsicMana.length) && !grants.length && !typed.length) continue;
       const options = [];
       let oneShot = false;
       for (const u of typed) if (!obj.tapped) options.push({ units: [u], input: 0, life: 0 });
@@ -6493,7 +6501,7 @@ class Game {
         if (k.rad) opt.extra = () => this.givePlayerCounter('rad', k.rad, { by: this });   // "You get two rad counters." on use
         options.push(opt);
       }
-      for (const u of d.intrinsicMana) if (this.canTapForCost(obj)) options.push({ units: [u], input: 0, life: 0 });   // 302.6: a land that is a creature taps for mana only once it isn't summoning sick
+      if (!foreign) for (const u of d.intrinsicMana) if (this.canTapForCost(obj)) options.push({ units: [u], input: 0, life: 0 });   // 302.6: a land that is a creature taps for mana only once it isn't summoning sick
       for (const rec of manaRecs) {
         let cost = rec.a.cost || {};
         // T104: the data lost a printed {T} ("{T}: Add {C}." with an empty cost, Boreal Druid): the text's cost is the cost
@@ -6770,7 +6778,21 @@ class Game {
         } }
       // Mana with a spending restriction is offered only for spells it may pay for (`sourcesFor`).
       const free = choose(options.filter(o => !o.only)), limited = options.filter(o => o.only);
-      if (!limited.length) { out.push(free); continue; }
+      if (!limited.length) {
+        out.push(free);
+        // T326 (Mana Cache: "Remove a charge counter from this enchantment: Add {C}."): a mana ability with no {T} whose only cost is
+        // counters on this permanent may be activated again in the same payment while counters remain (605.3a): one more source per
+        // further payment the counters cover (ids '<id>:rc<n>', each removing its own as its mana is used)
+        if (free && free.noTap && free.extra && !free.input && !(free.inputPips || []).length && !free.life && !free.oneShot && !free.only && !free.alts) {
+          const rec = manaRecs.find(r => r && r.a && r.a.text === free.abilText), ct = rec && (rec.a.cost || {});
+          const rd = rec && !ct.tap && !ct.mana && !ct.other && !ct.sacrifice && !ct.discard && !ct.life ? RA.read(rec.a, d) : null;
+          if (rd && !rd.unread && rd.counter && !rd.counter.x && !rd.counter.any && !rd.counter.from && !(rd.t && rd.t.onceTurn) && (rd.parts || []).every(p => p.k === 'none')) {
+            const rc = this.counterPay(obj, rd.counter), uses = rc && !rc.energy && rc.n > 0 ? Math.floor(((obj.counters || {})[rc.kind] || 0) / rc.n) : 0;
+            for (let i = 1; i < Math.min(uses, 12); i++) out.push(Object.assign({}, free, { id: obj.id + ':rc' + i }));
+          }
+        }
+        continue;
+      }
       const entry = free || { id: obj.id, obj, units: [], input: 0, inputPips: [], life: 0, oneShot: false };
       // (T263: a varying ability's choices with one restriction are planned together: the first is tried, the others are its alts)
       entry.limited = limited.map(o => ({ only: o.only, pick: choose((free ? options.filter(x => !x.only) : []).concat(o.vary ? limited.filter(x => x.vary === o.vary) : [o])), own: choose([o], true) }));   // T122 own: that ability alone (tapped into the pool by the person: legal.js tapForMana)
