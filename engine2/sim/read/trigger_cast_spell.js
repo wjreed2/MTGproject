@@ -547,6 +547,26 @@ function fits(g, rd, evt, src, F) {
   }
   if (rd.targets) {
     const tg = (evt.targets || []).filter(Boolean), tk = rd.targets;
+    let hits = targetHits(g, tk, evt, src, F);
+    // T289: "with a single target" / "with two or more targets" (k 'any'): every target counts, a player too (115.7a; Game#cast
+    // evt.nTargets); Lightning Bolt aimed at a player is a spell with a single target
+    if (tk.k === 'any' && evt.nTargets != null && evt.nTargets > tg.length) {
+      if (tk.min && evt.nTargets < tk.min) return false;
+      if (tk.single && evt.nTargets !== 1) return false;
+      return true;
+    }
+    if (!hits.length) return false;
+    if (tk.min && hits.length < tk.min) return false;
+    if (tk.only && hits.length !== tg.length) return false;
+    if (tk.single && new Set(tg).size !== 1) return false;
+  }
+  return true;
+}
+/** The cast spell's targets (as announced, evt.targets) that the head's "that targets <…>" words name (c5c34c: split out of fits,
+ *  so "put that many +1/+1 counters" counts them: Arcee, Acrobatic Coupe; filter.js quantity). */
+function targetHits(g, tk, evt, src, F) {
+  {
+    const tg = (evt.targets || []).filter(Boolean);
     const isC = x => x && x.def && (x.home || g).isCreature && (x.home || g).isCreature(x);
     const is1 = (x, t) => (t === 'permanent' ? true : t === 'creature' ? isC(x) : x.def.types.has(t) || (F ? F.hasSub(x.home || g, x, t) : (x.def.subLc || []).includes(t)));
     const modOk = x => !tk.modified || (!!x.counters && Object.values(x.counters).some(v => v > 0)) || (x.home || g).bf.some(y => y.attachedTo === x && (y.def.isEquipment || y.def.isAura));
@@ -557,20 +577,9 @@ function fits(g, rd, evt, src, F) {
     else if (tk.k === 'not_own') hits = tg.filter(x => typeOk(x) && (x.home || g) !== g);
     else if (tk.k === 'any') hits = tg;
     else hits = tg.filter(typeOk);
-    // T289: "with a single target" / "with two or more targets" (k 'any'): every target counts, a player too (115.7a; Game#cast
-    // evt.nTargets); Lightning Bolt aimed at a player is a spell with a single target
-    if (tk.k === 'any' && evt.nTargets != null && evt.nTargets > tg.length) {
-      if (tk.min && evt.nTargets < tk.min) return false;
-      if (tk.single && evt.nTargets !== 1) return false;
-      return true;
-    }
     if (tk.notSelf) hits = hits.filter(x => x !== src);   // e2 (Ivy)
-    if (!hits.length) return false;
-    if (tk.min && hits.length < tk.min) return false;
-    if (tk.only && hits.length !== tg.length) return false;
-    if (tk.single && new Set(tg).size !== 1) return false;
+    return hits;
   }
-  return true;
 }
 
 // ---------------------------------------------------------------------------------------------------- statics
@@ -589,4 +598,4 @@ function hearsCopy(rec, def) {
   return !rd.unread && !!rd.copy;
 }
 
-module.exports = { read, readHead, parse, fits, hearsCopy, spellFits, readSpellWords, extraOf, extraFits, EXTRA_RE };
+module.exports = { read, readHead, parse, fits, targetHits, hearsCopy, spellFits, readSpellWords, extraOf, extraFits, EXTRA_RE };

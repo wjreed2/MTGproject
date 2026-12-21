@@ -2885,6 +2885,24 @@ module.exports.overloadWhy = overloadWhy;
 // rows at three seats), so it is no longer held unread.
 function spliceWhy(def) { return null; }
 for (const k of K2_KW) { DONE.push(k); SPECIAL[k] = k2Read(k); if (k === 'splice') { const b1 = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = b1(def, lines), why = !r.unread && !r.notPrinted && spliceWhy(def); return why ? { unread: why } : r; }; } if (k === 'overload') { const b0 = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = b0(def, lines), why = !r.unread && !r.notPrinted && overloadWhy(def); return why ? { unread: why } : r; }; } if (k === 'disturb') { const base = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = base(def, lines), why = !r.unread && !r.notPrinted && disturbFaceUnread(def.backDef); return why ? { unread: why } : r; }; } module.exports.KEEP_PLAY_KW.add(k); }
+// c5c34c (20 Dec): the Transformers keywords. "More Than Meets the Eye {cost}" (702.162a: cast this card converted, its back
+// face up, for that cost rather than its mana cost; Game#castable mode 'mtmte'): rd.cost, read as K2's costs are (mana only,
+// one line). "Convert" (701.50a: transform, said of a converting card) on a transforming double-faced card: its sentences
+// are read/transform_flip.js's ("convert: each face"). "Living metal" (702.161a: as long as it's your turn, this Vehicle is
+// also a creature; Game#isCreature): plain, and only on a Vehicle.
+DONE.push('more than meets the eye', 'convert', 'living metal');
+SPECIAL['more than meets the eye'] = (def, lines) => {
+  const r = k2Read('more than meets the eye')(def, [...new Set(lines)]);   // (the data repeats the line in faceText and text: Blitzwing)
+  if (r.unread || r.notPrinted) return r;
+  return def.layout === 'transform' && !def.isBack && def.backDef ? r : { unread: r.line + ' (not the front face of a transforming card)' };
+};
+SPECIAL.convert = (def) => (def.layout === 'transform' ? { param: null, restriction: null, cost: null, n: 1 } : { unread: 'convert on a card with no other face (' + (def.layout || 'normal') + ')' });
+SPECIAL['living metal'] = (def, lines) => {
+  const r = plain('living metal')(def, lines);
+  if (r.unread) return r;
+  return (def.subLc || []).includes('vehicle') && def.hasPT ? r : { unread: 'living metal on a permanent that is not a Vehicle with power and toughness' };
+};
+module.exports.livingMetal = def => !!(def && def.keywords && def.keywords.has && def.keywords.has('living metal') && kw(def, 'living metal'));
 /** K2: the read cost of one of these keywords, { mana, parts, exileN?, onto? }, or null (absent, unread, or not the card's own). */
 module.exports.k2Cost = function (def, name) { const r = kw(def, name); return r && !r.notPrinted && r.cost ? { mana: r.cost, parts: r.parts || [], exileN: r.exileN, exileTypes: r.exileTypes, onto: r.onto, words: r.words } : null; };
 module.exports.K2_KW = K2_KW;

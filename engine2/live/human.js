@@ -70,7 +70,7 @@ class HumanGame extends Game {
    * engine's AI never does it, so its castable() refuses: the twins are set aside while it looks.
    */
   castable(obj, mode) {
-    const d = (mode === 'back' || mode === 'command_back' || mode === 'disturb') && obj.def.backDef ? obj.def.backDef : obj.def;
+    const d = (mode === 'back' || mode === 'command_back' || mode === 'disturb' || mode === 'mtmte') && obj.def.backDef ? obj.def.backDef : obj.def;
     if (!this.live || !d.isPermanent || !d.isLegendary) return super.castable(obj, mode);
     const bf = this.you.battlefield, out = [];
     for (let i = bf.length - 1; i >= 0; i--) if (bf[i].def.name === d.name) out.push([i, bf.splice(i, 1)[0]]);

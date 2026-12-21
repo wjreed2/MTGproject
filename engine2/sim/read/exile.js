@@ -590,6 +590,8 @@ function classify(e, rd, w, at, def, a) {
       : who === 'each_opponent' || /\beach opponent'?s graveyard\b/.test(w) ? 'each_opponent'
       : who === 'target_player' || who === 'target_opponent' || /\btarget (?:player|opponent)'?s graveyard\b/.test(w) ? 'target'
       : /\bthat player'?s graveyard\b/.test(w) ? 'that'
+      // c5c34c (Soundwave, Sonic Spy): "whenever … deal combat damage to a player, exile target … from their graveyard": the damaged player's
+      : /\bfrom their graveyard\b/.test(w) && /^whenever [^,]*\bdeals? combat damage to a player\b/.test(at) ? 'that'
       : /\bdefending player'?s graveyard\b/.test(w) ? 'defending'          // T326 (Blue Mage's Cane): filter.js defendingGame (effects.js exilePlayers0)
       : f.controller === 'opp' || /\ban opponent'?s graveyard\b/.test(w) ? 'opp'
       : /\bfrom a graveyard\b/.test(w) ? 'any' : 'you';                       // "a card from a graveyard": any player's, yours too
@@ -618,8 +620,8 @@ function classify(e, rd, w, at, def, a) {
     // T326: "target instant or sorcery card from defending player's graveyard" (Blue Mage's Cane): the filter's words end with
     // the graveyard this reading names (whose); the qualifier is the rest (rd.qual, as "at random" above)
     // (T326 Hama, the Bloodbender: "up to one noncreature, nonland card from that player's graveyard", whose 'that', the same)
-    if (!rd.ownQual && ((whose === 'defending' && /\s*\bfrom defending player'?s graveyard$/.test(lc(f.text))) || (whose === 'that' && /\s*\bfrom that player'?s graveyard$/.test(lc(f.text))))) {
-      const qt = lc(f.text).replace(/\s*\bfrom (?:defending|that) player'?s graveyard$/, '').replace(/^(?:an? |one )?(?:card|cards)$/, '').trim(), q = qt ? require('./filter').qualifierUnread(Object.assign({}, f, { text: qt })) : null;
+    if (!rd.ownQual && ((whose === 'defending' && /\s*\bfrom defending player'?s graveyard$/.test(lc(f.text))) || (whose === 'that' && /\s*\bfrom (?:that player'?s|their) graveyard$/.test(lc(f.text))))) {
+      const qt = lc(f.text).replace(/\s*\bfrom (?:(?:defending|that) player'?s|their) graveyard$/, '').replace(/^(?:an? |one )?(?:card|cards)$/, '').trim(), q = qt ? require('./filter').qualifierUnread(Object.assign({}, f, { text: qt })) : null;
       if (q) { rd.unread = 'qualifier: ' + q; return set('unread'); }
       rd.qual = qt || null; rd.ownQual = true;
     }

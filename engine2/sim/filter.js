@@ -44,7 +44,7 @@ function interpretText(text) {
   // P35: "with mana value less than or equal to the number of cards in your hand", "power less than or equal to the number of
   // creatures you control" (read first, whole: the words of the count are the amount's, not
   // qualifiers of this filter): the count is an amount read/amount.js reads, counted for the source's controller as it is checked
-  { const re = /\b(?:with )?(mana value|power|toughness) (less than or equal to|less than|greater than or equal to|greater than|equal to) ((?:the number of|the greatest|the total) [a-z0-9+/' -]+?)(?=$|,)/;
+  { const re = /\b(?:with )?(mana value|power|toughness) (less than or equal to|less than|greater than or equal to|greater than|equal to) ((?:the number of|the greatest|the total|the amount of life) [a-z0-9+/' -]+?)(?=$|,)/;   // (c5c34c: 'the amount of life you gained this turn', Ratchet, Field Medic)
     const qm = re.exec(rest), AM = qm && require('./read/amount').read({ kind: 'variable', formula: qm[3] });
     if (qm && AM && !AM.unread && !/^(?:carry|x)$/.test(AM.what)) {
       const n = { kind: 'variable', formula: qm[3] }, cmp = qm[2];
@@ -589,6 +589,9 @@ function interpretText(text) {
   eat(/\b(?:with )?power less than or equal to the number of (\+1\/\+1 |[a-z]+ )?counters removed this way\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx, an = T._runRemoved;
     const n = rc && rc.src === src && rc.removedCounters != null ? rc.removedCounters : an && an.src === src && an.n != null ? an.n : null; if (n == null) return false;
     return (o.home || g).chars(o).power <= n; });
+  // c5c34c (Soundwave, Sonic Spy): "… card with mana value equal to the damage dealt": the damage of the combat damage event the
+  // ability's trigger heard (evt.amount), as its targets are chosen and as it resolves (runCtx)
+  eat(/\bwith mana value equal to the damage dealt\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx; const n = rc && rc.evt && rc.evt.amount; return n != null && (o.def.mv || 0) === n; });
   // Loot, Exuberant Explorer: "…with mana value less than or equal to the number of lands you control"
   // T326 (Profaner of the Dead): "with toughness less than the exploited creature's toughness": its last known stat on the
   // 'exploits' event the resolving trigger is about (Game EXPLOIT_REC otherPower / otherToughness; effects.js run: holder.runCtx)
@@ -1103,6 +1106,12 @@ function quantity(g, n, ctx, dflt) {
   else if (rda.base === 'x') v = ctx && ctx.x != null ? ctx.x : ctx && ctx.src && ctx.src.paidX != null ? ctx.src.paidX : ctx && ctx.src && ctx.src.zone === 'battlefield' ? 0 : null;   // "half X", "twice X": X as paid (a permanent not cast: 0, 107.3m)
   else v = quantity0(g, rda.base ?Object.assign({}, n, { kind: 'variable', formula: rda.base }) : n, ctx, rda.base ? null : dflt);   // the wrapped words alone
   if (v == null && rda.what === 'carry') v = carried(ctx);
+  // c5c34c (Arcee, Acrobatic Coupe): "Whenever you cast a spell that targets one or more creatures or Vehicles you control, put that many
+  // +1/+1 counters on ~": that many = the spell's targets the head names, as announced (read/trigger_cast_spell.js targetHits)
+  if (v == null && rda.what === 'carry' && ctx && ctx.evt && ctx.triggerRec && ctx.triggerRec.a && ctx.triggerRec.a.trigger && ctx.triggerRec.a.trigger.event === 'cast_spell') {
+    const RCS = require('./read/trigger_cast_spell'), crd = RCS.read(ctx.triggerRec, ctx.src && ctx.src.def);
+    if (crd && !crd.unread && crd.targets && /^(?:own|not_own|perm)$/.test(crd.targets.k)) v = RCS.targetHits(g, crd.targets, ctx.evt, ctx.src, module.exports).length;
+  }
   if (v == null || !Number.isFinite(v)) return v;
   if (rda.mult && rda.mult !== 1) v = rda.round === 'up' ? Math.ceil(v * rda.mult) : rda.round === 'down' ? Math.floor(v * rda.mult) : v * rda.mult;
   if (rda.plus) v += rda.plus;

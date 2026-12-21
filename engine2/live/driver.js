@@ -411,7 +411,7 @@ function makeDriver(c, port, hs) {
     },
     /** A cast intent, made ready: X, kicker, how to pay, and its pre-chosen targets / modes. */
     castIntent(g, ev, action) {
-      const a = action._, obj = a.obj, def = (a.mode === 'back' || a.mode === 'command_back' || a.mode === 'disturb') && obj.def.backDef ? obj.def.backDef : a.mode === 'bestow' && obj.def.bestowDef ? obj.def.bestowDef : a.mode === 'prototype' && obj.def.protoDef ? obj.def.protoDef
+      const a = action._, obj = a.obj, def = (a.mode === 'back' || a.mode === 'command_back' || a.mode === 'disturb' || a.mode === 'mtmte') && obj.def.backDef ? obj.def.backDef : a.mode === 'bestow' && obj.def.bestowDef ? obj.def.bestowDef : a.mode === 'prototype' && obj.def.protoDef ? obj.def.protoDef
         : a.mode === 'fuse' && obj.def.fuseDef ? obj.def.fuseDef : a.mode === 'awaken' && obj.def.awakenDef ? obj.def.awakenDef : obj.def;
       let base = a.info;
       // Emerge: which creature is sacrificed (the cost is reduced by its mana value). Only those that leave it payable are offered.

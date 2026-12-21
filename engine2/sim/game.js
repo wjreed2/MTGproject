@@ -122,7 +122,7 @@ const RETURN_ALT = new Set(['web-slinging', 'beam me up']);   // POOLA: read/key
 const K2_ALT = new Set(['dash', 'blitz', 'overload', 'escape']);   // K2: their costs from read/keyword.js k2Cost (Game#spellCost); unread: the data's (play kept, the lock keeps the card out)   // P50: their costs from read/keyword.js (Game#spellCost)
 const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'surge', 'suspend', 'madness', 'miracle', 'overload', 'mutate', 'foretell', 'bestow', 'awaken', 'cleave']);
 // Ways to cast a card that a commander may use from the command zone (the commander tax is owed on each).
-const COMMAND_MODES = new Set(['command', 'granted', 'mutate', 'bestow', 'prototype', 'freerunning', 'impending']);
+const COMMAND_MODES = new Set(['command', 'granted', 'mutate', 'bestow', 'prototype', 'freerunning', 'impending', 'mtmte']);   // (c5c34c: more than meets the eye from the command zone: tax, 903.8)
 // Overload: every "target" becomes "each".
 const overloaded = effs => (effs || []).map(e => {
   // T213: "target player / target opponent" becomes "each player / each opponent" (702.96b; Mind Rake: each player discards two)
@@ -635,6 +635,7 @@ class Game {
     if (d.stationCreatureAt != null) return K7D.stationCreature(obj);                    // station: an artifact creature at N+ (721.2b)
     if (obj.earthbent && obj.zone === 'battlefield') return true;
     if (obj.animated && obj.zone === 'battlefield' && this.landAnimated(obj)) return true;
+    if (!d.isCreature && obj.zone === 'battlefield' && RKW.livingMetal(d) && !obj.neutered && !obj.blank && (this.table ? this.table.active === this : this.phase !== 'opp')) return true;   // c5c34c: living metal (702.161a), during its controller's turn
     if (!d.isCreature) { const yc = F.yourTurnCreature(d); return !!yc && obj.zone === 'battlefield' && F.condition(this, yc.cond, { src: obj }) === true; }   // Kaito
     if (obj.notCreature && obj.zone === 'battlefield') return false;                   // the Enduring cycle, back as an enchantment
     if (obj.impending && obj.zone === 'battlefield' && ((obj.counters || {}).time || 0) > 0) return false;   // impending (702.176a)
@@ -7026,8 +7027,8 @@ class Game {
     // graveyard, transformed, for its disturb cost. Costed as that face (taxes, reductions, payment: the engine's own).
     // Fuse (702.102): both halves of a split card from the hand, as one spell. Awaken (702.113): for its awaken cost, with
     // a land of ours to target (601.2c).
-    if ((mode === 'prototype' || mode === 'disturb' || mode === 'fuse' || mode === 'awaken') && !obj._formCast) {
-      const face = mode === 'prototype' ? protoFace(obj) : mode === 'disturb' ? disturbFace(obj) : mode === 'fuse' ? (obj.zone === 'hand' && !obj.frontDef && obj.def.fuseDef) : (!obj.frontDef && obj.def.awakenDef);
+    if ((mode === 'prototype' || mode === 'disturb' || mode === 'mtmte' || mode === 'fuse' || mode === 'awaken') && !obj._formCast) {
+      const face = mode === 'prototype' ? protoFace(obj) : mode === 'disturb' ? disturbFace(obj) : mode === 'mtmte' ? mtmteFace(obj) : mode === 'fuse' ? (obj.zone === 'hand' && !obj.frontDef && obj.def.fuseDef) : (!obj.frontDef && obj.def.awakenDef);
       if (!face) return null;
       if (mode === 'awaken' && !this.bf.some(o => this.isLandObj(o) && !this.hasKw(o, 'shroud'))) return null;
       if (mode === 'fuse' && !this.targetsAvailable(face.statics.flatMap(r => r.a.effects || []), obj)) return null;   // each half's targets (601.2c)
@@ -7990,7 +7991,7 @@ class Game {
     // Bestow: an Aura spell. Prototype: the prototyped card. Disturb: cast transformed, its back face up.
     else if (info.mode === 'bestow' && obj.def.bestowDef) obj.def = obj.def.bestowDef;
     else if (info.mode === 'prototype' && obj.def.protoDef) obj.def = obj.def.protoDef;
-    else if (info.mode === 'disturb' && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
+    else if ((info.mode === 'disturb' || info.mode === 'mtmte') && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }   // (c5c34c: more than meets the eye, 702.162a: cast converted)
     else if (info.transformed && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
     else if (info.mode === 'cleave' && require('./cards').cleaveDef(obj.def)) { obj.frontDef = obj.def; obj.def = require('./cards').cleaveDef(obj.def); }   // T326 cleave (702.148): the words in square brackets removed   // T106: a defeated Siege cast transformed (310.11b)
     else if (info.mode === 'fuse' && obj.def.fuseDef) obj.def = obj.def.fuseDef;          // both halves as one spell (702.102)
@@ -8280,7 +8281,7 @@ class Game {
     if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
     // effect coverage: "Kicker {G} (You may pay an additional {G} as you cast this spell.)" — that line is done here, when the kicker is paid
     if (COV.COV.on && info.kicks > 0) for (const rec of d.statics) if (/^kicker\b/i.test(String(rec.a.text || '').trim())) for (const e of rec.a.effects || []) if (e.op === 'cost_increase') COV.paid(e, this);
-    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.buyback ? ' with buyback (' + d.opt.buyback.text + ')' : ''}${info.entwine ? ' entwined (' + d.opt.entwine.text + ': all modes)' : ''}${info.replicate ? ' paying its replicate cost ' + info.replicate + '×' : ''}${obj.offspringPaid ? ' paying its offspring cost' : ''}${obj.squadPaid ? ' paying its squad cost ' + obj.squadPaid + '×' : ''}${obj.splicedWith ? ' with ' + obj.splicedWith.map(o => o.def.name).join(' and ') + ' spliced onto it' : ''}${obj.casualtyPaid ? ' (casualty paid)' : ''}${info.mode === 'fuse' ? ' fused (both halves)' : info.mode === 'awaken' ? ' for its awaken cost' : info.mode === 'cleave' ? ' for its cleave cost (the words in square brackets removed)' : info.mode === 'free' ? (obj.paidAs ? '' : ' without paying its mana cost') : info.mode === 'overload' ? ' with overload' : info.mode === 'bestow' ? ' for its bestow cost (an Aura spell)' : info.mode === 'prototype' ? ' prototyped (' + d.basePower + '/' + d.baseToughness + ')' : info.mode === 'disturb' ? ' with disturb, from the graveyard (transformed)' : info.mode === 'gyextra' ? ' from the graveyard (paying its extra costs)' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
+    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.buyback ? ' with buyback (' + d.opt.buyback.text + ')' : ''}${info.entwine ? ' entwined (' + d.opt.entwine.text + ': all modes)' : ''}${info.replicate ? ' paying its replicate cost ' + info.replicate + '×' : ''}${obj.offspringPaid ? ' paying its offspring cost' : ''}${obj.squadPaid ? ' paying its squad cost ' + obj.squadPaid + '×' : ''}${obj.splicedWith ? ' with ' + obj.splicedWith.map(o => o.def.name).join(' and ') + ' spliced onto it' : ''}${obj.casualtyPaid ? ' (casualty paid)' : ''}${info.mode === 'fuse' ? ' fused (both halves)' : info.mode === 'awaken' ? ' for its awaken cost' : info.mode === 'cleave' ? ' for its cleave cost (the words in square brackets removed)' : info.mode === 'free' ? (obj.paidAs ? '' : ' without paying its mana cost') : info.mode === 'overload' ? ' with overload' : info.mode === 'bestow' ? ' for its bestow cost (an Aura spell)' : info.mode === 'prototype' ? ' prototyped (' + d.basePower + '/' + d.baseToughness + ')' : info.mode === 'disturb' ? ' with disturb, from the graveyard (transformed)' : info.mode === 'mtmte' ? ' converted, for its more than meets the eye cost' : info.mode === 'gyextra' ? ' from the graveyard (paying its extra costs)' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++; this.you.spellsThisGame = (this.you.spellsThisGame || 0) + 1;   // (T225: "the first spell you've cast this game", Once Upon a Time)
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
     if (d.types.has('instant') || d.types.has('sorcery')) this.you.instSorcSpellsThisTurn = (this.you.instSorcSpellsThisTurn || 0) + 1;
@@ -11828,6 +11829,13 @@ const protoFace = obj => (obj.def.protoDef && !obj.def.prototyped && !obj.frontD
 /** A card in the graveyard with disturb: its back face, costed at the disturb cost (a mana cost alone), or null. */
 /** K2: a disturb back face this engine would play wrongly is read/keyword.js's (disturbFaceUnread). */
 const disturbUnread = back => RKW.disturbFaceUnread(back);
+/** c5c34c: more than meets the eye (702.162a): a transforming card in the hand or the command zone, cast converted (its back face up)
+ *  for that cost rather than its mana cost (read/keyword.js; a mana cost alone). Its mana value is the front face's (712.8e). */
+function mtmteFace(obj) {
+  const d = obj.def, back = d.backDef, r = RKW.kw(d, 'more than meets the eye');
+  if (obj.frontDef || !back || d.layout !== 'transform' || !r || !r.cost || (r.parts && r.parts.length) || !/^(?:\{[^}]+\})+$/.test(r.cost) || !(obj.zone === 'hand' || obj.zone === 'command')) return null;
+  return back._mtmteCast || (back._mtmteCast = Object.assign(Object.create(back), { cost: parseCost(r.cost), mv: back.mv, noCost: false }));
+}
 function disturbFace(obj) {
   const d = obj.def, back = d.backDef, alt = (d.alternative || []).find(a => a.name === 'disturb');
   const kc = RKW.k2Cost(d, 'disturb'), cost = kc ? kc.mana : String(alt && alt.cost || '').trim();   // K2: read/keyword.js (unread: the data's, the lock keeps the card out)

@@ -618,6 +618,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     // ability counted; else what the part before it did (Valakut Exploration: "put them into their owner's graveyard, then …")
     // (T322: right after a remove_counter step, "that much" is the number of counters it removed: Ashling the Pilgrim)
     rd.amount = 'that_much'; rd.muchFrom = e._first ? 'evt' : e._afterRm ? 'removed' : 'last';
+    // c5c34c (Arcee, Sharpshooter): an activated ability whose cost removes "one or more" / X counters: the counters that cost removed (Game#activate ctx.removedCounters)
+    if (rd.muchFrom === 'evt' && a && a.kind === 'activated' && /^[^:"]*\bremove (?:one or more|any number of|x) [^:"]*\bcounters? from [^:"]+:/.test(lc(a.text))) rd.muchFrom = 'removed';
     // T326: a delayed trigger's own "that much" ("until end of turn, whenever he deals combat damage to an opponent, he deals that
     // much damage to …": Human Torch): the event's damage, not what its maker carried
     if (rd.muchFrom === 'last' && /\buntil (?:end of turn|your next turn), whenever (?:he|she|it|this creature) deals (?:combat )?damage to [^,]+, (?:he|she|it|this creature) deals that much damage\b/.test(lc(a && a.text))) rd.muchFrom = 'evt';

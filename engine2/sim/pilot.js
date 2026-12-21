@@ -1125,6 +1125,17 @@ function makePilot(options) {
     }
     if (g.commander && g.commander.zone === 'command') add(g.commander, 'command');
     if (g.commander2 && g.commander2.zone === 'command') add(g.commander2, 'command');   // partner with (903.3c)
+    // c5c34c: more than meets the eye (702.162a): converted, its back face up, for that cost, from the hand or the command zone;
+    // unless the card cast the ordinary way is worth more (its front face's priority above the back face's).
+    for (const o of g.you.hand.concat([g.commander, g.commander2].filter(c => c && c.zone === 'command'))) {
+      if (!o.def.backDef || !RKWp.kw(o.def, 'more than meets the eye')) continue;
+      // (a crewless Vehicle back face scores 0 on its own; living metal makes it a creature on our turn: the card's value then)
+      const pb0 = priority(g, { def: o.def.backDef, isCommander: o.isCommander }), pf = priority(g, o), i = out.findIndex(x => x.obj === o), pb = pb0 > 0 ? pb0 : pf;
+      if (pb <= 0 || (i >= 0 && !(pb0 > pf))) continue;
+      const info = g.castable(o, 'mtmte'); if (!info || (reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) continue;
+      if (i >= 0) out.splice(i, 1);
+      out.push({ obj: o, info, pr: pb });
+    }
     // Bestow: for the bestow cost whenever it can be paid and one of our creatures would take the bonus — it is never
     // worse than the creature, which stays behind if the host leaves — unless the Aura harms what it enchants
     // (Trickster's Elk). Otherwise it is cast as a creature (the ordinary option above).

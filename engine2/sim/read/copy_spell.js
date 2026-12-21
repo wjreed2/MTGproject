@@ -354,6 +354,11 @@ function classify(e, rd, w0, a, def) {
       if (/those spells/.test(m[1])) return /^you may cast (?:up to one target|target) [a-z]+ card\b[^.]*\bwithout paying (?:its|their) mana costs?\./.test(at) ? set('copy', { src: 'cast_way', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }] }) : unread(w0);
       // "copy it" of a card that an earlier clause exiled / found, cast by the next clause: not a spell on the stack
       // (T288: also "… exile a nonland card at random from your graveyard. Copy it. You may cast the copy …", Wondrous Crucible)
+      // c5c34c (Soundwave, Sonic Spy): "Exile target … card … Copy it. You may cast the copy without paying its mana cost. If you do,
+      // <effect>." whose data files the cast as the may of a branch holding only the effect after "if you do": this is the cast
+      // (of 'last', free; Game#castCopyOf asks), and the branch runs its effect when it was cast (rd.castMay: effects.js branch)
+      if (m[1] === 'it' && w === 'copy it' && a && /\bexile target [^.]*\. copy it\. you may cast the copy without paying its mana cost\. if you do, /.test(at)
+        && require('./clauses').listOf(a.effects || [], []).some(x => x && x.op === 'branch' && /^you may cast the copy without paying its mana cost\. if you do, /i.test(String(x.text || '')) && !(x.sub || []).some(y => y && /\bcast the copy\b/i.test(String(y.text || ''))))) return set('cast_copy', { of: 'last', free: true, castMay: true });
       if (m[1] === 'it' && /\bcopy it,? and you may cast the copy\b|\bexile\b[^.]*\bcopy it\b|\bexile\b[^.]*\. copy it\. you may cast the copy\b/.test(at) && !/\bwhenever you cast\b|\bwhen you (?:next )?cast\b|\bwhen you cast your next\b/.test(at)) return /\byou may cast the copy\b/.test(at) ? set('by', { by: 'cast_copy' }) : unread(w0);
       // e2 (Wyll's Reversal): "Choose target spell or ability with one or more targets. … Then copy it.": the spell or ability
       // the choice held (effects.js choose 'retarget' hold: ctx.heldItem)

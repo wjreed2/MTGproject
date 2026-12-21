@@ -22,6 +22,7 @@ const KEYWORDS_MODELLED = new Set(['cleave' /* T326: Game#cast mode 'cleave', cl
   'plot', 'monstrosity', 'riot', 'ravenous', 'bargain', 'harmonize', 'freerunning', 'impending',   // K7b: Game#castable
   'fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with',   // K7c: k7c.js
   'station',   // K7d: k7d.js
+  'more than meets the eye', 'convert', 'living metal',   // c5c34c: Game#castable 'mtmte', read/transform_flip.js, Game#isCreature
   'compleated',   // P40: Game#cast obj.phyLife, Game#_entered (702.150a)
   'level up',   // K7e: k7e.js
   'sunburst',   // P39b: cards.js keywordTriggers + Game#_entered, from read/keyword.js
@@ -647,7 +648,8 @@ function buildDef(entry) {
     // (cast transformed: disturb) and on the battlefield alike.
     if (def.layout === 'transform') back.mv = def.mv;
     // the back face's printed power and toughness are the card row's (the card data's own figure is not always the printed one)
-    { const f2 = Array.isArray(row.faces_json) ? row.faces_json[1] : null; if (def.layout === 'transform' && back.hasPT && f2 && /^-?\d+$/.test(String(f2.power)) && /^-?\d+$/.test(String(f2.toughness))) { back.basePower = +f2.power; back.baseToughness = +f2.toughness; } }
+    { const f2 = Array.isArray(row.faces_json) ? row.faces_json[1] : null; if (def.layout === 'transform' && (back.hasPT || (back.subLc || []).includes('vehicle')) && f2 &&/^-?\d+$/.test(String(f2.power)) && /^-?\d+$/.test(String(f2.toughness))) { if (!back.hasPT) back.hasPT = true; back.basePower = +f2.power; back.baseToughness = +f2.toughness; } }   // (c5c34c: a Vehicle back face the card data gave no P/T, Arcee, Acrobatic Coupe: the row's)
+    if (back.rdKw && (back.keywords.has('convert') || back.keywords.has('living metal'))) { delete back.rdKw.convert; delete back.rdKw['living metal']; }   // c5c34c: read again now that the face is whole (layout, P/T)
     def.backDef = back;
     if (def.layout === 'transform') def.identity = Array.isArray(row.color_identity_json) ? row.color_identity_json : null;   // P47: read/keyword.js transform (a back face's colour indicator)
     // e2 (Westvale Abbey // Ormendahl): the card data has no colour indicator (204). When neither face has a coloured mana symbol

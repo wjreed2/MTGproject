@@ -9141,6 +9141,7 @@ const OPS = {
       if (!card) { g.note('    no exiled card: nothing to copy'); return false; }
       done.add(card);
       if (rd.paid) return castPaidNow(g, card, { copyAfter: true }, ctx);   // T326 (Kaervek): "you may cast the copy", paying its costs
+      if (rd.castMay) { const c = g.castCopyOf(card, ctx.src.def.name); ctx.castMayDid = !!c; return c; }   // c5c34c (Soundwave): the branch after it runs on this
       return g.castCopyOf(card, ctx.src.def.name);
     }
     if (rd.form === 'unread') { if (!ctx.announcing) g.skip(cardName(ctx), 'copy: ' + String(rd.unread).slice(0, 90)); return false; }
@@ -9643,6 +9644,13 @@ const OPS = {
     return did;
   },
   branch(g, e, ctx) {
+    // c5c34c (Soundwave, Sonic Spy; read/copy_spell.js castMay): "You may cast the copy without paying its mana cost. If you do, …" after
+    // the copy_spell that cast it (and asked): the effect when the copy was cast, not a second question
+    if (ctx.castMayDid !== undefined && /^you may cast the copy without paying its mana cost\. if you do, /i.test(String(e.text || ''))) {
+      if (ctx.announcing) return false;
+      const did = ctx.castMayDid; ctx.castMayDid = undefined;
+      return did ? run(g, e.sub || [], ctx) : false;
+    }
     // T344: "For each player who chose fame, …" (Seize the Spotlight; read/vote.js parse): once per player who chose it in this
     // ability's choice round (ctx.votes, effects.js voteAt), in the order they chose, "that player" bound to them (g.thatOpp)
     if (e.rd && (e.rd.form === 'chose_each' || e.rd.form === 'vote_each')) {   // (vote_each: "For each time vote" (Expropriate), once per vote, ctx.voter)
