@@ -1852,5 +1852,37 @@ row("no creature card in exile with a memory counter: {T} can't be activated (no
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+const IAN = 'Ian Malcolm, Chaotician';
+console.log("Ian Malcolm, Chaotician: a player's second draw each turn: that player exiles their top card; each player, on their turn, may cast spells they don't own from among those cards, mana of any type");
+row("op draws two: its Divination exiled with Ian; me casts it on my turn with red mana; op can't cast its own Divination that way", () => {
+  const H = mk({ me: [IAN, 'Hill Giant x20'], op: ['Divination', 'Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:' + IAN);
+  const dv = o.you.library.find(c => c.def.name === 'Divination'); o.you.library.splice(o.you.library.indexOf(dv), 1); o.you.library.splice(2, 0, dv);
+  opTurn(H); o.draw(2); H.settle();
+  check("op's second draw: Divination exiled with Ian", dv.zone === 'exile' && dv.exiledWith && dv.exiledWith.def.name === IAN, [dv.zone, dv.exiledWith && dv.exiledWith.def.name, H.log(/Ian|exile/, 6)]);
+  check("op (its owner) can't cast it from exile", !o.exilePlayable(dv), null);
+  myTurn(H);
+  g.syncExiledWith();
+  const sb = g.you.exile.find(c => c.def.name === 'Divination' && c.stolen);
+  check('me: Divination offered from exile', !!sb && !!g.exilePlayable(sb), !!sb);
+  const h0 = g.you.hand.length;
+  H.cast('me:Divination', { from: 'exile', mode: 'exile', pool: ['R', 'R', 'R'], keepTurn: true }); H.settle();
+  check('cast with red mana: me draws two', g.you.hand.length - h0 === 2, [g.you.hand.length - h0, H.log(/Divination|draw/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("not on my turn: during op's turn I can't cast the card exiled with Ian", () => {
+  const H = mk({ me: [IAN, 'Hill Giant x20'], op: ['Divination', 'Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:' + IAN);
+  const dv = o.you.library.find(c => c.def.name === 'Divination'); o.you.library.splice(o.you.library.indexOf(dv), 1); o.you.library.splice(2, 0, dv);
+  opTurn(H); o.draw(2); H.settle();
+  g.syncExiledWith();
+  const sb = g.you.exile.find(c => c.def.name === 'Divination' && c.stolen);
+  check("me on op's turn: not offered", !sb || !g.exilePlayable(sb), !!sb);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

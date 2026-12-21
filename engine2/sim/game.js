@@ -2850,8 +2850,9 @@ class Game {
     // a standing permission: "you may play [lands and cast spells from among] cards exiled with this creature" (Valgavoth,
     // Nightveil Specter, Rogue Class): only while that permanent is on the battlefield (rules().castFrom, read/play_from_zone.js)
     const xw = o.exiledWith || o.viaExiledWith;
-    if (xw) for (const k of this.rules().castFrom) {
+    if (xw) for (const k of this.castFromEach()) {
       if (k.zone !== 'exile_with' || xw !== k.src || k.src.zone !== 'battlefield') continue;
+      if (k.notOwn && !o.stolen) continue;   // c5c34c (Ian Malcolm): "the cards they don't own": a card this player owns is not one
       if (o.stolen && o.stolen.card && o.stolen.card.zone !== 'exile') continue;   // a stand-in whose card left exile
       if (k.yourTurn && this.table && this.table.active !== this) continue;
       if (k.when && F.condition(this, k.when, { src: k.src }) !== true) continue;   // T8: "if an opponent lost life this turn" (Theater of Horrors)
@@ -10023,9 +10024,15 @@ class Game {
    * permanents ("you may play cards exiled with Valgavoth", Nightveil Specter): each gets one stand-in in this player's exile
    * (Game#borrow), which carries the mark so Game#exilePlayable reads the standing permission. Call before looking at exile.
    */
+  /** castFrom with, c5c34c, every other player's "each player may …" permissions (Ian Malcolm, Chaotician: rd.eachPlayer). */
+  castFromEach() {
+    const own = this.rules().castFrom; if (!this.table) return own;
+    const more = this.table.games.filter(h => h !== this && !h.eliminated).flatMap(h => h.rules().castFrom.filter(k => k.eachPlayer));
+    return more.length ? own.concat(more) : own;
+  }
   syncExiledWith() {
     if (!this.table) return;
-    const ks = this.rules().castFrom.filter(k => k.zone === 'exile_with'), kc = this.rules().castFrom.filter(k => k.zone === 'exile_counter' && !k.ownOnly);
+    const ks = this.castFromEach().filter(k => k.zone === 'exile_with'), kc = this.rules().castFrom.filter(k => k.zone === 'exile_counter' && !k.ownOnly);
     // T20: "you may play cards you don't own with stash counters on them from exile" (Tinybones): any other player's exiled card with that counter
     if (kc.length) for (const h of this.table.games) if (h !== this) for (const c of h.you.exile.slice()) {
       if (!kc.some(k => ((c.counters || {})[k.counter] || 0) > 0) || this.you.exile.some(x => x.stolen && x.stolen.card === c)) continue;

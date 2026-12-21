@@ -1281,6 +1281,11 @@ function staticOf(w, at, dt, def) {
   // with this enchantment" (Theater of Horrors): a condition read by read/branch.js, asked each time (Game#exilePlayable: when)
   // T82: "During your turn, as long as you've sacrificed a nontoken permanent this turn, you may play cards exiled with this
   // creature" (Evendo Brushrazer): the same, the condition read by read/branch.js
+  // c5c34c (Ian Malcolm, Chaotician): "During each player's turn, that player may cast a spell from among the cards they don't own exiled
+  // with Ian Malcolm, and mana of any type can be spent to cast it.": every player's permission, on their own turn, for the cards exiled
+  // with it that another player owns (Game#exilePlayable / syncExiledWith: eachPlayer, notOwn)
+  if (/^during each player'?s turn, that player may cast a spell from among the cards they don'?t own exiled with (?:~|this creature|ian malcolm), and mana of any type can be spent to cast it\.?$/.test(lc(at).replace(/ian malcolm, chaotician/g, 'ian malcolm').trim()))
+    return { kind: 'cast_from', zone: 'exile_with', yourTurn: true, lands: false, words: null, anyMana: true, life: false, eachPlayer: true, notOwn: true };
   // T130: "You may look at [the] cards exiled with this <permanent>, and you may play lands and cast spells from among those cards"
   // (Kheru Mind-Eater, Colfenor's Plans: the cards were exiled face down; the look is the look_at's): the same permission
   const LOOK_HEAD = /^you may look at (?:the )?cards exiled with (this [a-z]+|~), and you may play lands and cast spells from among those cards\.?$/;
