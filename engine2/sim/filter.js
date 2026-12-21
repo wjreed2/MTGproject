@@ -2577,6 +2577,7 @@ function evalRd(g, rd, ctx, src) {
     case 'beheld': return !!(ctx && ctx.src && (ctx.src.revealed || ctx.src.beheld || (rd.ctl && ctx.src.ctlAtCast && ctx.src.ctlAtCast.yes)));   // T326 (Dragon's Fire; Game#cast behold may)
     case 'addl_type': { const sp = ctx && ctx.src; if (!sp || !sp.addlPaid || !sp.chosenType) return false;
       const c = [].concat(ctx.last || [])[0]; return !!(c && c.def && (c.def.subLc || []).includes(sp.chosenType)); }   // T326 (Celestial Reunion)
+    case 'first_end_step': { const A = (g.table && g.table.active) || g; return (A.endNth || 0) <= 1; }   // T326 (Y'shtola Rhul: Game#yourTurn endNth)
     case 'owns_exiled_ctr': {   // T326 (Etrata): the event's player (the one dealt combat damage), cards they own in any exile
       const p = ctx && ctx.evt && ctx.evt.opp, h = p ? (p.game || p) : null; if (!h) return undefined;
       return h.you.exile.filter(o => o && (o.counters || {})[rd.kind] > 0).length >= rd.n;   // (an exiled card is in its owner's exile)

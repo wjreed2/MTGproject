@@ -24636,5 +24636,20 @@ row('600 doubled to 1,200: sacrificed, each opponent loses 1,000 (out of the gam
   check('800: on the battlefield, no trigger', m2.zone === 'battlefield' && m2.counters.time === 800 && H2.log(/triggers \(counter_placed\)/).length === 0, [m2.zone, m2.counters.time]);
   check('no gaps (2)', H2.skips().length === 0, H2.skips());
 });
+// (Y'shtola Rhul: "At the beginning of your end step, exile target creature you control, then return it to the battlefield under its owner's
+// control. Then if it's the first end step of the turn, there is an additional end step after this step." (read/extra_turn.js end_step;
+// read/branch.js first_end_step; Game#yourTurn extraEnd / endNth, 500.8))
+console.log("Y'shtola Rhul: blink at my end step, then one additional end step (only after the first)");
+row('my turn: two end steps, the Elves blinked in each; no third', () => {
+  const H = mk({ me: ["Y'shtola Rhul", 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put("me:Y'shtola Rhul"); const le = H.put('me:Llanowar Elves'); H.settle();
+  const e0 = le.bfEntries || 0;
+  H.turn('me', {});
+  check('one additional end step', H.log(/^\[1\] additional end step$/).length === 1 && H.log(/there is an additional end step after this step/).length === 1, H.log(/end step/, 4));
+  check('two triggers, the Elves back each time', H.log(/Y'shtola Rhul triggers \(end_step\)/).length === 2 && le.zone === 'battlefield' && (le.bfEntries || 0) === e0 + 2, [le.zone, e0, le.bfEntries]);
+  H.turn('op', {});
+  check("op's end step: no trigger of mine", H.log(/Y'shtola Rhul triggers \(end_step\)/).length === 2, H.log(/Y'shtola/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

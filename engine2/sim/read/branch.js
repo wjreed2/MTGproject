@@ -1340,6 +1340,8 @@ const READ_TAIL = [
   [/^as (?:this [a-z]+|~) enters(?: the battlefield)?, choose two players\.?$/, () => ({ k: 'enter_choice' })],
   [/^each player whose coin comes up tails$/, () => ({ k: 'by_flip' })],
   [/^until both players'? coins come up heads on the same flip$/, () => ({ k: 'by_flip' })],
+  // T326 (Y'shtola Rhul): "if it's the first end step of the turn" (Game#yourTurn endNth)
+  [/^(?:then )?if it'?s the first end step of the turn$/, () => ({ k: 'first_end_step' })],
   // T326 (Etrata, the Silencer): "That player loses the game if they own three or more exiled cards with hit counters on them."
   [/^that player loses the game if they own (\w+) or more exiled cards with ([a-z]+) counters on them\.?$/, m => (num(m[1]) ? { k: 'owns_exiled_ctr', n: num(m[1]), kind: m[2] } : null)],
   // T326 (Dance with Calamity): "If the total mana value of the cards exiled this way is 13 or less" (ctx.exiled; read/exile.js pushLuck)

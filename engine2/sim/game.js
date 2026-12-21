@@ -11471,14 +11471,21 @@ class Game {
       else { this._phase('main2'); if (this.skipsStep('main')) { this.note('main phase skipped'); continue; } if (ph === 'main2') this.runAtMain(true); this.emit('postcombat_main', { mainNth: (this._mainNth = (this._mainNth || 1) + 1) }); this.flush(); this.pilot.mainPhase(this); this.flush(); }
     }
     this.phaseQ = null;
-    if (!this.over) {
+    // (T326 Y'shtola Rhul: "there is an additional end step after this step" (500.8): this.extraEnd, set as an end step runs; endNth
+    // counts this turn's end steps: "if it's the first end step of the turn", filter.js first_end_step)
+    this.extraEnd = 0; this.endNth = 0;
+    while (!this.over && this.endNth < 6) {
+      this.endNth++; if (this.endNth > 1) this.note('additional end step');
       this._phase('end'); require('./copy-fx').endStep(this); this.emit('end_step'); this.flush();   // (T234: a copy "until the next end step" ends as it begins)
       if (this.you.monarch && !this.over) { this.note('    monarch: draw a card'); this.draw(1); this.flush(); }
       const cl = []; for (let i = this.endStep.length - 1; i >= 0; i--) if (this.endStep[i].cleanup) cl.unshift(this.endStep.splice(i, 1)[0]);   // (T326: the cleanup step's, run after)
       this.runAt(this.endStep);
       this.flush();
       if (cl.length && !this.over) { for (const f of cl) f(); this.flush(); }
+      if (!(this.extraEnd > 0)) break;
+      this.extraEnd--;
     }
+    this.endNth = 0;
   }
   _endTurnStats() {
     const t = this.turn - 1, s = this.stats;

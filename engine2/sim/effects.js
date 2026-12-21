@@ -8955,6 +8955,8 @@ const OPS = {
     }
     // T25: the gift's extra turn is given by gift.js give() (its record is removed by gift.js parse): never here
     if (rd.form === 'gift') { if (ctx.announcing) return false; return skip(g, ctx, 'extra turn: the gift\'s turn outside the gift (gift.js)'); }
+    // T326 (Y'shtola Rhul): an additional end step after this one (500.8): the active player's Game runs its end step again
+    if (rd.form === 'end_step') { if (ctx.announcing) return false; const A = (g.table && g.table.active) || g; A.extraEnd = (A.extraEnd || 0) + 1; g.note('    there is an additional end step after this step'); return true; }
     // T15: an additional beginning phase (500.8) goes into the turn being taken, right after its current phase
     if (rd.form === 'beginning') {
       if (ctx.announcing) return false;
