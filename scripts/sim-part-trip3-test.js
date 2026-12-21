@@ -2930,6 +2930,18 @@ row('Frontier Seeker: "a Mount creature card or a Plains card": the Plains in th
   }
 });
 
+row('Thicket Elemental: kicked, reveals until a creature card, puts it onto the battlefield, shuffles the rest in; unkicked, nothing', () => {
+  for (const n of [7, 5]) {
+    const H = mk({ me: ['Thicket Elemental', 'Hill Giant', 'Swamp', 'Island'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); for (const c of ['Hill Giant', 'Island', 'Swamp']) H.put('me:' + c, 'library');
+    H.put('me:Thicket Elemental', 'hand'); const lib0 = g.you.library.length;
+    H.cast('me:Thicket Elemental', { pool: ['G', 'G', 'G', 'C', 'C', 'C', 'C'].slice(0, n) }); H.settle();
+    const giant = g.bf.some(o => o.def.name === 'Hill Giant');
+    check(n + ' mana: ' + (n === 7 ? 'kicked, the Hill Giant enters, the lands stay in the library' : 'not kicked, nothing'), giant === (n === 7) && g.you.library.length === lib0 - (n === 7 ? 1 : 0), [giant, lib0, g.you.library.length, H.log(/kicked|reveals|onto the battlefield/)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
