@@ -1804,5 +1804,26 @@ row("op2 has no nonland permanent: no copy; Murder at my own Hill Giant: no trig
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Capricious Hellraiser: enters: exile three cards at random from your graveyard; choose a noncreature, nonland one of them, copy it, cast the copy free");
+row("graveyard Lightning Bolt, Hill Giant, Forest: all three exiled; the Bolt chosen and its copy cast (3 to an opponent); the card stays exiled", () => {
+  const H = mk({ me: ['Capricious Hellraiser', 'Lightning Bolt', 'Forest', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  const lb = H.put('me:Lightning Bolt', 'graveyard'), fo = H.put('me:Forest', 'graveyard'), hg = H.put('me:Hill Giant', 'graveyard');
+  const life0 = H.G('op').you.life + H.G('op2').you.life;
+  H.cast('me:Capricious Hellraiser');
+  check('the three cards exiled', [lb, fo, hg].every(o => o.zone === 'exile'), [lb.zone, fo.zone, hg.zone]);
+  check('the copy of Lightning Bolt cast: an opponent took 3', H.G('op').you.life + H.G('op2').you.life === life0 - 3, [life0, H.G('op').you.life, H.G('op2').you.life, H.log(/Hellraiser|Bolt|copy|chosen/, 10)]);
+  check('the Bolt card itself still exiled', lb.zone === 'exile', lb.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("only creature and land cards exiled: nothing chosen, nothing cast", () => {
+  const H = mk({ me: ['Capricious Hellraiser', 'Forest', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  H.put('me:Forest', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); H.put('me:Hill Giant', 'graveyard');
+  H.cast('me:Capricious Hellraiser');
+  check('no copy cast', H.log(/copy/i).length === 0 && H.log(/no noncreature, nonland card/).length === 1, H.log(/Hellraiser|copy|noncreature/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

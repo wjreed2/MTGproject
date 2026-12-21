@@ -9359,6 +9359,14 @@ const OPS = {
       if (!(n > 0) && c !== o) dropBorrow(g, c);
       return n > 0;
     }
+    if (rd.form === 'pick_kind') {   // c5c34c (Capricious Hellraiser: read/copy_spell.js): one of the cards exiled this way of the kind named, its controller's choice
+      if (ctx.announcing) return false;
+      const cs = [...new Set([].concat(ctx.exiled || [], ctx.last || []))].filter(o => o && o.zone === 'exile' && !(rd.notTypes || []).some(t => o.def.types.has(t)));
+      if (!cs.length) { ctx.last = []; g.note('    no noncreature, nonland card among them'); return false; }
+      const one = (cs.length > 1 && g.pilot.chooseCards ? (g.pilot.chooseCards(g, cs, 1, 'cast') || []).find(o => cs.includes(o)) : null) || cs[0];
+      ctx.last = [one]; g.note(`    ${one.def.name} is chosen`);
+      return true;
+    }
     if (rd.form === 'rand_pick') {   // T326 (Mysterious Stranger: read/copy_spell.js): one of the cards exiled this way, at random
       if (ctx.announcing) return false;
       const cs = [...new Set([].concat(ctx.exiled || [], ctx.last || []))].filter(o => o && o.zone === 'exile');

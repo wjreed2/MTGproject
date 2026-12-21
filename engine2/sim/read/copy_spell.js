@@ -132,6 +132,10 @@ function classify(e, rd, w0, a, def) {
   if (/^you may copy the other$/.test(w) && /^whenever a player casts a card, if it has the same name as one of the cards exiled with this artifact, you may copy the other\. if you do, you may cast the copy without paying its mana cost\.?$/.test(lc(at).trim())) return set('helix', { condRead: false });
   // T326 (Mysterious Stranger): "choose one of them at random and copy it. You may cast the copy without paying its mana cost.": one of
   // the cards exiled this way at random (effects.js 'rand_pick' narrows ctx.last); the next clause casts its copy (read/play_from_zone.js copyAfter)
+  // c5c34c (Capricious Hellraiser): "exile three cards at random from your graveyard. Choose a noncreature, nonland card from among them and
+  // copy it. You may cast the copy without paying its mana cost.": its controller chooses one of those cards (effects.js 'pick_kind' narrows
+  // ctx.last; none such: nothing); the next clause casts its copy (read/play_from_zone.js copyAfter)
+  if (/^choose a noncreature, nonland card from among them and copy it$/.test(w) && /\bexile three cards at random from your graveyard\. choose a noncreature, nonland card from among them and copy it\. you may cast the copy without paying its mana cost\.?$/.test(lc(a && a.text))) return set('pick_kind', { notTypes: ['creature', 'land'] });
   if (/^choose one of them at random and copy it$/.test(w) && /\. you may cast the copy without paying its mana cost\.?$/.test(lc(a && a.text))) return set('rand_pick');
   // T326: "copy it if you control a planeswalker, Cleric, Druid, Shaman, Warlock, or Wizard" (Mentor's Guidance): checked as it
   // resolves (rd.ifCtl: card types / subtypes, any one of them among the permanents you control)
