@@ -128,7 +128,7 @@ function readWords(s, def, a) {
   }
   // "you may attach an Equipment you control to it" (Nahiri, the Lithomancer; Goldwardens' Gambit): no target; the creature
   // the ability made or named (form 'eq_to_host')
-  if (/^attach an equipment you control to (?:it|that creature|the token)$/.test(s)) return { form: 'eq_to_host', host: 'it', may };
+  if (/^attach an equipment you control to (?:it|him|her|that creature|the token)$/.test(s)) return { form: 'eq_to_host', host: 'it', may };   // (trip3 Winter Soldier, Icy Assassin: "him", the card it returned)
   // T326 batch E (Unexpected Request): "… to that creature. If you do, unattach it at the beginning of the next end step." (effects.js later 'end')
   if (/^attach an equipment you control to (?:it|that creature)\. if you do, unattach it at the beginning of the next end step\.?$/.test(s)) return { form: 'eq_to_host', host: 'it', may, unattachEnd: true };
   // T326 batch E (Reckless Crew): "For each of those tokens, you may attach an Equipment you control to it." filed on its own (no

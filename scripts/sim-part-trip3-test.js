@@ -2954,6 +2954,18 @@ row('Thunderkin Awakener: on attack an Elemental card with toughness under 2 ret
   }
 });
 
+row('Winter Soldier, Icy Assassin: returned from the graveyard with a finality counter, Bonesplitter attached to "him" (2 + 2 + 2 = 6 power)', () => {
+  for (const withEq of [true, false]) {
+    const H = mk({ me: ['Winter Soldier, Icy Assassin', 'Bonesplitter'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); if (withEq) H.put('me:Bonesplitter'); const ws = H.put('me:Winter Soldier, Icy Assassin', 'graveyard');
+    for (const m of ['W', 'B', 'C', 'C', 'C']) g.you.pool.push(m);
+    const rec = ws.def.gyAbilities[0], info = g.graveyardActivatable(ws, rec); if (info) g.activateFromGraveyard(ws, rec, info); g.you.pool.length = 0; H.settle();
+    const bs = g.bf.find(o => o.def.name === 'Bonesplitter');
+    check((withEq ? 'Bonesplitter attached, 6 power' : 'no Equipment, 2 power') + ', a finality counter', !!info && ws.zone === 'battlefield' && (ws.counters || {}).finality === 1 && (!withEq || bs.attachedTo === ws) && g.chars(ws).power === (withEq ? 6 : 2), [!!info, ws.zone, ws.counters, ws.zone === 'battlefield' && g.chars(ws).power]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

@@ -331,7 +331,7 @@ function interpretText(text) {
   eat(/\b(?:a spell )?with cascade\b/g, (g, o) => o.def.keywords.has('cascade') || /(^|\n)cascade\b/i.test(o.def.text || ''));                                   // which cards: the caller narrows to ctx.milled / ctx.revealed
   eat(/\b(?:(?:if it |that )?has|with) mutate\b/g, (g, o) => o.def.keywords.has('mutate') || o.def.alternative.some(x => x.name === 'mutate') || !!(o.merged && o.merged.length));
   eat(/\byour first instant spell each turn\b/g, (g, o) => o.def.types.has('instant') && g._instKey === g.turnKey && g._instN === 1);   // Kalamax
-  eat(/\battached to (it|this creature|this permanent)\b/g, (g, o, src) => !!src && o.attachedTo === src);
+  eat(/\battached to (it|him|her|this creature|this permanent)\b/g, (g, o, src) => !!src && o.attachedTo === src);   // (trip3 Winter Soldier: "him")
   // T326 (lock hole, Savvy Trader): a card not yet cast is asked as the spell it would be (Game#spellCost): from the zone it is
   // in now; its castFrom is its last cast's, or none (the cut of "spells you cast from anywhere other than your hand" never held)
   const castZone = o => (/^(?:hand|graveyard|exile|library|command)$/.test(o.zone || '') ? o.zone : o.castFrom);
