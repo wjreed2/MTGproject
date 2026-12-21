@@ -134,6 +134,10 @@ function classify(rec) {
   // read/copy_permanent.js (P25b, form 'enter'); Game#_entered applies it. Unread: not classified (a gap).
   // (T326 Protean Raider: "Raid — If you attacked this turn, you may have this creature enter as a copy of …": the data's branch
   // around the clone; Game#_entered asks attackedThisTurn, raid)
+  // ea806f (Dermotaxi): "Imprint — As this Vehicle enters, exile a creature card from a graveyard." (614.12: as it enters; Game#_entered
+  // exiles one, linked to it: exiledWith, imprinted)
+  { const m = /^(?:imprint — )?as this [a-z]+ enters, exile an? (creature|artifact|land|instant|sorcery|enchantment|planeswalker) card from a graveyard\.?$/.exec(lc(a.text).trim());
+    if (m && effs.length === 1 && e.op === 'exile') return { kind: 'enter_exile_gy', type: m[1] }; }
   const raidBr = effs.length === 1 && e.op === 'branch' && (e.sub || []).length === 1 && e.sub[0] && e.sub[0].op === 'clone' && /^if you attacked this turn$/i.test(String((e.condition && e.condition.text) || '').trim()) ? e.sub[0] : null;
   if (raidBr) { const r0 = classify({ a: Object.assign({}, a, { effects: [raidBr] }) }); return r0 && r0.kind === 'clone' ? Object.assign(r0, { raid: true }) : null; }
   if ((ev === 'etb' || (ev === 'enters the battlefield' && /\benter as a copy of\b/.test(lc(a.text)))) && (e.op === 'clone' || e.op === 'copy_permanent')) {   // (T326 Quicksilver Gargantuan, Protean Raider: the data's event words)
@@ -144,7 +148,8 @@ function classify(rec) {
       const ex = rd.except || {};
       return { kind: 'clone', filter: Object.assign({}, rd.filter || (e.target && e.target.object) || { types: ['creature'] }), non: rd.non || null, whose: rd.whose, tapped: !!rd.tapped, untilEot: !!rd.untilEot,
         vehicleCrew: ex.vehicleCrew || null, notLegendary: !!ex.notLegendary, haste: (ex.kw || []).includes('haste'), kw: ex.kw || null, addSubs: ex.addSubs || null, addTypes: ex.addTypes || null, counters: ex.counters || null, abilities: ex.abilities || null, pt: ex.pt || null, keepOwn: !!ex.keepOwn, thisTurn: !!rd.thisTurn,
-        name: ex.name || null, legendary: !!ex.legendary, setTypes: ex.types || null, xCounters: ex.xCounters || null, powerMin: rd.powerMin != null ? rd.powerMin : null, mvSpent: !!rd.mvSpent, gy: rd.gy || null, exCtr: rd.exCtr || null, kwIfNot: ex.kwIfNot || null, snow: !!ex.snow, changelingIfCreature: !!ex.changelingIfCreature };   // T2; T178 gy (a card in a graveyard)
+        name: ex.name || null, legendary: !!ex.legendary, setTypes: ex.types || null, xCounters: ex.xCounters || null, powerMin: rd.powerMin != null ? rd.powerMin : null, mvSpent: !!rd.mvSpent, gy: rd.gy || null, exCtr: rd.exCtr || null, kwIfNot: ex.kwIfNot || null, snow: !!ex.snow, changelingIfCreature: !!ex.changelingIfCreature,
+        gyBf: !!rd.gyBf || undefined, gyLib: !!rd.gyLib || undefined, hasteEot: !!rd.hasteEot || undefined, addColors: ex.addColors || undefined, ptOwn: !!ex.ptOwn || undefined, keepColor: !!ex.keepColor || undefined };   // (ea806f: Activated Sleeper, The Fourteenth Doctor, Lazotep Convert)   // T2; T178 gy (a card in a graveyard)
     }
   }
   if (/^if you would gain life, you gain that much life plus (\d+|one|two) instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#gainLife

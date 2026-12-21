@@ -186,6 +186,9 @@ const READ = [
   // T55: "{1}: The next time you would draw a card this turn, <effect> instead" (the Words of … cycle): a one-shot replacement
   // of its controller's next draw this turn (614.1a); runList makes it (effects.js nextDraw), Game#draw applies it once
   [/^the next time you would draw a card this turn$/, () => ({ k: 'next_draw' })],
+  // T326 (Urabrask, Heretic Praetor): "At the beginning of each opponent's upkeep, the next time they would draw a card this turn, instead
+  // they exile the top card of their library. They may play it this turn.": that player's next draw (effects.js nextDrawThey)
+  [/^the next time they would draw a card this turn, instead$/, () => ({ k: 'next_draw_they' })],
   // T10: "you may forage. If you do" / "you may collect evidence 4. If you do" / "… When you do": the keyword action is the
   // choice (701.61a, 701.59a); runList asks, performs it (engine2/sim/kwaction.js) and runs the rest only if it was done
   // T202: "When this Siege enters, you may sacrifice an artifact or creature. When you do, exile target …" (Invasion of New
@@ -2018,6 +2021,7 @@ function parse(def) {
         words(e.condition);
         // T16: a "whenever … this turn" delayed trigger is the effect's own flow (effects.js turnWhen), not a true/false
         // (only effects whose play in Game#draw's place is table-tested: Words of Wind's each-player bounce returned one permanent)
+        if (read(e.condition).k === 'next_draw_they' && !e.rdCond && e.op === 'exile') { try { Object.defineProperty(e, 'rdCond', { value: 'next_draw_they', enumerable: false, configurable: true, writable: true }); } catch (_) {} }   // T326 (Urabrask)
         if (read(e.condition).k === 'next_draw' && !e.rdCond && NEXT_DRAW_OPS.has(e.op)) { try { Object.defineProperty(e, 'rdCond', { value: 'next_draw', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         // T158: "Any player may activate this ability [but only during …]" filed as the effect's condition (Armageddon Clock): who
         // may activate it and when (read/any_activate.js, Game#activatable), read when that reader finds the ability it is about

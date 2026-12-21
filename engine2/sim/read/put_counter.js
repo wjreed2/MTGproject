@@ -547,6 +547,9 @@ function read(e, a, def, where, ptext, prev) {
   // least one counter each (effects.js)
   { const dm = rd.distribute && (who === 'target_player' || who === 'target_opponent' || who === 'you') && /^(?:then )?distribute (?:\w+) [^ ]+ counters? among any number of creatures( and\/or vehicles)? target player controls$/.exec(t);
     if (dm) { rd.form = 'distribute_player'; rd.vehicles = !!dm[1]; rd.ownQual = true; return rd; } }
+  // T326 (Nils, Discipline Enforcer): "for each player, put a +1/+1 counter on up to one target creature that player controls": one
+  // target among each player's creatures, each its own choice, yours too (115.1; effects.js put_counter 'per_player_target')
+  if (who === 'each_player' && obj && e.target.up_to && /^for each player, up to one target creature that player controls$/.test(lc(obj.text || '')) && /(?:^|, )for each player, put an? [^ ]+ counter on up to one target creature that player controls\.?$/.test(lc(at).trim())) { rd.form = 'per_player_target'; rd.upTo = true; rd.ownQual = true; rd.n = 1; return rd; }
   // ── "target player puts … on each creature they control" / "each creature target player controls" ──
   if (who === 'target_player' && obj && obj.all) rd.eachPlayer = true;
   if (/\bup to\b/.test(t) || (obj && e.target.up_to)) rd.upTo = true;

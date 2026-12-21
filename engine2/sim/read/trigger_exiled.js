@@ -28,6 +28,8 @@ function headOf(text) {
 function readHead(text, def) {
   let h = headOf(text);
   let x;
+  // T326 (Dream Devourer): "Whenever you foretell a card": Game#foretell's own event (foretold), the listener's controller foretelling
+  if (/^whenever you foretell a card$/.test(h)) return { form: 'foretold', hearAs: 'foretold' };
   if (/^whenever you foretell\b/.test(h)) return { unread: h, foreign: true };
   // the card batches
   // T256: "... or a spell or ability you control exiles one or more <permanents / creatures / ...> from the battlefield" (Hero of
@@ -86,6 +88,7 @@ function parse(def) { for (const rec of (def && def.triggers) || []) if (rec.a &
 
 function fits(G, rd, evt, src, F) {
   const o = evt.obj;
+  if (rd.form === 'foretold') return !!o && evt.controller !== 'opp';   // T326 (Dream Devourer)
   if (!o || rd.dup) return false;
   if (rd.form === 'obj') {
     if (evt.from !== 'battlefield') return false;

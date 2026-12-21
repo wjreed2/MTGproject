@@ -791,7 +791,8 @@ function matches(g, f, obj, src, ref, opts) {
   // a spell cast for less "if it targets a tapped creature" (Game#spellCost targetIf): only such a creature, while it is a spell
   if (src && src.targetIf && src.targetIf.card && src.zone === 'stack' && obj && obj.zone === 'graveyard' && !src.targetIf.fits(obj)) return false;   // T326 (Revoke Demise): cast for less, only such a card
   if (src && src.targetIf && src.zone === 'stack' && obj && obj.zone === 'battlefield' && (src.targetIf.perm || (obj.home || g).isCreature(obj)) && !src.targetIf.fits(obj)) return false;   // (perm: a cost by target, any permanent)
-  if (src && src.abTargetAvoid && obj && obj.zone === 'battlefield' && src.abTargetAvoid(obj)) return false;   // T188: an ability's target tax not paid (Game#activate, Kopala)
+  if (src && src.abTargetAvoid && obj && obj.zone === 'battlefield' && src.abTargetAvoid(obj)) return false;
+  if (src && src.abTargetOnly && obj && obj.zone === 'battlefield' && !src.abTargetOnly(obj)) return false;   // T326 (Professor Hojo): the cut taken, only these   // T188: an ability's target tax not paid (Game#activate, Kopala)
   if (!f) return true;
   // Bargain's sacrifice (702.166a): an artifact, an enchantment or a token of yours on the battlefield.
   if (f.bargain) return obj.zone === 'battlefield' && g.bf.includes(obj) && (!!obj.isToken || obj.def.types.has('artifact') || obj.def.types.has('enchantment'));
@@ -803,6 +804,7 @@ function matches(g, f, obj, src, ref, opts) {
   // Opponents have no board; the only things of theirs that exist are the stand-ins for what they cast.
   { const foreign = g.isForeign ? g.isForeign(obj) : !!obj.oppOwned; if (f.controller === 'opp' ? !foreign : (foreign && f.controller === 'you')) return false; }
   if (f.other && obj === src) return false;
+  if (f.otherHost && src && src.attachedTo && obj === src.attachedTo) return false;   // ea806f: "other than enchanted creature" (cards.js otherHost)
   const d = obj.def;
   const types = (f.types || []).map(lc).filter(t => t !== 'spell' && t !== 'card');
   // T326 (Nahiri, the Unforgiving: "creature or Equipment card" arrives as types ['creature'] + sub ['Equipment']): a subtype the words
@@ -2222,7 +2224,7 @@ function extraSubs(g, obj) {
   // T22: Arcane Adaptation: "… creature spells you control and creature cards you own that aren't on the battlefield" are the chosen type
   // T326 batch 13 (Ashes of the Fallen): creature cards in your graveyard are the type its permanent chose (read/change_type.js rdGyChosen)
   if (d.isCreature && obj.zone === 'graveyard') { const h = obj.home || g; for (const x of (h.bf || [])) if (x.def.rdGyChosen && !x.faceDown && !x.phasedOut && x.chosenType && !out.includes(lc(x.chosenType))) out.push(lc(x.chosenType)); }
-  if (d.isCreature && obj.zone !== 'battlefield') { const h = (obj.zone === 'stack' && obj.controller) || obj.home || g; for (const x of (h.bf || [])) if (x.def.rdOffChosen && !x.faceDown && !x.phasedOut && x.chosenType && !out.includes(lc(x.chosenType))) out.push(lc(x.chosenType)); }
+  if (d.isCreature && obj.zone !== 'battlefield') { const h = (obj.zone === 'stack' && obj.controller) || obj.home || g; for (const x of (h.bf || [])) if ((x.def.rdOffChosen || x.def.rdOffChosenSet) && !x.faceDown && !x.phasedOut && x.chosenType && !out.includes(lc(x.chosenType))) out.push(lc(x.chosenType)); }
   return out;
 }
 /** A permanent's creature/land subtypes as they are now: printed, less one a text change replaced (New Blood), plus the added ones. */
@@ -2236,6 +2238,10 @@ function subsOf(g, obj) {
   if (d.rdImprint && obj.zone === 'battlefield' && g.lastImprinted) { const im = g.lastImprinted(obj); if (im) base = im.def.subLc.concat(d.rdImprint.still && !im.def.subLc.includes(d.rdImprint.still) ? [d.rdImprint.still] : []); }
   // Maskwood Nexus: "The same is true for … creature cards you own that aren't on the battlefield" (read/change_type.js rdOffCreatures)
   if (obj.zone !== 'battlefield' && d.isCreature && !d.changeling) { const h = obj.home || g; if (h.bf && h.bf.some(x => x.def.rdOffCreatures && !x.faceDown && !x.phasedOut)) return require('./cards').everyType(base.concat(ex)); }
+  // ea806f (Conspiracy: "… are the chosen type. The same is true for creature spells you control and creature cards you own that aren't on
+  // the battlefield"): the chosen type replaces its creature types (205.1a); the newest such permanent's choice (613.7)
+  if (obj.zone !== 'battlefield' && d.isCreature) { const h = (obj.zone === 'stack' && obj.controller) || obj.home || g; const cs = (h.bf || []).filter(x => x.def.rdOffChosenSet && !x.faceDown && !x.phasedOut && x.chosenType);
+    if (cs.length) { const KD = require('./read/change_type').subKind, t = lc(cs[cs.length - 1].chosenType); return base.concat(ex).filter(s => KD(s) !== 'creature' || s === t).concat(base.concat(ex).includes(t) ? [] : [t]); } }
   return ex.length ? base.concat(ex) : base;
 }
 /** The landwalks (forestwalk, …) or protection qualities ("from black") a permanent has now: Concerted Effort's "landwalk" / "protection". */
