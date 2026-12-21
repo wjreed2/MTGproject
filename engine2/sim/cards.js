@@ -1654,6 +1654,16 @@ function finishDef(def) {
   // T88: an amass effect with no words of its own reads its ability's (read/keyword.js amassOf, cached on the effect)
   { const RK = require('./read/keyword'), walkA = (a, es) => { for (const e of es || []) { if (e && typeof e === 'object') RK.amassOf(e, a); if (e && e.sub) walkA(a, e.sub); } };
     for (const a of def.abilities) if (a && /\bamass/i.test(String(a.text || ''))) walkA(a, a.effects); }
+  // c5c34c (Ultra Magnus, Armored Carrier): "Whenever ~ attacks, attacking creatures you control gain indestructible until end of turn. If
+  // those creatures have total power 8 or greater, …": "those creatures" are the attacking creatures you control; the condition says
+  // so in its own words (read/branch.js total_power atk), "those creatures" alone stays unread
+  for (const a of def.abilities) {
+    if (!a || a.kind !== 'triggered' || !/\battacking creatures you control gain [^.]*\. if those creatures have total power \d+ or greater\b/i.test(String(a.text || ''))) continue;
+    (function walk(es) { for (const e of es || []) { if (!e || typeof e !== 'object') continue;
+      const m = e.condition && /^if those creatures have total power (\d+) or greater$/i.exec(String(e.condition.text || '').trim());
+      if (m) e.condition = Object.assign({}, e.condition, { text: 'If attacking creatures you control have total power ' + m[1] + ' or greater', rd: undefined });
+      walk(e.sub); walk([].concat(e.then || [])); walk([].concat(e.else || [])); } })(a.effects);
+  }
   def.abilities.forEach((a, idx) => {
     // c5 (Jetfire, Ingenious Scientist): "…: Target player adds that much {C}." filed as a mana ability: it targets, so it is not one
     // (605.1a); an activated ability that uses the stack, as Radiant Lotus's

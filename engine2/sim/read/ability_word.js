@@ -151,6 +151,9 @@ function lineUnread(def, word, line) {
     // e2 (Galactus: "Insatiable Hunger — ~ attacks … each combat if able unless you control a creature named …"): the line is a
     // card-level rule read/restriction.js reads whole, its "unless" with it (cardRead's when): not a branch's condition
     if (/^if able unless /i.test(t) && (def.restrictions || []).some(r => r && normKey(String(r.text || '').replace(new RegExp('^' + esc(word) + ' — ', 'i'), '')) === normKey(body) && (() => { const rd = require('./restriction').cardRead(r, def); return !!(rd && !rd.unread && rd.must && rd.must.when); })())) continue;
+    // c5c34c (Ultra Magnus, Armored Carrier): "attacking creatures you control gain …. If those creatures have total power 8 or greater":
+    // those are the attacking creatures you control (cards.js puts those words in the data's condition)
+    if (/^if those creatures have total power \d+ or greater$/i.test(t) && /\battacking creatures you control gain [^.]*\. if those creatures have total power \d+ or greater\b/i.test(body)) t = t.replace(/^if those creatures/i, 'if attacking creatures you control');
     if (!RB.isRead({ text: t })) return t;
   }
   // K8b: "… instead <step>, then <step>" (Precognitive Perception's "instead scry 3, then draw three cards"): the data's branch

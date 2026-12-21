@@ -148,7 +148,7 @@ const READ = [
   // power 8 or greater, …": the attacking creatures you control now (filter.js total_power atk)
   // c5 (Blitzwing, Cruel Tormentor): "target opponent loses life equal to … If no life is lost this way, …": the lose_life before it (effects.js ctx.lifeLost)
   [/^if no life is lost this way$/, () => ({ k: 'no_life_way' })],
-  [/^if those creatures have total power (\d+) or greater$/, (m, t, c) => ({ k: 'total_power', n: +m[1], atk: true })],
+  [/^if attacking creatures you control have total power (\d+) or greater$/, m => ({ k: 'total_power', n: +m[1], atk: true })],   // (c5c34c: cards.js says "those creatures" in these words, Ultra Magnus only)
   [/^(?:if|as long as) there are (\w+) colou?rs among permanents you control$/, m => (num(m[1]) ? { k: 'colors_among', n: num(m[1]) } : null)],
   [/^if (\w+) or more creatures attacked this turn$/, m => (num(m[1]) ? { k: 'n_attacked', n: num(m[1]) } : null)],
   // e2 (Springheart Nantuko): "If you didn't create a token this way" after "you may pay …. If you do, create a token …": the
