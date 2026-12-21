@@ -658,7 +658,8 @@ console.log('reading check');
   // sim-part-t326 rows turn them face up); a card of a creature type revealed is not
   check('Morph\u2014Reveal a blue card is keyword:morph only', !L.partsOf(morph('Morph\u2014Reveal a blue card in your hand.')).has('words:keyword:morph'), [...L.partsOf(morph('Morph\u2014Reveal a blue card in your hand.'))]);
   check('Morph\u2014Reveal a Dragon card is words:keyword:morph', L.partsOf(morph('Morph\u2014Reveal a Dragon card in your hand.')).has('words:keyword:morph'));
-  check('Morph {X}{B}{B} is words:keyword:morph', L.partsOf(morph('Morph {X}{B}{B}')).has('words:keyword:morph'));
+  // trip3 (Bane of the Living): X in a morph cost is chosen as it is turned face up (Game#faceUpX; the trigger reads it as evt.faceUpX)
+  check('Morph {X}{B}{B} is keyword:morph only', !L.partsOf(morph('Morph {X}{B}{B}')).has('words:keyword:morph'), [...L.partsOf(morph('Morph {X}{B}{B}'))]);
   const dis = { name: 'Test Disguise', keywords: new Map([['disguise', null]]), text: 'Disguise {5}{R}. This cost is reduced by {1} for each instant and sorcery card in your graveyard.', abilities: [] };
   check('a reduced disguise cost is words:keyword:disguise', L.partsOf(dis).has('words:keyword:disguise'));
   const md = (text, effects) => ({ name: 'Test Dread', keywords: new Map([['manifest dread', null]]), text, abilities: [{ kind: 'triggered', text, trigger: { event: 'etb' }, effects }] });
