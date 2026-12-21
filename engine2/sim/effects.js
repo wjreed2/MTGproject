@@ -15264,6 +15264,22 @@ function copyPermanent(g, e, ctx) {
     g.note(`    ${was} becomes a copy of ${self.def.name}`);
     return true;
   }
+  if (rd.form === 'become_spell') {   // c5c34c (The Myriad Pools, read/copy_permanent.js): up to one other permanent of yours, a copy of the cast spell until end of turn
+    const sp = ctx.evt && ctx.evt.obj, smv = sp && sp.def ? (sp.def.mv || 0) : 0;
+    const picks = chosen(g, e, ctx, () => {
+      const c = g.bf.filter(o => o !== ctx.src && !o.phasedOut && !g.isForeign(o) && legalTarget(g, o, ctx)); if (!c.length) return [];
+      if (g.isHuman) return (g.pilot.chooseCards ? g.pilot.chooseCards(g, c, 1, 'copy_into', 'up to one other permanent you control: a copy of that spell until end of turn') || [] : []).filter(o => c.includes(o)).slice(0, 1);
+      // the AI: its cheapest nonland permanent worth less than the spell (a token first), or none
+      const w = c.filter(o => !o.def.isLand && (o.isToken ? 0 : (o.def.mv || 0)) < smv).sort((x, y) => (x.isToken ? 0 : 1) - (y.isToken ? 0 : 1) || (x.def.mv || 0) - (y.def.mv || 0));
+      return w.slice(0, 1);
+    });
+    if (ctx.announcing) return false;
+    const self = ((ctx.picked && ctx.picked.get(e)) || picks || [])[0];
+    if (!self || self.zone !== 'battlefield' || !sp || !sp.def || !legalTarget(g, self, ctx)) return false;
+    becomeCopy(g, self, sp, rd, ctx);
+    g.note(`    ${(self.frontDef || self.def).name} becomes a copy of ${sp.def.name}${untilWords(rd.until)}`);
+    return true;
+  }
   if (rd.form === 'become_target') {
     // T178 (Saheeli, Sublime Artificer): both targets chosen on the stack; the first becomes a copy of the second (707.2, its
     // exception 707.9b) until end of turn. Either target illegal as it resolves: no copy (608.2b).

@@ -2483,5 +2483,19 @@ row("craft Paleontologist's Pick-Axe with Serra Angel from my graveyard: Dinosau
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("The Everflowing Well // The Myriad Pools: cast a permanent spell with the Pools' mana: up to one other permanent you control becomes a copy of that spell until end of turn");
+row("The Myriad Pools: cast Serra Angel using its {U}: Ornithopter becomes a copy of Serra Angel until end of turn", () => {
+  const N = 'The Everflowing Well // The Myriad Pools';
+  const H = mk({ me: [N, 'Serra Angel', 'Ornithopter', 'Plains x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const w = H.put('me:' + N); g.transform(w); H.settle(); w.sick = false;
+  const orn = H.put('me:Ornithopter'); for (let i = 0; i < 4; i++) H.put('me:Plains'); myTurn(H);
+  const pools = g.bf.find(o => o.def.name === 'The Myriad Pools');
+  const r = H.cast('me:Serra Angel', { noMana: true }); H.settle();
+  check('Serra Angel cast with the Pools tapped; Ornithopter is a copy of Serra Angel', !!r && !!pools && pools.tapped && orn.def.name === 'Serra Angel' && g.hasKw(orn, 'flying') && g.chars(orn).power === 4, [!!r, !!pools, pools && pools.tapped, orn.def.name, H.log(/Pools|copy|Serra|Ornithopter/, 8)]);
+  H.turn('op', {});
+  check('after the turn: Ornithopter again', orn.def.name === 'Ornithopter', [orn.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

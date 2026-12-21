@@ -220,6 +220,11 @@ function read(e, a, def, where, ptext, prev, effs) {
           return unread((bw && bw.unread) || 'becomes a copy, except: ' + x); } } }
       return rd;
     } }
+  // ── c5c34c (The Myriad Pools): "Whenever you cast a permanent spell using mana produced by The Myriad Pools, up to one other target
+  //    permanent you control becomes a copy of that spell until end of turn.": the spell's copiable values (707.2, 707.10: a copy of a
+  //    permanent spell becomes a copy of that card) on the target until end of turn (effects.js become_spell) ──
+  if (/^up to one other target permanent you control becomes a copy of that spell until end of turn$/.test(t) && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'cast_spell') {
+    rd.form = 'become_spell'; rd.until = 'eot'; return rd; }
   // ── c5c34c (The Animus): "{T}: Until your next turn, target legendary creature you control becomes a copy of target creature card in
   //    exile with a memory counter on it. Activate only as a sorcery.": the second target a card in any exile with that counter (effects.js
   //    become_target rd.second.exCtr; 707.2, 611.2b) ──
