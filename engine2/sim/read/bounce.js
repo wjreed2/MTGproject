@@ -160,6 +160,11 @@ function classify(e, rd, w0, at, a, def) {
   // T3 (Gustha's Scepter): "Return a card you own exiled with this artifact to your hand": one of those its controller owns (rd.youOwn)
   if (!/\btarget\b/.test(w) && /^return a card you own exiled with (?:this (?:artifact|creature|enchantment|permanent)|~) to your hand$/.test(w)) return set('exiled_with', { one: true, youOwn: true });
   if (!/\btarget\b/.test(w) && /^(?:return|put) a card exiled with (?:this (?:artifact|creature|enchantment|permanent|saga)|~) (?:to its owner'?s hand|into its owner'?s hand)$/.test(w)) return set('exiled_with', { one: true });
+  // trip3 (Nyla, Shirshu Sleuth): "return target card exiled with Nyla to its owner's hand": one card this source exiled (607.2a), named
+  // by its short name; the target is one of those cards, picked as it resolves (rd.one)
+  if (def && /\btarget\b/.test(w)) { const nm = lc(String(def.name || '').split(' // ')[0]).trim(), sh = nm.split(',')[0].trim();
+    const m = /^return target card exiled with (.+?) to its owner'?s hand$/.exec(w);
+    if (m && ['~', 'this creature', 'this artifact', 'this enchantment', 'this permanent', nm, sh].includes(m[1])) return set('exiled_with', { one: true }); }
   if (e.zone_from === 'exile' && /\bthe exiled card\b/.test(w) && (/\bbeholds?\b|\bbehold\b/.test(at + ' ' + lc(def && def.text)) || !!(def && def.keywords && def.keywords.has && def.keywords.has('behold')))) return set('beheld');   // the behold is the card's cost, not this ability's
   // T3 (Muse Vortex): "Then put the exiled instant and sorcery cards that weren't cast this way into your hand" after a free cast from
   // among them: the cards this ability exiled of those types still in exile (a card cast left it)

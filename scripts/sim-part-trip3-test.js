@@ -2902,6 +2902,22 @@ row('Phyrexian Purge: at 40 life 3 creatures are targeted, 9 life paid, all dest
   }
 });
 
+row('Nyla, Shirshu Sleuth: exiles a creature card (4 life, 4 Clues); at end step it comes back only when no Clues are left', () => {
+  for (const keep of [false, true]) {
+    const H = mk({ me: ['Nyla, Shirshu Sleuth', 'Hill Giant', 'Swamp', 'Swamp', 'Swamp', 'Swamp', 'Swamp'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); for (let i = 0; i < 5; i++) H.put('me:Swamp');
+    H.put('me:Hill Giant', 'graveyard'); H.put('me:Nyla, Shirshu Sleuth', 'hand');
+    H.cast('me:Nyla, Shirshu Sleuth'); H.settle();
+    const gi = g.you.exile.find(o => o.def.name === 'Hill Giant'), clues = g.bf.filter(o => /Clue/.test(o.def.name));
+    check('exiled with Nyla, 4 life, 4 Clues', !!gi && !!gi.exiledWith && g.you.life === 36 && clues.length === 4, [g.you.life, clues.length]);
+    if (!keep) for (const c of clues) g.move(c, 'graveyard');
+    H.turn('me', { main1: () => {} }); H.settle();
+    const back = g.you.hand.some(o => o.def.name === 'Hill Giant');
+    check((keep ? 'Clues kept: stays exiled' : 'no Clues: back in hand'), back === !keep, H.log(/Nyla|returns/));
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
