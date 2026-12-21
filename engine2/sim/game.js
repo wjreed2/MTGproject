@@ -9420,7 +9420,7 @@ class Game {
       }
       case 'gy_exile': {
         // "Exile N cards from your graveyard" (of a kind; "…and this creature"; X, chosen as it is activated).
-        const cands = this.you.graveyard.filter(o => o !== obj && gyKindOk(p.kind, o));
+        const cands = this.you.graveyard.filter(o => o !== obj && (p.named ? o.def.name === obj.def.name : gyKindOk(p.kind, o)));   // (c5c34c Say Its Name: p.named, its namesakes)
         const pn = p.oppsN ? this.livingOpps().length : p.n;   // (T326 batch 12, Araumi: "equal to the number of opponents you have")
         if (!p.x && cands.length < pn) return null;
         X({ gyExile: { n: pn, x: !!p.x, kind: p.kind, cands }, exileSelf: p.self || (extra && extra.exileSelf) });
@@ -10907,6 +10907,9 @@ class Game {
     if (cost.phy.length) { this.skip(obj.def.name, 'Phyrexian mana in an ability activated from the graveyard is not paid'); return null; }
     const exileCands = rec.gyExileKinds ? this.you.graveyard.filter(o => o !== obj && rec.gyExileKinds.some(k => o.def.types.has(k))) : null;
     if (exileCands && !exileCands.length) return null;                 // nothing to exile for the cost: it cannot be activated
+    // c5c34c (Say Its Name; read/activated.js gy_exile named): "Exile this card and two other cards named <it> from your graveyard"
+    let namedEx = null;
+    { const gn = (rd.parts || []).find(p => p.k === 'gy_exile' && p.named); if (gn) { const cs = this.you.graveyard.filter(o => o !== obj && o.def.name === obj.def.name); if (cs.length < gn.n) return null; namedEx = cs.slice(0, gn.n); } }
     // P19: a cost paid from the battlefield by an ability that works from the graveyard: "Sacrifice a land" (Earthquake Dragon),
     // "Return two lands you control to their owner's hand" (Multani)
     const c = rec.a.cost || {};
@@ -10933,7 +10936,7 @@ class Game {
       tapOther = (tapOther || []).concat(cands.slice().sort((x, y) => (y.sick ? 1 : 0) - (x.sick ? 1 : 0) || pw(x) - pw(y)).slice(0, p.n));
     }
     const plan = this.planPay(cost, { abilityOf: obj, rec });   // T122: an ability's cost (restricted floating mana that may pay it)
-    return plan ? { plan, cost, exileCands, sacCands, sacNs, retOwn, blight, tapOther } : null;
+    return plan ? { plan, cost, exileCands, sacCands, sacNs, retOwn, blight, tapOther, namedEx } : null;
   }
   /** T15: blight N as a cost: the controller puts N -1/-1 counters on a creature it controls (picked as the cost is paid). */
   payBlight(obj, b) {
@@ -10959,6 +10962,7 @@ class Game {
       const o = cands.includes(pick) ? pick : cands[0];
       if (o) { this.note(`    return ${o.def.name} to its owner's hand`); this.move(o, 'hand'); }
     }
+    if (info.namedEx) { const xs = info.namedEx.filter(o => o.zone === 'graveyard' && o !== obj); for (const o of xs) this.move(o, 'exile'); if (xs.length) this.note(`    exile ${xs.length} other ${obj.def.name} from the graveyard`); }   // c5c34c (Say Its Name)
     if (info.exileCands) {      // "Exile an instant or sorcery card from your graveyard" (the cost): the pilot (the person) picks one
       const cands = info.exileCands.filter(o => o.zone === 'graveyard' && o !== obj);
       const pick = (this.pilot.chooseExileFromGraveyard(this, cands, 1) || []).find(o => cands.includes(o)) || cands[0];

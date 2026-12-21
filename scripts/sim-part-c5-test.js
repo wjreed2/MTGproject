@@ -2244,5 +2244,28 @@ row('No Cyclone; I cycle Desert Cerodon: a plain draw', () => {
   check('Hill Giant drawn', hg.zone === 'hand', [hg.zone]);
 });
 
+console.log('Say Its Name: mill three, then you may return a creature or land card from your graveyard to your hand; from the graveyard, exile it and two other Say Its Name: Altanak onto the battlefield (as a sorcery)');
+const SIN_ACT = (H, sp) => { const g = H.G('me'); const was = H.t.active; H.t.active = g; g.phase = 'main1'; const rec = sp.def.gyAbilities[0], info = rec && g.graveyardActivatable(sp, rec); if (info) { g.activateFromGraveyard(sp, rec, info); H.settle(); } H.t.active = was; return !!info; };
+row('three Say Its Name in my graveyard, Altanak in my library: exile the three, Altanak onto the battlefield', () => {
+  const H = mk({ me: ['Say Its Name x3', 'Altanak, the Thrice-Called', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ss = g.you.library.concat(g.you.hand).filter(c => c.def.name === 'Say Its Name'); for (const c of ss) g.move(c, 'graveyard');
+  const al = H.find('me:Altanak, the Thrice-Called', ['library', 'hand']); if (al.zone === 'hand') g.move(al, 'library');
+  const ok = SIN_ACT(H, ss[0]);
+  check('activated; all three exiled; Altanak on the battlefield', ok && ss.every(c => c.zone === 'exile') && al.zone === 'battlefield', [ok, ss.map(c => c.zone), al.zone, H.log(/Say Its Name|Altanak/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('two Say Its Name in my graveyard: no activation', () => {
+  const H = mk({ me: ['Say Its Name x2', 'Altanak, the Thrice-Called', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ss = g.you.library.concat(g.you.hand).filter(c => c.def.name === 'Say Its Name'); for (const c of ss) g.move(c, 'graveyard');
+  check('not activatable', !SIN_ACT(H, ss[0]) && ss.every(c => c.zone === 'graveyard'), [ss.map(c => c.zone)]);
+});
+row('cast Say Its Name: mill three, Hill Giant milled comes back to hand', () => {
+  const H = mk({ me: ['Say Its Name', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const gy0 = g.you.graveyard.length, h0 = g.you.hand.length;
+  const r = H.cast('me:Say Its Name'); H.settle();
+  check('three milled; one returned to hand (Say Its Name to the graveyard)', !!r && g.you.graveyard.length - gy0 === 3 && H.log(/return .* → hand/).length === 1, [!!r, g.you.graveyard.length - gy0, g.you.hand.length - h0, H.log(/Say Its Name|mill|return/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
