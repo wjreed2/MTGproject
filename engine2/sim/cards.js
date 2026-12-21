@@ -1771,6 +1771,11 @@ function finishDef(def) {
     if (a.kind === 'static') for (const e of a.effects || []) {
       const ct = e && e.op === 'pump' && e.condition && String(e.condition.text || '').trim().replace(/\.$/, '').toLowerCase();
       if (ct && /^for each [^.]+$/.test(ct) && String(e.text || '').trim().replace(/\.$/, '').toLowerCase().endsWith(' ' + ct)) e.condition = null; }
+    // trip3 (Beckoning Will-o'-Wisp: "Creatures attacking the last chosen player get +1/+0", its subject filed as the static's condition
+    // too): the subject is the applies_to filter's (its text), not a true / false
+    if (a.kind === 'static' && a.applies_to && a.applies_to.text) for (const e of a.effects || []) {
+      const ct = e && e.condition && String(e.condition.text || '').trim().replace(/\.$/, '').toLowerCase(), at = String(a.text || '').trim().toLowerCase();
+      if (ct && ct.endsWith(' ' + String(a.applies_to.text).trim().toLowerCase()) && /^[a-z]+s$/.test(ct.split(' ')[0]) && new RegExp('^' + ct.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' (?:get|have) ').test(at)) e.condition = null; }
     // T15: "At the beginning of each of your postcombat main phases, …" filed as a static (Sphinx of the Second Sun): a main
     // phase trigger (read/trigger_main_phase.js), not a static (a static would never do it)
     if (a.kind === 'static' && !a.trigger && /^at the beginning of each of your (?:(?:pre|post)combat )?main phases?, /i.test(String(a.text || '').trim())) { a.kind = 'triggered'; a.trigger = { event: 'turn_begins', controller_scope: 'you', condition: null }; }

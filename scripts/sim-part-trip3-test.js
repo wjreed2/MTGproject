@@ -2966,6 +2966,16 @@ row('Winter Soldier, Icy Assassin: returned from the graveyard with a finality c
   }
 });
 
+row("Beckoning Will-o'-Wisp: only the creature attacking the last chosen player gets +1/+0 (the subject filed as a condition too)", () => {
+  const H = mk({ me: ["Beckoning Will-o'-Wisp", 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const og = H.G('op'), o2 = H.G('op2'); const w = H.put("me:Beckoning Will-o'-Wisp"); H.put('me:Gray Ogre'); H.put('me:Hill Giant');
+  const a = og.you.life, b = o2.you.life;
+  H.turn('me', { attack: [['me:Gray Ogre', 'op'], ['me:Hill Giant', 'op2']] }); H.settle();
+  const P = w.chosenPlayer, pg = P && (P.game || P), dOp = a - og.you.life, dOp2 = b - o2.you.life;
+  check('the Ogre (2) at op and the Giant (3) at op2: +1 only for the chosen one', pg === og ? (dOp === 3 && dOp2 === 3) : pg === o2 ? (dOp === 2 && dOp2 === 4) : false, [pg && pg.name, dOp, dOp2]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
