@@ -197,6 +197,7 @@ function family(s) {
   if (/^(?:that|the unattached) equipment'?s mana value$/.test(s)) return { what: 'unattachedEqMv' };   // e2 (Captain America: the Equipment its cost unattached, ctx.unattachedEq)   // e2 (Plague of Vermin: filter.js, ctx.paidEach of the player making it)   // T93: a scry trigger's own event (Elvish Mariner; effects.js emits scry_or_surveil with n)
   if (ENERGY.test(s)) return { what: 'fixed', value: s.length / 3, energy: true };
   if ((m = /^(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty)$/.exec(s))) return { what: 'fixed', value: num(m[1]) };
+  if ((m = /^(\d{1,3}(?:,\d{3})+)$/.exec(s))) return { what: 'fixed', value: +m[1].replace(/,/g, ''), grouped: true };   // T326 (The Millennium Calendar; filter.js quantity: "1,000 life")
   if (s === 'x') return { what: 'x', from: 'paid' };
   if (/^(?:the |that )?result(?: of (?:that|the) roll)?$/.test(s)) return { what: 'roll' };   // the die just rolled (ctx.dice)
   if (/^any of the exiled cards' colou?rs$/.test(s)) return { what: 'fixed', value: 1 };
@@ -950,6 +951,9 @@ function fam274(s) {
   if ((m = R("(?:([a-z]+) )?cards? in (?:your )?opponents' (hand|graveyard)s?").exec(s)) && (!m[1] || PP_CARD.has(m[1]))) return { what: 't274', k: 'oppCards', zone: m[2], cardType: m[1] || null };
   if ((m = R('(.+?) you control').exec(s))) { const nn = ppNoun(m[1]); if (nn && nn.alts && nn.words.length) return { what: 'count', count: 'pp', zone: 'battlefield', who: 'you', noun: m[1], nn }; }
   if ((m = R('(.+?) defending player controls').exec(s))) { const nn = ppNoun(m[1]); if (nn) return { what: 't274', k: 'defPerms', nn }; }
+  // T326 (Ravenloft Adventurer): "for each card they own in exile with a hit counter on it" (the data: "card defending player owns in
+  // exile with a hit counter on it"): the defending player's own exiled cards with that kind of counter (filter.js defExCtr)
+  if ((m = R('cards? defending player owns in exile with an? ([a-z]+) counter on it').exec(s))) return { what: 't274', k: 'defExCtr', kind: m[1] };
   if (R('(?:each )?kinds? of counters? on (?:it|this creature|this permanent)').test(s)) return { what: 't274', k: 'ctrKindsSelf' };   // the source's own (a granted trigger's: the creature that has it)
   if ((m = R('different kinds of counters among (permanents|creatures|artifacts|lands) you control').exec(s))) return { what: 't274', k: 'ctrKinds', nn: ppNoun(m[1]) };
   // (T310: "among other creatures you control", Ascendant Acolyte: not the source itself)

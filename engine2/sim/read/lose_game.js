@@ -31,7 +31,7 @@ function clauseOf(s) {
   return { head: (cut < 0 ? head : head.slice(cut + 2)).trim(), tail };
 }
 
-const SUBJ = /(?:^|, |\band |\bthen )(you|(?:that|the) player|enchanted player|target (?:opponent|player)|each player (?:this creature|~) attacked this turn|each (?:opponent|player)(?: who doesn't control an? [a-z ,]+?| with exactly (?:\d+|[a-z]+) life)?)$/;
+const SUBJ = /(?:^|, |\band |\bthen )(you|its owner|(?:that|the) player|enchanted player|target (?:opponent|player)|each player (?:this creature|~) attacked this turn|each (?:opponent|player)(?: who doesn't control an? [a-z ,]+?| with exactly (?:\d+|[a-z]+) life)?)$/;
 
 function readWords(c, hasCond) {
   let s = c.head, m, when = null;
@@ -48,7 +48,8 @@ function readWords(c, hasCond) {
   let rd = null;
   if (subj === 'you') rd = { who: 'you' };
   else if (/^(?:that|the) player$/.test(subj)) rd = { who: 'that' };
-  else if (subj === 'enchanted player') rd = { who: 'enchanted' };   // e2 (Sinner's Judgment): the player this Aura enchants (effects.js)
+  else if (subj === 'enchanted player') rd = { who: 'enchanted' };
+  else if (subj === 'its owner' && hasCond) rd = { who: 'owner_it' };   // T326 (The Deck of Many Things: "When that creature dies, its owner loses the game": the dead creature's owner, effects.js)   // e2 (Sinner's Judgment): the player this Aura enchants (effects.js)
   else if ((m = /^target (opponent|player)$/.exec(subj))) rd = { who: 'target_' + m[1] };
   else if (/^each player (?:this creature|~) attacked this turn$/.test(subj)) rd = { who: 'attacked_by_src' };   // T326 (Angel of Destiny): Game#combatPhase records o.atkOpps
   else if ((m = /^each (opponent|player)$/.exec(subj))) rd = { who: m[1] === 'opponent' ? 'opps' : 'all' };

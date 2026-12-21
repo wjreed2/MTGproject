@@ -41,6 +41,9 @@ function interpretText(text) {
       textCache.set(key, out); return out; } }
   // e2: "noncreature; up to one per opponent" (Welcome to . . .): the count is the effect's scope (up_to, each_opponent), not a quality
   eat(/;\s*up to one (?:per|for each) (?:opponent|player)$/);
+  // T326 (Kitesail Larcenist): "for each player, up to one ... that player controls": the count and the controller are the effect's
+  // scope (perPlayer, upTo; each player's pick is among what that player controls), not qualities of the object
+  eat(/^for each player, up to one (?:[a-z ]+ )?that player controls$/);
   // trip3 (Falkenrath Gorger): "… card you own that isn't on the battlefield": anywhere but the battlefield
   eat(/\bthat (?:isn't|aren't|is not|are not) on the battlefield$/, (g, o) => !o || o.zone !== 'battlefield');
   // e2 (Teferi Akosa of Zhalfir): "mana value X or less, where X is the number of creatures tapped this way": the X (an amount the
@@ -63,14 +66,14 @@ function interpretText(text) {
   // T69: "each permanent with the most votes or tied for most votes" (Council's Judgment): the objects the ability's own vote
   // put on top (effects.js runVote ctx.votes.top), as the effect resolves
   eat(/\b(?:with )?(?:the )?most votes or tied for (?:the )?most votes\b/g, (g, o) => { const rc = (g.table || g).runCtx; return !!(rc && rc.votes && rc.votes.top && rc.votes.top.includes(o)); });
-  eat(/\b(?:that's|that is|that are) one or more colou?rs\b/g, (g, o) => (o.def.colors || []).length > 0);
+  eat(/\b(?:that's|that is|that are) one or more colou?rs\b/g, (g, o) => colsOf(g, o).length > 0);
   eat(/\bwhose power and toughness (?:aren'?t|are not) equal\b/g, (g, o) => { const ch = (o.home || g).chars(o); return ch.power !== ch.toughness; });   // T326 (Gilt-Leaf Winnower)
-  eat(/\b(?:that|which) (?:isn'?t|is not|aren'?t|are not) all colou?rs\b/g, (g, o) => (o.def.colors || []).length < 5);   // T306 (Iridian Maelstrom)
+  eat(/\b(?:that|which) (?:isn'?t|is not|aren'?t|are not) all colou?rs\b/g, (g, o) => colsOf(g, o).length < 5);   // T306 (Iridian Maelstrom)
   // T145: "enchanted permanent, as long as it is a creature" / "enchanted creature, as long as it is blue" (Rune of Might,
   // Clawing Torment, Helm of the Ghastlord): the data's static condition on the object itself, asked of it now
   { const CW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
     const lm = /,? as long as it is (?:an? )?(creature|artifact|land|enchantment|white|blue|black|red|green)$/.exec(rest);
-    if (lm) { const w = lm[1]; eat(/,? as long as it is (?:an? )?(?:creature|artifact|land|enchantment|white|blue|black|red|green)$/, (g, o) => (CW[w] ? (o.def.colors || []).includes(CW[w]) : w === 'creature' ? (o.zone === 'battlefield' ? (o.home || g).isCreature(o) : !!o.def.isCreature) : o.def.types.has(w))); } }
+    if (lm) { const w = lm[1]; eat(/,? as long as it is (?:an? )?(?:creature|artifact|land|enchantment|white|blue|black|red|green)$/, (g, o) => (CW[w] ? colsOf(g, o).includes(CW[w]) : w === 'creature' ? (o.zone === 'battlefield' ? (o.home || g).isCreature(o) : !!o.def.isCreature) : o.def.types.has(w))); } }
   // T195 (Everything Comes to Dust, read/exile.js convokeShare): src is the spell; its convokedWith (Game#cast) as they were paid
   eat(/\bexcept those that share a creature type with a creature that convoked this spell\b/g, (g, o, src) => { const cv = (src && src.convokedWith) || [], os = subsOf(o.home || g, o); return !cv.some(c => { const cs = subsOf(c.home || g, c); return !!os.length && !!cs.length && (!!o.def.changeling || !!c.def.changeling || os.some(t => cs.includes(t))); }); });   // 702.73a
   eat(/\b(?:that|which) crewed (?:it|this vehicle) this turn\b/g, (g, o, src) => !!(src && src.crewersTurn && src.crewersKey === (src.home || g).turnKey && src.crewersTurn.includes(o)));   // T226 (Game#crew)
@@ -113,7 +116,7 @@ function interpretText(text) {
     { const hm = /(?:\bthat (?:has|have)|^\s*has) (?:a|an|one or more) ([a-z0-9+\/-]+) counters? on (?:it|them)\b/.exec(rest);
       if (hm) { const k = hm[1]; eat(/(?:\bthat (?:has|have)|^\s*has) (?:a|an|one or more) [a-z0-9+\/-]+ counters? on (?:it|them)\b/g, (g, o) => k === 'counter' ? !!o.counters && Object.values(o.counters).some(v => v > 0) : ((o.counters || {})[k] || 0) > 0); } }
     // P13c: "all other creatures that share a color with it" (Spreading Plague): with the event's object (603.10a: as it last was)
-    eat(/\bthat shares? a colou?r with (?:it|that creature)\b/g, (g, o, src, ref) => { const r = ref || src; if (!r || o === r) return false; const rc = (r.def.colors || []); return (o.def.colors || []).some(c => rc.includes(c)); });
+    eat(/\bthat shares? a colou?r with (?:it|that creature)\b/g, (g, o, src, ref) => { const r = ref || src; if (!r || o === r) return false; const rc = (r.def.colors || []); return colsOf(g, o).some(c => rc.includes(c)); });
     // "Creatures that share a color / a creature type with equipped creature" (Konda's Banner): the source's host, as it is now
     // (itself too: it shares its own colours and types). A changeling has every creature type (702.73a).
     eat(/(?:\bthat )?\bshares? a colou?r with (?:equipped|enchanted) creature\b/g, (g, o, src) => { const h = src && src.attachedTo; if (!h || h.zone !== 'battlefield') return false;
@@ -414,13 +417,13 @@ function interpretText(text) {
   eat(/\bnon-?basic\b/g, (g, o) => !o.def.supertypes.has('basic'));
   eat(/\bbasic\b/g, (g, o) => o.def.supertypes.has('basic'));
   eat(/\bnon-?token\b/g, (g, o) => !o.isToken);
-  for (const [w, c] of [['white', 'W'], ['blue', 'U'], ['black', 'B'], ['red', 'R'], ['green', 'G']]) eat(new RegExp('\\bnon-?' + w + '\\b', 'g'), (g, o) => !(o.def.colors || []).includes(c));
-  eat(/\bcolou?rless\b/g, (g, o) => !(o.def.colors || []).length);
-  eat(/\bmulticolou?red\b/g, (g, o) => (o.def.colors || []).length > 1);
+  for (const [w, c] of [['white', 'W'], ['blue', 'U'], ['black', 'B'], ['red', 'R'], ['green', 'G']]) eat(new RegExp('\\bnon-?' + w + '\\b', 'g'), (g, o) => !colsOf(g, o).includes(c));
+  eat(/\bcolou?rless\b/g, (g, o) => !colsOf(g, o).length);
+  eat(/\bmulticolou?red\b/g, (g, o) => colsOf(g, o).length > 1);
   // "white or black creature card" (Dreams of the Dead): either colour, not both
   { const CW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, m = /\b(white|blue|black|red|green) or (white|blue|black|red|green)\b/.exec(rest);
-    if (m) { const a = CW[m[1]], b = CW[m[2]]; eat(new RegExp(m[0], 'g'), (g, o) => (o.def.colors || []).includes(a) || (o.def.colors || []).includes(b)); } }
-  for (const [w, c] of [['white', 'W'], ['blue', 'U'], ['black', 'B'], ['red', 'R'], ['green', 'G']]) eat(new RegExp('\\b' + w + '\\b', 'g'), (g, o) => (o.def.colors || []).includes(c));
+    if (m) { const a = CW[m[1]], b = CW[m[2]]; eat(new RegExp(m[0], 'g'), (g, o) => colsOf(g, o).includes(a) || colsOf(g, o).includes(b)); } }
+  for (const [w, c] of [['white', 'W'], ['blue', 'U'], ['black', 'B'], ['red', 'R'], ['green', 'G']]) eat(new RegExp('\\b' + w + '\\b', 'g'), (g, o) => colsOf(g, o).includes(c));
   // "Commander creatures you own" (Noble Heritage, the Backgrounds; 903.3): the commanders of the source's controller only, not every
   // player's ("you own" alone stays neutral above)
   eat(/\bcommanders? (?:creatures? )?you own\b/g, (g, o, src) => { const me = (src && src.home) || g; return !!o.isCommander && (o === me.commander || o === me.commander2); });
@@ -680,11 +683,11 @@ function interpretText(text) {
       eat(new RegExp("\\b(?:that )?(?:isn'?t|is not) exactly " + w + ' colou?rs?\\b', 'g'), (g, o) => cols(g, o) !== n);
       eat(new RegExp("\\b(?:that'?s|that is) exactly " + w + ' colou?rs?\\b', 'g'), (g, o) => cols(g, o) === n);
     } }
-  eat(/\bmonocolou?red\b/g, (g, o) => (o.def.colors || []).length === 1);                                   // 105.2b: exactly one colour
+  eat(/\bmonocolou?red\b/g, (g, o) => colsOf(g, o).length === 1);                                   // 105.2b: exactly one colour
   eat(/\bnon-?snow\b/g, (g, o) => !(o.def.supertypes && o.def.supertypes.has('snow')));
   eat(/\bsnow\b/g, (g, o) => !!(o.def.supertypes && o.def.supertypes.has('snow')));                            // 205.4a supertype
   { const cm = /\b(?:that'?s |that are |that is )?(one|two|three|four|five) or more colou?rs\b/.exec(rest);
-    if (cm) { const n = WORD_NUM[cm[1]]; eat(/\b(?:that'?s |that are |that is )?(?:one|two|three|four|five) or more colou?rs\b/g, (g, o) => (o.def.colors || []).length >= n); } }
+    if (cm) { const n = WORD_NUM[cm[1]]; eat(/\b(?:that'?s |that are |that is )?(?:one|two|three|four|five) or more colou?rs\b/g, (g, o) => colsOf(g, o).length >= n); } }
   eat(/\bwith \{x\} in (?:its|their) mana costs?\b/g, (g, o) => /\{x\}/i.test(String((o.def.cost && o.def.cost.raw) || '')));   // 107.3
   // T310: "each creature that entered the battlefield under your control this turn" (Shaile, Dean of Radiance): entered this turn
   // under the seat that controls it now (Game#move obj.enteredBy; one that changed control since does not count)
@@ -810,7 +813,8 @@ function matches(g, f, obj, src, ref, opts) {
   // a spell cast for less "if it targets a tapped creature" (Game#spellCost targetIf): only such a creature, while it is a spell
   if (src && src.targetIf && src.targetIf.card && src.zone === 'stack' && obj && obj.zone === 'graveyard' && !src.targetIf.fits(obj)) return false;   // T326 (Revoke Demise): cast for less, only such a card
   if (src && src.targetIf && src.zone === 'stack' && obj && obj.zone === 'battlefield' && (src.targetIf.perm || (obj.home || g).isCreature(obj)) && !src.targetIf.fits(obj)) return false;   // (perm: a cost by target, any permanent)
-  if (src && src.abTargetAvoid && obj && obj.zone === 'battlefield' && src.abTargetAvoid(obj)) return false;   // T188: an ability's target tax not paid (Game#activate, Kopala)
+  if (src && src.abTargetAvoid && obj && obj.zone === 'battlefield' && src.abTargetAvoid(obj)) return false;
+  if (src && src.abTargetOnly && obj && obj.zone === 'battlefield' && !src.abTargetOnly(obj)) return false;   // T326 (Professor Hojo): the cut taken, only these   // T188: an ability's target tax not paid (Game#activate, Kopala)
   if (!f) return true;
   // Bargain's sacrifice (702.166a): an artifact, an enchantment or a token of yours on the battlefield.
   if (f.bargain) return obj.zone === 'battlefield' && g.bf.includes(obj) && (!!obj.isToken || obj.def.types.has('artifact') || obj.def.types.has('enchantment'));
@@ -822,6 +826,7 @@ function matches(g, f, obj, src, ref, opts) {
   // Opponents have no board; the only things of theirs that exist are the stand-ins for what they cast.
   { const foreign = g.isForeign ? g.isForeign(obj) : !!obj.oppOwned; if (f.controller === 'opp' ? !foreign : (foreign && f.controller === 'you')) return false; }
   if (f.other && obj === src) return false;
+  if (f.otherHost && src && src.attachedTo && obj === src.attachedTo) return false;   // ea806f: "other than enchanted creature" (cards.js otherHost)
   const d = obj.def;
   const types = (f.types || []).map(lc).filter(t => t !== 'spell' && t !== 'card');
   // T326 (Nahiri, the Unforgiving: "creature or Equipment card" arrives as types ['creature'] + sub ['Equipment']): a subtype the words
@@ -870,7 +875,7 @@ function matches(g, f, obj, src, ref, opts) {
   if (f.token != null && !!obj.isToken !== !!f.token) return false;
   if (f.named && lc(f.named) !== lc(d.name)) return false;
   if (f.colors && f.colors.length) {
-    const cols = d.colors || [];
+    const cols = colsOf(g, obj);
     if (!f.colors.some(c => (c === 'C' ? cols.length === 0 : cols.includes(c)))) return false;
   }
   // c5c34c (Kodama of the Center Tree's soulshift X): X is the number of Spirits the source's controller controls now
@@ -1163,6 +1168,7 @@ function amount274(g, r, ctx) {
     case 'poolUnits': return me.you.pool.length;   // T342: the unspent mana its controller has (Doubling Cube: 701.10f adds that many again)
     case 'oppCards': return opps.reduce((k, h) => k + h.you[r.zone].filter(c => cardFit(c, r.cardType)).length, 0);
     case 'tpPerms': return null;   // T295: counted by quantity (the player chosen as a target, keyed on the amount)
+    case 'defExCtr': { const d = defendingGame(g, src, obj); if (!d || d === 'many') return d === 'many' ? null : 0; return d.you.exile.filter(o => o && (o.counters || {})[r.kind] > 0).length; }   // T326 (Ravenloft Adventurer)
     case 'defPerms': { const d = defendingGame(g, src, obj); if (!d || d === 'many') return d === 'many' ? null : 0; return d.bf.filter(o => ppFits(d, o, r.nn, src)).length; }
     case 'ctrsYou': return me.bf.filter(o => (!r.other || o !== src) && ppFits(me, o, r.nn, src)).reduce((k, o) => k + Object.entries(o.counters || {}).filter(([c, v]) => v > 0 && (!r.kind || c === r.kind)).reduce((a, [, v]) => a + v, 0), 0);
     case 'ctrKindsSelf': return src && src.counters ? Object.values(src.counters).filter(v => v > 0).length : 0;
@@ -1345,7 +1351,7 @@ function ownAmount(g, r, ctx) {
   // P35b: "for each creature destroyed this way": what the step before it really removed (ctx.removedAll), of that noun
   // (T326: "for each creature sacrificed this way" after a forced sacrifice, Gluttonous Hellkite: what it took, ctx.sacrificedAll)
   if (r.what === 'count' && r.count === 'step' && r.step === 'removed') { const pool = ctx && (ctx.removedAll || (r.verb === 'sacrificed' ? ctx.sacrificedAll : null)); if (!pool) return null; return pool.filter(o => r.noun === 'permanent' || (r.noun === 'nonland permanent' ? !o.def.isLand : r.noun === 'creature' ? (o.def.isCreature || (o.lki && o.lki.types && o.lki.types.includes && o.lki.types.includes('creature'))) : o.def.types.has(r.noun))).length; }
-  if (r.what === 'fixed' && (r.upTo || r.energy || r.counterWords || r.typeWords)) return r.value;   // (T76 typeWords: Jeweled Amulet's type filed as the amount)
+  if (r.what === 'fixed' && (r.upTo || r.energy || r.counterWords || r.typeWords || r.grouped)) return r.value;   // (T76 typeWords: Jeweled Amulet's type filed as the amount)
     // (T47 counterWords: 'a +1/+1 counter')
   if (r.what === 'count' && r.count === 'turn') return turnTally(g, r, ctx);   // P35d
   // P35e: what the step before it did (its own record; none: the step did not run, null = a gap)
@@ -1942,6 +1948,11 @@ function quantity0(g, n, ctx, dflt) {
   // "Whenever you attack with one or more creatures, untap up to X lands, where X is the greatest power among those creatures"
   // (Shriekwood Devourer): the creatures attacking (the you_attack event comes after they are declared)
   if (/^the greatest power among those creatures$/.test(f.trim()) && ctx && ctx.evt && ctx.evt.amount != null) return Math.max(0, ...g.bf.filter(o => o.attacking && g.isCreature(o)).map(o => g.chars(o).power));
+  // T326 (Coram, the Undertaker): "the greatest power among creature cards in all graveyards": the printed power of each creature
+  // card in every player's graveyard (0 with none; a */* card's power counts as 0 there, 208.2a: its ability works only on the stack
+  // and battlefield)
+  if (/^the greatest power among creature cards in all graveyards$/.test(f.trim())) { const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+    return Math.max(0, ...gs.flatMap(h => h.you.graveyard).filter(o => o.def.types.has('creature')).map(o => (Number.isFinite(+o.def.basePower) ? +o.def.basePower : 0))); }
   { // "the greatest power among non-Human creatures you control"
     const gp = /^the greatest power among (?:non-([a-z]+) )?creatures you control$/.exec(f.trim());
     if (gp) return Math.max(0, ...g.bf.filter(o => g.isCreature(o) && !(gp[1] && o.def.subLc.includes(gp[1]))).map(o => g.chars(o).power));
@@ -2238,6 +2249,17 @@ function offBfCreature(d) {
  */
 /** T22: card types an effect gives a card off the battlefield (Biotransference: your creature spells and cards are artifacts;
  *  Encroaching Mycosynth: your permanent spells and nonland permanent cards): read/change_type.js rdOffTypes */
+/** T326 (Celestial Dawn): an object's colours: off the battlefield, the colour a permanent gives your spells and your nonland cards
+ *  that aren't on the battlefield (read/change_type.js rdOffColors); on the battlefield, layers.js has already given it. */
+function colsOf(g, o) {
+  const cs = (o && o.def && o.def.colors) || [];
+  if (!o || !o.def || o.zone === 'battlefield' || !g) return cs;
+  const h = (o.zone === 'stack' && o.controller) || o.home || g;
+  let out = cs;
+  for (const x of (h && h.bf) || []) { const oc = x.def.rdOffColors; if (!oc || x.faceDown || x.phasedOut) continue;
+    for (const c of oc) if (c.of !== 'nonland' || !(o.def.isLand || o.def.types.has('land'))) out = c.set; }
+  return out;
+}
 function offBfTypes(g, obj) {
   if (!obj || obj.zone === 'battlefield' || !obj.def) return [];
   const d = obj.def, h = (obj.zone === 'stack' && obj.controller) || obj.home || g, out = [];
@@ -2259,7 +2281,7 @@ function extraSubs(g, obj) {
   // T22: Arcane Adaptation: "… creature spells you control and creature cards you own that aren't on the battlefield" are the chosen type
   // T326 batch 13 (Ashes of the Fallen): creature cards in your graveyard are the type its permanent chose (read/change_type.js rdGyChosen)
   if (d.isCreature && obj.zone === 'graveyard') { const h = obj.home || g; for (const x of (h.bf || [])) if (x.def.rdGyChosen && !x.faceDown && !x.phasedOut && x.chosenType && !out.includes(lc(x.chosenType))) out.push(lc(x.chosenType)); }
-  if (d.isCreature && obj.zone !== 'battlefield') { const h = (obj.zone === 'stack' && obj.controller) || obj.home || g; for (const x of (h.bf || [])) if (x.def.rdOffChosen && !x.faceDown && !x.phasedOut && x.chosenType && !out.includes(lc(x.chosenType))) out.push(lc(x.chosenType)); }
+  if (d.isCreature && obj.zone !== 'battlefield') { const h = (obj.zone === 'stack' && obj.controller) || obj.home || g; for (const x of (h.bf || [])) if ((x.def.rdOffChosen || x.def.rdOffChosenSet) && !x.faceDown && !x.phasedOut && x.chosenType && !out.includes(lc(x.chosenType))) out.push(lc(x.chosenType)); }
   return out;
 }
 /** A permanent's creature/land subtypes as they are now: printed, less one a text change replaced (New Blood), plus the added ones. */
@@ -2273,6 +2295,10 @@ function subsOf(g, obj) {
   if (d.rdImprint && obj.zone === 'battlefield' && g.lastImprinted) { const im = g.lastImprinted(obj); if (im) base = im.def.subLc.concat(d.rdImprint.still && !im.def.subLc.includes(d.rdImprint.still) ? [d.rdImprint.still] : []); }
   // Maskwood Nexus: "The same is true for … creature cards you own that aren't on the battlefield" (read/change_type.js rdOffCreatures)
   if (obj.zone !== 'battlefield' && d.isCreature && !d.changeling) { const h = obj.home || g; if (h.bf && h.bf.some(x => x.def.rdOffCreatures && !x.faceDown && !x.phasedOut)) return require('./cards').everyType(base.concat(ex)); }
+  // ea806f (Conspiracy: "… are the chosen type. The same is true for creature spells you control and creature cards you own that aren't on
+  // the battlefield"): the chosen type replaces its creature types (205.1a); the newest such permanent's choice (613.7)
+  if (obj.zone !== 'battlefield' && d.isCreature) { const h = (obj.zone === 'stack' && obj.controller) || obj.home || g; const cs = (h.bf || []).filter(x => x.def.rdOffChosenSet && !x.faceDown && !x.phasedOut && x.chosenType);
+    if (cs.length) { const KD = require('./read/change_type').subKind, t = lc(cs[cs.length - 1].chosenType); return base.concat(ex).filter(s => KD(s) !== 'creature' || s === t).concat(base.concat(ex).includes(t) ? [] : [t]); } }
   return ex.length ? base.concat(ex) : base;
 }
 /** The landwalks (forestwalk, …) or protection qualities ("from black") a permanent has now: Concerted Effort's "landwalk" / "protection". */
@@ -2648,6 +2674,7 @@ function evalRd(g, rd, ctx, src) {
     case 'beheld': return !!(ctx && ctx.src && (ctx.src.revealed || ctx.src.beheld || (rd.ctl && ctx.src.ctlAtCast && ctx.src.ctlAtCast.yes)));   // T326 (Dragon's Fire; Game#cast behold may)
     case 'addl_type': { const sp = ctx && ctx.src; if (!sp || !sp.addlPaid || !sp.chosenType) return false;
       const c = [].concat(ctx.last || [])[0]; return !!(c && c.def && (c.def.subLc || []).includes(sp.chosenType)); }   // T326 (Celestial Reunion)
+    case 'first_end_step': { const A = (g.table && g.table.active) || g; return (A.endNth || 0) <= 1; }   // T326 (Y'shtola Rhul: Game#yourTurn endNth)
     case 'owns_exiled_ctr': {   // T326 (Etrata): the event's player (the one dealt combat damage), cards they own in any exile
       const p = ctx && ctx.evt && ctx.evt.opp, h = p ? (p.game || p) : null; if (!h) return undefined;
       return h.you.exile.filter(o => o && (o.counters || {})[rd.kind] > 0).length >= rd.n;   // (an exiled card is in its owner's exile)
@@ -3838,4 +3865,4 @@ function countable(q) {
 }
 /** Is `o` goaded now (701.15): its own goad, an Equipment's "equipped creature is goaded", or a static goad (Game#sameNameGoader). */
 function isGoaded(g, o) { return (!!o.goad && (o.goad.whileCtl ? o.goad.whileCtl === (o.home || g) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
-module.exports = { isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow };
+module.exports = { colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow };

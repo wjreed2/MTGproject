@@ -98,6 +98,10 @@ function descOf(desc) {
   }
   // "a basic Forest, Plains, or Island card": the first item's supertypes are shared by land-type items after it
   if (alts.length > 1 && alts.every(a => a.subs.length === 1 && BASIC_TYPES.includes(a.subs[0]) && !a.types.length)) for (const a of alts.slice(1)) if (!a.supers.length) a.supers = alts[0].supers.slice();
+  // T326 (Sunforger): "a red or white instant card": an item that is only a colour shares the noun of the last item (an instant
+  // that is red or white, not any red card)
+  { const last = alts[alts.length - 1], bare = a => a.colours.length && !a.types.length && !a.subs.length && !a.supers.length && !a.notTypes.length && !a.notSupers.length && !a.colourless && !a.multi && !a.mono && !a.permanent && !a.historic;
+    if (alts.length > 1 && bare(alts[0]) && last.colours.length === 1 && last.types.length && alts.slice(0, -1).every(bare)) for (const a of alts.slice(0, -1)) { a.types = last.types.slice(); a.subs = last.subs.slice(); a.supers = last.supers.slice(); a.notTypes = last.notTypes.slice(); a.notSupers = last.notSupers.slice(); } }
   // "a Human or artifact card": an item that is only a subtype stays a subtype
   return { alts };
 }
@@ -200,6 +204,11 @@ function searchWords(s, rd, e) {
   // "your library, graveyard, and/or outside the game" (Invasion of Arcavios): a Commander game has no cards outside the game (the
   // 'outside' form below), so the zones are the library and the graveyard
   rest = rest.replace(/^your library, graveyard,? and\/or outside the game\b/, 'your library and/or graveyard');
+  // T326 (Turtles Forever): "your library and/or outside the game for exactly four legendary creature cards you own with different
+  // names": no cards outside a Commander game, so the library; "exactly" N in a hidden zone may still find fewer (701.19b); every card
+  // in your library is one you own
+  { const tf = /^your library and\/or outside the game for exactly (two|three|four|five) ([a-z ]+?) cards you own with different names\b/.exec(rest);
+    if (tf) rest = 'your library for ' + tf[1] + ' ' + tf[2] + ' cards with different names' + rest.slice(tf[0].length); }
   rest = rest.replace(/^your library and\/or outside the game\b/, 'your library');   // trip3 (Turtles Forever): the same, the library only
   const z = ZONE_RE.exec(rest);
   if (!z) { rd.unread = 'search where: ' + rest.slice(0, 50); return rd; }

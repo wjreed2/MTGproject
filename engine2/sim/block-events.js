@@ -109,6 +109,9 @@ function readSpec(rec, def) {
   // T326: "Whenever a creature blocks this creature, that creature gets -1/-1" (Extraction Integrant's grant): the same event as
   // "this creature becomes blocked by a creature" (509.3d: once for each creature blocking it), its "that creature" the blocker
   if (ev === 'becomes_blocked') h = h.replace(/^(?:a|an) creature blocks this creature\b/, 'this creature becomes blocked by a creature');
+  // T326 (Neyith of the Dire Hunt: "Whenever one or more creatures you control fight or become blocked"): the blocked half here; the data's
+  // state_trigger record of the same words is the fight half (read/trigger_state_trigger.js 'fights')
+  if (ev === 'becomes_blocked') h = h.replace(/^one or more creatures you control fight or become blocked\b/, 'one or more creatures you control become blocked');
   // the damage head runs on to its 'deals' (Giggling Skitterspike: "…becomes the target of a spell, it deals damage …"): the head ends at the comma
   h = h.replace(/^(.+? (?:attacks or blocks or becomes the target of a spell|attacks or blocks|blocks or becomes blocked)), (?:it|this creature|[a-z]+) (?:deals?|dealt)\b.*$/, '$1');
   // T148: any block head whose effect says "deal" / "dealt" (headOf runs on to it: "this creature becomes blocked by a creature,

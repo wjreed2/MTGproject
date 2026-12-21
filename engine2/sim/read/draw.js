@@ -400,9 +400,12 @@ function read(e, a, def, where, cl, bw, effs) {
   if (w && w.chooserPick) rd.chooserPick = w.chooserPick;
   if (rd.chooser && e.condition && /\bmay have (?:you|them|that player|target \w+) draw\b/.test(lc(e.condition.text))) rd.condRead = true;
   // the amount: the data's n, unless it is missing or only a name
-  const named = !e.n || (e.n.kind === 'variable' && /^(?:cycling|[a-z]*cycling|draw a card|a card|draw|draws a card)$/.test(formula));
+  const addOne = !!(e.n && e.n.kind === 'variable' && formula === 'an additional card' && /\bdraw an additional card\b/.test(lc(at)));   // (T326, Monastery Siege)
+  const named = !e.n || (e.n.kind === 'variable' && /^(?:cycling|[a-z]*cycling|draw a card|a card|draw|draws a card)$/.test(formula)) || addOne;
   let amt = cycling ? { n: { kind: 'fixed', value: 1 } } : amountOf(words || own);
   if (!amt && named && formula) amt = amountOf('draw ' + formula.replace(/^draw /, ''));
+  // T326 (Monastery Siege): "draw an additional card" in the draw step, filed as a variable amount: one card more, the trigger's draw
+  if (!amt && addOne) amt = { n: { kind: 'fixed', value: 1 } };
   if (amt && amt.upTo != null) rd.upTo = amt.upTo;
   if (amt && amt.diff || /^(?:cards )?equal to the difference$|^the difference$/.test(formula)) {
     const ab = bw + ' ' + lc(at);

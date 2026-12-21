@@ -190,7 +190,13 @@ function classify(e, rd, w0, a, def) {
   if (e.zone_from === 'exile' && /^put (?:them|those cards) into their owners?'?s?'? graveyards?$/.test(w) && /\bexiled with (?:this \w+|~)(?!\w)/.test(lc(a && a.text))) return set('exiled');
   // T74: "put all creature cards revealed this way into your graveyard" after a reveal-until (Old Stickfingers): the cards the
   // reveal stopped on (ctx.revealHits); the rest go where the next effect says
-  if (/^put all [a-z ]+? cards revealed this way into your graveyard,?$/.test(w) && listOf(a && a.effects, []).some(x => x.op === 'reveal' && x !== e)) return set('looked', { which: 'hits', may: false });
+  if (/^put all [a-z ]+? cards revealed this way into your graveyard,?$/.test(w) && listOf(a && a.effects, []).some(x => x.op === 'reveal' && x !== e)) {
+    // (ea806f, The Fourteenth Doctor: "reveal the top fourteen cards … Put all Doctor cards revealed this way into your graveyard":
+    // no reveal-until stopped on them; one card type or subtype word picks them from what was revealed (effects.js: `kind`))
+    const kw = /^put all ([a-z]+) cards revealed/.exec(w), CT = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'instant', 'sorcery', 'battle'];
+    const kind = kw && (CT.includes(kw[1]) ? { type: kw[1] } : require('./filter').isSub(kw[1]) ? { sub: kw[1] } : null);
+    return set('looked', Object.assign({ which: 'hits', may: false }, kind ? { kind } : {}));
+  }
   // T74: "put a card exiled with this artifact into its owner's graveyard" (Currency Converter): ONE of the cards its own exile
   // marked, its controller choosing; that card is "it" for what follows ("If it's a land card", ctx.last)
   if (/^put a card exiled with (?:this \w+|~) into its owner'?s graveyard$/.test(w)) return set('exiled', { one: true });

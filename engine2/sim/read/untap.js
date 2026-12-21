@@ -54,6 +54,10 @@ function classify(e, rd, w0, at, a, def) {
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // T326 (Teferi, Who Slows the Sunset +1): "Choose up to one target artifact, up to one target creature, and up to one target land. Untap
+  // the chosen permanents you control. Tap the chosen permanents you don't control.": one choice of each kind; this effect does both
+  // (effects.js untap 'chosen_split'; the tap beside it is this one's, read/tap.js)
+  if (/^untap the chosen permanents you control$/.test(w) && /^(?:\+1: )?choose up to one target artifact, up to one target creature, and up to one target land\. untap the chosen permanents you control\. tap the chosen permanents you don'?t control\./.test(at)) return set('chosen_split', { kinds: ['artifact', 'creature', 'land'] });
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (!w) return unread('(no words)');
   // T326 (Nissa, Genesis Mage +2: "Untap up to two target creatures and up to two target lands." filed as two untaps with the

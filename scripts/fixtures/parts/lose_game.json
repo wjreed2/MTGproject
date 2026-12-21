@@ -718,10 +718,9 @@
   },
   {
    "card": "The Deck of Many Things",
-   "variation": "tail (unread)",
+   "variation": "T326: read ('when that creature dies, its owner loses the game': owner_it; played in scripts/sim-part-t326-test.js)",
    "text": "\u2026",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "Angel of Destiny",

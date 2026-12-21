@@ -1406,7 +1406,8 @@ function tokenForms(name, s, def) {
   if (name === 'treasure' && /\bfor each mana from a treasure spent to cast (?:it|them|that spell)\b/.test(s)) out.push('spent');   // T185 (Kalain: filter.js quantity, Game#cast obj.treasureMana)
   if (name === 'treasure' && /\bif mana from a treasure was spent to cast (?:it|that spell|this spell)(?=[,.])/.test(s)) out.push('spent');
   if (name === 'treasure' && /^the first spell you cast each turn that mana from a treasure was spent to cast has [a-z]+\.?$/.test(s)) out.push('spent');
-  if (name === 'treasure' && /\bif mana from a treasure was spent to activate this ability(?=[,.])/.test(s)) out.push('spent');   // T326 (Forsworn Paladin: Game#activate ctx.treasureMana, filter.js treasure_act)   // T180 (Rain of Riches: read/grant_keyword.js treasureFirst)
+  if (name === 'treasure' && /\bif mana from a treasure was spent to activate this ability(?=[,.])/.test(s)) out.push('spent');
+  if (name === 'treasure' && /\bfor each mana from treasures spent to activate this ability(?=[,.])/.test(s)) out.push('spent');   // T326 (Mr. House: read/reveal.js roll_treasure, ctx.treasureMana)   // T326 (Forsworn Paladin: Game#activate ctx.treasureMana, filter.js treasure_act)   // T180 (Rain of Riches: read/grant_keyword.js treasureFirst)
   // T23 (Goldspan Dragon): "Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color."": read by
   // read/grant_ability.js (st 'treasure_double'; Game#sources rules.treasureDouble)
   if (name === 'treasure' && /^treasures you control have ["“]\{t\}, sacrifice this artifact: add two mana of any one color\.?["”]\.?$/.test(s)) out.push('grant');
@@ -2881,9 +2882,12 @@ module.exports.disturbFaceUnread = disturbFaceUnread;
 // damage proven T3 (Mizzium Mortars, Electrickery: every opponent's); any other (tap, 'each player' discards, doubling,
 // become-a-creature, token copies of each) is unread: words:keyword:overload, never verified.
 const OVERLOAD_OK = new Set(['tap', 'discard', 'damage', 'bounce', 'destroy', 'exile', 'pump', 'grant_keyword', 'counter_spell', 'play_from_zone', 'copy_spell', 'put_counter', 'restriction', 'search_library', 'set_pt', 'change_type']);   // T247: set_pt / change_type shapes (game.js overloaded: scope 'each')
+// T326 (March of Progress): a token copy of one target, read so (read/copy_permanent.js form 'token' multi 1): "each" makes one copy
+// of each permanent that fits (effects.js copy_permanent multi with target.object.all)
+function overloadCopyOk(e) { if (e.op !== 'copy_permanent') return false; try { const r = require('./copy_permanent').of(e, null, null); return !!(r && r.form === 'token' && r.multi === 1 && r.copy && r.copy.of === 'target'); } catch (_) { return false; } }
 function overloadWhy(def) {
   const bad = [];
-  const walk = es => { for (const e of es || []) { if (!e) continue; if (e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))) && (!(OVERLOAD_OK.has(e.op) || (e.op === 'copy_permanent' && (() => { try { const r = require('./copy_permanent').read(e, null, def); return !!r && !r.unread && r.copy && r.copy.of === 'target' && !r.copy.except; } catch (_) { return false; } })())) || ((DOUBLE_WORD.test(String(e.text || '')) || (e.rd && (e.rd.form === 'double' || e.rd.double))) && !(e.rd && e.rd.thisWay)))) bad.push(e.op + ': ' + String(e.text || '').slice(0, 80)); walk(e.sub); } };
+  const walk = es => { for (const e of es || []) { if (!e) continue; if (e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))) && (!(OVERLOAD_OK.has(e.op) || overloadCopyOk(e) || (e.op === 'copy_permanent' && (() => { try { const r = require('./copy_permanent').read(e, null, def); return !!r && !r.unread && r.copy && r.copy.of === 'target' && !r.copy.except; } catch (_) { return false; } })())) || ((DOUBLE_WORD.test(String(e.text || '')) || (e.rd && (e.rd.form === 'double' || e.rd.double))) && !(e.rd && e.rd.thisWay)))) bad.push(e.op + ': ' + String(e.text || '').slice(0, 80)); walk(e.sub); } };
   // T20: "then double the number of +1/+1 counters on each creature that had a +1/+1 counter put on it this way" (Fangs of
   // Kalonia): the doubling follows the counters the put made (put_counter rd.thisWay, ctx.counterPut), one target or each
   const thisWayDbl = a => (a.effects || []).some(x => x && x.op === 'put_counter' && x.rd && x.rd.form === 'double' && x.rd.thisWay) && (a.effects || []).filter(x => x && x.op === 'put_counter').length === 2;
@@ -3026,7 +3030,9 @@ module.exports.maxSpeedOff = (g, def, rec) => {
 // other words, a bare "Mayhem" (Oscorp Industries: a land played from the graveyard) is unread. Game#ninjutsuOptions casts a
 // sneak card from rdKw; Game#castable mode 'mayhem' casts from the graveyard a card discarded this turn (obj.discardKey).
 SPECIAL.sneak = (def, lines) => kwCost(def, lines, 'sneak');
-SPECIAL.mayhem = (def, lines) => kwCost(def, lines, 'mayhem');
+// T326 (Oscorp Industries): a bare "Mayhem" on a land (702.191a: "You may play this card from your graveyard if you discarded it
+// this turn"): no cost; Game#gyLands offers it as the land drop (Game#mayhemLandOk)
+SPECIAL.mayhem = (def, lines) => { if (def && def.isLand) { const ls = kwItems(lines).filter(l => /^mayhem\b/i.test(l)); if (ls.length === 1 && /^mayhem\.?$/i.test(ls[0].replace(/\s*\([^)]*\)\s*$/, '').trim())) return { param: null, restriction: null, cost: null, parts: [], n: 1, land: true, line: ls[0] }; } return kwCost(def, lines, 'mayhem'); };
 for (const k of ['sneak', 'mayhem']) if (!DONE.includes(k)) DONE.push(k);
 { const k6a = module.exports.k6AltKeyword;
   /** K6b: the data's "Sneak {…}" / "Mayhem {…}" alternative-cost record of a card whose keyword is read is the keyword's line. */
