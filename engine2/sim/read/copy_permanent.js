@@ -397,6 +397,10 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    creature. exile those tokens at the beginning of the next end step" (Hate Mirage): one copy of each target ──
   { const h = /^choose up to (one|two|three|\d+) target ([a-z' ]+?)\. for each of (?:those creatures|them), create a token that'?s a copy of (?:that creature|it)(?:\. exile (?:those tokens|them) at the beginning of the next end step)?$/.exec(t);
     if (h && e.target && e.target.n_targets) { rd.form = 'token'; rd.multi = NUM[h[1]] || +h[1] || (h[1] === 'one' ? 1 : null); rd.copy = { of: 'target', except: null }; if (/exile (?:those tokens|them) at the beginning of the next end step/.test(t)) rd.copy.leave = { act: 'exile', when: 'end', unless: null }; rd.tapped = false; rd.attacking = null; return rd; } }
+  // ── T326 (March of Progress): "Choose target artifact creature you control. For each creature chosen this way, create a token
+  //    that's a copy of it": one copy of the one target (overloaded, "each": one of each, game.js overloaded target.object.all) ──
+  { const h = /^choose target ([a-z' ]+?)\. for each (?:creature|permanent|artifact) chosen this way, create a token that'?s a copy of it$/.exec(t);
+    if (h && e.target && e.target.object) { rd.form = 'token'; rd.multi = 1; rd.copy = { of: 'target', except: null }; rd.tapped = false; rd.attacking = null; return rd; } }
   // ── T184: strive (207.2c): "Choose any number of target creatures you control. For each of them, create a token that's a copy
   //    of that creature" (Twinflame): as many targets as were paid for (ctx.src.striveTargets, Game#castable / the person's count) ──
   { const h = /^choose any number of target ([a-z' ]+?)\. for each of (?:those creatures|them), create a token that'?s a copy of (?:that creature|it)$/.exec(t);

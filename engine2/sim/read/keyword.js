@@ -2870,9 +2870,12 @@ module.exports.disturbFaceUnread = disturbFaceUnread;
 // damage proven T3 (Mizzium Mortars, Electrickery: every opponent's); any other (tap, 'each player' discards, doubling,
 // become-a-creature, token copies of each) is unread: words:keyword:overload, never verified.
 const OVERLOAD_OK = new Set(['tap', 'discard', 'damage', 'bounce', 'destroy', 'exile', 'pump', 'grant_keyword', 'counter_spell', 'play_from_zone', 'copy_spell', 'put_counter', 'restriction', 'search_library', 'set_pt', 'change_type']);   // T247: set_pt / change_type shapes (game.js overloaded: scope 'each')
+// T326 (March of Progress): a token copy of one target, read so (read/copy_permanent.js form 'token' multi 1): "each" makes one copy
+// of each permanent that fits (effects.js copy_permanent multi with target.object.all)
+function overloadCopyOk(e) { if (e.op !== 'copy_permanent') return false; try { const r = require('./copy_permanent').of(e, null, null); return !!(r && r.form === 'token' && r.multi === 1 && r.copy && r.copy.of === 'target'); } catch (_) { return false; } }
 function overloadWhy(def) {
   const bad = [];
-  const walk = es => { for (const e of es || []) { if (!e) continue; if (e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))) && (!OVERLOAD_OK.has(e.op) || ((DOUBLE_WORD.test(String(e.text || '')) || (e.rd && (e.rd.form === 'double' || e.rd.double))) && !(e.rd && e.rd.thisWay)))) bad.push(e.op + ': ' + String(e.text || '').slice(0, 80)); walk(e.sub); } };
+  const walk = es => { for (const e of es || []) { if (!e) continue; if (e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))) && (!(OVERLOAD_OK.has(e.op) || overloadCopyOk(e)) || ((DOUBLE_WORD.test(String(e.text || '')) || (e.rd && (e.rd.form === 'double' || e.rd.double))) && !(e.rd && e.rd.thisWay)))) bad.push(e.op + ': ' + String(e.text || '').slice(0, 80)); walk(e.sub); } };
   // T20: "then double the number of +1/+1 counters on each creature that had a +1/+1 counter put on it this way" (Fangs of
   // Kalonia): the doubling follows the counters the put made (put_counter rd.thisWay, ctx.counterPut), one target or each
   const thisWayDbl = a => (a.effects || []).some(x => x && x.op === 'put_counter' && x.rd && x.rd.form === 'double' && x.rd.thisWay) && (a.effects || []).filter(x => x && x.op === 'put_counter').length === 2;

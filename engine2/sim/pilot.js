@@ -1515,7 +1515,7 @@ function makePilot(options) {
       if (ex('dork') && hasTapAbility(g, a) && ap <= 2 && !A.keywords.has('vigilance')) continue;            // a mana creature or an engine is not a 1/1 attacker
       let best = null, bestScore = -Infinity;
       for (const p of opps) {
-        const tax = taxOf.get(p);
+        const tax = taxOf.get(p) + T.attackTaxEach(g, p.game, a);   // (T326 Nils: the attacker's own part)
         if (tax > budget || (tax && ap < 2)) continue;
         const bl = blockersOf.get(p).filter(b => T.canBlock(p.game, b, g, a));
         const killers = bl.filter(b => { const B = p.game.chars(b); return B.power >= A.toughness - a.damage || (B.keywords.has('deathtouch') && B.power > 0); });
@@ -1551,7 +1551,7 @@ function makePilot(options) {
         if (score > bestScore) { bestScore = score; best = p; }
       }
       if (process.env.DEBUG_ATTACK === '2' && !(best && bestScore > -Infinity)) g.note(`      [home] ${a.def.name} ${ap}/${A.toughness} dork:${hasTapAbility(g, a)} cmd:${!!a.isCommander} engine:${profile(g, a.def).engine} pool:${pool.length} vs ${opps.map(p => { const bl = blockersOf.get(p).filter(b => T.canBlock(p.game, b, g, a)); return bl.length + 'bl/thr' + through(p, pool).n + '/tax' + taxOf.get(p); }).join(' ')}`);
-      if (best && bestScore > -Infinity) { cand.push({ a, p: best, score: bestScore }); budget -= taxOf.get(best); }
+      if (best && bestScore > -Infinity) { cand.push({ a, p: best, score: bestScore }); budget -= taxOf.get(best) + T.attackTaxEach(g, best.game, a); }
     }
     // 3. The swing back: would any one opponent who survives kill us through the blockers we leave home?
     const survivors = opps.filter(p => !dying.has(p));
@@ -4114,7 +4114,7 @@ function makePilot(options) {
           if (guard && !winsNow && !A.keywords.has('vigilance') && A.toughness >= ap && !a.isToken) continue;
           let best = null, bestScore = -Infinity;
           for (const p of opps) {
-            const tax = taxOf.get(p);
+            const tax = taxOf.get(p) + T.attackTaxEach(g, p.game, a);   // (T326 Nils)
             if (tax > budget || (tax && ap < 2)) continue;
             const bl = blockersOf.get(p).filter(b => T.canBlock(p.game, b, g, a));
             const killers = bl.filter(b => { const B = p.game.chars(b); return B.power >= A.toughness - a.damage || (B.keywords.has('deathtouch') && B.power > 0); });
@@ -4130,7 +4130,7 @@ function makePilot(options) {
             if (score > -Infinity) score += (p.life <= totalPower ? 8 : 0) + (p === leader ? 6 : 0) + g.rng() * 2 - tax * 4;
             if (score > bestScore) { bestScore = score; best = p; }
           }
-          if (best && bestScore > -Infinity) { plan.set(a, best); budget -= taxOf.get(best); }
+          if (best && bestScore > -Infinity) { plan.set(a, best); budget -= taxOf.get(best) + T.attackTaxEach(g, best.game, a); }
         }
         return mine.filter(a => plan.has(a));
       }

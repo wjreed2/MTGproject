@@ -435,6 +435,9 @@ function classify(e, rd, w, at, def, a) {
   // may cast that card without paying its mana cost": the player who exiled it casts it (rd.byOwner: effects.js castNow, the card's owner)
   if (who === 'controller' && from === 'exile' && /^then they may cast that card without paying its mana cost$/.test(w) && /\bits controller exiles cards from the top of their library until they exile a nonland card, then they may cast that card without paying its mana cost\b/.test(lc(at))) {
     rd.form = 'cast_now'; rd.pool = 'last'; rd.free = true; rd.verb = 'cast'; rd.one = true; rd.byOwner = true; return; }
+  // T326 (Urabrask, Heretic Praetor): "…, the next time they would draw a card this turn, instead they exile the top card of their library.
+  // They may play it this turn.": the drawing player's own permission, run in their seat as "you" (effects.js next_draw_they)
+  if (from === 'exile' && /^they may play it this turn$/.test(w) && /\bthe next time they would draw a card this turn, instead they exile the top card of their library\. they may play it this turn\b/.test(lc(at))) { rd.form = 'by'; rd.by = 'next_draw_they'; return; }
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }
@@ -865,6 +868,9 @@ function classify(e, rd, w, at, def, a) {
   // T326: "Search target opponent's library for an instant or sorcery card. You may cast that card without paying its mana cost.
   // Then that player shuffles." (Knowledge Exploitation): the card the search found, left in that library (ctx.last), cast now
   if (from === 'library' && rd.free && /^you may cast that card without paying its mana cost$/.test(w) && /\bsearch target (?:opponent|player)'s library for an? [a-z ]+ card\. you may cast that card without paying its mana cost\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.one = true; return; }
+  // T326 (Sunforger): "Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its
+  // mana cost. Then shuffle.": the card the search found, left in the library (ctx.last), cast now (Knowledge Exploitation's form)
+  if (from === 'library' && rd.free && /^cast that card without paying its mana cost$/.test(w) && /\bsearch your library for an? [a-z0-9 ]+ card(?: with mana value \d+ or less)? and cast that card without paying its mana cost\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.one = true; return; }
   // ── the cards just exiled (or revealed, or copied) ──
   // T326 (Neera, Treasure Keeper): "Reveal cards from the top of your library until you reveal a nonland card [with …]. You may cast
   // that card without paying its mana cost": the card the reveal stopped on, if it is still in the library (effects.js castNow 'reveal_hit')

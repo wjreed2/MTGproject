@@ -158,13 +158,14 @@
   },
   {
    "card": "March of Progress",
-   "text": "overload: the each form of copy_permanent: Choose target artifact creature you control. For each creature chosen this way,  is not proven",
-   "variation": "unread overload wording (a tail: words:keyword:overload, never verified)",
+   "text": "Overload {6}{U}",
+   "variation": "overload of a token copy of one target (T326: read/keyword.js overloadCopyOk; one copy of each, sim-part-t326-test.js rows)",
    "steps": [
     {
      "expect": {
-      "unread": "kw:March of Progress:overload:unread",
-      "the lock keeps it out": "part:March of Progress:overload:has"
+      "cost": "cost:March of Progress:overload:{6}{U}",
+      "read": "kw:March of Progress:overload:read",
+      "not words:keyword": "part:March of Progress:overload:not"
      }
     }
    ]

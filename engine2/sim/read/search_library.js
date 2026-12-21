@@ -98,6 +98,10 @@ function descOf(desc) {
   }
   // "a basic Forest, Plains, or Island card": the first item's supertypes are shared by land-type items after it
   if (alts.length > 1 && alts.every(a => a.subs.length === 1 && BASIC_TYPES.includes(a.subs[0]) && !a.types.length)) for (const a of alts.slice(1)) if (!a.supers.length) a.supers = alts[0].supers.slice();
+  // T326 (Sunforger): "a red or white instant card": an item that is only a colour shares the noun of the last item (an instant
+  // that is red or white, not any red card)
+  { const last = alts[alts.length - 1], bare = a => a.colours.length && !a.types.length && !a.subs.length && !a.supers.length && !a.notTypes.length && !a.notSupers.length && !a.colourless && !a.multi && !a.mono && !a.permanent && !a.historic;
+    if (alts.length > 1 && bare(alts[0]) && last.colours.length === 1 && last.types.length && alts.slice(0, -1).every(bare)) for (const a of alts.slice(0, -1)) { a.types = last.types.slice(); a.subs = last.subs.slice(); a.supers = last.supers.slice(); a.notTypes = last.notTypes.slice(); a.notSupers = last.notSupers.slice(); } }
   // "a Human or artifact card": an item that is only a subtype stays a subtype
   return { alts };
 }

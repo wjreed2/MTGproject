@@ -1729,7 +1729,8 @@ function wideCounterTargets(g, e, ctx, kind, isPT) {
  * of two, the source by its name (or "~" / "this creature") and the creature an earlier effect of the ability chose. Both, in
  * that order; null when the words are not that subject or nothing was chosen.
  */
-let EXILED_SEQ = 0;   // T195: o.exiledSeq
+let EXILED_SEQ = 0;
+const NDT_OWN = new WeakMap();   // T326 (Urabrask, Heretic Praetor): the replacement's own-seat wording, per effect   // T195: o.exiledSeq
 function selfAndThat(g, e, ctx) {
   const src = ctx && ctx.src; if (!src || src.zone !== 'battlefield') return null;
   const f = e.target && e.target.object;
@@ -6145,6 +6146,26 @@ const OPS = {
     const kind = rd.form === 'put' && rd.choiceKinds && rd.choiceKinds.length ? (!ctx.announcing && g.pilot.chooseCounterKind ? g.pilot.chooseCounterKind(g, ctx.src, rd.choiceKinds) : rd.choiceKinds[0]) : rd.kind || '+1/+1';
     const by = { by: g };
     if (rd.form === 'time_each') return ctx.announcing ? false : timeEach(g, ctx, rd.n, 1);   // T326: Dust of Moments
+    // T326 (Nils, Discipline Enforcer; read/put_counter.js 'per_player_target'): up to one target creature of each player's, chosen as
+    // it goes on the stack, each player's its own choice; the AI: its own best creature, each opponent's smallest (the counter is the tax)
+    if (rd.form === 'per_player_target') {
+      const games = g.table ? [g].concat(g.livingOpps().map(p => p.game)).filter(h => h && !h.eliminated) : [g];
+      const ts = chosen(g, e, ctx, () => {
+        const out = [];
+        for (const h of games) {
+          const c = h.bf.filter(o => h.isCreature(o) && !o.phasedOut && legalTarget(g, o, ctx)); if (!c.length) continue;
+          const pk = h === g ? g.pilot.chooseCreatures(g, c, 1, 'counters', ctx)
+            : g.isHuman ? g.pilot.chooseEnemyTargets(g, c, 1, 'counters', () => c, false, true)
+            : [c.slice().sort((x, y) => (h.chars(x).power || 0) - (h.chars(y).power || 0))[0]];
+          out.push(...[].concat(pk || []).filter(o => c.includes(o)).slice(0, 1));
+        }
+        return out;
+      });
+      if (ctx.announcing) return false;
+      const n = F.quantity(g, e.n, ctx, 1) || 1, hit = [];
+      for (const o of ts) { if (o.zone !== 'battlefield' || !legalTarget(g, o, ctx)) continue; (o.home || g).addCounter(o, kind, n); hit.push(o); g.note(`    ${n} ${kind} counter${n > 1 ? 's' : ''} on ${o.def.name}`); }
+      ctx.last = hit; return hit.length > 0;
+    }
     // e2 (Elrond): one counter on each of up to X targets, X counted now (the scry event): the same effect with that many targets
     if (rd.form === 'targets_x') {
       let x = X_TARGETS.get(e); if (!x) X_TARGETS.set(e, x = { op: 'put_counter', counter_kind: e.counter_kind, n: { kind: 'fixed', value: 1 }, text: 'put a ' + rd.kind + ' counter on each of up to X target creatures', target: Object.assign({}, e.target) });
@@ -14482,7 +14503,8 @@ function copyPermanent(g, e, ctx) {
     const f = (e.target && e.target.object) || {};
     // T38: "For each of X target permanents" (Doppelgang, read/copy_permanent.js multi 'x', exact): exactly X targets (601.2c)
     const nT = rd.multi === 'x' ? Math.max(0, F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : rd.multi === 'strive' ? Math.max(1, (ctx.src && ctx.src.striveTargets) || 1) : rd.multi;
-    const picks = chosen(g, e, ctx, () => { const cands = g.bf.concat(g.foreignBf()).filter(o => (f.controller !== 'opp' || g.isForeign(o)) && (f.controller !== 'you' || !g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, ctx)); ctx.copyTarget = true; ctx.exactTargets = rd.multi === 'strive' && g.isHuman ? Math.min(nT, cands.length) : 0; try { const p = (g.pilot.chooseCreatures(g, cands, nT, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, nT); if (rd.exact) for (const o of cands) { if (p.length >= nT) break; if (!p.includes(o)) p.push(o); } return p; } finally { ctx.copyTarget = false; ctx.exactTargets = 0; } });
+    // T326 (March of Progress, overloaded: target.object.all, game.js overloaded): each that fits as it resolves, no target
+    const picks = f.all ? (ctx.announcing ? [] : (f.controller === 'you' ? g.bf : g.bf.concat(g.foreignBf())).filter(o => o.zone === 'battlefield' && (f.controller !== 'opp' || g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null, all: null }), o, ctx.src))) : chosen(g, e, ctx, () => { const cands = g.bf.concat(g.foreignBf()).filter(o => (f.controller !== 'opp' || g.isForeign(o)) && (f.controller !== 'you' || !g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, ctx)); ctx.copyTarget = true; ctx.exactTargets = rd.multi === 'strive' && g.isHuman ? Math.min(nT, cands.length) : 0; try { const p = (g.pilot.chooseCreatures(g, cands, nT, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, nT); if (rd.exact) for (const o of cands) { if (p.length >= nT) break; if (!p.includes(o)) p.push(o); } return p; } finally { ctx.copyTarget = false; ctx.exactTargets = 0; } });
     if (ctx.announcing || !picks.length) return false;
     const made = [];
     for (const o of picks) { ctx.copyOrig = o; ctx.copyMade = 0; tokenCopies(g, e, Object.assign({}, rd, { copy: Object.assign({}, rd.copy, { of: 'chosen' }) }), ctx); made.push(...(ctx.last || [])); }
@@ -19123,6 +19145,23 @@ function runList0(g, list, ctx) {
     // effect makes a delayed triggered ability (603.7c) of its controller's for the rest of the turn; nothing happens now.
     // T55: "The next time you would draw a card this turn, <effect> instead" (read/branch.js next_draw): a one-shot replacement
     // of this player's next draw this turn (Game#draw runs the effect in its place, its targets chosen then); nothing now
+    // T326 (Urabrask, Heretic Praetor; read/branch.js next_draw_they): "the next time they would draw a card this turn, instead they exile
+    // the top card of their library. They may play it this turn.": the upkeep's player (the active one) gets the replacement, worded as
+    // their own ("exile the top card of your library. You may play it this turn."), run by Game#draw in their seat
+    if (e.condition && e.rdCond === 'next_draw_they') {
+      const nx = list[list.indexOf(e) + 1], tg = g.table && g.table.active;
+      if (ctx.announcing || !tg || tg === g || tg.eliminated) { ctx.prevDid = false; if (nx && nx.op === 'play_from_zone') ctx.skipNext = true; continue; }
+      const own = NDT_OWN.get(e) || (() => {
+        const at = 'Exile the top card of your library. You may play it this turn.';
+        const ex = Object.assign({}, e, { text: 'exile the top card of your library', condition: undefined, rd: undefined, target: Object.assign({}, e.target, { who: 'you' }) });   // (rd: the original's cached reading, not this wording's)
+        const pz = nx && nx.op === 'play_from_zone' ? Object.assign({}, nx, { text: 'You may play it this turn.', rd: undefined, target: nx.target ? Object.assign({}, nx.target, { who: 'you' }) : nx.target }) : null;
+        const r = { effs: [ex].concat(pz ? [pz] : []), a: { kind: 'triggered', text: at, effects: null } }; r.a.effects = r.effs; NDT_OWN.set(e, r); return r; })();
+      (tg.nextDrawReps = tg.nextDrawReps || []).push({ turn: tg.table ? tg.table.turnId() : tg.turnKey, e, effs: own.effs, rec: { a: own.a }, src: ctx.src, abilityText: own.a.text });
+      g.note(`    the next time ${tg.name} would draw a card this turn, instead they exile the top card of their library and may play it this turn`);
+      if (nx && nx.op === 'play_from_zone') ctx.skipNext = true;
+      ctx.prevDid = true; any = true;
+      continue;
+    }
     if (e.condition && e.rdCond === 'next_draw' && ctx.nextDrawApply !== e) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       (g.nextDrawReps = g.nextDrawReps || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, e, src: ctx.src, abilityText: ctx.abilityText });

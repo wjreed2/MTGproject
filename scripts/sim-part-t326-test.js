@@ -24335,5 +24335,182 @@ chaosRow('op rolls highest (20): the Dragon must attack, and attacks op2 for 4',
 chaosRow('op2 rolls highest: it attacks op', [0.1, 0.5, 0.99], [4, 0]);
 chaosRow('I roll highest: no ban (it attacks someone for 4)', [0.99, 0.1, 0.5], null);
 chaosRow('op and op2 tie for highest: it attacks neither', [0.1, 0.99, 0.99], [0, 0]);
+// (Nils, Discipline Enforcer: "At the beginning of your end step, for each player, put a +1/+1 counter on up to one target creature that
+// player controls." (read/put_counter.js 'per_player_target') / "Each creature with one or more counters on it can't attack you or
+// planeswalkers you control unless its controller pays {X}, where X is the number of counters on that creature." (read/restriction.js
+// lock attack_tax xCounters; Table#taxX with the attacker, pilot budget Table#attackTaxEach))
+console.log("Nils, Discipline Enforcer: a +1/+1 counter on up to one creature of each player's at my end step; a creature with counters pays {X} to attack me");
+row("AI: my end step: my Hill Giant, op's Gray Ogre, op2's smaller creature (Llanowar Elves, not Serra Angel)", () => {
+  const H = mk({ me: ['Nils, Discipline Enforcer', 'Hill Giant'], op: ['Gray Ogre'], op2: ['Llanowar Elves', 'Serra Angel'] }, { ai: true, cards });
+  H.put('me:Nils, Discipline Enforcer'); const hg = H.put('me:Hill Giant'); const go = H.put('op:Gray Ogre'); const le = H.put('op2:Llanowar Elves'); const sa = H.put('op2:Serra Angel'); H.settle();
+  H.turn('me', { attack: [] });
+  const c = o => (o.counters || {})['+1/+1'] || 0;
+  check('counters [Hill Giant, Gray Ogre, Llanowar Elves, Serra Angel] = [1,1,1,0]', [hg, go, le, sa].map(c).join() === '1,1,1,0', [[hg, go, le, sa].map(c), H.log(/Nils|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('person: asked once for each player (mine, op\'s, op2\'s)', () => {
+  const H = mk({ me: ['Nils, Discipline Enforcer', 'Hill Giant'], op: ['Gray Ogre', 'Hill Giant'], op2: ['Llanowar Elves'] }, { ai: false, cards });
+  H.put('me:Nils, Discipline Enforcer'); H.put('me:Hill Giant'); const go = H.put('op:Gray Ogre'); const ohg = H.put('op:Hill Giant'); H.put('op2:Llanowar Elves'); H.settle();
+  H.ans.targets = { seq: ['Hill Giant', 'Gray Ogre', 'Llanowar Elves'] };
+  H.turn('me', { attack: [] });
+  const qs = H.asked.filter(a => /put counters on/.test(a));
+  check('three questions, each player\'s own creatures', qs.length === 3 && /\[Nils, Discipline Enforcer, Hill Giant\]$/.test(qs[0]) && /\[Gray Ogre, Hill Giant\]$/.test(qs[1]) && /\[Llanowar Elves\]$/.test(qs[2]), qs);
+  check("op's Gray Ogre got it, not op's Hill Giant", (go.counters || {})['+1/+1'] === 1 && !((ohg.counters || {})['+1/+1']), [go.counters, ohg.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the tax: op's Gray Ogre with two counters pays {2} to attack me, the Hill Giant without counters nothing; attacks on op2 untaxed; no mana: the Ogre stays home", () => {
+  const H = mk({ me: ['Nils, Discipline Enforcer'], op: ['Gray Ogre', 'Hill Giant', 'Forest', 'Forest'], op2: [] }, { ai: true, cards });
+  H.put('me:Nils, Discipline Enforcer'); const go = H.put('op:Gray Ogre'); const hg = H.put('op:Hill Giant'); H.settle();
+  go.counters = { '+1/+1': 2 }; const op = H.G('op'), me = H.G('me');
+  check('tax 2 / 0 / 0 on op2', H.t.attackTax(op, me, false, go) === 2 && H.t.attackTax(op, me, false, hg) === 0 && H.t.attackTax(op, H.G('op2'), false, go) === 0 && H.t.attackTaxEach(op, me, go) === 2);
+  const atk = os => { op.attackPlan = new Map(os.map(o => [o, op.opps.find(p => p.game === me)])); op.walkerPlan = new Map(); return H.t.payAttackTax(op, os); };
+  check('no mana: only the Hill Giant attacks', atk([go, hg]).map(o => o.def.name).join() === 'Hill Giant');
+  H.put('op:Forest'); H.put('op:Forest'); H.settle();
+  check('two Forests: both attack, {2} paid for the Ogre', atk([go, hg]).length === 2 && H.log(/pay \{2\} for Gray Ogre to attack me/).length === 1, H.log(/pay/i, 3));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's AI turn: its Gray Ogre with a counter and no spare mana does not attack me", () => {
+  const H = mk({ me: ['Nils, Discipline Enforcer'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  H.put('me:Nils, Discipline Enforcer'); const go = H.put('op:Gray Ogre'); H.settle();
+  go.counters = { '+1/+1': 1 }; const l0 = H.G('me').you.life;
+  H.turn('op', {});
+  check('my life unchanged', H.G('me').you.life === l0, [H.G('me').you.life, H.log(/attack|Ogre/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Professor Hojo: "The first activated ability you activate during your turn that targets a creature you control costs {2} less to
+// activate." (read/cost.js 'first_ab_own_target'; Game#firstOwnTargetCut: an equip ability always, another with no harmful effect
+// then targets only your creatures, filter.js abTargetOnly) / "Whenever one or more creatures you control become the target of an
+// activated ability, draw a card. This ability triggers only once each turn.")
+console.log('Professor Hojo: the first ability of my turn that targets a creature of mine costs {2} less; draw once a turn when mine are targeted');
+row('equip Short Sword ({1}) with no mana: free; Bonesplitter after it costs {1}; one card drawn', () => {
+  const H = mk({ me: ['Professor Hojo', 'Short Sword', 'Bonesplitter', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Professor Hojo'); const ss = H.put('me:Short Sword'); const bs = H.put('me:Bonesplitter'); H.put('me:Hill Giant'); H.settle();
+  let m;
+  H.turn('me', { main1: () => {
+    const h0 = g.you.hand.length;
+    const r1 = H.activate('me:Short Sword', 0, { keepTurn: true, aim: 'me:Hill Giant' });
+    const r2 = H.activate('me:Bonesplitter', 0, { keepTurn: true, aim: 'me:Hill Giant' });
+    const r3 = H.activate('me:Bonesplitter', 0, { keepTurn: true, pool: ['C'], aim: 'me:Hill Giant' });
+    m = [!!r1, !!r2, !!r3, ss.attachedTo && ss.attachedTo.def.name, bs.attachedTo && bs.attachedTo.def.name, g.you.hand.length - h0];
+  }, attack: [] });
+  check('Short Sword free; Bonesplitter not without mana; with {C} yes; both on Hill Giant; drew 1', !!m && m.join() === 'true,false,true,Hill Giant,Hill Giant,1', [m, H.log(/less|attach|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Forsworn Paladin's {2}{B} pump with only {B}: {2} less; it targets a creature of mine, not op's Gray Ogre", () => {
+  const H = mk({ me: ['Professor Hojo', 'Forsworn Paladin'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Professor Hojo'); const fp = H.put('me:Forsworn Paladin'); const go = H.put('op:Gray Ogre'); H.settle();
+  let m;
+  H.turn('me', { main1: () => { const k = fp.def.activated.findIndex(x => /Target creature gets/.test(x.a.text)); const r = H.activate('me:Forsworn Paladin', k, { keepTurn: true, pool: ['B'] }); m = [!!r, g.bf.filter(o => g.chars(o).power > o.def.basePower).map(o => o.def.name).join(), H.G('op').chars(go).power]; }, attack: [] });
+  check('activated; a creature of mine +2/+0; the Ogre 2', !!m && m[0] && m[1] && m[2] === 2, [m, H.log(/less|target|gets/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Hojo's cut holds only while I am the active player", () => {
+  const H = mk({ me: ['Professor Hojo', 'Short Sword', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Professor Hojo'); H.put('me:Short Sword'); H.put('me:Hill Giant'); H.settle();
+  H.t.active = H.G('op');
+  check('no cut while op is the active player', g.firstOwnTargetCut() === 0);
+  H.t.active = g;
+  check('{2} on my turn', g.firstOwnTargetCut() === 2);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (March of Progress: "Choose target artifact creature you control. For each creature chosen this way, create a token that's a copy of
+// it." (read/copy_permanent.js form 'token' multi 1) / "Overload {6}{U}" ("each": read/keyword.js overloadCopyOk; effects.js copy_permanent
+// multi with target.object.all: one copy of each artifact creature you control))
+console.log('March of Progress: a token copy of target artifact creature I control; overloaded, one of each');
+for (const over of [false, true]) row(over ? 'overload ({6}{U}): copies of my Memnite and Ornithopter; not my Hill Giant (not an artifact), not op\'s Memnite' : '{2}{U} aimed at my Ornithopter: one copy of it', () => {
+  const H = mk({ me: ['March of Progress', 'Memnite', 'Ornithopter', 'Hill Giant'], op: ['Memnite'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Memnite'); H.put('me:Ornithopter'); H.put('me:Hill Giant'); H.put('op:Memnite'); H.settle();
+  H.put('me:March of Progress', 'hand');
+  const r = H.cast('me:March of Progress', over ? { pool: 'UCCCCCC', mode: 'overload' } : { pool: 'UCC', aim: 'me:Ornithopter' }); H.settle();
+  const toks = g.bf.filter(o => o.isToken).map(o => o.def.name).sort().join();
+  check('cast' + (over ? ' with overload for 7' : ' for 3'), !!r && H.log(over ? /cast March of Progress with overload for 7/ : /cast March of Progress for 3/).length === 1, H.log(/March/, 3));
+  check('tokens ' + (over ? 'Memnite,Ornithopter' : 'Ornithopter'), toks === (over ? 'Memnite,Ornithopter' : 'Ornithopter') && !H.G('op').bf.some(o => o.isToken), [toks, H.log(/copy/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("person, {2}{U}: offered only my artifact creatures (Memnite, Ornithopter), picks Memnite", () => {
+  const H = mk({ me: ['March of Progress', 'Memnite', 'Ornithopter', 'Hill Giant'], op: ['Memnite'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Memnite'); H.put('me:Ornithopter'); H.put('me:Hill Giant'); H.put('op:Memnite'); H.settle();
+  H.ans.targets = 'Memnite';
+  H.put('me:March of Progress', 'hand'); H.cast('me:March of Progress', { pool: 'UCC' }); H.settle();
+  const q = H.asked.find(a => /March of Progress|copy/i.test(a) && /\[/.test(a)) || '';
+  check('asked among Memnite and Ornithopter only', /\[(Memnite, Ornithopter|Ornithopter, Memnite)\]$/.test(q), H.asked);
+  check('a Memnite token', g.bf.filter(o => o.isToken).map(o => o.def.name).join() === 'Memnite', g.bf.filter(o => o.isToken).map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Sunforger: "{R}{W}, Unattach this Equipment: Search your library for a red or white instant card with mana value 4 or less and cast that
+// card without paying its mana cost. Then shuffle." (read/activated.js cost 'unattach_self'; read/search_library.js descOf: a bare colour
+// shares the last item's noun; read/play_from_zone.js cast_now pool 'last'))
+console.log('Sunforger: {R}{W}, unattach it: search for a red or white instant with mana value 4 or less and cast it free');
+row("attached to my Hill Giant, {R}{W}: unattached; Lightning Bolt found (not Giant Growth, not Counterspell) and cast for 0", () => {
+  const H = mk({ me: ['Sunforger', 'Hill Giant', 'Giant Growth', 'Counterspell', 'Lightning Bolt'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sf = H.put('me:Sunforger'); const hg = H.put('me:Hill Giant'); const go = H.put('op:Gray Ogre'); H.settle();
+  sf.attachedTo = hg; let m;
+  H.turn('me', { main1: () => { const k = sf.def.activated.findIndex(x => /Unattach/.test(x.a.text)); const r = H.activate('me:Sunforger', k, { keepTurn: true, pool: ['R', 'W'] }); m = [!!r, sf.attachedTo, g.you.library.some(o => o.def.name === 'Lightning Bolt'), g.you.graveyard.map(o => o.def.name).join(), g.you.library.some(o => o.def.name === 'Giant Growth') && g.you.library.some(o => o.def.name === 'Counterspell')]; }, attack: [] });
+  check('activated; unattached; Bolt left the library, in my graveyard; the others still in the library', !!m && m[0] && m[1] === null && !m[2] && m[3] === 'Lightning Bolt' && m[4], m);
+  check('cast for 0', H.log(/cast Lightning Bolt without paying its mana cost for 0/).length === 1 && H.log(/Sunforger is unattached from Hill Giant/).length === 1, H.log(/Sunforger|Bolt/, 5));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('not attached: the ability cannot be activated', () => {
+  const H = mk({ me: ['Sunforger', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sf = H.put('me:Sunforger'); H.settle(); let r;
+  H.turn('me', { main1: () => { const k = sf.def.activated.findIndex(x => /Unattach/.test(x.a.text)); r = H.activate('me:Sunforger', k, { keepTurn: true, pool: ['R', 'W'] }); }, attack: [] });
+  check('refused; Bolt still in the library', !r && g.you.library.some(o => o.def.name === 'Lightning Bolt'), [r]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('only Giant Growth (green) in the library: nothing found, nothing cast; still unattached', () => {
+  const H = mk({ me: ['Sunforger', 'Hill Giant', 'Giant Growth'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sf = H.put('me:Sunforger'); const hg = H.put('me:Hill Giant'); H.settle();
+  sf.attachedTo = hg; let m;
+  H.turn('me', { main1: () => { const k = sf.def.activated.findIndex(x => /Unattach/.test(x.a.text)); const r = H.activate('me:Sunforger', k, { keepTurn: true, pool: ['R', 'W'] }); m = [!!r, sf.attachedTo, g.you.library.some(o => o.def.name === 'Giant Growth'), H.log(/^\[1\] cast /).length]; }, attack: [] });
+  check('activated, unattached, Giant Growth stays, no cast', !!m && m[0] && m[1] === null && m[2] && m[3] === 0, m);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Dream Devourer: "Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by
+// {2}." / "Whenever you foretell a card, this creature gets +2/+0 until end of turn." (read/trigger_exiled.js form 'foretold', hearAs:
+// Game#foretell's foretold event))
+console.log('Dream Devourer: my hand cards have foretell (their cost less {2}); foretelling one gives it +2/+0 until end of turn');
+row('I foretell Hill Giant for {2}: Dream Devourer 0 -> 2 power; next turn the Giant is cast from exile for 2 ({1}{R})', () => {
+  const H = mk({ me: ['Dream Devourer', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const dd = H.put('me:Dream Devourer'); const m = H.find('me:Hill Giant', ['hand']) || H.put('me:Hill Giant', 'hand'); H.settle();
+  H.t.active = g; g.you.pool.push('C', 'C');
+  const p0 = g.chars(dd).power;
+  const fi = g.castable(m, 'foretell_exile'); check('may foretell', !!fi); if (!fi) return;
+  g.cast(m, fi); g.you.pool.length = 0; H.settle();
+  check('foretold; +2/+0', m.zone === 'exile' && !!m.foretold && p0 === 0 && g.chars(dd).power === 2, [p0, g.chars(dd).power, m.zone, H.log(/Devourer|foretell/i, 4)]);
+  H.t.round++; if (g.turnKey != null) g.turnKey++;
+  const ob = H.cast('me:Hill Giant', { from: 'exile', mode: 'foretell', pool: ['R', 'C'] });
+  check('cast from foretell for 2', !!ob && m.zone === 'battlefield' && H.log(/cast Hill Giant from foretell for 2/).length === 1, H.log(/Hill Giant/, 3));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's Dream Devourer does not grow when I foretell with mine", () => {
+  const H = mk({ me: ['Dream Devourer', 'Hill Giant'], op: ['Dream Devourer'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Dream Devourer'); const od = H.put('op:Dream Devourer'); const m = H.find('me:Hill Giant', ['hand']) || H.put('me:Hill Giant', 'hand'); H.settle();
+  H.t.active = g; g.you.pool.push('C', 'C');
+  const fi = g.castable(m, 'foretell_exile'); if (fi) { g.cast(m, fi); g.you.pool.length = 0; H.settle(); }
+  check("op's stays 0 power", !!fi && H.G('op').chars(od).power === 0, H.G('op').chars(od).power);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Urabrask, Heretic Praetor: "At the beginning of your upkeep, exile the top card of your library. You may play it this turn." / "At the
+// beginning of each opponent's upkeep, the next time they would draw a card this turn, instead they exile the top card of their library.
+// They may play it this turn." (read/branch.js next_draw_they; effects.js: the replacement in that player's own words, Game#draw))
+console.log("Urabrask, Heretic Praetor: my upkeep: exile my top card, I may play it this turn; op's upkeep: op's next draw becomes exile-and-may-play");
+row("op's turn: op draws nothing in the draw step; its top card is exiled and op may play it this turn (not on its next turn)", () => {
+  const H = mk({ me: ['Urabrask, Heretic Praetor'], op: [], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); H.put('me:Urabrask, Heretic Praetor'); H.settle();
+  const top = op.you.library[0], h0 = op.you.hand.length, l0 = op.you.library.length; let m;
+  H.turn('op', { main1: () => { m = [op.you.hand.length - h0, l0 - op.you.library.length, top.zone, op.exilePlayable(top)]; } });
+  check('no card drawn; one card left the library; it is in exile and op may play it', !!m && m[0] === 0 && m[1] === 1 && m[2] === 'exile' && m[3] === true, [m, H.log(/Urabrask|exile|may play/i, 6)]);
+  check('log: the replacement and the permission', H.log(/op would draw a card: Urabrask, Heretic Praetor instead/).length === 1 && H.log(/may play .+ this turn/).length >= 1, H.log(/Urabrask|may play/i, 6));
+  if (top.zone === 'exile') { H.turn('op2', {}); H.turn('me', { attack: [] }); check('not playable on a later turn', !H.G('op').exilePlayable(top), top.zone); }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('my upkeep: my top card exiled; I may play it this turn; I still draw in my draw step', () => {
+  const H = mk({ me: ['Urabrask, Heretic Praetor'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Urabrask, Heretic Praetor'); H.settle();
+  const top = g.you.library[0], h0 = g.you.hand.length; let m;
+  H.turn('me', { main1: () => { m = [top.zone, g.exilePlayable(top), g.you.hand.length - h0]; }, attack: [] });
+  check('exiled, playable; drew one', !!m && m[0] === 'exile' && m[1] && m[2] === 1, [m, H.log(/Urabrask|exile|may play/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
