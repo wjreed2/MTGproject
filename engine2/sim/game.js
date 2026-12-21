@@ -819,6 +819,7 @@ class Game {
         // T100: "This creature enters with X +1/+1 counters on it" (Hangarback Walker): Game#move puts them as it enters (the same test)
         if (e.op === 'put_counter' && (rec.a.effects || []).every(x => x.op === 'put_counter' && RPC.read(x, rec.a, d, 'static').form === 'enters_with' && !RPC.read(x, rec.a, d, 'static').unread)) continue;
         if (e.op === 'add_mana' && (sp => sp && !sp.unread)(SA.read(e.text || rec.a.text))) continue;
+        if (e.op === 'add_mana' && /^(?:and )?you may spend mana as though it were mana of any colou?r to cast it\.?$/i.test(String(e.text || '').trim()) && (rec.a.effects || []).some(x => x.op === 'play_from_zone' && ((RPZ_S().read(x, rec.a, d) || {}).st || {}).onceAny && ((RPZ_S().read(x, rec.a, d) || {}).st || {}).zone === 'exile_counter')) continue;   // c5c34c (Evelyn, the Covetous): the permission's anyMana
         if (e.op === 'add_mana' && /^you may spend mana from snow sources as though it were mana of any colou?r to cast those spells\.?$/i.test(String(e.text || '').trim()) && (rec.a.effects || []).some(x => x.op === 'play_from_zone' && ((RPZ_S().read(x, rec.a, d) || {}).st || {}).snowAny)) continue;   // c5c34c (Draugr Necromancer): the permission's snowAny   // T326: a "spend mana as though …" rule filed as add_mana (Nathan Drake): Game#spendAnyFor
         if ((!STATIC_OPS.has(e.op) || (e.op === 'set_pt' && !(e.rd && e.rd.form))) && !(e.op === 'skip_step' && e.rd && e.rd.form === 'static') && !(e.op === 'surveil' && e.rd && e.rd.form === 'more')) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));   // the draw step skip is read in the draw step
         else if (e.op === 'pump' && (PUMP.of(e, rec.a.text).unread || PUMP.of(e, rec.a.text).double || PUMP.of(e, rec.a.text).switch || PUMP.of(e, rec.a.text).colour)) this.skip(d.name, 'static pump not read: ' + (e.text || rec.a.text || '').slice(0, 80));
@@ -2904,9 +2905,11 @@ class Game {
       const c = o.stolen && o.stolen.card ? o.stolen.card : (k.notOwn ? null : o);
       if (!c || c.zone !== 'exile' || !(((c.counters || {})[k.counter] || 0) > 0)) continue;
       if (k.byYou && (c.ctrBy || {})[k.counter] !== this) continue;   // c5c34c (Haldan: "cards you exiled that have fetch counters")
+      if (k.onceAny && k.src.used && k.src.used.xcAny === this.turnKey) continue;   // c5c34c (Evelyn, the Covetous): one play this way each turn
       if (k.notTypes && !o.def.isLand && k.notTypes.some(t => o.def.types.has(t))) continue;
       if (k.yourTurn && this.table && this.table.active !== this) continue;
       if (k.anyMana) o.anyMana = true;
+      o.xcAnySrc = k.onceAny ? k.src : null;   // (c5c34c Evelyn: Game#cast / playLand count the one play)
       return true;
     }
     if (o.stolen && o.stolen.card && o.stolen.card.zone !== 'exile') return false;   // the card it stands for left exile (Hostage Taker left: it returned)
@@ -8110,6 +8113,7 @@ class Game {
   cast(obj, info, opts) {
     if (info.mode === 'faceup') return this.payFaceUp(info.opt);          // turning a face-down permanent up is not a spell
     // T326 batch 12 (Hedonist's Trove): a spell cast from among the cards exiled with a permanent whose permission allows one a turn
+    if (obj.zone === 'exile' && obj.xcAnySrc) { const s = obj.xcAnySrc; (s.used = s.used || {}).xcAny = this.turnKey; obj.xcAnySrc = null; }   // c5c34c (Evelyn, the Covetous)
     if (obj.zone === 'exile' && obj.xwAnySrc && (obj.exiledWith || obj.viaExiledWith) === obj.xwAnySrc) { const s = obj.xwAnySrc; (s.used = s.used || {}).xwAny = this.turnKey; obj.xwAnySrc = null; }   // c5c34c (Hauken's Insight)
     if (obj.zone === 'exile' && obj.xwOnceSrc && !obj.def.isLand && (obj.exiledWith || obj.viaExiledWith) === obj.xwOnceSrc) { const s = obj.xwOnceSrc; (s.used = s.used || {}).xwSpell = this.turnKey; obj.xwOnceSrc = null; }
     // T39: the person chooses what to sacrifice for a sac_any line (read/cost.js); the cost and payment are figured again
@@ -9131,6 +9135,7 @@ class Game {
   }
   playLand(obj, opts) {
     if (obj && obj.zone === 'exile' && obj.playOwnerDraws) this.ownerDrawsPlayed(obj);   // T326 (Apple of Eden: effects.js appleOp)
+    if (obj && obj.zone === 'exile' && obj.xcAnySrc) { const s = obj.xcAnySrc; (s.used = s.used || {}).xcAny = this.turnKey; obj.xcAnySrc = null; }   // c5c34c (Evelyn, the Covetous)
     if (obj && obj.zone === 'exile' && obj.xwAnySrc && (obj.exiledWith || obj.viaExiledWith) === obj.xwAnySrc) { const s = obj.xwAnySrc; (s.used = s.used || {}).xwAny = this.turnKey; obj.xwAnySrc = null; }   // c5c34c (Hauken's Insight)
     // A modal double-faced card played as its land face.
     if (opts && opts.back && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }

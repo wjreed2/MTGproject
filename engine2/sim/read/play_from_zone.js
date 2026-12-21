@@ -1263,6 +1263,11 @@ function staticOf(w, at, dt, def) {
   // borrows it, Game#exilePlayable)
   if ((m = /^(during your turn, )?you may play cards you don'?t own with ([a-z]+) counters on them from exile(, and mana of any type can be spent to cast those spells)?\.?$/.exec(at.split(/\.(?: |$)/)[0] + '.')) && t === (m[0].replace(/^during your turn, /, '').replace(/\.$/, '')))
     return { kind: 'cast_from', zone: 'exile_counter', counter: m[2], notOwn: true, yourTurn: !!m[1], lands: true, words: null, anyMana: !!m[3] };
+  // c5c34c (Evelyn, the Covetous): "Once each turn, you may play a card from exile with a collection counter on it if it was exiled by an
+  // ability you controlled, and you may spend mana as though it were mana of any color to cast it": any player's card whose counter this
+  // player's ability put (o.ctrBy), one land or spell a turn (onceAny: Game#exilePlayable / cast / playLand)
+  if ((m = /^once each turn, you may play a card from exile with an? ([a-z]+) counter on it if it was exiled by an ability you controlled, and you may spend mana as though it were mana of any colou?r to cast it\.?$/.exec(at.trim())) && (!t || m[0].replace(/^once each turn, /, '').startsWith(t.replace(/\.$/, '').replace(/^once each turn, /, ''))))
+    return { kind: 'cast_from', zone: 'exile_counter', counter: m[1], notOwn: false, ownOnly: false, byYou: true, yourTurn: false, lands: true, words: null, anyMana: true, onceAny: true };
   // c5c34c (Draugr Necromancer): 'You may cast spells from among cards in exile your opponents own with ice counters on them, and you may spend
   // mana from snow sources as though it were mana of any color to cast those spells': other players' cards (Game#syncExiledWith borrows
   // them), spells only; snowAny: a coloured symbol of theirs may also be paid with mana from a snow source (Game#spellCost, mana.js '~S')

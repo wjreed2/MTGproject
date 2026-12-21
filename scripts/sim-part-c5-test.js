@@ -2085,5 +2085,25 @@ row("Mindlink Mech crewed only by legendary Isamaru: no legal target, it stays M
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Evelyn, the Covetous: a Vampire enters: the top card of each library exiled with a collection counter; once each turn, play one of those, any colour of mana');
+row("Evelyn enters: each player's top card exiled with a collection counter; I cast op's Gray Ogre with green mana, then nothing more this turn", () => {
+  const H = mk({ me: ['Evelyn, the Covetous', 'Gray Ogre', 'Hill Giant x20'], op: ['Gray Ogre', 'Hill Giant x20'], op2: ['Gray Ogre', 'Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const top = (h, nm) => { const L = h.you.library, x = L.find(c => c.def.name === nm); L.splice(L.indexOf(x), 1); L.unshift(x); return x; };
+  const oo = top(o, 'Gray Ogre'), o2o = top(o2, 'Gray Ogre'), mo = top(g, 'Gray Ogre');
+  myTurn(H);
+  H.cast('me:Evelyn, the Covetous', { keepTurn: true }); H.settle();
+  check('three Ogres exiled with a collection counter', [oo, o2o, mo].every(c => c.zone === 'exile' && ((c.counters || {}).collection || 0) === 1), [[oo, o2o, mo].map(c => c.zone + ':' + JSON.stringify(c.counters || {})), H.log(/Evelyn|exile|collection/, 6)]);
+  g.syncExiledWith();
+  const px = g.you.exile.find(x => x.stolen && x.stolen.card === oo);
+  g.you.pool.push('G', 'G', 'G'); const info = px && g.exilePlayable(px) && g.castable(px, 'exile'); if (info) g.cast(px, info); g.you.pool.length = 0; H.settle();
+  check("op's Ogre cast with GGG: on my battlefield", !!info && g.bf.filter(x => x.def.name === 'Gray Ogre').length === 1, [!!px, !!info, g.bf.map(x => x.def.name)]);
+  g.syncExiledWith(); g.you.pool.push('R', 'R', 'R');
+  const can2 = (g.exilePlayable(mo) && g.castable(mo, 'exile')) || ((p2 => p2 && g.exilePlayable(p2) && g.castable(p2, 'exile'))(g.you.exile.find(x => x.stolen && x.stolen.card === o2o)));
+  g.you.pool.length = 0;
+  check('a second one this turn: not playable', !can2, !!can2);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
