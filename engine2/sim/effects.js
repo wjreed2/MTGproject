@@ -10987,6 +10987,21 @@ const OPS = {
       try { for (const o of toks) { ctx.last = [o]; did = run(g, e.sub || [], ctx) || did; } } finally { ctx.last = l0; ctx.eqTaken = t0; }
       return did;
     }
+    if (rd.form === 'attached_copies') {   // c5c34c (Stangg, Echo Warrior; read/repeat_for_each.js)
+      if (ctx.announcing) return false;
+      const src = ctx.src, made0 = (ctx.madeAll || []).filter(o => o && o.zone === 'battlefield');
+      const host = made0.slice().reverse().find(o => (o.home || g).isCreature(o)) || null;
+      const atts = src && src.zone === 'battlefield' ? (g.table ? g.table.games.flatMap(h => h.bf) : g.bf).filter(x => x.attachedTo === src && (x.def.isAura || x.def.isEquipment)) : [];
+      const made = made0.slice();
+      if (host) for (const x of atts) {
+        ctx.copyOrig = x; ctx.copyMade = 0;
+        tokenCopies(g, sub0, { form: 'token', copy: { of: 'chosen', except: null }, tapped: false, attacking: null }, ctx);
+        for (const t of (ctx.last || []).filter(o => o && o.isToken && o.zone === 'battlefield')) { t.attachedTo = host; made.push(t); g.note(`    ${t.def.name} (a copy) is attached to ${host.def.name}`); }
+      }
+      g.dirty();
+      if (made.length) later(g, ctx, 'end', () => { for (const t of made) if (t.zone === 'battlefield') { (t.home || g).sacrifice ? (t.home || g).sacrifice(t) : (t.home || g).destroy(t); } });
+      ctx.last = made; return made.length > 0;
+    }
     if (rd.form === 'tap_steal') {   // c5c34c (Nihiloor; read/repeat_for_each.js)
       // per opponent in turn order: tap up to one untapped creature you control; when you do (603.12, resolved in line: the sim has
       // no window between), gain control of target creature that player controls with power at most the tapped one's, while you

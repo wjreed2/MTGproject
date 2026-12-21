@@ -2739,5 +2739,26 @@ row("reconfigure paying {2}: attached; unattach paying {E}{E}{E}: a creature aga
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Stangg, Echo Warrior: attacks: Stangg Twin (3/4) tapped and attacking; a token copy of each Aura and Equipment on Stangg attached to the Twin; every token made this way sacrificed at the next end step");
+row("Stangg (3/4) with Bonesplitter and Holy Strength attacks op: the Twin gets copies of both (6/6); op takes 12; at the next end step the Twin and both copies are gone", () => {
+  const N = 'Stangg, Echo Warrior';
+  const H = mk({ me: [N, 'Bonesplitter', 'Holy Strength', 'Mountain x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const st = H.put('me:' + N); st.sick = false; const bs = H.put('me:Bonesplitter'), hs = H.put('me:Holy Strength'); bs.attachedTo = st; hs.attachedTo = st; g.dirty();
+  const pOf = h => g.opps.find(q => q.game === h);
+  for (const x of H.t.games) x.pilot.chooseBlocks = () => new Map();
+  let once = true; g.pilot.chooseAttackers = h => { if (!once) return []; once = false; h.attackPlan = new Map([[st, pOf(o)]]); return [st]; };
+  g.pilot.chooseDefender = (h, a) => h.attackPlan && h.attackPlan.get(a);
+  const l0 = o.you.life;
+  H.t.active = g; g.extraCombats = 0; g.phase = 'combat'; g.combatPhase(0); H.settle();
+  const tw = g.bf.find(x => x.def.name === 'Stangg Twin');
+  const copies = g.bf.filter(x => x.isToken && x.attachedTo === tw);
+  check('the Twin has token copies of Bonesplitter and Holy Strength', !!tw && copies.map(x => x.def.name).sort().join() === 'Bonesplitter,Holy Strength', [!!tw, copies.map(x => x.def.name), H.log(/Twin|copy|attached/, 6)]);
+  check('the Twin is 6/6; op took 12', !!tw && g.chars(tw).power === 6 && g.chars(tw).toughness === 6 && o.you.life === l0 - 12, [tw && g.chars(tw).power, tw && g.chars(tw).toughness, l0 - o.you.life]);
+  g._phase('end'); g.runAt(g.endStep); g.flush(); H.settle();   // my turn's end step (the next one)
+  check('next end step: the Twin and both copies gone; Stangg keeps the originals', !g.bf.some(x => x.isToken) && bs.attachedTo === st && hs.attachedTo === st, [g.bf.filter(x => x.isToken).map(x => x.def.name), H.log(/sacrifice/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
