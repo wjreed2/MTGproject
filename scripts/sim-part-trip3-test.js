@@ -2664,6 +2664,60 @@ row('Word of Command: a land card on the caster\'s turn is not played (305.3: on
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+// trip3 (Tester of the Tangential): "you may pay {X}. When you do, move X +1/+1 counters …" filed whole as the branch's condition: the
+// reflexive payment (read/branch.js reflexPayEff), X paid as the trigger resolves, its target chosen as the reflexive trigger goes on
+row('Tester of the Tangential: pays {X} at the beginning of combat; when it does, X +1/+1 counters move to another creature', () => {
+  const H = mk({ me: ['Tester of the Tangential', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), t = H.put('me:Tester of the Tangential'), ogre = H.put('me:Gray Ogre'); t.counters = { '+1/+1': 3 };
+  for (let i = 0; i < 2; i++) H.put('me:Mountain');
+  H.turn('me', { main1: () => {} }); H.settle();
+  check('X = 2 paid (both Mountains), a reflexive trigger moved two counters onto Gray Ogre', H.log(/pays \{X\} = 2/).length === 1 && H.log(/Tester of the Tangential triggers \(delayed\)/).length === 1 && t.counters['+1/+1'] === 1 && ogre.counters['+1/+1'] === 2 && g.bf.filter(o => o.tapped).length === 2, [t.counters, ogre.counters, H.log(/Tester|pays/)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+// trip3 (Arcbound Wanderer): "Modular—Sunburst" (702.43b): the counters sunburst gave; the data's spelled-out dies trigger is the
+// keyword's own (read/keyword.js ownRecord; cards.js def.modular runs it)
+row('Arcbound Wanderer: five colors spent, five counters; it dies and they go onto an artifact creature, once', () => {
+  const H = mk({ me: ['Arcbound Wanderer', 'Ornithopter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), orn = H.put('me:Ornithopter'); H.put('me:Arcbound Wanderer', 'hand');
+  H.cast('me:Arcbound Wanderer', { pool: ['W', 'U', 'B', 'R', 'G', 'C'] }); H.settle();
+  const w = g.bf.find(o => o.def.name === 'Arcbound Wanderer');
+  check('enters with 5 +1/+1 counters', !!w && w.counters['+1/+1'] === 5, w && w.counters);
+  g.sacrifice(w); H.settle();
+  check('one modular trigger: 5 counters on Ornithopter', H.log(/Arcbound Wanderer triggers \(modular\)/).length === 1 && orn.counters['+1/+1'] === 5, [orn.counters, H.log(/modular/)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+// trip3 (Ghostfire Blade): "This Equipment's equip ability costs {2} less to activate if it targets a colorless creature" (read/cost.js
+// equip_target own 'colorless'; Game#equipHostCost): Equip {3}, {1} onto a colorless creature
+row('Ghostfire Blade: equip {1} onto a colorless creature, {3} onto a colored one', () => {
+  const H = mk({ me: ['Ghostfire Blade', 'Ornithopter', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), b = H.put('me:Ghostfire Blade'), orn = H.put('me:Ornithopter'), ogre = H.put('me:Gray Ogre');
+  const eq = b.def.activated.find(r => /^equip/i.test(r.a.text || ''));
+  for (let i = 0; i < 3; i++) H.put('me:Mountain');
+  const base = g.activatable(b, eq);
+  const ex = base && base.extra && base.extra.equipBase;
+  check('the cost follows the target: Ornithopter {1}, Gray Ogre {3}', !!ex && g.equipHostCost(ex, null, orn, b).generic === 1 && g.equipHostCost(ex, { equip: true }, ogre, b).generic === 3 && g.equipHostCost(ex, { equip: true }, orn, b).generic === 1, base && base.extra);
+  for (const o of g.bf.filter(x => x.def.name === 'Mountain').slice(1)) o.tapped = true;
+  H.activate('me:Ghostfire Blade', 0); H.settle();
+  check('with one untapped land it equips Ornithopter (+2/+2)', b.attachedTo === orn && g.chars(orn).power === 2 && g.chars(orn).toughness === 4, [b.attachedTo && b.attachedTo.def.name, H.log(/Ghostfire|equip/i)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+// trip3 (Social Snub): "When you cast this spell while you control a creature, you may copy this spell." (read/trigger_cast_spell.js
+// tail; filter.js condition: "while you control a creature" as its "if", checked as it is cast)
+row('Social Snub: copied when cast while you control a creature; not without one', () => {
+  for (const withC of [true, false]) {
+    const H = mk({ me: ['Social Snub', 'Gray Ogre', 'Hill Giant'], op: ['Llanowar Elves', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), og = H.G('op'); if (withC) { H.put('me:Gray Ogre'); H.put('me:Hill Giant'); }
+    H.put('op:Llanowar Elves'); H.put('op:Grizzly Bears'); H.put('me:Social Snub', 'hand');
+    const L = og.you.life; H.cast('me:Social Snub', { pool: ['W', 'B', 'C', 'C'] }); H.settle();
+    const n = withC ? 2 : 1;
+    check((withC ? 'with' : 'without') + ' a creature: ' + n + ' resolution(s): op loses ' + n + ' and sacrifices ' + n, L - og.you.life === n && og.bf.filter(o => og.isCreature(o)).length === 2 - n && H.log(/copy Social Snub/).length === (withC ? 1 : 0), [L - og.you.life, H.bf('op'), H.log(/Social Snub|cop/i)]);
+    check((withC ? 'with' : 'without') + ': no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

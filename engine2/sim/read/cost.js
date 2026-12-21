@@ -901,6 +901,10 @@ function readReduction(e, a, def) {
   // "Equip abilities you activate that target this creature [Cloud / enchanted creature] cost {2} less to activate"
   // (Fervent Champion, Helitrooper, Dwarven Mauler, Cloud, Strong Back): the equip's cost follows the creature chosen as its
   // target (Game#equipHostCost); host 'self' (this creature or its name) or 'enchanted'
+  // trip3 (Ghostfire Blade): "This Equipment's equip ability costs {2} less to activate if it targets a colorless creature": the
+  // Equipment's own equip, by the creature chosen as its target (Game#equipHostCost own, host 'colorless')
+  { const q = /^this equipment's equip ability costs \{(\d+)\} less to activate if it targets a colorless creature\.?$/i.exec(trim(text || at));
+    if (q) return { scope: 'ability', by: 'equip_target', host: 'colorless', own: true, n: +q[1] }; }
   { const q = EQUIP_TARGET.exec(trim(text || at));
     if (q) { const w = q[1].toLowerCase(), nm = String((def && def.name) || '').toLowerCase();
       const host = w === 'enchanted creature' ? 'enchanted' : w === 'this creature' || w === nm || w === nm.split(',')[0] ? 'self' : null;

@@ -863,7 +863,8 @@ class Game {
         if (e.op === 'goad' && e.rd && e.rd.form === 'less_power' && d.goadsLessPower) continue;   // T326: Game#sameNameGoader (Baeloth Barrityl)   // T326 (Cloudspire Captain): the crew bonus is Game#crewPower's, its condition those words
         if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'spell_kw' && e.rd.condRead) continue;
         if (e.op === 'cost_reduction' && e.condition && RC.read(e, rec.a, d).firstSpell) continue;
-        if (e.op === 'cost_reduction' && e.condition && RC.read(e, rec.a, d).scope === 'first_ab_own_target') continue;   // T326 (Professor Hojo): the condition is the cut's own (Game#firstOwnTargetCut)   // picard (Momo): the condition is the reduction's firstSpell (read/cost.js), Game#spellCost
+        if (e.op === 'cost_reduction' && e.condition && RC.read(e, rec.a, d).scope === 'first_ab_own_target') continue;
+        if (e.op === 'cost_reduction' && e.condition && (r => r.by === 'equip_target' && r.own)(RC.read(e, rec.a, d))) continue;   // trip3 (Ghostfire Blade): the condition is the cut's own (Game#equipHostCost, the equip's target)   // T326 (Professor Hojo): the condition is the cut's own (Game#firstOwnTargetCut)   // picard (Momo): the condition is the reduction's firstSpell (read/cost.js), Game#spellCost
         // T326 batch E (Xenosquirrels): the die adjust's counter cost and its "if you do" are effects.js adjustDie's (def.diceAdjust)
         if (d.diceAdjust && ((e.op === 'remove_counter' && (require('./read/remove_counter').read(e, rec.a, d) || {}).by === 'roll_die') || (e.op === 'branch' && (e.sub || []).length && e.sub.every(x => x && x.op === 'roll_die')))) continue;   // e2 (Shadow the Hedgehog): the condition is the spell filter's (Game#spellFits artifactMana)
         if (d.dieRevealPlay && e.rdBy === 'roll_die') continue;   // T326 (Priority Boarding): effects.js rollDiceN does these (read/roll_die.js)
@@ -10160,10 +10161,10 @@ class Game {
       const att = (a.effects || []).find(e => e.op === 'attach'), f = att && att.target && att.target.object;
       const hosts = (extra && extra.equipHosts) || this.bf.filter(o => o !== obj && o !== obj.attachedTo && this.isCreature(o) && (!f || F.matches(this, Object.assign({}, f, { controller: null }), o, obj)));
       if (!hosts.length) return null;
-      const mv = h => { const k = this.equipHostCost(base, rd, h); return k.generic + k.pips.length; };
+      const mv = h => { const k = this.equipHostCost(base, rd, h, obj); return k.generic + k.pips.length; };
       const best = hosts.slice().sort((p, q) => mv(p) - mv(q))[0];
       X({ equipBase: base, equipHosts: hosts, equipHost: best });
-      cost.generic = this.equipHostCost(base, rd, best).generic;
+      cost.generic = this.equipHostCost(base, rd, best, obj).generic;
     }
     { const gc = this.groupAbilityCut(obj, 1, isManaAbility(a)); if (gc && cost.generic + cost.pips.length > 1) cost.generic = Math.max(0, cost.generic - Math.min(gc, cost.generic + cost.pips.length - 1)); }   // (Training Grounds: never below one mana)
     { const g0 = this.groupAbilityCut(obj, 0); if (g0) cost.generic = Math.max(0, cost.generic - g0); }   // (Blossoming Tortoise: no floor, generic only)
@@ -11313,7 +11314,7 @@ class Game {
     for (const o of this.bf) if (!o.neutered) for (const rec of o.def.statics) for (const e of rec.a.effects || []) {
       if (e.op !== 'cost_reduction') continue;
       const rd = RC.read(e, rec.a, o.def);
-      if (rd.by === 'equip_target' && this.active(o, rec)) out.push({ o, host: rd.host, n: rd.n, anyEquip: !!rd.anyEquip });
+      if (rd.by === 'equip_target' && this.active(o, rec)) out.push({ o, host: rd.host, n: rd.n, anyEquip: !!rd.anyEquip, own: !!rd.own });
     }
     return out;
   }
@@ -11350,10 +11351,10 @@ class Game {
     }
     return avoid.length ? { n, fits: x => avoid.some(f => f(x)) } : null;
   }
-  equipHostCost(base, rd, h) {
+  equipHostCost(base, rd, h, eq) {   // (eq: the Equipment, for its own cut: Ghostfire Blade)
     const k = cloneCost(base);
     const n = (rd && rd.cut && rd.cut.colours ? rd.cut.n * this.colorCount(h) : 0)
-      + this.equipTargetCuts().filter(c => (c.anyEquip || !rd || rd.equip) && (c.host === 'self' ? c.o === h : c.o.attachedTo === h)).reduce((s, c) => s + c.n, 0);
+      + this.equipTargetCuts().filter(c => (c.anyEquip || !rd || rd.equip) && (c.own ? c.o === eq && c.host === 'colorless' && this.colorCount(h) === 0 : c.host === 'self' ? c.o === h : c.o.attachedTo === h)).reduce((s, c) => s + c.n, 0);   // trip3 (Ghostfire Blade): own, 'colorless'
     k.generic = Math.max(0, k.generic - n);
     return k;
   }

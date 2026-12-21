@@ -3377,6 +3377,9 @@ function condition(g, cond, ctx) {
   // T326 (Moonshadow): a trigger's "while this creature has a -1/-1 counter on it" (read/trigger_leave.js): the same test as its "if"
   { const wc = /^while ((?:this creature|~) has an? [+-]\d\/[+-]\d counter on it)$/.exec(lc(String(cond.text || '').trim()).replace(/\.$/, ''));
     if (wc) return condition(g, { text: 'if ' + wc[1] }, ctx); }
+  // trip3 (Social Snub): "When you cast this spell while you control a creature": the same test as its "if"
+  { const wc = /^while (you control an? [a-z]+)$/.exec(lc(String(cond.text || '').trim()).replace(/\.$/, ''));
+    if (wc) return condition(g, { text: 'if ' + wc[1] }, ctx); }
   // c5c34c (Exterminator Magmarch): "if another opponent controls one or more nonland permanents that spell could target" (effects.js
   // otherOppAimsOf: the cast spell's single target's controller excepted)
   if (/^if another opponent controls one or more nonland permanents that spell could target$/.test(lc(String(cond.text || '').trim()).replace(/\.$/, ''))) { const sp = ctx && ctx.evt && ctx.evt.obj; return !!sp && require('./effects').otherOppAimsOf(g, sp).length > 0; }

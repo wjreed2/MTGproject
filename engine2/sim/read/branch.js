@@ -1827,6 +1827,9 @@ const reflexPay = cond => { { const a = cond && /^you may pay any amount of \{([
 /** RF3: reflexPay of an effect: its condition, or a branch "you may pay {E}{E}" whose first effect's words begin "When you do" (Riddle Gate Gargoyle). */
 const reflexPayEff = (e, a) => { if (!e || !e.condition) return null; const r = reflexPay(e.condition); if (r) return r;
   { const w = payWhen(e, a); if (w) return w; }
+  // trip3 (Tester of the Tangential): the whole sentence filed as the branch's condition ("you may pay {X}. When you do, move X +1/+1
+  // counters from this creature onto another target creature."), its effects the branch's subs with no words of their own
+  { const m = e.op === 'branch' && Array.isArray(e.sub) && e.sub.length && e.sub.every(x => x && !String(x.text || '').trim()) ? /^(you may pay (?:\{[^}]+\})+)\. when you do, \S.*$/i.exec(norm(e.condition.text)) : null; if (m) { const r = reflexPay({ text: m[1] + '. When you do' }); if (r) return r; } }
   return e.op === 'branch' && Array.isArray(e.sub) && e.sub[0] && /^when (?:you|they|that player) do/i.test(String(e.sub[0].text || '').trim()) ? reflexPay({ text: String(e.condition.text || '').replace(/[.,\s]+$/, '') + '. When you do' }) : null; };
 /** T126: a branch whose condition is only the payment ("you may pay {2}{R}") while the ability's own words go on ". When you do,"
  *  (Sparktongue Dragon, Go-Shintai of Boundless Vigor, Spellbook Vendor): the same reflexive trigger (603.12) as reflexPay's one
