@@ -2596,5 +2596,25 @@ row("cast Lightning Bolt (not modal) with Riku: no trigger", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Archangel Avacyn // Avacyn, the Purifier: enters: creatures you control indestructible this turn; a non-Angel creature of yours dies: transform at the next upkeep; Avacyn, the Purifier (red, colour indicator) deals 3 damage to each other creature and each opponent");
+row("Archangel Avacyn enters beside Elite Vanguard: indestructible this turn; the Vanguard dies (a later turn): at op's upkeep she becomes Avacyn, the Purifier, red 6/5, 3 to each other creature and each opponent", () => {
+  const N = 'Archangel Avacyn // Avacyn, the Purifier';
+  const H = mk({ me: [N, 'Elite Vanguard', 'Hill Giant', 'Plains x20'], op: ['Craw Wurm', 'Gray Ogre', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); myTurn(H);
+  const ev = H.put('me:Elite Vanguard'), hg = H.put('me:Hill Giant'); const cw = H.put('op:Craw Wurm'), go = H.put('op:Gray Ogre');
+  const av = H.put('me:' + N); H.settle();
+  check('Elite Vanguard and Hill Giant indestructible this turn', g.hasKw(ev, 'indestructible') && g.hasKw(hg, 'indestructible'), [g.hasKw(ev, 'indestructible'), g.hasKw(hg, 'indestructible')]);
+  g.endTurnCleanup ? g.endTurnCleanup() : null;
+  for (const x of [ev, hg]) { if (x.mods) x.mods = x.mods.filter(m => !/indestructible/.test(JSON.stringify(m))); }
+  g.dirty();
+  g.destroy(ev); H.settle();
+  check('Elite Vanguard died; Avacyn not yet transformed', ev.zone === 'graveyard' && /Archangel/.test(av.def.name), [ev.zone, av.def.name]);
+  const l1 = o.you.life, l2 = o2.you.life, me0 = g.you.life;
+  H.turn('op', {});
+  check("op's upkeep: Avacyn, the Purifier, red, 6/5", av.zone === 'battlefield' && av.def.name === 'Avacyn, the Purifier' && (g.chars(av).colors || av.def.colors || []).join('') === 'R' && g.chars(av).power === 6 && g.chars(av).toughness === 5, [av.def.name, g.chars(av).colors || av.def.colors, g.chars(av).power, g.chars(av).toughness]);
+  check('3 to each other creature (Hill Giant and Gray Ogre die, Craw Wurm lives) and each opponent, not me', hg.zone === 'graveyard' && go.zone === 'graveyard' && cw.zone === 'battlefield' && o.you.life === l1 - 3 && o2.you.life === l2 - 3 && g.you.life === me0, [hg.zone, go.zone, cw.zone, o.you.life - l1, o2.you.life - l2, g.you.life - me0, H.log(/Avacyn|damage/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

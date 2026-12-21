@@ -557,6 +557,7 @@ function delayedGrant(a) {
   });
   return ch ? Object.assign({}, a, { effects }) : null;
 }
+const BACK_INDICATOR = { 'Avacyn, the Purifier': ['R'] };   // c5c34c (Archangel Avacyn): see buildDef
 function buildDef(entry) {
   const ir = entry.ir || null, row = entry.row || {};
   const face = ir && ir.faces && ir.faces[0];
@@ -661,6 +662,9 @@ function buildDef(entry) {
       const sym = new Set(); for (const m of String((def.text || '') + ' ' + (back.text || '') + ' ' + ((def.cost && def.cost.raw) || '')).matchAll(/\{([^}]+)\}/g)) for (const c of m[1].toUpperCase().split('/')) sym.add(c);
       if (!def.identity.some(c => sym.has(c))) back.colors = ['W', 'U', 'B', 'R', 'G'].filter(c => def.identity.includes(c));
     }
+    // c5c34c: a back face's colour indicator the card data lacks (204), where the identity alone can't tell it (the back face may
+    // share the front's colours): the printed indicator, by back-face name (read/keyword.js transform then finds no colour lost)
+    if (def.layout === 'transform' && BACK_INDICATOR[back.name]) back.colors = BACK_INDICATOR[back.name].slice();
     // A Room: two doors on one permanent. With both unlocked it has the abilities of both halves.
     if (def.layout === 'split' && def.otherFaces[0].types && (def.otherFaces[0].types.sub || []).includes('Room') && (face.types.sub || []).includes('Room')) {
       const both = buildDef({ name: entry.name, qty: 1, row: { faces_json: row.faces_json }, faceIndex: 1, isBack: true, ir: { layout: 'normal', faces: [Object.assign({}, face, { abilities: (face.abilities || []).concat(def.otherFaces[0].abilities || []) })], roles: (ir && ir.roles) || [], provides: [] } });
