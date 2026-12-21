@@ -2795,5 +2795,40 @@ row("Koh exiles op's Prodigal Pyromancer and chooses it: Koh has '{T}: deal 1 da
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Detective's Phoenix: bestow—{R}, collect evidence 6 (enchanted creature +2/+2, flying, haste); cast from the graveyard using its bestow ability");
+function phx(gy) {
+  const N = "Detective's Phoenix";
+  const H = mk({ me: [N, 'Elite Vanguard', 'Hill Giant', 'Gray Ogre', 'Mountain x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const ev = H.put('me:Elite Vanguard');
+  const ph = H.find('me:' + N, ['library', 'hand']); g.move(ph, 'graveyard');
+  const gyc = gy.map(n => { const c = H.find('me:' + n, ['library', 'hand']); g.move(c, 'graveyard'); return c; });
+  return { H, g, ev, ph, gyc, N };
+}
+row("Phoenix in my graveyard with Hill Giant (4) and Gray Ogre (3): cast for bestow from there, {R} and both exiled; Elite Vanguard is 4/3 with flying and haste", () => {
+  const { H, g, ev, ph, gyc, N } = phx(['Hill Giant', 'Gray Ogre']);
+  g.you.pool.push('R'); const info = g.castable(ph, 'bestow'); g.you.pool.length = 0;
+  check('castable for bestow from the graveyard', !!info, [!!info]);
+  if (!info) return;
+  H.cast('me:' + N, { from: 'graveyard', mode: 'bestow', pool: ['R'], aim: ev });
+  check('attached to Elite Vanguard; the evidence exiled', ph.zone === 'battlefield' && ph.attachedTo === ev && gyc.every(c => c.zone === 'exile'), [ph.zone, ph.attachedTo && ph.attachedTo.def.name, gyc.map(c => c.zone), H.log(/Phoenix|evidence|bestow/, 6)]);
+  check('Elite Vanguard 4/3, flying, haste', H.pt('me:Elite Vanguard') === '4/3' && g.hasKw(ev, 'flying') && g.hasKw(ev, 'haste'), [H.pt('me:Elite Vanguard'), g.hasKw(ev, 'flying'), g.hasKw(ev, 'haste')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Phoenix in my graveyard with only Gray Ogre (3): not castable for bestow (evidence 6 short)", () => {
+  const { H, g, ph } = phx(['Gray Ogre']);
+  g.you.pool.push('R');
+  check('not castable', !g.castable(ph, 'bestow'), null);
+  g.you.pool.length = 0;
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Phoenix cast from hand for its mana cost: a 2/2 flying haste creature; no evidence taken", () => {
+  const N = "Detective's Phoenix";
+  const H = mk({ me: [N, 'Hill Giant', 'Mountain x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const hgc = H.find('me:Hill Giant', ['library', 'hand']); g.move(hgc, 'graveyard');
+  const ph = H.cast('me:' + N, { pool: ['R', 'R', 'R', 'R'] });
+  check('a creature, flying and haste; Hill Giant still in the graveyard', !!ph && ph.zone === 'battlefield' && g.isCreature(ph) && g.hasKw(ph, 'haste') && hgc.zone === 'graveyard', [ph && ph.zone, hgc.zone, H.log(/Phoenix|evidence/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

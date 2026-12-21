@@ -7480,7 +7480,10 @@ class Game {
       // is mana alone is read ("Bestow—{R}, Collect evidence 6" is not: never cast for it).
       if (!d.bestowDef || d.bestowed || obj.frontDef) return null;
       const alt = d.alternative.find(a => a.name === 'bestow');
-      if (!/^bestow\s*[—–-]?\s*(?:\{[^}]+\})+\.?$/i.test(String(alt.text || '').replace(/\s*\(.*$/, '').trim() || 'bestow ' + alt.cost) || !/^(?:\{[^}]+\})+$/.test(String(alt.cost || '').trim())) { this.skip(d.name, 'bestow cost not read (never cast for it): ' + String(alt.text || alt.cost || '').replace(/\s*\(.*$/, '')); return null; }
+      // c5c34c (Detective's Phoenix): "Bestow—{R}, Collect evidence 6": the evidence too (not the card itself, on the stack by then, 601.2a)
+      const bEv = (RKW.kw(d, 'bestow') || {}).evidence || 0;
+      if (bEv) { const mv = this.you.graveyard.filter(c => c !== obj).reduce((k, c) => k + (c.def.mv || 0), 0); if (mv < bEv) return null; }
+      if (!bEv && !/^bestow\s*[—–-]?\s*(?:\{[^}]+\})+\.?$/i.test(String(alt.text || '').replace(/\s*\(.*$/, '').trim() || 'bestow ' + alt.cost) || !/^(?:\{[^}]+\})+$/.test(String(alt.cost || '').trim())) { this.skip(d.name, 'bestow cost not read (never cast for it): ' + String(alt.text || alt.cost || '').replace(/\s*\(.*$/, '')); return null; }
       if (!bestowHosts(this, obj).length) return null;
     }
     if (RETURN_ALT.has(mode)) { const rr = this.returnAltKw(obj, mode); if (!rr || rr.unread || rr.notPrinted || !rr.cost || !(rr.zone === 'graveyard' ? obj.zone === 'graveyard' && this.you.graveyard.includes(obj) : obj.zone === 'hand' || obj.zone === 'command') || !this.optPartsOk({ parts: rr.parts }, obj)) return null; }   // POOLA: web-slinging / beam me up
@@ -7500,7 +7503,8 @@ class Game {
     if (mode === 'spectacle' && !(this.table ? this.livingOpps().some(p => p.game && p.game.lostThisTurn() > 0) : this.oppLossTurn > 0)) return null;   // (K8b, 702.137a: an opponent lost life this turn, whatever made them)
     if (mode === 'surge' && !((this.you.spellsThisTurn || 0) > 0)) return null;   // (POOLA, 702.117a: you cast another spell this turn; no teammates in this format)
     if (mode === 'mutate' && obj.zone === 'graveyard' && !(d.castSelfVia === 'mutate' && this.you.graveyard.includes(obj))) return null;
-    if (mode === 'blitz' && obj.zone === 'graveyard' && !(d.castSelfVia === 'blitz' && this.you.graveyard.includes(obj))) return null;   // T326: from the graveyard only by its own line (Tenacious Underdog)   // T214: from the graveyard only by its own line (Brokkos)
+    if (mode === 'blitz' && obj.zone === 'graveyard' && !(d.castSelfVia === 'blitz' && this.you.graveyard.includes(obj))) return null;
+    if (mode === 'bestow' && obj.zone === 'graveyard' && !(d.castSelfVia === 'bestow' && this.you.graveyard.includes(obj))) return null;   // c5c34c (Detective's Phoenix)   // T326: from the graveyard only by its own line (Tenacious Underdog)   // T214: from the graveyard only by its own line (Brokkos)
     if (mode === 'mutate' && (!this.mutateHost(obj) || !(RKW.kw(d, 'mutate') && RKW.kw(d, 'mutate').cost))) return null;   // mutate: onto a non-Human creature you own; K6b: its cost read (read/keyword.js)
     // Escape: from the graveyard, for the escape cost and exiling N other cards from the graveyard.
     let escapeN = 0;
@@ -8323,6 +8327,8 @@ class Game {
       this.note(`    ${obj.def.name} from ${h.name}'s graveyard`); obj = p; foreignGy = true;
     }
     const castFrom = foreignGy ? 'graveyard' : obj.zone;   // hand, graveyard, library, exile, command — "whenever you cast a spell from your graveyard" cares
+    // c5c34c (Detective's Phoenix): "Bestow—{R}, Collect evidence 6": the evidence, as the bestow cost is paid (601.2h)
+    if (info.mode === 'bestow') { const bEv = (RKW.kw(obj.def, 'bestow') || {}).evidence; if (bEv && !require('./kwaction').perform(this, { act: 'evidence', n: bEv, skip: obj }, obj)) this.skip(obj.def.name, 'cost not paid: collect evidence ' + bEv); }
     if (info.mode === 'granted' && info.grant && info.grant.cost.evidence && !require('./kwaction').perform(this, { act: 'evidence', n: info.grant.cost.evidence }, obj)) this.skip(obj.def.name, 'cost not paid: collect evidence ' + info.grant.cost.evidence);   // T326 (Conspiracy Unraveler)
     if (info.mode === 'granted' && info.grant && info.grant.cost.discardShare) {   // T326 (Dream Halls): the discard, a card sharing a color with it
       const cols = obj.def.colors || [], is = x => x !== obj && (x.def.colors || []).some(c => cols.includes(c));
@@ -10400,7 +10406,7 @@ class Game {
       if (info) out.push({ obj: o, info, mark: null });
     }
     // T214: "You may cast this card from your graveyard using its mutate ability" (Brokkos)
-    for (const o of this.you.graveyard) { const via = o.def.castSelfVia; if (via !== 'mutate' && via !== 'blitz') continue; const info = this.castable(o, via); if (info) out.push({ obj: o, info, mark: null }); }   // (T326: blitz, Tenacious Underdog)
+    for (const o of this.you.graveyard) { const via = o.def.castSelfVia; if (via !== 'mutate' && via !== 'blitz' && via !== 'bestow') continue; const info = this.castable(o, via); if (info) out.push({ obj: o, info, mark: null }); }   // (T326: blitz, Tenacious Underdog)
     // "You may cast this card from your graveyard (or from exile)."
     for (const o of this.you.graveyard.concat(this.you.exile)) {
       if (!this.castSelfOk(o)) continue;
