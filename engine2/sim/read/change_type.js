@@ -390,6 +390,9 @@ function readAbility(a, def) {
   const inEmblem = new Set();
   if (/\byou get an emblem with "/i.test(String(a.text || ''))) walk(a.effects, x => { if (x.op === 'grant_ability' && Array.isArray(x.sub) && x.sub.length && x.text && x.granted && x.granted.kind === 'triggered' && x.granted.event) {
     walk(x.sub, y => inEmblem.add(y)); readAbility({ kind: 'triggered', text: x.text, effects: x.sub, trigger: { event: x.granted.event } }, def); } });
+  // trip3 (Wild Shape): a change the data gives a sentence of its own (cards.js rdOwnSentence: a mode's change, whose words the
+  // ability's head says for every mode) is read from that sentence alone
+  walk(a.effects, x => { if (OPS.has(x.op) && x.rdOwnSentence && x.text && x.text !== a.text && !inEmblem.has(x)) { inEmblem.add(x); readAbility({ kind: a.kind, text: x.text, effects: [x] }, def); } });
   const list = []; walk(a.effects, e => { if (OPS.has(e.op) && !inEmblem.has(e)) list.push(e); });
   if (!list.length) return;
   const { list: sents, quotes } = sentences(a.text || '');

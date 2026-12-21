@@ -268,8 +268,14 @@ function read(rec, def) {
   // e2 (Wall of Stolen Identity): "When you do, tap the copied creature …" after "You may have this creature enter as a copy of …": the
   // reflexive trigger of that choice (603.12), queued by Game#_entered as it copies (rd.cloneDone: never on the plain enters event)
   else if (/^when you do, tap the copied creature and it doesn'?t untap during its controller'?s untap step for as long as you control (?:this creature|~)\.?$/i.test(String(rec.a.text || '').trim()) && def && (def.replacements || []).some(r => r && r.a && (r.a.effects || []).some(x => x && x.op === 'clone'))) rd = { self: true, n: 1, adj: {}, cloneDone: true };
+  // trip3 (Jailbreak): a spell's "When that permanent enters, …" after its step that returns one target card to the battlefield: a
+  // delayed trigger (603.7) about that permanent, made as the spell resolves; Game#armLater queues it for the permanent that
+  // entered (rd.thatEntered: never an ordinary enters trigger)
+  else if (def && !def.isPermanent && /^when that (?:permanent|creature) enters, /i.test(String(rec.a.text || '').trim())
+    && (def.statics || []).some(r => r && r.a && (r.a.effects || []).some(e => e && (e.op === 'reanimate' || e.op === 'return_from_gy') && e.target && e.target.n_targets === 1 && /\bto the battlefield\b/i.test(String(e.text || '')))))
+    rd = { thatEntered: true, condRead: true };
   else rd = readHead(rec.a.text, def);
-  if (!rd.unread) {
+  if (!rd.unread && !rd.thatEntered) {
     rd.condRead = condRestated(rd, tr.condition) || !!rd.laterCond || !!rd.cloneDone;
     // e2 (Mistbind Clique): "When a Faerie is championed with this creature, …" (702.72): not an enters trigger; cards.js champion
     // queues it when the keyword exiles a card of that kind (rd.championed: never on the plain enters event)
@@ -373,7 +379,7 @@ function fits(g, rd, evt, src, F) {
     else if (evt.from !== rd.from) return false;
   }
   if (rd.championed) return false;   // e2: cards.js champion queues it
-  if (rd.cloneDone) return false;   // e2: Game#_entered queues it as the copy is made (Wall of Stolen Identity)
+  if (rd.cloneDone || rd.thatEntered) return false;   // (trip3 thatEntered: Game#armLater queues it)   // e2: Game#_entered queues it as the copy is made (Wall of Stolen Identity)
   if (rd.selfCtr && !(src && src.zone === 'battlefield' && ((src.counters || {})[rd.selfCtr] || 0) > 0)) return false;
   if (rd.during) {
     const T = g.table, ag = T ? T.active : g, inCombat = !!(ag && ag.phase === 'combat' && ag.combat);

@@ -294,6 +294,8 @@ function interpretText(text) {
   });
   // T326 (Saruman of Many Colors): "… card with equal or lesser mana value than that spell": the spell the trigger is about
   eat(/\bwith equal or lesser mana value than that spell\b/g, (g, o, src, ref) => !!ref && !!ref.def && (o.def.mv || 0) <= (ref.def.mv || 0));
+  // trip3 (Jailbreak: "… return up to one target permanent card with equal or lesser mana value …"): than the trigger's permanent
+  eat(/\bwith equal or lesser mana value(?: than that (?:permanent|creature))?\b/g, (g, o, src, ref) => !!ref && !!ref.def && o !== ref && (o.def.mv || 0) <= (ref.def.mv || 0));
   // Jackdaw Savior: "…another target creature card with lesser mana value [than the creature that died]": the event's creature.
   eat(/\b(?:with )?mana value less than that creature'?s mana value\b/g, (g, o, src, ref) => !!ref && !!ref.def && o !== ref && (o.def.mv || 0) < (ref.def.mv || 0));   // T326 (Arni Metalbrow: the trigger's creature)
   eat(/\b(?:with )?(?:a )?lesser mana value(?: than (?:the creature that died|that creature|it))?\b/g, (g, o, src, ref) => !!ref && o !== ref && o.def.mv < ref.def.mv);
@@ -532,6 +534,8 @@ function interpretText(text) {
   eat(/\b(?:with )?(power|toughness) x or less\b(?!,? where)/g, (g, o, src) => { const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : src && src.paidX != null ? src.paidX : null); if (x == null) return false; const w = /toughness x or less/.test(key) ? 'toughness' : 'power'; return (g.chars ? g.chars(o)[w] : o.def[w]) <= x; });   // Zero Point Ballad
   // "with mana value X plus 1" (Sidisi, Regent of the Mire: X the sacrificed creature's mana value)
   eat(/\bwith mana value x (plus|minus) (\d+)\b/g, (g, o, src) => { const m = /\bwith mana value x (plus|minus) (\d+)\b/.exec(key), d = m[1] === "plus" ? +m[2] : -m[2]; if (g._xOpen != null) return o.def.mv <= g._xOpen + d; const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : srcRunX(g, src)); if (x == null) return false; return o.def.mv === x + d; });
+  // trip3 (Ent-Draught Basin): "target creature with power X": X paid (the same X as "mana value X")
+  eat(/\bwith power x\b(?! or)/g, (g, o, src) => { if (g._xOpen != null) return (o.zone === 'battlefield' ? (o.home || g).chars(o).power : +o.def.power) <= g._xOpen; const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : srcRunX(g, src)); if (x == null) return false; return (o.zone === 'battlefield' ? (o.home || g).chars(o).power : +o.def.power) === x; });
   eat(/\b(?:each )?with mana value x( or less)?\b|\bmana value x( or less)?\b/g, (g, o, src) => { if (g._xOpen != null) return o.def.mv <= g._xOpen; const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : srcRunX(g, src)); if (x == null) return false; return /or less/.test(key) ? o.def.mv <= x : o.def.mv === x; });
   // T8: "with mana value X or less …, where X is this creature's power" (Guardian Scalelord, Julian Bashir, Unforgiving One):
   // X is counted by the effect's reader (read/reanimate.js rd.xAmt -> effects.js g._runX); the clause itself filters nothing
@@ -759,6 +763,10 @@ function d20Roll(g, ctx, d20Text) {
     ctx.d20 += mo.sign * n; g.note(`    result ${ctx.d20} (${mo.sign > 0 ? '+' : '-'}${n})`); } 
   // T326 (Danse Macabre, Revivify): the toughness of the creature you sacrificed this way; creature cards put into your graveyard
   // from the battlefield this turn
+  // trip3 (Song of Inspiration): "Roll a d20 and add the total mana value of those cards": the cards the ability targeted (ctx.picked)
+  { const mo3 = RB.d20Mod(d20Text);
+    if (mo3 && mo3.what === 'aimed_mv') { const n = [...new Set([...((ctx.picked && ctx.picked.values()) || [])].flat().filter(o => o && o.def))].reduce((k, o) => k + (o.def.mv || 0), 0);
+      ctx.d20 += mo3.sign * n; g.note(`    result ${ctx.d20} (${mo3.sign > 0 ? '+' : '-'}${n})`); } }
   const mo2 = RB.d20Mod(d20Text);
   if (mo2 && (mo2.what === 'sac_tough' || mo2.what === 'gy_bf_turn')) {
     const n = mo2.what === 'gy_bf_turn' ? g.you.graveyard.filter(o => o.def.isCreature && o.gyFromBf === g.dmgKey()).length
@@ -1563,6 +1571,7 @@ function ownAmount(g, r, ctx) {
     if (r.what === 'stat' && r.of === 'castSpell') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return null; if (r.stat === 'mv') return o.def.mv || 0; const ch = (o.home || g).chars ? (o.home || g).chars(o) : null; return Math.max(0, (ch ? ch[r.stat] : r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0); }
     if (r.what === 'among' && r.among === 'exiledThisWay') { const L = ((ctx && ctx.exiled) || []).filter(o => o && o.zone === 'exile'); const vals = L.map(o => r.stat === 'mv' ? (o.def.mv || 0) : Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0)); return r.agg === 'total' ? vals.reduce((a, b) => a + b, 0) : vals.length ? Math.max(...vals) : 0; }   // T222
     if (r.what === 'exiledWithSrc') { const sc = ctx && ctx.src; return sc ? all.reduce((k, h) => k + h.you.exile.filter(o => o.exiledWith === sc && (!r.kind || o.def.types.has(r.kind))).length, 0) : 0; }   // T222 (T326 day C: r.kind, of one card type)
+    if (r.what === 'aimedMv') { const os = [...new Set([...((ctx && ctx.picked && ctx.picked.values()) || [])].flat().filter(o => o && o.def))]; return os.length ? os.reduce((k, o) => k + (o.def.mv || 0), 0) : null; }   // trip3 (Song of Inspiration)
     if (r.what === 'among' && r.among === 'lastThose') return ((ctx && ctx.last) || []).filter(o => !r.exiled || (o && o.zone === 'exile')).reduce((k, o) => k + ((o && o.def && o.def.mv) || 0), 0);   // T222 (Command the Dreadhorde)
     if (r.what === 'among' && r.among === 'revealedWay') { const cr = src && src.castRevealedWay && src.moves === src.castRevealedWay.moves + 1 ? src.castRevealedWay.cards : null, L = (ctx && ctx.revealedWay) || cr; if (!L) return null; return L.reduce((k, o) => k + ((o && o.def && o.def.mv) || 0), 0); }   // T326
     if (r.what === 'among' && r.among === 'milledThose') { if (!(ctx && ctx.milled)) return null; return ctx.milled.reduce((k, o) => k + (o.def.mv || 0), 0); }   // T184
@@ -2516,6 +2525,8 @@ function evalRd(g, rd, ctx, src) {
       if (rd.gtDmg) { const d = ctx.evt && ctx.evt.amount; return r === rd.orIs || (d != null && r > d); }   // T326 (Sword of Hours)
       if (rd.eqMv) { const o = src || ctx.src; return !!o && r === ((o.def && o.def.mv) || 0); }   // T326 (Captain Rex Nebula)
       return rd.op === '=' ? r === rd.n : rd.op === '<=' ? r <= rd.n : r >= rd.n; }   // effects.js roll_die (rd.mod)
+    case 'roll_reflex': return !!ctx && !ctx.announcing && ctx.dieResult != null;   // trip3 (Slight Malfunction): rolled as the step came up (effects.js)
+    case 'opp_protects': { const xs = ctx && ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : []; if (xs.length !== 1) return undefined; const p = xs[0].protector; return !!p && p !== g && !p.eliminated && (g.livingOpps ? g.livingOpps().some(q => q.game === p) : true); }   // trip3 (Portent Tracker; 310.8)
     case 'target_suspected': { const xs = ctx && ctx.picked ? [...ctx.picked.values()][0] : null; return xs && xs.length ? xs.some(o => o && o.suspected) : undefined; }
     case 'self_suspected': return !!(src && src.suspected);
     case 'first_combat_yours': return !!g.combat && g.combat.index === 0 && (g.table ? g.table.active === g : true);

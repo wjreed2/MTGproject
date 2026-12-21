@@ -281,6 +281,11 @@ function read(e, a, def, where, ptext, prev, effs) {
     // the linked exile's owner), manifest dread itself (701.62: two looked at, one manifested, the other to the graveyard)
     if (/^the exiled card'?s owner manifests dread\b/.test(t)) { rd.who = 'exiled_owner'; rd.dread = true; }
     return rd; }
+  // trip3 (Cloudform, Lightform): "When this enchantment enters, it becomes an Aura with enchant creature. Manifest the top card of your
+  // library and attach this enchantment to it.": the data files the manifest as a "Manifested creature" token; it is the manifest
+  // (701.40), and becoming an Aura is the attach's own (read/attach.js asAura: Game#attach makes it an Aura with enchant creature)
+  if (tok && /^manifested creature$/.test(name) && /^it becomes an aura with enchant creature\. manifest the top card of your library$/.test(t)
+    && a && a.kind === 'triggered' && ((a.effects || []).some(x => x && x.op === 'attach' && /^attach this enchantment to it\.?$/i.test(String(x.text || '').trim())))) { rd.form = 'manifest'; return rd; }
   // ── Attractions (Unfinity, 701.51a, 717): opening puts the top card of the player's Attraction deck onto the battlefield.
   // No deck here has an Attraction deck (a Commander deck has none), so it does nothing (form 'attraction': the handler notes it)
   if (/^open an attraction\b/.test(t)) { rd.form = 'attraction'; return rd; }

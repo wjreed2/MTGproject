@@ -296,6 +296,10 @@ const READ = [
   // each other player" (Wild Mammoth, Thoughtbound Primoc): one player alone at the top
   [/^if a player (has more life|controls more ([a-z]+)) than each other player$/, m => (m[2] && m[2] !== 'creatures' && !require('./filter').isSub(m[2].replace(/s$/, '')) ? null : { k: 'unique_most', by: m[2] ? (m[2] === 'creatures' ? { type: 'creature' } : { sub: m[2].replace(/s$/, '') }) : 'life' })],
   [/^if it'?s the first combat phase of your turn$/, () => ({ k: 'first_combat_yours' })],   // Tifa, Martial Artist
+  [/^if an opponent protects it$/, () => ({ k: 'opp_protects' })],
+  // trip3 (Slight Malfunction): "Roll a six-sided die. When you do, …": the roll, then its reflexive trigger (603.12; effects.js rolls
+  // as the step comes up, ctx.dieResult; "X is the result" is that roll); its targets are chosen after the roll
+  [/^roll an? (four|six|eight|ten|twelve|twenty)-sided die\. when you do$/, m => ({ k: 'roll_reflex', sides: ({ four: 4, six: 6, eight: 8, ten: 10, twelve: 12, twenty: 20 })[m[1]] })],   // trip3 (Portent Tracker): the target battle's protector (310.8) is one of your opponents
   [/^if it'?s suspected$/, () => ({ k: 'target_suspected' })],             // Agrus Kos: the creature the branch's own effect targets
   [/^if this creature is suspected$/, () => ({ k: 'self_suspected' })],    // Frantic Scapegoat
   // T291: "If you don't control a Human, you lose life equal to that creature's toughness" (Dire Tactics) is a control check, not
@@ -1637,7 +1641,8 @@ const mentionsD20 = text => { if (!D20.has(text)) D20.set(text, /\bd20\b/i.test(
 /** T326 (Diviner's Portent): "Roll a d20 and add the number of cards in your hand." — the change to a d20 table's roll that the
  *  condition evaluator makes when no roll effect of the ability rolled it (filter.js): { sign, what } or null. */
 const D20MOD = { 'the number of cards in your hand': 'hand', 'the greatest power among creatures you control': 'max_power',
-  'the toughness of the creature you sacrificed this way': 'sac_tough', 'the number of creature cards in your graveyard that were put there from the battlefield this turn': 'gy_bf_turn' };   // (T326: Danse Macabre, Revivify)
+  'the toughness of the creature you sacrificed this way': 'sac_tough', 'the number of creature cards in your graveyard that were put there from the battlefield this turn': 'gy_bf_turn',
+  'the total mana value of those cards': 'aimed_mv' };   // (trip3: Song of Inspiration, the cards it targeted)   // (T326: Danse Macabre, Revivify)
 const d20Mod = text => { const m = /\broll a d20 and (add|subtract) ([^.]+)\./i.exec(String(text || '')); const what = m && D20MOD[m[2].toLowerCase().trim()]; return what ? { sign: m[1].toLowerCase() === 'add' ? 1 : -1, what } : null; };
 /** Kari Zev's Expertise: "cast a spell with mana value N or less from your hand without paying its mana cost". */
 const FREECAP = new Map();
@@ -1894,6 +1899,13 @@ function joinWhenYouDoAt(abilities, i) {
   // reflexive trigger of a thing done, 603.12; reflexSplit still pairs the verbs)
   if (!/\.$/.test(String(a.text || '').trim()) || /\bwhen (?:you|they) do\b/i.test(String(a.text || ''))) return null;
   if (!Array.isArray(a.effects) || !a.effects.length || !Array.isArray(b.effects) || !b.effects.length) return null;
+  // trip3 (Nevinyrral, Urborg Tyrant: "When Nevinyrral dies, you may pay {1}. When you do, destroy all artifacts, creatures, and
+  // enchantments."): the data filed the reflexive step twice, inside the "you may pay" branch (its sub) and as a trigger of its own:
+  // the branch alone, the cost paid then the step done (the one trigger)
+  { const br = a.effects.length === 1 && a.effects[0] && a.effects[0].op === 'branch' && a.effects[0].condition && /^you may pay (?:\{[^}]+\})+$/i.test(String(a.effects[0].condition.text || '').trim()) ? a.effects[0] : null;
+    const strip = x => JSON.stringify(x, (k, v) => (k === 'text' || k === 'condition' || k === 'rd' ? undefined : v));   // (rd: a reading a reader left on the data)
+    if (br && Array.isArray(br.sub) && br.sub.length === b.effects.length && br.sub.every((x, k) => strip(x) === strip(b.effects[k])) && b.trigger && a.trigger && b.trigger.event === a.trigger.event)
+      return Object.assign({}, a, { text: String(a.text).trim() + ' ' + String(b.text).trim() }); }
   const j = Object.assign({}, a, { text: String(a.text).trim() + ' ' + String(b.text).trim(), effects: a.effects.concat(b.effects) });
   return reflexSplit(j) === a.effects.length ? j : null;
 }

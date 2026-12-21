@@ -518,7 +518,7 @@ function read(e, a, def, where, ptext, prev) {
   }  // (Tezzeret, Cruel Captain: "Untap target artifact or creature. If it's an artifact creature, put a +1/+1 counter on it."): a
   // branch's counter with no words of its own, the data's object only the condition's types: "it" is the ability's one target
   // (before: a second target of its own, on another creature)
-  if (!t && ptext && !rd.anaphor && a && Array.isArray(a.effects) && (aw.match(/\btarget\b/g) || []).length === 1 && /^if it'?s [^,.]+, put an? [a-z+\/0-9-]+ counters? on it\.?$/.test(lc(norm(ptext)))) {
+  if (!t && ptext && !rd.anaphor && a && Array.isArray(a.effects) && (aw.match(/\btarget\b/g) || []).length === 1 && /^if it'?s [^,.]+, put (?:an?|one|two|three|four|five|six|seven|eight|nine|ten|\d+) [a-z+\/0-9-]+ counters? on it\.?$/.test(lc(norm(ptext)))) {   // (trip3 Systems Override: "put ten charge counters on it")
     const te = a.effects.find(x => x && x !== e && x.op !== 'branch' && x.target && x.target.object && !x.target.up_to && /\btarget\b/.test(lc(x.text || '')));
     if (te) { rd.anaphor = 'prev'; Object.defineProperty(rd, 'prevE', { value: te, enumerable: false, configurable: true }); }
   }
@@ -538,6 +538,8 @@ function read(e, a, def, where, ptext, prev) {
   // Sequence): no target, the permanent the search put onto the battlefield (ctx.last), as anaphor 'returned' reads it
   if (!obj && !rd.anaphor && a && Array.isArray(a.effects) && /\bcounters? on it\b/.test(t) && !/\btarget\b/.test(t)
     && a.effects.slice(0, Math.max(0, a.effects.indexOf(e))).some(x => x && x.op === 'search_library' && x.zone_to === 'battlefield')) rd.anaphor = 'returned';
+  // trip3 (Portent Tracker; cards.js rdPrevE): the target an earlier step of the ability holds
+  if (!rd.anaphor && e.rdPrevE) { rd.anaphor = 'prev'; Object.defineProperty(rd, 'prevE', { value: e.rdPrevE, enumerable: false, configurable: true }); }
   // ── a blink's own counter: "If it's a Spirit, put a +1/+1 counter on it" ──
   if (!obj && !rd.anaphor && /\bcounters? on (?:it|that creature|that permanent|them)\b/.test(t || lc(norm(ptext)))) rd.anaphor = 'blinked';
   // ── "distribute N counters among …" ──

@@ -810,6 +810,9 @@ function classify(e, rd, w, at, def, a) {
     const cm = p && p.op === 'choose' && /^(defending player|an opponent|target opponent) chooses an? (nonland )?card (?:in|from) your graveyard$/.exec(lc(p.text).replace(/\.$/, ''));
     if (cm && cm[1] === 'defending player') { rd.form = 'opp_choice'; rd.nonland = !!cm[2]; rd.chooser = 'defending'; return; }
   }
+  // trip3 (Song of Inspiration; cards.js rdAimed): "Return those cards to your hand" after "Choose up to two target permanent cards
+  // in your graveyard": the cards the spell targets (the first row's return holds the target: effects.js gyReturn 'aimed')
+  if (e && e.rdAimed && rd.to === 'hand') { rd.form = 'aimed'; if (e.target && e.target.object) rd.targeted = true; return; }
   if (anaph) { rd.form = 'evt'; return; }
   rd.form = 'pick';
   if (rd.from === 'any' || rd.from === 'opp') { if (rd.control == null) rd.control = 'you'; }
