@@ -24783,5 +24783,22 @@ row("the AI, with three Wastes, equips Everflame in its main phase", () => {
   check('attached to a creature of mine', !!(ir.attachedTo && g.bf.includes(ir.attachedTo)), H.log(/Everflame|attach/, 3));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Lifecraft Engine: "As this Vehicle enters, choose a creature type. / Vehicle creatures you control are the chosen creature type in addition
+// to their other types. / Each creature you control of the chosen type other than this Vehicle gets +1/+1." (read/change_type.js: only a
+// creature type added by a static, so a crewed Vehicle (Game#crew) is matched by filter.js; layers.js keeps the type on it (asCreature)))
+console.log("Lifecraft Engine: a crewed Vehicle is the chosen type too and gets the +1/+1; the crew over, it is no Bear");
+row("Bear chosen: the Bears 3/3, the Elves 1/1; Smuggler's Copter crewed is a Bear, 4/4; uncrewed in the next turn, no Bear", () => {
+  const H = mk({ me: ['Lifecraft Engine', "Smuggler's Copter", 'Grizzly Bears', 'Hill Giant', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Grizzly Bears'); const hg = H.put('me:Hill Giant'); const sc = H.put("me:Smuggler's Copter"); H.put('me:Llanowar Elves'); H.settle();
+  g.pilot.chooseCreatureType = () => 'bear';
+  const L = H.put('me:Lifecraft Engine', 'hand'); g.move(L, 'battlefield'); H.settle();
+  check('Bear chosen; the Bears 3/3, the Elves 1/1', L.chosenType === 'bear' && H.pt('me:Grizzly Bears') === '3/3' && H.pt('me:Llanowar Elves') === '1/1', [L.chosenType, H.pt('me:Grizzly Bears'), H.pt('me:Llanowar Elves')]);
+  check('the Copter uncrewed is no Bear', !(sc.def.subLc || []).includes('bear'), sc.def.subLc);
+  H.t.active = g; g.crew(sc, [hg]); H.settle();
+  check('crewed: a Bear creature, 4/4', g.isCreature(sc) && (sc.def.subLc || []).includes('bear') && H.pt("me:Smuggler's Copter") === '4/4', [g.isCreature(sc), sc.def.subLc, H.pt("me:Smuggler's Copter")]);
+  H.turn('op', {});
+  check('the crew over: no creature, no Bear', !g.isCreature(sc) && !(sc.def.subLc || []).includes('bear'), [g.isCreature(sc), sc.def.subLc]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

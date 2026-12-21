@@ -604,7 +604,11 @@ function readAbility(a, def) {
       if (r.scope.filter && /aren'?t on the battlefield/i.test(String(r.scope.filter.text || '')) && (r.sp.chosen || r.sp.chosenC)) { firstWords = firstWords || c; used.delete(idx); continue; }   // the cards elsewhere too (Conspiracy, Arcane Adaptation): not read
       // "Vehicle creatures you control": a crewed Vehicle is a creature by Game#crew (crewedKey), not by a type change layers.js sees
       // (T326: not "target creature or Vehicle" (Suit Up): filter.js reads that "or" (RF3), a Vehicle that is no creature included)
-      if (r.scope.filter && (r.scope.filter.sub || []).some(x => /^vehicle$/i.test(x)) && (r.scope.filter.types || []).includes('creature') && !/\b(?:creature|artifact)s? or vehicles?\b/i.test(String(r.scope.filter.text || ''))) { firstWords = firstWords || c; used.delete(idx); continue; }
+      // (T326 Lifecraft Engine: "Vehicle creatures you control are the chosen creature type in addition to their other types": only a
+      // creature type added, a static: filter.js matches 'creature' by Game#isCreature, a crewed one included, and crewing dirties the
+      // game, so layers.js re-reads the group as it is crewed and as the crew ends)
+      const crewOnlySubs = r.scope.k === 'each' && r.dur.k === 'static' && r.sp.subs && r.sp.subs.kind === 'creature' && (r.sp.subs.add || []).length && !r.sp.types && !r.sp.pt && !r.sp.loseAbilities && !r.sp.kws && !r.sp.colors;
+      if (!crewOnlySubs && r.scope.filter && (r.scope.filter.sub || []).some(x => /^vehicle$/i.test(x)) && (r.scope.filter.types || []).includes('creature') && !/\b(?:creature|artifact)s? or vehicles?\b/i.test(String(r.scope.filter.text || ''))) { firstWords = firstWords || c; used.delete(idx); continue; }
       // (T326 Foraging Wickermaw: "{1}: Add one mana of any color. This creature becomes that color until end of turn.": in a mana
       // ability, the colour the one mana was made in; Game#pay / #tapForMana give it to the rider as ctx.chosenColor, manaColourOf)
       if ((r.sp.chosen === 'that' || r.sp.chosenC === 'that') && !sibs.some(x => x.op === 'choose') && !(r.sp.chosenC === 'that' && !r.sp.chosen && r.scope.k === 'self' && r.dur.k === 'eot' && manaColourOf(a))) { firstWords = firstWords || c; used.delete(idx); continue; }

@@ -111,7 +111,7 @@ function collect(h, o, base, srcs, cands0) {
 }
 
 function prune(st) {
-  const cr = st.types.has('creature') || st.types.has('kindred');
+  const cr = st.types.has('creature') || st.types.has('kindred') || !!st.asCreature;
   st.subs = st.subs.filter(s => { const k = KIND(s); return k === 'creature' ? cr : k === 'land' ? st.types.has('land') : k === 'artifact' ? st.types.has('artifact') : st.types.has('enchantment'); });
   if (!cr) st.every = false;
 }
@@ -149,6 +149,10 @@ function compute(base, effs) {
     for (let sb of [sp.subs, sp.subs2]) {
       if (!sb) continue;
       sb = chosenSubs(sb, ef.src);
+      // (T326 Lifecraft Engine: "Vehicle creatures you control are the chosen creature type …": a group of creatures, so what it applies to
+      // was a creature as it was matched (filter.js, Game#isCreature: a crewed Vehicle, a creature by Game#crew and no type of layers.js):
+      // the creature types it adds stay (prune))
+      if (sb.kind === 'creature' && ef.ent && ef.ent.rd && ef.ent.rd.scope && ef.ent.rd.scope.k === 'each' && ((ef.ent.rd.scope.filter || {}).types || []).includes('creature')) st.asCreature = true;
       if (sb.set) { st.subs = st.subs.filter(s => KIND(s) !== sb.kind); if (sb.kind === 'creature') st.every = false; for (const s of sb.set) addSub(st, s); if (sb.kind === 'land' && sp.landSet) st.landSet = Math.max(st.landSet || 0, ef.ts) || true; }
       else for (const s of sb.add) addSub(st, s);
     }
