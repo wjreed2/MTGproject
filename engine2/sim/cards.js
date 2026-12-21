@@ -2510,6 +2510,11 @@ function keywordTriggers(def) {
       if (e.n && /^creature type of your choice$/i.test(String(e.n.formula || '').trim())) delete e.n;
       Object.defineProperty(e, 'typeChoice', { value: true, enumerable: false, configurable: true, writable: true });
     }
+    // trip3 (Extinction: "Destroy all creatures of the creature type of your choice"): the same choice as it resolves, for a destroy
+    if (e && e.op === 'destroy' && e.target && e.target.object && /^(?:creatures )?of the creature type of your choice$/i.test(String(e.target.object.text || '').trim()) && /^destroy all creatures of the creature type of your choice\.?$/i.test(String(e.text || r.a.text || '').trim())) {
+      e.target = Object.assign({}, e.target, { object: Object.assign({}, e.target.object, { types: ['creature'], text: 'of the chosen type', all: true }) });
+      Object.defineProperty(e, 'typeChoice', { value: true, enumerable: false, configurable: true, writable: true });
+    }
     // T326 (Curse of the Pierced Heart): "this Aura deals 1 damage to that player or a planeswalker that player controls" filed as a
     // modal of two damages (the player, a planeswalker): one damage to that player, its controller may pick one of that player's
     // planeswalkers instead (read/damage.js orWalker), not a mode chosen as it goes on the stack

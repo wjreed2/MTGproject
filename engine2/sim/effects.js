@@ -21700,7 +21700,7 @@ function runList0(g, list, ctx) {
       }
       // T326 batch E (Karona, False God; cards.js typeChoice): "creatures of the creature type of your choice": chosen as it resolves
       if (!ctx.announcing && ctx.src && e.typeChoice && !ctx.typeChosen) {
-        ctx.typeChosen = true; ctx.src.chosenType = g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, ctx.src, {}) : g.chosenType;
+        ctx.typeChosen = true; ctx.src.chosenType = g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, ctx.src, e.op === 'destroy' ? { harm: true } : {}) : g.chosenType;   // (trip3 Extinction: a destroy picks the type that harms the others most)
         if (ctx.src.chosenType) g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenType}`);
       }
       const t0 = ctx.effText; ctx.effText = e.text || ctx.parentText || t0;

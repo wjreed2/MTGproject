@@ -3022,6 +3022,14 @@ row('Thriving Skyclaw: enters with three energy; attacking, it pays {E}{E}{E} fo
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Extinction: the type chosen as it resolves (Giant: two opponents\' Hill Giants) is destroyed; the Ogre and my Elves stay', () => {
+  const H = mk({ me: ['Extinction', 'Llanowar Elves'], op: ['Hill Giant', 'Gray Ogre'], op2: ['Hill Giant'] }, { ai: true, cards });
+  H.put('me:Llanowar Elves'); H.put('op:Hill Giant'); H.put('op:Gray Ogre'); H.put('op2:Hill Giant');
+  H.put('me:Extinction', 'hand'); H.cast('me:Extinction', { pool: ['B', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('both Hill Giants destroyed, the rest stay', JSON.stringify([H.bf('me'), H.bf('op'), H.bf('op2')]) === JSON.stringify([['Llanowar Elves'], ['Gray Ogre'], []]), [H.bf('me'), H.bf('op'), H.bf('op2'), H.log(/chooses|destroy/)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
