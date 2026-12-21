@@ -1774,6 +1774,10 @@ function finishDef(def) {
     if (a.kind === 'static') for (const e of a.effects || []) {
       const ct = e && e.op === 'pump' && e.condition && String(e.condition.text || '').trim().replace(/\.$/, '').toLowerCase();
       if (ct && /^for each [^.]+$/.test(ct) && String(e.text || '').trim().replace(/\.$/, '').toLowerCase().endsWith(' ' + ct)) e.condition = null; }
+    // trip3 (Thriving Skyclaw: "you may pay {E}{E}{E}. If you do, put a +1/+1 counter on it" with the condition filed as "you pay
+    // {E}{E}{E}"): the printed words (read/branch.js "you may pay … if you do"), as its siblings have them
+    for (const e of a.effects || []) { const pm = e && e.condition && /^you pay ((?:\{e\})+)$/i.exec(String(e.condition.text || '').trim());
+      if (pm && new RegExp('\\byou may pay ' + pm[1].replace(/[{}]/g, '\\$&') + '\\. if you do\\b', 'i').test(String(a.text || ''))) e.condition = Object.assign({}, e.condition, { text: 'you may pay ' + pm[1] + '. If you do' }); }
     // trip3 (Beckoning Will-o'-Wisp: "Creatures attacking the last chosen player get +1/+0", its subject filed as the static's condition
     // too): the subject is the applies_to filter's (its text), not a true / false
     if (a.kind === 'static' && a.applies_to && a.applies_to.text) for (const e of a.effects || []) {

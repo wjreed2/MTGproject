@@ -18945,6 +18945,13 @@ function mayPay(g, ctx, list) {
   const cost = m[1] ? parseCost(m[1].toUpperCase()) : null, life = +m[2] || 0;
   // "Otherwise, you may pay {X}. When you do, …" (Rose Room Treasurer) is the other arm of a condition: runList reads it there.
   if (cost && cost.x && /\botherwise,\s*$/i.test(ctx.abilityText.slice(0, m.index))) return null;
+  // trip3 (Thriving Skyclaw: "you may pay {E}{E}{E}. If you do, put a +1/+1 counter on it" with no remove_counter of its own in the
+  // data): only energy, nothing else pays it: paid here from the player's counters (107.14), when there is enough
+  if (/^(?:\{E\})+$/i.test(m[1] || '') && !life && !m[3] && !(list || []).some(e => e && e.op === 'remove_counter')) {
+    const n = m[1].length / 3, pc = g.you.pcounters = g.you.pcounters || {}, can = (pc.energy || 0) >= n;
+    const yes = can && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: null, life: 0, energy: n }) : true);
+    if (!yes) { g.note(`    ${can ? 'does not pay' : "can't pay"} ${n} energy`); return out; }
+    pc.energy -= n; g.note(`    pays ${n} energy`); out.paid = true; return out; }
   if (/\{E\}/i.test(m[1] || '')) return null;   // energy (107.14) is a player's counters: the remove_counter effect pays it (read/remove_counter.js form 'energy')
   if (cost && cost.x) return null;          // "you may pay {X}. If you do": the X is read by runList's branches (Relentless Dead, Well of Lost Dreams)
   // Live play: the person decides (and pays) for their own ability.

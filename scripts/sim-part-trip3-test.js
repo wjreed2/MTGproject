@@ -3010,6 +3010,18 @@ row('Lost in the Woods: a Forest on top removes the attacking Hill Giant from co
   }
 });
 
+row('Thriving Skyclaw: enters with three energy; attacking, it pays {E}{E}{E} for a +1/+1 counter; with no energy left, nothing', () => {
+  const H = mk({ me: ['Thriving Skyclaw'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), en = () => (g.you.pcounters || {}).energy || 0;
+  H.put('me:Thriving Skyclaw', 'hand'); H.cast('me:Thriving Skyclaw', { pool: ['R', 'R', 'C', 'C'] }); H.settle();
+  const sc = g.bf.find(o => o.def.name === 'Thriving Skyclaw'); check('three energy', en() === 3, g.you.pcounters);
+  sc.sick = false; H.turn('me', { attack: [['me:Thriving Skyclaw', 'op']] }); H.settle();
+  check('paid: a +1/+1 counter, no energy', ((sc.counters || {})['+1/+1'] || 0) === 1 && en() === 0, [sc.counters, en()]);
+  H.turn('me', { attack: [['me:Thriving Skyclaw', 'op']] }); H.settle();
+  check('no energy: still one counter', ((sc.counters || {})['+1/+1'] || 0) === 1, sc.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
