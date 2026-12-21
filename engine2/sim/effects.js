@@ -8946,6 +8946,14 @@ const OPS = {
       const host = (g.pilot.chooseCreatures(g, hs, 1, 'attach', ctx) || []).find(o => hs.includes(o)) || hs[0];
       return put(w, host);
     }
+    if (rd.form === 'put_to_evt') {
+      // T326 (Rohirrim Chargers, read/attach.js): the Equipment just put onto the battlefield, onto the trigger's creature (it can't: it stays, 701.3b)
+      if (ctx.announcing) return false;
+      const w = (ctx.putWay || ctx.last || []).find(o => o && o.zone === 'battlefield' && wearable(o));
+      const host = ctx.evt && ctx.evt.obj;
+      if (!w || !host || host.zone !== 'battlefield' || host.phasedOut || !fits(w, host)) return false;
+      return put(w, host);
+    }
     if (rd.form === 'made_to_yours') {
       // T11: "attach it to a creature you control": chosen as it resolves, not targeted
       if (ctx.announcing) return false;
@@ -17230,7 +17238,7 @@ function putOf(g, e, ctx, rd, f) {
       return picks.length > 0;
     }
     // T20: "put that card onto the battlefield" after a reveal-until: the one card it found, not every revealed permanent
-    if (rd.that && ctx.revealHits && ctx.revealHit !== undefined) { const o = ctx.revealHit; ctx.revealHit = null; if (!o || o.zone !== 'library' || !o.def.isPermanent) return false; g.move(o, 'battlefield', { tapped }); g.note(`    put onto the battlefield: ${o.def.name}`); ctx.revealed = ctx.revealed.filter(x => x.zone === 'library'); return o.zone === 'battlefield'; }
+    if (rd.that && ctx.revealHits && ctx.revealHit !== undefined) { const o = ctx.revealHit; ctx.revealHit = null; if (!o || o.zone !== 'library' || !o.def.isPermanent) return false; g.move(o, 'battlefield', { tapped }); g.note(`    put onto the battlefield: ${o.def.name}`); ctx.revealed = ctx.revealed.filter(x => x.zone === 'library'); ctx.putWay = o.zone === 'battlefield' ? [o] : [];   /* (T326 Rohirrim Chargers: attach put_to_evt) */ return o.zone === 'battlefield'; }
     const fx = e.n && e.n.kind === 'count' ? Object.assign({}, e.n.of, { zone: null, controller: null }) : rd.fText ? Object.assign({}, f, { text: rd.fText }) : f;   // (T326 rd.fText: Isolated Watchtower)
     let picks = ctx.revealed.filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, fx, o, ctx.src));
     // T326 (Smelting Vat, read/play_from_zone.js rd.totalMvCap): up to rd.upToN of them, mana values summed within the sacrificed

@@ -1089,9 +1089,13 @@ function exertRead(def, lines) {
       const tr = (def.triggers || []).filter(r => r.a && r.a.trigger && r.a.trigger.event === 'attack' && String(r.a.text || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim() === lc.replace(/\s+/g, ' '));
       if (m[2] && tr.length !== 1) return { unread: l.trim() };
       out.rec = tr[0] || null;
-      if (!m[2]) return { unread: l.trim() };   // "you may exert …" with nothing of its own: only a "whenever you exert" watcher uses it
+      // "you may exert …" with nothing of its own: only a "whenever you exert" watcher uses it (T326, Rohirrim Chargers: its own such
+      // watcher, read/trigger_state_trigger.js exerts): exerted as it attacks when its pilot wants (Game#_plainExerts), else unread
+      if (!m[2] && !m[1] && (def.triggers || []).some(r => r.a && /^whenever you exert a creature, /i.test(String(r.a.text || '').trim()))) { out.plain = true; continue; }
+      if (!m[2]) return { unread: l.trim() };
       continue;
     }
+    if (/^whenever you exert a creature, /.test(lc)) continue;   // T326 (Rohirrim Chargers): the watcher, read/trigger_state_trigger.js exerts
     if (COST.test(lc)) {
       const head = lc.split(':')[0];
       if (!recs.some(r => String((r.a && r.a.text) || '').toLowerCase().split(':')[0].trim() === head.trim())) return { unread: l.trim() };   // the ability is missing from the card data

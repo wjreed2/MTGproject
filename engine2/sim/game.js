@@ -4561,6 +4561,23 @@ class Game {
    * only in a combat the creature was exerted in. Returns false (it does not trigger), a copy of the trigger with its
    * exert condition settled, or null for any other trigger. HumanGame asks the person instead (driver exertStep).
    */
+  /**
+   * T326 (Rohirrim Chargers, read/keyword.js exert plain): "You may exert this creature as it attacks." with no "when you do" of its own:
+   * exerted as it is declared an attacker (701.39a: it won't untap during your next untap step) when the pilot wants it (pilot.exertWanted;
+   * the AI: when it would trigger a "whenever you exert a creature" of yours); "whenever you exert" hears it ('exerts').
+   */
+  _plainExerts(attackers) {
+    for (const src of attackers) {
+      const r = !src.neutered && RKW.kw(src.def, 'exert');
+      if (!r || !r.plain || src.exertedKey === this.turnKey && r.once) continue;
+      const watched = this.bf.some(o => !o.neutered && (o.def.triggers || []).some(x => x.a && x.a.trigger && x.a.trigger.rdState && x.a.trigger.rdState.form === 'exerts'));
+      const want = this.pilot && this.pilot.exertWanted && this.isHuman ? !!this.pilot.exertWanted(this, src, null, attackers) : watched;
+      if (!want) continue;
+      src.frozen = true; src.exerted = true; src.exertedKey = this.turnKey; src.exertNow = this.combat ? this.combat : true;
+      this.note(`    ${src.def.name} is exerted as it attacks`); this.dirty();
+      this.emit('exerts', { obj: src, controller: 'you' });
+    }
+  }
   _exertGate(q) {
     // P55e: a trigger of an exert wording read/keyword.js leaves unread ("whenever you exert a creature"): a gap, nothing done
     if (q && q.src && q.src.def && q.rec && RKW.exertUnreadRec(q.src.def, q.rec)) { this.skip(q.src.def.name, 'exert not read: ' + String(q.rec.a.text || '').slice(0, 80)); return false; }
@@ -4575,6 +4592,7 @@ class Game {
       if (this.pilot && this.pilot.exertWanted && !this.pilot.exertWanted(this, src, target, this.combat ? this.combat.attackers : [])) { src.exertNo = now; return false; }
       src.frozen = true; src.exerted = true; src.exertedKey = this.turnKey; src.exertNow = now;
       this.note(`    ${src.def.name} is exerted as it attacks`); this.dirty();
+      this.emit('exerts', { obj: src, controller: 'you' });   // T326 (Rohirrim Chargers): "whenever you exert a creature"
     }
     return exertSettled(q);
   }
@@ -12092,6 +12110,7 @@ class Game {
       // Myriad (702.116a): a trigger per instance, queued with the other attack triggers below (MYRIAD_REC).
       this.dirty();
       this.note(`attack with ${summarise(attackers.map(o => o.def.name))}`);
+      this._plainExerts(attackers);
       this.attackedThisTurn = true;
       if (attackers.some(o => o.isToken)) this.attackedTokenKey = this.turnKey;   // T20: "during any turn you attacked with a token" (Neyali)
       this.attackersList = (this.attackersKey === this.turnKey ? this.attackersList || [] : []).concat(attackers);   // (Avengers Assemble!, Deepway Navigator: which creatures)
@@ -12872,7 +12891,7 @@ function restatedCond(rec) {
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
 // Every event Game#emit / #_emit is called with (keep in step), plus those read another way: saga chapters
 // (Game#addCounter), "deals damage" / "is dealt damage" (Game#dispatchDamage, damage-events.js).
-const KERNEL_EVENTS = new Set(['fights', 'forages', 'gives_gift', 'trains', 'mentors', 'phases_in', 'becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
+const KERNEL_EVENTS = new Set(['fights', 'exerts', 'forages', 'gives_gift', 'trains', 'mentors', 'phases_in', 'becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
   'combat_damage_to_you', 'counter_placed', 'countered_spell', 'creature_card_gy', 'creature_leaves_gy', 'daynight', 'deal_combat_damage',
   'connives', 'die_roll', 'dies', 'discard', 'draw', 'draw_step', 'dungeon_completed', 'end_step', 'etb', 'exiled', 'exiled_from_hand', 'foretold',
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',

@@ -25660,5 +25660,33 @@ row("Tibalt enters: I get the emblem; +2 exiles each library's top card; I may p
   check('cast it with {G}{G}{G}{G} (Hill Giant is red): it enters under my control', !!info && (g.cast(mine, info), H.settle(), g.bf.some(o => o.def.name === 'Hill Giant')), [!!info, g.bf.map(o => o.def.name)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Rohirrim Chargers: "You may exert this creature as it attacks. / Whenever you exert a creature, reveal cards from the top of your library
+// until you reveal an Equipment card. Put that card onto the battlefield attached to that creature, then put the rest on the bottom of your
+// library in a random order." (read/keyword.js exert plain; read/trigger_state_trigger.js exerts; read/attach.js put_to_evt; Game#_plainExerts))
+console.log("Rohirrim Chargers: exerted as it attacks; the exert digs up an Equipment and attaches it");
+row("Chargers attacks: exerted; Bonesplitter (under a Forest) enters attached to it; the Forest goes to the bottom; Chargers stays tapped next untap", () => {
+  const H = mk({ me: ['Rohirrim Chargers', 'Bonesplitter'], op: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Rohirrim Chargers'); H.settle();
+  { const L = g.you.library, b = H.put('me:Bonesplitter', 'library'); L.splice(L.indexOf(b), 1); L.unshift(b); const f = L.find(o => o.def.name === 'Forest' && o !== b); L.splice(L.indexOf(f), 1); L.unshift(f); const d = L.find(o => o.def.name === 'Plains'); L.splice(L.indexOf(d), 1); L.unshift(d); }
+  const n0 = g.you.library.length, l0 = og.you.life;
+  H.turn('me', { attack: [['me:Rohirrim Chargers', 'op']] });
+  const ch = g.bf.find(o => o.def.name === 'Rohirrim Chargers'), bs = g.bf.find(o => o.def.name === 'Bonesplitter');
+  check('Chargers was exerted; Bonesplitter is on the battlefield attached to it', !!ch && ch.exerted && !!bs && bs.attachedTo === ch, [ch && ch.exerted, bs && bs.attachedTo && bs.attachedTo.def.name, H.log(/exert|Bonesplitter|reveal/i, 10)]);
+  check('the Forest under the Plains drawn went to the bottom', g.you.library[g.you.library.length - 1].def.name === 'Forest', g.you.library.slice(-2).map(o => o.def.name));
+  check('op took Chargers\' power +2 (Bonesplitter attached before damage)', og.you.life === l0 - (g.chars(ch).power), [l0 - og.you.life, g.chars(ch).power]);
+  H.turn('op', {}); H.turn('me', {});
+  check('exerted: Chargers didn\'t untap during my next untap step', g.bf.find(o => o.def.name === 'Rohirrim Chargers').tapped, H.log(/untap|Chargers/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("no Equipment in my library: Chargers is still exerted (it has the watcher); the reveal finds nothing and the cards go back", () => {
+  const H = mk({ me: ['Rohirrim Chargers'], op: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Rohirrim Chargers'); H.settle();
+  const n0 = g.you.library.length;
+  H.turn('me', { attack: [['me:Rohirrim Chargers', 'op']] });
+  check('no Equipment entered; my library keeps its cards (less the draw)', !g.bf.some(o => o.attachedTo) && g.you.library.length === n0 - 1, [g.you.library.length, n0, H.log(/reveal|exert/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

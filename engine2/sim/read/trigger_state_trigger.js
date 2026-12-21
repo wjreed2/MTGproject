@@ -33,6 +33,8 @@ function readState(rec, def) {
     return { unread: 'condition: ' + cond, foreign: true };
   }
   if (AWB.unlocksRoom(rec)) return { form: 'room', hear: 'room_unlocked', condRead: true };
+  // T326 (Rohirrim Chargers): "Whenever you exert a creature, …": Game emits 'exerts' as a creature of yours is exerted (701.39; evt.obj, that creature)
+  if (/^whenever you exert a creature, /.test(t) && (!cond || /^(?:whenever )?you exert a creature$/.test(cond))) return { form: 'exerts', hear: 'exerts', condRead: true };
   // T326 (Neyith of the Dire Hunt: "Whenever one or more creatures you control fight or become blocked, …"): the fight half (effects.js fight
   // emits 'fights' to each fighter's controller, once a fight); the data's becomes_blocked record of the same words is the other half
   if (/^whenever one or more creatures you control fight or become blocked, /.test(t)) return { form: 'fights', hear: 'fights', condRead: true };
@@ -151,6 +153,7 @@ function fits(g, rd, evt, src) {
   if (rd.form === 'room') return !!evt && evt.controller !== 'opp';
   if (rd.form === 'crewed') return !!evt && evt.obj === src;
   if (rd.form === 'fights') return !!evt && evt.controller !== 'opp';   // (T326 Neyith)
+  if (rd.form === 'exerts') return !!evt && evt.controller !== 'opp' && !!evt.obj;   // (T326 Rohirrim Chargers)
   if (!evt) return false;
   if (rd.form === 'monarch') {
     if (rd.who === 'you' ? evt.controller === 'opp' : rd.who === 'opp' ? evt.controller !== 'opp' : false) return false;
