@@ -574,7 +574,7 @@ class Game {
       const { src, e } = ce;
       if (ce.self ? src !== obj : !F.matches(this, ce.filter, obj, src, null, { basePT: true })) continue;
       ctx.obj = obj;
-      if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'gy_mirror') { if (!(blk && (src.ts || 0) < blk.ts)) this.gyMirror(ch, e.rd.mirror, src, e.rd.pool); continue; }   // T326 (Cairn Wanderer): its condition is the graveyards'
+      if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'gy_mirror') { if (!(blk && (src.ts || 0) < blk.ts)) for (const k of [].concat(e.rd.mirror)) this.gyMirror(ch, k, src, e.rd.pool); continue; }   // T326 (Cairn Wanderer): its condition is the graveyards'
       if (e.condition) { ctx.src = ce.holder ? obj : src; const cr = ce.holder ? F.condition(this, e.condition, { src: obj, obj }) : this._staticCond(c, e.condition, ctx); if (cr == null && e.op === 'grant_keyword') this.skip(src.def.frontName || src.def.name, 'grant_keyword: condition not read: ' + (e.condition.text || '(no words)')); if (cr !== true) continue; }
       ctx.src = src;
       if (COV.COV.on) COV.staticHit(src, ce.rec, this);
@@ -3040,7 +3040,8 @@ class Game {
   /** T326 (Cairn Wanderer; read/grant_keyword.js 'gy_mirror'): `kw` while a creature card in any graveyard has it; landwalk and
    *  protection: every landwalk / protection quality such a card has (702.14c, 702.16). */
   gyMirror(ch, kw, src, pool) {
-    const cards = []; for (const h of this.table ? this.table.games : [this]) for (const c of pool === 'exiled' ? h.you.exile : h.you.graveyard) if (c.def && (pool === 'exiled' ? c.exiledWith === src && !c.faceDown : c.def.isCreature)) cards.push(c);   // (e2 'exiled': Eater of Virtue's cards exiled with it)
+    const cards = []; for (const h of this.table ? this.table.games : [this]) for (const c of pool === 'exiled' ? h.you.exile : h.you.graveyard) if (c.def && (pool === 'exiled' ? c.exiledWith === src && !c.faceDown : c.def.isCreature)) cards.push(c);
+    if (pool === 'crafted') { cards.length = 0; for (const c of (src && src.craftedWith) || []) if (c && c.zone === 'exile' && c.def) cards.push(c); }   // c5c34c (Wretched Bonemass): the cards its craft exiled (702.167c)   // (e2 'exiled': Eater of Virtue's cards exiled with it)
     const has = (d, k) => !!(d.keywords && d.keywords.has(k)) && !(d.rdKw && d.rdKw[k] && d.rdKw[k].notPrinted);
     if (kw === 'landwalk') { for (const c of cards) for (const k of (c.def.keywords ? c.def.keywords.keys() : [])) if (/walk$/.test(k) && has(c.def, k)) ch.keywords.add(k); return; }
     if (kw === 'protection') { for (const c of cards) { const qs = has(c.def, 'protection') ? RKW.protFrom(c.def) : null; for (const q of qs || []) { ch.keywords.add('protection'); (ch.prot = ch.prot || []).push('from ' + q); (ch.protSrc = ch.protSrc || [])[ch.prot.length - 1] = src; } } return; }

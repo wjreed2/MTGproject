@@ -2349,5 +2349,22 @@ row("Vincent's Limit Break with five lands: a costlier tier, base 5/2 or 7/2 unt
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Altar of the Wretched // Wretched Bonemass: crafted with creatures; Bonemass is the total power of the materials and has each of flying, first strike, …, vigilance an exiled material has");
+row('craft Altar of the Wretched with Serra Angel and Typhoid Rats from my graveyard: Wretched Bonemass 5/5 with flying, vigilance and deathtouch, no trample', () => {
+  const N = 'Altar of the Wretched // Wretched Bonemass';
+  const H = mk({ me: [N, 'Serra Angel', 'Typhoid Rats', 'Swamp x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const al = H.put('me:' + N); H.settle(); al.sick = false;
+  const ms = ['Serra Angel', 'Typhoid Rats'].map(n => H.find('me:' + n, ['library', 'hand'])); for (const c of ms) g.move(c, 'graveyard');
+  const r = H.activate('me:' + N, 0, { pool: ['B', 'B', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  const bm = g.bf.find(x => x.def.name === 'Wretched Bonemass');
+  check('crafted: Wretched Bonemass on the battlefield, both materials exiled', !!r && !!bm && ms.every(c => c.zone === 'exile'), [!!r, !!bm, ms.map(c => c.zone), H.log().slice(-4)]);
+  if (!bm) return;
+  check('5/5 (4 + 1)', H.pt('me:Wretched Bonemass') === '5/5', [H.pt('me:Wretched Bonemass')]);
+  check('flying, vigilance, deathtouch; not trample or haste', ['flying', 'vigilance', 'deathtouch'].every(k => g.hasKw(bm, k)) && !g.hasKw(bm, 'trample') && !g.hasKw(bm, 'haste'), [['flying', 'vigilance', 'deathtouch', 'trample', 'haste'].map(k => k + ':' + g.hasKw(bm, k))]);
+  g.move(ms[0], 'graveyard'); g.dirty();
+  check('Serra Angel leaves exile: no flying or vigilance, deathtouch stays', !g.hasKw(bm, 'flying') && !g.hasKw(bm, 'vigilance') && g.hasKw(bm, 'deathtouch'), [['flying', 'vigilance', 'deathtouch'].map(k => k + ':' + g.hasKw(bm, k))]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

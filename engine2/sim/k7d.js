@@ -106,6 +106,9 @@ function craftDefault(g, spec, cands) {
   const xs = cands.slice().sort((a, b) => cost(a) - cost(b));
   if (spec.each) { const out = []; for (const w of spec.each) { const o = xs.find(x => !out.includes(x) && fits(g, x, spec, w)); if (!o) return null; out.push(o); } return craftOk(g, spec, out) ? out : null; }
   if (spec.share) { for (const ty of TYPES) { const ys = xs.filter(o => o.def.types.has(ty)); if (ys.length >= 2) return ys.slice(0, 2); } return null; }
+  // c5c34c (Wretched Bonemass, Mastercraft Raptor): "one or more": every graveyard card that fits too (free materials; the back
+  // face counts them: total power, keywords), at least n
+  if (spec.orMore && xs.length >= spec.n) { const gy = xs.filter(o => o.zone === 'graveyard'); return gy.length >= spec.n ? gy : xs.slice(0, spec.n); }
   return xs.length >= spec.n ? xs.slice(0, spec.n) : null;
 }
 function craftParse(def) {
@@ -157,6 +160,9 @@ const VERIFIED = new Set([
   // trip3: scripts/sim-part-trip3-test.js (crafted with four nonlands with activated abilities; Locus has each of their abilities,
   // once each turn, and copies it)
   'The Enigma Jewel', 'The Enigma Jewel // Locus of Enlightenment',
+  // c5c34c: scripts/sim-part-c5-test.js (crafted with two creature cards from the graveyard; Bonemass's size and the keywords of the
+  // exiled materials, lost when one leaves exile)
+  'Altar of the Wretched', 'Altar of the Wretched // Wretched Bonemass',
 ]);
 function audit(def) {
   const out = (def.k7dUnread || []).slice();
