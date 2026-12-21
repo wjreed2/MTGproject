@@ -162,7 +162,7 @@ const LOCKS = [
   [/(?:^|\n)activated abilities of sources with the chosen name cost \{(\d+)\} more to activate unless they'?re mana abilities\.?(?:$|\n)/i, m => ({ kind: 'act_tax', n: +m[1], nonmana: true, all: true, chosenName: true })],
   // T326 (Skyseer's Chariot): the same with no "unless they're mana abilities": mana abilities too (Table#actTax / #manaActTax)
   [/(?:^|\n)activated abilities of sources with the chosen name cost \{(\d+)\} more to activate\.?(?:$|\n)/i, m => ({ kind: 'act_tax', n: +m[1], mana: true, all: true, chosenName: true })],
-  [/(?:^|\n)((?:[a-z]+(?:,? and [a-z]+)? )?)spells your opponents cast cost \{(\d+)\} more/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]) })],
+  [/(?:^|\n)((?:[a-z]+(?:,? and [a-z]+)? )?)spells your opponents cast cost \{(\d+)\} more(?! to cast for each target)/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]) })],   // (c5c34c: Hinata's "for each target" is Game#tgtCostRules')
   // T215: "Spells with the chosen name cost {N} more to cast" (Disruptor Flute): every player's, the name its permanent chose
   // as it entered (o.chosenName, read/choose.js; Table#spellTax)
   [/(?:^|\n)spells with the chosen name cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], all: true, chosenName: true })],

@@ -3016,5 +3016,51 @@ row("Ertai's Meddling: X can't be 0 (with only {U}, not castable)", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Hinata, Dawn-Crowned: spells you cast cost {1} less for each target; spells your opponents cast cost {1} more for each target (601.2f: the targets are chosen first). Battlefield Thaumaturge: instants and sorceries you cast cost {1} less for each creature they target; heroic: hexproof");
+function tgtCost(me, op) {
+  const H = mk({ me: me.concat(['Mountain x20']), op: op.concat(['Elite Vanguard', 'Mountain x20']), op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); myTurn(H);
+  return { H, g, o, ev: H.put('op:Elite Vanguard') };
+}
+row("my Hinata: Arc Trail (two targets) cast with {R} alone: {2} less", () => {
+  const { H, g, o } = tgtCost(['Hinata, Dawn-Crowned', 'Arc Trail'], []);
+  H.put('me:Hinata, Dawn-Crowned');
+  const l0 = o.you.life + H.G('op2').you.life;
+  const r = H.cast('me:Arc Trail', { pool: ['R'] });
+  check('cast for {R}: {2} less for its two targets', !!r && H.log(/Arc Trail: \{2\} less for its targets/).length === 1, [!!r, H.log(/Arc|less|cast/, 4)]);
+  check('3 damage dealt', H.log(/damage/).length >= 1 || o.you.life + H.G('op2').you.life < l0, H.log(/damage|Arc/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("my Hinata: Hill Giant (no target) costs its full {3}{R}", () => {
+  const { H, g } = tgtCost(['Hinata, Dawn-Crowned', 'Hill Giant'], []);
+  H.put('me:Hinata, Dawn-Crowned');
+  check('not castable with {R}{R}{R}', !H.cast('me:Hill Giant', { pool: ['R', 'R', 'R'] }));
+  check('castable with {R}{R}{R}{R}', !!H.cast('me:Hill Giant', { pool: ['R', 'R', 'R', 'R'] }));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's Hinata: my Lightning Bolt at op costs {1} more: not castable with {R}, castable with {R}{R}", () => {
+  const { H, g, o } = tgtCost(['Lightning Bolt'], ['Hinata, Dawn-Crowned']);
+  H.put('op:Hinata, Dawn-Crowned');
+  check('{R} alone: not castable', !H.cast('me:Lightning Bolt', { pool: ['R'] }));
+  const l0 = o.you.life + H.G('op2').you.life;
+  check('{R}{R}: cast, {1} more for its target', !!H.cast('me:Lightning Bolt', { pool: ['R', 'R'] }) && H.log(/Lightning Bolt: \{1\} more for its targets/).length === 1, H.log(/Bolt|more/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("my Battlefield Thaumaturge: Searing Spear at op's Elite Vanguard costs {R}; at a player it costs {1}{R}", () => {
+  const { H, g, o, ev } = tgtCost(['Battlefield Thaumaturge', 'Searing Spear', 'Searing Spear'], []);
+  H.put('me:Battlefield Thaumaturge');
+  const r = H.cast('me:Searing Spear', { pool: ['R'], aim: ev });
+  check('{R}: Searing Spear at Elite Vanguard, {1} less; it died', !!r && ev.zone === 'graveyard' && H.log(/Searing Spear: \{1\} less for its targets/).length === 1, [!!r, ev.zone, H.log(/Spear|less/, 4)]);
+  check('{R} at op: not castable (no creature target, no cut)', !H.cast('me:Searing Spear', { pool: ['R'], aim: o }));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Battlefield Thaumaturge, heroic: Giant Growth on it: +3/+3 and hexproof until end of turn", () => {
+  const { H, g } = tgtCost(['Battlefield Thaumaturge', 'Giant Growth'], []);
+  const bt = H.put('me:Battlefield Thaumaturge');
+  H.cast('me:Giant Growth', { pool: ['G'], aim: bt });
+  check('hexproof and 5/4', g.hasKw(bt, 'hexproof') && H.pt('me:Battlefield Thaumaturge') === '5/4', [g.hasKw(bt, 'hexproof'), H.pt('me:Battlefield Thaumaturge')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

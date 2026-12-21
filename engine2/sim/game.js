@@ -5366,6 +5366,40 @@ class Game {
     this.cast(o, info);
     if (o.zone === 'exile') { o.playableUntil = pu; o.playLess = pl; }
   }
+  /** c5c34c: the statics that change a spell's cost by its targets: Hinata, Dawn-Crowned ("Spells you cast cost {1} less to cast
+   *  for each target." / "Spells your opponents cast cost {1} more …"), Battlefield Thaumaturge ("Each instant and sorcery spell you
+   *  cast costs {1} less to cast for each creature it targets."). [{ per: -1 | 1, what: 'any' | 'creature' }] */
+  tgtCostRules(obj) {
+    const d = obj && obj.def; if (!this.table || !d || d.isPermanent) return [];
+    const out = [];
+    for (const h of this.table.games) if (!h.eliminated) for (const o of h.bf) { if (o.neutered || o.phasedOut) continue;
+      for (const rec of o.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+        const t = String((e && e.text) || '').trim().toLowerCase().replace(/\.$/, '');
+        if (t === 'spells you cast cost {1} less to cast for each target' && h === this && h.active(o, rec)) out.push({ per: -1, what: 'any' });
+        else if (t === 'spells your opponents cast cost {1} more to cast for each target' && h !== this && h.active(o, rec)) out.push({ per: 1, what: 'any' });
+        else if (t === 'each instant and sorcery spell you cast costs {1} less to cast for each creature it targets' && h === this && h.active(o, rec) && (d.types.has('instant') || d.types.has('sorcery'))) out.push({ per: -1, what: 'creature' });
+      } }
+    return out;
+  }
+  /** The targets the spell would take now (its statics announced, nothing chosen for good); the person's seat: its target words. */
+  tgtCostPre(obj) {
+    const d = obj.def;
+    if (this.isHuman) {   // (no asking while the cost is figured: every target its words name, a creature where they allow one)
+      const es = (d.statics || []).flatMap(r => (r.a && r.a.effects) || []).filter(e => e && e.target && /\btarget\b/i.test(String(e.text || '')));
+      return { est: { n: es.reduce((k, e) => k + ((e.target && e.target.n_targets) || 1), 0), c: es.filter(e => { const ts = (e.target.object && e.target.object.types) || []; return ts.includes('creature') || effects.aimKindsOf(e).creatures; }).reduce((k, e) => k + ((e.target && e.target.n_targets) || 1), 0) } };
+    }
+    const pre = { src: obj, x: 0, spell: true, want: null, aim: null };
+    const sv = this.wantTarget; this.wantTarget = null;
+    try { for (const rec of d.statics || []) effects.announce(this, rec.a.effects, pre); } catch (_) { /* counted as none */ } finally { this.wantTarget = sv; }
+    return pre;
+  }
+  /** The generic change (negative: less) the rules make for those targets. */
+  tgtCostDelta(rules, pre) {
+    if (!rules.length || !pre) return 0;
+    const n = pre.est ? pre.est.n : effects.targetCount({ ctx: pre });
+    const c = pre.est ? pre.est.c : new Set(this.aimedBy(pre).filter(x => x && !x.kind && x.zone === 'battlefield' && (x.home || this).isCreature(x))).size;
+    return rules.reduce((k, r) => k + r.per * (r.what === 'creature' ? c : n), 0);
+  }
   /** c5c34c (Ertai's Meddling): a delay counter off the exiled card; with none on it, it goes back on the stack as the spell it was. */
   meddleTick(o) {
     const m = o.meddled;
@@ -7298,6 +7332,10 @@ class Game {
     if (pipOr.length) { const left = cost.pips.slice(), take = p => { let i = left.indexOf(p); if (i < 0) i = left.findIndex(x => x.length > 1 && x.includes(p)); if (i >= 0) left.splice(i, 1); return i >= 0; };
       for (const p of pipCut) take(p);
       for (const p of pipOr) { if (take(p)) pipCut.push(p); else cut += 1; } }
+    // c5c34c (Hinata, Dawn-Crowned; Battlefield Thaumaturge): {1} less / more for each target (each creature it targets): the
+    // targets the spell would take now (Game#tgtCostPre); Game#cast counts them again as they are chosen, before paying
+    obj._tgtCost2 = null;
+    { const tc = !obj.payFull ? this.tgtCostRules(obj) : []; if (tc.length) { const dl = this.tgtCostDelta(tc, this.tgtCostPre(obj)); obj._tgtCost2 = { dl }; cut -= dl; } }
     // Cost increases go on before reductions, and any reduction left for X applies once its amount is chosen (601.2f).
     const generic = cost.generic + (this.table ? this.table.spellTax(this, obj) : 0) - cut;
     if (this.table) cost.pips.push(...this.table.spellTaxPips(this, obj));   // T57: coloured taxes (the Leeches)
@@ -8431,6 +8469,19 @@ class Game {
       const n = exileEffect.n?.kind === 'x' ? info.x || 0 : 1;
       const targets = pre.picked.get(exileEffect) || [];
       if (targets.length !== n || new Set(targets).size !== n) return false;
+    }
+    // c5c34c (Hinata, Battlefield Thaumaturge): the targets chosen now, before paying (601.2c, 601.2f): the cost by their number,
+    // planned again when it differs from the count castable made
+    if (obj._tgtCost2 && this.table && info.mode !== 'free' && info.plan && info.cost && !obj.castCopy && !d.isPermanent && info.mode !== 'overload') {
+      if (!pre) { pre = { src: obj, x: info.x, spell: true, want: opts?.target || null, aim: opts?.aim || null };
+        this.wantTarget = pre.want; try { for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); } finally { this.wantTarget = null; } }
+      const dl = this.tgtCostDelta(this.tgtCostRules(obj), pre), diff = dl - obj._tgtCost2.dl;
+      if (diff) {
+        const c2 = Object.assign({}, info.cost, { pips: info.cost.pips.slice(), generic: Math.max(0, info.cost.generic + diff) });
+        const plan = this.planPay(c2, obj); if (!plan) return false;
+        info = Object.assign({}, info, { cost: c2, plan }); obj._tgtCost2 = { dl };
+      }
+      if (dl) this.note(`    ${d.name}: {${Math.abs(dl)}} ${dl < 0 ? 'less' : 'more'} for its targets`);
     }
     // T342: a mana ability whose mana sets off a trigger as it is spent (Sunken Palace), activated first if the pilot wants it
     if (info.mode !== 'free' && info.plan && info.cost && !obj.castCopy) info = this.spentRiderFirst(obj, info, 'cast', obj);
