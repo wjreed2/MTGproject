@@ -63,7 +63,7 @@ const RAMP_ROLES = ['ramp', 'mana_rock', 'mana_dork'];
  *   overext     the dossier: with this many creatures out, the bigger board, and an opponent who has cast a sweeper this game
  *               with cards in hand, further creatures stay in hand to rebuild with (0 = off)
  */
-const PARAM_DEFAULTS = { lead: 7, guard: 1, trade: 1, combo: 1, removal: 1, sweep: 10, reserve: 0, mull: 1, commander: 95, ramp: 0, chump: 12, blockTrade: 1, aimLead: 2, aimFoe: 0, holdBelow: 1000, bluff: 0, wary: 0, overext: 0 };
+const PARAM_DEFAULTS = { lead: 7, guard: 1, trade: 1, combo: 1, removal: 1, sweep: 10, reserve: 0, mull: 1, commander: 95, ramp: 0, chump: 12, blockTrade: 1, aimLead: 5, aimFoe: 4, holdBelow: 1000, bluff: 0, wary: 0, overext: 0 };   // aim 5/4: +0.6 pts over the verified pool (21 Dec A/B, 800 games; 2/0 before; 8/8 +0.1)
 const PARAM_CANDIDATES = { lead: [0, 15], guard: [0, 1.5], trade: [0.5, 2], combo: [0.3, 2], removal: [0.6, 1.5], sweep: [0, 25], reserve: [1], mull: [0, 2], commander: [70], ramp: [-35], chump: [0, 20], blockTrade: [0.6, 1.6] };
 
 /** What a creature is worth keeping (chooseKeep / chooseKeepPower): commander first, then size and abilities; tokens a little less. */
