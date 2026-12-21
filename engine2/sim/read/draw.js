@@ -253,6 +253,7 @@ function read(e, a, def, where, cl, bw, effs) {
     // T326 (Leader, Super-Genius): "If a creature you control would connive, instead you draw a card, then that creature connives.":
     // effects.js connive draws one for each such permanent its controller has first (connivePre)
     if (CONNIVE_PRE.test(lc(at).trim())) { rd.form = 'by'; rd.by = 'connive'; return rd; }
+    if (cryptOf(at)) { rd.form = 'by'; rd.by = 'crypt'; return rd; }
     if (a && !require('../rules').classifyReplacement({ a })) rd.unread = 'draw replacement not modelled (M1): ' + lc(at).slice(0, 80);
     return rd;
   }
@@ -568,6 +569,9 @@ function markAttacker(def) {
   }
 }
 const parse0 = parse;
+// c5c34c (Breathstealer's Crypt): each player's draw, revealed; a creature card is discarded unless its drawer pays N life (Game#draw cryptOf)
+const CRYPT = /^if a player would draw a card, instead they draw a card and reveal it\. if it'?s a creature card, that player discards it unless they pay (\d+) life\.?$/;
+const cryptOf = at => { const m = CRYPT.exec(String(at || '').toLowerCase().trim()); return m ? { life: +m[1] } : null; };
 const CONNIVE_PRE = /^if a creature you control would connive, instead you draw a card, then that creature connives\.?$/;
 /** T326: how many "If a creature you control would connive, instead you draw a card, then …" a permanent has (0 or 1). */
 function connivePre(def) {
@@ -575,4 +579,4 @@ function connivePre(def) {
   if (def._connivePre === undefined) { let n = 0; for (const r of def.replacements || []) if (r && r.a && CONNIVE_PRE.test(lc(r.a.text).trim())) n++; try { Object.defineProperty(def, '_connivePre', { value: n, enumerable: false }); } catch (_) { return n; } }
   return def._connivePre;
 }
-module.exports = { parse: def => { const r = parse0(def); markAttacker(def); return r; }, read, clauses, body, whoOf, connivePre };
+module.exports = { parse: def => { const r = parse0(def); markAttacker(def); return r; }, read, clauses, body, whoOf, connivePre, cryptOf };

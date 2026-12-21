@@ -2118,5 +2118,17 @@ row("Rosheen + a Mountain, two Fireballs and a Hill Giant in hand: Fireball's la
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Breathstealer's Crypt: each draw revealed; a creature card is discarded unless its drawer pays 3 life");
+for (const [top, life, want] of [['Gray Ogre', 40, 'paid'], ['Gray Ogre', 6, 'discarded'], ['Mountain', 40, 'kept']]) row(`op's Crypt; I draw ${top} at ${life} life: ${want}`, () => {
+  const H = mk({ me: ['Gray Ogre', 'Mountain', 'Hill Giant x20'], op: ["Breathstealer's Crypt", 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put("op:Breathstealer's Crypt");
+  const L = g.you.library, c = L.find(x => x.def.name === top); L.splice(L.indexOf(c), 1); L.unshift(c);
+  myTurn(H); g.you.life = life;
+  g.draw(1); H.settle();
+  const ok = want === 'paid' ? c.zone === 'hand' && g.you.life === life - 3 : want === 'discarded' ? c.zone === 'graveyard' && g.you.life === life : c.zone === 'hand' && g.you.life === life;
+  check(want, ok, [c.zone, g.you.life, H.log(/Crypt|reveals|pays|discards/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

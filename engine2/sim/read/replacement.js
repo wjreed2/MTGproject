@@ -377,6 +377,7 @@ function one(rec, def) {
   // battlefield [with a <kind> counter on it]. [If you do, exile a card from your hand.]" (Game#openingHandActions)
   // T221: "You gain life rather than lose life from radiation" (Strong, the Brutish Thespian): Game#radStep, its controller only
   if (/^you gain life rather than lose life from radiation$/.test(t)) return { form: 'rad_gain', cls: { kind: 'read_elsewhere' } };
+  if (require('./draw').cryptOf(t)) return { form: 'crypt', cls: { kind: 'read_elsewhere' } };   // c5c34c (Breathstealer's Crypt): Game#draw
   if ((m = OPENING.exec(t))) return { form: 'opening_hand', openingHand: { notStarting: !!m[1], counter: m[3] || null, exileOne: !!m[4] }, cls: { kind: 'read_elsewhere' } };
   for (const [re, f] of GY) if ((m = re.exec(t))) { const gy = f(m); if (gy) return { form: 'gy', gy, cls: { kind: 'read_elsewhere' } }; }
   // T92: the same zone change with something more done by the replacement's controller: "instead exile that card and create a 2/2

@@ -2241,6 +2241,18 @@ class Game {
       this.move(c, 'hand');
       c.drawnTid = this.table ? this.table.turnId() : this.turnKey;   // T115: "cards in your hand drawn this turn" (effects.js modal 'pay_or_top')
       if (!(opts && opts.silent)) this.emit('draw', { obj: c, index: ++this.you.drawnThisTurn, drawStep: !!(opts && opts.drawStep) && i === 0 });
+      // c5c34c (Breathstealer's Crypt, read/draw.js cryptOf): "If a player would draw a card, instead they draw a card and reveal it. If it's a
+      // creature card, that player discards it unless they pay 3 life.": each such permanent on the table, the card revealed as it is drawn
+      if (this.phase !== 'setup' && !(opts && opts.silent)) for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const cr of h.bf) {
+        if (cr.neutered || cr.phasedOut || c.zone !== 'hand') continue;
+        const ck = (cr.def.replacements || []).map(r => require('./read/draw').cryptOf(r.a && r.a.text)).find(Boolean); if (!ck) continue;
+        this.note(`    ${cr.def.name}: ${this.name} reveals ${c.def.name}`);
+        if (this.table) for (const h2 of this.table.games) if (h2 !== this && !h2.eliminated && h2.looked) h2.looked([c]);
+        if (!c.def.types.has('creature')) continue;
+        const pay = this.you.life >= ck.life && (this.isHuman && this.pilot.chooseMay ? !!this.pilot.chooseMay(this, { src: cr }, 'pay ' + ck.life + ' life to keep ' + c.def.name) : this.you.life - ck.life >= 10 && (c.def.mv || 0) >= 3);
+        if (pay) { this.note(`    ${this.name} pays ${ck.life} life to keep ${c.def.name}`); this.loseLife(ck.life, { paid: true }); }
+        else { this.note(`    ${this.name} discards ${c.def.name}`); this.discard(c); }
+      }
       // T326 (Keranos, God of Storms): "Reveal the first card you draw on each of your turns. Whenever you reveal a land card this
       // way, …" (read/reveal.js static first_draw; read/trigger_draw.js revealWay): revealed as it is drawn, the matching trigger queued
       if (!(opts && opts.silent) && this.you.drawnThisTurn === 1 && c.zone === 'hand') for (const o of this.bf) {
