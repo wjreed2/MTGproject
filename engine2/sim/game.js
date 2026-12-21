@@ -6924,6 +6924,13 @@ class Game {
     // ("this spell costs"), 'affinity' (the keyword below), 'ability' (Game#abilityCut / read/activated.js). An unread one
     // is a gap, never a guess; one that is another way to cast or an ability's (Bolas's Citadel, Training Grounds) is
     // left to that path.
+    // c5c34c (Acolyte of Bahamut, read/cost.js cmdrFirstOf): each commander creature this player controls whose owner controls the
+    // granting permanent has the cut, on the first spell of that subtype this player casts each turn
+    for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const src of h.bf) for (const rec of src.def.statics || []) {
+      const cf = !src.neutered && RC.cmdrFirstOf(rec.a.text); if (!cf || !h.active(src, rec)) continue;
+      if (!F.hasSub(this, obj, cf.sub) || (this.you.castLog || []).some(c => (c.subs || []).includes(cf.sub))) continue;
+      cut += cf.n * this.bf.filter(o => o.isCommander && !o.phasedOut && this.isCreature(o) && (o.owner || this) === h).length;
+    }
     for (const src of this._refresh().statics) for (const rec of src.def.statics) for (const e of rec.a.effects || []) {
       if (e.op !== 'cost_reduction') continue;
       const rd = RC.read(e, rec.a, src.def);

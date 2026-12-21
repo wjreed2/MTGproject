@@ -431,6 +431,7 @@ function staticOf(a, e, def) {
     if (pm && SUBS().has(pm[1])) return { kind: 'grant_prowl', sub: pm[1], cost: pm[2].toUpperCase() }; }
   if (require('./sacrifice_forced').END_TOKENS.test(lc(a.text || '').trim().replace(/\s+/g, ' '))) return { kind: 'end_nosac' };   // e2 (Zurgo): Game#sacProtected (read/sacrifice_forced.js endTokens)
   if (/^commander creatures you own have "room abilities of dungeons you own trigger an additional time\.?"\.?$/.test(lc(a.text || '').trim())) return { kind: 'read_elsewhere', by: 'room_cmdr' };   // e2 (Dungeon Delver): dungeons.js, a row checks it
+  if (require('./cost').cmdrFirstOf(a.text)) return { kind: 'read_elsewhere', by: 'cmdr_first' };   // c5c34c (Acolyte of Bahamut): Game#spellCost, a row checks it
   // Read where they apply: doubled room abilities (effects venture), Ranar's free foretell.
   if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere', by: 'card' };
   let m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text);
@@ -1086,7 +1087,7 @@ function read(e, a, def, where) {
   // checks. What the kernel does with them is unchanged (st / form stay); the card is not counted verified.
   // (T326 batch 12: 'Enchanted land has "Untap this land during each other player's untap step."' (Urban Burgeoning): Game#_othersUntap
   // plays it, a row checks it: not parked)
-  else if (standing ? (st.kind === 'moot' || (st.kind === 'read_elsewhere' && st.by !== 'untap_step' && st.by !== 'room_cmdr')) : fm.parked) { rd.unread = String(e.text || a.text || '(no words)').slice(0, 200); rd.parked = standing ? st.kind + (st.by ? ':' + st.by : '') : fm.form; }
+  else if (standing ? (st.kind === 'moot' || (st.kind === 'read_elsewhere' && st.by !== 'untap_step' && st.by !== 'room_cmdr' && st.by !== 'cmdr_first')) : fm.parked) { rd.unread = String(e.text || a.text || '(no words)').slice(0, 200); rd.parked = standing ? st.kind + (st.by ? ':' + st.by : '') : fm.form; }
   // (T247's soulbond-pair leave-grant detector is gone: T268 Game#snapLeaveGrants looks back, 603.10a; scripts/sim-part-t268-test.js)
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;

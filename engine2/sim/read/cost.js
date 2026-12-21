@@ -632,6 +632,10 @@ function aimFits(aim, o, h, src, s) {
   return true;
 }
 /** c5c34c: does player seat `p` answer to a player aim of a static on `src` (Infectious Curse: "enchanted player")? */
+// c5c34c (Acolyte of Bahamut): 'Commander creatures you own have "The first Dragon spell you cast each turn costs {2} less to cast."':
+// each such commander gives its controller the cut on the first spell of that subtype each turn (Game#spellCost cmdrFirst)
+function cmdrFirstOf(at) { const m = /^commander creatures you own have "the first ([a-z]+) spell you cast each turn costs \{(\d+)\} less to cast\.?"\.?$/.exec(lc(trim(at || '')).replace(/[“”]/g, '"')); return m && SUBS_OK(m[1]) ? { scope: 'cmdr_first', sub: m[1], n: +m[2] } : null; }
+const SUBS_OK = w => require('../subtypes.json').some(x => String(x).toLowerCase() === w);
 function aimFitsPlayer(aim, p, src) { return !!(aim && aim.player && aim.host === 'enchanted_player' && src && src.zone === 'battlefield' && p && src.enchantsPlayer === p); }
 /** Does the spell aim at permanents at all ("target creature", "target artifact or enchantment"), not only players or spells? */
 function aimsAtPermanents(def) {
@@ -717,6 +721,7 @@ function turnCutWords(e, text) {
 }
 function readReduction(e, a, def) {
   const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
+  if (a.kind === 'static') { const cf = cmdrFirstOf(at); if (cf) return cf; }
   if (a.kind === 'static') { const df = defilerOf(at); if (df) return df; }
   // trip3 (Heart of Kiran): "You may remove a loyalty counter from a planeswalker you control rather than pay ~'s crew cost.": its crew
   // cost paid another way (Game#crew opts.loyaltyFrom; pilot.js crew takes it when its creatures cannot crew)
@@ -1295,4 +1300,4 @@ function energyAlt(text) {
   const m = /^you may pay (one|two|three|four|five|six|seven|eight|nine|ten) \{e\} rather than pay the mana cost for (permanent )?spells you cast\.?$/i.exec(String(text || '').trim().replace(/\s+/g, ' '));
   return m ? { energy: NUMW[m[1].toLowerCase()], perm: !!m[2] } : null;
 }
-module.exports = { selfMore, energyAlt, taxLife, flashMore, castSelf, gyExtraParts, defilerOf, otherManaAlt, aimOf, aimFits, aimFitsPlayer, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };
+module.exports = { selfMore, energyAlt, taxLife, flashMore, castSelf, gyExtraParts, defilerOf, otherManaAlt, aimOf, aimFits, aimFitsPlayer, cmdrFirstOf, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };

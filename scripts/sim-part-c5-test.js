@@ -1951,5 +1951,20 @@ row("Radiant Performer put onto the battlefield (not cast): the if-you-cast-it-f
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Acolyte of Bahamut: Commander creatures you own have "The first Dragon spell you cast each turn costs {2} less to cast."');
+for (const out of [false, true]) row(`Acolyte of Bahamut: ${out ? 'my commander on the battlefield: the first Dragon costs {2} less, the second full' : 'my commander in the command zone: no cut'}`, () => {
+  const H = mk({ me: ['Acolyte of Bahamut', 'Shivan Dragon', 'Shivan Dragon', 'Hill Giant x20'], op: ['Shivan Dragon', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Acolyte of Bahamut');
+  const c = g.you.command.find(x => x.isCommander);
+  if (out) { g.move(c, 'battlefield'); g.flush(); }
+  myTurn(H);
+  const d1 = H.put('me:Shivan Dragon', 'hand'), d2 = H.put('me:Shivan Dragon', 'hand'), od = H.put('op:Shivan Dragon', 'hand');
+  const c1 = g.spellCost(d1).generic, oc = o.spellCost(od).generic;
+  check(`first Dragon: generic ${out ? 2 : 4}; op's Dragon full (4)`, c1 === (out ? 2 : 4) && oc === 4, [c, c && c.def.name, g.isCreature(c), c1, oc]);
+  if (out) { const x = H.cast('me:Shivan Dragon', { pool: ['R', 'R', 'C', 'C'], keepTurn: true }); H.settle(); const y = [d1, d2].find(z => z !== x);
+    check('Shivan cast for {2}{R}{R}; the second Dragon this turn costs full', !!x && x.zone === 'battlefield' && y.zone === 'hand' && g.spellCost(y).generic === 4, [x && x.zone, y.zone, g.spellCost(y).generic]); }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
