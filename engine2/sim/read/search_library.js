@@ -487,6 +487,13 @@ function read(e, a, def, done) {
   if (require('./attraction').isOpen(own || at)) { e.rd = { key, form: 'attraction' }; return e.rd; }
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }   // P45b: read/reveal.js read these words as the reveal's
   if (e.rdBy === 'search_library') { e.rd = { key, form: 'part' }; return e.rd; }       // T172: an earlier search read these words (oppSplit)
+  // trip3 (Rootweaver Druid): "each opponent may search their library for up to three basic land cards. They each put one of those cards
+  // onto the battlefield tapped under your control and the rest onto the battlefield tapped under their control. Then each player who
+  // searched their library this way shuffles.": one reading (effects.js 'gift_lands'; the data's two puts are its steps: rdBy)
+  { const gm = /^(?:when this creature enters, )?each opponent may search their library for up to (two|three|four|\d+) basic land cards\. they each put one of those cards onto the battlefield tapped under your control and the rest onto the battlefield tapped under their control\. then each player who searched their library this way shuffles\.?$/.exec(lc(a && a.text).trim());
+    if (gm && e.target && e.target.who === 'each_opponent') {
+      for (const x of (a.effects || [])) if (x && x !== e && x.op === 'play_from_zone') { x.rdBy = 'search_library'; try { x.rd = { form: 'by', by: 'search_library' }; } catch (_) { /* fixed */ } }
+      e.rd = { key, form: 'gift_lands', n: { two: 2, three: 3, four: 4 }[gm[1]] || +gm[1] }; return e.rd; } }
   // T326 (Collision of Realms): "Each player who shuffled a nontoken creature into their library this way reveals cards from the top of
   // their library until they reveal a creature card, then puts that card onto the battlefield and the rest on the bottom of their library
   // in a random order.": each such player (the tuck before it: ctx.removedAll), effects.js 'collision'; the condition is this reading's

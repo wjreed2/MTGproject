@@ -38,6 +38,8 @@ function interpretText(text) {
       textCache.set(key, out); return out; } }
   // e2: "noncreature; up to one per opponent" (Welcome to . . .): the count is the effect's scope (up_to, each_opponent), not a quality
   eat(/;\s*up to one (?:per|for each) (?:opponent|player)$/);
+  // trip3 (Falkenrath Gorger): "… card you own that isn't on the battlefield": anywhere but the battlefield
+  eat(/\bthat (?:isn't|aren't|is not|are not) on the battlefield$/, (g, o) => !o || o.zone !== 'battlefield');
   // e2 (Teferi Akosa of Zhalfir): "mana value X or less, where X is the number of creatures tapped this way": the X (an amount the
   // effect's reader counts, rd.xAmt) is no quality of the object; eaten before "tapped" below reads it as one
   if (/\bmana value x or less\b/.test(rest)) eat(/,? where x is the number of [a-z]+ tapped this way$/g, () => true);

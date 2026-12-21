@@ -868,5 +868,319 @@ row("Valgavoth's Onslaught", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Sleight of Mind: "Change the text of target spell or permanent by replacing all instances of one color word with another." (612)');
+row('Sleight of Mind', () => {
+  const H = mk({ me: ['Sleight of Mind', 'White Knight'], op: ['Black Knight'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const bk = H.put('op:Black Knight');
+  check('Black Knight has protection from white', og.hasKw(bk, 'protection') && /from white/.test(String(bk.def.keywords.get('protection'))), [...bk.def.keywords]);
+  const r = H.cast('me:Sleight of Mind'); H.settle();
+  check('cast, aimed by the AI at the opponent\'s Black Knight', !!r && bk.def.textChanged && bk.def.textChanged.length === 1, [r, H.log(/./, 5)]);
+  const pr = String(bk.def.keywords.get('protection'));
+  check('its protection is now from another color (one nothing on the table has)', /^from (?:blue|black|red|green)$/.test(pr) && !/white/.test(bk.def.text), [pr, bk.def.text]);
+  check('still Black Knight, still black, first strike kept', bk.def.name === 'Black Knight' && (bk.def.colors || []).includes('B') && og.hasKw(bk, 'first strike'), [bk.def.name, bk.def.colors]);
+  og.move(bk, 'hand');
+  check('back in its owner\'s hand: its own text again (400.7)', /from white/.test(String(bk.def.keywords.get('protection'))) && !bk.def.textChanged, [...bk.def.keywords]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Sleight of Mind (a filter)', () => {
+  const H = mk({ me: ['Doom Blade', 'Sleight of Mind'], op: ['Black Knight'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const bk = H.put('op:Black Knight'), db = H.put('me:Doom Blade', 'hand');
+  check('Doom Blade cannot target the black Black Knight', !H.cast('me:Doom Blade', { aim: 'op:Black Knight' }) || bk.zone === 'battlefield', bk.zone);
+  if (db.zone !== 'hand') H.put('me:Doom Blade', 'hand');
+  const d = [...g.you.hand].find(o => o.def.name === 'Doom Blade');
+  require('../engine2/sim/text-fx').apply(g, d, { kind: 'color', from: 'black', to: 'green' }, null);
+  check('Doom Blade now says "nongreen"', /nongreen/.test(d.def.text), d.def.text);
+  H.cast('me:Doom Blade', { aim: 'op:Black Knight' }); H.settle();
+  check('and destroys the black creature', bk.zone !== 'battlefield', bk.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Mind Bend / Whim of Volrath: a color word or a basic land type, for good / until end of turn');
+row('Mind Bend', () => {
+  const H = mk({ me: ['Mind Bend'], op: ['Bog Wraith'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const bw = H.put('op:Bog Wraith');
+  const r = H.cast('me:Mind Bend'); H.settle();
+  const kws = [...bw.def.keywords.keys()];
+  check('cast at Bog Wraith: swampwalk became another landwalk', !!r && !kws.includes('swampwalk') && kws.some(k => /^(?:plains|island|mountain|forest)walk$/.test(k)), [kws, H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Whim of Volrath', () => {
+  const H = mk({ me: ['Whim of Volrath', 'Bog Wraith'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const bw = H.put('me:Bog Wraith'); for (let i = 0; i < 3; i++) H.put('op:Island');
+  const r = H.cast('me:Whim of Volrath'); H.settle();
+  check('cast at its own Bog Wraith: islandwalk (the opponent has Islands)', !!r && bw.def.keywords.has('islandwalk') && !bw.def.keywords.has('swampwalk'), [[...bw.def.keywords.keys()], H.log(/./, 4)]);
+  H.turn('op', {});
+  check('after the cleanup step: swampwalk again', bw.def.keywords.has('swampwalk') && !bw.def.keywords.has('islandwalk') && !bw.textFx, [...bw.def.keywords.keys()]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Whim of Volrath (a basic land)', () => {
+  const H = mk({ me: ['Whim of Volrath'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const sw = H.put('op:Swamp');
+  g.pilot.chooseTextTarget = (gg, c) => c.find(o => o === sw);
+  H.cast('me:Whim of Volrath'); H.settle();
+  const u = og.sources().filter(s => s.obj === sw).map(s => s.units.join(''));
+  const M = { plains: 'W', island: 'U', mountain: 'R', forest: 'G' }, nt = sw.def.subLc.find(x => M[x]);
+  check('the opponent\'s Swamp is another basic land type this turn: it taps for that color, not {B}', !!nt && !sw.def.subLc.includes('swamp') && u.join() === M[nt], [sw.def.subLc, u]);
+  H.turn('op', {});
+  check('a Swamp again after the turn', sw.def.subLc.includes('swamp') && og.sources().filter(s => s.obj === sw).map(s => s.units.join('')).join() === 'B', sw.def.subLc);
+});
+
+console.log('Artificial Evolution: "... one creature type with another. The new creature type can\'t be Wall."');
+row('Artificial Evolution', () => {
+  const H = mk({ me: ['Artificial Evolution'], op: ['Elvish Archdruid', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const ad = H.put('op:Elvish Archdruid'), le = H.put('op:Llanowar Elves');
+  check('Llanowar Elves is 2/2 with the lord', og.chars(le).power === 2, og.chars(le).power);
+  const r = H.cast('me:Artificial Evolution'); H.settle();
+  check('cast at the Archdruid: "Elf" in its text and type line replaced', !!r && !/\bElf\b/.test(ad.def.text) && !ad.def.subLc.includes('elf'), [ad.def.text, ad.def.subLc, H.log(/./, 4)]);
+  check('the new type is not Wall', !ad.def.subLc.includes('wall') && !/\bWall\b/.test(ad.def.text), ad.def.subLc);
+  check('Llanowar Elves is 1/1 again', og.chars(le).power === 1, og.chars(le).power);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Spectral Shift / Alter Reality / Glamerdye / Trait Doctoring: the same text change, as a mode, with flashback, retrace, cipher');
+row('Spectral Shift', () => {
+  const H = mk({ me: ['Spectral Shift'], op: ['Black Knight'], op2: [] }, { ai: true, cards });
+  const og = H.G('op'); const bk = H.put('op:Black Knight');
+  const r = H.cast('me:Spectral Shift', { modes: [1] }); H.settle();
+  check('the color mode: Black Knight\'s protection from white changed', !!r && !/from white/.test(String(bk.def.keywords.get('protection'))), [[...bk.def.keywords], H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const [nm, until] of [['Alter Reality', false], ['Glamerdye', false], ['Trait Doctoring', true]]) row(nm, () => {
+  const H = mk({ me: [nm, 'Grizzly Bears'], op: ['Black Knight'], op2: [] }, { ai: true, cards });
+  const og = H.G('op'); const bk = H.put('op:Black Knight'); H.put('me:Grizzly Bears');
+  const r = H.cast('me:' + nm); H.settle();
+  check('cast: Black Knight\'s protection from white changed', !!r && !/from white/.test(String(bk.def.keywords.get('protection'))), [[...bk.def.keywords], H.log(/./, 5)]);
+  H.turn('op', {});
+  check(until ? 'until end of turn: protection from white again' : 'for good: still changed after the turn', until === /from white/.test(String(bk.def.keywords.get('protection'))), [...bk.def.keywords]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Exchange of Words: "When this enchantment enters, choose two target creatures. For as long as this enchantment remains on the battlefield, exchange the text boxes of those creatures."');
+row('Exchange of Words', () => {
+  const H = mk({ me: ['Exchange of Words', 'Grizzly Bears'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const gb = H.put('me:Grizzly Bears'), sa = H.put('op:Serra Angel');
+  const r = H.cast('me:Exchange of Words'); H.settle();
+  check('Grizzly Bears has flying and vigilance; Serra Angel has neither', !!r && g.hasKw(gb, 'flying') && g.hasKw(gb, 'vigilance') && !og.hasKw(sa, 'flying') && !og.hasKw(sa, 'vigilance'), [[...gb.def.keywords.keys()], [...sa.def.keywords.keys()], H.log(/./, 5)]);
+  check('names, sizes and types kept', gb.def.name === 'Grizzly Bears' && g.chars(gb).power === 2 && sa.def.name === 'Serra Angel' && og.chars(sa).power === 4 && sa.def.subLc.includes('angel'), [g.chars(gb), og.chars(sa)]);
+  const ew = g.bf.find(o => o.def.name === 'Exchange of Words');
+  g.move(ew, 'graveyard'); g.sba();
+  check('the enchantment gone: each its own text box again', !g.hasKw(gb, 'flying') && og.hasKw(sa, 'flying') && og.hasKw(sa, 'vigilance'), [[...gb.def.keywords.keys()], [...sa.def.keywords.keys()]]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Falkenrath Gorger: "Each Vampire creature card you own that isn\'t on the battlefield has madness. The madness cost is equal to its mana cost."');
+row('Falkenrath Gorger', () => {
+  const H = mk({ me: ['Falkenrath Gorger', 'Vampire Nighthawk', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Falkenrath Gorger');
+  const vn = H.put('me:Vampire Nighthawk', 'hand'), hg = H.put('me:Hill Giant', 'hand');
+  for (const m of ['B', 'B', 'C']) g.you.pool.push(m);
+  g.discard(vn); H.settle();
+  check('the discarded Vampire went to exile, then was cast for its mana cost ({1}{B}{B}) onto the battlefield', vn.zone === 'battlefield' && H.log(/madness: cast Vampire Nighthawk/).length === 1, [vn.zone, H.log(/madness|Nighthawk/, 5)]);
+  check('the mana was spent', g.you.pool.length === 0, g.you.pool);
+  g.discard(hg); H.settle();
+  check('a non-Vampire goes to the graveyard', hg.zone === 'graveyard', hg.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Falkenrath Gorger (no mana)', () => {
+  const H = mk({ me: ['Falkenrath Gorger', 'Vampire Nighthawk'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const fg = H.put('me:Falkenrath Gorger'); const vn = H.put('me:Vampire Nighthawk', 'hand');
+  g.discard(vn); H.settle();
+  check('with no mana: the Vampire goes from exile to the graveyard', vn.zone === 'graveyard' && H.log(/madness: Vampire Nighthawk goes to the graveyard/).length === 1, [vn.zone, H.log(/madness/, 3)]);
+  g.move(fg, 'graveyard'); const vn2 = H.put('me:Vampire Nighthawk', 'hand'); g.discard(vn2); H.settle();
+  check('without the Gorger on the battlefield: no madness', vn2.zone === 'graveyard' && !vn2.madnessKey, vn2.zone);
+});
+
+console.log('Strict Proctor: "Whenever a permanent entering causes a triggered ability to trigger, counter that ability unless its controller pays {2}."');
+row('Strict Proctor', () => {
+  const H = mk({ me: ['Elvish Visionary', 'Elvish Visionary'], op: ['Strict Proctor'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('op:Strict Proctor');
+  const h0 = g.you.hand.length;
+  const r = H.cast('me:Elvish Visionary', { pool: ['G', 'C'] }); H.settle();
+  check('no mana left for {2}: the Visionary\'s draw is countered', !!r && H.log(/is countered \(Strict Proctor/).length === 1 && g.you.hand.length === h0, [g.you.hand.length - h0, H.log(/Proctor|draw/, 4)]);
+  H.put('me:Elvish Visionary', 'hand');
+  const h1 = g.you.hand.length - 1;
+  H.cast('me:Elvish Visionary', { pool: ['G', 'C', 'C', 'C'], keepPool: true }); H.settle();
+  check('with {2} spare: paid, and the card drawn', H.log(/\{2\} paid \(Strict Proctor\)/).length === 1 && g.you.hand.length === h1 + 1, [g.you.hand.length - h1, H.log(/Proctor|draw/, 4)]);
+  check('the Proctor\'s own trigger never fires as an enters trigger', !H.log(/Strict Proctor triggers/).length, H.log(/Strict Proctor/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Thieves\' Auction: "Exile all nontoken permanents. Starting with you, each player chooses one of the exiled cards and puts it onto the battlefield tapped under their control. Repeat ..."');
+row("Thieves' Auction", () => {
+  const H = mk({ me: ["Thieves' Auction", 'Hill Giant'], op: ['Serra Angel', 'Typhoid Rats'], op2: ['Black Knight'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  H.put('me:Hill Giant'); H.put('op:Serra Angel'); H.put('op:Typhoid Rats'); H.put('op2:Black Knight');
+  const tok = g.newObj(require('../engine2/sim/cards').tokenDef({ name: 'Soldier', types: 'Creature — Soldier', pt: '1/1' }), 'gone'); tok.isToken = true; g.you.battlefield.push(tok); tok.zone = 'battlefield'; g.dirty();
+  const all = [g, og, o2].flatMap(h => h.bf.filter(o => !o.isToken)).length;
+  const r = H.cast("me:Thieves' Auction", { pool: ['R', 'R', 'R', 'C', 'C', 'C', 'C'] }); H.settle();
+  const after = [g, og, o2].flatMap(h => h.bf.filter(o => !o.isToken));
+  check('cast: every nontoken permanent came back, tapped', !!r && after.length === all && after.every(o => o.tapped), [all, after.length, after.filter(o => !o.tapped).map(o => o.def.name)]);
+  check('the token stayed where it was (never exiled)', tok.zone === 'battlefield' && g.bf.includes(tok), tok.zone);
+  check('the caster chose first: Serra Angel (the most mana value) is now theirs', g.bf.some(o => o.def.name === 'Serra Angel'), g.bf.map(o => o.def.name));
+  check('the picks went round in turn order (the log)', H.log(/chooses .*: onto the battlefield tapped/).length === all, H.log(/chooses/, 20));
+  check('nothing left in exile from it', ![g, og, o2].some(h => h.you.exile.some(o => ['Hill Giant', 'Serra Angel', 'Typhoid Rats', 'Black Knight'].includes(o.def.name) && !o.stolen)), [g, og, o2].map(h => h.you.exile.map(o => o.def.name)));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Foggy Swamp Visions: "Exile X target creature cards from graveyards. For each creature card exiled this way, create a token that\'s a copy of it. At the beginning of your next end step, sacrifice those tokens."');
+row('Foggy Swamp Visions', () => {
+  const H = mk({ me: ['Foggy Swamp Visions', 'Hill Giant'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Hill Giant', 'graveyard'); H.put('op:Serra Angel', 'graveyard');
+  const r = H.cast('me:Foggy Swamp Visions', { x: 2 }); H.settle();
+  const toks = g.bf.filter(o => o.isToken);
+  check('cast with X = 2: both creature cards exiled', !!r && ['Hill Giant', 'Serra Angel'].every(n => [g, og].some(h => h.you.exile.some(o => o.def.name === n))), [g.you.exile.map(o => o.def.name), og.you.exile.map(o => o.def.name), H.log(/./, 6)]);
+  check('a token copy of each, under the caster\'s control', toks.length === 2 && toks.some(o => o.def.name === 'Serra Angel') && toks.some(o => o.def.name === 'Hill Giant'), toks.map(o => o.def.name));
+  H.turn('me', {});
+  check('sacrificed at the beginning of the next end step', !g.bf.some(o => o.isToken), g.bf.filter(o => o.isToken).map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('March of Progress: "Choose target artifact creature you control. For each creature chosen this way, create a token that\'s a copy of it." / Overload {6}{U}');
+row('March of Progress', () => {
+  const H = mk({ me: ['March of Progress', 'March of Progress', 'Ornithopter', 'Memnite', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Ornithopter'); H.put('me:Memnite'); const gb = H.put('me:Grizzly Bears');
+  const r = H.cast('me:March of Progress', { aim: 'me:Memnite' }); H.settle();
+  let toks = g.bf.filter(o => o.isToken);
+  check('cast: one token copy, of an artifact creature', !!r && toks.length === 1 && ['Ornithopter', 'Memnite'].includes(toks[0].def.name), [toks.map(o => o.def.name), H.log(/./, 5)]);
+  const r2 = H.cast('me:March of Progress', { mode: 'overload' }); H.settle();
+  toks = g.bf.filter(o => o.isToken);
+  check('overloaded: a copy of each artifact creature (the token copy too), none of the Bears', !!r2 && toks.length === 1 + 3 && !toks.some(o => o.def.name === 'Grizzly Bears'), [r2 && 'cast', toks.map(o => o.def.name), H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Master of the Wild Hunt: "{T}: Tap all untapped Wolf creatures you control. Each Wolf tapped this way deals damage equal to its power to target creature. That creature deals damage equal to its power divided ... among any number of those Wolves."');
+row('Master of the Wild Hunt', () => {
+  const H = mk({ me: ['Master of the Wild Hunt'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const m = H.put('me:Master of the Wild Hunt'); m.sick = false;
+  const C = require('../engine2/sim/cards');
+  const wolves = [0, 1, 2].map(() => { const o = g.newObj(C.tokenDef({ name: 'Wolf', types: 'Creature — Wolf', pt: '2/2' }), 'gone'); o.isToken = true; g.you.battlefield.push(o); o.zone = 'battlefield'; o.sick = false; return o; }); g.dirty();
+  const sa = H.put('op:Serra Angel');
+  const r = H.activate('me:Master of the Wild Hunt', 0); H.settle();
+  check('activated: Serra Angel took 6 and died', r === true && sa.zone !== 'battlefield', [r, sa.zone, H.log(/./, 6)]);
+  const alive = wolves.filter(o => o.zone === 'battlefield');
+  check('the Angel\'s 4 damage killed two of the Wolves (its controller divides it)', alive.length === 1, wolves.map(o => o.zone));
+  check('the Wolf left is tapped, and so is the Master', alive.every(o => o.tapped) && m.tapped, [alive.map(o => o.tapped), m.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Rootweaver Druid: "When this creature enters, each opponent may search their library for up to three basic land cards. They each put one of those cards onto the battlefield tapped under your control and the rest ... under their control."');
+row('Rootweaver Druid', () => {
+  const H = mk({ me: ['Rootweaver Druid'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  const lands = h => h.bf.filter(o => o.def.isLand);
+  const r = H.cast('me:Rootweaver Druid'); H.settle();
+  check('cast: each opponent searched; one land each came to the caster, tapped', !!r && lands(g).length === 2 && lands(g).every(o => o.tapped), [lands(g).map(o => o.def.name + (o.tapped ? '(t)' : '')), H.log(/./, 8)]);
+  check('each opponent put the other two onto their own battlefield, tapped', lands(og).length === 2 && lands(o2).length === 2 && lands(og).concat(lands(o2)).every(o => o.tapped), [lands(og).length, lands(o2).length]);
+  check('the caster\'s lands are the opponents\' cards (they go back to their owners)', lands(g).every(o => o.stolen), lands(g).map(o => !!o.stolen));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Bane of the Living: "Morph {X}{B}{B}. When this creature is turned face up, all creatures get -X/-X until end of turn."');
+row('Bane of the Living', () => {
+  const H = mk({ me: ['Bane of the Living'], op: ['Grizzly Bears', 'Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const b = H.find('me:Bane of the Living'); g.putFaceDown(b, 'morph'); g.move(b, 'battlefield'); b.sick = false;
+  const gb = H.put('op:Grizzly Bears'), sa = H.put('op:Serra Angel');
+  for (let i = 0; i < 5; i++) H.put('me:Swamp');
+  check('face down: a 2/2', !!b.faceDown && g.chars(b).power === 2, [!!b.faceDown, g.chars(b)]);
+  const opt = g.faceUpOptions().find(f => f.obj === b);
+  check('it can be turned face up, X chosen: 2 (kills the Bears, not itself)', !!opt && opt.x === 2 && opt.cost.generic === 2, opt && [opt.x, opt.cost]);
+  g.payFaceUp(opt); H.settle();
+  check('face up; the Bears died; Serra Angel is 2/2; Bane of the Living is 2/1', !b.faceDown && gb.zone !== 'battlefield' && og.chars(sa).power === 2 && g.chars(b).toughness === 1, [b.def.name, gb.zone, og.chars(sa), g.chars(b), H.log(/./, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Arboria: "Creatures can\'t attack a player unless that player cast a spell or put a nontoken permanent onto the battlefield during their last turn."');
+row('Arboria', () => {
+  const H = mk({ me: ['Arboria', 'Hill Giant'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Arboria'); const gb = H.put('op:Grizzly Bears'); gb.sick = false;
+  H.turn('me', {});
+  check('a quiet turn (no spell, no nontoken permanent)', g.lastTurnQuiet === true, g.lastTurnQuiet);
+  const l0 = g.you.life;
+  H.turn('op', { attack: [['op:Grizzly Bears', 'me']] });
+  check('the Bears can\'t attack the quiet player', g.you.life === l0 && !og.mayAttackAt(gb, og.opps.find(p => p.game === g)), [l0, g.you.life]);
+  H.turn('me', { main1: () => { H.cast('me:Hill Giant', { keepTurn: true }); } });
+  check('a turn with a spell cast: not quiet', g.lastTurnQuiet === false, g.lastTurnQuiet);
+  gb.tapped = false;
+  H.turn('op', { attack: [['op:Grizzly Bears', 'me']] });
+  check('now the Bears can attack', g.you.life < l0, [l0, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Reweave: "Target permanent\'s controller sacrifices it. If the player does, they reveal cards ... until they reveal a permanent card that shares a card type with the sacrificed permanent, put that card onto the battlefield, then shuffle."');
+row('Reweave', () => {
+  const H = mk({ me: ['Reweave'], op: ['Serra Angel', 'Lightning Bolt', 'Forest', 'Hill Giant', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const sa = H.put('op:Serra Angel');
+  for (let i = 0; i < 4; i++) H.put('me:Island');
+  const L = og.you.library, pick = n => L.find(o => o.def.name === n);
+  const bolt = pick('Lightning Bolt'), fo = pick('Forest'), hg = pick('Hill Giant'), sh = L.find(o => o.def.name === 'Lightning Bolt' && o !== bolt);
+  for (const o of [bolt, fo, hg, sh]) L.splice(L.indexOf(o), 1);
+  L.unshift(bolt, fo, hg, sh);
+  H.cast('me:Reweave', { aim: sa });
+  check('the Angel was sacrificed', sa.zone === 'graveyard', sa.zone);
+  check('the first creature card revealed (Hill Giant) is on its owner\'s battlefield', hg.zone === 'battlefield' && og.bf.includes(hg), [hg.zone, H.log(/./, 6)]);
+  check('the Bolt and the Forest went back into the library', bolt.zone === 'library' && fo.zone === 'library', [bolt.zone, fo.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Reweave (your own permanent)', () => {
+  const H = mk({ me: ['Reweave', 'Lightning Bolt', 'Forest', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const isl = []; for (let i = 0; i < 6; i++) isl.push(H.put('me:Island'));
+  const L = g.you.library, pick = n => L.find(o => o.def.name === n);
+  const bolt = pick('Lightning Bolt'), hg = pick('Hill Giant'), fo = pick('Forest');
+  for (const o of [bolt, hg, fo]) L.splice(L.indexOf(o), 1);
+  L.unshift(bolt, hg, fo);
+  H.cast('me:Reweave', { aim: isl[0] });
+  check('the Island was sacrificed; the Forest (a land) came in', isl[0].zone === 'graveyard' && fo.zone === 'battlefield' && hg.zone === 'library', [isl[0].zone, fo.zone, hg.zone, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Meandering Towershell: "Whenever this creature attacks, exile it. Return it to the battlefield under your control tapped and attacking at the beginning of the declare attackers step on your next turn."');
+row('Meandering Towershell', () => {
+  const H = mk({ me: ['Meandering Towershell', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const t = H.put('me:Meandering Towershell'); t.sick = false;
+  const l0 = og.you.life;
+  H.turn('me', { attack: [['me:Meandering Towershell', 'op']] });
+  check('it attacked and was exiled (no damage this turn)', t.zone === 'exile' && og.you.life === l0, [t.zone, og.you.life, H.log(/Towershell|exile/, 6)]);
+  H.turn('op', {});
+  check('still in exile on the other player\'s turn', t.zone === 'exile', t.zone);
+  const gb = H.put('me:Grizzly Bears'); gb.sick = false;
+  H.turn('me', { attack: [['me:Grizzly Bears', 'op']] });
+  check('back on the battlefield tapped, and it dealt its combat damage (5 + the Bears\' 2)', t.zone === 'battlefield' && t.tapped && og.you.life === l0 - 7, [t.zone, t.tapped, l0 - og.you.life, H.log(/Towershell|attack/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Torrent Elemental: "Whenever this creature attacks, tap all creatures defending player controls. / {3}{B/G}{B/G}: Put this card from exile onto the battlefield tapped. Activate only as a sorcery."');
+row('Torrent Elemental', () => {
+  const H = mk({ me: ['Torrent Elemental'], op: ['Grizzly Bears', 'Serra Angel'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  const t = H.put('me:Torrent Elemental'); t.sick = false;
+  const gb = H.put('op:Grizzly Bears'), sa = H.put('op:Serra Angel'), hg = H.put('op2:Hill Giant');
+  H.turn('me', { attack: [['me:Torrent Elemental', 'op']] });
+  check('the defending player\'s creatures were tapped (not the other opponent\'s)', gb.tapped && sa.tapped && !hg.tapped, [gb.tapped, sa.tapped, hg.tapped, H.log(/Torrent|tap/, 6)]);
+  g.move(t, 'exile');
+  for (let i = 0; i < 5; i++) H.put('me:Swamp');
+  H.turn('me', { main1: () => { const rec = t.def.exileAbilities[0], info = g.graveyardActivatable(t, rec); check('it can be activated from exile', !!info); if (info) g.activateFromGraveyard(t, rec, info); } });
+  check('activated from exile: on the battlefield, tapped', t.zone === 'battlefield' && t.tapped, [t.zone, t.tapped, H.log(/Torrent|exile/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

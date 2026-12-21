@@ -429,7 +429,10 @@ function read(e, a, def, where, ptext, prev, effs) {
     else if (/^(?:each of your teammates|each friend|you may have target player other than)\b/.test(t) && rd.who !== 'target_other') return unread('who creates the copy: ' + t);
     // words create_token's copy reading leaves to other effects of the ability ("attached to …", "that attacks …")
     if (/\battached to\b/.test(t)) return unread('token copy attached: ' + t);
-    if (/\bfor each (?:creature|opponent|of)\b/.test(t) && !rd.copy.eachOpp) return unread('token copy for each: ' + t);
+    // trip3 (March of Progress): "Choose target artifact creature you control. For each creature chosen this way, create a token that's a
+    // copy of it.": a copy of the target (of each, overloaded: effects.js tokenCopies 'target' with target.object.all)
+    if (/^choose target [a-z ]+? you control\. for each (?:creature|permanent|artifact) chosen this way, create a token that'?s a copy of it$/.test(t) && e.target && e.target.n_targets) rd.copy = Object.assign({}, rd.copy, { of: 'target', chosenEach: true });
+    if (/\bfor each (?:creature|opponent|of)\b/.test(t) && !rd.copy.eachOpp && !rd.copy.chosenEach) return unread('token copy for each: ' + t);
     // T144: "a copy of up to one target creature" with one target the data marks up to one (Elminster's Simulacrum): none chosen, no copy
     const upOne = rd.copy.of === 'target' && /\bcopy of up to one target\b/.test(t) && !/\bup to (?:\w+) target\b[^]*\bup to\b/.test(t) && e.target && e.target.up_to && (e.target.n_targets || 1) === 1;
     // T326 batch E (Mythos of Illuna): "If {R}{G} was spent to cast this spell, instead create a token that's a copy of that

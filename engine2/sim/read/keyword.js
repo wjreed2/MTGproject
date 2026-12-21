@@ -1758,6 +1758,9 @@ for (const name of FACE_KW) {
       }
       const m = new RegExp('^' + name + ' ((?:\\{[^}x]+\\})+)$').exec(it);
       if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), kind: name, n: 1 };
+      // trip3 (Bane of the Living): "Morph {X}{B}{B}": X chosen as it is turned face up (107.3; Game#faceUpOptions), the face-up trigger's X
+      const mx = new RegExp('^' + name + ' ((?:\\{x\\})(?:\\{[^}x]+\\})+)$').exec(it);
+      if (mx) return { param: null, restriction: null, cost: mx[1].toUpperCase(), kind: name, n: 1, x: true };
       // T326 (Fathom Seer: "Morph—Return two Islands you control to their owner's hand"): a cost of parts other than mana (cards.js
       // parseOptCost; Game#faceUpOptions / #payFaceUp pay them), no {X}
       const mw = new RegExp('^' + name + '\\s*[—–-]\\s*(.+?)\\.?$').exec(it), pc = mw && !/\{x\}/i.test(mw[1]) ? require('../cards').parseOptCost(mw[1]) : null;
@@ -2872,7 +2875,7 @@ module.exports.disturbFaceUnread = disturbFaceUnread;
 const OVERLOAD_OK = new Set(['tap', 'discard', 'damage', 'bounce', 'destroy', 'exile', 'pump', 'grant_keyword', 'counter_spell', 'play_from_zone', 'copy_spell', 'put_counter', 'restriction', 'search_library', 'set_pt', 'change_type']);   // T247: set_pt / change_type shapes (game.js overloaded: scope 'each')
 function overloadWhy(def) {
   const bad = [];
-  const walk = es => { for (const e of es || []) { if (!e) continue; if (e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))) && (!OVERLOAD_OK.has(e.op) || ((DOUBLE_WORD.test(String(e.text || '')) || (e.rd && (e.rd.form === 'double' || e.rd.double))) && !(e.rd && e.rd.thisWay)))) bad.push(e.op + ': ' + String(e.text || '').slice(0, 80)); walk(e.sub); } };
+  const walk = es => { for (const e of es || []) { if (!e) continue; if (e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))) && (!(OVERLOAD_OK.has(e.op) || (e.op === 'copy_permanent' && (() => { try { const r = require('./copy_permanent').read(e, null, def); return !!r && !r.unread && r.copy && r.copy.of === 'target' && !r.copy.except; } catch (_) { return false; } })())) || ((DOUBLE_WORD.test(String(e.text || '')) || (e.rd && (e.rd.form === 'double' || e.rd.double))) && !(e.rd && e.rd.thisWay)))) bad.push(e.op + ': ' + String(e.text || '').slice(0, 80)); walk(e.sub); } };
   // T20: "then double the number of +1/+1 counters on each creature that had a +1/+1 counter put on it this way" (Fangs of
   // Kalonia): the doubling follows the counters the put made (put_counter rd.thisWay, ctx.counterPut), one target or each
   const thisWayDbl = a => (a.effects || []).some(x => x && x.op === 'put_counter' && x.rd && x.rd.form === 'double' && x.rd.thisWay) && (a.effects || []).filter(x => x && x.op === 'put_counter').length === 2;

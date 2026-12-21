@@ -443,6 +443,9 @@ function classify(e, rd, w, at, def, a) {
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }
   // T178: "if this card is exiled, put it onto the battlefield [tapped and] attacking" (Senu): the trigger's own card, from exile
+  // T3 (Torrent Elemental): "{3}{B/G}{B/G}: Put this card from exile onto the battlefield tapped.": an ability that works from exile
+  // (read/activated.js zone 'exile'), its own card
+  if (from === 'exile' && (!a || a.kind === 'activated')) { const m = /^put this card from exile onto the battlefield( tapped)?$/.exec(w); if (m) { rd.form = 'put'; rd.pool = 'self_exile'; rd.tapped = !!m[1]; return; } }
   if (from === 'exile' && f.or_self && a && a.kind === 'triggered' && /^put (?:it|this card) onto the battlefield( tapped)?(?: and)?( attacking)?$/.test(w) && /\bif this card is (?:exiled|in exile)\b/.test(at)) { const m = /^put (?:it|this card) onto the battlefield( tapped)?(?: and)?( attacking)?$/.exec(w); rd.form = 'put'; rd.pool = 'self_exile'; rd.tapped = !!m[1]; if (m[2]) rd.attacking = 'src'; return; }
   if (/\bcommander\b/.test(w) && /from the command zone/.test(w)) { rd.form = 'commander'; rd.put = /onto the battlefield/.test(w); rd.haste = /\bhaste\b/.test(at); rd.backEnd = /return it to the command zone/.test(at); return; }
   // ── cast now, paid, chosen as the ability goes on the stack (Conduit of Worlds) ──
@@ -1300,6 +1303,7 @@ function staticOf(w, at, dt, def) {
  *  mana value X or less from among them"): no condition, the words already read (rd.condRead) */
 function read(e, a, def, nested) {
   if (e && e.rdBy === 'roll_die' && e.rd && e.rd.form === 'by') return e.rd;   // T326 (Priority Boarding: read/roll_die.js dieRevealPlay)
+  if (e && e.rdBy === 'search_library') return (e.rd = { form: 'by', by: 'search_library' });   // trip3 (Rootweaver Druid): the search's own puts (read/search_library.js gift_lands)
   const r = readCore(e, a, def, nested);
   const c = e && e.condition && lc(String(e.condition.text || '').trim()).replace(/\.$/, '');
   if (r && r.form && r.form !== 'unread' && !r.unread && c && c.length > 12 && !/^(?:if|when|whenever|unless|as long as|during|only)\b/.test(c) && lc(e.text).includes(c)) r.condRead = true;

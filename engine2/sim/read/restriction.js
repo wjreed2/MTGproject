@@ -1119,6 +1119,9 @@ function read(e, a, def, where) {
   // T326 (Altar of the Pantheon, 700.5): "Your devotion to each color and each combination of colors is increased by one": every
   // devotion its controller's permanents count (filter.js devotionOf) is one more per such permanent
   if (!rd.form && where === 'static' && /^your devotion to each colou?r and each combination of colou?rs is increased by one\.?$/i.test(String(e.text || at || '').trim())) { rd.form = 'devotion_plus'; rd.n = 1; delete rd.unread; }
+  // trip3 (Arboria): "Creatures can't attack a player unless that player cast a spell or put a nontoken permanent onto the battlefield
+  // during their last turn.": Game#mayAttackAt (Game#quietLastTurn: what that player did during their last turn)
+  if (!rd.form && where === 'static' && /^creatures can'?t attack a player unless that player cast a spell or put a nontoken permanent onto the battlefield during their last turn\.?$/.test(lc(at).trim())) { rd.form = 'quiet_attack'; rd.kws = null; }
   // T36: "As long as enchanted creature is face down, it can't be turned face up" (Unable to Scream), "Permanents your
   // opponents control can't be turned face up during your turn" (Karlov Watchdog): Game#faceUpBanned (every way of turning it up)
   if (!rd.form && where === 'static' && /^(?:it )?can'?t be turned face up$/.test(lc(e.text).trim())) {

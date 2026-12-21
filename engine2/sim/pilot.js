@@ -1441,6 +1441,12 @@ function makePilot(options) {
       const info = g.graveyardActivatable(o, rec);
       if (info) return { obj: o, rec, info };
     }
+    // T3: abilities that work from exile (Torrent Elemental: "Put this card from exile onto the battlefield tapped")
+    for (const o of g.you.exile || []) for (const rec of o.def.exileAbilities || []) {
+      if (effects.estimate(g, rec.a.effects || [], { src: o }) <= 0) continue;
+      const info = g.graveyardActivatable(o, rec);
+      if (info) return { obj: o, rec, info };
+    }
     return null;
   }
 

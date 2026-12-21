@@ -422,6 +422,9 @@ function read(e, a, def) {
   // e2 (Herigast, Erupting Nullkite): "Each creature spell you cast has emerge. The emerge cost is equal to its mana cost.": granted to
   // creature cards cast from hand, the cost their own mana cost (live/legal.js altOf: rd.cost 'mana_cost')
   if (rd.kw === 'emerge' && kind === 'static' && /^each creature spell you cast has emerge\. the emerge cost is equal to its mana cost\.?$/i.test(String(at || '').trim())) { rd.form = 'card_grant'; rd.zone = 'hand'; rd.cost = 'mana_cost'; rd.cardType = 'creature'; return (e.rd = rd); }
+  // trip3 (Falkenrath Gorger): "Each Vampire creature card you own that isn't on the battlefield has madness. The madness cost is equal
+  // to its mana cost.": granted to those cards wherever they are but the battlefield (Game#discard, Game#castable 'madness')
+  if (rd.kw === 'madness' && kind === 'static' && /^each [a-z ]+ cards? you own that (?:isn't|aren't) on the battlefield ha(?:s|ve) madness\. the madness cost is equal to its mana cost\.?$/i.test(String(at || '').trim())) { rd.form = 'card_grant'; rd.zone = 'anywhere'; rd.cost = 'mana_cost'; delete rd.unread; return (e.rd = rd); }
   if (rd.kw === 'sneak' && kind === 'static' && /\bcreature cards in your graveyard have sneak\b/i.test(at)) { rd.form = 'card_grant'; rd.zone = 'graveyard'; rd.cost = param || null; return (e.rd = rd); }
   // Flashback granted to graveyard cards, its cost their mana cost (702.34): a static "Each instant and sorcery card in your
   // graveyard has flashback" (Lier): 'card_grant' (Game#hasFlashback); "… gains flashback until end of turn" (Past in Flames,

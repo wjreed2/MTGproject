@@ -524,6 +524,17 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   const t = e.target || {}, o = t.object || {}, who = t.who, types = o.types || [], at = lc(a && a.text);
   e.rd = rd;
   if (e.rdBy === 'flip_coin') { rd.form = 'by'; return rd; }
+  if (e.rdBy === 'damage') { rd.form = 'by'; rd.by = 'damage'; return rd; }   // trip3: another damage effect's own step (pack_hunt)
+  // trip3 (Master of the Wild Hunt): "Tap all untapped Wolf creatures you control. Each Wolf tapped this way deals damage equal to its
+  // power to target creature. That creature deals damage equal to its power divided as its controller chooses among any number of
+  // those Wolves.": one reading of the three (effects.js 'pack_hunt': the tap, each one's damage, the creature's back)
+  { const pm = /^each ([a-z]+) tapped this way deals damage equal to its power to target creature\.?$/.exec(own.trim());
+    const L = pm && a && Array.isArray(a.effects) ? a.effects : null, i = L ? L.indexOf(e) : -1, pv = i > 0 ? L[i - 1] : null, nx = L && i >= 0 ? L[i + 1] : null;
+    if (pm && pv && pv.op === 'tap' && new RegExp('^tap all untapped ' + pm[1] + ' creatures you control\\.?$').test(lc(pv.text).trim()) && pv.target && pv.target.object
+      && nx && nx.op === 'damage' && new RegExp('^that creature deals damage equal to its power divided as its controller chooses among any number of those ' + pm[1] + '(?:s|es|ves)?\\.?$').test(lc(nx.text).trim().replace(/wolves/, pm[1] + 's'))) {
+      pv.rdBy = 'damage'; nx.rdBy = 'damage'; try { nx.rd = { key: 'by|pack', form: 'by', by: 'damage' }; } catch (_) { /* fixed */ }
+      rd.form = 'pack_hunt'; rd.f = Object.assign({}, pv.target.object); return rd;
+    } }
   // T326 (Molten Influence): "Counter target … spell unless its controller has <this spell> deal 4 damage to them": the counter's choice
   // (read/counter_spell.js unless act 'damage'; Table#unlessAct deals it)
   if (/^(?:[a-z',-]+ ){0,4}deals? (\d+) damage to them\.?$/.test(own.trim()) && /^counter target [a-z ]*spell unless its controller has [a-z',-]+(?: [a-z',-]+){0,4} deal \d+ damage to them\.?$/.test(at.trim())) { rd.form = 'by'; rd.by = 'counter_spell'; return rd; }

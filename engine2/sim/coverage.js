@@ -46,7 +46,7 @@ function index(def) {
     const cat = new Map();
     const put = (list, c) => { for (const rec of list || []) if (rec && rec.a) cat.set(rec.a, c); };
     put(d.triggers, 'trigger'); put(d.activated, 'activated'); put(d.loyaltyAbilities, 'loyalty'); put(d.handAbilities, 'hand');
-    put(d.gyAbilities, 'graveyard'); put(d.manaAbilities, 'mana'); put(d.replacements, 'replacement');
+    put(d.gyAbilities, 'graveyard'); put(d.exileAbilities, 'exile'); put(d.manaAbilities, 'mana'); put(d.replacements, 'replacement');
     put(d.statics, d.isPermanent ? 'static' : 'spell');
     d.abilities.forEach((a, idx) => {
       const ab = fk + ':a' + idx;

@@ -273,6 +273,7 @@ class Table {
     for (const v of this.games) if (v.atCleanup && v.atCleanup.length) { v.runAt(v.atCleanup); v.flush(); }   // T326: "at the beginning of the next cleanup step" (Thawing Glaciers; 514.3a)
     for (const v of this.games) { for (const o of v.bf) { if (!(!o.neutered && !o.faceDown && RS.rdr(o.def).keepsDamage)) o.damage = 0; v.expireMods(o, m => m.until === 'eot'); if (o.shapeCrew) { o.shapeCrew = undefined; o.crewedKey = null; } } v.dirty(); }   // (T326 batch 12: a Vehicle made a creature until end of turn, effects.js shapeCrew)
     if (this.games[0]) require('./copy-fx').endTurn(this.games[0]);        // T234: copies until end of turn (707.2 with a duration)
+    if (this.games[0]) require('./text-fx').endTurn(this.games[0]);        // trip3: text changes until end of turn (612)
     if (this.games[0]) require('./layers').endTurn(this.games[0]);        // "until end of turn" changes of type, colour and base size (514.2)
     this.settle();
   }

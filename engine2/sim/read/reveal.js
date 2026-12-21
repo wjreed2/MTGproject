@@ -567,6 +567,15 @@ function classify(e, rd, w0, at, a, def) {
       }
       return unread(w);
     } }
+  // T3 (Reweave: "Target permanent's controller sacrifices it. If the player does, they reveal cards from the top of their library
+  // until they reveal a permanent card that shares a card type with the sacrificed permanent, put that card onto the battlefield, then
+  // shuffle."): the sacrificing player's library (whose 'owner': the sacrificed permanent's controller); the move and the shuffle
+  // after it (filed as a search) are this effect's (claimed)
+  { const L = listOf(a && a.effects, []), i = L.indexOf(e), n1 = L[i + 1] && clean(L[i + 1].text || '', def).replace(/\.$/, '');
+    if (/^they reveal cards from the top of their library until they reveal a permanent card that shares a card type with the sacrificed permanent$/.test(w) && i >= 0 && n1 === 'put that card onto the battlefield, then shuffle') {
+      claim(L[i + 1]);
+      return set('until', { whose: 'owner', find: { alts: RSL.descOf('permanent').alts }, want: 1, pub: true, hitTo: 'battlefield', hitCtl: 'owner', rest: 'shuffle', shareType: 'removed' });
+    } }
   const shareRemoved = / card that shares a card type with (?:that permanent|it|the destroyed permanent|the exiled permanent)$/.test(w);
   if ((m = new RegExp('^' + SUBJ_RE + ' reveals cards from the top of their library until (?:they reveal (a|an) ([a-z ,]+?) card|(a|an) ([a-z ,]+?) card is revealed)$').exec(w.replace(/ card that shares a card type with (?:that permanent|it|the destroyed permanent|the exiled permanent)$/, ' card')))) {
     const whose = SUBJ[m[1]];
