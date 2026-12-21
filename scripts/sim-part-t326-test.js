@@ -24744,5 +24744,22 @@ row("op's Hill Giant (3 +1/+1), my Bears (a -1/-1), my Elves (2 +1/+1): 4 remove
   check("Sin shuffled into my library", s.zone === 'library' && g.you.library.includes(s), s.zone);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Kitesail Larcenist: "When this creature enters, for each player, choose up to one other target artifact or creature that player controls.
+// For as long as this creature remains on the battlefield, the chosen permanents become Treasure artifacts with "{T}, Sacrifice this artifact:
+// Add one mana of any color" and lose all other abilities." (read/change_type.js shape perPlayer; filter.js eats the per-player count;
+// grant_ability form 'by'): the AI takes each opponent's best and leaves its own (up to one)
+console.log("Kitesail Larcenist: one permanent per player becomes a Treasure while it stays");
+row("op's Hill Giant and op2's Serra Angel become Treasure artifacts with the mana ability, no flying; my Bears untouched; back when Larcenist leaves", () => {
+  const H = mk({ me: ['Kitesail Larcenist', 'Grizzly Bears'], op: ['Hill Giant'], op2: ['Serra Angel'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); const gb = H.put('me:Grizzly Bears'); const hg = H.put('op:Hill Giant'); const sa = H.put('op2:Serra Angel'); H.settle();
+  const k = H.put('me:Kitesail Larcenist', 'hand'); H.cast('me:Kitesail Larcenist'); H.settle(); H.settle();
+  check('the Giant and the Angel are no creatures now', !op.isCreature(hg) && !op2.isCreature(sa), [op.isCreature(hg), op2.isCreature(sa)]);
+  check('Treasures with the mana ability', !!(hg.def.tokenMana && sa.def.tokenMana) && (hg.def.subLc || []).includes('treasure'), [hg.def.tokenMana, hg.def.subLc]);
+  check('the Angel lost flying', ![...(sa.def.keywords || [])].some(x => [].concat(x)[0] === 'flying'), [...(sa.def.keywords || [])]);
+  check('my Bears untouched', g.isCreature(gb), H.log(/Treasure/, 2));
+  g.move(k, 'graveyard'); H.settle();
+  check('creatures again, the Angel flies', op.isCreature(hg) && op2.isCreature(sa) && [...(sa.def.keywords || [])].some(x => [].concat(x)[0] === 'flying'), [op.isCreature(hg), [...(sa.def.keywords || [])]]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

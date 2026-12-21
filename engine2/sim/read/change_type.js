@@ -385,6 +385,14 @@ function lingerStatics(def) {
 }
 function readAbility(a, def) {
   if (!a) return;
+  // T326 (Kitesail Larcenist): "When this creature enters, for each player, choose up to one other target artifact or creature that player
+  // controls. For as long as this creature remains on the battlefield, the chosen permanents become Treasure artifacts with "{T}, Sacrifice
+  // this artifact: Add one mana of any color" and lose all other abilities.": up to one of each player's (perPlayer), a Treasure (205.1a:
+  // its other card types gone, Vraska's shape) while the source stays (while_src); the quoted mana ability is the shape's (sp.treasure)
+  if (/^when (?:this creature|~) enters, for each player, choose up to one other target artifact or creature that player controls\. for as long as (?:this creature|~) remains on the battlefield, the chosen permanents become treasure artifacts with "\{t\}, sacrifice this artifact: add one mana of any color" and lose all other abilities\.?$/.test(lc(String(a.text || '')).split(lc(def && def.name || '\u0000')).join('~').trim())) {
+    const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
+    if (ct.length === 1) { put(ct[0], { form: 'shape', scope: { k: 'target', filter: { types: ['artifact', 'creature'] }, n: 1, upTo: true, other: true, perOpp: true, perPlayer: true }, dur: { k: 'while_src' }, sp: { loseAbilities: true, loseOtherTypes: true, types: { set: ['artifact'] }, subs: { set: ['treasure'], kind: 'artifact' }, quoted: null, treasure: true, harm: true }, condRead: true, _t: 'kitesail' }); return; }
+  }
   // T326 (Tezzeret the Schemer): 'You get an emblem with "At the beginning of combat on your turn, target artifact you control becomes
   // …"': the emblem's own effects (the grant's sub) are read with the emblem's quoted ability, not the loyalty ability around it
   const inEmblem = new Set();
