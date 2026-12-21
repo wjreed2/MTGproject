@@ -841,6 +841,9 @@ function formOf(a, e, def) {
       // spell cast this way …, exile it instead": Jaya Ballard): the emblem holds read/play_from_zone.js's standing permissions
       // (rules.js classifyStatic: lands from the graveyard, cast_from graveyard), Game#rules reads them as its statics
       if (!toOpp) { const ps = emblemGyPerms(em[1]); if (ps) return { form: 'emblem', text: em[1], how: 'grant', grantE: ps }; }
+      // (c5) an activated ability of the emblem itself ("{1}{B}, Sacrifice a creature: You gain X life …": Ob Nixilis of the Black
+      // Oath): its cost and effects are the granted ability's, activated from the command zone (Game#addEmblem em.act)
+      if (!toOpp && gr && gr.kind === 'activated' && sub.length && /^(?:\{[^}]+\}|sacrifice|pay|discard|exile|remove)[^:"]*:\s/i.test(em[1].trim())) return { form: 'emblem', text: em[1], how: 'activated' };
       // T244 (114.4): the emblem's static ability is one a permanent's would be read as, held by the emblem in the command zone:
       // a keyword for cards in your graveyard ('Instant and sorcery cards in your graveyard have retrace.': Game#gyKw via
       // Game#rules), a standing prevention ('If a source would deal damage to you …, prevent all but 1 of that damage.':

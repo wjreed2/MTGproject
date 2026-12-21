@@ -1048,6 +1048,13 @@ class Game {
       em.obj = { id: 'em' + this.name + ':' + ((this.emblems || []).length), emblem: true, zone: 'command', home: this, ts: BLANK.stamp ? BLANK.stamp(this) : 0, counters: {},
         def: { name, frontName: name, text: em.text, statics: [], triggers: [rec], activated: [], manaAbilities: [], replacements: [], keywords: new Map(), types: new Set(), subtypes: [], subLc: [], colors: [], isPermanent: false } };
     }
+    // an activated ability ("{1}{B}, Sacrifice a creature: You gain X life and draw X cards, …": Ob Nixilis of the Black Oath):
+    // the emblem is its source in the command zone (Game#activatable, pilot abilityOptions)
+    if (em.act) {
+      const name = 'Emblem (' + (em.from || '') + ')', rec = { emblem: true, a: em.act, idx: 'emblem:' + ((this.emblems || []).length) };
+      em.obj = { id: 'em' + this.name + ':' + ((this.emblems || []).length), emblem: true, zone: 'command', home: this, ts: BLANK.stamp ? BLANK.stamp(this) : 0, counters: {},
+        def: { name, frontName: name, text: em.text, statics: [], triggers: [], activated: [rec], manaAbilities: [], replacements: [], keywords: new Map(), types: new Set(), subtypes: [], subLc: [], colors: [], isPermanent: false } };
+    }
     // a standing grant to a group of your permanents (Game#rules reads it as a static of the emblem)
     if (em.grant) {
       const name = 'Emblem (' + (em.from || '') + ')', rec = { emblem: true, a: { kind: 'static', effects: [].concat(em.grant), text: em.text }, idx: 'emblem:' + ((this.emblems || []).length) };
@@ -9571,7 +9578,8 @@ class Game {
     if (rd.elsewhere && rd.elsewhere !== 'equip' && !(rd.elsewhere === 'level' && rec.levelUp)) return null;   // crew, turning face up, …: their own paths (a Class's "Level N" is paid here)
     if (this.table && this.table.splitSecond() && !isManaAbility(a)) return null;                   // 702.61a
     if (this.table && this.table.cantActivateWhy(this, obj, a)) return null;                          // Linvala, Karn, Cursed Totem, Grand Abolisher
-    if (obj.zone !== 'battlefield' || (!rec.granted && !this.active(obj, rec))) return null;
+    // (c5 Ob Nixilis of the Black Oath: an emblem's activated ability, 114.4: activated from the command zone by its owner)
+    if (obj.emblem ? !(rec.emblem && obj.home === this && obj.zone === 'command') : (obj.zone !== 'battlefield' || (!rec.granted && !this.active(obj, rec)))) return null;
     if (a.onlyAttached && !(obj.attachedTo && obj.attachedTo.zone === 'battlefield')) return null;   // K8b reconfigure's unattach (702.151a): only while attached
     if (RKW.maxSpeedOff(this, obj.def, rec)) return null;   // K6b: a max speed ability exists only while its controller's speed is 4 (702.178a)
     if (rd.unread) { this.skip(obj.def.name, 'ability cost not modelled: ' + rd.unread); return null; }
@@ -9971,6 +9979,17 @@ class Game {
         const best = hosts.slice().sort((p, q) => this.colorCount(q) - this.colorCount(p))[0];
         X({ equipBase: cloneCost(cost), equipHosts: hosts, equipHost: best });
         cost.generic = Math.max(0, cost.generic - rd.cut.n * this.colorCount(best));
+      } else if (rd.cut.ownPair) {
+        // c5 (Wayta, Trainer Prodigy): {N} less "if it targets two creatures you control": taken only when both targets can be ours
+        // and one of ours wants the damage (a "whenever this creature is dealt damage" trigger); then only ours may be targeted
+        // (Game#activate abTargetOnly, as Professor Hojo's). A person picks the targets at a live table.
+        const own = o => (o.home || this) === this && this.isCreature(o);
+        const hurtTrig = o => (o.def.triggers || []).some(t => /\bwhenever (?:this creature|~|enchanted creature) is dealt damage\b/i.test(String((t.a && t.a.text) || '')) || /\bis dealt damage\b/i.test(String((t.a && t.a.text) || '')) && /\bthis creature\b/i.test(String((t.a && t.a.text) || '')));
+        if (this.bf.filter(own).length >= 2 && this.bf.some(o => own(o) && hurtTrig(o))) {
+          const was = obj.abTargetOnly; let ok = false;
+          obj.abTargetOnly = own; try { ok = this.targetsAvailable(a.effects || [], obj, { words: a.text || '' }); } finally { obj.abTargetOnly = was; }
+          if (ok) { cost.generic = Math.max(0, cost.generic - rd.cut.n); X({ ownPair: { n: rd.cut.n, only: own } }); }
+        }
       } else {
         const k = this.abilityCutOf(obj, rd.cut);
         cost.generic = Math.max(0, cost.generic - k);
@@ -10380,7 +10399,8 @@ class Game {
     this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a, info.plan && info.plan.paidAbil, spent, (this.lifePaidTot || 0) - lp0);   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
     const avoidNow = ex && ex.abTax && !ex.abTax.paid ? ex.abTax.fits : null;   // T188 (Kopala): not paid, those may not be targeted
     if (avoidNow) obj.abTargetAvoid = avoidNow;
-    const onlyNow = ex && ex.hojo ? ex.hojo.only || null : null;   // T326 (Professor Hojo): cut taken, only our creatures may be targeted
+    const onlyNow = ex && ex.hojo ? ex.hojo.only || null : ex && ex.ownPair ? ex.ownPair.only : null;
+    if (ex && ex.ownPair) this.note(`    costs {${ex.ownPair.n}} less (it targets two creatures you control)`);   // T326 (Professor Hojo): cut taken, only our creatures may be targeted
     if (ex && ex.hojo) { this.hojoKey = this.turnKey; this.note(`    costs {${ex.hojo.n}} less (the first ability this turn that targets a creature you control)`); }
     if (onlyNow) obj.abTargetOnly = onlyNow;
     try {

@@ -3133,5 +3133,95 @@ row("Bronzehide Lion dies with no other creature: it has nothing to enchant and 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Ob Nixilis of the Black Oath: +2 drain 1; -2 a 5/5 flying Demon, lose 2; -8 an emblem: {1}{B}, sacrifice a creature: gain X life and draw X cards (X = its power)");
+function obn(loy) {
+  const H = mk({ me: ['Ob Nixilis of the Black Oath', 'Hill Giant', 'Swamp x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const ob = H.put('me:Ob Nixilis of the Black Oath'); ob.counters = Object.assign({}, ob.counters, { loyalty: loy });
+  return { H, g, ob };
+}
+row("Ob Nixilis of the Black Oath +2: the opponent loses 1, you gain 1", () => {
+  const { H, g, ob } = obn(3); const op = H.G('op'), l0 = g.you.life, o0 = op.you.life;
+  H.activate('me:Ob Nixilis of the Black Oath', 0, { loyalty: true });
+  const lost = (o0 - op.you.life) + (40 - H.G('op2').you.life);
+  check('each opponent loses 1, you gain what they lost; loyalty 5', op.you.life === o0 - 1 && g.you.life === l0 + lost && lost >= 1 && ob.counters.loyalty === 5, [op.you.life, g.you.life, lost, ob.counters, H.log(/lose|gain/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Ob Nixilis of the Black Oath -2: a 5/5 flying Demon, you lose 2", () => {
+  const { H, g } = obn(3); const l0 = g.you.life;
+  H.activate('me:Ob Nixilis of the Black Oath', 1, { loyalty: true });
+  const d = g.bf.find(o => /Demon/.test(o.def.name));
+  check('Demon 5/5 flying; you lose 2', d && g.chars(d).power === 5 && g.chars(d).toughness === 5 && g.hasKw(d, 'flying') && g.you.life === l0 - 2, [d && [g.chars(d).power, g.chars(d).toughness], g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Ob Nixilis of the Black Oath -8: the emblem; {1}{B}, sacrifice Hill Giant: gain 3 life, draw 3", () => {
+  const { H, g } = obn(8);
+  H.activate('me:Ob Nixilis of the Black Oath', 2, { loyalty: true });
+  const em = (g.emblems || []).find(e => e.obj && e.obj.def.activated.length);
+  check('an emblem with an activated ability', !!em, (g.emblems || []).map(e => e.text));
+  const hg = H.put('me:Hill Giant'); const l0 = g.you.life, h0 = g.you.hand.length;
+  g.you.pool.push('B', 'B');
+  const rec = em.obj.def.activated[0], info = g.activatable(em.obj, rec);
+  check('activatable from the command zone', !!info, info);
+  g.activate(em.obj, rec, info); H.settle();
+  check('Hill Giant sacrificed; +3 life; 3 cards', hg.zone === 'graveyard' && g.you.life === l0 + 3 && g.you.hand.length === h0 + 3, [hg.zone, g.you.life - l0, g.you.hand.length - h0, H.log(/Emblem|Giant/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Ob Nixilis of the Black Oath's emblem: no creature, no activation; the opponent cannot activate it", () => {
+  const { H, g } = obn(8);
+  H.activate('me:Ob Nixilis of the Black Oath', 2, { loyalty: true });
+  const em = (g.emblems || []).find(e => e.obj && e.obj.def.activated.length);
+  g.you.pool.push('B', 'B');
+  check('no creature: not activatable', !g.activatable(em.obj, em.obj.def.activated[0]), 0);
+  H.put('me:Hill Giant');
+  const op = H.G('op'); op.you.pool.push('B', 'B');
+  check('not the opponent\'s', !op.activatable(em.obj, em.obj.def.activated[0]), 0);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Ob Nixilis of the Black Oath's emblem: the pilot weighs it on its own turn (a whole turn plays, no gaps)", () => {
+  const { H, g } = obn(8);
+  H.activate('me:Ob Nixilis of the Black Oath', 2, { loyalty: true });
+  for (let i = 0; i < 4; i++) H.put('me:Swamp');
+  H.put('me:Hill Giant'); opTurn(H); H.turn('me');
+  check('the turn played; the emblem still there', (g.emblems || []).some(e => e.obj && e.obj.def.activated.length), H.log(/Emblem/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Wayta, Trainer Prodigy: {2}{G}, {T}: your creature fights another target creature; {2} less if it targets two of yours; damage triggers of your creatures trigger twice");
+function wayta(me) {
+  const H = mk({ me: ['Wayta, Trainer Prodigy', 'Ripjaw Raptor', 'Grizzly Bears', 'Forest x20'], op: ['Grizzly Bears', 'Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const W = H.put('me:Wayta, Trainer Prodigy'); for (let i = 0; i < 3; i++) H.put('me:Forest');
+  const out = { H, g, W }; for (const n of me) out[n] = H.put('me:' + n);
+  return out;
+}
+row("Wayta, Trainer Prodigy: no creature that wants the damage: {2}{G} and the opponent's Bears is fought", () => {
+  const { H, g, W, 'Grizzly Bears': gb } = wayta(['Grizzly Bears']);
+  const ob = H.put('op:Grizzly Bears');
+  const rec = W.def.activated[0], info = g.activatable(W, rec);
+  check('the full cost, {2}{G}', info && info.cost.generic === 2 && info.cost.pips.length === 1, info && info.cost);
+  check('targets on both sides', g.bf.filter(o => g.isCreature(o)).length >= 2 && ob.zone === 'battlefield', 0);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Wayta, Trainer Prodigy with Ripjaw Raptor and Bears: {G} only; both targets ours; the Raptor's enrage triggers twice (two cards)", () => {
+  const { H, g, W, 'Ripjaw Raptor': rr, 'Grizzly Bears': gb } = wayta(['Ripjaw Raptor', 'Grizzly Bears']);
+  H.put('op:Grizzly Bears');
+  const rec = W.def.activated[0], info = g.activatable(W, rec);
+  check('{2} less: {G}', info && info.cost.generic === 0 && info.cost.pips.length === 1, info && info.cost);
+  const h0 = g.you.hand.length, opb = H.G('op').bf.find(o => o.def.name === 'Grizzly Bears');
+  H.activate('me:Wayta, Trainer Prodigy', 0, { pool: ['G'] });
+  check('the Raptor fought our own creature; the opponent\'s Bears untouched', (rr.damage > 0 || gb.zone === 'graveyard') && !(opb.damage > 0), [rr.damage, gb.zone, gb.damage, opb.damage, H.log(/fight|Raptor|less/, 8)]);
+  check('two cards from one enrage (Wayta)', g.you.hand.length === h0 + 2, [g.you.hand.length - h0, H.log(/draw|Enrage|additional/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Wayta, Trainer Prodigy alone on our side: the cut is not offered", () => {
+  const H = mk({ me: ['Wayta, Trainer Prodigy', 'Forest x20'], op: ['Grizzly Bears', 'Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const W = H.put('me:Wayta, Trainer Prodigy'); H.put('op:Grizzly Bears'); for (let i = 0; i < 3; i++) H.put('me:Forest');
+  const info = g.activatable(W, W.def.activated[0]);
+  check('{2}{G}', info && info.cost.generic === 2, info && info.cost);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

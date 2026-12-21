@@ -8691,6 +8691,7 @@ const OPS = {
         if (rd.chosenType) { const t = ctx.chosenType; if (!t) return skip(g, ctx, 'emblem of the chosen type: no type was chosen');
           g.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [] }, rd.statics.map(x => Object.assign({}, x, { target: Object.assign({}, x.target, { object: Object.assign({}, x.target.object, { sub: [t], chosenSub: undefined }) }) })));
           return true; }   // (402.2: for good; Game you.noMaxHand)
+        if (rd.how === 'activated') { g.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], act: require('./read/grant_ability').grantedAbility(e, ctx.ability) }, null); return true; }
         g.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], grant: rd.how === 'grant' ? (rd.grantE || e) : null, prev: rd.how === 'prevent' ? rd.prev : null, locks: rd.how === 'lock' ? rd.locks : null, untap: rd.how === 'untap' || undefined, cantLose: rd.how === 'cantlose' ? { pwSub: rd.pwSub } : undefined, trigger: rd.how === 'trigger' ? { a: require('./read/grant_ability').grantedAbility(e, ctx.ability) } : null }, rd.how === 'static' ? rd.statics || e.sub : null);   // effects: the emblem's own IR (coverage: Game#cast credits it when it is used)
         return true;
       }

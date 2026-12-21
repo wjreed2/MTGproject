@@ -383,6 +383,10 @@ function cutOf(line) {
   // generic part and coloured symbols (pips), each symbol off one equal symbol of the cost (Game#activatable), only with "if …"
   { const cm = /\bthis ability costs \{(\d+)\}((?:\{[wubrg]\})+) less to activate (if [^.]+?)(?:\.|$)/i.exec(String(line || '').replace(/\s*\([^()]*\)/g, ''));
     if (cm && +cm[1] > 0) return { n: +cm[1], pips: cm[2].toUpperCase().match(/[WUBRG]/g), cond: cm[3].toLowerCase() }; }
+  // (c5 Wayta, Trainer Prodigy: "This ability costs {2} less to activate if it targets two creatures you control": Game#activatable
+  // takes the cut only with both targets ours (obj.abTargetOnly, as Professor Hojo's))
+  { const om = /\bthis ability costs \{(\d+)\} less to activate if it targets two creatures you control\b/i.exec(String(line || ''));
+    if (om) return { n: +om[1], ownPair: true }; }
   const m = CUT.exec(String(line || '').replace(/\s*\([^()]*\)/g, ''));   // (rf1) reminder text after it: Voldaren Estate's Blood token
   if (!m) return null;
   const tail = (m[2] || '').toLowerCase();
@@ -627,6 +631,8 @@ function parse(def) {
     const rd = read(a, def);
     // "This ability costs {1} less to activate for each …": the amount is the card data's own cost_reduction effect (in the
     // ability's effects or a static of its line); none found, the cut is not read.
+    // (c5: the "if it targets two creatures you control" cut is Game#activatable's own: the data's condition is that)
+    if (rd.cut && rd.cut.ownPair) for (const e of a.effects || []) if (e && e.op === 'cost_reduction' && e.condition && /^if it targets two creatures you control\.?$/i.test(String(e.condition.text || '').trim())) e.rdBy = 'activated';
     if (rd.cut && (rd.cut.each || rd.cut.cond) && !rd.cut.eff && !rd.cut.f && !rd.cut.pc && !rd.cut.selfCtr) {
       const own = (a.effects || []).find(e => e && e.op === 'cost_reduction');
       // (T326, Thaumaton Torpedo: the data's effect holds "This ability costs {3} less to activate" and its condition the "if …":
