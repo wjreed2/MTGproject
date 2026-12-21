@@ -2222,7 +2222,7 @@ function extraSubs(g, obj) {
   // T22: Arcane Adaptation: "… creature spells you control and creature cards you own that aren't on the battlefield" are the chosen type
   // T326 batch 13 (Ashes of the Fallen): creature cards in your graveyard are the type its permanent chose (read/change_type.js rdGyChosen)
   if (d.isCreature && obj.zone === 'graveyard') { const h = obj.home || g; for (const x of (h.bf || [])) if (x.def.rdGyChosen && !x.faceDown && !x.phasedOut && x.chosenType && !out.includes(lc(x.chosenType))) out.push(lc(x.chosenType)); }
-  if (d.isCreature && obj.zone !== 'battlefield') { const h = (obj.zone === 'stack' && obj.controller) || obj.home || g; for (const x of (h.bf || [])) if (x.def.rdOffChosen && !x.faceDown && !x.phasedOut && x.chosenType && !out.includes(lc(x.chosenType))) out.push(lc(x.chosenType)); }
+  if (d.isCreature && obj.zone !== 'battlefield') { const h = (obj.zone === 'stack' && obj.controller) || obj.home || g; for (const x of (h.bf || [])) if ((x.def.rdOffChosen || x.def.rdOffChosenSet) && !x.faceDown && !x.phasedOut && x.chosenType && !out.includes(lc(x.chosenType))) out.push(lc(x.chosenType)); }
   return out;
 }
 /** A permanent's creature/land subtypes as they are now: printed, less one a text change replaced (New Blood), plus the added ones. */
@@ -2236,6 +2236,10 @@ function subsOf(g, obj) {
   if (d.rdImprint && obj.zone === 'battlefield' && g.lastImprinted) { const im = g.lastImprinted(obj); if (im) base = im.def.subLc.concat(d.rdImprint.still && !im.def.subLc.includes(d.rdImprint.still) ? [d.rdImprint.still] : []); }
   // Maskwood Nexus: "The same is true for … creature cards you own that aren't on the battlefield" (read/change_type.js rdOffCreatures)
   if (obj.zone !== 'battlefield' && d.isCreature && !d.changeling) { const h = obj.home || g; if (h.bf && h.bf.some(x => x.def.rdOffCreatures && !x.faceDown && !x.phasedOut)) return require('./cards').everyType(base.concat(ex)); }
+  // ea806f (Conspiracy: "… are the chosen type. The same is true for creature spells you control and creature cards you own that aren't on
+  // the battlefield"): the chosen type replaces its creature types (205.1a); the newest such permanent's choice (613.7)
+  if (obj.zone !== 'battlefield' && d.isCreature) { const h = (obj.zone === 'stack' && obj.controller) || obj.home || g; const cs = (h.bf || []).filter(x => x.def.rdOffChosenSet && !x.faceDown && !x.phasedOut && x.chosenType);
+    if (cs.length) { const KD = require('./read/change_type').subKind, t = lc(cs[cs.length - 1].chosenType); return base.concat(ex).filter(s => KD(s) !== 'creature' || s === t).concat(base.concat(ex).includes(t) ? [] : [t]); } }
   return ex.length ? base.concat(ex) : base;
 }
 /** The landwalks (forestwalk, …) or protection qualities ("from black") a permanent has now: Concerted Effort's "landwalk" / "protection". */

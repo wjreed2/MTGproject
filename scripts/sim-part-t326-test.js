@@ -24256,5 +24256,23 @@ row('Dermotaxi, person picks Llanowar Elves: it is the Elves it copies', () => {
   check('Llanowar Elves exiled; Dermotaxi became Llanowar Elves', le.zone === 'exile' && m1 === 'Llanowar Elves', [le.zone, m1]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Leyline of Transformation / Conspiracy: "As this enchantment enters, choose a creature type." / "Creatures you control are the chosen
+// type[ in addition to their other types]. The same is true for creature spells you control and creature cards you own that aren't on the
+// battlefield." (read/change_type.js: the two sentences filed as one effect; offBfChosen / offBfChosenSet, filter.js subsOf))
+console.log('Leyline of Transformation adds the chosen creature type, Conspiracy replaces the creature types, on the battlefield and off it');
+for (const card of ['Leyline of Transformation', 'Conspiracy']) row(`${card}: the AI's chosen type on my Hill Giant, the Gray Ogre in my graveyard and the Llanowar Elves in my hand (${card === 'Conspiracy' ? 'only that type' : 'in addition'}); not on op's Serra Angel`, () => {
+  const H = mk({ me: [card, 'Hill Giant', 'Gray Ogre', 'Llanowar Elves'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), F = require('../engine2/sim/filter');
+  const hg = H.put('me:Hill Giant'); const go = H.put('me:Gray Ogre', 'graveyard'); const le = H.put('me:Llanowar Elves', 'hand'); const sa = H.put('op:Serra Angel'); H.settle();
+  const c = H.put('me:' + card, 'hand'); H.cast('me:' + card); H.settle();
+
+  const t = String(c.chosenType || '').toLowerCase(), add = card !== 'Conspiracy';
+  check('chosen', !!t);
+  check('Hill Giant', F.subsOf(g, hg).includes(t) && F.subsOf(g, hg).includes('giant') === add, F.subsOf(g, hg));
+  check('Gray Ogre in gy', F.subsOf(g, go).includes(t) && F.subsOf(g, go).includes('ogre') === add, F.subsOf(g, go));
+  check('Elves in hand', F.subsOf(g, le).includes(t) && F.subsOf(g, le).includes('elf') === (add || t === 'elf'), F.subsOf(g, le));
+  check('op Serra not', !F.subsOf(H.G('op'), sa).includes(t) || t === 'angel', F.subsOf(H.G('op'), sa));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
