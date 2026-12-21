@@ -88,6 +88,9 @@ function listOf(effs, out) {
   return out;
 }
 
+// T326 (Bronzehide Lion): "… return it to the battlefield. It's an Aura enchantment with enchant creature you control and "<ability>," and
+// it loses all other abilities.": the quoted ability is the Aura's own (rd.creatureAura; effects.js putBack)
+const CREATURE_AURA = /\breturn it to the battlefield\. it'?s an aura enchantment with enchant creature you control and "([^"]+?),?" and it loses all other abilities\.?$/;
 const LAND_AURA_GRANTS = /\breturn it to the battlefield\. it'?s an aura enchantment with enchant (forest|island|swamp|mountain|plains|land) you control and "enchanted (?:forest|island|swamp|mountain|plains|land) has '[^']+' and '[^']+'\.?'?"\.?$/;
 function read(e, a, def, cl) {
   if (!e || !OPS.has(e.op)) return null;
@@ -232,6 +235,13 @@ function read(e, a, def, cl) {
     const m = LAND_AURA_GRANTS.exec(lc(a.text || '').trim()), gs = (a.effects || []).filter(x => x && x.op === 'grant_ability');
     if (gs.length === 2) { rd.landAura = { type: m[1], grants: true };
       for (const x of gs) Object.defineProperty(x, 'rdBy', { value: 'reanimate', configurable: true, writable: true, enumerable: false }); }
+  }
+  if (e.op === 'reanimate' && a && !rd.landAura && !rd.creatureAura && CREATURE_AURA.test(lc(a.text || '').trim())) {
+    const gs = (a.effects || []).filter(x => x && x.op === 'grant_ability');
+    if (gs.length === 1 && gs[0].granted && gs[0].granted.kind === 'activated' && (gs[0].sub || []).length) {
+      const g0 = gs[0], tx = String(g0.text || '').trim().replace(/,$/, '');
+      rd.creatureAura = { a: { kind: 'activated', cost: Object.assign({}, g0.granted.cost_mana ? { mana: g0.granted.cost_mana } : {}, g0.granted.cost_other ? { other: g0.granted.cost_other } : {}), effects: g0.sub, text: tx + (/[.]$/.test(tx) ? '' : '.') } };
+      Object.defineProperty(g0, 'rdBy', { value: 'reanimate', configurable: true, writable: true, enumerable: false }); }
   }
   // T326 (Revivify): "15+ | Return those cards from your graveyard to the battlefield", "those cards" the row before's: the data's own
   // filter ("creature … put there from the battlefield this turn"), every one of them
@@ -954,4 +964,4 @@ function auraTypes(def) {
   const T = '(?:creature|land|artifact|enchantment|planeswalker|permanent)';
   return new RegExp('^' + T + '(?:,? or ' + T + ')*$').test(en) ? en.split(/,? or /) : null;
 }
-module.exports = { selfTickOf, SELF_TICK, dfcAttachTarget, parse, read, readIn, clausesOf, walkAbility, keyOf, auraTypes };
+module.exports = { CREATURE_AURA, selfTickOf, SELF_TICK, dfcAttachTarget, parse, read, readIn, clausesOf, walkAbility, keyOf, auraTypes };

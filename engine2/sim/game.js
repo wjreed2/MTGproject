@@ -1596,6 +1596,7 @@ class Game {
       for (const o of this.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; o.lastHostKey = this.turnKey; o.lastHostEntry = obj.bfEntries || 0; }
       if (obj.dfcFront) { obj.frontDef = obj.dfcFront; obj.dfcFront = null; }   // (ea806f: a back face that entered as a copy: its card's front face)
       if (obj.frontDef) { backLeft = obj.def; obj.def = obj.frontDef; obj.frontDef = null; } obj.cloneUntil = null; obj.copyFx = null; obj.copyUnder = null; obj.flipped = false;       // a double-faced card is its front face everywhere else
+      if (obj.def.formBase && obj.def.leavesAsIs && !backLeft) backLeft = obj.def;   // T326 (Bronzehide Lion, effects.js putBack creatureAura): it leaves as the Aura it was, no ability of its card's (603.10a)
       if (obj.def.formBase) obj.def = obj.def.formBase;                                               // bestowed / prototyped: the card's own characteristics elsewhere (718.4)
       obj.cloneOf = null;
       obj.level = 0; obj.wasCast = false; obj.sneakPaid = false; obj.emerged = false; obj.castFromHand = false; obj.crewedKey = null; obj.shapeCrew = undefined; obj.vehCreature = false; obj.unlocked = false;

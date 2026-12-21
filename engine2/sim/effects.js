@@ -16526,8 +16526,21 @@ function putBack0(g, o, owner, rd, ctx, extra) {
     landHost = ctl.bf.find(x => x.def.isLand && !x.def.isCreature && (la.type === 'land' || (x.def.subLc || []).includes(la.type)) && !ctl.bf.some(y => y.attachedTo === x && y.def.landAuraGrant)) || ctl.bf.find(x => x.def.isLand && (la.type === 'land' || (x.def.subLc || []).includes(la.type)));
     if (!landHost) { g.note(`    ${o.def.name} has no ${la.type} to enchant: it stays in the graveyard (303.4f)`); return null; }
   }
+  // T326 (Bronzehide Lion, rd.creatureAura): it enters as an Aura with enchant creature you control and only the quoted ability, on a
+  // creature its controller chooses (303.4f: not targeted); with none, it stays (303.4g)
+  let auraDef = null, auraPick = null;
+  if (rd.creatureAura) {
+    const d = o.def;
+    auraDef = d._creatureAura || (d._creatureAura = Object.assign(Object.create(d), { types: new Set(['enchantment']), isCreature: false, isLand: false, isArtifact: false, isAura: true, auraNeedsHost: true,
+      subtypes: ['Aura'], subLc: ['aura'], triggers: [], statics: [], activated: [{ a: rd.creatureAura.a, idx: 'aura-0' }], replacements: [], manaAbilities: [], gyAbilities: [], handAbilities: [], loyaltyAbilities: [],
+      keywords: new Map([['enchant', 'creature you control']]), text: 'Enchant creature you control\n' + rd.creatureAura.a.text, basePower: null, baseToughness: null, intrinsicMana: [], rdKw: undefined, rdShape: undefined, leavesAsIs: true, formBase: d.formBase || d }));
+    o.def = auraDef; let host = null; try { host = ctl.auraHostUntargeted(o); } finally { o.def = d; }
+    if (!host || host === o || host.zone !== 'battlefield') { g.note(`    ${o.def.name} has no creature to enchant: it stays in the graveyard (303.4g)`); return null; }
+    auraPick = { auraPick: { host } };
+  }
   let p = o, h = owner;
   if (ctl !== owner) { p = ctl.borrow(owner, o, 'quiet'); if (!p) return null; h = ctl; }
+  if (auraDef) p.def = auraDef;
   if (rd.faceDownForest) h.putFaceDown(p, 'forest');
   // e2 (Ashcloud Phoenix): "return it to the battlefield face down": a 2/2 face-down creature (708.2), turned up by its own morph
   // cost if it has one (Game#faceUpCost)
@@ -16549,6 +16562,7 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   h.move(p, 'battlefield', opts);
   if (p.zone !== 'battlefield') return null;
   if (pick) { h._auraLand(p, pick); h.dirty(); }
+  if (auraPick && p.def === auraDef) { p.notCreature = true; /* (as Old-Growth Troll's: Game#move wasNonCreature) */ h._auraLand(p, auraPick); h.dirty(); }
   if (landHost) { p.attachedTo = landHost; p.ts = require('./blank').stamp(h); p.notCreature = true; /* (T326, Old-Growth Troll: back as the noncreature Aura: its "if it was a creature" is false when it leaves, Game#move wasNonCreature) */ h.dirty(); g.note(rd.landAura.grants ? `    ${p.def.name} enchants ${landHost.def.name}` : `    ${p.def.name} enchants ${landHost.def.name}: "{T}: Add ${rd.landAura.n} mana of any one color. You get ${rd.landAura.rad} rad counters."`); }
   else if (hostOf && p.def.subLc && p.def.subLc.includes('equipment')) { p.attachedTo = hostOf; p.ts = require('./blank').stamp(h); h.dirty(); g.note(`    attach ${p.def.name} to ${hostOf.def.name}`); }
   // "They're artifacts in addition to their other types" (The War in Heaven, rd.addType): this object, while it stays (formBase
