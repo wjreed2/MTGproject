@@ -2799,6 +2799,18 @@ row('Rouse the Mob: two targets for {R} + {2}{R}: both +2/+0 and trample', () =>
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+// trip3 (Henry Wu, InGen Geneticist): "Whenever a creature you control exploits a non-Human creature, draw a card. If the exploited
+// creature had power 3 or greater, create a Treasure token." (filter.js: the exploits event's otherPower)
+row('Henry Wu: exploiting Hill Giant draws and makes a Treasure; Gray Ogre only draws', () => {
+  for (const [nm, tre] of [['Hill Giant', true], ['Gray Ogre', false]]) {
+    const H = mk({ me: ['Henry Wu, InGen Geneticist', nm], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), v = H.put('me:' + nm); g.pilot.chooseExploit = () => v; H.put('me:Henry Wu, InGen Geneticist', 'hand');
+    const hand = g.you.hand.length; H.cast('me:Henry Wu, InGen Geneticist', { pool: ['U', 'B', 'G'] }); H.settle();
+    check(nm + ': sacrificed, a card drawn, ' + (tre ? 'a Treasure' : 'no Treasure'), H.z('me', 'graveyard').includes(nm) && g.you.hand.length === hand && H.bf('me').includes('Treasure') === tre, [H.bf('me'), g.you.hand.length - hand]);
+    check(nm + ': no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

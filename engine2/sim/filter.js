@@ -3407,7 +3407,8 @@ function condition(g, cond, ctx) {
   if (!!W(1)) return true;
   // Henry Wu: "If the exploited creature had power 3 or greater" — its last known power, kept on the 'exploits' event (EXPLOIT_REC).
   { const ex = W(2);
-    if (ex && ctx && ctx.evt && ctx.evt.event === 'exploits') { const v = ctx.evt[ex[1] === 'power' ? 'otherPower' : 'otherToughness']; return v != null && (ex[3] === 'greater' ? v >= +ex[2] : v <= +ex[2]); } }
+    if (ex && ctx && ctx.evt && ctx.evt.event === 'exploits') { const v = ctx.evt[ex[1] === 'power' ? 'otherPower' : 'otherToughness']; return v != null && (ex[3] === 'greater' ? v >= +ex[2] : v <= +ex[2]); }
+    if (ex) return false; }   // trip3: no exploits event, no exploited creature
   { const nm = W(3); if (nm && src && src.def._named && src.def._named.includes(nm[1])) return src.chosenMode === nm[1]; }   // the Sieges: Game#active
   // Meld (Mishra, Claimed by Gix): never without the other half attacking; with it, not modelled (null: logged).
   { const md = W(4); if (md) return g.bf.some(o => lc(o.def.name) === md[2] && o.attacking) ? null : false; }
