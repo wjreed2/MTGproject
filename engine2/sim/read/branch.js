@@ -218,7 +218,7 @@ const READ = [
   [/^you may (forage|collect evidence (\d+))(?:\. (if|when) you do)?$/, m => ({ k: 'kwact', act: m[1] === 'forage' ? 'forage' : 'evidence', n: m[2] ? +m[2] : null, when: m[3] === 'when', words: 'you may ' + m[1] })],
   // T69: "If time gets more votes", "If knowledge gets more votes or the vote is tied" (701.38: the ability's own vote, ctx.votes)
   [/^if ([a-z][a-z' -]*?) gets more votes( or the vote is tied)?$/, m => ({ k: 'votes', opt: m[1], tie: !!m[2] })],
-  [/^(?:you may|may )|^may$/, () => ({ k: 'may' })],
+  [/^(?:you may|may |then you may pay )|^may$/, () => ({ k: 'may' })],
   // P33g: "if you control the creature with the greatest power or tied for the greatest power" (Thickest in the Thicket, Triumph
   // of Cruelty): ahead of the generic "if you control <clause>" reading, which cannot count it
   [/^if you control the creature with the greatest power or tied for the greatest power$/, () => ({ k: 'greatest_power' })],

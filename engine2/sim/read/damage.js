@@ -698,6 +698,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // T116: "…4 damage to any target and 2 damage to you" (Psionic Blast): the second amount and whom it is dealt to are the next
   // effect's; this one's recipient ends before it
   let toW = W.replace(/^.*?\bdamage\b/, ' ').replace(/\s+and (?:\d+|x) damage\b.*$/, '');
+  // trip3 (Comet, Stellar Pup): "… deals damage equal to the number of loyalty counters on him to a creature or player": no target (115.1),
+  // the creature or player chosen as it resolves (effects.js 'pick_any'); the amount is the data's
+  if (/^\s*equal to the number of loyalty counters on (?:him|her|it|~) to an? creature or player(?:, then \[[\u2212-]\d+\])?\.?$/.test(toW) && !/\btarget\b/.test(lc(own)) && e.n && e.n.kind === 'variable') { rd.to = 'pick_any'; return rd; }
   // T326: "…deals damage equal to the power of that card or creature instead" (Dragon's Fire), with no amount in the data: the
   // words' amount (read/amount.js; effects.js dmgAmount 'words'), dealt to what the damage it replaces aimed at
   { const em = rd.amount == null && /^\s*equal to (.+?) instead\.?$/.exec(toW);

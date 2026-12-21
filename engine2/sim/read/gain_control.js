@@ -275,6 +275,10 @@ function readWords0(s0, at, def) {
   // e2 (Herald of Leshrac): "each player gains control of each land they own that you control": only the ones this ability's
   // controller controls go back to their owners (form 'home' fromMe)
   if (/^each player gains control of each land they own that you control$/.test(s)) return { form: 'home', who: 'each', noun: 'land', nontoken: false, fromMe: true, dur: 'perm' };
+  // trip3 (Confusion in the Ranks): "Whenever an artifact, creature, or enchantment enters, its controller chooses target permanent another
+  // player controls that shares a card type with it. Exchange control of those permanents.": the entering permanent (the event's) and
+  // the one its controller picks (effects.js gain_control 'exchange' evtPair)
+  if (/^its controller chooses target permanent another player controls that shares a card type with it\. exchange control of those permanents$/.test(s)) return { form: 'exchange', evtPair: true, dur: 'perm', ownQual: true };
   // exchanges
   // T326: "… and target permanent an opponent controls that shares a card type with it" (Daring Thief), "… and another target
   // permanent that shares one of those types with it" (Legerdemain: artifact or creature): rd.pairShare, checked as a pair (601.2c)

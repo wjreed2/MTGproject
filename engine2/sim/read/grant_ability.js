@@ -671,6 +671,12 @@ function formOf(a, e, def) {
   { const q = lc(quoted(text)).trim(), u = TICK_UP.exec(q), c = TICK_CAST.exec(q);
     if (u) return { form: 'exile_tick', kind: u[1] };
     if (c) return { form: 'exile_tick_cast', kind: c[1], less: +c[2] };
+    // trip3 (Alaundo the Seer): "When the last time counter is removed from this card, if it's exiled, you may cast it without paying
+    // its mana cost. If you cast a creature spell this way, it gains haste until end of turn." (Game#tickCast free, castHasteKey)
+    if (/^when the last ([a-z]+) counter is removed from this card, if it's exiled, you may cast it without paying its mana cost\. if you cast a creature spell this way, it gains haste until end of turn\.?$/.test(q)) {
+      for (const x of sub) if (x && (x.op === 'play_from_zone' || x.op === 'grant_keyword')) try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+      return { form: 'exile_tick_cast', kind: /^when the last ([a-z]+)/.exec(q)[1], less: 0, free: true, haste: true };
+    }
     // trip3 (Q, Stacking the Deck): the card just exiled gains "Exile a card from your hand: Create a copy of this card. You may
     // cast the copy. Activate only during your turn and only if this card is exiled." (effects.js exile_copy; Game#exileCopyAct)
     if (/^exile a card from your hand: create a copy of this card\. you may cast the copy\. activate only during your turn and only if this card is exiled\.?$/.test(q)) { for (const x of sub) if (x && (x.op === 'copy_spell' || x.op === 'play_from_zone')) try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } return { form: 'exile_copy' }; } }
@@ -679,6 +685,18 @@ function formOf(a, e, def) {
   // c5c34c (Builder's Talent): "{W}: Level 2" whose data files the next level's ability as a grant: gaining the level is cards.js's
   // (rec.levelUp, a level counter effect in its place), the level's own ability is the card's next record (rec.minLevel)
   if (a && a.kind === 'activated' && /^(?:\{[^}]+\})+: level (\d+)\.?$/i.test(at.trim()) && /^level \d+$/i.test(text.trim())) return { form: 'by', by: 'class_level' };
+  // trip3 (Havengul Lich): "You may cast target creature card in a graveyard this turn. When you cast it this turn, this creature
+  // gains all activated abilities of that card until end of turn.": a delayed trigger on that card's cast this turn (Game#cast
+  // castGrantActs); the condition is its head
+  if (a && e.condition && /^when you cast it this turn$/i.test(String(e.condition.text || '').trim()) && /^this creature gains all activated abilities of that card until end of turn\.?$/i.test(text.trim())) {
+    const L = listOf(a.effects, []), pv = L[L.indexOf(e) - 1];
+    if (pv && pv.op === 'play_from_zone' && /^you may cast target creature card in a graveyard this turn\.?$/i.test(String(pv.text || '').trim())) return { form: 'cast_copy_acts', condRead: true };
+  }
+  // trip3 (Lukka, Coppercoat Outcast): "Exile the top three cards of your library. Creature cards exiled this way gain "You may cast
+  // this card from exile as long as you control a Lukka planeswalker."": each creature card of those, while the condition holds
+  // (effects.js exile_cast_if each)
+  if (a && /\bexile the top [a-z]+ cards of your library\. creature cards exiled this way gain "you may cast this card from exile as long as you control an? [a-z]+ planeswalker\.?"/.test(lc(at))
+    && sub.length === 1 && sub[0].op === 'play_from_zone' && sub[0].condition && require('./branch').read(sub[0].condition).k === 'control') return { form: 'exile_cast_if', cond: sub[0].condition, each: 'creature' };
   // c5c34c (Monk Class, level 3): "exile the top card of your library. For as long as it remains exiled, it has "You may cast this
   // card from exile as long as you've cast another spell this turn."": the card just exiled may be cast while it stays exiled, the
   // condition asked each time (effects.js exile_cast_if: o.playWhen, Game#exilePlayable)
@@ -1049,6 +1067,15 @@ function read(e, a, def, where) {
   if (e.rd && (e.rd.key === key || !where || e.rd.by === 'copy_spell' || e.rd.by === 'play_from_zone')) return e.rd;   // (a copy's own words: read/copy_spell.js; T326 a cast-now's: read/play_from_zone.js castWayBranch)
   // c5c34c (The Eighth Doctor): the exile rider of the graveyard permission beside it (read/play_from_zone.js leaveExile; Game#_entered)
   if (/^if this permanent would leave the battlefield, exile it instead of putting it anywhere else\.?$/i.test(String(e.text || '').trim()) && (a.effects || []).some(y => y && y.op === 'play_from_zone' && ((require('./play_from_zone').read(y, a, def) || {}).st || {}).leaveExile)) { const rd = { key, standing: false, st: null, form: 'by', by: 'play_from_zone', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // trip3 (The Masamune): 'Equipped creature has "If a creature dying causes a triggered ability of this creature or an emblem you own to
+  // trigger, that ability triggers an additional time."': Teysa's extra (read/trigger_leave.js dyingExtraOf) for the equipped creature's
+  // own triggers and its controller's emblems (scope 'attached': Game#rules keeps the source, the dying loop checks the trigger's)
+  if (/^equipped creature has "if a creature dying causes a triggered ability of this creature or an emblem you own to trigger, that ability triggers an additional time\.?"\.?$/i.test(String(a.text || e.text || '').trim())) {
+    const x = require('./trigger_leave').dyingExtraOf('if a creature dying causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.');
+    if (x) { const rd = { key, standing: true, st: Object.assign({}, x, { scope: 'attached', emblems: true }), form: 'trigger_extra', unread: null };
+      Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
+      for (const y of [].concat(e.sub || [])) if (y && y.op === 'extra_trigger') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) {} }
+      return rd; } }
   // T326 (Wonder Man, Hollywood Hero): "Each power-up ability of permanents you control can be activated an additional time.": how
   // often a power-up ability may be activated (read/activated.js powerUpMore, Game#activatable), no ability granted
   if (/^each power-up ability of permanents you control can be activated an additional time\.?$/i.test(String(e.text || a.text || '').trim())) { const rd = { key, standing: false, st: null, form: 'by', by: 'activated', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }

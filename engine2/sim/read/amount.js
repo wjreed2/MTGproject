@@ -90,6 +90,8 @@ function unwrap(s) {
     if ((m = /^(two|three|four|five|\d+) mana(?: of [a-z ]+?)? (for each [a-z]+ (?:sacrificed|destroyed|exiled) this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     // T326: "two +1/+1 counters on it for each creature sacrificed this way" (Gluttonous Hellkite; the data keeps "two for each …")
     if ((m = /^(two|three|four|five|\d+) (for each [a-z]+ (?:sacrificed|destroyed|exiled) this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
+    // trip3 (Mimeoplasm, Revered One): "three +1/+1 counters on it for each creature card exiled this way": N per card counted
+    if ((m = /^(two|three|four|five|\d+) \+1\/\+1 counters on it (for each [a-z]+ card exiled this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     // T139: "Add {W}, then add an additional {W} for each charge counter removed this way" (the Mana Batteries): the data files
     // one add_mana of {W} with this amount, so it makes the first {W} plus one per thing counted
     if ((m = /^an additional \{[wubrgc]\} (for each .+)$/.exec(s))) { f.plus += 1; s = m[1]; continue; }
@@ -130,6 +132,9 @@ function turnTally(s) {
   let m;
   // T326 (Outlaw Stitcher): "for each spell you've cast this turn other than the first": the turn's casts less one, none below 0
   if (/^for each spell you'?ve cast this turn other than the first$/.test(s)) return { what: 'count', count: 'turn', tally: 'spells', kind: null, whose: 'you', lessFirst: true };
+  // trip3 (Blaster Hulk): "{1} less to cast for each {E} (energy counter) you've paid or lost this turn": the energy that left
+  // the seat's counters this turn (filter.js, Game#energyLostNow)
+  if (/^for each \{e\}(?: \(energy counter\))? you'?ve paid or lost this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'energyOut', whose: 'you' };
   // T213: "for each creature that convoked it" (Ancient Imperiosaur): the creatures Game#cast tapped for its convoke (702.51c,
   // obj.convokedWith on the spell, kept as it enters)
   if (/^for each creature that convoked (?:it|this spell)$/.test(s)) return { what: 'count', count: 'convoked' };
@@ -468,6 +473,8 @@ function family(s) {
   if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness|mana value) (?:among|of) (.+)$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: m[3].replace(/^the (?=creatures? sacrificed this way$)/, '').replace(/^creatures you control as you cast this spell$/, 'creatures you controlled as you cast this spell') };   // (T326: "… you control as you cast this spell", Monstrous Onslaught: the T101 snapshot)   // (T304: "the total power of the creatures sacrificed this way", Reign of the Pit)
   if ((m = /^(your|their|that player'?s) life(?: total)?$/.exec(s))) return { what: 'life', whose: m[1] === 'your' ? 'you' : 'player' };
   if ((m = /^(?:for each|each|the number of) (?:([a-z+/0-9-]+) )?counters? removed this way$/.exec(s))) return { what: 'carry', step: 'counters_removed', kind: m[1] || null };
+  // trip3 (Comet, Stellar Pup): "the number of loyalty counters on him": a planeswalker's own (the card names itself so)
+  if (/^(?:equal to )?the number of loyalty counters on (?:him|her)$/.test(s)) return { what: 'count', count: 'counters', of: 'self', kind: 'loyalty', lki: true };
   if ((m = /^(?:for each|the number of|(?:the )?amount of|all|all the) (?:([a-z+/0-9-]+) )?counters? on (it|this [a-z]+|~)$/.exec(s)) || (m = /^()([a-z+/0-9-]+) counters? on (this [a-z]+|~)$/.exec(s))) { const k = m[2] && m[1] === '' ? m[2] : m[1]; return { what: 'count', count: 'counters', of: 'self', kind: k && k !== 'counter' ? k : null, lki: true }; }
   if (/^(?:(?:x, where x is )?the number of |for each )?creatures? in your party$|^in your party$/.test(s)) return { what: 'count', count: 'party', whose: 'you' };   // P35b: 700.8 (Cleric, Rogue, Warrior, Wizard: one each)
   if (/^(?:for each|the number of) (?:creatures?|permanents?) that phased out this way$/.test(s)) return { what: 'count', count: 'step', step: 'phased' };   // e2 (Out of Time): effects.js phase_out ctx.phasedWay
@@ -982,6 +989,7 @@ function fam274(s) {
   if ((m = /^for each of its creature types(?:, to a maximum of (\d+|ten|five|three))?$/.exec(s))) return { what: 't274', k: 'crTypesOf', max: m[1] ? num(m[1]) : null };
   if (R('\\{e\\} paid this way').test(s)) return { what: 't274', k: 'energyPaid' };   // (read/pump.js payE)
   if (/^(?:where x is )?the amount of \{e\} paid this way$/.test(s)) return { what: 't274', k: 'energyPaid' };   // T326 (Pia Nalaar: read/branch.js FLOW 39)
+  if (R('unique vowels? on that sticker').test(s)) return { what: 't274', k: 'stickerVowels' };   // trip3 (_____ Goblin; read/attach.js sticker): no sticker sheet, no sticker: 0
   if (R("attractions? you'?ve visited this turn").test(s)) return { what: 't274', k: 'attractionsVisited' };   // trip3 (Squirrel Squatters; read/attraction.js): 0
   if (R("differently named dungeons? you'?ve completed").test(s)) return { what: 't274', k: 'dungeonsNamed' };   // (dungeons.js complete: g.dungeonsCompleted)
   if (R('creatures? chosen before it').test(s)) return { what: 't274', k: 'chosenBefore' };
@@ -1241,7 +1249,10 @@ function parse(def) {
   // and so is a cost reduction's (the exile is a cost paid before any record: March of Otherworldly Light) and a mana
   // ability's (Metalworker: no resolution record)
   const stepUnread = (e, r) => { if (r && r.what === 'count' && r.count === 'step' && (r.step === 'revealed' || r.step === 'exiled') && !r.unread) r.unread = r.words || 'cards revealed / exiled this way'; };
-  for (const rr of def.replacements || []) { const a = rr && (rr.a || rr); if (a && a.effects) walk(a.effects, 'resolve', stepUnread); }
+  // (trip3 Mimeoplasm, Revered One: "As ~ enters, exile up to X creature cards from your graveyard. It enters with three +1/+1 counters
+  // on it for each creature card exiled this way": the exile is the same record's step before it, run in the same resolution, Game#_entered)
+  const sameRec = (L, e) => { const i = L.indexOf(e); return i > 0 && L.slice(0, i).some(x => x && x.op === 'exile' && !/\binstead\b/i.test(String(x.text || ''))); };
+  for (const rr of def.replacements || []) { const a = rr && (rr.a || rr); if (a && a.effects) walk(a.effects, 'resolve', (e, r) => { if (r && r.step === 'exiled' && sameRec(a.effects, e)) return; stepUnread(e, r); }); }
   // (T76: not a mana ability Game#sources counts itself: "Reveal any number of artifact cards in your hand. Add {C}{C} for each
   // card revealed this way", read/add_mana.js revealHand)
   const rvh = new Set(); for (const rec of def.manaAbilities || []) { const a = rec && (rec.a || rec); let rm = null; try { rm = a && require('./add_mana').ability(a); } catch (_) { rm = null; } if (rm && rm.revealHand) for (const e of a.effects || []) rvh.add(e); }

@@ -155,6 +155,9 @@ const plain = name => (def, lines) => {
 const MANA = /^(?:\{[^}x]+\})+$/i;
 /** "Squad {2}", "Squad—{1}, Discard a card.", "Offspring {1}{R}", "Outlast {W}", "Plot {2}{U}": the cost words after the name. */
 /** T190: a card with no plot cost whose ability exiles a spell that "becomes plotted" (Aven Interrupter; read/exile.js rd.plot). */
+/** trip3 (Fblthp, Lost on the Range): "The top card of your library has plot. The plot cost is equal to its mana cost. / You may plot
+ *  nonland cards from the top of your library.": its controller may plot the top card of their library (Game#castable plot_exile) */
+function plotTop(def) { const t = String((def && def.text) || '').replace(/\([^)]*\)/g, ' '); return /(?:^|\n)the top card of your library has plot\. the plot cost is equal to its mana cost\.?\s*(?:\n|$)/im.test(t) && /(?:^|\n)you may plot nonland cards from the top of your library\.?\s*(?:\n|$)/im.test(t); }
 function plotByExile(def) { return [].concat((def && def.abilities) || []).some(a => a && ((a.effects || []).some(e => e && e.op === 'exile' && /^exile target [a-z ]*spell\. it becomes plotted\.?$/i.test(String(e.text || '').trim()))
   // e2 (Kellan Joins Up): "you may exile a nonland card … from your hand. If you do, it becomes plotted" (read/play_from_zone.js 'plotted')
   || /\byou may exile an? (?:nonland )?card (?:with mana value \d+ or less )?from (?:your hand|among them)\. if you do, it becomes plotted\b/i.test(String(a.text || ''))
@@ -260,7 +263,7 @@ const SPECIAL = {
   squad: (def, lines) => costOf(def, lines, 'squad', false),
   offspring: (def, lines) => costOf(def, lines, 'offspring', false),
   outlast: (def, lines) => costOf(def, lines, 'outlast', true),   // the printed one; "… have outlast {2}" is granted (grant_keyword, P41)
-  plot: (def, lines) => { const c = costOf(def, lines, 'plot', true); return c.unread && plotByExile(def) ? { param: null, restriction: null, cost: null, n: 1, by: 'exile' } : c; },   // (T190: no plot cost; "exile target spell. It becomes plotted.")
+  plot: (def, lines) => { const c = costOf(def, lines, 'plot', true); return c.unread && plotByExile(def) ? { param: null, restriction: null, cost: null, n: 1, by: 'exile' } : c.unread && plotTop(def) ? { param: null, restriction: null, cost: null, n: 1, by: 'top' } : c; },   // (trip3 'top': Fblthp)   // (T190: no plot cost; "exile target spell. It becomes plotted.")
   'partner with'(def, lines) {
     const p = String(def.keywords.get('partner with') || '').trim();
     const l = lines.find(x => /^partner with\s+\S/i.test(x));
@@ -1353,7 +1356,7 @@ function coloursSpent(obj) {
   return new Set(obj.spentAs.filter(c => /^[WUBRG]$/.test(c))).size;
 }
 
-module.exports = { definedQuality, definedFits, plotByExile, beholdMay, ingestTriggers, bargainLine, soulbondStatics, pairedMate, exertRec, exertUnreadRec, coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, equipHost, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
+module.exports = { definedQuality, definedFits, plotByExile, plotTop, beholdMay, ingestTriggers, bargainLine, soulbondStatics, pairedMate, exertRec, exertUnreadRec, coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, equipHost, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
 
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1798,7 +1801,7 @@ SPECIAL.transform = (def) => {
   return { param: null, back: b.name, layout: 'transform', n: 1 };
 };
 const MANIFEST_KW = { manifest: /\bmanifest/, 'manifest dread': /\bmanifests? dread\b/, cloak: /\bcloak/ };
-const manifestEffect = e => !!(e && e.rd && !e.rd.unread && (e.rd.form === 'manifest' || e.rd.form === 'x_creatures' || e.rd.form === 'manifest_exiled' || (e.rd.form === 'by' && /manifest|cloak/.test(e.rd.by || '')) || (e.op === 'repeat_for_each' && (e.rd.form === 'removed_ctl_manifest' || e.rd.form === 'dread_times'))));
+const manifestEffect = e => !!(e && e.rd && !e.rd.unread && (e.rd.form === 'manifest' || e.rd.form === 'x_creatures' || e.rd.form === 'manifest_exiled' || e.rd.form === 'disguise_pile' || (e.rd.form === 'by' && /manifest|cloak/.test(e.rd.by || '')) || (e.op === 'repeat_for_each' && (e.rd.form === 'removed_ctl_manifest' || e.rd.form === 'dread_times'))));
 function anyManifest(effs) { for (const e of effs || []) { if (!e) continue; if (manifestEffect(e)) return true; for (const k of ['sub', 'then', 'else']) if (e[k] && anyManifest([].concat(e[k]))) return true; if (e.modes && Array.isArray(e.modes.options) && e.modes.options.some(o => anyManifest([].concat(o)))) return true; } return false; }
 for (const name of Object.keys(MANIFEST_KW)) {
   DONE.push(name);

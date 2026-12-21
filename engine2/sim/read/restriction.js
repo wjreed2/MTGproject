@@ -786,6 +786,10 @@ function onResolution(e, at, ot, a) {
   if (/^you may activate the loyalty abilities of planeswalkers you control twice this turn rather than only once\.?$/i.test(t || at.replace(/^[iv]+ — /i, ''))) return { form: 'pw_twice' };
   // e2 (Kaito, Dancing Shadow): "you may activate loyalty abilities of Kaito twice this turn rather than only once": the source's own (effects.js pw_twice_self)
   if (/^you may activate (?:the )?loyalty abilities of (?:~|this planeswalker|[a-z][a-z'-]+) twice this turn rather than only once\.?$/i.test(t) && e.duration === 'eot') return { form: 'pw_twice_self' };
+  // trip3 (Comet, Stellar Pup's "6 — [+1], and you may activate Comet's loyalty ability two more times this turn"): N more activations of
+  // the source's loyalty abilities this turn (effects.js pw_more_self: obj.used.pwMore, Game#loyaltyOptions)
+  { const pm = /^you may activate (?:~|this planeswalker|[a-z][a-z'-]+)'s loyalty abilit(?:y|ies) (one|two|three) more times? this turn\.?$/i.exec(String(t || '').trim());
+    if (pm && e.duration === 'eot') return { form: 'pw_more_self', n: { one: 1, two: 2, three: 3 }[pm[1].toLowerCase()] }; }
   // P54g: one player (508.1d): "<this creature / its name> attacks that player this combat if able" after "choose an opponent at
   // random" (not "... that this creature didn't attack": Territorial Hellkite), and "Target creature an opponent controls attacks
   // you this turn if able" (Alluring Siren). OPS.restriction form attack_at.
@@ -2240,6 +2244,10 @@ function cardRead(r, def) {
   if (k === 'max_one_spell' && /^you can'?t cast more than one spell this way each turn\.?$/i.test(String(r.text || '').trim()) && /\byou may cast spells from among cards exiled with (?:this [a-z]+|~)\. you can'?t cast more than one spell this way each turn\b/i.test(String((def && def.text) || '').replace(/\s+/g, ' '))) { const rd = { key, k, form: 'by', by: 'play_from_zone' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
   // e2 (Arcade Gannon): the once-per-turn graveyard cast permission's own sentence, filed again as an entry: the permission's (read/play_from_zone.js)
   if (k === 'other' && /^once during each of your turns, you may cast an? [a-z]+(?: or [a-z]+)* spell from your graveyard with mana value less than or equal to [^.]+\.?$/i.test(String(r.text || '').trim()) && def && (def.statics || []).some(rec => ((rec.a && rec.a.effects) || []).some(e => { if (!e || e.op !== 'play_from_zone') return false; const x = require('./play_from_zone').read(e, rec.a, def); return !!x && x.form === 'static' && x.st && x.st.mvAmt; }))) { const rd = { key, k, form: 'by', by: 'play_from_zone' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
+  // trip3 (Martyrdom): "Until end of turn, target creature you control gains "{0}: …" Only you may activate this ability.": the granted
+  // ability is activated by the creature's controller, the spell's controller (Game#activatable: only the controller activates),
+  // and the grant lasts until end of turn on a creature you control
+  if (k === 'other' && /^only you may activate this ability\.?$/i.test(String(r.text || '').trim()) && def && !def.isPermanent && /^until end of turn, target creature you control gains "\{[^}]*\}: [^"]+"\s*only you may activate this ability\.?$/i.test(String(def.text || '').replace(/\n/g, ' ').trim())) { const rd = { key, k, form: 'by', by: 'grant_controller' }; Object.defineProperty(r, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // T326 (Enduring Renewal): "Play with your hand revealed." (as read/reveal.js hands_revealed: public information, nothing the engine
   // plays differently)
   if (k === 'other' && /^play with your hand revealed\.?$/i.test(String(r.text || '').trim())) { const rd = { key, k, form: 'hand_revealed' }; Object.defineProperty(r, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
