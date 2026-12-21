@@ -1725,5 +1725,32 @@ row("the flip won: nothing changes hands; my upkeep: I take Risky Move back from
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("C.A.M.P.: fortify {3}; whenever fortified land is tapped for mana, a +1/+1 counter on target creature you control; it shares a colour with that mana: a Junk token");
+const CAMP_UP = (H, creature) => {
+  const g = H.G('me'), f = H.put('me:Forest'), c = H.put('me:' + creature), cp = H.put('me:C.A.M.P.');
+  myTurn(H);
+  const r = H.activate('me:C.A.M.P.', 0, { pool: ['C', 'C', 'C'], aim: f, keepTurn: true });
+  return { g, f, c, cp, r };
+};
+row("fortify the Forest; Giant Growth on the Bears paid with the Forest's {G}: a counter on the Bears (green, as the mana): a Junk token", () => {
+  const H = mk({ me: ['C.A.M.P.', 'Forest', 'Grizzly Bears', 'Giant Growth', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const { g, f, c, cp, r } = CAMP_UP(H, 'Grizzly Bears');
+  check('fortify: C.A.M.P. attached to the Forest', !!r && cp.attachedTo === f, [r, cp.attachedTo && cp.attachedTo.def.name, H.log(/C\.A\.M\.P|fortif|attach/i, 6)]);
+  const gg = H.cast('me:Giant Growth', { noMana: true, aim: c, keepTurn: true });
+  check('Giant Growth cast, the Forest tapped for it', !!gg && f.tapped, [!!gg, f.tapped]);
+  check('a +1/+1 counter on the Bears', ((c.counters || {})['+1/+1'] || 0) === 1, [c.counters, H.log(/C\.A\.M\.P|counter|Junk/, 8)]);
+  check('a Junk token (the Bears are green, as the mana)', g.bf.filter(x => x.def.name === 'Junk' && x.isToken).length === 1, [g.bf.map(x => x.def.name), H.log(/C\.A\.M\.P|Junk/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the creature is Hill Giant (red): the counter, but no Junk token", () => {
+  const H = mk({ me: ['C.A.M.P.', 'Forest', 'Giant Growth', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const { g, f, c } = CAMP_UP(H, 'Hill Giant');
+  H.cast('me:Giant Growth', { noMana: true, aim: c, keepTurn: true });
+  check('the Forest tapped; a counter on Hill Giant', f.tapped && ((c.counters || {})['+1/+1'] || 0) === 1, [f.tapped, c.counters, H.log(/C\.A\.M\.P|counter/, 8)]);
+  check('no Junk token', !g.bf.some(x => x.def.name === 'Junk'), g.bf.map(x => x.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

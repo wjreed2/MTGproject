@@ -2347,6 +2347,11 @@ function evalRd(g, rd, ctx, src) {
       return wrong;
     }
     case 'per_exiled_rider': return true;   // c5c34c (The Parting of the Ways: the put_counter's own each)
+    case 'shares_mana_colour': {   // c5c34c (C.A.M.P.): the creature the ability targeted shares a colour with the mana the land made (evt.colour)
+      const col = ctx && ctx.evt && ctx.evt.colour; if (!col) return false;
+      const c = [...((ctx.picked && ctx.picked.values()) || [])].flat().find(o => o && o.def && !o.kind && o.zone === 'battlefield'); if (!c) return false;
+      return ((c.home || g).chars(c).colors || c.def.colors || []).includes(col);
+    }
     case 'helix_name': {   // c5c34c (Spellweaver Helix): the spell cast has the name of one card exiled with this artifact; the other is what is copied
       const sp = ctx && ctx.evt && (ctx.evt.obj || ctx.evt.spell); if (!sp || !sp.def || !src) return false;
       const xs = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src);

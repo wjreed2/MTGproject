@@ -122,6 +122,7 @@ function turnWhen(once, h, raw) {
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage', 'bounce', 'discard']);   // T55
 const READ = [
+  [/^if that creature shares a colou?r with the mana that land produced$/, () => ({ k: 'shares_mana_colour' })],   // c5c34c (C.A.M.P.: filter.js; the tapped_for_mana event's colour, Game#manaTapped)
   [/^if it has the same name as one of the cards exiled with this artifact$/, () => ({ k: 'helix_name' })],   // c5c34c (Spellweaver Helix: filter.js; ctx.helixOther)
   [/^for each nonland card exiled this way$/, () => ({ k: 'per_exiled_rider' })],   // c5c34c (The Parting of the Ways: read/put_counter.js per_exiled_mv does the each; true as it runs)
   // c5c34c (The Seventh Doctor): the controller chooses a card in hand, the defending player guesses whether its mana value is
