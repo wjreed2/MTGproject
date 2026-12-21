@@ -38,7 +38,7 @@ function readWords(c, hasCond) {
   if ((m = /^at the beginning of (that turn's|your next) end step, /.exec(s))) { when = m[1] === 'your next' ? 'your_next_end' : 'that_turn_end'; s = s.slice(m[0].length); }
   // (T326 Etrata: "That player loses the game if they own three or more exiled cards with hit counters on them": the data's
   // condition holds the "if", read/branch.js owns_exiled_ctr)
-  if (c.tail && !/^,? then each player (?:gains|loses) \d+ life$/.test(c.tail) && !(hasCond && /^if they own (?:\w+) or more exiled cards with [a-z]+ counters on them$/.test(c.tail))) return null;
+  if (c.tail && !/^,? then each player (?:gains|loses) \d+ life$/.test(c.tail) && !(hasCond && /^if they own (?:\w+) or more exiled cards with [a-z]+ counters on them$/.test(c.tail)) && !(hasCond && /^if the ring has tempted you \w+ or more times this game$/.test(c.tail))) return null;
   if (!(m = SUBJ.exec(s))) return null;
   const subj = m[1], before = s.slice(0, m.index + m[0].length - m[1].length);
   // a condition before the subject ("if you don't, ", "then if it has no oil counters on it, ", an intervening "if"): the data
@@ -68,6 +68,9 @@ function read(e, a, def, hasCond) {
   if (pm) { const rd = { who: 'you', when: 'your_next_upkeep', pact: pm[1].toUpperCase(), key: 'pact|' + pm[1] + '|' + def.name }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   const own = lc(e.text);
   let s = VERB.test(own) ? own : '';
+  // c5c34c (Frodo, Sauron's Bane): a granted "Whenever …, that player loses the game if the Ring has tempted you four or more times
+  // this game. Otherwise, …" (the data files the loss with no words, under the grant): the quoted ability's own words
+  if (!s && a && a.text) { const qm = /"(whenever [^"]*?\blose(?:s)? the game if the ring has tempted you \w+ or more times this game\.[^"]*)"/.exec(lc(a.text)); if (qm) s = qm[1]; }
   if (!s && a && a.text) { const t = lc(a.text).replace(/"[^"]*"/g, x => (VERB.test(lc(own)) ? x : x.slice(1, -1))); s = t; }
   const cond = !!hasCond || !!e.condition || !!(a && ((a.trigger && a.trigger.condition) || a.condition)) || !!(a && (a.effects || []).some(x => x && x.op === 'branch' && x.condition && (x.sub || []).includes(e)));   // (e2 Sinner's Judgment: the branch it is under holds the "if")
   const key = s + '|' + cond + '|' + ((def && def.name) || '');

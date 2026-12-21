@@ -2300,5 +2300,29 @@ row('cast Selective Adaptation: Serra Angel, Giant Spider, Raging Goblin, Typhoi
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Frodo, Sauron's Bane: Citizen -> Halfling Scout 2/3 lifelink; Scout -> Halfling Rogue with combat-damage trigger: that player loses the game if the Ring has tempted you four or more times, otherwise the Ring tempts you");
+const FRODO = (tempted) => {
+  const H = mk({ me: ["Frodo, Sauron's Bane", 'Swamp x30'], op: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const fr = H.put("me:Frodo, Sauron's Bane"); for (let i = 0; i < 5; i++) H.put('me:Swamp');
+  fr.sick = false; g.ringTempted = tempted; myTurn(H);
+  const a1 = H.activate("me:Frodo, Sauron's Bane", 0); H.settle();
+  const a2 = H.activate("me:Frodo, Sauron's Bane", 1); H.settle();
+  const scout = g.isCreature(fr) && F_SUBS(g, fr);
+  H.turn('me', { attack: [["me:Frodo, Sauron's Bane", 'op']] });
+  return { H, g, o, fr, a1, a2, scout };
+};
+const F_SUBS = (g, o) => require('../engine2/sim/filter.js').subsOf(g, o).map(x => String(x).toLowerCase());
+row("Frodo becomes Scout then Rogue, hits op with the Ring at 4 temptations: op loses the game", () => {
+  const { H, o, a1, a2, scout } = FRODO(4);
+  check('both abilities activated; Halfling Rogue', !!a1 && !!a2 && scout.includes('rogue') && scout.includes('halfling'), [!!a1, !!a2, scout]);
+  check('op lost the game', !!o.eliminated, [o.eliminated, H.log(/Frodo|lose|tempt/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Frodo Rogue hits op with the Ring at 1 temptation: op stays in, the Ring tempts me (2)", () => {
+  const { H, g, o, scout } = FRODO(1);
+  check('Rogue; op not eliminated; Ring tempted me again', scout.includes('rogue') && !o.eliminated && g.ringTempted === 2, [scout, o.eliminated, g.ringTempted, H.log(/Frodo|lose|tempt/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
