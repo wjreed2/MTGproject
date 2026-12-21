@@ -314,6 +314,9 @@ function inheritOf(at, def) {
   // trip3 (Locus of Enlightenment): "~ has each activated ability of the exiled cards used to craft it. You may activate each of those
   // abilities only once each turn." (702.167c: the cards its craft exiled, Game craftedWith; once: each inherited ability its own idx)
   if (/^(?:this (?:artifact|creature|permanent|land)|it|~) has each activated ability of the exiled cards used to craft it\. you may activate each of those abilities only once each turn$/.test(t)) return { zone: 'crafted', whats: null, once: true };
+  // trip3 (Nicol Bolas, Dragon-God): "~ has all loyalty abilities of all other planeswalkers on the battlefield.": anyone's
+  // (Game#loyaltyAbilitiesOf inherits.loyalty)
+  if (/^(?:~|this planeswalker) has all loyalty abilities of all other planeswalkers on the battlefield$/.test(t)) return { zone: 'battlefield', whats: ['planeswalker'], whose: 'any', other: true, loyalty: true };
   let m = /^(?:as long as (.+?), )?(?:this (?:creature|artifact|permanent)|it|~) has all activated abilities of (.+)$/.exec(t);
   if (!m) return null;
   const cond = m[1] || null, src = m[2];
@@ -679,6 +682,30 @@ const TICK_UP = /^at the beginning of your upkeep, if this card is exiled, remov
 const TICK_CAST = /^when the last ([a-z]+) counter is removed from this card, if it's exiled, you may cast it\. it costs \{(\d+)\} less to cast this way\.?$/;
 function formOf(a, e, def) {
   const text = String(e.text || ''), at = String((a && a.text) || ''), gr = e.granted, sub = e.sub || [];
+  // trip3 (Delif's Cone): "This turn, when target creature you control attacks and isn't blocked, you may gain life equal to its power. If
+  // you do, it assigns no combat damage this turn.": a delayed trigger of that creature, this turn, once (Game#combat unblockedOnce); the
+  // gain and the restriction under it run then (their own readers)
+  if (/^when target creature you control attacks and isn't blocked, you may gain life equal to its power\. if you do, it assigns no combat damage this turn\.?$/.test(lc(text).trim()) && gr && gr.kind === 'triggered' && gr.event === 'unblocked' && untilOf(e) === 'eot' && sub.length) return { form: 'unblocked_once' };
+  // trip3 (Cosima, God of the Voyage): '… you may exile Cosima. If you do, it gains "Whenever a land you control enters, if Cosima is
+  // exiled, you may put a voyage counter on it. If you don't, return Cosima to the battlefield with X +1/+1 counters on it and draw X
+  // cards, where X is the number of voyage counters on it."': the exiled card's own landfall (Game#_emit exLandfall, effects.js
+  // ex_landfall); every effect under the grant is this reading's (rdBy)
+  { const nm = lc(def && (def.frontName || def.name) || '').split(' // ')[0], sh = nm.split(',')[0].trim();
+    const q = lc(quoted(text) || text).trim().split(nm).join('~').split(sh).join('~');
+    const m = /^whenever a land you control enters, if ~ is exiled, you may put an? ([a-z]+) counter on it\. if you don'?t, return ~ to the battlefield with x \+1\/\+1 counters on it and draw x cards, where x is the number of \1 counters on it\.?$/.exec(q);
+    if (m && gr && gr.kind === 'triggered' && e.target && e.target.object && e.target.object.or_self) {
+      const walk = xs => { for (const x of xs || []) { if (!x || typeof x !== 'object') continue; try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } walk(x.sub); walk(x.effects); } };
+      walk(sub);
+      return { form: 'ex_landfall', kind: m[1] };
+    } }
+  // trip3 (Sokrates, Athenian Teacher): 'Until end of turn, target creature gains "If this creature would deal combat damage to a player,
+  // prevent that damage. This creature's controller and that player each draw half that many cards, rounded down."': a turn shield on
+  // the damage that creature deals to players (prevent.js, rider 'draw_half_both'); the prevention and the draw under it are this
+  // reading's (rdBy)
+  if (/^if this creature would deal combat damage to a player, prevent that damage\. this creature's controller and that player each draw half that many cards, rounded down\.?$/.test(lc(quoted(text) || text).trim()) && untilOf(e) === 'eot' && sub.length && sub.every(x => x && (x.op === 'prevent_damage' || x.op === 'draw'))) {
+    for (const x of sub) try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+    return { form: 'pv_shield', pv: { form: 'turn', combat: true, amount: 'all', to: { k: 'players' }, from: { target: true }, then: { k: 'draw_half_both' } } };
+  }
   { const q = lc(quoted(text)).trim(), u = TICK_UP.exec(q), c = TICK_CAST.exec(q);
     if (u) return { form: 'exile_tick', kind: u[1] };
     if (c) return { form: 'exile_tick_cast', kind: c[1], less: +c[2] };
@@ -834,6 +861,15 @@ function formOf(a, e, def) {
       { const go = e.target && e.target.object;
         if (gr && gr.kind === 'static' && sub.length && go && go.all && !go.text && go.controller === 'you' && !e.condition && sub.every(x => !x.target && !x.condition && ((x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword && !x.keyword_param))))
           return { form: 'emblem', text: em[1], how: 'static', statics: sub.map(x => Object.assign({}, x, { target: { who: 'you', object: Object.assign({}, go) } })) }; }
+      // trip3 (Karn, Living Legacy): 'You get an emblem with "Tap an untapped artifact you control: This emblem deals 1 damage to any
+      // target."': an activated ability of the emblem, activated from the command zone (Game#addEmblem act: def.cmdAbilities; the pilot's
+      // graveyardAbilityOption, live/legal.js)
+      if (gr && gr.kind === 'activated' && /^tap an untapped artifact you control$/i.test(String(gr.cost_other || '')) && /^tap an untapped artifact you control: this emblem deals \d+ damage to any target\.?$/i.test(em[1].trim()) && sub.length === 1 && sub[0].op === 'damage' && !sub[0].condition)
+        return { form: 'emblem', text: em[1], how: 'act' };
+      // trip3 (The Capitoline Triad): 'You get an emblem with "Creatures you control have base power and toughness 9/9."': the base size
+      // over the group (read/change_type.js shape, layer 7b), the emblem a standing source (Game#addEmblem statics)
+      if (gr && gr.kind === 'static' && sub.length === 1 && sub[0].op === 'set_pt' && sub[0].pump && !sub[0].condition && /^creatures you control have base power and toughness \d+\/\d+\.?$/i.test(em[1].trim()) && sub[0].target && sub[0].target.object && sub[0].target.object.all && !sub[0].target.object.text)
+        return { form: 'emblem', text: em[1], how: 'static', statics: [Object.assign({}, sub[0], { text: em[1] })] };
       // the data gave the emblem no effects: "Creatures you control get +3/+3 and have trample." (Garruk, Cursed Huntsman)
       // read from its words into the same pump and keyword effects
       if (!sub.length) { const st = groupStatic(em[1]); if (st) return { form: 'emblem', text: em[1], how: 'static', statics: st }; }
@@ -917,6 +953,12 @@ function formOf(a, e, def) {
   // e2 (Symbiote Spider-Man): "Put a +1/+1 counter on target creature you control. It gains this card's other abilities." (a graveyard
   // ability exiling the card): that creature has the card's triggered abilities for good (effects.js grant 'card_others', obj.gained)
   if (/^it gains this card'?s other abilities\.?$/i.test(text.trim()) && def && (def.triggers || []).length && !(def.activated || []).length && !(def.statics || []).length) return { form: 'card_others', hostIs: 'that', until: null };
+  // trip3 (Tenth District Hero): "… it becomes a legendary creature named Mileva, the Stalwart, it has base power and toughness 5/5, and
+  // it gains "Other creatures you control have indestructible."": the creature itself keeps that standing grant for as long as it stays
+  // (effects.js self_static: obj.gainedStatics, Game#rules reads them)
+  if ((untilOf(e) === 'permanent' || !e.duration) && sub.length && sub.every(x => x && x.op === 'grant_keyword') && /, and it gains "other creatures you control have [a-z ]+\."\.?$/i.test(String(at || '').trim()) && /^other creatures you control have [a-z ]+\.?$/i.test(String(text || '').trim())) {
+    return { form: 'self_static', until: 'permanent' };
+  }
   // T32: 'becomes … with "During your turn, this creature has first strike."' (Restless Spire): keyword grants that hold during its
   // controller's turn only (Game#addMod yourTurn, Game#chars)
   if (gr && gr.kind === 'static' && sub.length && sub.every(x => x.op === 'grant_keyword' && x.keyword && x.condition && /^during your turn$/i.test(String(x.condition.text || '').trim())) && /^during your turn, (?:this creature|it) has [a-z ,]+\.?$/i.test(text.trim()) && untilOf(e) === 'eot' && !e.condition && obj && obj.or_self) return Object.assign({ form: 'static_now', yourTurn: true }, lastingOf(e, a));

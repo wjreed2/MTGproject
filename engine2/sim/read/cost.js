@@ -1014,6 +1014,9 @@ function readReduction(e, a, def) {
   // game.": a cut of the blitz cost only (scope 'alt_cut': Game#spellCost mode 'blitz'; the spells loop leaves it)
   { const am = /^(blitz) costs you pay cost \{(\d+)\} less for each time you'?ve cast your commander from the command zone this game\.?$/i.exec(String(text || at || '').trim());
     if (am) return { scope: 'alt_cut', mode: am[1].toLowerCase(), n: +am[2], per: 'commanderCasts' }; }
+  // trip3 (Vine Gecko): "The first kicked spell you cast each turn costs {1} less to cast.": a cut once the kick is chosen (601.2f, the
+  // total cost), while no kicked spell of yours was cast before it this turn (Game#castable kickedCut; castLog kicked)
+  { const km = a.kind === 'static' && /^the first kicked spell you cast each turn costs \{(\d+)\} less to cast\.?$/i.exec(trim(at || text)); if (km) return { scope: 'kicked_first', n: +km[1] }; }
   if (!filter) return { unread: 'cost reduction with no readable scope: ' + (text || at).slice(0, 160) };
   const out = { scope: 'spells', filter };
   // picard (Momo, Friendly Flier): "The first non-Lemur creature spell with flying you cast during each of your turns costs {1}

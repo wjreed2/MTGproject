@@ -657,7 +657,7 @@ class Table {
    *  graveyards", Ashes of the Abhorrent), or null. Battlefield permanents are cantActivateWhy's. */
   /** T155: a player's activation ban this turn (Abeyance: T.actBans, effects.js act_ban); `a` none = a mana ability. */
   playerActBanWhy(g, a, notMana) {
-    for (const b of this.actBans || []) if (!b.loyalty && b.turn === this.turnId() && b.seat === g.seat && !(b.nonmana && !notMana && (!a || require('./cards').isManaAbility(a)))) return `${b.src}: ${g.name} can't activate abilities that aren't mana abilities this turn`;
+    for (const b of this.actBans || []) if (!b.loyalty && b.turn === this.turnId() && b.seat === g.seat && !(b.nonmana && !notMana && (!a || require('./cards').isManaAbility(a)))) return `${b.src}: ${g.name} can't activate abilities${b.nonmana ? " that aren't mana abilities" : ''} this turn`;
     return null;
   }
   zoneActBanWhy(g, obj) {
@@ -1483,9 +1483,10 @@ class Table {
       const cmd = new Map(atts.map(a => [a, a.isCommander ? (ag.opps.find(p => p.game === dg).cmdDmg || 0) : null]));
       // T36: "you choose which creatures block this combat and how" (Odric; Table#blockChooser): the attacking player declares the
       // defender's blocks. The AI declares none; the person is asked for each defending player. Requirements below still apply.
-      const bc = (this.blockChooser && this.blockChooser.key === this.turnId() && this.blockChooser.by === ag) || this.attackerBlocks() ? ag : null;
-      const blocks = bc ? (ag.isHuman && ag.pilot.chooseBlocks ? ag.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd, chooser: ag }) : new Map()) : dg.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd });
-      if (bc) dg.note(`  ${ag.name} chooses how ${dg.name}'s creatures block`);
+      const anyBc = this.blockChooser && this.blockChooser.any && this.blockChooser.key === this.turnId() && !this.blockChooser.by.eliminated ? this.blockChooser.by : null;   // (trip3 Master Warcraft: anyone's blocks)
+      const bc = anyBc ? (anyBc === dg ? null : anyBc) : (this.blockChooser && this.blockChooser.key === this.turnId() && this.blockChooser.by === ag) || this.attackerBlocks() ? ag : null;
+      const blocks = bc ? (bc.isHuman && bc.pilot.chooseBlocks ? bc.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd, chooser: bc }) : new Map()) : dg.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd });
+      if (bc) dg.note(`  ${bc.name} chooses how ${dg.name}'s creatures block`);
       let one = !!this.locked(dg, 'one_blocker');                    // Silent Arbiter: one blocker each combat, for anyone
       // Block requirements (509.1c): a creature of the defender's that must block blocks if it can (the pilot's choice is kept
       // where it already blocks; else the first attacker it can block).

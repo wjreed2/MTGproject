@@ -148,6 +148,10 @@ function readWords(s, def, a) {
   // T29: "attach an Equipment that was attached to ~ to that creature" (Zack Fair, after it was sacrificed): an Equipment of
   // yours whose last host was this card (Game#move lastHost), onto the creature the ability named (form 'was_attached')
   if (/^attach an equipment that was attached to ~ to that creature$/.test(s)) return { form: 'was_attached', host: 'that', may };
+  // trip3 (Rhuk, Hexgold Nabber): "Whenever an equipped creature you control other than ~ attacks or dies, you may attach all Equipment
+  // attached to that creature to ~": the Equipment on that creature now, or (it died) those whose last host it was and that are
+  // unattached (Game#move lastHost), onto this creature
+  if (/^attach all equipment attached to that creature to ~$/.test(s) && a && a.kind === 'triggered' && /^whenever an equipped creature you control other than [^,]+ attacks or dies, /i.test(String(a.text || ''))) return { form: 'all_from_that', may };
   // T29: "you may attach one of them to a Samurai you control" (Gilgamesh): one of the Equipment the ability just put onto the
   // battlefield, onto a creature of yours (of that subtype) chosen as it resolves, no target (form 'one_of_them')
   if ((m = /^attach one of them to an? ([a-z]+) you control$/.exec(s))) return { form: 'one_of_them', hostSub: m[1] === 'creature' ? null : m[1], may };

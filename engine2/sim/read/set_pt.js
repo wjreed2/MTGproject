@@ -36,6 +36,9 @@ function early(e, a, def) {
   const PUMP = require('./pump');
   if (PUMP.doubling && PUMP.doubling(e)) { put(e, { form: 'by', by: 'pump', _t: t }); return true; }
   const own = lc(e.text || ''), whole = lc(a.text || '');
+  // trip3 (The Capitoline Triad): the emblem's "Creatures you control have base power and toughness 9/9." under its grant: the emblem's
+  // static (read/grant_ability.js emblem static, the copy with the quote's words read here as a shape)
+  if (!own && e.pump && /\byou get an emblem with "creatures you control have base power and toughness \d+\/\d+\.?"$/.test(whole.trim())) { put(e, { form: 'by', by: 'grant_ability', _t: t }); return true; }
   // T326 (Ms. Marvel, Kamala Khan): the granted "~'s base power is equal to …" is the grant's own (read/grant_ability.js base_power_q)
   if (/^base power is equal to /.test(own) && /\bgains "[^"]*'s base power is equal to [^"]*"$/.test(whole.trim())) { put(e, { form: 'by', by: 'grant_ability', _t: t }); return true; }
   // T326 (Serene Master): "Whenever this creature blocks, exchange its power and the power of target creature it's blocking until end

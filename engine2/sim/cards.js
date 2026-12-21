@@ -587,6 +587,10 @@ function buildDef(entry) {
     def.basePower = pt ? num(pt.power) : null;
     def.baseToughness = pt ? num(pt.toughness) : null;
     def.hasPT = !!pt;
+    // trip3 (Grist, the Hunger Tide): "As long as Grist isn't on the battlefield, it's a 1/1 Insect creature in addition to its other
+    // types.": its printed size off the battlefield (filter.js offBfCreature makes it a creature and an Insect there; hasPT stays false,
+    // so on the battlefield it is only the planeswalker)
+    if (!pt) { const ob = /\bas long as [^,.]+ isn'?t on the battlefield, it'?s an? (\d+)\/(\d+) [a-z]+ creature in addition to its other types\b/i.exec(def.text || ''); if (ob) { def.basePower = +ob[1]; def.baseToughness = +ob[2]; } }
     def.colors = face.colors || [];
     def.keywords = new Map((face.keywords || []).map(k => [lc(k.name), k.param == null ? null : String(k.param)]));
     // A keyword the extraction took from a choice the card offers ("gains your choice of flying, vigilance, or lifelink":
@@ -1629,6 +1633,19 @@ function finishDef(def) {
   ringTemptsHead(def);                          // T326 (Aragorn, Company Leader): a Ring-tempts trigger filed with no trigger
   chooseColorsBranch(def);                      // T326 (Seal of the Guildpact): "As this enters, choose two colors." filed as a bare branch
   enchantLineAlone(def);                        // e2 (Temporal Isolation): "Flash\nEnchant creature" filed as one static
+  // trip3 (Hew the Entwood): "Sacrifice any number of lands. Reveal the top X cards …, where X is the number of lands sacrificed this way."
+  // filed as an additional cost: the spell's first instruction (read/sacrifice_forced.js 'choose' any; ctx.sacrificedAll counts them)
+  if ((def.types.has('sorcery') || def.types.has('instant')) && (def.additional || []).length === 1 && /^sacrifice any number of lands\.?$/i.test(String(def.additional[0].text || '').trim()) && /^sacrifice any number of lands\. reveal the top x cards of your library, where x is the number of lands sacrificed this way\./i.test(String(def.text || '').trim())) {
+    const a0 = def.abilities.find(a => a && a.kind === 'static' && /^sacrifice any number of lands\. /i.test(String(a.text || '')));
+    if (a0 && !(a0.effects || []).some(e => e && e.op === 'sacrifice_forced')) { a0.effects = [{ op: 'sacrifice_forced', text: 'Sacrifice any number of lands.', target: { who: 'you', object: { types: ['land'], controller: 'you' } } }].concat(a0.effects || []); def.additional = []; }
+  }
+  // trip3 (Rhuk, Hexgold Nabber): "Whenever an equipped creature you control other than ~ attacks or dies, …" filed as an attack trigger
+  // only: its dies half, the same ability as its own record (read/trigger_attack.js pair 'dies'; read/trigger_leave.js pair 'attack')
+  for (const a of def.abilities.slice()) {
+    if (!attackDiesHalf(a)) continue;
+    if (def.abilities.some(b => b && b !== a && b.kind === 'triggered' && b.trigger && b.trigger.event === 'dies' && String(b.text || '') === String(a.text || ''))) continue;
+    def.abilities.push(Object.assign({}, a, { trigger: Object.assign({}, a.trigger, { event: 'dies' }) }));
+  }
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
   def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; delete def.exileAbilities; def.ninjutsu = null;
   // T223: a Vehicle is a creature only while crewed (Game#isCreature) when it HAS crew (702.122); one with no crew keyword becomes a
@@ -1808,6 +1825,9 @@ function finishDef(def) {
     // T326 day D (Sengir, the Dark Baron): "Whenever another player loses the game, …" filed as a lifeloss trigger: the player_lost
     // event (Table#eliminate: each other seat hears it, so "another" always holds)
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'lifeloss' && /^whenever another player loses the game, /i.test(String(a.text || '').trim())) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'any' };
+    // trip3 (Shinryu, Transcendent Rival): "When the chosen player loses the game, …" filed as a state trigger: the player_lost event
+    // (Table#eliminate) of the player the permanent chose (obj.chosenPlayer; Game#_emit who 'chosen')
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'state_trigger' && /^(?:[a-z' ]+ — )?when the chosen player loses the game, /i.test(String(a.text || '').trim()) && (def.abilities || []).some(b => b && b !== a && /\bchoose an opponent\b/i.test(String(b.text || '')))) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'chosen' };
     // c5c34c (Withengar Unbound): "Whenever a player loses the game, …" filed as a state trigger: the player_lost event (Table#eliminate)
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'state_trigger' && /^whenever a player loses the game, /i.test(String(a.text || '').trim())) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'any' };
     // e2 (Zagoth Mamba): "Whenever this creature mutates, …" with no trigger in the data: the mutate event of the creature itself
@@ -1866,6 +1886,9 @@ function finishDef(def) {
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'deal_combat_damage' && (!a.trigger.condition || /^whenever you waterbend, earthbend, firebend, or airbend$/i.test(String(a.trigger.condition.text || '').trim())) && /^whenever you waterbend, earthbend, firebend, or airbend, /i.test(String(a.text || '').trim())) a.trigger = { event: 'bend', controller_scope: 'you', condition: null };
     // T3 (Dream Devourer): "Whenever you foretell a card, …" filed as an exiled trigger whose condition is its own head: Game's foretold event
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'exiled' && /^whenever you foretell a card, /i.test(String(a.text || '').trim()) && (!a.trigger.condition || /^whenever you foretell a card$/i.test(String(a.trigger.condition.text || '').trim()))) a.trigger = { event: 'foretold', controller_scope: 'you', condition: null };
+    // trip3 (Share the Spoils): "When this enchantment enters and whenever an opponent loses the game, …": the second head filed as a
+    // state trigger whose condition is its words: an opponent losing (Table#eliminate player_lost)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'state_trigger' && /^when this [a-z]+ enters and whenever an opponent loses the game, /i.test(String(a.text || '').trim()) && (!a.trigger.condition || /^an opponent loses the game$/i.test(String(a.trigger.condition.text || '').trim()))) a.trigger = { event: 'player_lost', controller_scope: 'opponent', condition: null, who: 'opp' };
     if (a.kind === 'triggered' && !a.trigger && /^whenever (a player|an opponent) loses the game, /i.test(String(a.text || '').trim())) {
       const who =/^whenever an opponent/i.test(String(a.text).trim()) ? 'opp' : 'any';
       a.trigger = { event: 'player_lost', controller_scope: who === 'opp' ? 'opponent' : 'any', condition: null, who };
@@ -3427,4 +3450,9 @@ function cdaNoEffects(def) {
     if (!require('./read/set_pt').early(e, a, d) || !e.rd || e.rd.form !== 'cda') a.effects = [];
   }
 }
-module.exports = { entryOf, cleaveDef, TOKEN_KEYWORDS, awakenClause, everyType, keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };
+/** trip3 (Rhuk, Hexgold Nabber): an "… creature you control (other than ~) attacks or dies," trigger the data filed as its attack
+ *  half only; buildDef adds the dies half (also playtest-reading-check.js trigger_half) */
+function attackDiesHalf(a) {
+  return !!a && a.kind === 'triggered' && !!a.trigger && a.trigger.event === 'attack' && /^whenever an? [a-z ]*creature you control(?: other than [^,]+)? attacks or dies, /i.test(String(a.text || '').trim());
+}
+module.exports = { attackDiesHalf, entryOf, cleaveDef, TOKEN_KEYWORDS, awakenClause, everyType, keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };

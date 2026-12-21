@@ -1066,6 +1066,9 @@ function classify(e, rd, w, at, def, a) {
     if (!rd.dur) { rd.form = 'unread'; rd.unread = 'permission with no duration: ' + w; return; }
     if (/\bowner may\b|\bits owner\b/.test(w)) { rd.form = 'unread'; rd.unread = 'the owner may play it: ' + w; return; }
     if (/\bfor \{[^}]*\}(?: rather than)?|\brather than (?:paying )?its mana cost\b/.test(w)) { rd.form = 'unread'; rd.unread = 'permission with another cost: ' + w; return; }
+    // trip3 (The Omenkeel): "… that player exiles that many cards from the top of their library. You may play lands from among those cards
+    // for as long as they remain exiled.": the lands of the cards that exile moved (effects.js landsOnly), each for as long as it stays
+    if (/^you may play lands from among those cards for as long as they remain exiled$/.test(w) && rd.dur === 'exiled') { rd.landsOnly = true; rd.verb = 'play'; if (e.condition && /^for as long as they remain exiled\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; return; }
     if (/\bas though it had flash\b|\bonly\b|\bif you\b|\bduring your turn\b|\bcreature spell|\bnonland|\binstant|\bsorcery|\bfrom among\b/.test(w) && !/^you may (?:play|cast) (?:that card|those cards|them|it|the exiled (?:nonland )?cards?) /.test(w)) { rd.form = 'unread'; rd.unread = 'qualified permission: ' + w; return; }
     return;
   }
@@ -1336,6 +1339,12 @@ function staticOf(w, at, dt, def) {
   // c5c34c (Ian Malcolm, Chaotician): "During each player's turn, that player may cast a spell from among the cards they don't own exiled
   // with Ian Malcolm, and mana of any type can be spent to cast it.": every player's permission, on their own turn, for the cards exiled
   // with it that another player owns (Game#exilePlayable / syncExiledWith: eachPlayer, notOwn)
+  // trip3 (Share the Spoils): "During each player's turn, that player may play a land or cast a spell from among cards exiled with this
+  // enchantment, and they may spend mana as though it were mana of any color to cast that spell. When they do, exile the top card of
+  // their library.": every player's permission on their own turn (eachPlayer); each play exiles the top card of that player's library
+  // with it (Game#cast / playLand: xwTopSrc)
+  if (/^during each player'?s turn, that player may play a land or cast a spell from among cards exiled with (?:~|this enchantment), and they may spend mana as though it were mana of any colou?r to cast that spell\. when they do, exile the top card of their library\.?$/.test(lc(at).trim()))
+    return { kind: 'cast_from', zone: 'exile_with', yourTurn: true, lands: true, words: null, anyMana: true, life: false, eachPlayer: true, thenTop: true };
   if (/^during each player'?s turn, that player may cast a spell from among the cards they don'?t own exiled with (?:~|this creature|ian malcolm), and mana of any type can be spent to cast it\.?$/.test(lc(at).replace(/ian malcolm, chaotician/g, 'ian malcolm').trim()))
     return { kind: 'cast_from', zone: 'exile_with', yourTurn: true, lands: false, words: null, anyMana: true, life: false, eachPlayer: true, notOwn: true };
   // T130: "You may look at [the] cards exiled with this <permanent>, and you may play lands and cast spells from among those cards"
@@ -1397,6 +1406,13 @@ function staticOf(w, at, dt, def) {
 function read(e, a, def, nested) {
   if (e && e.rdBy === 'roll_die' && e.rd && e.rd.form === 'by') return e.rd;   // T326 (Priority Boarding: read/roll_die.js dieRevealPlay)
   if (e && e.rdBy === 'search_library') return (e.rd = { form: 'by', by: 'search_library' });   // trip3 (Rootweaver Druid): the search's own puts (read/search_library.js gift_lands)
+  // trip3 (Xanathar, Guild Kingpin): "… choose target opponent. Until end of turn, … you may play the top card of their library, and you may
+  // spend mana as though it were mana of any color to cast spells this way.": this turn, that player's top card, played as this player's
+  // (Game#oppTopPlay: castFromOptions, playLand, the pilot's land and cast choices; live/legal.js)
+  if (e && e.op === 'play_from_zone' && e.zone_from === 'library' && e.target && e.target.object && e.target.object.controller === 'opp' && /\buntil end of turn, that player can't cast spells, you may look at the top card of their library any time, you may play the top card of their library, and you may spend mana as though it were mana of any color to cast spells this way\b/.test(lc((a && a.text) || (def && def.text)))) return { key: 'opp_top', form: 'opp_top', anyMana: true, dur: 'turn' };
+  // trip3 (Sen Triplets): "… You may play lands and cast spells from that player's hand this turn.": the chosen opponent's hand, this
+  // turn, played as this player's (Game#oppHandPlay, Game#oppPlayCards)
+  if (e && e.op === 'play_from_zone' && e.zone_from === 'hand' && /^at the beginning of your upkeep, choose target opponent\. this turn, that player can'?t cast spells or activate abilities and plays with their hand revealed\. you may play lands and cast spells from that player'?s hand this turn\.?$/.test(lc((a && a.text) || (def && def.text)))) return { key: 'opp_hand', form: 'opp_hand', dur: 'turn' };
   const r = readCore(e, a, def, nested);
   const c = e && e.condition && lc(String(e.condition.text || '').trim()).replace(/\.$/, '');
   if (r && r.form && r.form !== 'unread' && !r.unread && c && c.length > 12 && !/^(?:if|when|whenever|unless|as long as|during|only)\b/.test(c) && lc(e.text).includes(c)) r.condRead = true;

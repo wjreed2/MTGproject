@@ -243,6 +243,9 @@ function readHead1(text, def, ev) {
   // T326 (Dance of Many: "When this enchantment enters, create a token that's a copy of target nontoken creature. … When the token leaves
   // the battlefield, sacrifice this enchantment."): a token this permanent made while on the battlefield now (Game#createToken madeBySrc)
   if (subj === 'the token' && /leave/.test(verb) && !tail.trim() && def && (def.abilities || []).some(x => x && x.trigger && x.trigger.event === 'etb' && (x.effects || []).some(y => y && (y.op === 'create_token' || y.op === 'copy_permanent')) && /\bcreate an? token\b/i.test(String(x.text || '')))) { rd.srcToken = true; rd.hear = ['ltb']; return rd; }
+  // trip3 (Zenos yae Galvus): "When the chosen creature leaves the battlefield, …": the creature its enters trigger chose (read/choose.js
+  // opp_keep_creature: obj.chosenPerm), that object only (400.7)
+  if (subj === 'the chosen creature' && /leave/.test(verb) && !tail.trim() && def && /\bchoose a creature an opponent controls\b/i.test(String(def.text || ''))) { rd.chosenPerm = true; rd.hear = ['ltb']; return rd; }
   if (/^(dies|die)$/.test(verb)) rd.hear = ['dies'];
   else if (/leave/.test(verb)) rd.hear = ['ltb'];
   else {
@@ -457,6 +460,7 @@ function fits(g, rd, evt, src, F, event) {
   if (rd.linked) return (!rd.hear || rd.hear.includes(event)) && !!o.putWith && o.putWith.src === src && o.putWith.entry === ((src && src.bfEntries) || 0);   // e2 (Havengul Mystery)
   if (rd.orCommand && event === 'ltb') { if (evt.to !== 'command' || evt.died) return false; return fits(g, Object.assign({}, rd, { orCommand: false, hear: ['ltb'] }), evt, src, F, event); }   // T326 (Reyhan)
   if (!rd.hear || !rd.hear.includes(event)) return false;
+  if (rd.chosenPerm) { const cp = src && src.chosenPerm; return !!cp && cp.o === o && (o.moves || 0) <= cp.moves + 1; }   // trip3 (Zenos)
   if (rd.srcToken) return !!o.isToken && !!src && o.madeBySrc === src && o.madeBySrcMoves === (src.moves || 0);   // T326 (Dance of Many)
   // put into a graveyard: a token reaches it from the battlefield (704.5d) and is heard as 'dies'; a card as 'to_graveyard'
   if (rd.from && rd.from !== 'battlefield' && event === 'dies' && !o.isToken) return false;

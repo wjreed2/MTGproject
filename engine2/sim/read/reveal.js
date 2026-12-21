@@ -63,6 +63,12 @@ function read(e, a, def, cl) {
   // trip3 (Line Cutter, Command Performance): "roll to visit your Attractions" (701.52a): a six-sided die is rolled; no player has
   // an Attraction, so none is visited (read/attraction.js; effects.js reveal 'visit')
   if (require('./attraction').isVisit(own)) { e.rd = { key, form: 'visit' }; return e.rd; }
+  // trip3 (Xanathar, Guild Kingpin): "you may look at the top card of their library any time" with the play of that card: what the play
+  // permission offers (read/play_from_zone.js opp_top: the card is shown when it can be played)
+  if (e.op === 'look_at' && /^you may look at the top card of their library any time$/.test(own) && /^at the beginning of your upkeep, choose target opponent\. until end of turn, that player can't cast spells, you may look at the top card of their library any time, you may play the top card of their library, and you may spend mana as though it were mana of any color to cast spells this way\.?$/.test(lc(a && a.text).trim())) { e.rd = { key, form: 'by', by: 'play_from_zone' }; return e.rd; }
+  // trip3 (Karn, Living Legacy): "Pay any amount of mana. Look at that many cards from the top of your library": X chosen and paid as it
+  // resolves, then the look of the top X (effects.js peek 'pay_look'; the pick and the bottom after it read the looked-at cards)
+  if (e.op === 'look_at' && /^pay any amount of mana\. look at that many cards from the top of your library$/.test(own)) { e.rd = { key, own, words: own, form: 'pay_look', pub: false, may: false, whose: 'you', n: null }; return e.rd; }
   // c5c34c (Psychic Battle): "each player reveals the top card of their library. The player who reveals the card with the greatest
   // mana value may change the target or targets. If two or more cards are tied for greatest, the target or targets remain unchanged.
   // …": the reveal, the greatest and the change (effects.js reveal 'psy_battle'); the branch and the choice under it are its words
@@ -352,6 +358,8 @@ function classify(e, rd, w0, at, a, def) {
   // (T326, Found Footage: "… face-down creatures your opponents control any time")
   if (/^(?:you may )?look at face-down creatures (?:you don'?t control|your opponents control) (?:at )?any time$/.test(w)) return set('static', { what: 'face_down_any_time', pub: false });
   if (/^(?:you |players )?play with the top card of (?:your|their) librar(?:y|ies) revealed$/.test(w)) return set('static', { what: 'top_revealed', pub: true });
+  // trip3 (Sen Triplets): "… that player … plays with their hand revealed" this turn: information only, as below
+  if (w === 'plays with their hand revealed' && /^at the beginning of your upkeep, choose target opponent\. this turn, that player can'?t cast spells or activate abilities and plays with their hand revealed\. you may play lands and cast spells from that player'?s hand this turn\.?$/.test(String((a && a.text) || '').toLowerCase().trim())) return set('static', { what: 'hands_revealed', pub: true });
   if (/^(?:players|your opponents|each player|each opponent) plays? with (?:their|his or her) hands? revealed$/.test(w)) return set('static', { what: 'hands_revealed', pub: true });
   if (/^(?:you may )?look at (?:the )?cards? exiled with (?:this [a-z]+|~)$|^you may look at (?:it|that card|those cards|them) for as long as (?:it|they) remains? exiled$/.test(w)) return set('static', { what: 'exiled', pub: false });
   // an "if it's a <kind> card, ..." the data holds as the effect's condition (the branch reader, P33, reads it)

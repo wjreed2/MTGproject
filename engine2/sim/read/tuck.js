@@ -49,6 +49,19 @@ function read(e, a, def, cl) {
   if (a && a.kind === 'replacement' && require('./discard').NEPH.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return rd; }   
   if (a && a.kind === 'replacement' && require('./replacement').LOOK_DRAW.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return rd; }
   if (a && a.kind === 'replacement' && require('./replacement').DONT_BLINK.test(lc(a.text).trim().replace(/\s+/g, ' '))) { rd.form = 'by'; rd.by = 'replacement'; return rd; }   // T326 (Don't Blink): Game#move enterShuffleTurn   // T326 (Tomorrow, Azami's Familiar): Game#drawReplaced 'look_pick'   // e2 (Nephalia Academy): Game#discard (nephOf)
+  // trip3 (Guff Rewrites History): "For each player, choose target nonenchantment, nonland permanent that player controls. Those
+  // permanents' owners shuffle them into their libraries. Each player who controlled one of those permanents exiles cards from the top
+  // of their library until they exile a nonland card, then puts the rest on the bottom of their library in a random order. Each player
+  // may cast the nonland card they exiled without paying its mana cost.": the whole of it (effects.js tuck 'guff'); the exile and the
+  // cast after it are this reading's (rdBy)
+  if (/^for each player, choose target nonenchantment, nonland permanent that player controls\. those permanents' owners shuffle them into their libraries$/.test(own) && a && Array.isArray(a.effects)) {
+    const i = a.effects.indexOf(e), x1 = a.effects[i + 1], x2 = a.effects[i + 2];
+    if (x1 && x1.op === 'exile' && /^each player who controlled one of those permanents exiles cards from the top of their library until they exile a nonland card, then puts the rest on the bottom of their library in a random order\.?$/i.test(String(x1.text || '').trim())
+      && x2 && x2.op === 'play_from_zone' && /^each player may cast the nonland card they exiled without paying its mana cost\.?$/i.test(String(x2.text || '').trim())) {
+      for (const x of [x1, x2]) try { Object.defineProperty(x, 'rdBy', { value: 'tuck', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:tuck', form: 'by', by: 'tuck' }, enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+      rd.form = 'guff'; rd.ownQual = true; return rd;
+    }
+  }
   classify(e, rd, words, lc(a && a.text), a, def);
   return rd;
 }

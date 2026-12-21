@@ -547,6 +547,10 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   if (/^tap target creature that player controls\. that creature deals damage equal to its power to the player\. /.test(at) && e.n && /^(?:damage )?equal to its power$/.test(lc(e.n.formula))) { Object.assign(rd, { from: 'last', amount: 'power', to: 'player', player: 'src_ctl' }); return rd; }
   if (VOTES_OPP_DMG.test(at)) { rd.form = 'by'; rd.by = 'repeat_for_each'; return rd; }   // e2 (Mob Verdict: repeat_for_each 'votes_opp_damage' deals it)
   if (a && require('./choose').oneOfTwo(a, def)) { rd.form = 'by'; rd.by = 'choose'; return rd; }   // T326 (Trial of Agony: choose 'one_of_two' deals it)   // T326 (Mana Clash: read/flip_coin.js clash deals it)
+  // trip3 (Desperate Gambit): "If you win the flip, the next time that source would deal damage this turn, it deals double that damage
+  // instead." (the data's condition holds the head): the chosen source's next damage this turn, doubled once (ctx.chosenSrc)
+  if (/^it deals double that damage instead\.?$/.test(own.trim()) && e.condition && /^if you win the flip, the next time that source would deal damage this turn$/i.test(String(e.condition.text || '').trim()) && /^choose a source you control and flip a coin\. if you win the flip, the next time that source would deal damage this turn, it deals double that damage instead\. if you lose the flip, the next time it would deal damage this turn, prevent that damage\.?$/.test(lc(a && a.text).trim())) {
+    rd.form = 'next_mod'; rd.chosenSrc = true; rd.condRead = true; rd.mod = { mult: 2, add: 0, to: 'any', src: { thatObj: true }, turn: 'eot', once: true }; delete rd.unread; return rd; }
   // e2 (Impulsive Maneuvers): "[If you win the flip,] the next time that creature would deal combat damage this turn, it deals
   // double that damage instead": a one-shot replacement (614.1a) of the trigger's creature, used up by the next damage event it applies to
   { const nx = /^(?:if you win the flip, )?the next time that creature would deal (combat )?damage this turn, it deals (double|triple) that damage instead\.?$/.exec(own.trim());
