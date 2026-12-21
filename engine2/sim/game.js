@@ -1804,7 +1804,8 @@ class Game {
       if (k.kwIfNot && !obj.def.keywords.has(k.kwIfNot.kw)) { const d0 = obj.def, w = k.kwIfNot, nd = Object.create(d0); nd.keywords = new Map([...d0.keywords, [w.kw, String(w.n)]]); nd.triggers = (d0.triggers || []).concat(keywordTriggerRecs(w.kw, w.n).map((r, i) => Object.assign({}, r, { idx: 'kwx' + i }))); nd.entersWith = Object.assign({}, d0.entersWith || {}, { time: ((d0.entersWith || {}).time || 0) + w.n }); obj.def = nd; }
       // "except it has Sakashima's other abilities": the copier's own abilities other than this replacement stay (707.9b)
       if (k.keepOwn) { const me0 = obj.frontDef, d0 = obj.def, nd = Object.create(d0); for (const f of ['triggers', 'activated', 'statics']) nd[f] = (d0[f] || []).concat(me0[f] || []); nd.replacements = (d0.replacements || []).concat((me0.replacements || []).filter(r => r !== rec)); nd.keywords = new Map([...d0.keywords, ...me0.keywords]); obj.def = nd; }
-      if (k.pt) { const d0 = obj.def, key = '_pt' + k.pt.join('/'); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { basePower: k.pt[0], baseToughness: k.pt[1], hasPT: true, starPT: null })); }   // "except it's 7/7"
+      const kpt = k.ptOwn && obj.frontDef.basePower != null ? [obj.frontDef.basePower, obj.frontDef.baseToughness] : k.pt;   // ea806f (Hulking Metamorph): this creature's P/T as cast (its prototype's when prototyped)
+      if (kpt) { const d0 = obj.def, key = '_pt' + kpt.join('/'); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { basePower: kpt[0], baseToughness: kpt[1], hasPT: true, starPT: null })); }   // "except it's 7/7"
       // the quoted ability of "except it has "…"" when the card data holds it only inside this replacement (Phantasmal Image,
       // Callidus Assassin): built from the words, as a token's text is (707.9a: part of the copy's copiable values)
       if (k.abilities && !obj.frontDef.cloneGrants) { const d0 = obj.def, key = '_ab' + k.abilities.join('|'); obj.def = d0[key] || (d0[key] = (() => {
@@ -1840,6 +1841,7 @@ class Game {
       if (k.xCounters && (obj.paidX || 0) > 0) opts = Object.assign({}, opts, { putCounters: Object.assign({}, opts.putCounters || {}, { [k.xCounters]: ((opts.putCounters || {})[k.xCounters] || 0) + obj.paidX }) });
       // ea806f (Lazotep Convert): "a 4/4 black Zombie in addition to its other colors and types": the colours added (707.9b)
       if (k.addColors) { const d0 = obj.def, key = '_plusC' + k.addColors.join(''); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { colors: [...new Set((d0.colors || []).concat(k.addColors))] })); }
+      if (k.keepColor) { const d0 = obj.def, cs = obj.frontDef.colors || [], key = '_ownC' + cs.join(''); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { colors: cs.slice() })); }   // ea806f (Vesuvan Doppelganger): "it doesn't copy that creature's color"
       if (k.hasteEot) this.addMod(obj, { kw: 'haste', until: 'eot' });   // ea806f (The Fourteenth Doctor): "If you do, it gains haste until end of turn"
       if (k.untilEot) obj.cloneUntil = true;                     // back to itself in the cleanup step (Table / Game end of turn)
       this.note(`    ${obj.frontDef.name} enters as a copy of ${base.name}${k.untilEot ? ' until end of turn' : ''}`);

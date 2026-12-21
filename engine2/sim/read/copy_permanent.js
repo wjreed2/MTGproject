@@ -122,6 +122,14 @@ function exceptEnter(x, def) {
   // T2: "it enters with X additional +1/+1 counters on it" (Altered Ego): X as it was cast (Game#cast obj.paidX)
   t = t.replace(/(?:^|,? (?:and )?)it enters with x additional ([+\-\d/a-z]+) counters on it/, (_, k) => { out.xCounters = k; return ''; }).replace(/^,?\s*(?:and )?/, '').trim();
   if (!t) return out;
+  // ea806f (Vesuvan Doppelganger): "it doesn't copy that creature's color[ and …]": the copy keeps the copier's own colours (707.9b;
+  // Game#_entered keepColor)
+  t = t.replace(/^it doesn'?t copy that creature'?s colou?r(?:,? and |$)/, () => { out.keepColor = true; return ''; }).trim();
+  if (!t) return out;
+  // ea806f (Hulking Metamorph): "…, and its power and toughness are equal to this creature's power and toughness": the copier's own
+  // P/T as it was cast (prototyped or not; Game#_entered ptOwn)
+  t = t.replace(/,? and its power and toughness are equal to this creature's power and toughness$/, () => { out.ptOwn = true; return ''; }).trim();
+  if (!t) return out;
   // T2: "his name is …" (Chameleon), an elided subject after a comma ("it isn't legendary, is an artifact …, and has myriad":
   // Auton Soldier)
   t = t.replace(/^(?:his|her) name is /, 'its name is ').replace(/, (?=(?:is|has) )/g, ', it ');
@@ -217,7 +225,7 @@ function read(e, a, def, where, ptext, prev, effs) {
       rd.form = 'become'; rd.may = /^you may\b/.test(bt); rd.other = !!b[2]; rd.until = b[5] ? 'eot' : null;
       if (b[6] && /"/.test(b[6])) { const bw = becomeOf(t, def, e, prev, text + '\n' + at); if (bw && !bw.unread) { Object.assign(rd, bw); return rd; } return unread((bw && bw.unread) || 'becomes a copy, except: ' + b[6]); }   // T240: a quoted ability (Aurora Shifter)
       if (b[6]) { const parts = b[6].split(/,? and (?=it has |its name )/);
-        for (const x of parts) { if (/^its name is [a-z0-9' ,-]+$/.test(x)) rd.keepName = true; else if (/^it has this ability$/.test(x)) rd.thisAbility = true; else {
+        for (const x of parts) { if (/^its name is [a-z0-9' ,-]+$/.test(x)) rd.keepName = true; else if (/^it has this ability$/.test(x)) rd.thisAbility = true; else if (/^it doesn'?t copy that creature'?s colou?r$/.test(x)) rd.keepColor = true; else {   // (ea806f keepColor: Vesuvan Doppelganger)
           // (T326: a type exception, "except it isn't legendary and it's a Robot artifact in addition to its other types" (Shore
           // Leave Planet): the wider reading's (create_token.js exceptOf, 707.9b))
           const bw = becomeOf(t, def, e, prev, text + '\n' + at); if (bw && !bw.unread) { delete rd.keepName; delete rd.thisAbility; Object.assign(rd, bw); return rd; }

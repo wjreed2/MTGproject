@@ -24098,5 +24098,45 @@ for (const ai of [true, false]) row(`The Fourteenth Doctor: The Tenth Doctor on 
   check('no haste after this turn', !!d && d.zone === 'battlefield' && !g.hasKw(d, 'haste'), [d && d.zone, d && g.hasKw(d, 'haste')]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Hulking Metamorph: "You may have this creature enter as a copy of an artifact or creature you control, except it's an artifact
+// creature in addition to its other types, and its power and toughness are equal to this creature's power and toughness."
+// (read/copy_permanent.js ptOwn; Game#_entered: the P/T it was cast with, 3/3 prototyped))
+console.log("Hulking Metamorph: a copy of my Serra Angel that is an artifact creature with the Metamorph's own P/T (3/3 prototyped, 7/7 not)");
+for (const proto of [true, false]) row(`Hulking Metamorph ${proto ? 'prototyped: a 3/3' : 'cast for {7}{U}{U}: a 7/7'} flying artifact Serra Angel; bounced: the Metamorph card`, () => {
+  const H = mk({ me: ['Hulking Metamorph', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Serra Angel'); H.put('me:Hulking Metamorph', 'hand'); H.settle();
+  H.cast('me:Hulking Metamorph', proto ? { mode: 'prototype' } : {}); H.settle();
+  const m = g.bf.find(x => x.frontDef && /Hulking/.test(x.frontDef.name)), n = proto ? 3 : 7;
+  check(`a ${n}/${n} flying artifact creature Serra Angel`, !!m && m.def.name === 'Serra Angel' && m.def.types.has('artifact') && g.isCreature(m) && g.chars(m).power === n && g.chars(m).toughness === n && g.hasKw(m, 'flying'), [m && m.def.name, m && g.chars(m), m && [...m.def.types], H.log(/Hulking|copy/, 4)]);
+  g.move(m, 'hand'); H.settle();
+  check('in hand it is Hulking Metamorph, a 7/7 card', m.def.name === 'Hulking Metamorph' && m.def.basePower === 7, [m.def.name, m.def.basePower]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Vesuvan Doppelganger: "… enter as a copy of any creature on the battlefield, except it doesn't copy that creature's color and it has
+// "At the beginning of your upkeep, you may have this creature become a copy of target creature, except it doesn't copy that
+// creature's color and it has this ability."" (read/copy_permanent.js keepColor, both forms; Game#_entered, effects.js become))
+console.log("Vesuvan Doppelganger: enters as a blue copy; each upkeep may become a blue copy of another creature and keeps the ability");
+row("Vesuvan Doppelganger, person: enters as a blue Serra Angel; upkeep: a blue 3/3 Hill Giant; next upkeep: Serra Angel again; dies: itself", () => {
+  const H = mk({ me: ['Vesuvan Doppelganger', 'Hill Giant'], op: ['Serra Angel', 'Llanowar Elves'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('op:Serra Angel'); H.put('me:Hill Giant'); H.settle();
+  H.ans.targets = { seq: ['Serra Angel', 'Hill Giant', 'Serra Angel'] }; H.ans.may = true;
+  const vd = H.put('me:Vesuvan Doppelganger', 'hand'); H.cast('me:Vesuvan Doppelganger'); H.settle();
+  check('enters as a blue Serra Angel with flying', vd.def.name === 'Serra Angel' && g.hasKw(vd, 'flying') && (vd.def.colors || []).join() === 'U', [vd.def.name, vd.def.colors, H.asked]);
+  H.turn('op', {}); H.turn('me', { stop: 'main1' });
+  check('upkeep: a blue 3/3 Hill Giant', vd.def.name === 'Hill Giant' && (vd.def.colors || []).join() === 'U' && g.chars(vd).power === 3, [vd.def.name, vd.def.colors, H.asked.slice(-3)]);
+  H.turn('op', {}); H.turn('me', { stop: 'main1' });
+  check('next upkeep: Serra Angel again (it kept the ability)', vd.def.name === 'Serra Angel' && (vd.def.colors || []).join() === 'U', [vd.def.name, vd.def.colors, H.asked.slice(-3)]);
+  g.move(vd, 'graveyard'); H.settle();
+  check('in the graveyard: Vesuvan Doppelganger', vd.def.name === 'Vesuvan Doppelganger', vd.def.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Vesuvan Doppelganger, AI: a blue copy with the upkeep ability after its upkeep', () => {
+  const H = mk({ me: ['Vesuvan Doppelganger', 'Hill Giant'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Serra Angel'); H.put('me:Hill Giant'); H.settle();
+  const vd = H.put('me:Vesuvan Doppelganger', 'hand'); H.cast('me:Vesuvan Doppelganger'); H.settle();
+  H.turn('op', {}); H.turn('me', { stop: 'main1' });
+  check('a blue copy that still has the upkeep ability', !!vd.cloneOf && (vd.def.colors || []).join() === 'U' && (vd.def.triggers || []).some(r => /upkeep/i.test((r.a && r.a.text) || '')), [vd.def.name, vd.def.colors]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
