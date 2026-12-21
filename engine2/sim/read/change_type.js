@@ -490,6 +490,9 @@ function readAbility(a, def) {
         for (const x of list) if (x !== e && x.op === 'set_pt') put(x, { form: 'by', by: 'off_bf_creature', _t: (a.text || '').length });
         continue; }
       if (pk) { put(e, { unread: (a.text || '').slice(0, 120), parked: pk, _t: (a.text || '').length }); continue; } }
+    // T326 (Bronzehide Lion): "… It's an Aura enchantment with enchant creature you control and "<ability>," and it loses all other
+    // abilities.": the reanimate's (read/reanimate.js creatureAura)
+    if (require('./reanimate').CREATURE_AURA.test(lc(a.text || '').trim()) && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; let r = null; try { r = require('./reanimate').read(x, a, def); } catch (_) {} return !!(r && r.creatureAura); })) { put(e, { form: 'by', by: 'reanimate', _t: (a.text || '').length }); continue; }
     // T326 (Old-Growth Troll): "… return it to the battlefield. It's an Aura enchantment with enchant Forest you control and …": the
     // reanimate's (read/reanimate.js landAura grants)
     if (/\breturn it to the battlefield\. it'?s an aura enchantment with enchant (?:forest|island|swamp|mountain|plains|land) you control and "enchanted (?:forest|island|swamp|mountain|plains|land) has '[^']+' and '[^']+'\.?'?"\.?$/.test(lc(a.text || '').trim()) && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; let r = null; try { r = require('./reanimate').read(x, a, def); } catch (_) {} return !!(r && r.landAura && r.landAura.grants); })) { put(e, { form: 'by', by: 'reanimate', _t: (a.text || '').length }); continue; }
