@@ -424,7 +424,7 @@ function classify(e, rd, w0, at, def, a) {
   if (SELF_NOUN.test(rest) || /^(?:her|him)$/.test(rest) || (nm && (rest === nm || rest === short))) return set('self', { who });
   // "sacrifice enchanted creature" / "equipped creature": the permanent this Aura or Equipment is attached to
   if (/^(?:enchanted|equipped) (?:creature|permanent|land|artifact)$/.test(rest)) return set('that', { who, of: 'host' });
-  { const am = /^(it|them|that creature|that token|those tokens|the token|the tokens|the creature|those creatures|that permanent|those permanents|that land|those lands|that artifact|the copy|that card)$/.exec(rest);
+  { const am = /^(it|them|that creature|that token|those tokens|the token|the tokens|the creature|those creatures|that permanent|those permanents|that land|those lands|that artifact|the copy|that card|all tokens created this way)$/.exec(rest);   // (T326 Stangg, Echo Warrior: "all tokens created this way", the ability's tokens, ctx.last)
     if (am) {
       const base = rd.granted || at, before = base.slice(0, Math.max(0, base.indexOf(w.slice(0, 14))));
       const made = /\bcreates?\b|\bputs? [^.]*onto the battlefield\b|\breturns? [^.]*to the battlefield\b|\bgains? control\b|\bexchange control\b/.test(before) && !/\bthis aura leaves\b|\bthis enchantment leaves\b/.test(before);

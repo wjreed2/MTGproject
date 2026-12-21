@@ -479,6 +479,9 @@ function read(e, a, def, where, ptext, prev, effs) {
     else if (/^(?:each opponent|target opponent|target player|each player|each of your teammates|each friend|you may have target player)\b/.test(t) && !['each_opponent', 'target_opponent', 'target_player', 'each_player'].includes(e.target && e.target.who)) return unread('who creates the copy: ' + t);
     else if (/^(?:each of your teammates|each friend|you may have target player other than)\b/.test(t) && rd.who !== 'target_other') return unread('who creates the copy: ' + t);
     // words create_token's copy reading leaves to other effects of the ability ("attached to …", "that attacks …")
+    // T326 (Stangg, Echo Warrior): "For each Aura and Equipment attached to ~, create a token that's a copy of it attached to <the token
+    // made before>.": the repeat's own (read/repeat_for_each.js copy_attached_made)
+    if (/\battached to\b/.test(t) && require('./repeat_for_each').COPY_ATTACHED.test(lc((a && a.text) || ''))) { rd.form = 'by'; rd.by = 'repeat_for_each'; return rd; }
     if (/\battached to\b/.test(t)) return unread('token copy attached: ' + t);
     // trip3 (March of Progress): "Choose target artifact creature you control. For each creature chosen this way, create a token that's a
     // copy of it.": a copy of the target (of each, overloaded: effects.js tokenCopies 'target' with target.object.all)

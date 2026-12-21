@@ -10386,6 +10386,26 @@ const OPS = {
       g.dirty(); if (g.table) g.table.crossDirty = true;
       return true;
     }
+    // T326 (Stangg, Echo Warrior, read/repeat_for_each.js copy_attached_made): each Aura and Equipment attached to this permanent as it resolves,
+    // a token copy of it (707.2) attached to the token the ability just made (an Aura copy that can't enchant it, or an Equipment that
+    // can't equip it, stays unattached: 701.3b; an Aura then goes by 704.5m); ctx.last: that token and the copies
+    if (rd.form === 'copy_attached_made') {
+      if (ctx.announcing) return false;
+      const src = ctx.src, twin = (ctx.last || []).find(o => o && o.isToken && o.zone === 'battlefield' && (o.home || g).isCreature(o));
+      if (!src || !twin) return false;
+      const ats = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.attachedTo === src && !o.phasedOut && (o.def.isAura || o.def.isEquipment)));
+      const made = [];
+      for (const o of ats) {
+        const d = copiableOf(o), tk = g.createToken(d, { attachTo: twin });
+        if (!tk) continue;
+        made.push(tk);
+        const RKW = require('./read/keyword'), ok = tk.def.isAura ? (RKW.enchantOf(tk.def) && !RKW.enchantOf(tk.def).card ? g.enchantOk(tk, twin, { untargeted: true }) === true : g.isCreature(twin)) : g.isCreature(twin) && !RAT.cantEquip(twin);
+        if (ok && tk.zone === 'battlefield') { tk.attachedTo = twin; tk.ts = require('./blank').stamp(g); g.dirty(); g.note(`    ${tk.def.name} token attached to ${twin.def.name}`); }
+      }
+      ctx.last = [twin].concat(made);
+      g.flush && g.sba && g.sba();
+      return made.length > 0;
+    }
     if (rd.form === 'dread_times') {   // trip3 (Valgavoth's Onslaught, read/repeat_for_each.js): manifest dread N times
       if (ctx.announcing) return false;
       const n = F.quantity(g, e.n, ctx, 0);

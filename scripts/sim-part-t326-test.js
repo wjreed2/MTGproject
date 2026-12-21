@@ -25688,5 +25688,33 @@ row("no Equipment in my library: Chargers is still exerted (it has the watcher);
   check('no Equipment entered; my library keeps its cards (less the draw)', !g.bf.some(o => o.attachedTo) && g.you.library.length === n0 - 1, [g.you.library.length, n0, H.log(/reveal|exert/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Stangg, Echo Warrior: "Whenever Stangg attacks, create Stangg Twin, a legendary 3/4 red and green Human Warrior creature token. It enters
+// tapped and attacking. For each Aura and Equipment attached to Stangg, create a token that's a copy of it attached to Stangg Twin. Sacrifice
+// all tokens created this way at the beginning of the next end step." (read/repeat_for_each.js copy_attached; read/copy_permanent.js by;
+// read/sacrifice_forced.js "all tokens created this way" (ctx.last))
+console.log("Stangg, Echo Warrior: the Twin attacks with copies of Stangg's Auras and Equipment; all of them go at the end step");
+row("Stangg (Rancor, Bonesplitter) attacks: Stangg Twin enters attacking with a Rancor and a Bonesplitter token; op takes both; all three tokens go at end step", () => {
+  const H = mk({ me: ['Stangg, Echo Warrior', 'Rancor', 'Bonesplitter'], op: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const st = H.put('me:Stangg, Echo Warrior'); const r = H.put('me:Rancor'); const b = H.put('me:Bonesplitter');
+  r.attachedTo = st; b.attachedTo = st; g.dirty(); H.settle();
+  const l0 = og.you.life;
+  let mid = null;
+  H.turn('me', { attack: [['me:Stangg, Echo Warrior', 'op']], main2: () => { mid = g.bf.filter(o => o.isToken).map(o => [o.def.name, o.attachedTo ? o.attachedTo.def.name : null]); } });
+  const tw = ['Stangg Twin', null], rt = ['Rancor', 'Stangg Twin'], bt = ['Bonesplitter', 'Stangg Twin'];
+  check('after combat: Stangg Twin with a Rancor token and a Bonesplitter token attached', !!mid && [tw, rt, bt].every(x => mid.some(y => y[0] === x[0] && y[1] === x[1])) && mid.length === 3, mid);
+  check('op took Stangg (3/4 +4/+0 = 7) and the Twin (3/4 +4/+0 = 7): 14', og.you.life === l0 - 14, [l0 - og.you.life, H.log(/Stangg|Twin|attach|token/i, 10)]);
+  check('end step: all tokens created this way are sacrificed; Stangg keeps its own Rancor and Bonesplitter', !g.bf.some(o => o.isToken) && r.attachedTo === st && b.attachedTo === st, [g.bf.map(o => o.def.name + (o.isToken ? '*' : ''))]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Stangg with nothing attached: just the Twin, sacrificed at end step", () => {
+  const H = mk({ me: ['Stangg, Echo Warrior'], op: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Stangg, Echo Warrior'); H.settle();
+  const l0 = og.you.life;
+  H.turn('me', { attack: [['me:Stangg, Echo Warrior', 'op']] });
+  check('op took 3 + 3 = 6; no tokens left after the end step', og.you.life === l0 - 6 && !g.bf.some(o => o.isToken), [l0 - og.you.life, g.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

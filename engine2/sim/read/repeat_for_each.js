@@ -1,4 +1,7 @@
 'use strict';
+// T326 (Stangg, Echo Warrior): the token made first ("create <Name>, a … token") then "for each aura and equipment attached to ~, create a
+// token that's a copy of it attached to <Name>"
+const COPY_ATTACHED = /\bcreate ([a-z' -]+), an? [^.]*\btoken\b[^.]*\.(?: [^.]+\.)? for each aura and equipment attached to [^,]+, create a token that'?s a copy of it attached to \1\./;
 // Reader for the part repeat_for_each (P26b, 10 Dec): what a "for each …" / "… N times" / "repeat this process" effect
 // repeats and how, read once when the card is loaded. effects.js OPS.repeat_for_each (and its runList cases) read e.rd only:
 //
@@ -725,6 +728,12 @@ function read(e, a, def) {
   const s = wordsOf(e, a);
   const key = s + '|' + ((def && def.name) || '') + '|' + (e.sub || []).map(x => x && x.op).join(',');
   if (e.rd && e.rd.key === key) return e.rd;
+  // T326 (Stangg, Echo Warrior): "create <a named token> … For each Aura and Equipment attached to ~, create a token that's a copy of it
+  // attached to <that token>.": each attached to this permanent copied once, the copy attached to the token the ability just made; ctx.last
+  // then holds that token and the copies ("all tokens created this way", read/sacrifice_forced.js) (effects.js 'copy_attached_made')
+  if (/^for each aura and equipment attached to [^,]+, create a token that'?s a copy of it attached to .+$/.test(s) && COPY_ATTACHED.test(lc((a && a.text) || ''))) {
+    const rd0 = { form: 'copy_attached_made', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
+  }
   // trip3 (Valgavoth's Onslaught): "Manifest dread X times" filed as a repeat of a reveal named "Manifest dread": the manifests themselves
   // (effects.js 'dread_times': manifestOf dread each time; ctx.blinked: "… on each of those creatures", read/put_counter.js)
   if (/^manifest dread (?:x|a|one|two|three|four|five|\d+) times$/.test(s) && (e.sub || []).length === 1 && e.sub[0] && e.sub[0].op === 'reveal' && /^manifest dread\.?$/i.test(String(e.sub[0].text || '').trim())) {
@@ -763,3 +772,4 @@ function parse(def) {
   return def;
 }
 module.exports = { read, parse, readWords, wordsOf };
+module.exports.COPY_ATTACHED = COPY_ATTACHED;
