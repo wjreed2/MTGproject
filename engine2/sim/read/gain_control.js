@@ -392,6 +392,9 @@ function read(e, a, def, clause) {
   const first = (/^([a-z'-]{4,}) of [a-z]/.exec(short) || [])[1];
   const sub = t => { if (nm) t = t.split(nm).join('~'); if (short && short.length > 3) t = t.split(short).join('~'); if (first) t = t.replace(new RegExp('\\b' + first + '\\b', 'g'), '~'); return t; };
   s = sub(s);
+  // c5c34c (Opportunistic Dragon): "For as long as this creature remains on the battlefield, gain control of that permanent, it loses all
+  // abilities, and it can't attack or block.": the control part (the rest is read/change_type.js OPP_TAKE's, scope 'it')
+  if (/^for as long as (?:this creature|~) remains on the battlefield, gain control of that permanent(?:, it loses all abilities, and it can'?t attack or block)?\.?$/.test(s.trim())) s = 'gain control of target human or artifact an opponent controls for as long as this creature remains on the battlefield';   // (the target is "choose target Human or artifact an opponent controls" before it: the data files it on this effect)
   const key = s + '|' + ((def && def.name) || '') + '|' + at.length;
   if (e.rd && e.rd.key === key) return e.rd;
   // T326 (Gather Specimens): the spell's replacement, filed as a control change: read/replacement.js enterGatherTurn plays it
@@ -401,6 +404,7 @@ function read(e, a, def, clause) {
   s = s.replace(/^choose target creature you control and target (equipment|aura)\. gain control of that \1 until end of turn\.?$/, 'gain control of target $1 until end of turn');
   // the data's own text can be shorter than the clause: prefer whichever reads
   let rd = s ? readWords(s, sub(at), def) : null;
+  if (rd && !rd.unread && /^gain control of target human or artifact an opponent controls for as long as this creature remains on the battlefield$/.test(s)) Object.assign(rd, { noun: 'human or artifact', types: ['artifact'], ftext: null });   // c5c34c (Opportunistic Dragon): a Human (a subtype: nounOk hasSub) or an artifact
   if (!rd && e.text && clause != null) { const own = sub(lc(e.text)); if (own !== s) rd = readWords(own, sub(at), def); }
   // "Untap target creature and gain control of it" (Threaten): the data files the target on the gain_control itself
   if (rd && rd.form === 'it' && e.target && e.target.n_targets && /\buntap target ([a-z ]+?) and gain control of it\b/.test(at)) {

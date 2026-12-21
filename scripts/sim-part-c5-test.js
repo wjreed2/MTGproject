@@ -2441,5 +2441,29 @@ row("The Borg Queen enters: op exiles Forest, Forest, Hill Giant; Hill Giant ont
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Opportunistic Dragon: enters, choose target Human or artifact an opponent controls; while the Dragon stays, I control it, it loses all abilities and can't attack or block");
+row("Opportunistic Dragon enters, op has Solemn Simulacrum: I control it, no abilities, can't attack or block; the Dragon leaves: op gets it back with its abilities", () => {
+  const H = mk({ me: ['Opportunistic Dragon', 'Mountain x20'], op: ['Solemn Simulacrum', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const ss = H.put('op:Solemn Simulacrum'); ss.sick = false;
+  const od = H.put('me:Opportunistic Dragon'); H.settle();
+  const mine = g.bf.find(x => x.def.name === 'Solemn Simulacrum');
+  check('Solemn Simulacrum on my battlefield', !!mine && !o.bf.some(x => x.def.name === 'Solemn Simulacrum'), [!!mine, H.log(/Dragon|Solemn|control/, 6)]);
+  if (!mine) return;
+  mine.sick = false;
+  check("it has no abilities (no dies trigger), can't attack, can't block", (mine.def.triggers || []).length === 0 && g.hasKw(mine, 'cant_attack') && g.hasKw(mine, 'cant_block') && !!g.cantAttackWhy(mine) === true, [(mine.def.triggers || []).length, g.hasKw(mine, 'cant_attack'), g.hasKw(mine, 'cant_block'), g.cantAttackWhy(mine)]);
+  g.destroy(g.bf.find(x => x.def.name === 'Opportunistic Dragon')); H.settle();
+  const back = o.bf.find(x => x.def.name === 'Solemn Simulacrum');
+  check('Dragon gone: Solemn Simulacrum back under op, its abilities back', !!back && !g.bf.some(x => x.def.name === 'Solemn Simulacrum') && (back.def.triggers || []).length > 0 && !o.hasKw(back, 'cant_attack'), [!!back, back && (back.def.triggers || []).length, H.log(/Solemn|control/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Opportunistic Dragon enters, op has Elite Vanguard (a Human) and Hill Giant (neither): Elite Vanguard is taken", () => {
+  const H = mk({ me: ['Opportunistic Dragon', 'Mountain x20'], op: ['Elite Vanguard', 'Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('op:Elite Vanguard'); H.put('op:Hill Giant');
+  H.put('me:Opportunistic Dragon'); H.settle();
+  check('Elite Vanguard mine; Hill Giant still op\'s', g.bf.some(x => x.def.name === 'Elite Vanguard') && o.bf.some(x => x.def.name === 'Hill Giant'), [g.bf.map(x => x.def.name), H.log(/Dragon|Vanguard|control/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
