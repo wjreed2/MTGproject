@@ -9,7 +9,8 @@
 //          types: ['creature'] | null, sub: '<subtype>' | null, notSub: '<subtype>' | null,
 //          into: '<face name>' | null,                 "transforms into Ravager of the Fells": that face only
 //          ifCreature: bool,                           "…, if it's a creature," (checked as the trigger fires, 603.4)
-//          faceDownOnly: bool }                        "a face-down permanent you control is turned face up" (every one is)
+//          faceDownOnly: bool,                         "a face-down permanent you control is turned face up" (every one is)
+//          main1: bool }                               "… and at the beginning of your first main phase": hears precombat_main too
 //   rd = { alias: 'daynight' | 'mutates' }            a head that is another event's (Game aliasOf hears it)
 //   rd = { unread: '<head>', needs: '<part>' }         the trigger never fires (Game records the gap); the lock gives the card
 //                                                      words:trigger:<event>
@@ -36,7 +37,7 @@ function subject(s, rd) {
 function parseHead(t, names) {
   let h = lc(t).replace(/^(?:[a-z' ]+ — )/, '');
   // a face's own name (it may hold commas: "transforms into Avacyn, the Purifier") is one word here
-  (names || []).forEach((n, i) => { h = h.split('transforms into ' + n + ',').join('transforms into \u00a7' + i + ','); });
+  (names || []).forEach((n, i) => { h = h.split('transforms into ' + n + ',').join('transforms into \u00a7' + i + ',').split('transforms into ' + n + ' and at ').join('transforms into \u00a7' + i + ' and at '); });
   let m;
   if (/^whenever day becomes night or night becomes day\b/.test(h)) return { alias: 'daynight' };
   if (/^whenever this creature mutates\b/.test(h)) return { alias: 'mutates' };
@@ -69,6 +70,15 @@ function parseHead(t, names) {
   if ((m = /^whenever (.+?) transforms or (.+?) enters transformed, (.*)$/.exec(h)) && m[1] === m[2] && !SELF.test(m[1])) {
     rd.hear = ['transforms', 'etb']; rd.entersTf = true;
     if (!subject(m[1], rd)) return null;
+    return rest(m[3]);
+  }
+  // T326 (Ashling, Rimebound): "Whenever this creature transforms into <this face> and at the beginning of your first main phase, …": one
+  // ability, two moments (603.2): the transform into that face, and the start of each first main phase of its controller (Game#takeTurn
+  // precombat_main, own game only; rd.main1)
+  if ((m = /^whenever (this creature) transforms into (\u00a7\d+) and at the beginning of your (?:first|precombat) main phase, (.*)$/.exec(h))) {
+    rd.hear = ['transforms', 'precombat_main']; rd.main1 = true;
+    if (!subject(m[1], rd)) return null;
+    rd.into = names[+m[2].slice(1)];
     return rest(m[3]);
   }
   if ((m = /^when(?:ever)? (.+?) (enters or )?transforms(?: into ([^,]+))?, (.*)$/.exec(h))) {

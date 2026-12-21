@@ -4070,7 +4070,7 @@ class Game {
           if (!rdFc.hear.includes(event)) continue;
           if (!onBf && !(rec.gy && src.zone === 'graveyard')) continue;   // T313: a graveyard trigger (Deathmist Raptor) hears it from there
           if (rdFc.entersTf && event === 'etb' && !(evt.obj && evt.obj.frontDef)) continue;   // T326: "enters transformed": its back face up (712.14a)
-          if (!TFACE.fits(this, rdFc, evt, src, F)) continue;
+          if (event === 'precombat_main' ? !(rdFc.main1 && evt.controller === 'you') : !TFACE.fits(this, rdFc, evt, src, F)) continue;   // (T326: rd.main1, Ashling, Rimebound)
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
         // P27: a leaving trigger (dies, leaves the battlefield, put into a graveyard, sacrifice) decides from its reading only

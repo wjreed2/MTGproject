@@ -24800,5 +24800,21 @@ row("Bear chosen: the Bears 3/3, the Elves 1/1; Smuggler's Copter crewed is a Be
   check('the crew over: no creature, no Bear', !g.isCreature(sc) && !(sc.def.subLc || []).includes('bear'), [g.isCreature(sc), sc.def.subLc]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Ashling, Rekindled // Ashling, Rimebound: back face "Whenever this creature transforms into Ashling, Rimebound and at the beginning of your
+// first main phase, add two mana of any one color. …" (read/trigger_face.js main1: one ability hearing the transform and precombat_main;
+// the face name with its comma read before " and at"))
+console.log("Ashling, Rimebound: two mana as it transforms into Rimebound and again at my next first main phase");
+row("turn 1: pays {U}, transforms, two mana (the transform); next turn: two mana at the first main phase, pays {R}, back to Rekindled (its transform trigger)", () => {
+  const H = mk({ me: ['Ashling, Rekindled // Ashling, Rimebound', 'Island', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const a = H.put('me:Ashling, Rekindled // Ashling, Rimebound'); H.put('me:Island'); H.put('me:Mountain'); H.settle();
+  const evs = []; const q0 = g.queue.push.bind(g.queue); g.queue.push = (...xs) => { for (const x of xs) evs.push((x.src && x.src.def.name) + '|' + (x.evt && x.evt.event)); return q0(...xs); };
+  let pool1 = null; H.turn('me', { main1: () => { pool1 = g.you.pool.length; } });
+  check('Rimebound, two mana from its transform trigger', a.def.name === 'Ashling, Rimebound' && pool1 === 2 && evs.includes('Ashling, Rimebound|transforms'), [a.def.name, pool1, evs]);
+  H.turn('op', {}); H.turn('op2', {}); evs.length = 0;
+  let pool2 = null; H.turn('me', { main1: () => { pool2 = g.you.pool.length; } });
+  check('two mana at the first main phase (precombat_main), then back to Rekindled', evs.filter(x => x === 'Ashling, Rimebound|precombat_main').length === 2 && pool2 >= 2 && a.def.name !== 'Ashling, Rimebound', [evs, pool2, a.def.name]);
+  check("Rekindled's enters-or-transforms trigger heard the transform", evs.some(x => /Rekindled.*\|transforms$/.test(x)), evs);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
