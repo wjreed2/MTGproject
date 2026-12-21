@@ -3062,5 +3062,39 @@ row("Battlefield Thaumaturge, heroic: Giant Growth on it: +3/+3 and hexproof unt
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Baron Helmut Zemo: casting a black spell from my hand, it connives; boast (it attacked this turn, once a turn): exile black cards from my graveyard with fifteen or more black mana symbols among their costs, copy them, cast up to three of the copies free");
+function zemo(gy) {
+  const N = 'Baron Helmut Zemo';
+  const H = mk({ me: [N, 'Phyrexian Obliterator x3', 'Dread Shade', 'Sign in Blood', 'Swamp x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const z = H.put('me:' + N); z.sick = false;
+  const cs = gy.map(n => { const c = g.you.library.concat(g.you.hand).find(x => x.def.name === n && x.zone !== 'graveyard'); g.move(c, 'graveyard'); return c; });
+  return { H, g, z, cs, N };
+}
+row("Zemo attacked; boast with three Phyrexian Obliterators, Dread Shade and Sign in Blood in my graveyard (17 black symbols): all exiled; three copies cast free (Obliterator and Dread Shade tokens; Sign in Blood draws 2); the cards stay in exile", () => {
+  const { H, g, z, cs, N } = zemo(['Phyrexian Obliterator', 'Phyrexian Obliterator', 'Phyrexian Obliterator', 'Dread Shade', 'Sign in Blood']);
+  check('no boast before it attacked', !g.activatable(z, z.def.activated[0]));
+  z.attackedKey = g.turnKey;
+  const h0 = g.you.hand.length;
+  const r = H.activate('me:' + N, 0, { keepTurn: true });
+  check('activated: all five exiled and still there', !!r && cs.every(c => c.zone === 'exile'), [!!r, cs.map(c => c.zone), H.log(/Zemo|exiles/, 4)]);
+  check('three copies cast: an Obliterator token, a Dread Shade token, Sign in Blood (drew 2)', g.bf.filter(o => o.isToken && o.def.name === 'Phyrexian Obliterator').length === 1 && g.bf.filter(o => o.isToken && o.def.name === 'Dread Shade').length === 1 && g.you.hand.length === h0 + 2 && H.log(/without paying its mana cost/).length === 3, [g.bf.map(o => o.def.name + (o.isToken ? '(t)' : '')), g.you.hand.length - h0, H.log(/cast|copy/, 8)]);
+  check('once each turn: no second boast', !g.activatable(z, z.def.activated[0]));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Zemo attacked; only Dread Shade and Sign in Blood in my graveyard (5 black symbols): no boast", () => {
+  const { H, g, z } = zemo(['Dread Shade', 'Sign in Blood']);
+  z.attackedKey = g.turnKey;
+  check('not activatable', !g.activatable(z, z.def.activated[0]));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Zemo: I cast Sign in Blood (black) from my hand: Zemo connives (draw, discard; a +1/+1 counter if a nonland was discarded)", () => {
+  const { H, g, z } = zemo([]);
+  const sb = H.find('me:Sign in Blood', ['library', 'hand']); if (sb.zone !== 'hand') g.move(sb, 'hand');
+  H.cast('me:Sign in Blood', { pool: ['B', 'B'], aim: g });
+  check('Zemo connived', H.log(/Baron Helmut Zemo connives|connives/).length >= 1, H.log(/conniv|Zemo|discard/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

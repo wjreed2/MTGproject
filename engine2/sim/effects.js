@@ -9671,6 +9671,14 @@ const OPS = {
     if (e.rdPrep) return prepareSelf(g, ctx);   // K4: "this creature becomes prepared" filed as its reminder (read/keyword.js SPECIAL.prepared)
     const rd = RD_CPS.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'noop') return false;          // the next clause's / that mechanic's own code
+    if (rd.form === 'exiled_cast') {   // c5c34c (Baron Helmut Zemo: read/copy_spell.js): the cards the cost exiled, up to three cast as copies, free
+      if (ctx.announcing) return false;
+      const cs = (ctx.exiledWay || []).filter(o => o && o.zone === 'exile' && !o.def.isLand);
+      if (!cs.length) return false;
+      const rec = [];
+      castFreeNow(g, cs, rd.max || 3, { copy: cardName(ctx), exileAfter: true, record: rec });
+      return true;
+    }
     if (rd.form === 'pick_times') {   // trip3 (Chandra, Pyromaster: read/copy_spell.js): one card of those kinds exiled this way, copied N times
       if (ctx.announcing) return false;
       const cs = [...new Set([].concat(ctx.exiled || [], ctx.last || []))].filter(o => o && o.zone === 'exile' && rd.types.some(t => o.def.types.has(t)));

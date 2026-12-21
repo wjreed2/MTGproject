@@ -218,6 +218,9 @@ function costPart(p, selfName) {
   if ((m = new RegExp('^sacrifice ' + N + ' (.+)$').exec(s)) && num(m[1]) > 1) { const f = filterWords(m[2]); if (!f || f.kw) return null; return { k: 'sac_n', n: num(m[1]), f }; }
   if (/^exile this artifact, exile another artifact you control or an artifact card from your graveyard$/.test(s)) return { k: 'craft_art' };
   if (/^exile one or more other artifacts you control with total mana value x$/.test(s)) return { k: 'exile_art_x' };
+  // c5c34c (Baron Helmut Zemo): "Exile any number of black cards from your graveyard with fifteen or more black mana symbols among
+  // their mana costs" (Game#activatable exileGyPips: cards of that colour whose cost symbols of it add up to N or more)
+  if ((m = /^exile any number of (white|blue|black|red|green) cards from your graveyard with ([a-z]+|\d+) or more \1 mana symbols among their mana costs$/.exec(s)) && num(m[2]) > 0) return { k: 'exile_gy_pips', color: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]], min: num(m[2]) };
   // Tapping other permanents you control as a cost (no summoning sickness for them: 302.6 applies only to {T}/{Q}).
   if ((m = /^tap (an untapped|another untapped|another) (creature) you control$/.exec(s))) return { k: 'tap_others', n: 1, another: true, f: filterWords('creature'), station: false };
   // T326 (Radiant, Serra Archangel): "Tap another untapped creature you control with flying": the same, of those with the keyword (fits f.kw)

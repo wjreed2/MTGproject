@@ -9869,6 +9869,15 @@ class Game {
         c = Object.assign({}, c, { sacrifice: null });
         break;
       }
+      case 'exile_gy_pips': {
+        // c5c34c (Baron Helmut Zemo): cards of that colour from your graveyard whose mana costs hold N or more symbols of it ({B/G},
+        // {B/P} too); the AI exiles every such card (each is a copy it may cast)
+        const pips = o => (String((o.def.cost && o.def.cost.raw) || '').match(/\{[^}]*\}/g) || []).filter(x => x.toUpperCase().includes(p.color)).length;
+        const cands = this.you.graveyard.filter(o => (o.def.colors || []).includes(p.color));
+        if (cands.reduce((n, o) => n + pips(o), 0) < p.min) return null;
+        X({ exileGyPips: { cands, min: p.min } });
+        break;
+      }
       case 'exile_art_x': {
         // "Exile one or more other artifacts you control with total mana value X" (Fabrication Foundry): X is what was exiled; the
         // ability needs a target with mana value X or less for some choice (602.2b), so an artifact card that the exile can reach.
@@ -10336,6 +10345,12 @@ class Game {
       this.crafting = true;
       try { for (const o of pick) this.move(o, 'exile'); this.move(obj, 'exile'); } finally { this.crafting = false; }
       obj.craftedWith = pick.slice();
+    }
+    if (ex0 && ex0.exileGyPips) {   // c5c34c (Baron Helmut Zemo): the cards counted at activatable, still in the graveyard
+      const live = ex0.exileGyPips.cands.filter(o => o.zone === 'graveyard' && this.you.graveyard.includes(o));
+      this.note(`    exiles ${live.map(o => o.def.name).join(', ')} from the graveyard`);
+      for (const o of live) this.move(o, 'exile');
+      costExiled = live;
     }
     if (ex0 && ex0.exileArtX) {
       const live = ex0.exileArtX.cands.filter(o => o.zone === 'battlefield');

@@ -64,6 +64,15 @@ function read(e, a, def, cl) {
   // trip3 (Myra the Magnificent): "For as long as that Attraction is on the battlefield, whenever you visit it, copy the exiled card":
   // no player has an Attraction (read/attraction.js), none is chosen or visited, so no copy is ever made
   if (/^for as long as that attraction is on the battlefield, whenever you visit it, copy\b/.test(words)) { rd.form = 'noop'; rd.attraction = true; return rd; }
+  // c5c34c (Baron Helmut Zemo): "Copy those exiled cards. You may cast up to three of the copies without paying their mana costs.":
+  // the cards its cost exiled (ctx.exiledWay), up to three of them cast as copies, free (effects.js castFreeNow copy; an
+  // instant or sorcery is cast itself and goes back to exile: the same outcome); the cast that follows is this reading's (rdBy)
+  if (words === 'copy those exiled cards' && a && a.kind === 'activated' && /\bcopy those exiled cards\. you may cast up to three of the copies without paying their mana costs\b/.test(lc(a.text))) {
+    rd.form = 'exiled_cast'; rd.max = 3;
+    const nx = (a.effects || [])[(a.effects || []).indexOf(e) + 1];
+    if (nx && nx.op === 'play_from_zone') try { Object.defineProperty(nx, 'rdBy', { value: 'copy_spell', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+    return rd;
+  }
   classify(e, rd, words, a, def);
   return rd;
 }
