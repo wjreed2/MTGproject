@@ -1421,6 +1421,8 @@ class Game {
         const r = this.move(obj, 'library', {}); const h = T.games.find(x => x.you.library.includes(obj)) || ow; h.shuffle(h.you.library); return r; } }
     // T326 (Primeval Spawn): itself, when it wasn't cast (from anywhere but the stack) or no mana was spent to cast it
     if (to === 'battlefield' && from !== 'battlefield' && obj.def && obj.def.rdReps && obj.def.rdReps.enterExile && obj.def.rdReps.enterExile.self && (from !== 'stack' || !(obj.manaSpent > 0))) { this.note(`    ${obj.def.name} is exiled instead of entering (${from === 'stack' ? 'no mana was spent to cast it' : "it wasn't cast"})`); return this.move(obj, 'exile', {}); }
+    // c5 (Metamorphose: "That opponent may put …"): the player who controlled it as it last existed on the battlefield (608.2h)
+    if (from === 'battlefield' && to !== 'battlefield') obj.leftCtl = obj.home || this;
     // last known information (608.2h): its power and toughness as it last existed on the battlefield (Fling: "the sacrificed creature's power")
     if (from === 'battlefield' && to !== 'battlefield' && obj.def && (obj.home || this).isCreature(obj)) { try { const c = (obj.home || this).chars(obj); obj.lkiPT = { power: c.power, toughness: c.toughness }; } catch (_) { obj.lkiPT = null; } }
     if (obj.escaped && to !== 'stack' && to !== 'battlefield') obj.escaped = false;

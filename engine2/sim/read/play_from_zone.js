@@ -327,6 +327,10 @@ function classify(e, rd, w, at, def, a) {
   // ── another player acts ──
   if ((who === 'owner' || who === 'controller' || who === 'target_player' || who === 'target_opponent') && /^(?:they|that player|its owner) puts? (?:it|that card) onto the battlefield\b/.test(w) && from === 'library') { rd.form = 'owner_put'; return; }
   if (/^that player may put an? .* card from their hand onto the battlefield$/.test(w.replace(/\.$/, ''))) { rd.form = 'each_put_hand'; return; }
+  // c5 (Metamorphose): "Put target permanent an opponent controls on top of its owner's library. That opponent may put an artifact,
+  // creature, enchantment, or land card from their hand onto the battlefield.": the opponent who controlled the tucked permanent
+  // (effects.js runList each_put_hand rd.tucked: Game#move leftCtl)
+  if (/^that opponent may put an? .* card from their hand onto the battlefield$/.test(w.replace(/\.$/, '')) && /^put target permanent an opponent controls on top of its owner'?s library\. that opponent may put /.test(at)) { rd.form = 'each_put_hand'; rd.tucked = true; return; }
   if (/\bmanifest the top card of (?:that player'?s|target player'?s|target opponent'?s|their) library\b/.test(w) && !/^(?:they|that player|its controller)\b/.test(w)) { rd.form = 'manifest'; rd.oppLib = true; return; }
   // P15c: "For as long as that card remains exiled, its owner may play it" (Aerial Extortionist, Prowl, Elite Spellbinder),
   // "For each of those cards, its owner may play it until the end of their next turn" (Suspend Aggression), "… without paying

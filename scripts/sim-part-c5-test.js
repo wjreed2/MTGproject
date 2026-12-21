@@ -3492,5 +3492,59 @@ row("Essence of the Wild: an opponent's Grizzly Bears enters as itself", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Metamorphose: put target permanent an opponent controls on top of its owner's library; that opponent may put an artifact, creature, enchantment, or land card from their hand onto the battlefield");
+function meta(opHand) {
+  const H = mk({ me: ['Metamorphose', 'Island x20'], op: ['Hill Giant'].concat(opHand, ['Swamp x20']), op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const hg = H.put('op:Hill Giant');
+  const hand = opHand.map(n => H.put('op:' + n, 'hand'));
+  H.put('me:Metamorphose', 'hand');
+  H.cast('me:Metamorphose', { pool: ['U', 'U', 'C', 'C'], aim: hg });
+  return { H, g, op, hg, hand };
+}
+row("Metamorphose: Hill Giant goes on top of op's library; op puts Shivan Dragon (not Lightning Bolt) from hand onto the battlefield", () => {
+  const { H, op, hg, hand } = meta(['Shivan Dragon', 'Lightning Bolt']);
+  check('Hill Giant on top of op\'s library', op.you.library[0] === hg, [hg.zone, op.you.library[0] && op.you.library[0].def.name]);
+  check('Shivan Dragon on op\'s battlefield; Bolt still in hand', hand[0].zone === 'battlefield' && op.bf.includes(hand[0]) && hand[1].zone === 'hand', [hand.map(o => o.zone), H.log(/puts|Metamorphose/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Metamorphose: op holds only Lightning Bolt: nothing put", () => {
+  const { H, op, hg, hand } = meta(['Lightning Bolt']);
+  check('Hill Giant tucked; Bolt stays in hand', op.you.library[0] === hg && hand[0].zone === 'hand', [hg.zone, hand[0].zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Bladecoil Serpent ({X}{6}): for each {U}{U} spent draw a card; for each {B}{B} each opponent discards a card; for each {R}{R} +1/+0 with trample and haste until end of turn");
+function blade(pool, x) {
+  const H = mk({ me: ['Bladecoil Serpent', 'Island x20'], op: ['Swamp x20'], op2: ['Swamp x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); myTurn(H);
+  const bs = H.put('me:Bladecoil Serpent', 'hand');
+  for (const p of [op, op2]) for (let i = 0; i < 3; i++) { const c = p.you.library[0]; p.move(c, 'hand'); }
+  const h0 = g.you.hand.length - 1, oh = [op.you.hand.length, op2.you.hand.length];
+  H.cast('me:Bladecoil Serpent', { x: x || 0, pool });
+  return { H, g, op, op2, bs, h0, oh };
+}
+row("Bladecoil Serpent: X=1, paid {U}{U}{U}{U}{B}{B} and one colourless: draw two, each opponent discards one, no trample or haste", () => {
+  const { H, g, op, op2, bs, h0, oh } = blade(['U', 'U', 'U', 'U', 'B', 'B', 'C'], 1);
+  check('on the battlefield; I drew 2', bs.zone === 'battlefield' && g.you.hand.length === h0 + 2, [bs.zone, g.you.hand.length, h0]);
+  check('each opponent discarded 1', op.you.hand.length === oh[0] - 1 && op2.you.hand.length === oh[1] - 1, [op.you.hand.length, op2.you.hand.length, oh]);
+  check('5/4, no trample, no haste', g.chars(bs).power === 5 && !H.kws('me:Bladecoil Serpent').includes('trample') && !H.kws('me:Bladecoil Serpent').includes('haste'), [g.chars(bs).power, H.kws('me:Bladecoil Serpent')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Bladecoil Serpent: X=2, paid {R}{R}{R}{R} and four colourless: 7/4 trample haste, no draw, no discard", () => {
+  const { H, g, op, bs, h0, oh } = blade(['R', 'R', 'R', 'R', 'C', 'C', 'C', 'C'], 2);
+  check('7/4 with trample and haste', g.chars(bs).power === 7 && H.kws('me:Bladecoil Serpent').includes('trample') && H.kws('me:Bladecoil Serpent').includes('haste'), [g.chars(bs).power, H.kws('me:Bladecoil Serpent')]);
+  check('no draw, no discard', g.you.hand.length === h0 && op.you.hand.length === oh[0], [g.you.hand.length, h0, op.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Bladecoil Serpent: put onto the battlefield (not cast): nothing", () => {
+  const H = mk({ me: ['Bladecoil Serpent', 'Island x20'], op: ['Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const h0 = g.you.hand.length;
+  const bs = H.put('me:Bladecoil Serpent'); H.settle();
+  check('5/4, no keywords, no draw', g.chars(bs).power === 5 && !H.kws('me:Bladecoil Serpent').includes('haste') && g.you.hand.length === h0, [g.chars(bs).power, H.kws('me:Bladecoil Serpent'), g.you.hand.length, h0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -206,6 +206,9 @@ function classify(e, rd, w0, at, def, a) {
   for (let k = 0; k < 2; k++) {
   w = w.replace(/^\+ (?:\{[^}]+\})+ — /, '').replace(/^if [^,]+, instead /, '').replace(/^(?:if you do|if they do|then|and|instead),? /, '').replace(/^if [^,]+, (?=(?:you )?(?:may )?draw\b|(?:that|target) player reveals\b)/, '');
   w = w.replace(/^(target opponent|target player|that player|each opponent) reveals their hand and (?=discards\b)/, '$1 ');
+  // c5 (Bladecoil Serpent): "for each {B}{B} spent to cast it, each opponent discards a card": a card per pair, the data's amount (e.n;
+  // read/amount.js pairSpent)
+  if (/^for each \{([wubrg])\}\{\1\} spent to cast it, each opponent discards a card$/.test(w) && e.n && e.n.kind === 'variable') { w = 'each opponent discards a card for each'; rd.pairSpent = true; }
   // T344 (Wheel of Misfortune): "each player who didn't choose the lowest number discards their hand": the players are the
   // repeat's (read/repeat_for_each.js bid_seats: effects.js discardSeats keeps only them), the discard is each one's whole hand
   if (/\bdeterm\w* the highest and lowest numbers\b/.test(at)) w = w.replace(/^each player who didn'?t choose the (?:lowest|highest) number (?=discards\b)/, 'each player ');

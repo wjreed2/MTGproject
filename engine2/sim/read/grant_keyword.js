@@ -132,6 +132,9 @@ function read(e, a, def) {
   const pq = /^protection (from .+)$/i.exec(norm(e.keyword)) && !norm(e.keyword_param) ? /^protection (from .+)$/i.exec(norm(e.keyword)) : null;
   const raw = pq ? 'protection' : norm(e.keyword).toLowerCase();
   const rd = { kw: ALIAS[raw] || raw, until: untilOf(e, a), form: 'plain' };
+  // c5 (Bladecoil Serpent): "for each {R}{R} spent to cast it, it gets +1/+0 and gains trample and haste until end of turn": the keywords
+  // come with the bonus, so only when at least one pair was spent (effects.js grant_keyword rd.pairSpent; read/amount.js pairSpent)
+  { const m = /^when this creature enters, for each \{([wubrg])\}\{\1\} spent to cast it, it gets \+\d+\/\+\d+ and gains [a-z ,]+ until end of turn\.?$/i.exec(at); if (m) rd.pairSpent = m[1].toUpperCase(); }
   // T326 (Primal Adversary): "up to that many target lands you control become 3/3 Wolf creatures with haste that are still lands":
   // the keyword is part of what they become (for good; effects.js grant_keyword 'animate_lands')
   { const m = /^up to that many target lands you control become (\d+)\/(\d+) ([a-z]+) creatures with ([a-z ]+?) that are still lands$/i.exec(text);
