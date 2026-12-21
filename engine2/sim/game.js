@@ -9590,9 +9590,8 @@ class Game {
       default: this.skip(obj.def.name, 'ability cost not modelled: ' + p.k); return null;
     }
     // An ability that targets a card in a graveyard ("exile target land card from a graveyard") with none there: no activation (602.2b).
-    // (c5c34c, Arachnus Spinner: a search of a graveyard targets no card there; its target is the creature the found Aura enchants)
     // (a filter that reads X — "mana value X or less", X set by the cost (Fabrication Foundry) — is checked with its cost instead)
-    if ((a.effects || []).some(e => e.target && e.target.n_targets && e.target.object && !e.target.object.all && e.op !== 'search_library' && (e.target.object.zone === 'graveyard' || (e.zone_from === 'graveyard' && !(e.rd && e.rd.whenDies))) && RA.saysTarget(e) && !/\bX\b/.test(JSON.stringify(e.target.object))) && !this.targetsAvailable(a.effects, obj)) return null;
+    if ((a.effects || []).some(e => e.target && e.target.n_targets && e.target.object && !e.target.object.all && (e.target.object.zone === 'graveyard' || (e.zone_from === 'graveyard' && !(e.rd && e.rd.whenDies))) && RA.saysTarget(e) && !/\bX\b/.test(JSON.stringify(e.target.object))) && !this.targetsAvailable(a.effects, obj)) return null;
     // A cost that costs a card or a land is never paid for an ability with no legal target (602.2b: targets are chosen first; none, no activation).
     if (extra && (extra.blight || extra.discardRandom || extra.returnOwn || extra.sacN || extra.exileTop || extra.exileOwn || extra.handTop || extra.lifeHalf || (extra.discardN && extra.discardOnly))) {
       { // T15: an X chosen by the cost (energy, a discarded card's mana value) is the X the targets are checked with

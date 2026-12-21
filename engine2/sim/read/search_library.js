@@ -334,8 +334,6 @@ function actions(r, rd, form) {
   // it" (Captain Jean-Luc Picard): it enters with them (122.6; Game#move withCounters)
   if (rd.to === 'battlefield' && (m = eat(/\bwith (an additional|an?|one|two|three|four|five|six|seven|eight|nine|ten)(?: additional)? ([a-z0-9+\/-]+) counters? on (?:it|them)\b/))) rd.withCounters = { [m[2]]: m[1] === 'an additional' ? 1 : numOf(m[1]) };
   if (eat(/\b(?:and |, )?(?:then )?(?:that player |the player |they )?(?:shuffles?|shuffle)(?: (?:your|their|that) library)?\b/)) rd.shuffle = true;
-  // c5c34c (Arachnus Spinner): "put it onto the battlefield attached to target creature": the Aura enters on the creature this search targets (effects.js auraOn 'target')
-  if (rd.to === 'battlefield' && eat(/\s+attached to target creature\b/)) rd.auraOn = 'target';
   void HAND;
   for (const t of rd._sib || []) if (t && s.includes(t)) s = s.replace(t, ' ');
   delete rd._sib;

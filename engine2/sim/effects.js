@@ -999,8 +999,7 @@ function announce(g, list, ctx) {
         // opponent compared is a target of its own, chosen now (read/draw.js diff.tgt; drawCount reads it back)
         { const dk = e.op === 'draw' && e.rd ? (e.rd.diff && e.rd.diff.tgt ? e.rd.diff : e.rd.chooserPick || null) : null;
           if (dk && !(ctx.tpPick && ctx.tpPick.has(dk))) { if (!dk.target) Object.defineProperty(dk, 'target', { value: { who: 'target_' + dk.tgt }, enumerable: false }); chosenPlayer(g, dk, ctx, () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; }); } }
-        if (e.rdEb) { ctx.announced.add(e); earthbendTarget(g, e, ctx); continue; }
-        if (e.op === 'search_library' && /\battached to target creature\b/i.test(String(e.text || ''))) { ctx.announced.add(e); OPS.search_library(g, e, ctx); continue; }   // c5c34c (Arachnus Spinner): the creature the found Aura enchants, targeted now (auraOn 'target')   // K4: earthbend's target land, chosen now (701.66a)
+        if (e.rdEb) { ctx.announced.add(e); earthbendTarget(g, e, ctx); continue; }   // K4: earthbend's target land, chosen now (701.66a)
         const fbGrant = e.op === 'grant_ability' && (r => r.form === 'flashback' && isTargeted(e) || r.form === 'escape_target' || r.form === 'draw_watch' || (r.form === 'emblem' && !!e.target && e.target.who === 'target_player') || ((r.form === 'trigger' || r.form === 'activated') && r.targeted))(GA.of(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def));   // P24: a granted ability's own target is chosen now     // Snapcaster Mage   // Tamiyo's +1
         // "That creature gains haste" after a clause that returned it (Goryo's Vengeance): no target of its own (it reads ctx.last / ctx.aimed on resolution)
         if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || (e.op === 'gain_life' && e.rd && e.rd.amount === 'aim_stat') || (e.op === 'transform_flip' && isTargeted(e) && (r => r.form === 'ct' || (r.form === 'face_up' && !!r.scope && r.scope.k === 'aim'))(RD_TF.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || e.text || '' }, ctx.src && (ctx.src.frontDef || ctx.src.def)))) || fbGrant || drawAnnounces(e) || (e.op === 'reveal' && e.rd && (e.rd.form === 'duel' || e.rd.form === 'feud' || e.rd.form === 'secret_num')) || (e.op === 'lose_life' && e.rd && e.rd.form === 'bid_life') || (e.op === 'look_at' && e.rd && e.rd.form === 'apple') || (e.op === 'play_from_zone' && (r => r.form === 'gy_choose_cast' || (r.form === 'gy_target' && !r.chooseOnly) || (r.form === 'cast_now' && r.targeted && (r.pool === 'gy' || r.pool === 'opp_gy')))(RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)))) && !isThose(e) && !isBolster(e) && !((isAnaphor(e) || !String(e.text || '').trim()) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {   // (T242: a sub-effect the data gives no text of its own: Marcus's "put a +1/+1 counter on it")
@@ -7266,18 +7265,6 @@ const OPS = {
       if (!h || !playerLegal(g, p, ctx.src)) { g.note('    the target player is gone or no longer a legal target'); return false; }
       h.shuffle(h.you.library); h.dirty(); g.note(`    ${h.name} shuffles the library`); return true;
     }
-    // c5c34c (Arachnus Spinner, read/search_library.js auraOn 'target'): the creature the Aura will enchant is targeted now (601.2c); the AI
-    // its opponents' best creature, one the Web will hold (power below 4) first
-    if (rd.auraOn === 'target' && ctx.announcing) {
-      chosen(g, e, ctx, () => {
-        const cs = g.foreignBf().filter(o => !o.phasedOut && (o.home || g).isCreature(o) && legalTarget(g, o, ctx));
-        if (g.isHuman && g.pilot.chooseEnemyTargets) return [].concat(g.pilot.chooseEnemyTargets(g, cs, 1, 'the creature the Aura enchants', () => cs) || []).filter(o => cs.includes(o)).slice(0, 1);
-        const pw = o => (o.home || g).power ? (o.home || g).power(o) : (o.def.power || 0), v = o => (pw(o) < 4 ? 100 : 0) + (o.def.mv || 0) + pw(o);
-        return cs.sort((x, y) => v(y) - v(x)).slice(0, 1);
-      });
-      if (ctx.announced) ctx.announced.add(e);
-      return false;
-    }
     if (rd.form === 'replace' || ctx.announcing) return false;
     // T101: a later "search … for up to three … instead of two" under a condition (read/search_library.js insteadOfN, Nissa's
     // Pilgrimage's spell mastery, another static line of the spell): with that condition true this search is replaced by it
@@ -7486,12 +7473,6 @@ const OPS = {
             const tp = ak && ctx.tpPick.get(ak), T = tp && playerLegal(g, tp, ctx.src) ? (tp.self ? g : tp.opp && !tp.opp.dead ? tp.opp.game : null) : null;
             if (!T) { g.note(`    ${o.def.name}: no legal player to enchant, stays in the library`); return; }
             o.enchantsPlayer = T; lib.move(o, 'battlefield', { tapped }); if (o.zone === 'battlefield') { if (g.table) g.table.curses = true; g.dirty(); ctx.last.push(o); g.note(`    ${o.def.name} enters attached to ${T.name}`); } return;
-          }
-          if (rd.auraOn === 'target') {   // c5c34c (Arachnus Spinner): onto the creature targeted as it was activated, if still legal and it could wear it
-            const t = chosen(g, e, ctx, () => [])[0];
-            if (!t || t.zone !== 'battlefield' || (t.home || g).enchantOk(Object.assign({}, o, { home: g, attachedTo: null, zone: 'stack' }), t, { untargeted: true }) !== true) { g.note(`    ${o.def.name}: no legal creature to enchant, stays where it is`); return; }
-            lib.move(o, 'battlefield', { tapped }); if (o.zone !== 'battlefield') return;
-            g._auraLand(o, { auraPick: { host: t } }); g.dirty(); ctx.last.push(o); g.note(`    put ${o.def.name} onto the battlefield attached to ${(t.home && t.home !== g ? t.home.name + "'s " : '') + t.def.name}`); return;
           }
           if (rd.auraOn === 'evt') {   // e2 (Sovereigns of Lost Alara): onto the trigger's creature, if it could still wear it
             const t = ctx.evt && ctx.evt.obj;
