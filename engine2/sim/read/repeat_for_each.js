@@ -398,13 +398,14 @@ function readWords(s, e, a, kind, def) {
   // "until <its name> leaves the battlefield" (Haytham Kenway), "into its owner's library third from the top" (Riptide
   // Gearhulk: the tuck reader reads the position), and "for each player" (Demonic Junker: every living player, you too)
   { const nm = lc(def && def.name), s2 = s.replace(/\.? \((?:zero|0) is even\.?\)$/, '').split(nm && nm.length > 2 ? nm : '\u0000').join('~');
+    // (T326, Kaya, Spirits' Justice: "for each other player": every other player is an opponent here (no teams), as "for each opponent")
     // T6: "When you do, for each opponent, …" (The Balrog of Moria: the reflexive trigger's own words) and "For any number of
     // opponents, destroy target … that player controls" (Windgrace's Judgment: a target of each opponent you choose; none for the rest)
-    const re = /^(?:when you do, )?for (each|any number of) (opponents?|player), (?:exile|destroy|return|gain control of|tap|put) (?:up to one )?target [a-z -]+? that player controls(?: with an? (?:even|odd) mana value)?(?: until (?:this [a-z]+|~) leaves the battlefield| until end of turn| to its owner's hand| into its owner's library (?:second|third|fourth|fifth) from the top| on top of its owner's library| on the bottom of its owner's library)?$/;
+    const re = /^(?:when you do, )?for (each|any number of) (opponents?|player|other player), (?:exile|destroy|return|gain control of|tap|put) (?:up to one )?target [a-z -]+? that player controls(?: with an? (?:even|odd) mana value)?(?: until (?:this [a-z]+|~) leaves the battlefield| until end of turn| to its owner's hand| into its owner's library (?:second|third|fourth|fifth) from the top| on top of its owner's library| on the bottom of its owner's library)?$/;
     const m2 = re.exec(s2);
     const anyOpps = !!m2 && m2[1] === 'any number of' && m2[2] === 'opponents';
     if (m2 && (m2[1] === 'each' ? m2[2] !== 'opponents' && /\bup to one target\b/.test(s2) : anyOpps) && sub.length === 1 && ['exile', 'destroy', 'bounce', 'gain_control', 'tap', 'tuck'].includes(sub0.op) && sub0.target && sub0.target.object && (sub0.target.up_to || anyOpps))
-      return Object.assign({ form: 'per_opp', subText: (e.text ? String(e.text).trim() : s).replace(/\.? \((?:zero|0) is even\.?\)$/i, '').replace(/^(?:when you do, )?for (?:each|any number of) (?:opponents?|player), /i, '') }, m2[2] === 'player' ? { players: 'all' } : {}, anyOpps ? { anyOpps: true } : {}, /^when you do, /.test(s2) ? { whenDo: true } : {}); }
+      return Object.assign({ form: 'per_opp', subText: (e.text ? String(e.text).trim() : s).replace(/\.? \((?:zero|0) is even\.?\)$/i, '').replace(/^(?:when you do, )?for (?:each|any number of) (?:opponents?|other player|player), /i, '') }, m2[2] === 'player' ? { players: 'all' } : {}, anyOpps ? { anyOpps: true } : {}, /^when you do, /.test(s2) ? { whenDo: true } : {}); }
   // T144: the same one-target-per-opponent shape with another verb: "For each opponent, <name> deals 3 damage to up to one
   // target creature that player controls" (Tri-Sentinel), "goad up to one target creature that player controls" (Sontaran
   // General), "you create a token that's a copy of up to one target creature that player controls" (Elminster's Simulacrum)

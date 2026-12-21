@@ -25853,5 +25853,58 @@ row("op attacks op2, not me: Mirror Match stays in my hand", () => {
   check('still in hand', mm.zone === 'hand', mm.zone);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// T326 (Kaya, Spirits' Justice): "Whenever one or more creatures you control and/or creature cards in your graveyard are put into exile,
+// you may choose a creature card from among them. Until end of turn, target token you control becomes a copy of it, except it has
+// flying." (cards.js re-files it as an exiled trigger; read/trigger_exiled.js kind 'creature'; read/copy_permanent.js 'batch_card_token')
+// "−2: Exile target creature you control. For each other player, exile up to one target creature that player controls." (per_opp)
+console.log("Kaya, Spirits' Justice: a token becomes a copy of a creature card exiled from your battlefield or graveyard");
+const kayaSpirit = g => g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Spirit', types: 'Creature — Spirit', pt: '1/1', colors: ['W', 'B'] }));
+row("Swords to Plowshares on my Hill Giant: my Spirit token becomes a Hill Giant with flying until end of turn", () => {
+  const H = mk({ me: ["Kaya, Spirits' Justice", 'Swords to Plowshares', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put("me:Kaya, Spirits' Justice"); const hg = H.put('me:Hill Giant'); const tk = kayaSpirit(g); H.settle();
+  H.cast('me:Swords to Plowshares', { aim: hg }); H.settle();
+  check('Hill Giant exiled', hg.zone === 'exile', hg.zone);
+  check('the token is a Hill Giant 3/3 with flying', tk.zone === 'battlefield' && tk.def.name === 'Hill Giant' && g.chars(tk).power === 3 && g.chars(tk).keywords.has('flying'), [tk.zone, tk.def.name, g.chars(tk).power, [...g.chars(tk).keywords]]);
+  check('still a token', tk.isToken === true, tk.isToken);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the copy ends at end of turn: the token is a 1/1 Spirit again", () => {
+  const H = mk({ me: ["Kaya, Spirits' Justice", 'Swords to Plowshares', 'Hill Giant', 'Plains', 'Plains'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put("me:Kaya, Spirits' Justice"); const hg = H.put('me:Hill Giant'); const tk = kayaSpirit(g); H.settle();
+  let mid = null;
+  H.turn('me', { main1: () => { H.cast('me:Swords to Plowshares', { aim: hg, keepTurn: true }); H.settle(); mid = tk.def.name; } });
+  check('a Hill Giant during the turn', mid === 'Hill Giant', mid);
+  check('a Spirit after it', tk.def.name === 'Spirit' && g.chars(tk).power === 1, [tk.def.name, g.chars(tk).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("+2: surveil 2, then Gray Ogre exiled from my graveyard: my token becomes a Gray Ogre with flying", () => {
+  const H = mk({ me: ["Kaya, Spirits' Justice", 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put("me:Kaya, Spirits' Justice"); const ogre = H.put('me:Gray Ogre', 'graveyard'); const tk = kayaSpirit(g); H.settle();
+  H.activate("me:Kaya, Spirits' Justice", 0, { loyalty: true, aim: ogre }); H.settle();
+  check('Gray Ogre exiled', ogre.zone === 'exile', [ogre.zone, H.log(/exile|surveil/i, 6)]);
+  check('the token is a Gray Ogre with flying', tk.def.name === 'Gray Ogre' && g.chars(tk).keywords.has('flying'), [tk.def.name, H.log(/copy|token/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("an opponent's creature exiled: no trigger, the token stays a Spirit", () => {
+  const H = mk({ me: ["Kaya, Spirits' Justice", 'Swords to Plowshares'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put("me:Kaya, Spirits' Justice"); const hg = H.put('op:Hill Giant'); const tk = kayaSpirit(g); H.settle();
+  H.cast('me:Swords to Plowshares', { aim: hg }); H.settle();
+  check('op\'s Hill Giant exiled', hg.zone === 'exile', hg.zone);
+  check('the token is still a Spirit', tk.def.name === 'Spirit', tk.def.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("−2: my Gray Ogre and one creature of each opponent exiled; my token becomes the Gray Ogre", () => {
+  const H = mk({ me: ["Kaya, Spirits' Justice", 'Gray Ogre'], op: ['Hill Giant'], op2: ['Horned Turtle'] }, { ai: true, cards });
+  const g = H.G('me');
+  const k = H.put("me:Kaya, Spirits' Justice"); const ogre = H.put('me:Gray Ogre'), hg = H.put('op:Hill Giant'), ht = H.put('op2:Horned Turtle'); const tk = kayaSpirit(g); H.settle();
+  H.activate("me:Kaya, Spirits' Justice", 2, { loyalty: true }); H.settle();
+  check('all three exiled', ogre.zone === 'exile' && hg.zone === 'exile' && ht.zone === 'exile', [ogre.zone, hg.zone, ht.zone, H.log(/exile/i, 8)]);
+  check('the token became my Gray Ogre (the only creature of mine exiled)', tk.def.name === 'Gray Ogre', [tk.def.name, H.log(/copy|token/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

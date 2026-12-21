@@ -15727,6 +15727,33 @@ function copyPermanent(g, e, ctx) {
     g.note(`    ${was} becomes a copy of ${self.def.name}`);
     return true;
   }
+  // T326 (Kaya, Spirits' Justice; read/copy_permanent.js 'batch_card_token'): the creature cards of the exile batch the trigger heard
+  // (Table#exList, kept as it goes on the stack: ctx.exBatchCards; cards of yours, in your exile), still in exile; the target token you control (chosen as it goes
+  // on the stack) becomes a copy of one of them until end of turn, with the exception (707.9b). The AI: the card of greatest mana value,
+  // on the token of least power; it chooses no card when the best is no better than the token is now.
+  if (rd.form === 'batch_card_token') {
+    const T = g.table;
+    if (ctx.announcing && !ctx.exBatchCards) {
+      const rdx = ctx.rec && ctx.rec.a && ctx.rec.a.trigger && ctx.rec.a.trigger.rdExl, L = T && T.exList && ctx.evt && T.exList.key === ctx.evt.exBatch ? T.exList.list : [];
+      const EXL = require('./read/trigger_exiled');
+      ctx.exBatchCards = L.filter(x => x.obj && !x.obj.isToken && x.obj.def && x.obj.def.types.has('creature') && g.you.exile.includes(x.obj) && (!rdx || EXL.cardFits(g, rdx, { obj: x.obj, from: x.from, by: x.by, controller: x.g === g ? 'you' : 'opp' }))).map(x => x.obj);
+    }
+    const toks = chosen(g, e, ctx, () => { const ts = g.bf.filter(o => o.isToken && o.zone === 'battlefield'); if (!ts.length) return [];
+      const pick = g.isHuman && g.pilot.chooseCreatures ? (g.pilot.chooseCreatures(g, ts, 1, 'copy_into', ctx) || []).find(o => ts.includes(o)) : ts.slice().sort((x, y) => ((x.home || g).chars(x).power || 0) - ((y.home || g).chars(y).power || 0))[0];
+      return pick ? [pick] : []; });
+    if (ctx.announcing) return toks.length > 0;
+    const tk = toks[0];
+    if (!tk || tk.zone !== 'battlefield' || !g.bf.includes(tk)) { g.note('    no token to become a copy'); return false; }
+    const cards = (ctx.exBatchCards || []).filter(o => o.zone === 'exile');
+    if (!cards.length) { g.note('    no creature card of that exile is still in exile: nothing to copy'); return false; }
+    let card = g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, cards, 1, 'copy') || []).find(o => cards.includes(o)) : cards.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
+    if (card && !g.isHuman && (card.def.mv || 0) <= (tk.def.mv || 0) && (Number(card.def.power) || 0) <= ((tk.home || g).chars(tk).power || 0)) card = null;
+    if (!card) { g.note('    chooses no card'); return false; }
+    becomeCopy(g, tk, card, rd, ctx);
+    ctx.last = [tk];
+    g.note(`    ${tk.def.name} token becomes a copy of ${card.def.name}${untilWords(rd.until)}`);
+    return true;
+  }
   if (rd.form === 'become_target') {
     // T178 (Saheeli, Sublime Artificer): both targets chosen on the stack; the first becomes a copy of the second (707.2, its
     // exception 707.9b) until end of turn. Either target illegal as it resolves: no copy (608.2b).

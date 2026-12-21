@@ -1847,6 +1847,9 @@ function finishDef(def) {
     // trip3 (The War Doctor): "Whenever one or more other permanents phase out and whenever one or more other cards are put into exile
     // from anywhere, …" filed as a leaves trigger: the exile batches (read/trigger_exiled.js phased: also Game#phaseOutWith's batches)
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'ltb' && /^whenever one or more other permanents phase out and whenever one or more other cards are put into exile from anywhere, /i.test(String(a.text || '').trim())) a.trigger = { event: 'exiled', controller_scope: 'any', condition: null };
+    // T326 (Kaya, Spirits' Justice): "Whenever one or more creatures you control and/or creature cards in your graveyard are put into exile, …"
+    // filed as a leaves trigger: the exile batches (read/trigger_exiled.js kind 'creature', from the battlefield or your graveyard)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'ltb' && /^whenever one or more creatures you control and\/or creature cards in your graveyard are put into exile, /i.test(String(a.text || '').trim())) a.trigger = { event: 'exiled', controller_scope: 'you', condition: null };
     // trip3 (Forgotten Cellar): "When you unlock this door, …" filed as a transforms trigger: a door's own trigger (read/trigger_etb.js
     // door; Game#unlock)
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'transforms' && /^when you unlock this door, /i.test(String(a.text || '').trim())) a.trigger = { event: 'etb', subject: { or_self: true }, controller_scope: 'you', condition: null };

@@ -230,6 +230,15 @@ function read(e, a, def, where, ptext, prev, effs) {
       if (rd.n == null) return unread('populate: ' + t);
       return rd;
     } }
+  // ── T326 (Kaya, Spirits' Justice): "you may choose a creature card from among them. Until end of turn, target token you control
+  //    becomes a copy of it[, except it has flying]" after an exile batch trigger (read/trigger_exiled.js): one creature card of the
+  //    batch (in exile now), chosen as it resolves; the target token becomes a copy of it until end of turn (707.2, 707.9b); the
+  //    exception is the data's next effect (grant_keyword lastRef) or this one's (form 'batch_card_token') ──
+  if (/^you may choose a creature card from among them\. until end of turn, target token you control becomes a copy of it$/.test(t) && a && a.trigger && a.trigger.event === 'exiled') {
+    rd.form = 'batch_card_token'; rd.until = 'eot'; rd.may = true;
+    const xm = /, except (it has [a-z ]+)\.?$/.exec(lc(a.text || '')); if (xm) { const x = CT.exceptOf(xm[1]); if (x.unread || Object.keys(x).some(k => k !== 'kw')) return unread('becomes a copy, except: ' + xm[1]); rd.except = x; }
+    return rd;
+  }
   // ── "this creature becomes a copy of [another] target <type> [you control] [until end of turn][, except its name is ~ and it
   //    has this ability]" (707.2 on itself: Sunfrill Imitator, Mirage Mirror, Shameless Charlatan): form 'become' ──
   // c5c34c (Mindlink Mech): "until end of turn, this Vehicle becomes a copy of target nonlegendary creature that crewed it this turn, except …":
