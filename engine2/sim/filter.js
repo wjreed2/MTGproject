@@ -613,6 +613,9 @@ function interpretText(text) {
   // T326 (Profaner of the Dead): "with toughness less than the exploited creature's toughness": its last known stat on the
   // 'exploits' event the resolving trigger is about (Game EXPLOIT_REC otherPower / otherToughness; effects.js run: holder.runCtx)
   eat(/\bwith (power|toughness) less than the exploited creature's (power|toughness)\b/g, (g, o) => { const m = /\bwith (power|toughness) less than the exploited creature's (power|toughness)\b/.exec(key), c = (g.table || g).runCtx, ev = c && c.evt; if (!m || !ev || ev.event !== 'exploits') return false; const v = ev[m[2] === 'power' ? 'otherPower' : 'otherToughness']; return v != null && (o.home || g).chars(o)[m[1]] < v; });
+  // trip3 (Thunderkin Awakener): "…card in your graveyard with toughness less than this creature's toughness": the card's
+  // toughness (Game#chars, any zone) against the source's now
+  eat(/\b(?:with )?toughness less than (?:this creature|~)'s toughness\b/g, (g, o, src) => { if (!src || src.zone !== 'battlefield') return false; const t = (o.home || g).chars(o).toughness; return Number.isFinite(t) && t < g.chars(src).toughness; });
   // T326 day C (Argentum Masticore): "with mana value less than or equal to the mana value of the discarded card" (effects.js: the table's _runDiscard)
   eat(/\b(?:with )?mana value less than or equal to the mana value of the discarded card\b/g, (g, o) => { const d = (g.table || g)._runDiscard; return !!d && (o.def.mv || 0) <= (d.def.mv || 0); });
   eat(/\b(?:with )?mana value less than or equal to the number of lands you control\b/g, (g, o) => o.def.mv <= (g.landCount ? g.landCount() : g.bf.filter(x => x.def.isLand).length));

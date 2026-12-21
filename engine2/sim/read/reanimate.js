@@ -548,6 +548,9 @@ function grammar(rd, w) {
   // T326 (Chandra, Chill of Compliance): "Surveil 1. If you put a noncreature, nonland card into your graveyard this way, put that
   // card into your hand.": the card the surveil put there (ctx.wentToGy, form 'this_way'); the branch's condition picks its kind
   if (/^if you put an? (?:non)?[a-z]+(?:, (?:non)?[a-z]+)+ card into your graveyard this way, put that card into your hand$/.test(s)) { s = 'return that card from your graveyard to your hand'; rd.thisWay = true; rd.yours = true; rd.gyWay = true; }
+  // trip3 (Thunderkin Awakener): "choose target <card> in your graveyard <qualifier>. Return that card to the battlefield tapped and
+  // attacking": one targeted return (the choice is the target)
+  s = s.replace(/^choose target ([a-z ]+? card) in your graveyard ([^.]+)\. return that card (to the battlefield\b[^.]*)$/, 'return target $1 $2 from your graveyard $3');
   const m = SENTENCE.exec(s);
   if (!m) return 'no return sentence';
   if (m[1]) rd.may = true;

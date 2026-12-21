@@ -2942,6 +2942,18 @@ row('Thicket Elemental: kicked, reveals until a creature card, puts it onto the 
   }
 });
 
+row('Thunderkin Awakener: on attack an Elemental card with toughness under 2 returns tapped and attacking, then is sacrificed; a 4/4 is no target', () => {
+  for (const withL of [true, false]) {
+    const H = mk({ me: ['Thunderkin Awakener', 'Lightning Elemental', 'Thicket Elemental'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), og = H.G('op'); H.put('me:Thunderkin Awakener');
+    if (withL) H.put('me:Lightning Elemental', 'graveyard'); H.put('me:Thicket Elemental', 'graveyard');
+    const l0 = og.you.life; H.turn('me', { attack: [['me:Thunderkin Awakener', 'op']] }); H.settle();
+    const gy = g.you.graveyard.map(o => o.def.name);
+    check((withL ? 'Lightning Elemental attacks too (5), sacrificed at end step' : 'no legal target (1)'), l0 - og.you.life === (withL ? 5 : 1) && gy.includes('Thicket Elemental') && gy.includes('Lightning Elemental') === withL && g.bf.filter(o => !o.def.isLand).length === 1, [l0 - og.you.life, gy, H.log(/Thunderkin|Lightning|sacrifice/)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
