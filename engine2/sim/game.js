@@ -1664,6 +1664,13 @@ class Game {
         const h = p && p.game;
         obj.chosenType = h && h.pilot.chooseCreatureType ? h.pilot.chooseCreatureType(h, obj, c) : null;
         if (obj.chosenType) this.note(`    ${h.name} chooses ${obj.chosenType} for ${obj.def.name}`); }
+      else if (c.kind === 'pw_type') {   // c5c34c (Deification; read/choose.js): a planeswalker type, the deck's most common first
+        const n = new Map();
+        for (const o of this.you.library.concat(this.you.hand, this.bf, this.you.command, this.you.graveyard)) if (o.def.types && o.def.types.has('planeswalker')) for (const t of o.def.subLc || []) n.set(t, (n.get(t) || 0) + 1 + (o.zone === 'battlefield' ? 2 : 0));
+        const opts = [...n].sort((x, y) => y[1] - x[1]).map(x => x[0]);
+        if (!opts.length) opts.push('jace');
+        const k = this.pilot.choosePwType ? this.pilot.choosePwType(this, obj, opts) : opts[0];
+        obj.chosenType = opts.includes(k) ? k : opts[0]; this.note(`    ${obj.def.name}: chooses ${obj.chosenType}`); }
       else if (c.kind === 'creature_type') { obj.chosenType = this.pilot.chooseCreatureType ? this.pilot.chooseCreatureType(this, obj, c) : null; if (obj.chosenType) this.note(`    ${obj.def.name}: chooses ${obj.chosenType}`); }
       else if (c.kind === 'color' && c.n === 2) {   // T326 day B (Tablet of the Guilds): two different colors, kept as obj.chosenColors
         const ks = [];
@@ -4820,12 +4827,23 @@ class Game {
     n = PV.apply(this, n, src, { obj: o }, info || (info = {}));
     if (!(n > 0)) return 0;
     if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, !!(info && info.combat), src)) && this.shieldCounter(o, 'damage')) return 0;   // a shield counter (122.1c)
-    o.counters[k] = Math.max(0, o.counters[k] - n);
+    o.counters[k] = Math.max(0, o.counters[k] - this.deifyKeep(o, k, n));
     this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
     if (src && this.srcKw(src).has('lifelink')) ((src.home && src.home.you) ? src.home : this).linkGain(src, n, info && info.step);
     (o.home || this).dirty();
     return n;
+  }
+  /** c5c34c (Deification; read/replacement.js def.rdReps.deify): the loyalty counters `n` damage removes from `walker`: all but one
+   *  instead of all, while its controller controls a creature and a Deification that chose one of its types (614.1a). */
+  deifyKeep(walker, k, n) {
+    if (k !== 'loyalty' || !walker || !walker.counters || (walker.counters.loyalty || 0) - n > 0) return n;
+    const h = walker.home || this, cur = walker.counters.loyalty || 0;
+    if (!h.bf.some(o => h.isCreature(o))) return n;
+    const d = h.bf.find(o => o.def.rdReps && o.def.rdReps.deify && !o.neutered && !o.phasedOut && o.chosenType && F.hasSub(h, walker, String(o.chosenType).toLowerCase()));
+    if (!d) return n;
+    h.note(`    ${d.def.name}: ${walker.def.name} keeps one loyalty counter`);
+    return Math.max(0, cur - 1);
   }
   /** Damage to you from `src`: poison counters from a source with infect (120.3b), else life loss. Returns the amount. */
   /** T326 (Nefarious Lich; read/replacement.js def.rdReps.dmgExileGy): damage to this player is replaced: exile that many cards from
@@ -11754,7 +11772,7 @@ class Game {
             if (!(n > 0)) continue;
             if ((walker.home || this).shieldCounter(walker, 'damage')) continue;       // a shield counter (122.1c)
             this.noteDealt(o, walker, null, n, true, step);
-            walker.counters[ck] -= n; this.noteDamage(walker, o);
+            walker.counters[ck] -= this.deifyKeep(walker, ck, n); this.noteDamage(walker, o);
             this.note(`    ${o.def.name} hits ${walker.home.name}'s ${walker.def.name} for ${n} (${ck} ${Math.max(0, walker.counters[ck])})`);
             walker.home.dirty(); walker.home.sba();
             if (ch.keywords.has('lifelink')) this.linkGain(o, n, step);

@@ -876,6 +876,9 @@ function classify(e, rd, w, at, def, a) {
   // ── the cards just exiled (or revealed, or copied) ──
   // T326 (Neera, Treasure Keeper): "Reveal cards from the top of your library until you reveal a nonland card [with …]. You may cast
   // that card without paying its mana cost": the card the reveal stopped on, if it is still in the library (effects.js castNow 'reveal_hit')
+  // c5c34c (The Seventh Doctor): "If they guessed wrong, you may cast it without paying its mana cost": the card chosen in hand
+  // for the guess (read/branch.js guess_mv; effects.js castNow 'guess')
+  if (from === 'hand' && rd.free && /^you may cast it without paying its mana cost$/.test(w) && /\bchoose a card in your hand\. defending player guesses whether that card'?s mana value is greater than the number of artifacts you control\. if they guessed wrong, you may cast it without paying its mana cost\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'guess'; rd.max = 1; return; }
   if (from === 'library' && rd.free && /^you may cast that card without paying its mana cost$/.test(w) && /\breveal cards from the top of your library until you reveal an? [^.]+\. you may cast that card without paying its mana cost\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'reveal_hit'; rd.max = 1; rd.one = true; return; }
   if (from === 'exile' || from === 'library' && /\b(?:that card|it|them|those cards)\b/.test(w) && !rd.free) {
     // "Copy it. You may cast the copy [without paying its mana cost]" (Flawless Forgery, Mizzix's Mastery, Isochron Scepter):

@@ -47,6 +47,7 @@ function phrase(p) {
   if (/^left or right$/.test(p)) return { kind: 'direction' };   // e2 (Pramikon, Sky Rampart): obj.chosenDir (Game#attackBansOf)
   if ((m = /^a colou?r other than (white|blue|black|red|green)$/.exec(p))) return { kind: 'color', not: COLOUR[m[1]] };
   if (/^a creature type$/.test(p)) return { kind: 'creature_type' };
+  if (/^a planeswalker type$/.test(p)) return { kind: 'pw_type' };   // c5c34c (Deification: obj.chosenType, a planeswalker subtype; Game#_entered)
   if ((m = /^a creature type other than ([a-z-]+)$/.exec(p))) return { kind: 'creature_type', not: m[1] };
   if (/^(?:a|any) card name$/.test(p)) return { kind: 'card_name' };
   if (/^a nonland card name$/.test(p)) return { kind: 'card_name', nonland: true };

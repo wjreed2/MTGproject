@@ -1483,6 +1483,11 @@ function makeHumanPilot(D) {
       const i = D.pickOne({ card: src, text: `${src.def.name}: which keyword for ${(targets || []).map(o => o.def.name).join(', ')}?`, options: opts.slice(), dflt: Math.max(0, opts.indexOf(dflt)) });
       return opts[i] || dflt;
     },
+    choosePwType(g, obj, opts) {   // c5c34c (Deification): a planeswalker type, the deck's own first
+      if (opts.length < 2) return opts[0];
+      const i = D.pickOne({ card: obj, text: `${obj.def.name}: choose a planeswalker type`, options: opts.map(t => t.charAt(0).toUpperCase() + t.slice(1)), dflt: 0 });
+      return opts[i] || opts[0];
+    },
     chooseCardType(g, src, opts, targets, how) {
       const dflt = ai.chooseCardType(g, src, opts, targets, how);
       const i = D.pickOne({ card: src, text: `${src.def.name}: choose a card type${targets && targets.length ? ' (protection for ' + targets.map(o => o.def.name).join(', ') + ')' : ''}`, options: opts.slice(), dflt: Math.max(0, opts.indexOf(dflt)) });

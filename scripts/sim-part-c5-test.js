@@ -1159,5 +1159,78 @@ row("Mavinda: the card picked may be cast this turn; Giant Growth on my creature
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+const CODIE = 'Codie, Vociferous Codex';
+console.log("Codie, Vociferous Codex: you can't cast permanent spells; {4},{T}: add WUBRG, and the next spell exiles to a lesser-value instant or sorcery you may cast free");
+row("Codie: Hill Giant can't be cast; {4},{T} makes WUBRG; Divination with it exiles Hill Giant then Lightning Bolt (lesser value), Bolt cast free, Hill Giant to the bottom", () => {
+  const H = mk({ me: [CODIE, 'Hill Giant', 'Divination', 'Lightning Bolt', 'Hill Giant x20'], op: ['Gray Ogre', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:' + CODIE); H.put('op:Gray Ogre');
+  const hg = H.put('me:Hill Giant', 'hand') || g.you.hand.find(c => c.def.name === 'Hill Giant');
+  H.put('me:Divination', 'hand');
+  check("Hill Giant (a permanent spell) can't be cast", !g.castable(hg, 'hand', { free: true }), g.castable(hg, 'hand', { free: true }));
+  const lib = g.you.library;
+  const bolt = lib.find(c => c.def.name === 'Lightning Bolt'); lib.splice(lib.indexOf(bolt), 1);
+  const gt = lib.splice(lib.findIndex(c => c.def.name === 'Hill Giant'), 1)[0]; lib.unshift(gt); lib.splice(1, 0, bolt);
+  const giantTop = lib[0];
+  const r = H.activate('me:' + CODIE, 0, { pool: ['C', 'C', 'C', 'C'], keepPool: true });
+  check('activated: WUBRG in the pool', r === true && ['W', 'U', 'B', 'R', 'G'].every(c => g.you.pool.includes(c)) && g.you.pool.length === 5, [r, JSON.stringify(g.you.pool)]);
+  const dv0 = g.you.hand.find(c => c.def.name === 'Divination') || null;
+  H.cast('me:Divination', { pool: [] }); H.settle();
+  check('Divination cast with that mana (WUB-R-G: {2}{U})', H.log(/Divination/, 4).length > 0 && dv0 !== null, H.log(/Divination/, 4));
+  check('Hill Giant exiled, then to the bottom; Lightning Bolt (lesser value) stays in exile, castable this turn', lib[lib.length - 1] === giantTop && bolt.zone === 'exile', [giantTop.zone, lib.indexOf(giantTop), lib.length, bolt.zone, H.log(/Bolt|Codie|exile/, 8)]);
+  H.cast('me:Lightning Bolt', { from: 'exile', mode: 'free', pool: [], aim: 'op:Gray Ogre' }); H.settle();
+  check('Lightning Bolt cast free from exile: Gray Ogre dies', !H.G('op').bf.some(o => o.def.name === 'Gray Ogre') && bolt.zone === 'graveyard', [bolt.zone, H.log(/Bolt|Ogre/, 6)]);
+  check("the delayed trigger fired once: nothing else exiled by a later spell", g.you.exile.length === 0, g.you.exile.map(c => c.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+
+const DOC7 = 'The Seventh Doctor';
+console.log("The Seventh Doctor: whenever it attacks, choose a card in hand; defending player guesses whether its mana value is greater than your artifacts; if wrong, cast it free; if you don't cast a spell this way, investigate");
+row("Seventh Doctor, no artifacts: Hill Giant chosen (4 > 0), the AI defender guesses greater: right, no cast, a Clue", () => {
+  const H = mk({ me: [DOC7, 'Hill Giant', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:' + DOC7); const hg = H.put('me:Hill Giant', 'hand') || g.you.hand.find(c => c.def.name === 'Hill Giant');
+  const keep = new Set(g.you.hand); H.turn('me', { attack: [['me:' + DOC7, 'op']] });
+  check('guess logged right; Hill Giant not cast free; one Clue made', H.log(/guesses greater than 0: right/, 4).length === 1 && hg.zone === 'hand' && g.bf.filter(o => o.def.name === 'Clue').length === 1, [hg.zone, g.bf.map(o => o.def.name), H.log(/guess|Clue|investigate/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Seventh Doctor, three artifacts: Hill Giant chosen (4 > 3), the AI defender guesses not greater: wrong, Hill Giant cast free, no Clue", () => {
+  const H = mk({ me: [DOC7, 'Hill Giant', 'Ornithopter x3', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:' + DOC7); H.put('me:Ornithopter'); H.put('me:Ornithopter'); H.put('me:Ornithopter');
+  const hg = H.put('me:Hill Giant', 'hand') || g.you.hand.find(c => c.def.name === 'Hill Giant');
+  H.turn('me', { attack: [['me:' + DOC7, 'op']] });
+  check('guess logged wrong; Hill Giant on the battlefield, cast for free; no Clue', H.log(/guesses not greater than 3: wrong/, 4).length === 1 && hg.zone === 'battlefield' && !g.bf.some(o => o.def.name === 'Clue'), [hg.zone, g.bf.map(o => o.def.name), H.log(/guess|Clue|investigate|Hill Giant/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+
+const DEIF = 'Deification';
+console.log("Deification: choose a planeswalker type; those planeswalkers have hexproof; with a creature, damage that would remove all their loyalty leaves one");
+row("Deification: chooses Jace (the deck's walkers); Jace has hexproof, Liliana doesn't; with Grizzly Bears, 3 combat damage to Jace (3) leaves 1, Bolt kills Liliana", () => {
+  const H = mk({ me: ['Jace Beleren', 'Jace Beleren', 'Liliana of the Veil', DEIF, 'Grizzly Bears', 'Hill Giant x20'], op: ['Hill Giant', 'Lightning Bolt', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Jace Beleren'); H.put('me:Liliana of the Veil'); H.put('me:Grizzly Bears'); H.put('me:' + DEIF); H.put('op:Hill Giant');
+  const de = H.find('me:' + DEIF, []) || g.bf.find(x => x.def.name === DEIF), jace = g.bf.find(x => x.def.name === 'Jace Beleren'), lili = g.bf.find(x => x.def.name === 'Liliana of the Veil');
+  check('chose jace', de.chosenType === 'jace', [de.chosenType, H.log(/Deification/, 3)]);
+  check('Jace has hexproof, Liliana does not', g.chars(jace).keywords.has('hexproof') && !g.chars(lili).keywords.has('hexproof'), [[...g.chars(jace).keywords], [...g.chars(lili).keywords]]);
+  H.turn('op', { attack: [['op:Hill Giant', 'me:Jace Beleren']] }, { me: { blocks: {} } });
+  check('3 combat damage to Jace (loyalty 3): one loyalty counter left, Jace stays', jace.zone === 'battlefield' && jace.counters.loyalty === 1, [jace.zone, jace.counters.loyalty, H.log(/Jace|Deification/, 6)]);
+  const bolt = H.cast('op:Lightning Bolt', { aim: 'me:Liliana of the Veil' }); H.settle();
+  check('Bolt (not the chosen type): Liliana dies', lili.zone !== 'battlefield', [lili.zone, lili.counters && lili.counters.loyalty, H.log(/Liliana|Bolt/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Deification: with no creature, damage that removes all of Jace's loyalty is not replaced", () => {
+  const H = mk({ me: ['Jace Beleren', DEIF, 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Jace Beleren'); H.put('me:' + DEIF);
+  const jace = g.bf.find(x => x.def.name === 'Jace Beleren'), giant = o.you.library[0];
+  g.damagePermanent(jace, 5, giant); g.sba(); H.settle();
+  check('Jace dies (no creature)', jace.zone !== 'battlefield', [jace.zone, jace.counters && jace.counters.loyalty]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

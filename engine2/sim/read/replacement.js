@@ -295,6 +295,9 @@ function one(rec, def) {
   if (def && def.name && / the /.test(def.name) && (def.isLegendary || (def.supertypes && def.supertypes.has && def.supertypes.has('legendary')))) { const sh = lc(String(def.frontName || def.name).split(' // ')[0].split(' the ')[0]); if (sh.length > 2 && !/,/.test(sh)) t = t.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
   const ev = lc(a.replaces && a.replaces.event);
   let m;
+  // c5c34c (Deification): "As long as you control a creature, if damage dealt to a planeswalker you control of the chosen type would
+  // result in all loyalty counters on it being removed, instead all but one of those counters are removed." (Game#deifyKeep)
+  if (/^as long as you control a creature, if damage dealt to a planeswalker you control of the chosen type would result in all loyalty counters on it being removed, instead all but one of those counters are removed$/.test(t) && def && def.isPermanent) { for (const y of effs) if (y && typeof y === 'object') Object.defineProperty(y, 'rdBy', { value: 'replacement', configurable: true, writable: true, enumerable: false }); return { form: 'deify', cls: { kind: 'read_elsewhere' } }; }
   // T326 (Delaying Shield): "If damage would be dealt to you, put that many delay counters on this enchantment instead." (Game#dmgExileGyInstead)
   { const m = /^if damage would be dealt to you, put that many ([a-z]+) counters on (?:this (?:enchantment|artifact|permanent)|~) instead$/.exec(t); if (m && def && def.isPermanent !== false) return { form: 'dmg_self_counters', dmgCounters: m[1], cls: { kind: 'read_elsewhere' } }; }
   // T215: replacements another part already plays, whose record the data also keeps: Krark's Thumb (read/flip_coin.js def.coinThumb,
@@ -619,6 +622,7 @@ function parse(def) {
       out.enterUnderOpp = true;
       for (const e of rec.a.effects || []) if (e && e.op === 'gain_control') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
     }
+    else if (rd.form === 'deify') { out.deify = true; for (const e of rec.a.effects || []) if (e && e.op === 'remove_counter') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // c5c34c (Game#deifyKeep)
     else if (rd.form === 'rad_gain') out.radGain = true;   // T221 (Game#radStep)
     else if (rd.form === 'attach_choose') { out.attachChoose = rd.attachChoose; (out.toStatics = out.toStatics || []).push(rec); }   // T326 (Sanctuary Blade)
     else if (rd.form === 'draw_plus') { out.drawPlus = { maxHand: 1, plus: 1 }; for (const e of rec.a.effects || []) if (e && e.op === 'draw') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Quantum Riddler)
@@ -673,7 +677,7 @@ function parse(def) {
     }
   }
   if (out.toStatics) { for (const rec of out.toStatics) { def.replacements.splice(def.replacements.indexOf(rec), 1); (def.statics = def.statics || []).push(rec); } delete out.toStatics; }
-  def.rdReps = out.resolveExile || out.counterExilePlay || out.enterGatherTurn || out.enterShuffleTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
+  def.rdReps = out.deify || out.resolveExile || out.counterExilePlay || out.enterGatherTurn || out.enterShuffleTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
   return def;
 }
 /** The unread replacement abilities of a card (the lock: words:replacement). */

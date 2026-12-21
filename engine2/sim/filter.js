@@ -2322,6 +2322,23 @@ function evalRd(g, rd, ctx, src) {
       const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src);
       return ex.some(o => [...o.def.types].some(ty => it.def.types.has(ty)));
     }
+    case 'guess_mv': {   // c5c34c (The Seventh Doctor): the card chosen in hand, the defending player's guess; true when the guess is wrong
+      if (!ctx) return false;
+      const hand = g.you.hand.filter(o => o && o.def);
+      if (!hand.length) { ctx.guessCard = null; g.note('    no card in hand to choose'); return false; }
+      const arts = g.bf.filter(o => matches(g, { types: ['artifact'] }, o, src)).length;
+      // the AI chooses the spell it most wants cast free (lands last); a person is asked
+      const byWant = hand.slice().sort((x, y) => (x.def.isLand - y.def.isLand) || (g.pilot.priority(g, y) - g.pilot.priority(g, x)) || ((y.def.mv || 0) - (x.def.mv || 0)));
+      const ask = g.pilot.chooseAnyTarget && g.table && g.pilot.chooseCards ? (g.pilot.chooseCards(g, byWant, 1, null, `${src ? src.def.name + ': c' : 'C'}hoose a card in your hand`) || []).filter(o => hand.includes(o))[0] : null;
+      const c = ask || byWant[0]; ctx.guessCard = c;
+      const dg = (g._runDef !== undefined ? g._runDef : defendingGame(g, src, null)) || null, dfn = dg && dg !== 'many' ? dg : null;
+      // the defending player does not see the card: the AI guesses "greater" while the artifacts are few (a card's typical value ~3)
+      const q = `Is the mana value of the card ${g.name} chose greater than ${arts} (the artifacts ${g.name} controls)?`;
+      const guessGreater = dfn && dfn.pilot && dfn.pilot.chooseGuess ? !!dfn.pilot.chooseGuess(dfn, q) : dfn && dfn.pilot && dfn.pilot.chooseAnyTarget && dfn.pilot.chooseMay ? !!dfn.pilot.chooseMay(dfn, { src }, q) : arts < 3;
+      const greater = (c.def.mv || 0) > arts, wrong = guessGreater !== greater;
+      g.note(`    ${g.name} chooses a card (mana value ${c.def.mv || 0}); ${dfn ? dfn.name : 'the defending player'} guesses ${guessGreater ? 'greater' : 'not greater'} than ${arts}: ${wrong ? 'wrong' : 'right'}`);
+      return wrong;
+    }
     case 'gy_tax_rider': return false;   // c5c34c (Mavinda: the rider is the cast's, Game#spellCost gyTaxUnlessOwn)
     case 'exiled_way_n': return !!ctx && (ctx.exiledWayN || 0) >= rd.n;   // c5c34c (Portent of Calamity)
     case 'exiled_n': { if (!src) return undefined; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src).length >= rd.n; }

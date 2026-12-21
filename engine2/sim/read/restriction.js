@@ -358,7 +358,7 @@ function castSpec(words, o) {
   const colors = [], types = [];
   for (const w of lc(words).trim().split(/\s+/).filter(Boolean)) {
     if (COLOUR_W[w]) colors.push(COLOUR_W[w]);
-    else if (/^(?:non)?(?:creature|artifact|enchantment|instant|sorcery|planeswalker|land|battle|legendary)$/.test(w)) types.push(w);
+    else if (/^(?:non)?(?:creature|artifact|enchantment|instant|sorcery|planeswalker|land|battle|legendary|permanent)$/.test(w)) types.push(w);
     else return null;
   }
   const who = lc(o.who), l = { kind: 'no_cast_spec', colors, types };

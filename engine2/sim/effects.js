@@ -3999,7 +3999,9 @@ const OPS = {
     }
     if (rd.form === 'exiled') {
       const games = g.table ? g.table.games : [g];
-      const cards = (ctx.exiled && ctx.exiled.length ? ctx.exiled : games.flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src)));
+      let cards = (ctx.exiled && ctx.exiled.length ? ctx.exiled : games.flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src)));
+      // c5c34c (Codie): "put each other card exiled this way …" after "you may cast that card": all but the card the exile stopped on
+      if (ctx.untilHit && /^put each other card exiled this way\b/i.test(String(e.text || '').trim())) cards = cards.filter(o => o !== ctx.untilHit);
       const by = new Map();
       for (const o of cards) { const h = games.find(x => x.you.exile.includes(o)); if (h) { if (!by.has(h)) by.set(h, []); by.get(h).push(o); } }
       // T53: another player's cards this ability exiled (Game#borrow: a stand-in here, the card in its owner's exile); one cast
@@ -8974,6 +8976,8 @@ const OPS = {
           const one = cands.length ? ((g.pilot.chooseCards ? g.pilot.chooseCards(g, cands.slice().sort((a, b) => val(b) - val(a)), 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the exiled card you may play`) : null) || []).filter(o => cands.includes(o))[0] || cands.slice().sort((a, b) => val(b) - val(a))[0] : null;
           pool = one ? [one] : [];
         }
+        // c5c34c (Codie): "exile cards … until you exile an instant or sorcery card …. you may cast that card": the card it stopped on
+        if (ctx.untilHit && /\bthat card\b/.test(String(rd.words || '')) && pool.includes(ctx.untilHit)) pool = [ctx.untilHit];
         // "Exile the top card of your library. You may play that card …" when the exile found nothing: nothing to play.
         if (!pool.length) return false;
         if (rd.form === 'permit_one') {
@@ -16142,6 +16146,12 @@ function castNow(g, e, ctx, rd, ff) {
       const pick = g.pilot.chooseAnyTarget && g.table ? (g.pilot.chooseCards(g, cs, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a card to cast (pay life)`) || [])[0] : cs.filter(o => g.pilot.priority(g, o) > 0).sort((a, b) => b.def.mv - a.def.mv)[0];
       return !!(pick && cs.includes(pick)) && altPayCast(g, rd, pick);
     }
+    case 'guess': {
+      // c5c34c (The Seventh Doctor; filter.js guess_mv): the card chosen for the guess, still in hand
+      const o = ctx.guessCard;
+      if (!o || o.zone !== 'hand' || !g.you.hand.includes(o) || o.def.isLand) return false;
+      return castFreeNow(g, [o], 1, { force: true }) > 0;
+    }
     case 'reveal_hit': {
       // T326 (read/play_from_zone.js: Neera, Treasure Keeper): the card a reveal-until stopped on, still in this player's library
       const o = ctx.revealHit;
@@ -18105,6 +18115,24 @@ function run(g, list, ctx) {
     const now = list.map(e => e && /^at the beginning of the next end step, /i.test(String(e.text || '')) ? Object.assign({}, e, { text: String(e.text).replace(/^at the beginning of the next end step, /i, ''), rd: undefined }) : e);
     ((g.table && g.table.active) || g).endStep.push(() => { if (!g.eliminated && !g.over && src) g.queueDelayed(src, text, { effects: now, carry }); });
     return true;
+  }
+  // c5c34c (Codie, Vociferous Codex: "Add {W}{U}{B}{R}{G}. When you next cast a spell this turn, exile cards … Until end of turn,
+  // you may cast that card … Put each other card exiled this way on the bottom …"): the effects from the one that opens with the
+  // delayed head on are that delayed trigger's (603.7), made now and fired once by this player's next spell this turn
+  if (!ctx.carried && !ctx.announcing && !ctx.nextCastSplit) {
+    const NC = /^when you next cast a spell this turn, /i, i = list.findIndex(e => e && NC.test(String(e.text || '')) && !(e.condition && /^when you next\b/i.test(String(e.condition.text || ''))));
+    if (i > 0) {
+      const later = list.slice(i).map((e, j) => (j ? e : Object.assign({}, e, { text: String(e.text).replace(NC, '').replace(/^./, c => c.toUpperCase()) })));
+      const text = 'Whenever you cast a spell, ' + later.map(e => String(e.text || '').trim()).join(' ');
+      const did = run(g, list.slice(0, i), Object.assign(ctx, { nextCastSplit: true }));
+      const em = g.addEmblem({ text, from: cardName(ctx), effects: later, until: 'eot', bound: null,
+        trigger: { a: { kind: 'triggered', trigger: { event: 'cast_spell', subject: { or_self: true }, controller_scope: 'you' }, effects: later, text } } }, null);
+      const rec = em && em.obj && em.obj.def.triggers[0];
+      if (!rec) return skip(g, ctx, 'when you next cast a spell this turn: no delayed trigger');
+      rec.carry = carryOf(ctx); rec.once = true; if (ctx.src && !ctx.src.emblem) rec.maker = ctx.src;
+      g.note('    when you next cast a spell this turn: ' + later.map(e => String(e.text || '').trim()).join(' ').slice(0, 90));
+      return did || true;
+    }
   }
   const was = g._runX, holder = g.table || g, srcWas = holder.runSrc, defWas = g._runDef, ctxWas = holder.runCtx;
   const discWas = (g.table || g)._runDiscard; (g.table || g)._runDiscard = discardedOf(ctx);   // T326 day C (as announce's)
