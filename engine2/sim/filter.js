@@ -41,6 +41,8 @@ function interpretText(text) {
       textCache.set(key, out); return out; } }
   // e2: "noncreature; up to one per opponent" (Welcome to . . .): the count is the effect's scope (up_to, each_opponent), not a quality
   eat(/;\s*up to one (?:per|for each) (?:opponent|player)$/);
+  // trip3 (Falkenrath Gorger): "… card you own that isn't on the battlefield": anywhere but the battlefield
+  eat(/\bthat (?:isn't|aren't|is not|are not) on the battlefield$/, (g, o) => !o || o.zone !== 'battlefield');
   // e2 (Teferi Akosa of Zhalfir): "mana value X or less, where X is the number of creatures tapped this way": the X (an amount the
   // effect's reader counts, rd.xAmt) is no quality of the object; eaten before "tapped" below reads it as one
   if (/\bmana value x or less\b/.test(rest)) eat(/,? where x is the number of [a-z]+ tapped this way$/g, () => true);
@@ -1276,6 +1278,8 @@ function ownAmount(g, r, ctx) {
     let k = 0; for (const h of games) for (const c of h.you.castLog || []) if (c.turn === now && (!r.notHand || c.from !== 'hand') && (!r.types || r.types.some(t => (c.types || []).includes(t))) && (c.seq || 0) < cut) k++;
     return k; }
   if (r.what === 'count' && r.count === 'oppsHurtTurn') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hurtKey === g.dmgKey() && (h.you.hurtN || 0) > 0).length;   // T304
+  if (r.what === 'diedPow') { const all = g.table ? g.table.games : [g]; return all.reduce((t, h) => t + h.turnLog('died').filter(x => !r.sub || (x.def.subLc || []).includes(r.sub) || x.sub === r.sub || !!(x.def.keywords && x.def.keywords.has && x.def.keywords.has('changeling'))).reduce((a2, x) => a2 + Math.max(0, x.pow || 0), 0), 0); }   // trip3 (Genesis of the Daleks; read/amount.js)
+  if (r.what === 'dmgBySeat') { const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : null, o = ctx && ctx.src; if (!h || !o) return null; return o.dmgByKey === g.dmgKey() && o.dmgBy ? o.dmgBy.get(h) || 0 : 0; }   // trip3 (Grothama; read/amount.js)
   if (r.what === 'votesGot') { const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : null, v = ctx && ctx.votes; if (!h || !v || !v.perSeat) return null; return v.perSeat.get(h) || 0; }   // e2 (Círdan; read/amount.js)
   if (r.what === 'cmdCasts' && r.it) { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.isCommander) return null; return g.commander2 ? o.cmdCasts || 0 : g.you.commanderCasts || 0; }   // T319 (Study Hall)
   if (r.what === 'cmdCasts') { const p = !r.you && ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : g; if (!h) return null; return (r.xPlus ? (ctx && ctx.x != null ? ctx.x : 0) : 0) + (h.you.commanderCasts || 0); }   // T222
@@ -2494,6 +2498,7 @@ function evalRd(g, rd, ctx, src) {
       return v <= new Set(sp.spentAs.filter(c => 'WUBRG'.includes(c))).size;
     }
     // ---- P33g (read/branch.js)
+    case 'planechase_vote': return false;   // trip3 (Path of the Enigma; read/branch.js): no planar deck, nothing happens
     case 'votes': { const V = ctx && ctx.votes; if (!V) return undefined; const mine = V.counts[rd.opt] || 0, best = Math.max(0, ...Object.entries(V.counts).filter(([k]) => k !== rd.opt).map(([, v]) => v)); return mine > best || (rd.tie && mine === best); }   // T69: 'if <opt> gets more votes [or the vote is tied]' (701.38)
     case 'combat_att_blk': {   // e2 (Fated Clash): some creature attacking and some creature blocking now, any player's
       const T = g.table, act = T && T.active, all = T ? T.games.flatMap(h => h.bf) : g.bf;

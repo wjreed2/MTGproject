@@ -369,6 +369,8 @@ function readWords(s, e, a, kind, def) {
   // "For each card exiled this way, copy it, and you may cast the copy …" (Mizzix's Mastery): the sub once per card the
   // exile before it exiled, with that card as "it" (ctx.last / ctx.exiled of one card)
   if (/^for each card exiled this way, copy it\b/.test(s) && sub.length) return { form: 'each_exiled' };
+  // trip3 (Foggy Swamp Visions): "For each creature card exiled this way, create a token that's a copy of it.": the same, the copy step once per card
+  if (/^for each (?:creature |artifact |permanent )?card exiled this way, create a token that'?s a copy of it$/.test(s) && sub.length === 1 && sub[0].op === 'copy_permanent') return { form: 'each_exiled' };
   // T326 (Attempted Murder): "Roll X six-sided dice. For each even result, <A>. For each odd result, <B>.": the dice, then each
   // branch's steps once per result of its parity (read/branch.js 'die_parity' only names them)
   if (/^roll (?:x|a|one|two|three|four|five|\d+) six-sided dice?$/.test(s) && sub.length && sub.every(x => x.op === 'branch' && /^for each (?:even|odd) result$/i.test(String((x.condition && x.condition.text) || '').trim()))) return { form: 'dice_parity' };
@@ -715,6 +717,20 @@ function read(e, a, def) {
   const s = wordsOf(e, a);
   const key = s + '|' + ((def && def.name) || '') + '|' + (e.sub || []).map(x => x && x.op).join(',');
   if (e.rd && e.rd.key === key) return e.rd;
+  // trip3 (Valgavoth's Onslaught): "Manifest dread X times" filed as a repeat of a reveal named "Manifest dread": the manifests themselves
+  // (effects.js 'dread_times': manifestOf dread each time; ctx.blinked: "… on each of those creatures", read/put_counter.js)
+  if (/^manifest dread (?:x|a|one|two|three|four|five|\d+) times$/.test(s) && (e.sub || []).length === 1 && e.sub[0] && e.sub[0].op === 'reveal' && /^manifest dread\.?$/i.test(String(e.sub[0].text || '').trim())) {
+    const x = e.sub[0]; x.rdBy = 'repeat_for_each'; try { Object.defineProperty(x, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* fixed */ }
+    const rd0 = { form: 'dread_times', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
+  }
+  // trip3 (Thieves' Auction): "Starting with you, each player chooses one of the exiled cards and puts it onto the battlefield tapped
+  // under their control. Repeat this process until all cards exiled this way have been chosen." after an exile of all of them: the
+  // draft (effects.js 'auction'; the data's gain_control step is its put)
+  if (/^starting with you, each player chooses one of the exiled cards and puts it onto the battlefield tapped under their control\. repeat this process until all cards exiled this way have been chosen$/.test(s)
+    && a && (a.effects || []).some(x => x && x !== e && x.op === 'exile' && x.target && x.target.object && x.target.object.all)) {
+    for (const x of e.sub || []) if (x && x.op === 'gain_control') { x.rdBy = 'repeat_for_each'; try { Object.defineProperty(x, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* fixed */ } }
+    const rd0 = { form: 'auction', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
+  }
   const rd = readWords(s, e, a, a && a.kind, def) || { unread: s || lc(a && a.text) || '(no words)' };
   rd.key = key;
   // a counted pump with nothing to repeat: read/pump.js turns it into a pump and gives it its own (enumerable) e.rd

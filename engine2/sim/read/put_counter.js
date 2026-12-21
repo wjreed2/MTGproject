@@ -275,6 +275,9 @@ function read(e, a, def, where, ptext, prev) {
   // data gave the counter its own target, so a second, different pick was made. "Each of them" / "those creatures" are the
   // previous effect's targets (608.2b: only those still legal), no target of its own.
   if (prev && /^(?:tap|untap|put_counter)$/.test(prev.op) && prev.target && prev.target.n_targets && e.target && e.target.n_targets && /\bon (?:each of )?(?:them|those (?:creatures|permanents))$/.test(t)) rd.onPrev = true;
+  // trip3 (Valgavoth's Onslaught): "then put X +1/+1 counters on each of those creatures" after "Manifest dread X times": the manifested
+  // creatures (effects.js ctx.blinked), not the data's object
+  if (prev && prev.op === 'repeat_for_each' && /^manifest dread (?:x|a|one|two|three|four|five|\d+) times$/i.test(String(prev.text || '').trim()) && /^(?:then )?put [^.]* counters? on each of those creatures\.?$/.test(t)) { rd.anaphor = 'blinked'; rd.blinkedAll = true; }
   // T326: "Create a 1/1 Squirrel token. Put a +1/+1 counter on that token …" (Animal Friend's granted trigger): no words of its own,
   // the object "that token": what the create_token before it made (effects.js put_counter anaphor 'made': ctx.last)
   if (prev && prev.op === 'create_token' && !t && obj && /^(?:that token|those tokens)$/i.test(String(obj.text || '').trim()) && !(e.target && e.target.n_targets)) rd.anaphor = 'made';

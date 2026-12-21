@@ -1160,7 +1160,7 @@ function makePilot(options) {
     }
     for (const o of g.you.graveyard) if (g.hasFlashback(o)) add(o, 'flashback');
     for (const o of g.you.graveyard) if (RKWp.kw(o.def, 'beam me up')) add(o, 'beam me up');   // POOLA (Game#castable refuses an unread one)
-    for (const o of g.you.hand) if (RKWp.kw(o.def, 'web-slinging') && !out.some(x => x.obj === o)) add(o, 'web-slinging');
+    for (const o of g.you.hand) if ((RKWp.kw(o.def, 'web-slinging') || (g.returnAltKw && g.returnAltKw(o, 'web-slinging'))) && !out.some(x => x.obj === o)) add(o, 'web-slinging');   // (trip3: or granted, Amazing Spider-Man)
     for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'escape') || (g.escapeGrant && g.escapeGrant(o))) add(o, 'escape');
     // Harmonize (K7b): from the graveyard whenever it is worth casting (the creature to tap: chooseHarmonize).
     for (const o of g.you.graveyard) if (g.hasHarmonize(o) && !o.def.isLand) add(o, 'harmonize');
@@ -1449,6 +1449,12 @@ function makePilot(options) {
     }
     // Abilities that work from the command zone (Derevi: "Put Derevi onto the battlefield from the command zone"), on the same path.
     for (const o of g.you.command || []) for (const rec of o.def.cmdAbilities || []) {
+      const info = g.graveyardActivatable(o, rec);
+      if (info) return { obj: o, rec, info };
+    }
+    // T3: abilities that work from exile (Torrent Elemental: "Put this card from exile onto the battlefield tapped")
+    for (const o of g.you.exile || []) for (const rec of o.def.exileAbilities || []) {
+      if (effects.estimate(g, rec.a.effects || [], { src: o }) <= 0) continue;
       const info = g.graveyardActivatable(o, rec);
       if (info) return { obj: o, rec, info };
     }

@@ -508,6 +508,16 @@ function orCommandHalf(a, face) {
   if (!/^whenever a creature you control dies or is put into the command zone,/i.test(String(a.text || '').trim())) return false;
   try { const b = JSON.parse(JSON.stringify(a)); const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'trigger_leave')).read({ a: b, idx: 0 }, { name: (face && face.face_name) || '', text: '' }); return !!rd && !rd.unread && !!rd.orCommand; } catch (_) { return false; }
 }
+// trip3 (20 Dec), target_invented: "Exile Zuko, then return him to the battlefield under an opponent's control." (Zuko, Conflicted): the
+// data's return files a target opponent; read/gain_control.js gives the return to the exile before it (rd.by 'exile'), which
+// read/exile.js reads as self_to_opp: an opponent chosen as it resolves, never a target. Proven: scripts/sim-part-t326-test.js (Zuko).
+function selfToOppNotTarget(e, a) {
+  if (!e || !a || e.op !== 'gain_control' || !/^return (?:him|her|it|them) to the battlefield under an opponent'?s control\.?$/i.test(String(e.text || '').trim())) return false;
+  try { const b = JSON.parse(JSON.stringify(a)), x = JSON.parse(JSON.stringify(e));
+    const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'gain_control')).read(x, b, { name: '' }); return !!rd && !rd.unread && rd.form === 'by' && rd.by === 'exile';
+  } catch (_) { /* flagged */ }
+  return false;
+}
 function yourModeNotTarget(e, a) {
   if (!e || !a || !(e.op === 'lose_life' || e.op === 'discard')) return false;
   if (!/^your life total becomes \d+\.?$|^discard your hand\.?$/i.test(String(e.text || '').trim())) return false;
@@ -1112,7 +1122,7 @@ function checkFace(face, oracle, kwNames) {
     if (a.kind === 'triggered' && ev === 'draw' && /\bconnives?\b/.test(al) && !/\bdraws?\b/.test(al) && !conniveHeard(a, face)) W('trigger_event', `draw, but the words say "connives": ${at.trim().slice(0, 90)}`);
     if (a.kind === 'triggered' && ev && !['saga_chapter'].includes(ev) && !kwLine && !/^\s*to solve\b/.test(al) && !/\b(?:when|whenever|at the beginning|at end|at the end|after)\b/.test(al) && !untapStep(a) && !bounceUntap(a, face, oracle) && !curseRider(a) && !headlessHalf(a, abilities) && !asEntersChoice(a) && !notATrigger(a, abilities) && !/^\s*this [a-z]+ escapes with "/i.test(String(a.text || ""))) W('trigger_event', `a triggered ability (${ev}), but the words have no "when", "whenever" or "at": ${at.trim().slice(0, 90)}`);
     // a target the words never name
-    if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || '') && !eventPlayer(a, e) && !coinSplitChoose(e, a) && !oppChosenWhole(e, a) && !grantedLoseLife(e, a) && !eventFollow(a, e, all) && !giveChosen(e, a) && !chosenPlayer(e, a) && !wholeRead(a) && !damageMod(e, a) && !damageChosen(e, a, face, oracle) && !damageAttacked(e, a, face) && !notATarget(e, a) && !hostCtlNotTarget(e, a) && !yourModeNotTarget(e, a) && !randomOppNotTarget(e, a) && !grantedEventPlayer(e, a) && !villainFace(e, a) && !dmgToCounters(a, face) && !friendFoe(a))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
+    if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || '') && !eventPlayer(a, e) && !coinSplitChoose(e, a) && !oppChosenWhole(e, a) && !grantedLoseLife(e, a) && !eventFollow(a, e, all) && !giveChosen(e, a) && !chosenPlayer(e, a) && !wholeRead(a) && !damageMod(e, a) && !damageChosen(e, a, face, oracle) && !damageAttacked(e, a, face) && !notATarget(e, a) && !hostCtlNotTarget(e, a) && !yourModeNotTarget(e, a) && !randomOppNotTarget(e, a) && !selfToOppNotTarget(e, a) && !grantedEventPlayer(e, a) && !villainFace(e, a) && !dmgToCounters(a, face) && !friendFoe(a))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
     // half a trigger: "whenever ~ attacks or becomes the target of a spell" filed as one event, with no second ability
     const two = /^(?:[^—]*—\s*)?(?:when|whenever) [^,]*?\b(attacks|blocks|enters|dies|becomes blocked|becomes tapped) or (becomes the target|attacks|blocks|dies|enters|is put into)/.exec(al.trim());
     const headOf = x => String((x && x.text) || '').toLowerCase().replace(/^[^—]*—\s*(?=when)/, '').split(',')[0];

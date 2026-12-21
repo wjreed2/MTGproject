@@ -273,6 +273,7 @@ class Table {
     for (const v of this.games) if (v.atCleanup && v.atCleanup.length) { v.runAt(v.atCleanup); v.flush(); }   // T326: "at the beginning of the next cleanup step" (Thawing Glaciers; 514.3a)
     for (const v of this.games) { for (const o of v.bf) { if (!(!o.neutered && !o.faceDown && RS.rdr(o.def).keepsDamage)) o.damage = 0; v.expireMods(o, m => m.until === 'eot'); if (o.shapeCrew) { o.shapeCrew = undefined; o.crewedKey = null; } } v.dirty(); }   // (T326 batch 12: a Vehicle made a creature until end of turn, effects.js shapeCrew)
     if (this.games[0]) require('./copy-fx').endTurn(this.games[0]);        // T234: copies until end of turn (707.2 with a duration)
+    if (this.games[0]) require('./text-fx').endTurn(this.games[0]);        // trip3: text changes until end of turn (612)
     if (this.games[0]) require('./layers').endTurn(this.games[0]);        // "until end of turn" changes of type, colour and base size (514.2)
     this.settle();
   }
@@ -1454,9 +1455,13 @@ class Table {
     }
     return '';
   }
+  /** trip3 (Invasion Plans): "The attacking player chooses how each creature blocks each combat" on any battlefield (read/restriction.js 'attacker_blocks'). */
+  attackerBlocks() {
+    return this.games.some(h => !h.eliminated && h.bf.some(src => !src.neutered && !src.phasedOut && (src.def.statics || []).some(rec => h.active(src, rec) && (rec.a.effects || []).some(e => e && e.op === 'restriction' && e.rd && e.rd.form === 'attacker_blocks'))));
+  }
   declareBlocks(ag, assignments) {
     const out = new Map();
-    try { return this._declareBlocks(ag, assignments, out); } finally { if (this.blockChooser && this.blockChooser.by === ag) this.blockChooser = null; }   // T36: one combat
+    try { return this._declareBlocks(ag, assignments, out); } finally { if (this.blockChooser && this.blockChooser.by === ag && !this.blockChooser.turn) this.blockChooser = null; }   // T36: one combat
   }
   _declareBlocks(ag, assignments, out) {
     const byDef = new Map();
@@ -1465,7 +1470,7 @@ class Table {
       const cmd = new Map(atts.map(a => [a, a.isCommander ? (ag.opps.find(p => p.game === dg).cmdDmg || 0) : null]));
       // T36: "you choose which creatures block this combat and how" (Odric; Table#blockChooser): the attacking player declares the
       // defender's blocks. The AI declares none; the person is asked for each defending player. Requirements below still apply.
-      const bc = this.blockChooser && this.blockChooser.key === this.turnId() && this.blockChooser.by === ag ? ag : null;
+      const bc = (this.blockChooser && this.blockChooser.key === this.turnId() && this.blockChooser.by === ag) || this.attackerBlocks() ? ag : null;
       const blocks = bc ? (ag.isHuman && ag.pilot.chooseBlocks ? ag.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd, chooser: ag }) : new Map()) : dg.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd });
       if (bc) dg.note(`  ${ag.name} chooses how ${dg.name}'s creatures block`);
       let one = !!this.locked(dg, 'one_blocker');                    // Silent Arbiter: one blocker each combat, for anyone

@@ -385,6 +385,7 @@ function read(e, a, def) {
   if (e.rdBy === 'search_library') { if (!(e.rd && e.rd.key === key && e.rd.form === 'by')) e.rd = { key, form: 'by', by: 'search_library' }; return e.rd; }   // T172: the search's oppSplit makes this choice (read after an earlier unread pass)
   if (e.rd && e.rd.key === key) return e.rd;
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }
+  if (e.rdBy === 'change_type') { e.rd = { key, form: 'by', by: 'change_type' }; return e.rd; }   // trip3 (Artificial Evolution): the text change's own two types (read/change_type.js text_swap)
   // e2 (Storage Matrix): "each player chooses artifact, creature, or land during their untap step": the untap step's own choice
   // (read/restriction.js untapCaps choose, Game#_untapCapHeld)
   if (/^each player chooses [a-z, ]+ during their untap step$/.test(w) && def && (require('./restriction').rdr(def).untapCaps || []).some(c => c.choose)) { e.rd = { key, form: 'by', by: 'untapCaps' }; return e.rd; }   // P45b: read/reveal.js read these words (a clash)

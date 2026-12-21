@@ -426,6 +426,9 @@ function read(e, a, def) {
   // e2 (Herigast, Erupting Nullkite): "Each creature spell you cast has emerge. The emerge cost is equal to its mana cost.": granted to
   // creature cards cast from hand, the cost their own mana cost (live/legal.js altOf: rd.cost 'mana_cost')
   if (rd.kw === 'emerge' && kind === 'static' && /^each creature spell you cast has emerge\. the emerge cost is equal to its mana cost\.?$/i.test(String(at || '').trim())) { rd.form = 'card_grant'; rd.zone = 'hand'; rd.cost = 'mana_cost'; rd.cardType = 'creature'; return (e.rd = rd); }
+  // trip3 (Falkenrath Gorger): "Each Vampire creature card you own that isn't on the battlefield has madness. The madness cost is equal
+  // to its mana cost.": granted to those cards wherever they are but the battlefield (Game#discard, Game#castable 'madness')
+  if (rd.kw === 'madness' && kind === 'static' && /^each [a-z ]+ cards? you own that (?:isn't|aren't) on the battlefield ha(?:s|ve) madness\. the madness cost is equal to its mana cost\.?$/i.test(String(at || '').trim())) { rd.form = 'card_grant'; rd.zone = 'anywhere'; rd.cost = 'mana_cost'; delete rd.unread; return (e.rd = rd); }
   if (rd.kw === 'sneak' && kind === 'static' && /\bcreature cards in your graveyard have sneak\b/i.test(at)) { rd.form = 'card_grant'; rd.zone = 'graveyard'; rd.cost = param || null; return (e.rd = rd); }
   // Flashback granted to graveyard cards, its cost their mana cost (702.34): a static "Each instant and sorcery card in your
   // graveyard has flashback" (Lier): 'card_grant' (Game#hasFlashback); "… gains flashback until end of turn" (Past in Flames,
@@ -448,6 +451,11 @@ function read(e, a, def) {
     if (/\beach [a-z ]*cards? in your graveyard gains? flashback until end of turn\b/.test(la)) { rd.form = 'fb_turn'; return (e.rd = rd); }
     rd.unread = 'granted flashback: ' + la.slice(0, 120); return (e.rd = rd);
   }
+  // trip3 (Amazing Spider-Man): "Each legendary spell you cast that's one or more colors has web-slinging {G}{W}{U}." — a cost the spells
+  // this player casts from hand may be cast for, returning a tapped creature (702.188a; Game#returnAltKw, form 'spell_kw')
+  { const wm = rd.kw === 'web-slinging' && kind === 'static' && /^each (legendary )?spell you cast(?: that'?s one or more colors)? has web-slinging ((?:\{[^}]+\})+)$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''));
+    if (wm) { rd.form = 'spell_kw'; rd.cost = wm[2].toUpperCase(); if (wm[1]) rd.legendary = true; if (/one or more colors/.test(String(at || '').toLowerCase())) rd.colored = true;
+      rd.parts = [{ kind: 'return', n: 1, what: { types: ['creature'], controller: 'you', tapped: true }, text: "return a tapped creature you control to its owner's hand" }]; return (e.rd = rd); } }
   // trip3 (Niv-Mizzet, Supreme): "Each instant and sorcery card in your graveyard that's exactly two colors has jump-start." — a standing
   // grant to those cards (form 'gy_kw': rules.js classifyStatic → Game#gyKw; nColors: exactly that many colours)
   { const gm = rd.kw === 'jump-start' && kind === 'static' && /^each ((?:instant|sorcery)(?: and (?:instant|sorcery))?) cards? in your graveyard(?: that'?s exactly (two|three) colors)? ha(?:s|ve) jump-start$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''));

@@ -130,6 +130,10 @@ const READ = [
   [/^if that spell doesn'?t target a creature you control$/, () => ({ k: 'gy_tax_rider' })],   // c5c34c (Mavinda, Students' Advocate: read/play_from_zone.js taxUnlessOwn; never true as the ability resolves)
   // (here, not in READ_TAIL: WORDS 49 "if you exiled a … card this way" matches it and would keep it from the tail)
   [/^if you exiled (\w+) or more cards this way$/, m => (num(m[1]) == null ? null : { k: 'exiled_way_n', n: num(m[1]) })],   // c5c34c (Portent of Calamity: ctx.exiledWayN, effects.js exile 'per_type')
+  // trip3 (Path of the Enigma): "Starting with you, each player votes for planeswalk or chaos. If planeswalk gets more votes, planeswalk. If
+  // chaos gets more votes or the vote is tied, chaos ensues." filed as one branch with no steps: the votes are cast (effects.js voteAt), and
+  // with no planar deck in these games neither outcome does anything (701.31, 901: Planechase only)
+  [/^starting with you, each player votes for planeswalk or chaos\. if planeswalk gets more votes, planeswalk\. if chaos gets more votes or the vote is tied, chaos ensues\.?$/, () => ({ k: 'planechase_vote' })],
   // T326 (Ashiok, Wicked Manipulator's Nightmares): "if a card was put into exile this turn", the same turn memory as "if one or
   // more cards were put into exile this turn" (READ_TAIL; Game#move exiledN). Here: a WORDS pattern names "a card … put into".
   [/^if a card was put into exile this turn$/, () => ({ k: 'turn', what: 'exiled', n: 1 })],

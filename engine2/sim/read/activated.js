@@ -498,6 +498,9 @@ function readWith(a, line, selfName) {
       if (!o || m || sacOther || blightOnly || tapOthers) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); }
     }
     else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'command' && e.target && e.target.object && e.target.object.or_self)) { rd.zone = 'command'; rd.gyKeep = true; }
+    // T3 (Torrent Elemental): "{3}{B/G}{B/G}: Put this card from exile onto the battlefield tapped. Activate only as a sorcery.": it
+    // works from exile (def.exileAbilities; Game#graveyardActivatable, pilot graveyardAbilityOption)
+    else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'exile') && /^\{[^}]*\}(?:\{[^}]*\})*: put this card from exile onto the battlefield(?: tapped)?\.(?: activate only as a sorcery\.)?$/i.test(String(a.text || '').trim())) { rd.zone = 'exile'; rd.gyKeep = true; }
     // P15d: "{4}: Put this card from your hand onto the battlefield" (Talon Gates of Madara): activated from the hand
     else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'hand' && e.target && e.target.object && e.target.object.or_self) && /^\{[^}]*\}: put this card from your hand onto the battlefield\.?$/i.test(String(a.text || ''))) { rd.zone = 'hand'; rd.handStay = true; }   // not discarded: the effect moves it
     if (rd.zone === 'hand' && rd.elsewhere === 'hand') rd.elsewhere = null;

@@ -1142,15 +1142,15 @@
   },
   {
    "card": "Wayta, Trainer Prodigy",
-   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "variation": "trip3: read, filed as dmgd_trigger_extra (played in scripts/sim-part-trip3-test.js)",
    "steps": [
     {
      "expect": {
-      "words:extra_trigger": "wpart:Wayta, Trainer Prodigy:extra_trigger:has"
+      "no words": "wpart:Wayta, Trainer Prodigy:extra_trigger:not",
+      "dmgd_trigger_extra": "xt:Wayta, Trainer Prodigy:dmgd_trigger_extra"
      }
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Panoptic Projektor",

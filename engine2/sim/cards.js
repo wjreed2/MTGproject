@@ -832,8 +832,13 @@ function buildDef(entry) {
   require('./read/amount').parse(def);        // P35: every amount's words read once (n.rda)
   require('./read/amount').mark(def);         // P35: an amount no one can work out marks its effect unread (after every part reader, castOptions' and these)
   require('./read/optional').parse(def);      // P37: "you may" / "up to N" / "any number of": who decides and what it gates; last, after every part reader (e.rdMay, e.rd.may)
+  // trip3: the card's data, kept for a text-changing effect (text-fx.js builds the card again from its words changed, 612)
+  if (!entry.isBack && entry.faceIndex == null && entry.row && entry.ir) for (const d of [def, def.backDef, def.prepDef].filter(Boolean)) if (!ENTRY.has(d)) ENTRY.set(d, entry);
   return def;
 }
+const ENTRY = new WeakMap();
+/** The card data a def was built from (a face: its card's), or null. */
+const entryOf = d => (d && (ENTRY.get(d) || (d.formBase && ENTRY.get(d.formBase)))) || null;
 
 const NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
 const COLOUR_LETTER = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
@@ -1613,7 +1618,7 @@ function finishDef(def) {
   chooseColorsBranch(def);                      // T326 (Seal of the Guildpact): "As this enters, choose two colors." filed as a bare branch
   enchantLineAlone(def);                        // e2 (Temporal Isolation): "Flash\nEnchant creature" filed as one static
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
-  def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; def.ninjutsu = null;
+  def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; delete def.exileAbilities; def.ninjutsu = null;
   // T223: a Vehicle is a creature only while crewed (Game#isCreature) when it HAS crew (702.122); one with no crew keyword becomes a
   // creature only by its own words (Weatherlight Compleated's phyresis counters, Phantom Train, Honeymoon Hearse): a plain artifact
   // to the engine, its change_type making it a creature (before, it was "never crewed" and could never be one)
@@ -1694,6 +1699,7 @@ function finishDef(def) {
     if (a.kind === 'activated') {
       const rz = require('./read/activated').read(a, def);
       if (rz.zone === 'hand') { def.handAbilities.push(rec); return; }
+      if (rz.zone === 'exile') { rec.gyKeep = true; (def.exileAbilities = def.exileAbilities || []).push(rec); return; }   // T3 (Torrent Elemental; only on a card that has one)
       if (rz.zone === 'graveyard' || rz.zone === 'command') { if (rz.gyKeep) rec.gyKeep = true; if (rz.gyExileKinds) rec.gyExileKinds = rz.gyExileKinds; (rz.zone === 'command' ? def.cmdAbilities : def.gyAbilities).push(rec); return; }
     }
     // T249 (Clamavus: "Each creature you control gets +1/+1 for each +1/+1 counter on it", its "for each …" filed as the pump's
@@ -3323,4 +3329,4 @@ function cdaNoEffects(def) {
     if (!require('./read/set_pt').early(e, a, d) || !e.rd || e.rd.form !== 'cda') a.effects = [];
   }
 }
-module.exports = { cleaveDef, TOKEN_KEYWORDS, awakenClause, everyType, keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };
+module.exports = { entryOf, cleaveDef, TOKEN_KEYWORDS, awakenClause, everyType, keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };

@@ -69,6 +69,9 @@ function readWords(a, e, def) {
   // All-Powerful): Game#emit doubles your permanents' draw triggers; "If turning a face-down permanent face up causes …"
   // (Panoptic Projektor): their turned_face_up triggers
   if (/^if a player drawing a card causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/.test(t)) return { st: { kind: 'event_trigger_extra', event: 'draw' } };
+  // trip3 (Wayta, Trainer Prodigy): "If a creature you control being dealt damage causes a triggered ability of a permanent you control
+  // to trigger, …": Game#_damageTriggers repeats your permanents' dealt_damage triggers set off by damage to your creature
+  if (/^if a creature you control being dealt damage causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/.test(t)) return { st: { kind: 'dmgd_trigger_extra' } };
   if (/^if turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/.test(t)) return { st: { kind: 'event_trigger_extra', event: 'turned_face_up' } };
   { const x = require('./trigger_cast_spell').extraOf(t); if (x && /^if you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/.test(t)) return { st: x }; }
   // T103: "As long as Cloud is equipped, if a triggered ability of …": the condition is read by read/branch.js (its printed

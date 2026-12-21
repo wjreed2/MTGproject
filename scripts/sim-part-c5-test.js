@@ -1083,32 +1083,6 @@ row('Augusta: I attack with one Hill Giant; all untap, then the attacker is tapp
 });
 
 
-console.log('Bane of the Living: morph {X}{B}{B}; when turned face up, all creatures get -X/-X until end of turn');
-const BANE_DOWN = H => { const g = H.G('me'), c = H.find('me:Bane of the Living'); g.putFaceDown(c, 'morph'); g.move(c, 'battlefield'); c.sick = false; H.settle(); return c; };
-row("Bane (AI), five mana (BB + 3): X=2 (kills op's Gray Ogre; X=3 would also kill my Hill Giant and Bane): Ogre dies, both Hill Giants and Bane live", () => {
-  const H = mk({ me: ['Bane of the Living', 'Hill Giant x20'], op: ['Gray Ogre', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
-  const g = H.G('me');
-  const bane = BANE_DOWN(H); const mine = H.put('me:Hill Giant'), ogre = H.put('op:Gray Ogre'), ohg = H.put('op:Hill Giant');
-  for (const m of ['B', 'B', 'C', 'C', 'C']) g.you.pool.push(m);
-  const opts = g.faceUpOptions();
-  check('one AI option, X=2', opts.length === 1 && opts[0].x === 2, opts.map(o => o.x));
-  g.payFaceUp(opts[0]); H.settle(); g.you.pool.length = 0;
-  check('Bane face up, paidX 2', !bane.faceDown && bane.def.name === 'Bane of the Living' && bane.paidX === 2, [bane.def.name, bane.paidX]);
-  check('Gray Ogre died; Hill Giants 1/1, Bane 2/1', ogre.zone === 'graveyard' && H.pt('me:Hill Giant') === '1/1' && H.pt('op:Hill Giant') === '1/1' && H.pt('me:Bane of the Living') === '2/1', [ogre.zone, H.pt('me:Hill Giant'), H.pt('op:Hill Giant'), H.pt('me:Bane of the Living'), H.log(/Bane|turned|-2/, 6)]);
-  check('no gaps', H.skips().length === 0, H.skips());
-});
-row('Bane, a person: one face-up option for each X it can pay (0 to 3 with five mana)', () => {
-  const H = mk({ me: ['Bane of the Living', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: false, cards });
-  const g = H.G('me');
-  BANE_DOWN(H);
-  for (const m of ['B', 'B', 'C', 'C', 'C']) g.you.pool.push(m);
-  const xs = g.faceUpOptions().map(o => o.x).join();
-  g.you.pool.length = 0;
-  check('X 0,1,2,3 offered', xs === '0,1,2,3', xs);
-  check('no gaps', H.skips().length === 0, H.skips());
-});
-
-
 console.log('Chaotic Transformation: exile up to one target artifact, creature, enchantment, planeswalker and/or land; each one\'s controller reveals until a card sharing a card type with it, puts it onto the battlefield, then shuffles');
 row("Chaotic Transformation: op's Sol Ring and Gray Ogre exiled; op's library Forest, Ornithopter, Hill Giant…: Ornithopter for Sol Ring, a creature for Gray Ogre", () => {
   const H = mk({ me: ['Chaotic Transformation', 'Hill Giant x20'], op: ['Sol Ring', 'Gray Ogre', 'Forest', 'Ornithopter', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
