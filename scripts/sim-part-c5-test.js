@@ -1367,5 +1367,27 @@ wsRow("Spellbook, a 20: copies of each card exiled with it (Divination from befo
   check('Divination drew two, Bolt dealt 3, no mana; both still exiled with the Spellbook', g.you.hand.length - h0 === 2 && dealt === 3 && dv.zone === 'exile' && dv.exiledWith === sb && bolt.zone === 'exile' && bolt.exiledWith === sb, [g.you.hand.length - h0, dealt, dv.zone, dv.exiledWith === sb, bolt.zone, bolt.exiledWith === sb, H.log(/Bolt|Divination|roll|copy/i, 8)]);
 });
 
+
+const PARTING = 'The Parting of the Ways';
+console.log("The Parting of the Ways: I exile the top five; each nonland one gets time counters equal to its mana value and suspend; II time travel twice; III for each opponent destroy up to one target artifact that player controls");
+row("Parting of the Ways: I suspends the nonland cards with mana-value time counters (Forest not); II time travel twice; III one artifact of each opponent's destroyed", () => {
+  const H = mk({ me: [PARTING, 'Hill Giant', 'Forest', 'Divination', 'Lightning Bolt', 'Gray Ogre', 'Hill Giant x20'], op: ['Ornithopter', 'Hill Giant x20'], op2: ['Ornithopter', 'Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  const lib = g.you.library;
+  const want = ['Hill Giant', 'Forest', 'Divination', 'Lightning Bolt', 'Gray Ogre'].map(n => H.find('me:' + n, ['library']));
+  for (const c of want) lib.splice(lib.indexOf(c), 1); lib.unshift(...want);
+  H.put('op:Ornithopter'); H.put('op2:Ornithopter');
+  H.put('me:' + PARTING); H.settle();
+  const tc = c => (c.counters || {}).time || 0;
+  check('I: five exiled; Hill Giant 4, Divination 3, Bolt 1, Ogre 3 time counters, each suspended; Forest none, not suspended', want.every(c => c.zone === 'exile') && tc(want[0]) === 4 && tc(want[2]) === 3 && tc(want[3]) === 1 && tc(want[4]) === 3 && want.filter(c => !c.def.isLand).every(c => g.hasSuspend(c)) && !want[1].gainedSuspend && tc(want[1]) === 0, [want.map(c => c.def.name + ':' + c.zone + ':' + tc(c) + ':' + !!g.hasSuspend(c)), H.log(/Parting|exile|time|suspend/, 8)]);
+  const before = want.map(tc);
+  H.turn('me', {});
+  const after = want.map(tc);
+  check('II: the suspended cards moved by time travel twice (with the upkeep tick): each changed', want.filter(c => !c.def.isLand).every((c, i) => c.zone !== 'exile' || tc(c) !== before[want.indexOf(c)]), [before, after, want.map(c => c.zone), H.log(/time travel|time counter|II/, 8)]);
+  H.turn('me', {});
+  check("III: each opponent's Ornithopter destroyed", !H.G('op').bf.some(o => o.def.name === 'Ornithopter') && !H.G('op2').bf.some(o => o.def.name === 'Ornithopter'), [H.G('op').bf.map(o => o.def.name), H.G('op2').bf.map(o => o.def.name), H.log(/destroy|Ornithopter|III/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

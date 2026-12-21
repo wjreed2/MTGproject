@@ -692,7 +692,7 @@ DONE.push('web-slinging', 'beam me up');
 // no such effect (All of History, All at Once: no spell effect at all) is unread.
 SPECIAL['time travel'] = (def, lines) => {
   const all = [def, def.backDef].filter(Boolean).flatMap(d => ['statics', 'triggers', 'activated'].flatMap(z => (d[z] || []).flatMap(r => (r.a && r.a.effects) || [])));
-  const deep = e => !!e && typeof e === 'object' && ((e.op === 'proliferate' && (/time travel/i.test(String(e.text || '') + ' ' + String(e.keyword || '')) || e.counter_kind === 'time')) || Object.keys(e).some(k => k !== 'rd' && !k.startsWith('_') && (Array.isArray(e[k]) ? e[k].some(deep) : e[k] && typeof e[k] === 'object' && deep(e[k]))));   // (a repeat around it: The Tenth Doctor)
+  const deep = e => !!e && typeof e === 'object' && ((e.op === 'proliferate' && (/time travel/i.test(String(e.text || '') + ' ' + String(e.keyword || '')) || e.counter_kind === 'time')) || (e.op === 'remove_counter' && /^time travel(?:, then time travel)+\.?$/i.test(String(e.text || '').trim())) || Object.keys(e).some(k => k !== 'rd' && !k.startsWith('_') && (Array.isArray(e[k]) ? e[k].some(deep) : e[k] && typeof e[k] === 'object' && deep(e[k]))));   // (a repeat around it: The Tenth Doctor)
   return all.some(deep) ? { param: null, restriction: null, cost: null, n: 1 } : { unread: lines.find(l => /time travel/i.test(l)) || '(no time travel effect in the data)' };
 };
 DONE.push('time travel');

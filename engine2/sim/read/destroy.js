@@ -146,6 +146,9 @@ function classify(e, rd, w0, at, def, a, own) {
   { const om = /^destroy all ([a-z]+)s or all ([a-z]+)s\. ([a-z]+)s destroyed this way can'?t be regenerated\.?$/.exec(lc(String((a && a.text) || '')).trim());
     const ty = f.all && !f.controller && !f.text && (f.types || []).length === 1 ? f.types[0] : null;
     if (om && ty && (ty === om[1] || ty === om[2]) && (w === 'destroy all ' + om[1] + 's or all ' + om[2] + 's' || /^[a-z]+s destroyed this way can'?t be regenerated$/.test(w))) w = 'destroy all ' + ty + 's' + (ty === om[3] ? ". they can't be regenerated" : ''); }
+  // c5c34c (The Parting of the Ways III): "for each opponent, destroy up to one target artifact that player controls": up to one target
+  // among each opponent's permanents, each its own choice (rd.eachOpp; effects.js removeTargets)
+  if (/^for each opponent, destroy up to one target [a-z ,-]+? that player controls$/.test(w) && who === 'each_opponent' && (e.target.n_targets === 1 || (!e.target.n_targets && e.n && e.n.value === 1)) && e.target.up_to) { w = w.replace(/^for each opponent, /, ''); rd.eachOpp = true; }
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   // e2 (Crooked Scales): the flip's own wordless "If you win the flip" destroy is the sentence that says so, not the last one

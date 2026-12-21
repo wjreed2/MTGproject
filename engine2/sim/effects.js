@@ -6072,7 +6072,7 @@ const OPS = {
     }
     if (rd.form === 'card_suspend') {
       if (ctx.announcing) return false;
-      const cs = [...new Set([].concat(rd.way ? [] : ctx.last || [], rd.way && ctx.selfExiled ? [ctx.selfExiled] : [], ctx.exiled || []))].filter(o => o && o.zone === 'exile' && !(rd.way && (o.home || g).hasSuspend(o)));   // (T326 rd.way: each card this ability exiled that has no suspend)
+      const cs = [...new Set(ctx.suspendOnly ? ctx.suspendOnly : [].concat(rd.way ? [] : ctx.last || [], rd.way && ctx.selfExiled ? [ctx.selfExiled] : [], ctx.exiled || []))].filter(o => o && o.zone === 'exile' && !(rd.way && (o.home || g).hasSuspend(o)));   // (T326 rd.way: each card this ability exiled that has no suspend)
       for (const o of cs) { o.gainedSuspend = true; g.note(`    ${o.def.name} gains suspend`); }
       return cs.length > 0;
     }
@@ -6249,6 +6249,13 @@ const OPS = {
     // Every wording decision is read once by read/put_counter.js (e.rd); this reads the fields only.
     const rd = RD_PC.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {};
     if (rd.unread) return skip(g, ctx, 'put_counter: ' + rd.unread);
+    if (rd.form === 'per_exiled_mv') {   // c5c34c (The Parting of the Ways I): time counters equal to its mana value on each nonland card exiled
+      if (ctx.announcing) return false;
+      const cs = (ctx.exiled || []).filter(o => o && o.zone === 'exile' && (!rd.nonland || !o.def.isLand));
+      for (const o of cs) { const n = o.def.mv || 0; if (n > 0) o.counters = Object.assign({}, o.counters || {}, { [rd.kind]: ((o.counters || {})[rd.kind] || 0) + n }); g.note(`    ${o.def.name}: ${n} ${rd.kind} counter${n === 1 ? '' : 's'}`); }
+      ctx.last = cs; ctx.suspendOnly = cs;   // ("If it doesn't have suspend, it gains suspend": these, not the lands)
+      return cs.length > 0;
+    }
     if (rd.form === 'evt_obj') {   // T326 (Aegis of the Legion, read/put_counter.js): on the event's creature
       if (ctx.announcing) return false;
       const o = ctx.evt && ctx.evt.obj; if (!o || o.zone !== 'battlefield') return false;
@@ -6715,6 +6722,8 @@ const OPS = {
     const rd = e.rd || RRC.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'remove counters: ' + rd.unread);
     if (rd.form === 'by') return false;
+    // c5c34c (The Parting of the Ways II): "Time travel, then time travel." (read/remove_counter.js): time travel (701.55a) that many times
+    if (rd.form === 'time_travel') { if (ctx.announcing) return false; let any = false; for (let i = 0; i < rd.n; i++) any = OPS.proliferate(g, { op: 'proliferate', keyword: 'Time Travel', text: 'Time travel.', rd: { form: 'time_travel' } }, ctx) || any; return any; }
     if (rd.form === 'undo_put') {   // T326 (Bounty of the Hunt): at the next cleanup step, one off each creature per counter it got
       if (ctx.announcing) return false;
       const each = (ctx.putEach || []).slice(), k = rd.kind;

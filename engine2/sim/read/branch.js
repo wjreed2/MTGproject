@@ -122,6 +122,7 @@ function turnWhen(once, h, raw) {
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage', 'bounce', 'discard']);   // T55
 const READ = [
+  [/^for each nonland card exiled this way$/, () => ({ k: 'per_exiled_rider' })],   // c5c34c (The Parting of the Ways: read/put_counter.js per_exiled_mv does the each; true as it runs)
   // c5c34c (The Seventh Doctor): the controller chooses a card in hand, the defending player guesses whether its mana value is
   // greater than the artifacts its controller controls (filter.js guess_mv: ctx.guessCard; effects.js play_from_zone pool 'guess')
   [/^choose a card in your hand\. defending player guesses whether that card'?s mana value is greater than the number of artifacts you control\. if they guessed wrong$/, () => ({ k: 'guess_mv', vs: 'artifacts' })],

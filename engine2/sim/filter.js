@@ -2340,6 +2340,7 @@ function evalRd(g, rd, ctx, src) {
       g.note(`    ${g.name} chooses a card (mana value ${c.def.mv || 0}); ${dfn ? dfn.name : 'the defending player'} guesses ${guessGreater ? 'greater' : 'not greater'} than ${arts}: ${wrong ? 'wrong' : 'right'}`);
       return wrong;
     }
+    case 'per_exiled_rider': return true;   // c5c34c (The Parting of the Ways: the put_counter's own each)
     case 'gy_tax_rider': return false;   // c5c34c (Mavinda: the rider is the cast's, Game#spellCost gyTaxUnlessOwn)
     case 'exiled_way_n': return !!ctx && (ctx.exiledWayN || 0) >= rd.n;   // c5c34c (Portent of Calamity)
     case 'exiled_n': { if (!src) return undefined; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src).length >= rd.n; }
