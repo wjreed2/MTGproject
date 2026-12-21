@@ -19877,6 +19877,7 @@ function estimate(g, list, ctx) {
       v += ok ? 4 + (hid.def.mv || 0) : -5; continue;
     }
     if (/^(venture into the dungeon|you take the initiative|(then )?the ring tempts you)\.?$/i.test(String(e.text || '').trim())) { v += 2.5; continue; }
+    if (e.op === 'modal' && e.rd && e.rd.form === 'room_door') { v += g.bf.some(o => o.zone === 'battlefield' && isRoomObj(o) && !o.unlocked && !g.isForeign(o)) ? 3 : 0; continue; }   // trip3 (Marina Vendrell): a locked door of our Room unlocked for free
     if (e.op === 'incubate_flip') { const o = ctx && ctx.src; v += o && !g.isCreature(o) && o.counters && o.counters['+1/+1'] > 0 ? 3 : -5; continue; }
     if (e.op === 'gain_life' && e.rd && e.rd.form === 'exchange_stat' && e.rd.who === 'you') { const o = ctx && ctx.src; v += o && o.zone === 'battlefield' && g.isCreature(o) && (e.rd.stat === 'power' ? g.chars(o).power : g.chars(o).toughness) > g.you.life ? 3 : -5; continue; }   // (T326: Evra's power)
     switch (e.op) {
