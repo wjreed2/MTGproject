@@ -271,8 +271,7 @@
     ],
     "Game of Chaos": [
      "the deck check never saw this work: If you lose the flip, you lose 1 life and that opponent gains 1 life, and that player decides whether to flip again.",
-     "the deck check never saw this work: If you win the flip, you gain 1 life and target opponent loses 1 life, and you decide whether to flip again.",
-     "the engine can't yet do: Flip a coin. If you win the flip, you gain 1 life and target opponent loses 1 life, and you decide whether to flip again. If you lose the flip, you lose 1 life and that opponent gains 1 life, and that player decides whether to flip again. Double the life stakes with each flip."
+     "the deck check never saw this work: If you win the flip, you gain 1 life and target opponent loses 1 life, and you decide whether to flip again."
     ],
     "Increasing Vengeance": [
      "the deck check never saw this work: Copy target instant or sorcery spell you control.",
@@ -673,9 +672,6 @@
     "Delayed Blast Fireball": [
      "the deck check never saw this work: Delayed Blast Fireball deals 2 damage to each opponent and each creature they control.",
      "the deck check never saw this work: If this spell was cast from exile, it deals 5 damage to each opponent and each creature they control instead."
-    ],
-    "Dream Devourer": [
-     "the deck check never saw this work: Whenever you foretell a card, this creature gets +2/+0 until end of turn."
     ],
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
