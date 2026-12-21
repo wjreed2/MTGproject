@@ -411,6 +411,7 @@ function family(s) {
   // T25: "the number of differently named lands you control" (All-Fates Scroll; K5's strange new worlds): the distinct names among
   // your lands (filter.js quantity, the data's of.text 'differently named lands you control')
   if (/^(?:the number of |for each )?differently named lands you control$/.test(s)) return { what: 'count', count: 'namedLands', whose: 'you', t25: true };
+  if (/^(?:the number of |for each )?differently named tokens you control$/.test(s)) return { what: 'count', count: 'namedTokens', whose: 'you' };   // c5c34c (Neriv, Crackling Vanguard: filter.js quantity)
   // T22: 'the number of counters it had on it' (Felisa: "whenever a nontoken creature you control dies"): the dies event's
   // creature as it last existed (608.2h; Game#move lastCounters), every kind
   // (T181: "if it had one or more counters on it, you may put that number of +1/+1 counters on target creature", Yuna, Grand
@@ -582,7 +583,8 @@ function readOf(n) {
     if (/^cast this turn from anywhere other than your hand$/i.test(String(of.text || '').trim()) && (of.types || []).join() === 'spell') return { what: 'castLog', notHand: true, words: of.text, t22: true };   // T222: Surge of Brilliance, filed as a count of spells
     if (/^card types among spells you'?ve cast this turn$/i.test(String(of.text || '').trim())) return { what: 'castLog', cardTypes: true, words: of.text, t22: true };   // T326: April O'Neil, Hacktivist (filter.js castLog: the distinct card types, 205.2a)
     if (/^tapped creatures? its controller controls$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'hostCtlTapped', words: of.text, t22: true };   // T212: Observed Stasis (the enchanted creature's controller)
-    if (/^differently named lands you control$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'namedLands', whose: 'you', words: of.text };   // T25: All-Fates Scroll (filter.js quantity)
+    if (/^differently named lands you control$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'namedLands', whose: 'you', words: of.text };
+    if (/^differently named tokens you control$/i.test(String(of.text || '').trim()) && of.token) return { what: 'count', count: 'namedTokens', whose: 'you', words: of.text };   // c5c34c (Neriv, Crackling Vanguard)   // T25: All-Fates Scroll (filter.js quantity)
     // P35c: "each opponent who can't discard a card" filed as a count: the players the step before found unable (ctx.couldntDiscardWho / couldntWho)
     if (/^(?:each )?(?:opponents?|players?) who can'?t\b/i.test(String(of.text || '').trim())) return { what: 'carry', step: 'couldnt', words: of.text };
     // P35c: "card types among cards in your graveyard" / "charge counters on it" filed as a count: the family reads them, not the filter

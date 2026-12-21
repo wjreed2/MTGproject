@@ -1119,6 +1119,9 @@ function readIncrease(e, a, def) {
   // e2 (Carth the Lion): "Planeswalkers' loyalty abilities you activate cost an additional [+1] to activate." (606.4, 118.8): a
   // loyalty cost N becomes N+k (Game#loyMore; loyaltyOptions and activateLoyalty)
   { const q = a.kind === 'static' && /^planeswalkers'? loyalty abilities you activate cost an additional \[\+(\d+)\] to activate\.?$/i.exec(trim(at || text)); if (q) return { scope: 'loyalty_more', n: +q[1] }; }
+  // c5c34c (Mavinda, Students' Advocate): "it costs {8} more to cast this way" under "If that spell doesn't target a creature you control":
+  // the graveyard permission's rider (read/play_from_zone.js taxUnlessOwn; Game#spellCost gyTaxUnlessOwn)
+  if (/^it costs \{\d+\} more to cast this way\.?$/i.test(trim(text)) && /\byou may cast target [a-z ]+ card from your graveyard this turn\. if that spell doesn'?t target a creature you control, it costs \{\d+\} more to cast this way\b/i.test(at)) return { scope: 'by', by: 'play_from_zone' };
   return { unread: 'cost increase: ' + (text || at).slice(0, 160) };
 }
 /** cards.js buildDef: read every cost line and every cost effect of the def once. */

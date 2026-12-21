@@ -206,6 +206,7 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Chancellor of the Spires): "You may reveal this card from your opening hand. If you do, at the beginning of the first
   // upkeep, …": the reveal is made before the game (game.js openingHandActions, read/trigger_phase.js rd.opening), not by the trigger
   if (e.op === 'reveal' && /^(?:you may )?reveal this card from your opening hand$/.test(w) && /^you may reveal this card from your opening hand\. if you do, at the beginning of the first upkeep, /.test(lc(at || ''))) return set('by', { by: 'opening', pub: true });
+  if (e.op === 'reveal' && /^its controller reveals cards from the top of their library until they reveal a card that shares a card type with it$/.test(w) && lc(at || '').includes('for each permanent exiled this way, its controller reveals cards from the top of their library until they reveal a card that shares a card type with it, puts that card onto the battlefield, then shuffles')) return set('by', { by: 'repeat_for_each', pub: true });   // c5c34c (Chaotic Transformation: repeat_for_each 'polymorph_each')
   if (e.op === 'reveal' && /^put it into your hand, whether or not you reveal it$/.test(w)) return set('last_to_hand', { pub: false });
   // e2 (Devourer of Destiny): "Look at the top four cards of your library. You may put one of those cards back on top of your library.
   // Exile the rest.": one of the looked-at cards kept on top (effects.js 'keep_one_top'); the rest are read/exile.js 'looked_rest'

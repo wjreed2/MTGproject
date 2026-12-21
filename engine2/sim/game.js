@@ -6923,6 +6923,18 @@ class Game {
         obj._tgtCost = true;
       }
     }
+    // c5c34c (Mavinda, Students' Advocate; effects.js gy_target o.gyTaxUnlessOwn): cast from the graveyard this way it costs {N} more
+    // unless it targets a creature you control: the full-cost choice of targetIf (601.2f; a spell that targets no permanent pays it)
+    if (obj.gyTaxUnlessOwn && obj.zone === 'graveyard' && obj.gyCastUntil === this.turnSeq) {
+      const n = obj.gyTaxUnlessOwn, mine = x => !!x && x.zone === 'battlefield' && (x.home || this) === this && this.isCreature(x);
+      cost.generic += n;
+      if ((RC.aimsAtPermanents(d) || /\bany (?:other )?target\b/i.test(d.text || "")) && this.bf.some(mine) && !obj.payFull) {
+        const was = obj.targetIf, wasCut = obj.targetIfCut;
+        obj.targetIf = { fits: x => (!was || was.fits(x)) && mine(x), perm: true, tax: false };
+        obj.targetIfCut = { generic: n + ((wasCut && wasCut.generic) || 0), pips: ((wasCut && wasCut.pips) || []).slice(), life: (wasCut && wasCut.life) || 0 };
+        obj._tgtCost = true; cut += n;
+      }
+    }
     // Undaunted (702.125a): {1} less for each opponent, per instance: printed, a static's, a "next spell" grant (Võx).
     { const n = (d.keywords.has('undaunted') ? 1 : 0) + this.spellKwCount(obj, 'undaunted', obj.zone) + this.spellGrantsNow(obj, 'undaunted', obj.zone, true) + (obj.playUndaunted && obj.zone === 'exile' ? 1 : 0);   // (T326: Durnan's permission)
       if (n) cut += n * (this.table ? this.livingOpps().length : 1); }

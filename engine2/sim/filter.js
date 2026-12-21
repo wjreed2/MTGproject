@@ -1847,6 +1847,7 @@ function quantity0(g, n, ctx, dflt) {
     // Sisay: "for each color among other legendary permanents you control".
     // K5: the data also holds it as { types: ['land'], controller: 'you', text: 'differently named' } (strange new worlds: The Traveler)
     if (/^differently named lands you control$/i.test(String(of.text || '').trim()) || (/^differently named$/i.test(String(of.text || '').trim()) && (of.types || []).length === 1 && /^land$/i.test(of.types[0]) && of.controller === 'you' && !of.zone)) return new Set(g.bf.filter(o => o.def.isLand || (g.isLandObj && g.isLandObj(o))).map(o => o.def.name)).size;   // All-Fates Scroll
+    if (/^differently named tokens you control$/i.test(String(of.text || '').trim()) && of.token) return new Set(g.bf.filter(o => o.isToken && !o.phasedOut).map(o => o.def.name)).size;   // c5c34c (Neriv, Crackling Vanguard)
     if (/^legendary,? counted by colou?r$/i.test(String(of.text || '').trim())) { const os = select(g, Object.assign({}, of, { text: 'legendary' }), ctx && ctx.src, null); return new Set(os.flatMap(o => o.def.colors || [])).size; }
     // "…for each creature your opponents control" (Riot Control): the other players' battlefields at a table.
     if (g.table && of.controller === 'opp' && (!of.zone || of.zone === 'battlefield')) return g.foreignBf().filter(o => matches(g, of, o, ctx && ctx.src, ctx && ctx.evt && ctx.evt.obj)).length;
@@ -2321,6 +2322,7 @@ function evalRd(g, rd, ctx, src) {
       const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src);
       return ex.some(o => [...o.def.types].some(ty => it.def.types.has(ty)));
     }
+    case 'gy_tax_rider': return false;   // c5c34c (Mavinda: the rider is the cast's, Game#spellCost gyTaxUnlessOwn)
     case 'exiled_way_n': return !!ctx && (ctx.exiledWayN || 0) >= rd.n;   // c5c34c (Portent of Calamity)
     case 'exiled_n': { if (!src) return undefined; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src).length >= rd.n; }
     case 'host_tapped': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; return rd.neg ? !h.tapped : !!h.tapped; }
@@ -2552,7 +2554,8 @@ function evalRd(g, rd, ctx, src) {
     case 'cr_entered_last': return g.table ? (g.crEnteredLast || []).some(o => !rd.other || o !== src) : undefined;   // Table#_beginTurn
     case 'had_to_atk': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const h = o.home || g; return !!h.mustAttackNow(o); }
     // (T326, Thaumaton Torpedo: a changeling has every creature type only (702.73a), not an artifact type such as Spacecraft or Vehicle)
-    case 'atk_sub': { const l = g.attackersKey === g.turnKey ? g.attackersList || [] : []; const notCr = /^(?:spacecraft|vehicle|equipment|treasure|food|clue|aura|saga|planet)$/.test(rd.sub); return l.filter(o => (o.def.subLc || []).includes(rd.sub) || (o.def.changeling && !notCr)).length >= rd.n; }   // Game: attackersList
+    case 'atk_sub': { const l = g.attackersKey === g.turnKey ? g.attackersList || [] : []; if (rd.sub === 'commander') return l.filter(o => o.isCommander).length >= rd.n;   // c5c34c: "a commander" is no creature type (Neriv, Crackling Vanguard; before: a changeling counted, a commander never)
+      const notCr = /^(?:spacecraft|vehicle|equipment|treasure|food|clue|aura|saga|planet)$/.test(rd.sub); return l.filter(o => (o.def.subLc || []).includes(rd.sub) || (o.def.changeling && !notCr)).length >= rd.n; }   // Game: attackersList
     // e2 (Suppressor Skyguard): "if that player has another opponent who isn't being attacked": an opponent of the attacking player,
     // not you, that no attacker attacks (as atk_opps counts the players being attacked)
     case 'atk_spare_opp': { const ag = (ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.table && g.table.active) || null; if (!ag || ag === g || !ag.table) return undefined; const c = ag.combat; if (!c) return undefined;

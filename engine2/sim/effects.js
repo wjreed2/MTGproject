@@ -9041,7 +9041,7 @@ const OPS = {
         if (ctx.announcing) return false;
         const o = (rd.chooseOnly ? pickOne() : pick || [])[0];
         if (!o || o.zone !== 'graveyard') return false;
-        o.gyCastUntil = g.turnSeq; o.gyCastTurn = g.table ? g.table.turnId() : null; o.gyExileAfter = !!rd.exileAfter;
+        o.gyCastUntil = g.turnSeq; o.gyCastTurn = g.table ? g.table.turnId() : null; o.gyExileAfter = !!rd.exileAfter; o.gyTaxUnlessOwn = rd.taxUnlessOwn || 0;   // (c5c34c: Mavinda's {8} rider, Game#spellCost)
         g.note(`    may cast ${o.def.name} from the graveyard this turn`);
         return true;
       }
@@ -10396,6 +10396,22 @@ const OPS = {
       return did;
     }
     // T144 (read/repeat_for_each.js 'copy_counted'): one copy of each permanent the count names, those fixed before any copy
+    if (rd.form === 'polymorph_each') {   // c5c34c (Chaotic Transformation; read/repeat_for_each.js): for each permanent this exiled, in turn order of its controller
+      if (ctx.announcing) return false;
+      const TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'kindred', 'land', 'planeswalker'];
+      const outs = [...new Set(ctx.exiled || [])].filter(o => o && o.zone === 'exile' && o.def);
+      let did = false;
+      for (const o of outs) {
+        const h = o.exiledCtl || o.home || g; if (!h || h.eliminated || !h.you) continue;
+        const ts = TYPES.filter(t => o.def.types.has(t));
+        const seen = []; let hit = null;
+        for (const c of h.you.library.slice()) { seen.push(c); if (ts.some(t => c.def.types.has(t))) { hit = c; break; } }
+        h.note(`    ${h.name} reveals ${seen.length} card${seen.length === 1 ? '' : 's'} for ${o.def.name}${hit ? ': ' + hit.def.name : ' (none shares a card type)'}`);
+        if (hit) { h.move(hit, 'battlefield'); did = hit.zone === 'battlefield' || did; }
+        h.shuffle(h.you.library); h.dirty();
+      }
+      return did;
+    }
     if (rd.form === 'copy_counted') {
       if (ctx.announcing) return false;
       const isMod = o => (!!o.counters && Object.values(o.counters).some(v => v > 0)) || g.bf.some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura));

@@ -761,7 +761,11 @@ function classify(e, rd, w, at, def, a) {
     return;
   }
   // ── a permission on cards in your graveyard ──
-  if (from === 'graveyard' && !rd.free && /^you may cast target\b/.test(w) && (e.duration === 'eot' || /\bthis turn\b/.test(w))) { rd.form = 'gy_target'; rd.exileAfter = /exile it instead|exile that card instead/.test(at); return; }
+  if (from === 'graveyard' && !rd.free && /^you may cast target\b/.test(w) && (e.duration === 'eot' || /\bthis turn\b/.test(w))) { rd.form = 'gy_target'; rd.exileAfter = /exile it instead|exile that card instead/.test(at);
+    // c5c34c (Mavinda, Students' Advocate): "If that spell doesn't target a creature you control, it costs {8} more to cast this way."
+    // (Game#spellCost gyTaxUnlessOwn: the tax, or targets that include a creature you control; the data's branch and cost_increase are this)
+    { const tx = /\bif that spell doesn'?t target a creature you control, it costs \{(\d+)\} more to cast this way\b/.exec(at); if (tx) rd.taxUnlessOwn = +tx[1]; }
+    return; }
   if (from === 'graveyard' && !rd.free && /^choose target [a-z ]*card in your graveyard\. you may cast that card this turn\.?$/.test(w || at.replace(/^[^:]*:\s*/, ''))) { rd.form = 'gy_target'; return; }
   // "…then choose an instant or sorcery card in your graveyard. You may cast it this turn. If that spell would be put into
   // your graveyard, exile it instead." (Mission Briefing): chosen on resolution, not targeted
@@ -981,8 +985,8 @@ function classify(e, rd, w, at, def, a) {
     if (/for as long as you control (?:this|~|it\b)|for as long as [^.,]*? remains on the battlefield/.test(wSelf)) rd.whileSrc = true;
     // T20: "During any turn you attacked with a token, you may play that card" (Neyali, Suns' Vanguard): for as long as it is
     // exiled, on each turn the condition holds (rd.when, asked by Game#exilePlayable)
-    { const dm = /^during any turn you attacked with an? ([a-z]+), you may play (?:that card|it)$/.exec(w);
-      if (dm && !rd.dur) { const RB = require('./branch'), c = RB.read({ text: 'if you attacked with a ' + dm[1] + ' this turn' }); if (c && !c.unread && c.k !== 'text') { rd.dur = 'exiled'; rd.when = { text: 'if you attacked with a ' + dm[1] + ' this turn' }; return; } } }
+    { const dm = /^during any turn you attacked with an? ([a-z]+), you may play (?:that card|it|those cards|them)$/.exec(w);   // (c5c34c: "those cards", Neriv, Crackling Vanguard: the data's condition is these words, condRead)
+      if (dm && !rd.dur) { const RB = require('./branch'), c = RB.read({ text: 'if you attacked with a ' + dm[1] + ' this turn' }); if (c && !c.unread && c.k !== 'text') { rd.dur = 'exiled'; rd.when = { text: 'if you attacked with a ' + dm[1] + ' this turn' }; if (e.condition && lc(e.condition.text).trim().replace(/\.$/, '') === 'during any turn you attacked with a ' + dm[1]) rd.condRead = true; return; } } }
     // e2 (Robber of the Rich): "During any turn you attacked with a Rogue, you may cast that card and you may spend mana as though it
     // were mana of any color to cast that spell.": the data split the "during" off as the condition; the same as Neyali's (rd.when)
     { const ct = e.condition && /^during any turn you attacked with an? ([a-z]+)\.?$/.exec(lc(e.condition.text).trim());

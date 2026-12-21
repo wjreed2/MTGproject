@@ -438,6 +438,10 @@ function readWords(s, e, a, kind, def) {
   // T278: "Destroy up to X target artifacts. If X is 5 or more, for each artifact destroyed this way, create a token that's a copy
   // of it." (Red Sun's Twilight): the artifacts the destroy before it destroyed (ctx.died; 608.2h: as they last existed on the
   // battlefield, 707.2), one copy of each; "those tokens" the copies made; rd.pool 'died'
+  // c5c34c (Chaotic Transformation): "For each permanent exiled this way, its controller reveals cards from the top of their library
+  // until they reveal a card that shares a card type with it, puts that card onto the battlefield, then shuffles." (effects.js
+  // repeat_for_each 'polymorph_each': the whole of it; the sub's reveal and put are this form's, read/reveal.js 'by')
+  if (s === 'for each permanent exiled this way, its controller reveals cards from the top of their library until they reveal a card that shares a card type with it, puts that card onto the battlefield, then shuffles') return { form: 'polymorph_each' };
   // c5c34c (Foggy Swamp Visions): "Exile X target creature cards from graveyards. For each creature card exiled this way, create a
   // token that's a copy of it.": the cards the exile before it took (ctx.exiled), still in exile; rd.pool 'exiled_way'
   if (/^for each creature card exiled this way, create a token that'?s a copy of it$/.test(s) && sub.length === 1 && ['create_token', 'clone', 'copy_permanent'].includes(sub0.op)

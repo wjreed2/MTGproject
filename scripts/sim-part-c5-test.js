@@ -1108,5 +1108,56 @@ row('Bane, a person: one face-up option for each X it can pay (0 to 3 with five 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log('Chaotic Transformation: exile up to one target artifact, creature, enchantment, planeswalker and/or land; each one\'s controller reveals until a card sharing a card type with it, puts it onto the battlefield, then shuffles');
+row("Chaotic Transformation: op's Sol Ring and Gray Ogre exiled; op's library Forest, Ornithopter, Hill Giant…: Ornithopter for Sol Ring, a creature for Gray Ogre", () => {
+  const H = mk({ me: ['Chaotic Transformation', 'Hill Giant x20'], op: ['Sol Ring', 'Gray Ogre', 'Forest', 'Ornithopter', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const og = H.G('op');
+  const sr = H.put('op:Sol Ring'), ogre = H.put('op:Gray Ogre');
+  const top = ['Forest', 'Ornithopter'].map(n => { const c = H.find('op:' + n, ['library', 'hand']); const z = og.you[c.zone]; z.splice(z.indexOf(c), 1); c.zone = 'library'; return c; }); og.you.library.unshift(...top);
+  H.cast('me:Chaotic Transformation', { pool: ['R', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('Sol Ring and Gray Ogre exiled', sr.zone === 'exile' && ogre.zone === 'exile', [sr.zone, ogre.zone, H.log(/exile|reveals/i, 8)]);
+  check("Ornithopter on op's battlefield (shares artifact with Sol Ring); Forest still in the library", top[1].zone === 'battlefield' && og.bf.includes(top[1]) && top[0].zone === 'library', [top.map(o => o.zone), H.log(/reveals/, 4)]);
+  check("a second creature (a Hill Giant) on op's battlefield for Gray Ogre", og.bf.filter(o => o.def.name === 'Hill Giant').length === 1, og.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+
+const NERIV = 'Neriv, Crackling Vanguard';
+console.log("Neriv, Crackling Vanguard: whenever it attacks, exile cards from the top equal to the number of differently named tokens you control; during any turn you attacked with a commander, you may play those cards");
+for (const cmd of [true, false]) row(`Neriv attacks (two Goblin tokens: one name) ${cmd ? 'as my commander: the one card exiled is playable this turn' : 'not a commander: the card is exiled, not playable'}`, () => {
+  const H = mk({ me: [NERIV, 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const nv = H.put('me:' + NERIV); H.settle(); if (cmd) nv.isCommander = true;
+  let top = null, playable = null;
+  H.turn('me', { main1: () => { top = g.you.library[0]; }, attack: [['me:' + NERIV, 'op']], main2: () => { playable = g.exilePlayable(top); } });
+  check('two Goblins; exactly one card (the top) exiled by the attack', g.bf.filter(o => o.def.name === 'Goblin').length === 2 && (top.zone === 'exile' || top.zone === 'battlefield' || top.zone === 'stack' || top.zone === 'graveyard'), [top.def.name, top.zone, H.log(/exile|Neriv/i, 6)]);
+  check(cmd ? 'playable in main 2 (attacked with a commander)' : 'not playable', cmd ? (playable === true || top.zone !== 'exile') : (playable === false && top.zone === 'exile'), [playable, top.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+
+const MAVINDA = "Mavinda, Students' Advocate";
+console.log("Mavinda, Students' Advocate: {0}: you may cast target instant or sorcery card from your graveyard this turn; if that spell doesn't target a creature you control, it costs {8} more");
+row("Mavinda: the card picked may be cast this turn; Giant Growth on my creature costs {G}; Lightning Bolt costs {R} only aimed at my creatures, else {8}{R}; Divination (no target) {10}{U}", () => {
+  const H = mk({ me: [MAVINDA, 'Giant Growth', 'Lightning Bolt', 'Divination', 'Hill Giant x20'], op: ['Gray Ogre', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:' + MAVINDA); H.put('me:Hill Giant'); H.put('op:Gray Ogre');
+  const gg = H.find('me:Giant Growth'), lb = H.find('me:Lightning Bolt'), dv = H.find('me:Divination');
+  for (const c of [gg, lb, dv]) g.move(c, 'graveyard');
+  H.settle();
+  const r = H.activate('me:' + MAVINDA, 0, {});
+  const picked = [gg, lb, dv].filter(c => c.gyCastUntil === g.turnSeq);
+  check('activated: one card may be cast from the graveyard this turn, with the {8} rider', r === true && picked.length === 1 && picked[0].gyTaxUnlessOwn === 8, [r, picked.map(c => c.def.name), H.log(/Mavinda|may cast/, 4)]);
+  for (const c of [gg, lb, dv]) { c.gyCastUntil = g.turnSeq; c.gyCastTurn = H.t.turnId ? H.t.turnId() : null; c.gyTaxUnlessOwn = 8; }
+  const cg = g.spellCost(gg), cb = g.spellCost(lb), cbFit = lb.targetIf, cbFull = lb.targetIfCut, cd = g.spellCost(dv);
+  check('Giant Growth {G} (must target a creature I control)', cg.generic === 0 && cg.pips.join('') === 'G' && !!gg.targetIf, [JSON.stringify(cg)]);
+  check('Lightning Bolt {R} limited to my creatures; {8} more to aim anywhere', cb.generic === 0 && !!cbFit && cbFit.fits(g.bf.find(o => o.def.name === 'Hill Giant')) && !cbFit.fits(H.G('op').bf.find(o => o.def.name === 'Gray Ogre')) && cbFull && cbFull.generic === 8, [JSON.stringify(cb), cbFull]);
+  check('Divination {10}{U} (it targets nothing)', cd.generic === 10, JSON.stringify(cd));
+  H.cast('me:Giant Growth', { from: 'graveyard', pool: ['G'] }); H.settle();
+  check('Giant Growth cast from the graveyard for {G}: Hill Giant 6/6', H.pt('me:Hill Giant') === '6/6', [H.pt('me:Hill Giant'), gg.zone, H.log(/Giant Growth/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
