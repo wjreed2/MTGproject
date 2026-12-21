@@ -88,6 +88,7 @@ function listOf(effs, out) {
   return out;
 }
 
+const LAND_AURA_GRANTS = /\breturn it to the battlefield\. it'?s an aura enchantment with enchant (forest|island|swamp|mountain|plains|land) you control and "enchanted (?:forest|island|swamp|mountain|plains|land) has '[^']+' and '[^']+'\.?'?"\.?$/;
 function read(e, a, def, cl) {
   if (!e || !OPS.has(e.op)) return null;
   const key = keyOf(e, a);
@@ -197,6 +198,15 @@ function read(e, a, def, cl) {
   if (e.op === 'return_from_gy' && /^put all commanders you own from the command zone and from your graveyard into your hand$/.test(words) && (e.zone_from === 'command' || e.zone_from === 'graveyard') && e.zone_to === 'hand') {
     Object.assign(rd, { form: 'commanders', zone: e.zone_from, to: 'hand' }); return rd; }
   classify(e, rd, words, lc(a && a.text), def, a);
+  // T326 (Old-Growth Troll): "… return it to the battlefield. It's an Aura enchantment with enchant Forest you control and "Enchanted
+  // Forest has '<ability>' and '<ability>'."": the data files the Aura sentence (change_type) and each granted ability (grant_ability)
+  // apart: they are this return's (rdBy; change_type form 'by'); the Aura enters on a land of that type its controller controls
+  // (rd.landAura.grants: the grant_ability effects whose st the Aura gives its land, Game#rules landAuraSts)
+  if (e.op === 'reanimate' && a && !rd.landAura && LAND_AURA_GRANTS.test(lc(a.text || '').trim())) {
+    const m = LAND_AURA_GRANTS.exec(lc(a.text || '').trim()), gs = (a.effects || []).filter(x => x && x.op === 'grant_ability');
+    if (gs.length === 2) { rd.landAura = { type: m[1], grants: true };
+      for (const x of gs) Object.defineProperty(x, 'rdBy', { value: 'reanimate', configurable: true, writable: true, enumerable: false }); }
+  }
   // T326 (Revivify): "15+ | Return those cards from your graveyard to the battlefield", "those cards" the row before's: the data's own
   // filter ("creature … put there from the battlefield this turn"), every one of them
   if (rd.form === 'evt' && /^return those cards from your graveyard to the battlefield$/.test(String(rd.own || '')) && e.target && e.target.object && /^put there from the battlefield this turn$/i.test(String(e.target.object.text || ''))) { rd.form = 'pick'; rd.obj = 'pick'; rd.all = true; }   return rd;

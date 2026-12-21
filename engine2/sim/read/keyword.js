@@ -1666,9 +1666,10 @@ SPECIAL.cipher = (def, lines) => {
   return def.types && (def.types.has('instant') || def.types.has('sorcery')) ? r : { unread: 'cipher on a card that is not an instant or sorcery' };
 };
 // K7: freerunning (702.173a): "Freerunning [mana cost]" (rd.cost; cards.js def.freerunning, Game#castable mode 'freerunning'
-// once an Assassin or commander of ours dealt combat damage to a player this turn). A cost that is not mana ("Freerunning—Return
-// a blue creature you control to its owner's hand", Escape Detection) is unread.
-SPECIAL.freerunning = (def, lines) => kwCost(def, lines, 'freerunning', { x: true });
+// once an Assassin or commander of ours dealt combat damage to a player this turn).
+// (T326, Escape Detection: "Freerunning—Return a blue creature you control to its owner's hand": a cost that is not mana is read as
+// its parts, cost {0}: Game#castable checks them (optPartsOk), Game#cast pays them (payOptParts))
+SPECIAL.freerunning = (def, lines) => kwCost(def, lines, 'freerunning', { x: true, parts: true });
 // K7: blight (keyword action: that player puts N -1/-1 counters on a creature they control). Each printed line naming it is
 //   a cost  "As an additional cost to cast this spell, [you may] blight N[ or pay {c}]." (read/cost.js, part cost:additional),
 //           "<costs>, Blight N[, …]: …" (read/activated.js, part activated), "Ward—Blight N." (read/ward.js, keyword:ward):

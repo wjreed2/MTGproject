@@ -446,6 +446,9 @@ function readAbility(a, def) {
         if (cond) for (const x of a.effects || []) if (x && x.op === 'grant_keyword' && !x.condition) x.condition = cond;
         continue; }
       if (pk) { put(e, { unread: (a.text || '').slice(0, 120), parked: pk, _t: (a.text || '').length }); continue; } }
+    // T326 (Old-Growth Troll): "… return it to the battlefield. It's an Aura enchantment with enchant Forest you control and …": the
+    // reanimate's (read/reanimate.js landAura grants)
+    if (/\breturn it to the battlefield\. it'?s an aura enchantment with enchant (?:forest|island|swamp|mountain|plains|land) you control and "enchanted (?:forest|island|swamp|mountain|plains|land) has '[^']+' and '[^']+'\.?'?"\.?$/.test(lc(a.text || '').trim()) && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; let r = null; try { r = require('./reanimate').read(x, a, def); } catch (_) {} return !!(r && r.landAura && r.landAura.grants); })) { put(e, { form: 'by', by: 'reanimate', _t: (a.text || '').length }); continue; }
     // e2 (Fang, Roku's Companion): "… return this card to the battlefield under your control. He's a Spirit in addition to his other
     // types.": the returned card's added subtype is the reanimate's (read/reanimate.js addSub)
     if (/\breturn this card to the battlefield under your control\. (?:he|she)'?s an? [a-z]+ in addition to (?:his|her) other types\.?$/.test(lc(a.text || '').trim()) && (a.effects || []).some(x => x && x.op === 'reanimate')) { put(e, { form: 'by', by: 'reanimate', _t: (a.text || '').length }); continue; }
@@ -520,6 +523,13 @@ function readAbility(a, def) {
       if (okScope && sp.subs && (sp.subs.add || []).length === 1 && sp.subs.add[0] === '$type' && !sp.types) { sp.offBfChosen = true; put(e, { form: 'part', of: first, _t: T }); continue; }
       if (okScope && JSON.stringify((sp.types || {}).add) === '["artifact"]' && !sp.subs) { sp.offBfTypes = { types: ['artifact'], of: 'creature' }; put(e, { form: 'part', of: first, _t: T }); continue; }
     }
+    // T326 (Rukarumel, Biologist): "Slivers you control and nontoken creatures you control are the chosen type in addition to their other
+    // creature types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield.", the
+    // type chosen as it entered: the shape's scope is either kind (scope.anyOf, layers.js fits), the cards off the battlefield as
+    // Arcane Adaptation's (offBfChosen: filter.js extraSubs)
+    if (def && (a.effects || []).filter(x => x && OPS.has(x.op)).length === 1 && /^slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types\. the same is true for creature spells you control and creature cards you own that aren't on the battlefield\.?$/.test(lc(a.text).trim().replace(/\s+/g, ' ')) && require('./choose').enterChoices(def).some(c => c && c.kind === 'creature_type')) {
+      put(e, { form: 'shape', scope: { k: 'each', filter: { types: ['creature'], controller: 'you', all: null }, whose: 'you', other: false, anyOf: [{ sub: ['Sliver'] }, { token: false }] }, dur: { k: 'static' }, sp: { subs: { add: ['$type'], kind: 'creature' }, chosen: 'src', harm: false, quoted: null, offBfChosen: true }, _t: T }); continue;
+    }
     // ea806f (Leyline of Transformation, Conspiracy): both sentences filed as this one effect, with no shape beside it: "Creatures you
     // control are the chosen type[ in addition to their other types]. The same is true for creature spells you control and creature
     // cards you own that aren't on the battlefield." with a creature type chosen as it entered: the whole static, added (offBfChosen)
@@ -528,6 +538,12 @@ function readAbility(a, def) {
         const add = / in addition to their other types\./.test(lc(a.text));
         put(e, { form: 'shape', scope: { k: 'each', filter: { types: ['creature'], controller: 'you', all: null }, whose: 'you', other: false }, dur: { k: 'static' }, sp: Object.assign({ subs: add ? { add: ['$type'], kind: 'creature' } : { set: ['$type'], kind: 'creature' }, chosen: 'src', harm: false, quoted: null }, add ? { offBfChosen: true } : { offBfChosenSet: true }), _t: T }); continue;
     }
+    // T326 (Celestial Dawn): "Nonland permanents you control are white. The same is true for spells you control and nonland cards you
+    // own that aren't on the battlefield.": the colour on the battlefield (a static shape, layers.js) and on those cards elsewhere
+    // (sp.offBfColors -> def.rdOffColors: filter.js colsOf)
+    { const cm = /^nonland permanents you control are (white|blue|black|red|green)\. the same is true for spells you control and nonland cards you own that aren't on the battlefield\.?$/.exec(lc(a.text).trim().replace(/\s+/g, ' '));
+      if (cm && def && (a.effects || []).filter(x => x && OPS.has(x.op)).length === 1) { const c = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cm[1]];
+        put(e, { form: 'shape', scope: { k: 'each', filter: { nonland: true, controller: 'you', all: null }, whose: 'you', other: false }, dur: { k: 'static' }, sp: { colors: { set: [c] }, harm: false, offBfColors: { set: [c], of: 'nonland' } }, _t: T }); continue; } }
     if (e.target && e.target.object && /aren't on the battlefield/.test(lc(e.target.object.text || '')) && !ownS) {
       const first = sibs.find(x => x !== e && x.rd && x.rd.form === 'shape');
       const same = sents.some(s => /^the same is true for creature spells you control and creature cards you own that aren't on the battlefield\.?$/.test(lc(s).trim()));
@@ -720,6 +736,7 @@ function parse(def) {
     { const ol = st.filter(x => x.rd.sp.offBfLands && x.rd.sp.subs && x.rd.sp.subs.add).flatMap(x => x.rd.sp.subs.add); Object.defineProperty(d, 'rdOffLands', { value: ol.length ? ol : null, enumerable: false, writable: true, configurable: true }); }
     Object.defineProperty(d, 'rdOffCreatures', { value: st.some(x => x.rd.sp.offBfCreatures), enumerable: false, writable: true, configurable: true });
     { const ot = st.map(x => x.rd.sp.offBfTypes).filter(Boolean); Object.defineProperty(d, 'rdOffTypes', { value: ot.length ? ot : null, enumerable: false, writable: true, configurable: true }); }   // T22
+    { const oc = st.map(x => x.rd.sp.offBfColors).filter(Boolean); if (oc.length) Object.defineProperty(d, 'rdOffColors', { value: oc, enumerable: false, writable: true, configurable: true }); }   // T326 (Celestial Dawn)
     Object.defineProperty(d, 'rdOffChosen', { value: st.some(x => x.rd.sp.offBfChosen), enumerable: false, writable: true, configurable: true });   // T22 (Arcane Adaptation)
     if (st.some(x => x.rd.sp.offBfChosenSet)) Object.defineProperty(d, 'rdOffChosenSet', { value: true, enumerable: false, writable: true, configurable: true });   // ea806f (Conspiracy)
     for (const x of d.rdShape || []) if (x.levelPT) st.push(x);   // a leveler's striation P/T boxes (k7e.js, read earlier by read/keyword.js)

@@ -61,14 +61,14 @@ function interpretText(text) {
   // T69: "each permanent with the most votes or tied for most votes" (Council's Judgment): the objects the ability's own vote
   // put on top (effects.js runVote ctx.votes.top), as the effect resolves
   eat(/\b(?:with )?(?:the )?most votes or tied for (?:the )?most votes\b/g, (g, o) => { const rc = (g.table || g).runCtx; return !!(rc && rc.votes && rc.votes.top && rc.votes.top.includes(o)); });
-  eat(/\b(?:that's|that is|that are) one or more colou?rs\b/g, (g, o) => (o.def.colors || []).length > 0);
+  eat(/\b(?:that's|that is|that are) one or more colou?rs\b/g, (g, o) => colsOf(g, o).length > 0);
   eat(/\bwhose power and toughness (?:aren'?t|are not) equal\b/g, (g, o) => { const ch = (o.home || g).chars(o); return ch.power !== ch.toughness; });   // T326 (Gilt-Leaf Winnower)
-  eat(/\b(?:that|which) (?:isn'?t|is not|aren'?t|are not) all colou?rs\b/g, (g, o) => (o.def.colors || []).length < 5);   // T306 (Iridian Maelstrom)
+  eat(/\b(?:that|which) (?:isn'?t|is not|aren'?t|are not) all colou?rs\b/g, (g, o) => colsOf(g, o).length < 5);   // T306 (Iridian Maelstrom)
   // T145: "enchanted permanent, as long as it is a creature" / "enchanted creature, as long as it is blue" (Rune of Might,
   // Clawing Torment, Helm of the Ghastlord): the data's static condition on the object itself, asked of it now
   { const CW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
     const lm = /,? as long as it is (?:an? )?(creature|artifact|land|enchantment|white|blue|black|red|green)$/.exec(rest);
-    if (lm) { const w = lm[1]; eat(/,? as long as it is (?:an? )?(?:creature|artifact|land|enchantment|white|blue|black|red|green)$/, (g, o) => (CW[w] ? (o.def.colors || []).includes(CW[w]) : w === 'creature' ? (o.zone === 'battlefield' ? (o.home || g).isCreature(o) : !!o.def.isCreature) : o.def.types.has(w))); } }
+    if (lm) { const w = lm[1]; eat(/,? as long as it is (?:an? )?(?:creature|artifact|land|enchantment|white|blue|black|red|green)$/, (g, o) => (CW[w] ? colsOf(g, o).includes(CW[w]) : w === 'creature' ? (o.zone === 'battlefield' ? (o.home || g).isCreature(o) : !!o.def.isCreature) : o.def.types.has(w))); } }
   // T195 (Everything Comes to Dust, read/exile.js convokeShare): src is the spell; its convokedWith (Game#cast) as they were paid
   eat(/\bexcept those that share a creature type with a creature that convoked this spell\b/g, (g, o, src) => { const cv = (src && src.convokedWith) || [], os = subsOf(o.home || g, o); return !cv.some(c => { const cs = subsOf(c.home || g, c); return !!os.length && !!cs.length && (!!o.def.changeling || !!c.def.changeling || os.some(t => cs.includes(t))); }); });   // 702.73a
   eat(/\b(?:that|which) crewed (?:it|this vehicle) this turn\b/g, (g, o, src) => !!(src && src.crewersTurn && src.crewersKey === (src.home || g).turnKey && src.crewersTurn.includes(o)));   // T226 (Game#crew)
@@ -111,7 +111,7 @@ function interpretText(text) {
     { const hm = /(?:\bthat (?:has|have)|^\s*has) (?:a|an|one or more) ([a-z0-9+\/-]+) counters? on (?:it|them)\b/.exec(rest);
       if (hm) { const k = hm[1]; eat(/(?:\bthat (?:has|have)|^\s*has) (?:a|an|one or more) [a-z0-9+\/-]+ counters? on (?:it|them)\b/g, (g, o) => k === 'counter' ? !!o.counters && Object.values(o.counters).some(v => v > 0) : ((o.counters || {})[k] || 0) > 0); } }
     // P13c: "all other creatures that share a color with it" (Spreading Plague): with the event's object (603.10a: as it last was)
-    eat(/\bthat shares? a colou?r with (?:it|that creature)\b/g, (g, o, src, ref) => { const r = ref || src; if (!r || o === r) return false; const rc = (r.def.colors || []); return (o.def.colors || []).some(c => rc.includes(c)); });
+    eat(/\bthat shares? a colou?r with (?:it|that creature)\b/g, (g, o, src, ref) => { const r = ref || src; if (!r || o === r) return false; const rc = (r.def.colors || []); return colsOf(g, o).some(c => rc.includes(c)); });
     // "Creatures that share a color / a creature type with equipped creature" (Konda's Banner): the source's host, as it is now
     // (itself too: it shares its own colours and types). A changeling has every creature type (702.73a).
     eat(/(?:\bthat )?\bshares? a colou?r with (?:equipped|enchanted) creature\b/g, (g, o, src) => { const h = src && src.attachedTo; if (!h || h.zone !== 'battlefield') return false;
@@ -412,13 +412,13 @@ function interpretText(text) {
   eat(/\bnon-?basic\b/g, (g, o) => !o.def.supertypes.has('basic'));
   eat(/\bbasic\b/g, (g, o) => o.def.supertypes.has('basic'));
   eat(/\bnon-?token\b/g, (g, o) => !o.isToken);
-  for (const [w, c] of [['white', 'W'], ['blue', 'U'], ['black', 'B'], ['red', 'R'], ['green', 'G']]) eat(new RegExp('\\bnon-?' + w + '\\b', 'g'), (g, o) => !(o.def.colors || []).includes(c));
-  eat(/\bcolou?rless\b/g, (g, o) => !(o.def.colors || []).length);
-  eat(/\bmulticolou?red\b/g, (g, o) => (o.def.colors || []).length > 1);
+  for (const [w, c] of [['white', 'W'], ['blue', 'U'], ['black', 'B'], ['red', 'R'], ['green', 'G']]) eat(new RegExp('\\bnon-?' + w + '\\b', 'g'), (g, o) => !colsOf(g, o).includes(c));
+  eat(/\bcolou?rless\b/g, (g, o) => !colsOf(g, o).length);
+  eat(/\bmulticolou?red\b/g, (g, o) => colsOf(g, o).length > 1);
   // "white or black creature card" (Dreams of the Dead): either colour, not both
   { const CW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, m = /\b(white|blue|black|red|green) or (white|blue|black|red|green)\b/.exec(rest);
-    if (m) { const a = CW[m[1]], b = CW[m[2]]; eat(new RegExp(m[0], 'g'), (g, o) => (o.def.colors || []).includes(a) || (o.def.colors || []).includes(b)); } }
-  for (const [w, c] of [['white', 'W'], ['blue', 'U'], ['black', 'B'], ['red', 'R'], ['green', 'G']]) eat(new RegExp('\\b' + w + '\\b', 'g'), (g, o) => (o.def.colors || []).includes(c));
+    if (m) { const a = CW[m[1]], b = CW[m[2]]; eat(new RegExp(m[0], 'g'), (g, o) => colsOf(g, o).includes(a) || colsOf(g, o).includes(b)); } }
+  for (const [w, c] of [['white', 'W'], ['blue', 'U'], ['black', 'B'], ['red', 'R'], ['green', 'G']]) eat(new RegExp('\\b' + w + '\\b', 'g'), (g, o) => colsOf(g, o).includes(c));
   // "Commander creatures you own" (Noble Heritage, the Backgrounds; 903.3): the commanders of the source's controller only, not every
   // player's ("you own" alone stays neutral above)
   eat(/\bcommanders? (?:creatures? )?you own\b/g, (g, o, src) => { const me = (src && src.home) || g; return !!o.isCommander && (o === me.commander || o === me.commander2); });
@@ -672,11 +672,11 @@ function interpretText(text) {
       eat(new RegExp("\\b(?:that )?(?:isn'?t|is not) exactly " + w + ' colou?rs?\\b', 'g'), (g, o) => cols(g, o) !== n);
       eat(new RegExp("\\b(?:that'?s|that is) exactly " + w + ' colou?rs?\\b', 'g'), (g, o) => cols(g, o) === n);
     } }
-  eat(/\bmonocolou?red\b/g, (g, o) => (o.def.colors || []).length === 1);                                   // 105.2b: exactly one colour
+  eat(/\bmonocolou?red\b/g, (g, o) => colsOf(g, o).length === 1);                                   // 105.2b: exactly one colour
   eat(/\bnon-?snow\b/g, (g, o) => !(o.def.supertypes && o.def.supertypes.has('snow')));
   eat(/\bsnow\b/g, (g, o) => !!(o.def.supertypes && o.def.supertypes.has('snow')));                            // 205.4a supertype
   { const cm = /\b(?:that'?s |that are |that is )?(one|two|three|four|five) or more colou?rs\b/.exec(rest);
-    if (cm) { const n = WORD_NUM[cm[1]]; eat(/\b(?:that'?s |that are |that is )?(?:one|two|three|four|five) or more colou?rs\b/g, (g, o) => (o.def.colors || []).length >= n); } }
+    if (cm) { const n = WORD_NUM[cm[1]]; eat(/\b(?:that'?s |that are |that is )?(?:one|two|three|four|five) or more colou?rs\b/g, (g, o) => colsOf(g, o).length >= n); } }
   eat(/\bwith \{x\} in (?:its|their) mana costs?\b/g, (g, o) => /\{x\}/i.test(String((o.def.cost && o.def.cost.raw) || '')));   // 107.3
   // T310: "each creature that entered the battlefield under your control this turn" (Shaile, Dean of Radiance): entered this turn
   // under the seat that controls it now (Game#move obj.enteredBy; one that changed control since does not count)
@@ -864,7 +864,7 @@ function matches(g, f, obj, src, ref, opts) {
   if (f.token != null && !!obj.isToken !== !!f.token) return false;
   if (f.named && lc(f.named) !== lc(d.name)) return false;
   if (f.colors && f.colors.length) {
-    const cols = d.colors || [];
+    const cols = colsOf(g, obj);
     if (!f.colors.some(c => (c === 'C' ? cols.length === 0 : cols.includes(c)))) return false;
   }
   if (f.mv_cmp && !cmp(d.mv + (obj.zone === 'stack' ? obj.castX || 0 : 0), f.mv_cmp)) return false;
@@ -1920,6 +1920,11 @@ function quantity0(g, n, ctx, dflt) {
   // "Whenever you attack with one or more creatures, untap up to X lands, where X is the greatest power among those creatures"
   // (Shriekwood Devourer): the creatures attacking (the you_attack event comes after they are declared)
   if (/^the greatest power among those creatures$/.test(f.trim()) && ctx && ctx.evt && ctx.evt.amount != null) return Math.max(0, ...g.bf.filter(o => o.attacking && g.isCreature(o)).map(o => g.chars(o).power));
+  // T326 (Coram, the Undertaker): "the greatest power among creature cards in all graveyards": the printed power of each creature
+  // card in every player's graveyard (0 with none; a */* card's power counts as 0 there, 208.2a: its ability works only on the stack
+  // and battlefield)
+  if (/^the greatest power among creature cards in all graveyards$/.test(f.trim())) { const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+    return Math.max(0, ...gs.flatMap(h => h.you.graveyard).filter(o => o.def.types.has('creature')).map(o => (Number.isFinite(+o.def.basePower) ? +o.def.basePower : 0))); }
   { // "the greatest power among non-Human creatures you control"
     const gp = /^the greatest power among (?:non-([a-z]+) )?creatures you control$/.exec(f.trim());
     if (gp) return Math.max(0, ...g.bf.filter(o => g.isCreature(o) && !(gp[1] && o.def.subLc.includes(gp[1]))).map(o => g.chars(o).power));
@@ -2216,6 +2221,17 @@ function offBfCreature(d) {
  */
 /** T22: card types an effect gives a card off the battlefield (Biotransference: your creature spells and cards are artifacts;
  *  Encroaching Mycosynth: your permanent spells and nonland permanent cards): read/change_type.js rdOffTypes */
+/** T326 (Celestial Dawn): an object's colours: off the battlefield, the colour a permanent gives your spells and your nonland cards
+ *  that aren't on the battlefield (read/change_type.js rdOffColors); on the battlefield, layers.js has already given it. */
+function colsOf(g, o) {
+  const cs = (o && o.def && o.def.colors) || [];
+  if (!o || !o.def || o.zone === 'battlefield' || !g) return cs;
+  const h = (o.zone === 'stack' && o.controller) || o.home || g;
+  let out = cs;
+  for (const x of (h && h.bf) || []) { const oc = x.def.rdOffColors; if (!oc || x.faceDown || x.phasedOut) continue;
+    for (const c of oc) if (c.of !== 'nonland' || !(o.def.isLand || o.def.types.has('land'))) out = c.set; }
+  return out;
+}
 function offBfTypes(g, obj) {
   if (!obj || obj.zone === 'battlefield' || !obj.def) return [];
   const d = obj.def, h = (obj.zone === 'stack' && obj.controller) || obj.home || g, out = [];
@@ -3780,4 +3796,4 @@ function countable(q) {
 }
 /** Is `o` goaded now (701.15): its own goad, an Equipment's "equipped creature is goaded", or a static goad (Game#sameNameGoader). */
 function isGoaded(g, o) { return (!!o.goad && (o.goad.whileCtl ? o.goad.whileCtl === (o.home || g) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
-module.exports = { isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow };
+module.exports = { colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow };

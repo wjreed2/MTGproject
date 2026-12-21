@@ -426,7 +426,8 @@ function spellFits(G, f, o, src, F) {
   return adjFits(f.adj || {}, o, src, G);
 }
 function adjFits(a, o, src, G) {
-  const d = o.def, sup = d.supertypes || new Set(), subs = d.subLc || [], cols = d.colors || [];
+  const d = o.def, sup = d.supertypes || new Set(), subs = d.subLc || [];
+  const F = G && require('../filter'), cols = F && F.colsOf ? F.colsOf(G, o) : d.colors || [];   // T326 (Celestial Dawn: your spells' colour off the battlefield)
   if (a.legendary != null && (sup.has('legendary') || !!d.isLegendary) !== a.legendary) return false;
   if (a.snow && !sup.has('snow')) return false;
   if (a.historic && !(sup.has('legendary') || d.isLegendary || d.types.has('artifact') || subs.includes('saga'))) return false;

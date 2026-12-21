@@ -482,7 +482,7 @@ function readWith(a, line, selfName) {
     if (rd.parts.some(p => p.k === 'hand_exile')) { rd.zone = 'hand'; rd.handExile = true; }
     else if (rd.parts.some(p => p.k === 'hand_reveal')) { rd.zone = 'hand'; rd.handStay = true; rd.handReveal = true; }
     else if (o === 'discard this card' || o === 'discard this card (from hand)' || (c.discard === 1 && !o && (/cycling\b/i.test(String(a.text || "")) || /\bdiscard this card\b/.test(head)))) rd.zone = 'hand';
-    else if (o === 'exile this card from your graveyard') rd.zone = 'graveyard';
+    else if (o === 'exile this card from your graveyard') { rd.zone = 'graveyard'; rd.gyManaSelf = true; }
     else if (/\b(return|put) this card (?:and (?:up to one other )?target [a-z]+ card )?from your graveyard\b/i.test(String(a.text || "")) && !(c.sacrifice && (c.sacrifice.or_self || /^this\b/i.test(c.sacrifice.text || '')))) {
       // P19: a sacrifice of another permanent ("Sacrifice a land", Earthquake Dragon) is paid from the battlefield; the ability still works here.
       const m = /^exile (?:an?|one) ((?:[a-z]+)(?: or [a-z]+)?) card from your graveyard$/.exec(o);

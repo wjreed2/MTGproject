@@ -141,8 +141,9 @@ console.log('An ability is countered too (Prodigal Sorcerer at a ward {2} creatu
 {
   const { t, g, put } = pod([['Prodigal Sorcerer'], ['Kitesail Larcenist']]);
   const me = g[0], op = g[1];
-  const ps = put(me, 'Prodigal Sorcerer');
+  // (the Larcenist first: its enters trigger would make the Sorcerer a Treasure, cd068d070)
   const k = put(op, 'Kitesail Larcenist');
+  const ps = put(me, 'Prodigal Sorcerer');
   me.pilot.chooseEnemyTargets = (gg, c, n) => c.filter(o => o === k).slice(0, n);
   me.pilot.chooseTargets = me.pilot.chooseEnemyTargets;
   const rec = ps.def.activated[0];
