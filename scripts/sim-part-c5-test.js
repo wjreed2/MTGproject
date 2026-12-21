@@ -1537,5 +1537,42 @@ row("Mother of Runes aims at Hill Giant (not Agrus): no trigger", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+const MONK = 'Monk Class';
+console.log("Monk Class: the second spell you cast each turn costs {1} less; level 2 bounces up to one nonland permanent; level 3 exiles the top card each upkeep, castable from exile while you've cast another spell this turn");
+row("second spell {1} less: Bolt, then Divination with only {U}{U}; Divination first with {U}{U} can't be cast", () => {
+  const H = mk({ me: [MONK, 'Lightning Bolt', 'Divination', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:' + MONK);
+  check('Divination first: {U}{U} is not enough', H.cast('me:Divination', { pool: ['U', 'U'] }) === null);
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'op' });
+  const h0 = g.you.hand.length;
+  check('Divination second: cast with {U}{U}', !!H.cast('me:Divination', { pool: ['U', 'U'] }) && g.you.hand.length - h0 === 1, [g.you.hand.length - h0, H.log(/Divination|draw/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("levels 2 and 3; upkeep exiles Lightning Bolt; not castable until another spell is cast; then cast from exile; still castable next turn while exiled", () => {
+  const H = mk({ me: [MONK, 'Lightning Bolt', 'Divination', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const mc = H.put('me:' + MONK); const ohg = H.put('op:Hill Giant');
+  H.activate('me:' + MONK, 0, { pool: ['W', 'U'], aim: 'op:Hill Giant' }); H.settle();
+  check('level 2: Hill Giant bounced', mc.level === 2 && ohg.zone !== 'battlefield', [mc.level, ohg.zone, H.log(/Monk|return|Hill Giant/, 6)]);
+  H.activate('me:' + MONK, 1, { pool: ['C', 'W', 'U'] }); H.settle();
+  check('level 3', mc.level === 3, mc.level);
+  const lb = H.find('me:Lightning Bolt', ['library']); g.you.library.splice(g.you.library.indexOf(lb), 1); g.you.library.unshift(lb);
+  H.put('me:Divination', 'hand');
+  let before = null, after = null, ol = null;
+  H.turn('me', { main2: () => {
+    const bx = g.you.exile.find(c => c.def.name === 'Lightning Bolt');
+    before = !!bx && g.exilePlayable(bx);
+    H.cast('me:Divination', { pool: ['U', 'U', 'C'], keepTurn: true });
+    after = !!bx && g.exilePlayable(bx);
+    ol = o.you.life; H.cast('me:Lightning Bolt', { from: 'exile', mode: 'exile', pool: ['R'], aim: 'op', keepTurn: true }); ol -= o.you.life;
+  } });
+  check('Bolt exiled at upkeep, not castable before another spell', before === false, [before, H.log(/exile|Bolt/, 6)]);
+  check('castable after Divination', after === true, after);
+  check('Bolt cast from exile: op loses 3', ol === 3, [ol, H.log(/Bolt/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

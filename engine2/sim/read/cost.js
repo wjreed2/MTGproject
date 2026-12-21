@@ -999,9 +999,9 @@ function readReduction(e, a, def) {
   // "The second spell you cast each turn costs {1} less" (Uthros Psionicist): Game#spellCost asks you.spellsThisTurn
   // T100: the same words as the scope itself, no condition (Alisaie Leveilleur: applies_to "the second spell you cast each turn")
   const NTH = /^the second spell you cast each turn\.?$/i;
-  const nthScope = !e.condition && filter && !filter.types && !filter.sub && NTH.test(String(filter.text || '').trim());
+  const nthScope = !e.condition && filter && (!filter.types || (filter.types.length === 1 && lc(filter.types[0]) === 'spell')) && !filter.sub && NTH.test(String(filter.text || '').trim());   // (c5c34c Monk Class: types ['spell'])
   const nth = nthScope || (e.condition && NTH.test(String(e.condition.text || '').trim()));
-  if (nth) { out.nth = 2; if (filter && filter.text && !filter.types && !filter.sub) out.filter = {}; }   // (any spell: the words name only which one)
+  if (nth) { out.nth = 2; if (filter && filter.text && (!filter.types || nthScope) && !filter.sub) out.filter = {}; }   // (any spell: the words name only which one)
   // T326 (Patrician Geist): "Spells you cast from your graveyard cost {1} less" with the scope's words filed as the condition:
   // the scope (filter.js "cast from your graveyard": the zone the spell is cast from)
   else if (e.condition && /^spells you cast from your graveyard$/i.test(String(e.condition.text || '').trim()) && (!(filter && filter.text) || /^(?:spells you )?(?:cast )?from your graveyard$/i.test(String(filter.text).trim()))) out.filter = Object.assign({}, filter, { text: 'cast from your graveyard' });

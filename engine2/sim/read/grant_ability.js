@@ -660,6 +660,11 @@ function formOf(a, e, def) {
     if (c) return { form: 'exile_tick_cast', kind: c[1], less: +c[2] }; }
   const obj = (e.target && e.target.object) || null;
   const kw = lc(e.keyword).trim();
+  // c5c34c (Monk Class, level 3): "exile the top card of your library. For as long as it remains exiled, it has "You may cast this
+  // card from exile as long as you've cast another spell this turn."": the card just exiled may be cast while it stays exiled, the
+  // condition asked each time (effects.js exile_cast_if: o.playWhen, Game#exilePlayable)
+  if (a && a.kind === 'triggered' && obj && obj.zone === 'exile' && e.duration === 'while_condition' && /\bfor as long as it remains exiled, it has "you may cast this card from exile as long as you'?ve cast another spell this turn\.?"/.test(lc(at))
+    && sub.length === 1 && sub[0].op === 'play_from_zone' && sub[0].condition && require('./branch').read(sub[0].condition).k === 'turn') return { form: 'exile_cast_if', cond: sub[0].condition };
   // "target attacking creature without flying gains flying until end of turn" filed as an ability grant with the keyword and no
   // words of its own (Landroval, Horizon Witness): the keyword grant's (effects.js kw_now -> grant_keyword)
   if (/^(?:flying|trample|haste|vigilance|lifelink|deathtouch|first strike|double strike|menace|reach|hexproof|indestructible)$/.test(kw) && !text.trim() && !gr && !sub.length && e.duration === 'eot' && !e.condition && obj && e.target && e.target.n_targets === 1) return { form: 'kw_now', kws: [kw] };

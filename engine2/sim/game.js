@@ -2882,7 +2882,7 @@ class Game {
     if (o.playNotTypes && o.playNotTypes.some(t => o.def.types.has(t))) return false;   // T326: "noncreature spells"
     if (o.playLife && this.you.life < (o.def.mv || 0)) return false;                    // T301: paid with life (119.4)
     if (o.playColors && !o.playColors.some(c => (o.def.colors || []).includes(c))) return false;   // P15e: "red spells from among them"
-    if (o.playWhen && F.condition(this, o.playWhen.cond, { src: o.playWhen.src }) !== true) return false;   // T20: asked each turn (Neyali)
+    if (o.playWhen && F.condition(this, o.playWhen.cond, o.playWhen.beforeCast ? { src: o.playWhen.src, beforeCast: true } : { src: o.playWhen.src }) !== true) return false;   // T20: asked each turn (Neyali)
     if (o.warpedAt) return o.warpedAt !== this.turnMark();                              // K4: warped out (702.185a): castable from exile after that turn, for as long as it stays exiled
     if (o.playWhile && !(o.playWhile.src.zone === 'battlefield' && (o.playWhile.src.bfEntries || 0) === o.playWhile.entry)) return false;   // "for as long as you control this creature"
     if (o.playCombatEnd != null && this.turnSeq === o.playCombatEnd && this.table && this.table.active === this && (this.phase === 'main2' || this.phase === 'end')) return false;   // T326 (Brazen Cannonade): past that turn's combat

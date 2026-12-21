@@ -7917,6 +7917,14 @@ const OPS = {
         return os.length > 0;
       }
       case 'cost_part': return false;                                 // T326: the escape cost sentence of the grant before it (Desdemona)
+      case 'exile_cast_if': {   // c5c34c (Monk Class): the card just exiled may be cast from exile while the condition holds, for as long as it stays exiled
+        if (ctx.announcing) return false;
+        const o = exiledNowOf(ctx);
+        if (!o || o.zone !== 'exile') return false;
+        o.playableUntil = Infinity; o.playTurn = null; o.playVerb = 'cast'; o.playWhen = { cond: rd.cond, src: o, beforeCast: true };   // ("another spell": this card is not cast yet, filter.js spells_other)
+        g.note(`    ${o.def.name} gains "${text.replace(/^"|"$/g, '')}"`);
+        return true;
+      }
       case 'exile_tick': case 'exile_tick_cast': {   // T326 (Uvilda): the card just exiled gains its upkeep tick / its last-counter cast
         if (ctx.announcing) return false;
         const o = exiledNowOf(ctx);
