@@ -24230,5 +24230,31 @@ row('Deceiver: a land on top: no copies, not asked', () => {
   check('not asked to copy', !H.asked.some(a => /become copies/.test(a)), H.asked);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Dermotaxi: "Imprint — As this Vehicle enters, exile a creature card from a graveyard." / "Tap two untapped creatures you control:
+// Until end of turn, this Vehicle becomes a copy of the exiled card, except it's a Vehicle artifact in addition to its other types."
+// (read/replacement.js enter_exile_gy, Game#_entered; read/ability_word.js imprint; read/copy_permanent.js rd.of 'imprinted'))
+console.log("Dermotaxi: exiles a creature card from a graveyard as it enters; tapping two creatures makes it a copy of that card this turn, an artifact Vehicle too");
+for (const ai of [true, false]) row(`Dermotaxi: exiles op's Serra Angel; tap Gray Ogre and Hill Giant: a 4/4 flying artifact creature Vehicle Serra Angel this turn, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Dermotaxi', 'Gray Ogre', 'Hill Giant'], op: ['Serra Angel', 'Llanowar Elves'], op2: [] }, { ai, cards });
+  const g = H.G('me'); const sa = H.put('op:Serra Angel', 'graveyard'); H.put('op:Llanowar Elves', 'graveyard'); H.put('me:Gray Ogre'); H.put('me:Hill Giant'); H.settle();
+  if (!ai) H.ans.cards = 'Serra Angel';
+  const dt = H.put('me:Dermotaxi', 'hand'); H.cast('me:Dermotaxi'); H.settle();
+  if (!ai) check('person: asked which creature card (both offered)', H.asked.some(a => /card to exile from a graveyard \[(Serra Angel, Llanowar Elves|Llanowar Elves, Serra Angel)\]$/.test(a)), H.asked);
+  check('Serra Angel exiled with Dermotaxi', sa.zone === 'exile' && sa.exiledWith === dt && dt.imprinted === sa, [sa.zone, H.log(/Dermotaxi|exile/, 4)]);
+  let m1 = null;
+  H.turn('me', { main1: () => { const r = H.activate('me:Dermotaxi', dt.def.activated.findIndex(x => /Tap two/.test(x.a.text)), { keepTurn: true }); m1 = [r, dt.def.name, g.isCreature(dt), dt.def.types.has('artifact'), dt.def.subLc.includes('vehicle'), g.hasKw(dt, 'flying'), g.chars(dt).power, g.bf.filter(o => o.tapped).map(o => o.def.name).sort().join()]; } });
+  check('a 4/4 flying artifact creature Vehicle Serra Angel; Gray Ogre and Hill Giant tapped', !!m1 && m1[0] && m1[1] === 'Serra Angel' && m1[2] && m1[3] && m1[4] && m1[5] && m1[6] === 4 && m1[7] === 'Gray Ogre,Hill Giant', m1);
+  check('Dermotaxi again after the turn', dt.def.name === 'Dermotaxi', dt.def.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Dermotaxi, person picks Llanowar Elves: it is the Elves it copies', () => {
+  const H = mk({ me: ['Dermotaxi', 'Gray Ogre', 'Hill Giant'], op: ['Serra Angel', 'Llanowar Elves'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('op:Serra Angel', 'graveyard'); const le = H.put('op:Llanowar Elves', 'graveyard'); H.put('me:Gray Ogre'); H.put('me:Hill Giant'); H.settle();
+  H.ans.cards = 'Llanowar Elves';
+  const dt = H.put('me:Dermotaxi', 'hand'); H.cast('me:Dermotaxi'); H.settle(); let m1;
+  H.turn('me', { main1: () => { H.activate('me:Dermotaxi', dt.def.activated.findIndex(x => /Tap two/.test(x.a.text)), { keepTurn: true }); m1 = dt.def.name; } });
+  check('Llanowar Elves exiled; Dermotaxi became Llanowar Elves', le.zone === 'exile' && m1 === 'Llanowar Elves', [le.zone, m1]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

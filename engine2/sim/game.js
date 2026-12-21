@@ -1753,6 +1753,19 @@ class Game {
       const ir = this.bf.find(x => x !== obj && x.attachedTo && x.attachedTo !== obj && x.attachedTo.zone === 'battlefield' && !x.neutered && !x.phasedOut && RCP.othersEnterHost(x.def));
       if (ir) { const o2 = ir.attachedTo, base = copyFace(o2.blank && o2.blank.def0 ? o2.blank.def0 : o2.frontDef && !o2.def.isBack && !o2.cloneOf ? o2.frontDef : LAY.own(o2));
         obj.frontDef = obj.def; obj.cloneOf = base; obj.def = base; this.note(`    ${obj.frontDef.name} enters as a copy of ${base.name} (${ir.def.name})`); } }
+    // ea806f (Dermotaxi, read/replacement.js enter_exile_gy): "As this Vehicle enters, exile a creature card from a graveyard": one card of
+    // that type from any graveyard, linked to it (607.2a: exiledWith; imprinted)
+    if (!obj.isToken) for (const rec of obj.def.replacements || []) {
+      const k = R.classifyReplacement(rec); if (!k || k.kind !== 'enter_exile_gy') continue;
+      const hs = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
+      const cands = hs.flatMap(h => h.you.graveyard.filter(o => k.type === 'creature' ? !!o.def.isCreature : o.def.types.has(k.type)));
+      if (!cands.length) { this.note(`    ${obj.def.name}: no ${k.type} card in a graveyard to exile`); break; }
+      const pick = (this.isHuman && this.pilot.chooseCards ? (this.pilot.chooseCards(this, cands, 1, 'exile', `${obj.def.name}: the ${k.type} card to exile from a graveyard`) || []).find(o => cands.includes(o)) : null)
+        || cands.slice().sort((a, b) => ((b.def.basePower || 0) + (b.def.mv || 0)) - ((a.def.basePower || 0) + (a.def.mv || 0)))[0];
+      const h = hs.find(x => x.you.graveyard.includes(pick)) || this;
+      h.move(pick, 'exile'); if (pick.zone === 'exile') { pick.exiledWith = obj; obj.imprinted = pick; this.note(`    ${obj.def.name}: exiles ${pick.def.name} from ${h === this ? 'its owner\'s' : h.name + '\'s'} graveyard (imprint)`); }
+      break;
+    }
     // (ea806f, Lazotep Convert: a double-faced card's back face entering transformed with its own "enter as a copy" replacement: it
     // is no copy yet (cloneOf); its front face is kept in dfcFront and is the card again once it leaves (Game#move))
     if ((!obj.frontDef || (obj.def.isBack && !obj.cloneOf)) && !obj.isToken) for (const rec of obj.def.replacements) {
