@@ -210,6 +210,9 @@ function classify(e, rd, w0, at, def, a) {
   // T326 (Journey to the Lost City): "Put all permanent cards exiled with this enchantment onto the battlefield, then sacrifice it":
   // "it" is this permanent (the put's cards are "them")
   if (who0 === 'you' && /^(?:then )?sacrifice it$/.test(w) && /\bput all permanent cards exiled with this (enchantment|artifact|creature) onto the battlefield, then sacrifice it\b/.test(at)) return set('self', { who: 'you' });
+  // trip3 (Second Chance): "sacrifice this enchantment and take an extra turn after this one": the source; the turn is the
+  // extra_turn beside it (its own words), as the data files it
+  if (who0 === 'you' && /^(?:(?:at the beginning of|when|whenever) [^.]*?, )?sacrifice (?:this (?:enchantment|artifact|creature)|~) and take an extra turn after this one$/.test(w) && ((a && a.effects) || []).some(x => x && x.op === 'extra_turn')) return set('self', { who: 'you' });
   // T326 (Doom Foretold): "If that player can't, they discard a card, …, then you sacrifice this enchantment": the list's last part
   if (/^if that player can'?t, they discard a card, [^.]*, then you sacrifice this enchantment$/.test(w)) return set('self', { who: 'you' });
   // Braids, Arisen Nightmare (effects.js braidsEnd reads the whole ability)

@@ -2825,6 +2825,19 @@ row('Strax: the random player\'s creature is the one fought (me, op, op2 by the 
   }
 });
 
+// trip3 (Second Chance): "At the beginning of your upkeep, if you have 5 or less life, sacrifice this enchantment and take an extra
+// turn after this one." (read/sacrifice_forced.js: the source, the extra_turn beside it its own)
+row('Second Chance: at 5 life, sacrificed and an extra turn; at 10 life, nothing', () => {
+  for (const life of [5, 10]) {
+    const H = mk({ me: ['Second Chance'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:Second Chance'); g.you.life = life;
+    H.turn('me', { main1: () => {} }); H.settle();
+    const did = life <= 5;
+    check(life + ' life: ' + (did ? 'sacrificed, extra turn' : 'stays, no extra turn'), H.bf('me').includes('Second Chance') === !did && H.log(/Turn \d+ \(extra turn\)/).length === (did ? 1 : 0), [H.bf('me'), H.log(/Second Chance|extra turn/)]);
+    check(life + ': no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
