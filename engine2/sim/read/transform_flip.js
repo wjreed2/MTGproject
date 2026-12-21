@@ -29,6 +29,7 @@ const RULES = [
   [new RegExp('^(?:exile (?:' + SELF + '|it), )?(?:then )?return (' + SELF + '|it) to the battlefield \\(front face up\\)$'),
     (m, c) => ({ form: 'return', from: /^exile /.test(c) ? 'exile' : 'moved', what: m[1] === 'it' ? 'it' : 'self', tapped: false, ctl: 'owner', front: true })],
   [/^transformed$/, () => ({ form: 'return', from: 'moved', what: 'it', tapped: false, ctl: 'owner', rider: true })],
+  [/^flipped$/, () => ({ form: 'return', from: 'moved', what: 'it', tapped: false, ctl: 'owner', rider: true, flip: true })],   // trip3 (Homura): "return it to the battlefield flipped" (read/reanimate.js flipped: effects.js putBack)
   // e2 (Esper Origins): "exile it, then put it onto the battlefield transformed under its owner's control" (the exile is its own step)
   [new RegExp('^(?:then )?put (' + SELF + '|it) onto the battlefield (tapped and )?transformed under (your|its owner\'s) control$'),
     m => ({ form: 'return', from: 'moved', what: m[1] === 'it' ? 'it' : 'self', tapped: !!m[2], ctl: m[3] === 'your' ? 'you' : 'owner' })],
@@ -94,6 +95,9 @@ function readOne(e, a, def) {
   const own = norm(e.text || '', def), whole = lc(a.text || '');
   if (/^this (?:case|~) becomes solved$/.test(own) && def && (def.subtypes || []).includes('Case')) return { form: 'solve', _t: t };   // e2 (the Cases: cards.js's solve record, 719.3b)
   for (const [re, by] of BY) if (re.test(own) || (!own && re.test(whole))) return { form: 'by', by, _t: t };
+  // trip3 (Radiant Grace): "When enchanted creature dies, return this card to the battlefield transformed under your control attached to
+  // target opponent.": the return (read/reanimate.js attachOpp; effects.js gyReturn 'self') puts it back with its back face up
+  if (/^when enchanted creature dies, return this card to the battlefield transformed under your control attached to target opponent\.?$/.test(whole.trim()) && (a.effects || []).some(x => x && x.op === 'return_from_gy')) return { form: 'by', by: 'reanimate', _t: t };
   // T326 (Vengeful Strangler): "return it to the battlefield transformed under your control attached to target …": the return
   // (read/reanimate.js rd.attachedTo 'target') puts the card back with its back face up; nothing of its own
   if (require('./reanimate').dfcAttachTarget(a) && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; const r = require('./reanimate').readIn(x, a, def); return !!r && r.attachedTo === 'target' && r.transformed; })) return { form: 'by', by: 'reanimate', _t: t };

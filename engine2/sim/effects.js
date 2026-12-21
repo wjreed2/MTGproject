@@ -1866,11 +1866,13 @@ function ownTargets(g, e, ctx, opts) {
     const tc = !(e.target && e.target.n_targets) && isTargeted(e) ? require('./read/target_count').range(e.text) : null;
     const nX = e.op === 'pump' && e.rd && e.rd.nX ? Math.max(0, F.quantity(g, e.n, ctx, 0) || 0) : null;   // T326 (read/pump.js nX): "up to X target …"
     if (nX === 0) return [];
+    const sX = !nX && e.kwAct && e.kwAct.name === 'support' && e.kwAct.n === 'x' ? Math.max(0, F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : null;   // support X (read/keyword.js actions)
+    if (sX === 0) return [];
     // P53c strive ("any number of target creatures each get +1/+1", Ajani's Presence): exactly as many as were paid for
     const sv = !nX && !(e.target && e.target.n_targets) && isTargeted(e) && ctx.src && ctx.src.striveTargets ? Math.min(ctx.src.striveTargets, cands.length) : 0;
     // T326 (read/put_counter.js kickedN): one target plus one per kick, all of them (601.2c)
     const kk = !nX && !sv && e.rd && e.rd.kickedN && isTargeted(e) ? Math.min(1 + ((ctx.src && ctx.src.kicked) || 0), cands.length) : 0;
-    const n = nX || (e.target && e.target.n_targets) || sv || kk || (tc && tc.max) || 1;
+    const n = nX || (sX && Math.min(sX, cands.length)) || (e.target && e.target.n_targets) || sv || kk || (tc && tc.max) || 1;
     // Cast in response to help one particular permanent.
     if (ctx.want && n === 1 && cands.includes(ctx.want)) return (ctx.aimed = [ctx.want]);
     // T266: the fewest the words allow (601.2c): "up to N target" none, "one or two target" one; else the chooser's own rule
@@ -3262,11 +3264,13 @@ const OPS = {
     if (rd.form === 'exiled_with' || rd.form === 'exiled') {
       if (ctx.announcing) return false;
       const games = g.table ? g.table.games : [g];
-      const cards = rd.form === 'exiled_with' ? games.flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src).map(o => [h, o]))
+      const cards0 = rd.form === 'exiled_with' ? games.filter(h => !rd.youOwn || h === g).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src).map(o => [h, o]))
         : (ctx.exiled && ctx.exiled.length ? ctx.exiled.map(o => [games.find(h => h.you.exile.includes(o)), o])
           // T291: "When this creature leaves the battlefield, return the exiled card to its owner's hand" (Mesmeric Fiend, 607.2a):
           // the card its enters ability exiled (read/exile.js link; OPS.exile ctx.src.linkedExile), still in exile
           : ((ctx.src && ctx.src.linkedExile) || []).filter(x => x.entry === (ctx.src.bfEntries || 0) && x.o.zone === 'exile' && (x.o.moves || 0) === x.moves).map(x => [x.h, x.o])).filter(([h]) => h);
+      // T3 (Muse Vortex, rd.types): only the exiled cards of those types still in exile (one cast this way left it)
+      const cards = rd.types ? cards0.filter(([, o]) => o.zone === 'exile' && rd.types.some(t => o.def.types.has(t))) : cards0;
       if (rd.linkMay && cards.length && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'put ' + cards[0][1].def.name + ' into its owner\'s hand')) return false;   // T219
       // T134: "a card exiled with this creature" (rd.one): this ability's controller chooses one of them (the person is asked)
       // T326 (Bag of Devouring, rd.upToDie): up to the die's result of them, chosen by this ability's controller
@@ -3421,6 +3425,35 @@ const OPS = {
     const rd = RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'replace' || rd.form === 'hideaway' || rd.form === 'stack_instead') return false;   // read and done elsewhere
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'exile: ' + rd.unread); }
+    if (rd.form === 'src_hand_random') {   // trip3 (Rona, Tolarian Obliterator; read/exile.js): the damage source's controller, a card at random from their hand
+      if (ctx.announcing) return false;
+      const ev = ctx.evt || {}, h = ev.sourceCtl || (ev.source && ev.source.home) || null;
+      if (!h || h.eliminated || !h.you.hand.length) return false;
+      const c = h.you.hand[Math.floor((g.rng ? g.rng() : Math.random()) * h.you.hand.length)];
+      const o = h === g ? (g.move(c, 'exile'), c.zone === 'exile' ? c : null) : g.borrow(h, c);
+      if (!o) return false;
+      if (o !== c) (ctx.exiledBorrowed = ctx.exiledBorrowed || []).push(o);
+      g.note(`    ${h.name} exiles ${c.def.name} from their hand at random`);
+      ctx.last = [o]; ctx.exiled = (ctx.exiled || []).concat(o === c ? [c] : []);
+      return true;
+    }
+    if (rd.form === 'keep_chosen') {   // trip3 (The Day of the Doctor; read/exile.js): up to N creatures of a subtype chosen, then you may exile every other creature
+      if (ctx.announcing) return false;
+      const seats = (g.table ? g.table.games : [g]).filter(h => !h.eliminated);
+      const cands = seats.flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && F.hasSub(h, o, rd.sub)));
+      const keep = (cands.length <= rd.n ? cands : (g.pilot.chooseCreatures(g, cands.filter(o => (o.home || g) === g).concat(cands.filter(o => (o.home || g) !== g)), rd.n, 'protect', ctx) || []).filter(o => cands.includes(o)).slice(0, rd.n));
+      const gone = seats.flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && !keep.includes(o)).map(o => [h, o]));
+      g.note(`    chooses ${keep.map(o => o.def.name).join(', ') || 'no ' + rd.sub}`);
+      // the AI exiles them when it loses fewer creatures than its opponents and can take the damage after it; the person is asked
+      const mine = gone.filter(([h]) => h === g).length, theirs = gone.length - mine;
+      const yes = gone.length > 0 && (g.isHuman ? (g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'you may exile all other creatures') !== false : true) : theirs >= mine + 2 && g.you.life > 18);
+      if (!yes) { g.note('    does not exile the other creatures'); ctx.prevDid = false; return false; }
+      for (const [h, o] of gone) if (o.zone === 'battlefield') h.move(o, 'exile');
+      g.note(`    exiles ${gone.length} other creature${gone.length === 1 ? '' : 's'}`);
+      g.dirty(); if (g.table) g.table.crossDirty = true;
+      ctx.prevDid = true;
+      return true;
+    }
     if (rd.form === 'self_to_opp') {   // T326 (Zuko, Conflicted; read/exile.js): exiled, then back under an opponent's control (the person chooses which)
       if (ctx.announcing) return false;
       const o = ctx.src, home = o && (o.home || g);
@@ -3687,6 +3720,12 @@ const OPS = {
     // ("… and graveyard into their library": the hand clause before it moved the graveyards, so coverage credits this part too)
     if (rd.form === 'by') { if (rd.by === 'hand_gy' && ctx.handGyDone && !ctx.announcing) COV.paid(e, g); if (rd.by === 'tuck' && ctx.handPermsDone && !ctx.announcing) COV.paid(e, g); return false; }   // (T326 The Great Aurora: the step before shuffled the permanents)
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'tuck: ' + rd.unread); }
+    if (rd.form === 'exiled_with_gy') {   // T3 (Gustha's Scepter; read/tuck.js): every card exiled with its source, into its owner's graveyard
+      if (ctx.announcing) return false;
+      let n = 0;
+      for (const h of g.table ? g.table.games : [g]) for (const o of h.you.exile.filter(x => x.exiledWith === ctx.src)) { h.move(o, 'graveyard'); if (o.zone === 'graveyard') { n++; h.note(`    ${o.def.name} goes from exile to ${h.name}'s graveyard`); } }
+      return n > 0;
+    }
     if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to put on top of the library'); return false; }   // T326 (The Raven's Warning; read/tuck.js)
     if (rd.form === 'opp_revealed_bottom') {   // T326 (Memories Returning; read/tuck.js): the chosen opponent picks one revealed card for the bottom
       if (ctx.announcing) return false;
@@ -3962,7 +4001,7 @@ const OPS = {
     }
     if (rd.form === 'exiled') {
       const games = g.table ? g.table.games : [g];
-      const cards = (ctx.exiled && ctx.exiled.length ? ctx.exiled : games.flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src)));
+      const cards = (ctx.exiled && ctx.exiled.length ? ctx.exiled : games.flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src))).filter(o => !rd.exceptHit || (o !== ctx.untilHit && !(ctx.untilHits || []).includes(o)));   // (trip3 The Day of the Doctor: not the card it stopped on)
       const by = new Map();
       for (const o of cards) { const h = games.find(x => x.you.exile.includes(o)); if (h) { if (!by.has(h)) by.set(h, []); by.get(h).push(o); } }
       // T53: another player's cards this ability exiled (Game#borrow: a stand-in here, the card in its owner's exile); one cast
@@ -4061,6 +4100,7 @@ const OPS = {
   phase_out(g, e, ctx) {
     const rd = e.rd || require('./read/phase_out').read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'phase_out: ' + String(rd.unread).slice(0, 80)); }
+    if (rd.what === 'none') return false;   // trip3 (The Pandorica, read/phase_out.js by 'source_tapped'): the phasing's own duration, Game#phaseInLeft
     const onBf = o => o && o.zone === 'battlefield';
     const f = Object.assign({}, (e.target && e.target.object) || {}, { all: null, or_self: null, text: /^(?:nonland|nonland permanents?)$/i.test(String((e.target && e.target.object && e.target.object.text) || '')) ? 'nonland' : null });
     const phase = list => {
@@ -4071,6 +4111,7 @@ const OPS = {
         h.phaseOutWith([o]);
         if (rd.until === 'source_leaves' && ctx.src) o.phaseUntil = { src: ctx.src, tapIn: !!rd.tapIn };
         else if (rd.until === 'source_held' && ctx.src) o.phaseUntil = { src: ctx.src, held: ctx.src.home || g };   // e2 (The Phasing of Zhalfir)
+        else if (rd.until === 'source_tapped' && ctx.src) o.phaseUntil = { src: ctx.src, whileTapped: true };   // trip3 (The Pandorica)
       }
       ctx.phasedWay = hit.filter(o => o.zone === 'phased');   // (e2 Out of Time: "for each creature that phased out this way", filter.js step 'phased')
       if (hit.length) { g.dirty(); if (g.table) g.table.crossDirty = true; }
@@ -7689,6 +7730,7 @@ const OPS = {
       // 712.14a: the card comes onto the battlefield with its back face up; a card with no back face stays where it is.
       if (ctx.announcing) return false;
       const its = [].concat(ctx.last || [], ctx.blinked || [], ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : [], src ? [src] : []).filter(Boolean);
+      if (rd.flip) return its.some(x => x && x.zone === 'battlefield' && x.flipped);   // trip3 (Homura): the reanimate brought it back flipped (putBack)
       // the step before it already brought the card back with its back face up (reanimate's "… transformed"): that is this
       { const done = (rd.what === 'it' ? its : [src]).find(x => x && x.zone === 'battlefield' && x.frontDef && !x.flipped && !x.cloneUntil && ((ctx.last || []).includes(x) || (ctx.blinked || []).includes(x))); if (done) return true; }
       // "Exile this Saga, then return it …" held as this one effect (no exile step before it in the data): the exile is its own
@@ -8672,6 +8714,7 @@ const OPS = {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
     if (rd.ifDidnt && !ctx.announcing && ctx.prevDid) return false;   // T326 (Spark of Creativity: "If you don't" after the may-damage)
     if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to cast'); return false; }   // (T326: read/play_from_zone.js)
+    if (rd.form === 'gy_evt_put') return OPS.gain_control(g, Object.defineProperty({ op: 'gain_control', text: '' }, 'rd', { value: { key: 'pfz:gy_evt_put', form: 'gy_evt_put', unlessLife: rd.unlessLife, condRead: true }, enumerable: false }), ctx);   // trip3 (Nazgûl Battle-Mace)
     if (rd.form === 'attraction') { if (!ctx.announcing) g.note(`    ${g.name} has no Attraction deck: no Attraction is opened`); return false; }   // trip3 (701.51a; read/attraction.js)
     if (rd.form === 'next_free_chosen') {   // T326 (Apex Observatory, read/play_from_zone.js): the next spell this turn of the source's chosen card type, free
       if (ctx.announcing) return false;
@@ -8946,7 +8989,7 @@ const OPS = {
         // your graveyard. You may cast that card this turn." (Emry): that card, this turn, cast later for its mana cost and as
         // its type allows (Game#castFromOptions). Targeted as the ability goes on the stack; "choose" (Mission Briefing) on
         // resolution. The AI aims at the best one it could pay for.
-        const pool = () => g.you.graveyard.filter(o => o !== ctx.src && !o.def.isLand && F.matches(g, ff, o, ctx.src));
+        const pool = () => g.you.graveyard.filter(o => o !== ctx.src && (rd.verb === 'play' || !o.def.isLand) && F.matches(g, ff, o, ctx.src));   // (trip3 Kaldring: 'play', a land too)
         const pickOne = () => {
           const c = pool();
           if (g.pilot.chooseAnyTarget && g.table) return g.pilot.chooseCards(g, c, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a card you may cast from your graveyard this turn`).slice(0, 1);   // the person, at a live table
@@ -8958,7 +9001,8 @@ const OPS = {
         const o = (rd.chooseOnly ? pickOne() : pick || [])[0];
         if (!o || o.zone !== 'graveyard') return false;
         o.gyCastUntil = g.turnSeq; o.gyCastTurn = g.table ? g.table.turnId() : null; o.gyExileAfter = !!rd.exileAfter;
-        g.note(`    may cast ${o.def.name} from the graveyard this turn`);
+        if (rd.verb === 'play') { o.gyPlayLand = !!o.def.isLand; o.gyTapIn = !!rd.tapIn; }   // trip3 (Kaldring): a land is played with the land play; "if you do, it enters tapped" (Game#move)
+        g.note(`    may ${rd.verb === 'play' ? 'play' : 'cast'} ${o.def.name} from the graveyard this turn${rd.tapIn ? ' (it enters tapped)' : ''}`);
         return true;
       }
       case 'gy_permit': {
@@ -8984,7 +9028,8 @@ const OPS = {
         // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will): this turn
         if (ctx.announcing) return false;
         g.gyAllTurn = g.table ? g.table.turnId() : g.turnKey;
-        g.note(`    may play lands and cast spells from the graveyard this turn`);
+        if (!rd.spellsOnly) g.gyAllLands = g.gyAllTurn;   // (trip3 Forgotten Cellar rd.spellsOnly: no lands)
+        g.note(`    may ${rd.spellsOnly ? '' : 'play lands and '}cast spells from the graveyard this turn`);
         return true;
       }
       case 'gy_self_adventure': {
@@ -14968,8 +15013,10 @@ function holderOf(g, o, zone) {
 function putBack(g, o, owner, rd, ctx, extra) {
   let turned = false;
   if (rd.to === 'battlefield' && rd.transformed && o.zone !== 'battlefield' && !o.frontDef && o.def.backDef && o.def.layout === 'transform') { o.frontDef = o.def; o.def = o.def.backDef; turned = true; }
+  if (rd.to === 'battlefield' && rd.flipped && o.zone !== 'battlefield' && !o.frontDef && o.def.flipDef) { o.frontDef = o.def; o.def = o.def.flipDef; o.flipped = true; turned = true; }   // trip3 (Homura): "… flipped" (710)
   const p = putBack0(g, o, owner, rd, ctx, extra);
-  if (turned && !p && o.frontDef && o.zone !== 'battlefield') { o.def = o.frontDef; o.frontDef = null; }
+  if (turned && !p && o.frontDef && o.zone !== 'battlefield') { o.def = o.frontDef; o.frontDef = null; o.flipped = false; }
+  if (turned && p && rd.flipped) g.note(`    returns flipped: ${o.def.name}`);
   return p;
 }
 function putBack0(g, o, owner, rd, ctx, extra) {
@@ -15019,7 +15066,8 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   const hostOf = tgtHost !== undefined ? tgtHost : tokHost !== undefined ? tokHost : rd.attachHost ? (ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null) : yoursHost !== undefined ? yoursHost : thatHost;
   if (thatHost !== undefined && o.def.isAura && thatHost && (ctl.enchantOk(Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' }), thatHost, { untargeted: true }) !== true)) { g.note(`    ${o.def.name} can't enchant ${thatHost.def.name}: it stays in the graveyard (303.4f)`); return null; }
   if (thatHost === null && !o.def.isAura) { g.note(`    ${o.def.name}: the creature is gone, it is not returned attached`); }
-  if (o.def.isAura && rd.attachYou) pick = { auraPick: { player: g } };   // T326 (Lynde, Cheerful Tormentor): "attached to you"
+  if (o.def.isAura && rd.attachYou) pick = { auraPick: { player: g } };
+  else if (o.def.isAura && rd.attachOpp) { const P = ctx.attachPlayer; if (!P || P.eliminated) { g.note(`    ${o.def.name}: no opponent to enchant, it stays in the graveyard`); return null; } pick = { auraPick: { player: P } }; }   // trip3 (Radiant Grace)   // T326 (Lynde, Cheerful Tormentor): "attached to you"
   else if (o.def.isAura && hostOf !== undefined) {
     if (!hostOf) { g.note(`    ${o.def.name} has nothing to be attached to: it stays in the graveyard (303.4f)`); return null; }
     pick = { auraPick: { host: hostOf } };
@@ -15536,15 +15584,20 @@ function gyReturn(g, e, ctx) {
       // T326 day A (Gryff's Boon): "… attached to target creature": the creature is targeted as the ability is put on the stack (an
       // Aura: one it could enchant); no longer a legal target as it resolves, and the ability does nothing (608.2b)
       if (rd.attachedTo === 'target creature') {
+        // T3 (Necrotic Plague, rd.chooser 'evtCtl'): the dead creature's controller chooses, among creatures their opponents control
+        const D = rd.chooser === 'evtCtl' ? ((ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && ctx.evt.opp.game) || g) : null;
         const me = ctx.src, cands = () => (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(x => x.zone === 'battlefield' && x !== me && (x.home || g).isCreature(x) && legalTarget(g, x, ctx)
+          && (!D || ((x.home || g) !== D && !(x.home || g).eliminated))
           && (!me || !me.def.isAura || (x.home || g).enchantOk(Object.assign({}, me, { home: g, attachedTo: null, zone: 'stack' }), x, { untargeted: true }) === true));
-        const pickF = () => { const cs = cands(); return cs.length ? ((g.pilot.chooseCreatures(g, cs, 1, 'attach', ctx) || []).filter(x => cs.includes(x)).slice(0, 1)) : []; };
+        const pickF = () => { const cs = cands(); if (!cs.length) return []; if (D) return ((D.pilot.chooseEnemyTargets ? D.pilot.chooseEnemyTargets(D, cs, 1, 'destroy', () => cs) : null) || cs).filter(x => cs.includes(x)).slice(0, 1); return ((g.pilot.chooseCreatures(g, cs, 1, 'attach', ctx) || []).filter(x => cs.includes(x)).slice(0, 1)); };
         if (ctx.announcing) { chosen(g, e, ctx, pickF); return false; }
         const host = (chosen(g, e, ctx, pickF) || [])[0];
         if (!host || !cands().includes(host)) { g.note(`    ${me ? me.def.name : 'it'}: its target is gone (608.2b)`); return false; }
         ctx.tgtHost = host;
       }
       if (ctx.announcing) return false;
+      // trip3 (Radiant Grace, read/reanimate.js attachOpp): "… attached to target opponent": the opponent its Curse face will enchant (the person picks one)
+      if (rd.attachOpp) { const os = g.livingOpps().filter(p => p.game && !p.game.eliminated); const p = os.length > 1 && g.isHuman && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, os, 'the opponent this Curse enchants') || os[0] : os.slice().sort((x, y) => y.game.bf.filter(c => y.game.isCreature(c)).length - x.game.bf.filter(c => x.game.isCreature(c)).length)[0]; ctx.attachPlayer = p ? p.game : null; }
       const o = ctx.src;
       if (!o || o.zone !== (rd.selfZone || 'graveyard')) return false;
       const owner = holderOf(g, o) || g;
@@ -16768,6 +16821,15 @@ function putOf(g, e, ctx, rd, f) {
     if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
     if (rd.shuffle) { g.shuffle(g.you.library); g.dirty(); }
     return picks.length > 0;
+  }
+  if (rd.pool === 'last_exiled') {   // trip3 (Rona, Tolarian Obliterator): the card the step before exiled (another player's: its stand-in), onto the battlefield under your control, if you choose
+    const o = [].concat(ctx.last || []).find(x => x && x.zone === 'exile' && g.you.exile.includes(x));
+    if (!o) return false;
+    if (rd.may && !(g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'put ' + o.def.name + ' onto the battlefield') !== false : true)) return false;
+    g.move(o, 'battlefield', { tapped });
+    if (o.zone !== 'battlefield') return false;
+    g.note(`    put ${o.def.name} onto the battlefield`);
+    return true;
   }
   if (rd.pool === 'self_exile') {
     // T178 (Senu): the trigger's own card, still in exile, onto the battlefield [attacking: 508.4, never declared]

@@ -44,6 +44,10 @@ function readHead(text, def) {
     else if (x[1]) rd.from = ['graveyard', 'battlefield'];
     return rd;
   }
+  // trip3 (The War Doctor): "whenever one or more other permanents phase out and whenever one or more other cards are put into exile
+  // from anywhere": two batches, each once (603.2c): the exile batches, and the phasing batches (Game#phaseOutWith 'phased_out',
+  // evt.phased); other: not the listener itself; cards: no token is a card
+  if (!alt && /^whenever one or more other permanents phase out and whenever one or more other cards are put into exile from anywhere$/.test(h)) return { form: 'cards', from: null, whose: 'any', during: null, alt: null, other: true, cards: true, phased: true };
   if (alt) return { unread: h };
   // e2 (Market Gnome): "… is exiled from the battlefield while you're activating a craft ability": the trigger's condition (Game checks it, evt.crafting)
   h = h.replace(/ while you'?re activating a craft ability$/, '');
@@ -92,6 +96,9 @@ function fits(G, rd, evt, src, F) {
     if (!TLV) TLV = require('./trigger_leave');
     return TLV.fits(G, rd.lv, evt, src, F, 'dies');
   }
+  if (rd.other && o === src) return false;
+  if (evt.phased) return !!rd.phased;
+  if (rd.cards && o.isToken) return false;
   return cardFits(G, rd, evt);
 }
 // one card of a batch: the main half (zone, whose card, whose turn), or the alt half (a permanent of that kind exiled from the

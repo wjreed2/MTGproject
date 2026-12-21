@@ -70,6 +70,17 @@ function readWords(e, s, def, a) {
     // phases at once in that delayed run, ctx.carried)
     if (r && !r.unread && r.what === 'target' && !r.until) return Object.assign(r, { later: 'end' });
   }
+  // trip3 (The Pandorica): "{1}{W}, {T}: Untap another target nonland permanent, then it phases out. It can't phase in for as long
+  // as ~ remains tapped. When ~ becomes untapped or leaves the battlefield, that permanent phases in.": the untap's target phases
+  // out (the untap's words hold "then it phases out"), and it stays out while its source is on the battlefield tapped (rd.until
+  // 'source_tapped': Game#untapPhasing waits, Game#phaseInLeft brings it back as the source untaps or leaves); the trigger's
+  // "that permanent phases in" is that same duration (rd.by, the handler does nothing)
+  { const nm = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const held = new RegExp("^it can'?t phase in for as long as (?:~|this [a-z]+" + (nm ? '|' + nm : '') + ') remains tapped$');
+    const act = /\buntap another target [a-z ]+, then it phases out\. it can'?t phase in for as long as [^.]+ remains tapped\. when [^.]+ becomes untapped or leaves the battlefield, that permanent phases in\b/;
+    if (held.test(body) && act.test(at)) return { what: 'it', until: 'source_tapped' };
+    if (/^that permanent phases in$/.test(body) && a && a.kind === 'triggered' && def && [].concat(def.activated || [], (def.abilities || [])).some(r => act.test(lc((r && (r.a || r).text) || '')))) return { what: 'none', by: 'source_tapped' };
+  }
   const untapThose = /^untap all creatures, then those creatures phase out until (?:this enchantment|~) leaves the battlefield$/.test(body);   // e2 (Out of Time): read below
   if (!untapThose) for (const re of UNREAD) if (re.test(body)) return { unread: s };
   // e2 (The Phasing of Zhalfir): "Another target nonland permanent phases out. It can't phase in for as long as you control this

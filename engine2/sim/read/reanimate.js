@@ -211,6 +211,7 @@ const MODS = [
   [/^tapped and transformed\b/, rd => { rd.tapped = true; rd.transformed = true; }],
   [/^tapped\b/, rd => { rd.tapped = true; }],
   [/^transformed\b/, rd => { rd.transformed = true; }],
+  [/^flipped\b/, rd => { rd.flipped = true; }],   // trip3 (Homura, Human Ascendant): a flip card comes back with its flipped half up (710; effects.js putBack)
   // T313 (Deathmist Raptor): "… to the battlefield face up or face down": its controller chooses as it enters (effects.js putBack0;
   // face down only a card with morph / megamorph / disguise, 702.37 / 702.168: the cost that turns it up)
   [/^face up or face down\b/, rd => { rd.faceUpOrDown = true; }],
@@ -253,7 +254,8 @@ const MODS = [
     const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5 }; rd.landAura = { type: m[1], n: NUM[m[2]] || +m[2], rad: NUM[m[3]] || +m[3] }; }],
   [/^in any order\b/, rd => { if (rd.to === 'library') rd.anyOrder = true; else rd.orderUnread = true; }],   // e2 (Stillness in Motion): "on top of your library in any order": the owner orders them (the AI: as chosen)
   [/^attached to enchanted creature\b/, rd => { rd.attachHost = true; }],   // Mantle of the Ancients: the Aura's own creature
-  [/^attached to you\b/, rd => { rd.attachYou = true; }],   // T326 (Lynde, Cheerful Tormentor): a Curse back on the battlefield, enchanting this ability's controller (effects.js auraPick player)
+  [/^attached to you\b/, rd => { rd.attachYou = true; }],
+  [/^attached to target opponent\b/, rd => { rd.attachOpp = true; }],   // trip3 (Radiant Grace): its Curse face back on the battlefield, enchanting an opponent of this ability's controller (effects.js gyReturn 'self' ctx.attachPlayer, auraPick player)   // T326 (Lynde, Cheerful Tormentor): a Curse back on the battlefield, enchanting this ability's controller (effects.js auraPick player)
   [/^(?:they'?re|it'?s) (?:an? )?(artifact|enchantment)s? in addition to (?:their|its) other types\b/, (rd, m) => { rd.addType = m[1]; }],
   [/^attached to (it|that creature|that token|this creature|a creature you control|target creature you control|target creature)\b/, (rd, m) => { rd.attached = true; rd.attachedTo = m[1]; }],
   [/^attached to creatures you control\b/, rd => { rd.attached = true; rd.attachedTo = 'a creature you control'; }],   // T326 (Storm Herald): each Aura on one its controller chooses   // (T29: which one; 'that creature' after a creature returned before it: Unfinished Business, effects.js putBack0)
@@ -856,6 +858,16 @@ function walkAbility(a, def) {
   // T326 (Vengeful Strangler): "When this creature dies, return it to the battlefield transformed under your control attached to
   // target creature or planeswalker an opponent controls.": the dead card's Aura face, on a target chosen as the trigger goes on
   // the stack (rd.attachedTo 'target', rd.attachTgt; effects.js gyReturn 'evt', putBack0; Game#targetsAvailable)
+  // T3 (Necrotic Plague): "When enchanted creature dies, its controller chooses target creature one of their opponents controls. Return
+  // this card from its owner's graveyard to the battlefield attached to that creature.": the dead creature's controller targets a
+  // creature of one of their opponents as the trigger goes on the stack (rd.chooser 'evtCtl'; effects.js gyReturn 'self'); the Aura
+  // comes back under its owner's control; the attach after it is these words (read/attach.js, claimed)
+  if (a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'dies' && /^when enchanted creature dies, its controller chooses target creature one of their opponents controls\. return this card from its owner'?s graveyard to the battlefield attached to that creature\.?$/.test(lc(a.text).trim())) {
+    for (const e of list) if (OPS.has(e.op) && e.rd && e.rd.fromEvtOwner && e.rd.obj === 'self' && e.rd.to === 'battlefield') {
+      delete e.rd.unread; delete e.rd.fromEvtOwner;
+      Object.assign(e.rd, { form: 'self', control: 'owner', attached: true, attachedTo: 'target creature', chooser: 'evtCtl', targeted: true });
+    }
+  }
   { const at = dfcAttachTarget(a);
     if (at) for (const e of list) if (OPS.has(e.op) && e.rd && e.rd.form === 'evt' && e.rd.transformed && e.rd.to === 'battlefield' && e.rd.control === 'you' && !e.rd.attached) { e.rd.attached = true; e.rd.attachedTo = 'target'; e.rd.attachTgt = at; }
   }

@@ -154,8 +154,13 @@ function classify(e, rd, w0, at, a, def) {
   if (who === 'each_player' && /^each player returns to their hand all cards they own exiled with it$/.test(w) && /^when this [a-z]+ leaves the battlefield\b/.test(at)) return set('exiled_with');
   // T134: "Return / Put a card exiled with this creature / this Saga to / into its owner's hand" (Bane Alley Broker, Roads Go Ever,
   // Ever On): one card its exile marked (607.2a), chosen by this ability's controller as it resolves (no target)
+  // T3 (Gustha's Scepter): "Return a card you own exiled with this artifact to your hand": one of those its controller owns (rd.youOwn)
+  if (!/\btarget\b/.test(w) && /^return a card you own exiled with (?:this (?:artifact|creature|enchantment|permanent)|~) to your hand$/.test(w)) return set('exiled_with', { one: true, youOwn: true });
   if (!/\btarget\b/.test(w) && /^(?:return|put) a card exiled with (?:this (?:artifact|creature|enchantment|permanent|saga)|~) (?:to its owner'?s hand|into its owner'?s hand)$/.test(w)) return set('exiled_with', { one: true });
   if (e.zone_from === 'exile' && /\bthe exiled card\b/.test(w) && (/\bbeholds?\b|\bbehold\b/.test(at + ' ' + lc(def && def.text)) || !!(def && def.keywords && def.keywords.has && def.keywords.has('behold')))) return set('beheld');   // the behold is the card's cost, not this ability's
+  // T3 (Muse Vortex): "Then put the exiled instant and sorcery cards that weren't cast this way into your hand" after a free cast from
+  // among them: the cards this ability exiled of those types still in exile (a card cast left it)
+  if (e.zone_from === 'exile' && /^(?:then )?put the exiled instant and sorcery cards that weren'?t cast this way into your hand$/.test(w) && (a && a.effects || []).some(x => x && x.op === 'play_from_zone')) return set('exiled', { types: ['instant', 'sorcery'] });
   if (e.zone_from === 'exile' && /^(?:return|put) the exiled cards? (?:to (?:its|their) owners?'?s? hands?|into (?:your|its owner'?s|their owners?'?) hands?)$/.test(w)) return set('exiled');
   // T38: "Target opponent chooses a permanent they control and returns it to its owner's hand" (Teferi, Temporal Pilgrim);
   // "Each opponent chooses a creature with the greatest mana value among creatures they control. Return those creatures to

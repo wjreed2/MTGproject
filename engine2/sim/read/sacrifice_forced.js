@@ -265,10 +265,11 @@ function classify(e, rd, w0, at, def, a) {
       let m;
       if ((m = /each player chooses any number of creatures they control with total power (\d+) or less, then sacrifices all other creatures they control/.exec(s)))
         return set('rest', { who: 'each_player', keep: { power: +m[1] }, f: { types: ['creature'] } });
-      if ((m = /each player chooses (an? [a-z, ]+?) from among the nonland permanents they control, then sacrifices the rest/.exec(s))) {
-        const kinds = m[1].split(/,\s*(?:and\s+)?|\s+and\s+/).map(x => x.replace(/^an?\s+/, '').trim()).filter(Boolean);
+      // (trip3 Ajani, Nacatl Avenger: "Each opponent chooses …": each opponent)
+      if ((m = /(each player|each opponent) chooses (an? [a-z, ]+?) from among the nonland permanents they control, then sacrifices the rest/.exec(s))) {
+        const kinds = m[2].split(/,\s*(?:and\s+)?|\s+and\s+/).map(x => x.replace(/^an?\s+/, '').trim()).filter(Boolean);
         if (!kinds.every(k => TYPES.includes(k))) return unread(s);
-        return set('rest', { who: 'each_player', keep: { kinds, chooser: yourChoice ? 'you' : undefined }, f: { types: ['permanent'], text: 'nonland' } });
+        return set('rest', { who: m[1].replace(' ', '_'), keep: { kinds, chooser: yourChoice ? 'you' : undefined }, f: { types: ['permanent'], text: 'nonland' } });
       }
       // T326 (Cataclysm): "each player chooses from among the permanents they control an artifact, a creature, an enchantment, and a
       // land, then sacrifices the rest": one of each kind kept, every other permanent sacrificed

@@ -204,6 +204,14 @@ function classify(e, rd, w, at, def, a) {
   // another part's reader does this clause with its own effect (Suplex's "if that creature would die this turn, exile it
   // instead": read/damage.js dieExile)
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // trip3 (Rona, Tolarian Obliterator): "Whenever a source deals damage to Rona, that source's controller exiles a card from their
+  // hand at random.": the damage's source's controller (effects.js exile 'src_hand_random'; another player's card is borrowed, ctx.last)
+  if (/^that source'?s controller exiles a card from their hand at random$/.test(w) && a && a.trigger && a.trigger.event === 'dealt_damage') return set('src_hand_random');
+  // trip3 (The Day of the Doctor): "Choose up to three Doctors. You may exile all other creatures.": the chosen creatures of that
+  // subtype stay, every other creature is exiled if you choose to (effects.js exile 'keep_chosen'); the data files the words as the
+  // effect's own condition too (condRead)
+  { const m = /^choose up to (one|two|three) ([a-z]+?)s\. you may exile all other creatures$/.exec(w);
+    if (m) return set('keep_chosen', { n: { one: 1, two: 2, three: 3 }[m[1]], sub: m[2], may: true, condRead: !!(e.condition && lc(e.condition.text).replace(/\.$/, '') === w) }); }
   // T326 (Mairsil, the Pretender): "you may exile an artifact or creature card from your hand or graveyard and put a cage counter on it":
   // one card of those types from either zone, chosen as it resolves (effects.js exile 'hand_gy_pick'); the counter is the data's
   // put_counter after it ("the exiled card": ctx.last)
