@@ -61,6 +61,8 @@ function readSubject(s, rd) {
   }
   if (/^(?:this(?: [a-z]+)?|~) or a commander you control$/.test(s)) { rd.self = true; rd.orCommander = true; return true; }
   if (/^your commander$/.test(s)) { rd.alts = [{ noun: 'creature', all: [] }]; rd.adj.commander = true; rd.whose = 'you'; return true; }
+  // T326 (Jon Irenicus, Shattered One): "a creature you own but don't control": an opponent's attacker whose owner is this player (fits ownedByYou)
+  if (/^a creature you own but don'?t control$/.test(s)) { rd.alts = [{ noun: 'creature', all: [] }]; rd.whose = 'opp'; rd.ownedByYou = true; return true; }
   if ((x = /^another (.+)$/.exec(s))) { rd.other = true; s = x[1]; }
   else if ((x = /^(?:a|an) (.+)$/.exec(s))) s = x[1];
   else if ((x = /^one or more (other )?(.+)$/.exec(s))) { rd.n = 'some'; if (x[1]) rd.other = true; s = x[2]; }
@@ -356,6 +358,7 @@ function fits(g, rd, evt, src, F, event) {
     } else {
       if (rd.whose === 'you' && !mine) return false;
       if (rd.whose === 'opp' && mine) return false;
+      if (rd.ownedByYou && ag.ownerSeat(o) !== g) return false;   // T326 (Jon Irenicus)
       if (!objOk(ag, rd, o, src, F)) return false;
     }
     if (rd.first && (o.attacksTurn || 0) > 1) return false;

@@ -155,6 +155,10 @@ function readHead(head, n) {
   // T326 (Hawkeye, Master Marksman): "you may pay {1} up to three times. When you do, choose up to that many —": the same count,
   // the payment read as it resolves (effects.js: the modal's own payment, then the reflexive step)
   if (out.maxX && /\byou may pay (?:\{[^}]+\})+ up to (?:two|three|four|five) times\. when you do, choose up to that many\s*[—–]?\s*$/i.test(String(head || "").trim())) { delete out.maxX; out.maxPaid = true; out.paysOwn = true; }
+  // T326 (Bumi, King of Three Trials): "choose up to X, where X is the number of Lesson cards in your graveyard —": X counted as the modes
+  // are chosen (read/amount.js; effects.js modeCount maxQ)
+  if (out.maxX) { const xm = /\bchoose up to x, where x is ([^—–]+?)\s*[—–]?\s*$/i.exec(String(head || '').trim());
+    if (xm) { const q = { kind: 'variable', formula: xm[1].trim() }; if (require('./amount').read(q) && !require('./amount').read(q).unread) { delete out.maxX; out.maxQ = q; } } }
   if (out.maxX) return { unread: head, part: 'amounts (P35): choose up to X' };
   return out;
 }

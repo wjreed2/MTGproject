@@ -257,6 +257,7 @@ function modeCount(g, e, ctx) {
   if (rd.may) min = 0;   // "you may choose two": none, or the count (pickModes fills one alone up to it)
   // T326 day B: "Choose X." (read/modal.js xExact): exactly X, X as the spell was cast (107.3m); a mode once each without repeat
   if (rd.maxPaid) max = Math.min(n, Math.max(0, (ctx && ctx.amount) | 0));   // e2 (Tranquil Frillback): up to the times paid
+  if (rd.maxQ) { max = Math.min(n, Math.max(0, F.quantity(g, rd.maxQ, ctx, 0) || 0)); min = 0; }   // T326 (Bumi): up to X, X counted now
   if (rd.xExact) { const x = Math.max(0, (ctx && (ctx.x ?? (ctx.src && ctx.src.xPaid))) || 0); min = max = rd.repeat ? x : Math.min(n, x); }
   return { min: Math.min(min, max), max, free };
 }
@@ -5147,6 +5148,7 @@ const OPS = {
           const pk0 = ctx.tpPick && ctx.tpPick.get(e), to = pk0 && pk0.opp && !pk0.opp.dead ? pk0.opp.game : null;
           const picks = chosen(g, e, ctx, () => { const all = g.bf.filter(fit);
             if (g.isHuman && g.pilot.chooseOwnTargets) return (g.pilot.chooseOwnTargets(g, all, all.length, { op: 'give', optional: true, src }) || []).filter(o => all.includes(o));
+            if (rd.noun === 'creature') return all.filter(o => g.isCreature(o) && o !== src).sort((a, b) => (g.chars(a).power || 0) - (g.chars(b).power || 0) || (a.def.mv || 0) - (b.def.mv || 0)).slice(0, rd.n === Infinity ? undefined : rd.n);   // T326 (Jon Irenicus): its weakest creature
             return all.filter(o => o.isToken && !g.isCreature(o) && o !== src); });
           if (ctx.announcing) return false;
           ctx.givenWay = 0;
@@ -5154,7 +5156,9 @@ const OPS = {
           ctx.last = [];
           for (const o of picks) {
             if (!fit(o)) { g.note(`    ${o.def.name} is no longer a legal target`); continue; }   // 608.2b
-            const n = to.takeControl(o, {}); if (n) { ctx.last.push(n); ctx.givenWay++; }
+            const n = to.takeControl(o, {}); if (n) { ctx.last.push(n); ctx.givenWay++;
+              // T326 (Jon Irenicus: "Put two +1/+1 counters on it"): "it" in a later step is the creature on its new side, not the old object
+              if (n !== o && ctx.picked) for (const [k, v] of ctx.picked) if (Array.isArray(v) && v.includes(o)) ctx.picked.set(k, v.map(x => x === o ? n : x)); }
           }
           if (ctx.last.length) T.settle();
           return ctx.last.length > 0;
@@ -5538,6 +5542,12 @@ const OPS = {
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'tap: ' + rd.unread); }
     // T326 (Midnight Crusader Shuttle, read/tap.js taken_attack): the creature just taken (ctx.last), tapped, attacking that player (506.3:
     // put onto combat attacking, never declared: no attack trigger); nothing taken (the other choice): nothing
+    if (rd.form === 'given') {   // T326 (Jon Irenicus, read/tap.js): the creature the control change before it handed over
+      if (ctx.announcing) return false;
+      const os = (ctx.last || []).filter(x => x && x.zone === 'battlefield' && !x.tapped);
+      for (const o of os) { o.tapped = true; (o.home || g).dirty(); g.note(`    tap ${(o.home || g).name}'s ${o.def.name}`); }
+      return os.length > 0;
+    }
     if (rd.form === 'taken_attack') {
       if (ctx.announcing) return false;
       const o = (ctx.last || []).filter(x => x && x.zone === 'battlefield' && (x.home || g) === g && g.isCreature(x)).pop();
@@ -8194,6 +8204,7 @@ const OPS = {
         const list = ((ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || {}).effects || [], i = list.findIndex(x => x === e || (x && x.op === e.op && x.text === e.text));
         const prev = i > 0 ? list[i - 1] : null, objs = [...new Set((prev && prev.op === 'gain_control' && ctx.last && ctx.last.length ? ctx.last : null) || (prev && ctx.picked && ctx.picked.get(prev)) || ctx.last || [])].filter(o => o && o.def && o.zone === 'battlefield');   // (a permanent the effect before it took: the one now under our control)
         const T = g.table, start = T ? T.turnId() : null; let seen = false;
+        if (rd.dur === 'perm') { for (const o of objs) { o.sacSafe = () => true; o.sacSafeEntry = o.bfEntries || 0; g.note(`    ${o.def.name} can't be sacrificed`); } return objs.length > 0; }   // T326 (Jon Irenicus): for as long as it stays
         for (const o of objs) { o.sacSafe = () => { if (!T) return true; if (T.active === g && T.turnId() !== start) seen = true; return !(seen && T.active !== g); }; o.sacSafeEntry = o.bfEntries || 0; g.note(`    ${o.def.name} can't be sacrificed until the end of ${g.name}'s next turn`); }
         return objs.length > 0;
       }

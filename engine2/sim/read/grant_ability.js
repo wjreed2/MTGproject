@@ -702,6 +702,8 @@ function formOf(a, e, def) {
   // T326: "gain control of target … until the end of your next turn. It gains "This permanent can't be sacrificed" until the end
   // of your next turn." (Stilt-Man): the permanent the effect before it took, can't be sacrificed for that long (Game#sacProtected)
   if (/^this permanent can'?t be sacrificed\.?$/i.test(quoted(text).trim()) && obj && /^it$/i.test(String(obj.text || '').trim()) && /\bit gains "this permanent can'?t be sacrificed" until the end of your next turn\b/i.test(at)) return { form: 'no_sac', dur: 'your_next' };
+  // T326 (Jon Irenicus, Shattered One): "It's goaded for the rest of the game and it gains "This creature can't be sacrificed."": for good
+  if (/^this creature can'?t be sacrificed\.?$/i.test(quoted(text).trim() || text.trim()) && obj && /^it$/i.test(String(obj.text || '').trim()) && /\bit'?s goaded for the rest of the game and it gains "this creature can'?t be sacrificed\.?"/i.test(at)) return { form: 'no_sac', dur: 'perm' };
   if (DRAW_WATCH.test(text.trim()) && obj) return { form: 'draw_watch', n: (e.target && e.target.n_targets) || 2 };
   // T37: a trigger's "until your next turn, if a source would deal damage to that player or a permanent that player controls, it
   // deals double that damage instead" (Lightning, Army of One's stagger): a damage replacement held by this player until their

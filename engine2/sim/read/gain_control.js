@@ -256,6 +256,9 @@ function readWords0(s0, at, def) {
   if (/^target player other than (?:this (?:artifact|creature|permanent)'s|~'s|its) owner gains control of (?:it|~|this (?:artifact|creature|permanent))$/.test(s)) return { form: 'give', to: 'target_nonowner', of: 'self', dur: 'perm' };
   // e2 (Coveted Falcon): "target opponent gains control of any number of target permanents you control" (then "Draw a card for each
   // one they gained control of this way": ctx.givenWay)
+  // T326 (Jon Irenicus, Shattered One): "target opponent gains control of up to one target creature you control" (for good): the AI hands
+  // over its least valuable creature (effects.js give 'targets' with noun creature)
+  if (/^target opponent gains control of up to one target creature you control$/.test(s)) return { form: 'give', to: 'target_opp', of: 'targets', n: 1, upTo: true, noun: 'creature', mine: true, ownQual: true, dur: 'perm' };
   if (/^target opponent gains control of any number of target permanents you control$/.test(s)) return { form: 'give', to: 'target_opp', of: 'targets', n: Infinity, upTo: true, noun: 'permanent', mine: true, ownQual: true, dur: 'perm' };
   // T326: "Target player gains control of up to three target nonattacking creatures until end of turn" (Domineering Will): any
   // player (you too) and up to N creatures, both chosen as it goes on the stack (effects.js gain_control give 'targets')

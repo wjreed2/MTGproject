@@ -25490,5 +25490,51 @@ for (const pick of [0, 1]) row(`crewed, attacks op; op chooses ${pick ? 'to give
   } else check('op sacrificed Serra Angel; I took nothing; op took only the Shuttle\'s 3', sa.zone === 'graveyard' && !mine && l0 - og.you.life === 3, [sa.zone, l0 - og.you.life, H.log(/sacrific/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Jon Irenicus, Shattered One: "At the beginning of your end step, target opponent gains control of up to one target creature you control.
+// Put two +1/+1 counters on it and tap it. It's goaded for the rest of the game and it gains "This creature can't be sacrificed." /
+// Whenever a creature you own but don't control attacks, you draw a card." (read/gain_control.js give targets creature; read/tap.js given;
+// read/goad.js forever; read/grant_ability.js no_sac perm; read/trigger_attack.js ownedByYou))
+console.log("Jon Irenicus, Shattered One: my end step: an opponent gets my creature (+2 counters, tapped, goaded for good, can't be sacrificed); it attacks: I draw");
+row("my end step: op gets my Grizzly Bears (4/4, tapped, goaded by me, can't be sacrificed); op's turn: it attacks op2 and I draw", () => {
+  const H = mk({ me: ['Jon Irenicus, Shattered One', 'Grizzly Bears', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2'), F = require('../engine2/sim/filter.js');
+  H.put('me:Jon Irenicus, Shattered One'); H.put('me:Grizzly Bears'); H.put('me:Hill Giant'); H.settle();
+  g.targetOpp = () => g.opps.find(p => p.game === og);
+  H.turn('me', {});
+  const gb = og.bf.find(o => o.def.name === 'Grizzly Bears');
+  check('op controls my Grizzly Bears (I own it); Hill Giant stays mine', !!gb && og.ownerSeat(gb) === g && g.bf.some(o => o.def.name === 'Hill Giant'), [og.bf.map(o => o.def.name), H.log(/Jon|Grizzly|control/i, 8)]);
+  check('two +1/+1 counters (4/4), tapped', !!gb && (gb.counters || {})['+1/+1'] === 2 && og.chars(gb).power === 4 && gb.tapped, gb && [gb.counters, gb.tapped]);
+  check('goaded by me, for good; it can\'t be sacrificed', !!gb && F.isGoaded(og, gb) && gb.goad.by === g && gb.goad.forever && og.sacProtected(gb, og), gb && [gb.goad && gb.goad.forever, og.sacProtected(gb, og)]);
+  const h0 = g.you.hand.length, l2 = o2.you.life, l1 = g.you.life;
+  H.turn('op', {});
+  check('op\'s turn: the goaded Bears attacked op2 (not me): op2 took 4, I drew a card', o2.you.life === l2 - 4 && g.you.life === l1 && g.you.hand.length === h0 + 1, [l2 - o2.you.life, l1 - g.you.life, g.you.hand.length - h0, H.log(/Grizzly|draw|Jon/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Bumi, King of Three Trials: "When Bumi enters, choose up to X, where X is the number of Lesson cards in your graveyard — • three +1/+1 counters on Bumi
+// • Target player scries 3. • Earthbend 3." (read/modal.js maxQ; read/repeat_for_each.js once; read/earthbend.js ofDef finds the modal in the wrapper))
+console.log("Bumi, King of Three Trials: ETB modes up to the number of Lessons in my graveyard");
+row("2 Lessons in my graveyard: Bumi enters and up to 2 different modes run, once each", () => {
+  const H = mk({ me: ['Bumi, King of Three Trials', 'Environmental Sciences', 'Introduction to Annihilation', 'Forest'], op: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Forest'); H.settle();
+  for (const n of ['Environmental Sciences', 'Introduction to Annihilation']) { const c = g.you.hand.find(o => o.def.name === n) || g.you.library.find(o => o.def.name === n); if (c) g.move(c, 'graveyard'); }
+  check('2 Lessons in my graveyard', g.you.graveyard.length === 2, g.you.graveyard.map(o => o.def.name));
+  H.put('me:Bumi, King of Three Trials'); H.settle();
+  const bumi = g.bf.find(o => o.def.name === 'Bumi, King of Three Trials');
+  const fo = g.bf.find(o => o.def.name === 'Forest');
+  const bc = ((bumi && bumi.counters) || {})['+1/+1'] || 0, fc = ((fo && fo.counters) || {})['+1/+1'] || 0;
+  const scried = H.log(/scr(y|ies)/i, 4).length > 0;
+  const ran = (bc === 3 ? 1 : 0) + (fc === 3 ? 1 : 0) + (scried ? 1 : 0);
+  check('1 or 2 modes ran (never all 3), none twice', ran >= 1 && ran <= 2 && bc <= 3 && fc <= 3, [bc, fc, scried, H.log(/Bumi|scr|earthbend|counter/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("no Lessons in my graveyard: Bumi enters and no mode runs", () => {
+  const H = mk({ me: ['Bumi, King of Three Trials', 'Forest'], op: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Forest'); H.put('me:Bumi, King of Three Trials'); H.settle();
+  const bumi = g.bf.find(o => o.def.name === 'Bumi, King of Three Trials'), fo = g.bf.find(o => o.def.name === 'Forest');
+  check('no counters anywhere, no scry', !((bumi.counters || {})['+1/+1']) && !((fo.counters || {})['+1/+1']) && H.log(/scr(y|ies)/i, 4).length === 0, [bumi.counters, fo.counters, H.log(/Bumi/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

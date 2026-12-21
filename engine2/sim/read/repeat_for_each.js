@@ -203,6 +203,8 @@ function readWords(s, e, a, kind, def) {
   if (/^for each opponent, choose up to one target creature that player controls\. [^.]*\bdeals [^.]*\bdamage\b[^.]* to each of the chosen creatures$/.test(s) && sub.length === 1 && sub0.op === 'damage' && (require('./damage').read(sub0, a, def) || {}).to === 'per_opp') return { form: 'once' };
   // T326 day B (Doomsday Confluence): "Choose X. You may choose the same mode more than once." the modal's own count (read/modal.js
   // xExact, effects.js modeCount): the modal runs once and picks X modes
+  // T326 (Bumi, King of Three Trials): "choose up to X, where X is …" filed as a repeat over the modal: the modal once, its count X (read/modal.js maxQ)
+  if (/^choose up to x, where x is .+$/.test(s) && sub.length === 1 && sub0.op === 'modal' && (require('./modal').read(sub0, a, def) || {}).maxQ) return { form: 'once' };
   if (/^choose x\. you may choose the same mode more than once$/.test(s) && sub.length === 1 && sub0.op === 'modal' && (require('./modal').read(sub0, a, def) || {}).xExact) return { form: 'once' };
   // T326 (Precursor Golem): "that player copies that spell for each other Golem that spell could target. Each copy targets a
   // different one of those Golems.": the copy makes one per such Golem itself (read/copy_spell.js n per_creature sub): run once

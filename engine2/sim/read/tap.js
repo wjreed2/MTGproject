@@ -148,6 +148,9 @@ function classify(e, rd, w0, at, a, def) {
   // T326 day A (Trap the Trespassers): "… put that many stun counters on it, then tap it." after a vote: the put_counter's own
   // (read/put_counter.js votes_each tapAfter taps each voted-for permanent)
   if (/^(?:then )?tap it$/.test(w) && /\bfor each (?:creature|permanent) with one or more votes, put that many [a-z]+ counters on it, then tap it\b/.test(at)) return set('by', { by: 'votes_each' });
+  // T326 (Jon Irenicus, Shattered One): "target opponent gains control of up to one target creature you control. Put two +1/+1 counters on
+  // it and tap it.": the creature just given (ctx.last: a new object on its new controller's side)
+  if (/^put (?:a|an|one|two|three|four|five) [+\-\d\/a-z]+ counters? on it and tap it$/.test(w) && /\btarget opponent gains control of up to one target creature you control\. put [a-z]+ [+\-\d\/a-z]+ counters? on it and tap it\b/.test(at)) return set('given');
   // "tap it" / "tap that creature": the target an earlier effect named, or the trigger's object
   { const m = /^(?:you may )?(?:and )?tap (it|that creature|that permanent|that land|that artifact|them|those creatures)(?: and (?:put|it|goad)\b.*)?$/.exec(w);
     if (m && !(e.target && e.target.n_targets && /\btarget\b/.test(w))) {
