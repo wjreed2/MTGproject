@@ -2105,5 +2105,18 @@ row("Evelyn enters: each player's top card exiled with a collection counter; I c
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Rosheen, Roaring Prophet: {T}: reveal X-cost cards in hand, {C}{C} for each, only for costs with {X}');
+row("Rosheen + a Mountain, two Fireballs and a Hill Giant in hand: Fireball's largest X is 2 (the other Fireball revealed: {C}{C}, plus {R}); the Giant can't use that mana", () => {
+  const H = mk({ me: ['Rosheen, Roaring Prophet', 'Mountain', 'Fireball', 'Fireball', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Rosheen, Roaring Prophet'); H.put('me:Mountain');
+  const f1 = H.put('me:Fireball', 'hand'); H.put('me:Fireball', 'hand'); const hg = H.put('me:Hill Giant', 'hand');
+  myTurn(H);
+  const info = g.castable(f1, 'hand');
+  f1.planMode = 'hand'; const base = g.spellCost(f1, 'hand'), pay = k => !!g.planPay(Object.assign({}, base, { generic: base.generic + k, x: 0 }), f1); const p2 = pay(2), p4 = pay(4); f1.planMode = null;
+  check('Fireball castable; as it is cast, X = 2 can be paid, X = 4 cannot (the cast Fireball is no longer in hand to reveal)', !!info && p2 && !p4, [!!info, p2, p4]);
+  check('the Hill Giant ({3}{R}, no {X}) is not castable with that mana', !g.castable(hg, 'hand'), null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
