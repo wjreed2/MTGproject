@@ -38,6 +38,9 @@ function enterOf(text, def) {
   let s = lc(text).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.$/, '');
   s = s.replace(/^[a-z' ]+ — /, '');                                       // an ability word (Callidus Assassin's "Polymorphine —")
   const rd = { form: 'enter' };
+  // ea806f (The Fourteenth Doctor): "… enter as a copy of <what>. If you do, it gains haste until end of turn": haste for this turn
+  // only (Game#_entered: an until-end-of-turn mod), and only when it did copy something
+  s = s.replace(/\. if you do, it gains haste until end of turn$/, () => { rd.hasteEot = true; return ''; });
   let m = /^(?:you may have )?(?:this [a-z]+|~|it|[a-z0-9' ,.-]+?) enters?( tapped)? as a copy of (.+)$/.exec(s.replace(/^you may have /, ''))
     || /^as (?:this [a-z]+|~|it|[a-z0-9' ,.-]+?) enters(?: the battlefield)?, you may have it become a copy of (.+)$/.exec(s);
   if (!m) return { form: 'enter', unread: 'enter as a copy: ' + s.slice(0, 100) };
@@ -49,6 +52,9 @@ function enterOf(text, def) {
   // what it may copy: "any creature on the battlefield", "a creature you control", "a creature an opponent controls",
   // "an artifact or creature you control", "any artifact or enchantment on the battlefield"
   let wh = what;
+  // ea806f (Activated Sleeper, The Fourteenth Doctor): "… card in a graveyard that was put there from the battlefield this turn" /
+  // "… from your library this turn": rd.gyBf / rd.gyLib (Game#_entered: the card's gyFromBf / fromLibKey marks)
+  { const o = / card in (?:a|your) graveyard that was put there from (the battlefield|your library) this turn$/.exec(wh); if (o) { rd[o[1] === 'the battlefield' ? 'gyBf' : 'gyLib'] = true; wh = wh.slice(0, o.index) + wh.slice(o.index).replace(/ that was put there from .*$/, ''); } }
   if (/ that entered this turn$/.test(wh)) { rd.thisTurn = true; wh = wh.replace(/ that entered this turn$/, ''); }   // Sakashima's Protege
   // T2: "a creature you control with power 4 or greater" (Deceptive Frostkite); "any creature on the battlefield with mana value
   // less than or equal to the amount of mana spent to cast this creature" (Mockingbird): Game#_entered's candidates
@@ -57,6 +63,13 @@ function enterOf(text, def) {
   // T178: "any land card in a graveyard" (Echoing Deeps): a CARD in a graveyard is copied (707.2: its copiable values); rd.gy
   // 'any' | 'you' names which graveyards Game#_entered offers
   { const g = / card in (a|your) graveyard$/.exec(wh); if (g) { rd.gy = g[1] === 'your' ? 'you' : 'any'; wh = wh.slice(0, g.index); } }
+  // ea806f (The Fourteenth Doctor): "a Doctor card in your graveyard": a card of that subtype, whatever its card type
+  { const sg = rd.gy && /^(?:a|an|any) ([a-z]+)$/.exec(wh);
+    if (sg && !TYPES.has(sg[1]) && require('./filter').isSub(sg[1])) {
+      rd.filter = { sub: [sg[1].charAt(0).toUpperCase() + sg[1].slice(1)] }; rd.whose = 'any';
+      if (ex) { const e = exceptEnter(ex[2], def); if (e.unread) return Object.assign(rd, { unread: e.unread }); rd.except = e; }
+      return rd;
+    } }
   // T326 (The Master, Formed Anew): "a creature card in exile with a takeover counter on it": a CARD in any exile with that counter (rd.exCtr)
   { const x = / card in exile with an? ([a-z]+) counter on it$/.exec(wh); if (x && !rd.gy) { rd.exCtr = x[1]; wh = wh.slice(0, x.index); } }
   // T326 (Jwari Shapeshifter): "any Ally creature on the battlefield": a creature of that subtype
@@ -121,7 +134,7 @@ function exceptEnter(x, def) {
   // (T2: its name, legendary, and card types that replace its own: "it's an artifact" with "(It's not a creature.)", Machine
   // God's Effigy; Game#_entered applies them)
   if (r.addSubs && r.addSubs.includes('snow')) { r.addSubs = r.addSubs.filter(x => x !== 'snow'); if (!r.addSubs.length) delete r.addSubs; r.snow = true; }   // e2 (Moritte): "snow in addition to its other types" (a supertype)
-  for (const k of Object.keys(r)) if (!['notLegendary', 'addSubs', 'addTypes', 'kw', 'abilities', 'pt', 'name', 'legendary', 'types', 'snow'].includes(k)) return { unread: 'except: ' + t.slice(0, 80) };
+  for (const k of Object.keys(r)) if (!['notLegendary', 'addSubs', 'addTypes', 'kw', 'abilities', 'pt', 'name', 'legendary', 'types', 'snow', 'addColors'].includes(k)) return { unread: 'except: ' + t.slice(0, 80) };   // (ea806f addColors: Lazotep Convert's "4/4 black Zombie in addition to its other colors and types")
   if (r.types && (r.subs || r.colors)) return { unread: 'except: ' + t.slice(0, 80) };
   if (r.addSubs && r.addSubs.includes('legendary')) { r.addSubs = r.addSubs.filter(x => x !== 'legendary'); if (!r.addSubs.length) delete r.addSubs; r.legendary = true; }   // "it's legendary in addition to its other types" (a supertype)
   return Object.assign(out, r);

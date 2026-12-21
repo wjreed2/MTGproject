@@ -2728,7 +2728,8 @@ function millOp(g, e, ctx) {
     let cards = looked;
     if (rd.which === 'it') cards = ctx.revealHit && looked.includes(ctx.revealHit) ? [ctx.revealHit] : looked.length === 1 ? looked : [];
     if (rd.which === 'rest_but_hit') cards = looked.filter(o => o !== ctx.revealHit);   // T326 (Telemin Performance)
-    if (rd.which === 'hits') { if (!ctx.revealHits) return skip(g, ctx, 'mill: no reveal-until hits on record'); cards = ctx.revealHits.filter(o => looked.includes(o)); }   // T74 (Old Stickfingers)
+    if (rd.which === 'hits' && !ctx.revealHits && rd.kind) cards = looked.filter(o => rd.kind.type ? o.def.types.has(rd.kind.type) : (o.def.subLc || []).includes(rd.kind.sub) || !!o.def.changeling);   // ea806f (The Fourteenth Doctor): the revealed cards of that kind
+    else if (rd.which === 'hits') { if (!ctx.revealHits) return skip(g, ctx, 'mill: no reveal-until hits on record'); cards = ctx.revealHits.filter(o => looked.includes(o)); }   // T74 (Old Stickfingers)
     if (rd.which === 'pick') {
       const n = Math.min(rd.n, looked.length), h = looked.length ? libGame(g, looked[0]) || g : g;
       const opps = rd.chooser === 'opp' && g.table ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : null;

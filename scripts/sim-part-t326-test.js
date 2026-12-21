@@ -24040,5 +24040,63 @@ for (const ai of [false, true]) row(`Volo (${ai ? 'AI' : 'person'}): cast Grizzl
   check('drew 2', g.you.hand.length === h0 + 2, [h0, g.you.hand.length, H.log(/Volo|draw/i, 5)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Activated Sleeper: "You may have this creature enter as a copy of any creature card in a graveyard that was put there from the
+// battlefield this turn, except it's a Phyrexian in addition to its other types." (read/copy_permanent.js gyBf; Game#_entered: gyFromBf))
+console.log('Activated Sleeper: enters as a copy of a creature card that died this turn, a Phyrexian too; not of one that died earlier or was discarded');
+for (const ai of [true, false]) row(`Activated Sleeper: op's Hill Giant died this turn: Sleeper is a 3/3 Hill Giant Phyrexian, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Activated Sleeper', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('op:Hill Giant'); H.put('me:Gray Ogre', 'graveyard'); H.settle();
+  o.move(hg, 'graveyard'); H.settle();
+  if (!ai) H.ans.copy = 'Hill Giant';
+  H.put('me:Activated Sleeper', 'hand'); H.cast('me:Activated Sleeper'); H.settle();
+  const s = g.bf.find(x => x.frontDef && x.frontDef.name === 'Activated Sleeper');
+  check('a copy of Hill Giant, a Phyrexian too', !!s && s.def.name === 'Hill Giant' && s.def.subtypes.includes('Phyrexian') && s.def.subLc.includes('phyrexian') && g.chars(s).power === 3, [g.bf.map(x => x.def.name), s && s.def.subtypes, H.asked, H.log(/Sleeper|copy/, 6)]);
+  if (!ai) check('person: offered Hill Giant only (Gray Ogre never left the battlefield)', H.asked.some(a => /Hill Giant/.test(a) && !/Gray Ogre/.test(a)), H.asked);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Activated Sleeper: Hill Giant died last turn, Gray Ogre discarded: nothing to copy; the 0/0 Sleeper dies', () => {
+  const H = mk({ me: ['Activated Sleeper', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('op:Hill Giant'); H.settle(); o.move(hg, 'graveyard'); H.put('me:Gray Ogre', 'graveyard');
+  H.turn('op', {});
+  const sl = H.put('me:Activated Sleeper', 'hand'); H.cast('me:Activated Sleeper'); H.settle();
+  check('not asked to copy anything', !H.asked.some(a => /copy/.test(a)), H.asked);
+  check('Sleeper died as itself', sl.zone === 'graveyard' && sl.def.name === 'Activated Sleeper', [sl.zone, sl.def.name, H.log(/Sleeper/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Invasion of Amonkhet // Lazotep Convert: the back face "You may have this creature enter as a copy of any creature card in a
+// graveyard, except it's a 4/4 black Zombie in addition to its other colors and types." as the defeated Siege is cast transformed
+// (Game#_entered: a back face's own clone replacement, its front kept in dfcFront; addColors))
+console.log('Invasion of Amonkhet: defeated, Lazotep Convert is cast transformed and enters as a 4/4 black Zombie copy of a creature card in a graveyard');
+row("Lazotep Convert: copies op's Serra Angel from op's graveyard: a 4/4 white and black Angel Zombie with flying; dies: the Invasion card", () => {
+  const H = mk({ me: ['Invasion of Amonkhet // Lazotep Convert', 'Shock', 'Hill Giant'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Serra Angel', 'graveyard');
+  H.put('me:Invasion of Amonkhet // Lazotep Convert', 'hand'); H.cast('me:Invasion of Amonkhet // Lazotep Convert'); H.settle();
+  const inv = g.bf.find(x => /Invasion/.test(x.def.name)); inv.counters.defense = 1;
+  H.put('me:Shock', 'hand'); H.cast('me:Shock', { aim: 'me:Invasion of Amonkhet // Lazotep Convert' }); H.settle();
+  const c = g.bf.find(x => x.cloneOf);
+  check('Lazotep Convert is a copy of Serra Angel', !!c && c.def.name === 'Serra Angel' && g.hasKw(c, 'flying'), [g.bf.map(x => x.def.name), H.log(/Invasion|Lazotep|copy/, 8)]);
+  check('4/4, white and black, Angel Zombie', !!c && H.pt('me:Serra Angel') === '4/4' && ['W', 'B'].every(x => (c.def.colors || []).includes(x)) && c.def.subLc.includes('zombie') && c.def.subLc.includes('angel'), [c && H.pt('me:Serra Angel'), c && c.def.colors, c && c.def.subtypes]);
+  g.move(c, 'graveyard'); H.settle();
+  check('in the graveyard it is the Invasion card again', c.zone === 'graveyard' && /^Invasion of Amonkhet/.test(c.def.name) && !c.frontDef && !c.dfcFront, [c.zone, c.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (The Fourteenth Doctor: "When you cast this spell, reveal the top fourteen cards of your library. Put all Doctor cards revealed this
+// way into your graveyard and the rest on the bottom …" (read/mill.js 'hits' kind) / "You may have The Fourteenth Doctor enter as a copy
+// of a Doctor card in your graveyard that was put there from your library this turn. If you do, it gains haste until end of turn."
+// (read/copy_permanent.js gyLib, a subtype card, hasteEot; Game#_entered: a legendary card in a graveyard meets no legend rule))
+console.log('The Fourteenth Doctor: mills the Doctors among the top fourteen, enters as a copy of one of them with haste this turn');
+for (const ai of [true, false]) row(`The Fourteenth Doctor: The Tenth Doctor on top: milled and copied (not the Eleventh, there since last turn), ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['The Fourteenth Doctor', 'The Tenth Doctor', 'The Eleventh Doctor', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:The Eleventh Doctor', 'graveyard'); H.turn('op', {}); top(H, 'me:The Tenth Doctor');
+  if (!ai) H.ans.copy = 'The Tenth Doctor';
+  H.put('me:The Fourteenth Doctor', 'hand'); H.cast('me:The Fourteenth Doctor', { keepTurn: true }); H.settle();
+  const d = g.bf.find(x => x.frontDef && x.frontDef.name === 'The Fourteenth Doctor');
+  check('Hill Giant went to the bottom, not the graveyard', !H.z('me', 'graveyard').includes('Hill Giant'), H.z('me', 'graveyard'));
+  check('a copy of The Tenth Doctor with haste', !!d && d.def.name === 'The Tenth Doctor' && g.hasKw(d, 'haste'), [g.bf.map(x => x.def.name), H.z('me', 'graveyard'), H.asked, H.log(/Doctor|copy|reveal/, 10)]);
+  if (!ai) check('person: offered the Tenth only', H.asked.some(a => /Tenth/.test(a) && !/Eleventh/.test(a)), H.asked);
+  H.turn('op', {});
+  check('no haste after this turn', !!d && d.zone === 'battlefield' && !g.hasKw(d, 'haste'), [d && d.zone, d && g.hasKw(d, 'haste')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
