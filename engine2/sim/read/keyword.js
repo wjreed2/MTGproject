@@ -2645,6 +2645,8 @@ SPECIAL.double = (def) => {
     const t = noAw(String(a.text || '').replace(/\([^)]*\)/g, ' '));
     if (!DOUBLE_WORD.test(t)) continue;
     if (a.rdRep && a.rdRep.form === 'damage_mod' && a.rdRep.cls && a.rdRep.cls.mult === 2) { n++; continue; }
+    // trip3 (Game of Chaos): "Double the life stakes with each flip." after its two flip branches: effects.js chaosLoop doubles them
+    if (/\bdouble the life stakes with each flip\.?$/i.test(t.trim()) && (a.effects || []).filter(e => e && e.op === 'branch' && /^if you (?:win|lose) the flip, you (?:gain|lose) 1 life and (?:target|that) opponent (?:loses|gains) 1 life, and (?:you decide|that player decides) whether to flip again\.?$/i.test(String(e.text || '').trim())).length === 2) { n++; continue; }
     const vs = regenEffects(a.effects, []).map(e => dblRead(e, a, def)).filter(Boolean);
     if (vs.includes('no') || !vs.includes('yes')) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
     n++;

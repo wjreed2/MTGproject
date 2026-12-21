@@ -1155,6 +1155,7 @@ class Game {
     // (read/grant_ability.js inheritOf: which cards, in which zone; fields only)
     const fits = c => !inh.whats || inh.whats.some(w => w === 'historic' ? false : (c.def.subLc || []).includes(w) || c.def.types.has(w));
     if (inh.zone === 'top') { const c = this.you.library[0]; return c && fits(c) ? [c] : []; }
+    if (inh.zone === 'crafted') return (obj.craftedWith || []).filter(c => c && c.zone === 'exile' && c !== obj);   // trip3 (Locus of Enlightenment)
     if (inh.zone === 'chosen') { const cp = obj.chosenPerm, c = cp && cp.o; return c && c !== obj && c.zone === 'battlefield' && (c.moves || 0) === cp.moves && !c.phasedOut ? [c] : []; }   // T326 (Scheming Fence)
     if (inh.zone === 'exile') return (this.table && !inh.own ? this.table.games : [this]).flatMap(h => h.you.exile).filter(c => (inh.counter ? ((c.counters || {})[inh.counter] || 0) > 0 : (c.exiledWith === obj || obj.imprinted === c)) && fits(c));   // (e2 Rex: inh.counter, any card in exile with that counter)
     if (inh.zone === 'battlefield') {
@@ -11351,6 +11352,17 @@ class Game {
     let mull = 0;
     for (;;) {
       this.draw(7, { silent: true });
+      // "Any time you could mulligan and this card is in your hand, you may exile all the cards from your hand, then draw that
+      // many cards" (Serum Powder; read/activated.js elsewhere 'mulligan'): done instead of a mulligan when the hand would not be
+      // kept (pilot.keepHand), as often as such a card is in the new hand; it is no mulligan (no card goes to the bottom)
+      for (let n = 0; n < 7 && mull < 3; n++) {
+        const pw = this.you.hand.find(c => (c.def.activated || []).some(r => { const a = r && (r.a || r); return a && a.cost && /^any time you could mulligan and this card is in your hand$/i.test(String(a.cost.other || '').trim()) && (RA.read(a, c.def) || {}).elsewhere === 'mulligan'; }));
+        if (!pw || this.pilot.keepHand(this, this.you.hand, mull)) break;
+        const k = this.you.hand.length;
+        this.note(`${pw.def.name}: exile the hand (${k}), draw ${k}`);
+        for (const c of this.you.hand.slice()) this.move(c, 'exile');
+        this.draw(k, { silent: true });
+      }
       if (mull >= 3 || this.pilot.keepHand(this, this.you.hand, mull)) break;
       mull++;
       for (const c of this.you.hand.slice()) this.move(c, 'library');

@@ -13619,6 +13619,27 @@ function exilePermanents(g, e, ctx, rd, f) {
 /** T303: "… Then create that many …" right after a step that moved a group (Vengeful Regrowth's return, Day of the Dragons'
  *  exile all): the next step's "that many" is how many this step moved (ctx.amount); only when the next step says so. */
 function thatManyNext(ctx, n) { if (ctx && ctx.next && ((ctx.next.n && /^(?:up to )?that many$/i.test(String(ctx.next.n.formula || '').trim())) || (ctx.next.rd && ctx.next.rd.wantWords === 'that many'))) ctx.amount = n; }   // (T326: a reveal until that many, Mass Polymorph)
+const CHAOS_WIN = /^if you win the flip, you gain 1 life and target opponent loses 1 life, and you decide whether to flip again\.?$/i;
+const CHAOS_LOSE = /^if you lose the flip, you lose 1 life and that opponent gains 1 life, and that player decides whether to flip again\.?$/i;
+/** trip3 (Game of Chaos): the flips, the stakes 1, 2, 4, …; the opponent is the one targeted (the lose_life step's). The winner of a
+ *  flip decides (Pilot#chooseChaosAgain; by default: again only when the next win would be lethal and the next loss would not). */
+function chaosLoop(g, e, ctx) {
+  const ls = (e.sub || []).find(x => x && x.op === 'lose_life'), opp = ls ? seatGame(g, thatSeat(g, ls, ctx, {})) : null;
+  if (!opp || opp.eliminated) { g.note('    no opponent: no flip'); return false; }
+  const again = (h, other, n) => (h.pilot.chooseChaosAgain ? !!h.pilot.chooseChaosAgain(h, other, n) : other.you.life <= n && h.you.life > n);
+  let stakes = 1;
+  for (let k = 0; k < 30 && !g.over && !opp.eliminated; k++, stakes *= 2) {
+    const c = F.flipCoins(g, { abilityText: '' }, ctx.src, { max: 1 });
+    const won = !c.lost, winner = won ? g : opp, loser = won ? opp : g;
+    winner.gainLife(stakes); loser.loseLife(stakes);
+    g.note(`    ${winner.name} gains ${stakes} life, ${loser.name} loses ${stakes} life`);
+    if (loser.you.life <= 0) break;
+    if (!again(winner, loser, stakes * 2)) { g.note(`    ${winner.name} does not flip again`); break; }
+    g.note(`    ${winner.name} flips again (stakes ${stakes * 2})`);
+  }
+  g.dirty(); opp.dirty();
+  return true;
+}
 /** e2 (Kairi, the Swirling Sky): "any number of target … with total mana value N or less" (read/bounce.js rd.totalMv): the chosen
  *  ones kept in the order chosen while they fit (the person's picks, the AI's most wanted first). */
 function mvCap(g, xr, got) {
@@ -18692,6 +18713,14 @@ function runList0(g, list, ctx) {
     // reflexive trigger (603.12), its target chosen as it goes on the stack
     // (Thorin, Mountain-king: "When one or more Equipment become attached to that creature this way, that creature deals …": the
     // attach before it attached one; "that creature" is the event's object)
+    // trip3 (Game of Chaos): "Flip a coin. If you win the flip, you gain 1 life and target opponent loses 1 life, and you decide whether
+    // to flip again. If you lose the flip, you lose 1 life and that opponent gains 1 life, and that player decides whether to flip again.
+    // Double the life stakes with each flip." The two branches are one loop (chaosLoop): each flip is this player's, the stakes double
+    // with each flip (read/keyword.js 'double'), the flip's winner decides whether to flip again.
+    if (e.op === 'branch' && !ctx.announcing && ctx.chaosDone === e) continue;
+    if (e.op === 'branch' && !ctx.announcing && CHAOS_WIN.test(String(e.text || '').trim()) && CHAOS_LOSE.test(String((list[list.indexOf(e) + 1] || {}).text || '').trim()) && /\bdouble the life stakes with each flip\b/i.test(ctx.abilityText || (ctx.src && ctx.src.def.text) || '')) {
+      chaosLoop(g, e, ctx); ctx.chaosDone = list[list.indexOf(e) + 1]; any = true; continue;
+    }
     if (e.op === 'branch' && e.sub && e.sub.length && e.condition && REFLEX_IF.has((RB.read(e.condition) || {}).k) && !ctx.announcing) {
       if (!ctx.prevDid || F.condition(g, e.condition, ctx) !== true) { ctx.prevDid = false; continue; }
       const rk = RB.read(e.condition), host = rk.k === 'attached_way' ? ctx.attachedHost : null;

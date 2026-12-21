@@ -1776,5 +1776,66 @@ row('Tolaria', () => {
   check('no gaps (Tolaria; the Hero\'s own banding is not modelled)', !H.skips().some(x => /Tolaria/.test(x)), H.skips());
 });
 
+console.log('Game of Chaos: "Flip a coin. If you win the flip, you gain 1 life and target opponent loses 1 life, and you decide whether to flip again. If you lose the flip, you lose 1 life and that opponent gains 1 life, and that player decides whether to flip again. Double the life stakes with each flip."');
+row('Game of Chaos, won twice', () => {
+  const H = mk({ me: ['Game of Chaos'], op: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  o.you.life = 3; const me0 = g.you.life; g.rng = () => 0;   // every flip won
+  H.cast('me:Game of Chaos', { pool: ['R', 'R', 'R'] }); H.settle();
+  check('won: +1 / -1 (op at 2), I flip again (2 more would be lethal), won: +2 / -2: the opponent at 0', o.you.life <= 0 && g.you.life === me0 + 3, [o.you.life, g.you.life - me0, H.log(/flip|gains|loses/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Game of Chaos, lost', () => {
+  const H = mk({ me: ['Game of Chaos'], op: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const me0 = g.you.life, op0 = o.you.life; g.rng = () => 0.99;   // lost
+  H.cast('me:Game of Chaos', { pool: ['R', 'R', 'R'] }); H.settle();
+  check('lost: I lose 1, the opponent gains 1 and decides not to flip again (2 would not be lethal)', g.you.life === me0 - 1 && o.you.life === op0 + 1 && H.log(/does not flip again/, 6).length === 1, [g.you.life - me0, o.you.life - op0, H.log(/flip|gains|loses/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Locus of Enlightenment (The Enigma Jewel crafted): "Locus of Enlightenment has each activated ability of the exiled cards used to craft it. You may activate each of those abilities only once each turn."');
+row('Locus of Enlightenment', () => {
+  const N = 'The Enigma Jewel // Locus of Enlightenment';
+  const H = mk({ me: [N, 'Prodigal Sorcerer x4'], op: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const ej = H.put('me:' + N); ej.sick = false;
+  const ps = g.you.library.concat(g.you.hand).filter(x => x.def.name === 'Prodigal Sorcerer').slice(0, 4);
+  for (const x of ps) { g.move(x, 'battlefield'); x.sick = false; } H.settle();
+  const r = H.activate('me:' + N, 0, { pool: ['U', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  const lo = g.bf.find(x => x.def.name === 'Locus of Enlightenment');
+  check('crafted with the four Sorcerers: Locus of Enlightenment, the Sorcerers in exile', !!r && !!lo && ps.every(x => x.zone === 'exile'), [!!r, !!lo, ps.map(x => x.zone), H.log().slice(-4)]);
+  let life0 = 0, life1 = 0, again = null;
+  H.turn('me', { main1: () => {
+    const rec = g.grantedAbilities(lo).find(x => /deals 1 damage to any target/i.test(String((x.a && x.a.text) || '')));
+    life0 = o.you.life; const info = rec && g.activatable(lo, rec); if (info) { g.activate(lo, rec, info); H.settle(); } life1 = o.you.life; lo.tapped = false; again = rec ? !!g.activatable(lo, rec) : null; } });
+  check('it has the Sorcerer\'s "{T}: deal 1 damage to any target": activated, 1 damage, and its own trigger copies it: 2 in all', life1 === life0 - 2 && H.log(/copy Locus of Enlightenment's ability/, 10).length === 1, [life0, life1, H.log().slice(-4)]);
+  check('only once each turn (untapped again, not a second time)', again === false, again);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Serum Powder: "Any time you could mulligan and this card is in your hand, you may exile all the cards from your hand, then draw that many cards."');
+row('Serum Powder', () => {
+  const H = mk({ me: ['Serum Powder', 'Hill Giant x10'], op: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const c of g.you.hand.slice()) g.move(c, 'library');
+  const lib = g.you.library, sp = lib.find(c => c.def.name === 'Serum Powder'), hg = lib.filter(c => c.def.name === 'Hill Giant'), fo = lib.filter(c => c.def.name === 'Forest');
+  const rest = lib.filter(c => c !== sp && !hg.includes(c) && !fo.slice(0, 3).includes(c));
+  lib.length = 0; lib.push(sp, ...hg.slice(0, 6), ...fo.slice(0, 3), ...hg.slice(6), ...rest);   // a landless seven with the Powder, then 3 lands + 4 spells
+  g.shuffle = () => {};
+  g.setup();
+  check('the landless hand is exiled with the Powder and seven new cards drawn, kept with no mulligan', sp.zone === 'exile' && g.you.hand.length === 7 && g.stats.mulligans === 0 && g.you.hand.filter(c => c.def.name === 'Forest').length === 3 && H.log(/Serum Powder: exile the hand \(7\), draw 7/).length === 1, [sp.zone, g.you.hand.map(c => c.def.name), g.stats.mulligans, H.log(/Serum|keep/, 4)]);
+  const H2 = mk({ me: ['Serum Powder', 'Hill Giant x4'], op: [] }, { ai: true, cards });
+  const g2 = H2.G('me');
+  for (const c of g2.you.hand.slice()) g2.move(c, 'library');
+  const l2 = g2.you.library, sp2 = l2.find(c => c.def.name === 'Serum Powder'), f2 = l2.filter(c => c.def.name === 'Forest'), h2 = l2.filter(c => c.def.name === 'Hill Giant');
+  const r2 = l2.filter(c => c !== sp2 && !f2.slice(0, 3).includes(c) && !h2.slice(0, 3).includes(c));
+  l2.length = 0; l2.push(sp2, ...f2.slice(0, 3), ...h2.slice(0, 3), ...r2);
+  g2.shuffle = () => {};
+  g2.setup();
+  check('a hand worth keeping is kept, the Powder in it', sp2.zone === 'hand' && g2.stats.mulligans === 0 && H2.log(/Serum Powder: exile/).length === 0, [sp2.zone, g2.stats.mulligans]);
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

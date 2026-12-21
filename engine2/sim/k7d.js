@@ -154,6 +154,9 @@ const VERIFIED = new Set([
   // T326: scripts/sim-part-t326-test.js (the craft with two creature cards from the graveyard, the back face's shared-type choice and
   // its free next spell of that type; person and AI)
   'Eye of Ojer Taq', 'Eye of Ojer Taq // Apex Observatory',
+  // trip3: scripts/sim-part-trip3-test.js (crafted with four nonlands with activated abilities; Locus has each of their abilities,
+  // once each turn, and copies it)
+  'The Enigma Jewel', 'The Enigma Jewel // Locus of Enlightenment',
 ]);
 function audit(def) {
   const out = (def.k7dUnread || []).slice();
