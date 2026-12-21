@@ -2918,6 +2918,18 @@ row('Nyla, Shirshu Sleuth: exiles a creature card (4 life, 4 Clues); at end step
   }
 });
 
+row('Frontier Seeker: "a Mount creature card or a Plains card": the Plains in the top five to hand, a creature that is no Mount stays', () => {
+  for (const withPlains of [true, false]) {
+    const H = mk({ me: ['Frontier Seeker', 'Plains', 'Plains', 'Plains', 'Gray Ogre', 'Hill Giant', 'Swamp', 'Island'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:Plains'); H.put('me:Plains');
+    for (const n of (withPlains ? ['Gray Ogre', 'Swamp', 'Plains', 'Hill Giant', 'Island'] : ['Gray Ogre', 'Swamp', 'Island', 'Hill Giant'])) H.put('me:' + n, 'library');
+    H.put('me:Frontier Seeker', 'hand'); H.cast('me:Frontier Seeker'); H.settle();
+    const hand = g.you.hand.map(o => o.def.name);
+    check((withPlains ? 'the Plains' : 'nothing') + ' to hand', withPlains ? (hand.length === 1 && hand[0] === 'Plains') : hand.length === 0, hand);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
