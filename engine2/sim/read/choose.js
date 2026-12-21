@@ -385,6 +385,25 @@ function read(e, a, def) {
   if (e.rdBy === 'search_library') { if (!(e.rd && e.rd.key === key && e.rd.form === 'by')) e.rd = { key, form: 'by', by: 'search_library' }; return e.rd; }   // T172: the search's oppSplit makes this choice (read after an earlier unread pass)
   if (e.rd && e.rd.key === key) return e.rd;
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }
+  // trip3 (Master Warcraft): "You choose which creatures attack this turn." / "You choose which creatures block this turn and how those
+  // creatures block.": this player declares every player's attackers / blockers this turn (effects.js choose 'attack_chooser' /
+  // 'block_chooser_any'; Game#combat, Table#_declareBlocks)
+  if (/^you choose which creatures attack this turn$/.test(w)) { e.rd = { key, form: 'attack_chooser' }; return e.rd; }
+  if (/^you choose which creatures block this turn and how those creatures block$/.test(w)) { e.rd = { key, form: 'block_chooser_any' }; return e.rd; }
+  // trip3 (Zenos yae Galvus): "When ~ enters, choose a creature an opponent controls. Until end of turn, creatures other than ~ and the
+  // chosen creature get -2/-2." with "When the chosen creature leaves the battlefield, …": one creature an opponent controls, chosen as
+  // the trigger resolves (not a target), kept on the permanent (obj.chosenPerm; filter.js "other than ~ and the chosen creature",
+  // read/trigger_leave.js chosenPerm)
+  if (/^choose a creature an opponent controls$/.test(w) && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'etb' && /\bwhen the chosen creature leaves the battlefield\b/i.test(String(def && def.text || ''))) { e.rd = { key, form: 'opp_keep_creature' }; return e.rd; }
+  // trip3 (Shinryu, Transcendent Rival): "As this creature transforms into Shinryu, choose an opponent." with "the chosen player" in
+  // another of its abilities: Game#transform runs it as the face turns up (read/replacement.js as_transform), kept on the permanent
+  if (/^as (?:this creature|~) transforms into [^,]+, choose an opponent$/.test(w) && a && a.kind === 'replacement' && ((def && def.abilities) || []).some(b => b && b !== a && /\bthe chosen player\b/i.test(String(b.text || '')))) { e.rd = { key, form: 'player', kind: 'opponent', keep: true, secret: false }; return e.rd; }
+  // trip3 (Psychic Paper): both choices of "As this Equipment becomes attached to a creature, choose a creature card name and a creature
+  // type." are made as it attaches (read/replacement.js attach_choose name_type, Game#attachCheck)
+  if (a && a.kind === 'replacement' && /^as (?:this equipment|~) becomes attached to a creature, choose a creature card name and a creature type\.?$/.test(lc(a.text).trim())) { e.rd = { key, form: 'by', by: 'replacement' }; return e.rd; }
+  // trip3 (Desperate Gambit): "Choose a source you control and flip a coin. If you win the flip, the next time that source would deal damage
+  // this turn, …": one source of yours, chosen as it resolves (not a target): ctx.chosenSrc (read/damage.js next_mod chosen, prevent from chosenSrc)
+  if (/^choose a source you control$/.test(w) && /^choose a source you control and flip a coin\. if you win the flip, the next time that source would deal damage this turn, it deals double that damage instead\. if you lose the flip, the next time it would deal damage this turn, prevent that damage\.?$/.test(lc(a && a.text).trim())) { e.rd = { key, form: 'source_pick' }; return e.rd; }
   if (e.rdBy === 'change_type') { e.rd = { key, form: 'by', by: 'change_type' }; return e.rd; }   // trip3 (Artificial Evolution): the text change's own two types (read/change_type.js text_swap)
   // e2 (Storage Matrix): "each player chooses artifact, creature, or land during their untap step": the untap step's own choice
   // (read/restriction.js untapCaps choose, Game#_untapCapHeld)

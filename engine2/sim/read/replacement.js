@@ -136,6 +136,14 @@ function classify(rec) {
   // around the clone; Game#_entered asks attackedThisTurn, raid)
   // ea806f (Dermotaxi): "Imprint — As this Vehicle enters, exile a creature card from a graveyard." (614.12: as it enters; Game#_entered
   // exiles one, linked to it: exiledWith, imprinted)
+  // trip3 (The Mimeoplasm): "As ~ enters, you may exile two creature cards from graveyards. If you do, it enters as a copy of one of those
+  // cards with a number of additional +1/+1 counters on it equal to the power of the other card." (614.1c; Game#_entered 'mimeo'); the
+  // exile, the copy and the counters under it are this reading's (rdBy)
+  if (/^as [^,]+ enters, you may exile two creature cards from graveyards\. if you do, it enters as a copy of one of those cards with a number of additional \+1\/\+1 counters on it equal to the power of the other card\.?$/.test(lc(a.text).trim())) {
+    const by = x => { if (!x) return; try { Object.defineProperty(x, 'rdBy', { value: 'replacement', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } for (const y of x.sub || []) by(y); };
+    for (const x of effs) by(x);
+    return { kind: 'mimeo' };
+  }
   { const m = /^(?:imprint — )?as this [a-z]+ enters, exile an? (creature|artifact|land|instant|sorcery|enchantment|planeswalker) card from a graveyard\.?$/.exec(lc(a.text).trim());
     if (m && effs.length === 1 && e.op === 'exile') return { kind: 'enter_exile_gy', type: m[1] }; }
   const raidBr = effs.length === 1 && e.op === 'branch' && (e.sub || []).length === 1 && e.sub[0] && e.sub[0].op === 'clone' && /^if you attacked this turn$/i.test(String((e.condition && e.condition.text) || '').trim()) ? e.sub[0] : null;
@@ -345,12 +353,18 @@ function one(rec, def) {
   // riders (choose an opponent, attach, become a copy) stay unread.
   if (/^as ~ transforms into ~, you get an emblem with "[^"]+"$/.test(t) && effs.length && effs.every(e => { if (!e || e.op !== 'grant_ability') return false; let r = null; try { r = require('./grant_ability').read(e, a, def); } catch (_) { r = null; } return !!r && r.form === 'emblem' && !r.unread; }))
     return { form: 'as_transform', cls: { kind: 'read_elsewhere' } };
+  // trip3 (Shinryu, Transcendent Rival): "As this creature transforms into Shinryu, choose an opponent.": Game#transform runs the
+  // choice (read/choose.js player keep) as this face turns up
+  if ((m => m && (m[1] === '~' || m[1] === String(def && def.name || '').split(',')[0].toLowerCase()))(/^as (?:this creature|~) transforms into ([^,]+), choose an opponent$/.exec(t)) && effs.length === 1 && effs[0] && effs[0].op === 'choose' && (() => { const r = require('./choose').read(effs[0], a, def); return !!r && r.form === 'player' && r.keep; })()) return { form: 'as_transform', cls: { kind: 'read_elsewhere' } };
   // T326: "As this permanent transforms into Curse of Leeches, attach it to a player." (a daybound Curse): Game#transform runs the
   // attach (read/attach.js player_choose) as the Aura face turns up; the player is chosen like a cast curse's (not targeted)
   if ((m => m && (m[1] === '~' || m[1] === String(def && def.name || '').split(' // ')[0].toLowerCase()))(/^as (?:this permanent|~) transforms into ([^,]+), attach it to a player$/.exec(t)) && effs.length === 1 && effs[0] && effs[0].op === 'attach' && def && def.isAura) return { form: 'as_transform', cls: { kind: 'read_elsewhere' } };
   // T326: "As this Equipment becomes attached to a creature, choose a color. Equipped creature gets +2/+0 and has protection from
   // the last chosen color." (Sanctuary Blade): the choice is made as it becomes attached (Game#attachCheck o.chosenColor); the
   // sentences after it are a static ability (parse moves the record to def.statics; read/grant_keyword.js protChoose)
+  // trip3 (Psychic Paper): "As this Equipment becomes attached to a creature, choose a creature card name and a creature type.": chosen
+  // as it attaches (Game#attachCheck); the static names and types its host by them (read/change_type.js '$name' / '$type')
+  if (/^as (?:this equipment|~) becomes attached to a creature, choose a creature card name and a creature type$/.test(t) && effs.length === 2 && effs.every(e => e && e.op === 'choose')) return { form: 'attach_choose', attachChoose: 'name_type', cls: { kind: 'read_elsewhere' } };
   if (/^as (?:this equipment|~) becomes attached to a creature, choose a colou?r\b/i.test(t) && effs.length && effs.every(e => e && (e.op === 'pump' || (e.op === 'grant_keyword' && e.rd && e.rd.protChoose === 'colour')))) return { form: 'attach_choose', attachChoose: 'colour', cls: { kind: 'read_elsewhere' } };
   // T326: "If ~ would deal combat damage to a player, instead put that many +1/+1 counters on ~ and that player mills that many
   // cards" (Szadek, Lord of Secrets): Game's combat damage step (def.rdReps.dmgToCounters); its put_counter and mill are this one's
@@ -660,7 +674,7 @@ function parse(def) {
     else if (rd.form === 'foundry') out.foundry = { mvMax: rd.mvMax };   // c5c34c (Game#resolve)
     else if (rd.form === 'deify') { out.deify = true; for (const e of rec.a.effects || []) if (e && e.op === 'remove_counter') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // c5c34c (Game#deifyKeep)
     else if (rd.form === 'rad_gain') out.radGain = true;   // T221 (Game#radStep)
-    else if (rd.form === 'attach_choose') { out.attachChoose = rd.attachChoose; (out.toStatics = out.toStatics || []).push(rec); }   // T326 (Sanctuary Blade)
+    else if (rd.form === 'attach_choose') { out.attachChoose = rd.attachChoose; if (rd.attachChoose === 'colour') (out.toStatics = out.toStatics || []).push(rec); }   // T326 (Sanctuary Blade)
     else if (rd.form === 'draw_plus') { out.drawPlus = { maxHand: 1, plus: 1 }; for (const e of rec.a.effects || []) if (e && e.op === 'draw') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Quantum Riddler)
     else if (rd.form === 'dmg_exile_gy') { out.dmgExileGy = true; const walk = es => { for (const e of es || []) { if (!e || typeof e !== 'object') continue; if (e.op === 'exile' || e.op === 'lose_game' || e.op === 'branch') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); walk(e.sub); } }; walk(rec.a.effects); }   // T326 (Nefarious Lich)
     else if (rd.form === 'scry_draw') { out.scryDraw = true; for (const e of rec.a.effects || []) if (e && (e.op === 'draw' || e.op === 'scry')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Eligeth)

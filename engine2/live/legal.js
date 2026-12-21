@@ -503,6 +503,7 @@ function landCandidates(g) {
   const top = g.you.library[0];
   if (top && g.topLand() === top) out.push({ obj: top });
   for (const o of g.gyLands()) out.push({ obj: o });
+  if (g.oppPlayCards) for (const o of g.oppPlayCards()) if (o.def.isLand) out.push({ obj: o });   // trip3 (Xanathar, Sen Triplets)
   return out;
 }
 
@@ -615,7 +616,7 @@ function legalActions(g, opts) {
       if (info) out.push({ id: 'act:' + keyOf(obj) + '#g' + (rec.idx != null ? rec.idx : 0), type: 'activate', card: card(obj), ability: 'g' + (rec.idx != null ? rec.idx : 0), label: `${obj.def.name} (from graveyard): ${String(rec.a.text || '').slice(0, 70)}`, cost: costText(info.cost), speed: slow ? 'sorcery' : 'instant', _: { kind: 'graveyard', obj, rec, info } });
     }
   }
-  for (const obj of split ? [] : g.you.command || []) {
+  for (const obj of split ? [] : (g.you.command || []).concat((g.emblems || []).map(em => em.obj).filter(o => o && o.def.cmdAbilities))) {   // (trip3: an emblem's activated ability, Karn, Living Legacy)
     for (const rec of obj.def.cmdAbilities || []) {
       const slow = slowAbility(rec, obj.def);
       if (slow && !sorcery) continue;

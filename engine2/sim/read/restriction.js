@@ -888,6 +888,9 @@ function onceOf(e, a, at, t, def) {
   // T326: "Your opponents can't cast spells or activate planeswalkers' loyalty abilities this turn." (Revel in Silence): the cast ban
   // is its own effect; this one bans each opponent's loyalty abilities this turn (Table actBans loyalty, Table#cantActivateWhy)
   if (k === 'cant_activate' && /^your opponents can'?t cast spells or activate planeswalkers'? loyalty abilities this turn\.?$/.test(lc(at).trim())) return { form: 'act_ban', loyalty: true };
+  // trip3 (Sen Triplets): "choose target opponent. This turn, that player can't cast spells or activate abilities …": that opponent's
+  // every ability this turn, mana abilities too (Table actBans, Table#playerActBanWhy)
+  if (k === 'cant_activate' && e.target && e.target.who === 'target_opponent' && /^at the beginning of your upkeep, choose target opponent\. this turn, that player can'?t cast spells or activate abilities and plays with their hand revealed\. you may play lands and cast spells from that player'?s hand this turn\.?$/.test(lc(at).trim())) return { form: 'act_ban', all: true };
   if (k === 'cant_activate' && e.target && e.target.who === 'target_player' && /\b(?:target|that) player can'?t activate abilities that aren'?t mana abilities\b/.test(lc(at))
     && (e.duration === 'eot' || /\buntil end of turn\b|\bthis turn\b/.test(lc(at))) && !/\buntil (?:your|their) next turn\b/.test(lc(at))) return { form: 'act_ban', nonmana: true };
   // P54f: a combat permission until end of turn (or for as long as the effect says): defender_ok / by_toughness on what it names.

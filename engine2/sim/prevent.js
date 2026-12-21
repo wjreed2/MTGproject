@@ -203,6 +203,11 @@ function rider(g, sh, take, src, rec) {
     // e2 (Bloatfly Swarm): then each player gets a rad counter for each counter removed this way
     if (t.radEach && gone > 0) { const c = ctlOf(g, o); for (const p of c.table ? c.table.games.filter(x => !x.eliminated) : [c]) p.givePlayerCounter('rad', gone, { by: c }); } } }
   else if (t.k === 'put_counter') { const on = t.on === 'that' ? (rec.obj || sh.toObj) : o; if (on && on.zone === 'battlefield') ctlOf(g, on).addCounter(on, t.kind, n); }
+  else if (t.k === 'draw_half_both') {   // trip3 (Sokrates, Athenian Teacher): the source's controller and the player it would have dealt the damage to each draw half, rounded down
+    const k = Math.floor(take / 2); if (!(k > 0)) return;
+    const c = src ? ctlOf(g, src) : null, p = rec && rec.pl ? (rec.pl.game || rec.pl) : null;
+    for (const x of [c, p]) if (x && x.draw && !x.eliminated) { x.note(`    ${x.name} draws ${k}`); x.draw(k); }
+  }
   else if (t.k === 'gain_life') h.gainLife(take);
   else if (t.k === 'draw') { const c = src ? ctlOf(g, src) : null; if (c) { c.note(`    ${c.name} draws ${take}`); c.draw(take); } }
   else if (t.k === 'mill') {

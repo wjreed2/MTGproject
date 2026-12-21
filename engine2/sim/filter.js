@@ -338,6 +338,8 @@ function interpretText(text) {
   eat(/\b(?:(?<!\byou )cast )?from anywhere other than (their|your) hand\b/g, (g, o) => !!castZone(o) && castZone(o) !== 'hand');   // Ghostly Pilferer (T311: "cast from anywhere …", Fortune Teller's Talent)
   eat(/\bcast from (?:your|their|a) graveyard\b/g, (g, o) => castZone(o) === 'graveyard');   // T326 (Patrician Geist: "spells you cast from your graveyard")
   eat(/\b(destroyed|exiled|sacrificed) this way\b/g, null);
+  // trip3 (Zenos yae Galvus): "creatures other than ~ and the chosen creature": the creature its choice kept (obj.chosenPerm) too
+  eat(/\bother than (?:this creature|~) and the chosen creature$/g, (g, o, src) => o !== src && !(src && src.chosenPerm && src.chosenPerm.o === o));
   eat(/\bother than [a-z' ,-]+$/g, (g, o, src) => o !== src);
   // T326: "Equipment named Sword of Kaldra, Shield of Kaldra, and Helm of Kaldra" (Shield of Kaldra): any one of the names listed
   { const nl = /^\s*named ((?:[a-z' -]+, )+(?:and|or) [a-z' -]+|[a-z' -]+ (?:and|or) [a-z' -]+)\s*$/.exec(rest);
@@ -3866,4 +3868,4 @@ function countable(q) {
 }
 /** Is `o` goaded now (701.15): its own goad, an Equipment's "equipped creature is goaded", or a static goad (Game#sameNameGoader). */
 function isGoaded(g, o) { return (!!o.goad && (o.goad.whileCtl ? o.goad.whileCtl === (o.home || g) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
-module.exports = { colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow };
+module.exports = { colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow };

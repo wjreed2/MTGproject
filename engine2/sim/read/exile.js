@@ -137,6 +137,9 @@ function read(e, a, def, cl) {
   // e2 (Lich's Mastery): "exile a permanent you control or a card from your hand or graveyard": one of yours from any of those
   // zones, your choice (effects.js 'own_any')
   if (/^exile a permanent you control or a card from your hand or graveyard$/.test(words)) { rd.form = 'own_any'; return rd; }
+  // trip3 (Share the Spoils): "… When they do, exile the top card of their library.": the permission's own rider (read/play_from_zone.js
+  // thenTop; Game#cast / playLand)
+  if (/^exile the top card of their library$/.test(words) && /^during each player'?s turn, that player may play a land or cast a spell from among cards exiled with (?:~|this enchantment), and they may spend mana as though it were mana of any colou?r to cast that spell\. when they do, exile the top card of their library\.?$/.test(lc(a && a.text).trim())) { rd.form = 'by'; rd.by = 'play_from_zone'; return rd; }
   // trip3 (Expose the Culprit): "Exile any number of face-up creatures you control with disguise in a face-down pile, shuffle that pile,
   // then cloak them.": the creatures chosen, exiled and cloaked again in a random order (effects.js exile 'disguise_pile'); the
   // data's "then cloak them" after it is this reading's (rdBy)
@@ -688,6 +691,9 @@ function classify(e, rd, w, at, def, a) {
 
   // several zones at once ("search … graveyard, hand, and library", "from their graveyard or hand", "a permanent or a card from
   // your hand"): not one zone's exile
+  // trip3 (Nicol Bolas, Dragon-God): "Each opponent exiles a card from their hand or a permanent they control.": each opponent's own pick
+  // of either (effects.js exile 'hand_or_perm')
+  if (/^each opponent exiles a card from their hand or a permanent they control$/.test(w)) return set('hand_or_perm', { whose: 'each_opponent', ownQual: true });
   if (/\b(?:graveyard|hand|library),? (?:hand,? )?(?:and|or) (?:library|hand|graveyard)\b|\bor a (?:card|permanent)\b[^.]*\b(?:hand|graveyard|control)\b|\bfrom (?:the battlefield|exile) and\b|\band (?:all )?(?:cards from )?(?:all )?graveyards\b/.test(w)) { rd.unread = w; return set('unread'); }
   if (/^(?:you may )?exile (?:all |each |target |up to \w+ target |\w+ )?[^.]*\bcards?\b[^.]*\bfrom\b[^.]*\b(?:graveyards?|hand|library)\b/.test(w)) { rd.unread = w; return set('unread'); }
   // T326: "Target opponent exiles a creature or planeswalker they control with the greatest mana value among creatures and

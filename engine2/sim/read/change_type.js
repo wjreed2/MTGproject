@@ -89,7 +89,7 @@ function durationOf(c, whole, a, def, e) {
   if (/\bfor as long as (?:this [a-z]+|~) remains tapped\b/.test(c + ' ' + whole)) return { k: 'while_tapped' };   // T326 (Immovable Rod): ends when the source untaps or leaves (611.2b; layers.js live)
   if (/\bfor as long as\b/.test(c)) return null;
   if (/\b(this turn|until)\b/.test(c)) return null;
-  const perm = def && (def.isPermanent || (def.types && ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'].some(t => def.types.has(t))));
+  const perm = def && (def.isPermanent || def.isEmblem || (def.types && ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'].some(t => def.types.has(t))));
   if (a && a.kind === 'static' && perm) return { k: 'static' };
   if (e && e.duration === 'eot') return { k: 'eot' };
   return { k: 'perm' };
@@ -238,7 +238,7 @@ function readClause(c0, quotes, e, a, def, whole) {
   // (the name first: "… creature with haste named Vitu-Ghazi" (Awakening of Vitu-Ghazi), not a keyword's words)
   // (T326: "… creature named Fenric and loses all abilities" (The Curse of Fenric): the name ends before that, read below)
   // (T326: a name may hold a comma, "… artifact named Everflame, Heroes' Legacy" (The Irencrag); ", it's still a land" is no part of it)
-  if ((m = /\bnamed ((?:[^,.]|, (?!it'?s still\b))+?)(?= and loses all abilities$|$)/.exec(rest))) { sp.named = c0.slice(c0.toLowerCase().lastIndexOf('named ') + 6).replace(/[.]+$/, '').replace(/,\s*it'?s still an? [a-z]+$/i, '').replace(/ and loses all abilities$/i, '').trim(); rest = rest.replace(m[0], ' '); }
+  if ((m = /\bnamed ((?:[^,.]|, (?!it'?s still\b|it has\b))+?)(?= and loses all abilities$|, it has\b|$)/.exec(rest))) { sp.named = c0.slice(c0.toLowerCase().lastIndexOf('named ') + 6).replace(/[.]+$/, '').replace(/,\s*it has\b.*$/i, '').replace(/,\s*it'?s still an? [a-z]+$/i, '').replace(/ and loses all abilities$/i, '').trim(); rest = rest.replace(m[0], ' '); }
   if (/\bin addition to (?:its|their|his|her) other (?:colors and |creature |land |card )?types\b/.test(rest)) addition = true;
   // T326 (Tajuru Paragon: "~ is also a Cleric, Rogue, Warrior, and Wizard."): "is also" keeps its other types (205.1b), and the
   // comma list of single type words is one description
@@ -475,6 +475,12 @@ function readAbility(a, def) {
         const cond = e.condition || (a.effects || []).map(x => x && x.condition).find(Boolean);
         if (cond) for (const x of a.effects || []) if (x && x.op === 'grant_keyword' && !x.condition) x.condition = cond;
         continue; }
+      // trip3 (Grist, the Hunger Tide): off the battlefield it is a creature of that subtype (filter.js offBfCreature) and that size
+      // (cards.js basePower / baseToughness, hasPT false); the set_pt beside it is this sentence's
+      if (pk === 'off_battlefield' && def && require('../filter').offBfCreature && require('../filter').offBfCreature(def) && /^as long as [^,.]+ isn'?t on the battlefield, it'?s an? \d+\/\d+ [a-z]+ creature in addition to its other types\.?$/.test(lc(a.text || '').trim())) {
+        put(e, { form: 'by', by: 'off_bf_creature', _t: (a.text || '').length });
+        for (const x of list) if (x !== e && x.op === 'set_pt') put(x, { form: 'by', by: 'off_bf_creature', _t: (a.text || '').length });
+        continue; }
       if (pk) { put(e, { unread: (a.text || '').slice(0, 120), parked: pk, _t: (a.text || '').length }); continue; } }
     // T326 (Old-Growth Troll): "… return it to the battlefield. It's an Aura enchantment with enchant Forest you control and …": the
     // reanimate's (read/reanimate.js landAura grants)
@@ -552,6 +558,12 @@ function readAbility(a, def) {
       if (okScope && sp.everyCreature) { sp.offBfCreatures = true; put(e, { form: 'part', of: first, _t: T }); continue; }
       if (okScope && sp.subs && (sp.subs.add || []).length === 1 && sp.subs.add[0] === '$type' && !sp.types) { sp.offBfChosen = true; put(e, { form: 'part', of: first, _t: T }); continue; }
       if (okScope && JSON.stringify((sp.types || {}).add) === '["artifact"]' && !sp.subs) { sp.offBfTypes = { types: ['artifact'], of: 'creature' }; put(e, { form: 'part', of: first, _t: T }); continue; }
+    }
+    // trip3 (Psychic Paper): "Equipped creature has ward {1}, it can't be blocked, and its name and creature type are the last chosen
+    // name and creature type." with "As this Equipment becomes attached to a creature, choose a creature card name and a creature type"
+    // (Game#attachCheck: obj.chosenName, obj.chosenType): its host's name and creature types become those (layers.js '$name', '$type')
+    if (e.op === 'change_type' && a.kind === 'static' && /^its name and creature type are the last chosen name and creature type$/.test(lc(e.text || '').trim()) && /^equipped creature has [^.]*, and its name and creature type are the last chosen name and creature type\.?$/.test(lc(a.text).trim()) && def && ((def.replacements || []).some(r => r && r.a && /^as (?:this equipment|~) becomes attached to a creature, choose a creature card name and a creature type\.?$/i.test(String(r.a.text || '').trim())) || (def.abilities || []).some(b => b && b.kind === 'replacement' && /^as (?:this equipment|~) becomes attached to a creature, choose a creature card name and a creature type\.?$/i.test(String(b.text || '').trim())))) {
+      put(e, { form: 'shape', scope: { k: 'host' }, dur: { k: 'static' }, sp: { named: '$name', subs: { set: ['$type'], kind: 'creature' }, chosen: 'src', harm: false, quoted: null }, _t: T }); continue;
     }
     // c5c34c (Rukarumel, Biologist): "Slivers you control and nontoken creatures you control are the chosen type in addition to their other
     // creature types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield.": the
