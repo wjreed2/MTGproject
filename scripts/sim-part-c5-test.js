@@ -1647,5 +1647,30 @@ for (const cleave of [false, true]) row(`${cleave ? 'cleave' : 'normal'} cast: e
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+const KODAMA = 'Kodama of the Center Tree';
+console.log("Kodama of the Center Tree: P/T = Spirits you control; soulshift X, X = Spirits you control as it targets");
+row("Kodama + Kami of Ancient Law: 2/2; Kodama dies: X = 1, Kami of False Hope (mv 1) returns, the other Kami of Ancient Law (mv 2) can't", () => {
+  const H = mk({ me: [KODAMA, 'Kami of Ancient Law x2', 'Kami of False Hope', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  const kd = H.put('me:' + KODAMA); H.put('me:Kami of Ancient Law');
+  H.put('me:Kami of Ancient Law', 'graveyard'); H.put('me:Kami of False Hope', 'graveyard');
+  const pt = g.chars(kd).power + '/' + g.chars(kd).toughness;
+  check('Kodama is 2/2', pt === '2/2', pt);
+  g.destroy(kd); H.settle();
+  check('Kami of False Hope returned to hand', !!H.find('me:Kami of False Hope', ['hand']), H.log(/Kodama|Soulshift|return|Kami/, 8));
+  check('Kami of Ancient Law (mv 2) still in the graveyard', !!H.find('me:Kami of Ancient Law', ['graveyard']) && !H.find('me:Kami of Ancient Law', ['hand']));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("two other Spirits on the battlefield: X = 2, Kami of Ancient Law (mv 2) may return", () => {
+  const H = mk({ me: [KODAMA, 'Kami of Ancient Law x2', 'Kami of False Hope', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  const kd = H.put('me:' + KODAMA); H.put('me:Kami of Ancient Law'); H.put('me:Kami of False Hope');
+  H.put('me:Kami of Ancient Law', 'graveyard');
+  g.destroy(kd); H.settle();
+  check('Kami of Ancient Law returned', !!H.find('me:Kami of Ancient Law', ['hand']), H.log(/Kodama|Soulshift|return|Kami/, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

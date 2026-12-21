@@ -766,6 +766,9 @@ function read(e, a, def) {
   // c5 (Blaster, Combat DJ): "Other nontoken artifact creatures and Vehicles you control have modular 1": Game#grantedModular reads the
   // static (the counters as each enters, 702.43a / 614.12; the dies trigger, Game#emit)
   if (rd.kw === 'modular' && kind === 'static' && /^other nontoken artifact creatures and vehicles you control have modular (\d+)\.?$/i.test(String(at || '').trim()) && String(e.keyword_param || '').trim() === /(\d+)\.?$/.exec(String(at).trim())[1]) { rd.form = 'read_elsewhere'; rd.where = 'modular_grant'; rd.n = +e.keyword_param; return (e.rd = rd); }
+  // c5c34c (Kodama of the Center Tree): "~ has soulshift X, where X is the number of Spirits you control.": its own soulshift, X counted
+  // as the trigger chooses its target (cards.js soulshift trigger, mv_cmp spirits; filter.js)
+  if (rd.kw === 'soulshift' && kind === 'static' && def && / has soulshift x, where x is the number of spirits you control\.?$/i.test(String(at || '').trim()) && String(at).toLowerCase().startsWith(String(def.name).toLowerCase() + ' has ')) { rd.form = 'read_elsewhere'; rd.where = 'soulshift_spirits'; return (e.rd = rd); }
   if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|lure_one_by:[a-z]+$|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
   if (rd.kw === 'phasing' && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }

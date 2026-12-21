@@ -2635,6 +2635,15 @@ function keywordTriggers(def) {
         text: `Soulshift ${r.param} (When this creature dies, ${words}.)` }, idx: idx++, keyword: true, soulshift: r.param });
     }
   }
+  // c5c34c (Kodama of the Center Tree): "~ has soulshift X, where X is the number of Spirits you control.": the soulshift trigger, X the
+  // Spirits its controller controls as the trigger targets (filter.js mv_cmp spirits; read/grant_keyword.js 'soulshift_spirits')
+  if (/\bhas soulshift X, where X is the number of Spirits you control\./.test(String(def.text || '')) && !(def.triggers || []).some(r => r && r.soulshift)) {
+    const words = 'you may return target Spirit card with mana value X or less from your graveyard to your hand, where X is the number of Spirits you control';
+    def.triggers.push({ a: { kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' },
+      effects: [{ op: 'return_from_gy', zone_from: 'graveyard', zone_to: 'hand', text: 'you may return target Spirit card with mana value X or less from your graveyard to your hand',
+        target: { who: 'you', object: { sub: ['Spirit'], controller: 'you', zone: 'graveyard', mv_cmp: { op: '<=', n: 0, spirits: true } }, n_targets: 1 } }],
+      text: `Soulshift X (When this creature dies, ${words}.)` }, idx: idx++, keyword: true, soulshift: 'X' });
+  }
   // Renown N (702.112a): "When this creature deals combat damage to a player, if it isn't renowned, put N +1/+1 counters on
   // it and it becomes renowned." An intervening if (603.4): checked as it triggers and as it resolves. A new object is not
   // renowned (Game#move, 400.7). Granted renown (Aragorn) comes here too (Game#kwTrigRecs).

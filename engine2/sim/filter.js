@@ -868,7 +868,9 @@ function matches(g, f, obj, src, ref, opts) {
     const cols = d.colors || [];
     if (!f.colors.some(c => (c === 'C' ? cols.length === 0 : cols.includes(c)))) return false;
   }
-  if (f.mv_cmp && !cmp(d.mv + (obj.zone === 'stack' ? obj.castX || 0 : 0), f.mv_cmp)) return false;
+  // c5c34c (Kodama of the Center Tree's soulshift X): X is the number of Spirits the source's controller controls now
+  const mvc = f.mv_cmp && f.mv_cmp.spirits ? Object.assign({}, f.mv_cmp, { n: ((src && src.home) || g).bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && ((src && src.home) || g).isCreature(o) && hasSub((src && src.home) || g, o, 'spirit')).length }) : f.mv_cmp;
+  if (mvc && !cmp(d.mv + (obj.zone === 'stack' ? obj.castX || 0 : 0), mvc)) return false;
   if (f.power_cmp || f.toughness_cmp) {
     if (!d.isCreature) return false;
     // T308: "with base power and toughness 2/2" (Duskana): its base size (208.1, layer 7b), not the size counters and pumps give it
