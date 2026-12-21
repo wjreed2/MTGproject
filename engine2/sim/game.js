@@ -2870,6 +2870,8 @@ class Game {
       if (o.def.isLand && !k.lands) continue;
       const c = o.stolen && o.stolen.card ? o.stolen.card : (k.notOwn ? null : o);
       if (!c || c.zone !== 'exile' || !(((c.counters || {})[k.counter] || 0) > 0)) continue;
+      if (k.byYou && (c.ctrBy || {})[k.counter] !== this) continue;   // c5c34c (Haldan: "cards you exiled that have fetch counters")
+      if (k.notTypes && !o.def.isLand && k.notTypes.some(t => o.def.types.has(t))) continue;
       if (k.yourTurn && this.table && this.table.active !== this) continue;
       if (k.anyMana) o.anyMana = true;
       return true;

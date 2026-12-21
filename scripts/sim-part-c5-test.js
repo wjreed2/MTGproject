@@ -1463,5 +1463,49 @@ row("Greed, but a person declines the second payment: one card drawn, 2 life", (
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+const HALDAN = 'Haldan, Avid Arcanist', PAKO = 'Pako, Arcane Retriever';
+console.log("Haldan, Avid Arcanist: play lands and cast noncreature spells from among cards you exiled with fetch counters, mana as any color");
+row("Pako attacks: op's Divination (blue) and op2's Hill Giant are exiled with fetch counters; me casts Divination with red mana; Hill Giant (a creature) is not offered", () => {
+  const H = mk({ me: [HALDAN, PAKO, 'Hill Giant x20'], op: ['Divination', 'Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  H.put('me:' + HALDAN); const pk = H.put('me:' + PAKO); pk.sick = false;
+  const dv = o.you.library.find(c => c.def.name === 'Divination'); o.you.library.splice(o.you.library.indexOf(dv), 1); o.you.library.unshift(dv);
+  const hgc = o2.you.library.find(c => c.def.name === 'Hill Giant'); o2.you.library.splice(o2.you.library.indexOf(hgc), 1); o2.you.library.unshift(hgc);
+  let offered = null, hg = null;
+  H.turn('me', { attack: [['me:' + PAKO, 'op']], main2: () => {
+    g.syncExiledWith();
+    const ex = g.you.exile.filter(c => g.exilePlayable(c));
+    offered = ex.map(c => c.def.name);
+    hg = g.you.exile.filter(c => c.def.name === 'Hill Giant' && c.stolen).length;
+  } });
+  { const dx = o.you.exile.find(c => c.def.name === 'Divination'); check('Divination exiled with a fetch counter', !!dx && (dx.counters || {}).fetch === 1, [dx && dx.counters]); }
+  check('Divination offered, no creature offered', offered && offered.includes('Divination') && !offered.includes('Hill Giant') && hg > 0, [offered, hg]);
+  const h0 = g.you.hand.length;
+  H.cast('me:Divination', { from: 'exile', mode: 'exile', pool: ['R', 'R', 'R'] }); H.settle();
+  check('cast with red mana: me draws two', g.you.hand.length - h0 === 2, [g.you.hand.length - h0, H.log(/Divination|draw/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const seat of ['me', 'op']) row(`partner with Pako: Haldan cast from hand on seat ${seat}, its controller searches Pako into the hand`, () => {
+  const H = mk({ [seat]: [HALDAN, PAKO, 'Hill Giant x20'], [seat === 'me' ? 'op' : 'me']: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G(seat);
+  H.cast(seat + ':' + HALDAN); H.settle();
+  check('Haldan on the battlefield', !!H.find(seat + ':' + HALDAN, ['battlefield']));
+  check('Pako in the hand', !!H.find(seat + ':' + PAKO, ['hand']), H.log(/Pako|partner/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's own Pako put the counter: me's Haldan does not offer that card (cards you exiled)", () => {
+  const H = mk({ me: [HALDAN, 'Hill Giant x20'], op: [PAKO, 'Divination', 'Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:' + HALDAN); const pk = H.put('op:' + PAKO); pk.sick = false;
+  const dv = o.you.library.find(c => c.def.name === 'Divination'); o.you.library.splice(o.you.library.indexOf(dv), 1); o.you.library.splice(1, 0, dv);   // (op draws the top one first)
+  H.turn('op', { attack: [['op:' + PAKO, 'op2']] });
+  g.syncExiledWith();
+  const offered = g.you.exile.filter(c => g.exilePlayable(c)).map(c => c.def.name);
+  const dx = o.you.exile.find(c => c.def.name === 'Divination');
+  check("Divination has op's fetch counter, me is offered nothing", !!dx && (dx.counters || {}).fetch === 1 && offered.length === 0, [dx && dx.counters, offered]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

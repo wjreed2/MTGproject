@@ -6361,7 +6361,9 @@ const OPS = {
         for (const o of cs) {
           const n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { obj: o }), 1);
           if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
-          o.counters = Object.assign({}, o.counters); o.counters[kind] = (o.counters[kind] || 0) + n; g.note(`    ${o.def.name} gets ${n} ${kind} counter${n === 1 ? '' : 's'} in exile`); any = any || n > 0;
+          o.counters = Object.assign({}, o.counters); o.counters[kind] = (o.counters[kind] || 0) + n; g.note(`    ${o.def.name} gets ${n} ${kind} counter${n === 1 ? '' : 's'} in exile`); o.ctrBy = Object.assign({}, o.ctrBy, { [kind]: g }); any = any || n > 0;
+          // (c5c34c: a card of another player's exile this game borrowed, Pako: the counter is on the card itself, its owner's)
+          { const rc = o.stolen && o.stolen.card; if (rc && rc !== o && rc.zone === 'exile') { rc.counters = Object.assign({}, rc.counters, { [kind]: ((rc.counters || {})[kind] || 0) + n }); rc.ctrBy = Object.assign({}, rc.ctrBy, { [kind]: g }); } }
         }
         return any;
       }

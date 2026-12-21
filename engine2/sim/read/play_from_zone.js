@@ -1257,6 +1257,11 @@ function staticOf(w, at, dt, def) {
   // borrows it, Game#exilePlayable)
   if ((m = /^(during your turn, )?you may play cards you don'?t own with ([a-z]+) counters on them from exile(, and mana of any type can be spent to cast those spells)?\.?$/.exec(at.split(/\.(?: |$)/)[0] + '.')) && t === (m[0].replace(/^during your turn, /, '').replace(/\.$/, '')))
     return { kind: 'cast_from', zone: 'exile_counter', counter: m[2], notOwn: true, yourTurn: !!m[1], lands: true, words: null, anyMana: !!m[3] };
+  // c5c34c (Haldan, Avid Arcanist): "You may play lands and cast noncreature spells from among cards you exiled that have fetch
+  // counters on them, and you may spend mana as though it were mana of any color to cast those spells": any player's card, the
+  // counter put by this player (o.ctrBy, effects.js put_counter in exile; Game#exilePlayable byYou)
+  if ((m = /^you may play lands and cast noncreature spells from among cards you exiled that have ([a-z]+) counters on them, and you may spend mana as though it were mana of any colou?r to cast those spells\.?$/.exec(at.split(/\.(?: |$)/)[0] + '.')) && (!t || t.replace(/\.$/, '') === m[0].replace(/\.$/, '')))
+    return { kind: 'cast_from', zone: 'exile_counter', counter: m[1], notOwn: false, ownOnly: false, byYou: true, notTypes: ['creature'], yourTurn: false, lands: true, words: null, anyMana: true };
   // T225: "You may play lands and cast spells from among cards you own in exile with croak counters on them" (Grolnok): the
   // Tinybones form for the player's own cards (st.ownOnly; Game#exilePlayable)
   if ((m = /^you may play lands and cast spells from among cards you own in exile with ([a-z]+) counters on them\.?$/.exec(at.split(/\.(?: |$)/)[0] + '.')) && (!t || t.replace(/\.$/, '') === m[0].replace(/\.$/, '')))
