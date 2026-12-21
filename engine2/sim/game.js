@@ -678,6 +678,7 @@ class Game {
       // T215: detain (701.35) is a keyword action the card's own restriction effects spell out ("Detain target creature …",
       // read/restriction.js DETAIN): the keyword is those effects, wherever the data put them (a mode: Tax Collector's Arrest)
       if (k === 'detain' && (() => { const has = effs => (effs || []).some(e => e && ((e.op === 'restriction' && /\bdetain\b/i.test(e.text || '')) || has(e.sub ? [].concat(e.sub) : []) || has(e.then ? [].concat(e.then) : []) || has(e.else ? [].concat(e.else) : []) || (e.modes && Array.isArray(e.modes.options) && e.modes.options.some(o => has([].concat(o)))))); return (d.abilities || []).some(ab => has(ab.effects) || (/\bdetain\b/i.test(ab.text || '') && (ab.effects || []).some(e => e && e.op === 'restriction'))); })()) continue;   // (T326: the data may leave the effects' text empty, Azorius Arrester: read/restriction.js reads the ability's words, DETAIN)
+      if (k === 'offering' && d.offering) continue;   // trip3: offering (702.48), Game#castable / #cast with mode 'offering'
       if (KEYWORDS_MODELLED.has(k) || KEYWORDS_MOOT.has(k)) continue;
       if (/cycling$/.test(k) && (d.handAbilities.length || d.keywords.get('cycling'))) continue;
       if (/walk$/.test(k)) continue;                                   // landwalk: Table.canBlock
@@ -2844,6 +2845,7 @@ class Game {
       if (o.def.isLand ? !k.lands : !k.test(o.def)) continue;
       if (k.landsOnly && !o.def.isLand) continue;   // T326 batch 12 (Hedonist's Trove): lands only
       if (k.oncePerTurn && !o.def.isLand && k.src.used && k.src.used.xwSpell === this.turnKey) continue;   // …and one spell this way each turn
+      if (k.onceEver && k.src.used && k.src.used.xwOnce) continue;   // trip3 (Kotose): "one of the exiled cards", once
       if (k.ownOnly && o.stolen) continue;   // T225: "cards you own exiled with this creature" (Intrepid Paleontologist)
       // e2 (Maralen, Fae Ascendant): "from among cards exiled with ~ this turn" (effects exile marks: exiledWithTurn), "with mana
       // value less than or equal to <amount>" (rules.js objTest), "without paying its mana cost" (playFree)
@@ -2858,6 +2860,7 @@ class Game {
       if (k.life && !o.def.isLand && this.you.life < (o.def.mv || 0)) continue;
       o.playLife = !!k.life && !o.def.isLand;
       o.xwOnceSrc = k.oncePerTurn && !o.def.isLand ? k.src : null;   // (T326 batch 12: Game#cast counts the one spell)
+      o.xwEverSrc = k.onceEver ? k.src : null;   // (trip3 Kotose: Game#cast / #playLand use it up)
       return true;
     }
     // T20: "During your turn, you may play cards you don't own with stash counters on them from exile, and mana of any type can
@@ -5279,7 +5282,8 @@ class Game {
     const t = f => !f.type || (f.type === 'creature' ? def.isCreature : f.type === 'noncreature' ? !def.isCreature : def.types.has(f.type) || (def.subLc || []).includes(f.type));
     const now = this.table ? this.table.turnId() : this.turnKey;
     if ((this.flashTurn || []).some(f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === now) && t(f))) return true;
-    if (how === 'granted' && obj && this.grantedAlts(obj).some(gr => gr.flash)) return true;   // trip3 (Primal Prayers): "if you cast a spell this way, … as though it had flash"
+    if (how === 'granted' && obj && this.grantedAlts(obj).some(gr => gr.flash)) return true;
+    if (how === 'offering' && def.offering) return true;   // trip3 (702.48a): "any time you could cast an instant"   // trip3 (Primal Prayers): "if you cast a spell this way, … as though it had flash"
     // T129: the same filed as the card's cast_timing entry (read/restriction.js timingCard form 'flash_if')
     for (const r of def.restrictions || []) { if (r.kind !== 'cast_timing') continue; const rd = RS.cardRead(r, def); if (!rd || rd.form !== 'flash_if') continue;
       if (rd.flashTarget === 'commander') { if (obj && this.enchantHosts(obj).some(o => o.isCommander)) return true; continue; }   // T175 (Timely Ward)
@@ -6852,6 +6856,10 @@ class Game {
     if (mode === 'free') base = obj.paidAs || parseCost('');                    // a cost the game names (a prepared spell, sneak): taxes and reductions below still apply
     if (mode === 'harmonize' || mode === 'freerunning') base = mode === 'harmonize' && !d.harmonize && this.hasHarmonize(obj) ? JSON.parse(JSON.stringify(d.cost)) : parseCost((mode === 'freerunning' ? this.freerunCost(obj) : d[mode]) || '');      // K7b: paid rather than its mana cost (T326 batch 12: a granted one, its mana cost)
     if (mode === 'impending') base = parseCost((d.impending && d.impending.cost) || '');
+    if (mode === 'offering') {   // trip3 (702.48a): the mana cost less the sacrificed permanent's, colour included (118.7d: a coloured symbol it has not cuts generic)
+      const s = this.offerPick(obj); base = cloneCost(d.cost);
+      if (s) { const sc = s.def.cost || parseCost(''); for (const p of sc.pips || []) { const i = base.pips.indexOf(p); if (i >= 0) base.pips.splice(i, 1); else base.generic = Math.max(0, base.generic - 1); } base.generic = Math.max(0, base.generic - (sc.generic || 0)); }
+    }
     // T326 batch 12 (Risen Executioner): cast from the graveyard by its own line, {1} more for each other creature card there
     if ((mode === 'hand' || mode == null) && obj.zone === 'graveyard' && d.castSelfMore === 'creature' && this.castSelfOk(obj)) { base = cloneCost(base); base.generic += this.you.graveyard.filter(o => o !== obj && o.def.isCreature).length; }
     if (mode === 'prowl') base = parseCost(this.prowlCost(obj));
@@ -7230,6 +7238,7 @@ class Game {
     if (mode === 'freerunning' && !(this.freerunCost(obj) && this.freerunOk() && (obj.zone === 'hand' || obj.zone === 'command'))) return null;
     if (mode === 'freerunning' && d.freerunParts && !this.optPartsOk({ parts: d.freerunParts }, obj)) return null;   // its cost's other parts (read/keyword.js)
     if (mode === 'impending' && !(d.impending && (obj.zone === 'hand' || obj.zone === 'command'))) return null;
+    if (mode === 'offering' && !(d.offering && obj.zone === 'hand' && this.offerPick(obj))) return null;   // trip3 (702.48a)
     if (mode === 'spectacle' && !(this.table ? this.livingOpps().some(p => p.game && p.game.lostThisTurn() > 0) : this.oppLossTurn > 0)) return null;   // (K8b, 702.137a: an opponent lost life this turn, whatever made them)
     if (mode === 'surge' && !((this.you.spellsThisTurn || 0) > 0)) return null;   // (POOLA, 702.117a: you cast another spell this turn; no teammates in this format)
     if (mode === 'mutate' && obj.zone === 'graveyard' && !(d.castSelfVia === 'mutate' && this.you.graveyard.includes(obj))) return null;
@@ -7658,6 +7667,10 @@ class Game {
   /** Harmonize (702.180a): the untapped creatures we control that could be tapped for it (summoning sickness does not matter). */
   /** Harmonize: printed (def.harmonize), or granted this turn for its mana cost (T326 batch 12, Songcrafter Mage: obj.harmG). */
   hasHarmonize(obj) { return !!obj.def.harmonize || (!!obj.harmG && obj.harmG === (this.table ? this.table.turnId() : this.turnKey) && obj.zone === 'graveyard' && !obj.def.noCost && !!obj.def.cost); }
+  /** Offering (702.48a, trip3): the permanents of the card's offering subtype this player controls; the one sacrificed: the
+   *  greatest mana value (the most taken off the cost). */
+  offerCands(obj) { const sub = obj && obj.def && obj.def.offering; return sub ? this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && !this.isForeign(o) && F.subsOf(this, o).includes(sub) && !(this.table && this.table.sacBanWhy && this.table.sacBanWhy(this, o))) : []; }
+  offerPick(obj) { return this.offerCands(obj).sort((p, q) => (q.def.mv || 0) - (p.def.mv || 0))[0] || null; }
   harmonizeCands(obj) { return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.tapped && this.isCreature(o)); }
   /** Can the parts of an optional cost other than mana be paid `times` times for `obj`? (Life: 119.4, a total at least the payment.) */
   /** T326 (Light Up the Night): loyalty counters on the planeswalkers this player controls; spareLoyalty: all but one on each. */
@@ -8019,6 +8032,7 @@ class Game {
   cast(obj, info, opts) {
     if (info.mode === 'faceup') return this.payFaceUp(info.opt);          // turning a face-down permanent up is not a spell
     // T326 batch 12 (Hedonist's Trove): a spell cast from among the cards exiled with a permanent whose permission allows one a turn
+    if (obj.zone === 'exile' && obj.xwEverSrc && (obj.exiledWith || obj.viaExiledWith) === obj.xwEverSrc) { const s = obj.xwEverSrc; (s.used = s.used || {}).xwOnce = true; obj.xwEverSrc = null; }   // trip3 (Kotose)
     if (obj.zone === 'exile' && obj.xwOnceSrc && !obj.def.isLand && (obj.exiledWith || obj.viaExiledWith) === obj.xwOnceSrc) { const s = obj.xwOnceSrc; (s.used = s.used || {}).xwSpell = this.turnKey; obj.xwOnceSrc = null; }
     // T39: the person chooses what to sacrifice for a sac_any line (read/cost.js); the cost and payment are figured again
     if (this.isHuman && obj.sacAny && this.pilot.chooseSacAny) {
@@ -8178,6 +8192,7 @@ class Game {
     obj.stackExile = info.mode === 'harmonize' || info.mode === 'flashback' || info.mode === 'beam me up';   // beam me up: "Then exile this spell" (POOLA)
     if (RETURN_ALT.has(info.mode) && !obj.isCopy) { const rr = this.returnAltKw(obj, info.mode); if (rr && rr.parts) this.payOptParts({ parts: rr.parts }, obj, 1, `${d.name} (${info.mode})`); }
     if (info.mode === 'freerunning' && d.freerunParts && !obj.isCopy) this.payOptParts({ parts: d.freerunParts }, obj, 1, `${d.name} (freerunning)`);
+    if (info.mode === 'offering' && !obj.isCopy) { const s = this.offerPick(obj); if (s) { this.note(`    ${d.name} (${d.offering} offering): sacrifices ${s.def.name}`); obj.sacrificedFor = s; this.sacrifice(s); } }   // trip3 (702.48a)
     if (info.mode === 'harmonize' && info.harmonizeTap) {
       const t = info.harmonizeTap;
       if (t.zone === 'battlefield' && this.bf.includes(t) && !t.tapped) { t.tapped = true; this.dirty(); this.note(`    ${obj.def.name} (harmonize): taps ${t.def.name}, {${info.harmonizeCut || 0}} less`); this.tappedNow([t]); }
@@ -8915,6 +8930,35 @@ class Game {
     this.cast(cp, info);
     return true;
   }
+  /**
+   * trip3 (Q, Stacking the Deck; read/grant_ability.js exile_copy): an exiled card that gained "Exile a card from your hand:
+   * Create a copy of this card. You may cast the copy. Activate only during your turn and only if this card is exiled." The
+   * copy is made in exile and cast there, its mana cost paid (707.12); one not cast ceases to exist (704.5e).
+   */
+  exileCopyOk(o) {
+    const q = o && o.exileCopy;
+    return !!q && o.zone === 'exile' && q.ctl === this && q.moves === (o.moves || 0) && (!this.table || this.table.active === this) && this.you.hand.length > 0;
+  }
+  /** A copy of `o` to cast (in exile, playable this turn) and its castable info, or null; the copy is removed when `keep` is false. */
+  exileCopyMake(o, keep) {
+    const cp = this.newObj(copyFace(o.def), 'exile');
+    cp.isCopy = false; cp.castCopy = true; cp.copyOf = o; cp.playableUntil = this.turnSeq; cp.playTurn = this.table ? this.table.turnId() : null; cp.playVerb = 'cast';
+    const info = o.def.isLand ? null : this.castable(cp, 'exile');
+    if (!info || !keep) { this._remove(cp); cp.zone = 'gone'; }
+    return info ? { cp, info } : null;
+  }
+  exileCopyAct(o, fodder) {
+    if (!this.exileCopyOk(o) || !fodder || fodder.zone !== 'hand' || !this.you.hand.includes(fodder)) return false;
+    this.note(`    ${o.def.name} (exiled): exiles ${fodder.def.name} from hand to copy it`);
+    this.move(fodder, 'exile');
+    const m = this.exileCopyMake(o, true);
+    if (!m) { this.note(`    ${o.def.name}: the copy cannot be cast and ceases to exist`); return true; }
+    const want = this.pilot.mayCast ? this.pilot.mayCast(this, m.cp, 'exile') : this.pilot.priority(this, m.cp) > 0;
+    if (!want) { this._remove(m.cp); m.cp.zone = 'gone'; this.note(`    ${o.def.name}: the copy is not cast`); return true; }
+    this.note(`    casts a copy of ${o.def.name}`);
+    this.cast(m.cp, m.info);
+    return true;
+  }
   /** Paradigm (702.192a): a copy of the spell as it resolved, made in exile, cast without paying its mana cost if the player wants. */
   castParadigm(p) {
     if (this.over) return false;
@@ -9023,6 +9067,7 @@ class Game {
   }
   playLand(obj, opts) {
     if (obj && obj.zone === 'exile' && obj.playOwnerDraws) this.ownerDrawsPlayed(obj);   // T326 (Apple of Eden: effects.js appleOp)
+    if (obj && obj.zone === 'exile' && obj.xwEverSrc && (obj.exiledWith || obj.viaExiledWith) === obj.xwEverSrc) { const s = obj.xwEverSrc; (s.used = s.used || {}).xwOnce = true; obj.xwEverSrc = null; }   // trip3 (Kotose): the one card played
     // A modal double-faced card played as its land face.
     if (opts && opts.back && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
     this.note(`play ${obj.def.name}${obj.zone !== 'hand' ? ' from ' + obj.zone : ''}`);
@@ -9448,7 +9493,8 @@ class Game {
     }
     // An ability that targets a card in a graveyard ("exile target land card from a graveyard") with none there: no activation (602.2b).
     // (a filter that reads X — "mana value X or less", X set by the cost (Fabrication Foundry) — is checked with its cost instead)
-    if ((a.effects || []).some(e => e.target && e.target.n_targets && e.target.object && !e.target.object.all && (e.target.object.zone === 'graveyard' || (e.zone_from === 'graveyard' && !(e.rd && e.rd.whenDies))) && RA.saysTarget(e) && !/\bX\b/.test(JSON.stringify(e.target.object))) && !this.targetsAvailable(a.effects, obj)) return null;
+    // (trip3, Arachnus Spinner: a search of the graveyard whose target is the creature the found Aura enters on is not one)
+    if ((a.effects || []).some(e => e.target && e.target.n_targets && e.target.object && !e.target.object.all && (e.target.object.zone === 'graveyard' || (e.zone_from === 'graveyard' && !(e.rd && e.rd.whenDies) && !(e.op === 'search_library' && !e.target.object.zone))) && RA.saysTarget(e) && !/\bX\b/.test(JSON.stringify(e.target.object))) && !this.targetsAvailable(a.effects, obj)) return null;
     // A cost that costs a card or a land is never paid for an ability with no legal target (602.2b: targets are chosen first; none, no activation).
     if (extra && (extra.blight || extra.discardRandom || extra.returnOwn || extra.sacN || extra.exileTop || extra.exileOwn || extra.handTop || extra.lifeHalf || (extra.discardN && extra.discardOnly))) {
       { // T15: an X chosen by the cost (energy, a discarded card's mana value) is the X the targets are checked with

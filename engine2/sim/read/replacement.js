@@ -412,6 +412,9 @@ function one(rec, def) {
   if (/\bas (?:~|it) is turned face up\b/.test(t)) return { form: 'face_up', cls: { kind: 'read_elsewhere' } };
   // run as it enters: the hideaway exile, "enters with N counters", "enters tapped"
   if (/^hideaway \d+\b/.test(t) && effs.some(e => e.op === 'exile')) return { form: 'hideaway', simple: true, cls: { kind: 'read_elsewhere' } };
+  // trip3 (Dermotaxi): "Imprint — As this Vehicle enters, exile a creature card from a graveyard.": the exile, run as it enters
+  // (read/exile.js form 'replace', marks: the card is linked to it, 607.2a)
+  if (/^(?:imprint — )?as (?:~|this [a-z]+) enters, exile an? (?:[a-z]+ )?card from (?:a|your|an opponent's) graveyard\.?$/.test(t) && effs.length === 1 && effs[0].op === 'exile') return { form: 'enters_exile', simple: true, cls: { kind: 'read_elsewhere' } };
   // T326 (Phyrexian Processor): "As ~ enters, pay any amount of life." (read/lose_life.js any_amount entering), run as it enters
   // e2 (Indominus Rex, Alpha): "As ~ enters, discard any number of creature cards. It enters with a flying counter on it if a card
   // discarded this way has flying. The same is true for first strike, …": the discard and one counter of each listed keyword a

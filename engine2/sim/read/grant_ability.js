@@ -663,7 +663,10 @@ function formOf(a, e, def) {
   const text = String(e.text || ''), at = String((a && a.text) || ''), gr = e.granted, sub = e.sub || [];
   { const q = lc(quoted(text)).trim(), u = TICK_UP.exec(q), c = TICK_CAST.exec(q);
     if (u) return { form: 'exile_tick', kind: u[1] };
-    if (c) return { form: 'exile_tick_cast', kind: c[1], less: +c[2] }; }
+    if (c) return { form: 'exile_tick_cast', kind: c[1], less: +c[2] };
+    // trip3 (Q, Stacking the Deck): the card just exiled gains "Exile a card from your hand: Create a copy of this card. You may
+    // cast the copy. Activate only during your turn and only if this card is exiled." (effects.js exile_copy; Game#exileCopyAct)
+    if (/^exile a card from your hand: create a copy of this card\. you may cast the copy\. activate only during your turn and only if this card is exiled\.?$/.test(q)) { for (const x of sub) if (x && (x.op === 'copy_spell' || x.op === 'play_from_zone')) try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } return { form: 'exile_copy' }; } }
   const obj = (e.target && e.target.object) || null;
   const kw = lc(e.keyword).trim();
   // "target attacking creature without flying gains flying until end of turn" filed as an ability grant with the keyword and no
@@ -895,7 +898,7 @@ function formOf(a, e, def) {
   // Who gets it: the words outside the quotation marks (a "target" inside them is the granted ability's own).
   const ot = String((obj && obj.text) || '').trim();
   const outside = at.split('"')[0];
-  const hostIs = /^(?:it|that [a-z]+|the returned (?:creature|card|permanent|land|artifact)(?: card)?|the (?:land|creature|permanent|card|artifact) put onto the battlefield(?: this way)?)$/i.test(ot) ? 'that'   // T292: "the returned creature" (Carnage) is the permanent the effect before it handled, as leave_exile reads it
+  const hostIs = /^(?:it|that [a-z]+|the returned (?:creature|card|permanent|land|artifact)(?: card)?|the (?:land|creature|permanent|card|artifact) put onto the battlefield(?: this way)?|the (?:creature |artifact |land )?cards put onto the battlefield this way)$/i.test(ot) ? 'that'   // T292: "the returned creature" (Carnage) is the permanent the effect before it handled, as leave_exile reads it
     : obj && obj.or_self && !(e.target && e.target.n_targets) ? 'self' : obj && obj.all ? 'each' : 'target';
   const targeted = hostIs === 'target' && (!!(e.target && e.target.n_targets) || /\btarget\b/i.test(ot) || /\btarget\b/i.test(outside));
   // "Until end of turn, whenever you cast a spell, copy it" (Jace Reawakened), "Whenever a creature you control enters this

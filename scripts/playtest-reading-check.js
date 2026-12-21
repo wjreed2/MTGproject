@@ -451,6 +451,11 @@ function mvXCast(x, a, face) {
     // e2 (17 Dec): "you may pay {X}. When you do, return target creature card with mana value X from your graveyard …" (Isareth the
     // Awakener) filed as the reanimate itself: read/reanimate.js payX (X paid first, then only a card of that mana value is
     // offered). Proven: scripts/sim-part-t326-test.js (AI and person rows: X=3 offers only the Ogre).
+    // trip3 (21 Dec): "you may pay {X}. When you do, put any number of target creature cards with total mana value X or less from that
+    // player's graveyard onto the battlefield under your control" (Fire Lord Sozin): the payment is the effect's own condition
+    // (effects.js runList rp.x: X chosen and paid as the ability resolves, the AI the largest X with a target), then the reflexive
+    // step picks within the total X (rd.totalMv 'x'). Proven: scripts/sim-part-trip3-test.js (Fire Lord Sozin: X 7 returns both, X 3 only the Ogre).
+    if (bx && bx.op === 'reanimate' && /^you may pay \{x\}\. when you do$/i.test(String((bx.condition && bx.condition.text) || '').trim())) { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'reanimate')).read(bx, b, { name: face && face.face_name }); if (rd && !rd.unread && rd.totalMv === 'x' && rd.targeted) return true; }
     if (bx && bx.op === 'reanimate') { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'reanimate')).read(bx, b, { name: face && face.face_name }); if (rd && !rd.unread && rd.payX === true) return true; }
     return (bx && bx.sub || []).some(y => y.op === 'play_from_zone' && (() => { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'play_from_zone')).of(y, b, { name: face && face.face_name }); return !!rd && rd.mvX === true; })()); } catch (_) { return false; }
 }
@@ -1059,7 +1064,12 @@ function checkFace(face, oracle, kwNames) {
       if (e.op === 'play_from_zone' && freeFromCondition(e, a, face, oracle)) W('free_conditional', `a permission read as free (without paying its mana cost) whose own words do not say so; the ability's "without paying" is conditional: ${at.trim().slice(0, 90)}`);
       // (T326 day B: "Put target face-up exiled card into its owner's graveyard" read by read/destroy.js as 'exiled_to_gy': Pull from Eternity)
       const exToGy = e.op === 'destroy' && (() => { try { const r = require('../engine2/sim/read/destroy').read(JSON.parse(JSON.stringify(e)), a, null); return !!r && !r.unread && (r.form === 'exiled_to_gy' || r.form === 'linked_to_gy'); } catch (_) { return false; } })();   // (e2 18 Dec: 'linked_to_gy', "target card with mana value X exiled with this creature": Bronzebeak Foragers, proven in scripts/sim-part-t326-test.js)
-      if (e.op === 'destroy' && !exToGy && !/\bdestroy/.test(al) && !grantedSays(e, a, /\bdestroy/) && !kwLine) W('effect_type', `destroy, but the words never destroy: ${at.trim().slice(0, 90)}`);
+      // trip3 (21 Dec, Nevinyrral, Urborg Tyrant): the data splits "When ~ dies, you may pay {1}. When you do, destroy all …" into the
+      // pay (its branch holding the destroy) and a record "When you do, destroy all …" right after it: the destroy's words are that
+      // next record's, and the engine plays one trigger (pay, then one destroy). Proven: scripts/sim-part-trip3-test.js (Nevinyrral
+      // with and without {1}: one destroy or none).
+      const nextSays = verb => { const nx = abilities[abilities.indexOf(a) + 1]; return /^you may pay (?:\{[^}]+\})+\.?$/i.test(at.replace(/^when [^,]+, /i, '').trim()) && !!nx && verb.test(String(nx.text || '').toLowerCase()) && /^when you do, /i.test(String(nx.text || '').trim()); };
+      if (e.op === 'destroy' && !exToGy && !/\bdestroy/.test(al) && !grantedSays(e, a, /\bdestroy/) && !kwLine && !nextSays(/\bdestroy/)) W('effect_type', `destroy, but the words never destroy: ${at.trim().slice(0, 90)}`);
       if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && a.kind === 'activated' && /\bthis ability costs\b/.test(al) && !(e.op === 'cost_reduction' && RA.cutOf(a.text)) && !(e.op === 'cost_increase' && RA.moreOf(a.text) && !RA.moreOf(a.text).unread)) W('effect_type', `${e.op} as an effect of the ability whose own cost it changes: ${at.trim().slice(0, 90)}`);
       // (T326 day C, The Dominion Bracelet: a granted ability's own "This ability costs {X} less to activate" inside the quotes this
       // check drops: read/activated.js T42 { power }, proven in scripts/sim-part-turn-control-test.js)
@@ -1100,7 +1110,14 @@ function checkFace(face, oracle, kwNames) {
       // chosen then; effects.js runList rolls as the step comes up and its targets are chosen after the roll (603.12). Proven:
       // scripts/sim-part-trip3-test.js (Slight Malfunction: rolled 2, then the targets).
       const rfxRoll = all.some(x => { if (!x || x.op === 'branch' || !x.condition) return false; try { return RB.kindOf(JSON.parse(JSON.stringify(x.condition))) === 'roll_reflex'; } catch (_) { return false; } });
-      if (rm && !rfx && !rfxFight && !rfxBuilt && !rfxSub && !rfxPays && !rfxRoll && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
+      // trip3 (21 Dec, Grishnákh, Brash Instigator: "When Grishnákh enters, amass Orcs 2. When you do, until end of turn, gain control of
+      // target nonlegendary creature an opponent controls with power less than or equal to the amassed Army's power."): the amass is not
+      // optional, so the reflexive trigger always happens; its only tie to the action is the Army's power, which filter.js 'amassed'
+      // counts with the amass included (read/keyword.js amass 'amassed'), so the target chosen as the ability goes on the stack is
+      // one the reflexive trigger could choose. Proven: scripts/sim-part-trip3-test.js (Grishnákh: the 2-power Bear taken, the 4-power Angel not).
+      const rfxAmass = /^when [^,]+ enters, amass [a-z]+ (?:\d+|one|two|three|four|five)\. when you do, [^.]*\bwith power less than or equal to the amassed army'?s power\b/.test(al)
+        && all.some(x => x && x.op === 'gain_control');
+      if (rm && !rfx && !rfxFight && !rfxBuilt && !rfxSub && !rfxPays && !rfxRoll && !rfxAmass && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
         W('reflexive_lost', `"when you do, ${rm[1].slice(0, 60)}" but the data has no "when you do" branch: its target is chosen as the ability goes on the stack, before the action (603.12)`); }
     // the trigger event
     const ev = a.trigger && a.trigger.event;
@@ -1108,7 +1125,12 @@ function checkFace(face, oracle, kwNames) {
     if (a.kind === 'triggered' && ev === 'draw' && /\bconnives?\b/.test(al) && !/\bdraws?\b/.test(al) && !conniveHeard(a, face)) W('trigger_event', `draw, but the words say "connives": ${at.trim().slice(0, 90)}`);
     if (a.kind === 'triggered' && ev && !['saga_chapter'].includes(ev) && !kwLine && !/^\s*to solve\b/.test(al) && !/\b(?:when|whenever|at the beginning|at end|at the end|after)\b/.test(al) && !untapStep(a) && !bounceUntap(a, face, oracle) && !curseRider(a) && !headlessHalf(a, abilities) && !asEntersChoice(a) && !notATrigger(a, abilities) && !/^\s*this [a-z]+ escapes with "/i.test(String(a.text || ""))) W('trigger_event', `a triggered ability (${ev}), but the words have no "when", "whenever" or "at": ${at.trim().slice(0, 90)}`);
     // a target the words never name
-    if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || '') && !eventPlayer(a, e) && !coinSplitChoose(e, a) && !oppChosenWhole(e, a) && !grantedLoseLife(e, a) && !eventFollow(a, e, all) && !giveChosen(e, a) && !chosenPlayer(e, a) && !wholeRead(a) && !damageMod(e, a) && !damageChosen(e, a, face, oracle) && !damageAttacked(e, a, face) && !notATarget(e, a) && !hostCtlNotTarget(e, a) && !yourModeNotTarget(e, a) && !randomOppNotTarget(e, a) && !selfToOppNotTarget(e, a) && !grantedEventPlayer(e, a) && !villainFace(e, a) && !dmgToCounters(a, face) && !friendFoe(a))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
+    // trip3 (21 Dec, Mesmeric Sliver: All Slivers have "When this permanent enters, you may fateseal 1."): fateseal (701.29a) looks at
+    // "an opponent's library", the opponent chosen as it resolves; the data files its look and bottom as target_opponent, which
+    // read/look_at.js and read/tuck.js read as that one opponent (rd.whose 'aim', rd.theirs). Proven: scripts/sim-part-trip3-test.js
+    // (a Sliver enters: the opponent's top card is looked at and put on the bottom).
+    const fatesealOpp = e => e && (e.op === 'look_at' || e.op === 'tuck') && e.target.who === 'target_opponent' && /\bfateseal (?:\d+|x)\b/.test(String(a.text || '').toLowerCase()) && /^fateseal |\bthat (?:card|library)\b/i.test(String(e.text || ''));
+    if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || '') && !fatesealOpp(e) && !eventPlayer(a, e) && !coinSplitChoose(e, a) && !oppChosenWhole(e, a) && !grantedLoseLife(e, a) && !eventFollow(a, e, all) && !giveChosen(e, a) && !chosenPlayer(e, a) && !wholeRead(a) && !damageMod(e, a) && !damageChosen(e, a, face, oracle) && !damageAttacked(e, a, face) && !notATarget(e, a) && !hostCtlNotTarget(e, a) && !yourModeNotTarget(e, a) && !randomOppNotTarget(e, a) && !selfToOppNotTarget(e, a) && !grantedEventPlayer(e, a) && !villainFace(e, a) && !dmgToCounters(a, face) && !friendFoe(a))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
     // half a trigger: "whenever ~ attacks or becomes the target of a spell" filed as one event, with no second ability
     const two = /^(?:[^—]*—\s*)?(?:when|whenever) [^,]*?\b(attacks|blocks|enters|dies|becomes blocked|becomes tapped) or (becomes the target|attacks|blocks|dies|enters|is put into)/.exec(al.trim());
     const headOf = x => String((x && x.text) || '').toLowerCase().replace(/^[^—]*—\s*(?=when)/, '').split(',')[0];

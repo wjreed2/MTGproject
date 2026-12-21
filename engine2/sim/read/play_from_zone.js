@@ -1299,6 +1299,11 @@ function staticOf(w, at, dt, def) {
     if (!am) return null;
     return { kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: false, words: null, anyMana: false, life: false, oncePerTurn: true, mvAmt: am, thisTurn: true, free: true };
   }
+  // trip3 (Kotose, the Silent Spider): "For as long as you control Kotose, you may play one of the exiled cards, and you may spend mana
+  // as though it were mana of any color to cast it.": the cards its enters ability exiled (linked: read/exile.js marks, read/search_library.js
+  // link), one of them ever (onceEver: Game#exilePlayable / #cast / #playLand), any mana; only while it is on the battlefield
+  if (/^for as long as you control (?:~|this [a-z]+|[^,]+), you may play one of the exiled cards, and you may spend mana as though it were mana of any colou?r to cast it\.?$/.test(at2.trim()) && (!t || /^for as long as you control [^,]+, you may play one of the exiled cards\b/.test(t)))
+    return { kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: true, words: null, anyMana: true, life: false, onceEver: true };
   if ((m = /^(during your turn, )?(?:(if|as long as) ([^,]+), )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards|play lands from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
     && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(m[3] ? at2.replace(m[2] + ' ' + m[3] + ',', '') : at2)) {
     let when = null;
@@ -1333,6 +1338,9 @@ function readCore(e, a, def, nested) {
   // trip3: "open an Attraction" / "open two Attractions" and their reminder "put the top card of your Attraction deck onto the
   // battlefield" (701.51a): no player has an Attraction deck, so nothing is opened (read/attraction.js; effects.js 'attraction')
   if (require('./attraction').isOpen(own)) { rd.form = 'attraction'; return rd; }
+  // trip3 (Chandra, Pyromaster's -7): "You may cast the copies without paying their mana costs" after "copy it three times" (read/copy_spell.js
+  // pick_times): the card chosen, cast once per copy (effects.js castNow 'last' times)
+  if (/^you may cast the copies without paying their mana costs$/.test(own) && /\bchoose an? (?:instant or sorcery|instant|sorcery) card exiled this way and copy it (?:two|three|four) times\. you may cast the copies without paying their mana costs\.?$/.test(at)) { Object.assign(rd, { form: 'cast_now', pool: 'last', copyAfter: true, max: 1, free: true, times: true }); return rd; }
   // trip3 (Nazgûl Battle-Mace's granted trigger): "Whenever an opponent sacrifices a nontoken permanent, put that card onto the
   // battlefield under your control unless that player pays 3 life": the event's card from that graveyard (effects.js: gain_control's
   // 'gy_evt_put', as Prince of Thralls)

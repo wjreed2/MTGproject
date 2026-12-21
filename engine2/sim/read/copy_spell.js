@@ -130,6 +130,11 @@ function classify(e, rd, w0, a, def) {
   // T326 (Mysterious Stranger): "choose one of them at random and copy it. You may cast the copy without paying its mana cost.": one of
   // the cards exiled this way at random (effects.js 'rand_pick' narrows ctx.last); the next clause casts its copy (read/play_from_zone.js copyAfter)
   if (/^choose one of them at random and copy it$/.test(w) && /\. you may cast the copy without paying its mana cost\.?$/.test(lc(a && a.text))) return set('rand_pick');
+  // trip3 (Chandra, Pyromaster's -7): "Choose an instant or sorcery card exiled this way and copy it three times. You may cast the
+  // copies without paying their mana costs.": one card exiled this way (effects.js 'pick_times' narrows ctx.last, ctx.copyTimes); the
+  // next clause casts its copies (read/play_from_zone.js copyAfter, times)
+  { const pt = /^choose an? (instant or sorcery|instant|sorcery) card exiled this way and copy it (two|three|four) times$/.exec(w);
+    if (pt && /\. you may cast the copies without paying their mana costs\.?$/.test(lc(a && a.text))) return set('pick_times', { types: pt[1].split(' or '), times: { two: 2, three: 3, four: 4 }[pt[2]] }); }
   // T326: "copy it if you control a planeswalker, Cleric, Druid, Shaman, Warlock, or Wizard" (Mentor's Guidance): checked as it
   // resolves (rd.ifCtl: card types / subtypes, any one of them among the permanents you control)
   { const ic = /^(copy it) if you control (?:an? )?([a-z ,]+)$/.exec(w);

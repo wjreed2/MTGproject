@@ -969,6 +969,13 @@ function altKeywordOptions(def) {
     if (!def[k]) def.optUnread = (def.optUnread || []).concat(k + ' cost not read: ' + (def.keywords.get(k) || '(none)'));
     drop(new RegExp('^' + k + '\\b|\\bits ' + k + ' cost if\\b', 'i'));
   }
+  // trip3: offering (702.48: "Snake offering"): cast any time you could cast an instant by sacrificing a permanent of that subtype,
+  // paying the difference in mana costs (Game#castable / #spellCost mode 'offering', Game#offerCands). Only on a card that has it.
+  if (def.keywords.has('offering')) {
+    const sub = String(def.keywords.get('offering') || '').trim().toLowerCase();
+    if (/^[a-z]+$/.test(sub) && new RegExp('(?:^|\\n)' + sub + ' offering\\b', 'i').test(own)) { def.offering = sub; drop(/^[a-z]+ offering\b/i); }
+    else def.optUnread = (def.optUnread || []).concat('offering not read: ' + (sub || '(none)'));
+  }
   if (def.keywords.has('impending')) {
     const re = /^\s*(\d+)\s*[—–-]\s*((?:\{[^}]+\})+)\s*$/;
     let src = String(def.keywords.get('impending') || '');
