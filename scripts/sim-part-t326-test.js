@@ -24726,5 +24726,23 @@ row("−7: the emblem; op's turn: my tapped Forest untaps in op's untap step, I 
   check("again in op2's turn", !fo.tapped && g.you.hand.length === h0 + 2, [fo.tapped, g.you.hand.length - h0]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Sin, Unending Cataclysm: "As Sin enters, remove all counters from any number of artifacts, creatures, and enchantments. Sin enters with X
+// +1/+1 counters on it, where X is twice the number of counters removed this way." (read/replacement.js enters_strip; Game#entersStrip) /
+// "When Sin dies, put its counters on target creature you control, then shuffle this card into its owner's library.")
+console.log("Sin, Unending Cataclysm: strips op's counters and my harmful ones as it enters, twice as many +1/+1; dies: counters onto my creature, shuffled in");
+row("op's Hill Giant (3 +1/+1), my Bears (a -1/-1), my Elves (2 +1/+1): 4 removed, Sin enters with 8, the Elves keep theirs; Sin dies: 8 onto the Bears", () => {
+  const H = mk({ me: ['Sin, Unending Cataclysm', 'Grizzly Bears', 'Llanowar Elves'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const gb = H.put('me:Grizzly Bears'); const le = H.put('me:Llanowar Elves'); const hg = H.put('op:Hill Giant'); H.settle();
+  op.addCounter(hg, '+1/+1', 3); g.addCounter(gb, '-1/-1', 1); g.addCounter(le, '+1/+1', 2);
+  const s = H.put('me:Sin, Unending Cataclysm', 'hand'); g.move(s, 'battlefield'); H.settle();
+  check('8 +1/+1 on Sin', (s.counters || {})['+1/+1'] === 8, s.counters);
+  check("the Giant's and the Bears' counters gone, the Elves' kept", !Object.keys(hg.counters || {}).length && !Object.keys(gb.counters || {}).length && le.counters['+1/+1'] === 2, [hg.counters, gb.counters, le.counters]);
+  check('logged', H.log(/removes 4 counters from Grizzly Bears, Hill Giant as it enters/).length === 1, H.log(/Sin/, 3));
+  g.move(s, 'graveyard'); H.settle();
+  const got = [gb, le].find(o => ((o.counters || {})['+1/+1'] || 0) >= 8);
+  check('its 8 counters on a creature of mine', !!got, [gb.counters, le.counters]);
+  check("Sin shuffled into my library", s.zone === 'library' && g.you.library.includes(s), s.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

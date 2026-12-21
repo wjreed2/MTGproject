@@ -427,6 +427,12 @@ function one(rec, def) {
     if (kws && kws.every(k => KWC.includes(k)) && effs.length && effs.every(x => x && (x.op === 'discard' || x.op === 'put_counter'))) {
       for (const y of effs) Object.defineProperty(y, 'rdBy', { value: 'replacement', configurable: true, writable: true, enumerable: false });
       return { form: 'enters_discard_kw', kws, simple: true, cls: { kind: 'read_elsewhere' } }; } }
+  // T326 (Sin, Unending Cataclysm): "As ~ enters, remove all counters from any number of artifacts, creatures, and enchantments. ~ enters
+  // with X +1/+1 counters on it, where X is twice the number of counters removed this way.": chosen and done as it enters
+  // (Game#entersStrip); the data's remove and counter steps are this reading's
+  if (/^as ~ enters, remove all counters from any number of artifacts, creatures, and enchantments\. ~ enters with x \+1\/\+1 counters on it, where x is twice the number of counters removed this way\.?$/.test(t) && effs.length === 2 && effs.every(x => x && (x.op === 'remove_counter' || x.op === 'put_counter'))) {
+    for (const y of effs) Object.defineProperty(y, 'rdBy', { value: 'replacement', configurable: true, writable: true, enumerable: false });
+    return { form: 'enters_strip', mult: 2, types: ['artifact', 'creature', 'enchantment'], simple: true, cls: { kind: 'read_elsewhere' } }; }
   if (/^as ~ enters, pay any amount of life\.?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life') return { form: 'enters_pay_life', simple: true, cls: { kind: 'read_elsewhere' } };
   // T326 (Lich): "As ~ enters, you lose life equal to your life total." (read/lose_life.js lose_all), run as it enters
   if (/^as ~ enters, you lose life equal to your life total\.?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life') return { form: 'enters_lose_all', simple: true, cls: { kind: 'read_elsewhere' } };
