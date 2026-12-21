@@ -34,7 +34,12 @@ const RULES = [
     m => ({ form: 'return', from: 'moved', what: m[1] === 'it' ? 'it' : 'self', tapped: !!m[2], ctl: m[3] === 'your' ? 'you' : 'owner' })],
   // e2 (Aang, at the Crossroads): "transform Aang at the beginning of the next upkeep": a delayed trigger (603.7) about this object
   [new RegExp('^(?:then )?transform ' + SELF + ' at the beginning of the next upkeep$'), () => ({ form: 'transform', may: false, scope: { k: 'self' }, then: null, later: 'upkeep' })],
+  // c5 (Ultra Magnus, Tactician; Slicer, High-Speed Antagonist): "convert ~ / it at end of combat": a delayed trigger at the end of this
+  // combat about this object ("it": the source of its own trigger)
+  [new RegExp('^(?:then )?(?:transform|convert) (?:' + SELF + '|it) at end of combat$'), () => ({ form: 'transform', may: false, scope: { k: 'self' }, then: null, later: 'combat' })],
   // transform / convert
+  // c5 (Blaster, Morale Booster): "If ~ has no +1/+1 counters on it, convert it.": "it" is the permanent the condition is about, itself
+  [new RegExp('^if ' + SELF + ' has no [a-z+/0-9-]+ counters on it, (?:transform|convert) it$'), () => ({ form: 'transform', may: false, scope: { k: 'self' }, then: null })],
   [new RegExp('^(?:then )?(you may )?(?:transform|convert) (' + SELF + '|it|him|her|that (?:creature|permanent|artifact|land))(?:, then untap it)?$'),
     (m, c) => ({ form: 'transform', may: !!m[1], scope: { k: new RegExp('^' + SELF + '$').test(m[2]) ? 'self' : 'it' }, then: /then untap it$/.test(c) ? 'untap' : null })],
   [/^(?:then )?(you may )?(?:transform|convert) (?:(up to one|any number of|all|each) )?(?:(another|other) )?(target )?([a-z -]+?)( you control)?$/,
@@ -121,6 +126,8 @@ function readOne(e, a, def) {
   }
   // T326 (Azor's Gateway): "…, you gain 5 life, untap ~, and transform it.": "it" is the card the list untapped, itself
   if (!/\btransform (?!it\b)/.test(own)) for (const s2 of clauses(a.text)) { if (/, untap ~,? and transform it$/.test(norm(s2, def))) return { form: 'transform', may: false, scope: { k: 'self' }, then: null, _t: t }; }
+  // c5 (Flamewar, Brash Veteran): "Put a +1/+1 counter on ~ and convert it.": "it" is the card the counter went on, itself
+  if (!/\b(?:transform|convert) (?!it\b)/.test(own)) for (const s2 of clauses(a.text)) { if (/^put an? \+1\/\+1 counter on ~ and (?:transform|convert) it$/.test(norm(s2, def))) return { form: 'transform', may: false, scope: { k: 'self' }, then: null, _t: t }; }
   // P23c: a "becomes" sentence the card data filed as transform_flip (Liquimetal Coating, Opal Acrolith, Thundersteel
   // Colossus's crew line, Shimmering Mirage): no transform / flip / face words, so it is a type change; read/change_type.js
   // reads it as it reads its own (form 'ct': the change_type reading the handler applies), else it stays unread

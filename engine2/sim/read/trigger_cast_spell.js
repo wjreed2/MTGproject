@@ -283,6 +283,9 @@ function readHead(text, def) {
   // or a land played that has them (Game#playLand emits 'play_card'; rd.playCard, rd.minTypes)
   // T326 (Recycle, Null Profusion): "Whenever you play a card" filed twice, as a cast trigger and a landfall one (read/trigger_landfall.js
   // reads the land played): this half is any spell you cast
+  // c5 (Prowl, Stoic Strategist): "Whenever a player plays a card exiled with ~": any player casts it, or plays it as a land
+  // (Game#playLand 'play_card'), straight from among the cards this permanent exiled (Game#move obj.leftXw)
+  if (/^whenever a player plays a card exiled with ~$/.test(head)) { Object.assign(rd, { xwSrc: true, playCard: true }); return rd; }
   if (/^whenever you play a card$/.test(head)) { const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts }); Object.assign(rd.adj, f.adj); return rd; }
   if (/^whenever you play a card with two or more card types$/.test(head)) { const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts, playCard: true, minTypes: 2 }); Object.assign(rd.adj, f.adj); return rd; }
   if (/^whenever you roll one or more dice$/.test(head)) return { alias: 'die_roll', adj: {} };
@@ -527,6 +530,7 @@ function fits(g, rd, evt, src, F) {
   if (rd.commanderSpell && !(o.isCommander && !evt.copy)) return false;     // T319: the spell is your commander
   if (rd.minTypes && ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].filter(t => o.def.types && o.def.types.has(t)).length < rd.minTypes) return false;   // Rendmaw
   if (evt.event === 'play_card' && !rd.playCard) return false;
+  if (rd.xwSrc && !(o.leftXw && o.leftXw === src)) return false;   // c5 (Prowl)
   if (rd.srcAttacking && !(src && src.zone === 'battlefield' && src.attacking)) return false;   // T23
   if (rd.ctlCommander && !g.bf.some(x => x.isCommander && (x.owner || g) === g)) return false;   // T326 batch 11 (903.3: your commander, on the battlefield under your control)
   if (rd.srcCtr && !(src && src.zone === 'battlefield' && ((src.counters && src.counters[rd.srcCtr.kind]) || 0) >= rd.srcCtr.n)) return false;   // T326 batch 11

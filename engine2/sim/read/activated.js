@@ -28,6 +28,7 @@
  *              roll { sides }                         "Roll a d8" (e2: the result is obj.costRoll)
  *              energy { n }                           "Pay {E}{E}"
  *              life { n } | life_identity             "Pay 2 life" written in the words; War Room's identity count
+ *              life_hand                               "Pay 1 life for each card in your hand" (Hand of Vecna)
  *              craft_art | exile_art_x                Craft-with-artifact backs; Fabrication Foundry
  *              exhaust | waterbend | boast            the ability word written as a cost
  *   rd.counter  a.cost.remove_counter read: { n, kind, any, all, energy } (kind 'any' = a counter of any kind) — only from
@@ -208,6 +209,7 @@ function costPart(p, selfName) {
   if ((m = /^exile (an?|another) (.+?) you control$/.exec(s))) { const f = filterWords(m[2]); if (!f || f.kw || !f.types.length && !f.subs.length) return null; return { k: 'exile_own', n: 1, f, another: m[1] === 'another' }; }
   if ((m = new RegExp('^pay ' + N + ' life$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'life', n }; }
   if (/^pay life equal to the number of colou?rs in your commanders?'? colou?r identity$/.test(s)) return { k: 'life_identity' };
+  if (/^pay 1 life for each card in your hand$/.test(s)) return { k: 'life_hand' };   // c5c34c (Hand of Vecna's equip): the hand counted as it is paid (Game#activatable)
   if ((m = /^sacrifice x ([a-z]+?)s$/.exec(s))) return { k: 'sac_x', kind: m[1] };
   if ((m = new RegExp('^sacrifice ' + N + ' (.+)$').exec(s)) && num(m[1]) > 1) { const f = filterWords(m[2]); if (!f || f.kw) return null; return { k: 'sac_n', n: num(m[1]), f }; }
   if (/^exile this artifact, exile another artifact you control or an artifact card from your graveyard$/.test(s)) return { k: 'craft_art' };
@@ -450,6 +452,9 @@ function readWith(a, line, selfName) {
           const rc = counterCost(p.replace(/^remove /, ''), selfName);
           if (rc && !rc.unread) { rd.counter = rc; continue; }
         }
+        // c5 (Jetfire, Ingenious Scientist): the data's cost.remove_counter also left whole in the words ("Remove one or more +1/+1
+        // counters from among artifacts you control"): the same cost, read once from remove_counter below (rd.counter)
+        if (c.remove_counter && p === 'remove ' + String(c.remove_counter).toLowerCase().trim()) continue;
         // T190: "Sacrifice Mount Doom and a legendary artifact" filed in the words (no data sacrifice): this permanent, and one other
         // permanent of that kind (602.2b: two different permanents; the same pieces FIX5 builds from a data sacrifice)
         { const sm2 = !c.sacrifice && /^sacrifice this (?:permanent|land|artifact|creature|enchantment) and (?:an?|another) ([a-z ]+)$/.exec(p), f2 = sm2 && filterWords(sm2[1].replace(/ you control$/, ''));   // (e2: "this land and a creature you control", Great Hall of Starnheim: a sacrifice is always your own)

@@ -306,6 +306,9 @@ function read(e, a, def, where, ptext, prev) {
   // T97: "exile it with a hit counter on it" (Mari, the Killing Quill): the data's counter step after the exile, no target: the
   // card that exile just exiled (effects.js exIt, ctx.last)
   if (prev && prev.op === 'exile' && !text && kind && !obj && new RegExp('\\bexile (?:it|that card|that creature) with an? ' + kind.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + ' counter on it\\b').test(aw)) rd.inExile = true;
+  // c5 (Flamewar, Streetwise Operative): "exile that many cards from the top of your library face down. Put an intel counter on each
+  // of them.": one counter on each card that exile just exiled (effects.js exIt); the data's amount was the words "each of them"
+  if (prev && prev.op === 'exile' && kind && (formula === 'each of them' || e._exEach) && /^put an? [a-z+\/0-9-]+ counter on each of them\.?$/.test(lc(String(e.text || '')).trim()) && /\bexile [^.]*\bcards? from the top of your library(?: face down)?\. put an? [a-z+\/0-9-]+ counter on each of them\b/.test(aw)) { rd.inExile = true; rd.exEach = true; e.n = { kind: 'fixed', value: 1 }; e._exEach = true; }   // (e._exEach: the key changes with the amount, so the next read sees it)
   // T326: "Put four time counters on each of those cards that has suspend" (Ecstatic Beauty): of the cards just exiled, only those
   // with suspend (Game#hasSuspend; the data's condition is that qualifier: effects.js rd.hasSuspend)
   if (kind === 'time' && /^put (?:a|one|two|three|four|five|six|\d+) time counters? on each of those cards that has suspend$/.test(t) && e.condition && /^each of those cards that has suspend$/.test(lc(String(e.condition.text || '').trim()))) { rd.hasSuspend = true; rd.condRead = true; }

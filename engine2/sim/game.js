@@ -1343,6 +1343,7 @@ class Game {
     if (obj.storedDice && from === 'battlefield') obj.storedDice = null;   // T326 (Centaur of Attention): a new object   // a new object: it no longer "escaped"
     if (from === 'graveyard' && to !== 'graveyard') { const ow = [this].concat(this.table ? this.table.games : []).find(h => h.you.graveyard.includes(obj)); if (ow) ow.turnLog('leftGy').push({ def: obj.def }); obj.leftGyOf = ow || null; }   // P33b: "if a card left your graveyard this turn"
     if (from === 'graveyard' && to !== 'graveyard') { obj.gyCastUntil = 0; obj.gyAdvUntil = 0; }                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
+    obj.leftXw = from === 'exile' && to !== 'exile' && obj.exiledWith || null;   // c5 (Prowl): "plays a card exiled with ~" hears the card that just left exile (cast or played)
     if (from === 'exile' && to !== 'exile') { obj.tick = null; obj.warpedAt = null; obj.exiledWith = null; obj.foretold = null; obj.foretoldCut = null; obj.playableUntil = 0; obj.playUntilOf = null; obj.playMore = 0; obj.playLandTapped = false; obj.playLess = 0; obj.playUndaunted = false; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
     if (obj.chosenEach && from === 'battlefield' && to !== 'battlefield') obj.chosenEach = null;   // T326 (Archangel of Strife)
@@ -1858,6 +1859,7 @@ class Game {
     const ent = {}, entAdd = (k, n) => { if (n > 0) ent[k] = (ent[k] || 0) + n; };
     for (const src of [opts.withCounters, obj.def.entersWith, opts.putCounters]) if (src) for (const k in src) entAdd(String(k).toLowerCase(), src[k]);   // impending / vanishing N / "return it … with a +1/+1 counter on it"
     if (obj.def.modular) entAdd('+1/+1', obj.def.modular);     // modular N: enters with N +1/+1 counters (122.6: they are "put" on it)
+    entAdd('+1/+1', this.grantedModular(obj));                 // c5: a modular another permanent gives it (Blaster, Combat DJ; 614.12)
     // Sunburst (702.44a-c): a +1/+1 counter (entering as a creature) or a charge counter for each colour of mana spent to cast it,
     // per instance; 0 when it was not cast or cast without paying mana (702.44b). The count: read/keyword.js coloursSpent.
     // T195: and an instance its spell gained (Lux Artillery: "Whenever you cast an artifact creature spell, it gains sunburst";
@@ -3649,6 +3651,9 @@ class Game {
     // Haunt (702.55a, POOLA): a creature card with haunt that dies is exiled haunting a creature (HAUNT_REC); "When the creature
     // it haunts dies" (read/trigger_leave.js rd.haunt) triggers from exile for the card haunting the creature that died (702.55c).
     if (event === 'dies' && payload && payload.obj && !payload.fwd) this.hauntDies(payload.obj);
+    // c5 (Blaster, Combat DJ): a creature that had modular from another permanent's static as it died (that permanent still here):
+    // modular's dies trigger (702.43a), only with a legal target (603.3d)
+    if (event === 'dies' && payload && payload.obj && !payload.fwd && this.grantedModular(payload.obj, true) > 0) { const o = payload.obj, { modularTarget } = require('./effects'); if (this.bf.concat(this.foreignBf()).some(x => x !== o && modularTarget(this, x))) this.queue.push({ src: o, rec: MODULAR_GRANT_REC, evt: { obj: o } }); }
     // Champion (702.72a, POOLA; cards.js): the linked leaves trigger of a champion that exiled a card (src.championed)
     if (event === 'ltb' && payload && payload.obj && payload.obj.championed && !payload.fwd) { const o = payload.obj; this.queue.push({ src: o, rec: CHAMPION_BACK_REC, evt: { obj: o, c: o.championed } }); o.championed = null; }
     // (T209: 'token_created' too: "whenever a creature token you control enters" is an enters trigger, 603.6a)
@@ -8774,6 +8779,16 @@ class Game {
     card.haunts = { o: pick, entry: pick.bfEntries || 0 };
     this.note(`    ${card.def.name} is exiled haunting ${pick.home && pick.home !== this ? pick.home.name + "'s " : ''}${pick.def.name}`);
   }
+  /** c5: the modular N other permanents of this player give `obj` (Blaster, Combat DJ: other nontoken artifact creatures and
+   * Vehicles you control); `died`: as it last was on the battlefield (it is in the graveyard now) */
+  grantedModular(obj, died) {
+    if (!obj || obj.isToken || !obj.def) return 0;
+    const d = obj.def, kind = (d.types && d.types.has('artifact') && (d.isCreature || this.isCreature(obj))) || (d.subLc || []).includes('vehicle');
+    if (!kind) return 0;
+    let n = 0;
+    for (const s of this.bf) { if (s === obj || s.neutered || s.phasedOut || s.faceDown || !s.def || !(s.def.statics || []).length || !/\bhave modular\b/i.test(s.def.text || '')) continue; const k = require('./read/grant_keyword').modularGrant(s.def); if (k) n += k; }
+    return n;
+  }
   hauntDies(obj) {
     if (obj.def && obj.def.keywords && obj.def.keywords.has('haunt') && !obj.isToken) this.queue.push({ src: obj, rec: HAUNT_REC, evt: { card: obj, at: obj.moves } });
     const TL = require('./read/trigger_leave');
@@ -8947,7 +8962,7 @@ class Game {
     if (fromExile) this.emit('play_from_exile', { obj });
     // a land with two or more card types played (Dryad Arbor, an artifact land): "whenever you play a card with two or more card
     // types" (Rendmaw; read/trigger_cast_spell.js rd.playCard) hears it
-    if (['artifact', 'creature', 'enchantment', 'land'].filter(t => obj.def.types.has(t)).length >= 2 && this.listens('cast_spell')) this.emit('play_card', { obj });
+    if ((['artifact', 'creature', 'enchantment', 'land'].filter(t => obj.def.types.has(t)).length >= 2 || obj.leftXw) && (this.listens('cast_spell') || (this.table && this.table.games.some(h => h.listens('cast_spell'))))) this.emit('play_card', { obj, controller: 'you' });   // (c5: a land played from among the cards exiled with Prowl, any player's)
     this.flush();
   }
 
@@ -9292,6 +9307,7 @@ class Game {
         X({ revealX: { colour: p.colour, max: cands.length, dflt: cands.length } }); break;
       }
       case 'life_identity': { const n = (this.identity || '').replace(/C/g, '').length; if (this.you.life < n || (!this.isHuman && this.you.life <= n + 10)) return null; X({ life: n }); break; }
+      case 'life_hand': { const n = this.you.hand.length; if (this.you.life < n || (n > 0 && this.lifeFrozen()) || (!this.isHuman && n > 0 && this.you.life <= n + 10)) return null; X({ life: n }); break; }   // c5c34c (Hand of Vecna's equip)
       case 'return_own': {
         // "Return a land you control to its owner's hand" (Meloku), "Return a Forest you control …" (Quirion Ranger), "…an Elf" (Wirewood Symbiote).
         const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o));
@@ -12178,6 +12194,7 @@ const EXPLOIT_REC = { a: { kind: 'triggered', trigger: { event: 'etb', controlle
   } };
 const FLANKING_REC = { a: { kind: 'triggered', trigger: { event: 'becomes_blocked', controller_scope: 'you' }, effects: [], text: 'Flanking' }, idx: 'flanking', keyword: true,
   run: (g, ctx) => { const b = ctx.evt && ctx.evt.other; if (!b || b.zone !== 'battlefield') return; (b.home || g).addMod(b, { p: -1, t: -1, until: 'eot' }); (b.home || g).dirty(); g.note(`    flanking: ${b.def.name} gets -1/-1`); (b.home || g).sba(); } };
+const MODULAR_GRANT_REC = { a: { kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'modular', text: 'you may put a +1/+1 counter on target artifact creature for each +1/+1 counter on this permanent' }], text: 'Modular' }, idx: 'modular_grant', keyword: true };   // c5 (Blaster): a granted modular's dies trigger
 const CHAMPION_BACK_REC = { a: { kind: 'triggered', trigger: { event: 'ltb', controller_scope: 'you' }, effects: [], text: 'Champion — the exiled card returns' }, idx: 'champion', keyword: true,
   run: (g, ctx) => { const c = ctx.evt.c; if (!c || c.card.zone !== 'exile' || c.card.moves !== c.at) return; const h = c.card.home || g; h.note(`    champion: ${c.card.def.name} returns to the battlefield`); h.move(c.card, 'battlefield'); } };
 /** K4: Firebending N (702.189a): "Whenever this creature attacks, add N {R}. Until end of combat, you don't lose this mana as

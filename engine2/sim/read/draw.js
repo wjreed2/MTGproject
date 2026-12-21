@@ -308,7 +308,7 @@ function read(e, a, def, where, cl, bw, effs) {
     return rd; }
   // T19: a wordless draw after "look at the top card of your library. If it's a <kind> card, you may reveal it and put it into
   // your hand" (Sarinth Steelseeker): that card, put into the hand, not drawn
-  if (!t && e.n && e.n.kind === 'fixed' && e.n.value === 1 && /\blook at the top card of your library\. if it'?s an? [a-z ]+? card, you may reveal it and put it into your hand\b/.test(lc(at))) { rd.form = 'to_hand'; rd.who = 'you'; rd.zone = 'library'; rd.anaphor = 'it'; rd.afterReveal = true; return rd; }
+  if (!t && e.n && e.n.kind === 'fixed' && e.n.value === 1 && /\blook at the top card of your library\. if (?:it'?s an? [a-z ]+? card|it shares a card type with that permanent), you may reveal (?:it|that card) and put it into your hand\b/.test(lc(at))) { rd.form = 'to_hand';   /* (c5c34c: Amareth, the Lustrous's shares-a-type check) */ rd.who = 'you'; rd.zone = 'library'; rd.anaphor = 'it'; rd.afterReveal = true; return rd; }
   // T326 (Believe): a wordless draw after "Look at the top card of your library. You may put it onto the battlefield if it's a <kind>
   // card. If you don't, put it into your hand.": that card (still on top: the look's ctx.revealed), put into the hand, not drawn
   if (!t && e.n && e.n.kind === 'fixed' && e.n.value === 1 && /\blook at the top card of your library\. you may put it onto the battlefield if it'?s an? [a-z ]+? card\. if you don'?t, put it into your hand\b/.test(lc(at))) { rd.form = 'to_hand'; rd.who = 'you'; rd.zone = 'library'; return rd; }

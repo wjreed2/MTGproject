@@ -37,6 +37,7 @@ function readWords(s, def, a) {
   s = s.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().replace(/[.;]$/, '').trim();
   s = s.replace(/^\d+(?:—\d+)? \| /, '').replace(/^if you do, /, '');
   s = s.replace(/^if an? [a-z ,-]+? (?:is|was) put onto the battlefield this way, (?=(?:you may )?attach it\b)/, '');   // T97: the branch's condition (read/branch.js 'way' 'put'), Armored Skyhunter
+  if (/^then attach them to another creature$/.test(s) && a && require('./gain_control').FUMBLE.test(String(a.text || '').toLowerCase().trim())) return { form: 'by', by: 'gain_control' };   // c5c34c (Fumble: gain_control fumble attaches them)
   // "create a 2/1 Dwarf Berserker token, then attach this Equipment to it": the create is create_token's; the attach is ours
   s = s.replace(/^(?:create|manifest|put) [^"]*?(?:, then| and) (?=(?:you may )?attach )/, '');
   s = s.replace(/^(?:then|and) /, '').replace(/^you may /, () => { may = true; return ''; }).replace(/^then /, '').trim();

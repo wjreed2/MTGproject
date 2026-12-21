@@ -125,7 +125,7 @@ function readHead(head, n) {
     if (/^return those cards from your graveyard to your hand$/.test(s)) { out.returnThose = true; continue; }
     // T326 day A (Outlaws' Merriment): "Create a red and white creature token with those characteristics." the modes are the
     // tokens' characteristics; the data's modes are those create_token effects, each whole (colours included)
-    if (/^create an? [a-z ]+ creature token with those characteristics$/.test(s)) continue;
+    if (/^create an?(?: [a-z ]+)? creature token with those characteristics$/.test(s)) continue;   // (c5c34c Genku, Future Shaper: no colours named)
     // "Each mode must target a different player." (Balor, Shadrix Silverquill): announce keeps each mode's player apart
     if (/^each mode must target a different player$/.test(s)) { out.diffPlayer = true; continue; }                                    // the activated reader's (read/activated.js)
     // T326 (Typhoid Mary, Fractured): "Choose one at random. If you discarded a card this turn, you choose one instead." the random

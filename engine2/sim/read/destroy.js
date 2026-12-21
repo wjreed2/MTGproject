@@ -121,6 +121,9 @@ function read(e, a, def, cl) {
   // its own words, unless they are only the rider (the data folded "Destroy target creature. It can't be regenerated." into
   // the rider's words) or name no destruction at all
   const ownDestroys = /\bdestroy/.test(own);
+  // c5c34c (The Tabernacle at Pendrell Vale): 'All creatures have "At the beginning of your upkeep, destroy this creature unless
+  // you pay {1}."': the data gave the granted destroy no words and the clause is the grant's; the quoted ability's, after its lead
+  { const gq = !ownDestroys && /^[a-z ]+ have "at the beginning of your upkeep, (destroy this creature) unless you pay (?:\{\d+\})+\.?"$/.exec(lc(cl || at)); if (gq && /^unless you pay /.test(lc(e.condition && e.condition.text))) cl = gq[1]; }   // (the payment: the effect's condition, effects.js runList0)
   const words = (ownDestroys ? own : lc(cl || own)).replace(/\.$/, '');
   const rd = { key, own, words, form: null };
   e.rd = rd;
@@ -258,6 +261,11 @@ function classify(e, rd, w0, at, def, a, own) {
   // choice that one of your opponents controls": the damaged player picks the target (effects.js destroy 'that_choice')
   // e2 (Mogg Assassin): "destroy the creature you chose" / "the creature your opponent chose": the pair read/choose.js 'pick_pair' chose (ctx.pairPick)
   { const pp = /^(?:if you (?:win|lose) the flip, )?destroy the creature (you|your opponent) chose$/.exec(w); if (pp && require('./choose').PICK_PAIR.test(lc(a && a.text).replace(/^\{[^:]*: /, ''))) return set('pair_pick', { side: pp[1] === 'you' ? 0 : 1 }); }
+  // c5c34c (Volcanic Offering): "… and target nonbasic land of an opponent's choice you don't control": an opponent you choose picks
+  // that target as the spell goes on the stack (effects.js destroy 'opp_choice'; the AI opponent: another player's most valuable,
+  // else its own least)
+  { const oc = /^(?:and )?(?:destroy )?target (nonbasic land|land|creature|artifact|enchantment|nonland permanent|permanent) of an opponent'?s choice you don'?t control$/.exec(w);
+    if (oc) return set('opp_choice', { kind: oc[1].replace(/^non(?:basic|land) /, ''), nonbasic: /^nonbasic /.test(oc[1]), nonland: /^nonland /.test(oc[1]), targets: true }); }
   if (/^destroy target nonland permanent of that player'?s choice that one of your opponents controls$/.test(w) && a && a.trigger && a.trigger.event === 'deal_combat_damage') return set('that_choice', { nonland: true });
   // T326 (Total War): "Whenever a player attacks with one or more creatures, destroy all untapped non-Wall creatures that player
   // controls that didn't attack, except for creatures the player hasn't controlled continuously since the beginning of the turn":

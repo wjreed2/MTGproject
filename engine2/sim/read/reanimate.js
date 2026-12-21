@@ -148,6 +148,11 @@ function read(e, a, def, cl) {
     if (km) wd = km[1].replace(/\.$/, '').trim();
   }
   words = wd;
+  // c5 (Estrid, the Masked): "Return all non-Aura enchantment cards from your graveyard to the battlefield, then do the same for
+  // Aura cards.": the data's two returns, in order; each one's own half (the Auras come back after the others, so they can be
+  // attached to them)
+  { const sm = /^return all non-aura ([a-z]+) cards from your graveyard to the battlefield, then do the same for aura cards$/.exec(lc(words || ''));
+    if (sm) words = own === 'then do the same for aura cards' ? 'return all aura cards from your graveyard to the battlefield' : 'return all non-aura ' + sm[1] + ' cards from your graveyard to the battlefield'; }
   // e2 (Call Damage Control): a mode "• Target artifact card." under "Choose up to two. Return those cards from your graveyard to
   // your hand.": the sentence's verb, the mode's own target in place of "those cards" (read/modal.js returnThose)
   { const tm = /^(target [a-z]+ card)$/.exec(String(own || '').trim());

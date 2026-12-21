@@ -1226,6 +1226,8 @@ function craftOwnRecord(a) {
 }
 /** Is ability `a` of `def` a keyword's own copy the engine never runs (the card lock counts it under keyword:<name>)? */
 function ownRecord(def, a) {
+  // c5 (Blitzwing, Cruel Tormentor): the data's static copy of the read "More Than Meets the Eye {cost}" line (Game#castable 'mtmte' casts it)
+  if (def && a && a.kind === 'static' && /^more than meets the eye\b/i.test(String(a.text || '').trim()) && def.keywords && def.keywords.has && def.keywords.has('more than meets the eye') && kw(def, 'more than meets the eye')) return true;
   if (def && def.keywords && def.keywords.has && def.keywords.has('craft') && craftOwnRecord(a)) return true;
   if (module.exports.eternalizeOwnRecord(def, a) || module.exports.replicateOwnRecord(def, a) || (module.exports.fuseOwnRecord(a) && !!kw(def, 'fuse'))) return true;   // K6   // K6: the data's spelled-out eternalize (Game#graveyardKeywordOptions runs the keyword's)
   // K6b: the data's spelled-out 'Start your engines!' (speed starts at 1 / goes up): Game#_entered and Game#damageOpp run the keyword's
@@ -2902,6 +2904,18 @@ SPECIAL['living metal'] = (def, lines) => {
   if (r.unread) return r;
   return (def.subLc || []).includes('vehicle') && def.hasPT ? r : { unread: 'living metal on a permanent that is not a Vehicle with power and toughness' };
 };
+// Offering (702.48, c5): "[Quality] offering" (Patron of the Moon's Moonfolk, Blast-Furnace Hellkite's artifact): param, the
+// quality in lower case (a creature type or a card type). Cast from hand any time you could cast an instant by sacrificing a
+// permanent with it, the spell's total cost reduced by that permanent's mana cost, color included (live/legal.js altInfo 'offering')
+DONE.push('offering');
+SPECIAL.offering = (def, lines) => {
+  const CT = require('../data/creature-types.json'), types = new Set((Array.isArray(CT) ? CT : Object.keys(CT)).map(t => String(t).toLowerCase()));
+  const hits = [...new Set(lines)].map(l => /^([a-z][a-z' -]*?) offering$/i.exec(l.trim())).filter(Boolean);
+  if (hits.length !== 1) return { unread: lines.find(l => /\boffering\b/i.test(l)) || '(no printed line)' };
+  const q = hits[0][1].toLowerCase();
+  return types.has(q) || q === 'artifact' ? { param: q, restriction: null, cost: null, n: 1 } : { unread: hits[0][0] };
+};
+module.exports.offeringOf = def => { const r = def && def.keywords && def.keywords.has && def.keywords.has('offering') ? kw(def, 'offering') : null; return r ? r.param : null; };
 module.exports.livingMetal = def => !!(def && def.keywords && def.keywords.has && def.keywords.has('living metal') && kw(def, 'living metal'));
 /** K2: the read cost of one of these keywords, { mana, parts, exileN?, onto? }, or null (absent, unread, or not the card's own). */
 module.exports.k2Cost = function (def, name) { const r = kw(def, name); return r && !r.notPrinted && r.cost ? { mana: r.cost, parts: r.parts || [], exileN: r.exileN, exileTypes: r.exileTypes, onto: r.onto, words: r.words } : null; };

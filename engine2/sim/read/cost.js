@@ -461,6 +461,8 @@ function readAlt(a, def) {
   if (def && def.keywords && def.keywords.has && def.keywords.has('rebound') && !a.cost && /^if you cast this spell from your hand, exile it as it resolves\. at the beginning of your next upkeep, you may cast this card from exile without paying its mana cost\.?$/i.test(t)) return { kind: 'keyword', kw: 'rebound' };
   if (def && def.keywords && def.keywords.has && def.keywords.has('harmonize') && def.harmonize && /^you may cast this card from your graveyard for its harmonize cost\. you may tap a creature you control to reduce that cost by \{x\}, where x is its power\. then exile this spell\.?$/i.test(t)) return { kind: 'keyword', kw: 'harmonize' };
   // c5c34c: "More Than Meets the Eye {cost}" (702.162a): the keyword's own line, cast converted by Game#castable mode 'mtmte'
+  // c5: "Moonfolk offering (You may cast this spell any time you could cast an instant by sacrificing …)" (702.48; read/keyword.js offering)
+  if (/^[a-z][a-z' -]*? offering\b/.test(lt) && def) { let q = null; try { q = require('./keyword').offeringOf(def); } catch (_) { q = null; } return q && lt.startsWith(q + ' offering') ? { kind: 'keyword', kw: 'offering' } : { unread: 'offering: ' + t }; }
   if (/^more than meets the eye\b/.test(lt) && def) { let r = null; try { r = require('./keyword').kw(def, 'more than meets the eye'); } catch (_) { r = null; } return r && r.cost ? { kind: 'keyword', kw: 'more than meets the eye' } : { unread: 'more than meets the eye: ' + t }; }
   const kw = KW_LINE.exec(lt);
   if (kw) { const k = kw[1].replace(/^jump-start$/, 'jumpstart'); return NOT_RUN.has(k) ? { unread: k + ': ' + t } : { kind: 'keyword', kw: k }; }

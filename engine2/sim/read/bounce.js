@@ -156,6 +156,9 @@ function classify(e, rd, w0, at, a, def) {
   // Ever On): one card its exile marked (607.2a), chosen by this ability's controller as it resolves (no target)
   if (!/\btarget\b/.test(w) && /^(?:return|put) a card exiled with (?:this (?:artifact|creature|enchantment|permanent|saga)|~) (?:to its owner'?s hand|into its owner'?s hand)$/.test(w)) return set('exiled_with', { one: true });
   if (e.zone_from === 'exile' && /\bthe exiled card\b/.test(w) && (/\bbeholds?\b|\bbehold\b/.test(at + ' ' + lc(def && def.text)) || !!(def && def.keywords && def.keywords.has && def.keywords.has('behold')))) return set('beheld');   // the behold is the card's cost, not this ability's
+  // c5 (Flamewar, Brash Veteran): "Put all exiled cards you own with intel counters on them into your hand": every card of yours in
+  // exile with a counter of that kind on it (effects.js bounce 'exiled_ctr')
+  { const m = /^put all exiled cards you own with ([a-z+\/0-9-]+) counters on them into your hand$/.exec(w); if (m) return set('exiled_ctr', { ctr: m[1] }); }
   if (e.zone_from === 'exile' && /^(?:return|put) the exiled cards? (?:to (?:its|their) owners?'?s? hands?|into (?:your|its owner'?s|their owners?'?) hands?)$/.test(w)) return set('exiled');
   // T38: "Target opponent chooses a permanent they control and returns it to its owner's hand" (Teferi, Temporal Pilgrim);
   // "Each opponent chooses a creature with the greatest mana value among creatures they control. Return those creatures to

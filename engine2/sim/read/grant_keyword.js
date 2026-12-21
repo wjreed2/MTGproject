@@ -164,6 +164,10 @@ function read(e, a, def) {
   // "gains your choice of …" (Gideon Blackblade, Wingnut, Jodah's Avenger): a choice of keyword, not modelled
   // "gains your choice of vigilance, lifelink, or indestructible" (Gideon Blackblade, Wingnut, Jodah's Avenger): `choice`
   // = [{ kw, prot? }], one picked as it resolves (pilot.chooseKeyword; the person is asked)
+  // c5 (Blitzwing, Adaptive Assailant): "choose flying or indestructible at random. ~ gains that ability until end of turn.": one of
+  // the two at random as it resolves (effects.js grant_keyword choice rd.random, the game's rng); the choose before it is this one's
+  { const cm = /^chosen ability \(([a-z ]+) or ([a-z ]+)\)$/.exec(raw), am = cm && new RegExp('\\bchoose ' + cm[1] + ' or ' + cm[2] + ' at random\\. (?:~|this [a-z]+|it|[a-z][a-z\' -]*) gains that ability until end of turn\\b').exec(lc0(norm(String(at || ''))));
+    if (cm && am && GRANT_READ.has(cm[1]) && GRANT_READ.has(cm[2])) { rd.form = 'choice'; rd.choice = [{ kw: cm[1] }, { kw: cm[2] }]; rd.kw = cm[1] + '|' + cm[2]; rd.random = true; return (e.rd = rd); } }
   if (/,|\bor\b/.test(raw) || /\byour choice of\b/i.test(text)) {
     const list = /,|\bor\b/.test(raw) ? raw : ((/\byour choice of (.+?)(?: until end of turn)?\.?$/i.exec(text) || [])[1] || '').toLowerCase();
     const items = list.split(/,\s*(?:or\s+)?|\s+or\s+/).map(x => x.trim()).filter(Boolean).map(x => {
@@ -755,6 +759,9 @@ function read(e, a, def) {
   // T326 (Thermal Flux): "Target nonsnow permanent becomes snow until end of turn." / "Target snow permanent isn't snow until end of turn.":
   // the supertype for the turn (effects.js snow_shape: a layers.js shape, 205.4a)
   if ((rd.kw === 'snow' || rd.kw === 'not snow') && rd.until === 'eot' && e.target && e.target.n_targets === 1 && /^target (?:non)?snow permanent (?:becomes snow|isn'?t snow) until end of turn\.?$/i.test(String(e.text || '').trim())) { rd.form = 'snow_shape'; rd.add = rd.kw === 'snow'; return (e.rd = rd); }
+  // c5 (Blaster, Combat DJ): "Other nontoken artifact creatures and Vehicles you control have modular 1": Game#grantedModular reads the
+  // static (the counters as each enters, 702.43a / 614.12; the dies trigger, Game#emit)
+  if (rd.kw === 'modular' && kind === 'static' && /^other nontoken artifact creatures and vehicles you control have modular (\d+)\.?$/i.test(String(at || '').trim()) && String(e.keyword_param || '').trim() === /(\d+)\.?$/.exec(String(at).trim())[1]) { rd.form = 'read_elsewhere'; rd.where = 'modular_grant'; rd.n = +e.keyword_param; return (e.rd = rd); }
   if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|lure_one_by:[a-z]+$|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
   if (rd.kw === 'phasing' && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }
@@ -833,4 +840,10 @@ function parse(def) {
   for (const a of def.abilities || []) if (a && a.effects) walk(a.effects, a, def);
 }
 
-module.exports = { SPELL_GAINS, parse, read, protQuality, GRANT_READ, lasting };
+/** c5: the modular N a static of `def` gives its controller's other nontoken artifact creatures and Vehicles (Blaster, Combat DJ), or 0. */
+function modularGrant(def) {
+  let n = 0;
+  for (const rec of (def && def.statics) || []) for (const e of (rec.a && rec.a.effects) || []) if (e && e.op === 'grant_keyword' && /^modular$/i.test(String(e.keyword || ''))) { const r = read(e, rec.a, def); if (r && r.where === 'modular_grant') n += r.n; }
+  return n;
+}
+module.exports = { SPELL_GAINS, parse, read, protQuality, GRANT_READ, lasting, modularGrant };

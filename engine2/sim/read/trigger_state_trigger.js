@@ -49,7 +49,7 @@ function readState(rec, def) {
 //   dice     "whenever you roll one or more dice" (once per roll, 706: evt.batch; "the result" = the batch's total),
 //            "whenever you roll a die's highest natural result" (each die: its natural result equals its sides),
 //            "when you roll a natural 20" (natural: that face; T326 Critical Hit, from the graveyard)
-//   coin     "whenever you / a player win(s) a coin flip" (coin_flip, filter.js flipCoins; each flip won)
+//   coin     "whenever you / a player win(s) a coin flip" (coin_flip, filter.js flipCoins; each flip won); lost: "lose(s)", each flip lost
 //   dungeon  "whenever you complete a dungeon" (dungeon_completed, dungeons.js complete)
 function selfWord(w, def) {
   w = String(w || '').trim();
@@ -84,6 +84,7 @@ function readEvent(t, cond, def) {
   if ((m = /^whenever you roll an? (\d+), /.exec(t))) return { form: 'dice', hear: 'die_roll', exact: +m[1], condRead: true };   // T326 (Night Shift of the Living Dead: the branch on these words checks the roll, filter.js)
   if ((m = /^when(?:ever)? you roll a natural (\d+), /.exec(t))) return { form: 'dice', hear: 'die_roll', natural: +m[1], condRead: true };   // T326 (Critical Hit)
   if ((m = /^whenever (you|a player) wins? a coin flip, /.exec(t))) return { form: 'coin', hear: 'coin_flip', who: m[1] === 'you' ? 'you' : 'any', condRead: true };
+  if ((m = /^whenever (you|a player) loses? a coin flip, /.exec(t))) return { form: 'coin', lost: true, hear: 'coin_flip', who: m[1] === 'you' ? 'you' : 'any', condRead: true };   // c5c34c (Karplusan Minotaur): each flip lost
   if (/^whenever you complete a dungeon, /.test(t)) return { form: 'dungeon', hear: 'dungeon_completed', condRead: true };
   // T171: "Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on this creature" (Selfless
   // Squire): each shield's prevention of damage to this player (prevent.js apply emits damage_prevented; evt.amount = that many)
@@ -148,7 +149,7 @@ function fits(g, rd, evt, src) {
   }
   if (rd.form === 'lost_control') return evt.obj === src;   // T326 (Coffin Queen)
   if (rd.form === 'opp_took') return evt.controller !== 'opp' && !!evt.taker && evt.taker !== g;   // e2 (Zidane)
-  if (rd.form === 'coin') return !!evt.won && (rd.who === 'any' || evt.controller !== 'opp');
+  if (rd.form === 'coin') return (rd.lost ? evt.won === false : !!evt.won) && (rd.who === 'any' || evt.controller !== 'opp');
   if (rd.form === 'dungeon') return evt.controller !== 'opp';
   if (rd.form === 'prevented') return evt.controller !== 'opp' && evt.amount > 0;
   return false;
@@ -161,7 +162,7 @@ function synth(g, src, rec) {
   if (rd.form === 'monarch') { const o = g.opps && g.opps.find(p => p.game && !p.game.eliminated); return rd.who === 'opp' ? (o ? { h: g, ev: 'becomes_monarch', payload: { controller: 'opp', opp: o } } : null) : { h: g, ev: 'becomes_monarch', payload: { controller: 'you' } }; }
   if (rd.form === 'ring') { const c = g.bf.find(o => o !== src && g.isCreature(o)) || (g.isCreature(src) && !rd.other ? src : null); return rd.bearer && !c ? null : { h: g, ev: 'ring_tempts', payload: { obj: c || undefined, controller: 'you' } }; }
   if (rd.form === 'dice') return { h: g, ev: 'die_roll', payload: { amount: 6, sides: 6, controller: 'you', batch: { rolls: [6], sum: 6, sides: 6 } } };
-  if (rd.form === 'coin') return { h: g, ev: 'coin_flip', payload: { won: true, controller: 'you' } };
+  if (rd.form === 'coin') return { h: g, ev: 'coin_flip', payload: { won: !rd.lost, controller: 'you' } };
   if (rd.form === 'dungeon') return { h: g, ev: 'dungeon_completed', payload: { controller: 'you' } };
   if (rd.form === 'prevented') return { h: g, ev: 'damage_prevented', payload: { controller: 'you', amount: 2 } };
   return null;

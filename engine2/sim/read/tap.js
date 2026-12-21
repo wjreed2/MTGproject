@@ -167,7 +167,9 @@ function classify(e, rd, w0, at, a, def) {
   // targets
   if (/\btarget\b/.test(w) || (e.target && e.target.n_targets)) {
     const whose = f.controller === 'opp' || /\b(?:an opponent|your opponents) controls?\b|\byou don'?t control\b/.test(w) ? 'opp' : f.controller === 'you' || /\byou control\b/.test(w) ? 'you' : 'any';
-    if (/\bdefending player controls\b|\bthat player controls\b/.test(w)) return set('target', { whose: 'opp', ofPlayer: /\bdefending player\b/.test(w) ? 'defending' : 'that', filter: Object.keys(f).length ? null : nounOf(w) });
+    // (c5c34c Delirium: "Tap target creature that player controls. That creature deals …": the creature tapped is "that creature",
+    // ctx.last for the damage after it, read/damage.js)
+    if (/\bdefending player controls\b|\bthat player controls\b/.test(w)) return set('target', Object.assign({ whose: 'opp', ofPlayer: /\bdefending player\b/.test(w) ? 'defending' : 'that', filter: Object.keys(f).length ? null : nounOf(w) }, /^tap target creature that player controls\. that creature deals\b/.test(lc(a && a.text)) ? { lastSet: true } : {}));
     if (!f.types && !f.sub && !nounOf(w) && !f.text) return unread(w);
     return set('target', { whose, filter: f.types || f.sub || f.text ? null : nounOf(w) });
   }

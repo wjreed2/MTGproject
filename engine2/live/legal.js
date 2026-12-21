@@ -176,6 +176,7 @@ function castCandidates(g) {
     // Emerge (sacrifice a creature, the emerge cost less its mana value) and warp (cast from hand for the warp cost).
     if (altOf(o.def, 'emerge') && g.bf.some(x => g.isCreature(x))) add(o, 'emerge');
     if (altOf(o.def, 'warp', g, o)) add(o, 'warp');
+    if (altOf(o.def, 'offering') && offerCands(g, o).length) add(o, 'offering');   // c5 (702.48)
     // Morph / megamorph / disguise: face down for {3}, a nameless 2/2 (turned face up later for its cost).
     if (g.morphInfo && g.morphInfo(o.def)) add(o, 'facedown', { faceDown: true });
     // Foretell: exiled face down for {2} during your turn (a special action), cast on a later turn for the foretell cost.
@@ -238,9 +239,9 @@ function castCandidates(g) {
 
 /** The name of one face ("Sink into Stupor", not "Sink into Stupor // Soporific Springs"). */
 const faceName = d => String((d && d.name) || '').split(' // ')[0];
-const ALT_LIVE = ['emerge', 'warp', 'alt'];
+const ALT_LIVE = ['emerge', 'warp', 'alt', 'offering'];
 /** Live cast modes the driver pays itself (beside ALT_LIVE): 'subst', a cost paid instead of the mana cost. */
-const MODE_WORD = { mtmte: 'converted (more than meets the eye)', plot: 'plotted, without paying its mana cost', plot_exile: 'plot', emerge: 'emerge', warp: 'warp', alt: 'alternative cost', subst: 'its other cost', facedown: 'face down', foretell: 'foretold', prowl: 'prowl', mayhem: 'mayhem', mutate: 'mutate', madness: 'madness', flashback: 'flashback', escape: 'escape', evoke: 'evoke', dash: 'dash', blitz: 'blitz', spectacle: 'spectacle', surge: 'surge', 'web-slinging': 'web-slinging: return a tapped creature you control', 'beam me up': 'beam me up, from your graveyard: return a creature you control', suspend: 'suspend', cleave: 'cleave (the words in square brackets removed)', overload: 'overload', bestow: 'bestow: an Aura', prototype: 'prototype', disturb: 'disturb, from your graveyard', fuse: 'fused: both halves', awaken: 'awaken', harmonize: 'harmonize, from your graveyard', retrace: 'retrace, from your graveyard discarding a land card', jumpstart: 'jump-start, from your graveyard discarding a card', gyextra: 'from your graveyard, paying its extra costs', freerunning: 'freerunning', impending: 'impending: not a creature until its time counters are gone', free: 'without paying its mana cost', exile: 'from exile', granted: 'for the other cost a permanent of yours allows' };
+const MODE_WORD = { offering: 'offering', mtmte: 'converted (more than meets the eye)', plot: 'plotted, without paying its mana cost', plot_exile: 'plot', emerge: 'emerge', warp: 'warp', alt: 'alternative cost', subst: 'its other cost', facedown: 'face down', foretell: 'foretold', prowl: 'prowl', mayhem: 'mayhem', mutate: 'mutate', madness: 'madness', flashback: 'flashback', escape: 'escape', evoke: 'evoke', dash: 'dash', blitz: 'blitz', spectacle: 'spectacle', surge: 'surge', 'web-slinging': 'web-slinging: return a tapped creature you control', 'beam me up': 'beam me up, from your graveyard: return a creature you control', suspend: 'suspend', cleave: 'cleave (the words in square brackets removed)', overload: 'overload', bestow: 'bestow: an Aura', prototype: 'prototype', disturb: 'disturb, from your graveyard', fuse: 'fused: both halves', awaken: 'awaken', harmonize: 'harmonize, from your graveyard', retrace: 'retrace, from your graveyard discarding a land card', jumpstart: 'jump-start, from your graveyard discarding a card', gyextra: 'from your graveyard, paying its extra costs', freerunning: 'freerunning', impending: 'impending: not a creature until its time counters are gone', free: 'without paying its mana cost', exile: 'from exile', granted: 'for the other cost a permanent of yours allows' };
 /**
  * g.castable for one way of casting, live modes included: 'command_back' is the back face of a modal double-faced
  * commander cast from the command zone (the sim casts it as 'back'; the commander tax is added here and counted when
@@ -390,6 +391,8 @@ function altOf(def, mode, g, obj) {
       if (/\{/.test(mc)) return { name: 'emerge', cost: mc, text: 'Emerge ' + mc, granted: src };
     }
   }
+  // c5: offering (702.48): the card's own mana cost, less the sacrificed permanent's (altInfo); read/keyword.js offeringOf
+  if (mode === 'offering') { const q = def && RKW_OFFER(def), mc = def && def.cost && def.cost.raw; return q && /\{/.test(String(mc || '')) ? { name: 'offering', cost: mc, text: q + ' offering', q } : null; }
   for (const a of (def && def.alternative) || []) {
     const cost = String(a.cost || '');
     if (mode === 'emerge' && a.name === 'emerge' && /\{/.test(cost)) return a;
@@ -413,6 +416,17 @@ const turnMark = g => (g.table ? g.table.round + ':' + (g.table.active ? g.table
 /** The creatures the person could sacrifice to emerge. */
 /** e2 (Crabomination): "Emerge from artifact {cost}" (702.119, read/keyword.js emerge from): an artifact is sacrificed instead. */
 const emergeFrom = obj => { const a = obj && ((obj.def && obj.def.alternative) || []).find(x => x.name === 'emerge'); const m = a && /^emerge from (artifact)\b/i.exec(String(a.text || '').trim()); return m ? m[1].toLowerCase() : null; };
+const RKW_OFFER = def => { try { return require('../sim/read/keyword').offeringOf(def); } catch (_) { return null; } };
+/** c5: the permanents of the caster's that could be sacrificed for this card's offering: of its quality (a creature type, changeling
+ * included, or artifact) */
+const offerCands = (g, obj) => { const q = obj && RKW_OFFER(obj.def); if (!q) return []; return g.bf.filter(o => o.zone === 'battlefield' && (q === 'artifact' ? o.def.types.has('artifact') : ((o.def.subLc || []).includes(q) || (g.isCreature(o) || (o.def.types && o.def.types.has('kindred'))) && g.hasKw(o, 'changeling')))); };
+/** c5: a cost less a permanent's mana cost, color included (702.48a; 118.7c: a colored reduction the cost lacks comes off its generic part). */
+const lessManaCost = (base, s) => {
+  const sc = (s.def && s.def.cost) || { generic: 0, pips: [] };
+  base.generic = Math.max(0, base.generic - (sc.generic || 0));
+  for (const p of sc.pips || []) { const i = base.pips.indexOf(p); if (i >= 0) base.pips.splice(i, 1); else base.generic = Math.max(0, base.generic - 1); }
+  return base;
+};
 const emergeCands = (g, obj) => { const from = emergeFrom(obj); return g.bf.filter(o => (from ? o.def.types.has(from) : g.isCreature(o)) && o.zone === 'battlefield'); };
 /**
  * g.castable for an alternative cost the sim does not cast itself: the card is costed as if its mana cost were the
@@ -425,7 +439,8 @@ function altInfo(g, obj, mode, sac) {
   if (!a || !(obj.zone === 'hand' || (mode === 'warp' && obj.zone === 'graveyard' && obj.def.castSelfVia === 'warp' && g.you.graveyard.includes(obj)))) return null;   // (e2: warp from the graveyard, Timeline Culler)
   const one = s => {
     const base = altCost(a), front = obj.def;
-    if (s) base.generic = Math.max(0, base.generic - (s.def.mv || 0));
+    if (s && mode === 'offering') lessManaCost(base, s);
+    else if (s) base.generic = Math.max(0, base.generic - (s.def.mv || 0));
     const alt = Object.create(front); alt.cost = base; alt.noCost = false;   // (118.6: a card with no mana cost is cast by its alternative cost: Asmoranomardicadaistinaculdacar)
     obj.def = alt;
     let r;
@@ -437,10 +452,11 @@ function altInfo(g, obj, mode, sac) {
     }
     return r ? Object.assign(r, { mode: 'hand', liveMode: mode, sac: s || null }, mode === 'alt' ? { altCost: String(a.cost || '').trim() } : {}) : null;   // (T174: altCost: which cost was paid, Game#cast obj.altPaid)
   };
-  if (mode !== 'emerge') return one(null);
-  if (sac) return emergeCands(g, obj).includes(sac) ? one(sac) : null;
+  if (mode !== 'emerge' && mode !== 'offering') return one(null);
+  const cands = mode === 'offering' ? offerCands(g, obj) : emergeCands(g, obj);
+  if (sac) return cands.includes(sac) ? one(sac) : null;
   let best = null;
-  for (const s of emergeCands(g, obj).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))) { const r = quietly(g, () => one(s)); if (r && (!best || r.cost.generic + r.cost.pips.length < best.cost.generic + best.cost.pips.length)) best = r; }
+  for (const s of cands.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))) { const r = quietly(g, () => one(s)); if (r && (!best || r.cost.generic + r.cost.pips.length < best.cost.generic + best.cost.pips.length)) best = r; }
   return best;
 }
 
@@ -521,7 +537,7 @@ function legalActions(g, opts) {
     // Face down it is a 2/2 creature spell (sorcery speed); foretelling is a special action any time you have priority on your turn.
     const special = c.mode === 'foretell_exile' || c.mode === 'plot_exile', fd = c.mode === 'facedown';
     if (split && !special) continue;
-    const inst = c.mode === 'plot_exile' || c.mode === 'plot' ? false : special ? T.active === g : fd ? false : instantSpell(g, c.def, c.obj, c.mode);   // plot: only as a sorcery (702.170a, d)
+    const inst = c.mode === 'plot_exile' || c.mode === 'plot' ? false : special ? T.active === g : fd ? false : c.mode === 'offering' || instantSpell(g, c.def, c.obj, c.mode);   // (c5: offering, as though it had flash, 702.48a) plot: only as a sorcery (702.170a, d)
     if (!inst && !sorcery) continue;
     const info = quietly(g, () => { try { return castInfo(g, c.obj, c.mode); } catch (_) { return null; } });
     if (!info) continue;
@@ -729,7 +745,8 @@ function whyNotCast(g, obj, mode) {
     if (obj.zone !== 'hand' && !(mode === 'warp' && obj.zone === 'graveyard' && obj.def.castSelfVia === 'warp')) return `${name}: ${mode === 'alt' ? 'that cost' : mode} is only from your hand`;
     if (mode === 'alt' && !altReady(g, obj, a)) return `${name}: ${String((a.condition || {}).text || 'its condition').replace(/\.$/, '')} — not now`;
     if (mode === 'emerge' && !emergeCands(g, obj).length) return `${name}: emerge needs ${emergeFrom(obj) ? 'an artifact' : 'a creature'} of yours to sacrifice`;
-    if (!instantSpell(g, def, obj) && !sorceryTiming(g)) return `${name} is a sorcery-speed spell: only in your own main phase with an empty stack`;
+    if (mode === 'offering' && !offerCands(g, obj).length) return `${name}: its offering needs ${/^[aeiou]/.test(a.q) ? 'an' : 'a'} ${a.q} of yours to sacrifice`;
+    if (mode !== 'offering' && !instantSpell(g, def, obj) && !sorceryTiming(g)) return `${name} is a sorcery-speed spell: only in your own main phase with an empty stack`;
     const best = quietly(g, () => altInfo(g, obj, mode));
     if (!best) return `${name} (${MODE_WORD[mode]}) ${manaReason(g, mode === 'emerge' ? Object.assign(altCost(a), { generic: Math.max(0, altCost(a).generic - Math.max(0, ...emergeCands(g, obj).map(o => o.def.mv || 0))) }) : altCost(a), obj)}`;
     return null;
@@ -930,4 +947,4 @@ function tapForMana(g, obj, colour, ability) {
   return null;
 }
 
-module.exports = { kickerParts, kickerCosts, counterAims, spellAimVerb, countersAbility, stackAbilities, landHosts, substOf, substCands, substInfo, substReady, altInfo, altOf, altCost, emergeCands, turnMark, ALT_LIVE, castInfo, faceName, countersSpell, noTargetReason, requiredTargets, targetable, legalActions, plain, unplayable, whyNotCast, whyNotAbility, payPlan, tapForMana, sorceryTiming, instantSpell, kickerCost, costText, quietly, castCandidates, slowAbility };
+module.exports = { kickerParts, kickerCosts, counterAims, spellAimVerb, countersAbility, stackAbilities, landHosts, substOf, substCands, substInfo, substReady, altInfo, altOf, altCost, emergeCands, offerCands, turnMark, ALT_LIVE, castInfo, faceName, countersSpell, noTargetReason, requiredTargets, targetable, legalActions, plain, unplayable, whyNotCast, whyNotAbility, payPlan, tapForMana, sorceryTiming, instantSpell, kickerCost, costText, quietly, castCandidates, slowAbility };

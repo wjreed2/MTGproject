@@ -136,6 +136,11 @@ const READ = [
   // e2 (the Cases' solve conditions): "creatures you control have total power 8 or greater" (formidable's words too), "there are
   // five colors among permanents you control", "three or more creatures attacked this turn" (every player's, declared: turnLog)
   [/^(?:if|as long as) creatures you control have total power (\d+) or greater$/, m => ({ k: 'total_power', n: +m[1] })],
+  // c5 (Ultra Magnus, Armored Carrier): "Whenever ~ attacks, attacking creatures you control gain indestructible … If those creatures have total
+  // power 8 or greater, …": the attacking creatures you control now (filter.js total_power atk)
+  // c5 (Blitzwing, Cruel Tormentor): "target opponent loses life equal to … If no life is lost this way, …": the lose_life before it (effects.js ctx.lifeLost)
+  [/^if no life is lost this way$/, () => ({ k: 'no_life_way' })],
+  [/^if those creatures have total power (\d+) or greater$/, (m, t, c) => ({ k: 'total_power', n: +m[1], atk: true })],
   [/^(?:if|as long as) there are (\w+) colou?rs among permanents you control$/, m => (num(m[1]) ? { k: 'colors_among', n: num(m[1]) } : null)],
   [/^if (\w+) or more creatures attacked this turn$/, m => (num(m[1]) ? { k: 'n_attacked', n: num(m[1]) } : null)],
   // e2 (Springheart Nantuko): "If you didn't create a token this way" after "you may pay …. If you do, create a token …": the
@@ -1076,6 +1081,7 @@ const READ_TAIL = [
   // T128: "If excess damage was dealt this way" (Orbital Plunge), "… to that creature / to a creature this way" (Torch the Witness,
   // Vikya, Scorching Stalwart: a planeswalker's excess does not count)
   [/^if excess damage was dealt to (?:that|a) creature this way$/, () => ({ k: 'excess_way', cr: true })],
+  [/^if excess damage would be dealt to that creature this way$/, () => ({ k: 'excess_way', would: true })],   // c5 (Megatron): the damage before it sent it to the controller (effects.js ctx.excessWould)
   [/^if excess damage was dealt(?: to a permanent)? this way$/, () => ({ k: 'excess_way' })],   // (T300: Orbital Plunge, one creature dealt damage: "to a permanent" left out)
   // T16: "if three or more mana from creatures was spent to cast it" (Inga and Esika): the units the spell was paid with, by
   // what made each (Game#settleSpent obj.spentKinds)

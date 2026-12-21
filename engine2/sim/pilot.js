@@ -2543,6 +2543,12 @@ function makePilot(options) {
       const worth = sac.isToken ? 0 : (sac.def.mv || 0) + Math.max(0, g.chars(sac).power || 0) / 2 + (sac.def.triggers.some(r => r.a.trigger && r.a.trigger.event === 'dies') ? -1 : 0);
       return worth < (obj.def.mv || 0) - 2;
     },
+    /** c5: offering (702.48, ex('offering')): as emerge, the permanent sacrificed worth less than what the spell gains */
+    offeringWanted(g, obj, sac) {
+      if (!ex('offering') || !sac || sac.isCommander || priority(g, obj) <= 0 || handCast(g, obj)) return false;
+      const worth = sac.isToken ? 0 : (sac.def.mv || 0) + (g.isCreature(sac) ? Math.max(0, g.chars(sac).power || 0) / 2 : 0);
+      return worth < (obj.def.mv || 0) - 2;
+    },
     /**
      * Warp (ex('warp')): a turn or more early, for a creature whose entering, haste or attack is worth having for a turn
      * (it is exiled at the end step and cast again later from exile).

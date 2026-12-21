@@ -214,6 +214,11 @@ function readWords(w, e, a, def) {
     try { pr = nx && nx.op === 'put_counter' ? require('./put_counter').read(nx, a, def) : null; } catch (_) { pr = null; }
     if (pr && !pr.unread && pr.form === 'another_kind' && pr.scope === 'one') return { form: 'by', by: 'put_counter' };
   }
+  // c5 (Blitzwing): "choose flying or indestructible at random. ~ gains that ability …": the grant after it chooses (read/grant_keyword.js rd.random)
+  if (/^choose [a-z ]+ or [a-z ]+ at random$/.test(t) && a && Array.isArray(a.effects)) {
+    const nx = a.effects[a.effects.indexOf(e) + 1];
+    if (nx && nx.op === 'grant_keyword') { let r = null; try { r = require('./grant_keyword').read(nx, a, def); } catch (_) { r = null; } if (r && r.form === 'choice' && r.random) return { form: 'by', by: 'grant_keyword' }; }
+  }
   // T138: "At the beginning of combat on your turn, choose an opponent at random. <This creature> attacks that player this
   // combat if able" (Raving Dead, Ruhan of the Fomori, Knight Rampager): the random pick is the next effect's, the must_attack
   // restriction read as attack_at 'random_opp' (effects.js picks among its controller's living opponents with the game's rng)

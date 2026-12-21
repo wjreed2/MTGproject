@@ -428,6 +428,10 @@ function read(e, a, def) {
   // runs it with that creature as ctx.last)
   if (!rd && pick && a && /^for each blocking creature, flip a coin\./.test(lc(a.text))) { const m = /^if you win the flip, (prevent all combat damage that would be dealt by that creature this turn)\.?$/.exec(pick.x);
     if (m) rd = readSentence(m[1], ''); }
+  // c5c34c (Delirium): "Tap target creature that player controls. That creature deals damage equal to its power to the player. Prevent
+  // all combat damage that would be dealt to and dealt by the creature this turn.": "the creature" is the target, "that creature"
+  if (!rd && pick && a && /^tap target creature that player controls\. that creature deals damage equal to its power to the player\. /.test(norm(a.text, def)) && /^prevent all combat damage that would be dealt to and dealt by the creature this turn\.?$/.test(pick.x))
+    rd = readSentence(pick.x.replace(/\bthe creature\b/, 'that creature'), '');
   if (!rd) rd = { form: 'unread', unread: (pick && pick.x) || own || lc(a && a.text) || '(no words)' };
   else if (!rd.form) rd.form = rd.dur === 'turn' || rd.dur === 'next' || rd.dur === 'src_bf' || (a && (a.kind === 'activated' || a.kind === 'triggered' || (def && def.isPermanent === false))) ? 'shield' : 'static';
   // (e2 Dark Sphere: the data's condition is the shield's own "The next time … would deal damage …" head, read with the shield)
