@@ -25166,5 +25166,60 @@ row("the spend rule: a blue symbol and a red/green hybrid symbol become white; {
   const w = SA.widen({ generic: 1, pips: ['U', 'C', 'RG'] }, sp.anyType, sp.colour, sp.only);
   check('pips U and RG become W, C kept', JSON.stringify(w.pips) === '["W","C","W"]' && w.generic === 1, w);
 });
+// (Mycosynth Lattice: "All permanents are artifacts in addition to their other types." / "All cards that aren't on the battlefield,
+// spells, and permanents are colorless." (read/change_type.js offBfColors all, filter.js colsOf) / "Players may spend mana as though it
+// were mana of any color." (read/spend_any.js))
+console.log("Mycosynth Lattice: every permanent an artifact; every card, spell and permanent colourless; any mana pays any colour");
+row("op's Hill Giant a colourless artifact creature; my Llanowar Elves in hand and op's Serra Angel in its graveyard colourless; {3}{R} paid with green", () => {
+  const H = mk({ me: ['Mycosynth Lattice', 'Llanowar Elves', 'Hill Giant'], op: ['Hill Giant', 'Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), F = require('../engine2/sim/filter');
+  H.put('me:Mycosynth Lattice'); const oh = H.put('op:Hill Giant'); const le = H.put('me:Llanowar Elves', 'hand'); const sa = H.put('op:Serra Angel', 'graveyard'); H.settle();
+  check("op's Hill Giant: artifact creature, colourless", oh.def.types.has('artifact') && og.isCreature(oh) && (oh.def.colors || []).length === 0 && F.matches(og, { text: 'colorless creature', types: ['creature'] }, oh), [[...oh.def.types], oh.def.colors]);
+  check('Llanowar Elves in my hand colourless', F.colsOf(g, le).length === 0 && !F.matches(g, { text: 'green card' }, le), F.colsOf(g, le));
+  check("op's Serra Angel in its graveyard colourless", F.colsOf(og, sa).length === 0, F.colsOf(og, sa));
+  const hg = H.put('me:Hill Giant', 'hand'); H.cast('me:Hill Giant', { pool: ['G', 'G', 'G', 'G'] }); H.settle();
+  check('Hill Giant cast with four green', hg.zone === 'battlefield', hg.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("a red spell is colourless: op's Kor Firewalker (a player casts a red spell) does not trigger", () => {
+  const H = mk({ me: ['Mycosynth Lattice', 'Hill Giant'], op: ['Kor Firewalker'], op2: [] }, { ai: true, cards });
+  H.put('me:Mycosynth Lattice'); H.put('op:Kor Firewalker'); H.put('me:Hill Giant', 'hand'); H.settle();
+  const og = H.G('op'), l0 = og.you.life; H.cast('me:Hill Giant', { pool: ['R', 'R', 'R', 'R'] }); H.settle();
+  check('no life gained', og.you.life === l0, [l0, og.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Painter's Servant: "As this creature enters, choose a color." / "All cards that aren't on the battlefield, spells, and permanents are
+// the chosen color in addition to their other colors." (the shape's '$color', layers.js chosenCols; filter.js colsOf all))
+console.log("Painter's Servant: every card, spell and permanent is the chosen colour too");
+row("chosen blue: op's Hill Giant red and blue; my Llanowar Elves in hand green and blue; op's Serra Angel in its graveyard white and blue; Kor Firewalker still sees a red spell", () => {
+  const H = mk({ me: ["Painter's Servant", 'Llanowar Elves', 'Hill Giant'], op: ['Hill Giant', 'Serra Angel', 'Kor Firewalker'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), F = require('../engine2/sim/filter');
+  g.pilot.chooseColor = () => 'U';
+  const oh = H.put('op:Hill Giant'); const le = H.put('me:Llanowar Elves', 'hand'); const sa = H.put('op:Serra Angel', 'graveyard'); H.put('op:Kor Firewalker'); H.settle();
+  const ps = H.put("me:Painter's Servant", 'hand'); H.cast("me:Painter's Servant", { pool: ['C', 'C'] }); H.settle();
+  check('chose blue', ps.chosenColor === 'U', ps.chosenColor);
+  check("op's Hill Giant red and blue", ['R', 'U'].every(c => (oh.def.colors || []).includes(c)) && F.matches(og, { text: 'blue creature', types: ['creature'] }, oh), oh.def.colors);
+  check('Llanowar Elves in hand green and blue', ['G', 'U'].every(c => F.colsOf(g, le).includes(c)), F.colsOf(g, le));
+  check("op's Serra Angel in its graveyard white and blue", ['W', 'U'].every(c => F.colsOf(og, sa).includes(c)), F.colsOf(og, sa));
+  const l0 = og.you.life; H.cast('me:Hill Giant', { pool: ['R', 'R', 'R', 'R'] }); H.settle();
+  check('Kor Firewalker: my Hill Giant is still red (1 life)', og.you.life === l0 + 1, [l0, og.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Split Decision: "Will of the council — Choose target instant or sorcery spell. Starting with you, each player votes for denial or
+// duplication. If denial gets more votes, counter the spell. If duplication gets more votes or the vote is tied, copy the spell. You may
+// choose new targets for the copy." (effects.js voteAt; read/counter_spell.js / read/copy_spell.js: "the spell" is the targeted one))
+console.log("Split Decision: the vote counters op's Lightning Bolt (denial) or copies it (duplication or a tie)");
+for (const [label, votes, want] of [['denial 2-1: the Bolt is countered, Serra Angel unhurt', { me: 'denial', op: 'duplication', op2: 'denial' }, 'counter'], ['duplication 2-1: the Bolt and a copy, 6 damage', { me: 'duplication', op: 'duplication', op2: 'denial' }, 'copy']]) row(`Split Decision on op's Lightning Bolt at my Serra Angel: ${label}`, () => {
+  const H = mk({ me: ['Split Decision', 'Serra Angel'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sa = H.put('me:Serra Angel'); H.put('me:Split Decision', 'hand'); H.settle();
+  for (const s of ['me', 'op', 'op2']) H.G(s).pilot.chooseVote = (h, src, v) => votes[s];
+  H.G('me').pilot.chooseNewTargets = () => false;
+  H.respondWith('me', 'Split Decision', { aim: 'op:Lightning Bolt' });
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: sa }); H.settle();
+  if (want === 'counter') { check('Lightning Bolt countered', H.log(/Lightning Bolt is countered/, 20).length === 1, H.log(/Bolt|Split|vote|counter/i, 10)); check('Serra Angel alive, no damage', sa.zone === 'battlefield' && !(sa.damage > 0), [sa.zone, sa.damage]); }
+  else { check('one copy of the Bolt, both deal 3: Serra Angel dies', H.log(/copy Lightning Bolt ×1/, 20).length === 1 && H.log(/3 damage to (?:me's )?Serra Angel/, 20).length === 2 && sa.zone !== 'battlefield', [sa.zone, H.log(/Bolt|Split|vote|copy/i, 10)]); }
+  check('Split Decision targets the Bolt once; three votes', H.log(/targeting op's Lightning Bolt/, 20).length === 1 && H.log(/votes for/, 20).length === 3, H.log(/Split|targeting|votes/, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

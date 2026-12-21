@@ -214,6 +214,10 @@ function classify(e, rd, w0, a, def) {
   if (/^that player copies (?:it|that spell) and may choose new targets for the copy$/.test(w) && (!a || a.rdTurnWatch || /^whenever a player casts an? (?:instant|sorcery)\b/.test(at))) return set('copy', { src: 'evt', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: 'caster', newTargets: 'may', n: { k: 'fixed', n: 1 } });
   // T326 (Psychic Rebuttal): "you may copy the spell countered this way" after this spell's counter (effects.js ctx.counteredIt)
   if (/^(?:you may )?copy the spell countered this way$/.test(w)) return set('copy', { src: 'countered', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], abilities: null, copier: 'you', newTargets: NEW_T.test(at) || / you may choose new targets for the copy/.test(String(e.text || '').toLowerCase()) ? 'may' : 'keep', n: { k: 'fixed', n: 1 }, except: null, once: false });
+  // T326 (Split Decision): "Choose target instant or sorcery spell. … If duplication gets more votes or the vote is tied, copy the spell.
+  // You may choose new targets for the copy.": a copy of the spell the ability's first sentence targets (the effect holds that target)
+  { const cm = /^(?:[a-z ]+ — )?choose target (instant or sorcery|instant|sorcery) spell\./.exec(at.trim());
+    if (cm && /^copy the spell$/.test(w) && e.target && e.target.n_targets) return set('copy', { src: 'target', nTargets: 1, ctl: null, copier: 'you', may: false, newTargets: /\byou may choose new targets for the copy\b/.test(at) ? 'may' : 'keep', what: 'spell', spells: [{ types: cm[1].split(' or '), notTypes: [], colours: [] }], abilities: null, n: { k: 'fixed', n: 1 }, except: null, once: false }); }
   // T66: tempting offer copies (Tempt with Mayhem): "Choose target instant or sorcery spell. Each opponent may copy that spell
   // and may choose new targets for the copy they control." (copier 'tempt': each opponent decides, the copy theirs; ctx.tempted
   // counts them) and "You copy that spell once plus an additional time for each opponent who copied the spell this way."

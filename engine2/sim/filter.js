@@ -2246,19 +2246,23 @@ function offBfCreature(d) {
  * Subtypes a card has beyond its printed ones: Hero of Bretagard's own ("as long as this creature has five or more
  * counters on it, it … is an Angel"), Grist's Insect off the battlefield, and Dune Chanter's Desert lands.
  */
-/** T22: card types an effect gives a card off the battlefield (Biotransference: your creature spells and cards are artifacts;
- *  Encroaching Mycosynth: your permanent spells and nonland permanent cards): read/change_type.js rdOffTypes */
 /** T326 (Celestial Dawn): an object's colours: off the battlefield, the colour a permanent gives your spells and your nonland cards
  *  that aren't on the battlefield (read/change_type.js rdOffColors); on the battlefield, layers.js has already given it. */
 function colsOf(g, o) {
   const cs = (o && o.def && o.def.colors) || [];
   if (!o || !o.def || o.zone === 'battlefield' || !g) return cs;
   const h = (o.zone === 'stack' && o.controller) || o.home || g;
+  // (T326 Mycosynth Lattice / Painter's Servant: an "all cards …" colour from any player's permanent (all); '$color' its chosen one)
+  const games = g.table ? g.table.games.filter(x => !x.eliminated) : [h || g];
   let out = cs;
-  for (const x of (h && h.bf) || []) { const oc = x.def.rdOffColors; if (!oc || x.faceDown || x.phasedOut) continue;
-    for (const c of oc) if (c.of !== 'nonland' || !(o.def.isLand || o.def.types.has('land'))) out = c.set; }
+  for (const hh of games) for (const x of hh.bf || []) { const oc = x.def.rdOffColors; if (!oc || x.faceDown || x.phasedOut) continue;
+    for (const c of oc) { if (!c.all && hh !== h) continue; if (c.of === 'nonland' && (o.def.isLand || o.def.types.has('land'))) continue;
+      const v = (c.set || c.add || []).map(y => (y === '$color' ? (/^[WUBRG]$/.test(x.chosenColor || '') ? x.chosenColor : null) : y)).filter(Boolean);
+      out = c.set ? v : [...new Set(out.concat(v))]; } }
   return out;
 }
+/** T22: card types an effect gives a card off the battlefield (Biotransference: your creature spells and cards are artifacts;
+ *  Encroaching Mycosynth: your permanent spells and nonland permanent cards): read/change_type.js rdOffTypes */
 function offBfTypes(g, obj) {
   if (!obj || obj.zone === 'battlefield' || !obj.def) return [];
   const d = obj.def, h = (obj.zone === 'stack' && obj.controller) || obj.home || g, out = [];
