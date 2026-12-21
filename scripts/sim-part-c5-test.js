@@ -1507,5 +1507,35 @@ row("op's own Pako put the counter: me's Haldan does not offer that card (cards 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+const AGRUS = 'Agrus Kos, Eternal Soldier';
+console.log("Agrus Kos, Eternal Soldier: whenever it becomes the target of an ability that targets only it, you may pay {1}{R/W}; if you do, copy that ability for each other creature you control it could target");
+row("Mother of Runes aims at Agrus: me pays {1}{W}, the ability is copied for Hill Giant and Mother of Runes (each its own copy)", () => {
+  const H = mk({ me: [AGRUS, 'Mother of Runes', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  const ak = H.put('me:' + AGRUS); const mo = H.put('me:Mother of Runes'); mo.sick = false; const hg = H.put('me:Hill Giant');
+  H.activate('me:Mother of Runes', 0, { aim: 'me:' + AGRUS, pool: ['W', 'W'] }); H.settle();
+  const prot = o => H.log(new RegExp(o.def.name + '[^\\n]*protection|protection[^\\n]*' + o.def.name), 30).length > 0;
+  check('two copies made', H.log(/copy Mother of Runes's ability/, 10).length === 2, H.log(/Agrus|copy|pay/, 10));
+  check('Agrus, Hill Giant and Mother of Runes each gain protection', prot(ak) && prot(hg) && prot(mo), H.log(/protection/, 10));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("me declines to pay: no copy", () => {
+  const H = mk({ me: [AGRUS, 'Mother of Runes', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:' + AGRUS); const mo = H.put('me:Mother of Runes'); mo.sick = false; H.put('me:Hill Giant');
+  g.pilot.chooseMayPay = () => false; g.pilot.chooseMay = () => false;
+  H.activate('me:Mother of Runes', 0, { aim: 'me:' + AGRUS, pool: ['W', 'W'] }); H.settle();
+  check('no copy', H.log(/copy Mother of Runes's ability/, 10).length === 0, H.log(/Agrus|copy|pay/, 10));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Mother of Runes aims at Hill Giant (not Agrus): no trigger", () => {
+  const H = mk({ me: [AGRUS, 'Mother of Runes', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  H.put('me:' + AGRUS); const mo = H.put('me:Mother of Runes'); mo.sick = false; H.put('me:Hill Giant');
+  H.activate('me:Mother of Runes', 0, { aim: 'me:Hill Giant', pool: ['W', 'W'] }); H.settle();
+  check('no Agrus trigger, no copy', H.log(/Agrus Kos[^\n]*triggers|copy Mother/, 10).length === 0, H.log(/Agrus|copy/, 10));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

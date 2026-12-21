@@ -767,13 +767,16 @@ function thatCopyWorth(h, it) {
   return discards && pls.some(p => p.opp && p.opp.game && !p.opp.game.you.hand.length) ? null : fresh;
 }
 /** Copies of an ability on the stack (707.10): same source, same effects, its targets kept or chosen again (copyTargets). */
-function copyStackAbility(g, it, n, newT) {
+function copyStackAbility(g, it, n, newT, aims) {
   const T = g.table;
   if (RS.noCopyOf(it)) { g.note(`    ${it.src ? it.src.def.name + "'s ability" : 'that ability'} can't be copied: no copy`); return false; }   // T18 (Gogo)
   for (let i = 0; i < n; i++) {
     g.note(`    copy ${it.label || (it.src && it.src.def.name)}'s ability`);
     const c2 = Object.assign({}, it.ctx, { picked: null, announced: null, announcing: false, tpPick: null, tpLast: undefined, tpFollow: null, anyPick: null, pickMoves: null });
-    copyTargets(g, it, c2, it.effs || [], newT || 'may', new Set(it.ctx ? g.aimedBy(it.ctx) : []), false);
+    // (c5c34c, Agrus Kos: one wanted target per copy, as copyStackSpell's opts.aims)
+    const aim = aims ? aims[i] : null; if (aim) c2.want = aim;
+    copyTargets(g, it, c2, it.effs || [], aim ? 'forced' : newT || 'may', new Set(it.ctx ? g.aimedBy(it.ctx) : []), false);
+    if (aim && c2.picked) for (const [k, xs] of c2.picked) if (xs.length === 1 && !xs[0].kind && xs[0] !== aim && legalTarget(g, aim, c2)) { c2.picked.set(k, [aim]); const ap = c2.anyPick && c2.anyPick.get(k); if (ap && ap.obj === xs[0]) c2.anyPick.set(k, Object.assign({}, ap, { obj: aim })); g.note(`    the copy targets ${aim.def.name} instead`); }
     g.becameTargets(g.aimedBy(c2), null, c2);
     T.push({ kind: 'ability', g, src: it.src, label: (it.label || (it.src && it.src.def.name)) + ' (copy)', effs: it.effs, ctx: c2, copy: true, trigger: it.trigger, resolve: () => { if (fizzles(g, c2)) return; run(g, it.effs, c2); g.sba(); } });
   }
@@ -9568,7 +9571,7 @@ const OPS = {
     if (!n) return false;
     let any = false;
     for (const it of items) {
-      if (it.kind === 'ability') { any = copyStackAbility(g, it, n, rd.newTargets) || any; continue; }
+      if (it.kind === 'ability') { any = copyStackAbility(g, it, n, rd.newTargets, aims) || any; continue; }
       const copiers = rd.copier === 'each_other' && T ? T.games.filter(h => h !== it.g && !h.eliminated) : [cp];
       // (T137: the AI copier's own "that player" too (tpFollow), not the one the spell it copies followed: since T116 a copy
       // keeps tpFollow, so the stale one made the ORIGINAL target copy Chain of Smog again, 707.10c)

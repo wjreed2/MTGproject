@@ -172,6 +172,12 @@ function classify(e, rd, w0, a, def) {
   // (Mirrorwing Dragon): the caster copies it, one copy aimed at each of the caster's other creatures (effects.js per_creature)
   if (/^that player copies that spell for each other creature they control that the spell could target(?:\. each copy targets a different one of those creatures)?$/.test(w) && /^whenever a player casts an? (?:instant|sorcery)\b[^.]*, that player copies that spell for each other creature they control that the spell could target\. each copy targets a different one of those creatures\.?$/.test(at))
     return set('copy', { src: 'evt', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: 'caster', newTargets: 'forced', n: { k: 'per_creature' } });
+  // c5c34c (Agrus Kos, Eternal Soldier): "Whenever ~ becomes the target of an ability that targets only it, you may pay {1}{R/W}. If
+  // you do, copy that ability for each other creature you control that ability could target. Each copy targets a different one of
+  // those creatures.": the ability that targeted it (the becomes_target event's item), one copy aimed at each of the copier's other
+  // creatures (effects.js per_creature, copyStackAbility aims)
+  if (/^(?:if you do, )?copy that ability for each other creature you control that ability could target(?:\. each copy targets a different one of those creatures)?$/.test(w) && /^whenever [a-z ,~]+? becomes the target of an ability that targets only it, you may pay (?:\{[^}]+\})+\. if you do, copy that ability for each other creature you control that ability could target\. each copy targets a different one of those creatures\./.test(at.trim()))
+    return set('copy', { src: 'evt', what: 'ability', spells: null, abilities: { activated: true, triggered: true }, copier: 'you', newTargets: 'forced', n: { k: 'per_creature' } });
   // T326 (Ink-Treader Nephilim): "…, if that spell targets only this creature, copy the spell for each other creature that spell could
   // target. Each copy targets a different one of those creatures.": this creature's controller copies it, one copy aimed at each
   // other creature anyone controls (effects.js per_creature anyWho)
