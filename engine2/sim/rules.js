@@ -220,6 +220,8 @@ function classifyStatic(rec, e) {
   // permission's (st.gainRec below; Game#_entered), never a standing grant of its own
   if (e.op === 'grant_ability' && gainOf(a, e)) return { kind: 'moot' };
   if (e.op === 'grant_ability') return GA.of(e, a).st || null;   // P24: read once (read/grant_ability.js)
+  // trip3 (Niv-Mizzet, Supreme): a keyword the grant gives cards in your graveyard (read/grant_keyword.js 'gy_kw'): Game#gyKw
+  if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'gy_kw' && !e.rd.unread) return Object.assign({ kind: 'gy_kw', kw: e.rd.kw, n: null, words: e.rd.words, yourTurn: false }, e.rd.nColors ? { nColors: e.rd.nColors } : {});
   // T283: "If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost" filed as a lose_life beside the
   // permission it rides on (Valgavoth): that permission's st.life (read/play_from_zone.js; Game#exilePlayable charges the life)
   if (e.op === 'lose_life' && /^pay life equal to its mana value rather than pay(?:ing)? its mana cost\.?$/i.test(String(e.text || '').trim()) && (a.effects || []).some(x => { if (!x || x === e || x.op !== 'play_from_zone') return false; let r = null; try { r = require('./read/play_from_zone').read(x, a, null); } catch (_) { r = null; } return !!(r && r.st && r.st.life); })) return { kind: 'read_elsewhere' };

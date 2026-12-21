@@ -126,6 +126,10 @@ function readHead(head, n) {
     // T326 day A (Outlaws' Merriment): "Create a red and white creature token with those characteristics." the modes are the
     // tokens' characteristics; the data's modes are those create_token effects, each whole (colours included)
     if (/^create an? [a-z ]+ creature token with those characteristics$/.test(s)) continue;
+    // trip3 (Wild Shape): "Until end of turn, target creature you control has that base power and toughness, becomes that creature
+    // type, and gains that ability." the modes are the shapes ("• 1/3 Turtle with hexproof."); cards.js gives each mode that
+    // creature's change (change_type shape) and the keyword on that same creature
+    if (/^until end of turn, target creature you control has that base power and toughness, becomes that creature type, and gains that ability$/.test(s)) continue;
     // "Each mode must target a different player." (Balor, Shadrix Silverquill): announce keeps each mode's player apart
     if (/^each mode must target a different player$/.test(s)) { out.diffPlayer = true; continue; }                                    // the activated reader's (read/activated.js)
     // T326 (Typhoid Mary, Fractured): "Choose one at random. If you discarded a card this turn, you choose one instead." the random

@@ -487,6 +487,8 @@ function read(e, a, def, done) {
   }
   const key = [own, at.length, e.target && e.target.who, e.zone_to || ''].join('|');
   if (e.rd && e.rd.key === key) return e.rd;
+  // trip3 (Spinnerette, Arachnobat): "open an Attraction" filed as a search: no Attraction deck, nothing is opened (read/attraction.js)
+  if (require('./attraction').isOpen(own || at)) { e.rd = { key, form: 'attraction' }; return e.rd; }
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }   // P45b: read/reveal.js read these words as the reveal's
   if (e.rdBy === 'search_library') { e.rd = { key, form: 'part' }; return e.rd; }       // T172: an earlier search read these words (oppSplit)
   // T326 (Collision of Realms): "Each player who shuffled a nontoken creature into their library this way reveals cards from the top of

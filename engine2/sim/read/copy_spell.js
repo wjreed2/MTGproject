@@ -61,6 +61,9 @@ function read(e, a, def, cl) {
     if (t && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'cast_spell' && new RegExp('^whenever you cast [a-z ,]+? spell, ' + t[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.?$').test(lc(a.text).replace(/\s*\([^)]*\)/g, '').trim())) words = t[1]; }
   const rd = { key, own, words, form: null };
   e.rd = rd;
+  // trip3 (Myra the Magnificent): "For as long as that Attraction is on the battlefield, whenever you visit it, copy the exiled card":
+  // no player has an Attraction (read/attraction.js), none is chosen or visited, so no copy is ever made
+  if (/^for as long as that attraction is on the battlefield, whenever you visit it, copy\b/.test(words)) { rd.form = 'noop'; rd.attraction = true; return rd; }
   classify(e, rd, words, a, def);
   return rd;
 }

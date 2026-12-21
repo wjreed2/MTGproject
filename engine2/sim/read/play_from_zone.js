@@ -223,6 +223,10 @@ function classify(e, rd, w, at, def, a) {
   // Creativity): the permission only when the step before was declined (effects.js ctx.prevDid)
   if (/^if you don'?t, (?:until [^,]+, )?you may (?:play|cast) (?:that card|it|those cards|them)\b/.test(w)) { w = w.replace(/^if you don'?t, /, ''); rd.words = w; rd.ifDidnt = true; }
   w = w.replace(/^(you may )play lands and cast spells from among (?:the exiled cards|them|those (?:exiled )?cards)\b/, '$1play those cards');
+  // trip3 (Aisha of Sparks and Smoke): the data split "without paying its mana cost" off into a cost_reduction of its own (read/cost.js
+  // 'play_from_zone' reads it as this permission's): the words with it, when the ability's sentence has them together
+  if (/^you may cast an? [a-z ]*?spell from your hand\b/.test(w) && !/without paying/.test(w) && lc(at).includes(w + ' without paying its mana cost')
+    && ((a && a.effects) || []).some(x => x && x.op === 'cost_reduction' && /^without paying its mana cost\.?$/i.test(String(x.text || '').trim()))) { w = w + ' without paying its mana cost'; rd.words = w; }
   // the second half of a blink: "[then] return it to the battlefield [tapped] under its owner's control [at the beginning of
   // the next end step]" (the reanimate op does it, from the cards the exile before it took)
   if (from === 'exile' && to === 'battlefield' && /^(?:then )?return (?:it|that card|them|those cards|the exiled cards?|each card exiled this way)\b[^.]*\bto the battlefield\b/.test(w)) { rd.form = 'return'; rd.ifExiled = !/^then\b/.test(w); return; }
@@ -254,7 +258,7 @@ function classify(e, rd, w, at, def, a) {
   // T326: "{3}{U}{U}: Put this card from your graveyard onto the battlefield transformed. Activate only as a sorcery." (Startled
   // Awake): the graveyard ability's own card, played as reanimate's "return this card from your graveyard to the battlefield"
   { const sp = a && a.kind === 'activated' && /^put this card from your graveyard onto the battlefield( transformed)?\.?$/.exec(w); if (sp) { rd.form = 'gy_self_put'; rd.transformed = !!sp[1] || undefined; return; } }
-  if (/\bopen an attraction\b/.test(w)) { rd.form = 'unread'; rd.unread = 'attraction: ' + w; return; }
+  if (/\bopen an attraction\b/.test(w)) { rd.form = 'unread'; rd.unread = 'attraction (more than the open): ' + w; return; }
   // (e2: "with him", Quicksilver, Brash Blur)
   if (/begin the game with (?:it|this card|him|her|them) on the battlefield/.test(w + ' ' + at)) { rd.form = 'by'; rd.by = 'leyline'; return; }
   if (/put this card onto the battlefield from your hand(?: or the command zone)? tapped and attacking/.test(w)) { rd.form = 'by'; rd.by = 'ninjutsu'; return; }   // (T177: commander ninjutsu's "or the command zone": Game#ninjutsuOptions offers the commander)
@@ -1313,6 +1317,9 @@ function readCore(e, a, def, nested) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = { key, own, words: own || at, form: null };
   e.rd = rd;
+  // trip3: "open an Attraction" / "open two Attractions" and their reminder "put the top card of your Attraction deck onto the
+  // battlefield" (701.51a): no player has an Attraction deck, so nothing is opened (read/attraction.js; effects.js 'attraction')
+  if (require('./attraction').isOpen(own)) { rd.form = 'attraction'; return rd; }
   // T326 (Apex Observatory): "{T}: The next spell you cast this turn of the chosen type can be cast without paying its mana cost.": a
   // free next-spell cut of the card type chosen as it entered (effects.js play_from_zone 'next_free_chosen'; Game#turnCutsFor)
   if (own === 'can be cast without paying its mana cost' && lc(f.text) === 'the next spell you cast this turn of the chosen type' && /^(?:\{t\}: )?the next spell you cast this turn of the chosen type can be cast without paying its mana cost\.?$/.test(at.trim())) { rd.form = 'next_free_chosen'; return rd; }

@@ -2152,6 +2152,9 @@ function makePilot(options) {
         const able = g.bf.filter(o => g.isCreature(o) && !o.tapped && canAttack(g, o)).sort((a, b) => g.chars(a).power - g.chars(b).power);
         const crew = []; let sum = 0, lost = 0;
         for (const o of idle.concat(able)) { if (sum >= g.crewOf(v)) break; const p = g.crewPower ? g.crewPower(o) : Math.max(0, g.chars(o).power); if (!p) continue; crew.push(o); sum += p; if (able.includes(o)) lost += p; }
+        // trip3 (Heart of Kiran): a loyalty counter from a planeswalker that keeps one, rather than tapping creatures that could attack
+        const pwPay = lost > 0 || sum < g.crewOf(v) ? (g.crewLoyaltyFrom ? g.crewLoyaltyFrom(v) : []).filter(o => o.counters.loyalty >= 2).sort((a, b) => b.counters.loyalty - a.counters.loyalty)[0] : null;
+        if (pwPay) { const gain0 = Math.max(0, g.chars(v).power); if (gain0 > 0) g.crew(v, [], { loyaltyFrom: pwPay }); continue; }
         if (sum < g.crewOf(v)) continue;
         const gain = Math.max(0, g.chars(v).power) + (v.def.triggers.some(r => r.a.trigger.event === 'attack' && effects.estimate(g, r.a.effects, {}) > 0) ? 2 : 0);
         if (gain > lost) g.crew(v, crew);
