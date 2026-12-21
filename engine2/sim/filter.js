@@ -3378,6 +3378,11 @@ function condition(g, cond, ctx) {
   // T326 (Moonshadow): a trigger's "while this creature has a -1/-1 counter on it" (read/trigger_leave.js): the same test as its "if"
   { const wc = /^while ((?:this creature|~) has an? [+-]\d\/[+-]\d counter on it)$/.exec(lc(String(cond.text || '').trim()).replace(/\.$/, ''));
     if (wc) return condition(g, { text: 'if ' + wc[1] }, ctx); }
+  // trip3 (Seven of Nine, Unassimilated): "unless you control five or more differently named lands", "Activate only if you control
+  // seven or more differently named lands": the distinct names among the lands you control
+  { const dn = /^(?:(if|unless|activate only if) )?you control (\w+) or more differently named lands$/.exec(lc(String(cond.text || '').trim()).replace(/\.$/, ''));
+    const k = dn && ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 })[dn[2]];
+    if (k) { const have = new Set(g.bf.filter(o => o.zone === 'battlefield' && g.isLandObj(o)).map(o => o.def.name)).size >= k; return dn[1] === 'unless' ? !have : have; } }
   // trip3 (Social Snub): "When you cast this spell while you control a creature": the same test as its "if"
   { const wc = /^while (you control an? [a-z]+)$/.exec(lc(String(cond.text || '').trim()).replace(/\.$/, ''));
     if (wc) return condition(g, { text: 'if ' + wc[1] }, ctx); }

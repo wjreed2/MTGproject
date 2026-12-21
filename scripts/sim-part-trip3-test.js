@@ -2876,6 +2876,20 @@ row('Creeping Chill: milled, exiled from the graveyard: 3 damage to each opponen
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+// trip3 (Seven of Nine, Unassimilated): "Then discard a card unless you control five or more differently named lands"; "Activate only
+// if you control seven or more differently named lands" (filter.js condition: the distinct names among your lands)
+row('Seven of Nine: 2 differently named lands: discard, no 7/9; 5: no discard; 7: the ability may be activated', () => {
+  const LANDS = ['Island', 'Mountain', 'Forest', 'Plains', 'Swamp', 'Wastes', 'Command Tower'];
+  for (const n of [2, 5, 7]) {
+    const H = mk({ me: ['Seven of Nine, Unassimilated', 'Hill Giant'].concat(LANDS), op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), sv = H.put('me:Seven of Nine, Unassimilated'); sv.sick = false; for (const l of LANDS.slice(0, n)) H.put('me:' + l);
+    H.put('me:Hill Giant', 'hand'); const gy = g.you.graveyard.length;
+    H.turn('me', { main1: () => {} }); H.settle();
+    check(n + ' lands: ' + (n < 5 ? 'a discard' : 'no discard') + ', ' + (n >= 7 ? '' : 'not ') + 'activatable', (g.you.graveyard.length - gy) === (n < 5 ? 1 : 0) && !!g.activatable(sv, sv.def.activated[0]) === (n >= 7), [g.you.graveyard.length - gy, H.log(/discard/)]);
+    check(n + ': no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
