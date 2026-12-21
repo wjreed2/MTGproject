@@ -326,6 +326,9 @@ function one(rec, def) {
     const fl = ys => { for (const y of ys || []) if (y && typeof y === 'object') { Object.defineProperty(y, 'rdBy', { value: 'replacement', configurable: true, writable: true, enumerable: false }); fl(y.sub); } }; fl(effs);
     return { form: 'by', by: 'life_zero', cls: { kind: 'read_elsewhere' } };
   }
+  // T326 (The Valeyard): "If an opponent would face a villainous choice, they face that choice an additional time." (read/extra_trigger.js
+  // villain_extra; Game#rules villainExtra, effects.js villain)
+  if (/^if an opponent would face a villainous choice, they face that choice an additional time$/.test(t) && effs.length && effs.every(x => x && x.op === 'extra_trigger')) return { form: 'by', by: 'extra_trigger', cls: { kind: 'villain_extra' } };
   // "You draw cards from the bottom of your library rather than the top" (River Song): read/draw.js rd.bottom, Game#draw
   if (/^you draw cards from the bottom of your library rather than the top$/.test(t) && effs.length && effs.every(x => x && x.op === 'draw')) return { form: 'by', by: 'draw', cls: { kind: 'read_elsewhere' } };
   if (/^if you would flip a coin, instead flip two coins and ignore one$/.test(t) && def && def.coinThumb) return { form: 'by', by: 'flip_coin', cls: { kind: 'read_elsewhere' } };

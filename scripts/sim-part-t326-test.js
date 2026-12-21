@@ -25244,5 +25244,35 @@ row("Rift Bolt (suspend 1—{R}) cast for {R} at op: 3 damage; without red mana 
     check('no gaps', H.skips().length === 0, H.skips());
   }
 });
+// (The Valeyard: "If an opponent would face a villainous choice, they face that choice an additional time." (read/replacement.js
+// 'by' extra_trigger, read/extra_trigger.js villain_extra: Game#rules villainExtra, effects.js villain repeats the choice) / "While
+// voting, you may vote an additional time." (read/vote.js extraOf, effects.js voteAt))
+console.log("The Valeyard: an opponent faces a villainous choice twice; I may vote an additional time");
+row("my Valeyard, I cast Sycorax Commander: op (3 cards) takes the damage twice (6); with op's Valeyard instead, op faces it once and op2 twice", () => {
+  for (const mine of [true, false]) {
+    const H = mk({ me: ['Sycorax Commander', 'The Valeyard'], op: ['Craw Wurm', 'Craw Wurm', 'Craw Wurm', 'The Valeyard'], op2: ['Craw Wurm'] }, { ai: true, cards });
+    const op = H.G('op'), op2 = H.G('op2'); for (let i = 0; i < 3; i++) H.put('op:Craw Wurm', 'hand'); H.put('op2:Craw Wurm', 'hand');
+    H.put(mine ? 'me:The Valeyard' : 'op:The Valeyard'); H.settle();
+    let n1 = 0, n2 = 0; op.pilot.chooseModes = () => { n1++; return [1]; }; op2.pilot.chooseModes = () => { n2++; return [1]; };
+    const l1 = op.you.life, l2 = op2.you.life;
+    H.cast('me:Sycorax Commander', { pool: ['R', 'R', 'B', 'B'] }); H.settle();
+    if (mine) check('op chose twice: 3 + 3 damage; op2 chose twice: 1 + 1', n1 === 2 && n2 === 2 && l1 - op.you.life === 6 && l2 - op2.you.life === 2, [n1, n2, l1 - op.you.life, l2 - op2.you.life, H.log(/chooses/, 6)]);
+    else check("op's Valeyard: op (its controller) chose once (3), op2 (op's opponent) twice (1 + 1)", n1 === 1 && n2 === 2 && l1 - op.you.life === 3 && l2 - op2.you.life === 2, [n1, n2, l1 - op.you.life, l2 - op2.you.life, H.log(/chooses/, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row("my Valeyard, Tyrant's Choice: I vote death twice, op and op2 vote torture: tied, torture (each opponent loses 4); declining the extra vote: torture 2-1 too, one vote of mine", () => {
+  for (const extra of [true, false]) {
+    const H = mk({ me: ["Tyrant's Choice", 'The Valeyard'], op: ['Hill Giant'], op2: ['Hill Giant'] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:The Valeyard'); H.put('op:Hill Giant'); H.put('op2:Hill Giant'); H.settle();
+    g.pilot.chooseVote = () => 'death'; H.G('op').pilot.chooseVote = () => 'torture'; H.G('op2').pilot.chooseVote = () => 'torture';
+    let asked = 0; g.pilot.chooseVoteExtra = () => { asked++; return extra; };
+    H.cast("me:Tyrant's Choice", { pool: ['B', 'B', 'B', 'B'] }); H.settle();
+    const mineV = H.log(/\bme votes for death/, 10).length;
+    check(extra ? 'asked about the extra vote; voted death twice' : 'declined: voted death once', asked === 1 && mineV === (extra ? 2 : 1), [asked, mineV, H.log(/votes/, 8)]);
+    check('torture: op and op2 lost 4, Hill Giants alive', H.G('op').you.life === 36 && H.G('op2').you.life === 36 && H.bf('op').includes('Hill Giant'), [H.life(), H.bf('op')]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

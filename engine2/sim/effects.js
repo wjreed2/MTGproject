@@ -10174,9 +10174,14 @@ const OPS = {
         if (rd.faces === 'most_life' && !p.self) { c2.tpPick = new Map(ctx.tpPick || []); for (const o of e.modes.options) for (const x of [].concat(o)) if (x && x.target && x.target.who === 'target_opponent') c2.tpPick.set(x, { opp: p }); }   // T326 (The Master: "They lose 4 life", filed as target opponent)
         if (rd.faces === 'each_opp') c2.evt = Object.assign({}, ctx.evt || {}, { opp: p, controller: 'opp' });   // ("that player" in a step trigger: side() / thatSeat read the event's player)
         const sub = Object.assign({}, e, { modes: Object.assign({}, e.modes, { legal: [0, 1], min: 1, max: 1, choose: 1, repeat: false, free: false, against: true, chooser: who, upTo: false }) });
-        let i = Number([].concat(who.pilot.chooseModes(g, sub, c2) || [])[0]); if (i !== 0 && i !== 1) i = 0;
-        g.note(`    ${who.name || 'an opponent'} chooses: ${String([].concat(e.modes.options[i]).map(x => x.text || x.op).join(', ')).slice(0, 80)}`);
-        g.thatOpp = p.self ? tw : p; did = run(g, [].concat(e.modes.options[i]), c2) || did;
+        // T326 (The Valeyard, read/extra_trigger.js villain_extra): an opponent of a player whose permanent says so faces the choice
+        // an additional time per such permanent (they may choose differently)
+        const reps = 1 + (p.self ? 0 : (g.table ? g.table.games : [g]).filter(h => h !== who && !h.eliminated).reduce((n, h) => n + ((h.rules() || {}).villainExtra || 0), 0));
+        for (let rep = 0; rep < reps; rep++) {
+          let i = Number([].concat(who.pilot.chooseModes(g, sub, c2) || [])[0]); if (i !== 0 && i !== 1) i = 0;
+          g.note(`    ${who.name || 'an opponent'} chooses${rep ? ' again' : ''}: ${String([].concat(e.modes.options[i]).map(x => x.text || x.op).join(', ')).slice(0, 80)}`);
+          g.thatOpp = p.self ? tw : p; did = run(g, [].concat(e.modes.options[i]), c2) || did;
+        }
       } } finally { g.thatOpp = tw; }
       return did;
     }

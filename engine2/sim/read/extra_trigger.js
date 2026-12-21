@@ -56,6 +56,11 @@ function readWords(a, e, def) {
   let t = sentence(a);
   const why = String((a && a.text) || (e && e.text) || '').slice(0, 160);
   if (/^commander creatures you own have "room abilities of dungeons you own trigger an additional time\.?"\.?$/.test(t)) return { st: { kind: 'read_elsewhere', by: 'venture' } };   // e2 (Dungeon Delver)
+  // T326 (The Valeyard): "If an opponent would face a villainous choice, they face that choice an additional time." (701.56):
+  // effects.js villain runs each facing opponent's choice once more per such permanent (Game#rules villainExtra);
+  // "While voting, you may vote an additional time." is read by read/vote.js extraOf (effects.js voteAt)
+  if (/^if an opponent would face a villainous choice, they face that choice an additional time\.?$/.test(t)) return { st: { kind: 'villain_extra' } };
+  if (/^while voting, you (?:may vote an additional time|get an additional vote)\.?$/.test(t)) return { st: { kind: 'read_elsewhere', by: 'vote' } };
   if (a && a.kind !== 'static') return { unread: why };                                  // granted, activated (Lwaxana), replacement (Valeyard)
   if (/^creatures you control can boast twice during each of your turns rather than once\.?$/.test(t)) return { st: { kind: 'read_elsewhere', by: 'boast' } };
   if (/^room abilities of dungeons you own trigger an additional time\.?$/.test(t)) return { st: { kind: 'read_elsewhere', by: 'venture' } };
