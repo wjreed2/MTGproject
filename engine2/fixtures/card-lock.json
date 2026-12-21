@@ -176,10 +176,6 @@
   "edhrec-isshin-attacks": {
    "hash": "82694169465f0b5a19646102aefde6a3f93bac5b",
    "problems": {
-    "Brutal Hordechief": [
-     "the deck check never saw this work: {3}{R/W}{R/W}: Creatures your opponents control block this turn if able, and you choose how those creatures block.",
-     "the engine can't yet do: {3}{R/W}{R/W}: Creatures your opponents control block this turn if able, and you choose how those creatures block."
-    ],
     "Mardu Siegebreaker": [
      "the deck check never saw this work: When this creature enters, exile up to one other target creature you control until this creature leaves the battlefield.",
      "the deck check never saw this work: Whenever this creature attacks, for each opponent, create a tapped token that's a copy of the exiled card attacking that opponent."
@@ -485,9 +481,7 @@
      "the deck check never saw this work: Whenever you cast an enchantment spell, put a number of +1/+1 counters equal to that spell's mana value on up to one target creature."
     ],
     "Smoky Lounge // Misty Salon": [
-     "the deck check never saw this work: At the beginning of your first main phase, add {R}{R}.",
-     "the deck check never saw this work: When you unlock this door, create an X/X blue Spirit creature token with flying, where X is the number of unlocked doors among Rooms you control.",
-     "the engine can't yet do: Spend this mana only to cast Room spells and unlock doors."
+     "the deck check never saw this work: When you unlock this door, create an X/X blue Spirit creature token with flying, where X is the number of unlocked doors among Rooms you control."
     ],
     "Surgical Suite // Hospital Room": [
      "the deck check never saw this work: Whenever you attack, put a +1/+1 counter on target attacking creature."
@@ -554,8 +548,7 @@
      "the deck check never saw this work: 15—20 | You choose which creatures block this turn and how those creatures block.",
      "the deck check never saw this work: Roll two d20 and ignore the lower roll.",
      "the deck check never saw this work: They block this turn if able.",
-     "the engine can't yet do: 1—14 | Choose any number of creatures.",
-     "the engine can't yet do: They block this turn if able."
+     "the engine can't yet do: 1—14 | Choose any number of creatures."
     ],
     "Celebr-8000": [
      "the deck check never saw this work: If you rolled doubles, it also gains double strike until end of turn.",
@@ -1449,8 +1442,7 @@
      "the deck check never saw this work: −8: For each player, search that player's library for a nonland card and exile it, then that player shuffles."
     ],
     "Lavabrink Floodgates": [
-     "the deck check never saw this work: At the beginning of each player's upkeep, that player may put a doom counter on this artifact or remove a doom counter from it.",
-     "the engine can't yet do: At the beginning of each player's upkeep, that player may put a doom counter on this artifact or remove a doom counter from it."
+     "the deck check never saw this work: At the beginning of each player's upkeep, that player may put a doom counter on this artifact or remove a doom counter from it."
     ],
     "Melek, Izzet Paragon": [
      "the deck check never saw this work: Whenever you cast an instant or sorcery spell from your library, copy it."
