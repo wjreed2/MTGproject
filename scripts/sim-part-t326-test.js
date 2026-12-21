@@ -24206,5 +24206,29 @@ row('Taskmaster, AI: a copy; at my next turn the copy ends before the trigger ma
   check('the old copy ended, then a new one', ends >= 0 && again > ends && !!tm.cloneOf, L);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Deceiver of Form: "At the beginning of combat on your turn, reveal the top card of your library. If a creature card is revealed this
+// way, you may have creatures you control other than this creature become copies of that card until end of turn. You may put that card
+// on the bottom of your library." (read/copy_permanent.js each_become ofRevealed, notSelf; read/tuck.js 'rest' after the reveal))
+console.log('Deceiver of Form: Serra Angel revealed: my other creatures are Serra Angels this turn; the card may go to the bottom');
+for (const [ai, yes, bottom] of [[true,null,null],[false,true,true],[false,false,false]]) row(`Deceiver of Form: Serra Angel on top, ${ai ? 'AI' : 'person ' + (yes ? 'copies, puts it on the bottom' : 'declines both')}: Gray Ogre and Llanowar Elves ${ai || yes ? 'are' : 'stay'} themselves until end of turn`.replace('are themselves', 'are Serra Angels'), () => {
+  const H = mk({ me: ['Deceiver of Form', 'Serra Angel', 'Gray Ogre', 'Hill Giant', 'Llanowar Elves'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const dv = H.put('me:Deceiver of Form'); const go = H.put('me:Gray Ogre'); const le = H.put('me:Llanowar Elves'); H.settle();
+  let sa, m2 = null;
+  if (!ai) { H.ans.may = { seq: [yes, bottom] }; }
+  H.turn('me', { main1: () => { sa = top(H, 'me:Serra Angel'); }, main2: () => { m2 = [go.def.name, le.def.name, dv.def.name, g.you.library.indexOf(sa), g.you.library.length]; } });
+  const copied = ai ? true : yes;
+  check('main 2: others copies of Serra Angel: '+copied, !!m2 && (m2[0] === 'Serra Angel') === copied && (m2[1] === 'Serra Angel') === copied && m2[2] === 'Deceiver of Form', m2);
+  if (!ai) check('bottom '+bottom, bottom ? m2[3] === m2[4] - 1 : m2[3] === 0, m2);
+  check('back after the turn', go.def.name === 'Gray Ogre' && le.def.name === 'Llanowar Elves', [go.def.name, le.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Deceiver: a land on top: no copies, not asked', () => {
+  const H = mk({ me: ['Deceiver of Form', 'Gray Ogre', 'Forest'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Deceiver of Form'); const go = H.put('me:Gray Ogre'); H.settle(); let m2;
+  H.turn('me', { main1: () => { top(H, 'me:Forest'); }, main2: () => { m2 = go.def.name; } });
+  check('Gray Ogre stays', m2 === 'Gray Ogre', m2);
+  check('not asked to copy', !H.asked.some(a => /become copies/.test(a)), H.asked);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

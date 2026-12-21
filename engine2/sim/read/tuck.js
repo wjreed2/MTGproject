@@ -200,6 +200,9 @@ function classify(e, rd, w0, at, a, def) {
   // T2: "Look at the top card of target player's library. You may put that card on the bottom of that player's library" (Jace,
   // the Mind Sculptor): the card looked at, in the library it was looked at in (ctx.revealed; rd.theirs)
   { const m = /^(?:you )?(?:may )?put that card on (?:the )?(bottom|top) of that (?:player'?s )?library$/.exec(w); if (m && (/\blook at the top card of target (?:player|opponent)'?s library\b/.test(at) || /\bfateseal 1\b/.test(at))) return set('rest', { pos: m[1], theirs: true, n: 1, order: null }); }
+  // ea806f (Deceiver of Form): "reveal the top card of your library. … You may put that card on the bottom of your library": the card
+  // revealed, still in the library (ctx.revealed); the "may" is the effect's own gate
+  if (/^(?:you )?(?:may )?put that card on (?:the )?bottom of your library$/.test(w) && /\breveal the top card of your library\b/.test(at)) return set('rest', { pos: 'bottom', n: 1, order: null });
   // T2: "For each attacking creature, its owner puts it on their choice of the top or bottom of their library" (Aetherspouts):
   // all of them (the filter is the data's), each owner choosing for each of theirs
   if (f.all && /^for each [a-z ]+?, its owner puts it on their choice of the top or bottom of their library$/.test(w)) w = 'its owner puts each on their choice of the top or bottom of their library';

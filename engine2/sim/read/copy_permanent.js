@@ -328,6 +328,10 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (lk) { rd.form = 'each_become'; rd.scope = { you: true, types: ['creature'] }; rd.until = lk[1] ? 'eot' : null; rd.ownTarget = { types: ['creature'] }; if (lk[2]) rd.except = { notLegendary: true }; return rd; }
     // (T326: "You may have Shapeshifters you control become copies of that creature until end of turn" (Absorb Identity: the
     // creature the step before returned to its owner's hand, as it last existed))
+    // (ea806f, Deceiver of Form: "reveal the top card of your library. If a creature card is revealed this way, you may have creatures you
+    // control other than this creature become copies of that card until end of turn": the revealed card, still on top (rd.ofRevealed))
+    if (/^(?:you may have )?creatures you control other than (?:this creature|~) become copies of that card until end of turn$/.test(t) && /\breveal the top card of your library\. if a creature card is revealed this way, /.test(aw)) {
+      rd.form = 'each_become'; rd.scope = { you: true, types: ['creature'], notSelf: true }; rd.until = 'eot'; rd.ofRevealed = true; if (/^you may\b/.test(t)) rd.mayAsk = true; return rd; }
     const cn = /^(?:(you may have) )?([a-z]+?)s you control become copies of (?:it|that creature)( until end of turn| until the next end step)?$/.exec(t);
     if (cn && prev && prev.target && prev.target.n_targets) {
       const w = cn[2], card = ['creature', 'artifact', 'enchantment', 'land', 'permanent'].includes(w);

@@ -14547,6 +14547,9 @@ function copyPermanent(g, e, ctx) {
       if (!cands.length) return false;
       if (rd.may && ctx.mayYesFor !== e && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'you may choose a token you control: each other token you control becomes a copy of it')) return false;
       orig = (g.pilot.chooseCreatures(g, cands, 1, 'copy', Object.assign({}, ctx, { copyTarget: true })) || []).find(o => cands.includes(o)) || cands[0];
+    } else if (rd.ofRevealed) {   // ea806f (Deceiver of Form): the creature card the reveal turned over, still on top of the library
+      orig = [].concat(ctx.revealed || [], ctx.last || []).find(o => o && o.def && o.zone === 'library' && !!o.def.isCreature && (o.home || g).you.library[0] === o) || null;
+      if (orig && rd.mayAsk && ctx.mayYesFor !== e && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'you may have creatures you control other than ' + (ctx.src ? ctx.src.def.name : 'this creature') + ' become copies of ' + orig.def.name + ' until end of turn')) return false;
     } else if (rd.ofPrev) { const p = lastPick(ctx); orig = p && p.def && ['battlefield', 'exile', 'graveyard', 'hand', 'library'].includes(p.zone) ? p : null; }
     else orig = ctx.copyPick && ctx.copyPick.zone === 'battlefield' ? ctx.copyPick : (() => { const p = lastPick(ctx); return p && p.zone === 'battlefield' && legalTarget(g, p, ctx) ? p : null; })();
     if (!orig) return false;
@@ -14562,7 +14565,7 @@ function copyPermanent(g, e, ctx) {
       if (!lt) { g.note('    no land you control has a nonbasic land type'); return false; }
       g.note(`    chooses ${lt}`);
     }
-    const them = seats.flatMap(h => h.bf.filter(o => o !== orig && !o.phasedOut && (o.home || h) === h && (rd.scope.token ? o.isToken : rd.scope.types || rd.scope.subs ? kindOk(h, o, (rd.scope.types || []).concat(rd.scope.subs || []), rd.scope.non) : h.isCreature(o)) && (!lt || F.hasSub(h, o, lt))));
+    const them = seats.flatMap(h => h.bf.filter(o => o !== orig && !(rd.scope.notSelf && o === ctx.src) && !o.phasedOut && (o.home || h) === h && (rd.scope.token ? o.isToken : rd.scope.types || rd.scope.subs ? kindOk(h, o, (rd.scope.types || []).concat(rd.scope.subs || []), rd.scope.non) : h.isCreature(o)) && (!lt || F.hasSub(h, o, lt))));
     for (const o of them) becomeCopy(g, o, orig, rd, ctx);
     if (rd.scope.landType) ctx.last = them.slice();
     if (them.length) g.note(`    ${them.length} ${rd.scope.token ? 'tokens' : 'permanents'} become copies of ${orig.def.name}${untilWords(rd.until)}`);
