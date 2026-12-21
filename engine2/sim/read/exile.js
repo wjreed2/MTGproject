@@ -82,6 +82,8 @@ function cardFacts(def) {
   // (T93: the card's own name stands for "this permanent": "cards exiled with The Temporal Anchor", "exiled with Valgavoth")
   const nm = lc(String(def.frontName || def.name || '').split(' // ')[0]), short = nm.split(',')[0].trim();
   let dt = lc(def.text);
+  // c5c34c (Jacob Hauken, Inspector // Hauken's Insight): a transforming card's back face plays "the cards exiled with this permanent" its front exiled (the same object)
+  if (def.backDef && def.backDef !== def && /\bexiled with this permanent\b/i.test(String(def.backDef.text || '')) && !/\bexiled with\b/.test(dt)) dt += '\n' + lc(def.backDef.text);
   for (const x of [nm, short]) if (x && x.length > 2) dt = dt.split('exiled with ' + x).join('exiled with ~');
   const f = {
     // P53d: an Imprint card's exile is linked to it (607.2a) whatever its other lines call the card ("exiled with it", "the

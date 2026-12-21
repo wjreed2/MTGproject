@@ -1232,5 +1232,69 @@ row("Deification: with no creature, damage that removes all of Jace's loyalty is
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+const DOC8 = 'The Eighth Doctor';
+console.log("The Eighth Doctor: once during each of your turns, play a historic land or cast a historic permanent spell from your graveyard; it gains \"if this permanent would leave the battlefield, exile it instead\"");
+row("Eighth Doctor: Ornithopter (historic) offered from the graveyard, Grizzly Bears not; cast, then destroyed: exiled; the once is spent (Seat of the Synod no longer playable)", () => {
+  const H = mk({ me: [DOC8, 'Ornithopter', 'Grizzly Bears', 'Seat of the Synod', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:' + DOC8);
+  for (const n of ['Ornithopter', 'Grizzly Bears', 'Seat of the Synod']) H.put('me:' + n, 'graveyard');
+  H.t.active = g; g.you.pool.length = 0;
+  const gyOpts = () => g.castFromOptions().filter(c => c.obj.zone === 'graveyard').map(c => c.obj.def.name).sort();
+  check('Ornithopter offered, Grizzly Bears not; Seat of the Synod playable from the graveyard', JSON.stringify(gyOpts()) === '["Ornithopter"]' && g.gyLands().map(o => o.def.name).join() === 'Seat of the Synod', [gyOpts(), g.gyLands().map(o => o.def.name)]);
+  const op = g.castFromOptions().find(c => c.obj.zone === 'graveyard' && c.obj.def.name === 'Ornithopter');
+  if (op) { if (op.mark) op.mark(); g.cast(op.obj, op.info); H.settle(); }
+  const orn = g.bf.find(o => o.def.name === 'Ornithopter');
+  check('Ornithopter on the battlefield; the once is spent (nothing more offered, no land)', !!orn && !gyOpts().length && !g.gyLands().length, [!!orn, gyOpts(), g.gyLands().map(o => o.def.name)]);
+  if (orn) { g.destroy(orn); H.settle(); }
+  check('destroyed: Ornithopter exiled instead of going to the graveyard', !!orn && orn.zone === 'exile', [orn && orn.zone, H.log(/Ornithopter/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Eighth Doctor: Seat of the Synod played from the graveyard (the land play), and it is exiled if it would leave; not on another player's turn", () => {
+  const H = mk({ me: [DOC8, 'Ornithopter', 'Seat of the Synod', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:' + DOC8); H.put('me:Ornithopter', 'graveyard'); const seat = H.put('me:Seat of the Synod', 'graveyard') || H.find('me:Seat of the Synod', ['graveyard']);
+  H.t.active = g;
+  g.playLand(seat); H.settle();
+  check('Seat of the Synod on the battlefield; Ornithopter no longer offered', seat.zone === 'battlefield' && !g.castFromOptions().some(c => c.obj.zone === 'graveyard'), [seat.zone]);
+  g.move(seat, 'hand'); H.settle();
+  check('bounced: exiled instead', seat.zone === 'exile', seat.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+
+const JACOB = "Jacob Hauken, Inspector";
+console.log("Jacob Hauken, Inspector // Hauken's Insight: {T}: draw, exile a card from hand face down, may pay {4}{U}{U} to transform; Hauken's Insight: upkeep exile the top card face down; once each of your turns, play a land or cast a spell from among them free");
+row("Jacob Hauken: activated, a card exiled face down with it, {4}{U}{U} paid: Hauken's Insight; the exiled card may be played free once this turn, only once", () => {
+  const H = mk({ me: [JACOB, 'Divination', 'Forest', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:' + JACOB); H.put('me:Divination', 'hand'); H.put('me:Forest', 'hand');
+  const jh = g.bf.find(o => /^Jacob Hauken/.test(o.def.name) || /Hauken/.test(o.def.name));
+  const r = H.activate('me:' + JACOB, 0, { pool: ['U', 'U', 'C', 'C', 'C', 'C'] });
+  const ex = g.you.exile.filter(o => o.exiledWith === jh);
+  check('one card exiled face down with Jacob; transformed to Hauken\'s Insight', r === true && ex.length === 1 && ex[0].exiledFaceDown !== false && jh.def.name === "Hauken's Insight", [r, ex.map(o => o.def.name + ':' + o.exiledFaceDown), jh.def.name, H.log(/Jacob|Hauken|exile|transform/, 6)]);
+  H.t.active = g;
+  const c = ex[0];
+  check('the exiled card is playable from exile', !!c && (c.def.isLand ? g.exilePlayable(c) : !!g.exilePlayable(c)), c && c.def.name);
+  // a second card exiled with it the same turn: after one play, none
+  const second = g.you.library[0]; g.move(second, 'exile'); second.exiledWith = jh;
+  if (c && c.def.isLand) { g.playLand(c); } else if (c) { g.exilePlayable(c); const info = g.castable(c, 'exile'); if (info) g.cast(c, info); }
+  H.settle();
+  check('played from exile (free); then the second card is not playable this turn', !!c && c.zone !== 'exile' && !g.exilePlayable(second), [c && c.zone, g.exilePlayable(second), H.log(/Divination|Forest|play/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Hauken's Insight: at the upkeep the top card is exiled face down with it", () => {
+  const H = mk({ me: [JACOB, 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:' + JACOB);
+  const jh = g.bf.find(o => /Hauken/.test(o.def.name)); g.transform(jh); H.settle();
+  const top = g.you.library[0];
+  H.turn('me', {});
+  check("Hauken's Insight; the old top card exiled face down with it (or played from there free)", jh.def.name === "Hauken's Insight" && ((top.zone === 'exile' && top.exiledWith === jh && top.exiledFaceDown) || H.log(/Hill Giant/, 8).some(l => /cast|play/.test(l))), [jh.def.name, top.zone, top.exiledWith === jh, top.exiledFaceDown, H.log(/Hauken|exile|Hill Giant/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

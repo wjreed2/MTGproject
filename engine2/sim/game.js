@@ -759,6 +759,7 @@ class Game {
         if (e.op === 'grant_ability') {
           if (GA.of(e, rec.a, d).st) continue;
           if (RA.powerUpMore(d) && (GA.of(e, rec.a, d) || {}).by === 'activated') continue;   // T326 (Wonder Man): Game#activatable
+          if ((GA.of(e, rec.a, d) || {}).by === 'play_from_zone' && /^if this permanent would leave the battlefield, exile it instead\b/i.test(String(e.text || '').trim())) continue;   // c5c34c (The Eighth Doctor): the permission's rider, Game#_entered castLeaveExile
           if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
           this.skip(d.name, 'static grant_ability: ' + (e.text || rec.a.text || '').slice(0, 80));
           continue;
@@ -1622,6 +1623,8 @@ class Game {
     if (obj.castTappedKey) { if (obj.castTappedKey === this.turnKey) { opts = Object.assign({}, opts, { tapped: true }); this.note(`    ${obj.def.name} enters tapped (cast from the graveyard)`); } obj.castTappedKey = null; }
     // T189: 'If you do, it gains "When this permanent is put into a graveyard from the battlefield, …"' (Serra Paragon; Game#castFromOptions /
     // Game#playLand stamped what was played or cast this way): this object carries the trigger for good (obj.gained, Game#emit)
+    // c5c34c (The Eighth Doctor; read/play_from_zone.js leaveExile): played or cast from the graveyard this way: exiled if it would leave
+    if (obj.castLeaveExile) { const k = obj.castLeaveExile; obj.castLeaveExile = null; if (k === this.turnKey) { obj.exileInstead = { die: false, until: null, entry: obj.bfEntries || 0, ts: require('./blank').stamp(this) }; this.note(`    ${obj.def.name}: if it would leave the battlefield, it is exiled instead`); } }
     if (obj.castGain) { const cg = obj.castGain; obj.castGain = null; if (cg.key === this.turnKey) { const ev = cg.rec.a.trigger.event === 'put_into_graveyard' ? 'dies' : cg.rec.a.trigger.event;
       const fresh = JSON.parse(JSON.stringify(cg.rec.a.effects || [], (k, v) => (k === 'rd' ? undefined : v)));   // (read again as this trigger's own words, not the permission's sentence)
       const rec = Object.assign({}, cg.rec, { a: Object.assign({}, cg.rec.a, { effects: fresh, trigger: Object.assign({}, cg.rec.a.trigger, { event: ev }) }), idx: 'gained:' + cg.rec.idx });
@@ -2847,6 +2850,7 @@ class Game {
       if (o.def.isLand ? !k.lands : !k.test(o.def)) continue;
       if (k.landsOnly && !o.def.isLand) continue;   // T326 batch 12 (Hedonist's Trove): lands only
       if (k.oncePerTurn && !o.def.isLand && k.src.used && k.src.used.xwSpell === this.turnKey) continue;   // …and one spell this way each turn
+      if (k.onceAny && k.src.used && k.src.used.xwAny === this.turnKey) continue;   // c5c34c (Hauken's Insight): one land or spell this way each turn
       if (k.ownOnly && o.stolen) continue;   // T225: "cards you own exiled with this creature" (Intrepid Paleontologist)
       // e2 (Maralen, Fae Ascendant): "from among cards exiled with ~ this turn" (effects exile marks: exiledWithTurn), "with mana
       // value less than or equal to <amount>" (rules.js objTest), "without paying its mana cost" (playFree)
@@ -2861,6 +2865,7 @@ class Game {
       if (k.life && !o.def.isLand && this.you.life < (o.def.mv || 0)) continue;
       o.playLife = !!k.life && !o.def.isLand;
       o.xwOnceSrc = k.oncePerTurn && !o.def.isLand ? k.src : null;   // (T326 batch 12: Game#cast counts the one spell)
+      o.xwAnySrc = k.onceAny ? k.src : null;   // (c5c34c: Game#cast / playLand count the one play)
       return true;
     }
     // T20: "During your turn, you may play cards you don't own with stash counters on them from exile, and mana of any type can
@@ -7976,6 +7981,7 @@ class Game {
   cast(obj, info, opts) {
     if (info.mode === 'faceup') return this.payFaceUp(info.opt);          // turning a face-down permanent up is not a spell
     // T326 batch 12 (Hedonist's Trove): a spell cast from among the cards exiled with a permanent whose permission allows one a turn
+    if (obj.zone === 'exile' && obj.xwAnySrc && (obj.exiledWith || obj.viaExiledWith) === obj.xwAnySrc) { const s = obj.xwAnySrc; (s.used = s.used || {}).xwAny = this.turnKey; obj.xwAnySrc = null; }   // c5c34c (Hauken's Insight)
     if (obj.zone === 'exile' && obj.xwOnceSrc && !obj.def.isLand && (obj.exiledWith || obj.viaExiledWith) === obj.xwOnceSrc) { const s = obj.xwOnceSrc; (s.used = s.used || {}).xwSpell = this.turnKey; obj.xwOnceSrc = null; }
     // T39: the person chooses what to sacrifice for a sac_any line (read/cost.js); the cost and payment are figured again
     if (this.isHuman && obj.sacAny && this.pilot.chooseSacAny) {
@@ -8972,7 +8978,7 @@ class Game {
     for (const k of r.gyLandPerms || []) {
       if (k.yourTurn && this.phase === 'opp') continue;
       if (k.once && (k.src.used || {})['cf' + k.id] === this.turnKey) continue;
-      for (const o of this.you.graveyard) if (o.def.isLand && (!k.objTest || k.objTest(o, this))) out.add(o);
+      for (const o of this.you.graveyard) if (o.def.isLand && (!k.objTest || k.objTest(o, this)) && (!k.landTest || k.landTest(o.def))) out.add(o);   // (c5c34c landTest: The Eighth Doctor's historic land)
     }
     if (this.gyAllTurn != null && this.gyAllTurn === (this.table ? this.table.turnId() : this.turnKey)) for (const o of this.you.graveyard) if (o.def.isLand) out.add(o);   // P15e: Yawgmoth's Will
     // P15b: "You may play that card this turn" on a land put into the graveyard (Tablet of Discovery)
@@ -8989,6 +8995,7 @@ class Game {
   }
   playLand(obj, opts) {
     if (obj && obj.zone === 'exile' && obj.playOwnerDraws) this.ownerDrawsPlayed(obj);   // T326 (Apple of Eden: effects.js appleOp)
+    if (obj && obj.zone === 'exile' && obj.xwAnySrc && (obj.exiledWith || obj.viaExiledWith) === obj.xwAnySrc) { const s = obj.xwAnySrc; (s.used = s.used || {}).xwAny = this.turnKey; obj.xwAnySrc = null; }   // c5c34c (Hauken's Insight)
     // A modal double-faced card played as its land face.
     if (opts && opts.back && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
     this.note(`play ${obj.def.name}${obj.zone !== 'hand' ? ' from ' + obj.zone : ''}`);
@@ -9001,7 +9008,7 @@ class Game {
     else if (obj.zone === 'graveyard') {
       const r = this.rules();
       if (r.landsFromGraveyard && (r.gyLandFree || this.gyLandKey !== this.turnKey)) this.gyLandKey = this.turnKey;
-      else { const k = (r.gyLandPerms || []).find(x => (!x.objTest || x.objTest(obj, this)) && (x.src.used || {})['cf' + x.id] !== this.turnKey); if (k) { k.src.used = k.src.used || {}; k.src.used['cf' + k.id] = this.turnKey; if (k.gainRec) obj.castGain = { key: this.turnKey, rec: k.gainRec, src: k.src.def.name }; } }
+      else { const k = (r.gyLandPerms || []).find(x => (!x.objTest || x.objTest(obj, this)) && (!x.landTest || x.landTest(obj.def)) && (x.src.used || {})['cf' + x.id] !== this.turnKey); if (k) { k.src.used = k.src.used || {}; k.src.used['cf' + k.id] = this.turnKey; if (k.leaveExile) obj.castLeaveExile = this.turnKey; if (k.gainRec) obj.castGain = { key: this.turnKey, rec: k.gainRec, src: k.src.def.name }; } }
     }
     const fromExile = obj.zone === 'exile';
     if (fromExile && obj.playGroup) { for (const o of this.you.exile) if (o !== obj && o.playGroup === obj.playGroup) o.playableUntil = 0; obj.playGroup = null; }   // T80: "play one of those cards": a land played ends the rest too
@@ -9939,7 +9946,7 @@ class Game {
         if (k.exileAfter) info.exileAfter = true;                          // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess)
         if (k.life && (this.isHuman ? this.you.life < (o.def.mv || 0) : this.you.life <= o.def.mv + 8)) continue;   // (T29: the person may pay down to 0, 119.4; the AI keeps a margin)
         if (k.extra && !this.gyExtraOk(o, k.extra)) continue;              // T112: "by <costs> in addition to paying its other costs": payable now
-        out.push({ obj: o, info, extra: k.extra || null, mark: () => { if (k.extra) o.gyExtraGrant = { parts: k.extra, src: k.src }; if (key) src.used[key] = this.turnKey; if (k.hasteEot && o.def.isCreature) o.castHasteKey = this.turnKey; if (k.entersTapped) o.castTappedKey = this.turnKey; if (k.gainRec && (!k.gainSub || (o.def.subLc || []).includes(k.gainSub))) o.castGain = { key: this.turnKey, rec: k.gainRec, src: src.def.name }; if (k.castCounters && (!k.castCountersType || o.def.types.has(k.castCountersType))) o.castCounters = { key: this.turnKey, c: k.castCounters, src: src.def.name }; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } if (k.whenToken) this.castFromToken(k); } });
+        out.push({ obj: o, info, extra: k.extra || null, mark: () => { if (k.extra) o.gyExtraGrant = { parts: k.extra, src: k.src }; if (key) src.used[key] = this.turnKey; if (k.hasteEot && o.def.isCreature) o.castHasteKey = this.turnKey; if (k.entersTapped) o.castTappedKey = this.turnKey; if (k.leaveExile) o.castLeaveExile = this.turnKey; if (k.gainRec && (!k.gainSub || (o.def.subLc || []).includes(k.gainSub))) o.castGain = { key: this.turnKey, rec: k.gainRec, src: src.def.name }; if (k.castCounters && (!k.castCountersType || o.def.types.has(k.castCountersType))) o.castCounters = { key: this.turnKey, c: k.castCounters, src: src.def.name }; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } if (k.whenToken) this.castFromToken(k); } });
       }
     }
     // "You may cast target Zombie creature card from your graveyard this turn" (Zul Ashur): that card, this turn, for its cost.

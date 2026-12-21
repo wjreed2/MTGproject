@@ -1111,6 +1111,11 @@ function onceFree(at) {
 // your turns whichever was used (key 'cf'+id, lands through Game#gyLands); st.gains = the granted ability's words, done by the
 // grant_ability effect beside it (rules.js classifyStatic st.gainRec; Game#_entered gives it to what was played or cast this way)
 function onceLandOrCast(at) {
+  // c5c34c (The Eighth Doctor): "play a historic land or cast a historic permanent spell from your graveyard. If you do, it gains "If this
+  // permanent would leave the battlefield, exile it instead …"": historic only (rules.js landTest / permOnly), and what was played or
+  // cast this way is exiled if it would leave (Game#_entered castLeaveExile, Game#move exileInstead)
+  if (/^once during each of your turns, you may play a historic land or cast a historic permanent spell from your graveyard\. if you do, it gains "if this permanent would leave the battlefield, exile it instead of putting it anywhere else\.?"\.?$/.test(String(at || '').trim()))
+    return { kind: 'cast_from', zone: 'graveyard', once: true, yourTurn: true, lands: true, landsOwn: true, landWords: ['historic'], words: ['historic'], permOnly: true, leaveExile: true };
   const m = /^once during each of your turns, you may play a land from your graveyard or cast (?:a|an) ([a-z]+(?: or [a-z]+)*) spell( with mana value (\d+) or less)? from your graveyard\.(?: if you do, it gains "([^"]+)"\.?)?$/.exec(String(at || '').trim());
   if (!m) return null;
   const words = m[1].split(' or ');
@@ -1140,6 +1145,7 @@ function staticOf(w, at, dt, def) {
   { const fx = /^you may cast spells from the top of your library by (.+) in addition to paying their other costs\.?$/.exec(String(at || '').trim());
     if (fx && (!w || w.replace(/\.$/, '') === fx[1] + ' in addition to paying their other costs')) { const extra = require('./cost').gyExtraParts(fx[1]); if (extra && !extra.unread) return { kind: 'cast_from', zone: 'library', lands: false, words: null, extra }; return null; } }
   { const of = onceFree(at); if (of) return of; }
+  { const ol = onceLandOrCast(at); if (ol && ol.leaveExile) return ol; }   // c5c34c (The Eighth Doctor: filed as one static, not modes)
   // e2 (Arcade Gannon: "For Auld Lang Syne — Once during each of your turns, you may cast an artifact or Human spell from your graveyard
   // with mana value less than or equal to the number of quest counters on ~."): once in each of your turns, its mana value capped by
   // that amount as it is cast (rules.js classifyStatic st.mvAmt, counted from the source)
@@ -1288,6 +1294,10 @@ function staticOf(w, at, dt, def) {
     if (!am) return null;
     return { kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: false, words: null, anyMana: false, life: false, oncePerTurn: true, mvAmt: am, thisTurn: true, free: true };
   }
+  // c5c34c (Hauken's Insight): "Once during each of your turns, you may play a land or cast a spell from among the cards exiled with this
+  // permanent without paying its mana cost.": one land or spell a turn in all (onceAny: Game#exilePlayable / cast / playLand), free
+  if (/^once during each of your turns, you may play a land or cast a spell from among the cards exiled with (?:this permanent|~) without paying its mana cost\.?$/.test(at2.trim()))
+    return { kind: 'cast_from', zone: 'exile_with', yourTurn: true, lands: true, words: null, anyMana: false, life: false, free: true, onceAny: true };
   if ((m = /^(during your turn, )?(?:(if|as long as) ([^,]+), )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards|play lands from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
     && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(m[3] ? at2.replace(m[2] + ' ' + m[3] + ',', '') : at2)) {
     let when = null;
