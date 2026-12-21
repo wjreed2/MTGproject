@@ -12193,6 +12193,20 @@ const OPS = {
     const rd = e.rd || RCH.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'choice not read: ' + String(rd.unread).slice(0, 80)); }
     if (rd.form === 'by') return false;   // T50: another part's code makes this choice (change_type's 'of your choice')
+    // T326 (Grip of Chaos; read/choose.js 'reselect_random'): the item the stack_put trigger heard, if still on the stack with a single
+    // target (603.4, again as it resolves): its target chosen at random among all legal targets for it, the old one included (it may stay)
+    if (rd.form === 'reselect_random') {
+      if (ctx.announcing) return false;
+      const T = g.table, it = ctx.evt && ctx.evt.item;
+      if (!T || !it || !T.stack.includes(it) || targetCount(it) !== 1) { g.note('    it no longer has a single target: nothing to reselect'); return false; }
+      const ra = retargetAims(g, it)[0];
+      if (!ra) { g.note('    its target is not one the engine can change'); return false; }
+      const pool = [ra.was].concat(ra.cands), to = pool[Math.floor((g.rng ? g.rng() : Math.random()) * pool.length)];
+      const nm = (stackObj(it) && stackObj(it).def.name) || 'it';
+      if (to === ra.was || (isPlayerAim(to) && isPlayerAim(ra.was) && to.player === ra.was.player)) { g.note(`    ${nm} keeps its target (reselected at random)`); return true; }
+      setRetarget(g, { it, k: ra.k, was: ra.was, to });
+      return true;
+    }
     if (rd.form === 'pregame_colour') return false;   // T326 (Clara Oswald): chosen before the game begins (Game#openingHandActions)
     // T326 (Trial of Agony; read/choose.js 'one_of_two'): two target creatures one player (an opponent: rd.opp) controls, chosen as
     // it is cast; as it resolves that player chooses one (the AI: one that survives the damage, else the one it would sacrifice

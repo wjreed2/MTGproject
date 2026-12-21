@@ -974,7 +974,13 @@ class Table {
   // row the top of the stack resolves; with an empty stack the step ends.
   nextLiving(g) { const n = this.games.length; for (let k = 1; k < n; k++) { const v = this.games[(g.seat + k) % n]; if (!v.eliminated) return v; } return null; }
   orderFrom(g) { const n = this.games.length, s = g ? g.seat : 0, out = []; for (let k = 0; k < n; k++) { const v = this.games[(s + k) % n]; if (!v.eliminated) out.push(v); } return out; }
-  push(item) { this.stack.push(item); this.holder = item.g; }
+  push(item) { this.stack.push(item); this.holder = item.g; this.stackPut(item); }
+  /** T326 (Grip of Chaos; read/trigger_stack_put.js): a spell or ability was put onto the stack, its targets chosen: every living
+   *  seat hears stack_put (controller 'you' for the item's own seat). Only while some permanent listens for it (none: no cost). */
+  stackPut(item) {
+    if (!item || !item.g || !this.games.some(h => !h.eliminated && h.bf.some(o => (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'stack_put')))) return;
+    for (const h of this.games) if (!h.eliminated) h.emit('stack_put', { item, obj: item.obj || item.src || null, controller: h === item.g ? 'you' : 'opp' });
+  }
   /** State-based actions everywhere, then pending triggers onto the stack in turn order from the active player. */
   collect() {
     for (let pass = 0; pass < 20 && !this.over; pass++) {
@@ -996,6 +1002,7 @@ class Table {
           if (!(ctx.picked && [...ctx.picked.values()].some(xs => xs && xs.length)) && !(ctx.tpPick && ctx.tpPick.size) && !(ctx.anyPick && ctx.anyPick.size) && !ctx.aim && g.targetsAvailable && !g.targetsAvailable(q.rec.a.effects || [], q.src)) { g.note(`    ${q.src.def.name}'s trigger has no legal target: removed from the stack`); continue; }
           g.becameTargets(g.aimedBy(ctx), null, ctx);
           this.stack.push({ kind: 'ability', trigger: true, q, g, src: q.src, label: q.src.def.name, effs: q.rec.a.effects || [], ctx, resolve: () => g._resolveTrigger(q, ctx) });
+          this.stackPut(this.stack[this.stack.length - 1]);   // (T326 Grip of Chaos)
           any = true;
         }
       }

@@ -1419,7 +1419,7 @@ function castOptions(def, entry) {
   require('./read/phase_out').parse(def);         // P26f: what phases out, until when (e.rd)
   require('./blank').parse(def);              // "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1"
   require('./read/trigger_etb').parse(def);
-  for (const ev of ['token_created', 'exiled', 'activates_ability', 'shuffles', 'turn_ends', 'state_trigger', 'connives', 'becomes_attached', 'counter_removed']) require('./read/trigger_' + ev).parse(def);   // P31f   // T227: connives
+  for (const ev of ['token_created', 'exiled', 'activates_ability', 'shuffles', 'turn_ends', 'state_trigger', 'connives', 'becomes_attached', 'counter_removed', 'stack_put']) require('./read/trigger_' + ev).parse(def);   // P31f   // T227: connives
   require('./read/trigger_attack').parse(def); // P28: attack / unblocked triggers (rec.a.trigger.rdAtk)
   require('./read/trigger_damage').parse(def); // P30: damage triggers (rec.a.trigger.rdDmg)
   require('./read/trigger_leave').parse(def);  // P27: dies / leaves-the-battlefield / put-into-a-graveyard / sacrifice triggers (rec.a.trigger.rdLeave)
@@ -1663,6 +1663,10 @@ function finishDef(def) {
     if (!opts.length || !opts.every(o => o.length === 1 && o[0] && o[0].op === 'grant_keyword' && o[0].keyword)) continue;
     a.effects = opts.map(o => Object.assign({}, o[0], { chosenOnly: true, text: String(a.text).replace(/^[^.]+\.\s*/, '') }));
   }
+  // T326 (Grip of Chaos): "Whenever a spell or ability is put onto the stack, …" filed as two records (a cast trigger and an activation
+  // trigger): one trigger of the stack_put event (read/trigger_stack_put.js; Table#push / Table#collect), its condition kept
+  { const sp = def.abilities.filter(a => a && a.kind === 'triggered' && /^whenever a spell or ability is put onto the stack, /i.test(String(a.text || '').trim()));
+    if (sp.length) { sp[0].trigger = { event: 'stack_put', controller_scope: 'any', condition: (sp[0].trigger && sp[0].trigger.condition) || null }; if (sp.length > 1) def.abilities = def.abilities.filter(a => !sp.slice(1).includes(a)); } }
   let level = 0;                                     // Class enchantments: abilities after "Level N" need that level
   // T88: an amass effect with no words of its own reads its ability's (read/keyword.js amassOf, cached on the effect)
   { const RK = require('./read/keyword'), walkA = (a, es) => { for (const e of es || []) { if (e && typeof e === 'object') RK.amassOf(e, a); if (e && e.sub) walkA(a, e.sub); } };

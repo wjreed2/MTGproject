@@ -25906,5 +25906,53 @@ row("−2: my Gray Ogre and one creature of each opponent exiled; my token becom
   check('the token became my Gray Ogre (the only creature of mine exiled)', tk.def.name === 'Gray Ogre', [tk.def.name, H.log(/copy|token/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// T326 (Grip of Chaos): "Whenever a spell or ability is put onto the stack, if it has a single target, reselect its target at random.
+// (Select from among all legal targets.)" (cards.js: one stack_put trigger; read/trigger_stack_put.js; Table#push / #collect;
+// read/choose.js 'reselect_random')
+console.log("Grip of Chaos: each single-target spell or ability has its target reselected at random");
+const gripRng = (H, v) => { for (const s of ['me', 'op', 'op2']) H.G(s).rng = () => v; };
+row("rng 0: Lightning Bolt at op is reselected and keeps op (3 to op)", () => {
+  const H = mk({ me: ['Grip of Chaos', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const og = H.G('op'); H.put('me:Grip of Chaos'); H.settle(); gripRng(H, 0);
+  const lo = og.you.life;
+  H.cast('me:Lightning Bolt', { aim: 'op' }); H.settle();
+  check('Grip triggered', H.log(/Grip of Chaos triggers/, 12).length === 1, H.log(/Grip|Bolt|target/i, 8));
+  check('kept its target', H.log(/keeps its target/, 12).length === 1, H.log(/Grip|Bolt|target/i, 8));
+  check('op took 3', lo - og.you.life === 3, lo - og.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("rng 0.999: the Bolt's target moves to the last legal target; op takes nothing", () => {
+  const H = mk({ me: ['Grip of Chaos', 'Lightning Bolt'], op: [], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2'); H.put('me:Grip of Chaos'); const hg = H.put('op2:Hill Giant'); H.settle(); gripRng(H, 0.999);
+  const lo = og.you.life, l2 = o2.you.life, lm = g.you.life;
+  H.cast('me:Lightning Bolt', { aim: 'op' }); H.settle();
+  check('op untouched', og.you.life === lo, [lo, og.you.life, H.log(/Grip|Bolt|target/i, 8)]);
+  check('3 damage landed elsewhere', (l2 - o2.you.life) + (lm - g.you.life) === 3 || hg.zone === 'graveyard' || (hg.damage || 0) === 3, [l2 - o2.you.life, lm - g.you.life, hg.zone, hg.damage]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Divination has no target: no trigger", () => {
+  const H = mk({ me: ['Grip of Chaos', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Grip of Chaos'); H.settle();
+  H.cast('me:Divination'); H.settle();
+  check('no Grip trigger', H.log(/Grip of Chaos triggers/, 12).length === 0, H.log(/Grip/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("an activated ability (Prodigal Pyromancer's ping at op) triggers it too; rng 0 keeps op", () => {
+  const H = mk({ me: ['Grip of Chaos', 'Prodigal Pyromancer'], op: [], op2: [] }, { ai: true, cards });
+  const og = H.G('op'); H.put('me:Grip of Chaos'); const pp = H.put('me:Prodigal Pyromancer'); pp.sick = false; pp.enteredTurn = -1; H.settle(); gripRng(H, 0);
+  const lo = og.you.life;
+  H.activate('me:Prodigal Pyromancer', 0, { aim: 'op' }); H.settle();
+  check('Grip triggered on the activation', H.log(/Grip of Chaos triggers/, 12).length === 1, H.log(/Grip|Pyromancer|target/i, 8));
+  check('op took 1', lo - og.you.life === 1, lo - og.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("a triggered ability (Flametongue Kavu's enters trigger, 4 to a creature) triggers it too: rng 0.999 moves it to the last legal creature", () => {
+  const H = mk({ me: ['Grip of Chaos', 'Flametongue Kavu'], op: ['Hill Giant'], op2: ['Horned Turtle'] }, { ai: true, cards });
+  H.put('me:Grip of Chaos'); const hg = H.put('op:Hill Giant'), ht = H.put('op2:Horned Turtle'); H.settle(); gripRng(H, 0.999);
+  H.cast('me:Flametongue Kavu'); H.settle();
+  check('Grip triggered on the Kavu trigger', H.log(/Grip of Chaos triggers/, 20).length >= 1, H.log(/Grip|Kavu|target/i, 10));
+  check('4 damage dealt to one creature', [hg, ht, H.find('me:Flametongue Kavu', ['battlefield', 'graveyard'])].some(o => o && (o.zone === 'graveyard' || (o.damage || 0) === 4)), H.log(/damage|Grip|dies/i, 10));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
