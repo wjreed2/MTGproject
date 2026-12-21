@@ -193,6 +193,9 @@ function lostMay(a) {
   else head = head.replace(/^[^:"]*:\s*/, '');
   // the mulligan-time ability (read/activated.js elsewhere 'mulligan', Serum Powder): its head is when it may be done, the reminder after
   if (a.kind === 'activated') head = head.replace(/^any time you could mulligan and this card is in your hand,\s*(?=you may )/, '').replace(/\s*\(you can do this in addition to taking mulligans\.\)$/, '');
+  // trip3 (_____ Goblin): "you may put a name sticker on it": no player brings a sticker sheet (read/attach.js sticker), so there is no
+  // choice to make; what rides on the sticker counts none (read/amount.js stickerVowels)
+  if (/^you may put an? (?:name |art |ability )?sticker on (?:it|~|this creature)\. /.test(head)) return;
   // later sentences that only ride on the choice: declining it leaves them nothing to do
   const RIDER = /^(?:(?:if|when) (?:you|they) do\b|if you (?:win|lose) the flip\b|this mana\b|it's still a land\b)/;
   const sents = head.split(/\.\s+/);

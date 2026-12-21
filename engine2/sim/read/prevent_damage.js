@@ -135,7 +135,7 @@ function readTo(s) {
   if (!s || s === 'a permanent or player' || s === 'any permanent or player') return { k: 'any' };
   if (s === 'you') return { k: 'you' };
   if (s === '~' || s === 'it' || s === 'him' || s === 'her' || s === 'them') return { k: 'self' };
-  if (s === 'any target' || s === 'target creature or player' || s === 'target permanent or player') return { k: 'target', what: 'any' };
+  if (s === 'any target' || s === 'target creature or player' || s === 'target permanent or player' || s === 'target creature, planeswalker, or player') return { k: 'target', what: 'any' };   // (trip3 Martyrdom: 'target creature, planeswalker, or player')
   if (s === 'any number of targets, divided as you choose' || s === 'any number of targets') return { k: 'divided' };
   if (s === 'target player or planeswalker') return { k: 'target', what: 'player_pw' };
   // T326: "target player, planeswalker, or Sliver creature" (Cautery Sliver): a player, a planeswalker, or a creature of that subtype

@@ -450,6 +450,11 @@ function classify(e, rd, w, at, def, a) {
   // may cast that card without paying its mana cost": the player who exiled it casts it (rd.byOwner: effects.js castNow, the card's owner)
   if (who === 'controller' && from === 'exile' && /^then they may cast that card without paying its mana cost$/.test(w) && /\bits controller exiles cards from the top of their library until they exile a nonland card, then they may cast that card without paying its mana cost\b/.test(lc(at))) {
     rd.form = 'cast_now'; rd.pool = 'last'; rd.free = true; rd.verb = 'cast'; rd.one = true; rd.byOwner = true; return; }
+  // trip3 (Knowledge Pool): "Whenever a player casts a spell from their hand, that player exiles it. If the player does, they may cast a
+  // spell from among other cards exiled with this artifact without paying its mana cost.": that player (effects.js castNow pool 'xw_evt':
+  // ctx.evtCaster), one of the cards exiled with it from any player's exile but the one just exiled, free
+  if (/^they may cast a spell from among other cards exiled with (?:this artifact|~) without paying its mana cost$/.test(w) && /^whenever a player casts a spell from their hand, that player exiles it\. if the player does, they may cast\b/.test(lc(at)))
+    { rd.form = 'cast_now'; rd.pool = 'xw_evt'; rd.free = true; rd.verb = 'cast'; rd.max = 1; rd.who = 'you'; return; }
   // T326 (Urabrask, Heretic Praetor): "…, the next time they would draw a card this turn, instead they exile the top card of their library.
   // They may play it this turn.": the drawing player's own permission, run in their seat as "you" (effects.js next_draw_they)
   if (from === 'exile' && /^they may play it this turn$/.test(w) && /\bthe next time they would draw a card this turn, instead they exile the top card of their library\. they may play it this turn\b/.test(lc(at))) { rd.form = 'by'; rd.by = 'next_draw_they'; return; }
@@ -788,6 +793,7 @@ function classify(e, rd, w, at, def, a) {
   // tapped.": that card, a land too (played with the land play), and it enters tapped (effects.js gy_target verb 'play', tapIn)
   if (from === 'graveyard' && !rd.free && /^you may play target [a-z ]*permanent card from your graveyard this turn\. if you do, it enters tapped$/.test(w)) { rd.form = 'gy_target'; rd.verb = 'play'; rd.tapIn = true; return; }
   if (from === 'graveyard' && !rd.free && /^you may cast target\b/.test(w) && (e.duration === 'eot' || /\bthis turn\b/.test(w))) { rd.form = 'gy_target'; rd.exileAfter = /exile it instead|exile that card instead/.test(at);
+    if (/^you may cast target [a-z ]*card in a graveyard\b/.test(w)) rd.anyGy = true;   // trip3 (Havengul Lich): any player's graveyard (effects.js gy_target: Game#gyOneTurn anyGy)
     // c5c34c (Mavinda, Students' Advocate): "If that spell doesn't target a creature you control, it costs {8} more to cast this way."
     // (Game#spellCost gyTaxUnlessOwn: the tax, or targets that include a creature you control; the data's branch and cost_increase are this)
     { const tx = /\bif that spell doesn'?t target a creature you control, it costs \{(\d+)\} more to cast this way\b/.exec(at); if (tx) rd.taxUnlessOwn = +tx[1]; }
@@ -1513,6 +1519,8 @@ function readCore(e, a, def, nested) {
   // colorless mana …", Abstruse Appropriation): rd.dur 'exiled' holds it
   if (rd.form === 'permit' && rd.dur === 'exiled' && e.condition && /^for as long as (?:it|that card|they|those cards) remains? exiled$/.test(lc(e.condition.text).trim().replace(/\.$/, ''))) rd.condRead = true;
   // a permanent's static ability never resolves: only a standing permission (rd.st) or another part's reading does anything
+  // trip3 (Fblthp, Lost on the Range): "You may plot nonland cards from the top of your library." (Game#castable plot_exile top; read/keyword.js plotTop)
+  if (isStatic && def && def.isPermanent && /^you may plot nonland cards from the top of your library\.?$/.test(lc(own || at).trim()) && require('./keyword').plotTop(def)) { rd.form = 'by'; rd.by = 'plot_top'; delete rd.unread; }
   if (isStatic && def && def.isPermanent && !['static', 'by', 'none'].includes(rd.form)) { rd.unread = 'standing permission: ' + (own || at).slice(0, 140); rd.form = 'unread'; }
   return rd;
 }

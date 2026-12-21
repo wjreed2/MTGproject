@@ -53,6 +53,8 @@ function readWords(s, e) {
   let m;
   s = s.replace(/[.;]$/, '').replace(/^(?:then )?(?:you may )?/, '').trim();
   const may = /^you may /.test(s);
+  // trip3 (Alaundo the Seer): "remove a time counter from each other card you own in exile" (effects.js exile_each)
+  if ((m = /^remove an? ([a-z]+) counter from each other card you own in exile$/.exec(s))) return { form: 'exile_each', kind: m[1], n: 1, ownQual: true };
   // T326 (Bounty of the Hunt): "For each +1/+1 counter you put on a creature this way, remove a +1/+1 counter from that creature at the
   // beginning of the next cleanup step": the counters the distribute before it put, each creature its own (effects.js ctx.putEach)
   if ((m = /^remove an? ([+-]\d\/[+-]\d) counter from that creature at the beginning of the next cleanup step$/.exec(s))) return { form: 'undo_put', kind: m[1], when: 'cleanup' };
@@ -168,6 +170,11 @@ function read(e, a, def) {
   if (e.rdMove) rd = { form: 'move' };
   else if (/^time travel(?:, then time travel)+\.?$/.test(lc(e.text || '').trim())) rd = { form: 'time_travel', n: lc(e.text).split('time travel').length - 1 };   // c5c34c (The Parting of the Ways II: effects.js remove_counter)
   else if (e.rdBy) rd = { form: 'by', by: e.rdBy };
+  // trip3 (Comet, Stellar Pup): a die result's loyalty change, "3 — [−1]" or "… then [−2]" after the damage: that many loyalty counters
+  // from this planeswalker (the data's amount; a loyalty ability's own symbol, 606.4, as the put_counter "[+2]" beside it)
+  else if (lc(e.counter_kind) === 'loyalty' && e.target && e.target.object && e.target.object.or_self && e.n && e.n.kind === 'fixed' && e.n.value > 0
+    && (/^(?:\d+(?: or \d+)? — )?\[[\u2212-]\d+\]\.?$/.test(lc(e.text || '').trim()) || (!String(e.text || '').trim() && new RegExp('\\bthen \\[[\\u2212-]' + e.n.value + '\\]').test(lc(a && a.text)))))
+    rd = { form: 'kind', from: 'self', kind: 'loyalty', n: e.n.value };
   // T326 batch E (Xenosquirrels): "After you roll a die, you may remove a +1/+1 counter from this creature. If you do, increase or
   // decrease the result by 1.": the cost of the die adjust its roll_die sub reads (read/roll_die.js 'adjust', def.diceAdjust; effects.js adjustDie)
   else if (/^after you roll a die, you may remove a \+1\/\+1 counter from this creature\. if you do, increase or decrease the result by 1\.?$/.test(lc(a && a.text).trim()) && ((a && a.effects) || []).some(x => x && x.op === 'branch' && [].concat(x.sub || []).some(y => y && y.op === 'roll_die'))) rd = { form: 'by', by: 'roll_die' };

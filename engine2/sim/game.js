@@ -663,7 +663,7 @@ class Game {
       if (KEYWORDS_SPELLED.has(k)) { if (!keywordSpelled(d, k)) this.skip(name, 'keyword: ' + k); continue; }   // run from the card data's own ability (cards.js)
       // Plot with no plot cost of its own: a card that makes others plotted ("it becomes plotted"); those read are in PLOT_READ.
       if (k === 'monstrosity' && !d.monstrosityRead) { this.skip(name, 'keyword: monstrosity (' + (d.monstrosityRead === false ? 'the ability\'s other words are not read' : 'no Monstrosity ability read') + ')'); continue; }
-      if (k === 'plot' && !d.plot) { if (!PLOT_READ.has(d.name) && !RKW.plotByExile(d)) this.skip(name, 'keyword: plot (makes a card plotted in a way not modelled)'); continue; }
+      if (k === 'plot' && !d.plot) { if (!PLOT_READ.has(d.name) && !RKW.plotByExile(d) && !RKW.plotTop(d)) this.skip(name, 'keyword: plot (makes a card plotted in a way not modelled)'); continue; }
       if (k === 'hexproof from' && require('./read/keyword').hexFrom(d).length) continue;   // T96: read (read/keyword.js) and played by effects.js hexFromBlocks
       // T96: K5/K6b keywords whose printed line read/keyword.js reads (an unread one is recorded above) and the kernel plays:
       // transmute (transmuteRecords' hand ability), graft (Game#_entered), mayhem (Game#mayhemOk / #castable)
@@ -814,6 +814,7 @@ class Game {
         if (d.diceAdjust && ((e.op === 'remove_counter' && (require('./read/remove_counter').read(e, rec.a, d) || {}).by === 'roll_die') || (e.op === 'branch' && (e.sub || []).length && e.sub.every(x => x && x.op === 'roll_die')))) continue;   // e2 (Shadow the Hedgehog): the condition is the spell filter's (Game#spellFits artifactMana)
         if (d.dieRevealPlay && e.rdBy === 'roll_die') continue;   // T326 (Priority Boarding): effects.js rollDiceN does these (read/roll_die.js)
         if (e.op === 'play_from_zone' && (RPZ_S().read(e, rec.a, d) || {}).by === 'search_cast') continue;
+        if (e.op === 'play_from_zone' && (RPZ_S().read(e, rec.a, d) || {}).by === 'plot_top') continue;   // trip3 (Fblthp: Game#castable plot_exile top)
         if (e.op === 'lose_life' && (require('./read/lose_life').read(e, rec.a, d) || {}).form === 'mana_loss') continue;   // e2 (Yurlok): the condition is the rule's own event, Game#manaLost
         if (e.op === 'create_token' && e.condition && /^when you do$/i.test(String(e.condition.text || '').trim()) && (rec.a.effects || []).some(x => x.op === 'play_from_zone' && (z => z && z.st && z.st.whenToken)(RPZ_S().read(x, rec.a, d)))) continue;   // e2 (The Fourth Doctor): the permission's use makes it (Game#castFromToken)   // e2 (Panglacial Wurm): its "while you're searching" is effects.js searchCast's
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
@@ -882,7 +883,7 @@ class Game {
           else if (k.kind === 'lands_from_top') r.landsFromTop = true;
           else if (k.kind === 'lantern') r.lantern = true;
           else if (k.kind === 'treasure_double') r.treasureDouble = true;
-          else if (k.kind === 'trigger_extra') r.triggerExtra.push(k);
+          else if (k.kind === 'trigger_extra') r.triggerExtra.push(k.scope ? Object.assign({ src: obj }, k) : k);   // (trip3 The Masamune: scope 'attached' needs its source)
           else if (k.kind === 'attack_trigger_extra') { if (k.whose === 'you') r.attackTrigExtra = (r.attackTrigExtra || 0) + 1; else r.attackTrigExtraAny = (r.attackTrigExtraAny || 0) + 1; }   // P55d: Wulfgar 'a creature you control attacking' / Isshin 'a creature attacking'
           else if (k.kind === 'cdmg_trigger_extra') { if (k.whose === 'you') r.cdmgTrigExtra = (r.cdmgTrigExtra || 0) + 1; else r.cdmgTrigExtraAny = (r.cdmgTrigExtraAny || 0) + 1; }   // T191: Felix Five-Boots
           else if (k.kind === 'spell_trigger_extra') r.spellTrigExtra = (r.spellTrigExtra || 0) + 1;
@@ -2894,6 +2895,7 @@ class Game {
       if (e.op !== 'grant_keyword' || String(e.keyword || '').toLowerCase() !== kw) continue;
       const rd = RD_GK.read(e, rec.a, src.def);
       if (rd.form !== 'card_grant' || src.neutered || !this.active(src, rec)) continue;
+      if ((rd.cardType && !(obj.def.types && obj.def.types.has(rd.cardType))) || (rd.mvMin != null && (obj.def.mv || 0) < rd.mvMin) || (rd.zone === 'hand' && obj.zone !== 'hand')) continue;   // (trip3 Henzie: creature cards of mana value 4+ in hand)
       const f = (e.target && e.target.object) || rec.a.applies_to;
       if (f && !F.matches(this, Object.assign({}, f, { zone: null, all: false, controller: null }), obj, src)) continue;
       // "During your turn, each … has flashback" (Return the Past): only while the condition holds; unread = not given
@@ -4357,6 +4359,16 @@ class Game {
         if (event === 'deal_combat_damage' && onBf && evt.opp && evt.obj) for (let i = (evt.controller !== 'opp' ? this.rules().cdmgTrigExtra || 0 : 0) + (this.rules().cdmgTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });   // T191: Felix Five-Boots (read/extra_trigger.js cdmg_trigger_extra)
         if (onBf && this.rules().eventTrigExtra && this.rules().eventTrigExtra[event]) for (let i = this.rules().eventTrigExtra[event]; i > 0; i--) this.queue.push({ src, rec, evt });   // T326 (read/extra_trigger.js event_trigger_extra)
         if ((event === 'attack' || event === 'you_attack') && onBf) for (let i = (evt.controller !== 'opp' ? this.rules().attackTrigExtra || 0 : 0) + (this.rules().attackTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });
+        // trip3 (Aboleth Spawn, read/trigger_etb.js watch 'opp_etb_trigger'): an enters trigger of a creature its own entering caused:
+        // each opponent's watcher triggers once for each instance (evt.watch: that creature and record; copy_spell src 'evt' finds it)
+        if (event === 'etb' && onBf && evt.obj === src && evt.controller !== 'opp' && !evt.watch && this.table && this.isCreature(src)) {
+          const inst = this.queue.filter(q => q.src === src && q.rec === rec && q.evt === evt).length;
+          for (const h of this.table.games) if (h !== this && !h.eliminated) for (const w of h.bf) if (!w.neutered && !w.phasedOut && w.zone === 'battlefield') for (const wr of w.def.triggers || []) {
+            if (!(wr.a && wr.a.trigger && wr.a.trigger.event === 'etb' && !wr.keyword && TE.read(wr, w.def).watch === 'opp_etb_trigger')) continue;
+            const op = h.livingOpps ? h.livingOpps().find(p => p.game === this) : null;
+            for (let i = 0; i < inst; i++) h.queue.push({ src: w, rec: wr, evt: { event: 'etb', obj: src, controller: 'opp', opp: op, watch: { kind: 'opp_etb_trigger', src, rec } } });
+          }
+        }
         // T178: "Whenever a creature you control attacking causes a triggered ability of that creature to trigger" (Firebender
         // Ascension, read/trigger_attack.js watch): once for each trigger instance of your attacking creature its attack caused
         if (event === 'attack' && onBf && evt.controller !== 'opp' && evt.obj === src && this.isCreature(src) && !evt.watch) {
@@ -4385,7 +4397,7 @@ class Game {
           const mine = evt.controller !== 'opp', G = mine ? this : ((evt.opp && evt.opp.game) || evt.obj.home || this);
           for (const x of this.rules().triggerExtra) if (x.leaving && TE.extraFits(G, x, evt.obj, mine, F)) this.queue.push({ src, rec, evt });
           // P27 Teysa Karlov: "If a creature dying causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."
-          if (event === 'dies' || (event === 'ltb' && evt.to === 'graveyard')) for (const x of this.rules().triggerExtra) if (x.dying && TLV.dyingFits(G, x, evt.obj, mine, F)) this.queue.push({ src, rec, evt });
+          if (event === 'dies' || (event === 'ltb' && evt.to === 'graveyard')) for (const x of this.rules().triggerExtra) if (x.dying && (!x.scope || (x.src && x.src.attachedTo === src) || (x.emblems && (this.emblems || []).some(em => em.obj === src))) && TLV.dyingFits(G, x, evt.obj, mine, F)) this.queue.push({ src, rec, evt });
         }
       }
     }
@@ -4839,6 +4851,8 @@ class Game {
   }
   /** This turn at the table (an extra turn is a new one): "a later turn" (plot, warp). */
   turnMark() { const T = this.table; return T ? T.round + ':' + (T.active ? T.active.seat + ':' + (T.active.turnSeq || 0) : '-') : String(this.turnSeq || 0); }
+  /** trip3 (Fblthp, Lost on the Range): a permanent of ours lets us plot the top card of our library (read/keyword.js plotTop). */
+  plotTopOk() { return this.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && !o.neutered && !o.blank && !this.isForeign(o) && RKW.plotTop(o.def)); }
   /** Mark a card in its owner's exile as plotted (702.170c-d) and let "when this card becomes plotted" trigger. */
   plot(obj, why) {
     const h = obj.home || this;
@@ -5324,6 +5338,14 @@ class Game {
    *  this way.": cast from exile now (the trigger resolving: no timing), its cost less N generic (Game#castable playLess). */
   tickCast(o) {
     if (o.zone !== 'exile' || !o.tick) return;
+    if (o.tick.free) {   // trip3 (Alaundo the Seer): without paying its mana cost; a creature spell gains haste until end of turn
+      const info = this.castable(o, 'free');
+      if (!info) { this.note(`    ${o.def.name} can't be cast now: it stays in exile`); return; }
+      if (this.pilot.castSuspended && !this.pilot.castSuspended(this, o)) { this.note(`    ${o.def.name} stays in exile`); return; }
+      this.note(`${o.def.name} is cast from exile without paying its mana cost`);
+      if (o.tick.haste && o.def.isCreature) o.castHasteKey = this.turnKey;
+      this.cast(o, info); return;
+    }
     const less = o.tick.less || 0, pu = o.playableUntil, pl = o.playLess;
     o.playableUntil = Infinity; o.playLess = less;
     let info = null;
@@ -7039,6 +7061,12 @@ class Game {
       if (alt && K2_ALT.has(mode)) { const kc = RKW.k2Cost(d, mode); if (kc) base = parseCost(kc.mana); }
       if (alt && P50_ALT.has(mode) && d.keywords.has(mode)) { const ac = RKW.altCost(d, mode); if (ac) base = parseCost(ac.mana);
         if (ac && ac.cut === 'commanderMv') { const mv = Math.max(0, ...[this.commander, this.commander2].filter(c => c && (c.zone === 'battlefield' || c.zone === 'command')).map(c => c.def.mv || 0)); base = Object.assign({}, base, { generic: Math.max(0, base.generic - mv), pips: base.pips.slice() }); } } }   // (unread: Game#castable refuses)   // granted flashback / escape: its mana cost or the grant's   // granted flashback: its mana cost
+    // trip3 (Henzie "Toolbox" Torre): a granted blitz costs the card's mana cost, less each "blitz costs you pay cost {N} less for each time
+    // you've cast your commander from the command zone" (read/cost.js scope 'alt_cut')
+    if (mode === 'blitz' && !d.alternative.some(a => a.name === 'blitz') && this.grantKwCard(obj, 'blitz')) base = cloneCost(d.cost);
+    if (mode === 'blitz') for (const o of this.bf) { if (o.neutered || o.phasedOut) continue; for (const r of o.def.statics || []) for (const e of (r.a && r.a.effects) || []) {
+      if (e.op !== 'cost_reduction') continue; const rk = RC.read(e, r.a, o.def); if (!rk || rk.scope !== 'alt_cut' || rk.mode !== 'blitz' || !this.active(o, r)) continue;
+      base = Object.assign({}, base, { generic: Math.max(0, base.generic - rk.n * (this.you.commanderCasts || 0)), pips: base.pips.slice() }); } }
     if (mode === 'miracle' && !d.alternative.some(a => a.name === 'miracle')) { const mg = this.miracleGrant(obj); if (mg && mg.cost) base = parseCost(mg.cost); else if (mg) { base = cloneCost(d.cost); base.generic = Math.max(0, base.generic - mg.cut); } }   // T114: its mana cost reduced by {N}
     if (mode === 'foretell' && obj.foretoldCut != null && !(d.keywords.has('foretell') && d.alternative.some(a => a.name === 'foretell'))) { base = cloneCost(d.cost); base.generic = Math.max(0, base.generic - obj.foretoldCut); }   // e2 (Ethereal Valkyrie): foretold by another card, its mana cost reduced by {N}
     if (mode === 'mutate') { const ru = RKW.kw(d, 'mutate'); if (ru && ru.cost) base = parseCost(ru.cost); }   // K6b: the cost read/keyword.js reads
@@ -7402,8 +7430,11 @@ class Game {
     // Plot (702.170a): a special action of the card's owner from hand, as a sorcery (own turn, main phase, empty stack):
     // pay the plot cost and exile it face up; it becomes plotted. Not a spell: no tax, no "cast" triggers.
     if (mode === 'plot_exile') {
-      if (obj.zone !== 'hand' || !obj.def.plot || !this.sorceryOk()) return null;
-      const cost = parseCost(obj.def.plot);
+      // trip3 (Fblthp, Lost on the Range; read/keyword.js plotTop): the top card of your library, a nonland card, its plot cost its mana cost
+      const top = obj.zone === 'library' && this.you.library[0] === obj && !obj.def.isLand && this.plotTopOk();
+      if ((obj.zone !== 'hand' || !obj.def.plot) && !top) return null;
+      if (!this.sorceryOk()) return null;
+      const cost = top && !(obj.zone === 'hand') ? cloneCost(obj.def.cost) : parseCost(obj.def.plot);
       const plan = this.planPay(cost);
       return plan ? { cost, plan, x: 0, mode, delve: 0, convoke: [], kicks: 0, spree: null, buyback: false } : null;
     }
@@ -7438,7 +7469,7 @@ class Game {
     }
     const exileEffect = this.table && effects.creatureExileEffect(d);
     if (exileEffect && exileEffect.n?.kind !== 'x' && !effects.exileCreatureTargets(this, obj, true).length) return null;
-    if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode) && !(mode === 'miracle' && this.miracleGrant(obj)) && !(mode === 'madness' && this.grantKwCard(obj, 'madness')) && !(mode === 'evoke' && this.evokeGrant(obj)) && !(mode === 'foretell' && obj.foretoldCut != null)) return null;   // (e2 Ethereal Valkyrie: foretold by another card)   // T114: a granted miracle
+    if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode) && !(mode === 'miracle' && this.miracleGrant(obj)) && !(mode === 'madness' && this.grantKwCard(obj, 'madness')) && !(mode === 'evoke' && this.evokeGrant(obj)) && !(mode === 'blitz' && this.grantKwCard(obj, 'blitz')) && !(mode === 'foretell' && obj.foretoldCut != null)) return null;   // (e2 Ethereal Valkyrie: foretold by another card)   // T114: a granted miracle
     // An evoke cost that is not mana ("Evoke—Exile a white card from your hand": read/cost.js) is paid by the seat that
     // chooses what to exile (legal.js substInfo / pilot.js pitchCast): never cast for nothing.
     if (mode === 'evoke' && this._pitchEvoke !== obj && d.alternative.some(a => a.name === 'evoke' && RC.alternative(a, d).kind !== 'mode')) return null;
@@ -8110,7 +8141,7 @@ class Game {
       const any = Object.assign({}, f, { controller: null });
       // T326: "… that shares a card type with it" (Daring Thief, Legerdemain) names the other target: a pair the effect checks on
       // resolution (601.2c), not a quality of this one alone; whether any target is there is asked without it
-      if (any.text && / that shares (?:a (?:card|permanent|creature) type|one of those types) with (?:it|that [a-z]+)$/i.test(any.text)) { const t = any.text.replace(/ that shares (?:a (?:card|permanent|creature) type|one of those types) with (?:it|that [a-z]+)$/i, ''); any.text = t; any.rdq = null; any.textHead = null; if (/^(?:permanent|creature|artifact)?(?: an opponent controls| you control)?$/i.test(t)) delete any.text; }
+      if (any.text && / that shares (?:a (?:card|permanent|creature) type|one of those types) with (?:it|that [a-z]+)$/i.test(any.text)) { const t = any.text.replace(/ that shares (?:a (?:card|permanent|creature) type|one of those types) with (?:it|that [a-z]+)$/i, ''); any.text = t; any.rdq = null; any.textHead = null; if (/^(?:permanent|creature|artifact)?(?: an opponent controls| you control)?$/i.test(t) || /^another player controls$/i.test(t)) delete any.text; }   /* (trip3: "another player controls", Confusion in the Ranks: the entering one's controller's others; effects.js exchange evtPair) */
       const own = f.controller === 'you', theirs = f.controller === 'opp';
       if (f.zone === 'graveyard' || e.zone_from === 'graveyard') {
         const gys = own ? [this.you.graveyard] : [this.you.graveyard].concat(this.table ? this.livingOpps().map(p => p.game.you.graveyard) : []);
@@ -8314,9 +8345,10 @@ class Game {
     }
     if (info.mode === 'plot_exile') {
       this.pay(info.plan);
-      this.note(`plot ${obj.def.name} (pays ${obj.def.plot} and exiles it face up from hand)`);
+      const fromTop = obj.zone === 'library';
+      this.note(`plot ${obj.def.name} (pays ${fromTop ? (obj.def.cost && obj.def.cost.raw) || 'its mana cost' : obj.def.plot} and exiles it face up from ${fromTop ? 'the top of the library' : 'hand'})`);
       this.move(obj, 'exile');
-      this.emit('exiled_from_hand', { obj });
+      if (!fromTop) this.emit('exiled_from_hand', { obj });
       if (obj.zone === 'exile') this.plot(obj, 'plot');
       this.flush();
       return;
@@ -8733,6 +8765,18 @@ class Game {
       this.castCtrWatch = this.castCtrWatch.filter(w => seq === w.seq || (seq === w.seq + 1 && mine));
       for (const w of this.castCtrWatch) { const k = this.givePlayerCounter(w.kind, w.n, w.by); if (k > 0) this.note(`    ${w.name}: ${this.name} gets ${w.n} ${w.kind} counter${w.n !== 1 ? 's' : ''} (cast a spell)`); }
     }
+    // trip3 (Havengul Lich, effects.js cast_copy_acts): "When you cast it this turn, this creature gains all activated abilities of
+    // that card until end of turn": a delayed trigger of the permanent that let it be cast
+    { const real = obj.stolen && obj.stolen.card ? obj.stolen.card : obj, w = real.castGrantActs || obj.castGrantActs;
+      if (w) { real.castGrantActs = obj.castGrantActs = null;
+        if (w.g === this && w.key === this.turnKey) this.queueDelayed(w.src, `${w.src.def.name} — when you cast ${d.name} this turn, it gains its activated abilities`, { run: () => {
+          const h = w.src; if (h.zone !== 'battlefield' || (h.bfEntries || 0) !== w.entry) return;
+          const until = this.table ? this.table.turnId() : this.turnKey, acts = (d.activated || []).filter(r => r && r.a && !r.levelUp), manas = (d.manaAbilities || []).filter(r => r && r.a);
+          const mk = (r, k) => ({ a: r.a, idx: 'gained:cast:' + k + ':' + obj.id + ':' + r.idx, granted: true, until, entry: w.entry, ts: BLANK.stamp(this), from: d.name });
+          h.gainedActs = (h.gainedActs || []).filter(r => r.entry === w.entry).concat(acts.map(r => mk(r, 'act')));
+          if (manas.length) h.gainedMana = (h.gainedMana || []).filter(r => r.entry === w.entry).concat(manas.map(r => mk(r, 'mana')));
+          this.note(`    ${h.def.name} gains the activated abilities of ${d.name} (${acts.length + manas.length}) until end of turn`); this.dirty();
+        } }); } }
     this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: aimed, nTargets: pre ? effects.targetCount({ ctx: pre }) : aimed.length, castLog: this.you.castLog.slice(), expend });   // (T289 nTargets: a player counted, 115.7a)
     // Volo's Journal: "Whenever you cast a creature spell, note one of its creature types that hasn't been noted" — kept on the Journal.
     // A triggered ability: it goes on the stack above the spell and the type is chosen as it resolves.

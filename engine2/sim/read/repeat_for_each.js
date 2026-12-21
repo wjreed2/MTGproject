@@ -69,6 +69,14 @@ function readWords(s, e, a, kind, def) {
       const kws = [km[1]].concat(km[3].split(/,? and |, /).map(x => x.trim()).filter(Boolean));
       if (kws.every(k => KC.includes(k))) return { form: 'kw_mirror', kws };
     } }
+  // trip3 (Feather, Radiant Arbiter): "you may choose any number of other creatures that spell could target and pay {2} for each of those
+  // creatures. If you do, for each of those creatures, copy that spell. The copy targets that creature.": the cast spell (the trigger's
+  // event), one copy aimed at each creature chosen and paid for (effects.js 'pay_copy_each'); the copy under it is this reading's (rdBy)
+  { const pm = /^you may choose any number of other creatures that spell could target and pay ((?:\{[^}]+\})+) for each of those creatures\. if you do, for each of those creatures, copy that spell\. the copy targets that creature\.?$/.exec(lc(e.text || s || '').trim());
+    if (pm && sub.length === 1 && sub0.op === 'copy_spell') {
+      try { Object.defineProperty(sub0, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); Object.defineProperty(sub0, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+      return { form: 'pay_copy_each', cost: pm[1].toUpperCase() };
+    } }
   // T326 (Judgment of Alexander): "each commander creature you control deals damage equal to its power to that creature" under "Whenever
   // damage from a creature is prevented this way": the prevention's rider does it (read/prevent_damage.js cmd_strike, prevent.js)
   if (/^each commander creature you control deals damage equal to its power to that creature\.?$/.test(lc(s).trim()) && e.condition && /^whenever damage from a creature is prevented this way\.?$/i.test(String(e.condition.text || '').trim())) return { form: 'by', by: 'prevent_damage' };

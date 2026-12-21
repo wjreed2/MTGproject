@@ -432,6 +432,10 @@ function read(e, a, def) {
   // e2 (Herigast, Erupting Nullkite): "Each creature spell you cast has emerge. The emerge cost is equal to its mana cost.": granted to
   // creature cards cast from hand, the cost their own mana cost (live/legal.js altOf: rd.cost 'mana_cost')
   if (rd.kw === 'emerge' && kind === 'static' && /^each creature spell you cast has emerge\. the emerge cost is equal to its mana cost\.?$/i.test(String(at || '').trim())) { rd.form = 'card_grant'; rd.zone = 'hand'; rd.cost = 'mana_cost'; rd.cardType = 'creature'; return (e.rd = rd); }
+  // trip3 (Henzie "Toolbox" Torre): "Each creature spell you cast with mana value 4 or greater has blitz. The blitz cost is equal to its
+  // mana cost.": granted to those creature cards in your hand (Game#grantKwCard: cardType, mvMin; Game#castable / #spellCost 'blitz')
+  { const bm = rd.kw === 'blitz' && kind === 'static' && /^each creature spell you cast with mana value (\d+) or greater has blitz\. the blitz cost is equal to its mana cost\.?/i.exec(String(at || '').trim());
+    if (bm) { rd.form = 'card_grant'; rd.zone = 'hand'; rd.cost = 'mana_cost'; rd.cardType = 'creature'; rd.mvMin = +bm[1]; delete rd.unread; return (e.rd = rd); } }
   // trip3 (Falkenrath Gorger): "Each Vampire creature card you own that isn't on the battlefield has madness. The madness cost is equal
   // to its mana cost.": granted to those cards wherever they are but the battlefield (Game#discard, Game#castable 'madness')
   if (rd.kw === 'madness' && kind === 'static' && /^each [a-z ]+ cards? you own that (?:isn't|aren't) on the battlefield ha(?:s|ve) madness\. the madness cost is equal to its mana cost\.?$/i.test(String(at || '').trim())) { rd.form = 'card_grant'; rd.zone = 'anywhere'; rd.cost = 'mana_cost'; delete rd.unread; return (e.rd = rd); }
@@ -477,6 +481,9 @@ function read(e, a, def) {
     if ((kind !== 'static' || (def && !def.isPermanent)) && /\bif you do, it becomes plotted\b/.test(la) && !/\binstead of putting it\b/.test(la)) { rd.form = 'plotted'; return (e.rd = rd); }
     // "exile that spell instead of putting it into your graveyard as it resolves. If you do, it becomes plotted" (Lilah): read/exile.js stack_instead plot
     if (/\binstead of putting it into (?:your|its owner'?s) graveyard as it resolves\. if you do, it becomes plotted\b/.test(la)) { rd.form = 'read_elsewhere'; rd.where = 'exile.js'; return (e.rd = rd); }
+    // trip3 (Fblthp, Lost on the Range): "The top card of your library has plot. The plot cost is equal to its mana cost.": Game#castable
+    // plot_exile from the top of the library (read/keyword.js plotTop)
+    if (kind === 'static' && def && def.isPermanent && /^the top card of your library has plot\. the plot cost is equal to its mana cost\.?$/.test(la.trim()) && require('./keyword').plotTop(def)) { rd.form = 'read_elsewhere'; rd.where = 'game.js plot_exile top'; rd.ownQual = true; return (e.rd = rd); }
     rd.unread = 'granted plot: ' + la.slice(0, 120); return (e.rd = rd);
   }
   // Unearth granted to graveyard cards: "Each Sliver creature card in your graveyard has unearth {2}" (Dregscape Sliver),
@@ -651,6 +658,10 @@ function read(e, a, def) {
     { const sm = kind === 'static' && /^(?:[a-z][a-z' -]* — )?this spell has ([a-z]+) as long as (.+?)\.?$/.exec(la);
       if (sm && sm[1] === K) { let c = null; try { c = require('./branch').read({ text: 'if ' + sm[2] }); } catch (_) { c = null; }
         if (c && !c.unread && c.k !== 'text') { rd.form = 'self_spell'; rd.cond = 'if ' + sm[2]; rd.condRead = true; return (e.rd = rd); } } }
+    // trip3 (Bigger on the Inside: Enchanted permanent has "{T}: Target player adds two mana of any one color. The next spell they cast
+    // this turn has cascade."): the next spell of the player who got the mana (effects.js spell_next who 'adds_target': the add_mana's pick)
+    if ((m = /(?:^|"|: )target player adds [^."]+\. the next spell they cast this turn has ([a-z]+)\.?"?\.?$/.exec(la)) && m[1] === K) {
+      rd.form = 'spell_next'; rd.spell = { type: null, non: null, from: null }; rd.who = 'adds_target'; return (e.rd = rd); }
     if (K === 'cascade' && kind !== 'static' && /\bas you cast spells from your hand this turn, they gain cascade\b/.test(la)) { rd.form = 'spell_turn'; rd.spell = { type: null, non: null, from: 'hand' }; return (e.rd = rd); }
     rd.unread = 'spells granted ' + K + ': ' + la; return (e.rd = rd);
   }

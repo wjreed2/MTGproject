@@ -93,7 +93,7 @@ function cardFacts(def) {
     // (T326: "put a card exiled with it into its owner's graveyard", Foreboding Steamboat: 'linked_to_gy')
     // (T257: "if a card is exiled with it" / "if there are cards exiled with it" (Smirking Spelljacker): its own exiles, 607.2a)
     // (e2 The Aesir Escape Valhalla: a later chapter's "the exiled card" is the one chapter I exiled, linked to the Saga, 607.2a)
-    marks: (/\bthis saga\b/.test(dt) && /\bii — [^\n]*\bthe exiled card\b|\biii — [^\n]*\bthe exiled card\b/.test(dt)) || /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bassimilate an? (?:[a-z]+ )?card exiled with it\b|\bbecome a copy of an? (?:[a-z]+ )?card exiled with (?:it|~)(?!\w)|\bleaves the battlefield, each player returns to (?:the battlefield|their hand) all cards they own exiled with it\b|\b(?:all|each) (?:(?:permanent|creature|artifact|enchantment|land|instant|sorcery) )?cards? exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b|\bif (?:a card is|there are (?:[a-z0-9]+ or more )?cards) exiled with it\b|\bput an? (?:[a-z]+ )?card exiled with it into its owner'?s graveyard\b|\bas long as a card exiled with it has [a-z ]+\b|\bleaves the battlefield, the exiled card'?s owner may cast that card\b|\b(?:dies|leaves the battlefield), put the cards exiled with it into their owners?'?s?'? hands?\b|\bfor as long as you control [^,]+, you may play one of the exiled cards\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
+    marks: (/\bthis saga\b/.test(dt) && /\bii — [^\n]*\bthe exiled card\b|\biii — [^\n]*\bthe exiled card\b/.test(dt)) || /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bassimilate an? (?:[a-z]+ )?card exiled with it\b|\bbecomes? a copy of (?:an?|target) (?:[a-z]+ )?card exiled with (?:it|~)(?!\w)|\bleaves the battlefield, each player returns to (?:the battlefield|their hand) all cards they own exiled with it\b|\b(?:all|each) (?:(?:permanent|creature|artifact|enchantment|land|instant|sorcery) )?cards? exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b|\bif (?:a card is|there are (?:[a-z0-9]+ or more )?cards) exiled with it\b|\bput an? (?:[a-z]+ )?card exiled with it into its owner'?s graveyard\b|\bas long as a card exiled with it has [a-z ]+\b|\bleaves the battlefield, the exiled card'?s owner may cast that card\b|\b(?:dies|leaves the battlefield), put the cards exiled with it into their owners?'?s?'? hands?\b|\bfor as long as you control [^,]+, you may play one of the exiled cards\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
     // (T291: "…return the exiled card to its owner's hand" (Mesmeric Fiend, Angel of Serenity): the same link, to the hand)
     link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to (?:the battlefield under (?:its|their) owner'?s'? control|(?:its|their) owners?'?s?'? hands?)\b/.test(dt)
       || /\bwhen this [a-z]+ leaves the battlefield, put the exiled cards? onto the battlefield under (?:its|their) owner'?s'? control\b/.test(dt)   // (T326, Savior of Ollenbock)
@@ -110,6 +110,7 @@ function convokeShare(e) {
   return !!o && !!o.all && JSON.stringify(o.types || []) === '["creature"]' && (!o.text || o.text === CONVOKE_SHARE_TEXT) && /^exile all creatures except those that share a creature type with a creature that convoked this spell\.?$/i.test(String(e.text || '').trim());
 }
 const DOG = /^separate all creature cards in your graveyard into two piles\. exile the pile of an opponent'?s choice and return the other to the battlefield\.?$/;
+const STORM_RUN = /^whenever a player casts a spell from their hand, that player exiles it, then exiles cards from the top of their library until they exile a card that shares a card type with it\. that player may cast that card without paying its mana cost\. then they put all cards exiled with (?:this enchantment|~) on the bottom of their library in a random order\.?$/;
 function read(e, a, def, cl) {
   if (!e || e.op !== 'exile') return null;
   { const ga = require('./clauses').grantedAbility(e, a); if (ga) { a = ga; cl = undefined; } }   // T326 (Duelist's Flame): a granted quoted ability's own
@@ -136,6 +137,16 @@ function read(e, a, def, cl) {
   // e2 (Lich's Mastery): "exile a permanent you control or a card from your hand or graveyard": one of yours from any of those
   // zones, your choice (effects.js 'own_any')
   if (/^exile a permanent you control or a card from your hand or graveyard$/.test(words)) { rd.form = 'own_any'; return rd; }
+  // trip3 (Expose the Culprit): "Exile any number of face-up creatures you control with disguise in a face-down pile, shuffle that pile,
+  // then cloak them.": the creatures chosen, exiled and cloaked again in a random order (effects.js exile 'disguise_pile'); the
+  // data's "then cloak them" after it is this reading's (rdBy)
+  if (/^exile any number of face-up creatures you control with disguise in a face-down pile, shuffle that pile,?(?: then cloak them)?$/.test(words)) {
+    rd.form = 'disguise_pile'; rd.ownQual = true;
+    const lists = [(a && Array.isArray(a.effects)) ? a.effects : []].concat(...((a && a.effects) || []).filter(x => x && x.op === 'modal' && x.modes && Array.isArray(x.modes.options)).map(x => x.modes.options));
+    const sibs = lists.find(l => Array.isArray(l) && l.includes(e)) || [], nx = sibs[sibs.indexOf(e) + 1] || null;
+    if (nx && nx.op === 'reanimate' && /^then cloak them\.?$/i.test(String(nx.text || '').trim())) try { Object.defineProperty(nx, 'rdBy', { value: 'exile', enumerable: false, configurable: true, writable: true }); Object.defineProperty(nx, 'rd', { value: { key: 'by:exile', form: 'by', by: 'exile' }, enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+    return rd;
+  }
   classify(e, rd, words, at, def, a);
   if (ux && rd.form === 'it') { rd.it = 'aim_prev'; delete rd.anaphor; }   // (T326 Meticulous Excavation: the return's target, effects.js)
   // T326 (Disorienting Choice): "For each opponent, choose up to one target … that player controls. For each permanent chosen this
@@ -252,7 +263,9 @@ function classify(e, rd, w, at, def, a) {
   // a replacement's "instead" (rules.js reads the replacement; Dauthi Voidwalker, Rest in Peace)
   // (trip3 Dermotaxi: "Imprint — As this Vehicle enters, exile a creature card from a graveyard": not an "instead", the exile run as it
   // enters (read/replacement.js enters_exile): read below as a graveyard exile)
-  if (a && a.kind === 'replacement' && !(/^exile an? (?:[a-z]+ )?card from (?:a|your|an opponent's) graveyard$/.test(w) && /^(?:imprint — )?as (?:~|this [a-z]+) enters, exile an? /.test(lc(a.text || '').trim()))) return set('replace');
+  // (trip3 Mimeoplasm, Revered One: "As ~ enters, exile up to X creature cards from your graveyard. It enters with …": the same)
+  if (a && a.kind === 'replacement' && !(/^exile an? (?:[a-z]+ )?card from (?:a|your|an opponent's) graveyard$/.test(w) && /^(?:imprint — )?as (?:~|this [a-z]+) enters, exile an? /.test(lc(a.text || '').trim()))
+    && !(/^exile up to x creature cards from your graveyard$/.test(w) && /^as [a-z ,'-]+ enters, exile up to x creature cards from your graveyard\. it enters with /.test(lc(a.text || '').trim()))) return set('replace');
   // (T288: "back" only when the ability says "return it to your hand at the beginning of the next end step" (Feather); "exile that
   // card with a dream counter on it instead …" (Goliath Daydreamer) puts that counter on it and leaves it in exile)
   // T326 (Gandalf of the Secret Fire): a cast trigger's "exile that card with three time counters on it instead of …" (no zone
@@ -310,6 +323,10 @@ function classify(e, rd, w, at, def, a) {
       rd.withCtr = ct[1]; return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: false, thatPlayer: false, xTargets: false, ctlMay: true }); }
     if (ct && ct[1] !== 'time' && !(nx && nx.op === 'put_counter') && (ct[2] === 'them' || /\bits controller may exile\b/.test(w))) {
       rd.unread = 'exiled with a counter: ' + w; return set('unread'); } }
+  // trip3 (Lukka, Coppercoat Outcast): "exile target creature you control, then reveal cards from the top of your library until …" with
+  // no words of its own: the reveal-until is the next effect's (read/reveal.js ref 'exiled')
+  { const m5 = /, then reveal cards from the top of your library until [^.]*$/.exec(w), L = m5 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
+    if (m5 && !lc(e.text) && nx && nx.op === 'reveal' && /^exile target [a-z ]+$/.test(w.slice(0, m5.index))) w = w.slice(0, m5.index); }
   // T218: "exile it and you create a <token>" (Curse of Clinging Webs) with no words of its own: the token is the next effect's
   { const m2 = / and (?:you )?create an? [^.]*\btoken\b[^.]*$/.exec(w), L = m2 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
     if (m2 && nx && nx.op === 'create_token') w = w.slice(0, m2.index); }
@@ -381,7 +398,17 @@ function classify(e, rd, w, at, def, a) {
   // the trigger is about, still on the stack (not this permanent: from 'stack' read it as the source's own spell, which it is not);
   // T326 (Eye of the Storm): "Whenever a player casts an instant or sorcery card, exile it.", any player's spell
   if (w === 'exile it' && a && a.trigger && a.trigger.event === 'cast_spell' && !isSpellCard && /^whenever (?:you cast [^.]*?\bspells?\b|a player casts an? [^.]*?\b(?:spell|card)\b)[^.]*?, exile it(?:, then\b|\.)/.test(lc(a.text || '').replace(/^[^—]*—\s*/, ''))) return set('evt_spell');
-  if (!isSpellCard && a && a.trigger && a.trigger.event === 'cast_spell' && /^whenever a player casts an? [^,.]*?\b(?:spell|card), exile it$/.test(w)) return set('evt_spell');   // (T326 Eye of the Storm: the words carry the head)
+  if (!isSpellCard && a && a.trigger && a.trigger.event === 'cast_spell' && /^whenever a player casts an? [^,.]*?\b(?:spell|card), exile it$/.test(w)) return set('evt_spell');
+  // trip3 (Knowledge Pool, Possibility Storm): "Whenever a player casts a spell from their hand, that player exiles it": the cast spell,
+  // any player's, from the stack (marked as exiled with this permanent when its other words name such cards: Game rd.marks)
+  if (!isSpellCard && a && a.trigger && a.trigger.event === 'cast_spell' && /^(?:then )?that player exiles it$/.test(w) && /^whenever a player casts a spell from their hand, that player exiles it\b/.test(lc(a.text || ''))) {
+    // (Possibility Storm: the rest of the sentence is this exile's run: exile from the top until a card that shares a card type with it,
+    // that player may cast it free, then every card exiled with this enchantment to the bottom of its owner's library, at random; the
+    // reveal, play_from_zone and tuck after it are its words: rdBy)
+    if (STORM_RUN.test(lc(a.text || '').replace(/\s+/g, ' ').trim())) { const i = (a.effects || []).indexOf(e);
+      for (const x of (a.effects || []).slice(i + 1)) if (x && ['reveal', 'play_from_zone', 'tuck'].includes(x.op)) try { Object.defineProperty(x, 'rdBy', { value: 'exile', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+      return set('evt_spell', { storm: true, marks: true }); }
+    return set('evt_spell'); }   // (T326 Eye of the Storm: the words carry the head)
   // T326: "When you cast this spell from anywhere other than exile, exile it with three time counters on it. It gains suspend."
   // (Rory Williams): its own cast trigger exiles the spell from the stack with that many time counters (evt_spell, rd.time)
   { const tm = a && a.trigger && a.trigger.event === 'cast_spell' && /^when you cast this spell\b/.test(lc(a.text || '').replace(/^[^—]*—\s*/, '')) && /^exile it with (an?|one|two|three|four|five|six|\d+) time counters? on it$/.exec(w);

@@ -405,6 +405,8 @@ function read(rec, def) {
   if (!rd.unread && !rd.condRead && tr.condition && /^choose one that hasn'?t been chosen(?: this turn)?$/i.test(String(tr.condition.text || '').trim()) && /, choose one that hasn'?t been chosen(?: this turn)? —/i.test(String(rec.a.text || ''))) rd.condRead = true;
   // T326 (Ink-Treader Nephilim): "…, if that spell targets only this creature, …": the intervening if is the head's "that targets only ~"
   if (!rd.unread && !rd.condRead && !rd.targets && tr.condition && /^if that spell targets only (?:this creature|~)$/i.test(String(tr.condition.text || '').trim())) { rd.targets = { k: 'self', only: true }; rd.condRead = true; }
+  // trip3 (Feather, Radiant Arbiter): the data's condition "that targets only <full name>" restates the head's "that targets only ~"
+  if (!rd.unread && !rd.condRead && rd.targets && rd.targets.k === 'self' && rd.targets.only && tr.condition && def && String(tr.condition.text || '').trim().toLowerCase() === 'that targets only ' + String(def.name || '').toLowerCase()) rd.condRead = true;
   if (!rd.unread && rd.gyAct && tr.condition && /^you cast a spell from your graveyard or activate an ability of a card in your graveyard$/i.test(String(tr.condition.text || '').trim())) rd.condRead = true;
   if (rd.paidBySrc && tr.spentFrom) rd.spentText = tr.spentFrom;   // T342: that one of its mana abilities (cards.js splitSpentRider)
   Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
