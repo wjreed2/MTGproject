@@ -157,7 +157,7 @@ function classify(rec) {
   if (raidBr) { const r0 = classify({ a: Object.assign({}, a, { effects: [raidBr] }) }); return r0 && r0.kind === 'clone' ? Object.assign(r0, { raid: true }) : null; }
   if ((ev === 'etb' || (ev === 'enters the battlefield' && /\benter as a copy of\b/.test(lc(a.text))) || (ev === 'enters or is turned face up' && /^as this creature enters or is turned face up, you may choose another creature\b/.test(lc(a.text)))) && (e.op === 'clone' || e.op === 'copy_permanent')) {   // (T326 Vesuvan Shapeshifter: entering or turned face up)   // (T326 Quicksilver Gargantuan, Protean Raider: the data's event words)
     const rd = require('./copy_permanent').read(e, a, null);
-    if (rd && rd.form === 'others_enter_host') return { kind: 'read_elsewhere' };   // T326 (Infinite Reflection): Game#_entered othersEnterHost
+    if (rd && (rd.form === 'others_enter_host' || rd.form === 'others_enter_self')) return { kind: 'read_elsewhere' };   // T326 (Infinite Reflection): Game#_entered othersEnterHost
     if (rd && rd.form === 'enter') {
       if (rd.unread) return null;
       const ex = rd.except || {};

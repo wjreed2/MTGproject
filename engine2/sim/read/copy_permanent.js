@@ -198,6 +198,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    the exile took (608.2h: as it last existed), on the Aura's host, for as long as the Aura stays on the battlefield: form 'aura_host'
   if (t === 'enchanted creature becomes a copy of that creature until this aura leaves the battlefield' && prev && prev.op === 'exile' && prev.target && prev.target.n_targets) { rd.form = 'aura_host'; return rd; }
   if (a && a.kind === 'triggered' && t === 'each other nontoken creature you control becomes a copy of that creature' && /^when (?:this aura|~) enters attached to a creature, /.test(aw)) { rd.form = 'others_into_host'; return rd; }
+  // ── c5 (Essence of the Wild): "Creatures you control enter as a copy of this creature." (614.1c on every creature of yours entering,
+  //    tokens too: Game#_entered othersEnterSelf) ──
+  if (a && a.kind === 'replacement' && t === 'enter as a copy of this creature' && aw.replace(/\.$/, '') === 'creatures you control enter as a copy of this creature') { rd.form = 'others_enter_self'; return rd; }
   if (a && a.kind === 'replacement' && t === 'enter as a copy of enchanted creature' && aw.replace(/\.$/, '') === 'nontoken creatures you control enter as a copy of enchanted creature') { rd.form = 'others_enter_host'; return rd; }
   // ── T326 (Vesuvan Shapeshifter): "As this creature enters or is turned face up, you may choose another creature on the battlefield. If
   //    you do, until this creature is turned face down, it becomes a copy of that creature, except it has "…"": the enter copy's reading
@@ -690,4 +693,10 @@ function othersEnterHost(def) {
   if (def._oeh === undefined) Object.defineProperty(def, '_oeh', { value: (def.replacements || []).some(r => { const a = r && (r.a || r); return a && a.kind === 'replacement' && (a.effects || []).some(e => e && e.op === 'clone' && (read(e, a, def) || {}).form === 'others_enter_host'); }), enumerable: false, configurable: true, writable: true });
   return def._oeh;
 }
-module.exports = { parse, read, of, enterOf, othersEnterHost };
+/** c5 (Essence of the Wild): does this permanent say "Creatures you control enter as a copy of this creature"? */
+function othersEnterSelf(def) {
+  if (!def) return false;
+  if (def._oes === undefined) Object.defineProperty(def, '_oes', { value: (def.replacements || []).some(r => { const a = r && (r.a || r); return a && a.kind === 'replacement' && (a.effects || []).some(e => e && e.op === 'clone' && (read(e, a, def) || {}).form === 'others_enter_self'); }), enumerable: false, configurable: true, writable: true });
+  return def._oes;
+}
+module.exports = { parse, read, of, enterOf, othersEnterHost, othersEnterSelf };

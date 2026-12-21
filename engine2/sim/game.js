@@ -1861,6 +1861,12 @@ class Game {
       const ir = this.bf.find(x => x !== obj && x.attachedTo && x.attachedTo !== obj && x.attachedTo.zone === 'battlefield' && !x.neutered && !x.phasedOut && RCP.othersEnterHost(x.def));
       if (ir) { const o2 = ir.attachedTo, base = copyFace(o2.blank && o2.blank.def0 ? o2.blank.def0 : o2.frontDef && !o2.def.isBack && !o2.cloneOf ? o2.frontDef : LAY.own(o2));
         obj.frontDef = obj.def; obj.cloneOf = base; obj.def = base; this.note(`    ${obj.frontDef.name} enters as a copy of ${base.name} (${ir.def.name})`); } }
+    // c5 (Essence of the Wild, read/copy_permanent.js othersEnterSelf): "Creatures you control enter as a copy of this creature" (614.1c):
+    // every creature of this player's entering, tokens too, as that permanent's copiable values are now (707.2)
+    if (!obj.frontDef && obj.def.isCreature) { const RCP = require('./read/copy_permanent');
+      const es = this.bf.find(x => x !== obj && x.zone === 'battlefield' && !x.neutered && !x.phasedOut && RCP.othersEnterSelf(x.def));
+      if (es) { const base = copyFace(es.blank && es.blank.def0 ? es.blank.def0 : es.frontDef && !es.def.isBack && !es.cloneOf ? es.frontDef : LAY.own(es));
+        obj.frontDef = obj.def; obj.cloneOf = base; obj.def = base; this.note(`    ${obj.frontDef.name} enters as a copy of ${base.name}`); } }
     // ea806f (Dermotaxi, read/replacement.js enter_exile_gy): "As this Vehicle enters, exile a creature card from a graveyard": one card of
     // that type from any graveyard, linked to it (607.2a: exiledWith; imprinted)
     if (!obj.isToken) for (const rec of obj.def.replacements || []) {

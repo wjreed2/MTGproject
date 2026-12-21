@@ -3448,5 +3448,49 @@ row("Noxious Vapors: my hand Bolt, Shivan Dragon, Lightning Helix, Counterspell,
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Falcon, Winged Wonder: enters, creates Redwing (1/1 flying, \"Whenever Redwing attacks, surveil 1.\")");
+row("Falcon, Winged Wonder: enters: Redwing made; Redwing attacks: surveil 1", () => {
+  const H = mk({ me: ['Falcon, Winged Wonder', 'Hill Giant x20'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  H.cast('me:Falcon, Winged Wonder', { pool: ['U', 'U', 'C', 'C', 'C'] });
+  const rw = g.bf.find(o => o.def.name === 'Redwing');
+  check('Redwing: a 1/1 legendary flying Bird Scout token', rw && H.pt('me:Redwing') === '1/1' && H.kws('me:Redwing').includes('flying') && rw.isToken, [H.bf('me'), rw && H.kws('me:Redwing')]);
+  rw.sick = false;
+  H.turn('me', { attack: [['me:Redwing', 'op']] });
+  check('surveil 1 on the attack; op dealt 1', H.log(/surveil/i).length >= 1 && op.you.life === 39, [op.you.life, H.log(/surveil|Redwing/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Essence of the Wild: creatures you control enter as a copy of this creature");
+function eotw() {
+  const H = mk({ me: ['Essence of the Wild', 'Grizzly Bears', 'Raise the Alarm', 'Forest x20'], op: ['Grizzly Bears', 'Murder', 'Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const es = H.put('me:Essence of the Wild'); H.settle();
+  return { H, g, op, es };
+}
+row("Essence of the Wild: Grizzly Bears enters as a 6/6 Essence of the Wild; dies and goes to the graveyard as Grizzly Bears", () => {
+  const { H, g, op } = eotw();
+  const gb = H.put('me:Grizzly Bears', 'hand');
+  H.cast('me:Grizzly Bears', { pool: ['G', 'C'] });
+  check('Grizzly Bears is a 6/6 Essence of the Wild', gb.zone === 'battlefield' && gb.def.name === 'Essence of the Wild' && g.chars(gb).power === 6 && g.chars(gb).toughness === 6, [gb.zone, gb.def.name, g.chars(gb).power, H.log(/copy|Essence/, 4)]);
+  g.move(gb, 'graveyard');
+  check('in the graveyard it is Grizzly Bears again', gb.def.name === 'Grizzly Bears', gb.def.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Essence of the Wild: Raise the Alarm's two Soldier tokens enter as 6/6 copies", () => {
+  const { H, g } = eotw();
+  H.put('me:Raise the Alarm', 'hand');
+  H.cast('me:Raise the Alarm', { pool: ['W', 'C'] });
+  const toks = g.bf.filter(o => o.isToken);
+  check('two tokens, each a 6/6 Essence of the Wild', toks.length === 2 && toks.every(o => o.def.name === 'Essence of the Wild' && g.chars(o).power === 6), [H.bf('me'), toks.map(o => g.chars(o).power)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Essence of the Wild: an opponent's Grizzly Bears enters as itself", () => {
+  const { H, op } = eotw();
+  const gb = H.put('op:Grizzly Bears'); H.settle();
+  check('a 2/2 Grizzly Bears', gb.def.name === 'Grizzly Bears' && op.chars(gb).power === 2, [gb.def.name, op.chars(gb).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
