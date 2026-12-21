@@ -338,6 +338,8 @@ function readWords0(s0, at, def) {
   // of that type": the condition is the branch's (read/branch.js most_of_type); the creatures are the chosen type's (the
   // object's own words, filter.js "of the chosen type")
   if (/^if you control more creatures of (?:that|the chosen) type than each other player, (?:you )?gain control of all creatures of (?:that|the chosen) type$/.test(s)) return { form: 'all', dur: d.dur, whose: 'any', untap, haste, ofChosen: true };
+  // T326 (Hot Pursuit): "gain control of all goaded and/or suspected creatures": every creature that is goaded or suspected (effects.js 'all' goadSus)
+  if (/^gain control of all goaded and\/or suspected creatures$/.test(s)) return { form: 'all', dur: d.dur, whose: 'any', untap, haste, goadSus: true };
   if ((m = /^gain control of all ([a-z ]+?)(?: (target opponent controls|your opponents control|an opponent controls|you don't control|that player controls))?$/.exec(s))) {
     const noun = m[1].replace(/s$/, '').replace(/ tokens?$/, ' token');
     // T326 (Tezzeret, Master of Metal): "all artifacts and creatures …": either type (the data's filter has both)

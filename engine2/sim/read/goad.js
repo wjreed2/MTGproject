@@ -54,6 +54,9 @@ function readWords(s, xOk) {
   if (/^the tokens? (?:are|is) goaded for the rest of the game$/.test(s)) return { form: 'tokens', whose: 'any', forever: true };
   // T326 (The War Games): "The tokens are goaded for as long as this Saga remains on the battlefield.": every token the chapter made, each
   // player's (701.15b: yours too), while the Saga stays (effects.js: goad.aura = the Saga, as an Aura's goad: Game#mustAttackNow)
+  // T326 (Hot Pursuit): "As long as this enchantment remains on the battlefield, that creature is also goaded.": what the step before it
+  // suspected (ctx.last), goaded while this permanent stays (goad.aura = it)
+  if (/^as long as this (?:enchantment|artifact|creature|permanent) remains on the battlefield, that creature is also goaded$/.test(s)) return { form: 'it', whose: 'any', may: false, forever: false, whileSrc: true, condRead: true };
   if (/^the tokens? (?:are|is) goaded for as long as (?:this (?:saga|enchantment|permanent)|~) remains on the battlefield$/.test(s)) return { form: 'tokens', whose: 'any', forever: false, whileSrc: true, condRead: true };
   // T326 (Vislor Turlough): "you may have an opponent gain control of it. If you do, it's goaded for as long as they control it": what the
   // give before it moved (ctx.last), goaded by you while that player controls it (goad.whileCtl: Game#mustAttackNow, table.js)

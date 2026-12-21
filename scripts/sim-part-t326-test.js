@@ -25389,5 +25389,45 @@ row("with WUBRG open at my end step, the AI pays and keeps the token", () => {
   check('paid {W}{U}{B}{R}{G}: the token stays', !!tok && tok.zone === 'battlefield', [tok && tok.zone, H.log(/Air Elemental|pays|unless/, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Hot Pursuit: "When this enchantment enters, suspect target creature an opponent controls. As long as this enchantment remains on the
+// battlefield, that creature is also goaded. / At the beginning of combat on your turn, if two or more players have lost the game, gain
+// control of all goaded and/or suspected creatures until end of turn. Untap them. They gain haste until end of turn." (read/grant_keyword.js
+// 'suspected' filed: suspect; read/goad.js whileSrc; read/branch.js players_lost; read/gain_control.js 'all' goadSus))
+console.log("Hot Pursuit: suspect an opponent's creature, goaded while it stays; with two players out, take all goaded/suspected creatures for the turn");
+row("enters: op's Hill Giant suspected (menace, can't block) and goaded by me; Hot Pursuit leaves: no longer goaded, still suspected", () => {
+  const H = mk({ me: ['Hot Pursuit'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const og = H.G('op'), F = require('../engine2/sim/filter.js'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Hot Pursuit', { pool: ['R', 'R'], aim: 'op:Hill Giant' }); H.settle();
+  const hp = H.G('me').bf.find(o => o.def.name === 'Hot Pursuit');
+  check('Hill Giant suspected: menace', !!hg.suspected && og.hasKw(hg, 'menace'), [hg.suspected, H.log(/suspect|goad/i, 5)]);
+  check('goaded', F.isGoaded(og, hg), hg.goad);
+  H.G('me').move(hp, 'graveyard'); H.settle();
+  check('Hot Pursuit gone: not goaded, still suspected', !F.isGoaded(og, hg) && !!hg.suspected, [F.isGoaded(og, hg), hg.suspected]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("combat on my turn: one player out: nothing taken; the condition reads two or more players lost", () => {
+  const H = mk({ me: ['Hot Pursuit'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), F = require('../engine2/sim/filter.js'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Hot Pursuit', { pool: ['R', 'R'], aim: 'op:Hill Giant' }); H.settle();
+  H.G('op2').eliminated = true; for (const x of H.t.games) for (const p of x.opps || []) if (p.game === H.G('op2')) p.dead = true;
+  const cond = { text: 'if two or more players have lost the game' };
+  check('one player out: the condition is false', F.condition(g, cond, { src: g.bf.find(o => o.def.name === 'Hot Pursuit') }) === false, F.condition(g, cond, {}));
+  H.turn('me', {});
+  check('Hill Giant still op\'s', og.bf.some(o => o.def.name === 'Hill Giant'), og.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the gain control itself: all goaded and/or suspected creatures (op's suspected Hill Giant, op2's goaded Craw Wurm), not op's plain Serra Angel; untapped, haste", () => {
+  const H = mk({ me: ['Hot Pursuit'], op: ['Hill Giant', 'Serra Angel'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2'); const hg = H.put('op:Hill Giant'), gb = H.put('op:Serra Angel'), cw = H.put('op2:Craw Wurm'); H.settle();
+  hg.suspected = true; o2.goad(cw, og); hg.tapped = true;
+  const hp = H.put('me:Hot Pursuit'); H.settle();
+  const rec = hp.def.triggers.find(r => r.a.trigger && r.a.trigger.event === 'begin_combat');
+  // (its "if two or more players have lost the game" is checked in the row above: here the trigger resolves as if it held)
+  g.queue.push({ src: hp, rec: Object.assign({}, rec, { a: Object.assign({}, rec.a, { trigger: Object.assign({}, rec.a.trigger, { condition: null }) }) }), evt: { event: 'begin_combat' } }); g.flush(); H.settle();
+  const nm = n => g.bf.find(o => o.def.name === n);   // (a permanent changing control is a new object on its new side: Game#takeControl)
+  check('took Hill Giant and Craw Wurm, not Serra Angel', !!nm('Hill Giant') && !!nm('Craw Wurm') && og.bf.some(o => o.def.name === 'Serra Angel'), [g.bf.map(o => o.def.name), H.log(/control|gain/i, 6)]);
+  check('untapped, haste; my Hot Pursuit untouched', !nm('Hill Giant').tapped && g.hasKw(nm('Hill Giant'), 'haste') && g.hasKw(nm('Craw Wurm'), 'haste'), [nm('Hill Giant').tapped, H.log(/untap|haste/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

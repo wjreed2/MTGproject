@@ -5465,8 +5465,8 @@ const OPS = {
       case 'all': {
         // "gain control of all …" (no target: hexproof does not stop it); one opponent's for "target opponent controls"
         if (ctx.announcing && rd.whose !== 'target_opp') return false;
-        const f = Object.assign({}, e.target && e.target.object, { controller: null, all: null });
-        const cands = g.foreignBf().filter(o => F.matches(g, f, o, src));
+        const f = Object.assign({}, e.target && e.target.object, { controller: null, all: null }, rd.goadSus ? { text: null } : {});
+        const cands = g.foreignBf().filter(o => F.matches(g, f, o, src) && (!rd.goadSus || F.isGoaded(o.home || g, o) || !!o.suspected));   // (T326 Hot Pursuit)
         let pool = cands;
         if (rd.whose === 'that') { const h = ctx.evt && ctx.evt.opp && (ctx.evt.opp.game || ctx.evt.opp); pool = h ? cands.filter(o => (o.home || g) === h) : []; }
         if (rd.whose === 'target_opp') {
@@ -5479,7 +5479,7 @@ const OPS = {
         const took = ctx.last.length > 0;
         // T217: "gain control of all creatures …. Untap them. They gain haste" (Mutinous Massacre): "them" is every creature of
         // the kind, those you already controlled too (no player named: rd.whose 'any')
-        if (rd.whose === 'any' && !(e.target && e.target.object && e.target.object.controller)) for (const o of g.bf) if (o.zone === 'battlefield' && F.matches(g, f, o, src) && !ctx.last.includes(o)) ctx.last.push(o);
+        if (rd.whose === 'any' && !(e.target && e.target.object && e.target.object.controller)) for (const o of g.bf) if (o.zone === 'battlefield' && F.matches(g, f, o, src) && (!rd.goadSus || F.isGoaded(g, o) || !!o.suspected) && !ctx.last.includes(o)) ctx.last.push(o);
         return took;
       }
       case 'target': {

@@ -2543,6 +2543,7 @@ function evalRd(g, rd, ctx, src) {
       const T = g.table, act = T && T.active, all = T ? T.games.flatMap(h => h.bf) : g.bf;
       return all.some(o => !!o.attacking) && all.some(o => !!o.blocking && !!act && o.blocking === act.turnKey && !!act.combat);
     }
+    case 'players_lost': return (g.table ? g.table.games.filter(h => h.eliminated).length : 0) >= rd.n;   // T326 (Hot Pursuit)
     case 'greatest_power': {   // you control a creature whose power is the greatest on the battlefield, or tied for it
       const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o)).map(o => [h, o]));
       if (!all.length) return false;

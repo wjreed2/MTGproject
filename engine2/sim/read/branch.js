@@ -225,6 +225,7 @@ const READ = [
   // P33g: "if you control the creature with the greatest power or tied for the greatest power" (Thickest in the Thicket, Triumph
   // of Cruelty): ahead of the generic "if you control <clause>" reading, which cannot count it
   [/^if you control the creature with the greatest power or tied for the greatest power$/, () => ({ k: 'greatest_power' })],
+  [/^if (two|three|four|five) or more players have lost the game$/, m => ({ k: 'players_lost', n: { two: 2, three: 3, four: 4, five: 5 }[m[1]] })],   // T326 (Hot Pursuit)
   [/^if a creature is attacking and a creature is blocking$/, () => ({ k: 'combat_att_blk' })],   // e2 (Fated Clash's flash: filter.js, any player's)
   // P41: "If it doesn't have suspend, it gains suspend" — the card this ability just exiled (Game#hasSuspend)
   [/^if (?:it|that card) doesn'?t have suspend$/, () => ({ k: 'no_suspend' })],
