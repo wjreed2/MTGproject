@@ -410,6 +410,15 @@ function read(e, a, def) {
   if (e.rdBy === 'search_library') { if (!(e.rd && e.rd.key === key && e.rd.form === 'by')) e.rd = { key, form: 'by', by: 'search_library' }; return e.rd; }   // T172: the search's oppSplit makes this choice (read after an earlier unread pass)
   if (e.rd && e.rd.key === key) return e.rd;
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }
+  // T326 (Sudden Substitution): "Then the spell's controller may choose new targets for it": the exchange's own (read/gain_control.js SUBST)
+  if (/^then the spell'?s controller may choose new targets for it$/.test(w) && require('./gain_control').SUBST.test(lc(a && a.text).replace(/\s*\([^)]*\)/g, '').trim())) { e.rd = { key, form: 'by', by: 'gain_control' }; return e.rd; }
+  // T326 (Grip of Chaos): "reselect its target at random. (Select from among all legal targets.)" on a stack_put trigger (read/trigger_stack_put.js):
+  // the spell or ability the trigger heard (evt.item), its one target chosen again at random among every legal target, the old one included (effects.js)
+  if (/^reselect its target at random$/.test(w) && a && a.trigger && a.trigger.event === 'stack_put') { e.rd = { key, form: 'reselect_random' }; return e.rd; }
+  // T326 (Valki, God of Lies): "Choose a creature card exiled with ~ with mana value X. ~ becomes a copy of that card.": the copy's own choice (read/copy_permanent.js exiledWith mvX)
+  if (/^choose an? [a-z]+ card exiled with [^.]+ with mana value x$/.test(w) && /^(?:\{x\}: )?choose an? [a-z]+ card exiled with [^.]+ with mana value x\. [^.]+ becomes a copy of that card\.?$/.test(lc(a && a.text).trim())) { e.rd = { key, form: 'by', by: 'clone' }; return e.rd; }
+  // T326 (Tahngarth, First Mate): the defender the lent creature attacks: the control change's own choice (effects.js gain_control 'lend_attack')
+  if (/^choose a player or planeswalker that opponent is attacking$/.test(w) && /\bhave that opponent gain control of ([^.]+?) until end of combat\. if you do, choose a player or planeswalker that opponent is attacking\. \1 is attacking that player or planeswalker\b/.test(lc(a && a.text))) { e.rd = { key, form: 'by', by: 'gain_control' }; return e.rd; }
   // trip3 (Master Warcraft): "You choose which creatures attack this turn." / "You choose which creatures block this turn and how those
   // creatures block.": this player declares every player's attackers / blockers this turn (effects.js choose 'attack_chooser' /
   // 'block_chooser_any'; Game#combat, Table#_declareBlocks)

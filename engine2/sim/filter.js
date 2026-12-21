@@ -1200,6 +1200,7 @@ function amount274(g, r, ctx) {
       return o.zone === 'battlefield' ? stat(o, r.stat) : r.stat === 'mv' ? (o.def.mv || 0) : Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0); }
     case 'tappedStat': { const L = (ctx && (ctx.costTapped || ctx.tappedWay)) || []; const t = L[L.length - 1]; if (!t) return ctx && (ctx.costTapped || ctx.tappedWay) ? 0 : null; const o = t.obj || t; return stat(o, r.stat, t.power); }
     case 'lost': return T ? T.games.filter(h => h.eliminated).length : 0;
+    case 'treasuresMade': { const k = T ? T.turnId() : g.turnKey, t = g.treasuresTurn; return t && t.key === k ? t.n : 0; }   // T326 (Vazi): the Treasure tokens this player created this turn
     case 'bigGy': return (T ? T.games.filter(h => !h.eliminated) : [g]).filter(h => h.you.graveyard.length >= r.min).length;
     case 'basePT': return me.bf.filter(o => ppFits(me, o, r.nn, src) && (o.def.basePower === r.v || o.def.baseToughness === r.v)).length;
     case 'sameNameExiled': { const ex = exiledBy(src);
@@ -2271,19 +2272,23 @@ function offBfCreature(d) {
  * Subtypes a card has beyond its printed ones: Hero of Bretagard's own ("as long as this creature has five or more
  * counters on it, it … is an Angel"), Grist's Insect off the battlefield, and Dune Chanter's Desert lands.
  */
-/** T22: card types an effect gives a card off the battlefield (Biotransference: your creature spells and cards are artifacts;
- *  Encroaching Mycosynth: your permanent spells and nonland permanent cards): read/change_type.js rdOffTypes */
 /** T326 (Celestial Dawn): an object's colours: off the battlefield, the colour a permanent gives your spells and your nonland cards
  *  that aren't on the battlefield (read/change_type.js rdOffColors); on the battlefield, layers.js has already given it. */
 function colsOf(g, o) {
   const cs = (o && o.def && o.def.colors) || [];
   if (!o || !o.def || o.zone === 'battlefield' || !g) return cs;
   const h = (o.zone === 'stack' && o.controller) || o.home || g;
+  // (T326 Mycosynth Lattice / Painter's Servant: an "all cards …" colour from any player's permanent (all); '$color' its chosen one)
+  const games = g.table ? g.table.games.filter(x => !x.eliminated) : [h || g];
   let out = cs;
-  for (const x of (h && h.bf) || []) { const oc = x.def.rdOffColors; if (!oc || x.faceDown || x.phasedOut) continue;
-    for (const c of oc) if (c.of !== 'nonland' || !(o.def.isLand || o.def.types.has('land'))) out = c.set; }
+  for (const hh of games) for (const x of hh.bf || []) { const oc = x.def.rdOffColors; if (!oc || x.faceDown || x.phasedOut) continue;
+    for (const c of oc) { if (!c.all && hh !== h) continue; if (c.of === 'nonland' && (o.def.isLand || o.def.types.has('land'))) continue;
+      const v = (c.set || c.add || []).map(y => (y === '$color' ? (/^[WUBRG]$/.test(x.chosenColor || '') ? x.chosenColor : null) : y)).filter(Boolean);
+      out = c.set ? v : [...new Set(out.concat(v))]; } }
   return out;
 }
+/** T22: card types an effect gives a card off the battlefield (Biotransference: your creature spells and cards are artifacts;
+ *  Encroaching Mycosynth: your permanent spells and nonland permanent cards): read/change_type.js rdOffTypes */
 function offBfTypes(g, obj) {
   if (!obj || obj.zone === 'battlefield' || !obj.def) return [];
   const d = obj.def, h = (obj.zone === 'stack' && obj.controller) || obj.home || g, out = [];
@@ -2565,6 +2570,7 @@ function evalRd(g, rd, ctx, src) {
       const T = g.table, act = T && T.active, all = T ? T.games.flatMap(h => h.bf) : g.bf;
       return all.some(o => !!o.attacking) && all.some(o => !!o.blocking && !!act && o.blocking === act.turnKey && !!act.combat);
     }
+    case 'players_lost': return (g.table ? g.table.games.filter(h => h.eliminated).length : 0) >= rd.n;   // T326 (Hot Pursuit)
     case 'greatest_power': {   // you control a creature whose power is the greatest on the battlefield, or tied for it
       const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o)).map(o => [h, o]));
       if (!all.length) return false;
@@ -2706,6 +2712,7 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'exiled_mv_total': { const L = ctx && ctx.exiled; if (!L) return undefined; const t = L.reduce((x, o) => x + ((o && o.def && o.def.mv) || 0), 0); return rd.less ? t <= rd.n : t >= rd.n; }   // T326 (Dance with Calamity)
     case 'treasure_act': return !!(ctx && ctx.treasureMana > 0);
+    case 'treasure_evt': { const ev = ctx && ctx.evt; if (!ev) return null; return ev.treasureMana != null ? ev.treasureMana > 0 : !!(ev.obj && ev.obj.treasureMana > 0); }   // T326 (Vazi): activates_ability carries its own count; a cast spell has obj.treasureMana
     case 'life_paid_act': return !!(ctx && ctx.evt && ctx.evt.lifePaid > 0);   // c5c34c (Verrak, Warped Sengir)   // T326 (Forsworn Paladin: Game#activate)
     case 'by_stack_exile': return false;   // T326 (Gandalf of the Secret Fire: Game#cast featherBack.suspend)
     case 'enter_choice': return false;   // T326 (Brass Herald: made as it enters, game.js enterChoices)
@@ -3889,5 +3896,5 @@ function countable(q) {
   try { const v = quantity(any(), q, { src: any(), obj: any() }, null); return v != null; } catch (_) { return true; }
 }
 /** Is `o` goaded now (701.15): its own goad, an Equipment's "equipped creature is goaded", or a static goad (Game#sameNameGoader). */
-function isGoaded(g, o) { return (!!o.goad && (o.goad.whileCtl ? o.goad.whileCtl === (o.home || g) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
+function isGoaded(g, o) { return (!!o.goad && (o.goad.whileCtr ? ((o.counters || {})[o.goad.whileCtr] || 0) > 0 : o.goad.whileCtl ? o.goad.whileCtl === (o.home || g) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
 module.exports = { meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow };

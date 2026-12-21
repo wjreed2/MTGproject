@@ -1195,10 +1195,6 @@
   "precon-anje-madness": {
    "hash": "c87dabca5140b7b5539c89adc98bd9f4637c585f",
    "problems": {
-    "Aeon Engine": [
-     "the deck check never saw this work: {T}, Exile this artifact: Reverse the game's turn order.",
-     "the engine can't yet do: {T}, Exile this artifact: Reverse the game's turn order."
-    ],
     "Anje Falkenrath": [
      "the deck check never saw this work: Whenever you discard a card, if it has madness, untap Anje Falkenrath."
     ],
@@ -1566,18 +1562,10 @@
      "the deck check never saw this work: Whenever you cast a noncreature spell that targets only Feather, you may choose any number of other creatures that spell could target and pay {2} for each of those creatures."
     ],
     "Hot Pursuit": [
-     "the deck check never saw this work: As long as this enchantment remains on the battlefield, that creature is also goaded.",
-     "the deck check never saw this work: At the beginning of combat on your turn, if two or more players have lost the game, gain control of all goaded and/or suspected creatures until end of turn.",
-     "the deck check never saw this work: When this enchantment enters, suspect target creature an opponent controls.",
-     "the engine can't yet do: As long as this enchantment remains on the battlefield, that creature is also goaded.",
-     "the engine can't yet do: At the beginning of combat on your turn, if two or more players have lost the game, gain control of all goaded and/or suspected creatures until end of turn.",
-     "the engine can't yet do: When this enchantment enters, suspect target creature an opponent controls. As long as this enchantment remains on the battlefield, that creature is also goaded. At the beginning of combat on your turn, if two or more players have lost the game, gain control of all goaded and/or suspected creatures until end of turn. Untap them. They gain haste until end of turn."
+     "the deck check never saw this work: At the beginning of combat on your turn, if two or more players have lost the game, gain control of all goaded and/or suspected creatures until end of turn."
     ],
     "Immortal Obligation": [
-     "the deck check never saw this work: For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control.",
-     "the deck check never saw this work: Return target creature card from an opponent's graveyard to the battlefield under their control with a duty counter on it.",
-     "the engine can't yet do: For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control.",
-     "the engine can't yet do: Return target creature card from an opponent's graveyard to the battlefield under their control with a duty counter on it."
+     "the deck check never saw this work: Return target creature card from an opponent's graveyard to the battlefield under their control with a duty counter on it."
     ],
     "Kazuul, Tyrant of the Cliffs": [
      "the deck check never saw this work: Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}."

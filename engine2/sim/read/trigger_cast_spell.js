@@ -274,6 +274,9 @@ function readHead(text, def) {
   if ((x = /^(whenever you cast .+?) or activate an ability$/.exec(head))) { rd.pair = 'activates_ability'; head = x[1]; }
   // T326 (Neerdiv, Devious Diver): "… or activate an ability of a card in your graveyard": that half is heard from Game#actEvent (rd.gyAct)
   if ((x = /^(whenever you cast a spell from your graveyard) or activate an ability of a card in your graveyard$/.exec(head))) { rd.gyAct = true; head = x[1]; }
+  // T326 (Vazi, Keen Negotiator): "whenever an opponent casts a spell or activates an ability": one record (the data's cast_spell); the
+  // activation half is heard from an opponent's activates_ability event (Game#_emit rd.oppAct)
+  if ((x = /^(whenever an opponent casts a spell) or activates an ability$/.exec(head))) { rd.oppAct = true; head = x[1]; }
   if ((x = /^whenever (you|a player) plays? an? (?:legendary )?land(?: from exile)? or (casts? .+)$/.exec(head))) { rd.pair = 'landfall'; head = 'whenever ' + x[1] + ' ' + x[2]; }
   // the data files these as cast triggers; their event is another one, decided by Game#_emit's aliasOf
   if (/^whenever a spell or ability you control counters a spell$/.test(head)) return { alias: 'countered_spell', adj: {} };

@@ -1074,15 +1074,17 @@ function makePilot(options) {
     // Alternative costs, when the card cannot be cast the ordinary way right now: evoke for the enters-effect,
     // dash and blitz for a hasty attack, spectacle when it applies, suspend for later.
     for (const o of g.you.hand) {
-      if (o.def.isLand || !o.def.alternative.length || out.some(x => x.obj === o)) continue;
-      for (const a of o.def.alternative) {
+      // (T326, Ashling, the Limitless: an evoke cost a permanent gives the card, Game#evokeGrant)
+      const alts = o.def.isLand || o.def.alternative.some(a => a.name === 'evoke') || !g.evokeGrant || !g.evokeGrant(o) ? o.def.alternative : o.def.alternative.concat([{ name: 'evoke', granted: true }]);
+      if (o.def.isLand || !alts.length || out.some(x => x.obj === o)) continue;
+      for (const a of alts) {
         // Foretell what cannot be cast now, with mana left after the second main phase: cheaper on a later turn.
         if (a.name === 'foretell' && ex('foretell') && g.phase === 'main2' && priority(g, o) > 0) { const info = g.castable(o, 'foretell_exile'); if (info) out.push({ obj: o, info, pr: 2 }); continue; }
         if (!ALT.has(a.name)) continue;
         if (a.name === 'suspend') { if (g.table && (counterEffect(o.def) || protection(o.def))) continue; const info = g.castable(o, 'suspend'); if (info) out.push({ obj: o, info, pr: 30 }); continue; }
         if ((a.name === 'dash' || a.name === 'blitz') && g.phase !== 'main1') continue;
         const pr = priority(g, o); if (pr <= 0) continue;
-        if (a.name === 'evoke' && !(o.def.triggers || []).some(r => r.a.trigger && r.a.trigger.event === 'etb')) continue;
+        if (a.name === 'evoke' && !a.granted && !(o.def.triggers || []).some(r => r.a.trigger && r.a.trigger.event === 'etb')) continue;
         const info = g.castable(o, a.name); if (!info) continue;
         if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
         out.push({ obj: o, info, pr: pr - 5 });
@@ -3292,7 +3294,10 @@ function makePilot(options) {
         return notCaster.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0];
       }
       const t = String(v.text || '').toLowerCase(), esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const score = o => { let sc = 0; for (const sen of t.split(/(?<=\.)\s+/)) if (new RegExp('\\b(?:' + esc(o) + ') (?:vote|gets more votes)|\\bwho chose (?:' + esc(o) + ')\\b').test(sen)) {   // (T344: a choice round)
+      // T326 (Elrond of the White Council): "For each <opt> vote, the voter chooses a creature they control. You gain control of each
+      // creature chosen this way …": the sentence after it is that option's (joined); the caster's own such vote takes nothing (worth 0)
+      const sens = t.split(/(?<=\.)\s+/).reduce((L, x) => { if (L.length && /^you gain control of each creature chosen this way\b/.test(x) && /\bthe voter chooses a creature they control\.$/.test(L[L.length - 1])) L[L.length - 1] += ' ' + x; else L.push(x); return L; }, []);
+      const score = o => { let sc = 0; for (const sen of sens) if (!(me && new RegExp('\\b' + esc(o) + ' vote, the voter chooses a creature they control\\b').test(sen)) && new RegExp('\\b(?:' + esc(o) + ') (?:vote|gets more votes)|\\bwho chose (?:' + esc(o) + ')\\b').test(sen)) {   // (T344: a choice round)
         if (/\b(?:destroy|sacrifices?|loses?|discards?|damage|extra turn|gain control|exile)\b/.test(sen)) sc += 3;
         if (/\bdraws?\b/.test(sen)) sc += 2;
         if (/\b(?:treasures?|tokens?|counters?|life|investigate|search)\b/.test(sen)) sc += 1; }
@@ -3765,6 +3770,15 @@ function makePilot(options) {
       const top = v.top, P = this;
       if (top) {
         if (top.g === g) {
+          // T326 (Synthesis Pod): an ability whose cost exiles a spell of yours (read/activated.js 'exile_spell') trades it for a card of
+          // one more mana value from an opponent's library, cast free: the AI trades a cheap spell of its own (mana value 3 or less, not
+          // a copy, not its commander)
+          if (top.kind === 'spell' && !top.copy && top.obj && (top.obj.def.mv || 0) <= 3 && !top.obj.isCommander) for (const o of g.bf) for (const rec of o.def.activated || []) {
+            const rd = rec.a && RA.read(rec.a, o.def);
+            if (!rd || !(rd.parts || []).some(p => p.k === 'exile_spell')) continue;
+            const info = g.activatable(o, rec);
+            if (info) return { obj: o, rec, info };
+          }
           // Holding priority: with your own spell on the stack, cast a spell that copies it.
           if (top.kind !== 'spell' || top.copy || top.obj.def.isPermanent || spellThreat(g, top.obj) < 4) return null;
           for (const o of g.you.hand) {
@@ -3819,6 +3833,15 @@ function makePilot(options) {
       if (v.step === 'blockers' && v.fights) {
         const fs = v.fights, mine = g === fs.ag;
         if (!mine && ex('fog')) { const f = P.chooseFog(g, fs) || P.chooseGambit(g, fs); if (f) return f; }
+        // T326 (Mirror Match): a spell that makes a token copy blocking each creature attacking us (effects.js 'mirror_block'), cast
+        // once blockers are declared when at least one attacker is ours to face
+        if (!mine && fs.assign && fs.assign.some(([a, p]) => a && a.zone === 'battlefield' && a.attacking && p && !p.dead && p.game === g)) {
+          const RRF = require('./read/repeat_for_each');
+          for (const o of g.you.hand) {
+            if (o.def.isPermanent || !spellEffects(o.def).some(e => e.op === 'repeat_for_each' && (RRF.read(e, { text: o.def.text || '' }, o.def) || {}).form === 'mirror_block')) continue;
+            const info = handCast(g, o); if (info) return { obj: o, info };
+          }
+        }
         if (!mine && ![...fs.blocks.values()].some(b => b.dg === g)) return null;
         if (!mine) { const bo = P.bandingBlock(g, fs); if (bo) return bo; }   // trip3 (banding)
         const pairs = [...fs.blocks].filter(([a]) => a.zone === 'battlefield').map(([att, block]) => ({ att, block }));

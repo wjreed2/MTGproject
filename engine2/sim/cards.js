@@ -1449,7 +1449,7 @@ function castOptions(def, entry) {
   require('./read/phase_out').parse(def);         // P26f: what phases out, until when (e.rd)
   require('./blank').parse(def);              // "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1"
   require('./read/trigger_etb').parse(def);
-  for (const ev of ['token_created', 'exiled', 'activates_ability', 'shuffles', 'turn_ends', 'state_trigger', 'connives', 'becomes_attached', 'counter_removed']) require('./read/trigger_' + ev).parse(def);   // P31f   // T227: connives
+  for (const ev of ['token_created', 'exiled', 'activates_ability', 'shuffles', 'turn_ends', 'state_trigger', 'connives', 'becomes_attached', 'counter_removed', 'stack_put']) require('./read/trigger_' + ev).parse(def);   // P31f   // T227: connives
   require('./read/trigger_attack').parse(def); // P28: attack / unblocked triggers (rec.a.trigger.rdAtk)
   require('./read/trigger_damage').parse(def); // P30: damage triggers (rec.a.trigger.rdDmg)
   require('./read/trigger_leave').parse(def);  // P27: dies / leaves-the-battlefield / put-into-a-graveyard / sacrifice triggers (rec.a.trigger.rdLeave)
@@ -1706,6 +1706,10 @@ function finishDef(def) {
     if (!opts.length || !opts.every(o => o.length === 1 && o[0] && o[0].op === 'grant_keyword' && o[0].keyword)) continue;
     a.effects = opts.map(o => Object.assign({}, o[0], { chosenOnly: true, text: String(a.text).replace(/^[^.]+\.\s*/, '') }));
   }
+  // T326 (Grip of Chaos): "Whenever a spell or ability is put onto the stack, …" filed as two records (a cast trigger and an activation
+  // trigger): one trigger of the stack_put event (read/trigger_stack_put.js; Table#push / Table#collect), its condition kept
+  { const sp = def.abilities.filter(a => a && a.kind === 'triggered' && /^whenever a spell or ability is put onto the stack, /i.test(String(a.text || '').trim()));
+    if (sp.length) { sp[0].trigger = { event: 'stack_put', controller_scope: 'any', condition: (sp[0].trigger && sp[0].trigger.condition) || null }; if (sp.length > 1) def.abilities = def.abilities.filter(a => !sp.slice(1).includes(a)); } }
   let level = 0;                                     // Class enchantments: abilities after "Level N" need that level
   // T88: an amass effect with no words of its own reads its ability's (read/keyword.js amassOf, cached on the effect)
   { const RK = require('./read/keyword'), walkA = (a, es) => { for (const e of es || []) { if (e && typeof e === 'object') RK.amassOf(e, a); if (e && e.sub) walkA(a, e.sub); } };
@@ -1893,6 +1897,9 @@ function finishDef(def) {
     // trip3 (The War Doctor): "Whenever one or more other permanents phase out and whenever one or more other cards are put into exile
     // from anywhere, …" filed as a leaves trigger: the exile batches (read/trigger_exiled.js phased: also Game#phaseOutWith's batches)
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'ltb' && /^whenever one or more other permanents phase out and whenever one or more other cards are put into exile from anywhere, /i.test(String(a.text || '').trim())) a.trigger = { event: 'exiled', controller_scope: 'any', condition: null };
+    // T326 (Kaya, Spirits' Justice): "Whenever one or more creatures you control and/or creature cards in your graveyard are put into exile, …"
+    // filed as a leaves trigger: the exile batches (read/trigger_exiled.js kind 'creature', from the battlefield or your graveyard)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'ltb' && /^whenever one or more creatures you control and\/or creature cards in your graveyard are put into exile, /i.test(String(a.text || '').trim())) a.trigger = { event: 'exiled', controller_scope: 'you', condition: null };
     // trip3 (Forgotten Cellar): "When you unlock this door, …" filed as a transforms trigger: a door's own trigger (read/trigger_etb.js
     // door; Game#unlock)
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'transforms' && /^when you unlock this door, /i.test(String(a.text || '').trim())) a.trigger = { event: 'etb', subject: { or_self: true }, controller_scope: 'you', condition: null };
@@ -2093,6 +2100,9 @@ function finishDef(def) {
     { const lz = a.kind === 'replacement' && /^if your life total would be reduced to 0 or less, instead transform (?:this creature|[^.]+?) and your life total becomes (\d+)\. then if (?:this creature|[^.]+?) didn'?t transform this way, you lose the game\.?$/i.exec(String(a.text || '').trim()); if (lz) def.lifeZeroTransform = +lz[1]; }
     if (a.kind === 'replacement' && /^after you roll a die, you may pay 1 life\. if you do, increase or decrease the result by 1\. do this only once each turn\.?$/i.test(String(a.text || '').trim()))
       a.effects = [{ op: 'roll_die', text: 'increase or decrease the result by 1' }];
+    // T326 (Bamboozling Beeble): "The next time target player would roll one or more dice this turn, instead they roll that many dice
+    // plus one and you choose one of those rolls to ignore." filed as a scry: the die roll Squid Fire Knight's words are (read/roll_die.js next_extra)
+    for (const x of a.effects || []) if (x && x.op === 'scry' && /^the next time target player would roll one or more dice this turn, instead they roll that many dice plus one,? (?:and|then) you choose one of those rolls to ignore\.?$/i.test(String(x.text || '').trim())) { x.op = 'roll_die'; delete x.n; }
     // T326: "When you roll a natural 20, return this card from your graveyard to your hand." filed as a static (Critical Hit): a
     // die-roll trigger (read/trigger_state_trigger.js dice natural), heard from the graveyard (below)
     if (a.kind === 'static' && !a.trigger && /^when(?:ever)? you roll a natural \d+, /i.test(String(a.text || '').trim())) { a.kind = 'triggered'; a.trigger = { event: 'state_trigger', controller_scope: 'you', condition: null };
@@ -3109,6 +3119,10 @@ function tokenAbilities(text, name) {
   take(new RegExp('when ' + me + " leaves the battlefield, return target card named ([a-z0-9' ,-]+?) from your graveyard to your hand\\.?(?=[\"”]|\\s|$)", 'i'), m => ({ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' },
     effects: [{ op: 'return_from_gy', target: { who: 'you', object: { named: m[1], zone: 'graveyard' }, n_targets: 1 }, zone_from: 'graveyard', zone_to: 'hand', text: 'Return target card named ' + m[1] + ' from your graveyard to your hand.' }],
     text: 'When this token leaves the battlefield, return target card named ' + m[1] + ' from your graveyard to your hand.' }));
+  // T326 (Vesuvan Shapeshifter's copy exception): "At the beginning of your upkeep, you may turn this creature face down." (read/
+  // transform_flip.js 'face_down': Game#turnFaceDown)
+  take(new RegExp('at the beginning of your upkeep, you may turn ' + me + ' face down\\.?', 'i'), () => ({ kind: 'triggered', trigger: { event: 'upkeep', subject: { or_self: true }, controller_scope: 'you', condition: null, once_each_turn: false },
+    effects: [{ op: 'transform_flip', text: 'you may turn this creature face down' }], text: 'At the beginning of your upkeep, you may turn this creature face down.' }));
   // T326: "At the beginning of your upkeep, sacrifice another creature. If you can't, this token deals 6 damage to you." (Rite of
   // Belzenlok's Demon): Lord of the Pit's own shape (a forced sacrifice of another creature, "if you can't" the damage)
   take(/at the beginning of your upkeep, sacrifice another creature\. if you can'?t, this (?:token|creature) deals (\d+) damage to you\.?/i, m => ({ kind: 'triggered',

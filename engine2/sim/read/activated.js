@@ -210,6 +210,8 @@ function costPart(p, selfName) {
   // T15: "Reveal this card from your hand" (forecast, 702.57; Tetzimoc): the ability works from the hand and the card stays there
   if (/^reveal this (?:card|creature) from your hand$/.test(s)) return { k: 'hand_reveal' };
   // (P11b) "Exile a creature you control" (The Soul Stone, Altar of Bhaal, City of Shadows), "…another nontoken artifact creature you control"
+  // T326 (Synthesis Pod): "Exile a spell you control": a spell of yours on the stack (Game#activatable 'exile_spell'; it leaves the stack, not countered)
+  if (/^exile a spell you control$/.test(s)) return { k: 'exile_spell', n: 1 };
   if ((m = /^exile (an?|another) (.+?) you control$/.exec(s))) { const f = filterWords(m[2]); if (!f || f.kw || !f.types.length && !f.subs.length) return null; return { k: 'exile_own', n: 1, f, another: m[1] === 'another' }; }
   if ((m = new RegExp('^pay ' + N + ' life$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'life', n }; }
   if (/^pay life equal to the number of colou?rs in your commanders?'? colou?r identity$/.test(s)) return { k: 'life_identity' };

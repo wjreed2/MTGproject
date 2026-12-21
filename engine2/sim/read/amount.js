@@ -112,7 +112,7 @@ const WHO = [
   [/^that (?:creature|permanent|card|token|saga)'?s?$/, 'that']   /* (T326: 'that Saga's mana value', Narci: the event's Saga) */, [/^(?:that|the) spell'?s?$/, 'spell'],
   [/^the sacrificed (?:creature|permanent|artifact|enchantment|land)'?s?$/, 'sacrificed'], [/^the (?:exiled|revealed|milled|returned|chosen) card'?s?$/, 'card'], [/^the card'?s$/, 'card'],   // (T255: "the card's mana value", Ruin Raider)
   [/^the discarded card'?s?$/, 'discarded'], [/^the amassed army'?s?$/, 'amassed'],   // T85: the Army the amass before it put counters on (ctx.amassed)
-  [/^the exiled (?:creature|artifact|permanent)'?s?$/, 'exiledWay'],   // T263: 'the exiled creature's mana value' (Food Chain: the cost's exile, ctx.exiledWay); (T298: T263 had put the T85 'amassed' entry inside this comment: Surrounded by Orcs milled 0)
+  [/^the exiled (?:creature|artifact|permanent|spell)'?s?$/, 'exiledWay'],   /* (T326 Synthesis Pod: 'the exiled spell's', the cost's spell) */   // T263: 'the exiled creature's mana value' (Food Chain: the cost's exile, ctx.exiledWay); (T298: T263 had put the T85 'amassed' entry inside this comment: Surrounded by Orcs milled 0)
   [/^(?:enchanted|equipped) creature'?s?$/, 'host'], [/^target creature'?s?$/, 'target'],
 ];
 const whoOf = w => { for (const [re, k] of WHO) if (re.test(w)) return k; return null; };
@@ -979,6 +979,7 @@ function fam274(s) {
     return { what: 't274', k: 'stepStat', stat: STAT[m[1]] || (m[1] === 'mana value' ? 'mv' : m[1]), step: m[2] };
   if ((m = /^the (power|toughness) of the creature tapped this way$/.exec(s))) return { what: 't274', k: 'tappedStat', stat: m[1] };
   if (R('players? who (?:has|have) lost the game').test(s)) return { what: 't274', k: 'lost' };
+  if (R('treasure tokens you created this turn').test(s)) return { what: 't274', k: 'treasuresMade' };   // T326 (Vazi, Keen Negotiator): Game#_entered treasuresTurn
   if ((m = R('graveyards? with (one|two|three|four|five|six|seven|eight|nine|ten|\\d+) or more cards in (?:it|them)').exec(s))) return { what: 't274', k: 'bigGy', min: num(m[1]) };
   if ((m = R('(.+?) you control with base power or toughness (\\d+)').exec(s))) { const nn = ppNoun(m[1]); if (nn) return { what: 't274', k: 'basePT', nn, v: +m[2] }; }
   if ((m = R('(lands?|creatures?|artifacts?|permanents?) on the battlefield with the same name as the exiled card').exec(s))) return { what: 't274', k: 'sameNameExiled', nn: ppNoun(m[1]) };

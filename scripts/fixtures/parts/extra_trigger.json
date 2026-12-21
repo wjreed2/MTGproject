@@ -1130,15 +1130,14 @@
   },
   {
    "card": "The Valeyard",
-   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "variation": "T326: read, villain_extra (played in scripts/sim-part-t326-test.js)",
    "steps": [
     {
      "expect": {
-      "words:extra_trigger": "wpart:The Valeyard:extra_trigger:has"
+      "no words:extra_trigger": "wpart:The Valeyard:extra_trigger:not"
      }
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Wayta, Trainer Prodigy",

@@ -70,6 +70,9 @@ function classify(e, rd, w0, at, a, def) {
   // other.": both taps are the fight's (read/fight.js readThose vs 'opp_choice', effects.js fight tapBoth)
   if (/\btap target creature you control and target creature of an opponent's choice they control\. those creatures fight each other\b/.test(at)) return set('by', { by: 'fight' });
   if (/^tap the copied creature\b/.test(w) && /\bas a copy of\b/.test(lc((def && def.text) || ''))) return set('copied');
+  // T326 (Midnight Crusader Shuttle): "If you gain control of a creature this way, tap it, and it's attacking that player.": the creature the
+  // control change before it took (ctx.last), tapped and put into the attack on the player who faced the choice (effects.js tap 'taken_attack')
+  if (/^(?:if you gain control of a creature this way, )?tap it, and it'?s attacking that player\.?$/.test(w) && /\byou gain control of a creature of your choice that player controls until end of turn\. if you gain control of a creature this way, tap it, and it'?s attacking that player\b/.test(at)) return set('taken_attack');
   // T326 (Fell Beast's Shriek): "Each opponent chooses a creature they control. Tap and goad the chosen creatures.": each opponent's
   // choice made here, those tapped (effects.js tap 'opp_choice'; the goad beside it reads them as ctx.last)
   if (/^tap and goad the chosen creatures$/.test(w) && /\beach opponent chooses a creature they control\. tap and goad the chosen creatures\b/.test(at)) return set('opp_choice', { type: 'creature' });
@@ -145,6 +148,9 @@ function classify(e, rd, w0, at, a, def) {
   // T326 day A (Trap the Trespassers): "… put that many stun counters on it, then tap it." after a vote: the put_counter's own
   // (read/put_counter.js votes_each tapAfter taps each voted-for permanent)
   if (/^(?:then )?tap it$/.test(w) && /\bfor each (?:creature|permanent) with one or more votes, put that many [a-z]+ counters on it, then tap it\b/.test(at)) return set('by', { by: 'votes_each' });
+  // T326 (Jon Irenicus, Shattered One): "target opponent gains control of up to one target creature you control. Put two +1/+1 counters on
+  // it and tap it.": the creature just given (ctx.last: a new object on its new controller's side)
+  if (/^put (?:a|an|one|two|three|four|five) [+\-\d\/a-z]+ counters? on it and tap it$/.test(w) && /\btarget opponent gains control of up to one target creature you control\. put [a-z]+ [+\-\d\/a-z]+ counters? on it and tap it\b/.test(at)) return set('given');
   // "tap it" / "tap that creature": the target an earlier effect named, or the trigger's object
   { const m = /^(?:you may )?(?:and )?tap (it|that creature|that permanent|that land|that artifact|them|those creatures)(?: and (?:put|it|goad)\b.*)?$/.exec(w);
     if (m && !(e.target && e.target.n_targets && /\btarget\b/.test(w))) {

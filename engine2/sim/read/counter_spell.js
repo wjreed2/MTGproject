@@ -183,6 +183,9 @@ function classify(e, rd, w0, a) {
     if (m) return set('all', { spells: m[1] === 'spells' ? [spellAlt('')] : null, abilities: m[1] === 'abilities' ? { activated: true, triggered: true, from: null } : null, ctl: null }); }
   // T214: "Choose target spell. Surveil 2, then counter the chosen spell unless …" (Swallowed by Leviathan): the target the data gave this effect
   if (e.target && /^counter the chosen spell\b/.test(w)) w = w.replace(/^counter the chosen spell\b/, 'counter target spell');
+  // T326 (Split Decision): "Choose target instant or sorcery spell. … If denial gets more votes, counter the spell.": the spell the
+  // ability's first sentence targets (the data gives the effect that target)
+  if (e.target && e.target.n_targets && /^counter the spell$/.test(w) && /^(?:[a-z ]+ — )?choose target [a-z ]*spell\./.test(lc(a && a.text).trim())) w = 'counter target spell';
   // T214: "Counter target loyalty ability of a planeswalker" (Verdant Command): an activated loyalty ability (606)
   if (/^counter target loyalty ability of a planeswalker$/.test(w)) return set('target', { spells: null, abilities: { activated: true, triggered: false, from: null, loyalty: true } });
   // T27: "Counter target noncreature spell unless its controller pays {1}. Ferocious — If …, counter that spell instead."
