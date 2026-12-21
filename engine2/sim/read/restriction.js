@@ -1019,6 +1019,9 @@ function read(e, a, def, where) {
   // T326 (Portal Manipulator): "choose target player and any number of target attacking creatures their opponents control. Those
   // creatures are now attacking that player." (506.4: reselected, not declared again): effects.js restriction nowAttacking
   if (/^those creatures are now attacking that player\.?$/.test(lc(e.text).trim()) && /\bchoose target player and any number of target attacking creatures their opponents control\. those creatures are now attacking that player\b/.test(lc(at))) { rd.form = 'now_attacking'; return (e.rd = rd); }
+  // T326 (Chaos Dragon): "each player rolls a d20. If one or more opponents had the highest result, this creature can't attack those
+  // players or planeswalkers they control this combat.": the roll's own ban (effects.js roll_die 'each': obj.attackBan, Game#mayAttackAt)
+  if (/^this creature can'?t attack those players or planeswalkers they control this combat\.?$/.test(lc(e.text).trim()) && a && Array.isArray(a.effects) && a.effects.some((x, i) => x && x.op === 'roll_die' && a.effects[i + 1] === e) && /\beach player rolls an? d\d+\. if one or more opponents had the highest result\b/.test(lc(at))) { rd.form = 'by'; rd.by = 'roll_die'; return (e.rd = rd); }
   // T326 (Divine Intervention): "the game is a draw" (104.4a: effects.js Table#drawGame)
   if (/^the game is a draw\.?$/.test(lc(e.text).trim())) { rd.form = 'draw_game'; return (e.rd = rd); }
   // P54b: "Tap target permanent. Its activated abilities can't be activated" / "detain target creature" (two effects, one

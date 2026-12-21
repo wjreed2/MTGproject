@@ -2297,6 +2297,8 @@ function makePilot(options) {
       // A cut "if it targets a tapped creature" (Game#_castable fullCost): paid in full when the opponents' creature most
       // worth removing is not one the cut allows (spare mana: castable plans the full cost or keeps the cut).
       if (kind === 'full_cost') {
+        // (T326, Monastery Siege: a spell that may target no opponent unless the full cost is paid)
+        if (obj.targetIf && obj.targetIf.players && !g.livingOpps().some(p => obj.targetIf.players(p.game))) return 1;
         const fits = obj.targetIf && obj.targetIf.fits; if (!fits) return 0;
         const cs = g.foreignBf().filter(o => g.isCreature(o));
         const best = cs.reduce((b, o) => (!b || threat(g, o) > threat(g, b) ? o : b), null);

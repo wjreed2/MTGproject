@@ -1035,8 +1035,11 @@ function readIncrease(e, a, def) {
     if (q && (!k || SPELL_TYPES.includes(k.replace(/^non/, ''))) && (e.duration === 'until_your_next_turn' || e.duration === 'eot') && new RegExp('(?:^|[.\\n—] *)' + (e.duration === 'eot' ? 'this turn|until end of turn' : 'until your next turn') + ', ' + trim(text).replace(/[.{}]/g, '\\$&'), 'i').test(at)) return { scope: 'timed', who: 'opp', types: k ? [k] : [], n: +q[2], until: e.duration === 'eot' ? 'eot' : 'next_turn' }; }
   let RS = null; try { RS = require('./restriction'); } catch (_) { RS = null; }
   const locks = RS ? RS.locksIn(at || text) : [];
-  { const q = a.kind === 'static' && TARGET_TAX.exec(trim(at || text)), aim = q && aimOf(q[1], def);
-    if (aim) return { scope: 'target', who: 'opp', aim, n: q[2] ? +q[2] : 0, life: q[3] ? +q[3] : 0, kind: null }; }
+  // T326 (Monastery Siege): "• Dragons — Spells your opponents cast that target you or a permanent you control cost {2} more
+  // to cast.": the mode's name in front is the record's condition (read/branch.js named_mode); "you or …" adds the player as an
+  // aim (aim.player: Game#spellCost targetIf.players, Game#playerHexproof while that spell is cast)
+  { const tx = trim(at || text).replace(/^• [A-Za-z]+ — /, ''), q = a.kind === 'static' && TARGET_TAX.exec(tx), yo = q && /^you or (.+)$/i.exec(q[1]), aim = q && aimOf(yo ? yo[1] : q[1], def);
+    if (aim && (!yo || (!aim.self && !aim.host && aim.ctl === 'you'))) return { scope: 'target', who: 'opp', aim: yo ? Object.assign({}, aim, { player: true }) : aim, n: q[2] ? +q[2] : 0, life: q[3] ? +q[3] : 0, kind: null }; }
   // T213: the same tax granted to a group of your permanents ('Creatures you control with flying have "Spells your opponents cast
   // that target this creature cost {2} more to cast."', Jubilant Skybonder; 'Creatures and enchantments you control have "…
   // this permanent …"', Callaphe): each of them carries it, which is the tax on spells that target one of them (601.2f); the

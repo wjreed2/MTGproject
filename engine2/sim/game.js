@@ -2912,7 +2912,10 @@ class Game {
    * you takes none, life can't be paid. `lifeLock` = the turnSeq it lasts through ("until your next turn").
    */
   lifeFrozen() { return !!this.shielded || (this.lifeLock != null && (this.turnSeq || 0) <= this.lifeLock) || (this.lifeLockEot != null && this.lifeLockEot === (this.table ? this.table.turnId() : 'solo')) || this._rdFlag('lifeFixed'); }   // + Platinum Emperion (printed, read/restriction.js)
-  playerHexproof(by) { if (by && by !== this && this.table && this.table.hexOkTurn(by) && !this.you.protected && !this.playerShroud()) return false;
+  playerHexproof(by) {
+    // T326 (Monastery Siege): a spell `by` is casting that may not target this player unless its full cost is paid (Game#spellCost targetIf.players)
+    { const sp = by && by !== this && by.casting && by.casting.obj; if (sp && sp.targetIf && sp.targetIf.players && !sp.targetIf.players(this)) return true; }
+    if (by && by !== this && this.table && this.table.hexOkTurn(by) && !this.you.protected && !this.playerShroud()) return false;
     if (by && by !== this && this.table && !this.you.protected && !this.playerShroud() && this.table.locksOn(this).some(({ l, s }) => l.kind === 'hex_ok' && l.players && s === by)) return false;   // T326 (Kaya, Bane of the Dead)   // T36: Detection Tower (Table#hexOkTurn) lifts hexproof for `by`
     return !!(this.youHexproof && this.table && (this.youHexproof === 'next' || this.youHexproof === this.table.turnId())) || !!this.you.protected || this.playerShroud() || this.playerStatic('player_hexproof_static'); }   // protection from everything (702.16b) too
   /**
@@ -6897,8 +6900,9 @@ class Game {
     // Costs that follow what the spell targets (read/cost.js scope 'target': Terror of the Peaks, Esior, Killian, Strong Back):
     // a cut holds while a permanent it names is there, and the spell must then target one; a tax is not charged, and the
     // spell may not target what it names, unless the controller pays it. Both are the full-cost choice of targetIf (601.2f).
-    if (this.table && RC.aimsAtPermanents(d)) {
-      const need = [], avoid = [], full = { generic: 0, pips: [], life: 0 };
+    const aimPerm = RC.aimsAtPermanents(d), aimPl = /\btarget (?:player|opponent)|\bany (?:other )?target\b|\btarget (?:creature|planeswalker|battle),? or (?:player|opponent)/i.test(String(d.text || '').replace(/\([^)]*\)/g, ''));
+    if (this.table && (aimPerm || aimPl)) {
+      const need = [], avoid = [], avoidP = [], full = { generic: 0, pips: [], life: 0 };
       const everyBf = this.bf.concat(this.foreignBf());
       for (const h of this.table.games) {
         if (h.eliminated) continue;
@@ -6909,14 +6913,16 @@ class Game {
           if (rd.kind && !(d.types.has(rd.kind) || (d.subLc || []).includes(rd.kind))) continue;
           if (!h.active(o, tr.rec)) continue;
           const fits = x => RC.aimFits(rd.aim, x, h, o, h);
-          if (!everyBf.some(fits)) continue;
-          if (rd.who === 'opp') { avoid.push(fits); full.generic += rd.n || 0; full.life += rd.life || 0; }
+          // (T326, Monastery Siege: "that target you or a permanent you control": the player h too, aim.player)
+          const onP = !!rd.aim.player && aimPl && rd.who === 'opp';
+          if (!onP && !(aimPerm && everyBf.some(fits))) continue;
+          if (rd.who === 'opp') { if (aimPerm) avoid.push(fits); if (onP) avoidP.push(h); full.generic += rd.n || 0; full.life += rd.life || 0; }
           else { need.push(fits); full.generic += rd.n; if (!obj.payFull) cut += rd.n; }
         }
       }
-      if ((need.length || avoid.length) && !obj.payFull) {
+      if ((need.length || avoid.length || avoidP.length) && !obj.payFull) {
         const was = obj.targetIf, wasCut = obj.targetIfCut;
-        obj.targetIf = { fits: x => (!was || was.fits(x)) && need.every(f => f(x)) && !avoid.some(f => f(x)), perm: true, tax: avoid.length > 0 };
+        obj.targetIf = { fits: x => (!was || was.fits(x)) && need.every(f => f(x)) && !avoid.some(f => f(x)), perm: true, tax: avoid.length > 0 || avoidP.length > 0, players: avoidP.length ? (h => !avoidP.includes(h)) : undefined };
         obj.targetIfCut = { generic: full.generic + ((wasCut && wasCut.generic) || 0), pips: ((wasCut && wasCut.pips) || []).slice(), life: full.life };
         obj._tgtCost = true;
       }

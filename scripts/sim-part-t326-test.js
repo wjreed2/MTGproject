@@ -24274,5 +24274,66 @@ for (const card of ['Leyline of Transformation', 'Conspiracy']) row(`${card}: th
   check('op Serra not', !F.subsOf(H.G('op'), sa).includes(t) || t === 'angel', F.subsOf(H.G('op'), sa));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Monastery Siege: "• Khans — At the beginning of your draw step, draw an additional card, then discard a card." (read/draw.js: the
+// variable "an additional card" is one card) / "• Dragons — Spells your opponents cast that target you or a permanent you control cost
+// {2} more to cast." (read/cost.js TARGET_TAX with "you or …": aim.player; Game#spellCost targetIf.players, Game#playerHexproof))
+console.log('Monastery Siege: Khans: draw an additional card, then discard, in my draw step; Dragons: spells of op that target me or mine cost {2} more');
+row('Khans: my draw step draws two and discards one', () => {
+  const H = mk({ me: ['Monastery Siege'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.chooseNamedMode = () => 'khans';
+  H.put('me:Monastery Siege'); H.settle();
+  const h0 = g.you.hand.length, l0 = g.you.library.length, gy0 = g.you.graveyard.length; let m;
+  H.turn('me', { main1: () => { m = [g.you.hand.length - h0, l0 - g.you.library.length, g.you.graveyard.length - gy0]; } });
+  check('drew 2, discarded 1', !!m && m[1] === 2 && m[2] === 1 && m[0] === 1, [m, H.log(/Siege|draw|discard/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Dragons: op's AI Lightning Bolt with only {R}: not at me or my Hill Giant (it hits op2)", () => {
+  const H = mk({ me: ['Monastery Siege', 'Hill Giant'], op: ['Lightning Bolt'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.chooseNamedMode = () => 'dragons';
+  H.put('me:Monastery Siege'); const hg = H.put('me:Hill Giant'); const go = H.put('op2:Gray Ogre'); H.settle();
+  const og = H.G('op'), b = H.put('op:Lightning Bolt', 'hand'); og.spellCost(b, 'hand');
+  check('may not target me unless paid; op2 may be', !!b.targetIf && !b.targetIf.players(g) && b.targetIf.players(H.G('op2')) && b.targetIfCut.generic === 2, [b.targetIf, b.targetIfCut]);
+  const l0 = g.you.life, o2 = H.G('op2').you.life;
+  H.cast('op:Lightning Bolt', { pool: 'R' }); H.settle();
+  check('me and Hill Giant untouched; op2 or its Ogre took it', g.you.life === l0 && hg.zone === 'battlefield' && (H.G('op2').you.life === o2 - 3 || go.zone === 'graveyard'), [g.you.life, hg.zone, H.G('op2').you.life, go.zone, H.log(/Bolt/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Dragons: op pays {2} more ({R} + {2}): the Bolt may target me', () => {
+  const H = mk({ me: ['Monastery Siege'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.chooseNamedMode = () => 'dragons';
+  H.put('me:Monastery Siege'); H.settle();
+  const og = H.G('op'); H.put('op:Lightning Bolt', 'hand');
+  const wo = og.pilot.wantsOptional; og.pilot.wantsOptional = (gg, o, k, ...r2) => (k === 'full_cost' ? 1 : wo.call(og.pilot, gg, o, k, ...r2));
+  H.cast('op:Lightning Bolt', { pool: 'RCC', aim: 'player:me' }); H.settle();
+  check('cast for 3; I took 3', g.you.life === 37 && og.you.pool.length === 0 && H.log(/cast Lightning Bolt for 3/).length === 1, [g.you.life, og.you.pool, H.log(/Bolt/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Dragons: no draw-step extra (Khans not chosen)', () => {
+  const H = mk({ me: ['Monastery Siege'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.chooseNamedMode = () => 'dragons';
+  H.put('me:Monastery Siege'); H.settle();
+  const l0 = g.you.library.length; let d;
+  H.turn('me', { main1: () => { d = l0 - g.you.library.length; } });
+  check('drew one', d === 1, d);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Chaos Dragon: "At the beginning of combat on your turn, each player rolls a d20. If one or more opponents had the highest result, this
+// creature can't attack those players or planeswalkers they control this combat." (effects.js roll_die 'each': obj.attackBan; read/restriction.js
+// form 'by' roll_die))
+console.log("Chaos Dragon: each player rolls a d20 at my beginning of combat; it can't attack the opponents with the highest result");
+const chaosRow = (lbl, rolls, want) => row(lbl, () => {
+  const H = mk({ me: ['Chaos Dragon'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  H.put('me:Chaos Dragon'); H.settle();
+  g.rng = () => rolls[0]; op.rng = () => rolls[1]; op2.rng = () => rolls[2];
+  H.turn('me', {});
+  const got = [40 - op.you.life, 40 - op2.you.life];
+  check('damage to [op, op2] ' + JSON.stringify(want), want ? got[0] === want[0] && got[1] === want[1] : got[0] + got[1] === 4, [got, H.log(/Chaos|rolled|attack/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+chaosRow('op rolls highest (20): the Dragon must attack, and attacks op2 for 4', [0.1, 0.99, 0.5], [0, 4]);
+chaosRow('op2 rolls highest: it attacks op', [0.1, 0.5, 0.99], [4, 0]);
+chaosRow('I roll highest: no ban (it attacks someone for 4)', [0.99, 0.1, 0.5], null);
+chaosRow('op and op2 tie for highest: it attacks neither', [0.1, 0.99, 0.99], [0, 0]);
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
