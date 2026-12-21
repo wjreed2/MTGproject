@@ -2878,5 +2878,93 @@ row("Cathar cast: Hill Giant exiled; night: Moonrage Brute, red 3/3 first strike
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Back-face colour indicators (204, 712.8) the card data lacks, read from cards.js BACK_INDICATOR: Invasion of Theros, Elusive Tormentor, Town Gossipmonger, Cloistered Youth");
+const colsOf = (g, o) => [...(g.chars(o).colors || o.def.colors || [])].sort().join('');
+row("Invasion of Theros cast: its Siege search takes an Aura (Holy Strength) into my hand; transformed it is Ephara, Ever-Sheltering, white and blue; another enchantment entering draws me a card; with three other enchantments Ephara has lifelink and indestructible", () => {
+  const N = 'Invasion of Theros // Ephara, Ever-Sheltering';
+  const H = mk({ me: [N, 'Holy Strength', 'Pacifism', 'Glorious Anthem', 'Mountain x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const hs = H.find('me:Holy Strength', ['library', 'hand']); g.move(hs, 'library');
+  const inv = H.cast('me:' + N, { pool: ['W', 'W', 'C'] }); H.settle();
+  check('Holy Strength searched into my hand', hs.zone === 'hand', [hs.zone, H.log(/search|Holy|Invasion/, 5)]);
+  check('the Siege on the battlefield', !!inv && inv.zone === 'battlefield', [inv && inv.zone]);
+  g.transform(inv); H.settle();
+  check('Ephara, Ever-Sheltering: white and blue', inv.def.name === 'Ephara, Ever-Sheltering' && colsOf(g, inv) === 'UW', [inv.def.name, colsOf(g, inv)]);
+  const h0 = g.you.hand.length;
+  H.put('me:Glorious Anthem'); H.settle();
+  check('another enchantment entered: I drew a card', g.you.hand.length === h0 + 1, [h0, g.you.hand.length, H.log(/Ephara|draw/, 4)]);
+  check('two other enchantments: no lifelink yet', !g.hasKw(inv, 'lifelink'));
+  H.put('me:Pacifism'); H.put('me:Holy Strength'); H.settle();
+  check('three other enchantments: lifelink and indestructible', g.hasKw(inv, 'lifelink') && g.hasKw(inv, 'indestructible'), [g.hasKw(inv, 'lifelink'), g.hasKw(inv, 'indestructible')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Elusive Tormentor: {1}, discard a card: it is Insidious Mist, blue; it attacks unblocked, I pay {2}{B}: it transforms back, op takes 4 from Elusive Tormentor", () => {
+  const N = 'Elusive Tormentor // Insidious Mist';
+  const H = mk({ me: [N, 'Hill Giant', 'Swamp x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); myTurn(H);
+  const et = H.put('me:' + N); et.sick = false;
+  const hg = H.find('me:Hill Giant', ['library', 'hand']); if (hg.zone !== 'hand') g.move(hg, 'hand');
+  H.activate('me:' + N, 0, { pool: ['C'] }); H.settle();
+  check('Insidious Mist, blue; Hill Giant discarded', et.def.name === 'Insidious Mist' && colsOf(g, et) === 'U' && hg.zone === 'graveyard', [et.def.name, colsOf(g, et), hg.zone]);
+  g.pilot.chooseMay = () => true; for (let i = 0; i < 3; i++) H.put('me:Swamp');
+  const l0 = o.you.life;
+  H.turn('me', { attack: [['me:Insidious Mist', 'op']] });
+  check('paid {2}{B}: Elusive Tormentor again, op took 4', et.def.name === N && l0 - o.you.life === 4, [et.def.name, l0 - o.you.life, H.log(/Mist|Tormentor|transform/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Town Gossipmonger: {T}, tap Grizzly Bears: it is Incited Rabble, red; {2}: +1/+0", () => {
+  const N = 'Town Gossipmonger // Incited Rabble';
+  const H = mk({ me: [N, 'Grizzly Bears', 'Mountain x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const tg = H.put('me:' + N); tg.sick = false; const gb = H.put('me:Grizzly Bears'); gb.sick = false;
+  H.activate('me:' + N, 0); H.settle();
+  check('Incited Rabble, red; Grizzly Bears tapped', tg.def.name === 'Incited Rabble' && colsOf(g, tg) === 'R' && gb.tapped, [tg.def.name, colsOf(g, tg), gb.tapped, H.log(/Gossip|Rabble|tap/, 5)]);
+  const p0 = g.chars(tg).power;
+  H.activate('me:Incited Rabble', 0, { pool: ['C', 'C'] }); H.settle();
+  check('{2}: +1/+0', g.chars(tg).power === p0 + 1, [p0, g.chars(tg).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Cloistered Youth: at my upkeep I transform it: Unholy Fiend, black 3/3; at my end step I lose 1 life", () => {
+  const N = 'Cloistered Youth // Unholy Fiend';
+  const H = mk({ me: [N, 'Plains x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const cy = H.put('me:' + N); g.pilot.chooseMay = () => true;
+  const l0 = g.you.life;
+  H.turn('me', {});
+  check('Unholy Fiend, black 3/3; I lost 1 at my end step', cy.def.name === 'Unholy Fiend' && colsOf(g, cy) === 'B' && H.pt('me:Unholy Fiend') === '3/3' && g.you.life === l0 - 1, [cy.def.name, colsOf(g, cy), H.pt('me:Unholy Fiend'), l0 - g.you.life, H.log(/Youth|Fiend|life/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Throne of the Grim Captain // The Grim Captain: {T}: mill two; craft with a Dinosaur, a Merfolk, a Pirate and a Vampire {4}; The Grim Captain attacks: each opponent sacrifices a nonland permanent, then a creature card used to craft it may come back tapped and attacking");
+function throne(where) {
+  const N = 'Throne of the Grim Captain // The Grim Captain';
+  const H = mk({ me: [N, 'Colossal Dreadmaw', 'Merfolk Looter', 'Kitesail Freebooter', 'Vampire Nighthawk', 'Swamp x20'], op: ['Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const th = H.put('me:' + N); H.settle(); th.sick = false;
+  const ms = ['Colossal Dreadmaw', 'Merfolk Looter', 'Kitesail Freebooter', 'Vampire Nighthawk'].map(n => { const c = H.find('me:' + n, ['library', 'hand']); g.move(c, where(n)); return c; });
+  return { H, g, th, ms, N };
+}
+row("Throne: {T}: mill two cards", () => {
+  const { H, g, th, N } = throne(() => 'graveyard');
+  const lib0 = g.you.library.length, gy0 = g.you.graveyard.length;
+  H.activate('me:' + N, 0, { keepTurn: true }); H.settle();
+  check('two cards milled', g.you.library.length === lib0 - 2 && g.you.graveyard.length === gy0 + 2 && th.tapped, [lib0 - g.you.library.length, g.you.graveyard.length - gy0, th.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("craft Throne with Colossal Dreadmaw, Merfolk Looter, Kitesail Freebooter and Vampire Nighthawk from my graveyard: The Grim Captain; it attacks: op sacrifices Hill Giant, Dreadmaw comes back tapped and attacking; op takes 7 + 6", () => {
+  const { H, g, th, ms, N } = throne(() => 'graveyard');
+  const ci = th.def.activated.findIndex(r => r.idx === 'craft' || /^Craft with/.test((r.a && r.a.text) || ''));
+  const r = H.activate('me:' + N, ci, { pool: ['C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  const gc = g.bf.find(x => x.def.name === 'The Grim Captain');
+  check('crafted: The Grim Captain, the four exiled', !!r && !!gc && ms.every(c => c.zone === 'exile'), [!!r, !!gc, ms.map(c => c.zone), H.log().slice(-4)]);
+  if (!gc) return;
+  gc.sick = false; const o = H.G('op'); const hg = H.put('op:Hill Giant'); const l0 = o.you.life;
+  g.pilot.chooseMay = () => true;
+  H.turn('me', { attack: [['me:The Grim Captain', 'op']] });
+  const dm = ms[0];
+  check('op sacrificed Hill Giant', hg.zone === 'graveyard', [hg.zone, H.log(/sacrific|Grim/, 6)]);
+  check('Colossal Dreadmaw came back tapped and attacking; op took the Captain\'s and Dreadmaw\'s damage', dm.zone === 'battlefield' && l0 - o.you.life === g.chars(gc).power + 6, [dm.zone, l0 - o.you.life, g.chars(gc).power, H.log(/Dreadmaw|Grim|attack/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

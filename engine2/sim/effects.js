@@ -16337,6 +16337,13 @@ function gyReturn(g, e, ctx) {
       // The second half of a blink: the cards the exile before it took, still in exile. "Under your control" never puts an
       // opponent's card onto your battlefield here (rd.mine: only your own come back).
       if (ctx.announcing) return false;
+      if (rd.crafted) {   // c5c34c (The Grim Captain): one creature card its craft exiled, under my control (read/reanimate.js crafted)
+        const cs = ((ctx.src && ctx.src.craftedWith) || []).filter(o => o && o.zone === 'exile' && (o.def.types || new Set()).has('creature'));
+        if (!cs.length) { ctx.blinked = []; return false; }
+        const pick = cs.slice().sort((a, b) => (+b.def.basePower || 0) - (+a.def.basePower || 0))[0];
+        putBack(g, pick, holderOf(g, pick, 'exile') || pick.home || g, Object.assign({}, rd, { control: 'you' }), ctx);
+        ctx.blinked = [pick]; return true;
+      }
       const hid = !(ctx.exiled && ctx.exiled.length) && rd.obj === 'exiled' && ctx.src && ctx.src.def.keywords.has('hideaway') ? (ctx.src.hiddenAll || (ctx.src.hidden ? [ctx.src.hidden] : [])) : null;   // K8: a hideaway card's other ability (Watcher for Tomorrow "put the exiled card into its owner's hand"): the card it hid
       const withSrc = rd.withSrc && ctx.src ? (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src)) : null;   // T215: "all cards exiled with <this>"
       const back = rd.pile ? (ctx.pileTake || []).filter(o => o.zone === 'exile') : (rd.others ? (ctx.exiledOthers || []) : (withSrc || hid || ctx.exiled || [])).filter(o => o.zone === 'exile' && (!o.home || o.home === g || !rd.mine));   // (T326 rd.pile, Boneyard Parley: every card of the chosen pile, under your control)
