@@ -7357,6 +7357,11 @@ class Game {
           && !e.target.object.zone && !e.target.object.all && /^(?:any|opp|you)?$/.test(String(e.target.who || '')) && (e.target.object.types || []).length && e.target.object.types.every(t => /^(?:creature|artifact|enchantment|land|planeswalker|permanent)$/.test(t))
           && /\btarget\b/i.test(String(e.text || '')) && !/\bX\b|\bspells?\b|\babilit|\bplayer|\bopponent\b|\bgraveyard|\bor\b|\bany target\b/i.test(String(e.text || '') + ' ' + String(e.target.object.text || '')));
         if (plain.length && !this.targetsAvailable(plain, obj)) return null;
+        // T326 (Sudden Substitution): its spell and creature targets (read/gain_control.js exch_*; Game#targetsAvailable)
+        if (obj.def.statics.some(x => x.a && require('./read/gain_control').SUBST.test(String(x.a.text || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').trim()))) {
+          const T = this.table; if (!T) return null;
+          if (!T.stack.some(it => it.kind === 'spell' && it.obj && it.obj !== obj && it.obj.zone === 'stack' && !it.obj.def.types.has('creature'))) return null;
+          if (!T.games.some(h => !h.eliminated && h.bf.some(x => x.zone === 'battlefield' && !x.phasedOut && h.isCreature(x) && effects.legalTarget(this, x, { src: obj })))) return null; }
       }
       // T326 (Runic Repetition, read/bounce.js exile_target): a face-up card of its controller's in exile to target (601.2c)
       if (r && obj.def && !obj.def.isPermanent && !obj.def.isLand) {

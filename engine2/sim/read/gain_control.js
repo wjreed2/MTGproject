@@ -402,6 +402,7 @@ function readTarget(s, dur, perOpp) {
 
 const LOSE_TAP = /\bwhen you lose control of (?:the|that) creature, tap it\b/;
 const LOSE_UNATTACH = /\bwhen you lose control of that (?:equipment|aura) this turn, if it'?s attached to a creature you control, unattach it\.?$/;
+const SUBST = /^exchange control of target noncreature spell and target creature\. then the spell'?s controller may choose new targets for it\.?$/;
 function read(e, a, def, clause) {
   if (!e || e.op !== 'gain_control') return null;
   if (e.rdBy === 'repeat_for_each') return (e.rd = { form: 'by', by: e.rdBy });   // trip3 (Thieves' Auction): the repeat's own put (read/repeat_for_each.js auction)
@@ -409,6 +410,14 @@ function read(e, a, def, clause) {
   let s = lc(clause != null ? clause : e.text);
   if (!s && a && (a.kind === 'static' || VERB.test(lc(a.text)))) s = lc(a.text);   // an effect filed without words: its ability's
   const at = lc(a && a.text);
+  // T326 (Sudden Substitution): "Exchange control of target noncreature spell and target creature. Then the spell's controller may choose
+  // new targets for it.": the data's two records, one per target (the spell: 'exch_spell'; the creature: 'exch_creature', which makes the
+  // exchange as it resolves, 701.12b: none when one player controls both); the new targets are the steal's (effects.js stealSpell 'may')
+  if (SUBST.test(at.replace(/\s*\([^)]*\)/g, '').trim()) && e.target && e.target.object) {
+    const isSpell = (e.target.object.types || []).includes('spell') || e.target.object.zone === 'stack';
+    const r = { form: isSpell ? 'exch_spell' : 'exch_creature', key: 'subst|' + (isSpell ? 1 : 2) };
+    Object.defineProperty(e, 'rd', { value: r, enumerable: false, writable: true, configurable: true }); return r;
+  }
   // c5c34c (Cultural Exchange): "Choose any number of creatures target player controls. Choose the same number of creatures another
   // target player controls. Those players exchange control of those creatures.": the two players chosen as it is cast (the first
   // effect, effects.js gain_control cx), the creatures and the exchange as it resolves (the last)
@@ -513,4 +522,4 @@ function of(e, ctx) {
  */
 const AGENT = /\byou control your opponents while they'?re searching their libraries\.\s*while an opponent is searching their library, they exile each card they find\. you may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any colou?r to cast them\b/;
 function searchAgent(def) { if (!def) return false; if (def._searchAgent === undefined) { const t = lc(def.text || '').replace(/\s+/g, ' '); try { Object.defineProperty(def, '_searchAgent', { value: AGENT.test(t), enumerable: false, configurable: true, writable: true }); } catch (_) { return AGENT.test(t); } } return def._searchAgent; }
-module.exports = { FUMBLE, LOSE_UNATTACH, read, parse, readWords, readAbility, of, searchAgent };
+module.exports = { SUBST, FUMBLE, LOSE_UNATTACH, read, parse, readWords, readAbility, of, searchAgent };

@@ -25954,5 +25954,39 @@ row("a triggered ability (Flametongue Kavu's enters trigger, 4 to a creature) tr
   check('4 damage dealt to one creature', [hg, ht, H.find('me:Flametongue Kavu', ['battlefield', 'graveyard'])].some(o => o && (o.zone === 'graveyard' || (o.damage || 0) === 4)), H.log(/damage|Grip|dies/i, 10));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// T326 (Sudden Substitution): "Split second. Exchange control of target noncreature spell and target creature. Then the spell's
+// controller may choose new targets for it." (read/gain_control.js SUBST 'exch_spell' / 'exch_creature'; effects.js stealSpell 'may')
+console.log("Sudden Substitution: an opponent's spell for my creature; I may aim the spell anew");
+row("op's Lightning Bolt at me: I take the Bolt and give op my Gray Ogre; the Bolt no longer hits me", () => {
+  const H = mk({ me: ['Sudden Substitution', 'Gray Ogre'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const ogre = H.put('me:Gray Ogre'); H.settle();
+  H.respondWith('me', 'Sudden Substitution');
+  H.cast('op:Lightning Bolt', { pool: 'R', aim: 'player:me' }); H.settle();
+  check('Substitution cast', H.log(/cast Sudden Substitution/, 30).length === 1 && !H.asked.some(x => /NOT CASTABLE/.test(x)), [H.asked, H.log(/Substitution|control/i, 6)]);
+  check('I took control of the Bolt', H.log(/gains control of Lightning Bolt/i, 30).length > 0, H.log(/control/i, 6));
+  check('op controls my Gray Ogre', og.bf.includes(ogre) || (ogre.home === g && og.bf.includes(ogre)) || H.log(/op gains control of Gray Ogre/, 30).length === 1, [og.bf.map(o => o.def.name), H.log(/control/i, 6)]);
+  check('my life untouched', g.you.life === 40, g.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's Lightning Bolt at me with no creature anywhere: no creature target, Substitution not cast, I take 3", () => {
+  const H = mk({ me: ['Sudden Substitution'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.respondWith('me', 'Sudden Substitution');
+  H.cast('op:Lightning Bolt', { pool: 'R', aim: 'player:me' }); H.settle();
+  check('not cast', H.log(/cast Sudden Substitution/, 30).length === 0, H.log(/Substitution/i, 6));
+  check('I took 3', g.you.life === 37, g.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("split second: while it is on the stack op can't respond", () => {
+  const H = mk({ me: ['Sudden Substitution', 'Gray Ogre'], op: ['Lightning Bolt', 'Shock'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Gray Ogre'); H.settle();
+  H.respondWith('me', 'Sudden Substitution');
+  H.respondWith('op', 'Shock', { aim: 'player:me' });
+  H.cast('op:Lightning Bolt', { pool: 'R', aim: 'player:me' }); H.settle();
+  check('op\'s Shock not cast in response to Substitution', H.log(/cast Shock/, 30).length === 0 || H.log(/cast Shock/, 30).length === 1 && H.log(/cast Sudden Substitution/, 30).length === 1 && H.log(/./, 60).findIndex(l => /cast Shock/.test(l)) < H.log(/./, 60).findIndex(l => /cast Sudden Substitution/.test(l)), H.log(/cast/i, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

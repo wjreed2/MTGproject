@@ -5043,6 +5043,44 @@ const OPS = {
     // T326 (Perplexing Chimera, read/gain_control.js 'swap_spell'): this permanent and the spell that triggered it change hands
     // (701.12b: both or neither: the spell still on the stack under its caster, this still on the battlefield under g); the spell
     // becomes g's (stealSpell: new targets if the words allow, a permanent spell enters under g's control) and this, the caster's
+    // T326 (Sudden Substitution; read/gain_control.js 'exch_spell' / 'exch_creature'): a noncreature spell and a creature, both chosen
+    // as it is cast (the AI: an opponent's spell worth the most, and its own least valuable creature); as it resolves, the spell's
+    // controller gains control of the creature and the creature's controller of the spell (701.12b: nothing when one player controls
+    // both or either target is gone), then the spell's new controller may choose new targets for it (stealSpell 'may')
+    if (rd.form === 'exch_spell' || rd.form === 'exch_creature') {
+      const fitsS = it => it && it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && it.obj !== ctx.src && it.ctx !== ctx && T.stack.includes(it) && !it.obj.def.types.has('creature');
+      const ctlOf = o => T.games.find(h => !h.eliminated && h.bf.includes(o)) || null;
+      if (rd.form === 'exch_spell') {
+        if (ctx.announcing) {
+          const cs = T.stack.filter(fitsS);
+          let it = ctx.aim && fitsS(ctx.aim) ? ctx.aim : null;
+          if (!it && cs.length) { const theirs = cs.filter(x => x.g !== g); it = (theirs.length ? theirs : cs).slice().sort((x, y) => csValue(g, y) - csValue(g, x))[0]; }
+          if (it) { ctx.picked.set(e, [it]); ctx.exchPick = it; }
+          return false;
+        }
+        const it = ((ctx.picked && ctx.picked.get(e)) || []).find(fitsS);
+        ctx.exchSpell = it || null;
+        return false;
+      }
+      if (ctx.announcing) {
+        const sp = ctx.exchPick, cs = T.games.filter(h => !h.eliminated).flatMap(h => h.bf).filter(o => (o.home || ctlOf(o) || g).isCreature(o) && legalTarget(g, o));
+        const sg = sp && sp.g, val = o => (o.def.mv || 0) + ((o.home || g).chars(o).power || 0);
+        const mine = cs.filter(o => ctlOf(o) === g && sg !== g), other = cs.filter(o => ctlOf(o) !== sg);
+        const c = (mine.length ? mine : other).slice().sort((x, y) => val(x) - val(y))[0] || cs[0] || null;
+        if (c) ctx.picked.set(e, [c]);
+        return false;
+      }
+      const it = ctx.exchSpell; ctx.exchSpell = null;
+      const c = ((ctx.picked && ctx.picked.get(e)) || [])[0], cg = c && c.zone === 'battlefield' ? ctlOf(c) : null;
+      if (!it || !fitsS(it) || !c || !cg || !cg.isCreature(c)) { g.note('    a target is gone: no exchange'); return false; }
+      const sg = it.g;
+      if (sg === cg) { g.note(`    ${sg.name} controls both: no exchange`); return false; }
+      if (!stealSpell(cg, it, 'may')) return false;
+      const n = sg.takeControl(c, {});
+      g.note(`    ${sg.name} gains control of ${c.def.name}`);
+      if (n) (ctx.last = ctx.last || []).push(n);
+      return true;
+    }
     if (rd.form === 'swap_spell') {
       if (ctx.announcing) return false;
       const sp = ctx.evt && ctx.evt.obj, me = ctx.src;
