@@ -1138,6 +1138,8 @@ function read(e, a, def, where) {
   a = a || {};
   const key = String(e.text || '') + '|' + String(a.text || '').length + '|' + (where || '') + '|' + ((def && def.name) || '');
   if (e.rd && (e.rd.key === key || !where || e.rd.by === 'copy_spell' || e.rd.by === 'play_from_zone')) return e.rd;   // (a copy's own words: read/copy_spell.js; T326 a cast-now's: read/play_from_zone.js castWayBranch)
+  // T326 (Bronzehide Lion): the returned Aura's own ability, not a grant (read/reanimate.js creatureAura; effects.js putBack)
+  if (a.kind === 'triggered' && require('./reanimate').CREATURE_AURA.test(lc(a.text || '').trim()) && (a.effects || []).filter(x => x && x.op === 'grant_ability').length === 1 && (a.effects || []).some(x => x && x.op === 'reanimate')) { e.rd = { key, form: 'by', by: 'reanimate', standing: false }; return e.rd; }
   // c5c34c (The Eighth Doctor): the exile rider of the graveyard permission beside it (read/play_from_zone.js leaveExile; Game#_entered)
   if (/^if this permanent would leave the battlefield, exile it instead of putting it anywhere else\.?$/i.test(String(e.text || '').trim()) && (a.effects || []).some(y => y && y.op === 'play_from_zone' && ((require('./play_from_zone').read(y, a, def) || {}).st || {}).leaveExile)) { const rd = { key, standing: false, st: null, form: 'by', by: 'play_from_zone', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // trip3 (The Masamune): 'Equipped creature has "If a creature dying causes a triggered ability of this creature or an emblem you own to
