@@ -758,6 +758,7 @@ class Game {
         if (e.op === 'grant_ability') {
           if (GA.of(e, rec.a, d).st) continue;
           if (RA.powerUpMore(d) && (GA.of(e, rec.a, d) || {}).by === 'activated') continue;   // T326 (Wonder Man): Game#activatable
+          if ((GA.of(e, rec.a, d) || {}).by === 'mana_counters') continue;   // T326 (Tyvar the Bellicose): Game#manaTapped
           if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
           this.skip(d.name, 'static grant_ability: ' + (e.text || rec.a.text || '').slice(0, 80));
           continue;
@@ -2753,6 +2754,7 @@ class Game {
     for (const k of this.rules().gyKws || []) {
       if (k.kw !== kw || (k.src && k.src.neutered)) continue;
       if (k.yourTurn && this.table && this.table.active !== this) continue;
+      if (k.nColors && (d.colors || []).length !== k.nColors) continue;   // (trip3 Niv-Mizzet, Supreme: "that's exactly two colors")
       if (!k.words.some(w => (w === 'nonland permanent' ? d.isPermanent && !d.isLand : w === 'land' ? !!d.isLand : d.types.has(w) || (d.subLc || []).includes(w)))) continue;
       return { param: k.n, granted: true };
     }
@@ -3365,7 +3367,7 @@ class Game {
           }
           this.move(o, 'graveyard'); changed = true;
         }
-        else if ((o.damage >= ch.toughness || dt) && !ch.keywords.has('indestructible')) { if (!this.umbraSave(o, this.regenShield(o)) && !this.regenerate(o)) this.move(o, 'graveyard'); changed = true; }   // 704.5g/h: destroyed
+        else if (((o.damage > 0 && this.lethalByPower(o) ? o.damage >= ch.power : o.damage >= ch.toughness) || dt) && !ch.keywords.has('indestructible')) { if (!this.umbraSave(o, this.regenShield(o)) && !this.regenerate(o)) this.move(o, 'graveyard'); changed = true; }   // 704.5g/h: destroyed
       }
       // 704.5s / 714.4: a Saga with at least as many lore counters as its final chapter number, and no chapter ability of its own
       // that has triggered but not yet left the stack, is sacrificed (Urza's Saga: right after chapter III resolves).
@@ -3529,7 +3531,9 @@ class Game {
     });
     for (const o of list) if (o && o.zone === 'battlefield' && !o.tapped) o.untaps = (o.untaps || 0) + 1;   // T326 (Lwaxana Troi): "for as long as it remains tapped" ends here (Game#tapLinkExtra)
     if (!this.listens('becomes_untapped')) return;
-    for (const o of [].concat(list)) if (o && o.zone === 'battlefield' && !o.tapped) (o.home && o.home.you ? o.home : this).emit('becomes_untapped', Object.assign({ obj: o, controller: 'you' }, extra || {}));
+    // T326 (The Millennium Calendar): the untap step's batch carries its size ("you untap one or more permanents …, put that many …")
+    const upN = extra && extra.untapStep ? [].concat(list).filter(o => o && o.zone === 'battlefield' && !o.tapped).length : null;
+    for (const o of [].concat(list)) if (o && o.zone === 'battlefield' && !o.tapped) (o.home && o.home.you ? o.home : this).emit('becomes_untapped', Object.assign({ obj: o, controller: 'you' }, extra || {}, upN != null ? { amount: upN } : {}));
   }
   /** What entered and what died under your control during the current turn (whoever's turn it is). */
   turnLog(kind) { const k = this.table ? this.table.turnId() : this.turnKey; if (!this._tl || this._tl.k !== k) this._tl = { k, died: [], entered: [], perm: [], leftGy: [], gyPerm: [], gyBf: [], gyNotBf: [], discarded: [], sac: [], left: [], p11put: [], attackedWith: [], ctrRemoved: [], gyCtr: [], attackedBySub: [] }; return this._tl[kind]; }
@@ -3571,6 +3575,11 @@ class Game {
       info.transformed = true; this.cast(o, info);
     } });
   }
+  /** trip3 (Zilortha, Strength Incarnate; read/restriction.js 'lethal_by_power'): lethal damage for this creature of this player's is its power. */
+  lethalByPower(o) {
+    if (!o || (o.home && o.home !== this) || !this.bf.includes(o)) return false;
+    return this.bf.some(src => !src.neutered && (src.def.statics || []).some(rec => this.active(src, rec) && (rec.a.effects || []).some(e => e && e.op === 'restriction' && e.rd && e.rd.form === 'lethal_by_power')));
+  }
   queueDelayed(src, text, body) {
     const rec = { a: { kind: 'triggered', trigger: { event: 'delayed' }, effects: body.effects || [], text: text || 'delayed trigger' }, idx: 'delayed', granted: true, delayed: true };
     if (body.run) rec.run = (g, ctx) => body.run(ctx);
@@ -3596,7 +3605,13 @@ class Game {
       if (rdN && rdN.delayed && !rdN.unread) { if (phase !== 'pre') this.armStep(src, r, rdN, ctx); continue; }
       if (DMG_EVENTS.has(ev)) { const sp = DE.spec(r, src.def); if (sp && sp.later) { kind = 'dmg'; later = sp.later; bound = !!sp.bound; } }
       else if (TLV.EVENTS.has(ev) && !r.keyword) { const rd = TLV.read(r, src.def); if (rd && rd.later) { kind = 'leave'; later = rd.later; bound = !!rd.dealtWay; } }   // (e2 Reckless Blaze: bound to what its damage was dealt to)
-      else if (ev === 'etb' && !r.keyword && !src.def.isPermanent) { const rd = TE.read(r, src.def); if (rd && !rd.unread && rd.later) { kind = 'etb'; later = rd.later; } }   // T326 (Theoretical Duplication)
+      else if (ev === 'etb' && !r.keyword && !src.def.isPermanent) { const rd = TE.read(r, src.def);
+        // trip3 (Jailbreak, read/trigger_etb.js thatEntered): "When that permanent enters, …": the permanent the spell put onto the
+        // battlefield entered as it resolved, so the delayed trigger triggers now, about it (its mana value: the trigger's evt.obj)
+        if (rd && rd.thatEntered) { if (phase === 'pre') continue; const objs = [].concat((ctx && ctx.last) || []).filter(o => o && o.def && !o.kind && o.zone === 'battlefield');
+          for (const o of objs.slice(0, 1)) this.queue.push({ src, rec: Object.assign({}, r, { a: Object.assign({}, r.a, { trigger: Object.assign({}, r.a.trigger, { condition: null, event: 'that_entered' }) }) }), evt: { obj: o, event: 'that_entered', controller: (o.home || this) === this ? 'you' : 'opp' } });
+          if (rec) break; continue; }
+        if (rd && !rd.unread && rd.later) { kind = 'etb'; later = rd.later; } }   // T326 (Theoretical Duplication)
       if (!kind) { if (rec) break; continue; }
       // 'pre' (before the ability's effects): the unbound ones, so what the ability itself kills is seen (Massacre Girl);
       // 'post': the bound ones, once the ability has named its creatures
@@ -3830,7 +3845,7 @@ class Game {
         if (rdE) {
           if (event !== 'etb' || !evt.obj) continue;
           if (rdE.unread) { this.skip(src.def.frontName || src.def.name, 'enters trigger not read: ' + rdE.unread); continue; }
-          if (rdE.asEnters || rdE.exiledBack) continue;   // e2 (Sower of Discord: read/trigger_etb.js): a choice made as it enters, not a trigger (T326 exiledBack: Game#move queues it)
+          if (rdE.asEnters || rdE.exiledBack || rdE.thatEntered) continue;   // e2 (Sower of Discord: read/trigger_etb.js): a choice made as it enters, not a trigger (T326 exiledBack: Game#move queues it)
           if (!onBf && evt.obj !== src && !src.emblem && !(rec.gy && src.zone === 'graveyard')) continue;          // off the battlefield: only its own arrival (an emblem's: any, P24; T151: a graveyard ability from there: Dragon Breath)
           if (!TE.fits(this, rdE, evt, src, F)) continue;
           if (rdE.door && !evt.obj.wasCast) continue;                      // 709.5h: the door it was cast as is unlocked as it enters
@@ -6689,6 +6704,12 @@ class Game {
     if (s.obj) this.noteActTypes(s.obj, true, s.input || 0);   // T37: a mana ability activated (Tezzeret's first ability each turn)
     if (s.obj && (s.obj.def.isLand || s.obj.def.types.has('land'))) this.landManaKey = this.table ? this.table.turnId() : this.turnKey;   // T326 (Desolation): "each player who tapped a land for mana this turn"
     if (s.obj && this.listens('tapped_for_mana')) this.emit('tapped_for_mana', { obj: s.obj, controller: 'you' });
+    // T326 (Tyvar the Bellicose; read/grant_ability.js 'mana_counters'): the creature's granted trigger, once each turn: +1/+1 counters
+    // equal to the mana its ability produced, put as that trigger resolves
+    if (s.obj && s.obj.zone === 'battlefield' && this.isCreature(s.obj) && (s.obj.home || this) === this && s.obj.manaCtrKey !== this.turnKey && this.manaCounterGrant()) {
+      const o = s.obj, n = Math.max(1, (s.units || []).length || 1); o.manaCtrKey = this.turnKey;
+      this.queueDelayed(o, `${o.def.name} — +1/+1 counters equal to the mana it produced`, { run: () => { if (o.zone !== 'battlefield') return; this.addCounter(o, '+1/+1', n); this.note(`    ${n} +1/+1 counter${n > 1 ? 's' : ''} on ${o.def.name} (the mana it produced)`); } });
+    }
     // a mana ability the permanent gained itself (Urza's Saga's "{T}: Add {C}") produced this mana: coverage sees its effect run
     if (COV.COV.on && s.gainedRec) for (const e of s.gainedRec.a.effects || []) COV.paid(e, this);
   }
@@ -6887,7 +6908,7 @@ class Game {
     }
     // "The next spell you cast this turn costs {1} less" / "Artifact spells you cast this turn cost {1} less" (effects.js
     // cost_reduction, turnCuts): this turn's, of the spell's kind; a "next" one is used up as the spell is cast (Game#cast)
-    for (const tc of this.turnCutsFor(obj)) cut += tc.n;
+    for (const tc of this.turnCutsFor(obj)) cut += tc.affinity ? this.bf.filter(o => RKW.affinityCounts(this, F, o, { of: { types: [tc.affinity], controller: 'you' } })).length : tc.n;   // (trip3 Don & Raph: affinity for artifacts, counted now)
     // T326 batch E (Catalyst Stone): "Flashback costs you pay cost {2} less" / "… your opponents pay cost {2} more" (read/cost.js
     // scope 'kwcost'): only on a spell cast by that keyword
     if (mode === 'flashback') for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) {
@@ -8940,6 +8961,7 @@ class Game {
       for (const o of this.you.graveyard) if (o.def.isLand && (!k.objTest || k.objTest(o, this))) out.add(o);
     }
     if (this.gyAllTurn != null && this.gyAllTurn === (this.table ? this.table.turnId() : this.turnKey)) for (const o of this.you.graveyard) if (o.def.isLand) out.add(o);   // P15e: Yawgmoth's Will
+    for (const o of this.you.graveyard) if (this.mayhemLandOk(o)) out.add(o);   // T326 (Oscorp Industries): mayhem on a land
     // P15b: "You may play that card this turn" on a land put into the graveyard (Tablet of Discovery)
     for (const o of this.you.graveyard) if (o.gyPlayLand && o.gyCastUntil >= this.turnSeq && (!o.gyCastTurn || !this.table || o.gyCastTurn === this.table.turnId())) out.add(o);
     return [...out];
@@ -8963,6 +8985,7 @@ class Game {
       const r = this.rules();
       if (!(r.landsFromTop || (r.topLandTests || []).some(f => f(obj.def)))) { const k = (r.topLandOnce || []).find(x => (x.src.used || {})['cf' + x.id] !== this.turnKey && (!x.landTest || x.landTest(obj.def))); if (k) { k.src.used = k.src.used || {}; k.src.used['cf' + k.id] = this.turnKey; if (k.whenToken) this.castFromToken(k); } }
     }
+    else if (obj.zone === 'graveyard' && this.mayhemLandOk(obj)) { /* its own mayhem: no standing permission used */ }
     else if (obj.zone === 'graveyard') {
       const r = this.rules();
       if (r.landsFromGraveyard && (r.gyLandFree || this.gyLandKey !== this.turnKey)) this.gyLandKey = this.turnKey;
@@ -9097,7 +9120,11 @@ class Game {
     // ("attacking creature with flying (damage dealt by it)", Songstitcher) is not a quality of the creature.
     { const te = (a.effects || []).find(e => e.target && e.target.n_targets && e.target.object && e.target.who === 'any' && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && !e.target.object.all && !e.target.object.zone
         && !(e.op === 'fight' && e.rd && !e.rd.unread && e.rd.mutual && e.rd.vs));   // (T323: a fight read whole: Game#targetsAvailable asks its own targets)
-      if (te && this.table && !this.bf.concat(this.foreignBf()).some(o => (o.home || this).isCreature(o) && (!te.target.object.other || o !== obj) && F.matches(this, Object.assign({}, te.target.object, { controller: null, other: false }, te.rd && te.rd.blockReq === 'tgt2' ? { text: null } : typeof te.target.object.text === 'string' && /\s*\([^)]*\)$/.test(te.target.object.text) ? { text: te.target.object.text.replace(/\s*\([^)]*\)$/, '') } : {}), o, obj) && effects.legalTarget(this, o, { src: obj }))) return null; }   // P54i: the data's 'blocks a second target creature' is the requirement, not a filter
+      // trip3 (Ent-Draught Basin, "{X}, {T}: … target creature with power X"): X is not chosen yet: any X the mana available pays (filter.js _xOpen)
+      const xo0 = this._xOpen; if (te && /\{x\}/i.test(String((rec.a && rec.a.cost && rec.a.cost.mana) || String(rec.a.text || '').split(':')[0]))) this._xOpen = this.isHuman ? Infinity : this.available();
+      try {
+      if (te && this.table && !this.bf.concat(this.foreignBf()).some(o => (o.home || this).isCreature(o) && (!te.target.object.other || o !== obj) && F.matches(this, Object.assign({}, te.target.object, { controller: null, other: false }, te.rd && te.rd.blockReq === 'tgt2' ? { text: null } : typeof te.target.object.text === 'string' && /\s*\([^)]*\)$/.test(te.target.object.text) ? { text: te.target.object.text.replace(/\s*\([^)]*\)$/, '') } : {}), o, obj) && effects.legalTarget(this, o, { src: obj }))) return null;   // P54i: the data's 'blocks a second target creature' is the requirement, not a filter
+      } finally { this._xOpen = xo0; } }
     if (this.actTimingWhy(obj, rec, rd)) return null;
     let tapOther = null, extra = null, tapCands = null;
     const X = o => { extra = Object.assign(extra || {}, o); };
@@ -10176,6 +10203,7 @@ class Game {
     // P25: how long it lasts (613.1b): until end of turn, or while a condition holds (the source stays / stays tapped /
     // the Aura stays attached), checked by Game#sba (Game#controlEnds); the end gives it back (_giveBack)
     if (opts.while) n.stolen.while = opts.while;
+    if (opts.by) (opts.by.tookCtl = opts.by.tookCtl || []).push({ obj: n, card: o });   // trip3 (Merieke Ri Berit: "destroy that creature", effects.js destroy rd.took)
     n.stolen.back = () => {
       if (n.zone === 'phased' && n.stolen) { n.stolen.lapsed = true; return; }   // P26f: ends while phased out: back to its owner as it phases in (702.26f, Game#phaseIn)
       if (n.zone !== 'battlefield' || !n.stolen) return;
@@ -10535,6 +10563,14 @@ class Game {
     return this.turnCuts.filter(t => named(t.name) && fits(t.kind) && wordsFit(t.words) && (!t.fromExile || obj.zone === 'exile') && (!t.fromHand || obj.zone === 'hand'));
   }
   /** The equip cuts that follow the target (read/cost.js equip_target) on our permanents: [{ o, host, n }]. */
+  /** T326 (Tyvar the Bellicose): a permanent of this player's grants its creatures the mana-counters trigger (read/grant_ability.js 'mana_counters'). */
+  manaCounterGrant() {
+    for (const o of this.bf) if (!o.neutered && !o.phasedOut) for (const rec of o.def.statics) for (const e of rec.a.effects || []) {
+      if (e.op !== 'grant_ability') continue;
+      const rd = require('./read/grant_ability').read(e, rec.a, o.def, 'static'); if (rd && rd.by === 'mana_counters' && this.active(o, rec)) return true;
+    }
+    return false;
+  }
   /** T326 (Professor Hojo): {N} off the first activated ability of this player's turn that targets a creature they control, while it is unused this turn. */
   firstOwnTargetCut() {
     if (this.table && this.table.active !== this) return 0;
@@ -10892,6 +10928,12 @@ class Game {
 
   // ── ninjutsu, crew, transform ─────────────────────────────────────────────
   /** Ninjas that could swap in for an unblocked attacker right now. */
+  /** T326 (Oscorp Industries): a land with a bare mayhem (read/keyword.js land), in our graveyard, discarded this turn: playable (702.191a). */
+  mayhemLandOk(obj) {
+    if (!obj || obj.zone !== 'graveyard' || !obj.def.isLand || !this.you.graveyard.includes(obj)) return false;
+    const r = RKW.kw(obj.def, 'mayhem');
+    return !!(r && r.land) && obj.discardKey === (this.table ? this.table.turnId() : this.turnKey);
+  }
   /** K6b: may `obj` be cast with mayhem now (702.191a): a card in our graveyard, with a read mayhem cost, discarded this turn. */
   mayhemOk(obj) {
     if (!obj || obj.zone !== 'graveyard' || !this.you.graveyard.includes(obj) || obj.def.isLand) return false;
@@ -11008,21 +11050,35 @@ class Game {
     if (!bonus && !o.neutered) bonus = RS.rdr(o.def).crewBonus || 0;   // T326: filed as a restriction (Deathless Pilot)
     return n + bonus;
   }
-  crew(vehicle, crewers) {
+  /** trip3 (Heart of Kiran, read/cost.js 'crew_loyalty'): its crew cost may be paid by removing a loyalty counter from a planeswalker
+   *  you control instead: the planeswalkers that can pay it (none when the Vehicle has no such ability now). */
+  crewLoyaltyFrom(vehicle) {
+    if (!vehicle || vehicle.neutered || !(vehicle.def.statics || []).some(r => ((r.a && r.a.effects) || []).some(e => e && e.op === 'cost_reduction' && e.rd && e.rd.by === 'crew_loyalty'))) return [];
+    return this.bf.filter(o => (o.home || this) === this && !o.phasedOut && o.def.types.has('planeswalker') && ((o.counters || {}).loyalty || 0) > 0);
+  }
+  crew(vehicle, crewers, opts) {
     const need = this.crewOf(vehicle);
+    const pwPay = opts && opts.loyaltyFrom;
+    if (pwPay) {   // trip3 (Heart of Kiran): the crew cost paid with a loyalty counter, no creature tapped (602.2b: an alternative way to pay it)
+      if (!need || vehicle.zone !== 'battlefield' || (this.table && this.table.splitSecond()) || !this.crewLoyaltyFrom(vehicle).includes(pwPay)) return false;
+      const rk0 = RKW.kw(vehicle.def, 'crew'); if (rk0 && rk0.once && vehicle.crewActKey === this.turnKey) return false;
+      this.addCounter(pwPay, 'loyalty', -1);
+      this.note(`crew ${vehicle.def.name}: a loyalty counter removed from ${pwPay.def.name} rather than paying its crew cost`);
+      crewers = [];
+    }
     if (this.table && this.table.splitSecond()) return false;                                // crew is an activated ability (702.61a)
     // P51: crew may be activated again while crewed (a "becomes crewed" trigger each time), except "Activate only once each
     // turn" (read/keyword.js rdKw.crew.once); the crewers are untapped creatures you control, summoning sick or not (702.122a)
     const rk = RKW.kw(vehicle.def, 'crew');
     if (!need || vehicle.zone !== 'battlefield' || (rk && rk.once && vehicle.crewActKey === this.turnKey)) return false;
     if (crewers.some(o => this.hasKw(o, 'cant_crew'))) return false;                  // P54g: "can't ... crew Vehicles" (Revoke Privileges)
-    if (!crewers.length || crewers.some(o => o.tapped || !this.isCreature(o) || (o.home || this) !== this) || crewers.reduce((s, o) => s + this.crewPower(o), 0) < need) return false;
+    if (!pwPay && (!crewers.length || crewers.some(o => o.tapped || !this.isCreature(o) || (o.home || this) !== this) || crewers.reduce((s, o) => s + this.crewPower(o), 0) < need)) return false;
     for (const o of crewers) o.tapped = true;
     this.tappedNow(crewers);
     vehicle.crewActKey = this.turnKey;
     if (vehicle.crewersKey !== this.turnKey) { vehicle.crewersKey = this.turnKey; vehicle.crewersTurn = []; }   // T226: "each creature that crewed it this turn" (filter.js)
     for (const o of crewers) if (!vehicle.crewersTurn.includes(o)) vehicle.crewersTurn.push(o);
-    this.note(`crew ${vehicle.def.name} with ${summarise(crewers.map(o => o.def.name))}`);
+    if (!pwPay) this.note(`crew ${vehicle.def.name} with ${summarise(crewers.map(o => o.def.name))}`);
     // an activated ability: on the stack; as it resolves the Vehicle becomes an artifact creature until end of turn and
     // "becomes crewed" (read/keyword.js crewedTriggers)
     const moves = vehicle.moves || 0;
@@ -11446,14 +11502,21 @@ class Game {
       else { this._phase('main2'); if (this.skipsStep('main')) { this.note('main phase skipped'); continue; } if (ph === 'main2') this.runAtMain(true); this.emit('postcombat_main', { mainNth: (this._mainNth = (this._mainNth || 1) + 1) }); this.flush(); this.pilot.mainPhase(this); this.flush(); }
     }
     this.phaseQ = null;
-    if (!this.over) {
+    // (T326 Y'shtola Rhul: "there is an additional end step after this step" (500.8): this.extraEnd, set as an end step runs; endNth
+    // counts this turn's end steps: "if it's the first end step of the turn", filter.js first_end_step)
+    this.extraEnd = 0; this.endNth = 0;
+    while (!this.over && this.endNth < 6) {
+      this.endNth++; if (this.endNth > 1) this.note('additional end step');
       this._phase('end'); require('./copy-fx').endStep(this); this.emit('end_step'); this.flush();   // (T234: a copy "until the next end step" ends as it begins)
       if (this.you.monarch && !this.over) { this.note('    monarch: draw a card'); this.draw(1); this.flush(); }
       const cl = []; for (let i = this.endStep.length - 1; i >= 0; i--) if (this.endStep[i].cleanup) cl.unshift(this.endStep.splice(i, 1)[0]);   // (T326: the cleanup step's, run after)
       this.runAt(this.endStep);
       this.flush();
       if (cl.length && !this.over) { for (const f of cl) f(); this.flush(); }
+      if (!(this.extraEnd > 0)) break;
+      this.extraEnd--;
     }
+    this.endNth = 0;
   }
   _endTurnStats() {
     const t = this.turn - 1, s = this.stats;

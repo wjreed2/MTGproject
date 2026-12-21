@@ -476,6 +476,9 @@ function classify(e, rd, w, at, def, a) {
     // T326 (Breeches, Brazen Plunderer): "Whenever one or more Pirates you control deal damage to your opponents, exile the top card of
     // each of those opponents' libraries": only the opponents that damage was dealt to (effects.js exilePlayers 'damaged')
     if (/\beach of those opponents'? libraries\b/.test(w) && /\bdeals? (?:combat )?damage to (?:your opponents|one or more (?:of your )?opponents)\b/.test(at)) whose = 'damaged';
+    // trip3 (The Ruinous Powers): "choose an opponent at random. Exile the top card of that player's library": that opponent chosen at
+    // random as it resolves, no target (effects.js exile 'library' whose 'random_opp': randomPick, the game's rng)
+    if ((whose === 'that' || whose === 'target') && /^(?:[^.]*, )?choose an opponent at random\. exile the top card of that player'?s library$/.test(w)) whose = 'random_opp';
     const look = /exile one of them/.test(w) ? (num((/\bthe top (\w+) cards\b/.exec(at) || [])[1]) || 4) : null;
     // (T2: "Exile all cards from target player's library", Jace, the Mind Sculptor's -12: every card, not one)
     const all = /^(?:then )?(?:you may )?exile all (?:the )?cards from (?:your|their|target (?:player|opponent)'?s|that player'?s|each (?:player|opponent)'?s) library$/.test(w) || /^that player exiles all cards from their library$/.test(w) || undefined;   // (T326, Thought Lash)

@@ -24512,5 +24512,144 @@ row('my upkeep: my top card exiled; I may play it this turn; I still draw in my 
   check('exiled, playable; drew one', !!m && m[0] === 'exile' && m[1] && m[2] === 1, [m, H.log(/Urabrask|exile|may play/i, 5)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Tyvar the Bellicose: 'Each creature you control has "Whenever a mana ability of this creature resolves, put a number of +1/+1 counters
+// on it equal to the amount of mana this creature produced. This ability triggers only once each turn."' (read/grant_ability.js
+// 'mana_counters'; Game#manaTapped, a delayed trigger of the creature's))
+console.log("Tyvar the Bellicose: my creature's mana ability resolves: +1/+1 counters equal to the mana it made, once each turn");
+row('Llanowar Elves pays for Grizzly Bears: one counter; tapped again the same turn: no more; on a later turn: one more', () => {
+  const H = mk({ me: ['Tyvar the Bellicose', 'Llanowar Elves', 'Forest', 'Grizzly Bears', 'Elvish Warrior', 'Runeclaw Bear'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Tyvar the Bellicose'); const le = H.put('me:Llanowar Elves'); H.put('me:Forest'); H.settle();
+  le.sick = false; H.t.active = g; g.phase = 'main1';
+  const ctr = () => (le.counters || {})['+1/+1'] || 0;
+  const b = H.put('me:Grizzly Bears', 'hand'); g.cast(b, g.castable(b, 'hand')); H.settle();
+  check('Elves tapped for mana; 1 counter', le.tapped && ctr() === 1, [le.tapped, ctr(), H.log(/counter|cast/i, 4)]);
+  le.tapped = false; for (const o of g.bf) if (o.def.isLand) o.tapped = false;
+  const w = H.put('me:Elvish Warrior', 'hand'); const i2 = g.castable(w, 'hand'); if (i2) { g.cast(w, i2); H.settle(); }
+  check('second time this turn: still 1', !!i2 && le.tapped && ctr() === 1, [!!i2, le.tapped, ctr()]);
+  H.turn('op', {}); H.turn('op2', {});
+  let c3;
+  H.turn('me', { main1: () => { le.sick = false; const g2 = H.put('me:Runeclaw Bear', 'hand'); const i3 = g.castable(g2, 'hand'); if (i3) { g.cast(g2, i3); H.settle(); } c3 = ctr(); }, attack: [] });
+  check('a later turn: 2', c3 === 2, [c3, H.log(/counter/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's Llanowar Elves tapped for mana: no counter (Tyvar grants only my creatures)", () => {
+  const H = mk({ me: ['Tyvar the Bellicose'], op: ['Llanowar Elves', 'Forest', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); H.put('me:Tyvar the Bellicose'); const le = H.put('op:Llanowar Elves'); H.put('op:Forest'); H.settle();
+  le.sick = false; H.t.active = op; op.phase = 'main1';
+  const b = H.put('op:Grizzly Bears', 'hand'); op.cast(b, op.castable(b, 'hand')); H.settle();
+  check('tapped; no counter', le.tapped && !((le.counters || {})['+1/+1']), [le.tapped, le.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Ravenloft Adventurer: "If a creature an opponent controls would die, instead exile it and put a hit counter on it." (read/replacement.js
+// GY counter, Game#move gzCounter) / "Whenever this creature attacks, if you've completed a dungeon, defending player loses 1 life for
+// each card they own in exile with a hit counter on it." (read/amount.js t274 defExCtr))
+console.log("Ravenloft Adventurer: an opponent's dying creature is exiled with a hit counter; the attack trigger counts them");
+{
+  const run = (dungeon, kill) => {
+    const H = mk({ me: ['Ravenloft Adventurer', 'Lightning Bolt'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), op = H.G('op'); const rv = H.put('me:Ravenloft Adventurer'); const hg = H.put('op:Hill Giant'); H.settle();
+    if (kill) { H.cast('me:Lightning Bolt', { pool: 'R', aim: 'op:Hill Giant' }); H.settle(); }
+    if (dungeon) g.dungeonsDone = 1; rv.sick = false;
+    const before = op.you.life; H.turn('me', { attack: [['me:Ravenloft Adventurer', 'op']] });
+    return { H, hg, lost: before - op.you.life };
+  };
+  row('Bolt kills op\'s Hill Giant: exiled with a hit counter; attack with a dungeon done: 1 more life lost than without', () => {
+    const a = run(true, true), b = run(false, true), c = run(true, false);
+    check('Hill Giant in exile with 1 hit counter', a.hg.zone === 'exile' && (a.hg.counters || {}).hit === 1, [a.hg.zone, a.hg.counters]);
+    check('the replacement is logged', a.H.log(/Hill Giant is exiled instead \(Ravenloft Adventurer\)/).length === 1, a.H.log(/Hill Giant/, 3));
+    check('dungeon done, 1 hit card: combat + 1', a.lost === b.lost + 1, [a.lost, b.lost]);
+    check('dungeon done, no hit card: combat only', c.lost === b.lost, [c.lost, b.lost]);
+    check('no gaps', [a, b, c].every(x => x.H.skips().length === 0), [a.H.skips(), b.H.skips(), c.H.skips()]);
+  });
+}
+// (Oscorp Industries: a bare "Mayhem" on a land (702.191a: "You may play this card from your graveyard if you discarded it this turn"):
+// read/keyword.js mayhem land; Game#mayhemLandOk / #gyLands; "When this land enters from a graveyard, you lose 2 life.")
+console.log('Oscorp Industries: mayhem on a land: played from the graveyard the turn it was discarded');
+row('discarded in main 1: the AI plays it from the graveyard; it enters tapped; its trigger: I lose 2', () => {
+  const H = mk({ me: ['Oscorp Industries'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const os = H.put('me:Oscorp Industries', 'hand'); H.settle();
+  let offered;
+  H.turn('me', { main1: () => { g.discard(os); offered = g.gyLands().includes(os); H.sim.makePilot({ interaction: 'fire' }).mainPhase(g); } });
+  check('offered after the discard', offered === true, offered);
+  check('played from the graveyard, tapped', os.zone === 'battlefield' && os.tapped && H.log(/play Oscorp Industries from graveyard/).length === 1, [os.zone, os.tapped, H.log(/Oscorp/, 4)]);
+  check('lost 2 life', g.you.life === 38, g.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('put into the graveyard without a discard: not offered; discarded on an earlier turn: not offered now', () => {
+  const H = mk({ me: ['Oscorp Industries', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const os = H.put('me:Oscorp Industries', 'graveyard'); const mt = H.put('me:Mountain', 'hand'); H.settle();
+  check('milled-style: not offered', !g.gyLands().includes(os), g.gyLands().map(o => o.def.name));
+  g.discard(mt);
+  H.turn('op', {}); H.turn('op2', {});
+  let later; H.turn('me', { main1: () => { later = g.gyLands().length; } });
+  check('no graveyard land offered on a later turn', later === 0, later);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Shredder, Shadow Master: "Whenever Shredder attacks a player, for each other opponent, create a token that's a copy of Shredder tapped
+// and attacking that player, except it isn't legendary. Sacrifice those tokens at end of combat." (read/create_token.js eachOpp +
+// notDefending; read/repeat_for_each.js once) / "Whenever Shredder deals combat damage to a player, that player loses half their life,
+// rounded up.")
+console.log('Shredder, Shadow Master: a copy attacking each other opponent, sacrificed at end of combat; half their life, rounded up');
+row("Shredder (5/5) attacks op: one copy attacks op2; each takes 5 and loses half of 35 rounded up (18): 17 each; the copy is gone", () => {
+  const H = mk({ me: ['Shredder, Shadow Master'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); const sh = H.put('me:Shredder, Shadow Master'); H.settle(); sh.sick = false;
+  let atk2 = null, after = null;
+  H.turn('me', { attack: [['me:Shredder, Shadow Master', 'op']], main2: () => { after = g.bf.filter(o => o.def.name === 'Shredder, Shadow Master').length; } });
+  check('one token copy made', H.log(/create a token copy of Shredder, Shadow Master/).length === 1, H.log(/Shredder/, 8));
+  check('op 17, op2 17', op.you.life === 17 && op2.you.life === 17, [op.you.life, op2.you.life]);
+  check('after combat: only Shredder', after === 1 && sh.zone === 'battlefield', [after, sh.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Shredder attacks op2: the copy attacks op (not op2 again)', () => {
+  const H = mk({ me: ['Shredder, Shadow Master'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); const sh = H.put('me:Shredder, Shadow Master'); H.settle(); sh.sick = false;
+  H.turn('me', { attack: [['me:Shredder, Shadow Master', 'op2']] });
+  check('both 17 (op2 by Shredder, op by the copy)', op.you.life === 17 && op2.you.life === 17, [op.you.life, op2.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (The Millennium Calendar: "Whenever you untap one or more permanents during your untap step, put that many time counters on ~."
+// (read/trigger_tap.js untapCount; Game#untappedNow evt.amount) / "{2}, {T}: Double the number of time counters on ~." / "When there
+// are 1,000 or more time counters on ~, sacrifice it and each opponent loses 1,000 life." (state-triggers.js; read/amount.js grouped))
+console.log('The Millennium Calendar: time counters for the untap step\'s permanents, doubled; at 1,000 it is sacrificed and each opponent loses 1,000');
+row('three tapped lands untap in my untap step: one trigger, 3 time counters; {2},{T}: 6', () => {
+  const H = mk({ me: ['The Millennium Calendar', 'Forest', 'Island', 'Plains'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mc = H.put('me:The Millennium Calendar'); const ls = ['Forest', 'Island', 'Plains'].map(n => H.put('me:' + n)); H.settle();
+  for (const l of ls) l.tapped = true;
+  H.turn('op', {}); H.turn('op2', {});
+  let c1, c2;
+  H.turn('me', { main1: () => { c1 = (mc.counters || {}).time; H.activate('me:The Millennium Calendar', 0, { pool: 'CC', keepTurn: true }); H.settle(); c2 = (mc.counters || {}).time; } });
+  check('one untap trigger', H.log(/The Millennium Calendar triggers \(becomes_untapped\)/).length === 1, H.log(/Calendar/, 6));
+  check('3, then 6', c1 === 3 && c2 === 6, [c1, c2]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('600 doubled to 1,200: sacrificed, each opponent loses 1,000 (out of the game); 400 doubled to 800: stays', () => {
+  const H = mk({ me: ['The Millennium Calendar'], op: [], op2: [] }, { ai: true, cards });
+  const op = H.G('op'), op2 = H.G('op2'); const mc = H.put('me:The Millennium Calendar'); H.settle();
+  mc.counters = Object.assign(mc.counters || {}, { time: 600 });
+  H.activate('me:The Millennium Calendar', 0, { pool: 'CC', keepTurn: true }); H.settle();
+  check('sacrificed', mc.zone === 'graveyard', mc.zone);
+  check('op and op2 at -960, out', op.you.life === -960 && op2.you.life === -960 && op.eliminated && op2.eliminated, [op.you.life, op2.you.life, op.eliminated, op2.eliminated]);
+  check('no gaps', H.skips().length === 0, H.skips());
+  const H2 = mk({ me: ['The Millennium Calendar'], op: [], op2: [] }, { ai: true, cards });
+  const m2 = H2.put('me:The Millennium Calendar'); H2.settle(); m2.counters = Object.assign(m2.counters || {}, { time: 400 });
+  H2.activate('me:The Millennium Calendar', 0, { pool: 'CC', keepTurn: true }); H2.settle();
+  check('800: on the battlefield, no trigger', m2.zone === 'battlefield' && m2.counters.time === 800 && H2.log(/triggers \(counter_placed\)/).length === 0, [m2.zone, m2.counters.time]);
+  check('no gaps (2)', H2.skips().length === 0, H2.skips());
+});
+// (Y'shtola Rhul: "At the beginning of your end step, exile target creature you control, then return it to the battlefield under its owner's
+// control. Then if it's the first end step of the turn, there is an additional end step after this step." (read/extra_turn.js end_step;
+// read/branch.js first_end_step; Game#yourTurn extraEnd / endNth, 500.8))
+console.log("Y'shtola Rhul: blink at my end step, then one additional end step (only after the first)");
+row('my turn: two end steps, the Elves blinked in each; no third', () => {
+  const H = mk({ me: ["Y'shtola Rhul", 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put("me:Y'shtola Rhul"); const le = H.put('me:Llanowar Elves'); H.settle();
+  const e0 = le.bfEntries || 0;
+  H.turn('me', {});
+  check('one additional end step', H.log(/^\[1\] additional end step$/).length === 1 && H.log(/there is an additional end step after this step/).length === 1, H.log(/end step/, 4));
+  check('two triggers, the Elves back each time', H.log(/Y'shtola Rhul triggers \(end_step\)/).length === 2 && le.zone === 'battlefield' && (le.bfEntries || 0) === e0 + 2, [le.zone, e0, le.bfEntries]);
+  H.turn('op', {});
+  check("op's end step: no trigger of mine", H.log(/Y'shtola Rhul triggers \(end_step\)/).length === 2, H.log(/Y'shtola/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

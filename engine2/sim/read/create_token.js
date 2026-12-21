@@ -281,6 +281,11 @@ function read(e, a, def, where, ptext, prev, effs) {
     // the linked exile's owner), manifest dread itself (701.62: two looked at, one manifested, the other to the graveyard)
     if (/^the exiled card'?s owner manifests dread\b/.test(t)) { rd.who = 'exiled_owner'; rd.dread = true; }
     return rd; }
+  // trip3 (Cloudform, Lightform): "When this enchantment enters, it becomes an Aura with enchant creature. Manifest the top card of your
+  // library and attach this enchantment to it.": the data files the manifest as a "Manifested creature" token; it is the manifest
+  // (701.40), and becoming an Aura is the attach's own (read/attach.js asAura: Game#attach makes it an Aura with enchant creature)
+  if (tok && /^manifested creature$/.test(name) && /^it becomes an aura with enchant creature\. manifest the top card of your library$/.test(t)
+    && a && a.kind === 'triggered' && ((a.effects || []).some(x => x && x.op === 'attach' && /^attach this enchantment to it\.?$/i.test(String(x.text || '').trim())))) { rd.form = 'manifest'; return rd; }
   // ── Attractions (Unfinity, 701.51a, 717): opening puts the top card of the player's Attraction deck onto the battlefield.
   // No deck here has an Attraction deck (a Commander deck has none), so it does nothing (form 'attraction': the handler notes it)
   if (/^open an attraction\b/.test(t)) { rd.form = 'attraction'; return rd; }
@@ -357,6 +362,9 @@ function read(e, a, def, where, ptext, prev, effs) {
     rd.form = 'copy';
     let what = cw ? cw[1] || cw[3] : 'this card', ex = cw ? cw[2] || cw[4] : null;
     if (!cw) { const m = /\bexcept (.+?)(?:\.(?:\s|$)|$)/.exec(own || aw) || /\bexcept (.+?)(?:\.(?:\s|$)|$)/.exec(ab); if (m) ex = m[1]; }
+    // T326 (Shredder, Shadow Master): "a copy of ~ tapped and attacking that player": the words after the name are the token's
+    // entering state (eachOpp 'attacking' below), not what it copies
+    if (what && / tapped and attacking that (?:player|opponent)$/.test(what) && /\bfor each other opponent\b/.test(aw)) what = what.replace(/ tapped and attacking that (?:player|opponent)$/, '');
     // the keyword with its reminder text left out of the data ("Eternalize {2}{G}{G}"): the rules' own except (702.128a
     // eternalize: a 4/4 black Zombie and its other creature types, no mana cost; 702.127a embalm: white Zombie, no mana cost)
     if (!ex && ownCard) { const kw = /^(eternalize|embalm)\b/.exec(aw); const subs = ((def && def.subLc) || []).filter(x => x !== 'zombie').join(' ');
@@ -412,6 +420,9 @@ function read(e, a, def, where, ptext, prev, effs) {
     // Siegebreaker): tapped and attacking, one per opponent (the repeat around it runs once: read/repeat_for_each.js)
     if (!rd.copy.eachOpp && /\bfor each opponent, create a tapped token that'?s a copy of [^.]+? attacking that (?:opponent|player)\b/.test(aw)) { rd.copy.eachOpp = 'attacking'; rd.tapped = true; }
     if (/\bother than defending player\b/.test(own || aw)) rd.copy.notDefending = true;
+    // T326 (Shredder, Shadow Master): "Whenever ~ attacks a player, for each other opponent, create a token that's a copy of ~ tapped
+    // and attacking that player": one per opponent other than the defending player (the repeat around it runs once)
+    if (!rd.copy.eachOpp && /\bfor each other opponent, create a token that'?s a copy of [^.]+? tapped and attacking that (?:opponent|player)\b/.test(aw)) { rd.copy.eachOpp = 'attacking'; rd.copy.notDefending = true; rd.tapped = true; }
     return rd;
   }
   if (!rd.token && (!tok || (!tok.name && !tok.types))) { rd.unread = 'token with no description: ' + (t || aw).slice(0, 100); return rd; }

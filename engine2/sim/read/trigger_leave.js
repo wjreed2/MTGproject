@@ -225,6 +225,9 @@ function readHead1(text, def, ev) {
   // "this creature enters or dies", "this creature enters or leaves the battlefield", "phases out or leaves"
   { const x = /^(.+?) (enters(?: the battlefield)?|phases out|is turned face up|attacks|blocks|deals combat damage to a player|transforms into [a-z ,'-]+?) or$/.exec(subj);
     if (x) { rd.pair = x[2] === 'phases out' ? 'phase_out' : x[2] === 'is turned face up' ? 'turned_face_up' : /^attacks/.test(x[2]) ? 'attack' : /^blocks/.test(x[2]) ? 'block' : /^deals/.test(x[2]) ? 'deal_combat_damage' : /^transforms/.test(x[2]) ? 'transforms' : 'etb'; subj = x[1]; } }
+  // trip3 (Merieke Ri Berit): "When ~ leaves the battlefield or becomes untapped, …": the untapped half is its own becomes_untapped
+  // record (read/trigger_becomes_untapped.js); this record is the leaving
+  if (/^ or becomes untapped$/.test(tail) && /^leaves? the battlefield$/.test(verb) && def && (def.triggers || []).some(r => r && r.a && r.a.trigger && r.a.trigger.event === 'becomes_untapped' && lc(r.a.text) === lc(text))) { rd.pair = 'becomes_untapped'; tail = ''; }
   // T326 batch E (Jerren, Corrupted Bishop): "Whenever ~ enters or another nontoken Human you control dies": the dies half is the
   // other subject's (the enters half is its own etb record)
   { const x = /^(?:~|this creature) enters(?: the battlefield)? or ((?:another|an?) [a-z ]+)$/.exec(subj); if (x && /^(dies|die)$/.test(verb) && !rd.pair) { rd.pair = 'etb'; subj = x[1]; } }   // (e2 Carth the Lion: "or a planeswalker you control dies")

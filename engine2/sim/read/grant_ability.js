@@ -1022,6 +1022,13 @@ function read(e, a, def, where) {
   // T326 (Wonder Man, Hollywood Hero): "Each power-up ability of permanents you control can be activated an additional time.": how
   // often a power-up ability may be activated (read/activated.js powerUpMore, Game#activatable), no ability granted
   if (/^each power-up ability of permanents you control can be activated an additional time\.?$/i.test(String(e.text || a.text || '').trim())) { const rd = { key, standing: false, st: null, form: 'by', by: 'activated', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // T326 (Tyvar the Bellicose): 'Each creature you control has "Whenever a mana ability of this creature resolves, put a number of +1/+1
+  // counters on it equal to the amount of mana this creature produced. This ability triggers only once each turn."': Game#manaTapped
+  // (manaCounterGrant), a trigger of that creature's once each turn; the quoted put_counter is this grant's
+  if (a.kind === 'static' && /^each creature you control has "whenever a mana ability of this creature resolves, put a number of \+1\/\+1 counters on it equal to the amount of mana this creature produced\. this ability triggers only once each turn\."$/.test(lc(String(a.text || '')).trim())) {
+    const rd = { key, standing: false, st: null, form: 'by', by: 'mana_counters', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
+    for (const x of [].concat(e.sub || [])) if (x) { try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) {} }
+    return rd; }
   // T190: words that are part of what a permanent becomes (read/change_type.js marks it inShape: a quoted characteristic-defining
   // P/T, layers.js applies it as the shape's size)
   // T244: the emblem inside a granted loyalty ability (Teferi's Talent): the outer grant's reading holds it (staticOf grant_loyalty,

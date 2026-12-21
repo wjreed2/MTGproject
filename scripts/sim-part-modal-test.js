@@ -539,9 +539,9 @@ for (const name of ['Shadrix Silverquill', 'Donnie & April, Adorkable Duo', 'Cas
 }
 {
   const LOCK = require('./playtest-card-lock.js');
-  const tail = defOf('Wild Shape'), plain = defOf('Kolaghan\'s Command'), round = defOf('Master of Ceremonies');
+  const tail = defOf('Vincent\'s Limit Break'), plain = defOf('Kolaghan\'s Command'), round = defOf('Master of Ceremonies');
   const pt = LOCK.partsOf ? LOCK.partsOf(tail) : null, pp = LOCK.partsOf ? LOCK.partsOf(plain) : null, pr = LOCK.partsOf ? LOCK.partsOf(round) : null;
-  check('the card lock: a tail card (Wild Shape, modes that are characteristics) uses words:modal; a plain one (Kolaghan\'s Command) does not', !pt || (pt.has('words:modal') && !pp.has('words:modal')), pt && [...pt]);
+  check('the card lock: a tail card (Vincent\'s Limit Break, modes that are characteristics) uses words:modal; a plain one (Kolaghan\'s Command) does not', !pt || (pt.has('words:modal') && !pp.has('words:modal')), pt && [...pt]);
   check('the card lock: a choice round over the modes (Master of Ceremonies, e2) does not use words:modal', !pr || !pr.has('words:modal'), pr && [...pr]);
 }
 

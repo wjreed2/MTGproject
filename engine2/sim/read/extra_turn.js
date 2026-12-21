@@ -45,6 +45,8 @@ function readWords(s, e) {
   // and draw steps right after the current phase of the turn being taken (the reminder in parentheses is not a rule)
   if (/^there is an additional beginning phase after this phase$/.test(s.replace(/\s*\([^)]*\)/g, '').trim())) return { form: 'beginning', who: 'active', n: 1 };
   if (/^you get an additional upkeep step after this step$/.test(s)) return { form: 'upkeep', who: 'you', n: 1 };
+  // T326 (Y'shtola Rhul): "there is an additional end step after this step" (500.8): Game#yourTurn runs the end step again
+  if (/^there is an additional end step after this step$/.test(s)) return { form: 'end_step', who: 'you', n: 1 };
   // Obeka: "you get that many additional upkeep steps after this phase" (that many: the data's count, the damage dealt);
   // they come right after the current phase (500.8, Game#addPhases)
   if ((m = /^you get (an|one|two|three|that many) additional upkeep steps? after this phase$/.exec(s))) {

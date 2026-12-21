@@ -197,6 +197,7 @@ function family(s) {
   if (/^(?:that|the unattached) equipment'?s mana value$/.test(s)) return { what: 'unattachedEqMv' };   // e2 (Captain America: the Equipment its cost unattached, ctx.unattachedEq)   // e2 (Plague of Vermin: filter.js, ctx.paidEach of the player making it)   // T93: a scry trigger's own event (Elvish Mariner; effects.js emits scry_or_surveil with n)
   if (ENERGY.test(s)) return { what: 'fixed', value: s.length / 3, energy: true };
   if ((m = /^(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty)$/.exec(s))) return { what: 'fixed', value: num(m[1]) };
+  if ((m = /^(\d{1,3}(?:,\d{3})+)$/.exec(s))) return { what: 'fixed', value: +m[1].replace(/,/g, ''), grouped: true };   // T326 (The Millennium Calendar; filter.js quantity: "1,000 life")
   if (s === 'x') return { what: 'x', from: 'paid' };
   if (/^(?:the |that )?result(?: of (?:that|the) roll)?$/.test(s)) return { what: 'roll' };   // the die just rolled (ctx.dice)
   if (/^any of the exiled cards' colou?rs$/.test(s)) return { what: 'fixed', value: 1 };
@@ -304,6 +305,9 @@ function family(s) {
   // T326: "their total power" after "whenever one or more <creatures> you control attack" (Vulpine Harvester): the attacking creatures
   // the trigger's subject names, their powers summed as it resolves (filter.js; no attack trigger subject: null, unread in play)
   if (/^their total power$/.test(s)) return { what: 'atkSubjPower', t22: true };
+  // trip3 (Song of Inspiration: "Choose up to two target permanent cards in your graveyard. … You gain life equal to their total mana
+  // value."): the cards the ability targeted (ctx.picked), as they are now; none targeted: filter.js gives null (a gap)
+  if (/^their total mana value$/.test(s)) return { what: 'aimedMv', t22: true };
   // T212: "the number of attacking Zombies" (Varina: "whenever you attack with one or more Zombies"): the attacking creatures of that
   // subtype, any player's (only the attacking player's creatures attack in a combat)
   if ((m = /^the number of attacking ([a-z]+?)s?$/.exec(s)) && !/^(?:creature|permanent|token|card)$/.test(m[1])) return { what: 'count', count: 'attackingSub', sub: m[1] === 'zombie' ? 'zombie' : m[1], t22: true };
@@ -594,8 +598,8 @@ function readOf(n) {
     // T110: 'died under your control this turn' filed with types ['creature'] (Body Count): the type is the noun of the words
     { const t1 = of.text && (of.types || []).length === 1 && /^(?:died|left the battlefield|sacrificed)\b.*\bthis turn$/i.test(String(of.text).trim()) ? turnTally(core('for each ' + of.types[0] + ' that ' + String(of.text).trim().toLowerCase())) : null; if (t1 && (t1.whose !== 'you' || of.controller === 'you')) return Object.assign(t1, { words: of.text, t6: true }); }
     // T310: '<type> that died this turn' filed with the type in its words as well (Sautekh Immortal: "for each creature that died
-    // this turn"): the turn's own record, as the block above
-    { const dm = of.text && (of.types || []).length === 1 && new RegExp('^' + String(of.types[0]).toLowerCase() + 's? (that (?:died|left the battlefield)\\b.*\\bthis turn)$').exec(String(of.text).trim().toLowerCase());
+    // this turn"): the turn's own record, as the block above (trip3, Nevinyrral: "each creature that died this turn")
+    { const dm = of.text && (of.types || []).length === 1 && new RegExp('^(?:each )?' + String(of.types[0]).toLowerCase() + 's? (that (?:died|left the battlefield)\\b.*\\bthis turn)$').exec(String(of.text).trim().toLowerCase());
       const t1 = dm ? turnTally(core('for each ' + String(of.types[0]).toLowerCase() + ' ' + dm[1])) : null; if (t1 && (t1.whose !== 'you' || of.controller === 'you')) return Object.assign(t1, { words: of.text, t6: true }); }
     // T310: '<type> target opponent controls' filed as a count with its type (Gideon, Champion of Justice: "for each creature
     // target opponent controls"): that player, a target of its own (effects.js handCountKey), counted by filter.js quantity
@@ -938,6 +942,9 @@ function fam274(s) {
   if ((m = R("(?:([a-z]+) )?cards? in (?:your )?opponents' (hand|graveyard)s?").exec(s)) && (!m[1] || PP_CARD.has(m[1]))) return { what: 't274', k: 'oppCards', zone: m[2], cardType: m[1] || null };
   if ((m = R('(.+?) you control').exec(s))) { const nn = ppNoun(m[1]); if (nn && nn.alts && nn.words.length) return { what: 'count', count: 'pp', zone: 'battlefield', who: 'you', noun: m[1], nn }; }
   if ((m = R('(.+?) defending player controls').exec(s))) { const nn = ppNoun(m[1]); if (nn) return { what: 't274', k: 'defPerms', nn }; }
+  // T326 (Ravenloft Adventurer): "for each card they own in exile with a hit counter on it" (the data: "card defending player owns in
+  // exile with a hit counter on it"): the defending player's own exiled cards with that kind of counter (filter.js defExCtr)
+  if ((m = R('cards? defending player owns in exile with an? ([a-z]+) counter on it').exec(s))) return { what: 't274', k: 'defExCtr', kind: m[1] };
   if ((m = R('different kinds of counters among (permanents|creatures|artifacts|lands) you control').exec(s))) return { what: 't274', k: 'ctrKinds', nn: ppNoun(m[1]) };
   // (T310: "among other creatures you control", Ascendant Acolyte: not the source itself)
   if ((m = R('(?:([a-z]+|[+-]\\d+\\/[+-]\\d+) )?counters? (?:on|among) (other )?(permanents|creatures|artifacts|lands) you control').exec(s)) && m[1] !== 'different') return Object.assign({ what: 't274', k: 'ctrsYou', kind: m[1] || null, nn: ppNoun(m[3]) }, m[2] ? { other: true } : {});

@@ -223,6 +223,10 @@ function classify(e, rd, w, at, def, a) {
   // Creativity): the permission only when the step before was declined (effects.js ctx.prevDid)
   if (/^if you don'?t, (?:until [^,]+, )?you may (?:play|cast) (?:that card|it|those cards|them)\b/.test(w)) { w = w.replace(/^if you don'?t, /, ''); rd.words = w; rd.ifDidnt = true; }
   w = w.replace(/^(you may )play lands and cast spells from among (?:the exiled cards|them|those (?:exiled )?cards)\b/, '$1play those cards');
+  // trip3 (Aisha of Sparks and Smoke): the data split "without paying its mana cost" off into a cost_reduction of its own (read/cost.js
+  // 'play_from_zone' reads it as this permission's): the words with it, when the ability's sentence has them together
+  if (/^you may cast an? [a-z ]*?spell from your hand\b/.test(w) && !/without paying/.test(w) && lc(at).includes(w + ' without paying its mana cost')
+    && ((a && a.effects) || []).some(x => x && x.op === 'cost_reduction' && /^without paying its mana cost\.?$/i.test(String(x.text || '').trim()))) { w = w + ' without paying its mana cost'; rd.words = w; }
   // the second half of a blink: "[then] return it to the battlefield [tapped] under its owner's control [at the beginning of
   // the next end step]" (the reanimate op does it, from the cards the exile before it took)
   if (from === 'exile' && to === 'battlefield' && /^(?:then )?return (?:it|that card|them|those cards|the exiled cards?|each card exiled this way)\b[^.]*\bto the battlefield\b/.test(w)) { rd.form = 'return'; rd.ifExiled = !/^then\b/.test(w); return; }
