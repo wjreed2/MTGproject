@@ -821,6 +821,7 @@ function cpFits(rd, it, g, src) {
     if (ab.legendOther && (!it.src.def.isLegendary || it.src.isCommander || (src && it.src === src))) return false;   // T321 (The Peregrine Dynamo)
   } else return false;
   if (rd.ctl === 'you' && it.g !== g) return false;
+  if (rd.single && targetCount(it) !== 1) return false;   // c5c34c (Radiate): "that targets only a single permanent or player"
   return true;
 }
 /** Choose the targets of an effect list now, without doing anything. */
@@ -9652,6 +9653,26 @@ const OPS = {
     if (rd.aimLast) { const tok = (ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield'); if (tok.length !== 1) { g.skip(cardName(ctx), 'copy: no token for "the copy targets that token"'); return false; } aims = [tok[0]]; n = 1; }
     // e2 (Ivy, Gleeful Spellthief): "The copy targets ~": this permanent, if the copy could target it (707.10c: else as it was)
     if (rd.aimSelf) { const s0 = ctx.src; const it0 = items[0]; if (s0 && s0.zone === 'battlefield' && it0 && legalTarget(cp, s0, Object.assign({}, it0.ctx || {}, { pickMoves: null }))) { aims = [s0]; n = 1; } }
+    // c5c34c (Radiate, Radiant Performer: read/copy_spell.js perOtherAim): one copy for each other permanent or player the spell or ability
+    // could target, each copy's one target moved to a different one of them (retargetAims / setRetarget; the copy becomes their target)
+    if (rd.perOtherAim) {
+      let any = false;
+      for (const it of items) {
+        if (targetCount(it) !== 1) continue;
+        const ra = retargetAims(cp, it)[0]; if (!ra) continue;
+        const cands = ra.cands.slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
+        g.note(`    ${cardName(ctx)}: ${cands.length} other target${cands.length === 1 ? '' : 's'} for copies`);
+        for (const to of cands) {
+          const before = T.stack.length;
+          const ok = it.kind === 'ability' ? copyStackAbility(cp, it, 1, 'keep', null) : copyStackSpell(cp, it, 1, null, { newTargets: 'keep', noTwin: true });
+          if (!ok || T.stack.length <= before) continue;
+          const cpIt = T.stack[T.stack.length - 1], ra2 = retargetAims(cp, cpIt).find(x => x.k === ra.k) || retargetAims(cp, cpIt)[0];
+          if (ra2) setRetarget(cp, { it: cpIt, k: ra2.k, was: ra2.was, to });
+          any = true;
+        }
+      }
+      return any;
+    }
     // c5c34c (Exterminator Magmarch, read/copy_spell.js aimOtherOpp): a nonland permanent of an opponent other than the one whose permanent
     // the spell targets, that the spell could target (the AI: the costliest); none: no copy (the intervening if, 603.4)
     if (rd.aimOtherOpp) { const it0 = items[0], cs = otherOppAims(cp, it0);

@@ -193,6 +193,13 @@ function classify(e, rd, w0, a, def) {
   // none: no copy, as the intervening if, 603.4)
   if (/^choose one of those permanents\. copy that spell\. the copy targets the chosen permanent$/.test(w) && /^whenever you cast an instant or sorcery spell that targets only a single nonland permanent an opponent controls, if another opponent controls one or more nonland permanents that spell could target, /.test(lc(at).trim()))
     return set('copy', { src: 'evt', what: 'spell', spells: [{ types: ['instant', 'sorcery'], notTypes: [], colours: [] }], copier: 'you', newTargets: 'forced', n: { k: 'fixed', n: 1 }, aimOtherOpp: true });
+  // c5c34c (Radiate / Radiant Performer): "Choose target instant or sorcery spell [spell or ability] that targets only a single permanent or
+  // player. Copy that spell [or ability] for each other permanent or player the spell [or ability] could target. Each copy targets a different
+  // one of those permanents and players.": the target has exactly one target (rd.single); one copy aimed at each other legal target
+  // (effects.js perOtherAim: retargetAims' candidates, setRetarget on each copy)
+  { const rm = /^choose target (instant or sorcery spell|spell or ability) that targets only a single permanent or player\. copy that (spell|spell or ability) for each other permanent or player the (?:spell|spell or ability) could target\. each copy targets a different one of those permanents and players$/.exec(w);
+    if (rm && e.target && e.target.n_targets) { const ab = rm[1] === 'spell or ability';
+      return set('copy', { src: 'target', nTargets: 1, ctl: null, copier: 'you', may: false, newTargets: 'keep', what: ab ? 'spell_or_ability' : 'spell', spells: [{ types: ab ? [] : ['instant', 'sorcery'], notTypes: [], colours: [] }], abilities: ab ? { activated: true, triggered: true } : null, n: { k: 'fixed', n: 1 }, except: null, once: false, single: true, perOtherAim: true }); } }
   // T326 (Precursor Golem): "Whenever a player casts an instant or sorcery spell that targets only a single Golem, that player copies
   // that spell for each other Golem that spell could target. Each copy targets a different one of those Golems.": the caster copies
   // it, one copy aimed at each other Golem on the battlefield (effects.js per_creature sub, notAimed)

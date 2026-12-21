@@ -1902,5 +1902,54 @@ row("chosen Elf: Hill Giant (nontoken) is an Elf, a Sliver token is an Elf, a Hi
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Radiate / Radiant Performer: a spell (or ability) with a single target: a copy for each other permanent or player it could target, each aimed at a different one");
+row("Radiate on my Lightning Bolt at op's Gray Ogre: copies at op2's Hill Giant and at each player; the Ogre and the Giant die, each player loses 3", () => {
+  const H = mk({ me: ['Lightning Bolt', 'Radiate', 'Hill Giant x20'], op: ['Gray Ogre', 'Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const ogre = H.put('op:Gray Ogre'), hg = H.put('op2:Hill Giant');
+  const l0 = [g, o, o2].map(x => x.you.life);
+  myTurn(H);
+  H.t.running = true; H.cast('me:Lightning Bolt', { aim: ogre, hold: true, keepTurn: true });
+  H.cast('me:Radiate', { hold: true, keepTurn: true });
+  H.t.running = false; H.settle();
+  check('Gray Ogre and Hill Giant died', ogre.zone === 'graveyard' && hg.zone === 'graveyard', [ogre.zone, hg.zone, H.log(/Radiate|copy|Bolt|now targets/, 12)]);
+  check('each player lost 3', [g, o, o2].every((x, i) => x.you.life === l0[i] - 3), [l0, [g, o, o2].map(x => x.you.life)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("a spell with two targets is no legal target: Radiate can't be cast", () => {
+  const H = mk({ me: ['Radiate', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  myTurn(H);
+  const r = H.cast('me:Radiate', { keepTurn: true });
+  check('no spell on the stack: not castable', r === null, r && r.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Radiant Performer cast from my hand, op's Shock on the stack at my Hill Giant: copies at every other creature and player", () => {
+  const H = mk({ me: ['Radiant Performer', 'Hill Giant x20'], op: ['Shock', 'Gray Ogre', 'Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const mine = H.put('me:Hill Giant'), ogre = H.put('op:Gray Ogre');
+  const l0 = [g, o, o2].map(x => x.you.life);
+  opTurn(H);
+  H.t.running = true; H.cast('op:Shock', { aim: mine, hold: true, keepTurn: true });
+  H.cast('me:Radiant Performer', { hold: true, keepTurn: true });
+  H.t.running = false;
+  H.settle();
+  check("the Ogre (2/2) died from a copy; each player lost 2", ogre.zone === 'graveyard' && [g, o, o2].every((x, i) => x.you.life === l0[i] - 2), [ogre.zone, l0, [g, o, o2].map(x => x.you.life), H.log(/Performer|copy|Shock|now targets/, 12)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Radiant Performer put onto the battlefield (not cast): the if-you-cast-it-from-your-hand trigger does nothing", () => {
+  const H = mk({ me: ['Radiant Performer', 'Hill Giant x20'], op: ['Shock', 'Gray Ogre', 'Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const mine = H.put('me:Hill Giant'), ogre = H.put('op:Gray Ogre');
+  const l0 = [g, o, o2].map(x => x.you.life);
+  opTurn(H);
+  H.t.running = true; H.cast('op:Shock', { aim: mine, hold: true, keepTurn: true });
+  H.put('me:Radiant Performer');
+  H.t.running = false; H.settle();
+  check('no copies: the Ogre lives, no one lost life, my Giant took 2', ogre.zone === 'battlefield' && [g, o, o2].every((x, i) => x.you.life === l0[i]) && mine.damage === 2, [ogre.zone, [g, o, o2].map(x => x.you.life), mine.damage, H.log(/Performer|copy|Shock/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
