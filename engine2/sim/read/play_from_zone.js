@@ -435,6 +435,11 @@ function classify(e, rd, w, at, def, a) {
   // cards without paying its mana cost.": one of the two the exile stopped on (rd.fromHits: effects.js castNow, ctx.untilHits)
   if (from === 'exile' && /^you may cast one of those two cards without paying its mana cost$/.test(w) && /\bexile cards from the top of your library until you exile two [^.]*cards\b/.test(lc(at))) {
     rd.form = 'cast_now'; rd.pool = 'last'; rd.free = true; rd.verb = 'cast'; rd.max = 1; rd.fromHits = true; return; }
+  // c5c34c (Audacious Swap): "The owner of target nonenchantment permanent shuffles it into their library, then exiles the top card of
+  // their library. If it's a land card, they put it onto the battlefield. Otherwise, they may cast it without paying its mana cost.": the
+  // owner casts the card their exile took (effects.js castNow byOwner, as Transforming Flourish)
+  if (who === 'owner' && from === 'exile' && /^they may cast it without paying its mana cost$/.test(w) && SWAP_TOP.test(lc((a && a.text) || (def && def.text) || '')))
+    { rd.form = 'cast_now'; rd.pool = 'last'; rd.free = true; rd.verb = 'cast'; rd.one = true; rd.byOwner = true; return; }
   // T326 (Transforming Flourish): "… its controller exiles cards from the top of their library until they exile a nonland card, then they
   // may cast that card without paying its mana cost": the player who exiled it casts it (rd.byOwner: effects.js castNow, the card's owner)
   if (who === 'controller' && from === 'exile' && /^then they may cast that card without paying its mana cost$/.test(w) && /\bits controller exiles cards from the top of their library until they exile a nonland card, then they may cast that card without paying its mana cost\b/.test(lc(at))) {
@@ -1535,4 +1540,5 @@ function parse(def) {
   for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities', 'cmdAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walk(a.effects, a, def); }
 }
 
-module.exports = { parse, read, of, durOf, onceFree, onceLandOrCast, CHOOSE_GY_CAST, CONTROLLER_MANIFESTS };
+const SWAP_TOP = /\bthe owner of target [a-z ]+ shuffles it into their library, then exiles the top card of their library\. if it'?s a land card, they put it onto the battlefield\. otherwise, they may cast it without paying its mana cost\b/;
+module.exports = { SWAP_TOP, parse, read, of, durOf, onceFree, onceLandOrCast, CHOOSE_GY_CAST, CONTROLLER_MANIFESTS };

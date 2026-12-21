@@ -91,6 +91,8 @@ function listOf(effs, out) {
 function read(e, a, def, cl) {
   if (!e || !OPS.has(e.op)) return null;
   const key = keyOf(e, a);
+  // c5c34c (Audacious Swap): "If it's a land card, they put it onto the battlefield": the card the owner's exile took, onto that owner's battlefield (effects.js runList)
+  if (/^they put it onto the battlefield\.?$/.test(lc(e.text).trim()) && require('./play_from_zone').SWAP_TOP.test(lc((a && a.text) || (def && def.text) || ''))) { e.rd = { key, form: 'by', by: 'owner_swap' }; return e.rd; }
   if (e.rd && e.rd.key === key) return e.rd;
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
@@ -888,6 +890,7 @@ function parse(def) {
 
 /** At run time, an effect parse never saw (a copy, a granted ability): read its whole ability as parse would, then this one. */
 function readIn(e, a, def) {
+  if (e && e.op === 'reanimate' && /^they put it onto the battlefield\.?$/.test(lc(e.text).trim()) && require('./play_from_zone').SWAP_TOP.test(lc((a && a.text) || (def && def.text) || ''))) return read(e, a, def, null);   // c5c34c (Audacious Swap): owner_swap, before the walk
   if (a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) { try { walkAbility(a, def); } catch (_) { /* read alone below */ } }
   return e.rd && e.rd.form && e.rd.key === keyOf(e, a) ? e.rd : read(e, a, def, null);
 }

@@ -13287,6 +13287,8 @@ function exilePlayers0(g, e, ctx, whose) {
     const o = ctx.evt.obj, h = o.home && o.home !== g ? o.home : g;
     return h.eliminated ? [] : [h];
   }
+  // c5c34c (Audacious Swap): "the owner of target … shuffles it into their library, then exiles the top card of their library": the owner the step before named (ctx.thatOwner)
+  if (e.target && e.target.who === 'owner' && ctx.thatOwner && ctx.thatOwner.you && !ctx.thatOwner.eliminated) return [ctx.thatOwner];
   const that = (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || (g.thatOpp && !g.thatOpp.dead ? g.thatOpp : null);
   if (that) return [that.game];
   return [];
@@ -20242,6 +20244,14 @@ function runList0(g, list, ctx) {
       const oh = ctx.revealOwner, c = ctx.revealHit;
       did = !!(c.zone === 'library' && oh.you.library.includes(c) && c.def.isPermanent && !oh.eliminated);
       if (did) { oh.move(c, 'battlefield'); oh.flush(); ctx.last = [c]; ctx.revealed = (ctx.revealed || []).filter(o => o !== c); }
+      ctx.prevDid = did; any = any || did; continue;
+    }
+    // c5c34c (Audacious Swap, read/reanimate.js owner_swap): the land card the owner's exile took, onto that owner's battlefield
+    if (fn && !ctx.announcing && e.op === 'reanimate' && e.rd && e.rd.by === 'owner_swap') {
+      // (the exile left a stand-in in the caster's exile, Game#borrow: the real card is in its owner's exile)
+      const p = (ctx.last || [])[0], c = p && p.stolen ? p.stolen.card : p, oh = p && p.stolen ? p.stolen.from : ctx.thatOwner;
+      did = !!(oh && !oh.eliminated && c && c.zone === 'exile' && oh.you.exile.includes(c) && c.def.isLand);
+      if (did) { if (p !== c) { const i = g.you.exile.indexOf(p); if (i >= 0) g.you.exile.splice(i, 1); p.zone = 'gone'; g.dirty(); } oh.move(c, 'battlefield'); oh.flush(); ctx.last = [c]; }
       ctx.prevDid = did; any = any || did; continue;
     }
     // "…shuffles it into their library, then reveals the top card of their library. If it's a permanent card, they put it onto

@@ -2130,5 +2130,23 @@ for (const [top, life, want] of [['Gray Ogre', 40, 'paid'], ['Gray Ogre', 6, 'di
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Audacious Swap: the owner shuffles the target in, exiles their top card: a land onto their battlefield, otherwise they may cast it free');
+row("Audacious Swap on op's Hill Giant, op's library all Mountains: the Giant shuffled in, a Mountain exiled and put onto op's battlefield", () => {
+  const H = mk({ me: ['Audacious Swap', 'Hill Giant x20'], op: ['Hill Giant', 'Mountain x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('op:Hill Giant');
+  myTurn(H);
+  const r = H.cast('me:Audacious Swap', { aim: hg, keepTurn: true }); H.settle();
+  check("the Giant in op's library; a Mountain on op's battlefield; op's exile empty", !!r && hg.zone === 'library' && o.bf.some(x => x.def.name === 'Mountain') && !o.you.exile.length, [!!r, hg.zone, o.bf.map(x => x.def.name), o.you.exile.map(x => x.def.name), H.log(/Swap|Mountain|exile|shuffle/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Audacious Swap on op's Hill Giant, op's library creatures: op casts the exiled creature card without paying", () => {
+  const H = mk({ me: ['Audacious Swap', 'Hill Giant x20'], op: ['Hill Giant', 'Gray Ogre x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('op:Hill Giant'); o.pilot.mayCast = () => true; o.you.library = o.you.library.filter(x => x.def.name === 'Gray Ogre');
+  myTurn(H);
+  const r = H.cast('me:Audacious Swap', { aim: hg, keepTurn: true }); H.settle();
+  check("op has a creature cast free from its exile; op's exile empty", !!r && o.bf.some(x => x.def.name === 'Gray Ogre' || x.def.name === 'Hill Giant') && !o.you.exile.length, [!!r, hg.zone, o.bf.map(x => x.def.name), o.you.exile.map(x => x.def.name), H.log(/Swap|Ogre|Giant|cast|exile|Forest/, 8), o.you.library.slice(0,3).map(x=>x.def.name), g.you.exile.map(x=>x.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
