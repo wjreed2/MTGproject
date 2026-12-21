@@ -8238,6 +8238,14 @@ const OPS = {
     const src = ctx.src;
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'transform_flip not read: ' + String(rd.unread).slice(0, 80));
     if (rd.afterMay && ctx.prevDid === false && !ctx.announcing) return false;   // T41: "you may remove those counters and transform it": the removal (asked) was declined
+    // T326 (Vesuvan Shapeshifter, read/transform_flip.js 'face_down'): this permanent turned face down (Game#turnFaceDown), if you choose
+    if (rd.form === 'face_down' && rd.upkeepSelf) { if (ctx.announcing) return false; if (!src || src.zone !== 'battlefield' || src.faceDown) return false;
+      if (rd.may && g.isHuman && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'turn ' + src.def.name + ' face down')) return false;
+      // the AI: only to copy something better as it is turned face up again (a creature worth more than what it is now), with the mana for it
+      if (rd.may && !g.isHuman) { const w = o => ((o.home || g).chars(o).power || 0) + (o.def.mv || 0), now = w(src);
+        const best = (g.table ? g.table.games : [g]).filter(h => !h.eliminated).flatMap(h => h.bf.filter(o => o !== src && !o.faceDown && h.isCreature(o))).reduce((m, o) => Math.max(m, w(o)), -1);
+        if (best <= now || g.sources().length < 3) return false; }
+      return g.turnFaceDown(src); }
     if (rd.form === 'solve') { if (ctx.announcing) return false; if (!src || src.zone !== 'battlefield' || src.solved) return false; src.solved = true; g.dirty(); g.note(`    ${src.def.name} is solved`); return true; }   // e2 (the Cases, 719.3b)
     if (rd.form === 'ct') return shapeOp(g, e, ctx, rd.ct);       // P23c: a type change filed as transform_flip (read/transform_flip.js)
     if (e.rdPrep) return ctx.announcing ? false : prepareSelf(g, ctx);   // T8: "this creature becomes prepared" filed as transform_flip (read/keyword.js SPECIAL.prepared)

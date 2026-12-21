@@ -3074,6 +3074,10 @@ function tokenAbilities(text, name) {
   take(new RegExp('when ' + me + " leaves the battlefield, return target card named ([a-z0-9' ,-]+?) from your graveyard to your hand\\.?(?=[\"”]|\\s|$)", 'i'), m => ({ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' },
     effects: [{ op: 'return_from_gy', target: { who: 'you', object: { named: m[1], zone: 'graveyard' }, n_targets: 1 }, zone_from: 'graveyard', zone_to: 'hand', text: 'Return target card named ' + m[1] + ' from your graveyard to your hand.' }],
     text: 'When this token leaves the battlefield, return target card named ' + m[1] + ' from your graveyard to your hand.' }));
+  // T326 (Vesuvan Shapeshifter's copy exception): "At the beginning of your upkeep, you may turn this creature face down." (read/
+  // transform_flip.js 'face_down': Game#turnFaceDown)
+  take(new RegExp('at the beginning of your upkeep, you may turn ' + me + ' face down\\.?', 'i'), () => ({ kind: 'triggered', trigger: { event: 'upkeep', subject: { or_self: true }, controller_scope: 'you', condition: null, once_each_turn: false },
+    effects: [{ op: 'transform_flip', text: 'you may turn this creature face down' }], text: 'At the beginning of your upkeep, you may turn this creature face down.' }));
   // T326: "At the beginning of your upkeep, sacrifice another creature. If you can't, this token deals 6 damage to you." (Rite of
   // Belzenlok's Demon): Lord of the Pit's own shape (a forced sacrifice of another creature, "if you can't" the damage)
   take(/at the beginning of your upkeep, sacrifice another creature\. if you can'?t, this (?:token|creature) deals (\d+) damage to you\.?/i, m => ({ kind: 'triggered',

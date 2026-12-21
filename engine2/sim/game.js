@@ -11797,7 +11797,39 @@ class Game {
     this.exercise(real); this.audit(obj);
     if (how === 'megamorph') this.addCounter(obj, '+1/+1', 1);
     for (const rec of real.replacements) if (faceUpReplacement(rec)) effects.run(this, rec.a.effects, { src: obj, abilityText: rec.a.text || '' });
+    // T326 (Vesuvan Shapeshifter): "As this creature enters or is turned face up, you may choose another creature …": the enter copy's
+    // choice again as it is turned face up (read/replacement.js clone faceUp; copy-fx.js, until it is turned face down)
+    for (const rec of real.replacements || []) { const k = R.classifyReplacement(rec); if (k && k.kind === 'clone' && k.faceUp) { this.faceUpCopy(obj, k); break; } }
     this.emit('turned_face_up', x != null ? { obj, faceUpX: x } : { obj });
+    return true;
+  }
+  /**
+   * T326 (Vesuvan Shapeshifter): turn a face-up permanent face down (708.2): a copy effect on it ends first ("until this creature is turned
+   * face down"), so what is face down is its own card, a 2/2 with no name or abilities; turned face up again by its morph cost.
+   */
+  turnFaceDown(obj) {
+    if (!obj || obj.faceDown || obj.zone !== 'battlefield' || obj.isToken) return false;
+    LAY.lift(this, obj);
+    const u = obj.copyUnder, card = u ? (u.cloneOf && u.frontDef ? u.frontDef : u.def) : obj.cloneOf && obj.frontDef ? obj.frontDef : obj.def;
+    obj.copyFx = null; obj.copyUnder = null; obj.cloneOf = null; obj.cloneUntil = null; obj.frontDef = null; obj.def = card;
+    const was = card.name;
+    this.putFaceDown(obj, 'morph');
+    this.note(`    ${was} is turned face down`);
+    this.dirty(); if (this.table) this.table.crossDirty = true;
+    return true;
+  }
+  /** T326 (Vesuvan Shapeshifter): the copy choice of a clone replacement with faceUp as the permanent is turned face up. */
+  faceUpCopy(obj, k) {
+    const pool = this.bf.concat(this.foreignBf()).filter(o => o !== obj && !o.phasedOut && !o.faceDown && (o.home || this).isCreature(o) && F.matches(o.home || this, Object.assign({}, k.filter, { controller: null, other: false }), o, obj));
+    const cands = this.isHuman ? pool : pool.filter(o => this.isForeign(o) || !o.def.isLegendary);
+    const [orig] = cands.length ? this.pilot.chooseCreatures(this, cands, 1, 'copy', { src: obj }) || [] : [];
+    if (!orig) { this.note(`    ${obj.def.name}: copies nothing`); return false; }
+    const base = COPIES.withGrants(copyFace(orig.frontDef && !orig.def.isBack && !orig.cloneOf ? orig.frontDef : LAY.own(orig)), obj.def);
+    let nd = base;
+    if (k.abilities) { const extra = require('./cards').tokenDef({ name: base.name, types: [...base.types].map(t => t.charAt(0).toUpperCase() + t.slice(1)).join(' '), abilities_text: k.abilities.join('\n') });
+      nd = Object.create(base); for (const f of ['triggers', 'activated', 'statics', 'replacements']) if ((extra[f] || []).length) nd[f] = (base[f] || []).concat(extra[f].map((r, i) => Object.assign({}, r, { idx: 'cg' + f + i }))); }
+    require('./copy-fx').apply(this, obj, nd, base, null, this);
+    this.note(`    ${obj.frontDef ? obj.frontDef.name : 'it'} becomes a copy of ${orig.def.name} (as it is turned face up)`);
     return true;
   }
   /** Pay to turn a face-down permanent face up. */

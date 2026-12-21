@@ -26264,5 +26264,52 @@ row("no instant or sorcery card in my graveyard: Magar can't be activated", () =
   const g = H.G('me'); const mg = H.put('me:Magar of the Magic Strings'); H.settle();
   check('not activatable', !g.activatable(mg, mg.def.activated[0]), 'activatable');
 });
+// T326 (Vesuvan Shapeshifter): "As this creature enters or is turned face up, you may choose another creature on the battlefield. If you
+// do, until this creature is turned face down, it becomes a copy of that creature, except it has "At the beginning of your upkeep, you may
+// turn this creature face down." Morph {1}{U}" (read/copy_permanent.js faceUp: Game#_entered, Game#turnFaceUp faceUpCopy; the quoted
+// upkeep ability: cards.js tokenAbilities, read/transform_flip.js 'face_down': Game#turnFaceDown, the copy ended, its own card face down)
+console.log("Vesuvan Shapeshifter: a copy as it enters or is turned face up; at upkeep it may turn face down to copy again");
+row("cast: it enters as a copy of op's Serra Angel, with the upkeep ability", () => {
+  const H = mk({ me: ['Vesuvan Shapeshifter'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Serra Angel'); H.settle();
+  H.cast('me:Vesuvan Shapeshifter', { pool: 'UUCCC' }); H.settle();
+  const v = g.bf.find(o => (o.frontDef || o.def).name === 'Vesuvan Shapeshifter' || o.def.name === 'Serra Angel');
+  check('a copy of Serra Angel', v && v.def.name === 'Serra Angel' && g.chars(v).power === 4, v && [v.def.name, g.chars(v).power]);
+  check('it has the upkeep ability', v && (v.def.triggers || []).some(r => /turn this creature face down/i.test(r.a.text || '')), v && (v.def.triggers || []).map(r => r.a.text));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("turned face down: a nameless 2/2, its own card under it; turned face up: it copies again (Serra Angel); down and up once more", () => {
+  const H = mk({ me: ['Vesuvan Shapeshifter', 'Gray Ogre'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Serra Angel'); H.put('me:Gray Ogre'); H.settle();
+  H.cast('me:Vesuvan Shapeshifter', { pool: 'UUCCC' }); H.settle();
+  const v = g.bf.find(o => o.frontDef && o.frontDef.name === 'Vesuvan Shapeshifter');
+  check('down', g.turnFaceDown(v) && !!v.faceDown && v.def.name === 'face-down creature' && g.chars(v).power === 2, v && [v.def.name, g.chars(v).power]);
+  check('the card face down is Vesuvan', v.faceDown && v.faceDown.def.name === 'Vesuvan Shapeshifter', v.faceDown && v.faceDown.def.name);
+  check('morph cost {1}{U}', !!g.faceUpCost(v), g.faceUpCost(v));
+  g.turnFaceUp(v, 'morph'); H.settle();
+  check('up: a copy of Serra Angel', v.def.name === 'Serra Angel' && !v.faceDown, [v.def.name, !!v.faceDown]);
+  check('down again: Vesuvan face down', g.turnFaceDown(v) && v.faceDown && v.faceDown.def.name === 'Vesuvan Shapeshifter', v.faceDown && v.faceDown.def.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("my upkeep: it copied my Gray Ogre; op now has Serra Angel: the AI turns it face down, then up for {1}{U}, a Serra Angel", () => {
+  const H = mk({ me: ['Vesuvan Shapeshifter', 'Gray Ogre', 'Island'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Gray Ogre'); for (let i = 0; i < 4; i++) H.put('me:Island'); H.settle();
+  H.cast('me:Vesuvan Shapeshifter', { pool: 'UUCCC' }); H.settle();
+  const v = g.bf.find(o => o.frontDef && o.frontDef.name === 'Vesuvan Shapeshifter');
+  check('copied the Ogre', v && v.def.name === 'Gray Ogre', v && v.def.name);
+  H.put('op:Serra Angel'); H.settle();
+  { const base = H.sim.makePilot({ interaction: 'fire' }); g.pilot.mainPhase = gg => base.mainPhase.call(g.pilot, gg); }   // (the real AI's main phase)
+  H.turn('me', {});
+  check('turned face down at upkeep', H.log(/Vesuvan Shapeshifter is turned face down/, 200).length === 1, H.log(/face down|face up|Vesuvan/i, 8));
+  check('now a Serra Angel copy (turned face up for its morph cost)', v.def.name === 'Serra Angel' && !v.faceDown, [v.def.name, !!v.faceDown, H.log(/face up|copy/i, 6)]);
+});
+row("my upkeep with nothing better to copy: it stays as it is", () => {
+  const H = mk({ me: ['Vesuvan Shapeshifter', 'Island'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Serra Angel'); for (let i = 0; i < 4; i++) H.put('me:Island'); H.settle();
+  H.cast('me:Vesuvan Shapeshifter', { pool: 'UUCCC' }); H.settle();
+  const v = g.bf.find(o => o.frontDef && o.frontDef.name === 'Vesuvan Shapeshifter');
+  H.turn('me', {});
+  check('still Serra Angel, face up', v.def.name === 'Serra Angel' && !v.faceDown, [v.def.name, !!v.faceDown]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

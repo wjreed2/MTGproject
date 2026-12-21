@@ -199,6 +199,13 @@ function read(e, a, def, where, ptext, prev, effs) {
   if (t === 'enchanted creature becomes a copy of that creature until this aura leaves the battlefield' && prev && prev.op === 'exile' && prev.target && prev.target.n_targets) { rd.form = 'aura_host'; return rd; }
   if (a && a.kind === 'triggered' && t === 'each other nontoken creature you control becomes a copy of that creature' && /^when (?:this aura|~) enters attached to a creature, /.test(aw)) { rd.form = 'others_into_host'; return rd; }
   if (a && a.kind === 'replacement' && t === 'enter as a copy of enchanted creature' && aw.replace(/\.$/, '') === 'nontoken creatures you control enter as a copy of enchanted creature') { rd.form = 'others_enter_host'; return rd; }
+  // ── T326 (Vesuvan Shapeshifter): "As this creature enters or is turned face up, you may choose another creature on the battlefield. If
+  //    you do, until this creature is turned face down, it becomes a copy of that creature, except it has "…"": the enter copy's reading
+  //    of those words (Game#_entered), the same choice as it is turned face up (rd.faceUp: Game#turnFaceUp faceUpCopy); the copy lasts
+  //    until it is turned face down (Game#turnFaceDown ends it) ──
+  { const VS = /^as this creature enters or is turned face up, you may choose another creature on the battlefield\. if you do, until this creature is turned face down, it becomes a copy of that creature(, except .+)?\.?$/.exec(aw);
+    if (a && a.kind === 'replacement' && VS) { const r = enterOf('as this creature enters, you may have it become a copy of another creature on the battlefield' + (VS[1] || ''), def);
+      Object.assign(rd, r, { key, faceUp: true }); return rd; } }
   // ── "enter as a copy of" (a replacement, 614.1c) ──
   if ((a && a.kind === 'replacement') && /\benters? (?:tapped )?as a copy of\b|\bas [^,]+ enters[^,]*, you may have it become a copy of\b/.test(aw)) {
     const line = String(a.text || '').split('\n').find(l => /\benters? (?:tapped )?as a copy of\b|you may have it become a copy of\b/i.test(l)) || a.text;
