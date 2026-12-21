@@ -2288,5 +2288,17 @@ row("Neyam hits op, op's graveyard has no permanent card: nothing happens", () =
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Selective Adaptation: reveal seven; choose one card per keyword (flying … vigilance); one onto the battlefield, the other chosen into hand, the rest into the graveyard");
+row('cast Selective Adaptation: Serra Angel, Giant Spider, Raging Goblin, Typhoid Rats chosen (one per keyword); one onto the battlefield, three to hand; three keywordless cards to the graveyard', () => {
+  const H = mk({ me: ['Selective Adaptation', 'Serra Angel', 'Giant Spider', 'Raging Goblin', 'Typhoid Rats', 'Hill Giant x2', 'Lightning Bolt', 'Forest x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const top = ['Serra Angel', 'Giant Spider', 'Raging Goblin', 'Typhoid Rats', 'Hill Giant', 'Hill Giant', 'Lightning Bolt'].map(n => { const c = g.you.library.concat(g.you.hand).find(x => x.def.name === n && x.zone !== 'stack' && !x._t); c._t = 1; return c; });
+  for (const c of top) { if (c.zone === 'hand') g.move(c, 'library'); const L = g.you.library; L.splice(L.indexOf(c), 1); L.unshift(c); }
+  const r = H.cast('me:Selective Adaptation'); H.settle();
+  const kw = top.slice(0, 4), rest = top.slice(4);
+  check('one keyword card on the battlefield, three in hand; the three others in the graveyard', !!r && kw.filter(c => c.zone === 'battlefield').length === 1 && kw.filter(c => c.zone === 'hand').length === 3 && rest.every(c => c.zone === 'graveyard'), [!!r, top.map(c => c.def.name + ':' + c.zone), H.log(/Selective|battlefield|hand|graveyard/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

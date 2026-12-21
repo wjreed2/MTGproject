@@ -14332,14 +14332,17 @@ function pickLooked(g, e, rd, ctx) {
     const must = rd.may || rd.upTo ? 0 : Math.min(n, cands.length);
     if (rd.find && rd.find.each) {
       // "an Angel card, a Demon card, and/or a Dragon card" (Kaalia, Harper Recruiter): up to one card for each description
-      for (const alts of rd.find.each) { const cs = cands.filter(o => !picks.includes(o) && RSL.fits({ alts }, o.def, {})); if (cs.length) picks = picks.concat([...new Set(g.pilot.chooseSearch(g, cs, 1, { to: rd.to, must: 0, src: ctx.src, reveal: !!rd.reveal, looked: true }) || [])].filter(o => cs.includes(o)).slice(0, 1)); }
+      for (const alts of rd.find.each) { const cs = cands.filter(o => !picks.includes(o) && RSL.fits(Array.isArray(alts) ? { alts } : alts, o.def, {})); if (cs.length) picks = picks.concat([...new Set(g.pilot.chooseSearch(g, cs, 1, { to: rd.to, must: 0, src: ctx.src, reveal: !!rd.reveal, looked: true }) || [])].filter(o => cs.includes(o)).slice(0, 1)); }
     } else picks = n > 0 && cands.length ? g.pilot.chooseSearch(g, cands, Math.min(n, cands.length), { to: rd.to, must, src: ctx.src, reveal: !!rd.reveal, looked: true }) : [];
     picks = [...new Set(picks)].filter(o => cands.includes(o)).slice(0, n);
     if (picks.length < must) for (const o of cands) if (picks.length < must && !picks.includes(o)) picks.push(o);
   }
   if (rd.reveal && picks.length) g.revealed(picks, 'library');      // "you may reveal a creature card from among them": shown to every player (P45)
-  for (const o of picks) g.move(o, rd.to === 'battlefield' ? 'battlefield' : rd.to === 'graveyard' ? 'graveyard' : 'hand', { tapped: !!rd.tapped });
-  if (picks.length) g.note(`    ${rd.to === 'battlefield' ? 'onto the battlefield' : 'into ' + rd.to}: ${picks.map(o => o.def.name).join(', ')}`);
+  // c5c34c (Selective Adaptation, rd.oneBf): one of the chosen cards onto the battlefield (a permanent card, the pilot's pick), the others into the hand
+  if (rd.oneBf && picks.length) { const ps = picks.filter(o => o.def.isPermanent || ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'].some(t => o.def.types.has(t))); const bf = ps.length ? ([...new Set(g.pilot.chooseSearch(g, ps, 1, { to: 'battlefield', must: 1, src: ctx.src, looked: true }) || [])].filter(o => ps.includes(o))[0] || ps[0]) : picks[0];
+    g.move(bf, 'battlefield', {}); g.note(`    onto the battlefield: ${bf.def.name}`); const hs = picks.filter(o => o !== bf); for (const o of hs) g.move(o, 'hand'); if (hs.length) g.note(`    into hand: ${hs.map(o => o.def.name).join(', ')}`); }
+  else for (const o of picks) g.move(o, rd.to === 'battlefield' ? 'battlefield' : rd.to === 'graveyard' ? 'graveyard' : 'hand', { tapped: !!rd.tapped });
+  if (picks.length && !rd.oneBf) g.note(`    ${rd.to === 'battlefield' ? 'onto the battlefield' : 'into ' + rd.to}: ${picks.map(o => o.def.name).join(', ')}`);
   const rest = looked.filter(o => !picks.includes(o) && o.zone === 'library');
   if (rd.rest === 'shuffle') { g.shuffle(g.you.library); g.note('    shuffles'); ctx.revealed = null; }
   else if (rd.rest) {
