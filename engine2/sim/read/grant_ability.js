@@ -662,6 +662,15 @@ function emblemGyPerms(text) {
     out.push({ op: 'play_from_zone', text: x }); }
   return out;
 }
+function emblemLinkedPerm(text, def) {
+  const m = /^you may play cards exiled with (.+?), and you may spend mana as though it were mana of any colou?r to cast those spells\.?$/i.exec(String(text || '').trim());
+  if (!m || !def) return null;
+  const names = new Set([def.name, def.frontName, def.faceName].concat(String(def.name || '').split(' // ')).filter(Boolean).map(x => lc(x)));
+  if (!names.has(lc(m[1]))) return null;
+  const x = 'You may play cards exiled with ~, and you may spend mana as though it were mana of any color to cast those spells.';
+  const e2 = { op: 'play_from_zone', zone_from: 'exile', text: x }, k = require('../rules').classifyStatic({ a: { kind: 'static', effects: [e2], text: x } }, e2);
+  return k && k.kind === 'cast_from' && k.zone === 'exile_with' && k.anyMana && k.lands ? [e2] : null;
+}
 /** A grant_ability effect that resolves → { form, … } or null (unread). */
 // T326 (Uvilda, Dean of Perfection): a card exiled with counters that gains "At the beginning of your upkeep, if this card is exiled,
 // remove a <kind> counter from it" and "When the last <kind> counter is removed from this card, if it's exiled, you may cast it. It
@@ -821,6 +830,10 @@ function formOf(a, e, def) {
       // spell cast this way …, exile it instead": Jaya Ballard): the emblem holds read/play_from_zone.js's standing permissions
       // (rules.js classifyStatic: lands from the graveyard, cast_from graveyard), Game#rules reads them as its statics
       if (!toOpp) { const ps = emblemGyPerms(em[1]); if (ps) return { form: 'emblem', text: em[1], how: 'grant', grantE: ps }; }
+      // T326 (Tibalt, Cosmic Impostor): 'you get an emblem with "You may play cards exiled with Tibalt, Cosmic Impostor, and you may spend
+      // mana as though it were mana of any color to cast those spells."': the permanent's own cards exiled with it, for good (the emblem
+      // stays linked to the permanent that gave it: Game#addEmblem linkSrc; 607.2a, o.exiledWith), read as read/play_from_zone.js reads a permanent's
+      if (!toOpp) { const ps = emblemLinkedPerm(em[1], def); if (ps) return { form: 'emblem', text: em[1], how: 'grant', grantE: ps, linked: true }; }
       // T244 (114.4): the emblem's static ability is one a permanent's would be read as, held by the emblem in the command zone:
       // a keyword for cards in your graveyard ('Instant and sorcery cards in your graveyard have retrace.': Game#gyKw via
       // Game#rules), a standing prevention ('If a source would deal damage to you …, prevent all but 1 of that damage.':

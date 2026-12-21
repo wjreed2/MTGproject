@@ -587,6 +587,9 @@ function becomeOf(s0, def, e, prev, src) {
     // (T326 Nascent Metamorph: "target opponent reveals cards … until they reveal a creature card. This creature becomes a copy of that
     // card until end of turn": the card the reveal found, still in that library (effects.js ctx.revealHit))
     else if (prev && prev.op === 'reveal' && /\breveals cards from the top of their library until they reveal a creature card\. this creature becomes a copy of that card until end of turn\b/.test(lc(src || ''))) rd.of = 'revealHit';
+    // T326 (Valki, God of Lies): "{X}: Choose a creature card exiled with ~ with mana value X. ~ becomes a copy of that card.": one of
+    // the cards this permanent's own exile marked (607.2a), of that type, its mana value the X paid (effects.js exiledWith mvX)
+    else if (prev && prev.op === 'choose' && /(?:^|\. )(?:\{x\}: )?choose an? ([a-z]+) card exiled with [^.]+ with mana value x\. [^.]+ becomes a copy of that card\.?$/.test(lc(src || '').trim()) && TYPES.has(/choose an? ([a-z]+) card/.exec(lc(src))[1])) { rd.of = 'exiledWith'; rd.gyTypes = [/choose an? ([a-z]+) card/.exec(lc(src))[1]]; rd.mvX = true; }
     else if (!prev && /\bwhenever an? (?:[a-z]+ )?card is put into (?:an opponent's|a|your) graveyard\b/.test(lc(src || ''))) rd.of = 'evt';
     else {
     if (!(prev && ((prev.op === 'search_library' && /^(?:graveyard|exile)$/.test(prev.zone_to || '')) || prev.op === 'exile'))) return { unread: 'becomes a copy of that card: no card moved before: ' + s };

@@ -25618,5 +25618,47 @@ row("untapped Tahngarth: the trigger's 'if Tahngarth is tapped' fails: not lent"
   check('op2 took only Hill Giant (3); Tahngarth stayed with me', o2.you.life === l2 - 3 && !H.log(/controls Tahngarth until end of combat/i, 40).length, [l2 - o2.you.life, H.log(/Tahngarth/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Valki, God of Lies // Tibalt, Cosmic Impostor: "When Valki enters, each opponent reveals their hand. For each opponent, exile a creature
+// card they revealed this way until Valki leaves the battlefield. / {X}: Choose a creature card exiled with Valki with mana value X. Valki
+// becomes a copy of that card." // "As Tibalt enters, you get an emblem with "You may play cards exiled with Tibalt, Cosmic Impostor, and you
+// may spend mana as though it were mana of any color to cast those spells."" (read/exile.js chooser you; read/choose.js by clone;
+// read/copy_permanent.js exiledWith mvX; read/replacement.js as_enter_emblem; read/grant_ability.js emblemLinkedPerm; Game#addEmblem linkSrc)
+console.log("Valki, God of Lies // Tibalt, Cosmic Impostor: steal-a-creature-card and copy it; Tibalt's emblem plays what Tibalt exiles");
+row("Valki enters: I exile a creature card from op's hand (my choice); {4}: Valki becomes a copy of Hill Giant; Valki leaves: the card goes back", () => {
+  const H = mk({ me: ['Valki, God of Lies', 'Lightning Bolt'], op: ['Grizzly Bears', 'Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('op:Grizzly Bears', 'hand'); H.put('op:Hill Giant', 'hand');
+  g.pilot.chooseCards = (gg, c) => [c.find(o => o.def.name === 'Hill Giant') || c[0]];
+  H.cast('me:Valki, God of Lies', { pool: 'BC' }); H.settle();
+  const ex = og.you.exile.find(o => o.def.name === 'Hill Giant');
+  check('Hill Giant is exiled with Valki; Grizzly Bears stays in op\'s hand', !!ex && og.you.hand.some(o => o.def.name === 'Grizzly Bears'), [og.you.exile.map(o => o.def.name), og.you.hand.map(o => o.def.name), H.log(/Valki|reveal|exile/i, 8)]);
+  check('{2}: nothing with mana value 2 exiled: no copy', H.activate('me:Valki, God of Lies', 0, { x: 2, pool: ['C', 'C'] }) !== undefined && g.bf.some(o => o.def.name === 'Valki, God of Lies // Tibalt, Cosmic Impostor' || o.def.name === 'Valki, God of Lies'), g.bf.map(o => o.def.name));
+  H.activate('me:Valki, God of Lies', 0, { x: 4, pool: ['C', 'C', 'C', 'C'] });
+  const v = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('{4}: Valki is now a copy of Hill Giant (3/3)', !!v && g.chars(v).power === 3 && g.chars(v).toughness === 3, [g.bf.map(o => o.def.name), H.log(/copy|Valki/i, 6)]);
+  H.cast('me:Lightning Bolt', { pool: 'R', aim: v }); H.settle();
+  check('the copy dies: Hill Giant goes back to op\'s hand', og.you.hand.some(o => o.def.name === 'Hill Giant') && !og.you.exile.some(o => o.def.name === 'Hill Giant'), [og.you.hand.map(o => o.def.name), H.log(/Hill Giant|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Tibalt enters: I get the emblem; +2 exiles each library's top card; I may play op's exiled card with any mana, even after Tibalt is gone", () => {
+  const H = mk({ me: ['Valki, God of Lies', 'Forest', 'Lightning Bolt'], op: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  { const c = H.put('op:Hill Giant', 'library'), L = og.you.library; L.splice(L.indexOf(c), 1); L.unshift(c); }
+  H.cast('me:Valki, God of Lies', { mode: 'back', pool: 'BRCCCCC' }); H.settle();
+  const tb = g.bf.find(o => /Tibalt/.test(o.def.name));
+  check('Tibalt is on the battlefield; I have the emblem', !!tb && (g.emblems || []).some(em => /cards exiled with Tibalt/i.test(em.text)), [g.bf.map(o => o.def.name), (g.emblems || []).map(em => em.text), H.log(/emblem|Tibalt/i, 6)]);
+  H.activate('me:Tibalt, Cosmic Impostor', 0, { loyalty: true });
+  const gb = og.you.exile.find(o => o.def.name === 'Hill Giant');
+  check('+2: op\'s Hill Giant exiled with Tibalt', !!gb && gb.exiledWith === tb, [og.you.exile.map(o => o.def.name), H.log(/exile/i, 6)]);
+  tb.counters.loyalty = 0; g.sba && g.sba(); H.settle();
+  check('Tibalt is gone', !g.bf.some(o => /Tibalt/.test(o.def.name)), g.bf.map(o => o.def.name));
+  g.syncExiledWith();
+  const mine = g.you.exile.find(o => o.def.name === 'Hill Giant');
+  check('I may still cast op\'s Hill Giant from exile, with any type of mana', !!mine && g.exilePlayable(mine) && mine.anyMana === true, [!!mine, mine && g.exilePlayable(mine)]);
+  g.table.active = g; g.you.pool.push('G', 'G', 'G', 'G');
+  const info = mine && g.castable(mine, 'exile');
+  check('cast it with {G}{G}{G}{G} (Hill Giant is red): it enters under my control', !!info && (g.cast(mine, info), H.settle(), g.bf.some(o => o.def.name === 'Hill Giant')), [!!info, g.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

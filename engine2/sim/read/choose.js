@@ -385,6 +385,8 @@ function read(e, a, def) {
   if (e.rdBy === 'search_library') { if (!(e.rd && e.rd.key === key && e.rd.form === 'by')) e.rd = { key, form: 'by', by: 'search_library' }; return e.rd; }   // T172: the search's oppSplit makes this choice (read after an earlier unread pass)
   if (e.rd && e.rd.key === key) return e.rd;
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }
+  // T326 (Valki, God of Lies): "Choose a creature card exiled with ~ with mana value X. ~ becomes a copy of that card.": the copy's own choice (read/copy_permanent.js exiledWith mvX)
+  if (/^choose an? [a-z]+ card exiled with [^.]+ with mana value x$/.test(w) && /^(?:\{x\}: )?choose an? [a-z]+ card exiled with [^.]+ with mana value x\. [^.]+ becomes a copy of that card\.?$/.test(lc(a && a.text).trim())) { e.rd = { key, form: 'by', by: 'clone' }; return e.rd; }
   // T326 (Tahngarth, First Mate): the defender the lent creature attacks: the control change's own choice (effects.js gain_control 'lend_attack')
   if (/^choose a player or planeswalker that opponent is attacking$/.test(w) && /\bhave that opponent gain control of ([^.]+?) until end of combat\. if you do, choose a player or planeswalker that opponent is attacking\. \1 is attacking that player or planeswalker\b/.test(lc(a && a.text))) { e.rd = { key, form: 'by', by: 'gain_control' }; return e.rd; }
   if (e.rdBy === 'change_type') { e.rd = { key, form: 'by', by: 'change_type' }; return e.rd; }   // trip3 (Artificial Evolution): the text change's own two types (read/change_type.js text_swap)
