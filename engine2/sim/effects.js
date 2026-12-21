@@ -9210,6 +9210,7 @@ const OPS = {
   lose_game(g, e, ctx) {
     const rd = e.rd || RLG.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def, true) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'lose the game: ' + String(rd.unread).slice(0, 80)); }
+    if (rd.cleavedOut) return false;   // c5c34c (Alchemist's Gambit cast for its cleave cost: the loss was in the square brackets)
     let ps;
     if (rd.who === 'target_player' || rd.who === 'target_opponent') {
       const p = ctx.tpNow && !ctx.announcing ? ctx.tpNow : g.table ? chosenPlayer(g, e, ctx) : { opp: g.targetOpp() };
@@ -10640,7 +10641,9 @@ const OPS = {
   // Resolving these changes nothing a goldfish can observe.
   restriction(g, e, ctx) {
     // The wording was read once (engine2/sim/read/restriction.js): rd.form says what this one does.
-    const rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
+    let rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
+    // (c5c34c, Alchemist's Gambit cast for its cleave cost: the cleaved spell's words, read again as it resolves with no ability text)
+    if (rd.unread && !ctx.abilityText && ctx.spell && ctx.src && ctx.src.def && ctx.src.def.cleaved) rd = RS.of(e, { text: ctx.src.def.text }, 'spell');
     // "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): read/prevent_damage.js readUnprev, prevent.js
     // Call for Aid (read/restriction.js): "You can't attack that player this turn" / "You can't sacrifice those creatures this turn"
     // T326 (Mizzium Meddler, read/restriction.js retarget_self): "you may change a target of target spell or ability to this
@@ -10721,6 +10724,7 @@ const OPS = {
     if (rd.form === 'powerup_ban_extra') { if (ctx.announcing) return false; g.you.noPowerUpQ = (g.you.noPowerUpQ || 0) + 1; return true; }   // T326 (Kang the Conqueror): the extra turn just made (taken first: 500.7)
     if (rd.form === 'no_monarch_turn') { if (ctx.announcing) return false; g.noMonarchKey = g.table ? g.table.turnId() : g.turnKey; g.note("    you can't become the monarch this turn"); return true; }   // T326 (Jared Carthalion)
     if (rd.form === 'unprev') { if (ctx.announcing) return false; PV.unprevForTurn(g); g.note("    damage can't be prevented this turn"); return true; }
+    if (rd.form === 'unprev_extra') { if (ctx.announcing || !g.table) return false; g.table.unprevExtra = { g, after: g.turnSeq || 0, turn: null }; g.note("    damage can't be prevented during that turn"); return true; }   // c5c34c (Alchemist's Gambit)
     if (rd.form === 'by' && (rd.by === 'damage' || rd.by === 'reanimate' || rd.by === 'phase_out')) return false;   // another part plays these words (read/damage.js noPrevent; T24: read/reanimate.js leaveExile)
     // P23b: "… loses all abilities" (Merfolk Trickster, Abigale): a layer-6 change by timestamp (read/change_type.js loseShape,
     // layers.js); { part } when the change_type / set_pt effect of the same sentence carries the loss (it does it).

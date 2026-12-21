@@ -148,6 +148,9 @@ function classify(e, rd, w, at, def, a) {
   // T326 day B (Etrata, Deadly Fugitive's granted "Turn this creature face up. If you can't, exile it, then you may cast the exiled
   // card …"): the branch's condition the data left on the words; "it" is this creature
   if (/^if you can'?t, exile it, then you may cast the exiled card\b/.test(w) && e.condition == null) w = w.replace(/^if you can'?t, /, '').replace(/, then you may cast the exiled card\b.*$/, '');
+  // c5c34c (Alchemist's Gambit): "[At the beginning of that turn's end step, you lose the game.] Exile Alchemist's Gambit.": a cleave card's
+  // square-bracketed sentence before it is another effect's (read/lose_game.js), not this exile's words
+  if (def && (def.alternative || []).some(x => x && x.name === 'cleave') && /^\[[^\]]*\]\s*exile /.test(w)) w = w.replace(/^\[[^\]]*\]\s*/, '');
   // T326 (Abstract Performance): "Exile the top four cards of your library in a face-down pile, then exile the top four cards of your
   // library in a face-up pile. An opponent chooses one of those piles. Put that pile into your graveyard. Look at the cards in the
   // other pile. You may cast a spell from among them without paying its mana cost. Put the rest into your hand.": the whole ability

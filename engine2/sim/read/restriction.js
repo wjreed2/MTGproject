@@ -1070,6 +1070,9 @@ function read(e, a, def, where) {
   // T326: "If that card is an enchantment card, it enters tapped and attacking" after a put from the hand (Summoner's Grimoire):
   // the put's own (read/play_from_zone.js rd.attackIf)
   if (/^it enters tapped and attacking\.?$/.test(lc(e.text).trim()) && /\bfrom your hand onto the battlefield\. if that card is an? [a-z]+ card, it enters tapped and attacking\b/.test(lc(at)) && sibOf(a, x => x.op === 'play_from_zone')) { rd.form = 'by'; rd.by = 'play_from_zone'; }
+  // c5c34c (Alchemist's Gambit): "Take an extra turn after this one. During that turn, damage can't be prevented.": the extra turn the
+  // spell made (effects.js unprev_extra: prevent.js unprev, Table#unprevExtra)
+  if (!rd.form && /^during that turn, damage can'?t be prevented\.?$/.test(lc(e.text).trim()) && /\btake an extra turn after this one\. during that turn, damage can'?t be prevented\b/.test(lc(at)) && (sibOf(a, x => x.op === 'extra_turn') || (def && (def.statics || []).some(r => r && sibOf(r.a, x => x.op === 'extra_turn'))) || (a && !a.effects && !def))) rd.form = 'unprev_extra';   // (the cleaved spell's: read again as it resolves)
   { const u = (!where || where === 'spell' || where === 'triggered' || where === 'activated') && require('./prevent_damage').readUnprev(e.text || at, def);
     if (u && u.dur === 'turn' && !u.by && !u.combat) rd.form = 'unprev'; else if (u && u.dur === 'this' && /\bdeals?\b/.test(lc(at))) { rd.form = 'by'; rd.by = 'damage'; } }   // the same ability deals it (Volcano Hellion; not Banefire's "if X is 5 or more")
   // P54j: a deck-building rule filed on an ability ("Daretti, Scrap Savant can be your commander", "A deck can have any number of

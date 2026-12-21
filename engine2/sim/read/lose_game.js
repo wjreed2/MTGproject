@@ -72,6 +72,14 @@ function read(e, a, def, hasCond) {
   const cond = !!hasCond || !!e.condition || !!(a && ((a.trigger && a.trigger.condition) || a.condition)) || !!(a && (a.effects || []).some(x => x && x.op === 'branch' && x.condition && (x.sub || []).includes(e)));   // (e2 Sinner's Judgment: the branch it is under holds the "if")
   const key = s + '|' + cond + '|' + ((def && def.name) || '');
   if (e.rd && (e.rd.key === key || e.rd.pact)) return e.rd;
+  // c5c34c (Alchemist's Gambit): "Take an extra turn after this one. During that turn, damage can't be prevented. [At the beginning of
+  // that turn's end step, you lose the game.]" with the loss in a cleave card's square brackets: those words (cast for its cleave
+  // cost, cards.js cleaveDef removes them: no loss, rd.cleavedOut)
+  if (!VERB.test(own) && def && (def.alternative || []).some(x => x && x.name === 'cleave')) {
+    const bm = /\[(at the beginning of that turn's end step, you lose the game)\.?\]/.exec(s);
+    if (bm) s = bm[1];
+  }
+  if (!VERB.test(own) && def && def.cleaved && /\btake an extra turn after this one\./.test(s) && !/\blose the game\b/.test(s)) { const rd0 = { who: 'you', cleavedOut: true, key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0; }
   const c = s ? clauseOf(s + (/\.$/.test(s) ? '' : '.')) : null;
   // the same words twice in one ability (two modes): one reading
   const rd = (c && readWords(c, cond)) || { unread: s || lc(a && a.text) || '(no words)' };

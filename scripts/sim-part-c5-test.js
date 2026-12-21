@@ -1626,5 +1626,26 @@ row("the Stairwell leaves the battlefield: its tokens are destroyed at once", ()
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+const AGAMB = "Alchemist's Gambit";
+console.log("Alchemist's Gambit: an extra turn in which damage can't be prevented; [lose at its end step]; cleave removes the loss; exile it");
+for (const cleave of [false, true]) row(`${cleave ? 'cleave' : 'normal'} cast: extra turn, damage unpreventable only during it; ${cleave ? 'no loss' : 'me loses at its end step'}; the Gambit is exiled`, () => {
+  const PV = require('../engine2/sim/prevent');
+  const H = mk({ me: [AGAMB, 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), T = g.table;
+  let n = 0, unp = [], aliveAtExtra = null;
+  const y = g.yourTurn; g.yourTurn = function (ex) { n++; if (n === 2) aliveAtExtra = !g.eliminated; return y.call(this, ex); };
+  H.turn('me', { main1: () => {
+    unp.push(PV.unprev(T, g, false, null));
+    if (unp.length === 1) { H.cast('me:' + AGAMB, cleave ? { mode: 'cleave', pool: ['U', 'U', 'R', 'C', 'C', 'C', 'C'], keepTurn: true } : { pool: ['R', 'R', 'C'], keepTurn: true }); unp.push(PV.unprev(T, g, false, null)); }
+  } });
+  const gb = H.find('me:' + AGAMB, ['exile', 'graveyard', 'hand']);
+  check('the extra turn was taken', n >= 2 && aliveAtExtra === true, [n, aliveAtExtra]);
+  check('damage preventable in the first turn, not in the extra one', unp[0] === false && unp[1] === false && unp[2] === true, unp);
+  check(cleave ? 'no loss' : 'me lost at the extra turn\'s end step', cleave ? !g.eliminated : !!g.eliminated, [g.eliminated, H.log(/lose|Gambit/, 6)]);
+  check('the Gambit is exiled', !!gb && gb.zone === 'exile', gb && gb.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
