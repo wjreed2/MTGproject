@@ -60,6 +60,8 @@ function classify(e, rd, w0, at, a, def) {
   let w = w0;
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // T326 (Teferi, Who Slows the Sunset +1): the untap before it chooses and taps these (read/untap.js chosen_split)
+  if (/^tap the chosen permanents you don'?t control$/.test(w) && /^(?:\+1: )?choose up to one target artifact, up to one target creature, and up to one target land\. untap the chosen permanents you control\. tap the chosen permanents you don'?t control\./.test(at)) return set('by', { by: 'untap' });
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   // e2 (Wall of Stolen Identity): "tap the copied creature and it doesn't untap … for as long as you control this creature": the creature
   // the copier copied (the trigger's evt.copied, Game#_entered); the freeze is the restriction beside it

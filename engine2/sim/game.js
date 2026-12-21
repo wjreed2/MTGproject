@@ -10041,7 +10041,17 @@ class Game {
    * Bender's Waterskin): read once by read/untap.js (def.rdUntapSteps: { who 'others' | 'opps', what 'self' | 'attached' |
    * a filter, cond }); called from the active player's untap step for every other seat (502.3: untapping is not a trigger).
    */
+  /** T326 (Teferi, Who Slows the Sunset's emblem): "You draw a card during each opponent's draw step": each other living player's, once per emblem. */
+  _othersDraw() {
+    if (!this.table) return;
+    for (const h of this.table.games) if (h !== this && !h.eliminated) for (const em of h.emblems || []) if (/^you draw a card during each opponent'?s draw step\.?$/i.test(String(em.text || '').trim())) { h.note(`Emblem (${em.from || ''}): ${h.name} draws a card during ${this.name}'s draw step`); h.draw(1); }
+  }
   _othersUntap(active) {
+    // T326 (Teferi, Who Slows the Sunset's emblem): "Untap all permanents you control during each opponent's untap step"
+    if (active && active !== this) for (const em of this.emblems || []) if (/^untap all permanents you control during each opponent'?s untap step\.?$/i.test(String(em.text || '').trim())) {
+      const un = this.bf.filter(o => o.tapped && !o.phasedOut); for (const o of un) o.tapped = false;
+      if (un.length) { this.dirty(); this.untappedNow(un); this.note(`Emblem (${em.from || ''}): untap ${un.length} permanent${un.length === 1 ? '' : 's'} during another player's untap step`); }
+    }
     for (const src of this.bf.slice()) {
       const steps = src.def.rdUntapSteps;
       if (!steps || src.neutered || src.phasedOut) continue;
@@ -11468,7 +11478,7 @@ class Game {
     this._phase('draw');
     // "Skip your draw step."
     if (this.skipsStep('draw')) this.note('draw step skipped');
-    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); }
+    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); this._othersDraw(); }
     this.flush();
     if (this.over) return;
     this.phaseQ = ['combat', 'main2'];                                           // the phases after main 1 (500.8); extra ones go in as main 1 makes them
@@ -11621,7 +11631,7 @@ class Game {
     if (this.over) return;
     this._phase('draw');
     if (this.skipsStep('draw')) this.note('draw step skipped');
-    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); }
+    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); this._othersDraw(); }
     this.flush();
   }
   combatPhase(index) {

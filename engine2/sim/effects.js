@@ -5361,6 +5361,32 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'step') return false;                                            // Game#_othersUntap (a static rule)
     if (rd.form === 'by') return false;                                              // T326 (Jet's Brainwashing): another part does it
+    if (rd.form === 'chosen_split') {   // T326 (Teferi, Who Slows the Sunset +1; read/untap.js): up to one target of each kind; untap mine, tap the rest
+      const picks = chosen(g, e, ctx, () => {
+        const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.map(o => [h, o])).filter(([h, o]) => !o.phasedOut && legalTarget(g, o, ctx));
+        const out = [];
+        for (const k of rd.kinds) {
+          const fit = all.filter(([h, o]) => !out.includes(o) && (k === 'creature' ? h.isCreature(o) : k === 'land' ? !!o.def.isLand : o.def.types.has(k)));
+          if (!fit.length) continue;
+          let o = null;
+          if (g.pilot.chooseCards && g.table && g.live) o = (g.pilot.chooseCards(g, fit.map(x => x[1]), 1, null, `${ctx.src ? ctx.src.def.name + ': ' : ''}choose up to one target ${k} (yours untap, others tap)`) || [])[0] || null;
+          else {   // the AI: a tapped one of mine (the most mana value), else an untapped one of an opponent's (a creature: the strongest)
+            const mine = fit.filter(([h, x]) => h === g && x.tapped).sort((p, q) => (q[1].def.mv || 0) - (p[1].def.mv || 0));
+            const theirs = fit.filter(([h, x]) => h !== g && !x.tapped).sort((p, q) => (k === 'creature' ? (q[0].chars(q[1]).power || 0) - (p[0].chars(p[1]).power || 0) : (q[1].def.mv || 0) - (p[1].def.mv || 0)));
+            o = (mine[0] || theirs[0] || [])[1] || null;
+          }
+          if (o) out.push(o);
+        }
+        return out;
+      });
+      if (ctx.announcing || !picks) return false;
+      const live = picks.filter(o => o && o.zone === 'battlefield' && legalTarget(g, o, ctx));
+      const un = live.filter(o => (o.home || g) === g && o.tapped), tp = live.filter(o => (o.home || g) !== g && !o.tapped);
+      for (const o of un) o.tapped = false;
+      if (un.length) { g.dirty(); g.untappedNow(un); g.note(`    untap ${un.map(o => o.def.name).join(', ')}`); }
+      if (tp.length) tapUntap(g, e, ctx, Object.assign({}, rd, { form: 'target' }), tp, 'tap');
+      ctx.last = live; return live.length > 0;
+    }
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'untap: ' + rd.unread); }
     if (rd.form === 'pay_each') {   // e2 (Mudslide, Dream Tides; read/untap.js): the upkeep's player pays {N} for each tapped creature it untaps
       if (ctx.announcing) return false;

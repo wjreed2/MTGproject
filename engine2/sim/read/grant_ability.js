@@ -630,7 +630,9 @@ const untilOf = e => (e.duration === 'permanent' || e.duration === 'while_condit
 // T18: Teferi, Temporal Archmage's emblem (Game#instantLoyalty; live/legal.js offers loyalty abilities at instant speed)
 const INSTANT_LOYALTY = /^you may activate loyalty abilities of planeswalkers you control on any player'?s turn any time you could cast an instant\.?$/i;
 const instantLoyalty = t => INSTANT_LOYALTY.test(String(t || '').trim());
-const EMBLEMS_READ = [/^you may cast spells from your hand without paying their mana costs\.?$/i, /^instant and sorcery spells you cast have storm\.?/i, /^you have no maximum hand size\.?$/i, INSTANT_LOYALTY];
+// (T326 Teferi, Who Slows the Sunset: "Untap all permanents you control during each opponent's untap step" (Game#_othersUntap) and "You
+// draw a card during each opponent's draw step" (Game#_othersDraw): read from the emblem's words)
+const EMBLEMS_READ = [/^untap all permanents you control during each opponent'?s untap step\.?$/i, /^you draw a card during each opponent'?s draw step\.?$/i, /^you may cast spells from your hand without paying their mana costs\.?$/i, /^instant and sorcery spells you cast have storm\.?/i, /^you have no maximum hand size\.?$/i, INSTANT_LOYALTY];
 const DRAW_WATCH = /^whenever either of those creatures deals combat damage, you draw a card\.?$/i;
 
 /** A granted mana ability's sacrifice cost is the permanent itself ("Sacrifice this land / artifact / creature"): Game#sources
@@ -756,7 +758,11 @@ function formOf(a, e, def) {
     const toOpp = /\b(?:(?:target|each) opponent|target player|each player dealt damage this way) gets an emblem\b/i.test(src);
     if (em && toOpp && !(gr && gr.kind === 'triggered' && gr.event && sub.length)) return null;
     if (em && (/\bemblem\b/i.test(text) || (text.trim() && lc(em[1]).includes(lc(text).trim().replace(/\.$/, ''))))) {
-      if (EMBLEMS_READ.some(re => re.test(em[1]))) return { form: 'emblem', text: em[1], how: 'kernel' };
+      if (EMBLEMS_READ.some(re => re.test(em[1]))) {
+        // (T326 Teferi, Who Slows the Sunset: the data's untap / draw under the grant, with their "during each opponent's … step", are
+        // the emblem's words, done by Game#_othersUntap / #_othersDraw)
+        if (EMBLEMS_READ.slice(0, 2).some(re => re.test(em[1]))) for (const x of sub) if (x) { try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) {} }
+        return { form: 'emblem', text: em[1], how: 'kernel' }; }
       // T326 batch 12 (Oko, Shadowmoor Scion −6): "Choose a creature type. You get an emblem with "Creatures you control of the chosen
       // type get +3/+3 and have vigilance and hexproof."": the group static on the type the choice before it made (effects.js)
       { const st = /\bof the chosen type\b/i.test(em[1]) ? groupStatic(em[1]) : null;

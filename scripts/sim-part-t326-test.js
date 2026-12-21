@@ -24699,5 +24699,32 @@ row('three cards in hand, a 2: result -1: discard the hand; a 12 with an empty h
   check('a 12: two cards drawn, nothing discarded', g.you.hand.length === 2 && H.log(/rolled 12 \(d20\)/).length === 1, [g.you.hand.length, H.log(/rolled|result/, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Teferi, Who Slows the Sunset: "+1: Choose up to one target artifact, up to one target creature, and up to one target land. Untap the chosen
+// permanents you control. Tap the chosen permanents you don't control. You gain 2 life." (read/untap.js chosen_split; read/tap.js by) / "−7: You
+// get an emblem with "Untap all permanents you control during each opponent's untap step" and "You draw a card during each opponent's draw
+// step."" (read/grant_ability.js EMBLEMS_READ; Game#_othersUntap / #_othersDraw))
+console.log("Teferi, Who Slows the Sunset: +1 untaps my chosen artifact / land, taps op's creature; the emblem untaps and draws on each opponent's turn");
+row("+1: my tapped Sol Ring and Forest untap, op's Hill Giant taps, op's Mountain untouched; 2 life; loyalty 5", () => {
+  const H = mk({ me: ['Teferi, Who Slows the Sunset', 'Forest', 'Sol Ring'], op: ['Hill Giant', 'Mountain'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const tf = H.put('me:Teferi, Who Slows the Sunset'); const fo = H.put('me:Forest'); const sr = H.put('me:Sol Ring'); const hg = H.put('op:Hill Giant'); const mt = H.put('op:Mountain'); H.settle();
+  fo.tapped = true; sr.tapped = true;
+  H.t.active = g; g.activateLoyalty(tf, tf.def.loyaltyAbilities[0]); H.settle();
+  check('three targets: one of each kind', H.log(/targeting Sol Ring, op's Hill Giant, Forest/).length === 1, H.log(/targeting/, 2));
+  check('mine untapped, the Giant tapped, the Mountain not', !fo.tapped && !sr.tapped && hg.tapped && !mt.tapped, [fo.tapped, sr.tapped, hg.tapped, mt.tapped]);
+  check('42 life, loyalty 5', g.you.life === 42 && tf.counters.loyalty === 5, [g.you.life, tf.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("−7: the emblem; op's turn: my tapped Forest untaps in op's untap step, I draw in op's draw step; op2's turn: again", () => {
+  const H = mk({ me: ['Teferi, Who Slows the Sunset', 'Forest', 'Island', 'Plains', 'Swamp'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const tf = H.put('me:Teferi, Who Slows the Sunset'); const fo = H.put('me:Forest'); H.settle();
+  tf.counters.loyalty = 8; fo.tapped = true;
+  H.t.active = g; g.activateLoyalty(tf, tf.def.loyaltyAbilities[2]); H.settle();
+  const h0 = g.you.hand.length;
+  H.turn('op', {});
+  check("untapped and one card in op's turn", !fo.tapped && g.you.hand.length === h0 + 1, [fo.tapped, g.you.hand.length - h0, H.log(/Emblem/, 4)]);
+  fo.tapped = true; H.turn('op2', {});
+  check("again in op2's turn", !fo.tapped && g.you.hand.length === h0 + 2, [fo.tapped, g.you.hand.length - h0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
