@@ -24585,5 +24585,27 @@ row('put into the graveyard without a discard: not offered; discarded on an earl
   check('no graveyard land offered on a later turn', later === 0, later);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Shredder, Shadow Master: "Whenever Shredder attacks a player, for each other opponent, create a token that's a copy of Shredder tapped
+// and attacking that player, except it isn't legendary. Sacrifice those tokens at end of combat." (read/create_token.js eachOpp +
+// notDefending; read/repeat_for_each.js once) / "Whenever Shredder deals combat damage to a player, that player loses half their life,
+// rounded up.")
+console.log('Shredder, Shadow Master: a copy attacking each other opponent, sacrificed at end of combat; half their life, rounded up');
+row("Shredder (5/5) attacks op: one copy attacks op2; each takes 5 and loses half of 35 rounded up (18): 17 each; the copy is gone", () => {
+  const H = mk({ me: ['Shredder, Shadow Master'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); const sh = H.put('me:Shredder, Shadow Master'); H.settle(); sh.sick = false;
+  let atk2 = null, after = null;
+  H.turn('me', { attack: [['me:Shredder, Shadow Master', 'op']], main2: () => { after = g.bf.filter(o => o.def.name === 'Shredder, Shadow Master').length; } });
+  check('one token copy made', H.log(/create a token copy of Shredder, Shadow Master/).length === 1, H.log(/Shredder/, 8));
+  check('op 17, op2 17', op.you.life === 17 && op2.you.life === 17, [op.you.life, op2.you.life]);
+  check('after combat: only Shredder', after === 1 && sh.zone === 'battlefield', [after, sh.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Shredder attacks op2: the copy attacks op (not op2 again)', () => {
+  const H = mk({ me: ['Shredder, Shadow Master'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); const sh = H.put('me:Shredder, Shadow Master'); H.settle(); sh.sick = false;
+  H.turn('me', { attack: [['me:Shredder, Shadow Master', 'op2']] });
+  check('both 17 (op2 by Shredder, op by the copy)', op.you.life === 17 && op2.you.life === 17, [op.you.life, op2.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
