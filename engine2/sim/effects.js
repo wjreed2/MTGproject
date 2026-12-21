@@ -8384,6 +8384,7 @@ const OPS = {
       if (!w || w.zone !== 'battlefield' || !w.attachedTo) return false;
       g.note(`    ${w.def.name} becomes unattached from ${w.attachedTo.def.name}`);
       w.attachedTo = null; w.ts = require('./blank').stamp(g); g.dirty();
+      ctx.last = [w];   // c5c34c (Elbrus: "unattach Elbrus, then transform it": it is the Equipment)
       return true;
     }
     // T26 (Akiri): "unattach an Equipment from a creature you control": the controller chooses one (the person is asked)

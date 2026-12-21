@@ -52,6 +52,8 @@ function readWords(s, def, a) {
   if (/^attach a curse attached to you to one of your opponents$/.test(s)) return { form: 'curse_to_opp', may };
   // K8b: reconfigure's other half, "unattach from a creature" (702.151a; cards.js reconfigureAbilities)
   if (/^reconfigure: unattach$/.test(s)) return { form: 'unattach_self' };
+  // c5c34c (Elbrus, the Binding Blade): "When equipped creature deals combat damage to a player, unattach Elbrus, then transform it."
+  if (/^unattach ~$/.test(s) && def && def.subLc && def.subLc.includes('equipment')) return { form: 'unattach_self' };
   // T326 (Stolen Uniform): "Attach it to the chosen creature." the Equipment the control change took (ctx.last) onto this effect's own
   // target, chosen with it; "When you lose control of that Equipment this turn, … unattach it." the control change's (read/gain_control.js)
   if (/^attach it to the chosen creature$/.test(s) && a && /^choose target creature you control and target (?:equipment|aura)\. gain control of that (?:equipment|aura) until end of turn\./.test(String(a.text || '').toLowerCase())) return { form: 'target', wearer: 'made', whose: 'you', kind: 'creature', quals: [], upTo: false, may };

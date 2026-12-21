@@ -8812,6 +8812,12 @@ class Game {
         const rod = (this.table ? this.table.games.filter(h => !h.eliminated) : [this]).flatMap(h => h.bf).find(o => o.zone === 'battlefield' && !o.neutered && !o.phasedOut && o.def.rdReps && o.def.rdReps.resolveExile && o.def.rdReps.resolveExile.types.some(t => d.types.has(t)));
         if (rod) { this.move(obj, 'exile'); if (obj.zone === 'exile') { obj.exiledWith = rod; this.note(`    ${d.name} is exiled with ${rod.def.name}`); } }
       }
+      // c5c34c (Forger's Foundry; read/replacement.js def.rdReps.foundry): a spell its mana paid for (obj.paidWith), an instant or sorcery
+      // with mana value 3 or less, may be exiled as it resolves instead (614.1a), linked to that artifact (its other ability casts them)
+      if (obj.zone === 'stack' && !fizzled && !obj.isCopy && !(paradigm || info.mode === 'flashback' || info.mode === 'beam me up' || info.exileAfter || ctx.selfExile)) {
+        const ff = (obj.paidWith || []).find(o => o && o.def && o.def.rdReps && o.def.rdReps.foundry && (d.types.has('instant') || d.types.has('sorcery')) && (d.mv || 0) <= o.def.rdReps.foundry.mvMax);
+        if (ff && (this.pilot.chooseMay ? this.pilot.chooseMay(this, { src: ff }, `${ff.def.name}: exile ${d.name} instead of putting it into the graveyard?`) : true)) { this.move(obj, 'exile'); if (obj.zone === 'exile') { obj.exiledWith = ff; this.note(`    ${d.name} is exiled with ${ff.def.name} (${ff.def.name}'s mana)`); } }
+      }
       if (obj.zone === 'stack') this.move(obj, paradigm || info.mode === 'flashback' || info.mode === 'beam me up' || info.exileAfter || ctx.selfExile ? 'exile' : 'graveyard');
       if (ctx.selfExileTime && !fizzled && obj.zone === 'exile' && !obj.isCopy) { obj.counters = Object.assign({}, obj.counters); obj.counters.time = (obj.counters.time || 0) + ctx.selfExileTime; this.note(`    ${d.name} is exiled with ${ctx.selfExileTime} time counter${ctx.selfExileTime === 1 ? '' : 's'}`); }   // T196 (read/exile.js self_spell time)
       // Haunt on an instant or sorcery (702.55a): "When this spell card is put into a graveyard after resolving, exile it haunting target creature."

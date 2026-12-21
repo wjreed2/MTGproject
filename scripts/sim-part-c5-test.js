@@ -1296,5 +1296,40 @@ row("Hauken's Insight: at the upkeep the top card is exiled face down with it", 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+const FOUNDRY = "Forger's Foundry";
+console.log("Forger's Foundry: {T}: add {U}; spent on an instant or sorcery with mana value 3 or less, you may exile it as it resolves; {3}{U}{U},{T}: cast any number of spells from among cards exiled with it free");
+row("Forger's Foundry: Divination paid with its mana is exiled with it as it resolves (cards drawn); later {3}{U}{U},{T} casts it free from there", () => {
+  const H = mk({ me: [FOUNDRY, 'Island', 'Island', 'Divination', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const ff = H.put('me:' + FOUNDRY); H.put('me:Island'); H.put('me:Island');
+  const dv = H.put('me:Divination', 'hand') || g.you.hand.find(c => c.def.name === 'Divination');
+  const h0 = g.you.hand.length;
+  H.cast('me:Divination', { noMana: true }); H.settle();
+  const fo = g.bf.find(o => o.def.name === FOUNDRY);
+  check('Divination resolved (two cards drawn) and is exiled with the Foundry', g.you.hand.length === h0 + 1 && dv.zone === 'exile' && dv.exiledWith === fo, [g.you.hand.length - h0, dv.zone, dv.exiledWith === fo, (dv.paidWith || []).map(o => o.def.name), H.log(/Divination|Foundry/, 5)]);
+  fo.tapped = false; const h1 = g.you.hand.length;
+  const r = H.activate('me:' + FOUNDRY, 0, { pool: ['U', 'U', 'C', 'C', 'C'] });
+  check('activated: Divination cast free from exile (two more cards)', r === true && dv.zone === 'graveyard' && g.you.hand.length === h1 + 2, [r, dv.zone, g.you.hand.length - h1, H.log(/Divination|Foundry/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+
+const ELBRUS = 'Elbrus, the Binding Blade';
+console.log("Elbrus, the Binding Blade // Withengar Unbound: equipped creature +1/+0; when it deals combat damage to a player, unattach Elbrus and transform it; Withengar: whenever a player loses the game, thirteen +1/+1 counters");
+row("Elbrus: Grizzly Bears (3/2 with it) hits op: Elbrus unattached and transformed into Withengar Unbound; op then loses the game: thirteen +1/+1 counters", () => {
+  const H = mk({ me: [ELBRUS, 'Grizzly Bears', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  const bears = H.put('me:Grizzly Bears') || g.bf.find(o => o.def.name === 'Grizzly Bears'); H.put('me:' + ELBRUS);
+  const el = g.bf.find(o => /Elbrus/.test(o.def.name)); el.attachedTo = bears; g.dirty(); H.settle();
+  check('Grizzly Bears 3/2 with Elbrus', H.pt('me:Grizzly Bears') === '3/2', H.pt('me:Grizzly Bears'));
+  const life0 = H.G('op').you.life;
+  H.turn('me', { attack: [['me:Grizzly Bears', 'op']] });
+  check('op took 3; Elbrus unattached and transformed into Withengar Unbound', H.G('op').you.life === life0 - 3 && el.zone === 'battlefield' && el.def.name === 'Withengar Unbound' && !el.attachedTo, [life0 - H.G('op').you.life, el.def.name, !!el.attachedTo, H.log(/Elbrus|Withengar|unattach|transform/, 6)]);
+  H.G('op').lose('test'); H.settle();
+  check('op lost the game: Withengar gets thirteen +1/+1 counters', ((el.counters || {})['+1/+1'] || 0) === 13, [el.counters, H.log(/Withengar|loses/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
