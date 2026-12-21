@@ -264,6 +264,10 @@ function read(e, a, def, clause) {
   if (!rd && /^attached to that creature, then shuffle\.?$/.test(s) && /\bsearch your library for an aura card that could enchant that creature, put it onto the battlefield attached to that creature, then shuffle\b/.test(lc(a && a.text))) { rd = { form: 'by', by: 'search_library', may: false }; if (!e.rdBy) Object.defineProperty(e, 'rdBy', { value: 'search_library', enumerable: false }); }
   // T326 batch E (Bitterheart Witch): "search your library for a Curse card, put it onto the battlefield attached to target
   // player": the Curse the search puts onto the battlefield enchants that target player (read/search_library.js auraOn 'target')
+  // c5c34c (Accursed Witch): "When this creature dies, return it to the battlefield transformed under your control attached to target
+  // opponent.": the target opponent only (chosen as the trigger goes on the stack); the transform_flip return puts the Curse back
+  // face enchanting that player (effects.js transform_flip 'return', ctx.tpPick), or nothing if that player is no longer legal (608.2b)
+  if (!rd && /^attached to target opponent\.?$/.test(s) && e.target && e.target.who === 'target_opponent' && /^when this creature dies, return it to the battlefield transformed under your control attached to target opponent\.?$/.test(lc(a && a.text).trim())) { rd = { form: 'by', by: 'transform_flip', may: false, tp: true }; }
   if (!rd && /^attached to target player\.?$/.test(s) && e.target && /^target_(?:player|opponent)$/.test(e.target.who || '') && /\bsearch your library for an? curse card, put it onto the battlefield attached to target player\b/.test(lc(a && a.text))) { rd = { form: 'by', by: 'search_library', may: false, tp: true }; }   // (no rdBy: announce skips rdBy effects, and the player is chosen there)
   if (!rd && s) rd = readWords(s, def, a);
   if (!rd && !s && e.target && e.target.object && e.target.n_targets && a && /^equip\b/i.test(String(a.text || '').trim())) rd = { form: 'equip', may: false };

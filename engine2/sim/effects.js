@@ -1235,7 +1235,7 @@ const restrictAllTp = (e, ctx) => !!(e && e.op === 'restriction' && playerWho(e)
 // (T180: an effect read as several target players each doing it, rd.tpEach, is chosen by announceTargetPlayers instead)
 const playerTargeted = (e, ctx) => !!playerWho(e) && !(e.rd && e.rd.tpEach) && !drawNotPlayerTarget(e) && !chosenOppEffect(e, ctx) && (TP_TEXT.test(e.text || '') || (e.op === 'reanimate' && rdGy(e, ctx).control === 'tp') /* e2 (Endless Whispers' grant: "choose target opponent" is the ability's, not the effect's words) */ || (!e.text && (!ctx || ctx.tpLast === undefined) && !wordsSayNoTarget(ctx)));
 // An opponent with hexproof (702.11b) is not a legal target of this player's spells and abilities, on choice or on resolution.
-const playerLegal = (g, p, src) => !!p && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() && !(src && g.playerProtFrom(src)) : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof(g) && !(src && p.opp.game.playerProtFrom(src)) && !(src && p.opp.game.playerHexFrom && p.opp.game.playerHexFrom(src)));   // protection from everything (702.16b), shroud (702.18): no target
+const playerLegal = (g, p, src) => !!p && !(src && src.zone === 'stack' && src.targetIf && src.targetIf.player && !src.targetIf.player(p.self ? g : p.opp && p.opp.game)) && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() && !(src && g.playerProtFrom(src)) : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof(g) && !(src && p.opp.game.playerProtFrom(src)) && !(src && p.opp.game.playerHexFrom && p.opp.game.playerHexFrom(src)));   // protection from everything (702.16b), shroud (702.18): no target
 /** The player an effect targets: chosen on announce (`ai` gives the AI's pick), read back on resolution. */
 /**
  * "…for each card in target opponent's / target player's hand": the amount's player is a target of its own (chosen as the
@@ -1321,6 +1321,8 @@ function chosenPlayer(g, e, ctx, ai) {
     else { const o = g.targetOpp(); pick = o ? { opp: o } : null; }
   } finally { g.thatOpp = was; g.tpTargeting = wasT; g.tpExclude = wasX; }
   if (pick && !playerLegal(g, pick, ctx && ctx.src)) pick = null;      // hexproof (an opponent), shroud (an opponent, or yourself): not a legal choice
+  // c5c34c (Infectious Curse, Game#spellCost targetIf.player): cast for less, the spell must target the enchanted player: that one
+  if (!pick && ctx && ctx.src && ctx.src.zone === 'stack' && ctx.src.targetIf && ctx.src.targetIf.player) { const o = g.livingOpps().find(p => playerLegal(g, { opp: p }, ctx.src)); pick = o ? { opp: o } : who === 'target_player' && playerLegal(g, { self: true }, ctx.src) ? { self: true } : null; }
   // "Each mode must target a different player" (announce sets ctx.tpExclude): a player an earlier mode targets is not legal here
   if (ctx.tpExclude && ctx.tpExclude.length) {
     const same = (p, q) => !!p && !!q && (p.self ? !!q.self : !!q.opp && q.opp === p.opp);
@@ -5102,7 +5104,10 @@ const OPS = {
         }
         if (ctx.announcing) return false;
         // P25b: "equipped creature" (the creature this Equipment is attached to), "it" (what the ability acted on)
-        const o = rd.of === 'evt' ? ctx.evt && ctx.evt.obj : (rd.of === 'equipped' || rd.of === 'enchanted') ? src && src.zone === 'battlefield' && src.attachedTo && src.attachedTo.zone === 'battlefield' ? src.attachedTo : null : rd.of === 'picked' ? [...((ctx.picked && ctx.picked.values()) || [])].flat().find(x => x && x.def && !x.kind) || null : rd.of === 'last' ? (ctx.last || [])[0] : src;
+        // c5c34c (Risky Move, read/gain_control.js of 'chosen_mine'): a creature its controller controls, chosen as it resolves (the one it
+        // would most readily lose: Pilot#chooseSacrifice); none: nothing changes hands
+        const mineC = rd.of === 'chosen_mine' ? (() => { const cs = g.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && g.isCreature(x)); if (!cs.length) return null; const p = cs.length > 1 && g.pilot.chooseSacrifice ? (g.pilot.chooseSacrifice(g, cs, 1, src) || [])[0] : cs[0]; const c = cs.includes(p) ? p : cs[0]; g.note(`    ${cardName(ctx)}: chooses ${c.def.name}`); return c; })() : undefined;
+        const o = mineC !== undefined ? mineC : rd.of === 'evt' ? ctx.evt && ctx.evt.obj : (rd.of === 'equipped' || rd.of === 'enchanted') ? src && src.zone === 'battlefield' && src.attachedTo && src.attachedTo.zone === 'battlefield' ? src.attachedTo : null : rd.of === 'picked' ? [...((ctx.picked && ctx.picked.values()) || [])].flat().find(x => x && x.def && !x.kind) || null : rd.of === 'last' ? (ctx.last || [])[0] : src;
         if (!o || o.zone !== 'battlefield') return false;
         const from = o.home || g;
         let to = null;
@@ -7850,10 +7855,19 @@ const OPS = {
         g.note(`    ${o.def.name} returns front face up`); ctx.last = [o]; return true;
       }
       if (!o.def.backDef || o.def.layout !== 'transform') return false;
-      const back = o.def.backDef; o.frontDef = o.def; o.def = back;
+      const back = o.def.backDef;
+      // c5c34c (Accursed Witch, read/attach.js 'by' transform_flip tp): "… attached to target opponent": the Curse face enchants the
+      // opponent chosen as the trigger went on the stack; that player no longer a legal target: the ability does nothing (608.2b)
+      let tpT;
+      { const ak = [...((ctx.tpPick && ctx.tpPick.keys()) || [])].find(k => k && k.op === 'attach' && (k.rd || {}).tp && k.rd.by === 'transform_flip');
+        if (ak) { const tp = ctx.tpPick.get(ak); tpT = tp && playerLegal(g, tp, ctx.src) && tp.opp && !tp.opp.dead ? tp.opp.game : null;
+          if (!tpT || !back.isAura) { g.note(`    ${o.def.name}: its target player is no longer legal (608.2b)`); return false; } } }
+      o.frontDef = o.def; o.def = back;
+      if (tpT) { o.enchantsPlayer = tpT; if (g.table) g.table.curses = true; }
       h.move(o, 'battlefield'); if (o.zone !== 'battlefield') { if (o.frontDef) { o.def = o.frontDef; o.frontDef = null; } return false; }
       if (rd.tapped) o.tapped = true;
       g.note(`    ${o.frontDef.name} returns transformed: ${o.def.name}`);
+      if (tpT && o.enchantsPlayer === tpT) { g.dirty(); g.note(`    ${o.def.name} enters attached to ${tpT.name}`); }
       ctx.last = [o];
       return true;
     }

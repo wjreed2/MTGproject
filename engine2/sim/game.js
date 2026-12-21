@@ -7007,8 +7007,11 @@ class Game {
     // Costs that follow what the spell targets (read/cost.js scope 'target': Terror of the Peaks, Esior, Killian, Strong Back):
     // a cut holds while a permanent it names is there, and the spell must then target one; a tax is not charged, and the
     // spell may not target what it names, unless the controller pays it. Both are the full-cost choice of targetIf (601.2f).
-    if (this.table && RC.aimsAtPermanents(d)) {
-      const need = [], avoid = [], full = { generic: 0, pips: [], life: 0 };
+    // c5c34c (Infectious Curse): a cut for a spell that targets a player ("spells you cast that target enchanted player"): the
+    // spell must be able to target a player (its own words), and then must target that one (targetIf.player, effects.js playerLegal)
+    const aimsP = this.table && /\btarget (?:player|opponent)\b|\bany target\b/.test(String(d.text || '').toLowerCase().replace(/\([^)]*\)/g, '')), anyT = aimsP && /\bany target\b/.test(String(d.text || '').toLowerCase());
+    if (this.table && (RC.aimsAtPermanents(d) || aimsP)) {
+      const need = [], avoid = [], full = { generic: 0, pips: [], life: 0 }, needP = [];
       const everyBf = this.bf.concat(this.foreignBf());
       for (const h of this.table.games) {
         if (h.eliminated) continue;
@@ -7018,15 +7021,22 @@ class Game {
           if (rd.who === 'opp' ? h === this : h !== this) continue;
           if (rd.kind && !(d.types.has(rd.kind) || (d.subLc || []).includes(rd.kind))) continue;
           if (!h.active(o, tr.rec)) continue;
+          if (rd.aim && rd.aim.player) {   // c5c34c (Infectious Curse): a player it enchants, while the spell could target that player
+            if (!aimsP || rd.who !== 'you') continue;
+            const fp = p => RC.aimFitsPlayer(rd.aim, p, o); if (!this.table.games.some(p => !p.eliminated && fp(p))) continue;
+            needP.push(fp); need.push(() => !anyT); full.generic += rd.n; if (!obj.payFull) cut += rd.n; continue;
+          } else if (!RC.aimsAtPermanents(d)) continue;
           const fits = x => RC.aimFits(rd.aim, x, h, o, h);
           if (!everyBf.some(fits)) continue;
-          if (rd.who === 'opp') { avoid.push(fits); full.generic += rd.n || 0; full.life += rd.life || 0; }
+          if (rd.who === 'opp' && rd.cut) { need.push(fits); full.generic += rd.n; if (!obj.payFull) cut += rd.n; }   // c5c34c (Accursed Witch): an opponent's cut for a spell that targets it
+          else if (rd.who === 'opp') { avoid.push(fits); full.generic += rd.n || 0; full.life += rd.life || 0; }
           else { need.push(fits); full.generic += rd.n; if (!obj.payFull) cut += rd.n; }
         }
       }
       if ((need.length || avoid.length) && !obj.payFull) {
         const was = obj.targetIf, wasCut = obj.targetIfCut;
         obj.targetIf = { fits: x => (!was || was.fits(x)) && need.every(f => f(x)) && !avoid.some(f => f(x)), perm: true, tax: avoid.length > 0 };
+        if (needP.length) obj.targetIf.player = p => needP.every(f => f(p));
         obj.targetIfCut = { generic: full.generic + ((wasCut && wasCut.generic) || 0), pips: ((wasCut && wasCut.pips) || []).slice(), life: full.life };
         obj._tgtCost = true;
       }
@@ -10265,7 +10275,8 @@ class Game {
     if (h && h !== this && o.zone === 'battlefield' && o.stolen && o.stolen.back && o.stolen.from && !o.stolen.from.eliminated) {
       const owner = o.stolen.from, card = o.stolen.card; o.stolen.back();
       if (!card || card.zone !== 'battlefield') return null;
-      return owner === this ? card : this.takeControl(card, opts);
+      if (owner === this) { this.emit('gained_control', { controller: 'you', obj: card, from: h }); return card; }   // c5c34c (Risky Move: back to its owner from another player)
+      return this.takeControl(card, opts);
     }
     if (!h || h === this || o.zone !== 'battlefield' || o.stolen) return null;
     this.note(`    gain control of ${h.name}'s ${o.def.name}${opts.temp ? ' until end of turn' : ''}`);
@@ -10315,6 +10326,7 @@ class Game {
     // the end of this turn, whoever's it is: in the cleanup step (514.2), after the end step's triggers have resolved (T326:
     // Angrath, the Flame-Chained's "sacrifice it at the beginning of the next end step" sees it still under this player)
     if (opts.temp) { const back = () => { if (n.stolen) { n.damage = 0; n.stolen.back(); } }; back.cleanup = true; ((this.table && this.table.active) || this).endStep.push(back); }
+    this.emit('gained_control', { controller: 'you', obj: n, from: h });   // c5c34c (Risky Move: "when you gain control of this … from another player", read/trigger_state_trigger.js)
     return n;
   }
   /** A control effect with a duration ends (its condition no longer holds): the permanent goes back to its owner's control. */

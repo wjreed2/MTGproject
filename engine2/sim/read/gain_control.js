@@ -384,6 +384,10 @@ function read(e, a, def, clause) {
   // effect, effects.js gain_control cx), the creatures and the exchange as it resolves (the last)
   if ([at, lc(def && def.text)].some(t => CX.test(t.replace(/\s*\([^)]*\)/g, '').trim()))) {   // (its reminder "(This effect lasts indefinitely.)" aside; the card's text when run with one sentence of it)
     const role = [/^choose any number of creatures target player controls\.?$/, /^choose the same number of creatures another target player controls\.?$/, /^those players exchange control of those creatures\.?$/].findIndex(re => re.test(lc(e.text).trim())); if (role >= 0) return { form: 'cx', role, dur: 'perm' }; }
+  // c5c34c (Risky Move): "When you gain control of this enchantment from another player, choose a creature you control and an opponent.
+  // Flip a coin. If you lose the flip, that opponent gains control of that creature.": the creature and the opponent chosen as it
+  // resolves (not targets, 115.1), given on a lost flip (the branch's own flip; effects.js gain_control 'give' of 'chosen_mine')
+  if ((/^(?:if you lose the flip, )?that opponent gains control of that creature\.?$/.test(s.trim()) || s.trim() === at.trim()) && /\bchoose a creature you control and an opponent\. flip a coin\. if you lose the flip, that opponent gains control of that creature\.?$/.test(at.trim())) return { form: 'give', to: 'chosen_opp', of: 'chosen_mine', dur: 'perm' };
   // (T326: "<Name> of <Place>" calls itself by its first name: "Starke" for Starke of Rath)
   const first = (/^([a-z'-]{4,}) of [a-z]/.exec(short) || [])[1];
   const sub = t => { if (nm) t = t.split(nm).join('~'); if (short && short.length > 3) t = t.split(short).join('~'); if (first) t = t.replace(new RegExp('\\b' + first + '\\b', 'g'), '~'); return t; };

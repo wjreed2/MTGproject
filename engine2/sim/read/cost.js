@@ -567,6 +567,7 @@ function aimOf(words, def) {
   const w = lc(trim(words)).replace(/\.$/, ''), nm = lc((def && def.name) || '');
   if (/^this (?:creature|permanent|artifact|enchantment|planeswalker)$/.test(w) || w === '~' || (nm && (w === nm || w === nm.split(',')[0]))) return { self: true };
   if (w === 'enchanted creature') return { host: 'enchanted' };
+  if (w === 'enchanted player') return { host: 'enchanted_player', player: true };   // c5c34c (Infectious Curse): the player its source enchants (aimFitsPlayer)
   // T57: qualifiers on the aim ("a tapped permanent", "an attacking or tapped creature", "a blue permanent you don't control",
   // "a creature with flying", "a creature you control with a +1/+1 counter on it", "a permanent with mana value 1",
   // "an attacking nontoken creature", "a Mount or Vehicle you control"): each kind of word is any-of, the kinds all hold.
@@ -611,6 +612,7 @@ function aimFits(aim, o, h, src, s) {
   if (aim && aim.card) { if (!o || o.zone !== 'graveyard' || !aim.types.every(t => o.def.types.has(t))) return false; const v = o.def.mv || 0; return !aim.mv || (aim.mv.cmp === 'eq' ? v === aim.mv.n : aim.mv.cmp === 'less' ? v <= aim.mv.n : v >= aim.mv.n); }   // T326: a card in a graveyard
   if (!aim || !o || o.zone !== 'battlefield') return false;
   if (aim.self) return o === src;
+  if (aim.player) return false;   // (a player aim: aimFitsPlayer)
   if (aim.host === 'enchanted') return !!src && src.attachedTo === o;
   const home = o.home || h;
   if (aim.ctl === 'you' && home !== s) return false;
@@ -629,6 +631,8 @@ function aimFits(aim, o, h, src, s) {
   if (aim.mv) { const v = o.def.mv || 0; if (aim.mv.cmp === 'eq' ? v !== aim.mv.n : aim.mv.cmp === 'less' ? v > aim.mv.n : v < aim.mv.n) return false; }
   return true;
 }
+/** c5c34c: does player seat `p` answer to a player aim of a static on `src` (Infectious Curse: "enchanted player")? */
+function aimFitsPlayer(aim, p, src) { return !!(aim && aim.player && aim.host === 'enchanted_player' && src && src.zone === 'battlefield' && p && src.enchantsPlayer === p); }
 /** Does the spell aim at permanents at all ("target creature", "target artifact or enchantment"), not only players or spells? */
 function aimsAtPermanents(def) {
   if (!def) return false;
@@ -638,6 +642,8 @@ function aimsAtPermanents(def) {
 }
 const TARGET_TAX = /^spells your opponents cast that target (.+?) cost (?:\{(\d+)\} more|an additional (\d+) life) to cast\.?$/i;
 const ABILITY_TAX = /^abilities your opponents activate that target (.+?) cost \{(\d+)\} more to activate\.?$/i;
+// c5c34c (Accursed Witch): "Spells your opponents cast that target this creature cost {1} less to cast." (rd.who 'opp', rd.cut)
+const TARGET_OPP_CUT = /^spells your opponents cast that target (.+?) cost \{(\d+)\} less to cast\.?$/i;
 const TARGET_CUT = /^(?:([a-z]+) )?spells you cast that target (.+?) cost \{(\d+)\} less to cast\.?$/i;
 
 function read(e, a, def) {
@@ -982,6 +988,8 @@ function readReduction(e, a, def) {
   { const q = a.kind === 'static' && TARGET_CUT.exec(trim(at || text));
     const aim = q && aimOf(q[2], def), kind = q && q[1] ? lc(q[1]) : null;
     if (aim && (!kind || SPELL_TYPES.includes(kind) || subOk(kind))) return { scope: 'target', who: 'you', aim, n: +q[3], kind }; }
+  { const q = a.kind === 'static' && TARGET_OPP_CUT.exec(trim(at || text)), aim = q && aimOf(q[1], def);
+    if (aim && aim.self) return { scope: 'target', who: 'opp', aim, n: +q[2], cut: true }; }
   // T326: "The first spell you cast with {X} in its mana cost each turn costs {N} less to cast[ for each …]" (Zimone, Infinite
   // Analyst): any spell with {X}, only while none of yours with {X} was cast before it this turn (Game#spellCost castLog)
   { const q = a.kind === 'static' && /^the first spell you cast with \{x\} in its mana cost each turn costs \{\d+\} less to cast(?: for each [^.]+)?\.?$/i.exec(trim(at || text)); if (q) return { scope: 'spells', filter: {}, firstX: true }; }
@@ -1025,6 +1033,8 @@ function readReduction(e, a, def) {
   { const q = a.kind === 'static' && TARGET_CUT.exec(trim(at || text));
     const aim = q && aimOf(q[2], def), kind = q && q[1] ? lc(q[1]) : null;
     if (aim && (!kind || SPELL_TYPES.includes(kind) || subOk(kind))) return { scope: 'target', who: 'you', aim, n: +q[3], kind }; }
+  { const q = a.kind === 'static' && TARGET_OPP_CUT.exec(trim(at || text)), aim = q && aimOf(q[1], def);
+    if (aim && aim.self) return { scope: 'target', who: 'opp', aim, n: +q[2], cut: true }; }
   if (/that targets?|for each target|opponents cast/i.test(text || at)) return { unread: 'reduction by target or for opponents: ' + (text || at).slice(0, 160) };
   // "{1} less … for each creature in your party" (Sea Gate Colossus): the data's count text names the party; 700.8 (filter.js partySize)
   if (e.n && e.n.kind === 'count' && e.n.of && /^party\b|\bin your party\b/i.test(String(e.n.of.text || ''))) out.party = true;
@@ -1285,4 +1295,4 @@ function energyAlt(text) {
   const m = /^you may pay (one|two|three|four|five|six|seven|eight|nine|ten) \{e\} rather than pay the mana cost for (permanent )?spells you cast\.?$/i.exec(String(text || '').trim().replace(/\s+/g, ' '));
   return m ? { energy: NUMW[m[1].toLowerCase()], perm: !!m[2] } : null;
 }
-module.exports = { selfMore, energyAlt, taxLife, flashMore, castSelf, gyExtraParts, defilerOf, otherManaAlt, aimOf, aimFits, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };
+module.exports = { selfMore, energyAlt, taxLife, flashMore, castSelf, gyExtraParts, defilerOf, otherManaAlt, aimOf, aimFits, aimFitsPlayer, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };

@@ -1727,6 +1727,9 @@ function finishDef(def) {
     // e2 (Zidane, Tantalus Thief): "Whenever an opponent gains control of a permanent from you, …" filed as a leaves trigger: a change of
     // control is no leaving (read/trigger_state_trigger.js 'opp_took' hears Game#takeControl's lost_control)
     if (a.kind === 'triggered' && a.trigger && a.trigger.event !== 'state_trigger' && /^whenever an opponent gains control of a permanent from you, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
+    // c5c34c (Risky Move): "When you gain control of this enchantment from another player, …" filed as an upkeep trigger (the line
+    // before it): a change of control (read/trigger_state_trigger.js 'gained_control' hears Game#takeControl's gained_control)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event !== 'state_trigger' && /^when you gain control of this (?:enchantment|creature|artifact|permanent) from another player, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
     // T326 (Setzer, Wandering Gambler): "…, flip a coin." filed as a branch on the words "flip a coin" with nothing under it: the flip
     // itself (read/flip_coin.js 'one'; what a won flip does is another trigger's, "whenever you win a coin flip")
     if (a.effects && a.effects.length === 1 && a.effects[0] && a.effects[0].op === 'branch' && !(a.effects[0].sub || []).length && /^(?:you may )?flip a coin\.?$/i.test(String((a.effects[0].condition && a.effects[0].condition.text) || '').trim())) a.effects = [{ op: 'flip_coin', text: String(a.effects[0].condition.text).trim() }];

@@ -1646,5 +1646,84 @@ row("two other Spirits on the battlefield: X = 2, Kami of Ancient Law (mv 2) may
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+const WITCH = 'Accursed Witch // Infectious Curse';
+console.log("Accursed Witch // Infectious Curse: opponents' spells that target it cost {1} less; dies: back transformed, enchanting target opponent; the Curse: my spells that target that player cost {1} less, its upkeep drain");
+row("op casts Murder at the Witch with {B}{B}: cast for {1} less; the Witch dies and returns as Infectious Curse on op; op's upkeep: op 1 life less, me 1 more", () => {
+  const H = mk({ me: [WITCH, 'Mind Rot', 'Hill Giant x20'], op: ['Murder', 'Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const w = H.put('me:' + WITCH);
+  opTurn(H);
+  const m = H.cast('op:Murder', { pool: ['B', 'B'], aim: w, keepTurn: true });
+  check('Murder cast with {B}{B} (its {1} cut)', !!m && m.zone === 'graveyard', [m && m.zone, H.log(/Murder|Witch|Curse/, 6)]);
+  check('the Witch is back transformed: Infectious Curse', w.zone === 'battlefield' && w.def.name === 'Infectious Curse', [w.zone, w.def.name, H.log(/Witch|Curse/, 6)]);
+  check('enchanting op (the target opponent)', w.enchantsPlayer === og, [w.enchantsPlayer && w.enchantsPlayer.name, H.log(/Witch|Curse|attached|enchants/, 6)]);
+  const ol = og.you.life, ml = g.you.life;
+  H.turn('op', {});
+  check("op's upkeep: op lost 1, I gained 1", og.you.life === ol - 1 && g.you.life === ml + 1, [ol, og.you.life, ml, g.you.life, H.log(/Curse|life/, 6)]);
+  // the Curse: Mind Rot ({2}{B}) at op, the enchanted player, for {1}{B}
+  myTurn(H);
+  const hand = og.you.hand.length;
+  for (const c of ['Hill Giant', 'Hill Giant']) if (og.you.hand.length < 2) H.put('op:' + c, 'hand');
+  const h0 = og.you.hand.length;
+  const mr = H.cast('me:Mind Rot', { pool: ['B', 'C'], aim: 'player:op' });
+  check('Mind Rot cast for {1}{B} at op, op discarded two', !!mr && og.you.hand.length === h0 - 2, [!!mr, h0, og.you.hand.length, hand, H.log(/Mind Rot|discard/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the Curse's cut holds only at the enchanted player: Mind Rot at op2 with {1}{B} can't be cast that way", () => {
+  const H = mk({ me: [WITCH, 'Mind Rot', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  const w = H.put('me:' + WITCH);
+  g.destroy(w); H.settle();
+  check('Infectious Curse on an opponent', w.def.name === 'Infectious Curse' && !!w.enchantsPlayer && w.enchantsPlayer !== g, [w.def.name, w.enchantsPlayer && w.enchantsPlayer.name]);
+  const enc = w.enchantsPlayer, other = enc === og ? 'op2' : 'op';
+  H.put(other + ':Hill Giant', 'hand'); H.put(other + ':Hill Giant', 'hand');
+  const oh = H.G(other).you.hand.length, eh = enc.you.hand.length;
+  const mr = H.cast('me:Mind Rot', { pool: ['B', 'C'], aim: 'player:' + other });
+  check('cast for {1}{B}: it targets the enchanted player, not the other', !!mr && H.G(other).you.hand.length === oh && enc.you.hand.length === Math.max(0, eh - 2), [!!mr, oh, H.G(other).you.hand.length, eh, enc.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Murder at a Hill Giant (not the Witch) with {B}{B}: no cut, not castable", () => {
+  const H = mk({ me: [WITCH, 'Hill Giant x20'], op: ['Murder', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const og = H.G('op');
+  H.put('me:' + WITCH); const hg = H.put('me:Hill Giant');
+  opTurn(H);
+  const mu = H.find('op:Murder') ; og.move(mu, 'hand');
+  og.you.pool.push('B', 'B');
+  const info = og.castable(mu, 'hand');
+  og.you.pool.length = 0;
+  check('castable only by targeting the Witch (targetIf)', !!info && !!mu.targetIf && mu.targetIf.fits(hg) === false, [!!info, !!mu.targetIf]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+
+console.log("Risky Move: each player's upkeep, that player gains control of it; when you gain control of it from another player, a creature of yours and an opponent: a lost flip, that opponent gains control of the creature");
+row("op's upkeep: op takes Risky Move, its trigger: the flip lost, op's Gray Ogre (its cheapest) goes to an opponent of op", () => {
+  const H = mk({ me: ['Risky Move', 'Hill Giant x20'], op: ['Gray Ogre', 'Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const rm = H.put('me:Risky Move'); H.put('op:Gray Ogre'); H.put('op:Hill Giant');
+  og.rng = () => 0.9;
+  H.turn('op', {});
+  const mine = og.bf.find(x => x.def.name === 'Risky Move');
+  check('op controls Risky Move', !!mine, [og.bf.map(x => x.def.name), H.log(/Risky|control/, 8)]);
+  check('the flip lost (logged)', H.log(/coin flip: lost/).length === 1, H.log(/Risky|coin/, 8));
+  const where = H.t.games.find(h => h !== og && h.bf.some(x => x.def.name === 'Gray Ogre'));
+  check("op's Gray Ogre is under another player's control; op keeps its Hill Giant", !!where && !og.bf.some(x => x.def.name === 'Gray Ogre') && og.bf.some(x => x.def.name === 'Hill Giant'), [where && where.name, H.log(/Risky|Ogre|control/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the flip won: nothing changes hands; my upkeep: I take Risky Move back from op (its owner, from another player): my trigger, a lost flip, my Hill Giant to an opponent", () => {
+  const H = mk({ me: ['Risky Move', 'Hill Giant x20'], op: ['Gray Ogre', 'Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Risky Move'); H.put('op:Gray Ogre'); H.put('me:Hill Giant');
+  og.rng = () => 0.1;
+  H.turn('op', {});
+  check('op won the flip; op keeps its Gray Ogre', H.log(/coin flip: won/).length === 1 && og.bf.some(x => x.def.name === 'Gray Ogre'), H.log(/Risky|coin|Ogre/, 8));
+  g.rng = () => 0.9;
+  H.turn('me', {});
+  check('I control Risky Move again', g.bf.some(x => x.def.name === 'Risky Move') && !og.bf.some(x => x.def.name === 'Risky Move'), [g.bf.map(x => x.def.name), H.log(/Risky|control/, 8)]);
+  check('my trigger: the flip lost, my Hill Giant went to an opponent', H.log(/coin flip: lost/).length === 1 && !g.bf.some(x => x.def.name === 'Hill Giant') && H.t.games.some(h => h !== g && h.bf.some(x => x.def.name === 'Hill Giant' && x.stolen)), [H.log(/Risky|coin|Giant|control/, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
