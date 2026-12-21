@@ -1430,5 +1430,38 @@ row("Leori hits op: chooses Jace; Jace Beleren's +2 (each player draws) is copie
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+const VERRAK = 'Verrak, Warped Sengir';
+console.log("Verrak, Warped Sengir: whenever you activate a non-mana ability, if life was paid to activate it, you may pay that much life again; if you do, copy that ability");
+row("Greed ({B}, pay 2 life: draw a card) with Verrak: pays 2 more life, the ability is copied: two cards drawn, 4 life paid", () => {
+  const H = mk({ me: [VERRAK, 'Greed', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:' + VERRAK); H.put('me:Greed');
+  const l0 = g.you.life, h0 = g.you.hand.length;
+  H.activate('me:Greed', 0, { pool: ['B'] }); H.settle();
+  check('drew two (the copy too)', g.you.hand.length - h0 === 2, [g.you.hand.length - h0, H.log(/Greed|Verrak|cop|draw|life/, 10)]);
+  check('paid 4 life', l0 - g.you.life === 4, [l0 - g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Prodigal Sorcerer ({T}: 1 damage, no life paid): Verrak does not trigger", () => {
+  const H = mk({ me: [VERRAK, 'Prodigal Sorcerer', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:' + VERRAK); const ps = H.put('me:Prodigal Sorcerer'); ps.sick = false;
+  const l0 = g.you.life, ol = o.you.life;
+  H.activate('me:Prodigal Sorcerer', 0, { aim: 'op' }); H.settle();
+  check('one damage only, no life paid', g.you.life === l0 && H.log(/pays \d+ life|copies|copy/, 10).length === 0, [g.you.life - l0, H.log(/Verrak|Prodigal|cop|damage/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Greed, but a person declines the second payment: one card drawn, 2 life", () => {
+  const H = mk({ me: [VERRAK, 'Greed', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:' + VERRAK); H.put('me:Greed');
+  g.pilot.chooseMayPay = () => false;
+  const l0 = g.you.life, h0 = g.you.hand.length;
+  H.activate('me:Greed', 0, { pool: ['B'] }); H.settle();
+  check('drew one, paid 2', g.you.hand.length - h0 === 1 && l0 - g.you.life === 2, [g.you.hand.length - h0, l0 - g.you.life, H.log(/Greed|Verrak|cop|draw|life/, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

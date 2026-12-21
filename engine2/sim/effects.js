@@ -17295,6 +17295,13 @@ function mayPay(g, ctx, list) {
   { const mx = MAY_PAY_XLIFE.exec(ctx.abilityText);
     const pays = es => (es || []).some(e => e && typeof e === 'object' && (e.op === 'lose_life' || e.op === 'pay_life' || pays([].concat(e.sub || [], e.then || [], e.else || []))));
     if (mx && !pays(list)) return mayPayXLife(g, ctx, list, mx); }
+  // c5c34c (Verrak, Warped Sengir): "you may pay that much life again. If you do, …": the life the activation it heard paid (evt.lifePaid)
+  { const ma = /\byou may pay that much life again\.\s*if you do\b/i.exec(ctx.abilityText);
+    if (ma) { const n = (ctx.evt && ctx.evt.lifePaid) || 0, out = { at: ma.index, paid: false };
+      const can = n > 0 && g.you.life >= n && !g.lifeFrozen();
+      const yes = can && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: null, life: n }) : g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, 'pay ' + n + ' life') : g.you.life > n + 10);
+      if (!yes) { g.note(`    ${can ? 'does not pay' : "can't pay"} ${n} life`); return out; }
+      g.loseLife(n, { pay: true }); g.note(`    pays ${n} life`); out.paid = true; return out; } }
   const m = MAY_PAY.exec(ctx.abilityText);
   if (!m || (!m[1] && !m[2])) return null;
   const out = { at: m.index, paid: false };

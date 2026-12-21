@@ -3183,6 +3183,7 @@ class Game {
     if (info && info.pay && this.you.library.length >= n) { const ak = this.bf.find(o => o.def.rdReps && o.def.rdReps.payLifeExile && !o.neutered && !o.phasedOut); if (ak) { const top = this.you.library.slice(0, n); for (const c of top) this.move(c, 'exile'); this.note(`    ${ak.def.name}: ${this.name} exiles the top ${n} card${n === 1 ? '' : 's'} of their library instead of paying ${n} life`); return 0; } }
     const k = info && info.replaced ? (this.noLoss() ? 0 : this.lifeAfter('loss', n).n) : this.lossFor(n, info);
     if (!(k > 0)) return 0;
+    if (info && info.pay) this.lifePaidTot = (this.lifePaidTot || 0) + k;   // c5c34c (Verrak: the life an activation paid, Game#activate)
     this.markLoss(k); this.you.life -= k; this.emit('lifeloss', { amount: k, paid: !!(info && info.pay), nth: this.lifeNth('loss'), lifeBatch: info && info.pay ? null : this.lifeBatch() });
     this.lifeZero();
     if (!this.table && this.you.life <= 0) this.lose('life total reached 0');
@@ -9622,6 +9623,7 @@ class Game {
   /** The lands this player controls (tapped or not): what "Return a land you control to its owner's hand" can return. */
   returnLandCands() { return this.bf.filter(o => o.zone === 'battlefield' && this.isLandObj(o)); }
   activate(obj, rec, info) {
+    const lp0 = this.lifePaidTot || 0;
     this.exercise(obj.def);
     this.noteActTypes(obj, false, 0);   // T37 (Tezzeret's first ability each turn)
     if (obj.zone === 'graveyard') this.gyActKey = this.dmgKey();   // Laboratory Drudge: an ability of a card in a graveyard activated this turn
@@ -9889,7 +9891,7 @@ class Game {
       this.flush();
       return;
     }
-    this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a, info.plan && info.plan.paidAbil, spent);   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
+    this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a, info.plan && info.plan.paidAbil, spent, (this.lifePaidTot || 0) - lp0);   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
     const avoidNow = ex && ex.abTax && !ex.abTax.paid ? ex.abTax.fits : null;   // T188 (Kopala): not paid, those may not be targeted
     if (avoidNow) obj.abTargetAvoid = avoidNow;
     try {
@@ -10419,7 +10421,7 @@ class Game {
   }
   /** P31f: an ability was activated (read/trigger_activates_ability.js): its source, its kind, a mana ability, {T} in its cost;
    *  T342: paidAbil, the mana abilities whose mana paid for it (Game#pay plan.paidAbil). */
-  actEvent(obj, kind, a, paidAbil, spent) {
+  actEvent(obj, kind, a, paidAbil, spent, lifePaid) {
     const effs = (a && a.effects) || [];
     // T326 (Neerdiv, Devious Diver): "whenever you … activate an ability of a card in your graveyard" (read/trigger_cast_spell.js gyAct)
     if (obj && (obj.zone === 'graveyard' || this._actGy === obj)) for (const o of this.bf) if (o.zone === 'battlefield' && !o.phasedOut) for (const rec of o.def.triggers || []) {
@@ -10428,7 +10430,7 @@ class Game {
       if (r && r.gyAct && !r.unread) this.queue.push({ src: o, rec, evt: { obj, controller: 'you', event: 'activates_ability' } });
     }
     this._actGy = null;
-    this.emit('activates_ability', { obj, kind: kind || null, mana: effs.length > 0 && effs.every(e => e.op === 'add_mana'), tap: !!(a && a.cost && a.cost.tap), xCost: !!(a && a.cost && /\{X\}/i.test(String(a.cost.mana || ''))), controller: 'you', paidAbil: paidAbil || [], spent: spent || 0, abilText: (a && a.text) || null });   // (T326 spent: the mana paid to activate it, Dynaheir)
+    this.emit('activates_ability', { obj, kind: kind || null, mana: effs.length > 0 && effs.every(e => e.op === 'add_mana'), tap: !!(a && a.cost && a.cost.tap), xCost: !!(a && a.cost && /\{X\}/i.test(String(a.cost.mana || ''))), controller: 'you', paidAbil: paidAbil || [], spent: spent || 0, lifePaid: lifePaid || 0, abilText: (a && a.text) || null });   // (T326 spent: the mana paid to activate it, Dynaheir)
   }
   /**
    * T342: a mana ability whose mana sets off a trigger as it is spent ("{1}{U}, {T}, Exile seven cards from your graveyard: Add

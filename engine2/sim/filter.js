@@ -2635,7 +2635,8 @@ function evalRd(g, rd, ctx, src) {
       return h.you.exile.filter(o => o && (o.counters || {})[rd.kind] > 0).length >= rd.n;   // (an exiled card is in its owner's exile)
     }
     case 'exiled_mv_total': { const L = ctx && ctx.exiled; if (!L) return undefined; const t = L.reduce((x, o) => x + ((o && o.def && o.def.mv) || 0), 0); return rd.less ? t <= rd.n : t >= rd.n; }   // T326 (Dance with Calamity)
-    case 'treasure_act': return !!(ctx && ctx.treasureMana > 0);   // T326 (Forsworn Paladin: Game#activate)
+    case 'treasure_act': return !!(ctx && ctx.treasureMana > 0);
+    case 'life_paid_act': return !!(ctx && ctx.evt && ctx.evt.lifePaid > 0);   // c5c34c (Verrak, Warped Sengir)   // T326 (Forsworn Paladin: Game#activate)
     case 'by_stack_exile': return false;   // T326 (Gandalf of the Secret Fire: Game#cast featherBack.suspend)
     case 'enter_choice': return false;   // T326 (Brass Herald: made as it enters, game.js enterChoices)
     case 'by_dmg_double': return false;   // T326 (Goblin Charbelcher: the damage before it doubled itself, effects.js dealDamage)

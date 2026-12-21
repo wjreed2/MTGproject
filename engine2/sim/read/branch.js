@@ -1352,7 +1352,8 @@ const READ_TAIL = [
   [/^if (?:this creature|this vehicle|~) attacked or blocked this combat$/, () => ({ k: 'eoc_fought' })],   // T326 (Daredevil Dragster: the end-of-combat event's fighters, read/trigger_turn_ends.js)
   [/^if one or more ([a-z]+) cards were put into that graveyard this way$/, m => ({ k: 'milled_type', type: m[1] })],   // T326 (Helm of Obedience: the mill before it, ctx.milled)
   [/^if the revealed land card was an? [a-z]+$/, () => ({ k: 'by_dmg_double' })],   // T326 (Goblin Charbelcher: read/damage.js doubleIfHit on the damage before it)
-  [/^if mana from a treasure was spent to activate this ability$/, () => ({ k: 'treasure_act' })],   // T326 (Forsworn Paladin: Game#activate ctx.treasureMana)
+  [/^if mana from a treasure was spent to activate this ability$/, () => ({ k: 'treasure_act' })],
+  [/^if life was paid to activate it$/, () => ({ k: 'life_paid_act' })],   // c5c34c (Verrak, Warped Sengir: the activation's life, Game#actEvent evt.lifePaid)   // T326 (Forsworn Paladin: Game#activate ctx.treasureMana)
   // T326 (Brass Herald): "As this creature enters, choose a creature type." filed as a branch with no sub: the choice is made as it
   // enters (game.js enterChoices, read/choose.js); the branch itself does nothing
   // ("Choose a card name." is not here: The Clone Saga III heads a delayed trigger with it, READ_TAIL choose_name_then)
