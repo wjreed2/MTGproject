@@ -1178,7 +1178,7 @@ function makePilot(options) {
     }
     // Offering (trip3, 702.48): the offering cost (a permanent of its type sacrificed, its cost taken off) when cheaper.
     for (const o of g.you.hand) {
-      if (!o.def.offering) continue;
+      if (!o.def.offering || !ex('offering')) continue;   // (the ablation "expert-offering" turns it off, as c5's live offeringWanted)
       const pr = priority(g, o), info = pr > 0 && g.castable(o, 'offering');
       if (!info || (reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) continue;
       const i = out.findIndex(x => x.obj === o), was = i >= 0 ? out[i].info : null;
