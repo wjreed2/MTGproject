@@ -1884,5 +1884,23 @@ row("not on my turn: during op's turn I can't cast the card exiled with Ian", ()
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+const RUKA = 'Rukarumel, Biologist';
+console.log("Rukarumel, Biologist: as it enters, a creature type; Slivers and nontoken creatures I control are that type too, and my creature spells and creature cards elsewhere; {3},{T}: a 1/1 Sliver");
+row("chosen Elf: Hill Giant (nontoken) is an Elf, a Sliver token is an Elf, a Hill Giant in my hand is an Elf; op's Hill Giant is not", () => {
+  const H = mk({ me: [RUKA, 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); g.pilot.chooseCreatureType = () => 'Elf';
+  const F = require('../engine2/sim/filter');
+  const hg = H.put('me:Hill Giant'); const rk = H.put('me:' + RUKA); const inHand = H.put('me:Hill Giant', 'hand'); const ohg = H.put('op:Hill Giant');
+  check('chose Elf', rk.chosenType === 'Elf' || String(rk.chosenType || '').toLowerCase() === 'elf', rk.chosenType);
+  check('my Hill Giant is an Elf; op\'s is not', F.hasSub(g, hg, 'elf') && !F.hasSub(o, ohg, 'elf'), [F.hasSub(g, hg, 'elf'), F.hasSub(o, ohg, 'elf')]);
+  check('the Hill Giant in my hand is an Elf', F.hasSub(g, inHand, 'elf'), null);
+  myTurn(H);
+  H.activate('me:' + RUKA, 0, { pool: ['C', 'C', 'C'], keepTurn: true });
+  const tok = g.bf.find(x => x.isToken && x.def.name === 'Sliver');
+  check('a Sliver token, an Elf too', !!tok && F.hasSub(g, tok, 'elf') && F.hasSub(g, tok, 'sliver'), [!!tok, tok && F.hasSub(g, tok, 'elf')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -47,6 +47,8 @@ function fits(h, ent, src, o, baseOf) {
   const sh = src.home || h, oh = o.home || h;
   if (sc.whose === 'you' && oh !== sh) return false;
   if (sc.whose === 'opp' && oh === sh) return false;
+  // c5c34c (Rukarumel, Biologist): either of two groups ("Slivers you control and nontoken creatures you control"), on what it is before this change
+  if (sc.either) { const b0 = baseOf(); if (!sc.either.some(x => (x.sub ? ((b0.subLc || []).includes(x.sub) || !!b0.changeling) : true) && (x.nontoken ? !o.isToken : true))) return false; }
   let fz = FZ.get(ent);
   if (!fz) { const f = Object.assign({}, sc.filter, { controller: null, all: null, other: null }); fz = { nonbasic: !!f.nonbasic, nonland: !!f.nonland, f }; delete f.nonbasic; delete f.nonland; FZ.set(ent, fz); }
   const f = fz.f, base = baseOf();

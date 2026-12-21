@@ -527,6 +527,16 @@ function readAbility(a, def) {
       if (okScope && sp.subs && (sp.subs.add || []).length === 1 && sp.subs.add[0] === '$type' && !sp.types) { sp.offBfChosen = true; put(e, { form: 'part', of: first, _t: T }); continue; }
       if (okScope && JSON.stringify((sp.types || {}).add) === '["artifact"]' && !sp.subs) { sp.offBfTypes = { types: ['artifact'], of: 'creature' }; put(e, { form: 'part', of: first, _t: T }); continue; }
     }
+    // c5c34c (Rukarumel, Biologist): "Slivers you control and nontoken creatures you control are the chosen type in addition to their other
+    // creature types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield.": the
+    // Arcane Adaptation change (the chosen type, offBfChosen), its scope either of two groups (layers.js scope.either)
+    if (e.op === 'change_type' && a.kind === 'static' && /^slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types\. the same is true for creature spells you control and creature cards you own that aren't on the battlefield\.?$/.test(lc(a.text).trim())) {
+      const r = readClause('creatures you control are the chosen type in addition to their other creature types', [], e, Object.assign({}, a, { applies_to: { types: ['creature'], controller: 'you', all: true } }), def, lc(a.text));
+      if (r && r.sp && r.sp.subs && (r.sp.subs.add || [])[0] === '$type' && r.scope && r.scope.k === 'each') {
+        put(e, { form: 'shape', scope: { k: 'each', filter: { types: ['creature'] }, whose: 'you', other: false, either: [{ sub: 'sliver' }, { nontoken: true }] }, dur: { k: 'static' }, sp: Object.assign({}, r.sp, { offBfChosen: true }), _t: T });
+        continue;
+      }
+    }
     if (e.target && e.target.object && /aren't on the battlefield/.test(lc(e.target.object.text || '')) && !ownS) {
       const first = sibs.find(x => x !== e && x.rd && x.rd.form === 'shape');
       const same = sents.some(s => /^the same is true for creature spells you control and creature cards you own that aren't on the battlefield\.?$/.test(lc(s).trim()));
