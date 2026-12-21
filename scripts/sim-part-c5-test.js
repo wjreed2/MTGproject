@@ -2403,5 +2403,30 @@ row('craft Sunbird Standard with Serra Angel, Typhoid Rats and Lightning Bolt fr
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Vedalken Squirrel-Whacker: as it enters, two d6 are its base power and toughness; when you roll d6s you may exchange one result with its base power or toughness");
+row('cast Vedalken Squirrel-Whacker: base power and toughness are the two results (each 1-6)', () => {
+  const H = mk({ me: ['Vedalken Squirrel-Whacker', 'Island x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (let i = 0; i < 4; i++) H.put('me:Island'); myTurn(H);
+  const r = H.cast('me:Vedalken Squirrel-Whacker'); H.settle();
+  const vs = g.bf.find(o => o.def.name === 'Vedalken Squirrel-Whacker');
+  const roll = H.log(/rolled \d+, \d+ \(d6\)/).map(l => /rolled (\d+), (\d+)/.exec(l)).pop();
+  const pt = vs && H.pt('me:Vedalken Squirrel-Whacker');
+  check('on the battlefield; P/T = the two results', !!r && !!vs && !!roll && pt === roll[1] + '/' + roll[2], [!!r, !!vs, pt, roll && roll.slice(1), H.log(/Whacker|rolled/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Vedalken Squirrel-Whacker 1/1 on the battlefield, I roll a d6 and choose to exchange: the result becomes 1, its power the result; the AI does not exchange', () => {
+  const E = require('../engine2/sim/effects.js');
+  const H = mk({ me: ['Vedalken Squirrel-Whacker', 'Island x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const vs = H.put('me:Vedalken Squirrel-Whacker'); vs.setP = 1; vs.setT = 1; g.dirty();
+  const r0 = E.rollDiceN(g, 1, 6, { src: null });
+  check('AI: no exchange (still 1/1)', H.pt('me:Vedalken Squirrel-Whacker') === '1/1', [r0, H.pt('me:Vedalken Squirrel-Whacker')]);
+  g.pilot.chooseDiceSwap = () => true;
+  const r = E.rollDiceN(g, 1, 6, { src: null });
+  const pt = H.pt('me:Vedalken Squirrel-Whacker');
+  check('exchanged: the result is 1; its power the rolled number', r[0] === 1 && /^\d\/1$/.test(pt) && H.log(/exchanges a result/).length === 1, [r, pt, H.log(/Whacker|rolled/, 4)]);
+  delete g.pilot.chooseDiceSwap;
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

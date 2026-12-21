@@ -97,7 +97,8 @@ function classify(rec) {
   if (require('./discard').oppDiscardLine(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
   // c5c34c (Unpredictable Cyclone): Game#cycle replaces the cycling draw (CYCLONE); its effects are this line's (rdBy)
   if (CYCLONE.test(String(a.text || '').toLowerCase().replace(/\s+/g, ' ').trim())) { for (const x of (a.effects || [])) if (x && typeof x === 'object') Object.defineProperty(x, 'rdBy', { value: 'replacement', enumerable: false, configurable: true, writable: true }); return { kind: 'read_elsewhere' }; }
-  if (require('./restriction').poisonOne({ abilities: [a] })) return { kind: 'read_elsewhere' };   // c5c34c (Melira, the Living Cure): Game (you.poison's setter)
+  if (require('./restriction').poisonOne({ abilities: [a] })) return { kind: 'read_elsewhere' };
+  if (/^if you would roll one or more six-sided dice, instead roll them and you may exchange one result with this creature's base power or base toughness\.?$/.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };   // c5c34c (Vedalken Squirrel-Whacker): effects.js rollDiceN (diceSwapOf)   // c5c34c (Melira, the Living Cure): Game (you.poison's setter)
   if (require('./discard').LENG.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };
   if (require('./discard').NEPH.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };   // e2 (Nephalia Academy): read/discard.js nephOf, Game#discard   // e2 (Library of Leng): read/discard.js lengOf, Game#discard
   if (/^if a creature you control would connive, instead you draw a card, then that creature connives\.?$/.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };   // T326 (Leader, Super-Genius): effects.js connive, read/draw.js connivePre
@@ -467,6 +468,10 @@ function one(rec, def) {
   // chosen by its controller as it enters (614.12; the modal op asks the person). Not "escapes with" (only when escaped).
   if (effs.length === 1 && effs[0].op === 'modal' && /^~ enters with your choice of (?:an? [a-z+/0-9 ]+?(?:, an? [a-z+/0-9 ]+?)*,? or an? [a-z+/0-9 ]+? counter|an? [+/0-9]+, [a-z ]+, or [a-z ]+ counter|two different counters on it from among [a-z ,]+)\b/.test(t)
     && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2 && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 1 && L[0] && L[0].op === 'put_counter' && L[0].counter_kind && (!L[0].n || (L[0].n.kind === 'fixed' && L[0].n.value === 1)) && selfTgt(L[0]); }))
+    return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  // c5c34c (Vedalken Squirrel-Whacker): "As ~ enters, roll a six-sided die twice. Its base power becomes the first result and its base
+  // toughness becomes the second result": run as it enters (614.12; read/set_pt.js dice_pt)
+  if (effs.length === 1 && effs[0].op === 'set_pt' && /^as (?:~|this creature) enters, roll a six-sided die twice\. its base power becomes the first result and its base toughness becomes the second result\.?$/.test(t.trim()))
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // e2 (Corrupted Shapeshifter): "As this creature enters, it becomes your choice of a 3/3 creature with flying, a 2/5 creature with
   // vigilance, or a 0/12 creature with defender": a choice of its controller's as it enters (614.12), each option a base size on

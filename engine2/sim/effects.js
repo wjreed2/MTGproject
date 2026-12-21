@@ -12595,6 +12595,11 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
 function setPT(g, e, ctx) {
   const rd = shapeRead(e, ctx);
   if (rd.form === 'exchange_power') return exchangePower(g, e, ctx);
+  if (rd.form === 'dice_pt') {   // c5c34c (Vedalken Squirrel-Whacker): two d6 as it enters, its base power and toughness (613.4b)
+    const o = ctx.src && ctx.src.def ? ctx.src : null; if (!o) return false;
+    const r = rollDiceN(g, rd.n, rd.sides, ctx); if (r.length < 2) return false;
+    o.setP = r[0]; o.setT = r[1]; g.dirty(); g.note(`    ${o.def.name}: base power ${r[0]}, base toughness ${r[1]}`); return true;
+  }
   if (rd.form === 'by' && rd.by === 'pump') { const dr = PUMP.doubling(e); if (!dr) return null; return dr.switch ? OPS.pump(g, PUMP_OF.get(e) || (PUMP_OF.set(e, Object.assign({}, e, { op: 'pump' })), PUMP_OF.get(e)), ctx) : doublePT(g, e, ctx, dr); }
   return shapeOp(g, e, ctx);
 }
@@ -12918,6 +12923,9 @@ function rollDice(g, m, ctx) {
   if (m[3] && /treasure/i.test(m[3])) n += ctx.treasureMana || 0;
   return rollDiceN(g, n, SIDES[m[2].toLowerCase()] || 6, ctx);
 }
+const DICE_SWAP = /^if you would roll one or more six-sided dice, instead roll them and you may exchange one result with this creature's base power or base toughness\.?$/i;
+/** c5c34c (Vedalken Squirrel-Whacker): the def's "you may exchange one result with this creature's base power or base toughness" (cached). */
+function diceSwapOf(d) { if (!d) return false; if (d.diceSwapPT === undefined) { const v = (d.replacements || []).some(r => DICE_SWAP.test(String(((r.a || r).text) || '').trim())); try { Object.defineProperty(d, 'diceSwapPT', { value: v, enumerable: false, configurable: true, writable: true }); } catch (_) { return v; } } return !!d.diceSwapPT; }
 function rollDiceN(g, n, sides, ctx, table) {
   // "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll" (Barbarian Class, Wyll).
   const extra = g.bf.some(o => !o.neutered && o.def.diceAdvantage) ? 1 : 0;   // read/roll_die.js 'advantage'
@@ -12967,6 +12975,17 @@ function rollDiceN(g, n, sides, ctx, table) {
     g.move(top, 'exile'); if (top.zone !== 'exile') continue;
     grant(g, top, { form: 'permit', dur: 'turn', verb: 'play' }, { src: pb });
     g.note(`    ${pb.def.name}: exiles ${top.def.name}; it may be played this turn`);
+  }
+  // c5c34c (Vedalken Squirrel-Whacker, def.diceSwapPT): six-sided dice its controller rolls: they may exchange one result with its base
+  // power or base toughness (the highest result for the lower of the two). The AI does not (what the roll is for is not known
+  // here); a person is asked, or the pilot's chooseDiceSwap
+  if (sides === 6 && rolls.length) for (const vs of g.bf.filter(o => !o.neutered && !o.phasedOut && diceSwapOf(o.def) && (o.home || g) === g)) {
+    const ch = g.chars(vs), bp = vs.setP != null ? vs.setP : (+vs.def.basePower || 0), bt = vs.setT != null ? vs.setT : (+vs.def.baseToughness || 0);
+    const i = rolls.indexOf(Math.max(...rolls)), stat = bp <= bt ? 'p' : 't', cur = stat === 'p' ? bp : bt;
+    const want = g.pilot.chooseDiceSwap ? g.pilot.chooseDiceSwap(g, vs, rolls[i], stat, cur) : g.isHuman && g.pilot.chooseMay ? g.pilot.chooseMay(g, Object.assign({}, ctx, { src: vs }), 'exchange a result with ' + vs.def.name + "'s base " + (stat === 'p' ? 'power' : 'toughness')) : false;
+    if (!want || !ch) continue;
+    const r = rolls[i]; rolls[i] = cur; if (stat === 'p') vs.setP = r; else vs.setT = r; g.dirty();
+    g.note(`    ${vs.def.name}: exchanges a result of ${r} with its base ${stat === 'p' ? 'power' : 'toughness'} ${cur}`);
   }
   ctx.dice = rolls;
   if (sides === 20 && rolls.length && ctx.d20 == null) ctx.d20 = Math.max(...rolls);                  // the d20 result tables read this one
