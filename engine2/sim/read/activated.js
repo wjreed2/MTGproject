@@ -240,6 +240,9 @@ function costPart(p, selfName) {
   if ((m = /^tap x untapped (.+?) you control$/.exec(s))) { const f = filterWords(m[1]); if (!f || f.kw || f.token && f.nontoken) return null; return { k: 'tap_others', x: true, n: 0, another: false, f }; }
   // (P11b) "Tap enchanted creature" / "Tap enchanted land" (Veteran's Voice, Earthlore): the permanent this Aura is attached to
   if ((m = /^tap enchanted (creature|land|permanent|artifact)$/.exec(s))) return { k: 'tap_host', type: m[1] };
+  // c5 (Weight of Conscience): "Tap two untapped creatures you control that share a creature type": two that have a creature type
+  // in common (Game#activatable tap_others shareType)
+  if ((m = new RegExp('^tap ' + N + ' untapped creatures you control that share a creature type$').exec(s)) && num(m[1]) > 1 && num(m[1]) !== 'x') return { k: 'tap_others', n: num(m[1]), another: false, f: filterWords('creature'), shareType: true };
   const sT = s.replace(/^(tap \S+ (?:other )?untapped .+?) you control named this permanent$/, '$1 named this permanent you control');   // (Templar Knight: the name after "you control")
   if ((m = new RegExp('^tap ' + N + '( other)? untapped (.+?) you control$').exec(sT)) || (m = /^tap (another)( )?untapped (.+?) you control$/.exec(s))) {
     const n = num(m[1]); const f = filterWords(m[3]);

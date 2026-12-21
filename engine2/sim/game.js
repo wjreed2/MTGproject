@@ -9871,6 +9871,19 @@ class Game {
           tapOther = [].concat(tapOther || [], pick); tapCands = { n: pick.length, cands: all.filter(o => o !== obj), power: p.power };
           break;
         }
+        // c5 (Weight of Conscience): "… that share a creature type": the first group (in the AI's order below) with a type in common
+        if (p.shareType) {
+          const pw1 = o => this.isCreature(o) ? this.chars(o).power : -1;
+          const ord = all.slice().sort((x, y) => (y.sick ? 1 : 0) - (x.sick ? 1 : 0) || pw1(x) - pw1(y));
+          const subs = o => new Set(F.subsOf(this, o).map(x => String(x).toLowerCase()));
+          let pick = null;
+          const chg = o => !!o.def.changeling || this.hasKw(o, 'changeling');   // (702.73a: every creature type)
+          for (const t of new Set(ord.flatMap(o => [...subs(o)]))) { const grp = ord.filter(o => chg(o) || subs(o).has(t)); if (grp.length >= p.n) { pick = grp.slice(0, p.n); break; } }
+          if (!pick && ord.filter(chg).length >= p.n) pick = ord.filter(chg).slice(0, p.n);
+          if (!pick) return null;
+          tapOther = [].concat(tapOther || [], pick); tapCands = { n: p.n, cands: all, shareType: true };
+          break;
+        }
         let cands = all;
         if (rd.station && !this.isHuman) {
           // The AI stations (K7d): not past its highest striation; before combat only with creatures that would not attack

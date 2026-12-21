@@ -3405,5 +3405,34 @@ row("Gloom: Swords to Plowshares costs {3}{W}", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Weight of Conscience: enchanted creature can't attack; tap two untapped creatures you control that share a creature type: exile enchanted creature");
+function woc(mine) {
+  const H = mk({ me: ['Weight of Conscience'].concat(mine, ['Plains x20']), op: ['Hill Giant', 'Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const hg = H.put('op:Hill Giant'); hg.sick = false;
+  const w = H.put('me:Weight of Conscience'); g.attach ? g.attach(w, hg) : (w.attachedTo = hg); H.settle();
+  const ms = mine.map(n => { const o = H.put('me:' + n); return o; });
+  return { H, g, op, hg, w, ms };
+}
+row("Weight of Conscience: the enchanted Hill Giant can't attack", () => {
+  const { H, g, op, hg, w } = woc([]);
+  const why = op.cardAttackWhy(hg) || (op.hasKw(hg, 'cant_attack') ? 'cant_attack' : '');
+  check('attached; Hill Giant can\'t attack', w.attachedTo === hg && !!why, [w.attachedTo && w.attachedTo.def.name, why]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Weight of Conscience: tap Llanowar Elves and Elvish Mystic (both Elves, summoning sick is fine): exile Hill Giant", () => {
+  const { H, g, hg, w, ms } = woc(['Llanowar Elves', 'Elvish Mystic']);
+  const rec = w.def.activated[0], info = g.activatable(w, rec);
+  check('activatable', !!info, info);
+  g.activate(w, rec, info); H.settle();
+  check('both Elves tapped; Hill Giant exiled', ms.every(o => o.tapped) && hg.zone === 'exile', [ms.map(o => o.tapped), hg.zone, H.log(/Weight|exile|tap/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Weight of Conscience: Llanowar Elves and Grizzly Bears share no type: not activatable", () => {
+  const { H, g, w } = woc(['Llanowar Elves', 'Grizzly Bears']);
+  check('not activatable', !g.activatable(w, w.def.activated[0]), 0);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
