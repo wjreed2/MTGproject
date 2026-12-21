@@ -2267,5 +2267,26 @@ row('cast Say Its Name: mill three, Hill Giant milled comes back to hand', () =>
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Neyam Shai Murad: combat damage to a player: you may have them return target permanent card from their graveyard to their hand; if you do, they choose a permanent card in your graveyard and you put it onto the battlefield");
+row("Neyam hits op: op's Hill Giant from op's graveyard to op's hand; op chooses Gray Ogre (my only permanent card there) onto my battlefield", () => {
+  const H = mk({ me: ['Neyam Shai Murad', 'Gray Ogre', 'Lightning Bolt', 'Forest x20'], op: ['Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const ny = H.put('me:Neyam Shai Murad');
+  const og = H.find('me:Gray Ogre', ['library', 'hand']); g.move(og, 'graveyard'); const lb = H.find('me:Lightning Bolt', ['library', 'hand']); g.move(lb, 'graveyard');
+  const hg = H.find('op:Hill Giant', ['library', 'hand']); o.move(hg, 'graveyard');
+  H.ans.may = true;
+  H.turn('me', { attack: [['me:Neyam Shai Murad', 'op']] });
+  check("Hill Giant in op's hand; Gray Ogre on my battlefield; Lightning Bolt still in my graveyard", hg.zone === 'hand' && o.you.hand.includes(hg) && g.bf.some(x => x.def.name === 'Gray Ogre') && lb.zone === 'graveyard', [hg.zone, og.zone, g.bf.map(x => x.def.name), lb.zone, H.log(/Neyam|Giant|Ogre|chooses|return/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Neyam hits op, op's graveyard has no permanent card: nothing happens", () => {
+  const H = mk({ me: ['Neyam Shai Murad', 'Gray Ogre', 'Forest x20'], op: ['Lightning Bolt', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Neyam Shai Murad');
+  const og = H.find('me:Gray Ogre', ['library', 'hand']); g.move(og, 'graveyard'); const lb = H.find('op:Lightning Bolt', ['library', 'hand']); o.move(lb, 'graveyard');
+  H.ans.may = true;
+  H.turn('me', { attack: [['me:Neyam Shai Murad', 'op']] });
+  check('Gray Ogre stays in my graveyard', og.zone === 'graveyard' && lb.zone === 'graveyard', [og.zone, lb.zone, H.log(/Neyam|Ogre|return/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

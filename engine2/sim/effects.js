@@ -15659,13 +15659,14 @@ function gyReturn(g, e, ctx) {
       // Rejoin the Fight: starting with the next opponent in turn order, each opponent chooses a creature card in your graveyard
       // that hasn't been chosen; each card chosen this way returns under your control
       if (ctx.announcing) return false;
-      const f = e.target && e.target.object, left = g.you.graveyard.filter(o => !o.isToken && (!f || F.matches(g, Object.assign({}, f, { zone: null, controller: null }, rd.oppChoose === 'defending' ? { text: null } : {}), o, ctx.src)));   // (T226: Drana's data text "nonlegendary; chosen by defending player" is the reader's)
+      const f = e.target && e.target.object, left = g.you.graveyard.filter(o => !o.isToken && (!f || F.matches(g, Object.assign({}, f, { zone: null, controller: null }, rd.oppChoose === 'defending' ? { text: null } : {}), o, ctx.src) && (rd.oppChoose !== 'that' || o.def.isPermanent)));   // (T226: Drana's data text "nonlegendary; chosen by defending player" is the reader's)
       const got = [];
       // T226 (Drana): only the defending player chooses, one nonlegendary creature card
       if (rd.oppChoose === 'defending') { pinDefending(g, ctx); for (let i = left.length - 1; i >= 0; i--) if (rd.nonLegendary && left[i].def.isLegendary) left.splice(i, 1); }
       // T326 (Visions of Dread): the target opponent (chosen as it went on the stack) chooses one from their own graveyard
       const tpo = rd.oppChoose === 'target' ? (ctx.tpNow && ctx.tpNow.opp && !ctx.tpNow.opp.dead ? ctx.tpNow.opp : null) : null;
-      const choosers = rd.oppChoose === 'defending' ? (ctx.defending ? [{ game: ctx.defending }] : []) : rd.oppChoose === 'target' ? [tpo].filter(Boolean) : g.table ? g.livingOpps() : [];
+      const thatP = rd.oppChoose === 'that' ? (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp.game && !ctx.evt.opp.game.eliminated ? ctx.evt.opp : null) : null;   // (c5c34c Neyam Shai Murad: the damaged player)
+      const choosers = rd.oppChoose === 'that' ? [thatP].filter(Boolean) : rd.oppChoose === 'defending' ? (ctx.defending ? [{ game: ctx.defending }] : []) : rd.oppChoose === 'target' ? [tpo].filter(Boolean) : g.table ? g.livingOpps() : [];
       // T313 (Dredge the Mire): each opponent chooses one from THEIR OWN graveyard; it comes under your control
       if (rd.oppChoose === 'own' || rd.oppChoose === 'target') {
         const ff = Object.assign({}, f || {}, { zone: null, controller: null }, rd.oppType && !(f && f.types && f.types.length) ? { types: [rd.oppType] } : {}), took = [];

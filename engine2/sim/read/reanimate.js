@@ -468,6 +468,12 @@ function grammar(rd, w) {
   // (rd.oppSplit; effects.js gyReturn), "the other" the one left (rd.obj 'split_other')
   { const r = /^choose (up to two|two) target ([a-z ]+? cards) in your graveyard\. an opponent chooses one of them\. return that card (to your hand|to the battlefield(?: under your control)?)$/.exec(s);
     if (r) { rd.oppSplit = true; s = 'return ' + r[1] + ' target ' + r[2] + ' from your graveyard ' + r[3]; } }
+  // c5c34c (Neyam Shai Murad): "you may have that player return target permanent card from their graveyard to their hand": the
+  // damaged player's own card back to their hand; "that player chooses a permanent card in your graveyard, then you put it onto the
+  // battlefield under your control": that player picks one of yours (rd.oppChoose 'that': effects.js opp_choose, ctx.evt.opp)
+  { const r = /^you may have that player return (target [a-z ]+? card) from their graveyard to their hand$/.exec(s); if (r) { rd.haveThat = true; s = 'you may return ' + r[1] + ' from their graveyard to their hand'; } }
+  { const r = /^that player chooses an? (permanent|creature|artifact|enchantment|land) card in your graveyard, then you put it onto the battlefield under your control$/.exec(s);
+    if (r) { rd.oppChoose = 'that'; s = 'return each ' + r[1] + ' card from your graveyard to the battlefield under your control'; } }
   // T226: "defending player chooses a nonlegendary creature card in your graveyard. You return that card to the battlefield"
   // (Drana, the Last Bloodchief): the defending player chooses one; it returns under your control
   { const r = /^defending player chooses an? (nonlegendary )?creature card in your graveyard\. you return that card to the battlefield\b(.*)$/.exec(s);
