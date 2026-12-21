@@ -25221,5 +25221,28 @@ for (const [label, votes, want] of [['denial 2-1: the Bolt is countered, Serra A
   check('Split Decision targets the Bolt once; three votes', H.log(/targeting op's Lightning Bolt/, 20).length === 1 && H.log(/votes for/, 20).length === 3, H.log(/Split|targeting|votes/, 8));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (The Face of Boe: "{T}: You may cast a spell with suspend from your hand. If you do, pay its suspend cost rather than its mana cost.
+// Activate only as a sorcery." (read/play_from_zone.js pool 'hand_suspend'; read/cost.js: the "rather than" is that cast's; effects.js
+// castNow, altPayCast with the card's suspend mana))
+console.log("The Face of Boe: {T}: cast a suspend card from hand for its suspend cost");
+row("Ancestral Vision (no mana cost, suspend {U}) cast for {U}: draw three; a hand with only Hill Giant: nothing cast", () => {
+  const H = mk({ me: ['The Face of Boe', 'Ancestral Vision', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const fb = H.put('me:The Face of Boe'); fb.sick = false; const av = H.put('me:Ancestral Vision', 'hand'); H.put('me:Hill Giant', 'hand'); H.settle();
+  const k = fb.def.activated.findIndex(x => /suspend/i.test(x.a.text || ''));
+  const h0 = g.you.hand.length; H.activate('me:The Face of Boe', k, { pool: ['U'] }); H.settle();
+  check('Ancestral Vision cast for {U} and resolved: three cards drawn', av.zone === 'graveyard' && g.you.hand.length === h0 - 1 + 3 && H.log(/pays \{U\} rather than its mana cost/, 10).length === 1, [av.zone, h0, g.you.hand.length, H.log(/Face of Boe|Ancestral|pays|draw/i, 8)]);
+  check('Face of Boe tapped', fb.tapped, fb.tapped);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Rift Bolt (suspend 1—{R}) cast for {R} at op: 3 damage; without red mana it is not cast", () => {
+  for (const pool of [['R'], ['U']]) {
+    const H = mk({ me: ['The Face of Boe', 'Rift Bolt'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), og = H.G('op'); const fb = H.put('me:The Face of Boe'); fb.sick = false; const rb = H.put('me:Rift Bolt', 'hand'); H.settle();
+    const l0 = og.you.life; H.activate('me:The Face of Boe', fb.def.activated.findIndex(x => /suspend/i.test(x.a.text || '')), { pool, aim: 'op' }); H.settle();
+    if (pool[0] === 'R') check('Rift Bolt cast for {R}, resolved: op took 3', rb.zone === 'graveyard' && og.you.life === l0 - 3, [rb.zone, H.log(/Rift Bolt|damage|pays/i, 6)]);
+    else check('no red: Rift Bolt stays in hand', rb.zone === 'hand', rb.zone);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

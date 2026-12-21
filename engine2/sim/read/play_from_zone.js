@@ -588,6 +588,9 @@ function classify(e, rd, w, at, def, a) {
   if (from === 'graveyard' && !rd.free && a && a.kind === 'triggered' && /^you may cast this (?:creature|card) from your graveyard$/.test(w)) { rd.form = 'cast_now'; rd.pool = 'self_gy'; rd.max = 1; return; }
   // P15d: "Whenever you discard a nonland card, you may cast it from your graveyard" (Oskar): that card, now, for its cost
   if (from === 'graveyard' && /^you may cast it from your graveyard$/.test(w) && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'discard') { rd.form = 'cast_now'; rd.pool = 'evt_gy'; rd.max = 1; rd.free = false; return; }
+  // T326 (The Face of Boe): "{T}: You may cast a spell with suspend from your hand. If you do, pay its suspend cost rather than its mana
+  // cost.": a card of your hand that has suspend, now, for the mana of its suspend line (effects.js castNow 'hand_suspend', altPayCast)
+  if (from === 'hand' && a && a.kind === 'activated' && /^you may cast a spell with suspend from your hand$/.test(w) && /\. if you do, pay its suspend cost rather than its mana cost\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'hand_suspend'; rd.free = true; rd.max = 1; rd.altPay = 'mana'; return; }
   if (from === 'hand' && (to === 'stack' || !to) && /from your hand(?: with mana value [a-z0-9 ]+?)? without paying its mana cost/.test(w || at)) {
     rd.form = 'cast_now'; rd.pool = 'hand'; rd.free = true; rd.max = 1; rd.nc = /\bnoncreature spell\b/.test(w || at);
     const mv = /with mana value (\d+) or less/.exec(w); if (mv) rd.mvMax = +mv[1];

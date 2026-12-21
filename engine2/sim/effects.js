@@ -16627,7 +16627,7 @@ function altPayCast(g, rd, o) {
   if (!o) return false;
   const mcost = rd.altPay === 'mana' ? parseCost(rd.altCost) : null, mplan = mcost ? g.planPay(mcost) : null;   // T326 (Jadzi): "by paying {1} rather than paying its mana cost"
   const n = o.def.mv || 0, pc = g.you.pcounters || {}, can = rd.altPay === 'mana' ? !!mplan : rd.altPay === 'life' ? g.you.life - n > 0 : rd.altPay === 'discard' ? g.you.hand.length > 1 || (g.you.hand.length > 0 && !g.you.hand.includes(o)) : (pc.energy || 0) >= n;
-  if (!can || (g.pilot.mayCast ? !g.pilot.mayCast(g, o, rd.altPay) : g.pilot.priority(g, o) <= 0 || (rd.altPay === 'life' && g.you.life <= n + 8))) return false;
+  if (!can || (g.pilot.mayCast ? !g.pilot.mayCast(g, o, rd.altPay) : (!rd.noCostOk && g.pilot.priority(g, o) <= 0) || (rd.altPay === 'life' && g.you.life <= n + 8))) return false;   // (T326 noCostOk: a card with no mana cost, which the priority scores as uncastable, The Face of Boe)
   const info = g.castable(o, 'free'); if (!info) return false;
   if (rd.copyAfter) { info.exileAfter = true; if (o.exiledWith) o.keepXw = o.exiledWith; }   // c5c34c (Wizard's Spellbook: the copy is cast, the card stays in exile, still its)
   if (rd.altPay === 'mana') { g.pay(g.livePlan ? g.livePlan(mcost, mplan) : mplan); g.note(`    pays ${rd.altCost} rather than its mana cost`); }
@@ -16710,6 +16710,12 @@ function castNow(g, e, ctx, rd, ff) {
   }
   if (ctx.announcing) return false;
   switch (rd.pool) {
+    case 'hand_suspend': {   // T326 (The Face of Boe): a card in hand with suspend, for the mana of its suspend line (no X), the best one it can pay
+      const RKW = require('./read/keyword'), sc = o => { const k = g.hasSuspend(o) ? RKW.kw(o.def, 'suspend') : null; return k && !k.unread && k.param !== 'x' && k.cost ? k.cost : null; };
+      const cs = g.you.hand.filter(o => !o.def.isLand && sc(o) && F.matches(g, ff, o, ctx.src) && g.planPay(parseCost(sc(o)))).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0));
+      const pick = cs.length > 1 && g.pilot.chooseCards ? ((g.pilot.chooseCards(g, cs, 1, 'cast', 'a spell with suspend to cast for its suspend cost') || []).find(o => cs.includes(o)) || cs[0]) : cs[0];
+      return pick ? altPayCast(g, Object.assign({}, rd, { altCost: sc(pick), noCostOk: !pick.def.cost || !String(pick.def.cost.raw || '').trim() }), pick) : false;
+    }
     case 'hand':
       // "You may cast a noncreature spell from your hand without paying its mana cost" (Yue); "… with mana value 5 or less"
     { // P15b: a cap read as an amount: X of this spell (Electrodominance) or the damage the trigger's event dealt (Buster Sword)
