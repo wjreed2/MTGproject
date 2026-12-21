@@ -71,6 +71,8 @@ function plainAdd(ac, t, def) {
   }
   if (k === 'pay_life') {
     if (ac.n == null && /pay x life/i.test(body)) return { kind: 'pay_life', n: null, x: true };    // paid as X (Toxic Deluge)
+    // trip3 (Phyrexian Purge): "This spell costs 3 life more to cast for each target": that much per target chosen (Game#castable lifeTargets)
+    { const pm = ac.n == null && /^this spell costs (\d+) life more to cast for each target$/i.exec(String(body).trim()); if (pm) return { kind: 'pay_life', n: 0, perTarget: +pm[1] }; }
     if (ac.n == null) return { unread: 'pay life: ' + body };
     return { kind: 'pay_life', n: ac.n };
   }

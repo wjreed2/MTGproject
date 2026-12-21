@@ -2890,6 +2890,18 @@ row('Seven of Nine: 2 differently named lands: discard, no 7/9; 5: no discard; 7
   }
 });
 
+row('Phyrexian Purge: at 40 life 3 creatures are targeted, 9 life paid, all destroyed; at 11 life two targets, 6 life', () => {
+  for (const [life, k] of [[40, 3], [11, 2]]) {
+    const H = mk({ me: ['Phyrexian Purge', 'Swamp', 'Swamp', 'Mountain'], op: ['Hill Giant', 'Llanowar Elves'], op2: ['Gray Ogre'] }, { ai: true, cards });
+    const g = H.G('me'); for (const l of ['Swamp', 'Swamp', 'Mountain']) H.put('me:' + l);
+    H.put('op:Hill Giant'); H.put('op:Llanowar Elves'); H.put('op2:Gray Ogre'); g.you.life = life;
+    H.put('me:Phyrexian Purge', 'hand'); H.cast('me:Phyrexian Purge'); H.settle();
+    const left = H.bf('op').length + H.bf('op2').length;
+    check(life + ' life: ' + k + ' targets, ' + (3 * k) + ' life paid', g.you.life === life - 3 * k && left === 3 - k, [g.you.life, left, H.log(/Purge|destroy/)]);
+    check(life + ': no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

@@ -7726,6 +7726,8 @@ class Game {
       else if (ard.pay === 'return_hand') { if (this.returnCostCands(ard, obj).length < n) return null; }
       else if (ard.pay === 'discard') { if (this.you.hand.filter(o => o !== obj && addlDiscardOk(ard, o)).length < n) return null; }   // (T214: "discard a land card": ard.only)
       else if (ard.pay === 'cost_x') { if (!this.isHuman && this.costXCands(ard, obj).length < 1) return null; }   // T135: X may be 0 (the AI never casts it for nothing)
+      // trip3 (Phyrexian Purge): life per target: as many targets (the AI: its opponents' creatures) as the life pays and leaves 5
+      else if (ard.pay === 'pay_life' && ard.perTarget) { if (this.table && this.table.costBanWhy(this, 'life')) return null; const k = Math.min(this.striveCands(obj).length, Math.floor((this.you.life - 5) / ard.perTarget)); if (!(k > 0) && !this.isHuman) return null; obj.lifeTargets = Math.max(0, k); }
       else if (ard.pay === 'pay_life') { if (this.you.life <= n || (this.table && this.table.costBanWhy(this, 'life'))) return null; }
       else if (ard.pay === 'tap_untapped') { if (this.tapCostPicks(ac, obj).length < n) return null; }
       else if (ard.pay === 'reveal') {                                                              // "reveal a Dinosaur card from your hand [or pay {1}]"
@@ -8813,6 +8815,7 @@ class Game {
       else if (ard.pay === 'discard' && ard.random) { obj.discardedFor = []; const h = this.you.hand.filter(o => o !== obj); for (let j = 0; j < n && h.length; j++) { const o = h.splice(Math.floor(this.rng() * h.length), 1)[0]; this.note(`    ${d.name}: discards ${o.def.name} at random as its additional cost`); this.discard(o); obj.discardedFor.push(o); } }   // T135
       else if (ard.pay === 'discard') { obj.discardedFor = []; for (const o of this.pilot.chooseDiscard(this, n, obj, ard.only ? { only: o => addlDiscardOk(ard, o) } : undefined)) { this.discard(o); obj.discardedFor.push(o); } }
       else if (ard.pay === 'cost_x') this.payCostX(ard, obj, info);
+      else if (ard.pay === 'pay_life' && ard.perTarget) { const k = obj.lifeTargets || 0; if (k) this.loseLife(k * ard.perTarget, { pay: true }); this.note(`    ${d.name}: ${k} target${k === 1 ? '' : 's'}, ${k * ard.perTarget} life paid`); }   // trip3 (Phyrexian Purge)
       else if (ard.pay === 'pay_life') { if (ac.n != null) this.loseLife(n, { pay: true }); }   // "pay X life" (n null): paid as X below
       else if (ard.pay === 'tap_untapped') { const tp = this.tapCostPicks(ac, obj).slice(0, n); for (const o of tp) o.tapped = true; this.dirty(); this.tappedNow(tp); }
       else if (ard.pay === 'reveal') {
@@ -8850,6 +8853,7 @@ class Game {
       for (const o of pick) o.tapped = true; if (pick.length) { this.dirty(); this.note(`    taps ${pick.map(o => o.def.name).join(', ')} to cast it as though it had flash`); } }
     obj.spreePicks = info.spree ? info.spree.picks : null;
     obj.striveTargets = striveCost(d) ? 1 + (info.strive || 0) : null;
+    if (obj.lifeTargets != null && (d.additional || []).some(ac => (RC.additional(ac, d) || {}).perTarget)) obj.striveTargets = obj.lifeTargets;   // trip3 (Phyrexian Purge): the targets paid for
     if (info.mode === 'retrace') { const land = this.pilot.chooseDiscard(this, 1, obj, { only: o => o.def.isLand }); for (const o of land) this.discard(o); }
     if (info.mode === 'jumpstart') { for (const o of this.pilot.chooseDiscard(this, 1, obj)) this.discard(o); info.exileAfter = true; }
     if (info.mode === 'gyextra') this.payGyExtra(obj);   // T108
