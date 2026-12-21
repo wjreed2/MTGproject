@@ -539,7 +539,10 @@ function readAll(e, text, def) {
   // Tiered (702.183): "• Fire — {0} — Fire Magic deals 1 damage …": exactly one mode, its cost paid with the cast
   if ((!cost || cost === 'tiered') && (kws.has('tiered') || /^\s*tiered\b/i.test(head))) {
     const tw = tierWords(ws);
-    if (tw && !/\bchosen\b/i.test(head.replace(/\([^)]*\)/g, ' '))) return { form: 'modes', modes: tw.map(readMode), min: 1, max: 1, chooser: 'you', repeat: false, unchosen: null, more: null, cost: 'tiered', at: 'cast', diffNames };
+    // c5c34c (Vincent's Limit Break): "… and has the chosen base power and toughness. • Galian Beast — {0} — 3/2.": each tier is
+    // only a size; the mode's set_pt reads it (read/set_pt.js tier_pt: the head's target, until end of turn)
+    const tierPt = tw && tw.every(w => /^\d+\/\d+\.?$/.test(w)) && /\bhas the chosen base power and toughness\.?\s*$/i.test(head.replace(/\([^)]*\)/g, ' ').trim());
+    if (tw && (tierPt || !/\bchosen\b/i.test(head.replace(/\([^)]*\)/g, ' ')))) return { form: 'modes', modes: tw.map(readMode), min: 1, max: 1, chooser: 'you', repeat: false, unchosen: null, more: null, cost: 'tiered', at: 'cast', diffNames };
     return { form: 'unread', modes: ws.map(readMode), unread: head || text, part: 'keyword:tiered', parked: false };
   }
   const modes = ws.map(readMode);

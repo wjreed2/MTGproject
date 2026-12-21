@@ -41,6 +41,10 @@ function early(e, a, def) {
   // T326 (Serene Master): "Whenever this creature blocks, exchange its power and the power of target creature it's blocking until end
   // of combat.": each gets the other's power as it resolves, a base power (613.4b) until end of combat (effects.js exchangePower)
   if (/^exchange its power and the power of target creature it'?s blocking until end of combat\.?$/.test(own.trim()) && a.kind === 'triggered' && a.trigger && a.trigger.event === 'block') { put(e, { form: 'exchange_power', with: 'blocked_target', dur: 'combat', _t: t }); return true; }
+  // c5c34c (Vincent's Limit Break): a tier "Galian Beast — {0} — 3/2." of "target creature you control … has the chosen base power and
+  // toughness" until end of turn: that size on the head's target (scope 'it': the grant's aimed creature), until end of turn (613.4b)
+  { const tm = /^(?:•\s*)?[^—–{}]+?\s*[—–]\s*(?:\{[^}]+\})+\s*[—–]\s*(\d+)\/(\d+)\.?$/.exec(own.trim());
+    if (tm && /^until end of turn, target creature you control gains "[^"]*" and has the chosen base power and toughness\.?$/.test(lc(def && def.text || '').split('\n').map(x => x.trim()).find(x => /chosen base power/.test(x)) || '')) { put(e, { form: 'shape', scope: { k: 'it' }, dur: { k: 'eot' }, sp: { pt: { p: +tm[1], t: +tm[2] }, harm: false, quoted: null }, tierPt: true, _t: t }); return true; } }
   if (/\bsticker\b/.test(own) || /^(\{[^}]+\})+ — \d+\/\d+$/.test(whole.trim())) { put(e, { form: 'by', by: 'sticker', _t: t }); return true; }
   // T326 (Evra, Halcyon Witness): "Exchange your life total with ~'s power" is the gain_life beside it (read/gain_life.js
   // exchange_stat sets the power too)

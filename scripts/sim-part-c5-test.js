@@ -2324,5 +2324,30 @@ row("Frodo Rogue hits op with the Ring at 1 temptation: op stays in, the Ring te
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Vincent's Limit Break: tiered; target creature you control gains a dies-return trigger and has the chosen base P/T until end of turn");
+const VLB = (lands) => {
+  const H = mk({ me: ["Vincent's Limit Break", 'Hill Giant', 'Swamp x30'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const gb = H.put('me:Hill Giant'); for (let i = 0; i < lands; i++) H.put('me:Swamp'); myTurn(H);
+  const r = H.cast("me:Vincent's Limit Break"); H.settle();
+  return { H, g, gb, r };
+};
+row("Vincent's Limit Break: Hill Giant takes the tier's size; destroyed, it returns tapped", () => {
+  const { H, g, gb, r } = VLB(2);
+  const pt = H.pt('me:Hill Giant');
+  check('cast; Hill Giant 3/2, 5/2 or 7/2 (the tier paid)', !!r && ['3/2', '5/2', '7/2'].includes(pt), [!!r, pt, H.log(/Limit|Galian|Gigas|Hellmasker|Bears/, 6)]);
+  g.destroy(gb); H.settle();
+  const nb = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('Hill Giant back on the battlefield tapped, 3/3', !!nb && nb.tapped && H.pt('me:Hill Giant') === '3/3', [!!nb, nb && nb.tapped, H.pt('me:Hill Giant'), gb.zone, H.log(/Giant|return/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Vincent's Limit Break with five lands: a costlier tier, base 5/2 or 7/2 until end of turn", () => {
+  const { H, g, r } = VLB(5);
+  const pt = H.pt('me:Hill Giant');
+  check('cast; Hill Giant 5/2 or 7/2', !!r && ['5/2', '7/2'].includes(pt), [!!r, pt, H.log(/Limit|Galian|Gigas|Hellmasker|tier/, 6)]);
+  H.turn('op', {});
+  check('back to 3/3 after the turn', H.pt('me:Hill Giant') === '3/3', [H.pt('me:Hill Giant')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
