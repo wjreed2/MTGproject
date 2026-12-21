@@ -1752,5 +1752,37 @@ row("the creature is Hill Giant (red): the counter, but no Junk token", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Aurelia's Vindicator: disguise {X}{3}{W}; turned face up: exile up to X other target creatures and/or creature cards from graveyards; leaves: the exiled cards to their owners' hands");
+row("face down; turned up for {2}{3}{W} (X = 2): op's Gray Ogre and the Hill Giant in op's graveyard exiled; it dies: both to op's hand", () => {
+  const H = mk({ me: ["Aurelia's Vindicator", 'Hill Giant x20'], op: ['Gray Ogre', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const v = H.find("me:Aurelia's Vindicator"); g.putFaceDown(v, 'disguise'); g.move(v, 'battlefield'); v.sick = false; H.settle();
+  const ogre = H.put('op:Gray Ogre'), hg = H.put('op:Hill Giant', 'graveyard');
+  check('face down: a 2/2 with ward {2}', !!v.faceDown && g.chars(v).power === 2, [!!v.faceDown, g.chars(v).power]);
+  myTurn(H);
+  for (const m of ['W', 'C', 'C', 'C', 'C', 'C']) g.you.pool.push(m);
+  const opt = g.faceUpOptions().find(o => o.obj === v);
+  check('a face-up option with X = 2 for six mana', !!opt && opt.x === 2, opt && opt.x);
+  g.payFaceUp(opt); g.you.pool.length = 0; H.settle();
+  check("face up: Aurelia's Vindicator", !v.faceDown && v.def.name === "Aurelia's Vindicator", [!!v.faceDown, v.def.name]);
+  check("Gray Ogre and the graveyard's Hill Giant exiled", ogre.zone === 'exile' && hg.zone === 'exile', [ogre.zone, hg.zone, H.log(/Vindicator|exile/, 8)]);
+  g.destroy(v); H.settle();
+  check("it died: both back to op's hand", ogre.zone === 'hand' && hg.zone === 'hand' && og.you.hand.includes(ogre) && og.you.hand.includes(hg), [ogre.zone, hg.zone, H.log(/Vindicator|return|hand/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("X = 1 with my Hill Giant and op's Gray Ogre out: the Ogre is exiled, my Hill Giant stays", () => {
+  const H = mk({ me: ["Aurelia's Vindicator", 'Hill Giant x20'], op: ['Gray Ogre', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const v = H.find("me:Aurelia's Vindicator"); g.putFaceDown(v, 'disguise'); g.move(v, 'battlefield'); v.sick = false; H.settle();
+  const ogre = H.put('op:Gray Ogre'), mine = H.put('me:Hill Giant');
+  myTurn(H);
+  for (const m of ['W', 'C', 'C', 'C', 'C']) g.you.pool.push(m);
+  const opt = g.faceUpOptions().find(o => o.obj === v);
+  g.payFaceUp(opt); g.you.pool.length = 0; H.settle();
+  check('X = 1; the Ogre exiled, my Hill Giant on the battlefield', !!opt && opt.x === 1 && ogre.zone === 'exile' && mine.zone === 'battlefield', [opt && opt.x, ogre.zone, mine.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
