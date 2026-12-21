@@ -117,6 +117,12 @@ function classify(e, rd, w0, a, def) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   // Ulalek's second clause, filed on its own: its meaning is on the copy effect before it (src 'all', spells and abilities)
   if (/^then copy all other activated and triggered abilities you control$/.test(w)) return set('noop');
+  // c5 (Garth One-Eye): "Create a copy of the card with the chosen name. You may cast the copy. (You still pay its costs.)": a copy of
+  // the named card (cards.js def.namedEntries) in exile, cast paying its costs or gone (effects.js cast_copy of 'named'); the "you
+  // may cast the copy" sentence is this one's (rdBy)
+  if (/^create a copy of the card with the chosen name$/.test(w) && /\bchoose a card name that hasn'?t been chosen from among\b/.test(at)) {
+    for (const x of (a && a.effects) || []) if (x && x !== e && x.op === 'play_from_zone' && /^you may cast the copy\.?$/i.test(String(x.text || '').trim())) { try { Object.defineProperty(x, 'rdBy', { value: 'copy_spell', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
+    return set('cast_copy', { of: 'named' }); }
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
   // T326 (Repeated Reverberation): "When you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn,

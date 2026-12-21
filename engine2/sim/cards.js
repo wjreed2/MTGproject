@@ -567,6 +567,8 @@ function buildDef(entry) {
     roles: new Set((ir && ir.roles) || []), axes: new Set(((ir && ir.provides) || []).map(p => p.axis)),
     wincon: ir && ir.wincon, text: row.oracle_text || ((face && face.abilities) || []).map(x => x.text || '').join('\n'),
   };
+  // c5 (Garth One-Eye): the cards its ability names, carried by the snapshot (lib/sim-snapshot.js entry.named), built as they are copied
+  if (entry.named && entry.named.length) Object.defineProperty(def, 'namedEntries', { value: entry.named, enumerable: false, configurable: true, writable: true });
   // A face's own printed text, from the catalog's faces_json (a double-faced card's row has no oracle_text of its own).
   if (!row.oracle_text && face) { const cf = catalogFace(row, face, entry); if (cf && cf.oracle_text) def.faceText = cf.oracle_text; }
   let tl;

@@ -9797,6 +9797,18 @@ const OPS = {
       if (ctx.announcing || !ctx.src) return false;
       // T326 (God-Eternal Kefnet): of 'drawn': the card the draw trigger revealed, copied (the card stays where it is); the copy
       // may be cast, paying its cost less rd.less generic (Game#castable, a copy held in exile with playLess, 601.2f)
+      // c5 (Garth One-Eye): a copy of the card with the chosen name (namedChoose: ctx.chosenName), created in exile; cast paying its
+      // costs (the person is asked; the AI casts it when it can), else it ceases to exist (707.12)
+      if (rd.of === 'named') {
+        const nd = namedDef(ctx.src, ctx.chosenName);
+        if (!nd) { if (ctx.chosenName) skip(g, ctx, 'no card data for ' + ctx.chosenName); return false; }
+        const cp = g.newObj(nd, 'exile'); cp.isCopy = false; cp.castCopy = true; cp.playableUntil = Infinity; cp.owner = g;
+        const ci = g.castable(cp, 'exile');
+        if (!ci || (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'You may cast the copy of ' + nd.name))) { g._remove(cp); cp.zone = 'gone'; g.note(`    the copy of ${nd.name} is not cast: it ceases to exist`); return false; }
+        g.note(`    creates a copy of ${nd.name} and casts it`);
+        g.cast(cp, ci);
+        return true;
+      }
       if (rd.of === 'drawn') {
         const card = ctx.evt && ctx.evt.obj;
         if (!card || !card.def) return false;
@@ -12167,6 +12179,7 @@ const OPS = {
     const rd = e.rd || RCH.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'choice not read: ' + String(rd.unread).slice(0, 80)); }
     if (rd.form === 'by') return false;   // T50: another part's code makes this choice (change_type's 'of your choice')
+    if (rd.form === 'named_unchosen') { if (ctx.announcing) return false; return namedChoose(g, rd, ctx); }   // c5 (Garth One-Eye)
     if (rd.form === 'pregame_colour') return false;   // T326 (Clara Oswald): chosen before the game begins (Game#openingHandActions)
     // T326 (Trial of Agony; read/choose.js 'one_of_two'): two target creatures one player (an opponent: rd.opp) controls, chosen as
     // it is cast; as it resolves that player chooses one (the AI: one that survives the damage, else the one it would sacrifice
@@ -18546,6 +18559,36 @@ function braidsEnd(g, ctx, list) {
 }
 
 const OPT = require('./read/optional');   // P37: optional effects, one field
+// c5 (Garth One-Eye): the named card's def, built once from the snapshot's row and IR (cards.js def.namedEntries); null with no data
+function namedDef(src, name) {
+  const es = (src && src.def && src.def.namedEntries) || [], en = name && es.find(x => String(x.name).toLowerCase() === String(name).toLowerCase());
+  if (!en || !en.ir) return null;
+  if (!en._def) Object.defineProperty(en, '_def', { value: require('./cards').buildDef({ name: en.name, qty: 1, row: en.row, ir: en.ir }), enumerable: false, configurable: true, writable: true });
+  return en._def;
+}
+// The names this object's ability hasn't chosen (per object, 400.7), each with the copy's def (null: no card data)
+function namedLeft(src, names) {
+  const k = (src.moves || 0), done = src.namesChosen && src.namesChosen.k === k ? src.namesChosen.s : new Set();
+  return names.filter(n => !done.has(n)).map(n => ({ n, d: namedDef(src, n) }));
+}
+// "Choose a card name that hasn't been chosen …": the person picks; the AI the one whose copy it can cast now and that does the most
+// (a name with no card data is never the AI's pick)
+function namedChoose(g, rd, ctx) {
+  const src = ctx.src; if (!src) return false;
+  const left = namedLeft(src, rd.names);
+  if (!left.length) { g.note('    every name has been chosen'); return false; }
+  let pick = null;
+  if (g.isHuman && g.pilot.pickOne) { const v = g.pilot.pickOne({ what: 'card_name', text: 'Choose a card name', options: left.map(x => x.n), dflt: 0 }); pick = left.find(x => x.n === v) || left[typeof v === 'number' ? v : 0]; }
+  if (!pick) {
+    const val = x => { if (!x.d) return -1; const cp = g.newObj(x.d, 'exile'); cp.castCopy = true; cp.playableUntil = Infinity; let ci = null; try { ci = g.castable(cp, 'exile'); } finally { g._remove(cp); cp.zone = 'gone'; }
+      if (!ci) return 0; let v = 1; try { v = 1 + Math.max(0, estimate(g, (x.d.abilities || []).filter(a => a.kind === 'spell').flatMap(a => a.effects || []), { src: cp, spell: true })) + (x.d.types.has('creature') ? (x.d.basePower || 0) : 0); } catch (_) {} return v; };
+    pick = left.slice().sort((p, q) => val(q) - val(p))[0];
+  }
+  const k = src.moves || 0; if (!src.namesChosen || src.namesChosen.k !== k) src.namesChosen = { k, s: new Set() };
+  src.namesChosen.s.add(pick.n); ctx.chosenName = pick.n;
+  g.note(`    chooses the name ${pick.n}`);
+  return true;
+}
 const EMBLEMS_READ = GA.EMBLEMS_READ;   // the emblems the kernel reads (read/grant_ability.js)
 // ── damage (P6): what read/damage.js read into e.rd, dealt (CR 120) ─────────────────────────────────────────────────
 const RRC = require('./read/remove_counter');

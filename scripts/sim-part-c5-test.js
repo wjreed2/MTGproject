@@ -3309,5 +3309,36 @@ row("Shared Fate: an opponent's draw exiles one of the other players' top cards 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Garth One-Eye: {T}: choose a name not yet chosen from among Disenchant, Braingeyser, Terror, Shivan Dragon, Regrowth and Black Lotus; create a copy of that card; you may cast it, paying its costs");
+row("Garth One-Eye (me): I name Shivan Dragon and cast the copy for {4}{R}{R}; it enters under my control", () => {
+  const H = mk({ me: ['Garth One-Eye', 'Mountain x20'], op: ['Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const G1 = H.put('me:Garth One-Eye'); G1.sick = false;
+  H.ans.card_name = 'Shivan Dragon'; H.ans.may = true;
+  H.activate('me:Garth One-Eye', 0, { pool: ['R', 'R', 'C', 'C', 'C', 'C'] });
+  const d = g.bf.find(o => o.def.name === 'Shivan Dragon');
+  check('a Shivan Dragon on my battlefield', !!d && (d.home || g) === g, [H.log(/Garth|Shivan|copy|name/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Garth One-Eye: with no mana the copy isn't cast and ceases to exist; a name chosen once is never chosen again", () => {
+  const H = mk({ me: ['Garth One-Eye', 'Mountain x20'], op: ['Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const G1 = H.put('me:Garth One-Eye'); G1.sick = false;
+  const rec = G1.def.activated[0];
+  const names = [];
+  for (let i = 0; i < 3; i++) { G1.tapped = false; g.activate(G1, rec, g.activatable(G1, rec)); H.settle(); names.push(...[...G1.namesChosen.s].filter(n => !names.includes(n))); }
+  check('three different names, none cast, no copy left anywhere', names.length === 3 && new Set(names).size === 3 && !g.you.exile.some(o => o.castCopy) && g.bf.length === 1, [names, H.log(/name|copy/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Garth One-Eye (AI seat): with {1}{B} and my Hill Giant out, it names Terror and destroys Hill Giant", () => {
+  const H = mk({ me: ['Hill Giant', 'Mountain x20'], op: ['Garth One-Eye', 'Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); opTurn(H);
+  const G1 = H.put('op:Garth One-Eye'); G1.sick = false; const hg = H.put('me:Hill Giant');
+  for (let i = 0; i < 2; i++) H.put('op:Swamp');
+  const rec = G1.def.activated[0], info = op.activatable(G1, rec);
+  check('activatable', !!info, info);
+  op.activate(G1, rec, info); H.settle();
+  check('Terror named and cast; Hill Giant destroyed', G1.namesChosen && G1.namesChosen.s.has('Terror') && hg.zone === 'graveyard', [G1.namesChosen && [...G1.namesChosen.s], hg.zone, H.log(/Garth|Terror|copy|name|Giant/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
