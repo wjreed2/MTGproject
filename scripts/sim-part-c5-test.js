@@ -2366,5 +2366,25 @@ row('craft Altar of the Wretched with Serra Angel and Typhoid Rats from my grave
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Urgent Necropsy: additional cost collect evidence X (the total mana value of its targets); destroy up to one artifact, creature, enchantment and planeswalker");
+const UN = (gyN) => {
+  const H = mk({ me: ['Urgent Necropsy', 'Hill Giant x6', 'Swamp x20'], op: ['Serra Angel', 'Sol Ring', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const sa = H.put('op:Serra Angel'), sr = H.put('op:Sol Ring');
+  const gy = g.you.library.concat(g.you.hand).filter(c => c.def.name === 'Hill Giant').slice(0, gyN); for (const c of gy) g.move(c, 'graveyard');
+  for (let i = 0; i < 5; i++) H.put('me:Swamp'); myTurn(H);
+  const r = H.cast('me:Urgent Necropsy', { noMana: false }); H.settle();
+  return { H, g, o, sa, sr, gy, r };
+};
+row('Urgent Necropsy with two Hill Giants (8) in my graveyard: Serra Angel and Sol Ring destroyed; evidence 6 exiles both Giants', () => {
+  const { H, sa, sr, gy, r } = UN(2);
+  check('cast; Serra Angel and Sol Ring destroyed; both Giants exiled', !!r && sa.zone === 'graveyard' && sr.zone === 'graveyard' && gy.every(c => c.zone === 'exile'), [!!r, sa.zone, sr.zone, gy.map(c => c.zone), H.log(/Necropsy|evidence|destroy|Angel|Sol Ring/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Urgent Necropsy with one Hill Giant (4) in my graveyard: Serra Angel (5) is not targeted; Sol Ring destroyed, the Giant exiled', () => {
+  const { H, sa, sr, gy, r } = UN(1);
+  check('Serra Angel stays; Sol Ring destroyed; the Giant exiled as evidence', !!r && sa.zone === 'battlefield' && sr.zone === 'graveyard' && gy[0].zone === 'exile', [!!r, sa.zone, sr.zone, gy.map(c => c.zone), H.log(/Necropsy|evidence|destroy|Angel|Sol Ring/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

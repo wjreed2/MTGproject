@@ -126,7 +126,10 @@ const SAC_CUT_RE = /^\s*\{\d+\} less (?:to cast )?for each (?:nonland )?(?:perma
 function readAdd(ac, t, def) {
   const lt = lc(t);
   for (const re of LIFE_OR_MANA) if (re.test(t)) return { kind: 'life_or_mana' };
-  if (ac.alt && ac.kind === 'forage' && /^forage$/i.test(t.trim())) return { kind: 'forage', n: 1 };   // T326 day A: one way of an "or" line (Game#addlPayable, #cast)
+  if (ac.alt && ac.kind === 'forage' && /^forage$/i.test(t.trim())) return { kind: 'forage', n: 1 };
+  // c5c34c (Urgent Necropsy): "collect evidence X, where X is the total mana value of the permanents this spell targets": X is known
+  // only once the targets are chosen (601.2c before 601.2h): Game#cast collects it after the announce (targets it can't pay for dropped)
+  if (/^(?:as an additional cost to cast this spell, )?collect evidence x, where x is the total mana value of the permanents this spell targets\.?$/i.test(t.trim())) return { kind: 'evidence_tgt' };   // T326 day A: one way of an "or" line (Game#addlPayable, #cast)
   // T326 (Tegwyll's Scouring): "tapping three untapped creatures you control with flying" of "You may cast this spell as though it had
   // flash by tapping …": paid only when it is cast at a time a sorcery could not be (read/restriction.js flashTap; Game#cast taps them)
   if (ac.kind === 'tap_untapped' && def && /\bas though it had flash by tapping (?:two|three|four|five|\d+) untapped creatures you control with [a-z]+ in addition to paying its other costs\b/i.test(String(def.text || ''))) return { kind: 'flash_tap' };

@@ -8572,6 +8572,16 @@ class Game {
           try { this._auraTarget(obj, pre); } finally { obj.flashOnly = null; }
         }
       }
+      // c5c34c (Urgent Necropsy, read/cost.js 'evidence_tgt'): collect evidence X, X the total mana value of the permanents it targets;
+      // targets it could not pay for are not chosen (the costliest dropped first: 601.2c, 601.2h, 701.59b)
+      if (pre && pre.picked && (d.additional || []).some(ac => RC.additional(ac, d).kind === 'evidence_tgt')) {
+        const KA = require('./kwaction');
+        const tg = () => [...new Set([].concat(...[...pre.picked.values()].map(v => [].concat(v || []))))].filter(o => o && o.zone === 'battlefield');
+        const xOf = () => tg().reduce((t, o) => t + (o.def.mv || 0), 0);
+        while (tg().length && !KA.can(this, { act: 'evidence', n: xOf() })) { const top = tg().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0]; for (const [k, v] of pre.picked) pre.picked.set(k, [].concat(v || []).filter(o => o !== top)); if (pre.aimed) pre.aimed = [].concat(pre.aimed).filter(o => o !== top); this.note(`    ${d.name}: not targeting ${top.def.name} (evidence)`); }
+        const x = xOf();
+        if (x > 0 && KA.perform(this, { act: 'evidence', n: x }, obj)) this.note(`    ${d.name}: collects evidence ${x} as its additional cost`);
+      }
       this.casting = { obj, ctx: pre };
     }
     if (info.mode === 'exile' && obj.playLife) { obj.playLife = false; if (d.mv) { this.note(`    pay ${d.mv} life`); this.loseLife(d.mv, { pay: true }); } }   // Valgavoth: life rather than its mana cost
