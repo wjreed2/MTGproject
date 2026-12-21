@@ -55,7 +55,8 @@ function fits(h, ent, src, o, baseOf) {
   // what it is as this effect starts to apply (613.6): never with the effect's own change on it (an artifact made a creature
   // is still "each noncreature artifact")
   const d1 = o.def; o.def = base;
-  try { return FLT().matches(oh, f, o, src); } finally { o.def = d1; }
+  // (T326 scope.anyOf, Rukarumel: "Slivers you control and nontoken creatures you control": either kind)
+  try { return FLT().matches(oh, f, o, src) && (!sc.anyOf || sc.anyOf.some(x => FLT().matches(oh, x, o, src))); } finally { o.def = d1; }
 }
 
 /** Every shape effect on permanent `o` (controlled by `h`) right now, in timestamp order. */

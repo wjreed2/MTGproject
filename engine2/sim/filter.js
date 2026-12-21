@@ -1920,6 +1920,11 @@ function quantity0(g, n, ctx, dflt) {
   // "Whenever you attack with one or more creatures, untap up to X lands, where X is the greatest power among those creatures"
   // (Shriekwood Devourer): the creatures attacking (the you_attack event comes after they are declared)
   if (/^the greatest power among those creatures$/.test(f.trim()) && ctx && ctx.evt && ctx.evt.amount != null) return Math.max(0, ...g.bf.filter(o => o.attacking && g.isCreature(o)).map(o => g.chars(o).power));
+  // T326 (Coram, the Undertaker): "the greatest power among creature cards in all graveyards": the printed power of each creature
+  // card in every player's graveyard (0 with none; a */* card's power counts as 0 there, 208.2a: its ability works only on the stack
+  // and battlefield)
+  if (/^the greatest power among creature cards in all graveyards$/.test(f.trim())) { const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+    return Math.max(0, ...gs.flatMap(h => h.you.graveyard).filter(o => o.def.types.has('creature')).map(o => (Number.isFinite(+o.def.basePower) ? +o.def.basePower : 0))); }
   { // "the greatest power among non-Human creatures you control"
     const gp = /^the greatest power among (?:non-([a-z]+) )?creatures you control$/.exec(f.trim());
     if (gp) return Math.max(0, ...g.bf.filter(o => g.isCreature(o) && !(gp[1] && o.def.subLc.includes(gp[1]))).map(o => g.chars(o).power));

@@ -1233,6 +1233,11 @@ function staticOf(w, at, dt, def) {
   // this turn (st.milled 'surveil': effects.js scryCards marks them), lands with the land play (landsOwn: its objTest), spells for life
   if (/^you may play lands and cast spells from among cards in your graveyard you'?ve surveilled this turn\. if you cast a spell this way, you pay life equal to its mana value rather than paying its mana cost\.?$/.test(at.trim()))
     return { kind: 'cast_from', zone: 'graveyard', lands: true, landsOwn: true, words: null, milled: 'surveil', life: true };
+  // T326 (Coram, the Undertaker): "During each of your turns, you may play a land and cast a spell from among cards in graveyards that
+  // were put there from libraries this turn": any player's graveyard (anyGy), the cards a library put there this turn (milled 'lib':
+  // the owner's turn mark, rules.js), one land (its own once key, landSep) and one spell each of your turns
+  if (/^during each of your turns, you may play a land and cast a spell from among cards in graveyards that were put there from libraries this turn\.?$/.test(String(at || '').trim()))
+    return { kind: 'cast_from', zone: 'graveyard', once: true, yourTurn: true, lands: true, landsOwn: true, landSep: true, anyGy: true, words: null, milled: 'lib' };
   if (/cast a permanent spell of each permanent type from your graveyard/.test(at + ' ' + t)) return { kind: 'cast_from', zone: 'graveyard', perType: true, yourTurn: true, lands: true, words: ['permanent'] };
   // "Once during each of your turns, you may cast an instant or sorcery spell from your graveyard" (Kess), "an Aura or
   // Equipment spell" (Danitha), "a permanent spell with mana value 2 or less" (Lurrus)

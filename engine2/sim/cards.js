@@ -1984,6 +1984,8 @@ function finishDef(def) {
     // a spell's "Add {R}{R}{R}" (Desperate Ritual) is its effect, not a mana ability (605.1: only activated or triggered abilities are)
     // (P11b) a mana ability that works from the hand ("Exile this card from your hand: Add {R}", Simian Spirit Guide): Game#sources
     if (isManaAbility(a) && a.cost && require('./read/activated').read(a, def).handExile) { (def.handMana = def.handMana || []).push(rec); return; }
+    // T326 (Jack-o'-Lantern): a mana ability whose cost exiles this card from your graveyard works from there (Game#sources gyMana)
+    if (isManaAbility(a) && a.cost && require('./read/activated').read(a, def).gyManaSelf) { (def.gyMana = def.gyMana || []).push(rec); return; }
     if (isManaAbility(a) && !(a.kind === 'mana' && !a.cost && (def.types.has('instant') || def.types.has('sorcery')))) def.manaAbilities.push(rec);
     else if (a.kind === 'triggered' || (a.kind === 'ward_like' && a.trigger)) { if (a.trigger) def.triggers.push(rec); }
     else if (a.kind === 'activated') {

@@ -316,6 +316,12 @@ function classify(e, rd, w0, at, a, def) {
     // Perish the Thought: you choose the card, from that player's hand)
     return set('hand', { n, who: each ? 'each' : tgt ? 'target' : 'you', chooser: tgt && /\byou choose\b/.test(lc(f.text)) ? 'you' : undefined });
   }
+  // T326 (Endless Detour): "The owner of target spell, nonland permanent, or card in a graveyard puts it on their choice of the
+  // top or bottom of their library": one target of three kinds; the graveyard card is the third choice (effects.js tuck gyCard,
+  // a card in an opponent's graveyard when there is no spell and no permanent to aim at). The object is read whole here (ownQual).
+  const m3 = /^the owner of target spell, (nonland permanent|creature),? or card in a graveyard puts it on their choice of the top or bottom of their library$/.exec(w);
+  if (m3 && rd.pos === 'choice' && /^target spell, (?:nonland permanent|creature),? or card in a graveyard$/.test(lc(f.text)))
+    return set('spell_or_permanent', { spellTypes: null, nonland: m3[1] === 'nonland permanent', permTypes: m3[1] === 'creature' ? ['creature'] : null, colours: null, chooser: 'owner', anaphor: null, self: false, gyCard: true, ownQual: true });
   // from a graveyard
   if (e.zone_from === 'graveyard' || /\bgraveyards?\b/.test(w)) {
     if (/\bhand\b/.test(w)) return unread(w);
@@ -364,7 +370,8 @@ function classify(e, rd, w0, at, a, def) {
     if (m && rd.pos === 'choice') {
       const col = m[2] ? m[2].split(' or ').map(c => ({ red: 'R', green: 'G' })[c]) : null;
       return set('spell_or_permanent', { spellTypes: null, nonland: m[1] === 'nonland permanent', permTypes: m[1] === 'creature' ? ['creature'] : null, colours: col, chooser: 'owner', anaphor: null, self: false });
-    } }
+    }
+  }
   // T198: "[they] shuffle another creature they own into their library" (This Is How It Ends' villainous choice, "they" the player
   // facing it): that player picks one creature they own on the battlefield (effects.js tuck 'they_own'); never a target
   if (/^(?:they )?shuffle another creature they own into their library$/.test(w) && (who === 'target_player' || who === 'target_opponent')) return set('they_own', { pos: 'shuffle', chooser: 'that', targeted: false, types: ['creature'] });

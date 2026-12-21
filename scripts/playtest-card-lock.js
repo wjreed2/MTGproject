@@ -493,8 +493,13 @@ function sourceGaps(def) {
   // (T157) ...but "Sacrifice this artifact: Add {R}" with nothing else to pay and only plain mana made (the Ramos artifacts) is its
   // own source beside the tap (Game#sources '<id>:sac'): one payment may tap it and then sacrifice it
   const sacOnly = a => { const c = a.cost || {}; return !!c.sacrifice && !c.sacrifice.types && !c.sacrifice.sub && !c.mana && !c.life && !c.discard && !c.untap_symbol && /^sacrifice this [a-z]+: add (?:\{[WUBRGC]\})+\.$/i.test(String(a.text || '').trim()) && a.effects.every(e => e && e.op === 'add_mana' && !e.condition); };
-  if (def.isPermanent !== false && mana.some(a => a.cost && a.cost.tap) && mana.some(a => noTap(a) && !sacOnly(a)))
-    out.push({ part: 'words:add_mana', reason: 'mana ability with no {T} beside a {T} one (Game#sources: one tap): ' + mana.find(a => noTap(a) && !sacOnly(a)).text });
+  // (T326) ...and a filter, "{1}: Add {R} or {W}" with only plain mana to pay and no more made than paid (Skyshroud Elf), is its own source
+  // beside the tap too (Game#sources '<id>:flt'): one payment may tap it and feed that mana to the filter
+  const fltOnly = a => { const c = a.cost || {}; if (!c.mana || c.sacrifice || c.life || c.discard || c.other || c.remove_counter || c.untap_symbol || c.tap) return false;
+    const mc = parseCost(c.mana); if (!mc || mc.x || mc.life || !(mc.mv > 0)) return false;
+    return /^(?:\{\d+\}|\{[WUBRGC]\})+: add \{[WUBRGC]\}(?: or \{[WUBRGC]\})*\.$/i.test(String(a.text || '').trim()) && mc.mv >= 1 && (a.effects || []).every(e => e && e.op === 'add_mana'); };
+  if (def.isPermanent !== false && mana.some(a => a.cost && a.cost.tap) && mana.some(a => noTap(a) && !sacOnly(a) && !fltOnly(a)))
+    out.push({ part: 'words:add_mana', reason: 'mana ability with no {T} beside a {T} one (Game#sources: one tap): ' + mana.find(a => noTap(a) && !sacOnly(a) && !fltOnly(a)).text });
   for (const u of sourceGapsB(def, mana, parseCost)) out.push(u);   // D10b
   return out;
 }

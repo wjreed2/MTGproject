@@ -520,6 +520,13 @@ function readAbility(a, def) {
       if (okScope && sp.subs && (sp.subs.add || []).length === 1 && sp.subs.add[0] === '$type' && !sp.types) { sp.offBfChosen = true; put(e, { form: 'part', of: first, _t: T }); continue; }
       if (okScope && JSON.stringify((sp.types || {}).add) === '["artifact"]' && !sp.subs) { sp.offBfTypes = { types: ['artifact'], of: 'creature' }; put(e, { form: 'part', of: first, _t: T }); continue; }
     }
+    // T326 (Rukarumel, Biologist): "Slivers you control and nontoken creatures you control are the chosen type in addition to their other
+    // creature types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield.", the
+    // type chosen as it entered: the shape's scope is either kind (scope.anyOf, layers.js fits), the cards off the battlefield as
+    // Arcane Adaptation's (offBfChosen: filter.js extraSubs)
+    if (def && (a.effects || []).filter(x => x && OPS.has(x.op)).length === 1 && /^slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types\. the same is true for creature spells you control and creature cards you own that aren't on the battlefield\.?$/.test(lc(a.text).trim().replace(/\s+/g, ' ')) && require('./choose').enterChoices(def).some(c => c && c.kind === 'creature_type')) {
+      put(e, { form: 'shape', scope: { k: 'each', filter: { types: ['creature'], controller: 'you', all: null }, whose: 'you', other: false, anyOf: [{ sub: ['Sliver'] }, { token: false }] }, dur: { k: 'static' }, sp: { subs: { add: ['$type'], kind: 'creature' }, chosen: 'src', harm: false, quoted: null, offBfChosen: true }, _t: T }); continue;
+    }
     // ea806f (Leyline of Transformation, Conspiracy): both sentences filed as this one effect, with no shape beside it: "Creatures you
     // control are the chosen type[ in addition to their other types]. The same is true for creature spells you control and creature
     // cards you own that aren't on the battlefield." with a creature type chosen as it entered: the whole static, added (offBfChosen)

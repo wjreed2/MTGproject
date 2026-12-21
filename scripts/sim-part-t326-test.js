@@ -24883,5 +24883,163 @@ row("three Mountains: pays {2}{R/G} at the beginning of combat: the target's pow
   check('a creature of mine doubled with the lure', !!t && t[1] === 2 * t[2], seen);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Skyshroud Elf: "{T}: Add {G}. / {1}: Add {R} or {W}." (game.js sources: a no-{T} filter beside a {T} ability is its own source,
+// obj.id + ':flt'; playtest-card-lock.js fltOnly: a plain "{N}: Add {X} or {Y}." filter no longer counts as the never-picked no-{T} option))
+console.log("Skyshroud Elf: taps for {G}, or filters {1} into {R} or {W}");
+row("Elf alone: taps for {G} to pay Lightning Bolt's {R} through its own {1} filter", () => {
+  const H = mk({ me: ['Skyshroud Elf', 'Lightning Bolt'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const el = H.put('me:Skyshroud Elf'); el.sick = false; const hg = H.put('op:Hill Giant'); H.settle();
+  const r = H.cast('me:Lightning Bolt', { aim: hg, pool: [] });
+  check('Bolt resolved, the Elf tapped', r && r.zone === 'graveyard' && el.tapped, [r && r.zone, el.tapped, H.log(/Bolt|Elf/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Elf + Forest: Rip-Clan Crasher ({R}{G}) paid with the Forest's {G} filtered to {R} and the Elf's {G}", () => {
+  const H = mk({ me: ['Skyshroud Elf', 'Forest', 'Rip-Clan Crasher'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const el = H.put('me:Skyshroud Elf'); el.sick = false; const fo = H.put('me:Forest'); H.settle();
+  const r = H.cast('me:Rip-Clan Crasher', { pool: [] });
+  check('the Crasher on the battlefield, both tapped', r && r.zone === 'battlefield' && el.tapped && fo.tapped, [r && r.zone, el.tapped, fo.tapped, H.log(/Crasher|Elf/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Jack-o'-Lantern: "{1}, Exile this card from your graveyard: Add one mana of any color." (read/activated.js rd.gyManaSelf; cards.js
+// def.gyMana; game.js sources: a mana ability that works from the graveyard, its {1} the source's input, the card exiled as it is used))
+console.log("Jack-o'-Lantern: sacrificed to exile a graveyard card and draw; from the graveyard, {1} and exile it for any colour");
+row("Jack in the graveyard + Wastes: the Wastes' {C} through Jack pays Lightning Bolt's {R}; Jack exiled", () => {
+  const H = mk({ me: ["Jack-o'-Lantern", 'Wastes', 'Lightning Bolt'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const j = H.put("me:Jack-o'-Lantern"); g.move(j, 'graveyard'); const w = H.put('me:Wastes'); const hg = H.put('op:Hill Giant'); H.settle();
+  const r = H.cast('me:Lightning Bolt', { aim: hg, pool: [] });
+  check('Bolt resolved, the Giant dead, the Wastes tapped, Jack exiled', r && r.zone === 'graveyard' && hg.zone === 'graveyard' && w.tapped && j.zone === 'exile', [r && r.zone, hg.zone, w.tapped, j.zone, H.log(/Bolt|Jack/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Jack on the battlefield, two Wastes: {1}, {T}, sacrifice: a card", () => {
+  const H = mk({ me: ["Jack-o'-Lantern", 'Wastes', 'Wastes'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const j = H.put("me:Jack-o'-Lantern"); H.put('me:Wastes'); H.put('me:Wastes'); H.settle();
+  const h0 = g.you.hand.length; H.activate("me:Jack-o'-Lantern", 0, { pool: [] });
+  check('sacrificed, one card drawn', j.zone === 'graveyard' && g.you.hand.length - h0 === 1, [j.zone, g.you.hand.length - h0, H.log(/Jack/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Endless Detour: "The owner of target spell, nonland permanent, or card in a graveyard puts it on their choice of the top or bottom of
+// their library." (read/tuck.js spell_or_permanent gyCard, ownQual; effects.js tuck gyCard: the permanent side against a stand-in
+// filter, else a card in an opponent's graveyard))
+console.log("Endless Detour: a spell, a nonland permanent or a card in a graveyard, on top or bottom of its owner's library");
+row("op's Hill Giant aimed: it goes into op's library; op's Forest stays", () => {
+  const H = mk({ me: ['Endless Detour'], op: ['Hill Giant', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('op:Hill Giant'); const fo = H.put('op:Forest'); H.settle();
+  const r = H.cast('me:Endless Detour', { aim: hg, pool: ['W', 'U', 'G'] });
+  check('the Giant in the library, the Forest on the battlefield', r && r.zone === 'graveyard' && hg.zone === 'library' && fo.zone === 'battlefield', [hg.zone, fo.zone, H.log(/Detour|Giant/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("AI, nothing aimed, only a Forest and a Shivan Dragon in op's graveyard: the Dragon goes from the graveyard into op's library", () => {
+  const H = mk({ me: ['Endless Detour'], op: ['Shivan Dragon', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const sd = H.put('op:Shivan Dragon'); o.move(sd, 'graveyard'); const fo = H.put('op:Forest'); H.settle();
+  const r = H.cast('me:Endless Detour', { pool: ['W', 'U', 'G'] });
+  check('the Dragon in the library, the Forest stays', sd.zone === 'library' && fo.zone === 'battlefield', [sd.zone, fo.zone, H.log(/Detour|Dragon/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op answers my Shivan Dragon spell with Endless Detour (my Hill Giant on the battlefield): the Dragon spell goes into my library", () => {
+  const H = mk({ me: ['Shivan Dragon', 'Hill Giant'], op: ['Endless Detour'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); H.settle();
+  H.put('me:Shivan Dragon', 'hand');
+  H.respondWith('op', 'Endless Detour', { pool: ['W', 'U', 'G'] });
+  H.cast('me:Shivan Dragon', { pool: ['R', 'R', 'R', 'R', 'R', 'R'] }); H.settle();
+  const sd = H.find('me:Shivan Dragon', ['library', 'battlefield', 'hand', 'graveyard']);
+  check('the Dragon in my library, the Giant stays', !!sd && sd.zone === 'library' && hg.zone === 'battlefield', [sd && sd.zone, hg.zone, H.log(/Detour|Dragon/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Turtles Forever: "Search your library and/or outside the game for exactly four legendary creature cards you own with different names,
+// then reveal those cards. An opponent chooses two of them. Put the chosen cards into your hand and shuffle the rest into your library."
+// (read/search_library.js: no cards outside a Commander game, "exactly four" may find fewer; oppSplit chosen hand, rest library))
+console.log("Turtles Forever: four legendary creatures with different names; an opponent picks two for my hand, the rest shuffled back");
+row("three legendary creatures (and a Hill Giant, Llanowar Elves) in the library: all three found; two to my hand, one back", () => {
+  const L = ['Isamaru, Hound of Konda', 'Squee, Goblin Nabob', 'Mirri, Cat Warrior', 'Hill Giant', 'Llanowar Elves'];
+  const H = mk({ me: ['Turtles Forever'].concat(L), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (const n of L) H.put('me:' + n, 'library'); H.settle();
+  const lib0 = g.you.library.length;
+  const r = H.cast('me:Turtles Forever', { pool: ['W', 'W', 'W', 'W'] });
+  const inHand = g.you.hand.map(o => o.def.name);
+  check('two legendary creatures in my hand, the third back in the library', r && r.zone === 'graveyard' && inHand.length === 2 && inHand.every(n => L.slice(0, 3).includes(n)) && g.you.library.filter(o => L.slice(0, 3).includes(o.def.name)).length === 1, [inHand, lib0, g.you.library.filter(o => L.slice(0, 3).includes(o.def.name)).map(o => o.def.name), H.log(/Turtles|chooses|search/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("two Squees and Isamaru: different names: two found, both to my hand", () => {
+  const L = ['Squee, Goblin Nabob', 'Squee, Goblin Nabob', 'Isamaru, Hound of Konda'];
+  const H = mk({ me: ['Turtles Forever'].concat(L), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (const o of g.you.hand.concat(g.you.library).filter(o => L.includes(o.def.name))) if (o.zone !== 'library') g.move(o, 'library'); H.settle();
+  const r = H.cast('me:Turtles Forever', { pool: ['W', 'W', 'W', 'W'] });
+  const inHand = g.you.hand.map(o => o.def.name).sort();
+  check('one Squee and Isamaru', r && r.zone === 'graveyard' && JSON.stringify(inHand) === JSON.stringify(['Isamaru, Hound of Konda', 'Squee, Goblin Nabob']), [inHand, H.log(/Turtles|chooses|search/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Coram, the Undertaker: "Coram gets +X/+0, where X is the greatest power among creature cards in all graveyards." (filter.js
+// quantity); "During each of your turns, you may play a land and cast a spell from among cards in graveyards that were put there from
+// libraries this turn." (read/play_from_zone.js anyGy, landSep, milled 'lib'; rules.js: the owner's turn mark; Game#gyLands /
+// castFromOptions: every player's graveyard, Game#move / Game#cast borrow another player's card))
+console.log("Coram, the Undertaker: +X/+0 for the greatest power in graveyards; attacks: each player mills one; play a land and cast a spell from cards milled this turn");
+row("P/T: 0/5 with no creature card in a graveyard; 5/5 with op's Shivan Dragon in op's graveyard", () => {
+  const H = mk({ me: ['Coram, the Undertaker'], op: ['Shivan Dragon'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Coram, the Undertaker'); H.settle();
+  const a = H.pt('me:Coram, the Undertaker');
+  const sd = H.put('op:Shivan Dragon'); o.move(sd, 'graveyard'); H.settle();
+  const b = H.pt('me:Coram, the Undertaker');
+  check('0/5, then 5/5', a === '0/5' && b === '5/5', [a, b]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("my turn, op's Forest and Hill Giant put into op's graveyard from op's library: I play the Forest and cast the Giant (seven Mountains)", () => {
+  const H = mk({ me: ['Coram, the Undertaker', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain'], op: ['Hill Giant', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Coram, the Undertaker'); for (let i = 0; i < 7; i++) H.put('me:Mountain');
+  const hg = H.put('op:Hill Giant', 'library'), fo = H.put('op:Forest', 'library'); H.settle();
+  H.turn('me', { main1: () => { o.move(hg, 'graveyard'); o.move(fo, 'graveyard'); H.sim.makePilot({ interaction: 'fire' }).mainPhase(g); } });
+  check('the Forest played from op\'s graveyard, the Giant cast from it', g.bf.some(x => x.def.name === 'Forest') && g.bf.some(x => x.def.name === 'Hill Giant'), [g.bf.map(x => x.def.name), H.log(/Giant|Forest/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("two lands and two Giants milled from my own library: one land and one spell only", () => {
+  const H = mk({ me: ['Coram, the Undertaker', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Hill Giant', 'Hill Giant', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Coram, the Undertaker'); for (let i = 0; i < 8; i++) H.put('me:Mountain');
+  const ms = g.you.hand.concat(g.you.library).filter(x => x.def.name === 'Hill Giant' || x.def.name === 'Forest'); for (const x of ms) if (x.zone !== 'library') g.move(x, 'library'); H.settle();
+  let n = null;
+  H.turn('me', { main1: () => { for (const x of ms) g.move(x, 'graveyard'); H.sim.makePilot({ interaction: 'fire' }).mainPhase(g); n = [g.gyLands().length, g.castFromOptions().length]; } });
+  const c = nm => g.bf.filter(x => x.def.name === nm).length;
+  check('one Forest and one Giant on the battlefield; no more offered', c('Forest') === 1 && c('Hill Giant') === 1 && n[0] === 0 && n[1] === 0, [c('Forest'), c('Hill Giant'), n]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("a Hill Giant destroyed into op's graveyard (from the battlefield, not a library): not offered", () => {
+  const H = mk({ me: ['Coram, the Undertaker', 'Mountain', 'Mountain', 'Mountain', 'Mountain'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Coram, the Undertaker'); for (let i = 0; i < 4; i++) H.put('me:Mountain');
+  const hg = H.put('op:Hill Giant'); H.settle();
+  let n = null;
+  H.turn('me', { main1: () => { o.move(hg, 'graveyard'); n = g.castFromOptions().map(x => x.obj.def.name); } });
+  check('nothing offered', n && n.length === 0, n);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Coram attacks: each player mills a card (a Forest from op's library): I play it in my second main phase", () => {
+  const H = mk({ me: ['Coram, the Undertaker'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const co = H.put('me:Coram, the Undertaker'); co.sick = false;
+  const fo = H.put('op:Forest', 'library'); o.you.library.splice(o.you.library.indexOf(fo), 1); o.you.library.unshift(fo); H.settle();
+  let lands = null;
+  H.turn('me', { attack: [['me:Coram, the Undertaker', 'op']], main2: () => { lands = g.gyLands().map(x => x.def.name); } });
+  check('op\'s Forest milled and offered as my land', fo.zone === 'graveyard' && lands && lands.includes('Forest'), [fo.zone, lands, H.log(/mills|Coram/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Rukarumel, Biologist: "As Rukarumel enters, choose a creature type." / "Slivers you control and nontoken creatures you control are the
+// chosen type in addition to their other creature types. The same is true for creature spells you control and creature cards you own
+// that aren't on the battlefield." (read/change_type.js: the shape's scope.anyOf, layers.js fits; offBfChosen, filter.js subsOf))
+console.log("Rukarumel, Biologist: the chosen type on my Slivers and nontoken creatures, and on my creature cards off the battlefield");
+row("chosen type: on my Hill Giant, my Sliver token, the Gray Ogre in my graveyard and the Llanowar Elves in my hand; not on my Soldier tokens or op's Serra Angel", () => {
+  const H = mk({ me: ['Rukarumel, Biologist', 'Hill Giant', 'Gray Ogre', 'Llanowar Elves', 'Raise the Alarm', 'Mountain', 'Mountain', 'Mountain'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), F = require('../engine2/sim/filter');
+  const hg = H.put('me:Hill Giant'); const go = H.put('me:Gray Ogre', 'graveyard'); const le = H.put('me:Llanowar Elves', 'hand'); const sa = H.put('op:Serra Angel');
+  for (let i = 0; i < 3; i++) H.put('me:Mountain'); H.settle();
+  g.pilot.chooseCreatureType = () => 'dragon';
+  const ru = H.put('me:Rukarumel, Biologist', 'hand'); H.cast('me:Rukarumel, Biologist', { pool: ['W', 'U', 'B', 'R', 'G'] }); H.settle(); ru.sick = false;
+  H.activate('me:Rukarumel, Biologist', 0, { pool: [] });
+  H.cast('me:Raise the Alarm', { pool: ['W', 'W'] }); H.settle();
+  const sl = g.bf.find(o => o.isToken && o.def.name === 'Sliver'), so = g.bf.filter(o => o.isToken && o.def.name === 'Soldier');
+  const t = String(ru.chosenType || '').toLowerCase();
+  check('chosen dragon', t === 'dragon', ru.chosenType);
+  check('Hill Giant a Dragon Giant', F.subsOf(g, hg).includes('dragon') && F.subsOf(g, hg).includes('giant'), F.subsOf(g, hg));
+  check('the Sliver token a Dragon', !!sl && F.subsOf(g, sl).includes('dragon'), sl && F.subsOf(g, sl));
+  check('the Soldier tokens not', so.length === 2 && so.every(o => !F.subsOf(g, o).includes('dragon')), so.map(o => F.subsOf(g, o)));
+  check('Gray Ogre in the graveyard, Llanowar Elves in hand: Dragons', F.subsOf(g, go).includes('dragon') && F.subsOf(g, le).includes('dragon') && F.subsOf(g, le).includes('elf'), [F.subsOf(g, go), F.subsOf(g, le)]);
+  check("op's Serra Angel not", !F.subsOf(g, sa).includes('dragon'), F.subsOf(g, sa));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
