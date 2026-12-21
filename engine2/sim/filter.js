@@ -803,6 +803,7 @@ function matches(g, f, obj, src, ref, opts) {
   // Opponents have no board; the only things of theirs that exist are the stand-ins for what they cast.
   { const foreign = g.isForeign ? g.isForeign(obj) : !!obj.oppOwned; if (f.controller === 'opp' ? !foreign : (foreign && f.controller === 'you')) return false; }
   if (f.other && obj === src) return false;
+  if (f.otherHost && src && src.attachedTo && obj === src.attachedTo) return false;   // ea806f: "other than enchanted creature" (cards.js otherHost)
   const d = obj.def;
   const types = (f.types || []).map(lc).filter(t => t !== 'spell' && t !== 'card');
   // T326 (Nahiri, the Unforgiving: "creature or Equipment card" arrives as types ['creature'] + sub ['Equipment']): a subtype the words

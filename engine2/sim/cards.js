@@ -1931,6 +1931,9 @@ function finishDef(def) {
       const ts = f.types.map(lc), other2 = ts.find(t => t === 'artifact' || t === 'enchantment' || t === 'land');
       if (ts.includes('creature') && other2 && new RegExp('\\b' + other2 + ' creatures?\\b', 'i').test(a.text || '') && !new RegExp('\\b' + other2 + '(s)?(,| or| and) (a |an )?creatures?\\b', 'i').test(a.text || '')) f.typesAll = true;
     }
+    // ea806f (Secret Invasion): "target creature other than enchanted creature" (equipped too): the data's `other` names the Aura;
+    // the host is excluded as well (filter.js matches otherHost)
+    for (const e of flatE(a.effects)) { const f = e && e.target && e.target.object; if (f && f.other && /\btarget [a-z ]*?creatures? other than (?:the )?(?:enchanted|equipped) creature\b/i.test(e.text || a.text || '')) f.otherHost = true; }
     // a spell's "Add {R}{R}{R}" (Desperate Ritual) is its effect, not a mana ability (605.1: only activated or triggered abilities are)
     // (P11b) a mana ability that works from the hand ("Exile this card from your hand: Add {R}", Simian Spirit Guide): Game#sources
     if (isManaAbility(a) && a.cost && require('./read/activated').read(a, def).handExile) { (def.handMana = def.handMana || []).push(rec); return; }

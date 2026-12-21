@@ -179,6 +179,10 @@ function read(e, a, def, where, ptext, prev, effs) {
   // ── T326 (Infinite Reflection): "When this Aura enters attached to a creature, each other nontoken creature you control becomes a copy
   //    of that creature." (effects.js others_into_host: the creature it is attached to, 707.2 for good) and "Nontoken creatures you control
   //    enter as a copy of enchanted creature." (614.1c on every other nontoken creature of yours entering: Game#_entered, othersEnterHost) ──
+  // ── ea806f (Secret Invasion): "When this Aura enters, exile up to one target creature other than enchanted creature until this Aura
+  //    leaves the battlefield. Enchanted creature becomes a copy of that creature until this Aura leaves the battlefield.": the creature
+  //    the exile took (608.2h: as it last existed), on the Aura's host, for as long as the Aura stays on the battlefield: form 'aura_host'
+  if (t === 'enchanted creature becomes a copy of that creature until this aura leaves the battlefield' && prev && prev.op === 'exile' && prev.target && prev.target.n_targets) { rd.form = 'aura_host'; return rd; }
   if (a && a.kind === 'triggered' && t === 'each other nontoken creature you control becomes a copy of that creature' && /^when (?:this aura|~) enters attached to a creature, /.test(aw)) { rd.form = 'others_into_host'; return rd; }
   if (a && a.kind === 'replacement' && t === 'enter as a copy of enchanted creature' && aw.replace(/\.$/, '') === 'nontoken creatures you control enter as a copy of enchanted creature') { rd.form = 'others_enter_host'; return rd; }
   // ── "enter as a copy of" (a replacement, 614.1c) ──
@@ -488,7 +492,7 @@ function becomeOf(s0, def, e, prev, src) {
   // (copy-fx.js endUntapped: it ends once that creature untaps or leaves the battlefield, 611.2b)
   let tapDur = false; { const u = / for as long as that creature remains tapped$/.exec(s); if (u && /\bcopy of that creature for/.test(s)) { tapDur = true; s = s.slice(0, u.index); } }
   // (T234: "you may have ~ become a copy of that creature" after an effect that chose it: Kimahri)
-  const m = /^(?:then )?(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non-?[a-z]+ )?(?:(?:non-?[a-z]+ )?[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?(?: of the chosen (?:creature )?type| with an? counter on it)?|(it|that creature|that card|another creature you control|the sacrificed creature|the exiled creature|an? (?:[a-z]+ or )?[a-z]+ card from among those cards))( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(s);
+  const m = /^(?:then )?(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non-?[a-z]+ )?(?:(?:non-?[a-z]+ )?[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?(?: of the chosen (?:creature )?type| with an? counter on it)?|(it|that creature|that card|another creature you control|the sacrificed creature|the exiled creature|an? (?:[a-z]+ or )?[a-z]+ card from among those cards|an? (?:[a-z]+ )?card exiled with (?:it|~)))( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(s);
   if (!m) return null;
   const dur = pre || (m[9] ? m[9].trim().replace(/^until /, '') : null);
   const rd = { form: 'become', may: /^(?:then )?you may\b/.test(s), other: !!m[3], until: tapDur ? (dur ? 'unread' : 'tapped') : dur === 'end of turn' ? 'eot' : dur === 'your next turn' ? 'next_turn' : null, upTo: !!m[2] };
@@ -525,6 +529,9 @@ function becomeOf(s0, def, e, prev, src) {
   // e2 (Curie, Emergent Intelligence): "{1}{U}, Exile another nontoken artifact creature you control: ~ becomes a copy of the exiled
   // creature": the creature the cost exiled, now a card in exile (608.2h; Game#activate ctx.exiledWay)
   else if (m[8] === 'the exiled creature') { if (!/\bexile another (?:nontoken )?(?:[a-z]+ )?creature you control:/.test(lc(src || ''))) return { unread: 'becomes a copy of the exiled creature: no exile cost: ' + s }; rd.of = 'exiledWay'; }
+  // ea806f (Lazav, Wearer of Faces): "you may have Lazav become a copy of a creature card exiled with it until end of turn": one of the
+  // cards this permanent's own exiles marked (read/exile.js marks, 607.2a), chosen as it resolves
+  else if (/ card exiled with (?:it|~)$/.test(m[8] || '')) { const ty = /^an? (?:([a-z]+) )?card exiled/.exec(m[8]); if (ty[1] && !TYPES.has(ty[1])) return { unread: 'becomes a copy of: ' + m[8] }; rd.of = 'exiledWith'; rd.gyTypes = [ty[1] || 'permanent']; }
   else if (m[8] === 'that card') {
     // T240: "If you do, ~ becomes a copy of that card" (Scion of the Ur-Dragon, Shadow Kin): the card the effect before it put
     // into a graveyard or exile (a search, an exile), as it is now or as it last existed (608.2h)

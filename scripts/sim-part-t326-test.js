@@ -24138,5 +24138,47 @@ row('Vesuvan Doppelganger, AI: a blue copy with the upkeep ability after its upk
   check('a blue copy that still has the upkeep ability', !!vd.cloneOf && (vd.def.colors || []).join() === 'U' && (vd.def.triggers || []).some(r => /upkeep/i.test((r.a && r.a.text) || '')), [vd.def.name, vd.def.colors]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Lazav, Wearer of Faces: "Whenever Lazav attacks, exile target card from a graveyard, then investigate." / "Whenever you sacrifice a
+// Clue, you may have Lazav become a copy of a creature card exiled with it until end of turn." (read/exile.js marks; read/copy_permanent.js
+// rd.of 'exiledWith'; effects.js become))
+console.log("Lazav, Wearer of Faces: exiles op's Serra Angel as it attacks; cracking the Clue makes Lazav a Serra Angel until end of turn");
+for (const ai of [true, false]) row(`Lazav: attacks, exiles Serra Angel, Clue sacrificed: Lazav is a flying Serra Angel this turn, itself next turn, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Lazav, Wearer of Faces', 'Hill Giant'], op: ['Serra Angel'], op2: [] }, { ai, cards });
+  const g = H.G('me'); const sa = H.put('op:Serra Angel', 'graveyard'); const lz = H.put('me:Lazav, Wearer of Faces'); H.settle();
+  if (!ai) { H.ans.targets = 'Serra Angel'; H.ans.copy = 'Serra Angel'; H.ans.may = true; }
+  H.turn('me', { attack: [['me:Lazav, Wearer of Faces', 'op']], stop: 'main2' });
+  check('Serra Angel exiled with Lazav', sa.zone === 'exile' && sa.exiledWith === lz, [sa.zone, H.log(/Lazav|exile|Clue/, 6)]);
+  const clue = g.bf.find(x => x.def.name === 'Clue');
+  check('a Clue', !!clue, g.bf.map(x => x.def.name));
+  H.activate('me:Clue', clue.def.activated.findIndex(r => /Sacrifice/.test(r.a.text)), { keepTurn: true, pool: ['C', 'C'] }); H.settle();
+  check('Lazav is a flying Serra Angel', lz.def.name === 'Serra Angel' && g.hasKw(lz, 'flying'), [lz.def.name, H.log(/Lazav|copy|Clue/, 5)]);
+  H.turn('op', {});
+  check('next turn: Lazav again', lz.def.name === 'Lazav, Wearer of Faces', lz.def.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Lazav: a creature card in exile that Lazav did not exile is never copied', () => {
+  const H = mk({ me: ['Lazav, Wearer of Faces', 'Hill Giant'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Serra Angel', 'exile'); const lz = H.put('me:Lazav, Wearer of Faces'); H.settle();
+  g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Clue', types: 'Artifact — Clue', abilities_text: '{2}, Sacrifice this token: Draw a card.', colors: [] }), {}); H.settle();
+  const clue = g.bf.find(x => x.def.name === 'Clue');
+  H.activate('me:Clue', clue.def.activated.findIndex(r => /Sacrifice/.test(r.a.text)), { keepTurn: true, pool: ['C', 'C'] }); H.settle();
+  check('Lazav stays Lazav', lz.def.name === 'Lazav, Wearer of Faces', [lz.def.name, H.log(/Lazav|copy/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Secret Invasion: "When this Aura enters, exile up to one target creature other than enchanted creature until this Aura leaves the
+// battlefield. Enchanted creature becomes a copy of that creature until this Aura leaves the battlefield." (cards.js otherHost, filter.js;
+// read/copy_permanent.js form 'aura_host'; copy-fx.js whileOnBf))
+console.log("Secret Invasion: on my Hill Giant, exiles op's Serra Angel (never the Giant itself); the Giant is a Serra Angel until the Aura leaves");
+for (const ai of [true, false]) row(`Secret Invasion on Hill Giant: Serra Angel exiled, the Giant a flying Serra Angel; Aura destroyed: both back, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Secret Invasion', 'Hill Giant'], op: ['Serra Angel'], op2: [] }, { ai, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); const sa = H.put('op:Serra Angel'); H.settle();
+  if (!ai) H.ans.targets = 'Serra Angel';
+  const si = H.put('me:Secret Invasion', 'hand'); H.cast('me:Secret Invasion', { aim: 'me:Hill Giant' }); H.settle();
+  if (!ai) check('person: offered Serra Angel only (not the enchanted Hill Giant)', H.asked.some(a => /to exile \[Serra Angel\]$/.test(a)), H.asked);
+  check('Serra Angel exiled; Hill Giant is a flying Serra Angel', sa.zone === 'exile' && si.attachedTo === hg && hg.def.name === 'Serra Angel' && g.hasKw(hg, 'flying'), [sa.zone, hg.def.name, H.log(/Invasion|copy|exile/, 6)]);
+  g.move(si, 'graveyard'); H.settle();
+  check('Aura gone: Hill Giant again, Serra Angel back on the battlefield', hg.def.name === 'Hill Giant' && sa.zone === 'battlefield', [hg.def.name, sa.zone, H.log(/copy|return/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
