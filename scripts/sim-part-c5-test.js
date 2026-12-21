@@ -2760,5 +2760,40 @@ row("Stangg (3/4) with Bonesplitter and Holy Strength attacks op: the Twin gets 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Koh, the Face Stealer: enters: exile up to one other target creature; another nontoken creature dies: you may exile it; pay 1 life: choose a creature card exiled with Koh; Koh has all activated and triggered abilities of the last chosen card");
+function kohScene(oppCard) {
+  const N = 'Koh, the Face Stealer';
+  const H = mk({ me: [N, 'Hill Giant', 'Island x20'], op: [oppCard, 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const oc = H.put('op:' + oppCard); myTurn(H);
+  const k = H.put('me:' + N); H.settle();
+  return { H, g, o, k, oc, N };
+}
+row("Koh enters and exiles op's Blood Artist; pay 1 life: Blood Artist chosen; my Hill Giant dies: Koh drains 1 (Blood Artist's trigger) and may exile the Giant", () => {
+  const { H, g, o, k, oc, N } = kohScene('Blood Artist');
+  check('Blood Artist exiled with Koh', oc.zone === 'exile' && oc.exiledWith === k, [oc.zone, H.log(/Koh|exile/, 4)]);
+  const l0 = g.you.life; const ci = k.def.activated.findIndex(r => /Pay 1 life/i.test((r.a && r.a.text) || ''));
+  H.activate('me:' + N, ci, { pool: [], keepTurn: true }); H.settle();
+  check('paid 1 life; Blood Artist chosen', g.you.life === l0 - 1 && k.chosenCard === oc, [ci, l0 - g.you.life, k.chosenCard && k.chosenCard.def.name, H.log(/Koh|choose/, 4)]);
+  const hg = H.put('me:Hill Giant'); H.settle();
+  const me0 = g.you.life, op0 = o.you.life + H.G('op2').you.life;
+  g.destroy(hg); H.settle();
+  check('Hill Giant died: I gained 1, an opponent lost 1', g.you.life === me0 + 1 && o.you.life + H.G('op2').you.life === op0 - 1, [g.you.life - me0, op0 - o.you.life - H.G('op2').you.life, H.log(/Koh|loses|gain|Blood/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Koh exiles op's Prodigal Pyromancer and chooses it: Koh has '{T}: deal 1 damage to any target'", () => {
+  const { H, g, k, oc } = kohScene('Prodigal Pyromancer');
+  const ci = k.def.activated.findIndex(r => /Pay 1 life/i.test((r.a && r.a.text) || ''));
+  H.activate('me:Koh, the Face Stealer', ci, { pool: [], keepTurn: true }); H.settle();
+  const acts = g.activatedRecs ? g.activatedRecs(k) : null;
+  const has = (g.grantedAbilities ? g.grantedAbilities(k) : acts || []).some(r => /deals 1 damage to any target/i.test((r.a && r.a.text) || ''));
+  check("Koh has Prodigal Pyromancer's ability", k.chosenCard === oc && has, [k.chosenCard && k.chosenCard.def.name, has]);
+  const rec = g.grantedAbilities(k).find(r => /deals 1 damage to any target/i.test((r.a && r.a.text) || ''));
+  k.sick = false; const lives0 = H.t.games.map(h => h.you.life).reduce((x, y) => x + y, 0);
+  const info = rec && g.activatable(k, rec); if (info) { g.activate(k, rec, info); H.settle(); }
+  const lives1 = H.t.games.map(h => h.you.life).reduce((x, y) => x + y, 0);
+  check('activated through Koh: Koh tapped, 1 damage dealt', !!info && k.tapped && lives1 === lives0 - 1, [!!info, k.tapped, lives0 - lives1, H.log(/Koh|damage/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

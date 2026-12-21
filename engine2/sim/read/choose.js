@@ -383,6 +383,10 @@ const PILE_ATTACK = /^at the beginning of combat on each opponent'?s turn, separ
 function read(e, a, def) {
   if (!e || e.op !== 'choose') return null;
   const w = words(e, a), key = w + '|' + lc(a && a.text) + '|' + (e.choice || '') + '|' + ((a && a.kind) || '');
+  // c5c34c (Koh, the Face Stealer): "Pay 1 life: Choose a creature card exiled with ~.": the pick (obj.chosenCard; effects.js choose
+  // 'exiled_with_pick'), which read/grant_ability.js inheritOf 'chosenCard' then gives ~ the abilities of
+  { const nm = lc(def && (def.frontName || def.name)).split(',')[0].trim();
+    if (a && a.kind === 'activated' && nm && (w === 'choose a creature card exiled with ' + nm || w === 'choose a creature card exiled with this creature')) { e.rd = { key, form: 'exiled_with_pick', kind: 'creature' }; return e.rd; } }
   // c5c34c (Winter's Chill): "Choose X target attacking creatures. For each of those creatures, its controller may pay {1} or {2}. If that
   // player doesn't, destroy that creature at end of combat. If that player pays only {1}, prevent all combat damage that would be dealt
   // to and dealt by that creature this combat.": X targets (announced: effects.js choose 'winters_chill'); each controller's payment

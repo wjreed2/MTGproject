@@ -314,6 +314,10 @@ function inheritOf(at, def) {
   // trip3 (Locus of Enlightenment): "~ has each activated ability of the exiled cards used to craft it. You may activate each of those
   // abilities only once each turn." (702.167c: the cards its craft exiled, Game craftedWith; once: each inherited ability its own idx)
   if (/^(?:this (?:artifact|creature|permanent|land)|it|~) has each activated ability of the exiled cards used to craft it\. you may activate each of those abilities only once each turn$/.test(t)) return { zone: 'crafted', whats: null, once: true };
+  // c5c34c (Koh, the Face Stealer): "~ has all activated and triggered abilities of the last chosen card": the card its "Pay 1 life:
+  // Choose a creature card exiled with ~" chose last (obj.chosenCard, effects.js choose 'exiled_with_pick'), while it is still exiled
+  // with ~ (Game#inheritFrom 'chosenCard'); its triggered abilities too (trig: Game#watchGrantRecs)
+  if (/^~ has all activated and triggered abilities of the last chosen card$/.test(t)) return { zone: 'chosenCard', whats: null, trig: true };
   let m = /^(?:as long as (.+?), )?(?:this (?:creature|artifact|permanent)|it|~) has all activated abilities of (.+)$/.exec(t);
   if (!m) return null;
   const cond = m[1] || null, src = m[2];

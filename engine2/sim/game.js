@@ -332,6 +332,9 @@ class Game {
       const hs = k.attached ? (k.src.attachedTo && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(k.g || this, k.filter, o, k.src));
       for (const h of hs) if (!this.lostSince(h, k.src.ts)) { m = m || new Map(); if (!m.has(h)) m.set(h, []); m.get(h).push(k.rec); }
     }
+    // c5c34c (Koh, the Face Stealer): the triggered abilities of the card it has the abilities of (read/grant_ability.js inheritOf trig)
+    for (const o of this.bf) { const ih = o.def.inherits; if (!ih || !ih.trig || o.neutered || o.phasedOut) continue;
+      for (const c of this.inheritFrom(o)) for (const rec of c.def.triggers || []) { m = m || new Map(); if (!m.has(o)) m.set(o, []); m.get(o).push(rec); } }
     return m;
   }
   active(obj, rec) {
@@ -1181,6 +1184,7 @@ class Game {
     const fits = c => !inh.whats || inh.whats.some(w => w === 'historic' ? false : (c.def.subLc || []).includes(w) || c.def.types.has(w));
     if (inh.zone === 'top') { const c = this.you.library[0]; return c && fits(c) ? [c] : []; }
     if (inh.zone === 'crafted') return (obj.craftedWith || []).filter(c => c && c.zone === 'exile' && c !== obj);   // trip3 (Locus of Enlightenment)
+    if (inh.zone === 'chosenCard') { const c = obj.chosenCard; return c && c.zone === 'exile' && c.exiledWith === obj ? [c] : []; }   // c5c34c (Koh, the Face Stealer)
     if (inh.zone === 'chosen') { const cp = obj.chosenPerm, c = cp && cp.o; return c && c !== obj && c.zone === 'battlefield' && (c.moves || 0) === cp.moves && !c.phasedOut ? [c] : []; }   // T326 (Scheming Fence)
     if (inh.zone === 'exile') return (this.table && !inh.own ? this.table.games : [this]).flatMap(h => h.you.exile).filter(c => (inh.counter ? ((c.counters || {})[inh.counter] || 0) > 0 : (c.exiledWith === obj || obj.imprinted === c)) && fits(c));   // (e2 Rex: inh.counter, any card in exile with that counter)
     if (inh.zone === 'battlefield') {

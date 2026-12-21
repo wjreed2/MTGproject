@@ -12353,6 +12353,16 @@ const OPS = {
     // "The Ring tempts you" filed as a choice of Ring-bearer.
     if (rd.form === 'ring') return !ctx.announcing && ringTempts(g);
     if (rd.form === 'vote') return !ctx.announcing && !!ctx.votes;   // T69: runVote cast the votes as the ability began to resolve
+    if (rd.form === 'exiled_with_pick') {   // c5c34c (Koh, the Face Stealer; read/choose.js)
+      if (ctx.announcing) return false;
+      const src = ctx.src, cs = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(c => c.exiledWith === src && c.def.types.has(rd.kind));
+      if (!cs.length) { g.note(`    no ${rd.kind} card exiled with ${src.def.name}`); return false; }
+      // the AI: the card with the most activated and triggered abilities, the greatest mana value next
+      const worth = c => ((c.def.activated || []).length + (c.def.triggers || []).length) * 10 + (c.def.mv || 0);
+      const pick = (g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, cs, 1, 'choose') || [])[0] : null) || cs.slice().sort((p, q) => worth(q) - worth(p))[0];
+      src.chosenCard = pick; g.dirty(); g.note(`    ${src.def.name} chooses ${pick.def.name}`);
+      return true;
+    }
     if (rd.form === 'winters_chill') {   // c5c34c (Winter's Chill; read/choose.js)
       if (ctx.announcing) {
         // X target attacking creatures (X as cast, 107.3m; capped by read/restriction.js x_max snow_lands): the AI the attackers aimed
