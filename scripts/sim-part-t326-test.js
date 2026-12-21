@@ -25740,5 +25740,25 @@ row("Three Dog attacks alone: the AI doesn't pay or sacrifice (no other attacker
   check('Rancor stays on Three Dog; no tokens', r.zone === 'battlefield' && r.attachedTo === td && !g.bf.some(o => o.isToken), [r.zone, H.log(/Three Dog|declines|Rancor/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Chef's Kiss: "Gain control of target spell that targets only a single permanent or player. Copy it, then reselect the targets at random for
+// the spell and the copy. The new targets can't be you or a permanent you control." (read/gain_control.js spell single; read/copy_spell.js kiss))
+console.log("Chef's Kiss: steal a single-target spell, copy it, both re-aimed at random away from me and mine");
+row("op's Lightning Bolt at my Hill Giant: Kiss takes it; the Bolt and its copy hit op/op2 or their creatures, never me or mine", () => {
+  const H = mk({ me: ["Chef's Kiss", 'Hill Giant'], op: ['Lightning Bolt', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  const hg = H.put('me:Hill Giant'); H.put('op:Gray Ogre'); H.settle();
+  g.rng = (() => { let i = 0; const v = [0.99, 0.0]; return () => v[i++ % v.length]; })();
+  H.respondWith('me', "Chef's Kiss");
+  H.cast('op:Lightning Bolt', { pool: 'R', aim: hg }); H.settle();
+  check('I responded with Chef\'s Kiss and took the Bolt', H.log(/gains control of Lightning Bolt/i, 40).length > 0 && !H.asked.some(x => /NOT CASTABLE/.test(x)), [H.asked, H.log(/Kiss|control/i, 6)]);
+  check('my Hill Giant lives, my life is untouched', g.bf.includes(hg) && hg.damage === 0 && g.you.life === 40, [g.bf.map(o => o.def.name), hg.damage, g.you.life]);
+  const dealt = (40 - og.you.life) + (40 - o2.you.life) + (og.bf.some(o => o.def.name === 'Gray Ogre') ? 0 : 3);
+  check('two Bolts (the stolen one and its copy) went elsewhere: 6 damage among op, op2 and Gray Ogre', dealt === 6, [40 - og.you.life, 40 - o2.you.life, og.bf.map(o => o.def.name), H.log(/Bolt|now targets|keeps|copy|control/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Kiss with nothing to take (no spell on the stack): can't be cast", () => {
+  const H = mk({ me: ["Chef's Kiss"], op: [] }, { ai: true, cards });
+  check('no target: not castable', H.cast("me:Chef's Kiss", { pool: 'RRR' }) === null, H.log(/Kiss/i, 4));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

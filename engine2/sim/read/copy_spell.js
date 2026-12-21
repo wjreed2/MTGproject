@@ -196,6 +196,11 @@ function classify(e, rd, w0, a, def) {
   // controls, if another opponent controls one or more nonland permanents that spell could target, choose one of those permanents. Copy
   // that spell. The copy targets the chosen permanent.": one copy aimed at a nonland permanent of another opponent (effects.js rd.aimOtherOpp;
   // none: no copy, as the intervening if, 603.4)
+  // T326 (Chef's Kiss): "Gain control of target spell that targets only a single permanent or player. Copy it, then reselect the targets at
+  // random for the spell and the copy. The new targets can't be you or a permanent you control.": the spell the control change took (its
+  // pick), copied once; each one's target chosen again at random among its legal targets other than you and yours (effects.js 'kiss')
+  if (/^copy it, then reselect the targets at random for the spell and the copy(?:\. the new targets can'?t be you or a permanent you control)?$/.test(w) && /^gain control of target spell that targets only a single permanent or player\. copy it, then reselect the targets at random for the spell and the copy\. the new targets can'?t be you or a permanent you control\.?$/.test(lc(a && a.text).trim()))
+    return set('kiss', { copier: 'you', n: { k: 'fixed', n: 1 } });
   if (/^choose one of those permanents\. copy that spell\. the copy targets the chosen permanent$/.test(w) && /^whenever you cast an instant or sorcery spell that targets only a single nonland permanent an opponent controls, if another opponent controls one or more nonland permanents that spell could target, /.test(lc(at).trim()))
     return set('copy', { src: 'evt', what: 'spell', spells: [{ types: ['instant', 'sorcery'], notTypes: [], colours: [] }], copier: 'you', newTargets: 'forced', n: { k: 'fixed', n: 1 }, aimOtherOpp: true });
   // c5c34c (Radiate / Radiant Performer): "Choose target instant or sorcery spell [spell or ability] that targets only a single permanent or

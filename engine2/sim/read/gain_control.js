@@ -193,6 +193,8 @@ function readWords0(s0, at, def) {
   // T72: a spell on the stack changes controller (Commandeer, Aethersnatch; Invert Polarity's "that spell" is the target its
   // flip's other branch counters): effects.js stealSpell; "you may choose new targets for it" (the sentence after, or the
   // data's own choose effect: read/choose.js 'by') is the new controller's choice (707.10c's way, copyTargets)
+  // T326 (Chef's Kiss): "gain control of target spell that targets only a single permanent or player" (rd.single: effects.js targetCount)
+  if (/^gain control of target spell that targets only a single permanent or player$/.test(s)) return { form: 'spell', kind: null, single: true, newTargets: 'keep', dur: 'perm' };
   if ((m = /^(?:if you win the flip, )?gain control of (target|that) (noncreature |instant or sorcery )?spell(?:(?:\.| and) you may choose new targets for it)?$/.exec(s))) {
     if (m[1] === 'that' && !/^choose target spell\b/.test(lc(def && def.text))) return null;
     return { form: 'spell', kind: (m[2] || '').trim() || null, newTargets: /\byou may choose new targets for it\b/.test(s + ab) ? 'may' : 'keep', dur: 'perm' };

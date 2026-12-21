@@ -5054,7 +5054,8 @@ const OPS = {
     // this is cast (601.2c) and still has to be on the stack and legal as this resolves (608.2b)
     if (rd.form === 'spell') {
       const fits = it => it && it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && it.obj !== ctx.src && it.ctx !== ctx && T.stack.includes(it)
-        && (rd.kind !== 'noncreature' || !it.obj.def.types.has('creature')) && (rd.kind !== 'instant or sorcery' || it.obj.def.types.has('instant') || it.obj.def.types.has('sorcery'));
+        && (rd.kind !== 'noncreature' || !it.obj.def.types.has('creature')) && (rd.kind !== 'instant or sorcery' || it.obj.def.types.has('instant') || it.obj.def.types.has('sorcery'))
+        && (!rd.single || targetCount(it) === 1);   // (T326 Chef's Kiss: "that targets only a single permanent or player")
       if (ctx.announcing) {
         const cs = T.stack.filter(fits);
         let it = ctx.aim && fits(ctx.aim) ? ctx.aim : cs.length && g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, cs, ctx.src, 'Gain control of') : null;
@@ -9885,6 +9886,29 @@ const OPS = {
       const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot', trigger: { a: { kind: 'triggered', trigger: { event: 'activates_ability', subject: { text: 'loyalty ability' }, controller_scope: 'you' }, effects: [eff], text } } }, null);
       em.obj.def.triggers[0].once = true;
       g.note('    the next loyalty ability activated this turn is copied');
+      return true;
+    }
+    // T326 (Chef's Kiss, read/copy_spell.js 'kiss'): the spell the control change before it took (still on the stack), copied once; then the
+    // spell's and the copy's one target each chosen again at random among the legal targets other than g and g's permanents (none: it stays)
+    if (rd.form === 'kiss') {
+      if (ctx.announcing) return false;
+      const T = g.table; if (!T) return false;
+      const it = [...(ctx.picked || new Map()).values()].flat().find(x => x && x.kind === 'spell' && T.stack.includes(x) && x.g === g);
+      if (!it) return false;
+      const before = T.stack.length;
+      copyStackSpell(g, it, 1, null, { newTargets: 'keep', noTwin: true });
+      const cp = T.stack.length > before ? T.stack[T.stack.length - 1] : null;
+      const rnd = () => (g.rng ? g.rng() : Math.random());
+      for (const x of [it, cp]) {
+        if (!x) continue;
+        const ra = retargetAims(g, x)[0]; if (!ra) continue;
+        const mine = y => (isPlayerAim(y) ? y.player : (y.home || g)) === g;
+        const pool = [ra.was].concat(ra.cands).filter(y => !mine(y));
+        if (!pool.length) { g.note(`    ${stackObj(x).def.name}: no legal target other than ${g.name} or theirs; its target stays`); continue; }
+        const to = pool[Math.floor(rnd() * pool.length)];
+        if (to === ra.was || (isPlayerAim(to) && isPlayerAim(ra.was) && to.player === ra.was.player)) { g.note(`    ${stackObj(x).def.name} keeps its target (chosen again at random)`); continue; }
+        setRetarget(g, { it: x, k: ra.k, was: ra.was, to });
+      }
       return true;
     }
     const T = g.table;
