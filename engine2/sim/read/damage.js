@@ -412,7 +412,7 @@ function sourceOf(subj, def, hd, prev) {
   if (/^(?:equipped|enchanted) creature$/.test(s)) return { from: 'host' };
   if (/^that creature$|^the creature$|^that permanent$|^that source$/.test(s)) return { from: 'evt' };
   if (/^the chosen creature$|^the creature you chose$/.test(s)) return { from: 'chosen' };
-  if (/^(?:it|he|she|they)$/.test(s)) {
+  if (/^(?:it|he|she|they|him|her)$/.test(s)) {   // (trip3 Elektra, Femme Fatale: "you may have her deal …")
     // "it" is the trigger's subject when that is another object ("whenever equipped creature attacks, it deals …"), else this
     if (hd && /^(?:whenever|when) (?:equipped|enchanted) creature\b/.test(hd)) return { from: 'host' };
     if (hd && /^(?:whenever|when) (?:a|an|another|one or more|each|target|that)\b|^(?:whenever|when) this [a-z]+ or another\b/.test(hd) && !/^(?:whenever|when) (?:a|an) (?:player|opponent|source)\b/.test(hd)) return { from: 'evt' };

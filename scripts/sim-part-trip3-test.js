@@ -2976,6 +2976,17 @@ row("Beckoning Will-o'-Wisp: only the creature attacking the last chosen player 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Elektra, Femme Fatale: "you may have her deal 2 damage to you. When you do, she deals 4 damage to target creature": paid at 40 life, declined at 2', () => {
+  for (const life of [40, 2]) {
+    const H = mk({ me: ['Elektra, Femme Fatale'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('op:Hill Giant'); g.you.life = life;
+    H.put('me:Elektra, Femme Fatale', 'hand'); H.cast('me:Elektra, Femme Fatale', { pool: ['R', 'C', 'C', 'C'] }); H.settle();
+    const giant = H.bf('op').includes('Hill Giant');
+    check(life + ' life: ' + (life === 40 ? '2 damage to me, the Giant dies' : 'declined, the Giant lives'), life === 40 ? (g.you.life === 38 && !giant) : (g.you.life === 2 && giant), [g.you.life, giant, H.log(/damage/)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
