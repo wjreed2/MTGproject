@@ -25813,5 +25813,45 @@ row("no spare mana after casting it: pays nothing, no counters, nothing exiled",
   check('Bolt still in the graveyard', bolt.zone === 'graveyard', bolt.zone);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// T326 (Mirror Match): "Cast this spell only during the declare blockers step. For each creature attacking you or a planeswalker you
+// control, create a token that's a copy of that creature and that's blocking that creature. Exile those tokens at end of combat."
+// (read/repeat_for_each.js 'mirror_block'; pilot: cast once blocks are declared when an attacker faces it)
+console.log("Mirror Match: a blocking token copy of each creature attacking you, exiled at end of combat");
+row("op attacks me with Hill Giant and Horned Turtle: Mirror Match after blocks, the Giants trade, the Turtle copy is exiled at end of combat, I take nothing", () => {
+  const H = mk({ me: ['Mirror Match', 'Island', 'Island', 'Island', 'Island', 'Island', 'Island'], op: ['Hill Giant', 'Horned Turtle'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  for (let i = 0; i < 6; i++) H.put('me:Island');
+  H.put('me:Mirror Match', 'hand');
+  const hg = H.put('op:Hill Giant'), ht = H.put('op:Horned Turtle'); H.settle();
+  { const base = H.sim.makePilot({ interaction: 'fire' }); g.pilot.respond = (gg, v) => base.respond.call(g.pilot, gg, v); }   // (the AI's own responses, as sim-part-t162)
+  const life = g.you.life;
+  let midTokens = null;
+  H.turn('op', { attack: [['op:Hill Giant', 'me'], ['op:Horned Turtle', 'me']] });
+  check('Mirror Match cast', H.log(/cast Mirror Match/, 40).length >= 1, H.log(/Mirror|block|token/i, 12));
+  check('no damage to me', g.you.life === life, [life, g.you.life]);
+  check('op\'s Hill Giant died (blocked by its copy)', hg.zone === 'graveyard', hg.zone);
+  check('Horned Turtle still alive', ht.zone === 'battlefield', ht.zone);
+  check('no token copies left on my battlefield', !g.bf.some(o => o.isToken), g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("cast only during the declare blockers step: not castable in my main phase", () => {
+  const H = mk({ me: ['Mirror Match', 'Island', 'Island', 'Island', 'Island', 'Island', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (let i = 0; i < 6; i++) H.put('me:Island');
+  const mm = H.put('me:Mirror Match', 'hand'); H.settle();
+  check('not castable now', !g.castable(mm, 'hand'), 'castable');
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op attacks op2, not me: Mirror Match stays in my hand", () => {
+  const H = mk({ me: ['Mirror Match', 'Island', 'Island', 'Island', 'Island', 'Island', 'Island'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (let i = 0; i < 6; i++) H.put('me:Island');
+  const mm = H.put('me:Mirror Match', 'hand');
+  H.put('op:Hill Giant'); H.settle();
+  { const base = H.sim.makePilot({ interaction: 'fire' }); g.pilot.respond = (gg, v) => base.respond.call(g.pilot, gg, v); }
+  H.turn('op', { attack: [['op:Hill Giant', 'op2']] });
+  check('still in hand', mm.zone === 'hand', mm.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

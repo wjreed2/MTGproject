@@ -3806,6 +3806,15 @@ function makePilot(options) {
       if (v.step === 'blockers' && v.fights) {
         const fs = v.fights, mine = g === fs.ag;
         if (!mine && ex('fog')) { const f = P.chooseFog(g, fs) || P.chooseGambit(g, fs); if (f) return f; }
+        // T326 (Mirror Match): a spell that makes a token copy blocking each creature attacking us (effects.js 'mirror_block'), cast
+        // once blockers are declared when at least one attacker is ours to face
+        if (!mine && fs.assign && fs.assign.some(([a, p]) => a && a.zone === 'battlefield' && a.attacking && p && !p.dead && p.game === g)) {
+          const RRF = require('./read/repeat_for_each');
+          for (const o of g.you.hand) {
+            if (o.def.isPermanent || !spellEffects(o.def).some(e => e.op === 'repeat_for_each' && (RRF.read(e, { text: o.def.text || '' }, o.def) || {}).form === 'mirror_block')) continue;
+            const info = handCast(g, o); if (info) return { obj: o, info };
+          }
+        }
         if (!mine && ![...fs.blocks.values()].some(b => b.dg === g)) return null;
         const pairs = [...fs.blocks].filter(([a]) => a.zone === 'battlefield').map(([att, block]) => ({ att, block }));
         const unblocked = mine ? fs.assign.filter(([a, p]) => a.zone === 'battlefield' && p && !p.dead && !fs.blocks.has(a)).map(([att, opp]) => ({ att, opp })) : [];

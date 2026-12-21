@@ -10571,6 +10571,28 @@ const OPS = {
       g.sba && g.sba();
       return made.length > 0;
     }
+    // T326 (Mirror Match; read/repeat_for_each.js 'mirror_block'): each creature attacking this player or a planeswalker they control
+    // (the combat's assignment, Table#fights) copied as a token that enters blocking that creature (506.3: never declared, so no
+    // block triggers or costs); the tokens are ctx.last for "Exile those tokens at end of combat"
+    if (rd.form === 'mirror_block') {
+      if (ctx.announcing) return false;
+      const T = g.table, fs = T && T.fights;
+      if (!fs || !fs.ag || fs.ag === g || !fs.assign) { g.note('    no creature is attacking you'); ctx.last = []; return false; }
+      const ag = fs.ag, made = [];
+      for (const [att, opp] of fs.assign) {
+        if (!att || att.zone !== 'battlefield' || !att.attacking || !opp || opp.dead || opp.game !== g) continue;
+        const tk = g.createToken(copiableOf(att), {});
+        if (!tk || tk.zone !== 'battlefield') continue;
+        made.push(tk);
+        const b = fs.blocks.get(att) || { dg: g, blockers: [] };
+        b.blockers.push(tk); fs.blocks.set(att, b);
+        if (ag.combat) { if (ag.combat.blocked) ag.combat.blocked.add(att); }
+        tk.blocking = ag.turnKey; tk.foughtTurn = T.turnId(); (tk.blockingAtts = tk.blockingAtts || []).push(att);
+        g.note(`    a token copy of ${att.def.name} enters blocking it`);
+      }
+      ctx.last = made; g.dirty();
+      return made.length > 0;
+    }
     if (rd.form === 'copy_attached_made') {
       if (ctx.announcing) return false;
       const src = ctx.src, twin = (ctx.last || []).find(o => o && o.isToken && o.zone === 'battlefield' && (o.home || g).isCreature(o));

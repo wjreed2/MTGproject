@@ -745,6 +745,12 @@ function read(e, a, def) {
   if (/^for each other attacking creature you control, create a token that'?s a copy of that aura attached to that creature$/.test(s) && SAC_AURA.test(lc((a && a.text) || ''))) {
     const rd0 = { form: 'sac_aura_each', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
   }
+  // T326 (Mirror Match): "For each creature attacking you or a planeswalker you control, create a token that's a copy of that creature
+  // and that's blocking that creature.": each such attacker copied, the token put onto the battlefield blocking it (509.1 does not
+  // apply: it was never declared as a blocker; 506.3); the tokens are ctx.last ("those tokens", read/exile.js later) (effects.js 'mirror_block')
+  if (/^for each creature attacking you or a planeswalker you control, create a token that'?s a copy of that creature and that'?s blocking that creature$/.test(s)) {
+    const rd0 = { form: 'mirror_block', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
+  }
   if (/^for each aura and equipment attached to [^,]+, create a token that'?s a copy of it attached to .+$/.test(s) && COPY_ATTACHED.test(lc((a && a.text) || ''))) {
     const rd0 = { form: 'copy_attached_made', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
   }
