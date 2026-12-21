@@ -1024,6 +1024,8 @@ function read(e, a, def, where) {
   // T158: "Any player may activate this ability" is who may activate it (read/any_activate.js, Game#activatable), not part of
   // what the ability does: the sentence is read without it.
   if (AA_SENT.test(e.text || '') || AA_SENT.test(at)) { e = Object.assign({}, e, { text: String(e.text || '').replace(AA_SENT, '').trim() }); at = at.replace(AA_SENT, '').trim(); }
+  // T326 (Tahngarth, First Mate): "<it> is attacking that player or planeswalker" after the lend: the control change's (effects.js gain_control 'lend_attack')
+  { const m = /\bhave that opponent gain control of ([^.]+?) until end of combat\. if you do, choose a player or planeswalker that opponent is attacking\. \1 is attacking that player or planeswalker\b/.exec(lc(at)); if (m && new RegExp('^(?:' + m[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '|~) is attacking that player or planeswalker\\.?$').test(lc(e.text || '').trim().replace(lc((def && def.name) || '') || /$^/, '~'))) return { key, form: 'by', by: 'gain_control' }; }
   const ot = (e.target && e.target.object && e.target.object.text) || '';
   const rd = { key, k: e.restriction_kind || 'other', binds: bindsOf(e, a), dur: durOf(e, a), kws: kwsFor(e, a), st: null, form: null, subject: subjectOf(e) };
   // "This creature enters tapped" as a replacement (not "creatures your opponents control enter tapped"): Game#_entersTapped.

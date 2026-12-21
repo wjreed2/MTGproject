@@ -25585,5 +25585,38 @@ row("op casts Lightning Bolt at my Grizzly Bears: I exchange, choose a new targe
   check('the Bolt is back in its owner\'s graveyard', og.you.graveyard.some(o => o.def.name === 'Lightning Bolt'), og.you.graveyard.map(o => o.def.name));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Tahngarth, First Mate: "Whenever an opponent attacks with one or more creatures, if Tahngarth is tapped, you may have that opponent gain
+// control of Tahngarth until end of combat. If you do, choose a player or planeswalker that opponent is attacking. Tahngarth is attacking
+// that player or planeswalker." (read/gain_control.js lend_attack; read/choose.js + read/restriction.js by; Game#takeControl eoc))
+console.log("Tahngarth, First Mate: lent to an attacking opponent until end of combat, attacking one of its defenders");
+row("tapped Tahngarth; op attacks op2: Tahngarth joins op's attack on op2 and comes back after combat", () => {
+  const H = mk({ me: ['Tahngarth, First Mate'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  H.put('me:Tahngarth, First Mate'); H.put('op:Hill Giant'); H.settle();
+  g.bf.find(o => o.def.name === 'Tahngarth, First Mate').tapped = true;
+  const l2 = o2.you.life, l1 = g.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'op2']] });
+  check('op2 took Hill Giant (3) + Tahngarth (5); I took nothing', o2.you.life === l2 - 8 && g.you.life === l1, [l2 - o2.you.life, l1 - g.you.life, H.log(/Tahngarth|attack|control/i, 10)]);
+  check('Tahngarth is mine again after combat', g.bf.some(o => o.def.name === 'Tahngarth, First Mate') && !og.bf.some(o => o.def.name === 'Tahngarth, First Mate'), [g.bf.map(o => o.def.name), og.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op attacking only me: Tahngarth is not lent", () => {
+  const H = mk({ me: ['Tahngarth, First Mate'], op: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Tahngarth, First Mate'); H.put('op:Hill Giant'); H.settle();
+  g.bf.find(o => o.def.name === 'Tahngarth, First Mate').tapped = true;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('Tahngarth never left me (op attacks only me)', !H.log(/controls Tahngarth until end of combat/i, 40).length && g.bf.some(o => o.def.name === 'Tahngarth, First Mate'), H.log(/Tahngarth/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("untapped Tahngarth: the trigger's 'if Tahngarth is tapped' fails: not lent", () => {
+  const H = mk({ me: ['Tahngarth, First Mate'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o2 = H.G('op2');
+  H.put('me:Tahngarth, First Mate'); H.put('op:Hill Giant'); H.settle();
+  const l2 = o2.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'op2']] });
+  check('op2 took only Hill Giant (3); Tahngarth stayed with me', o2.you.life === l2 - 3 && !H.log(/controls Tahngarth until end of combat/i, 40).length, [l2 - o2.you.life, H.log(/Tahngarth/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

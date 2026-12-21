@@ -10573,6 +10573,9 @@ class Game {
     // the end of this turn, whoever's it is: in the cleanup step (514.2), after the end step's triggers have resolved (T326:
     // Angrath, the Flame-Chained's "sacrifice it at the beginning of the next end step" sees it still under this player)
     if (opts.temp) { const back = () => { if (n.stolen) { n.damage = 0; n.stolen.back(); } }; back.cleanup = true; ((this.table && this.table.active) || this).endStep.push(back); }
+    // T326 (Tahngarth, First Mate): "until end of combat": back as the combat phase ends (Game#_eocBack: its end of combat step, or the
+    // combat phase ended at once), else at cleanup (no combat phase left this turn)
+    if (opts.eoc) { const back = () => { if (n.stolen) n.stolen.back(); }; const A = (this.table && this.table.active) || this; (A.eocBack = A.eocBack || []).push(back); back.cleanup = true; A.endStep.push(back); }
     this.emit('gained_control', { controller: 'you', obj: n, from: h });   // c5c34c (Risky Move: "when you gain control of this … from another player", read/trigger_state_trigger.js)
     return n;
   }
@@ -11828,6 +11831,8 @@ class Game {
    * attackers and blockers are removed from combat, and the turn goes on to its second main phase (the end of combat step is
    * not played: no "at end of combat" trigger).
    */
+  /** "Until end of combat" control changes end (Game#takeControl eoc). */
+  _eocBack() { const L = this.eocBack; if (!L || !L.length) return; this.eocBack = []; for (const b of L) b(); this.flush(); }
   _endTheCombat(err) {
     const T = this.table, it = err.item;
     if (T) {
@@ -11837,6 +11842,7 @@ class Game {
     }
     for (const h of (T ? T.games : [this])) { for (const o of h.bf) { o.attacking = false; if (o.blocking) o.blocking = null; if (o.blockingAtts) o.blockingAtts = null; } h.combat = null; h.dirty(); }
     this.note(`    the combat phase ends${err.endCombat && err.endCombat.by ? ' (' + err.endCombat.by.name + ')' : ''}: the stack is exiled`);
+    this._eocBack();
     if (T) for (const h of T.games) if (!h.eliminated) h.sba();
   }
   _turnSteps(extra) {
@@ -12272,6 +12278,7 @@ class Game {
       this.table.step = 'end_combat'; this.flush();
     }
     { const fought = (this.table ? this.table.games : [this]).flatMap(h => h.bf.filter(o => o.attacking || (o.blocking && o.blocking === this.turnKey))); this.emit('end_combat', { controller: 'you', fought }); this.flush(); }   // P31f: "at end of combat" (511.1; read/trigger_turn_ends.js)
+    this._eocBack();   // T326 (Tahngarth): "until end of combat" control ends
     for (const o of this.bf.slice()) if (o.attacking && this.hasKw(o, 'decayed')) { this.note(`    ${o.def.name} is sacrificed (decayed)`); this.sacrifice(o); }
     for (const o of this.bf) o.attacking = false;
     this.combat = null; this.dirty();

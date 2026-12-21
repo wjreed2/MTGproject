@@ -4978,6 +4978,24 @@ const OPS = {
       for (const h of seats) for (const o of M.get(h)) { if (o.zone === 'battlefield' && h.takeControl(o, {})) did = true; }
       return did;
     }
+    // T326 (Tahngarth, First Mate, read/gain_control.js 'lend_attack'): this permanent goes to the attacking opponent until end of combat
+    // (Game#takeControl eoc), now attacking (506.3: never declared, no attack trigger)
+    // a player or planeswalker that opponent is attacking, chosen by g (the AI: a defender other than itself; only g attacked: it
+    // keeps it, the optional lend not taken)
+    if (rd.form === 'lend_attack') {
+      if (ctx.announcing) return false;
+      const me = ctx.src, a = ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead ? ctx.evt.opp.game : null;
+      if (!a || a === g || a.eliminated || !me || me.zone !== 'battlefield' || (me.home || g) !== g || !a.combat || !a.attackPlan) { g.note('    no attacking opponent in combat: nothing changes hands'); return false; }
+      const defs = [...new Set([...a.attackPlan.values()].filter(p => p && p.game && !p.game.eliminated && p.game !== g))];
+      if (!defs.length) { g.note(`    ${a.name} is attacking only ${g.name}: ${me.def.name} is not lent`); return false; }
+      const p = defs.slice().sort((x, y) => x.game.you.life - y.game.you.life)[0];
+      const n = a.takeControl(me, { eoc: true });
+      if (!n) return false;
+      n.attacking = true; n.ninjutsuKey = a.turnKey; if (!a.combat.attackers.includes(n)) a.combat.attackers.push(n); a.attackPlan.set(n, p); a.noteDefending(n); a.enteredAttacking(n);
+      g.note(`    ${a.name} controls ${n.def.name} until end of combat; it is attacking ${p.game.name}`);
+      (ctx.last = ctx.last || []).push(n);
+      return true;
+    }
     // T326 (Perplexing Chimera, read/gain_control.js 'swap_spell'): this permanent and the spell that triggered it change hands
     // (701.12b: both or neither: the spell still on the stack under its caster, this still on the battlefield under g); the spell
     // becomes g's (stealSpell: new targets if the words allow, a permanent spell enters under g's control) and this, the caster's

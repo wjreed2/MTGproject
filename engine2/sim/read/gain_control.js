@@ -303,6 +303,10 @@ function readWords0(s0, at, def) {
   }
   // P25b: "exchange control of this creature and up to one target creature an opponent controls" (Gilded Drake)
   if ((m = new RegExp('^exchange control of (this ' + PERM + '|~) and up to one (target ' + PERM + '(?: an opponent controls| you don\'t control)?)$').exec(s))) return { form: 'exchange', self: true, a: m[1], b: m[2], upTo: true, dur: 'perm' };
+  // T326 (Tahngarth, First Mate): "Whenever an opponent attacks with one or more creatures, if ~ is tapped, you may have that opponent
+  // gain control of ~ until end of combat. If you do, choose a player or planeswalker that opponent is attacking. ~ is attacking that
+  // player or planeswalker.": lent to the attacking player until end of combat, attacking one of its defenders (effects.js 'lend_attack')
+  if (/^have that opponent gain control of (?:~|this creature) until end of combat$/.test(s) && /\bhave that opponent gain control of ([^.]+?) until end of combat\. if you do, choose a player or planeswalker that opponent is attacking\. \1 is attacking that player or planeswalker\b/.test(lc(String(at || '')))) return { form: 'lend_attack', dur: 'eoc' };
   // T326 (Perplexing Chimera): "Whenever an opponent casts a spell, you may exchange control of this creature and that spell. If you
   // do, you may choose new targets for the spell.": the cast spell (the event's) for this permanent (effects.js 'swap_spell')
   if (new RegExp('^exchange control of (?:this ' + PERM + '|~) and that spell$').test(s) && /^whenever an opponent casts a spell, /.test(lc(String(at || '')).trim())) return { form: 'swap_spell', newTargets: /\bif you do, you may choose new targets for (?:the|that) spell\b/.test(lc(String(at || ''))) ? 'may' : 'keep', dur: 'perm' };
