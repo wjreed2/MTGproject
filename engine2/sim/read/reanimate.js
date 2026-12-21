@@ -504,7 +504,8 @@ function grammar(rd, w) {
   s = s.replace(/^(?:if you do|when you do|if you can'?t|otherwise),? /, '');
   // e2 (Borg Cube, Death Is Irrelevant): "assimilate <card>" (701.x): put it onto the battlefield under your control with a +1/+1
   // counter; it's a Borg artifact creature and loses all other creature types (effects.js reanimate rd.assimilate)
-  { const as = /^assimilate ((?:up to one |a |an |target )[a-z ,'-]+?)$/.exec(s); if (as) { rd.assimilate = true; s = 'put ' + as[1].replace(/ (exiled with (?:it|this [a-z]+))$/, ' $1') + ' onto the battlefield under your control'; } }
+  // (c5c34c The Borg Queen: "assimilate that card", the creature card exiled before it)
+  { const as = /^assimilate ((?:up to one |a |an |target )[a-z ,'-]+?|that card)$/.exec(s); if (as) { rd.assimilate = true; s = 'put ' + as[1].replace(/ (exiled with (?:it|this [a-z]+))$/, ' $1') + ' onto the battlefield under your control'; } }
   s = s.replace(/^roll two d\d+ and choose one result\. (?=return\b)/, '');
   // e2 (Pair o' Dice Lost): "Roll two six-sided dice. Return any number of cards with total mana value X or less …, where X is the total
   // of those results": the dice are the amount's (read/amount.js diceSum, the data's X)
@@ -798,6 +799,9 @@ function classify(e, rd, w, at, def, a) {
   if (rd.chooseOpp && rd.who === 'that_player') { rd.form = 'opp_own'; rd.from = 'own'; return; }
   // Mimic Vat: "return each other card exiled with this artifact to its owner's graveyard"
   if (rd.obj === 'exiled' && rd.to === 'graveyard') { rd.form = 'exiled_other'; return; }
+  // c5c34c (The Borg Queen): "target opponent exiles cards … until they exile a creature card. Assimilate that card.": that creature
+  // card onto YOUR battlefield assimilated (effects.js gyReturn 'assim_that'), the rest left for the step after it
+  if (rd.assimilate && rd.obj === 'that' && e.zone_from === 'exile' && /\buntil they exile an? creature card\. assimilate that card\b/.test(lc(at || ''))) { rd.form = 'assim_that'; rd.control = 'you'; rd.mine = false; return; }
   if (e.zone_from === 'exile' || rd.obj === 'exiled') {
     rd.form = 'blink'; rd.mine = rd.control === 'you';
     if (/^put all cards from the pile of your choice onto the battlefield under your control$/.test(rd.words || '')) { rd.pile = true; rd.mine = false; }   // T326 (Boneyard Parley: effects.js runList 'opp_piles')

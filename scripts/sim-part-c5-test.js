@@ -2428,5 +2428,18 @@ row('Vedalken Squirrel-Whacker 1/1 on the battlefield, I roll a d6 and choose to
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("The Borg Queen: enters or attacks, target opponent exiles from the top until a creature card; I assimilate it; the rest on the bottom at random; artifact creatures I control get +2/+2");
+row("The Borg Queen enters: op exiles Forest, Forest, Hill Giant; Hill Giant onto my battlefield assimilated (Borg artifact creature, +1/+1 counter, +2/+2: 6/6); the Forests on the bottom of op's library", () => {
+  const H = mk({ me: ['The Borg Queen', 'Island x20'], op: ['Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const hg = H.find('op:Hill Giant', ['library', 'hand']); if (hg.zone === 'hand') o.move(hg, 'library');
+  const L = o.you.library; L.splice(L.indexOf(hg), 1); L.splice(2, 0, hg); const f2 = L.slice(0, 2);
+  const bq = H.put('me:The Borg Queen'); H.settle();
+  const giant = g.bf.find(x => x.def.name === 'Hill Giant');
+  check('Hill Giant on my battlefield, a Borg artifact creature with a +1/+1 counter, 6/6', !!giant && H.log(/Hill Giant is assimilated/).length === 1 && ((giant.counters || {})['+1/+1'] || 0) === 1 && H.pt('me:Hill Giant') === '6/6', [!!giant, giant && giant.counters, giant && H.pt('me:Hill Giant'), H.log(/Borg|exile|Giant|assimil/, 8)]);
+  check("the two Forests at the bottom of op's library", f2.every(c => c.zone === 'library' && o.you.library.slice(-2).includes(c)), [f2.map(c => c.zone + ':' + o.you.library.indexOf(c)), o.you.library.length, H.log(/./, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

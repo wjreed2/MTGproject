@@ -3922,6 +3922,14 @@ const OPS = {
       L.push(...rest); h.dirty();
       h.note(`    ${h.name} puts the rest (${rest.length}) on the bottom of their library in a random order`); ctx.revealed = null; return rest.length > 0;
     }
+    if (rd.form === 'rest' && rd.pos === 'bottom' && ctx.restExiled && !(ctx.revealed && ctx.revealed.length)) {
+      // c5c34c (The Borg Queen, gyReturn 'assim_that'): "They put the rest on the bottom in a random order": the other cards the
+      // exile-until took, from exile to the bottom of their owners' libraries, in a random order
+      const rest = ctx.restExiled.filter(o => o.zone === 'exile'); ctx.restExiled = null;
+      for (const o of g.shuffle(rest.slice())) { const h = holderOf(g, o, 'exile') || o.home || g; h.move(o, 'library', { bottom: true }); }
+      if (rest.length) g.note(`    the rest (${rest.length}) on the bottom of their owner's library in a random order`);
+      return rest.length > 0;
+    }
     if (rd.form === 'rest') {
       if (!ctx.revealed) return false;
       const rest = ctx.revealed.filter(o => o.zone === 'library' && g.you.library.includes(o));
@@ -15640,6 +15648,16 @@ function gyReturn(g, e, ctx) {
       const o = cs.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0]; if (!o) continue;
       const q = putBack(g, o, h, rd, ctx); if (q) out.push(q); }
     ctx.last = out; return out.length > 0;
+  }
+  if (rd.form === 'assim_that') {   // c5c34c (read/reanimate.js, The Borg Queen): the creature card the exile before it took, onto your battlefield assimilated
+    if (ctx.announcing) return false;
+    const ex = [].concat(ctx.exiled || [], ctx.last || []).filter(o => o && o.zone === 'exile');
+    const o = ex.find(x => x.def.isCreature || x.def.types.has('creature'));
+    if (!o) { ctx.last = []; return false; }
+    const owner = holderOf(g, o, 'exile') || o.home || g;
+    const p = putBack(g, o, owner, rd, ctx);
+    ctx.exiled = ex.filter(x => x !== o && x.zone === 'exile'); ctx.restExiled = ctx.exiled.slice();   // (tuck 'rest' after it)
+    ctx.last = p ? [p] : []; return !!p;
   }
   if (rd.form === 'assim_exiled') {   // e2 (read/reanimate.js): the best creature card exiled with this source, onto your battlefield assimilated
     if (ctx.announcing) return false;
