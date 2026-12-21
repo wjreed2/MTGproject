@@ -5536,6 +5536,18 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'by') { if (rd.by === 'add_mana' && ctx.announcing && playerWho(e)) { const p = chosenPlayer(g, e, ctx); if (p) { ctx.tpPick = ctx.tpPick || new Map(); ctx.tpPick.set(e, p); ctx.drainPl = e; } } else if (rd.by === 'add_mana' && !ctx.announcing) ctx.drainPl = e; return false; }   // T326 (Drain Power): its player is chosen as it goes on the stack, for the add_mana after it
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'tap: ' + rd.unread); }
+    // T326 (Midnight Crusader Shuttle, read/tap.js taken_attack): the creature just taken (ctx.last), tapped, attacking that player (506.3:
+    // put onto combat attacking, never declared: no attack trigger); nothing taken (the other choice): nothing
+    if (rd.form === 'taken_attack') {
+      if (ctx.announcing) return false;
+      const o = (ctx.last || []).filter(x => x && x.zone === 'battlefield' && (x.home || g) === g && g.isCreature(x)).pop();
+      if (!o) return false;
+      if (!o.tapped) { o.tapped = true; g.dirty(); }
+      const p = g.thatOpp && !g.thatOpp.dead ? g.thatOpp : null;
+      if (p && g.combat && g.table && g.table.active === g && g.attackPlan) { o.attacking = true; o.ninjutsuKey = g.turnKey; if (!g.combat.attackers.includes(o)) g.combat.attackers.push(o); g.attackPlan.set(o, p); g.noteDefending(o); g.enteredAttacking(o); g.note(`    ${o.def.name} is tapped and attacking ${p.game.name}`); }
+      else g.note(`    ${o.def.name} is tapped`);
+      return true;
+    }
     if (rd.form === 'copied') {   // e2 (Wall of Stolen Identity; read/tap.js): the creature this copied (evt.copied)
       if (ctx.announcing) return false;
       const o = ctx.evt && ctx.evt.copied;
@@ -10183,6 +10195,7 @@ const OPS = {
       const faces = rd.faces === 'each_opp' ? g.livingOpps().filter(p => !rd.lostMin || (p.game && p.game.lostThisTurn() >= rd.lostMin)) : rd.faces === 'target' ? [tpk && tpk.opp].filter(p => p && !p.dead && p.game && !p.game.eliminated && playerLegal(g, tpk, ctx.src))
         : rd.faces === 'most_life' ? (() => { const ps = g.livingOpps().filter(p => p && !p.dead && p.game && !p.game.eliminated), top = Math.max(...ps.map(p => p.game.you.life)), tied = ps.filter(p => p.game.you.life === top);   // T326 (The Master, Gallifrey's End): a tie, you choose
           const pk = tied.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, tied, 'the opponent with the most life who faces the villainous choice') : null; return tied.length ? [tied.includes(pk) ? pk : tied[0]] : []; })()
+        : rd.faces === 'defending' ? (() => { const a = ctx.evt && ctx.evt.obj, dg = a && a.defending && a.defending.game; return [dg ? g.opps.find(p => p.game === dg) : (ctx.evt && ctx.evt.opp) || null].filter(p => p && !p.dead && p.game && !p.game.eliminated); })()   // T326 (Midnight Crusader Shuttle)
         : [rd.faces === 'owner' ? ownerP() : thatOppOf(g, ctx)].filter(p => p && !p.dead && p.game && !p.game.eliminated);
       if (!faces.length) { g.note('    no player faces the villainous choice'); return false; }
       let did = false; const tw = g.thatOpp;

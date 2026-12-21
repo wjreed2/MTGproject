@@ -1189,6 +1189,7 @@ function amount274(g, r, ctx) {
       return o.zone === 'battlefield' ? stat(o, r.stat) : r.stat === 'mv' ? (o.def.mv || 0) : Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0); }
     case 'tappedStat': { const L = (ctx && (ctx.costTapped || ctx.tappedWay)) || []; const t = L[L.length - 1]; if (!t) return ctx && (ctx.costTapped || ctx.tappedWay) ? 0 : null; const o = t.obj || t; return stat(o, r.stat, t.power); }
     case 'lost': return T ? T.games.filter(h => h.eliminated).length : 0;
+    case 'treasuresMade': { const k = T ? T.turnId() : g.turnKey, t = g.treasuresTurn; return t && t.key === k ? t.n : 0; }   // T326 (Vazi): the Treasure tokens this player created this turn
     case 'bigGy': return (T ? T.games.filter(h => !h.eliminated) : [g]).filter(h => h.you.graveyard.length >= r.min).length;
     case 'basePT': return me.bf.filter(o => ppFits(me, o, r.nn, src) && (o.def.basePower === r.v || o.def.baseToughness === r.v)).length;
     case 'sameNameExiled': { const ex = exiledBy(src);
@@ -2685,6 +2686,7 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'exiled_mv_total': { const L = ctx && ctx.exiled; if (!L) return undefined; const t = L.reduce((x, o) => x + ((o && o.def && o.def.mv) || 0), 0); return rd.less ? t <= rd.n : t >= rd.n; }   // T326 (Dance with Calamity)
     case 'treasure_act': return !!(ctx && ctx.treasureMana > 0);
+    case 'treasure_evt': { const ev = ctx && ctx.evt; if (!ev) return null; return ev.treasureMana != null ? ev.treasureMana > 0 : !!(ev.obj && ev.obj.treasureMana > 0); }   // T326 (Vazi): activates_ability carries its own count; a cast spell has obj.treasureMana
     case 'life_paid_act': return !!(ctx && ctx.evt && ctx.evt.lifePaid > 0);   // c5c34c (Verrak, Warped Sengir)   // T326 (Forsworn Paladin: Game#activate)
     case 'by_stack_exile': return false;   // T326 (Gandalf of the Secret Fire: Game#cast featherBack.suspend)
     case 'enter_choice': return false;   // T326 (Brass Herald: made as it enters, game.js enterChoices)

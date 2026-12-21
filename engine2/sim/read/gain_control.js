@@ -163,6 +163,9 @@ function readWords0(s0, at, def) {
   // next turn" (The Dominion Bracelet's granted ability): that player's next turn is made by your decisions (Table#controlNextTurn)
   if ((m = /^(?:you )?(?:gain )?control (?:of )?(target player|target opponent) during (?:that player's|their) next turn$/.exec(s))) return { form: 'turn', who: m[1] === 'target player' ? 'target_player' : 'target_opponent', dur: 'turn' };
   // T344: the one creature of that player's the controller chooses as it resolves (no target)
+  // T326 (Midnight Crusader Shuttle): "you gain control of a creature of your choice that player controls until end of turn" in a
+  // villainous choice: the creature of that player's (g.thatOpp, the one facing it) you choose as it resolves
+  if ((m = /^(?:you )?gain control of an? (creature|permanent) of your choice that player controls( until end of turn)?$/.exec(s)) && /\bfaces a villainous choice\b/.test(lc(at))) return { form: 'pick_that', noun: m[1], dur: m[2] ? 'eot' : 'perm', untap, haste };
   if (chose && (m = /^gain control of an? (creature|permanent) that player controls( until end of turn)?$/.exec(s))) return { form: 'pick_that', noun: m[1], dur: m[2] ? 'eot' : 'perm', untap, haste };
   // "Choose a creature at random. You gain control of that creature until end of turn." (The Nipton Lottery): no target
   if ((m = /^choose a (creature|permanent) at random\. you gain control of that (?:creature|permanent)( until end of turn)?$/.exec(s))) return { form: 'random', noun: m[1], dur: m[2] ? 'eot' : 'perm', untap, haste };

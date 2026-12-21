@@ -25429,5 +25429,66 @@ row("the gain control itself: all goaded and/or suspected creatures (op's suspec
   check('untapped, haste; my Hot Pursuit untouched', !nm('Hill Giant').tapped && g.hasKw(nm('Hill Giant'), 'haste') && g.hasKw(nm('Craw Wurm'), 'haste'), [nm('Hill Giant').tapped, H.log(/untap|haste/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Vazi, Keen Negotiator: "{T}: Target opponent creates X Treasure tokens, where X is the number of Treasure tokens you created this turn. /
+// Whenever an opponent casts a spell or activates an ability, if mana from a Treasure was spent to cast it or activate it, put a +1/+1
+// counter on target creature, then draw a card." (read/amount.js treasuresMade: Game#_entered treasuresTurn; read/trigger_cast_spell.js
+// oppAct: Game#_emit hears an opponent's activation; read/branch.js treasure_evt: the event's treasureMana))
+console.log("Vazi, Keen Negotiator: an opponent gets as many Treasures as I made this turn; an opponent's spell or activation paid with Treasure mana: a +1/+1 counter, I draw");
+const vaziTreasure = g => g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }));
+row("I made two Treasures this turn: {T}: op creates two; with none made, op creates none", () => {
+  for (const made of [2, 0]) {
+    const H = mk({ me: ['Vazi, Keen Negotiator'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), og = H.G('op'); H.put('me:Vazi, Keen Negotiator'); H.settle();
+    for (let i = 0; i < made; i++) vaziTreasure(g); H.settle();
+    H.activate('me:Vazi, Keen Negotiator', 0, { aim: 'op' }); H.settle();
+    const n = og.bf.filter(o => o.isToken && /treasure/i.test(o.def.name)).length;
+    check(`made ${made}: op has ${made} Treasures, op2 none`, n === made && !H.G('op2').bf.some(o => o.isToken), [n, H.log(/Vazi|Treasure/, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row("op casts Grizzly Bears with a Treasure's mana: Vazi triggers (counter, I draw); cast without Treasure mana: nothing", () => {
+  for (const tr of [true, false]) {
+    const H = mk({ me: ['Vazi, Keen Negotiator', 'Hill Giant'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), og = H.G('op'); H.put('me:Vazi, Keen Negotiator'); H.settle();
+    if (tr) vaziTreasure(og); H.settle();
+    const h0 = g.you.hand.length;
+    H.cast('op:Grizzly Bears', { pool: tr ? ['G'] : ['G', 'G'] }); H.settle();
+    const ctr = [...g.bf, ...og.bf].reduce((n, o) => n + ((o.counters || {})['+1/+1'] || 0), 0);
+    if (tr) check('triggered: one +1/+1 counter, I drew a card', ctr === 1 && g.you.hand.length === h0 + 1, [ctr, g.you.hand.length - h0, H.log(/Vazi|Treasure|draw/i, 8)]);
+    else check('no Treasure mana: no trigger', ctr === 0 && g.you.hand.length === h0, [ctr, g.you.hand.length - h0]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row("op activates Forsworn Paladin's {2}{B} with a Treasure's mana: Vazi triggers (counter, I draw)", () => {
+  const H = mk({ me: ['Vazi, Keen Negotiator'], op: ['Forsworn Paladin'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'); H.put('me:Vazi, Keen Negotiator'); const fp = H.put('op:Forsworn Paladin'); vaziTreasure(og); H.settle();
+  og.pilot.chooseCreatures = () => [fp];
+  const h0 = g.you.hand.length;
+  H.activate('op:Forsworn Paladin', 1, { pool: ['B', 'C'] }); H.settle();
+  const ctr = [...g.bf, ...og.bf].reduce((n, o) => n + ((o.counters || {})['+1/+1'] || 0), 0);
+  check('triggered on the activation: a counter, I drew', ctr === 1 && g.you.hand.length === h0 + 1, [ctr, g.you.hand.length - h0, H.log(/Vazi|Treasure|Paladin/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Midnight Crusader Shuttle: "Whenever this Vehicle attacks, defending player faces a villainous choice — That player sacrifices a creature
+// of their choice, or you gain control of a creature of your choice that player controls until end of turn. If you gain control of a
+// creature this way, tap it, and it's attacking that player." (read/modal.js faces 'defending'; read/gain_control.js pick_that "of your
+// choice"; read/tap.js taken_attack: effects.js puts it into the attack))
+console.log("Midnight Crusader Shuttle: attacks: the defending player sacrifices a creature, or I take one of theirs this turn, tapped and attacking them");
+for (const pick of [0, 1]) row(`crewed, attacks op; op chooses ${pick ? 'to give me a creature: I take Serra Angel, tapped and attacking op' : 'to sacrifice: their Serra Angel goes'}`, () => {
+  const H = mk({ me: ['Midnight Crusader Shuttle', 'Hill Giant'], op: ['Serra Angel', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const sh = H.put('me:Midnight Crusader Shuttle'), crewer = H.put('me:Hill Giant'), sa = H.put('op:Serra Angel'); sh.sick = false; crewer.sick = false; H.settle();
+  og.pilot.chooseModes = () => [pick];
+  g.pilot.chooseCreatures = (gg, cs, n, why) => why === 'gain_control' ? cs.filter(o => o.def.name === 'Serra Angel').slice(0, 1) : cs.slice(0, n);
+  const l0 = og.you.life;
+  H.turn('me', { main1: () => { g.crew(sh, [crewer]); }, attack: [['me:Midnight Crusader Shuttle', 'op']] });
+  const mine = g.bf.find(o => o.def.name === 'Serra Angel');
+  if (pick) {
+    check('op took 7: the Shuttle (3) and the Angel I took (4), unblocked', l0 - og.you.life === 7, [l0 - og.you.life, H.log(/damage|Serra/i, 8)]);
+    check('the Angel went back to op as the turn ended', og.bf.includes(sa) || og.bf.some(o => o.def.name === 'Serra Angel'), og.bf.map(o => o.def.name));
+    check('the Angel was put into the attack', H.log(/Serra Angel is tapped and attacking op/, 30).length === 1, H.log(/Serra/, 8));
+  } else check('op sacrificed Serra Angel; I took nothing; op took only the Shuttle\'s 3', sa.zone === 'graveyard' && !mine && l0 - og.you.life === 3, [sa.zone, l0 - og.you.life, H.log(/sacrific/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

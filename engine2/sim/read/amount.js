@@ -966,6 +966,7 @@ function fam274(s) {
     return { what: 't274', k: 'stepStat', stat: STAT[m[1]] || (m[1] === 'mana value' ? 'mv' : m[1]), step: m[2] };
   if ((m = /^the (power|toughness) of the creature tapped this way$/.exec(s))) return { what: 't274', k: 'tappedStat', stat: m[1] };
   if (R('players? who (?:has|have) lost the game').test(s)) return { what: 't274', k: 'lost' };
+  if (R('treasure tokens you created this turn').test(s)) return { what: 't274', k: 'treasuresMade' };   // T326 (Vazi, Keen Negotiator): Game#_entered treasuresTurn
   if ((m = R('graveyards? with (one|two|three|four|five|six|seven|eight|nine|ten|\\d+) or more cards in (?:it|them)').exec(s))) return { what: 't274', k: 'bigGy', min: num(m[1]) };
   if ((m = R('(.+?) you control with base power or toughness (\\d+)').exec(s))) { const nn = ppNoun(m[1]); if (nn) return { what: 't274', k: 'basePT', nn, v: +m[2] }; }
   if ((m = R('(lands?|creatures?|artifacts?|permanents?) on the battlefield with the same name as the exiled card').exec(s))) return { what: 't274', k: 'sameNameExiled', nn: ppNoun(m[1]) };

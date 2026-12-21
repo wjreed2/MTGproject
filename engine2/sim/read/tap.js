@@ -70,6 +70,9 @@ function classify(e, rd, w0, at, a, def) {
   // other.": both taps are the fight's (read/fight.js readThose vs 'opp_choice', effects.js fight tapBoth)
   if (/\btap target creature you control and target creature of an opponent's choice they control\. those creatures fight each other\b/.test(at)) return set('by', { by: 'fight' });
   if (/^tap the copied creature\b/.test(w) && /\bas a copy of\b/.test(lc((def && def.text) || ''))) return set('copied');
+  // T326 (Midnight Crusader Shuttle): "If you gain control of a creature this way, tap it, and it's attacking that player.": the creature the
+  // control change before it took (ctx.last), tapped and put into the attack on the player who faced the choice (effects.js tap 'taken_attack')
+  if (/^(?:if you gain control of a creature this way, )?tap it, and it'?s attacking that player\.?$/.test(w) && /\byou gain control of a creature of your choice that player controls until end of turn\. if you gain control of a creature this way, tap it, and it'?s attacking that player\b/.test(at)) return set('taken_attack');
   // T326 (Fell Beast's Shriek): "Each opponent chooses a creature they control. Tap and goad the chosen creatures.": each opponent's
   // choice made here, those tapped (effects.js tap 'opp_choice'; the goad beside it reads them as ctx.last)
   if (/^tap and goad the chosen creatures$/.test(w) && /\beach opponent chooses a creature they control\. tap and goad the chosen creatures\b/.test(at)) return set('opp_choice', { type: 'creature' });
