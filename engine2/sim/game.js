@@ -7024,7 +7024,7 @@ class Game {
     for (const p of pipCut) { let i = cost.pips.indexOf(p); if (i < 0) i = cost.pips.findIndex(x => x.length > 1 && x.includes(p)); if (i >= 0) cost.pips.splice(i, 1); }
     // "You may spend mana as though it were mana of any color [to cast <kind> spells]" (609.4b; read/spend_any.js): after the
     // cuts, each coloured symbol may be paid with any mana ({C} too for "mana of any type")
-    { const sa = this.spendAnyFor('cast', d, obj); if (sa) return SA.widen(cost, sa.anyType, sa.colour); }
+    { const sa = this.spendAnyFor('cast', d, obj); if (sa) return SA.widen(cost, sa.anyType, sa.colour, sa.only); }
     return cost;
   }
   /**
@@ -7043,7 +7043,7 @@ class Game {
         if (sp.who === 'you' && h !== this) continue;
         if (!h.active(o, rec)) continue;
         if (!SA.fits(sp, how, def, obj, this, o, abRec)) continue;
-        if (!out || sp.anyType || (out.colour && !sp.colour)) out = { anyType: !!sp.anyType, colour: sp.colour || null, src: o };   // (a rule of every colour wins over one colour's)
+        if (!out || sp.anyType || (out.colour && !sp.colour) || (out.only && !sp.only)) out = { anyType: !!sp.anyType, colour: sp.colour || null, only: !!sp.only && !sp.anyType, src: o };   // (T326: a rule of one colour only, Celestial Dawn, gives way to any other)   // (a rule of every colour wins over one colour's)
       }
     }
     return out;
@@ -9599,7 +9599,7 @@ class Game {
     // during its controller's turn (Table#actTax; 601.2f via 602.2b)
     { const at = this.table ? this.table.actTax(this, a, obj) + this.table.hostActTax(obj) : 0; if (at) { cost = cloneCost(cost); cost.generic += at; X({ actTax: at }); } }   // (T326: an Aura's on this permanent, Oppressive Rays)
     // "You may spend mana as though it were mana of any color [to activate abilities of creatures you control]" (read/spend_any.js)
-    { const sa = this.spendAnyFor('activate', obj.def, obj, rec); if (sa) cost = SA.widen(cost, sa.anyType, sa.colour); }
+    { const sa = this.spendAnyFor('activate', obj.def, obj, rec); if (sa) cost = SA.widen(cost, sa.anyType, sa.colour, sa.only); }
     // Tapping the source for its own ability removes it as a mana source.
     const srcs = c.tap ? this.sourcesFor({ abilityOf: obj, rec }).filter(s => s.obj !== obj) : this.sourcesFor({ abilityOf: obj, rec });
     // T122: floating mana restricted to this ability's kind pays it (poolOk); a source that makes one colour of a choice

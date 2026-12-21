@@ -538,6 +538,12 @@ function readAbility(a, def) {
         const add = / in addition to their other types\./.test(lc(a.text));
         put(e, { form: 'shape', scope: { k: 'each', filter: { types: ['creature'], controller: 'you', all: null }, whose: 'you', other: false }, dur: { k: 'static' }, sp: Object.assign({ subs: add ? { add: ['$type'], kind: 'creature' } : { set: ['$type'], kind: 'creature' }, chosen: 'src', harm: false, quoted: null }, add ? { offBfChosen: true } : { offBfChosenSet: true }), _t: T }); continue;
     }
+    // T326 (Celestial Dawn): "Nonland permanents you control are white. The same is true for spells you control and nonland cards you
+    // own that aren't on the battlefield.": the colour on the battlefield (a static shape, layers.js) and on those cards elsewhere
+    // (sp.offBfColors -> def.rdOffColors: filter.js colsOf)
+    { const cm = /^nonland permanents you control are (white|blue|black|red|green)\. the same is true for spells you control and nonland cards you own that aren't on the battlefield\.?$/.exec(lc(a.text).trim().replace(/\s+/g, ' '));
+      if (cm && def && (a.effects || []).filter(x => x && OPS.has(x.op)).length === 1) { const c = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cm[1]];
+        put(e, { form: 'shape', scope: { k: 'each', filter: { nonland: true, controller: 'you', all: null }, whose: 'you', other: false }, dur: { k: 'static' }, sp: { colors: { set: [c] }, harm: false, offBfColors: { set: [c], of: 'nonland' } }, _t: T }); continue; } }
     if (e.target && e.target.object && /aren't on the battlefield/.test(lc(e.target.object.text || '')) && !ownS) {
       const first = sibs.find(x => x !== e && x.rd && x.rd.form === 'shape');
       const same = sents.some(s => /^the same is true for creature spells you control and creature cards you own that aren't on the battlefield\.?$/.test(lc(s).trim()));
@@ -730,6 +736,7 @@ function parse(def) {
     { const ol = st.filter(x => x.rd.sp.offBfLands && x.rd.sp.subs && x.rd.sp.subs.add).flatMap(x => x.rd.sp.subs.add); Object.defineProperty(d, 'rdOffLands', { value: ol.length ? ol : null, enumerable: false, writable: true, configurable: true }); }
     Object.defineProperty(d, 'rdOffCreatures', { value: st.some(x => x.rd.sp.offBfCreatures), enumerable: false, writable: true, configurable: true });
     { const ot = st.map(x => x.rd.sp.offBfTypes).filter(Boolean); Object.defineProperty(d, 'rdOffTypes', { value: ot.length ? ot : null, enumerable: false, writable: true, configurable: true }); }   // T22
+    { const oc = st.map(x => x.rd.sp.offBfColors).filter(Boolean); if (oc.length) Object.defineProperty(d, 'rdOffColors', { value: oc, enumerable: false, writable: true, configurable: true }); }   // T326 (Celestial Dawn)
     Object.defineProperty(d, 'rdOffChosen', { value: st.some(x => x.rd.sp.offBfChosen), enumerable: false, writable: true, configurable: true });   // T22 (Arcane Adaptation)
     if (st.some(x => x.rd.sp.offBfChosenSet)) Object.defineProperty(d, 'rdOffChosenSet', { value: true, enumerable: false, writable: true, configurable: true });   // ea806f (Conspiracy)
     for (const x of d.rdShape || []) if (x.levelPT) st.push(x);   // a leveler's striation P/T boxes (k7e.js, read earlier by read/keyword.js)

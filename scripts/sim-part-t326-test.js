@@ -25125,5 +25125,46 @@ row("no blue creature: freerunning cannot be paid", () => {
   check('not castable for freerunning', !g.castable(ed, 'freerunning'), 'castable');
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Celestial Dawn: "Lands you control are Plains." / "Nonland permanents you control are white. The same is true for spells you control
+// and nonland cards you own that aren't on the battlefield." (read/change_type.js offBfColors, filter.js colsOf) / "You may spend white
+// mana as though it were mana of any color. You may spend other mana only as though it were colorless mana." (read/spend_any.js only))
+console.log("Celestial Dawn: my lands are Plains, my nonland things are white everywhere, white mana pays every coloured symbol and only it does");
+row("Mountains tap for white; my Hill Giant (battlefield, hand) is white, op's is not; {3}{R} needs a white mana, red pays only the generic", () => {
+  const H = mk({ me: ['Celestial Dawn', 'Hill Giant', 'Hill Giant', 'Mountain', 'Mountain'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), F = require('../engine2/sim/filter');
+  H.put('me:Celestial Dawn'); const hg = H.put('me:Hill Giant'); const m = H.put('me:Mountain'); H.put('me:Mountain'); const oh = H.put('op:Hill Giant'); H.settle();
+  const inHand = g.you.hand.find(o => o.def.name === 'Hill Giant') || H.put('me:Hill Giant', 'hand');
+  check('a Mountain is a Plains', F.subsOf(g, m).includes('plains') && !F.subsOf(g, m).includes('mountain'), F.subsOf(g, m));
+  const srcs = g.sourcesFor({}).filter(s => s.obj === m);
+  check('it taps for white only', srcs.length > 0 && srcs.every(s => JSON.stringify(s.units) === '["W"]'), srcs.map(s => s.units));
+  check('my Hill Giant on the battlefield white', F.matches(g, { text: 'white creature', types: ['creature'] }, hg) && !F.matches(g, { text: 'red creature', types: ['creature'] }, hg), g.chars(hg).colors);
+  check('my Hill Giant in hand white', F.colsOf(g, inHand).join('') === 'W' && F.matches(g, { text: 'white card' }, inHand), F.colsOf(g, inHand));
+  check("op's Hill Giant red", F.colsOf(H.G('op'), oh).join('') === 'R' && !F.matches(H.G('op'), { text: 'white creature', types: ['creature'] }, oh), F.colsOf(H.G('op'), oh));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("{3}{R} with the Dawn and no lands: four red mana cannot cast Hill Giant, W + three red can", () => {
+  const H = mk({ me: ['Celestial Dawn', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Celestial Dawn'); const inHand = H.put('me:Hill Giant', 'hand'); H.settle();
+  const rr = H.cast('me:Hill Giant', { pool: ['R', 'R', 'R', 'R'], keepTurn: true });
+  check('four red mana cannot cast it', !rr && g.you.hand.includes(inHand), g.you.hand.map(o => o.def.name));
+  H.cast('me:Hill Giant', { pool: ['W', 'R', 'R', 'R'] }); H.settle();
+  check('W + three red can', g.bf.filter(o => o.def.name === 'Hill Giant').length === 1, g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("my red spell is a white spell: op's Kor Firewalker (a player casts a red spell: gain 1 life) does not trigger; without the Dawn it does", () => {
+  for (const dawn of [true, false]) {
+    const H = mk({ me: ['Celestial Dawn', 'Hill Giant'], op: ['Kor Firewalker'], op2: [] }, { ai: true, cards });
+    if (dawn) H.put('me:Celestial Dawn'); H.put('op:Kor Firewalker'); H.put('me:Hill Giant', 'hand'); H.settle();
+    const og = H.G('op'), l0 = og.you.life;
+    H.cast('me:Hill Giant', { pool: ['W', 'R', 'R', 'R'] }); H.settle();
+    check(dawn ? 'with the Dawn: no life' : 'without: 1 life', og.you.life - l0 === (dawn ? 0 : 1), [l0, og.you.life]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row("the spend rule: a blue symbol and a red/green hybrid symbol become white; {C} is still paid only with colourless", () => {
+  const SA = require('../engine2/sim/read/spend_any'), sp = SA.read('You may spend white mana as though it were mana of any color. You may spend other mana only as though it were colorless mana.');
+  const w = SA.widen({ generic: 1, pips: ['U', 'C', 'RG'] }, sp.anyType, sp.colour, sp.only);
+  check('pips U and RG become W, C kept', JSON.stringify(w.pips) === '["W","C","W"]' && w.generic === 1, w);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
