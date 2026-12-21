@@ -2127,6 +2127,23 @@ class Game {
       const qs = this.bf.filter(o => o.def.rdReps && o.def.rdReps.drawPlus && !o.neutered && !o.phasedOut && this.you.hand.length <= o.def.rdReps.drawPlus.maxHand);
       if (qs.length) { const k = n + qs.length; this.note(`    ${qs.map(o => o.def.name).join(', ')}: ${this.name} draws ${k} instead of ${n}`); return this.draw(k, Object.assign({}, opts, { plusDone: true })); }
     }
+    // c5c34c (Scion of Halaster): 'Commander creatures you own have "The first time you would draw a card each turn, instead look at the
+    // top two cards of your library. Put one of them into your graveyard and the other back on top of your library. Then draw a card."':
+    // a commander creature this player controls whose owner controls a Scion has it; this turn's first draw is replaced once (614.5)
+    if (n >= 1 && this.phase !== 'setup' && !(opts && (opts.raw || opts.rep)) && !this.you.drawnThisTurn && this.cmdrDrawKey !== this.turnKey) {
+      const GA = require('./read/grant_ability');
+      const has = this.bf.find(o => o.isCommander && !o.phasedOut && this.isCreature(o) && (this.table ? this.table.games : [this]).some(h => (o.owner || this) === h && h.bf.some(s0 => !s0.neutered && !s0.phasedOut && (s0.def.statics || []).some(r => GA.SCION_DRAW.test(String(r.a.text || '').toLowerCase().trim()) && h.active(s0, r)))));
+      if (has) {
+        this.cmdrDrawKey = this.turnKey;
+        const top = this.you.library.slice(0, 2);
+        if (top.length) {
+          const keep = top.length === 1 ? [] : ((this.pilot.chooseKeepN ? this.pilot.chooseKeepN(this, top, 1, has, { verb: 'kept on top' }) : null) || []).filter(c => top.includes(c)).slice(0, 1);
+          const gy = top.length === 1 ? top[0] : top.find(c => !keep.includes(c)) || top[1];
+          this.note(`    ${has.def.name} (Scion of Halaster): ${this.name} looks at the top ${top.length}, puts ${gy.def.name} into the graveyard`);
+          this.move(gy, 'graveyard');
+        }
+      }
+    }
     // "If you would draw a card except the first one in your draw step, draw two instead" (each
     // replacement gets one go at a draw; the cards it adds are not replaced again by the same card).
     if (!(opts && opts.raw)) {

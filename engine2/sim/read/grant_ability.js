@@ -431,7 +431,8 @@ function staticOf(a, e, def) {
     if (pm && SUBS().has(pm[1])) return { kind: 'grant_prowl', sub: pm[1], cost: pm[2].toUpperCase() }; }
   if (require('./sacrifice_forced').END_TOKENS.test(lc(a.text || '').trim().replace(/\s+/g, ' '))) return { kind: 'end_nosac' };   // e2 (Zurgo): Game#sacProtected (read/sacrifice_forced.js endTokens)
   if (/^commander creatures you own have "room abilities of dungeons you own trigger an additional time\.?"\.?$/.test(lc(a.text || '').trim())) return { kind: 'read_elsewhere', by: 'room_cmdr' };   // e2 (Dungeon Delver): dungeons.js, a row checks it
-  if (require('./cost').cmdrFirstOf(a.text)) return { kind: 'read_elsewhere', by: 'cmdr_first' };   // c5c34c (Acolyte of Bahamut): Game#spellCost, a row checks it
+  if (require('./cost').cmdrFirstOf(a.text)) return { kind: 'read_elsewhere', by: 'cmdr_first' };
+  if (SCION_DRAW.test(lc(a.text || '').trim())) { (function mark(l) { for (const x of l || []) { if (!x) continue; try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); Object.defineProperty(x, 'rd', { value: { form: 'by', by: 'grant_ability' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } mark(x.sub); } })(e && e.sub); return { kind: 'read_elsewhere', by: 'cmdr_draw' }; }   // c5c34c (Scion of Halaster): Game#draw, a row checks it   // c5c34c (Acolyte of Bahamut): Game#spellCost, a row checks it
   // Read where they apply: doubled room abilities (effects venture), Ranar's free foretell.
   if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere', by: 'card' };
   let m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text);
@@ -582,6 +583,8 @@ function gyEncoreOf(a, e) {
   if (!words.every(w => w === 'outlaw' || FLASH_TYPES.has(w) || SUBS().has(w))) return null;
   return { kind: 'gy_encore', words, cost: /mana value$/.test(t) ? 'mv' : 'mana_cost' };
 }
+// c5c34c (Scion of Halaster): the commander's first-draw replacement (Game#draw cmdrDraw)
+const SCION_DRAW = /^commander creatures you own have "the first time you would draw a card each turn, instead look at the top two cards of your library\. put one of them into your graveyard and the other back on top of your library\. then draw a card\.?"\.?$/;
 const FLASH_TYPES = new Set(['creature', 'noncreature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'colorless', 'historic']);
 let _SUBS = null; const SUBS = () => _SUBS || (_SUBS = new Set(require('../subtypes.json').map(x => String(x).toLowerCase())));
 /** A standing permission to cast spells as though they had flash → { kind: 'cast_flash', spellTypes, anyPlayer, firstEachTurn } or null. */
@@ -1087,7 +1090,7 @@ function read(e, a, def, where) {
   // checks. What the kernel does with them is unchanged (st / form stay); the card is not counted verified.
   // (T326 batch 12: 'Enchanted land has "Untap this land during each other player's untap step."' (Urban Burgeoning): Game#_othersUntap
   // plays it, a row checks it: not parked)
-  else if (standing ? (st.kind === 'moot' || (st.kind === 'read_elsewhere' && st.by !== 'untap_step' && st.by !== 'room_cmdr' && st.by !== 'cmdr_first')) : fm.parked) { rd.unread = String(e.text || a.text || '(no words)').slice(0, 200); rd.parked = standing ? st.kind + (st.by ? ':' + st.by : '') : fm.form; }
+  else if (standing ? (st.kind === 'moot' || (st.kind === 'read_elsewhere' && st.by !== 'untap_step' && st.by !== 'room_cmdr' && st.by !== 'cmdr_first' && st.by !== 'cmdr_draw')) : fm.parked) { rd.unread = String(e.text || a.text || '(no words)').slice(0, 200); rd.parked = standing ? st.kind + (st.by ? ':' + st.by : '') : fm.form; }
   // (T247's soulbond-pair leave-grant detector is gone: T268 Game#snapLeaveGrants looks back, 603.10a; scripts/sim-part-t268-test.js)
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;
@@ -1174,4 +1177,4 @@ function readStandIn(def, recs) {
   for (const r of SUB_READERS) { try { require('./' + r).parse(mini); } catch (err) { if (process.env.GA_DEBUG) console.log('readStandIn', r, def.name, err.message); } }
   return recs;
 }
-module.exports = { TICK_CAST, inheritOf, instantLoyalty, read, of, parse, quoted, staticOf, formOf, abilityOf, grantedAbility, readStandIn, EMBLEMS_READ, DRAW_WATCH };
+module.exports = { SCION_DRAW, TICK_CAST, inheritOf, instantLoyalty, read, of, parse, quoted, staticOf, formOf, abilityOf, grantedAbility, readStandIn, EMBLEMS_READ, DRAW_WATCH };

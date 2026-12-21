@@ -2048,5 +2048,19 @@ row("Hunted, the AI opponents choose for themselves: for each target, either it 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Scion of Halaster: commander creatures you own replace the first draw each turn with a look at two, one to the graveyard, then a draw');
+for (const out of [true, false]) row(`Scion: ${out ? 'my commander on the battlefield: the first draw looks at two, one goes to the graveyard, then I draw; the second draw is plain' : 'my commander in the command zone: plain draws'}`, () => {
+  const H = mk({ me: ['Scion of Halaster', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Scion of Halaster');
+  const c = g.you.command.find(x => x.isCommander); if (out) { g.move(c, 'battlefield'); g.flush(); }
+  myTurn(H); g.you.drawnThisTurn = 0;
+  const L0 = g.you.library.length, G0 = g.you.graveyard.length, H0 = g.you.hand.length, top = g.you.library.slice(0, 3);
+  g.draw(1); H.settle();
+  check(out ? 'first draw: 1 card to the graveyard, 1 drawn (one of the top two), library -2' : 'first draw: plain (library -1, graveyard unchanged)', out ? (g.you.library.length === L0 - 2 && g.you.graveyard.length === G0 + 1 && g.you.hand.length === H0 + 1 && top.slice(0, 2).includes(g.you.graveyard[g.you.graveyard.length - 1]) && top.slice(0, 2).some(x => g.you.hand.includes(x))) : (g.you.library.length === L0 - 1 && g.you.graveyard.length === G0), [g.you.library.length - L0, g.you.graveyard.length - G0, g.you.hand.length - H0, H.log(/Scion|looks/, 4)]);
+  const L1 = g.you.library.length, G1 = g.you.graveyard.length; g.draw(1); H.settle();
+  check('second draw this turn: plain', g.you.library.length === L1 - 1 && g.you.graveyard.length === G1, [g.you.library.length - L1, g.you.graveyard.length - G1]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
