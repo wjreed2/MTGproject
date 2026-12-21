@@ -25716,5 +25716,29 @@ row("Stangg with nothing attached: just the Twin, sacrificed at end step", () =>
   check('op took 3 + 3 = 6; no tokens left after the end step', og.you.life === l0 - 6 && !g.bf.some(o => o.isToken), [l0 - og.you.life, g.bf.map(o => o.def.name)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Three Dog, Galaxy News DJ: "Whenever you attack, you may pay {2} and sacrifice an Aura attached to Three Dog. When you sacrifice an Aura
+// this way, for each other attacking creature you control, create a token that's a copy of that Aura attached to that creature."
+// (read/sacrifice_forced.js attached_aura; read/repeat_for_each.js sac_aura_each; read/copy_permanent.js by))
+console.log("Three Dog, Galaxy News DJ: pay {2}, sacrifice its Aura, a token copy of it on each other attacker");
+row("Three Dog (Rancor), Hill Giant and Gray Ogre attack: {2} paid, Rancor sacrificed (back to hand), a Rancor token on each of the other two", () => {
+  const H = mk({ me: ['Three Dog, Galaxy News DJ', 'Rancor', 'Hill Giant', 'Gray Ogre', 'Forest', 'Mountain'], op: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const td = H.put('me:Three Dog, Galaxy News DJ'), r = H.put('me:Rancor'); H.put('me:Hill Giant'); H.put('me:Gray Ogre'); H.put('me:Forest'); H.put('me:Mountain');
+  r.attachedTo = td; g.dirty(); H.settle();
+  let mid = null;
+  H.turn('me', { attack: [['me:Three Dog, Galaxy News DJ', 'op'], ['me:Hill Giant', 'op'], ['me:Gray Ogre', 'op']], main2: () => { mid = g.bf.filter(o => o.isToken).map(o => [o.def.name, o.attachedTo && o.attachedTo.def.name]); } });
+  check('a Rancor token on Hill Giant and on Gray Ogre; none on Three Dog', !!mid && mid.length === 2 && ['Hill Giant', 'Gray Ogre'].every(n => mid.some(x => x[0] === 'Rancor' && x[1] === n)), [mid, H.log(/Three Dog|Rancor|pays|sacrific/i, 10)]);
+  check('{2} paid; the real Rancor was sacrificed (and returned to my hand by its own trigger)', H.log(/pays \{2\}/, 20).length > 0 && g.you.hand.some(o => o.def.name === 'Rancor') && !g.bf.some(o => o.def.name === 'Rancor' && !o.isToken), [H.log(/pays|Rancor/i, 8), g.you.hand.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Three Dog attacks alone: the AI doesn't pay or sacrifice (no other attacker)", () => {
+  const H = mk({ me: ['Three Dog, Galaxy News DJ', 'Rancor', 'Forest', 'Mountain'], op: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const td = H.put('me:Three Dog, Galaxy News DJ'), r = H.put('me:Rancor'); H.put('me:Forest'); H.put('me:Mountain');
+  r.attachedTo = td; g.dirty(); H.settle();
+  H.turn('me', { attack: [['me:Three Dog, Galaxy News DJ', 'op']] });
+  check('Rancor stays on Three Dog; no tokens', r.zone === 'battlefield' && r.attachedTo === td && !g.bf.some(o => o.isToken), [r.zone, H.log(/Three Dog|declines|Rancor/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

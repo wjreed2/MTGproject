@@ -1,6 +1,7 @@
 'use strict';
 // T326 (Stangg, Echo Warrior): the token made first ("create <Name>, a … token") then "for each aura and equipment attached to ~, create a
 // token that's a copy of it attached to <Name>"
+const SAC_AURA = /\bsacrifice an aura attached to [^.]+\. when you sacrifice an aura this way, for each other attacking creature you control, create a token that'?s a copy of that aura attached to that creature\./;
 const COPY_ATTACHED = /\bcreate ([a-z' -]+), an? [^.]*\btoken\b[^.]*\.(?: [^.]+\.)? for each aura and equipment attached to [^,]+, create a token that'?s a copy of it attached to \1\./;
 // Reader for the part repeat_for_each (P26b, 10 Dec): what a "for each …" / "… N times" / "repeat this process" effect
 // repeats and how, read once when the card is loaded. effects.js OPS.repeat_for_each (and its runList cases) read e.rd only:
@@ -739,6 +740,11 @@ function read(e, a, def) {
   // T326 (Stangg, Echo Warrior): "create <a named token> … For each Aura and Equipment attached to ~, create a token that's a copy of it
   // attached to <that token>.": each attached to this permanent copied once, the copy attached to the token the ability just made; ctx.last
   // then holds that token and the copies ("all tokens created this way", read/sacrifice_forced.js) (effects.js 'copy_attached_made')
+  // T326 (Three Dog, Galaxy News DJ): "When you sacrifice an Aura this way, for each other attacking creature you control, create a token
+  // that's a copy of that Aura attached to that creature.": the Aura the sacrifice before it took (ctx.sacAura), a copy on each (effects.js)
+  if (/^for each other attacking creature you control, create a token that'?s a copy of that aura attached to that creature$/.test(s) && SAC_AURA.test(lc((a && a.text) || ''))) {
+    const rd0 = { form: 'sac_aura_each', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
+  }
   if (/^for each aura and equipment attached to [^,]+, create a token that'?s a copy of it attached to .+$/.test(s) && COPY_ATTACHED.test(lc((a && a.text) || ''))) {
     const rd0 = { form: 'copy_attached_made', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
   }
@@ -781,3 +787,4 @@ function parse(def) {
 }
 module.exports = { read, parse, readWords, wordsOf };
 module.exports.COPY_ATTACHED = COPY_ATTACHED;
+module.exports.SAC_AURA = SAC_AURA;

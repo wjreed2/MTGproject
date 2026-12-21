@@ -4520,6 +4520,24 @@ const OPS = {
       later(g, ctx, w, () => { fn(); });
       return true;
     };
+    // T326 (Three Dog, Galaxy News DJ; read/sacrifice_forced.js attached_aura): the mana, then one Aura attached to the source (the AI: only
+    // with another attacker of its own to copy it onto; its most costly Aura); ctx.sacAura: that Aura as it last existed, for "When you
+    // sacrifice an Aura this way" (read/repeat_for_each.js sac_aura_each)
+    if (rd.form === 'attached_aura') {
+      if (ctx.announcing) return false;
+      const o = ctx.src; if (!o || o.zone !== 'battlefield') return false;
+      const auras = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(x => x.attachedTo === o && x.def.isAura && (x.home || g) === g && !x.phasedOut);
+      if (!auras.length) { g.note(`    no Aura attached to ${o.def.name} to sacrifice`); return false; }
+      if (!g.isHuman && !g.bf.some(x => x !== o && x.attacking && g.isCreature(x))) { g.note(`    ${g.name} declines: no other attacking creature`); return false; }
+      const plan = rd.payFirst ? g.planPay(parseCost(rd.payFirst)) : true;
+      if (!plan) { g.note(`    can't pay ${rd.payFirst}`); return false; }
+      const pick = auras.length > 1 && g.isHuman && g.pilot.chooseCards ? ((g.pilot.chooseCards(g, auras, 1, 'sacrifice', 'an Aura to sacrifice') || []).find(x => auras.includes(x)) || auras[0]) : auras.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
+      if (rd.payFirst) { g.pay(g.livePlan ? g.livePlan(parseCost(rd.payFirst), plan) : plan); g.note(`    pays ${rd.payFirst}`); }
+      const lki = copiableOf(pick);
+      const done = doAll([[g, [pick]]]).length > 0;
+      if (done) ctx.sacAura = lki;
+      return done;
+    }
     // ---- the source itself ("sacrifice this creature") ----
     if (rd.form === 'self') {
       const o = ctx.src;
@@ -10468,6 +10486,25 @@ const OPS = {
     // T326 (Stangg, Echo Warrior, read/repeat_for_each.js copy_attached_made): each Aura and Equipment attached to this permanent as it resolves,
     // a token copy of it (707.2) attached to the token the ability just made (an Aura copy that can't enchant it, or an Equipment that
     // can't equip it, stays unattached: 701.3b; an Aura then goes by 704.5m); ctx.last: that token and the copies
+    // T326 (Three Dog, Galaxy News DJ, read/repeat_for_each.js sac_aura_each): a token copy of the Aura the sacrifice took (ctx.sacAura, as
+    // it last existed) attached to each other attacking creature g controls (one it can't enchant: the copy isn't made attached, 704.5m)
+    if (rd.form === 'sac_aura_each') {
+      if (ctx.announcing) return false;
+      const d0 = ctx.sacAura; if (!d0) return false;
+      const RKW = require('./read/keyword');
+      const hosts = g.bf.filter(o => o !== ctx.src && o.attacking && !o.phasedOut && g.isCreature(o));
+      const made = [];
+      for (const h of hosts) {
+        const tk = g.createToken(d0, { attachTo: h });
+        if (!tk) continue;
+        made.push(tk);
+        const ok = RKW.enchantOf(tk.def) && !RKW.enchantOf(tk.def).card ? g.enchantOk(tk, h, { untargeted: true }) === true : g.isCreature(h);
+        if (ok && tk.zone === 'battlefield' && h.zone === 'battlefield') { tk.attachedTo = h; tk.ts = require('./blank').stamp(g); g.dirty(); g.note(`    ${tk.def.name} token attached to ${h.def.name}`); }
+      }
+      ctx.last = made;
+      g.sba && g.sba();
+      return made.length > 0;
+    }
     if (rd.form === 'copy_attached_made') {
       if (ctx.announcing) return false;
       const src = ctx.src, twin = (ctx.last || []).find(o => o && o.isToken && o.zone === 'battlefield' && (o.home || g).isCreature(o));

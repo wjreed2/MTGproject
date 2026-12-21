@@ -119,6 +119,7 @@ const BY_KEYWORD = [
 ];
 
 const SWAP = /^(?:[^:"]*:\s+)?choose target (artifact|creature|enchantment|permanent) a player controls and target \1 card in that player'?s graveyard\. if both targets are still legal as this ability resolves, that player simultaneously sacrifices the \1 and returns the \1 card to the battlefield\.?$/;
+function nm0(def) { return def && def.name ? lc(String(def.name).split(' // ')[0]) : null; }
 function read(e, a, def, cl) {
   if (!e || e.op !== 'sacrifice_forced') return null;
   const own = lc(e.text).replace(/\.$/, '');
@@ -395,6 +396,12 @@ function classify(e, rd, w0, at, def, a) {
   for (const [re, k] of WHO) { const m = re.exec(w); if (m) { who = k; rd.may = !!m[1]; rest = w.slice(m[0].length); break; } }
   // e2 (Canoptek Wraith): "you may pay {3} and sacrifice it" on the creature's own trigger: the mana is paid, then it is sacrificed
   // (effects.js sacrifice_forced 'self' payFirst); "if you do" after it holds only when both were done
+  // T326 (Three Dog, Galaxy News DJ): "Whenever you attack, you may pay {2} and sacrifice an Aura attached to ~. When you sacrifice an
+  // Aura this way, …": the mana, then one Aura attached to this permanent (effects.js sacrifice_forced 'attached_aura'; ctx.sacAura for the
+  // reflexive part, read/repeat_for_each.js sac_aura_each)
+  { const pm = /^(?:you may )?(?:pay ((?:\{[0-9wubrgc]\})+) and )?sacrifice an aura attached to ([^.]+)$/.exec(w);
+    const cm = a && a.trigger && /^whenever you attack, you may pay ((?:\{[0-9wubrgc]\})+) and sacrifice an aura attached to ([^.]+)\. when you sacrifice an aura this way, /.exec(at);
+    if (pm && cm && (pm[2] === cm[2]) && [nm0(def), nm0(def) && nm0(def).split(/,| the | of /)[0].trim(), '~', 'this creature'].includes(pm[2])) return set('attached_aura', { who: 'you', may: true, payFirst: cm[1].toUpperCase() }); }
   { const pm = /^(?:you may )?pay ((?:\{[0-9wubrgc]\})+) and sacrifice (?:it|this creature)$/.exec(w); if (pm && a && a.trigger && /\byou may pay /.test(lc(a.text))) return set('self', { who: 'you', may: true, payFirst: pm[1].toUpperCase() }); }
   // T217: "you may sacrifice two Blood tokens. If you do, …" (Strefan): an optional sacrifice of more than one is done whole or not
   // at all (with one Blood token you can't choose to sacrifice two, so "if you do" is false): rd.whole

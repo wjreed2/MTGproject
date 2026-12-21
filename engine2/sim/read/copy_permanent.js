@@ -453,6 +453,9 @@ function read(e, a, def, where, ptext, prev, effs) {
     try { r = CT.read(sh, a, def, where, ptext, prev, (effs || []).map(x => (x === e ? sh : x))); } catch (err) { return unread('token copy: ' + err.message); }
     if (!r) return unread('token copy: ' + (t || aw));
     if (r.form === 'populate') { rd.form = 'populate'; rd.n = 1; return rd; }
+    // T326 (Three Dog, Galaxy News DJ): "create a token that's a copy of that Aura attached to that creature" in its repeat: the repeat's own
+    // (read/repeat_for_each.js sac_aura_each: the Aura sacrificed, as it last existed)
+    if (r.unread && /^create a token that'?s a copy of that aura attached to that creature\.?$/.test(lc(e.text || '').trim()) && require('./repeat_for_each').SAC_AURA.test(lc((a && a.text) || ''))) { rd.form = 'by'; rd.by = 'repeat_for_each'; return rd; }
     if (r.unread) return unread(r.unread);
     if (r.form !== 'copy' || !r.copy) return unread('token copy: ' + (t || aw));
     rd.form = 'token'; rd.copy = r.copy;
@@ -480,8 +483,8 @@ function read(e, a, def, where, ptext, prev, effs) {
     else if (/^(?:each of your teammates|each friend|you may have target player other than)\b/.test(t) && rd.who !== 'target_other') return unread('who creates the copy: ' + t);
     // words create_token's copy reading leaves to other effects of the ability ("attached to …", "that attacks …")
     // T326 (Stangg, Echo Warrior): "For each Aura and Equipment attached to ~, create a token that's a copy of it attached to <the token
-    // made before>.": the repeat's own (read/repeat_for_each.js copy_attached_made)
-    if (/\battached to\b/.test(t) && require('./repeat_for_each').COPY_ATTACHED.test(lc((a && a.text) || ''))) { rd.form = 'by'; rd.by = 'repeat_for_each'; return rd; }
+    // made before>.": the repeat's own (read/repeat_for_each.js copy_attached_made; Three Dog: SAC_AURA, sac_aura_each)
+    if (/\battached to\b/.test(t) && (require('./repeat_for_each').COPY_ATTACHED.test(lc((a && a.text) || '')) || require('./repeat_for_each').SAC_AURA.test(lc((a && a.text) || '')))) { rd.form = 'by'; rd.by = 'repeat_for_each'; return rd; }
     if (/\battached to\b/.test(t)) return unread('token copy attached: ' + t);
     // trip3 (March of Progress): "Choose target artifact creature you control. For each creature chosen this way, create a token that's a
     // copy of it.": a copy of the target (of each, overloaded: effects.js tokenCopies 'target' with target.object.all)
