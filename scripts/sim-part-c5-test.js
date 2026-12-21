@@ -3096,5 +3096,42 @@ row("Zemo: I cast Sign in Blood (black) from my hand: Zemo connives (draw, disca
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Bronzehide Lion: {G}{W}: indestructible until end of turn; when it dies, it returns as an Aura with enchant creature you control and \"{G}{W}: Enchanted creature gains indestructible until end of turn\", losing its other abilities");
+function lion(extra) {
+  const H = mk({ me: ['Bronzehide Lion', 'Hill Giant', 'Forest x20'], op: ['Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const L = H.put('me:Bronzehide Lion'); L.sick = false;
+  return { H, g, L, hg: extra ? H.put('me:Hill Giant') : null };
+}
+row("Bronzehide Lion: {G}{W}: it gains indestructible; destroyed, it stays", () => {
+  const { H, g, L } = lion(false);
+  H.activate('me:Bronzehide Lion', 0, { pool: ['G', 'W'] });
+  g.destroy(L); H.settle();
+  check('indestructible, still on the battlefield as a creature', g.hasKw(L, 'indestructible') && L.zone === 'battlefield' && g.isCreature(L), [g.hasKw(L, 'indestructible'), L.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Bronzehide Lion dies with Hill Giant out: back as an Aura on Hill Giant (not a creature, one ability); {G}{W}: Hill Giant indestructible", () => {
+  const { H, g, L, hg } = lion(true);
+  g.destroy(L); H.settle();
+  check('an Aura enchantment attached to Hill Giant, not a creature, one ability', L.zone === 'battlefield' && L.attachedTo === hg && !g.isCreature(L) && L.def.types.has('enchantment') && L.def.activated.length === 1, [L.zone, L.attachedTo && L.attachedTo.def.name, g.isCreature(L), [...L.def.types], L.def.activated.length, H.log(/Lion/, 4)]);
+  H.activate('me:Bronzehide Lion', 0, { pool: ['G', 'W'] });
+  g.destroy(hg); H.settle();
+  check('{G}{W}: Hill Giant survives the destroy', g.hasKw(hg, 'indestructible') && hg.zone === 'battlefield', [g.hasKw(hg, 'indestructible'), hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Bronzehide Lion as an Aura on Hill Giant: Hill Giant dies: the Lion goes to the graveyard, a creature card again", () => {
+  const { H, g, L, hg } = lion(true);
+  g.destroy(L); H.settle();
+  g.destroy(hg); H.settle();
+  check('Hill Giant and the Lion in the graveyard; the Lion is the creature card', hg.zone === 'graveyard' && L.zone === 'graveyard' && L.def.types.has('creature'), [hg.zone, L.zone, [...L.def.types]]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Bronzehide Lion dies with no other creature: it has nothing to enchant and goes to the graveyard", () => {
+  const { H, g, L } = lion(false);
+  g.destroy(L); H.settle();
+  check('in the graveyard, the creature card', L.zone === 'graveyard' && L.def.types.has('creature'), [L.zone, [...L.def.types], H.log(/Lion/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

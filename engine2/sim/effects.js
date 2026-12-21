@@ -11872,6 +11872,28 @@ const OPS = {
   },
   // P23: what the sentence says is read once (read/change_type.js); this reads `rd` only. layers.js applies it.
   change_type(g, e, ctx) {
+    // c5c34c (Bronzehide Lion, read/change_type.js 'aura_return'): the card just returned becomes an Aura with enchant creature you
+    // control and the quoted ability only, attached to the creature of yours the pilot picks; with none it goes to the graveyard
+    if (RD_SHAPE.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).form === 'aura_return') {
+      if (ctx.announcing) return false;
+      const w = (ctx.last || []).find(o => o && o.zone === 'battlefield') || (ctx.src && ctx.src.zone === 'battlefield' ? ctx.src : null);
+      if (!w) return false;
+      const a = (ctx.rec && ctx.rec.a) || ((w.def.triggers || []).map(r => r && r.a).find(x => x && (x.effects || []).includes(e))) || null;
+      const h = w.home || g, ga = ((a && a.effects) || []).find(x => x && x.op === 'grant_ability'), st = ga && (GA.of(ga, a, w.def) || {}).st;
+      const base = w.def;
+      const d = Object.assign(Object.create(base), { types: new Set(['enchantment']), isCreature: false, isAura: true, auraNeedsHost: true, hasPT: false,
+        subtypes: ['Aura'], subLc: ['aura'], keywords: new Map([['enchant', 'creature you control']]), triggers: [], statics: [], replacements: [], manaAbilities: [],
+        activated: st && st.a ? [{ a: st.a, idx: 0 }] : [], abilities: st && st.a ? [st.a] : [] });
+      const hosts = h.bf.filter(o => o !== w && o.zone === 'battlefield' && h.isCreature(o) && (o.home || h) === h);
+      // (held as a face the card leaves with, Game#move backLeft: what leaves the battlefield is this Aura, no "dies" trigger of the
+      // creature's, then the card is its own again everywhere else)
+      if (!w.frontDef) w.frontDef = base; w.def = d; h.dirty();
+      if (!hosts.length) { h.note(`    ${base.name} is an Aura with nothing to enchant: into the graveyard`); h.move(w, 'graveyard'); return true; }
+      const host = (h.pilot.chooseCreatures ? (h.pilot.chooseCreatures(h, hosts, 1, 'attach', ctx) || [])[0] : null) || hosts.slice().sort((x, y) => h.chars(y).power - h.chars(x).power)[0];
+      w.attachedTo = hosts.includes(host) ? host : hosts[0]; w.ts = require('./blank').stamp(h); h.dirty();
+      h.note(`    ${base.name} is an Aura enchantment now, attached to ${w.attachedTo.def.name}`);
+      return true;
+    }
     // T326 (Airtight Alibi, read/change_type.js 'unsuspect'): the Aura's creature (else the one the step before acted on) stops being suspected
     if (RD_SHAPE.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).form === 'unsuspect') {
       if (ctx.announcing) return false;

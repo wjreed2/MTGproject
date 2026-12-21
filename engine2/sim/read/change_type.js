@@ -394,6 +394,14 @@ function lingerStatics(def) {
 const OPP_TAKE = /(?:^|\. )for as long as (?:this creature|~) remains on the battlefield, gain control of that permanent, it loses all abilities, and it can'?t attack or block\.?$/;
 function readAbility(a, def) {
   if (!a) return;
+  // c5c34c (Bronzehide Lion): "When this creature dies, return it to the battlefield. It's an Aura enchantment with enchant creature
+  // you control and "{G}{W}: Enchanted creature gains indestructible until end of turn," and it loses all other abilities.": the
+  // returned card is that Aura from now on (205.1a, its other types gone), attached to a creature its controller controls as it
+  // becomes one (303.4f; none: to the graveyard, 704.5m), its one ability the quoted one (effects.js change_type 'aura_return');
+  // the quoted grant beside it is this reading's (rdBy)
+  { const m = /^when this creature dies, return it to the battlefield\. it'?s an aura enchantment with enchant creature you control and "([^"]+?),?" and it loses all other abilities\.?$/.exec(lc(a.text || '').trim());
+    const ct = m && (a.effects || []).filter(x => x && x.op === 'change_type'), ga = m && (a.effects || []).find(x => x && x.op === 'grant_ability');
+    if (m && ct.length === 1 && ga) { put(ct[0], { form: 'aura_return', quoted: m[1] }); try { Object.defineProperty(ga, 'rdBy', { value: 'change_type', enumerable: false, configurable: true, writable: true }); } catch (_) {} return; } }
   // T326 (Kitesail Larcenist): "When this creature enters, for each player, choose up to one other target artifact or creature that player
   // controls. For as long as this creature remains on the battlefield, the chosen permanents become Treasure artifacts with "{T}, Sacrifice
   // this artifact: Add one mana of any color" and lose all other abilities.": up to one of each player's (perPlayer), a Treasure (205.1a:
