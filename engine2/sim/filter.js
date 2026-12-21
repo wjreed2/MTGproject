@@ -1774,7 +1774,8 @@ function turnTally(g, r, ctx) {
   if (r.tally === 'oppsLands') return opps.filter(h => h.turnLog('perm').filter(x => x.def.isLand).length >= r.min).length;   // T6
   let v = hs.reduce((a, h) => a + per(h), 0);
   // "other spells": not the spell itself, when it was cast this turn (the source is that spell)
-  if (r.tally === 'spells' && r.other && ctx && ctx.src && ctx.spell) v -= 1;
+  // (c5 Storm Entity: "enters with … for each other spell cast this turn": the permanent that was that spell, cast this turn: castLog)
+  if (r.tally === 'spells' && r.other && ctx && ctx.src && (ctx.spell || (ctx.src.wasCast && ((ctx.src.home || g).you.castLog || []).some(x => x.def === ctx.src.def)))) v -= 1;
   if (r.tally === 'spells' && r.lessFirst) v -= 1;   // T326 (Outlaw Stitcher): "… other than the first"
   return Math.max(0, v);
 }

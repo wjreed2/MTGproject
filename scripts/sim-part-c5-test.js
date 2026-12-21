@@ -3340,5 +3340,70 @@ row("Garth One-Eye (AI seat): with {1}{B} and my Hill Giant out, it names Terror
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Storm Entity: haste; enters with a +1/+1 counter for each other spell cast this turn (any player's)");
+function sent() {
+  const H = mk({ me: ['Storm Entity', 'Shock x2', 'Mountain x20'], op: ['Lightning Bolt', 'Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); return { H, g, op: H.G('op') };
+}
+const seCtr = g => { const o = g.bf.find(o => o.def.name === 'Storm Entity'); return o ? ((o.counters || {})['+1/+1'] || 0) : 'none'; };
+row("Storm Entity cast after two Shocks: 2 counters (it isn't counted)", () => {
+  const { H, g } = sent();
+  const shocks = g.you.library.filter(o => o.def.name === 'Shock').slice(0, 2);
+  for (const sh of shocks) { g.move(sh, 'hand'); H.cast('me:Shock', { aim: 'player:op', pool: ['R'] }); }
+  H.cast('me:Storm Entity', { pool: ['R', 'C', 'C', 'C'] });
+  check('two counters', seCtr(g) === 2, [seCtr(g), g.you.spellsThisTurn, H.log(/Storm Entity|Shock/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Storm Entity: an opponent's instant this turn counts too (my Shock and their Bolt: 2)", () => {
+  const { H, g, op } = sent();
+  H.cast('me:Shock', { aim: 'player:op', pool: ['R'] });
+  H.cast('op:Lightning Bolt', { aim: 'player:me', pool: ['R'], keepTurn: true });
+  H.cast('me:Storm Entity', { pool: ['R', 'C', 'C', 'C'] });
+  check('two counters', seCtr(g) === 2, [seCtr(g), H.log(/Storm Entity|Shock|Bolt/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Storm Entity as the first spell of the turn: no counters; haste", () => {
+  const { H, g } = sent();
+  H.cast('me:Storm Entity', { pool: ['R', 'C', 'C', 'C'] });
+  const o = g.bf.find(o => o.def.name === 'Storm Entity');
+  check('no counters, haste', seCtr(g) === 0 && g.hasKw(o, 'haste'), seCtr(g));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Storm Entity put onto the battlefield without being cast, after one Shock: 1 counter", () => {
+  const { H, g } = sent();
+  H.cast('me:Shock', { aim: 'player:op', pool: ['R'] });
+  const se = H.find('me:Storm Entity', ['library', 'hand']); g.move(se, 'battlefield'); H.settle();
+  check('one counter', seCtr(g) === 1, seCtr(g));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Gloom: white spells cost {3} more; activated abilities of white enchantments cost {3} more to activate");
+function gloom(on) {
+  const H = mk({ me: ['Circle of Protection: Red', 'Sol Ring', 'Swords to Plowshares', 'Plains x20'], op: ['Gloom', 'Hill Giant', 'Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); if (on) H.put('op:Gloom');
+  g.you.pool.push('W', 'W', 'W', 'W', 'W', 'W');
+  const cop = H.put('me:Circle of Protection: Red'), sr = H.put('me:Sol Ring');
+  return { H, g, cop, sr };
+}
+const actCost = (g, o) => { const rec = o.def.activated[0] || null, mr = rec ? null : (o.def.manaAbilities || [])[0]; const info = g.activatable(o, rec || mr); return info ? info.cost.generic + info.cost.pips.length : null; };
+row("Gloom: Circle of Protection: Red's {1} costs {4}; without Gloom {1}", () => {
+  const a = gloom(true), b = gloom(false);
+  check('{4} with Gloom, {1} without', actCost(a.g, a.cop) === 4 && actCost(b.g, b.cop) === 1, [actCost(a.g, a.cop), actCost(b.g, b.cop)]);
+  check('no gaps', a.H.skips().length === 0 && b.H.skips().length === 0, a.H.skips().concat(b.H.skips()));
+});
+row("Gloom: a colourless artifact's ability (Sol Ring) is not taxed", () => {
+  const { H, g, sr } = gloom(true);
+  const sources = g.sources().filter(s => (s.obj || s.o || s.src) === sr);
+  check('Sol Ring still taps for its mana, untaxed', sources.length >= 1 && !g.table.actTax(g, (sr.def.manaAbilities[0] || {}).a, sr), [sources.length, g.table.actTax(g, (sr.def.manaAbilities[0] || {}).a, sr)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Gloom: Swords to Plowshares costs {3}{W}", () => {
+  const { H, g } = gloom(true);
+  const sw = H.find('me:Swords to Plowshares', ['library', 'hand']); g.move(sw, 'hand'); H.put('op:Hill Giant');
+  const info = g.castable(sw, 'hand');
+  check('{3}{W}', info && info.cost && info.cost.generic === 3 && info.cost.pips.length === 1, info && info.cost);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
