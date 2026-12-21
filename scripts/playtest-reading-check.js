@@ -534,6 +534,10 @@ function notATarget(e, a) {
     // opponent chosen as it enters (a replacement: nothing goes on the stack, nothing is targeted); Game's enters replacement
     // looks at that hand and names a card (o.chosenName). Proven: scripts/sim-part-t326-test.js (three seats; the named card's
     // ability can't be activated, a mana ability still can).
+    // c5c34c (Zur's Weirding): "If a player would draw a card, they reveal it instead. Then any other player may pay 2 life. …": the
+    // drawing player, no target (read/reveal.js 'by' replacement; Game#draw pay_mill). Proven: scripts/sim-part-t326-test.js
+    // (three seats: the next player in turn order pays, a person is asked)
+    if ((e.op === 'reveal' || e.op === 'draw') && a.kind === 'replacement' && /^if a player would draw a card, they reveal it instead\. then any other player may pay 2 life\b/i.test(String(a.text || '').trim())) return true;
     // c5c34c (Lynde, Cheerful Tormentor): "you may attach a Curse attached to you to one of your opponents": read/attach.js
     // curse_to_opp chooses an opponent, no target (hexproof does not stop it). Proven: scripts/sim-part-c5-test.js (both
     // opponents under Leyline of Sanctity: the Curse still moves)
