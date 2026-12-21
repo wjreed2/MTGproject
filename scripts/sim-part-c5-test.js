@@ -173,5 +173,125 @@ for (const yes of [true, false]) row('Soundwave: the person\'s seat, asked once 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+const STARSCREAM = 'Starscream, Power Hungry // Starscream, Seeker Leader';
+console.log('Starscream: back face makes the damaged player the monarch if there is none; becoming the monarch converts it; front face drains on draw while monarch');
+row('Starscream: back face, combat damage with no monarch', () => {
+  const H = mk({ me: [STARSCREAM, 'Hill Giant x20'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const s = H.put('me:' + STARSCREAM, 'hand');
+  H.cast('me:' + STARSCREAM, { mode: 'mtmte', pool: ['B', 'C', 'C'] });
+  check('converted for {2}{B}: Starscream, Seeker Leader, flying menace haste on my turn', s.def.name === 'Starscream, Seeker Leader' && ['flying', 'menace', 'haste'].every(k => H.kws('me:Starscream, Seeker Leader').includes(k)), [s.def.name, H.kws('me:Starscream, Seeker Leader')]);
+  H.turn('me', { attack: [['me:Starscream, Seeker Leader', 'op']] });
+  check('op dealt 2 and became the monarch; I did not', o.you.life === 38 && o.you.monarch && !g.you.monarch, [o.you.life, o.you.monarch, g.you.monarch, H.log(/monarch|Starscream/, 6)]);
+  check('still the back face (op became the monarch, not me)', s.def.name === 'Starscream, Seeker Leader', s.def.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Starscream: back face, a monarch already: no change', () => {
+  const H = mk({ me: [STARSCREAM, 'Hill Giant x20'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  H.put('me:' + STARSCREAM, 'hand');
+  H.cast('me:' + STARSCREAM, { mode: 'mtmte', pool: ['B', 'C', 'C'] });
+  o2.becomeMonarch();
+  H.turn('me', { attack: [['me:Starscream, Seeker Leader', 'op']] });
+  check('op2 stays the monarch', o2.you.monarch && !o.you.monarch, [o.you.monarch, o2.you.monarch]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Starscream: I become the monarch: converted; then each draw drains 2', () => {
+  const H = mk({ me: [STARSCREAM, 'Hill Giant x20'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const s = H.put('me:' + STARSCREAM, 'hand');
+  H.cast('me:' + STARSCREAM, { mode: 'mtmte', pool: ['B', 'C', 'C'] });
+  g.becomeMonarch(); H.settle();
+  check('converted to Starscream, Power Hungry', s.def.name === STARSCREAM, [s.def.name, H.log(/Starscream|monarch/, 6)]);
+  const l = o.you.life + o2.you.life;
+  g.draw(1); H.settle();
+  check('a draw while monarch: one opponent loses 2', o.you.life + o2.you.life === l - 2, [o.you.life, o2.you.life, H.log(/loses|Starscream/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Starscream: front face, combat damage to me converts it', () => {
+  const H = mk({ me: [STARSCREAM, 'Hill Giant x20'], op: ['Gray Ogre', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const s = H.put('me:' + STARSCREAM); const og = H.put('op:Gray Ogre');
+  H.turn('op', { attack: [['op:Gray Ogre', 'me']] });
+  check('Gray Ogre hit me: converted to Starscream, Seeker Leader', g.you.life <= 38 && s.def.name === 'Starscream, Seeker Leader', [g.you.life, s.def.name, H.log(/Starscream|Ogre/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+const GOLDBUG = "Goldbug, Humanity's Ally // Goldbug, Scrappy Scout";
+console.log('Goldbug: combat damage to attacking Humans prevented; the second spell each turn converts it; Goldbug and a Human attack: draw and convert; Human spells can\'t be countered');
+row('Goldbug: front face, a blocked attacking Human takes no combat damage', () => {
+  const H = mk({ me: [GOLDBUG, 'Elite Vanguard', 'Hill Giant x20'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:' + GOLDBUG); const ev = H.put('me:Elite Vanguard'); H.put('op:Hill Giant');
+  H.turn('me', { attack: [['me:Elite Vanguard', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Elite Vanguard' } } });
+  check('Elite Vanguard blocked by Hill Giant and still on the battlefield', ev.zone === 'battlefield', [ev.zone, H.log(/Vanguard|Giant|prevent/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Goldbug: front face, the second spell each turn converts it', () => {
+  const H = mk({ me: [GOLDBUG, 'Sol Ring', 'Mind Stone'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const gb = H.put('me:' + GOLDBUG);
+  H.cast('me:Sol Ring');
+  check('one spell: not converted', gb.def.name === GOLDBUG, gb.def.name);
+  H.cast('me:Mind Stone');
+  check('the second spell: converted to Goldbug, Scrappy Scout', gb.def.name === 'Goldbug, Scrappy Scout', [gb.def.name, H.log(/Goldbug/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Goldbug: back face, with a Human attacking: draw and convert; alone: nothing', () => {
+  const H = mk({ me: [GOLDBUG, 'Elite Vanguard', 'Hill Giant x20'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const gb = H.put('me:' + GOLDBUG, 'hand');
+  H.cast('me:' + GOLDBUG, { mode: 'mtmte', pool: ['W', 'U'] });
+  gb.sick = false;
+  check('converted for {W}{U}: a 1/3 creature on my turn', gb.def.name === 'Goldbug, Scrappy Scout' && H.pt('me:Goldbug, Scrappy Scout') === '1/3', [gb.def.name, H.pt('me:Goldbug, Scrappy Scout')]);
+  let h = g.you.hand.length;
+  H.turn('me', { attack: [['me:Goldbug, Scrappy Scout', 'op']] });
+  check('alone: no extra draw, not converted', gb.def.name === 'Goldbug, Scrappy Scout' && g.you.hand.length === h + 1, [gb.def.name, g.you.hand.length, h]);
+  const ev = H.put('me:Elite Vanguard'); gb.tapped = false;
+  h = g.you.hand.length;
+  H.turn('me', { attack: [['me:Goldbug, Scrappy Scout', 'op'], ['me:Elite Vanguard', 'op']] });
+  check('with Elite Vanguard: a card drawn (beyond the draw step) and converted', gb.def.name === GOLDBUG && g.you.hand.length === h + 2, [gb.def.name, g.you.hand.length, h, H.log(/Goldbug|draw/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Goldbug: back face, a Human spell can't be countered", () => {
+  const H = mk({ me: [GOLDBUG, 'Elite Vanguard', 'Raging Goblin'], op: ['Counterspell', 'Counterspell'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:' + GOLDBUG, 'hand');
+  H.cast('me:' + GOLDBUG, { mode: 'mtmte', pool: ['W', 'U'] });
+  H.respondWith('op', 'Counterspell', { aim: null });
+  H.cast('me:Elite Vanguard');
+  check('Elite Vanguard (a Human) resolves through Counterspell', H.bf('me').some(n => /Elite Vanguard/.test(n)), [H.bf('me'), H.log(/Counterspell|Vanguard|countered/i, 6)]);
+  H.respondWith('op', 'Counterspell', { aim: null });
+  H.cast('me:Raging Goblin');
+  check('Raging Goblin (not a Human) is countered', !H.bf('me').some(n => /Raging Goblin/.test(n)), [H.bf('me'), H.log(/Counterspell|Goblin|countered/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+const OPTIMUS = 'Optimus Prime, Hero // Optimus Prime, Autobot Leader';
+console.log('Optimus Prime: bolster 1 each end step; dies: back converted; back face: whenever you attack, bolster 2, trample, and when that creature deals combat damage to a player, convert');
+row('Optimus Prime: front face, each end step bolster 1; dies, returns converted', () => {
+  const H = mk({ me: [OPTIMUS, 'Elite Vanguard', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const op = H.put('me:' + OPTIMUS); const ev = H.put('me:Elite Vanguard');
+  H.turn('op', {});
+  check("op's end step: Elite Vanguard (least toughness) gets a +1/+1 counter", H.ctr('me:Elite Vanguard') === 1, [H.ctr('me:Elite Vanguard'), H.log(/bolster|counter/i, 4)]);
+  g.move(op, 'graveyard'); H.settle();
+  check('dies: back on the battlefield converted (Optimus Prime, Autobot Leader)', op.zone === 'battlefield' && op.def.name === 'Optimus Prime, Autobot Leader', [op.zone, op.def.name, H.log(/Optimus/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Optimus Prime: back face, attack: bolster 2 and trample on the chosen creature; its combat damage to a player converts Optimus', () => {
+  const H = mk({ me: [OPTIMUS, 'Elite Vanguard', 'Hill Giant x20'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const op = H.put('me:' + OPTIMUS, 'hand');
+  H.cast('me:' + OPTIMUS, { mode: 'mtmte', pool: ['U', 'R', 'W', 'C', 'C'] });
+  const ev = H.put('me:Elite Vanguard'); op.sick = false;
+  check('converted: a 6/8 trample creature on my turn', op.def.name === 'Optimus Prime, Autobot Leader' && H.pt('me:Optimus Prime, Autobot Leader') === '6/8', [op.def.name, H.pt('me:Optimus Prime, Autobot Leader')]);
+  H.turn('me', { attack: [['me:Elite Vanguard', 'op']] });
+  check('Elite Vanguard: two +1/+1 counters (bolster 2), and a third at my end step (the front face, converted in combat, bolsters 1)', H.ctr('me:Elite Vanguard') === 3, [H.ctr('me:Elite Vanguard'), H.log(/bolster|counter|trample/i, 6)]);
+  check('trample went to Elite Vanguard (the chosen creature), not Optimus', H.log(/Elite Vanguard gains trample/).length === 1 && !H.log(/Optimus[^\n]* gains trample/).length, H.log(/trample/, 4));
+  check('it dealt combat damage to op: Optimus converted to the front face', H.G('op').you.life === 36 && op.def.name === OPTIMUS, [H.G('op').you.life, op.def.name, H.log(/Optimus|Vanguard/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

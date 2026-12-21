@@ -32,11 +32,13 @@ const NUM = { a: 1, an: 1, zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, 
 const COLOUR_W = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 /** T24: 'If X is N or more, … the damage can't be prevented' (Banefire): read/damage.js noPreventX. */
 const XUNPREV = /\bif x is (\d+) or more, [^.]*\bthe damage can'?t be prevented\b/;
+let _UCT = null; const UNC_CT = () => _UCT || (_UCT = new Set(require('../data/creature-types.json').map(s => String(s).toLowerCase())));
 function uncSpec(q) {
   const out = { types: [], colours: [] };
   for (const w of lc(q).split(/[\s,]+/).filter(x => x && x !== 'and' && x !== 'or')) {
     if (COLOUR_W[w]) out.colours.push(COLOUR_W[w]);
     else if (/^(non)?(creature|artifact|enchantment|instant|sorcery|planeswalker)$/.test(w)) out.types.push(w);
+    else if (UNC_CT().has(w)) (out.subs = out.subs || []).push(w);   // c5c34c (Goldbug, Scrappy Scout): "Human spells you control can't be countered"
     else return { unread: w };
   }
   return out;

@@ -178,6 +178,9 @@ const READ = [
   // this turn, untap each creature you control" (All-Out Assault): a delayed triggered ability the effect makes (603.7c), for
   // the rest of the turn (once, for "when you next"). runList makes it (effects.js turnWhen); its head is read by the trigger
   // reader of its event, like any trigger. Not about one object ("that creature", "target creature"): those are bound.
+  // c5c34c (Optimus Prime, Autobot Leader): "bolster 2. The chosen creature gains trample … When that creature deals combat damage to a
+  // player this turn, convert ~": once (603.7c), about the creature the effect before it acted on (effects.js turnWhen rd.lastObj)
+  [/^when that creature deals combat damage to a player this turn$/, () => ({ k: 'turn_when', event: 'deal_combat_damage', head: 'Whenever a creature deals combat damage to a player', once: true, those: true, lastObj: true })],
   [/^(whenever|when you next) (.+?) this turn$/, (m, t, raw) => turnWhen(m[1] !== 'whenever', m[2], raw)],
   // T265: "Until your next turn, whenever <event>, <effect>" (Tamiyo Meets the Story Circle), "until end of turn, whenever …"
   // (Electric Seaweed) where the data keeps the duration in the condition: the same delayed trigger, lasting until its

@@ -211,6 +211,7 @@ const MODS = [
   [/^tapped and transformed\b/, rd => { rd.tapped = true; rd.transformed = true; }],
   [/^tapped\b/, rd => { rd.tapped = true; }],
   [/^transformed\b/, rd => { rd.transformed = true; }],
+  [/^converted\b/, rd => { rd.transformed = true; }],   // c5c34c (Optimus Prime, Hero): convert is transform (701.50a)
   // T313 (Deathmist Raptor): "… to the battlefield face up or face down": its controller chooses as it enters (effects.js putBack0;
   // face down only a card with morph / megamorph / disguise, 702.37 / 702.168: the cost that turns it up)
   [/^face up or face down\b/, rd => { rd.faceUpOrDown = true; }],

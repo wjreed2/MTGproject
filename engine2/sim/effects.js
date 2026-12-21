@@ -5993,7 +5993,8 @@ const OPS = {
     const foeF = !made && !suspFoe.length && g.table && isTargeted(e) && e.target.object && e.target.object.controller === 'opp' ? Object.assign({}, e.target.object, { controller: null }) : null;
     const foeN = foeF ? ((e.target && e.target.n_targets) || 1) : 0;
     const cp = rd.chosenPerm && ctx.src && ctx.src.chosenPerm;   // T326 day C (Dauntless Bodyguard): the creature chosen as the source entered, if still that object
-    const targets = rd.chosenPerm ? (cp && cp.o.zone === 'battlefield' && (cp.o.moves || 0) === cp.moves ? [cp.o] : [])
+    const targets = rd.chosenBolster ? (ctx.announcing ? [] : (ctx.bolstered || []).filter(o => o.zone === 'battlefield'))   // c5c34c (Optimus Prime, Autobot Leader): the creature the bolster before it chose
+      : rd.chosenPerm ? (cp && cp.o.zone === 'battlefield' && (cp.o.moves || 0) === cp.moves ? [cp.o] : [])
       : made ? ctx.last.filter(o => o.zone === 'battlefield')
       : foeF ? chosen(g, e, ctx, () => { const c = g.foreignBf().filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && F.matches(o.home || g, foeF, o, ctx.src) && legalTarget(g, o, { src: ctx.src }));
           return c.length ? (g.pilot.chooseEnemyTargets ? g.pilot.chooseEnemyTargets(g, c, Math.min(foeN, c.length), 'grant_keyword', () => c) : c).filter(o => c.includes(o)).slice(0, foeN) : []; })
@@ -6516,7 +6517,7 @@ const OPS = {
       const split = distribution(g, targets, n, ctx);
       ctx.putEach = [];   // T326 (Bounty of the Hunt: read/remove_counter.js 'undo_put'): the counters each one got (replacements included)
       targets.forEach((o, i) => { if (split[i] > 0) { const c0 = (o.counters || {})[kind] || 0; (o.home || g).addCounter(o, kind, split[i], by); const d = ((o.counters || {})[kind] || 0) - c0; if (d > 0) ctx.putEach.push([o, d]); } });
-    } else for (const o of targets) { const b = {}, m = rd.perObj ? F.quantity(g, e.n, Object.assign(Object.create(ctx), { obj: o }), 1) || 0 : n; if (rd.perObj && m <= 0) continue; for (const k of kinds) b[k] = m; (o.home || g).putCounters(o, b, by); }   // (T326 perObj: each target's own amount)
+    } else for (const o of targets) { if (isBolster(e)) ctx.bolstered = [o]; const b = {}, m = rd.perObj ? F.quantity(g, e.n, Object.assign(Object.create(ctx), { obj: o }), 1) || 0 : n; if (rd.perObj && m <= 0) continue; for (const k of kinds) b[k] = m; (o.home || g).putCounters(o, b, by); }   // (T326 perObj: each target's own amount)
     if (isPT) g.sba();
     return targets.length > 0;
   },
@@ -16562,6 +16563,7 @@ function crownWho(g, e, ctx) {
   if (rd.unread) { if (!ctx.announcing) skip(g, ctx, e.op + ': ' + String(rd.unread).slice(0, 80)); return null; }
   if (ctx.tpNow && !ctx.announcing) { const p = ctx.tpNow; return p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null; }   // runList: chosen on the stack
   if (rd.who === 'you') return ctx.announcing ? null : g;
+  if (rd.who === 'that') { if (ctx.announcing) return null; const o = ctx.evt && ctx.evt.opp, h = o && (o.game || o); return h && h.you && !h.eliminated && !h.dead ? h : null; }   // c5c34c (Starscream): the damaged player
   const p = g.table ? chosenPlayer(g, e, ctx) : { self: true };
   if (ctx.announcing) return null;
   const h = p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null);
@@ -17937,6 +17939,7 @@ function turnWhen(g, e, ctx, rd) {
   // same object (400.7); none left: no trigger
   let bound = null;
   if (rd.self) { const o = ctx.src; if (!o || o.zone !== 'battlefield') { g.note('    it has left the battlefield: no delayed trigger'); return false; } bound = [o]; }   // T326 (Human Torch)
+  else if (rd.lastObj) { bound = [].concat(ctx.bolstered || ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield'); if (!bound.length) { g.note('    that creature is gone: no delayed trigger'); return false; } }   // c5c34c (Optimus)
   else if (rd.those) { bound = []; if (ctx.picked) for (const [k, xs] of ctx.picked) if (k !== e) for (const o of [].concat(xs || [])) if (o && o.def && o.zone === 'battlefield' && !bound.includes(o)) bound.push(o);
     if (!bound.length) { g.note('    none of those creatures: no delayed trigger'); return false; } }
   const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: rd.until || 'eot', bound,

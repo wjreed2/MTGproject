@@ -1105,7 +1105,8 @@ class Table {
       if (!ts || ts.unread || o.neutered || o.faceDown) continue;
       const ty = !ts.types.length || ts.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)));
       const co = !ts.colours.length || ts.colours.some(c => (d.colors || []).includes(c));
-      if (ty && co) return true;
+      const sb = !ts.subs || ts.subs.some(t => (d.subLc || []).includes(t) || !!d.changeling);   // c5c34c (Goldbug): a creature type
+      if (ty && co && sb) return true;
     }
     // "Creature spells can't be countered" (Leyline of Lifeforce): any player's permanent, any player's spell (P44).
     for (const h of this.games) {
@@ -1115,7 +1116,8 @@ class Table {
         if (!ts || ts.unread || o.neutered || o.faceDown) continue;
         const ty = !ts.types.length || ts.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)));
         const co = !ts.colours.length || ts.colours.some(c => (d.colors || []).includes(c));
-        if (ty && co) return true;
+        const sb = !ts.subs || ts.subs.some(t => (d.subLc || []).includes(t) || !!d.changeling);
+        if (ty && co && sb) return true;
       }
     }
     return false;

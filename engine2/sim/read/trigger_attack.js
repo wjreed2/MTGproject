@@ -53,7 +53,8 @@ function readSubject(s, rd) {
   if (/^(?:this(?: [a-z]+)?|~|it)$/.test(s)) { rd.self = true; return true; }
   if ((x = /^(equipped|enchanted) creature$/.exec(s))) { rd.attached = x[1]; return true; }
   if (/^(?:this(?: [a-z]+)?|~) or (?:equipped|enchanted) creature$/.test(s)) { rd.self = true; rd.orAttached = /equipped/.test(s) ? 'equipped' : 'enchanted'; return true; }
-  if ((x = /^(this(?: [a-z]+)?|~|equipped creature|enchanted creature) and at least (\w+) other (.+)$/.exec(s)) && num(x[2])) {
+  // (c5c34c, Goldbug, Scrappy Scout: "~ and at least one Human attack": 'other' left out, the same count of the others)
+  if ((x = /^(this(?: [a-z]+)?|~|equipped creature|enchanted creature) and at least (\w+) (?:other )?(.+)$/.exec(s)) && num(x[2])) {
     if (/^(equipped|enchanted) creature$/.test(x[1])) rd.attached = x[1].split(' ')[0]; else rd.self = true;
     x = [x[0], x[2], x[3]]; const f = TE.readFilter(x[2].replace(/\bcreature\b/, 'creatures')); if (f.unread || f.whose) return false;
     rd.others = { n: num(x[1]), alts: f.alts, adj: f.adj }; return true;

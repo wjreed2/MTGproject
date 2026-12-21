@@ -817,6 +817,10 @@ function read(e, a, def) {
   // (T326 day C: "choose another creature you control" as it enters (read/choose.js own_creature, Game#_entered obj.chosenPerm):
   // that creature gets it (rd.chosenPerm, effects.js grant_keyword))
   if (rd.form === 'plain' && !rd.unread && (!f || /^the chosen creature$/i.test(norm(f.text))) && /\bthe chosen creature (?:gains|has|gets)\b/i.test(String(e.text || '') || at) && def && require('./choose').enterChoices(def).some(c => c.kind === 'own_creature')) rd.chosenPerm = true;
+  // c5c34c (Optimus Prime, Autobot Leader): "bolster N. The chosen creature gains <kw> until end of turn": the creature the bolster chose
+  if (rd.form === 'plain' && !rd.unread && /^the chosen creature gains\b/i.test(String(e.text || '').trim()) && /\bbolster \d+\. the chosen creature gains\b/i.test(at)) rd.chosenBolster = true;
+  // c5c34c detector: "The chosen creature gains …" with no choice this reader keeps (the data's filter has no words): a gap, not a creature of the AI's pick
+  if (rd.form === 'plain' && !rd.unread && !rd.chosenPerm && !rd.chosenBolster && /^the chosen creature (?:gains|has|gets)\b/i.test(String(e.text || '').trim())) rd.unread = 'the chosen creature: no choice kept for this grant: ' + e.text;
   if (rd.form === 'plain' && !rd.unread && !rd.chosenPerm && (!f || /^the chosen (?:creature|permanent)$/i.test(norm(f.text))) && /\bthe chosen (?:creature|permanent) (?:gains|has|gets)\b/i.test(String(e.text || '') || at)) rd.unread = 'the chosen object of an "as it enters, choose" is not kept for this grant: ' + (e.text || at);
   return (e.rd = rd);
 }
