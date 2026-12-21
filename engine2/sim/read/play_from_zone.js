@@ -1365,7 +1365,9 @@ function readCore(e, a, def, nested) {
   // (T326: st.when keeps the printed words, so a name in them reads: branch.js self_alias, The Lunar Whale)
   // the data's condition (a Class's "Level 2; " before it: Game#active's minLevel) is read here when branch.js reads it
   // (k 'text': filter.js answers it; the lock still asks the data's condition, so condRead only for the conditions branch.js names)
-  if (isStatic) { const cm = /^(as long as [^,]+), (you may [^.]*)/.exec(at), ct = lc(e.condition && e.condition.text).replace(/^level \d+; /, '');
+  // an ability word before it changes nothing ("Delirium — As long as …, you may play the top card of your library":
+  // Muad'Dib, Prophet Foretold; without this the permission was read with no condition)
+  if (isStatic) { const cm = /^(?:[a-z' .?]+ — )?(as long as [^,]+), (you may [^.]*)/.exec(at), ct = lc(e.condition && e.condition.text).replace(/^level \d+; /, '');
     if (cm && (!ct || ct === cm[1]) && (!own || own === cm[2])) { const RB = require('./branch'), c = RB.read({ text: cm[1] }); let st = c && !c.unread ? staticOf(cm[2], cm[2], lc(def && def.text)) : null;
       if (st && st.kind === 'lands_from_top') st = { kind: 'cast_from', zone: 'library', lands: true, words: [] };
       if (st && st.kind === 'cast_from' && st.zone === 'library') { rd.form = 'static'; rd.st = Object.assign({}, st, { when: { text: e.condition && lc(e.condition.text).replace(/^level \d+; /, '') === cm[1] ? String(e.condition.text).replace(/^level \d+; /i, '') : cm[1] } }); rd.from = e.zone_from || null; if (e.condition && c.k !== 'text') rd.condRead = true; return rd; } } }
