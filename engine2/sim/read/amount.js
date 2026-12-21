@@ -145,12 +145,16 @@ function turnTally(s) {
   if ((m = new RegExp('^(?:for each 1 )?(?:the )?(?:total )?(?:amount of )?life ' + TP_WHO + ' gained this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'gained', whose: whoTurn(m[1]) };
   if ((m = new RegExp('^(?:for each|the number of) cards? ' + TP_WHO + ' (?:have |has )?drawn this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'drawn', whose: whoTurn(m[1]) };
   if ((m = new RegExp('^(?:for each|the number of) (other )?(noncreature |creature |instant and sorcery )?spells? ' + TP_WHO + ' (?:have |has )?cast this turn$').exec(s)) && whoTurn(m[3]) !== 'opps') return { what: 'count', count: 'turn', tally: 'spells', kind: m[2] ? m[2].trim() : null, other: !!m[1], whose: whoTurn(m[3]) };
+  // c5 (Storm Entity): "for each other spell cast this turn": every player's spells this turn (no "you"), less the source when it is one
+  if ((m = /^(?:for each|the number of) (other )?spells? cast this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'spells', kind: null, other: !!m[1], whose: 'each' };
   if ((m = /^(?:for each|the number of) (creatures?|[a-z]+) that died (under your control )?this turn$/.exec(s)) && (/^creature/.test(m[1]) || subWordOk(m[1]))) return { what: 'count', count: 'turn', tally: 'died', sub: /^creature/.test(m[1]) ? null : m[1], whose: m[2] ? 'you' : 'each' };
   if (/^(?:for each|the number of) creatures? you(?:'ve)? attacked with this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'attackedWith', whose: 'you' };   // T326 (Search Party Captain: Game turnLog 'attackedWith')
   if ((m = new RegExp('^(?:for each|the number of) cards? ' + TP_WHO + ' (?:have |has |had )?(?:cycled or )?discarded this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'discarded', whose: whoTurn(m[1]) };   // (T326 Hollow One: "cycled or discarded" is the discards: cycling discards the card as its cost, 702.29a)   // P35e (Game#discard: turnLog 'discarded')
   // T223 (Geralf, the Fleshwright): "for each other Zombie that entered the battlefield under your control this turn" (creatures,
   // Game#move turnLog 'entered'; "other": not the triggering object)
   if ((m = /^for each (other )?([a-z]+?) that entered the battlefield under your control this turn$/.exec(s)) && m[2] !== 'permanent') return { what: 'count', count: 'turn', tally: 'entered', sub: m[2] === 'creature' ? null : m[2], other: !!m[1], whose: 'you' };
+  // trip3 (The Celestial Toymaker): the spells and abilities that caused piles or a guess this turn (effects.js pileMark, filter.js turnTally)
+  if (/^for each spell or ability that caused one or more players to guess or to group cards or permanents into a pile this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'piles', whose: 'each' };
   if (/^for each (?:each )?player who lost life this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'playersLost', whose: 'each' };   // T110: every player, you too
   if (/^for each (?:of your opponents|opponent) who lost life this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'oppsLost', whose: 'opps' };
   // T211: "that player mills a card for each 1 damage dealt to them" (Anowon): the damage the triggering event dealt that player

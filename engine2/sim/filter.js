@@ -33,6 +33,8 @@ function interpretText(text) {
   // c5c34c (Delirium: "Cast this spell only during an opponent's turn. Tap target creature that player controls."): the data's own
   // gloss of "that player", the active player (eaten first: "that player controls" alone is RF3's) (an opponent: the spell is cast only on their turn)
   eat(/\bthat player controls \(the opponent whose turn it is\)/g, (g, o, src) => { const h = o.home || g, me = (src && src.home) || null; return g.table ? !!g.table.active && h === g.table.active && h !== (me || g) : g.phase === 'opp' && h !== g; });   // (matched from the object's seat: the caster is the spell's)
+  // c5 (Space Beleren -1 / -5): "in the sector of your choice": the sector its source chose as the ability resolved (Game#_ability)
+  eat(/\bin the sector of your choice\b/g, (g, o, src) => !!(src && src.chosenSector) && (o.home || g).sectorOf(o) === src.chosenSector);
   // e2 (Skullport Merchant): "Sacrifice another creature or a Treasure": a card type or a subtype ("another" is the filter's
   // own `other`), either one fits
   { const om = /^(?:another |an? )?(creature|artifact|enchantment|land|planeswalker) or an? ([a-z]+)$/.exec(rest);
@@ -383,6 +385,13 @@ function interpretText(text) {
     const ws = lm ? lm[1].split(/,? or |, /).map(x => x.trim()).filter(Boolean) : [];
     if (lm && ws.length >= 3 && ws.every(x => CT.includes(x) || require('./read/filter').isSub(x))) {
       rest = ' '; preds.push((g, o) => ws.some(x => CT.includes(x) ? o.def.types.has(x) : (o.zone === 'battlefield' ? hasSub(g, o, x) : o.def.subLc.includes(x)))); } }
+  // c5c34c (Opportunistic Dragon): "target Human or artifact an opponent controls": a subtype or a card type, either one (the
+  // whole filter text is the two words; the controller is the data's)
+  { const tm = /^\s*(?:an? )?([a-z]+) or ([a-z]+)\s*$/.exec(rest);
+    const CT = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'], isS = x => require('./read/filter').isSub(x);
+    if (tm && ((CT.includes(tm[2]) && isS(tm[1]) && !CT.includes(tm[1])) || (CT.includes(tm[1]) && isS(tm[2]) && !CT.includes(tm[2])))) {
+      const ws = [tm[1], tm[2]]; rest = ' ';
+      preds.push((g, o) => ws.some(x => CT.includes(x) ? ((o.zone === 'battlefield' ? ((o.home || g).chars(o).types || o.def.types) : o.def.types).has(x)) : (o.zone === 'battlefield' ? hasSub(o.home || g, o, x) : o.def.subLc.includes(x)))); } }
   eat(/\binstant or sorcery\b/g, (g, o) => o.def.types.has('instant') || o.def.types.has('sorcery'));
   eat(/\bnon-?commanders?\b/g, (g, o) => !o.isCommander);   // T217: "each noncommander creature" (Subjugate the Hobbits; 903.3)
   eat(/\bthat entered (the battlefield )?this turn\b/g, (g, o) => o.enteredTurn === g.turn);
@@ -1721,6 +1730,15 @@ function nounOk(noun, x) {
   if (noun === 'nontoken permanent') return !x.token;
   return ts.includes(noun);
 }
+/** trip3 (meld, 701.42): the meld partner of `src` (read/branch.js 'meld_pair': a <kind> named <partner>), when the player both owns and
+ *  controls the two on the battlefield (and both attack, rd.attacking); else null. */
+function meldPair(g, src, rd) {
+  if (!src || src.zone !== 'battlefield' || (src.home || g) !== g || (src.owner && src.owner !== g) || src.stolen) return null;
+  if (rd.attacking && !src.attacking) return null;
+  const nm = String(rd.partner || '').toLowerCase().trim();
+  return g.bf.find(o => o !== src && o.zone === 'battlefield' && String(o.def.name).toLowerCase() === nm && (o.home || g) === g && !(o.owner && o.owner !== g) && !o.stolen
+    && (rd.kind === 'creature' ? g.isCreature(o) : rd.kind === 'land' ? !!o.def.isLand : o.def.types.has(rd.kind)) && (!rd.attacking || !!o.attacking)) || null;
+}
 function turnTally(g, r, ctx) {
   const all = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
   const opps = g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : [];
@@ -1751,12 +1769,14 @@ function turnTally(g, r, ctx) {
   };
   if (r.tally === 'oppsLost') return opps.filter(h => h.lostThisTurn() > 0).length;
   if (r.tally === 'playersLost') return all.filter(h => h.lostThisTurn() > 0).length;   // T110
+  if (r.tally === 'piles') { const T = g.table || g, k = g.table ? g.table.turnId() : g.turnKey; return T.pileTurn && T.pileTurn.k === k ? T.pileTurn.ids.size : 0; }   // trip3 (The Celestial Toymaker: effects.js pileMark)
   if (r.tally === 'oppsNcDmg') return g.oppNcDamageThisTurn ? g.oppNcDamageThisTurn() : 0;   // T6 (Chandra's Incinerator)
   if (r.tally === 'oppsDrew') return opps.filter(h => (h.you.drawnThisTurn || 0) >= r.min).length;   // T6 (Smuggler's Share)
   if (r.tally === 'oppsLands') return opps.filter(h => h.turnLog('perm').filter(x => x.def.isLand).length >= r.min).length;   // T6
   let v = hs.reduce((a, h) => a + per(h), 0);
   // "other spells": not the spell itself, when it was cast this turn (the source is that spell)
-  if (r.tally === 'spells' && r.other && ctx && ctx.src && ctx.spell) v -= 1;
+  // (c5 Storm Entity: "enters with … for each other spell cast this turn": the permanent that was that spell, cast this turn: castLog)
+  if (r.tally === 'spells' && r.other && ctx && ctx.src && (ctx.spell || (ctx.src.wasCast && ((ctx.src.home || g).you.castLog || []).some(x => x.def === ctx.src.def)))) v -= 1;
   if (r.tally === 'spells' && r.lessFirst) v -= 1;   // T326 (Outlaw Stitcher): "… other than the first"
   return Math.max(0, v);
 }
@@ -2447,6 +2467,7 @@ function evalRd(g, rd, ctx, src) {
     case 'both': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.some(v => v === false) ? false : vs.every(v => v === true) ? true : undefined; }   // T46: "during your turn, as long as …"
     // ---- T46 (read/branch.js, static shapes)
     case 'you_lost_way': return !!(ctx && ctx.lostWay > 0);   // T212 (read/branch.js)
+    case 'meld_pair': return !!meldPair(g, src || (ctx && ctx.src), rd);   // trip3 (meld, 701.42: read/branch.js)
     case 'self_alias': {   // T46: the card's own name as the subject: asked as "this creature" when the source is that card
       const nm = lc(src && src.def && (src.def.frontName || src.def.name)); if (!src || !(nm === rd.name || nm.startsWith(rd.name + ' ') || nm.startsWith(rd.name + ','))) return undefined;
       const r = condition(g, rd.cond, ctx); return r == null ? undefined : r;
@@ -3876,4 +3897,4 @@ function countable(q) {
 }
 /** Is `o` goaded now (701.15): its own goad, an Equipment's "equipped creature is goaded", or a static goad (Game#sameNameGoader). */
 function isGoaded(g, o) { return (!!o.goad && (o.goad.whileCtr ? ((o.counters || {})[o.goad.whileCtr] || 0) > 0 : o.goad.whileCtl ? o.goad.whileCtl === (o.home || g) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
-module.exports = { colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow };
+module.exports = { meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow };

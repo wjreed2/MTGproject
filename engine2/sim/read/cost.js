@@ -127,6 +127,10 @@ function readAdd(ac, t, def) {
   const lt = lc(t);
   for (const re of LIFE_OR_MANA) if (re.test(t)) return { kind: 'life_or_mana' };
   if (ac.alt && ac.kind === 'forage' && /^forage$/i.test(t.trim())) return { kind: 'forage', n: 1 };
+  // c5c34c (Detective's Phoenix): the data's additional "Collect evidence 6." is the bestow cost's part ("Bestow—{R}, Collect evidence
+  // 6."): paid only when cast for bestow (Game#cast), never as an additional cost of the plain cast
+  { const be = /^collect evidence (\d+)\.?$/i.exec(String(t || '').trim());
+    if (be && def && (def.alternative || []).some(a => a && a.name === 'bestow' && new RegExp(', collect evidence ' + be[1] + '\\b', 'i').test(String(a.text || '')))) return { kind: 'bestow_evidence', n: +be[1], pay: 'none' }; }
   // c5c34c (Urgent Necropsy): "collect evidence X, where X is the total mana value of the permanents this spell targets": X is known
   // only once the targets are chosen (601.2c before 601.2h): Game#cast collects it after the announce (targets it can't pay for dropped)
   if (/^(?:as an additional cost to cast this spell, )?collect evidence x, where x is the total mana value of the permanents this spell targets\.?$/i.test(t.trim())) return { kind: 'evidence_tgt' };   // T326 day A: one way of an "or" line (Game#addlPayable, #cast)
@@ -430,6 +434,9 @@ function readAlt(a, def) {
   // times." (Liesa, Shroud of Dusk): the commander tax paid in life (903.8; Game#spellCost via taxLife)
   { const tl = /^rather than pay \{2\} for each previous time you'?ve cast this spell from the command zone this game, pay (\d+) life that many times\.?$/i.exec(t.replace(/’/g, "'"));
     if (tl) return { kind: 'tax_life', n: +tl[1] }; }
+  // c5c34c (Detective's Phoenix): "Bestow—{R}, Collect evidence 6." the mana (a.cost) and the evidence (Game#castable / Game#cast bestow)
+  { const be = name === 'bestow' && /^(\{[^}]+\})+$/.test(trim(a.cost || '')) && /^bestow\s*[—–-]\s*(?:\{[^}]+\})+, collect evidence (\d+)\.?$/i.exec(String(a.text || '').replace(/\s*\([^)]*\)\s*$/, '').trim());
+    if (be) return { kind: 'mode', mode: 'bestow', evidence: +be[1] }; }
   const sb = substOfAlt(a);
   if (sb && sb.unread) return { unread: sb.unread };
   if (sb) return { kind: 'subst', parts: sb.parts, cond: sb.cond, mana: sb.mana || '', evoke: !!sb.evoke };
@@ -1057,6 +1064,9 @@ function readReduction(e, a, def) {
     if (aim && (!kind || SPELL_TYPES.includes(kind) || subOk(kind))) return { scope: 'target', who: 'you', aim, n: +q[3], kind }; }
   { const q = a.kind === 'static' && TARGET_OPP_CUT.exec(trim(at || text)), aim = q && aimOf(q[1], def);
     if (aim && aim.self) return { scope: 'target', who: 'opp', aim, n: +q[2], cut: true }; }
+  // c5c34c (Hinata, Dawn-Crowned; Battlefield Thaumaturge): {1} less for each target / each creature it targets: Game#tgtCostRules
+  // (castable counts the targets the spell would take; Game#cast counts the ones chosen, before paying)
+  if (a.kind === 'static' && /^(?:spells you cast cost \{1\} less to cast for each target|each instant and sorcery spell you cast costs \{1\} less to cast for each creature it targets)\.?$/i.test(trim(text || at))) return { scope: 'tgt_each', by: 'game' };
   if (/that targets?|for each target|opponents cast/i.test(text || at)) return { unread: 'reduction by target or for opponents: ' + (text || at).slice(0, 160) };
   // "{1} less … for each creature in your party" (Sea Gate Colossus): the data's count text names the party; 700.8 (filter.js partySize)
   if (e.n && e.n.kind === 'count' && e.n.of && /^party\b|\bin your party\b/i.test(String(e.n.of.text || ''))) out.party = true;
@@ -1114,6 +1124,7 @@ function readIncrease(e, a, def) {
     if (q) return { scope: 'enchanted_act', n: +q[1] }; }
   // T238: an ability tax in the same words is read only as a lock (act_tax, Table#actTax): Tithe Taker's second half
   if (/\babilities\b[^.]*\bmore to activate\b/i.test(at || text) && !locks.some(l => l.kind === 'act_tax')) return { unread: 'ability cost increase: ' + (at || text).slice(0, 160) };
+  if (a.kind === 'static' && /^spells your opponents cast cost \{1\} more to cast for each target\.?$/i.test(trim(text || at))) return { scope: 'tgt_each', by: 'game' };   // c5c34c (Hinata): Game#tgtCostRules
   if (locks.some(l => l.kind === 'spell_tax' || l.kind === 'act_tax' || l.kind === 'spell_floor')) return { scope: 'tax', by: 'restriction' };   // Thalia, Thorn of Amethyst: Table#spellTax (T238: Suppression Field Table#actTax, Trinisphere Table#spellFloor)
   if (locks.some(l => l.kind === 'attack_tax')) return { scope: 'attack', by: 'restriction' };      // Propaganda: Table#attackTax
   if (locks.some(l => l.kind === 'block_tax')) return { scope: 'block', by: 'restriction' };        // T28 Archangel of Tithes: Table#blockTax
@@ -1255,7 +1266,7 @@ function castSelf(def) {
   // T214: "You may cast this card from your graveyard using its mutate ability" (Brokkos): only for its mutate cost (cards.js
   // def.castSelfVia; Game#castable 'mutate' from the graveyard, legal.js / Game#castFromOptions offer it)
   // e2 (Timeline Culler): warp too, only for its warp cost (def.castSelfVia 'warp'; live/legal.js offers warp from the graveyard)
-  { const vk = /^using its (mutate|blitz|warp) ability$/i.exec(tail); if (vk && !m[1] && def && def.keywords && def.keywords.has && def.keywords.has(vk[1].toLowerCase())) return { zones: ['graveyard'], cond: null, via: vk[1].toLowerCase() }; }   // (T326: blitz, Tenacious Underdog / Sabin)
+  { const vk = /^using its (mutate|blitz|warp|bestow) ability$/i.exec(tail); if (vk && !m[1] && def && def.keywords && def.keywords.has && def.keywords.has(vk[1].toLowerCase())) return { zones: ['graveyard'], cond: null, via: vk[1].toLowerCase() }; }   // (T326: blitz, Tenacious Underdog / Sabin)
   if (/^using its [a-z-]+ ability$/i.test(tail)) return { unread: 'cast from the graveyard with a keyword: ' + tail };   // (no keyword is offered from the graveyard yet: Game#castable / legal.js)
   // T326 batch 12: "You may cast this creature from your graveyard if you pay {1} more to cast it for each other creature card in your
   // graveyard." (Risen Executioner): its mana cost and {1} more for each (cards.js def.castSelfMore, Game#spellCost)

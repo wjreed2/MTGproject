@@ -166,6 +166,9 @@ const VERIFIED = new Set([
   // c5c34c: scripts/sim-part-c5-test.js (crafted with three cards of three colours from the graveyard; Effigy's size and its mana of
   // each colour among the materials)
   'Sunbird Standard', 'Sunbird Standard // Sunbird Effigy',
+  // c5c34c: scripts/sim-part-c5-test.js (crafted with a Dinosaur, a Merfolk, a Pirate and a Vampire from the graveyard; The Grim
+  // Captain's attack returns a crafted creature card tapped and attacking)
+  'Throne of the Grim Captain', 'Throne of the Grim Captain // The Grim Captain',
 ]);
 function audit(def) {
   const out = (def.k7dUnread || []).slice();

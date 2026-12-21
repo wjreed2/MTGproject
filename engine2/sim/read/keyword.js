@@ -2330,6 +2330,7 @@ function kwActLines(name) {
       if (name === 'collect evidence') {
         const optEv = (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'opt_kw' && r.act === 'evidence'; });
         if (optEv && /^as an additional cost to cast this spell, you may collect evidence \d+\.?$/.test(t)) continue;
+        if (/^bestow\s*—\s*(?:\{[^}]+\})+, collect evidence \d+\.?(?: \([^)]*\))?$/.test(t) && (def.alternative || []).some(a => a && a.name === 'bestow' && /, collect evidence \d+/i.test(String(a.text || '')))) continue;   // c5c34c (Detective's Phoenix): the bestow cost's
         if (optEv && !/\bcollect evidence\b/.test(t.replace(/\bif evidence was collected\b/g, '')) && /\bif evidence was collected\b/.test(t)) continue;
         // T326 (Conspiracy Unraveler): "You may collect evidence N rather than pay the mana cost for spells you cast." (read/cost.js
         // by 'granted' evidence: Game#grantedAlts)
@@ -2465,7 +2466,9 @@ const costKw = (name, extra) => (def, lines) => {
   if ((def.kwStub || unnamed(lines, new RegExp('^' + name + '\\b', 'i'))) && /^(?:\{[^}]+\})+$/.test(p)) return { param: null, restriction: null, cost: p.toUpperCase(), n: 1 };
   return { unread: lines.find(l => new RegExp('^' + name + '\\b', 'i').test(l.trim())) || '(no printed line)' };
 };
-SPECIAL.bestow = costKw('bestow');
+// c5c34c (Detective's Phoenix): "Bestow—{R}, Collect evidence 6.": the mana and collect evidence N, both paid for bestow (Game#castable /
+// Game#cast bestow evidence; read/cost.js 'bestow_evidence' the data's additional record)
+SPECIAL.bestow = costKw('bestow', t => { const m = /^bestow\s*[—–-]\s*((?:\{[^}]+\})+), collect evidence (\d+)\.?$/i.exec(t.replace(/\s*\([^)]*\)\s*$/, '').trim()); return m ? { param: null, restriction: null, cost: m[1].toUpperCase(), evidence: +m[2], n: 1 } : null; });
 SPECIAL.emerge = costKw('emerge', t => { const m = /^emerge from (artifact)\s*((?:\{[^}]+\})+)\.?$/i.exec(t); return m ? { param: null, restriction: null, cost: m[2].toUpperCase(), n: 1, from: m[1].toLowerCase() } : null; });   // (e2 Crabomination: live/legal.js emergeFrom sacrifices an artifact)
 SPECIAL.evoke = costKw('evoke', t => {
   const m = /^evoke\s*[—–-]\s*exile an? (white|blue|black|red|green) card from your hand\.?$/i.exec(t);

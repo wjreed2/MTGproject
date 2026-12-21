@@ -588,6 +588,9 @@ function manaCostGaps(def) {
     let cost = rec.a.cost || {};
     if (!cost.tap && /^\{T\}(?::|,)/.test(String(rec.a.text || '').trim())) cost = Object.assign({}, cost, { tap: true });
     let mc = null; try { mc = cost.mana ? parseCost(cost.mana) : null; } catch (_) { mc = null; }
+    // (trip3, Game#sources xOne: "{X}, {T}, Sacrifice this artifact: Add X mana in any combination of colors", Wizard's Rockets, as X = 1;
+    // played in scripts/sim-part-trip3-test.js)
+    if (mc && mc.x && !mc.generic && !(mc.pips || []).length && /^\{x\}, \{t\}, sacrifice (?:this artifact|~): add x mana in any combination of colors\.?$/i.test(String(rec.a.text || '').trim())) mc = parseCost('{1}');
     let extra = null, varied = false;
     if (cost.other || cost.remove_counter) {
       let g = null; try { g = useGame(); } catch (_) { g = null; }

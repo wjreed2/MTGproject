@@ -750,6 +750,7 @@ class Table {
     let n = 0;
     for (const { l, s, o } of this.locksOn(g)) { if (l.kind !== 'act_tax' || (l.onTurn === 'lock' && this.active !== s) || (mana && !l.mana)) continue;   // (T326 Skyseer's Chariot: l.mana reaches mana abilities)
       if (l.chosenName && !(obj && o && o.chosenName && obj.def.name === o.chosenName)) continue;   // T326 (Anointed Peacekeeper): sources with the chosen name only
+      if (l.colour) { const h = (obj && obj.home) || g, c = obj && h.chars ? h.chars(obj) : null; if (!obj || !((c && c.colors) || obj.def.colors || []).includes(l.colour) || (l.ofType !== 'permanent' && !(l.ofType === 'creature' ? h.isCreature(obj) : ((c && c.types) || obj.def.types).has(l.ofType)))) continue; }   // c5 (Gloom)
       n += l.n; }
     return n;
   }
@@ -1231,6 +1232,7 @@ class Table {
     if (b.has('unleash') && ((blocker.counters || {})['+1/+1'] || 0) > 0) return false;   // unleash (702.98b)
     if (b.has('cant_block')) return false;                      // a v7 restriction (rules.js restrictionKeywords)
     if (blocker.pacified) return false;
+    if (this.sectorBlock != null && this.sectorBlock === this.turnId() && dg.sectorOf(blocker) !== ag.sectorOf(attacker)) return false;   // c5 (Space Beleren +1)
     if (blocker.suspected) return false;                                   // suspected: menace, and can't block
     if (blocker.coward && F.hasSub(ag, attacker, 'warrior') && ag.bf.some(o => RS.rdr(o.def).cowards)) return false;
     if (protectedFrom(ag, attacker, blocker)) return false;
@@ -1337,11 +1339,22 @@ class Table {
    * damage is dealt (pilot.chooseBlockSplit; the person is asked). A prediction (apply false) uses the AI's division and asks
    * no one. Returns the damage it deals to `att`.
    */
+  /** trip3 (banding): Table bandSplit for the pilot (pilot.bandingBlock) */
+  bandSplitOf(h, objs, power, dt) { return bandSplit(h, objs, power, false, dt ? objs.map(() => ({ t: 1, dmg: 0, dt: true })) : null); }
   blockShare(dg, b, att, power, apply) {
     const atts = (b.blockingAtts || []).filter(a => a.zone === 'battlefield' && a.attacking);
     if (atts.length < 2) return power;
     const key = b.blocking + ':' + atts.length + ':' + power;
     if (apply && b.blockSplit && b.blockSplit.key === key) return b.blockSplit.map.get(att) || 0;
+    // trip3 (banding, 702.22k): blocking a creature with banding, its damage is divided by the attacking player (bandSplit: as few
+    // of theirs die as can be)
+    const ag = this.games.find(h => h.bf.includes(atts[0]));
+    if (ag && atts.some(a => ag.chars(a).keywords.has('banding'))) {
+      const parts = bandSplit(ag, atts, power, true);
+      const map = new Map(atts.map((a, i) => [a, parts[i]]));
+      if (apply && !(b.blockSplit && b.blockSplit.key === key)) { b.blockSplit = { key, map }; ag.note(`    ${ag.name} divides ${b.def.name}'s ${power} damage (banding): ${atts.map((a, i) => a.def.name + ' ' + parts[i]).join(', ')}`); }
+      return map.get(att) || 0;
+    }
     const ai = splitLethal(dg, atts, power);
     let parts = ai;
     if (apply && dg.pilot.chooseBlockSplit) { const got = dg.pilot.chooseBlockSplit(dg, b, atts, power, ai); if (Array.isArray(got) && got.length === atts.length && got.every(x => x >= 0) && got.reduce((s, x) => s + x, 0) === power) parts = got; }
@@ -1535,6 +1548,14 @@ class Table {
         for (const p of plan) p[1] = p[1].filter(o => o !== bad);
         for (let i = plan.length - 1; i >= 0; i--) if (!plan[i][1].length || this.blockSetWhy(ag, plan[i][0], plan[i][1])) plan.splice(i, 1);
       }
+      // trip3 (banding, 702.22h): a creature blocking one creature of a band blocks the whole band
+      if (ag.combat && ag.combat.bands && ag.combat.bands.length) for (const band of ag.combat.bands) {
+        const mem = band.filter(a => atts.includes(a) && a.zone === 'battlefield' && a.attacking);
+        const by = [...new Set([].concat(...plan.filter(p => mem.includes(p[0])).map(p => p[1])))];
+        if (!by.length || mem.length < 2) continue;
+        for (const a of mem) { const p = plan.find(x => x[0] === a); if (p) p[1] = by.slice(); else plan.push([a, by.slice()]); }
+        dg.note(`  ${by.map(b => b.def.name).join(', ')} block${by.length === 1 ? 's' : ''} the band (${mem.map(a => a.def.name).join(', ')})`);
+      }
       // T28: costs to block (509.1d-f, Archangel of Tithes): paid once the declaration is legal; unpaid blockers do not block
       { const kept = this.payBlockTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
       // T155: a blocker's own "can't block unless you pay {N} [for each +1/+1 counter on it]" (Qal Sisma Behemoth, Myr Prototype)
@@ -1588,10 +1609,16 @@ class Table {
       if (aHits) {
         let power = a.p;
         const live = asUnb ? [] : bs.filter(x => !x.dead);
+        // trip3 (banding, 702.22j): blocked by a creature with banding, the attacker's damage is divided among its blockers by the
+        // defending player (bandSplit: as few of theirs die as can be); with trample each still takes lethal damage before any goes
+        // through (702.19c), so that order stands
+        const defBand = !ak.has('trample') && live.length > 1 && live.some(x => x.k.has('banding'));
+        const gives = defBand ? bandSplit(dg, live.map(x => x.b), power, false, live.map(x => ({ t: x.t, dmg: x.dmg, dt: ak.has('deathtouch') }))) : null;
+        if (defBand && apply && first === strikesFirst(ak)) dg.note(`    ${dg.name} divides ${att.def.name}'s ${power} damage (banding): ${live.map((x, i) => x.b.def.name + ' ' + gives[i]).join(', ')}`);
         live.forEach((x, i) => {
           // lethal damage (702.19c): its toughness (already lowered by counters) less the damage marked on it
           const need = ak.has('deathtouch') ? 1 : Math.max(1, x.t - x.dmg);
-          const give = i === live.length - 1 && !ak.has('trample') ? power : Math.min(power, need);
+          const give = gives ? gives[i] : i === live.length - 1 && !ak.has('trample') ? power : Math.min(power, need);
           if (give > 0 && !x.safe && x.sh > 0) { power -= give; x.sh--; x.shUsed++; return; }   // prevented by a shield counter
           if (give > 0) { power -= give; if (!x.safe) { const n = ag.modDamage(PV.apply(ag, give, att, { obj: x.b }, { combat: true, peek: !apply }), att, { combat: true, perm: true, obj: x.b, peek: !apply }); toX.set(x, n); a.dealt += n; if (n > 0) dealt.push([ag, att, x.b, n, st]); if (ak.has('deathtouch') && n > 0) x.dt = true; } }
         });
@@ -1749,6 +1776,16 @@ class Table {
 }
 
 /** The AI's division of a multi-blocker's damage (510.1d): lethal damage to each attacker in turn, the rest to the last. */
+/** trip3 (banding, 702.22j-k): `power` damage divided among `objs` by the player `h` controlling them, so that as few die as can
+ *  be: each takes what it survives first (the toughest first), the rest on the one of least worth (lowest mana value). `st`: the
+ *  creatures' toughness / marked damage as the fight has them (else now); `attackers`: theirs are attacking creatures. */
+function bandSplit(h, objs, power, attackers, st) {
+  const S = objs.map((o, i) => { const x = st && st[i]; const t = x ? x.t : h.chars(o).toughness, dmg = x ? x.dmg : o.damage || 0; return { i, o, room: x && x.dt ? 0 : Math.max(0, t - dmg - 1), worth: (o.def.mv || 0) + (h.isCreature(o) ? h.chars(o).power : 0) }; });
+  const parts = objs.map(() => 0); let left = Math.max(0, power | 0);
+  for (const x of S.slice().sort((p, q) => q.room - p.room)) { const g = Math.min(left, x.room); parts[x.i] += g; left -= g; }
+  if (left > 0) { const dump = S.slice().sort((p, q) => p.worth - q.worth)[0]; parts[dump.i] += left; }
+  return parts;
+}
 function splitLethal(dg, atts, power) {
   const out = []; let left = power;
   atts.forEach((a, i) => { const h = a.home || dg, c = h.chars(a); const need = Math.max(0, c.toughness - (a.damage || 0)); const give = i === atts.length - 1 ? left : Math.min(left, need); out.push(give); left -= give; });

@@ -43,7 +43,11 @@ function readWords(s, def, a) {
   s = s.replace(/^(?:then|and) /, '').replace(/^you may /, () => { may = true; return ''; }).replace(/^then /, '').trim();
   const self = isWearable(def);
   // a Licid becomes an Aura and attaches itself (change of type and a cost to end it): not read here
-  if (a && /\bloses this ability and becomes an aura\b|\bto end this effect\b/.test(lc(a.text))) return null;
+  if (a && /\bloses this ability and becomes an aura\b|\bto end this effect\b/.test(lc(a.text))) {
+    // trip3 (Tempting Licid): read/change_type.js reads the Licid line; the attach onto the ability's target is its (effects.js 'licid')
+    const ct = (a.effects || []).find(x => x && x.op === 'change_type');
+    return ct && (require('./change_type').read(ct, a, def) || {}).form === 'licid' && /^attach it to target creature$/.test(s) ? { form: 'licid' } : null;
+  }
   // the Aura's own enchant line
   if (/^enchant [a-z ,'-]+$/.test(s) && a && a.kind === 'static') return { form: 'enchant' };
   // an equip ability, with or without its reminder

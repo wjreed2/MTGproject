@@ -88,6 +88,9 @@ function listOf(effs, out) {
   return out;
 }
 
+// T326 (Bronzehide Lion): "… return it to the battlefield. It's an Aura enchantment with enchant creature you control and "<ability>," and
+// it loses all other abilities.": the quoted ability is the Aura's own (rd.creatureAura; effects.js putBack)
+const CREATURE_AURA = /\breturn it to the battlefield\. it'?s an aura enchantment with enchant creature you control and "([^"]+?),?" and it loses all other abilities\.?$/;
 const LAND_AURA_GRANTS = /\breturn it to the battlefield\. it'?s an aura enchantment with enchant (forest|island|swamp|mountain|plains|land) you control and "enchanted (?:forest|island|swamp|mountain|plains|land) has '[^']+' and '[^']+'\.?'?"\.?$/;
 function read(e, a, def, cl) {
   if (!e || !OPS.has(e.op)) return null;
@@ -232,6 +235,13 @@ function read(e, a, def, cl) {
     const m = LAND_AURA_GRANTS.exec(lc(a.text || '').trim()), gs = (a.effects || []).filter(x => x && x.op === 'grant_ability');
     if (gs.length === 2) { rd.landAura = { type: m[1], grants: true };
       for (const x of gs) Object.defineProperty(x, 'rdBy', { value: 'reanimate', configurable: true, writable: true, enumerable: false }); }
+  }
+  if (e.op === 'reanimate' && a && !rd.landAura && !rd.creatureAura && CREATURE_AURA.test(lc(a.text || '').trim())) {
+    const gs = (a.effects || []).filter(x => x && x.op === 'grant_ability');
+    if (gs.length === 1 && gs[0].granted && gs[0].granted.kind === 'activated' && (gs[0].sub || []).length) {
+      const g0 = gs[0], tx = String(g0.text || '').trim().replace(/,$/, '');
+      rd.creatureAura = { a: { kind: 'activated', cost: Object.assign({}, g0.granted.cost_mana ? { mana: g0.granted.cost_mana } : {}, g0.granted.cost_other ? { other: g0.granted.cost_other } : {}), effects: g0.sub, text: tx + (/[.]$/.test(tx) ? '' : '.') } };
+      Object.defineProperty(g0, 'rdBy', { value: 'reanimate', configurable: true, writable: true, enumerable: false }); }
   }
   // T326 (Revivify): "15+ | Return those cards from your graveyard to the battlefield", "those cards" the row before's: the data's own
   // filter ("creature … put there from the battlefield this turn"), every one of them
@@ -830,6 +840,9 @@ function classify(e, rd, w, at, def, a) {
   // c5c34c (The Borg Queen): "target opponent exiles cards … until they exile a creature card. Assimilate that card.": that creature
   // card onto YOUR battlefield assimilated (effects.js gyReturn 'assim_that'), the rest left for the step after it
   if (rd.assimilate && rd.obj === 'that' && e.zone_from === 'exile' && /\buntil they exile an? creature card\. assimilate that card\b/.test(lc(at || ''))) { rd.form = 'assim_that'; rd.control = 'you'; rd.mine = false; return; }
+  // c5c34c (The Grim Captain): "you may put an exiled creature card used to craft ~ onto the battlefield under your control tapped
+  // and attacking": one of the creature cards its craft exiled (Game craftedWith), still in exile (effects.js blink rd.crafted)
+  if (rd.what === 'exiled creature card used to craft ~' && rd.control === 'you' && rd.to === 'battlefield') { rd.form = 'blink'; rd.crafted = true; rd.mine = true; rd.n = 1; return; }
   if (e.zone_from === 'exile' || rd.obj === 'exiled') {
     rd.form = 'blink'; rd.mine = rd.control === 'you';
     if (/^put all cards from the pile of your choice onto the battlefield under your control$/.test(rd.words || '')) { rd.pile = true; rd.mine = false; }   // T326 (Boneyard Parley: effects.js runList 'opp_piles')
@@ -951,4 +964,4 @@ function auraTypes(def) {
   const T = '(?:creature|land|artifact|enchantment|planeswalker|permanent)';
   return new RegExp('^' + T + '(?:,? or ' + T + ')*$').test(en) ? en.split(/,? or /) : null;
 }
-module.exports = { selfTickOf, SELF_TICK, dfcAttachTarget, parse, read, readIn, clausesOf, walkAbility, keyOf, auraTypes };
+module.exports = { CREATURE_AURA, selfTickOf, SELF_TICK, dfcAttachTarget, parse, read, readIn, clausesOf, walkAbility, keyOf, auraTypes };

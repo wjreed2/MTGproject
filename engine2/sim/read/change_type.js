@@ -392,8 +392,28 @@ function lingerStatics(def) {
   return (def.statics || []).filter(r => r && r.a && (r.a.effects || []).some(x => x && x.op === 'change_type'));
 }
 const OPP_TAKE = /(?:^|\. )for as long as (?:this creature|~) remains on the battlefield, gain control of that permanent, it loses all abilities, and it can'?t attack or block\.?$/;
+// trip3 (Bludgeon Brawl): "Each noncreature, non-Equipment artifact is an Equipment with equip {X} and "Equipped creature gets +X/+0,"
+// where X is that artifact's mana value.": a static shape on each such artifact (as it is before this change, 613.6), the Equipment
+// subtype and, with it, equip {its mana value} and the pump (layers.js sp.equipMv); the grant_keyword / grant_ability beside it are this one's
+const EQUIP_MV = /^each noncreature, non-equipment artifact is an equipment with equip \{x\} and "equipped creature gets \+x\/\+0,?" where x is that artifact's mana value\.?$/;
 function readAbility(a, def) {
   if (!a) return;
+  // c5c34c (Bronzehide Lion): "When this creature dies, return it to the battlefield. It's an Aura enchantment with enchant creature
+  // you control and "{G}{W}: Enchanted creature gains indestructible until end of turn," and it loses all other abilities.": the
+  // returned card is that Aura from now on (205.1a, its other types gone), attached to a creature its controller controls as it
+  // becomes one (303.4f; none: to the graveyard, 704.5m), its one ability the quoted one (effects.js change_type 'aura_return');
+  // the quoted grant beside it is this reading's (rdBy)
+  { const m = /^when this creature dies, return it to the battlefield\. it'?s an aura enchantment with enchant creature you control and "([^"]+?),?" and it loses all other abilities\.?$/.exec(lc(a.text || '').trim());
+    const ct = m && (a.effects || []).filter(x => x && x.op === 'change_type'), ga = m && (a.effects || []).find(x => x && x.op === 'grant_ability');
+    if (m && ct.length === 1 && ga) { put(ct[0], { form: 'aura_return', quoted: m[1] }); try { Object.defineProperty(ga, 'rdBy', { value: 'change_type', enumerable: false, configurable: true, writable: true }); } catch (_) {} return; } }
+  if (a.kind === 'static' && EQUIP_MV.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
+    if (ct.length === 1) { put(ct[0], { form: 'shape', scope: { k: 'each', filter: { types: ['artifact'], text: 'noncreature, non-Equipment', all: null }, other: false }, dur: { k: 'static' }, sp: { subs: { add: ['equipment'], kind: 'artifact' }, equipMv: true, harm: false, quoted: null }, _t: (a.text || '').length }); return; } }
+  // trip3 (Tempting Licid; the Licids, Tempest): "{G}, {T}: This creature loses this ability and becomes an Aura enchantment with enchant
+  // creature. Attach it to target creature. You may pay {G} to end this effect.": the creature becomes an Aura (cards.js licidForm,
+  // Game#licidEnd: its controller may pay to end it, and it is a creature again), the attach beside it is this change's (read/attach.js licid)
+  { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
+    const m = /^(?:\{[^}]+\}(?:, ?\{[^}]+\})*: )?this creature loses this ability and becomes an aura enchantment with enchant creature\. attach it to target creature\. you may pay ((?:\{[0-9wubrgc]\})+) to end this effect\.?$/.exec(lc(a.text).trim());
+    if (m && ct.length === 1 && a.kind === 'activated') { put(ct[0], { form: 'licid', endCost: m[1].toUpperCase() }); return; } }
   // T326 (Kitesail Larcenist): "When this creature enters, for each player, choose up to one other target artifact or creature that player
   // controls. For as long as this creature remains on the battlefield, the chosen permanents become Treasure artifacts with "{T}, Sacrifice
   // this artifact: Add one mana of any color" and lose all other abilities.": up to one of each player's (perPlayer), a Treasure (205.1a:
@@ -490,6 +510,9 @@ function readAbility(a, def) {
         for (const x of list) if (x !== e && x.op === 'set_pt') put(x, { form: 'by', by: 'off_bf_creature', _t: (a.text || '').length });
         continue; }
       if (pk) { put(e, { unread: (a.text || '').slice(0, 120), parked: pk, _t: (a.text || '').length }); continue; } }
+    // T326 (Bronzehide Lion): "… It's an Aura enchantment with enchant creature you control and "<ability>," and it loses all other
+    // abilities.": the reanimate's (read/reanimate.js creatureAura)
+    if (require('./reanimate').CREATURE_AURA.test(lc(a.text || '').trim()) && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; let r = null; try { r = require('./reanimate').read(x, a, def); } catch (_) {} return !!(r && r.creatureAura); })) { put(e, { form: 'by', by: 'reanimate', _t: (a.text || '').length }); continue; }
     // T326 (Old-Growth Troll): "… return it to the battlefield. It's an Aura enchantment with enchant Forest you control and …": the
     // reanimate's (read/reanimate.js landAura grants)
     if (/\breturn it to the battlefield\. it'?s an aura enchantment with enchant (?:forest|island|swamp|mountain|plains|land) you control and "enchanted (?:forest|island|swamp|mountain|plains|land) has '[^']+' and '[^']+'\.?'?"\.?$/.test(lc(a.text || '').trim()) && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; let r = null; try { r = require('./reanimate').read(x, a, def); } catch (_) {} return !!(r && r.landAura && r.landAura.grants); })) { put(e, { form: 'by', by: 'reanimate', _t: (a.text || '').length }); continue; }
@@ -857,4 +880,4 @@ function manaColourOf(a) {
   const adds = (a.effects || []).filter(x => x && x.op === 'add_mana');
   return adds.length === 1 && /\badd one mana of any colou?r\. this (?:creature|artifact|permanent) becomes that colou?r until end of turn\b/i.test(String(a.text || ''));
 }
-module.exports = { lingerStatics, manaColourOf, enteringBecomes, lostAddition, loseShape, parse, read, of, readClause, sentences, describe, subKind, BASIC, LAND_SUBS, ART_SUBS, ENCH_SUBS, KWS };
+module.exports = { EQUIP_MV, lingerStatics, manaColourOf, enteringBecomes, lostAddition, loseShape, parse, read, of, readClause, sentences, describe, subKind, BASIC, LAND_SUBS, ART_SUBS, ENCH_SUBS, KWS };

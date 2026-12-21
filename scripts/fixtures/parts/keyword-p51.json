@@ -226,11 +226,6 @@
    "pitch": "W"
   }
  ],
- "unread2": [
-  {
-   "card": "Detective's Phoenix",
-   "keyword": "bestow",
-   "why": "Bestow—{1}{R}, Collect evidence 6."
-  }
- ]
+ "unread2": [],
+ "_unread2_note": "c5 (21 Dec): Detective's Phoenix bestow with collect evidence is read now (read/keyword.js bestow evidence; played in sim-part-c5-test.js)"
 }
