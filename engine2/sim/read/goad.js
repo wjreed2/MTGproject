@@ -51,12 +51,22 @@ function readWords(s, xOk) {
   if (/^creatures your opponents control with power less than (?:~|this creature)'s power are goaded$/.test(s)) return { form: 'less_power', whose: 'opp', forever: false };
   // the Aura's or Equipment's host
   if ((m = /^(enchanted|equipped) creature\b(?:[^.]*?,)?(?:[^.]*? and)? is goaded$/.exec(s))) return { form: 'host', attach: m[1], whose: 'any', forever: false };
+  // T326 (Jon Irenicus, Shattered One): "It's goaded for the rest of the game and it gains "This creature can't be sacrificed."": the creature
+  // just given (ctx.last), forever; the quoted ability is read/grant_ability.js's no_sac
+  if (/^it'?s goaded for the rest of the game and it gains "this creature can'?t be sacrificed\.?"$/.test(s)) return { form: 'it', whose: 'any', may: false, forever: true };
   if (/^the tokens? (?:are|is) goaded for the rest of the game$/.test(s)) return { form: 'tokens', whose: 'any', forever: true };
   // T326 (The War Games): "The tokens are goaded for as long as this Saga remains on the battlefield.": every token the chapter made, each
   // player's (701.15b: yours too), while the Saga stays (effects.js: goad.aura = the Saga, as an Aura's goad: Game#mustAttackNow)
+  // T326 (Hot Pursuit): "As long as this enchantment remains on the battlefield, that creature is also goaded.": what the step before it
+  // suspected (ctx.last), goaded while this permanent stays (goad.aura = it)
+  if (/^as long as this (?:enchantment|artifact|creature|permanent) remains on the battlefield, that creature is also goaded$/.test(s)) return { form: 'it', whose: 'any', may: false, forever: false, whileSrc: true, condRead: true };
   if (/^the tokens? (?:are|is) goaded for as long as (?:this (?:saga|enchantment|permanent)|~) remains on the battlefield$/.test(s)) return { form: 'tokens', whose: 'any', forever: false, whileSrc: true, condRead: true };
   // T326 (Vislor Turlough): "you may have an opponent gain control of it. If you do, it's goaded for as long as they control it": what the
   // give before it moved (ctx.last), goaded by you while that player controls it (goad.whileCtl: Game#mustAttackNow, table.js)
+  // T326 (Immortal Obligation): "For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you
+  // control, and can't block creatures you control.": what the reanimate before it returned (ctx.last), goaded by you while the counter
+  // stays (goad.whileCtr), and bound to you (o.duty: Game#lockAttackWhy, Table#noBlockYours) for as long
+  if ((m = /^for as long as that creature has an? ([a-z]+) counter on it, it is goaded, can'?t attack you or a permanent you control, and can'?t block creatures you control$/.exec(s))) return { form: 'it', whose: 'any', may: false, forever: false, whileCtr: m[1], duty: true, condRead: true };
   if (/^(?:if you do, )?it'?s goaded for as long as they control it$/.test(s)) return { form: 'it', whose: 'any', forever: false, whileCtl: true, condRead: true };
   if ((m = /^for each opponent, goad (up to one )?target creature that (?:player|opponent) controls$/.exec(s))) return { form: 'per_opp', whose: 'that_player', upTo: !!m[1], n: 1, may, forever };
   if ((m = /^goad (?:(up to) (one|two|three|four|five|x|\d+) )?target creatures?(?: (.+))?$/.exec(s))) {

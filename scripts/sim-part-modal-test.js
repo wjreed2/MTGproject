@@ -539,9 +539,9 @@ for (const name of ['Shadrix Silverquill', 'Donnie & April, Adorkable Duo', 'Cas
 }
 {
   const LOCK = require('./playtest-card-lock.js');
-  const tail = defOf('Midnight Crusader Shuttle'), plain = defOf('Kolaghan\'s Command'), round = defOf('Master of Ceremonies');
+  const tail = defOf('Gnostro, Voice of the Crags'), plain = defOf('Kolaghan\'s Command'), round = defOf('Master of Ceremonies');
   const pt = LOCK.partsOf ? LOCK.partsOf(tail) : null, pp = LOCK.partsOf ? LOCK.partsOf(plain) : null, pr = LOCK.partsOf ? LOCK.partsOf(round) : null;
-  check('the card lock: a tail card (Midnight Crusader Shuttle, a villainous choice mode) uses words:modal; a plain one (Kolaghan\'s Command) does not', !pt || (pt.has('words:modal') && !pp.has('words:modal')), pt && [...pt]);
+  check('the card lock: a tail card (Gnostro, Voice of the Crags, a mode counted by the spells cast) uses words:modal; a plain one (Kolaghan\'s Command) does not', !pt || (pt.has('words:modal') && !pp.has('words:modal')), pt && [...pt]);
   check('the card lock: a choice round over the modes (Master of Ceremonies, e2) does not use words:modal', !pr || !pr.has('words:modal'), pr && [...pr]);
 }
 

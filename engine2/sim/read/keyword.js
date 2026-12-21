@@ -1095,9 +1095,13 @@ function exertRead(def, lines) {
       const tr = (def.triggers || []).filter(r => r.a && r.a.trigger && r.a.trigger.event === 'attack' && String(r.a.text || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim() === lc.replace(/\s+/g, ' '));
       if (m[2] && tr.length !== 1) return { unread: l.trim() };
       out.rec = tr[0] || null;
-      if (!m[2]) return { unread: l.trim() };   // "you may exert …" with nothing of its own: only a "whenever you exert" watcher uses it
+      // "you may exert …" with nothing of its own: only a "whenever you exert" watcher uses it (T326, Rohirrim Chargers: its own such
+      // watcher, read/trigger_state_trigger.js exerts): exerted as it attacks when its pilot wants (Game#_plainExerts), else unread
+      if (!m[2] && !m[1] && (def.triggers || []).some(r => r.a && /^whenever you exert a creature, /i.test(String(r.a.text || '').trim()))) { out.plain = true; continue; }
+      if (!m[2]) return { unread: l.trim() };
       continue;
     }
+    if (/^whenever you exert a creature, /.test(lc)) continue;   // T326 (Rohirrim Chargers): the watcher, read/trigger_state_trigger.js exerts
     if (COST.test(lc)) {
       const head = lc.split(':')[0];
       if (!recs.some(r => String((r.a && r.a.text) || '').toLowerCase().split(':')[0].trim() === head.trim())) return { unread: l.trim() };   // the ability is missing from the card data
@@ -1413,6 +1417,7 @@ function tokenForms(name, s, def) {
   if (name === 'treasure' && /\bif mana from a treasure was spent to cast (?:it|that spell|this spell)(?=[,.])/.test(s)) out.push('spent');
   if (name === 'treasure' && /^the first spell you cast each turn that mana from a treasure was spent to cast has [a-z]+\.?$/.test(s)) out.push('spent');
   if (name === 'treasure' && /\bif mana from a treasure was spent to activate this ability(?=[,.])/.test(s)) out.push('spent');
+  if (name === 'treasure' && /\bif mana from a treasure was spent to cast it or activate it(?=[,.])/.test(s)) out.push('spent');   // T326 (Vazi, Keen Negotiator: read/branch.js treasure_evt)
   if (name === 'treasure' && /\bfor each mana from treasures spent to activate this ability(?=[,.])/.test(s)) out.push('spent');   // T326 (Mr. House: read/reveal.js roll_treasure, ctx.treasureMana)   // T326 (Forsworn Paladin: Game#activate ctx.treasureMana, filter.js treasure_act)   // T180 (Rain of Riches: read/grant_keyword.js treasureFirst)
   // T23 (Goldspan Dragon): "Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color."": read by
   // read/grant_ability.js (st 'treasure_double'; Game#sources rules.treasureDouble)

@@ -168,6 +168,9 @@ function readWords(s, def, a) {
   if (/^attached to target (?:creature or planeswalker|creature|planeswalker) an opponent controls$/.test(s) && a && require('./reanimate').dfcAttachTarget(a) && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; const r = require('./reanimate').readIn(x, a, def); return !!r && r.attachedTo === 'target'; })) return { form: 'role', may: false };
   // T220: "… attached to a creature you control" split off a return that reads it (read/reanimate.js rd.attachedTo; One Last Job)
   if (/^attached to a creature you control$/.test(s) && a && reRider(a, 'a creature you control', def)) return { form: 'role', may: false };
+  // T326 (Rohirrim Chargers): "Whenever you exert a creature, reveal cards … until you reveal an Equipment card. Put that card onto the
+  // battlefield attached to that creature, …": the Equipment the put just made, onto the exerted creature (effects.js attach put_to_evt)
+  if (/^attached to that creature$/.test(s) && a && /^whenever you exert a creature, reveal cards from the top of your library until you reveal an equipment card\. put that card onto the battlefield attached to that creature\b/.test(lc(a.text).trim())) return { form: 'put_to_evt', may: false };
   if (/^attached to that creature$/.test(s) && a && /\bto the battlefield attached to that creature\b/.test(lc(a.text)) && (a.effects || []).some(x => x && x.op === 'reanimate' && /attached to that creature/i.test(x.text || ''))) return { form: 'role', may: false };
   // T314: "attach this Aura / Equipment to a creature you control" (Breath of Fury): the card itself, onto a creature its
   // controller chooses as it resolves (no target, 701.3)

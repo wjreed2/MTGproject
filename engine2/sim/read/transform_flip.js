@@ -98,6 +98,7 @@ function branchCond(a, e) { let hit = null; const walk = es => { for (const x of
 function readOne(e, a, def) {
   const t = (a.text || '').length;
   const own = norm(e.text || '', def), whole = lc(a.text || '');
+  if (/^you may turn this creature face down$/.test(own) && /^at the beginning of your upkeep, you may turn this creature face down\.?$/.test(whole.trim())) return { form: 'face_down', upkeepSelf: true, may: /^you may /.test(own), _t: t };   // T326 (Vesuvan Shapeshifter): Game#turnFaceDown
   if (/^this (?:case|~) becomes solved$/.test(own) && def && (def.subtypes || []).includes('Case')) return { form: 'solve', _t: t };   // e2 (the Cases: cards.js's solve record, 719.3b)
   for (const [re, by] of BY) if (re.test(own) || (!own && re.test(whole))) return { form: 'by', by, _t: t };
   // trip3 (Radiant Grace): "When enchanted creature dies, return this card to the battlefield transformed under your control attached to

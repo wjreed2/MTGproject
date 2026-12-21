@@ -155,7 +155,7 @@ function classify(rec) {
     if (m && effs.length === 1 && e.op === 'exile') return { kind: 'enter_exile_gy', type: m[1] }; }
   const raidBr = effs.length === 1 && e.op === 'branch' && (e.sub || []).length === 1 && e.sub[0] && e.sub[0].op === 'clone' && /^if you attacked this turn$/i.test(String((e.condition && e.condition.text) || '').trim()) ? e.sub[0] : null;
   if (raidBr) { const r0 = classify({ a: Object.assign({}, a, { effects: [raidBr] }) }); return r0 && r0.kind === 'clone' ? Object.assign(r0, { raid: true }) : null; }
-  if ((ev === 'etb' || (ev === 'enters the battlefield' && /\benter as a copy of\b/.test(lc(a.text)))) && (e.op === 'clone' || e.op === 'copy_permanent')) {   // (T326 Quicksilver Gargantuan, Protean Raider: the data's event words)
+  if ((ev === 'etb' || (ev === 'enters the battlefield' && /\benter as a copy of\b/.test(lc(a.text))) || (ev === 'enters or is turned face up' && /^as this creature enters or is turned face up, you may choose another creature\b/.test(lc(a.text)))) && (e.op === 'clone' || e.op === 'copy_permanent')) {   // (T326 Vesuvan Shapeshifter: entering or turned face up)   // (T326 Quicksilver Gargantuan, Protean Raider: the data's event words)
     const rd = require('./copy_permanent').read(e, a, null);
     if (rd && rd.form === 'others_enter_host') return { kind: 'read_elsewhere' };   // T326 (Infinite Reflection): Game#_entered othersEnterHost
     if (rd && rd.form === 'enter') {
@@ -164,7 +164,7 @@ function classify(rec) {
       return { kind: 'clone', filter: Object.assign({}, rd.filter || (e.target && e.target.object) || { types: ['creature'] }), non: rd.non || null, whose: rd.whose, tapped: !!rd.tapped, untilEot: !!rd.untilEot,
         vehicleCrew: ex.vehicleCrew || null, notLegendary: !!ex.notLegendary, haste: (ex.kw || []).includes('haste'), kw: ex.kw || null, addSubs: ex.addSubs || null, addTypes: ex.addTypes || null, counters: ex.counters || null, abilities: ex.abilities || null, pt: ex.pt || null, keepOwn: !!ex.keepOwn, thisTurn: !!rd.thisTurn,
         name: ex.name || null, legendary: !!ex.legendary, setTypes: ex.types || null, xCounters: ex.xCounters || null, powerMin: rd.powerMin != null ? rd.powerMin : null, mvSpent: !!rd.mvSpent, gy: rd.gy || null, exCtr: rd.exCtr || null, kwIfNot: ex.kwIfNot || null, snow: !!ex.snow, changelingIfCreature: !!ex.changelingIfCreature,
-        gyBf: !!rd.gyBf || undefined, gyLib: !!rd.gyLib || undefined, hasteEot: !!rd.hasteEot || undefined, addColors: ex.addColors || undefined, ptOwn: !!ex.ptOwn || undefined, keepColor: !!ex.keepColor || undefined };   // (ea806f: Activated Sleeper, The Fourteenth Doctor, Lazotep Convert)   // T2; T178 gy (a card in a graveyard)
+        gyBf: !!rd.gyBf || undefined, gyLib: !!rd.gyLib || undefined, hasteEot: !!rd.hasteEot || undefined, addColors: ex.addColors || undefined, ptOwn: !!ex.ptOwn || undefined, keepColor: !!ex.keepColor || undefined, exileCopied: !!rd.exileCopied || undefined, faceUp: !!rd.faceUp || undefined };   // (ea806f: Activated Sleeper, The Fourteenth Doctor, Lazotep Convert)   // T2; T178 gy (a card in a graveyard)
     }
   }
   if (/^if you would gain life, you gain that much life plus (\d+|one|two) instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#gainLife
@@ -344,6 +344,9 @@ function one(rec, def) {
     const fl = ys => { for (const y of ys || []) if (y && typeof y === 'object') { Object.defineProperty(y, 'rdBy', { value: 'replacement', configurable: true, writable: true, enumerable: false }); fl(y.sub); } }; fl(effs);
     return { form: 'by', by: 'life_zero', cls: { kind: 'read_elsewhere' } };
   }
+  // T326 (The Valeyard): "If an opponent would face a villainous choice, they face that choice an additional time." (read/extra_trigger.js
+  // villain_extra; Game#rules villainExtra, effects.js villain)
+  if (/^if an opponent would face a villainous choice, they face that choice an additional time$/.test(t) && effs.length && effs.every(x => x && x.op === 'extra_trigger')) return { form: 'by', by: 'extra_trigger', cls: { kind: 'villain_extra' } };
   // "You draw cards from the bottom of your library rather than the top" (River Song): read/draw.js rd.bottom, Game#draw
   if (/^you draw cards from the bottom of your library rather than the top$/.test(t) && effs.length && effs.every(x => x && x.op === 'draw')) return { form: 'by', by: 'draw', cls: { kind: 'read_elsewhere' } };
   if (/^if you would flip a coin, instead flip two coins and ignore one$/.test(t) && def && def.coinThumb) return { form: 'by', by: 'flip_coin', cls: { kind: 'read_elsewhere' } };
@@ -363,6 +366,10 @@ function one(rec, def) {
   // riders (choose an opponent, attach, become a copy) stay unread.
   if (/^as ~ transforms into ~, you get an emblem with "[^"]+"$/.test(t) && effs.length && effs.every(e => { if (!e || e.op !== 'grant_ability') return false; let r = null; try { r = require('./grant_ability').read(e, a, def); } catch (_) { r = null; } return !!r && r.form === 'emblem' && !r.unread; }))
     return { form: 'as_transform', cls: { kind: 'read_elsewhere' } };
+  // T326 (Tibalt, Cosmic Impostor): "As Tibalt enters, you get an emblem with "…"": Game#_entered runs the emblem's grant as it enters
+  // (no stack), each effect an emblem grant_ability reads
+  if (/^as ~ enters(?: the battlefield)?, you get an emblem with "[^"]+"$/.test(t) && effs.length && effs.every(e => { if (!e || e.op !== 'grant_ability') return false; let r = null; try { r = require('./grant_ability').read(e, a, def); } catch (_) { r = null; } return !!r && r.form === 'emblem' && !r.unread; }))
+    return { form: 'as_enter_emblem', cls: { kind: 'read_elsewhere' } };
   // trip3 (Shinryu, Transcendent Rival): "As this creature transforms into Shinryu, choose an opponent.": Game#transform runs the
   // choice (read/choose.js player keep) as this face turns up
   if ((m => m && (m[1] === '~' || m[1] === String(def && def.name || '').split(',')[0].toLowerCase()))(/^as (?:this creature|~) transforms into ([^,]+), choose an opponent$/.exec(t)) && effs.length === 1 && effs[0] && effs[0].op === 'choose' && (() => { const r = require('./choose').read(effs[0], a, def); return !!r && r.form === 'player' && r.keep; })()) return { form: 'as_transform', cls: { kind: 'read_elsewhere' } };

@@ -158,6 +158,10 @@ function readHead(head, n) {
   // c5c34c (Riku of Many Paths): "choose up to X, where X is the number of times you chose a mode for that spell": the triggering
   // spell's modes chosen as it was cast (Game#cast obj.castModes; effects.js modeCount)
   if (out.maxX && /\bchoose up to x, where x is the number of times you chose a mode for that spell\s*[—–]?\s*$/i.test(String(head || "").trim())) { delete out.maxX; out.maxSpellModes = true; }
+  // T326 (Bumi, King of Three Trials): "choose up to X, where X is the number of Lesson cards in your graveyard —": X counted as the modes
+  // are chosen (read/amount.js; effects.js modeCount maxQ)
+  if (out.maxX) { const xm = /\bchoose up to x, where x is ([^—–]+?)\s*[—–]?\s*$/i.exec(String(head || '').trim());
+    if (xm) { const q = { kind: 'variable', formula: xm[1].trim() }; if (require('./amount').read(q) && !require('./amount').read(q).unread) { delete out.maxX; out.maxQ = q; } } }
   if (out.maxX) return { unread: head, part: 'amounts (P35): choose up to X' };
   return out;
 }
@@ -453,7 +457,7 @@ function readAll(e, text, def) {
   // one of the two as it resolves (each opponent in turn order), "that player" / "they" in the options being that player
   if (!ws && n === 2) {
     // (Sycorax Commander: the whole trigger's words, an ability word and the trigger head before the choice)
-    const vw = lc(et || text).trim().replace(/^(?:[a-z' ]+ — )?(?:when|whenever) [^,—]+, (?=(?:each opponent|that player) faces a villainous choice — )/, '');
+    const vw = lc(et || text).trim().replace(/^(?:[a-z' ]+ — )?(?:when|whenever) [^,—]+, (?=(?:each opponent|that player|defending player) faces a villainous choice — )/, '');
     // c5c34c (Hunted by The Family): "Choose up to four target creatures you don't control. For each of them, that creature's controller
     // faces a villainous choice — That creature becomes …, or you create a token that's a copy of it.": each target's controller faces
     // it, "that creature" / "it" that target (effects.js faces 'each_target'); the becomes step read with its own words (read/change_type.js)
@@ -463,6 +467,9 @@ function readAll(e, text, def) {
         const r = CT.read(x, { text: x.text || '', effects: [x], kind: 'activated' }, def); if (!r || r.unread || r.form !== 'shape' || !r.scope || r.scope.k !== 'it') ok = false; }
       if (ok) return { form: 'villain', faces: 'each_target', modes: null };
     }
+    // T326 (Midnight Crusader Shuttle): "defending player faces …" with a sentence after the choice ("If you gain control of a creature this
+    // way, …"): the attacker's defending player (effects.js faces 'defending')
+    if (/^defending player faces a villainous choice — [^.]*?, or [^.]*?\.(?: if you gain control of a creature this way, [^.]*\.)?$/.test(vw) && e.modes.options.every(o => [].concat(o).length && [].concat(o).every(x => x && x.op))) return { form: 'villain', faces: 'defending', modes: null };
     const m = /^(?:then )?(each opponent|that player) faces a villainous choice — (?:[^.]*?), or (?:[^.]*?)\.?$/.exec(vw);
     if (m && !/\btarget\b/.test(lc(et || text)) && e.modes.options.every(o => [].concat(o).length && [].concat(o).every(x => x && x.op))) return { form: 'villain', faces: m[1] === 'each opponent' ? 'each_opp' : 'that', modes: null };
     // T198: "Then target opponent faces …" (Great Intelligence's Plan: the opponent is a target, chosen as the spell is cast), "each

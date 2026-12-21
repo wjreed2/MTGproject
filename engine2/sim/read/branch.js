@@ -225,6 +225,7 @@ const READ = [
   // P33g: "if you control the creature with the greatest power or tied for the greatest power" (Thickest in the Thicket, Triumph
   // of Cruelty): ahead of the generic "if you control <clause>" reading, which cannot count it
   [/^if you control the creature with the greatest power or tied for the greatest power$/, () => ({ k: 'greatest_power' })],
+  [/^if (two|three|four|five) or more players have lost the game$/, m => ({ k: 'players_lost', n: { two: 2, three: 3, four: 4, five: 5 }[m[1]] })],   // T326 (Hot Pursuit)
   [/^if a creature is attacking and a creature is blocking$/, () => ({ k: 'combat_att_blk' })],   // e2 (Fated Clash's flash: filter.js, any player's)
   // P41: "If it doesn't have suspend, it gains suspend" — the card this ability just exiled (Game#hasSuspend)
   [/^if (?:it|that card) doesn'?t have suspend$/, () => ({ k: 'no_suspend' })],
@@ -1364,6 +1365,7 @@ const READ_TAIL = [
   [/^if one or more ([a-z]+) cards were put into that graveyard this way$/, m => ({ k: 'milled_type', type: m[1] })],   // T326 (Helm of Obedience: the mill before it, ctx.milled)
   [/^if the revealed land card was an? [a-z]+$/, () => ({ k: 'by_dmg_double' })],   // T326 (Goblin Charbelcher: read/damage.js doubleIfHit on the damage before it)
   [/^if mana from a treasure was spent to activate this ability$/, () => ({ k: 'treasure_act' })],
+  [/^if mana from a treasure was spent to cast it or activate it(?: \(also covers activating an ability\))?$/, () => ({ k: 'treasure_evt' })],   // T326 (Vazi, Keen Negotiator): the event's spell or activation
   [/^if life was paid to activate it$/, () => ({ k: 'life_paid_act' })],   // c5c34c (Verrak, Warped Sengir: the activation's life, Game#actEvent evt.lifePaid)   // T326 (Forsworn Paladin: Game#activate ctx.treasureMana)
   // T326 (Brass Herald): "As this creature enters, choose a creature type." filed as a branch with no sub: the choice is made as it
   // enters (game.js enterChoices, read/choose.js); the branch itself does nothing
