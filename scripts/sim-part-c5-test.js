@@ -2062,5 +2062,28 @@ for (const out of [true, false]) row(`Scion: ${out ? 'my commander on the battle
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Mindlink Mech: crewed the first time each turn: until end of turn a copy of a nonlegendary creature that crewed it, except 4/3, a Vehicle artifact too, flying');
+row("Mindlink Mech crewed by Serra Angel: a 4/3 Serra Angel that is also an artifact Vehicle with flying; back to itself at end of turn", () => {
+  const H = mk({ me: ['Mindlink Mech', 'Serra Angel', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const m = H.put('me:Mindlink Mech'), a = H.put('me:Serra Angel');
+  myTurn(H);
+  g.crew(m, [a]); H.settle();
+  const c = g.chars(m), F = require('../engine2/sim/filter');
+  check('a copy of Serra Angel: 4/3, artifact Vehicle, flying', m.def.name === 'Serra Angel' && c.power === 4 && c.toughness === 3 && m.def.types.has('artifact') && F.hasSub(g, m, 'vehicle') && F.hasSub(g, m, 'angel') && g.hasKw(m, 'flying'), [m.def.name, c.power, c.toughness, [...m.def.types], H.log(/Mindlink|copy|crew/, 6)]);
+  const a2 = a; a2.tapped = false; g.crew(m, [a2]); H.settle();
+  check('crewed again this turn: no second trigger', H.log(/Mindlink Mech triggers|becomes a copy/, 20).length <= 2, H.log(/Mindlink|copy/, 10));
+  H.turn('op', {}); H.settle();
+  check('at end of turn: Mindlink Mech again', m.def.name === 'Mindlink Mech', m.def.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Mindlink Mech crewed only by legendary Isamaru: no legal target, it stays Mindlink Mech", () => {
+  const H = mk({ me: ['Mindlink Mech', 'Isamaru, Hound of Konda', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const m = H.put('me:Mindlink Mech'), i = H.put('me:Isamaru, Hound of Konda');
+  myTurn(H);
+  g.crew(m, [i]); H.settle();
+  check('still Mindlink Mech (crewed)', m.def.name === 'Mindlink Mech', [m.def.name, H.log(/Mindlink|copy|crew/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
