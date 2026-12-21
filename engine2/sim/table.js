@@ -1222,6 +1222,7 @@ class Table {
     if (b.has('unleash') && ((blocker.counters || {})['+1/+1'] || 0) > 0) return false;   // unleash (702.98b)
     if (b.has('cant_block')) return false;                      // a v7 restriction (rules.js restrictionKeywords)
     if (blocker.pacified) return false;
+    if (this.sectorBlock != null && this.sectorBlock === this.turnId() && dg.sectorOf(blocker) !== ag.sectorOf(attacker)) return false;   // c5 (Space Beleren +1)
     if (blocker.suspected) return false;                                   // suspected: menace, and can't block
     if (blocker.coward && F.hasSub(ag, attacker, 'warrior') && ag.bf.some(o => RS.rdr(o.def).cowards)) return false;
     if (protectedFrom(ag, attacker, blocker)) return false;

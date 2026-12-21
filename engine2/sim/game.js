@@ -840,6 +840,7 @@ class Game {
         if (e.op === 'cant_lose') { if (e.rd && e.rd.unread) this.skip(d.name, "can't lose the game not read: " + String(e.rd.unread).slice(0, 80)); continue; }   // read/cant_lose.js: Table#cantLose / #cantWin; Worship's floor: prevent.js
         // T100: "This creature enters with X +1/+1 counters on it" (Hangarback Walker): Game#move puts them as it enters (the same test)
         if (e.op === 'put_counter' && (rec.a.effects || []).every(x => x.op === 'put_counter' && RPC.read(x, rec.a, d, 'static').form === 'enters_with' && !RPC.read(x, rec.a, d, 'static').unread)) continue;
+        if (e.op === 'choose' && e.rdBy === 'space_sculptor') continue;   // c5 (Space Beleren): Game#assignSectors
         if (e.op === 'add_mana' && (sp => sp && !sp.unread)(SA.read(e.text || rec.a.text))) continue;
         if (e.op === 'add_mana' && /^(?:and )?you may spend mana as though it were mana of any colou?r to cast it\.?$/i.test(String(e.text || '').trim()) && (rec.a.effects || []).some(x => x.op === 'play_from_zone' && ((RPZ_S().read(x, rec.a, d) || {}).st || {}).onceAny && ((RPZ_S().read(x, rec.a, d) || {}).st || {}).zone === 'exile_counter')) continue;   // c5c34c (Evelyn, the Covetous): the permission's anyMana
         if (e.op === 'add_mana' && /^you may spend mana from snow sources as though it were mana of any colou?r to cast those spells\.?$/i.test(String(e.text || '').trim()) && (rec.a.effects || []).some(x => x.op === 'play_from_zone' && ((RPZ_S().read(x, rec.a, d) || {}).st || {}).snowAny)) continue;   // c5c34c (Draugr Necromancer): the permission's snowAny   // T326: a "spend mana as though …" rule filed as add_mana (Nathan Drake): Game#spendAnyFor
@@ -3349,6 +3350,7 @@ class Game {
     // Damage being dealt (Game#dmgBatch): its triggers trigger first, the state-based actions follow as the batch closes.
     { const T = this.table || this; if (T.dmgOpen || T.resolveOpen) { T.sbaWanted = true; return; } }   // 704.3: none while a spell or ability resolves (Table#run)
     for (let guard = 0; guard < 50; guard++) if (!this.sbaPass() && !this.controlEnds()) break;
+    this.assignSectors();   // c5 (space sculptor)
     if (this.dungeon) require('./dungeons').check(this);   // P26f: a dungeon on its bottommost room is completed (704.5t)
     if ((this.table || this).auraCopies) this.auraCopies();   // T326 (Metamorphic Alteration)
     if ((this.table || this).tappedCopies) require('./copy-fx').endUntapped(this);   // T326 (Zygon Infiltrator): a copy while that creature stays tapped
@@ -4700,9 +4702,40 @@ class Game {
   /** The permanents an announced ctx aims at. */
   aimedBy(ctx) { return ctx && ctx.picked ? [...ctx.picked.values()].flat().filter(x => x && !x.kind) : []; }
   /** An activated ability: at a table it goes on the stack; in a goldfish it resolves at once. */
+  // c5 (space sculptor, Space Beleren): a creature's sector (alpha, beta, gamma) for as long as it stays the same object (400.7)
+  sectorOf(o) { return o && o.sectorAt && o.sectorAt.mv === (o.moves || 0) ? o.sectorAt.s : null; }
+  // While a permanent with space sculptor is on the battlefield, each creature without a sector gets one from its controller
+  // (the AI: the sector holding fewest of its creatures; the person is asked when the driver offers chooseSector)
+  assignSectors() {
+    const T = this.table, gs = T ? T.games.filter(h => !h.eliminated) : [this];
+    const sculpt = o => { const d = o.def; if (d._sculpt === undefined) Object.defineProperty(d, '_sculpt', { value: /^space sculptor\b/im.test(String(d.text || '')), enumerable: false, writable: true }); return d._sculpt; };
+    if (!gs.some(h => h.bf.some(o => !o.phasedOut && sculpt(o)))) return;
+    const S = ['alpha', 'beta', 'gamma'];
+    const act = T && T.active, order = gs.filter(h => h !== act).concat(gs.filter(h => h === act));   // opponents (of the active player) assign first
+    for (const h of order) for (const o of h.bf) if (h.isCreature(o) && !h.sectorOf(o)) {
+      let s = h.pilot && h.pilot.chooseSector ? h.pilot.chooseSector(h, o, S) : null;
+      if (!S.includes(s)) s = S.slice().sort((p, q) => h.bf.filter(x => x !== o && h.sectorOf(x) === p).length - h.bf.filter(x => x !== o && h.sectorOf(x) === q).length)[0];
+      o.sectorAt = { s, mv: o.moves || 0 };
+      h.note(`    ${o.def.name} is assigned to the ${s} sector`);
+    }
+  }
+  // "… in the sector of your choice" (Space Beleren -1 / -5): the AI weighs each sector's creatures (theirs against ours)
+  chooseSector(src, effs) {
+    const S = ['alpha', 'beta', 'gamma'], T = this.table, gs = T ? T.games.filter(h => !h.eliminated) : [this];
+    if (this.pilot && this.pilot.chooseSectorFor) { const s = this.pilot.chooseSectorFor(this, src, S); if (S.includes(s)) return s; }
+    const bad = (effs || []).some(e => e && (e.op === 'destroy' || e.op === 'exile' || e.op === 'damage'));
+    const val = o => { const h = o.home || this, c = h.chars(o); return (c.power || 0) + (c.toughness || 0) + (o.def.mv || 0); };
+    const score = s => gs.reduce((n, h) => n + h.bf.filter(o => h.isCreature(o) && h.sectorOf(o) === s).reduce((m, o) => m + (h === this ? 1 : -1) * val(o), 0), 0) * (bad ? -1 : 1);
+    return S.slice().sort((p, q) => score(q) - score(p))[0];
+  }
+  _sectorPick(src, effs, ctx) {
+    if (!(ctx && ctx.activated && src && /\bsector of your choice\b/i.test(String(ctx.abilityText || '')))) return;
+    src.chosenSector = this.chooseSector(src, effs);
+    this.note(`    chooses the ${src.chosenSector} sector`);
+  }
   _ability(src, label, effs, ctx) {
     const T = this.table;
-    if (!T) { effects.run(this, effs, ctx); return; }
+    if (!T) { this._sectorPick(src, effs, ctx); effects.run(this, effs, ctx); return; }
     effects.announce(this, effs, ctx);
     this.becameTargets(this.aimedBy(ctx), null, ctx);
     T.push({ kind: 'ability', g: this, src, label, effs, ctx, resolve: () => {
@@ -4710,6 +4743,7 @@ class Game {
       // P33g: "if this is the third time this ability has resolved this turn" (Inner-Flame Igniter): an activated ability's own
       // count (a trigger's is set in _resolveTrigger); per object (400.7: a new object after a zone change) and per ability
       if (ctx.activated && src && ctx.resolveCount == null && Array.isArray(effs)) { const k = (this.table ? this.table.turnId() : this.turnKey) + ':' + (src.moves || 0); src.resN = src.resN || new Map(); const r = src.resN.get(effs); const n = r && r.k === k ? r.n + 1 : 1; src.resN.set(effs, { k, n }); ctx.resolveCount = n; }
+      this._sectorPick(src, effs, ctx);
       effects.run(this, effs, ctx); this.sba();
       if (ctx.sagaFinal) this.emit('saga_final', { obj: src, controller: 'you' });   // T326 (Narci): the Saga's final chapter ability resolved
     } });

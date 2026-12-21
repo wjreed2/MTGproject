@@ -1049,6 +1049,9 @@ function read(e, a, def, where) {
   // T326 (Kang the Conqueror): "Take an extra turn after this one. During that turn, power-up abilities can't be activated.": that
   // extra turn's ban (effects.js powerup_ban_extra; Table#seatTurn sets it as the turn begins, Game#activatable)
   if (/^during that turn, power-up abilities can'?t be activated\.?$/.test(lc(e.text).trim()) && a && (a.effects || []).some(x => x && x.op === 'extra_turn')) { rd.form = 'powerup_ban_extra'; return (e.rd = rd); }
+  // c5 (Space Beleren +1, space sculptor): "Creatures in each sector can be blocked this turn only by creatures in the same
+  // sector": Table#canBlock with Game#sectorOf, for this turn (effects.js restriction sector_block)
+  if (/^creatures in each sector can be blocked this turn only by creatures in the same sector\.?$/.test(lc(at).replace(/^[+\u2212-]?\d+:\s*/, '').trim())) { rd.form = 'sector_block'; return (e.rd = rd); }
   // T326 (Mizzium Meddler): "you may change a target of target spell or ability to this creature" (115.7: one target of that item
   // moves to this creature, if it could take it): effects.js restriction retargetSelf
   if (/^you may change a target of target spell or ability to (?:this creature|~)\.?$/.test(lc(e.text).trim())) { rd.form = 'retarget_self'; return (e.rd = rd); }

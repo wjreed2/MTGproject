@@ -11254,6 +11254,7 @@ const OPS = {
     // T326 (Portal Manipulator, read/restriction.js now_attacking): the targets are attacking creatures whose controller is an
     // opponent of the chosen player (ctx.tpLast); each still attacking keeps attacking, now that player (506.4: no new attack,
     // no costs, no triggers). The AI aims those attacking it; the person chooses.
+    if (rd.form === 'sector_block') { if (ctx.announcing) return false; const T = g.table; if (!T) return false; T.sectorBlock = T.turnId(); g.note('    this turn creatures can be blocked only by creatures in the same sector'); return true; }
     if (rd.form === 'now_attacking') {
       const T = g.table; if (!T) return false;
       const tp = ctx.tpLast, who = tp ? (tp.self ? g : tp.opp && !tp.opp.dead ? tp.opp.game : null) : null;

@@ -3223,5 +3223,54 @@ row("Wayta, Trainer Prodigy alone on our side: the cut is not offered", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Space Beleren: space sculptor (alpha, beta and gamma sectors, each creature's controller assigns it); +1 blocks only within a sector this turn; -1 a +1/+1 counter on each creature in the chosen sector; -5 destroy all creatures in the chosen sector");
+function spb(loy) {
+  const H = mk({ me: ['Space Beleren', 'Hill Giant', 'Grizzly Bears', 'Island x20'], op: ['Hill Giant', 'Grizzly Bears', 'Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const sb = H.put('me:Space Beleren'); sb.counters = Object.assign({}, sb.counters, { loyalty: loy });
+  return { H, g, op, sb };
+}
+row("Space Beleren: every creature gets a sector; one entering later gets one too; a creature that leaves and returns is a new one", () => {
+  const { H, g, op } = spb(3);
+  const a = H.put('me:Hill Giant'), b = H.put('me:Grizzly Bears'), c = H.put('op:Hill Giant'); H.settle(); g.sba();
+  check('all three in a sector', [a, b, c].every(o => ['alpha', 'beta', 'gamma'].includes(g.sectorOf(o))), [a, b, c].map(o => g.sectorOf(o)));
+  check('our two spread over two sectors', g.sectorOf(a) !== g.sectorOf(b), [g.sectorOf(a), g.sectorOf(b)]);
+  g.bounce ? g.bounce(b) : g.move(b, 'hand');
+  check('back in hand: no sector', !g.sectorOf(b), b.sectorAt);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Space Beleren without a sculptor: no sectors", () => {
+  const H = mk({ me: ['Hill Giant', 'Island x20'], op: ['Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const a = H.put('me:Hill Giant'); g.sba();
+  check('no sector', !g.sectorOf(a), a.sectorAt);
+});
+row("Space Beleren +1: the opponent's Hill Giant in another sector can't block our attacker; one in the same sector can", () => {
+  const { H, g, op } = spb(3);
+  const a = H.put('me:Hill Giant'); a.sick = false; const x = H.put('op:Hill Giant'), y = H.put('op:Grizzly Bears'); g.sba();
+  a.sectorAt = { s: 'alpha', mv: a.moves || 0 }; x.sectorAt = { s: 'beta', mv: x.moves || 0 }; y.sectorAt = { s: 'alpha', mv: y.moves || 0 };
+  check('before the +1 both can block', H.t.canBlock(op, x, g, a) && H.t.canBlock(op, y, g, a), 0);
+  H.activate('me:Space Beleren', 0, { loyalty: true });
+  check('after: beta Hill Giant can\'t block the alpha attacker; alpha Bears can', !H.t.canBlock(op, x, g, a) && H.t.canBlock(op, y, g, a), [H.t.canBlock(op, x, g, a), H.t.canBlock(op, y, g, a)]);
+  check('loyalty 4', sb_loy(g) === 4, sb_loy(g));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+function sb_loy(g) { const o = g.bf.find(o => o.def.name === 'Space Beleren'); return o && o.counters.loyalty; }
+row("Space Beleren -1: the AI picks the sector with our creatures; each creature there (ours and theirs) gets a +1/+1 counter", () => {
+  const { H, g, op } = spb(3);
+  const a = H.put('me:Hill Giant'), b = H.put('me:Grizzly Bears'), x = H.put('op:Grizzly Bears'); g.sba();
+  a.sectorAt = { s: 'gamma', mv: a.moves || 0 }; b.sectorAt = { s: 'gamma', mv: b.moves || 0 }; x.sectorAt = { s: 'beta', mv: x.moves || 0 };
+  H.activate('me:Space Beleren', 1, { loyalty: true });
+  check('gamma chosen: Hill Giant and Bears get a counter; the opponent\'s beta Bears none', (a.counters['+1/+1'] || 0) === 1 && (b.counters['+1/+1'] || 0) === 1 && !(x.counters || {})['+1/+1'], [a.counters, b.counters, x.counters, H.log(/sector|counter/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Space Beleren -5: the AI destroys the sector with the opponent's creatures, not ours", () => {
+  const { H, g, op } = spb(6);
+  const a = H.put('me:Hill Giant'), x = H.put('op:Hill Giant'), y = H.put('op:Grizzly Bears'); g.sba();
+  a.sectorAt = { s: 'alpha', mv: a.moves || 0 }; x.sectorAt = { s: 'beta', mv: x.moves || 0 }; y.sectorAt = { s: 'beta', mv: y.moves || 0 };
+  H.activate('me:Space Beleren', 2, { loyalty: true });
+  check('beta destroyed (both of theirs; the Bears, its commander, to the command zone); our alpha Hill Giant stays', x.zone === 'graveyard' && y.zone !== 'battlefield' && a.zone === 'battlefield', [x.zone, y.zone, a.zone, H.log(/sector|destroy/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

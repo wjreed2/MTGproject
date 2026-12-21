@@ -383,6 +383,9 @@ const PILE_ATTACK = /^at the beginning of combat on each opponent'?s turn, separ
 function read(e, a, def) {
   if (!e || e.op !== 'choose') return null;
   const w = words(e, a), key = w + '|' + lc(a && a.text) + '|' + (e.choice || '') + '|' + ((a && a.kind) || '');
+  // c5 (space sculptor, Space Beleren): "divides the battlefield into alpha, beta, and gamma sectors. If a creature isn't assigned
+  // to a sector, its controller assigns it to one": Game#sba assignSectors (Game#sectorOf)
+  if (/^space sculptor\b/i.test(String((a && a.text) || '').trim()) && /^divides the battlefield into alpha, beta, and gamma sectors\b/.test(w)) { e.rd = { key, form: 'by', by: 'space_sculptor' }; e.rdBy = 'space_sculptor'; return e.rd; }
   // c5c34c (Koh, the Face Stealer): "Pay 1 life: Choose a creature card exiled with ~.": the pick (obj.chosenCard; effects.js choose
   // 'exiled_with_pick'), which read/grant_ability.js inheritOf 'chosenCard' then gives ~ the abilities of
   { const nm = lc(def && (def.frontName || def.name)).split(',')[0].trim();
