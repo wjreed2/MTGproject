@@ -2811,6 +2811,20 @@ row('Henry Wu: exploiting Hill Giant draws and makes a Treasure; Gray Ogre only 
   }
 });
 
+// trip3 (Strax, Sontaran Nurse): "Grenades! — {2}, {T}, Sacrifice an artifact: Choose a player at random. When you do, Strax fights
+// another target creature that player controls." (read/fight.js vs 'random_player': the target among the chosen player's, after)
+row('Strax: the random player\'s creature is the one fought (me, op, op2 by the roll); Glory of Battle\'s counter', () => {
+  for (const [r, who] of [[0.1, 'me'], [0.5, 'op'], [0.9, 'op2']]) {
+    const H = mk({ me: ['Strax, Sontaran Nurse', 'Sol Ring', 'Gray Ogre'], op: ['Gray Ogre'], op2: ['Llanowar Elves'] }, { ai: true, cards });
+    const s = H.put('me:Strax, Sontaran Nurse'); s.sick = false; H.put('me:Sol Ring'); H.put('me:Gray Ogre'); H.put('op:Gray Ogre'); H.put('op2:Llanowar Elves');
+    for (const h of H.t.games) h.rng = () => r;
+    H.activate('me:Strax, Sontaran Nurse', 0, { pool: ['C', 'C'] }); H.settle();
+    const gone = { me: !H.bf('me').includes('Gray Ogre'), op: !H.bf('op').includes('Gray Ogre'), op2: !H.bf('op2').includes('Llanowar Elves') };
+    check(who + ' chosen: only ' + who + '\'s creature died; Strax has a +1/+1 counter', H.log(new RegExp('^\\[1\\]\\s+' + who + ' is chosen at random')).length === 1 && Object.keys(gone).every(k => gone[k] === (k === who)) && (s.counters || {})['+1/+1'] === 1, [gone, s.counters, H.log(/chosen|fights/)]);
+    check(who + ': no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

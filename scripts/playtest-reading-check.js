@@ -832,7 +832,16 @@ function thatHitsDeep(a) {
   const walk = l => { out.push(...RF.thatHits(l, a)); for (const e of l || []) { if (!e || typeof e !== 'object') continue; for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
   walk(a.effects || []); return out;
 }
+// trip3 (Strax, Sontaran Nurse): "Choose a player at random. When you do, ~ fights another target creature that player controls.": one
+// reading (read/fight.js vs 'random_player'): the player chosen as it resolves, then the target among that player's (the reflexive
+// trigger's own pick, 603.12). Proven: scripts/sim-part-trip3-test.js.
+function randomFight(e, a) {
+  if (!e || e.op !== 'fight') return false;
+  const t = String(e.text || '').toLowerCase().trim();
+  return /^choose a player at random\. when you do, [^.]+ fights another target creature that player controls\.?$/.test(t);
+}
 function whoChooses(e, a, leaves) {
+  if (randomFight(e, a)) return null;
   const own = String(e.text || (leaves.length === 1 ? a.text || '' : '')).toLowerCase();
   const at = String(a.text || '').toLowerCase();
   if (e.target && (e.target.object || e.target.n_targets) && !/^(?:for each (?:opponent|player)|each opponent|each player)\b/.test(own.trim()) && !/\bfor each (?:opponent|player)\b[^.]*\bthat player controls\b/.test(at) && !perOppAny(a)) {
@@ -1137,7 +1146,7 @@ function checkFace(face, oracle, kwNames) {
       // one the reflexive trigger could choose. Proven: scripts/sim-part-trip3-test.js (Grishnákh: the 2-power Bear taken, the 4-power Angel not).
       const rfxAmass = /^when [^,]+ enters, amass [a-z]+ (?:\d+|one|two|three|four|five)\. when you do, [^.]*\bwith power less than or equal to the amassed army'?s power\b/.test(al)
         && all.some(x => x && x.op === 'gain_control');
-      if (rm && !rfx && !rfxFight && !rfxBuilt && !rfxSub && !rfxPays && !rfxRoll && !rfxAmass && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
+      if (rm && !rfx && !rfxFight && !all.some(x => randomFight(x, a)) && !rfxBuilt && !rfxSub && !rfxPays && !rfxRoll && !rfxAmass && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
         W('reflexive_lost', `"when you do, ${rm[1].slice(0, 60)}" but the data has no "when you do" branch: its target is chosen as the ability goes on the stack, before the action (603.12)`); }
     // the trigger event
     const ev = a.trigger && a.trigger.event;
