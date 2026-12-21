@@ -2312,6 +2312,8 @@ function genCard(r, def) {
   // the ability's X (effects.js, flow 15), not a cast's
   if (/^x can'?t be greater than the amount of life you lost this turn$/.test(t) && def && /\byou may pay \{x\}\. if you do\b/i.test(def.text || def.oracle_text || '')) return { form: 'x_max', xMax: 'life_lost' };
   // e2 (Soul Immolation): "X can't be greater than the greatest toughness among creatures you control." beside its blight X cost
+  // c5c34c (Winter's Chill): "X can't be greater than the number of snow lands you control."
+  if (/^x can'?t be greater than the number of snow lands you control$/.test(t) && def && def.cost && def.cost.x) return { form: 'x_max', xMax: 'snow_lands' };
   if (/^x can'?t be greater than the greatest toughness among creatures you control$/.test(t) && def && /\bblight x\b/i.test(def.text || def.oracle_text || '')) return { form: 'x_max', xMax: 'greatest_tough' };
   return null;
 }
@@ -2322,6 +2324,7 @@ const WORD_N = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, se
 function xMaxOf(def, g) {
   for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'x_max' && rd.xMax === 'players') return g && g.table ? g.table.games.filter(h => !h.eliminated).length : 1;
     if (rd && rd.form === 'x_max' && rd.xMax === 'life_lost') return g && g.lostThisTurn ? g.lostThisTurn() : 0;
+    if (rd && rd.form === 'x_max' && rd.xMax === 'snow_lands') return g ? g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && g.isLandObj(o) && !!(o.def.supertypes && o.def.supertypes.has('snow'))).length : 0;   // c5c34c (Winter's Chill)
     if (rd && rd.form === 'x_max' && rd.xMax === 'greatest_tough') return g ? g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o)).reduce((m, o) => Math.max(m, g.chars(o).toughness), 0) : 0; }
   return Infinity;
 }

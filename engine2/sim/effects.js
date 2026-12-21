@@ -443,6 +443,7 @@ function hexFromOf(h, x) {
  * next end step, whoever's turn it is), 'yourEnd' (this player's own next end step, T80), 'upkeep' (the next upkeep),
  * 'yourUpkeep' (this player's own next upkeep), 'combat' (end of this combat).
  */
+let WC_PREVENT = null;   // c5c34c (Winter's Chill): its prevention step, read once (effects.js choose 'winters_chill')
 function later(g, ctx, when, fn) {
   const src = (ctx && ctx.src) || null, text = when === 'combat' ? 'At end of combat' : when === 'upkeep' ? 'At the beginning of the next upkeep' : when === 'yourUpkeep' ? 'At the beginning of your next upkeep' : when === 'yourEnd' ? 'At the beginning of your next end step' : when === 'yourAttackers' ? 'At the beginning of the declare attackers step on your next turn' : when === 'cleanup' ? 'At the beginning of the next cleanup step' : 'At the beginning of the next end step';
   const f = g.delayed(fn, src, text);
@@ -12234,6 +12235,33 @@ const OPS = {
     // "The Ring tempts you" filed as a choice of Ring-bearer.
     if (rd.form === 'ring') return !ctx.announcing && ringTempts(g);
     if (rd.form === 'vote') return !ctx.announcing && !!ctx.votes;   // T69: runVote cast the votes as the ability began to resolve
+    if (rd.form === 'winters_chill') {   // c5c34c (Winter's Chill; read/choose.js)
+      if (ctx.announcing) {
+        // X target attacking creatures (X as cast, 107.3m; capped by read/restriction.js x_max snow_lands): the AI the attackers aimed
+        // at it, the biggest first, then any other opponent's attackers
+        const x = Math.max(0, (ctx.x ?? (ctx.src && ctx.src.xPaid)) | 0);
+        const seats = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+        const cands = seats.flatMap(h => h.bf.filter(o => o.attacking && h.isCreature(o) && !o.phasedOut && legalTarget(g, o, ctx)));
+        const pw = o => (o.home || g).chars(o).power, atMe = o => { const ag = o.home || g; return !!(ag.attackPlan && ag.attackPlan.get(o) && ag.attackPlan.get(o).game === g); };
+        const picks = cands.filter(o => (o.home || g) !== g).sort((p, q) => (atMe(q) - atMe(p)) || (pw(q) - pw(p))).slice(0, x);
+        (ctx.picked = ctx.picked || new Map()).set(e, picks); if (ctx.announced) ctx.announced.add(e);
+        return false;
+      }
+      const ts = ((ctx.picked && ctx.picked.get(e)) || []).filter(o => o.zone === 'battlefield' && legalTarget(g, o, ctx));
+      if (!WC_PREVENT) WC_PREVENT = { op: 'prevent_damage', combat_only: true, target: { who: 'any', object: { types: ['creature'], text: 'that creature' } }, text: 'Prevent all combat damage that would be dealt to and dealt by that creature this turn.' };
+      let did = false;
+      for (const o of ts) {
+        const h = o.home || g, opp = g.table && h !== g ? { game: h } : { game: h };
+        const two = g.table ? g.table.payTax(g, opp, 2, { kind: 'other', src: ctx.src, effect: e, obj: o, by: g }) : false;
+        const one = two ? false : g.table ? g.table.payTax(g, opp, 1, { kind: 'other', src: ctx.src, effect: e, obj: o, by: g }) : false;
+        if (two) { g.note(`    ${o.def.name}: {2} paid, nothing happens to it`); continue; }
+        did = true;
+        if (one) { OPS.prevent_damage(g, WC_PREVENT, Object.assign(Object.create(ctx), { last: [o], aimed: null, evt: null, picked: null })); continue; }
+        later(g, ctx, 'combat', () => { if (o.zone === 'battlefield') { (o.home || g).destroy(o); g.note(`    ${o.def.name} is destroyed at end of combat`); } });
+        g.note(`    ${o.def.name}: nothing paid, it will be destroyed at end of combat`);
+      }
+      return did;
+    }
     if (rd.form === 'vote_extra') return false;      // T69: read by runVote (read/vote.js extraOf)
     if (rd.form === 'deck') return false;            // T11: a deck-building rule (a Background as a second commander): nothing in play
     if (rd.form === 'by') return !ctx.announcing;    // T11: the next effect makes this choice (Single Combat: sacrifice_forced 'rest')

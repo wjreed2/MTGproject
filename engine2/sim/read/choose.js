@@ -383,6 +383,16 @@ const PILE_ATTACK = /^at the beginning of combat on each opponent'?s turn, separ
 function read(e, a, def) {
   if (!e || e.op !== 'choose') return null;
   const w = words(e, a), key = w + '|' + lc(a && a.text) + '|' + (e.choice || '') + '|' + ((a && a.kind) || '');
+  // c5c34c (Winter's Chill): "Choose X target attacking creatures. For each of those creatures, its controller may pay {1} or {2}. If that
+  // player doesn't, destroy that creature at end of combat. If that player pays only {1}, prevent all combat damage that would be dealt
+  // to and dealt by that creature this combat.": X targets (announced: effects.js choose 'winters_chill'); each controller's payment
+  // (Table#payTax: {2}, else {1}); the two branches and their steps are this reading's
+  if (/^choose x target attacking creatures\.?$/.test(w) && /^choose x target attacking creatures\. for each of those creatures, its controller may pay \{1\} or \{2\}\. if that player doesn'?t, destroy that creature at end of combat\. if that player pays only \{1\}, prevent all combat damage that would be dealt to and dealt by that creature this combat\.?$/.test(lc(a && a.text).trim())) {
+    const effs = (a && a.effects) || [], i = effs.indexOf(e), bs = effs.slice(i + 1, i + 3);
+    if (bs.length === 2 && bs.every(x => x && x.op === 'branch')) {
+      const by = x => { try { Object.defineProperty(x, 'rdBy', { value: 'choose', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:choose', form: 'by', by: 'choose' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } };
+      for (const b of bs) { by(b); for (const x of b.sub || []) by(x); }
+      e.rd = { key, form: 'winters_chill' }; return e.rd; } }
   if (e.rdBy === 'search_library') { if (!(e.rd && e.rd.key === key && e.rd.form === 'by')) e.rd = { key, form: 'by', by: 'search_library' }; return e.rd; }   // T172: the search's oppSplit makes this choice (read after an earlier unread pass)
   if (e.rd && e.rd.key === key) return e.rd;
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }

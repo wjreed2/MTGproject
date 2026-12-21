@@ -2668,5 +2668,35 @@ row("{W}{U} three times, op2 has no creatures: me and op only (4 Clues), {W}{U} 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Winter's Chill: only during combat before blockers; X at most my snow lands; X target attacking creatures; each controller may pay {1} or {2}: {2} nothing, {1} its combat damage to and by it prevented, none destroyed at end of combat");
+row("op attacks me with Hill Giant, Gray Ogre, Elite Vanguard; I cast Winter's Chill X=3 (3 snow lands) before blocks; op pays {2} for the Giant, {1} for the Ogre, nothing for the Vanguard", () => {
+  const H = mk({ me: ["Winter's Chill", 'Snow-Covered Island x3', 'Island x20'], op: ['Hill Giant', 'Gray Ogre', 'Elite Vanguard', 'Forest x23'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  for (let i = 0; i < 3; i++) H.put('me:Snow-Covered Island');
+  const hg = H.put('op:Hill Giant'), go = H.put('op:Gray Ogre'), ev = H.put('op:Elite Vanguard'); for (const x of [hg, go, ev]) x.sick = false;
+  for (let i = 0; i < 3; i++) H.put('op:Forest');
+  check('X can be at most 3 (snow lands)', require('../engine2/sim/read/restriction').xMaxOf(H.find("me:Winter's Chill", ['library', 'hand']).def, g) === 3, null);
+  o.pilot.payUnless = (og, n, info) => { const nm = info && info.obj && info.obj.def.name; return nm === 'Hill Giant' ? true : nm === 'Gray Ogre' ? n === 1 : false; };
+  const pOf = h => o.opps.find(q => q.game === h);
+  let cast = null;
+  for (const x of H.t.games) x.pilot.chooseBlocks = (h) => { if (h === g && !cast) cast = H.cast("me:Winter's Chill", { x: 3, keepTurn: true }); return new Map(); };
+  let once = true;
+  o.pilot.chooseAttackers = h => { if (!once) return []; once = false; h.attackPlan = new Map([hg, go, ev].map(a => [a, pOf(g)])); return [hg, go, ev]; };
+  o.pilot.chooseDefender = (h, a) => h.attackPlan && h.attackPlan.get(a);
+  const l0 = g.you.life;
+  H.t.active = o; o.extraCombats = 0; o.phase = 'combat'; o.combatPhase(0); H.settle();
+  check("Winter's Chill cast before blockers", !!cast && cast.zone === 'graveyard', [cast && cast.zone, H.log(/Winter|pays|paid|destroy|prevent/, 10)]);
+  check('I lost 5 (Giant 3 + Vanguard 2; the Ogre prevented)', g.you.life === l0 - 5, [l0 - g.you.life, H.log(/damage|prevent/, 8)]);
+  check('Elite Vanguard destroyed at end of combat; Giant and Ogre live', ev.zone === 'graveyard' && hg.zone === 'battlefield' && go.zone === 'battlefield', [ev.zone, hg.zone, go.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Winter's Chill can't be cast outside combat", () => {
+  const H = mk({ me: ["Winter's Chill", 'Snow-Covered Island x3', 'Island x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (let i = 0; i < 3; i++) H.put('me:Snow-Covered Island'); myTurn(H);
+  const r = H.cast("me:Winter's Chill", { x: 1 });
+  check('not cast in the main phase', !r, [!!r]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
