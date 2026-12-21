@@ -5696,7 +5696,7 @@ const OPS = {
       case 'copy': return tokenCopies(g, e, rd, ctx);
     }
     // T184 (read/create_token.js tpStrive): the opponents paid for by strive, chosen as it goes on the stack
-    if (rd.tpStrive && ctx.announcing) { announceTargetPlayers(g, e, ctx, { count: { n: Math.max(1, (ctx.src && ctx.src.striveTargets) || 1), opps: true } }); return false; }
+    if (rd.tpStrive && ctx.announcing) { announceTargetPlayers(g, e, ctx, { count: { n: Math.max(1, (ctx.src && ctx.src.striveTargets) || 1), opps: !rd.tpAll } }); return false; }   // (c5c34c tpAll: any player, Officious Interrogation)
     if (ctx.announcing) return false;
     // the card exiled with this permanent (Skyclave Apparition: its owner, its mana value)
     const link = rd.who === 'exiled_owner' || (rd.pt && rd.pt.x === 'exiled_mv') ? ((ctx.src && ctx.src.linkedExile) || []).filter(x => x.o.zone === 'exile' && (x.o.moves || 0) === x.moves).pop() || null : null;
@@ -5759,7 +5759,7 @@ const OPS = {
     }
     const sd = rd.who === 'exiled_owner' || rd.perOpp || rd.youMake || ((rd.who === 'chosen_player' || rd.who === 'chosen_opp') && ctx.chosenMaker === g) || (rd.who === 'voted' && ctx.votedMaker === g) || (rd.who === 'fewest_creatures' && ctx.fewestMaker === g) || (rd.who === 'paid_each' && ctx.paidMaker === g) ? 'you' : side(e, ctx, 'you');
     // T184: X summed over the strive opponents still legal
-    let n = rd.tpStrive ? (() => { const ps = ((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => p.opp && !p.opp.dead && p.opp.game && !p.opp.game.eliminated && playerLegal(g, p, ctx.src)); if (!ps.length) return null;
+    let n = rd.tpStrive ? (() => { const ps = ((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => ((rd.tpAll && p.self) || (p.opp && !p.opp.dead && p.opp.game && !p.opp.game.eliminated)) && playerLegal(g, p, ctx.src)); if (!ps.length) return null;
         let k = 0; for (const p of ps) { const v = F.quantity(g, rd.n, Object.assign(Object.create(ctx), { tpNow: p }), 0); if (v == null) return null; k += v; } return k; })()
       : rd.tpAmount ? (() => { const tp = ctx.tpPick && ctx.tpPick.get(e); if (!tp) return null; if (tp.opp && (tp.opp.dead || !tp.opp.game || tp.opp.game.eliminated)) return 0; return F.quantity(g, rd.n || e.n, Object.assign(Object.create(ctx), { tpNow: tp }), 1); })()   // T95 (Curious Herd): X counted for the target player
       : F.quantity(g, rd.n || e.n, ctx, 1);

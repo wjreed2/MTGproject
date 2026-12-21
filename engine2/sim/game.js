@@ -4912,6 +4912,9 @@ class Game {
     // T29: damage to "any number of targets" (Fireball): each opponent and each creature or planeswalker an opponent controls
     // T184: strive over "any number of target opponents" (Call the Coppercoats): each living opponent
     if (!e && (obj.def.statics || []).some(r => ((r.a && r.a.effects) || []).some(x => x.target && x.target.who === 'target_opponent' && x.target.up_to && x.target.n_targets == null))) return this.livingOpps().map(p => ({ opp: p }));
+    // c5c34c (Officious Interrogation): "any number of target players": you and each living opponent, those with creatures (a target
+    // with none adds no Clue, only cost)
+    if (!e && (obj.def.statics || []).some(r => ((r.a && r.a.effects) || []).some(x => x.op === 'create_token' && x.target && x.target.who === 'target_player' && x.target.n_targets == null))) return [{ self: true, h: this }].concat(this.livingOpps().map(p => ({ opp: p, h: p.game }))).filter(p => p.h && p.h.bf.some(o => p.h.isCreature(o))).map(p => { const q = Object.assign({}, p); delete q.h; return q; });
     if (!e) { const d = (obj.def.statics || []).flatMap(r => (r.a && r.a.effects) || []).find(x => x.op === 'damage' && x.rd && x.rd.aim && x.rd.aim.n === 'any');
       return d ? (this.livingOpps ? this.livingOpps() : []).map(p => ({ opp: p })).concat(this.foreignBf().filter(o => this.isCreature(o) || o.def.types.has('planeswalker'))) : []; }
     const f = Object.assign({}, e.target.object, { controller: null, all: false });

@@ -2643,5 +2643,30 @@ row("op bolts my Hill Giant; op reveals Craw Wurm, I a Forest: op keeps its own 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Officious Interrogation: {W}{U} more for each target beyond the first; any number of target players; investigate once per creature those players control");
+function offRow(pool, op2Creatures) {
+  const H = mk({ me: ['Officious Interrogation', 'Hill Giant', 'Island x20'], op: ['Gray Ogre x3', 'Forest x20'], op2: ['Elite Vanguard x2', 'Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Hill Giant'); for (let i = 0; i < 3; i++) H.put('op:Gray Ogre'); if (op2Creatures) for (let i = 0; i < 2; i++) H.put('op2:Elite Vanguard');
+  myTurn(H);
+  H.cast('me:Officious Interrogation', { pool, keepPool: true });
+  const clues = g.bf.filter(x => x.isToken && /Clue/.test(x.def.name)).length;
+  return { H, g, clues, left: g.you.pool.length };
+}
+row("{W}{U} only: one target, op (3 creatures): 3 Clues", () => {
+  const { H, clues } = offRow(['W', 'U'], true);
+  check('3 Clues', clues === 3, [clues, H.log(/Officious|Clue|target|investigat/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("{W}{U} three times: me, op and op2 (1 + 3 + 2 creatures): 6 Clues, all mana spent", () => {
+  const { H, clues, left } = offRow(['W', 'U', 'W', 'U', 'W', 'U'], true);
+  check('6 Clues, nothing left', clues === 6 && left === 0, [clues, left, H.log(/Officious|Clue|target|investigat/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("{W}{U} three times, op2 has no creatures: me and op only (4 Clues), {W}{U} unspent", () => {
+  const { H, clues, left } = offRow(['W', 'U', 'W', 'U', 'W', 'U'], false);
+  check('4 Clues, 2 mana left', clues === 4 && left === 2, [clues, left, H.log(/Officious|Clue|target|investigat/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

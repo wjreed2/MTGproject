@@ -1108,7 +1108,7 @@ function readIncrease(e, a, def) {
   if (locks.some(l => l.kind === 'attack_tax')) return { scope: 'attack', by: 'restriction' };      // Propaganda: Table#attackTax
   if (locks.some(l => l.kind === 'block_tax')) return { scope: 'block', by: 'restriction' };        // T28 Archangel of Tithes: Table#blockTax
   // T29: "This spell costs {1} more to cast for each target beyond the first." with no strive word (Fireball): the same cost
-  if (/^this spell costs? (?:\{[^}]+\})+ more to cast for each target beyond the first\.?$/i.test(trim(at || text))) return { scope: 'strive', by: 'strive' };
+  if ([at, text].some(w => /^this spell costs? (?:\{[^}]+\})+ more to cast for each target beyond the first\.?$/i.test(trim(w)))) return { scope: 'strive', by: 'strive' };   // (c5c34c Officious Interrogation: the static's words are the whole spell's; the effect's own sentence)
   if ((/^strive\b/i.test(at.trim()) || ((def && def.additional) || []).some(x => /^strive\b/i.test(String(x.text || '').trim()))) && /for each target beyond the first/i.test(both)) return { scope: 'strive', by: 'strive' };
   if (/^(?:multi)?kicker\b/i.test(at.trim()) || /^(?:multi)?kicker\b/i.test(text.trim())) return { scope: 'kicker', by: 'kicker' };
   // T29: "You may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its
