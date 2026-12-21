@@ -24651,5 +24651,25 @@ row('my turn: two end steps, the Elves blinked in each; no third', () => {
   check("op's end step: no trigger of mine", H.log(/Y'shtola Rhul triggers \(end_step\)/).length === 2, H.log(/Y'shtola/, 4));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Mr. House, President and CEO: "Whenever you roll a 4 or higher, create a 3/3 colorless Robot artifact creature token. If you rolled 6 or
+// higher, instead create that token and a Treasure token." (read/trigger_counter_placed.js dice head; read/branch.js: "instead create that
+// token and" adds) / "{4}, {T}: Roll a six-sided die plus an additional six-sided die for each mana from Treasures spent to activate this
+// ability." (read/reveal.js roll_treasure: ctx.treasureMana))
+console.log('Mr. House, President and CEO: one d6, plus one per Treasure mana; 4+: a Robot; 6+: a Robot and a Treasure');
+row('a 6: Robot and Treasure; then {4} with that Treasure: two dice, 4s: two Robots; a 1: nothing', () => {
+  const H = mk({ me: ['Mr. House, President and CEO'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mh = H.put('me:Mr. House, President and CEO'); H.settle(); mh.sick = false;
+  const robots = () => g.bf.filter(o => o.isToken && o.def.name === 'Robot').length, trs = () => g.bf.filter(o => o.isToken && /treasure/i.test(o.def.name)).length;
+  g.rng = () => 0.99;
+  H.activate('me:Mr. House, President and CEO', 0, { pool: ['C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('one die, a 6: a Robot and a Treasure', H.log(/rolled 6 \(d6\)/).length === 1 && robots() === 1 && trs() === 1, [robots(), trs(), H.log(/rolled|create/, 6)]);
+  mh.tapped = false; g.rng = () => 0.55;
+  H.activate('me:Mr. House, President and CEO', 0, { pool: ['C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('the Treasure paid: two dice, two 4s: two more Robots, no Treasure', H.log(/rolled 4, 4 \(d6\)/).length === 1 && robots() === 3 && trs() === 0, [robots(), trs(), H.log(/rolled|create/, 8)]);
+  mh.tapped = false; g.rng = () => 0.01;
+  H.activate('me:Mr. House, President and CEO', 0, { pool: ['C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('a 1: no token', H.log(/rolled 1 \(d6\)/).length === 1 && robots() === 3, [robots(), H.log(/rolled/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

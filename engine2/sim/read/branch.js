@@ -1767,6 +1767,9 @@ function insteadOf(e) {
   // T326: "If …, instead counter that spell, scry 2, then draw a card" (Bane's Contingency): the replacement repeats the counter
   // before it word for word, so nothing is replaced: the rest is added
   if (/\binstead counter that spell, /i.test(e.text || '') && !/\binstead\b[^.]*\binstead\b/i.test(e.text || '')) { INSTEAD.set(e, false); return false; }
+  // T326 (Mr. House, President and CEO): "If you rolled 6 or higher, instead create that token and a Treasure token": the token before it
+  // is made again, so nothing is replaced: the data's sub (the Treasure alone) is added
+  if (e.op === 'branch' && /\binstead create that token and an? [^.]*\btoken\.?$/i.test(e.text || '') && [].concat(e.sub || []).length === 1 && e.sub[0].op === 'create_token') { INSTEAD.set(e, false); return false; }
   // T326 (Cleansing Meditation: "Destroy all enchantments. Threshold — If …, instead destroy all enchantments, then return all cards in
   // your graveyard destroyed this way to the battlefield"): the data's branch holds only the step after "then"; the step before it
   // repeats the mass effect the ability already did, so nothing is replaced: the rest is added

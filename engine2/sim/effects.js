@@ -7398,6 +7398,7 @@ const OPS = {
       g.note(`    ${g.name} controls no Attractions: none is visited`);
       return r.length > 0;
     }
+    if (e.rd && e.rd.form === 'roll_treasure') { if (ctx.announcing) return false; const n = 1 + Math.max(0, ctx.treasureMana || 0); return rollDiceN(g, n, e.rd.sides, ctx).length > 0; }   // T326 (Mr. House: read/reveal.js)
     if (e.rd && e.rd.form === 'exile_until_repeat') {   // e2 (Demonlord Belzenlok; read/reveal.js): until a nonland card, to hand; again while its mana value is rd.mv+
       if (ctx.announcing) return false;
       let got = 0;
