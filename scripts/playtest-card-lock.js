@@ -173,7 +173,10 @@ function useGaps(def) {
   // T326: converge's "if its mana value is less than or equal to the number of colors of mana spent to cast this spell" (Prismatic
   // Ending; filter.js evalRd spent_cmp) is answered from the spell's own payment (spentAs) and its one target, which a probe table
   // has neither of: not asked on an instant's / sorcery's own effects (spellStatic); anywhere else it stays a gap
-  const stepOnly = (c, a) => { if (a && resolveOnly(c, a)) return true; let r; try { r = RB.read(c); } catch (_) { return false; } return !!r && (STEP_KINDS.has(r.k) || votesOwn(r, a) || (r.k === 'spent_cmp' && !!a && spellStatic(a))); };
+  const stepOnly = (c, a) => { if (a && resolveOnly(c, a)) return true; let r; try { r = RB.read(c); } catch (_) { return false; } return !!r && (STEP_KINDS.has(r.k) || votesOwn(r, a) || (r.k === 'spent_cmp' && !!a && spellStatic(a)) || dieOwn(r, a)); };
+  // T326 (The Deck of Many Things): "If the result is 0 or less" in an ability that rolls a die is answered from that roll (effects.js
+  // roll_die ctx.dieResult, after its "subtract …"), never on a probe table
+  function dieOwn(r, a) { return r.k === 'die_result' && !r.any && !!a && (a.effects || []).some(e => e && e.op === 'roll_die' && e.rd && e.rd.form === 'roll'); }
   const levelBand = c => /^\s*level \d+(?:\+|-\d+)\s*$/i.test(c.text || '');
   // a condition read only as a FLOW pattern (branch.js FLOW: "at the beginning of the next end step", "when you next cast …")
   // sets the order of the effect list, not a true / false: not asked, except "Activate only …" on a mana ability (Game#sources asks it)

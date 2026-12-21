@@ -846,7 +846,7 @@ class Game {
         else if (k.kind === 'token_extra') r.tokenExtra.push(k);
         else if (k.kind === 'token_replace') r.tokenReplace.push(k);
         else if (k.kind === 'token_choose') (r.tokenChoose = r.tokenChoose || []).push(k);   // e2 (Jinnie Fay)
-        else if (k.kind === 'token_copy_first') (r.tokenCopyFirst = r.tokenCopyFirst || []).push({ obj, hostCreature: k.hostCreature });   // T169 (effects.js makeTokens)
+        else if (k.kind === 'token_copy_first') (r.tokenCopyFirst = r.tokenCopyFirst || []).push({ obj, hostCreature: k.hostCreature, choose: !!k.choose, myTurn: !!k.myTurn });   // T169 (effects.js makeTokens)
         else if (k.kind === 'counter_rd') { for (const e of rec.a.effects || []) if (e.rd && e.rd.form === 'modify') r.counterMods.push({ obj, mod: e.rd.mod, rec }); else if (e.rd && e.rd.form === 'enters_extra' && e.rd.extra.zone !== 'graveyard') r.entersExtra.push({ obj, x: e.rd.extra, e, rec }); }
         else if (k.kind === 'damage_mod') { if ((!k.maxSpeed || (this.speed || 0) >= 4) && !k.turn) r.damageMods.push(Object.assign({ obj }, k)); }
         else if (k.kind === 'labman') r.labman = d.name;
@@ -1283,6 +1283,24 @@ class Game {
     this.note(`    ${obj.def.name}: discards ${picks.length ? picks.map(o => o.def.name).join(', ') : 'nothing'} as it enters`);
     for (const o of picks) this.discard(o);
     for (const k of rr.kws) if (picks.some(o => has(o, k))) entAdd(k, 1);
+    return true;
+  }
+  /** T326 (Sin, Unending Cataclysm; read/replacement.js 'enters_strip'): as it enters, remove all counters from any number of permanents
+   *  of those types; it enters with mult × that many +1/+1 counters. The AI strips each opponent's that has counters and its own with
+   *  harmful ones (-1/-1, stun, …). Returns true when this record was it. */
+  entersStrip(obj, rec, entAdd) {
+    const rr = RR.read(rec, obj.def); if (!rr || rr.form !== 'enters_strip') return false;
+    const seats = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
+    const ctrs = o => Object.values(o.counters || {}).reduce((n, v) => n + (v > 0 ? v : 0), 0);
+    const cands = seats.flatMap(h => h.bf.filter(o => o !== obj && !o.phasedOut && ctrs(o) > 0 && rr.types.some(k => (k === 'creature' ? h.isCreature(o) : o.def.types.has(k)))));
+    const bad = k => /^-|\/-/.test(k) || ['stun', 'poison', 'rad', 'age', 'doom', 'bounty', 'hit', 'depletion', 'corpse', 'blight'].includes(k);
+    let picks = this.pilot.chooseCards && this.table && this.live ? this.pilot.chooseCards(this, cands, cands.length, null, `${obj.def.name}: remove all counters from any number of artifacts, creatures, and enchantments`) : null;
+    if (!Array.isArray(picks)) picks = cands.filter(o => (o.home || this) !== this || Object.entries(o.counters || {}).some(([k, v]) => v > 0 && bad(k)));
+    picks = picks.filter((o, i) => cands.includes(o) && picks.indexOf(o) === i);
+    let n = 0;
+    for (const o of picks) { n += ctrs(o); o.counters = {}; (o.home || this).dirty(); }
+    this.note(`    ${obj.def.name}: removes ${n} counter${n === 1 ? '' : 's'} from ${picks.length ? picks.map(o => o.def.name).join(', ') : 'nothing'} as it enters`);
+    if (n) entAdd('+1/+1', rr.mult * n);
     return true;
   }
   _simpleReplacement(rec) { return !!RR.read(rec, null).simple; }
@@ -1969,7 +1987,7 @@ class Game {
     if (obj.def._named && !obj.chosenMode) { const pick = this.pilot.chooseNamedMode ? this.pilot.chooseNamedMode(this, obj, obj.def._named) : null; obj.chosenMode = obj.def._named.includes(pick) ? pick : obj.def._named[0]; this.note(`    ${obj.def.name}: ${obj.chosenMode[0].toUpperCase() + obj.chosenMode.slice(1)} is chosen`); }
     const d = obj.def;
     // T316: what an earlier "as ~ enters" record removed counts for a later one of the same entry ("for each counter removed this way")
-    { let rc; for (const rec of d.replacements) if (this._simpleReplacement(rec)) { if (this.entersDiscardKw(obj, rec, entAdd)) continue; const c = { src: obj, x: opts.x, entering: ent }; if (rc != null) c.removedCounters = rc; effects.run(this, rec.a.effects, c); if (c.removedCounters != null) rc = c.removedCounters; } }
+    { let rc; for (const rec of d.replacements) if (this._simpleReplacement(rec)) { if (this.entersDiscardKw(obj, rec, entAdd) || this.entersStrip(obj, rec, entAdd)) continue; const c = { src: obj, x: opts.x, entering: ent }; if (rc != null) c.removedCounters = rc; effects.run(this, rec.a.effects, c); if (c.removedCounters != null) rc = c.removedCounters; } }
     // a static the data filed for "This creature enters with X counters" (read/put_counter.js): the same replacement (614.1c)
     for (const rec of d.statics) if ((rec.a.effects || []).length && rec.a.effects.every(e => e.op === 'put_counter' && RPC.read(e, rec.a, d, 'static').form === 'enters_with')) effects.run(this, rec.a.effects, { src: obj, x: opts.x, entering: ent });
     // e2 (Urborg Lhurgoyf): "As this creature enters, mill three cards for each time it was kicked." the data files as an enters
@@ -4052,7 +4070,7 @@ class Game {
           if (!rdFc.hear.includes(event)) continue;
           if (!onBf && !(rec.gy && src.zone === 'graveyard')) continue;   // T313: a graveyard trigger (Deathmist Raptor) hears it from there
           if (rdFc.entersTf && event === 'etb' && !(evt.obj && evt.obj.frontDef)) continue;   // T326: "enters transformed": its back face up (712.14a)
-          if (!TFACE.fits(this, rdFc, evt, src, F)) continue;
+          if (event === 'precombat_main' ? !(rdFc.main1 && evt.controller === 'you') : !TFACE.fits(this, rdFc, evt, src, F)) continue;   // (T326: rd.main1, Ashling, Rimebound)
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
         // P27: a leaving trigger (dies, leaves the battlefield, put into a graveyard, sacrifice) decides from its reading only
@@ -10041,7 +10059,17 @@ class Game {
    * Bender's Waterskin): read once by read/untap.js (def.rdUntapSteps: { who 'others' | 'opps', what 'self' | 'attached' |
    * a filter, cond }); called from the active player's untap step for every other seat (502.3: untapping is not a trigger).
    */
+  /** T326 (Teferi, Who Slows the Sunset's emblem): "You draw a card during each opponent's draw step": each other living player's, once per emblem. */
+  _othersDraw() {
+    if (!this.table) return;
+    for (const h of this.table.games) if (h !== this && !h.eliminated) for (const em of h.emblems || []) if (/^you draw a card during each opponent'?s draw step\.?$/i.test(String(em.text || '').trim())) { h.note(`Emblem (${em.from || ''}): ${h.name} draws a card during ${this.name}'s draw step`); h.draw(1); }
+  }
   _othersUntap(active) {
+    // T326 (Teferi, Who Slows the Sunset's emblem): "Untap all permanents you control during each opponent's untap step"
+    if (active && active !== this) for (const em of this.emblems || []) if (/^untap all permanents you control during each opponent'?s untap step\.?$/i.test(String(em.text || '').trim())) {
+      const un = this.bf.filter(o => o.tapped && !o.phasedOut); for (const o of un) o.tapped = false;
+      if (un.length) { this.dirty(); this.untappedNow(un); this.note(`Emblem (${em.from || ''}): untap ${un.length} permanent${un.length === 1 ? '' : 's'} during another player's untap step`); }
+    }
     for (const src of this.bf.slice()) {
       const steps = src.def.rdUntapSteps;
       if (!steps || src.neutered || src.phasedOut) continue;
@@ -11468,7 +11496,7 @@ class Game {
     this._phase('draw');
     // "Skip your draw step."
     if (this.skipsStep('draw')) this.note('draw step skipped');
-    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); }
+    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); this._othersDraw(); }
     this.flush();
     if (this.over) return;
     this.phaseQ = ['combat', 'main2'];                                           // the phases after main 1 (500.8); extra ones go in as main 1 makes them
@@ -11621,7 +11649,7 @@ class Game {
     if (this.over) return;
     this._phase('draw');
     if (this.skipsStep('draw')) this.note('draw step skipped');
-    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); }
+    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); this._othersDraw(); }
     this.flush();
   }
   combatPhase(index) {
@@ -12437,7 +12465,7 @@ function restatedCond(rec) {
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
 // Every event Game#emit / #_emit is called with (keep in step), plus those read another way: saga chapters
 // (Game#addCounter), "deals damage" / "is dealt damage" (Game#dispatchDamage, damage-events.js).
-const KERNEL_EVENTS = new Set(['forages', 'gives_gift', 'trains', 'mentors', 'phases_in', 'becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
+const KERNEL_EVENTS = new Set(['fights', 'forages', 'gives_gift', 'trains', 'mentors', 'phases_in', 'becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
   'combat_damage_to_you', 'counter_placed', 'countered_spell', 'creature_card_gy', 'creature_leaves_gy', 'daynight', 'deal_combat_damage',
   'connives', 'die_roll', 'dies', 'discard', 'draw', 'draw_step', 'dungeon_completed', 'end_step', 'etb', 'exiled', 'exiled_from_hand', 'foretold',
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',

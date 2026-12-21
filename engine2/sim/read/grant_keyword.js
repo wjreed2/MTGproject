@@ -779,6 +779,10 @@ function read(e, a, def) {
     const becomes = /\bequipment in addition to\b|\bbecome an? (?:legendary )?equipment\b/i.test(at);
     const addsEq = becomes && a && a.kind === 'static' && /^[a-z ,-]+ you control are equipment in addition to their other types and have "[^"]+" and equip \{\d+\}\.?$/i.test(at.trim())
       && (a.effects || []).some(x => x && x.op === 'change_type');
+    // T326 (The Irencrag): "… become a legendary Equipment artifact named … If you do, it gains equip {3} and "…" and loses all other
+    // abilities": the equip is the text of the new shape (read/change_type.js sp.gains; layers.js builds it)
+    const ctGains = becomes && ((a && a.effects) || []).some(x => { if (!x || x === e || x.op !== 'change_type') return false; const r = require('./change_type').read(x, a, def); return !!(r && r.sp && typeof r.sp.gains === 'string' && /(?:^|\n)equip \{/i.test(r.sp.gains)); });
+    if (ctGains) { rd.form = 'read_elsewhere'; rd.where = 'change_type'; return (e.rd = rd); }
     if (becomes && !addsEq) { rd.unread = 'equip granted to what becomes Equipment: not read'; return (e.rd = rd); }
     const c = /^((?:\{[^}]+\})+)$/.exec(String(param || '').replace(/\s+/g, '')) || /\bequip\s*((?:\{[^}]+\})+)/i.exec(at);
     if (!c) { rd.unread = 'equip cost not read: ' + (param || at); return (e.rd = rd); }
