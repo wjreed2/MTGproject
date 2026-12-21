@@ -2999,6 +2999,17 @@ row('Spectacle Mage: instant and sorcery spells with mana value 5 or greater cos
   }
 });
 
+row('Lost in the Woods: a Forest on top removes the attacking Hill Giant from combat; a Swamp does not; the revealed card goes to the bottom either way', () => {
+  for (const top of ['Forest', 'Swamp']) {
+    const H = mk({ me: ['Lost in the Woods', 'Forest', 'Swamp'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:Lost in the Woods'); H.put('op:Hill Giant'); const card = H.put('me:' + top, 'library');
+    const L = g.you.library, l0 = g.you.life;
+    H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: [] } }); H.settle();
+    check(top + ': ' + (top === 'Forest' ? 'no damage' : '3 damage') + ', the card at the bottom', l0 - g.you.life === (top === 'Forest' ? 0 : 3) && L.indexOf(card) === L.length - 1, [l0 - g.you.life, L.indexOf(card), L.length]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
