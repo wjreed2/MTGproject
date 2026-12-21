@@ -64,6 +64,15 @@ function read(e, a, def, cl) {
   // trip3 (Myra the Magnificent): "For as long as that Attraction is on the battlefield, whenever you visit it, copy the exiled card":
   // no player has an Attraction (read/attraction.js), none is chosen or visited, so no copy is ever made
   if (/^for as long as that attraction is on the battlefield, whenever you visit it, copy\b/.test(words)) { rd.form = 'noop'; rd.attraction = true; return rd; }
+  // c5c34c (Baron Helmut Zemo): "Copy those exiled cards. You may cast up to three of the copies without paying their mana costs.":
+  // the cards its cost exiled (ctx.exiledWay), up to three of them cast as copies, free (effects.js castFreeNow copy; an
+  // instant or sorcery is cast itself and goes back to exile: the same outcome); the cast that follows is this reading's (rdBy)
+  if (words === 'copy those exiled cards' && a && a.kind === 'activated' && /\bcopy those exiled cards\. you may cast up to three of the copies without paying their mana costs\b/.test(lc(a.text))) {
+    rd.form = 'exiled_cast'; rd.max = 3;
+    const nx = (a.effects || [])[(a.effects || []).indexOf(e) + 1];
+    if (nx && nx.op === 'play_from_zone') try { Object.defineProperty(nx, 'rdBy', { value: 'copy_spell', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+    return rd;
+  }
   classify(e, rd, words, a, def);
   return rd;
 }
@@ -108,6 +117,12 @@ function classify(e, rd, w0, a, def) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   // Ulalek's second clause, filed on its own: its meaning is on the copy effect before it (src 'all', spells and abilities)
   if (/^then copy all other activated and triggered abilities you control$/.test(w)) return set('noop');
+  // c5 (Garth One-Eye): "Create a copy of the card with the chosen name. You may cast the copy. (You still pay its costs.)": a copy of
+  // the named card (cards.js def.namedEntries) in exile, cast paying its costs or gone (effects.js cast_copy of 'named'); the "you
+  // may cast the copy" sentence is this one's (rdBy)
+  if (/^create a copy of the card with the chosen name$/.test(w) && /\bchoose a card name that hasn'?t been chosen from among\b/.test(at)) {
+    for (const x of (a && a.effects) || []) if (x && x !== e && x.op === 'play_from_zone' && /^you may cast the copy\.?$/i.test(String(x.text || '').trim())) { try { Object.defineProperty(x, 'rdBy', { value: 'copy_spell', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
+    return set('cast_copy', { of: 'named' }); }
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
   // T326 (Zevlor, Elturel Exile): "{2}, {T}: When you next cast an instant or sorcery spell that targets only a single opponent or a single

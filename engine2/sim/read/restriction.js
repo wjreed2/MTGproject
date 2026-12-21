@@ -161,8 +161,11 @@ const LOCKS = [
   [/(?:^|\n)spells with the chosen name enchanted player casts cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], chosenName: true, enchanted: true })],
   [/(?:^|\n)activated abilities of sources with the chosen name cost \{(\d+)\} more to activate unless they'?re mana abilities\.?(?:$|\n)/i, m => ({ kind: 'act_tax', n: +m[1], nonmana: true, all: true, chosenName: true })],
   // T326 (Skyseer's Chariot): the same with no "unless they're mana abilities": mana abilities too (Table#actTax / #manaActTax)
+  // c5 (Gloom): "Activated abilities of white enchantments cost {3} more to activate.": every player's, mana abilities too
+  // (Table#actTax colour / type of the source)
+  [/(?:^|\n)activated abilities of (white|blue|black|red|green) (enchantments|artifacts|creatures|permanents) cost \{(\d+)\} more to activate\.?(?:$|\n)/i, m => ({ kind: 'act_tax', n: +m[3], mana: true, all: true, colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1].toLowerCase()], ofType: m[2].toLowerCase().replace(/s$/, '') })],
   [/(?:^|\n)activated abilities of sources with the chosen name cost \{(\d+)\} more to activate\.?(?:$|\n)/i, m => ({ kind: 'act_tax', n: +m[1], mana: true, all: true, chosenName: true })],
-  [/(?:^|\n)((?:[a-z]+(?:,? and [a-z]+)? )?)spells your opponents cast cost \{(\d+)\} more/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]) })],
+  [/(?:^|\n)((?:[a-z]+(?:,? and [a-z]+)? )?)spells your opponents cast cost \{(\d+)\} more(?! to cast for each target)/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]) })],   // (c5c34c: Hinata's "for each target" is Game#tgtCostRules')
   // T215: "Spells with the chosen name cost {N} more to cast" (Disruptor Flute): every player's, the name its permanent chose
   // as it entered (o.chosenName, read/choose.js; Table#spellTax)
   [/(?:^|\n)spells with the chosen name cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], all: true, chosenName: true })],
@@ -904,6 +907,10 @@ function onceOf(e, a, at, t, def) {
   // Heroism, Valor Made Real, Mounted Archers) and "assign its combat damage this turn as though it weren't blocked" (Gurzigost,
   // Predatory Focus) filed as other: the flag on what it names until the turn ends (Table#blockCap, Table#duel).
   if (!k || k === 'other') { const xk = kwsFor(e, { text: at }); if (xk && xk.length && xk.every(x => x === 'block_any' || x === 'as_unblocked' || /^extra_block:\d+$/.test(x))) return { form: 'kw', harm: false }; }
+  // c5c34c (Opportunistic Dragon): "gain control of that permanent, it loses all abilities, and it can't attack or block": the
+  // change_type before it ("it loses all abilities", read/change_type.js shape sp.kws) already gives that permanent cant_attack
+  // and cant_block for as long as the source stays; this half restates it (played alone it would land on the source)
+  if (k === 'cant_attack_or_block' && a && /\bgain control of that permanent, it loses all abilities, and it can'?t attack or block\b/.test(lc(at)) && (a.effects || []).some(x => x && x.op === 'change_type')) return { form: 'by', by: 'change_type' };
   if (k && permitKw(t)) return /^backup \d+$/i.test(at.trim()) ? { form: 'by', by: 'keyword:backup' } : { form: 'kw', harm: false };
   if (!k || k === 'other') return null;
   if (k === 'must_block' && /^you choose how those creatures block\.?$/.test(lc(t).trim()) && HORDE_BLOCK.test(lc(at).trim()) && e.target && e.target.object && e.target.object.all) return { form: 'kw', harm: true, chooser: 'turn' };
@@ -1050,6 +1057,9 @@ function read(e, a, def, where) {
   // T326 (Kang the Conqueror): "Take an extra turn after this one. During that turn, power-up abilities can't be activated.": that
   // extra turn's ban (effects.js powerup_ban_extra; Table#seatTurn sets it as the turn begins, Game#activatable)
   if (/^during that turn, power-up abilities can'?t be activated\.?$/.test(lc(e.text).trim()) && a && (a.effects || []).some(x => x && x.op === 'extra_turn')) { rd.form = 'powerup_ban_extra'; return (e.rd = rd); }
+  // c5 (Space Beleren +1, space sculptor): "Creatures in each sector can be blocked this turn only by creatures in the same
+  // sector": Table#canBlock with Game#sectorOf, for this turn (effects.js restriction sector_block)
+  if (/^creatures in each sector can be blocked this turn only by creatures in the same sector\.?$/.test(lc(at).replace(/^[+\u2212-]?\d+:\s*/, '').trim())) { rd.form = 'sector_block'; return (e.rd = rd); }
   // T326 (Mizzium Meddler): "you may change a target of target spell or ability to this creature" (115.7: one target of that item
   // moves to this creature, if it could take it): effects.js restriction retargetSelf
   if (/^you may change a target of target spell or ability to (?:this creature|~)\.?$/.test(lc(e.text).trim())) { rd.form = 'retarget_self'; return (e.rd = rd); }

@@ -398,6 +398,14 @@ const OPP_TAKE = /(?:^|\. )for as long as (?:this creature|~) remains on the bat
 const EQUIP_MV = /^each noncreature, non-equipment artifact is an equipment with equip \{x\} and "equipped creature gets \+x\/\+0,?" where x is that artifact's mana value\.?$/;
 function readAbility(a, def) {
   if (!a) return;
+  // c5c34c (Bronzehide Lion): "When this creature dies, return it to the battlefield. It's an Aura enchantment with enchant creature
+  // you control and "{G}{W}: Enchanted creature gains indestructible until end of turn," and it loses all other abilities.": the
+  // returned card is that Aura from now on (205.1a, its other types gone), attached to a creature its controller controls as it
+  // becomes one (303.4f; none: to the graveyard, 704.5m), its one ability the quoted one (effects.js change_type 'aura_return');
+  // the quoted grant beside it is this reading's (rdBy)
+  { const m = /^when this creature dies, return it to the battlefield\. it'?s an aura enchantment with enchant creature you control and "([^"]+?),?" and it loses all other abilities\.?$/.exec(lc(a.text || '').trim());
+    const ct = m && (a.effects || []).filter(x => x && x.op === 'change_type'), ga = m && (a.effects || []).find(x => x && x.op === 'grant_ability');
+    if (m && ct.length === 1 && ga) { put(ct[0], { form: 'aura_return', quoted: m[1] }); try { Object.defineProperty(ga, 'rdBy', { value: 'change_type', enumerable: false, configurable: true, writable: true }); } catch (_) {} return; } }
   if (a.kind === 'static' && EQUIP_MV.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
     if (ct.length === 1) { put(ct[0], { form: 'shape', scope: { k: 'each', filter: { types: ['artifact'], text: 'noncreature, non-Equipment', all: null }, other: false }, dur: { k: 'static' }, sp: { subs: { add: ['equipment'], kind: 'artifact' }, equipMv: true, harm: false, quoted: null }, _t: (a.text || '').length }); return; } }
   // trip3 (Tempting Licid; the Licids, Tempest): "{G}, {T}: This creature loses this ability and becomes an Aura enchantment with enchant
@@ -502,6 +510,9 @@ function readAbility(a, def) {
         for (const x of list) if (x !== e && x.op === 'set_pt') put(x, { form: 'by', by: 'off_bf_creature', _t: (a.text || '').length });
         continue; }
       if (pk) { put(e, { unread: (a.text || '').slice(0, 120), parked: pk, _t: (a.text || '').length }); continue; } }
+    // T326 (Bronzehide Lion): "… It's an Aura enchantment with enchant creature you control and "<ability>," and it loses all other
+    // abilities.": the reanimate's (read/reanimate.js creatureAura)
+    if (require('./reanimate').CREATURE_AURA.test(lc(a.text || '').trim()) && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; let r = null; try { r = require('./reanimate').read(x, a, def); } catch (_) {} return !!(r && r.creatureAura); })) { put(e, { form: 'by', by: 'reanimate', _t: (a.text || '').length }); continue; }
     // T326 (Old-Growth Troll): "… return it to the battlefield. It's an Aura enchantment with enchant Forest you control and …": the
     // reanimate's (read/reanimate.js landAura grants)
     if (/\breturn it to the battlefield\. it'?s an aura enchantment with enchant (?:forest|island|swamp|mountain|plains|land) you control and "enchanted (?:forest|island|swamp|mountain|plains|land) has '[^']+' and '[^']+'\.?'?"\.?$/.test(lc(a.text || '').trim()) && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; let r = null; try { r = require('./reanimate').read(x, a, def); } catch (_) {} return !!(r && r.landAura && r.landAura.grants); })) { put(e, { form: 'by', by: 'reanimate', _t: (a.text || '').length }); continue; }

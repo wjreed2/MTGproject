@@ -26311,5 +26311,54 @@ row("my upkeep with nothing better to copy: it stays as it is", () => {
   H.turn('me', {});
   check('still Serra Angel, face up', v.def.name === 'Serra Angel' && !v.faceDown, [v.def.name, !!v.faceDown]);
 });
+// (Bronzehide Lion: "{G}{W}: This creature gains indestructible until end of turn. / When this creature dies, return it to the
+// battlefield. It's an Aura enchantment with enchant creature you control and "{G}{W}: Enchanted creature gains indestructible until end
+// of turn," and it loses all other abilities." (read/reanimate.js creatureAura: the Aura sentence and the quoted ability are the
+// return's; effects.js putBack: an Aura with only that ability, on a creature its controller chooses (303.4f), none: it stays (303.4g)))
+console.log("Bronzehide Lion: dies, returns as an Aura on a creature you control with only the {G}{W} indestructible ability");
+const lionDies = (mine, theirs) => { const H = mk({ me: ['Bronzehide Lion', 'Forest', 'Plains'].concat(mine || []), op: ['Lightning Bolt'].concat(theirs || []), op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const li = H.put('me:Bronzehide Lion'); H.put('me:Forest'); H.put('me:Plains'); for (const n of mine || []) H.put('me:' + n); for (const n of theirs || []) H.put('op:' + n); H.settle();
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: li }); H.settle(); return { H, g, li }; };
+row("a Bolt kills the Lion: it returns as an Aura enchanting my Gray Ogre, not a creature, with only the enchanted-creature ability", () => {
+  const { H, g, li } = lionDies(['Gray Ogre']);
+  const gb = g.bf.find(o => o.def.name === 'Gray Ogre');
+  check('an Aura enchantment on the Ogre', li.zone === 'battlefield' && li.attachedTo === gb && li.def.isAura && li.def.types.has('enchantment') && !g.isCreature(li), [li.zone, li.attachedTo && li.attachedTo.def.name, [...li.def.types]]);
+  check('one ability: the enchanted creature gains indestructible', li.def.activated.length === 1 && /^\{G\}\{W\}: Enchanted creature gains indestructible until end of turn\.$/.test(li.def.activated[0].a.text) && !li.def.triggers.length, li.def.activated.map(r => r.a.text));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("only an opponent's creature: the Lion stays in the graveyard (enchant creature you control; 303.4g)", () => {
+  const { H, li } = lionDies([], ['Hill Giant']);
+  check('in the graveyard', li.zone === 'graveyard', [li.zone, H.log(/Bronzehide/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the Aura's {G}{W}: the Ogre gain indestructible and survive a Bolt", () => {
+  const { H, g, li } = lionDies(['Gray Ogre'], ['Lightning Bolt']);
+  const gb = g.bf.find(o => o.def.name === 'Gray Ogre');
+  H.t.active = g; const rec = li.def.activated[0]; const info = rec && g.activatable(li, rec);
+  if (info) g.activate(li, rec, info); H.settle();
+  check('activated: the Ogre indestructible', !!info && g.hasKw(gb, 'indestructible') && !g.hasKw(li, 'indestructible'), [!!info, g.hasKw(gb, 'indestructible')]);
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: gb }); H.settle();
+  check('the Ogre survive the Bolt', gb.zone === 'battlefield', [gb.zone, H.log(/Ogre/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the enchanted Ogre die: the Aura goes to the graveyard (704.5m) and does not return (it did not die as a creature)", () => {
+  const { H, g, li } = lionDies(['Gray Ogre'], ['Lightning Bolt']);
+  const gb = g.bf.find(o => o.def.name === 'Gray Ogre');
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: gb }); H.settle();
+  check('the Ogre and the Aura in the graveyard', gb.zone === 'graveyard' && li.zone === 'graveyard', [gb.zone, li.zone, H.log(/Bronzehide/i, 4)]);
+  check('its dies ability did not trigger again', H.log(/Bronzehide Lion triggers \(dies\)/, 10).length === 1, H.log(/Bronzehide/i, 6));
+  check('a creature card again in the graveyard', li.def.isCreature && !li.def.isAura, [li.def.isCreature, li.def.isAura]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the Lion's own {G}{W}: it gains indestructible and survives the Bolt", () => {
+  const H = mk({ me: ['Bronzehide Lion', 'Forest', 'Plains'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const li = H.put('me:Bronzehide Lion'); H.put('me:Forest'); H.put('me:Plains'); H.settle();
+  H.t.active = g; const rec = li.def.activated[0]; const info = rec && g.activatable(li, rec);
+  if (info) g.activate(li, rec, info); H.settle();
+  check('indestructible', !!info && g.hasKw(li, 'indestructible'), [!!info]);
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: li }); H.settle();
+  check('still a creature on the battlefield', li.zone === 'battlefield' && g.isCreature(li), [li.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

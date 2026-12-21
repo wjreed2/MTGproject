@@ -1303,7 +1303,9 @@ function makePilot(options) {
     // (it pays with our resources and does its work for us). A "this creature loses …" ability never: anyActOption, in combat.
     // (T162: an "only your opponents may activate" one works for the permanent's controller, not us: anyActOption)
     const foreign = g.table ? g.foreignBf().filter(o => RAA.ofDef(o.def) && !RAA.ofDef(o.def).oppsOnly && !(RAA.ofDef(o.def).a.effects || []).some(e => e.op === 'restriction')) : [];
-    for (const obj of g.bf.slice().concat(foreign)) {
+    // (c5) an emblem's own activated ability (Ob Nixilis of the Black Oath): weighed as a permanent's (Game#activatable)
+    const emAct = (g.emblems || []).filter(em => em.obj && em.obj.def.activated.length).map(em => em.obj);
+    for (const obj of g.bf.slice().concat(foreign, emAct)) {
       if (CARDS && (lesson(obj) || {}).activate === false) continue;
       const recs = foreign.includes(obj) ? obj.def.activated.filter(r => RAA.of(r.a, obj.def)) : anyGrants ? obj.def.activated.concat(g.grantedAbilities(obj)) : obj.def.activated;
       if (!recs.length) continue;

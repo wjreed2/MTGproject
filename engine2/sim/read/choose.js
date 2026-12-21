@@ -385,6 +385,18 @@ const PILE_ATTACK = /^at the beginning of combat on each opponent'?s turn, separ
 function read(e, a, def) {
   if (!e || e.op !== 'choose') return null;
   const w = words(e, a), key = w + '|' + lc(a && a.text) + '|' + (e.choice || '') + '|' + ((a && a.kind) || '');
+  // c5 (space sculptor, Space Beleren): "divides the battlefield into alpha, beta, and gamma sectors. If a creature isn't assigned
+  // to a sector, its controller assigns it to one": Game#sba assignSectors (Game#sectorOf)
+  if (/^space sculptor\b/i.test(String((a && a.text) || '').trim()) && /^divides the battlefield into alpha, beta, and gamma sectors\b/.test(w)) { e.rd = { key, form: 'by', by: 'space_sculptor' }; e.rdBy = 'space_sculptor'; return e.rd; }
+  // c5 (Garth One-Eye): "Choose a card name that hasn't been chosen from among Disenchant, Braingeyser, …": one of the names its
+  // own ability hasn't chosen yet (obj.namesChosen, per object: 400.7), effects.js choose 'named_unchosen'; the card itself comes
+  // with the snapshot (cards.js def.namedEntries)
+  { const gm = /^choose a card name that hasn'?t been chosen from among (.+)$/.exec(w);
+    if (gm && a && a.kind === 'activated') { const gm2 = /choose a card name that hasn'?t been chosen from among ([^.]+)\./i.exec(String(a.text || '')) || gm; e.rd = { key, form: 'named_unchosen', names: gm2[1].split(/,\s*(?:and\s+)?|\s+and\s+/).map(x => x.trim()).filter(Boolean) }; return e.rd; } }
+  // c5c34c (Koh, the Face Stealer): "Pay 1 life: Choose a creature card exiled with ~.": the pick (obj.chosenCard; effects.js choose
+  // 'exiled_with_pick'), which read/grant_ability.js inheritOf 'chosenCard' then gives ~ the abilities of
+  { const nm = lc(def && (def.frontName || def.name)).split(',')[0].trim();
+    if (a && a.kind === 'activated' && nm && (w === 'choose a creature card exiled with ' + nm || w === 'choose a creature card exiled with this creature')) { e.rd = { key, form: 'exiled_with_pick', kind: 'creature' }; return e.rd; } }
   // c5c34c (Winter's Chill): "Choose X target attacking creatures. For each of those creatures, its controller may pay {1} or {2}. If that
   // player doesn't, destroy that creature at end of combat. If that player pays only {1}, prevent all combat damage that would be dealt
   // to and dealt by that creature this combat.": X targets (announced: effects.js choose 'winters_chill'); each controller's payment

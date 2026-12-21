@@ -33,6 +33,8 @@ function interpretText(text) {
   // c5c34c (Delirium: "Cast this spell only during an opponent's turn. Tap target creature that player controls."): the data's own
   // gloss of "that player", the active player (eaten first: "that player controls" alone is RF3's) (an opponent: the spell is cast only on their turn)
   eat(/\bthat player controls \(the opponent whose turn it is\)/g, (g, o, src) => { const h = o.home || g, me = (src && src.home) || null; return g.table ? !!g.table.active && h === g.table.active && h !== (me || g) : g.phase === 'opp' && h !== g; });   // (matched from the object's seat: the caster is the spell's)
+  // c5 (Space Beleren -1 / -5): "in the sector of your choice": the sector its source chose as the ability resolved (Game#_ability)
+  eat(/\bin the sector of your choice\b/g, (g, o, src) => !!(src && src.chosenSector) && (o.home || g).sectorOf(o) === src.chosenSector);
   // e2 (Skullport Merchant): "Sacrifice another creature or a Treasure": a card type or a subtype ("another" is the filter's
   // own `other`), either one fits
   { const om = /^(?:another |an? )?(creature|artifact|enchantment|land|planeswalker) or an? ([a-z]+)$/.exec(rest);
@@ -383,6 +385,13 @@ function interpretText(text) {
     const ws = lm ? lm[1].split(/,? or |, /).map(x => x.trim()).filter(Boolean) : [];
     if (lm && ws.length >= 3 && ws.every(x => CT.includes(x) || require('./read/filter').isSub(x))) {
       rest = ' '; preds.push((g, o) => ws.some(x => CT.includes(x) ? o.def.types.has(x) : (o.zone === 'battlefield' ? hasSub(g, o, x) : o.def.subLc.includes(x)))); } }
+  // c5c34c (Opportunistic Dragon): "target Human or artifact an opponent controls": a subtype or a card type, either one (the
+  // whole filter text is the two words; the controller is the data's)
+  { const tm = /^\s*(?:an? )?([a-z]+) or ([a-z]+)\s*$/.exec(rest);
+    const CT = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'], isS = x => require('./read/filter').isSub(x);
+    if (tm && ((CT.includes(tm[2]) && isS(tm[1]) && !CT.includes(tm[1])) || (CT.includes(tm[1]) && isS(tm[2]) && !CT.includes(tm[2])))) {
+      const ws = [tm[1], tm[2]]; rest = ' ';
+      preds.push((g, o) => ws.some(x => CT.includes(x) ? ((o.zone === 'battlefield' ? ((o.home || g).chars(o).types || o.def.types) : o.def.types).has(x)) : (o.zone === 'battlefield' ? hasSub(o.home || g, o, x) : o.def.subLc.includes(x)))); } }
   eat(/\binstant or sorcery\b/g, (g, o) => o.def.types.has('instant') || o.def.types.has('sorcery'));
   eat(/\bnon-?commanders?\b/g, (g, o) => !o.isCommander);   // T217: "each noncommander creature" (Subjugate the Hobbits; 903.3)
   eat(/\bthat entered (the battlefield )?this turn\b/g, (g, o) => o.enteredTurn === g.turn);
@@ -1769,7 +1778,8 @@ function turnTally(g, r, ctx) {
   if (r.tally === 'oppsLands') return opps.filter(h => h.turnLog('perm').filter(x => x.def.isLand).length >= r.min).length;   // T6
   let v = hs.reduce((a, h) => a + per(h), 0);
   // "other spells": not the spell itself, when it was cast this turn (the source is that spell)
-  if (r.tally === 'spells' && r.other && ctx && ctx.src && ctx.spell) v -= 1;
+  // (c5 Storm Entity: "enters with … for each other spell cast this turn": the permanent that was that spell, cast this turn: castLog)
+  if (r.tally === 'spells' && r.other && ctx && ctx.src && (ctx.spell || (ctx.src.wasCast && ((ctx.src.home || g).you.castLog || []).some(x => x.def === ctx.src.def)))) v -= 1;
   if (r.tally === 'spells' && r.lessFirst) v -= 1;   // T326 (Outlaw Stitcher): "… other than the first"
   return Math.max(0, v);
 }
