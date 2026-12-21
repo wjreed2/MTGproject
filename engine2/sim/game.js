@@ -3530,7 +3530,9 @@ class Game {
     });
     for (const o of list) if (o && o.zone === 'battlefield' && !o.tapped) o.untaps = (o.untaps || 0) + 1;   // T326 (Lwaxana Troi): "for as long as it remains tapped" ends here (Game#tapLinkExtra)
     if (!this.listens('becomes_untapped')) return;
-    for (const o of [].concat(list)) if (o && o.zone === 'battlefield' && !o.tapped) (o.home && o.home.you ? o.home : this).emit('becomes_untapped', Object.assign({ obj: o, controller: 'you' }, extra || {}));
+    // T326 (The Millennium Calendar): the untap step's batch carries its size ("you untap one or more permanents …, put that many …")
+    const upN = extra && extra.untapStep ? [].concat(list).filter(o => o && o.zone === 'battlefield' && !o.tapped).length : null;
+    for (const o of [].concat(list)) if (o && o.zone === 'battlefield' && !o.tapped) (o.home && o.home.you ? o.home : this).emit('becomes_untapped', Object.assign({ obj: o, controller: 'you' }, extra || {}, upN != null ? { amount: upN } : {}));
   }
   /** What entered and what died under your control during the current turn (whoever's turn it is). */
   turnLog(kind) { const k = this.table ? this.table.turnId() : this.turnKey; if (!this._tl || this._tl.k !== k) this._tl = { k, died: [], entered: [], perm: [], leftGy: [], gyPerm: [], gyBf: [], gyNotBf: [], discarded: [], sac: [], left: [], p11put: [], attackedWith: [], ctrRemoved: [], gyCtr: [], attackedBySub: [] }; return this._tl[kind]; }

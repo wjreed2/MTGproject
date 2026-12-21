@@ -24607,5 +24607,34 @@ row('Shredder attacks op2: the copy attacks op (not op2 again)', () => {
   check('both 17 (op2 by Shredder, op by the copy)', op.you.life === 17 && op2.you.life === 17, [op.you.life, op2.you.life]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (The Millennium Calendar: "Whenever you untap one or more permanents during your untap step, put that many time counters on ~."
+// (read/trigger_tap.js untapCount; Game#untappedNow evt.amount) / "{2}, {T}: Double the number of time counters on ~." / "When there
+// are 1,000 or more time counters on ~, sacrifice it and each opponent loses 1,000 life." (state-triggers.js; read/amount.js grouped))
+console.log('The Millennium Calendar: time counters for the untap step\'s permanents, doubled; at 1,000 it is sacrificed and each opponent loses 1,000');
+row('three tapped lands untap in my untap step: one trigger, 3 time counters; {2},{T}: 6', () => {
+  const H = mk({ me: ['The Millennium Calendar', 'Forest', 'Island', 'Plains'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mc = H.put('me:The Millennium Calendar'); const ls = ['Forest', 'Island', 'Plains'].map(n => H.put('me:' + n)); H.settle();
+  for (const l of ls) l.tapped = true;
+  H.turn('op', {}); H.turn('op2', {});
+  let c1, c2;
+  H.turn('me', { main1: () => { c1 = (mc.counters || {}).time; H.activate('me:The Millennium Calendar', 0, { pool: 'CC', keepTurn: true }); H.settle(); c2 = (mc.counters || {}).time; } });
+  check('one untap trigger', H.log(/The Millennium Calendar triggers \(becomes_untapped\)/).length === 1, H.log(/Calendar/, 6));
+  check('3, then 6', c1 === 3 && c2 === 6, [c1, c2]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('600 doubled to 1,200: sacrificed, each opponent loses 1,000 (out of the game); 400 doubled to 800: stays', () => {
+  const H = mk({ me: ['The Millennium Calendar'], op: [], op2: [] }, { ai: true, cards });
+  const op = H.G('op'), op2 = H.G('op2'); const mc = H.put('me:The Millennium Calendar'); H.settle();
+  mc.counters = Object.assign(mc.counters || {}, { time: 600 });
+  H.activate('me:The Millennium Calendar', 0, { pool: 'CC', keepTurn: true }); H.settle();
+  check('sacrificed', mc.zone === 'graveyard', mc.zone);
+  check('op and op2 at -960, out', op.you.life === -960 && op2.you.life === -960 && op.eliminated && op2.eliminated, [op.you.life, op2.you.life, op.eliminated, op2.eliminated]);
+  check('no gaps', H.skips().length === 0, H.skips());
+  const H2 = mk({ me: ['The Millennium Calendar'], op: [], op2: [] }, { ai: true, cards });
+  const m2 = H2.put('me:The Millennium Calendar'); H2.settle(); m2.counters = Object.assign(m2.counters || {}, { time: 400 });
+  H2.activate('me:The Millennium Calendar', 0, { pool: 'CC', keepTurn: true }); H2.settle();
+  check('800: on the battlefield, no trigger', m2.zone === 'battlefield' && m2.counters.time === 800 && H2.log(/triggers \(counter_placed\)/).length === 0, [m2.zone, m2.counters.time]);
+  check('no gaps (2)', H2.skips().length === 0, H2.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

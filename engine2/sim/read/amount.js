@@ -197,6 +197,7 @@ function family(s) {
   if (/^(?:that|the unattached) equipment'?s mana value$/.test(s)) return { what: 'unattachedEqMv' };   // e2 (Captain America: the Equipment its cost unattached, ctx.unattachedEq)   // e2 (Plague of Vermin: filter.js, ctx.paidEach of the player making it)   // T93: a scry trigger's own event (Elvish Mariner; effects.js emits scry_or_surveil with n)
   if (ENERGY.test(s)) return { what: 'fixed', value: s.length / 3, energy: true };
   if ((m = /^(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty)$/.exec(s))) return { what: 'fixed', value: num(m[1]) };
+  if ((m = /^(\d{1,3}(?:,\d{3})+)$/.exec(s))) return { what: 'fixed', value: +m[1].replace(/,/g, ''), grouped: true };   // T326 (The Millennium Calendar; filter.js quantity: "1,000 life")
   if (s === 'x') return { what: 'x', from: 'paid' };
   if (/^(?:the |that )?result(?: of (?:that|the) roll)?$/.test(s)) return { what: 'roll' };   // the die just rolled (ctx.dice)
   if (/^any of the exiled cards' colou?rs$/.test(s)) return { what: 'fixed', value: 1 };
