@@ -2778,6 +2778,27 @@ row('Sea Gate Colossus: a Cleric, a Wizard and a Rogue: {3} less; with two Cleri
   }
 });
 
+// trip3 (Flameblade Angel): "Whenever a source an opponent controls deals damage to you or a permanent you control, you may have this
+// creature deal 1 damage to that source's controller." (read/damage.js player 'src_ctl': no target)
+row('Flameblade Angel: op\'s Hill Giant hits me; the Angel deals 1 damage to op (not op2)', () => {
+  const H = mk({ me: ['Flameblade Angel'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2'); H.put('me:Flameblade Angel'); const hg = H.put('op:Hill Giant'); hg.sick = false;
+  const L = [g.you.life, og.you.life, o2.you.life];
+  H.turn('op', { main1: () => {}, attack: [['op:Hill Giant', 'me']] }, { me: { blocks: {} } }); H.settle();
+  check('me -3, op -1, op2 untouched', L[0] - g.you.life === 3 && L[1] - og.you.life === 1 && L[2] === o2.you.life, [L[0] - g.you.life, L[1] - og.you.life, L[2] - o2.you.life, H.log(/Flameblade|damage/)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+// trip3 (Rouse the Mob): strive, "Any number of target creatures each get +2/+0 and gain trample": the grant filed with the whole
+// sentence is the pump's own targets (read/grant_keyword.js afterPump)
+row('Rouse the Mob: two targets for {R} + {2}{R}: both +2/+0 and trample', () => {
+  const H = mk({ me: ['Rouse the Mob', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.put('me:Gray Ogre'), b = H.put('me:Hill Giant'); H.put('me:Rouse the Mob', 'hand');
+  H.cast('me:Rouse the Mob', { pool: ['R', 'R', 'C', 'C'] }); H.settle();
+  check('cast for 4; Gray Ogre 4 power, Hill Giant 5, both trample', H.log(/cast Rouse the Mob for 4/).length === 1 && g.chars(a).power === 4 && g.chars(b).power === 5 && g.chars(a).keywords.has('trample') && g.chars(b).keywords.has('trample'), [g.chars(a).power, g.chars(b).power, H.log(/Rouse|trample/)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
