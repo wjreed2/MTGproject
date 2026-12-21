@@ -2216,5 +2216,33 @@ row("Exile Melira choosing my Hill Giant; the Giant dies the next turn: it stays
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Unpredictable Cyclone: another nonland card's cycling draw: exile from the top until a card sharing a card type with it; may cast it free; the rest to the bottom in a random order");
+const CY_TOP = (H, names) => { const g = H.G('me'); const cs = names.map(n => { const c = H.find('me:' + n, ['library', 'hand']); const z = g.you[c.zone]; z.splice(z.indexOf(c), 1); c.zone = 'library'; return c; }); g.you.library.unshift(...cs); return cs; };
+row('Cyclone; I cycle Desert Cerodon (a creature): Forest, Island exiled, then Hill Giant: cast free; the two lands to the bottom; no card drawn', () => {
+  const H = mk({ me: ['Unpredictable Cyclone', 'Desert Cerodon', 'Hill Giant', 'Forest', 'Island', 'Gray Ogre x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Unpredictable Cyclone'); myTurn(H); g.pilot.mayCast = () => true;
+  const kt = H.put('me:Desert Cerodon', 'hand'); const [fo, is, hg] = CY_TOP(H, ['Forest', 'Island', 'Hill Giant']);
+  const h0 = g.you.hand.length, n0 = g.you.library.length;
+  const c0 = { generic: 0, pips: [] }; g.cycle(kt, c0, g.planPay(c0)); H.settle();
+  check('Hill Giant on the battlefield; no card drawn (hand one smaller: the Tusker)', hg.zone === 'battlefield' && g.you.hand.length === h0 - 1, [hg.zone, g.you.hand.length - h0, H.log(/Cyclone|Giant|exile|bottom/, 6)]);
+  check('Forest and Island at the bottom of the library', fo.zone === 'library' && is.zone === 'library' && g.you.library.slice(-2).includes(fo) && g.you.library.slice(-2).includes(is) && g.you.library.length === n0 - 1, [fo.zone, is.zone, g.you.library.slice(-2).map(c => c.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Cyclone; I cycle Lonely Sandbar (a land): a plain draw', () => {
+  const H = mk({ me: ['Unpredictable Cyclone', 'Lonely Sandbar', 'Hill Giant', 'Gray Ogre x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Unpredictable Cyclone'); myTurn(H);
+  const ls = H.put('me:Lonely Sandbar', 'hand'); const [hg] = CY_TOP(H, ['Hill Giant']); const h0 = g.you.hand.length;
+  const c0 = { generic: 0, pips: [] }; g.cycle(ls, c0, g.planPay(c0)); H.settle();
+  check('Hill Giant drawn; nothing exiled', hg.zone === 'hand' && g.you.exile.length === 0 && g.you.hand.length === h0, [hg.zone, g.you.exile.length, g.you.hand.length - h0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('No Cyclone; I cycle Desert Cerodon: a plain draw', () => {
+  const H = mk({ me: ['Desert Cerodon', 'Hill Giant', 'Gray Ogre x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const kt = H.put('me:Desert Cerodon', 'hand'); const [hg] = CY_TOP(H, ['Hill Giant']);
+  const c0 = { generic: 0, pips: [] }; g.cycle(kt, c0, g.planPay(c0)); H.settle();
+  check('Hill Giant drawn', hg.zone === 'hand', [hg.zone]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

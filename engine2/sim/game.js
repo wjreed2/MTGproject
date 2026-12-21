@@ -11445,8 +11445,24 @@ class Game {
     this.pay(plan); this.turnMana += cost.generic + cost.pips.length;
     this.actEvent(obj, 'cycling', null);   // P31f: cycling is an activated ability (702.29a)
     this.discard(obj, { cycled: true });   // P31d: a cycle (702.29a), which "when you cycle" triggers hear
-    if (this.table) this.table.push({ kind: 'ability', g: this, src: obj, label: obj.def.name + ' (cycling)', effs: [], ctx: {}, resolve: () => this.draw(1) }); else this.draw(1);
+    // c5c34c (Unpredictable Cyclone; read/replacement.js cycloneOf): another nonland card's cycling draw is replaced
+    const cycDraw = () => { const cy = !obj.def.isLand && this.bf.find(o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && require('./read/replacement').cycloneOf(o.def)); if (cy) this.cycloneDraw(obj, cy); else this.draw(1); };
+    if (this.table) this.table.push({ kind: 'ability', g: this, src: obj, label: obj.def.name + ' (cycling)', effs: [], ctx: {}, resolve: cycDraw }); else cycDraw();
     this.flush();
+  }
+  /** c5c34c (Unpredictable Cyclone): instead of the draw, exile from the top until a card that shares a card type with the cycled card;
+   *  it may be cast free (effects.js castFreeNow: the pilot or the person decides); the rest of the exiled cards to the bottom, random order. */
+  cycloneDraw(obj, cy) {
+    const KT = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery', 'tribal'], types = KT.filter(t => obj.def.types.has(t));
+    const ex = []; let hit = null;
+    while (this.you.library.length && !hit) { const c = this.you.library[0]; this.move(c, 'exile'); if (c.zone !== 'exile') break; ex.push(c); if (types.some(t => c.def.types.has(t))) hit = c; }
+    this.note(`    ${cy.def.name}: instead of drawing, exiles ${ex.length} card${ex.length === 1 ? '' : 's'}${hit ? ' to ' + hit.def.name : ''}`);
+    if (hit && !hit.def.isLand) effects.castFreeNow(this, [hit], 1);
+    const rest = ex.filter(c => c.zone === 'exile');
+    for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); const t = rest[i]; rest[i] = rest[j]; rest[j] = t; }
+    for (const c of rest) this.move(c, 'library', { bottom: true });
+    if (rest.length) this.note(`    ${rest.length} exiled card${rest.length === 1 ? '' : 's'} to the bottom of the library`);
+    this.dirty();
   }
 
   // ── turn structure ────────────────────────────────────────────────────────

@@ -50,6 +50,9 @@ const CHOICES_ASSUMED = new Set(['color', 'creature_type', 'basic_land_type', 'c
 const plainScope = s => !s || Object.keys(s).every(k => k === 'controller' || s[k] == null || s[k] === false || (k === 'text' && /^(a |any )?sources? you control$/i.test(s[k])));
 
 /** The forms read before P22 (moved here whole from rules.js): { kind, … } | null. */
+const CYCLONE = /^if a cycling ability of another nonland card would cause you to draw a card, instead exile cards from the top of your library until you exile a card that shares a card type with the cycled card\. you may cast that card without paying its mana cost\. then put the exiled cards that weren'?t cast this way on the bottom of your library in a random order\.?$/;
+/** c5c34c (Unpredictable Cyclone): the card's cycling-draw replacement (Game#cycle). */
+function cycloneOf(def) { return !!def && (def.abilities || []).some(a => a && a.kind === 'replacement' && CYCLONE.test(String(a.text || '').toLowerCase().replace(/\s+/g, ' ').trim())); }
 function classify(rec) {
   const a = rec.a, effs0 = a.effects || [];
   // T326 (Bitter Feud): the data files "As this enchantment enters, choose two players." as a branch around the replacement's
@@ -92,6 +95,8 @@ function classify(rec) {
   // "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead" (Wilt-Leaf
   // Liege): read/discard.js oppDiscardOf; Game#discard applies it.
   if (require('./discard').oppDiscardLine(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
+  // c5c34c (Unpredictable Cyclone): Game#cycle replaces the cycling draw (CYCLONE); its effects are this line's (rdBy)
+  if (CYCLONE.test(String(a.text || '').toLowerCase().replace(/\s+/g, ' ').trim())) { for (const x of (a.effects || [])) if (x && typeof x === 'object') Object.defineProperty(x, 'rdBy', { value: 'replacement', enumerable: false, configurable: true, writable: true }); return { kind: 'read_elsewhere' }; }
   if (require('./restriction').poisonOne({ abilities: [a] })) return { kind: 'read_elsewhere' };   // c5c34c (Melira, the Living Cure): Game (you.poison's setter)
   if (require('./discard').LENG.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };
   if (require('./discard').NEPH.test(String(a.text || '').toLowerCase().trim())) return { kind: 'read_elsewhere' };   // e2 (Nephalia Academy): read/discard.js nephOf, Game#discard   // e2 (Library of Leng): read/discard.js lengOf, Game#discard
@@ -705,4 +710,4 @@ function readRow(row) {
   return read({ a }, def);
 }
 
-module.exports = { COUNTER_EXILE, GATHER, EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK };
+module.exports = { cycloneOf, COUNTER_EXILE, GATHER, EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK };
