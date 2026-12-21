@@ -56,7 +56,8 @@
 const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 const lc = s => norm(s).toLowerCase();
-const DIE_EXILE = /^if (?:(?:that|the) creature(?: or planeswalker)?|it) would die this turn,?(?: exile it instead\.?)?$|^if an? (?:creature|permanent|creature or planeswalker) dealt damage this way would die this turn,?(?: exile it instead\.?)?$/;   // (T5: "a permanent", Spikefield Hazard, Chandra, Awakened Inferno: a creature or planeswalker, the ones that die)   // P33f: Anger of the Gods, Pillar of Flame
+// (trip3, Unnatural Aggression: "If the creature an opponent controls would die this turn": a fight's opponent's creature, read/fight.js)
+const DIE_EXILE = /^if (?:(?:that|the) creature(?: or planeswalker| an opponent controls)?|it) would die this turn,?(?: exile it instead\.?)?$|^if an? (?:creature|permanent|creature or planeswalker) dealt damage this way would die this turn,?(?: exile it instead\.?)?$/;   // (T5: "a permanent", Spikefield Hazard, Chandra, Awakened Inferno: a creature or planeswalker, the ones that die)   // P33f: Anger of the Gods, Pillar of Flame
 
 // The effect after list[i] that may be its "If that creature would die this turn, exile it instead". Looked past: "That creature
 // loses indestructible until end of turn" / "it can't be regenerated this turn" (Smite the Deathless, Burn from Within,

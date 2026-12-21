@@ -2742,6 +2742,29 @@ row('Shadow Prophecy: three basic land types, look at three; two into the hand, 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+// trip3 (Synchronized Eviction): "This spell costs {2} less to cast if you control at least two creatures that share a creature type"
+// (read/branch.js share_type, as Littjara Kinseekers' "two or more")
+row('Synchronized Eviction: {2} less with two Ogres, full cost with an Ogre and a Giant', () => {
+  for (const share of [true, false]) {
+    const H = mk({ me: ['Synchronized Eviction', 'Gray Ogre x2', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:Gray Ogre'); H.put(share ? 'me:Gray Ogre' : 'me:Hill Giant'); const se = H.put('me:Synchronized Eviction', 'hand');
+    const info = g.castable(se, 'hand') || (() => { for (let i = 0; i < 5; i++) H.put('me:Island'); return g.castable(se, 'hand'); })();
+    const mv = info && info.cost ? info.cost.generic + info.cost.pips.length : null, base = se.def.mv;
+    check((share ? 'two Ogres' : 'Ogre and Giant') + ': costs ' + (share ? base - 2 : base), mv === (share ? base - 2 : base), [mv, base]);
+    check((share ? 'share' : 'none') + ': no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+// trip3 (Unnatural Aggression): "If the creature an opponent controls would die this turn, exile it instead." after the fight (read/
+// damage.js DIE_EXILE; read/fight.js dieExile: the fight marks the opponent's creature)
+row('Unnatural Aggression: Hill Giant fights Gray Ogre; the Ogre is exiled, not put into the graveyard', () => {
+  const H = mk({ me: ['Unnatural Aggression', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  H.put('me:Hill Giant'); H.put('op:Gray Ogre'); H.put('me:Unnatural Aggression', 'hand');
+  H.cast('me:Unnatural Aggression', { pool: ['G', 'C', 'C'] }); H.settle();
+  check('Gray Ogre in exile, not the graveyard; Hill Giant alive', H.z('op', 'exile').includes('Gray Ogre') && !H.z('op', 'graveyard').includes('Gray Ogre') && H.bf('me').some(n => n.startsWith('Hill Giant')), [H.z('op', 'exile'), H.z('op', 'graveyard'), H.bf('me'), H.log(/fight|exile|Ogre/)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
