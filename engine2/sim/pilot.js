@@ -1073,15 +1073,17 @@ function makePilot(options) {
     // Alternative costs, when the card cannot be cast the ordinary way right now: evoke for the enters-effect,
     // dash and blitz for a hasty attack, spectacle when it applies, suspend for later.
     for (const o of g.you.hand) {
-      if (o.def.isLand || !o.def.alternative.length || out.some(x => x.obj === o)) continue;
-      for (const a of o.def.alternative) {
+      // (T326, Ashling, the Limitless: an evoke cost a permanent gives the card, Game#evokeGrant)
+      const alts = o.def.isLand || o.def.alternative.some(a => a.name === 'evoke') || !g.evokeGrant || !g.evokeGrant(o) ? o.def.alternative : o.def.alternative.concat([{ name: 'evoke', granted: true }]);
+      if (o.def.isLand || !alts.length || out.some(x => x.obj === o)) continue;
+      for (const a of alts) {
         // Foretell what cannot be cast now, with mana left after the second main phase: cheaper on a later turn.
         if (a.name === 'foretell' && ex('foretell') && g.phase === 'main2' && priority(g, o) > 0) { const info = g.castable(o, 'foretell_exile'); if (info) out.push({ obj: o, info, pr: 2 }); continue; }
         if (!ALT.has(a.name)) continue;
         if (a.name === 'suspend') { if (g.table && (counterEffect(o.def) || protection(o.def))) continue; const info = g.castable(o, 'suspend'); if (info) out.push({ obj: o, info, pr: 30 }); continue; }
         if ((a.name === 'dash' || a.name === 'blitz') && g.phase !== 'main1') continue;
         const pr = priority(g, o); if (pr <= 0) continue;
-        if (a.name === 'evoke' && !(o.def.triggers || []).some(r => r.a.trigger && r.a.trigger.event === 'etb')) continue;
+        if (a.name === 'evoke' && !a.granted && !(o.def.triggers || []).some(r => r.a.trigger && r.a.trigger.event === 'etb')) continue;
         const info = g.castable(o, a.name); if (!info) continue;
         if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
         out.push({ obj: o, info, pr: pr - 5 });

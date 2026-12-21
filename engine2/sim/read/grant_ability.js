@@ -1068,6 +1068,10 @@ function read(e, a, def, where) {
     const rd = { key, standing: false, st: null, form: 'by', by: 'mana_counters', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
     for (const x of [].concat(e.sub || [])) if (x) { try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) {} }
     return rd; }
+  // T326 (Ashling, the Limitless): "Elemental permanent spells you cast from your hand gain evoke {4} as you cast them.": that cost is an
+  // evoke cost of those cards in your hand (Game#evokeGrant: Game#castable mode 'evoke', the pilot, live/legal.js); no ability granted
+  { const m = a.kind === 'static' && /^([a-z]+) (permanent|creature) spells you cast from your hand gain evoke ((?:\{[0-9wubrgc]\})+) as you cast them\.?(?: \(.*\))?$/.exec(lc(a.text).trim());
+    if (m && String(e.keyword || '').toLowerCase() === 'evoke') { const rd = { key, standing: false, st: null, form: 'by', by: 'evoke_grant', sub: m[1], kind: m[2], cost: m[3].toUpperCase(), unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
   // T190: words that are part of what a permanent becomes (read/change_type.js marks it inShape: a quoted characteristic-defining
   // P/T, layers.js applies it as the shape's size)
   // T244: the emblem inside a granted loyalty ability (Teferi's Talent): the outer grant's reading holds it (staticOf grant_loyalty,

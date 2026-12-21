@@ -164,6 +164,7 @@ function castCandidates(g) {
     const back = o.def.backDef;
     if (back && !back.isLand && (o.def.layout === 'modal_dfc' || o.def.layout === 'split' || o.def.layout === 'adventure') && !back.keywords.has('aftermath')) add(o, 'back');
     for (const a of o.def.alternative || []) if (ALT_LISTED.includes(a.name) && a.name !== 'flashback') add(o, a.name);
+    if (g.evokeGrant && g.evokeGrant(o)) add(o, 'evoke');   // T326 (Ashling, the Limitless): a granted evoke cost (Game#evokeGrant)
     if (o.def.keywords && o.def.keywords.has('web-slinging')) add(o, 'web-slinging');   // POOLA
     // "If you control a commander, you may cast this spell without paying its mana cost" (Deflecting Swat, Deadly Rollick)
     // (only "cast it without paying its mana cost" / "pay {0}": a cost paid instead, "sacrifice … rather than pay", is 'subst')

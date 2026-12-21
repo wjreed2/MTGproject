@@ -1044,6 +1044,10 @@ function read(e, a, def, where) {
   // T326 (Chaos Dragon): "each player rolls a d20. If one or more opponents had the highest result, this creature can't attack those
   // players or planeswalkers they control this combat.": the roll's own ban (effects.js roll_die 'each': obj.attackBan, Game#mayAttackAt)
   if (/^this creature can'?t attack those players or planeswalkers they control this combat\.?$/.test(lc(e.text).trim()) && a && Array.isArray(a.effects) && a.effects.some((x, i) => x && x.op === 'roll_die' && a.effects[i + 1] === e) && /\beach player rolls an? d\d+\. if one or more opponents had the highest result\b/.test(lc(at))) { rd.form = 'by'; rd.by = 'roll_die'; return (e.rd = rd); }
+  // T326 (Immortal Obligation): the returned creature's "can't attack you or a permanent you control, and can't block creatures you
+  // control" while its duty counter stays: read with the goad of the same sentence (read/goad.js duty: o.duty, Game#lockAttackWhy,
+  // Table#noBlockYours)
+  if ((e.restriction_kind === 'cant_attack' || e.restriction_kind === 'cant_block') && /\bfor as long as that creature has an? [a-z]+ counter on it, it is goaded, can'?t attack you or a permanent you control, and can'?t block creatures you control\.?$/.test(lc(at).trim()) && a && (a.effects || []).some(x => x && x.op === 'goad')) { rd.form = 'by'; rd.by = 'goad'; return (e.rd = rd); }
   // trip3 (Zilortha, Strength Incarnate): "Lethal damage dealt to creatures you control is determined by their power rather than their
   // toughness." (a static: Game#sba 704.5g reads it, Game#lethalByPower: damage marked, at least the creature's power)
   if (/^lethal damage dealt to creatures you control is determined by their power rather than their toughness\.?$/.test(lc(at).trim()) && a && a.kind === 'static') { rd.form = 'lethal_by_power'; return (e.rd = rd); }

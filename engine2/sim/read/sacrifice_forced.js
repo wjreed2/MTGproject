@@ -327,7 +327,7 @@ function classify(e, rd, w0, at, def, a) {
   w = w.replace(/^(?:if you do|if they do|when you do|then|and|if you lose the flip|if you win the flip|otherwise),? /, '').replace(/^(?:then )/, '');
   if (/^if [^,]+, (?:you may )?(?:[a-z' ]+ )?sacrific/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
   // a trigger head left in the clause ("at the beginning of your upkeep, sacrifice this creature")
-  w = w.replace(/^(?:when|whenever|at the beginning of|at end of)\b[^,]*, (?:if [^,]*, )?(?=(?:you may |then )?(?:sacrific\w*|each|target|that|its|any|defending|you|enchanted)\b)/, '');
+  w = w.replace(/^(?:when|whenever|at the beginning of(?! (?:the|your) next (?:end step|upkeep|cleanup step), )|at end of)\b[^,]*, (?:if [^,]*, )?(?=(?:you may |then )?(?:sacrific\w*|each|target|that|its|any|defending|you|enchanted)\b)/, '');
   // T326: "Sacrifice it at the beginning of the next end step if it has mana value 3 or less" (Angrath, the Flame-Chained):
   // the condition is checked as it is sacrificed (rd.mvIf { op, n }: effects.js, the anaphor form)
   { const mm = / if it has mana value (\d+) or (less|greater|more)$/.exec(w);
@@ -560,7 +560,12 @@ function walkAbility(a, def) {
     // T217: the effect's own words that only end the clause ("a creature of their choice", Savra): the clause that holds them
     // (not the trigger's own "whenever you sacrifice …" sentence before it)
     { const own = lc(e.text).replace(/\.$/, ''); const j = own && !/\bsacrific/.test(own) ? cl.findIndex((x, q) => !used.has(q) && x.includes(own) && /\bsacrifices? /.test(x.split(own)[0].split(/, /).pop() || '')) : -1; if (j >= 0) { used.add(j); c = cl[j]; } }
-    if (c == null && !/\bsacrific/.test(lc(e.text))) { while (k < cl.length && used.has(k)) k++; if (k < cl.length) { used.add(k); c = cl[k++]; } }
+    // T326 (Ashling, the Limitless): an effect with no words whose next clause is the trigger's own "whenever you sacrifice …, <no
+    // sacrifice>" sentence: the first later clause that does sacrifice ("… sacrifice it unless you pay {W}{U}{B}{R}{G}")
+    if (c == null && !/\bsacrific/.test(lc(e.text))) { while (k < cl.length && used.has(k)) k++;
+      const body = x => x.replace(/^(?:when|whenever)\b[^,]*, /, '');
+      if (k < cl.length && /^whenever you sacrifice\b/.test(cl[k]) && !/\bsacrific/.test(body(cl[k]))) { const j = cl.findIndex((x, q) => q > k && !used.has(q) && /\bsacrific/.test(body(x))); if (j >= 0) { used.add(j); c = cl[j]; } }
+      if (c == null && k < cl.length) { used.add(k); c = cl[k++]; } }
     read(e, a, def, c);
     // "Each player chooses …, then sacrifices the rest": the choose before it is this sacrifice's (it says what is kept)
     const rd = e.rd, pv = list[list.indexOf(e) - 1];

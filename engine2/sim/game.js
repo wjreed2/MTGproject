@@ -761,6 +761,7 @@ class Game {
           if (GA.of(e, rec.a, d).st) continue;
           if (RA.powerUpMore(d) && (GA.of(e, rec.a, d) || {}).by === 'activated') continue;   // T326 (Wonder Man): Game#activatable
           if ((GA.of(e, rec.a, d) || {}).by === 'mana_counters') continue;   // T326 (Tyvar the Bellicose): Game#manaTapped
+          if ((GA.of(e, rec.a, d) || {}).by === 'evoke_grant') continue;   // T326 (Ashling, the Limitless): Game#evokeGrant
           if ((GA.of(e, rec.a, d) || {}).by === 'play_from_zone' && /^if this permanent would leave the battlefield, exile it instead\b/i.test(String(e.text || '').trim())) continue;   // c5c34c (The Eighth Doctor): the permission's rider, Game#_entered castLeaveExile
           if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
           this.skip(d.name, 'static grant_ability: ' + (e.text || rec.a.text || '').slice(0, 80));
@@ -5660,6 +5661,9 @@ class Game {
    */
   lockAttackWhy(o, p, w) {
     const T = this.table, vg = p && (p.game || null);
+    // T326 (Immortal Obligation, read/goad.js duty): "for as long as that creature has a duty counter on it, it … can't attack you or a
+    // permanent you control": not that player, nor a permanent of theirs (a battle they control too)
+    if (o.duty && vg && o.duty.by === vg && ((o.counters || {})[o.duty.ctr] || 0) > 0 && (!w || (w.home || vg) === vg)) return `${o.duty.name}: it can't attack you or a permanent you control`;
     if (!T || !T.locked || !vg) return '';
     if (w && w.def && w.def.types.has('battle')) return '';   // T113: attacking a battle it protects is not attacking that player or a planeswalker of theirs
     for (const x of T.locked(this, 'no_attack_cast') || []) if (x.s !== this && this.castsThisTurn() >= 1) return `${x.o.def.name}: you cast a spell this turn, so you can't attack with creatures`;   // T326 (Angelic Arbiter)
@@ -5838,7 +5842,7 @@ class Game {
     if (T && (T.mustAttackRules || []).some(x => x.key === T.turnId() && x.seats.has(this.seat))) return true;
     // 701.15b: goaded, it attacks each combat if able, even goaded by its own controller (Besmirch); only whom it attacks
     // depends on the goading player (Game#forceGoaded)
-    if (o.goad && (o.goad.whileCtl ? o.goad.whileCtl === (o.home || this) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) return true;   // (T326 whileCtl: Vislor Turlough)
+    if (o.goad && (o.goad.whileCtr ? ((o.counters || {})[o.goad.whileCtr] || 0) > 0 : o.goad.whileCtl ? o.goad.whileCtl === (o.home || this) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) return true;   // (T326 whileCtl: Vislor Turlough)
     // "Equipped creature … is goaded" (read/goad.js host form): goaded by the Equipment's controller while it is attached
     if (T && T.games.some(h => h !== this && h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped'))) return true;
     if (this.sameNameGoader(o)) return true;                                   // T326 Mocking Doppelganger
@@ -7001,7 +7005,7 @@ class Game {
   spellCost(obj, mode) {
     const d = obj.def;
     let base = d.cost;
-    if (mode === 'flashback' || mode === 'escape' || ALT_MODES.has(mode)) { const alt = d.alternative.find(a => a.name === mode), eg = !alt && mode === 'escape' ? this.escapeGrant(obj) : null; base = !alt && mode === 'flashback' && this.hasFlashback(obj) ? (obj.fbGrantCost && obj.fbGrant === (this.table ? this.table.turnId() : this.turnKey) ? parseCost(obj.fbGrantCost) : !this.grantKwCard(obj, 'flashback') && (this.gyFlashGrant(obj) || {}).cost ? parseCost(this.gyFlashGrant(obj).cost) : d.cost) : eg ? (eg.mana ? parseCost(eg.mana) : d.cost) : !alt && mode === 'madness' && this.grantKwCard(obj, 'madness') ? d.cost : parseCost(alt && alt.cost);   // (trip3: a granted madness costs its mana cost, Falkenrath Gorger)
+    if (mode === 'flashback' || mode === 'escape' || ALT_MODES.has(mode)) { const alt = d.alternative.find(a => a.name === mode), eg = !alt && mode === 'escape' ? this.escapeGrant(obj) : null; base = !alt && mode === 'flashback' && this.hasFlashback(obj) ? (obj.fbGrantCost && obj.fbGrant === (this.table ? this.table.turnId() : this.turnKey) ? parseCost(obj.fbGrantCost) : !this.grantKwCard(obj, 'flashback') && (this.gyFlashGrant(obj) || {}).cost ? parseCost(this.gyFlashGrant(obj).cost) : d.cost) : eg ? (eg.mana ? parseCost(eg.mana) : d.cost) : !alt && mode === 'madness' && this.grantKwCard(obj, 'madness') ? d.cost : !alt && mode === 'evoke' && this.evokeGrant(obj) ? parseCost(this.evokeGrant(obj)) : parseCost(alt && alt.cost);   // (trip3: a granted madness costs its mana cost, Falkenrath Gorger)
       // P50: a printed flashback / madness / foretell cost is read/keyword.js's (mana; the other parts: Game#castable / #cast); unread: never cast this way
       if (alt && K2_ALT.has(mode)) { const kc = RKW.k2Cost(d, mode); if (kc) base = parseCost(kc.mana); }
       if (alt && P50_ALT.has(mode) && d.keywords.has(mode)) { const ac = RKW.altCost(d, mode); if (ac) base = parseCost(ac.mana);
@@ -7405,7 +7409,7 @@ class Game {
     }
     const exileEffect = this.table && effects.creatureExileEffect(d);
     if (exileEffect && exileEffect.n?.kind !== 'x' && !effects.exileCreatureTargets(this, obj, true).length) return null;
-    if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode) && !(mode === 'miracle' && this.miracleGrant(obj)) && !(mode === 'madness' && this.grantKwCard(obj, 'madness')) && !(mode === 'foretell' && obj.foretoldCut != null)) return null;   // (e2 Ethereal Valkyrie: foretold by another card)   // T114: a granted miracle
+    if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode) && !(mode === 'miracle' && this.miracleGrant(obj)) && !(mode === 'madness' && this.grantKwCard(obj, 'madness')) && !(mode === 'evoke' && this.evokeGrant(obj)) && !(mode === 'foretell' && obj.foretoldCut != null)) return null;   // (e2 Ethereal Valkyrie: foretold by another card)   // T114: a granted miracle
     // An evoke cost that is not mana ("Evoke—Exile a white card from your hand": read/cost.js) is paid by the seat that
     // chooses what to exile (legal.js substInfo / pilot.js pitchCast): never cast for nothing.
     if (mode === 'evoke' && this._pitchEvoke !== obj && d.alternative.some(a => a.name === 'evoke' && RC.alternative(a, d).kind !== 'mode')) return null;
@@ -11305,6 +11309,15 @@ class Game {
   /** T114: "Each enchantment card in your hand has miracle. Its miracle cost is equal to its mana cost reduced by {4}." (Aminatou,
    *  Veil Piercer; read/grant_keyword.js 'hand_miracle'): { cut, src } for a card of this player's in hand (or being cast from
    *  there for it), else null. */
+  /** T326 (Ashling, the Limitless, read/grant_ability.js evoke_grant): the evoke cost a permanent of this player's gives the card `obj` in its hand, or null. */
+  evokeGrant(obj) {
+    if (!obj || obj.zone !== 'hand' || !obj.def.isPermanent || obj.def.isLand) return null;
+    for (const src of this.bf) { if (src.neutered || src.phasedOut) continue;
+      for (const rec of src.def.statics || []) { if (!this.active(src, rec)) continue; for (const e of (rec.a && rec.a.effects) || []) { if (!e || e.op !== 'grant_ability') continue;
+        const rd = GA.read(e, rec.a, src.def, 'statics'); if (!rd || rd.by !== 'evoke_grant') continue;
+        if ((obj.def.subLc || (obj.def.subtypes || []).map(x => x.toLowerCase())).includes(rd.sub) && (rd.kind !== 'creature' || obj.def.types.has('creature'))) return rd.cost; } } }
+    return null;
+  }
   miracleGrant(obj) {
     if (!obj || !(obj.zone === 'hand' || obj.zone === 'stack') || (obj.home && obj.home !== this)) return null;
     for (const src of this.bf) if (!src.neutered && !src.blank && !src.phasedOut) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {

@@ -25332,5 +25332,62 @@ row("no creature card in any graveyard: Superior Spider-Man enters as himself (4
   check('on the battlefield, no copy, 4/4', !!o && !o.cloneOf && g.chars(o).power === 4, [!!o, o && o.cloneOf]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Immortal Obligation: "Return target creature card from an opponent's graveyard to the battlefield under their control with a duty
+// counter on it. For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and
+// can't block creatures you control." (read/goad.js duty: goad.whileCtr, o.duty; read/restriction.js 'by' goad; Game#lockAttackWhy,
+// Table#noBlockYours))
+console.log("Immortal Obligation: an opponent's creature card returns to them with a duty counter: goaded, can't attack me or my permanents, can't block my creatures");
+row("Hill Giant from op's graveyard: op's again, duty counter, goaded by me; can't attack me (can op2), can't block my Grizzly Bears; counter gone: all of it ends", () => {
+  const H = mk({ me: ['Immortal Obligation', 'Grizzly Bears'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  const hg = H.put('op:Hill Giant', 'graveyard'); const gb = H.put('me:Grizzly Bears'); H.settle();
+  H.cast('me:Immortal Obligation', { pool: ['W', 'W'], aim: 'op:Hill Giant' }); H.settle();
+  check('Hill Giant on op\'s battlefield with a duty counter', hg.zone === 'battlefield' && og.bf.includes(hg) && (hg.counters || {}).duty === 1, [hg.zone, og.bf.includes(hg), hg.counters, H.log(/Hill Giant|duty|goad/, 6)]);
+  check('goaded (by me)', og.isGoaded ? og.isGoaded(hg) : (hg.goad && hg.goad.by === g), hg.goad && hg.goad.by && hg.goad.by.name);
+  const atMe = og.opps.find(p => p.game === g), at2 = og.opps.find(p => p.game === o2);
+  hg.sick = false;
+  check("can't attack me; can attack op2", !og.mayAttackAt(hg, atMe) && og.mayAttackAt(hg, at2), [og.mayAttackAt(hg, atMe), og.mayAttackAt(hg, at2)]);
+  check("can't block my Grizzly Bears", !H.t.canBlock(og, hg, g, gb), H.t.canBlock(og, hg, g, gb));
+  hg.counters.duty = 0; og.dirty();
+  check('no duty counter: may attack me and block my Bears, no longer goaded', og.mayAttackAt(hg, atMe) && !!H.t.canBlock(og, hg, g, gb) && !require('../engine2/sim/filter.js').isGoaded(og, hg), [og.mayAttackAt(hg, atMe), H.t.canBlock(og, hg, g, gb)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's turn: the goaded Hill Giant attacks, and attacks op2 (not me)", () => {
+  const H = mk({ me: ['Immortal Obligation'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  const hg = H.put('op:Hill Giant', 'graveyard'); H.settle();
+  H.cast('me:Immortal Obligation', { pool: ['W', 'W'], aim: 'op:Hill Giant' }); H.settle();
+  const l2 = o2.you.life, l1 = g.you.life;
+  H.turn('op', {});
+  check('op2 took 3 from Hill Giant; I took none', o2.you.life === l2 - 3 && g.you.life === l1, [o2.you.life - l2, g.you.life - l1, H.log(/Hill Giant/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Ashling, the Limitless: "Elemental permanent spells you cast from your hand gain evoke {4} as you cast them. / Whenever you sacrifice
+// a nontoken Elemental, create a token that's a copy of it. The token gains haste until end of turn. At the beginning of your next end
+// step, sacrifice it unless you pay {W}{U}{B}{R}{G}." (read/grant_ability.js evoke_grant: Game#evokeGrant, castable mode 'evoke';
+// read/sacrifice_forced.js: the delayed "sacrifice it unless you pay" clause, when yourEnd))
+console.log("Ashling, the Limitless: Elemental permanent spells from hand gain evoke {4}; a sacrificed nontoken Elemental becomes a hasty token copy, sacrificed at my next end step unless I pay WUBRG");
+row("Air Elemental ({3}{U}{U}) evoked for {4} with Ashling: it is sacrificed, a hasty Air Elemental token copy is made; the end step without WUBRG: the token is sacrificed", () => {
+  const H = mk({ me: ['Ashling, the Limitless', 'Air Elemental', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Ashling, the Limitless'); const ae = H.put('me:Air Elemental', 'hand'); const hg = H.put('me:Hill Giant', 'hand'); H.settle();
+  check('Air Elemental has a granted evoke {4}; Hill Giant (no Elemental) none', g.evokeGrant(ae) === '{4}' && !g.evokeGrant(hg), [g.evokeGrant(ae), g.evokeGrant(hg)]);
+  H.cast('me:Air Elemental', { mode: 'evoke', pool: ['C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  const tok = g.bf.find(o => o.isToken && o.def.name === 'Air Elemental');
+  check('Air Elemental sacrificed (evoke), in the graveyard', ae.zone === 'graveyard', [ae.zone, H.log(/Air Elemental|evoke|sacrific/i, 8)]);
+  check('a token copy of Air Elemental, 4/4 flying, with haste this turn', !!tok && g.chars(tok).power === 4 && g.hasKw(tok, 'flying') && g.hasKw(tok, 'haste'), [!!tok, tok && g.chars(tok).power]);
+  g.you.pool.length = 0;
+  H.turn('me', {});
+  check('my next end step came with no WUBRG: the token was sacrificed', !!tok && tok.zone !== 'battlefield', [tok && tok.zone, H.log(/Air Elemental|unless|W\}\{U/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("with WUBRG open at my end step, the AI pays and keeps the token", () => {
+  const H = mk({ me: ['Ashling, the Limitless', 'Air Elemental', 'Plains', 'Island', 'Swamp', 'Mountain', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Ashling, the Limitless'); H.put('me:Air Elemental', 'hand'); for (const l of ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']) H.put('me:' + l); H.settle();
+  H.cast('me:Air Elemental', { mode: 'evoke', pool: ['C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  const tok = g.bf.find(o => o.isToken && o.def.name === 'Air Elemental');
+  H.turn('me', {});
+  check('paid {W}{U}{B}{R}{G}: the token stays', !!tok && tok.zone === 'battlefield', [tok && tok.zone, H.log(/Air Elemental|pays|unless/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

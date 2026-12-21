@@ -11747,7 +11747,8 @@ const OPS = {
     // goading your own creature: it is goaded by you, which asks nothing of it in this engine (Game#mustAttackNow)
     for (const o of hit) (o.home || g).goad(o, g, rd.forever);
     if (rd.whileSrc && ctx.src) for (const o of hit) if (o.goad) o.goad.aura = ctx.src;
-    if (rd.whileCtl) for (const o of hit) if (o.goad) o.goad.whileCtl = o.home || g;   // T326 (Vislor Turlough): while its controller now controls it   // T326 (The War Games): for as long as the Saga remains
+    if (rd.whileCtl) for (const o of hit) if (o.goad) o.goad.whileCtl = o.home || g;
+    if (rd.whileCtr) for (const o of hit) { if (o.goad) o.goad.whileCtr = rd.whileCtr; if (rd.duty) o.duty = { by: g, ctr: rd.whileCtr, name: cardName(ctx) }; }   // T326 (Immortal Obligation)   // T326 (Vislor Turlough): while its controller now controls it   // T326 (The War Games): for as long as the Saga remains
     ctx.goadedAll = (ctx.goadedAll || []).concat(hit);   // "the total power of creatures goaded this way" (Havoc Eater: filter.js)
     if (hit.length) g.note(`    goads ${hit.length > 1 ? hit.length + ' creatures' : (hit[0].home || g).name + "'s " + hit[0].def.name}`);
     return hit.length > 0;
