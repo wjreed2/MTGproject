@@ -24512,5 +24512,33 @@ row('my upkeep: my top card exiled; I may play it this turn; I still draw in my 
   check('exiled, playable; drew one', !!m && m[0] === 'exile' && m[1] && m[2] === 1, [m, H.log(/Urabrask|exile|may play/i, 5)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Tyvar the Bellicose: 'Each creature you control has "Whenever a mana ability of this creature resolves, put a number of +1/+1 counters
+// on it equal to the amount of mana this creature produced. This ability triggers only once each turn."' (read/grant_ability.js
+// 'mana_counters'; Game#manaTapped, a delayed trigger of the creature's))
+console.log("Tyvar the Bellicose: my creature's mana ability resolves: +1/+1 counters equal to the mana it made, once each turn");
+row('Llanowar Elves pays for Grizzly Bears: one counter; tapped again the same turn: no more; on a later turn: one more', () => {
+  const H = mk({ me: ['Tyvar the Bellicose', 'Llanowar Elves', 'Forest', 'Grizzly Bears', 'Elvish Warrior', 'Runeclaw Bear'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Tyvar the Bellicose'); const le = H.put('me:Llanowar Elves'); H.put('me:Forest'); H.settle();
+  le.sick = false; H.t.active = g; g.phase = 'main1';
+  const ctr = () => (le.counters || {})['+1/+1'] || 0;
+  const b = H.put('me:Grizzly Bears', 'hand'); g.cast(b, g.castable(b, 'hand')); H.settle();
+  check('Elves tapped for mana; 1 counter', le.tapped && ctr() === 1, [le.tapped, ctr(), H.log(/counter|cast/i, 4)]);
+  le.tapped = false; for (const o of g.bf) if (o.def.isLand) o.tapped = false;
+  const w = H.put('me:Elvish Warrior', 'hand'); const i2 = g.castable(w, 'hand'); if (i2) { g.cast(w, i2); H.settle(); }
+  check('second time this turn: still 1', !!i2 && le.tapped && ctr() === 1, [!!i2, le.tapped, ctr()]);
+  H.turn('op', {}); H.turn('op2', {});
+  let c3;
+  H.turn('me', { main1: () => { le.sick = false; const g2 = H.put('me:Runeclaw Bear', 'hand'); const i3 = g.castable(g2, 'hand'); if (i3) { g.cast(g2, i3); H.settle(); } c3 = ctr(); }, attack: [] });
+  check('a later turn: 2', c3 === 2, [c3, H.log(/counter/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's Llanowar Elves tapped for mana: no counter (Tyvar grants only my creatures)", () => {
+  const H = mk({ me: ['Tyvar the Bellicose'], op: ['Llanowar Elves', 'Forest', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); H.put('me:Tyvar the Bellicose'); const le = H.put('op:Llanowar Elves'); H.put('op:Forest'); H.settle();
+  le.sick = false; H.t.active = op; op.phase = 'main1';
+  const b = H.put('op:Grizzly Bears', 'hand'); op.cast(b, op.castable(b, 'hand')); H.settle();
+  check('tapped; no counter', le.tapped && !((le.counters || {})['+1/+1']), [le.tapped, le.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

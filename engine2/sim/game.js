@@ -758,6 +758,7 @@ class Game {
         if (e.op === 'grant_ability') {
           if (GA.of(e, rec.a, d).st) continue;
           if (RA.powerUpMore(d) && (GA.of(e, rec.a, d) || {}).by === 'activated') continue;   // T326 (Wonder Man): Game#activatable
+          if ((GA.of(e, rec.a, d) || {}).by === 'mana_counters') continue;   // T326 (Tyvar the Bellicose): Game#manaTapped
           if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
           this.skip(d.name, 'static grant_ability: ' + (e.text || rec.a.text || '').slice(0, 80));
           continue;
@@ -6689,6 +6690,12 @@ class Game {
     if (s.obj) this.noteActTypes(s.obj, true, s.input || 0);   // T37: a mana ability activated (Tezzeret's first ability each turn)
     if (s.obj && (s.obj.def.isLand || s.obj.def.types.has('land'))) this.landManaKey = this.table ? this.table.turnId() : this.turnKey;   // T326 (Desolation): "each player who tapped a land for mana this turn"
     if (s.obj && this.listens('tapped_for_mana')) this.emit('tapped_for_mana', { obj: s.obj, controller: 'you' });
+    // T326 (Tyvar the Bellicose; read/grant_ability.js 'mana_counters'): the creature's granted trigger, once each turn: +1/+1 counters
+    // equal to the mana its ability produced, put as that trigger resolves
+    if (s.obj && s.obj.zone === 'battlefield' && this.isCreature(s.obj) && (s.obj.home || this) === this && s.obj.manaCtrKey !== this.turnKey && this.manaCounterGrant()) {
+      const o = s.obj, n = Math.max(1, (s.units || []).length || 1); o.manaCtrKey = this.turnKey;
+      this.queueDelayed(o, `${o.def.name} — +1/+1 counters equal to the mana it produced`, { run: () => { if (o.zone !== 'battlefield') return; this.addCounter(o, '+1/+1', n); this.note(`    ${n} +1/+1 counter${n > 1 ? 's' : ''} on ${o.def.name} (the mana it produced)`); } });
+    }
     // a mana ability the permanent gained itself (Urza's Saga's "{T}: Add {C}") produced this mana: coverage sees its effect run
     if (COV.COV.on && s.gainedRec) for (const e of s.gainedRec.a.effects || []) COV.paid(e, this);
   }
@@ -10535,6 +10542,14 @@ class Game {
     return this.turnCuts.filter(t => named(t.name) && fits(t.kind) && wordsFit(t.words) && (!t.fromExile || obj.zone === 'exile') && (!t.fromHand || obj.zone === 'hand'));
   }
   /** The equip cuts that follow the target (read/cost.js equip_target) on our permanents: [{ o, host, n }]. */
+  /** T326 (Tyvar the Bellicose): a permanent of this player's grants its creatures the mana-counters trigger (read/grant_ability.js 'mana_counters'). */
+  manaCounterGrant() {
+    for (const o of this.bf) if (!o.neutered && !o.phasedOut) for (const rec of o.def.statics) for (const e of rec.a.effects || []) {
+      if (e.op !== 'grant_ability') continue;
+      const rd = require('./read/grant_ability').read(e, rec.a, o.def, 'static'); if (rd && rd.by === 'mana_counters' && this.active(o, rec)) return true;
+    }
+    return false;
+  }
   /** T326 (Professor Hojo): {N} off the first activated ability of this player's turn that targets a creature they control, while it is unused this turn. */
   firstOwnTargetCut() {
     if (this.table && this.table.active !== this) return 0;
