@@ -2923,6 +2923,7 @@ function evalRd(g, rd, ctx, src) {
         case 'spells_other': return (g.you.spellsThisTurn || 0) >= rd.n + (ctx && ctx.beforeCast ? 0 : 1);       // P29: the spell this is about is one of them
         case 'cast_kind': { const CS = require('./read/trigger_cast_spell'), f = CS.readSpellWords(rd.kind); if (f.unread) return undefined;
           return (g.you.castLog || []).filter(e => e.def && CS.spellFits(g, f, { def: e.def, kicked: e.kicked }, null, null)).length >= (rd.n || 1); }
+        case 'cast_names': return rd.names.every(n => (g.you.castLog || []).some(e => e.def && String(e.def.name || '').toLowerCase() === n));   // trip3 (Sift Through Sands)
         case 'token': return (g.tokensThisTurn || 0) > 0;
         // P33: bloodthirst's record of damage to each opponent this turn (Game#oppDamagedThisTurn); a creature's (o.hurtKey)
         case 'opp_dealt': { const r = g.oppDamagedThisTurn(); return rd.neg ? !r : r; }

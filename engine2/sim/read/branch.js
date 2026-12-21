@@ -584,6 +584,8 @@ const READ = [
   // "if you've cast a noncreature spell this turn": the caster's own spells this turn (Game#cast castLog; the spell itself counts as cast)
   // T20: "as long as you've cast a spell this turn" (Fortune Teller's Talent): the caster's own spells this turn, one or more
   [/^(?:if|as long as) you'?ve cast a spell this turn$/, () => ({ k: 'turn', what: 'spells', n: 1 })],
+  // trip3 (Sift Through Sands): "if you've cast a spell named Peer Through Depths and a spell named Reach Through Mists this turn" (castLog)
+  [/^if you'?ve cast a spell named ([a-z ,'-]+?) and a spell named ([a-z ,'-]+?) this turn$/, m => ({ k: 'turn', what: 'cast_names', names: [m[1], m[2]] })],
   [/^(?:activate only )?if you'?ve cast another spell this turn$/, () => ({ k: 'turn', what: 'spells_other', n: 1 })],
   [/^(?:activate only )?if you'?ve cast an? ([a-z ]+?) spell this turn$/, m => ({ k: 'turn', what: 'cast_kind', kind: m[1] })],
   // T23: "As long as you've cast two or more noncreature spells this turn" (Lyse Hext): N or more of that kind (castLog)

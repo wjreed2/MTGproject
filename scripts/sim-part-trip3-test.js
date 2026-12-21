@@ -2718,6 +2718,30 @@ row('Social Snub: copied when cast while you control a creature; not without one
   }
 });
 
+// trip3 (Sift Through Sands): "If you've cast a spell named Peer Through Depths and a spell named Reach Through Mists this turn, you may
+// search your library for a card named The Unspeakable, put it onto the battlefield" (read/branch.js cast_names; filter.js castLog)
+row('Sift Through Sands: The Unspeakable onto the battlefield only after both named spells this turn', () => {
+  for (const both of [true, false]) {
+    const H = mk({ me: ['Sift Through Sands', 'Peer Through Depths', 'Reach Through Mists', 'The Unspeakable', 'Island x6'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:The Unspeakable', 'library');
+    if (both) { H.put('me:Peer Through Depths', 'hand'); H.cast('me:Peer Through Depths', { pool: ['U', 'C'] }); H.settle(); }
+    H.put('me:Reach Through Mists', 'hand'); H.cast('me:Reach Through Mists', { pool: ['U'] }); H.settle();
+    H.put('me:Sift Through Sands', 'hand'); H.cast('me:Sift Through Sands', { pool: ['U', 'U', 'C'] }); H.settle();
+    check((both ? 'both cast' : 'only Reach Through Mists') + ': The Unspeakable ' + (both ? 'on' : 'not on') + ' the battlefield', H.bf('me').some(n => n.startsWith('The Unspeakable')) === both, [H.bf('me'), H.log(/Unspeakable|search/)]);
+    check((both ? 'both' : 'one') + ': no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+// trip3 (Shadow Prophecy): "Domain — Look at the top X cards …": the ability word is a label (read/reveal.js); X the basic land types
+row('Shadow Prophecy: three basic land types, look at three; two into the hand, one into the graveyard; lose 2', () => {
+  const H = mk({ me: ['Shadow Prophecy', 'Island', 'Swamp', 'Forest', 'Hill Giant', 'Gray Ogre', 'Ornithopter', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (const n of ['Island', 'Swamp', 'Forest']) H.put('me:' + n);
+  H.put('me:Shadow Prophecy', 'hand'); const hand = g.you.hand.length, gy = g.you.graveyard.length, L = g.you.life, lib = g.you.library.length;
+  H.cast('me:Shadow Prophecy', { pool: ['B', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('two into the hand, the third (and the spell) into the graveyard, 3 fewer in the library, 2 life lost', g.you.hand.length === hand - 1 + 2 && g.you.graveyard.length === gy + 2 && g.you.library.length === lib - 3 && L - g.you.life === 2, [g.you.hand.length - hand, g.you.graveyard.length - gy, lib - g.you.library.length, L - g.you.life, H.log(/look|Shadow/)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

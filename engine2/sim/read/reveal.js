@@ -187,6 +187,8 @@ const VASTLANDS = /\beach player looks at the top five cards of their library an
 const SA_PILES = /\breveal the top (?:[a-z]+|\d+|x plus one) cards of your library and separate them into two piles\. an opponent chooses one of those piles\. put (?:that pile into your hand and the other into your graveyard|a card from the chosen pile into your hand, then put all other cards revealed this way on the bottom of your library in any order)\b/;   // (e2 Truth or Tale: one card of the chosen pile, the rest to the bottom: read/draw.js 'opp_picks_one')
 function classify(e, rd, w0, at, a, def) {
   let w = w0, m0;
+  // trip3 (Shadow Prophecy): a spell's ability word before the words ("Domain — Look at the top X cards …"): a label (207.2c)
+  { const aw = /^([a-z ]+?) \u2014 /.exec(w || ''); if (aw && require('./ability_word').WORDS.includes(aw[1])) w = w.slice(aw[0].length); }
   // T326 (The Raven's Warning II): the data's "delayed trigger this turn: " before the effect of a "whenever … this turn" delayed
   // trigger (read/branch.js turn_when): the words after it ("that player" is the event's)
   if (/^delayed trigger this turn: /.test(w || '') && e.condition && (() => { try { return require('./branch').read(e.condition).k === 'turn_when'; } catch (_) { return false; } })()) w = w.replace(/^delayed trigger this turn: /, '');
