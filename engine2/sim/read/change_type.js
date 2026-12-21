@@ -231,7 +231,8 @@ function readClause(c0, quotes, e, a, def, whole) {
   let m, touched = false, addition = false;
   // (the name first: "… creature with haste named Vitu-Ghazi" (Awakening of Vitu-Ghazi), not a keyword's words)
   // (T326: "… creature named Fenric and loses all abilities" (The Curse of Fenric): the name ends before that, read below)
-  if ((m = /\bnamed ([^,.]+?)(?= and loses all abilities$|$)/.exec(rest))) { sp.named = c0.slice(c0.toLowerCase().lastIndexOf('named ') + 6).replace(/[.]+$/, '').replace(/,\s*it'?s still an? [a-z]+$/i, '').replace(/ and loses all abilities$/i, '').trim(); rest = rest.replace(m[0], ' '); }
+  // (T326: a name may hold a comma, "… artifact named Everflame, Heroes' Legacy" (The Irencrag); ", it's still a land" is no part of it)
+  if ((m = /\bnamed ((?:[^,.]|, (?!it'?s still\b))+?)(?= and loses all abilities$|$)/.exec(rest))) { sp.named = c0.slice(c0.toLowerCase().lastIndexOf('named ') + 6).replace(/[.]+$/, '').replace(/,\s*it'?s still an? [a-z]+$/i, '').replace(/ and loses all abilities$/i, '').trim(); rest = rest.replace(m[0], ' '); }
   if (/\bin addition to (?:its|their|his|her) other (?:colors and |creature |land |card )?types\b/.test(rest)) addition = true;
   // T326 (Tajuru Paragon: "~ is also a Cleric, Rogue, Warrior, and Wizard."): "is also" keeps its other types (205.1b), and the
   // comma list of single type words is one description
@@ -393,6 +394,16 @@ function readAbility(a, def) {
     const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
     if (ct.length === 1) { put(ct[0], { form: 'shape', scope: { k: 'target', filter: { types: ['artifact', 'creature'] }, n: 1, upTo: true, other: true, perOpp: true, perPlayer: true }, dur: { k: 'while_src' }, sp: { loseAbilities: true, loseOtherTypes: true, types: { set: ['artifact'] }, subs: { set: ['treasure'], kind: 'artifact' }, quoted: null, treasure: true, harm: true }, condRead: true, _t: 'kitesail' }); return; }
   }
+  // T326 (The Irencrag): "… you may have ~ become a legendary Equipment artifact named Everflame, Heroes' Legacy. If you do, it gains equip
+  // {3} and "Equipped creature gets +3/+3" and loses all other abilities.": itself (self, for good), its types set (205.1a), the name
+  // its own (sp.named); what it gains is the new shape's text (sp.gains: layers.js builds the definition from it, after the loss,
+  // 613.1f), so the equip and quoted grants beside it are this change's (grant_keyword / grant_ability form 'by')
+  { const at = String(a.text || ''), nm = def && def.name || '\u0000';
+    const m = /, you may have (?:~|this artifact) become an? (legendary )?equipment artifact named ([^.]+?)\. if you do, it gains equip (\{\d+\}) and "([^"]+)" and loses all other abilities\.?$/.exec(lc(at).split(lc(nm)).join('~').trim());
+    const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
+    if (m && ct.length === 1) { const nmAt = at.slice(at.toLowerCase().indexOf(' named ') + 7).split('.')[0].trim(), q = at.slice(at.indexOf('"') + 1, at.lastIndexOf('"'));
+      put(ct[0], { form: 'shape', scope: { k: 'self' }, dur: { k: 'perm' }, sp: Object.assign({ loseAbilities: true, loseOtherTypes: true, types: { set: ['artifact'] }, subs: { set: ['equipment'], kind: 'artifact' }, named: nmAt, gains: q.replace(/\.?$/, '.') + '\n' + 'Equip ' + m[3], may: true, quoted: null, harm: false }, m[1] ? { supers: { add: ['legendary'] } } : {}), _t: 'irencrag' });
+      return; } }
   // T326 (Tezzeret the Schemer): 'You get an emblem with "At the beginning of combat on your turn, target artifact you control becomes
   // …"': the emblem's own effects (the grant's sub) are read with the emblem's quoted ability, not the loyalty ability around it
   const inEmblem = new Set();

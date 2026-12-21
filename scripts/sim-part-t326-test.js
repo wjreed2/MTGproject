@@ -24761,5 +24761,27 @@ row("op's Hill Giant and op2's Serra Angel become Treasure artifacts with the ma
   check('creatures again, the Angel flies', op.isCreature(hg) && op2.isCreature(sa) && [...(sa.def.keywords || [])].some(x => [].concat(x)[0] === 'flying'), [op.isCreature(hg), [...(sa.def.keywords || [])]]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (The Irencrag: "Whenever a legendary creature you control enters, you may have The Irencrag become a legendary Equipment artifact named
+// Everflame, Heroes' Legacy. If you do, it gains equip {3} and "Equipped creature gets +3/+3" and loses all other abilities."
+// (read/change_type.js sp.named + sp.gains; layers.js builds the new definition from the gained text after the loss, 613.1f))
+console.log("The Irencrag: becomes Everflame, Heroes' Legacy, an Equipment with equip {3} and +3/+3, its mana ability gone");
+row("a legendary creature enters: Everflame, legendary Equipment, no mana ability; equip {3} onto the Bears makes them 5/5; the AI equips it too", () => {
+  const H = mk({ me: ['The Irencrag', 'Isamaru, Hound of Konda', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ir = H.put('me:The Irencrag'); const gb = H.put('me:Grizzly Bears'); H.settle();
+  const is = H.put('me:Isamaru, Hound of Konda', 'hand'); g.move(is, 'battlefield'); H.settle(); H.settle();
+  check("named Everflame, Heroes' Legacy, a legendary Equipment artifact", ir.def.name === "Everflame, Heroes' Legacy" && ir.def.isEquipment && ir.def.isLegendary && ir.def.types.has('artifact'), [ir.def.name, ir.def.isEquipment, ir.def.isLegendary]);
+  check('its mana ability gone', !(ir.def.intrinsicMana || []).length && !ir.def.activated.some(r => /add/i.test((r.a && r.a.text) || r.text || '')), [ir.def.intrinsicMana, ir.def.activated.map(r => (r.a && r.a.text) || r.text)]);
+  const r = H.activate("me:Everflame, Heroes' Legacy", 0, { pool: ['C', 'C', 'C'], aim: gb });
+  check('equip {3} onto the Bears: 5/5', r === true && ir.attachedTo === gb && H.pt('me:Grizzly Bears') === '5/5', [r, ir.attachedTo && ir.attachedTo.def.name, H.pt('me:Grizzly Bears')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the AI, with three Wastes, equips Everflame in its main phase", () => {
+  const H = mk({ me: ['The Irencrag', 'Isamaru, Hound of Konda', 'Grizzly Bears', 'Wastes', 'Wastes', 'Wastes'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ir = H.put('me:The Irencrag'); H.put('me:Grizzly Bears'); for (let i = 0; i < 3; i++) H.put('me:Wastes'); H.settle();
+  const is = H.put('me:Isamaru, Hound of Konda', 'hand'); g.move(is, 'battlefield'); H.settle(); H.settle();
+  H.turn('me', { main1: () => { H.sim.makePilot({ interaction: 'fire' }).mainPhase(g); } });
+  check('attached to a creature of mine', !!(ir.attachedTo && g.bf.includes(ir.attachedTo)), H.log(/Everflame|attach/, 3));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

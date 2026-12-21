@@ -671,6 +671,9 @@ function formOf(a, e, def) {
   if (/^prepared$/.test(kw) && def && def.prepDef && /^(?:it|this creature|~) becomes prepared\.?$/i.test(text.trim()) && (!obj || (obj.or_self && !obj.types && !obj.text))) return { form: 'prepare_self' };
   // T180: the Treasure mana ability a "becomes a Treasure artifact with "…" and loses all other card types and abilities"
   // sentence gives (Vraska, Betrayal's Sting): read and given by change_type (sp.treasure, layers.js tokenMana)
+  // T326 (The Irencrag): the quoted ability a "become … Equipment … it gains equip {N} and "…" and loses all other abilities" change gives:
+  // the new shape's text (read/change_type.js sp.gains)
+  { const q = quoted(text).trim(); if (q && ((a && a.effects) || []).some(x => { if (!x || x === e || x.op !== 'change_type') return false; const r = require('./change_type').read(x, a, def); return !!(r && r.sp && typeof r.sp.gains === 'string' && r.sp.gains.split('\n').some(l => l.replace(/\.$/, '') === q.replace(/\.$/, ''))); })) return { form: 'by', by: 'change_type' }; }
   if (/^\{t\}, sacrifice this (?:artifact|token): add one mana of any color\.?$/i.test(quoted(text).trim()) && ((a && a.effects) || []).some(x => x && x !== e && x.op === 'change_type' && x.rd && x.rd.sp && x.rd.sp.treasure)) return { form: 'by', by: 'change_type' };
   // T326: "gain control of target … until the end of your next turn. It gains "This permanent can't be sacrificed" until the end
   // of your next turn." (Stilt-Man): the permanent the effect before it took, can't be sacrificed for that long (Game#sacProtected)
