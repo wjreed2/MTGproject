@@ -24180,5 +24180,31 @@ for (const ai of [true, false]) row(`Secret Invasion on Hill Giant: Serra Angel 
   check('Aura gone: Hill Giant again, Serra Angel back on the battlefield', hg.def.name === 'Hill Giant' && sa.zone === 'battlefield', [hg.def.name, sa.zone, H.log(/copy|return/, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Taskmaster, Mercenary Mimic: "At the beginning of your first main phase, until your next turn, Taskmaster becomes a copy of up to one
+// target creature on the battlefield or creature card in a graveyard, except his name is Taskmaster, Mercenary Mimic and he's a legendary
+// Human Mercenary Villain creature." (read/copy_permanent.js bfOrGy, onlyTypes, the duration ahead of the subject; effects.js become))
+console.log("Taskmaster: each first main phase, a copy of a creature or of a creature card in a graveyard until my next turn, keeping his name and type line");
+for (const pick of ['Serra Angel', 'Hill Giant']) row(`Taskmaster, person: copies ${pick === 'Serra Angel' ? "Serra Angel in op's graveyard: a 4/4 flyer" : "op's Hill Giant on the battlefield: a 3/3"}, named Taskmaster, a legendary Human Mercenary Villain`, () => {
+  const H = mk({ me: ['Taskmaster, Mercenary Mimic', 'Gray Ogre'], op: ['Serra Angel', 'Hill Giant'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); const tm = H.put('me:Taskmaster, Mercenary Mimic'); H.put('op:Serra Angel', 'graveyard'); H.put('op:Hill Giant'); H.settle();
+  H.ans.cards = pick;
+  H.turn('me', { stop: 'main2' });
+  check('offered both: the creature and the graveyard card', H.asked.some(a => /becomes a copy of \[Hill Giant, Serra Angel\]$/.test(a)), H.asked);
+  check(`a copy of ${pick}, still named Taskmaster, a legendary Human Mercenary Villain creature`, tm.cloneOf && tm.cloneOf.name === pick && tm.def.name === 'Taskmaster, Mercenary Mimic' && tm.def.isLegendary && tm.def.subtypes.join() === 'Human,Mercenary,Villain' && g.isCreature(tm), [tm.def.name, tm.cloneOf && tm.cloneOf.name, tm.def.subtypes]);
+  check(`${pick}'s P/T and keywords`, g.chars(tm).power === (pick === 'Serra Angel' ? 4 : 3) && g.hasKw(tm, 'flying') === (pick === 'Serra Angel'), [g.chars(tm)]);
+  H.turn('op', {});
+  check("still the copy during op's turn", tm.cloneOf && tm.cloneOf.name === pick, tm.cloneOf && tm.cloneOf.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Taskmaster, AI: a copy; at my next turn the copy ends before the trigger makes a new one', () => {
+  const H = mk({ me: ['Taskmaster, Mercenary Mimic', 'Gray Ogre'], op: ['Serra Angel', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const tm = H.put('me:Taskmaster, Mercenary Mimic'); H.put('op:Serra Angel', 'graveyard'); H.put('op:Hill Giant'); H.settle();
+  H.turn('me', { stop: 'main2' });
+  check('a copy, still named Taskmaster', !!tm.cloneOf && tm.def.name === 'Taskmaster, Mercenary Mimic', [tm.def.name, tm.cloneOf && tm.cloneOf.name]);
+  H.turn('op', {}); H.turn('me', { stop: 'main2' });
+  const L = H.log(/Taskmaster/, 12), ends = L.findIndex(l => /a copy effect ends/.test(l)), again = L.map(l => /becomes a copy of/.test(l)).lastIndexOf(true);
+  check('the old copy ended, then a new one', ends >= 0 && again > ends && !!tm.cloneOf, L);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

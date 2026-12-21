@@ -491,12 +491,18 @@ function becomeOf(s0, def, e, prev, src) {
   // T326 (Zygon Infiltrator): "… becomes a copy of that creature for as long as that creature remains tapped": until 'tapped'
   // (copy-fx.js endUntapped: it ends once that creature untaps or leaves the battlefield, 611.2b)
   let tapDur = false; { const u = / for as long as that creature remains tapped$/.exec(s); if (u && /\bcopy of that creature for/.test(s)) { tapDur = true; s = s.slice(0, u.index); } }
+  // ea806f (Taskmaster, Mercenary Mimic): "up to one target creature on the battlefield or creature card in a graveyard": either
+  // (effects.js bfOrGy: the battlefield's creatures and every graveyard's creature cards)
+  let bfOrGy = false; s = s.replace(/ target creature on the battlefield or creature card in a graveyard\b/, () => { bfOrGy = true; return ' target creature'; });
   // (T234: "you may have ~ become a copy of that creature" after an effect that chose it: Kimahri)
   const m = /^(?:then )?(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non-?[a-z]+ )?(?:(?:non-?[a-z]+ )?[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?(?: of the chosen (?:creature )?type| with an? counter on it)?|(it|that creature|that card|another creature you control|the sacrificed creature|the exiled creature|an? (?:[a-z]+ or )?[a-z]+ card from among those cards|an? (?:[a-z]+ )?card exiled with (?:it|~)))( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(s);
   if (!m) return null;
   const dur = pre || (m[9] ? m[9].trim().replace(/^until /, '') : null);
-  const rd = { form: 'become', may: /^(?:then )?you may\b/.test(s), other: !!m[3], until: tapDur ? (dur ? 'unread' : 'tapped') : dur === 'end of turn' ? 'eot' : dur === 'your next turn' ? 'next_turn' : null, upTo: !!m[2] };
+  const rd = { form: 'become', bfOrGy: bfOrGy || undefined, may: /^(?:then )?you may\b/.test(s), other: !!m[3], until: tapDur ? (dur ? 'unread' : 'tapped') : dur === 'end of turn' ? 'eot' : dur === 'your next turn' ? 'next_turn' : null, upTo: !!m[2] };
   if (rd.until === 'unread') return { unread: 'two durations: ' + s };
+  // (ea806f, Taskmaster: "At the beginning of your first main phase, until your next turn, Taskmaster becomes …": the duration ahead of
+  // the subject, outside the effect's words; the data's duration with the ability's words saying it)
+  if (!rd.until && !dur && e && e.duration === 'until_your_next_turn' && /\buntil your next turn, (?:~|this [a-z]+|it) becomes? a copy\b/.test(lc(src || '').split(nm).join('~').replace(new RegExp('\\b' + esc(short) + '\\b', 'g'), '~'))) rd.until = 'next_turn';
   if (tapDur && m[8] !== 'that creature') return { unread: 'for as long as that creature remains tapped: ' + s };
   // T326: "you may exile another target nontoken creature. If you do, this creature becomes a copy of that creature" (Identity
   // Thief): the creature the exile took, now a card in exile (608.2h: its copiable values as it last existed): 'moved'
@@ -568,8 +574,11 @@ function becomeOf(s0, def, e, prev, src) {
       x = x.replace(/"[^"]*"/g, q => qs.find(o => o.toLowerCase() === q) || q);
       const r = CT.exceptOf(x);
       if (r.unread) return { unread: 'becomes a copy, except: ' + x };
+      // (ea806f, Taskmaster: "he's a legendary Human Mercenary Villain creature": a whole type line, not "in addition" (707.9b): its
+      // card types and subtypes replace the copy's; "legendary" among the words is the supertype)
+      if (r.types && r.subs && !r.addTypes && !r.addSubs && /^it'?s an? [a-z ]+$/.test(x)) { if (r.subs.includes('legendary')) { r.legendary = true; r.subs = r.subs.filter(y => y !== 'legendary'); } r.onlyTypes = true; if (!r.subs.every(y => require('./filter').isSub(y))) return { unread: 'becomes a copy, except: ' + x }; }
       // (T234: its base size "it's 1/4" and quoted abilities "and has "…"": Cephalid Facetaker; exceptDef applies them, 707.9b)
-      for (const k of Object.keys(r)) if (!['notLegendary', 'addSubs', 'addTypes', 'kw', 'pt', 'abilities'].includes(k)) return { unread: 'becomes a copy, except: ' + x };
+      for (const k of Object.keys(r)) if (!['notLegendary', 'addSubs', 'addTypes', 'kw', 'pt', 'abilities'].concat(r.onlyTypes ? ['types', 'subs', 'legendary', 'onlyTypes'] : []).includes(k)) return { unread: 'becomes a copy, except: ' + x };
       if (r.addSubs && r.addSubs.includes('legendary')) { r.addSubs = r.addSubs.filter(y => y !== 'legendary'); if (!r.addSubs.length) delete r.addSubs; r.legendary = true; }
       rd.except = r;
     }
