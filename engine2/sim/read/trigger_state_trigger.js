@@ -79,6 +79,8 @@ function readEvent(t, cond, def) {
   // c5c34c (Risky Move): "When you gain control of this enchantment from another player, …": Game#takeControl's 'gained_control' about
   // this permanent, as it joins its new controller (also back to its owner from another player)
   if (/^when you gain control of this (?:enchantment|creature|artifact|permanent) from another player, /.test(t)) return { form: 'gained_control', hear: 'gained_control', condRead: true };
+  // c5c34c (Curator of Sun's Creation): 'Whenever you discover, …': effects.js discover's 'discovered' (701.57c: found a card or not), evt.n its value
+  if (/^whenever you discover, /.test(t)) return { form: 'discovered', hear: 'discovered', condRead: true };
   if (/^whenever you roll one or more dice, /.test(t)) return { form: 'dice', hear: 'die_roll', some: true, condRead: true };
   if (/^whenever you roll to visit your attractions, /.test(t)) return { form: 'dice', hear: 'die_roll', visit: true, condRead: true };   // trip3 ("Lifetime" Pass Holder: only a roll to visit, 701.52a; effects.js evt.visit)
   if ((m = /^whenever you roll your (second|third|fourth|fifth) die each turn,? /.exec(t + ' '))) return { form: 'dice', hear: 'die_roll', nth: { second: 2, third: 3, fourth: 4, fifth: 5 }[m[1]], condRead: true };   // T326 (Resolute Veggiesaur: effects.js rollDiceN evt.nth)
@@ -157,6 +159,7 @@ function fits(g, rd, evt, src) {
     b.heard = b.heard || []; if (b.heard.some(([s, r]) => s === src && r === rd)) return false; b.heard.push([src, rd]); return true;
   }
   if (rd.form === 'lost_control') return evt.obj === src;   // T326 (Coffin Queen)
+  if (rd.form === 'discovered') return evt.controller !== 'opp';   // c5c34c (Curator of Sun's Creation)
   if (rd.form === 'gained_control') return evt.obj === src && evt.controller !== 'opp';   // c5c34c (Risky Move)
   if (rd.form === 'opp_took') return evt.controller !== 'opp' && !!evt.taker && evt.taker !== g;   // e2 (Zidane)
   if (rd.form === 'coin') return (rd.lost ? evt.won === false : !!evt.won) && (rd.who === 'any' || evt.controller !== 'opp');

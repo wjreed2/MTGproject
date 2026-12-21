@@ -2104,7 +2104,7 @@ SPECIAL.discover = (def) => {
     // (T175: "If the discovered card's mana value is less than N, … equal to the difference": the amount read/amount.js reads
     // as discoverGap, effects.js discover keeps ctx.discovered)
     const gapRead = /\bif the discovered card'?s mana value is less than \d+, [^.]*\bequal to the difference\b/i.test(t) && (function has(es) { return (es || []).some(e => e && ((e.n && /^(?:equal to )?the difference$/i.test(String(e.n.formula || '').trim())) || has([].concat(e.sub || [], e.then || [], e.else || [])))); })(a.effects);   // the same words read/amount.js reads as discoverGap (that reader may run after this one)
-    if ((/\bdiscover(?:ed)? card\b|\bdiscover again\b/i.test(t) && !gapRead) || !discRead(a, def)) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
+    if ((/\bdiscover(?:ed)? card\b|\bdiscover again\b(?! for the same value)/i.test(t) && !gapRead) || !discRead(a, def)) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
     n++;
   }
   if (n) return { param: null, restriction: null, cost: null, n };

@@ -1263,6 +1263,11 @@ function staticOf(w, at, dt, def) {
   // borrows it, Game#exilePlayable)
   if ((m = /^(during your turn, )?you may play cards you don'?t own with ([a-z]+) counters on them from exile(, and mana of any type can be spent to cast those spells)?\.?$/.exec(at.split(/\.(?: |$)/)[0] + '.')) && t === (m[0].replace(/^during your turn, /, '').replace(/\.$/, '')))
     return { kind: 'cast_from', zone: 'exile_counter', counter: m[2], notOwn: true, yourTurn: !!m[1], lands: true, words: null, anyMana: !!m[3] };
+  // c5c34c (Draugr Necromancer): 'You may cast spells from among cards in exile your opponents own with ice counters on them, and you may spend
+  // mana from snow sources as though it were mana of any color to cast those spells': other players' cards (Game#syncExiledWith borrows
+  // them), spells only; snowAny: a coloured symbol of theirs may also be paid with mana from a snow source (Game#spellCost, mana.js '~S')
+  if ((m = /^you may cast spells from among cards in exile your opponents own with ([a-z]+) counters on them(, and you may spend mana from snow sources as though it were mana of any colou?r to cast those spells)?\.?$/.exec(at.trim())) && (!t || m[0].replace(/\.$/, '').startsWith(t.replace(/\.$/, ''))))
+    return { kind: 'cast_from', zone: 'exile_counter', counter: m[1], notOwn: true, yourTurn: false, lands: false, words: null, anyMana: false, snowAny: !!m[2] };
   // c5c34c (Haldan, Avid Arcanist): "You may play lands and cast noncreature spells from among cards you exiled that have fetch
   // counters on them, and you may spend mana as though it were mana of any color to cast those spells": any player's card, the
   // counter put by this player (o.ctrBy, effects.js put_counter in exile; Game#exilePlayable byYou)

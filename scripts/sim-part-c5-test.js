@@ -1977,5 +1977,50 @@ for (const story of [true, false]) row(`Bifur cast onto ${story ? 'two Sol Rings
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Draugr Necromancer: an opponent\'s nontoken creature that would die is exiled with an ice counter; you may cast those, snow mana as any colour');
+row("Draugr: op's Gray Ogre dies: exiled with an ice counter; my Hill Giant dies normally", () => {
+  const H = mk({ me: ['Draugr Necromancer', 'Hill Giant x20'], op: ['Gray Ogre', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Draugr Necromancer');
+  const ogre = H.put('op:Gray Ogre'), mine = H.put('me:Hill Giant');
+  o.destroy(ogre); g.destroy(mine); H.settle();
+  check('the Ogre in op\'s exile with an ice counter; my Giant in my graveyard', ogre.zone === 'exile' && o.you.exile.includes(ogre) && ((ogre.counters || {}).ice || 0) === 1 && mine.zone === 'graveyard', [ogre.zone, ogre.counters, mine.zone, H.log(/Ogre|ice|exile/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const snow of [true, false]) row(`Draugr: I cast op's iced Gray Ogre ({2}{R}) from exile with three ${snow ? 'Snow-Covered Forests: snow mana pays {R}' : 'Forests: no red mana, not castable'}`, () => {
+  const H = mk({ me: ['Draugr Necromancer', 'Snow-Covered Forest x3', 'Forest x3', 'Hill Giant x20'], op: ['Gray Ogre', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Draugr Necromancer');
+  for (let i = 0; i < 3; i++) H.put(snow ? 'me:Snow-Covered Forest' : 'me:Forest');
+  const ogre = H.put('op:Gray Ogre'); o.destroy(ogre); H.settle();
+  myTurn(H); g.syncExiledWith();
+  const px = g.you.exile.find(x => x.stolen && x.stolen.card === ogre);
+  const info = px && g.castable(px, 'exile'), r = !!info; if (info) g.cast(px, info); H.settle();
+  check(snow ? 'the Ogre cast: on my battlefield, under my control' : 'not castable', snow ? (!!r && g.bf.some(x => x.def.name === 'Gray Ogre')) : (!r && !g.bf.some(x => x.def.name === 'Gray Ogre')), [!!px, !!r, px && g.exilePlayable(px), px && JSON.stringify(g.spellCost(px, 'exile')), g.phase, H.t.active === g, g.bf.map(x => x.def.name + (x.tapped ? '(T)' : '')), H.log(/Ogre/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Draugr: only cards with ice counters: op's card exiled another way isn't castable", () => {
+  const H = mk({ me: ['Draugr Necromancer', 'Hill Giant x20'], op: ['Gray Ogre', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Draugr Necromancer');
+  const ogre = H.put('op:Gray Ogre'); o.move(ogre, 'exile'); o.flush && o.flush(); H.settle();
+  myTurn(H); g.syncExiledWith();
+  check('no borrowed copy of an exiled card without an ice counter', !g.you.exile.some(x => x.stolen && x.stolen.card === ogre), g.you.exile.map(x => x.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Curator of Sun's Creation: whenever you discover, discover again for the same value; once each turn");
+row("Curator: Geological Appraiser's discover 3 finds a Gray Ogre; Curator discovers 3 again: the second Ogre; a third discover this turn doesn't trigger it", () => {
+  const H = mk({ me: ['Curator of Sun\'s Creation', 'Geological Appraiser', 'Geological Appraiser', 'Gray Ogre x3', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Curator of Sun\'s Creation'); g.pilot.mayCast = () => true;
+  const lib = g.you.library, ogres = lib.filter(x => x.def.name === 'Gray Ogre');
+  for (const x of ogres) lib.splice(lib.indexOf(x), 1); lib.splice(0, 0, ogres[0], lib.find(x => x.def.name === 'Hill Giant'), ogres[1], ogres[2]);
+  const ga2 = lib.filter(x => x.def.name === 'Geological Appraiser')[1]; lib.splice(lib.indexOf(ga2), 1); g.move(ga2, 'hand');
+  myTurn(H);
+  H.cast('me:Geological Appraiser', { keepTurn: true }); H.settle();
+  const onBf = () => g.bf.filter(x => x.def.name === 'Gray Ogre').length;
+  check('two Gray Ogres cast by the two discovers', onBf() === 2, [onBf(), g.you.hand.map(x => x.def.name), g.you.exile.map(x => x.def.name), H.log(/discover|Curator|Ogre/, 10)]);
+  H.cast('me:Geological Appraiser', { keepTurn: true }); H.settle();
+  check('the second Appraiser\'s discover: the third Ogre, Curator not again (once each turn)', onBf() === 3 && H.log(/discover 3/, 20).length === 3, [onBf(), H.log(/discover 3/, 20)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -20053,6 +20053,7 @@ function runList0(g, list, ctx) {
         const D = dm.who === 'tucked_owner' ? ((tk && (g.table ? g.table.games : [g]).find(h => h.you.library.includes(tk))) || null) : g;
         if (!D) { ctx.prevDid = false; continue; }
         let n = dm.n === 'x' ? (dm.nOf === 'tucked_mv' ? (tk ? tk.def.mv || 0 : null) : dm.nOf === 'atk_power' ? null : F.quantity(g, e.n, ctx, null)) : dm.n;
+        if (dm.nOf === 'evt_n') n = ctx.evt && Number.isFinite(ctx.evt.n) ? ctx.evt.n : null;   // c5c34c (Curator of Sun's Creation): 'discover again for the same value'
         if (dm.nOf === 'cost_exiled_mv') n = ctx.costGyExiled && ctx.costGyExiled.length === 1 ? ctx.costGyExiled[0].def.mv || 0 : null;   // T326 (Ellie and Alan): the card the cost exiled (Game#activate)
         if (dm.nOf === 'atk_power') { const sj = (ctx.rec && ctx.rec.a && ctx.rec.a.trigger && ctx.rec.a.trigger.subject) || {}, ty = sj.types || [];   // T326 (Aloy): the attacking creatures of yours the trigger is about
           const ps = g.bf.filter(o => o.attacking && !o.phasedOut && g.isCreature(o) && (sj.typesAll ? ty.every(t => o.def.types.has(t) || (t === 'creature' && g.isCreature(o))) : !ty.length || ty.some(t => o.def.types.has(t)))).map(o => g.chars(o).power);
@@ -20071,6 +20072,7 @@ function runList0(g, list, ctx) {
         const rest = seen.filter(c => c.zone === 'exile');
         for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(D.rng() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
         for (const c of rest) D.move(c, 'library', { bottom: true });
+        D.emit('discovered', { n, card: hit || null });   // c5c34c (Curator of Sun's Creation): 701.57c, the player discovered N whether a card was found or not
         ctx.prevDid = !!hit; any = any || !!hit; continue;
       } }
     // "For each color, put a +1/+1 counter on a Dragon you control of that color. If you put counters on five Dragons this way, you win" (Call the Spirit Dragons).
