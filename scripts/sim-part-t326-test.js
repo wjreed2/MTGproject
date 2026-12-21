@@ -25786,5 +25786,32 @@ row("Bolt at op's Gray Ogre: the copy goes to a permanent of op2's (their Hill G
   check('Gray Ogre and op2\'s Hill Giant both died; op2\'s life untouched', !og.bf.some(o => o.def.name === 'Gray Ogre') && !o2.bf.some(o => o.def.name === 'Hill Giant') && o2.you.life === l2, [og.bf.map(o => o.def.name), o2.bf.map(o => o.def.name), H.log(/Bolt|copy|targets/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// T326 (Bloodthirsty Adversary): "When this creature enters, you may pay {2}{R} any number of times. When you pay this cost one or more
+// times, put that many +1/+1 counters on this creature, then exile up to that many target instant and/or sorcery cards with mana value 3
+// or less from your graveyard and copy them. You may cast any number of the copies without paying their mana costs." (read/repeat_for_each.js
+// 'paid_times', read/copy_spell.js cast_copy of 'exiled' all free)
+console.log("Bloodthirsty Adversary: paid twice, two counters, two graveyard spells exiled and cast free");
+row("enters with 6 spare mana: pays {2}{R} twice, 2 counters, Bolt and Shock exiled from the graveyard and cast as free copies", () => {
+  const H = mk({ me: ['Bloodthirsty Adversary', 'Lightning Bolt', 'Shock', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  const bolt = H.put('me:Lightning Bolt', 'graveyard'), shock = H.put('me:Shock', 'graveyard'); H.put('me:Divination', 'graveyard'); H.settle();
+  const lives = og.you.life + o2.you.life;
+  H.cast('me:Bloodthirsty Adversary', { pool: ['R', 'C', 'R', 'R', 'C', 'C', 'C', 'C'] }); H.settle();
+  const adv = H.find('me:Bloodthirsty Adversary', ['battlefield']);
+  check('paid twice', H.log(/pays \{2\}\{R\} × 2/, 20).length === 1, H.log(/pays|Adversary/, 10));
+  check('two +1/+1 counters', adv && ((adv.counters || {})['+1/+1'] || 0) === 2, adv && adv.counters);
+  check('Bolt and Shock exiled, Divination left (mv 3 but a sorcery: either may go; up to two)', bolt.zone === 'exile' && shock.zone === 'exile', [bolt.zone, shock.zone]);
+  check('5 damage dealt to opponents by the free copies', lives - (og.you.life + o2.you.life) === 5, [lives - (og.you.life + o2.you.life), H.log(/casts a copy|damage/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("no spare mana after casting it: pays nothing, no counters, nothing exiled", () => {
+  const H = mk({ me: ['Bloodthirsty Adversary', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const bolt = H.put('me:Lightning Bolt', 'graveyard'); H.settle();
+  H.cast('me:Bloodthirsty Adversary', { pool: ['R', 'C'] }); H.settle();
+  const adv = H.find('me:Bloodthirsty Adversary', ['battlefield']);
+  check('on the battlefield, no counters', adv && !((adv.counters || {})['+1/+1']), adv && adv.counters);
+  check('Bolt still in the graveyard', bolt.zone === 'graveyard', bolt.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -748,6 +748,13 @@ function read(e, a, def) {
   if (/^for each aura and equipment attached to [^,]+, create a token that'?s a copy of it attached to .+$/.test(s) && COPY_ATTACHED.test(lc((a && a.text) || ''))) {
     const rd0 = { form: 'copy_attached_made', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
   }
+  // T326 (Bloodthirsty Adversary): "you may pay {2}{R} any number of times. When you pay this cost one or more times, <the rest>" filed
+  // as a repeat whose condition is the payment: the Adversary cycle's reflexive step (603.12), its subs that step's effects with "that
+  // many" = the times paid (effects.js, as the data's branch on the payment)
+  if (e.condition && /^when you pay this cost one or more times[.,]?$/i.test(String(e.condition.text || '').trim()) && (e.sub || []).length
+    && /^any number of times you pay (?:\{[^}]+\})+$/i.test(String((e.n && e.n.formula) || '').trim()) && /\byou may pay (?:\{[^}]+\})+ any number of times\. when you pay this cost one or more times\b/.test(lc((a && a.text) || ''))) {
+    const rd0 = { form: 'paid_times', key, condRead: true }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
+  }
   // trip3 (Valgavoth's Onslaught): "Manifest dread X times" filed as a repeat of a reveal named "Manifest dread": the manifests themselves
   // (effects.js 'dread_times': manifestOf dread each time; ctx.blinked: "… on each of those creatures", read/put_counter.js)
   if (/^manifest dread (?:x|a|one|two|three|four|five|\d+) times$/.test(s) && (e.sub || []).length === 1 && e.sub[0] && e.sub[0].op === 'reveal' && /^manifest dread\.?$/i.test(String(e.sub[0].text || '').trim())) {

@@ -13952,7 +13952,7 @@ function exileBy(g, e, ctx, rd) {
       if (!f) return false;
       // (T326 batch E, Zethi: "up to X …, where X is the number of times Zethi was kicked": the effect's own counted X, not a spell's paid X)
       const xWhere = rd.nX && e.n && e.n.kind === 'variable' && !/^x$/i.test(String(e.n.formula || '').trim()) ? F.quantity(g, e.n, ctx, null) : null;
-      const n = rd.anyNumber ? 99 : rd.nX ? Math.max(0, xWhere != null ? xWhere : (ctx.x || 0)) : rd.n || 1, ff = Object.assign({}, f, { zone: null, controller: null, all: null }, rd.lastSub ? { rdLastSub: rd.lastSub } : {});   // (T326 rd.lastSub: Tamiyo planeswalker, filter.js)
+      const n = rd.anyNumber ? 99 : rd.thatMany ? Math.max(0, ctx.amount | 0) : rd.nX ? Math.max(0, xWhere != null ? xWhere : (ctx.x || 0)) : rd.n || 1, ff = Object.assign({}, f, { zone: null, controller: null, all: null }, rd.lastSub ? { rdLastSub: rd.lastSub } : {});   // (T326 rd.thatMany, Bloodthirsty Adversary: "up to that many target", the times paid; rd.lastSub: Tamiyo planeswalker, filter.js)
       const games = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).filter(h => rd.gy === 'you' ? h === g : rd.gy === 'opp' ? h !== g : true);
       const picks = chosen(g, e, ctx, () => {
         let cands = games.flatMap(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, ctx.src, ctx.evt && ctx.evt.obj)));
@@ -19405,7 +19405,8 @@ function runList0(g, list, ctx) {
     // this creature" (Intrepid Adversary, Tainted Adversary): the times chosen and paid as the ability resolves (the AI pays all
     // it can, the person is asked), then the reflexive trigger (603.12) with the rest of the ability, "that many" = the times paid.
     // (T326, Primal Adversary: the data files it as a branch on "When you pay this cost one or more times": its effects are the trigger's)
-    if (e.op === 'branch' && e.sub && e.condition && PAID_TIMES.test(String(e.condition.text || '').trim()) && !ctx.announcing) {
+    // (T326, Bloodthirsty Adversary: filed as a repeat_for_each on the payment, read/repeat_for_each.js 'paid_times': the same)
+    if ((e.op === 'branch' || (e.op === 'repeat_for_each' && e.rd && e.rd.form === 'paid_times')) && e.sub && e.condition && PAID_TIMES.test(String(e.condition.text || '').trim()) && !ctx.announcing) {
       const pm = /\byou may pay ((?:\{[^}]+\})+) any number of times\b/i.exec(String(ctx.abilityText || '') + ' ' + String(e.text || ''));
       if (!pm) { skip(g, ctx, 'condition: ' + e.condition.text); ctx.prevDid = false; continue; }
       let max = 0; while (max < 20 && g.planPay(parseCost(pm[1].repeat(max + 1)))) max++;
