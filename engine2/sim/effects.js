@@ -9758,6 +9758,20 @@ const OPS = {
       else if (!kept) g.note(`    leaves ${top.def.name} on top`);
       ctx.revealed = null; ctx.prevDid = kept; return true;
     }
+    // c5c34c (Curse of Inertia; read/modal.js): the attacking player (whose combat it is) may tap or untap a permanent: the AI taps the
+    // enchanted player's best untapped creature (a blocker), else untaps its own best tapped creature
+    if (rd.form === 'atk_toggle') {
+      if (ctx.announcing) return false;
+      const ag = (g.table && g.table.active) || g, foe = (ctx.src && ctx.src.enchantsPlayer) || null;
+      if (!ag || ag.eliminated) return false;
+      const all = [g].concat(g.table ? g.table.games.filter(h => h !== g && !h.eliminated) : []).flatMap(h => h.bf), ok = o => o.zone === 'battlefield' && legalTarget(g, o, ctx);
+      const pw = o => (o.home || g).power ? (o.home || g).power(o) : (o.def.power || 0);
+      const blk = foe && foe !== ag ? all.filter(o => (o.home || g) === foe && o.def.isCreature && !o.tapped && ok(o)).sort((x, y) => pw(y) - pw(x))[0] : null;
+      const own = blk ? null : all.filter(o => (o.home || g) === ag && o.def.isCreature && o.tapped && ok(o)).sort((x, y) => pw(y) - pw(x))[0];
+      const pick = blk || own, verb = blk ? 'tap' : 'untap';
+      if (!pick || (ag.pilot.chooseMay && !ag.pilot.chooseMay(ag, ctx, verb + ' ' + pick.def.name))) { g.note('    ' + ag.name + ' taps or untaps nothing'); ctx.prevDid = false; return false; }
+      const did = tapUntap(g, e, ctx, { words: verb }, [pick], verb); ctx.prevDid = did; return did;
+    }
     if (rd.form === 'kwact') {   // T326 (Corpseberry Cultivator; read/modal.js): "you may forage" alone: asked, performed (kwaction.js)
       if (ctx.announcing) return false;
       const KA = require('./kwaction'), ka = { k: 'kwact', act: rd.act, words: rd.words };

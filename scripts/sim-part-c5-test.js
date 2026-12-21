@@ -2148,5 +2148,33 @@ row("Audacious Swap on op's Hill Giant, op's library creatures: op casts the exi
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Curse of Inertia: whenever a player attacks enchanted player, that attacking player may tap or untap target permanent of their choice');
+row("Curse of Inertia on op; I attack op with Gray Ogre: I tap op's untapped Hill Giant (a blocker)", () => {
+  const H = mk({ me: ['Curse of Inertia', 'Gray Ogre', 'Hill Giant x20'], op: ['Hill Giant', 'Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const cu = H.put('me:Curse of Inertia'); cu.enchantsPlayer = o; H.put('me:Gray Ogre'); const hg = H.put('op:Hill Giant'); g.dirty(); H.settle();
+  H.ans.may = true;
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] });
+  check("op's Hill Giant was tapped by the trigger", H.log(/tap op's Hill Giant/).length > 0, [hg.tapped, H.log(/Inertia|tap|untap/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Curse of Inertia on op, op has no creatures; I attack op with Gray Ogre: I untap the Ogre", () => {
+  const H = mk({ me: ['Curse of Inertia', 'Gray Ogre', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const cu = H.put('me:Curse of Inertia'); cu.enchantsPlayer = o; const og = H.put('me:Gray Ogre'); g.dirty(); H.settle();
+  H.ans.may = true;
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] });
+  check('the Ogre was untapped by the trigger', H.log(/untap Gray Ogre/).length > 0, [og.tapped, H.log(/Inertia|tap|untap/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Curse of Inertia on op; op2 attacks me (not op): no trigger", () => {
+  const H = mk({ me: ['Curse of Inertia', 'Hill Giant x20'], op: ['Hill Giant x20'], op2: ['Gray Ogre', 'Hill Giant x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const cu = H.put('me:Curse of Inertia'); cu.enchantsPlayer = o; H.put('op2:Gray Ogre'); g.dirty(); H.settle();
+  H.turn('op2', { attack: [['op2:Gray Ogre', 'me']] });
+  check('nothing tapped or untapped by the curse', !H.log(/taps or untaps|untap Gray Ogre/).length && H.log(/Gray Ogre/).length > 0, [H.log(/Inertia|tap|untap|Ogre/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -164,6 +164,8 @@ function readChoice(e, words) {
   const w = lc(words).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
   const opts = e.modes.options;
   if (opts.every(o => Array.isArray(o) && o.length === 1 && o[0] && o[0].op === 'add_mana')) return { form: 'mana' };
+  // c5c34c (Curse of Inertia): "that attacking player may tap or untap target permanent of their choice": the attacking player's pick (effects.js atk_toggle)
+  if (opts.length === 2 && /^that attacking player may tap or untap target permanent of their choice\.?$/.test(w)) return { form: 'atk_toggle', asksMay: true };
   if (opts.length === 2 && /\btap or untap\b/.test(w) && !/\b(?:that|attacking) player may\b/.test(w)) return { form: 'choice' };
   // "Choose artifact, creature, or land. Tap all untapped permanents of the chosen type target player controls, or untap all tapped
   // permanents of that type that player controls." (Turnabout): the card type first (src.chosenCardType, filter.js "of the chosen
