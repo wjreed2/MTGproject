@@ -2976,5 +2976,45 @@ row("craft Throne with Colossal Dreadmaw, Merfolk Looter, Kitesail Freebooter an
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Ertai's Meddling: X can't be 0; target spell's controller exiles it with X delay counters; at each of that player's upkeeps a counter comes off; with none left the card goes back on the stack as the spell it was (its targets), not cast");
+function meddle(opSpell, aimOf, x) {
+  const H = mk({ me: ["Ertai's Meddling", 'Gray Ogre', 'Island x20'], op: [opSpell, 'Mountain x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const ogre = H.put('me:Gray Ogre');
+  opTurn(H);
+  H.t.running = true; H.cast('op:' + opSpell, { aim: aimOf ? aimOf(ogre) : undefined, hold: true, keepTurn: true });
+  H.cast("me:Ertai's Meddling", { x, hold: true, keepTurn: true });
+  H.t.running = false; H.settle();
+  const sp = o.you.exile.concat(o.you.graveyard, o.you.library, o.bf).find(c => c.def.name === opSpell);
+  return { H, g, o, ogre, sp };
+}
+row("op's Shock at my Gray Ogre, Ertai's Meddling X=2: Shock exiled with 2 delay counters, the Ogre lives; op's first upkeep: 1 left; op's second: Shock back on the stack at the Ogre, which dies", () => {
+  const { H, o, ogre, sp } = meddle('Shock', x => x, 2);
+  check('Shock exiled with 2 delay counters; the Ogre alive', sp.zone === 'exile' && sp.counters.delay === 2 && ogre.zone === 'battlefield', [sp.zone, sp.counters, ogre.zone, H.log(/Shock|Meddling|delay/, 6)]);
+  H.turn('op', {});
+  check("op's first upkeep: 1 delay counter left, still exiled", sp.zone === 'exile' && sp.counters.delay === 1, [sp.zone, sp.counters]);
+  H.turn('me', {}); H.turn('op', {});
+  check("op's second upkeep: Shock put back on the stack (not cast), 2 damage to the Ogre: it died; Shock in op's graveyard", ogre.zone === 'graveyard' && sp.zone === 'graveyard' && H.log(/op puts Shock onto the stack/).length === 1 && H.log(/cast Shock/).length === 1, [ogre.zone, sp.zone, H.log(/Shock|delay|Ogre/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's Hill Giant (a creature spell), Ertai's Meddling X=1: exiled with 1 delay counter; at op's next upkeep it goes back on the stack and enters the battlefield under op's control", () => {
+  const { H, o, sp } = meddle('Hill Giant', null, 1);
+  check('Hill Giant exiled with 1 delay counter', sp.zone === 'exile' && sp.counters.delay === 1, [sp.zone, sp.counters]);
+  H.turn('op', {});
+  check("op's upkeep: Hill Giant on op's battlefield (the card itself)", sp.zone === 'battlefield' && o.bf.includes(sp), [sp.zone, H.log(/Giant|delay/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Ertai's Meddling: X can't be 0 (with only {U}, not castable)", () => {
+  const H = mk({ me: ["Ertai's Meddling", 'Island x20'], op: ['Shock', 'Mountain x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const ogre = H.put('me:Island');
+  opTurn(H);
+  H.t.running = true; H.cast('op:Shock', { aim: g, hold: true, keepTurn: true });
+  const em = H.find("me:Ertai's Meddling", ['library', 'hand']); if (em.zone !== 'hand') g.move(em, 'hand');
+  g.you.pool.push('U'); const info = g.castable(em, 'hand'); g.you.pool.length = 0;
+  H.t.running = false;
+  check('not castable for X=0', !info || (info.x || 0) >= 1, info && info.x);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -3474,6 +3474,31 @@ const OPS = {
     const rd = RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'replace' || rd.form === 'hideaway' || rd.form === 'stack_instead') return false;   // read and done elsewhere
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'exile: ' + rd.unread); }
+    // c5c34c (Ertai's Meddling, read/exile.js meddle): the target spell, aimed as this goes on the stack; on resolution its
+    // controller exiles it with X delay counters (X: this spell's), the card remembering the spell as it was (Game#suspendUpkeep
+    // counts down at that player's upkeeps and puts it back on the stack); a copy leaves the stack and ceases to exist (707.10a)
+    if (rd.form === 'meddle') {
+      const T = g.table; if (!T) return false;
+      if (ctx.announcing) {
+        if (ctx.aim && ctx.aim.kind === 'spell') { ctx.picked.set(e, [ctx.aim]); return false; }
+        const cands = T.stack.filter(it => it.kind === 'spell' && it.obj && it.obj !== ctx.src && counterFits(e, it));
+        const it = cands.length ? (g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, cands, ctx.src) : cands[cands.length - 1]) : null;
+        if (it) ctx.picked.set(e, [it]);
+        return false;
+      }
+      const item = (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0]) || null;
+      if (!item || item.kind !== 'spell' || T.stack.indexOf(item) < 0) return false;
+      T.stack.splice(T.stack.indexOf(item), 1);
+      const sp = item.obj, who = item.g, n = Math.max(0, ctx.x || 0);
+      if (item.copy) { who.note(`    the copy of ${sp.def.name} leaves the stack and ceases to exist`); return true; }
+      if (sp.frontDef) { sp.def = sp.frontDef; sp.frontDef = null; }
+      (sp.home || who).move(sp, 'exile');
+      if (sp.zone !== 'exile') return true;
+      sp.counters = Object.assign({}, sp.counters, { delay: n });
+      sp.meddled = { who, info: item.info, ctx: item.ctx, moves: sp.moves || 0 };
+      who.note(`    ${who.name} exiles ${sp.def.name} with ${n} delay counter${n === 1 ? '' : 's'} on it`);
+      return true;
+    }
     if (rd.form === 'src_hand_random') {   // trip3 (Rona, Tolarian Obliterator; read/exile.js): the damage source's controller, a card at random from their hand
       if (ctx.announcing) return false;
       const ev = ctx.evt || {}, h = ev.sourceCtl || (ev.source && ev.source.home) || null;

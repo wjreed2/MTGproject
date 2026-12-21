@@ -5325,6 +5325,11 @@ class Game {
   /** Each suspended card this player owns triggers at their upkeep (702.62a). */
   suspendUpkeep() {
     for (const o of this.you.exile.slice()) if (this.suspendedNow(o)) this.queueDelayed(o, `${o.def.name} (suspend): remove a time counter`, { run: () => this.suspendTick(o) });
+    // c5c34c (Ertai's Meddling, effects.js exile 'meddle'): a card exiled from the stack with delay counters, at each upkeep of the
+    // player who controlled the spell: a delay counter off; with none left, that player puts it back on the stack as the spell it
+    // was (its targets, X and modes; not cast, 707.10-like: no cast triggers)
+    for (const h of this.table ? this.table.games : [this]) for (const o of h.you.exile.slice()) if (o.meddled && o.meddled.who === this && o.meddled.moves === (o.moves || 0))
+      this.queueDelayed(o, `${o.def.name} (Ertai's Meddling): remove a delay counter`, { run: () => this.meddleTick(o) });
     // T326 (Darigaaz Reincarnated, read/reanimate.js selfTickOf): its own "if this card is exiled with an egg counter on it" upkeep
     for (const o of this.you.exile.slice()) { const k = o.def && RRE_TICK.selfTickOf(o.def); if (k && !o.faceDown && !(o.home && o.home !== this) && ((o.counters || {})[k] || 0) > 0) this.queueDelayed(o, `${o.def.name}: remove an ${k} counter`, { run: () => {
       if (o.zone !== 'exile' || !((o.counters || {})[k] > 0)) return;
@@ -5360,6 +5365,19 @@ class Game {
     this.note(`${o.def.name} is cast from exile (${less} less)`);
     this.cast(o, info);
     if (o.zone === 'exile') { o.playableUntil = pu; o.playLess = pl; }
+  }
+  /** c5c34c (Ertai's Meddling): a delay counter off the exiled card; with none on it, it goes back on the stack as the spell it was. */
+  meddleTick(o) {
+    const m = o.meddled;
+    if (!m || o.zone !== 'exile' || m.moves !== (o.moves || 0)) return;
+    if ((o.counters.delay || 0) > 0) { o.counters.delay--; this.note(`    ${o.def.name}: a delay counter is removed (${o.counters.delay} left)`); }
+    if ((o.counters.delay || 0) > 0 || !this.table) return;
+    o.meddled = null;
+    const ctx = m.ctx || { src: o, spell: true }, info = m.info || {};
+    (o.home || this).move(o, 'stack');
+    const d = o.def, effs = d.isPermanent ? [] : d.statics.flatMap(rec => rec.a.effects || []);
+    this.note(`${this.name} puts ${d.name} onto the stack (Ertai's Meddling)`);
+    this.table.push({ kind: 'spell', g: this, obj: o, info, effs, ctx, aim: ctx.aim, resolve: () => this._resolveSpell(o, info, ctx) });
   }
   /** Suspend's upkeep trigger resolving: a time counter off; the last one off triggers the cast (702.62a). */
   suspendTick(o) {

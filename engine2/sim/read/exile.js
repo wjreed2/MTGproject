@@ -137,6 +137,17 @@ function read(e, a, def, cl) {
   // e2 (Lich's Mastery): "exile a permanent you control or a card from your hand or graveyard": one of yours from any of those
   // zones, your choice (effects.js 'own_any')
   if (/^exile a permanent you control or a card from your hand or graveyard$/.test(words)) { rd.form = 'own_any'; return rd; }
+  // c5c34c (Ertai's Meddling): "Target spell's controller exiles it with X delay counters on it. At the beginning of each of that
+  // player's upkeeps, if that card is exiled, remove a delay counter from it. If the card has no delay counters on it, the player
+  // puts it onto the stack as a copy of the original spell.": the spell off the stack into exile with X delay counters (effects.js
+  // exile 'meddle'), its upkeep countdown Game#suspendUpkeep's, the card put back on the stack with the spell's targets, X and
+  // modes (not cast); the counters, the upkeep branch and its copy are this reading's (rdBy)
+  if (/^target spell'?s controller exiles it with x delay counters on it$/.test(words) && /\bat the beginning of each of that player'?s upkeeps, if that card is exiled, remove a delay counter from it\. if the card has no delay counters on it, the player puts it onto the stack as a copy of the original spell\b/.test(at)) {
+    rd.form = 'meddle';
+    const mark = xs => { for (const x of xs || []) if (x && x !== e) { try { Object.defineProperty(x, 'rdBy', { value: 'exile', enumerable: false, configurable: true, writable: true }); } catch (_) {} mark(x.sub); } };
+    mark((a && a.effects) || []);
+    return rd;
+  }
   // trip3 (Expose the Culprit): "Exile any number of face-up creatures you control with disguise in a face-down pile, shuffle that pile,
   // then cloak them.": the creatures chosen, exiled and cloaked again in a random order (effects.js exile 'disguise_pile'); the
   // data's "then cloak them" after it is this reading's (rdBy)
