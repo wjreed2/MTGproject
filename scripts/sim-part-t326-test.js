@@ -24540,5 +24540,27 @@ row("op's Llanowar Elves tapped for mana: no counter (Tyvar grants only my creat
   check('tapped; no counter', le.tapped && !((le.counters || {})['+1/+1']), [le.tapped, le.counters]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Ravenloft Adventurer: "If a creature an opponent controls would die, instead exile it and put a hit counter on it." (read/replacement.js
+// GY counter, Game#move gzCounter) / "Whenever this creature attacks, if you've completed a dungeon, defending player loses 1 life for
+// each card they own in exile with a hit counter on it." (read/amount.js t274 defExCtr))
+console.log("Ravenloft Adventurer: an opponent's dying creature is exiled with a hit counter; the attack trigger counts them");
+{
+  const run = (dungeon, kill) => {
+    const H = mk({ me: ['Ravenloft Adventurer', 'Lightning Bolt'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), op = H.G('op'); const rv = H.put('me:Ravenloft Adventurer'); const hg = H.put('op:Hill Giant'); H.settle();
+    if (kill) { H.cast('me:Lightning Bolt', { pool: 'R', aim: 'op:Hill Giant' }); H.settle(); }
+    if (dungeon) g.dungeonsDone = 1; rv.sick = false;
+    const before = op.you.life; H.turn('me', { attack: [['me:Ravenloft Adventurer', 'op']] });
+    return { H, hg, lost: before - op.you.life };
+  };
+  row('Bolt kills op\'s Hill Giant: exiled with a hit counter; attack with a dungeon done: 1 more life lost than without', () => {
+    const a = run(true, true), b = run(false, true), c = run(true, false);
+    check('Hill Giant in exile with 1 hit counter', a.hg.zone === 'exile' && (a.hg.counters || {}).hit === 1, [a.hg.zone, a.hg.counters]);
+    check('the replacement is logged', a.H.log(/Hill Giant is exiled instead \(Ravenloft Adventurer\)/).length === 1, a.H.log(/Hill Giant/, 3));
+    check('dungeon done, 1 hit card: combat + 1', a.lost === b.lost + 1, [a.lost, b.lost]);
+    check('dungeon done, no hit card: combat only', c.lost === b.lost, [c.lost, b.lost]);
+    check('no gaps', [a, b, c].every(x => x.H.skips().length === 0), [a.H.skips(), b.H.skips(), c.H.skips()]);
+  });
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

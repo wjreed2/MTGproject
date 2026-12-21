@@ -1135,6 +1135,7 @@ function amount274(g, r, ctx) {
     case 'poolUnits': return me.you.pool.length;   // T342: the unspent mana its controller has (Doubling Cube: 701.10f adds that many again)
     case 'oppCards': return opps.reduce((k, h) => k + h.you[r.zone].filter(c => cardFit(c, r.cardType)).length, 0);
     case 'tpPerms': return null;   // T295: counted by quantity (the player chosen as a target, keyed on the amount)
+    case 'defExCtr': { const d = defendingGame(g, src, obj); if (!d || d === 'many') return d === 'many' ? null : 0; return d.you.exile.filter(o => o && (o.counters || {})[r.kind] > 0).length; }   // T326 (Ravenloft Adventurer)
     case 'defPerms': { const d = defendingGame(g, src, obj); if (!d || d === 'many') return d === 'many' ? null : 0; return d.bf.filter(o => ppFits(d, o, r.nn, src)).length; }
     case 'ctrsYou': return me.bf.filter(o => (!r.other || o !== src) && ppFits(me, o, r.nn, src)).reduce((k, o) => k + Object.entries(o.counters || {}).filter(([c, v]) => v > 0 && (!r.kind || c === r.kind)).reduce((a, [, v]) => a + v, 0), 0);
     case 'ctrKinds': { const ks = new Set(); for (const o of me.bf) if (ppFits(me, o, r.nn, src)) for (const [c, v] of Object.entries(o.counters || {})) if (v > 0) ks.add(c); return ks.size; }
