@@ -1014,6 +1014,10 @@ function readReduction(e, a, def) {
   // Analyst): any spell with {X}, only while none of yours with {X} was cast before it this turn (Game#spellCost castLog)
   { const q = a.kind === 'static' && /^the first spell you cast with \{x\} in its mana cost each turn costs \{\d+\} less to cast(?: for each [^.]+)?\.?$/i.exec(trim(at || text)); if (q) return { scope: 'spells', filter: {}, firstX: true }; }
   let filter = a.applies_to || (e.target && e.target.object) || null;
+  // trip3 (Spectacle Mage: "Instant and sorcery spells you cast with mana value 5 or greater"): the data's types say only 'spell'
+  // and its words name the card types: those types (either), the words after them the rest of the scope
+  { const tm = filter && filter.text && (filter.types || []).join() === 'spell' && /^(instant|sorcery|creature|artifact|enchantment|planeswalker) (?:and|or|and\/or) (instant|sorcery|creature|artifact|enchantment|planeswalker) (spells?\b.*)$/i.exec(String(filter.text).trim());
+    if (tm) filter = Object.assign({}, filter, { types: [lc(tm[1]), lc(tm[2])], text: tm[3] }); }
   if (!filter) { const sc = scopeFromText(text || at); if (sc) filter = sc.filter; }
   if (!filter && a.kind === 'static' && /^spells you cast cost \{w\}\{u\}\{b\}\{r\}\{g\} less to cast\.?$/i.test(trim(at || text))) filter = {};   // trip3 (Aang, Master of Elements): every spell of yours; the cut is the coloured symbols (cutSymbols; a pip the spell lacks takes nothing, 601.2f)
   // trip3 (Henzie "Toolbox" Torre): "Blitz costs you pay cost {1} less for each time you've cast your commander from the command zone this

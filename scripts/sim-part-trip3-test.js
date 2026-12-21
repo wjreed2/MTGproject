@@ -2987,6 +2987,18 @@ row('Elektra, Femme Fatale: "you may have her deal 2 damage to you. When you do,
   }
 });
 
+row('Spectacle Mage: instant and sorcery spells with mana value 5 or greater cost {1} less: Overrun on 4 mana; not Serra Angel (a creature) nor Divination (3)', () => {
+  for (const mage of [true, false]) {
+    const H = mk({ me: ['Spectacle Mage', 'Overrun', 'Serra Angel', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); if (mage) H.put('me:Spectacle Mage');
+    const r = {};
+    for (const [n, pool] of [['Overrun', ['G', 'G', 'G', 'C']], ['Serra Angel', ['W', 'W', 'C', 'C']], ['Divination', ['U', 'C']]]) {
+      const o = H.put('me:' + n, 'hand'); g.you.pool.length = 0; for (const m of pool) g.you.pool.push(m); r[n] = !!g.castable(o); g.you.pool.length = 0; }
+    check((mage ? 'with' : 'without') + ' the Mage: Overrun ' + (mage ? '' : 'not ') + 'castable, the others not', r.Overrun === mage && !r['Serra Angel'] && !r.Divination, r);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
