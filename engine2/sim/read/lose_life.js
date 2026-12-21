@@ -9,6 +9,10 @@ function read(e, a, def, where) {
   const key = [e.text || '', f, e.target && e.target.who, at.length, where || ''].join('|');
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = { key, dw: e.target ? e.target.who : undefined, form: 'lose', amount: null };
+  // trip3 (The Celestial Toymaker): "each opponent loses 2 life for each spell or ability that caused … into a pile this turn": the data's
+  // formula keeps the count only; the life per spell or ability is the words' (effects.js lifeAmount rd.per)
+  { const pm = /^for each spell or ability that caused one or more players to guess or to group cards or permanents into a pile this turn$/.test(f) && new RegExp('\\bloses? (\\d+|two|three|four|five) life ' + f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').exec(lc(at));
+    if (pm) rd.per = ({ two: 2, three: 3, four: 4, five: 5 })[pm[1]] || +pm[1]; }
   // T326 (Mages' Contest): "You and target spell's controller bid life. You start the bidding with a bid of 1. In turn order, each player
   // may top the high bid. The bidding ends if the high bid stands. The high bidder loses life equal to the high bid.": the bidding
   // (effects.js lifeOp 'bid_life': ctx.bidWon for read/branch.js 'bid_won'); the spell is the counter's target after it

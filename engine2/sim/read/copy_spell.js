@@ -521,6 +521,19 @@ function walkAbility(a, def) {
   // (T326: the list that holds an effect, a branch's included)
   const listOf = (l, x) => { if (!Array.isArray(l)) return null; if (l.includes(x)) return l; for (const y of l) { const r = y && (listOf(y.sub, x) || listOf(y.then, x) || listOf(y.else, x)); if (r) return r; } return null; };
   let nx2 = null;
+  // trip3 (Spellweaver Volute): "copy the enchanted instant card. You may cast the copy without paying its mana cost. If you do, exile the
+  // enchanted card and attach this Aura to another instant card in a graveyard.": the card this Aura enchants in a graveyard (its
+  // enchantsCard), copied and cast free; the "if you do" branch is this one's (effects.js cast_copy of 'enchanted' rd.thenMove)
+  for (const e of es) {
+    if (lc(e.text || '').replace(/\.$/, '') !== 'copy the enchanted instant card') continue;
+    const i = list.indexOf(e), nx = i >= 0 ? list[i + 1] : null, subs = nx && nx.op === 'branch' ? nx.sub || [] : [];
+    if (!(nx && /^you may cast the copy without paying its mana cost\. if you do\.*$/i.test(String((nx.condition && nx.condition.text) || '').trim()) && subs.length === 2
+      && /^exile the enchanted card\.?$/i.test(String(subs[0].text || '').trim()) && /^attach this aura to another instant card in a graveyard\.?$/i.test(String(subs[1].text || '').trim()))) continue;
+    if (!(def && require('./keyword').enchantOf(def) && require('./keyword').enchantOf(def).card)) continue;
+    e.rd = Object.assign(e.rd || {}, { form: 'cast_copy', of: 'enchanted', free: true, thenMove: true }); delete e.rd.by; delete e.rd.unread;
+    Object.defineProperty(nx, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
+    for (const x of subs) Object.defineProperty(x, 'rdBy', { value: 'copy_spell', enumerable: false, configurable: true, writable: true });
+  }
   for (const e of es) {
     if (!e.rd || !((e.rd.form === 'by' && e.rd.by === 'cast_copy') || (e.rd.form === 'unread' && e.rd.unread === 'copy them'))) continue;   // (T326: Tamiyo's "copy them", below)
     const i = list.indexOf(e), nx = i >= 0 ? list[i + 1] : null;

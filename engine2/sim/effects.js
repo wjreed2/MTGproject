@@ -68,6 +68,15 @@ function pileSplit(forG, cards) {
   for (let mask = 0; mask < (1 << cards.length); mask++) { let a = 0, b = 0; for (let i = 0; i < cards.length; i++) if (mask & (1 << i)) a += v[i]; else b += v[i]; const take = Math.max(a, b); if (!best || take < best.take) best = { mask, take }; }
   return cards.filter((_, i) => !!(best.mask & (1 << i)));
 }
+/** trip3 (The Celestial Toymaker): this spell or ability caused players to group cards or permanents into piles, or to guess, this turn:
+ *  recorded once per resolution (the root of its ctx), for "for each spell or ability that caused … this turn" (filter.js turnTally 'piles') */
+function pileMark(g, ctx) {
+  if (!ctx || ctx.announcing) return;
+  let r = ctx; for (let p = Object.getPrototypeOf(r); p && p !== Object.prototype; p = Object.getPrototypeOf(r)) r = p;
+  const T = g.table || g, k = g.table ? g.table.turnId() : g.turnKey;
+  if (!T.pileTurn || T.pileTurn.k !== k) T.pileTurn = { k, ids: new Set() };
+  T.pileTurn.ids.add(r);
+}
 /** T19: the value of a pile for its chooser (pilot.choosePile). */
 function pileValue(g, cs) { return cs.reduce((n, o) => n + Math.max(0.1, (g.pilot.cardValue ? g.pilot.cardValue(g, o) : 1) || 0.1), 0); }
 function factOrFiction(g, cards) {
@@ -2359,7 +2368,7 @@ function drawPiles(g, e, ctx, rd) {
   if (opps.length) {
     const sep = (opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, 'separates the cards into two piles') : opps[0]) || opps[0];
     const h = sep.game;
-    let pa = h.pilot.chooseSeparatePiles ? h.pilot.chooseSeparatePiles(h, cands, g, ctx.src) : null;
+    pileMark(g, ctx); let pa = h.pilot.chooseSeparatePiles ? h.pilot.chooseSeparatePiles(h, cands, g, ctx.src) : null;
     if (!Array.isArray(pa)) pa = [];
     pa = cands.filter(o => pa.includes(o)); const pb = cands.filter(o => !pa.includes(o));
     const k = g.pilot.choosePile ? g.pilot.choosePile(g, pa, pb, ctx.src) : 0;
@@ -2371,7 +2380,7 @@ function drawPiles(g, e, ctx, rd) {
     const os = g.table ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
     if (!os.length) return skip(g, ctx, 'piles: an opponent chooses, and there is none');
     const h = ((os.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, os, 'chooses the pile for your hand') : os[0]) || os[0]).game;
-    let pa = g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cands, g, ctx.src) : null;
+    pileMark(g, ctx); let pa = g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cands, g, ctx.src) : null;
     if (!Array.isArray(pa)) pa = [];
     pa = cands.filter(o => pa.includes(o)); const pb = cands.filter(o => !pa.includes(o));
     const k = h.isHuman && h.pilot.choosePile ? h.pilot.choosePile(h, pa, pb, ctx.src, 'other_hand', g) : (pileValue(g, pb) < pileValue(g, pa) ? 1 : 0);
@@ -2935,7 +2944,7 @@ const OPS = {
       if (!cs.length) { g.note(`    ${h.name} controls no creatures`); return false; }
       // you separate (the AI: piles as even as can be for that player, so the one it gives up is worth the most; past 14 the strongest alternate)
       const greedy = () => { const v = o => Math.max(0.1, (h.pilot.cardValue ? h.pilot.cardValue(h, o) : 1) || 0.1); return cs.slice().sort((x, y) => v(y) - v(x)).filter((_, k) => k % 2 === 0); };
-      const sp = (g.isHuman && g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cs.slice(), h, ctx.src) : null) || (cs.length > 14 ? greedy() : pileSplit(h, cs));
+      pileMark(g, ctx); const sp = (g.isHuman && g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cs.slice(), h, ctx.src) : null) || (cs.length > 14 ? greedy() : pileSplit(h, cs));
       const a0 = (sp || []).filter(o => cs.includes(o)), b0 = cs.filter(o => !a0.includes(o));
       // that player chooses the pile destroyed: the one worth less to it (pilot.choosePile 'sacrifice'; the person is asked)
       const pick = h.pilot.choosePile ? h.pilot.choosePile(h, a0, b0, ctx.src, 'sacrifice') : (pileValue(h, b0) > pileValue(h, a0) ? 0 : 1);
@@ -2956,7 +2965,7 @@ const OPS = {
         if (!ls.length) continue;
         // the separating player: the AI makes the piles even (pileSplit; past 14 lands the best alternate), the person is asked
         const greedy = () => { const v = o => Math.max(0.1, (h.pilot.cardValue ? h.pilot.cardValue(h, o) : 1) || 0.1); return ls.slice().sort((x, y) => v(y) - v(x)).filter((_, k) => k % 2 === 0); };
-        const sp = (h.isHuman && h.pilot.chooseSeparatePiles ? h.pilot.chooseSeparatePiles(h, ls.slice(), h, ctx.src) : null) || (ls.length > 14 ? greedy() : pileSplit(h, ls));
+        pileMark(g, ctx); const sp = (h.isHuman && h.pilot.chooseSeparatePiles ? h.pilot.chooseSeparatePiles(h, ls.slice(), h, ctx.src) : null) || (ls.length > 14 ? greedy() : pileSplit(h, ls));
         const a0 = (sp || []).filter(o => ls.includes(o)), b0 = ls.filter(o => !a0.includes(o));
         const os = h.livingOpps ? h.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
         const p = os.length > 1 && h.isHuman && h.pilot.chooseNamedOpp ? h.pilot.chooseNamedOpp(h, os, 'chooses which of your piles is destroyed') || os[0] : os[0], c = p && p.game;
@@ -4357,7 +4366,7 @@ const OPS = {
       const seats = all.slice(i0).concat(all.slice(0, i0));   // starting with you
       const own = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || h) === h);
       // each player separates theirs (a person is asked when the pilot can; the AI spreads them by worth, round-robin)
-      const piles = seats.map(h => { const ps = own(h); let p3 = h.pilot.chooseThreePiles ? h.pilot.chooseThreePiles(h, ps, ctx.src) : null;
+      pileMark(g, ctx); const piles = seats.map(h => { const ps = own(h); let p3 = h.pilot.chooseThreePiles ? h.pilot.chooseThreePiles(h, ps, ctx.src) : null;
         if (!Array.isArray(p3) || p3.length !== 3) { p3 = [[], [], []]; ps.slice().sort((x, y) => pileValue(h, [y]) - pileValue(h, [x])).forEach((o, k) => p3[k % 3].push(o)); }
         return p3.map(l => l.filter(o => ps.includes(o))); });
       let any = false;
@@ -4506,7 +4515,7 @@ const OPS = {
       const plans = [];
       for (const h of order.filter(x => x !== g && !x.eliminated && !x.over)) {
         const cands = h.bf.filter(o => h.isCreature(o));
-        let pa = h.pilot.chooseSeparatePiles ? h.pilot.chooseSeparatePiles(h, cands, h, ctx.src) : null;
+        pileMark(g, ctx); let pa = h.pilot.chooseSeparatePiles ? h.pilot.chooseSeparatePiles(h, cands, h, ctx.src) : null;
         if (!Array.isArray(pa)) pa = [];
         pa = cands.filter(o => pa.includes(o)); const pb = cands.filter(o => !pa.includes(o));
         const k = g.pilot.choosePile ? g.pilot.choosePile(g, pa, pb, ctx.src, 'they_sacrifice', h) : 0;
@@ -4527,7 +4536,7 @@ const OPS = {
       const h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game && !p.opp.game.eliminated ? p.opp.game : null);
       if (!h) return false;
       const cands = h.bf.slice();
-      let pa = g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cands, h, ctx.src) : null;
+      pileMark(g, ctx); let pa = g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cands, h, ctx.src) : null;
       if (!Array.isArray(pa)) pa = [];
       pa = cands.filter(o => pa.includes(o)); const pb = cands.filter(o => !pa.includes(o));
       const k = h.pilot.choosePile ? h.pilot.choosePile(h, pa, pb, ctx.src, 'sacrifice') : 0;
@@ -5724,7 +5733,9 @@ const OPS = {
     // and coin triggers through F.flipCoins), then the amount counts the wins (read/amount.js coinWins)
     { const cw = !ctx.announcing && e.n && e.n.kind === 'variable' && /^flip (two|three|four|five|\d+) coins[;.,] for each flip you win$/i.exec(String(e.n.formula || '').trim());
       if (cw) { const k = { two: 2, three: 3, four: 4, five: 5 }[cw[1].toLowerCase()] || +cw[1]; let w = 0; for (let i = 0; i < k; i++) w += F.flipCoins(g, ctx, ctx.src, { until: false }).w; ctx.coinWins = w; } }
-    const tok = rd.token || e.token;
+    let tok = rd.token || e.token;
+    // trip3 (The Book of Vile Darkness, read/create_token.js exiledTrigs): the triggered abilities of the cards its cost exiled
+    if (rd.exiledTrigs) { const ex = (ctx.exiledWay || []).filter(o => o && o.def); tok = Object.assign({}, tok, { _predefAbilities: [].concat(...ex.map(o => (o.def.abilities || []).filter(a => a && a.kind === 'triggered'))), _predefKey: ex.map(o => o.def.name).sort().join('|') }); }
     switch (rd.form) {
       case 'modify': return false;                                   // a replacement: Game#rules reads it (616)
       case 'attraction': if (!ctx.announcing) g.note(`    ${g.name} has no Attraction deck: no Attraction is opened`); return false;   // 701.51a (read/create_token.js)
@@ -8029,7 +8040,7 @@ const OPS = {
       if (!h || !h.you) return false;
       // (the AI guesses the creature card of most mana value left in its own library: the one most worth taking)
       const guess = () => { const cs = h.you.library.concat(ctx.last || []).filter(o => o && o.def && o.def.isCreature); cs.sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0)); return cs.length ? cs[0].def.name : 'Grizzly Bears'; };
-      ctx.tpName = (h.isHuman && h.pilot.chooseCardName ? h.pilot.chooseCardName(h, ctx.src, { kind: 'card_name' }, { nameFrom: h }) : null) || guess();
+      pileMark(g, ctx); ctx.tpName = (h.isHuman && h.pilot.chooseCardName ? h.pilot.chooseCardName(h, ctx.src, { kind: 'card_name' }, { nameFrom: h }) : null) || guess();
       g.note(`    ${h.name} chooses the name ${ctx.tpName}`);
       return true;
     }
@@ -8102,6 +8113,13 @@ const OPS = {
     if (rd.afterMay && ctx.prevDid === false && !ctx.announcing) return false;   // T41: "you may remove those counters and transform it": the removal (asked) was declined
     if (rd.form === 'solve') { if (ctx.announcing) return false; if (!src || src.zone !== 'battlefield' || src.solved) return false; src.solved = true; g.dirty(); g.note(`    ${src.def.name} is solved`); return true; }   // e2 (the Cases, 719.3b)
     if (rd.form === 'ct') return shapeOp(g, e, ctx, rd.ct);       // P23c: a type change filed as transform_flip (read/transform_flip.js)
+    // trip3 (meld, 701.42; read/transform_flip.js 'meld'): exile this permanent and its partner, then meld them (Game#meld)
+    if (rd.form === 'meld') {
+      if (ctx.announcing) return false;
+      const mate = F.meldPair(g, src, rd);
+      if (!mate) { g.note(`    ${src ? src.def.name : 'it'}: no ${rd.partner} to meld with`); return false; }
+      return g.meld(src, mate, rd);
+    }
     if (e.rdPrep) return ctx.announcing ? false : prepareSelf(g, ctx);   // T8: "this creature becomes prepared" filed as transform_flip (read/keyword.js SPECIAL.prepared)
     // e2 (Ghostly Dancers): "unlock a locked door of a Room you control": one of your Rooms with a locked door, unlocked without paying (709.5; Game#unlock free)
     if (rd.form === 'by' && rd.by === 'rooms' && /^unlock a locked door of a room you control\.?$/i.test(String(e.text || '').trim())) {
@@ -8750,6 +8768,7 @@ const OPS = {
     const put = (w, h) => {
       if (w.attachedTo === h) return false;                                            // already there: nothing happens (701.3b)
       w.attachedTo = h; w.ts = require('./blank').stamp(g); g.dirty();
+      if (w.def.isEquipment && w.def.shapeOf && !w.def.shapeOf.isEquipment) w.shapeEquip = true; else if (w.shapeEquip) w.shapeEquip = false;   // trip3 (Bludgeon Brawl): an Equipment only by a type change (Game#sba 704.5p)
       g.note(`    attach ${w.def.name} to ${h.def.name}`);
       return true;
     };
@@ -8812,6 +8831,17 @@ const OPS = {
       w.attachedTo = null; w.ts = require('./blank').stamp(g); g.dirty();
       ctx.last = [host];
       return true;
+    }
+    // trip3 (Tempting Licid, read/attach.js 'licid'): a target creature (not itself) chosen as the ability is activated; the Licid,
+    // an Aura now (change_type 'licid' before this), is attached to it
+    if (rd.form === 'licid') {
+      const src = ctx.src;
+      const cands = g.bf.concat(g.foreignBf()).filter(o => o !== src && o.zone === 'battlefield' && (o.home || g).isCreature(o) && legalTarget(g, o, ctx));
+      const picks = chosen(g, e, ctx, () => cands.length ? (g.pilot.chooseLicidHost ? [g.pilot.chooseLicidHost(g, src, cands)].filter(Boolean) : g.pilot.chooseCreatures(g, cands, 1, 'attach', ctx).slice(0, 1)) : []);
+      if (ctx.announcing) return false;
+      const host = (picks || []).find(o => cands.includes(o));
+      if (!src || src.zone !== 'battlefield' || !src.def.licid || !host) return false;
+      return put(src, host);
     }
     if (rd.form === 'target') {
       // "Attach it / this Equipment to target creature [you control / an opponent controls]" (reconfigure too)
@@ -9788,6 +9818,24 @@ const OPS = {
           if (!ci) { g._remove(cp); cp.zone = 'gone'; g.note(`    can't cast a copy of ${c.def.name} now`); continue; }
           g.note(`    casts a copy of ${c.def.name}`); g.cast(cp, ci); any = true; }
         return any;
+      }
+      // trip3 (Spellweaver Volute; read/copy_spell.js of 'enchanted'): the instant card this Aura enchants in a graveyard, copied, the copy
+      // may be cast free; if it is, the card is exiled and the Aura moves to another instant card in a graveyard (none: it is attached to
+      // nothing, and goes to the graveyard, 704.5m: Game#sba)
+      if (rd.of === 'enchanted') {
+        const src = ctx.src, card = src && src.enchantsCard;
+        if (!card || card.zone !== 'graveyard') { g.note('    no enchanted card in a graveyard: nothing to copy'); return false; }
+        const did = g.castCopyOf(card, src.def.name);
+        if (!did || !rd.thenMove) return did;
+        (card.home || g.table && g.table.games.find(h => h.you.graveyard.includes(card)) || g).move(card, 'exile');
+        g.note(`    ${card.def.name} is exiled`);
+        const cands = (g.table ? g.table.games : [g]).filter(h => !h.eliminated).flatMap(h => h.you.graveyard.filter(o => o !== card && o.def && o.def.types.has('instant')));
+        let nx = null;
+        if (cands.length) { nx = cands.length > 1 && g.pilot.chooseCards ? ((g.pilot.chooseCards(g, cands.slice().sort((x, y) => (g.pilot.priority ? g.pilot.priority(g, y) - g.pilot.priority(g, x) : 0)), 1, 'attach', `${src.def.name}: attach it to another instant card in a graveyard`) || [])[0]) : null; if (!cands.includes(nx)) nx = cands.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0]; }
+        src.enchantsCard = nx || null;
+        g.note(nx ? `    ${src.def.name} is attached to ${nx.def.name}` : `    ${src.def.name}: no other instant card in a graveyard`);
+        if (!nx) { g.move(src, 'graveyard'); g.note(`    ${src.def.name} is put into its owner's graveyard: it enchants nothing (704.5m)`); }
+        return true;
       }
       // of 'exiled_with': the card exiled with this permanent; of 'last': one the earlier clause exiled, each cast once
       const done = ctx.castCopied || (ctx.castCopied = new Set());
@@ -11915,6 +11963,17 @@ const OPS = {
   // P23: what the sentence says is read once (read/change_type.js); this reads `rd` only. layers.js applies it.
   change_type(g, e, ctx) {
     // T326 (Airtight Alibi, read/change_type.js 'unsuspect'): the Aura's creature (else the one the step before acted on) stops being suspected
+    // trip3 (Tempting Licid, read/change_type.js 'licid'): the creature becomes its Aura form (cards.js licidForm); the attach after it
+    // puts it on the target (an Aura on nothing goes to the graveyard, 704.5m)
+    { const rd = RD_SHAPE.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
+      if (rd.form === 'licid') {
+        if (ctx.announcing) return false;
+        const o = ctx.src; if (!o || o.zone !== 'battlefield' || o.def.licid) return false;
+        const af = require('./cards').licidForm(o.def, ctx.rec && ctx.rec.a, rd.endCost); if (!af) return false;
+        o.def = af; o.ts = require('./blank').stamp(g); (o.home || g).dirty();
+        g.note(`    ${af.name} becomes an Aura enchantment with enchant creature`);
+        return true;
+      } }
     if (RD_SHAPE.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).form === 'unsuspect') {
       if (ctx.announcing) return false;
       const o = (ctx.src && ctx.src.def && ctx.src.def.isAura && ctx.src.attachedTo) || (ctx.last || []).find(x => x && x.def && x.zone === 'battlefield');
@@ -12125,7 +12184,7 @@ const OPS = {
       if (!cs.length) return false;
       // (pileSplit tries every split: past 14 creatures the strongest alternate between the piles)
       const big = cs.length > 14, byPow = () => cs.slice().sort((x, y) => h.chars(y).power - h.chars(x).power).filter((_, i) => i % 2 === 0);
-      const sp = (g.isHuman && g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cs.slice(), h, ctx.src) : null) || (big ? byPow() : pileSplit(h, cs));
+      pileMark(g, ctx); const sp = (g.isHuman && g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cs.slice(), h, ctx.src) : null) || (big ? byPow() : pileSplit(h, cs));
       const a0 = (sp || []).filter(o => cs.includes(o)), b0 = cs.filter(o => !a0.includes(o));
       const pick = h.pilot.choosePile ? h.pilot.choosePile(h, a0, b0, ctx.src, 'attack') : (pileValue(h, b0) > pileValue(h, a0) ? 1 : 0);
       const keep = pick === 1 ? b0 : a0, out = pick === 1 ? a0 : b0;
@@ -12231,7 +12290,7 @@ const OPS = {
       const ask = (x, why) => (x.isHuman && x.pilot.chooseNumber ? x.pilot.chooseNumber(x, ctx.src, rd.lo, rd.hi, { why }) | 0 : null);
       let mine = ask(g, 'secret'); if (!left.includes(mine)) mine = left[Math.floor(g.rng() * left.length)];
       if (o) o.numbersChosen = used.concat(mine);
-      const p = (os.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, os, 'guesses') : os[0]) || os[0], h = p.game;
+      pileMark(g, ctx); const p = (os.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, os, 'guesses') : os[0]) || os[0], h = p.game;
       let guess = ask(h, 'guess'); if (!left.includes(guess)) guess = left[Math.floor(h.rng() * left.length)];
       ctx.guessedRight = guess === mine; ctx.guessedNum = guess; ctx.guessOpp = p;   // ("they lose life …": the guesser, thatSeat)
       g.note(`    secretly chooses a number; ${h.name} guesses ${guess}; it was ${mine}: ${ctx.guessedRight ? 'right' : 'wrong'}`);
@@ -12329,9 +12388,9 @@ const OPS = {
       if (rd.who === 'target') {
         objs = chosen(g, e, ctx, () => { const c = atk().filter(o => legalTarget(g, o, ctx)); return c.length ? (g.pilot.chooseCreatures(g, c, rd.n, 'reattack', ctx, 'reattack', { min: rd.upTo ? 0 : 1 }) || []).filter(o => c.includes(o)).slice(0, rd.n) : []; });
         if (ctx.announcing) return false;
-      } else { if (ctx.announcing) return false; objs = atk(); }
+      } else if (rd.who === 'self') { if (ctx.announcing) return false; objs = ctx.src && ctx.src.attacking ? [ctx.src] : []; } else { if (ctx.announcing) return false; objs = atk(); }
       let did = false;
-      for (const o of objs) if (o.attacking && o.zone === 'battlefield') did = reattack(g, o, ctx) || did;
+      for (const o of objs) if (o.attacking && o.zone === 'battlefield') did = reattack(g, o, ctx, rd.playersOnly) || did;
       return did;
     }
     // T315: "Then choose another attacking creature with lesser power." (Kamiz): not a target; one attacking creature other than
@@ -15423,14 +15482,14 @@ function SAME_GY_CARD(e, one) {
 }
 /** T315: reselect what attacking creature `o` attacks (506.4): any other player, planeswalker or battle its controller could
  * attack it at, chosen by `g` (pilot.chooseReattack: { p, w } or null to keep it). Not a new attack: no costs, no triggers. */
-function reattack(g, o, ctx) {
+function reattack(g, o, ctx, playersOnly) {   // (trip3: playersOnly, "which player": Capricopian)
   const ag = o.home || g; if (!ag.attackPlan) return false;
   const cur = ag.attackPlan.get(o), curW = (ag.walkerPlan && ag.walkerPlan.get(o)) || null, opts = [];
   for (const p of ag.livingOpps()) {
     if (ag.mayAttackAt(o, p) && !(p === cur && !curW)) opts.push({ p, w: null });
-    for (const w of p.game.bf) if (w !== curW && ag.attackable(w) && ag.mayAttackAt(o, p, w)) opts.push({ p, w });
+    if (!playersOnly) for (const w of p.game.bf) if (w !== curW && ag.attackable(w) && ag.mayAttackAt(o, p, w)) opts.push({ p, w });
   }
-  for (const { b, p } of ag.battlesToAttack()) if (b !== curW && ag.mayAttackAt(o, p, b)) opts.push({ p, w: b });
+  if (!playersOnly) for (const { b, p } of ag.battlesToAttack()) if (b !== curW && ag.mayAttackAt(o, p, b)) opts.push({ p, w: b });
   if (!opts.length) { g.note(`    ${o.def.name}: nothing else it could attack`); return false; }
   const pick = g.pilot.chooseReattack ? g.pilot.chooseReattack(g, o, opts, ctx.src) : null;
   if (!pick || !opts.some(x => x.p === pick.p && x.w === pick.w)) { g.note(`    ${o.def.name} keeps attacking ${curW ? curW.def.name : cur ? cur.game.name : 'as it was'}`); return false; }
@@ -16167,7 +16226,7 @@ function gyReturn(g, e, ctx) {
     const cs = g.you.graveyard.filter(o => o.def.isCreature);
     if (!cs.length) { ctx.last = []; return false; }
     const greedy = () => { const v = o => Math.max(0.1, (g.pilot.cardValue ? g.pilot.cardValue(g, o) : 1) || 0.1); return cs.slice().sort((x, y) => v(y) - v(x)).filter((_, k) => k % 2 === 0); };
-    const sp = (g.isHuman && g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cs.slice(), g, ctx.src) : null) || (cs.length > 14 ? greedy() : pileSplit(g, cs));
+    pileMark(g, ctx); const sp = (g.isHuman && g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cs.slice(), g, ctx.src) : null) || (cs.length > 14 ? greedy() : pileSplit(g, cs));
     const a0 = (sp || []).filter(o => cs.includes(o)), b0 = cs.filter(o => !a0.includes(o));
     const os = g.livingOpps ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
     const p = os.length > 1 && g.isHuman && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, os, 'chooses which of your piles is exiled') || os[0] : os[0], c = p && p.game;
@@ -16868,7 +16927,7 @@ function downPiles(g, e, ctx, rd) {
   if (rd.who === 'two_exiled') {
     const pa = g.you.library.slice(0, rd.n), pb = g.you.library.slice(rd.n, 2 * rd.n);
     if (!pa.length) return false;
-    for (const o of pa.concat(pb)) g.move(o, 'exile');
+    pileMark(g, ctx); for (const o of pa.concat(pb)) g.move(o, 'exile');
     g.note(`    exiles two face-down piles of ${pa.length} and ${pb.length}`);
     const os = g.table ? g.livingOpps().filter(q => q.game && !q.game.eliminated) : [];
     let upA = pileValue(g, pa) >= pileValue(g, pb);
@@ -16886,6 +16945,25 @@ function downPiles(g, e, ctx, rd) {
     ctx.last = take;
     return true;
   }
+  // trip3 (The Celestial Toymaker; read/reveal.js piles_down who 'def_picks'): you look at the top N and exile them in a face-down pile and a
+  // face-up pile (the AI as Riddles in the Dark's separation); the defending player picks the pile for your hand not seeing the face-down
+  // cards (pilot.choosePile 'other_hand_facedown'); the other pile stays exiled
+  if (rd.who === 'def_picks') {
+    const cards = g.you.library.slice(0, rd.n);
+    if (!cards.length) return false;
+    const d = ctx.src && ctx.src.defending && ctx.src.defending.game, os = g.table ? g.livingOpps().filter(q => q.game && !q.game.eliminated) : [];
+    const h = d && !d.eliminated ? d : (os[0] && os[0].game) || null;
+    pileMark(g, ctx); let down = g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cards, g, ctx.src, 'facedown') : pileSplit(g, cards);
+    if (!Array.isArray(down)) down = [];
+    down = cards.filter(o => down.includes(o)); const up = cards.filter(o => !down.includes(o));
+    for (const o of cards) { g.move(o, 'exile'); if (down.includes(o)) o.exiledFaceDown = true; }
+    const k = h && h.pilot.choosePile ? h.pilot.choosePile(h, down, up, ctx.src, 'other_hand_facedown', g) : 0;
+    const take = k === 1 ? up : down;
+    g.note(`    ${g.name} exiles them: ${down.length} face down | face up: ${up.map(o => o.def.name).join(', ') || 'nothing'}; ${h ? h.name : 'no player'} gives ${g.name} the ${k === 1 ? 'face-up' : 'face-down'} pile`);
+    for (const o of take) if (o.zone === 'exile') { o.exiledFaceDown = false; g.move(o, 'hand'); }
+    ctx.last = take;
+    return true;
+  }
   // T326 (Riddles in the Dark; read/reveal.js piles_down who 'opp_picks'): you separate them, face-down pile first; an opponent you
   // choose picks the pile for your hand not seeing the face-down cards (pilot.choosePile 'other_hand_facedown'); the other to your graveyard
   if (rd.who === 'opp_picks') {
@@ -16894,7 +16972,7 @@ function downPiles(g, e, ctx, rd) {
     const os = g.table ? g.livingOpps().filter(q => q.game && !q.game.eliminated) : [];
     if (!os.length) return skip(g, ctx, 'piles: an opponent chooses, and there is none');
     const h = ((os.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, os, 'chooses the pile for your hand') : os[0]) || os[0]).game;
-    let down = g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cards, g, ctx.src, 'facedown') : pileSplit(g, cards);
+    pileMark(g, ctx); let down = g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cards, g, ctx.src, 'facedown') : pileSplit(g, cards);
     if (!Array.isArray(down)) down = [];
     down = cards.filter(o => down.includes(o)); const up = cards.filter(o => !down.includes(o));
     const k = h.pilot.choosePile ? h.pilot.choosePile(h, down, up, ctx.src, 'other_hand_facedown', g) : 0;
@@ -16908,7 +16986,7 @@ function downPiles(g, e, ctx, rd) {
   const p = g.table ? chooseOppNow(g, e, ctx) : null, h = p && p.game;
   const cards = g.you.library.slice(0, rd.n);
   if (!cards.length) return false;
-  let down = h && h.pilot.chooseSeparatePiles ? h.pilot.chooseSeparatePiles(h, cards, g, ctx.src, 'facedown') : pileSplit(g, cards);
+  pileMark(g, ctx); let down = h && h.pilot.chooseSeparatePiles ? h.pilot.chooseSeparatePiles(h, cards, g, ctx.src, 'facedown') : pileSplit(g, cards);
   if (!Array.isArray(down)) down = [];
   down = cards.filter(o => down.includes(o)); const up = cards.filter(o => !down.includes(o));
   const k = g.pilot.choosePile ? g.pilot.choosePile(g, down, up, ctx.src, 'hand_facedown') : 0;
@@ -17318,7 +17396,7 @@ function castNow(g, e, ctx, rd, ff) {
         const os = g.table ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
         if (!os.length) return skip(g, ctx, 'piles: an opponent separates them, and there is none');
         const h = ((os.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, os, 'separates the cards into two piles') : os[0]) || os[0]).game;
-        let pa = h.pilot.chooseSeparatePiles ? h.pilot.chooseSeparatePiles(h, cands, g, ctx.src) : null;
+        pileMark(g, ctx); let pa = h.pilot.chooseSeparatePiles ? h.pilot.chooseSeparatePiles(h, cands, g, ctx.src) : null;
         if (!Array.isArray(pa)) pa = [];
         pa = cands.filter(o => pa.includes(o)); const pb = cands.filter(o => !pa.includes(o));
         const kp = g.pilot.choosePile ? g.pilot.choosePile(g, pa, pb, ctx.src) : 0;
@@ -17966,6 +18044,7 @@ function lifeAmount(g, e, ctx, rd, s) {
   if (n == null && !ctx.tpNow && s && !(rd && rd.who === 'you') && e.n && typeof e.n === 'object') { const ra = require('./read/amount').read(e.n); const r0 = ra && ra.base ? require('./read/amount').read({ kind: 'variable', formula: ra.base }) : ra; if (r0 && ((r0.count === 'turn' && r0.whose === 'player') || r0.perPlayer)) n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: s === g ? { self: true } : { opp: s } }), 1); }
   if (n == null) n = F.quantity(g, e.n, ctx, 1);
   if (n == null) n = refQty(e, ctx);
+  if (n != null && rd && rd.per) n *= rd.per;   // trip3 (read/lose_life.js per: The Celestial Toymaker)
   return n;
 }
 /** Set a seat's life total to v (119.5): it gains or loses the difference. */
@@ -19761,7 +19840,7 @@ function runList0(g, list, ctx) {
       ctx.pileTake = null; ctx.pileRest = null;
       if (cs.length && os.length) {
         const h = ((os.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, os, 'separates the cards into two piles') : os[0]) || os[0]).game;
-        let pa = h.pilot.chooseSeparatePiles ? h.pilot.chooseSeparatePiles(h, cs, g, ctx.src) : null;
+        pileMark(g, ctx); let pa = h.pilot.chooseSeparatePiles ? h.pilot.chooseSeparatePiles(h, cs, g, ctx.src) : null;
         if (!Array.isArray(pa)) pa = [];
         pa = cs.filter(o => pa.includes(o)); const pb = cs.filter(o => !pa.includes(o));
         const kp = g.pilot.choosePile ? g.pilot.choosePile(g, pa, pb, ctx.src) : 0;

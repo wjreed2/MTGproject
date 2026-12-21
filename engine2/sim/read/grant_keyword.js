@@ -52,7 +52,7 @@ const GRANT_READ = new Set([
   'flying', 'reach', 'trample', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'menace', 'vigilance', 'haste',
   'indestructible', 'hexproof', 'shroud', 'defender', 'fear', 'intimidate', 'shadow', 'skulk', 'horsemanship', 'unblockable',
   'infect', 'wither', 'flanking', 'exalted', 'prowess', 'persist', 'undying', 'myriad', 'afflict', 'battle cry', 'mentor',
-  'training', 'decayed', 'protection', 'ward', 'toxic', 'riot', 'unleash', 'enlist', 'exploit', 'umbra armor', 'totem armor', 'melee', 'bushido', 'undaunted', 'phasing', 'rampage', 'dethrone', 'poisonous', 'outlast', 'vanishing', 'firebending', 'equip', 'renown', 'frenzy',
+  'training', 'banding', 'decayed', 'protection', 'ward', 'toxic', 'riot', 'unleash', 'enlist', 'exploit', 'umbra armor', 'totem armor', 'melee', 'bushido', 'undaunted', 'phasing', 'rampage', 'dethrone', 'poisonous', 'outlast', 'vanishing', 'firebending', 'equip', 'renown', 'frenzy',
   // restriction keywords (rules.js restrictionKeywords; Table#canBlock, Game#forceGoaded, pilot canAttack)
   'cant_attack', 'cant_block', 'cant_crew', 'cant_transform', 'blocked_only_by_black', 'must_attack', 'must_block', 'no_activate', 'no_activate_nonmana', 'lure_all', 'lure_one',
   // granted keyword triggers (Game#kwTrigRecs builds the same records cards.js keywordTriggers makes for a printed one),
@@ -141,6 +141,7 @@ function read(e, a, def) {
   // "Enchanted creature loses all abilities and is a …" (Witness Protection) filed here with no keyword: the change of what the
   // permanent is has it (read/change_type.js marks this effect `inShape`; layers.js applies it)
   if (!raw && e.inShape) { rd.form = 'read_elsewhere'; rd.where = 'layers.js'; return (e.rd = rd); }
+  if (a && a.kind === 'static' && require('./change_type').EQUIP_MV.test(String(a.text || '').toLowerCase().trim())) { rd.form = 'read_elsewhere'; rd.where = 'layers.js equipMv'; return (e.rd = rd); }   // trip3 (Bludgeon Brawl)
   // e2 (Moritte of the Frost): "enter as a copy of …, except …, if it's a creature, it enters with two additional +1/+1 counters on
   // it and has changeling": the clone's exception (read/copy_permanent.js changelingIfCreature; Game#_entered)
   if (raw === 'changeling' && a && /\benter as a copy of\b.*\bif it'?s a creature, it enters with (?:an?|two|three) additional [^ ]+ counters? on it and has changeling\.?$/i.test(String(a.text || '').trim())) { rd.form = 'read_elsewhere'; rd.where = 'Game#_entered'; return (e.rd = rd); }
@@ -752,6 +753,10 @@ function read(e, a, def) {
   // additional cost those spells have (form 'spell_kw' with `cost`: Game#optSpec, paid as Game#castable / the live driver ask)
   if (rd.kw === 'offspring' && kind === 'static') { const m = /^(?:([a-z]+) )?spells you cast gain offspring ((?:\{[0-9wubrgc]\})+) as you cast them\.?$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim());
     if (m && (!m[1] || /^(creature|artifact|enchantment)$/.test(m[1]))) { rd.form = 'spell_kw'; rd.spell = { type: m[1] || null, non: null, from: null }; rd.cost = m[2].toUpperCase(); return (e.rd = rd); } }
+  // trip3 (Hugh, First of Many): "Artifact spells you cast have replicate {2}{U}." (702.56a): an optional additional cost those spells
+  // have, paid any number of times (form 'spell_kw' with `cost`: Game#optSpec, Game#replicateSpec; a copy for each payment)
+  if (rd.kw === 'replicate' && kind === 'static') { const m = /^(?:(creature|artifact|enchantment|instant|sorcery) )?spells you cast have replicate ((?:\{[0-9wubrgc]\})+)\.?$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim());
+    if (m) { rd.form = 'spell_kw'; rd.spell = { type: m[1] || null, non: null, from: null }; rd.cost = m[2].toUpperCase(); return (e.rd = rd); } }
   // T326: "If this spell was kicked, it has split second." (Molten Disaster; 702.61a): the spell's own split second while it is on
   // the stack, when it was kicked (Table#splitSecond: obj.kicked)
   if (rd.kw === 'split second' && kind === 'static' && def && !def.isPermanent && /^if this spell was kicked, it has split second\.?$/i.test(String(at || '').replace(/\s*\([^)]*\)/g, '').trim())) {

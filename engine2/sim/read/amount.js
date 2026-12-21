@@ -151,6 +151,8 @@ function turnTally(s) {
   // T223 (Geralf, the Fleshwright): "for each other Zombie that entered the battlefield under your control this turn" (creatures,
   // Game#move turnLog 'entered'; "other": not the triggering object)
   if ((m = /^for each (other )?([a-z]+?) that entered the battlefield under your control this turn$/.exec(s)) && m[2] !== 'permanent') return { what: 'count', count: 'turn', tally: 'entered', sub: m[2] === 'creature' ? null : m[2], other: !!m[1], whose: 'you' };
+  // trip3 (The Celestial Toymaker): the spells and abilities that caused piles or a guess this turn (effects.js pileMark, filter.js turnTally)
+  if (/^for each spell or ability that caused one or more players to guess or to group cards or permanents into a pile this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'piles', whose: 'each' };
   if (/^for each (?:each )?player who lost life this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'playersLost', whose: 'each' };   // T110: every player, you too
   if (/^for each (?:of your opponents|opponent) who lost life this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'oppsLost', whose: 'opps' };
   // T211: "that player mills a card for each 1 damage dealt to them" (Anowon): the damage the triggering event dealt that player

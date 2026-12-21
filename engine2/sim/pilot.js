@@ -2334,6 +2334,7 @@ function makePilot(options) {
     chooseGiftOpp(g, opps) { return opps.slice().sort((a, b) => (a.game ? a.game.you.life : a.life) - (b.game ? b.game.you.life : b.life))[0] || null; },
     wantsOptional(g, obj, kind, spec, max, card) {
       const d = obj.def;
+      if (kind === 'sticker_kicker') return 0;   // trip3 (Wicker Picker): no sticker sheet in these games, a ticket counter buys nothing
       // Bargain (K7): only with a token of little worth to give (a non-creature token — Treasure, Clue, Food, a Role — or a
       // creature token with power 1 or less); never a card. chooseSacrifice then takes the cheapest (tokens first).
       if (kind === 'bargain') return F.select(g, { bargain: true }, obj).some(o => o !== obj && o.isToken && !o.isCommander && (!g.isCreature(o) || g.chars(o).power <= 1)) ? 1 : 0;
@@ -3809,11 +3810,15 @@ function makePilot(options) {
         return null;
       }
       if (!v.active) return null;
+      // trip3 (Tempting Licid, Game#licidEnd): in our own end step, a Licid of ours enchanting a creature (its lure done for the turn)
+      // is a creature again, for {G}, when the mana is there: a blocker for their turns and its ability back for our next
+      if (v.step === 'end' && g === v.active && !v.top) for (const o of g.bf) if (o.def.licid && o.attachedTo && g.licidEnd(o)) break;
       { const aa = P.anyActOption(g, v); if (aa) return aa; }
       if (v.step === 'blockers' && v.fights) {
         const fs = v.fights, mine = g === fs.ag;
         if (!mine && ex('fog')) { const f = P.chooseFog(g, fs) || P.chooseGambit(g, fs); if (f) return f; }
         if (!mine && ![...fs.blocks.values()].some(b => b.dg === g)) return null;
+        if (!mine) { const bo = P.bandingBlock(g, fs); if (bo) return bo; }   // trip3 (banding)
         const pairs = [...fs.blocks].filter(([a]) => a.zone === 'battlefield').map(([att, block]) => ({ att, block }));
         const unblocked = mine ? fs.assign.filter(([a, p]) => a.zone === 'battlefield' && p && !p.dead && !fs.blocks.has(a)).map(([att, opp]) => ({ att, opp })) : [];
         return P.chooseTrick(g, { role: mine ? 'attack' : 'block', ag: fs.ag, pairs, unblocked });
@@ -3835,6 +3840,37 @@ function makePilot(options) {
      */
     /** T326: in another player's end of combat step, an ability "activate only during the end of combat step" that deals
      *  damage to an attacking creature (Desert): when an attacker of theirs still there would die of it. */
+    /** trip3 (banding, 702.22j): blocks declared, two or more of ours block one attacker (no trample) and none has banding: give one
+     *  of them banding (an ability of ours: Baton of Morale, Helm of Chatzuk, Soraya) when our dividing its damage loses fewer of them
+     *  than its controller's would (Table#duel predicts it; Table bandSplit). */
+    bandingBlock(g, fs) {
+      const T = g.table; if (!T || !fs || !fs.blocks) return null;
+      const RGK = require('./read/grant_keyword');
+      const offers = [];
+      for (const o of g.bf) for (const rec of o.def.activated || []) {
+        const e = (rec.a.effects || []).find(x => x && x.op === 'grant_keyword' && x.target && x.target.object);
+        if (!e || (rec.a.effects || []).length !== 1) continue;
+        const rd = RGK.read(e, rec.a, o.def); if (!rd || rd.unread || rd.kw !== 'banding') continue;
+        offers.push({ o, rec, e });
+      }
+      if (!offers.length) return null;
+      for (const [att, block] of fs.blocks) {
+        if (block.dg !== g || att.zone !== 'battlefield') continue;
+        const ag = fs.ag, live = block.blockers.filter(b => b.zone === 'battlefield' && g.bf.includes(b));
+        if (live.length < 2 || ag.chars(att).keywords.has('trample') || live.some(b => g.chars(b).keywords.has('banding'))) continue;
+        const now = T.duel(ag, att, block, false).killed.length;
+        const parts = T.bandSplitOf(g, live, Math.max(0, ag.combatPower(att)), ag.chars(att).keywords.has('deathtouch'));
+        const after = live.filter((b, i) => parts[i] > 0 && (ag.chars(att).keywords.has('deathtouch') || parts[i] + (b.damage || 0) >= g.chars(b).toughness)).length;
+        if (after >= now) continue;
+        for (const { o, rec, e } of offers) {
+          const b = live.find(x => F.matches(g, Object.assign({}, e.target.object, { controller: null }), x, o));
+          if (!b) continue;
+          const info = g.activatable(o, rec); if (!info) continue;
+          return { obj: o, rec, info, target: b };
+        }
+      }
+      return null;
+    },
     endCombatAct(g, ag) {
       if (!ag || !ag.combat) return null;
       for (const o of g.bf) for (const rec of o.def.activated || []) {
@@ -3868,6 +3904,16 @@ function makePilot(options) {
           const h = o.home, c = o.attachedTo;
           if (!h || h === g || !c || c.zone !== 'battlefield' || v.active !== g || v.top) continue;
           if ((c.home || h).ownerSeat(c) !== g || (c.def.mv || 0) < 3 || g.you.hand.length < 3) continue;
+          const x = tryAct(o); if (x) return x;
+          continue;
+        }
+        // trip3 (Capricopian): the player it attacks, in the declare attackers step, sends it at another player (its +1/+1 counter
+        // then fights someone else); only with such a player and when it would deal us damage
+        if (r.attacked) {
+          if (v.step !== 'attackers' || v.top || !o.attacking) continue;
+          const h = T.games.find(x => x.bf.includes(o)); if (!h || h === g) continue;
+          const at = h.attackPlan && h.attackPlan.get(o); if (!at || at.game !== g || (h.walkerPlan && h.walkerPlan.get(o))) continue;
+          if (!h.livingOpps().some(p => p.game !== g && h.mayAttackAt(o, p))) continue;
           const x = tryAct(o); if (x) return x;
           continue;
         }
