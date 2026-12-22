@@ -1480,6 +1480,7 @@ class Game {
     if (from === 'exile' && to !== 'exile') { obj.tick = null; obj.warpedAt = null; obj.exiledWith = null; obj.foretold = null; obj.foretoldCut = null; obj.playableUntil = 0; obj.playUntilOf = null; obj.playMore = 0; obj.playLandTapped = false; obj.playLess = 0; obj.playUndaunted = false; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
     if (obj.chosenEach && from === 'battlefield' && to !== 'battlefield') obj.chosenEach = null;   // T326 (Archangel of Strife)
+    if (obj.takkleDef && from === 'battlefield' && to !== 'battlefield') { obj.def = obj.takkleDef; obj.takkleDef = null; obj.takkleCursed = null; }   // c5c34c (Takklemaggot): the card again
     // A finality counter (122.1h): "If this permanent would be put into a graveyard from the battlefield, exile it instead."
     if (from === 'battlefield' && to === 'graveyard' && obj.counters && obj.counters.finality > 0) { this.note(`    ${obj.def.name} is exiled instead (finality counter)`); to = 'exile'; }
     // trip3 (Pulmonic Sliver; read/grant_ability.js 'top_instead'): a Sliver (any player's Pulmonic grants it) its controller may put on
@@ -12993,6 +12994,9 @@ class Game {
     // Suspended cards (702.62a): "at the beginning of your upkeep, if this card is suspended, remove a time counter from it",
     // a triggered ability of each suspended card you own (Game#suspendTick)
     this.suspendUpkeep();
+    // c5c34c (Takklemaggot, effects.js takkle): "At the beginning of that player's upkeep, this enchantment deals 1 damage to that player."
+    for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) if (o.takkleCursed === this && o.zone === 'battlefield')
+      (this.atUpkeep = this.atUpkeep || []).push((o.home || h).delayed(() => { if (o.zone !== 'battlefield' || o.takkleCursed !== this || this.eliminated) return; this.note(`    ${o.def.name}: 1 damage to ${this.name}`); this.damageYou(1, o); }, o, "At the beginning of that player's upkeep, this enchantment deals 1 damage to that player"));
   }
   addPhases(phases, where) {
     const q = this.phaseQ;

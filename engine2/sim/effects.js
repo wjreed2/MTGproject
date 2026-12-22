@@ -374,6 +374,40 @@ function mentorTargets(g, src) {
 function RC_READ(e, ctx) { try { return require('./read/cost').read(e, (ctx.rec && ctx.rec.a) || { kind: ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell', text: ctx.abilityText || '' }, ctx.src && ctx.src.def); } catch (_) { return null; } }
 /** P54k: does hexproof stop seat `g` targeting `o` (Table#hexOk: Nowhere to Run, Glaring Spotlight lift it)? */
 /** 506.4: o is no longer an attacking or blocking creature (its combat's attackers, plan and blocks forget it). */
+// c5c34c (Takklemaggot, read/choose.js 'takkle'): the dead creature's controller chooses a creature the Aura could enchant (not targeted;
+// the AI: another player's, the toughest, else its own toughest; none: declines). Chosen: the card returns under your control attached to
+// it; declined: it returns as a non-Aura enchantment (no enchant: o.takkleDef keeps its def) that deals 1 damage to that player at the
+// beginning of their upkeep (Game#_upkeepTriggers o.takkleCursed)
+function takkle(g, e, ctx) {
+  const me = ctx.src; if (!me || me.zone !== 'graveyard') { g.note('    the card is no longer in the graveyard'); return false; }
+  const D = (ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && ctx.evt.opp.game) || g;
+  const asAura = Object.assign({}, me, { home: g, attachedTo: null, zone: 'stack' });
+  const cs = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf).filter(x => x.zone === 'battlefield' && (x.home || g).isCreature(x) && (x.home || g).enchantOk(asAura, x, { untargeted: true }) === true);
+  const tough = x => (x.home || g).chars(x).toughness - (x.damage || 0);
+  let pick = null;
+  if (cs.length) {
+    if (D.isHuman) pick = ((D.pilot.chooseCreatures(D, cs, 1, 'attach', ctx) || []).find(x => cs.includes(x))) || null;
+    else { const other = cs.filter(x => (x.home || g) !== D), own = cs.filter(x => (x.home || g) === D); pick = (other.length ? other : own).slice().sort((x, y) => tough(y) - tough(x))[0] || null; }
+  }
+  const owner = holderOf(g, me) || g;
+  if (pick) {
+    g.note(`    ${D.name} chooses ${pick.def.name}`); ctx.tgtHost = pick;
+    const p = putBack(g, me, owner, { to: 'battlefield', control: 'you', attached: true, attachedTo: 'target creature' }, ctx);
+    if (p) { p.lastHost = null; g.note(`    return ${p.def.name} attached to ${pick.def.name}`); }
+    return !!p;
+  }
+  g.note(`    ${D.name} chooses no creature`);
+  // (the card returns as what it then is: no Aura, no enchant line, so 303.4f does not keep it in the graveyard)
+  const d0 = me.def, nd = Object.create(d0);
+  nd.isAura = false; nd.subtypes = (d0.subtypes || []).filter(x => String(x).toLowerCase() !== 'aura'); nd.subLc = (d0.subLc || []).filter(x => x !== 'aura');
+  nd.keywords = new Map(d0.keywords || []); nd.keywords.delete('enchant');
+  me.def = nd;
+  const p = putBack(g, me, owner, { to: 'battlefield', control: 'you' }, ctx);
+  if (!p) { me.def = d0; return false; }
+  p.takkleDef = d0; p.lastHost = null; p.attachedTo = null; p.takkleCursed = D; (p.home || g).dirty();
+  g.note(`    return ${p.def.name} as a non-Aura enchantment: at the beginning of ${D.name}'s upkeep it deals 1 damage to ${D.name}`);
+  return true;
+}
 // c5c34c (Sorrow's Path, read/choose.js 'swap_blockers'): two blocking creatures of one opponent; if each could block every attacker the
 // other blocks (Table#canBlock), both leave combat and each then blocks what the other was blocking (506.4; no block triggers: 509.1)
 function swapBlockers(g, e, ctx) {
@@ -1613,6 +1647,7 @@ function counterOnto(g, e, ctx, rd, kind) {
   const on = o => o && o.zone === 'battlefield';
   if (rd.onto === 'self') return ctx.announcing ? [] : [ctx.src].filter(on);
   if (rd.onto === 'evt') return ctx.announcing ? [] : [ctx.evt && ctx.evt.obj].filter(on);
+  if (rd.onto === 'host') return ctx.announcing ? [] : [ctx.src && ctx.src.attachedTo].filter(on);   // c5c34c (Takklemaggot): the creature it enchants
   if (rd.onto === 'aimed') return ctx.announcing ? [] : (ctx.aimed || []).filter(on);
   if (rd.onto === 'last') return ctx.announcing ? [] : (ctx.last || []).filter(on).filter(o => !rd.lastType || (rd.lastType === 'creature' ? (o.home || g).isCreature(o) : F.hasSub(o.home || g, o, rd.lastType)));   // (c5c34c lastType: Chief Montgomery Scott)
   const f = (e.target && e.target.object) || { types: ['permanent'] };
@@ -7686,7 +7721,7 @@ const OPS = {
     const crOnly = isPT && !subNonCr && !(tyF && tyF.length && !tyF.includes('creature') && !tyF.includes('permanent'));
     // T262 rd.onPrev ("Put a stun counter on each of them"): the targets the effect before it chose, still legal; none of its own
     if (rd.onPrev && ctx.announcing) return false;
-    const targets = rd.lastType ? counterOnto(g, e, ctx, rd, kind) /* (c5c34c, Chief Montgomery Scott: the card put, of that type) */ : rd.onPrev ? ((ctx.picked && ctx.prevEff && ctx.picked.get(ctx.prevEff)) || []).filter(o => o && o.def && o.zone === 'battlefield' && legalTarget(g, o, ctx)) : wideCounterTargets(g, e, ctx, kind, crOnly) || ownTargets(g, e, ctx, { creatures: crOnly, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
+    const targets = rd.lastType || rd.onto === 'host' ? counterOnto(g, e, ctx, rd, kind) /* (c5c34c, Chief Montgomery Scott: the card put, of that type; Takklemaggot: the creature it enchants) */ : rd.onPrev ? ((ctx.picked && ctx.prevEff && ctx.picked.get(ctx.prevEff)) || []).filter(o => o && o.def && o.zone === 'battlefield' && legalTarget(g, o, ctx)) : wideCounterTargets(g, e, ctx, kind, crOnly) || ownTargets(g, e, ctx, { creatures: crOnly, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
     if (ctx.announcing) return false;
     // "Distribute N counters among one, two, or three targets" (601.2d): N in all, at least one on each, divided as the
     // controller chose (pilot.chooseDistribution; the person is asked). Each permanent's own controller's rules apply.
@@ -13501,6 +13536,7 @@ const OPS = {
     const rd = e.rd || RCH.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'choice not read: ' + String(rd.unread).slice(0, 80)); }
     if (rd.form === 'by') return false;   // T50: another part's code makes this choice (change_type's 'of your choice')
+    if (rd.form === 'takkle') { if (ctx.announcing) return false; return takkle(g, e, ctx); }   // c5c34c (Takklemaggot)
     if (rd.form === 'swap_blockers') { if (ctx.announcing) return false; return swapBlockers(g, e, ctx); }   // c5c34c (Sorrow's Path)
     if (rd.form === 'named_unchosen') { if (ctx.announcing) return false; return namedChoose(g, rd, ctx); }   // c5 (Garth One-Eye)
     if (rd.form === 'as_exile') {   // T326 (Extirpate, read/choose.js): exile's gy_target, as Surgical Extraction's line (one stand-in per effect: its picks)

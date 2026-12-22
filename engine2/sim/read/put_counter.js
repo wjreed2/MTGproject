@@ -208,6 +208,10 @@ function read(e, a, def, where, ptext, prev) {
   if (e.condition && /^at the beginning of each of your draw steps, for as long as (?:this creature|~) remains tapped$/.test(lc(String(e.condition.text || '').trim()).replace(/[.,]$/, '')) && e.counter_kind && (!t0 || /^put an? \S+ counter on that creature$/.test(t0)) && /\bat the beginning of each of your draw steps, put an? \S+ counter on that creature\b/.test(lc(at))) {
     rd.form = 'drain_draw'; rd.kind = lc(e.counter_kind); rd.condRead = true; return rd;
   }
+  // c5c34c (Takklemaggot): "At the beginning of the upkeep of enchanted creature's controller, put a -0/-1 counter on that creature.": the
+  // creature it enchants (effects.js counterOnto 'host')
+  if (a && a.kind === 'triggered' && /^at the beginning of the upkeep of enchanted creature'?s controller, put an? [^ ]+ counter on that creature\.?$/.test(lc(a.text || '').trim()) && e.target && e.target.object && /^that creature$/i.test(String(e.target.object.text || '').trim())) {
+    rd.kind = lc(e.counter_kind || ''); rd.onto = 'host'; return rd; }
   // c5c34c (Chief Montgomery Scott): "You may put a creature or Spacecraft card from your hand onto the battlefield. It enters with X
   // additional +1/+1 counters on it if it's a creature and X additional charge counters on it if it's a Spacecraft": the card put
   // (ctx.last), each kind only for its type (rd.lastType; the data's condition is that type: read here)

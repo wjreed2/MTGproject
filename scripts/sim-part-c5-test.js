@@ -6846,5 +6846,37 @@ row("Ludevic: enters: mill a card", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Takklemaggot: -0/-1 counter at the upkeep of enchanted creature's controller; when it dies, that controller chooses a new creature for it, or it returns as a non-Aura enchantment that deals 1 damage to that player each upkeep");
+const takPut = (H, host) => { const g = H.G('me'); const t = H.put('me:Takklemaggot'); t.attachedTo = host; (host.home || g).dirty(); g.dirty(); return t; };
+row("Takklemaggot on op's Hill Giant: at op's upkeep a -0/-1 counter on it", () => {
+  const H = mk({ me: ['Takklemaggot', 'Swamp x20'], op: ['Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const op = H.G('op'); const hg = H.put('op:Hill Giant'); takPut(H, hg);
+  H.turn('op', {});
+  check('a -0/-1 counter on Hill Giant', (hg.counters || {})['-0/-1'] === 1 && op.chars(hg).toughness === 2, [hg.counters, H.log(/Takklemaggot|counter/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Takklemaggot: op's enchanted Hill Giant dies; op chooses my Serra Angel (another player's): it returns attached to the Angel under my control", () => {
+  const H = mk({ me: ['Takklemaggot', 'Serra Angel', 'Swamp x20'], op: ['Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const hg = H.put('op:Hill Giant'), sa = H.put('me:Serra Angel'); const t = takPut(H, hg);
+  op.destroy(hg); H.settle();
+  check('Takklemaggot back, attached to Serra Angel, mine', t.zone === 'battlefield' && t.attachedTo === sa && g.bf.includes(t), [t.zone, t.attachedTo && t.attachedTo.def.name, H.log(/Takklemaggot|chooses|return/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Takklemaggot: op's Hill Giant dies, no other creature anywhere: op chooses none; it returns as a non-Aura enchantment; at op's upkeep op takes 1", () => {
+  const H = mk({ me: ['Takklemaggot', 'Swamp x20'], op: ['Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const hg = H.put('op:Hill Giant'); const t = takPut(H, hg);
+  op.destroy(hg); H.settle();
+  check('back on the battlefield, not an Aura, attached to nothing', t.zone === 'battlefield' && !t.attachedTo && !t.def.isAura && g.bf.includes(t), [t.zone, t.def.isAura, H.log(/Takklemaggot|chooses|return/, 8)]);
+  const l0 = op.you.life, m0 = g.you.life;
+  H.turn('op', {});
+  check('op took 1 at their upkeep; I took none', op.you.life === l0 - 1 && g.you.life === m0, [l0 - op.you.life, m0 - g.you.life, H.log(/Takklemaggot/, 6)]);
+  H.turn('me', {});
+  check('nothing at my upkeep', g.you.life === m0, m0 - g.you.life);
+  check('still there after the upkeeps', t.zone === 'battlefield', t.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
