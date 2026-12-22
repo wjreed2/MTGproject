@@ -8906,5 +8906,48 @@ row("Essence Vortex on op's Craw Wurm (toughness 4): at 20 life op pays 4 and ke
   }
 });
 
+console.log("Aggression (c5c34c catalog: \"destroy that creature if it didn't attack this turn\")");
+row("Aggression on Hill Giant: it has first strike and trample; at its controller's end step it is destroyed only if it didn't attack", () => {
+  for (const atk of [false, true]) {
+    const H = mk({ me: ['Aggression', 'Hill Giant', 'Mountain x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const hg = H.put('me:Hill Giant'); hg.sick = false; H.settle(); const a = H.put('me:Aggression'); a.attachedTo = hg; H.settle();
+    check('first strike and trample', g.hasKw(hg, 'first strike') && g.hasKw(hg, 'trample'));
+    H.turn('me', atk ? { attack: [['me:Hill Giant', 'op']] } : {});
+    if (atk) check('it attacked: the Giant survives the end step', hg.zone === 'battlefield', hg.zone);
+    else check('no attack: the Giant is destroyed at end step', hg.zone !== 'battlefield', hg.zone);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Rhystic Lightning (c5c34c catalog: \"unless that permanent's controller or that player pays {2}. If they do, … 2 damage to the permanent or player\")");
+row("Rhystic Lightning: op with no mana takes 4 (its Craw Wurm dies, or 4 life); op with two Islands pays {2} and takes 2 on the same target", () => {
+  for (const lands of [0, 2]) for (const tgt of ['cr', 'pl']) {
+    const H = mk({ me: ['Rhystic Lightning', 'Mountain x10'], op: ['Craw Wurm', 'Island x5'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op'); c5me5(H, g);
+    const cw = H.put('op:Craw Wurm'); for (let i = 0; i < lands; i++) H.put('op:Island'); H.settle(); const life0 = op.you.life;
+    g.you.pool.push('R', 'R', 'R'); H.cast('me:Rhystic Lightning', { keepTurn: true, aim: tgt === 'cr' ? cw : { opp: g.opps[0] } }); H.settle();
+    const paid = op.bf.filter(o => o.tapped).length === 2;
+    if (!lands) check(tgt + ': nothing paid, 4 damage', !paid && (tgt === 'cr' ? cw.zone !== 'battlefield' : op.you.life === life0 - 4), [cw.zone, op.you.life]);
+    else check(tgt + ': op pays {2}, 2 damage', paid && (tgt === 'cr' ? cw.zone === 'battlefield' && cw.damage === 2 : op.you.life === life0 - 2), [paid, cw.zone, cw.damage, op.you.life]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Horn of Plenty (c5c34c catalog: \"they may pay {1}. If the player does, they draw a card at the beginning of the next end step\")");
+row("Horn of Plenty: the player who casts a spell pays {1} and draws one card at the next end step (not at once); without the Horn, one card fewer", () => {
+  for (const who of ['me', 'op']) {
+    const got = {};
+    for (const spare of [true, false]) {   // spare: the Horn is out
+      const H = mk({ me: ['Horn of Plenty', 'Grizzly Bears', 'Forest x10'], op: ['Grizzly Bears', 'Forest x5'], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me5(H, g);
+      if (spare) H.put('me:Horn of Plenty'); H.put(who + ':Forest'); H.settle();
+      const G = H.G(who), l0 = G.you.library.length;
+      G.you.pool.push('G', 'G'); H.cast(who + ':Grizzly Bears', { keepTurn: true }); H.settle();
+      if (spare) check(who + ': nothing drawn yet as the trigger resolves', G.you.library.length === l0, [l0, G.you.library.length]);
+      H.turn('me', {}); got[spare] = l0 - G.you.library.length;
+      check('no gaps', H.skips().length === 0, H.skips());
+    }
+    check(who + ': the Horn draws exactly one more card by the end step', got[true] === got[false] + 1, got);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

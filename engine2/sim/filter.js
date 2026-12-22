@@ -3180,7 +3180,8 @@ function evalRd(g, rd, ctx, src) {
       return gy.slice(i + 1).filter(o => !rd.aboveKind || o.def.isCreature).length >= rd.above;
     }
     case 'cast_way': return !!(ctx && ctx.castWayDid) && (!rd.type || (ctx.castWayObjs || []).some(o => o.def.types.has(rd.type)));   // (T326: "a creature spell": ctx.castWayObjs)   // T301: "If you cast a spell this way" after a cast-now (read/play_from_zone.js castWayBranch)
-    case 'did': return rd.neg ? !(ctx && ctx.prevDid) : !!(ctx && ctx.prevDid);
+    case 'did': if (rd.who === 'they' && ctx && ctx.taxPaid !== undefined) return rd.neg ? !ctx.taxPaid : !!ctx.taxPaid;   // (c5c34c: after an opponent's "unless … pays": they paid it)
+      return rd.neg ? !(ctx && ctx.prevDid) : !!(ctx && ctx.prevDid);
     case 'that_gy_empty': { const o = ((ctx && ctx.last) || [])[0]; if (!o || o.zone !== 'exile') return null; const T = g.table, h = (T ? T.games : [g]).find(x => x.you.exile.includes(o)); return h ? h.you.graveyard.length === 0 : null; }   // T326 (read/branch.js, Nezumi Graverobber)
     case 'cant_sac': return !(ctx && ((ctx.sacrificedAll && ctx.sacrificedAll.length) || ctx.sacrificed));   // T326 (read/branch.js, Xathrid Demon)
     case 'otherwise': return !(ctx && ctx.prevDid);
@@ -3728,6 +3729,10 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'same_name': { const m = new Map(); for (const o of g.bf) if (o.def.types.has(rd.type)) m.set(o.def.name, (m.get(o.def.name) || 0) + 1); return [...m.values()].some(v => v >= rd.n); }
     case 'life_half': return g.you.life <= Math.floor(STARTING_LIFE / 2);   // 40 in Commander: 20 or less
+    case 'it_attacked': {   // c5 (Aggression): "if it didn't attack this turn"
+      const o = src && src.def && src.def.isAura && src.attachedTo ? src.attachedTo : itOf(g, ctx, src); if (!o) return undefined;
+      const h = o.home || g, r = o.attackedKey != null && o.attackedKey === h.turnKey; return rd.neg ? !r : r;
+    }
     case 'named_ctl': return g.bf.some(o => !o.phasedOut && rd.names.some(n => String(o.def.name || '').toLowerCase() === n || String(o.def.frontName || '').toLowerCase() === n));   // c5 (Liu Bei, Lord of Shu)
     case 'it_alone': {   // c5 (Skulking Killer): "if that opponent controls no other creatures": the target's controller, other than it
       const o = itOf(g, ctx, src); if (!o || o.zone !== 'battlefield') return o ? false : undefined;

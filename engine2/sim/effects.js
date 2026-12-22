@@ -137,7 +137,7 @@ function oppsFor(g, s) { return s === 'opps' || s === 'all' ? g.livingOpps() : s
 
 // "…unless that player pays {1}" / "that player may pay {2}. If the player doesn't, …": a tax an
 // opponent may pay to stop the effect. Returns { n } (n null when the amount is unreadable) or null.
-const TAX_UNLESS = /unless (?:that player|they|its controller|an opponent|target opponent|that opponent|that spell'?s controller|that creature'?s controller) pays? ((?:\{[^}]+\})+)/i;   // (T5: "that creature's controller", Kazuul: the attacking player, ctx.evt.opp)
+const TAX_UNLESS = /unless (?:that player|they|its controller|an opponent|target opponent|that opponent|that spell'?s controller|that creature'?s controller|that permanent'?s controller or that player) pays? ((?:\{[^}]+\})+)/i;   // (T5: "that creature's controller", Kazuul: the attacking player, ctx.evt.opp)
 const TAX_MAY = /(?:that player|they|that opponent|the player) may pay ((?:\{[^}]+\})+)\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i;
 function oppTax(g, e, ctx) {
   const text = (e.text || '') + ' ' + ((e.condition && e.condition.text) || '');
@@ -16469,6 +16469,16 @@ function removal(g, e, ctx, act) {
     if (g.table) g.table.settle();
     return true;
   }
+  // c5 (Aggression): "At the beginning of the end step of enchanted creature's controller, destroy that creature …": an Aura's phase
+  // trigger has no event object; "that creature" is the enchanted creature (the Aura's host)
+  if (e.op === 'destroy' && xr && xr.anaphor === 'that' && !(ctx.evt && ctx.evt.obj) && ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield'
+      && /^at the beginning of [^,]*enchanted creature's\b/i.test(String(((ctx.triggerRec || ctx.rec || {}).a || {}).text || '')) && /^destroy that creature\b/i.test(String(xr.words || e.text || '').trim())) {
+    if (ctx.announcing) return false;
+    const o = ctx.src.attachedTo;
+    ctx.removed = o; act(o, g.isForeign(o) ? o.home : undefined);
+    if (g.table) g.table.settle();
+    return true;
+  }
   // e2 (Six-Sided Die): "Choose target creature. Roll a six-sided die. … 5 — Destroy it. 6 — Exile it.": the roll's target (ctx.dieRowIt)
   if (!f && xr && xr.anaphor === 'it' && ctx.dieRowIt) {
     if (ctx.announcing) return false;
@@ -22563,7 +22573,15 @@ function runList0(g, list, ctx) {
       // c5c34c (Elesh Norn "Whenever a source an opponent controls deals damage to you or a permanent you control, that source's controller
       // loses 2 life unless they pay {1}"): the damage source's controller (damage-events.js sourceCtl)
       const srcSeat = !(ctx.evt && ctx.evt.opp) && !aimed && e.op !== 'counter_spell' && ctx.evt && ctx.evt.sourceCtl && ctx.evt.sourceCtl !== g && /\bthat source'?s controller\b[^.]*\bunless they pay\b/i.test(String(ctx.abilityText || '')) ? g.opps.find(p => p.game === ctx.evt.sourceCtl) || null : null;
-      const opp = (ctx.evt && ctx.evt.opp) || srcSeat || (aimed && g.opps.find(p => p.game === aimed.g)) || (rtIt && g.opps.find(p => p.game === rtIt.g)) || hostSeat || null;
+      // c5c34c (Rhystic Lightning "deals 4 damage to any target unless that permanent's controller or that player pays {2}"): the
+      // target's controller, or the targeted player; my own target: I don't pay to stop my own spell
+      const aboutH = !(ctx.evt && ctx.evt.opp) && !aimed && e.op === 'damage' && /^unless that permanent'?s controller or that player pays\b/i.test(String((e.condition && e.condition.text) || '').trim()) ? (() => { const po = ctx.picked && ctx.picked.get(e), pp = (ctx.anyPick && ctx.anyPick.get(e)) || (ctx.tpPick && ctx.tpPick.get(e));
+          const o = (po && po[0] && po[0].def ? po[0] : null) || (pp && pp.obj && pp.obj.def ? pp.obj : null);
+          if (o) return o.zone === 'battlefield' ? o.home || g : null;
+          return pp ? (pp.self ? g : pp.opp && !pp.opp.dead ? pp.opp.game || null : null) : aboutPayer(g, ctx); })() : null;
+      if (aboutH === g) break taxBlk;
+      const aboutSeat = aboutH ? g.opps.find(p => p.game === aboutH) || null : null;
+      const opp = (ctx.evt && ctx.evt.opp) || aboutSeat || srcSeat || (aimed && g.opps.find(p => p.game === aimed.g)) || (rtIt && g.opps.find(p => p.game === rtIt.g)) || hostSeat || null;
       // "At the beginning of the upkeep of enchanted creature's controller, that player sacrifices that creature unless they pay
       // {2}" (Slow Motion) on one of this seat's own creatures: the payer is this seat, so it is this seat's own choice to pay
       const selfHost = !opp && e.op !== 'counter_spell' && ctx.src && ctx.src.attachedTo && (ctx.src.attachedTo.home || g) === g && /\b(?:enchanted|that) (?:creature|permanent)'?s controller\b[^.]*\bthat player\b/i.test(String(ctx.abilityText || ''));   // (trip3 Soul Tithe: permanent; Seizures: "that creature's controller")
@@ -22595,6 +22613,7 @@ function runList0(g, list, ctx) {
       else if (tk && ctx.taxOnce && ctx.taxOnce.has(tk)) { if (ctx.taxOnce.get(tk)) { ctx.prevDid = false; continue; } }
       else { const paid = g.oppPays(opp, tax.n, { life: tax.life || 0, kind: e.op === 'counter_spell' ? 'counter' : (ctx.evt && ctx.evt.event === 'cast_spell') ? 'cast' : ctx.evt && ctx.evt.event === 'draw' ? 'draw' : 'other', src: ctx.src, spell: aimed && aimed.obj, effect: e, by: g, orPip: tax.orPip || null });
         if (tk) (ctx.taxOnce = ctx.taxOnce || new Map()).set(tk, !!paid);
+        ctx.taxPaid = !!paid;   // (c5c34c, Rhystic Lightning: "… unless that player pays {2}. If they do, …": filter.js did who 'they')
         if (paid) { ctx.prevDid = false; continue; } }
       // e2 (Power Sink, read/counter_spell.js rd.unpaid): the tax unpaid, that player taps all lands with mana abilities they
       // control and loses all unspent mana
@@ -23107,7 +23126,7 @@ function runList0(g, list, ctx) {
         if (tpC) { if (!tpG || tpG.eliminated) { ctx.prevDid = false; continue; } later.target = null; later.rd = Object.assign({}, later.rd, { ctlG: tpG }); }
         if (later.rd && /end step/i.test(dl[2]) && /^(?:end|yourEnd)$/.test(later.rd.when || '')) later.rd = Object.assign({}, later.rd, { when: 'now' });   // T29: sacrificed then, not at the end step after (Mardu Siegebreaker)
         const src = ctx.src, carry = carryOf(ctx), text = String(e.text || ctx.abilityText || '').trim();
-        const evt0 = later.rd && later.rd.gy && ctx.evt ? ctx.evt : undefined;
+        const evt0 = (later.rd && later.rd.gy || e.op === 'draw' && later.rd && later.rd.who === 'that') && ctx.evt ? ctx.evt : undefined;   // (c5c34c, Horn of Plenty: "they draw" then is the event's player)
         // a graveyard return delayed by its own words takes the riders of its sentence with it ("… with an additional +1/+1 counter
         // on it at the beginning of the next end step. That creature is a black Zombie …", Grave Betrayal)
         const rest = later.rd && later.rd.gy ? list.slice(list.indexOf(e) + 1) : [];

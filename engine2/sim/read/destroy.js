@@ -158,6 +158,9 @@ function classify(e, rd, w0, at, def, a, own) {
   if (/^for each opponent, destroy up to one target [a-z ,-]+? that player controls$/.test(w) && who === 'each_opponent' && (e.target.n_targets === 1 || (!e.target.n_targets && e.n && e.n.value === 1)) && e.target.up_to) { w = w.replace(/^for each opponent, /, ''); rd.eachOpp = true; }
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // c5 (Aggression): "… destroy that creature if it didn't attack this turn." with the trigger's own condition saying so (read/branch.js
+  // it_attacked): the trailing words are that condition's
+  if (/ if it didn'?t attack this turn$/.test(w) && a && a.trigger && a.trigger.condition && /^if it didn'?t attack this turn$/i.test(String(a.trigger.condition.text || '').trim())) w = w.replace(/ if it didn'?t attack this turn$/, '');
   // c5 (Nettling Imp): "Destroy it at the beginning of the next end step if it didn't attack this turn.": the target the choice before
   // it named, destroyed then unless it attacked this turn (effects.js 'later' ifNotAttacked)
   if (/^destroy (?:it|that creature) at the beginning of the next end step if it didn'?t attack this turn$/.test(w) && /\bchoose target [^.]*creature\b[^.]*\. that creature attacks this turn if able\./.test(at)) return set('later', { when: 'end', of: 'target', ifNotAttacked: true, condRead: true });
