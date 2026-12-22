@@ -21,6 +21,9 @@ function readWords(s, at) {
   if (/^(?:[a-z' -]+ — )?the first time you flip one or more coins each turn, those coins come up heads and you win those flips$/.test(s)) return { form: 'first_heads' };
   if (/^flip a coin(?:\. (?:if you (?:win|lose) the flip|for each flip you won).*)?$/.test(s)) return { form: 'one', may: false };
   if (/^you may flip a coin$/.test(s)) return { form: 'one', may: true };
+  // e3e415 (Fickle Efreet): "flip a coin at end of combat. If you lose the flip, …": the flip and the branch after it at end of combat
+  // (effects.js flip_coin rd.later: a delayed trigger of this ability, 603.7)
+  if (/^flip a coin at end of combat$/.test(s) && /\bflip a coin at end of combat\. if you (?:win|lose) the flip\b/.test(String(at || '').toLowerCase())) return { form: 'one', may: false, later: 'combat' };
   if (/^choose a source you control and flip a coin$/.test(s)) return { form: 'one', may: false };   // trip3 (Desperate Gambit: the choice is the choose effect's, read/choose.js source_pick)
   if (/^flip a coin until you lose a flip$/.test(s)) return { form: 'until', may: false };
   // e2 (Ral Zarek, Guest Lecturer): "Flip five coins. Target opponent skips their next X turns, where X is the number of coins that came up heads" (no call: ctx.coinHeads)

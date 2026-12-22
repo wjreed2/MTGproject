@@ -3949,6 +3949,17 @@ row('Mob Mentality on my Hill Giant (Wall of Stone stays home): Giant and Gray O
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Fickle Efreet attacks: the coin is flipped at end of combat (after damage); a lost flip gives it to op, a won one keeps it', () => {
+  for (const [r, lost] of [[0.9, true], [0.1, false]]) {
+    const H = mk({ me: ['Fickle Efreet'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+    H.put('me:Fickle Efreet'); H.settle(); for (const h of H.t.games) h.rng = () => r; const l0 = og.you.life;
+    H.turn('me', { attack: [['me:Fickle Efreet', 'op']] });
+    check((lost ? 'lost' : 'won') + ': damage dealt, then the flip', og.you.life === l0 - 5 && H.log(/at end of combat: flip a coin/, 3).length === 1, [l0, og.you.life, H.log(/Efreet|flip/, 6)]);
+    check((lost ? 'lost: op controls it' : 'won: still mine'), lost ? og.bf.some(o => o.def.name === 'Fickle Efreet') && !g.bf.some(o => o.def.name === 'Fickle Efreet') : g.bf.some(o => o.def.name === 'Fickle Efreet'));
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

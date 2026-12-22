@@ -13477,6 +13477,18 @@ const OPS = {
   flip_coin(g, e, ctx) {
     const rd = e.rd || RFC.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'flip_coin: ' + String(rd.unread).slice(0, 80)); }
+    // e3e415 (Fickle Efreet, read/flip_coin.js later): the flip and the "if you lose / win the flip" branch after it happen at end of
+    // combat, as a delayed trigger of this ability; that branch is skipped now
+    if (rd.later === 'combat' && !ctx.announcing) {
+      const br = ctx.next && ctx.next.op === 'branch' ? ctx.next : null;
+      if (br) ctx.skipNext = true;
+      const now = Object.assign({}, e, { text: 'flip a coin' }); delete now.rd;
+      try { Object.defineProperty(now, 'rd', { value: Object.assign({}, rd, { later: null }), enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
+      const carry = carryOf(ctx), src = ctx.src, list = br ? [now, br] : [now];
+      later(g, ctx, 'combat', () => { if (!g.eliminated && !g.over) run(g, list, Object.assign({}, carry, { src })); });
+      g.note('    at end of combat: flip a coin');
+      return true;
+    }
     if (ctx.announcing || rd.form === 'thumb') return false;   // Krark's Thumb: a replacement flipCoins reads (def.coinThumb)
     // T326 (Mana Clash; read/flip_coin.js clash): you and the target opponent each flip; this deals N damage to each whose coin
     // came up tails; again until both come up heads on the same flip
