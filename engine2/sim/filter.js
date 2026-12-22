@@ -2961,6 +2961,7 @@ function evalRd(g, rd, ctx, src) {
         case 'token': return (g.tokensThisTurn || 0) > 0;
         // P33: bloodthirst's record of damage to each opponent this turn (Game#oppDamagedThisTurn); a creature's (o.hurtKey)
         case 'opp_dealt': { const r = g.oppDamagedThisTurn(); return rd.neg ? !r : r; }
+        case 'devoured': { const o = src || (ctx && ctx.obj); return !!o && (o.devoured || []).some(x => x.def && (x.def.types && x.def.types.has(rd.kind) || (x.def.subLc || []).includes(rd.kind))); }   // c5 (Hellkite Hatchling)
         case 'not_cleaved': return !(src && src.def && src.def.cleaved);   // c5 (Inspired Idea)
         case 'hurt': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; const r = o.hurtKey === g.dmgKey(); return rd.neg ? !r : r; }
         case 'hurt_by': { const o = itOf(g, ctx, src); if (!o || !src || o === src) return undefined;   // T300: the source dealt damage to that creature this turn (Game hurtBy)

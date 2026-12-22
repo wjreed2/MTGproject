@@ -5959,8 +5959,10 @@ const OPS = {
       ctx.last = tapped;
       return tapped.length > 0;
     }
-    const picks = tapPicks(g, e, ctx, rd, 'tap');
+    let picks = tapPicks(g, e, ctx, rd, 'tap');
     if (ctx.announcing || !picks) return false;
+    // c5 (Rhystic Deluge, read/tap.js ctlTax): each target's controller may pay to keep it untapped
+    if (rd.ctlTax != null && g.table) picks = picks.filter(o => { const c = o.home || g; if (o.tapped || !g.table.payTax(g, { game: c }, rd.ctlTax, { kind: 'other', src: ctx.src, effect: e, by: g, who: c === g ? 'self' : 'opp' })) return true; g.note(`    ${o.def.name} stays untapped`); return false; });
     return tapUntap(g, e, ctx, rd, picks, 'tap');
   },
   untap(g, e, ctx) {

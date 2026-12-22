@@ -3137,6 +3137,10 @@ function tokenAbilities(text, name) {
     effects: [{ op: 'lose_game', target: { who: 'any', object: { text: 'that player' } }, text: 'that player loses the game' }], text: m[0].trim() }));
   take(/whenever this (?:token|creature) deals damage to a planeswalker, destroy that planeswalker\.?/i, m => ({ kind: 'triggered', trigger: { event: 'deals_damage', subject: { or_self: true }, controller_scope: 'you' },
     effects: [{ op: 'destroy', target: { who: 'any', object: { types: ['planeswalker'] }, n_targets: 1 }, text: 'destroy that planeswalker' }], text: 'Whenever this token deals damage to a planeswalker, destroy that planeswalker.' }));
+  // c5 (Serpent Generator's Snake): "Whenever this creature deals damage to a player, that player gets a poison counter.": Pit Scorpion's
+  // card data shape (read/trigger_deals_damage.js, read/put_counter.js)
+  take(/whenever this (?:token|creature) deals damage to a player, that player gets a poison counter\.?/i, m => ({ kind: 'triggered', trigger: { event: 'deals_damage', subject: { or_self: true }, controller_scope: 'you', condition: { text: 'deals damage to a player' } },
+    effects: [{ op: 'put_counter', n: { kind: 'fixed', value: 1 }, counter_kind: 'poison', target: { who: 'any' }, text: 'that player gets a poison counter' }], text: 'Whenever this creature deals damage to a player, that player gets a poison counter.' }));
   // T87: "When this token leaves the battlefield, it deals N damage to any target." (Weapons Manufacturing's Munitions)
   take(/when this (?:token|creature|artifact) leaves the battlefield, it deals (\d+) damage to any target\.?/i, m => ({ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'any', n_targets: 1 } }] }));
   // T87: Pilot tokens: "This token [saddles Mounts and] crews Vehicles [and saddles Mounts] as though its power were N greater." (read/pump.js

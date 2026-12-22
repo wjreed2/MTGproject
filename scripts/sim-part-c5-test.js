@@ -4985,5 +4985,63 @@ for (const cleave of [false, true]) row(`Inspired Idea${cleave ? ' (cleave)' : '
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Hellkite Hatchling: devour 1; has flying and trample if it devoured a creature");
+for (const dv of [true, false]) row(`Hellkite Hatchling: ${dv ? 'devours my Grizzly Bears: a +1/+1 counter, flying and trample' : 'devours nothing: no flying, no trample'}`, () => {
+  const H = mk({ me: ['Hellkite Hatchling', 'Grizzly Bears', 'Mountain x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const gb = H.put('me:Grizzly Bears');
+  g.pilot.chooseDevour = (gg, c) => dv ? c.filter(o => o === gb) : [];
+  const hh = H.put('me:Hellkite Hatchling'); H.settle();
+  if (dv) check('Bears devoured (gone from the battlefield), one counter', gb.zone !== 'battlefield' && (hh.counters || {})['+1/+1'] === 1, [gb.zone, hh.counters]);
+  check(dv ? 'flying and trample' : 'neither', g.hasKw(hh, 'flying') === dv && g.hasKw(hh, 'trample') === dv, [g.hasKw(hh, 'flying'), g.hasKw(hh, 'trample')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Rhystic Deluge: {U}: tap target creature unless its controller pays {1}");
+row("Rhystic Deluge: op's Hill Giant, op has no untapped land: tapped", () => {
+  const H = mk({ me: ['Rhystic Deluge', 'Island x20'], op: ['Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put('me:Rhystic Deluge'); const hg = H.put('op:Hill Giant');
+  const r = H.activate('me:Rhystic Deluge', 0, { pool: ['U'], aim: hg }); H.settle();
+  check('activated, Giant tapped', r === true && hg.tapped === true, [r, hg.tapped, H.log(/Deluge|tap|pays/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Rhystic Deluge: op's Hill Giant, op has an untapped Forest: either op pays (a Forest taps, the Giant stays untapped) or the Giant is tapped", () => {
+  const H = mk({ me: ['Rhystic Deluge', 'Island x20'], op: ['Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  H.put('me:Rhystic Deluge'); const hg = H.put('op:Hill Giant'); const f = H.put('op:Forest');
+  H.activate('me:Rhystic Deluge', 0, { pool: ['U'], aim: hg }); H.settle();
+  check('paid xor tapped', (f.tapped && !hg.tapped) || (!f.tapped && hg.tapped), [f.tapped, hg.tapped, H.log(/Deluge|tap|pays|stays/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Serpent Generator: {4}, {T}: create a 1/1 colorless Snake artifact creature token with \"Whenever this creature deals damage to a player, that player gets a poison counter.\"");
+row("Serpent Generator: a Snake token made; it attacks op unblocked: op gets a poison counter", () => {
+  const H = mk({ me: ['Serpent Generator', 'Island x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  H.put('me:Serpent Generator');
+  const r = H.activate('me:Serpent Generator', 0, { pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  const sn = g.bf.find(o => o.isToken && /Snake/.test(o.def.name));
+  check('Snake made (1/1 artifact creature)', r === true && !!sn && g.chars(sn).power === 1 && sn.def.types.has('artifact'), [r, !!sn]);
+  sn.sick = false; const p0 = op.you.poison || 0;
+  H.turn('me', { attack: [['me:' + sn.def.name, 'op']] }, { op: { blocks: {} } });
+  check('op has one poison counter', (op.you.poison || 0) === p0 + 1, [p0, op.you.poison, H.log(/poison|Snake/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Memory Crystal: buyback costs cost {2} less");
+row("Memory Crystal: Capsize with buyback ({1}{U}{U} + {3} → {1}) paid with four mana bounces op's Hill Giant and returns to my hand", () => {
+  const H = mk({ me: ['Memory Crystal', 'Capsize', 'Island x20'], op: ['Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put('me:Memory Crystal'); const hg = H.put('op:Hill Giant');
+  g.pilot.wantsOptional = (gg, o, k) => k === 'buyback';
+  const cz = g.you.library.find(o => o.def.name === 'Capsize');
+  H.cast('me:Capsize', { pool: ['U', 'U', 'C', 'C'], aim: hg }); H.settle();
+  check('Giant bounced', hg.zone === 'hand', [hg.zone, H.log(/Capsize|buyback/, 6)]);
+  check('Capsize back in my hand', cz.zone === 'hand', cz.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -7913,7 +7913,10 @@ class Game {
     if (mode !== 'free' && d.opt) {
       const want = (kind, spec, max) => (this.pilot.wantsOptional ? this.pilot.wantsOptional(this, obj, kind, spec, max) : 0);
       const bb = d.opt.buyback;
-      if (bb && spareNow() >= optMv(bb) && this.optPartsOk(bb, obj) && want('buyback', bb, 1)) { addCost(cost, bb.mana); buyback = bb.mana; }
+      // c5 (Memory Crystal: read/cost.js scope 'buyback_cut'): "Buyback costs cost {2} less", each one on any player's battlefield
+      const bbCut = bb ? (this.table ? this.table.games : [this]).reduce((t, h) => t + h.bf.reduce((u, o) => u + (o.neutered || o.phasedOut ? 0 : (o.def.statics || []).reduce((v, r) => v + ((r.a && r.a.effects) || []).reduce((w, e) => { if (!e || e.op !== 'cost_reduction') return w; const rk = RC.read(e, r.a, o.def); return w + (rk && rk.scope === 'buyback_cut' ? rk.n : 0); }, 0), 0)), 0), 0) : 0;
+      const bbS = bb && bbCut ? Object.assign({}, bb, { mana: { generic: Math.max(0, bb.mana.generic - bbCut), pips: bb.mana.pips.slice() } }) : bb;
+      if (bb && spareNow() >= optMv(bbS) && this.optPartsOk(bb, obj) && want('buyback', bb, 1)) { addCost(cost, bbS.mana); buyback = bbS.mana; }
       const en = d.opt.entwine;
       if (en && spareNow() >= optMv(en) && this.optPartsOk(en, obj) && this.entwineTargetsOk(obj) && want('entwine', en, 1)) { addCost(cost, en.mana); entwine = en.mana; }
       const rp = this.replicateSpec(obj);
