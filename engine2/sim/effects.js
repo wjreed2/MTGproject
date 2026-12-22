@@ -22669,9 +22669,11 @@ function runList0(g, list, ctx) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         // "unless target opponent sacrifices … or pays N life" (Indulgent Tormentor): the opponent is picked as for any target opponent
         const tgt = os.who === 'target opponent' ? (g.targetOpp() || null) : null;
+        // c5c34c (Ogre Marauder "Whenever this creature attacks, it gains … unless defending player sacrifices a creature of their choice")
+        const dfdS = os.who === 'defending player' ? (() => { const o = (ctx.evt && ctx.evt.obj) || ctx.src, d = o && o.defending; return d && d.game && !d.dead ? d : (ctx.evt && ctx.evt.opp && ctx.evt.opp.game ? ctx.evt.opp : null); })() : null;
         // e2 (Indoraptor): "choose an opponent at random. ~ deals damage … to that player unless they sacrifice …": the random opponent the damage is dealt to (ctx.randomOpp, chosen once)
         if (!tgt && e.op === 'damage' && e.rd && e.rd.player === 'random_opp' && !ctx.randomOpp) { const opps = g.livingOpps(); if (opps.length) { ctx.randomOpp = randomPick(g, opps, 1)[0]; g.note(`    ${cardName(ctx)}: chooses ${ctx.randomOpp.game ? ctx.randomOpp.game.name : 'an opponent'} at random`); } }
-        const opp = tgt || (e.op === 'damage' && e.rd && e.rd.player === 'random_opp' ? ctx.randomOpp || null : null) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game ? ctx.evt.opp : null);
+        const opp = tgt || dfdS || (e.op === 'damage' && e.rd && e.rd.player === 'random_opp' ? ctx.randomOpp || null : null) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game ? ctx.evt.opp : null);
         if (!opp || !g.table) { skip(g, ctx, 'unless they sacrifice: no opponent the ability is about'); ctx.prevDid = false; continue; }
         let amt = os.life != null ? os.life : (F.quantity(g, e.n, ctx, 0) || 0);
         if (os.life == null && !amt && e.op === 'damage') { try { amt = dmgAmount(g, e, dmgRead(e, ctx), ctx, ctx.src) || 0; } catch (_) { amt = 0; } }   // c5 (Unnatural Hunger: "equal to that creature's power")

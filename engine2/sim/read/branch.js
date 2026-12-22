@@ -1200,6 +1200,7 @@ const READ_TAIL = [
   // (T326 The Incredible Hulk: "If he's attacking": the card itself, by its pronoun)
   // T326 (Warchanter Skald): "if it's enchanted or equipped": an Aura or an Equipment is attached to it
   [/^(?:if|as long as) (it'?s|it is|this creature is) enchanted or equipped$/, m => ({ k: 'state', who: /^it/.test(m[1]) ? 'it' : 'self', what: 'ench_or_equip' })],
+  [/^(?:if|as long as) this creature isn'?t (tapped|blocking|attacking|equipped|enchanted)$/, m => ({ k: 'state', who: 'self', what: m[1], neg: true })],   // c5c34c (Hakim, Loreweaver: read/activated.js names it this creature)
   [/^(?:if|as long as) (it'?s|it is|this creature is|equipped creature is|that creature is|he'?s|she'?s|[a-z]+ is) (tapped|blocking|attacking|equipped|enchanted|suspected)$/, (m, t, raw) => {
     const s = m[1]; if (/^(?:he|she)'?s$/.test(s)) return { k: 'state', who: 'self', what: m[2] }; if (/^[a-z]+ is$/.test(s) && !/^(it|this|equipped)\b/.test(s) && !nameWord(s.split(' ')[0], raw)) return null;   // "if Rayne is enchanted": the card's own name
     return { k: 'state', who: /^(?:it|that)/.test(s) ? 'it' : /^equipped/.test(s) ? 'host' : 'self', what: m[2] };
@@ -1302,7 +1303,7 @@ const READ_TAIL = [
   // T31: "Unless any player pays {2}" (Rhystic Tutor, Rhystic Cave, Icy Prison, Wild Might): effects.js runList asks each opponent
   // in turn order; as a condition it holds (nobody paid)
   [/^unless any player pays ((?:\{[^}]+\})+)$/, m => ({ k: 'any_pay', mana: m[1] })],
-  [/^unless (they|that player|that opponent) sacrifices? (a|an|one|two|three) ((?:nontoken )?[a-z]+) of their choice$/, m => ({ k: 'other_sac', who: m[1], n: num(m[2]), what: m[3] })],
+  [/^unless (they|that player|that opponent|defending player) sacrifices? (a|an|one|two|three) ((?:nontoken )?[a-z]+) of their choice$/, m => ({ k: 'other_sac', who: m[1], n: num(m[2]), what: m[3] })],
   // c5 (Unnatural Hunger: "… unless they sacrifice another creature of their choice"): one, other than the source and the creature it enchants
   [/^unless (they|that player|that opponent) sacrifices? another ((?:nontoken )?[a-z]+) of their choice$/, m => ({ k: 'other_sac', who: m[1], n: 1, what: m[2], other: true })],
   // T5: "draw a card unless target opponent sacrifices a creature of their choice or pays 3 life" (Indulgent Tormentor): you

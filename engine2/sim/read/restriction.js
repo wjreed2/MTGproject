@@ -1424,6 +1424,7 @@ function readByPrinted(e, a, def) {
     if (r.maxHandChosen != null && /^the chosen player'?s maximum hand size is \w+\.?$/.test(lc((a && a.text) || e.text || '').trim())) return true;   // T326
     if (r.maxHandCounter && /maximum hand size is equal to the number of [a-z]+ counters on this\b/.test(t)) return true;
     if (r.maxHandDelta && /^your maximum hand size is (?:reduced|increased) by \w+\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
+    if (r.maxHandDelta && /^maximum hand size is (?:reduced|increased) by \w+\.?$/.test(lc(e.text || '').trim()) && /^your maximum hand size is (?:reduced|increased) by \w+\.?$/.test(lc((a && a.text) || '').trim())) return true;   // (c5c34c, Thought Nibbler: the data's words drop "Your")
     if (r.keepsAura && /doesn'?t remove/.test(t)) return true;
     if (r.selfInstantLoyalty && /loyalty abilities may be activated on any player'?s turn at instant speed|activate loyalty abilities of .* on any player'?s turn/.test(t)) return true;
     if (r.selfInstantLoyalty === 'entered' && /^you may activate (?:her|his|its|their) loyalty abilities any time you could cast an instant\.?$/.test(lc(e.text).trim())) return true;   // T201

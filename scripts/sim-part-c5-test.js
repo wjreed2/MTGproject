@@ -8949,5 +8949,34 @@ row("Horn of Plenty: the player who casts a spell pays {1} and draws one card at
   }
 });
 
+console.log("Ogre Marauder (c5c34c catalog: \"it gains 'this creature can't be blocked' until end of turn unless defending player sacrifices a creature of their choice\")");
+row("Ogre Marauder attacks: op with only Grizzly Bears keeps it and the Marauder can't be blocked (3 damage); op with Bears and Elves sacrifices one and may block", () => {
+  for (const opc of [['Grizzly Bears'], ['Grizzly Bears', 'Llanowar Elves']]) {
+    const H = mk({ me: ['Ogre Marauder', 'Mountain x10'], op: opc.concat(['Forest x5']), op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    const om = H.put('me:Ogre Marauder'); om.sick = false; const bs = opc.map(n => H.put('op:' + n)); H.settle(); const l0 = op.you.life;
+    H.turn('me', { attack: [['me:Ogre Marauder', 'op']] }, { op: { blocks: { 'op:Grizzly Bears': 'me:Ogre Marauder' } } });
+    if (opc.length === 1) check('nothing sacrificed; unblockable, 3 damage', bs[0].zone === 'battlefield' && l0 - op.you.life === 3, [bs[0].zone, l0 - op.you.life]);
+    else check('op sacrificed a creature; the Bears blocked (no damage)', bs.some(b => b.zone === 'graveyard') && l0 - op.you.life === 0, [bs.map(b => b.zone), l0 - op.you.life]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Thought Nibbler (c5c34c catalog: \"Your maximum hand size is reduced by two.\")");
+row("Thought Nibbler on the battlefield: my maximum hand size is 5, not 7", () => {
+  const H = mk({ me: ['Thought Nibbler', 'Island x30'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const m0 = g.maxHandSize(); H.put('me:Thought Nibbler'); H.settle();
+  check('7 before, 5 with the Nibbler out', m0 === 7 && g.maxHandSize() === 5, [m0, g.maxHandSize()]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Venerated Teacher (c5c34c catalog: \"put two level counters on each creature you control with level up\")");
+row("Venerated Teacher enters: Student of Warfare gets two level counters (3/3 first strike); Grizzly Bears (no level up) gets none", () => {
+  const H = mk({ me: ['Venerated Teacher', 'Student of Warfare', 'Grizzly Bears', 'Island x30'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const s = H.put('me:Student of Warfare'), b = H.put('me:Grizzly Bears'); H.settle(); H.put('me:Venerated Teacher'); H.settle();
+  check('Student: 2 level counters, 3/3 first strike', (s.counters || {}).level === 2 && g.chars(s).power === 3 && g.hasKw(s, 'first strike'), [s.counters, g.chars(s).power]);
+  check('Bears: no counters', !b.counters || !b.counters.level, b.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
