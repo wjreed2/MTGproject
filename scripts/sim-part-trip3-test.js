@@ -3551,6 +3551,17 @@ row('Belltoll Dragon turned face up: a counter on my Shivan Dragon (another Drag
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('World Queller: at my upkeep the AI names artifact (both opponents have a Sol Ring, I have none): each sacrifices it; a person who declines names nothing', () => {
+  for (const human of [false, true]) {
+    const H = mk({ me: ['World Queller', 'Forest'], op: ['Sol Ring', 'Hill Giant'], op2: ['Sol Ring'] }, { ai: true, cards }); const g = H.G('me');
+    H.put('me:World Queller'); H.put('me:Forest'); const sr = H.put('op:Sol Ring'); const hg = H.put('op:Hill Giant'); const s2 = H.put('op2:Sol Ring'); H.settle();
+    if (human) { g.isHuman = true; g.pilot = Object.assign(Object.create(g.pilot), { chooseMay: () => false }); }
+    H.turn('me', {});
+    check(human ? 'declined: nothing sacrificed' : 'artifact: both Sol Rings gone, the Giant and my side stay', human ? sr.zone === 'battlefield' && s2.zone === 'battlefield' : sr.zone === 'graveyard' && s2.zone === 'graveyard' && hg.zone === 'battlefield' && g.bf.length === 2, [sr.zone, s2.zone, hg.zone, H.log(/Queller|chooses|sacrific/, 5)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

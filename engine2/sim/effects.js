@@ -4436,6 +4436,21 @@ const OPS = {
       const h = gr.home || g; ctx.granterCtl = h;
       return !!h.sacrifice(gr);
     }
+    if (rd.form === 'chosen_type_each') {   // e3 (World Queller, read/sacrifice_forced.js): the card type chosen now, then each player's own choice of one of that type
+      if (ctx.announcing) return false;
+      const TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'land', 'planeswalker'], all = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
+      const own = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || h) === h), isT = (h, o, t) => (t === 'creature' ? (o.home || h).isCreature(o) : o.def.types.has(t)), has = (h, t) => own(h).some(o => isT(h, o, t));
+      let t = null;
+      if (g.isHuman) { if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'Choose a card type (each player sacrifices a permanent of that type)?')) return false; t = g.pilot.chooseCardType ? g.pilot.chooseCardType(g, ctx.src, TYPES.slice(), null, {}) : null; }
+      else { const sc = TYPES.map(x => [x, all.filter(h => h !== g && has(h, x)).length - (has(g, x) ? 1.5 : 0)]).sort((a, b) => b[1] - a[1]); t = sc[0][1] > 0 ? sc[0][0] : null; }
+      if (!t || !TYPES.includes(t)) { g.note('    no card type chosen'); return false; }
+      ctx.chosenCardType = t; if (ctx.src) ctx.src.chosenCardType = t; g.note(`    chooses ${t}`);
+      let any = false;
+      for (const h of all) { const cs = own(h).filter(o => isT(h, o, t)); if (!cs.length) continue;
+        const pick = ((h.pilot.chooseSacrifice ? [].concat(h.pilot.chooseSacrifice(h, cs, 1, ctx.src) || []) : []).find(o => cs.includes(o))) || cs[0];
+        if (h.sacrifice(pick)) any = true; }
+      return any;
+    }
     if (rd.form === 'three_piles') {                                  // e2 (Whims of the Fates: read/sacrifice_forced.js)
       if (ctx.announcing) return false;
       const T = g.table, all = T ? T.games.filter(h => h && !h.eliminated) : [g], i0 = Math.max(0, all.indexOf(g));

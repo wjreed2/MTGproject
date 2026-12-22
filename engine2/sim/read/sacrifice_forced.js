@@ -184,6 +184,9 @@ function classify(e, rd, w0, at, def, a) {
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { if (rd.mvIf && form !== 'that' && form !== 'unread') { rd.unread = 'mana value condition: ' + w; form = 'unread'; } rd.form = form; Object.assign(rd, extra || {}); return rd; };   // (T326 mvIf: read for the anaphor only)
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // e3 (World Queller): "you may choose a card type. If you do, each player sacrifices a permanent of their choice of that type": the
+  // choice is this effect's (effects.js chosen_type_each: the AI picks a type its opponents have and it lacks, else none)
+  if (/^each player sacrifices a permanent of their choice of that type$/.test(w) && /\byou may choose a card type\. if you do, each player sacrifices a permanent of their choice of that type\b/.test(at)) return set('chosen_type_each', { who: 'each_player' });
   rd.when = 'now';
   // e2 (Pox): "… then sacrifices a third of the creatures they control of their choice, then sacrifices a third of the lands they control
   // of their choice. Round up each time.": each player, a third of that kind, rounded up (effects.js amount rd.third)
