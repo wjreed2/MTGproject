@@ -3152,6 +3152,19 @@ row('Possessed Goat: {3}, discard: three +1/+1 counters and a black Demon as wel
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Thrull Wizard: op\'s Typhoid Rats countered with no spare mana; a spare Swamp pays {B}; three Mountains pay {3}', () => {
+  for (const [lands, want] of [[[], 'countered'], [['Swamp'], '{B}'], [['Mountain', 'Mountain', 'Mountain'], '{3}']]) {
+    const H = mk({ me: ['Thrull Wizard'], op: ['Typhoid Rats'].concat(lands), op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const tw = H.put('me:Thrull Wizard'); for (const l of lands) H.put('op:' + l);
+    H.t.running = true; H.cast('op:Typhoid Rats', { pool: ['B'], hold: true, keepTurn: true });
+    const rec = tw.def.activated[0]; for (const m of ['B', 'C']) g.you.pool.push(m);
+    const info = g.activatable(tw, rec); if (info) g.activate(tw, rec, info); g.you.pool.length = 0; H.t.running = false; H.settle();
+    const on = H.bf('op').some(x => x.startsWith('Typhoid Rats'));
+    check(lands.length + ' spare land(s): ' + want, !!info && on === (want !== 'countered') && (want === 'countered' || H.log(want === '{B}' ? /op pays \{B\}/ : /op pays \{3\}/).length === 1), [!!info, on, H.log(/Rats|pays|counter/i)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
