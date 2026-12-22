@@ -220,6 +220,9 @@ const TAILS = [
   [/ during their turn$/, rd => { rd.during = 'their_turn'; }],
   [/ during combat$/, rd => { rd.during = 'combat'; }],
   [/ this turn$/, rd => { rd.thisTurn = true; }],
+  // trip3 (Social Snub): "when you cast this spell while you control a creature": the data's trigger condition (Game#_triggerCtx;
+  // filter.js condition reads "while you control a …" as its "if")
+  [/ while you control an? [a-z]+$/, rd => { rd.whileCtl = true; }],
   // T23 (Fire Lord Azula): "whenever you cast a spell while ~ is attacking": the trigger's own permanent is attacking as it is cast
   [/ while (?:~|this creature) is attacking$/, rd => { rd.srcAttacking = true; }],
   [/ while you control your commander$/, rd => { rd.ctlCommander = true; }],   // T326 batch 11 (Ancestral Communion)
@@ -401,6 +404,7 @@ function read(rec, def) {
   if (tr.rdCopyWatch) rd = { copyWatch: true, adj: {} };
   else rd = readHead(rec.a.text, def);
   if (!rd.unread) rd.condRead = condRestated(rd, tr.condition, headOf(rec.a.text, def));
+  if (rd.whileCtl) rd.condRead = false;   // trip3 (Social Snub): the condition is tested (Game#_triggerCtx, filter.js condition)
   // T326 day B (Tablet of the Guilds): "Whenever you cast a spell, if it's at least one of the chosen colors, …": the spell shares a
   // color with the source's two chosen colors (Game#_entered obj.chosenColors); checked as it triggers and as it resolves alike
   if (!rd.unread && !rd.condRead && tr.condition && /^if it'?s at least one of the chosen colou?rs$/i.test(String(tr.condition.text || '').trim())) { rd.adj = Object.assign({}, rd.adj, { chosenColours: true }); rd.condRead = true; }

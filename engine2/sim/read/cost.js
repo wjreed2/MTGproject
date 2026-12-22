@@ -74,6 +74,8 @@ function plainAdd(ac, t, def) {
   }
   if (k === 'pay_life') {
     if (ac.n == null && /pay x life/i.test(body)) return { kind: 'pay_life', n: null, x: true };    // paid as X (Toxic Deluge)
+    // trip3 (Phyrexian Purge): "This spell costs 3 life more to cast for each target": that much per target chosen (Game#castable lifeTargets)
+    { const pm = ac.n == null && /^this spell costs (\d+) life more to cast for each target$/i.exec(String(body).trim()); if (pm) return { kind: 'pay_life', n: 0, perTarget: +pm[1] }; }
     if (ac.n == null) return { unread: 'pay life: ' + body };
     return { kind: 'pay_life', n: ac.n };
   }
@@ -729,6 +731,8 @@ function turnCutWords(e, text) {
   const m = TURN_CUT.exec(s); if (!m) return null;
   const words = lc([m[2] || m[3] || '', m[5] || ''].join(' ').trim()).replace(/\band\/or\b/g, 'or').replace(/^instant and sorcery$/, 'instant or sorcery');
   const out = { scope: 'turn', next: !!m[1], kind: null, n: null, fromExile: !!m[4] };
+  // e3 (Goblin Maskmaker): "face-down spells you cast this turn cost {1} less": only a spell cast face down (Game#castable 'facedown'; turnCuts faceDown)
+  if (words === 'face-down' && !m[1] && !m[4] && m[6] !== 'X' && !m[7]) return Object.assign(out, { n: +m[6], faceDown: true });
   if (words) { const f = require('./trigger_cast_spell').readSpellWords(words); if (!f || f.unread) return { unread: 'turn cost cut spells: ' + words }; out.spellWords = words; }
   if (m[6] !== 'X' && !m[7]) { out.n = +m[6]; return out; }
   if (m[6] !== 'X' && +m[6] !== 1) return { unread: 'turn cost cut amount: ' + s.slice(0, 120) };
@@ -918,6 +922,10 @@ function readReduction(e, a, def) {
   // "Equip abilities you activate that target this creature [Cloud / enchanted creature] cost {2} less to activate"
   // (Fervent Champion, Helitrooper, Dwarven Mauler, Cloud, Strong Back): the equip's cost follows the creature chosen as its
   // target (Game#equipHostCost); host 'self' (this creature or its name) or 'enchanted'
+  // trip3 (Ghostfire Blade): "This Equipment's equip ability costs {2} less to activate if it targets a colorless creature": the
+  // Equipment's own equip, by the creature chosen as its target (Game#equipHostCost own, host 'colorless')
+  { const q = /^this equipment's equip ability costs \{(\d+)\} less to activate if it targets a colorless creature\.?$/i.exec(trim(text || at));
+    if (q) return { scope: 'ability', by: 'equip_target', host: 'colorless', own: true, n: +q[1] }; }
   { const q = EQUIP_TARGET.exec(trim(text || at));
     if (q) { const w = q[1].toLowerCase(), nm = String((def && def.name) || '').toLowerCase();
       const host = w === 'enchanted creature' ? 'enchanted' : w === 'this creature' || w === nm || w === nm.split(',')[0] ? 'self' : null;
@@ -1022,6 +1030,10 @@ function readReduction(e, a, def) {
   // Analyst): any spell with {X}, only while none of yours with {X} was cast before it this turn (Game#spellCost castLog)
   { const q = a.kind === 'static' && /^the first spell you cast with \{x\} in its mana cost each turn costs \{\d+\} less to cast(?: for each [^.]+)?\.?$/i.exec(trim(at || text)); if (q) return { scope: 'spells', filter: {}, firstX: true }; }
   let filter = a.applies_to || (e.target && e.target.object) || null;
+  // trip3 (Spectacle Mage: "Instant and sorcery spells you cast with mana value 5 or greater"): the data's types say only 'spell'
+  // and its words name the card types: those types (either), the words after them the rest of the scope
+  { const tm = filter && filter.text && (filter.types || []).join() === 'spell' && /^(instant|sorcery|creature|artifact|enchantment|planeswalker) (?:and|or|and\/or) (instant|sorcery|creature|artifact|enchantment|planeswalker) (spells?\b.*)$/i.exec(String(filter.text).trim());
+    if (tm) filter = Object.assign({}, filter, { types: [lc(tm[1]), lc(tm[2])], text: tm[3] }); }
   if (!filter) { const sc = scopeFromText(text || at); if (sc) filter = sc.filter; }
   if (!filter && a.kind === 'static' && /^spells you cast cost \{w\}\{u\}\{b\}\{r\}\{g\} less to cast\.?$/i.test(trim(at || text))) filter = {};   // trip3 (Aang, Master of Elements): every spell of yours; the cut is the coloured symbols (cutSymbols; a pip the spell lacks takes nothing, 601.2f)
   // trip3 (Henzie "Toolbox" Torre): "Blitz costs you pay cost {1} less for each time you've cast your commander from the command zone this

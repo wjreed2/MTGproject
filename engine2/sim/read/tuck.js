@@ -132,6 +132,14 @@ function classify(e, rd, w0, at, a, def) {
     for (const x of [dr]) if (x) try { Object.defineProperty(x, 'rdBy', { value: 'tuck', enumerable: false, configurable: true, writable: true }); } catch (_) {}
     return set('hand_pick', { pos: 'bottom', thenDraw: !!dr });
   }
+  // trip3 (U.S.S. Farragut, Bold Explorer): "… onto the battlefield. That creature gains haste. At the beginning of the next end step, put
+  // it on the bottom of your library. When you do, draw a card.": a delayed trigger (603.7) for the creature the step before put
+  // there; the reflexive draw after it (rdBy) only when it went (effects.js tuck 'later_bottom')
+  if (/^at the beginning of the next end step, put (?:it|that creature) on the bottom of (?:your|its owner'?s) library$/.test(w)) {
+    const sibs = listOf((a && a.effects) || [], []), i = sibs.indexOf(e), dr = i >= 0 && sibs[i + 1] && sibs[i + 1].op === 'draw' && /^when you do, draw a card\.?$/i.test(String(sibs[i + 1].text || '').trim()) ? sibs[i + 1] : null;
+    if (dr) try { Object.defineProperty(dr, 'rdBy', { value: 'tuck', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+    return set('later_bottom', { pos: 'bottom', thenDraw: !!dr });
+  }
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
   // T326 (The Great Aurora): "Each player shuffles all cards from their hand and all permanents they own into their library, then draws
@@ -307,7 +315,8 @@ function classify(e, rd, w0, at, a, def) {
   // (T53: "on the bottom of its owner's library" too: Spell Crumple, Sanguine Sacrament)
   // the rest of the cards looked at / revealed
   if (/\b(?:the rest|the others?|the other cards?|all other cards revealed this way|the revealed cards|those cards|the remaining cards|all the cards revealed this way|the cards revealed this way)\b/.test(w)
-      || /^the rest$/.test(lc(f.text)) || (e.zone_from === 'library' && !f.types)) {
+      || /^the rest$/.test(lc(f.text)) || (e.zone_from === 'library' && !f.types)
+      || (/^(?:then )?put the revealed card on the bottom of your library$/.test(w) && sibling(a, e, 'reveal'))) {   // (trip3 Lost in the Woods: the one card revealed, still in the library)
     // T2: "Then shuffle the rest into your library" (Genesis Hydra): the cards left are still in the library: it is shuffled
     if (rd.pos === 'shuffle' && /^shuffle the rest(?: of the revealed cards)? into your library$/.test(w)) return set('rest', { order: null });   // (T326: "the rest of the revealed cards", Mass Polymorph)
     if (rd.pos !== 'bottom' && rd.pos !== 'top') return unread(w);

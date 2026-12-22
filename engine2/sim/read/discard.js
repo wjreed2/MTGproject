@@ -209,6 +209,9 @@ function classify(e, rd, w0, at, def, a) {
   for (let k = 0; k < 2; k++) {
   w = w.replace(/^\+ (?:\{[^}]+\})+ — /, '').replace(/^if [^,]+, instead /, '').replace(/^(?:if you do|if they do|then|and|instead),? /, '').replace(/^if [^,]+, (?=(?:you )?(?:may )?draw\b|(?:that|target) player reveals\b)/, '');
   w = w.replace(/^(target opponent|target player|that player|each opponent) reveals their hand and (?=discards\b)/, '$1 ');
+  // trip3 (Unscrupulous Agent: "target opponent exiles a card from their hand"): a discard of their choice that goes to exile instead
+  // (not a discard: no discard event; effects.js discardNow rd.toExile)
+  if (/^(target opponent|target player) exiles a card from their hand$/.test(w)) { w = w.replace(/ exiles a card from their hand$/, ' discards a card'); rd.toExile = true; }
   // c5 (Bladecoil Serpent): "for each {B}{B} spent to cast it, each opponent discards a card": a card per pair, the data's amount (e.n;
   // read/amount.js pairSpent)
   if (/^for each \{([wubrg])\}\{\1\} spent to cast it, each opponent discards a card$/.test(w) && e.n && e.n.kind === 'variable') { w = 'each opponent discards a card for each'; rd.pairSpent = true; }
@@ -419,6 +422,7 @@ function classify(e, rd, w0, at, def, a) {
   if (/^(?:it|that card)$/.test(rest)) return set('it', { who });
   // T219: "you may discard one or more land cards. When you do, …" (Loamcrafter Faun): any number, none meaning you did not
   if ((m = /^one or more ([a-z ,-]*?) ?cards$/.exec(rest)) && who === 'you' && rd.may) { const f = m[1] ? cardKind(m[1]) : {}; if (f == null) return unread(w); return set('n', { who, n: null, any: true, anyNumber: true, f: Object.keys(f).length ? f : null }); }   // (anyNumber: the data's amount 'one or more' is this choice, not a count)
+  if (/^any number of cards at random$/.test(rest) && who === 'you') return set('n', { who, n: null, any: true, random: true });   // trip3 (Rites of Initiation): how many is chosen, which ones are random (pilot.js chooseRandomDiscardN)
   if ((m = /^any number of ([a-z ,-]*?) ?cards?$/.exec(rest))) { const f = m[1] ? cardKind(m[1]) : {}; if (f == null) return unread(w); return set('n', { who, n: null, any: true, f: Object.keys(f).length ? f : null }); }
   if ((m = new RegExp('^(up to )?(' + NUMW + ') ([a-z ,-]*?) ?cards?( at random)?$').exec(rest))) {
     const nWord = m[2];

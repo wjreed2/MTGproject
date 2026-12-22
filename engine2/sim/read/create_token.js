@@ -249,6 +249,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   // rd.exiledTrigs: ctx.exiledWay)
   { const vm = tok && ab === 'indestructible and all triggered abilities of the exiled cards' && /^create [a-z ,']+, a legendary \d+\/\d+ [a-z]+ ((?:[a-z]+ )+)creature token with indestructible and all triggered abilities of the exiled cards$/.exec(t);
     if (vm) { rd.token = Object.assign({}, tok, { types: 'Legendary Creature — ' + vm[1].trim().split(' ').map(w => w[0].toUpperCase() + w.slice(1)).join(' '), abilities_text: 'Indestructible' }); rd.exiledTrigs = true; return rd; } }
+  // trip3 (Liege of the Hollows): "each player may pay any amount of mana. Then each player creates a number of 1/1 green Squirrel creature
+  // tokens equal to the amount of mana they paid this way": each player in turn pays, then makes that many (effects.js each_pay_make)
+  if (tok && /\beach player may pay any amount of mana\. then each player creates a number of [0-9a-z\/ ]+ creature tokens equal to the amount of mana they paid this way\.?$/.test(aw)) { rd.form = 'each_pay_make'; return rd; }
   where = where || (a && a.kind === 'replacement' ? 'replacement' : '');
   // the sentence of the ability this effect is ("create …"), when the effect has no words of its own
   const own = t || (() => { const ss = aw.split(/(?<=[.!])\s+/); const hit = ss.filter(s => /\bcreates?\b|\bincubate\b|\bpopulate\b|\binvestigate\b|\bamass\b/.test(s)); return hit.length === 1 ? hit[0].replace(/\.$/, '') : ''; })();

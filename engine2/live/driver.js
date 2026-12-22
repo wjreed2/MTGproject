@@ -128,6 +128,10 @@ class LiveTable extends Table {
  *   onTable     optional (table, driver) => void, called once the table exists (tests)
  * @param {object} port  blocking: emit(op), ask(prompt) → answer, next(ctx) → event, poll() → event[], lookup(name) → entry|null
  */
+// AI seats at the live table now and then leave mana up with nothing behind it (pilot.js P.bluff), and read the open mana of
+// the other seats (P.wary: the key spell last into open blue, an Aura held into open removal mana). Both were neutral in
+// simulation (21 Dec A/B over the verified pool: wary +0.2 pts), so they are on only here, where a person plays.
+const LIVE_BLUFF = 0.1, LIVE_WARY = 0.3;
 function playLive(config, port) {
   const c = Object.assign({ humanSeat: 0, seed: 1, maxTurns: 40, respond: 'able', stops: null, ownStack: true, autoPass: true, playOn: true }, config);
   if (!c.human || !c.opponents || c.opponents.length < 1) throw new Error('playLive: need a human deck and at least one opponent');
@@ -140,7 +144,7 @@ function playLive(config, port) {
   for (let i = 0; i < n; i++) {
     if (i === hs) { seats.push({ deck: humanDeck, name: c.human.commander || c.human.name || 'You', pilot: D.pilot }); continue; }
     const fx = c.opponents[oi], plan = planLinks(fx);
-    seats.push({ deck: loadDeck(fx), name: fx.commander || fx.name, pilot: makePilot({ interaction: 'fire', planLinks: plan.links, combos: plan.combos, skill: c.skill, params: (c.params && c.params[oi]) || null }) });
+    seats.push({ deck: loadDeck(fx), name: fx.commander || fx.name, pilot: makePilot({ interaction: 'fire', planLinks: plan.links, combos: plan.combos, skill: c.skill, params: Object.assign({ bluff: LIVE_BLUFF, wary: LIVE_WARY }, (c.params && c.params[oi]) || {}) }) });
     oi++;
   }
   const T = new LiveTable(seats, { rng: mulberry32(c.seed), maxTurns: c.maxTurns, trace: true }, D);
@@ -890,7 +894,7 @@ function makeDriver(c, port, hs) {
           const ex = info.extra || {};
           if (rd.equip && (rec.a.effects || []).some(e => e.op === 'attach')) {
             const base = ex.equipBase || null, tapFilter = c.tap ? s => s.obj !== obj : null;
-            const costFor = h => (base ? g.equipHostCost(base, rd, h) : info.cost);
+            const costFor = h => (base ? g.equipHostCost(base, rd, h, obj) : info.cost);
             const hosts = (ex.equipHosts || D.equipHosts(g, obj, rec)).filter(h => !!D.planFrom(g, ev, costFor(h), { abilityOf: obj, rec }, tapFilter));
             if (!hosts.length) { D.refuse(`${obj.def.name}: there is no creature of yours it can be attached to now`, ev); return null; }
             const named = ev.targets ? D.pickFrom(hosts, [].concat(ev.targets), 1)[0] : null;

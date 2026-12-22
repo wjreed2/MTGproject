@@ -210,6 +210,13 @@ function readClause(c0, quotes, e, a, def, whole) {
   // T326: "you may change this creature's base power and toughness to that creature's power and toughness until end of turn"
   // (Eldrazi Mimic): the creature the trigger is about, its size as it resolves (608.2h); the "may" is the optional reader's
   c = c.replace(/^(?:you may )?change (~|this creature)'s base power and toughness to that creature's power and toughness\b/, '$1 has base power and toughness equal to that creature\'s power and toughness');
+  // e3 (Galion, Elvenking's Butler): "choose up to one other target creature you control. Its base power and toughness become equal to
+  // Galion's power and toughness until end of turn": the chosen target's base size, the source's size as it resolves (608.2h)
+  { const first = nm.split(/[ ,]+/)[0], gm = /^its base power and toughness becomes? equal to ([a-z~][a-z' ,-]*?)'s power and toughness\b/.exec(c);
+    if (gm && (gm[1] === '~' || gm[1] === 'this creature' || (first && first.length > 3 && gm[1] === first))) c = 'it has base power and toughness equal to this creature\'s power and toughness' + c.slice(gm[0].length); }
+  // e3 (Exuberant Wolfbear): "you may change the base power and toughness of target Human you control to this creature's power and
+  // toughness until end of turn": the target's base size, the source's size as it resolves (608.2h)
+  c = c.replace(/^(?:you may )?change the base power and toughness of (target [a-z ]+?) to (?:~|this creature)'s power and toughness\b/, '$1 has base power and toughness equal to this creature\'s power and toughness');
   // T220: "you may have the base power and toughness of other creatures you control become equal to Tanazir Quandrix's power and
   // toughness until end of turn": the source's size as it resolves (608.2h), each of those creatures' base size (613.4b)
   c = c.replace(/^the base power and toughness of (.+?) becomes? equal to (~|this creature)'s power and toughness\b/, '$1 have base power and toughness equal to this creature\'s power and toughness');
@@ -444,6 +451,9 @@ function readAbility(a, def) {
     if (list.every(e => e.rd && (e.rd.form || e.rd.unread))) return;
   }
   const { list: sents, quotes } = sentences(a.text || '');
+  // trip3 (Possessed Goat): "Put three +1/+1 counters on this creature and it becomes a black Demon in addition to its other colors
+  // and types.": the counters are read/put_counter.js's; the change is the second clause
+  sents.forEach((s, i) => { const m = /^((?:[^:.]+: )?)put (?:a|an|one|two|three|four|five|\d+) \+1\/\+1 counters? on this creature and (it becomes [^.]+ in addition to its other colou?rs and types\.?)$/i.exec(s.trim()); if (m) sents[i] = m[1] + m[2][0].toUpperCase() + m[2].slice(1); });
   const used = new Map();
   for (const e of list) {
     if (e.rd && e.rd.form && e.rd._t === (a.text || '').length) continue;

@@ -81,7 +81,9 @@ function unwrap(s) {
     if ((m = /^(x) (?:damage|life|cards?)$/.exec(s)) && f.mult !== 1) { s = m[1]; continue; }
     // T279: 'gets twice -X/-X' (Nuclear Fallout): the size is the pump's own (read/pump.js keeps the sign); X twice over
     if ((m = /^[+-](x)\/[+-]x$/.exec(s)) && f.mult !== 1) { s = m[1]; continue; }
-    if ((m = /^(\d+|two|three|four|five) (for each [a-z -]+? (?:discarded|tapped|revealed|exiled) this way|for each card you put into your hand this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // (T222: Search for Blex)   // P35f: "3 for each card exiled this way" (Crypt Incursion: the per-card number)
+    if ((m = /^(\d+|two|three|four|five) (for each [a-z -]+? (?:discarded|tapped|revealed|exiled) this way|for each card you put into your hand this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
+    // trip3 (Fertile Imagination): "two 1/1 green Saproling creature tokens for each card of the chosen type revealed this way"
+    if ((m = /^(two|three|four|five|\d+) [0-9a-z\/ ]+? creature tokens (for each [a-z -]+? (?:discarded|tapped|revealed|exiled) this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // (T222: Search for Blex)   // P35f: "3 for each card exiled this way" (Crypt Incursion: the per-card number)
     if ((m = /^(\d+|one|two|three|four|five) plus (the number of .+ this turn)$/.exec(s))) { f.plus += num(m[1]); s = m[2]; continue; }   // P35d: "2 plus the number of …" (Thunder Salvo)
     if ((m = /^(\d+|one|two|three|four|five) plus (the (?:sacrificed|discarded) [a-z]+'?s? (?:power|toughness|mana value))$/.exec(s))) { f.plus += num(m[1]); s = m[2]; continue; }
     // T47: '3 plus the number of artifacts you control' (Welding Sparks), 'one plus the number of …': the older branches read the
@@ -198,6 +200,7 @@ function STEP_NOUN(w, verb) {
     // T203: "for each Gate tapped this way" (Guild Summit): one subtype word (filter.js counts the tapped ones of that subtype)
     const sb = /^(?:untapped )?([a-z]+?)s?$/.exec(w); return sb && !/^(?:cards?|ones?|them|those|it)$/.test(sb[1]) ? { types: ['sub'], sub: sb[1] } : null;
   }
+  if (verb === 'revealed' && /^cards? of the chosen type$/.test(w)) return { chosenCardType: true };   // trip3 (Fertile Imagination: filter.js, ctx.chosenCardType)
   if (!/\bcards?$/.test(w)) return null;
   if (/^cards?$/.test(w)) return {};
   const f = require('./discard').cardKind(w); return f || null;
@@ -691,7 +694,8 @@ function readOf(n) {
     // T22: "equal to the number of creatures target player controls" (Will of the Mardu): that player, a target of its own
     // (effects.js handCountKey; chosen as the spell goes on the stack), counted by filter.js quantity0
     if (/^(?:another )?target (?:player|opponent) controls$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'tpPerms', words: of.text, t22: true };   // (T326 "another target player": Biomantic Mastery)
-    if (/^(?:creatures? )?in your party$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'party', whose: 'you', words: of.text };   // P35b: "for each creature in your party" filed as a count
+    // (trip3, Sea Gate Colossus: the data's "party — up to one each of Cleric, Rogue, Warrior, and Wizard": the same count, 700.8)
+    if (/^(?:(?:creatures? )?in your party|party \u2014 up to one each of cleric, rogue, warrior, and wizard)$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'party', whose: 'you', words: of.text };   // P35b: "for each creature in your party" filed as a count
     // T186: "a Junk token for each opponent you attacked" (Rose, Cutthroat Raider, at end of combat on your turn): the opponents
     // attacked this turn (filter.js quantity: Game#attackedByTurn), a count of players, never a filter on permanents
     if (/^(?:each )?opponents? you attacked(?: this turn)?$/i.test(String(of.text || '').trim()) && !(of.types || []).length) return { what: 'count', count: 'players', whose: 'opp', noun: 'opponents you attacked this turn' };

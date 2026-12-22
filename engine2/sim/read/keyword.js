@@ -1253,6 +1253,9 @@ function ownRecord(def, a) {
   // T326 (Arcane Heist): the data's spelled-out cipher trigger ("Cipher (Then you may exile this spell card encoded on a creature you
   // control. Whenever that creature deals combat damage …)"): cards.js spliceCipherCasualty drops it and def.cipher runs the keyword's own
   if (def && def.cipher && a && a.kind === 'triggered' && /^cipher\b/i.test(String(a.text || '').trim())) return true;
+  // trip3 (Arcbound Wanderer): the data's spelled-out "Modular—Sunburst" dies trigger: cards.js drops it and def.modular (0: sunburst's
+  // counters, 702.43b) runs the keyword's own (effects.js OPS.modular)
+  if (def && def.modular != null && a && a.kind === 'triggered' && /^modular\s*[\u2014-]\s*sunburst\b/i.test(String(a.text || '').trim())) return true;
   // K5: the data's own spelled-out cumulative upkeep (cards.js keywordTriggers drops it and runs the keyword's record from
   // rdKw; keyword:cumulative upkeep)
   if (def && def.keywords && def.keywords.has && def.keywords.has('cumulative upkeep') && a && a.kind === 'triggered' && /^cumulative upkeep\b/i.test(String(a.text || '').trim()) && kw(def, 'cumulative upkeep')) return true;

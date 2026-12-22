@@ -338,7 +338,7 @@ function interpretText(text) {
   eat(/\b(?:a spell )?with cascade\b/g, (g, o) => o.def.keywords.has('cascade') || /(^|\n)cascade\b/i.test(o.def.text || ''));                                   // which cards: the caller narrows to ctx.milled / ctx.revealed
   eat(/\b(?:(?:if it |that )?has|with) mutate\b/g, (g, o) => o.def.keywords.has('mutate') || o.def.alternative.some(x => x.name === 'mutate') || !!(o.merged && o.merged.length));
   eat(/\byour first instant spell each turn\b/g, (g, o) => o.def.types.has('instant') && g._instKey === g.turnKey && g._instN === 1);   // Kalamax
-  eat(/\battached to (it|this creature|this permanent)\b/g, (g, o, src) => !!src && o.attachedTo === src);
+  eat(/\battached to (it|him|her|this creature|this permanent)\b/g, (g, o, src) => !!src && o.attachedTo === src);   // (trip3 Winter Soldier: "him")
   // T326 (lock hole, Savvy Trader): a card not yet cast is asked as the spell it would be (Game#spellCost): from the zone it is
   // in now; its castFrom is its last cast's, or none (the cut of "spells you cast from anywhere other than your hand" never held)
   const castZone = o => (/^(?:hand|graveyard|exile|library|command)$/.test(o.zone || '') ? o.zone : o.castFrom);
@@ -468,6 +468,7 @@ function interpretText(text) {
   eat(/\bthat could produce any type of mana that land could produce\b/g, (g, o, src, ref) => { if (!ref || !ref.def || !o.def || !o.def.isLand) return false;
     const mine = (o.home || g).landProduces(o), its = (ref.home || g).landProduces(ref); return mine.some(c => its.includes(c)); });
   { const pm = /\bthat could produce \{([wubrgc])\}/i.exec(rest); if (pm) { const c = pm[1].toUpperCase(); eat(/\bthat could produce \{[wubrgc]\}/gi, (g, o) => !!o.def && o.def.isLand && (o.home || g).landProduces(o).includes(c)); } }
+  eat(/,? except for creatures that couldn'?t attack\b/g, (g, o) => o.couldAttackKey === (o.home || g).turnKey);   // trip3 (Season of the Witch: Game#combatPhase couldAttackKey)
   eat(/\bthat didn'?t attack this turn\b/g, (g, o) => o.attackedKey !== (o.home || g).turnKey);   // T224: Angel's Trumpet
   // T2: "all creatures … except for Krakens, Leviathans, Octopuses, and Serpents" (Whelming Wave): none of those subtypes;
   // every word must be a known subtype (a word that is not stays unread)
@@ -631,6 +632,9 @@ function interpretText(text) {
   // T326 (Profaner of the Dead): "with toughness less than the exploited creature's toughness": its last known stat on the
   // 'exploits' event the resolving trigger is about (Game EXPLOIT_REC otherPower / otherToughness; effects.js run: holder.runCtx)
   eat(/\bwith (power|toughness) less than the exploited creature's (power|toughness)\b/g, (g, o) => { const m = /\bwith (power|toughness) less than the exploited creature's (power|toughness)\b/.exec(key), c = (g.table || g).runCtx, ev = c && c.evt; if (!m || !ev || ev.event !== 'exploits') return false; const v = ev[m[2] === 'power' ? 'otherPower' : 'otherToughness']; return v != null && (o.home || g).chars(o)[m[1]] < v; });
+  // trip3 (Thunderkin Awakener): "…card in your graveyard with toughness less than this creature's toughness": the card's
+  // toughness (Game#chars, any zone) against the source's now
+  eat(/\b(?:with )?toughness less than (?:this creature|~)'s toughness\b/g, (g, o, src) => { if (!src || src.zone !== 'battlefield') return false; const t = (o.home || g).chars(o).toughness; return Number.isFinite(t) && t < g.chars(src).toughness; });
   // T326 day C (Argentum Masticore): "with mana value less than or equal to the mana value of the discarded card" (effects.js: the table's _runDiscard)
   eat(/\b(?:with )?mana value less than or equal to the mana value of the discarded card\b/g, (g, o) => { const d = (g.table || g)._runDiscard; return !!d && (o.def.mv || 0) <= (d.def.mv || 0); });
   eat(/\b(?:with )?mana value less than or equal to the number of lands you control\b/g, (g, o) => o.def.mv <= (g.landCount ? g.landCount() : g.bf.filter(x => x.def.isLand).length));
@@ -1384,6 +1388,7 @@ function ownAmount(g, r, ctx) {
     const L = !ctx ? null : r.step === 'revealed' ? ctx.revealedWay || ctx.revealed : r.step === 'exiled' ? ctx.exiledWay || ctx.exiled : r.step === 'discarded' ? ctx.discarded : r.step === 'milled' ? ctx.milled : r.step === 'tapped' ? ctx.tappedWay || (ctx.src && ctx.src.sacAnyTapped) : null;   // (T326: the spell's own cost taps, Burn at the Stake: Game#cast obj.sacAnyTapped)
     if (!L) return r.step === 'tapped' || r.step === 'discarded' ? 0 : null;
     const f = r.kindF; if (r.step === 'tapped') return L.filter(o => (f.sub ? (o.def.subtypes || []).some(x => String(x).toLowerCase() === f.sub) : f.types[0] === 'permanent') || (o.home || g).isCreature(o) && f.types[0] === 'creature' || (f.types[0] !== 'creature' && o.def.types.has(f.types[0]))).length;
+    if (f.chosenCardType) { const ty = (ctx && ctx.chosenCardType) || (src && src.chosenCardType); return ty ? L.filter(o => o.def.types.has(String(ty).toLowerCase())).length : 0; }   // trip3 (Fertile Imagination)
     const RDI = require('./read/discard'); return L.filter(o => !Object.keys(f).length || RDI.fits(o, f)).length;
   }
   // T85: "its power / toughness" on a trigger of an Aura, Equipment or other non-creature about a creature ("when enchanted
@@ -2987,6 +2992,7 @@ function evalRd(g, rd, ctx, src) {
         case 'spells_other': return (g.you.spellsThisTurn || 0) >= rd.n + (ctx && ctx.beforeCast ? 0 : 1);       // P29: the spell this is about is one of them
         case 'cast_kind': { const CS = require('./read/trigger_cast_spell'), f = CS.readSpellWords(rd.kind); if (f.unread) return undefined;
           return (g.you.castLog || []).filter(e => e.def && CS.spellFits(g, f, { def: e.def, kicked: e.kicked }, null, null)).length >= (rd.n || 1); }
+        case 'cast_names': return rd.names.every(n => (g.you.castLog || []).some(e => e.def && String(e.def.name || '').toLowerCase() === n));   // trip3 (Sift Through Sands)
         case 'token': return (g.tokensThisTurn || 0) > 0;
         // P33: bloodthirst's record of damage to each opponent this turn (Game#oppDamagedThisTurn); a creature's (o.hurtKey)
         case 'opp_dealt': { const r = g.oppDamagedThisTurn(); return rd.neg ? !r : r; }
@@ -3184,10 +3190,18 @@ function evalRd(g, rd, ctx, src) {
       if (x > 0 && ctx) ctx.amount = x;
       return x > 0;
     }
+    case 'shown_kept': {   // trip3 (Break Out): the card read/reveal.js 'pick_show' showed is still in the library (not put onto the battlefield)
+      const o = ctx && ctx.revealPick;
+      return !!(o && o.zone === 'library');
+    }
+    case 'dice_turn': {   // trip3 (The Space Family Goblinson): this player's dice this turn (effects.js rollDiceN g.diceTurn)
+      const h = (ctx && ctx.src && ctx.src.home) || g, tk = h.table ? h.table.turnId() : h.turnKey;
+      return ((h.diceTurn && h.diceTurn.key === tk) ? h.diceTurn.n : 0) >= rd.n;
+    }
     case 'pl_unless': {   // "unless they …": the player the trigger is about (an opponent's step, or yours on your own turn)
       const ev = (ctx && ctx.evt) || {}, p = ev.opp || ev.player, h = p ? (p.game || (p.you ? p : null)) : (myTurn(g) ? g : null);
       if (!h) return undefined;
-      const r = rd.cmdr ? h.bf.some(o => o.isCommander) : rd.hand ? rd.hand.includes(h.you.hand.length) : undefined;
+      const r = rd.cmdr ? h.bf.some(o => o.isCommander) : rd.hand ? rd.hand.includes(h.you.hand.length) : rd.basics != null ? h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand && !!(o.def.supertypes && o.def.supertypes.has('basic'))).length >= rd.basics : undefined;
       return r === undefined ? undefined : rd.neg ? !r : r;
     }
     case 'aim_entered': {   // T326 (Malamet Battle Glyph): its target you control entered this turn
@@ -3451,6 +3465,14 @@ function condition(g, cond, ctx) {
   // T326 (Moonshadow): a trigger's "while this creature has a -1/-1 counter on it" (read/trigger_leave.js): the same test as its "if"
   { const wc = /^while ((?:this creature|~) has an? [+-]\d\/[+-]\d counter on it)$/.exec(lc(String(cond.text || '').trim()).replace(/\.$/, ''));
     if (wc) return condition(g, { text: 'if ' + wc[1] }, ctx); }
+  // trip3 (Seven of Nine, Unassimilated): "unless you control five or more differently named lands", "Activate only if you control
+  // seven or more differently named lands": the distinct names among the lands you control
+  { const dn = /^(?:(if|unless|activate only if) )?you control (\w+) or more differently named lands$/.exec(lc(String(cond.text || '').trim()).replace(/\.$/, ''));
+    const k = dn && ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 })[dn[2]];
+    if (k) { const have = new Set(g.bf.filter(o => o.zone === 'battlefield' && g.isLandObj(o)).map(o => o.def.name)).size >= k; return dn[1] === 'unless' ? !have : have; } }
+  // trip3 (Social Snub): "When you cast this spell while you control a creature": the same test as its "if"
+  { const wc = /^while (you control an? [a-z]+)$/.exec(lc(String(cond.text || '').trim()).replace(/\.$/, ''));
+    if (wc) return condition(g, { text: 'if ' + wc[1] }, ctx); }
   // c5c34c (Exterminator Magmarch): "if another opponent controls one or more nonland permanents that spell could target" (effects.js
   // otherOppAimsOf: the cast spell's single target's controller excepted)
   if (/^if another opponent controls one or more nonland permanents that spell could target$/.test(lc(String(cond.text || '').trim()).replace(/\.$/, ''))) { const sp = ctx && ctx.evt && ctx.evt.obj; return !!sp && require('./effects').otherOppAimsOf(g, sp).length > 0; }
@@ -3477,7 +3499,8 @@ function condition(g, cond, ctx) {
   if (!!W(1)) return true;
   // Henry Wu: "If the exploited creature had power 3 or greater" — its last known power, kept on the 'exploits' event (EXPLOIT_REC).
   { const ex = W(2);
-    if (ex && ctx && ctx.evt && ctx.evt.event === 'exploits') { const v = ctx.evt[ex[1] === 'power' ? 'otherPower' : 'otherToughness']; return v != null && (ex[3] === 'greater' ? v >= +ex[2] : v <= +ex[2]); } }
+    if (ex && ctx && ctx.evt && ctx.evt.event === 'exploits') { const v = ctx.evt[ex[1] === 'power' ? 'otherPower' : 'otherToughness']; return v != null && (ex[3] === 'greater' ? v >= +ex[2] : v <= +ex[2]); }
+    if (ex) return false; }   // trip3: no exploits event, no exploited creature
   { const nm = W(3); if (nm && src && src.def._named && src.def._named.includes(nm[1])) return src.chosenMode === nm[1]; }   // the Sieges: Game#active
   // Meld (Mishra, Claimed by Gix): never without the other half attacking; with it, not modelled (null: logged).
   { const md = W(4); if (md) return g.bf.some(o => lc(o.def.name) === md[2] && o.attacking) ? null : false; }

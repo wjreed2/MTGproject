@@ -164,6 +164,18 @@ function ifTriggerJoin(abilities, text) {
   }
   return out;
 }
+// trip3 (Word of Command): "Look at target opponent's hand and choose a card from it. You control that player until ~ finishes
+// resolving. The player plays that card if able. While doing so, … If the chosen card is cast as a spell, you control the player while
+// that spell is resolving." filed as six effects: the look, then one play_from_zone that is the rest (read/play_from_zone.js word_cmd,
+// Game#wordCommand: the choice, the lands-only mana, the control)
+const WORD_CMD_OPS = 'look_at,choose,gain_control,play_from_zone,restriction,gain_control';
+function wordCmdRefile(abilities) {
+  return (abilities || []).map(a => {
+    const effs = (a && a.effects) || [];
+    if (effs.map(e => e && e.op).join(',') !== WORD_CMD_OPS || !/^the player plays that card if able\.?$/i.test(String(effs[3].text || '').trim()) || !/^you control that player until .+ finishes resolving\.?$/i.test(String(effs[2].text || '').trim())) return a;
+    return Object.assign({}, a, { effects: [effs[0], effs[3]] });
+  });
+}
 function attachTriggerRefile(abilities) {
   return (abilities || []).map(a => {
     const effs = (a && a.kind === 'static' && a.effects) || [];
@@ -626,7 +638,7 @@ function buildDef(entry) {
       }
     }
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
-    def.abilities = thisWayFight(spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(attachTriggerRefile(searchExileRefile(splitSpentRider(ifTriggerJoin(face.abilities || [], row && row.oracle_text)))))))), face), { name: def.name || (face && face.name) });   // (T326: Hans Eriksson: thisWayFight)   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
+    def.abilities = thisWayFight(spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(attachTriggerRefile(searchExileRefile(splitSpentRider(wordCmdRefile(ifTriggerJoin(face.abilities || [], row && row.oracle_text))))))))), face), { name: def.name || (face && face.name) });   // (T326: Hans Eriksson: thisWayFight)   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
     def.abilities = def.abilities.map(a => emblemWrap(a) || a).map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => topXExile(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a).map(a => lookKeepRefile(a) || a).map(a => manaDelayTail(a) || a).map(a => spellRedirectShield(a, !!(tl && (tl.types.has('instant') || tl.types.has('sorcery')))) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
@@ -1775,6 +1787,15 @@ function finishDef(def) {
     if (a.kind === 'static') for (const e of a.effects || []) {
       const ct = e && e.op === 'pump' && e.condition && String(e.condition.text || '').trim().replace(/\.$/, '').toLowerCase();
       if (ct && /^for each [^.]+$/.test(ct) && String(e.text || '').trim().replace(/\.$/, '').toLowerCase().endsWith(' ' + ct)) e.condition = null; }
+    // trip3 (Thriving Skyclaw: "you may pay {E}{E}{E}. If you do, put a +1/+1 counter on it" with the condition filed as "you pay
+    // {E}{E}{E}"): the printed words (read/branch.js "you may pay … if you do"), as its siblings have them
+    for (const e of a.effects || []) { const pm = e && e.condition && /^you pay ((?:\{e\})+)$/i.exec(String(e.condition.text || '').trim());
+      if (pm && new RegExp('\\byou may pay ' + pm[1].replace(/[{}]/g, '\\$&') + '\\. if you do\\b', 'i').test(String(a.text || ''))) e.condition = Object.assign({}, e.condition, { text: 'you may pay ' + pm[1] + '. If you do' }); }
+    // trip3 (Beckoning Will-o'-Wisp: "Creatures attacking the last chosen player get +1/+0", its subject filed as the static's condition
+    // too): the subject is the applies_to filter's (its text), not a true / false
+    if (a.kind === 'static' && a.applies_to && a.applies_to.text) for (const e of a.effects || []) {
+      const ct = e && e.condition && String(e.condition.text || '').trim().replace(/\.$/, '').toLowerCase(), at = String(a.text || '').trim().toLowerCase();
+      if (ct && ct.endsWith(' ' + String(a.applies_to.text).trim().toLowerCase()) && /^[a-z]+s$/.test(ct.split(' ')[0]) && new RegExp('^' + ct.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' (?:get|have) ').test(at)) e.condition = null; }
     // T15: "At the beginning of each of your postcombat main phases, …" filed as a static (Sphinx of the Second Sun): a main
     // phase trigger (read/trigger_main_phase.js), not a static (a static would never do it)
     if (a.kind === 'static' && !a.trigger && /^at the beginning of each of your (?:(?:pre|post)combat )?main phases?, /i.test(String(a.text || '').trim())) { a.kind = 'triggered'; a.trigger = { event: 'turn_begins', controller_scope: 'you', condition: null }; }
@@ -1785,6 +1806,9 @@ function finishDef(def) {
     // T243: "When you have 30 or more life, flip Rune-Tail." filed under lifegain (Rune-Tail, Kitsune Ascendant): a state
     // trigger (603.8; state-triggers.js "you have N or more / less life"), not a life-gain event
     if (a.kind === 'triggered' && a.trigger && ['lifegain', 'lifeloss', 'life'].includes(a.trigger.event) && /^when you have \w+ or (?:more|less) life, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
+    // e3 (Pirate Ship): "When you control no Islands, sacrifice this creature." filed under the sacrifice event: a state trigger
+    // (603.8; state-triggers.js "you control no <kind>")
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'sacrifice' && /^when you control no [a-z ]+, sacrifice (?:this creature|~)\.?$/i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
     // T243: "Whenever you win a coin flip, …" filed under counter_placed (Chance Encounter): the coin-flip event
     // (read/trigger_state_trigger.js form 'coin'), not a counter
     // T326 (The Toymaker's Trap): the secret number and the guess are in the ability's words only; its branches read the guess
@@ -2510,9 +2534,18 @@ function keywordTriggers(def) {
     // choice as the filter words (and as the amount): every creature of a type its controller chooses as it resolves (effects.js
     // runList typeChoice; filter.js "of the chosen type")
     // (T326, Tribal Unity: "get +X/+X", the filter words without "creatures")
-    if (e && e.op === 'pump' && e.target && e.target.object && /^(?:creatures )?of the creature type of your choice$/i.test(String(e.target.object.text || '').trim()) && /\bcreatures of the creature type of your choice get [+-](?:\d+|x)\/[+-](?:\d+|x) until end of turn\b/i.test(String(r.a.text || ''))) {
+    // (trip3, Tribal Forcemage: "get +2/+2 and gain trample until end of turn": the grant the same choice's, ctx.typeChosen)
+    if (e && (e.op === 'pump' || (e.op === 'grant_keyword' && /\bcreatures of the creature type of your choice get [+-]\d+\/[+-]\d+ and gain [a-z ]+ until end of turn\b/i.test(String(r.a.text || '')))) && e.target && e.target.object && /^(?:creatures )?of the creature type of your choice$/i.test(String(e.target.object.text || '').trim()) && /\bcreatures of the creature type of your choice get [+-](?:\d+|x)\/[+-](?:\d+|x) (?:and gain [a-z ]+ )?until end of turn\b/i.test(String(r.a.text || ''))) {
       e.target = Object.assign({}, e.target, { object: { types: ['creature'], text: 'of the chosen type', all: true } });
       if (e.n && /^creature type of your choice$/i.test(String(e.n.formula || '').trim())) delete e.n;
+      Object.defineProperty(e, 'typeChoice', { value: true, enumerable: false, configurable: true, writable: true });
+    }
+    // trip3 (U.S.S. Farragut, Bold Explorer: "you may put a creature card from your hand onto the battlefield" filed as a reanimate, read
+    // as a graveyard pick): the put from the hand Sneak Attack's data files as play_from_zone (read/play_from_zone.js form 'put')
+    if (e && e.op === 'reanimate' && e.zone_from === 'hand' && e.zone_to === 'battlefield' && /^(?:you may )?put an? [a-z]+ card from your hand onto the battlefield\.?$/i.test(String(e.text || '').trim())) e.op = 'play_from_zone';
+    // trip3 (Extinction: "Destroy all creatures of the creature type of your choice"): the same choice as it resolves, for a destroy
+    if (e && e.op === 'destroy' && e.target && e.target.object && /^(?:creatures )?of the creature type of your choice$/i.test(String(e.target.object.text || '').trim()) && /^destroy all creatures of the creature type of your choice\.?$/i.test(String(e.text || r.a.text || '').trim())) {
+      e.target = Object.assign({}, e.target, { object: Object.assign({}, e.target.object, { types: ['creature'], text: 'of the chosen type', all: true }) });
       Object.defineProperty(e, 'typeChoice', { value: true, enumerable: false, configurable: true, writable: true });
     }
     // T326 (Curse of the Pierced Heart): "this Aura deals 1 damage to that player or a planeswalker that player controls" filed as a
@@ -3527,4 +3560,4 @@ function licidForm(def, a, endCost) {
   Object.defineProperty(def, '_licidForm', { value: f, enumerable: false, configurable: true, writable: true });
   return f;
 }
-module.exports = { attackDiesHalf, licidForm, entryOf, cleaveDef, TOKEN_KEYWORDS, awakenClause, everyType, keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };
+module.exports = { attackDiesHalf, licidForm, ifTriggerJoin, entryOf, cleaveDef, TOKEN_KEYWORDS, awakenClause, everyType, keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };

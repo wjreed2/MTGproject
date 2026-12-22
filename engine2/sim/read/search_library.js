@@ -77,8 +77,10 @@ function descOf(desc) {
   if (!d) return { any: true };
   const parts = d.split(/,? and\/or |,? or |, /).map(x => x.trim().replace(/^(?:a|an) /, '').replace(/^additional /, '')).filter(Boolean);   // (T211: "an additional Plains card" (Tithe) is a Plains card)
   const alts = [];
-  for (const p of parts) {
+  for (let p of parts) {
     const alt = { types: [], notTypes: [], subs: [], supers: [], notSupers: [], colours: [] };
+    // trip3 (Paradox Surveyor): "a land card or a card with {X} in its mana cost": that item's own qualifier (fits xCost)
+    if (/ with \{x\} in its mana cost$/i.test(p)) { alt.xCost = true; p = p.replace(/ with \{x\} in its mana cost$/i, ''); }
     for (const w of p.split(/\s+/)) {
       if (STOP.has(w)) continue;
       if (TYPES.has(w)) alt.types.push(w === 'tribal' ? 'kindred' : w);
@@ -346,6 +348,7 @@ function actions(r, rd, form) {
   // trip3 (Arachnus Spinner): "put it onto the battlefield attached to target creature": the Aura enters on the ability's own target
   // creature (effects.js auraOn 'target'; 303.4f), when it is still legal and could wear it
   if (rd.to === 'battlefield' && eat(/\battached to target creature\b/)) rd.auraOn = 'target';
+  if (rd.to === 'battlefield' && eat(/\battached to this creature\b/)) rd.auraOn = 'self';   // trip3 (Boonweaver Giant): onto the source (effects.js auraOn 'self')
   if (rd.to === 'battlefield' && (m = eat(/\bwith (an additional|an?|one|two|three|four|five|six|seven|eight|nine|ten)(?: additional)? ([a-z0-9+\/-]+) counters? on (?:it|them)\b/))) rd.withCounters = { [m[2]]: m[1] === 'an additional' ? 1 : numOf(m[1]) };
   if (eat(/\b(?:and |, )?(?:then )?(?:that player |the player |they )?(?:shuffles?|shuffle)(?: (?:your|their|that) library)?\b/)) rd.shuffle = true;
   void HAND;
@@ -424,9 +427,11 @@ function pickWords(s, rd) {
     if (d && !d.any) { rd.form = 'that'; rd.hits = true; const z = zoneOf(m[2]); rd.to = z.to; rd.tapped = !!z.tapped; rd.may = false;
       rd.rest = m[3] ? (/random/.test(m[3]) ? 'bottom_random' : 'bottom_any') : null; return rd; }
   }
-  if ((m = /^(?:then )?(?:and )?(?:you may )?put (?:that card|it) (into your hand|onto the battlefield(?: tapped)?)( and the rest on the bottom of your library in (?:a random|any) order)?$/.exec(s))) {
+  // trip3 (Thicket Elemental): "… and shuffle all other cards revealed this way / the rest into your library": the revealed cards are
+  // still in the library (effects.js 'that'), it is shuffled (rd.rest 'shuffle')
+  if ((m = /^(?:then )?(?:and )?(?:you may )?put (?:that card|it) (into your hand|onto the battlefield(?: tapped)?)( and the rest on the bottom of your library in (?:a random|any) order| and shuffle (?:all other cards revealed this way|the rest) into your library)?$/.exec(s))) {
     rd.form = 'that'; const z = zoneOf(m[1]); rd.to = z.to; rd.tapped = !!z.tapped; rd.may = /you may/.test(s);
-    rd.rest = m[2] ? (/random/.test(m[2]) ? 'bottom_random' : 'bottom_any') : null; return rd;
+    rd.rest = m[2] ? (/shuffle/.test(m[2]) ? 'shuffle' : /random/.test(m[2]) ? 'bottom_random' : 'bottom_any') : null; return rd;
   }
   if ((m = /^(?:and |then )?(?:put )?the rest (?:on the bottom of your library in (a random|any) order|into your graveyard|into your hand)\.?$/.exec(s))) {
     rd.form = 'rest'; rd.rest = m[1] ? (m[1] === 'a random' ? 'bottom_random' : 'bottom_any') : /graveyard/.test(s) ? 'graveyard' : 'hand'; return rd;
@@ -451,6 +456,10 @@ function pickWords(s, rd) {
       rd.upTo = !!f[1] || f[2] === 'any number of'; rd.n = f[2] === 'any number of' || f[2] === 'all' ? 'all' : numOf(f[2]);
       // "a Cleric card, a Rogue card, a Warrior card, and/or a Wizard card" (Harper Recruiter, Kaalia): up to one of each (find.each)
       let each = null;
+      // trip3 (Frontier Seeker): "a Mount creature card or a Plains card": one card that is either (descOf alts), not one of each
+      { const om = /^([^,]+?) cards? or an? ([^,]+)$/.exec(f[3] || ''); if (om && (f[2] === 'a' || f[2] === 'an') && !/\band\b/.test(f[3])) f[3] = om[1] + ' or ' + om[2]; }
+      // trip3 (Paradox Surveyor): "a land card or a card with {X} in its mana cost": the qualifier is the second item's (descOf xCost)
+      { const xm = /^(.+?) cards? or an?$/.exec(f[3] || ''); if (xm && (f[2] === 'a' || f[2] === 'an') && /^ with \{x\} in its mana cost$/i.test(f[5] || '')) { f[3] = xm[1] + ' or card with {x} in its mana cost'; f[5] = ''; rd.ownQual = true; } }
       if (/\bcards?,? (?:and\/or |or |and )?an? /.test(f[3] || '')) {
         const ws = ((f[2] === 'a' || f[2] === 'an' ? f[2] + ' ' : '') + f[3] + ' card').split(/,? and\/or |,? and |, /).map(x => x.trim().replace(/^(?:a|an) /, '').replace(/ card$/, ''));
         const ds = ws.map(descOf);
@@ -618,6 +627,11 @@ function read(e, a, def, done) {
     if (bm && /^\d+$/.test(bm[1])) { rd.form = 'discover'; rd.n = +bm[1]; return rd; }
     if (bm && bm[2] && e.n && lc(String(e.n.formula || '')).trim() === lc(bm[2]).trim()) { const x = require('./amount').read({ kind: 'variable', formula: bm[2] }); if (x && !x.unread) { rd.form = 'discover'; rd.n = 'x'; return rd; } }
   }
+  // trip3 (Will Riker, First in the Field): "… until you reveal two land cards. Put those land cards onto the battlefield and the rest
+  // on the bottom …" with the put filed word-less (the rest is the tuck's): every card the reveal-until found (pickWords 'that' hits)
+  if (i < 0 && !own && e.zone_to === 'battlefield' && a && (a.effects || []).some(x => x && x.op === 'reveal' && x !== e) && /\buntil you reveal (?:two|three|\w+) (land|creature|artifact) cards\. put those \1 cards onto the battlefield and the rest on the bottom of your library in a random order\b/.test(lc(a.text))) {
+    const kw = /\bput those ([a-z]+) cards onto the battlefield\b/.exec(lc(a.text))[1], p = pickWords('put those ' + kw + ' cards onto the battlefield', {});
+    if (p && !p.unread && p.form === 'that' && p.hits) { Object.assign(rd, p); return rd; } }
   if (i < 0 && !own) return Object.assign(rd, { unread: 'no words' });
   let s = i >= 0 ? strip(ss[i]) : own;
   // T326 (Thunderous Debut): "put the revealed cards onto the battlefield / into your hand" after its reveal (read/reveal.js pick_reveal):
@@ -750,7 +764,8 @@ function read(e, a, def, done) {
     // your graveyard, hand, and/or library: the library is always searched (the handler pools all three), so "If you search
     // your library this way, shuffle" shuffles; "attached to this creature" (Boonweaver Giant) is the attach op's, not read here
     if (!rd.unread && rd.zones && rd.zones.includes('hand')) {
-      if (/\battached to\b/.test(at)) rd.unread = 'search zones: graveyard, hand, and/or library, then attached';
+      if (!rd.auraOn && rd.to === 'battlefield' && /\bfor an aura card and put it onto the battlefield attached to this creature\. if you search your library this way, shuffle\.?$/.test(at)) { rd.auraOn = 'self'; rd.shuffle = true; }   // (the data's own words cut short: "attached to this cr")
+      if (/\battached to\b/.test(at) && rd.auraOn !== 'self') rd.unread = 'search zones: graveyard, hand, and/or library, then attached';
       else if (/\bif you search your library this way, shuffle\b/.test(at)) rd.shuffle = true;
     }
     // only a trigger's own object is on record as "that creature" (Remembrance); a card revealed from hand (Infernal Tutor)
@@ -984,6 +999,7 @@ function altFits(a, d) {
   if (a.permanent && !d.isPermanent) return false;
   if (a.historic && !(ty.has('artifact') || sup.has('legendary') || sub.includes('saga'))) return false;
   if (a.manaAb && !((d.manaAbilities || []).length || (d.intrinsicMana || []).length)) return false;
+  if (a.xCost && !/\{X\}/i.test(String((d.cost && d.cost.raw) || ''))) return false;
   return true;
 }
 /** Is there a stated quality (701.23b: the searcher may find fewer), or only a number of cards (701.23d)? */

@@ -462,6 +462,10 @@ function classify(e, rd, w, at, def, a) {
   // T326 (Urabrask, Heretic Praetor): "…, the next time they would draw a card this turn, instead they exile the top card of their library.
   // They may play it this turn.": the drawing player's own permission, run in their seat as "you" (effects.js next_draw_they)
   if (from === 'exile' && /^they may play it this turn$/.test(w) && /\bthe next time they would draw a card this turn, instead they exile the top card of their library\. they may play it this turn\b/.test(lc(at))) { rd.form = 'by'; rd.by = 'next_draw_they'; return; }
+  // trip3 (Word of Command): the whole ability but its look (cards.js wordCmdRefile): the caster chooses a card from the looked-at hand;
+  // the player plays it if able, with their lands' mana only, the caster making their choices while it is cast and while it resolves
+  // (effects.js word_cmd, Game#wordCommand)
+  if (from === 'hand' && /^the player plays that card if able$/.test(w) && WORD_CMD.test(lc(at).trim())) { rd.form = 'word_cmd'; rd.verb = 'play'; return; }
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }
@@ -1411,6 +1415,7 @@ function staticOf(w, at, dt, def) {
 
 /** T326 (Summons of Saruman): the data filed a piece of this effect's own words as its condition ("an instant or sorcery spell with
  *  mana value X or less from among them"): no condition, the words already read (rd.condRead) */
+const WORD_CMD = /^look at target opponent's hand and choose a card from it\. you control that player until .+? finishes resolving\. the player plays that card if able\. while doing so, the player can activate mana abilities only if they're from lands that player controls and only if mana they produce is spent to activate other mana abilities of lands the player controls and\/or to play that card\. if the chosen card is cast as a spell, you control the player while that spell is resolving\.?$/;
 function read(e, a, def, nested) {
   if (e && e.rdBy === 'roll_die' && e.rd && e.rd.form === 'by') return e.rd;   // T326 (Priority Boarding: read/roll_die.js dieRevealPlay)
   if (e && e.rdBy === 'search_library') return (e.rd = { form: 'by', by: 'search_library' });   // trip3 (Rootweaver Druid): the search's own puts (read/search_library.js gift_lands)

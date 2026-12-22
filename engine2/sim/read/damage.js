@@ -56,7 +56,8 @@
 const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 const lc = s => norm(s).toLowerCase();
-const DIE_EXILE = /^if (?:(?:that|the) creature(?: or planeswalker)?|it) would die this turn,?(?: exile it instead\.?)?$|^if an? (?:creature|permanent|creature or planeswalker) dealt damage this way would die this turn,?(?: exile it instead\.?)?$/;   // (T5: "a permanent", Spikefield Hazard, Chandra, Awakened Inferno: a creature or planeswalker, the ones that die)   // P33f: Anger of the Gods, Pillar of Flame
+// (trip3, Unnatural Aggression: "If the creature an opponent controls would die this turn": a fight's opponent's creature, read/fight.js)
+const DIE_EXILE = /^if (?:(?:that|the) creature(?: or planeswalker| an opponent controls)?|it) would die this turn,?(?: exile it instead\.?)?$|^if an? (?:creature|permanent|creature or planeswalker) dealt damage this way would die this turn,?(?: exile it instead\.?)?$/;   // (T5: "a permanent", Spikefield Hazard, Chandra, Awakened Inferno: a creature or planeswalker, the ones that die)   // P33f: Anger of the Gods, Pillar of Flame
 
 // The effect after list[i] that may be its "If that creature would die this turn, exile it instead". Looked past: "That creature
 // loses indestructible until end of turn" / "it can't be regenerated this turn" (Smite the Deathless, Burn from Within,
@@ -411,7 +412,7 @@ function sourceOf(subj, def, hd, prev) {
   if (/^(?:equipped|enchanted) creature$/.test(s)) return { from: 'host' };
   if (/^that creature$|^the creature$|^that permanent$|^that source$/.test(s)) return { from: 'evt' };
   if (/^the chosen creature$|^the creature you chose$/.test(s)) return { from: 'chosen' };
-  if (/^(?:it|he|she|they)$/.test(s)) {
+  if (/^(?:it|he|she|they|him|her)$/.test(s)) {   // (trip3 Elektra, Femme Fatale: "you may have her deal …")
     // "it" is the trigger's subject when that is another object ("whenever equipped creature attacks, it deals …"), else this
     if (hd && /^(?:whenever|when) (?:equipped|enchanted) creature\b/.test(hd)) return { from: 'host' };
     if (hd && /^(?:whenever|when) (?:a|an|another|one or more|each|target|that)\b|^(?:whenever|when) this [a-z]+ or another\b/.test(hd) && !/^(?:whenever|when) (?:a|an) (?:player|opponent|source)\b/.test(hd)) return { from: 'evt' };
@@ -692,6 +693,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
 
   // "…and the damage can't be prevented" in its own clause (Urza's Rage kicked), or "The damage can't be prevented." as the next
   // sentence (Combust, Volcano Hellion). ("Damage can't be prevented this turn" is a rule for the turn, not this damage.)
+  // e3 (Lava Burst): "If ~ would deal damage to a creature, that damage can't be prevented or dealt instead to another permanent or
+  // player": its damage to a creature only (effects.js dealOne: noPrevent and noRedirect; prevent.js)
+  if (/(?:^|\n|\. )if (?:~|this spell|[a-z' -]+?) would deal damage to a creature, that damage can'?t be prevented or dealt instead to another permanent or player\b/.test(lc(def && def.text).replace(new RegExp(lc(def && def.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '~'))) rd.unprevCreature = true;
   if (/\b(?:the|this) damage can'?t be prevented\b/.test(W) || (cl && /^(?:the|this) damage can'?t be prevented\b/.test(cl.next))) rd.noPrevent = true;
   // T24: "If X is 5 or more, … the damage can't be prevented" (Banefire): only with that X (effects dealOne)
   { const bx = !rd.noPrevent && /\bdeals x damage\b/.test(at) && /\bif x is (\d+) or more, [^.]*\bthe damage can'?t be prevented\b/.exec(lc(def && def.text)); if (bx) rd.noPreventX = +bx[1]; }

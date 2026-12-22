@@ -394,16 +394,18 @@ class Table {
     const state = { mana: have, spellsTurn: og.you.spellsThisTurn, i: og.seat };
     const fake = { actingOpp: this.active === og ? state : null, rng: this.rng };
     // An AI seat's own decision (pilot.payUnless: what it loses against the mana's best other use); else the silent policy.
-    const mine = og.pilot.payUnless ? og.pilot.payUnless(og, n, Object.assign({ who: 'opp' }, info || {})) : undefined;
-    const yes = mine !== undefined ? mine : this.policy.payTax(fake, state, n, info || {});
+    // trip3 (Thrull Wizard, read/counter_spell.js rd.unless.orPip): "{B} or {3}": the one coloured mana when it can be paid, else the generic
+    const pipPlan = info && info.orPip ? planPayment({ generic: 0, pips: [info.orPip] }, og.you.pool, og.sourcesFor(null)) : null, nOwe = pipPlan ? 1 : n, says = pipPlan ? info.orPip : String(n);
+    const mine = og.pilot.payUnless ? og.pilot.payUnless(og, nOwe, Object.assign({ who: 'opp' }, info || {})) : undefined;
+    const yes = mine !== undefined ? mine : this.policy.payTax(fake, state, nOwe, info || {});
     const life = (info && info.life) || 0;   // c5 (Mundungu: "pays {1} and 1 life"): both or neither (119.4: only with that much life)
     if (life && (og.you.life < life || (og.lifeFrozen && og.lifeFrozen()))) { viewer.note(`    ${og.name} cannot pay ${life} life`); return false; }
-    if (!yes) { viewer.note(`    ${og.name} does not pay {${n}}${life ? ' and ' + life + ' life' : ''}`); return false; }
-    const plan = planPayment({ generic: n, pips: [] }, og.you.pool, og.sourcesFor(null));
+    if (!yes) { viewer.note(`    ${og.name} does not pay {${says}}${life ? ' and ' + life + ' life' : ''}`); return false; }
+    const plan = pipPlan || planPayment({ generic: n, pips: [] }, og.you.pool, og.sourcesFor(null));
     if (!plan) { viewer.note(`    ${og.name} cannot pay {${n}}`); return false; }
     og.pay(plan); og.you.pool = plan.poolAfter;
     if (life) og.loseLife(life, { pay: true });
-    viewer.note(`    ${og.name} pays {${n}}${life ? ' and ' + life + ' life' : ''}`);
+    viewer.note(`    ${og.name} pays {${says}}${life ? ' and ' + life + ' life' : ''}`);
     return true;
   }
   /**
@@ -561,6 +563,7 @@ class Table {
       if (l.kind !== 'no_counters' || (l.ckind && l.ckind !== kind)) continue;
       if (l.types.some(t => t === 'creature' ? ctl.isCreature(obj) : obj.def.types.has(t))) return `${o.def.name}: ${l.words}`;
     }
+    { const b = (obj.counterBans || []).find(x => x.by.zone === 'battlefield' && (x.by.bfEntries || 0) === x.entry && (obj.bfEntries || 0) === x.oEntry); if (b) return `${b.by.def.name}: it can't have counters put on it`; }   // e3 (Suncleanser, effects.js no_counters_while)
     for (const h of this.games) for (const a of h.bf) if (a.attachedTo === obj && !a.neutered && require('./read/restriction').rdr(a.def).noCountersEnchanted) return `${a.def.name}: enchanted creature can't have counters put on it`;
     return null;
   }

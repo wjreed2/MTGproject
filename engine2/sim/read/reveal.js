@@ -32,6 +32,7 @@
 //   unread   the words, when not understood
 
 const { lc, num, assign, listOf } = require('./clauses');
+const RB0 = () => require('./branch');
 const RSL = require('./search_library');
 const VERB = { reveal: /\breveals?\b|\brevealed\b/, look_at: /\blooks? at\b/ };
 
@@ -105,6 +106,9 @@ function read(e, a, def, cl) {
   // T326 day D (Alrund, God of the Cosmos: "choose a card type, then reveal the top two cards of your library"): the choice is the
   // data's choose effect before this one (read/choose.js card_type), the reveal its own words
   if (e.op === 'reveal' && /^choose a card type, then reveal the top /.test(words) && a && (a.effects || []).some(x => x && x.op === 'choose' && x.choice === 'card_type')) words = words.replace(/^choose a card type, then /, '');
+  // trip3 (Vivien's Talent): 'Enchanted planeswalker has "[+1]: Look at the top four cards …"': the granted loyalty ability's own words
+  // (read/grant_ability.js grants it; this is the step inside it)
+  words = words.replace(/^(?:enchanted|equipped) (?:planeswalker|creature|permanent) (?:has|gains) "\[[+\u2212-]?\d+\]: (?=look at the top )/, '');
   // e2 (Unexpected Results): "Shuffle your library, then reveal the top card." the reveal after the shuffle (rd.shuffleFirst, effects.js)
   let shuffleFirst = false;
   if (e.op === 'reveal' && /^shuffle your library, then reveal the top card$/.test(words)) { words = 'reveal the top card of your library'; shuffleFirst = true; }
@@ -189,6 +193,8 @@ const VASTLANDS = /\beach player looks at the top five cards of their library an
 const SA_PILES = /\breveal the top (?:[a-z]+|\d+|x plus one) cards of your library and separate them into two piles\. an opponent chooses one of those piles\. put (?:that pile into your hand and the other into your graveyard|a card from the chosen pile into your hand, then put all other cards revealed this way on the bottom of your library in any order)\b/;   // (e2 Truth or Tale: one card of the chosen pile, the rest to the bottom: read/draw.js 'opp_picks_one')
 function classify(e, rd, w0, at, a, def) {
   let w = w0, m0;
+  // trip3 (Shadow Prophecy): a spell's ability word before the words ("Domain — Look at the top X cards …"): a label (207.2c)
+  { const aw = /^([a-z ]+?) \u2014 /.exec(w || ''); if (aw && require('./ability_word').WORDS.includes(aw[1])) w = w.slice(aw[0].length); }
   // T326 (The Raven's Warning II): the data's "delayed trigger this turn: " before the effect of a "whenever … this turn" delayed
   // trigger (read/branch.js turn_when): the words after it ("that player" is the event's)
   if (/^delayed trigger this turn: /.test(w || '') && e.condition && (() => { try { return require('./branch').read(e.condition).k === 'turn_when'; } catch (_) { return false; } })()) w = w.replace(/^delayed trigger this turn: /, '');
@@ -399,6 +405,20 @@ function classify(e, rd, w0, at, a, def) {
   // condition game.js reads (read/restriction.js entersTapped 'reveal')
   if (/^as (?:this [a-z]+|~) enters(?: the battlefield)?, (?:you may )?reveal\b/.test(w)) return set('by', { by: 'cost' });
   // no subject in the words: the data's player ("… then reveals the top card of their library", Chaos Warp)
+  // trip3 (Covenant of Minds): "Reveal the top three cards of your library. Target opponent may choose to put those cards into your
+  // hand. If they don't, put those cards into your graveyard and draw five cards.": the reveal does it all (effects.js reveal
+  // 'opp_hand_or_draw'; the branches and their steps are its)
+  { const N = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 }, cm = /^reveal the top (\w+) cards of your library\. target opponent may choose to put those cards into your hand\. if they don'?t, put those cards into your graveyard and draw (\w+) cards\.?$/.exec(lc(at || ''));
+    if (e.op === 'reveal' && cm && N[cm[1]] && N[cm[2]] && new RegExp('^reveal the top ' + cm[1] + ' cards of your library$').test(w)) {
+      const walkC = xs => { for (const x of xs || []) if (x && x !== e) { claim(x); walkC(x.sub); } }; walkC(a && a.effects);
+      return set('opp_hand_or_draw', { n: N[cm[1]], draw: N[cm[2]], pub: true }); } }
+  // e3 (Clear the Land): "Each player reveals the top five cards of their library, puts all land cards revealed this way onto the
+  // battlefield tapped, and exiles the rest": each player with their own cards (effects.js reveal 'each_lands_exile'); the put and the
+  // exile filed after it are its words (claimed)
+  { const cm = /^each player reveals the top (\w+) cards of their library, puts all land cards revealed this way onto the battlefield tapped, and exiles the rest$/.exec(w);
+    if (cm && num(cm[1]) > 0) { const L = (a && a.effects) || [], i = L.indexOf(e);
+      if (i >= 0) for (const x of L.slice(i + 1, i + 3)) if (x && (x.op === 'reanimate' || x.op === 'exile')) claim(x);
+      return set('each_lands_exile', { pub: true, n: num(cm[1]) }); } }
   // e2 (Duskmantle Seer): "each player reveals the top card of their library, loses life equal to that card's mana value, then
   // puts it into their hand": each player in turn, with their own card (effects.js reveal 'top_each_lose_hand'); the lose_life and
   // the "puts it into their hand" filed after it are its words (claimed)
@@ -416,10 +436,17 @@ function classify(e, rd, w0, at, a, def) {
   // that card on top of your library and the rest on the bottom in a random order" (Planar Atlas): one of the cards looked at,
   // chosen (none is a choice) and shown; it stays in the library for the tuck after it (read/tuck.js 'pick_top')
   if ((m = /^reveal up to one (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at)) return set('pick_show', { kind: m[1] });
+  // trip3 (Break Out): "You may reveal a creature card from among them. If that card has mana value 2 or less, …" (the next
+  // sibling a branch on the revealed card): the same up-to-one pick
+  if ((m = /^(?:you may )?reveal an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at) && (() => { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1]; return !!(nx && nx.op === 'branch' && /^if (?:that|the revealed) card\b/i.test(String((nx.condition && nx.condition.text) || ''))); })()) return set('pick_show', { kind: m[1] });
   // T322: the same with any kind read/search_library.js descOf reads ("reveal up to one basic land card from among them", Fertile
   // Thicket): rd.find
   if ((m = /^reveal up to one ([a-z ]+?) card from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at)) {
     const d = RSL.descOf(m[1]); if (d && !d.any && !/ and |,/.test(m[1])) return set('pick_show', { find: { alts: d.alts } }); }
+  // trip3 (Silhana Wayfinder): "You may reveal a creature or land card from among them and put it on top of your library" before "put the
+  // rest on the bottom …": up to one shown; it stays in the library, out of the rest (ctx.revealed), so it ends on top
+  if ((m = /^(?:you may )?reveal an? ([a-z ]+?) card from among them and put it on top of your library$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at) && /\bput the rest on the bottom of your library\b/.test(at)) {
+    const d = RSL.descOf(m[1]); if (d && !d.any) return set('pick_show', { find: { alts: d.alts } }); }
   // e2 (Whiskervale Forerunner): "you may reveal a creature card with mana value 3 or less from among them" (the may is up to one)
   if ((m = /^(?:you may )?reveal an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card with mana value (\d+) or less from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at)) return set('pick_show', { kind: m[1], mvMax: +m[2] });
   // T226: "Look at the top card of your library. You may reveal it if it's a land card. Create … if you revealed it this way."
@@ -467,13 +494,17 @@ function classify(e, rd, w0, at, a, def) {
   // P45b: a whole hand revealed, then a rider the effect after it does ("and you choose a nonland card from it. Exile that
   // card", "and discards all nonland cards", "then you choose a card other than a basic land card from it"): the hand is
   // revealed here, the choice and what happens to it are that effect's (exile / discard / search_library / damage)
+  // (e3, Devour Intellect: "If mana from a Treasure was spent to cast this spell, instead that player reveals their hand, you choose a
+  // nonland card from it, then that player discards that card": the branch's own words lead it; its condition is the branch's)
   { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1];
-    const mh = new RegExp('^(?:have )?(?:' + SUBJ_RE + ' )?reveals? (?:their|his or her|your) hand(?:,? and |,? then |\\. )(?:you choose\\b.* from it|discards? .+)$').exec(w);
+    const iw = e.condition ? null : /^if [^,]+, instead (?=that player reveals their hand, you choose\b)/.exec(w), w0 = w; if (iw && L.some(b => b && b.op === 'branch' && (b.sub || []).includes(e) && b.condition && RB0().isRead(b.condition) && lc(w).startsWith(lc(b.condition.text) + ', instead '))) w = w.slice(iw[0].length);
+    const mh = new RegExp('^(?:have )?(?:' + SUBJ_RE + ' )?reveals? (?:their|his or her|your) hand(?:,? and |,? then |\\. |, (?=you choose\\b))(?:you choose\\b.* from it|discards? .+)$').exec(iw ? w.replace(/, then that player discards that card$/, '') : w);
     if (mh && nx && HAND_RIDER_OPS.has(nx.op)) {
       const whose = mh[1] ? SUBJ[mh[1]] : 'you';
       if (!whose || whose === 'defending') return unread(w);
       return set('hand', { whose: whose === 'opp' ? 'aim' : whose, pub: true, rider: nx.op });
     }
+    w = w0;
     // "Look at target player's hand and choose a card from it. That player discards that card." (Thrull Surgeon, Mind Warp):
     // the hand is looked at here; the choosing caster's discard / exile does the rest (its reader reads who chooses)
     const ml = /^look at (target player's|target opponent's|that player's|each opponent's) hand and choose (?:a|one|two|three|x|up to (?:one|two|three|x)) cards?(?: [a-z ,]+?)? from it$/.exec(w);
@@ -860,7 +891,7 @@ function classify(e, rd, w0, at, a, def) {
     // T211: the data files the pick's own noun phrase as the effect's condition ("a colorless card" / "a noncreature, nonland
     // card" + " from among them"): rd.find reads it, so the handler owns that condition (rdCond)
     if (e.condition && e.condition.text && p.find && !p.find.any) { const ct = lc(e.condition.text).replace(/[.\s]+$/, ''); if (ct && /^an? /.test(ct) && w.includes(ct + (/ from among them$/.test(ct) ? '' : ' from among them'))) { try { Object.defineProperty(e, 'rdCond', { value: 'pick', enumerable: false, configurable: true, writable: true }); } catch (_) {} } }
-    return set('pick', { pick: p.form, find: p.find, n: p.n, to: p.to, rest: p.rest || null, tapped: !!p.tapped, upTo: !!p.upTo, reveal: !!p.reveal || e.op === 'reveal', pickMay: !!p.may, chosenType: !!p.chosenType, shareEvt });
+    return set('pick', Object.assign({ pick: p.form, find: p.find, n: p.n, to: p.to, rest: p.rest || null, tapped: !!p.tapped, upTo: !!p.upTo, reveal: !!p.reveal || e.op === 'reveal', pickMay: !!p.may, chosenType: !!p.chosenType, shareEvt }, p.ownQual ? { ownQual: true } : {}));
   }
   return unread(w);
 }

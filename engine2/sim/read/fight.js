@@ -117,6 +117,10 @@ function readWords(s) {
 // other." (Tail Swipe, Blizzard Brawl, Longstalk Brawl, Hog-Monkey Rampage, Malamet Battle Glyph): the two targets named
 // in the ability's first sentence are the fight's own target and its second target.
 function readThose(s, a) {
+  // trip3 (Time to Feed): "Choose target creature an opponent controls. … Target creature you control fights that creature.": the
+  // creature chosen first is the fight's second target
+  { const tm = /^target ((?:[a-z]+ )*?)creature you control fights that creature$/.exec(s), cm = /^choose (target creature (?:you don'?t control|an opponent controls))\./.exec(lc(a && a.text));
+    if (tm && cm) { const v = vsOf(cm[1]); if (v) return Object.assign({ who: 'target_own', mutual: 'fight', may: false }, tm[1].trim() ? { ownWords: tm[1].trim() } : {}, v); } }
   if (!/^(?:then )?(?:those|the chosen) creatures fight each other$/.test(s)) return null;   // (T326: "the chosen creatures", Duel for Dominance)
   // e2 (Arena): "Tap target creature you control and target creature of an opponent's choice they control. Those creatures fight
   // each other.": you choose an opponent, that player chooses the second target among their creatures; the fight taps both (the taps
