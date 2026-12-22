@@ -1892,8 +1892,9 @@ function ownTargets(g, e, ctx, opts) {
   // T326 day D (read/trigger_attack.js attackersAtOpps, Frenzied Gorespawn): "those creatures" of a "one or more creatures attack
   // one of your opponents" trigger: the attackers at your opponents, whoever controls them
   { const tr = ctx.rec || ctx.triggerRec;
-  if (f && f.all && /^those creatures$/i.test(String(f.text || '').trim()) && ctx.trigger && tr && tr.a && tr.a.trigger && tr.a.trigger.event === 'attack' && ctx.src) {
-    const TA = require('./read/trigger_attack'), L = TA.attackersAtOpps(g, TA.read(tr, ctx.src.def), ctx.evt);
+  // (trip3 Gideon, the Oathsworn: "each of those creatures (non-Gideon attackers)")
+  if (f && (f.all || /^each of /i.test(String(f.text || '').trim())) && /^(?:each of )?those creatures(?: \([^)]*\))?$/i.test(String(f.text || '').trim()) && ctx.trigger && tr && tr.a && tr.a.trigger && tr.a.trigger.event === 'attack' && ctx.src) {
+    const TA = require('./read/trigger_attack'), rdA = TA.read(tr, ctx.src.def), L = TA.attackersAtOpps(g, rdA, ctx.evt) || TA.attackersYours(g, rdA, ctx.src, F);
     if (L) return untargeted(L.filter(o => (o.home || g).isCreature(o))); } }
   // trip3 (Vulture, Feathered Fiend): "whenever one or more creatures you control with flying deal combat damage to a player, put a
   // +1/+1 counter on each of those creatures": the sources of the damage records that set it off (damage-events.js evt.records)
@@ -2724,6 +2725,7 @@ function discardNow(g, e, ctx, rd) {
     else if (rd.any) k = hand.length;
     else if (rd.nX) k = Math.max(0, xNow || 0);                                             // T219: "up to X" (read/discard.js nX)
     else if (rd.n != null) k = rd.n;
+    else if (refQty(e, ctx) != null) k = Math.max(0, refQty(e, ctx));   // trip3 (Vanish into Memory: "discard cards equal to that creature's toughness"): the object before, as it last existed
     else { const q = F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: h === g ? { self: true } : { opp: g.opps.find(p => p.game === h) } }), 1); if (q == null || !Number.isFinite(q)) { skip(g, ctx, 'discard amount: ' + ((e.n && e.n.formula) || rd.words)); continue; } k = Math.max(0, q); }
     if (!hand.length || k <= 0) { if (k > 0 || rd.form === 'hand') { couldnt++; couldntWho.push(h); } by.set(h, []); continue; }
     // "you may discard …" / "each player may discard their hand": the discarding player decides (the person is asked)
@@ -14734,6 +14736,9 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   if (!f || (f.or_self && !f.types && !f.sub && !f.text)) return ctx.src && ctx.src.zone === 'battlefield' && isC(ctx.src) ? [ctx.src] : [];
   // trip3 (Shield of the Righteous): "Whenever equipped creature blocks a creature, that creature doesn't untap …": the creature blocked (evt.other)
   if (/^the creature blocked by (?:equipped|enchanted) creature$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.event === 'block') return ctx.evt.other && ctx.evt.other.zone === 'battlefield' ? [ctx.evt.other] : [];
+  // trip3 (Fear of Falling): "target creature defending player controls gets -2/-0 and loses flying": the data's second step names
+  // "the same target creature …": the one the step before targeted (its pick, else ctx.aimed), still on the battlefield
+  if (/^the same target (?:creature|permanent)\b/i.test(String(f.text || '').trim())) { if (ctx.announcing) return []; const pv = ctx.prevEff && ctx.picked && ctx.picked.get(ctx.prevEff); return (pv && pv.length ? pv : ctx.aimed || []).filter(o => o && o.def && o.zone === 'battlefield'); }
   // e2 (Wall of Stolen Identity): "the copied creature": the one the copier copied (Game#_entered's evt.copied)
   if (/^the copied creature$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.copied) return ctx.evt.copied.zone === 'battlefield' ? [ctx.evt.copied] : [];
   // "it" / "that creature": the permanent the ability is about.
@@ -15725,6 +15730,15 @@ function exileBy(g, e, ctx, rd) {
       // A delayed trigger (603.7) for what this ability just made or brought back; one that left the battlefield (and came
       // back: a new object, 400.7) is not exiled.
       if (ctx.announcing) return false;
+      // trip3 (Arcane Artisan, rd.what 'src_tokens'): the tokens this source made during its stint (the one just ended), wherever they are
+      if (rd.what === 'src_tokens') {
+        const s = ctx.src, was = s && s.zone === 'battlefield' ? s.moves || 0 : s && s.lki ? s.lki.moves - 1 : null;
+        if (was == null) return false;
+        const toks = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.isToken && o.madeBySrc === s && o.madeBySrcMoves === was).map(o => ({ o, h, at: o.bfEntries || 0 })));
+        if (!toks.length) return false;
+        later(g, ctx, 'end', () => { for (const { o, h, at } of toks) if (o.zone === 'battlefield' && (o.bfEntries || 0) === at) { g.note(`    exile ${o.def.name}`); (o.home || h).move(o, 'exile', { commanderExile: true }); } });
+        return true;
+      }
       const made = (ctx.last || []).filter(o => o && o.zone === 'battlefield' && (rd.what !== 'made_tokens' || o.isToken)).map(o => ({ o, at: o.bfEntries || 0 }));
       if (!made.length) return false;
       later(g, ctx, rd.when === 'combat' ? 'combat' : rd.when === 'upkeep' || rd.when === 'yourUpkeep' || rd.when === 'yourEnd' ? rd.when : 'end', () => { if (rd.unlessBlessing && g.you.blessing) { g.note(`    ${g.name} has the city's blessing: the tokens stay`); return; } for (const { o, at } of made) if (o.zone === 'battlefield' && (o.bfEntries || 0) === at) { g.note(`    exile ${o.def.name}`); (o.home || g).move(o, 'exile', { commanderExile: true }); } });
@@ -18876,7 +18890,7 @@ function gyReturn(g, e, ctx) {
     const seats0 = [g].concat(g.table ? g.livingOpps().map(p => p.game) : []).filter(h => rd.who !== 'each_opponent' || h !== g);
     const picked = [];
     for (const h of seats0) {
-      const cs = h.you.graveyard.filter(o => (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(h, Object.assign({}, f, { types: f.types && f.types.length ? f.types : rd.to === 'battlefield' ? ['permanent'] : undefined }, f.controller === 'opp' ? { controller: null } : {}), o, ctx.src));   // (T326 Enslaved Horror: the data's "opp" is whose graveyard, each chooser's own)
+      const cs = h.you.graveyard.filter(o => (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(h, Object.assign({}, f, { types: f.types && f.types.length ? f.types : rd.to === 'battlefield' ? ['permanent'] : undefined }, f.controller === 'opp' ? { controller: null } : {}), o, ctx.src, ctx.evt && ctx.evt.obj));   // (T326 Enslaved Horror: the data's "opp" is whose graveyard, each chooser's own; trip3 Bloodbond March: the event's spell is "that spell")
       // "… that weren't put there this way" (Bringer of the Last Gift, read/reanimate.js notThisWay): not what the effect before it
       // put into a graveyard (its sacrifices: ctx.sacrificedAll; what died: ctx.wentToGy)
       if (rd.notThisWay) { const went = new Set([].concat(ctx.wentToGy || [], ctx.sacrificedAll || [])); for (let i = cs.length - 1; i >= 0; i--) if (went.has(cs[i])) cs.splice(i, 1); }

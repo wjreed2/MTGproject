@@ -721,6 +721,10 @@ const READ = [
   // T31: "as long as an artifact entered the battlefield under your control this turn" (Sentinel Sarah Lyons), "if you had a creature
   // enter …": Game#move enteredLog ("another creature": the P33 'entered' reading below, Saddled Rimestag)
   [/^(?:if|as long as) you had (an?) (creature|artifact) enter the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[2], other: false })],
+  // trip3 (Summoning Trap): its alternative cost's condition (Table#counter oppCounteredCrKey)
+  [/^if a creature spell you cast this turn was countered by a spell or ability an opponent controlled$/, () => ({ k: 'turn', what: 'opp_countered_cr' })],
+  // trip3 (Cobra Trap): its alternative cost's condition (Game#destroy oppDestroyedNcKey)
+  [/^if a noncreature permanent under your control was destroyed this turn by a spell or ability an opponent controlled$/, () => ({ k: 'turn', what: 'opp_destroyed_nc' })],
   // trip3 (Tunnel Tipster): "if a face-down creature entered the battlefield under your control this turn" (Game#move enteredLog fd)
   [/^(?:if|as long as) a face-down creature entered the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'entered_kind', type: 'creature', faceDown: true, other: false })],
   [/^(?:if|as long as) an? (creature|artifact) entered the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[1], other: false })],

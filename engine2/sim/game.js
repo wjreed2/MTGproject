@@ -908,6 +908,7 @@ class Game {
         // trip3 (Demon of Catastrophes): "As an additional cost to cast this spell, sacrifice a creature" kept as a static too: the cost is
         // def.additional's (read/cost.js; Game#castable pays it)
         if (e.op === 'sacrifice_forced' && /\bas an additional cost to cast this spell\b/i.test(String(e.text || rec.a.text || '')) && (d.additional || []).some(x => x && x.kind === 'sacrifice')) continue;
+        if (e.op === 'exile' && /^as an additional cost to cast this spell, behold an? [a-z]+ and exile it\.?$/i.test(String(rec.a.text || '').trim()) && (d.additional || []).some(x => x && x.kind === 'exile_from_hand')) continue;   // (trip3 Champions of the Shoal: the same, behold's exile)
         if ((!STATIC_OPS.has(e.op) || (e.op === 'set_pt' && !(e.rd && e.rd.form))) && !(e.op === 'skip_step' && e.rd && e.rd.form === 'static') && !(e.op === 'surveil' && e.rd && e.rd.form === 'more')) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));   // the draw step skip is read in the draw step
         else if (e.op === 'pump' && (PUMP.of(e, rec.a.text).unread || PUMP.of(e, rec.a.text).double || PUMP.of(e, rec.a.text).switch || PUMP.of(e, rec.a.text).colour)) this.skip(d.name, 'static pump not read: ' + (e.text || rec.a.text || '').slice(0, 80));
         else if (e.op === 'pump' && PUMP.of(e, rec.a.text).amount && !PUMP.of(e, rec.a.text).xs && F.quantity(this, PUMP.of(e, rec.a.text).n || e.n, /\bits colou?rs\b|\bin its mana cost\b/i.test((e.n && e.n.formula) || '') ? { src: obj, obj } : { src: obj }, null) == null) this.skip(d.name, 'static pump with a formula: ' + ((e.n && e.n.formula) || '').slice(0, 80));
@@ -2648,6 +2649,9 @@ class Game {
     // T72: who destroyed it, for "whenever a spell or ability an opponent controls destroys …" (Karmic Justice): the controller
     // of the spell or ability resolving now (Table#resolving); a state-based destruction has none (Game#_emit evt.destroyedBy)
     obj.destroyedByNow = (this.table && this.table.resolving && this.table.resolving.g) || null; obj.destroyingNow = true;   // (T326 day C: evt.destroyed, "is sacrificed or destroyed")
+    // trip3 (Cobra Trap): "if a noncreature permanent under your control was destroyed this turn by a spell or ability an opponent
+    // controlled": noted on its controller, this turn (filter.js turn 'opp_destroyed_nc')
+    { const ctl = obj.home || this, by = obj.destroyedByNow; if (by && by !== ctl && obj.zone === 'battlefield' && !ctl.isCreature(obj)) ctl.oppDestroyedNcKey = ctl.table ? ctl.table.turnId() : ctl.turnKey; }
     try { this.move(obj, 'graveyard', { commanderChoice: true }); } finally { obj.destroyedByNow = null; obj.destroyingNow = false; }
     return true;   // a commander: its owner may move it to the command zone (903.9a)
   }
@@ -4611,6 +4615,8 @@ class Game {
         if (alias === 'mutates' && evt.obj !== src) continue;                // "whenever this creature mutates": only itself
         // "When this creature is turned face up": only itself; "whenever a permanent you control is turned face up": any that fits.
         if (alias === 'turned_face_up' && sub && (sub.or_self ? evt.obj !== src : !F.matches(this, Object.assign({}, sub, { text: null }), evt.obj, src))) continue;
+        // trip3 (Endrider Spikespitter): the keyword "Start your engines!" filed as an opponent-loses-life trigger: the speed is Game#loseLife's (702.179)
+        if (event === 'lifeloss' && /^start your engines!?$/i.test(String(rec.a.text || '').trim())) continue;
         if (evt.obj && !alias && !gyEvt && !auraAimed) {
           if (selfOnly || (!sub && OBJECT_EVENTS.has(event))) { if (evt.obj !== src) continue; }
           else if (sub && !F.matches(this, sub, evt.obj, src, evt.obj)) continue;

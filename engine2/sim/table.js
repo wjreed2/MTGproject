@@ -1199,6 +1199,9 @@ class Table {
     }
     g.note(`    ${obj.def.name} is ${nc ? 'exiled' : 'countered'}`);
     if (by && !nc) by._emit('countered_spell', { obj, controller: 'you' });
+    // trip3 (Summoning Trap): "if a creature spell you cast this turn was countered by a spell or ability an opponent controlled": noted
+    // on the caster, this turn (filter.js turn 'opp_countered_cr')
+    if (by && !nc && by !== g && !item.copy && obj.def && obj.def.isCreature) g.oppCounteredCrKey = this.turnId();
     if (item.copy) return true;                                   // a copy just ceases to exist
     const dest = (opts && opts.dest) || 'graveyard';
     // T326 (Desertion): "put that card onto the battlefield under your control instead": the counterspell's controller's, a

@@ -243,6 +243,9 @@ function makePilot(options) {
       // trip3 (Bloodsky Berserker, Pyromancer's Assault): "your second spell each turn" is the cast reader's count (rd.nth), not a
       // filter word: it fires when this spell would be that one
       if (sub && sub.text && /\b(?:first|second|third|fourth|fifth) spell each turn\b/i.test(String(sub.text))) { const rc = require('./read/trigger_cast_spell').read(rec, src.def); if (rc && !rc.unread && rc.nth && !rc.nth.not && !rc.nth.table) { if ((g.you.spellsThisTurn || 0) + 1 === rc.nth.n) return true; continue; } }
+      // (trip3 Lady Loki: "your first instant, sorcery, or Villain spell each turn": the count is of that kind, rd.nth.f; the pilot only
+      // asks whether casting this one may set it off: the first of the kind, when no spell was cast yet this turn)
+      if (sub && sub.text && /\b(?:first|second|third|fourth|fifth) [a-z, ]+ spell each turn\b/i.test(String(sub.text))) { const rc = require('./read/trigger_cast_spell').read(rec, src.def); if (rc && !rc.unread && rc.nth && rc.nth.f && !rc.nth.not && !rc.nth.table) { if (rc.nth.n === 1 && !(g.you.spellsThisTurn || 0)) return true; continue; } }
       if (!sub || F.matches(g, sub, obj, src, obj)) return true;
     }
     return false;
