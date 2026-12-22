@@ -6566,5 +6566,31 @@ row("Swindler's Scheme: my top card is Lava Axe (a sorcery) when op casts Gray O
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Helicarrier Strike: teamwork 2; 2 damage to target attacking or blocking creature, 4 if cast using teamwork. Agent Maria Hill: whenever she becomes tapped to pay a teamwork cost, a +1/+1 counter on her and draw a card");
+row("Helicarrier Strike with teamwork (Agent Maria Hill tapped) at op's attacking Hill Giant: 4 damage, it dies; Hill gets a +1/+1 counter and I draw", () => {
+  const H = mk({ me: ['Helicarrier Strike', 'Agent Maria Hill', 'Plains x20'], op: ['Hill Giant', 'Mountain x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const mh = H.put('me:Agent Maria Hill'); H.put('me:Plains'); const hs = H.put('me:Helicarrier Strike', 'hand'); const hg = H.put('op:Hill Giant');
+  let used = false;
+  H.resp.me = (gg, v) => { if (used || gg !== g || v.step !== 'blockers' || !hg.attacking) return null; H.aim(g, hg); const info = g.castable(hs); if (!info) return null; used = true; return { obj: hs, info }; };
+  g.pilot.wantsOptional = () => 1;
+  const hand0 = g.you.hand.length;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('cast with teamwork: Maria Hill tapped', used && mh.tapped !== undefined && H.log(/for teamwork/).length > 0, [used, H.log(/teamwork|Helicarrier/i, 6)]);
+  check('Hill Giant dealt 4: dies', hg.zone === 'graveyard', [hg.zone, H.log(/Hill Giant|damage/i, 6)]);
+  check('Maria Hill: a +1/+1 counter; I drew a card', ((mh.counters || {})['+1/+1'] || 0) === 1 && g.you.hand.length === hand0 - 1 + 1, [mh.counters, g.you.hand.length - hand0, H.log(/Maria/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Helicarrier Strike without teamwork (no creature of mine) at op's attacking Hill Giant: 2 damage, it lives", () => {
+  const H = mk({ me: ['Helicarrier Strike', 'Plains x20'], op: ['Hill Giant', 'Mountain x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Plains'); const hs = H.put('me:Helicarrier Strike', 'hand'); const hg = H.put('op:Hill Giant');
+  let used = false;
+  H.resp.me = (gg, v) => { if (used || gg !== g || v.step !== 'blockers' || !hg.attacking) return null; H.aim(g, hg); const info = g.castable(hs); if (!info) return null; used = true; return { obj: hs, info }; };
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('cast; Hill Giant takes 2 and lives', used && hg.zone === 'battlefield' && H.log(/teamwork/).length === 0, [used, hg.zone, hg.damage, H.log(/Helicarrier|Hill Giant/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

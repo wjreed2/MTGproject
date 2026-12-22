@@ -260,6 +260,9 @@ function readAdd(ac, t, def) {
   // (trip3, Go Nuts!: the data's text "Teamwork 3 (optional): tap any number of creatures you control with total power 3 or more")
   { const to = /^teamwork (\d+) \(optional\): tap any number of (?:untapped )?creatures you control with total power (\d+) or more\.?$/i.exec(t.trim());
     if (to && to[1] === to[2]) return { kind: 'opt_kw', act: 'teamwork', n: +to[1] }; }
+  // (c5c34c, Helicarrier Strike: "Teamwork 2 (optional: tap any number of creatures you control with total power 2 or more)")
+  { const tp = /^teamwork (\d+) \(optional: tap any number of (?:untapped )?creatures you control with total power (\d+) or more\)\.?$/i.exec(t.trim());
+    if (tp && tp[1] === tp[2]) return { kind: 'opt_kw', act: 'teamwork', n: +tp[1] }; }
   // (T326, Repulsor Blast: the data's text is the keyword alone, "Teamwork 2", with the keyword on the card)
   { const tk = /^teamwork (\d+)$/i.exec(t.trim());
     if (tk && def && (def.keywords && def.keywords.has ? def.keywords.has('teamwork') : /\bteamwork \d+\b/i.test(String(def.text || '')))) return { kind: 'opt_kw', act: 'teamwork', n: +tk[1] }; }

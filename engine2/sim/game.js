@@ -9087,6 +9087,7 @@ class Game {
             const picks = one ? [one] : []; if (!one) { let sum = 0; for (const o of cands.slice().sort((a, b) => pw(b) - pw(a))) { if (sum >= ard.n) break; picks.push(o); sum += pw(o); } }
             for (const o of picks) o.tapped = true; this.dirty(); this.tappedNow(picks); obj.addPaid = true;
             this.note(`    ${d.name}: taps ${picks.map(o => o.def.name).join(', ')} for teamwork`);
+            for (const o of picks) this.emit('teamwork_tap', { obj: o, controller: 'you' });   // c5c34c (Agent Maria Hill: "becomes tapped to pay a teamwork cost", read/trigger_tap.js)
           }
           continue;
         }
