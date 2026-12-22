@@ -123,6 +123,16 @@ const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const DIG_WORDS = 'the next time you would draw a card this turn, instead look at the top x cards of your library, put all but one of them on the bottom of your library in a random order, then draw a card';   // T326 (Aladdin's Lamp)
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage', 'bounce', 'discard']);   // T55
 const READ = [
+  // c5c34c (Jared Carthalion −6): "if that card was all
+  // colors" (the card the step before returned); (Modify Memory) "if you control neither creature" (its two targets, after the exchange);
+  // (Auntie Ool) "if you don't control it" (the creature the counters were put on: the trigger's object)
+  [/^if that card was all colou?rs$/, () => ({ k: 'that_all_colors' })],
+  // c5c34c (Eshki, Temur's Roar "if that spell's power is 4 or greater"): the cast spell's power; (Wakka, Devoted Guardian) "if a counter
+  // was put on Wakka this turn" (Game#putCounters obj.ctrPutKey)
+  [/^if that spell'?s power is (\d+) or (greater|less)$/, m => ({ k: 'evt_spell_pow', cmp: m[2] === 'greater' ? '>=' : '<=', n: +m[1] })],
+  [/^if (?:a|one or more) counters? (?:was|were) put on (~|this creature|it|[a-z][a-z ,'-]*?) this turn$/, (m, t, raw) => (/^(?:~|this creature|it)$/.test(m[1]) || nameWord(m[1].split(' ')[0], raw) ? { k: 'ctr_put_self' } : null)],
+  [/^if you control neither creature$/, () => ({ k: 'ctl_neither_tgt' })],
+  [/^if you don'?t control it$/, () => ({ k: 'ctl_evt_obj', neg: true })],
   // c5c34c (Hour of Revelation): "if there are ten or more nonland permanents on the battlefield"; (Ghostfire Slice) "if an opponent
   // controls a multicolored permanent"
   [/^if there are (\w+) or more (nonland )?permanents on the battlefield$/, m => (num(m[1]) == null ? null : { k: 'bf_count', what: m[2] ? 'nonland' : 'permanent', cmp: '>=', n: num(m[1]) })],
@@ -131,6 +141,9 @@ const READ = [
   [/^as long as (?:enchanted|equipped) creature is attacking alone$/, () => ({ k: 'atk_alone' })],
   // c5c34c (Nightkin Ambusher): "as long as defending player has a rad counter" (filter.js def_pcounter: the player this creature attacks)
   [/^as long as defending player has an? (rad|poison) counters?$/, m => ({ k: 'def_pcounter', kind: m[1] })],
+  // t326 (Anoint with Affliction): "Corrupted — Exile that creature instead if its controller has three or more poison counters": the
+  // ability word makes the dash that keeps READ_TAIL's copy of this rule from being reached
+  [/^if its controller has (\w+) or more poison counters$/, m => (num(m[1]) == null ? null : { k: 'poison', n: num(m[1]) })],
   // c5c34c (Game Over): "if a player's life total is less than or equal to half their starting life total" (any living player)
   [/^if a player'?s life total is less than or equal to half their starting life total$/, () => ({ k: 'any_half_life' })],
   // c5c34c (Shilgengar): "If you sacrificed an Angel this way": the creature sacrificed to pay the cost (filter.js sac_sub, as it last existed)
