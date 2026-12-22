@@ -3047,6 +3047,21 @@ const OPS = {
       g.sba(); if (g.table) g.table.settle();
       return n > 0;
     }
+    if (rd.form === 'least_power') {   // c5 (Drop of Honey, read/destroy.js): the creature with the least power on the table; ties: the controller chooses (the AI an opponent's, the costliest)
+      if (ctx.announcing) return false;
+      const all = [g].concat(g.livingOpps().map(p => p.game)).flatMap(h => h.bf.filter(o => !o.phasedOut && h.isCreature(o)).map(o => ({ h, o, p: h.chars(o).power })));
+      if (!all.length) return false;
+      const lo = Math.min(...all.map(x => x.p)), tied = all.filter(x => x.p === lo);
+      let pick = tied[0];
+      if (tied.length > 1) {
+        if (g.isHuman && g.pilot.chooseUpTo) { const c = (g.pilot.chooseUpTo(g, tied.map(x => x.o), 1, null) || [])[0]; pick = tied.find(x => x.o === c) || pick; }
+        else { const foes = tied.filter(x => x.h !== g); pick = foes.length ? foes.slice().sort((x, y) => (y.o.def.mv || 0) - (x.o.def.mv || 0))[0] : tied.slice().sort((x, y) => (x.o.def.mv || 0) - (y.o.def.mv || 0))[0]; }
+      }
+      g.note(`    destroy ${pick.h.name}'s ${pick.o.def.name} (the least power, ${lo})`);
+      if (!pick.h.destroy(pick.o, { noRegen: true })) return false;
+      (ctx.died = ctx.died || []).push(pick.o); g.sba(); if (g.table) g.table.settle();
+      return true;
+    }
     if (rd.form === 'opp_choose' || rd.form === 'each_chooses') {
       // T306 (read/destroy.js): chosen as it resolves, no target. 'opp_choose': the controller picks one per opponent among that
       // player's permanents of rd.kinds (the greatest power among them when rd.greatest). 'each_chooses': each player in turn

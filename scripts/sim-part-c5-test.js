@@ -3846,5 +3846,29 @@ row("Sphinx of the Chimes: hand Lightning Bolt, Divination, Hill Giant (no pair)
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Drop of Honey: at the beginning of your upkeep, destroy the creature with the least power (can't be regenerated; ties: you choose); when there are no creatures, sacrifice it");
+row("Drop of Honey: my upkeep: op's Ornithopter (0 power) destroyed, not my Hill Giant or op's Llanowar Elves", () => {
+  const H = mk({ me: ['Drop of Honey', 'Hill Giant x20'], op: ['Llanowar Elves', 'Ornithopter', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant'), le = H.put('op:Llanowar Elves'), orn = H.put('op:Ornithopter'), d = H.put('me:Drop of Honey');
+  H.turn('me', {});
+  check('Ornithopter destroyed; Hill Giant and Llanowar Elves live; Drop of Honey stays', orn.zone === 'graveyard' && hg.zone === 'battlefield' && le.zone === 'battlefield' && d.zone === 'battlefield', [orn.zone, hg.zone, le.zone, d.zone, H.log(/Drop of Honey|destroy/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Drop of Honey: tied at 0 power (my Ornithopter, op's Ornithopter): the AI chooses op's", () => {
+  const H = mk({ me: ['Drop of Honey', 'Ornithopter', 'Hill Giant x20'], op: ['Ornithopter', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const mine = H.put('me:Ornithopter'), theirs = H.put('op:Ornithopter'); H.put('me:Drop of Honey');
+  H.turn('me', {});
+  check("op's Ornithopter destroyed, mine lives", theirs.zone === 'graveyard' && mine.zone === 'battlefield', [theirs.zone, mine.zone, H.log(/destroy/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Drop of Honey: the last creature (op's Llanowar Elves) destroyed in my upkeep, then no creatures: Drop of Honey is sacrificed", () => {
+  const H = mk({ me: ['Drop of Honey', 'Hill Giant x20'], op: ['Llanowar Elves', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const le = H.put('op:Llanowar Elves'), d = H.put('me:Drop of Honey');
+  H.turn('me', {});
+  check('Llanowar Elves destroyed; Drop of Honey sacrificed', le.zone === 'graveyard' && d.zone === 'graveyard', [le.zone, d.zone, H.log(/Drop of Honey|destroy|sacrific/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

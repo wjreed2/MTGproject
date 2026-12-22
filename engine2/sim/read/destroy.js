@@ -228,6 +228,10 @@ function classify(e, rd, w0, at, def, a, own) {
   { const pn = /^for each (opponent|player), destroy up to one ([a-z ]+?) that player controls$/.exec(own ? w : w.replace(/^(?:when|whenever) [^,]+, (?=for each (?:opponent|player), )/, ''));
     const ft = lc(f.text), qual = !!ft && pn && (' ' + pn[2] + ' ').includes(' ' + ft + ' ') && !qualifierUnread(f);
     if (pn && !/\btarget\b/.test(pn[2]) && (!f.text || qual)) return set('per_player', { scope: pn[1] === 'player' ? 'all' : 'opps', upTo: true, targets: false }); }
+  // c5 (Drop of Honey): "At the beginning of your upkeep, destroy the creature with the least power. It can't be regenerated. If two or
+  // more creatures are tied for least power, you choose one of them.": no target; the least power on the table, ties the controller's
+  // choice (effects.js destroy 'least_power'); the "can't be regenerated" after it is this one's (rd.noRegen)
+  if (/^destroy the creature with the least power\. it can'?t be regenerated$/.test(w) && /^at the beginning of your upkeep, destroy the creature with the least power\. it can'?t be regenerated\. if two or more creatures are tied for least power, you choose one of them\.?$/.test(at.trim())) return set('least_power', { noRegen: true, targets: false });
   // T306: "For each opponent, choose a creature with the greatest power among creatures that player controls. Destroy those
   // creatures." (Highcliff Felidar), "for each opponent, choose an artifact or land that player controls. Destroy the chosen
   // permanents." (Ultimate Magic: Meteor): no target; the controller chooses one per opponent as it resolves, then all go at once
