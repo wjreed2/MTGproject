@@ -628,6 +628,9 @@ const READ = [
   [/^if you control a land of each basic land type and a creature of each colou?r$/, () => ({ k: 'coalition' })],   // Coalition Victory
   // T326 (Quicksilver Fountain): "if all lands on the battlefield are Islands": every player's permanents of that type have the subtype
   [/^if all (lands|creatures|artifacts|enchantments) on the battlefield are ([a-z]+?)s$/, m => ({ k: 'all_bf_sub', type: m[1].replace(/s$/, ''), sub: m[2] })],
+  // c5 (Liu Bei, Lord of Shu): "as long as you control a permanent named Guan Yu, Sainted Warrior or a permanent named Zhang Fei, Fierce
+  // Warrior": either name on the battlefield under your control (the names from the printed words)
+  [/^(?:if|as long as) you control a permanent named (.+?) or a permanent named (.+)$/, m => ({ k: 'named_ctl', names: [m[1].trim(), m[2].trim().replace(/\.$/, '')] })],
   [/^(?:if|as long as) you control (an? [a-z +\/0-9-]+? that attacked this turn)$/, m => ({ k: 'control', clause: m[1] })],   // Warrior's Resolve (filter.js controlClause: "that attacked this turn")
   // T186: "if you control a white permanent other than that creature or Sorin" (Sorin, Ravenous Neonate's -6): neither the creature
   // the ability acted on (filter.js evalRd: ctx.last / the target picked) nor the source counts (controlClause "other than ~")
@@ -1139,6 +1142,7 @@ const READ_TAIL = [
   [/^unless an opponent has (\w+) or less life$/, m => (num(m[1]) == null ? null : { k: 'opp_life', n: num(m[1]), neg: true })],   // T326 (Vampire Lacerator)
   // who controls the object: "If you control that creature" (Dreamdew Entrancer), "If an opponent controls that creature"
   // (Fear of Immobility), "If you controlled that permanent" (Boomerang Basics: as it last existed)
+  [/^if that opponent controls no other creatures$/, () => ({ k: 'it_alone' })],   // c5 (Skulking Killer: the target creature's controller has no other creature)
   [/^if (you|an opponent) control(?:s|led)? (?:that (?:creature|permanent|artifact)|it)$/, (m, t) => ({ k: 'ctl', who: m[1] === 'you' ? 'you' : 'opp', was: /controlled/.test(t) })],
   // your graveyard: "if there is an Elf card in your graveyard" (Dawnhand Eulogist), "if there's a creature or Lesson card in
   // your graveyard", "if seven or more land cards are in your graveyard", "if you have seven or more cards in your graveyard",
@@ -1194,6 +1198,7 @@ const READ_TAIL = [
   // Assassination), "if you've cast another instant or sorcery spell this turn" (Burrog Barrage), "You've cast four or more
   // instant and sorcery spells this turn" (Case of the Ransacked Lab)
   [/^(if|unless) an opponent was dealt damage this turn$/, m => ({ k: 'turn', what: 'opp_dealt', neg: m[1] === 'unless' })],
+  [/^(if|unless) one of their opponents was dealt damage this turn$/, m => ({ k: 'turn', what: 'opp_dealt', neg: m[1] === 'unless', their: true })],   // c5 (Antagonism: the end step's player, "that player")
   [/^(?:if|as long as) (?:it|this creature) devoured an? (creature|artifact|land|[a-z]+)$/, m => ({ k: 'turn', what: 'devoured', kind: m[1] })],   // c5 (Hellkite Hatchling): what it devoured as it entered (Game obj.devoured, 702.82b)
   [/^unless this spell was cast for its cleave cost$/, () => ({ k: 'turn', what: 'not_cleaved' })],   // c5 (Inspired Idea): the cleaved spell (cards.js cleaveDef) drops the effect; true on the uncleaved one
   [/^if (it|that creature) (was|wasn'?t) dealt damage this turn$/, m => ({ k: 'turn', what: 'hurt', neg: m[2] !== 'was' })],
@@ -1283,6 +1288,8 @@ const READ_TAIL = [
   // in turn order; as a condition it holds (nobody paid)
   [/^unless any player pays ((?:\{[^}]+\})+)$/, m => ({ k: 'any_pay', mana: m[1] })],
   [/^unless (they|that player|that opponent) sacrifices? (a|an|one|two|three) ((?:nontoken )?[a-z]+) of their choice$/, m => ({ k: 'other_sac', who: m[1], n: num(m[2]), what: m[3] })],
+  // c5 (Unnatural Hunger: "… unless they sacrifice another creature of their choice"): one, other than the source and the creature it enchants
+  [/^unless (they|that player|that opponent) sacrifices? another ((?:nontoken )?[a-z]+) of their choice$/, m => ({ k: 'other_sac', who: m[1], n: 1, what: m[2], other: true })],
   // T5: "draw a card unless target opponent sacrifices a creature of their choice or pays 3 life" (Indulgent Tormentor): you
   // pick the opponent as it resolves; they choose sacrifice, life, or neither (effects.js runList, same block)
   // T101: "return it to your hand unless target opponent pays 3 life" (Athreos): the same, with no sacrifice to offer (n 0)
@@ -1356,6 +1363,7 @@ const READ_TAIL = [
   [/^if there are (\w+) or more other creatures on the battlefield$/, m => (num(m[1]) == null ? null : { k: 'bf_count', what: 'creature', cmp: '>=', n: num(m[1]), otherEvt: true })],
   [/^if another creature is on the battlefield$/, () => ({ k: 'bf_count', what: 'creature', cmp: '>=', n: 1, otherEvt: true })],
   [/^if there are (\w+) or more (creatures|lands) on the battlefield$/, m => (num(m[1]) == null ? null : { k: 'bf_count', what: m[2].slice(0, -1), cmp: '>=', n: num(m[1]) })],
+  [/^if there are no ([a-z]+) tokens on the battlefield$/, m => ({ k: 'bf_count', sub: m[1], tok: true, cmp: '=', n: 0 })],   // c5 (Spirit Mirror: "if there are no Reflection tokens on the battlefield")
   [/^if there are no ([a-z]+?)s on the battlefield$/, (m, t, raw) => (nameWord(m[1] + 's', raw) ? { k: 'bf_count', sub: m[1], cmp: '=', n: 0 } : null)],
   [/^if your opponents control no (creatures|lands|artifacts|enchantments)$/, m => ({ k: 'opp_none', what: m[1].slice(0, -1) })],
   // T312: "if your opponents control three or more creatures" (Lashwhip Predator, the Turbulent lands): all opponents' together

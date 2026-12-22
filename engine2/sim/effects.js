@@ -21050,7 +21050,10 @@ function dmgAmount0(g, e, rd, ctx, src, pl) {
   if (rd.amount === 'twice' || rd.amount === 'count') { const c3 = Object.create(ctx); if (src && src !== ctx.src) c3.src = src; if (pl !== undefined) c3.tpNow = pl; const v = F.quantity(g, { kind: 'count', of: rd.count }, c3, null); return v == null ? null : (rd.amount === 'twice' ? 2 : 1) * v; }
   if (rd.amount === 'stat') {
     // its power (the source's), that creature's (the event's object, or the target before it): as it last existed (608.2h)
-    const o = rd.statOf === 'amassed' ? ctx.amassed : rd.statOf === 'sac' ? ctx.sacrificed || (ctx.last || [])[0] : rd.statOf === 'src' ? src : rd.statOf === 'aim' ? ((rd.after && ctx.picked && ctx.picked.get(rd.after)) || [])[0] : ctx.evt && ctx.evt.obj;
+    const o = rd.statOf === 'amassed' ? ctx.amassed : rd.statOf === 'sac' ? ctx.sacrificed || (ctx.last || [])[0] : rd.statOf === 'src' ? src : rd.statOf === 'aim' ? ((rd.after && ctx.picked && ctx.picked.get(rd.after)) || [])[0] : (ctx.evt && ctx.evt.obj && ctx.evt.obj.def ? ctx.evt.obj : null)
+      // c5 (Unnatural Hunger: "At the beginning of the upkeep of enchanted creature's controller, this Aura deals damage equal to that
+      // creature's power"): an event with no object of its own: the creature the Aura enchants
+      || (src && src.def && src.def.isAura && src.attachedTo && /\benchanted creature'?s?\b/i.test(String((((ctx.triggerRec || ctx.rec) || {}).a || {}).text || ctx.abilityText || '')) ? src.attachedTo : null);
     if (!o || !o.def) return null;
     if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[rd.stat]);
     return Math.max(0, o.lkiPT ? o.lkiPT[rd.stat] : rd.stat === 'power' ? o.def.basePower || 0 : o.def.baseToughness || 0);
@@ -22638,8 +22641,9 @@ function runList0(g, list, ctx) {
         if (!tgt && e.op === 'damage' && e.rd && e.rd.player === 'random_opp' && !ctx.randomOpp) { const opps = g.livingOpps(); if (opps.length) { ctx.randomOpp = randomPick(g, opps, 1)[0]; g.note(`    ${cardName(ctx)}: chooses ${ctx.randomOpp.game ? ctx.randomOpp.game.name : 'an opponent'} at random`); } }
         const opp = tgt || (e.op === 'damage' && e.rd && e.rd.player === 'random_opp' ? ctx.randomOpp || null : null) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game ? ctx.evt.opp : null);
         if (!opp || !g.table) { skip(g, ctx, 'unless they sacrifice: no opponent the ability is about'); ctx.prevDid = false; continue; }
-        const amt = os.life != null ? os.life : (F.quantity(g, e.n, ctx, 0) || 0);
-        if (os.n > 0 && g.table.sacInstead(g, opp, os.n, os.what, amt, ctx)) { ctx.prevDid = false; continue; }   // (T101: n 0, life only: Athreos)
+        let amt = os.life != null ? os.life : (F.quantity(g, e.n, ctx, 0) || 0);
+        if (os.life == null && !amt && e.op === 'damage') { try { amt = dmgAmount(g, e, dmgRead(e, ctx), ctx, ctx.src) || 0; } catch (_) { amt = 0; } }   // c5 (Unnatural Hunger: "equal to that creature's power")
+        if (os.n > 0 && g.table.sacInstead(g, opp, os.n, os.what, amt, ctx, os.other ? [ctx.src, ctx.src && ctx.src.attachedTo].filter(Boolean) : null)) { ctx.prevDid = false; continue; }   // (T101: n 0, life only: Athreos)
         if (os.life != null) {
           const og = opp.game, L = os.life;
           const pay = og && !og.eliminated && og.you.life > L && (og.isHuman ? !!(og.pilot.chooseMay && og.pilot.chooseMay(og, { src: ctx.src }, `you may pay ${L} life so ${g.name} doesn't get this`)) : og.you.life > 10 + L);

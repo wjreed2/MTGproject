@@ -3352,7 +3352,10 @@ function evalRd(g, rd, ctx, src) {
         case 'cast_names': return rd.names.every(n => (g.you.castLog || []).some(e => e.def && String(e.def.name || '').toLowerCase() === n));   // trip3 (Sift Through Sands)
         case 'token': return (g.tokensThisTurn || 0) > 0;
         // P33: bloodthirst's record of damage to each opponent this turn (Game#oppDamagedThisTurn); a creature's (o.hurtKey)
-        case 'opp_dealt': { const r = g.oppDamagedThisTurn(); return rd.neg ? !r : r; }
+        case 'opp_dealt': {
+          // (c5 Antagonism, rd.their: "one of their opponents": the player the event is about, at a table)
+          const ev = ctx && ctx.evt, h = !rd.their ? g : ev && ev.controller === 'opp' ? (ev.opp && ev.opp.game) || null : g; if (!h) return null;
+          const r = h.oppDamagedThisTurn(); return rd.neg ? !r : r; }
         case 'devoured': { const o = src || (ctx && ctx.obj); return !!o && (o.devoured || []).some(x => x.def && (x.def.types && x.def.types.has(rd.kind) || (x.def.subLc || []).includes(rd.kind))); }   // c5 (Hellkite Hatchling)
         case 'not_cleaved': return !(src && src.def && src.def.cleaved);   // c5 (Inspired Idea)
         case 'hurt': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; const r = o.hurtKey === g.dmgKey(); return rd.neg ? !r : r; }
@@ -3627,7 +3630,7 @@ function evalRd(g, rd, ctx, src) {
       return h.you.hand.length >= rd.n;
     }
     case 'all_life': return (g.table ? g.table.games : [g]).filter(h => !h.dead).every(h => h.you.life <= rd.n);
-    case 'bf_count': { const ev = rd.otherEvt ? ctx && ctx.evt && ctx.evt.obj : null; const n = (g.table ? g.table.games : [g]).filter(h => !h.dead).reduce((k, h) => k + h.bf.filter(o => !(ev && o === ev) && (rd.sub ? hasSub(h, o, rd.sub) : rd.what === 'creature' ? h.isCreature(o) : rd.what === 'permanent' ? true : rd.what === 'nonland' ? !o.def.types.has('land') : o.def.types.has(rd.what))).length, 0); return CMP[rd.cmp](n, rd.n); }
+    case 'bf_count': { const ev = rd.otherEvt ? ctx && ctx.evt && ctx.evt.obj : null; const n = (g.table ? g.table.games : [g]).filter(h => !h.dead).reduce((k, h) => k + h.bf.filter(o => !(ev && o === ev) && (!rd.tok || o.isToken) && (rd.sub ? hasSub(h, o, rd.sub) : rd.what === 'creature' ? h.isCreature(o) : rd.what === 'permanent' ? true : rd.what === 'nonland' ? !o.def.types.has('land') : o.def.types.has(rd.what))).length, 0); return CMP[rd.cmp](n, rd.n); }
     case 'opp_multi': return g.livingOpps().some(p => p.game && p.game.bf.some(o => (o.def.colors || []).length > 1));   // c5c34c (Ghostfire Slice)
     case 'opp_none': return g.livingOpps().every(p => !p.game || !p.game.bf.some(o => rd.what === 'creature' ? p.game.isCreature(o) : o.def.types.has(rd.what)));
     case 'opps_count': return g.livingOpps().reduce((k, p) => k + (p.game ? p.game.bf.filter(o => rd.what === 'creature' ? p.game.isCreature(o) : rd.what === 'permanent' || o.def.types.has(rd.what)).length : 0), 0) >= rd.n;   // T312
@@ -3709,6 +3712,11 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'same_name': { const m = new Map(); for (const o of g.bf) if (o.def.types.has(rd.type)) m.set(o.def.name, (m.get(o.def.name) || 0) + 1); return [...m.values()].some(v => v >= rd.n); }
     case 'life_half': return g.you.life <= Math.floor(STARTING_LIFE / 2);   // 40 in Commander: 20 or less
+    case 'named_ctl': return g.bf.some(o => !o.phasedOut && rd.names.some(n => String(o.def.name || '').toLowerCase() === n || String(o.def.frontName || '').toLowerCase() === n));   // c5 (Liu Bei, Lord of Shu)
+    case 'it_alone': {   // c5 (Skulking Killer): "if that opponent controls no other creatures": the target's controller, other than it
+      const o = itOf(g, ctx, src); if (!o || o.zone !== 'battlefield') return o ? false : undefined;
+      const h = o.home || g; return !h.bf.some(x => x !== o && !x.phasedOut && h.isCreature(x));
+    }
     case 'ctl': {
       const o = itOf(g, ctx, src); if (!o) return undefined;
       if (!rd.was && o.zone !== 'battlefield') return false;

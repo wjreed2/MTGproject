@@ -8748,5 +8748,72 @@ row("The Ur-Sphinx: it and Sphinx of Jwar Isle attack: each player mills two; I 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Unnatural Hunger (c5c34c catalog: \"unless they sacrifice another creature\"; an Aura's upkeep \"that creature\" is its host)");
+row("Unnatural Hunger on op's Craw Wurm: op's upkeep: 6 damage to op; at 5 life op sacrifices Grizzly Bears instead (never the Wurm)", () => {
+  for (const low of [false, true]) {
+    const H = mk({ me: ['Unnatural Hunger', 'Swamp x10'], op: ['Craw Wurm', 'Grizzly Bears'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    const cw = H.put('op:Craw Wurm'), gb = H.put('op:Grizzly Bears'); H.settle();
+    const u = H.put('me:Unnatural Hunger'); u.attachedTo = cw; H.settle(); if (low) op.you.life = 5; const l0 = op.you.life;
+    H.turn('op');
+    if (!low) check('20 life: op takes 6 (the Wurm\'s power); nothing sacrificed', l0 - op.you.life === 6 && gb.zone === 'battlefield' && cw.zone === 'battlefield', [l0 - op.you.life, gb.zone]);
+    else check('5 life: op sacrifices Grizzly Bears, takes no damage; the Wurm stays', l0 === op.you.life && gb.zone !== 'battlefield' && cw.zone === 'battlefield', [l0 - op.you.life, gb.zone, cw.zone]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Spirit Mirror (c5c34c catalog: \"if there are no Reflection tokens on the battlefield\")");
+row("Spirit Mirror: my upkeep with no Reflection: a 2/2 Reflection token; the next upkeep, with one there, none more; {0}: destroy it, then one comes again", () => {
+  const H = mk({ me: ['Spirit Mirror', 'Plains x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const sm = H.put('me:Spirit Mirror'); H.settle();
+  const refl = () => g.bf.filter(o => o.def.name === 'Reflection');
+  H.turn('me', {}); check('first upkeep: one Reflection', refl().length === 1, refl().length);
+  H.turn('op'); H.turn('me', {}); check('second upkeep: still one', refl().length === 1, refl().length);
+  const r = refl()[0]; H.activate('me:Spirit Mirror', 0, { aim: r });
+  check('{0}: the Reflection destroyed', r.zone !== 'battlefield', r.zone);
+  H.turn('op'); H.turn('me', {}); check('next upkeep: a new Reflection', refl().length === 1, refl().length);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Skulking Killer (c5c34c catalog: \"if that opponent controls no other creatures\")");
+row("Skulking Killer: op's lone Grizzly Bears gets -2/-2 and dies; beside Craw Wurm it is untouched", () => {
+  for (const alone of [true, false]) {
+    const H = mk({ me: ['Skulking Killer', 'Swamp x10'], op: ['Grizzly Bears', 'Craw Wurm'], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me5(H, g);
+    const gb = H.put('op:Grizzly Bears'); if (!alone) H.put('op:Craw Wurm'); H.settle();
+    for (const m of 'BBBB') g.you.pool.push(m); H.cast('me:Skulking Killer', { keepTurn: true, aim: gb }); H.settle();
+    check(alone ? 'alone: Grizzly Bears died' : 'with Craw Wurm: Grizzly Bears lives', alone ? gb.zone !== 'battlefield' : gb.zone === 'battlefield', [gb.zone, H.log(/Skulking|-2/, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Craw Giant (c5c34c catalog: rampage's spelled-out trigger is the keyword's own)");
+row("Craw Giant: blocked by Grizzly Bears, Hill Giant and Craw Wurm: rampage 2 gives +4/+4; as a 10/8 it kills all three", () => {
+  const H = mk({ me: ['Craw Giant', 'Forest x10'], op: ['Grizzly Bears', 'Hill Giant', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const cg = H.put('me:Craw Giant'); cg.sick = false; const bs = ['Grizzly Bears', 'Hill Giant', 'Craw Wurm'].map(n => H.put('op:' + n)); H.settle();
+  H.turn('me', { attack: [['me:Craw Giant', 'op']] }, { op: { blocks: { 'op:Grizzly Bears': 'me:Craw Giant', 'op:Hill Giant': 'me:Craw Giant', 'op:Craw Wurm': 'me:Craw Giant' } } });
+  check('rampage: +4/+4', H.log(/rampage 2: Craw Giant gets \+4\/\+4/, 4).length === 1, H.log(/rampage/i, 4));
+  check('all three blockers gone', bs.every(b => b.zone !== 'battlefield'), bs.map(b => b.zone));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Liu Bei, Lord of Shu (c5c34c catalog: \"as long as you control a permanent named A or a permanent named B\")");
+row("Liu Bei: a 2/4 alone; with Guan Yu, Sainted Warrior a 4/6; Guan Yu gone, 2/4 again", () => {
+  const H = mk({ me: ['Liu Bei, Lord of Shu', 'Guan Yu, Sainted Warrior', 'Plains x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const lb = H.put('me:Liu Bei, Lord of Shu'); H.settle(); const pt = () => [g.chars(lb).power, g.chars(lb).toughness].join('/');
+  const p0 = pt(); const gy = H.put('me:Guan Yu, Sainted Warrior'); H.settle(); const p1 = pt(); g.move(gy, 'graveyard'); H.settle(); const p2 = pt();
+  check('2/4, then 4/6 with Guan Yu, then 2/4', p0 === '2/4' && p1 === '4/6' && p2 === '2/4', [p0, p1, p2]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Antagonism (c5c34c catalog: \"unless one of their opponents was dealt damage this turn\")");
+row("Antagonism: my end step with no damage dealt: 2 to me; after Grizzly Bears hits op: none to me; op's end step: 2 to op", () => {
+  const H = mk({ me: ['Antagonism', 'Grizzly Bears', 'Mountain x10'], op: ['Hill Giant x5'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  H.put('me:Antagonism'); const gb = H.put('me:Grizzly Bears'); gb.sick = false; H.settle();
+  let m0 = g.you.life; H.turn('me', {}); check('quiet turn: I take 2', m0 - g.you.life === 2, m0 - g.you.life);
+  m0 = g.you.life; let o0 = op.you.life; H.turn('me', { attack: [['me:Grizzly Bears', 'op']] });
+  check('Bears hit op (2): I take nothing', m0 - g.you.life === 0 && o0 - op.you.life === 2, [m0 - g.you.life, o0 - op.you.life]);
+  o0 = op.you.life; H.turn('op'); check("op's quiet turn: op takes 2", o0 - op.you.life === 2, o0 - op.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
