@@ -3543,6 +3543,14 @@ row('Lord of Tresserhorn enters: I lose 2, sacrifice Gray Ogre and Hill Giant, o
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Belltoll Dragon turned face up: a counter on my Shivan Dragon (another Dragon), none on Gray Ogre', () => {
+  const H = mk({ me: ['Belltoll Dragon', 'Shivan Dragon', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const bd = H.put('me:Belltoll Dragon'); g.putFaceDown(bd, 'megamorph'); const sd = H.put('me:Shivan Dragon'); const go = H.put('me:Gray Ogre'); H.settle();
+  g.turnFaceUp(bd, 'megamorph'); H.settle();
+  check('Shivan +1, Ogre none, Belltoll its megamorph counter', (sd.counters || {})['+1/+1'] === 1 && !(go.counters || {})['+1/+1'] && (bd.counters || {})['+1/+1'] === 1, [sd.counters, go.counters, bd.counters, H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
