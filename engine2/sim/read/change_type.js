@@ -34,7 +34,7 @@ const subKind = s => (LAND_SUBS.has(s) ? 'land' : ART_SUBS.has(s) ? 'artifact' :
 /** "Mountains" → "mountain", "Mercenaries" → "mercenary", "Elves" → "elf" (a word the data's own list confirms wins). */
 function singular(w, known) {
   if (known && known.has(w)) return w;
-  const tries = [w.replace(/ies$/, 'y'), w.replace(/ves$/, 'f'), w.replace(/(ch|sh|x|s)es$/, '$1'), w.replace(/s$/, '')];
+  const tries = [w.replace(/ies$/, 'y'), w.replace(/ves$/, 'f'), w.replace(/(ch|sh|x|s)es$/, '$1'), w.replace(/s$/, ''), w.replace(/oes$/, 'o')];   // (e3e415 'oes': Heroes, Valentina Allegra de Fontaine: only when the data's list confirms it)
   if (known) for (const t of tries) if (t !== w && known.has(t)) return t;
   if (/^(plains|urza's|treefolk|eldrazi)$/.test(w) || !/s$/.test(w) || /(ss|us|is)$/.test(w)) return w;
   return tries.find(t => t !== w) || w;

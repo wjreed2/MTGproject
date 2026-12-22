@@ -3960,6 +3960,17 @@ row('Fickle Efreet attacks: the coin is flipped at end of combat (after damage);
   }
 });
 
+row('Valentina Allegra de Fontaine makes my Serpent Specialist (a Villain) a Hero too, and its {T} connives it', () => {
+  const H = mk({ me: ['Valentina Allegra de Fontaine', 'Serpent Specialist', 'Divination'], op: ['Serpent Specialist'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  const F = require('../engine2/sim/filter');
+  const ss = H.put('me:Serpent Specialist'), os = H.put('op:Serpent Specialist'); const va = H.put('me:Valentina Allegra de Fontaine'); va.sick = false; H.settle();
+  check("mine is a Hero; op's is not; Valentina is not a Villain-made Hero", F.hasSub(g, ss, 'hero') && F.hasSub(g, ss, 'villain') && !F.hasSub(og, os, 'hero'), [g.chars(ss).subtypes]);
+  H.put('me:Divination', 'hand'); H.settle(); const h0 = g.you.hand.length;
+  check('connive activates on the Hero', H.activate('me:Valentina Allegra de Fontaine', 0, { aim: ss }) === true, H.log(/Valentina|conniv/, 4)); H.settle();
+  check('drew and discarded (hand size the same)', g.you.hand.length === h0, [h0, g.you.hand.length, H.log(/conniv|discard|draw/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
