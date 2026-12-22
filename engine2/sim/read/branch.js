@@ -123,6 +123,12 @@ const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const DIG_WORDS = 'the next time you would draw a card this turn, instead look at the top x cards of your library, put all but one of them on the bottom of your library in a random order, then draw a card';   // T326 (Aladdin's Lamp)
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage', 'bounce', 'discard']);   // T55
 const READ = [
+  // c5c34c (Hour of Revelation): "if there are ten or more nonland permanents on the battlefield"; (Ghostfire Slice) "if an opponent
+  // controls a multicolored permanent"
+  [/^if there are (\w+) or more (nonland )?permanents on the battlefield$/, m => (num(m[1]) == null ? null : { k: 'bf_count', what: m[2] ? 'nonland' : 'permanent', cmp: '>=', n: num(m[1]) })],
+  [/^if an opponent controls an? multicolou?red permanent$/, () => ({ k: 'opp_multi' })],
+  // c5c34c (Security Bypass): "as long as enchanted creature is attacking alone" (filter.js atk_alone: the creature it is attached to)
+  [/^as long as (?:enchanted|equipped) creature is attacking alone$/, () => ({ k: 'atk_alone' })],
   // e3 (Evil's Thrall): "if you control a Villain with greater mana value than that creature": a permanent of that subtype you control
   // whose mana value is greater than the creature the spell acts on (filter.js ctl_sub_mv_gt)
   [/^if you control an? ([a-z]+) with greater mana value than that creature$/, m => ({ k: 'ctl_sub_mv_gt', sub: m[1] })],
@@ -505,6 +511,9 @@ const READ = [
   [/^if you'?ve played a land or cast a spell this turn from anywhere other than your hand$/, () => ({ k: 'played_from', notZone: 'hand' })],   // Spider-Man 2099
   [/^if its power was different from its base power$/, () => ({ k: 'lki_pow_diff' })],   // Jason Bright: as it last existed
   // "if its power is 3 or greater" (Tribute to the World Tree), "if that creature's toughness is 2 or less", "if it has power 4 or greater"
+  // t326 (Arachnus Web: "At the beginning of the end step, if enchanted creature's power is 4 or greater, destroy this Aura."): the
+  // permanent this Aura / Equipment is attached to (filter.js pt who 'attached')
+  [/^(?:if|as long as) (?:enchanted|equipped) creature'?s (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[2]) == null ? null : { k: 'pt', who: 'attached', stat: m[1], cmp: m[3] === 'greater' ? '>=' : '<=', n: num(m[2]) })],
   [/^(?:if|as long as) (its|this creature'?s|that creature'?s) (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[3]) == null ? null : { k: 'pt', who: m[1] === 'its' ? 'its' : /^this/.test(m[1]) ? 'this' : 'that', stat: m[2], cmp: m[4] === 'greater' ? '>=' : '<=', n: num(m[3]) })],
   // T326: "As long as Kianne's power is even" (Kianne, Corrupted Memory): this creature, by its name or "this creature's"
   [/^(?:if|as long as) (this creature|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?)'s (power|toughness) is (even|odd)$/, (m, t, raw) => ((m[1] !== 'this creature' && (/^(it|that|this|a|an|each|target|another)\b/.test(m[1]) || !nameWord(m[1].split(' ')[0], raw))) ? null : { k: 'pt', who: 'this', stat: m[2], parity: m[3] })],

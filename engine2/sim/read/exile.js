@@ -510,14 +510,16 @@ function classify(e, rd, w, at, def, a) {
   // K4: discover spelled out by the data as three steps (Chimil, Daring Discovery: this exile, "cast it without paying its mana
   // cost or put it into your hand", "put the rest on the bottom in a random order"), with no discover effect of its own: this
   // exile runs the discover (effects.js, rd.runs, rd.n), and the two steps after it are claimed (rdBy 'discover').
-  { const dm = /^exile cards from the top of your library until you exile a nonland card with mana value (\d+) or less$/.exec(w.trim());
+  // (c5c34c Ashaya's Enduring Bond: "Discover X, where X is the amount of mana spent to cast this spell" spelled out "… with that mana value
+  // or less", the X the exile's own amount: n 'x', effects.js reads e.n)
+  { const dm = /^exile cards from the top of your library until you exile a nonland card with mana value (\d+) or less$/.exec(w.trim()) || (e.n && e.n.kind === 'x' && /^exile cards from the top of your library until you exile a nonland card with that mana value or less$/.test(w.trim()) ? [w, 'x'] : null);
     if (dm && a && Array.isArray(a.effects)) {
       const es = a.effects, i = es.indexOf(e), PZ = require('./play_from_zone');
       const own = es.some(x => x && x !== e && ((x.op === 'play_from_zone' && /\bdiscover\b/i.test(String(x.text || ''))) || (x.op === 'search_library' && /^discover\b/i.test(String(x.text || '')))));
       const pz = es[i + 1], tk = es[i + 2];
       if (!own && i >= 0 && pz && pz.op === 'play_from_zone' && /^cast it without paying its mana cost or put it into your hand\.?$/i.test(String(pz.text || '').trim()) && tk && tk.op === 'tuck' && /^(?:then )?put the rest on the bottom (?:of your library )?in a random order\.?$/i.test(String(tk.text || '').trim())) {
         pz.rdBy = 'discover'; tk.rdBy = 'discover'; void PZ;
-        return set('by', { by: 'discover', runs: true, n: +dm[1] });
+        return set('by', { by: 'discover', runs: true, n: dm[1] === 'x' ? 'x' : +dm[1] });
       }
     } }
   // T326 (Hurl into History: "Counter target artifact or creature spell. Discover X, where X is that spell's mana value."): the

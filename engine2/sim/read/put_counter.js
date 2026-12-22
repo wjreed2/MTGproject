@@ -276,6 +276,8 @@ function read(e, a, def, where, ptext, prev) {
   const kind = rd.kind = kindOf(e, t || aw) || null;
   const who = (e.target && e.target.who) || null;
   if (e.n && /^the number of colors it is$/i.test(String((e.n.of && e.n.of.text) || e.n.formula || '').trim())) rd.perObj = true;   // T326: each target's own (Jared Carthalion)
+  // c5c34c (Canopy Gargantuan): "on each other creature you control equal to that creature's toughness": each one's own
+  if (e.n && e.target && e.target.object && e.target.object.all && /^that creature'?s (?:power|toughness)$/i.test(String((e.n.of && e.n.of.text) || e.n.formula || '').trim())) rd.perObj = true;
   let obj = (e.target && e.target.object) || null;
   // T326: "Choose target creature, then choose another target creature for each time this spell was kicked" (Strength of the
   // Tajuru, multikicker): the words are a count, one target plus one per kick (601.2c), not a qualifier: rd.kickedN, played by
@@ -547,7 +549,8 @@ function read(e, a, def, where, ptext, prev) {
   // ── this permanent enters with counters (614.1c) ──
   // (a static the data filed for "This creature enters with X +1/+1 counters on it", Hangarback Walker: the same replacement)
   // (T100: "This creature escapes with two +1/+1 counters on it" (Woe Strider, 702.138c): the same, its condition read as 'escaped')
-  const selfEnters = where === 'static' && (/^this [a-z]+(?: [a-z]+)? enters with (?!an? additional\b)/.test(aw) || (/^this [a-z]+ escapes with (?:an?|\w+) [^.]*counters? on it\.?$/.test(aw) && !!e.condition && require('./branch').readText(String(e.condition.text || '')).k === 'paid'));
+  const selfEnters = where === 'static' && (/^this [a-z]+(?: [a-z]+)? enters (?:tapped )?with (?!an? additional\b)/.test(aw) || (/^this [a-z]+ escapes with (?:an?|\w+) [^.]*counters? on it\.?$/.test(aw) && !!e.condition && require('./branch').readText(String(e.condition.text || '')).k === 'paid'));
+  // (c5c34c Hickory Woodlot, Peat Bog: "This land enters tapped with two depletion counters on it": the same, tapped as well)
   // T326 batch K (Phylactery Lich): "As this creature enters, put a phylactery counter on an artifact you control.": as it enters
   // (614.12), one of its controller's permanents of that type gets the counter (effects.js put_counter 'enters_on')
   { const om = where === 'replacement' && /^as (?:this creature|this permanent|~) enters, put an? ([a-z]+) counter on an? (artifact|creature|land|enchantment|permanent) you control\.?$/.exec(aw.trim());
