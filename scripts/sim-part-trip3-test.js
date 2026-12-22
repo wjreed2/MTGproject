@@ -6089,6 +6089,137 @@ row('Lithobraking: a Lander token; then I sacrifice an artifact (the AI picks th
   check('an artifact sacrificed; 2 damage to each creature (all three die)', H.log(/sacrifice (?:Lander|Ornithopter)/).length >= 1 && [a, o, b].every(x => x.zone === 'graveyard'), [[a, o, b].map(x => x.zone), H.log(/Lithobraking|sacrifice|damage/i, 6)]);
   check('no gaps', !H.skips().length, H.skips());
 });
+row('Hydro-Man, Fluid Felon: I cast Divination (blue): +1/+1 while he is a creature; at my end step he untaps and becomes a land, not a creature', () => {
+  const H = mk({ me: ['Hydro-Man, Fluid Felon', 'Divination', 'Island x10'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const h = H.put('me:Hydro-Man, Fluid Felon'); const p0 = g.chars(h).power;
+  H.put('me:Divination', 'hand'); H.cast('me:Divination', { pool: ['U', 'C', 'C'] }); H.settle();
+  check('+1/+1 from the blue spell', g.chars(h).power === p0 + 1, [p0, g.chars(h).power, H.log(/Hydro|Divination/i, 4)]);
+  H.turn('me', {});
+  check('after my end step: a land, not a creature', !g.isCreature(h) && h.zone === 'battlefield', [g.isCreature(h), h.zone]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Phantom Steed: exiles my Gray Ogre; attacks: a tapped and attacking token copy of the Ogre hits op, then is sacrificed at end of combat', () => {
+  const H = mk({ me: ['Phantom Steed', 'Gray Ogre', 'Island x10'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.t.active = g; g.phase = 'main1';
+  const og = H.put('me:Gray Ogre'); H.put('me:Phantom Steed', 'hand'); H.cast('me:Phantom Steed', { pool: ['U', 'U', 'C', 'C'], aim: og }); H.settle();
+  const ps = g.bf.find(o => o.def.name === 'Phantom Steed'); ps.sick = false;
+  const l0 = op.you.life, sp = g.chars(ps).power;
+  H.turn('me', { attack: [['me:Phantom Steed', 'op']] });
+  check('the Ogre exiled; op took the Steed\'s and the token\'s damage; no token left', og.zone === 'exile' && l0 - op.you.life === sp + 2 && !g.bf.some(o => o.isToken && o.zone === 'battlefield'), [og.zone, l0 - op.you.life, sp, H.bf('me')]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Donna Noble: soulbond with my Gray Ogre; op\'s Lightning Bolt deals 3 to the Ogre: Donna deals 3 to target opponent', () => {
+  const H = mk({ me: ['Donna Noble', 'Gray Ogre', 'Island x10'], op: ['Lightning Bolt', 'Forest x10'], op2: ['Forest x10'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  H.t.active = g; g.phase = 'main1';
+  const og = H.put('me:Gray Ogre'); H.put('me:Donna Noble', 'hand'); H.cast('me:Donna Noble', { pool: ['R', 'C', 'C', 'C'] }); H.settle();
+  const dn = g.bf.find(o => o.def.name === 'Donna Noble');
+  check('paired with the Ogre', !!dn && !!dn.pairedWith, [!!dn, dn && !!dn.pairedWith]);
+  const l1 = op.you.life, l2 = op2.you.life;
+  H.put('op:Lightning Bolt', 'hand'); H.cast('op:Lightning Bolt', { pool: ['R'], aim: og, keepTurn: true }); H.settle();
+  check('an opponent took 3', (l1 - op.you.life) + (l2 - op2.you.life) === 3, [l1 - op.you.life, l2 - op2.you.life, H.log(/Donna|damage/i, 5)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Slitherwisp: casting Brineborn Cutthroat (flash) draws a card and each opponent loses 1; Gray Ogre (no flash) does nothing', () => {
+  for (const [sp, yes] of [['Brineborn Cutthroat', true], ['Gray Ogre', false]]) {
+    const H = mk({ me: ['Slitherwisp', sp, 'Island x10'], op: ['Forest x10'], op2: ['Forest x10'] }, { ai: true, cards });
+    const g = H.G('me'), op = H.G('op');
+    H.t.active = g; g.phase = 'main1';
+    H.put('me:Slitherwisp'); const h0 = g.you.hand.length, l0 = op.you.life;
+    H.put('me:' + sp, 'hand'); H.cast('me:' + sp, { pool: ['U', 'R', 'C', 'C'] }); H.settle();
+    check(sp + ': ' + (yes ? 'a card and 1 life' : 'nothing'), g.you.hand.length - h0 === (yes ? 1 : 0) && l0 - op.you.life === (yes ? 1 : 0), [g.you.hand.length - h0, l0 - op.you.life]);
+    check(sp + ': no gaps', !H.skips().length, H.skips());
+  }
+});
+row('Chorale of the Void on my Gray Ogre: it attacks op; op\'s Craw Wurm from op\'s graveyard enters under my control tapped and attacking (op takes 8); with nothing having left the battlefield, the Aura is sacrificed at my end step', () => {
+  const H = mk({ me: ['Chorale of the Void', 'Gray Ogre'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const og = H.put('me:Gray Ogre'); og.sick = false; H.put('op:Craw Wurm', 'graveyard');
+  H.t.active = g; g.phase = 'main1';
+  H.put('me:Chorale of the Void', 'hand'); H.cast('me:Chorale of the Void', { pool: ['B', 'C', 'C', 'C'], aim: og, keepTurn: true }); H.settle();
+  const l0 = op.you.life;
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] });
+  const w = g.bf.find(o => o.def.name === 'Craw Wurm' && o.zone === 'battlefield');
+  check('the Wurm is mine; op took 8; the Aura sacrificed', !!w && l0 - op.you.life === 8 && H.z('me', 'graveyard').includes('Chorale of the Void'), [!!w, l0 - op.you.life, H.z('me', 'graveyard')]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Aether Barrier: I cast Gray Ogre with no mana left: I sacrifice Ornithopter; op casts Gray Ogre with an untapped Island: op pays {1}', () => {
+  { const H = mk({ me: ['Aether Barrier', 'Gray Ogre', 'Ornithopter'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    H.t.active = g; g.phase = 'main1';
+    H.put('me:Aether Barrier'); const orn = H.put('me:Ornithopter');
+    H.put('me:Gray Ogre', 'hand'); H.cast('me:Gray Ogre', { pool: ['R', 'C', 'C'] }); H.settle();
+    check('me: Ornithopter sacrificed', orn.zone === 'graveyard' && H.bf('me').includes('Gray Ogre'), [orn.zone, H.bf('me')]);
+    check('me: no gaps', !H.skips().length, H.skips()); }
+  { const H = mk({ me: ['Aether Barrier'], op: ['Gray Ogre', 'Island', 'Forest x10'], op2: [] }, { ai: true, cards });
+    const op = H.G('op');
+    H.put('me:Aether Barrier'); const isl = H.put('op:Island');
+    H.t.active = op; for (const x of H.t.games) x.phase = x === op ? 'main1' : 'opp';
+    H.put('op:Gray Ogre', 'hand'); H.cast('op:Gray Ogre', { pool: ['R', 'C', 'C'] }); H.settle();
+    check('op: paid {1} with the Island, nothing sacrificed', isl.tapped && isl.zone === 'battlefield' && H.bf('op').includes('Gray Ogre'), [isl.tapped, H.bf('op'), H.log(/Barrier|pay/i, 3)]);
+    check('op: no gaps', !H.skips().length, H.skips()); }
+});
+row('Void Mirror: Ornithopter cast for {0} (no coloured mana) is countered; Gray Ogre paid with {R} resolves', () => {
+  for (const [sp, pool, cnt] of [['Ornithopter', [], true], ['Gray Ogre', ['R', 'C', 'C'], false]]) {
+    const H = mk({ me: ['Void Mirror', sp], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    H.t.active = g; g.phase = 'main1';
+    H.put('me:Void Mirror');
+    H.put('me:' + sp, 'hand'); H.cast('me:' + sp, { pool }); H.settle();
+    check(sp + ': ' + (cnt ? 'countered' : 'resolves'), H.bf('me').includes(sp) === !cnt, [H.bf('me'), H.log(/Mirror|counter/i, 3)]);
+    check(sp + ': no gaps', !H.skips().length, H.skips());
+  }
+});
+row('Siege Dragon attacks op (no Walls): 2 damage to each creature without flying op controls: op\'s Gray Ogre dies; op\'s Ornithopter, op2\'s Ogre and mine are untouched', () => {
+  const H = mk({ me: ['Siege Dragon', 'Gray Ogre'], op: ['Gray Ogre', 'Ornithopter'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const sd = H.put('me:Siege Dragon'); sd.sick = false;
+  const mine = H.put('me:Gray Ogre'), a = H.put('op:Gray Ogre'), o = H.put('op:Ornithopter'), c = H.put('op2:Gray Ogre');
+  H.turn('me', { attack: [['me:Siege Dragon', 'op']] }, { op: { blocks: {} } });
+  check('only op\'s Gray Ogre died', a.zone === 'graveyard' && [mine, o, c].every(x => x.zone === 'battlefield'), [mine.zone, a.zone, o.zone, c.zone]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Can\'t Stay Away: returns my Gray Ogre from the graveyard; it gains "if it would die, exile it instead"; op\'s Lightning Bolt kills it: exiled', () => {
+  const H = mk({ me: ["Can't Stay Away", 'Gray Ogre'], op: ['Lightning Bolt', 'Forest x5'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const og = H.put('me:Gray Ogre', 'graveyard');
+  H.put("me:Can't Stay Away", 'hand'); H.cast("me:Can't Stay Away", { pool: ['W', 'B'], aim: og }); H.settle();
+  const o = g.bf.find(x => x.def.name === 'Gray Ogre');
+  check('the Ogre returned', !!o, H.bf('me'));
+  H.put('op:Lightning Bolt', 'hand'); H.cast('op:Lightning Bolt', { pool: ['R'], aim: o, keepTurn: true }); H.settle();
+  check('it died: exiled instead', !!o && o.zone === 'exile', [o && o.zone, H.log(/Stay|exile/i, 4)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Park Heights Maverick attacks op (tied for most life): dethrone counter; combat damage to op: proliferate (it and my Gray Ogre get another +1/+1)', () => {
+  const H = mk({ me: ['Park Heights Maverick', 'Gray Ogre'], op: ['Forest x5'], op2: ['Forest x5'] }, { ai: true, cards });
+  const op = H.G('op');
+  const p = H.put('me:Park Heights Maverick'); p.sick = false; const og = H.put('me:Gray Ogre'); og.counters = { '+1/+1': 1 };
+  const l0 = op.you.life;
+  H.turn('me', { attack: [['me:Park Heights Maverick', 'op']] }, { op: { blocks: {} } });
+  check('op hit; Maverick has 2 counters, the Ogre 2', op.you.life < l0 && (p.counters || {})['+1/+1'] === 2 && og.counters['+1/+1'] === 2, [l0 - op.you.life, p.counters, og.counters]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Snarespinner blocks op\'s Ornithopter (flying): +2/+0 (3 power) kills it; Ezuri\'s Archers blocks op\'s Serra Angel: +3/+0 (4 power) kills it', () => {
+  for (const [name, atk] of [['Snarespinner', 'Ornithopter'], ["Ezuri's Archers", 'Serra Angel']]) {
+    const H = mk({ me: [name], op: [atk], op2: [] }, { ai: true, cards });
+    const s = H.put('me:' + name); const a = H.put('op:' + atk); a.sick = false;
+    H.turn('op', { attack: [['op:' + atk, 'me']], blocks: { ['me:' + name]: 'op:' + atk } });
+    check(name + ': ' + atk + ' died', a.zone === 'graveyard', [a.zone, s.zone, H.log(/block|gets|dies/i, 5)]);
+    check(name + ': no gaps', !H.skips().length, H.skips());
+  }
+});
+row('Corrosive Ooze blocks op\'s Craw Wurm wearing Bonesplitter: the Bonesplitter is destroyed at end of combat', () => {
+  const H = mk({ me: ['Corrosive Ooze'], op: ['Craw Wurm', 'Bonesplitter'], op2: [] }, { ai: true, cards });
+  const op = H.G('op');
+  const oz = H.put('me:Corrosive Ooze'); const og = H.put('op:Craw Wurm'); og.sick = false; const bs = H.put('op:Bonesplitter');
+  op.attach ? op.attach(bs, og) : (bs.attachedTo = og);
+  H.turn('op', { attack: [['op:Craw Wurm', 'me']], blocks: { 'me:Corrosive Ooze': 'op:Craw Wurm' } });
+  check('Bonesplitter destroyed', bs.zone === 'graveyard', [bs.zone, bs.attachedTo && bs.attachedTo.def.name, H.log(/Ooze|Bonesplitter|destroy/i, 5)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

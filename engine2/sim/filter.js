@@ -30,6 +30,14 @@ function interpretText(text) {
   let rest = key;
   const preds = [];
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
+  // trip3 (Chorale of the Void): "target creature card from defending player's graveyard": a card in the graveyard of the player
+  // the source (or the creature it is on) attacks (defendingGame)
+  eat(/\bfrom defending player'?s graveyard\b/g, (g, o, src, ref) => { const d = defendingGame(g, src, ref); return !!d && d !== 'many' && o.zone === 'graveyard' && (o.owner || o.home || g) === d; });
+  // trip3 (Siege Dragon: "each creature without flying that player controls", filed as "…, controlled by defending player"): the
+  // player the source attacks (defendingGame)
+  eat(/,? controlled by defending player$/g, (g, o, src, ref) => { const d = defendingGame(g, src, ref); return !!d && d !== 'many' && (o.home || g) === d; });
+  // trip3 (Slitherwisp): "another spell that has flash": read as "with flash" (a single keyword the card has)
+  rest = rest.replace(/\bthat has (flash|flying|haste|trample|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike|cycling|convoke)$/, 'with $1');
   // trip3 (Flame Sweep): "each creature except for creatures you control with flying": not the source's controller's fliers
   eat(/(?:^|,? )except for creatures you control with flying\b/g, (g, o, src) => !(src && (o.home || g) === (src.home || g) && (o.home || g).hasKw(o, 'flying')));
   // c5c34c (Sundering Archaic, converge: "… target nonland permanent an opponent controls with mana value less than or equal to the number of
@@ -714,6 +722,8 @@ function interpretText(text) {
   eat(/\b(?:with )?mana value less than or equal to (?:[a-z' ,-]+?'s|his|her|its) power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv <= g.chars(src).power);
   eat(/\bof (their|your|his or her|its controller'?s) choice\b/g, null);
   eat(/\bthe rest\b/g, null);
+  // trip3 (Donna Noble): "a creature it's paired with" (with the source itself named before it: the trigger's own "or")
+  eat(/^(?:(?:a )?creature )?it'?s paired with$/g, (g, o, src) => !!src && !!src.pairedWith && o === require('./read/keyword').pairedMate(src));
   eat(/\b(this creature and the creature it'?s paired with|both creatures)\b/g, (g, o, src) => !!src && (o === src || (!!src.pairedWith && o === require('./read/keyword').pairedMate(src))));   // soulbond (K5: read/keyword.js pairedMate, 702.95e)
   eat(/,?\s*\boptional\b/g, null);                                          // "you may put…": the choice is the pilot's
   // "a spell that targets only Zada": the spell on the stack has exactly one target, and it is this permanent.
@@ -3067,6 +3077,7 @@ function evalRd(g, rd, ctx, src) {
       const used = new Set(), ok = rd.want.every(c => { const i = o.spentAs.findIndex((u, j) => !used.has(j) && String(u).includes(c)); if (i < 0) return false; used.add(i); return true; });
       return rd.neg ? !ok : ok; }
     case 'colours_spent_n': { const o = (src && src.spentAs ? src : null) || evo || src; if (!o) return undefined; const ok = new Set((Array.isArray(o.spentAs) ? o.spentAs : []).filter(c => 'WUBRG'.includes(c))).size >= rd.n; return rd.neg ? !ok : ok; }
+    case 'no_colour_spent': { const o = evo || src; if (!o) return undefined; return !(Array.isArray(o.spentAs) ? o.spentAs : []).some(c => 'WUBRG'.includes(c)); }   // trip3 (Void Mirror; no payment recorded: none spent)
     case 'free_or_uncast': { const o = evo || src; if (!o) return undefined; return !o.wasCast || !((o.manaSpent || 0) > 0); }
     case 'opps_count': { let k = 0; for (const p of g.livingOpps()) { const h = p.game; if (!h) return undefined; k += h.bf.filter(o => !o.phasedOut && (rd.what === 'creature' ? h.isCreature(o) : rd.what === 'land' ? !!o.def.isLand : o.def.types.has(rd.what))).length; } const ok = k >= rd.n; return rd.neg ? !ok : ok; }
     case 'mana_spent': { const o = evo || src; if (!o) return undefined; const ok = (o.manaSpent || 0) >= rd.n; return rd.neg ? !ok : ok; }
@@ -3481,6 +3492,11 @@ function evalRd(g, rd, ctx, src) {
       const nm = lc(src && src.def && src.def.name); if (!src || !(nm === rd.name || nm.split(',')[0] === rd.name || nm.split(' // ')[0] === rd.name)) return undefined;
       if (rd.k === 'pt_named') return src.zone === 'battlefield' ? CMP[rd.cmp]((src.home || g).chars(src)[rd.stat], rd.n) : false;
       return evalRd(g, { k: 'state', who: 'self', what: rd.what }, ctx, src);
+    }
+    case 'self_named_cr': {   // trip3 (Hydro-Man): the source, named, is a creature now
+      const nm = lc(src && src.def && src.def.name);
+      if (!src || !(nm === rd.name || nm.split(',')[0] === rd.name || nm.split(' ')[0] === rd.name)) return undefined;
+      return src.zone === 'battlefield' && (src.home || g).isCreature(src);
     }
     case 'started_untapped': {   // "if Rasputin started the turn untapped": untapped when its controller's turn began (Game#_turnSteps)
       const nm = lc(src && src.def && src.def.name);

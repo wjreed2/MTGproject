@@ -470,6 +470,8 @@ const READ = [
   [/^(if|unless) (\w+) or more colou?rs of mana were spent to cast (?:it|this spell|this creature)$/, m => (num(m[2]) == null ? null : { k: 'colours_spent_n', n: num(m[2]), neg: m[1] === 'unless' })],
   // trip3 (Freestrider Commando): "if it wasn't cast or no mana was spent to cast it" (filter.js 'free_or_uncast')
   [/^if it wasn'?t cast or no mana was spent to cast it$/, () => ({ k: 'free_or_uncast' })],
+  // trip3 (Void Mirror): "if no colored mana was spent to cast it": the spell cast (the event's) paid with no coloured unit (filter.js)
+  [/^if no colou?red mana was spent to cast it$/, () => ({ k: 'no_colour_spent' })],
   // trip3 (Turbulent Wetlands): "unless your opponents control eight or more lands": all the opponents' together (filter.js 'opps_count')
   [/^(if|unless) your opponents control (\w+) or more (lands|creatures|artifacts|enchantments)$/, m => (num(m[2]) == null ? null : { k: 'opps_count', n: num(m[2]), what: m[3].replace(/s$/, ''), neg: m[1] === 'unless' })],
   [/^(if|unless) (?:at least )?(\w+)(?: or more)? mana was spent to cast (?:it|that spell|this spell)$/, m => (num(m[2]) == null ? null : { k: 'mana_spent', n: num(m[2]), neg: m[1] === 'unless' })],
@@ -1185,6 +1187,8 @@ const READ_TAIL = [
   [/^if ([a-z][a-z' ,-]*?)'s (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[3]) == null ? null : { k: 'pt_named', name: m[1], stat: m[2], cmp: m[4] === 'greater' ? '>=' : '<=', n: num(m[3]) })],
   // (T21: "as long as K-9 is untapped": a static's own condition; a name with digits)
   // T326 (Rasputin Dreamweaver): "if Rasputin started the turn untapped" (filter.js started_untapped; Game#_turnSteps untappedAtTurn)
+  // trip3 (Hydro-Man, Fluid Felon): "if Hydro-Man is a creature": the source by its name, a creature now (filter.js self_named_cr)
+  [/^if (?!(?:it|that|this|enchanted|equipped|target|the|a|an)\b)([a-z][a-z0-9' -]*?) is a creature$/, m => ({ k: 'self_named_cr', name: m[1] })],
   [/^if (~|it|this [a-z]+|[a-z][a-z0-9' ,-]*?) started the turn untapped$/, m => ({ k: 'started_untapped', name: /^(?:~|it|this )/.test(m[1]) ? '~' : m[1] })],
   [/^(?:if|as long as) ([a-z][a-z0-9' ,-]*?) is (attacking|blocking|tapped|untapped)$/, m => (/^(?:it|this|that|enchanted|equipped)\b/.test(m[1]) ? null : { k: 'state_named', name: m[1], what: m[2] })],
   // "if this creature is attacking or blocking" (Sawback Manticore), "if this creature is blocked" (Cinder Crawler)
