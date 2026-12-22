@@ -102,7 +102,7 @@ function selector(phrase, def, role) {
   if (gm && !/\b(source|spell|player|opponent|you)\b/.test(gm[1])) {
     const words = gm[1].replace(/,/g, ' ').split(/\s+/).filter(Boolean), types = [], colors = [], rest = [], subs = [];
     const SUBS = new Set(require('../subtypes.json'));
-    const subOf = w => { for (const c of [w, w.replace(/s$/, ''), w.replace(/es$/, '')]) { const C = c.charAt(0).toUpperCase() + c.slice(1); if (SUBS.has(C)) return C; } return null; };
+    const subOf = w => { for (const c of [w, w.replace(/s$/, ''), w.replace(/es$/, ''), w.replace(/ies?$/, 'y')]) {   /* (t326 Invasion Tactics: "Allies", singularized above as "allie") */ const C = c.charAt(0).toUpperCase() + c.slice(1); if (SUBS.has(C)) return C; } for (const c of [w.replace(/ies?$/, 'y')]) if (c !== w && require('./filter').isSub(c)) return c.charAt(0).toUpperCase() + c.slice(1); return null; };   /* (subtypes.json has no Ally: read/filter.js isSub) */
     for (let i = 0; i < words.length; i++) {
       const w = words[i];
       if (w === 'or' || w === 'and/or' || w === 'and') continue;
