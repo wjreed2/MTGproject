@@ -30309,5 +30309,24 @@ row("op has no mana: at its beginning of combat it can't pay; its creatures can'
   check('next turn the bar is gone', op.mayAttackAt(hg, p, j) === true, null);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Boros Battleshaper: "At the beginning of each combat, up to one target creature attacks or blocks this combat if able and up to one
+// target creature can't attack or block this combat.": the "or blocks" effect rides on the attack requirement's target (read/restriction.js
+// rd.pickOf); an attack requirement read as its keyword is no block requirement (blockReqRead))
+console.log('Boros Battleshaper: one creature must attack or block this combat, another can\'t attack or block');
+row("my combat: one creature attacks or blocks if able (the same creature both ways), another can't attack or block", () => {
+  const H = mk({ me: ['Boros Battleshaper', 'Grizzly Bears'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op2.bf.slice().forEach(o => op2.move(o, 'graveyard'));
+  const bs = H.put('me:Boros Battleshaper'), gb = H.put('me:Grizzly Bears'), hg = H.put('op:Hill Giant'), go = H.put('op:Gray Ogre');
+  for (const o of [bs, gb, hg, go]) o.sick = false; H.settle();
+  let seen = null;
+  H.turn('me', { main2: () => { seen = [bs, gb, hg, go].map(o => [o.def.name, (o.mods || []).filter(m => /^(must_attack|must_block|cant_attack|cant_block)$/.test(m.kw)).map(m => m.kw).sort().join('+')]); } }); H.settle();
+  const marks = (seen || []).filter(x => x[1]);
+  const both = marks.filter(x => x[1] === 'must_attack+must_block'), cant = marks.filter(x => x[1] === 'cant_attack+cant_block');
+  check('one creature must attack and must block (the same one)', both.length === 1 && marks.every(x => x[1] === 'must_attack+must_block' || x[1] === 'cant_attack+cant_block'), [seen, H.log(/Battleshaper|must|can't/i, 8)]);
+  check("another can't attack or block", cant.length === 1 && cant[0][0] !== both[0][0], seen);
+  check('something was targeted', marks.length >= 1, [seen, H.log(/Battleshaper/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
