@@ -256,6 +256,8 @@ const READ = [
   // Capenna) with the sacrifice only in the branch's condition: asked, the permanent chosen and sacrificed (kwaction.js 'sac'),
   // then the reflexive trigger (603.12); nothing when declined or there is nothing to sacrifice
   [/^you may sacrifice (an?|another) ((?:artifact|creature|enchantment|land|planeswalker)(?:(?:,| or|, or) (?:an? )?(?:artifact|creature|enchantment|land|planeswalker))*)\. (when) you do$/, m => ({ k: 'kwact', act: 'sac', types: m[2].split(/,? or |, /).map(x => x.replace(/^an? /, '').trim()), other: m[1] === 'another', when: m[3] === 'when', words: 'you may sacrifice ' + m[1] + ' ' + m[2] })],
+  // c5c34c (Iron Man, Titan of Innovation): "then you may sacrifice a noncreature artifact. If you do": the same, not a creature
+  [/^(?:then )?you may sacrifice an? noncreature (artifact|enchantment|permanent)\. (if|when) you do$/, m => ({ k: 'kwact', act: 'sac', types: [m[1]], nonCreature: true, other: false, when: m[2] === 'when', words: 'you may sacrifice a noncreature ' + m[1] })],
   // T326 (Lamplight Phoenix): "you may exile it and collect evidence 4. If you do": the dead card exiled with the evidence (kwaction.js exileIt)
   [/^you may exile it and collect evidence (\d+)\. if you do$/, m => ({ k: 'kwact', act: 'evidence', n: +m[1], exileIt: true, when: false, words: 'you may exile it and collect evidence ' + m[1] })],
   [/^you may (forage|collect evidence (\d+))(?:\. (if|when) you do)?$/, m => ({ k: 'kwact', act: m[1] === 'forage' ? 'forage' : 'evidence', n: m[2] ? +m[2] : null, when: m[3] === 'when', words: 'you may ' + m[1] })],

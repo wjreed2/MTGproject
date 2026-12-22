@@ -11,7 +11,7 @@ const foods = g => g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && 
 const gyMv = g => g.you.graveyard.reduce((s, c) => s + (c.def.mv || 0), 0);
 
 /** Can the player perform the action now? */
-const sacCands = (g, act, src) => g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && !(act.other && o === src) && act.types.some(t => (t === 'creature' ? g.isCreature(o) : (g.chars(o).types || o.def.types).has(t))));
+const sacCands = (g, act, src) => g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && !(act.other && o === src) && !(act.nonCreature && g.isCreature(o)) && act.types.some(t => (t === 'permanent' || (t === 'creature' ? g.isCreature(o) : (g.chars(o).types || o.def.types).has(t)))));   // (c5c34c nonCreature: Iron Man)
 function can(g, act, src) {
   if (act.act === 'sac') return sacCands(g, act, src).length > 0;   // T202
   if (act.act === 'forage') return g.you.graveyard.filter(c => c !== act.not).length >= 3 || foods(g).length > 0;   // (e2: act.not, a card being cast from there)
@@ -36,6 +36,7 @@ function perform(g, act, src) {
     const cs = sacCands(g, act, src);
     const [o] = (g.pilot.chooseSacrifice ? g.pilot.chooseSacrifice(g, cs, 1, src) : null) || cs;
     const pick = cs.includes(o) ? o : cs[0];
+    g.lastKwSac = pick;   // (c5c34c Iron Man: "the sacrificed artifact's mana value": effects.js runList puts it in ctx.sacrificed)
     return g.sacrifice(pick);
   }
   if (act.act === 'forage') {

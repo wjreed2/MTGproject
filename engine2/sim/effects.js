@@ -21924,6 +21924,7 @@ function runList0(g, list, ctx) {
         const yes = KA.can(g, ka, ctx.src) && (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, ka.words) : true);
         const did = yes && KA.perform(g, ka, ctx.src);
         if (!did) { g.note(`    ${g.name} does not ${ka.words.replace(/^you may /, '')}`); ctx.prevDid = false; continue; }
+        if (ka.act === 'sac' && g.lastKwSac) { ctx.sacrificed = g.lastKwSac; g.lastKwSac = null; }   // c5c34c (Iron Man)
         const it = Object.assign({}, e, { condition: null }); COV.alias(it, e);
         if (ctx.picked && ctx.announced && ctx.announced.has(e)) { ctx.picked.set(it, ctx.picked.get(e)); ctx.announced.add(it); }   // its target, chosen as it went on the stack
         if (kwactWhen(ka, ctx)) g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, ${String(e.text || '').replace(/^.*?\bwhen you do,\s*/i, '')}`, { effects: [it], carry: carryOf(ctx), evt: ctx.evt });
@@ -21935,6 +21936,7 @@ function runList0(g, list, ctx) {
         const yes = KA.can(g, ka, ctx.src) && (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, ka.words) : true);
         const did = yes && KA.perform(g, ka, ctx.src);
         if (!did) { g.note(`    ${g.name} does not ${ka.words.replace(/^you may /, '')}`); ctx.prevDid = false; continue; }
+        if (ka.act === 'sac' && g.lastKwSac) { ctx.sacrificed = g.lastKwSac; g.lastKwSac = null; }   // c5c34c (Iron Man)
         if (kwactWhen(ka, ctx)) {
           const what = String(ctx.abilityText || e.text || '').replace(/^.*?\bwhen (?:you|they|that player) do(?:es)?,\s*/i, '');
           g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, ${what || 'its reflexive trigger'}`, { effects: e.sub, carry: carryOf(ctx), evt: ctx.evt });

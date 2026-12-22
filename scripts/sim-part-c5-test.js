@@ -7880,5 +7880,17 @@ row("The Motherlode enters, I choose op (Command Tower, Exotic Orchard, Forest):
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Iron Man, Titan of Innovation (c5c34c top 20k leftovers)");
+row("Iron Man attacks: a Treasure, it sacrifices the Treasure (mv 0): finds Sol Ring (mv 1) onto the battlefield tapped, not Mind Stone (mv 2)", () => {
+  const H = mk({ me: ['Iron Man, Titan of Innovation', 'Sol Ring', 'Mind Stone', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const im = H.put('me:Iron Man, Titan of Innovation'); im.sick = false;
+  H.turn('me', { attack: [['me:Iron Man, Titan of Innovation', 'op']] });
+  const sr = g.bf.find(o => o.def.name === 'Sol Ring');
+  check('Sol Ring found, tapped as it came in', !!sr && sr.tapped && H.log(/sacrifice Treasure/, 8).length === 1, [g.bf.map(o => o.def.name), H.log(/Iron Man|Treasure|search/i, 6)]);
+  check('Mind Stone stays in the library', g.you.library.some(o => o.def.name === 'Mind Stone'), null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
