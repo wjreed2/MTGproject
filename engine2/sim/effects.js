@@ -6078,9 +6078,12 @@ const OPS = {
               return [];
             }
             // (T201: any two of the kind, anyone's: the pilot's chooseExchangeTwo; a person is asked for both, Shifting Grift)
-            if (g.pilot.chooseExchangeTwo) { const r = g.pilot.chooseExchangeTwo(g, cands, src) || []; return r.length === 2 ? r : []; }
+            // c5c34c (Modify Memory "two target creatures controlled by different players"): with none of mine, the AI still targets a pair
+            // of two other players' (the spell needs its two targets; its "if you control neither creature" then draws)
+            const pairTheirs = () => { const th = cands.filter(o => (o.home || g) !== g); for (const a of th) for (const b of th) if (a !== b && (a.home || g) !== (b.home || g)) return [a, b]; return []; };
+            if (g.pilot.chooseExchangeTwo) { const r = g.pilot.chooseExchangeTwo(g, cands, src) || []; return r.length === 2 ? r : g.isHuman || cands.some(o => (o.home || g) === g) ? [] : pairTheirs(); }
             const mine = cands.filter(o => (o.home || g) === g).sort((a, b) => g.chars(a).power - g.chars(b).power), theirs = cands.filter(o => (o.home || g) !== g).sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power);
-            return mine.length && theirs.length ? [mine[0], theirs[0]] : [];
+            return mine.length && theirs.length ? [mine[0], theirs[0]] : g.isHuman || mine.length ? [] : pairTheirs();
           });
           if (ctx.announcing) return false;
           [A, B] = picks;
@@ -18897,6 +18900,7 @@ function gyReturn(g, e, ctx) {
   // T326 (Long Rest): "with different mana values" is the pick's rule (rd.differentMv below), not a quality of each card
   if (rd.ofChosen && !/\bchosen type\b/i.test(String(ff.text || ''))) ff.text = ((ff.text ? ff.text + ' ' : '') + 'of the chosen type').trim();   // T326 (Creeping Renaissance)
   if (rd.differentMv && ff.text) ff.text = String(ff.text).replace(/,?\s*(?:(?:with )?different mana values|that each have a different mana value)\b/i, '').trim() || null;
+  if (rd.differentNames && ff.text) ff.text = String(ff.text).replace(/,?\s*(?:with )?different names\b/i, '').trim() || null;   // c5c34c (Behold the Sinister Six!): the same, its names
   // trip3 (Fire Lord Sozin): "any number of target creature cards with total mana value X or less from that player's graveyard": the
   // cap is the pick's rule (choose below) and the graveyard is the pool's (rd.from 'that'), not qualities of each card
   if (rd.totalMv && rd.from === 'that' && ff.text) ff.text = String(ff.text).replace(/^any number of target /i, '').replace(/\s*with (?:a )?total mana value (?:x|\d+) or less\b/i, '').replace(/\s*from that player'?s graveyard$/i, '').trim() || null;
@@ -21474,6 +21478,9 @@ function dealDamage(g, e, ctx) {
 function xAmtOf(g, list, ctx) {
   for (const e of list || []) {
     if (!e) continue;
+    // c5c34c (Emergent Woodwurm "look at the top X cards of your library, where X is its power. You may put a permanent card with mana
+    // value X or less from among them onto the battlefield"): the look's X, defined by its words, is the X of the rest of the ability
+    if (e.op === 'look_at' && e.n && e.n.kind === 'x' && e.n.formula && !/\bx\b/i.test(String(e.n.formula))) { const n = F.quantity(g, e.n, ctx, null); if (n != null && Number.isFinite(n)) return n; }
     if (e.rd && e.rd.xAmt) { const n = F.quantity(g, e.rd.xAmt, ctx, null); if (n == null) { g.skip(cardName(ctx), 'X not counted: ' + e.rd.xAmt.formula); return 0; } return n; }
     const sub = e.sub && xAmtOf(g, e.sub, ctx); if (sub != null) return sub;
   }
@@ -23670,6 +23677,9 @@ function graveyardReady(g, list, ctx, min) {
     const o = e.target && e.target.object, rd = rdGy(e, ctx || {});
     if (!o || !rd || rd.form !== 'pick' && rd.form !== 'this_way' && rd.form !== 'aura') return true;
     const f = Object.assign({}, o, { zone: null, controller: null });
+    // c5c34c (Behold the Sinister Six! "with different names", Seasons Past "with different mana values"): a rule of the pick (the effect
+    // picks them so), not a quality of one card: whether one card is there to pick
+    if (f.text && /\bdifferent (?:names|mana values)\b/i.test(f.text)) f.text = String(f.text).replace(/,?\s*(?:with )?different (?:names|mana values)\b/ig, '').trim() || null;
     if (e.op === 'reanimate' && !(f.types && f.types.length) && !f.sub) f.types = ['creature'];
     // Only your own graveyard is reachable here; a reanimation spell also wants something worth the card (`min` mana value).
     return g.you.graveyard.some(c => c !== src && F.matches(g, f, c, src) && (!min || e.op !== 'reanimate' || c.def.mv >= min));
