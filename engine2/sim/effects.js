@@ -20101,6 +20101,7 @@ function lifeAmount(g, e, ctx, rd, s) {
   if (rd.amount === 'half' || rd.amount === 'third') { const v = lifeOf(g, s) / (rd.amount === 'half' ? 2 : 3); return Math.max(0, rd.up ? Math.ceil(v) : Math.floor(v)); }
   if (rd.amount === 'life') return Math.max(0, lifeOf(g, s));
   if (rd.amount === 'lost_way') return ctx.lifeLost || 0;
+  if (rd.amount === 'destroyed_way') return F.quantity(g, { kind: 'destroyed_way', noun: rd.dwNoun }, ctx, 0) || 0;   // trip3 (Avenge)
   if (rd.amount === 'all_but') return Math.max(0, lifeOf(g, s) - rd.allBut);   // T326: "lose all but 1 life"
   if (rd.amount === 'lost_entered') return (ctx.src && ctx.src.lostEntered) || 0;   // T326: Soulgorger Orgg's leaves trigger
   if (rd.amount === 'last_n') return (ctx.last || []).length;

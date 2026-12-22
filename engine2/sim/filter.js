@@ -569,6 +569,8 @@ function interpretText(text) {
   // trip3 (Gossamer Chains): "target unblocked creature": an attacking creature no blocker was declared for
   eat(/\bunblocked\b/g, (g, o) => { const h = o.home || g; return !!o.attacking && !(h.combat && h.combat.blocked && h.combat.blocked.has(o)); });
   // trip3 (Sacred Excavation): "cards with cycling": any cycling keyword (typecycling and landcycling count, 702.29)
+  // trip3 (Halimar Tidecaller): "card with awaken"
+  eat(/\bwith awaken\b/g, (g, o) => !!(o.def && o.def.keywords && o.def.keywords.has('awaken')));
   eat(/\bwith cycling\b/g, (g, o) => [...((o.def && o.def.keywords) || new Map()).keys()].some(k => /cycling$/.test(k)));
   // T326: "another target nonattacking creature you control" (Spider-Man, To the Rescue): not attacking (before "attacking")
   eat(/\bnon-?attacking\b/g, (g, o) => !o.attacking);
@@ -1920,6 +1922,8 @@ function quantity0(g, n, ctx, dflt) {
     return L.filter(o => (!n.nontoken || !o.isToken) && (n.noun === 'permanent' || n.noun === 'creature' ? (n.noun === 'permanent' || o.def.isCreature || (o.def.types && o.def.types.has('creature'))) : true) && (!n.yours || (ctx.diedCtl && ctx.diedCtl.get(o)) === g)).length;
   }
   if (!n) return dflt === undefined ? 1 : dflt;
+  // trip3 (Civic Saber, Blessing of the Nephilim): "for each of its colors": the colours of the creature it is attached to (the pumped one)
+  if (n.kind === 'count' && n.of && /^its colou?rs$/i.test(String(n.of.text || '').trim())) { const s = ctx && ctx.src, o = (ctx && ctx.obj) || (s && s.attachedTo); if (!o || !o.def) return 0; return new Set(colsOf(o.home || g, o)).size; }
   if (n.kind === 'variable' && WORD_NUM[String(n.formula || '').trim().toLowerCase()] != null && !/^an?$/i.test(String(n.formula || '').trim())) return WORD_NUM[String(n.formula).trim().toLowerCase()];   // c5c34c (Withengar Unbound: "thirteen" filed as a variable)
   // T177: "Choose 1, 2, or 3 at random" (Tibalt's Trickery, Haktos): one of those numbers, by the game's random source
   { const q = /^choose ((?:\d+, )*\d+,? or \d+) at random\.?$/i.exec(String((n && n.formula) || '').trim());
@@ -3227,6 +3231,7 @@ function evalRd(g, rd, ctx, src) {
     case 'your_step': return myTurn(g) && g.phase === rd.step;   // T326 (Closing Statement)
     case 'ring_tempted': return (g.ringTempted || 0) >= rd.n && (rd.bearer !== 'self' || (!!src && g.ringBearer === src && src.zone === 'battlefield'));   // T96 (read/branch.js)
     case 'attacked_you': return (g.table ? g.table.games : [g]).some(h => h !== g && h.attackPlan && h.bf.some(o => o.attacking && ((p => !!p && p.game === g)(h.attackPlan.get(o)) || (rd.walkers && h.walkerPlan && (w => !!w && w.zone === 'battlefield' && g.bf.includes(w))(h.walkerPlan.get(o))))));   // (T211 walkers: "you and/or a planeswalker you control")
+    case 'any_attacked_last': return g.livingOpps().some(p => g.attackedMeLast(p));   // trip3 (Avenge)
     case 'that_attacked_last': { const ev = ctx && ctx.evt, p0 = ev && (ev.opp || ev.player); if (!p0) return false;   // T211 (O-Kagachi)
       const p = p0.game ? p0 : (g.opps || []).find(o => o.game === p0); return !!p && p.game !== g && g.attackedMeLast(p); }
     case 'monarch': if (rd.who === 'none') return !(g.table ? g.table.games : [g]).some(h => !h.dead && h.you.monarch); return rd.who === 'opp' ? (g.opps || []).some(p => p.game && !p.dead && p.game.you.monarch) : rd.who === 'not_you' ? !g.you.monarch : !!g.you.monarch;
@@ -3667,6 +3672,8 @@ function condition(g, cond, ctx) {
     if (qa || qc) { const o = (ctx && ctx.obj) || src; if (!o) return false;
       return qa ? !!o[qa[1]] : (((o.counters || {})[qc[1]] || 0) > 0); } }
   // The rest of the wordings: read/branch.js matched each of its WORDS patterns once (RB.words); W(i) is pattern i's match.
+  // trip3 (Bark of Doran): "As long as equipped creature's toughness is greater than its power": the host's, now
+  if (/^as long as (?:equipped|enchanted) creature'?s toughness is greater than its power$/.test(lc(cond.text || '').trim().replace(/[.,]$/, ''))) { const h = src && src.attachedTo; if (!h || h.zone !== 'battlefield') return false; const c = (h.home || g).chars(h); return c.toughness > c.power; }
   const W = i => RB.words(cond)[i];
   // "As long as equipped/enchanted creature is legendary, it has hexproof" (Champion's Helm, Gimli's Axe, Combat Research): the host now
   if (!!W(0)) { const h = src && src.attachedTo; return !!(h && h.zone === 'battlefield' && h.def.supertypes && h.def.supertypes.has('legendary')); }

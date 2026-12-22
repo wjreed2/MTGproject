@@ -6031,6 +6031,64 @@ row('Flame Sweep: 2 damage to each creature except my fliers: my Ornithopter liv
   check('only my Ornithopter lives', a.zone === 'battlefield' && [b, c, d].every(o => o.zone === 'graveyard'), [a, b, c, d].map(o => o.zone));
   check('no gaps', !H.skips().length, H.skips());
 });
+row('Civic Saber and Blessing of the Nephilim on Watchwolf (green and white): +2/+0 and +2/+2, one for each of its colours', () => {
+  for (const [N, p, t] of [['Civic Saber', 5, 3], ['Blessing of the Nephilim', 5, 5]]) {
+    const H = mk({ me: [N, 'Watchwolf'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    H.t.active = g; g.phase = 'main1';
+    const w = H.put('me:Watchwolf');
+    if (N === 'Civic Saber') { H.put('me:' + N); H.activate('me:' + N, 0, { pool: ['C'], aim: w, keepTurn: true }); }
+    else { H.put('me:' + N, 'hand'); H.cast('me:' + N, { pool: ['W'], aim: w }); }
+    H.settle();
+    const c = g.chars(w);
+    check(N + ': Watchwolf ' + p + '/' + t, c.power === p && c.toughness === t, [c.power, c.toughness, H.log().slice(-2)]);
+    check(N + ': no gaps', !H.skips().length, H.skips());
+  }
+});
+row('Bark of Doran: on Gray Ogre (2/3 with it) it assigns combat damage by toughness; on Craw Wurm (6/5) it does not', () => {
+  for (const [C, by] of [['Gray Ogre', true], ['Craw Wurm', false]]) {
+    const H = mk({ me: ['Bark of Doran', C], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    H.t.active = g; g.phase = 'main1';
+    const w = H.put('me:' + C);
+    H.put('me:Bark of Doran'); H.activate('me:Bark of Doran', 0, { pool: ['C'], aim: w, keepTurn: true }); H.settle();
+    const c = g.chars(w), has = !!(c.keywords && c.keywords.has && c.keywords.has('by_toughness'));
+    check(C + ': ' + (by ? 'assigns by toughness' : 'assigns by power'), has === by, [c.power, c.toughness, [...(c.keywords || [])]]);
+    check(C + ': no gaps', !H.skips().length, H.skips());
+  }
+});
+row('Avenge: op\'s Craw Wurm attacked me last turn, so it costs {2} less (4 mana); destroys my Gray Ogre and the Wurm and I gain 2; with no attack, 4 mana is not enough', () => {
+  for (const att of [true, false]) {
+    const H = mk({ me: ['Avenge', 'Gray Ogre', 'Plains x10'], op: ['Craw Wurm', 'Forest x10'], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    const og = H.put('me:Gray Ogre'); const cw = H.put('op:Craw Wurm'); cw.sick = false;
+    H.turn('op', att ? { attack: [['op:Craw Wurm', 'me']], blocks: {} } : { attack: [] });
+    H.t.active = g; g.phase = 'main1';
+    H.put('me:Avenge', 'hand'); const l0 = g.you.life;
+    H.cast('me:Avenge', { pool: ['W', 'W', 'C', 'C'] });
+    if (att) check('attacked: cast for 4; both creatures destroyed; I gained 2', og.zone === 'graveyard' && cw.zone === 'graveyard' && g.you.life === l0 + 2, [og.zone, cw.zone, g.you.life - l0, H.log(/Avenge|destroy|life/i, 5)]);
+    else check('not attacked: not cast for 4', H.z('me', 'hand').includes('Avenge') && og.zone === 'battlefield', [H.z('me', 'hand'), og.zone]);
+    check((att ? 'attacked' : 'not attacked') + ': no gaps', !H.skips().length, H.skips());
+  }
+});
+row('Halimar Tidecaller: enters and returns Coastal Discovery (a card with awaken) from my graveyard to my hand', () => {
+  const H = mk({ me: ['Halimar Tidecaller', 'Coastal Discovery', 'Island x10'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const cd = H.put('me:Coastal Discovery', 'graveyard');
+  H.put('me:Halimar Tidecaller', 'hand'); H.cast('me:Halimar Tidecaller', { pool: ['U', 'C', 'C'] }); H.settle();
+  check('Coastal Discovery in my hand', cd.zone === 'hand', [cd.zone, H.log(/Tidecaller|return/i, 4)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Lithobraking: a Lander token; then I sacrifice an artifact (the AI picks the Lander) and it deals 2 damage to each creature', () => {
+  const H = mk({ me: ['Lithobraking', 'Gray Ogre', 'Ornithopter'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const a = H.put('me:Gray Ogre'), o = H.put('me:Ornithopter'), b = H.put('op:Gray Ogre');
+  H.put('me:Lithobraking', 'hand'); H.cast('me:Lithobraking', { pool: ['R', 'C', 'C'] }); H.settle();
+  check('an artifact sacrificed; 2 damage to each creature (all three die)', H.log(/sacrifice (?:Lander|Ornithopter)/).length >= 1 && [a, o, b].every(x => x.zone === 'graveyard'), [[a, o, b].map(x => x.zone), H.log(/Lithobraking|sacrifice|damage/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

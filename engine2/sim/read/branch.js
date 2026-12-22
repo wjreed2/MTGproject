@@ -173,6 +173,8 @@ const READ = [
   // Game#attackedMeLast; "if they attacked you and/or a planeswalker you control" (Ever-Watching Threshold): the attacking
   // opponent's attackers at you or a planeswalker of yours
   [/^if that player attacked you during their last turn$/, () => ({ k: 'that_attacked_last' })],
+  // trip3 (Avenge): "if a player attacked you during their last turn": any living opponent (Game#attackedMeLast)
+  [/^if a player attacked you during their last turn$/, () => ({ k: 'any_attacked_last' })],
   [/^if they attacked you and\/or a planeswalker you control$/, () => ({ k: 'attacked_you', walkers: true })],
   // T211: "During each opponent's end step, you may cast spells as though they had flash" (Final-Word Phantom): an opponent's turn, its end step
   [/^during (?:each|an) opponent'?s end step$/, () => ({ k: 'opp_step', step: 'end' })],
@@ -1984,7 +1986,8 @@ function payWhen(e, a) {
  *  Restored: sacrifice_forced, reanimate): the action is the branch's first effect (its verb is the condition's), the reflexive
  *  trigger the rest. Returns the action's words, or null. */
 const reflexAct = e => { if (!e || e.op !== 'branch' || !e.condition || !Array.isArray(e.sub) || e.sub.length < 2) return null;
-  const m = /^you may (.+?)\. when you do,?$/i.exec(norm(e.condition.text)); if (!m || /\bpay\b|\bor\b/.test(m[1])) return null;
+  // (trip3, Lithobraking: "Then you may sacrifice an artifact. When you do")
+  const m = /^(?:then )?you may (.+?)\. when you do,?$/i.exec(norm(e.condition.text)); if (!m || /\bpay\b|\bor\b/.test(m[1])) return null;
   const v = REFLEX_VERB[e.sub[0] && e.sub[0].op]; return v && v.test(m[1]) && !e.sub[0].condition ? m[1] : null; };
 function actWhen(e, a) {
   if (!e || e.op !== 'branch' || !e.condition || !Array.isArray(e.sub) || e.sub.length < 2 || !a || !a.text) return false;
