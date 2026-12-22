@@ -1375,6 +1375,7 @@ function ownAmount(g, r, ctx) {
     const L = !ctx ? null : r.step === 'revealed' ? ctx.revealedWay || ctx.revealed : r.step === 'exiled' ? ctx.exiledWay || ctx.exiled : r.step === 'discarded' ? ctx.discarded : r.step === 'milled' ? ctx.milled : r.step === 'tapped' ? ctx.tappedWay || (ctx.src && ctx.src.sacAnyTapped) : null;   // (T326: the spell's own cost taps, Burn at the Stake: Game#cast obj.sacAnyTapped)
     if (!L) return r.step === 'tapped' || r.step === 'discarded' ? 0 : null;
     const f = r.kindF; if (r.step === 'tapped') return L.filter(o => (f.sub ? (o.def.subtypes || []).some(x => String(x).toLowerCase() === f.sub) : f.types[0] === 'permanent') || (o.home || g).isCreature(o) && f.types[0] === 'creature' || (f.types[0] !== 'creature' && o.def.types.has(f.types[0]))).length;
+    if (f.chosenCardType) { const ty = (ctx && ctx.chosenCardType) || (src && src.chosenCardType); return ty ? L.filter(o => o.def.types.has(String(ty).toLowerCase())).length : 0; }   // trip3 (Fertile Imagination)
     const RDI = require('./read/discard'); return L.filter(o => !Object.keys(f).length || RDI.fits(o, f)).length;
   }
   // T85: "its power / toughness" on a trigger of an Aura, Equipment or other non-creature about a creature ("when enchanted

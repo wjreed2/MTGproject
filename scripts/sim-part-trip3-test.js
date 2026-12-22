@@ -3246,6 +3246,16 @@ row('Tribal Forcemage turned face up: creatures of the chosen type get +2/+2 and
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Fertile Imagination: two Saprolings for each card of the chosen type in op\'s revealed hand', () => {
+  const H = mk({ me: ['Fertile Imagination'], op: ['Hill Giant', 'Craw Wurm', 'Lightning Bolt'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  for (const n of ['Hill Giant', 'Craw Wurm', 'Lightning Bolt']) H.put('op:' + n, 'hand'); H.put('me:Fertile Imagination', 'hand');
+  H.cast('me:Fertile Imagination', { pool: ['G', 'G', 'C', 'C'] }); H.settle();
+  const ty = String(g.chosenCardType || (H.log(/chooses (\w+)/)[0] || '').replace(/.*chooses /, '')).toLowerCase();
+  const want = 2 * og.you.hand.filter(o => o.def.types.has(ty)).length, got = g.bf.filter(o => o.def.name === 'Saproling').length;
+  check('chose ' + ty + ': ' + want + ' Saprolings', !!ty && want > 0 && got === want, [ty, got, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
