@@ -1667,7 +1667,7 @@ function moveFrom(g, e, ctx) {
 function timeStep(g, o, c) {
   if (c === 'add') { if (o.zone === 'exile') o.counters.time++; else g.addCounter(o, 'time', 1, { by: g }); g.note(`    ${o.def.name}: a time counter is added`); return true; }
   if (c !== 'remove') return false;
-  if (o.zone === 'exile') { o.counters.time--; g.note(`    ${o.def.name}: a time counter is removed (${o.counters.time} left)`); if (o.counters.time === 0) g.queueDelayed(o, `${o.def.name} (suspend): the last time counter is removed`, { run: () => g.suspendCast(o) }); }
+  if (o.zone === 'exile') { o.counters.time--; g.note(`    ${o.def.name}: a time counter is removed (${o.counters.time} left)`); if (o.counters.time === 0) g.lastTimeOff(o); }
   else { g.addCounter(o, 'time', -1, { by: g }); g.note(`    ${o.def.name}: a time counter is removed`); }
   return true;
 }
@@ -7535,7 +7535,7 @@ const OPS = {
         g.note(`    ${o.def.name}: a ${rd.kind} counter is removed (${o.counters[rd.kind]} left)`);
         if (o.counters[rd.kind] === 0) {
           if (o.tick && o.tick.cast && o.tick.kind === rd.kind) g.queueDelayed(o, `${o.def.name}: the last ${rd.kind} counter is removed`, { run: () => g.tickCast(o) });
-          else if (rd.kind === 'time' && g.hasSuspend(o)) g.queueDelayed(o, `${o.def.name} (suspend): the last time counter is removed`, { run: () => g.suspendCast(o) });
+          else if (rd.kind === 'time' && g.hasSuspend(o)) g.lastTimeOff(o);
         }
       }
       if (any) g.dirty();
@@ -7621,7 +7621,7 @@ const OPS = {
       const m = Math.min(n, pick.counters.time);
       pick.counters = Object.assign({}, pick.counters); pick.counters.time -= m; ctx.removedCounters = m;
       g.note(`    removes ${m} time counter${m === 1 ? '' : 's'} from ${pick.def.name} (${pick.counters.time} left)`);
-      if (pick.counters.time === 0) g.queueDelayed(pick, `${pick.def.name} (suspend): the last time counter is removed`, { run: () => g.suspendCast(pick) });
+      if (pick.counters.time === 0) g.lastTimeOff(pick);
       g.dirty(); return m > 0;
     }
     // T97: "remove a hit counter from a card that player owns in exile" (Mari): that player = the event's player (combat damage)
@@ -8235,7 +8235,8 @@ const OPS = {
       if (rd.find && rd.find.notNamesOn === 'ench_player') { const ep = ctx.src && ctx.src.enchantsPlayer; const all = g.table ? g.table.games.flatMap(h => h.bf) : g.bf; env.notNames = new Set(all.filter(o => ep && o.enchantsPlayer === ep && F.hasSub(o.home || g, o, 'curse')).map(o => o.def.name)); }   // e2 (Curse of Misfortunes)
       else if (rd.find && rd.find.notNamesOf) env.notNames = new Set(who.bf.filter(o => F.hasSub(who, o, rd.find.notNamesOf) || o.def.types.has(rd.find.notNamesOf)).map(o => o.def.name));
       if (rd.per === 'searchers' && !ctx.searchers) continue;                // no opponent searched: nothing to search for
-      if (rd.n === 'land_gap_most' && !landGapMost(g, who)) continue;   // T326 (Scholarship Sponsor): a player with as many lands as the most does not search
+      if (rd.n === 'land_gap_most' && !landGapMost(g, who)) continue;
+      if (rd.n === 'land_to_five' && !landsToFive(who)) continue;   // c5c34c (Natural Balance): a player with five or more lands does not search   // T326 (Scholarship Sponsor): a player with as many lands as the most does not search
       if (rd.may && !(ctx.mayAsked === e && who === g)) {   // T226: runList already asked this "you may search" (OPT.askedByRun): not again
         const ask = (lib === who && RSL.askOf(e.text)) || 'search ' + (lib === who ? 'your' : lib.name + "'s") + ' library';
         // no chooser: a seat already rich in lands lets a land go by (the tempting offer's restraint)
@@ -8269,7 +8270,7 @@ const OPS = {
       // e2 (Sovereigns of Lost Alara, find.enchantEvt): an Aura the trigger's creature could wear; it gone, none
       if (rd.find && rd.find.enchantEvt) { const host = ctx.evt && ctx.evt.obj, hh = host && (host.home || g); cands = host && host.zone === 'battlefield' ? cands.filter(o => o.def.isAura && hh.enchantOk(Object.assign({}, o, { home: g, attachedTo: null, zone: 'stack' }), host, { untargeted: true }) === true) : []; }
       if (env.sameQuota) { const left = new Map(env.sameQuota); cands = cands.filter(o => { const k = o.def.name, q = left.get(k) || 0; if (q <= 0) return false; left.set(k, q - 1); return true; }); }   // (T326 Doubling Chant: one per creature of that name)
-      let n = rd.n === 'mine' ? cands.length : rd.n === 'all' ? cands.length : rd.n === 'data' ? F.quantity(g, e.n, ctx, null) : rd.n === 'amt' ? F.quantity(g, rd.nAmt, ctx, null) : rd.n === 'land_gap_most' ? landGapMost(g, who) : rd.n;
+      let n = rd.n === 'mine' ? cands.length : rd.n === 'all' ? cands.length : rd.n === 'data' ? F.quantity(g, e.n, ctx, null) : rd.n === 'amt' ? F.quantity(g, rd.nAmt, ctx, null) : rd.n === 'land_gap_most' ? landGapMost(g, who) : rd.n === 'land_to_five' ? landsToFive(who) : rd.n;
       if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'search: how many'); continue; }
       if (rd.find.diffNames) { const seen = new Set(); cands = cands.filter(o => !seen.has(o.def.name) && seen.add(o.def.name)); }
       if (rd.find.diffPowers) { const seen = new Set(); cands = cands.filter(o => { const p = o.def.basePower; return p != null && !seen.has(p) && !!seen.add(p); }); }   // T326 (Threats Undetected)
@@ -12858,7 +12859,19 @@ const OPS = {
       g.note(`    chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[sh.colour]}`);
     }
     // ── where redirected damage goes ──
-    if (rd.redirect === 'target') {
+    if (rd.redirect === 'target' && rd.redirectAny) {
+      // c5c34c (Shining Shoal: "is dealt to any target instead"): the AI sends it back at the chosen source's controller, else at the
+      // opponent it would target; the person names a player or a creature
+      if (!ctx.announcing) {
+        const fo = sh.fromObj, foeCtl = fo && (fo.home || g) !== g ? fo.home : null, opp = g.targetOpp() ? g.targetOpp().game : null;
+        if (g.isHuman && g.pilot.chooseCreatures) {
+          const all = g.bf.concat(g.foreignBf()).filter(x => (x.home || g).isCreature(x) && legalTarget(g, x, ctx));
+          const [o] = g.pilot.chooseCreatures(g, all, 1, 'damage', ctx) || [];
+          if (o && all.includes(o)) sh.redirectObj = o; else sh.redirectPl = foeCtl || opp;
+        } else sh.redirectPl = foeCtl || opp;
+        if (!sh.redirectObj && !sh.redirectPl) return false;
+      }
+    } else if (rd.redirect === 'target') {
       // (e3 Carom, rd.redirectOther: "another target creature": not the protected one; the AI sends it to the opponents' creature it hurts most, the least toughness)
       const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(x => (x.home || g).isCreature(x) && legalTarget(g, x, ctx) && (!rd.redirectYou || (x.home || g) === g) && !(rd.redirectOther && x === sh.toObj) && (!rd.redirectAttacking || x.attacking)), own = all.filter(x => (x.home || g) === g);
         if (g.isHuman) return g.pilot.chooseCreatures(g, all, 1, 'damage', ctx).slice(0, 1);
@@ -15912,6 +15925,11 @@ function removal(g, e, ctx, act) {
  * a random order / in any order" go there (any order: the player chooses it, pilot.chooseOrder).
  */
 /** T326 (Scholarship Sponsor): how many lands `h` trails the player with the most lands by (every living player's). */
+/** c5c34c (Natural Balance): "up to X …, where X is five minus the number of lands they control" (none at five or more). */
+function landsToFive(h) {
+  const n = h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || h) === h && (o.def.isLand || o.def.types.has('land'))).length;
+  return Math.max(0, 5 - n);
+}
 function landGapMost(g, h) {
   const nl = x => x.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || x) === x && (o.def.isLand || o.def.types.has('land'))).length;
   const all = g.table ? g.table.games.filter(x => !x.eliminated) : [g];
@@ -18301,7 +18319,7 @@ function timeEach(g, ctx, n, sign) {
       if (m <= 0) continue;
       o.counters = Object.assign({}, o.counters); o.counters.time += sign * m; did = true;
       g.note(`    ${sign > 0 ? 'puts' : 'removes'} ${m} time counter${m === 1 ? '' : 's'} ${sign > 0 ? 'on' : 'from'} ${h === g ? '' : h.name + "'s "}suspended ${o.def.name} (${o.counters.time} left)`);
-      if (o.counters.time === 0) h.queueDelayed(o, `${o.def.name} (suspend): the last time counter is removed`, { run: () => h.suspendCast(o) });
+      if (o.counters.time === 0) h.lastTimeOff(o);
       h.dirty();
     }
   }
@@ -18334,7 +18352,7 @@ function timeTarget(g, e, ctx, n, sign) {
   const m = sign > 0 ? n : Math.min(n, o.counters.time);
   o.counters = Object.assign({}, o.counters); o.counters.time += sign * m;
   g.note(`    ${sign > 0 ? 'puts' : 'removes'} ${m} time counter${m === 1 ? '' : 's'} ${sign > 0 ? 'on' : 'from'} ${h === g ? '' : h.name + "'s "}suspended ${o.def.name} (${o.counters.time} left)`);
-  if (o.counters.time === 0) h.queueDelayed(o, `${o.def.name} (suspend): the last time counter is removed`, { run: () => h.suspendCast(o) });
+  if (o.counters.time === 0) h.lastTimeOff(o);
   h.dirty(); return m > 0;
 }
 function castFreeNow(g, cands, max, opts) {

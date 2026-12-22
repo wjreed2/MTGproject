@@ -5659,7 +5659,15 @@ class Game {
   suspendTick(o) {
     if (!this.suspendedNow(o)) return;
     o.counters.time--; this.note(`    ${o.def.name}: a time counter is removed (${o.counters.time} left)`);
-    if (o.counters.time === 0) this.queueDelayed(o, `${o.def.name} (suspend): the last time counter is removed`, { run: () => this.suspendCast(o) });
+    if (o.counters.time === 0) this.lastTimeOff(o);
+  }
+  /** The last time counter off a suspended card in exile: suspend's cast trigger (702.62a) and (c5c34c Veiling Oddity,
+   *  read/trigger_counter_placed.js form 'last_time') the card's own "When the last time counter is removed from this card while
+   *  it's exiled, …" triggers, set off by the same event. */
+  lastTimeOff(o) {
+    if (o.zone === 'exile') for (const rec of o.def.triggers || []) if (!rec.keyword && rec.a && rec.a.trigger && rec.a.trigger.event === 'counter_placed' && require('./read/trigger_counter_placed').read(rec, o.def).form === 'last_time')
+      this.queueDelayed(o, `${o.def.name} — ${String(rec.a.text || '').replace(/^when the last time counter is removed from this card while it'?s exiled,\s*/i, '')}`, { effects: rec.a.effects, evt: { obj: o, controller: 'you' } });
+    this.queueDelayed(o, `${o.def.name} (suspend): the last time counter is removed`, { run: () => this.suspendCast(o) });
   }
   /** "When the last time counter is removed from this card, if it's exiled, you may play it without paying its mana cost if
    *  able. If you cast a creature spell this way, it gains haste until you lose control of the spell or the permanent it
@@ -10721,7 +10729,7 @@ class Game {
         if (got !== rc.n || (!rc.from.among && new Set(plan.map(p => p[0])).size > 1)) plan = RA.counterPlan(rc);   // (a pick that does not pay it: the default)
         for (const [o, k, m] of plan) { o.counters[k] -= m; this.note(`    removes ${m} ${k} counter${m === 1 ? '' : 's'} from ${o.def.name}${o.zone === 'exile' ? ' (suspended)' : ''}`);
           // (T326 Rift Elemental: a suspended card's last time counter: suspend's cast trigger, 702.62a)
-          if (o.zone === 'exile' && k === 'time' && o.counters.time === 0 && this.hasSuspend(o)) this.queueDelayed(o, `${o.def.name} (suspend): the last time counter is removed`, { run: () => this.suspendCast(o) }); }
+          if (o.zone === 'exile' && k === 'time' && o.counters.time === 0 && this.hasSuspend(o)) this.lastTimeOff(o); }
         if (plan.length) this.dirty();
       }
       else {

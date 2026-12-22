@@ -6449,5 +6449,61 @@ row('Negative Zone Portal with three creature cards exiled with it: no flip at u
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Veiling Oddity: suspend 4; when the last time counter is removed from it while it's exiled, creatures can't be blocked this turn");
+row("Veiling Oddity off suspend: creatures can't be blocked this turn (op's Craw Wurm can't block); it is cast with haste", () => {
+  const H = mk({ me: ['Veiling Oddity', 'Gray Ogre', 'Island x20'], op: ['Craw Wurm', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const vo = g.you.library.find(o => o.def.name === 'Veiling Oddity');
+  g.move(vo, 'exile'); vo.counters = Object.assign({}, vo.counters, { time: 1 });
+  check('suspended', g.suspendedNow(vo), [vo.zone, vo.counters]);
+  const go = H.put('me:Gray Ogre'); H.put('op:Craw Wurm');
+  const life0 = op.you.life;
+  H.turn('me', { attack: [['me:Gray Ogre', 'op'], ['me:Veiling Oddity', 'op']] }, { op: { blocks: { 'op:Craw Wurm': 'me:Gray Ogre' } } });
+  check('its own trigger resolved', H.log(/unblockable/).length > 0, H.log(/Veiling|suspend|unblockable/i, 8));
+  check('off suspend: Veiling Oddity on the battlefield', vo.zone === 'battlefield', [vo.zone, H.log(/Veiling|suspend/i, 8)]);
+  check("op's Craw Wurm can't block: op took 2 (Gray Ogre) + 2 (the Oddity, haste); Gray Ogre lives", op.you.life === life0 - 4 && go.zone === 'battlefield', [op.you.life - life0, go.zone, H.log(/attack|block|damage/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Veiling Oddity: a time counter off but not the last one: no trigger; Craw Wurm blocks as usual", () => {
+  const H = mk({ me: ['Veiling Oddity', 'Gray Ogre', 'Island x20'], op: ['Craw Wurm', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  const vo = g.you.library.find(o => o.def.name === 'Veiling Oddity');
+  g.move(vo, 'exile'); vo.counters = Object.assign({}, vo.counters, { time: 2 });
+  const go = H.put('me:Gray Ogre'); H.put('op:Craw Wurm');
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] }, { op: { blocks: { 'op:Craw Wurm': 'me:Gray Ogre' } } });
+  check('Craw Wurm blocks: Gray Ogre dies', go.zone === 'graveyard', [go.zone, H.log(/block|damage/i, 6)]);
+  check('one counter left, still exiled', vo.zone === 'exile' && vo.counters.time === 1, [vo.zone, vo.counters]);
+  check("no can't-be-blocked trigger", H.log(/unblockable/).length === 0, H.log(/Veiling/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Shining Shoal: you may exile a white card with mana value X from your hand instead of paying its cost; the next X damage a source of your choice would deal to you and/or creatures you control this turn is dealt to any target instead");
+row("Shining Shoal pitching Serra Angel (X = 5) in answer to op's Lava Axe at me: the 5 is dealt to op instead", () => {
+  const H = mk({ me: ['Shining Shoal', 'Serra Angel'], op: ['Lava Axe'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), P = require('../engine2/sim/pilot');
+  for (const l of g.bf.filter(o => o.def.isLand)) g.move(l, 'exile');
+  H.put('me:Serra Angel', 'hand'); const sh = H.put('me:Shining Shoal', 'hand');
+  let used = false, info = null;
+  H.resp.me = (gg, v) => { if (used || gg !== g || !v.top || v.top.g === g) return null; used = true; info = P.pitchCast(g, sh); return info ? { obj: sh, info } : null; };
+  const me0 = g.you.life, op0 = op.you.life;
+  H.put('op:Lava Axe', 'hand'); H.cast('op:Lava Axe', { pool: ['R', 'C', 'C', 'C', 'C'], aim: 'player:me' }); H.settle();
+  check('Shoal cast by exiling Serra Angel (X = 5)', !!info && info.x === 5 && g.you.exile.some(o => o.def.name === 'Serra Angel'), [info && info.x, H.z('me', 'exile')]);
+  check('I take nothing; op takes 5', g.you.life === me0 && op.you.life === op0 - 5, [me0 - g.you.life, op0 - op.you.life, H.log(/Shoal|Lava Axe|damage|instead/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Shining Shoal pitching Glorious Anthem (X = 3) against op's Lava Axe at me: 3 to op, I take the other 2", () => {
+  const H = mk({ me: ['Shining Shoal', 'Glorious Anthem'], op: ['Lava Axe'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), P = require('../engine2/sim/pilot');
+  for (const l of g.bf.filter(o => o.def.isLand)) g.move(l, 'exile');
+  H.put('me:Glorious Anthem', 'hand'); const sh = H.put('me:Shining Shoal', 'hand');
+  let used = false, info = null;
+  H.resp.me = (gg, v) => { if (used || gg !== g || !v.top || v.top.g === g) return null; used = true; info = P.pitchCast(g, sh); return info ? { obj: sh, info } : null; };
+  const me0 = g.you.life, op0 = op.you.life;
+  H.put('op:Lava Axe', 'hand'); H.cast('op:Lava Axe', { pool: ['R', 'C', 'C', 'C', 'C'], aim: 'player:me' }); H.settle();
+  check('X = 3', !!info && info.x === 3, [info && info.x]);
+  check('I take 2; op takes 3', g.you.life === me0 - 2 && op.you.life === op0 - 3, [me0 - g.you.life, op0 - op.you.life, H.log(/./, 14)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
