@@ -1143,6 +1143,7 @@ function onlyIfWhy(rd, it, g, ctx) {
   if (c.colours && !c.colours.some(x => (d.colors || []).includes(x))) return 'not that colour';
   if (c.poisoned && !((h.you.poison || 0) > 0)) return 'its controller is not poisoned';
   if (c.moreCreatures) { const n = x => x.bf.filter(o => x.isCreature(o)).length; if (!(n(g) > n(h))) return `${n(g)} creatures against ${n(h)}`; }
+  if (c.shareYourCreature) { const sc = (d.colors || []).filter(x => 'WUBRG'.includes(x)); if (!g.bf.some(o => g.isCreature(o) && (g.chars(o).colors || o.def.colors || []).some(x => sc.includes(x)))) return 'shares no colour with a creature you control'; }   // trip3 (Jaded Response)
   if (c.mvLeBest) { const best = Math.max(0, ...g.bf.map(o => o.def.mv || 0)); if ((d.mv || 0) > best) return `mana value ${d.mv || 0}, greatest ${best}`; }
   return null;
 }

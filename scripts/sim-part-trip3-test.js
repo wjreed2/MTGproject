@@ -3129,6 +3129,17 @@ row('Paradox Surveyor: the X spell (no land among the five) or the land goes to 
   }
 });
 
+row('Jaded Response: op\'s red Hill Giant countered while I control a red creature; with only a green one it resolves', () => {
+  for (const mine of ['Furnace Punisher', 'Grizzly Bears']) {
+    const H = mk({ me: ['Jaded Response', mine], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    H.put('me:' + mine); H.put('me:Jaded Response', 'hand'); H.put('me:Island');
+    H.respondWith('me', 'Jaded Response'); H.cast('op:Hill Giant', { hold: true, pool: ['R', 'R', 'R', 'R'] }); H.settle();
+    const on = H.bf('op').some(x => x.startsWith('Hill Giant')), red = mine === 'Furnace Punisher';
+    check(mine + ': Hill Giant ' + (red ? 'countered' : 'resolves'), on === !red, [H.bf('op'), H.z('me', 'graveyard'), H.log(/Jaded|Hill Giant|counter/i)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
