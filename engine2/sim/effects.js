@@ -14408,6 +14408,9 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
     // Will): every object the step before acted on
     if (/^(?:they|those (?:creatures|permanents))\b/i.test(String(e.text || '').trim())) { const all = (ctx.last || []).filter(o => o && o.zone === 'battlefield' && isC(o)); if (all.length > 1) return all; }
     if (it.length) return it.slice(0, 1);
+    // "Those creatures can't block this turn" after "… each of up to three target creatures" with none chosen (Wrap in Flames):
+    // the step before acted on nothing, so nothing is restricted; the words are not a filter to look for
+    if (/^(?:they|those (?:creatures|permanents))\b/i.test(String(e.text || f.text || '').trim()) && !(ctx.last || []).length && !pk.length && !(ctx.evt && ctx.evt.obj) && ctx.prevEff && ctx.prevEff.target && ctx.prevEff.target.up_to) return [];
   }
   const any = Object.assign({}, f, { controller: null, all: null, text: sj.textTheirs ? null : sj.ftext != null ? sj.ftext : f.text });
   const theirs = f.controller === 'opp' || sj.theirs;
@@ -19804,6 +19807,9 @@ function lifeAmount(g, e, ctx, rd, s) {
   if (n == null && !ctx.tpNow && s && !(rd && rd.who === 'you') && e.n && typeof e.n === 'object') { const ra = require('./read/amount').read(e.n); const r0 = ra && ra.base ? require('./read/amount').read({ kind: 'variable', formula: ra.base }) : ra; if (r0 && ((r0.count === 'turn' && r0.whose === 'player') || r0.perPlayer)) n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: s === g ? { self: true } : { opp: s } }), 1); }
   if (n == null) n = F.quantity(g, e.n, ctx, 1);
   if (n == null) n = refQty(e, ctx);
+  // e3 (Serene Offering cast with no target, the card pass): "equal to its mana value" with no object at all (nothing targeted,
+  // nothing removed, nothing revealed): no such object, no life (608.2b: the spell would do nothing)
+  if (n == null && !ctx.removed && !revIt && /^its (?:mana value|power|toughness)$/i.test(String((e.n && e.n.formula) || '').trim()) && !(ctx.picked && [...ctx.picked.values()].some(xs => xs && xs.length)) && !(ctx.last && ctx.last.length)) n = 0;
   if (n != null && rd && rd.per) n *= rd.per;   // trip3 (read/lose_life.js per: The Celestial Toymaker)
   return n;
 }
@@ -20950,10 +20956,14 @@ function dealDamage(g, e, ctx) {
       break;
     }
     case 'you': to = [{ pick: { self: true } }]; break;
+    case 'host': to = [{ perHost: true }]; break;   // e3 (Aura Barbs, read/damage.js): each source to the creature it is attached to
     case 'player': if (rd.player === 'src_ctl' && (rd.from === 'each_src' || rd.from === 'last')) { to = [{ perSrc: true }]; break; }   // (c5c34c Delirium: 'last', the creature tapped)
       if (rd.player === 'aim_ctl' && rd.from === 'aim') { to = srcs.filter(o => o.zone === 'battlefield').map(o => ({ pick: pickOf(g, o.home || g) })).filter(x => x.pick && !(x.pick.opp && x.pick.opp.dead)); break; }   /* T326: the controller of the target dealing it (Enchanter's Bane) */ { const p = dmgPlayerRef(g, e, rd, ctx);
       // rf1: the event's player has left the game (800.4a): "them" is no one, nothing is dealt (no gap: the words are read)
       if (!p && (rd.player === 'evt' || rd.player === 'defending') && ctx.evt && ctx.evt.opp && ctx.evt.opp.dead) { if (!ctx.announcing) g.note('    the player it names has left the game'); return false; }
+      // e3 (Melt Terrain, Choking Sands cast with no target, the card pass): "that land's controller" of a target that was never chosen
+      // (no such land): no one to deal it to, nothing is dealt (608.2b: the spell would do nothing)
+      if (!p && rd.player === 'evt_ctl' && !ctx.evt && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.picked && [...ctx.picked.values()].some(xs => xs && xs.length)) && !(ctx.last && ctx.last.length)) { if (!ctx.announcing) g.note('    no such permanent: nothing is dealt'); return false; }
       if (!p) return skip(g, ctx, 'damage: no player for "' + rd.player + '" here');
       // T326 (Curse of the Pierced Heart): "to that player or a planeswalker that player controls" (rd.orWalker), any player ref
       // besides the random one (handled in dmgPlayerRef): the controller may hit one of that player's planeswalkers instead
@@ -21029,6 +21039,7 @@ function dealDamage(g, e, ctx) {
       for (let r of to) {
         if (rd.to === 'self' && r.own && r.own !== src) continue;
         if (r.perSrc) r = { pick: pickOf(g, src.home || g) };   // "…deals 1 damage to its controller": this source's
+        if (r.perHost) { const ho = src.attachedTo; if (!ho || ho.zone !== 'battlefield' || !(ho.home || g).isCreature(ho)) continue; r = { pick: { obj: ho } }; }
         const ownerOf = r.pick.obj ? r.pick.obj.home || g : gameOf(g, r.pick);
         let n = perPlayer ? dmgAmount(g, e, rd, ctx, src, r.pick.obj ? pickOf(g, ownerOf) : r.pick) : r.n != null ? r.n : share != null ? share : base;
         if (n == null || !Number.isFinite(n)) { skip(g, ctx, 'damage amount: ' + ((e.n && (e.n.formula || e.n.kind)) || '?')); continue; }

@@ -4828,6 +4828,94 @@ row('Tawnos\'s Coffin: exiles op\'s Hill Giant with its Aura, counters noted; ke
   check('Holy Strength is on it again (5/6 with the counter)', !!aura && !!back && aura.attachedTo === back && o.chars(back).power === 5 && o.chars(back).toughness === 6, aura ? [aura.attachedTo && aura.attachedTo.def.name, back && [o.chars(back).power, o.chars(back).toughness]] : H.bf('op'));
   check('no gaps', !H.skips().length, H.skips());
 });
+row('Serene Offering with no target: no gap for "its mana value"', () => {
+  const H = mk({ me: ['Serene Offering'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  H.put('me:Serene Offering', 'hand');
+  H.cast('me:Serene Offering', { pool: ['W', 'C'] });
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Necropolis: exiling Craw Wurm from the graveyard puts six +0/+1 counters on it', () => {
+  const H = mk({ me: ['Necropolis', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const n = H.put('me:Necropolis'); const w = H.put('me:Craw Wurm', 'graveyard');
+  H.activate('me:Necropolis', 0, {});
+  check('Wurm exiled, six counters', w.zone === 'exile' && ((n.counters || {})['+0/+1'] || 0) === 6, [w.zone, n.counters, H.log(/Necropolis|counter|exile/i, 5)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Melt Terrain: destroys op\'s land and deals 2 to its controller; with no target, no gap', () => {
+  const H = mk({ me: ['Melt Terrain'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.t.active = g; g.phase = 'main1';
+  const f = H.put('op:Forest'); const l0 = o.you.life;
+  H.put('me:Melt Terrain', 'hand');
+  H.cast('me:Melt Terrain', { pool: ['R', 'R', 'C', 'C'], aim: f });
+  check('Forest destroyed, op takes 2', f.zone === 'graveyard' && o.you.life === l0 - 2, [f.zone, l0 - o.you.life, H.log(/Melt|damage/i, 5)]);
+  check('no gaps', !H.skips().length, H.skips());
+  const H2 = mk({ me: ['Melt Terrain'], op: [], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me');
+  H2.t.active = g2; g2.phase = 'main1';
+  H2.put('me:Melt Terrain', 'hand');
+  H2.cast('me:Melt Terrain', { pool: ['R', 'R', 'C', 'C'] });
+  check('no target: no gaps', !H2.skips().length, H2.skips());
+});
+row('Choking Sands: a basic Forest is destroyed with no damage; with no target, no gap', () => {
+  const H = mk({ me: ['Choking Sands'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.t.active = g; g.phase = 'main1';
+  const f = H.put('op:Forest'); const l0 = o.you.life;
+  H.put('me:Choking Sands', 'hand');
+  H.cast('me:Choking Sands', { pool: ['B', 'B', 'C'], aim: f });
+  check('Forest destroyed, no damage', f.zone === 'graveyard' && o.you.life === l0, [f.zone, l0 - o.you.life, H.log(/Choking|damage/i, 5)]);
+  check('no gaps', !H.skips().length, H.skips());
+  const H2 = mk({ me: ['Choking Sands'], op: [], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me');
+  H2.t.active = g2; g2.phase = 'main1';
+  H2.put('me:Choking Sands', 'hand');
+  H2.cast('me:Choking Sands', { pool: ['B', 'B', 'C'] });
+  check('no target: no gaps', !H2.skips().length, H2.skips());
+});
+row('Aggravate: 1 damage to each creature op controls, not mine', () => {
+  const H = mk({ me: ['Aggravate', 'Craw Wurm'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.t.active = g; g.phase = 'main1';
+  const mine = H.put('me:Craw Wurm'), theirs = H.put('op:Craw Wurm');
+  H.put('me:Aggravate', 'hand');
+  H.cast('me:Aggravate', { pool: ['R', 'R', 'C', 'C', 'C'], aim: 'player:op' });
+  check('op\'s Wurm damaged, mine not', theirs.damage === 1 && mine.damage === 0, [theirs.damage, mine.damage, H.log(/Aggravate|damage/i, 5)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Aura Barbs: each enchantment hits its controller, then each Aura on a creature hits that creature', () => {
+  const H = mk({ me: ['Aura Barbs', 'Pacifism', 'Grizzly Bears', 'Holy Strength'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const b = H.put('me:Grizzly Bears'); const p = H.put('me:Pacifism'); p.attachedTo = b; const h = H.put('me:Holy Strength'); h.attachedTo = b;
+  const l0 = g.you.life;
+  H.put('me:Aura Barbs', 'hand');
+  H.cast('me:Aura Barbs', { pool: ['R', 'C', 'C'] });
+  check('I take 4 (two enchantments)', g.you.life === l0 - 4, [l0 - g.you.life, H.log(/Barbs|damage/i, 8)]);
+  check('Bears takes 4 and dies', b.zone !== 'battlefield', [b.zone, b.damage]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Wrap in Flames: the targeted creature can\'t block; with no targets nothing is restricted and no gap', () => {
+  const H = mk({ me: ['Wrap in Flames'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const w = H.put('op:Craw Wurm');
+  H.put('me:Wrap in Flames', 'hand');
+  H.cast('me:Wrap in Flames', { pool: ['R', 'C', 'C', 'C'], aim: [w] });
+  check('Wurm damaged and can\'t block', w.damage === 1 && H.log(/cant block/i, 5).length > 0, [w.damage, H.log(/Wrap|damage|block/i, 5)]);
+  check('no gaps', !H.skips().length, H.skips());
+  const H2 = mk({ me: ['Wrap in Flames'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me');
+  H2.t.active = g2; g2.phase = 'main1';
+  H2.put('op:Craw Wurm');
+  H2.put('me:Wrap in Flames', 'hand');
+  H2.cast('me:Wrap in Flames', { pool: ['R', 'C', 'C', 'C'] });
+  check('no targets: nothing can\'t block, no gaps', !H2.log(/cant block/i, 5).length && !H2.skips().length, [H2.skips(), H2.log(/./, 5)]);
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

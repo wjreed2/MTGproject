@@ -735,6 +735,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // T148: "…deals 3 damage to that creature and 3 damage to that creature's controller" (Assembled Alphas) filed as two effects:
   // the first one's own words end at "that creature"; the second half (its own effect) is not this one's recipient
   if (/\bdamage to (?:that creature|it)\.?$/.test(own) && /^\s*to (?:that creature|it) and (?:\d+|x) damage to /.test(toW)) toW = toW.replace(/ and (?:\d+|x) damage to .*$/, '');
+  // e3 (Aura Barbs): "Each enchantment deals 2 damage to its controller, then each Aura …": the clause runs on into the next sentence's words
+  if (rd.from === 'each_src' && /^\s*to its (?:controller|owner), then each [a-z ]+ deals? \d+ damage to /.test(toW)) toW = toW.replace(/, then each .*$/, '');
   // T202: "choose an opponent at random. ~ deals damage … to that player or a planeswalker that player controls" (Vial Smasher):
   // "that player" is the opponent chosen at random as it resolves (not a target, not the event's player); rd.orWalker: the
   // controller may deal it to one of that player's planeswalkers instead (effects.js dmgPlayerRef 'random_opp')
@@ -764,7 +766,11 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     if (!tm) { rd.unread = 'to: ' + toW.trim().slice(0, 60); return rd; }
     const q = m[1].slice(0, tm.index).trim();
     rd.to = 'each'; rd.each = { perms: { types: tm[1] === 'permanent' ? [] : [tm[1]], all: true, text: q || undefined }, players: null, ofAim: m[2] === 'opponent' ? 'opps' : 'all' };
-  } else if (rd.from === 'each_src' && /^\s*to its (?:controller|owner)$/.test(toW)) { rd.to = 'player'; rd.player = 'src_ctl'; }   // Rakdos Charm: each to its own controller
+    rd.ownQual = true;   // (e3 Aggravate: the data's object words are this sentence's, read here: read/filter.js mark leaves them)
+  } else if (rd.from === 'each_src' && /^\s*to its (?:controller|owner)$/.test(toW)) { rd.to = 'player'; rd.player = 'src_ctl'; }
+  // e3 (Aura Barbs): "each Aura attached to a creature deals 2 damage to the creature it's attached to": each source to its own host
+  // (effects.js perHost); the data's object words are this sentence's (rd.ownQual)
+  else if (rd.from === 'each_src' && /^\s*to the creature it'?s attached to$/.test(toW)) { rd.to = 'host'; rd.each = null; rd.ownQual = true; }   // Rakdos Charm: each to its own controller
   // T344 (Wheel of Misfortune): "deals damage equal to the highest number to each player who chose that number": the highest
   // bidders of the secret bid just revealed (effects.js bidOp), the caster too
   // "…deals 2 damage to each player who doesn't have max speed" (Outpace Oblivion): every living player whose speed is under 4 (702.179)

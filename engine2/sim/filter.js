@@ -1476,6 +1476,13 @@ function ownAmount(g, r, ctx) {
   // T255: "that card's toughness" / "the milled card's mana value" / "the card's mana value": the card the step before acted on
   // (the milled card for "milled", the exiled one for "exiled", else the last moved / revealed / milled / exiled / discarded /
   // removed card), as it last existed (608.2h); a creature card off the battlefield has its printed power and toughness
+  // e3 (Necropolis): "the exiled card's mana value" of an ability whose cost exiled it (no exile step of its own): the cost's card (ctx.exiledWay / ctx.costGyExiled)
+  { const cx = ctx && [].concat(ctx.exiledWay || [], ctx.costGyExiled || []).filter(o => o && o.def);
+  if (r.what === 'stat' && r.of === 'card' && !r.stepStat && /\bexiled\b/.test(String(r.words || '')) && cx && cx.length && !(ctx.exiled && ctx.exiled.length)) {
+    const o = cx[cx.length - 1];
+    if (r.stat === 'mv') return o.def.mv || 0;
+    return Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0);
+  } }
   if (r.what === 'stat' && r.stepStat) {
     const end = a => (a && a.length ? a[a.length - 1] : null), w = String(r.words || ''), c = ctx || {};
     const o = /\bmilled\b/.test(w) ? end(c.milled) : /\bexiled\b/.test(w) ? end(c.exiled) || (c.last && c.last[0])
