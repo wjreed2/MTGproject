@@ -184,7 +184,16 @@ function structured(a, e, f, def) {
       Object.defineProperty(x, 'rd', { value: { who: 'self', times: 1 }, enumerable: false, writable: true, configurable: true });
       sub.splice(0, sub.length, x);
     }
-    if (ev) return { kind: 'grant_trigger', filter, attached, event: ev, condition: cond, watch, tgt, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: Object.assign({ event: ev, subject: { or_self: true }, controller_scope: 'you' }, once ? { once_each_turn: true } : {}, yourTurn ? { your_turn: true } : {}), effects: sub, text: quoted(e.text || a.text) } } };
+    // T326 (Tower Above: 'Until end of turn, target creature gets +4/+4 and gains trample, wither, and "When this creature attacks,
+    // target creature blocks it this turn if able."'): a spell's grant; the data files the quoted trigger's effects under the grant as
+    // well, where the spell would run them (and read them in its own words): the granted trigger gets copies, read in its own words,
+    // and the spell's are this reading's (rdBy)
+    let gsub = sub;
+    if (ev && def && def.types && (def.types.has('instant') || def.types.has('sorcery')) && sub.length && sub.every(x => x && x.op === 'restriction')) {
+      gsub = sub.map(x => Object.assign({}, x));
+      for (const x of sub) try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+    }
+    if (ev) return { kind: 'grant_trigger', filter, attached, event: ev, condition: cond, watch, tgt, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: Object.assign({ event: ev, subject: { or_self: true }, controller_scope: 'you' }, once ? { once_each_turn: true } : {}, yourTurn ? { your_turn: true } : {}), effects: gsub, text: quoted(e.text || a.text) } } };
     // "Whenever you cast a noncreature spell / a spell from exile / a spell that shares a creature type with this creature, …"
     // (Black Mage's Rod, Passionate Archaeologist, Folk Hero): the player's cast, heard by every permanent that has it; the head
     // is read/trigger_cast_spell.js's (Game#_emit asks CS.fits with the holder as the source)

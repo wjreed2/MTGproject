@@ -3964,6 +3964,22 @@ const OPS = {
     // ("… and graveyard into their library": the hand clause before it moved the graveyards, so coverage credits this part too)
     if (rd.form === 'by') { if (rd.by === 'hand_gy' && ctx.handGyDone && !ctx.announcing) COV.paid(e, g); if (rd.by === 'tuck' && ctx.handPermsDone && !ctx.announcing) COV.paid(e, g); return false; }   // (T326 The Great Aurora: the step before shuffled the permanents)
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'tuck: ' + rd.unread); }
+    if (rd.form === 'keep_hand') {   // T326 (Worldpurge, read/tuck.js): each player keeps up to rd.n cards in hand, shuffles the rest into their library
+      if (ctx.announcing) return false;
+      const T = g.table, all = T ? T.games.filter(h => !h.eliminated) : [g], i0 = Math.max(0, all.indexOf(T && T.active ? T.active : g));
+      let any = false;
+      for (let k = 0; k < all.length; k++) { const h = all[(i0 + k) % all.length], hand = h.you.hand.slice();
+        if (hand.length > rd.n) {
+          const out = h.isHuman ? (() => { const keep = [].concat(h.pilot.chooseCards(h, hand.slice(), rd.n, 'keep', `Choose up to ${rd.n} cards to keep in your hand (the rest are shuffled into your library)`) || []).filter(o => hand.includes(o)).slice(0, rd.n); return hand.filter(o => !keep.includes(o)); })()
+            : [].concat(h.pilot.chooseDiscard(h, hand.length - rd.n) || []).filter(o => hand.includes(o));
+          for (const o of out) h.move(o, 'library');
+          if (out.length) { h.note(`    ${h.name} keeps ${hand.length - out.length} and shuffles ${out.length} into their library`); any = true; }
+        }
+        h.shuffle(h.you.library);
+      }
+      if (rd.loseMana) for (const h of all) if (h.you.pool.length) { h.you.pool = []; h.note(`    ${h.name} loses all unspent mana`); }
+      return any;
+    }
     if (rd.form === 'gy_top') {   // c5 (Soldevi Digger, read/tuck.js): the top card of your graveyard (the last one put there) to the bottom of your library
       if (ctx.announcing) return false;
       const o = g.you.graveyard[g.you.graveyard.length - 1]; if (!o) return false;
@@ -9149,7 +9165,10 @@ const OPS = {
         // (an "exile it" read inside the granting sentence is the permanent's exile; here it is this card from the graveyard), as
         // Game's castGain does
         const subs = TEXT_EVT.has(rd.event) && (e.sub || []).some(x => x && x.op === 'exile') ? e.sub.map(x => (x && x.op === 'exile' ? JSON.parse(JSON.stringify(x, (k, v) => (k === 'rd' ? undefined : v))) : x)) : e.sub;   // (the exiles only)
-        const rec = { a: { kind: 'triggered', trigger: rd.step || rd.cast || rd.land ? { event: rd.event, controller_scope: 'you' } : { event: rd.event, subject: { or_self: true } }, effects: subs, text: text }, idx: 'gained:' + (ctx.src ? ctx.src.id : 0) + ':' + rd.event, granted: true };
+        // T326 (Tower Above, read/grant_ability.js structured): a spell's quoted trigger whose requirements the spell's copy left to the
+        // grant (rdBy): the granted trigger gets its own copies, read in its own words
+        const subs2 = subs === e.sub && (e.sub || []).length && e.sub.every(x => x && x.op === 'restriction' && x.rdBy === 'grant_ability') ? e.sub.map(x => JSON.parse(JSON.stringify(x, (k, v) => (k === 'rd' ? undefined : v)))) : subs;
+        const rec = { a: { kind: 'triggered', trigger: rd.step || rd.cast || rd.land ? { event: rd.event, controller_scope: 'you' } : { event: rd.event, subject: { or_self: true } }, effects: subs2, text: text }, idx: 'gained:' + (ctx.src ? ctx.src.id : 0) + ':' + rd.event, granted: true };
         // T326 (Massimo, the Magician): "… copy the exiled card" in the granted words: the card this ability exiled, carried with it
         if (/\bcopy the exiled card\b/i.test(text) && (ctx.exiled || []).length) rec.carry = { exiled: ctx.exiled.slice() };
         if (subs !== e.sub) for (const x of subs) if (x && x.op === 'exile') try { require('./read/exile').read(x, rec.a, hosts[0] && hosts[0].def); } catch (_) { /* read at run */ }

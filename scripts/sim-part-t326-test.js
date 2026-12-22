@@ -28819,5 +28819,81 @@ row('person (the Rift is mine): asked first, declines; nobody pays for Gray Ogre
   check('Gray Ogre on the battlefield', z === 'battlefield', [z, H.log(/Ogre/, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Primal Clay: "As this creature enters, it becomes your choice of a 3/3 artifact creature, a 2/2 artifact creature with flying, or a
+// 1/6 Wall artifact creature with defender in addition to its other types." (read/set_pt.js SHAPE_CHOICE2: each option a shape on
+// itself, size, Wall and keyword; read/replacement.js enters_with: chosen as it enters, 614.12))
+console.log('Primal Clay: as it enters, a 3/3, a 2/2 flier or a 1/6 Wall with defender (still a Shapeshifter artifact creature)');
+for (const [i, pt, kw, wall] of [[0, '3/3', null, false], [1, '2/2', 'flying', false], [2, '1/6', 'defender', true]]) row('Primal Clay chosen ' + pt + (kw ? ' with ' + kw : ''), () => {
+  const H = mk({ me: ['Primal Clay', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.chooseModes = () => [i];
+  H.cast('me:Primal Clay', { pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  const o = H.find('me:Primal Clay', ['battlefield']);
+  check('on the battlefield, ' + pt, !!o && H.pt('me:Primal Clay') === pt, [o && H.pt('me:Primal Clay'), H.log(/Clay|choose/, 4)]);
+  check(kw ? 'has ' + kw + ' and not the other' : 'neither flying nor defender', ['flying', 'defender'].every(k => H.kws('me:Primal Clay').includes(k) === (k === kw)), H.kws('me:Primal Clay'));
+  const F = require('../engine2/sim/filter');
+  check('a creature, still a Shapeshifter' + (wall ? ', and a Wall' : ', not a Wall'), g.isCreature(o) && F.hasSub(g, o, 'shapeshifter') && F.hasSub(g, o, 'wall') === wall, [g.isCreature(o), F.hasSub(g, o, 'shapeshifter'), F.hasSub(g, o, 'wall')]);
+  H.turn('me'); H.turn('op');
+  check('the same two turns later', H.pt('me:Primal Clay') === pt && ['flying', 'defender'].every(k => H.kws('me:Primal Clay').includes(k) === (k === kw)), [H.pt('me:Primal Clay'), H.kws('me:Primal Clay')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Primal Clay, AI: one of the three shapes is chosen; no gaps', () => {
+  const H = mk({ me: ['Primal Clay', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.cast('me:Primal Clay', { pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  check('3/3, 2/2 or 1/6', ['3/3', '2/2', '1/6'].includes(H.pt('me:Primal Clay')), [H.pt('me:Primal Clay'), H.log(/Clay|choose/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Worldpurge: "Return all permanents to their owners' hands. Each player chooses up to seven cards in their hand, then shuffles the rest
+// into their library. Each player loses all unspent mana." (read/tuck.js keep_hand, the mana sentence its rdBy; effects.js tuck
+// 'keep_hand': each player in turn order; the AI keeps what its cleanup discard would, a person chooses))
+console.log('Worldpurge: every permanent to hand; each player keeps up to seven, the rest shuffled in; all unspent mana lost');
+row('AI: permanents bounced; hands of more than seven cut to seven, the rest into the library; my spare mana is lost', () => {
+  const H = mk({ me: ['Worldpurge', 'Hill Giant', 'Gray Ogre', 'Island x8'], op: ['Hill Giant', 'Serra Angel', 'Island x6'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  const mh = H.put('me:Hill Giant'), oh = H.put('op:Hill Giant'), sa = H.put('op:Serra Angel'), o2 = H.put('op2:Gray Ogre');
+  for (let i = 0; i < 6; i++) H.put('op:Island');
+  for (const o of g.you.hand.slice()) if (o.def.name !== 'Worldpurge') g.move(o, 'library');
+  for (let i = 0; i < 8; i++) H.put('me:Island', 'hand');
+  H.put('me:Gray Ogre', 'hand'); if (!g.you.hand.some(o => o.def.name === 'Worldpurge')) H.put('me:Worldpurge', 'hand');
+  for (const o of op.you.hand.slice()) op.move(o, 'library');
+  const lib = { me: g.you.library.length, op: op.you.library.length };
+  H.cast('me:Worldpurge', { pool: ['W', 'U', 'W', 'U', 'C', 'C', 'C', 'C', 'G', 'G'] }); H.settle();
+  check('every permanent left the battlefield (mine and theirs)', [mh, oh, sa, o2].every(o => o.zone === 'hand') && op.bf.filter(o => o.def.name === 'Island').length === 0, [mh.zone, oh.zone, sa.zone, o2.zone]);
+  check('I keep seven of 10, three shuffled into my library', g.you.hand.length === 7 && g.you.library.length === lib.me + 3, [g.you.hand.length, g.you.library.length - lib.me]);
+  check('op keeps seven of 8 (6 Islands, Hill Giant, Serra Angel), one shuffled in', op.you.hand.length === 7 && op.you.library.length === lib.op + 1, [op.you.hand.length, op.you.library.length - lib.op]);
+  check('op2 (one card) keeps it', o2.zone === 'hand' && op2.you.hand.includes(o2));
+  check('my two spare green mana are lost', g.you.pool.length === 0 && H.log(/me loses all unspent mana/, 20).length === 1, [g.you.pool, H.log(/unspent|keeps/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('person: chooses up to seven: keeps only Hill Giant and Gray Ogre; the seven Islands are shuffled in', () => {
+  const H = mk({ me: ['Worldpurge', 'Hill Giant', 'Gray Ogre', 'Island x8'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  for (const o of g.you.hand.slice()) if (o.def.name !== 'Worldpurge') g.move(o, 'library');
+  const hand = []; for (let i = 0; i < 7; i++) hand.push(H.put('me:Island', 'hand')); const hg = H.put('me:Hill Giant', 'hand'), go = H.put('me:Gray Ogre', 'hand');
+  H.ans.cards = ['Hill Giant', 'Gray Ogre'];
+  H.cast('me:Worldpurge', { pool: ['W', 'U', 'W', 'U', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('asked which to keep', H.asked.some(a => /Choose up to 7 cards to keep/.test(a)), H.asked);
+  check('kept Hill Giant and Gray Ogre; all seven Islands shuffled in', g.you.hand.length === 2 && hg.zone === 'hand' && go.zone === 'hand' && hand.every(o => o.zone === 'library'), [g.you.hand.map(o => o.def.name), hand.map(o => o.zone)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Tower Above: "Until end of turn, target creature gets +4/+4 and gains trample, wither, and "When this creature attacks, target
+// creature blocks it this turn if able."" (read/grant_ability.js structured: the quoted trigger's requirement the spell's copy leaves
+// to the grant, rdBy; effects.js grant_ability 'trigger': the granted trigger's own copies; read/restriction.js blockReqOf 'evt'
+// in the trigger's words; Table#declareBlocks makes the block))
+console.log('Tower Above: +4/+4, trample, wither and an attack trigger that makes a target creature block it, until end of turn');
+row('on Gray Ogre: 6/6 trample wither; it attacks, op\'s Hill Giant must block, gets six -1/-1 counters and dies, 3 tramples over', () => {
+  const H = mk({ me: ['Tower Above', 'Gray Ogre', 'Hill Giant'], op: ['Hill Giant', 'Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const go = H.put('me:Gray Ogre'); go.sick = false; const oh = H.put('op:Hill Giant'), sa = H.put('op:Serra Angel'); H.settle();
+  let pt = null, kws = null, req = null;
+  op.pilot.chooseBlocks = (gg) => { req = H.t.blockReqs(gg, oh).map(q => q.a && q.a.def.name); return new Map(); };   // (no block of its own choosing)
+  H.turn('me', { main1: () => { H.cast('me:Tower Above', { pool: ['G', 'G', 'G'], keepTurn: true, aim: go }); H.settle(); pt = H.pt('me:Gray Ogre'); kws = H.kws('me:Gray Ogre'); H.aim(g, oh); }, attack: [['me:Gray Ogre', 'op']] });
+  check('6/6 with trample and wither', pt === '6/6' && kws.includes('trample') && kws.includes('wither'), [pt, kws]);
+  check('the attack trigger: Hill Giant must block Gray Ogre', H.log(/Hill Giant must block Gray Ogre this turn if able/, 30).length === 1 && JSON.stringify(req) === '["Gray Ogre"]', [req, H.log(/must block|triggers/, 4)]);
+  check('Hill Giant blocked and died (wither); Serra Angel untouched; op took 3 (trample)', oh.zone === 'graveyard' && sa.zone === 'battlefield' && op.you.life === 37, [oh.zone, sa.zone, op.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+  H.turn('op', {});
+  let n0 = H.log(/Gray Ogre triggers \(attack\)/, 200).length;
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] });
+  check('next turn: a 2/2 again, no trample, and its attack no longer triggers', H.pt('me:Gray Ogre') === '2/2' && !H.kws('me:Gray Ogre').includes('trample') && H.log(/Gray Ogre triggers \(attack\)/, 200).length === n0, [H.pt('me:Gray Ogre'), H.kws('me:Gray Ogre')]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

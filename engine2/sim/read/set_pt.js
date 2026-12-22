@@ -18,6 +18,10 @@ const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
 const CDA = /^(?:[a-z' ,-]+? — )?(?:~|this (?:creature|card|token|permanent|vehicle))'s (power and toughness are each|power is|toughness is) equal to (.+?)(?: and its toughness is equal to that number(?: plus (\d+|[a-z]+))?)?\.?$/;
 const COIN_SHAPE = /^as (?:this creature|~) enters, flip a coin\. if the coin comes up heads, (?:this creature|~) enters as an? \d+\/\d+ creature with [a-z]+\. if it comes up tails, (?:this creature|~) enters as an? \d+\/\d+ creature with [a-z]+\.?$/;   // (T326 Molten Sentry)
 const SHAPE_CHOICE = /^as (?:this creature|~) enters, it becomes your choice of (?:an? \d+\/\d+ creature with [a-z]+, )+(?:or )?an? \d+\/\d+ creature with [a-z]+\.?$/;   // (e2 Corrupted Shapeshifter)
+// T326 (Primal Clay): "As this creature enters, it becomes your choice of a 3/3 artifact creature, a 2/2 artifact creature with flying,
+// or a 1/6 Wall artifact creature with defender in addition to its other types": each option one record (size, Wall, keyword)
+const SHAPE_OPT2 = "an? \\d+\\/\\d+ (?:wall )?artifact creature(?: with [a-z]+)?";
+const SHAPE_CHOICE2 = new RegExp('^as (?:this creature|~) enters, it becomes your choice of (?:' + SHAPE_OPT2 + ', )+(?:or )?' + SHAPE_OPT2 + ' in addition to its other types\\.?$');
 const quantityOf = (e, words) => {
   let w = words.trim(), plus = 0;
   const pm = /^(\d+|[a-z]+) plus (.+)$/.exec(w);
@@ -81,6 +85,10 @@ function early(e, a, def) {
     if (pm && a.kind === 'replacement' && COIN_SHAPE.test(whole.trim())) { put(e, { form: 'shape', scope: { k: 'self' }, dur: { k: 'perm' }, sp: { pt: { p: +pm[1], t: +pm[2] }, harm: false, quoted: null }, _t: t }); return true; } }
   { const pm = /^an? (\d+)\/(\d+) creature$/.exec(own.trim());
     if (pm && a.kind === 'replacement' && SHAPE_CHOICE.test(whole.trim())) { put(e, { form: 'shape', scope: { k: 'self' }, dur: { k: 'perm' }, sp: { pt: { p: +pm[1], t: +pm[2] }, harm: false, quoted: null }, _t: t }); return true; } }
+  { const pm = /^an? (\d+)\/(\d+) (wall )?artifact creature(?: with ([a-z]+))?(?: in addition to its other types)?$/.exec(own.trim());
+    if (pm && a.kind === 'replacement' && SHAPE_CHOICE2.test(whole.trim())) { const sp = { pt: { p: +pm[1], t: +pm[2] }, harm: false, quoted: null, types: { add: ['artifact', 'creature'] } };
+      if (pm[3]) sp.subs = { add: ['wall'], kind: 'creature' }; if (pm[4]) sp.kws = [pm[4]];
+      put(e, { form: 'shape', scope: { k: 'self' }, dur: { k: 'perm' }, sp, _t: t }); return true; } }
   if (/^level \d|^\d+\+? \|/m.test(whole) && !own) { put(e, { form: 'by', by: 'keyword', _t: t }); return true; }      // level up / station boxes (k7d, k7e)
   // a characteristic-defining ability: the card's own static sentence about its own size
   if (a.kind === 'static' || a.kind === 'cda') {
@@ -132,4 +140,4 @@ function parse(def) {
 }
 function read(e, a, def) { return require('./change_type').read(e, a, def); }
 
-module.exports = { COIN_SHAPE, SHAPE_CHOICE, parse, read, of: read, early, CDA };
+module.exports = { COIN_SHAPE, SHAPE_CHOICE, SHAPE_CHOICE2, parse, read, of: read, early, CDA };
