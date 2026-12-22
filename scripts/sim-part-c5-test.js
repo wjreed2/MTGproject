@@ -5525,5 +5525,31 @@ row('Nebuchadnezzar: X 1, op holds only Forests; I name Lightning Bolt: one reve
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log('Coralhelm Chronicler: enters: look at the top five; you may reveal a card with a kicker ability from among them and put it into your hand; the rest on the bottom in a random order');
+row('Coralhelm Chronicler: top five Forest, Forest, Burst Lightning, Hill Giant, Forest: Burst Lightning (kicker) to hand; Hill Giant stays among the rest', () => {
+  const H = mk({ me: ['Coralhelm Chronicler', 'Burst Lightning', 'Hill Giant', 'Forest x25'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), lib = g.you.library; myTurn(H);
+  const f = lib.filter(o => o.def.name === 'Forest'), bl = H.find('me:Burst Lightning', ['library']), hg = H.find('me:Hill Giant', ['library']);
+  const top = [f[0], f[1], bl, hg, f[2]]; for (const o of top.slice().reverse()) { lib.splice(lib.indexOf(o), 1); lib.unshift(o); }
+  H.cast('me:Coralhelm Chronicler', { pool: ['U', 'U', 'C', 'C'] }); H.settle();
+  check('Burst Lightning in hand (or cast)', bl.zone !== 'library', [bl.zone, H.log(/Coralhelm|reveal|hand|bottom/, 8)]);
+  check('Hill Giant and the Forests on the bottom', [hg, f[0], f[1], f[2]].every(o => o.zone === 'library' && lib.indexOf(o) >= lib.length - 4), [hg, f[0], f[1], f[2]].map(o => [o.zone, lib.indexOf(o), lib.length]));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+
+console.log("Brimstone Vandal: if it's neither day nor night, it becomes day as it enters; whenever day becomes night or night becomes day, 1 damage to each opponent");
+row('Brimstone Vandal: cast with no day/night: it becomes day; then night: each opponent takes 1', () => {
+  const H = mk({ me: ['Brimstone Vandal', 'Mountain x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.cast('me:Brimstone Vandal', { pool: ['R', 'C', 'C'] }); H.settle();
+  check('it is day', H.t.dayNight === 'day', [H.t.dayNight, H.log(/day|Vandal/, 6)]);
+  const l0 = [H.G('op').you.life, H.G('op2').you.life, g.you.life];
+  H.t.setDayNight('night'); H.settle();
+  check('night: op and op2 each took 1, I did not', H.G('op').you.life === l0[0] - 1 && H.G('op2').you.life === l0[1] - 1 && g.you.life === l0[2], [[H.G('op').you.life, H.G('op2').you.life, g.you.life], l0, H.log(/night|Vandal|damage/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

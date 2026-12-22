@@ -184,6 +184,7 @@ function qualOf(q, find) {
       const ks = m[1] === 'enchant creature' ? ['enchant:creature'] : m[1].split(/,? or |, /).map(x => x.trim());
       if (ks.every(k => k.startsWith('enchant:') || FIND_KW.has(k))) find.kw = ks; else s = s0;
     } }
+  if (eat(/\s+with a kicker ability(?=$| )/)) find.kw = ['kicker'];   // c5 (Coralhelm Chronicler: a card with kicker, def.keywords)
   // e2 (Curse of Misfortunes): "that doesn't have the same name as a Curse attached to enchanted player" (the source's enchanted player, every Curse on it)
   if (eat(/\s+that doesn'?t have the same name as a curse attached to enchanted player/)) { find.notNamesOf = 'curse'; find.notNamesOn = 'ench_player'; }
   if ((m = eat(/\s+with a different name than each ([a-z]+) you control/) || eat(/\s+that doesn'?t have the same name as an? ([a-z]+) you control/))) find.notNamesOf = m[1].replace(/s$/, '');
@@ -955,8 +956,9 @@ function parse(def) {
 /** Does card definition `d` fit `find`? env: { mv (the number a ref / X resolved to), selfName, notNames: Set }. */
 function fits(find, d, env) {
   if (find && find.nColors != null && (d.colors || []).filter(c => 'WUBRG'.includes(c)).length !== find.nColors) return false;   // T326 (Guildpact Paragon): "a card that's exactly two colors" (105.2)
-  if (!find || find.any) return true;
+  if (!find || (find.any && !find.kw)) return true;   // (c5 Coralhelm Chronicler: "a card with a kicker ability", any card with that keyword)
   const hasKw = k => { const [n, p] = k.split(':'); const kws = d.keywords || new Map(); return p ? kws.has(n) && lc(kws.get(n)) === p : kws.has(n); };
+  if (find.any) return find.kw.some(hasKw);
   if (find.alts && !find.alts.some(a => altFits(a, d)) && !(find.orKw && find.orKw.some(hasKw))) return false;
   if (find.mv) { const n = env.mv; if (n == null) return false; const v = d.mv || 0; if (find.mv.op === '<=' ? v > n : find.mv.op === '<' ? v >= n : find.mv.op === '>=' ? v < n : find.mv.op === '>' ? v <= n : v !== n) return false; }   // ('>': trip3 Lukka, read/reveal.js ref 'exiled')
   if (find.name) { const want = find.name === 'self' ? lc(env.selfName) : find.name; if (lc(d.name) !== want) return false; }
