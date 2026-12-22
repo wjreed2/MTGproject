@@ -3891,6 +3891,16 @@ row('Lurebound Scarecrow: chooses green beside my Llanowar Elves and stays; once
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Seek (Hide // Seek): exiles a card from op's library, I gain its mana value in life", () => {
+  const H = mk({ me: ['Hide // Seek'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  og.you.library = [H.put('op:Hill Giant', 'library')].concat(og.you.library.filter(o => o.def.name !== 'Hill Giant' && !o.def.isLand)); H.put('me:Hide // Seek', 'hand'); H.settle();
+  const l0 = g.you.life, n0 = og.you.library.length;
+  H.cast('me:Hide // Seek', { mode: 'back', pool: ['W', 'B', 'C', 'C'] }); H.settle();
+  const ex = og.you.exile[0];
+  check("a card from op's library exiled; I gain its mana value", !!ex && (ex.def.mv || 0) > 0 && og.you.library.length === n0 - 1 && g.you.life === l0 + (ex.def.mv || 0), [ex && ex.def.name, l0, g.you.life, H.log(/Seek|exile|gain/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

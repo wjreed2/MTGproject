@@ -1806,6 +1806,12 @@ function finishDef(def) {
     // T15: "At the beginning of each of your postcombat main phases, …" filed as a static (Sphinx of the Second Sun): a main
     // phase trigger (read/trigger_main_phase.js), not a static (a static would never do it)
     if (a.kind === 'static' && !a.trigger && /^at the beginning of each of your (?:(?:pre|post)combat )?main phases?, /i.test(String(a.text || '').trim())) { a.kind = 'triggered'; a.trigger = { event: 'turn_begins', controller_scope: 'you', condition: null }; }
+    // e3e415 (Seek): "Search target opponent's library for a card and exile it. You gain life equal to its mana value. Then that
+    // player shuffles." filed as one search_library effect of the last sentence's words: the search (read/search_library.js reads the
+    // first sentence), then the life (its mana value: the exiled card, ctx.last; as The Aesir Escape Valhalla's data has it)
+    { const sk = /^(search target opponent's library for a card and exile it)\. you gain life equal to its mana value\. (then that player shuffles)\.?$/i.exec(String(a.text || '').trim());
+      if (sk && (a.effects || []).length === 1 && a.effects[0].op === 'search_library') a.effects = [a.effects[0],
+        { op: 'gain_life', n: { kind: 'variable', formula: 'its mana value' }, target: { who: 'you' }, text: 'You gain life equal to its mana value.' }]; }
     // e3e415 (Afterburner Expert): "Whenever you activate an exhaust ability, …" filed under gains_ability_word_bonus: an
     // activates_ability trigger (read/trigger_activates_ability.js kinds ['exhaust'])
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'gains_ability_word_bonus' && /^whenever you activate an exhaust ability, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'activates_ability', subject: null, condition: null });
