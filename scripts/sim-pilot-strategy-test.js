@@ -10,6 +10,12 @@
 //   wrath1     a one-sided sweeper is a sweeper (In Garruk's Wake).
 //   undying    "When this creature dies, return it" answers destroy and damage aimed at our creature (Undying Malice).
 //   fetchcol   a land searched for brings the colour the hand lacks, counting the lands in hand (Elven Passage, Thranduil).
+//   sweepmode  a modal spell with a sweeping mode is a sweeper, cast for its best mode (Perplexing Test, Austere Command; 21 Dec,
+//              Noctis: Perplexing Test was cast in 0 of 2,400 games).
+//   wary       (param) open mana in an opponent's colours: blue with two open is a counterspell, so the key spell goes last;
+//              one white (Swords), black, red, green with three: an Aura for our creature waits. Off by default until measured.
+//   overext    (param) the dossier: an opponent who has cast a sweeper this game: past N creatures, the rest stay in hand.
+//   bluff      (param) now and then mana left up with nothing behind it (live table only: engine2/live/driver.js).
 const path = require('path');
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
@@ -24,11 +30,11 @@ const rowOf = name => { const c = cards.find(x => x.name === name); if (!c) thro
 const BASICS = ['Forest', 'Plains', 'Island', 'Swamp', 'Mountain'];
 const deckOf = (commander, names) => ({ name: 'T', commander, cards: [commander].concat(BASICS, names).map(n => Object.assign({}, rowOf(n), { qty: BASICS.includes(n) ? 12 : 1 }, n === commander ? { commander: true } : {})) });
 
-/** A three-seat table in round `round`, our main phase; `skill` for our pilot. Returns { t, g, h, h2, P, put, hand }. */
+/** A three-seat table in round `round`, our main phase; `skill` and `params` for our pilot, `op2` the third seat's deck (else `op`). Returns { t, g, h, h2, P, put, hand }. */
 function table(me, op, opts) {
   opts = opts || {};
-  const P = sim.makePilot({ interaction: 'fire', skill: opts.skill });
-  const t = new Table([{ deck: sim.loadDeck(me), name: 'me', pilot: P }, { deck: sim.loadDeck(op), name: 'op', pilot: sim.makePilot({ interaction: 'fire' }) }, { deck: sim.loadDeck(op), name: 'op2', pilot: sim.makePilot({ interaction: 'fire' }) }], { rng: sim.mulberry32(5), trace: true });
+  const P = sim.makePilot({ interaction: 'fire', skill: opts.skill, params: opts.params });
+  const t = new Table([{ deck: sim.loadDeck(me), name: 'me', pilot: P }, { deck: sim.loadDeck(op), name: 'op', pilot: sim.makePilot({ interaction: 'fire' }) }, { deck: sim.loadDeck(opts.op2 || op), name: 'op2', pilot: sim.makePilot({ interaction: 'fire' }) }], { rng: sim.mulberry32(5), trace: true });
   const [g, h, h2] = t.games;
   const round = opts.round || 4;
   for (const x of t.games) { x.turn = round; x.turnSeq = round; x.turnKey = 'y' + round; x.phase = 'main1'; }
@@ -278,6 +284,111 @@ for (const chron of [true, false]) row('alarmwide lethal ' + (chron ? 'with' : '
   if (chron) check('ready: tramplers need no extra attackers for the blockers', st.ready, st.missing);
   else check('not ready: five attackers, six needed (two blockers each, one more than that per opponent)', !st.ready, { ready: st.ready });
 });
+
+console.log('sweepmode: a modal spell with a sweeping mode is a sweeper, cast for its best mode (Perplexing Test, Austere Command)');
+{
+  const { tokenDef } = require('../engine2/sim/cards');
+  const me = deckOf('Grizzly Bears', ['Perplexing Test', 'Austere Command', 'Gray Ogre']), op = deckOf('Grizzly Bears', ['Gray Ogre', 'Hill Giant', 'Craw Wurm']);
+  const soldiers = (x, n) => { for (let i = 0; i < n; i++) x.createToken(tokenDef({ name: 'Soldier', types: 'Creature — Soldier', pt: '1/1', colors: ['W'] }), {}); };
+  const modal = o => o.def.statics.flatMap(r => r.a.effects || []).find(e => e.op === 'modal' && e.modes && e.modes.options);
+  // a mode by its data: op, types, token or nontoken ("Return all creature tokens …" / "… nontoken creatures …")
+  const modeText = (e, i) => [].concat(e.modes.options[i]).map(x => { const f = (x.target && x.target.object) || {}; return [x.op, (f.types || []).join('/'), f.token === true ? 'token' : f.token === false ? 'nontoken' : ''].filter(Boolean).join(' '); }).join(', ');
+  for (const skill of [undefined, 'expert-sweepmode']) row('Perplexing Test, ' + (skill || 'expert'), () => {
+    const T = table(me, op, { skill });
+    T.lands(T.g, 'Island', 5); T.put(T.g, 'Gray Ogre');
+    soldiers(T.h, 6); soldiers(T.h2, 5); T.put(T.h, 'Hill Giant');
+    const pt = T.hand(T.g, 'Perplexing Test'), pr = T.P.priority(T.g, pt);
+    if (skill) { check('off: never cast (estimate() scores each mode -50)', !(pr > 0), pr); return; }
+    check('cast: eleven opposing tokens against our one creature', pr > 0, pr);
+    const e = modal(pt), picks = T.P.chooseModes(T.g, e, { src: pt });
+    check('the tokens mode, not the nontoken one (it would bounce our Gray Ogre and only one Hill Giant)', picks.length === 1 && / token$/.test(modeText(e, picks[0])), picks.map(i => modeText(e, i)));
+  });
+  row('Perplexing Test, our board bigger: held', () => {
+    const T = table(me, op);
+    T.lands(T.g, 'Island', 5); soldiers(T.g, 6); T.put(T.g, 'Gray Ogre'); soldiers(T.h, 1);
+    const pt = T.hand(T.g, 'Perplexing Test'), pr = T.P.priority(T.g, pt);
+    check('not cast when it costs us more than them', !(pr > 0), pr);
+  });
+  row('Austere Command, expert', () => {
+    const T = table(me, op);
+    T.lands(T.g, 'Plains', 6); T.put(T.g, 'Gray Ogre');
+    soldiers(T.h, 4); T.put(T.h, 'Craw Wurm'); T.put(T.h2, 'Hill Giant'); soldiers(T.h2, 4);
+    const ac = T.hand(T.g, 'Austere Command'), pr = T.P.priority(T.g, ac);
+    check('cast into a wide opposing board', pr > 0, pr);
+    const e = modal(ac), picks = T.P.chooseModes(T.g, e, { src: ac });
+    check('two creature modes', picks.length === 2 && picks.every(i => /creature/i.test(modeText(e, i))), picks.map(i => modeText(e, i)));
+  });
+  // Nightmare Unmaking, played by name (the 21 Dec lock: "never saw this work" in precon-anje-madness once sweepmode changed when it
+  // is cast). "Choose one — Exile each creature with power greater than the number of cards in your hand. / … less than …". Two
+  // uncastable cards stay in our hand (no red or green mana), so the number is 2 when it resolves; our Gray Ogre (2) survives both.
+  const nu = deckOf('Grizzly Bears', ['Nightmare Unmaking', 'Gray Ogre', 'Hill Giant', 'Craw Wurm']);
+  for (const big of [true, false]) row('Nightmare Unmaking, ' + (big ? "op's Hill Giant (3) and op2's Craw Wurm (6): the greater-than mode" : "eleven opposing 1/1s: the less-than mode"), () => {
+    const T = table(nu, op);
+    T.lands(T.g, 'Swamp', 5); const ogre = T.put(T.g, 'Gray Ogre'); T.hand(T.g, 'Hill Giant'); T.hand(T.g, 'Craw Wurm');
+    if (big) { T.put(T.h, 'Hill Giant'); T.put(T.h2, 'Craw Wurm'); T.put(T.h2, 'Gray Ogre'); } else { soldiers(T.h, 6); soldiers(T.h2, 5); }
+    const card = T.hand(T.g, 'Nightmare Unmaking');
+    check('cast', T.P.priority(T.g, card) > 0, T.P.priority(T.g, card));
+    T.P.mainPhase(T.g); settle(T);
+    check('resolved: in the graveyard', card.zone === 'graveyard', [card.zone, T.g.log.slice(-6)]);
+    if (big) check("exiled op's Hill Giant and op2's Craw Wurm; op2's Gray Ogre stays", !T.h.bf.some(o => o.def.name === 'Hill Giant') && T.h2.you.exile.some(o => o.def.name === 'Craw Wurm') && T.h2.bf.some(o => o.def.name === 'Gray Ogre'), [T.h.bf.map(o => o.def.name), T.h2.bf.map(o => o.def.name), T.g.log.slice(-6)]);
+    else check('every Soldier gone', !T.h.bf.concat(T.h2.bf).some(o => o.def.name === 'Soldier'), [T.h.bf.map(o => o.def.name), T.g.log.slice(-6)]);
+    check('our Gray Ogre stays', ogre.zone === 'battlefield', ogre.zone);
+  });
+}
+
+console.log('wary, overext, bluff: reading the opponents (open mana in their colours, what they have cast) and leaving mana up');
+{
+  const me = deckOf('Grizzly Bears', ['Craw Wurm', 'Gray Ogre', 'Hill Giant', 'Rancor', 'Llanowar Elves']);
+  const blue = deckOf('Talrand, Sky Summoner', ['Counterspell', 'Gray Ogre']), white = deckOf('Heliod, Sun-Crowned', ['Swords to Plowshares', 'Wrath of God', 'Gray Ogre']);
+  // our main phase played out: the pilot casts, the stack resolves (the opponents may respond), until it passes
+  const play = T => { for (let i = 0; i < 8; i++) { T.P.mainPhase(T.g); for (const x of T.t.games) x.flush(); T.t.settle(); if (T.t.run) T.t.run(); } };
+  const where = (T, name) => (T.g.bf.some(o => o.def.name === name) ? 'battlefield' : T.g.you.hand.some(o => o.def.name === name) ? 'hand' : T.g.you.graveyard.some(o => o.def.name === name) ? 'graveyard' : 'elsewhere');
+  for (const wary of [0, 0.3]) row('two Islands open and a card in a blue deck\'s hand, wary ' + wary, () => {
+    const T = table(me, blue, { params: { wary }, op2: white });
+    T.lands(T.g, 'Forest', 4); T.lands(T.g, 'Mountain', 4); T.lands(T.h, 'Island', 2); T.hand(T.h, 'Counterspell');
+    T.hand(T.g, 'Craw Wurm'); T.hand(T.g, 'Gray Ogre');
+    play(T);
+    if (!wary) check('off: commander, then Craw Wurm into the Counterspell', where(T, 'Craw Wurm') === 'graveyard', where(T, 'Craw Wurm'));
+    else {
+      check('on: Gray Ogre first (not worth their counter)', where(T, 'Gray Ogre') === 'battlefield', where(T, 'Gray Ogre'));
+      check('on: Craw Wurm kept for a turn the blue player is tapped out', where(T, 'Craw Wurm') === 'hand', where(T, 'Craw Wurm'));
+    }
+  });
+  row('the same open Islands in a deck with no blue: no counterspell read, Craw Wurm cast', () => {
+    const T = table(me, white, { params: { wary: 0.3 }, op2: white });
+    T.lands(T.g, 'Forest', 4); T.lands(T.g, 'Mountain', 4); T.lands(T.h, 'Island', 2); T.hand(T.h, 'Gray Ogre');
+    T.hand(T.g, 'Craw Wurm');
+    play(T);
+    check('Craw Wurm on the battlefield', where(T, 'Craw Wurm') === 'battlefield', where(T, 'Craw Wurm'));
+  });
+  for (const wary of [0, 0.3]) row('Rancor for our creature into a white deck\'s open Plains, wary ' + wary, () => {
+    const T = table(me, white, { params: { wary }, op2: white });
+    T.lands(T.g, 'Forest', 3); T.put(T.g, 'Hill Giant'); T.lands(T.h, 'Plains', 1); T.hand(T.h, 'Swords to Plowshares');
+    T.hand(T.g, 'Rancor');
+    T.g.commander.zone === 'command' && T.put(T.g, 'Grizzly Bears');
+    play(T);
+    if (!wary) check('off: Rancor cast', where(T, 'Rancor') !== 'hand', where(T, 'Rancor'));
+    else check('on: Rancor waits (one white open: Swords to Plowshares)', where(T, 'Rancor') === 'hand', where(T, 'Rancor'));
+  });
+  for (const seen of [false, true]) row('four creatures, the bigger board, ' + (seen ? 'a Wrath of God already cast' : 'no sweeper seen') + ', overext 4', () => {
+    const T = table(me, white, { params: { overext: 4 }, op2: white });
+    T.lands(T.g, 'Forest', 4); T.lands(T.g, 'Mountain', 2);
+    for (const n of ['Grizzly Bears', 'Hill Giant', 'Gray Ogre', 'Llanowar Elves']) T.put(T.g, n);
+    T.hand(T.h, 'Gray Ogre');
+    if (seen) T.h.shownDefs = [T.h.you.library.concat(T.h.you.hand).find(o => o.def.name === 'Wrath of God').def];
+    T.hand(T.g, 'Craw Wurm');
+    play(T);
+    check(seen ? 'Craw Wurm kept to rebuild after their next sweeper' : 'Craw Wurm cast', where(T, 'Craw Wurm') === (seen ? 'hand' : 'battlefield'), where(T, 'Craw Wurm'));
+  });
+  for (const bluff of [0, 1]) row('a bluff (four lands, only a weak spell in hand), bluff ' + bluff, () => {
+    const T = table(me, white, { params: { bluff }, op2: white });
+    T.lands(T.g, 'Forest', 2); T.lands(T.g, 'Mountain', 2); T.put(T.g, 'Grizzly Bears');
+    T.hand(T.g, 'Gray Ogre');
+    const pr = T.P.priority(T.g, T.g.you.hand.find(o => o.def.name === 'Gray Ogre'));
+    play(T);
+    check(bluff ? 'on: Gray Ogre (priority ' + pr + ', under 60) held, two mana left up' : 'off: Gray Ogre cast', where(T, 'Gray Ogre') === (bluff ? 'hand' : 'battlefield'), where(T, 'Gray Ogre'));
+  });
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
