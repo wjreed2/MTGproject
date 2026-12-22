@@ -4855,5 +4855,77 @@ row("Break the Ice: op has a Forest, a Snow-Covered Forest and Wastes: cast at t
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Mana Matrix: instant and enchantment spells you cast cost {2} less to cast");
+row("Mana Matrix: Pacifism {1}{W} costs {W}; Kellan's Lightblades {1}{W} costs {W}; Divination (a sorcery) stays {2}{U}; op's Pacifism is not cut", () => {
+  const H = mk({ me: ['Mana Matrix', 'Pacifism', "Kellan's Lightblades", 'Divination', 'Island x20'], op: ['Pacifism', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('me:Mana Matrix');
+  const hand = n => { const o = g.you.library.find(x => x.def.name === n); g.move(o, 'hand'); return o; };
+  const pa = hand('Pacifism'), kl = hand("Kellan's Lightblades"), dv = hand('Divination');
+  const opa = op.you.library.find(x => x.def.name === 'Pacifism'); op.move(opa, 'hand');
+  const cp = g.spellCost(pa), ck = g.spellCost(kl), cd = g.spellCost(dv), co = op.spellCost(opa);
+  check('Pacifism {W}', cp.generic === 0 && cp.pips.join('') === 'W', JSON.stringify(cp));
+  check('Lightblades {W}', ck.generic === 0 && ck.pips.join('') === 'W', JSON.stringify(ck));
+  check('Divination {2}{U}', cd.generic === 2, JSON.stringify(cd));
+  check("op's Pacifism {1}{W}", co.generic === 1, JSON.stringify(co));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Hunt the Hunter: target green creature you control gets +2/+2; it fights target green creature an opponent controls");
+row("Hunt the Hunter: my Grizzly Bears (4/4) fights op's Llanowar Elves (green): Elves die, Bears live; op's Gray Ogre (not green) is never the fight's target", () => {
+  const H = mk({ me: ['Hunt the Hunter', 'Grizzly Bears', 'Forest x20'], op: ['Llanowar Elves', 'Gray Ogre', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const gb = H.put('me:Grizzly Bears'), le = H.put('op:Llanowar Elves'), og = H.put('op:Gray Ogre');
+  H.cast('me:Hunt the Hunter', { pool: ['G'] }); H.settle();
+  check('Elves died', le.zone === 'graveyard', [le.zone, H.log(/fight/, 6)]);
+  check('Ogre untouched', og.zone === 'battlefield' && !og.damage, [og.zone, og.damage]);
+  check('Bears alive, pumped', gb.zone === 'battlefield' && g.chars(gb).power === 4, [gb.zone, g.chars(gb).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Hunt the Hunter: op has only a Gray Ogre (not green): no fight; the Ogre takes no damage", () => {
+  const H = mk({ me: ['Hunt the Hunter', 'Grizzly Bears', 'Forest x20'], op: ['Gray Ogre', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const gb = H.put('me:Grizzly Bears'), og = H.put('op:Gray Ogre');
+  H.cast('me:Hunt the Hunter', { pool: ['G'] }); H.settle();
+  check('Ogre untouched', og.zone === 'battlefield' && !og.damage, [og.zone, og.damage, H.log(/fight|Hunt/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Kellan's Lightblades: bargain; 3 damage to target attacking or blocking creature; bargained: destroy it instead");
+for (const barg of [true, false]) row(`Kellan's Lightblades: op's Craw Wurm attacks me; ${barg ? 'bargained (Mox Amber sacrificed): the Wurm is destroyed' : 'not bargained: 3 damage, the Wurm (6/4) lives'}`, () => {
+  const H = mk({ me: ["Kellan's Lightblades", 'Mox Amber', 'Plains x20'], op: ['Craw Wurm', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('me:Mox Amber'); const cw = H.put('op:Craw Wurm');
+  H.t.active = op; for (const x of H.t.games) x.phase = x === op ? 'combat' : 'opp';
+  op.combat = { attackers: [cw], declared: [cw], index: 1 }; cw.attacking = true; cw.defending = { turn: H.t.turnId(), game: g };
+  g.pilot.wantsOptional = (gg, o, k) => k === 'bargain' ? barg : false;
+  H.cast("me:Kellan's Lightblades", { pool: ['W', 'C'], aim: cw, keepTurn: true }); H.settle();
+  if (barg) { check('Wurm destroyed', cw.zone === 'graveyard', [cw.zone, H.log(/bargain|Lightblades|destroy/, 6)]); check('Mox sacrificed', H.log(/\(bargain\): sacrifices Mox Amber/).length === 1, H.log(/bargain/, 4)); }
+  else check('Wurm lives with 3 damage', cw.zone === 'battlefield' && cw.damage === 3, [cw.zone, cw.damage, H.log(/Lightblades|damage/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Mtenda Griffin: {W}, {T}: return this creature to its owner's hand and return target Griffin card from your graveyard to your hand; activate only during your upkeep");
+row("Mtenda Griffin: in my upkeep with another Mtenda Griffin in my graveyard: both end in my hand", () => {
+  const H = mk({ me: ['Mtenda Griffin x2', 'Plains x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); H.t.step = 'upkeep'; g.phase = 'upkeep';
+  const m1 = H.put('me:Mtenda Griffin'); m1.sick = false;
+  const m2 = g.you.library.find(o => o.def.name === 'Mtenda Griffin'); g.move(m2, 'graveyard');
+  const r = H.activate('me:Mtenda Griffin', 0, { pool: ['W'], aim: m2 }); H.settle();
+  check('activated', r === true, [r, H.log(/Griffin/, 6)]);
+  check('both in hand', m1.zone === 'hand' && m2.zone === 'hand', [m1.zone, m2.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Mtenda Griffin: in my main phase: not activatable", () => {
+  const H = mk({ me: ['Mtenda Griffin x2', 'Plains x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const m1 = H.put('me:Mtenda Griffin'); m1.sick = false;
+  const m2 = g.you.library.find(o => o.def.name === 'Mtenda Griffin'); g.move(m2, 'graveyard');
+  const r = H.activate('me:Mtenda Griffin', 0, { pool: ['W'], aim: m2 });
+  check('refused', r === null && m1.zone === 'battlefield', [r, m1.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

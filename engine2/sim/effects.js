@@ -4990,6 +4990,7 @@ const OPS = {
       .filter(o => !rd.sameMv || (!!ref && (o.def.mv || 0) === (ref.def.mv || 0)))   // T326 batch 11 (Boxing Ring): "with the same mana value"
       .filter(o => !rd.notSub || !F.subsOf(o.home || g, o).includes(rd.notSub))   // T326 (Ulrich: "target non-Werewolf creature …")
       .filter(o => !rd.vsKw || (o.home || g).hasKw(o, rd.vsKw))   // T326 (read/fight.js vsKw, Kraul Harpooner: "with flying")
+      .filter(o => !rd.vsColour || ((o.home || g).chars(o).colors || o.def.colors || []).includes(rd.vsColour))   // c5 (read/fight.js vsColour, Hunt the Hunter)
       .filter(o => !rd.vsNamed || (o.home || g).chars(o) && String(o.def.name || '').toLowerCase() === rd.vsNamed);   // T326 (read/fight.js vsNamed, The Curse of Fenric)
     const lethal = o => !!ref && (ref.home || g).chars(ref).keywords.has('deathtouch') ? pw(ref) > 0 : !!ref && (o.home || g).chars(o).toughness - o.damage <= pw(ref);
     // T326 (read/fight.js 'random_player', Strax): a player chosen at random as it resolves, then the reflexive trigger's target:
@@ -20723,13 +20724,16 @@ function runList0(g, list, ctx) {
         // (T326: "Return target creature to its owner's hand. If you win, you may put that creature on top of its owner's library
         // instead", Whirlpool Whelm: a tuck of "that creature" with no target of its own acts on what this one chose too)
         const thatTuck = one.op === 'tuck' && !one.target && e.op !== 'tuck' && !!(one.rd && one.rd.form === 'permanent' && one.rd.anaphor === 'that');
+        // (c5 Kellan's Lightblades: "… deals 3 damage to target attacking or blocking creature. If this spell was bargained, destroy that
+        // creature instead": a destroy of "that creature" with no target of its own acts on what the damage chose)
+        const thatDestroy = one.op === 'destroy' && !one.target && e.op === 'damage' && !!(one.rd && one.rd.form === 'permanent' && one.rd.anaphor === 'that' && one.rd.instead);
         // ("you may … instead": asked here; declined, this effect happens and the branch does nothing)
         let thatTuckYes = true;
         if (thatTuck && one.rd.may && !ctx.announcing && picks && picks.length && e.target) {
           thatTuckYes = g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, one.rd.may.words || one.text || 'put that creature into its owner\'s library instead', one.rd.may) : true;
           if (!thatTuckYes) ctx.replaceNext = { from: nx, to: Object.assign({}, nx, { sub: [] }) };
         }
-        if (thatTuckYes && picks && picks.length && e.target && (!one.target || (one.rd && one.rd.samePick) || SAME_GY_CARD(e, one)) && (one.op === e.op || SAME_GY_CARD(e, one) || thatTuck)) {   // (T27: "counter that spell instead": read/counter_spell.js samePick)
+        if (thatTuckYes && picks && picks.length && e.target && (!one.target || (one.rd && one.rd.samePick) || SAME_GY_CARD(e, one)) && (one.op === e.op || SAME_GY_CARD(e, one) || thatTuck || thatDestroy)) {   // (T27: "counter that spell instead": read/counter_spell.js samePick)
           const sub = Object.assign({}, one, { target: e.target }, SAME_GY_CARD(e, one) ? { rd: Object.assign({}, rdGy(one, ctx), { form: 'pick' }) } : thatTuck && one.rd.may ? { rd: Object.assign({}, one.rd, { may: false }) } : {}), rep = one === nx ? sub : Object.assign({}, nx, { sub: [sub] });
           ctx.picked.set(sub, picks); (ctx.announced = ctx.announced || new Set()).add(sub); ctx.replaceNext = { from: nx, to: rep };
           if (COV.COV.on) COV.alias(sub, one);

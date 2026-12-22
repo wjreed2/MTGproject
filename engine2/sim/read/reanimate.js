@@ -161,6 +161,10 @@ function read(e, a, def, cl) {
   { const am = /^assimilate an? ([a-z]+ )?card exiled with (?:it|this [a-z]+)$/.exec(own); if (am) { const r = { key, form: 'assim_exiled', kind: am[1] ? am[1].trim() : null, to: 'battlefield', control: 'you', assimilate: true, gy: false }; e.rd = r; return r; } }
   const ownOk = RETURN_VERB.test(own) && /\b(?:graveyard|battlefield|hand|library|exiled)\b/.test(own);
   let words = (ownOk ? own : lc(cl || own)).replace(/\s*\([^)]*\)/g, '').replace(/\.$/, '').trim();
+  // c5 (Mtenda Griffin): "Return this creature to its owner's hand and return target Griffin card from your graveyard to your hand."
+  // the clause is the bounce's (read/bounce.js self) and this one's: the words after the "and"
+  { const bm = e.op === 'return_from_gy' && /^return this creature to its owner'?s hand and (return target [a-z]+ card from your graveyard to your hand)$/.exec(words);
+    if (bm && a && listOf(a.effects, []).some(x => x && x !== e && x.op === 'bounce')) words = bm[1]; }
   // T326 day D (Avatar Destiny: "Return this card to its owner's hand and up to one creature card milled this way to the battlefield
   // under your control."): the data's second object of the same "Return", its own words with no verb: that return, read alone
   if (!ownOk && /^and (?:up to (?:one|two|three) |an? |target )[^.]*? (?:to|onto) (?:the battlefield|your hand)\b/.test(own) && /^(?:then )?return\b/.test(lc(cl || '').trim())) words = 'return ' + own.slice(4);

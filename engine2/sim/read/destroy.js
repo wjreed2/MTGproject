@@ -371,6 +371,9 @@ function classify(e, rd, w0, at, def, a, own) {
     const ct = e.condition ? lc(e.condition.text).trim().replace(/\.$/, '') : '';
     if (cm && ct === w.slice(cm[1].length + 1) && !f.text && !f.all) { rd.ifCommon = true; rd.condRead = true; w = cm[1]; if (/\ba creature destroyed this way can'?t be regenerated\b/.test(lc(at || ''))) rd.noRegen = true; } }
   if (/\binstead\b/.test(w)) {
+    // c5 (Kellan's Lightblades): "If this spell was bargained, destroy that creature instead." filed under the branch of that
+    // condition (the branch decides it; runList's instead replaces the damage before it, 608.2c)
+    if (w === 'destroy that creature instead' && /\bif this spell was bargained, destroy that creature instead\b/.test(lc(at))) rd.branchLead = true;
     if (!(e.condition || rd.branchLead) || !/^(?:instead )?(?:you may )?destroy\b/.test(w) || /\binstead\b.*\binstead\b/.test(w)) return unread(w);
     w = w.replace(/^instead /, '').replace(/ instead$/, ''); rd.instead = true;
   }

@@ -1073,6 +1073,10 @@ function readReduction(e, a, def) {
   if (e.n && e.n.kind === 'count' && e.n.of && /^party\b|\bin your party\b/i.test(String(e.n.of.text || ''))) out.party = true;
   // T105: free words of the scope filter.js cannot read ("Unlock costs you pay", "cycling costs", "that share a card type with the
   // exiled card") made F.matches skip at the table while the line counted read: unread here (read/filter.js qualifierUnread)
+  // c5 (Mana Matrix): "Instant and enchantment spells you cast cost {2} less to cast.": the words only name the two card types the
+  // data's types hold (filter.js matches: either type); nothing left to read
+  { const tm = out.filter && out.filter.text && /^(instant|sorcery|artifact|enchantment|creature|planeswalker) and (instant|sorcery|artifact|enchantment|creature|planeswalker) spells you cast$/i.exec(String(out.filter.text).trim());
+    if (tm && (out.filter.types || []).length === 2 && [tm[1], tm[2]].every(k => out.filter.types.some(t => lc(t) === lc(k))) && !out.filter.sub) { const f = Object.assign({}, out.filter); delete f.text; out.filter = f; } }
   if (out.filter && out.filter.text && !out.cond && !out.nth && !out.party) { const qu = require('./filter').qualifierUnread(out.filter); if (qu) return { unread: 'cost reduction scope: ' + String(qu).slice(0, 120) }; }
   return out;
 }
