@@ -3308,6 +3308,18 @@ row('Elemental Resonance on Craw Wurm: at my first main phase {G}{G}{C}{C}{C}{C}
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Torchling: op\'s Lightning Bolt at Torchling is moved to another target; a Bolt at my Gray Ogre is left alone', () => {
+  for (const atSelf of [true, false]) {
+    const H = mk({ me: ['Torchling', 'Gray Ogre'], op: ['Lightning Bolt', 'Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const tc = H.put('me:Torchling'); const go = H.put('me:Gray Ogre'); H.put('op:Hill Giant');
+    H.t.running = true; H.cast('op:Lightning Bolt', { pool: ['R'], aim: atSelf ? tc : go, hold: true, keepTurn: true });
+    const rec = tc.def.activated.find(r => /change the target/i.test(String(r.a.text || ''))); g.you.pool.push('R');
+    const info = g.activatable(tc, rec); if (info) g.activate(tc, rec, info); g.you.pool.length = 0; H.t.running = false; H.settle();
+    check(atSelf ? 'retargeted: Torchling survives' : 'nothing to change: the Ogre dies', atSelf ? (!!info && tc.zone === 'battlefield' && H.log(/3 damage to me's Torchling/).length === 0) : (go.zone === 'graveyard' && tc.zone === 'battlefield'), [!!info, tc.zone, go.zone, H.log(/Bolt|target|damage/i)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
