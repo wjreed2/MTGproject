@@ -1583,7 +1583,7 @@ function counterOnto(g, e, ctx, rd, kind) {
   if (rd.onto === 'self') return ctx.announcing ? [] : [ctx.src].filter(on);
   if (rd.onto === 'evt') return ctx.announcing ? [] : [ctx.evt && ctx.evt.obj].filter(on);
   if (rd.onto === 'aimed') return ctx.announcing ? [] : (ctx.aimed || []).filter(on);
-  if (rd.onto === 'last') return ctx.announcing ? [] : (ctx.last || []).filter(on);
+  if (rd.onto === 'last') return ctx.announcing ? [] : (ctx.last || []).filter(on).filter(o => !rd.lastType || (rd.lastType === 'creature' ? (o.home || g).isCreature(o) : F.hasSub(o.home || g, o, rd.lastType)));   // (c5c34c lastType: Chief Montgomery Scott)
   const f = (e.target && e.target.object) || { types: ['permanent'] };
   if (rd.form === 'move_to' && rd.from === 'prev') {
     const prev = ctx.prevEff, firstPick = prev && ctx.picked ? ctx.picked.get(prev) || [] : [];
@@ -7316,7 +7316,7 @@ const OPS = {
     const crOnly = isPT && !subNonCr && !(tyF && tyF.length && !tyF.includes('creature') && !tyF.includes('permanent'));
     // T262 rd.onPrev ("Put a stun counter on each of them"): the targets the effect before it chose, still legal; none of its own
     if (rd.onPrev && ctx.announcing) return false;
-    const targets = rd.onPrev ? ((ctx.picked && ctx.prevEff && ctx.picked.get(ctx.prevEff)) || []).filter(o => o && o.def && o.zone === 'battlefield' && legalTarget(g, o, ctx)) : wideCounterTargets(g, e, ctx, kind, crOnly) || ownTargets(g, e, ctx, { creatures: crOnly, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
+    const targets = rd.lastType ? counterOnto(g, e, ctx, rd, kind) /* (c5c34c, Chief Montgomery Scott: the card put, of that type) */ : rd.onPrev ? ((ctx.picked && ctx.prevEff && ctx.picked.get(ctx.prevEff)) || []).filter(o => o && o.def && o.zone === 'battlefield' && legalTarget(g, o, ctx)) : wideCounterTargets(g, e, ctx, kind, crOnly) || ownTargets(g, e, ctx, { creatures: crOnly, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
     if (ctx.announcing) return false;
     // "Distribute N counters among one, two, or three targets" (601.2d): N in all, at least one on each, divided as the
     // controller chose (pilot.chooseDistribution; the person is asked). Each permanent's own controller's rules apply.
@@ -7824,6 +7824,18 @@ const OPS = {
     const rd = e.rd || RSL.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'search: ' + rd.unread);
     if (rd.form === 'part') return !ctx.announcing && !!ctx.searchDid;
+    if (rd.form === 'same_names') {   // c5c34c (Clarion Ultimatum, read/search_library.js): up to five permanents of yours, one same-named card each
+      if (ctx.announcing) return false;
+      // the AI chooses the permanents whose name a card in the library has (the costliest first); the person is shown the same choice
+      const lib = g.you.library, has = o => lib.some(c => c.def.name === o.def.name && !c.isToken);
+      const mine = g.bf.filter(o => !o.isToken || has(o)).filter(has).sort((p, q) => (q.def.mv || 0) - (p.def.mv || 0));
+      const chosen = g.pilot.chooseSameNames ? (g.pilot.chooseSameNames(g, mine.slice(), rd.n, ctx) || []).filter(o => mine.includes(o)).slice(0, rd.n) : mine.slice(0, rd.n);
+      const got = [];
+      for (const o of chosen) { const c = lib.find(x => x.def.name === o.def.name && !got.includes(x)); if (c) got.push(c); }
+      for (const c of got) { g.move(c, 'battlefield', { tapped: true }); if (c.zone === 'battlefield') g.note(`    puts ${c.def.name} onto the battlefield tapped`); }
+      g.shuffle(g.you.library); ctx.searchDid = got.length > 0; if (!got.length) g.note('    no card with the same name found');
+      return got.length > 0;
+    }
     if (rd.form === 'pile') {   // c5c34c (Parallel Thoughts, read/search_library.js): seven cards, exiled face down as the source's pile, shuffled; then the library
       if (ctx.announcing) return false;
       const lib = g.you.library.slice(), n = Math.min(rd.n || 7, lib.length);

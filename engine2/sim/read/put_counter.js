@@ -202,6 +202,11 @@ function read(e, a, def, where, ptext, prev) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = e.rd = { key, form: 'put', kind: null };
   const t0 = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
+  // c5c34c (Chief Montgomery Scott): "You may put a creature or Spacecraft card from your hand onto the battlefield. It enters with X
+  // additional +1/+1 counters on it if it's a creature and X additional charge counters on it if it's a Spacecraft": the card put
+  // (ctx.last), each kind only for its type (rd.lastType; the data's condition is that type: read here)
+  if (!t0 && !(e.target && e.target.who) && /\byou may put a creature or spacecraft card from your hand onto the battlefield\. it enters with x additional \+1\/\+1 counters on it if it'?s a creature and x additional charge counters on it if it'?s a spacecraft\b/.test(lc(at))) {
+    const k = lc(e.counter_kind); rd.kind = k; rd.onto = 'last'; rd.lastType = k === '+1/+1' ? 'creature' : k === 'charge' ? 'spacecraft' : null; rd.condRead = true; return rd; }
   // c5c34c (The Parting of the Ways I): "For each nonland card exiled this way, put a number of time counters on that card equal to its
   // mana value.": each nonland card this ability exiled (effects.js put_counter 'per_exiled_mv'; the grant after it: ctx.suspendOnly)
   if (/^for each nonland card exiled this way, put a number of time counters on that card equal to its mana value$/.test(t0)) { rd.form = 'per_exiled_mv'; rd.kind = 'time'; rd.nonland = true; rd.condRead = true; return rd; }

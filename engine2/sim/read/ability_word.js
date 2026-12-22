@@ -124,6 +124,9 @@ function lineUnread(def, word, line) {
     // whileCtl), not a condition of the line
     if (kind === 'as long as' && /^they control it$/i.test(words) && /\bit'?s goaded for as long as they control it\b/i.test(body)
       && [def].concat(def.backDef || []).some(d => (d.triggers || []).concat(d.statics || [], d.activated || []).some(r => r && r.a && (r.a.effects || []).some(e => e && e.op === 'goad' && e.rd && !e.rd.unread && e.rd.whileCtl)))) continue;
+    // c5c34c (Chief Montgomery Scott): "It enters with X additional +1/+1 counters on it if it's a creature and X additional charge counters
+    // on it if it's a Spacecraft": each counter step's own condition (the data's put_counter conditions, read by the branch part)
+    if (kind === 'if' && /^it'?s a creature and x additional charge counters on it$/i.test(words) && /\bit enters with x additional \+1\/\+1 counters on it if it'?s a creature and x additional charge counters on it if it'?s a spacecraft\b/i.test(body)) continue;
     // T97: "You may play that card for as long as it remains exiled" (Valakut Exploration): a play permission's duration, read by
     // read/play_from_zone.js (rd.dur 'exiled'), not a condition
     if (kind === 'as long as' && /^(?:it|they|that card|those cards) remains? exiled$/i.test(words) && /\b(?:play|cast) (?:it|them|that card|those cards) for as long as\b/i.test(body)) continue;

@@ -513,6 +513,9 @@ function read(e, a, def, done) {
   // your library.": seven cards of the searcher's choice, exiled face down as this permanent's pile (src.pile, in a random order;
   // effects.js search 'pile'), read by its draw replacement (Game#drawReplaced 'pile_top')
   if (/^search your library for seven cards, exile them in a face-down pile, and shuffle that pile\. then shuffle your library\.?$/.test(String(own || at || '').trim())) return { key: 'pile7', form: 'pile', n: 7, may: false, to: 'exile' };
+  // c5c34c (Clarion Ultimatum): "Choose five permanents you control. For each of those permanents, you may search your library for a
+  // card with the same name as that permanent. Put those cards onto the battlefield tapped, then shuffle." (effects.js search 'same_names')
+  if (/^choose five permanents you control\. for each of those permanents, you may search your library for a card with the same name as that permanent\. put those cards onto the battlefield tapped, then shuffle\.?$/.test(String(at || '').trim())) return { key: 'clarion', form: 'same_names', n: 5, may: true, to: 'battlefield', tapped: true };
   // A keyword that is a search (702.29 typecycling, 702.53 transmute): its reminder text is the search.
   { const kc = /^(basic land|[a-z]+)cycling\b/.exec(at), tm = /^transmute\b/.test(at);
     if (kc && !/\bsearch\b/.test(at)) at = 'search your library for a' + (/^[aeiou]/.test(kc[1]) ? 'n ' : ' ') + kc[1] + ' card, reveal it, put it into your hand, then shuffle.';

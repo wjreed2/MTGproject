@@ -5911,5 +5911,32 @@ row('Brilliance Unleashed (mode 2): Ornithopter (an artifact creature card) retu
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Clarion Ultimatum: choose five permanents you control; for each, you may search your library for a card with the same name; put those onto the battlefield tapped, then shuffle");
+row('Clarion Ultimatum: I control Hill Giant, Mind Stone, two Plains: one of each name comes in tapped from the library (Hill Giant, Mind Stone, Plains x2)', () => {
+  const H = mk({ me: ['Clarion Ultimatum', 'Hill Giant x2', 'Mind Stone x2', 'Plains x20', 'Grizzly Bears'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put('me:Hill Giant'); H.put('me:Mind Stone'); H.put('me:Plains'); H.put('me:Plains');
+  const bf0 = g.bf.length;
+  H.cast('me:Clarion Ultimatum', { pool: ['G', 'G', 'W', 'W', 'W', 'U', 'U'] }); H.settle();
+  const n = nm => g.bf.filter(o => o.def.name === nm).length, tapped = nm => g.bf.filter(o => o.def.name === nm && o.tapped).length;
+  check('a second Hill Giant and Mind Stone, tapped', n('Hill Giant') === 2 && n('Mind Stone') === 2 && tapped('Hill Giant') === 1 && tapped('Mind Stone') === 1, [n('Hill Giant'), n('Mind Stone'), H.log(/Clarion|puts/, 8)]);
+  check('two more Plains (one per Plains chosen), tapped', n('Plains') === 4 && tapped('Plains') === 2, [n('Plains'), tapped('Plains')]);
+  check('four in all (no Grizzly Bears: no permanent of that name)', g.bf.length === bf0 + 4 && n('Grizzly Bears') === 0, [g.bf.length - bf0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Chief Montgomery Scott: strange new worlds — {6}, {T}: put a creature or Spacecraft card from your hand onto the battlefield, with X additional +1/+1 counters if a creature (X = differently named lands you control)");
+row('Chief Montgomery Scott: Island, Forest, Mountain, Plains x3 (four names): Hill Giant from my hand enters with four +1/+1 counters', () => {
+  const H = mk({ me: ['Chief Montgomery Scott', 'Hill Giant', 'Island', 'Forest', 'Mountain', 'Plains x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const cs = H.put('me:Chief Montgomery Scott'); cs.sick = false;
+  H.put('me:Island'); H.put('me:Forest'); H.put('me:Mountain'); for (let i = 0; i < 3; i++) H.put('me:Plains');
+  const hg = H.put('me:Hill Giant', 'hand');
+  H.activate('me:Chief Montgomery Scott', 0, { pool: ['C', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('Hill Giant on the battlefield with four +1/+1 counters (7/7)', hg.zone === 'battlefield' && (hg.counters || {})['+1/+1'] === 4 && g.chars(hg).power === 7, [hg.zone, hg.counters, cs.counters, H.log(/./, 12)]);
+  check('no charge counters on it; none on Scott', !(hg.counters || {}).charge && !Object.values(cs.counters || {}).some(v => v > 0), [hg.counters, cs.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
