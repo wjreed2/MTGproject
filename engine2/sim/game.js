@@ -10062,7 +10062,7 @@ class Game {
         const cands = this.you.graveyard.filter(o => o !== obj && (p.named ? o.def.name === obj.def.name : gyKindOk(p.kind, o)));   // (c5c34c Say Its Name: p.named, its namesakes)
         const pn = p.oppsN ? this.livingOpps().length : p.n;   // (T326 batch 12, Araumi: "equal to the number of opponents you have")
         if (!p.x && cands.length < pn) return null;
-        X({ gyExile: { n: pn, x: !!p.x, kind: p.kind, cands }, exileSelf: p.self || (extra && extra.exileSelf) });
+        X({ gyExile: Object.assign({ n: pn, x: !!p.x, kind: p.kind, cands }, p.oneOrMore ? { oneOrMore: true } : {}), exileSelf: p.self || (extra && extra.exileSelf) });
         break;
       }
       case 'exile_card': {
@@ -10518,7 +10518,9 @@ class Game {
     let costDiscarded = null, costReturned = null, costGyExiled = null;
     // "Exile N cards from your graveyard": the cards the pilot (the person) picks, exiled for real as the ability is activated.
     if (ex0 && ex0.gyExile) {
-      const gy = ex0.gyExile, n = gy.x ? Math.max(0, info.x || 0) : gy.n, cands = gy.cands.filter(o => o.zone === 'graveyard');
+      const gy = ex0.gyExile, cands = gy.cands.filter(o => o.zone === 'graveyard');
+      // (c5 Corpseweft, gy.oneOrMore: "one or more": a person picks how many (Pilot#chooseGyX), the AI exiles all of them)
+      const n = gy.x ? Math.max(0, info.x || 0) : gy.oneOrMore ? Math.max(1, Math.min(cands.length, this.isHuman && this.pilot.chooseGyX ? +this.pilot.chooseGyX(this, obj, rec && rec.a, cands.length, gy) || 1 : cands.length)) : gy.n;
       if (gy.x) info.xChosen = true;   // T279: X chosen as the cost is paid ("Exile X artifact cards from your graveyard: … -X/-X", Winter, Cursed Rider)
       const picks = n ? (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n) : [];
       for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
@@ -10595,6 +10597,7 @@ class Game {
     if (ex && ex.lifeHalf) { const n = Math.ceil(Math.max(0, this.you.life) / 2); this.note(`    pays half their life (${n})`); if (n) this.loseLife(n, { pay: true }); }
     // (P11b) "Exile a creature you control" / "Put a card from your hand on top of your library": the controller picks (pilot.chooseCostCards)
     let costExiled, sacWay;
+    if (ex0 && ex0.gyExile && ex0.gyExile.oneOrMore) costExiled = costGyExiled;   // (c5 Corpseweft: "the number of cards exiled this way", ctx.exiledWay)
     if (ex && ex.exileOwn) {
       const live = ex.exileOwn.cands.filter(o => o.zone === 'battlefield' && (o.home || this) === this), n = ex.exileOwn.n;
       const picks = ((this.pilot.chooseCostCards ? this.pilot.chooseCostCards(this, live, n, obj, 'exile') : null) || []).filter(o => live.includes(o)).slice(0, n);

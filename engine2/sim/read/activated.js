@@ -171,6 +171,9 @@ function costPart(p, selfName) {
   if (/^exile cards from your graveyard equal to the number of opponents you have$/.test(s)) return { k: 'gy_exile', n: 1, kind: '', self: false, oppsN: true };
   // c5c34c (Say Its Name): "Exile this card and two other cards named Say Its Name from your graveyard": the card and that many of its namesakes
   if ((m = /^exile this card and (two|three|four|five|six|\d+) other cards named (?:this permanent|~|this card) from your graveyard$/.exec(s))) return { k: 'gy_exile', n: num(m[1]), kind: '', self: true, named: true };
+  // c5 (Corpseweft): "Exile one or more creature cards from your graveyard": at least one, as many as the payer chooses (the AI: all
+  // of them; Game#activate gyExile oneOrMore; "the cards exiled this way" are these, ctx.exiledWay)
+  if ((m = /^exile one or more (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker|legendary) )?cards from your graveyard$/.exec(s))) return { k: 'gy_exile', n: 1, kind: m[1] || '', self: false, oneOrMore: true };
   if ((m = GY_EXILE_COST.exec(s))) {
     const w = m[1].toLowerCase(), kind = (m[3] || '').toLowerCase();
     if (kind && !GY_KINDS.has(kind)) return null;

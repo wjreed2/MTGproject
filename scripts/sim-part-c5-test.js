@@ -5096,5 +5096,78 @@ row("Sentinel of the Pearl Trident: enters in my main phase, exiles my Memory Cr
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Celestial Kirin: whenever you cast a Spirit or Arcane spell, destroy all permanents with that spell's mana value");
+row("Celestial Kirin: I cast Kami of Ancient Law (Spirit, mana value 2): op's Watchwolf (2) destroyed; op's Gray Ogre (3) and Kirin (4) stay", () => {
+  const H = mk({ me: ['Celestial Kirin', 'Kami of Ancient Law', 'Plains x20'], op: ['Watchwolf', 'Gray Ogre', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const ck = H.put('me:Celestial Kirin'); const ww = H.put('op:Watchwolf'), og = H.put('op:Gray Ogre');
+  H.cast('me:Kami of Ancient Law', { pool: ['W', 'C'] }); H.settle();
+  const km = g.bf.find(o => o.def.name === 'Kami of Ancient Law');
+  check('Watchwolf destroyed, Gray Ogre and Kirin stay, the Kami resolves after', ww.zone === 'graveyard' && og.zone === 'battlefield' && ck.zone === 'battlefield' && !!km, [ww.zone, og.zone, ck.zone, !!km, H.log(/Kirin|destroy|Kami/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Celestial Kirin: I cast Gray Ogre (not Spirit or Arcane): nothing destroyed", () => {
+  const H = mk({ me: ['Celestial Kirin', 'Gray Ogre', 'Mountain x20'], op: ['Gray Ogre', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put('me:Celestial Kirin'); const og = H.put('op:Gray Ogre');
+  H.cast('me:Gray Ogre', { pool: ['R', 'C', 'C'] }); H.settle();
+  check("op's Gray Ogre stays", og.zone === 'battlefield', [og.zone, H.log(/Kirin|destroy/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Corpseweft: {1}{B}, exile one or more creature cards from your graveyard: create a tapped X/X Zombie Horror, X twice the number exiled");
+for (const k of [3, 1]) row(`Corpseweft: ${k} Gray Ogre${k > 1 ? 's' : ''} in my graveyard: all exiled, a tapped ${2 * k}/${2 * k} Zombie Horror`, () => {
+  const H = mk({ me: ['Corpseweft', 'Gray Ogre x3', 'Swamp x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put('me:Corpseweft');
+  const ogs = g.you.library.filter(o => o.def.name === 'Gray Ogre').slice(0, k); for (const o of ogs) g.move(o, 'graveyard');
+  const r = H.activate('me:Corpseweft', 0, { pool: ['B', 'C'] }); H.settle();
+  const tk = g.bf.find(o => o.isToken && /Zombie Horror/.test(o.def.name));
+  check('Ogres exiled', r === true && ogs.every(o => o.zone === 'exile'), [r, ogs.map(o => o.zone)]);
+  check(`token ${2 * k}/${2 * k}, tapped, black`, !!tk && g.chars(tk).power === 2 * k && g.chars(tk).toughness === 2 * k && tk.tapped && (tk.def.colors || []).includes('B'), tk ? [g.chars(tk).power, g.chars(tk).toughness, tk.tapped, tk.def.colors] : H.log(/Corpseweft|token/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Corpseweft: no creature card in my graveyard: cannot be activated', () => {
+  const H = mk({ me: ['Corpseweft', 'Swamp x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put('me:Corpseweft');
+  const r = H.activate('me:Corpseweft', 0, { pool: ['B', 'C'] }); H.settle();
+  check('not activated, no token', !r && !g.bf.some(o => o.isToken), [r]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Blade of the Swarm: enters: choose one — two +1/+1 counters on it; or put target exiled card with warp on the bottom of its owner's library");
+row("Blade of the Swarm: second mode: op's exiled Bygone Colossus (warp) goes to the bottom of op's library; op's exiled Gray Ogre (no warp) is not a target", () => {
+  const H = mk({ me: ['Blade of the Swarm', 'Swamp x20'], op: ['Bygone Colossus', 'Gray Ogre', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const bc = op.you.library.find(o => o.def.name === 'Bygone Colossus'), og = op.you.library.find(o => o.def.name === 'Gray Ogre');
+  op.move(og, 'exile'); op.move(bc, 'exile');
+  g.pilot.chooseModes = () => [1];
+  const bl = H.put('me:Blade of the Swarm'); H.settle();
+  check('Colossus at the bottom of op\'s library', bc.zone === 'library' && op.you.library[op.you.library.length - 1] === bc, [bc.zone, op.you.library.indexOf(bc), op.you.library.length, H.log(/Blade|Colossus|bottom/, 6)]);
+  check('Gray Ogre still in exile, no counters on the Blade', og.zone === 'exile' && !((bl.counters || {})['+1/+1']), [og.zone, bl.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Blade of the Swarm: first mode: two +1/+1 counters on it", () => {
+  const H = mk({ me: ['Blade of the Swarm', 'Swamp x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  g.pilot.chooseModes = () => [0];
+  const bl = H.put('me:Blade of the Swarm'); H.settle();
+  check('two +1/+1 counters', (bl.counters || {})['+1/+1'] === 2, [bl.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+
+console.log("Bronze Horse: as long as you control another creature, prevent all damage dealt to it by spells that target it");
+for (const [other, spell, want] of [[true, 'Lightning Bolt', 0], [false, 'Lightning Bolt', 3], [true, 'Pyroclasm', 2]]) row(`Bronze Horse: op casts ${spell}${spell === 'Lightning Bolt' ? ' at it' : ''}, ${other ? 'I control Gray Ogre too' : 'no other creature'}: ${want ? want + ' damage marked' : 'the damage is prevented'}`, () => {
+  const H = mk({ me: ['Bronze Horse', 'Gray Ogre', 'Plains x20'], op: [spell, 'Mountain x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); opTurn(H);
+  const bh = H.put('me:Bronze Horse'); if (other) H.put('me:Gray Ogre');
+  H.cast('op:' + spell, spell === 'Lightning Bolt' ? { pool: ['R'], aim: bh } : { pool: ['R', 'C'] }); H.settle();
+  check(`${want} damage on Bronze Horse`, (bh.damage || 0) === want && bh.zone === 'battlefield', [bh.damage, bh.zone, H.log(/Bolt|Pyroclasm|Horse|prevent/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

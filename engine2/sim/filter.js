@@ -309,6 +309,8 @@ function interpretText(text) {
   });
   // T326 (Saruman of Many Colors): "… card with equal or lesser mana value than that spell": the spell the trigger is about
   eat(/\bwith equal or lesser mana value than that spell\b/g, (g, o, src, ref) => !!ref && !!ref.def && (o.def.mv || 0) <= (ref.def.mv || 0));
+  // c5 (Celestial Kirin): "destroy all permanents with that spell's mana value": the spell the trigger is about
+  eat(/\bwith that spell'?s mana value\b/g, (g, o, src, ref) => !!ref && !!ref.def && (o.def.mv || 0) === (ref.def.mv || 0));
   // trip3 (Jailbreak: "… return up to one target permanent card with equal or lesser mana value …"): than the trigger's permanent
   eat(/\bwith equal or lesser mana value(?: than that (?:permanent|creature))?\b/g, (g, o, src, ref) => !!ref && !!ref.def && o !== ref && (o.def.mv || 0) <= (ref.def.mv || 0));
   // Jackdaw Savior: "…another target creature card with lesser mana value [than the creature that died]": the event's creature.

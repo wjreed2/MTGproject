@@ -113,6 +113,9 @@ function classify(e, rd, w0, at, a, def) {
   if (/^put target face-up card (?:they own|that player owns) in exile on the bottom of their library$/.test(w) && a && a.trigger && /combat_damage|deal_combat_damage/.test(String(a.trigger.event || '')) && /\bto a player\b/.test(at)) return set('exile_target', { whose: 'damaged', pos: 'bottom' });
   // T326 (Riftsweeper): "choose target face-up exiled card. its owner shuffles it into their library": anyone's face-up exiled card
   // T326 (Sentinel of Lost Lore): "put target card you don't own in exile that has an Adventure on the bottom of its owner's library"
+  // c5 (Blade of the Swarm): "put target exiled card with warp on the bottom of its owner's library": anyone's face-up exiled card
+  // that has warp (702.185), to the bottom of its owner's library
+  if (/^put target exiled card with warp on the bottom of its owner'?s library$/.test(w)) return set('exile_target', { whose: 'any', pos: 'bottom', kw: 'warp' });
   if (/^put target card you don'?t own in exile that has an adventure on the bottom of its owner'?s library$/.test(w)) return set('exile_target', { whose: 'any', pos: 'bottom', notMine: true, adventure: true });
   if (/^(?:its owner shuffles it into their library)$/.test(w) && /\bchoose target face-up exiled card\. its owner shuffles it into their library\b/.test(lc(at))) return set('exile_target', { whose: 'any', pos: 'shuffle' });
   // T326 (Marchesa, Dealer of Death): "look at the top two cards of your library. Put one of them into your hand and the other

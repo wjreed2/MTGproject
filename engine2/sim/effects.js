@@ -3993,7 +3993,7 @@ const OPS = {
     if (rd.form === 'exile_target' && rd.whose === 'any') {   // T326 (Riftsweeper): anyone's face-up exiled card, shuffled into its owner's library
       const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
       const ownerOf = o => seats.find(h => h.you.exile.includes(o));
-      const fits = o => o && o.zone === 'exile' && !o.faceDown && !!ownerOf(o) && !(rd.notMine && ownerOf(o) === g) && !(rd.adventure && o.def.layout !== 'adventure');   // (T326 Sentinel of Lost Lore: notMine, adventure)
+      const fits = o => o && o.zone === 'exile' && !o.faceDown && !!ownerOf(o) && !(rd.notMine && ownerOf(o) === g) && !(rd.adventure && o.def.layout !== 'adventure') && !(rd.kw && !(o.def.keywords && o.def.keywords.has(rd.kw)));   // (T326 Sentinel of Lost Lore: notMine, adventure; c5 Blade of the Swarm: kw warp)
       const [c] = chosen(g, e, ctx, () => { const cands = seats.flatMap(h => h.you.exile.filter(fits)); if (!cands.length) return [];
         if (g.isHuman && g.pilot.chooseCards) return [].concat(g.pilot.chooseCards(g, cands, 1, null, `${cardName(ctx)}: a face-up exiled card to ${rd.pos === 'bottom' ? 'put on the bottom of' : 'shuffle into'} its owner's library`) || []).slice(0, 1);
         const th = cands.filter(o => ownerOf(o) !== g).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0)); return th.slice(0, 1); });
