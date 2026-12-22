@@ -77,8 +77,10 @@ function descOf(desc) {
   if (!d) return { any: true };
   const parts = d.split(/,? and\/or |,? or |, /).map(x => x.trim().replace(/^(?:a|an) /, '').replace(/^additional /, '')).filter(Boolean);   // (T211: "an additional Plains card" (Tithe) is a Plains card)
   const alts = [];
-  for (const p of parts) {
+  for (let p of parts) {
     const alt = { types: [], notTypes: [], subs: [], supers: [], notSupers: [], colours: [] };
+    // trip3 (Paradox Surveyor): "a land card or a card with {X} in its mana cost": that item's own qualifier (fits xCost)
+    if (/ with \{x\} in its mana cost$/i.test(p)) { alt.xCost = true; p = p.replace(/ with \{x\} in its mana cost$/i, ''); }
     for (const w of p.split(/\s+/)) {
       if (STOP.has(w)) continue;
       if (TYPES.has(w)) alt.types.push(w === 'tribal' ? 'kindred' : w);
@@ -455,6 +457,8 @@ function pickWords(s, rd) {
       let each = null;
       // trip3 (Frontier Seeker): "a Mount creature card or a Plains card": one card that is either (descOf alts), not one of each
       { const om = /^([^,]+?) cards? or an? ([^,]+)$/.exec(f[3] || ''); if (om && (f[2] === 'a' || f[2] === 'an') && !/\band\b/.test(f[3])) f[3] = om[1] + ' or ' + om[2]; }
+      // trip3 (Paradox Surveyor): "a land card or a card with {X} in its mana cost": the qualifier is the second item's (descOf xCost)
+      { const xm = /^(.+?) cards? or an?$/.exec(f[3] || ''); if (xm && (f[2] === 'a' || f[2] === 'an') && /^ with \{x\} in its mana cost$/i.test(f[5] || '')) { f[3] = xm[1] + ' or card with {x} in its mana cost'; f[5] = ''; } }
       if (/\bcards?,? (?:and\/or |or |and )?an? /.test(f[3] || '')) {
         const ws = ((f[2] === 'a' || f[2] === 'an' ? f[2] + ' ' : '') + f[3] + ' card').split(/,? and\/or |,? and |, /).map(x => x.trim().replace(/^(?:a|an) /, '').replace(/ card$/, ''));
         const ds = ws.map(descOf);
@@ -979,6 +983,7 @@ function altFits(a, d) {
   if (a.permanent && !d.isPermanent) return false;
   if (a.historic && !(ty.has('artifact') || sup.has('legendary') || sub.includes('saga'))) return false;
   if (a.manaAb && !((d.manaAbilities || []).length || (d.intrinsicMana || []).length)) return false;
+  if (a.xCost && !/\{X\}/i.test(String((d.cost && d.cost.raw) || ''))) return false;
   return true;
 }
 /** Is there a stated quality (701.23b: the searcher may find fewer), or only a number of cards (701.23d)? */

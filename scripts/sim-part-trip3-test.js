@@ -3117,6 +3117,18 @@ row('Break Out: a 2-drop among the top six enters with haste; a 6-drop goes to h
   }
 });
 
+row('Paradox Surveyor: the X spell (no land among the five) or the land goes to hand; nothing else; the rest to the bottom', () => {
+  for (const [tops, want] of [[['Divination', 'Muse Vortex', 'Lightning Bolt', 'Disenchant', 'Overrun'], 'Muse Vortex'], [['Divination', 'Forest', 'Lightning Bolt', 'Disenchant', 'Overrun'], 'Forest'], [['Divination', 'Grizzly Bears', 'Lightning Bolt', 'Disenchant', 'Overrun'], null]]) {
+    const H = mk({ me: ['Paradox Surveyor'].concat(tops), op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const objs = tops.slice().reverse().map(n => H.put('me:' + n, 'library'));
+    H.put('me:Paradox Surveyor', 'hand'); H.cast('me:Paradox Surveyor', { pool: ['G', 'G', 'U', 'C'] }); H.settle();
+    const inHand = objs.filter(o => o.zone === 'hand').map(o => o.def.name), L = g.you.library, rest = objs.filter(o => o.zone === 'library');
+    check((want || 'nothing') + ' into hand', JSON.stringify(inHand) === JSON.stringify(want ? [want] : []), inHand);
+    check('the rest at the bottom', rest.length === (want ? 4 : 5) && rest.every(o => L.indexOf(o) >= L.length - rest.length), rest.map(o => o.def.name + '@' + L.indexOf(o)));
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
