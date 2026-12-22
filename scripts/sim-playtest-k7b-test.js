@@ -171,7 +171,7 @@ console.log('Harmonize: Synchronized Charge, Winternight Stories, Zenith Festiva
 }
 {
   const c = harm('Winternight Stories');
-  check('Winternight Stories stays flagged by name (discard choice made before the draw)', c.skips.some(r => /discard two cards unless/.test(r)), c.skips);
+  check('Winternight Stories: not flagged (c5 rescan-0930: the discard is chosen after the draw, sim-part-c5 row)', !c.skips.length, c.skips);
   const d = harm('Glacial Dragonhunt');
   check('Glacial Dragonhunt stays flagged by name (reflexive trigger target chosen on cast)', d.skips.some(r => /reflexive trigger/.test(r)), d.skips);
 }
@@ -246,7 +246,7 @@ function fr(name, extra, opExtra, setup, zone) {
   let lib0, h0;
   const c = fr('Viewpoint Synchronization', [], [], x => { lib0 = x.me.you.library.filter(o => o.def.isLand && o.def.supertypes.has('basic')).length; h0 = x.me.you.hand.length; x.bf0 = x.me.bf.filter(o => o.def.isLand).length; });
   const nl = c.me.bf.filter(o => o.def.isLand).slice(c.bf0);
-  check('Viewpoint Synchronization stays flagged by name (the search finds six lands)', c.skips.some(r => /six lands/.test(r)), c.skips);
+  check('Viewpoint Synchronization: not flagged (c5 rescan-0930: the search finds three lands, sim-part-c5 row)', !c.skips.length, c.skips);
   if (0) check('Viewpoint Synchronization for {2}{G}: three basic lands — two onto the battlefield tapped, one into the hand', c.info && c.paid === 3 && nl.length === 2 && nl.every(o => o.tapped && o.def.supertypes.has('basic')) && c.me.you.hand.length === h0 - 1 + 1 && c.me.you.hand.some(o => o.def.supertypes.has('basic')) && !c.skips.length, { p: c.paid, nl: nl.map(o => o.def.name + (o.tapped ? 'T' : '')), h: c.me.you.hand.length - h0, s: c.skips, log: logSince(c.me, c.n0) });
 }
 {
@@ -302,7 +302,7 @@ function fr(name, extra, opExtra, setup, zone) {
   check('for {2}{R}', info && info.cost.generic === 2 && info.cost.pips.join('') === 'R', info && info.cost);
   me.cast(oa, info); me.flush();
   check('untaps the creatures you control that attacked this turn (not the others)', !ra.tapped && hg.tapped, { ra: ra.tapped, hg: hg.tapped });
-  check('Overpowering Attack: only its additional-combat sentence is flagged (its freerunning record taken out)', skipsOf(me, 'Overpowering Attack').length === 1 && /additional combat/.test(skipsOf(me, 'Overpowering Attack')[0]), skipsOf(me, 'Overpowering Attack'));
+  check('Overpowering Attack: nothing flagged (its freerunning record taken out; c5 rescan-0930: its additional combat is played, sim-part-c5 row)', skipsOf(me, 'Overpowering Attack').length === 0, skipsOf(me, 'Overpowering Attack'));
   if (0) check('in your main phase: an additional combat phase (and main phase) after this one', (me.extraCombats || 0) === ec0 + 1, { e: me.extraCombats, log: logSince(me, 0).slice(-400) });
 }
 

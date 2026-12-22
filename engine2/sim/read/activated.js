@@ -339,6 +339,8 @@ function timing(line, limit) {
   } else if (extra) timingClause(t, extra[1].toLowerCase());
   // T326: "You can't activate this ability during combat." (Djinn of Infinite Deceits): any time but combat (Game#activatable)
   if (/\byou can'?t activate this ability during combat\b/i.test(own)) t.notCombat = true;
+  // t326 (Soul Kiss): "Activate no more than three times each turn.": at most N activations of this ability of this object each turn (Game#actTimingWhy, obj.used n<idx>)
+  { const mx = /\bactivate (?:this ability )?no more than (once|twice|(\w+) times) each turn\b/i.exec(own); if (mx) { const n = mx[1].toLowerCase() === 'once' ? 1 : mx[1].toLowerCase() === 'twice' ? 2 : num(mx[2].toLowerCase()); if (n > 0) t.maxTurn = n; } }
   // The data's own limit (sorcery_only, once_each_turn): trusted only where the words do not say otherwise — the data
   // files "Activate only during your turn" as sorcery-only too (Tomb Tyrant), which it is not.
   if (limit === 'sorcery_only' && !(t.instant || t.yourTurn || t.oppTurn || t.step || t.combat || t.beforeAttackers || t.beforeBlockers || t.afterBlockers)) t.sorcery = true;
@@ -631,6 +633,13 @@ function readWith(a, line, selfName) {
   const tm = timing(line, a.activation_limit);
   rd.t = tm.t;
   if (tm.unread) bad.push(tm.unread);
+  // c5c34c (Hakim, Loreweaver: "Activate only … if Hakim isn't enchanted"): the card's own name (full or short) in a condition is
+  // this creature (the clause was lowercased above, so the condition reader cannot tell it is a name)
+  if (selfName && rd.t.conds.length) {
+    const full = String(selfName || '').split(' // ')[0].toLowerCase(), short = full.split(',')[0].trim();
+    const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (short) { const re = new RegExp('^if (?:' + esc(full) + '|' + esc(short) + ') (?=is |isn\'t )'); rd.t.conds = rd.t.conds.map(c => c.replace(re, 'if this creature ')); }
+  }
   if (rd.boast) rd.t.onceTurn = true;
   // T15: forecast (702.57b): "Activate only during your upkeep and only once each turn" is the keyword's own rule (the reminder
   // may be missing from the data's text)

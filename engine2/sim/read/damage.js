@@ -770,7 +770,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // ref is read without the "or a planeswalker" half (effects.js walkerInstead)
   if (!randOpp && /^\s*to that player or a planeswalker that player controls\.?$/.test(toW)) { rd.orWalker = true; toW = ' to that player'; }
   // "…If this spell was kicked, it deals 4 damage instead" (Burst Lightning): the same targets as the damage it replaces
-  if ((/^\s*instead\b/.test(toW) || /^\s*(?:divided as you choose )?among (?:them|those (?:permanents|creatures|targets)(?: and\/or players)?) instead$/.test(toW) || /^\s*to that (?:permanent|creature|planeswalker|target) instead$/.test(toW) || /^instead\b/.test(own) && /^\s*to each of those (?:permanents and\/or players|targets)$/.test(toW) || /^instead\b/.test(own) && /^\s*to that (?:permanent or player|player or permanent|creature or player|target)\b/.test(toW)) && prev && prev.rd && prev.rd.form === 'deal' && prev.rd.to === 'aim') { rd.to = 'same'; return rd; }   // Urza's Rage: "instead it deals 10 damage to that permanent or player"
+  if ((/^\s*instead\b/.test(toW) || /^\s*(?:divided as you choose )?among (?:them|those (?:permanents|creatures|targets)(?: and\/or players)?) instead$/.test(toW) || /^\s*to that (?:permanent|creature|planeswalker|target) instead$/.test(toW) || /^instead\b/.test(own) && /^\s*to each of those (?:permanents and\/or players|targets)$/.test(toW) || /^instead\b/.test(own) && /^\s*to that (?:permanent or player|player or permanent|creature or player|target)\b/.test(toW)
+      || /^if they do\.?$/i.test(String((e.condition && e.condition.text) || '').trim()) && /^\s*to the (?:permanent or player|player or permanent)\.?$/.test(toW)) && prev && prev.rd && prev.rd.form === 'deal' && prev.rd.to === 'aim') { rd.to = 'same'; return rd; }   // (c5c34c, Rhystic Lightning: "If they do, ~ deals 2 damage to the permanent or player": the target the paid-off damage had)   // Urza's Rage: "instead it deals 10 damage to that permanent or player"
   // T326 (Sundering Stroke): "…If at least seven red mana was spent to cast this spell, instead ~ deals 7 damage to each of those
   // permanents and/or players": the full amount to each target the divided damage before it chose
   if (/^instead\b/.test(own) && /^\s*to each of those (?:permanents and\/or players|creatures|targets|permanents)\.?$/.test(toW) && prev && prev.rd && prev.rd.form === 'deal' && prev.rd.to === 'aim') { rd.to = 'same'; return rd; }
@@ -853,6 +854,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // never the event's object (for a "source deals damage" trigger that is the source)
   else if (/^\s*to that (?:permanent|creature|planeswalker) or player\b|^\s*to that player or (?:permanent|creature|planeswalker)\b/.test(toW) && !/\btargets?\b/.test(toW)
     && /\bdeals? [^,.]*\bdamage to (?:a|an|any|another|one or more) (?:permanent|creature|planeswalker|player)s?(?: or (?:permanent|creature|planeswalker|player)s?)?\b/.test(lc(String(hd || '')))) { rd.to = 'it'; rd.it = 'dealt'; }
+  // c5 (Heretic's Punishment: "Choose any target, then mill three cards. This enchantment deals damage to that permanent or player …"):
+  // the target the ability chose (announced with this effect)
+  else if (/^\s*to that permanent or player\b/.test(toW) && /(?:^|:\s*)choose any target\b/.test(lc(String(a && a.text || '')))) { rd.to = 'aim'; rd.aim = { player: 'all', creature: true, planeswalker: true, battle: true, n: 1, min: 1 }; }
   else if (/\bto (?:it|that creature|that permanent|the creature|that planeswalker|that land|that artifact|that token|the token|this creature|them|those creatures)\b/.test(toW) && !/\btargets?\b/.test(toW)) {
     rd.to = 'it';
     rd.it = /\bto (?:it|that creature|the creature)\b/.test(toW) && prev && prev.rd && prev.rd.to === 'aim' ? 'aim' : 'evt';

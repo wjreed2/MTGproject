@@ -230,6 +230,11 @@ function audit(def) {
       if (/\bemblem\b/i.test(own)) { out.push('ward: granted by an emblem: not modelled'); continue; }
       for (const s of own.split(/(?<=\.)\s+(?=[A-Z•])/)) {
         if (!/\bward\b/i.test(s)) continue;
+        // c5 (Shay Cormac): "… lose hexproof, indestructible, protection, shroud, and ward until end of turn": a loss of ward (Game
+        // layer 6 lose:ward drops the keyword, so instances() finds none); (Nowhere to Run) "Ward abilities of those creatures don't
+        // trigger.": read/restriction.js no_ward, asked by trigger() above
+        if (/\blose (?:(?:hexproof|indestructible|protection|shroud|flying|all abilities|[a-z]+),? )*(?:and )?ward until end of turn\.?$/i.test(s) && recs.some(rr => (rr.a.effects || []).some(e => e.op === 'restriction'))) continue;
+        if (/^ward abilities of those creatures don'?t trigger\.?$/i.test(s.trim()) && (d.restrictions || []).concat(recs.map(rr => rr.a)).some(x => /ward abilities of those creatures don'?t trigger/i.test(String(x && x.text || '')))) continue;
         // "Create a 1/1 … token with ward {2}" (Fugitive of the Judoon): the token's own text, read by tokenDef.
         const deepTok = list => (list || []).some(e => (e.op === 'create_token' && e.token && printedLines(e.token.abilities_text || '').some(x => parseCost2(x, ''))) || deepTok(e.sub));
         if (/\btokens? with ward\b/i.test(s) && recs.some(rr => deepTok(rr.a.effects))) continue;

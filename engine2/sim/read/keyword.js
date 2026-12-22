@@ -1250,6 +1250,8 @@ function ownRecord(def, a) {
   if (a && /^start your engines!?\s*(\([^)]*\))?\s*$/i.test(String(a.text || '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has('start your engines!') && kw(def, 'start your engines!')) return true;
   // K3: the data's own spelled-out copy of a read extort / myriad / mentor / living weapon (the rules' record runs instead:
   // cards.js keywordTriggers, Game#combatPhase, Game#_entered)
+  // c5 (Craw Giant): a read rampage's spelled-out trigger ("Rampage 2"; Game#dispatchBlocks queues the keyword's, cards.js drops the copy)
+  if (def && def.keywords && def.keywords.has && a && a.kind === 'triggered' && def.keywords.has('rampage') && /^rampage \d+\s*(?:\([^)]*\))?$/i.test(String(a.text || '').trim()) && kw(def, 'rampage')) return true;
   if (def && def.keywords && def.keywords.has && a && a.kind === 'triggered') for (const k of ['extort', 'myriad', 'mentor', 'living weapon']) if (def.keywords.has(k) && new RegExp('^' + k + '\\b', 'i').test(String(a.text || '').trim()) && kw(def, k)) return true;
   // T326 (Lukka, Bound to Ruin): the data's spelled-out compleated replacement ("Compleated" + "If life was paid, this planeswalker
   // enters with two fewer loyalty counters"): Game#_entered runs the keyword's (obj.phyLife, 702.150a)

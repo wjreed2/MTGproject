@@ -31921,5 +31921,366 @@ row("Acidic Dagger on an attacking Hill Giant: the blocking Serra Angel (3/3 dam
   check('Serra Angel destroyed by the Dagger trigger; the Giant died to 4 damage, so the Dagger is gone too', sa.zone !== 'battlefield' && hg.zone !== 'battlefield' && ad.zone !== 'battlefield', [sa.zone, hg.zone, ad.zone, H.log(/Dagger|Serra|Giant|destroy|sacrific/i, 10)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 74: Vectis Dominator, Barreling Attack)
+console.log("Vectis Dominator: {T}: tap target creature unless its controller pays 2 life");
+row("Vectis Dominator on an opponent at 20 life: they pay 2 life, Serra Angel stays untapped", () => {
+  const H = mk({ me: ['Vectis Dominator'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const vd = H.put('me:Vectis Dominator'), sa = H.put('op:Serra Angel'); vd.sick = false;
+  const og = H.G('op'), l0 = og.you.life;
+  H.activate('me:Vectis Dominator', 0, { aim: 'op:Serra Angel', keepTurn: true }); H.settle();
+  check('paid 2, untapped', og.you.life === l0 - 2 && !sa.tapped, [l0, og.you.life, sa.tapped, H.log(/Vectis|Serra|life/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Vectis Dominator on an opponent at 11 life: they keep the life, Serra Angel is tapped", () => {
+  const H = mk({ me: ['Vectis Dominator'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const vd = H.put('me:Vectis Dominator'), sa = H.put('op:Serra Angel'); vd.sick = false;
+  const og = H.G('op'); og.you.life = 11; og.dirty && og.dirty();
+  H.activate('me:Vectis Dominator', 0, { aim: 'op:Serra Angel', keepTurn: true }); H.settle();
+  check('tapped, life 11', og.you.life === 11 && sa.tapped, [og.you.life, sa.tapped, H.log(/Vectis|Serra|life/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Barreling Attack: target creature gains trample until end of turn; when that creature becomes blocked this turn, it gets +1/+1 until end of turn for each creature blocking it");
+row("Barreling Attack on Hill Giant, blocked by two Elite Vanguards: 5/5 trample", () => {
+  const H = mk({ me: ['Barreling Attack', 'Hill Giant'], op: ['Elite Vanguard', 'Savannah Lions'], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant'), ev = H.put('op:Elite Vanguard'), sl = H.put('op:Savannah Lions'); hg.sick = false;
+  let pt0 = null, pt1 = null;
+  H.turn('me', { main1: () => { H.cast('me:Barreling Attack', { aim: 'me:Hill Giant', keepTurn: true }); H.settle(); pt0 = H.pt('me:Hill Giant'); }, attack: [['me:Hill Giant', 'op']], afterBlocks: () => { pt1 = H.pt('me:Hill Giant'); } }, { op: { blocks: { 'op:Elite Vanguard': 'me:Hill Giant', 'op:Savannah Lions': 'me:Hill Giant' } } });
+  const gl = H.log(/Barreling|Giant|Vanguard|Lions|\+1\/\+1|gets/i, 12);
+  check('Giant was 3/3 before the block; both blockers died; the Giant (5/5 after the block) survived 4 damage', String(pt0).startsWith('3/3') && ev.zone !== 'battlefield' && sl.zone !== 'battlefield' && hg.zone === 'battlefield', [pt0, pt1, ev.zone, sl.zone, hg.zone, gl]);
+  check('trample: 5 power, 1 lethal to each 1-toughness blocker, 3 to op', H.G('op').you.life === 37, [H.G('op').you.life, gl]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Barreling Attack: unblocked, the Giant stays 3/3", () => {
+  const H = mk({ me: ['Barreling Attack', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant'); hg.sick = false;
+  H.turn('me', { main1: () => { H.cast('me:Barreling Attack', { aim: 'me:Hill Giant', keepTurn: true }); H.settle(); }, attack: [['me:Hill Giant', 'op']] }, {});
+  check('3 damage to op', H.G('op').you.life === 37, [H.G('op').you.life]);
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 74: Insubordination)
+console.log("Insubordination: at the beginning of the end step of enchanted creature's controller, 2 damage to that player unless that creature attacked this turn");
+row("Insubordination on op's Hill Giant that stays home: op takes 2 at their end step", () => {
+  const H = mk({ me: ['Insubordination'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'), og = H.G('op');
+  H.cast('me:Insubordination', { aim: 'op:Hill Giant', keepTurn: true }); H.settle();
+  const l0 = og.you.life;
+  H.turn('op', { main1: () => {} });
+  check('op lost 2', og.you.life === l0 - 2, [l0, og.you.life, H.log(/Insubordination|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Insubordination: the Giant attacks, so no damage", () => {
+  const H = mk({ me: ['Insubordination', 'Lightning Bolt'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'), og = H.G('op'); hg.sick = false;
+  H.cast('me:Insubordination', { aim: 'op:Hill Giant', keepTurn: true }); H.settle();
+  const l0 = og.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('op life unchanged', og.you.life === l0, [l0, og.you.life, H.log(/Insubordination|Giant|damage/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Insubordination: my own end step does not trigger it (the Giant is op's)", () => {
+  const H = mk({ me: ['Insubordination'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'), og = H.G('op');
+  H.cast('me:Insubordination', { aim: 'op:Hill Giant', keepTurn: true }); H.settle();
+  const l0 = og.you.life;
+  H.turn('me', { main1: () => {} });
+  check('op life unchanged', og.you.life === l0, [l0, og.you.life]);
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 74: Seraph)
+console.log("Seraph: whenever a creature dealt damage by this creature this turn dies, put that card onto the battlefield under your control at the beginning of the next end step; sacrifice the creature when you lose control of this creature");
+row("Seraph kills a blocking Suntail Hawk: it returns under my control; op takes Seraph with Control Magic: the Hawk is sacrificed", () => {
+  const H = mk({ me: ['Seraph'], op: ['Suntail Hawk', 'Control Magic'], op2: [] }, { ai: true, cards });
+  const se = H.put('me:Seraph'), ev = H.put('op:Suntail Hawk'), g = H.G('me'); se.sick = false;
+  H.turn('me', { attack: [['me:Seraph', 'op']] }, { op: { blocks: { 'op:Suntail Hawk': 'me:Seraph' } } });
+  const mine = g.bf.find(o => o.def.name === 'Suntail Hawk');
+  check('Hawk on my battlefield after the end step', !!mine, [H.log(/Seraph|Hawk|battlefield/i, 10)]);
+  H.cast('op:Control Magic', { aim: 'me:Seraph', keepTurn: true }); H.settle();
+  check('op controls Seraph; my Hawk is sacrificed', H.G('op').bf.some(o => o.def.name === 'Seraph') && !g.bf.some(o => o.def.name === 'Suntail Hawk'), [H.log(/Seraph|Hawk|sacrific|control/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Seraph's returned Suntail Hawk is sacrificed when Seraph is Murdered (leaving is losing control)", () => {
+  const H = mk({ me: ['Seraph'], op: ['Suntail Hawk', 'Murder'], op2: [] }, { ai: true, cards });
+  const se = H.put('me:Seraph'), sh = H.put('op:Suntail Hawk'), g = H.G('me'); se.sick = false;
+  H.turn('me', { attack: [['me:Seraph', 'op']] }, { op: { blocks: { 'op:Suntail Hawk': 'me:Seraph' } } });
+  check('Hawk is mine', g.bf.some(o => o.def.name === 'Suntail Hawk'), [H.log(/Seraph|Hawk/i, 8)]);
+  H.cast('op:Murder', { aim: 'me:Seraph', keepTurn: true }); H.settle();
+  check('Seraph gone; Hawk sacrificed to its owner\'s graveyard', se.zone !== 'battlefield' && !g.bf.some(o => o.def.name === 'Suntail Hawk') && H.G('op').you.graveyard.some(o => o.def.name === 'Suntail Hawk'), [H.log(/Seraph|Hawk|sacrific/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 74: Flying Drone)
+console.log("Flying Drone: {1}{U},{T}: draw, then discard; costs {1}{U} less if another creature with flying entered the battlefield under your control this turn");
+row("Flying Drone with no pool: can't activate; after Suntail Hawk enters this turn, it activates for free", () => {
+  const H = mk({ me: ['Flying Drone', 'Suntail Hawk'], op: [], op2: [] }, { ai: true, cards });
+  const fd = H.put('me:Flying Drone'), g = H.G('me'); fd.sick = false;
+  const rec = fd.def.activated[0];
+  const before = !!g.activatable(fd, rec);
+  H.cast('me:Suntail Hawk', { keepTurn: true }); H.settle();
+  const after = !!g.activatable(fd, rec);
+  check('not before, free after', !before && after, [before, after]);
+  const h0 = g.you.hand.length, gy0 = g.you.graveyard.length;
+  H.activate('me:Flying Drone', 0, { keepTurn: true }); H.settle();
+  check('looted: hand same, one more in graveyard, Drone tapped', g.you.hand.length === h0 && g.you.graveyard.length === gy0 + 1 && fd.tapped, [h0, g.you.hand.length, gy0, g.you.graveyard.length, fd.tapped, H.log(/Drone|draw|discard/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Flying Drone: a creature without flying (Hill Giant) entering does not cut the cost", () => {
+  const H = mk({ me: ['Flying Drone', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const fd = H.put('me:Flying Drone'), g = H.G('me'); fd.sick = false;
+  H.cast('me:Hill Giant', { keepTurn: true }); H.settle();
+  check('still not activatable with no mana', !g.activatable(fd, fd.def.activated[0]), []);
+});
+row("Flying Drone: a flyer that entered last turn does not count", () => {
+  const H = mk({ me: ['Flying Drone', 'Suntail Hawk'], op: [], op2: [] }, { ai: true, cards });
+  const fd = H.put('me:Flying Drone'), g = H.G('me'); fd.sick = false;
+  H.cast('me:Suntail Hawk', { keepTurn: true }); H.settle();
+  H.turn('op', { main1: () => {} });
+  check('not activatable on the next turn with no mana', !g.activatable(fd, fd.def.activated[0]), []);
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 74: Soul Kiss)
+console.log("Soul Kiss: {B}, Pay 1 life: enchanted creature gets +2/+2 until end of turn; activate no more than three times each turn");
+row("Soul Kiss on Hill Giant: three activations make it 9/9 for 3 life; a fourth can't be activated", () => {
+  const H = mk({ me: ['Soul Kiss', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant'), g = H.G('me');
+  H.cast('me:Soul Kiss', { aim: 'me:Hill Giant', keepTurn: true }); H.settle();
+  const sk = g.bf.find(o => o.def.name === 'Soul Kiss'), l0 = g.you.life;
+  for (let i = 0; i < 3; i++) H.activate('me:Soul Kiss', 0, { pool: ['B'], keepTurn: true });
+  const pt = H.pt('me:Hill Giant');
+  g.you.pool.push('B'); const fourth = !!g.activatable(sk, sk.def.activated[0]); g.you.pool.length = 0;
+  check('9/9, 3 life paid, no fourth', String(pt).startsWith('9/9') && g.you.life === l0 - 3 && !fourth, [pt, l0, g.you.life, fourth, H.log(/Soul Kiss|Giant/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Soul Kiss: the limit resets the next turn", () => {
+  const H = mk({ me: ['Soul Kiss', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant'), g = H.G('me');
+  H.cast('me:Soul Kiss', { aim: 'me:Hill Giant', keepTurn: true }); H.settle();
+  const sk = g.bf.find(o => o.def.name === 'Soul Kiss');
+  for (let i = 0; i < 3; i++) H.activate('me:Soul Kiss', 0, { pool: ['B'], keepTurn: true });
+  let again = false;
+  H.turn('me', { main1: () => { g.you.pool.push('B'); again = !!g.activatable(sk, sk.def.activated[0]); g.you.pool.length = 0; } });
+  check('activatable again', again, []);
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 75: Thirsting Axe)
+console.log("Thirsting Axe: equipped creature gets +4/+0; at the beginning of your end step, if equipped creature didn't deal combat damage to a creature this turn, sacrifice it");
+row("Thirsting Axe on Hill Giant that doesn't fight a creature: the Giant is sacrificed at my end step", () => {
+  const H = mk({ me: ['Thirsting Axe', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const ax = H.put('me:Thirsting Axe'), hg = H.put('me:Hill Giant'); ax.attachedTo = hg; H.G('me').dirty();
+  const pt = H.pt('me:Hill Giant');
+  H.turn('me', { main1: () => {} });
+  check('7/3 with the Axe, then sacrificed', String(pt).startsWith('7/3') && hg.zone !== 'battlefield', [pt, hg.zone, H.log(/Axe|Giant|sacrific/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Thirsting Axe: the Giant kills a blocking Elite Vanguard: it stays", () => {
+  const H = mk({ me: ['Thirsting Axe', 'Hill Giant'], op: ['Elite Vanguard'], op2: [] }, { ai: true, cards });
+  const ax = H.put('me:Thirsting Axe'), hg = H.put('me:Hill Giant'), ev = H.put('op:Elite Vanguard'); ax.attachedTo = hg; hg.sick = false; H.G('me').dirty();
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Elite Vanguard': 'me:Hill Giant' } } });
+  check('Giant stays', hg.zone === 'battlefield' && ev.zone !== 'battlefield', [hg.zone, ev.zone, H.log(/Axe|Giant|sacrific/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Thirsting Axe: combat damage to a player only does not count", () => {
+  const H = mk({ me: ['Thirsting Axe', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const ax = H.put('me:Thirsting Axe'), hg = H.put('me:Hill Giant'); ax.attachedTo = hg; hg.sick = false; H.G('me').dirty();
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('Giant sacrificed', hg.zone !== 'battlefield', [hg.zone, H.log(/Axe|Giant|sacrific/i, 6)]);
+});
+row("Thirsting Axe unattached: nothing happens at my end step", () => {
+  const H = mk({ me: ['Thirsting Axe', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const ax = H.put('me:Thirsting Axe'), hg = H.put('me:Hill Giant');
+  H.turn('me', { main1: () => {} });
+  check('Giant stays, Axe stays', hg.zone === 'battlefield' && ax.zone === 'battlefield', [hg.zone, ax.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 75: Rhystic Syphon)
+console.log("Rhystic Syphon: unless target player pays {3}, that player loses 5 life and you gain 5 life");
+row("Rhystic Syphon at an opponent with no mana: they lose 5, I gain 5", () => {
+  const H = mk({ me: ['Rhystic Syphon'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), l0 = g.you.life, o0 = og.you.life;
+  H.cast('me:Rhystic Syphon', { aim: 'op', keepTurn: true }); H.settle();
+  check('-5 / +5', og.you.life === o0 - 5 && g.you.life === l0 + 5, [o0, og.you.life, l0, g.you.life, H.log(/Syphon|pays|life/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Rhystic Syphon at an opponent with three untapped Islands: they pay, nothing else", () => {
+  const H = mk({ me: ['Rhystic Syphon'], op: ['Island', 'Island', 'Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'); H.put('op:Island'); H.put('op:Island'); H.put('op:Island');
+  const l0 = g.you.life, o0 = og.you.life;
+  H.cast('me:Rhystic Syphon', { aim: 'op', keepTurn: true }); H.settle();
+  check('paid: life unchanged, Islands tapped', og.you.life === o0 && g.you.life === l0 && og.bf.filter(o => o.def.name === 'Island').every(o => o.tapped), [o0, og.you.life, l0, g.you.life, H.log(/Syphon|pays|life|Island/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 75: Tourach's Chant, Thelon's Chant)
+console.log("Tourach's Chant: whenever a player puts a Forest onto the battlefield, 3 damage to that player unless they put a -1/-1 counter on a creature they control");
+row("Tourach's Chant: op plays a Forest with Hill Giant out: a -1/-1 counter on the Giant, no damage", () => {
+  const H = mk({ me: ["Tourach's Chant"], op: ['Forest', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put("me:Tourach's Chant"); const hg = H.put('op:Hill Giant'), og = H.G('op'), l0 = og.you.life;
+  H.turn('op', { main1: () => { const f = og.you.hand.find(o => o.def.name === 'Forest') || H.find('op:Forest'); og.playLand ? og.playLand(f) : og.move(f, 'battlefield'); H.settle(); } });
+  check('counter on the Giant, life unchanged', ((hg.counters || {})['-1/-1'] || 0) === 1 && og.you.life === l0, [hg.counters, l0, og.you.life, H.log(/Chant|Forest|counter|damage/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Tourach's Chant: op plays a Forest with no creature: 3 damage", () => {
+  const H = mk({ me: ["Tourach's Chant"], op: ['Forest'], op2: [] }, { ai: true, cards });
+  H.put("me:Tourach's Chant"); const og = H.G('op'), l0 = og.you.life;
+  H.turn('op', { main1: () => { const f = og.you.hand.find(o => o.def.name === 'Forest') || H.find('op:Forest'); og.playLand ? og.playLand(f) : og.move(f, 'battlefield'); H.settle(); } });
+  check('op took 3', og.you.life === l0 - 3, [l0, og.you.life, H.log(/Chant|Forest|damage/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Thelon's Chant: the same for a Swamp");
+row("Thelon's Chant: op plays a Swamp with only Elite Vanguard (toughness 1): op takes 3 rather than lose it", () => {
+  const H = mk({ me: ["Thelon's Chant"], op: ['Swamp', 'Elite Vanguard'], op2: [] }, { ai: true, cards });
+  H.put("me:Thelon's Chant"); const ev = H.put('op:Elite Vanguard'), og = H.G('op'), l0 = og.you.life;
+  H.turn('op', { main1: () => { const f = og.you.hand.find(o => o.def.name === 'Swamp') || H.find('op:Swamp'); og.playLand ? og.playLand(f) : og.move(f, 'battlefield'); H.settle(); } });
+  check('op took 3, Vanguard alive', og.you.life === l0 - 3 && ev.zone === 'battlefield', [l0, og.you.life, ev.zone, H.log(/Chant|Swamp|damage|counter/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Tourach's Chant: I play a Forest with my Hill Giant out: the counter goes on my Giant", () => {
+  const H = mk({ me: ["Tourach's Chant", 'Forest', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.put("me:Tourach's Chant"); const hg = H.put('me:Hill Giant'), g = H.G('me'), l0 = g.you.life;
+  const f = H.find('me:Forest'); g.move(f, 'hand'); g.playLand(g.you.hand.find(o => o.def.name === 'Forest')); H.settle();
+  check('my Giant has the counter, my life unchanged', ((hg.counters || {})['-1/-1'] || 0) === 1 && g.you.life === l0, [hg.counters, l0, g.you.life, H.log(/Chant|Forest|counter|damage/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 75: Harvest Wurm)
+console.log("Harvest Wurm: when it enters, sacrifice it unless you return a basic land card from your graveyard to your hand");
+row("Harvest Wurm with a Forest in my graveyard: the Forest comes back to hand, the Wurm stays", () => {
+  const H = mk({ me: ['Harvest Wurm', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), f = H.find('me:Forest'); g.move(f, 'graveyard');
+  H.cast('me:Harvest Wurm', { keepTurn: true }); H.settle();
+  const hw = g.bf.find(o => o.def.name === 'Harvest Wurm');
+  check('Wurm on the battlefield, Forest in hand', !!hw && g.you.hand.some(o => o.def.name === 'Forest') && !g.you.graveyard.some(o => o.def.name === 'Forest'), [!!hw, H.log(/Wurm|Forest|sacrific|returns/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Harvest Wurm with an empty graveyard: sacrificed", () => {
+  const H = mk({ me: ['Harvest Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Harvest Wurm', { keepTurn: true }); H.settle();
+  check('Wurm sacrificed', !g.bf.some(o => o.def.name === 'Harvest Wurm') && g.you.graveyard.some(o => o.def.name === 'Harvest Wurm'), [H.log(/Wurm|sacrific/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Harvest Wurm with only a Lightning Bolt in the graveyard: sacrificed", () => {
+  const H = mk({ me: ['Harvest Wurm', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.move(H.find('me:Lightning Bolt'), 'graveyard');
+  H.cast('me:Harvest Wurm', { keepTurn: true }); H.settle();
+  check('Wurm sacrificed, Bolt stays in the graveyard', !g.bf.some(o => o.def.name === 'Harvest Wurm') && g.you.graveyard.some(o => o.def.name === 'Lightning Bolt'), [H.log(/Wurm|sacrific/i, 8)]);
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 75: Curse Artifact)
+console.log("Curse Artifact: at the beginning of the upkeep of enchanted artifact's controller, 2 damage to that player unless they sacrifice that artifact");
+row("Curse Artifact on op's Mind Stone (mana value 2) at 40 life: op takes 2, keeps it", () => {
+  const H = mk({ me: ['Curse Artifact'], op: ['Mind Stone'], op2: [] }, { ai: true, cards });
+  const ms = H.put('op:Mind Stone'), og = H.G('op');
+  H.cast('me:Curse Artifact', { aim: 'op:Mind Stone', keepTurn: true }); H.settle();
+  const l0 = og.you.life;
+  H.turn('op', { main1: () => {} });
+  check('op took 2, Mind Stone stays', og.you.life === l0 - 2 && ms.zone === 'battlefield', [l0, og.you.life, ms.zone, H.log(/Curse|Mind Stone|damage|sacrific/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Curse Artifact on op's Mind Stone with op at 9 life: op sacrifices it", () => {
+  const H = mk({ me: ['Curse Artifact'], op: ['Mind Stone'], op2: [] }, { ai: true, cards });
+  const ms = H.put('op:Mind Stone'), og = H.G('op');
+  H.cast('me:Curse Artifact', { aim: 'op:Mind Stone', keepTurn: true }); H.settle();
+  og.you.life = 9; og.dirty && og.dirty();
+  H.turn('op', { main1: () => {} });
+  check('op at 9, Mind Stone gone, Curse gone with it', og.you.life === 9 && ms.zone !== 'battlefield', [og.you.life, ms.zone, H.log(/Curse|Mind Stone|damage|sacrific/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Curse Artifact: my upkeep does not trigger it", () => {
+  const H = mk({ me: ['Curse Artifact'], op: ['Mind Stone'], op2: [] }, { ai: true, cards });
+  const ms = H.put('op:Mind Stone'), og = H.G('op');
+  H.cast('me:Curse Artifact', { aim: 'op:Mind Stone', keepTurn: true }); H.settle();
+  const l0 = og.you.life;
+  H.turn('me', { main1: () => {} });
+  check('op life unchanged', og.you.life === l0, [l0, og.you.life]);
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 76: Lumengrid Augur)
+console.log("Lumengrid Augur: {1},{T}: target player draws a card, then discards a card; if that player discards an artifact card this way, untap this creature");
+const augurRun = (top) => {
+  const H = mk({ me: ['Lumengrid Augur'], op: [top], op2: [] }, { ai: true, cards });
+  const la = H.put('me:Lumengrid Augur'), og = H.G('op'); la.sick = false;
+  for (const o of og.you.hand.slice()) og.move(o, 'library');
+  const c = H.find('op:' + top); og.you.library.splice(og.you.library.indexOf(c), 1); og.you.library.unshift(c);
+  return { H, la, og, c };
+};
+row("Lumengrid Augur at op whose only card drawn is Mind Stone: they discard it, the Augur untaps", () => {
+  const { H, la, og } = augurRun('Mind Stone');
+  H.activate('me:Lumengrid Augur', 0, { pool: ['C'], aim: 'op', keepTurn: true }); H.settle();
+  const gone = og.you.graveyard.some(o => o.def.name === 'Mind Stone');
+  check(gone ? 'Mind Stone discarded and the Augur untapped' : 'setup: Mind Stone not the card discarded', gone && !la.tapped, [gone, la.tapped, og.you.hand.map(o => o.def.name), H.log(/Augur|draw|discard|untap/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Lumengrid Augur at op who discards a Lightning Bolt: the Augur stays tapped", () => {
+  const { H, la, og } = augurRun('Lightning Bolt');
+  H.activate('me:Lumengrid Augur', 0, { pool: ['C'], aim: 'op', keepTurn: true }); H.settle();
+  const gone = og.you.graveyard.some(o => o.def.name === 'Lightning Bolt');
+  check('Bolt discarded, Augur tapped', gone && la.tapped, [gone, la.tapped, og.you.hand.map(o => o.def.name), H.log(/Augur|draw|discard|untap/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 76: Cosmic Horror)
+console.log("Cosmic Horror: at the beginning of your upkeep, destroy this creature unless you pay {3}{B}{B}{B}; if it is destroyed this way, it deals 7 damage to you");
+row("Cosmic Horror with no mana at my upkeep: destroyed, 7 damage to me", () => {
+  const H = mk({ me: ['Cosmic Horror'], op: [], op2: [] }, { ai: true, cards });
+  const ch = H.put('me:Cosmic Horror'), g = H.G('me'), l0 = g.you.life;
+  H.turn('me', { main1: () => {} });
+  check('gone, -7', ch.zone !== 'battlefield' && g.you.life === l0 - 7, [ch.zone, l0, g.you.life, H.log(/Cosmic|destroy|damage|pay/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Cosmic Horror with six Swamps: paid, it stays, no damage", () => {
+  const H = mk({ me: ['Cosmic Horror', 'Swamp'], op: [], op2: [] }, { ai: true, cards });
+  const ch = H.put('me:Cosmic Horror'), g = H.G('me'); for (let i = 0; i < 6; i++) H.put('me:Swamp');
+  const l0 = g.you.life;
+  H.turn('me', { main1: () => {} });
+  check('stays, life same', ch.zone === 'battlefield' && g.you.life === l0, [ch.zone, l0, g.you.life, H.log(/Cosmic|destroy|damage|pay/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 76: Nafs Asp, Glass Asp)
+console.log("Nafs Asp / Glass Asp: whenever it deals (combat) damage to a player, that player loses N life at the beginning of their next draw step unless they pay {M} before that step");
+const aspRow = (asp, n, lands) => {
+  const H = mk({ me: [asp], op: lands ? ['Island'] : [], op2: [] }, { ai: true, cards });
+  const a = H.put('me:' + asp), og = H.G('op'); a.sick = false;
+  if (lands) for (let i = 0; i < lands; i++) H.put('op:Island');
+  const p = (H.G('me').chars(a).power) | 0;
+  const l0 = og.you.life;
+  H.turn('me', { attack: [['me:' + asp, 'op']] });
+  const l1 = og.you.life;
+  H.turn('op', { main1: () => {} });
+  return { H, l0, l1, l2: og.you.life, p };
+};
+row("Nafs Asp hits op with no lands: op loses 1 more at their draw step", () => {
+  const { H, l0, l1, l2, p } = aspRow('Nafs Asp', 1, 0);
+  check('combat damage, then 1 at the draw step', l1 === l0 - p && l2 === l1 - 1, [l0, l1, l2, p, H.log(/Asp|draw step|loses|pay/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Nafs Asp hits op with an Island: op pays {1} at the draw step, no loss", () => {
+  const { H, l0, l1, l2, p } = aspRow('Nafs Asp', 1, 1);
+  check('no further loss', l1 === l0 - p && l2 === l1, [l0, l1, l2, p, H.log(/Asp|draw step|loses|pay/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Glass Asp hits op with no lands: op loses 2 more at their draw step", () => {
+  const { H, l0, l1, l2, p } = aspRow('Glass Asp', 2, 0);
+  check('combat damage, then 2 at the draw step', l1 === l0 - p && l2 === l1 - 2, [l0, l1, l2, p, H.log(/Asp|draw step|loses|pay/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 76: Elspeth's Devotee)
+console.log("Elspeth's Devotee: when it enters, you may search your library and/or graveyard for a card named Elspeth, Undaunted Hero, reveal it, and put it into your hand");
+row("Elspeth's Devotee: Elspeth in my graveyard comes to my hand", () => {
+  const H = mk({ me: ["Elspeth's Devotee", 'Elspeth, Undaunted Hero'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), el = H.find('me:Elspeth, Undaunted Hero'); g.move(el, 'graveyard');
+  H.cast("me:Elspeth's Devotee", { keepTurn: true }); H.settle();
+  check('Elspeth in hand', g.you.hand.some(o => o.def.name === 'Elspeth, Undaunted Hero') && !g.you.graveyard.some(o => o.def.name === 'Elspeth, Undaunted Hero'), [H.log(/Devotee|Elspeth|search/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Elspeth's Devotee: Elspeth in my library comes to my hand", () => {
+  const H = mk({ me: ["Elspeth's Devotee", 'Elspeth, Undaunted Hero'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), el = H.find('me:Elspeth, Undaunted Hero'); g.move(el, 'library');
+  H.cast("me:Elspeth's Devotee", { keepTurn: true }); H.settle();
+  check('Elspeth in hand', g.you.hand.some(o => o.def.name === 'Elspeth, Undaunted Hero') && !g.you.library.some(o => o.def.name === 'Elspeth, Undaunted Hero'), [H.log(/Devotee|Elspeth|search/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326, 22 Dec day, batch 77: Pit Imp, released by e3e415)
+console.log("Pit Imp: {B}: +1/+0 until end of turn; activate no more than twice each turn");
+row("Pit Imp: two activations make it 2/1; a third can't be activated; the next turn it can again", () => {
+  const H = mk({ me: ['Pit Imp'], op: [], op2: [] }, { ai: true, cards });
+  const pi = H.put('me:Pit Imp'), g = H.G('me'), rec = pi.def.activated[0];
+  for (let i = 0; i < 2; i++) H.activate('me:Pit Imp', 0, { pool: ['B'], keepTurn: true });
+  const pt = H.pt('me:Pit Imp');
+  g.you.pool.push('B'); const third = !!g.activatable(pi, rec); g.you.pool.length = 0;
+  let again = false;
+  H.turn('me', { main1: () => { g.you.pool.push('B'); again = !!g.activatable(pi, rec); g.you.pool.length = 0; } });
+  check('2/1, no third, again next turn', String(pt).startsWith('2/1') && !third && again, [pt, third, again]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

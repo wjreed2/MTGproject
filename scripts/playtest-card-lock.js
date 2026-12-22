@@ -158,6 +158,9 @@ function useGaps(def) {
   // reads false on an empty board can be null in play, whatever branch.js isRead says (it matched the words, the engine cannot answer)
   const pnul = (cond, ctx) => { let p; try { p = popGame(); } catch (_) { return false; }
     const po = { def, zone: 'battlefield', id: -1, counters: {}, owner: p, controller: p, home: p };
+    // (t326 Insubordination: an Aura on the battlefield is attached to something (303.4c, 704.5m): on the table with permanents it
+    // is attached to a creature there, so a condition about its host ('unless that creature attacked this turn') is asked of one)
+    if (def.isAura && !po.attachedTo) po.attachedTo = p.bf.find(o => p.isCreature(o)) || null;
     try { return F.condition(p, cond, Object.assign({ src: po }, ctx)) === null; } catch (e) { thrown.add((cond && cond.text) + ' (' + (e && e.message) + ')'); return false; } };
   const nul = (cond, ctx) => nul0(cond, ctx) || pnul(cond, ctx);
   // D1c narrowing (P33d): a reading about the step just before it in the same ability ("If you discarded a nonland card" after a
@@ -188,7 +191,7 @@ function useGaps(def) {
   // pay N life / sacrifice a …" (the um pattern, copied), "unless a player has this deal N damage" (RB.flow 18)): it then reaches
   // F.condition, and null there is the same 'condition: unless …' skip.
   const spellStatic = a => a.kind === 'static' && def.isPermanent === false;
-  const UNLESS_OWN = [/unless (?:that player|they|its controller|an opponent|target opponent|that opponent|that spell'?s controller|that creature'?s controller) pays? (?:\{[^}]+\})+/i, /(?:that player|they|that opponent|the player) may pay (?:\{[^}]+\})+\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i];
+  const UNLESS_OWN = [/\bunless (?:they|the player|that player) puts? a -1\/-1 counter on a creature they control\b/i, /unless (?:that player|they|its controller|an opponent|target opponent|target player|that opponent|that spell'?s controller|that creature'?s controller|that permanent'?s controller or that player) pays? (?:\{[^}]+\})+/i, /(?:that player|they|that opponent|the player) may pay (?:\{[^}]+\})+\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i];
   const UM = /^unless you (?:discard (a|an|one|two|three) cards?|pay ((?:\{[^}]+\})+)(?: for each [^.,]+)?|pay (\d+) life|sacrifice an? (land|creature|artifact|enchantment|permanent))(?![a-z])/i;
   // a keyword's own cost words ("unless you pay its echo cost", "its upkeep cost" of cumulative upkeep, "pay its splice cost"): the keyword runs it
   const kwCost = t => { const ks = def.keywords && typeof def.keywords.keys === 'function' ? [...def.keywords.keys()].map(k => String(k).toLowerCase()) : [];

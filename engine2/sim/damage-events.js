@@ -114,15 +114,28 @@ function synthTry(g, src, rec, sp, wide) {
   if (wide) {
     const { tokenDef } = require('./cards');
     sources.push([{ id: 'synth-spell', home: g, zone: 'stack', def: tokenDef({ name: 'Shock', types: 'Instant', colors: ['R'] }) }, g]);
+    // c5c34c: a stand-in source of the kinds heads name (never on the battlefield, like the Shock): a colorless 2/2 artifact creature
+    // Vampire Ally Spider Pirate Vehicle with deathtouch and skulk, renowned, its controller's commander
+    { const sd = tokenDef({ name: 'Stand-in', types: 'Artifact Creature — Vampire Ally Spider Pirate Vehicle', pt: '2/2', colors: [], abilities_text: 'Deathtouch' }); if (sd.keywords && !sd.keywords.has('skulk')) sd.keywords.set('skulk', null);   // (a token's words give no skulk)
+      for (const h of games) sources.push([{ id: 'synth-standin-' + h.seat, home: h, zone: 'battlefield', def: sd, counters: null, isCommander: true, renowned: true, standIn: true }, h]); }
     for (const h of games) for (const o of h.you.library) if (o.def.isCreature) sources.push([o, h]);
   }
-  const players = games.map(h => h).concat(T ? [] : g.opps);
+  // (c5c34c, Hoard Hauler "deals combat damage to a player, create a Treasure token for each artifact they control": an opponent
+  // first; a source's own controller only when no other player fits)
+  const players = games.filter(h => h !== g).concat(games.includes(g) ? [g] : []).concat(T ? [] : g.opps);
   const tos = [[src, null], src.attachedTo ? [src.attachedTo, null] : null].filter(Boolean).concat(objs.map(([o]) => [o, null])).concat(players.map(p => [null, p]));
+  // c5c34c (Spider-Slayer "deals damage to a Spider"): the stand-in creatures as recipients too
+  if (wide) for (const [o] of sources) if (o && o.standIn) tos.push([o, null]);
+  // c5c34c (Hooded Blightfang "deals damage to a planeswalker"): a stand-in planeswalker on each seat (never on the battlefield)
+  if (wide) { const { tokenDef } = require('./cards'); const pd = tokenDef({ name: 'Stand-in Walker', types: 'Legendary Planeswalker — Standin', colors: [] });
+    for (const h of games) tos.push([{ id: 'synth-walker-' + h.seat, home: h, zone: 'battlefield', def: pd, counters: { loyalty: 5 }, standIn: true }, null]); }
   const amounts = [sp.exact != null ? sp.exact : sp.min != null ? sp.min : 2];
   for (const combat of sp.combat == null ? [false, true] : [sp.combat]) for (const [s, sc] of sources) for (const [to, pl] of tos) {
     if (to === s) continue;
     const r = { src: s, srcCtl: sc, by: sc, to, pl, amount: amounts[0], combat, first: true };
     if (sp.excess && to) r.excess = 1;   // t326 (Aegar, the Freezing Flame): "is dealt excess damage": a record with some excess
+    // c5c34c: "damage to a creature equal to that creature's toughness" (r.tough)
+    if (wide && to && sp.eqTough) { const tt = (to.home || g).chars(to).toughness; if (Number.isFinite(tt) && tt > 0) { r.amount = tt; r.tough = tt; } }
     if (instances(g, src, rec, [r]).length) return [r];
   }
   return null;

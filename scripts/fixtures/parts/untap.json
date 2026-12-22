@@ -1521,7 +1521,7 @@
   },
   {
    "card": "Hidden Strings",
-   "variation": "T73 each modal reads its own words (untap read); the card stays a known gap (Game K2_WRONG: same permanent twice, neither not offered)",
+   "variation": "T73 each modal reads its own words (untap read); c5 rescan-0930: no gap (the second target is another permanent: sim-part-c5 row)",
    "text": "You may tap or untap target permanent, then you may tap or untap another target permanent.",
    "steps": [
     {
@@ -1543,7 +1543,7 @@
      }
     },
     {
-     "skipped": true
+     "skipped": false
     }
    ]
   },
