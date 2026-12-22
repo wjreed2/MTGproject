@@ -32,6 +32,7 @@
 //   unread   the words, when not understood
 
 const { lc, num, assign, listOf } = require('./clauses');
+const RB0 = () => require('./branch');
 const RSL = require('./search_library');
 const VERB = { reveal: /\breveals?\b|\brevealed\b/, look_at: /\blooks? at\b/ };
 
@@ -476,13 +477,17 @@ function classify(e, rd, w0, at, a, def) {
   // P45b: a whole hand revealed, then a rider the effect after it does ("and you choose a nonland card from it. Exile that
   // card", "and discards all nonland cards", "then you choose a card other than a basic land card from it"): the hand is
   // revealed here, the choice and what happens to it are that effect's (exile / discard / search_library / damage)
+  // (e3, Devour Intellect: "If mana from a Treasure was spent to cast this spell, instead that player reveals their hand, you choose a
+  // nonland card from it, then that player discards that card": the branch's own words lead it; its condition is the branch's)
   { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1];
-    const mh = new RegExp('^(?:have )?(?:' + SUBJ_RE + ' )?reveals? (?:their|his or her|your) hand(?:,? and |,? then |\\. )(?:you choose\\b.* from it|discards? .+)$').exec(w);
+    const iw = e.condition ? null : /^if [^,]+, instead (?=that player reveals their hand, you choose\b)/.exec(w), w0 = w; if (iw && L.some(b => b && b.op === 'branch' && (b.sub || []).includes(e) && b.condition && RB0().isRead(b.condition) && lc(w).startsWith(lc(b.condition.text) + ', instead '))) w = w.slice(iw[0].length);
+    const mh = new RegExp('^(?:have )?(?:' + SUBJ_RE + ' )?reveals? (?:their|his or her|your) hand(?:,? and |,? then |\\. |, (?=you choose\\b))(?:you choose\\b.* from it|discards? .+)$').exec(iw ? w.replace(/, then that player discards that card$/, '') : w);
     if (mh && nx && HAND_RIDER_OPS.has(nx.op)) {
       const whose = mh[1] ? SUBJ[mh[1]] : 'you';
       if (!whose || whose === 'defending') return unread(w);
       return set('hand', { whose: whose === 'opp' ? 'aim' : whose, pub: true, rider: nx.op });
     }
+    w = w0;
     // "Look at target player's hand and choose a card from it. That player discards that card." (Thrull Surgeon, Mind Warp):
     // the hand is looked at here; the choosing caster's discard / exile does the rest (its reader reads who chooses)
     const ml = /^look at (target player's|target opponent's|that player's|each opponent's) hand and choose (?:a|one|two|three|x|up to (?:one|two|three|x)) cards?(?: [a-z ,]+?)? from it$/.exec(w);

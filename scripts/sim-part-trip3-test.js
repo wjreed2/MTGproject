@@ -3422,6 +3422,19 @@ row('Lava Burst: X=3 kills op\'s Hill Giant through Inviolability (its preventio
   }
 });
 
+row('Devour Intellect: paid with a Treasure, op reveals and I take Gray Ogre (not a Forest); paid with B, op discards with no reveal', () => {
+  for (const tr of [false, true]) {
+    const H = mk({ me: ['Devour Intellect'], op: ['Forest', 'Gray Ogre'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+    og.you.hand.length = 0; ['Forest', 'Forest', 'Gray Ogre'].forEach(n => H.put('op:' + n, 'hand'));
+    H.put('me:Devour Intellect', 'hand'); H.settle();
+    if (tr) { const t = g.newObj(require('../engine2/sim/cards').tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }), 'gone'); t.isToken = true; g.you.battlefield.push(t); t.zone = 'battlefield'; g.dirty(); }
+    H.cast('me:Devour Intellect', { pool: tr ? [] : ['B'] }); H.settle();
+    const rev = H.log(/hand revealed/).length > 0, gy = og.you.graveyard.map(o => o.def.name);
+    check(tr ? 'Treasure: revealed, Gray Ogre discarded' : 'no Treasure: one card discarded, no reveal', gy.length === 1 && rev === tr && (!tr || gy[0] === 'Gray Ogre'), [rev, gy, H.log(/./, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
