@@ -44,7 +44,8 @@ function phrase(p) {
   p = lc(p).trim().replace(/\.$/, '').replace(/^(?:you )?(?:secretly )?/, '');
   let m;
   if (/^a colou?r$/.test(p)) return { kind: 'color' };
-  if (/^left or right$/.test(p)) return { kind: 'direction' };   // e2 (Pramikon, Sky Rampart): obj.chosenDir (Game#attackBansOf)
+  if (/^left or right$/.test(p)) return { kind: 'direction' };
+  if ((m = /^(white|blue|black|red|green) or (white|blue|black|red|green)$/.exec(p))) return { kind: 'color', only: [COLOUR[m[1]], COLOUR[m[2]]] };   // e3 (Mangara's Equity): one of two colours (Game#_entered c.only)   // e2 (Pramikon, Sky Rampart): obj.chosenDir (Game#attackBansOf)
   if ((m = /^a colou?r other than (white|blue|black|red|green)$/.exec(p))) return { kind: 'color', not: COLOUR[m[1]] };
   if (/^a creature type$/.test(p)) return { kind: 'creature_type' };
   if (/^a planeswalker type$/.test(p)) return { kind: 'pw_type' };   // c5c34c (Deification: obj.chosenType, a planeswalker subtype; Game#_entered)

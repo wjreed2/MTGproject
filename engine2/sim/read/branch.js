@@ -393,6 +393,7 @@ const READ = [
   [/^if a player (has more life|controls more ([a-z]+)) than each other player$/, m => (m[2] && m[2] !== 'creatures' && !require('./filter').isSub(m[2].replace(/s$/, '')) ? null : { k: 'unique_most', by: m[2] ? (m[2] === 'creatures' ? { type: 'creature' } : { sub: m[2].replace(/s$/, '') }) : 'life' })],
   [/^if it'?s the first combat phase of your turn$/, () => ({ k: 'first_combat_yours' })],   // Tifa, Martial Artist
   [/^if an opponent protects it$/, () => ({ k: 'opp_protects' })],
+  [/^if it was dealt noncombat damage this turn$/, () => ({ k: 'nc_hurt' })],   // e3e415 (Grisly Sigil): the one target (filter.js nc_hurt)
   // trip3 (Slight Malfunction): "Roll a six-sided die. When you do, …": the roll, then its reflexive trigger (603.12; effects.js rolls
   // as the step comes up, ctx.dieResult; "X is the result" is that roll); its targets are chosen after the roll
   [/^roll an? (four|six|eight|ten|twelve|twenty)-sided die\. when you do$/, m => ({ k: 'roll_reflex', sides: ({ four: 4, six: 6, eight: 8, ten: 10, twelve: 12, twenty: 20 })[m[1]] })],   // trip3 (Portent Tracker): the target battle's protector (310.8) is one of your opponents

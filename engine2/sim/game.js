@@ -1745,6 +1745,7 @@ class Game {
       if (fdLeft || blankLeft || backLeft) obj.def = real; if (transformedLeft) { obj.def = transformedLeft; obj.transformedDef = null; } }
     // A permanent that returns is a new object: what was attached to it before no longer sees it (Kaya's Ghostform returned it once).
     if (to === 'battlefield' && opts.attachTo) obj.attachedTo = opts.attachTo;                  // an Aura or Equipment put onto the battlefield attached
+    if (to === 'battlefield') obj.ncHurtKey = null;   // (e3e415: a new object, 400.7)
     if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; obj.hurtKey = obj.hurtBy = obj.dmgByKey = obj.dmgAmtKey = obj.excessKey = obj.dealtKey = obj.dealtAmtKey = obj.hitCrKey = obj.defending = obj.dmgTo = obj.blkWith = obj.ctrPut = null;   /* a new object (400.7): no damage history */ this._entered(obj, Object.assign({}, opts, { from })); }
     // 701.66a: "When it dies or is put into exile, return it to the battlefield tapped under your control": a trigger of the
     // earthbender's (K4: on the stack); the card must still be where it went (400.7)
@@ -1859,6 +1860,11 @@ class Game {
         for (let i = 0; i < 2; i++) { const k = this.pilot.chooseColor ? this.pilot.chooseColor(this, obj, { choice: Object.assign({}, c, { not: ks[0] || c.not }) }) : null; ks.push(/^[WUBRG]$/.test(k || '') && !ks.includes(k) ? k : 'WUBRG'.split('').find(x => !ks.includes(x))); }
         obj.chosenColors = ks; this.note(`    ${obj.def.name}: chooses ${ks.map(k => ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[k]).join(' and ')}`);
       }
+      else if (c.kind === 'color' && c.only) {   // e3 (Mangara's Equity): "choose black or red": the person is asked; the AI names the one more of the opponents' creatures have
+        const k = this.isHuman && this.pilot.chooseColor ? this.pilot.chooseColor(this, obj, { choice: c }) : null;
+        const n = x => this.foreignBf().filter(o => (o.home || this).isCreature(o) && ((o.home || this).chars(o).colors || o.def.colors || []).includes(x)).length;
+        obj.chosenColor = c.only.includes(k) ? k : c.only.slice().sort((a, b) => n(b) - n(a))[0];
+        this.note(`    ${obj.def.name}: chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[obj.chosenColor]}`); }
       else if (c.kind === 'color') { const k = this.pilot.chooseColor ? this.pilot.chooseColor(this, obj, { choice: c }) : null; obj.chosenColor = /^[WUBRG]$/.test(k || '') && k !== c.not ? k : 'WUBRG'.split('').find(x => x !== c.not); this.note(`    ${obj.def.name}: chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[obj.chosenColor]}`); }
       else if (c.kind === 'card_name' && c.revealOpps) {   // T326 (Alhammarret, read/choose.js revealOpps): each opponent reveals their hand; a nonland name among them
         const seen = [];
@@ -2103,6 +2109,7 @@ class Game {
     // your control this turn", Saddled Rimestag; "as long as an artifact entered …", Sentinel Sarah Lyons): read/branch.js turn entered
     { const k = this.table ? this.table.turnId() : this.turnKey; if (!this.enteredLog || this.enteredLog.key !== k) this.enteredLog = { key: k, list: [] }; this.enteredLog.list.push({ o: obj, types: [...obj.def.types], fd: !!obj.faceDown }); }   // "if you had a land enter the battlefield under your control this turn"
     obj.sick = true; obj.enteredTurn = this.turn; obj.enteredBy = this.seat; obj.enteredTid = this.table ? this.table.turnId() : this.turnKey;
+    obj.enteredN = this.table ? (this.table._entN = (this.table._entN || 0) + 1) : (this._entN = (this._entN || 0) + 1);
     // "Lands you control enter untapped" (Spelunking) is a replacement its controller applies last (616.1), over the land's own
     // "enters tapped", an opponent's lock and an effect's "put it onto the battlefield tapped" (P44).
     const untapLand = obj.def.isLand && (this.rules().landsUntapped || (this.rules().landsUntappedSubs || []).some(x => F.hasSub(this, obj, x)));
@@ -5329,6 +5336,7 @@ class Game {
     if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, !!(info && info.combat), src)) && this.shieldCounter(o, 'damage')) return 0;   // a shield counter (122.1c)
     this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
+    if (!(info && info.combat)) o.ncHurtKey = this.dmgKey();   // e3e415 (Grisly Sigil): "if it was dealt noncombat damage this turn"
     const kw = this.srcKw(src);
     this.markDamage(o, n, { counters: kw.has('infect') || kw.has('wither') || this.damageAsWither(), deathtouch: kw.has('deathtouch'), by: (src && src.home) || this });
     // Lifelink (702.15b): damage dealt by the source makes its controller gain that much life, whatever it is dealt to.
@@ -5383,6 +5391,7 @@ class Game {
     o.counters[k] = Math.max(0, o.counters[k] - this.deifyKeep(o, k, n));
     this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
+    if (!(info && info.combat)) o.ncHurtKey = this.dmgKey();   // (e3e415 Grisly Sigil: a planeswalker too)
     if (src && this.srcKw(src).has('lifelink')) ((src.home && src.home.you) ? src.home : this).linkGain(src, n, info && info.step);
     (o.home || this).dirty();
     return n;
@@ -9468,6 +9477,8 @@ class Game {
     if (pre && pre.modePicks) { let k = 0; for (const p of pre.modePicks.values()) k += (p || []).length; if (k) obj.castModes = k; }
     // trip3 (Havengul Lich, effects.js cast_copy_acts): "When you cast it this turn, this creature gains all activated abilities of
     // that card until end of turn": a delayed trigger of the permanent that let it be cast
+    // e3e415 (Cherished Hatchling, effects.js grant_ability castGainTurn): a spell of the watched subtype cast this turn gains the trigger
+    for (const w of this.castGainTurn || []) if (w.key === this.turnKey && !obj.castGain && (d.subLc || []).includes(w.sub)) obj.castGain = { key: w.key, rec: w.rec, src: w.src };
     { const real = obj.stolen && obj.stolen.card ? obj.stolen.card : obj, w = real.castGrantActs || obj.castGrantActs;
       if (w) { real.castGrantActs = obj.castGrantActs = null;
         if (w.g === this && w.key === this.turnKey) this.queueDelayed(w.src, `${w.src.def.name} — when you cast ${d.name} this turn, it gains its activated abilities`, { run: () => {
@@ -12050,6 +12061,7 @@ class Game {
   handActivatable(obj, rec) {
     if (obj.zone !== 'hand' || (this.table && this.table.splitSecond())) return null;         // split second (702.61a)
     if (this.table && this.table.zoneActBanWhy(this, obj)) return null;   // T155: a player's activation ban (Abeyance)
+    if (rec && rec.cycInst && this.table && this.table.locksOn(this).some(({ l }) => l.kind === 'no_cycle')) return null;   // e3 (Stabilizer): players can't cycle
     if (RKW.maxSpeedOff(this, obj.def, rec)) return null;   // K6b: max speed (702.178b)
     const rd = RA.read(rec.a, obj.def);
     if (rd.unread) { this.skip(obj.def.name, 'ability cost not modelled: ' + rd.unread); return null; }
@@ -12885,6 +12897,7 @@ class Game {
       require('./copy-fx').endTurn(this);                         // T234: a copy until end of turn (Cursed Mirror; 707.2 with a duration)
       require('./text-fx').endTurn(this);                         // trip3: a text change until end of turn (Whim of Volrath; 612)
       this.lastTurnQuiet = !((this.you.spellsThisTurn || 0) > 0 || this.ntPutKey === this.turnKey);   // trip3 (Arboria): Game#quietBars
+      this.turnEndN = this.table ? this.table._entN || 0 : this._entN || 0;   // e3 (Premature Burial): "entered since your last turn ended" (filter.js, obj.enteredN)
       LAY.endTurn(this);                                           // "until end of turn" shapes end with the turn (514.2)
       for (const o of this.you.exile.slice()) if (o.playableUntil && o.playableUntil <= this.turnSeq) o.playableUntil = 0;
       this.dirty(); this.flush();
