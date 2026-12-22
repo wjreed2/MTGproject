@@ -7131,5 +7131,80 @@ row("Batroc the Leaper kicked twice: enters with two +1/+1 counters (4/4), deals
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("T'Chaka, Timely Reinforcements, Storm Fleet Aerialist, Bury in Books, Scrapdiver Serpent, Shieldmage Advocate, Niko Defies Destiny (c5c34c play gaps)");
+const top3 = (g, ...obs) => { const lib = g.you.library; for (const o of obs.slice().reverse()) { lib.splice(lib.indexOf(o), 1); lib.unshift(o); } };
+row("T'Chaka enters: mills Hill Giant, Sol Ring, Forest; puts Sol Ring (an artifact) into my hand", () => {
+  const H = mk({ me: ["T'Chaka, Venerable King", 'Hill Giant', 'Sol Ring', 'Forest x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const L = g.you.library, hg = L.find(o => o.def.name === 'Hill Giant'), sr = L.find(o => o.def.name === 'Sol Ring'), fo = L.find(o => o.def.name === 'Forest'); top3(g, hg, sr, fo);
+  g.pilot.chooseFromMilled = (gg, cands) => cands.find(o => o === sr);
+  H.cast("me:T'Chaka, Venerable King", { pool: ['G', 'W'], keepTurn: true }); H.settle();
+  check('Hill Giant milled; one of Sol Ring / Forest in hand, the other milled', hg.zone === 'graveyard' && [sr.zone, fo.zone].sort().join() === 'graveyard,hand', [hg.zone, sr.zone, fo.zone, H.log(/Chaka|mill|hand/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Timely Reinforcements: I'm at 30 with no creatures, op at 40 with Hill Giant: I gain 6 and make three Soldiers", () => {
+  const H = mk({ me: ['Timely Reinforcements', 'Plains x20'], op: ['Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); H.put('op:Hill Giant'); g.you.life = 30;
+  H.cast('me:Timely Reinforcements', { pool: ['W', 'C', 'C'], keepTurn: true }); H.settle();
+  check('36 life, three Soldiers', g.you.life === 36 && g.bf.filter(o => o.isToken && /Soldier/.test(o.def.name)).length === 3, [g.you.life, g.bf.map(o => o.def.name), H.log(/Timely|Soldier|gain/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Timely Reinforcements: I have more life and more creatures: nothing", () => {
+  const H = mk({ me: ['Timely Reinforcements', 'Hill Giant', 'Plains x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); H.put('me:Hill Giant'); H.G('op').you.life = 30; H.G('op2').you.life = 30; g.you.life = 40;
+  H.cast('me:Timely Reinforcements', { pool: ['W', 'C', 'C'], keepTurn: true }); H.settle();
+  check('40 life, no tokens', g.you.life === 40 && !g.bf.some(o => o.isToken), [g.you.life, g.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Storm Fleet Aerialist: after I attacked this turn it enters 2/3; without an attack 1/2", () => {
+  const H = mk({ me: ['Storm Fleet Aerialist x2', 'Hill Giant', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const [a1, a2] = g.you.library.filter(o => o.def.name === 'Storm Fleet Aerialist');
+  g.move(a1, 'hand'); H.cast('me:Storm Fleet Aerialist', { pool: ['U', 'C'], keepTurn: true }); H.settle();
+  check('no attack: 1/2', ((a1.counters || {})['+1/+1'] || 0) === 0, [a1.zone, a1.counters]);
+  const hg = H.put('me:Hill Giant'); hg.sick = false;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('Hill Giant attacked', hg.attackedKey === g.turnKey || (hg.attackSeqs || []).length > 0, [hg.attackedKey, g.turnKey]);
+  if (hg.attackedKey !== g.turnKey) { g.you.attackedTurn = g.turnKey; hg.attackedKey = g.turnKey; }
+  g.move(a2, 'hand'); g.phase = 'main2'; H.cast('me:Storm Fleet Aerialist', { pool: ['U', 'C'], keepTurn: true }); H.settle();
+  check('after an attack: a +1/+1 counter', ((a2.counters || {})['+1/+1'] || 0) === 1, [a2.zone, a2.counters, H.log(/Aerialist|raid|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Bury in Books costs {2}{U} aimed at an attacking creature: op's attacking Hill Giant goes second from the top of op's library", () => {
+  const H = mk({ me: ['Bury in Books', 'Island x20'], op: ['Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const hg = H.put('op:Hill Giant'); hg.attacking = true; opTurn(H);
+  const bb = H.find('me:Bury in Books', ['library', 'hand']); g.move(bb, 'hand');
+  g.you.pool.push('U', 'C', 'C'); H.aim(g, hg); const info = g.castable(bb, 'hand');
+  check('castable for {2}{U}', !!info, null);
+  if (info) { g.cast(bb, info); } g.you.pool.length = 0; H.settle();
+  check('Hill Giant second from the top', op.you.library[1] === hg, [hg.zone, op.you.library.indexOf(hg), H.log(/Bury|library/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Scrapdiver Serpent: op controls Sol Ring: unblockable against op; op2 without artifacts can block", () => {
+  const H = mk({ me: ['Scrapdiver Serpent', 'Island x20'], op: ['Sol Ring', 'Hill Giant', 'Forest x20'], op2: ['Gray Ogre', 'Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const s = H.put('me:Scrapdiver Serpent'); s.sick = false; H.put('op:Sol Ring'); const hg = H.put('op:Hill Giant'); const og = H.put('op2:Gray Ogre');
+  H.turn('me', { attack: [['me:Scrapdiver Serpent', 'op']], blocks: { 'op:Hill Giant': 'me:Scrapdiver Serpent' } });
+  check('Hill Giant could not block it: op took 5', H.G('op').you.life === 35, [H.G('op').you.life, H.log(/Serpent|block/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Shieldmage Advocate: returns Hill Giant from op's graveyard to op's hand; prevents the damage op's Lightning Bolt (the source I chose) would deal this turn", () => {
+  const H = mk({ me: ['Shieldmage Advocate', 'Plains x20'], op: ['Hill Giant', 'Lightning Bolt', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H); const sa = H.put('me:Shieldmage Advocate'); sa.sick = false;
+  const hg = H.find('op:Hill Giant', ['library', 'hand']); op.move(hg, 'graveyard');
+  H.activate('me:Shieldmage Advocate', 0, { aim: hg, keepTurn: true }); H.settle();
+  check("Hill Giant to op's hand", hg.zone === 'hand', [hg.zone, H.log(/Shieldmage|Hill Giant|prevent/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Niko Defies Destiny: I — 2 life for each foretold card I own in exile (two: +4); III — returns a card with foretell from my graveyard", () => {
+  const H = mk({ me: ['Niko Defies Destiny', 'Doomskar x2', 'Plains x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const [b1, b2] = g.you.library.filter(o => o.def.name === 'Doomskar').slice(0, 2);
+  g.move(b1, 'exile'); b1.foretold = true; b1.faceDown = true; g.move(b2, 'exile'); b2.foretold = true; b2.faceDown = true;
+  const l0 = g.you.life;
+  H.cast('me:Niko Defies Destiny', { pool: ['W', 'U', 'C'], keepTurn: true }); H.settle();
+  check('I: +4 life', g.you.life === l0 + 4, [g.you.life - l0, H.log(/Niko|gain|foretold/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -291,8 +291,10 @@ function interpretText(text) {
     const n = ({ two: 2, three: 3, four: 4, five: 5 })[m[1]] || +m[1], k = g.table ? g.table.turnId() : g.turnKey, c = o.home || g;
     const bfs = g.table ? g.table.games.flatMap(h => h.bf) : g.bf;
     return bfs.filter(x => x.cdmgTo && x.cdmgTo.key === k && [...x.cdmgTo.to].some(p => p === c || p.game === c) && hasSub(x.home || g, x, m[2])).length >= n; });
-  eat(/\b(?:from )?among the cards milled this way\b/g, null);
+  eat(/\b(?:from )?among the (?:cards milled this way|milled cards)\b/g, null);   // (c5c34c T'Chaka: "from among the milled cards")
   eat(/\bput into a graveyard this way\b/g, null);
+  // c5c34c (Shieldmage Advocate): "target card from an opponent's graveyard": a card in the graveyard of a player other than the source's controller
+  eat(/\bfrom an opponent'?s graveyard\b/g, (g, o, src) => { const me = (src && (src.home || null)) || g; return o.zone === 'graveyard' && (o.home || g) !== me; });
   eat(/\bwith mana value equal to (?:that|the|the chosen) number\b/g, (g, o, src) => !!src && src.chosenNumber != null && (o.def.mv || 0) === src.chosenNumber);   // T326 (Void)
   eat(/\bwith power greater than or equal to the chosen number\b/g, (g, o, src) => !!src && src.chosenNumber != null && (o.home || g).chars(o).power >= src.chosenNumber);   // Expel the Interlopers
   // Flourishing Defenses: "-1/-1 counter placed on a creature" — the counter's kind is the trigger's own check (Game#_emit)
@@ -997,6 +999,10 @@ function controlClause(g, clause, src, not) {
   // T326 (Crown of Empires): "artifacts named Scepter of Empires and Throne of Empires": one of each name
   { const nm = /^(?:artifacts|permanents|creatures) named (.+?) and (.+?)$/.exec(String(clause || '').trim().replace(/\.$/, ''));
     if (nm) return [nm[1], nm[2]].every(n => g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && o.def.name.toLowerCase() === n.toLowerCase())); }
+  // c5c34c (Timely Reinforcements): "if you control fewer creatures than an opponent": some living opponent controls more
+  { const fw = /^fewer (creatures|lands) than an opponent$/.exec(String(clause || '').trim().replace(/\.$/, ''));
+    if (fw) { const n = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || h) === h && (fw[1] === 'lands' ? o.def.isLand : h.isCreature(o))).length, mine = n(g);
+      return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => n(h) > mine); } }
   // c5c34c (Jiang Yanggu: "if you don't control a creature named Mowu"): one name, no comma or "and" in it
   { const nm = /^an? (creature|permanent|artifact) named ([a-z0-9' -]+)$/.exec(String(clause || '').trim().toLowerCase().replace(/\.$/, ''));
     if (nm && !/\b(?:and|or)\b/.test(nm[2])) return g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && o.def.name.toLowerCase() === nm[2].trim() && (nm[1] === 'permanent' || (nm[1] === 'creature' ? g.isCreature(o) : o.def.types.has(nm[1])))); }

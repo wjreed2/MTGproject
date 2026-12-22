@@ -926,6 +926,13 @@ const READ_TAIL = [
   // (Mnemonic Betrayal) / "put them into your graveyard, then create … for each card put into your graveyard this way" (Glimpse
   // the Impossible): a delayed trigger about the cards this ability exiled (effects.js runList, e.rdRemain)
   [/^at the beginning of the next end step, if any of those cards remain exiled$/, () => ({ k: 'remain_exiled' })],
+  // c5c34c (Storm Fleet Aerialist: raid's "enters with a +1/+1 counter on it if you attacked this turn", the data's condition without "if")
+  [/^you attacked this turn$/, () => readText('if you attacked this turn')],
+  // c5c34c (Bury in Books: "This spell costs {2} less to cast if it targets an attacking creature"): Game#spellCost targetIf applies
+  // the cut as the targets are chosen; as the cost_reduction's condition it holds (act_timing)
+  [/^if it targets an? (?:attacking|tapped) creature$/, () => ({ k: 'act_timing' })],
+  // c5c34c (Scrapdiver Serpent: "can't be blocked as long as defending player controls an artifact"): the "if" reading (that_pl defending)
+  [/^as long as defending player controls (an? [a-z]+)$/, m => readText('if defending player controls ' + m[1])],
   // c5c34c (Koya, Death from Above): "At the beginning of the next end step, you may pay {3}{B}. If you don't, return that card …": a
   // delayed branch (effects.js runList's delay), the payment asked then (filter.js late_pay_not)
   [/^at the beginning of the next end step, you may pay ((?:\{[^}]+\})+)\. if you don'?t(?:, [^.]+\.?)?$/, m => ({ k: 'late_pay_not', cost: m[1] })],
