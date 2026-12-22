@@ -3835,6 +3835,18 @@ row('Back from the Brink: exiles Hill Giant from my graveyard, pays {3}{R}, and 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Powerleech: op's Ornithopter attacking (tapped) gains me 1; op sacrificing Bottle Gnomes (no {T}) gains me 1 more", () => {
+  const H = mk({ me: ['Powerleech'], op: ['Ornithopter', 'Bottle Gnomes'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Powerleech'); const orn = H.put('op:Ornithopter'); orn.sick = false; H.put('op:Bottle Gnomes'); H.settle();
+  const l0 = g.you.life;
+  H.turn('op', { attack: [['op:Ornithopter', 'me']] }); H.settle();
+  const l1 = g.you.life;
+  check('1 life from the tapped Ornithopter', l1 === l0 + 1, [l0, l1, H.log(/Powerleech|gain/, 4)]);
+  check('op activates Bottle Gnomes', H.activate('op:Bottle Gnomes', 0, { pool: [] }) === true); H.settle();
+  check('1 life more from the activation', g.you.life === l1 + 1, [l1, g.you.life, H.log(/Powerleech|Gnomes|gain/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
