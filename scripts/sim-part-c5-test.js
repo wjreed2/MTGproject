@@ -4558,5 +4558,19 @@ row("Mild-Mannered Librarian: activated: Werewolf (not Human), two counters, a c
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Laccolith Rig: whenever enchanted creature becomes blocked, you may have it deal damage equal to its power to target creature; if you do, it assigns no combat damage this turn");
+row("Laccolith Rig on my Hill Giant, blocked by op's Craw Wurm: 3 damage to the Wurm now, no combat damage from the Giant", () => {
+  const H = mk({ me: ['Laccolith Rig', 'Hill Giant', 'Mountain x20'], op: ['Craw Wurm', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const hg = H.put('me:Hill Giant'); hg.sick = false; const cw = H.put('op:Craw Wurm'); myTurn(H);
+  H.cast('me:Laccolith Rig', { pool: ['R'], aim: hg }); H.settle();
+  const l0 = op.you.life;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Craw Wurm': 'me:Hill Giant' } } });
+  check('trigger dealt 3 to the Wurm; the Giant assigned no combat damage (Wurm took 3 in all, op life unchanged)', H.log(/Hill Giant deals 3 damage to op's Craw Wurm/, 10).length === 1, [cw.damage, cw.zone, op.you.life - l0, H.log(/Rig|Giant|Wurm|damage/, 10)]);
+  check('the Giant assigns no combat damage', H.log(/Hill Giant assigns no combat damage/, 10).length === 1 && op.you.life === l0, [H.log(/assigns no combat/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -780,6 +780,9 @@ function onResolution(e, at, ot, a) {
   // controls this turn." (The Black Gate): the player read/choose.js 'player_most_life' chose (ctx.chosenPlayer); Table#canBlock
   if (/^can'?t be blocked by creatures that player controls this turn\.?$/i.test(t) && /\bchoose a player with the most life or tied for most life\. target creature can'?t be blocked\b/i.test(at)) return { form: 'no_block_player' };
   if (/^(?:this creature|it|~) assigns no combat damage this turn\.?$/i.test(t)) return { form: 'no_combat_dmg' };
+  // c5 (Laccolith Rig: "Whenever enchanted creature becomes blocked, you may have it deal damage equal to its power to target creature.
+  // If you do, the first creature assigns no combat damage this turn."): "the first creature" is the Aura's creature (effects.js rd.host)
+  if (/^the first creature assigns no combat damage this turn\.?$/i.test(t) && /^whenever enchanted creature becomes blocked, you may have it deal damage equal to its power to target creature\./i.test(String(at || '').trim())) return { form: 'no_combat_dmg', host: true };
   if (/^(?:then )?each creature you control is no longer goaded\.?$/i.test(t)) return { form: 'ungoad' };   // Serene Sleuth (effects.js)
   // T97: "This creature assigns no combat damage this combat" (Master of Cruelties; 510.1, ends with the combat phase, 511.3):
   // the data keeps only the predicate; the ability's own words must name this creature as the one assigning

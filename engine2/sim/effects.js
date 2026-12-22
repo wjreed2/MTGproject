@@ -12012,7 +12012,7 @@ const OPS = {
     // "If you do, this creature assigns no combat damage this turn" (Floral Spuzzem, Kukemssa Pirates; 510.1): Game#combatPower is 0.
     if (rd.form === 'no_combat_dmg') {
       if (ctx.announcing) return false;
-      const o = ctx.src;
+      const o = rd.host ? ctx.src && ctx.src.attachedTo : ctx.src;   // (c5 Laccolith Rig: the enchanted creature)
       if (!o || o.zone !== 'battlefield') return false;
       o.noCombatDmg = g.dmgKey(); o.noCombatDmgEoc = !!rd.combat; g.note(`    ${o.def.name} assigns no combat damage this ${rd.combat ? 'combat' : 'turn'}`);
       return true;
