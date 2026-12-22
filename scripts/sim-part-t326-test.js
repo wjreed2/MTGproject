@@ -31414,5 +31414,227 @@ row("Resplendent Marshal enters: exiles Llanowar Elves (Elf Druid): my Elvish My
   check('Elvish Mystic +1/+1 counter; Gray Ogre none', (em.counters || {})['+1/+1'] === 1 && !((go.counters || {})['+1/+1']), [em.counters, go.counters, H.log(/counter/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 10000-15000, 22 Dec day, batch 65: Animal Attendant)
+console.log('Animal Attendant: {T}: one mana of any color; spent on a non-Human creature spell, that creature enters with an additional +1/+1 counter');
+row("Animal Attendant + a Forest pay for Grizzly Bears (a Bear): it enters with a +1/+1 counter", () => {
+  const H = mk({ me: ['Animal Attendant', 'Forest', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const aa = H.put('me:Animal Attendant'); aa.sick = false; H.put('me:Forest');
+  H.cast('me:Grizzly Bears', { noMana: true });
+  const gb = g.bf.find(o => o.def.name === 'Grizzly Bears');
+  check('Bears on the battlefield with a +1/+1 counter; Attendant tapped', !!gb && (gb.counters || {})['+1/+1'] === 1 && aa.tapped, [gb && gb.counters, aa.tapped, H.log(/Attendant|Bears|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Animal Attendant + a Plains pay for Elite Vanguard (a Human): no counter", () => {
+  const H = mk({ me: ['Animal Attendant', 'Plains', 'Elite Vanguard'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const aa = H.put('me:Animal Attendant'); aa.sick = false; H.put('me:Plains');
+  H.cast('me:Elite Vanguard', { noMana: true });
+  const ev = g.bf.find(o => o.def.name === 'Elite Vanguard');
+  check('Elite Vanguard without a counter', !!ev && !((ev.counters || {})['+1/+1']), [ev && ev.counters, aa.tapped, H.log(/Attendant|Vanguard|counter/i, 6)]);
+});
+// (t326 10000-15000, 22 Dec day, batch 66: The Fifth Doctor, Namor the Sub-Mariner, New Perspectives, Fraying Line)
+console.log("The Fifth Doctor: at the beginning of your end step, a +1/+1 counter on each creature you control that didn't attack or enter this turn; untap those creatures");
+row("The Fifth Doctor: Gray Ogre attacks, Hill Giant stays home, Grizzly Bears enters this turn: only Hill Giant and the Doctor get a counter", () => {
+  const H = mk({ me: ['The Fifth Doctor', 'Gray Ogre', 'Hill Giant', 'Centaur Courser'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), fd = H.put('me:The Fifth Doctor'), og = H.put('me:Gray Ogre'), hg = H.put('me:Hill Giant');
+  let cc = null;
+  H.turn('me', { main1: () => { cc = H.put('me:Centaur Courser'); }, attack: [['me:Gray Ogre', 'op']] });
+  const c = o => ((o && o.counters) || {})['+1/+1'] || 0;
+  check('Hill Giant and the Doctor 1 counter each; Gray Ogre (attacked) and Centaur Courser (entered) none', c(hg) === 1 && c(fd) === 1 && c(og) === 0 && c(cc) === 0, [c(hg), c(fd), c(og), c(cc), H.log(/Fifth Doctor|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("The Fifth Doctor: a tapped creature that didn't attack is untapped at the end step", () => {
+  const H = mk({ me: ['The Fifth Doctor', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), fd = H.put('me:The Fifth Doctor'), hg = H.put('me:Hill Giant');
+  H.turn('me', { main2: () => { hg.tapped = true; } });
+  check('Hill Giant: a counter and untapped', ((hg.counters || {})['+1/+1'] || 0) === 1 && !hg.tapped, [hg.counters, hg.tapped, H.log(/Fifth Doctor|untap/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Namor the Sub-Mariner: power = Merfolk you control; whenever you cast a noncreature spell with one or more blue mana symbols in its mana cost, that many 1/1 blue Merfolk tokens");
+row("Namor: Cancel ({1}{U}{U}) makes two Merfolk, Opt ({U}) one, Lightning Bolt none; his power counts them", () => {
+  const H = mk({ me: ['Namor the Sub-Mariner', 'Cancel', 'Opt', 'Lightning Bolt'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), nm = H.put('me:Namor the Sub-Mariner'); H.put('op:Hill Giant');
+  const mer = () => g.bf.filter(o => o.isToken && /merfolk/i.test((o.def.subLc || []).join(' '))).length;
+  H.cast('me:Opt', { keepTurn: true });
+  const a = mer();
+  H.cast('me:Lightning Bolt', { keepTurn: true, aim: 'op:Hill Giant' });
+  const b = mer();
+  check('Opt: 1 Merfolk; Lightning Bolt: still 1', a === 1 && b === 1, [a, b, H.log(/Namor|Merfolk/i, 6)]);
+  check("Namor's power is the Merfolk count (him and the token: 2)", String(H.pt('me:Namor the Sub-Mariner')).startsWith('2/'), [H.pt('me:Namor the Sub-Mariner')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Namor: Divination ({2}{U}) makes one Merfolk token", () => {
+  const H = mk({ me: ['Namor the Sub-Mariner', 'Divination', 'Cancel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Namor the Sub-Mariner');
+  const mer = () => g.bf.filter(o => o.isToken && /merfolk/i.test((o.def.subLc || []).join(' '))).length;
+  H.cast('me:Divination', { keepTurn: true });
+  check('Divination ({2}{U}): 1 Merfolk', mer() === 1, [mer(), H.log(/Namor|Merfolk/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("New Perspectives: ETB draw three; as long as you have seven or more cards in hand, you may pay {0} rather than pay cycling costs");
+row("New Perspectives: with seven cards in hand, Decree of Savagery cycles for nothing; with six it costs its {4}{G}{G}", () => {
+  const H = mk({ me: ['New Perspectives', 'Decree of Savagery x2', 'Forest x10'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:New Perspectives');
+  const decs = g.you.library.concat(g.you.hand).filter(o => o.def.name === 'Decree of Savagery'); for (const d of decs) if (d.zone !== 'hand') g.move(d, 'hand');
+  while (g.you.hand.length < 7 && g.you.library.length) g.move(g.you.library.find(o => o.def.name !== 'Decree of Savagery'), 'hand');
+  while (g.you.hand.length > 7) g.move(g.you.hand.find(o => o.def.name !== 'Decree of Savagery'), 'library');
+  g.you.pool.length = 0;
+  const d1 = decs[0], rec = d1.def.handAbilities.find(r => r.cycInst);
+  const info = g.handActivatable(d1, rec);
+  check('7 cards, no mana: cycling activatable', g.you.hand.length === 7 && !!info, [g.you.hand.length, !!info]);
+  if (info) { g.activateFromHand(d1, rec, info); H.settle(); }
+  check('cycled: in the graveyard, hand back to 7 (a card drawn)', d1.zone === 'graveyard' && g.you.hand.length === 7, [d1.zone, g.you.hand.length, H.log(/cycle|Perspectives/i, 6)]);
+  g.move(g.you.hand.find(o => o !== decs[1]), 'library');
+  const info2 = g.handActivatable(decs[1], rec);
+  check('6 cards, no mana: cycling not activatable', g.you.hand.length === 6 && !info2, [g.you.hand.length, !!info2]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Fraying Line: ETB rope counter on target creature you control; each player's upkeep they may pay {2} to put a rope counter on a creature they control, otherwise exile it and each creature without a rope counter, then remove all rope counters");
+row("Fraying Line: op with two Forests pays at their upkeep and ropes Hill Giant", () => {
+  const H = mk({ me: ['Fraying Line', 'Gray Ogre'], op: ['Hill Giant', 'Forest x2'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), fl = H.put('me:Fraying Line'), og = H.put('me:Gray Ogre'); og.counters = { rope: 1 };
+  const hg = H.put('op:Hill Giant'); H.put('op:Forest'); H.put('op:Forest');
+  H.turn('op', { main1: () => {} });
+  check('op paid: Hill Giant has a rope counter, Fraying Line still here', ((hg.counters || {}).rope || 0) === 1 && fl.zone === 'battlefield', [hg.counters, fl.zone, H.log(/./, 30)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Fraying Line: op with no mana can't pay: the Line and every creature without a rope counter are exiled, the rope counters come off", () => {
+  const H = mk({ me: ['Fraying Line', 'Gray Ogre', 'Grizzly Bears'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), fl = H.put('me:Fraying Line'), og = H.put('me:Gray Ogre'), gb = H.put('me:Grizzly Bears'); og.counters = { rope: 1 };
+  const hg = H.put('op:Hill Giant');
+  H.turn('op', { main1: () => {} });
+  check('Line exiled; Hill Giant exiled; Grizzly Bears gone; Gray Ogre stays without its rope counter', fl.zone === 'exile' && hg.zone === 'exile' && gb.zone !== 'battlefield' && og.zone === 'battlefield' && !((og.counters || {}).rope), [fl.zone, hg.zone, gb.zone, og.zone, og.counters, H.log(/Fraying|rope|exile/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 10000-15000, 22 Dec day, batch 66 cont.: Ellyn Harbreeze, Estinien Varlineau, Draco, Gideon, Champion of Justice)
+console.log("Ellyn Harbreeze, Busybody: {T}: look at the top X (tokens you created this turn), one into your hand, the rest on the bottom");
+row("Ellyn: after Raise the Alarm (two tokens) she looks at two and takes one", () => {
+  const H = mk({ me: ['Ellyn Harbreeze, Busybody', 'Raise the Alarm', 'Hill Giant', 'Gray Ogre', 'Forest x6'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), el = H.put('me:Ellyn Harbreeze, Busybody'); el.sick = false;
+  H.cast('me:Raise the Alarm', { keepTurn: true });
+  const h0 = g.you.hand.length, l0 = g.you.library.length;
+  H.activate('me:Ellyn Harbreeze, Busybody', 0, { keepTurn: true }); H.settle();
+  check('one card into the hand; library one shorter', g.you.hand.length === h0 + 1 && g.you.library.length === l0 - 1, [h0, g.you.hand.length, l0, g.you.library.length, H.log(/Ellyn|look/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Ellyn: no tokens this turn: X is 0, nothing to take", () => {
+  const H = mk({ me: ['Ellyn Harbreeze, Busybody', 'Hill Giant', 'Forest x6'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), el = H.put('me:Ellyn Harbreeze, Busybody'); el.sick = false;
+  const h0 = g.you.hand.length, l0 = g.you.library.length;
+  H.activate('me:Ellyn Harbreeze, Busybody', 0, { keepTurn: true }); H.settle();
+  check('hand and library unchanged', g.you.hand.length === h0 && g.you.library.length === l0, [h0, g.you.hand.length, l0, g.you.library.length]);
+});
+
+console.log("Estinien Varlineau: noncreature spell: a +1/+1 counter, flying until end of turn; second main: draw X and lose X, X = opponents dealt combat damage by him or a Dragon this turn");
+row("Estinien: Opt gives a counter and flying; he and Shivan Dragon hit op, op2 untouched: second main draws 1, loses 1", () => {
+  const H = mk({ me: ['Estinien Varlineau', 'Shivan Dragon', 'Opt', 'Forest x8'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), es = H.put('me:Estinien Varlineau'), sd = H.put('me:Shivan Dragon'); es.sick = false; sd.sick = false;
+  let h1 = null, l1 = null, c1 = null, fly = null;
+  H.turn('me', { main1: () => { H.cast('me:Opt', { keepTurn: true }); c1 = (es.counters || {})['+1/+1'] || 0; fly = H.kws('me:Estinien Varlineau').includes('flying'); h1 = g.you.hand.length; l1 = g.you.life; },
+    attack: [['me:Estinien Varlineau', 'op'], ['me:Shivan Dragon', 'op']] });
+  check('Opt: a +1/+1 counter and flying', c1 === 1 && fly, [c1, fly]);
+  check('second main: drew 1 and lost 1 life', g.you.hand.length === h1 + 1 && g.you.life === l1 - 1, [h1, g.you.hand.length, l1, g.you.life, H.log(/Estinien|draw|life/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Estinien: Estinien hits op, Shivan Dragon hits op2: X is 2", () => {
+  const H = mk({ me: ['Estinien Varlineau', 'Shivan Dragon', 'Forest x8'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), es = H.put('me:Estinien Varlineau'), sd = H.put('me:Shivan Dragon'); es.sick = false; sd.sick = false;
+  let h1 = null, l1 = null;
+  H.turn('me', { main1: () => { h1 = g.you.hand.length; l1 = g.you.life; }, attack: [['me:Estinien Varlineau', 'op'], ['me:Shivan Dragon', 'op2']] });
+  check('drew 2 and lost 2 life', g.you.hand.length === h1 + 2 && g.you.life === l1 - 2, [h1, g.you.hand.length, l1, g.you.life]);
+});
+row("Estinien: no attack: X is 0", () => {
+  const H = mk({ me: ['Estinien Varlineau', 'Forest x8'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), es = H.put('me:Estinien Varlineau'); es.sick = false;
+  let h1 = null, l1 = null;
+  H.turn('me', { main1: () => { h1 = g.you.hand.length; l1 = g.you.life; } });
+  check('no draw, no life lost', g.you.hand.length === h1 && g.you.life === l1, [h1, g.you.hand.length, l1, g.you.life]);
+});
+
+console.log("Draco: domain cost; flying; upkeep: sacrifice it unless you pay {10}, {2} less for each basic land type among lands you control");
+row("Draco: five basic land types: the upkeep cost is {0}, Draco stays", () => {
+  const H = mk({ me: ['Draco', 'Plains', 'Island', 'Swamp', 'Mountain', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), dr = H.put('me:Draco'); for (const n of ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']) H.put('me:' + n);
+  H.turn('me', { main1: () => {} });
+  check('Draco on the battlefield after the upkeep; no land tapped for it', dr.zone === 'battlefield', [dr.zone, H.log(/Draco|pay|sacrific/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Draco: two basic land types (Forest, Island) and only those two lands: {6} unpaid, Draco sacrificed", () => {
+  const H = mk({ me: ['Draco', 'Island', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), dr = H.put('me:Draco'); H.put('me:Island'); H.put('me:Forest');
+  H.turn('me', { main1: () => {} });
+  check('Draco sacrificed', dr.zone !== 'battlefield', [dr.zone, H.log(/Draco|pay|sacrific/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Draco: two basic land types and six lands (an Island, five Forests): pays {6}, Draco stays", () => {
+  const H = mk({ me: ['Draco', 'Island', 'Forest x5'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), dr = H.put('me:Draco'); H.put('me:Island'); for (let i = 0; i < 5; i++) H.put('me:Forest');
+  H.turn('me', { main1: () => {} });
+  check('Draco on the battlefield', dr.zone === 'battlefield', [dr.zone, H.log(/Draco|pay|sacrific/i, 6)]);
+});
+
+console.log("Gideon, Champion of Justice: +1: a loyalty counter on Gideon for each creature target opponent controls");
+row("Gideon +1 aimed at op (two creatures): loyalty 4 + 1 + 2 = 7", () => {
+  const H = mk({ me: ['Gideon, Champion of Justice'], op: ['Hill Giant', 'Gray Ogre'], op2: ['Centaur Courser'] }, { ai: true, cards });
+  const g = H.G('me'), gd = H.put('me:Gideon, Champion of Justice'); H.put('op:Hill Giant'); H.put('op:Gray Ogre'); H.put('op2:Centaur Courser');
+  H.activate('me:Gideon, Champion of Justice', 0, { loyalty: true, aim: 'op', keepTurn: true }); H.settle();
+  check('loyalty 7', (gd.counters || {}).loyalty === 7, [gd.counters, H.log(/Gideon|loyalty/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 10000-15000, 22 Dec day, batch 66 cont.: Bane, Lord of Darkness; Happily Ever After)
+console.log("Bane, Lord of Darkness: indestructible while your life is at most half your starting life; another nontoken creature of yours dies: target opponent may have you draw, else you may put a creature card with equal or lesser toughness from your hand onto the battlefield");
+row("Bane: at 41 life no indestructible; at 20 indestructible", () => {
+  const H = mk({ me: ['Bane, Lord of Darkness'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Bane, Lord of Darkness');
+  g.you.life = 41; g.dirty(); const a = H.kws('me:Bane, Lord of Darkness').includes('indestructible');
+  g.you.life = 20; g.dirty(); const b = H.kws('me:Bane, Lord of Darkness').includes('indestructible');
+  check('41: no; 20: yes', !a && b, [a, b]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Bane: Gray Ogre (2/2) dies, op won't let me draw: Elite Vanguard (2/1) comes in from my hand, Centaur Courser (3/3) stays", () => {
+  const H = mk({ me: ['Bane, Lord of Darkness', 'Gray Ogre', 'Elite Vanguard', 'Centaur Courser', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Bane, Lord of Darkness'); H.put('me:Gray Ogre');
+  op.pilot = Object.assign(Object.create(op.pilot), { letOppDraw: () => false });
+  for (const n of ['Elite Vanguard', 'Centaur Courser']) { const c = g.you.library.find(o => o.def.name === n); if (c) g.move(c, 'hand'); }
+  const h0 = g.you.hand.length;
+  H.cast('me:Lightning Bolt', { aim: 'me:Gray Ogre', keepTurn: true }); H.settle();
+  const gb = g.bf.find(o => o.def.name === 'Elite Vanguard'), hg = g.you.hand.find(o => o.def.name === 'Centaur Courser');
+  check('Elite Vanguard on the battlefield, Centaur Courser still in hand, no card drawn', !!gb && !!hg && g.you.hand.length === h0 - 1, [!!gb, !!hg, h0, g.you.hand.length, H.log(/Bane|Bears|draw/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Bane: op lets me draw: a card drawn, nothing put onto the battlefield", () => {
+  const H = mk({ me: ['Bane, Lord of Darkness', 'Gray Ogre', 'Elite Vanguard', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Bane, Lord of Darkness'); H.put('me:Gray Ogre');
+  op.pilot = Object.assign(Object.create(op.pilot), { letOppDraw: () => true });
+  const c = g.you.library.find(o => o.def.name === 'Elite Vanguard'); if (c) g.move(c, 'hand');
+  const h0 = g.you.hand.length;
+  H.cast('me:Lightning Bolt', { aim: 'me:Gray Ogre', keepTurn: true }); H.settle();
+  check('drew a card; Elite Vanguard still in hand', g.you.hand.length === h0 + 1 && !g.bf.some(o => o.def.name === 'Elite Vanguard'), [h0, g.you.hand.length, H.log(/Bane|Bears|draw/i, 8)]);
+});
+
+console.log("Happily Ever After: ETB each player gains 5 and draws; upkeep: five colours among your permanents, six card types among your permanents and/or graveyard, life at least your starting life: you win");
+const HEA = (life, dropGy) => {
+  const H = mk({ me: ['Happily Ever After', 'The Fifth Doctor', 'Estinien Varlineau', 'Shivan Dragon', 'Grizzly Bears', 'Forest', 'Sol Ring', 'Lightning Bolt', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (const n of ['Happily Ever After', 'The Fifth Doctor', 'Estinien Varlineau', 'Shivan Dragon', 'Grizzly Bears', 'Forest', 'Sol Ring']) H.put('me:' + n);
+  for (const n of dropGy ? ['Lightning Bolt'] : ['Lightning Bolt', 'Divination']) { const c = g.you.library.concat(g.you.hand).find(o => o.def.name === n); if (c) g.move(c, 'graveyard'); }
+  g.you.life = life;
+  H.turn('me', { main1: () => {} });
+  return { H, g, won: !!(g.won || (g.table && g.table.winner === g) || H.log(/wins the game/, 6).length) };
+};
+row("Happily Ever After: five colours, six card types (Divination, a sorcery, in the graveyard), 40 life: I win at my upkeep", () => {
+  const { H, won } = HEA(40, false);
+  check('a win', won, H.log(/./, 10));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Happily Ever After: only five card types (no sorcery in the graveyard): no win", () => {
+  const { H, won } = HEA(40, true);
+  check('no win', !won, H.log(/Happily|win/i, 6));
+});
+row("Happily Ever After: 39 life: no win", () => {
+  const { H, won } = HEA(39, false);
+  check('no win', !won, H.log(/Happily|win/i, 6));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

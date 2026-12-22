@@ -7483,7 +7483,8 @@ const OPS = {
     // each player's own pilot (or the person) picks the one it keeps; ctx.vowed is what the next clauses read.
     if (rd.form === 'chosen_puts') {   // T19 (read/put_counter.js): a chosen player puts them on a creature they control
       if (ctx.announcing) return false;
-      const s = chosenSeat(g, ctx, false, `puts ${kind} counters on a creature they control`), h = s === g ? g : s && s.game;
+      /* t326 (Fraying Line): rd.payer: the player the trigger is about, as read/branch.js other_pays pays */
+      const ev = ctx.evt || {}, s = rd.payer ? ((ev.opp && ev.opp.game) || (ev.player && ev.player.game) || g) : chosenSeat(g, ctx, false, `puts ${kind} counters on a creature they control`), h = rd.payer || s === g ? s : s && s.game;
       if (!h || h.eliminated) return false;
       const n = F.quantity(g, e.n, ctx, 1) || 0, cs = h.bf.filter(o => h.isCreature(o) && !o.phasedOut);
       const o = cs.length ? (h.pilot.chooseCounterHome ? h.pilot.chooseCounterHome(h, cs, n, kind, ctx.src) : cs[0]) : null;
@@ -22349,7 +22350,7 @@ function runList0(g, list, ctx) {
       if (op && op.k === 'other_pays') {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         const ev = ctx.evt || {}, h = op.who === 'about' ? aboutPayer(g, ctx) : (ev.opp && ev.opp.game) || (ev.player && ev.player.game) || g, tk = String(e.condition.text);
-        if (!h) { ctx.prevDid = false; ctx.otherPaid = false; continue; }
+        if (!h) { ctx.prevDid = false; ctx.otherPaid = false; ctx.lastCond = false; continue; }
         let yes;
         if (ctx.otherOnce && ctx.otherOnce.has(tk)) yes = ctx.otherOnce.get(tk);   // one payment for the sentence (two effects, one condition)
         else {
@@ -22368,7 +22369,7 @@ function runList0(g, list, ctx) {
           (ctx.otherOnce = ctx.otherOnce || new Map()).set(tk, yes);
         }
         ctx.otherPaid = yes;
-        if (!yes) { ctx.prevDid = false; continue; }
+        if (!yes) { ctx.prevDid = false; ctx.lastCond = false; continue; }   /* t326 (Fraying Line): a following "Otherwise" reads it */
       } }
     // A tax an opponent may pay to stop this: let them decide.
     const otax = e.condition && e.op !== 'counter_spell' ? RB.read(e.condition) : null;
@@ -22597,6 +22598,11 @@ function runList0(g, list, ctx) {
       const ct = String(e.condition.text || '').trim().replace(/\s*\((?:one|two|three|four|five|\w+) energy counters?\)/i, '');
       const um = /^unless you (?:discard (a|an|one|two|three) cards?|pay ((?:\{[^}]+\})+)(?: for each [^.,]+)?|pay (\d+) life|sacrifice an? (land|creature|artifact|enchantment|permanent))(?![a-z])/i.exec(ct);
       const each = um ? /^unless you pay (?:\{[^}]+\})+ for each ([^.,]+)/i.exec(ct) : null;
+      /* t326 (Draco): "unless you pay {10}. This cost is reduced by {2} for each basic land type among lands you control.": the generic
+         part less that much (never below 0) */
+      { const rq = um && um[2] && !each && /^this cost is reduced by \{(\d+)\} for each (basic land type among lands you control)\.?$/i.exec(ct.slice(um[0].length).replace(/^[.\s]+/, ''));
+        if (rq) { const k = F.quantity(g, { kind: 'variable', formula: 'for each ' + rq[2] }, ctx, null), c = parseCost(um[2].toUpperCase());
+          if (k != null) { const gen = Math.max(0, c.generic - k * +rq[1]); um[2] = ((gen || !c.pips.length) ? '{' + gen + '}' : '') + c.pips.map(p => '{' + p + '}').join(''); um[0] = ct; } } }
       if (um && um[2] && ct.slice(um[0].length).replace(/^[.\s]+/, '')) { g.skip(cardName(ctx), 'condition: ' + e.condition.text); ctx.prevDid = false; continue; }   // "…{10}. This cost is reduced…": a cost read only whole
       if (um && um[2]) {
         // "unless you pay {1} for each card in your hand" (Megatherium): the cost times the count; {E} is energy (Static Prison).

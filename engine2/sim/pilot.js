@@ -242,6 +242,9 @@ function makePilot(options) {
       // trip3 (Bloodsky Berserker, Pyromancer's Assault): "your second spell each turn" is the cast reader's count (rd.nth), not a
       // filter word: it fires when this spell would be that one
       if (sub && sub.text && /\b(?:first|second|third|fourth|fifth) spell(?: each turn)?$/i.test(String(sub.text).trim())) { /* (t326 Lavinia, Foil to Conspiracy: the data's "your second spell", its "each turn" left in the head) */ const rc = require('./read/trigger_cast_spell').read(rec, src.def); if (rc && !rc.unread && rc.nth && !rc.nth.not && !rc.nth.table) { if ((g.you.spellsThisTurn || 0) + 1 === rc.nth.n) return true; continue; } }
+      /* t326 (Namor the Sub-Mariner): "noncreature spell with one or more blue mana symbols in its mana cost" is the cast reader's
+         pip colour (read/trigger_cast_spell.js adj.pipCol), not a filter word: judged by its spellFits */
+      if (sub && sub.text && /\bwith one or more (?:white|blue|black|red|green) mana symbols in its mana cost$/i.test(String(sub.text).trim())) { const RC = require('./read/trigger_cast_spell'), rc = RC.read(rec, src.def); if (rc && !rc.unread && rc.adj && rc.adj.pipCol) { if (RC.spellFits(g, rc, obj, src, F)) return true; continue; } }
       if (!sub || F.matches(g, sub, obj, src, obj)) return true;
     }
     return false;

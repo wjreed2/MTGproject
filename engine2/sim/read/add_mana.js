@@ -499,9 +499,10 @@ function ability(a) {
   // (Guildmages' Forum; "If this mana is spent to cast a creature spell", Biophagus): a rider on the mana's own spell, kw
   // 'enter_counter' (Game#cast: one counter for each such unit spent on it; it enters with them, 614.1c, 122.6)
   if (!grant) for (const e of effs) if (e && e.op === 'branch' && e.condition && (e.sub || []).length === 1 && e.sub[0].op === 'put_counter') {
-    const cm = /\bif (?:that|this) mana is spent (?:on|to cast) an? (multicolou?red )?creature spell, (?:that creature|it) enters with an additional \+1\/\+1 counter on it\.?(?:$|\n)/i.exec(txt);
-    if (!cm || !/^if (?:that|this) mana is spent (?:on|to cast) an? (?:multicolou?red )?creature spell$/i.test(String(e.condition.text || '').trim())) continue;
-    grant = { on: 'creature', multi: !!cm[1], kw: 'enter_counter', counter: '+1/+1', branch: e };
+    // (t326 Animal Attendant: "a non-Human creature spell": notSub, the spell not of that subtype)
+    const cm = /\bif (?:that|this) mana is spent (?:on|to cast) an? (multicolou?red |non-?([a-z]+) )?creature spell, (?:that creature|it) enters with an additional \+1\/\+1 counter on it\.?(?:$|\n)/i.exec(txt);
+    if (!cm || !/^if (?:that|this) mana is spent (?:on|to cast) an? (?:multicolou?red |non-?[a-z]+ )?creature spell$/i.test(String(e.condition.text || '').trim())) continue;
+    grant = Object.assign({ on: 'creature', multi: !!cm[1] && !cm[2], kw: 'enter_counter', counter: '+1/+1', branch: e }, cm[2] ? { notSub: cm[2].toLowerCase() } : {});
     try { Object.defineProperty(e, 'rdBy', { value: 'add_mana', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }
   }
   // T122: "Spend this mana only to cast a legendary spell, and that spell can't be countered" (Delighted Halfling, Cavern of Souls):
