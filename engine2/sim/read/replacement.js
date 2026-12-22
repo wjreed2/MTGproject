@@ -470,6 +470,9 @@ function one(rec, def) {
   // c5c34c (Dr. McCoy, Surly Surgeon): "If another creature you control with a +1/+1 counter on it would be destroyed, instead remove all
   // +1/+1 counters from it and all damage already dealt to it is healed" (Game#counterSave; read/remove_counter.js counterSaveOf)
   if (require('./remove_counter').SAVE_RE.test(t + '.') && require('./remove_counter').counterSaveOf(def)) return { form: 'counter_save', cls: { kind: 'read_elsewhere' } };
+  // c5c34c (Bösium Strip): "If a spell cast this way would be put into a graveyard, exile it instead.": the exile after a spell its permission
+  // cast from the top of the graveyard (read/play_from_zone.js gyTop: info.exileAfter)
+  if (/^if a spell cast this way would be put into a graveyard, exile it instead$/.test(t) && def && (def.activated || []).some(r => r && r.a && /\buntil end of turn, you may cast instant and sorcery spells from the top of your graveyard\b/i.test(String(r.a.text || '')))) return { form: 'gy_top_exile', cls: { kind: 'read_elsewhere' } };
   if (/\bas (?:~|it) is turned face up\b/.test(t)) return { form: 'face_up', cls: { kind: 'read_elsewhere' } };
   // run as it enters: the hideaway exile, "enters with N counters", "enters tapped"
   if (/^hideaway \d+\b/.test(t) && effs.some(e => e.op === 'exile')) return { form: 'hideaway', simple: true, cls: { kind: 'read_elsewhere' } };

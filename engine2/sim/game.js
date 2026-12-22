@@ -11119,6 +11119,10 @@ class Game {
       const info = this.castable(o, 'hand');
       if (info) out.push({ obj: o, info, mark: null });
     }
+    // c5c34c (Bösium Strip): "until end of turn, you may cast instant and sorcery spells from the top of your graveyard" (the last card put
+    // there), exiled instead of going to a graveyard
+    if (this.gyTopTurn != null && this.gyTopTurn === (this.table ? this.table.turnId() : this.turnKey)) { const o = this.you.graveyard[this.you.graveyard.length - 1];
+      if (o && (o.def.types.has('instant') || o.def.types.has('sorcery')) && !out.some(x => x.obj === o)) { const info = this.castable(o, 'hand'); if (info) { info.exileAfter = true; out.push({ obj: o, info, mark: null }); } } }
     // P15e: "you may cast it from your graveyard as an Adventure until the end of your next turn" (Mosswood Dreadknight)
     for (const o of this.you.graveyard) {
       if (!(o.gyAdvUntil >= (this.turnSeq || 0)) || o.def.layout !== 'adventure') continue;

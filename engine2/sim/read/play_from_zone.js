@@ -274,6 +274,10 @@ function classify(e, rd, w, at, def, a) {
   // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will, Magus of the Will, Gaea's
   // Will): every card there this turn, lands with the land play, spells for their costs as their types allow (gy_turn_all)
   if (from === 'graveyard' && /^until end of turn, you may play lands and cast spells from your graveyard\.?$/.test(w)) { rd.form = 'gy_turn_all'; rd.dur = 'turn'; return; }
+  // c5c34c (Bösium Strip): "Until end of turn, you may cast instant and sorcery spells from the top of your graveyard. If a spell cast this
+  // way would be put into a graveyard, exile it instead.": the top card only (the last put there), if an instant or sorcery, for its cost,
+  // exiled after (Game#castFromOptions gyTopTurn; the replacement sibling is this reading's: read/replacement.js 'gy_top_exile')
+  if (from === 'graveyard' && !rd.free && /^until end of turn, you may cast instant and sorcery spells from the top of your graveyard\.?$/.test(w) && def && (def.replacements || []).some(r => r && r.a && /^if a spell cast this way would be put into a graveyard, exile it instead\.?$/i.test(String(r.a.text || '').trim()))) { rd.form = 'gy_turn_all'; rd.dur = 'turn'; rd.spellsOnly = true; rd.gyTop = true; return; }
   if (from === 'graveyard' && !rd.free && /^you may cast spells from your graveyard this turn\.?$/.test(w)) { rd.form = 'gy_turn_all'; rd.dur = 'turn'; rd.spellsOnly = true; return; }   // trip3 (Forgotten Cellar): spells only (Game#castFromOptions gyAllTurn; no land play, Game#gyLands gyAllLands)
   // T178: "Whenever ~ attacks, until end of turn, you may look at the top card of your library any time and you may play cards from
   // the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost."

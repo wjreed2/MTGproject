@@ -6637,5 +6637,24 @@ row("Living Lore with an empty graveyard: exiles nothing, a 0/0, dies", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Bösium Strip: {3}, {T}: until end of turn, you may cast instant and sorcery spells from the top of your graveyard; a spell cast this way is exiled instead of going to a graveyard");
+row("Bösium Strip: only the top card of my graveyard (Lava Axe, not Shock beneath it) is castable; cast, it is exiled after", () => {
+  const H = mk({ me: ['Bösium Strip', 'Lava Axe', 'Shock', 'Mountain x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const sh = H.find('me:Shock', ['library']); g.move(sh, 'graveyard');
+  const la = H.find('me:Lava Axe', ['library']); g.move(la, 'graveyard');
+  const bs = H.put('me:Bösium Strip'); for (let i = 0; i < 6; i++) H.put('me:Mountain');
+  check('before: nothing castable from the graveyard', !g.castFromOptions().some(x => x.obj === la || x.obj === sh), g.castFromOptions().map(x => x.obj.def.name));
+  check('activated', H.activate('me:Bösium Strip', 0, { pool: ['C', 'C', 'C'] }) === true, H.log(/Bösium/, 4));
+  const opts = g.castFromOptions();
+  check('Lava Axe (the top) castable, Shock not', opts.some(x => x.obj === la) && !opts.some(x => x.obj === sh), opts.map(x => x.obj.def.name));
+  const op0 = op.you.life;
+  const pick = opts.find(x => x.obj === la); H.aim(g, 'player:op');
+  if (pick) { g.cast(pick.obj, pick.info); H.settle(); }
+  check('Lava Axe resolved (op -5) and is exiled', op.you.life === op0 - 5 && la.zone === 'exile', [op0 - op.you.life, la.zone, H.log(/Lava Axe/, 6)]);
+  check('Shock is now the top card: castable', g.castFromOptions().some(x => x.obj === sh), g.castFromOptions().map(x => x.obj.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

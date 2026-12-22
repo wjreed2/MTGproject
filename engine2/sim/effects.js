@@ -10272,6 +10272,7 @@ const OPS = {
       case 'gy_turn_all': {
         // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will): this turn
         if (ctx.announcing) return false;
+        if (rd.gyTop) { g.gyTopTurn = g.table ? g.table.turnId() : g.turnKey; g.note('    may cast instant and sorcery spells from the top of the graveyard this turn (exiled after)'); return true; }   // c5c34c (Bösium Strip)
         g.gyAllTurn = g.table ? g.table.turnId() : g.turnKey;
         if (!rd.spellsOnly) g.gyAllLands = g.gyAllTurn;   // (trip3 Forgotten Cellar rd.spellsOnly: no lands)
         g.note(`    may ${rd.spellsOnly ? '' : 'play lands and '}cast spells from the graveyard this turn`);
