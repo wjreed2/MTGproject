@@ -4004,5 +4004,21 @@ row("Minion of the Wastes: pays 0: a 0/0, dies to the state check", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Suffocating Blast: counter target spell and it deals 3 damage to target creature");
+row("Suffocating Blast on op's Divination, 3 damage to op's Hill Giant: both done", () => {
+  const H = mk({ me: ['Suffocating Blast', 'Island x20'], op: ['Divination', 'Hill Giant', 'Island x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const hg = H.put('op:Hill Giant');
+  const dv = H.put('op:Divination', 'hand'), h0 = op.you.hand.length;
+  H.put('me:Suffocating Blast', 'hand');
+  opTurn(H);
+  H.t.running = true; H.cast('op:Divination', { pool: ['U', 'C', 'C'], hold: true, keepTurn: true });
+  H.cast('me:Suffocating Blast', { pool: ['U', 'U', 'R', 'C'], aim: dv, hold: true, keepTurn: true });
+  H.t.running = false; H.settle();
+  check('Divination countered (no draw); Hill Giant dead', dv.zone === 'graveyard' && op.you.hand.length === h0 - 1 && hg.zone === 'graveyard', [dv.zone, op.you.hand.length, h0, hg.zone, H.log(/Blast|counter|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
