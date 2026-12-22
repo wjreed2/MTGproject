@@ -9366,7 +9366,7 @@ class Game {
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++; this.you.spellsThisGame = (this.you.spellsThisGame || 0) + 1;   // (T225: "the first spell you've cast this game", Once Upon a Time)
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
     // c5c34c (Second Guess "target spell that's the second spell cast this turn"): its place among every player's spells this turn
-    { const T = this.table, k = T ? T.turnId() : this.turnKey, o = T || this; if (!o.spellTurn || o.spellTurn.key !== k) o.spellTurn = { key: k, n: 0 }; obj.tableNth = ++o.spellTurn.n; obj.tableNthKey = k; }
+    { const T = this.table, k = T ? T.turnId() : this.turnKey, o = T || this; if (!o.castNthTurn || o.castNthTurn.key !== k) o.castNthTurn = { key: k, n: 0 }; obj.tableNth = ++o.castNthTurn.n; obj.tableNthKey = k; }
     if (d.types.has('instant') || d.types.has('sorcery')) this.you.instSorcSpellsThisTurn = (this.you.instSorcSpellsThisTurn || 0) + 1;
     // this turn's spells, in order ("the first multicolored spell each turn", "the first instant spell … you've cast this turn")
     { const cn = this.you.castNames = this.you.castNames || {}, k = String(d.name).toLowerCase(); cn[k] = (cn[k] || 0) + 1; }   // T2: spells cast this game by name (never reset; "you've cast another spell named … this game")
