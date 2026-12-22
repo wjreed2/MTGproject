@@ -589,6 +589,10 @@ function interpretText(text) {
   // T326 (Triumph of Gerrard): "target creature you control with the greatest power": the greatest (or tied for it) among the creatures
   // its controller controls (the filter's own controller words say whose)
   eat(/^with the greatest power$/g, (g, o) => { const h = o.home || g; if (!h.isCreature(o)) return false; const p = h.chars(o).power; return h.bf.filter(x => (x.home || h) === h && h.isCreature(x)).every(x => h.chars(x).power <= p); });
+  // c5 (Favor of the Mighty: "Each creature with the greatest mana value has protection from each color."): the greatest (or tied
+  // for it) among every creature on the battlefield (a permanent's mana value is its card's, 202.3)
+  eat(/^with the greatest mana value$/g, (g, o) => { const h = o.home || g; if (!h.isCreature(o)) return false; const mv = x => (x.def && x.def.mv) || 0, v = mv(o);
+    return (h.table ? h.table.games.filter(x => !x.eliminated) : [h]).every(hh => hh.bf.filter(x => hh.isCreature(x)).every(x => mv(x) <= v)); });
   eat(/\bwith greater power\b/g, (g, o, src) => !!src && (o.home || g).chars(o).power > (src.home || g).chars(src).power);
   eat(/\bwith lesser power\b(?! than\b)/g, (g, o, src) => !!src && (o.home || g).chars(o).power < (src.home || g).chars(src).power);
   // a grant's subject repeated as its filter ("You and permanents you control gain hexproof from …": Veil of Summer): the player half is read with the grant

@@ -4409,5 +4409,18 @@ row("Mindbender Spores: a Hill Giant with no fungus counter left untaps normally
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Favor of the Mighty: each creature with the greatest mana value has protection from each color");
+row("Favor of the Mighty: my Craw Wurm (6) has protection, op's Hill Giant (4) not; an op Craw Wurm ties: both have it", () => {
+  const H = mk({ me: ['Favor of the Mighty', 'Craw Wurm', 'Mountain x20'], op: ['Hill Giant', 'Craw Wurm', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Favor of the Mighty'); H.put('me:Craw Wurm'); H.put('op:Hill Giant');
+  const a = H.kws('me:Craw Wurm').includes('protection') && !H.kws('op:Hill Giant').includes('protection');
+  check('Craw Wurm only', a, [H.kws('me:Craw Wurm'), H.kws('op:Hill Giant')]);
+  H.put('op:Craw Wurm'); H.t.epoch = (H.t.epoch || 0) + 1; for (const x of H.t.games) if (x.dirty) x.dirty();
+  check('tie: both Craw Wurms; Hill Giant still not', H.kws('me:Craw Wurm').includes('protection') && H.kws('op:Craw Wurm').includes('protection') && !H.kws('op:Hill Giant').includes('protection'), [H.kws('me:Craw Wurm'), H.kws('op:Craw Wurm'), H.kws('op:Hill Giant')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
