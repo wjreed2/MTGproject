@@ -5460,6 +5460,8 @@ class Game {
     if (!combat && src && src.def && (src.def.colors || []).includes('R')) { const k = this.table ? this.table.turnId() : this.turnKey; if (srcCtl.redNcKey !== k) { srcCtl.redNcKey = k; srcCtl.redNc = 0; } srcCtl.redNc += amount; }
     // "if a player was dealt 6 or more combat damage this turn" (Sidequest: Play Blitzball): combat damage each player took this turn
     if (combat && !to && pl) { const rr = pl.game ? pl.game.you : pl.you ? pl.you : pl, k = this.dmgKey(); if (rr && typeof rr === 'object') { if (rr.cmbKey !== k) { rr.cmbKey = k; rr.cmbN = 0; rr.cmbSrcs = []; } rr.cmbN += amount; if (src && src.def) (rr.cmbSrcs = rr.cmbSrcs || []).push({ obj: src, subs: src.zone === 'battlefield' ? F.subsOf(src.home || this, src) : (src.def.subLc || []) }); } }   /* (t326 Estinien Varlineau: the sources, filter.js oppsCmbBy) */
+    /* t326 (Thirsting Axe): "dealt combat damage to a creature this turn": per source object, this turn */
+    if (combat && src && to && to !== src && to.def && (to.home || this).isCreature(to)) src.cmbCrKey = this.dmgKey();
     // T326 (Chandra, Fire of Kaladesh): "if Chandra has dealt 3 or more damage this turn": what this object dealt this turn
     if (src) { const k = this.dmgKey(); if (src.dealtAmtKey !== k) { src.dealtAmtKey = k; src.dealtAmt = 0; } src.dealtAmt += amount; }
     if (src && !to && pl) { const k = this.dmgKey(), v = pl.game || pl; if (src.dealtPlKey !== k) { src.dealtPlKey = k; src.dealtPl = new Map(); } src.dealtPl.set(v, (src.dealtPl.get(v) || 0) + amount); }   // trip3 (Vessel of the All-Consuming): what this object dealt each player this turn

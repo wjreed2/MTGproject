@@ -2938,6 +2938,7 @@ function evalRd(g, rd, ctx, src) {
       if (a === 'all') return b === 'all' || b.length > 0; if (b === 'all') return a.length > 0;
       return a.some(x => b.includes(x));
     }
+    case 'host_cmb_cr': { const o = src && src.attachedTo; if (!o || o.zone !== 'battlefield') return false; const did = o.cmbCrKey === (o.home || g).dmgKey(); return rd.neg ? !did : did; }   // t326 (Thirsting Axe)
     case 'act_limit': return true;   // t326 (Soul Kiss): the limit was checked as it was activated (Game#actTimingWhy t.maxTurn)
     case 'act_times': {   // this activated ability's activations this turn (Game#activate counts obj.used 'n<idx>:<turnKey>')
       if (ctx && ctx.manaActN != null) return ctx.manaActN >= rd.n;   // T326 (Initiates of the Ebon Hand): a mana ability's (Game#manaRiders)
@@ -3191,6 +3192,7 @@ function evalRd(g, rd, ctx, src) {
     case 'control_colour': return g.bf.some(o => rd.cols.some(c => (o.def.colors || []).includes(c)));
     case 'control_kw': return g.bf.some(o => (rd.what === 'permanent' || g.isCreature(o)) && (rd.kw === 'flash' ? o.def.keywords.has('flash') : g.hasKw(o, rd.kw)));
     case 'snow_spent': { const o = evo || src; if (!o) return undefined; return (o.spentSnow || []).some(c => rd.any || (o.def.colors || []).includes(c)); }
+    case 'host_sac': return true;   // t326 (Curse Artifact: not sacrificed; effects.js runList asked before this)
     case 'unless_pick': return true;   // (paid: effects.js runList passed the effect over before this)
     case 'colour_spent': { const o = (src && src.spentAs ? src : null) || evo || src; if (!o || !Array.isArray(o.spentAs)) return rd.neg ? true : false;   // (not cast: nothing was spent)
       const used = new Set(), ok = rd.want.every(c => { const i = o.spentAs.findIndex((u, j) => !used.has(j) && String(u).includes(c)); if (i < 0) return false; used.add(i); return true; });

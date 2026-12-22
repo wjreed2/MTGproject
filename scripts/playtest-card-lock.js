@@ -191,7 +191,7 @@ function useGaps(def) {
   // pay N life / sacrifice a …" (the um pattern, copied), "unless a player has this deal N damage" (RB.flow 18)): it then reaches
   // F.condition, and null there is the same 'condition: unless …' skip.
   const spellStatic = a => a.kind === 'static' && def.isPermanent === false;
-  const UNLESS_OWN = [/unless (?:that player|they|its controller|an opponent|target opponent|that opponent|that spell'?s controller|that creature'?s controller) pays? (?:\{[^}]+\})+/i, /(?:that player|they|that opponent|the player) may pay (?:\{[^}]+\})+\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i];
+  const UNLESS_OWN = [/\bunless (?:they|the player|that player) puts? a -1\/-1 counter on a creature they control\b/i, /unless (?:that player|they|its controller|an opponent|target opponent|target player|that opponent|that spell'?s controller|that creature'?s controller) pays? (?:\{[^}]+\})+/i, /(?:that player|they|that opponent|the player) may pay (?:\{[^}]+\})+\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i];
   const UM = /^unless you (?:discard (a|an|one|two|three) cards?|pay ((?:\{[^}]+\})+)(?: for each [^.,]+)?|pay (\d+) life|sacrifice an? (land|creature|artifact|enchantment|permanent))(?![a-z])/i;
   // a keyword's own cost words ("unless you pay its echo cost", "its upkeep cost" of cumulative upkeep, "pay its splice cost"): the keyword runs it
   const kwCost = t => { const ks = def.keywords && typeof def.keywords.keys === 'function' ? [...def.keywords.keys()].map(k => String(k).toLowerCase()) : [];

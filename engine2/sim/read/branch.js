@@ -1029,6 +1029,8 @@ const READ_TAIL = [
   [/^if this ability has been activated (\w+) or more times this turn$/, m => (num(m[1]) == null ? null : { k: 'act_times', n: num(m[1]) })],
   // t326 (Soul Kiss): "Activate no more than three times each turn." filed as the effect's condition: the limit is the activation's (read/activated.js t.maxTurn, Game#actTimingWhy); on resolution it holds
   [/^activate (?:this ability )?no more than (?:once|twice|\w+ times) each turn$/, () => ({ k: 'act_limit' })],
+  // t326 (Thirsting Axe): "if equipped creature didn't deal combat damage to a creature this turn" (Game#noteDealt cmbCrKey; no creature attached: false, so it doesn't trigger)
+  [/^if (equipped|enchanted) creature (didn'?t deal|dealt) combat damage to a creature this turn$/, m => ({ k: 'host_cmb_cr', neg: /^didn/.test(m[2]) })],
   // P33g new turn memory: "if one or more cards were put into exile this turn" (Ennis, Debate Moderator; Game#move exiledN, any player's)
   [/^if (\w+) or more cards were put into exile this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'exiled', n: num(m[1]) })],
   // P53b corrupted: "if an opponent has three or more poison counters", "as long as …", "unless …" (Ravenous Necrotitan)
@@ -1301,6 +1303,8 @@ const READ_TAIL = [
   // T5: "draw a card unless target opponent sacrifices a creature of their choice or pays 3 life" (Indulgent Tormentor): you
   // pick the opponent as it resolves; they choose sacrifice, life, or neither (effects.js runList, same block)
   // T101: "return it to your hand unless target opponent pays 3 life" (Athreos): the same, with no sacrifice to offer (n 0)
+  // t326 (Curse Artifact): "unless they sacrifice that artifact": the Aura's host, by its controller (effects.js runList host_sac)
+  [/^unless (?:they|that player) sacrifices? that (artifact|creature|permanent|land)$/, m => ({ k: 'host_sac', what: m[1] })],
   [/^unless (target opponent) pays (\w+) life$/, m => (num(m[2]) == null ? null : { k: 'other_sac', who: m[1], n: 0, what: null, life: num(m[2]) })],
   [/^unless (target opponent) sacrifices? (a|an|one|two|three) ([a-z]+) of their choice or pays (\w+) life$/, m => (num(m[4]) == null ? null : { k: 'other_sac', who: m[1], n: num(m[2]), what: m[3], life: num(m[4]) })],
   // T5: "Whenever a creature an opponent controls attacks, if you're the defending player" (Kazuul, Tyrant of the Cliffs)
@@ -2351,6 +2355,8 @@ function unlessPick(text) {
   }
   if ((m = /^unless you discard (a|an) (land|creature|artifact|instant|sorcery|enchantment) card$/.exec(t))) return { act: 'discard', n: 1, type: m[2] };
   if (/^unless you exile a card from your graveyard$/.test(t)) return { act: 'exile_gy', n: 1 };
+  // t326 (Harvest Wurm): "sacrifice it unless you return a basic land card from your graveyard to your hand": one of yours, to your hand
+  if ((m = /^unless you return an? (basic )?(land|creature|artifact|enchantment) card from your graveyard to your hand$/.exec(t))) return { act: 'gy_hand', n: 1, type: m[2], basic: !!m[1] };
   // c5 (Anurid Scavenger): "unless you put a card from your graveyard on the bottom of your library": one of yours, to the bottom
   if (/^unless you put a card from your graveyard on the bottom of your library$/.test(t)) return { act: 'tuck_gy', n: 1 };
   if (/^unless you exile a historic card from your graveyard$/.test(t)) return { act: 'exile_gy', n: 1, historic: true };   // T326 (Urza's Tome: artifacts, legendaries and Sagas, 700.6)

@@ -137,7 +137,8 @@ function oppsFor(g, s) { return s === 'opps' || s === 'all' ? g.livingOpps() : s
 
 // "…unless that player pays {1}" / "that player may pay {2}. If the player doesn't, …": a tax an
 // opponent may pay to stop the effect. Returns { n } (n null when the amount is unreadable) or null.
-const TAX_UNLESS = /unless (?:that player|they|its controller|an opponent|target opponent|that opponent|that spell'?s controller|that creature'?s controller) pays? ((?:\{[^}]+\})+)/i;   // (T5: "that creature's controller", Kazuul: the attacking player, ctx.evt.opp)
+const TAX_UNLESS = /unless (?:that player|they|its controller|an opponent|target opponent|target player|that opponent|that spell'?s controller|that creature'?s controller) pays? ((?:\{[^}]+\})+)/i;   // (T5: "that creature's controller", Kazuul: the attacking player, ctx.evt.opp)
+const UNLESS_M1 = /^unless (?:they|the player|that player) puts? a -1\/-1 counter on a creature they control\.?$/i;   // t326 (Tourach's Chant, Thelon's Chant): runList
 const TAX_MAY = /(?:that player|they|that opponent|the player) may pay ((?:\{[^}]+\})+)\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i;
 function oppTax(g, e, ctx) {
   const text = (e.text || '') + ' ' + ((e.condition && e.condition.text) || '');
@@ -22477,7 +22478,9 @@ function runList0(g, list, ctx) {
       // c5c34c (Divert: "change the target of target spell … unless that spell's controller pays {2}"): the retargeted spell's controller
       const rtAim = !aimed && e.op === 'choose' && ctx.picked && ctx.picked.get(e) && [].concat(ctx.picked.get(e))[0];
       const rtIt = rtAim && g.table && g.table.stack.includes(rtAim) && rtAim.g ? rtAim : null;
-      const opp = (ctx.evt && ctx.evt.opp) || (aimed && g.opps.find(p => p.game === aimed.g)) || (rtIt && g.opps.find(p => p.game === rtIt.g)) || hostSeat || null;
+      // t326 (Rhystic Syphon): "Unless target player pays {3}, that player loses 5 life …": the player the effect targets (ctx.tpPick, chosen as it was cast)
+      const tpOpp = /^unless target player pays\b/i.test(String((e.condition && e.condition.text) || '').trim()) && ctx.tpPick && ctx.tpPick.get(e) ? ctx.tpPick.get(e).opp || null : null;
+      const opp = (ctx.evt && ctx.evt.opp) || (aimed && g.opps.find(p => p.game === aimed.g)) || (rtIt && g.opps.find(p => p.game === rtIt.g)) || hostSeat || tpOpp || null;
       // "At the beginning of the upkeep of enchanted creature's controller, that player sacrifices that creature unless they pay
       // {2}" (Slow Motion) on one of this seat's own creatures: the payer is this seat, so it is this seat's own choice to pay
       const selfHost = !opp && e.op !== 'counter_spell' && ctx.src && ctx.src.attachedTo && (ctx.src.attachedTo.home || g) === g && /\b(?:enchanted|that) (?:creature|permanent)'?s controller\b[^.]*\bthat player\b/i.test(String(ctx.abilityText || ''));   // (trip3 Soul Tithe: permanent; Seizures: "that creature's controller")
@@ -22525,6 +22528,23 @@ function runList0(g, list, ctx) {
     }
     // "Sacrifice this unless you discard a card / pay {2} / pay 2 life": pay when able, and nothing happens.
     // "Then discard a card unless you waterbend {2}" / "If this spell's additional cost was paid" (an optional waterbend cost).
+    /* t326 (Tourach's Chant, Thelon's Chant): "… unless they put a -1/-1 counter on a creature they control": the event's player (an
+       opponent: ctx.evt.opp, else this seat) may put one on a creature of theirs instead; the AI does when one survives it (toughness 2
+       or more, its least powerful), a person is asked */
+    if (e.condition && !tax && UNLESS_M1.test(String(e.condition.text || '').trim())) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const h = ctx.evt && ctx.evt.opp ? ctx.evt.opp.game : g;
+      if (h && !h.eliminated) {
+        const crs = h.bf.filter(o => h.isCreature(o) && !o.phasedOut);
+        let pick = null;
+        if (crs.length) {
+          if (h.isHuman && h.pilot.chooseMay) { if (h.pilot.chooseMay(h, ctx, 'put a -1/-1 counter on a creature you control instead')) pick = (h.pilot.chooseOwnTargets ? (h.pilot.chooseOwnTargets(h, crs, 1, { op: 'put_counter', src: ctx.src }) || [])[0] : null) || crs[0]; }
+          else { const ok = crs.filter(o => h.chars(o).toughness >= 2).sort((p, q) => h.chars(p).power - h.chars(q).power); pick = ok[0] || null; }
+        }
+        if (pick) { h.addCounter(pick, '-1/-1', 1); g.note(`    ${h.name} puts a -1/-1 counter on ${pick.def.name} instead`); ctx.prevDid = false; continue; }
+      }
+      e = Object.assign({}, e, { condition: null });
+    }
     if (e.condition && !tax) {
       const ct = String(e.condition.text || '').trim();
       const wb = /^unless you waterbend \{(\d+)\}/i.exec(ct);
@@ -22556,6 +22576,18 @@ function runList0(g, list, ctx) {
     // T5: "<effect> unless they sacrifice a creature of their choice" (Mogis, God of Slaughter; read/branch.js k 'other_sac'): the
     // player the trigger is about (its event's opponent) may sacrifice that many of that kind instead (Table#sacInstead: the AI
     // when it can spare one or the effect would put it out, the person when they say so); sacrificed: the effect does not happen
+    /* t326 (Curse Artifact, read/branch.js host_sac): "… unless they sacrifice that artifact": the permanent this Aura enchants; its
+       controller may sacrifice it instead (the AI when it is a token or mana value 1 or less, or its life is 10 or less; a person is asked) */
+    { const hs = e.condition && e.condition.text && RB.read(e.condition);
+      if (hs && hs.k === 'host_sac') {
+        if (ctx.announcing) { ctx.prevDid = false; continue; }
+        const o = ctx.src && ctx.src.attachedTo, h = o && o.zone === 'battlefield' ? (o.home || g) : null;
+        if (h && !h.eliminated) {
+          const yes = h.isHuman && h.pilot.chooseMay ? !!h.pilot.chooseMay(h, ctx, `sacrifice ${o.def.name} instead`) : (o.isToken || (o.def.mv || 0) <= 1 || h.you.life <= 10);
+          if (yes && h.sacrifice(o)) { g.note(`    ${h.name} sacrifices ${o.def.name} instead`); ctx.prevDid = false; continue; }
+        }
+        e = Object.assign({}, e, { condition: null });
+      } }
     { const os = e.condition && e.condition.text && RB.read(e.condition);
       if (os && os.k === 'other_sac') {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
@@ -22719,7 +22751,7 @@ function runList0(g, list, ctx) {
           && (!up.historic || o.def.types.has('artifact') || !!o.def.isLegendary || (o.def.subLc || []).includes('saga'));
         const gy = g.you.graveyard;
         const cands = up.act === 'discard' ? g.you.hand.filter(fits)
-          : up.act === 'exile_gy' || up.act === 'tuck_gy' ? (up.top ? (gy.length && fits(gy[gy.length - 1]) ? [gy[gy.length - 1]] : []) : gy.filter(fits))
+          : up.act === 'exile_gy' || up.act === 'tuck_gy' || up.act === 'gy_hand' ? (up.top ? (gy.length && fits(gy[gy.length - 1]) ? [gy[gy.length - 1]] : []) : gy.filter(fits))
           : up.act === 'remove_counter' ? g.bf.filter(o => o.zone === 'battlefield' && Object.values(o.counters || {}).some(n => n > 0))
           : g.bf.filter(o => o.zone === 'battlefield' && o !== ctx.src && fits(o));   // (never the permanent that asks: "another" or not)
         let picks = null;
@@ -22753,6 +22785,7 @@ function runList0(g, list, ctx) {
               const k = ks.length > 1 ? g.pilot.chooseCounterKind(g, o, ks, 'remove') : ks[0];
               o.counters = Object.assign({}, o.counters); o.counters[k] -= 1; g.note(`    removes a ${k} counter from ${o.def.name}`); }
             else if (up.act === 'tuck_gy') { g.note(`    puts ${o.def.name} from the graveyard on the bottom of the library`); g.move(o, 'library', { bottom: true }); }
+            else if (up.act === 'gy_hand') { g.note(`    returns ${o.def.name} from the graveyard to hand`); g.move(o, 'hand'); }   // t326 (Harvest Wurm)
             else { g.note(`    exiles ${o.def.name} from the graveyard`); g.move(o, 'exile'); }
           }
           g.dirty(); ctx.prevDid = false; continue;

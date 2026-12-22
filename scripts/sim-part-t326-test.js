@@ -32056,5 +32056,134 @@ row("Soul Kiss: the limit resets the next turn", () => {
   H.turn('me', { main1: () => { g.you.pool.push('B'); again = !!g.activatable(sk, sk.def.activated[0]); g.you.pool.length = 0; } });
   check('activatable again', again, []);
 });
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 75: Thirsting Axe)
+console.log("Thirsting Axe: equipped creature gets +4/+0; at the beginning of your end step, if equipped creature didn't deal combat damage to a creature this turn, sacrifice it");
+row("Thirsting Axe on Hill Giant that doesn't fight a creature: the Giant is sacrificed at my end step", () => {
+  const H = mk({ me: ['Thirsting Axe', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const ax = H.put('me:Thirsting Axe'), hg = H.put('me:Hill Giant'); ax.attachedTo = hg; H.G('me').dirty();
+  const pt = H.pt('me:Hill Giant');
+  H.turn('me', { main1: () => {} });
+  check('7/3 with the Axe, then sacrificed', String(pt).startsWith('7/3') && hg.zone !== 'battlefield', [pt, hg.zone, H.log(/Axe|Giant|sacrific/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Thirsting Axe: the Giant kills a blocking Elite Vanguard: it stays", () => {
+  const H = mk({ me: ['Thirsting Axe', 'Hill Giant'], op: ['Elite Vanguard'], op2: [] }, { ai: true, cards });
+  const ax = H.put('me:Thirsting Axe'), hg = H.put('me:Hill Giant'), ev = H.put('op:Elite Vanguard'); ax.attachedTo = hg; hg.sick = false; H.G('me').dirty();
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Elite Vanguard': 'me:Hill Giant' } } });
+  check('Giant stays', hg.zone === 'battlefield' && ev.zone !== 'battlefield', [hg.zone, ev.zone, H.log(/Axe|Giant|sacrific/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Thirsting Axe: combat damage to a player only does not count", () => {
+  const H = mk({ me: ['Thirsting Axe', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const ax = H.put('me:Thirsting Axe'), hg = H.put('me:Hill Giant'); ax.attachedTo = hg; hg.sick = false; H.G('me').dirty();
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('Giant sacrificed', hg.zone !== 'battlefield', [hg.zone, H.log(/Axe|Giant|sacrific/i, 6)]);
+});
+row("Thirsting Axe unattached: nothing happens at my end step", () => {
+  const H = mk({ me: ['Thirsting Axe', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const ax = H.put('me:Thirsting Axe'), hg = H.put('me:Hill Giant');
+  H.turn('me', { main1: () => {} });
+  check('Giant stays, Axe stays', hg.zone === 'battlefield' && ax.zone === 'battlefield', [hg.zone, ax.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 75: Rhystic Syphon)
+console.log("Rhystic Syphon: unless target player pays {3}, that player loses 5 life and you gain 5 life");
+row("Rhystic Syphon at an opponent with no mana: they lose 5, I gain 5", () => {
+  const H = mk({ me: ['Rhystic Syphon'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), l0 = g.you.life, o0 = og.you.life;
+  H.cast('me:Rhystic Syphon', { aim: 'op', keepTurn: true }); H.settle();
+  check('-5 / +5', og.you.life === o0 - 5 && g.you.life === l0 + 5, [o0, og.you.life, l0, g.you.life, H.log(/Syphon|pays|life/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Rhystic Syphon at an opponent with three untapped Islands: they pay, nothing else", () => {
+  const H = mk({ me: ['Rhystic Syphon'], op: ['Island', 'Island', 'Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'); H.put('op:Island'); H.put('op:Island'); H.put('op:Island');
+  const l0 = g.you.life, o0 = og.you.life;
+  H.cast('me:Rhystic Syphon', { aim: 'op', keepTurn: true }); H.settle();
+  check('paid: life unchanged, Islands tapped', og.you.life === o0 && g.you.life === l0 && og.bf.filter(o => o.def.name === 'Island').every(o => o.tapped), [o0, og.you.life, l0, g.you.life, H.log(/Syphon|pays|life|Island/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 75: Tourach's Chant, Thelon's Chant)
+console.log("Tourach's Chant: whenever a player puts a Forest onto the battlefield, 3 damage to that player unless they put a -1/-1 counter on a creature they control");
+row("Tourach's Chant: op plays a Forest with Hill Giant out: a -1/-1 counter on the Giant, no damage", () => {
+  const H = mk({ me: ["Tourach's Chant"], op: ['Forest', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put("me:Tourach's Chant"); const hg = H.put('op:Hill Giant'), og = H.G('op'), l0 = og.you.life;
+  H.turn('op', { main1: () => { const f = og.you.hand.find(o => o.def.name === 'Forest') || H.find('op:Forest'); og.playLand ? og.playLand(f) : og.move(f, 'battlefield'); H.settle(); } });
+  check('counter on the Giant, life unchanged', ((hg.counters || {})['-1/-1'] || 0) === 1 && og.you.life === l0, [hg.counters, l0, og.you.life, H.log(/Chant|Forest|counter|damage/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Tourach's Chant: op plays a Forest with no creature: 3 damage", () => {
+  const H = mk({ me: ["Tourach's Chant"], op: ['Forest'], op2: [] }, { ai: true, cards });
+  H.put("me:Tourach's Chant"); const og = H.G('op'), l0 = og.you.life;
+  H.turn('op', { main1: () => { const f = og.you.hand.find(o => o.def.name === 'Forest') || H.find('op:Forest'); og.playLand ? og.playLand(f) : og.move(f, 'battlefield'); H.settle(); } });
+  check('op took 3', og.you.life === l0 - 3, [l0, og.you.life, H.log(/Chant|Forest|damage/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Thelon's Chant: the same for a Swamp");
+row("Thelon's Chant: op plays a Swamp with only Elite Vanguard (toughness 1): op takes 3 rather than lose it", () => {
+  const H = mk({ me: ["Thelon's Chant"], op: ['Swamp', 'Elite Vanguard'], op2: [] }, { ai: true, cards });
+  H.put("me:Thelon's Chant"); const ev = H.put('op:Elite Vanguard'), og = H.G('op'), l0 = og.you.life;
+  H.turn('op', { main1: () => { const f = og.you.hand.find(o => o.def.name === 'Swamp') || H.find('op:Swamp'); og.playLand ? og.playLand(f) : og.move(f, 'battlefield'); H.settle(); } });
+  check('op took 3, Vanguard alive', og.you.life === l0 - 3 && ev.zone === 'battlefield', [l0, og.you.life, ev.zone, H.log(/Chant|Swamp|damage|counter/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Tourach's Chant: I play a Forest with my Hill Giant out: the counter goes on my Giant", () => {
+  const H = mk({ me: ["Tourach's Chant", 'Forest', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.put("me:Tourach's Chant"); const hg = H.put('me:Hill Giant'), g = H.G('me'), l0 = g.you.life;
+  const f = H.find('me:Forest'); g.move(f, 'hand'); g.playLand(g.you.hand.find(o => o.def.name === 'Forest')); H.settle();
+  check('my Giant has the counter, my life unchanged', ((hg.counters || {})['-1/-1'] || 0) === 1 && g.you.life === l0, [hg.counters, l0, g.you.life, H.log(/Chant|Forest|counter|damage/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 75: Harvest Wurm)
+console.log("Harvest Wurm: when it enters, sacrifice it unless you return a basic land card from your graveyard to your hand");
+row("Harvest Wurm with a Forest in my graveyard: the Forest comes back to hand, the Wurm stays", () => {
+  const H = mk({ me: ['Harvest Wurm', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), f = H.find('me:Forest'); g.move(f, 'graveyard');
+  H.cast('me:Harvest Wurm', { keepTurn: true }); H.settle();
+  const hw = g.bf.find(o => o.def.name === 'Harvest Wurm');
+  check('Wurm on the battlefield, Forest in hand', !!hw && g.you.hand.some(o => o.def.name === 'Forest') && !g.you.graveyard.some(o => o.def.name === 'Forest'), [!!hw, H.log(/Wurm|Forest|sacrific|returns/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Harvest Wurm with an empty graveyard: sacrificed", () => {
+  const H = mk({ me: ['Harvest Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Harvest Wurm', { keepTurn: true }); H.settle();
+  check('Wurm sacrificed', !g.bf.some(o => o.def.name === 'Harvest Wurm') && g.you.graveyard.some(o => o.def.name === 'Harvest Wurm'), [H.log(/Wurm|sacrific/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Harvest Wurm with only a Lightning Bolt in the graveyard: sacrificed", () => {
+  const H = mk({ me: ['Harvest Wurm', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.move(H.find('me:Lightning Bolt'), 'graveyard');
+  H.cast('me:Harvest Wurm', { keepTurn: true }); H.settle();
+  check('Wurm sacrificed, Bolt stays in the graveyard', !g.bf.some(o => o.def.name === 'Harvest Wurm') && g.you.graveyard.some(o => o.def.name === 'Lightning Bolt'), [H.log(/Wurm|sacrific/i, 8)]);
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 75: Curse Artifact)
+console.log("Curse Artifact: at the beginning of the upkeep of enchanted artifact's controller, 2 damage to that player unless they sacrifice that artifact");
+row("Curse Artifact on op's Mind Stone (mana value 2) at 40 life: op takes 2, keeps it", () => {
+  const H = mk({ me: ['Curse Artifact'], op: ['Mind Stone'], op2: [] }, { ai: true, cards });
+  const ms = H.put('op:Mind Stone'), og = H.G('op');
+  H.cast('me:Curse Artifact', { aim: 'op:Mind Stone', keepTurn: true }); H.settle();
+  const l0 = og.you.life;
+  H.turn('op', { main1: () => {} });
+  check('op took 2, Mind Stone stays', og.you.life === l0 - 2 && ms.zone === 'battlefield', [l0, og.you.life, ms.zone, H.log(/Curse|Mind Stone|damage|sacrific/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Curse Artifact on op's Mind Stone with op at 9 life: op sacrifices it", () => {
+  const H = mk({ me: ['Curse Artifact'], op: ['Mind Stone'], op2: [] }, { ai: true, cards });
+  const ms = H.put('op:Mind Stone'), og = H.G('op');
+  H.cast('me:Curse Artifact', { aim: 'op:Mind Stone', keepTurn: true }); H.settle();
+  og.you.life = 9; og.dirty && og.dirty();
+  H.turn('op', { main1: () => {} });
+  check('op at 9, Mind Stone gone, Curse gone with it', og.you.life === 9 && ms.zone !== 'battlefield', [og.you.life, ms.zone, H.log(/Curse|Mind Stone|damage|sacrific/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Curse Artifact: my upkeep does not trigger it", () => {
+  const H = mk({ me: ['Curse Artifact'], op: ['Mind Stone'], op2: [] }, { ai: true, cards });
+  const ms = H.put('op:Mind Stone'), og = H.G('op');
+  H.cast('me:Curse Artifact', { aim: 'op:Mind Stone', keepTurn: true }); H.settle();
+  const l0 = og.you.life;
+  H.turn('me', { main1: () => {} });
+  check('op life unchanged', og.you.life === l0, [l0, og.you.life]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
