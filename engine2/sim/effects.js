@@ -9427,7 +9427,7 @@ const OPS = {
       g.note(`    attach ${w.def.name} to ${h.def.name}`);
       return true;
     };
-    if (rd.form === 'aura_move') {   // c5 (Crown of the Ages, read/attach.js): target Aura on a creature, to another creature it can enchant
+    if (rd.form === 'aura_move' && !rd.onKinds) {   // (T326: rd.onKinds is Enchantment Alteration's, below) c5 (Crown of the Ages, read/attach.js): target Aura on a creature, to another creature it can enchant
       const T = g.table, all = (T ? T.games : [g]).flatMap(h => h.bf);
       const onC = w => !!w && w.zone === 'battlefield' && w.def.isAura && !!w.attachedTo && w.attachedTo.zone === 'battlefield' && (w.attachedTo.home || g).isCreature(w.attachedTo);
       const harm = w => /\benchanted creature (?:gets -|can'?t attack|can'?t block|doesn'?t untap|loses all)|\btap enchanted creature\b/i.test(String(w.def.text || ''));
