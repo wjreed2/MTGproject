@@ -2079,7 +2079,7 @@ DONE.push('heal');
 // turn") are read by their own parts. Read when every printed line naming it is one of those or the reminder.
 SPECIAL['face a dilemma'] = (def) => {
   const ls = String(def.text || '').split('\n').map(l => l.trim()).filter(l => /\bdilemma\b/i.test(l));
-  const ok = l => { const x = l.replace(/\s*\(you face a dilemma as you choose one or more modes for a spell or ability\.\)/i, '').trim(); return !x || /^whenever you face a dilemma, /i.test(x) || /^at the beginning of each end step, if you faced a dilemma this turn, /i.test(x); };
+  const ok = l => { const x = l.replace(/\s*\(you face a dilemma as you choose one or more modes for a spell or ability\.\)/i, '').trim(); return !x || /^whenever you face a dilemma, /i.test(x) || /^at the beginning of each end step, if you faced a dilemma this turn, /i.test(x) || /^at the beginning of your end step, create [^.]+ for each dilemma you've faced this turn\.$/i.test(x); };
   if (!ls.length || !ls.every(ok)) return { unread: ls.find(l => !ok(l)) || '(no printed line)' };
   return { param: null, restriction: null, cost: null, n: ls.length };
 };

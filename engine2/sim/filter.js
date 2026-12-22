@@ -1812,7 +1812,8 @@ function turnTally(g, r, ctx) {
     if (r.tally === 'gained') return h.lifeGainTurn || 0;   // T107
     if (r.tally === 'energyOut') return h.energyLostNow();   // trip3 (Blaster Hulk; T23 Game you.pcounters)
     if (r.tally === 'discarded') return h.turnLog('discarded').length;   // P35e
-    if (r.tally === 'attackedWith') return h.turnLog('attackedWith').length;   // T326 (Search Party Captain)
+    if (r.tally === 'attackedWith') return h.turnLog('attackedWith').length;
+    if (r.tally === 'dilemma') return h.turnLog('dilemma').length;   // c5c34c (Captain Benjamin Sisko)   // T326 (Search Party Captain)
     if (r.tally === 'spells') { const n = r.kind === 'creature' ? (h.you.creatureSpellsThisTurn || 0) : r.kind === 'instant and sorcery' ? (h.you.instSorcSpellsThisTurn || 0) : r.kind === 'noncreature' ? (h.you.spellsThisTurn || 0) - (h.you.creatureSpellsThisTurn || 0) : (h.you.spellsThisTurn || 0); return n; }
     if (r.tally === 'died' && !r.sub) return h.diedThisTurn || 0;
     if (r.tally === 'sac') return h.turnLog('sac').filter(x => nounOk(r.noun, x)).length;   // T110

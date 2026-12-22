@@ -6696,5 +6696,38 @@ row("The Caretaker: no dilemma this turn: no end step trigger", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Captain Benjamin Sisko: end step Officers for each dilemma faced this turn; {2}{W}{U}{B}{R}{G},{T}: exile the top five, cast any number free with mana value <= Officers");
+row("Captain Benjamin Sisko: I faced a dilemma this turn: at my end step one 1/1 red Officer token", () => {
+  const H = mk({ me: ['Captain Benjamin Sisko', 'Funeral Charm', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Captain Benjamin Sisko');
+  const fc = H.find('me:Funeral Charm', ['library']); g.move(fc, 'hand');
+  H.turn('me', { main1: () => { H.cast('me:Funeral Charm', { pool: ['B'], keepTurn: true }); } });
+  const toks = g.bf.filter(o => o.zone === 'battlefield' && /^Officer/.test(o.def.name));
+  check('one Officer token', toks.length === 1, [toks.length, g.bf.map(o => o.def.name + ':' + o.zone), H.log(/Sisko|Officer|dilemma/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Captain Benjamin Sisko: no dilemma this turn: no Officer", () => {
+  const H = mk({ me: ['Captain Benjamin Sisko', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Captain Benjamin Sisko');
+  H.turn('me', {});
+  check('no Officer token', !g.bf.some(o => o.zone === 'battlefield' && /^Officer/.test(o.def.name)), H.log(/Sisko|Officer/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Captain Benjamin Sisko: activate with Sisko the only Officer: exile five; Shock (mana value 1) cast free, Lava Axe (5) stays exiled", () => {
+  const H = mk({ me: ['Captain Benjamin Sisko', 'Shock', 'Lava Axe', 'Mountain x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); myTurn(H);
+  const s = H.put('me:Captain Benjamin Sisko'); s.sick = false;
+  const lib = g.you.library, sh = lib.find(o => o.def.name === 'Shock'), la = lib.find(o => o.def.name === 'Lava Axe');
+  lib.splice(lib.indexOf(sh), 1); lib.splice(0, 0, sh); lib.splice(lib.indexOf(la), 1); lib.splice(2, 0, la);
+  const l0 = op.you.life + op2.you.life;
+  const r = H.activate('me:Captain Benjamin Sisko', 0, { pool: ['C', 'C', 'W', 'U', 'B', 'R', 'G'] }); H.settle();
+  check('activated', r != null, r);
+  check('Shock cast (graveyard), 2 damage to an opponent', sh.zone === 'graveyard' && op.you.life + op2.you.life === l0 - 2, [sh.zone, l0 - op.you.life - op2.you.life, H.log(/Shock|Sisko|exile/i, 8)]);
+  check('Lava Axe not cast: still exiled', la.zone === 'exile', la.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
