@@ -29232,5 +29232,39 @@ row('op draws Gray Ogre: nothing; op2 (not chosen) draws a Lightning Bolt: nothi
   check('the trap stays; nobody took 10', trap.zone === 'battlefield' && og.you.life > l0 - 10 && o2.you.life > l2 - 10, [trap.zone, l0 - og.you.life, l2 - o2.you.life]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Tetravus: "Flying / This creature enters with three +1/+1 counters on it. / At the beginning of your upkeep, you may remove any number of
+// +1/+1 counters from this creature. If you do, create that many 1/1 colorless Tetravite artifact creature tokens. They each have flying and
+// \"This token can't be enchanted.\" / At the beginning of your upkeep, you may exile any number of tokens created with this creature. If you
+// do, put that many +1/+1 counters on this creature." (read/remove_counter.js 'self_any', ctx.amount; cards.js tokenDef def.noEnchant,
+// read/attach.js cantEnchant; read/exile.js 'src_tokens_any', o.madeBySrc))
+console.log('Tetravus: counters into flying Tetravites, and Tetravites back into counters');
+row('the AI turns all three counters into three flying Tetravites; Pacifism cannot enchant one', () => {
+  const H = mk({ me: ['Tetravus'], op: ['Pacifism'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  H.cast('me:Tetravus', { pool: ['C', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const tv = g.bf.find(o => o.def.name === 'Tetravus');
+  check('enters with three +1/+1 counters', (tv.counters || {})['+1/+1'] === 3, tv.counters);
+  H.turn('op', {}); H.turn('me', {});
+  const toks = g.bf.filter(o => o.isToken && o.def.name === 'Tetravite');
+  check('three Tetravites, each with flying; Tetravus has no counters left', toks.length === 3 && toks.every(o => g.chars(o).keywords.has('flying')) && !((tv.counters || {})['+1/+1'] > 0), [toks.length, tv.counters, H.log(/Tetrav/i, 6)]);
+  const pc = H.find('op:Pacifism'); if (pc.zone !== 'hand') og.move(pc, 'hand');
+  const RA = require('../engine2/sim/read/attach.js');
+  check('read/attach.js cantEnchant: true on a Tetravite, false on Tetravus', toks.every(o => RA.cantEnchant(og, pc, o)) && !RA.cantEnchant(og, pc, tv), [toks.map(o => RA.cantEnchant(og, pc, o)), RA.cantEnchant(og, pc, tv)]);
+  og.pilot.chooseAuraHost = () => toks[0]; H.cast('op:Pacifism', { pool: ['W', 'C'] }); H.settle();
+  check('cast at a Tetravite, Pacifism is never attached to one', !g.bf.some(o => o.isToken && (og.bf.concat(g.bf).some(a => a.def.name === 'Pacifism' && a.attachedTo === o))), [pc.zone, pc.attachedTo && pc.attachedTo.def.name, H.log(/Pacifism/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a person removes two of three (two Tetravites), then next upkeep exiles both: two counters back', () => {
+  const H = mk({ me: ['Tetravus'], op: [], op2: [] }, { ai: false, cards }); const g = H.G('me');
+  H.cast('me:Tetravus', { pool: ['C', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const tv = g.bf.find(o => o.def.name === 'Tetravus');
+  g.pilot.chooseNumber = () => 2; g.pilot.chooseCards = (gg, cs) => []; g.pilot.chooseMay = () => true;
+  H.turn('op', {}); H.turn('me', {});
+  const toks = g.bf.filter(o => o.isToken && o.def.name === 'Tetravite');
+  check('two Tetravites; one counter left', toks.length === 2 && (tv.counters || {})['+1/+1'] === 1, [toks.length, tv.counters, H.log(/Tetrav/i, 6)]);
+  g.pilot.chooseNumber = () => 0; g.pilot.chooseCards = (gg, cs) => cs.filter(o => o.def.name === 'Tetravite');
+  H.turn('op', {}); H.turn('me', {});
+  check('both Tetravites exiled; Tetravus back to three counters', toks.every(o => o.zone === 'exile' || o.zone === 'gone') && (tv.counters || {})['+1/+1'] === 3, [toks.map(o => o.zone), tv.counters, H.log(/Tetrav|exile/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

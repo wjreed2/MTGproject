@@ -3498,6 +3498,8 @@ function tokenDef(spec) {
       if (!ab) ab = oppCastUncreature(rem);   // (T326, Blink's Alien Angel)
       if (ab) tokAbs = ab; else kwUnbuilt = rem;
     }
+  // T326 (Tetravus's Tetravite): "This token can't be enchanted." beside its keywords: no Aura may enchant it (read/attach.js cantEnchant)
+  if (kwUnbuilt && /^["\u201c]?this token can'?t be enchanted\.?["\u201d]?$/i.test(String(kwUnbuilt).trim())) { def.noEnchant = true; kwUnbuilt = null; }
   }
   // T194: "This token can't block or be blocked by non-Spirit creatures." (Realm of Koh, Hei Bai, Lost in the Spirit World): the
   // two rules of the sentence as the card entries read/restriction.js blkCard / attCard read (Table#canBlock)

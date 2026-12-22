@@ -373,6 +373,7 @@ function aoFits(g, r, o) {
 /** May Aura `aura` enchant `host` (another Aura on it says "can't be enchanted by other Auras")? */
 function cantEnchant(g, aura, host) {
   if (!host || !g) return false;
+  if (host.def && host.def.noEnchant) return true;   // T326 (a Tetravite token: cards.js tokenDef def.noEnchant)
   const all = (g.bf || []).concat(g.foreignBf ? g.foreignBf() : []);
   return all.some(x => x !== aura && x.attachedTo === host && x.zone === 'battlefield' && x.def && x.def.isAura && rules(x.def).shield && !(aura && aura.def && aura.def.name === x.def.name && aura === x));
 }

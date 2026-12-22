@@ -784,6 +784,9 @@ function classify(e, rd, w, at, def, a) {
   // battlefield."): the tokens this permanent's own abilities made while it was on the battlefield (Game#createToken madeBySrc;
   // effects.js exile 'src_tokens'), only in a leaves-the-battlefield trigger of a card that makes tokens
   // (T326, Dance of Many: "create a token that's a copy of target nontoken creature" … "exile the token": one token, a copy)
+  // T326 (Tetravus): "you may exile any number of tokens created with this creature": the tokens this source made in its stint on the
+  // battlefield (effects.js exile 'src_tokens_any', o.madeBySrc), as many as its controller chooses (ctx.amount for "that many")
+  if (/^you may exile any number of tokens created with (?:this creature|~)$/.test(w)) return set('src_tokens_any', { may: true });
   if (/^exile (?:those|the) tokens?(?: when .+ leaves the battlefield)?$/.test(w) && a && a.trigger && a.trigger.event === 'ltb' && def && (def.abilities || []).some(x => x && x.trigger && x.trigger.event === 'etb' && (x.effects || []).some(y => y && (y.op === 'create_token' || (y.op === 'copy_permanent' && /\bcreate an? token\b/i.test((y.text || '') + ' ' + (x.text || ''))))))) return set('src_tokens');
   // T326 (Zuko, Conflicted): "Exile Zuko, then return him to the battlefield under an opponent's control": this permanent, back on an
   // opponent's battlefield (effects.js exile 'self_to_opp'; its gain_control is this reading's, read/gain_control.js)

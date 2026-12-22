@@ -3740,6 +3740,16 @@ const OPS = {
       g.note(`    exiles ${pick.def.name} from the ${from}`); ctx.last = [pick]; (ctx.exiled = ctx.exiled || []).push(pick);
       return true;
     }
+    // T326 (Tetravus, read/exile.js 'src_tokens_any'): any number of the tokens this source made in this stint (a person picks; the AI
+    // keeps its tokens): ctx.amount, the "that many" after it
+    if (rd.form === 'src_tokens_any') {
+      if (ctx.announcing) return false;
+      const s = ctx.src, was = s && s.zone === 'battlefield' ? s.moves || 0 : null;
+      const toks = was == null ? [] : (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.isToken && o.zone === 'battlefield' && o.madeBySrc === s && o.madeBySrcMoves === was));
+      const picks = toks.length && g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, toks, toks.length, null, `Exile any number of tokens made by ${s.def.name}`) || []).filter(o => toks.includes(o)) : [];
+      for (const o of picks) { (o.home || g).note(`    exiles ${o.def.name} (made by ${s.def.name})`); (o.home || g).move(o, 'exile'); }
+      ctx.amount = picks.length; ctx.prevDid = picks.length > 0; ctx.last = picks; return picks.length > 0;
+    }
     // T326 day D (read/exile.js 'src_tokens', Mysterio): the tokens this source made during the stint on the battlefield that
     // just ended (its last known information's moves, one before the move that took it away)
     if (rd.form === 'src_tokens') {
@@ -23212,6 +23222,20 @@ for (const op of Object.keys(OPS)) {
     o.drainMarks = (o.drainMarks || []).concat([{ src, ctl: g, kind: rd.kind, entry: src.bfEntries || 0, untaps: src.untaps || 0 }]);
     g.note(`    ${o.def.name} gets a ${rd.kind} counter in each of ${g.name}'s draw steps while ${src.def.name} stays tapped`);
     return true;
+  };
+}
+// T326 (Tetravus, read/remove_counter.js from 'self_any'): any number of this permanent's own counters of the kind (a person names how
+// many; the AI all of them): ctx.removedCounters, for "that many" after it ("If you do": one or more)
+{ const rc3 = OPS.remove_counter;
+  OPS.remove_counter = function (g, e, ctx) {
+    const rd = e && e.op === 'remove_counter' ? e.rd : null;
+    if (!rd || rd.from !== 'self_any') return rc3.call(this, g, e, ctx);
+    if (ctx.announcing) return false;
+    const o = ctx.src, have = o && o.zone === 'battlefield' ? ((o.counters || {})[rd.kind] || 0) : 0;
+    const n = !have ? 0 : g.isHuman && g.pilot.chooseNumber ? Math.max(0, Math.min(have, +g.pilot.chooseNumber(g, o, 0, have) || 0)) : have;
+    ctx.removedCounters = n; ctx.amount = n; ctx.prevDid = n > 0;
+    if (n > 0) { (o.home || g).addCounter(o, rd.kind, -n); g.note(`    ${o.def.name}: ${n} ${rd.kind} counter${n > 1 ? 's' : ''} removed`); }
+    return n > 0;
   };
 }
 // (Giant Oyster, read/remove_counter.js from 'drained'): every counter of that kind off the creatures its draw steps marked

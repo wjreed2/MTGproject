@@ -157,6 +157,9 @@ function readWords(s, e) {
   // permanents, as many as its controller chooses (none allowed); what follows counts them (ctx.removedCounters) ('among_any')
   // T326: "you may remove any number of +1/+1 counters from among creatures you control" (Galloping Lizrog): of the kind, from
   // its controller's creatures, as many as it chooses (none allowed); what follows counts them (ctx.removedCounters) ('among_own_any')
+  // T326 (Tetravus): "you may remove any number of +1/+1 counters from this creature": as many of its own as its controller chooses
+  // (effects.js remove_counter 'self_any': ctx.removedCounters for "that many"; the AI takes them all)
+  if ((m = new RegExp('^(?:you may )?remove any number of ' + KIND + ' counters from (?:~|this creature)$').exec(s))) return { form: 'kind', from: 'self_any', kind: m[1], n: 'any', upTo: true };
   if ((m = new RegExp('^remove any number of ' + KIND + ' counters from among creatures you control$').exec(s))) return { form: 'kind', from: 'among_own_any', kind: m[1], n: 'any', upTo: true, noun: 'creature' };
   if (/^remove any number of counters from among permanents on the battlefield$/.test(s)) return { form: 'any_kind', from: 'among_any', n: 'any', upTo: true };
   // T326 batch E (Rhys, the Evermore): "Remove any number of counters from target creature you control.": any kinds from that target,
