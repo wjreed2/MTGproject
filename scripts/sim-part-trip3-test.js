@@ -3867,6 +3867,20 @@ row("Shriveling Rot, second mode: op's Gray Ogre dies to Shock and op loses 2 li
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Glyph Keeper: embalm {5}{U}{U} from my graveyard makes a white Zombie Sphinx token with flying; op's Shock at it is countered", () => {
+  const H = mk({ me: ['Glyph Keeper'], op: ['Shock'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  H.put('me:Glyph Keeper', 'graveyard'); H.settle();
+  g.you.pool.push('U', 'U', 'C', 'C', 'C', 'C', 'C'); const opt = g.graveyardKeywordOptions().find(x => x.kind === 'embalm');
+  check('embalm is offered', !!opt, g.graveyardKeywordOptions().map(x => x.kind));
+  if (opt) g.useGraveyardKeyword(opt); H.settle();
+  const tk = g.bf.find(o => o.def.name === 'Glyph Keeper' && o.isToken);
+  check('a white Zombie Sphinx token with flying; the card exiled', !!tk && tk.def.colors.join() === 'W' && tk.def.subtypes.includes('Zombie') && g.chars(tk).keywords.has('flying') && g.you.exile.some(o => o.def.name === 'Glyph Keeper'), [!!tk, tk && tk.def.colors, tk && tk.def.subtypes]);
+  H.put('op:Shock', 'hand'); H.settle();
+  H.cast('op:Shock', { pool: ['R'], aim: tk }); H.settle();
+  check('Shock is countered: the token survives', !!tk && tk.zone === 'battlefield' && og.you.graveyard.some(o => o.def.name === 'Shock'), [tk && tk.zone, H.log(/Keeper|Shock|counter/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
