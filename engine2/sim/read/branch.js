@@ -470,6 +470,7 @@ const READ = [
   // T211: "if it has the greatest power or is tied for greatest power among creatures on the battlefield" (Strength-Testing Hammer:
   // the creature the trigger is about)
   [/^(?:then )?if it has the greatest power or is tied for greatest power among creatures on the battlefield$/, () => ({ k: 'greatest_pow' })],
+  [/^if enchanted permanent is a creature with the greatest power among creatures on the battlefield$/, () => ({ k: 'greatest_pow', host: true })],   // c5 (Historian's Wisdom): the Aura's host, a creature; tied counts (it has the greatest)
   // T211: "if three or more cards have been exiled with this artifact" (Colfenor's Urn): obj.exiledWith, every exile zone
   [/^if (\w+) or more cards have been exiled with (?:this [a-z]+|~)$/, m => (num(m[1]) == null ? null : { k: 'exw_n', n: num(m[1]) })],
   // T211: "As long as there are four or more card types among cards exiled with this creature" (Keen-Eyed Curator): obj.exiledWith

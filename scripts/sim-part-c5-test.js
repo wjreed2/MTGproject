@@ -3672,5 +3672,37 @@ row("Blessed Wind: op at 40 goes to 20; then I at 7 go to 20", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Historian's Wisdom: enchant artifact or creature; enters: if enchanted permanent is a creature with the greatest power on the battlefield, draw a card; as long as it is a creature, +2/+1");
+function hw(onName) {
+  const H = mk({ me: ["Historian's Wisdom", 'Hill Giant', 'Ornithopter', 'Sol Ring', 'Forest x20'], op: ['Gray Ogre', 'Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  for (const n of ['Hill Giant', 'Ornithopter', 'Sol Ring']) H.put('me:' + n);
+  H.put('op:Gray Ogre');
+  const host = H.ref('me:' + onName).o, h0 = g.you.hand.length;
+  const w = H.put("me:Historian's Wisdom", 'hand');
+  g.pilot.chooseAuraHost = () => host;
+  H.cast("me:Historian's Wisdom", { pool: ['G', 'C'] });
+  return { H, g, host, w, h0 };
+}
+row("Historian's Wisdom on Hill Giant (3/3, tied with Gray Ogre for greatest): draw a card; Hill Giant 5/4", () => {
+  const { H, g, host, w, h0 } = hw('Hill Giant');
+  check('attached to Hill Giant', w.attachedTo === host, [w.zone, w.attachedTo && w.attachedTo.def.name]);
+  check('drew a card', g.you.hand.length === h0 + 1, [g.you.hand.length, h0, H.log(/draw|Wisdom/, 4)]);
+  check('Hill Giant 5/4', g.chars(host).power === 5 && g.chars(host).toughness === 4, [g.chars(host).power, g.chars(host).toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Historian's Wisdom on Ornithopter (2/3 with it, under Hill Giant's 3): no draw", () => {
+  const { H, g, host, h0 } = hw('Ornithopter');
+  check('no draw', g.you.hand.length === h0, [g.you.hand.length, h0]);
+  check('Ornithopter 2/3', g.chars(host).power === 2 && g.chars(host).toughness === 3, [g.chars(host).power, g.chars(host).toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Historian's Wisdom on Sol Ring (an artifact, not a creature): no draw, no bonus", () => {
+  const { H, g, host, w, h0 } = hw('Sol Ring');
+  check('on Sol Ring; no draw; still not a creature', w.attachedTo === host && g.you.hand.length === h0 && !g.isCreature(host), [w.attachedTo && w.attachedTo.def.name, g.you.hand.length, h0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
