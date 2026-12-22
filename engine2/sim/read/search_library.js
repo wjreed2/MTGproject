@@ -510,6 +510,9 @@ function read(e, a, def, done) {
   const unbr = t => (t == null ? t : String(t).replace(/[[\]]/g, ''));
   let own = strip(clean(unbr(e.text), def));
   let at = clean(unbr(a && a.text), def);
+  // c5c34c (Invasive Surgery): "search the graveyard, hand, and library of that spell's controller for any number of cards with the same
+  // name as that spell, exile those cards, then that player shuffles": Counterbore's search, in other words (the searcher exiles every one)
+  if (/^search the graveyard, hand, and library of that spell'?s controller for any number of cards with the same name as that spell\.?$/.test(String(own || '').trim()) && /\bexile those cards, then that player shuffles\b/.test(lc(at))) own = "search its controller's graveyard, hand, and library for all cards with the same name as that spell and exile them";
   // c5c34c (Parallel Thoughts): "search your library for seven cards, exile them in a face-down pile, and shuffle that pile. Then shuffle
   // your library.": seven cards of the searcher's choice, exiled face down as this permanent's pile (src.pile, in a random order;
   // effects.js search 'pile'), read by its draw replacement (Game#drawReplaced 'pile_top')

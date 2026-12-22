@@ -5144,6 +5144,34 @@ const OPS = {
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'gain_control: ' + rd.unread); }
     if (!T) return false;
     if (rd.form === 'aura') return false;                                         // Game#controlEnds reads def.rdSteal
+    if (rd.form === 'juxtapose') {   // c5c34c (Juxtapose, read/gain_control.js): creatures, then artifacts: each side's greatest mana value
+      const kinds = rd.kinds || ['creature', 'artifact'];
+      const of = (h, k) => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === h && (k === 'creature' ? h.isCreature(o) : o.def.types.has(k)));
+      const top = (h, k) => { const c = of(h, k); if (!c.length) return []; const m = Math.max(...c.map(o => o.def.mv || 0)); return c.filter(o => (o.def.mv || 0) === m); };
+      const worth = (h, o) => (o.def.mv || 0) + (h.isCreature(o) ? (h.chars(o).power + h.chars(o).toughness) / 4 : 0);
+      // the AI targets the opponent whose exchange gains it the most (its seat's pick: ctx.tpPick)
+      if (!(ctx.tpPick && ctx.tpPick.get(e))) {
+        const opps = g.livingOpps().filter(p => p.game && !p.game.eliminated && !(p.game.playerHexproof && p.game.playerHexproof(g)));
+        const gain = h => kinds.reduce((n, k) => { const a = top(g, k), b = top(h, k); return a.length && b.length ? n + Math.max(...b.map(o => worth(h, o))) - Math.min(...a.map(o => worth(g, o))) : n; }, 0);
+        const pk = (opps.length > 1 && g.isHuman && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, cardName(ctx) + ': target player') : null) || opps.slice().sort((x, y) => gain(y.game) - gain(x.game))[0];
+        if (!pk) return false;
+        (ctx.tpPick = ctx.tpPick || new Map()).set(e, { opp: pk });
+        if (!ctx.announcing) g.note(`    targeting ${pk.game.name}`);
+      }
+      if (ctx.announcing) return false;
+      const h = playerPickOf(g, e, ctx); if (!h || h === g || h.eliminated) return false;
+      let any = false;
+      for (const k of kinds) {
+        // a tie: its controller chooses (the AI keeps its best: it gives the least worth of the tied)
+        const pick = (who, c) => { if (c.length < 2) return c[0]; if (who.isHuman && who.pilot.chooseCards) { const x = [].concat(who.pilot.chooseCards(who, c.slice(), 1, null, `${cardName(ctx)}: the ${k} you exchange`) || []).find(o => c.includes(o)); if (x) return x; } return c.slice().sort((a, b) => worth(who, a) - worth(who, b))[0]; };
+        const A = pick(g, top(g, k)), B = pick(h, top(h, k));
+        if (!A || !B) { g.note(`    no ${k} exchange (${!A ? g.name : h.name} controls none)`); continue; }
+        const nA = h.takeControl(A, {}), nB = g.takeControl(B, {});
+        if (nA && nB) { any = true; g.note(`    ${g.name} and ${h.name} exchange control of ${A.def.name} and ${B.def.name}`); }
+        if (T) T.settle();
+      }
+      return any;
+    }
     if (rd.form === 'opp_choice_own') {   // c5 (Evangelize, read/gain_control.js): an opponent you choose targets one of their own creatures (the AI: its least valuable)
       const opps = g.livingOpps().filter(p => p.game && !p.game.eliminated);
       const fits = (o, h) => !!o && o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === h && h.isCreature(o) && legalTarget(g, o, ctx);

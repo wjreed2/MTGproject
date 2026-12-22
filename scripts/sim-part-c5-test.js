@@ -5999,5 +5999,49 @@ row('Runed Crown: enters; Rune of Might from my library comes in attached to it 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Invasive Surgery: counter target sorcery spell; delirium: search its controller's graveyard, hand, and library for cards with its name and exile them");
+row("Invasive Surgery (delirium: land, creature, artifact, instant in my graveyard): op's Divination countered; op's other Divinations (hand, library, graveyard) exiled", () => {
+  const H = mk({ me: ['Invasive Surgery', 'Island', 'Grizzly Bears', 'Ornithopter', 'Lightning Bolt', 'Island x20'], op: ['Divination x4', 'Island x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  for (const n of ['Island', 'Grizzly Bears', 'Ornithopter', 'Lightning Bolt']) g.move(H.find('me:' + n), 'graveyard');
+  const ds = op.you.library.filter(o => o.def.name === 'Divination');
+  op.move(ds[1], 'hand'); op.move(ds[2], 'graveyard');
+  H.respondWith('me', 'Invasive Surgery', { aim: null });
+  H.cast('op:Divination', { pool: ['U', 'C', 'C'] });
+  const all = [op.you.hand, op.you.library, op.you.graveyard].flat().filter(o => o.def.name === 'Divination');
+  check('Divination countered (op drew nothing from it)', H.log(/countered|counter/i).some(l => /Divination/.test(l)), H.log(/Surgery|Divination|counter/i, 8));
+  check("no Divination left in op's hand, library or graveyard", all.length === 0 && op.you.exile.filter(o => o.def.name === 'Divination').length === 4, [all.map(o => o.zone), op.you.exile.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Invasive Surgery (no delirium): op's Divination countered; the others stay", () => {
+  const H = mk({ me: ['Invasive Surgery', 'Island x20'], op: ['Divination x4', 'Island x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.respondWith('me', 'Invasive Surgery', { aim: null });
+  H.cast('op:Divination', { pool: ['U', 'C', 'C'] });
+  check('countered; three Divinations still in the library; none exiled', H.log(/Divination is countered/).length === 1 && op.you.library.filter(o => o.def.name === 'Divination').length === 3 && op.you.exile.filter(o => o.def.name === 'Divination').length === 0, [op.you.exile.length, H.log(/Surgery|Divination|counter/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Juxtapose: you and target player exchange control of the creature you each control with the greatest mana value, then artifacts the same way");
+row("Juxtapose: my Grizzly Bears (2) and Ornithopter for op's Hill Giant (4) and Mind Stone; op2 is not the target", () => {
+  const H = mk({ me: ['Juxtapose', 'Grizzly Bears', 'Ornithopter', 'Island x20'], op: ['Hill Giant', 'Gray Ogre', 'Mind Stone', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const gb = H.put('me:Grizzly Bears'), ot = H.put('me:Ornithopter'), hg = H.put('op:Hill Giant'), go = H.put('op:Gray Ogre'), ms = H.put('op:Mind Stone');
+  H.cast('me:Juxtapose', { pool: ['U', 'C', 'C', 'C'] }); H.settle();
+  const has = (h, n) => h.bf.some(o => o.def.name === n && o.zone === 'battlefield');
+  check('I control Hill Giant and Mind Stone', has(g, 'Hill Giant') && has(g, 'Mind Stone'), [g.bf.map(o => o.def.name), H.log(/Juxtapose|exchange/, 8)]);
+  check('op controls Grizzly Bears and Ornithopter; Gray Ogre stays with op', has(op, 'Grizzly Bears') && has(op, 'Ornithopter') && has(op, 'Gray Ogre') && !has(g, 'Grizzly Bears'), op.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Juxtapose: op has no artifact: only the creatures are exchanged', () => {
+  const H = mk({ me: ['Juxtapose', 'Grizzly Bears', 'Ornithopter', 'Island x20'], op: ['Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const gb = H.put('me:Grizzly Bears'), ot = H.put('me:Ornithopter'), hg = H.put('op:Hill Giant');
+  H.cast('me:Juxtapose', { pool: ['U', 'C', 'C', 'C'] }); H.settle();
+  const has = (h, n) => h.bf.some(o => o.def.name === n && o.zone === 'battlefield');
+  check('creatures exchanged; Ornithopter still mine', has(g, 'Hill Giant') && has(op, 'Grizzly Bears') && has(g, 'Ornithopter'), [H.log(/Juxtapose|exchange/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
