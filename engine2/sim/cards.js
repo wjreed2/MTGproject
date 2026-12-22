@@ -243,7 +243,8 @@ const TAP_OR_ACT = /^(whenever .+? becomes tapped) or ((?:an opponent|a player|y
 function tapOrActSplit(abilities) {
   const out = [];
   for (const a of abilities || []) {
-    const m = a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'becomes_tapped' && TAP_OR_ACT.exec(String(a.text || '').trim());
+    // (Haunting Wind: the data already files the activation half as its own record of the same words: left as it is)
+    const m = a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'becomes_tapped' && !(abilities || []).some(b => b && b !== a && b.kind === 'triggered' && b.trigger && b.trigger.event === 'activates_ability' && b.text === a.text) && TAP_OR_ACT.exec(String(a.text || '').trim());
     if (!m) { out.push(a); continue; }
     out.push(Object.assign({}, a, { text: m[1] + ', ' + m[3] }));
     out.push(Object.assign({}, a, { text: 'Whenever ' + m[2] + ', ' + m[3], trigger: { event: 'activates_ability', controller_scope: /^an opponent/i.test(m[2]) ? 'opponent' : 'you', subject: null, condition: null } }));
