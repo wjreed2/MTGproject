@@ -4547,6 +4547,41 @@ row('Hostility: a spell of yours that would deal damage to an opponent is preven
   H.settle();
   check('Hostility: damage to a creature is dealt as usual', hg.zone === 'graveyard' && g.bf.filter(o => o.isToken).length === 3, [hg.zone, g.bf.filter(o => o.isToken).length]);
 });
+row('Turf War: a contested counter on a land of each player; a creature that hits a player takes one of that player\'s contested lands, untapped', () => {
+  const H = mk({ me: ['Turf War', 'Hill Giant', 'Mountain'], op: ['Forest'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const ml = g.you.library.find(o => o.def.name === 'Mountain'), fl = og.you.library.find(o => o.def.name === 'Forest');
+  g.move(ml, 'battlefield'); og.move(fl, 'battlefield'); H.put('me:Hill Giant');
+  H.put('me:Turf War'); H.settle();
+  check('Turf War: a contested counter on a land of each player', ((ml.counters || {}).contested || 0) === 1 && ((fl.counters || {}).contested || 0) === 1, [ml.counters, fl.counters]);
+  fl.tapped = true;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  const mine = g.bf.find(o => o === fl || (o.stolen && o.stolen.card === fl));
+  check('Turf War: the Giant\'s controller gains control of the Forest, untapped', !!mine && !og.bf.includes(fl) && !mine.tapped, [!!mine, og.bf.includes(fl), mine && mine.tapped, H.log(/Turf War|Forest|contested/, 6)]);
+});
+row('Meddle: op\'s Lightning Bolt at my Gray Ogre moves to another creature; a Bolt at me (a player) stays', () => {
+  for (const atCr of [true, false]) {
+    const H = mk({ me: ['Meddle', 'Gray Ogre'], op: ['Lightning Bolt', 'Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+    const go = H.put('me:Gray Ogre'), hg = H.put('op:Hill Giant'); const life = g.you.life;
+    H.t.running = true; H.cast('op:Lightning Bolt', { pool: ['R'], aim: atCr ? go : 'player:me', hold: true, keepTurn: true });
+    H.cast('me:Meddle', { pool: ['U', 'U'], hold: true, keepTurn: true });
+    H.t.running = false; H.settle();
+    if (atCr) check('Meddle: the Bolt goes to the Hill Giant, the Ogre lives', go.zone === 'battlefield' && hg.zone === 'graveyard', [go.zone, hg.zone, H.log(/Meddle|Bolt|target/, 8)]);
+    else check('Meddle: a Bolt aimed at a player is not changed', g.you.life === life - 3 && go.zone === 'battlefield' && hg.zone === 'battlefield', [g.you.life, life, go.zone, hg.zone, H.log(/Meddle|Bolt|target/, 8)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row('Musician: music counters on the target creature, which gains its upkeep destroy-unless-you-pay ability once; unpaid, it is destroyed', () => {
+  const H = mk({ me: ['Musician'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  const mu = H.put('me:Musician'), hg = H.put('op:Hill Giant');
+  H.activate('me:Musician', 0, { aim: hg }); mu.tapped = false;
+  H.activate('me:Musician', 0, { aim: hg });
+  const gained = (hg.gained || []).filter(x => x.event === 'upkeep');
+  check('Musician: two music counters, the ability gained once', ((hg.counters || {}).music || 0) === 2 && gained.length === 1, [hg.counters, gained.length, H.log(/Musician|Hill Giant/, 6)]);
+  H.turn('op', {});
+  check('Musician: at its upkeep, unpaid, the Hill Giant is destroyed', hg.zone === 'graveyard', [hg.zone, H.log(/Hill Giant|music|destroy/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

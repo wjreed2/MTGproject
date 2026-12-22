@@ -133,7 +133,9 @@ const READ = [
   // c5c34c (The Seventh Doctor): the controller chooses a card in hand, the defending player guesses whether its mana value is
   // greater than the artifacts its controller controls (filter.js guess_mv: ctx.guessCard; effects.js play_from_zone pool 'guess')
   [/^choose a card in your hand\. defending player guesses whether that card'?s mana value is greater than the number of artifacts you control\. if they guessed wrong$/, () => ({ k: 'guess_mv', vs: 'artifacts' })],
-  [/^if that spell doesn'?t target a creature you control$/, () => ({ k: 'gy_tax_rider' })],   // c5c34c (Mavinda, Students' Advocate: read/play_from_zone.js taxUnlessOwn; never true as the ability resolves)
+  [/^if that spell doesn'?t target a creature you control$/, () => ({ k: 'gy_tax_rider' })],
+  [/^if target spell has only one target and that target is a creature$/, () => ({ k: 'retarget_cr' })],
+  [/^if it doesn'?t have this ability$/, () => ({ k: 'grant_new' })],   // e3 (Musician: effects.js grant_ability 'trigger' onlyNew skips a host that has it)   // e3 (Meddle: read/choose.js retarget crOnly checks it, the step's own target)   // c5c34c (Mavinda, Students' Advocate: read/play_from_zone.js taxUnlessOwn; never true as the ability resolves)
   // (here, not in READ_TAIL: WORDS 49 "if you exiled a … card this way" matches it and would keep it from the tail)
   [/^if you exiled (\w+) or more cards this way$/, m => (num(m[1]) == null ? null : { k: 'exiled_way_n', n: num(m[1]) })],   // c5c34c (Portent of Calamity: ctx.exiledWayN, effects.js exile 'per_type')
   // trip3 (Path of the Enigma): "Starting with you, each player votes for planeswalk or chaos. If planeswalk gets more votes, planeswalk. If
@@ -1125,7 +1127,9 @@ const READ_TAIL = [
   // T326: "Choose target creature you control and target creature you don't control. If the creature you control entered this turn"
   // (Malamet Battle Glyph): the one of its targets you control
   [/^if the creature you control entered this turn$/, () => ({ k: 'aim_entered' })],
-  [/^if that player is you$/, () => ({ k: 'that_pl', who: 'that', isYou: true })],   // T326: the target player the ability chose (The Ghoul, Gunslinger; filter.js ctx.tpLast)
+  [/^if that player is you$/, () => ({ k: 'that_pl', who: 'that', isYou: true })],
+  // e3 (Turf War): "if that player controls one or more lands with contested counters on them" (filter.js that_pl landCtr)
+  [/^if that player controls one or more lands with ([a-z]+) counters on them$/, m => ({ k: 'that_pl', who: 'that', landCtr: m[1] })],   // T326: the target player the ability chose (The Ghoul, Gunslinger; filter.js ctx.tpLast)
   [/^if (that|defending) player controls more (lands|creatures) than (you|each other player)$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: m[3] === 'you' ? 'you' : 'each' })],
   [/^if defending player has more (cards in hand|life) than you$/, m => ({ k: 'that_pl', who: 'defending', stat: STAT[m[1]], more: 'you' })],   // e2 (Robber of the Rich)
   // T5: "if that player has more cards in hand / more life than each other player" (Battle Angels of Tyr)

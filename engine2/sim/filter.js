@@ -2459,7 +2459,9 @@ function evalRd(g, rd, ctx, src) {
       if (ctx) ctx.helixOther = other || null;
       return !!other;
     }
-    case 'gy_tax_rider': return false;   // c5c34c (Mavinda: the rider is the cast's, Game#spellCost gyTaxUnlessOwn)
+    case 'gy_tax_rider': return false;
+    case 'retarget_cr': return true;
+    case 'grant_new': return true;   // e3 (Musician): the grant's own check (effects.js grant_ability onlyNew)   // e3 (Meddle): the retarget step's own (effects.js crOnly: only such a spell, only to a creature)   // c5c34c (Mavinda: the rider is the cast's, Game#spellCost gyTaxUnlessOwn)
     case 'exiled_way_n': return !!ctx && (ctx.exiledWayN || 0) >= rd.n;   // c5c34c (Portent of Calamity)
     case 'exiled_n': { if (!src) return undefined; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src).length >= rd.n; }
     case 'host_tapped': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; return rd.neg ? !h.tapped : !!h.tapped; }
@@ -3227,6 +3229,8 @@ function evalRd(g, rd, ctx, src) {
       const h = p ? (p.game || (p.you ? p : null)) : (rd.spells0 && myTurn(g) ? g : null);   // (P33d Impatience: "each player's end step" on your own turn is about you)
       if (!h) return false;                                  // no player the trigger is about: nothing to be true of
       if (rd.is === 'monarch') return !!h.you.monarch;
+      // e3 (Turf War): a land of that player's with that kind of counter
+      if (rd.landCtr) return h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand && ((o.counters || {})[rd.landCtr] || 0) > 0);
       if (rd.spells0) return ((rd.creature ? h.you.creatureSpellsThisTurn : h.you.spellsThisTurn) || 0) === 0;   // (c5: Predatory Advantage, creature spells)   // P33d (Impatience)
       if (rd.lostLt != null) return h.lostThisTurn() < rd.lostLt;
       if (rd.lostAny) return h.lostThisTurn() > 0;   // T326 (Thought-Stalker Warlock)   // T191: "if that player lost less than 8 life this turn" (Lolth's emblem)
