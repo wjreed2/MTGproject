@@ -8068,8 +8068,9 @@ const OPS = {
     // T138: "a card with the same name as target [nontoken] creature" (Pack Hunt, Mask of the Mimic, Bifurcate): the creature is
     // targeted as the spell is cast (any player's; the searcher prefers one whose name is in its library) and rechecked now
     if (rd.sameRef === 'target' && rd.form !== 'replace') {
+      const mvOk = x => !rd.targetMvLtX || ((x.def && x.def.mv) || 0) < (F.quantity(g, { kind: 'x' }, ctx, 0) || 0);   // T326 (March of Burgeoning Life: mana value less than X)
       const [o] = chosen(g, e, ctx, () => {
-        const cands = g.bf.concat(g.foreignBf()).filter(x => !x.phasedOut && (x.home || g).isCreature(x) && !(rd.find.sameNontoken && x.isToken) && legalTarget(g, x, ctx));
+        const cands = g.bf.concat(g.foreignBf()).filter(x => !x.phasedOut && (x.home || g).isCreature(x) && !(rd.find.sameNontoken && x.isToken) && mvOk(x) && legalTarget(g, x, ctx));
         if (!cands.length) return [];
         const inLib = x => g.you.library.some(c => (c.frontDef || c.def).name === (x.frontDef || x.def).name);
         const sorted = cands.filter(inLib).concat(cands.filter(x => !inLib(x)));
@@ -8077,6 +8078,7 @@ const OPS = {
       });
       if (ctx.announcing) return false;
       if (!o || o.zone !== 'battlefield' || !(o.home || g).isCreature(o)) { g.note('    the target creature is gone: nothing to search for'); return false; }
+      if (!mvOk(o)) { g.note(`    ${o.def.name}'s mana value is no longer less than X: nothing to search for`); return false; }
       ctx.sameTarget = o;
     }
     // T201: "Target player shuffles." (Lantern of Insight): the player chosen as it goes on the stack, still a legal target

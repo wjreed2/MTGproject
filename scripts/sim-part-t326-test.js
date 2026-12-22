@@ -28968,5 +28968,36 @@ row('Kami of Ancient Law (mana value 2) cast: both Grizzly Bears destroyed (mine
   check('the trigger destroyed exactly two', H.log(/destroy all: 2 permanents/, 10).length === 1, H.log(/Kirin|destroy/i, 4));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (March of Burgeoning Life: "Choose target creature with mana value less than X. Search your library for a creature card with the same
+// name as that creature, put it onto the battlefield tapped, then shuffle." (read/search_library.js targetMvLtX: Pack Hunt's target,
+// effects.js sameRef 'target' with mana value under X, rechecked as it resolves))
+console.log('March of Burgeoning Life: X=3 fetches a tapped copy of a creature with mana value under 3');
+row("X=3, op's Savannah Lions and op's Hill Giant out: a Savannah Lions from my library enters tapped under my control", () => {
+  const H = mk({ me: ['March of Burgeoning Life', 'Savannah Lions', 'Gray Ogre'], op: ['Savannah Lions', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const ob = H.put('op:Savannah Lions'), oh = H.put('op:Hill Giant'); H.settle();
+  const mb = H.find('me:Savannah Lions');
+  check('my Savannah Lions starts in the library', mb && mb.zone === 'library', mb && mb.zone);
+  H.cast('me:March of Burgeoning Life', { x: 3, pool: ['G', 'C', 'C', 'C'] }); H.settle();
+  check('my Savannah Lions is on the battlefield, tapped, mine', mb.zone === 'battlefield' && mb.tapped && (mb.home || g) === g, [mb.zone, mb.tapped, H.log(/March|Lions|search/i, 6)]);
+  check('Gray Ogre stays in the library', H.find('me:Gray Ogre').zone === 'library', H.find('me:Gray Ogre').zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('X=3, only a Hill Giant (mana value 4) out and one in my library: no legal target, nothing fetched', () => {
+  const H = mk({ me: ['March of Burgeoning Life', 'Hill Giant', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const oh = H.put('op:Hill Giant'); H.settle();
+  const mh = H.find('me:Hill Giant');
+  H.cast('me:March of Burgeoning Life', { x: 3, pool: ['G', 'C', 'C', 'C'] }); H.settle();
+  check('my Hill Giant stays in the library', mh.zone === 'library', [mh.zone, H.log(/March|Hill|search/i, 6)]);
+});
+row('X=5: the Hill Giant (mana value 4) is a legal target: my Hill Giant comes in tapped', () => {
+  const H = mk({ me: ['March of Burgeoning Life', 'Hill Giant', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const oh = H.put('op:Hill Giant'); H.settle();
+  const mh = H.find('me:Hill Giant');
+  H.cast('me:March of Burgeoning Life', { x: 5, pool: ['G', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('my Hill Giant is on the battlefield, tapped', mh.zone === 'battlefield' && mh.tapped && (mh.home || g) === g, [mh.zone, mh.tapped, H.log(/March|Hill|search/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
