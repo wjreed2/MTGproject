@@ -3137,6 +3137,10 @@ function evalRd(g, rd, ctx, src) {
       if (x > 0 && ctx) ctx.amount = x;
       return x > 0;
     }
+    case 'shown_kept': {   // trip3 (Break Out): the card read/reveal.js 'pick_show' showed is still in the library (not put onto the battlefield)
+      const o = ctx && ctx.revealPick;
+      return !!(o && o.zone === 'library');
+    }
     case 'dice_turn': {   // trip3 (The Space Family Goblinson): this player's dice this turn (effects.js rollDiceN g.diceTurn)
       const h = (ctx && ctx.src && ctx.src.home) || g, tk = h.table ? h.table.turnId() : h.turnKey;
       return ((h.diceTurn && h.diceTurn.key === tk) ? h.diceTurn.n : 0) >= rd.n;

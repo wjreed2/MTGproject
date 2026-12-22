@@ -365,6 +365,8 @@ const READ = [
   // T97: "If an Equipment is put onto the battlefield this way" (Armored Skyhunter): what the put before it put onto the
   // battlefield (filter.js 'way' 'put': ctx.enteredWay / ctx.putWay / ctx.last, on the battlefield now)
   [/^if an? ([a-z ,-]+?) (?:is|was) put onto the battlefield this way$/, m => wayOf(m[1], 'put')],
+  // trip3 (Break Out): "If you didn't put the revealed card onto the battlefield this way": the card read/reveal.js 'pick_show' showed (filter.js shown_kept)
+  [/^if you didn'?t put the revealed card onto the battlefield this way$/, () => ({ k: 'shown_kept' })],
   // ---- facts of how the spell was cast
   [/^if (?:this (?:spell|creature)'?s|its) (freerunning|harmonize|impending|spectacle|surge|prowl|mayhem) cost was paid$/, m => ({ k: 'paid', what: m[1] })],   // (K8b: spectacle, Rix Maadi Reveler: the permanent cast for it; POOLB: prowl, Morsel Theft)
   [/^(?:then )?if (?:this spell|it|this creature|[a-z][a-z' ,-]*?) (?:was|is) bargained$|^if it'?s bargained$/, () => ({ k: 'paid', what: 'bargained' })],
@@ -427,6 +429,8 @@ const READ = [
   [/^if (?:it'?s|it was|that card is|it is) an? ([a-z]+) card$/, m => ({ k: 'card_type', sub: m[1] })],
   // T326 (Kellan, Daring Traveler: "If it's a creature card with mana value 3 or less"): the card type and its mana value (filter.js card_type mv)
   [/^if (?:it'?s|that card is|it is) an? (creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent) card with mana value (\w+) or (less|greater)$/, m => (num(m[2]) == null ? null : { k: 'card_type', type: m[1], neg: false, mv: { n: num(m[2]), cmp: m[3] === 'less' ? 'le' : 'ge' } })],
+  // trip3 (Break Out): "If that card has mana value 2 or less": the card just picked (the 'mv' reading of "if it has mana value …")
+  [/^if that card has mana value (\w+) or (less|greater)$/, m => (num(m[1]) == null ? null : { k: 'mv', who: 'it', cmp: m[2] === 'less' ? '<=' : '>=', n: num(m[1]) })],
   // e2 (Grenzo, Dungeon Warden): "If it's a creature card with power less than or equal to Grenzo's power": the card just handled,
   // its power against this creature's (by its name, capitalised in the card's words, or "this creature's"; filter.js card_type powLeSelf)
   [/^if (?:it'?s|that card is|it is) a creature card with power less than or equal to ([a-z][a-z' ,-]*?)'s power$/, (m, t, raw) => { const nm = (/equal to ([A-Z][^']*?)'s power$/.exec(String(raw).trim()) || [])[1]; return nm || m[1] === 'this creature' ? { k: 'card_type', type: 'creature', neg: false, powLeSelf: true } : null; }],

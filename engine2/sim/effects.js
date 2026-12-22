@@ -15309,7 +15309,9 @@ function pickLooked(g, e, rd, ctx) {
   let picks = [];
   if (rd.form === 'that' && rd.hits) picks = (ctx.revealHits || []).filter(o => looked.includes(o));   // T138: "put those land cards …": every card the reveal-until found
   else if (rd.form === 'that') {
-    const c = ctx.revealHit && looked.includes(ctx.revealHit) ? ctx.revealHit : looked.length === 1 ? looked[0] : null;
+    // (trip3, Break Out: "put it into your hand" about the card read/reveal.js 'pick_show' showed, kept out of ctx.revealed for the tuck)
+    const sp = ctx.revealPick && ctx.revealPick.zone === 'library' && g.you.library.includes(ctx.revealPick) ? ctx.revealPick : null;
+    const c = ctx.revealHit && looked.includes(ctx.revealHit) ? ctx.revealHit : sp || (looked.length === 1 ? looked[0] : null);
     if (!c) return false;
     if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, { src: ctx.src }, 'put ' + c.def.name + (rd.to === 'hand' ? ' into your hand' : ' onto the battlefield'))) picks = [];
     else picks = [c];
@@ -18205,7 +18207,9 @@ function putOf(g, e, ctx, rd, f) {
     // T20: "put that card onto the battlefield" after a reveal-until: the one card it found, not every revealed permanent
     if (rd.that && ctx.revealHits && ctx.revealHit !== undefined) { const o = ctx.revealHit; ctx.revealHit = null; if (!o || o.zone !== 'library' || !o.def.isPermanent) return false; g.move(o, 'battlefield', { tapped }); g.note(`    put onto the battlefield: ${o.def.name}`); ctx.revealed = ctx.revealed.filter(x => x.zone === 'library'); ctx.putWay = o.zone === 'battlefield' ? [o] : [];   /* (T326 Rohirrim Chargers: attach put_to_evt) */ return o.zone === 'battlefield'; }
     const fx = e.n && e.n.kind === 'count' ? Object.assign({}, e.n.of, { zone: null, controller: null }) : rd.fText ? Object.assign({}, f, { text: rd.fText }) : f;   // (T326 rd.fText: Isolated Watchtower)
-    let picks = ctx.revealed.filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, fx, o, ctx.src));
+    // trip3 (Break Out): "you may put it onto the battlefield" after read/reveal.js 'pick_show': the card it showed, not the rest
+    const rp = ctx.revealPick && /^(?:you may )?put it onto the battlefield\b/.test(String(rd.words || '')) && ctx.revealPick.zone === 'library' && g.you.library.includes(ctx.revealPick) ? ctx.revealPick : null;
+    let picks = (rp ? [rp] : ctx.revealed).filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, fx, o, ctx.src));
     // T326 (Smelting Vat, read/play_from_zone.js rd.totalMvCap): up to rd.upToN of them, mana values summed within the sacrificed
     // permanent's; the AI takes the most mana value it can, the person picks (a pick over the cap: the AI's instead)
     if (rd.totalMvCap === 'sacrificed') {
@@ -18231,6 +18235,7 @@ function putOf(g, e, ctx, rd, f) {
     for (const o of picks) g.move(o, 'battlefield', Object.assign({ tapped }, rd.withCounters ? { withCounters: rd.withCounters } : {}));   // (e2 Elspeth Resplendent: "with a shield counter on it")
     ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
     if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
+    if (rp) ctx.last = picks.filter(o => o.zone === 'battlefield');   // (Break Out: "and it gains haste")
     return picks.length > 0;
   }
   if (rd.pool === 'exiled_with' && rd.elseHand) {

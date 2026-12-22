@@ -412,6 +412,9 @@ function classify(e, rd, w0, at, a, def) {
   // that card on top of your library and the rest on the bottom in a random order" (Planar Atlas): one of the cards looked at,
   // chosen (none is a choice) and shown; it stays in the library for the tuck after it (read/tuck.js 'pick_top')
   if ((m = /^reveal up to one (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at)) return set('pick_show', { kind: m[1] });
+  // trip3 (Break Out): "You may reveal a creature card from among them. If that card has mana value 2 or less, …" (the next
+  // sibling a branch on the revealed card): the same up-to-one pick
+  if ((m = /^(?:you may )?reveal an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at) && (() => { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1]; return !!(nx && nx.op === 'branch' && /^if (?:that|the revealed) card\b/i.test(String((nx.condition && nx.condition.text) || ''))); })()) return set('pick_show', { kind: m[1] });
   // T322: the same with any kind read/search_library.js descOf reads ("reveal up to one basic land card from among them", Fertile
   // Thicket): rd.find
   if ((m = /^reveal up to one ([a-z ]+?) card from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at)) {

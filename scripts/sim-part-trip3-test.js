@@ -3103,6 +3103,20 @@ row('Silhana Wayfinder: the Hill Giant among the top four goes back on top, the 
   }
 });
 
+row('Break Out: a 2-drop among the top six enters with haste; a 6-drop goes to hand; the other five to the bottom', () => {
+  for (const [cr, where] of [['Grizzly Bears', 'battlefield'], ['Craw Wurm', 'hand']]) {
+    const tops = ['Divination', cr, 'Lightning Bolt', 'Disenchant', 'Overrun', 'Sol Ring'];
+    const H = mk({ me: ['Break Out'].concat(tops), op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const objs = tops.slice().reverse().map(n => H.put('me:' + n, 'library'));
+    H.put('me:Break Out', 'hand'); H.cast('me:Break Out', { pool: ['R', 'G'] }); H.settle();
+    const c = objs.find(o => o.def.name === cr), rest = objs.filter(o => o !== c), L = g.you.library;
+    check(cr + ' to the ' + where, c.zone === where, c.zone);
+    if (where === 'battlefield') check('with haste', g.hasKw(c, 'haste'), H.log(/./, 5));
+    check('the rest at the bottom', rest.every(o => L.indexOf(o) >= L.length - rest.length), rest.map(o => o.def.name + '@' + L.indexOf(o)));
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
