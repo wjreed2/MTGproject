@@ -285,6 +285,9 @@ function readHead(text, def) {
   // T326 (Vazi, Keen Negotiator): "whenever an opponent casts a spell or activates an ability": one record (the data's cast_spell); the
   // activation half is heard from an opponent's activates_ability event (Game#_emit rd.oppAct)
   if ((x = /^(whenever an opponent casts a spell) or activates an ability$/.exec(head))) { rd.oppAct = true; head = x[1]; }
+  // c5c34c (Urianger Augurelt "whenever you play a land from exile or cast a spell from exile"): both halves are Game's
+  // play_from_exile (a land played from exile, a spell cast from exile), one record
+  if (/^whenever you play a land from exile or cast a spell from exile$/.test(head)) return { alias: 'play_from_exile', adj: {} };
   if ((x = /^whenever (you|a player) plays? an? (?:legendary )?land(?: from exile)? or (casts? .+)$/.exec(head))) { rd.pair = 'landfall'; head = 'whenever ' + x[1] + ' ' + x[2]; }
   // the data files these as cast triggers; their event is another one, decided by Game#_emit's aliasOf
   if (/^whenever a spell or ability you control counters a spell$/.test(head)) return { alias: 'countered_spell', adj: {} };

@@ -678,6 +678,10 @@ function buildDef(entry) {
       if (lu.length) { def.abilities = def.abilities.filter(a => !lu.includes(a)); def.restrictions = def.restrictions.concat(lu.map(a => ({ kind: 'must_block', text: a.text }))); } }
     def.additional = (face.costs && face.costs.additional) || [];
     def.alternative = (face.costs && face.costs.alternative) || [];
+    // c5 (Champion of the Path): "As an additional cost to cast this spell, behold a(n) <Sub> and exile it." also filed as a static
+    // (exile): the additional cost's copy, dropped (added as the additional cost, Game#castable ard.pay 'behold', if the data has none)
+    { const BR = /^as an additional cost to cast this spell, behold an? [a-z]+(?: and exile it)?\.?$/i, bs = def.abilities.filter(a => a && a.kind === 'static' && BR.test(String(a.text || '').trim()));
+      if (bs.length) { if (!def.additional.some(ac => ac && /\bbehold\b/i.test(String(ac.text || '')))) def.additional = def.additional.concat(bs.map(a => ({ kind: 'other', n: null, text: a.text }))); def.abilities = def.abilities.filter(a => !bs.includes(a)); } }
     // e2 (Asinine Antics): "You may cast this spell as though it had flash if you pay {2} more to cast it" filed only as a restriction
     // (Rout's data also files it as an alternative cost): the same line read as Rout's (read/cost.js flash_more)
     { const FM = /^you may cast this spell as though it had flash if you pay (?:\{[^}]+\})+ more to cast it\.?$/i, fr = (def.restrictions || []).find(r => r && FM.test(String(r.text || '').trim()));
@@ -1430,7 +1434,13 @@ function castOptions(def, entry) {
   // card's ordinary cast
   for (const k of ['escape', 'blitz']) { const kc = def.keywords.has(k) ? require('./read/keyword').k2Cost(def, k) : null; if (!kc) continue;
     const parts = String(kc.words || '').split(/,\s*/).slice(1).map(x => x.trim().toLowerCase().replace(/\.$/, ''));
-    def.additional = (def.additional || []).filter(ac => !parts.includes(String(ac.text || '').trim().toLowerCase().replace(/\.$/, ''))); }
+    def.additional = (def.additional || []).filter(ac => !parts.includes(String(ac.text || '').trim().toLowerCase().replace(/\.$/, '')));
+    // c5 (Phlage, Titan of Fire's Fury): the whole keyword line also filed as a static with a lone play_from_zone from the graveyard
+    // (rd.by 'keyword:escape'): the alternative's own copy, dropped
+    if (k === 'escape' && (def.alternative || []).some(x => x && x.name === 'escape')) {
+      const ownLine = a => !!a && a.kind === 'static' && (a.effects || []).length === 1 && a.effects[0].op === 'play_from_zone' && a.effects[0].zone_from === 'graveyard' && /^escape\s*[—-]/i.test(String(a.text || '').trim());
+      def.abilities = (def.abilities || []).filter(a => !ownLine(a)); def.statics = (def.statics || []).filter(r => !ownLine(r.a));
+    } }
   for (const kw of ['buyback', 'replicate', 'entwine', 'offspring', 'squad', 'escalate']) {
     if (!def.keywords.has(kw) && !(def.additional || []).some(x => new RegExp('^' + kw + '\\b', 'i').test(String(x.text || '').trim()))) continue;
     // offspring / squad (P40): the cost words are read/keyword.js's
@@ -1894,6 +1904,9 @@ function finishDef(def) {
       a.trigger = { event: 'activates_ability', subject: { or_self: true, text: 'this Vehicle becomes crewed for the first time each turn' }, controller_scope: 'you', once_each_turn: true, condition: null };   // (Mighty Servant of Leuk-o's shape)
       if (Array.isArray(a.effects)) a.effects = a.effects.map(x => (x && x.condition && /^whenever this vehicle becomes crewed for the first time each turn$/i.test(String(x.condition.text || '').trim()) ? Object.assign({}, x, { condition: undefined }) : x));
     }
+    // c5 (Battlefield Scavenger): 'Whenever you exert a creature, …' filed as an attack trigger with its head as the condition: exerting
+    // (read/trigger_state_trigger.js 'exerts' hears Game's 'exerts')
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event !== 'state_trigger' && /^whenever you exert a creature, /i.test(String(a.text || '').trim())) a.trigger = { event: 'state_trigger', subject: null, condition: null, once_each_turn: false, controller_scope: 'you' };
     // c5c34c (Curator of Sun's Creation): 'Whenever you discover, …' filed under another event: discovering (read/trigger_state_trigger.js
     // 'discovered' hears effects.js discover's 'discovered'), its once-each-turn kept
     if (a.kind === 'triggered' && /^whenever you discover, /i.test(String(a.text || '').trim()) && !(a.trigger && a.trigger.event === 'state_trigger')) a.trigger = { event: 'state_trigger', subject: null, condition: null, once_each_turn: /\bthis ability triggers only once each turn\.?$/i.test(String(a.text || '').trim()) || undefined };

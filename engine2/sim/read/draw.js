@@ -468,7 +468,8 @@ function read(e, a, def, where, cl, bw, effs) {
   if ((e.sub || []).length && /^if you do\b/.test(lc(e.sub[0] && e.sub[0].text))) rd.subIfDrew = true;
   // "Its controller may draw up to two cards at the beginning of the next turn's upkeep" (Arcane Denial): a delayed draw, when
   // the data kept the timing in the words only (runList's delayed path reads rd.delay)
-  { const dm = !e.condition && /\bat the beginning of (the|your) next (turn'?s upkeep|upkeep|end step)\.?$/.exec(t); if (dm) rd.delay = { whose: dm[1], when: dm[2] }; }
+  // (c5c34c, Horn of Plenty: "they may pay {1}. If the player does, they draw a card at the beginning of the next end step": paid now, drawn then)
+  { const dm = (!e.condition || /^(?:that player|they) may pay (?:\{[^}]+\})+\. if the player does$/i.test(String(e.condition.text || '').trim())) && /\bat the beginning of (the|your) next (turn'?s upkeep|upkeep|end step)\.?$/.exec(t); if (dm) rd.delay = { whose: dm[1], when: dm[2] }; }
   // "Choose an opponent. If that player has more cards in hand than you, draw … the difference" (Sandstone Oracle): the chosen one
   if (rd.diff && rd.diff.vs === 'that' && !rd.diff.tgt && /(?:^|\. )choose an opponent\b/.test(bw)) rd.diff.chosen = true;
   // "Each player may draw up to two cards. For each card less than two a player draws this way, that player gains 2 life"
