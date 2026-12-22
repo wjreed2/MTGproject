@@ -727,7 +727,8 @@ class Game {
       // (T326: teamwork, Game#cast's opt_kw 'teamwork', 702.xxx)
       // (T326: recover, effects.js recoverRun from the data's graveyard trigger, 702.59a)
       // (T326: aura swap, the data's own activated ability, read/attach.js aura_swap, 702.65)
-      if (['transmute', 'graft', 'mayhem', 'afterlife', 'unleash', 'tribute', 'teamwork', 'recover', 'aura swap'].includes(k) && (() => { const r = require('./read/keyword').kw(d, k); return !!r && !r.unread; })()) continue;
+      // (c5c34c: face a dilemma, Game#faceDilemma from effects.js pickModes)
+      if (['transmute', 'graft', 'mayhem', 'afterlife', 'unleash', 'tribute', 'teamwork', 'recover', 'aura swap', 'face a dilemma'].includes(k) && (() => { const r = require('./read/keyword').kw(d, k); return !!r && !r.unread; })()) continue;
       // T215: detain (701.35) is a keyword action the card's own restriction effects spell out ("Detain target creature …",
       // read/restriction.js DETAIN): the keyword is those effects, wherever the data put them (a mode: Tax Collector's Arrest)
       if (k === 'detain' && (() => { const has = effs => (effs || []).some(e => e && ((e.op === 'restriction' && /\bdetain\b/i.test(e.text || '')) || has(e.sub ? [].concat(e.sub) : []) || has(e.then ? [].concat(e.then) : []) || has(e.else ? [].concat(e.else) : []) || (e.modes && Array.isArray(e.modes.options) && e.modes.options.some(o => has([].concat(o)))))); return (d.abilities || []).some(ab => has(ab.effects) || (/\bdetain\b/i.test(ab.text || '') && (ab.effects || []).some(e => e && e.op === 'restriction'))); })()) continue;   // (T326: the data may leave the effects' text empty, Azorius Arrester: read/restriction.js reads the ability's words, DETAIN)
@@ -3828,7 +3829,10 @@ class Game {
     for (const o of [].concat(list)) if (o && o.zone === 'battlefield' && !o.tapped) (o.home && o.home.you ? o.home : this).emit('becomes_untapped', Object.assign({ obj: o, controller: 'you' }, extra || {}, upN != null ? { amount: upN } : {}));
   }
   /** What entered and what died under your control during the current turn (whoever's turn it is). */
-  turnLog(kind) { const k = this.table ? this.table.turnId() : this.turnKey; if (!this._tl || this._tl.k !== k) this._tl = { k, died: [], entered: [], perm: [], leftGy: [], gyPerm: [], gyBf: [], gyNotBf: [], discarded: [], sac: [], left: [], p11put: [], attackedWith: [], ctrRemoved: [], gyCtr: [], attackedBySub: [] }; return this._tl[kind]; }
+  /** c5c34c: this player faced a dilemma (chose one or more modes): counted this turn (turnLog 'dilemma'), heard by "Whenever you face a
+   *  dilemma" (read/trigger_cast_spell.js dilemma, Game#_emit) */
+  faceDilemma() { this.turnLog('dilemma').push(1); this.emit('dilemma', { controller: 'you' }); }
+  turnLog(kind) { const k = this.table ? this.table.turnId() : this.turnKey; if (!this._tl || this._tl.k !== k) this._tl = { k, died: [], entered: [], perm: [], leftGy: [], gyPerm: [], gyBf: [], gyNotBf: [], discarded: [], sac: [], left: [], p11put: [], attackedWith: [], ctrRemoved: [], gyCtr: [], attackedBySub: [], dilemma: [] }; return this._tl[kind]; }
   /** Does any trigger at the table wait for this event? (Cheap gate for events most games never use.) */
   listens(ev) {
     // From the decks' cards, once a game (tokens and granted triggers aside: none use these events).
@@ -4064,6 +4068,12 @@ class Game {
       if (rec.keyword || !rec.a.trigger || rec.a.trigger.event !== 'cast_spell') continue;
       let r = null; try { r = require('./read/trigger_cast_spell').read(rec, o.def); } catch (_) { r = null; }
       if (r && r.oppAct && !r.unread) this.queue.push({ src: o, rec, evt: Object.assign({}, evt) });
+    }
+    // c5c34c (Obsidian Order Operative): "Whenever you face a dilemma, …" (filed under cast_spell; read/trigger_cast_spell.js rd.dilemma)
+    if (event === 'dilemma' && evt.controller === 'you') for (const o of this.bf) if (o.zone === 'battlefield' && !o.phasedOut && !o.neutered && !o.blank) for (const rec of o.def.triggers || []) {
+      if (rec.keyword || !rec.a.trigger || rec.a.trigger.event !== 'cast_spell') continue;
+      let r = null; try { r = require('./read/trigger_cast_spell').read(rec, o.def); } catch (_) { r = null; }
+      if (r && r.dilemma && !r.unread) this.queue.push({ src: o, rec, evt: Object.assign({}, evt) });
     }
     // T326 (Jace, Architect of Thought +1; effects.js pump watchAttack): until this player's next turn, an opponent's attacker gets the bonus
     if (event === 'attack' && evt.controller === 'opp' && evt.obj && this.oppAttackWatch && this.oppAttackWatch.length) {

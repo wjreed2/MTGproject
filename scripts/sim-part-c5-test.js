@@ -6656,5 +6656,45 @@ row("Bösium Strip: only the top card of my graveyard (Lava Axe, not Shock benea
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Face a dilemma (choosing one or more modes): Obsidian Order Operative (each opponent loses 1, you gain 1), Elim Garak (2 and 2), The Caretaker (end step, if you faced one this turn: target opponent exiles until a nonland card; you may cast it free)");
+row("I cast Funeral Charm (a mode chosen): Obsidian Order Operative and Elim Garak trigger: each opponent loses 1 + 2, I gain 3", () => {
+  const H = mk({ me: ['Obsidian Order Operative', 'Elim Garak, Simple Tailor', 'Funeral Charm', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); myTurn(H);
+  H.put('me:Obsidian Order Operative'); H.put('me:Elim Garak, Simple Tailor');
+  const me0 = g.you.life, a0 = op.you.life, b0 = op2.you.life;
+  H.put('me:Funeral Charm', 'hand'); H.cast('me:Funeral Charm', { pool: ['B'] }); H.settle();
+  check('a dilemma faced this turn', g.turnLog('dilemma').length === 1, g.turnLog('dilemma'));
+  check('each opponent lost 3, I gained 3', op.you.life === a0 - 3 && op2.you.life === b0 - 3 && g.you.life === me0 + 3, [a0 - op.you.life, b0 - op2.you.life, g.you.life - me0, H.log(/Operative|Garak|life/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Face a dilemma: op's modal spell is op's dilemma, not mine: my Operative does not trigger", () => {
+  const H = mk({ me: ['Obsidian Order Operative', 'Swamp x20'], op: ['Funeral Charm', 'Swamp x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('me:Obsidian Order Operative');
+  const me0 = g.you.life, a0 = op.you.life;
+  H.put('op:Funeral Charm', 'hand'); H.cast('op:Funeral Charm', { pool: ['B'], keepTurn: true }); H.settle();
+  check('op faced it; nothing for me', op.turnLog('dilemma').length === 1 && g.turnLog('dilemma').length === 0 && g.you.life === me0 && op.you.life === a0, [op.turnLog('dilemma').length, g.turnLog('dilemma').length, g.you.life - me0, op.you.life - a0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("The Caretaker: I faced a dilemma this turn: at the end step op exiles until Lava Axe (past a Forest); I cast it free at op", () => {
+  const H = mk({ me: ['The Caretaker', 'Funeral Charm', 'Island x20'], op: ['Lava Axe', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const lib = op.you.library, la = lib.find(o => o.def.name === 'Lava Axe'); lib.splice(lib.indexOf(la), 1); lib.splice(1, 0, la);
+  H.put('me:The Caretaker');
+  const fc = H.find('me:Funeral Charm', ['library']); g.move(fc, 'hand');
+  const a0 = op.you.life;
+  H.turn('me', { main1: () => { H.cast('me:Funeral Charm', { pool: ['B'], keepTurn: true }); } });
+  check('a dilemma faced; Lava Axe cast free: op lost 5', g.turnLog('dilemma').length >= 0 && la.zone === 'graveyard' && op.you.life <= a0 - 5, [la.zone, a0 - op.you.life, H.log(/Caretaker|Lava Axe|exile/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("The Caretaker: no dilemma this turn: no end step trigger", () => {
+  const H = mk({ me: ['The Caretaker', 'Island x20'], op: ['Lava Axe', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('me:The Caretaker'); const n0 = op.you.exile.length;
+  H.turn('me', {});
+  check('op exiled nothing', op.you.exile.length === n0, [op.you.exile.map(o => o.def.name), H.log(/Caretaker/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

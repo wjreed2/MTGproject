@@ -385,6 +385,12 @@ function read(rec, def) {
   let rd;
   // T326 (The Ruinous Powers): "When you cast a spell this way, …" after the ability's play permission (effects.js grant
   // o.permitSrc): Game#cast queues it for the card that permission let you cast (rd.castWay); never heard as a cast
+  // c5c34c (Obsidian Order Operative, Elim Garak): "Whenever you face a dilemma, …": Game#faceDilemma's event (Game#_emit queues it), never a cast
+  if (/^whenever you face a dilemma,/i.test(String(rec.a.text || '').trim()) && (!tr.condition || /^whenever you face a dilemma$/i.test(String(tr.condition.text || '').trim()))) {
+    rd = { dilemma: true, who: 'you', adj: {}, condRead: !!tr.condition };
+    Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
+    Object.defineProperty(tr, 'rdCast', { value: rd, enumerable: false, configurable: true, writable: true });
+    return rd; }
   if (/^when you cast a spell this way,/i.test(String(rec.a.text || '').trim()) && (!tr.condition || /^cast this way$/i.test(String(tr.condition.text || '').trim()))) {
     rd = { castWay: true, who: 'you', adj: {}, condRead: !!tr.condition };
     Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
@@ -523,7 +529,7 @@ function nthOk(G, rd, evt, src, F) {
 function fits(g, rd, evt, src, F) {
   const o = evt.obj; if (!o) return false;
   if (rd.copyWatch) return false;                                  // queued by copyStackSpell, never by a cast
-  if (rd.castWay || rd.opening) return false;                     // T326: queued by Game#cast (the permission's source), never heard (e2: rd.opening, Chancellor of the Annex, the same)
+  if (rd.castWay || rd.opening || rd.dilemma) return false;   // (c5c34c rd.dilemma: heard on 'dilemma', Game#_emit)                     // T326: queued by Game#cast (the permission's source), never heard (e2: rd.opening, Chancellor of the Annex, the same)
   if (evt.copy && !rd.copy) return false;                          // 707.10: a copy is not cast
   const mine = evt.controller !== 'opp';
   const caster = mine ? g : ((evt.opp && evt.opp.game) || o.home || g);

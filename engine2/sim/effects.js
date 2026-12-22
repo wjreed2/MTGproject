@@ -344,6 +344,9 @@ function pickModes(g, e, ctx) {
   if (rd.may && picks.length && picks.length < cnt.max) for (const i of legal) if (picks.length < cnt.max && !picks.includes(i)) picks.push(i);
   picks.sort((x, y) => x - y);
   noteChosen(g, e, ctx, picks);
+  // c5c34c (Obsidian Order Operative, Elim Garak, The Caretaker): "You face a dilemma as you choose one or more modes for a spell or
+  // ability": the player who chose (not a random pick), once per modal choice (Game#faceDilemma)
+  if (picks.length && ctx && !ctx.announcingNoDilemma && rd.chooser !== 'random') { const who = rd.chooser === 'opponent' && ctx.modeChooser && ctx.modeChooser.game ? ctx.modeChooser.game : g; const seen = ctx.dilemmaFaced || (ctx.dilemmaFaced = new Set()); if (!seen.has(e)) { seen.add(e); if (who.faceDilemma) who.faceDilemma(); } }
   return picks;
 }
 /** The effect lists of the chosen modes: a mode chosen again (700.2d) is its own copy, with targets of its own. */
@@ -15304,7 +15307,7 @@ function exileBy(g, e, ctx, rd) {
           if (h === g) { exileCard(g, c, rd); ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); }      // what this ability exiled (Bioplasm's "the exiled creature card")
           else { const p = g.borrow(h, c); if (p) { ctx.last.push(p); (ctx.exiledBorrowed = ctx.exiledBorrowed || []).push(p); if (rd.faceDown) { p.exiledFaceDown = true; c.exiledFaceDown = true; } } ctx.borrowed = true; }   // (T53: exiledBorrowed: read/tuck.js 'exiled' puts them back)
           if (ut && untilTypeFits(c.def, ut)) { const hit = h === g ? c : ctx.last[ctx.last.length - 1]; hits.push(hit); if (!got++) ctx.untilHit = hit; if (got >= want) break; }   // T53: "until they exile an instant or sorcery card" (T56: or two / X such cards)
-          if (rd.untilNonland && !c.def.isLand) { if (h === g) ctx.untilHit = c; break; }   // T40: the card it stopped on (read/bounce.js 'until_hit')
+          if (rd.untilNonland && !c.def.isLand) { if (h === g) ctx.untilHit = c; ctx.untilHitAny = c; break; }   // (c5c34c untilHitAny: any player's library, The Caretaker)   // T40: the card it stopped on (read/bounce.js 'until_hit')
           if (rd.untilMv && mvSum >= rd.untilMv) break;
         }
       }
@@ -18662,6 +18665,9 @@ function castNow(g, e, ctx, rd, ff) {
         }
         return false;
       }
+      // c5c34c (The Caretaker): "target opponent exiles cards … until they exile a nonland card. You may cast that card": the card it stopped on
+      // (the exile may have left this player a stand-in for another player's card, Game#borrow: matched by its card)
+      { const hit = ctx.untilHitAny, hc = rd.one && hit ? cands.find(x => x === hit || (x.stolen && x.stolen.card === hit)) : null; if (hc) cands = [hc]; }
       cands = cands.map(o => (o.home && o.home !== g && (o.zone === 'exile' || o.zone === 'library') ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);   // (T326: a card found in another player's library, Knowledge Exploitation)
       if (rd.altPay) return altPayCast(g, rd, cands.find(x => !x.def.isLand));
       // "An opponent chooses a nonland card exiled this way. You may cast … the other cards": they take the best one away.
