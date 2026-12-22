@@ -556,6 +556,9 @@ function readOf(n) {
   { const mm = n.kind === 'variable' && /^(\d+) minus the highest life total among (?:all )?players$/i.exec(String(n.formula || '').trim()); if (mm) return { what: 'count', count: 'minusMaxLife', from: +mm[1], words: n.formula, t22: true }; }
   // T326 (Multani, Maro-Sorcerer): "the total number of cards in all players' hands": every living player's hand (filter.js ownAmount)
   if (n.kind === 'variable' && /^the (?:total )?number of cards in all players'? hands$/i.test(String(n.formula || '').trim())) return { what: 'count', count: 'allHands', words: n.formula, t22: true };
+  // c5 (Final Punishment): "loses life equal to the damage already dealt to that player this turn": the damage the player the effect
+  // is about (ctx.tpNow, its target) was dealt this turn (filter.js ownAmount tpHurt: Game hurtKey / hurtN)
+  if (n.kind === 'variable' && /^(?:equal to )?the damage already dealt to that player this turn$/i.test(String(n.formula || '').trim())) return { what: 'count', count: 'tpHurt', words: n.formula, t22: true };
   if (n.kind === 'fixed') return { what: 'fixed', value: n.value == null ? 1 : n.value };
   // e2 (Marut): "for each mana from a Treasure spent to cast it" filed as a count of those words (filter.js treasureSpent)
   if (n.kind === 'count' && n.of && /^mana from a treasure spent to cast (?:it|this creature|this spell)$/i.test(String(n.of.text || '').trim())) return { what: 'count', count: 'treasureSpent', words: n.of.text, t26: true };

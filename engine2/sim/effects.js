@@ -19816,7 +19816,10 @@ function dealDamage(g, e, ctx) {
       // T326 (Curse of the Pierced Heart): "to that player or a planeswalker that player controls" (rd.orWalker), any player ref
       // besides the random one (handled in dmgPlayerRef): the controller may hit one of that player's planeswalkers instead
       if (rd.orWalker && rd.player !== 'random_opp' && p.opp && p.opp.game && !ctx.announcing) { const pw = walkerInstead(g, e, rd, ctx, p.opp.game); if (pw) { to = [{ pick: { obj: pw } }]; break; } }
-      to = [{ pick: p }]; break; }
+      to = [{ pick: p }];
+      // c5 (Cerebral Eruption, read/damage.js andCreatures): "… to that player and each creature that player controls"
+      if (rd.andCreatures) { const h = p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null; if (h) for (const o of h.bf) if (damageable(g, o) && h.isCreature(o)) to.push({ pick: { obj: o } }); }
+      break; }
     case 'it': {
       // house5 (read/damage.js 'dealt'): the permanent or player the event's damage was dealt to (Ghyrson Starn)
       if (rd.it === 'dealt') { const ev = ctx.evt || {}; if (ev.to) to = ev.to.zone === 'battlefield' ? [{ pick: { obj: ev.to } }] : []; else { const pk = ev.victim && !ev.victim.eliminated && !ev.victim.dead ? pickOf(g, ev.victim) : null; to = pk ? [{ pick: pk }] : []; } break; }

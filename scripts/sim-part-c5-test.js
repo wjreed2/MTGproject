@@ -5169,5 +5169,39 @@ for (const [other, spell, want] of [[true, 'Lightning Bolt', 0], [false, 'Lightn
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Final Punishment: target player loses life equal to the damage already dealt to that player this turn");
+row("Final Punishment: op was dealt 3 (Lightning Bolt) this turn: op loses 3 more; op2, dealt none, would lose 0", () => {
+  const H = mk({ me: ['Final Punishment', 'Lightning Bolt', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'player:op' }); H.settle();
+  const l1 = op.you.life;
+  H.cast('me:Final Punishment', { pool: ['B', 'B', 'C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  check('op lost 3 to the Bolt, then 3 more', l1 === 37 && op.you.life === 34, [l1, op.you.life, H.log(/Bolt|Punishment|loses/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Final Punishment: op was dealt no damage this turn: loses nothing", () => {
+  const H = mk({ me: ['Final Punishment', 'Swamp x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const l0 = op.you.life;
+  H.cast('me:Final Punishment', { pool: ['B', 'B', 'C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  check('op life unchanged', op.you.life === l0, [l0, op.you.life, H.log(/Punishment|loses/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Cerebral Eruption: target opponent reveals the top card; damage equal to its mana value to that player and each creature they control; a land revealed: back to hand");
+for (const top of ['Hill Giant', 'Forest']) row(`Cerebral Eruption: op reveals ${top}: ${top === 'Forest' ? 'no damage, Eruption back to my hand' : '4 damage to op and each of op\'s creatures, not mine; Eruption to the graveyard'}`, () => {
+  const H = mk({ me: ['Cerebral Eruption', 'Hill Giant', 'Mountain x20'], op: ['Hill Giant x2', 'Forest x20'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); myTurn(H);
+  const mine = H.put('me:Hill Giant'); const theirs = H.put('op:Hill Giant'); const o2 = H.put('op2:Hill Giant');
+  const t = op.you.library.find(o => o.def.name === top); op.you.library.splice(op.you.library.indexOf(t), 1); op.you.library.unshift(t);
+  const ce = g.you.library.find(o => o.def.name === 'Cerebral Eruption');
+  const l0 = op.you.life;
+  H.cast('me:Cerebral Eruption', { pool: ['R', 'R', 'C', 'C'], aim: 'player:op' }); H.settle();
+  if (top === 'Forest') check('no damage; Eruption in my hand', op.you.life === l0 && !(theirs.damage) && ce.zone === 'hand', [op.you.life, theirs.damage, ce.zone, H.log(/Eruption|reveal|damage/, 8)]);
+  else check("op lost 4, op's Hill Giant died; mine and op2's untouched; Eruption in my graveyard", op.you.life === l0 - 4 && theirs.zone === 'graveyard' && mine.zone === 'battlefield' && !(mine.damage) && o2.zone === 'battlefield' && !(o2.damage) && ce.zone === 'graveyard', [op.you.life, theirs.zone, mine.damage, o2.damage, ce.zone, H.log(/Eruption|reveal|damage/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
