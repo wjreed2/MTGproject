@@ -18,6 +18,22 @@ document.addEventListener('click', e => {
 
 // ── Text / Exact Printings import ────────────────────────────────────────────
 
+/**
+ * Pull a trailing "{Ramp, Card Draw}" tag block (the deck export's "Tags" option)
+ * off a decklist line, so it never ends up inside the card name.
+ */
+function _takeImportTags(line) {
+  const m = String(line || '').match(/\s*\{([^{}]*)\}\s*$/);
+  if (!m) return { rest: line, tags: [] };
+  return { rest: line.slice(0, m.index), tags: _dedupeCustomTags(m[1].split(',')) };
+}
+
+/** Add imported tags to a deck card, keeping any it already has. */
+function _applyImportTags(card, tags) {
+  if (tags?.length) card.customTags = _dedupeCustomTags([...(card.customTags || []), ...tags]);
+  return card;
+}
+
 function openTextImport() {
   document.getElementById('textImportModal').classList.add('open');
   setTimeout(() => document.getElementById('textImportInput')?.focus(), 80);
@@ -47,6 +63,8 @@ async function importFromText() {
       let s = line.trim();
       const isCmdrTag = /\*CMDR\*/i.test(s);
       s = s.replace(/\s*\*CMDR\*\s*/i, '').trim();
+      const { rest, tags } = _takeImportTags(s);
+      s = rest;
       const m = s.match(/^(\d+)[x×]?\s+(.+)$/);
       if (!m) return null;
       let name = m[2].trim();
@@ -63,7 +81,7 @@ async function importFromText() {
       }
       name = name.replace(/\s+\[[^\]]*\]\s*$/, '').trim();
       name = name.replace(/\s+\([A-Z0-9]{2,6}\).*$/i, '').trim();
-      return { qty: parseInt(m[1]) || 1, name, isCmdrTag, setCode, collectorNumber, foil };
+      return { qty: parseInt(m[1]) || 1, name, isCmdrTag, setCode, collectorNumber, foil, tags };
     }
 
     // Repair a paste where two copies got glued together without a newline
@@ -99,7 +117,7 @@ async function importFromText() {
       zones[z] = zones[z].filter(e => {
         const k = [e.name.toLowerCase(), e.setCode, e.collectorNumber, e.foil ? 'f' : 'n'].join('|');
         const prev = seen.get(k);
-        if (prev) { prev.qty += e.qty; prev.isCmdrTag = prev.isCmdrTag || e.isCmdrTag; return false; }
+        if (prev) { prev.qty += e.qty; prev.isCmdrTag = prev.isCmdrTag || e.isCmdrTag; prev.tags = [...prev.tags, ...e.tags]; return false; }
         seen.set(k, e);
         return true;
       });
@@ -156,9 +174,9 @@ async function importFromText() {
       };
     }
 
-    for (const e of zones.main) deck.cards.push(entryToCard(e));
-    for (const e of zones.mb)   deck.maybeboard.push(entryToCard(e));
-    for (const e of zones.sb)   deck.sideboard.push(entryToCard(e));
+    for (const e of zones.main) deck.cards.push(_applyImportTags(entryToCard(e), e.tags));
+    for (const e of zones.mb)   deck.maybeboard.push(_applyImportTags(entryToCard(e), e.tags));
+    for (const e of zones.sb)   deck.sideboard.push(_applyImportTags(entryToCard(e), e.tags));
     deck.sideboardEnabled = deck.sideboard.length > 0;
 
     deck.cards.sort((a, b) => (b.isCommander ? 1 : 0) - (a.isCommander ? 1 : 0));
@@ -400,6 +418,8 @@ async function importFromMoxfield() {
       // Strip *CMDR* tag
       const isCmdrTag = /\*CMDR\*/i.test(s);
       s = s.replace(/\s*\*CMDR\*\s*/i, '').trim();
+      const { rest, tags } = _takeImportTags(s);
+      s = rest;
       // Match quantity + name first
       const m = s.match(/^(\d+)[x×]?\s+(.+)$/);
       if (!m) return null;
@@ -418,7 +438,7 @@ async function importFromMoxfield() {
       // Strip trailing set/collector info: " (ABC) 243", " (ABC) 243f", " (ABC) *F* 12", etc.
       // Anything after a (2-6 char uppercase set code) is junk
       name = name.replace(/\s+\([A-Z0-9]{2,6}\).*$/i, '').trim();
-      return { qty: parseInt(m[1]) || 1, name, isCmdrTag, setCode, collectorNumber, foil };
+      return { qty: parseInt(m[1]) || 1, name, isCmdrTag, setCode, collectorNumber, foil, tags };
     }
 
     // Split into blocks separated by blank lines
@@ -464,7 +484,7 @@ async function importFromMoxfield() {
     };
 
     for (const entry of entries) {
-      const { qty, name, isCommander, setCode, collectorNumber } = entry;
+      const { qty, name, isCommander, setCode, collectorNumber, tags } = entry;
       const hasExactPrinting = !!(setCode && collectorNumber);
       // Match to collection by exact printing first when available, else by name.
       const owned = hasExactPrinting
@@ -475,9 +495,9 @@ async function importFromMoxfield() {
         )
         : collection.find(c => c.name?.toLowerCase() === name.toLowerCase());
       if (owned) {
-        deck.cards.push({ ...owned, qty, isCommander });
+        deck.cards.push(_applyImportTags({ ...owned, qty, isCommander }, tags));
       } else {
-        deck.cards.push({
+        deck.cards.push(_applyImportTags({
           uid:        name.replace(/\s+/g, '_') + '_n',
           scryfallId: null,
           name, qty, foil: hasExactPrinting ? !!entry.foil : false, isCommander,
@@ -487,7 +507,7 @@ async function importFromMoxfield() {
           image: null, imageLarge: null,
           priceTCG: 0, priceTCGFoil: 0, priceCK: 0, priceCKFoil: 0,
           addedAt: Date.now(),
-        });
+        }, tags));
       }
     }
 
