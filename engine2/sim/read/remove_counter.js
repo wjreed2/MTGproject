@@ -173,6 +173,9 @@ function read(e, a, def) {
   if (e.rdMove) rd = { form: 'move' };
   else if (/^time travel(?:, then time travel)+\.?$/.test(lc(e.text || '').trim())) rd = { form: 'time_travel', n: lc(e.text).split('time travel').length - 1 };   // c5c34c (The Parting of the Ways II: effects.js remove_counter)
   else if (e.rdBy) rd = { form: 'by', by: e.rdBy };
+  // T326 (Spikeshell Harrier): "reduce that opponent's speed by 1. This effect can't reduce their speed below 1." after a bounce of an
+  // opponent's permanent: that player's speed (effects.js remove_counter 'speed_down'; the "if" before it is read/branch.js that_opp_speed_max)
+  else if (/^reduce that opponent'?s speed by 1\. this effect can'?t reduce their speed below 1\.?$/.test(lc(e.text || '').trim())) rd = { form: 'speed_down', n: 1, min: 1, condRead: false };
   // trip3 (Comet, Stellar Pup): a die result's loyalty change, "3 — [−1]" or "… then [−2]" after the damage: that many loyalty counters
   // from this planeswalker (the data's amount; a loyalty ability's own symbol, 606.4, as the put_counter "[+2]" beside it)
   else if (lc(e.counter_kind) === 'loyalty' && e.target && e.target.object && e.target.object.or_self && e.n && e.n.kind === 'fixed' && e.n.value > 0

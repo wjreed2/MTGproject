@@ -524,6 +524,10 @@ function classify(e, rd, w0, at, def, a, own) {
   // "that permanent it became unattached from": the trigger's event object (Game#unattachCheck evt.obj, the old host)
   if (f.text && !rd.targets && !f.all && /^that permanent it became unattached from$/.test(lc(f.text)) && /^destroy that permanent$/.test(w) && /\bbecomes unattached from a permanent\b/i.test(String((a && a.text) || ''))) rd.dropText = true;
   if (rd.mvMax === 'excess' && /^(?:with )?mana value less than or equal to that amount of excess damage$/.test(lc(f.text).trim())) rd.dropText = true;   // T326 (Unleash the Inferno: the words are mvMax's)
+  // T326 (Maddening Imp): "Non-Wall creatures the active player controls attack this turn if able. At the beginning of the next end step,
+  // destroy each of those creatures that didn't attack this turn.": those creatures as it resolves, each that didn't attack destroyed at
+  // the next end step (effects.js destroy 'later' of 'active_nonwall')
+  if (/^(?:at the beginning of the next end step, )?destroy each of those creatures that didn'?t attack this turn$/.test(w) && /\bnon-wall creatures the active player controls attack this turn if able\. at the beginning of the next end step, destroy each of those creatures that didn'?t attack this turn\b/.test(at)) return set('later', { when: 'end', of: 'active_nonwall', noAttack: true, condRead: true });
   if (f.text && !rd.dropText) { const q = qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
   const anaphor = /^(?:then )?(?:you may )?destroy (?:that creature|that land|that artifact|that enchantment|that permanent|that planeswalker)\b/.test(w) ? 'that'
     : /^(?:then )?(?:you may )?destroy (?:it|them)\b/.test(w) ? 'it' : null;

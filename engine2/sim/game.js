@@ -601,7 +601,8 @@ class Game {
     // Switching power and toughness (layer 7d, 613.4d): after every other change; two switches cancel.
     if (obj.mods && obj.mods.filter(m => m.sw).length % 2) { const p0 = ch.power; ch.power = ch.toughness; ch.toughness = p0; ch.sw = true; }
     const lostW = [];   // T49: walks lost (read/keyword.js dropLostWalks: the data's umbrella 'landwalk')
-    if (obj.mods) for (const m of obj.mods) if (m.loseKw) for (const k of m.loseKw) { ch.keywords.delete(k); lostW.push(k); if (k === 'protection') ch.noProt = true; }      // Shadowspear: lost after every gain (T18: protection, table.js protTexts)
+    if (obj.mods) for (const m of obj.mods) if (m.loseKw && !(m.whileAtt && !(m.whileAtt.zone === 'battlefield' && m.whileAtt.attachedTo === obj))) for (const k of m.loseKw) {   // (T326 Earthbind m.whileAtt: while that Aura is on it)
+      ch.keywords.delete(k); lostW.push(k); if (k === 'protection') ch.noProt = true; }      // Shadowspear: lost after every gain (T18: protection, table.js protTexts)
     for (const k of [...ch.keywords]) if (/^lose:/.test(k)) { ch.keywords.delete(k); ch.keywords.delete(k.slice(5)); lostW.push(k.slice(5)); if (k === 'lose:protection') ch.noProt = true; }      // P54d: a static's 'loses flying' (read/restriction.js lose:<kw>)
     RKW.dropLostWalks(obj.def, ch, lostW.filter(k => /walk$/.test(k)));
     for (const ce of this.continuous()) if (ce.e.op === 'lose_gain' && ch.keywords.has(ce.e.lose) && F.matches(this, ce.filter, obj, ce.src, null, { basePT: true })) { ch.keywords.delete(ce.e.lose); ch.keywords.add(ce.e.gain); }
@@ -994,13 +995,16 @@ class Game {
       }
     }
     if (!mods.length) return n;
+    // T326 (Divine Presence: read/damage.js capMin / capTo): "4 or more … deals 3 instead", after the other modifiers (the lesser, 616.1)
+    if (!o.noCap) { const caps = mods.filter(({ m }) => m.capMin > 0);
+      if (caps.length) { let v = this.modDamage(n, srcObj, Object.assign({}, o, { noCap: true })); for (const { m } of caps) if (v >= m.capMin) v = Math.min(v, m.capTo); return v; } }
     // e2 (Impulsive Maneuvers): a "next time" replacement is used up by the damage event it applies to (not by a prediction)
     if (!o.peek) for (const { h, m } of mods) if (m.once && h.turnDamageMods) h.turnDamageMods = h.turnDamageMods.filter(x => x !== m);
     // a floor first ("…less than Ojer Axonil's power … deals damage equal to its power instead"): to opponents only
     for (const { m } of mods) if (m.floorPower && toPlayer && m.obj && m.obj.zone === 'battlefield') n = Math.max(n, (m.obj.home || this).chars(m.obj).power);
     let add = 0, mult = 1;
     for (const { h, m } of mods) {
-      if (m.floorPower) continue;
+      if (m.floorPower || m.capMin > 0) continue;
       add += m.addPower ? (m.obj && m.obj.zone === 'battlefield' ? Math.max(0, (m.obj.home || h).chars(m.obj).power) : 0) : m.addCtr ? (m.obj && m.obj.zone === 'battlefield' ? ((m.obj.counters || {})[m.addCtr] || 0) : 0) : (m.add || 0);   // T97: addCtr, the counters of that kind on it now
       mult *= m.mult || 1;
     }
@@ -12070,6 +12074,7 @@ class Game {
   crewPower(o) {
     if (this.hasKw(o, 'cant_crew')) return 0;                                            // P54g: it can't crew (Game#crew refuses it)
     let n = Math.max(0, RS.rdr(o.def).crewByToughness && !o.neutered ? this.chars(o).toughness : this.chars(o).power);   // Giant Ox
+    if (!o.neutered && RS.tripleCrew(o.def)) n *= 3;   // T326 (Sulu, Heroic Helmsman)
     let bonus = 0;
     for (const rec of o.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'pump' && !o.neutered) { const rd = PUMP.of(e, rec.a.text); if (rd.crewBonus) bonus += rd.crewBonus; }
     if (!bonus && !o.neutered) bonus = RS.rdr(o.def).crewBonus || 0;   // T326: filed as a restriction (Deathless Pilot)

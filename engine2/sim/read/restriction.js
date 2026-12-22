@@ -1043,6 +1043,12 @@ function read(e, a, def, where) {
   if (AA_SENT.test(e.text || '') || AA_SENT.test(at)) { e = Object.assign({}, e, { text: String(e.text || '').replace(AA_SENT, '').trim() }); at = at.replace(AA_SENT, '').trim(); }
   // T326 (Tahngarth, First Mate): "<it> is attacking that player or planeswalker" after the lend: the control change's (effects.js gain_control 'lend_attack')
   { const m = /\bhave that opponent gain control of ([^.]+?) until end of combat\. if you do, choose a player or planeswalker that opponent is attacking\. \1 is attacking that player or planeswalker\b/.exec(lc(at)); if (m && new RegExp('^(?:' + m[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '|~) is attacking that player or planeswalker\\.?$').test(lc(e.text || '').trim().replace(lc((def && def.name) || '') || /$^/, '~'))) return { key, form: 'by', by: 'gain_control' }; }
+  // T326 (Sulu, Heroic Helmsman): "~ stations Spacecraft and crews Vehicles as though his power were tripled": Game#crewPower and
+  // station's "its power" (filter.js) read it (tripleCrew)
+  if (tripleCrew(def) && /^(?:[a-z][a-z' ,.-]*? )?stations spacecraft and crews vehicles as though (?:his|her|its|their) power were tripled\.?$/i.test(String(e.text || '').trim())) return (e.rd = { key, k: e.restriction_kind || 'other', form: 'by', by: 'crew_triple', kws: null, st: null });
+  // T326 (Writ of Passage): a forecast ability's effect filed with the keyword's rule as its words ("Activate only during your upkeep
+  // and only from hand"; the rule is read/activated.js forecast's): the words after the cost are the effect's
+  if (/^activate only during your upkeep and only from hand\.?$/i.test(String(e.text || '').trim()) && /^forecast\s*[\u2014-][^:]*:\s*\S/i.test(at)) e = Object.assign({}, e, { text: at.replace(/^[^:]*:\s*/, '').replace(/\s*\(activate only[^)]*\)\s*$/i, '').trim() });
   const ot = (e.target && e.target.object && e.target.object.text) || '';
   const rd = { key, k: e.restriction_kind || 'other', binds: bindsOf(e, a), dur: durOf(e, a), kws: kwsFor(e, a), st: null, form: null, subject: subjectOf(e) };
   // T326 (Spatial Binding): "Until your next upkeep, target permanent can't phase out.": a mark on the target (Game#phaseOut refuses
@@ -1100,6 +1106,9 @@ function read(e, a, def, where) {
   // abilities of that permanent can't be activated this turn.": the ban falls on the countered ability's source, a permanent on
   // the battlefield (effects.js counterItem ctx.counteredAb; restrictOnce rd.counteredWay), never a target; none when the
   // ability came from a card elsewhere
+  // (T326 Interdict: "Counter target activated ability from an artifact, creature, enchantment, or land. That permanent's activated abilities
+  // can't be activated this turn.": the same permanent)
+  if (rd.k === 'cant_activate' && !rd.form && /\bcounter target activated ability from an? [a-z, ]+\. that permanent'?s activated abilities can'?t be activated this turn\b/.test(lc(at)) && sibOf(a, x => x.op === 'counter_spell')) { rd.form = 'kw'; rd.kws = ['no_activate']; rd.harm = true; rd.counteredWay = true; return (e.rd = rd); }
   if (rd.k === 'cant_activate' && !rd.form && /\bif a permanent'?s ability is countered this way, activated abilities of that permanent can'?t be activated this turn\b/.test(lc(at)) && sibOf(a, x => x.op === 'counter_spell')) { rd.form = 'kw'; rd.kws = ['no_activate']; rd.harm = true; rd.counteredWay = true; return (e.rd = rd); }
   // P22b: "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): the prevention part's reading (prevent.js
   // unprevForTurn); "The damage can't be prevented" is the damage effect's own (read/damage.js noPrevent)
@@ -1503,7 +1512,7 @@ function printed(def) {
     untapSelf: !hasK('cant_untap') && /(?:^|\n|\. )(?:this [a-z]+|~|it) doesn'?t untap during your untap step/i.test(text),
     untapEnchanted: !hasK('cant_untap') && /enchanted (?:creature|permanent|artifact|land) (?:[^.\n]*? and )?doesn'?t untap during its controller'?s untap step/i.test(text),
     // T326 (Bewitching Leechcraft): the enchanted creature untaps in its controller's untap step only by removing a counter of that kind (Game#untapStep)
-    untapPayEnch: ((/enchanted creature has "if this creature would untap during your untap step, remove an? ([+-]\d+\/[+-]\d+) counter from it instead\. if you do, untap it\.?"/i.exec(text) || [])[1]) || null,
+    untapPayEnch: ((/enchanted creature has "if this creature would untap during your untap step, remove an? ([+-]\d+\/[+-]\d+) counter from it instead\. if you do, untap it\.?"/i.exec(text) || [])[1]) || undefined,   // (undefined when absent: no new field on every card)
     vow: /enchanted creature [^.]*can'?t attack you\b/i.test(text),
     // T33: Assault Suit, "Equipped creature … can't attack you or planeswalkers you control" (Game#mayAttackAt: the Equipment's controller)
     vowEquip: /(?:^|\n)equipped creature [^.]*can'?t attack you\b/i.test(text) || undefined,
@@ -2485,6 +2494,8 @@ function lockChosenOf(def) {
 }
 function rdr(def) { return def ? (def.rdr || (def.rdr = printed(def))) : null; }
 /** e.rd, read now if the effect was built after the card was loaded (a granted or runtime effect). */
+/** T326 (Sulu, Heroic Helmsman): does this card crew and station as though its power were tripled? */
+function tripleCrew(def) { return !!def && String(def.text || '').split('\n').some(l => require('./keyword').TRIPLE_CREW.test(l.trim())); }
 function of(e, a, where) { return (e.rd && (!a || !a.text || e.rd.key.indexOf('|' + String(a.text || '') + '|') >= 0)) ? e.rd : read(e, a || {}, null, where || 'spell'); }
 
 // T215: a card that says "<Name> / This creature isn't legendary if it's a token." (Aeve): its token copies are not legendary
@@ -2494,4 +2505,4 @@ function notLegendTok(def) {
   const v = new RegExp('(?:^|\\n)(?:' + nm + '|this creature|~) isn\'?t legendary if it\'?s a token\\.?(?:\\n|$)', 'i').test(String(def.faceText || def.text || ''));
   Object.defineProperty(def, '_nlt', { value: v, writable: true, configurable: true, enumerable: false }); return v;
 }
-module.exports = { poisonOne, creatureManaOf, lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { tripleCrew, poisonOne, creatureManaOf, lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

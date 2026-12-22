@@ -497,7 +497,10 @@ function modOf(e, a, W, def) {
   { const c = /^(until (?:your next turn|end of turn)),\s*/.exec(t); if (c) { mod.turn = c[1] === 'until end of turn' ? true : 'next'; t = t.slice(c[0].length); } }
   t = t.replace(/^.*?(?=\bif (?:a|an|another|any)\b[^.]*\bwould deal\b|\bdouble all damage\b)/, '');
   let m, src, to = 'any', amt;
-  if ((m = /^double all (combat )?damage (?:that )?(.+?) would deal(?: this turn)?\.?$/.exec(t))) { src = m[2]; mod.mult = 2; if (m[1]) mod.combat = true; }
+  // T326 (Divine Presence): "If a source would deal 4 or more damage to a permanent or player, that source deals 3 damage to that
+  // permanent or player instead.": a cap (Game#modDamage capMin / capTo, applied last: the lesser, 616.1)
+  if ((m = /^if a source would deal (\w+) or more damage to (a permanent or player|a player or permanent|a creature|a player), that source deals (\w+) damage to that (?:permanent or player|player or permanent|creature|player) instead\.?$/.exec(t)) && numOf(m[1]) > 0 && numOf(m[3]) >= 0) { src = 'a source'; to = toOf(m[2]); mod.capMin = numOf(m[1]); mod.capTo = numOf(m[3]); }
+  else if ((m = /^double all (combat )?damage (?:that )?(.+?) would deal(?: this turn)?\.?$/.exec(t))) { src = m[2]; mod.mult = 2; if (m[1]) mod.combat = true; }
   else if ((m = /^if (.+?) would deal (?:an amount of )?(combat |noncombat )?damage(?: less than [^ ]+(?: [^ ]+)*?'s power)?(?: this turn)?(?: to (.+?))?(?: this turn)?(?: while [^,]+)?, (.+?)\.?$/.exec(t))) {
     src = m[1]; if (m[2]) mod.combat = m[2] === 'combat '; to = m[3] ? toOf(m[3]) : 'any'; amt = m[4];
     if (/\bthis turn\b/.test(t.slice(0, t.indexOf(m[4]))) && !mod.turn) mod.turn = true;
@@ -805,6 +808,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     rd.to = 'it';
     rd.it = /\bto (?:it|that creature|the creature)\b/.test(toW) && prev && prev.rd && prev.rd.to === 'aim' ? 'aim' : 'evt';
     if (/\bto (?:them|those creatures)\b/.test(toW)) rd.it = 'last';
+    // T326 (Earthbind): "When this Aura enters, if enchanted creature has flying, this Aura deals 2 damage to that creature": the host
+    if (rd.it === 'evt' && /\bto that creature\b/.test(toW) && /^when this aura enters, if enchanted creature has [a-z ]+, this aura deals \w+ damage to that creature\b/.test(lc(a && a.text))) rd.it = 'host';
     if (rd.mayCtl && rd.it === 'evt' && /\bto it\b/.test(toW) && a && a.kind === 'activated' && (a.effects || []).filter(x => x && x.target && x.target.n_targets === 1).length === 1) rd.it = 'picked';   // (e2 Requiem Monolith: the ability's one target)
   } else {
     // a target

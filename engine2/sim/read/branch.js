@@ -157,6 +157,7 @@ const READ = [
   [/^if no life is lost this way$/, () => ({ k: 'no_life_way' })],
   [/^if attacking creatures you control have total power (\d+) or greater$/, m => ({ k: 'total_power', n: +m[1], atk: true })],   // (c5c34c: cards.js says "those creatures" in these words, Ultra Magnus only)
   [/^(?:activate only )?(?:if|as long as) there are (\w+) colou?rs among permanents you control\.?$/, m => (num(m[1]) ? { k: 'colors_among', n: num(m[1]) } : null)],
+  [/^if that opponent'?s speed is greater than each other player'?s speed$/, () => ({ k: 'that_opp_speed_max' })],   // T326 (Spikeshell Harrier: filter.js thatOppOfPick)
   [/^if (\w+) or more creatures attacked this turn$/, m => (num(m[1]) ? { k: 'n_attacked', n: num(m[1]) } : null)],
   // e2 (Springheart Nantuko): "If you didn't create a token this way" after "you may pay …. If you do, create a token …": the
   // effect before it made none (ctx.prevDid false: not paid, or nothing copied)
@@ -2169,6 +2170,7 @@ function unlessPick(text) {
   }
   if ((m = /^unless you discard (a|an) (land|creature|artifact|instant|sorcery|enchantment) card$/.exec(t))) return { act: 'discard', n: 1, type: m[2] };
   if (/^unless you exile a card from your graveyard$/.test(t)) return { act: 'exile_gy', n: 1 };
+  if (/^unless you exile a historic card from your graveyard$/.test(t)) return { act: 'exile_gy', n: 1, historic: true };   // T326 (Urza's Tome: artifacts, legendaries and Sagas, 700.6)
   // (T326: "sacrifice ~ unless you remove a counter from a permanent you control" (Chisei, Heart of Oceans): one counter of any
   // kind from one of your permanents, this one too)
   if (/^unless you remove a counter from a permanent you control$/.test(t)) return { act: 'remove_counter', n: 1 };

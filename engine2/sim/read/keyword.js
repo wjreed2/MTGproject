@@ -2048,6 +2048,10 @@ SPECIAL.regenerate = (def) => {
   if (def.kwStub || !String(def.text || '').trim()) return { param: null, restriction: null, cost: null, n: 0 };
   return { unread: linesOf(def).find(l => REGEN_WORD.test(l)) || '(no ability names regeneration)' };
 };
+// T326 (Sulu, Heroic Helmsman): the data's keyword 'triple' tags "~ stations Spacecraft and crews Vehicles as though his power were
+// tripled": read by read/restriction.js tripleCrew (Game#crewPower, filter.js station's "its power")
+const TRIPLE_CREW = /^(?:[a-z][a-z' ,.-]*?|~|this creature) stations spacecraft and crews vehicles as though (?:his|her|its|their) power were tripled\.?$/i;
+module.exports.TRIPLE_CREW = TRIPLE_CREW;
 // K4: the data's keyword 'heal' is not a keyword or a keyword action: it tags every card whose text (reminder included)
 // says "heal" / "healed". On a regeneration ability it is regeneration's own reminder (701.19a: "remove all damage marked
 // on it"), read and played by keyword:regenerate. An ability naming heal is read when it names regeneration and the
@@ -2689,6 +2693,7 @@ function tplRead(e, a, def) {
     return rd && !rd.unread && rd.form === 'replace' && rd.mod && rd.mod.mult === 3 ? 'yes' : (own || (rd && /triple/i.test(String(rd.key || '')))) ? 'no' : null;
   }
   if (e.op === 'add_mana') return rd && !rd.unread && rd.colours === 'double_pool' ? 'yes' : own ? 'no' : null;   // T342: mana (701.10f, Doubling Cube: read/add_mana.js)
+  if (e.op === 'restriction' && require('./restriction').tripleCrew(def) && TRIPLE_CREW.test(String(a.text || '').trim())) return 'yes';   // T326 (Sulu, Heroic Helmsman: TRIPLE_CREW above)
   if (e.op === 'grant_ability' || e.op === 'branch' || e.op === 'modal') return null;   // the effects inside are walked
   return own ? 'no' : null;
 }

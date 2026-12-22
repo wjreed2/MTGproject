@@ -631,6 +631,10 @@ function classify(e, rd, w0, at, a, def) {
       if (!['aim', 'that', 'owner'].includes(whose) || !A || A.unread || i < 0 || n1 !== 'exile that card, then that player shuffles') return unread(w);
       claim(L[i + 1]);
       return set('until', { whose, find: { alts: RSL.descOf('card').alts, mv: { op: '=', amt: q } }, want: 1, pub: true, hitTo: 'exile', rest: 'shuffle' }); } }
+  // T326 (Shape Anew): "The controller of target artifact sacrifices it, then reveals cards … until they reveal an artifact card": the
+  // subject is the sacrifice's ("its controller": the target's)
+  if (/^reveals cards from the top of their library until they reveal an? [a-z]+ card$/.test(w)) { const L = listOf(a && a.effects, []), i = L.indexOf(e), pv = i > 0 ? L[i - 1] : null;
+    if (pv && pv.op === 'sacrifice_forced' && /^the controller of target [a-z]+ sacrifices it\b/.test(lc(pv.text || a.text || '').trim())) w = 'its controller ' + w; }
   const shareRemoved = / card that shares a card type with (?:that permanent|it|the destroyed permanent|the exiled permanent)$/.test(w);
   if ((m = new RegExp('^' + SUBJ_RE + ' reveals cards from the top of their library until (?:they reveal (a|an) ([a-z ,]+?) card|(a|an) ([a-z ,]+?) card is revealed)$').exec(w.replace(/ card that shares a card type with (?:that permanent|it|the destroyed permanent|the exiled permanent)$/, ' card')))) {
     const whose = SUBJ[m[1]];

@@ -185,6 +185,8 @@ function readTargets(s) {
   if ((m = /^with (\w+) or more targets$/.exec(s)) && num(m[1])) return { k: 'any', min: num(m[1]) };
   // e2 (Ivy, Gleeful Spellthief): "… a single creature other than ~": not this permanent (rd notSelf)
   { const os = /^(that targets .+?) other than (?:~|this creature)$/.exec(s); if (os) { const r = readTargets(os[1]); return r && r.k !== 'self' ? Object.assign(r, { notSelf: true }) : null; } }
+  // T326 (Reparations): "that targets you or a creature you control": a creature of yours, or you as a target player (rd.you)
+  if ((m = /^that targets you or an? (creature|permanent|planeswalker|artifact|enchantment) you control$/.exec(s))) return { k: 'own', types: [m[1]], you: true, only: false, single: false };
   // "that targets [only] [a single | one or more | N or more] <nouns> [you control | you don't control | an opponent controls]"
   if (!(m = /^that targets (only )?(a single |one or more |an? |(\w+) or more )?(.+?)( you control| you don'?t control| an opponent controls?)?$/.exec(s))) return null;
   if (m[3] && !num(m[3])) return null;
@@ -566,6 +568,10 @@ function fits(g, rd, evt, src, F) {
       if (tk.single && evt.nTargets !== 1) return false;
       return true;
     }
+    // (T326 Reparations, tk.you: the caster's player picks, seen from the caster, name this player)
+    if (!hits.length && tk.you && evt.castCtx) { const pc = evt.castCtx, cg = caster || (evt.obj && evt.obj.home);
+      const isMe = p => p && !p.obj && ((p.self && cg === g) || (p.opp && p.opp.game === g));
+      if ([...((pc.tpPick && pc.tpPick.values()) || [])].some(isMe) || [...((pc.anyPick && pc.anyPick.values()) || [])].some(isMe)) return true; }
     if (!hits.length) return false;
     if (tk.min && hits.length < tk.min) return false;
     if (tk.only && hits.length !== tg.length) return false;

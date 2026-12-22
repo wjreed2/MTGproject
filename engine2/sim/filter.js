@@ -393,7 +393,9 @@ function interpretText(text) {
       const ws = [tm[1], tm[2]]; rest = ' ';
       preds.push((g, o) => ws.some(x => CT.includes(x) ? ((o.zone === 'battlefield' ? ((o.home || g).chars(o).types || o.def.types) : o.def.types).has(x)) : (o.zone === 'battlefield' ? hasSub(o.home || g, o, x) : o.def.subLc.includes(x)))); } }
   eat(/\binstant or sorcery\b/g, (g, o) => o.def.types.has('instant') || o.def.types.has('sorcery'));
-  eat(/\bnon-?commanders?\b/g, (g, o) => !o.isCommander);   // T217: "each noncommander creature" (Subjugate the Hobbits; 903.3)
+  eat(/\bnon-?commanders?\b/g, (g, o) => !o.isCommander);
+  eat(/\bnon-?walls?\b/g, (g, o) => !hasSub(o.home || g, o, 'wall'));   // T326 (Maddening Imp: "Non-Wall creatures")
+  eat(/\bthe active player controls\b/g, (g, o) => { const T = g.table; return !T || !T.active || (o.home || g) === T.active; });   // T326 (Maddening Imp)   // T217: "each noncommander creature" (Subjugate the Hobbits; 903.3)
   eat(/\bthat entered (the battlefield )?this turn\b/g, (g, o) => o.enteredTurn === g.turn);
   eat(/\b(a card )?played from exile\b/g, (g, o) => o.castFrom === 'exile' || o.zone === 'exile');           // Prosper (lands: the play_from_exile event)
   eat(/\bfrom anywhere other than (their|your) hand\b/g, (g, o) => !!castZone(o) && castZone(o) !== 'hand');   // Ghostly Pilferer
@@ -617,6 +619,8 @@ function interpretText(text) {
     return (o.home || g).chars(o).power <= n; });
   // c5c34c (Soundwave, Sonic Spy): "… card with mana value equal to the damage dealt": the damage of the combat damage event the
   // ability's trigger heard (evt.amount), as its targets are chosen and as it resolves (runCtx)
+  // T326 (Skyfire Kirin): "target creature with that spell's mana value": the spell the cast trigger heard (runCtx.evt.obj)
+  eat(/\bwith that spell'?s mana value\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx; const sp = rc && rc.evt && rc.evt.obj; return !!(sp && sp.def) && (o.def.mv || 0) === (sp.def.mv || 0); });
   eat(/\bwith mana value equal to the damage dealt\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx; const n = rc && rc.evt && rc.evt.amount; return n != null && (o.def.mv || 0) === n; });
   // Loot, Exuberant Explorer: "…with mana value less than or equal to the number of lands you control"
   // T326 (Profaner of the Dead): "with toughness less than the exploited creature's toughness": its last known stat on the
@@ -2021,6 +2025,8 @@ function quantity0(g, n, ctx, dflt) {
   if (/^(x, where x is )?the total toughness of (other )?creatures you control$/.test(f.trim())) return g.bf.filter(o => g.isCreature(o) && !(/other/.test(f) && o === src)).reduce((k, o) => k + Math.max(0, g.chars(o).toughness), 0);
   if (/any number/.test(f)) return Infinity;
   if (/^one mana\b/.test(f.trim())) return 1;
+  // T326 (Spoils of the Vault): "you lose 1 life for each of the exiled cards": the cards the reveal before it exiled
+  if (/^(?:1 life )?for each of the exiled cards$/.test(f.trim()) && ctx) { const L = [...new Set([].concat(ctx.exiled || [], ctx.exiledWay || []))].filter(o => o && o.zone === 'exile'); return L.length; }
   // T326 (Jagged Poppet: "that player discards cards equal to the damage"): the damage the trigger heard
   if (/\bthat (many|much)\b|damage dealt this way|the damage dealt|\bequal to the damage$/.test(f) && ctx && ctx.evt && ctx.evt.amount != null) return ctx.evt.amount;
   // (T326: "the spell's mana value", Dovescape: the same spell, the cast event's)
@@ -2076,7 +2082,9 @@ function quantity0(g, n, ctx, dflt) {
   if (/^(equal to )?its power$/.test(f.trim()) && ctx && ctx.costTapped && ctx.costTapped.length && !(src && g.isCreature(src))) {
     // (T326 Tapestry Warden: a creature with toughness greater than its power stations using its toughness)
     const tw = !!(src && src.def && src.def.stationTiers) && g._rdFlag && g._rdFlag('stationByToughnessGt');
-    return ctx.costTapped.reduce((n, t) => n + (t.obj.zone === 'battlefield' && g.isCreature(t.obj) ? (c => Math.max(0, tw && c.toughness > c.power ? c.toughness : c.power))(g.chars(t.obj)) : t.power), 0);
+    // (T326 Sulu, Heroic Helmsman: a creature that stations Spacecraft as though its power were tripled)
+    const tri = t => !!(src && src.def && (src.def.subLc || []).includes('spacecraft') && t.obj && t.obj.def && !t.obj.neutered && require('./read/restriction').tripleCrew(t.obj.def)) ? 3 : 1;
+    return ctx.costTapped.reduce((n, t) => n + tri(t) * (t.obj.zone === 'battlefield' && g.isCreature(t.obj) ? (c => Math.max(0, tw && c.toughness > c.power ? c.toughness : c.power))(g.chars(t.obj)) : t.power), 0);
   }
   // T291: "Destroy target nonartifact creature. Its controller mills cards equal to that creature's power" (Grisly Spectacle): in a
   // spell or ability that is not about an event or a sacrifice, "that creature" is the creature an earlier effect of it targeted,
@@ -2530,6 +2538,7 @@ function evalRd(g, rd, ctx, src) {
     case 'evt_pow_gt_self': { const d = evtPowGap(g, ctx, src); return d == null ? null : d > 0; }   // T326 (Drizzt Do'Urden)
     case 'no_life_way': return ctx ? !(ctx.lifeLost > 0) : null;   // c5 (Blitzwing): the life the lose_life before it really took
     case 'total_power': return g.bf.filter(o => g.isCreature(o) && !o.phasedOut && (!rd.atk || o.attacking)).reduce((n, o) => n + Math.max(0, g.chars(o).power), 0) >= rd.n;
+    case 'that_opp_speed_max': { const h = thatOppOfPick(g, ctx); if (!h) return ctx ? false : undefined; const T = g.table; return (T ? T.games.filter(x => x !== h && !x.eliminated) : []).every(x => (h.speed || 0) > (x.speed || 0)); }   // T326 (Spikeshell Harrier)
     case 'colors_among': { const cs = new Set(); for (const o of g.bf) if (!o.phasedOut) for (const c of (g.chars(o).colors || o.def.colors || [])) cs.add(c); return cs.size >= rd.n; }
     case 'n_attacked': { const T = g.table, hs = T ? T.games : [g]; return hs.reduce((n, h) => n + h.turnLog('attackedWith').length, 0) >= rd.n; }
     case 'no_token_way': return ctx ? ctx.prevDid === false || ctx.prevDid === undefined && !(ctx.last || []).some(o => o && o.isToken) : null;   // e2 (Springheart Nantuko)
@@ -3925,6 +3934,13 @@ function countable(q) {
   });
   try { const v = quantity(any(), q, { src: any(), obj: any() }, null); return v != null; } catch (_) { return true; }
 }
+/** T326 (Spikeshell Harrier): "that opponent" after a step on an opponent's permanent the ability targeted: the player whose hand,
+ *  graveyard or battlefield holds that permanent's card now (its owner, after a bounce), else its controller. */
+function thatOppOfPick(g, ctx) {
+  const o = ctx && ctx.picked ? [...ctx.picked.values()].flat().find(x => x && x.def && !x.kind) : null; if (!o) return null;
+  const T = g.table, gs = T ? T.games : [g];
+  return gs.find(h => h !== g && (h.you.hand.includes(o) || h.you.graveyard.includes(o) || h.bf.includes(o))) || (o.home && o.home !== g ? o.home : null);
+}
 /** Is `o` goaded now (701.15): its own goad, an Equipment's "equipped creature is goaded", or a static goad (Game#sameNameGoader). */
 function isGoaded(g, o) { return (!!o.goad && (o.goad.whileCtr ? ((o.counters || {})[o.goad.whileCtr] || 0) > 0 : o.goad.whileCtl ? o.goad.whileCtl === (o.home || g) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
-module.exports = { meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow };
+module.exports = { thatOppOfPick, meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow };
