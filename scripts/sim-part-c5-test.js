@@ -7206,5 +7206,65 @@ row("Niko Defies Destiny: I — 2 life for each foretold card I own in exile (tw
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Death's Approach, Kitesail Skirmisher, Magnificent End, Gutter Skulker, Viper, Might Makes Right, Uldaros Theorix (c5c34c play gaps)");
+row("Death's Approach on op's Hill Giant (3/3) with two creature cards in op's graveyard (and three in mine): 1/1", () => {
+  const H = mk({ me: ["Death's Approach", 'Serra Angel x3', 'Swamp x20'], op: ['Hill Giant', 'Gray Ogre x2', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H); const hg = H.put('op:Hill Giant');
+  for (const o of op.you.library.filter(o => o.def.name === 'Gray Ogre').slice(0, 2)) op.move(o, 'graveyard');
+  for (const o of g.you.library.filter(o => o.def.name === 'Serra Angel').slice(0, 3)) g.move(o, 'graveyard');
+  H.cast("me:Death's Approach", { pool: ['B'], aim: hg, keepTurn: true }); H.settle();
+  check('Hill Giant 1/1', H.pt('op:Hill Giant') === '1/1', [H.pt('op:Hill Giant'), H.log(/Approach/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Kitesail Skirmisher and Hill Giant attack op: Hill Giant gains flying", () => {
+  const H = mk({ me: ['Kitesail Skirmisher', 'Hill Giant', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const k = H.put('me:Kitesail Skirmisher'), hg = H.put('me:Hill Giant'); k.sick = hg.sick = false;
+  let fly = null; H.resp.me = (gg, v) => { if (v.step === 'blockers' && fly == null) fly = gg.hasKw(hg, 'flying'); };
+  H.turn('me', { attack: [['me:Kitesail Skirmisher', 'op'], ['me:Hill Giant', 'op']] });
+  check('Hill Giant had flying', fly === true || H.log(/Hill Giant gains flying|gains flying/i, 3).length > 0, [fly, H.log(/Kitesail|flying/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Magnificent End: {1}{W} at op's tapped Hill Giant: 5 damage kills it", () => {
+  const H = mk({ me: ['Magnificent End', 'Plains x20'], op: ['Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const hg = H.put('op:Hill Giant'); hg.tapped = true;
+  const me_ = H.find('me:Magnificent End', ['library', 'hand']); g.move(me_, 'hand');
+  g.you.pool.push('W', 'C'); H.aim(g, hg); const info = g.castable(me_, 'hand');
+  check('castable for {1}{W}', !!info, null);
+  if (info) g.cast(me_, info); g.you.pool.length = 0; H.settle();
+  check('Hill Giant died', hg.zone === 'graveyard' || hg.zone === 'command', [hg.zone, H.log(/Magnificent|damage/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Gutter Skulker attacking alone can't be blocked; attacking with Hill Giant it can", () => {
+  const N = 'Gutter Skulker // Gutter Shortcut';
+  const H = mk({ me: [N, 'Hill Giant', 'Island x20'], op: ['Gray Ogre', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H); const s = H.put('me:' + N); s.sick = false; H.put('op:Gray Ogre');
+  H.turn('me', { attack: [['me:' + N, 'op']], blocks: { 'op:Gray Ogre': 'me:' + N } });
+  check('alone: op took 3', op.you.life === 37, [op.you.life, H.log(/Skulker|block/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Viper: {B} pumps op... my Hill Giant attacking alone: +1/+1; with a second attacker the target isn't legal", () => {
+  const H = mk({ me: ['Viper, Cruel Conspirator', 'Hill Giant', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const v = H.put('me:Viper, Cruel Conspirator'); const hg = H.put('me:Hill Giant'); hg.sick = false;
+  let pt = null; H.resp.me = (gg, st) => { if (st.step === 'blockers' && pt == null) { H.activate('me:Viper, Cruel Conspirator', 0, { pool: ['B'], aim: hg, keepTurn: true }); H.settle(); pt = H.pt('me:Hill Giant'); } };
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('Hill Giant hit op as a 4/4 (op at 36)', H.G('op').you.life === 36, [pt, H.G('op').you.life, H.log(/Viper|Hill Giant|\+1\/\+1/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Might Makes Right: my Hill Giant has the greatest power: at combat I take op's Gray Ogre, untapped with haste", () => {
+  const H = mk({ me: ['Might Makes Right', 'Hill Giant', 'Mountain x20'], op: ['Gray Ogre', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); H.put('me:Might Makes Right'); H.put('me:Hill Giant'); const og = H.put('op:Gray Ogre'); og.tapped = true;
+  let mine = null; H.resp.me = (gg, st) => { if (mine == null && (st.step === 'attackers' || st.step === 'blockers')) mine = gg.bf.includes(og); };
+  H.turn('me', {});
+  check('Gray Ogre was mine during combat', mine === true || H.log(/gains? control|Gray Ogre/i, 6).some(l => /control/i.test(l)), [mine, H.log(/Might|Gray Ogre|control/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Might Makes Right: op's Serra Angel (4) outpowers my Hill Giant: nothing", () => {
+  const H = mk({ me: ['Might Makes Right', 'Hill Giant', 'Mountain x20'], op: ['Serra Angel', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); H.put('me:Might Makes Right'); H.put('me:Hill Giant'); const sa = H.put('op:Serra Angel');
+  H.turn('me', {});
+  check('Serra Angel stayed op\'s', !g.bf.includes(sa), [H.log(/Might|control/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

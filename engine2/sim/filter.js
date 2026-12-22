@@ -341,6 +341,12 @@ function interpretText(text) {
   eat(/\b(?:with )?mana value less than that creature'?s mana value\b/g, (g, o, src, ref) => !!ref && !!ref.def && o !== ref && (o.def.mv || 0) < (ref.def.mv || 0));   // T326 (Arni Metalbrow: the trigger's creature)
   eat(/\b(?:with )?(?:a )?lesser mana value(?: than (?:the creature that died|that creature|it))?\b/g, (g, o, src, ref) => !!ref && o !== ref && o.def.mv < ref.def.mv);
   // 506.5: a creature attacks alone if it is the only creature declared as an attacker.
+  // c5c34c (Viper, Cruel Conspirator): "target creature that's attacking alone": the one declared attacker (506.5)
+  eat(/\b(?:that'?s|that is|which is) attacking alone\b/g, (g, o) => { const h = o.home || g, c = h.combat; return !!c && !!o.attacking && (c.declared || c.attackers).length === 1 && (c.declared || c.attackers)[0] === o; });
+  // c5c34c (Kitesail Skirmisher): "another target creature attacking the same player or planeswalker": the one the source attacks
+  eat(/\battacking the same player or planeswalker\b/g, (g, o, src) => !!o.attacking && !!src && !!src.defending && !!o.defending && o.defending.game === src.defending.game && (o.defending.pw || null) === (src.defending.pw || null));
+  // c5c34c (Death's Approach): "creature cards in its controller's graveyard": the enchanted creature's controller's graveyard
+  eat(/\bin its controller'?s graveyard\b/g, (g, o, src) => { const host = src && src.attachedTo, h = host ? (host.home || g) : (src && src.home) || g; return o.zone === 'graveyard' && (o.home || g) === h; });
   eat(/\battacks alone\b/g, (g, o) => { const h = o.home || g, c = h.combat; return !!c && !!o.attacking && (c.declared || c.attackers).length === 1 && (c.declared || c.attackers)[0] === o; });
   // T326: "permanent cards in graveyards that were put there from the battlefield this turn" (Sudden Salvation): one kind of card,
   // in any graveyard. Not with alternatives ("target spell, nonland permanent, or card in a graveyard": Endless Detour, whose
@@ -999,6 +1005,11 @@ function controlClause(g, clause, src, not) {
   // T326 (Crown of Empires): "artifacts named Scepter of Empires and Throne of Empires": one of each name
   { const nm = /^(?:artifacts|permanents|creatures) named (.+?) and (.+?)$/.exec(String(clause || '').trim().replace(/\.$/, ''));
     if (nm) return [nm[1], nm[2]].every(n => g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && o.def.name.toLowerCase() === n.toLowerCase())); }
+  // c5c34c (Might Makes Right): "if you control each creature on the battlefield with the greatest power": every creature with the
+  // greatest power is yours (none on the battlefield: none to control)
+  if (/^each creature on the battlefield with the greatest power$/.test(String(clause || '').trim().replace(/\.$/, ''))) {
+    const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o)).map(o => ({ o, h, p: h.chars(o).power })));
+    if (!all.length) return false; const mx = Math.max(...all.map(x => x.p)); return all.filter(x => x.p === mx).every(x => (x.o.home || x.h) === g); }
   // c5c34c (Timely Reinforcements): "if you control fewer creatures than an opponent": some living opponent controls more
   { const fw = /^fewer (creatures|lands) than an opponent$/.exec(String(clause || '').trim().replace(/\.$/, ''));
     if (fw) { const n = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || h) === h && (fw[1] === 'lands' ? o.def.isLand : h.isCreature(o))).length, mine = n(g);
@@ -1976,6 +1987,9 @@ function quantity0(g, n, ctx, dflt) {
       if (dk && ctx && ctx.discarded) { const RDI = require('./read/discard'), f = dk[1] ? RDI.cardKind(dk[1].toLowerCase()) : null; if (!dk[1] || f) return ctx.discarded.filter(o => !f || RDI.fits(o, f)).length; } }
     if (/^(?:each )?opponent who can'?t discard a card$/i.test(of.text || '')) return ctx && ctx.couldntDiscardWho ? ctx.couldntDiscardWho.filter(h => h !== g).length : (ctx && ctx.couldntDiscard) || 0;   // Cruel Grimnarch
     { const cm = /^([a-z+/0-9-]+) counters? on (?:this|it) ?([a-z]*)$/i.exec(String(of.text || '').trim()); if (cm && ctx && ctx.src) { const on = ctx.staticSrc && cm[2] && !/creature/i.test(cm[2]) ? ctx.staticSrc : ctx.src; return ((on.counters || {})[cm[1].toLowerCase()]) || 0; } }
+    // c5c34c (Death's Approach): "creature cards in its controller's graveyard": the enchanted creature's controller's graveyard
+    if (of.zone === 'graveyard' && /^(?:([a-z]+) )?cards? in its controller'?s graveyard$/i.test(String(of.text || '').trim())) { const s0 = (ctx && (ctx.staticSrc || ctx.src)) || null, host = s0 && s0.attachedTo, h = host ? (host.home || g) : (s0 && s0.home) || g;
+      return h.you.graveyard.filter(o => !of.types || !of.types.length || of.types.some(t => o.def.types.has(String(t).toLowerCase()))).length; }
     // "…the number of cards in your opponents' graveyards" (Consuming Aberration): the real graveyards at a table.
     if (g.table && of.zone === 'graveyard' && of.controller === 'opp') return g.livingOpps().reduce((a, p) => a + (p.game ? p.game.you.graveyard.filter(o => !of.types || !of.types.length || of.types.some(t => o.def.types.has(String(t).toLowerCase()))).length : 0), 0);
     // Sisay: "for each color among other legendary permanents you control".
@@ -3469,6 +3483,7 @@ function evalRd(g, rd, ctx, src) {
       if (!s || !String(s.def.name).toLowerCase().startsWith(rd.name)) return undefined;
       if (!it || it.zone !== 'battlefield' || s.zone !== 'battlefield') return false;
       const a = (it.home || g).chars(it).power, b = (s.home || g).chars(s).power; return rd.cmp === '>' ? a > b : a < b; }
+    case 'atk_alone': { const o = src && (src.attachedTo || src); if (!o || o.zone !== 'battlefield') return false; const h = o.home || g, c = h.combat; return !!c && !!o.attacking && (c.declared || c.attackers).length === 1 && (c.declared || c.attackers)[0] === o; }   // c5c34c (Gutter Skulker: read/branch.js)
     case 'act_timing': return true;   // T211: words another reading enforces (activation timing: Game#activatable; crew bonus: Game#crewPower)
     case 'opp_poison': { const r = g.livingOpps().some(p => (p.poison || 0) >= rd.n); return rd.neg ? !r : r; }   // P53b corrupted
     case 'tp_counters_lt': { const p = g.targetOpp(); return p ? playerCounters(p, rd.kind) < rd.n : undefined; }   // T180 (Vraska, Betrayal's Sting)

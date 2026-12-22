@@ -928,6 +928,8 @@ const READ_TAIL = [
   [/^at the beginning of the next end step, if any of those cards remain exiled$/, () => ({ k: 'remain_exiled' })],
   // c5c34c (Storm Fleet Aerialist: raid's "enters with a +1/+1 counter on it if you attacked this turn", the data's condition without "if")
   [/^you attacked this turn$/, () => readText('if you attacked this turn')],
+  // c5c34c (Gutter Skulker // Gutter Shortcut): "can't be blocked as long as it's attacking alone" (filter.js atk_alone: this creature, or the enchanted one)
+  [/^as long as it'?s attacking alone$/, () => ({ k: 'atk_alone' })],
   // c5c34c (Bury in Books: "This spell costs {2} less to cast if it targets an attacking creature"): Game#spellCost targetIf applies
   // the cut as the targets are chosen; as the cost_reduction's condition it holds (act_timing)
   [/^if it targets an? (?:attacking|tapped) creature$/, () => ({ k: 'act_timing' })],
