@@ -396,11 +396,14 @@ class Table {
     // An AI seat's own decision (pilot.payUnless: what it loses against the mana's best other use); else the silent policy.
     const mine = og.pilot.payUnless ? og.pilot.payUnless(og, n, Object.assign({ who: 'opp' }, info || {})) : undefined;
     const yes = mine !== undefined ? mine : this.policy.payTax(fake, state, n, info || {});
-    if (!yes) { viewer.note(`    ${og.name} does not pay {${n}}`); return false; }
+    const life = (info && info.life) || 0;   // c5 (Mundungu: "pays {1} and 1 life"): both or neither (119.4: only with that much life)
+    if (life && (og.you.life < life || (og.lifeFrozen && og.lifeFrozen()))) { viewer.note(`    ${og.name} cannot pay ${life} life`); return false; }
+    if (!yes) { viewer.note(`    ${og.name} does not pay {${n}}${life ? ' and ' + life + ' life' : ''}`); return false; }
     const plan = planPayment({ generic: n, pips: [] }, og.you.pool, og.sourcesFor(null));
     if (!plan) { viewer.note(`    ${og.name} cannot pay {${n}}`); return false; }
     og.pay(plan); og.you.pool = plan.poolAfter;
-    viewer.note(`    ${og.name} pays {${n}}`);
+    if (life) og.loseLife(life, { pay: true });
+    viewer.note(`    ${og.name} pays {${n}}${life ? ' and ' + life + ' life' : ''}`);
     return true;
   }
   /**
@@ -1726,6 +1729,7 @@ class Table {
     { const was = this._turnIdNow; for (const v of this.games) { v.lostLastTurn = was && v.lossKey === was ? v.lossTurn : 0; v.crEnteredLast = was && v._tl && v._tl.k === was ? v._tl.entered.map(x => x.obj) : []; } }   // (+ Ephara: creatures that entered under each player's control last turn, Game#turnLog)   // P33d: "if you lost life last turn" (Game#markLoss)
     for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura && !o.goad.whileCtl && !o.goad.whileCtr) o.goad = null;
     this.active = g; this.turnX = extra ? (this.turnX || 0) + 1 : 0; this._turnIdNow = this.turnId();
+    for (const h of this.games) if (h.dirty) h.dirty();   // (c5 Angry Mob, Kaito: a size that holds only during its controller's turn is redone when the turn changes)
     this.monarchAtTurn = this.games.find(v => !v.eliminated && v.you.monarch) || null;
     for (const v of this.games) v.lifeTurnStart = v.you.life;   // T326 day D (Sengir, the Dark Baron: "that player's life total as the turn began", filter.js)   // P31i: "if you were the monarch as the turn began" (Knights of the Black Rose)
     if (this.castBans) this.castBans = this.castBans.filter(b => !(b.nextOf ? b.nextOf === g && b.live : b.ends === 'start' ? b.by === g : b.ends === 'end' ? (b.by.turnSeq || 0) > b.seq : b.by === g && this.round >= b.round + 2) && !b.by.eliminated && !(b.turn && b.turn !== this.turnId()));   // T80: 'start' ends as its maker's next turn begins, 'end' once that turn is over (turnSeq), not by rounds (seat order)

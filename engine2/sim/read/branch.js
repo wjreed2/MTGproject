@@ -470,6 +470,7 @@ const READ = [
   // T211: "if it has the greatest power or is tied for greatest power among creatures on the battlefield" (Strength-Testing Hammer:
   // the creature the trigger is about)
   [/^(?:then )?if it has the greatest power or is tied for greatest power among creatures on the battlefield$/, () => ({ k: 'greatest_pow' })],
+  [/^if enchanted permanent is a creature with the greatest power among creatures on the battlefield$/, () => ({ k: 'greatest_pow', host: true })],   // c5 (Historian's Wisdom): the Aura's host, a creature; tied counts (it has the greatest)
   // T211: "if three or more cards have been exiled with this artifact" (Colfenor's Urn): obj.exiledWith, every exile zone
   [/^if (\w+) or more cards have been exiled with (?:this [a-z]+|~)$/, m => (num(m[1]) == null ? null : { k: 'exw_n', n: num(m[1]) })],
   // T211: "As long as there are four or more card types among cards exiled with this creature" (Keen-Eyed Curator): obj.exiledWith
@@ -612,6 +613,7 @@ const READ = [
   [/^(?:if|as long as) this (creature|artifact) or another \1 entered the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[1], other: false })],
   // T82: "as long as you've sacrificed a nontoken permanent this turn" (Evendo Brushrazer): Game#sacrifice's sacTurn (nontoken: its non-token words)
   [/^(?:if|as long as) you(?:'ve| have)? sacrificed an? (nontoken )?([a-z]+) this turn$/, m => (m[1] ? { k: 'turn', what: 'sacrificed', word: m[2], nontoken: true } : { k: 'turn', what: 'sacrificed', word: m[2] })],
+  [/^(?:if|as long as) you(?:'ve| have) rolled an? (\d+) this turn$/, m => ({ k: 'turn', what: 'rolled_face', n: +m[1] })],   // c5 (Eelectrocute): a die of yours showed it this turn (effects.js rollDiceN diceTurn.faces)
   [/^if (no|one or more) permanents left the battlefield this turn$/, m => ({ k: 'turn', what: 'left_any', neg: m[1] === 'no' })],   // Sarevok, Deathbringer
   [/^if you sacrificed one or more ([a-z]+?)s this turn$/, m => ({ k: 'turn', what: 'sacrificed', word: m[1] })],   // Sawblade Skinripper
   // ---- coin flips (one flip per resolution, filter.js flipCoins; "flip until you lose" stops at two wins)
@@ -934,6 +936,8 @@ const READ_TAIL = [
   [/^if there are (\w+) or more counters among ((?:artifacts|creatures|enchantments|lands|planeswalkers|permanents)(?:,? (?:and|or) (?:artifacts|creatures|enchantments|lands|planeswalkers|permanents))?) you control$/, m => (num(m[1]) == null ? null : { k: 'ctr_total', n: num(m[1]), types: m[2].split(/,? (?:and|or) /).map(w => w.replace(/s$/, '')) })],   // T195: Lux Artillery (every kind of counter, each permanent once)
   [/^as long as you own a card in exile that has an adventure$/, () => ({ k: 'exile_adventure' })],   // Howling Galefang
   [/^as long as an equipment named (.+) is attached to a creature you control$/, m => ({ k: 'eq_named', name: m[1] })],   // Bride's Gown / Groom's Finery
+  // c5 (Lure of Prey): "Cast this spell only if an opponent cast a creature spell this turn": a card type (Game castKinds 'creature:<turn>')
+  [/^if an opponent cast an? (creature|artifact|enchantment|instant|sorcery|planeswalker) spell this turn$/, m => ({ k: 'opp_cast_kind', kind: m[1] })],
   [/^if an opponent cast an? ([a-z]+)(?: (?:and\/or|or) ([a-z]+))? spell this turn$/, m => { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }; return C[m[1]] && (!m[2] || C[m[2]]) ? { k: 'opp_cast_colour', cols: [C[m[1]], C[m[2]]].filter(Boolean) } : null; }],   // Sandstalker Moloch (the existing kind: Game castKinds)
   [/^if you cycled (\w+) or more cards this turn$/, m => (num(m[1]) == null ? null : { k: 'cycled', n: num(m[1]) })],   // Spellpyre Phoenix (Game dTurn.cycles)
   [/^(?:if|as long as) your devotion to ([a-z]+)(?: and ([a-z]+))? is (\w+) or greater$/, m => { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }; return C[m[1]] && (!m[2] || C[m[2]]) && num(m[3]) != null ? { k: 'devotion', colors: [C[m[1]], C[m[2]]].filter(Boolean), cmp: '>=', n: num(m[3]) } : null; }],   // March of the Canonized (the same kind as Theros's gods)
@@ -1411,6 +1415,7 @@ const READ_TAIL = [
   [/^if an opponent lost life last turn$/, () => ({ k: 'lost_last_turn', opp: true })],
   [/^if you didn'?t gain life this turn$/, () => ({ k: 'turn', what: 'gained', n: 1, neg: true })],
   [/^if that player didn'?t cast a spell this turn$/, () => ({ k: 'that_pl', who: 'that', spells0: true })],
+  [/^if that player didn'?t cast a creature spell this turn$/, () => ({ k: 'that_pl', who: 'that', spells0: true, creature: true })],   // c5 (Predatory Advantage: creatureSpellsThisTurn)
   [/^if that player lost less than (\w+) life this turn$/, m => (num(m[1]) == null ? null : { k: 'that_pl', who: 'that', lostLt: num(m[1]) })],   // T191 (Lolth's emblem; filter.js that_pl)
   [/^if an? (artifact|creature|enchantment|land|planeswalker)(?: or (artifact|creature|enchantment|land|planeswalker))? was put into (your|a) graveyard from the battlefield this turn$/, m => ({ k: 'turn', what: 'gy_bf', kinds: [m[1], m[2]].filter(Boolean), any: m[3] === 'a' })],
   [/^if an opponent had (\w+) or more cards put into their graveyard from anywhere this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'opp_gy_cards', n: num(m[1]) })],   // T326 (Ravenous Trap; Game#move turnLog gyBf / gyNotBf)

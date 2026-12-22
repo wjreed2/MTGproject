@@ -2129,7 +2129,7 @@ function finishDef(def) {
     if (a.kind === 'triggered' && (!a.trigger || !a.trigger.event || (a.trigger.event === 'gains_ability_word_bonus' && (!a.trigger.condition || /^whenever you roll an? \d+$/i.test(String(a.trigger.condition.text || '').trim())))) && /^whenever you roll an? \d+, /i.test(String(a.text || '').trim())) {
       a.trigger = Object.assign({}, a.trigger || {}, { event: 'state_trigger', subject: { or_self: true }, controller_scope: 'you', condition: null });
       for (const e of a.effects || []) if (e && e.condition && /^whenever you roll an? \d+$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) e.condition = null; }
-    if (a.kind === 'triggered' && a.trigger && /\b(return|put|exile) this card from your graveyard\b/i.test(a.text || '')) { rec.gy = true; def.hasGyTrigger = true; }   // T93: exile too (Council's Deliberation, Kozilek's Return, Ugin's Binding)
+    if (a.kind === 'triggered' && a.trigger && /\b(return|put|exile) this card from your graveyard\b/i.test(a.text || '') && !(a.trigger.event === 'dies' && /^when enchanted creature dies,/i.test(String(a.text || '').trim()))) { rec.gy = true; def.hasGyTrigger = true; }   // (c5 Reins of the Vinesteed: "When enchanted creature dies, you may return this card from your graveyard …" triggers on the battlefield, looking back, 603.10a)   // T93: exile too (Council's Deliberation, Kozilek's Return, Ugin's Binding)
     // "Enchantment creatures" is both types at once, not either.
     // (a modal ability's modes too: "target artifact creature you control" in Mirage Mockery's first mode)
     const flatE = list => (list || []).flatMap(e => [e].concat(e.modes && e.modes.options ? e.modes.options.flatMap(flatE) : [], e.sub ? flatE(e.sub) : []));
@@ -2741,7 +2741,7 @@ function keywordTriggers(def) {
   if (kw.has('afflict')) def.triggers = def.triggers.filter(r => r.keyword || !/^afflict\b/i.test(String(r.a.text || '').trim()));
   // Enlist (Game#enlist), umbra armor (Game#umbraSave), read ahead (Game#move): read from the keyword; the data's copy goes.
   for (const [k, re] of [['enlist', /^enlist\b/i], ['umbra armor', /^(?:umbra|totem) armor\b/i], ['totem armor', /^(?:umbra|totem) armor\b/i], ['read ahead', /^read ahead\b/i]])
-    if (kw.has(k)) for (const z of ['replacements', 'triggers', 'statics']) def[z] = def[z].filter(r => r.keyword || !re.test(String(r.a.text || '').trim()));
+    if (kw.has(k)) for (const z of ['replacements', 'triggers', 'statics']) def[z] = def[z].filter(r => { if (r.keyword || !re.test(String(r.a.text || '').trim())) return true; if (typeof r.idx === 'number') (def.rdKwSwap || (def.rdKwSwap = new Map())).set(r.idx, null); return false; });   // (c5 Linebreaker Baloth: rdKwSwap marks the dropped copy, so the lock's parts skip its spelled-out reminder)
   // P39: soulshift, renown, fading run from read/keyword.js's fields (rd.param, rd.n); the card data's own copies go.
   const RK = require('./read/keyword');
   RK.renownTriggers(def);

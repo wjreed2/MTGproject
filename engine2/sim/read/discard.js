@@ -165,6 +165,8 @@ function classify(e, rd, w0, at, def, a) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   rd.when = 'now';
+  // c5 (Noxious Vapors): "… then discards all other nonland cards": read/reveal.js 'vapors' does it
+  if (/^(?:then )?(?:each player )?discards all other nonland cards$/.test(lc(e.text || '').trim().replace(/\.$/, '')) && /\bchooses one card of each colou?r from it, then discards all other nonland cards\b/.test(lc((a && a.text) || ''))) return set('by', { by: 'reveal' });
   // T326 (Harness Infinity): "Exchange your hand and graveyard." filed as a discard and a return: the return does the exchange (no
   // card is discarded: read/reanimate.js 'exchange_zones')
   if (/^exchange your (?:hand|graveyard|library) and (?:hand|graveyard|library)\.?$/.test(lc(e.text).trim()) && a && (a.effects || []).some(x => x && x !== e && x.op === 'return_from_gy' && /^exchange your\b/i.test(String(x.text || '').trim()))) return set('by', { by: 'exchange_zones' });
@@ -204,6 +206,9 @@ function classify(e, rd, w0, at, def, a) {
   for (let k = 0; k < 2; k++) {
   w = w.replace(/^\+ (?:\{[^}]+\})+ — /, '').replace(/^if [^,]+, instead /, '').replace(/^(?:if you do|if they do|then|and|instead),? /, '').replace(/^if [^,]+, (?=(?:you )?(?:may )?draw\b|(?:that|target) player reveals\b)/, '');
   w = w.replace(/^(target opponent|target player|that player|each opponent) reveals their hand and (?=discards\b)/, '$1 ');
+  // c5 (Bladecoil Serpent): "for each {B}{B} spent to cast it, each opponent discards a card": a card per pair, the data's amount (e.n;
+  // read/amount.js pairSpent)
+  if (/^for each \{([wubrg])\}\{\1\} spent to cast it, each opponent discards a card$/.test(w) && e.n && e.n.kind === 'variable') { w = 'each opponent discards a card for each'; rd.pairSpent = true; }
   // T344 (Wheel of Misfortune): "each player who didn't choose the lowest number discards their hand": the players are the
   // repeat's (read/repeat_for_each.js bid_seats: effects.js discardSeats keeps only them), the discard is each one's whole hand
   if (/\bdeterm\w* the highest and lowest numbers\b/.test(at)) w = w.replace(/^each player who didn'?t choose the (?:lowest|highest) number (?=discards\b)/, 'each player ');
@@ -393,6 +398,9 @@ function classify(e, rd, w0, at, def, a) {
   if ((m = /^half (?:the )?cards in (?:their|your) hand(?:, rounded (up|down))?$/.exec(rest))) return set('n', { who, n: null, half: m[1] || (/\bround (up|down) each time\b/.exec(at || '') || [])[1] || 'down' });
   // T163: "Choose a color. … discards all cards of that color" (Persecute, Crosis), "Choose a nonland card name. … discards all
   // cards with that name" (Cabal Therapy): chosen as it resolves (effects.js discardNow), only when the ability says what is chosen
+  // c5 (Tsabo's Decree): "Choose a creature type. Target player reveals their hand and discards all creature cards of that type.": the
+  // type the choose step before it named (ctx.chosenType; effects.js discardNow chosenF)
+  if (/^all creature cards of that type$/.test(rest) && /\bchoose a creature type\b/.test(at)) return set('all_kind', { who, f: { types: ['creature'], chosenType: true } });
   if ((m = /^all cards (of that colou?r|with that name)$/.exec(rest))) {
     if (/colou?r$/.test(m[1])) { if (!/\bchoose a colou?r\b/.test(at)) return unread(w); return set('all_kind', { who, f: { chosenColour: true } }); }
     const nm = /\bchoose a (nonland )?card name\b/.exec(at); if (!nm) return unread(w);

@@ -64,6 +64,7 @@ function condOk(sh) {
   if (c.startsWith('counter:')) return !!o && !!o.counters && o.counters[c.slice(8)] > 0;
   if (c.startsWith('life>=')) return h.you.life >= +c.slice(6);
   if (c === 'artcre_attacking') return h.bf.some(x => !!x.attacking && h.isCreature(x) && ((h.chars(x).types || x.def.types).has('artifact')));   // e2 (Sanwell, Avenger Ace)
+  if (c === 'host_not_ench') { const x = o && o.attachedTo, hh = x && (x.home || h); return !!x && !((hh.chars(x).types || x.def.types).has('enchantment')); }   // c5 (Armament of Nyx)
   if (c === 'each_colour') return ['W', 'U', 'B', 'R', 'G'].every(k => h.bf.some(x => !x.phasedOut && (h.chars(x).colors || x.def.colors || []).includes(k)));   // T326 (Spirit of Resistance)
   return false;
 }

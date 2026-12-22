@@ -38,7 +38,9 @@ function read(e, a, def, cl) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
   }
-  const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
+  // c5 (Overgrown Pest): the data's words "the rest in a random order" for "Put the rest on the bottom of your library in a random order."
+  const own1 = own === 'the rest in a random order' && /\bput the rest on the bottom of your library in a random order\b/.test(lc(a && a.text)) ? 'put the rest on the bottom of your library in a random order' : own;
+  const words = (VERB.test(own1) ? own1 : lc(cl || own1)).replace(/\.$/, '');
   const rd = { key, own, words, form: null };
   e.rd = rd;
   // e2 (Quintorius, Loremaster): "If that spell would be put into a graveyard, put it on the bottom of its owner's library instead."
@@ -163,6 +165,11 @@ function classify(e, rd, w0, at, a, def) {
   // graveyard." (no words of its own): every card its exile marked (607.2a), each into its owner's graveyard (effects.js tuck)
   if (!w && e.zone_from === 'exile' && /^when you lose control of this (?:artifact|creature|enchantment|permanent), put all cards exiled with this (?:artifact|creature|enchantment|permanent) into their owners?'?s?'? graveyards?\.?$/.test(lc(at).trim())) return set('exiled_with_gy');
   if (!w) return unread('(no words)');
+  // c5 (Mind Raker): "you may put a card an opponent owns from exile into that player's graveyard. If you do, each opponent discards a
+  // card.": no target; one face-up card in exile that an opponent owns, the controller's choice (effects.js tuck 'opp_exiled_gy')
+  if (/^you may put a card an opponent owns from exile into that player'?s graveyard$/.test(w)) return set('opp_exiled_gy', { may: true });
+  // c5 (Soldevi Digger): "Put the top card of your graveyard on the bottom of your library.": the last card put there (effects.js tuck 'gy_top')
+  if (/^put the top card of your graveyard on the bottom of your library$/.test(w)) return set('gy_top');
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '');
   if (/^if [^,]+, (?:instead )?(?:you may )?(?:put|shuffle)\b/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
   // T326: the data split "If you win, you may put that creature on top of its owner's library instead" (Whirlpool Whelm): the

@@ -129,6 +129,7 @@ function unlessOf(w, rd) {
   const rest = w.slice(0, m.index), u = m[1].replace(/\.$/, '').trim();
   let mm;
   if ((mm = /^\{(\d+)\}(?: instead)?$/.exec(u))) rd.unless = { mana: +mm[1], per: null };
+  else if ((mm = /^\{(\d+)\} and (\d+) life$/.exec(u))) rd.unless = { mana: +mm[1], per: null, life: +mm[2] };   // c5 (Mundungu): the mana and the life together (Table#payTax info.life)
   else if (/^\{x\}$/.test(u)) rd.unless = { mana: 'x', per: null };
   else if (/^twice \{x\}$/.test(u)) rd.unless = { mana: 'x', per: null, times: 2 };   // T151: Thassa's Intervention
   // T151: "{X}, where X is your devotion to <colour>" (Thassa's Rebuff): read/amount.js calls devotion 'special', filter.js counts it
@@ -160,7 +161,11 @@ function classify(e, rd, w0, a) {
   w = w.replace(/^[a-z ,]+ (?:has|have|gains?) "(?:[^":]*: )?(?=(?:you may )?counter\b)/, '');   // T151: a granted ability read with its grant's words (Sunken Field: "Enchanted land has "{T}: Counter …")
   w = w.replace(/^you get an emblem with "(?:whenever|when) [^,"]+, (?=counter (?:that spell|it)$)/, '');
   w = w.replace(/^[a-z ,]+ (?:has|have|gains?) "(?:whenever|when) this creature becomes the target of [^,"]+, (?=counter (?:that spell or ability|that spell|it)$)/, '');   // e2 (Kira, Great Glass-Spinner): a granted becomes-target trigger read with its grant's words   // T214: an emblem's trigger read with the emblem's words (Jace, Unraveler of Secrets)
-  w = w.replace(/^gift an? [a-z ]+? (?=counter\b)/, '');                         // "Gift a card" (gift.js) run into the clause (Long River's Pull)
+  w = w.replace(/^gift an? [a-z ]+? (?=counter\b)/, '');
+  // c5 (Suffocating Blast): "Counter target spell and ~ deals 3 damage to target creature.": the damage is the damage effect beside it
+  // (read/damage.js reads it alone); the counter is the sentence's first half
+  { const dm = /^(counter target spell) and (?:~|[a-z' ,-]+?) deals (\d+) damage to target creature$/.exec(w);
+    if (dm && a && (a.effects || []).some(x => x && x !== e && x.op === 'damage' && (!x.text || new RegExp('deals ' + dm[2] + ' damage to target creature\\.?$').test(String(x.text).toLowerCase())))) w = dm[1]; }   // "Gift a card" (gift.js) run into the clause (Long River's Pull)
   w = w.replace(/, then (?:proliferate|scry \d+|draw a card|surveil \d+)$/, '');   // the next effect's words run into the clause (Fuel for the Cause)
   if (/^you may /.test(w)) { rd.may = true; w = w.replace(/^you may /, ''); }
   // T151: "counter that spell / it unless you sacrifice a creature / a land" (Blood Funnel, Mana Vortex): the counter's controller
@@ -192,6 +197,9 @@ function classify(e, rd, w0, a) {
   // (Stubborn Denial, Silumgar's Scorn, Bring the Ending): the counter before it, on the spell it targeted, with no tax
   // (effects.js runList's "instead": the previous counter's pick; rd.samePick)
   if (/^counter that spell instead(?: if [^,]+)?$/.test(w) && e.target) return set('target', { samePick: true, spells: [spellAlt('')], abilities: null });
+  // c5 (Prohibit): "If this spell was kicked, counter that spell if its mana value is 4 or less instead.": the same target as the first
+  // counter, its own limit (runList's instead, samePick; onlyIf checked on resolution)
+  { const pm = /^counter that spell if its mana value is (\d+) or less instead$/.exec(w); if (pm && e.target) return set('target', { samePick: true, spells: [spellAlt('')], abilities: null, onlyIf: { mv: { op: '<=', n: +pm[1] } } }); }
   // T326: "Counter that spell unless its controller pays {4} instead if this spell was cast using teamwork." (We Say Thee Nay!): the
   // counter before it, on the spell it targeted, with this tax in place of that one (rd.samePick, rd.unless)
   if (/^counter that spell unless .+ instead$/.test(w) && e.target) { const u = unlessOf(w.replace(/ instead$/, ''), rd); if (u.ok && /^counter that spell$/.test(u.w.trim()) && rd.unless) return set('target', { samePick: true, spells: [spellAlt('')], abilities: null }); }

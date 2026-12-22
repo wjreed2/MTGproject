@@ -194,6 +194,10 @@ function classify(e, rd, w0, at, a, def) {
   const untilOwn = e.condition && /^until (?:you reveal an? [a-z ]+? card|(?:x|two|three|four|five) land cards are revealed)$/i.test(String(e.condition.text || '').trim().replace(/\.$/, '')) && lc(e.text || w0 || "").includes(lc(e.condition.text).trim().replace(/\.$/, ""));
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); if ((form === 'until' || (form === 'by' && rd.by === 'mill')) && untilOwn) rd.condRead = true; return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // c5 (Noxious Vapors): "Each player reveals their hand, chooses one card of each color from it, then discards all other nonland
+  // cards.": each player keeps one card per colour (a card may be the one for several) and its lands; effects.js reveal 'vapors'
+  // does the discard too (the discard sentence is this one's: read/discard.js 'by')
+  if (/^each player reveals their hand, chooses one card of each colou?r from it$/.test(w) && /\beach player reveals their hand, chooses one card of each colou?r from it, then discards all other nonland cards\b/.test(lc((a && a.text) || ''))) return set('vapors');
   // T326 (Mirror-Mad Phantasm): "… shuffles it into their library. If that player does, they reveal cards from the top of that library
   // until a card named <this card> is revealed. The player puts that card onto the battlefield and all other cards revealed this way into
   // their graveyard.": the owner reveals until a card with this card's name, puts it onto the battlefield (effects.js peek
