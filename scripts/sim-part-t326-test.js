@@ -31246,5 +31246,206 @@ row("Kusari-Gama on Hill Giant: Gray Ogre blocks, takes 3; op's Grizzly Bears an
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+// (t326 10000-15000, 22 Dec day, batch 62: Lightmine Field, Dimir Machinations, Shadow Urchin, Jeleva, Scout for Survivors, Storrev, Herald of the Forgotten)
+console.log('Lightmine Field: one or more creatures attack: damage to each of those creatures equal to the number of attacking creatures');
+row("Lightmine Field: op attacks with Grizzly Bears and Gray Ogre: 2 damage to each (both die)", () => {
+  const H = mk({ me: ['Lightmine Field'], op: ['Grizzly Bears', 'Gray Ogre', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  H.put('me:Lightmine Field'); const gb = H.put('op:Grizzly Bears'), go = H.put('op:Gray Ogre'), cw = H.put('op:Craw Wurm');
+  H.turn('op', { attack: [['op:Grizzly Bears', 'me'], ['op:Gray Ogre', 'me']] });
+  check('Bears and Ogre died; Craw Wurm (not attacking) untouched', gb.zone !== 'battlefield' && go.zone !== 'battlefield' && cw.zone === 'battlefield' && !cw.damage, [gb.zone, go.zone, cw.damage, H.log(/Lightmine|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Dimir Machinations: look at the top three of target player's library, exile any number, the rest back in any order");
+row("Dimir Machinations on op: of op's top three, the AI exiles some; the rest stay on top", () => {
+  const H = mk({ me: ['Dimir Machinations'], op: [], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); const top = op.you.library.slice(0, 3), n0 = op.you.library.length;
+  H.cast('me:Dimir Machinations', { aim: 'op' });
+  const ex = top.filter(c => c.zone === 'exile'), kept = top.filter(c => c.zone === 'library');
+  check('three looked at: each exiled or back on top', ex.length + kept.length === 3 && kept.every(c => op.you.library.indexOf(c) < kept.length), [ex.length, kept.map(c => op.you.library.indexOf(c)), H.log(/Machinations|exile/i, 6)]);
+  check('library down by the exiled ones', op.you.library.length === n0 - ex.length, [n0, op.you.library.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Shadow Urchin: attacks: blight 1; a creature you control with counters dies: exile that many from the top, play them until your next end step');
+row('Shadow Urchin attacks: blights one of my creatures (a -1/-1 counter); Hill Giant with three counters dies: three cards exiled', () => {
+  const H = mk({ me: ['Shadow Urchin', 'Grizzly Bears', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const su = H.put('me:Shadow Urchin'); const gb = H.put('me:Grizzly Bears'); const hg = H.put('me:Hill Giant');
+  H.turn('me', { attack: [['me:Shadow Urchin', 'op']] });
+  const n = [su, gb, hg].reduce((k, o) => k + ((o.counters || {})['-1/-1'] || 0), 0);
+  check('one -1/-1 counter among my creatures', n === 1, [gb.counters, su.counters, hg.counters, H.log(/Urchin|blight|counter/i, 6)]);
+  hg.counters = { '-1/-1': 1, '+1/+1': 2 };   // three counters: three cards
+  const top2 = g.you.library.slice(0, 3);
+  g.sacrifice(hg); H.settle();
+  check('three cards exiled from the top', top2.every(c => c.zone === 'exile'), [top2.map(c => c.zone), H.log(/Urchin|exile/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Jeleva: enters: each player exiles the top X, X the mana spent to cast her; attacks: may cast an instant or sorcery from among them free');
+row("Jeleva cast for four: each player exiles four; she attacks: casts a Lightning Bolt from among them free", () => {
+  const H = mk({ me: ["Jeleva, Nephalia's Scourge", 'Lightning Bolt', 'Island', 'Island', 'Island', 'Island'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  const lb = H.find('me:Lightning Bolt'); g.you.library.splice(g.you.library.indexOf(lb), 1); g.you.library.unshift(lb);
+  const n = [g, op, op2].map(h => h.you.library.length);   // (mine counts Jeleva, cast from the library)
+  H.cast("me:Jeleva, Nephalia's Scourge", { pool: ['U', 'B', 'R', 'C', 'C'] });
+  check('each player exiled four', [g, op, op2].every((h, i) => h.you.library.length === n[i] - 4 - (i === 0 ? 1 : 0)) && lb.zone === 'exile', [[g, op, op2].map((h, i) => n[i] - h.you.library.length), lb.zone, H.log(/Jeleva|exile/i, 6)]);
+  const jv = g.bf.find(o => o.def.name === "Jeleva, Nephalia's Scourge"); jv.sick = false;
+  g.pilot.wantsOptional = () => true;
+  const l0 = [op.you.life, op2.you.life];
+  H.turn('me', { attack: [["me:Jeleva, Nephalia's Scourge", 'op']] });
+  check('Lightning Bolt cast free from exile', lb.zone === 'graveyard', [lb.zone, H.log(/Jeleva|Bolt|cast/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Scout for Survivors: return up to three creature cards with total mana value 3 or less from your graveyard to the battlefield, a +1/+1 counter on each');
+row('Scout for Survivors: Llanowar Elves, Grizzly Bears (total 3) come back with counters; Hill Giant (4) stays', () => {
+  const H = mk({ me: ['Scout for Survivors', 'Llanowar Elves', 'Grizzly Bears', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const le = H.put('me:Llanowar Elves', 'graveyard'), gb = H.put('me:Grizzly Bears', 'graveyard'), hg = H.put('me:Hill Giant', 'graveyard');
+  H.cast('me:Scout for Survivors');
+  const back = [le, gb, hg].filter(o => o.zone === 'battlefield');
+  const mv = back.reduce((n, o) => n + (o.def.mv || 0), 0);
+  check('creatures back with total mana value 3 or less, at least one', back.length >= 1 && mv <= 3, [back.map(o => o.def.name), mv, H.log(/Scout|return/i, 6)]);
+  check('Hill Giant stays', hg.zone === 'graveyard', hg.zone);
+  check('each back has a +1/+1 counter', back.every(o => (o.counters || {})['+1/+1'] === 1), back.map(o => o.counters));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Storrev, Devkarin Lich: combat damage to a player or planeswalker: return to your hand target creature or planeswalker card in your graveyard that wasn't put there this combat");
+row("Storrev hits op: Hill Giant (in the graveyard before combat) returns; Gray Ogre (died this combat) does not", () => {
+  const H = mk({ me: ['Storrev, Devkarin Lich', 'Hill Giant', 'Gray Ogre'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Storrev, Devkarin Lich'); const hg = H.put('me:Hill Giant', 'graveyard'); const gb = H.put('me:Gray Ogre'); H.put('op:Craw Wurm');
+  H.turn('me', { attack: [['me:Storrev, Devkarin Lich', 'op'], ['me:Gray Ogre', 'op']] }, { op: { blocks: { 'op:Craw Wurm': 'me:Gray Ogre' } } });
+  check('Hill Giant returned to hand; Ogre stays in the graveyard', hg.zone === 'hand' && gb.zone !== 'hand', [hg.zone, gb.zone, H.log(/Storrev|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Storrev hits op: only Gray Ogre (died this combat) in the graveyard: nothing returns", () => {
+  const H = mk({ me: ['Storrev, Devkarin Lich', 'Gray Ogre'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  H.put('me:Storrev, Devkarin Lich'); const gb = H.put('me:Gray Ogre'); H.put('op:Craw Wurm');
+  H.turn('me', { attack: [['me:Storrev, Devkarin Lich', 'op'], ['me:Gray Ogre', 'op']] }, { op: { blocks: { 'op:Craw Wurm': 'me:Gray Ogre' } } });
+  check('Ogre not returned', gb.zone !== 'hand', [gb.zone, H.log(/Storrev|return/i, 6)]);
+});
+
+console.log('Herald of the Forgotten: enters, if you cast it: return any number of target permanent cards with cycling abilities from your graveyard to the battlefield');
+row('Herald of the Forgotten cast: Street Wraith and Archfiend of Ifnir (cycling) return; Hill Giant (no cycling) stays', () => {
+  const H = mk({ me: ['Herald of the Forgotten', 'Street Wraith', 'Archfiend of Ifnir', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const sw = H.put('me:Street Wraith', 'graveyard'), af = H.put('me:Archfiend of Ifnir', 'graveyard'), hg = H.put('me:Hill Giant', 'graveyard');
+  H.cast('me:Herald of the Forgotten');
+  check('Street Wraith and Archfiend back', sw.zone === 'battlefield' && af.zone === 'battlefield', [sw.zone, af.zone, H.log(/Herald|return/i, 6)]);
+  check('Hill Giant stays', hg.zone === 'graveyard', hg.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Herald of the Forgotten put onto the battlefield (not cast): nothing returns', () => {
+  const H = mk({ me: ['Herald of the Forgotten', 'Street Wraith'], op: [], op2: [] }, { ai: true, cards });
+  const sw = H.put('me:Street Wraith', 'graveyard'); H.put('me:Herald of the Forgotten');
+  check('Street Wraith stays', sw.zone === 'graveyard', [sw.zone, H.log(/Herald|return/i, 6)]);
+});
+// (t326 10000-15000, 22 Dec day, batch 63: Braided Net // Braided Quipu; Taeko and Gastal clean in the card pass)
+const craft197 = (H, o, pool) => { const g = H.G('me'); H.t.active = g; g.phase = 'main1'; for (const m of pool) g.you.pool.push(m);
+  const rec = o.def.activated.find(r => /^craft\b/i.test(String(r.a.text || ''))); const info = rec && g.activatable(o, rec); if (!info) return false; g.activate(o, rec, info); H.settle(); return true; };
+console.log("Braided Net // Braided Quipu: enters with three net counters; {T}, remove one: tap another target nonland permanent, its activated abilities can't be activated while it stays tapped; craft with artifact {1}{U}; the Quipu: {3}{U}, {T}: draw a card for each artifact you control, then it goes third from the top");
+row("Braided Net: three net counters; taps op's Shivan Dragon, whose firebreathing can't be activated while tapped; crafted: the Quipu draws per artifact and goes third from the top", () => {
+  const H = mk({ me: ['Braided Net // Braided Quipu', 'Ornithopter', 'Sol Ring'], op: ['Shivan Dragon', 'Mountain'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const orn = H.put('me:Ornithopter'); const sd = H.put('op:Shivan Dragon'); H.put('op:Mountain');
+  H.cast('me:Braided Net // Braided Quipu');
+  const bn = g.bf.find(o => /Braided Net/.test(o.def.name));
+  check('three net counters', bn && (bn.counters || {}).net === 3, bn && bn.counters);
+  bn.sick = false; bn.tapped = false;
+  H.activate('me:Braided Net // Braided Quipu', 0, { aim: 'op:Shivan Dragon' });
+  check("Shivan Dragon tapped; two net counters", sd.tapped && (bn.counters || {}).net === 2, [sd.tapped, bn.counters, H.log(/Braided|tap/i, 6)]);
+  const rec = sd.def.activated[0]; op.you.pool.push('R');
+  check("Shivan Dragon's ability can't be activated while tapped", !op.activatable(sd, rec), !!op.activatable(sd, rec));
+  sd.tapped = false; op.dirty(); H.settle();
+  check("untapped: it can again", !!op.activatable(sd, rec), !!op.activatable(sd, rec));
+  op.you.pool.length = 0;
+  bn.tapped = false;
+  check('crafted with Ornithopter', craft197(H, bn, ['U', 'C']) && orn.zone === 'exile', [orn.zone, H.log(/craft|exile/i, 4)]);
+  const bq = g.bf.find(o => o.def.name === 'Braided Quipu');
+  check('Braided Quipu on the battlefield', !!bq, H.bf('me'));
+  if (!bq) return;
+  H.put('me:Sol Ring'); bq.sick = false; bq.tapped = false;
+  const h0 = g.you.hand.length, nArt = g.bf.filter(o => o.def.types.has('artifact')).length;
+  H.t.active = g; g.phase = 'main1'; g.you.pool.push('U', 'C', 'C', 'C'); { const r0 = bq.def.activated[0], inf = g.activatable(bq, r0); if (inf) g.activate(bq, r0, inf); H.settle(); }
+  check('drew one per artifact', g.you.hand.length === h0 + nArt, [g.you.hand.length - h0, nArt, H.log(/Quipu|draw/i, 6)]);
+  check('Quipu third from the top of its library', g.you.library.indexOf(bq) === 2 || g.you.library.findIndex(o => /Braided/.test(o.def.name)) === 2, [bq.zone, g.you.library.slice(0, 4).map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Gravity Well: a creature with flying attacks: it loses flying until end of turn');
+row("Gravity Well: op's Serra Angel attacks: loses flying; my Grizzly Bears can block it", () => {
+  const H = mk({ me: ['Gravity Well', 'Grizzly Bears'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  H.put('me:Gravity Well'); H.put('me:Grizzly Bears'); const sa = H.put('op:Serra Angel');
+  let mid = null;
+  H.turn('op', { attack: [['op:Serra Angel', 'me']] }, { me: { blocks: { 'me:Grizzly Bears': 'op:Serra Angel' } } });
+  check('Serra Angel was blocked by Grizzly Bears', H.log(/block Serra Angel with Grizzly Bears/, 10).length === 1, H.log(/Gravity|flying|block/i, 8));
+  check('flying back after the turn', H.kws('op:Serra Angel').includes('flying') || sa.zone !== 'battlefield', H.kws('op:Serra Angel'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Anoint with Affliction: exile target creature if it has mana value 3 or less; corrupted: exile it instead if its controller has three or more poison counters');
+row("Anoint with Affliction: op's Gray Ogre (mv 3) exiled; Craw Wurm (mv 6) stays", () => {
+  const H = mk({ me: ['Anoint with Affliction'], op: ['Gray Ogre', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const gb = H.put('op:Gray Ogre'), cw = H.put('op:Craw Wurm');
+  H.cast('me:Anoint with Affliction', { aim: 'op:Craw Wurm' });
+  check('Craw Wurm stays (no poison)', cw.zone === 'battlefield', [cw.zone, H.log(/Anoint|exile/i, 6)]);
+  H.put('me:Anoint with Affliction', 'hand'); H.cast('me:Anoint with Affliction', { aim: 'op:Gray Ogre' });
+  check('Gray Ogre (mv 3) exiled', gb.zone === 'exile', gb.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Anoint with Affliction: op has three poison counters: its Craw Wurm (mv 6) is exiled", () => {
+  const H = mk({ me: ['Anoint with Affliction'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'), cw = H.put('op:Craw Wurm'); op.you.poison = 3;
+  H.cast('me:Anoint with Affliction', { aim: 'op:Craw Wurm' });
+  check('Craw Wurm exiled', cw.zone === 'exile', [cw.zone, H.log(/Anoint|exile/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 10000-15000, 22 Dec day, batch 64: Stigma Lasher; Sengir, Lukka, Burn from Within, Lavinia clean in the card pass)
+console.log("Stigma Lasher: wither; deals damage to a player: that player can't gain life for the rest of the game");
+row("Stigma Lasher hits op: op can't gain life (Healing Salve gains nothing); op2 still can", () => {
+  const H = mk({ me: ['Stigma Lasher'], op: ['Healing Salve'], op2: ['Healing Salve'] }, { ai: true, cards });
+  const op = H.G('op'), op2 = H.G('op2'); const sl = H.put('me:Stigma Lasher');
+  H.turn('me', { attack: [['me:Stigma Lasher', 'op']] });
+  const l1 = op.you.life;
+  check('op took 2', l1 === 38, l1);
+  op.gainLife(3); op2.gainLife(3);
+  check("op gained nothing; op2 gained 3", op.you.life === l1 && op2.you.life === 43, [op.you.life, op2.you.life, H.log(/Lasher|gain/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Stigma Lasher blocked by Hill Giant: wither puts two -1/-1 counters on it", () => {
+  const H = mk({ me: ['Stigma Lasher'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Stigma Lasher'); const hg = H.put('op:Hill Giant');
+  H.turn('me', { attack: [['me:Stigma Lasher', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Stigma Lasher' } } });
+  check('Hill Giant has two -1/-1 counters, no damage', (hg.counters || {})['-1/-1'] === 2 && !hg.damage, [hg.counters, hg.damage, H.log(/Lasher|Giant/i, 6)]);
+});
+
+console.log('Resplendent Marshal: enters or dies: may exile another creature card from your graveyard; when you do, a +1/+1 counter on each other creature you control that shares a creature type with it');
+row("Resplendent Marshal enters: exiles Elite Vanguard (Human Soldier): Savannah Lions (Cat) none, Gray Ogre (Ogre) none; a Soldier gets one", () => {
+  const H = mk({ me: ['Resplendent Marshal', 'Elite Vanguard', 'Savannah Lions', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ev = H.put('me:Elite Vanguard', 'graveyard'); const sl = H.put('me:Savannah Lions'), go = H.put('me:Gray Ogre');
+  g.pilot.wantsOptional = () => true;
+  H.cast('me:Resplendent Marshal');
+  const rm = g.bf.find(o => o.def.name === 'Resplendent Marshal');
+  check('Elite Vanguard exiled', ev.zone === 'exile', [ev.zone, H.log(/Marshal|exile/i, 6)]);
+  const n = o => (o.counters || {})['+1/+1'] || 0;
+  check('Lions, Ogre and the Marshal itself get none (no shared type with a Human Soldier; Marshal is "other than")', n(sl) === 0 && n(go) === 0 && n(rm) === 0, [n(sl), n(go), n(rm), H.log(/counter/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Resplendent Marshal dies: exiles Gray Ogre (Ogre): my Elite Vanguard (Human Soldier) gets none", () => {
+  const H = mk({ me: ['Resplendent Marshal', 'Elite Vanguard', 'Savannah Lions', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const go = H.put('me:Gray Ogre', 'graveyard'); const ev = H.put('me:Elite Vanguard');
+  g.pilot.wantsOptional = () => true;
+  const rm = H.put('me:Resplendent Marshal'); g.pilot.chooseCards = (gg, cands, n) => cands.slice(0, n);
+  g.sacrifice(rm); H.settle();
+  check('Gray Ogre exiled', go.zone === 'exile', [go.zone, H.log(/Marshal|exile/i, 6)]);
+  check('Elite Vanguard (no Ogre type) gets none', ((ev.counters || {})['+1/+1'] || 0) === 0, ev.counters);
+});
+row("Resplendent Marshal enters: exiles Llanowar Elves (Elf Druid): my Elvish Mystic (Elf Druid) gets a +1/+1 counter, Gray Ogre none", () => {
+  const H = mk({ me: ['Resplendent Marshal', 'Llanowar Elves', 'Elvish Mystic', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const le = H.put('me:Llanowar Elves', 'graveyard'); const em = H.put('me:Elvish Mystic'), go = H.put('me:Gray Ogre');
+  g.pilot.wantsOptional = () => true;
+  H.cast('me:Resplendent Marshal');
+  check('Llanowar Elves exiled', le.zone === 'exile', [le.zone, H.log(/Marshal|exile/i, 6)]);
+  check('Elvish Mystic +1/+1 counter; Gray Ogre none', (em.counters || {})['+1/+1'] === 1 && !((go.counters || {})['+1/+1']), [em.counters, go.counters, H.log(/counter/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

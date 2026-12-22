@@ -237,6 +237,11 @@ const VERIFIED = new Set([
   // scripts/sim-part-c5-test.js (three seats)
   "Merry, Warden of Isengard", "Pir, Imaginative Rascal", "Shabraz, the Skyshark", "Evie Frye", "Okaun, Eye of Chaos", "Virtus the Veiled",
   "Cazur, Ruthless Stalker", "Ukkima, Stalking Shadow", "Kamber, the Plunderer",
+  // c5c34c (rescan-0930): offspring paid (Steelburr: vigilance, op's noncreature spell counters; Splash Lasher: each enter trigger
+  // taps and stuns its one target), backup onto Hill Giant (Woodwurm: look at 6, a Gray Ogre put; Bright-Palm: counters doubled,
+  // the Ogre can't block), fabricate 2 then the attack pump (Cultivator), squad once then a combat-damage draw (Suppressor):
+  // scripts/sim-part-c5-test.js
+  "Steelburr Champion", "Splash Lasher", "Emergent Woodwurm", "Bright-Palm, Soul Awakener", "Cultivator of Blades", "Vanguard Suppressor",
   // c5c34c: partner with Pako, cast from hand (its controller searches Pako into the hand): scripts/sim-part-c5-test.js (three seats, two seats casting)
   "Haldan, Avid Arcanist",
   // T326: partner with Amy Pond, entering off suspend (its controller searches Amy Pond into the hand): scripts/sim-part-t326-test.js (three seats)

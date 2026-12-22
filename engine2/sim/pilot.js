@@ -137,6 +137,8 @@ function makePilot(options) {
   const P = Object.assign({}, PARAM_DEFAULTS, opt.params || {});
   // 'expert-attack', 'expert-mull-counter'…: expert with those parts switched back to basic, for measuring what each is worth.
   const OFF = new Set(String(opt.skill || '').split('-').slice(1)); const ex = k => expert && !OFF.has(k);
+  // 'expert-oldfodder': the swarm counts any card without abilities as fodder (even one a blocker eats for free); by default only tokens are.
+  const oldFodder = OFF.has('oldfodder');
 
   const landsInPlay = g => g.bf.filter(o => o.def.isLand).length;
 
@@ -241,7 +243,7 @@ function makePilot(options) {
       if (sub && sub.text && /^(?:with a single target|that targets\b)/i.test(String(sub.text).trim())) { const rc = require('./read/trigger_cast_spell').read(rec, src.def); if (rc && !rc.unread && rc.targets) sub = Object.assign({}, sub, { text: null }); }
       // trip3 (Bloodsky Berserker, Pyromancer's Assault): "your second spell each turn" is the cast reader's count (rd.nth), not a
       // filter word: it fires when this spell would be that one
-      if (sub && sub.text && /\b(?:first|second|third|fourth|fifth) spell each turn\b/i.test(String(sub.text))) { const rc = require('./read/trigger_cast_spell').read(rec, src.def); if (rc && !rc.unread && rc.nth && !rc.nth.not && !rc.nth.table) { if ((g.you.spellsThisTurn || 0) + 1 === rc.nth.n) return true; continue; } }
+      if (sub && sub.text && /\b(?:first|second|third|fourth|fifth) spell(?: each turn)?$/i.test(String(sub.text).trim())) { /* (t326 Lavinia, Foil to Conspiracy: the data's "your second spell", its "each turn" left in the head) */ const rc = require('./read/trigger_cast_spell').read(rec, src.def); if (rc && !rc.unread && rc.nth && !rc.nth.not && !rc.nth.table) { if ((g.you.spellsThisTurn || 0) + 1 === rc.nth.n) return true; continue; } }
       if (!sub || F.matches(g, sub, obj, src, obj)) return true;
     }
     return false;
@@ -1730,7 +1732,7 @@ function makePilot(options) {
         // A swarm: the defender has far fewer blockers than we have attackers, so most of it gets through.
         // A real card that a blocker eats for free stays out of it; tokens and small creatures are the swarm.
         const plain = a.isToken || !(a.def.triggers.length || a.def.activated.length || a.def.manaAbilities.length || a.def.statics.length);
-        const fodder = plain || !freeKill.length;
+        const fodder = (oldFodder ? plain : a.isToken) || !freeKill.length;
         const wide = ex('wide') && !a.isCommander && (fodder || !ex('swarm')) && pool.length >= bl.length + 2 && through(p, pool).n >= Math.max(3, Math.min(6, p.life / 6));
         let score;
         if (!bl.length) score = 30;
