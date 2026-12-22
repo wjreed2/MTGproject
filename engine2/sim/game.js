@@ -860,6 +860,7 @@ class Game {
         }
         if (STATIC_MOOT.has(e.op) || (e.op === 'restriction' && d.notCreatureWhile)) continue;
         if (e.op === 'attach' && /^enchant /i.test(String(e.text || rec.a.text || '').trim())) continue;     // what it enchants: chosen as it resolves
+        if (e.op === 'branch' && (e.sub || []).length && e.sub.every(x => x && x.op === 'scry' && (x.rd || require('./read/scry').read(x, rec.a, d) || {}).opening)) continue;   // t326 (Sphinx of Foresight): the opening-hand reveal's scry (Game#openingHandActions)
         if (e.op === 'branch' && e.rdBy) continue;   // T171: a branch another reader's record plays (read/branch.js: Necromancy's late-cast sacrifice is its flash grant's)
         if (e.op === 'cost_reduction' && !rec.a.applies_to && !(e.target && e.target.object) && (RC.read(e, rec.a, d).scope === 'spells' || RC.read(e, rec.a, d).scope === 'self')) continue;
         if (e.op === 'cost_reduction' && RC.read(e, rec.a, d).by === 'free_once') continue;   // its "once each turn" is Game#freeOnceSrc's
@@ -5471,11 +5472,12 @@ class Game {
     // "red sources you controlled dealt N or more noncombat damage this turn" (Temple of Power): counted per controller, per turn
     if (!combat && src && src.def && (src.def.colors || []).includes('R')) { const k = this.table ? this.table.turnId() : this.turnKey; if (srcCtl.redNcKey !== k) { srcCtl.redNcKey = k; srcCtl.redNc = 0; } srcCtl.redNc += amount; }
     // "if a player was dealt 6 or more combat damage this turn" (Sidequest: Play Blitzball): combat damage each player took this turn
-    if (combat && !to && pl) { const rr = pl.game ? pl.game.you : pl.you ? pl.you : pl, k = this.dmgKey(); if (rr && typeof rr === 'object') { if (rr.cmbKey !== k) { rr.cmbKey = k; rr.cmbN = 0; } rr.cmbN += amount; } }
+    if (combat && !to && pl) { const rr = pl.game ? pl.game.you : pl.you ? pl.you : pl, k = this.dmgKey(); if (rr && typeof rr === 'object') { if (rr.cmbKey !== k) { rr.cmbKey = k; rr.cmbN = 0; rr.cmbSrcs = []; } rr.cmbN += amount; if (src && src.def) (rr.cmbSrcs = rr.cmbSrcs || []).push({ obj: src, subs: src.zone === 'battlefield' ? F.subsOf(src.home || this, src) : (src.def.subLc || []) }); } }   /* (t326 Estinien Varlineau: the sources, filter.js oppsCmbBy) */
     // T326 (Chandra, Fire of Kaladesh): "if Chandra has dealt 3 or more damage this turn": what this object dealt this turn
     if (src) { const k = this.dmgKey(); if (src.dealtAmtKey !== k) { src.dealtAmtKey = k; src.dealtAmt = 0; } src.dealtAmt += amount; }
     if (src && !to && pl) { const k = this.dmgKey(), v = pl.game || pl; if (src.dealtPlKey !== k) { src.dealtPlKey = k; src.dealtPl = new Map(); } src.dealtPl.set(v, (src.dealtPl.get(v) || 0) + amount); }   // trip3 (Vessel of the All-Consuming): what this object dealt each player this turn
-    if (to) { const k = this.dmgKey(); if (to.dmgByKey !== k) { to.dmgByKey = k; to.dmgBy = new Map(); } to.dmgBy.set(srcCtl, (to.dmgBy.get(srcCtl) || 0) + amount); }   // trip3 (Grothama): damage this object took this turn, per source controller
+    if (to) { const k = this.dmgKey(); if (to.dmgByKey !== k) { to.dmgByKey = k; to.dmgBy = new Map(); } to.dmgBy.set(srcCtl, (to.dmgBy.get(srcCtl) || 0) + amount); }
+    if (to && src && src.def) { const k = this.dmgKey(); if (to.dmgSrcKey !== k) { to.dmgSrcKey = k; to.dmgSrcs = []; } to.dmgSrcs.push({ ctl: srcCtl, spell: src.zone === 'stack' || src.def.types.has('instant') || src.def.types.has('sorcery'), subs: src.zone === 'battlefield' ? F.subsOf(src.home || this, src) : (src.def.subLc || []) }); }   // t326 (Aegar, the Freezing Flame): the sources that damaged this object this turn (filter.js dmg_by_kinds)   // trip3 (Grothama): damage this object took this turn, per source controller
     const r = { src: src || null, srcCtl, by: this, to: to || null, pl: to ? null : pl, amount, combat: !!combat, step: step || null, first: to ? to.hurtKey !== this.dmgKey() && !(T.dmgOpen || []).some(x => x.to === to) : true };
     if (T.fighting) r.fight = true;   // T326 batch 11: dealt by a fight (effects.js fight; "whenever a creature you control fights")
     // Excess damage (120.4a): what is beyond lethal damage for a creature (1 from a deathtouch source; the damage already
@@ -9103,7 +9105,7 @@ class Game {
     obj.cmdCounterMana = null;
     // T241: "If that mana is spent on a (multicolored) creature spell, that creature enters with an additional +1/+1 counter" (Guildmages'
     // Forum, Biophagus): each unit spent on it is its own rider; the counters join what it enters with (castCounters, 122.6)
-    { let n = 0, nm = null; for (const x of (info.plan && info.plan.spentUnits) || []) { const gr = x.grant; if (!gr || gr.kw !== 'enter_counter' || obj.castCopy || !obj.def.types.has('creature') || (gr.multi && this.colorCount(obj) < 2)) continue; n++; if (!nm) { const from = x.src != null ? this.bf.find(o => o.id === x.src) : x.u && x.u.from; nm = from && from.def ? from.def.name : 'its'; } }
+    { let n = 0, nm = null; for (const x of (info.plan && info.plan.spentUnits) || []) { const gr = x.grant; if (!gr || gr.kw !== 'enter_counter' || obj.castCopy || !obj.def.types.has('creature') || (gr.multi && this.colorCount(obj) < 2) || (gr.notSub && F.hasSub(this, obj, gr.notSub))) continue; n++; if (!nm) { const from = x.src != null ? this.bf.find(o => o.id === x.src) : x.u && x.u.from; nm = from && from.def ? from.def.name : 'its'; } }
       if (n) { const c = Object.assign({}, obj.castCounters && obj.castCounters.key === this.turnKey ? obj.castCounters.c : null); c['+1/+1'] = (c['+1/+1'] || 0) + n; obj.castCounters = { key: this.turnKey, c, src: nm + "'s mana" }; } }
     for (const [gr, nm] of grants) { const src = { def: { name: nm } }; if (gr && gr.kw === 'enter_counter') continue; if (gr && gr.commander) { if (gr.kw === 'cmd_counters' && obj.isCommander && !obj.castCopy) obj.cmdCounterMana = { counter: gr.counter, src: nm }; continue; } if (gr && (gr.any || obj.def.types.has(gr.on) || (gr.on2 && obj.def.types.has(gr.on2))) && (!gr.sub || (obj.def.subLc || []).includes(gr.sub))) { if (gr.kw === 'uncounterable') { obj.uncounterable = true; this.note(`    ${obj.def.name} can't be countered (${src.def.name}'s mana)`); } else (obj.manaKw = obj.manaKw || []).push(gr.kw); } }   // T23 two types / uncounterable; T25 a subtype
     obj.spentAs = info.mode === 'free' && !obj.paidAs ? [] : this.settleSpent(obj, info.plan, info.cost);     // "if {G} was spent to cast this spell" (filter.js)
@@ -12041,10 +12043,13 @@ class Game {
   /** T326: a permanent of yours lets the first card you cycle this turn be cycled for {0} (read/cost.js 'cycle_free'). */
   cycleFreeNow() {
     const tk = this.table ? this.table.turnId() : this.turnKey;
-    if (this.dTurn && this.dTurn.key === tk && this.dTurn.cycles > 0) return false;
+    const cycled = !!(this.dTurn && this.dTurn.key === tk && this.dTurn.cycles > 0);
     for (const o of this.bf) if (!o.neutered && !o.phasedOut) for (const rec of o.def.statics) for (const e of rec.a.effects || []) {
       if (e.op !== 'cost_reduction' || !this.active(o, rec)) continue;
-      if (RC.read(e, rec.a, o.def).by === 'cycle_free') return true;
+      const rd = RC.read(e, rec.a, o.def); if (rd.by !== 'cycle_free' || (cycled && !rd.all)) continue;
+      /* t326 (New Perspectives): rd.all frees every cycle while its condition holds */
+      if (rd.cond) { const c = F.condition(this, e.condition, { src: o }); if (c == null) { this.skip(o.def.name, 'cycle for {0}: condition not read: ' + e.condition.text); continue; } if (!c) continue; }
+      return true;
     }
     return false;
   }

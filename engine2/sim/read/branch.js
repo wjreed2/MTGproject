@@ -145,7 +145,12 @@ const READ = [
   // ability word makes the dash that keeps READ_TAIL's copy of this rule from being reached
   [/^if its controller has (\w+) or more poison counters$/, m => (num(m[1]) == null ? null : { k: 'poison', n: num(m[1]) })],
   // c5c34c (Game Over): "if a player's life total is less than or equal to half their starting life total" (any living player)
+  // t326 (Fearless Swashbuckler): "if a Pirate and a Vehicle attacked this combat": an attacker of each subtype (one that is both counts for both; here, not in READ_TAIL: a WORDS pattern takes it first)
+  [/^if an? ([a-z]+) and an? ([a-z]+) attacked this combat$/, m => (require('./filter').isSub(m[1]) && require('./filter').isSub(m[2]) ? { k: 'atk_subs', subs: [m[1], m[2]] } : null)],
+  // t326 (Aegar, the Freezing Flame): "if a Giant, Wizard, or spell you controlled dealt damage to it this turn": the damaged object's sources this turn
+  [/^if an? ([a-z]+)(?:, ([a-z]+))?,? or spell you controlled dealt damage to it this turn$/, m => { const RF = require('./filter'), subs = [m[1], m[2]].filter(Boolean); return subs.every(x => RF.isSub(x)) ? { k: 'dmg_by_kinds', subs, spell: true } : null; }],
   [/^if a player'?s life total is less than or equal to half their starting life total$/, () => ({ k: 'any_half_life' })],
+  [/^(?:(?:if|as long as) )?your life total is less than or equal to half your starting life total$/, () => ({ k: 'half_life' })],   // t326 (Bane, Lord of Darkness)
   // c5c34c (Shilgengar): "If you sacrificed an Angel this way": the creature sacrificed to pay the cost (filter.js sac_sub, as it last existed)
   [/^if you sacrificed an? ([a-z]+) this way$/, m => ({ k: 'sac_sub', word: m[1] })],
   // c5c34c (Ox of Agonas): the data's bare condition "escapes" for "This creature escapes with a +1/+1 counter on it": it escaped (as "if it escaped")
@@ -326,6 +331,9 @@ const READ = [
   [/^if no cards are in that graveyard$/, () => ({ k: 'that_gy_empty' })],
   [/^if (?:they|that player|the player) can'?t$/, () => ({ k: 'did', neg: true, who: 'that', cant: true })],
   // a die's result as changed (Deck of Many Things: "If the result is 0 or less"); Chaos Dragon's "if one or more opponents had the highest result"
+  // t326 (Clowning Around): "roll a six-sided die. If the result is equal to or less than the number of Robots you control": the roll
+  // (effects.js runList die_result, from the branch's words) against that count now (filter.js die_result leSub)
+  [/^(?:then )?(?:roll an? (?:four|six|eight|ten|twelve|twenty)-sided die\. )?if the result is (?:equal to or less than|less than or equal to) the number of ([a-z]+?)s? you control$/, m => (require('./filter').isSub(m[1]) ? { k: 'die_result', leSub: m[1] } : null)],
   [/^if the result is (\d+) or (less|greater|more)$/, m => ({ k: 'die_result', n: +m[1], op: m[2] === 'less' ? '<=' : '>=' })],
   [/^an opponent separates those cards into two piles$/, () => ({ k: 'opp_piles' })],   // T326 (Boneyard Parley: effects.js runList makes the piles, ctx.pileTake / pileRest)
   [/^if you searched for an? (creature|artifact|land|enchantment) card that doesn'?t have that name$/, m => ({ k: 'searched_not_named', type: m[1] })],   // T326 (Sphinx Ambassador: read/reveal.js tp_names)
@@ -483,6 +491,8 @@ const READ = [
   [/^if this spell was cast from anywhere other than your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true })],
   // T16: "if the gift was promised and that creature isn't legendary" (Coiling Rebirth): a fact of how the spell was cast and a
   // condition of its own, both read (an unread second half leaves the whole unread)
+  // t326 (Happily Ever After): "if A, B, and C" where each part reads on its own: all three
+  [/^if ([^,]+), ([^,]+),? and ([^,]+)$/, m => { const ps = [m[1], m[2], m[3]].map(x => readText('if ' + x.replace(/^if /, ''))); return ps.every(p => p && p.k && p.k !== 'text') ? { k: 'and', parts: ps } : null; }],
   // trip3 (Creakwood Safewright): "if there is an Elf card in your graveyard and this creature has a -1/-1 counter on it": both
   [/^if (there (?:is|are) .+ in your graveyard) and this creature has an? ([a-z+\/0-9-]+) counter on it$/, m => { const a = readText('if ' + m[1]); return a.k !== 'text' ? { k: 'and', parts: [a, { k: 'counters', who: 'self', kind: m[2], cmp: '>=', n: 1 }] } : null; }],
   [/^if (the gift was promised|the gift wasn'?t promised) and (.+)$/, m => { const a = readText('if ' + m[1]), b = readText('if ' + m[2]); return a.k === 'paid' && b.k !== 'text' ? { k: 'and', parts: [a, b] } : null; }],
@@ -581,6 +591,8 @@ const READ = [
   [/^if there are (\w+) or more (creature|artifact|land|instant|sorcery|enchantment) cards exiled with (?:this [a-z]+|~)$/, m => (num(m[1]) == null ? null : { k: 'exw_n', n: num(m[1]), type: m[2] })],
   // T211: "As long as there are four or more card types among cards exiled with this creature" (Keen-Eyed Curator): obj.exiledWith
   [/there are (\w+) or more card types among cards exiled with (?:this [a-z]+|~)$/, m => (num(m[1]) == null ? null : { k: 'exw_types', n: num(m[1]) })],
+  // t326 (Happily Ever After): "there are six or more card types among permanents you control and/or cards in your graveyard": both pools together
+  [/there are (\w+) or more card types among permanents you control and\/or cards in your graveyard$/, m => (num(m[1]) == null ? null : { k: 'bfgy_types', n: num(m[1]) })],
   [/there are (\w+) or more card types among cards in your graveyard$/, m => (num(m[1]) == null ? null : { k: 'gy_types', n: num(m[1]) })],
   [/^(?:(?:if|as long as) )?there are (\w+) or more mana values among cards in your graveyard$/, m => (num(m[1]) == null ? null : { k: 'gy_mvs', n: num(m[1]) })],
   // T107: "if you have eight or more instant and/or sorcery cards in your graveyard" (Octavia, Living Thesis) is the same count
@@ -648,7 +660,7 @@ const READ = [
   [/you have (\w+) or (more|less) life$/, m => (num(m[1]) == null ? null : { k: 'life', cmp: m[2] === 'more' ? '>=' : '<=', n: num(m[1]) })],
   [/^as long as an opponent has (\w+) or less life$/, m => (num(m[1]) == null ? null : { k: 'opp_life', n: num(m[1]) })],
   [/^if your life total is less than your starting life total$/, () => ({ k: 'life_start' })],
-  [/^as long as your life total is greater than or equal to your starting life total$/, () => ({ k: 'life_start', more: 0 })],   // Path of Bravery
+  [/^(?:as long as|if) your life total is greater than or equal to your starting life total$/, () => ({ k: 'life_start', more: 0 })],   // (t326 Happily Ever After: "if")   // Path of Bravery
   [/^as long as you have at least (\d+) life more than your starting life total$/, m => ({ k: 'life_start', more: +m[1] })],
   // ---- this turn's history
   // T20: "during any turn you attacked with a token" (Neyali, Suns' Vanguard): a token among this turn's declared attackers (Game#declare)
@@ -930,7 +942,7 @@ const READ = [
   // T326: a chain spell's payment by the player it acted on (Chain Lightning "that player or that permanent's controller may pay {R}{R}",
   // String of Disappearances / Chain Stasis "that creature's controller may pay {U}{U}"): who 'about' (effects.js aboutPayer)
   [/^(?:then )?(?:that player or that permanent'?s controller|that (?:creature|permanent)'?s controller) may pay ((?:\{(?:\d+|[wubrgc])\})+)(?:\. if the player does)?$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase(), life: 0, who: 'about' })],
-  [/^that player may pay ((?:\{(?:\d+|[wubrgc])\})+)(?: or (\d+) life)?\. if the player does$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase(), life: m[2] ? +m[2] : 0 })],   // ("{R}{R} or 2 life": Emberwilde Djinn)
+  [/^that player may pay ((?:\{(?:\d+|[wubrgc])\})+)(?: or (\d+) life)?\. if (?:the player does|they do)$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase(), life: m[2] ? +m[2] : 0 })],   // ("{R}{R} or 2 life": Emberwilde Djinn)
   [/^(?:that player|they) may pay \{(\d+)\}\. if (?:the player|they) (?:doesn'?t|don'?t)$/, m => ({ k: 'tax_may', n: +m[1] })],
   // P33h: "If the sacrificed creature was a Human" (Falkenrath Aristocrat), "was legendary" (Nasty End), "If the sacrificed
   // permanent was an artifact" (Foundry Helix): the permanent sacrificed to pay for this (an activation's cost: ctx.sacrificed;

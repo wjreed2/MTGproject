@@ -1002,6 +1002,10 @@ function readReduction(e, a, def) {
   // T326: "You may pay {0} rather than pay the cycling cost of the first card you cycle each turn." (Gavi, Nest Warden):
   // Game#cycleFreeNow while no card of yours was cycled this turn (Game#activateFromHand counts them, dTurn.cycles)
   if (/^you may pay \{0\} rather than pay the cycling cost of the first card you cycle each turn\.?$/i.test(trim(at || text).replace(/\s+/g, ' '))) return { scope: 'ability', by: 'cycle_free' };
+  // t326 (New Perspectives): "As long as you have seven or more cards in hand, you may pay {0} rather than pay cycling costs.": every
+  // cycle while the condition holds (Game#cycleFreeNow, rd.all; the condition read by filter.js condition)
+  { const q = /^(?:as long as ([^,]+), )?you may pay \{0\} rather than pay cycling costs\.?$/i.exec(trim(at || text).replace(/\s+/g, ' '));
+    if (q && (!q[1] || (e.condition && condRead(e.condition)))) return { scope: 'ability', by: 'cycle_free', all: true, cond: !!q[1] }; }
   // T36: "Abilities you activate that aren't mana abilities cost {2} less to activate. This effect can't reduce the mana in that
   // cost to less than one mana." (Zirda, the Dawnwaker): Game#groupAbilityCut with any permanent's (or card's) ability of yours
   { const z = /^abilities you activate that aren'?t mana abilities cost \{(\d+)\} less to activate\.? this effect can'?t reduce the mana in that cost to less than one mana\.?$/i.exec(trim(at || text).replace(/\s+/g, ' '));

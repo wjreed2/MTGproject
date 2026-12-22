@@ -524,6 +524,9 @@ function read(e, a, def, where, ptext, prev) {
   // T19: "Choose a player. They put two +1/+1 counters on a creature they control." (Gluntch): the controller chooses a player
   // (not a target), that player chooses one of their creatures (not a target) and puts the counters on it.
   if (/^choose a player\. they put (?:a|an|one|two|three|four|five|x|\d+) [^ ]+ counters? on a creature they control$/.test(t)) { rd.form = 'chosen_puts'; return rd; }
+  // t326 (Fraying Line): "… that player may pay {2}. If they do, they put a rope counter on a creature they control.": the player
+  // the trigger is about (the one who paid: read/branch.js other_pays) puts it on a creature of theirs (effects.js rd.payer)
+  if (who === 'target_player' && /^a creature they control$/.test(lc(obj && obj.text)) && /\bthat player may pay (?:\{(?:\d+|[wubrgc])\})+\. if they do, they put (?:a|an|one|two|three|\d+) [^ ]+ counters? on a creature they control\b/.test(aw)) { rd.form = 'chosen_puts'; rd.payer = true; return rd; }
   // ── blight N ──
   // K7: the data files "blight N" (no "target") as an effect at a creature you control chosen as a TARGET (Shadow Urchin,
   // Chaos Spewer), or, after "you may blight N. If you do", as a wordless sub-effect (Scuzzback Scrounger, Sourbread Auntie):

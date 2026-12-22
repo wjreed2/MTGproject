@@ -122,6 +122,7 @@ function synthTry(g, src, rec, sp, wide) {
   for (const combat of sp.combat == null ? [false, true] : [sp.combat]) for (const [s, sc] of sources) for (const [to, pl] of tos) {
     if (to === s) continue;
     const r = { src: s, srcCtl: sc, by: sc, to, pl, amount: amounts[0], combat, first: true };
+    if (sp.excess && to) r.excess = 1;   // t326 (Aegar, the Freezing Flame): "is dealt excess damage": a record with some excess
     if (instances(g, src, rec, [r]).length) return [r];
   }
   return null;

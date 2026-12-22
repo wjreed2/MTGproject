@@ -450,6 +450,8 @@ function interpretText(text) {
   eat(/\b(?:(?:a player'?s|their|your) )?first spell with \{x\} in its mana cost(?: each turn)?\b/g, (g, o) => { if (!(o.def.cost && o.def.cost.x)) return false; const L = ((o.home || g).you.castLog || []).filter(c => c.def && c.def.cost && c.def.cost.x); return L.length === 1 && (!L[0].obj || L[0].obj === o); });
   eat(/\b(?:a player'?s|their|your) second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);
   eat(/\b(?:a player'?s|their|your) first spell during each opponent'?s turn\b/g, (g, o) => { const h = o.home || g, T = g.table; return !!T && T.active !== h && (h.you.spellsThisTurn || 0) === 1; });
+  // T326 (The Fifth Doctor): "that didn't attack or enter this turn": neither attacked (obj.attackedKey) nor entered this turn
+  eat(/\b(?:that|which) (?:didn'?t|did not) attack or enter (?:the battlefield )?this turn\b/g, (g, o) => o.attackedKey !== g.turnKey && o.enteredTurn !== g.turn);
   // T311 (Let the Galaxy Burn): "that didn't enter this turn" (Game obj.enteredTurn, as "that entered this turn")
   eat(/\b(?:that|which) (?:didn'?t|did not) enter (?:the battlefield )?this turn\b/g, (g, o) => o.enteredTurn !== g.turn);
   // T311 (Garna, the Bloodflame): "that were put there from anywhere this turn" (a graveyard card: Game#move obj.gyKey)
@@ -749,6 +751,9 @@ function interpretText(text) {
   // ability's trigger heard (evt.amount), as its targets are chosen and as it resolves (runCtx)
   // T326 (Skyfire Kirin): "target creature with that spell's mana value": the spell the cast trigger heard (runCtx.evt.obj)
   eat(/\bwith that spell'?s mana value\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx; const sp = rc && rc.evt && rc.evt.obj; return !!(sp && sp.def) && (o.def.mv || 0) === (sp.def.mv || 0); });
+  // t326 (Bane, Lord of Darkness): "a creature card with equal or lesser toughness": than the creature whose death set it off (its
+  // last known toughness, Game#move obj.lastToughness); a card's printed toughness
+  eat(/\bwith equal or lesser toughness\b/g, (g, o) => { const T = g.table || g, rc = T.runCtx, d = rc && rc.evt && rc.evt.obj; const t = d && (d.lastToughness != null ? d.lastToughness : d.def && d.def.baseToughness); return t != null && o.def.baseToughness != null && o.def.baseToughness <= t; });
   eat(/\bwith mana value equal to the damage dealt\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx; const n = rc && rc.evt && rc.evt.amount; return n != null && (o.def.mv || 0) === n; });
   // Loot, Exuberant Explorer: "…with mana value less than or equal to the number of lands you control"
   // T326 (Profaner of the Dead): "with toughness less than the exploited creature's toughness": its last known stat on the
@@ -1398,6 +1403,10 @@ function amount274(g, r, ctx) {
       return o.zone === 'battlefield' ? stat(o, r.stat) : r.stat === 'mv' ? (o.def.mv || 0) : Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0); }
     case 'tappedStat': { const L = (ctx && (ctx.costTapped || ctx.tappedWay)) || []; const t = L[L.length - 1]; if (!t) return ctx && (ctx.costTapped || ctx.tappedWay) ? 0 : null; const o = t.obj || t; return stat(o, r.stat, t.power); }
     case 'lost': return T ? T.games.filter(h => h.eliminated).length : 0;
+    case 'tokensMade': return me.tokensThisTurn || 0;   // t326 (Ellyn Harbreeze, Busybody): the tokens this player created this turn (reset each turn, table.js)
+    // t326 (Estinien Varlineau): "the number of your opponents who were dealt combat damage by ~ or a Dragon this turn": each
+    // opponent's combat damage sources this turn (Game#noteDealt you.cmbSrcs, with whether each was a Dragon then)
+    case 'oppsCmbBy': { const k = g.dmgKey(); return opps.filter(h => h.you && h.you.cmbKey === k && (h.you.cmbSrcs || []).some(x => (r.self && x.obj === src) || (r.sub && x.subs.includes(r.sub)))).length; }
     case 'treasuresMade': { const k = T ? T.turnId() : g.turnKey, t = g.treasuresTurn; return t && t.key === k ? t.n : 0; }   // T326 (Vazi): the Treasure tokens this player created this turn
     case 'bigGy': return (T ? T.games.filter(h => !h.eliminated) : [g]).filter(h => h.you.graveyard.length >= r.min).length;
     case 'basePT': return me.bf.filter(o => ppFits(me, o, r.nn, src) && (o.def.basePower === r.v || o.def.baseToughness === r.v)).length;
@@ -2975,7 +2984,8 @@ function evalRd(g, rd, ctx, src) {
     case 'die_result': { if (rd.any) { const ev = ctx && ctx.evt; if (!ev || ev.event !== 'die_roll') return undefined; const rs = ev.batch && ev.batch.events ? ev.batch.events.map(x => x.amount) : [ev.amount]; return rs.some(r => typeof r === 'number' && r >= rd.n); }   // T326 (Farideh: any die of the roll)
       const r = ctx && (ctx.dieResult != null ? ctx.dieResult : ctx.evt && ctx.evt.event === 'die_roll' ? ctx.evt.amount : null); if (r == null) return undefined;   // (T326 Monoxa: in a "whenever you roll" trigger, that roll)
       if (rd.gtDmg) { const d = ctx.evt && ctx.evt.amount; return r === rd.orIs || (d != null && r > d); }   // T326 (Sword of Hours)
-      if (rd.eqMv) { const o = src || ctx.src; return !!o && r === ((o.def && o.def.mv) || 0); }   // T326 (Captain Rex Nebula)
+      if (rd.eqMv) { const o = src || ctx.src; return !!o && r === ((o.def && o.def.mv) || 0); }
+      if (rd.leSub) return r <= g.bf.filter(o => !o.phasedOut && hasSub(g, o, rd.leSub)).length;   // t326 (Clowning Around: Robots you control)   // T326 (Captain Rex Nebula)
       return rd.op === '=' ? r === rd.n : rd.op === '<=' ? r <= rd.n : r >= rd.n; }   // effects.js roll_die (rd.mod)
     case 'roll_reflex': return !!ctx && !ctx.announcing && ctx.dieResult != null;   // trip3 (Slight Malfunction): rolled as the step came up (effects.js)
     case 'nc_hurt': { const xs = ctx && ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : []; if (xs.length !== 1) return undefined; return xs[0].ncHurtKey === g.dmgKey(); }   // e3e415 (Grisly Sigil; game.js damageCreature ncHurtKey)
@@ -2994,7 +3004,7 @@ function evalRd(g, rd, ctx, src) {
     // not you, that no attacker attacks (as atk_opps counts the players being attacked)
     case 'atk_spare_opp': { const ag = (ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.table && g.table.active) || null; if (!ag || ag === g || !ag.table) return undefined; const c = ag.combat; if (!c) return undefined;
       const hit = new Set((c.declared || c.attackers || []).filter(o => o.defending && o.defending.game).map(o => o.defending.game)); return ag.table.games.some(h => h !== ag && h !== g && !h.eliminated && !hit.has(h)); }
-    case 'not_atk_you': { const ag = (ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.table && g.table.active) || null; if (!ag || ag === g) return undefined; const c = ag.combat; if (!c) return undefined; return !(c.declared || c.attackers || []).some(o => o.defending && o.defending.game === g); }
+    case 'not_atk_you': { const ag = (ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.table && g.table.active) || null; if (!ag) return undefined; if (ag === g) return true; /* (t326 Mirkwood Trapper: "whenever a player attacks": you never attack yourself) */ const c = ag.combat; if (!c) return undefined; return !(c.declared || c.attackers || []).some(o => o.defending && o.defending.game === g); }
     case 'sub_bf_gy': { const has = o => (o.def.subLc || []).includes(rd.sub); return g.bf.filter(o => o !== src && has(o)).length + g.you.graveyard.filter(has).length >= rd.n; }   // 'other <sub>s you control plus <sub> cards in your graveyard'
     case 'warp_cast': { const o = itOf(g, ctx, src); return o ? o.warpedIn != null && o.warpedIn === (o.moves || 0) : undefined; }   // T326 (Full Bore)
     case 'sneak_paid': return src ? !!src.sneakPaid && (!rd.turn || src.sneakKey === (src.home || g).turnKey) : undefined;   // (T326 rd.turn: Karai)
@@ -3230,6 +3240,7 @@ function evalRd(g, rd, ctx, src) {
     case 'exw_n': { const o = src || (ctx && ctx.src); if (!o) return false; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(x => x.exiledWith === o && (!rd.type || x.def.types.has(rd.type))).length >= rd.n; }   // T211 (Colfenor's Urn; c5c34c rd.type: Negative Zone Portal)
     case 'exw_types': { const o = src || (ctx && ctx.src); if (!o) return false; const T = new Set(['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery', 'tribal']);   // T211 (Keen-Eyed Curator)
       const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(x => x.exiledWith === o); return new Set(ex.flatMap(x => [...x.def.types].filter(t => T.has(t)))).size >= rd.n; }
+    case 'bfgy_types': return new Set(g.bf.filter(o => !o.phasedOut).flatMap(o => [...((g.chars(o).types) || o.def.types)]).concat(g.you.graveyard.flatMap(o => [...o.def.types]))).size >= rd.n;   // t326 (Happily Ever After)
     case 'gy_types': return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size >= rd.n;
     case 'gy_mvs': { const r = new Set(g.you.graveyard.map(o => o.def.mv || 0)).size >= rd.n; return rd.neg ? !r : r; }
     case 'opp_gy': return g.table ? g.livingOpps().some(p => p.game && p.game.you.graveyard.length >= rd.n) : false;
@@ -3255,6 +3266,9 @@ function evalRd(g, rd, ctx, src) {
     case 'life': return CMP[rd.cmp](g.you.life, rd.n);
     case 'opp_life': { const r = g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= rd.n); return rd.neg ? !r : r; }   // (T326 neg: Vampire Lacerator's "unless an opponent has 10 or less life")
     case 'reveal_or_ctl': { const src = ctx && ctx.src, is = o => o !== src && (F_hasSubOrType(g, o, rd.sub)); return g.bf.some(is) || g.you.hand.some(is); }   // T326 (Dragon's Disciple)
+    case 'atk_subs': { const A = ((g.combat && g.combat.attackers) || []).filter(o => o.zone === 'battlefield'); return rd.subs.every(sb => A.some(o => hasSub(g, o, sb))); }   // t326 (Fearless Swashbuckler)
+    case 'dmg_by_kinds': { const ev = ctx && ctx.evt, o = ev && (ev.obj || ev.to || ((ev.records || [])[0] || {}).to); if (!o) return undefined; const k = g.dmgKey(); if (o.dmgSrcKey !== k) return false; return (o.dmgSrcs || []).some(x => x.ctl === g && ((rd.spell && x.spell) || rd.subs.some(sb => x.subs.includes(sb)))); }   // t326 (Aegar, the Freezing Flame)
+    case 'half_life': return g.you.life * 2 <= STARTING_LIFE;   // t326 (Bane, Lord of Darkness)
     // c5c34c (Jared, Modify Memory, Auntie Ool: read/branch.js): the ability's picked targets / the step before's object / the trigger's object
     case 'evt_spell_pow': { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return undefined; const h = o.home || g; const p = o.zone === 'stack' || o.zone === 'battlefield' ? h.chars(o).power : (o.def.basePower != null ? o.def.basePower : null); if (p == null || !Number.isFinite(p)) return undefined; return CMP[rd.cmp](p, rd.n); }
     case 'ctr_put_self': { if (!src) return undefined; const h = src.home || g; return src.ctrPutKey != null && src.ctrPutKey === (h.table ? h.table.turnId() : h.turnKey); }
