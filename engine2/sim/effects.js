@@ -20062,7 +20062,10 @@ function lifeOp(g, e, ctx) {
         if (cant && !(ctx.couldntWho || []).includes(s === g ? g : lifeGame(g, s))) continue;
         if (rd.oppIf) { const ok = oppIfOk(g, s, rd.oppIf, ctx); if (ok == null) return skip(g, ctx, 'which players: nothing recorded to judge it by'); if (!ok) continue; }
         const n = lifeAmount(g, e, ctx, rd, s);
-        if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
+        // c5c34c (Reanimate, Imp's Mischief): "lose life equal to its / that card's / that spell's mana value" after a step that took
+      // nothing (no target chosen, 608.2b: the spell does nothing): no card, so no life
+      if ((n == null || !Number.isFinite(n)) && !ctx.prevDid && !(ctx.picked && [...ctx.picked.values()].some(v => [].concat(v || []).some(Boolean))) && /\b(?:its|that card'?s|that spell'?s|that creature'?s) mana value\b/i.test(String((e.n && e.n.formula) || e.text || ''))) { g.note(`    ${cardName(ctx)}: nothing was taken, no life changes`); return false; }
+      if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
         if (rd.unlessEither || ctx.punishEither) {   // T27: either way out, that player chooses (Table#punishInstead)
           const hg = s === g ? g : lifeGame(g, s);
           if (!g.table || !hg) return skip(g, ctx, 'lose life unless they sacrifice or discard: no table seat for that player');
@@ -20103,6 +20106,9 @@ function lifeOp(g, e, ctx) {
       const s = lifeSeats(g, e, ctx, rd, 'you')[0];
       if (!s) return false;
       const n = lifeAmount(g, e, ctx, rd, s), h = lifeGame(g, s);
+      // c5c34c (Reanimate, Imp's Mischief): "lose life equal to its / that card's / that spell's mana value" after a step that took
+      // nothing (no target chosen, 608.2b: the spell does nothing): no card, so no life
+      if ((n == null || !Number.isFinite(n)) && !ctx.prevDid && !(ctx.picked && [...ctx.picked.values()].some(v => [].concat(v || []).some(Boolean))) && /\b(?:its|that card'?s|that spell'?s|that creature'?s) mana value\b/i.test(String((e.n && e.n.formula) || e.text || ''))) { g.note(`    ${cardName(ctx)}: nothing was taken, no life changes`); return false; }
       if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
       const can = n <= 0 || (lifeOf(g, s) >= n && (!h || !h.lifeFrozen()));
       let yes = can;

@@ -7314,5 +7314,24 @@ row("Ashaya's Enduring Bond: only with a legendary creature; discover 3 (mana sp
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Reanimate, Imp's Mischief (c5c34c top 20k leftovers)");
+row("Reanimate: op's Serra Angel from op's graveyard onto my battlefield; I lose 5", () => {
+  const H = mk({ me: ['Reanimate', 'Swamp x20'], op: ['Serra Angel', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const sa = H.find('op:Serra Angel', ['library', 'hand', 'command']); op.move(sa, 'graveyard');
+  H.cast('me:Reanimate', { pool: ['B'], aim: sa, keepTurn: true }); H.settle();
+  check('Serra Angel mine', g.bf.some(o => o.def.name === 'Serra Angel'), [sa.zone, H.log(/Reanimate|Serra/i, 4)]);
+  check('I lost 5', g.you.life === 35, [g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Imp's Mischief: op Bolts me; I change the target to op2 and lose 1 (the Bolt's mana value)", () => {
+  const H = mk({ me: ["Imp's Mischief", 'Swamp x20'], op: ['Lightning Bolt', 'Mountain x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  H.respondWith('me', "Imp's Mischief", {});
+  opTurn(H); H.put('op:Lightning Bolt', 'hand'); H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:me', keepTurn: true }); H.settle();
+  check('I lost only 1 (the Bolt went elsewhere)', g.you.life === 39, [g.you.life, op.you.life, op2.you.life, H.log(/Mischief|Bolt|target|life/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
