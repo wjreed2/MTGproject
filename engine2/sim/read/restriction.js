@@ -1037,6 +1037,8 @@ function onceOf(e, a, at, t, def) {
     // T18: "that player / they can't gain life for the rest of the game" (Stigma Lasher: the event's player; Screaming Nemesis: the
     // player its damage was dealt to, ctx.dealtTo): Table lifeBans with turn 'game' (Game#noGain)
     case 'cant_gain_life': if (/^(?:that player|they) can'?t gain life for the rest of the game\.?$/i.test(t.trim())) return { form: 'life_ban', game: true, that: true };
+      // c5 (Flames of the Blood Hand): "If that player or that planeswalker's controller would gain life this turn, that player gains no life instead": the player the damage was dealt to (or the planeswalker's controller), this turn
+      if ((!lc(t).trim() || t === at) && /\bif that player or that planeswalker'?s controller would gain life this turn, that player gains no life instead\.?$/.test(lc(at).trim()) && e.duration === 'eot') return { form: 'life_ban', that: true };
       return (/\bcan'?t gain life\b/i.test(t || at) || (!(t || at).trim() && e.duration === 'eot')) && (!e.duration || e.duration === 'eot' || /this turn/i.test(t || at)) ? { form: 'life_ban' } : null;
     // "You can't lose life this turn" (Courageous Resolve), "Players can't lose life this turn" (Everybody Lives!): Table lossBans
     // with no words in hand (a spell's ability read without its text) the data's kind and duration say it

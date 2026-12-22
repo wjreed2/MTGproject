@@ -259,6 +259,8 @@ function classify(e, rd, w0, at, def, a) {
   if (who0 === 'you' && /^(?:(?:at the beginning of|when|whenever) [^.]*?, )?sacrifice (?:this (?:enchantment|artifact|creature)|~) and take an extra turn after this one$/.test(w) && ((a && a.effects) || []).some(x => x && x.op === 'extra_turn')) return set('self', { who: 'you' });
   // T326 (Doom Foretold): "If that player can't, they discard a card, …, then you sacrifice this enchantment": the list's last part
   if (/^if that player can'?t, they discard a card, [^.]*, then you sacrifice this enchantment$/.test(w)) return set('self', { who: 'you' });
+  // c5 (Kathari Bomber): "When this creature deals combat damage to a player, create two … tokens and sacrifice this creature"
+  if (who0 === 'you' && /^(?:when(?:ever)? [^,.]*, )?create [^.]*? tokens? and sacrifice (?:this creature|~)$/.test(w) && ((a && a.effects) || []).some(x => x && x.op === 'create_token')) return set('self', { who: 'you' });
   // Braids, Arisen Nightmare (effects.js braidsEnd reads the whole ability)
   if (/each opponent may sacrifice a permanent (?:of their choice )?that shares a card type with it/.test(at)) return set('braids');
   // T40: "Separate all permanents target player controls into two piles. That player sacrifices all permanents in the pile of

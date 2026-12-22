@@ -365,7 +365,8 @@ function classify(e, rd, w0, at, def, a) {
       else rd.unless = { mana: um[4].toUpperCase() };
       if (um.input === cond) rd.condRead = true; else w = w.slice(0, um.index);
       if (cond && /^unless /.test(cond)) rd.condRead = true;   // the same words filed as the data's condition too: read here
-    } else if (/^unless /.test(cond)) w = w.replace(/ unless .*$/, '');   // "unless there are seven or more cards in your graveyard": a condition of the game, the data's own: runList's condition gate checks it (or records the gap)
+    } else if (/^unless /.test(cond)) w = w.replace(/ unless .*$/, '');
+    else if (/^if /.test(cond) && w.endsWith(' ' + cond.replace(/\.$/, ''))) w = w.slice(0, w.length - cond.replace(/\.$/, '').length - 1);   // c5 (Triumph of Cruelty): "… discards a card if you control the creature with the greatest power …": the data's condition, runList's gate checks it   // "unless there are seven or more cards in your graveyard": a condition of the game, the data's own: runList's condition gate checks it (or records the gap)
     else if (/ unless /.test(w)) {
       // Shoreline Looter: "Then discard a card unless there are seven or more cards in your graveyard" filed as a branch holding
       // the discard: the branch checks it

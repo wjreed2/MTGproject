@@ -11351,9 +11351,12 @@ class Game {
     for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const src of h.bf) {
       if (src.neutered || src.faceDown) continue;
       for (const r of src.def.restrictions || []) if (r.kind === 'cant_untap') { const rd = RS.cardRead(r, src.def); if (rd.untap) card.push({ src, h, x: rd.untap }); }
+      // c5 (Temporal Distortion): "Each permanent with an hourglass counter on it doesn't untap during its controller's untap step"
+      for (const a of src.def.abilities || []) { const m = a && a.kind === 'static' && /^each permanent with an? ([a-z]+) counter on it doesn'?t untap during its controller'?s untap step\.?$/i.exec(String(a.text || '').trim()); if (m) card.push({ src, h, x: { who: 'all', kinds: ['permanent'], ctr: m[1].toLowerCase() } }); }
     }
     const cardHeld = o => card.some(({ src, h, x }) => {
       if (x.who === 'self' ? o !== src : x.who === 'enchanted' ? src.attachedTo !== o : !((x.kinds || []).some(k => k === 'permanent' || (k === 'creature' ? this.isCreature(o) : k === 'land' ? o.def.isLand : o.def.types.has(k))) && (!x.colour || (o.def.colors || []).includes(x.colour)))) return false;
+      if (x.ctr && !(((o.counters || {})[x.ctr] || 0) > 0)) return false;
       const c = x.when; if (!c) return true;
       const v = c.counter ? ((src.counters || {})[c.counter] || 0) > 0 : F.condition(h, { text: c.branch }, { src }) === true;
       return c.on ? v : !v;

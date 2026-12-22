@@ -8132,7 +8132,7 @@ const OPS = {
       if (rd.from === 'aimed') { const os = [...new Set([...((ctx.picked && ctx.picked.values()) || [])].flat().filter(o => o && o.def))]; objs = os.length === 1 && os[0].zone === 'battlefield' ? os : []; }   // trip3 (Systems Override): the ability's one target
       else if (rd.from === 'granter') {  const gr = ctx.granter; objs = gr && gr.zone === 'battlefield' ? [gr] : []; }   // T326: Heliod's Punishment
       else if (rd.from === 'self') objs = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : (ctx.src && rd.kind === 'time' && ctx.src.zone === 'exile' ? [ctx.src] : []);
-      else if (rd.from === 'each') { const tf = (e.target && e.target.object) || {}; const T = g.table; const all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf; objs = all.filter(o => (tf.controller !== 'you' || (o.home || g) === g) && F.matches(o.home || g, Object.assign({}, tf, { controller: null, all: null, types: tf.types && tf.types.length ? tf.types : null }, rd.them ? { text: null } : {}), o, ctx.src)); }   // (T326 rd.them: the data's text is the counters' words, not a filter)
+      else if (rd.from === 'each') { const tf = (e.target && e.target.object) || {}; const T = g.table; const evH = rd.evtCtl ? ((ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || g) : null; const all = evH ? evH.bf.filter(o => (o.home || evH) === evH) : T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf; objs = all.filter(o => (tf.controller !== 'you' || (o.home || g) === g) && F.matches(o.home || g, Object.assign({}, tf, { controller: null, all: null, types: tf.types && tf.types.length ? tf.types : null }, rd.them ? { text: null } : {}), o, ctx.src)); }   // (T326 rd.them: the data's text is the counters' words, not a filter)
       else if (rd.from === 'own_one') {   // T218 (Sanctuary Warden): one of its controller's permanents of rd.types with a counter, chosen
         const typeOk = o => rd.types.some(t => t === 'permanent' || o.def.types.has(t) || (t === 'creature' && g.isCreature(o)));
         const cands = g.bf.filter(o => (o.home || g) === g && !o.phasedOut && typeOk(o) && Object.values(o.counters || {}).some(k => k > 0));
@@ -16512,6 +16512,16 @@ function removal(g, e, ctx, act) {
     const rf = xr.randOf;
     const okN = (o, nl) => o.zone === 'battlefield' && !o.phasedOut && !(nl && o.def.types.has('land'));
     const picks = chosen(g, e, ctx, () => {
+      if (rf.anyN) {   // c5 (Wild Swing): exactly N targets among any players' permanents but the kind named; the AI names others' first (603.3d: fewer, no cast)
+        const okA = o => o.zone === 'battlefield' && !o.phasedOut && !o.def.types.has(rf.notType);
+        const theirs = g.table ? g.foreignBf().filter(o => okA(o) && !hexBars(g, o) && !(o.home || g).hasKw(o, 'shroud')) : [];
+        const mine = g.bf.filter(o => okA(o) && !g.hasKw(o, 'shroud'));
+        if (theirs.length + mine.length < rf.anyN) return [];
+        const opp = theirs.length ? (g.pilot.chooseEnemyTargets(g, theirs, Math.min(rf.anyN, theirs.length), 'destroy', null, false, true) || []).filter(o => theirs.includes(o)) : [];
+        const rest = rf.anyN - opp.length, own = rest > 0 ? [].concat((g.isHuman ? g.pilot.chooseOwnTargets(g, mine, rest, { op: 'destroy', src: ctx.src }) : g.pilot.chooseSacrifice(g, mine, rest, ctx.src)) || []).filter(o => mine.includes(o)) : [];
+        const all = opp.slice(0, rf.anyN).concat(own.slice(0, rest));
+        return all.length === rf.anyN ? all : [];
+      }
       const mine = g.bf.filter(o => okN(o, rf.mineNonland) && !g.hasKw(o, 'shroud'));
       if (!mine.length) return [];                                         // 603.3d: the one required target can't be chosen
       const own = g.isHuman ? g.pilot.chooseOwnTargets(g, mine, 1, { op: 'destroy', src: ctx.src }) : g.pilot.chooseSacrifice(g, mine, 1, ctx.src);

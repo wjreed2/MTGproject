@@ -9165,5 +9165,101 @@ row("Fearsome Temper on Hill Giant (5/5): before the ability op's Craw Wurm may 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Bloodcrazed Hoplite (c5c34c catalog: heroic \"spell that targets this creature\")");
+row("Bloodcrazed Hoplite: Giant Growth on it puts a +1/+1 counter on it (heroic), which removes a +1/+1 counter from op's Craw Wurm", () => {
+  const H = mk({ me: ['Hill Giant', 'Bloodcrazed Hoplite', 'Giant Growth', 'Forest x30'], op: ['Craw Wurm', 'Forest x5'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const bh = H.put('me:Bloodcrazed Hoplite'), cw = H.put('op:Craw Wurm'); H.settle(); cw.counters = { '+1/+1': 2 }; H.settle();
+  c5me5(H, g); g.you.pool.push('G'); H.cast('me:Giant Growth', { keepTurn: true, aim: bh }); H.settle();
+  check('Hoplite +1 counter; the Wurm down to one', (bh.counters || {})['+1/+1'] === 1 && (cw.counters || {})['+1/+1'] === 1, [bh.counters, cw.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Temporal Distortion (c5c34c catalog: hourglass counters only from that player's permanents)");
+row("Temporal Distortion: my tapped Island with an hourglass counter stays tapped through my untap step; my upkeep removes my counters, not op's", () => {
+  const H = mk({ me: ['Hill Giant', 'Temporal Distortion', 'Island x30'], op: ['Forest x10'], op2: [] }, { ai: true, cards });
+  H.put('me:Temporal Distortion'); const isl = H.put('me:Island'), fo = H.put('op:Forest'); H.settle();
+  isl.tapped = true; isl.counters = { hourglass: 1 }; fo.tapped = true; fo.counters = { hourglass: 1 };
+  H.turn('me', {});
+  check('Island still tapped, its counter gone', isl.tapped === true && !((isl.counters || {}).hourglass), [isl.tapped, isl.counters]);
+  check("op's Forest keeps its counter", (fo.counters || {}).hourglass === 1, fo.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Kathari Bomber (c5c34c catalog: \"create two Goblins and sacrifice this creature\")");
+row("Kathari Bomber: unblocked, it deals combat damage, makes two 1/1 Goblins and is sacrificed", () => {
+  const H = mk({ me: ['Hill Giant', 'Kathari Bomber', 'Mountain x30'], op: ['Forest x10'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const kb = H.put('me:Kathari Bomber'); H.settle(); kb.sick = false; kb.summoningSick = false;
+  H.turn('me', { attack: [['me:Kathari Bomber', 'op']] });
+  const gob = g.bf.filter(o => /Goblin/.test(o.def.name || '') && o !== kb);
+  check('two Goblins; the Bomber in the graveyard', gob.length === 2 && kb.zone === 'graveyard', [gob.length, kb.zone, H.log(/Bomber|Goblin/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Parasitic Grasp (c5c34c catalog: cleave's \"target [Human] creature\")");
+row("Parasitic Grasp: cast normally it kills op's Elite Vanguard (a Human) and I gain 3; cast for cleave it kills op's Hill Giant", () => {
+  for (const cleave of [false, true]) {
+    const H = mk({ me: ['Hill Giant', 'Parasitic Grasp', 'Swamp x30'], op: ['Elite Vanguard', 'Hill Giant', 'Forest x5'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const ev = H.put('op:Elite Vanguard'), hg = H.put('op:Hill Giant'); H.settle(); c5me5(H, g); const life = g.you.life;
+    const tgt = cleave ? hg : ev;
+    H.cast('me:Parasitic Grasp', cleave ? { mode: 'cleave', pool: ['B', 'B', 'C'], keepTurn: true, aim: tgt } : { pool: ['B', 'C'], keepTurn: true, aim: tgt }); H.settle();
+    check((cleave ? 'cleave: Hill Giant' : 'normal: Elite Vanguard') + ' dies; I gain 3', tgt.zone === 'graveyard' && g.you.life === life + 3, [tgt.zone, g.you.life, life, H.log(/Grasp/i, 5)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row("Parasitic Grasp cast normally finds no Human: op's Hill Giant (the only creature) lives", () => {
+  const H = mk({ me: ['Hill Giant', 'Parasitic Grasp', 'Swamp x30'], op: ['Hill Giant', 'Forest x5'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const hg = H.put('op:Hill Giant'); H.settle(); c5me5(H, g);
+  H.cast('me:Parasitic Grasp', { pool: ['B', 'C'], keepTurn: true }); H.settle();
+  check('Hill Giant still on the battlefield', hg.zone === 'battlefield' && !hg.damage, [hg.zone, hg.damage, H.log(/Grasp/i, 4)]);
+});
+
+console.log("Clockwork Vorrac (c5c34c catalog: the Beetle's \"remove a +1/+1 counter from it at end of combat\")");
+row("Clockwork Vorrac: enters with four counters; attacking loses one at end of combat", () => {
+  const H = mk({ me: ['Hill Giant', 'Clockwork Vorrac', 'Forest x30'], op: ['Forest x10'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const cv = H.put('me:Clockwork Vorrac'); H.settle(); const c0 = (cv.counters || {})['+1/+1']; cv.sick = false; cv.summoningSick = false;
+  H.turn('me', { attack: [['me:Clockwork Vorrac', 'op']] });
+  check('four, then three after the attack', c0 === 4 && (cv.counters || {})['+1/+1'] === 3, [c0, cv.counters, H.log(/Vorrac/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Wild Swing (c5c34c catalog: three targets, one destroyed at random)");
+row("Wild Swing: three of op's creatures are its targets; exactly one of them is destroyed", () => {
+  const H = mk({ me: ['Hill Giant', 'Wild Swing', 'Mountain x30'], op: ['Hill Giant x3', 'Forest x5'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const cs = [H.put('op:Hill Giant'), H.put('op:Hill Giant'), H.put('op:Hill Giant')]; H.settle(); c5me5(H, g);
+  H.cast('me:Wild Swing', { pool: ['R', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('one of the three gone, two left', cs.filter(o => o.zone === 'graveyard').length === 1 && cs.filter(o => o.zone === 'battlefield').length === 2, [cs.map(o => o.zone), H.log(/Wild Swing|random/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Wild Swing with only two nonenchantment permanents on the table destroys nothing (three targets are needed)", () => {
+  const H = mk({ me: ['Hill Giant', 'Wild Swing', 'Mountain x30'], op: ['Hill Giant x2', 'Forest x5'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const cs = [H.put('op:Hill Giant'), H.put('op:Hill Giant')]; H.settle(); c5me5(H, g);
+  const r = H.cast('me:Wild Swing', { pool: ['R', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('both Giants live', cs.every(o => o.zone === 'battlefield'), [r && r.zone, g.bf.length, cs.map(o => o.zone), H.log(/Wild Swing/i, 4)]);
+});
+
+console.log("Flames of the Blood Hand (c5c34c catalog: \"that player gains no life instead\" this turn)");
+row("Flames of the Blood Hand at op: 4 damage, and op gains no life this turn (Healing Salve does nothing); I still can", () => {
+  const H = mk({ me: ['Hill Giant', 'Flames of the Blood Hand', 'Mountain x30'], op: ['Healing Salve', 'Forest x5'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  H.settle(); c5me5(H, g); const l0 = op.you.life;
+  H.cast('me:Flames of the Blood Hand', { pool: ['R', 'R', 'C'], keepTurn: true, aim: op }); H.settle();
+  check('op took 4', op.you.life === l0 - 4, [op.you.life, l0, H.log(/Flames/i, 5)]);
+  op.gainLife(3); g.gainLife(2);
+  check('op gains nothing; I gain 2', op.you.life === l0 - 4 && g.you.life === 42, [op.you.life, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Triumph of Cruelty (c5c34c catalog: the discard's \"if you control the creature with the greatest power\")");
+row("Triumph of Cruelty: with my Craw Wurm the biggest, op discards at my upkeep; with op's Craw Wurm bigger than my Hill Giant, no discard", () => {
+  for (const mine of [true, false]) {
+    const H = mk({ me: ['Hill Giant', 'Triumph of Cruelty', 'Craw Wurm', 'Swamp x30'], op: ['Craw Wurm', 'Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    H.put('me:Triumph of Cruelty'); if (mine) { H.put('me:Craw Wurm'); H.put('op:Hill Giant'); } else { H.put('me:Hill Giant'); H.put('op:Craw Wurm'); } H.settle();
+    H.put('op:Forest', 'hand'); H.put('op:Forest', 'hand'); const h0 = op.you.hand.length, gy0 = op.you.graveyard.length;
+    H.turn('me', {});
+    const d = op.you.graveyard.length - gy0;
+    check(mine ? 'op discarded one' : 'op discarded none', mine ? d === 1 : d === 0, [d, h0, op.you.hand.length, H.log(/Triumph|discard/i, 5)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
