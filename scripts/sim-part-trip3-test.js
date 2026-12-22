@@ -7220,6 +7220,125 @@ row('Homarid (2/2): 1 tide counter: 1/1; 2: 2/2; 3: 3/3; the 4th removes them al
   check('1/1, 2/2, 3/3, then 2/2 with none', c && JSON.stringify(seen) === JSON.stringify([[1, 1, 1], [2, 2, 2], [3, 3, 3], [2, 2, 0]]), [!!c, seen, H.log(/Homarid|tide/i, 8)]);
   check('no gaps', !H.skips().length, H.skips());
 });
+row('Pinpoint Avalanche: op\'s Hill Giant under a Healing Salve shield (prevent 3) still takes all 4 and dies', () => {
+  const H = mk({ me: ['Pinpoint Avalanche', 'Healing Salve'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('op:Hill Giant'); H.settle();
+  g.pilot.chooseAnyTarget = () => ({ obj: hg });
+  const s = H.cast('me:Healing Salve', { aim: 'op:Hill Giant', modes: [1], keepTurn: true }); H.settle();
+  const c = H.cast('me:Pinpoint Avalanche', { aim: 'op:Hill Giant' }); H.settle();
+  check('shield up, Giant still died', s && c && H.log(/is prevented/i, 3).length && hg.zone !== 'battlefield', [!!s, !!c, hg.zone, hg.damage, H.log(/Salve|Avalanche|prevent|damage|Giant/i, 8)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Grizzled Wolverine (2/2): unblocked, {R} can\'t be activated in declare blockers; blocked by op\'s Hill Giant, {R} makes it 4/2 and the Giant dies', () => {
+  const H = mk({ me: ['Grizzled Wolverine'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const gw = H.put('me:Grizzled Wolverine'); const hg = H.put('op:Hill Giant'); H.settle();
+  let did = null, free = null;
+  const r0 = g.pilot.respond;
+  g.pilot.respond = function (...a) { if (g.table.step === 'blockers' && free === null && gw.attacking) free = !!g.activatable(gw, gw.def.activated[0]); return r0.apply(this, a); };
+  H.turn('me', { attack: [['me:Grizzled Wolverine', 'op2']] });
+  check('unblocked: not activatable in declare blockers', free === false, [free, H.log(/Wolverine|attack/i, 4)]);
+  H.turn('op', {}); H.turn('op2', {});
+  g.pilot.respond = function (...a) { if (g.table.step === 'blockers' && did === null && gw.attacking) did = !!H.activate('me:Grizzled Wolverine', 0, { pool: 'R', keepTurn: true }); return r0.apply(this, a); };
+  H.turn('me', { attack: [['me:Grizzled Wolverine', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Grizzled Wolverine' } } });
+  check('pumped while blocked; Giant died', did && hg.zone !== 'battlefield', [did, hg.zone, gw.zone, H.log(/Wolverine|Giant|damage/i, 8)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Disorder: op\'s Savannah Lions (white) dies and op takes 2; op\'s Hill Giant, op2 (Grizzly Bears only) and I take nothing', () => {
+  const H = mk({ me: ['Disorder'], op: ['Savannah Lions', 'Hill Giant'], op2: ['Grizzly Bears'] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'), go2 = H.G('op2'); const sl = H.put('op:Savannah Lions'), hg = H.put('op:Hill Giant'), gb = H.put('op2:Grizzly Bears'); H.settle();
+  const l = [g.you.life, go.you.life, go2.you.life];
+  const c = H.cast('me:Disorder'); H.settle();
+  check('Lions dead; op -2; others unhurt', c && sl.zone !== 'battlefield' && hg.zone === 'battlefield' && !hg.damage && gb.zone === 'battlefield' && go.you.life === l[1] - 2 && g.you.life === l[0] && go2.you.life === l[2], [!!c, sl.zone, hg.damage, l, [g.you.life, go.you.life, go2.you.life], H.log(/Disorder|damage/i, 8)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Storm Elemental (3/4): exiling a Snow-Covered Island from the top makes it 4/5; exiling a plain Island adds nothing', () => {
+  const H = mk({ me: ['Storm Elemental', 'Snow-Covered Island', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const se = H.put('me:Storm Elemental'); H.settle();
+  const top = n => { const o = H.put('me:' + n, 'library'); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); return o; };
+  const si = top('Snow-Covered Island');
+  const a = H.activate('me:Storm Elemental', 1, { pool: 'U', keepTurn: true }); H.settle();
+  check('snow land exiled: 4/5', a && si.zone === 'exile' && g.chars(se).power === 4 && g.chars(se).toughness === 5, [!!a, si.zone, g.chars(se).power, H.log(/Storm|exile/i, 6)]);
+  const is = top('Island');
+  const b = H.activate('me:Storm Elemental', 1, { pool: 'U', keepTurn: true }); H.settle();
+  check('plain Island exiled: still 4/5', b && is.zone === 'exile' && g.chars(se).power === 4, [!!b, is.zone, g.chars(se).power]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Matopi Golem (3/3): regenerated from Doom Blade, it gets a -1/-1 counter: a tapped 2/2', () => {
+  const H = mk({ me: ['Matopi Golem'], op: ['Doom Blade'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mg = H.put('me:Matopi Golem'); H.settle();
+  const a = H.activate('me:Matopi Golem', 0, { pool: 'C', keepTurn: true }); H.settle();
+  const b = H.cast('op:Doom Blade', { aim: 'me:Matopi Golem', keepTurn: true }); H.settle();
+  check('regenerated: tapped 2/2 with a -1/-1 counter', a && b && mg.zone === 'battlefield' && mg.tapped && g.chars(mg).power === 2 && (mg.counters || {})['-1/-1'] === 1, [!!a, !!b, mg.zone, mg.tapped, g.chars(mg).power, mg.counters, H.log(/Matopi|regenerat|counter|Blade/i, 8)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Rampaging Cyclops (4/4): blocked by Grizzly Bears alone it stays 4/4; next turn, blocked by Savannah Lions and Hill Giant it is 2/4', () => {
+  const H = mk({ me: ['Rampaging Cyclops'], op: ['Grizzly Bears', 'Savannah Lions', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const rc = H.put('me:Rampaging Cyclops'); const gb = H.put('op:Grizzly Bears'), sl = H.put('op:Savannah Lions'); H.settle();
+  let p1 = null, p2 = null; const r0 = g.pilot.respond;
+  g.pilot.respond = function (...a) { if (g.table.step === 'blockers' && p1 === null && rc.attacking) p1 = g.chars(rc).power; return r0.apply(this, a); };
+  H.turn('me', { attack: [['me:Rampaging Cyclops', 'op']] }, { op: { blocks: { 'op:Grizzly Bears': 'me:Rampaging Cyclops' } } });
+  H.turn('op', {}); H.turn('op2', {});
+  const sl2 = sl.zone === 'battlefield' ? sl : null; const hg = H.put('op:Hill Giant'); H.settle();
+  g.pilot.respond = function (...a) { if (g.table.step === 'blockers' && p2 === null && rc.attacking) p2 = g.chars(rc).power; return r0.apply(this, a); };
+  H.turn('me', { attack: [['me:Rampaging Cyclops', 'op']] }, { op: { blocks: { 'op:Savannah Lions': 'me:Rampaging Cyclops', 'op:Hill Giant': 'me:Rampaging Cyclops' } } });
+  check('one blocker: 4; two blockers: 2', p1 === 4 && p2 === 2, [p1, p2, !!sl2, H.log(/Cyclops|block/i, 8)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Parallax Inhibitor: sacrificed, it puts a fade counter on my Blastoderm and my Parallax Wave (fading), not on my Grizzly Bears or op\'s Blastoderm', () => {
+  const H = mk({ me: ['Parallax Inhibitor', 'Blastoderm', 'Parallax Wave', 'Grizzly Bears'], op: ['Blastoderm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Parallax Inhibitor'); const bd = H.put('me:Blastoderm'), pw = H.put('me:Parallax Wave'), gb = H.put('me:Grizzly Bears'), ob = H.put('op:Blastoderm'); H.settle();
+  const f = o => (o.counters || {}).fade || 0; const b0 = [f(bd), f(pw), f(gb), f(ob)];
+  const a = H.activate('me:Parallax Inhibitor', 0, { pool: 'C', keepTurn: true }); H.settle();
+  check('fade +1 on mine with fading only', a && f(bd) === b0[0] + 1 && f(pw) === b0[1] + 1 && f(gb) === 0 && f(ob) === b0[3], [!!a, b0, [f(bd), f(pw), f(gb), f(ob)], H.log(/Inhibitor|fade/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Ironclaw Curse on op\'s Hill Giant: a 3/2; it can\'t block my Grizzly Bears (power 2 >= 2) but can block my Llanowar Elves (power 1)', () => {
+  const H = mk({ me: ['Ironclaw Curse', 'Grizzly Bears', 'Llanowar Elves'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'); const hg = H.put('op:Hill Giant'); const gb = H.put('me:Grizzly Bears'), le = H.put('me:Llanowar Elves'); H.settle();
+  const c = H.cast('me:Ironclaw Curse', { aim: 'op:Hill Giant' }); H.settle();
+  check('3/2', c && go.chars(hg).toughness === 2, [!!c, go.chars(hg)]);
+  const w1 = g.table.cardBlockWhy(go, hg, g, gb), w2 = g.table.cardBlockWhy(go, hg, g, le);
+  check('can\'t block Bears; can block Elves', !!w1 && !w2, [w1, w2]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Sound the Call: the first Wolf is 2/2 (one Sound the Call in a graveyard); after a second, both Wolves are 3/3; one in op\'s graveyard makes them 4/4', () => {
+  const H = mk({ me: ['Sound the Call', 'Sound the Call'], op: ['Sound the Call'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const wolves = () => g.bf.filter(o => o.def.name === 'Wolf' && o.isToken);
+  const c1 = H.cast('me:Sound the Call'); H.settle();
+  const p1 = wolves().map(o => g.chars(o).power);
+  const c2 = H.cast('me:Sound the Call'); H.settle();
+  const p2 = wolves().map(o => g.chars(o).power);
+  H.put('op:Sound the Call', 'graveyard'); g.dirty(); H.settle();
+  const p3 = wolves().map(o => [g.chars(o).power, g.chars(o).toughness]);
+  check('2; 3,3; 4/4 x2', c1 && c2 && JSON.stringify(p1) === '[2]' && JSON.stringify(p2) === '[3,3]' && JSON.stringify(p3) === '[[4,4],[4,4]]', [!!c1, !!c2, p1, p2, p3, H.log(/Sound|Wolf/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Cut the Tethers: op\'s Kami of Ancient Law (a Spirit; op has no mana for {3}) returns to op\'s hand; op\'s Grizzly Bears stays', () => {
+  const H = mk({ me: ['Cut the Tethers'], op: ['Kami of Ancient Law', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const k = H.put('op:Kami of Ancient Law'), gb = H.put('op:Grizzly Bears'); H.settle();
+  const c = H.cast('me:Cut the Tethers'); H.settle();
+  check('Kami bounced; Bears stay', c && k.zone === 'hand' && gb.zone === 'battlefield', [!!c, k.zone, gb.zone, H.log(/Tethers|Kami|pays|return/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Cut the Tethers: op with three untapped Forests pays {3} and keeps its Kami of Ancient Law', () => {
+  const H = mk({ me: ['Cut the Tethers'], op: ['Kami of Ancient Law', 'Forest', 'Forest', 'Forest'], op2: [] }, { ai: true, cards });
+  const k = H.put('op:Kami of Ancient Law'); for (let i = 0; i < 3; i++) H.put('op:Forest'); H.settle();
+  const c = H.cast('me:Cut the Tethers'); H.settle();
+  check('Kami stays; op paid', c && k.zone === 'battlefield' && H.G('op').bf.filter(o => o.def.name === 'Forest' && o.tapped).length === 3, [!!c, k.zone, H.log(/Tethers|Kami|pays|return/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Mtenda Lion (2/1) attacks: op with an untapped Island pays {U} and takes no damage; op2 with no Island pays nothing and takes 2', () => {
+  const H = mk({ me: ['Mtenda Lion'], op: ['Island'], op2: [] }, { ai: true, cards });
+  const go = H.G('op'), go2 = H.G('op2'); const ml = H.put('me:Mtenda Lion'); const is = H.put('op:Island'); H.settle();
+  const l0 = go.you.life;
+  H.turn('me', { attack: [['me:Mtenda Lion', 'op']] });
+  check('op paid {U}: no damage', is.tapped && go.you.life === l0, [is.tapped, l0, go.you.life, H.log(/Mtenda|pays|prevent|damage/i, 8)]);
+  H.turn('op', {}); H.turn('op2', {});
+  const l2 = go2.you.life;
+  H.turn('me', { attack: [['me:Mtenda Lion', 'op2']] });
+  check('op2 could not pay: took 2', go2.you.life === l2 - 2, [l2, go2.you.life, H.log(/Mtenda|pays|prevent|damage/i, 8)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

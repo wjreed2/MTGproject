@@ -21642,6 +21642,7 @@ function dealDamage(g, e, ctx) {
       if (ea.players === 'bid_high') { const B = ctx.bids; if (!B) return skip(g, ctx, 'damage: the highest number: no numbers revealed'); for (const [h, n] of B.by) if (n === B.high && !h.eliminated) to.push({ pick: h === g ? { self: true } : { opp: g.opps.find(p => p.game === h) } }); }   // T344
       if (ea.players === 'sac_sub') { const sb = ctx.sacrificedBy; if (sb) for (const [h, os] of sb) if ((os || []).some(o => (o.def.subLc || [...(o.def.subtypes || [])].map(x => String(x).toLowerCase())).includes(ea.sub))) to.push({ pick: h === g ? { self: true } : { opp: g.livingOpps().find(p => p.game === h) } }); to = to.filter(r => r.pick.self || r.pick.opp); }   // T326 (Desolation)
       if (ea.players === 'opps_more_lands') { const nl = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.def.isLand || o.def.types.has('land'))).length, mine = nl(g); for (const p of g.livingOpps()) if (nl(p.game) > mine) to.push({ pick: { opp: p } }); }   // T326 (Spiteful Repossession)
+      if (ea.players === 'ctl_colour') { const hasC = h => h.bf.some(o => (o.home || h) === h && o.zone === 'battlefield' && !o.phasedOut && F.matches(h, { types: ['creature'], colors: [ea.colour] }, o, ctx.src)); if (hasC(g)) to.push({ pick: { self: true } }); for (const p of g.livingOpps()) if (hasC(p.game)) to.push({ pick: { opp: p } }); }   // e3e415 (Disorder)
       if (ea.players === 'not_max_speed') { if (!((g.speed || 0) >= 4)) to.push({ pick: { self: true } }); for (const p of g.livingOpps()) if (!((p.game.speed || 0) >= 4)) to.push({ pick: { opp: p } }); }   // Outpace Oblivion
       if (ea.players === 'opps_chose') { const by = ctx.votes && ctx.votes.byVoter; if (!by) return skip(g, ctx, 'damage: who chose ' + ea.opt + ': no choices made'); for (const p of g.livingOpps()) if (by.some(x => x.voter === p.game && x.vote === ea.opt)) to.push({ pick: { opp: p } }); }   // T344
       if (ea.players === 'opps_discarded') { if (!ctx.discardedBy) return skip(g, ctx, 'damage: who discarded this way: nothing recorded'); for (const p of g.livingOpps()) if ((ctx.discardedBy.get(p.game) || []).length) to.push({ pick: { opp: p } }); }
@@ -22633,7 +22634,7 @@ function runList0(g, list, ctx) {
     { const op = e.condition && RB.read(e.condition);
       if (op && op.k === 'other_pays') {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
-        const ev = ctx.evt || {}, h = op.who === 'about' ? aboutPayer(g, ctx) : (ev.opp && ev.opp.game) || (ev.player && ev.player.game) || g, tk = String(e.condition.text);
+        const ev = ctx.evt || {}, dfp = op.who === 'defending' && ctx.src && g.attackPlan && g.attackPlan.get(ctx.src), h = op.who === 'about' ? aboutPayer(g, ctx) : op.who === 'defending' ? ((dfp && dfp.game) || (ev.opp && ev.opp.game) || null) : (ev.opp && ev.opp.game) || (ev.player && ev.player.game) || g, tk = String(e.condition.text);   // (e3e415 Mtenda Lion: who 'defending')
         if (!h) { ctx.prevDid = false; ctx.otherPaid = false; ctx.lastCond = false; continue; }
         let yes;
         if (ctx.otherOnce && ctx.otherOnce.has(tk)) yes = ctx.otherOnce.get(tk);   // one payment for the sentence (two effects, one condition)

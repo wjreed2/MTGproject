@@ -412,6 +412,8 @@ const READ = [
   // e3e415 (Big Winner, Scared Stiff, Sanguine Sipper): "as long as you control a stickered permanent": no player brings a sticker
   // sheet here (filter.js stickerVowels), so no permanent has a sticker (obj.stickers, should one ever be put)
   [/^(?:if|as long as) you control a stickered permanent$/, () => ({ k: 'stickered' })],
+  // e3e415 (Rampaging Cyclops): "as long as two or more creatures are blocking it": that many blockers on it now
+  [/^(?:if|as long as) (two|three|four) or more creatures are blocking (?:it|this creature)$/, m => ({ k: 'state', who: 'self', what: 'blockers_n', n: num(m[1]) })],
   // e3e415 (Necra Sanctuary): "if you don't control both a green permanent and a white permanent": either one missing
   [/^if you (?:don'?t|do not) control both (an? [a-z]+ permanent) and (an? [a-z]+ permanent)$/, m => ({ k: 'either', parts: [{ k: 'control', clause: m[1], neg: true }, { k: 'control', clause: m[2], neg: true }] })],
   [/^if you (?:don'?t|do not) control (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1], neg: true })],
@@ -963,6 +965,8 @@ const READ = [
   [/^(?:then )?(?:that player or that permanent'?s controller|that (?:creature|permanent)'?s controller) may pay ((?:\{(?:\d+|[wubrgc])\})+)(?:\. if the player does)?$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase(), life: 0, who: 'about' })],
   [/^(?:that player|they) may pay ((?:\{(?:\d+|[wubrgc])\})+)(?: or (\d+) life)?\. if (?:the player does|they do)$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase(), life: m[2] ? +m[2] : 0 })],   // ("{R}{R} or 2 life": Emberwilde Djinn)
   [/^(?:that player|they) may pay \{(\d+)\}\. if (?:the player|they) (?:doesn'?t|don'?t)$/, m => ({ k: 'tax_may', n: +m[1] })],
+  // e3e415 (Mtenda Lion): "Whenever this creature attacks, defending player may pay {U}. If that player does, …": the player it attacks
+  [/^defending player may pay ((?:\{(?:\d+|[wubrgc])\})+)\. if that player does$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase(), life: 0, who: 'defending' })],
   // P33h: "If the sacrificed creature was a Human" (Falkenrath Aristocrat), "was legendary" (Nasty End), "If the sacrificed
   // permanent was an artifact" (Foundry Helix): the permanent sacrificed to pay for this (an activation's cost: ctx.sacrificed;
   // a spell's additional cost: the spell's sacrificedFor), as it last existed on the battlefield (its card's types)
@@ -1290,6 +1294,7 @@ const READ_TAIL = [
   // T23: "Tromokratis has hexproof unless it's attacking or blocking": the permanent itself, negated
   [/^unless (?:it'?s|it is|this creature is) (attacking or blocking|attacking|blocking)$/, m => ({ k: 'state', who: 'self', what: m[1] === 'attacking or blocking' ? 'in_combat' : m[1], neg: true })],
   [/^if this creature is blocked$/, () => ({ k: 'state', who: 'self', what: 'blocked' })],
+  [/^if at least one creature is blocking this creature$/, () => ({ k: 'state', who: 'self', what: 'has_blockers' })],   // e3e415 (Grizzled Wolverine): a blocker still there
   // "if this card is suspended" (Greater Gargadon, 702.62b), "if you own a card in exile" (Dreadlight Monstrosity)
   [/^if this card is suspended$/, () => ({ k: 'self_suspended' })],
   [/^if you own a card in exile$/, () => ({ k: 'own_exile' })],

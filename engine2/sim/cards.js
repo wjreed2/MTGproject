@@ -3574,6 +3574,10 @@ function tokenDef(spec) {
   // two rules of the sentence as the card entries read/restriction.js blkCard / attCard read (Table#canBlock)
   { const nb = /^this token can'?t block or be blocked by (non-[a-z]+ creatures)\.?$/i.exec(String(spec.abilities_text || '').trim());
     if (nb && !tokAbs) { const t1 = "This creature can't block or be blocked by " + nb[1] + '.'; def.restrictions.push({ kind: 'cant_block', text: t1 }, { kind: 'cant_be_blocked', text: t1 }); tokAbs = []; } }
+  // e3e415 (Sound the Call's Wolf): "This token gets +1/+1 for each card named <name> in each graveyard.": a static self-pump by that
+  // count (the card's own data shape, Rite of Flame's "for each card named … in each graveyard")
+  { const fm = !tokAbs && /^["\u201c]?this (?:token|creature) gets \+1\/\+1 for each card named ([^."]+) in each graveyard\.?["\u201d]?$/i.exec(String(spec.abilities_text || '').trim());
+    if (fm) { const tx = String(spec.abilities_text).replace(/^["\u201c]|["\u201d]$/g, '').trim(); tokAbs = [{ kind: 'static', layer: { layer: 7, sublayer: 'b' }, effects: [{ op: 'pump', n: { kind: 'count', of: { named: fm[1], zone: 'graveyard', allGy: true } }, target: { who: 'you', object: { or_self: true } }, text: tx.replace(/^this (?:token|creature) /i, '').replace(/\.$/, '') }], text: tx }]; kwUnbuilt = null; } }
   // T216: "Creatures you control attack each combat if able." (Goblin Spymaster's Goblin): the static must-attack rule as the card
   // data files it on a card (Goblin Rabblemaster), read by read/restriction.js
   { const ma = /^creatures you control attack each combat if able\.?$/i.exec(String(spec.abilities_text || '').trim());

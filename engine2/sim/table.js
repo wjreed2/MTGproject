@@ -1432,7 +1432,7 @@ class Table {
     take(o, 'self');
     for (const g of this.games) for (const a of g.bf) if (a !== o && (a.attachedTo === o || a.pacifies === o)) take(a, 'enchanted');
     // T49: an Aura's printed "enchanted creature can only attack alone / can't attack alone" with no card rule in the data (Errantry)
-    if (side === 'blk') for (const g of this.games) for (const a of g.bf) if (a !== o && a.attachedTo === o && !a.neutered) { const x = RS.rdr(a.def).enchBlk; if (x) out.push({ x, src: a, text: x.text.replace(/\.$/, '') }); }   // T326 (Spectral Grasp)
+    if (side === 'blk') for (const g of this.games) for (const a of g.bf) if (a !== o && a.attachedTo === o && !a.neutered) { const rr = RS.rdr(a.def); for (const x of [rr.enchBlk, rr.enchBlkPow]) if (x) out.push({ x, src: a, text: x.text.replace(/\.$/, '') }); }   // T326 (Spectral Grasp); e3e415 (Ironclaw Curse)
     if (side === 'atk') for (const g of this.games) for (const a of g.bf) if (a !== o && a.attachedTo === o && !a.neutered) { const x = RS.rdr(a.def).enchAtk; if (x) out.push({ x, src: a, text: x.text.replace(/\.$/, '') }); }
     return out;
   }

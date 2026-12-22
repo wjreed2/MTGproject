@@ -1407,7 +1407,8 @@ function readByPrinted(e, a, def) {
     if (r.blockOnlyFliers && /can block only creatures with flying/.test(t)) return true;
     if (r.blockShadow && /can block creatures with shadow as though (?:they didn'?t have shadow|it had shadow)/.test(t)) return true;   // (e3 Heartwood Dryad: "as though it had shadow", the same blocks)   // c5 (Aetherflame Wall: Table#canBlock)
     if (r.blockOnlyFliersEnch && /^can block only creatures with flying$/.test(lc(e.text).trim()) && /^enchanted creature can block only creatures with flying\.?$/.test(at.trim())) return true;
-    if (r.enchBlk && /^enchanted creature can'?t block creatures you control\.?$/i.test(at.trim())) return true;   // T326 (Spectral Grasp: Table#cardRules)
+    if (r.enchBlk && /^enchanted creature can'?t block creatures you control\.?$/i.test(at.trim())) return true;
+    if (r.enchBlkPow && /^enchanted creature can'?t block creatures with power equal to or greater than the enchanted creature'?s toughness\.?$/i.test(at.trim())) return true;   // e3e415 (Ironclaw Curse: Table#cardRules)   // T326 (Spectral Grasp: Table#cardRules)
     if (r.enchAtk && /^enchanted creature\b/.test(at.trim()) && (r.enchAtk.onlyAlone ? /^can only attack alone$/ : /^can'?t attack alone$/).test(lc(e.text).trim())) return true;
     if ((r.uncounterable || (r.spellsUncounterable && !r.spellsUncounterable.unread)) && /can'?t be countered/.test(t)) return true;
     if ((r.untapSelf || r.untapEnchanted || r.untapGlobal) && /untap/.test(t)) return true;
@@ -1599,6 +1600,7 @@ function printed(def) {
     // [gets +N/+N and] can only attack alone / can't attack alone" (Errantry, Sightless Brawler bestowed): the host's whole
     // declaration (Table#cardRules 'atk', Game#attackAllBad)
     // T326: "Enchanted creature can't block creatures you control." (Spectral Grasp): the Aura's controller's attackers (fitsSpec ctlSrc)
+    enchBlkPow: (m => (m ? { who: 'enchanted', not: { any: [{ powerGeTough: true }] }, text: m[0].trim() } : undefined))(/(?:^|\n)enchanted creature can'?t block creatures with power equal to or greater than the enchanted creature'?s toughness\.?(?=\n|$)/i.exec(face)),
     enchBlk: (m => (m ? { who: 'enchanted', not: { any: [{ ctlSrc: true }] }, text: m[0].trim() } : undefined))(/(?:^|\n)enchanted creature can'?t block creatures you control\.?(?=\n|$)/i.exec(face)),
     enchAtk: (m => (m ? (m[1] ? { who: 'enchanted', onlyAlone: true, text: m[0].trim() } : { who: 'enchanted', alone: true, text: m[0].trim() }) : undefined))(/(?:^|\n)enchanted creature (?:gets [+-]\d+\/[+-]\d+ and )?(?:(can only attack alone)|can'?t attack alone)\.?(?=\n|$)/i.exec(face)),
     // T129 (509.1a): "This creature can block any number of creatures." held only as a card entry (Guardian of the Gateless,
@@ -2219,6 +2221,7 @@ function fitsSpec(spec, g, o, vg, vs, by) {
     if (q.power) return q.power[0] === '>=' ? ch.power >= q.power[1] : ch.power <= q.power[1];
     if (q.toughness) return ch.toughness >= q.toughness[1];
     if (q.powerVs) { const p = vg.chars(vs).power; return q.powerVs === '>' ? ch.power > p : ch.power < p; }
+    if (q.powerGeTough) return ch.power >= vg.chars(vs).toughness;   // e3e415 (Ironclaw Curse: the attacker's power against the blocker's toughness)
     return false;
   };
   return spec.any.some(q1);
@@ -2431,6 +2434,9 @@ function cardRead(r, def) {
   // e2 (Hogaak, Arisen Necropolis): "You can't spend mana to cast this spell.": only what convoke, delve and the like pay may pay its
   // cost (Game#castable noMana)
   if (/^you can'?t spend mana to cast this spell\.?$/i.test(String(r.text || '').trim())) { const rd = { key, k, form: 'no_mana' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
+  // e3e415 (Pinpoint Avalanche): "The damage can't be prevented." filed as an entry after a spell's one damage sentence: that
+  // damage's own (read/damage.js noPrevent)
+  if (k === 'other' && /^the damage can'?t be prevented\.?$/i.test(String(r.text || '').trim()) && def && /^[^.]*\bdeals? \d+ damage to [^.]+\.\s*the damage can'?t be prevented\.?$/i.test(String(def.text || '').trim())) { const rd = { key, k, form: 'by', by: 'damage' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
   // T248: "Activate only once each turn." filed as an entry beside "Crew N. Activate only once each turn." (Luxurious Locomotive):
   // the crew keyword's own reading holds it (read/keyword.js crew once; Game#crew crewActKey)
   if (k === 'other' && /^activate only once each turn\.?$/i.test(String(r.text || '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has('crew')) { let ck = null; try { ck = require('./keyword').kw1(def, 'crew'); } catch (_) { ck = null; } if (ck && ck.once && !ck.unread) { const rd = { key, k, form: 'by', by: 'keyword:crew' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; } }
