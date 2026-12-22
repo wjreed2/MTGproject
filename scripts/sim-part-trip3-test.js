@@ -4119,6 +4119,18 @@ row('Shrouded Lore', () => {
     check('Shrouded Lore ' + pool + ': no gaps', H.skips().length === 0, H.skips());
   }
 });
+console.log('Goblin Barrage: "Kicker—Sacrifice an artifact or Goblin": kicked by sacrificing a Goblin, 4 to the creature and 4 to a player');
+row('Goblin Barrage', () => {
+  for (const gob of [true, false]) {
+    const H = mk({ me: ['Goblin Barrage', 'Raging Goblin', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+    H.put('op:Hill Giant'); H.put(gob ? 'me:Raging Goblin' : 'me:Gray Ogre'); H.put('me:Goblin Barrage', 'hand'); H.settle();
+    const life = o.you.life;
+    H.cast('me:Goblin Barrage', { pool: 'RRRR', aim: ['op:Hill Giant', 'player:op'] });
+    check('Goblin Barrage ' + (gob ? 'with' : 'without') + ' a Goblin: Hill Giant dies', !o.bf.some(x => x.def.name === 'Hill Giant'), H.bf('op'));
+    check('Goblin Barrage ' + (gob ? 'kicked: the Goblin sacrificed, 4 to the player' : 'not kicked (a non-Goblin creature): the player unhurt, Gray Ogre stays'), gob ? !g.bf.some(x => x.def.name === 'Raging Goblin') && o.you.life === life - 4 : g.bf.some(x => x.def.name === 'Gray Ogre') && o.you.life === life, [H.bf('me'), o.you.life, life, H.log(/kick|sacrific/i)]);
+    check('Goblin Barrage: no gaps', H.skips().length === 0, H.skips());
+  }
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

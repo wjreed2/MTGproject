@@ -925,6 +925,8 @@ function parseOptCost(raw, opts) {
     // T326: "Sacrifice an artifact or creature" (Vayne's Treachery's kicker): one permanent of either type
     // e2 (Gift of Doom: "Morph—Sacrifice another creature."): one other than the permanent paying it (Game#optPartsOk / #payOptParts skip obj)
     if ((m = /^sacrifice another (artifact|creature|enchantment|land|permanent)$/i.exec(p))) { const w = lc(m[1]); out.parts.push({ kind: 'sacrifice', n: 1, what: w === 'permanent' ? { controller: 'you' } : { types: [w], controller: 'you' } }); continue; }
+    // e3 (Goblin Barrage: "Kicker—Sacrifice an artifact or Goblin"): a card type or a subtype (filter.js orSubs)
+    if ((m = /^sacrifice (a|an|one) (artifact|creature|enchantment|land) or ([a-z]+)$/i.exec(p)) && !/^(?:artifact|creature|enchantment|land|planeswalker|permanent|token)$/i.test(m[3])) { out.parts.push({ kind: 'sacrifice', n: 1, what: { types: [lc(m[2])], sub: [m[3][0].toUpperCase() + lc(m[3]).slice(1)], text: lc(m[2]) + ' or ' + lc(m[3]), controller: 'you' } }); continue; }
     if ((m = /^sacrifice (a|an|one) (artifact|creature|enchantment|land) or (artifact|creature|enchantment|land)$/i.exec(p))) { out.parts.push({ kind: 'sacrifice', n: 1, what: { types: [lc(m[2]), lc(m[3])], controller: 'you' } }); continue; }
     if ((m = /^sacrifice (a|an|one|two|three|four) (lands?|creatures?|artifacts?|plains|islands?|swamps?|mountains?|forests?)$/i.exec(p))) {
       const w = lc(m[2]).replace(/s$/, ''), basic = { plain: 'Plains', island: 'Island', swamp: 'Swamp', mountain: 'Mountain', forest: 'Forest' }[w];

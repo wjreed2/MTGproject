@@ -173,7 +173,9 @@ function readAdd(ac, t, def) {
     if (KICK_MANA.test(t) || /^kicker$/i.test(t)) return { kind: /^multikicker/i.test(t) ? 'multikicker' : 'kicker' };
     if (/\{x\}/i.test(t)) return { kind: 'kicker', x: true };
     // T326: a kicker of parts, not mana (read/keyword.js SPECIAL.kicker parts; Game#castable kickParts, #cast pays them)
-    if (/^kicker\b/i.test(t) && def && def.keywords && def.keywords.has && def.keywords.has('kicker')) { const kr = require('./keyword').kw(def, 'kicker'); if (kr && !kr.unread && (kr.parts || []).length) return { kind: 'kicker', parts: true }; }
+    // (e3 Goblin Barrage: the data's text is the cost alone, "Sacrifice an artifact or Goblin", which the keyword's own line holds)
+    if (def && def.keywords && def.keywords.has && def.keywords.has('kicker')) { const kr = require('./keyword').kw(def, 'kicker');
+      if (kr && !kr.unread && (kr.parts || []).length && (/^kicker\b/i.test(t) || (kr.line && new RegExp('^kicker\\s*[—–-]\\s*' + t.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.?(?:\\s*\\(|$)', 'i').test(String(kr.line).trim())))) return { kind: 'kicker', parts: true }; }
     return { unread: 'non-mana kicker: ' + t };
   }
   if (/^delve\b|^each card you exile from your graveyard while casting this spell pays for/i.test(t)) return { kind: 'keyword', kw: 'delve' };
