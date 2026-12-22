@@ -1066,6 +1066,12 @@ function read(e, a, def, where) {
   if (/^activate only during your upkeep and only from hand\.?$/i.test(String(e.text || '').trim()) && /^forecast\s*[\u2014-]/i.test(at.trim()) && (!a.effects || a.effects.filter(x => x && x.op === 'restriction').length === 1)) e = Object.assign({}, e, { text: at.replace(/^forecast\s*[\u2014-]\s*[^:]*:\s*/i, '').trim() });
   const ot = (e.target && e.target.object && e.target.object.text) || '';
   const rd = { key, k: e.restriction_kind || 'other', binds: bindsOf(e, a), dur: durOf(e, a), kws: kwsFor(e, a), st: null, form: null, subject: subjectOf(e) };
+  // c5 (Norritt): "Activate only before attackers are declared." filed as an effect of its own ability: that ability's timing
+  // (read/activated.js rd.t.beforeAttackers, Game#activatable), nothing for the effect to do
+  if (a && a.kind === 'activated' && /^activate only before attackers are declared\.?$/i.test(String(e.text || '').trim()) && /\bactivate only before attackers are declared\.?$/i.test(at.trim())) {
+    const ar = (() => { try { return require('./activated').read(a, def); } catch (_) { return null; } })();
+    if (ar && !ar.unread && ar.t && ar.t.beforeAttackers) { rd.form = 'by'; rd.by = 'activated'; return (e.rd = rd); }
+  }
   // "This creature enters tapped" as a replacement (not "creatures your opponents control enter tapped"): Game#_entersTapped.
   rd.etSelf = /enters? (the battlefield )?tapped/.test(lc(at)) && !/\b(opponents?|players?) control enter/.test(lc(at)) && !othersEnterTapped(at);
   rd.freezeNext = e.restriction_kind === 'cant_untap' && !e.condition && untapsNot(at);

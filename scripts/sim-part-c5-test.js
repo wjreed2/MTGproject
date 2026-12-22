@@ -5579,5 +5579,28 @@ row("Worlds Within Worlds: my Gray Ogre and op's Hill Giant exiled then to hand;
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Norritt: {T}, before attackers: target non-Wall creature the active player has controlled since the turn began attacks if able; destroyed at the next end step if it didn't attack");
+row("Norritt: op's turn, before attacks: op's tapped Gray Ogre can't attack: destroyed at the end step", () => {
+  const H = mk({ me: ['Norritt', 'Swamp x20'], op: ['Gray Ogre', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const nr = H.put('me:Norritt'); const ogre = H.put('op:Gray Ogre');
+  const g = H.G('me'), op = H.G('op'); let used = false;
+  H.resp.me = (gg, v) => { if (used || gg !== g || H.t.active !== op || v.top || !['upkeep', 'main1'].includes(v.step)) return null; const rec = nr.def.activated[1]; H.aim(g, ogre); const info = g.activatable(nr, rec); if (!info) return null; used = true; ogre.tapped = true; op.dirty(); return { obj: nr, rec, info }; };
+  H.turn('op', {});
+  H.resp.me = null;
+  check('activated, Gray Ogre destroyed at end step', used && ogre.zone === 'graveyard', [used, ogre.zone, H.log(/Gray Ogre|destroy|Norritt/, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Norritt: not activatable after attackers are declared (op's main 2)", () => {
+  const H = mk({ me: ['Norritt', 'Swamp x20'], op: ['Gray Ogre', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const nr = H.put('me:Norritt'); const ogre = H.put('op:Gray Ogre');
+  const g = H.G('me'), op = H.G('op'); let seen = null;
+  H.resp.me = (gg, v) => { if (seen !== null || gg !== g || H.t.active !== op || v.top || v.step !== 'main2') return null; H.aim(g, ogre); seen = !!g.activatable(nr, nr.def.activated[1]); return null; };
+  H.turn('op', {});
+  H.resp.me = null;
+  check('not activatable in main 2', seen === false, seen);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
