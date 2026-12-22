@@ -129,6 +129,18 @@ const READ = [
   [/^if an opponent controls an? multicolou?red permanent$/, () => ({ k: 'opp_multi' })],
   // c5c34c (Security Bypass): "as long as enchanted creature is attacking alone" (filter.js atk_alone: the creature it is attached to)
   [/^as long as (?:enchanted|equipped) creature is attacking alone$/, () => ({ k: 'atk_alone' })],
+  // c5c34c (Nightkin Ambusher): "as long as defending player has a rad counter" (filter.js def_pcounter: the player this creature attacks)
+  [/^as long as defending player has an? (rad|poison) counters?$/, m => ({ k: 'def_pcounter', kind: m[1] })],
+  // c5c34c (Game Over): "if a player's life total is less than or equal to half their starting life total" (any living player)
+  [/^if a player'?s life total is less than or equal to half their starting life total$/, () => ({ k: 'any_half_life' })],
+  // c5c34c (Shilgengar): "If you sacrificed an Angel this way": the creature sacrificed to pay the cost (filter.js sac_sub, as it last existed)
+  [/^if you sacrificed an? ([a-z]+) this way$/, m => ({ k: 'sac_sub', word: m[1] })],
+  // c5c34c (Ox of Agonas): the data's bare condition "escapes" for "This creature escapes with a +1/+1 counter on it": it escaped (as "if it escaped")
+  [/^escapes$/, () => ({ k: 'paid', what: 'escaped', neg: false })],
+  // c5c34c (Visions of Ruin): "when cast via flashback" (a cost cut "to cast this way"): cast from the graveyard (filter.js via_gy)
+  [/^when cast via flashback$/, () => ({ k: 'via_gy' })],
+  // c5c34c (Deathbringer Regent): "if you cast it from your hand and there are five or more other creatures on the battlefield"
+  [/^if you cast it from your hand and there are (\w+) or more other creatures on the battlefield$/, m => (num(m[1]) == null ? null : { k: 'cast_hand_bf', n: num(m[1]) })],
   // e3 (Evil's Thrall): "if you control a Villain with greater mana value than that creature": a permanent of that subtype you control
   // whose mana value is greater than the creature the spell acts on (filter.js ctl_sub_mv_gt)
   [/^if you control an? ([a-z]+) with greater mana value than that creature$/, m => ({ k: 'ctl_sub_mv_gt', sub: m[1] })],

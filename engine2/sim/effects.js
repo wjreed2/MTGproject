@@ -2884,6 +2884,9 @@ function millOp(g, e, ctx) {
       const theirGy = /\bequal to the number of cards in their graveyards?\b/.test(rd.words || '') && e.n && e.n.kind === 'count' && e.n.of && e.n.of.zone === 'graveyard';
       if (theirGy && !h) return skip(g, ctx, 'mill amount: their graveyard (no table seat)');
       let n = theirGy ? h.you.graveyard.length : rd.half ? (rd.half === 'up' ? Math.ceil(libN / 2) : Math.floor(libN / 2)) : F.quantity(g, e.n, Object.assign(Object.create(ctx), h && h !== g ? { tpNow: { opp: s } } : {}), 1);
+      // c5c34c (Dreamborn Muse: "that player mills X cards, where X is the number of cards in their hand" on my own upkeep): the
+      // milling player is this seat itself
+      if (n == null && h === g && !theirGy && !rd.half) n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: { self: true } }), 1);
       if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'mill amount: ' + ((e.n && e.n.formula) || rd.words));
       n = Math.max(0, n);
       if (!n) { by.set(s, []); continue; }
@@ -6639,6 +6642,8 @@ const OPS = {
       const T = String(ty).replace(/\b\w/g, c => c.toUpperCase());
       def = Object.assign(Object.create(def), { name: T, subtypes: [T], subLc: [String(ty).toLowerCase()], colors: co ? [co] : [] });
     }
+    // c5c34c (Shilgengar): "create a number of Blood tokens equal to its toughness": the creature sacrificed to pay the cost, as it last existed
+    if (n == null && !ctx.announcing && /^a number of [a-z ]+ tokens equal to its (power|toughness)$/i.test(String((e.n && e.n.formula) || '').trim())) { const so = ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || null; if (so && so.def) { const st = /power$/i.test(e.n.formula) ? 'power' : 'toughness'; n = Math.max(0, (so.zone === 'battlefield' ? (so.home || g).chars(so)[st] : st === 'power' ? so.lastPower : so.lastToughness) || 0); } }
     // c5c34c (Artifact Mutation): "X tokens, where X is that artifact's mana value" with no artifact taken (none targeted, nothing
     // removed): there is no such artifact: none
     if (n == null && !ctx.announcing && /^that (?:artifact|enchantment|creature|permanent)'?s mana value$/i.test(String((e.n && e.n.formula) || '').trim()) && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.last && ctx.last.length) && !(ctx.picked && [...ctx.picked.values()].flat().some(x => x && x.def))) { g.note('    no ' + String(e.n.formula).split(/'/)[0].replace(/^that /i, '') + ' was taken: no tokens'); return false; }

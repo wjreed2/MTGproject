@@ -7571,5 +7571,159 @@ row("Security Bypass: the enchanted Hill Giant attacking alone can't be blocked;
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("partner with: Merry, Pir, Shabraz, Evie Frye, Okaun, Virtus, Cazur, Ukkima, Kamber (c5c34c top 20k leftovers)");
+for (const [card, partner, pool] of [
+  ['Merry, Warden of Isengard', 'Pippin, Warden of Isengard', ['G', 'W', 'C']],
+  ['Pir, Imaginative Rascal', 'Toothy, Imaginary Friend', ['G', 'C', 'C']],
+  ['Shabraz, the Skyshark', 'Brallin, Skyshark Rider', ['W', 'U', 'C', 'C', 'C']],
+  ['Evie Frye', 'Jacob Frye', ['U', 'C']],
+  ['Okaun, Eye of Chaos', 'Zndrsplt, Eye of Wisdom', ['R', 'C', 'C', 'C', 'C']],
+  ['Virtus the Veiled', 'Gorm the Great', ['B', 'C', 'C']],
+  ['Cazur, Ruthless Stalker', 'Ukkima, Stalking Shadow', ['G', 'C', 'C', 'C']],
+  ['Ukkima, Stalking Shadow', 'Cazur, Ruthless Stalker', ['U', 'B', 'C']],
+  ['Kamber, the Plunderer', 'Laurine, the Diversion', ['B', 'C', 'C', 'C']],
+]) for (const ai of [true, false]) row(`partner with ${partner}: cast ${card} from hand, the target player (me) searches ${partner} into the hand, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: [card, partner], op: [], op2: [] }, { ai, cards });
+  if (!ai) { H.ans.may = true; H.ans.target_player = 'me'; }
+  H.cast('me:' + card, { pool });
+  check(card + ' on the battlefield', H.bf('me').includes(card), H.bf('me'));
+  check(partner + ' into the hand', H.z('me', 'hand').includes(partner), [H.z('me', 'hand'), H.log(/partner|search/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Nightkin Ambusher (c5c34c top 20k leftovers)");
+row("Nightkin Ambusher: enters, op gets four rad counters; attacking op (rads) it can't be blocked; attacking op2 (no rads) it can", () => {
+  const H = mk({ me: ['Nightkin Ambusher', 'Swamp x20'], op: ['Gray Ogre', 'Forest x20'], op2: ['Gray Ogre', 'Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); myTurn(H);
+  H.put('me:Nightkin Ambusher', 'hand');
+  const nk = H.cast('me:Nightkin Ambusher', { pool: ['U', 'B', 'C', 'C'], aim: 'player:op', keepTurn: true }); H.settle();
+  const rad = h => ((h.you.pcounters || {}).rad || 0);
+  check('op has four rad counters', rad(op) === 4 && rad(op2) === 0, [rad(op), rad(op2), H.log(/rad|Nightkin/i, 4)]);
+  const F = require('../engine2/sim/filter.js'), cond = { text: 'as long as defending player has a rad counter' };
+  nk.attacking = true; nk.defending = { game: op, turn: H.t.turnId ? H.t.turnId() : 0 };
+  check('attacking op: the condition holds', F.condition(g, cond, { src: nk }) === true, null);
+  nk.defending = { game: op2, turn: 0 };
+  check('attacking op2: it does not', F.condition(g, cond, { src: nk }) === false, null);
+  nk.attacking = false;
+  check('not attacking: it does not', F.condition(g, cond, { src: nk }) === false, null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Abzan Beastmaster, Ascendant Packleader, Deathbringer Regent, Game Over, Phoenix Fleet Airship, Dreamborn Muse (c5c34c top 20k leftovers)");
+row("Abzan Beastmaster: op's Hill Giant (toughness 3) is the greatest: no draw; my Hill Giant ties it: I draw", () => {
+  const H = mk({ me: ['Abzan Beastmaster', 'Hill Giant', 'Forest x20'], op: ['Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); H.put('me:Abzan Beastmaster'); H.put('op:Hill Giant');
+  const F = require('../engine2/sim/filter.js'), cond = { text: 'if you control the creature with the greatest toughness or tied for the greatest toughness' };
+  check('Beastmaster (1) vs Hill Giant (3): not mine', F.condition(g, cond, { src: g.bf[0] }) === false, null);
+  H.turn('me', {});
+  check('no Beastmaster trigger', H.log(/Abzan Beastmaster.*triggers/i, 50).length === 0, H.log(/Beastmaster/i, 4));
+  H.put('me:Hill Giant');
+  check('my Hill Giant ties at 3: mine', F.condition(g, cond, { src: g.bf[0] }) === true, null);
+  const h0 = g.you.hand.length; H.turn('me', {});
+  check('Beastmaster triggers and draws', H.log(/Abzan Beastmaster.*triggers/i, 50).length === 1 && g.you.hand.length >= h0 + 2, [g.you.hand.length - h0, H.log(/Beastmaster|draw/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Ascendant Packleader: enters with a counter when I control Hill Giant (mv 4); without one: none", () => {
+  const H = mk({ me: ['Ascendant Packleader x2', 'Hill Giant', 'Forest x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const a = H.cast('me:Ascendant Packleader', { pool: ['G'], keepTurn: true }); H.settle();
+  check('no mv 4 permanent: no counter', !!a && !((a.counters || {})['+1/+1']), [a && a.counters]);
+  H.put('me:Hill Giant');
+  const b = H.cast('me:Ascendant Packleader', { pool: ['G'], keepTurn: true }); H.settle();
+  check('with Hill Giant: one counter', !!b && (b.counters || {})['+1/+1'] === 1, [b && b.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Deathbringer Regent cast from hand with five other creatures out: destroys all other creatures; with four: nothing", () => {
+  const H = mk({ me: ['Deathbringer Regent x2', 'Hill Giant x3', 'Swamp x20'], op: ['Gray Ogre x3', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  H.put('me:Hill Giant'); H.put('me:Hill Giant'); H.put('op:Gray Ogre'); H.put('op:Gray Ogre');
+  const cr = () => H.t.games.reduce((k, h) => k + h.bf.filter(o => h.isCreature(o)).length, 0);
+  const a = H.cast('me:Deathbringer Regent', { pool: ['B', 'B', 'C', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('four others: nothing destroyed (five creatures)', cr() === 5, [cr(), H.log(/Deathbringer|destroy/i, 4)]);
+  g.move(a, 'exile');
+  H.put('op:Gray Ogre');
+  const b = H.cast('me:Deathbringer Regent', { pool: ['B', 'B', 'C', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('five others: all other creatures destroyed', cr() === 1 && b.zone === 'battlefield', [cr(), H.log(/Deathbringer|destroy/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Game Over: the half-life condition (op at 20 of 40, not 21); with op at 20 it costs {2}{B}{B} and destroys all creatures", () => {
+  const H = mk({ me: ['Game Over', 'Swamp x20'], op: ['Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const hg = H.put('op:Hill Giant'); H.put('me:Game Over', 'hand');
+  const cost = require('./fixtures/parts/c5-cards.json').cards.find(x => x.name === 'Game Over').ir.faces[0].mana_cost;
+  const F = require('../engine2/sim/filter.js'), cond = { text: "if a player's life total is less than or equal to half their starting life total" };
+  check('no one at half: false', F.condition(g, cond, {}) === false, cost);
+  op.you.life = 20;
+  check('op at 20 of 40: true', F.condition(g, cond, {}) === true, null);
+  op.you.life = 21;
+  check('op at 21: false', F.condition(g, cond, {}) === false, null);
+  op.you.life = 20;
+  H.cast('me:Game Over', { pool: ['B', 'B', 'C', 'C'], keepTurn: true }); H.settle();
+  check('cast for four: Hill Giant destroyed', hg.zone !== 'battlefield', [hg.zone, H.log(/Game Over|destroy/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Phoenix Fleet Airship: seven named copies: not a creature; the eighth: each is an artifact creature", () => {
+  const H = mk({ me: ['Phoenix Fleet Airship x8', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const ps = []; for (let i = 0; i < 7; i++) ps.push(H.put('me:Phoenix Fleet Airship'));
+  check('seven: not creatures', ps.every(o => !g.isCreature(o)), ps.map(o => g.isCreature(o)));
+  ps.push(H.put('me:Phoenix Fleet Airship'));
+  check('eight: all artifact creatures', ps.every(o => g.isCreature(o)), ps.map(o => g.isCreature(o)));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Dreamborn Muse at my upkeep: I mill as many as the cards in my hand", () => {
+  const H = mk({ me: ['Dreamborn Muse', 'Island x30'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); H.put('me:Dreamborn Muse');
+  while (g.you.hand.length > 3) g.move(g.you.hand[0], 'exile');
+  while (g.you.hand.length < 3) g.move(g.you.library[0], 'hand');
+  const gy0 = g.you.graveyard.length; H.turn('me', {});
+  check('milled three', g.you.graveyard.length - gy0 === 3, [g.you.graveyard.length - gy0, H.log(/Dreamborn|mill/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Energy Tap, Shilgengar, Ox of Agonas, Visions of Ruin (c5c34c top 20k leftovers)");
+row("Energy Tap on my Hill Giant: tapped, adds {C}{C}{C}{C}", () => {
+  const H = mk({ me: ['Energy Tap', 'Hill Giant', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const hg = H.put('me:Hill Giant'); H.cast('me:Energy Tap', { pool: ['U'], aim: hg, keepTurn: true, keepPool: true }); H.settle();
+  check('Hill Giant tapped, four colorless added', hg.tapped && g.you.pool.filter(x => x === 'C').length === 4, [hg.tapped, g.you.pool]);
+  g.you.pool.length = 0;
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const [v, n] of [['Serra Angel', 4], ['Hill Giant', 1]]) row(`Shilgengar: sacrifice ${v}: ${n} Blood token${n > 1 ? 's (an Angel: its toughness, instead of one)' : ' (not an Angel)'}`, () => {
+  const H = mk({ me: ['Shilgengar, Sire of Famine', v, 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put('me:Shilgengar, Sire of Famine'); const s = H.put('me:' + v);
+  H.activate('me:Shilgengar, Sire of Famine', 0, {}); H.settle();
+  const bl = g.bf.filter(o => o.isToken && o.def.name === 'Blood').length;
+  check(v + ' sacrificed, ' + n + ' Blood', s.zone !== 'battlefield' && bl === n, [s.zone, bl, H.log(/Blood|sacrific/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Ox of Agonas: cast from hand: no counter; escapes (RR, exile eight others): a +1/+1 counter", () => {
+  const H = mk({ me: ['Ox of Agonas', 'Gray Ogre x9', 'Mountain x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const ox = H.cast('me:Ox of Agonas', { pool: ['R', 'R', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('from hand: on the battlefield, no counter', !!ox && ox.zone === 'battlefield' && !((ox.counters || {})['+1/+1']), [ox && ox.zone, ox && ox.counters]);
+  g.move(ox, 'graveyard');
+  for (let i = 0; i < 8; i++) H.put('me:Gray Ogre', 'graveyard');
+  const ox2 = H.find('me:Ox of Agonas', ['graveyard']);
+  const r = H.cast('me:Ox of Agonas', { from: 'graveyard', mode: 'escape', pool: ['R', 'R'], keepTurn: true }); H.settle();
+  const o = g.bf.find(x => x.def.name === 'Ox of Agonas');
+  check('escaped: one +1/+1 counter', !!o && (o.counters || {})['+1/+1'] === 1, [!!r, o && o.counters, H.log(/Ox|escape/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Visions of Ruin flashback with Hill Giant (mv 4) my commander: {8}{R}{R} costs {4}{R}{R}; each opponent sacrifices an artifact: two Treasures", () => {
+  const H = mk({ me: ['Visions of Ruin', 'Hill Giant', 'Mountain x20'], op: ['Sol Ring', 'Forest x20'], op2: ['Sol Ring', 'Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  for (const o of g.you.command.slice()) { o.isCommander = false; g.move(o, 'exile'); }
+  const cm = H.put('me:Hill Giant', 'command'); cm.isCommander = true; g.commander = cm;
+  H.put('op:Sol Ring'); H.put('op2:Sol Ring');
+  const v = H.put('me:Visions of Ruin', 'graveyard');
+  const r = H.cast('me:Visions of Ruin', { from: 'graveyard', mode: 'flashback', pool: ['R', 'R', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('cast for six from the graveyard, then exiled', !!r && v.zone === 'exile' && H.log(/Visions of Ruin from flashback for 6/, 4).length === 1, [!!r, v.zone, H.log(/Visions/i, 3)]);
+  check('two Treasures', g.bf.filter(o => o.isToken && o.def.name === 'Treasure').length === 2, null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

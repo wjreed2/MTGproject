@@ -1021,11 +1021,19 @@ function controlClause(g, clause, src, not) {
   // T326 (Crown of Empires): "artifacts named Scepter of Empires and Throne of Empires": one of each name
   { const nm = /^(?:artifacts|permanents|creatures) named (.+?) and (.+?)$/.exec(String(clause || '').trim().replace(/\.$/, ''));
     if (nm) return [nm[1], nm[2]].every(n => g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && o.def.name.toLowerCase() === n.toLowerCase())); }
+  // c5c34c (Ascendant Packleader): "a permanent with mana value 4 or greater"; (Phoenix Fleet Airship) "eight or more permanents named X"
+  { const cl = String(clause || '').trim().replace(/\.$/, '');
+    const mv = /^an? (permanent|creature|artifact|enchantment) with mana value (\d+) or (greater|less)$/.exec(cl);
+    if (mv) { const n = +mv[2], k = mv[1]; return g.bf.some(o => !o.phasedOut && (k === 'permanent' || (k === 'creature' ? g.isCreature(o) : o.def.types.has(k))) && (mv[3] === 'greater' ? (o.def.mv || 0) >= n : (o.def.mv || 0) <= n)); }
+    const nm = /^(\w+) or more (?:permanents|creatures) named (.+)$/.exec(cl);
+    if (nm && num(nm[1]) != null) { const n = num(nm[1]); return g.bf.filter(o => !o.phasedOut && lc(o.def.name) === nm[2]).length >= n; } }
   // c5c34c (Padeem, Consul of Innovation): "if you control the artifact with the greatest mana value or tied for the greatest mana value"
-  if (/^the (artifact|creature|permanent) with the greatest mana value(?: or tied for the greatest mana value)?$/.test(String(clause || '').trim().replace(/\.$/, ''))) {
-    const kind = /^the (\w+)/.exec(String(clause).trim())[1], fits = (h, o) => kind === 'permanent' || (kind === 'creature' ? h.isCreature(o) : o.def.types.has(kind));
+  // (Abzan Beastmaster: "the creature with the greatest toughness or tied for the greatest toughness": its toughness now)
+  if (/^the (artifact|creature|permanent) with the greatest (mana value|power|toughness)(?: or tied for the greatest \2)?$/.test(String(clause || '').trim().replace(/\.$/, ''))) {
+    const mm = /^the (\w+) with the greatest (mana value|power|toughness)/.exec(String(clause).trim()), kind = mm[1], stat = mm[2], fits = (h, o) => kind === 'permanent' || (kind === 'creature' ? h.isCreature(o) : o.def.types.has(kind));
+    const val = x => stat === 'mana value' ? (x.o.def.mv || 0) : (x.h.isCreature(x.o) ? x.h.chars(x.o)[stat] : -Infinity);
     const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && fits(h, o)).map(o => ({ o, h })));
-    if (!all.length) return false; const mx = Math.max(...all.map(x => x.o.def.mv || 0)); return all.some(x => (x.o.def.mv || 0) === mx && (x.o.home || x.h) === g); }
+    if (!all.length) return false; const mx = Math.max(...all.map(val)); return all.some(x => val(x) === mx && (x.o.home || x.h) === g); }
   // c5c34c (Might Makes Right): "if you control each creature on the battlefield with the greatest power": every creature with the
   // greatest power is yours (none on the battlefield: none to control)
   if (/^each creature on the battlefield with the greatest power$/.test(String(clause || '').trim().replace(/\.$/, ''))) {
@@ -1528,6 +1536,11 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'stat' && r.of === 'that' && !thatEvt && ctx && ctx.revealHit && ctx.revealHit.def && !ctx.removed && !(ctx.last && ctx.last.length) && /\bthat card'?s\b/.test(String(r.words || ''))) {
     const o = ctx.revealHit; if (r.stat === 'mv') return o.def.mv || 0;
     return Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0); }
+  // c5c34c (Energy Tap): "Tap target untapped creature you control. If you do, add … equal to that creature's mana value": the one
+  // object the ability targeted, when no step since took or made another (no trigger event object either)
+  if (r.what === 'stat' && r.of === 'that' && !thatEvt && ctx && !(ctx.evt && ctx.evt.obj) && ctx.picked && ctx.picked.size && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.last && ctx.last.length) && /\bthat creature'?s\b/.test(String(r.words || ''))) {
+    const pk = [...new Set([...ctx.picked.values()].flat().filter(x => x && x.def))];
+    if (pk.length === 1) { const o = pk[0]; if (r.stat === 'mv') return o.def.mv || 0; if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[r.stat]); return Math.max(0, (r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness)) || 0); } }
   if (r.what === 'stat' && (['died', 'exiledWay', 'thatPerm', 'beheld'].includes(r.of) || thatEvt)) {
     let o = null;
     if (r.of === 'beheld') o = ctx && ctx.src && (ctx.src.revealed || ctx.src.beheld);
@@ -3046,6 +3059,7 @@ function evalRd(g, rd, ctx, src) {
       }
       return undefined;
     }
+    case 'via_gy': { const o = (ctx && ctx.src) || src; if (!o) return undefined; return o.zone === 'stack' || o.castFrom ? o.castFrom === 'graveyard' : o.zone === 'graveyard'; }   // c5c34c (Visions of Ruin: as its cost is figured it is still in the graveyard)
     case 'cast_from': {
       // T173: "Whenever a nontoken creature you control enters, if you didn't cast it from your hand" (Chainer): "it" is the
       // entering creature (the event's object), not the source; a self "when this enters" trigger has the source as that object
@@ -3126,6 +3140,8 @@ function evalRd(g, rd, ctx, src) {
     case 'life': return CMP[rd.cmp](g.you.life, rd.n);
     case 'opp_life': { const r = g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= rd.n); return rd.neg ? !r : r; }   // (T326 neg: Vampire Lacerator's "unless an opponent has 10 or less life")
     case 'reveal_or_ctl': { const src = ctx && ctx.src, is = o => o !== src && (F_hasSubOrType(g, o, rd.sub)); return g.bf.some(is) || g.you.hand.some(is); }   // T326 (Dragon's Disciple)
+    case 'any_half_life': return (g.table ? g.table.games.filter(h => !h.eliminated && !h.lost) : [g]).some(h => h.you.life * 2 <= STARTING_LIFE);   // c5c34c (Game Over)
+    case 'cast_hand_bf': { const o = (ctx && ctx.evt && ctx.evt.obj) || src; if (!o || !o.wasCast || !o.castFromHand) return false; return (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).reduce((k, h) => k + h.bf.filter(x => x !== o && h.isCreature(x)).length, 0) >= rd.n; }   // c5c34c (Deathbringer Regent)
     case 'life_start': return rd.more != null ? g.you.life >= STARTING_LIFE + rd.more : g.you.life < STARTING_LIFE;
     case 'turn': {
       switch (rd.what) {
@@ -3320,6 +3336,7 @@ function evalRd(g, rd, ctx, src) {
       if (rd.modified) { const lk = o.lki && o.lki.moves === o.moves ? o.lki : null; if (!lk) return undefined; return Object.values(lk.counters || {}).some(v => v > 0) || !!lk.equipped || !!lk.ownAura; }   // T326 (Lethal Throwdown, 700.9)
       return require('./read/discard').fits(o, rd.kind);
     }
+    case 'sac_sub': { const o = ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor)) || (src && src.sacrificedFor) || null; if (!o || !o.def) return undefined; return (o.def.subLc || []).includes(rd.word) || o.def.types.has(rd.word); }   // c5c34c (Shilgengar)
     case 'sac_pt': {   // T5 (Witch's Oven): the creature sacrificed to pay the cost, its power / toughness as it last existed
       const o = ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor)) || (src && src.sacrificedFor) || null;
       if (!o || !o.def) return undefined;
@@ -3527,6 +3544,7 @@ function evalRd(g, rd, ctx, src) {
       if (!s || !String(s.def.name).toLowerCase().startsWith(rd.name)) return undefined;
       if (!it || it.zone !== 'battlefield' || s.zone !== 'battlefield') return false;
       const a = (it.home || g).chars(it).power, b = (s.home || g).chars(s).power; return rd.cmp === '>' ? a > b : a < b; }
+    case 'def_pcounter': { const o = src && (src.attachedTo || src); if (!o || o.zone !== 'battlefield' || !o.attacking || !o.defending || !o.defending.game) return false; return playerCounters(o.defending.game, rd.kind) > 0; }   // c5c34c (Nightkin Ambusher)
     case 'atk_alone': { const o = src && (src.attachedTo || src); if (!o || o.zone !== 'battlefield') return false; const h = o.home || g, c = h.combat; return !!c && !!o.attacking && (c.declared || c.attackers).length === 1 && (c.declared || c.attackers)[0] === o; }   // c5c34c (Gutter Skulker: read/branch.js)
     case 'act_timing': return true;   // T211: words another reading enforces (activation timing: Game#activatable; crew bonus: Game#crewPower)
     case 'opp_poison': { const r = g.livingOpps().some(p => (p.poison || 0) >= rd.n); return rd.neg ? !r : r; }   // P53b corrupted
