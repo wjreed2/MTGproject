@@ -3737,6 +3737,18 @@ row('Howltooth Hollow: hideaway 4 looks and exiles one face down (no gap); with 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Cold Storage: {3} exiles my Gray Ogre with it; sacrificing it returns the Ogre to the battlefield under my control', () => {
+  const H = mk({ me: ['Cold Storage', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const cs = H.put('me:Cold Storage'); const go = H.put('me:Gray Ogre'); H.settle();
+  const iEx = cs.def.activated.findIndex(r => /^\{3\}/.test(r.a.text || '')), iSac = cs.def.activated.findIndex(r => /^sacrifice/i.test(r.a.text || ''));
+  H.activate('me:Cold Storage', iEx, { pool: ['C', 'C', 'C'], aim: go }); H.settle();
+  check('Ogre exiled with it', go.zone === 'exile' && go.exiledWith === cs, [go.zone, H.log(/Cold Storage|Ogre/, 4)]);
+  H.activate('me:Cold Storage', iSac, { pool: [] }); H.settle();
+  const back = g.bf.find(o => o.def.name === 'Gray Ogre');
+  check('Cold Storage gone, Ogre back on my battlefield', cs.zone === 'graveyard' && !!back, [cs.zone, !!back, H.log(/Cold Storage|Ogre/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

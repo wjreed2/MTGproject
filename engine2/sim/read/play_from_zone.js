@@ -747,6 +747,9 @@ function classify(e, rd, w, at, def, a) {
     if (pm && from === 'exile' && to === 'battlefield' && /\bexile the top (?:\w+) cards of your library\b/.test(at)) { rd.form = 'put'; rd.pool = 'exiled_way'; rd.one = pm[1]; rd.may = /^you may\b/.test(w); rd.tapped = !!pm[2]; return; } }
   // T326 (Journey to the Lost City): "put all permanent cards exiled with this enchantment onto the battlefield": every one exiled with
   // the source (effects.js put 'exiled_with', rd.all)
+  // (e3 Cold Storage: "return each creature card exiled with this artifact to the battlefield under your control": the same, creature cards)
+  { const rc = /^return each creature card exiled with (?:this (?:artifact|creature|enchantment|permanent)|~) to the battlefield under your control$/.exec(w);
+    if (rc && from === 'exile' && to === 'battlefield') { rd.form = 'put'; rd.pool = 'exiled_with'; rd.types = ['creature']; rd.all = true; rd.targeted = false; rd.random = false; rd.mvX = false; rd.tapped = false; return; } }
   { const pa = /^put all permanent cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~) onto the battlefield$/.exec(w);
     if (pa && from === 'exile' && to === 'battlefield') { rd.form = 'put'; rd.pool = 'exiled_with'; rd.types = ['permanent']; rd.all = true; rd.targeted = false; rd.random = false; rd.mvX = false; rd.tapped = false; return; } }
   { const pm = /^put (?:all|each|every) ([a-z ]*?)cards? exiled this way onto the battlefield( tapped)?\.?$/.exec(w);
