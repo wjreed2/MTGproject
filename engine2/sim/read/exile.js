@@ -298,6 +298,9 @@ function classify(e, rd, w, at, def, a) {
   if (/^if a card would be put into your graveyard from anywhere this turn, exile (?:that card|it) instead$/.test(w) && (!cond || /^if a card would be put into your graveyard from anywhere this turn$/.test(cond))) return set('gy_turn', { condRead: true });
   { const m = /\binstead\b/.test(w) && /^if an? (permanent|creature) (you control )?would (?:die|be put into a graveyard from the battlefield) this turn, exile it instead$/.exec(w);
     if (m) return set('turn_instead', { what: m[1], yours: !!m[2] }); }
+  // c5 (Eelectrocute): "You may cast this card from your graveyard as long as …. If you cast it this way and it would be put into your
+  // graveyard, exile it instead.": that cast's (read/cost.js castSelf gyExile; Game#cast stackGyExile)
+  if (/^if you cast (?:this card|it) this way and it would be put into your graveyard, exile it instead$/.test(w) && def && a && a.kind !== 'replacement' && (require('./cost').castSelf(def) || {}).gyExile) return set('by', { by: 'cast_self', condRead: true });
   if (/\binstead\b/.test(w) && /\bwould (?:die|be put into|leave)\b/.test(w + ' ' + cond) && !/^exile those auras at the beginning of\b/.test(w)) return set('replace');
   if (/^(?:if [^,]+, )?(?:instead )?exile (?:it|them|that card|that creature|that spell|those cards)\b[^.]* instead\b/.test(w)) return set('replace');
 
@@ -602,7 +605,8 @@ function classify(e, rd, w, at, def, a) {
     { const dm = /^if its controller has more than (\w+) cards? in (?:their )?hand, (?:they|that player) exiles? cards from their hand equal to the difference$/.exec(w);
       if (dm && num(dm[1]) != null) return set('hand', { dropText: true, whose: 'about', chooser: 'owner', downTo: num(dm[1]), n: 1 }); }
     const theirsAt = /\btarget (?:opponent|player)\b/.test(at) && /\b(?:from it|their hand|that player's hand|target opponent's hand|target player's hand)\b/.test(w + ' ' + at);
-    const whose = who === 'target_opponent' || who === 'target_player' || theirsAt ? 'target'
+    const whose = who === 'each_player' && /^each player exiles? (?:a|one|two|three) cards? from their hand$/.test(w) ? 'each_player'   // c5 (Mind Swords): each player, from their own hand, their choice (effects.js exilePlayers)
+      : who === 'target_opponent' || who === 'target_player' || theirsAt ? 'target'
       : who === 'each_opponent' ? 'each_opponent' : /\bthat player'?s hand\b|\bfrom it\b|^(?:then )?that player exiles?\b[^.]*\btheir hand\b/.test(w) ? 'that' : 'you';   // (e2 Ashiok, Nightmare Muse: "then that player …")
     // T82: another player named as the one who exiles from "their hand" ("that source's controller exiles a card from their
     // hand", Rona, Tolarian Obliterator) is not this player's hand: not read, never your own; "at random" is not read either

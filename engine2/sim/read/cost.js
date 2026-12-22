@@ -1282,7 +1282,7 @@ function castSelf(def) {
   // graveyard." (Risen Executioner): its mana cost and {1} more for each (cards.js def.castSelfMore, Game#spellCost)
   if (!m[1] && /^if you pay \{1\} more to cast it for each other creature card in your graveyard$/i.test(tail)) return { zones: ['graveyard'], cond: null, more: 'creature' };
   const c = /^(?:if|as long as) (.+)$/i.exec(tail);
-  if (c && condRead({ text: tail })) return { zones, cond: { text: tail } };
+  if (c && condRead({ text: tail })) return Object.assign({ zones, cond: { text: tail } }, !m[1] && /\bif you cast (?:this card|it) this way and it would be put into your graveyard, exile it instead\b/i.test(own) ? { gyExile: true } : {});   // (c5, Eelectrocute: the exile is this cast's, Game#cast stackGyExile)
   // T326: "by paying {B}{B} and sacrificing two creatures rather than paying its mana cost" (Scourge of Nel Toth): mode 'gyextra'
   // with the mana in place of its mana cost (cards.js def.castSelfMana, Game#spellCost)
   const rb = /^by paying ((?:\{[wubrgc0-9]\})+)(?:,? and (.+?))? rather than paying its mana cost$/i.exec(tail);

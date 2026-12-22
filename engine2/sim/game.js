@@ -577,7 +577,7 @@ class Game {
     // a leveler's striation P/T box (711.2a, layer 7b): a static shape of its own (k7e.js def.rdShape), applied by LAY.basePT below
     if (obj.setT != null) ch.toughness = obj.setT;
     if (obj.setP != null) ch.power = obj.setP;           // Evra, Halcyon Witness: its power exchanged with a life total
-    if (obj.mods) for (const m of obj.mods) if (m.setPow != null) ch.power = m.setPow;   // T326 (effects.js exchangePower, Serene Master): a base power until end of combat (613.4b), in timestamp order
+    if (obj.mods) for (const m of obj.mods) { if (m.setPow != null) ch.power = m.setPow; if (m.setTou != null) ch.toughness = m.setTou; }   // (c5, Amplifire: setTou)   // T326 (effects.js exchangePower, Serene Master): a base power until end of combat (613.4b), in timestamp order
     { const yc = obj.zone === 'battlefield' && F.yourTurnCreature(d); if (yc && this.isCreature(obj)) { ch.power = yc.p; ch.toughness = yc.t; } }   // Kaito: a 3/4 during your turn
     // T326 (Ms. Marvel, Kamala Khan: effects.js base_power_q): a base power counted as it is asked, until end of turn (613.4b)
     if (obj.basePQ && obj.zone === 'battlefield' && obj.basePQ.until === (this.table ? this.table.turnId() : this.turnKey)) { c.chars.set(obj.id, ch); const v = F.quantity(this, obj.basePQ.q, { src: obj, obj }, null); c.chars.delete(obj.id); if (v != null && Number.isFinite(v)) ch.power = v; }
@@ -1453,6 +1453,8 @@ class Game {
         const r = this.move(obj, 'library', {}); const h = T.games.find(x => x.you.library.includes(obj)) || ow; h.shuffle(h.you.library); return r; } }
     // T326 (Primeval Spawn): itself, when it wasn't cast (from anywhere but the stack) or no mana was spent to cast it
     if (to === 'battlefield' && from !== 'battlefield' && obj.def && obj.def.rdReps && obj.def.rdReps.enterExile && obj.def.rdReps.enterExile.self && (from !== 'stack' || !(obj.manaSpent > 0))) { this.note(`    ${obj.def.name} is exiled instead of entering (${from === 'stack' ? 'no mana was spent to cast it' : "it wasn't cast"})`); return this.move(obj, 'exile', {}); }
+    // c5 (Metamorphose: "That opponent may put …"): the player who controlled it as it last existed on the battlefield (608.2h)
+    if (from === 'battlefield' && to !== 'battlefield') obj.leftCtl = obj.home || this;
     // last known information (608.2h): its power and toughness as it last existed on the battlefield (Fling: "the sacrificed creature's power")
     if (from === 'battlefield' && to !== 'battlefield' && obj.def && (obj.home || this).isCreature(obj)) { try { const c = (obj.home || this).chars(obj); obj.lkiPT = { power: c.power, toughness: c.toughness }; } catch (_) { obj.lkiPT = null; } }
     if (obj.escaped && to !== 'stack' && to !== 'battlefield') obj.escaped = false;
@@ -1894,6 +1896,12 @@ class Game {
       const ir = this.bf.find(x => x !== obj && x.attachedTo && x.attachedTo !== obj && x.attachedTo.zone === 'battlefield' && !x.neutered && !x.phasedOut && RCP.othersEnterHost(x.def));
       if (ir) { const o2 = ir.attachedTo, base = copyFace(o2.blank && o2.blank.def0 ? o2.blank.def0 : o2.frontDef && !o2.def.isBack && !o2.cloneOf ? o2.frontDef : LAY.own(o2));
         obj.frontDef = obj.def; obj.cloneOf = base; obj.def = base; this.note(`    ${obj.frontDef.name} enters as a copy of ${base.name} (${ir.def.name})`); } }
+    // c5 (Essence of the Wild, read/copy_permanent.js othersEnterSelf): "Creatures you control enter as a copy of this creature" (614.1c):
+    // every creature of this player's entering, tokens too, as that permanent's copiable values are now (707.2)
+    if (!obj.frontDef && obj.def.isCreature) { const RCP = require('./read/copy_permanent');
+      const es = this.bf.find(x => x !== obj && x.zone === 'battlefield' && !x.neutered && !x.phasedOut && RCP.othersEnterSelf(x.def));
+      if (es) { const base = copyFace(es.blank && es.blank.def0 ? es.blank.def0 : es.frontDef && !es.def.isBack && !es.cloneOf ? es.frontDef : LAY.own(es));
+        obj.frontDef = obj.def; obj.cloneOf = base; obj.def = base; this.note(`    ${obj.frontDef.name} enters as a copy of ${base.name}`); } }
     // ea806f (Dermotaxi, read/replacement.js enter_exile_gy): "As this Vehicle enters, exile a creature card from a graveyard": one card of
     // that type from any graveyard, linked to it (607.2a: exiledWith; imprinted)
     if (!obj.isToken) for (const rec of obj.def.replacements || []) {
@@ -9094,6 +9102,7 @@ class Game {
     // emblem): the emblem's ability was used (effect coverage; nothing else reads this).
     if (COV.COV.on && info.mode === 'hand' && obj.manaSpent === 0 && (d.mv || 0) > 0) for (const em of this.emblems || []) if (em.effects && /^you may cast spells from your hand without paying their mana costs/i.test(em.text || '')) for (const x of em.effects) COV.paid(x, this);
     obj.castX = info.x && info.cost && d.cost.x ? info.x * d.cost.x : 0;      // a spell's X counts toward its mana value on the stack
+    const gySelf = info.mode === 'hand' && obj.zone === 'graveyard' && !!d.castSelfGyExile;   // c5 (Eelectrocute: cast by its own permission from the graveyard)
     this.move(obj, 'stack');
     this.audit(obj);
     // Targets are chosen as the spell is cast, before anything triggers on the cast ("…that targets only Zada").
@@ -9131,7 +9140,7 @@ class Game {
     if (info.mode === 'exile' && obj.playOwnerDraws) this.ownerDrawsPlayed(obj);   // T326 (Apple of Eden: effects.js appleOp)   // T194: the permission's own rider (effects.js grant)
     // T326 (lock hole, Scholar of the Lost Trove / Dreadhorde Arcanist): "If that spell would be put into your graveyard, exile it
     // instead" holds whenever it would go there from the stack: countered too, not only as it resolves (Game#move)
-    obj.stackGyExile = !!info.exileAfter || (info.mode === 'gyextra' && !!d.castSelfGyExile);   // (T326 Glimpse the Cosmos)
+    obj.stackGyExile = !!info.exileAfter || (info.mode === 'gyextra' && !!d.castSelfGyExile) || gySelf;   // (T326 Glimpse the Cosmos)
     // e2 (Chancellor of the Annex): this player's first spell of the game sets off each opponent's revealed Chancellor (Game#openingHandActions)
     this.gameSpellCount = (this.gameSpellCount || 0) + 1;
     if (this.gameSpellCount === 1 && this.table) for (const h of this.table.games) if (h !== this && !h.eliminated) for (const r of h.annexReveals || []) {
@@ -10093,6 +10102,12 @@ class Game {
         // "Discard a land card" / "Discard a creature card" / "Discard two cards" (Lluwen, Survival of the Fittest).
         const only = o => RA.cardWordsOk(p.words, o) && (!p.sameLegend || this.bf.some(x => !x.phasedOut && x.def.isLegendary && x.def.name === o.def.name));   // (T326 sameLegend: Key to the Side-Door)
         if (this.you.hand.filter(only).length < p.n) return null;
+        if (p.sameName) {   // c5 (Sphinx of the Chimes): n cards of one name; the pair kept least (the lowest mana value) is the one paid
+          const by = new Map(); for (const o of this.you.hand.filter(only)) by.set(o.def.name, (by.get(o.def.name) || []).concat([o]));
+          const pairs = [...by.values()].filter(xs => xs.length >= p.n).sort((x, y) => (x[0].def.mv || 0) - (y[0].def.mv || 0));
+          if (!pairs.length) return null;
+          const nm = pairs[0][0].def.name; X({ discardN: p.n, discardOnly: o => only(o) && o.def.name === nm }); break;
+        }
         X({ discardN: p.n, discardOnly: p.words.length ? only : null });
         break;
       }

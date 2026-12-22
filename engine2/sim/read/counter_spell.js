@@ -129,6 +129,7 @@ function unlessOf(w, rd) {
   const rest = w.slice(0, m.index), u = m[1].replace(/\.$/, '').trim();
   let mm;
   if ((mm = /^\{(\d+)\}(?: instead)?$/.exec(u))) rd.unless = { mana: +mm[1], per: null };
+  else if ((mm = /^\{(\d+)\} and (\d+) life$/.exec(u))) rd.unless = { mana: +mm[1], per: null, life: +mm[2] };   // c5 (Mundungu): the mana and the life together (Table#payTax info.life)
   else if (/^\{x\}$/.test(u)) rd.unless = { mana: 'x', per: null };
   else if ((mm = /^\{([wubrg])\} or \{(\d+)\}$/.exec(u))) rd.unless = { mana: +mm[2], per: null, orPip: mm[1].toUpperCase() };   // trip3 (Thrull Wizard): "{B} or {3}", either (Table#payTax info.orPip)
   else if (/^twice \{x\}$/.test(u)) rd.unless = { mana: 'x', per: null, times: 2 };   // T151: Thassa's Intervention

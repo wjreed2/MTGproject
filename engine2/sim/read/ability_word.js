@@ -225,7 +225,10 @@ function lineUnread(def, word, line) {
     // "those target creatures", the pump's own targets: effects.js grant hosts priorAim)
     const pumpOk = tgt && tgt.op === 'pump' && rest.every(e => (e.op === 'grant_keyword' && e.rd && e.rd.afterPump && !e.rd.unread) || (e.op === 'grant_ability' && /^those (?:target )?creatures$/i.test(String((e.target.object && e.target.object.text) || '').trim())));
     const gaOk = tgt && tgt.op === 'grant_ability' && !rest.length && tgt.rd && tgt.rd.form === 'trigger' && tgt.rd.hostIs === 'target';
-    if (tgt && !STRIVE_OPS.has(tgt.op) && !pumpOk && !gaOk && !(tgt.op === 'clone' && tgt.rd && tgt.rd.multi === 'strive')) return 'strive: ' + tgt.op + ' does not count the targets paid for';
+    // c5 (Phalanx Formation): "Any number of target creatures each gain double strike until end of turn": a plain grant on its own
+    // targets (effects.js grant_keyword through ownTargets, which takes as many as were paid for)
+    const gkOk = tgt && tgt.op === 'grant_keyword' && !rest.length && (() => { let r = null; try { r = require('./grant_keyword').read(tgt, null, def); } catch (_) { r = null; } return !!(r && r.form === 'plain' && !r.unread); })();
+    if (tgt && !STRIVE_OPS.has(tgt.op) && !pumpOk && !gaOk && !gkOk && !(tgt.op === 'clone' && tgt.rd && tgt.rd.multi === 'strive')) return 'strive: ' + tgt.op + ' does not count the targets paid for';
   }
   // P53d channel (207.2c): "Channel — {cost}, Discard this card: …" is an activated ability that works from the hand (cards.js
   // def.handAbilities; read/activated.js rd.zone 'hand', its "This ability costs {1} less …" rd.cut; Game#handActivatable)

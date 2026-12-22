@@ -165,6 +165,8 @@ function classify(e, rd, w0, at, def, a) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   rd.when = 'now';
+  // c5 (Noxious Vapors): "… then discards all other nonland cards": read/reveal.js 'vapors' does it
+  if (/^(?:then )?(?:each player )?discards all other nonland cards$/.test(lc(e.text || '').trim().replace(/\.$/, '')) && /\bchooses one card of each colou?r from it, then discards all other nonland cards\b/.test(lc((a && a.text) || ''))) return set('by', { by: 'reveal' });
   // T326 (Harness Infinity): "Exchange your hand and graveyard." filed as a discard and a return: the return does the exchange (no
   // card is discarded: read/reanimate.js 'exchange_zones')
   if (/^exchange your (?:hand|graveyard|library) and (?:hand|graveyard|library)\.?$/.test(lc(e.text).trim()) && a && (a.effects || []).some(x => x && x !== e && x.op === 'return_from_gy' && /^exchange your\b/i.test(String(x.text || '').trim()))) return set('by', { by: 'exchange_zones' });
@@ -207,6 +209,9 @@ function classify(e, rd, w0, at, def, a) {
   // trip3 (Unscrupulous Agent: "target opponent exiles a card from their hand"): a discard of their choice that goes to exile instead
   // (not a discard: no discard event; effects.js discardNow rd.toExile)
   if (/^(target opponent|target player) exiles a card from their hand$/.test(w)) { w = w.replace(/ exiles a card from their hand$/, ' discards a card'); rd.toExile = true; }
+  // c5 (Bladecoil Serpent): "for each {B}{B} spent to cast it, each opponent discards a card": a card per pair, the data's amount (e.n;
+  // read/amount.js pairSpent)
+  if (/^for each \{([wubrg])\}\{\1\} spent to cast it, each opponent discards a card$/.test(w) && e.n && e.n.kind === 'variable') { w = 'each opponent discards a card for each'; rd.pairSpent = true; }
   // T344 (Wheel of Misfortune): "each player who didn't choose the lowest number discards their hand": the players are the
   // repeat's (read/repeat_for_each.js bid_seats: effects.js discardSeats keeps only them), the discard is each one's whole hand
   if (/\bdeterm\w* the highest and lowest numbers\b/.test(at)) w = w.replace(/^each player who didn'?t choose the (?:lowest|highest) number (?=discards\b)/, 'each player ');
