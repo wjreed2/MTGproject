@@ -407,6 +407,9 @@ function classify(e, rd, w0, at, def, a) {
     if (um0) return unread('punisher: ' + w); }
   // "unless …" is the flow's (runList reads the condition / oppTax); keep the clause before it
   { const um = / unless (.+)$/.exec(w); if (um) { rd.unless = um[1]; w = w.slice(0, um.index); } }
+  // T326 (Tariff): "… unless they pay that creature's mana cost": the chosen creature's own cost, paid by its controller instead (effects.js
+  // sacrifice_forced rd.payOwnCost; the AI pays when it can)
+  if (rd.unless && /^they pay that creature'?s mana cost$/.test(rd.unless.trim())) { rd.payOwnCost = true; rd.condRead = true; delete rd.unless; }
   if (rd.unless && /\bthat creature'?s mana cost\b/.test(rd.unless)) return unread('punisher: ' + w + ' unless ' + rd.unless);   // Tariff: the sacrificed creature's own cost (P33)
   if (/\bunless\b/.test(cond) && !rd.unless) rd.unless = cond.replace(/^unless /, '');
   // a second action the data holds as its own effect ("sacrifice it and draw two cards", "…, then draw a card")

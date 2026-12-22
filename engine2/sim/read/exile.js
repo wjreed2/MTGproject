@@ -274,6 +274,9 @@ function classify(e, rd, w, at, def, a) {
   if (/^exile the pile of an opponent'?s choice$/.test(w) && DOG.test(at)) return set('by', { by: 'reanimate' });
   // T344 (Opposition Agent): "While an opponent is searching their library, they exile each card they find": the card's search rule
   // (read/gain_control.js searchAgent, effects.js search_library)
+  // T326 (Lost Legacy): the search's own words given to the data's exile ("Search target player's graveyard, hand, and library for any number
+  // of cards with that name and exile them"): read/search_library.js exiles them (rd.to 'exile')
+  if (/^search target player'?s graveyard, hand, and library for any number of cards with that name and exile them$/.test(w)) return set('by', { by: 'search_library' });
   if (/^while an opponent is searching their library, they exile each card they find$/.test(w) && require('./gain_control').searchAgent(def)) return set('by', { by: 'search_agent' });
   // T134: "Target opponent reveals their hand. You choose a nonland card from that player's graveyard or hand and exile it"
   // (Never Happened, Psychic Intrusion, Covetous Urge), "… You choose a nonland card from it or a card from their graveyard.

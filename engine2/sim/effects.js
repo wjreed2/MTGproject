@@ -5055,6 +5055,16 @@ const OPS = {
         if (h.pilot.chooseMay) { if (!h.pilot.chooseMay(h, ctx, e.text || rd.words)) continue; }
         else { const cheap = cs.filter(o => o !== ctx.src && !o.isCommander && (o.isToken || (o.def.mv <= 1 && !o.def.manaAbilities.length))); if (cheap.length < k) continue; plans.push([h, h.pilot.chooseSacrifice(h, cheap, k, ctx.src)]); continue; }
       }
+      // T326 (Tariff, read/sacrifice_forced.js payOwnCost): the chosen creature stays if its controller pays its mana cost (the AI pays when it can)
+      if (rd.payOwnCost) {
+        const keep = [];
+        for (const o of (h.pilot.chooseSacrifice(h, cs, k, ctx.src || null) || []).filter(x => cs.includes(x))) {
+          const plan = o.def.cost ? h.planPay(o.def.cost) : null, yes = !!plan && (h.isHuman && h.pilot.chooseMay ? !!h.pilot.chooseMay(h, ctx, `pay ${o.def.cost.raw || 'its mana cost'} to keep ${o.def.name}`) : true);
+          if (yes) { h.pay(plan); h.note(`    ${h.name} pays ${o.def.cost.raw || ''} to keep ${o.def.name}`); } else keep.push(o);
+        }
+        if (keep.length) plans.push([h, keep]);
+        continue;
+      }
       plans.push([h, h.pilot.chooseSacrifice(h, cs, k, ctx.src || null)]);   // the affected player chooses (the person is asked)
     }
     return doAll(plans).length > 0;
@@ -8812,7 +8822,7 @@ const OPS = {
         const best = (g.table ? g.table.games : [g]).filter(h => !h.eliminated).flatMap(h => h.bf.filter(o => o !== src && !o.faceDown && h.isCreature(o))).reduce((m, o) => Math.max(m, w(o)), -1);
         if (best <= now || g.sources().length < 3) return false; }
       return g.turnFaceDown(src); }
-    if (rd.form === 'solve') { if (ctx.announcing) return false; if (!src || src.zone !== 'battlefield' || src.solved) return false; src.solved = true; g.dirty(); g.note(`    ${src.def.name} is solved`); return true; }   // e2 (the Cases, 719.3b)
+    if (rd.form === 'solve') { if (ctx.announcing) return false; if (!src || src.zone !== 'battlefield' || src.solved) return false; src.solved = true; g.dirty(); g.note(`    ${src.def.name} is solved`); g.emit('case_solved', { obj: src });   /* (T326 Case File Auditor: read/trigger_state_trigger.js case_solved) */ return true; }   // e2 (the Cases, 719.3b)
     if (rd.form === 'ct') return shapeOp(g, e, ctx, rd.ct);       // P23c: a type change filed as transform_flip (read/transform_flip.js)
     // trip3 (meld, 701.42; read/transform_flip.js 'meld'): exile this permanent and its partner, then meld them (Game#meld)
     if (rd.form === 'meld') {

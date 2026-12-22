@@ -29109,5 +29109,99 @@ row('the Oyster is destroyed: the counters come off', () => {
   check('the Oyster is gone; Hill Giant has no -1/-1 counters', oy.zone !== 'battlefield' && !((hg.counters || {})['-1/-1'] > 0), [oy.zone, hg.counters, H.log(/Oyster|counter/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Lost Legacy: "Choose a nonartifact, nonland card name. Search target player's graveyard, hand, and library for any number of cards with
+// that name and exile them. That player shuffles, then draws a card for each card exiled from their hand this way." (read/search_library.js:
+// the name choice in the search's own words, Memoricide's rd.chooseName with read/choose.js nonartifact; the data's exile is the search's
+// (read/exile.js 'by'); the draw is the search's drawHand, as Test of Talents'))
+console.log("Lost Legacy: a named card exiled from op's graveyard, hand and library; op draws one per card from the hand");
+row("named Lightning Bolt: op's two in hand, one in the graveyard and one in the library exiled; op draws two", () => {
+  const H = mk({ me: ['Lost Legacy'], op: ['Lightning Bolt', 'Lightning Bolt', 'Lightning Bolt', 'Lightning Bolt', 'Gray Ogre', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const bolts = og.you.library.concat(og.you.hand, og.you.graveyard).filter(o => o.def.name === 'Lightning Bolt');
+  og.move(bolts[0], 'hand'); og.move(bolts[1], 'hand'); og.move(bolts[2], 'graveyard'); if (bolts[3].zone !== 'library') og.move(bolts[3], 'library');
+  for (const n of ['Gray Ogre', 'Hill Giant']) { const o = H.find('op:' + n); if (o.zone !== 'library') og.move(o, 'library'); }
+  g.pilot.chooseCardName = () => 'Lightning Bolt';
+  const oh0 = og.you.hand.length;
+  H.cast('me:Lost Legacy', { pool: ['B', 'B', 'C'], aim: 'player:op' }); H.settle();
+  check('all four Lightning Bolts exiled', bolts.every(o => o.zone === 'exile'), [bolts.map(o => o.zone), H.log(/Lost Legacy|exile|name|draws/i, 10)]);
+  check('op drew two (two Bolts left its hand)', og.you.hand.length === oh0 - 2 + 2, [oh0, og.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the AI's own choice is never an artifact name: op's Ornithopters on the battlefield are passed over; the Gray Ogre in its graveyard is named", () => {
+  const H = mk({ me: ['Lost Legacy'], op: ['Ornithopter', 'Ornithopter', 'Ornithopter', 'Gray Ogre', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const orn = [H.put('op:Ornithopter'), H.put('op:Ornithopter'), H.put('op:Ornithopter')];
+  const go = H.find('op:Gray Ogre'); og.move(go, 'graveyard');
+  H.cast('me:Lost Legacy', { pool: ['B', 'B', 'C'], aim: 'player:op' }); H.settle();
+  check('no Ornithopter touched (on the battlefield, seen, but an artifact)', orn.every(o => o.zone === 'battlefield'), [orn.map(o => o.zone), H.log(/chooses the name|exile/i, 6)]);
+  check('Gray Ogre (seen in the graveyard) named and exiled', go.zone === 'exile', [go.zone, H.log(/chooses the name/, 6)]);
+  check('the name chosen is not an artifact or land', H.log(/chooses the name (Ornithopter|Forest|Plains|Island|Swamp|Mountain)\b/, 20).length === 0 && H.log(/chooses the name/, 20).length === 1, H.log(/chooses the name/, 20));
+});
+// (Tariff: "Each player sacrifices the creature they control with the greatest mana value unless they pay that creature's mana cost. If two
+// or more creatures a player controls are tied for greatest, that player chooses one." (read/sacrifice_forced.js payOwnCost; effects.js:
+// the chosen creature's own cost, the AI pays when it can))
+console.log("Tariff: each player's greatest creature goes unless its controller pays its mana cost");
+row("I can't pay for my Hill Giant (sacrificed, Gray Ogre stays); op pays {3}{W}{W} from five Plains and keeps Serra Angel", () => {
+  const H = mk({ me: ['Tariff', 'Hill Giant', 'Gray Ogre'], op: ['Serra Angel', 'Savannah Lions', 'Plains x5'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre'), sa = H.put('op:Serra Angel'), sl = H.put('op:Savannah Lions');
+  const pl = []; for (let i = 0; i < 5; i++) pl.push(H.put('op:Plains')); H.settle();
+  H.cast('me:Tariff', { pool: ['W', 'C'] }); H.settle();
+  check('my Hill Giant sacrificed, Gray Ogre stays', hg.zone === 'graveyard' && go.zone === 'battlefield', [hg.zone, go.zone, H.log(/Tariff|pays|sacrific/i, 8)]);
+  check("op paid: Serra Angel and Savannah Lions stay, the five Plains tapped", sa.zone === 'battlefield' && sl.zone === 'battlefield' && pl.every(o => o.tapped), [sa.zone, sl.zone, pl.map(o => o.tapped)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('op with only three Plains: Serra Angel sacrificed; Savannah Lions stays', () => {
+  const H = mk({ me: ['Tariff'], op: ['Serra Angel', 'Savannah Lions', 'Plains x3'], op2: [] }, { ai: true, cards });
+  const og = H.G('op');
+  const sa = H.put('op:Serra Angel'), sl = H.put('op:Savannah Lions'); for (let i = 0; i < 3; i++) H.put('op:Plains'); H.settle();
+  H.cast('me:Tariff', { pool: ['W', 'C'] }); H.settle();
+  check('Serra Angel sacrificed, Savannah Lions stays', sa.zone === 'graveyard' && sl.zone === 'battlefield', [sa.zone, sl.zone, H.log(/Tariff|pays|sacrific/i, 8)]);
+});
+// (Wasteland Strangler: "Devoid / When this creature enters, you may put a card an opponent owns from exile into that player's graveyard. If
+// you do, target creature gets -3/-3 until end of turn." (read/tuck.js: an opponent's card from exile to its owner's graveyard; the branch
+// "if you do" on it; the pump the target's))
+console.log("Wasteland Strangler: process an opponent's exiled card, then -3/-3 to a creature");
+row("op's Lightning Bolt in exile: moved to op's graveyard; op's Gray Ogre gets -3/-3 and dies", () => {
+  const H = mk({ me: ['Wasteland Strangler'], op: ['Gray Ogre', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const lb = H.find('op:Lightning Bolt'); og.move(lb, 'exile');
+  const go = H.put('op:Gray Ogre'); H.settle();
+  H.aim(g, go);
+  H.cast('me:Wasteland Strangler', { pool: ['B', 'C', 'C'] }); H.settle();
+  check("Lightning Bolt in op's graveyard", lb.zone === 'graveyard' && og.you.graveyard.includes(lb), [lb.zone, H.log(/Strangler|graveyard|-3/i, 8)]);
+  check('Gray Ogre died', go.zone === 'graveyard', go.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("nothing of op's in exile: no -3/-3 (the \"if you do\" fails); op's Gray Ogre lives", () => {
+  const H = mk({ me: ['Wasteland Strangler'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const go = H.put('op:Gray Ogre'); H.settle();
+  H.aim(g, go);
+  H.cast('me:Wasteland Strangler', { pool: ['B', 'C', 'C'] }); H.settle();
+  check('Gray Ogre alive and unshrunk', go.zone === 'battlefield' && H.G('op').chars(go).toughness === 2, [go.zone, H.G('op').chars(go)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Case File Auditor: "When this creature enters and whenever you solve a Case, look at the top six cards of your library. You may reveal
+// an enchantment card from among them and put it into your hand. Put the rest on the bottom of your library in a random order."
+// (read/trigger_state_trigger.js case_solved: effects.js solve emits it, 719.3b))
+console.log('Case File Auditor: an enchantment from the top six when it enters and when I solve a Case');
+row('enters: Pacifism among the top six goes to hand', () => {
+  const H = mk({ me: ['Case File Auditor', 'Pacifism', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const pc = H.find('me:Pacifism'); if (pc.zone !== 'library') g.move(pc, 'library'); const L = g.you.library; L.splice(L.indexOf(pc), 1); L.splice(2, 0, pc);
+  H.cast('me:Case File Auditor', { pool: ['W', 'U', 'C'] }); H.settle();
+  check('Pacifism in hand', pc.zone === 'hand', [pc.zone, H.log(/Auditor|Pacifism|look/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Case of the Stashed Skeleton solves at my end step: the Auditor triggers; Pacifism among the top six goes to hand', () => {
+  const H = mk({ me: ['Case File Auditor', 'Case of the Stashed Skeleton', 'Pacifism', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const au = H.put('me:Case File Auditor'); const cs = H.put('me:Case of the Stashed Skeleton'); H.settle();
+  for (const sk of g.bf.filter(o => o.isToken && /Skeleton/.test(o.def.name))) g.move(sk, 'graveyard'); g.dirty();   // (the Case's own Skeleton: none left, so it solves)
+  const pc = H.find('me:Pacifism'); if (pc.zone !== 'library') g.move(pc, 'library'); const L = g.you.library; L.splice(L.indexOf(pc), 1); L.splice(3, 0, pc);
+  H.turn('me', {});
+  check('the Case is solved', cs.solved === true, H.log(/Case|solved/i, 5));
+  check('Pacifism in hand (the solve trigger)', pc.zone === 'hand', [pc.zone, H.log(/Auditor|Pacifism|solved/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

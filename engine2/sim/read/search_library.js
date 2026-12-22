@@ -525,6 +525,9 @@ function read(e, a, def, done) {
   }
   // e3e415 (Seek): the data gives the search the last sentence's words only; the life between is its own gain_life effect (cards.js)
   if (/^then that player shuffles\.?$/.test(String(own || '').trim()) && /^search target opponent's library for a card and exile it\. you gain life equal to its mana value\. then that player shuffles\.?$/.test(String(at || '').trim())) own = "search target opponent's library for a card and exile it. then that player shuffles.";
+  // T326 (Lost Legacy): the name choice filed in the search's own words ("Choose a nonartifact, nonland card name. Search …"): the
+  // search's words alone, the choice Memoricide's (rd.chooseName, below)
+  { const cm = /^choose an? [a-z, ]*?card name\. (search\b.*)$/.exec(String(own || '').trim()); if (cm && new RegExp('\\bchoose an? [a-z, ]*?card name\\. search\\b').test(at)) own = cm[1]; }
   const key = [own, at.length, e.target && e.target.who, e.zone_to || ''].join('|');
   if (e.rd && e.rd.key === key) return e.rd;
   // trip3 (Spinnerette, Arachnobat): "open an Attraction" filed as a search: no Attraction deck, nothing is opened (read/attraction.js)
@@ -822,10 +825,16 @@ function read(e, a, def, done) {
     // another player's graveyard, hand, and library for cards with a name, "and exile them. Then that player shuffles": the
     // search exiles and shuffles; the data's own exile step for "them" is this search's (form 'by')
     if (!rd.unread && rd.zones && rd.zones.includes('hand') && rd.whose !== 'you' && (rd.find.nameOf || rd.find.sameName)) {
-      const after = all.slice(all.indexOf(e) + 1).filter(x => x.op === 'exile' && ((x.target && x.target.object && /\bname\b/i.test(x.target.object.text || '')) || /^(?:and )?(?:then )?exile (?:them|those cards)\b/.test(lc(x.text))));
+      const after = all.slice(all.indexOf(e) + 1).filter(x => x.op === 'exile' && ((x.target && x.target.object && /\bname\b/i.test(x.target.object.text || '')) || /^(?:and )?(?:then )?exile (?:them|those cards)\b/.test(lc(x.text)) || (!String(x.text || '').trim() && /\bfor any number of cards with that name and exile them\b/.test(at))));   // (T326 Lost Legacy: the data's exile with no words of its own)
       for (const x of after) x.rd = Object.assign({}, x.rd || {}, { form: 'by', by: 'search_library' });
       if (rd.to == null && (after.length || /\band exile them\b|\bexile those cards\b/.test(at))) { rd.to = 'exile'; rd.toWhose = 'owner'; }
       if (/\bthat player shuffles\b/.test(at)) rd.shuffle = true;
+      // T326 (Lost Legacy): "That player shuffles, then draws a card for each card exiled from their hand this way." (as Test of Talents'
+      // above, read once this search exiles): this search's drawHand
+      if (rd.to === 'exile' && !rd.drawHand && /\bthat player shuffles, then draws a card for each card exiled from their hand this way\b/.test(at)) {
+        const dr = all.filter(x => x && x.op === 'draw' && /^that player shuffles, then draws a card for each card exiled from their hand this way\.?$/i.test(String(x.text || '').trim()));
+        if (dr.length === 1) { rd.drawHand = true; rd.shuffle = true; Object.defineProperty(dr[0], 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); if (dr[0].rd) dr[0].rd = { key: dr[0].rd.key, form: 'by', by: 'search_library', who: null, may: false, n: null }; }
+      }
       if (rd.to !== 'exile') rd.unread = 'search zones: graveyard, hand, and library (not exiled)';
       // the choose step before it (The Stone Brain, Stain the Mind) names a card of the searched player's (pilot.chooseCardName)
       for (const x of all) if (x.op === 'choose' && x.choice === 'card_name' && x.rd) x.rd.against = rd.whose;

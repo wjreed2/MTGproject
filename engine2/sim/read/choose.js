@@ -24,7 +24,7 @@
 // A kind's qualifiers:
 //   color          { not: 'W'|'U'|'B'|'R'|'G' }                       "a color other than blue"
 //   creature_type  { not: 'wall' }                                     "a creature type other than Wall"
-//   card_name      { nonland, noncreature, creature, land, nonbasic, notBasicLand }   "a nonland card name"
+//   card_name      { nonland, noncreature, nonartifact, creature, land, nonbasic, notBasicLand }   "a nonland card name"
 //   number         { lo, hi }                                          "a number between 0 and 10" (hi null: any number)
 //   card_type      { opts: [...] }                                     "a card type" / "artifact, creature, or land"
 //   opponent       { random, secret }
@@ -52,6 +52,7 @@ function phrase(p) {
   if (/^(?:a|any) card name$/.test(p)) return { kind: 'card_name' };
   if (/^a nonland card name$/.test(p)) return { kind: 'card_name', nonland: true };
   if (/^a noncreature, nonland card name$/.test(p)) return { kind: 'card_name', nonland: true, noncreature: true };
+  if (/^a nonartifact, nonland card name$/.test(p)) return { kind: 'card_name', nonland: true, nonartifact: true };   // T326 (Lost Legacy)
   if (/^a creature card name$/.test(p)) return { kind: 'card_name', creature: true };
   if (/^a land card name$/.test(p)) return { kind: 'card_name', land: true };
   { const m = /^an? (artifact|enchantment|instant|sorcery|planeswalker) card name$/.exec(p); if (m) return { kind: 'card_name', type: m[1] }; }   // Dispossess
@@ -559,6 +560,7 @@ function nameFits(rd, d) {
   const types = d.types || new Set(), isLand = types.has('land');
   if (rd.nonland && isLand) return false;
   if (rd.noncreature && types.has('creature')) return false;
+  if (rd.nonartifact && types.has('artifact')) return false;   // T326 (Lost Legacy)
   if (rd.creature && !types.has('creature')) return false;
   if (rd.land && !isLand) return false;
   if (rd.type && !types.has(rd.type)) return false;
