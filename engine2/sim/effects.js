@@ -3220,6 +3220,15 @@ const OPS = {
         });
         return true;
       }
+      if (rd.of === 'self_blocked') {   // c5 (Defiant Vanguard, read/destroy.js): itself and the creatures it blocked, at end of combat, each still the same object
+        const src = ctx.src; if (!src || src.zone !== 'battlefield') return false;
+        const objs = [src].concat((src.blockingAtts || []).filter(o => o && o.zone === 'battlefield')), at = new Map(objs.map(o => [o, o.bfEntries || 0]));
+        later(g, ctx, 'combat', () => {
+          for (const o of objs) { if (o.zone !== 'battlefield' || (o.bfEntries || 0) !== at.get(o)) continue; g.note(`    destroy ${o.def.name}`); (o.home || g).destroy(o); }
+          g.sba(); if (g.table) g.table.settle();
+        });
+        g.note(`    at end of combat: destroy ${objs.map(o => o.def.name).join(', ')}`); return true;
+      }
       let objs = [];
       if (rd.of === 'made') objs = (ctx.last || []).filter(o => o && o.zone === 'battlefield');
       else if (rd.of === 'target') { const v = [...((ctx.picked && ctx.picked.values()) || [])].filter(x => Array.isArray(x) && x.some(o => o && o.zone === 'battlefield')).pop(); objs = (v || []).filter(o => o && o.zone === 'battlefield'); }

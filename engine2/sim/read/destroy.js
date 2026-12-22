@@ -473,6 +473,9 @@ function classify(e, rd, w0, at, def, a, own) {
   // T326: "When this creature dies, destroy all permanents at the beginning of the next end step." (Bearer of the Heavens): a
   // delayed trigger (603.7) that destroys every permanent on the battlefield as it resolves (effects.js later 'all')
   if (/^destroy all permanents at the beginning of the next end step$/.test(w) && f.all && !(f.types || []).length && !f.controller && !f.text) return set('later', { when: 'end', of: 'all' });
+  // c5 (Defiant Vanguard): "When this creature blocks, at end of combat, destroy it and all creatures it blocked this turn.": itself and the
+  // attackers it blocks, later (effects.js later 'self_blocked'; the block pairs as the trigger resolves, Table blockingAtts)
+  if (/^at end of combat, destroy it and all creatures it blocked this turn$/.test(w) && a && a.trigger && a.trigger.event === 'block') return set('later', { when: 'combat', of: 'self_blocked', targets: false });
   { const bz = /^at the beginning of the next end step, destroy that creature if it attacked this turn$/.exec(w);
     if (bz && /\btarget creature\b/.test(at)) return set('later', { when: 'end', of: 'target', ifAttacked: true, condRead: true }); }
   { const m = /^(?:you may )?destroy (it|that creature|that permanent|them|those creatures|this creature|this artifact|the other creature)(?: at (end of combat|the beginning of the next end step))?$/.exec(w);

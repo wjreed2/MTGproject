@@ -4268,5 +4268,15 @@ row("Overgrown Pest: top five four Hill Giants and a Forest: the Forest to my ha
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Defiant Vanguard: when it blocks, at end of combat, destroy it and all creatures it blocked this turn");
+row("Defiant Vanguard blocks op's Hill Giant: the Giant survives the damage (2 of 3) but is destroyed at end of combat", () => {
+  const H = mk({ me: ['Defiant Vanguard', 'Plains x20'], op: ['Hill Giant', 'Mountain x20'], op2: [] }, { ai: true, cards });
+  const dv = H.put('me:Defiant Vanguard'), hg = H.put('op:Hill Giant');
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Defiant Vanguard': 'op:Hill Giant' } } });
+  check('Hill Giant and Defiant Vanguard in graveyards', hg.zone === 'graveyard' && dv.zone === 'graveyard', [hg.zone, dv.zone, H.log(/Vanguard|destroy|end of combat/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
