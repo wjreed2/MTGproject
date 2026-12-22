@@ -672,6 +672,8 @@ class Game {
   ownerOf(obj) { return obj.home && obj.home !== this ? obj.home : this; }
   /** As hasKw, but for something that has just left the battlefield, as it last was there. */
   hadKw(obj, kw) { return obj.zone !== 'battlefield' && obj.lastKw && obj.lastKwMove === obj.moves ? obj.lastKw.has(kw) : this.hasKw(obj, kw); }
+  /** t326 (Sanctum Lurker, read/restriction.js pw_zero_ok): do this player's planeswalkers stay at 0 loyalty (704.5i passed over)? */
+  pwZeroOk() { return this.bf.some(x => !x.neutered && !x.faceDown && !x.phasedOut && (x.def.statics || []).some(r => r && r.a && (r.a.effects || []).some(e => e && e.op === 'restriction' && e.rd && e.rd.form === 'pw_zero_ok'))); }
   /** Is this object a creature right now? (Gods are not until their devotion is met.) */
   /** A land animated by "becomes an N/N creature": until end of turn (the table's turn) or for good. */
   landAnimated(obj) { const a = obj.animated; return !!a && (!a.until || a.until === (this.table ? this.table.turnId() : this.turnKey)); }
@@ -961,7 +963,7 @@ class Game {
           else if (k.kind === 'spell_trigger_extra') r.spellTrigExtra = (r.spellTrigExtra || 0) + 1;
           else if (k.kind === 'villain_extra') r.villainExtra = (r.villainExtra || 0) + 1;   // T326 (The Valeyard): effects.js villain
           else if (k.kind === 'dmgd_trigger_extra') r.dmgdTrigExtra = (r.dmgdTrigExtra || 0) + 1;   // trip3 (Wayta): Game#_damageTriggers
-          else if (k.kind === 'event_trigger_extra') (r.eventTrigExtra || (r.eventTrigExtra = {}))[k.event] = (r.eventTrigExtra[k.event] || 0) + 1;   // T326: Krang (draw), Panoptic Projektor (turned_face_up)
+          else if (k.kind === 'event_trigger_extra') (r.eventTrigExtra || (r.eventTrigExtra = {}))[k.event + (k.you ? ':you' : '')] = (r.eventTrigExtra[k.event + (k.you ? ':you' : '')] || 0) + 1;   // T326: Krang (draw), Panoptic Projektor (turned_face_up)
           else if (k.kind === 'src_trigger_extra') (r.srcTrigExtra || (r.srcTrigExtra = [])).push(Object.assign({ src: obj }, k));
           else if (k.kind === 'land_type') r.landUnits.push(...(k.units || [k.unit]));      // (read/grant_ability.js: a land type filed as an ability grant)
           else if (k.kind === 'creature_forests') r.creatureForests = true;
@@ -2295,6 +2297,7 @@ class Game {
       switch (f.kind) {
         // "You may reveal an Island or Mountain card from your hand. If you don't, this land enters tapped."
         case 'reveal': if (this.you.hand.some(o => o !== obj && f.subs.some(sb => o.def.subLc.includes(sb)))) continue; return true;
+        case 'behold': if (this.you.hand.some(o => o !== obj && f.subs.some(sb => o.def.subLc.includes(sb))) || this.bf.some(o => o !== obj && !o.phasedOut && f.subs.some(sb => F.hasSub(this, o, sb)))) continue; return true;   // t326 (Theorist's Sanctum)
         // "As this land enters, you may pay N life. If you don't, it enters tapped": its controller's choice (the person is
         // asked; a prediction asks no one); paying life needs that much life (119.4) and is life lost (119.3).
         case 'pay_life': {
@@ -3801,7 +3804,7 @@ class Game {
         }
         if (d.types.has('battle') && o.counters && o.counters.defense != null && o.counters.defense <= 0 && !o.siegeDefeated && d.backDef && F.hasSub(this, o, 'siege')) { o.siegeDefeated = true; this.siegeTrigger(o); continue; }
         if (d.types.has('battle') && o.counters && o.counters.defense != null && o.counters.defense <= 0 && !o.siegeDefeated) { this.note(`    ${d.name} has no defense counters left`); this.move(o, 'graveyard'); changed = true; continue; }   // 704.5v
-        if (d.isPlaneswalker && o.counters && o.counters.loyalty != null && o.counters.loyalty <= 0) { this.note(`    ${d.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
+        if (d.isPlaneswalker && o.counters && o.counters.loyalty != null && o.counters.loyalty <= 0 && !this.pwZeroOk()) { this.note(`    ${d.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
       }
       return changed;
     } finally { if (own) T.lookBack = null; }
@@ -4633,7 +4636,8 @@ class Game {
         if (rdCt) for (let i = TCTR.times(rdCt, evt); i > 1; i--) this.queue.push({ src, rec, evt });
         if (rdX && (P31F[tr.event] || P31F.state_trigger).times) for (let i = (P31F[tr.event] || P31F.state_trigger).times(rdX, evt); i > 1; i--) this.queue.push({ src, rec, evt });   // T227: "a time counter is removed": once per counter   // P31e: 'a +1/+1 counter is put': once per counter
         if (event === 'deal_combat_damage' && onBf && evt.opp && evt.obj) for (let i = (evt.controller !== 'opp' ? this.rules().cdmgTrigExtra || 0 : 0) + (this.rules().cdmgTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });   // T191: Felix Five-Boots (read/extra_trigger.js cdmg_trigger_extra)
-        if (onBf && this.rules().eventTrigExtra && this.rules().eventTrigExtra[event]) for (let i = this.rules().eventTrigExtra[event]; i > 0; i--) this.queue.push({ src, rec, evt });   // T326 (read/extra_trigger.js event_trigger_extra)
+        if (onBf && this.rules().eventTrigExtra && this.rules().eventTrigExtra[event]) for (let i = this.rules().eventTrigExtra[event]; i > 0; i--) this.queue.push({ src, rec, evt });
+        if (onBf && this.bf.includes(src) && (!evt || evt.controller !== 'opp') && this.rules().eventTrigExtra && this.rules().eventTrigExtra[event + ':you']) for (let i = this.rules().eventTrigExtra[event + ':you']; i > 0; i--) this.queue.push({ src, rec, evt });   // t326 (Dr. Beverly Crusher): your own life gain   // T326 (read/extra_trigger.js event_trigger_extra)
         if ((event === 'attack' || event === 'you_attack') && onBf) for (let i = (evt.controller !== 'opp' ? this.rules().attackTrigExtra || 0 : 0) + (this.rules().attackTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });
         // trip3 (Aboleth Spawn, read/trigger_etb.js watch 'opp_etb_trigger'): an enters trigger of a creature its own entering caused:
         // each opponent's watcher triggers once for each instance (evt.watch: that creature and record; copy_spell src 'evt' finds it)
@@ -5115,7 +5119,7 @@ class Game {
     if (!d || d.isLand || d.noCost || !(d.mv > 0)) return null;
     // T248: from exile (Tlincalli Hunter): the first spell of its kind its controller casts from exile each turn, per source
     if (obj.zone === 'exile') {
-      for (const o of this.bf) { const rk = freeOnce(o.def); if (rk && rk.from === 'exile' && o.freeOnceKey !== this.turnKey && (!rk.kind || (rk.kind === 'noncreature' ? !d.isCreature : d.types.has(rk.kind)))) return o; }
+      for (const o of this.bf) { const rk = freeOnce(o.def); if (rk && rk.from === 'exile' && o.freeOnceKey !== this.turnKey && !(rk.yourTurn && this.table && this.table.active !== this) && (!rk.kind || (rk.kind === 'noncreature' ? !d.isCreature : d.types.has(rk.kind)))) return o; }
       return null;
     }
     if (obj.zone !== 'hand' && obj.zone !== 'command') return null;
@@ -11672,7 +11676,9 @@ class Game {
   loyKey() { return this.table && this.table.active && this.table.active !== this ? 'at:' + this.table.turnId() : this.turnKey; }
   /** T18: "You may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an
    *  instant" (an emblem's words, read by read/grant_ability.js instantLoyalty): legal.js offers them at instant speed. */
-  instantLoyalty(obj) { const v = obj && obj.def && !obj.neutered ? RS.rdr(obj.def).selfInstantLoyalty : null; return (this.emblems || []).some(em => GA.instantLoyalty(em.text)) || (v === 'entered' ? obj.enteredTid === (this.table ? this.table.turnId() : this.turnKey) : !!v); }   // T32: Teferi, Master of Time (its own); T201 'entered': The Wandering Emperor, the turn it entered   // T32: Teferi, Master of Time (its own)
+  instantLoyalty(obj) { const v = obj && obj.def && !obj.neutered ? RS.rdr(obj.def).selfInstantLoyalty : null; const tid = this.table ? this.table.turnId() : this.turnKey;
+    if (obj && (this.instantLoyaltyEot || []).some(x => x.until === tid && (!x.sub || F.hasSub(this, obj, x.sub)))) return true;   // t326 (Jace's Machinations: this turn, effects.js instant_loyalty_eot)
+    return (this.emblems || []).some(em => GA.instantLoyalty(em.text)) || (v === 'entered' ? obj.enteredTid === (this.table ? this.table.turnId() : this.turnKey) : !!v); }   // T32: Teferi, Master of Time (its own); T201 'entered': The Wandering Emperor, the turn it entered   // T32: Teferi, Master of Time (its own)
   /** Loyalty abilities this planeswalker could use now (one per turn, at sorcery speed). */
   /** T133: the loyalty abilities this planeswalker has now: its printed ones and those an Aura on it gives ('Enchanted planeswalker
    *  has "[+1]: …"', read/grant_ability.js grant_loyalty; the planeswalker's controller activates them, 113.6). One record per
@@ -12457,7 +12463,9 @@ class Game {
   }
   /** P28: Saddle N (702.171): tap other untapped creatures you control with total power N or more; it becomes saddled until end
    *  of turn (or until it leaves the battlefield). Only as a sorcery: your main phase, the stack empty. */
-  saddleOf(o) { const r = o && o.zone === 'battlefield' && o.def.keywords && this.hasKw(o, 'saddle') ? RD_KW_K4.kw(o.def, 'saddle') : null, n = r ? r.param : NaN; return o && o.zone === 'battlefield' && n > 0 ? n : null; }   // K4: read/keyword.js rd.param
+  saddleOf(o) { const r = o && o.zone === 'battlefield' && o.def.keywords && o.def.keywords.has('saddle') && this.hasKw(o, 'saddle') ? RD_KW_K4.kw(o.def, 'saddle') : null; let n = r ? r.param : NaN;
+    if (!(n > 0) && o && o.zone === 'battlefield' && this.hasKw(o, 'saddle')) { const ps = this.kwParams(o, 'saddle'); if (ps.length) n = Math.min(...ps); }   // t326 (Jandor): a granted saddle N (read/grant_keyword.js rd.n)
+    return o && o.zone === 'battlefield' && n > 0 ? n : null; }   // K4: read/keyword.js rd.param
   isSaddled(o) { return !!o && o.saddledKey === this.turnKeyOf() && o.saddledMoves === (o.moves || 0); }
   turnKeyOf() { return this.table ? this.table.turnId() : this.turnKey; }
   saddle(mount, riders) {
