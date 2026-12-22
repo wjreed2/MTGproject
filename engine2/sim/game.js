@@ -4116,6 +4116,7 @@ class Game {
     if (event === 'etb' && evt.obj) for (const d of this.laterTrigs('etb')) { const rd = TE.read(d.rec, d.src.def); if (!rd || rd.unread || !TE.fits(this, rd, evt, d.src, F)) continue; this.queue.push({ src: d.src, rec: d.rec, evt }); }
     // Delayed "whenever a creature dies this turn" triggers an ability or spell made (Game#armLater; read/trigger_leave.js rd.later)
     if (LEAVE_EVTS.has(event === 'put_into_graveyard' ? 'to_graveyard' : event) && evt.obj) for (const d of this.laterTrigs('leave')) {
+      if (d.fire) { d.fire(evt, event === 'put_into_graveyard' ? 'to_graveyard' : event); continue; }   // (e3 Touch of Moonglove: an effect's own test, effects.js)
       const rd = TLV.read(d.rec, d.src.def), ev = event === 'put_into_graveyard' ? 'to_graveyard' : event;
       if (!rd || rd.unread || !TLV.fits(this, rd, evt, d.src, F, ev)) continue;
       if (d.bound && !(d.bound.has(evt.obj) && d.bound.get(evt.obj) === (evt.obj.moves || 0) - 1)) continue;   // (400.7: the object it was bound to, leaving now (Game#move counted this move already); e2 Reckless Blaze)

@@ -21288,6 +21288,23 @@ function runList0(g, list, ctx) {
       const ctrW = (/^when that creature dies, if it has an? ([a-z0-9+\/-]+) counter on it$/i.exec(String(e.condition.text || '').trim()) || [])[1] || null;
       const c27 = String(e.condition.text || '').trim(), selfW = /^when this creature dies\b/i.test(c27), dealtW = /^whenever a creature dealt damage this way dies\b/i.test(c27), mineW = /\bdies under your control this turn$/i.test(c27);
       const thats = selfW ? [ctx.src].filter(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o)) : dealtW ? [...new Set((ctx.dealtTo || []).filter(o => o && o.def && o.zone === 'battlefield' && (o.home || g).isCreature(o)))] : null;
+      // e3 (Touch of Moonglove): "Whenever a creature dealt damage by that creature dies this turn, …": the creature an earlier part of
+      // the spell chose; each creature it deals damage to this turn that then dies, as it dies (Game#emit untilEotWhen fire; "its": the dead one)
+      if (/^whenever a creature dealt damage by that creature dies this turn$/i.test(c27)) {
+        let by = null;
+        if (ctx.picked) for (const b of before) for (const o of ctx.picked.get(b) || []) if (o && !o.kind && o.def && o.zone === 'battlefield' && (o.home || g).isCreature(o)) by = o;
+        if (!by) { ctx.prevDid = false; continue; }
+        const clipB = t => String(t || '').replace(/^whenever a creature dealt damage by that creature dies this turn,\s*/i, '');
+        const keepB = (x, c) => { if (x.rd && !c.rd) try { Object.defineProperty(c, 'rd', { value: x.rd, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } return c; };
+        const laterB = e.op === 'branch' ? (e.sub || []).map(x => keepB(x, Object.assign({}, x, { text: clipB(x.text) }))) : [keepB(e, Object.assign({}, e, { condition: null, text: clipB(e.text) }))];
+        const tidB = g.table ? g.table.turnId() : g.turnKey, srcB = ctx.src, carryB = carryOf(ctx), textB = String(e.text || ctx.abilityText || '').trim(), entryB = by.bfEntries || 0;
+        (g.untilEotWhen = g.untilEotWhen || []).push({ kind: 'leave', turn: tidB, combat: null, src: srcB, rec: null, fire: (evt, ev) => {
+          const dead = evt.obj;
+          if (ev !== 'dies' || !dead || g.eliminated || g.over || !srcB || dead.hurtKey !== tidB || !(dead.hurtBy || []).some(h => h.src === by && h.entry === entryB)) return;
+          g.queueDelayed(srcB, textB, { effects: laterB, carry: Object.assign({}, carryB, { last: [dead] }), evt: { obj: dead, opp: dead.home && dead.home !== g && g.opps ? g.opps.find(p => p.game === dead.home) : null } }); } });
+        g.note(`    until end of turn: whenever a creature dealt damage by ${by.def.name} dies, ${clipB(textB).slice(0, 60)}`);
+        ctx.prevDid = true; any = true; continue;
+      }
       if (thats) {
         const clipT = t => String(t || '').replace(/^when(?:ever)? (?:this creature|a creature dealt damage this way) dies this turn,\s*/i, '');
         const keepT = (x, c) => { if (x.rd && !c.rd) try { Object.defineProperty(c, 'rd', { value: x.rd, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } return c; };

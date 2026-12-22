@@ -3625,6 +3625,15 @@ row('Goblin Maskmaker attacks: Coveted Falcon cast face down for {2} this turn; 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Touch of Moonglove on my Gray Ogre: op Hill Giant blocks and dies to deathtouch, op loses 2; my Ogre dying costs me nothing', () => {
+  const H = mk({ me: ['Touch of Moonglove', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  const go = H.put('me:Gray Ogre'); go.sick = false; const hg = H.put('op:Hill Giant'); H.put('me:Touch of Moonglove', 'hand'); H.settle();
+  const l0 = og.you.life, m0 = g.you.life;
+  H.turn('me', { main1: () => { H.cast('me:Touch of Moonglove', { pool: ['B', 'C'], aim: 'me:Gray Ogre' }); H.settle(); }, attack: [['me:Gray Ogre', 'op']], blocks: { 'op:Hill Giant': 'me:Gray Ogre' } });
+  check('Giant dead, op -2, me unchanged', hg.zone === 'graveyard' && l0 - og.you.life === 2 && g.you.life === m0, [hg.zone, go.zone, l0 - og.you.life, m0 - g.you.life, H.log(/Moonglove|loses|Giant/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
