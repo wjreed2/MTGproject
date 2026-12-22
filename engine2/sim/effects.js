@@ -4819,6 +4819,7 @@ const OPS = {
     players = players.filter(Boolean);
     if (rd.lostLife) players = players.filter(h => h.lostThisTurn() > 0);
     if (rd.landMana) { const tk = g.table ? g.table.turnId() : g.turnKey; players = players.filter(h => h.landManaKey === tk); }   // T326 (Desolation)
+    if (rd.mostLands) { const nl = h => h.bf.filter(o => o.def.isLand && !o.phasedOut).length, top = Math.max(0, ...players.map(nl)); players = players.filter(h => nl(h) === top); }   // c5 (Tectonic Hellion)
     if (rd.coinTails && !ctx.announcing) players = players.filter(h => { const c = F.flipCoins(h, ctx, ctx.src, { until: false }); g.note(`    ${h.name} flips a coin: ${c.lost ? 'tails' : 'heads'}`); return c.lost; });   // T326 (Goblin Assassin)   // T65: "each opponent who lost life this turn" (Papalymo Totolymo)
     const candsOf = h => {
       let cs = h.bf.filter(o => F.matches(h, Object.assign({}, rd.f, { controller: null }, rd.gm ? { text: null } : {}), o, ctx.src));

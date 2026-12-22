@@ -4734,5 +4734,18 @@ row("Inkling Mascot: Shock at op's Hill Giant: flying and a surveil; Shock at op
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Tectonic Hellion: haste; whenever it attacks, each player who controls the most lands sacrifices two lands of their choice");
+row("Tectonic Hellion attacks: op and op2 (five lands each) sacrifice two; I (three) and nobody else do", () => {
+  const H = mk({ me: ['Tectonic Hellion', 'Mountain x20'], op: ['Forest x20'], op2: ['Plains x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  for (let i = 0; i < 3; i++) H.put('me:Mountain'); for (let i = 0; i < 5; i++) { H.put('op:Forest'); H.put('op2:Plains'); }
+  const th = H.put('me:Tectonic Hellion'); th.sick = false;
+  const n = h => h.bf.filter(o => o.def.isLand).length;
+  H.turn('me', { attack: [['me:Tectonic Hellion', 'op']] });
+  check('op 3, op2 3, me 3 or more (my land drop)', n(op) === 3 && n(op2) === 3 && n(g) >= 3, [n(g), n(op), n(op2), H.log(/Hellion|sacrific/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
