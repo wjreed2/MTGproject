@@ -5649,5 +5649,26 @@ row("Crown of the Ages: op's Holy Strength on op's Gray Ogre: moved to my Hill G
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Retched Wretch: when it dies, if it had a -1/-1 counter on it, return it to the battlefield under its owner's control and it loses all abilities");
+row('Retched Wretch: dies with a -1/-1 counter: returns with no abilities; dies again: stays in the graveyard', () => {
+  const H = mk({ me: ['Retched Wretch', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const w = H.put('me:Retched Wretch'); w.counters = Object.assign({}, w.counters, { '-1/-1': 1 }); g.dirty();
+  g.destroy(w); g.sba(); H.settle();
+  const back = g.bf.find(o => o.def.name === 'Retched Wretch');
+  check('back on the battlefield', !!back, [w.zone, H.log(/Wretch|return/, 6)]);
+  if (back) { back.counters = Object.assign({}, back.counters, { '-1/-1': 1 }); g.destroy(back); g.sba(); H.settle(); }
+  check('second death: stays in the graveyard', !g.bf.some(o => o.def.name === 'Retched Wretch') && g.you.graveyard.some(o => o.def.name === 'Retched Wretch'), [g.bf.filter(o => o.def.name === 'Retched Wretch').length, H.log(/Wretch/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Retched Wretch: dies with no -1/-1 counter: stays in the graveyard', () => {
+  const H = mk({ me: ['Retched Wretch', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const w = H.put('me:Retched Wretch'); g.destroy(w); g.sba(); H.settle();
+  check('in the graveyard', w.zone === 'graveyard' && !g.bf.some(o => o.def.name === 'Retched Wretch'), [w.zone, H.log(/Wretch/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

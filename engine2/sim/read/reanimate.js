@@ -626,7 +626,8 @@ function grammar(rd, w) {
   // anywhere else."": the grant is its own op (read/grant_ability.js leave_exile on the returned card)
   if (/^(?:and )?it gains "if this permanent would leave the battlefield, exile it instead of putting it anywhere else\.?"$/.test(after)) after = '';
   if (/^when this [a-z]+ leaves the battlefield$/.test(after) && rd.obj === 'that' && rd.fromExile !== false) after = '';   // T326 batch 11 (Portcullis): the leave trigger's own head (read/trigger_leave.js), the card its linked exile holds
-  if (/^or unlock a locked door of a room you control$/.test(after)) after = '';   // e2 (Ghostly Dancers): the other option of the choice (read/modal.js choice)
+  if (/^or unlock a locked door of a room you control$/.test(after)) after = '';
+  if (/^(?:and )?it loses all abilities$/.test(after) ) { rd.losesAllBeside = true; after = ''; }   // c5 (Retched Wretch): the change_type beside it (read/change_type.js; checked in read())   // e2 (Ghostly Dancers): the other option of the choice (read/modal.js choice)
   if (after) return 'after: ' + after;
   if (rd.controlUnread) return 'after: under their control';
   if (rd.orderUnread) return 'after: in any order';
@@ -719,6 +720,7 @@ function classify(e, rd, w, at, def, a) {
   let why = grammar(rd, w);
   // e2 (Lae'zel's Acrobatics): "Return those cards to the battlefield …, then exile them again.": the data files the exile as the
   // effect after it (an exile of "them", the cards this returned); the return itself is the words before it
+  if (!why && rd.losesAllBeside && !(a && listOf(a.effects, []).some(x => x && x.op === 'change_type' && x.becomes && x.becomes.loses_abilities))) why = 'after: it loses all abilities';   // (c5 Retched Wretch: only with that change_type)
   if (why === 'after: then exile them again' && a) { const L = listOf(a.effects, []), x = L[L.indexOf(e) + 1]; if (x && x.op === 'exile' && /^then exile them again\.?$/.test(lc(x.text))) why = null; }
   // T313 (Deathmist Raptor): the data cut "you may" off the effect's own words ("… you may return this card from your graveyard …"):
   // read/optional.js sees no choice, so nobody asked; gyReturn asks (rd.mayLost)

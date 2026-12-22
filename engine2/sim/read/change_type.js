@@ -444,6 +444,9 @@ function readAbility(a, def) {
   // c5c34c (Opportunistic Dragon): "For as long as this creature remains on the battlefield, gain control of that permanent, it loses all
   // abilities, and it can't attack or block.": the permanent taken (scope 'it') loses all abilities and can't attack or block (the
   // v7 restriction keywords cant_attack / cant_block, same timestamp: layers.js keeps them) while this creature stays (while_src)
+  // c5 (Retched Wretch): "… return it to the battlefield under its owner's control and it loses all abilities.": the returned
+  // permanent (scope 'it': the return's ctx.last) loses all abilities for good (613.1f)
+  if (/\breturn it to the battlefield under its owner'?s control and it loses all abilities\.?$/.test(String(a.text || '').toLowerCase().trim()) && list.length === 1 && list[0].op === 'change_type' && list[0].becomes && list[0].becomes.loses_abilities && (a.effects || []).some(x => x && x.op === 'reanimate')) { put(list[0], { form: 'shape', scope: { k: 'it' }, dur: { k: 'perm' }, sp: { loseAbilities: true, harm: false, quoted: null }, _t: (a.text || '').length }); return; }
   if (OPP_TAKE.test(String(a.text || '').toLowerCase().replace(/\s+/g, ' '))) {
     for (const e of list) if (e.op === 'change_type' && !(e.rd && (e.rd.form || e.rd.unread))) put(e, { form: 'shape', scope: { k: 'it' }, dur: { k: 'while_src' }, sp: { loseAbilities: true, kws: ['cant_attack', 'cant_block'], harm: true, quoted: null }, _t: (a.text || '').length });
     if (list.every(e => e.rd && (e.rd.form || e.rd.unread))) return;
