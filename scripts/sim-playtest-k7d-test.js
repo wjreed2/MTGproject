@@ -309,8 +309,8 @@ console.log('Craft (702.167): [cost], exile this and the materials from your per
   const me = g[0], op = g[1]; lands(me, put, 'Swamp', 6);
   const opHand = ['Lightning Bolt', 'Memnite', 'Raging Goblin'].map(n => { const o = op.you.library.find(x => x.def.name === n); op.move(o, 'hand'); return o; });
   const { o: vd } = castFromHand(me, 'Visage of Dread');
-  // (Its "You choose an artifact or creature card from it" is NOT right yet: the opponent discards a card of their choice — Visage
-  // of Dread is blocked by name in game.js K2_WRONG; only its craft and back face are checked here.)
+  // (Its "You choose an artifact or creature card from it" discard is checked in scripts/sim-part-trip3-test.js; only its craft and back
+  // face are checked here.)
   check('Visage of Dread enters: the opponent discards one card (which card: a known engine gap, blocked by name)', opHand.filter(o => o.zone === 'graveyard').length === 1, opHand.map(o => o.zone));
   const cr = vd.def.activated.find(r => r.craft);
   check('craft with two creatures {5}{B}: none yet — not activatable', !!cr && !me.activatable(vd, cr));

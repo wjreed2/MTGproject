@@ -137,6 +137,10 @@ function read(e, a, def, cl) {
   // e2 (Lich's Mastery): "exile a permanent you control or a card from your hand or graveyard": one of yours from any of those
   // zones, your choice (effects.js 'own_any')
   if (/^exile a permanent you control or a card from your hand or graveyard$/.test(words)) { rd.form = 'own_any'; return rd; }
+  // e3e415 (Cannibalize): "Choose two target creatures controlled by the same player. Exile one of those creatures and put two +1/+1
+  // counters on the other.": two targets of one controller; the caster picks which is exiled as it resolves (effects.js 'cannibalize';
+  // the counters' "the other of those creatures" is ctx.otherOfTwo)
+  if (words === 'exile one of those creatures' && /^choose two target creatures controlled by the same player\. exile one of those creatures and put two \+1\/\+1 counters on the other\.?$/.test(at)) { rd.form = 'cannibalize'; return rd; }
   // c5c34c (Ertai's Meddling): "Target spell's controller exiles it with X delay counters on it. At the beginning of each of that
   // player's upkeeps, if that card is exiled, remove a delay counter from it. If the card has no delay counters on it, the player
   // puts it onto the stack as a copy of the original spell.": the spell off the stack into exile with X delay counters (effects.js
