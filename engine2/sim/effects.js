@@ -2407,6 +2407,14 @@ function drawToHand(g, e, ctx, rd) {
     if (cs.length) g.note(`    ${cs.length} card${cs.length === 1 ? '' : 's'} from the top of the library into the hand`);
     return cs.length > 0;
   }
+  // c5c34c (Sorin, Grim Nemesis +1 "Reveal the top card of your library and put that card into your hand. Each opponent loses life equal
+  // to its mana value"): the top card, revealed and moved (not drawn); it is "it" after
+  if (!ctx.revealed && /^reveal the top card of your library and put that card into your hand\.?$/i.test(String(e.text || '').trim())) {
+    if (ctx.announcing) return false;
+    const o = g.you.library[0]; if (!o) { g.note('    no card to reveal'); return false; }
+    g.revealed([o], 'library'); g.move(o, 'hand'); g.note(`    reveals ${o.def.name}, into the hand`);
+    ctx.last = [o]; ctx.revealedWay = [o]; ctx.amount = o.def.mv || 0; return true;
+  }
   if (!ctx.revealed) return skip(g, ctx, 'put into your hand: no cards were looked at');
   // T326 (read/draw.js eachOppPick, Manifold Insights): each opponent from the next in turn order picks a different card of that kind
   // for your hand (an AI opponent the one worth least to you; a person opponent is asked); the rest to the bottom in a random order
@@ -17436,6 +17444,9 @@ function exceptDef(d, ex, orig, g) {
     nd.keywords = new Map(nd.keywords || d.keywords);
     for (const k of (ex.kw || []).concat(ex.haste ? ['haste'] : [])) { const m = /^(.+?)(?: (\d+))?$/.exec(k); nd.keywords.set(m[1], m[2] || null); }
     if ((ex.kw || []).includes('changeling')) { nd.changeling = true; nd.subLc = require('./cards').everyType(nd.subLc || []); }   // T230: "except it has changeling" (702.73a: every creature type)
+    // c5c34c (Firion, Wild Rose Warrior: "except it has \"This Equipment's equip abilities cost {2} less to activate.\""): the cut on the
+    // copy's own equip abilities (Game#activationCost def.equipSelfCut)
+    if (ex.abilities && ex.abilities.length) { const ab = ex.abilities.filter(t => { const m = /^this equipment'?s equip abilities cost \{(\d+)\} less to activate\.?$/i.exec(String(t).trim()); if (m) nd.equipSelfCut = (nd.equipSelfCut || 0) + +m[1]; return !m; }); ex = Object.assign({}, ex, { abilities: ab }); }
     if (ex.abilities && ex.abilities.length) {
       const extra = tokenDef({ name: nd.name, types: [...types].map(t => t.charAt(0).toUpperCase() + t.slice(1)).join(' '), abilities_text: ex.abilities.join('\n') });
       if (extra.unmodelledText && g && g.skip) g.skip(d.name + ' (token copy)', 'token copy exception not read: ' + extra.unmodelledText);   // T82: never a silent copy without the quoted ability
@@ -18711,7 +18722,10 @@ function gyReturn(g, e, ctx) {
         }
         if (g.table) g.table.crossDirty = true;
       };
-      if (rd.delay) later(g, ctx, rd.delay, ret); else ret();   // 'end' / 'yourUpkeep' / 'upkeep' / 'yourAttackers'
+      // c5c34c (The Eternal Wanderer "Return that card to the battlefield under its owner's control at the beginning of that player's next
+      // end step"): each owner's own next end step
+      if (rd.delay === 'ownerEnd') { for (const h of [...new Set(back.map(o => holderOf(g, o, 'exile') || o.home || g))]) later(h, ctx, 'yourEnd', ret); }
+      else if (rd.delay) later(g, ctx, rd.delay, ret); else ret();   // 'end' / 'yourUpkeep' / 'upkeep' / 'yourAttackers'
       if (withK && withK.e && !rd.delay) { ctx.enteredWith = { e: withK.e, objs: back.filter(o => o.zone === 'battlefield'), kind: withK.kind }; if (withK.way) ctx.enteredWay = ctx.enteredWith.objs; }
       ctx.last = back; ctx.exiled = null;
       ctx.blinked = rd.delay ? null : back.filter(o => o.zone === 'battlefield');
@@ -18947,6 +18961,7 @@ function gyReturn(g, e, ctx) {
   // cap is the pick's rule (choose below) and the graveyard is the pool's (rd.from 'that'), not qualities of each card
   // (t326 Scout for Survivors: "up to three target creature cards with total mana value 3 or less from your graveyard": the same, any graveyard)
   if (rd.totalMv && rd.from !== 'that' && ff.text) ff.text = String(ff.text).replace(/\s*with (?:a )?total mana value (?:x|\d+) or less\b/i, '').trim() || null;
+  if (rd.totalPow && ff.text) ff.text = String(ff.text).replace(/^any number of target /i, '').replace(/\s*with (?:a )?total power \d+ or less\b/i, '').trim() || null;   // c5c34c (Nethroi)
   if (rd.totalMv && rd.from === 'that' && ff.text) ff.text = String(ff.text).replace(/^any number of target /i, '').replace(/\s*with (?:a )?total mana value (?:x|\d+) or less\b/i, '').replace(/\s*from that player'?s graveyard$/i, '').trim() || null;
   const cands = pool.filter(o => o !== ctx.src && (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(o.home || holderOf(g, o) || g, ff, o, ctx.src, ctx.evt && ctx.evt.obj));
   // T326 (Sparring Dummy): "You may put a land card milled this way into your hand": the person is asked (only with such a card to put)
@@ -18968,6 +18983,11 @@ function gyReturn(g, e, ctx) {
       const tm = typeof rd.totalMv === 'number' ? rd.totalMv : F.quantity(g, e.n && e.n.kind !== 'fixed' ? e.n : null, ctx, null);
       const ranked = g.pilot.chooseCards(g, cands.slice(), cands.length, where); const out = []; let left = tm == null ? Infinity : tm;
       for (const o of ranked) if (out.length < n && o.def.mv <= left) { out.push(o); left -= o.def.mv; }
+      return out;
+    }
+    if (rd.totalPow) {   // c5c34c (Nethroi, Apex of Death "any number of target creature cards with total power 10 or less"): as many as fit, in the order chosen
+      const ranked = g.pilot.chooseCards(g, cands.slice(), cands.length, where), out = []; let left = rd.totalPow;
+      for (const o of ranked) { const p = Math.max(0, +o.def.basePower || 0); if (out.length < n && p <= left) { out.push(o); left -= p; } }
       return out;
     }
     if (rd.greatest) {   // T326 (Desecrator Hag): only the greatest; among tied cards the controller chooses (the person is asked)
@@ -19874,7 +19894,10 @@ function putOf(g, e, ctx, rd, f) {
     }
     // T20: "put that card onto the battlefield" after a reveal-until: the one card it found, not every revealed permanent
     if (rd.that && ctx.revealHits && ctx.revealHit !== undefined) { const o = ctx.revealHit; ctx.revealHit = null; if (!o || o.zone !== 'library' || !o.def.isPermanent) return false; g.move(o, 'battlefield', { tapped }); g.note(`    put onto the battlefield: ${o.def.name}`); ctx.revealed = ctx.revealed.filter(x => x.zone === 'library'); ctx.putWay = o.zone === 'battlefield' ? [o] : [];   /* (T326 Rohirrim Chargers: attach put_to_evt) */ return o.zone === 'battlefield'; }
-    const fx = e.n && e.n.kind === 'count' ? Object.assign({}, e.n.of, { zone: null, controller: null }) : rd.fText ? Object.assign({}, f, { text: rd.fText }) : f;   // (T326 rd.fText: Isolated Watchtower)
+    // c5c34c (Ao, the Dawn Sky "Put any number of nonland permanent cards with total mana value 4 or less from among them onto the
+    // battlefield"): the total is the pick's rule (capped below), not a quality of each card
+    const totM = f && /\s*with total mana value (\d+) or less$/i.exec(String(f.text || '')), totCap = totM ? +totM[1] : null;
+    const fx = e.n && e.n.kind === 'count' ? Object.assign({}, e.n.of, { zone: null, controller: null }) : rd.fText ? Object.assign({}, f, { text: rd.fText }) : totM ? Object.assign({}, f, { text: String(f.text).replace(totM[0], '').trim() || null }) : f;   // (T326 rd.fText: Isolated Watchtower)
     // trip3 (Break Out): "you may put it onto the battlefield" after read/reveal.js 'pick_show': the card it showed, not the rest
     const rp = ctx.revealPick && /^(?:you may )?put it onto the battlefield\b/.test(String(rd.words || '')) && ctx.revealPick.zone === 'library' && g.you.library.includes(ctx.revealPick) ? ctx.revealPick : null;
     // trip3 (Animal Magnetism): "An opponent chooses a creature card from among them. Put that card onto the battlefield": the kind is
@@ -19904,6 +19927,7 @@ function putOf(g, e, ctx, rd, f) {
     // "You may reveal a creature card … from among them and put it onto the battlefield" (Loot): one of them, chosen.
     if (picks.length > 1 && rd.oneAmong) picks = g.pilot.chooseCards(g, picks, 1, 'battlefield');
     if (picks.length && rd.mayPut && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'put ' + picks.map(o => o.def.name).join(', ') + ' onto the battlefield' + (tapped ? ' tapped' : ''))) return false;   // (T326 Commander Spock)
+    if (totCap != null && picks.length) { const ranked = (g.pilot.chooseCards(g, picks.slice(), picks.length, 'battlefield') || []).filter(o => picks.includes(o)); const out = []; let left = totCap; for (const o of ranked) if ((o.def.mv || 0) <= left) { out.push(o); left -= o.def.mv || 0; } picks = out; }
     // c5c34c (Expand the Sphere "Put up to two land cards from among them onto the battlefield tapped"): no more than the number
     { const um = /^put up to (one|two|three|four|five|\d+) [a-z -]*cards? from among them onto the battlefield\b/.exec(String(rd.words || '')), un = um && (/^\d+$/.test(um[1]) ? +um[1] : ({ one: 1, two: 2, three: 3, four: 4, five: 5 })[um[1]]);
       if (un && picks.length > un && !rd.anyNum) picks = (g.pilot.chooseCards(g, picks, un, 'battlefield') || []).filter(o => picks.includes(o)).slice(0, un); }
@@ -22460,7 +22484,10 @@ function runList0(g, list, ctx) {
       // c5c34c (Divert: "change the target of target spell … unless that spell's controller pays {2}"): the retargeted spell's controller
       const rtAim = !aimed && e.op === 'choose' && ctx.picked && ctx.picked.get(e) && [].concat(ctx.picked.get(e))[0];
       const rtIt = rtAim && g.table && g.table.stack.includes(rtAim) && rtAim.g ? rtAim : null;
-      const opp = (ctx.evt && ctx.evt.opp) || (aimed && g.opps.find(p => p.game === aimed.g)) || (rtIt && g.opps.find(p => p.game === rtIt.g)) || hostSeat || null;
+      // c5c34c (Elesh Norn "Whenever a source an opponent controls deals damage to you or a permanent you control, that source's controller
+      // loses 2 life unless they pay {1}"): the damage source's controller (damage-events.js sourceCtl)
+      const srcSeat = !(ctx.evt && ctx.evt.opp) && !aimed && e.op !== 'counter_spell' && ctx.evt && ctx.evt.sourceCtl && ctx.evt.sourceCtl !== g && /\bthat source'?s controller\b[^.]*\bunless they pay\b/i.test(String(ctx.abilityText || '')) ? g.opps.find(p => p.game === ctx.evt.sourceCtl) || null : null;
+      const opp = (ctx.evt && ctx.evt.opp) || srcSeat || (aimed && g.opps.find(p => p.game === aimed.g)) || (rtIt && g.opps.find(p => p.game === rtIt.g)) || hostSeat || null;
       // "At the beginning of the upkeep of enchanted creature's controller, that player sacrifices that creature unless they pay
       // {2}" (Slow Motion) on one of this seat's own creatures: the payer is this seat, so it is this seat's own choice to pay
       const selfHost = !opp && e.op !== 'counter_spell' && ctx.src && ctx.src.attachedTo && (ctx.src.attachedTo.home || g) === g && /\b(?:enchanted|that) (?:creature|permanent)'?s controller\b[^.]*\bthat player\b/i.test(String(ctx.abilityText || ''));   // (trip3 Soul Tithe: permanent; Seizures: "that creature's controller")
@@ -22470,7 +22497,10 @@ function runList0(g, list, ctx) {
       // trip3 (Aether Barrier: "Whenever a player casts a creature spell, that player sacrifices a permanent unless they pay {1}"): this
       // seat cast it: its own choice to pay
       const selfCast = !opp && !selfHost && !selfEvt && e.op !== 'counter_spell' && ctx.trigger && ctx.evt && !ctx.evt.opp && /^whenever a player casts\b/i.test(String(ctx.abilityText || '').trim()) && /\bthat player [^.]*\bunless (?:they|that player) pays?\b/i.test(String(ctx.abilityText || ''));
-      if ((selfHost || selfEvt || selfCast) && tax.n != null) {
+      // c5c34c (Phyrexian Tyranny "Whenever a player draws a card, that player loses 2 life unless they pay {2}"): this seat drew: its own
+      // choice to pay
+      const selfDraw = !opp && !selfHost && !selfEvt && !selfCast && e.op !== 'counter_spell' && ctx.trigger && ctx.evt && !ctx.evt.opp && ctx.evt.event === 'draw' && /^whenever a player draws a card\b/i.test(String(ctx.abilityText || '').trim()) && /\bthat player [^.]*\bunless (?:they|that player) pays?\b/i.test(String(ctx.abilityText || ''));
+      if ((selfHost || selfEvt || selfCast || selfDraw) && tax.n != null) {
         const plan = g.planPay({ generic: tax.n, pips: [], x: 0, life: 0, phy: [] });
         if (plan && (!g.pilot.payUnless || g.pilot.payUnless(g, tax.n, { who: 'self', effect: e, src: ctx.src }) !== false)) { g.pay(plan); g.note(`    pays {${tax.n}}`); ctx.prevDid = false; continue; }
         // not paid: the effect happens

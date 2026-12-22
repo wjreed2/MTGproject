@@ -10691,6 +10691,7 @@ class Game {
     // the hand as the cost is figured (601.2f via 602.2b)
     if (rd.more && rd.more.hand) cost.generic += rd.more.n * this.you.hand.length;
     for (const p of rd.parts || []) if (p && p.k === 'mana_per_counter') cost.generic += p.n * ((obj.counters && obj.counters[p.kind]) || 0);   // c5c34c (Skeleton Scavengers)
+    if (rd.equip && obj.def && obj.def.equipSelfCut) cost.generic = Math.max(0, cost.generic - obj.def.equipSelfCut);   // c5c34c (Firion's token copy: its equip abilities cost {2} less)
     // "Equip abilities you activate that target this creature cost {2} less" (read/cost.js equip_target): the cost follows the
     // creature chosen as the target, as with Dragonfire Blade above (Game#equipHostCost). The AI's host: the cheapest to equip
     // (ties: the pilot's order); the person picks at a live table (driver activateIntent, with equipBase).
@@ -13597,7 +13598,6 @@ const K2_WRONG = {
   // K7d: found while verifying craft
   'Visage of Dread // Dread Osseosaur': '"You choose an artifact or creature card from it. That player discards that card": the opponent discards a card of their own choice, of any type',
   // C1 (card-pass tables built from the card's text): parts that now run in the card pass but do the wrong thing (kernel scenarios)
-  'Firion, Wild Rose Warrior': '"Whenever a nontoken Equipment you control enters, create a token that\'s a copy of it …": no token is made',
   // K7b (harmonize cards): sentences other than harmonize that the kernel does not play right
   'Winternight Stories': '"Then discard two cards unless you discard a creature card": the choice is made as the spell is cast (a mode), before the three cards are drawn; it is the player\'s choice on resolution, after drawing',
   'Viewpoint Synchronization': '"Search your library for up to three basic land cards … Put two of them onto the battlefield tapped and the other into your hand": six lands are found (three to hand, then two to the battlefield, then one more to hand)',

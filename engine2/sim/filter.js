@@ -2042,6 +2042,11 @@ function carried(ctx) {
 }
 function quantity0(g, n, ctx, dflt) {
   // c5c34c (Starving Revenant): "for each card you put on top of your library" after a scry / surveil: the cards it kept on top (effects.js scryLike ctx.keptTop)
+  // c5c34c (Emrakul, the Promised End "costs {1} less to cast for each card type among cards in your graveyard"): the distinct card types
+  if (n && n.kind === 'count' && n.of && /^card types? among cards in your graveyard$/i.test(String(n.of.text || '').trim())) { const CT = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery']; return CT.filter(t => g.you.graveyard.some(o => o.def.types.has(t) || (t === 'kindred' && o.def.types.has('tribal')))).length; }
+  // c5c34c (Grand Warlord Radha "Whenever one or more creatures you control attack, add that much mana"): the creatures of yours
+  // attacking as it resolves
+  if (n && n.kind === 'variable' && /^that much mana$/i.test(String(n.formula || '').trim()) && ctx && ctx.evt && ctx.evt.event === 'attack' && ctx.src && /\bwhenever one or more creatures you control attack\b/i.test(String(ctx.src.def && ctx.src.def.text || ''))) return g.bf.filter(o => o.zone === 'battlefield' && o.attacking && !(g.isForeign && g.isForeign(o)) && g.isCreature(o)).length;
   // c5c34c (Pit of Offerings "Add one mana of any of the exiled cards' colors"): the data files the colour words as the amount; one
   // mana (the colours: read/add_mana.js 'imprinted')
   if (n && n.kind === 'variable' && /^any of the exiled cards'? colou?rs$/i.test(String(n.formula || '').trim())) return 1;

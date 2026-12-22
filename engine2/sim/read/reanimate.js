@@ -314,7 +314,8 @@ const MODS = [
   [/^under (?:its|their) owners?'?'? control\b/, rd => { rd.control = 'owner'; }],
   [/^under (?:its|their) owner'?s'? control\b/, rd => { rd.control = 'owner'; }],
   [/^at the beginning of the next end step\b/, rd => { rd.delay = 'end'; }],
-  [/^at the beginning of your next end step\b/, rd => { rd.delay = 'yourEnd'; }],   // T80: the controller's own end step
+  [/^at the beginning of your next end step\b/, rd => { rd.delay = 'yourEnd'; }],
+  [/^at the beginning of that player'?s next end step\b/, rd => { rd.delay = 'ownerEnd'; }],   // c5c34c (The Eternal Wanderer +1: the owner's own next end step)   // T80: the controller's own end step
   [/^at the beginning of your next upkeep\b/, rd => { rd.delay = 'yourUpkeep'; }],   // Obzedat, Kaya, Breathkeeper Seraph, Nahiri's Resolve
   [/^at the beginning of the next upkeep\b/, rd => { rd.delay = 'upkeep'; }],
   // T3 (Meandering Towershell): "… tapped and attacking at the beginning of the declare attackers step on your next turn": a delayed
@@ -454,7 +455,8 @@ function objectOf(rd, o) {
 // The filter words: what the engine's filter can hold (the data's target.object), plus the qualifiers this reader names.
 function fil(rd, s) {
   s = s.replace(/\bat random\b/, () => { rd.random = true; return ''; }).trim();
-  { const t = /\bwith (?:a )?total mana value (x|\d+) or less\b/.exec(s); if (t) rd.totalMv = t[1] === 'x' ? 'x' : +t[1]; }   // the cap itself ("x": the data's amount)
+  { const t = /\bwith (?:a )?total mana value (x|\d+) or less\b/.exec(s); if (t) rd.totalMv = t[1] === 'x' ? 'x' : +t[1]; }
+  { const t = /\bwith (?:a )?total power (\d+) or less\b/.exec(s); if (t) rd.totalPow = +t[1]; }   // c5c34c (Nethroi, Apex of Death: the pick's rule, like totalMv)   // the cap itself ("x": the data's amount)
   if (/\bthat each have a different mana value\b|\bwith different mana values\b/.test(s)) rd.differentMv = true;
   if (/\bcards? of the chosen type\b/.test(s)) rd.ofChosen = true;
   // T326 (Creeping Renaissance): the card type chosen before it (filter.js "of the chosen type")

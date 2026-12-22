@@ -8529,5 +8529,88 @@ row("Overpowering Attack in main 2: Hill Giant untapped; an additional combat: i
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Emrakul Promised End, Ao, Nethroi, Grand Warlord Radha, Sorin Grim Nemesis, Lightning Army of One, Eternal Wanderer, Firion, Elesh Norn, Phyrexian Tyranny (c5c34c rescan-0930 b5)");
+const c5me4 = (H, g, ph) => { H.t.active = g; for (const x of H.t.games) x.phase = x === g ? (ph || 'main1') : 'opp'; };
+row("Emrakul, the Promised End: {13}; creature, instant, artifact and land in my graveyard: {9}", () => {
+  const H = mk({ me: ['Emrakul, the Promised End', 'Hill Giant', 'Lightning Bolt', 'Sol Ring', 'Forest'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me4(H, g);
+  const e = H.find('me:Emrakul, the Promised End', ['hand']) || H.put('me:Emrakul, the Promised End', 'hand');
+  const c0 = g.spellCost(e, 'hand').generic; for (const n of ['Hill Giant', 'Lightning Bolt', 'Sol Ring', 'Forest']) H.put('me:' + n, 'graveyard'); g.dirty();
+  const c1 = g.spellCost(e, 'hand').generic;
+  check('13 then 9', c0 === 13 && c1 === 9, [c0, c1]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Ao, the Dawn Sky dies (first mode): of the top seven, nonland permanents with total mana value 4 or less onto the battlefield", () => {
+  const H = mk({ me: ['Ao, the Dawn Sky', 'Sol Ring', 'Mind Stone', 'Hill Giant', 'Craw Wurm', 'Forest x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me4(H, g);
+  const ao = H.put('me:Ao, the Dawn Sky'); H.settle(); g.pilot.chooseModes = () => [0];
+  const L = g.you.library; for (const n of ['Sol Ring', 'Mind Stone', 'Hill Giant', 'Craw Wurm']) { const c = L.find(o => o.def.name === n); L.splice(L.indexOf(c), 1); L.unshift(c); }
+  g.move(ao, 'graveyard'); H.settle();
+  const put = g.bf.filter(o => o.zone === 'battlefield' && !o.def.isLand);
+  check('something put; total mana value 4 or less; no Craw Wurm, no land', put.length >= 1 && put.reduce((k, o) => k + (o.def.mv || 0), 0) <= 4 && !put.some(o => o.def.name === 'Craw Wurm') && !g.bf.some(o => o.def.isLand), [put.map(o => o.def.name), H.log(/Ao|put|look/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Nethroi mutates onto Grizzly Bears: creature cards with total power 10 or less back (Craw Wurm 6, Hill Giant 3, Gray Ogre 2: not all three)", () => {
+  const H = mk({ me: ['Nethroi, Apex of Death', 'Grizzly Bears', 'Craw Wurm', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me4(H, g);
+  const gb = H.put('me:Grizzly Bears'); const cs = ['Craw Wurm', 'Hill Giant', 'Gray Ogre'].map(n => H.put('me:' + n, 'graveyard')); H.settle();
+  H.cast('me:Nethroi, Apex of Death', { keepTurn: true, mode: 'mutate', aim: gb }); H.settle();
+  const back = cs.filter(o => o.zone === 'battlefield');
+  check('one or more back, total power 10 or less', back.length >= 1 && back.reduce((k, o) => k + (+o.def.basePower || 0), 0) <= 10, [cs.map(o => o.def.name + ':' + o.zone), H.log(/Nethroi|return/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Grand Warlord Radha: three of my creatures attack: three mana of {R} and/or {G}, still there in main 2", () => {
+  const H = mk({ me: ['Grand Warlord Radha', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const os = ['Grand Warlord Radha', 'Hill Giant', 'Gray Ogre'].map(n => H.put('me:' + n)); for (const o of os) o.sick = false; H.settle(); let pool = null;
+  H.turn('me', { attack: os.map(o => ['me:' + o.def.name, 'op']), main2: () => { pool = g.you.pool.slice(); } }, { op: { blocks: {} } });
+  check('three R/G units in main 2', !!pool && pool.length === 3 && pool.every(u => /^[RG]+$/.test(u)), pool);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Sorin, Grim Nemesis +1: Craw Wurm revealed into my hand; each opponent loses 6", () => {
+  const H = mk({ me: ['Sorin, Grim Nemesis', 'Craw Wurm', 'Forest x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); c5me4(H, g);
+  H.put('me:Sorin, Grim Nemesis'); H.settle(); const L = g.you.library; const w = L.find(o => o.def.name === 'Craw Wurm') || H.put('me:Craw Wurm', 'library'); if (L.includes(w)) { L.splice(L.indexOf(w), 1); L.unshift(w); }
+  const l0 = op.you.life, l1 = op2.you.life;
+  const r = H.activate('me:Sorin, Grim Nemesis', 0, { loyalty: true, keepTurn: true }); H.settle();
+  check('Craw Wurm in hand; each opponent lost 6', r === true && w.zone === 'hand' && l0 - op.you.life === 6 && l1 - op2.you.life === 6, [r, w.zone, l0 - op.you.life, l1 - op2.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Lightning, Army of One hits op for 3: until my next turn damage to op is doubled (Shock deals 4)", () => {
+  const H = mk({ me: ['Lightning, Army of One', 'Shock'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  const l = H.put('me:Lightning, Army of One'); l.sick = false; H.settle(); const l0 = op.you.life; let mid = null;
+  H.turn('me', { attack: [['me:Lightning, Army of One', 'op']], main2: () => { mid = op.you.life; H.cast('me:Shock', { keepTurn: true, aim: 'player:op' }); H.settle(); } }, { op: { blocks: {} } });
+  check('3 in combat, then 4 from Shock', l0 - mid === 3 && mid - op.you.life === 4, [l0 - mid, mid - op.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("The Eternal Wanderer +1: op's Hill Giant exiled; still exiled after my end step; back at op's end step", () => {
+  const H = mk({ me: ['The Eternal Wanderer'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op'); c5me4(H, g);
+  H.put('me:The Eternal Wanderer'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.activate('me:The Eternal Wanderer', 0, { loyalty: true, keepTurn: true, aim: hg }); H.settle();
+  const z1 = hg.zone; g._phase('end'); g.emit('end_step'); g.flush(); H.settle(); const z2 = hg.zone;
+  H.turn('op', {});
+  check('exiled, still exiled after my end step, back under op after op\'s turn', z1 === 'exile' && z2 === 'exile' && op.bf.some(o => o.def.name === 'Hill Giant' && o.zone === 'battlefield'), [z1, z2, op.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Firion: Bonesplitter enters: a token copy whose equip costs {0}; the token is sacrificed at the next upkeep", () => {
+  const H = mk({ me: ['Firion, Wild Rose Warrior', 'Bonesplitter'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me4(H, g);
+  H.put('me:Firion, Wild Rose Warrior'); H.settle(); H.cast('me:Bonesplitter', { keepTurn: true }); H.settle();
+  const tk = g.bf.find(o => o.isToken && o.def.name === 'Bonesplitter');
+  g.you.pool.push('C'); const rec = tk && tk.def.activated.find(r => /equip/i.test(r.a.text || '')), inf = rec && g.activatable(tk, rec), ic = inf && (inf.cost || inf); g.you.pool.length = 0;
+  check('a Bonesplitter token; its equip costs {0}', !!tk && !!ic && ic.generic === 0, [!!tk, ic && ic.generic]);
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('the token gone by my next turn', !g.bf.some(o => o.isToken), g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Elesh Norn: op's Shock hits me: op (no mana left) loses 2", () => {
+  const H = mk({ me: ['Elesh Norn // The Argent Etchings'], op: ['Shock'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  H.put('me:Elesh Norn // The Argent Etchings'); H.settle(); H.t.active = op; for (const x of H.t.games) x.phase = x === op ? 'main1' : 'opp';
+  const o0 = op.you.life, m0 = g.you.life; H.cast('op:Shock', { keepTurn: true, aim: 'player:me', pool: ['R'] }); H.settle();
+  check('I lost 2; op lost 2', m0 - g.you.life === 2 && o0 - op.you.life === 2, [m0 - g.you.life, o0 - op.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Phyrexian Tyranny: I draw two with no mana left: I lose 4", () => {
+  const H = mk({ me: ['Phyrexian Tyranny', 'Divination', 'Forest x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me4(H, g);
+  H.put('me:Phyrexian Tyranny'); H.settle(); const m0 = g.you.life;
+  H.cast('me:Divination', { keepTurn: true, pool: ['U', 'U', 'U'] }); H.settle();
+  check('lost 4', m0 - g.you.life === 4, [m0 - g.you.life, H.log(/Tyranny|pay/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
