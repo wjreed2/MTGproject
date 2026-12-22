@@ -221,6 +221,9 @@ function readThen(r) {
   if (/^exile a card from your graveyard for each 1 damage prevented this way$/.test(r)) return { k: 'exile_gy' };
   if (/^exile that many cards from the top of your library$/.test(r) || /^exile cards from the top of your library equal to the damage prevented this way$/.test(r)) return { k: 'exile_top' };
   if (/^if damage is prevented this way, ~ deals that much damage to that source's controller$/.test(r)) return { k: 'damage', who: 'source_ctl' };
+  // T326 (Honorable Passage): "If damage from a red source is prevented this way, ~ deals that much damage to the source's controller": the same,
+  // only for a source of that colour (prevent.js rider srcColour)
+  { const cm = /^if damage from an? (white|blue|black|red|green) source is prevented this way, ~ deals that much damage to (?:that|the) source's controller$/.exec(r); if (cm) return { k: 'damage', who: 'source_ctl', srcColour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cm[1]] }; }
   if (/^if damage is prevented this way, you may have ~ deal that much damage to target creature$/.test(r)) return { k: 'damage', who: 'tgt_creature', may: true };   // e3 (Channel Harm: prevent.js rider, a creature chosen each time)
   // T326 (New Way Forward): "When damage is prevented this way, ~ deals that much damage to that source's controller and you draw that
   // many cards": a reflexive trigger (603.12) of the two; the data's damage and draw effects under that condition are this rider's

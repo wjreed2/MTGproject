@@ -2628,8 +2628,9 @@ function discardNow(g, e, ctx, rd) {
   // T163: "of that color" / "with that name" (read/discard.js chosenColour / chosenName): the choice the ability made before
   // (ctx.chosenColor / chosenName, Addle's choose step), else made now by its controller, once, before any card is seen
   const chosenF = (f, h) => {
-    if (!f || !(f.chosenColour || f.chosenName || f.evtMv || f.chosenType)) return f;
-    const out = Object.assign({}, f); delete out.chosenColour; delete out.chosenName; delete out.evtMv; delete out.chosenType;
+    if (!f || !(f.chosenColour || f.chosenName || f.evtMv || f.chosenType || f.chosenMv)) return f;
+    const out = Object.assign({}, f); delete out.chosenColour; delete out.chosenName; delete out.evtMv; delete out.chosenType; delete out.chosenMv;
+    if (f.chosenMv) { const v = ctx.chosenNumber != null ? ctx.chosenNumber : ctx.src && ctx.src.chosenNumber; out.mvMin = out.mvMax = Number.isFinite(v) ? v : -1; }   // T326: Void
     if (f.chosenType) { const t = String(ctx.chosenType || (ctx.src && ctx.src.chosenType) || '').toLowerCase(); out.subs = [t || '(none)']; }   // c5 (Tsabo's Decree, read/discard.js)
     if (f.evtMv) { const v = F.quantity(g, { kind: 'variable', formula: "that spell's mana value" }, ctx, null); out.mvMin = out.mvMax = Number.isFinite(v) ? v : -1; }   // T326: Infernal Kirin
     if (f.chosenColour) {
@@ -7518,6 +7519,7 @@ const OPS = {
     if (rd.fewer) { if (ctx.announcing) return false; const ew = ctx.enteredWith && ctx.enteredWith.e === e ? ctx.enteredWith : null; if (ew) ctx.enteredWith = null; return !!ew && ew.objs.some(o => o.zone === 'battlefield' && ((o.counters || {})[ew.kind] || 0) > 0); }
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null && e.n && e.n.kind === 'x' && !e.n.formula) n = 0;       // X when it was not cast: 0 (107.3m)
+    { const sy = !e.n && /^(?:then )?you get ((?:\{(?:tk|e)\})+)$/i.exec(String(e.text || '').trim().replace(/\.$/, '')); if (sy) n = sy[1].split('}').length - 1; }   // T326 (Stiltstrider: "you get {TK}{TK}" with no amount in the data: one per symbol)
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
     // Blight N: that player puts N -1/-1 counters on a creature they control ("each opponent blights 1", High Perfect Morcant).
     if (rd.form === 'blight') {
@@ -13451,6 +13453,27 @@ const OPS = {
     // or illegal: the one left is the only choice; none: nothing happens (608.2b)
     // T326 (Fight or Flight; read/choose.js 'pile_attack'): you separate the active opponent's creatures into two piles (the AI: what
     // pileSplit makes, for that player); that player chooses one (pilot.choosePile 'attack': the pile worth more); the others can't attack this turn
+    if (rd.form === 'sticker') { if (!ctx.announcing) g.note(`    ${g.name} has no sticker sheet: no sticker is put`); return false; }   // T326 (Stiltstrider; read/choose.js)
+    if (rd.form === 'attack_pledge') {   // T326 (Oracle en-Vec; read/choose.js PLEDGE)
+      if (ctx.announcing) return false;
+      const tpk = (ctx.tpPick && ctx.tpPick.get(e)) || (ctx.tpFollow && ctx.tpFollow.get(e)), p = tpk && tpk.opp, h = p && p.game;
+      if (!h || h.eliminated || p.dead) return false;
+      const cs = h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || h) === h && h.isCreature(o));
+      // the AI sends each creature that can attack at all (no defender, no "can't attack") and has power; the person picks
+      const pick = h.isHuman && h.pilot.chooseCards ? (h.pilot.chooseCards(h, cs, cs.length, null, `${cardName(ctx)}: choose any number of your creatures; during your next turn they attack if able, the others can't attack, and the chosen that don't are destroyed`, { min: 0 }) || []).filter(o => cs.includes(o))
+        : cs.filter(o => !h.hasKw(o, 'defender') && !h.hasKw(o, 'cant_attack') && h.chars(o).power > 0);
+      const rec = { turn: 'y' + ((h.turnSeq || 0) + 1), objs: pick.map(o => [o, o.bfEntries || 0]), src: cardName(ctx) };
+      h.pledges = (h.pledges || []).filter(x => +x.turn.slice(1) >= (h.turnSeq || 0)).concat(rec);
+      const f = g.delayed(() => {
+        if (h.eliminated || h.turnKey !== rec.turn) return;
+        for (const [o, en] of rec.objs) { if (o.zone !== 'battlefield' || (o.bfEntries || 0) !== en || o.attackedKey === h.turnKey) continue; g.note(`    destroy ${o.def.name} (it didn't attack this turn)`); (o.home || h).destroy(o); }
+        g.sba(); if (g.table) g.table.settle();
+      }, ctx.src || null, 'At the beginning of the next end step');   // (that player's own next end step: h.endStep)
+      h.endStep.push(f);
+      if (g.table) g.table.crossDirty = true;
+      g.note(`    ${h.name} chooses ${pick.map(o => o.def.name).join(', ') || 'no creatures'}: during their next turn only those can attack, and they must`);
+      return true;
+    }
     if (rd.form === 'pile_attack') {
       if (ctx.announcing) return false;
       const h = g.table && g.table.active && g.table.active !== g ? g.table.active : null;
@@ -16418,6 +16441,29 @@ function peek(g, e, ctx) {
   }
   // T175 (Explore the Vastlands): each player, in turn order from the active player, looks at the top N of their library, may
   // reveal up to one card of each kind, puts those into their hand and the rest on the bottom in a random order
+  if (rd.form === 'each_hand_lowest') {   // T326 (Stronghold Gambit; read/reveal.js)
+    if (ctx.announcing) return false;
+    const T = g.table, all = T ? T.games.filter(h => !h.eliminated) : [g], at = T ? Math.max(0, all.indexOf(T.active)) : 0, order = all.slice(at).concat(all.slice(0, at));
+    // each player chooses a card in their hand (in turn order, face down), then all are revealed at once
+    const chosen = new Map();
+    for (const h of order) {
+      const hand = h.you.hand.slice(); if (!hand.length) continue;
+      let pick = null;
+      if (h.pilot.chooseCards && h.isHuman) pick = (h.pilot.chooseCards(h, hand, 1, null, `${cardName(ctx)}: choose a card in your hand to reveal`, { min: 1 }) || []).find(o => hand.includes(o)) || null;
+      if (!pick) {   // AI: its cheapest creature card (the likeliest lowest), else a land, else its cheapest card
+        const cr = hand.filter(o => o.def.types.has('creature')).sort((x, y) => (x.def.mv || 0) - (y.def.mv || 0));
+        pick = cr[0] || hand.find(o => o.def.isLand) || hand.slice().sort((x, y) => (x.def.mv || 0) - (y.def.mv || 0))[0];
+      }
+      chosen.set(h, pick);
+    }
+    for (const [h, o] of chosen) { h.revealed([o], 'hand'); g.note(`    ${h.name} reveals ${o.def.name}`); }
+    const crs = [...chosen].filter(([, o]) => o.def.types.has('creature'));
+    if (!crs.length) return true;
+    const lo = Math.min(...crs.map(([, o]) => o.def.mv || 0));
+    for (const [h, o] of crs) if ((o.def.mv || 0) === lo && o.zone === 'hand') h.move(o, 'battlefield');
+    for (const h of order) if (h !== g && h.flush) h.flush();
+    return true;
+  }
   if (rd.form === 'each_top_perms') {   // T326 batch E (Over the Top; read/reveal.js)
     if (ctx.announcing) return false;
     const T = g.table, all = T ? T.games.filter(h => !h.eliminated) : [g], at = T ? Math.max(0, all.indexOf(T.active)) : 0, order = all.slice(at).concat(all.slice(0, at));

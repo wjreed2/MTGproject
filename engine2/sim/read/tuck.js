@@ -332,7 +332,7 @@ function classify(e, rd, w0, at, a, def) {
 
   // (T53: "on the bottom of its owner's library" too: Spell Crumple, Sanguine Sacrament)
   // the rest of the cards looked at / revealed
-  if (/\b(?:the rest|the others?|the other cards?|all other cards revealed this way|the revealed cards|those cards|the remaining cards|all the cards revealed this way|the cards revealed this way)\b/.test(w)
+  if (/\b(?:the rest|the others?|the other cards?|all other cards revealed this way|the revealed cards|those cards|the remaining cards|all the cards revealed this way|the cards revealed this way|the cards you revealed this way)\b/.test(w)   // (T326 Sanity Grinding: "the cards you revealed this way")
       || /^the rest$/.test(lc(f.text)) || (e.zone_from === 'library' && !f.types)
       || (/^(?:then )?put the revealed card on the bottom of your library$/.test(w) && sibling(a, e, 'reveal'))) {   // (trip3 Lost in the Woods: the one card revealed, still in the library)
     // T2: "Then shuffle the rest into your library" (Genesis Hydra): the cards left are still in the library: it is shuffled

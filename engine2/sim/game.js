@@ -6237,6 +6237,7 @@ class Game {
     if (o.sick && !this.hasKw(o, 'haste')) return 'summoning sick';
     if (this.hasKw(o, 'defender') && !this.defenderMayAttack(o)) return 'it has defender';
     if (this.hasKw(o, 'cant_attack')) return "it can't attack";
+    { const pl = (this.pledges || []).find(x => x.turn === this.turnKey && !x.objs.some(([c, en]) => c === o && (c.bfEntries || 0) === en)); if (pl) return `${pl.src}: only the chosen creatures can attack this turn`; }   // T326 (Oracle en-Vec, effects.js choose 'attack_pledge')
     if (o.pacified) return `${o.pacified.def ? o.pacified.def.name : 'an Aura'} stops it`;
     { const w = this.cardAttackWhy(o); if (w) return w; }                     // P44d: its own printed rules (read/restriction.js atkCard)
     if (this.table) {                                                           // P54h: every player it could attack (and their planeswalkers) is barred by a lock
@@ -6305,6 +6306,7 @@ class Game {
     if (this.gambitNow(o) || (o.mustAttackAfter != null && this.combatsBegun > o.mustAttackAfter)) return true;
     if (this.attackAtNow(o)) return true;                                       // P54g: "attacks that player / you ... if able"
     { const wr = this.walkerReqNow(o); if (wr && this.isCreature(o) && this.mayAttackAt(o, wr.p, wr.walker)) return true; }   // T326 Gideon Jura
+    if ((this.pledges || []).some(x => x.turn === this.turnKey && x.objs.some(([c, en]) => c === o && (c.bfEntries || 0) === en))) return true;   // T326 (Oracle en-Vec: the chosen creatures, during that player's next turn)
     if (this.cardMust(o).some(x => !x.ifOther)) return true;                   // P44d: "attacks each combat if able" printed (read/restriction.js mustCard)
     return this.hasKw(o, 'must_attack');
   }
