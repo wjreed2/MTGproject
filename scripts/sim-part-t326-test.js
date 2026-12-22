@@ -30328,5 +30328,409 @@ row("my combat: one creature attacks or blocks if able (the same creature both w
   check('something was targeted', marks.length >= 1, [seen, H.log(/Battleshaper/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 c5-split 10000-15000, K7c keywords: offspring, backup, mobilize, outlast on cards whose other sentences already read;
+// each row plays the keyword and every other sentence; k7c.js VERIFIED)
+const offs = (H, seat) => { H.G(seat).pilot.wantsOptional = (gg, o, kind, spec, max) => (kind === 'offspring' ? Math.min(1, max) : 0); };
+const top187 = (H, s) => { const [seat] = s.split(':'); const o = H.find(s, ['library']); const lib = H.G(seat).you.library; lib.splice(lib.indexOf(o), 1); lib.unshift(o); return o; };
+const p1c = o => (o.counters && o.counters['+1/+1']) || 0;
+
+console.log("Zurgo's Vanguard: mobilize 1; its power is the number of creatures you control");
+row("Zurgo's Vanguard: power counts creatures; the Warrior attacks and is sacrificed at the end step", () => {
+  const H = mk({ me: ["Zurgo's Vanguard", 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const v = H.put("me:Zurgo's Vanguard"); H.put('me:Grizzly Bears'); v.sick = false; H.settle();
+  check('power 2 with two creatures', g.chars(v).power === 2 && g.chars(v).toughness === 3, [g.chars(v).power, g.chars(v).toughness]);
+  let inCombat = null; const life0 = H.G('op').you.life;
+  H.turn('me', { attack: [["me:Zurgo's Vanguard", 'op']] });
+  const ws = g.bf.filter(o => o.isToken && o.def.name === 'Warrior');
+  check('mobilize 1: one Warrior made tapped and attacking', H.log(/Warrior 1\/1 token.*tapped and attacking|tapped and attacking.*Warrior/, 12).length >= 1, H.log(/Warrior|mobiliz/i, 8));
+  check('op took 3 (the Vanguard at 3 power with the Warrior) + 1 (the Warrior)', H.G('op').you.life === life0 - 4, [life0, H.G('op').you.life, H.log(/damage/i, 6)]);
+  check('the Warrior was sacrificed at the end step', ws.length === 0 && g.chars(v).power === 2, [ws.length, g.chars(v).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Bushy Bodyguard: offspring {2}; when it enters you may forage, if you do two +1/+1 counters on it');
+row('Bushy Bodyguard: offspring paid, a 1/1 token copy; forage from the graveyard puts two counters', () => {
+  const H = mk({ me: ['Bushy Bodyguard', 'Lightning Bolt', 'Counterspell', 'Giant Growth', 'Hill Giant', 'Gray Ogre', 'Ornithopter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const n of ['Lightning Bolt', 'Counterspell', 'Giant Growth', 'Hill Giant', 'Gray Ogre', 'Ornithopter']) H.put('me:' + n, 'graveyard');
+  offs(H, 'me'); g.pilot.wantsOptional = (gg, o, kind, spec, max) => (kind === 'offspring' ? Math.min(1, max) : max == null ? true : max);
+  H.cast('me:Bushy Bodyguard');
+  const bb = g.bf.filter(o => o.def.name === 'Bushy Bodyguard'), tk = bb.find(o => o.isToken);
+  check('the card and a token copy', bb.length === 2 && !!tk, [H.bf('me'), H.log(/offspring|Bushy/i, 8)]);
+  check('the token is a 1/1 (before counters)', tk && tk.def.basePower === 1 && tk.def.baseToughness === 1, tk && [tk.def.basePower, tk.def.baseToughness]);
+  check('forage: graveyard cards exiled and two +1/+1 counters on a Bodyguard', bb.some(o => p1c(o) === 2) && H.z('me', 'graveyard').length <= 3, [bb.map(p1c), H.z('me', 'graveyard'), H.log(/forage|exile/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Manifold Mouse: offspring {2}; at the beginning of combat on your turn, target Mouse you control gains double strike or trample');
+row('Manifold Mouse: offspring paid; at combat a Mouse gains double strike or trample', () => {
+  const H = mk({ me: ['Manifold Mouse'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); offs(H, 'me');
+  H.cast('me:Manifold Mouse');
+  const mm = g.bf.filter(o => o.def.name === 'Manifold Mouse');
+  check('the card and a 1/1 token copy', mm.length === 2 && mm.some(o => o.isToken && o.def.basePower === 1), [H.bf('me'), H.log(/offspring|Mouse/i, 6)]);
+  let got = null;
+  H.turn('me', { main2: () => { got = mm.map(o => ['double strike', 'trample'].filter(k => g.hasKw(o, k))); } });
+  check('each Mouse trigger gave a Mouse double strike or trample', got && got.reduce((s, x) => s + x.length, 0) >= 1, [got, H.log(/Manifold|double strike|trample/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Thornplate Intimidator: offspring {3}; target opponent loses 3 life unless they sacrifice a nonland permanent or discard a card');
+row('Thornplate Intimidator: an opponent with nothing to give loses 3', () => {
+  const H = mk({ me: ['Thornplate Intimidator'], op: [], op2: [] }, { ai: true, cards });
+  const op = H.G('op'), op2 = H.G('op2');
+  for (const x of [op, op2]) { x.bf.slice().forEach(o => x.move(o, 'graveyard')); x.you.hand.slice().forEach(o => x.move(o, 'graveyard')); }
+  const l0 = [op.you.life, op2.you.life];
+  H.G('me').pilot.wantsOptional = () => 0;
+  H.cast('me:Thornplate Intimidator');
+  check('one opponent lost 3 life', (l0[0] - op.you.life) + (l0[1] - op2.you.life) === 3, [l0, op.you.life, op2.you.life, H.log(/Thornplate|life|sacrific|discard/i, 8)]);
+  check('no token (offspring unpaid)', !H.G('me').bf.some(o => o.isToken));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Thornplate Intimidator: offspring paid: two triggers; an opponent with a card to give gives one instead of life', () => {
+  const H = mk({ me: ['Thornplate Intimidator'], op: ['Grizzly Bears', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'), op2 = H.G('op2');
+  for (const x of [op2]) { x.bf.slice().forEach(o => x.move(o, 'graveyard')); x.you.hand.slice().forEach(o => x.move(o, 'graveyard')); }
+  op2.you.life = 100;
+  offs(H, 'me');
+  H.cast('me:Thornplate Intimidator', { aim: 'op' });
+  const tt = H.G('me').bf.filter(o => o.def.name === 'Thornplate Intimidator');
+  check('the card and a token copy', tt.length === 2 && tt.some(o => o.isToken), H.bf('me'));
+  check('two enters triggers resolved', H.log(/Thornplate Intimidator triggers/, 12).length >= 2, H.log(/Thornplate/i, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Flowerfoot Swordmaster: offspring {2}; valiant: when targeted by your spell or ability the first time each turn, Mice you control get +1/+0');
+row('Flowerfoot Swordmaster: offspring paid; Giant Growth on it: both Mice get +1/+0', () => {
+  const H = mk({ me: ['Flowerfoot Swordmaster', 'Giant Growth'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); offs(H, 'me');
+  H.cast('me:Flowerfoot Swordmaster');
+  const ff = g.bf.filter(o => o.def.name === 'Flowerfoot Swordmaster'), card = ff.find(o => !o.isToken), tk = ff.find(o => o.isToken);
+  check('the card and a 1/1 token copy', ff.length === 2 && tk && g.chars(tk).power === 1, H.bf('me'));
+  H.cast('me:Giant Growth', { aim: 'me:Flowerfoot Swordmaster' });
+  const tgt = ff.find(o => g.chars(o).toughness >= 5), other = ff.find(o => o !== tgt);
+  check('valiant: the other Mouse got +1/+0', other && g.chars(other).power === other.def.basePower + 1 && g.chars(other).toughness === other.def.baseToughness, [ff.map(o => [o.isToken, g.chars(o).power, g.chars(o).toughness]), H.log(/Flowerfoot|valiant|Giant Growth/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Rust-Shield Rampager: offspring {2}; can\'t be blocked by creatures with power 2 or less');
+row('Rust-Shield Rampager: offspring paid; power 2 or less can\'t block it', () => {
+  const H = mk({ me: ['Rust-Shield Rampager'], op: ['Grizzly Bears', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); offs(H, 'me');
+  H.cast('me:Rust-Shield Rampager');
+  const rr = g.bf.filter(o => o.def.name === 'Rust-Shield Rampager'), card = rr.find(o => !o.isToken);
+  check('the card and a 1/1 token copy', rr.length === 2 && rr.some(o => o.isToken && g.chars(o).power === 1), H.bf('me'));
+  const gb = H.put('op:Grizzly Bears'), hg = H.put('op:Hill Giant');
+  check("Grizzly Bears (2) can't block it", !H.t.canBlock(op, gb, g, card));
+  check('Hill Giant (3) can block it', !!H.t.canBlock(op, hg, g, card));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Voldaren Thrillseeker: backup 2; {1}, sacrifice this creature: it deals damage equal to its power to any target');
+row('Voldaren Thrillseeker: backup 2 onto Grizzly Bears, which gains the sacrifice ability; sacrificed it deals 4', () => {
+  const H = mk({ me: ['Voldaren Thrillseeker', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), gb = H.put('me:Grizzly Bears'); gb.sick = false;
+  H.cast('me:Voldaren Thrillseeker', { aim: 'me:Grizzly Bears' });
+  check('two +1/+1 counters on Grizzly Bears', p1c(gb) === 2, [p1c(gb), H.log(/backup|Thrillseeker/i, 6)]);
+  const ga = (gb.gainedActs || []).filter(r => /Sacrifice this creature/i.test(r.a.text || ''));
+  check('Grizzly Bears gained the sacrifice ability', ga.length === 1, (gb.gainedActs || []).map(r => r.a.text));
+  const lives = ['op', 'op2'].map(s => H.G(s).you.life);
+  const rec = ga[0]; for (const m of ['R', 'R']) g.you.pool.push(m); const info = g.activatable(gb, rec); if (info) g.activate(gb, rec, info); H.settle();
+  const dealt = ['op', 'op2'].map((s, i) => lives[i] - H.G(s).you.life);
+  check('Grizzly Bears sacrificed', gb.zone !== 'battlefield', gb.zone);
+  check('it dealt 4 (its last power) to a target', dealt.includes(4) || H.log(/deals 4 damage/, 6).length >= 1, [dealt, H.log(/damage|Grizzly/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Mirror-Style Master: backup 1; whenever this creature attacks, for each attacking modified creature you control, create a tapped and attacking copy, exiled at end of combat');
+row('Mirror-Style Master: backup onto Hill Giant; Hill Giant attacks: a copy of itself (modified) attacks, exiled at end of combat', () => {
+  const H = mk({ me: ['Mirror-Style Master', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), hg = H.put('me:Hill Giant'); hg.sick = false;
+  let c1 = null; const life0 = H.G('op').you.life;
+  H.turn('me', { main1: () => { H.cast('me:Mirror-Style Master', { aim: 'me:Hill Giant', keepTurn: true }); c1 = p1c(hg); }, attack: [['me:Hill Giant', 'op']] });
+  check('a +1/+1 counter on Hill Giant and the attack trigger gained', c1 === 1, [c1, H.log(/backup|Mirror/i, 6)]);
+  check('a token copy of Hill Giant was made attacking', H.log(/Hill Giant/, 30).some(l => /token|cop/i.test(l)), H.log(/Hill Giant|Mirror|token/i, 10));
+  check('op took 4 (Hill Giant) + 3 (its copy)', H.G('op').you.life === life0 - 7, [life0, H.G('op').you.life]);
+  check('the copy is gone after combat', !g.bf.some(o => o.isToken && o.def.name === 'Hill Giant'), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Death-Greeter's Champion: dash; backup 1; double strike");
+row("Death-Greeter's Champion: dashed: haste; backup onto Grizzly Bears, which gains double strike; back to hand at end step", () => {
+  const H = mk({ me: ["Death-Greeter's Champion", 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), gb = H.put('me:Grizzly Bears'); gb.sick = false;
+  let snap = null;
+  H.turn('me', { main1: () => { H.cast("me:Death-Greeter's Champion", { mode: 'dash', aim: 'me:Grizzly Bears', keepTurn: true }); const c = g.bf.find(o => o.def.name === "Death-Greeter's Champion"); snap = [!!c, c && g.hasKw(c, 'haste'), c && g.hasKw(c, 'double strike'), p1c(gb), g.hasKw(gb, 'double strike')]; } });
+  check('dashed onto the battlefield with haste and double strike', snap && snap[0] && snap[1] && snap[2], [snap, H.log(/Champion|dash/i, 6)]);
+  check('Grizzly Bears: a +1/+1 counter and double strike', snap && snap[3] === 1 && snap[4], snap);
+  check('returned to hand at the end step', H.z('me', 'hand').includes("Death-Greeter's Champion"), [H.z('me', 'hand'), H.log(/dash|returns/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Doomskar Warrior: backup 1; trample; combat damage to a player: look at that many, take a creature or land');
+row('Doomskar Warrior: backup onto Grizzly Bears; it connects for 3 and takes a creature from the top three', () => {
+  const H = mk({ me: ['Doomskar Warrior', 'Grizzly Bears', 'Hill Giant', 'Lightning Bolt', 'Counterspell'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), gb = H.put('me:Grizzly Bears'); gb.sick = false;
+  let snap = null, hand0 = null;
+  H.turn('me', { main1: () => { H.cast('me:Doomskar Warrior', { aim: 'me:Grizzly Bears', keepTurn: true }); snap = [p1c(gb), g.hasKw(gb, 'trample')]; for (const n of ['Counterspell', 'Lightning Bolt', 'Hill Giant']) top187(H, 'me:' + n); hand0 = g.you.hand.length; }, attack: [['me:Grizzly Bears', 'op']] });
+  check('Grizzly Bears: a counter, trample', snap && snap[0] === 1 && snap[1], snap);
+  check('Hill Giant taken into the hand', H.z('me', 'hand').includes('Hill Giant'), [H.z('me', 'hand'), H.log(/Grizzly|look|reveal/i, 8)]);
+  check('the spells went to the bottom', !H.z('me', 'hand').includes('Lightning Bolt') && !H.z('me', 'hand').includes('Counterspell'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Reigning Victor: mobilize 1; when it enters, target creature gets +1/+0 and gains indestructible until end of turn');
+row('Reigning Victor: enters: a creature +1/+0 and indestructible; attacks with a Warrior', () => {
+  const H = mk({ me: ['Reigning Victor', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), gb = H.put('me:Grizzly Bears'); gb.sick = false;
+  let snap = null;
+  H.turn('me', { main1: () => { H.cast('me:Reigning Victor', { aim: 'me:Grizzly Bears', keepTurn: true }); snap = [g.chars(gb).power, g.hasKw(gb, 'indestructible')]; } });
+  check('Grizzly Bears 3/2 indestructible this turn', snap && snap[0] === 3 && snap[1], [snap, H.log(/Victor/i, 6)]);
+  check('it wore off', g.chars(gb).power === 2 && !g.hasKw(gb, 'indestructible'));
+  const v = g.bf.find(o => o.def.name === 'Reigning Victor'); v.sick = false;
+  H.turn('op'); H.turn('op2');
+  H.turn('me', { attack: [['me:Reigning Victor', 'op']] });
+  check('mobilize: a Warrior made tapped and attacking', H.log(/Warrior 1\/1 token/, 20).length >= 1, H.log(/Warrior|Victor/i, 8));
+  check('it was sacrificed at the end step', !g.bf.some(o => o.isToken && o.def.name === 'Warrior'), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Arcus Acolyte: reach, lifelink; outlast {G/W}; each other creature you control without a +1/+1 counter has outlast {G/W}');
+row('Arcus Acolyte: its own outlast; Grizzly Bears gets outlast until it has a counter', () => {
+  const H = mk({ me: ['Arcus Acolyte', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), aa = H.put('me:Arcus Acolyte'), gb = H.put('me:Grizzly Bears'); aa.sick = false; gb.sick = false;
+  check('reach, lifelink', g.hasKw(aa, 'reach') && g.hasKw(aa, 'lifelink'));
+  const own = aa.def.activated.filter(r => r.outlast);
+  check('its own outlast {G/W}', own.length === 1, aa.def.activated.map(r => r.a.text));
+  H.t.active = g; g.phase = 'main1';
+  g.you.pool.push('G'); let info = g.activatable(aa, own[0]); if (info) g.activate(aa, own[0], info); H.settle();
+  check('a +1/+1 counter on the Acolyte, tapped', p1c(aa) === 1 && aa.tapped, [p1c(aa), aa.tapped]);
+  const gr = g.grantedAbilities(gb).filter(r => r.outlast);
+  check('Grizzly Bears has outlast {G/W}', gr.length === 1, gr.map(r => r.a.text));
+  g.you.pool.push('W'); info = gr[0] && g.activatable(gb, gr[0]); if (info) g.activate(gb, gr[0], info); H.settle();
+  check('Grizzly Bears got a counter; no more outlast', p1c(gb) === 1 && g.grantedAbilities(gb).filter(r => r.outlast).length === 0, [p1c(gb)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 c5-split 10000-15000, K7c keywords: partner with and squad on cards whose other sentences already read; each row
+// plays the keyword (person and AI for partner with) and every other sentence; k7c.js VERIFIED)
+const p1c188 = o => (o.counters && o.counters['+1/+1']) || 0;
+const partner188 = (card, partner) => { for (const ai of [true, false]) row(`${card}: cast from hand: ${partner} searched into the hand, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: [card, partner], op: [], op2: [] }, { ai, cards });
+  if (!ai) { H.ans.may = true; H.ans.target_player = 'me'; }
+  H.cast('me:' + card);
+  check(partner + ' into the hand', H.z('me', 'hand').includes(partner), [H.z('me', 'hand'), H.log(/partner|search/i, 6)]);
+  check('one partner trigger', H.log(/triggers/i, 20).filter(l => l.includes(card + ' triggers')).length >= 1, H.log(/triggers/i, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+}); };
+const squad188 = (H, name, n) => { const g = H.G('me'), z = H.find('me:' + name); if (z.zone !== 'hand') g.move(z, 'hand');
+  for (const m of 'WUBRG'.split('').flatMap(c => Array(4).fill(c))) g.you.pool.push(m);
+  const info = g.castable(z, 'hand'); if (info) { info.squad = n; g.cast(z, info); H.settle(); } g.you.pool.length = 0; return g.bf.filter(o => o.def.name === name); };
+
+console.log('Rocksteady, Mutant Marauder: partner with Bebop; trample; whenever another nontoken creature you control enters, a +1/+1 counter on target creature');
+partner188('Rocksteady, Mutant Marauder', 'Bebop, Skull & Crossbones');
+row('Rocksteady: trample; Grizzly Bears enters: a +1/+1 counter on a creature', () => {
+  const H = mk({ me: ['Rocksteady, Mutant Marauder', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), r = H.put('me:Rocksteady, Mutant Marauder');
+  check('trample', g.hasKw(r, 'trample'));
+  H.cast('me:Grizzly Bears');
+  const gb = g.bf.find(o => o.def.name === 'Grizzly Bears');
+  check('one +1/+1 counter placed', p1c188(r) + p1c188(gb) === 1, [p1c188(r), p1c188(gb), H.log(/Rocksteady|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Bebop, Skull & Crossbones: partner with Rocksteady; deathtouch; combat damage to a player: may draw X (its counters), lose X');
+partner188('Bebop, Skull & Crossbones', 'Rocksteady, Mutant Marauder');
+row('Bebop with two counters connects: draws two, loses two', () => {
+  const H = mk({ me: ['Bebop, Skull & Crossbones'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), b = H.put('me:Bebop, Skull & Crossbones'); b.sick = false; b.counters = { '+1/+1': 2 };
+  check('deathtouch', g.hasKw(b, 'deathtouch'));
+  g.pilot.wantsOptional = () => true;
+  let h0 = null, l0 = g.you.life;
+  H.turn('me', { main1: () => { h0 = g.you.hand.length; }, attack: [['me:Bebop, Skull & Crossbones', 'op']] });
+  check('drew two', g.you.hand.length >= h0 + 2, [h0, g.you.hand.length, H.log(/Bebop|draw/i, 6)]);
+  check('lost two life', g.you.life === l0 - 2, [l0, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Timin, Youthful Geist (partner with Rhoda; flying; each combat tap up to one target creature) and Rhoda, Geist Avenger (partner with Timin; vigilance; an opponent\'s creature becomes tapped not attacking: a +1/+1 counter)');
+partner188('Timin, Youthful Geist', 'Rhoda, Geist Avenger');
+partner188('Rhoda, Geist Avenger', 'Timin, Youthful Geist');
+row("Timin taps op's Hill Giant at my combat; Rhoda gets a counter", () => {
+  const H = mk({ me: ['Timin, Youthful Geist', 'Rhoda, Geist Avenger'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), tm = H.put('me:Timin, Youthful Geist'), rh = H.put('me:Rhoda, Geist Avenger'), hg = H.put('op:Hill Giant');
+  check('Timin flying, Rhoda vigilance', g.hasKw(tm, 'flying') && g.hasKw(rh, 'vigilance'));
+  let tapped = null;
+  H.turn('me', { main2: () => { tapped = hg.tapped; } });
+  check("op's Hill Giant tapped", tapped === true, [tapped, H.log(/Timin|tap/i, 6)]);
+  check('Rhoda: one +1/+1 counter', p1c188(rh) === 1, [p1c188(rh), H.log(/Rhoda/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Zndrsplt, Eye of Wisdom: partner with Okaun; at the beginning of combat on your turn flip until you lose; whenever a player wins a flip, draw');
+partner188('Zndrsplt, Eye of Wisdom', 'Okaun, Eye of Chaos');
+row('Zndrsplt: flips at combat; a card per won flip', () => {
+  const H = mk({ me: ['Zndrsplt, Eye of Wisdom'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Zndrsplt, Eye of Wisdom');
+  let h0 = null;
+  H.turn('me', { main1: () => { h0 = g.you.hand.length; } });
+  const flips = H.log(/flip/i, 40);
+  const won = flips.reduce((n, l) => { const m = /(\d+) won/.exec(l); return n + (m ? +m[1] : 0); }, 0);
+  check('flipped at least once and stopped on a loss', flips.length >= 1 && flips.some(l => /los/i.test(l)), flips);
+  check('one card per won flip', g.you.hand.length - h0 === won, [h0, g.you.hand.length, won, flips]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Owen Grady, Raptor Trainer: partner with Blue, Loyal Raptor; {T}: a reach, menace, trample or haste counter on target Dinosaur, sorcery speed');
+partner188('Owen Grady, Raptor Trainer', 'Blue, Loyal Raptor');
+row('Owen Grady: tapped, a keyword counter on Raptor Hatchling', () => {
+  const H = mk({ me: ['Owen Grady, Raptor Trainer', 'Raptor Hatchling'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ow = H.put('me:Owen Grady, Raptor Trainer'), rh = H.put('me:Raptor Hatchling'); ow.sick = false;
+  H.t.active = g; g.phase = 'main1';
+  H.activate('me:Owen Grady, Raptor Trainer', 0, { aim: 'me:Raptor Hatchling' });
+  const ks = Object.keys(rh.counters || {}).filter(k => ['reach', 'menace', 'trample', 'haste'].includes(k));
+  check('one keyword counter on the Dinosaur; it has that keyword', ks.length === 1 && g.hasKw(rh, ks[0]), [rh.counters, H.log(/Owen|counter/i, 6)]);
+  check('Owen tapped', ow.tapped);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Laurine, the Diversion: partner with Kamber; first strike; {2}, sacrifice an artifact or creature: goad target creature');
+partner188('Laurine, the Diversion', 'Kamber, the Plunderer');
+row("Laurine: first strike; sacrifices Ornithopter, goads op's Hill Giant", () => {
+  const H = mk({ me: ['Laurine, the Diversion', 'Ornithopter'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), l = H.put('me:Laurine, the Diversion'), orn = H.put('me:Ornithopter'), hg = H.put('op:Hill Giant');
+  check('first strike', g.hasKw(l, 'first strike'));
+  H.activate('me:Laurine, the Diversion', 0, { aim: 'op:Hill Giant', pool: ['C', 'C'] });
+  check('Ornithopter sacrificed', orn.zone !== 'battlefield', [orn.zone, H.log(/Laurine|sacrific/i, 6)]);
+  check('Hill Giant goaded', !!(hg.goadedBy || (hg.mods || []).some(m => m.goad || m.kw === 'goad') || H.log(/goad/i, 6).length), [hg.goadedBy, H.log(/goad/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Will Kenrith: partner with Rowan Kenrith; +2 up to two creatures base 0/3 and lose all abilities; -2 target player draws two, spells cost {2} less; -8 an emblem');
+partner188('Will Kenrith', 'Rowan Kenrith');
+row("Will Kenrith: +2 on op's creatures; -2 draws two and makes an instant cheaper; -8 emblem copies an instant", () => {
+  const H = mk({ me: ['Will Kenrith', 'Lightning Bolt'], op: ['Hill Giant', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), w = H.put('me:Will Kenrith'), hg = H.put('op:Hill Giant'), le = H.put('op:Llanowar Elves'), op = H.G('op');
+  H.t.active = g; g.phase = 'main1';
+  check('three loyalty abilities', w.def.loyaltyAbilities.length === 3, w.def.loyaltyAbilities.map(r => r.a && r.a.text));
+  H.activate('me:Will Kenrith', 0, { loyalty: true });
+  const pc = o => op.chars(o);
+  check('+2: Hill Giant and Elves 0/3; the Elves lose their mana ability', pc(hg).power === 0 && pc(hg).toughness === 3 && pc(le).power === 0, [[pc(hg).power, pc(hg).toughness], [pc(le).power, pc(le).toughness], H.log(/Will|0\/3/i, 6)]);
+  check('loyalty 6', (w.counters || {}).loyalty === 6, w.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Will Kenrith -2: I draw two; Lightning Bolt then costs nothing more than {R} (reduction {2} on a 1-mana spell)', () => {
+  const H = mk({ me: ['Will Kenrith', 'Divination', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), w = H.put('me:Will Kenrith');
+  H.t.active = g; g.phase = 'main1';
+  const h0 = g.you.hand.length;
+  const r = g.activateLoyalty(w, w.def.loyaltyAbilities[1], { target: g }); H.settle();
+  check('drew two', g.you.hand.length === h0 + 2, [h0, g.you.hand.length, H.log(/Will|draw/i, 6)]);
+  const div = H.find('me:Divination', ['hand']) || H.put('me:Divination', 'hand');
+  for (const m of ['U']) g.you.pool.push(m);
+  check('Divination ({2}{U}) castable for {U}', !!g.castable(div, 'hand'), H.log(/Will/i, 4));
+  g.you.pool.length = 0;
+  const gb = H.find('me:Grizzly Bears', ['hand']) || H.put('me:Grizzly Bears', 'hand');
+  g.you.pool.push('G');
+  check('Grizzly Bears (a creature) is not cheaper', !g.castable(gb, 'hand'));
+  g.you.pool.length = 0;
+  H.turn('op');
+  check("still {2} less on op's turn", g.spellCost(div, 'hand').generic === 0, g.spellCost(div, 'hand'));
+  H.turn('me', { main1: () => {} });
+  check('gone from my next turn', g.spellCost(div, 'hand').generic === 2, g.spellCost(div, 'hand'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Nikara, Lair Scavenger: partner with Yannik; menace; another creature you control with counters leaves: draw, lose 1');
+partner188('Nikara, Lair Scavenger', 'Yannik, Scavenging Sentinel');
+row('Nikara: a creature with a counter dies: draw, lose 1; one without: nothing', () => {
+  const H = mk({ me: ['Nikara, Lair Scavenger', 'Grizzly Bears', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), n = H.put('me:Nikara, Lair Scavenger'), gb = H.put('me:Grizzly Bears'), le = H.put('me:Llanowar Elves');
+  check('menace', g.hasKw(n, 'menace'));
+  gb.counters = { '+1/+1': 1 };
+  let h0 = g.you.hand.length, l0 = g.you.life;
+  g.sacrifice(gb); H.settle();
+  check('with a counter: drew one, lost 1', g.you.hand.length === h0 + 1 && g.you.life === l0 - 1, [h0, g.you.hand.length, l0, g.you.life, H.log(/Nikara/i, 6)]);
+  h0 = g.you.hand.length; l0 = g.you.life;
+  g.sacrifice(le); H.settle();
+  check('without: nothing', g.you.hand.length === h0 && g.you.life === l0, [g.you.hand.length, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Amy Pond: partner with Rory; combat damage to a player: remove that many time counters from a suspended card you own');
+partner188('Amy Pond', 'Rory Williams');
+row('Amy Pond connects for 2: Rory (suspended, 3 time counters) down to 1', () => {
+  const H = mk({ me: ['Amy Pond', 'Rory Williams'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), a = H.put('me:Amy Pond'); a.sick = false;
+  let tc0 = null, r = null;
+  H.turn('me', { main1: () => { H.cast('me:Rory Williams', { keepTurn: true }); r = g.you.exile.find(o => o.def.name === 'Rory Williams'); tc0 = r && (r.counters || {}).time; }, attack: [['me:Amy Pond', 'op']] });
+  check('Rory exiled with 3 time counters', tc0 === 3, [tc0, H.log(/Rory|suspend/i, 6)]);
+  check('Amy removed two: 1 left', r && (r.counters || {}).time === 1, [r && r.counters, H.log(/Amy|time counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Silvar, Devourer of the Free: partner with Trynn; menace; sacrifice a Human: a +1/+1 counter, indestructible until end of turn');
+partner188('Silvar, Devourer of the Free', 'Trynn, Champion of Freedom');
+row('Silvar: menace; sacrifices Gary Clone (a Human): a counter and indestructible', () => {
+  const H = mk({ me: ['Silvar, Devourer of the Free', 'Gary Clone', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), s = H.put('me:Silvar, Devourer of the Free'), gc = H.put('me:Gary Clone'), gb = H.put('me:Grizzly Bears');
+  check('menace', g.hasKw(s, 'menace'));
+  H.activate('me:Silvar, Devourer of the Free', 0, {});
+  check('Gary Clone (the Human) sacrificed, not the Bears', gc.zone !== 'battlefield' && gb.zone === 'battlefield', [gc.zone, gb.zone, H.log(/Silvar|sacrific/i, 6)]);
+  check('a counter and indestructible', p1c188(s) === 1 && g.hasKw(s, 'indestructible'), [p1c188(s)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Roadkill Rodney: squad {3}; deathtouch; combat damage to a player: a Mutagen token');
+row('Roadkill Rodney: squad paid once, a token copy; it connects: a Mutagen', () => {
+  const H = mk({ me: ['Roadkill Rodney'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.t.active = g;
+  const rs = squad188(H, 'Roadkill Rodney', 1);
+  check('Rodney and one token copy', rs.length === 2 && rs.filter(o => o.isToken).length === 1, [rs.length, H.log(/Rodney|squad/i, 6)]);
+  check('deathtouch', rs.every(o => g.hasKw(o, 'deathtouch')));
+  for (const o of rs) o.sick = false;
+  H.turn('me', { attack: rs.map(o => [o, 'op']).length ? [['me:Roadkill Rodney', 'op']] : [] });
+  check('a Mutagen token', g.bf.some(o => o.isToken && /Mutagen/.test(o.def.name)), [H.bf('me'), H.log(/Mutagen|Rodney/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Gary Clone: squad {2}; whenever it attacks, each creature you control named Gary Clone gets +1/+0');
+row('Gary Clone: squad paid twice; one attacks: all three get +1/+0', () => {
+  const H = mk({ me: ['Gary Clone'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.t.active = g;
+  const gs = squad188(H, 'Gary Clone', 2);
+  check('Gary Clone and two token copies', gs.length === 3 && gs.filter(o => o.isToken).length === 2, [gs.length, H.log(/Gary|squad/i, 6)]);
+  for (const o of gs) o.sick = false;
+  let pw = null;
+  H.turn('me', { attack: [['me:Gary Clone', 'op']], main2: () => { pw = gs.map(o => g.chars(o).power); } });
+  check('each Gary Clone 2 power this turn', pw && pw.every(p => p === 2), [pw, H.log(/Gary/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Arco-Flagellant: squad {2}; can't block; endurant: pay 3 life, indestructible until end of turn");
+row("Arco-Flagellant: squad paid once; can't block; pay 3 life: indestructible", () => {
+  const H = mk({ me: ['Arco-Flagellant'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.t.active = g;
+  const as = squad188(H, 'Arco-Flagellant', 1);
+  check('Arco-Flagellant and one token copy', as.length === 2 && as.filter(o => o.isToken).length === 1, [as.length, H.log(/Arco|squad/i, 6)]);
+  const gb = H.put('op:Grizzly Bears');
+  check("it can't block", !H.t.canBlock(g, as[0], op, gb));
+  const l0 = g.you.life;
+  H.activate('me:Arco-Flagellant', 0, {});
+  const a = as.find(o => g.hasKw(o, 'indestructible'));
+  check('paid 3 life: indestructible', !!a && g.you.life === l0 - 3, [l0, g.you.life, H.log(/Arco|indestructible/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Will Kenrith -8: I get the emblem; my Lightning Bolt is copied', () => {
+  const H = mk({ me: ['Will Kenrith', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), w = H.put('me:Will Kenrith'); H.settle(); w.counters = Object.assign({}, w.counters, { loyalty: 8 });
+  H.t.active = g; g.phase = 'main1';
+  g.activateLoyalty(w, w.def.loyaltyAbilities[2], { target: g }); H.settle();
+  check('an emblem for me', (g.emblems || []).length === 1, [g.emblems, H.log(/Will|emblem/i, 6)]);
+  const lives = ['op', 'op2'].map(s => H.G(s).you.life);
+  H.cast('me:Lightning Bolt', { aim: 'op' });
+  const dealt = ['op', 'op2'].reduce((n, s, i) => n + lives[i] - H.G(s).you.life, 0);
+  check('Bolt and its copy: 6 damage dealt', dealt === 6, [dealt, H.log(/Bolt|cop/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

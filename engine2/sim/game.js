@@ -11886,12 +11886,12 @@ class Game {
   turnCutsFor(obj) {
     if (!this.turnCuts || !this.turnCuts.length) return [];
     const now = this.table ? this.table.turnId() : this.turnKey, d = obj.def;
-    this.turnCuts = this.turnCuts.filter(t => t.turn === now);
+    this.turnCuts = this.turnCuts.filter(t => t.turn === now || (t.till && t.till.g.turnSeq === t.till.seq));   // (t326 Will Kenrith: until its caster's next turn)
     const ty = d.types || new Set(), fits = k => !k || (k === 'noncreature' ? !ty.has('creature') : k === 'instant or sorcery' ? ty.has('instant') || ty.has('sorcery') : ty.has(k));
     const CS = require('./read/trigger_cast_spell');   // T107: spell words ("historic", "black or red") and "from exile"
     const wordsFit = w => { if (!w) return true; const f = CS.readSpellWords(w); return !f.unread && CS.spellFits(this, f, obj, null, F); };
     const named = nm => !nm || d.name === nm || String(d.name || '').split(' // ').includes(nm);   // T326 (Cheering Fanatic)
-    return this.turnCuts.filter(t => !t.faceDown && named(t.name) && fits(t.kind) && wordsFit(t.words) && (!t.fromExile || obj.zone === 'exile') && (!t.fromHand || obj.zone === 'hand'));
+    return this.turnCuts.filter(t => !t.faceDown && named(t.name) && (t.kinds ? t.kinds.some(fits) : fits(t.kind)) && wordsFit(t.words) && (!t.fromExile || obj.zone === 'exile') && (!t.fromHand || obj.zone === 'hand'));
   }
   /** The equip cuts that follow the target (read/cost.js equip_target) on our permanents: [{ o, host, n }]. */
   /** T326 (Tyvar the Bellicose): a permanent of this player's grants its creatures the mana-counters trigger (read/grant_ability.js 'mana_counters'). */

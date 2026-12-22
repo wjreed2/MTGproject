@@ -249,6 +249,17 @@ const VERIFIED = new Set([
   "Madame Vastra",
   // c5c34c: partner with Nikara (person and AI), exiles another creature until it leaves, its power in +1/+1 counters: scripts/sim-part-c5-test.js
   "Yannik, Scavenging Sentinel",
+  // T326: offspring paid (the 1/1 token copy and its own enters trigger), each card's other sentences: scripts/sim-part-t326-test.js (three seats)
+  "Bushy Bodyguard", "Manifold Mouse", "Thornplate Intimidator", "Flowerfoot Swordmaster", "Rust-Shield Rampager",
+  // T326: backup onto another creature, which gains the abilities below until end of turn and uses them: scripts/sim-part-t326-test.js (three seats)
+  "Voldaren Thrillseeker", "Mirror-Style Master", "Death-Greeter's Champion", "Doomskar Warrior",
+  // T326: mobilize 1 (the Warrior attacks, sacrificed at the end step); outlast, its own and the granted one: scripts/sim-part-t326-test.js (three seats)
+  "Zurgo's Vanguard", "Reigning Victor", "Arcus Acolyte",
+  // T326: partner with, cast from hand (person and AI: the partner searched into the hand), each card's other sentences: scripts/sim-part-t326-test.js
+  "Rocksteady, Mutant Marauder", "Bebop, Skull & Crossbones", "Timin, Youthful Geist", "Rhoda, Geist Avenger", "Zndrsplt, Eye of Wisdom",
+  "Owen Grady, Raptor Trainer", "Laurine, the Diversion", "Will Kenrith", "Nikara, Lair Scavenger", "Amy Pond", "Silvar, Devourer of the Free",
+  // T326: squad paid (once / twice: the token copies), each card's other sentences: scripts/sim-part-t326-test.js (three seats)
+  "Roadkill Rodney", "Gary Clone", "Arco-Flagellant",
 ]);
 const KEYS = ['fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with'];
 function audit(def) {

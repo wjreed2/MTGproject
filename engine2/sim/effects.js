@@ -14335,6 +14335,16 @@ const OPS = {
         if (rd.amount) { n = F.quantity(g, e.n, ctx, null); if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'turn cost cut amount: ' + String(e.text || '').slice(0, 120)); return false; } }
         // (T201, 107.3: "cost {X} less …, where X is …" fixes X for the rest of the ability: "Exile the top X cards", Commander Liara Portyr)
         if (rd.amount && /\{x\}/i.test(String(e.text || '')) && ctx.x == null) ctx.x = n;
+        // t326 (Will Kenrith −2, read/cost.js tillNext): "that player" (the target the ability's draw chose), its spells of those types,
+        // until this player's next turn (Game#turnCutsFor till)
+        if (rd.tillNext) {
+          const tp = ctx.tpNow || ctx.tpLast || [...((ctx.tpPick && ctx.tpPick.values()) || [])].find(Boolean) || null;
+          const h = tp ? (tp.self ? g : tp.opp && !tp.opp.dead ? tp.opp.game : null) : null;
+          if (!h || h.eliminated) return skip(g, ctx, 'cost cut: no player for "that player"');
+          (h.turnCuts = h.turnCuts || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, till: { g, seq: g.turnSeq }, next: false, kind: null, kinds: rd.kinds.slice(), words: null, fromExile: false, n, free: false, from: cardName(ctx) });
+          g.note(`    until ${g.name}'s next turn, ${rd.kinds.join(', ')} spells ${h.name} casts cost {${n}} less`);
+          return true;
+        }
         // T326 (Cheering Fanatic, read/cost.js chosenName): spells with the name the choose step before chose, every player's
         if (rd.chosenName) {
           const nm = ctx.chosenName; if (!nm) return false;
