@@ -3611,6 +3611,20 @@ row('Carom on my Hill Giant: op Shocks it, 1 goes to op Llanowar Elves (dies), t
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Goblin Maskmaker attacks: Coveted Falcon cast face down for {2} this turn; no cut on a later turn', () => {
+  const H = mk({ me: ['Goblin Maskmaker', 'Coveted Falcon'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const gm = H.put('me:Goblin Maskmaker'); gm.sick = false; const cf = H.put('me:Coveted Falcon', 'hand'); H.settle();
+  let two = null, one = null;
+  H.turn('me', { attack: [['me:Goblin Maskmaker', 'op']], main2: () => {
+    g.you.pool.length = 0; for (const c of ['C', 'C']) g.you.pool.push(c); two = g.castable(cf, 'facedown'); g.you.pool.length = 0;
+    g.you.pool.push('C'); one = g.castable(cf, 'facedown'); g.you.pool.length = 0;
+  } });
+  check('face down for {2}, not {1}', !!two && two.cost.generic === 2 && !one, [two && two.cost, !!one, H.log(/Maskmaker|face-down/, 5)]);
+  H.turn('op', {}); H.turn('me', { main1: () => { g.you.pool.length = 0; for (const c of ['C', 'C']) g.you.pool.push(c); two = g.castable(cf, 'facedown'); g.you.pool.length = 0; } });
+  check('next turn: {2} is not enough', !two, [two && two.cost]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

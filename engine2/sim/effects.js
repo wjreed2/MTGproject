@@ -13462,9 +13462,9 @@ const OPS = {
           g.note(`    spells named ${nm} cost {${n}} less to cast this turn`);
           return true;
         }
-        (g.turnCuts = g.turnCuts || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, next: rd.next, kind: rd.kind, words: rd.spellWords || null, fromExile: !!rd.fromExile, fromHand: !!rd.fromHand || undefined, lifeMv: !!rd.lifeMv || undefined, n, free: !!rd.free, affinity: rd.affinity || undefined, from: cardName(ctx) });
+        (g.turnCuts = g.turnCuts || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, next: rd.next, kind: rd.kind, words: rd.spellWords || null, fromExile: !!rd.fromExile, fromHand: !!rd.fromHand || undefined, lifeMv: !!rd.lifeMv || undefined, n, free: !!rd.free, affinity: rd.affinity || undefined, faceDown: rd.faceDown || undefined, from: cardName(ctx) });
         if (rd.affinity) { g.note(`    the next ${rd.kind ? rd.kind + ' ' : ''}spell cast this turn has affinity for ${rd.affinity}s`); return true; }   // trip3 (Don & Raph)
-        g.note(`    ${rd.next ? 'the next ' : ''}${rd.spellWords || rd.kind ? (rd.spellWords || rd.kind) + ' ' : ''}spell${rd.next ? '' : 's'}${rd.fromExile ? ' cast from exile' : ''} cast this turn: ${rd.free ? 'without paying its mana cost' : '{' + n + '} less'}`);
+        g.note(`    ${rd.next ? 'the next ' : ''}${rd.faceDown ? 'face-down ' : ''}${rd.spellWords || rd.kind ? (rd.spellWords || rd.kind) + ' ' : ''}spell${rd.next ? '' : 's'}${rd.fromExile ? ' cast from exile' : ''} cast this turn: ${rd.free ? 'without paying its mana cost' : '{' + n + '} less'}`);
         return true;
       } }
     const m = /^you may cast a spell with mana value (\d+) or less from your hand without paying its mana cost\.?$/i.exec(String(e.text || '').trim());

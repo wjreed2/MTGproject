@@ -7755,6 +7755,7 @@ class Game {
       if (!m || (this.table && this.table.cantCast(this, obj))) return null;
       const cost = parseCost('{3}');
       if (this.table) cost.generic += this.table.spellTax(this, obj);
+      { const now = this.table ? this.table.turnId() : this.turnKey; for (const t of (this.turnCuts || []).filter(x => x.faceDown && x.turn === now)) cost.generic = Math.max(0, cost.generic - t.n); }   // e3 (Goblin Maskmaker; read/cost.js faceDown)
       obj.planFaceDown = true;   // T157: "spend this mana only to cast face-down spells" (spendOnly n.faceDown)
       const plan = this.planPay(cost, obj);
       obj.planFaceDown = false;
@@ -11580,7 +11581,7 @@ class Game {
     const CS = require('./read/trigger_cast_spell');   // T107: spell words ("historic", "black or red") and "from exile"
     const wordsFit = w => { if (!w) return true; const f = CS.readSpellWords(w); return !f.unread && CS.spellFits(this, f, obj, null, F); };
     const named = nm => !nm || d.name === nm || String(d.name || '').split(' // ').includes(nm);   // T326 (Cheering Fanatic)
-    return this.turnCuts.filter(t => named(t.name) && fits(t.kind) && wordsFit(t.words) && (!t.fromExile || obj.zone === 'exile') && (!t.fromHand || obj.zone === 'hand'));
+    return this.turnCuts.filter(t => !t.faceDown && named(t.name) && fits(t.kind) && wordsFit(t.words) && (!t.fromExile || obj.zone === 'exile') && (!t.fromHand || obj.zone === 'hand'));
   }
   /** The equip cuts that follow the target (read/cost.js equip_target) on our permanents: [{ o, host, n }]. */
   /** T326 (Tyvar the Bellicose): a permanent of this player's grants its creatures the mana-counters trigger (read/grant_ability.js 'mana_counters'). */

@@ -724,6 +724,8 @@ function turnCutWords(e, text) {
   const m = TURN_CUT.exec(s); if (!m) return null;
   const words = lc([m[2] || m[3] || '', m[5] || ''].join(' ').trim()).replace(/\band\/or\b/g, 'or').replace(/^instant and sorcery$/, 'instant or sorcery');
   const out = { scope: 'turn', next: !!m[1], kind: null, n: null, fromExile: !!m[4] };
+  // e3 (Goblin Maskmaker): "face-down spells you cast this turn cost {1} less": only a spell cast face down (Game#castable 'facedown'; turnCuts faceDown)
+  if (words === 'face-down' && !m[1] && !m[4] && m[6] !== 'X' && !m[7]) return Object.assign(out, { n: +m[6], faceDown: true });
   if (words) { const f = require('./trigger_cast_spell').readSpellWords(words); if (!f || f.unread) return { unread: 'turn cost cut spells: ' + words }; out.spellWords = words; }
   if (m[6] !== 'X' && !m[7]) { out.n = +m[6]; return out; }
   if (m[6] !== 'X' && +m[6] !== 1) return { unread: 'turn cost cut amount: ' + s.slice(0, 120) };
