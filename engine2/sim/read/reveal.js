@@ -65,6 +65,9 @@ function read(e, a, def, cl) {
   // this way": the top N of your library (the put after it is read/reanimate.js 'looked_hand_gy')
   { const dm = e.op === 'look_at' && !own && new RegExp("\\bif a card is put into exile this way, look at the top (two|three|four) cards of your library, then put one of those cards into your hand and the rest into your graveyard\\b").exec(lc((a && a.text) || ''));
     if (dm) { e.rd = { key, own, words: dm[0], form: 'top', pub: false, may: false, whose: 'you', n: { two: 2, three: 3, four: 4 }[dm[1]] }; return e.rd; } }
+  // c5c34c (Deal Broker): "Immediately after the draft, you may reveal a card in your card pool. …": a draft rule (CR 905), as
+  // read/restriction.js DRAFT_EFF: nothing in a game (a static, never run)
+  if (/^immediately after the draft, you may reveal a card in your card pool\. each other player may offer you one card in their card pool in exchange\. you may accept any one offer$/.test(own) && a && a.kind === 'static') { e.rd = { key, form: 'by', by: 'draft' }; return e.rd; }
   // trip3 (Line Cutter, Command Performance): "roll to visit your Attractions" (701.52a): a six-sided die is rolled; no player has
   // an Attraction, so none is visited (read/attraction.js; effects.js reveal 'visit')
   if (require('./attraction').isVisit(own)) { e.rd = { key, form: 'visit' }; return e.rd; }

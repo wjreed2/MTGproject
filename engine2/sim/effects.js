@@ -1474,7 +1474,11 @@ function pointsBack(e, ctx) {
   if (!t && n === 1 && e.op === 'put_counter') return /(?:^|[.,]\s*)put an? [a-z0-9+\/-]+ counter on it\b/i.test(at);
   return t ? PRIOR_WORDS.test(t) : n === 1 && /^(?:grant_keyword|grant_ability|pump)$/.test(String(e.op || ''));
 }
-function isAnaphor(e) { const t = String((e && e.text) || '').trim().replace(/^[a-z][a-z' -]* — /i, '');   /* a mode's name first (Jin Sakai's "Standoff — It …") */ return /^(it|that creature)\b/i.test(t) && !/\btarget\b/i.test(t); }
+function isAnaphor(e) { const t = String((e && e.text) || '').trim().replace(/^[a-z][a-z' -]* — /i, '');   /* a mode's name first (Jin Sakai's "Standoff — It …") */
+  // c5c34c (Academic Probation: "Choose target nonland permanent. Until your next turn, it can't attack or block, and its activated abilities
+  // can't be activated": the data's second restriction names its object "the chosen nonland permanent's activated abilities": the mode's target)
+  if (!t && e && e.target && !e.target.n_targets && e.target.object && /^the chosen [a-z]+ permanent'?s activated abilities$/i.test(String(e.target.object.text || '').trim())) return true;
+  return /^(it|that creature)\b/i.test(t) && !/\btarget\b/i.test(t); }
 // ── changing a spell's target (Redirect Lightning, Deflecting Swat; 115.7) ──────────────────────────────────
 // A target is a permanent (ctx.picked) or a player (ctx.tpPick for the AI's "target player", ctx.anyPick for a live any-target
 // pick). A player as a new target is { player: <Game> }.
@@ -13725,6 +13729,13 @@ function restrictOnce(g, e, ctx, rd) {
         if (!own) return false;
         ban.only = own; ban.opps = false; ban.name = ref.def.name;
       }
+      // c5c34c (Academic Probation: "Choose a nonland card name. Opponents can't cast spells with the chosen name until your next turn"):
+      // the name chosen as it resolves (the AI: an opponent's card it has seen, Pilot#chooseCardName against), that name only
+      if (/^with the chosen name$/.test(String(f.text || '').toLowerCase().trim()) && rd.chosenNow) {
+        if (!ctx.chosenName) { ctx.chosenName = (g.pilot.chooseCardName ? g.pilot.chooseCardName(g, ctx.src, { kind: 'card_name', nonland: true, against: true }, ctx) : null) || null; if (ctx.chosenName) g.note(`    ${cardName(ctx)}: chooses the name ${ctx.chosenName}`); }
+        if (!ctx.chosenName) { g.note('    no name chosen'); return false; }
+        ban.name = ctx.chosenName;
+      }
       // T326 (Living Breakthrough): "… with the same mana value as that spell": the spell this cast trigger is about (its mana value on the stack, 202.3e)
       if (/^with the same mana value as that spell$/.test(String(f.text || '').toLowerCase().trim())) {
         const L = ctx.evt && ctx.evt.castLog, sp = ctx.evt && ctx.evt.obj;
@@ -17013,6 +17024,13 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   if (rd.addColour) { const cols = (p.def.colors || []).filter(c => c !== rd.addColour).concat([rd.addColour]); h.recolor(p, cols, null, g); }
   if (rd.addSub) (p.addedSubs = p.addedSubs || []).push({ sub: rd.addSub.toLowerCase(), entry: p.bfEntries || 0 });
   if (rd.addColour || rd.addSub) h.dirty();
+  // c5c34c (Brilliance Unleashed, read/reanimate.js asCreature): a card that isn't a creature card comes back as an N/N <sub> artifact
+  // creature with that keyword (this object, while it stays: formBase is its own card again when it leaves, Game#move)
+  if (rd.asCreature && p.zone === 'battlefield' && !p.def.types.has('creature')) {
+    const d = p.def, ac = rd.asCreature, Sub = ac.sub.charAt(0).toUpperCase() + ac.sub.slice(1), k = '_asCr:' + ac.p + '/' + ac.t + ac.sub + ac.kw;
+    p.def = d[k] || (d[k] = Object.assign(Object.create(d), { types: new Set([...d.types, 'artifact', 'creature']), isCreature: true, basePower: ac.p, baseToughness: ac.t, subtypes: (d.subtypes || []).concat([Sub]), subLc: (d.subLc || []).concat([ac.sub]), keywords: new Map([...d.keywords, [ac.kw, true]]), formBase: d.formBase || d }));
+    h.dirty(); g.note(`    ${p.def.name} is a ${ac.p}/${ac.t} ${Sub} artifact creature with ${ac.kw}`);
+  }
   // e2 (read/reanimate.js assimilate): with a +1/+1 counter; a Borg artifact creature that loses all other creature types (this
   // object, while it stays: formBase is its own card again when it leaves, Game#move)
   if (rd.assimilate && p.zone === 'battlefield') {

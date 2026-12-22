@@ -350,6 +350,9 @@ const MODS = [
   [/^(?:that creature|it) is an? (?:white|blue|black|red|green) [a-z]+ in addition to its other colou?rs and types\b/, () => {}],   // rd.addColour / addSub, read in classify
   [/^(?:that creature|it)(?: is|'s) an? [a-z]+ in addition to its other (?:creature )?types\b/, () => {}],
   [/^when you do, it fights (?:up to one )?target creature you don'?t control$/, rd => { rd.whenFight = true; }],   // T326 (Back for More): the data's fight sub, on what returned (ctx.last)   // T326: rd.addSub alone (Sorin, Vengeful Bloodlord), read in classify
+  // c5c34c (Brilliance Unleashed): "Return it … if it's an artifact creature card. Otherwise, return it to the battlefield and it's a 3/3
+  // Robot artifact creature with flying": a noncreature artifact comes back as that creature (effects.js reanimate rd.asCreature)
+  [/^if it'?s an artifact creature card\. otherwise, return it to the battlefield and it'?s an? (\d+)\/(\d+) ([a-z]+) artifact creature with (flying)$/, (rd, m) => { rd.asCreature = { p: +m[1], t: +m[2], sub: m[3], kw: m[4] }; }],
   // "where X is …": the amount is the data's e.n (filter.quantity), not these words
   [/^where x is .+$/, rd => { rd.xWords = true; }],
 ];
@@ -915,6 +918,9 @@ function classify(e, rd, w, at, def, a) {
   // trip3 (Song of Inspiration; cards.js rdAimed): "Return those cards to your hand" after "Choose up to two target permanent cards
   // in your graveyard": the cards the spell targets (the first row's return holds the target: effects.js gyReturn 'aimed')
   if (e && e.rdAimed && rd.to === 'hand') { rd.form = 'aimed'; if (e.target && e.target.object) rd.targeted = true; return; }
+  // c5c34c (Brilliance Unleashed): "Choose target artifact card in your graveyard. Return it to the battlefield …": the data's target on
+  // this effect is the card "it" names (one target, chosen as it goes on the stack), not an event's object
+  if (anaph && rd.asCreature && e && e.target && e.target.n_targets === 1 && e.target.object && e.target.object.zone === 'graveyard' && /\bchoose target artifact card in your graveyard\. return it to the battlefield\b/.test(at)) { Object.assign(rd, { form: 'pick', from: 'you', targeted: true, n: 1 }); return; }
   if (anaph) { rd.form = 'evt'; return; }
   rd.form = 'pick';
   if (rd.from === 'any' || rd.from === 'opp') { if (rd.control == null) rd.control = 'you'; }

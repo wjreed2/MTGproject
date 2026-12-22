@@ -5819,5 +5819,97 @@ row('Kira Nerys: no attacker of mine: Grizzly Bears enters untapped, not attacki
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Deal Broker: draft rules (nothing in a game); {T}: draw a card, then discard a card");
+row('Deal Broker: {T}: draws one, discards one; the draft words do nothing', () => {
+  const H = mk({ me: ['Deal Broker', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const db = H.put('me:Deal Broker'); db.sick = false;
+  const h0 = g.you.hand.length, l0 = g.you.library.length, gy0 = g.you.graveyard.length;
+  H.activate('me:Deal Broker', 0, {}); H.settle();
+  check('drew one, discarded one', db.tapped && g.you.library.length === l0 - 1 && g.you.hand.length === h0 && g.you.graveyard.length === gy0 + 1, [db.tapped, g.you.library.length - l0, g.you.hand.length - h0, g.you.graveyard.length - gy0, H.log(/Deal Broker|draw|discard/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Equal Treatment: this turn, damage of 1 or more from any source is 2 instead; draw a card");
+row('Equal Treatment: a card drawn; Prodigal Sorcerer pings op for 2 (not 1)', () => {
+  const H = mk({ me: ['Equal Treatment', 'Prodigal Sorcerer', 'Hill Giant', 'Plains x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const ps = H.put('me:Prodigal Sorcerer'); ps.sick = false; const hg = H.put('me:Hill Giant'); hg.sick = false;
+  const h0 = g.you.hand.length;
+  H.cast('me:Equal Treatment', { pool: ['W', 'C'] }); H.settle();
+  check('drew a card', g.you.hand.length === h0 + 1, [g.you.hand.length, h0]);
+  H.activate('me:Prodigal Sorcerer', 0, { aim: { player: op } }); H.settle();
+  check('the ping dealt 2', op.you.life === 38, [op.you.life, H.log(/Sorcerer|damage/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Glyph of Life: choose target Wall; whenever it is dealt damage by an attacking creature this turn, you gain that much life");
+row("Glyph of Life: op's Hill Giant attacks; my Wall of Stone (Glyph on it) blocks and is dealt 3: I gain 3", () => {
+  const H = mk({ me: ['Glyph of Life', 'Wall of Stone', 'Plains x20'], op: ['Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const ws = H.put('me:Wall of Stone'); const hg = H.put('op:Hill Giant'); hg.sick = false;
+  let used = false;
+  H.resp.me = (gg, v) => { if (used || gg !== g || v.step !== 'blockers' || v.top) return null; used = true; const ob = H.find('me:Glyph of Life', ['hand']) || (g.move(H.find('me:Glyph of Life'), 'hand'), H.find('me:Glyph of Life', ['hand'])); g.you.pool.push('W'); H.aim(g, ws); const info = g.castable(ob, 'hand'); return info ? { obj: ob, info } : null; };
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Wall of Stone': 'op:Hill Giant' } } });
+  H.resp.me = null;
+  check('Glyph cast; I gained 3', H.log(/cast Glyph of Life/).length === 1 && g.you.life === 43, [g.you.life, H.log(/Glyph|gain|Wall/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Glyph of Life: the Wall is dealt damage by a nonattacking source (a Prodigal Sorcerer ping): no life', () => {
+  const H = mk({ me: ['Glyph of Life', 'Wall of Stone', 'Plains x20'], op: ['Prodigal Sorcerer', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const ws = H.put('me:Wall of Stone'); const ps = H.put('op:Prodigal Sorcerer'); ps.sick = false;
+  H.cast('me:Glyph of Life', { aim: ws, pool: ['W'] }); H.settle();
+  H.activate('op:Prodigal Sorcerer', 0, { aim: ws }); H.settle();
+  check('the Wall took 1; no life gained', ws.damage === 1 && g.you.life === 40, [ws.damage, g.you.life, H.log(/Sorcerer|gain|Wall/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Academic Probation: choose one: a nonland card name opponents can't cast until your next turn; or target nonland permanent can't attack or block and its activated abilities can't be activated until your next turn");
+row("Academic Probation (mode 1): Divination named (seen in op's graveyard): op can't cast Divination, op2 neither; I still can", () => {
+  const H = mk({ me: ['Academic Probation', 'Divination', 'Plains x10', 'Island x10'], op: ['Divination x2', 'Island x20'], op2: ['Divination', 'Island x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); myTurn(H);
+  const odg = H.find('op:Divination'); op.move(odg, 'graveyard');
+  H.cast('me:Academic Probation', { pool: ['W', 'C'], modes: [0] }); H.settle();
+  const od = H.put('op:Divination', 'hand'), o2d = H.put('op2:Divination', 'hand'), md = H.put('me:Divination', 'hand');
+  for (let i = 0; i < 3; i++) { H.put('op:Island'); H.put('op2:Island'); H.put('me:Island'); }
+  check('the name chosen is Divination', H.log(/chooses the name Divination/).length === 1, H.log(/Probation|name/, 6));
+  check("op can't cast Divination", !op.castable(od, 'hand'));
+  check("op2 can't cast Divination", !op2.castable(o2d, 'hand'));
+  check('I can', !!g.castable(md, 'hand'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Academic Probation (mode 2): op's Prodigal Sorcerer can't attack, block, or activate until my next turn", () => {
+  const H = mk({ me: ['Academic Probation', 'Plains x20'], op: ['Prodigal Sorcerer', 'Island x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const ps = H.put('op:Prodigal Sorcerer'); ps.sick = false;
+  H.cast('me:Academic Probation', { pool: ['W', 'C'], modes: [1], aim: ps }); H.settle();
+  const rec = ps.def.activated[0];
+  check("its ability can't be activated", !op.activatable(ps, rec), H.log(/Probation|Sorcerer/, 6));
+  check("it can't attack", !op.chars(ps).keywords.has('cant_attack') ? (op.canAttack ? !op.canAttack(ps) : false) : true, [...op.chars(ps).keywords]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Brilliance Unleashed: choose one or both: 5 damage to target creature; return target artifact card from your graveyard (a noncreature one as a 3/3 Robot artifact creature with flying)");
+row('Brilliance Unleashed (mode 2): Mind Stone returns as a 3/3 flying Robot artifact creature; dies: back to the graveyard as Mind Stone', () => {
+  const H = mk({ me: ['Brilliance Unleashed', 'Mind Stone', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const ms = H.find('me:Mind Stone'); g.move(ms, 'graveyard');
+  H.cast('me:Brilliance Unleashed', { pool: ['U', 'R', 'C', 'C', 'C', 'C'], modes: [1], aim: ms }); H.settle();
+  const ch = ms.zone === 'battlefield' ? g.chars(ms) : null;
+  check('on the battlefield, a 3/3 flying creature Robot', !!ch && g.isCreature(ms) && ch.power === 3 && ch.toughness === 3 && ch.keywords.has('flying') && (ms.def.subLc || []).includes('robot'), [ms.zone, ch && [ch.power, ch.toughness, [...ch.keywords]], H.log(/Brilliance|Mind Stone|Robot/, 8)]);
+  g.destroy(ms); g.sba(); H.settle();
+  check('dies: Mind Stone in the graveyard, a noncreature artifact card again', ms.zone === 'graveyard' && !ms.def.types.has('creature'), [ms.zone, [...ms.def.types]]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Brilliance Unleashed (mode 2): Ornithopter (an artifact creature card) returns as itself, 0/2', () => {
+  const H = mk({ me: ['Brilliance Unleashed', 'Ornithopter', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const ot = H.find('me:Ornithopter'); g.move(ot, 'graveyard');
+  H.cast('me:Brilliance Unleashed', { pool: ['U', 'R', 'C', 'C', 'C', 'C'], modes: [1], aim: ot }); H.settle();
+  check('Ornithopter on the battlefield as a 0/2', ot.zone === 'battlefield' && g.chars(ot).power === 0 && g.chars(ot).toughness === 2, [ot.zone, H.log(/./, 14)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

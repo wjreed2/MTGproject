@@ -562,7 +562,8 @@ function actBanKw(e, a) {
   const m = ACT_BAN.exec(et) || ACT_BAN.exec(at);
   if (!m) return null;
   // the words name the subject: an Aura's host, a target, "it"/"that creature" after an effect on it
-  if (!/^(?:its|their|that [a-z]+'s|those [a-z]+'s|enchanted [a-z]+(?:'s)?)\b/.test(lc(f.text).trim()) && !f.n_targets && !e.target.n_targets) return null;
+  // (c5c34c, Academic Probation: "the chosen nonland permanent's activated abilities": the mode's target, chosen before it)
+  if (!/^(?:its|their|that [a-z]+'s|those [a-z]+'s|enchanted [a-z]+(?:'s)?|the chosen [a-z]+ [a-z]+'s)/.test(lc(f.text).trim()) && !f.n_targets && !e.target.n_targets) return null;
   return m[2] ? 'no_activate_nonmana' : 'no_activate';
 }
 /** The pseudo-keyword (no_activate / no_activate_nonmana) a permanent's own static gives what it is attached to, or null. */
@@ -991,6 +992,9 @@ function onceOf(e, a, at, t, def) {
       // T326 (Memory Vessel): "… and they can't play cards from their hand" until your next turn: every player, spells and lands
       // from hand (effects.js ban.hand; Table cast check, Game#handPlayBanWhy)
       if (/^can'?t play cards from their hand$/.test(ot) && e.target && e.target.who === 'each_player' && e.duration === 'until_your_next_turn' && /\beach player exiles the top seven cards of their library\. until your next turn, players may play cards they exiled this way, and they can'?t play cards from their hand\b/.test(lc(at))) return { form: 'cast_ban', hand: true };
+      // c5c34c (Academic Probation): "Choose a nonland card name. Opponents can't cast spells with the chosen name until your next turn."
+      // in a spell's mode: the name chosen as it resolves (effects.js cast_ban chosenNow)
+      if (/^with the chosen name$/.test(ot) && e.target && e.target.who === 'each_opponent' && e.duration === 'until_your_next_turn' && /\bchoose a nonland card name\. opponents can'?t cast spells with the chosen name until your next turn\b/.test(lc(at))) return { form: 'cast_ban', chosenNow: true };
       return known ? { form: 'cast_ban' } : { form: 'cast_ban', unread: 'cast ban: ' + ot.slice(0, 80) };
     }
     case 'mana_persists': return { form: 'mana_persists', colors: ((at.match(/\{[WUBRG]\}/g) || []).map(x => x[1])) };
