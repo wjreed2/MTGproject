@@ -955,7 +955,7 @@ class Game {
           else if (k.kind === 'spell_trigger_extra') r.spellTrigExtra = (r.spellTrigExtra || 0) + 1;
           else if (k.kind === 'villain_extra') r.villainExtra = (r.villainExtra || 0) + 1;   // T326 (The Valeyard): effects.js villain
           else if (k.kind === 'dmgd_trigger_extra') r.dmgdTrigExtra = (r.dmgdTrigExtra || 0) + 1;   // trip3 (Wayta): Game#_damageTriggers
-          else if (k.kind === 'event_trigger_extra') (r.eventTrigExtra || (r.eventTrigExtra = {}))[k.event] = (r.eventTrigExtra[k.event] || 0) + 1;   // T326: Krang (draw), Panoptic Projektor (turned_face_up)
+          else if (k.kind === 'event_trigger_extra') (r.eventTrigExtra || (r.eventTrigExtra = {}))[k.event + (k.you ? ':you' : '')] = (r.eventTrigExtra[k.event + (k.you ? ':you' : '')] || 0) + 1;   // T326: Krang (draw), Panoptic Projektor (turned_face_up)
           else if (k.kind === 'src_trigger_extra') (r.srcTrigExtra || (r.srcTrigExtra = [])).push(Object.assign({ src: obj }, k));
           else if (k.kind === 'land_type') r.landUnits.push(...(k.units || [k.unit]));      // (read/grant_ability.js: a land type filed as an ability grant)
           else if (k.kind === 'creature_forests') r.creatureForests = true;
@@ -4604,7 +4604,8 @@ class Game {
         if (rdCt) for (let i = TCTR.times(rdCt, evt); i > 1; i--) this.queue.push({ src, rec, evt });
         if (rdX && (P31F[tr.event] || P31F.state_trigger).times) for (let i = (P31F[tr.event] || P31F.state_trigger).times(rdX, evt); i > 1; i--) this.queue.push({ src, rec, evt });   // T227: "a time counter is removed": once per counter   // P31e: 'a +1/+1 counter is put': once per counter
         if (event === 'deal_combat_damage' && onBf && evt.opp && evt.obj) for (let i = (evt.controller !== 'opp' ? this.rules().cdmgTrigExtra || 0 : 0) + (this.rules().cdmgTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });   // T191: Felix Five-Boots (read/extra_trigger.js cdmg_trigger_extra)
-        if (onBf && this.rules().eventTrigExtra && this.rules().eventTrigExtra[event]) for (let i = this.rules().eventTrigExtra[event]; i > 0; i--) this.queue.push({ src, rec, evt });   // T326 (read/extra_trigger.js event_trigger_extra)
+        if (onBf && this.rules().eventTrigExtra && this.rules().eventTrigExtra[event]) for (let i = this.rules().eventTrigExtra[event]; i > 0; i--) this.queue.push({ src, rec, evt });
+        if (onBf && this.bf.includes(src) && (!evt || evt.controller !== 'opp') && this.rules().eventTrigExtra && this.rules().eventTrigExtra[event + ':you']) for (let i = this.rules().eventTrigExtra[event + ':you']; i > 0; i--) this.queue.push({ src, rec, evt });   // t326 (Dr. Beverly Crusher): your own life gain   // T326 (read/extra_trigger.js event_trigger_extra)
         if ((event === 'attack' || event === 'you_attack') && onBf) for (let i = (evt.controller !== 'opp' ? this.rules().attackTrigExtra || 0 : 0) + (this.rules().attackTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });
         // trip3 (Aboleth Spawn, read/trigger_etb.js watch 'opp_etb_trigger'): an enters trigger of a creature its own entering caused:
         // each opponent's watcher triggers once for each instance (evt.watch: that creature and record; copy_spell src 'evt' finds it)
@@ -5086,7 +5087,7 @@ class Game {
     if (!d || d.isLand || d.noCost || !(d.mv > 0)) return null;
     // T248: from exile (Tlincalli Hunter): the first spell of its kind its controller casts from exile each turn, per source
     if (obj.zone === 'exile') {
-      for (const o of this.bf) { const rk = freeOnce(o.def); if (rk && rk.from === 'exile' && o.freeOnceKey !== this.turnKey && (!rk.kind || (rk.kind === 'noncreature' ? !d.isCreature : d.types.has(rk.kind)))) return o; }
+      for (const o of this.bf) { const rk = freeOnce(o.def); if (rk && rk.from === 'exile' && o.freeOnceKey !== this.turnKey && !(rk.yourTurn && this.table && this.table.active !== this) && (!rk.kind || (rk.kind === 'noncreature' ? !d.isCreature : d.types.has(rk.kind)))) return o; }
       return null;
     }
     if (obj.zone !== 'hand' && obj.zone !== 'command') return null;

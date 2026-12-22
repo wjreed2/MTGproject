@@ -430,6 +430,10 @@ function read(e, a, def) {
   // spells (Game#spellKw) whose payment used an artifact's mana (spell.artifactMana, Game#spellFits: obj.paidWith / paidAbil)
   if (kind === 'static') { const m = /^(?:[a-z' ]+ — )?each spell you cast has ([a-z ]+?) if mana from an artifact was spent to cast it\.?$/i.exec(at.replace(/\s*\(.*$/, '').trim());
     if (m && m[1].toLowerCase() === rd.kw) { rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: null, artifactMana: true }; if (e.condition) rd.condRead = true; return (e.rd = rd); } }
+  // t326 (Samut, Tyrant of Naktamun): "Instant and sorcery spells you control have split second.": a grant to spells (Game#spellKw),
+  // which table.js splitSecond asks of each spell on the stack (702.61a)
+  if (rd.kw === 'split second' && kind === 'static') { const m = /^(instant and sorcery|instant|sorcery) spells you control have split second\.?$/i.exec(at.replace(/\s*\(.*$/, '').trim());
+    if (m) { rd.form = 'spell_kw'; rd.spell = { type: m[1].toLowerCase(), non: null, from: null }; return (e.rd = rd); } }
   if ((rd.kw === 'lifelink' || rd.kw === 'deathtouch') && kind === 'static') {
     const m = /^(?:(white|blue|black|red|green) )?(instant and sorcery|instant|sorcery) spells you control have (lifelink|deathtouch)\.?$/i.exec(at.replace(/\s*\(.*$/, '').trim());
     if (m && m[3].toLowerCase() === rd.kw) { rd.form = 'spell_kw'; rd.spell = { type: m[2].toLowerCase(), non: null, from: null }; if (m[1]) rd.spell.colors = [{ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1].toLowerCase()]]; return (e.rd = rd); }

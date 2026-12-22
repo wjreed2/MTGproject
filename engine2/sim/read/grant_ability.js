@@ -1182,6 +1182,14 @@ function read(e, a, def, where) {
   { const al = /\bthis aura gains "enchanted creature loses (flying|trample|first strike|haste|reach|vigilance)\.?"/.exec(lc(a.text || ''));
     if (al && new RegExp('^enchanted creature loses ' + al[1] + '\\.?$').test(lc(e.text || '').trim())) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); y.rd = { key: 'by:grant_ability', form: 'by', by: 'grant_ability', k: 'other', unread: null }; } catch (_) {} }
       const rd = { key, standing: false, st: null, form: 'aura_lose_kw', kw: al[1], unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
+  // t326 (Olinda the Oblivious): '… put an odor counter on up to one target creature … Each of those creatures has "At the beginning of
+  // your upkeep, you lose 2 life" for as long as it has an odor counter on it.': the creatures the counters went on (ctx.last) gain
+  // their controller's upkeep trigger while the counter stays (effects.js grant_ability form 'trigger' step, Game#_emit whileCtr)
+  { const om = /\beach of those creatures has "at the beginning of your (upkeep|end step), [^"]+" for as long as it has an? ([a-z]+) counter on it\./.exec(lc(a.text || ''));
+    if (om && a.kind === 'triggered' && /^each of those creatures$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && e.granted && e.granted.kind === 'triggered' && e.granted.event === (om[1] === 'upkeep' ? 'upkeep' : 'end_step')
+      && (a.effects || []).some(x => x && x.op === 'put_counter' && x.counter_kind === om[2]) && (e.sub || []).length) {
+      const rd = { key, standing: false, st: null, form: 'trigger', event: e.granted.event, until: 'permanent', hostIs: 'that', targeted: false, step: true, whileCtr: om[2], condRead: true, unread: null };
+      Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
   // T326 (Bronzehide Lion): the returned Aura's own ability, not a grant (read/reanimate.js creatureAura; effects.js putBack)
   if (a.kind === 'triggered' && require('./reanimate').CREATURE_AURA.test(lc(a.text || '').trim()) && (a.effects || []).filter(x => x && x.op === 'grant_ability').length === 1 && (a.effects || []).some(x => x && x.op === 'reanimate')) { e.rd = { key, form: 'by', by: 'reanimate', standing: false }; return e.rd; }
   // c5c34c (The Eighth Doctor): the exile rider of the graveyard permission beside it (read/play_from_zone.js leaveExile; Game#_entered)

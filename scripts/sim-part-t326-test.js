@@ -29985,5 +29985,150 @@ row("Disciple leaves: at the next untap step they phase in", () => {
   check('both phased in at my untap step', g.bf.filter(o => o.def.name === 'Forest').length === 7, g.bf.map(o => o.def.name));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Jabs, Mistress of Mockery: "If a triggered ability of a permanent you control but don't own triggers, that ability triggers an
+// additional time.": read/extra_trigger.js src_trigger_extra notOwn (srcFits: Game#ownerOf is another player))
+console.log("Jabs, Mistress of Mockery: a stolen permanent's trigger triggers twice, my own once");
+row("I take op's Soul Warden; a creature enters: the stolen Warden gains me 2, my own Warden 1", () => {
+  const H = mk({ me: ['Jabs, Mistress of Mockery', 'Soul Warden', 'Grizzly Bears'], op: ['Soul Warden'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('me:Jabs, Mistress of Mockery'); H.put('op:Soul Warden'); H.settle();
+  g.takeControl(op.bf.find(o => o.def.name === 'Soul Warden'), {}); H.settle();
+  check('I control the stolen Warden', g.bf.some(o => o.def.name === 'Soul Warden'), g.bf.map(o => o.def.name));
+  const l0 = g.you.life; H.put('me:Grizzly Bears'); H.settle();
+  check('gained 2 (stolen Warden twice)', g.you.life === l0 + 2, [l0, g.you.life, H.log(/Warden|gain/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("without Jabs a stolen Warden triggers once", () => {
+  const H = mk({ me: ['Grizzly Bears'], op: ['Soul Warden'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('op:Soul Warden'); H.settle();
+  g.takeControl(op.bf.find(o => o.def.name === 'Soul Warden'), {}); H.settle();
+  const l0 = g.you.life; H.put('me:Grizzly Bears'); H.settle();
+  check('gained 1', g.you.life === l0 + 1, [l0, g.you.life]);
+});
+row("Jabs: my own Soul Warden triggers once", () => {
+  const H = mk({ me: ['Jabs, Mistress of Mockery', 'Soul Warden', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Jabs, Mistress of Mockery'); H.put('me:Soul Warden'); H.settle();
+  const l0 = g.you.life; H.put('me:Grizzly Bears'); H.settle();
+  check('gained 1', g.you.life === l0 + 1, [l0, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+// (Dr. Beverly Crusher: "If you gaining life causes a triggered ability of a permanent you control to trigger, that ability triggers an
+// additional time." / "Whenever you gain life, put a +1/+1 counter on Dr. Crusher.": read/extra_trigger.js event_trigger_extra 'lifegain'
+// you (Game#emit: your own life gain only))
+console.log("Dr. Beverly Crusher: my life-gain triggers trigger twice");
+row("I gain 1 life: Crusher and Ajani's Pridemate each get two +1/+1 counters", () => {
+  const H = mk({ me: ['Dr. Beverly Crusher', "Ajani's Pridemate"], op: ["Ajani's Pridemate"], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const c = H.put('me:Dr. Beverly Crusher'), p = H.put("me:Ajani's Pridemate"), q = H.put("op:Ajani's Pridemate"); H.settle();
+  g.gainLife(1); H.settle();
+  check('Crusher has two counters', ((c.counters || {})['+1/+1'] || 0) === 2, [c.counters, H.log(/counter|gain/, 6)]);
+  check('Pridemate has two counters', ((p.counters || {})['+1/+1'] || 0) === 2, p.counters);
+  op.gainLife(1); H.settle();
+  check("op gains: op's Pridemate gets one", ((q.counters || {})['+1/+1'] || 0) === 1, q.counters);
+  check('mine unchanged', ((p.counters || {})['+1/+1'] || 0) === 2, p.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Crusher's doubling ends when it leaves", () => {
+  const H = mk({ me: ['Dr. Beverly Crusher', "Ajani's Pridemate"], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const c = H.put('me:Dr. Beverly Crusher'), p = H.put("me:Ajani's Pridemate"); H.settle();
+  g.move(c, 'graveyard'); H.settle();
+  g.gainLife(2); H.settle();
+  check('Pridemate one counter', ((p.counters || {})['+1/+1'] || 0) === 1, p.counters);
+});
+
+// (Samut, Tyrant of Naktamun: "Instant and sorcery spells you control have split second.": read/grant_keyword.js spell_kw
+// (Game#spellKw, table.js splitSecond))
+console.log("Samut, Tyrant of Naktamun: my instants have split second");
+row("my Lightning Bolt on the stack: split second, op can't respond with its Shock", () => {
+  const H = mk({ me: ['Samut, Tyrant of Naktamun', 'Lightning Bolt', 'Grizzly Bears'], op: ['Shock', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('me:Samut, Tyrant of Naktamun'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.t.running = true; H.cast('me:Lightning Bolt', { pool: 'R', aim: hg, hold: true });
+  check('split second on the stack', !!H.t.splitSecond(), H.t.stack.map(i => i.obj && i.obj.def.name));
+  const sh = H.put('op:Shock', 'hand'); op.you.pool.push('R'); const can = !!op.castable(sh, 'hand'); op.you.pool.length = 0;
+  check("op can't cast its Shock", !can, can);
+  H.t.running = false; H.settle();
+  check('Bolt resolved: Hill Giant died', !op.bf.some(o => o.def.name === 'Hill Giant'), op.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("a creature spell of mine has no split second; nor op's instant", () => {
+  const H = mk({ me: ['Samut, Tyrant of Naktamun', 'Grizzly Bears'], op: ['Shock'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Samut, Tyrant of Naktamun'); H.settle();
+  H.t.running = true; H.cast('me:Grizzly Bears', { pool: ['G', 'C'], hold: true });
+  check('creature spell: none', H.t.stack.length === 1 && !H.t.splitSecond(), H.t.stack.map(i => i.obj && i.obj.def.name));
+  H.t.running = false; H.settle();
+  H.t.running = true; H.cast('op:Shock', { pool: 'R', aim: g, hold: true, keepTurn: true });
+  check("op's Shock: none", H.t.stack.length === 1 && !H.t.splitSecond(), H.t.stack.map(i => i.obj && i.obj.def.name));
+  H.t.running = false; H.settle();
+});
+
+// (Olinda the Oblivious: "Whenever Olinda enters or attacks, for each opponent, put an odor counter on up to one target creature that
+// player controls without an odor counter on it. Each of those creatures has "At the beginning of your upkeep, you lose 2 life" for as
+// long as it has an odor counter on it.": read/grant_ability.js form 'trigger' step whileCtr (hosts: ctx.last))
+console.log("Olinda the Oblivious: an odor counter, and the creature's controller loses 2 each upkeep");
+row("Olinda enters: op's Hill Giant gets an odor counter; at op's upkeep op loses 2", () => {
+  const H = mk({ me: ['Olinda the Oblivious'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op2.bf.slice().forEach(o => op2.move(o, 'graveyard'));
+  const hg = H.put('op:Hill Giant'); H.settle();
+  H.put('me:Olinda the Oblivious'); H.settle();
+  check('odor counter on Hill Giant', ((hg.counters || {}).odor || 0) === 1, [hg.counters, H.log(/odor|Olinda/, 6)]);
+  const l0 = op.you.life, m0 = g.you.life;
+  H.turn('op', {}); H.settle();
+  check('op lost 2 at its upkeep', op.you.life === l0 - 2, [l0, op.you.life, H.log(/lose|upkeep/, 6)]);
+  check('I lost nothing', g.you.life === m0, g.you.life);
+  g.move(g.bf.find(o => o.def.name === 'Olinda the Oblivious'), 'graveyard'); H.settle();
+  const l1 = op.you.life; H.turn('op', {}); H.settle();
+  check('Olinda gone: op still loses 2', op.you.life === l1 - 2, [l1, op.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the counter removed: no more life loss", () => {
+  const H = mk({ me: ['Olinda the Oblivious'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op2.bf.slice().forEach(o => op2.move(o, 'graveyard'));
+  const hg = H.put('op:Hill Giant'); H.settle();
+  H.put('me:Olinda the Oblivious'); H.settle();
+  hg.counters.odor = 0;
+  const l0 = op.you.life; H.turn('op', {}); H.settle();
+  check('op lost nothing', op.you.life === l0, [l0, op.you.life]);
+});
+
+// (Dragon's Smile: "Once during each of your turns, you may pay {0} rather than pay the mana cost for a spell you cast from exile." /
+// "Whenever Dragon's Smile deals combat damage to a player, that player exiles that many cards from the top of their library. You may
+// play those cards this turn." / Crew 3: read/cost.js free_once from exile yourTurn (Game#freeOnceSrc))
+console.log("Dragon's Smile: the first spell from exile in my turn costs {0}");
+row("crewed, it hits op: op exiles cards I may play; the first spell from exile is free, the second costs its mana", () => {
+  const H = mk({ me: ["Dragon's Smile", 'Hill Giant', 'Gray Ogre'], op: ['Hill Giant x8'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op2.bf.slice().forEach(o => op2.move(o, 'graveyard'));
+  const ds = H.put("me:Dragon's Smile"), c1 = H.put('me:Hill Giant'), c2 = H.put('me:Gray Ogre'); c1.sick = false; c2.sick = false; ds.sick = false;
+  for (const o of op.bf.slice()) if (o.def.isCreature) op.move(o, 'library');
+  let crewed = false;
+  let seen = null;
+  H.turn('me', { main1: () => { crewed = !!g.crew(ds, [c1, c2]); }, main2: () => { seen = g.you.exile.map(o => g.exilePlayable(o)); }, attack: [["me:Dragon's Smile", 'op']] }); H.settle();
+  check('crewed with Hill Giant and Gray Ogre', crewed, H.log(/crew/i, 4));
+  const pw = g.chars(ds).power;
+  check('op exiled as many cards as the damage', op.you.exile.length === pw && pw > 0, [pw, op.you.exile.length, H.log(/exile|Smile/, 8)]);
+  check('I may play them that turn (main 2)', !!seen && seen.length === pw && seen.every(Boolean), seen);
+  check('not after it', g.you.exile.every(o => !g.exilePlayable(o)), null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("in my turn: a card I may play from exile costs {0} once; on op's turn it costs its mana", () => {
+  const H = mk({ me: ["Dragon's Smile", 'Hill Giant x2'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put("me:Dragon's Smile"); H.settle();
+  const a1 = H.put('me:Hill Giant', 'exile'), a2 = H.put('me:Hill Giant', 'exile');
+  const gen = c => c ? (c.generic || 0) + '/' + (c.colored || []).join('') : String(c);
+  H.t.active = op;
+  const offTurn = g.spellCost(a1, 'exile');
+  check("op's turn: Hill Giant from exile costs {3}{R}", !g.freeOnceSrc(a1), [JSON.stringify(offTurn)]);
+  H.t.active = g;
+  check('my turn: free once', !!g.freeOnceSrc(a1), null);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

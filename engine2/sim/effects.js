@@ -1760,6 +1760,17 @@ function wideCounterTargets(g, e, ctx, kind, isPT) {
   const fits = o => o.zone === 'battlefield' && (!isPT || (o.home || g).isCreature(o)) && F.matches(o.home || g, any, o, ctx.src);
   // "…on each creature target player controls" (Contagion Engine): the player chosen as it went on the stack (runList: ctx.tpNow).
   if (f.all && ctx.tpNow) { if (ctx.announcing) return []; const h = ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game; return h ? h.bf.filter(fits) : []; }
+  // t326 (Olinda the Oblivious): "for each opponent, put an odor counter on up to one target creature that player controls …": up to
+  // n targets among each opponent's permanents, chosen as it goes on the stack
+  if (e.target.who === 'each_opponent' && f.controller === 'opp' && e.target.n_targets && !f.all) {
+    const n = e.target.n_targets;
+    const ts = chosen(g, e, ctx, () => g.livingOpps().map(p => p.game).filter(Boolean).flatMap(h => {
+      const c = h.bf.filter(fits).filter(o => legalTarget(g, o, ctx));
+      if (!c.length) return [];
+      return (g.pilot.chooseEnemyTargets(g, c, Math.min(n, c.length), 'counters', () => c) || []).filter(o => c.includes(o)).slice(0, n);
+    }));
+    return ctx.announcing ? [] : ts.filter(o => o.zone === 'battlefield' && legalTarget(g, o, ctx));
+  }
   if (f.controller === 'you' || (e.target.who && e.target.who !== 'any')) return null;
   const pool = () => (f.controller === 'opp' ? [] : g.bf).concat(g.foreignBf()).filter(fits);
   if (f.all) { if (ctx.announcing) return []; return pool(); }
@@ -23408,7 +23419,8 @@ function grantHosts(g, e, ctx, rd) {
   if (!hosts && !ctx.announcing && rd.hostIs === 'that' && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) { const pa = priorAim(e, ctx); if (pa && pa.length) hosts = pa.filter(o => o.zone === 'battlefield'); }
   // e2 (Setessan Tactics: "any number of target creatures each get +1/+1 and gain "{T}: …""): "those target creatures" are the earlier
   // step's targets, never targets of their own (nothing chosen for this step on announcement)
-  if (!hosts && /^those (?:target )?creatures$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) { const pa = ctx.announcing ? [] : priorAim(e, ctx); hosts = (pa || []).filter(o => o.zone === 'battlefield'); }
+  // (t326 "each of those creatures": Olinda the Oblivious)
+  if (!hosts && /^(?:each of )?those (?:target )?creatures$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) { const pa = ctx.announcing ? [] : priorAim(e, ctx); hosts = (pa || []).filter(o => o.zone === 'battlefield'); }
   // an object that is not a creature ("target artifact you control gains …", Quicksmith Rebel): that kind of permanent
   if (!hosts) { const ty = ((e.target && e.target.object && e.target.object.types) || []).map(x => String(x).toLowerCase()); hosts = ownTargets(g, e, ctx, { anyController: true, creatures: !(ty.length && !ty.includes('creature')) }); }
   return hosts || [];
