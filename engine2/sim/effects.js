@@ -18113,7 +18113,8 @@ function putBack0(g, o, owner, rd, ctx, extra) {
     return (ctl.pilot.chooseCreatures(ctl, own.length ? own : cs, 1, 'attach', ctx) || []).find(x => cs.includes(x)) || (own.length ? own : cs)[0];
   })() : undefined;
   const tgtHost = rd.attachedTo === 'target creature' || rd.attachedTo === 'target' ? (ctx.tgtHost && ctx.tgtHost.zone === 'battlefield' ? ctx.tgtHost : null) : undefined;   // T326 day A (gyReturn 'self')
-  const hostOf = anyHost !== undefined ? anyHost : tgtHost !== undefined ? tgtHost : tokHost !== undefined ? tokHost : rd.attachHost ? (ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null) : yoursHost !== undefined ? yoursHost : thatHost;
+  const selfHostA = rd.attachedTo === 'this creature' && ctx.src && ctx.src !== o ? (ctx.src.zone === 'battlefield' ? ctx.src : null) : undefined;   // c5c34c (Hakim, Loreweaver: the ability's own creature)
+  const hostOf = selfHostA !== undefined ? selfHostA : anyHost !== undefined ? anyHost : tgtHost !== undefined ? tgtHost : tokHost !== undefined ? tokHost : rd.attachHost ? (ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null) : yoursHost !== undefined ? yoursHost : thatHost;
   if (thatHost !== undefined && o.def.isAura && thatHost && (ctl.enchantOk(Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' }), thatHost, { untargeted: true }) !== true)) { g.note(`    ${o.def.name} can't enchant ${thatHost.def.name}: it stays in the graveyard (303.4f)`); return null; }
   if (thatHost === null && !o.def.isAura) { g.note(`    ${o.def.name}: the creature is gone, it is not returned attached`); }
   if (o.def.isAura && rd.attachYou) pick = { auraPick: { player: g } };

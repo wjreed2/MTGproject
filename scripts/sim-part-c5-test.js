@@ -8978,5 +8978,21 @@ row("Venerated Teacher enters: Student of Warfare gets two level counters (3/3 f
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Hakim, Loreweaver (c5c34c catalog: \"attached to Hakim\", \"only if Hakim isn't enchanted\", \"Destroy all Auras attached to Hakim\")");
+row("Hakim: in my upkeep {U}{U} returns Holy Strength attached to Hakim (3/6); a second activation is refused while enchanted; {U}{U},{T} destroys the Aura", () => {
+  const H = mk({ me: ['Hakim, Loreweaver', 'Holy Strength x2', 'Island x30'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const hk = H.put('me:Hakim, Loreweaver'); hk.sick = false; H.settle();
+  const hs = g.you.library.filter(o => o.def.name === 'Holy Strength');
+  for (const x of hs) { g.you.library.splice(g.you.library.indexOf(x), 1); x.zone = 'graveyard'; g.you.graveyard.push(x); }
+  H.t.active = g; for (const x of H.t.games) x.phase = x === g ? 'upkeep' : 'opp'; H.t.step = 'upkeep';
+  g.you.pool.push('U', 'U'); H.activate('me:Hakim, Loreweaver', 0, { aim: hs[0] }); H.settle();
+  check('Holy Strength returned attached to Hakim: 3/6', hs[0].zone === 'battlefield' && hs[0].attachedTo === hk && g.chars(hk).power === 3 && g.chars(hk).toughness === 6, [hs[0].zone, g.chars(hk).power]);
+  g.you.pool.length = 0; g.you.pool.push('U', 'U');
+  check('enchanted: the return cannot be activated again', !H.activate('me:Hakim, Loreweaver', 0, { aim: hs[1] }) && hs[1].zone === 'graveyard', hs[1].zone);
+  g.you.pool.length = 0; c5me5(H, g); g.you.pool.push('U', 'U'); H.activate('me:Hakim, Loreweaver', 1, {}); H.settle();
+  check('{U}{U},{T}: the Aura on Hakim is destroyed', hs[0].zone === 'graveyard' && hk.tapped && g.chars(hk).power === 2, [hs[0].zone, hk.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

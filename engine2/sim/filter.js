@@ -292,7 +292,11 @@ function interpretText(text) {
     if (a === 'all') return b === 'all' || b.length > 0; if (b === 'all') return a.length > 0;
     return a.some(x => b.includes(x)); });
   eat(/\bwith no abilities\b/g, (g, o) => !hasAbilities(g, o));
-  eat(/\bwith level up\b/g, (g, o) => !!(o.def && o.def.levelUp));   // c5c34c (Venerated Teacher: k7e.js def.levelUp)   // T326 (Jasmine Boreal of the Seven)
+  eat(/\bwith level up\b/g, (g, o) => !!(o.def && o.def.levelUp));
+  // c5c34c (Hakim, Loreweaver: "Destroy all Auras attached to Hakim"): attached to the source itself, by its (short) name or as
+  // "this creature"
+  eat(/\battached to (?:this creature|~)$/g, (g, o, src) => !!src && o.attachedTo === src);
+  { const am = /\battached to ([a-z][a-z'-]+)$/.exec(rest); if (am && !/^(?:it|that|them|this|target|enchanted|equipped|another)$/.test(am[1])) { const w = am[1]; eat(new RegExp('\\battached to ' + w + '$', 'g'), (g, o, src) => !!src && o.attachedTo === src && lc(String(src.def.name || '')).split(/[ ,]/)[0] === w); } }   // c5c34c (Venerated Teacher: k7e.js def.levelUp)   // T326 (Jasmine Boreal of the Seven)
   // trip3 (Bloodbond March): "all cards with the same name as that spell": the spell the event is about (ref)
   eat(/\bwith the same name as that spell\b/g, (g, o, src, ref) => !!ref && !!ref.def && o.def.name === ref.def.name);
   eat(/\bwith the same name as that creature\b/g, (g, o, src) => !!src && o.def.name === src.def.name);   // Mirror Box: src is the creature pumped

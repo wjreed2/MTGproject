@@ -763,6 +763,8 @@ function classify(e, rd, w, at, def, a) {
   if (e.op === 'reanimate' && e.zone_from === 'graveyard' && e.zone_to === 'battlefield' && /^(?:if (?:you|they) (?:do|don'?t), )?return (?:that card|it) under your control\b/.test(w)) w = w.replace(/ under your control\b/, ' to the battlefield under your control');
   // T326 (Arden Angel, Tatsumasa): the card's own name as the object ("return Arden Angel from your graveyard"): this card (~)
   if (def && def.name) { const full = lc(def.name), short = full.split(/,| \/\/ /)[0].trim(); for (const nm of [full, short]) if (nm && w.includes(' ' + nm + ' ')) { w = w.split(' ' + nm + ' ').join(' ~ '); break; } }
+  // c5c34c (Hakim, Loreweaver: "… to the battlefield attached to Hakim"): the card's own name as the host is this creature
+  if (def && def.name) { const full = lc(def.name), short = full.split(/,| \/\/ /)[0].trim(); for (const nm of [full, short]) if (nm && w.endsWith(' attached to ' + nm)) { w = w.slice(0, -nm.length) + 'this creature'; break; } }
   // T326 (Ratonhnhaké꞉ton): "…, then attach it to that token": the data's own attach effect after it does that (read/attach.js host 'made')
   if (/, then attach it to that token$/.test(w) && a && (a.effects || []).some(x => x && x !== e && x.op === 'attach' && /^then attach it to that token\.?$/i.test(String(x.text || '').trim()))) w = w.replace(/, then attach it to that token$/, '');
   // e2 (Breach the Multiverse): the data puts "For each player, choose a creature or planeswalker card in that player's graveyard"
