@@ -4747,5 +4747,20 @@ row("Tectonic Hellion attacks: op and op2 (five lands each) sacrifice two; I (th
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Caverns of Despair: no more than two creatures can attack each combat; no more than two creatures can block each combat");
+row("Caverns of Despair: op attacks with three Hill Giants: two attack; my four Gray Ogres asked to block two each: two block in all", () => {
+  const H = mk({ me: ['Caverns of Despair', 'Gray Ogre x4', 'Plains x20'], op: ['Hill Giant x3', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('me:Caverns of Despair');
+  const og = [1, 2, 3, 4].map(() => H.put('me:Gray Ogre'));
+  const hg = [1, 2, 3].map(() => { const x = H.put('op:Hill Giant'); x.sick = false; return x; });
+  H.turn('op', { attack: [['op:Hill Giant#1', 'me'], ['op:Hill Giant#2', 'me'], ['op:Hill Giant#3', 'me']] }, { me: { blocks: { 'me:Gray Ogre#1': 'op:Hill Giant#1', 'me:Gray Ogre#2': 'op:Hill Giant#1', 'me:Gray Ogre#3': 'op:Hill Giant#2', 'me:Gray Ogre#4': 'op:Hill Giant#2' } } });
+  const blocked = H.log(/^\[1\]   block /, 40);
+  check('two attacked (the third held back)', H.log(/attack with 2× Hill Giant/, 10).length === 1 && H.log(/no more than 2 creatures can attack/, 10).length === 1, H.log(/attack/, 4));
+  check('two blockers in all', blocked.reduce((k, l) => k + (l.match(/Gray Ogre/g) || []).length, 0) === 2, blocked);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

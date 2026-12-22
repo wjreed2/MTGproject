@@ -216,6 +216,8 @@ const LOCKS = [
   // creatures attacking that permanent (Table#attackCapWhy atSelf)
   [/(?:^|\n)no more than one creature can attack (?!you\b|each\b)[^.\n]+? each combat\.?(?:$|\n)/i, () => ({ kind: 'attack_cap', n: 1, atSelf: true, all: false })],
   [/no more than one creature can block each combat/i, () => ({ kind: 'one_blocker', all: true })],
+  // c5 (Caverns of Despair): "No more than two creatures can block each combat." (Table#blocks: block_cap, each defending player's)
+  [/(?:^|\n|\. )no more than (two|three|four|five|\d+) creatures can block each combat\.?(?:$|\n)/i, m => ({ kind: 'block_cap', n: NUM[m[1].toLowerCase()] || +m[1], all: true })],
   // P54h: "<creatures> can't attack you [or planeswalkers you control]." (Blazing Archon, Sandwurm Convergence, Reverence, Form of
   // the Dragon, Teferi's Moat, Elephant Grass's black line, Combat Calligrapher, Eriette; Queen Mother Ramonda "as long as you're
   // the monarch"): binds the other players' creatures that fit `spec` (attackerSpec), against the card's controller (pw: and

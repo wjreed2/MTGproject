@@ -1505,6 +1505,8 @@ class Table {
       const blocks = bc ? (bc.isHuman && bc.pilot.chooseBlocks ? bc.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd, chooser: bc }) : new Map()) : dg.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd });
       if (bc) dg.note(`  ${bc.name} chooses how ${dg.name}'s creatures block`);
       let one = !!this.locked(dg, 'one_blocker');                    // Silent Arbiter: one blocker each combat, for anyone
+      // c5 (Caverns of Despair): no more than N creatures block this combat (each creature counted once, whatever it blocks)
+      let capLeft = (() => { const bl = this.locked(dg, 'block_cap'); return bl ? Math.min(...bl.map(x => x.l.n)) : Infinity; })(); const capUsed = new Set();
       // Block requirements (509.1c): a creature of the defender's that must block blocks if it can (the pilot's choice is kept
       // where it already blocks; else the first attacker it can block).
       { const used = new Set([].concat(...[...blocks.values()]));
@@ -1539,6 +1541,7 @@ class Table {
           for (const { x } of this.cardRules(att, 'att')) if (x.max && legal.length > x.max && this.ruleOn(x, att, ag, dg)) legal = legal.slice(0, x.max);
           for (const { x } of this.lures(att)) if (x.exact && legal.length > x.exact) { dg.note(`  ${att.def.name} must be blocked by exactly ${x.exact}: ${legal.slice(x.exact).map(b => b.def.name).join(', ')} don't block`); legal = legal.slice(0, x.exact); } }   // e2 (Nacatl War-Pride, mblk.exact)
         if (one && legal.length) { legal = legal.slice(0, 1); one = 'used'; }
+        if (capLeft !== Infinity && legal.length) { const fresh = legal.filter(b => !capUsed.has(b)); if (fresh.length > capLeft) legal = legal.filter(b => capUsed.has(b)).concat(fresh.slice(0, Math.max(0, capLeft))); for (const b of legal) if (!capUsed.has(b)) { capUsed.add(b); capLeft--; } }
         if (legal.length && this.blockSetWhy(ag, att, legal)) { dg.note(`  block of ${att.def.name} refused: ${this.blockSetWhy(ag, att, legal)}`); legal = []; }
         if (legal.length) { plan.push([att, legal]); for (const b of legal) nBlocked.set(b, (nBlocked.get(b) || 0) + 1); }
       }
