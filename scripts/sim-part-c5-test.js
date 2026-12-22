@@ -7277,5 +7277,24 @@ row("Omnath, Locus of the Void: landfall adds {C}{C}: an 8/8 with two unspent ma
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Tsagan, Raider Warlord (c5c34c play gaps)");
+row("Tsagan: at speed 4 it has deathtouch and my Hill Giant first strike; at speed 3 neither", () => {
+  const H = mk({ me: ['Tsagan, Raider Warlord', 'Hill Giant', 'Mountain x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const t = H.put('me:Tsagan, Raider Warlord'), hg = H.put('me:Hill Giant');
+  g.speed = 3; H.settle();
+  check('speed 3: no deathtouch, no first strike', !g.hasKw(t, 'deathtouch') && !g.hasKw(hg, 'first strike'), [g.speed, g.hasKw(t, 'deathtouch'), g.hasKw(hg, 'first strike')]);
+  g.speed = 4; H.settle();
+  check('speed 4: deathtouch and first strike', g.hasKw(t, 'deathtouch') && g.hasKw(hg, 'first strike'), [g.speed, g.hasKw(t, 'deathtouch'), g.hasKw(hg, 'first strike')]);
+  check('Tsagan itself does not gain first strike from its own line (it has double strike)', !!g.hasKw(t, 'double strike'), null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Divert with my own spell as the only one on the stack: no payment asked (it's mine), and no gap", () => {
+  const H = mk({ me: ['Divert', 'Lightning Bolt', 'Island x20'], op: ['Hill Giant', 'Forest x20'], op2: ['Gray Ogre', 'Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const hg = H.put('op:Hill Giant'), og = H.put('op2:Gray Ogre');
+  H.respondWith('me', 'Divert', {});
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: hg, keepTurn: true }); H.settle();
+  check('no gaps', H.skips().length === 0, [H.skips(), H.log(/Divert|Bolt|target/i, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

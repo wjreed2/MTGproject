@@ -22035,7 +22035,10 @@ function runList0(g, list, ctx) {
       const rtAim = !aimed && e.op === 'choose' && ctx.picked && ctx.picked.get(e) && [].concat(ctx.picked.get(e))[0];
       const rtIt = rtAim && g.table && g.table.stack.includes(rtAim) && rtAim.g ? rtAim : null;
       const opp = (ctx.evt && ctx.evt.opp) || (aimed && g.opps.find(p => p.game === aimed.g)) || (rtIt && g.opps.find(p => p.game === rtIt.g)) || null;
-      if (!opp) { g.skip(cardName(ctx), 'opponent may pay to stop this, but no opponent is involved here'); ctx.prevDid = false; continue; }
+      if (!opp && rtIt && rtIt.g === g) { g.note(`    ${cardName(ctx)}: the spell is mine; I don't pay to stop it`); }   // c5c34c (Divert aimed at my own spell: its controller is me)
+      else if (!opp && e.op === 'choose' && !rtIt && (e.rd ? e.rd.form === 'retarget' : /^change the targets? of\b/i.test(String(e.text || '')))) { g.note(`    ${cardName(ctx)}: no spell to change the target of`); ctx.prevDid = false; continue; }   // c5c34c (Divert with nothing aimed)
+      else if (!opp) { g.skip(cardName(ctx), 'opponent may pay to stop this, but no opponent is involved here'); ctx.prevDid = false; continue; }
+      if (opp) {   // (c5c34c: none when the spell retargeted is my own: below, nothing is paid)
       if (tax.per && opp.game) tax.n = tax.per === 'hand' ? opp.game.you.hand.length : opp.game.bf.filter(o => o.def.types.has(tax.per)).length;   // (read/branch.js opp_tax: counted on the paying player's side)
       if (tax.n == null) { g.skip(cardName(ctx), 'opponent tax with an unreadable amount: ' + (e.text || e.condition.text || '').slice(0, 70)); ctx.prevDid = false; continue; }
       // P33h: one payment for the sentence: "that player may pay {3}. If they don't, this Aura deals 2 damage to that player and
@@ -22053,6 +22056,7 @@ function runList0(g, list, ctx) {
           for (const o of ls) o.tapped = true;
           const lost = h.you.pool.length; h.you.pool.length = 0; if (h.you.floatSrc) h.you.floatSrc = []; h.manaLost(lost);
           g.note(`    ${h.you.name || 'that player'} taps ${ls.length} land(s) with mana abilities and loses ${lost} unspent mana`); h.dirty && h.dirty(); } }
+      }
     }
     if (e.rdUnpaid) continue;   // e2 (Power Sink): done by the counter as its tax went unpaid (read/counter_spell.js rd.unpaid)
     // "You may sacrifice this land. If you do, …": the sacrifice is the price.
