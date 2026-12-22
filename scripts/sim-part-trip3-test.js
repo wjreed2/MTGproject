@@ -3760,6 +3760,17 @@ row('Treva, the Renewer hits op: I pay {2}{W}, choose a color and gain 1 life pe
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Galvanic Alchemist paired with Gray Ogre: the tapped Ogre has "{2}{U}: Untap this creature." and untaps; unpaired it has nothing', () => {
+  const H = mk({ me: ['Galvanic Alchemist', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const ga = H.put('me:Galvanic Alchemist'), go = H.put('me:Gray Ogre'), hg = H.put('me:Hill Giant'); ga.pairedWith = go; go.pairedWith = ga; go.tapped = true; hg.tapped = true; g.dirty(); H.settle();
+  const acts = o => g.grantedAbilities(o).filter(r => /untap this creature/i.test((r.a || r).text || ''));
+  const ogreA = acts(go), giantA = acts(hg);
+  check('Ogre has it, Giant does not', ogreA.length === 1 && giantA.length === 0, [ogreA.length, giantA.length]);
+  if (ogreA.length) { for (const c of ['U', 'C', 'C']) g.you.pool.push(c); const info = g.activatable(go, ogreA[0]); if (info) { g.activate(go, ogreA[0], info); H.settle(); } g.you.pool.length = 0; }
+  check('the Ogre untapped', !go.tapped, [go.tapped, H.log(/Ogre|untap/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
