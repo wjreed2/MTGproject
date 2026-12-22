@@ -4083,6 +4083,28 @@ row('Memory Vampire', () => {
   check('Memory Vampire: the other opponent\'s card is not a candidate (Gray Ogre stays put)', H.G('op2').you.graveyard.some(o => o.def.name === 'Gray Ogre'), H.log(/Gray Ogre/));
   check('Memory Vampire: no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Blightreaper Thallid: "When this creature transforms into Blightsower Thallid or dies" — a Saproling on the transform, and one when it dies');
+row('Blightreaper Thallid', () => {
+  const N = 'Blightreaper Thallid // Blightsower Thallid';
+  const sap = g => g.bf.filter(o => o.isToken && /Saproling/.test(o.def.name)).length;
+  { const H = mk({ me: [N], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    H.put('me:Blightreaper Thallid'); H.settle();
+    H.activate('me:Blightreaper Thallid', 0, { pool: 'GGGGG' });
+    const o = g.bf.find(x => /Thallid/.test(x.def.name));
+    check('Blightreaper: transformed into Blightsower Thallid', !!o && o.def.name === 'Blightsower Thallid', o && o.def.name);
+    check('Blightreaper: one Saproling on the transform', sap(g) === 1, H.bf('me'));
+    check('Blightreaper: no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: [N, 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    H.put('me:Blightreaper Thallid'); H.put('me:Lightning Bolt', 'hand'); H.settle();
+    H.cast('me:Lightning Bolt', { aim: 'me:Blightreaper Thallid', pool: ['R'] });
+    check('Blightreaper (front face, no such ability) dies: no Saproling', !g.bf.some(x => /Thallid/.test(x.def.name)) && sap(g) === 0, H.bf('me')); }
+  { const H = mk({ me: [N, 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    H.put('me:Blightreaper Thallid'); H.put('me:Lightning Bolt', 'hand'); H.settle();
+    H.activate('me:Blightreaper Thallid', 0, { pool: 'GGGGG' });
+    H.cast('me:Lightning Bolt', { aim: 'me:Blightsower Thallid', pool: ['R'] });
+    check('Blightsower Thallid dies: a second Saproling', !g.bf.some(x => /Thallid/.test(x.def.name)) && sap(g) === 2, H.bf('me'));
+    check('Blightsower dies: no gaps', H.skips().length === 0, H.skips()); }
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
