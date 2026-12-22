@@ -305,6 +305,10 @@ function read(e, a, def, where, ptext, prev, effs) {
       if (bt[7]) { const x = CT.exceptOf(bt[7]); if (x.unread || Object.keys(x).some(k => !['addTypes', 'notLegendary', 'kw'].includes(k))) return unread('becomes a copy, except: ' + bt[7]); rd.except = x; }
       return rd;
     } }
+  // c5c34c (Volrath's Shapeshifter): "As long as the top card of your graveyard is a creature card, this creature has the full text of that
+  // card and has the text "{2}: Discard a card."": Game#gyTopShapes keeps it a copy of that card (its "{2}: Discard a card." added) while
+  // it is the top one (copy-fx.js until.gyTop); the data's condition is that duration
+  if (/^this creature has the full text of that card$/.test(t) && a && a.kind === 'static' && e.condition && /^as long as the top card of your graveyard is a creature card$/i.test(String(e.condition.text || '').trim())) { rd.form = 'gy_top_text'; rd.condRead = true; return rd; }
   // c5c34c (Olag, Ludevic's Hubris): "As this creature transforms into Olag, it becomes a copy of a creature card exiled with it, except its
   // name is Olag, …, it's 4/4, and it's a legendary blue and black Zombie in addition to its other colors and types": as it turns up
   // (Game#transform), a copy of one of the cards exiled with it (effects.js clone 'become_exiled')

@@ -6878,5 +6878,34 @@ row("Takklemaggot: op's Hill Giant dies, no other creature anywhere: op chooses 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Volrath's Shapeshifter: while the top card of my graveyard is a creature card, it has that card's full text and \"{2}: Discard a card.\"");
+row("Volrath's Shapeshifter: Serra Angel on top of my graveyard: it is Serra Angel 4/4 flying; I discard Hill Giant with its {2}: it is Hill Giant 3/3", () => {
+  const H = mk({ me: ["Volrath's Shapeshifter", 'Serra Angel', 'Hill Giant', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const v = H.put("me:Volrath's Shapeshifter"); v.sick = false;
+  const sa = H.find('me:Serra Angel', ['library', 'hand']), hg = H.find('me:Hill Giant', ['library', 'hand']);
+  g.move(sa, 'graveyard'); g.move(hg, 'hand'); g.sba(); H.settle();
+  let c = g.chars(v);
+  check('a copy of Serra Angel: named so, 4/4, flying', v.def.name === 'Serra Angel' && c.power === 4 && c.toughness === 4 && g.hasKw(v, 'flying'), [v.def.name, c.power, c.toughness, H.log(/Shapeshifter|full text/, 4)]);
+  const k = v.def.activated.findIndex(r => /^\{2\}: discard a card\.?$/i.test(String(r.a.text || '').trim()));
+  check('has "{2}: Discard a card."', k >= 0, v.def.activated.map(r => r.a.text));
+  g.pilot.chooseDiscard = (gg, n) => [hg];
+  g.you.pool.push('C', 'C'); const info = g.activatable(v, v.def.activated[k]); const r = info ? (g.activate(v, v.def.activated[k], info), true) : null; g.you.pool.length = 0; H.settle(); g.sba();   // (named Serra Angel now: not H.activate's name lookup)
+  c = g.chars(v);
+  check('discarded Hill Giant: now Hill Giant 3/3, no flying', r != null && hg.zone === 'graveyard' && v.def.name === 'Hill Giant' && c.power === 3 && c.toughness === 3 && !g.hasKw(v, 'flying'), [r && 1, hg.zone, v.def.name, c.power, c.toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Volrath's Shapeshifter: a land on top of my graveyard: it is itself (0/1)", () => {
+  const H = mk({ me: ["Volrath's Shapeshifter", 'Serra Angel', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const v = H.put("me:Volrath's Shapeshifter");
+  const sa = H.find('me:Serra Angel', ['library', 'hand']); g.move(sa, 'graveyard'); g.sba();
+  check('was Serra Angel', v.def.name === 'Serra Angel', v.def.name);
+  const sw = g.you.library.find(o => o.def.name === 'Swamp'); g.move(sw, 'graveyard'); g.sba();
+  const c = g.chars(v);
+  check("itself again: Volrath's Shapeshifter 0/1", v.def.name === "Volrath's Shapeshifter" && c.power === 0 && c.toughness === 1, [v.def.name, c.power, c.toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

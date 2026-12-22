@@ -821,7 +821,8 @@ class Game {
           if ((GA.of(e, rec.a, d) || {}).form === 'sticker_kicker') continue;
           if ((GA.of(e, rec.a, d) || {}).by === 'change_type') continue;   // trip3 (Bludgeon Brawl): layers.js equipMv   // trip3 (Wicker Picker): Game#stickerKickSpec / #castable
           if ((GA.of(e, rec.a, d) || {}).by === 'evoke_grant') continue;   // T326 (Ashling, the Limitless): Game#evokeGrant
-          if ((GA.of(e, rec.a, d) || {}).by === 'untap_pay') continue;   // T326 (Bewitching Leechcraft): Game#untapStep (untapPayEnch)
+          if ((GA.of(e, rec.a, d) || {}).by === 'untap_pay') continue;
+          if ((GA.of(e, rec.a, d) || {}).by === 'gy_top_text') continue;   // c5c34c (Volrath's Shapeshifter): Game#gyTopShapes   // T326 (Bewitching Leechcraft): Game#untapStep (untapPayEnch)
           if ((GA.of(e, rec.a, d) || {}).by === 'play_from_zone' && /^if this permanent would leave the battlefield, exile it instead\b/i.test(String(e.text || '').trim())) continue;   // c5c34c (The Eighth Doctor): the permission's rider, Game#_entered castLeaveExile
           if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
           this.skip(d.name, 'static grant_ability: ' + (e.text || rec.a.text || '').slice(0, 80));
@@ -882,6 +883,7 @@ class Game {
         if (e.op === 'exile' && (require('./read/exile').read(e, rec.a, d) || {}).by === 'play_from_zone') continue;   // trip3 (Share the Spoils: the permission's rider, Game#shareTop)
         if (e.op === 'lose_life' && (require('./read/lose_life').read(e, rec.a, d) || {}).form === 'mana_loss') continue;   // e2 (Yurlok): the condition is the rule's own event, Game#manaLost
         if (e.op === 'create_token' && e.condition && /^when you do$/i.test(String(e.condition.text || '').trim()) && (rec.a.effects || []).some(x => x.op === 'play_from_zone' && (z => z && z.st && z.st.whenToken)(RPZ_S().read(x, rec.a, d)))) continue;   // e2 (The Fourth Doctor): the permission's use makes it (Game#castFromToken)   // e2 (Panglacial Wurm): its "while you're searching" is effects.js searchCast's
+        if ((e.op === 'clone' || e.op === 'grant_ability') && /^as long as the top card of your graveyard is a creature card, this creature has the full text of that card\b/i.test(String(rec.a.text || '')) && ((e.op === 'clone' ? require('./read/copy_permanent').read(e, rec.a, d) : require('./read/grant_ability').read(e, rec.a, d)) || {})[e.op === 'clone' ? 'form' : 'by'] === 'gy_top_text') continue;   // c5c34c (Volrath's Shapeshifter): Game#gyTopShapes
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
         if (e.op === 'prevent_damage') { const pr = PD.read(e, rec.a, d); if (pr.unread) this.skip(d.name, 'damage prevention not read: ' + String(pr.unread).slice(0, 80)); continue; }   // prevent.js applies the fields
@@ -3528,6 +3530,7 @@ class Game {
     this.assignSectors();   // c5 (space sculptor)
     if (this.dungeon) require('./dungeons').check(this);   // P26f: a dungeon on its bottommost room is completed (704.5t)
     if ((this.table || this).auraCopies) this.auraCopies();   // T326 (Metamorphic Alteration)
+    this.gyTopShapes();   // c5c34c (Volrath's Shapeshifter)
     if ((this.table || this).tappedCopies) require('./copy-fx').endUntapped(this);   // T326 (Zygon Infiltrator): a copy while that creature stays tapped
     if ((this.table || this).attachedCopies) require('./copy-fx').endUnattached(this);   // e2 (Assimilation Aegis): a copy while an Equipment stays attached
     if ((this.table || this).textWhile) require('./text-fx').endWhile(this);   // trip3 (Exchange of Words): text boxes exchanged while the enchantment stays
@@ -5907,6 +5910,29 @@ class Game {
   /** Could a sorcery be cast now: this player's main phase, an empty stack (307.1)? */
   /** T326 (Metamorphic Alteration, read/copy_permanent.js 'aura_chosen'): each such Aura's enchanted creature is a copy of the
    *  creature chosen as the Aura entered, while it stays attached (copy-fx.js endUnattached ends it; a new host is copied anew). */
+  /** c5c34c (Volrath's Shapeshifter, read/copy_permanent.js gy_top_text): "As long as the top card of your graveyard is a creature card,
+   *  this creature has the full text of that card and has the text "{2}: Discard a card."": a copy of that card (copy-fx.js, until
+   *  { gyTop }) with its own "{2}: Discard a card." added, made anew when the top card changes and ended when it is not a creature card. */
+  gyTopShapes() {
+    const vs = d => d && (d._vsShape !== undefined ? d._vsShape : (d._vsShape = /(?:^|\n)as long as the top card of your graveyard is a creature card, this creature has the full text of that card\b/i.test(String(d.text || ''))));
+    for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) {
+      const own = o.copyUnder ? o.copyUnder.def : o.def;
+      if (o.zone !== 'battlefield' || !vs(own)) continue;
+      const gy = h.you.graveyard, top = gy[gy.length - 1], want = top && top.def && top.def.isCreature ? top : null;
+      const cur = (o.copyFx || []).find(x => x.until && x.until.gyTop);
+      if (cur && cur.until.gyTop === want) continue;
+      if (!cur && !want) continue;
+      const CFX = require('./copy-fx');
+      if (cur) CFX.end(h, o, x => x === cur);
+      if (want) {
+        const base = effects.copiableOf(want), nd = Object.create(base);
+        const dr = (own.activated || []).find(r => r && r.a && /^\{2\}: discard a card\.?$/i.test(String(r.a.text || '').trim()));
+        if (dr) nd.activated = (base.activated || []).concat([dr]);
+        CFX.apply(h, o, nd, base, { gyTop: want }, h);
+        h.note(`    ${own.name} has the full text of ${want.def.name} (the top card of ${h.name}'s graveyard)`);
+      }
+    }
+  }
   auraCopies() {
     for (const h of this.table ? this.table.games : [this]) for (const o of h.bf) {
       if (!o.chosenCopyBase || o.neutered || o.phasedOut) continue;
