@@ -3634,6 +3634,18 @@ row('Touch of Moonglove on my Gray Ogre: op Hill Giant blocks and dies to deatht
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Sundering Stroke: {6}{R} divides 7 among op, its Hill Giant and Gray Ogre; with seven red mana spent, 7 to each instead', () => {
+  for (const red of [false, true]) {
+    const H = mk({ me: ['Sundering Stroke'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards }); const og = H.G('op');
+    H.put('op:Hill Giant'); H.put('op:Gray Ogre'); H.put('me:Sundering Stroke', 'hand'); H.settle();
+    const l0 = og.you.life;
+    H.cast('me:Sundering Stroke', { pool: red ? ['R', 'R', 'R', 'R', 'R', 'R', 'R'] : ['R', 'C', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+    const dealt = H.log(/^\[\d+\]\s+(\d+) damage to /).map(l => +/(\d+) damage to/.exec(l)[1]), total = dealt.reduce((a, b) => a + b, 0) + (l0 - og.you.life);
+    check(red ? 'seven red: 7 to each of the three' : 'divided: 7 in all', red ? (l0 - og.you.life === 7 && dealt.length === 2 && dealt.every(n => n === 7)) : total === 7, [l0 - og.you.life, dealt, H.log(/damage|Stroke/, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
