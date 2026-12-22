@@ -29735,5 +29735,42 @@ row("op has two Forests, I have an Island: forest is named; op's Forests have ph
   check('my Island still in', mi.zone === 'battlefield', mi.zone);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (S.S. Botany Bay: "{T}: Each opponent exiles a card from their graveyard. You may exile a card from your graveyard." … "Whenever S.S.
+// Botany Bay deals combat damage to a player, return each creature card you own exiled with it to the battlefield.": the tap's exiles
+// are linked to it (read/exile.js marks: "each creature card you own exiled with it"); its sentence is whole despite "S.S."
+// (read/reanimate.js clausesOf: dotted initials end no sentence); only my own creature cards come back
+console.log("S.S. Botany Bay: its tap's exiles are linked to it; combat damage returns the creature cards I own among them");
+row("tap: op exiles Gray Ogre, I exile Hill Giant; at 8 charge it attacks, connects, and Hill Giant returns (Gray Ogre stays exiled)", () => {
+  const H = mk({ me: ['S.S. Botany Bay', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  H.put('me:S.S. Botany Bay'); H.put('me:Hill Giant', 'graveyard'); H.put('op:Gray Ogre', 'graveyard');
+  for (const h of [op2]) h.you.graveyard.length = 0;
+  const bb = g.bf.find(o => o.def.name === 'S.S. Botany Bay');
+  bb.counters = Object.assign(bb.counters || {}, { charge: 8 }); bb.sick = false; bb.summoningSick = false;
+  H.activate('me:S.S. Botany Bay', 0, {});
+  H.settle();
+  const hg = g.you.exile.find(o => o.def.name === 'Hill Giant'), go = op.you.exile.find(o => o.def.name === 'Gray Ogre');
+  check('both exiled, linked to Botany Bay', !!hg && !!go && hg.exiledWith === bb && go.exiledWith === bb, [!!hg, !!go, hg && hg.exiledWith && hg.exiledWith.def.name, H.log(/Botany|exile/i, 6)]);
+  bb.tapped = false;
+  const life0 = op.you.life;
+  H.turn('me', { attack: [['me:S.S. Botany Bay', 'op']] });
+  const dealt = op.you.life < life0;
+  check('it dealt combat damage; Hill Giant back on my battlefield, Gray Ogre still in exile', dealt && g.bf.some(o => o.def.name === 'Hill Giant') && op.you.exile.some(o => o.def.name === 'Gray Ogre'), [dealt, op.you.life, g.bf.map(o => o.def.name), H.log(/./, 30).slice(-14)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("no reminder text: stationed by Craw Wurm (6) it's still a noncreature artifact; by Gray Ogre too (8) a 3/5 flying artifact creature (721.2b: the printed P/T is the box beside the 8+ striation)", () => {
+  const H = mk({ me: ['S.S. Botany Bay', 'Craw Wurm', 'Gray Ogre'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const bb = H.put('me:S.S. Botany Bay'), cw = H.put('me:Craw Wurm'), go = H.put('me:Gray Ogre'); H.settle();
+  const st = bb.def.activated.find(r => r.station);
+  g.pilot.chooseTap = null;
+  const i1 = g.activatable(bb, st); g.activate(bb, st, Object.assign({}, i1, { tapOther: cw })); H.settle();
+  const c1 = (bb.counters || {}).charge || 0, cr1 = g.isCreature(bb), fl1 = g.hasKw ? g.hasKw(bb, 'flying') : g.chars(bb).keywords.has('flying');
+  const i2 = g.activatable(bb, st); g.activate(bb, st, Object.assign({}, i2, { tapOther: go })); H.settle();
+  const c2 = (bb.counters || {}).charge || 0, ch = g.chars(bb), fl2 = g.hasKw ? g.hasKw(bb, 'flying') : ch.keywords.has('flying');
+  check('6 counters: not a creature, no flying', c1 === 6 && !cr1 && !fl1, [c1, cr1, fl1]);
+  check('8 counters: a 3/5 flying creature', c2 === 8 && g.isCreature(bb) && ch.power === 3 && ch.toughness === 5 && fl2, [c2, g.isCreature(bb), ch.power, ch.toughness, fl2]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

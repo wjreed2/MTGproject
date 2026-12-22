@@ -18055,7 +18055,7 @@ function gyReturn(g, e, ctx) {
         ctx.blinked = [pick]; return true;
       }
       const hid = !(ctx.exiled && ctx.exiled.length) && rd.obj === 'exiled' && ctx.src && ctx.src.def.keywords.has('hideaway') ? (ctx.src.hiddenAll || (ctx.src.hidden ? [ctx.src.hidden] : [])) : null;   // K8: a hideaway card's other ability (Watcher for Tomorrow "put the exiled card into its owner's hand"): the card it hid
-      const withSrc = rd.withSrc && ctx.src ? (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src)) : null;   // T215: "all cards exiled with <this>"
+      const withSrc = rd.withSrc && ctx.src ? (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && (!rd.withKind || o.def.types.has(rd.withKind)))) : null;   // (T326 rd.withKind) T215: "all cards exiled with <this>"
       const back = rd.pile ? (ctx.pileTake || []).filter(o => o.zone === 'exile') : (rd.others ? (ctx.exiledOthers || []) : (withSrc || hid || ctx.exiled || [])).filter(o => o.zone === 'exile' && (!o.home || o.home === g || !rd.mine));   // (T326 rd.pile, Boneyard Parley: every card of the chosen pile, under your control)
       if (!back.length) { ctx.blinked = []; return false; }
       const withK = withCountersOf(g, ctx, rd);
