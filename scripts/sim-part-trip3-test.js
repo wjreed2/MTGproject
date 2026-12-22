@@ -3435,6 +3435,23 @@ row('Devour Intellect: paid with a Treasure, op reveals and I take Gray Ogre (no
   }
 });
 
+row('Welcome to the Fold: cast normally it takes Gray Ogre but not Hill Giant; for madness with X=3 it takes Hill Giant but not Craw Wurm', () => {
+  for (const [nm, want] of [['Gray Ogre', true], ['Hill Giant', false]]) {
+    const H = mk({ me: ['Welcome to the Fold'], op: [nm], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const c = H.put('op:' + nm); H.put('me:Welcome to the Fold', 'hand'); H.settle();
+    H.cast('me:Welcome to the Fold', { pool: ['U', 'U', 'C', 'C', 'C'], aim: c }); H.settle();
+    check('normal cast, ' + nm + (want ? ' taken' : ' kept'), g.bf.some(o => o.def.name === nm) === want, H.log(/./, 4));
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+  for (const [nm, want] of [['Hill Giant', true], ['Craw Wurm', false]]) {
+    const H = mk({ me: ['Welcome to the Fold'], op: [nm], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    H.put('op:' + nm); const wf = H.put('me:Welcome to the Fold', 'hand'); for (let i = 0; i < 5; i++) H.put('me:Island'); H.settle();
+    g.discard(wf); H.settle();
+    check('madness X=' + wf.xPaid + ', ' + nm + (want ? ' taken' : ' kept'), wf.castMode === 'madness' && wf.xPaid === 3 && g.bf.some(o => o.def.name === nm) === want, [wf.castMode, wf.xPaid, H.log(/./, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

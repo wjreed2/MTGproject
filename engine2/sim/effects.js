@@ -5718,10 +5718,14 @@ const OPS = {
         if (ctx.announcing) return false;
         const evo = rd.of === 'enchanted' ? (src && src.zone === 'battlefield' && src.attachedTo && src.attachedTo.zone === 'battlefield' && !src.attachedTo.kind ? src.attachedTo : null) : ctx.evt && ctx.evt.obj && ctx.evt.obj !== src ? ctx.evt.obj : null;
         let last = (ctx.last || []).filter(o => o && o.zone === 'battlefield');
+        if (rd.tghX && ctx.last && !ctx.last.length) last = [];   // (e3: the step before took nothing: its target is read below)
         // T320: "put a shield counter on target creature … You gain control of that creature" (Shield Broker): a step that sets no
         // ctx.last; "that creature" is the one target the ability chose (still legal on resolution)
         if (!last.length && !ctx.last && ctx.picked) { const ps = [...ctx.picked.values()].flat().filter(o => o && o.def && !o.kind); if (ps.length === 1 && legalTarget(g, ps[0], ctx)) last = ps; }
-        const objs = rd.of === 'evt_to' ? (ctx.evt && ctx.evt.to ? [ctx.evt.to] : []) : rd.of === 'enchanted' ? (evo ? [evo] : []) : rd.of === 'that' ? (evo ? [evo] : last.slice(0, 1)) : (last.length ? last : evo ? [evo] : []);
+        if (rd.tghX && !last.length && ctx.picked) { const ps = [...ctx.picked.values()].flat().filter(o => o && o.def && !o.kind && o.zone === 'battlefield'); if (ps.length === 1 && legalTarget(g, ps[0], ctx)) last = ps; }
+        let objs = rd.of === 'evt_to' ? (ctx.evt && ctx.evt.to ? [ctx.evt.to] : []) : rd.of === 'enchanted' ? (evo ? [evo] : []) : rd.of === 'that' ? (evo ? [evo] : last.slice(0, 1)) : (last.length ? last : evo ? [evo] : []);
+        // e3 (Welcome to the Fold, read/gain_control.js tghX): only a creature whose toughness is at most X as paid
+        if (rd.tghX) { const X = Math.max(0, +(ctx.x != null ? ctx.x : (src && src.xPaid) || 0) || 0); objs = objs.filter(o => (o.home || g).isCreature(o) && ((o.home || g).chars(o).toughness || 0) <= X); }
         if (rd.may && g.pilot.chooseMay && objs.length && !g.pilot.chooseMay(g, ctx, 'Gain control of ' + objs[0].def.name)) return false;
         ctx.last = [];
         for (const o of objs) if (o.zone === 'battlefield' && (o.home || g) !== g) { const n = take(g, o); if (n) ctx.last.push(n); }
@@ -5775,6 +5779,7 @@ const OPS = {
           return c.length && N > 0 ? g.pilot.chooseEnemyTargets(g, c, N, 'gain_control', () => cands).slice(0, N) : [];
         });
         if (ctx.announcing) return false;
+        if (rd.notMadness && src && src.castMode === 'madness') { ctx.last = []; return false; }   // e3 (Welcome to the Fold): the madness branch instead
         if (rd.pay === 'energy_mv') {
           // "you may pay an amount of {E} equal to that permanent's mana value. If you do, …": can't pay, nothing happens
           const o = picks[0], pc = g.you.pcounters = g.you.pcounters || {}, k = o ? (o.def.mv || 0) : 0;
@@ -5787,6 +5792,7 @@ const OPS = {
         for (const o of picks) {
           if ((o.home || g) === g) continue;                                         // already yours: nothing changes
           if (rd.ftext && !nounOk(o)) { g.note(`    ${o.def.name} is no longer a legal target`); continue; }   // 608.2b: the qualifier is checked again
+          if (rd.tghLe != null && ((o.home || g).chars(o).toughness || 0) > rd.tghLe) { g.note(`    ${o.def.name}'s toughness is greater than ${rd.tghLe}: control does not change`); continue; }   // e3 (Welcome to the Fold)
           const n = take(g, o); if (n) ctx.last.push(n);
         }
         if (ctx.last.length) T.settle();
