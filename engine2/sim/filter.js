@@ -747,6 +747,15 @@ function interpretText(text) {
   // trip3 (Donna Noble): "a creature it's paired with" (with the source itself named before it: the trigger's own "or")
   eat(/^(?:(?:a )?creature )?it'?s paired with$/g, (g, o, src) => !!src && !!src.pairedWith && o === require('./read/keyword').pairedMate(src));
   eat(/\b(this creature and the creature it'?s paired with|both creatures)\b/g, (g, o, src) => !!src && (o === src || (!!src.pairedWith && o === require('./read/keyword').pairedMate(src))));   // soulbond (K5: read/keyword.js pairedMate, 702.95e)
+  // t326 (Ground Seal): the data's "Cards in graveyards" (zone graveyard): a card in any graveyard
+  eat(/^cards in graveyards$/gi, (g, o) => o.zone === 'graveyard');
+  // t326 (Bioshift): "onto another target creature with the same controller": the other targets this spell or ability has chosen
+  // (its stack entry's ctx.picked, as it is announced or resolves) are controlled by this one's controller (none chosen yet: any)
+  eat(/,?\s*\bwith the same controller\b/g, (g, o, src) => {
+    const T = g.table, its = [g.casting, T && T.resolving].concat(T ? T.stack : []).filter(x => x && src && x.obj === src && x.ctx && x.ctx.picked);
+    const others = [...new Set(its.flatMap(x => [...x.ctx.picked.values()].flat()))].filter(x => x && x.def && x !== o);
+    return others.every(x => (x.home || g) === (o.home || g));
+  });
   eat(/,?\s*\boptional\b/g, null);                                          // "you may put…": the choice is the pilot's
   // "a spell that targets only Zada": the spell on the stack has exactly one target, and it is this permanent.
   eat(/\bthat targets only (a single creature you control|[a-z' ,-]+)$/, (g, o, src) => {

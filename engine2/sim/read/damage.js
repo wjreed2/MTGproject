@@ -667,6 +667,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   if (/^twice that much(?: damage)?$/.test(nf) && /\binstead\.?$/.test(lc(e.text)) && prev && prev.op === 'damage' && prev.rd && prev.rd.form === 'deal') { rd.amount = 'twice_prev'; }
   // (trip3, Harnessed Lightning: the formula "any amount of {E} you pay")
   else if (/^any amount of \{e\} (?:paid|you pay)$/.test(nf)) rd.amount = 'energy';
+  // t326 (Territorial Aetherkite): "Then you may pay one or more {E}. When you do, this creature deals that much damage to …": the
+  // energy paid as the damage is dealt (effects.js dmgAmount 'energy'; none paid: no damage, as the reflexive trigger never happens)
+  else if (/\bdeals? that much damage\b/.test(W) && /\byou may pay one or more \{e\}\. when you do, [^.]*\bdeals? that much damage\b/.test(at)) rd.amount = 'energy';
   else if (/^an amount of damage of your choice$/.test(nf)) rd.amount = 'choice';   // Volcano Hellion: one number, chosen as it resolves   // Galvanic Discharge: "you may pay any amount of {E}. … deals that much damage"
   else if (/^that much(?: damage)?$|^(?:equal to )?that much damage$/.test(nf) || /\bdeals? that much damage\b/.test(W) && (!e.n || e.n.kind === 'count' || e.n.kind === 'variable')) {
     // what the event counted (Boros Reckoner: "is dealt damage, it deals that much damage") when nothing before it in the

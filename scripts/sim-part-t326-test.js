@@ -31098,5 +31098,120 @@ row("Investigator's Journal: op controls three creatures, I one: three suspect c
   check('sacrificed: drew one', ij.zone === 'graveyard' && g.you.hand.length === h0 + 1, [ij.zone, g.you.hand.length - h0]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 10000-15000, 22 Dec day: Deepwood Denizen, Vizier of Remedies, Bioshift, Territorial Aetherkite, Insatiable Frugivore, Kusari-Gama, Zagras, Ground Seal, Grudge Keeper)
+console.log('Deepwood Denizen: {5}{G}, {T}: draw; costs {1} less for each +1/+1 counter on creatures you control');
+row('Deepwood Denizen: three +1/+1 counters on Grizzly Bears: the draw costs {2}{G}', () => {
+  const H = mk({ me: ['Deepwood Denizen', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), dd = H.put('me:Deepwood Denizen'); dd.sick = false; dd.tapped = false;
+  const gb = H.put('me:Grizzly Bears'); gb.counters = { '+1/+1': 3 };
+  const h0 = g.you.hand.length;
+  H.activate('me:Deepwood Denizen', 0, { pool: ['G', 'C', 'C'] });
+  check('drew one for {2}{G}; Denizen tapped', g.you.hand.length === h0 + 1 && dd.tapped, [g.you.hand.length - h0, dd.tapped, H.log(/Denizen|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Vizier of Remedies: -1/-1 counters put on a creature you control: that many minus one instead');
+row('Vizier of Remedies: Lethal Sting puts one -1/-1 counter on Grizzly Bears: none is put; op Hill Giant destroyed', () => {
+  const H = mk({ me: ['Vizier of Remedies', 'Grizzly Bears', 'Lethal Sting'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Vizier of Remedies'); const gb = H.put('me:Grizzly Bears'); const hg = H.put('op:Hill Giant');
+  H.cast('me:Lethal Sting', { aim: 'op:Hill Giant' });
+  const vz = H.G('me').bf.find(o => o.def.name === 'Vizier of Remedies');
+  const n = ((gb.counters || {})['-1/-1'] || 0) + ((vz.counters || {})['-1/-1'] || 0);
+  check('no -1/-1 counter on my creatures', n === 0, [gb.counters, vz.counters, H.log(/Sting|Vizier|counter/i, 6)]);
+  check('Hill Giant destroyed', hg.zone === 'graveyard', hg.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Bioshift: move any number of +1/+1 counters from target creature onto another target creature with the same controller');
+row("Bioshift: Grizzly Bears' two counters move onto my Hill Giant", () => {
+  const H = mk({ me: ['Bioshift', 'Grizzly Bears', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const gb = H.put('me:Grizzly Bears'); gb.counters = { '+1/+1': 2 }; const hg = H.put('me:Hill Giant'); H.put('op:Gray Ogre');
+  H.cast('me:Bioshift', { aim: ['me:Grizzly Bears', 'me:Hill Giant'] });
+  const a = (gb.counters || {})['+1/+1'] || 0, b = (hg.counters || {})['+1/+1'] || 0;
+  check('counters moved: Bears 0, Giant 2', a === 0 && b === 2, [a, b, H.log(/Bioshift|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Bioshift: op's Gray Ogre is no second target for counters from my Grizzly Bears (another controller)", () => {
+  const H = mk({ me: ['Bioshift', 'Grizzly Bears'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const gb = H.put('me:Grizzly Bears'); gb.counters = { '+1/+1': 2 }; const go = H.put('op:Gray Ogre');
+  H.cast('me:Bioshift', { aim: ['me:Grizzly Bears', 'op:Gray Ogre'] });
+  check("Gray Ogre got no counters", !((go.counters || {})['+1/+1']), [go.counters, gb.counters, H.log(/Bioshift|counter|target/i, 6)]);
+});
+
+console.log('Territorial Aetherkite: enters: {E}{E}; then may pay one or more {E}: that much damage to each other creature');
+row("Territorial Aetherkite: pays two energy: 2 damage to each other creature (Grizzly Bears and op's Gray Ogre die, Hill Giant lives)", () => {
+  const H = mk({ me: ['Territorial Aetherkite', 'Grizzly Bears'], op: ['Gray Ogre', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const gb = H.put('me:Grizzly Bears'); const go = H.put('op:Gray Ogre'), hg = H.put('op:Hill Giant');
+  g.pilot.wantsOptional = () => true;
+  H.cast('me:Territorial Aetherkite');
+  const tk = g.bf.find(o => o.def.name === 'Territorial Aetherkite');
+  check('Aetherkite alive; my Grizzly Bears died too', tk && tk.zone === 'battlefield' && gb.zone !== 'battlefield', [tk && tk.zone, gb.zone]);
+  check('Gray Ogre died; Hill Giant has 2 damage', go.zone === 'graveyard' && hg.zone === 'battlefield' && hg.damage === 2, [go.zone, hg.zone, hg.damage, H.log(/Aetherkite|energy|damage/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Insatiable Frugivore: enters: a Food, then may exile three graveyard cards to repeat; {3}{B}, sacrifice X Foods: creatures you control get +X/+0 and menace');
+row('Insatiable Frugivore: six cards in graveyard: three Foods; sacrifice two: +2/+0 and menace', () => {
+  const H = mk({ me: ['Insatiable Frugivore', 'Grizzly Bears', 'Island', 'Forest', 'Swamp', 'Mountain', 'Plains', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (const n of ['Island', 'Forest', 'Swamp', 'Mountain', 'Plains', 'Gray Ogre']) H.put('me:' + n, 'graveyard');
+  const gb = H.put('me:Grizzly Bears');
+  g.pilot.wantsOptional = () => true;
+  H.cast('me:Insatiable Frugivore', { keepTurn: true });
+  const foods = () => g.bf.filter(o => /Food/.test(o.def.name));
+  check('three Foods; graveyard empty', foods().length === 3 && g.you.graveyard.length === 0, [foods().length, g.you.graveyard.map(o => o.def.name), H.log(/Frugivore|Food|exile/i, 8)]);
+  g.pilot.chooseSacX = () => 2;
+  H.activate('me:Insatiable Frugivore', 0, { pool: ['B', 'C', 'C', 'C'], keepTurn: true });
+  check('one Food left', foods().length === 1, foods().length);
+  check('Bears 4/2 with menace', H.pt('me:Grizzly Bears') === '4/2' && H.kws('me:Grizzly Bears').includes('menace'), [H.pt('me:Grizzly Bears'), H.kws('me:Grizzly Bears')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Ground Seal: enters: draw; cards in graveyards cannot be targeted');
+row("Ground Seal: draws; my Raise Dead finds no target in op's or my graveyard", () => {
+  const H = mk({ me: ['Ground Seal', 'Raise Dead', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant', 'graveyard');
+  const h0 = g.you.hand.length;
+  H.cast('me:Ground Seal');
+  check('drew one', g.you.hand.length === h0 + 1, [g.you.hand.length - h0]);
+  H.put('me:Raise Dead', 'hand'); H.cast('me:Raise Dead', { aim: 'me:Hill Giant' });
+  check('Hill Giant stays in the graveyard', hg.zone === 'graveyard', [hg.zone, H.log(/Raise Dead|target/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Grudge Keeper: players finish voting: each opponent who voted for a choice you did not vote for loses 2 life');
+row('Grudge Keeper: Capital Punishment, I vote death, ops vote taxes: each op loses 2', () => {
+  const H = mk({ me: ['Grudge Keeper', 'Capital Punishment'], op: ['Hill Giant'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  H.put('me:Grudge Keeper'); H.put('op:Hill Giant'); H.put('op2:Gray Ogre');
+  const op = H.G('op'), op2 = H.G('op2');
+  for (const s of ['me', 'op', 'op2']) H.G(s).pilot.chooseVote = (vh, src, V) => (s === 'me' ? V.opts.find(o => /death/i.test(o)) : V.opts.find(o => /tax/i.test(o))) || V.opts[0];
+  const l0 = [op.you.life, op2.you.life];
+  H.cast('me:Capital Punishment');
+  check('each op lost 2 from Grudge Keeper', op.you.life === l0[0] - 2 && op2.you.life === l0[1] - 2, [l0, op.you.life, op2.you.life, H.log(/vote|Grudge|loses/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Zagras, Thief of Heartbeats: costs {1} less per party creature; flying, deathtouch, haste; other creatures you control have deathtouch; a creature you control deals combat damage to a planeswalker: destroy it');
+row("Zagras: Grizzly Bears has deathtouch; Bears attacks op's Jace and deals damage: Jace destroyed", () => {
+  const H = mk({ me: ['Zagras, Thief of Heartbeats', 'Grizzly Bears'], op: ['Jace Beleren'], op2: [] }, { ai: true, cards });
+  H.put('me:Zagras, Thief of Heartbeats'); const gb = H.put('me:Grizzly Bears'); gb.sick = false;
+  const jc = H.put('op:Jace Beleren', 'battlefield', { loyalty: 5 });
+  check('Bears has deathtouch', H.kws('me:Grizzly Bears').includes('deathtouch'), H.kws('me:Grizzly Bears'));
+  H.turn('me', { attack: [['me:Grizzly Bears', 'op:Jace Beleren']] });
+  check('Jace destroyed', jc.zone === 'graveyard', [jc.zone, jc.loyalty, H.log(/Jace|Zagras|destroy/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Kusari-Gama: equipped creature has {2}: +1/+0; equipped creature deals damage to a blocking creature: that much damage to each other creature defending player controls');
+row("Kusari-Gama on Hill Giant: Gray Ogre blocks, takes 3; op's Grizzly Bears and Llanowar Elves take 3 too", () => {
+  const H = mk({ me: ['Kusari-Gama', 'Hill Giant'], op: ['Gray Ogre', 'Grizzly Bears', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant'); hg.sick = false; const kg = H.put('me:Kusari-Gama');
+  kg.attachedTo = hg; H.G('me').dirty(); H.settle();
+  const go = H.put('op:Gray Ogre'), gb = H.put('op:Grizzly Bears'), le = H.put('op:Llanowar Elves');
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Gray Ogre': 'me:Hill Giant' } } });
+  check('Gray Ogre, Grizzly Bears and Llanowar Elves all died', [go, gb, le].every(o => o.zone !== 'battlefield'), [[go, gb, le].map(o => o.zone), H.log(/Kusari|damage/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
