@@ -3749,6 +3749,17 @@ row('Cold Storage: {3} exiles my Gray Ogre with it; sacrificing it returns the O
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Treva, the Renewer hits op: I pay {2}{W}, choose a color and gain 1 life per permanent of that color (every battlefield)', () => {
+  const H = mk({ me: ['Treva, the Renewer', 'Plains', 'Gray Ogre'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const tv = H.put('me:Treva, the Renewer'); tv.sick = false; H.put('me:Gray Ogre'); H.put('op:Grizzly Bears');
+  for (let i = 0; i < 3; i++) { const p = g.newObj(g.you.library.find(o => o.def.name === 'Plains').def, 'gone'); g.you.battlefield.push(p); p.zone = 'battlefield'; } g.dirty(); H.settle();
+  const l0 = g.you.life;
+  H.turn('me', { attack: [['me:Treva, the Renewer', 'op']] });
+  const c = tv.chosenColor, n = c ? H.t.games.flatMap(h => h.bf.filter(o => ((h.chars(o).colors || o.def.colors || [])).includes(c))).length : -1;
+  check('paid, a colour chosen, life = that many', !!c && n > 0 && g.you.life - l0 === n, [c, n, g.you.life - l0, H.log(/Treva|chooses|gain/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
