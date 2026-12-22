@@ -3461,6 +3461,16 @@ row('Exuberant Wolfbear attacks: Elite Vanguard (a Human) is base 4/4 for the tu
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Gideon\'s Intervention naming Hill Giant: op\'s attacking Hill Giant deals me nothing; a Gray Ogre deals 2', () => {
+  for (const nm of ['Hill Giant', 'Gray Ogre']) {
+    const H = mk({ me: ['Gideon\'s Intervention'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const gi = H.put('me:Gideon\'s Intervention'); gi.chosenName = 'Hill Giant'; const a = H.put('op:' + nm); a.sick = false; H.settle();
+    const l0 = g.you.life; H.turn('op', { attack: [['op:' + nm, 'me']] });
+    check(nm + (nm === 'Hill Giant' ? ': prevented' : ': 2 damage'), l0 - g.you.life === (nm === 'Hill Giant' ? 0 : 2), [l0 - g.you.life, H.log(/prevent|damage/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
