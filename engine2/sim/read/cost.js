@@ -110,7 +110,7 @@ function costX(k, body, ac, def) {
 const PAYS = new Set(['sacrifice', 'discard', 'pay_life', 'tap_untapped', 'exile_gy', 'return_hand', 'cost_x']);
 function payOf(ac, out, t) {
   if (out.kind === 'life_or_mana') return 'group';
-  if (out.kind === 'reveal' || out.kind === 'behold' || out.kind === 'blight' || out.kind === 'exile_bf' || out.kind === 'forage' || out.kind === 'waterbend') return out.kind;
+  if (out.kind === 'reveal' || out.kind === 'behold' || out.kind === 'blight' || out.kind === 'exile_bf' || out.kind === 'forage' || out.kind === 'waterbend' || out.kind === 'choose_type') return out.kind;
   if (PAYS.has(out.kind)) return out.kind;
   if (out.kind) return 'none';
   if (ac.kind === 'kicker' || /\byou may\b/i.test(t) || /^gift\b/i.test(t)) return 'none';
@@ -177,7 +177,9 @@ function readAdd(ac, t, def) {
     if (KICK_MANA.test(t) || /^kicker$/i.test(t)) return { kind: /^multikicker/i.test(t) ? 'multikicker' : 'kicker' };
     if (/\{x\}/i.test(t)) return { kind: 'kicker', x: true };
     // T326: a kicker of parts, not mana (read/keyword.js SPECIAL.kicker parts; Game#castable kickParts, #cast pays them)
-    if (/^kicker\b/i.test(t) && def && def.keywords && def.keywords.has && def.keywords.has('kicker')) { const kr = require('./keyword').kw(def, 'kicker'); if (kr && !kr.unread && (kr.parts || []).length) return { kind: 'kicker', parts: true }; }
+    // (e3 Goblin Barrage: the data's text is the cost alone, "Sacrifice an artifact or Goblin", which the keyword's own line holds)
+    if (def && def.keywords && def.keywords.has && def.keywords.has('kicker')) { const kr = require('./keyword').kw(def, 'kicker');
+      if (kr && !kr.unread && (kr.parts || []).length && (/^kicker\b/i.test(t) || (kr.line && new RegExp('^kicker\\s*[—–-]\\s*' + t.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.?(?:\\s*\\(|$)', 'i').test(String(kr.line).trim())))) return { kind: 'kicker', parts: true }; }
     return { unread: 'non-mana kicker: ' + t };
   }
   if (/^delve\b|^each card you exile from your graveyard while casting this spell pays for/i.test(t)) return { kind: 'keyword', kw: 'delve' };
@@ -279,6 +281,8 @@ function readAdd(ac, t, def) {
   // controller chooses (Game#cast obj.addPaid, 601.2h); branch.js 'paid' what 'additional' reads "if this spell's additional cost was paid"
   { const sc = /^(?:as an additional cost to cast this spell, )?you may sacrifice an? (artifact|creature|enchantment|land|permanent)\.?$/i.exec(t.trim());
     if (sc) return { kind: 'opt_kw', act: 'sac', type: sc[1].toLowerCase() === 'permanent' ? null : sc[1].toLowerCase(), n: 1 }; }
+  // e3 (Caller of the Hunt): "As an additional cost to cast this spell, choose a creature type.": chosen as it is cast (Game#cast obj.chosenType)
+  if (/^(?:as an additional cost to cast this spell, )?choose a creature type\.?$/i.test(t.trim())) return { kind: 'choose_type' };
   if (/\byou may\b/i.test(t)) return { unread: 'optional additional cost: ' + t };
   if (ac.alt && ac.kind === 'pay_mana') return { kind: 'pay_mana' };                            // T27: the mana way of an "or" line (Game#castable plans it)
   const p = plainAdd(ac, t, def);
@@ -740,6 +744,9 @@ function turnCutWords(e, text) {
 function readReduction(e, a, def) {
   const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
   if (a.kind === 'static') { const cf = cmdrFirstOf(at); if (cf) return cf; }
+  // e3e415 (Advancing the Spirit): "You may pay {0} rather than pay the power-up cost of the first power-up ability you activate
+  // during each of your turns" (read/activated.js othersCuts free; Game#activatable cost)
+  if (/^you may pay \{0\} rather than pay the power-up cost of the first power-up ability you activate during each of your turns\.?$/i.test(trim(at))) return { scope: 'ability', by: 'activated', kind: 'power-up', free: true };
   if (a.kind === 'static') { const df = defilerOf(at); if (df) return df; }
   // trip3 (Heart of Kiran): "You may remove a loyalty counter from a planeswalker you control rather than pay ~'s crew cost.": its crew
   // cost paid another way (Game#crew opts.loyaltyFrom; pilot.js crew takes it when its creatures cannot crew)

@@ -411,6 +411,10 @@ function family(s) {
   // T326: "the greatest amount of damage dealt by a source to a permanent or player this turn" (Impact Resonance): the largest one
   // record of damage this turn (Game#damage records: Table maxDmg)
   if (/^the greatest amount of damage dealt by a source to a permanent or player this turn$/.test(s)) return { what: 'maxDmgTurn' };
+  // e3e415 (Starfleet Communicator): "the number of other creatures you control with a Communicator attached to them": a subtype of the
+  // permanents attached to them (filter.js ownAmount; "other": not the creature whose ability it is)
+  if (/^(?:for each|the number of) modified creatures? you controlled as you cast this spell$/.test(s)) return { what: 'castModN' };   // e3e415 (Lethal Exploit: Game#cast obj.castModN)
+  { const am = /^the number of other creatures you control with an? ([a-z]+) attached to them$/.exec(s); if (am) return { what: 'attachedSubN', sub: am[1] }; }
   if (/^the highest life total among (?:your )?opponents$/.test(s)) return { what: 'lifeMax', opp: true };   // T216: Malignus (living opponents only)
   // ("other attacking creatures": T22's reading below, other than the source)
   if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness) among ()attacking creatures$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: 'attacking creatures', attacking: true };
@@ -1132,7 +1136,7 @@ const OWN = [
   r => (r.what === 'count' && (r.count === 'pp' || r.count === 'named' || r.count === 'distinct')) || r.what === 'colours' || (r.what === 'sum' && !r.unread),   // T47 (filter.js ownAmount)
   r => !!r.t22,   // T22 (filter.js ownAmount)
   r => r.what === 'dmgTurn' || r.what === 'diceDistinct',   // T220 (filter.js ownAmount)
-  r => r.what === 'maxDmgTurn' || r.what === 'colorsIt' || r.what === 'dealtWay' || r.what === 'notedMax' || r.what === 'storedMode',   // T326 (filter.js ownAmount)
+  r => r.what === 'attachedSubN' || r.what === 'castModN' || r.what === 'maxDmgTurn' || r.what === 'colorsIt' || r.what === 'dealtWay' || r.what === 'notedMax' || r.what === 'storedMode',   // T326 (filter.js ownAmount)
   r => r.what === 'lifeMax' || (r.what === 'count' && (r.count === 'libSize' || r.count === 'attackingYou')) || (r.what === 'among' && r.attacking),   // T21
   r => r.what === 'castMv',   // T6
   r => r.what === 'castMaxMv',   // T326
@@ -1160,6 +1164,11 @@ function read(n) {
   if (Object.prototype.hasOwnProperty.call(n, 'rda')) return n.rda;
   let r = readOf(n);
   if (r && r.unread) { let m = null; try { m = moreRead(n); } catch (_) { m = null; } if (m) r = m; }   // T274
+  // e3 (Maelstrom Muse): "where X is this creature's power as this ability resolves": counted as it resolves anyway (608.2h), so the
+  // words before "as this ability resolves" are the amount
+  if (r && (r.unread || r.what === 'special') && /\s+as this ability resolves$/i.test(String(n.formula || ''))) {
+    let r2 = null; try { r2 = readOf(Object.assign({}, n, { kind: n.kind === 'x' ? 'variable' : n.kind, formula: String(n.formula).replace(/\s+as this ability resolves$/i, '') })); } catch (_) { r2 = null; }
+    if (r2 && !r2.unread && r2.what !== 'special') r = r2; }
   try { Object.defineProperty(n, 'rda', { value: r, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
   return r;
 }

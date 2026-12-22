@@ -33,6 +33,10 @@ function interpretText(text) {
   // c5c34c (Kira Nerys, Firebrand: "Whenever another creature you control enters, it gets +1/+1"): the data's gloss of "it", the
   // creature the trigger heard enter (effects.js passes it as ref); with no event object, the words choose nothing more
   eat(/^\s*it \(the entering creature\)\s*$/g, (g, o, src, ref) => !ref || o === ref);
+  // (e3 Detention Vortex: "enchanted permanent's activated abilities": the ban's subject is the enchanted permanent; read/restriction.js reads the ban)
+  eat(/(?<=\benchanted (?:permanent|creature|artifact|land))'s activated abilities$/g, null);
+  // (e3 Treva, the Renewer: "each permanent of that color": the colour its ability chose as it resolved, kept on the source (effects.js choose))
+  eat(/^\s*of that colou?r\s*$/g, (g, o, src) => !!(src && src.chosenColor) && (((o.zone === 'battlefield' ? (o.home || g).chars(o).colors : null) || o.def.colors || []).includes(src.chosenColor)));
   // c5c34c (Delirium: "Cast this spell only during an opponent's turn. Tap target creature that player controls."): the data's own
   // gloss of "that player", the active player (eaten first: "that player controls" alone is RF3's) (an opponent: the spell is cast only on their turn)
   eat(/\bthat player controls \(the opponent whose turn it is\)/g, (g, o, src) => { const h = o.home || g, me = (src && src.home) || null; return g.table ? !!g.table.active && h === g.table.active && h !== (me || g) : g.phase === 'opp' && h !== g; });   // (matched from the object's seat: the caster is the spell's)
@@ -273,6 +277,9 @@ function interpretText(text) {
   // T23 (Steel Hellkite): "each nonland permanent … whose controller was dealt combat damage by this creature this turn": the
   // players the source hit in combat this turn (Game#noteDealt cdmgTo), the permanent's controller among them
   eat(/\bwhose controller was dealt combat damage by (?:this creature|~) this turn\b/g, (g, o, src) => { const k = g.table ? g.table.turnId() : g.turnKey, c = o.home || g; return !!(src && src.cdmgTo && src.cdmgTo.key === k && [...src.cdmgTo.to].some(p => p === c || p.game === c)); });
+  // e3 (Seasinger): "target creature whose controller controls an Island": that controller has a permanent of that land subtype
+  { const wm = /\bwhose controller controls an? (plains|island|swamp|mountain|forest)\b/.exec(rest);
+    if (wm) eat(/\bwhose controller controls an? (?:plains|island|swamp|mountain|forest)\b/g, (g, o) => { const c = o.home || g; return c.bf.some(x => x.zone === 'battlefield' && hasSub(c, x, wm[1])); }); }
   // T326 (Admiral Beckett Brass): "controlled by a player who was dealt combat damage by three or more Pirates this turn": the
   // Pirates on the battlefield that hit that player in combat this turn (Game#noteDealt cdmgTo)
   eat(/\bcontrolled by a player who was dealt combat damage by (two|three|four|five|\d+) or more ([a-z]+?)s this turn\b/g, (g, o, src) => { const m = /\bdealt combat damage by (two|three|four|five|\d+) or more ([a-z]+?)s this turn\b/.exec(key); if (!m) return false;
@@ -1670,6 +1677,11 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'storedMode') { const o = (ctx && (ctx.obj || ctx.src)) || null; const ds = (o && o.storedDice) || []; const c = new Map(); for (const d of ds) c.set(d, (c.get(d) || 0) + 1); return ds.length ? Math.max(...c.values()) : 0; }   // T326 (Centaur of Attention)
   if (r.what === 'notedMax') { const o = (ctx && (ctx.obj || ctx.src)) || null; const k = g.table && g.table.turnId ? g.table.turnId() : g.turnKey; return o && o.noted && o.noted.k === k ? o.noted.max : 0; }   // T326 (Bell Borca: Game#noteExiled)
   if (r.what === 'colorsIt') { const o = ctx && ctx.obj; return o && o.def ? new Set(((o.home || g).chars(o).colors || o.def.colors || [])).size : 0; }   // T326 (Jared Carthalion)
+  if (r.what === 'castModN') { const sp = [ctx && ctx.src, ctx && ctx.spell].find(x => x && x.castModN != null); return sp ? sp.castModN : 0; }   // e3e415 (Lethal Exploit; Game#cast)
+  if (r.what === 'attachedSubN') {   // e3e415 (Starfleet Communicator; read/amount.js)
+    const me = ctx && (ctx.src || ctx.obj), h = (me && me.home) || g, all = h.table ? h.table.games.flatMap(x => x.bf) : h.bf;
+    return h.bf.filter(o => o !== me && o.zone === 'battlefield' && !o.phasedOut && (o.home || h) === h && h.isCreature(o) && all.some(x => x.attachedTo === o && x.zone === 'battlefield' && hasSub(x.home || h, x, r.sub))).length;
+  }
   if (r.what === 'maxDmgTurn') { const T = g.table || g, k = g.table ? g.table.turnId() : g.turnKey; return T.maxDmg && T.maxDmg.key === k ? T.maxDmg.n : 0; }   // T326 (Impact Resonance)
   if (r.what === 'lifeMax') return Math.max(...(g.table ? g.table.games.filter(h => !h.eliminated) : [g]).map(h => h.you.life));
   if (r.what === 'among' && r.attacking) {
@@ -2659,6 +2671,8 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'opp_piles': return !!(ctx && ctx.pileTake);   // T326 (Boneyard Parley): effects.js runList separated them
     case 'searched_not_named': { const c = ctx && [].concat(ctx.last || [])[0]; if (!c || !c.def || !ctx.tpName) return false; return c.def.types.has(rd.type) && c.def.name !== ctx.tpName; }   // T326 (Sphinx Ambassador)
+    // e3 (Grinning Totem, Elkin Lair): the card the permission is for is still in exile (played, it left)
+    case 'unplayed': { const c = ctx && [].concat(ctx.last || [], ctx.exiled || []).find(o => o && o.def); return c ? c.zone === 'exile' : undefined; }
     case 'bid_won': if (ctx && ctx.announcing) return true; return ctx && ctx.bidWon != null ? !!ctx.bidWon : undefined;   // T326 (Mages' Contest: as it is cast, the counter's target is chosen, 601.2c)
     case 'secret_match': return ctx && ctx.secretMatch != null ? !!ctx.secretMatch : undefined;   // T326 (Expert-Level Safe)
     case 'self_dealt_pl': { const o = src || (ctx && ctx.src), ev = ctx && ctx.evt, v = ev && ev.victim; if (!o || !v) return undefined; const k = g.dmgKey(); return (o.dealtPlKey === k && o.dealtPl ? o.dealtPl.get(v.game || v) || 0 : 0) >= rd.n; }   // trip3 (Vessel of the All-Consuming)
@@ -3301,7 +3315,7 @@ function evalRd(g, rd, ctx, src) {
     case 'self_zone': { const nm = lc(src && src.def && src.def.name); if (!src || !(nm === rd.name || nm.split(',')[0] === rd.name || /^this [a-z]+$/.test(rd.name))) return undefined; return rd.zones.includes(src.zone) && (rd.zones.includes('battlefield') && src.zone === 'battlefield' ? (src.home || g) === g : true); }
     case 'any_none': return (g.table ? g.table.games.filter(h => !h.over && !h.dead && !h.eliminated) : [g]).some(h => !h.bf.some(o => !o.phasedOut && (rd.what === 'creature' ? h.isCreature(o) : o.def.types.has(rd.what))));   // T117 (Sothera)
     case 'gy_kw': return g.you.graveyard.some(o => o.def.isCreature && o.def.keywords && o.def.keywords.has(rd.kw));   // T117 (Bleeding Effect): the card's own printed keyword
-    case 'any_hand_empty': return (g.table ? g.table.games.filter(h => !h.over && !h.dead) : [g]).some(h => h.you.hand.length === 0);
+    case 'any_hand_empty': { const hs = g.table ? g.table.games.filter(h => !h.over && !h.dead) : [g]; return rd.every ? hs.every(h => h.you.hand.length === 0) : hs.some(h => h.you.hand.length === 0); }
     case 'any_gy': { const r = (g.table ? g.table.games : [g]).some(h => h.you.graveyard.length >= rd.n); return rd.neg ? !r : r; }   // T167: any player's graveyard (T326: or unless)
     case 'exile_count': return (g.table ? g.table.games : [g]).reduce((k, h) => k + h.you.exile.length, 0) >= rd.n;
     case 'x_library': {   // Thassa's Oracle (devotion as X)

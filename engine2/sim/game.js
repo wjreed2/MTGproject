@@ -1751,6 +1751,17 @@ class Game {
     // T326 (Tibalt, Cosmic Impostor; read/replacement.js as_enter_emblem): "As ~ enters, you get an emblem with …": as it enters, no stack
     for (const rec of obj.def.replacements || []) if (rec && rec.a && /\bemblem\b/i.test(rec.a.text || '') && RR.read(rec, obj.def).form === 'as_enter_emblem') effects.run(this, rec.a.effects, { src: obj, ability: rec.a, abilityText: rec.a.text });                                             // 613.7: its timestamp (read by blank.js: what it gives others, before or after)
     this.exercise(obj.def);
+    // e3 (Land Equilibrium; read/replacement.js land_equilibrium): a land put onto this player's battlefield while they control at
+    // least as many lands (the new one not counted) as an opponent with the enchantment: they then sacrifice a land of their choice
+    if (obj.def.isLand && this.table) {
+      const RRP = require('./read/replacement'), mine = this.bf.filter(o => o !== obj && o.def.isLand && o.zone === 'battlefield').length;
+      for (const h of this.table.games) if (h !== this && !h.eliminated && mine >= h.bf.filter(o => o.def.isLand && o.zone === 'battlefield').length)
+        for (const eq of h.bf) if (eq.zone === 'battlefield' && (eq.def.replacements || []).some(r => r && r.a && RRP.LAND_EQ.test(String(r.a.text || '').toLowerCase().trim().replace(/\.$/, '')))) {
+          const cands = this.bf.filter(o => o.def.isLand && o.zone === 'battlefield'); if (!cands.length) break;
+          const pick = [].concat((this.pilot.chooseSacrifice ? this.pilot.chooseSacrifice(this, cands.slice(), 1, eq) : null) || []).find(o => cands.includes(o)) || cands[0];
+          this.note(`    ${eq.def.name}: ${this.name} sacrifices a land`); this.sacrifice(pick);
+        }
+    }
     // A creature spell cast by suspend gains haste until you lose control of it (702.62a)
     if (obj.suspendHaste) { if (obj.suspendHaste === this) this.addMod(obj, { kw: 'haste', suspend: true }); obj.suspendHaste = null; }
     // T8: "If you cast a creature spell this way, it gains haste until end of turn" (Thundermane Dragon; Game#castFromOptions)
@@ -1774,6 +1785,7 @@ class Game {
     // P48: "As this enters, choose a color / a creature type / a card name / a number / a card type" (614.12; read/choose.js
     // def.rdChoose): made as it enters, kept on this object while it stays (a new object chooses again, 400.7).
     obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = obj.chosenParity = obj.chosenKws = obj.chosenColors = obj.chosenPerm = null;
+    if (obj.castType) { const dm = (obj.moves || 0) - obj.castType.moves; if (dm >= 1 && dm <= 2) obj.chosenType = obj.castType.ty; obj.castType = null; }   // (e3 Caller of the Hunt: the type chosen as it was cast: onto the stack and from it, no other move)
     if (obj.pregameColor) obj.chosenColor = obj.pregameColor;   // T326 (Clara Oswald): chosen before the game began, for the whole game (Game#openingHandActions)
     obj.secret = null;   // T344: which of its choices are still secret (choose.js secret; read/activated.js reveal_choice shows one)
     for (const c of RCH.enterChoices(obj.def)) {
@@ -4354,7 +4366,7 @@ class Game {
           if (rdX.unread) { if (event === ev0 && evt.controller !== 'opp') this.skip(src.def.frontName || src.def.name, ev0 + ' trigger not read: ' + rdX.unread); continue; }
           if (event !== hear && !(ev0 === 'exiled' && rdX.phased && event === 'phased_out')) continue;   // (trip3 The War Doctor: its phasing batches too)
           const own = evt.obj === src && evt.controller !== 'opp';
-          if (!onBf && !(own && ((ev0 === 'exiled' && rdX.form === 'obj') || (ev0 === 'state_trigger' && rdX.left && evt.left) || (ev0 === 'activates_ability' && rdX.self) || (ev0 === 'counter_removed' && rdX.zone === 'exile'))) && !(ev0 === 'state_trigger' && rec.gy && src.zone === 'graveyard') && !(src.emblem && src.zone === 'command')) continue;   // (T321: an emblem's / a delayed trigger's: from the command zone, Jaya's Phoenix)
+          if (!onBf && !(own && ((ev0 === 'exiled' && rdX.form === 'obj') || (ev0 === 'state_trigger' && rdX.left && evt.left) || (ev0 === 'activates_ability' && rdX.self) || (ev0 === 'counter_removed' && rdX.zone === 'exile'))) && !((ev0 === 'state_trigger' || ev0 === 'activates_ability') && rec.gy && src.zone === 'graveyard') && !(src.emblem && src.zone === 'command')) continue;   // (T321: an emblem's / a delayed trigger's: from the command zone, Jaya's Phoenix)
           if (ev0 === 'turn_ends') { if (!R.fought(rdX, evt, src, this)) continue; }
           else if (!R.fits(this, rdX, evt, src, F, event)) continue;
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
@@ -5434,7 +5446,9 @@ class Game {
       }
     }
     // Delayed "whenever … deals combat damage … this turn / this combat" triggers an ability or spell made (Game#armLater)
-    for (const d of this.laterTrigs('dmg')) for (const evt of DE.instances(this, d.src, d.rec, b)) {
+    // (e3e415 Shriveling Rot: an effect's own test, effects.js destroy 'eot_dealt')
+    for (const d of this.laterTrigs('dmg')) if (d.fire) d.fire(b);
+    for (const d of this.laterTrigs('dmg')) if (!d.fire) for (const evt of DE.instances(this, d.src, d.rec, b)) {
       if (d.bound && !(evt.obj && d.bound.has(evt.obj) && d.bound.get(evt.obj) === (evt.obj.moves || 0))) continue;
       evt.event = d.rec.a.trigger.event; this.queue.push({ src: d.src, rec: d.rec, evt, carry: d.carry || undefined });
     }
@@ -5927,6 +5941,21 @@ class Game {
   umbraSave(obj, canRegen) {
     const auras = [];
     for (const h of this.table ? this.table.games : [this]) for (const a of h.bf) if (a.attachedTo === obj && a.zone === 'battlefield' && (h.hasKw(a, 'umbra armor') || h.hasKw(a, 'totem armor'))) auras.push(a);
+    // e3 (Crackling Emergence): "If enchanted land would be destroyed, instead sacrifice this Aura and that land gains indestructible
+    // until end of turn" (read/sacrifice_forced.js auraSaveOf): the same choice among the Auras that replace it
+    const SF = require('./read/sacrifice_forced'), saves = [];
+    for (const h of this.table ? this.table.games : [this]) for (const a of h.bf) if (a.attachedTo === obj && a.zone === 'battlefield' && SF.auraSaveOf(a.def)) saves.push(a);
+    if (!auras.length && saves.length) {
+      const ctl0 = obj.home && obj.home.pilot ? obj.home : this;
+      const pick = saves.length === 1 && !canRegen ? saves[0] : (ctl0.pilot.chooseUmbra ? ctl0.pilot.chooseUmbra(ctl0, obj, saves, canRegen) : saves[0]);
+      if (!pick) return false;
+      const ah = pick.home || this;
+      this.note(`    ${pick.def.name}: ${obj.def.name} is not destroyed; ${pick.def.name} is sacrificed and ${obj.def.name} gains indestructible until end of turn`);
+      ah.sacrifice ? ah.sacrifice(pick) : ah.move(pick, 'graveyard');
+      require('./layers').add(obj.home || this, obj, { kws: ['indestructible'] }, 'eot', pick);
+      (obj.home || this).dirty();
+      return true;
+    }
     if (!auras.length) return false;
     const ctl = obj.home && obj.home.pilot ? obj.home : this;                     // the enchanted permanent's controller chooses (616.1)
     const pick = auras.length === 1 && !canRegen ? auras[0] : (ctl.pilot.chooseUmbra ? ctl.pilot.chooseUmbra(ctl, obj, auras, canRegen) : auras[0]);
@@ -6487,6 +6516,16 @@ class Game {
         if (rd.t.sorcery) { const T = this.table, st = T ? T.stack.filter(x => x !== this._payFor && (x.obj || x) !== this._payFor) : [];
           if (T ? !(T.active === this && (this.phase === 'main1' || this.phase === 'main2') && !st.length && !this.combat) : !(this.phase === 'main1' || this.phase === 'main2')) return false; }
         pays.push(() => { if (obj.zone === 'battlefield') { this.note(`    ${obj.def.name}: returns to its owner's hand for mana`); this.move(obj, 'hand'); } });   // (as Game#activate's returnSelf)
+        continue;
+      }
+      // e3 (Cadaverous Bloom: "Exile a card from your hand: Add {B}{B} or {G}{G}."): a card of the hand other than the spell being
+      // paid for, chosen as the mana is used (the AI only one it would discard anyway: pilot.wantsDiscard / chooseDiscard)
+      if (p.k === 'exile_card' && p.zone === 'hand' && !(p.words || []).length) {
+        const cands = () => this.you.hand.filter(o => o !== obj && o !== this._payFor);
+        if (!cands().length) return false;
+        if (!this.isHuman && !this.pilot.wantsDiscard(this, 1)) return false;
+        pays.push(() => { const cs = cands(); const pick = [].concat(this.pilot.chooseDiscard(this, 1, null, { only: o => cs.includes(o) }) || []).find(o => cs.includes(o)) || cs[0];
+          if (pick) { this.note(`    ${obj.def.name}: exiles ${pick.def.name} from the hand for mana`); this.move(pick, 'exile'); } });
         continue;
       }
       if (p.k === 'tap_others' && p.power) return null;   // T326: a total-power tap cost (Mossbridge Troll) is no mana ability's
@@ -7925,6 +7964,7 @@ class Game {
       // T326 (read/cost.js 'blight'): blight a creature you control, or pay the mana instead (the AI pays when it has no creature
       // that survives the counters, or none at all)
       if (ard.pay === 'exile_bf') { if (!this.exileBfCands(ard, obj).length) return null; continue; }   // T326 (read/cost.js 'exile_bf')
+      if (ard.pay === 'choose_type') continue;   // (e3 Caller of the Hunt: chosen as it is cast, Game#cast)
       if (ard.pay === 'waterbend') { if (ard.n === 'x') { cost.x = (cost.x || 0) + 1; waterX = true; continue; } if (mode !== 'free') { cost.generic += ard.n; waterN += ard.n; } continue; }   // (e2 Crashing Wave: waterbend {X} is the spell's X)   // T326 (Benevolent River Spirit): helpers below, before the plan
       if (ard.pay === 'blight') {
         const cr = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o) && (o.home || this) === this);
@@ -8452,6 +8492,15 @@ class Game {
       this.combat.bands.push(band);
       this.note(`  ${band.map(o => o.def.name).join(', ')} attack in a band`);
     }
+    // (e3 "bands with other legendary creatures", 702.22c: every legendary creature attacking that player, when one of them has it,
+    // in one band; never a creature already in a banding band)
+    const leg = o => !!(o.def.supertypes && o.def.supertypes.has('legendary')), inBand = o => this.combat.bands.some(b => b.includes(o));
+    const legP = new Map(); for (const o of attackers) { if (!this.isCreature(o) || !leg(o) || !at(o) || walker(o) || inBand(o)) continue; const p = at(o); if (!legP.has(p)) legP.set(p, []); legP.get(p).push(o); }
+    for (const [, ls] of legP) {
+      if (ls.length < 2 || !ls.some(o => this.chars(o).keywords.has('bands with other legendary'))) continue;
+      this.combat.bands.push(ls);
+      this.note(`  ${ls.map(o => o.def.name).join(', ')} attack in a band (bands with other legendary creatures)`);
+    }
   }
   /** trip3 (banding): the band `o` attacks in this combat, or null. */
   bandOf(o) { const c = this.combat; return (c && c.bands && c.bands.find(b => b.includes(o))) || null; }
@@ -8968,6 +9017,9 @@ class Game {
     // T101: "the greatest power among creatures you controlled as you cast this spell" (Lifestream's Blessing): the creatures'
     // values as the spell is cast (read/amount.js among 'castCreatures', filter.js quantity), not as it resolves
     obj.castCreatures = /\bcreatures you control(?:led)? as you cast this spell\b/i.test(d.text || '') ? this.bf.filter(o => o !== obj && this.isCreature(o)).map(o => { const ch = this.chars(o); return { power: ch.power, toughness: ch.toughness, mv: o.def.mv || 0 }; }) : null;
+    // e3e415 (Lethal Exploit): "for each modified creature you controlled as you cast this spell" (700.9: a counter on it, or an
+    // Equipment / Aura attached to it): how many as it is cast (read/amount.js castModN, filter.js ownAmount)
+    obj.castModN = /\bfor each modified creature you controlled as you cast this spell\b/i.test(d.text || '') ? this.bf.filter(o => o !== obj && o.zone === 'battlefield' && (o.home || this) === this && this.isCreature(o) && ((!!o.counters && Object.values(o.counters).some(v => v > 0)) || this.bf.some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura)))).length : undefined;
     // Gift: "You may promise an opponent a gift as you cast this spell" — the pilot (or the person) decides here.
     obj.gift = false;
     { const gi = (d.additional || []).find(ac => /^gift\b/i.test(ac.text || ''));
@@ -9030,6 +9082,13 @@ class Game {
         }
         if (ard.act === 'blight') { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o)); if (want && cands.length) { this.payBlight(obj, { n: ard.n, cands }); obj.addPaid = true; } }
         else if (want && KA.can(this, { act: 'evidence', n: ard.n }, obj) && KA.perform(this, { act: 'evidence', n: ard.n }, obj)) obj.addPaid = true;
+        continue;
+      }
+      if (ard.pay === 'choose_type') {   // e3 (Caller of the Hunt, read/cost.js 'choose_type'): the creature type, chosen as it is cast (601.2h)
+        // (the AI: the creature type most creatures on the battlefield have, every player's; the person is asked)
+        let best = null; if (!this.isHuman) { const n = new Map(); for (const h of (this.table ? this.table.games.filter(x => !x.eliminated) : [this])) for (const o of h.bf) if (h.isCreature(o)) for (const sb of (o.def.subLc || [])) n.set(sb, (n.get(sb) || 0) + 1); for (const [k, v] of n) if (!best || v > n.get(best)) best = k; }
+        const ty = best || (this.pilot.chooseCreatureType ? this.pilot.chooseCreatureType(this, obj, { kind: 'creature_type' }) : null);
+        if (ty) { obj.chosenType = ty; obj.castType = { ty, moves: obj.moves || 0 }; this.note(`    ${d.name}: chooses ${ty}`); }
         continue;
       }
       if (ard.pay === 'exile_bf') {   // T326 (read/cost.js 'exile_bf'): exiled as it is cast, linked to this card (607.2a)
@@ -10173,6 +10232,12 @@ class Game {
       }
       // T324: "Exile an artifact card with mana value X from your graveyard" (Osgir): the mana values there are the X that can be
       // paid (the AI the largest it can afford; with {X} in the mana cost the same X, below)
+      // e3e415 (Back from the Brink): a card of that kind in the graveyard, its mana cost added below (gyPay)
+      case 'gy_paycost': {
+        const cands = this.you.graveyard.filter(o => o !== obj && gyKindOk(p.kind, o));
+        if (!cands.length) return null;
+        X({ gyPay: { cands, pick: null } }); break;
+      }
       case 'gy_mv_x': {
         const mvs = [...new Set(this.you.graveyard.filter(o => o !== obj && gyKindOk(p.kind, o)).map(o => o.def.mv || 0))].sort((p1, p2) => p2 - p1);
         if (!mvs.length) return null;
@@ -10405,6 +10470,9 @@ class Game {
     // T312: "Boast / Exhaust abilities you activate cost {1} less" (read/activated.js othersCuts) were read and never taken off
     if (rd.boast || rd.exhaust) cost.generic = Math.max(0, cost.generic - this.abilityCut(rd.boast ? 'boast' : 'exhaust', obj));
     if (rd.powerup) cost.generic = Math.max(0, cost.generic - this.abilityCut('power-up', obj));   // T326 (Hulk, Gamma Goliath)
+    // e3e415 (Advancing the Spirit): no power-up ability activated yet this turn, on my turn: {0} instead of its cost (the AI
+    // always takes it; Game#activate records the turn in puTid)
+    if (rd.powerup && this.puFreeNow()) { cost.generic = 0; cost.pips = []; }
     // K4 power-up: "Reduce the cost by its mana cost if it entered this turn": its generic part off the generic, each coloured
     // or hybrid symbol off one equal symbol (a symbol the cost lacks reduces nothing, 118.7c)
     if (rd.powerup && obj.zone === 'battlefield' && obj.enteredTid === (this.table ? this.table.turnId() : this.turnKey)) {
@@ -10459,6 +10527,14 @@ class Game {
     }
     { const gc = this.groupAbilityCut(obj, 1, isManaAbility(a)); if (gc && cost.generic + cost.pips.length > 1) cost.generic = Math.max(0, cost.generic - Math.min(gc, cost.generic + cost.pips.length - 1)); }   // (Training Grounds: never below one mana)
     { const g0 = this.groupAbilityCut(obj, 0); if (g0) cost.generic = Math.max(0, cost.generic - g0); }   // (Blossoming Tortoise: no floor, generic only)
+    if (extra && extra.gyPay) {   // e3e415: the cards whose mana cost can be paid besides this cost; the AI's choice (the costliest first)
+      const srcs = this.sourcesFor({ abilityOf: obj, rec }).filter(s => !(c.tap && s.obj === obj));
+      const plus = o => { const mc = o.def.cost || { generic: 0, pips: [] }; return Object.assign(cloneCost(cost), { generic: cost.generic + (mc.generic || 0), pips: cost.pips.concat(mc.pips || []) }); };
+      const ok = extra.gyPay.cands.filter(o => !!this._planLinked(plus(o), srcs, { abilityOf: obj, rec })).sort((p1, p2) => (p2.def.mv || 0) - (p1.def.mv || 0));
+      if (!ok.length) return null;
+      const pick = (this.isHuman ? (this.pilot.chooseExileFromGraveyard(this, ok, 1) || []).find(o => ok.includes(o)) : null) || ok[0];
+      extra.gyPay.pick = pick; const k = plus(pick); cost.generic = k.generic; cost.pips = k.pips;
+    }
     const gyX = extra && extra.gyExile && extra.gyExile.x ? extra.gyExile : null;    // "Exile X cards from your graveyard"
     if (cost.x) {
       x = Math.floor((this.available({ abilityOf: obj, rec }) + (rd.waterbend && !cost.pips.length ? this.waterHelpers(obj).length : 0) - cost.generic - cost.pips.length - (c.tap && this.sourcesFor(null).some(s => s.obj === obj) ? 1 : 0)) / cost.x);   // (e2: Waterbend {X}, Katara: each helper pays {1})
@@ -10674,6 +10750,7 @@ class Game {
         this.move(land, 'hand');
       }
     }
+    if (rd.powerup) this.puTid = this.table ? this.table.turnId() : this.turnKey;
     if (rd.powerup) { const pu = (obj.poweredUp = obj.poweredUp || {}), pn = (obj.poweredUpN = obj.poweredUpN || {}), mv = obj.moves || 0; pn[rec.idx] = pu[rec.idx] === mv ? (pn[rec.idx] || 1) + 1 : 1; pu[rec.idx] = mv; }   // K4 (T326: how many times, Wonder Man)
     if (rd.onceOnly) (obj.exhausted = obj.exhausted || {})[rec.idx] = obj.moves || 0;   // c5: "Activate only once."
     if (rd.exhaust) { (obj.exhausted = obj.exhausted || {})[rec.idx] = obj.moves || 0;   /* K4: per object (400.7) */ this.exhaustKey = this.turnKey; }
@@ -10790,6 +10867,10 @@ class Game {
     if (info.extra && info.extra.discardMvX) {
       const dm = info.extra.discardMvX;
       if (!dm.fixed) { let n = this.pilot.chooseDiscardMvX ? +this.pilot.chooseDiscardMvX(this, obj, dm.mvs, dm.st.x) : dm.st.x; if (!dm.mvs.includes(n)) n = dm.st.x; dm.st.x = n; info.x = n; info.xChosen = true; }
+    }
+    if (info.extra && info.extra.gyPay && info.extra.gyPay.pick) {   // e3e415 (Back from the Brink): the card whose cost was paid
+      const pk = info.extra.gyPay.pick;
+      if (pk.zone === 'graveyard') { this.note(`    exiles ${pk.def.name} from the graveyard`); this.move(pk, 'exile'); costExiled = [pk]; }
     }
     if (info.extra && info.extra.gyMvX) {   // T324: the card of mana value X exiled from the graveyard (the person picks among them)
       const gm = info.extra.gyMvX, xv = info.x != null && info.xChosen !== false && Number.isFinite(+info.x) ? +info.x : gm.st.x;
@@ -11723,6 +11804,11 @@ class Game {
       if (RC.read(e, rec.a, o.def).by === 'cycle_free') return true;
     }
     return false;
+  }
+  /** e3e415: a "first power-up ability you activate during each of your turns" for {0} applies now. */
+  puFreeNow() {
+    const tid = this.table ? this.table.turnId() : this.turnKey, mine = this.table ? this.table.active === this : this.phase !== 'opp';
+    return mine && this.puTid !== tid && this.bf.some(o => o.zone === 'battlefield' && !o.neutered && RA.othersCuts(o.def).some(k => k.free && k.kind === 'power-up'));
   }
   abilityCut(kind, obj) {
     let n = 0;

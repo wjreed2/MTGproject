@@ -294,6 +294,8 @@ function readWords0(s0, at, def) {
   if ((m = /^choose another player\. that player gains control of target (treasure|food|clue|blood) you control$/.exec(s))) return { form: 'give', to: 'target_opp', of: 'target', noun: m[1], dur: 'perm' };
   // "target opponent gains control of target permanent you control" (Zedruu)
   if ((m = /^target opponent gains control of target (permanent|creature|artifact|enchantment) you control$/.exec(s))) return { form: 'give', to: 'target_opp', of: 'target', noun: m[1], dur: 'perm' };
+  // e3 (Bill Ferny, Bree Swindler): "target opponent gains control of target Horse you control": a subtype (effects.js nounOk)
+  if ((m = /^target opponent gains control of target ([a-z]+) you control$/.exec(s)) && !['land', 'token', 'spell', 'card', 'player'].includes(m[1])) return { form: 'give', to: 'target_opp', of: 'target', noun: m[1], dur: 'perm' };
   // Donate / Harmless Offering / Rules of Acquisition / Blim: "target player" is the AI's opponent to give to (it is never
   // worth giving to yourself); "that player" the player the ability already names (g.thatOpp)
   if ((m = /^(?:have )?(target player|that player|target opponent) gains? control of (?:another )?target (permanent|nonland permanent|creature|artifact|enchantment|land|artifact, creature, or land) you control$/.exec(s))) return { form: 'give', to: 'target_opp', of: 'target', noun: m[2].replace(/,? or |, /g, ' or '), dur: 'perm' };   // ("you may": read/optional.js gates it)
@@ -357,6 +359,10 @@ function readWords0(s0, at, def) {
     if (/^enchanted /.test(m[1])) return { form: 'it', of: 'enchanted', dur: d.dur, untap, haste, may };   // P25b: what this Aura enchants (Frenzied Fugue)
     return { form: 'it', of: m[1] === 'that creature' || m[1] === 'that permanent' || m[1] === 'that artifact' ? 'that' : 'last', dur: d.dur, untap, haste, may };
   }
+  // e3 (Seasinger): "target creature whose controller controls an Island": the controller has a permanent of that land subtype
+  // (effects.js nounOk ctlControls)
+  let ctlControls = null;
+  s = s.replace(/^(gain control of target [a-z]+) whose controller controls an? (plains|island|swamp|mountain|forest)(?= for as long as | until |$)/, (w, h0, sub) => { ctlControls = sub; return h0; });
   // "with power 2 or less", "with mana value 3 or less": a fixed number (filter.js reads it on the data's filter)
   let qual = null; const sQ = s;
   s = s.replace(/ with (power|toughness|mana value) (\d+) or (less|greater)(?= |$)/, (w, a, b, c) => { qual = { stat: a === 'mana value' ? 'mv' : a, n: +b, cmp: c }; return ''; });
@@ -369,7 +375,7 @@ function readWords0(s0, at, def) {
     if (m[4] === "you own but don't control") return { form: 'target', dur: d.dur, whose: 'opp', n: 1, upTo: false, untap, haste, may, noun, other: false, ownNot: true };
     const whose = !m[4] ? 'any' : m[4] === 'target opponent controls' ? 'target_opp' : m[4] === 'defending player controls' ? 'defending' : m[4] === 'that player controls' ? null : 'opp';
     if (whose && !(m[2] && m[2].trim() === 'x') && new RegExp('^(?:non(?:land|creature|token) |tapped |untapped |legendary |nonlegendary )*' + PERM + '$').test(noun))
-      return Object.assign({ form: 'target', dur: d.dur, whose, n: m[2] ? num(m[2].trim()) : 1, upTo: !!m[1], untap, haste, may, noun, other: /another target/.test(s) }, qual ? { qual } : {}, totalMv != null ? { totalMv } : {});
+      return Object.assign({ form: 'target', dur: d.dur, whose, n: m[2] ? num(m[2].trim()) : 1, upTo: !!m[1], untap, haste, may, noun, other: /another target/.test(s) }, qual ? { qual } : {}, totalMv != null ? { totalMv } : {}, ctlControls ? { ctlControls } : {});
   }
   { const t = readTarget(sQ, d.dur, perOpp); if (t) return Object.assign(t, { untap, haste, may }); }
   s = s.replace(/^you gain control of all /, 'gain control of all ').replace(/^gain control of each (noncommander [a-z]+)$/, 'gain control of all $1s').replace(/ target player controls$/, ' target opponent controls');   // T217: "each noncommander creature with mana value 3 or less" (Subjugate the Hobbits; the mana value is the data's mv_cmp)

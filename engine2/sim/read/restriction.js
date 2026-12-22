@@ -841,7 +841,7 @@ function onResolution(e, at, ot, a) {
   // T326 (Gollum, Scheming Guide): "remove Gollum from combat" in "Whenever Gollum attacks, …": the card's own short name (the data
   // marks it or_self; the trigger's head names it the same)
   { const g1 = /^remove ([a-z][a-z' -]*?) from combat\.?$/i.exec(t), o = (e.target && e.target.object) || {};
-    if (g1 && o.or_self && !/^(?:target|enchanted|this|it|that|all)\b/i.test(g1[1]) && new RegExp('^whenever ' + lc(g1[1]).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' attacks\\b', 'i').test(lc(at))) return { form: 'remove_combat', rc: 'self' }; }
+    if (g1 && o.or_self && !/^(?:target|enchanted|this|it|that|all)\b/i.test(g1[1]) && new RegExp('^whenever ' + lc(g1[1]).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' (?:attacks|becomes blocked)\\b', 'i').test(lc(at))) return { form: 'remove_combat', rc: 'self' }; }   // (e3 Bill Ferny: "whenever ~ becomes blocked")
   // "Remove target attacking [or blocking] creature [you control] from combat" (Reconnaissance, Labyrinth of Skophos, Hollowhenge
   // Spirit), "remove enchanted creature from combat" (Stunning Strike, Observed Stasis), "remove this creature from combat" (506.4):
   // rd.rc = 'target' (rd.att / rd.blk: which combatants it may target, rd.own: yours only) | 'enchanted' | 'self'
@@ -983,7 +983,7 @@ function onceOf(e, a, at, t, def) {
       // by its class instead: the unread is dropped for it below)
       const kinds = /^(?:non)?(?:creature|artifact|enchantment|instant|sorcery|planeswalker|land)(?: (?:or|and) (?:non)?(?:creature|artifact|enchantment|instant|sorcery|planeswalker))*(?: spells?)?$/;
       const known = !ot || kinds.test(ot.split(';')[0].trim()) || /^defending player$/.test(ot) || /^(?:spells )?from anywhere other than their hands?$/.test(ot)
-        || (/^with the same name as that creature$/.test(ot) && e.target && e.target.who === 'owner') || /^additional spells$/.test(ot)
+        || (/^with the same name as that creature$/.test(ot) && e.target && e.target.who === 'owner') || /^additional spells$/.test(ot) || (/^with the chosen name$/.test(ot) && /\bchoose a card name\b/.test(lc(at)))   // (e3e415 Comply: the name the spell chose, effects.js ban.name)
         || (/^with the same mana value as that spell$/.test(ot) && /^whenever you cast a spell, your opponents can'?t cast spells with the same mana value as that spell until your next turn\.?$/.test(lc(at).trim()));   // T326 (Living Breakthrough)
       // T326 (Azor, the Lawbringer): "each opponent can't cast instant or sorcery spells during that player's next turn": each
       // opponent, for their own next turn only (effects.js ban.nextOf, Table#_beginTurn); the data's condition is those words

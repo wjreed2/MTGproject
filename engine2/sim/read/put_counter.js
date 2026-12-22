@@ -218,6 +218,10 @@ function read(e, a, def, where, ptext, prev) {
   { const m = /^roll (one|two|three|four|five|six|\d+) six-sided dice and store those results on it$/.exec(t0);
     if (m) { rd.form = 'store_dice'; rd.n = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }[m[1]] || +m[1]; return rd; } }
   if (/^(?:you may )?reroll any number of this creature'?s stored results$/.test(t0)) { rd.form = 'reroll_stored'; return rd; }
+  // e3e415 (Dismantle): "If that artifact had counters on it, put that many +1/+1 counters or charge counters on an artifact you
+  // control": as many as the destroyed artifact had as it last existed (ctx.last, lastCounters), of one kind the controller picks
+  // (the AI: +1/+1 on a creature, else charge), on an artifact of theirs (effects.js put_counter 'had_n_either')
+  if ((/^put that many \+1\/\+1 counters or charge counters on an artifact you control$/.test(t0) || (!t0 && /\bput that many \+1\/\+1 counters or charge counters on an artifact you control\b/.test(lc(at)))) && /\bif that artifact had counters on it\b/.test(lc(at))) { rd.form = 'had_n_either'; rd.kinds = ['+1/+1', 'charge']; rd.condRead = true; return rd; }
   // e2 (Case of the Stashed Skeleton): "create a 2/1 black Skeleton creature token and suspect it" filed as a put_counter of kind
   // 'suspect': no counter, the suspect designation (701.60) on the token the step before it made (effects.js put_counter 'suspect_made')
   if (lc(e.counter_kind) === 'suspect' && /^suspect (?:it|them)$/.test(t0) && ((prev || (a && Array.isArray(a.effects) ? a.effects[a.effects.indexOf(e) - 1] : null)) || {}).op === 'create_token') { rd.form = 'suspect_made'; return rd; }

@@ -2793,7 +2793,7 @@
   },
   {
    "card": "Dralnu's Crusade",
-   "variation": "colour change (tail: two things said of one group)",
+   "variation": "colour change and a creature type said of one group",
    "text": "All Goblins are black and are Zombies in addition to their other creature types.",
    "steps": [
     {
@@ -2805,12 +2805,17 @@
     {
      "is": {
       "me:Goblin Piker": {
-       "pt": "3/2"
+       "pt": "3/2",
+       "colors": "B",
+       "subs": [
+        "goblin",
+        "warrior",
+        "zombie"
+       ]
       }
      }
     }
-   ],
-   "tail": true
+   ]
   },
   {
    "card": "Moonlace",

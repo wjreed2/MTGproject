@@ -172,6 +172,10 @@ function classify(e, rd, w0, at, def, a) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   rd.when = 'now';
+  // e3e415 (Phantasmagorian): "any player may discard three cards. If a player does, …": each player in turn order may discard that
+  // many; one who does stops it (effects.js discard 'any_may'; "if a player does" is ctx.prevDid)
+  { const am = /^any player may discard (two|three|four|five|\d+) cards$/.exec(lc(e.text || '').trim().replace(/\.$/, ''));
+    if (am) return set('any_may', { n: ({ two: 2, three: 3, four: 4, five: 5 })[am[1]] || +am[1] }); }
   // c5 (Noxious Vapors): "… then discards all other nonland cards": read/reveal.js 'vapors' does it
   if (/^(?:then )?(?:each player )?discards all other nonland cards$/.test(lc(e.text || '').trim().replace(/\.$/, '')) && /\bchooses one card of each colou?r from it, then discards all other nonland cards\b/.test(lc((a && a.text) || ''))) return set('by', { by: 'reveal' });
   // T326 (Harness Infinity): "Exchange your hand and graveyard." filed as a discard and a return: the return does the exchange (no

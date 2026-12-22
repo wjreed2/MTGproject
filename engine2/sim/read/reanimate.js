@@ -121,6 +121,15 @@ function read(e, a, def, cl) {
         for (const y of ltb.sub || []) if (y) y.rdBy = 'reanimate';
         return (e.rd = { key, own: lc(e.text).replace(/\.$/, ''), form: 'noted_down', gy: true, pt: nm[1] + '/' + nm[2], trig });
       } } }
+  // e3 (Shrouded Lore): "Target opponent chooses a card in your graveyard. You may pay {B}. If you do, repeat this process except
+  // that opponent can't choose a card already chosen for ~. Then put the last chosen card into your hand.": the opponent's picks,
+  // one more each time the cost is paid, the last to the hand (effects.js gyReturn 'opp_choose_repeat')
+  { const m = /^target opponent chooses a card in your graveyard\. you may pay ((?:\{[^}]+\})+)\. if you do, repeat this process except that opponent can'?t choose a card already chosen for [^.]+\. then put the last chosen card into your hand\.?$/.exec(lc(e.text).trim());
+    if (m && e.op === 'return_from_gy') return (e.rd = { key, own: lc(e.text).trim().replace(/\.$/, ''), form: 'opp_choose_repeat', cost: m[1].toUpperCase() }); }
+  // e3 (Split the Spoils): "Exile up to five target permanent cards from your graveyard and separate them into two piles. An opponent
+  // chooses one of those piles. Put that pile into your hand and the other into your graveyard.": the cards that exile took, split by
+  // their owner, the pile an opponent chooses to the hand, the other back to the graveyard (effects.js gyReturn 'opp_pile')
+  if (lc(e.text).replace(/\.$/, '').trim() === 'put that pile into your hand and the other into your graveyard' && /\bfrom your graveyard and separate them into two piles\. an opponent chooses one of those piles\. put that pile into your hand\b/.test(lc((a && a.text) || (def && def.text) || ''))) return (e.rd = { key, own: 'put that pile into your hand and the other into your graveyard', form: 'opp_pile' });
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;

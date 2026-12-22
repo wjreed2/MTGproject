@@ -109,6 +109,7 @@ function readFrom(s) {
   if (s === 'unblocked creature of your choice') return { chosen: true, creature: true, unblocked: true };   // e2 (Forcefield): chosen among the unblocked attackers (effects.js fitsS)
   if (s === 'creature' || s === 'creatures') return { creature: true };
   if (s === 'creatures your opponents control' || s === 'creature an opponent controls') return { creature: true, ctl: 'opp' };
+  if (s === 'creatures target opponent controls') return { creature: true, tgtOpp: true };   // e3 (Encircling Fissure): that opponent's (effects.js sh.fromPl; prevent.js fromFits)
   if ((m = /^(attacking|blocking|unblocked) creatures?$/.exec(s))) return { creature: true, [m[1]]: true };
   if (s === 'creatures blocking it') return { creature: true, blocking: true };
   if ((m = /^non-?([a-z]+) creatures$/.exec(s))) return { creature: true, notSubs: [m[1]] };
