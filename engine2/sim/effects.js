@@ -5945,6 +5945,20 @@ const OPS = {
     if (rd.exiledTrigs) { const ex = (ctx.exiledWay || []).filter(o => o && o.def); tok = Object.assign({}, tok, { _predefAbilities: [].concat(...ex.map(o => (o.def.abilities || []).filter(a => a && a.kind === 'triggered'))), _predefKey: ex.map(o => o.def.name).sort().join('|') }); }
     switch (rd.form) {
       case 'modify': return false;                                   // a replacement: Game#rules reads it (616)
+      case 'each_pay_make': {   // trip3 (Liege of the Hollows, read/create_token.js): each player pays any amount of mana, then makes that many
+        if (ctx.announcing) return false;
+        const seats = g.table ? g.table.orderFrom(g).filter(h => h && !h.eliminated) : [g], paid = new Map();
+        for (const h of seats) {
+          let max = 0; while (max < 20 && h.planPay(parseCost('{' + (max + 1) + '}'))) max++;
+          // (the AI pays all it has, up to 20: each mana is a 1/1 now; a person chooses)
+          const k = max && h.isHuman && h.pilot.choosePayX ? Math.max(0, Math.min(max, h.pilot.choosePayX(h, ctx.src, max, 'create that many tokens') | 0)) : max;
+          if (k > 0) { const c = parseCost('{' + k + '}'), pl = h.planPay(c); h.pay(h.livePlan ? h.livePlan(c, pl) : pl); }
+          paid.set(h, k); g.note(`    ${h.name} pays ${k} mana`);
+        }
+        const td = tokenDef(tok); let any = false;
+        for (const h of seats) { const k = paid.get(h) || 0; if (k > 0) { const made = makeTokens(h, td, k, rd, ctx, k); any = any || made > 0; g.note(`    ${h.name} creates ${made > 1 ? made + '× ' : ''}${td.name} token${made > 1 ? 's' : ''}`); } }
+        return any;
+      }
       case 'attraction': if (!ctx.announcing) g.note(`    ${g.name} has no Attraction deck: no Attraction is opened`); return false;   // 701.51a (read/create_token.js)
       case 'modify_until': {                                         // Kaya, Geist Hunter −2: doubling until end of turn
         if (ctx.announcing) return false;

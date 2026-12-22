@@ -3290,6 +3290,15 @@ row('Covenant of Minds: the AI opponent hands over the three revealed cards (no 
   check('refused: the three in my graveyard, five drawn', objs2.every(o => o.zone === 'graveyard') && g2.you.hand.length === hb - 1 + 5, [objs2.map(o => o.zone), g2.you.hand.length - hb, H2.log(/./, 4)]);
 });
 
+row('Liege of the Hollows dies: each player pays all its mana (me three Forests, op two Mountains) and makes that many Squirrels', () => {
+  const H = mk({ me: ['Liege of the Hollows'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  const lg = H.put('me:Liege of the Hollows'); for (let i = 0; i < 3; i++) H.put('me:Forest'); for (let i = 0; i < 2; i++) H.put('op:Mountain');
+  g.sacrifice(lg); H.settle();
+  const sq = h => h.bf.filter(o => o.def.name === 'Squirrel').length;
+  check('me 3 Squirrels, op 2', sq(g) === 3 && sq(og) === 2, [sq(g), sq(og), H.log(/./, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
