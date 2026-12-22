@@ -4916,6 +4916,32 @@ row('Wrap in Flames: the targeted creature can\'t block; with no targets nothing
   H2.cast('me:Wrap in Flames', { pool: ['R', 'C', 'C', 'C'] });
   check('no targets: nothing can\'t block, no gaps', !H2.log(/cant block/i, 5).length && !H2.skips().length, [H2.skips(), H2.log(/./, 5)]);
 });
+row('Slow Motion on my own creature: on my upkeep I pay {2} if I can, else it is sacrificed and the Aura returns to hand', () => {
+  for (const lands of [2, 0]) {
+    const H = mk({ me: ['Slow Motion', 'Grizzly Bears', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    H.t.active = g; g.phase = 'main1';
+    const bears = H.put('me:Grizzly Bears');
+    for (let i = 0; i < lands; i++) H.put('me:Forest');
+    const s = H.put('me:Slow Motion'); s.attachedTo = bears;
+    H.turn('me', {});
+    if (lands) check('paid {2}, Bears stays', bears.zone === 'battlefield' && H.log(/pays \{2\}/, 5).length > 0, [bears.zone, H.log(/Slow|pay|sacrific/i, 6)]);
+    else check('no mana: Bears sacrificed, Slow Motion back in hand', bears.zone !== 'battlefield' && s.zone === 'hand', [bears.zone, s.zone, H.log(/Slow|pay|sacrific/i, 6)]);
+    check('no gaps', !H.skips().length, H.skips());
+  }
+});
+row('Hail of Arrows: X damage among attacking creatures only', () => {
+  const H = mk({ me: ['Hail of Arrows'], op: ['Grizzly Bears', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const a = H.put('op:Grizzly Bears'), w = H.put('op:Craw Wurm');
+  a.attacking = true;
+  H.t.active = o; g.phase = 'main1';
+  H.put('me:Hail of Arrows', 'hand');
+  H.cast('me:Hail of Arrows', { pool: ['W', 'C', 'C'], x: 2 });
+  check('attacking Bears dealt damage, Wurm untouched', a.zone !== 'battlefield' || a.damage > 0, [a.zone, a.damage, w.damage, H.log(/Hail|damage/i, 5)]);
+  check('Wurm untouched', w.damage === 0, w.damage);
+  check('no gaps', !H.skips().length, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

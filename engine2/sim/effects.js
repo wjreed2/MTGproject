@@ -21952,11 +21952,20 @@ function runList0(g, list, ctx) {
     // counter's own rd.unless is its tax, not the branch's words)
     const csSub = e.op === 'branch' && [].concat(e.sub || []).some(x => x && x.op === 'counter_spell');
     const tax = e.op === 'counter_spell' ? counterTax(g, e, ctx) : otax && otax.k === 'opp_tax' ? { n: null, per: otax.per } : !(e.rd && e.rd.condRead) && !csSub && !(e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'unless_each') && oppTax(g, e, ctx);   // (e2: Lim-Dûl's Hex's each player pays or not, its own form)     // (a condition a part's reader owns is not a tax: Flay, read/discard.js)   // (a counter's tax is read/counter_spell.js's rd.unless)
-    if (tax) {
+    taxBlk: if (tax) {
       // "Counter target spell unless its controller pays {3}": the player whose spell it is.
       const aimed = e.op === 'counter_spell' && (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0] || (g.table && csEventItem(g.table, ctx)));
       if (e.op === 'counter_spell' && (!aimed || !g.table || g.table.stack.indexOf(aimed) < 0)) { ctx.prevDid = false; continue; }
       const opp = (ctx.evt && ctx.evt.opp) || (aimed && g.opps.find(p => p.game === aimed.g)) || null;
+      // "At the beginning of the upkeep of enchanted creature's controller, that player sacrifices that creature unless they pay
+      // {2}" (Slow Motion) on one of this seat's own creatures: the payer is this seat, so it is this seat's own choice to pay
+      const selfHost = !opp && e.op !== 'counter_spell' && ctx.src && ctx.src.attachedTo && (ctx.src.attachedTo.home || g) === g && /\benchanted creature'?s controller\b[^.]*\bthat player\b/i.test(String(ctx.abilityText || ''));
+      if (selfHost && tax.n != null) {
+        const plan = g.planPay({ generic: tax.n, pips: [], x: 0, life: 0, phy: [] });
+        if (plan && (!g.pilot.payUnless || g.pilot.payUnless(g, tax.n, { who: 'self', effect: e, src: ctx.src }) !== false)) { g.pay(plan); g.note(`    pays {${tax.n}}`); ctx.prevDid = false; continue; }
+        // not paid: the effect happens
+        break taxBlk;
+      }
       if (!opp) { g.skip(cardName(ctx), 'opponent may pay to stop this, but no opponent is involved here'); ctx.prevDid = false; continue; }
       if (tax.per && opp.game) tax.n = tax.per === 'hand' ? opp.game.you.hand.length : opp.game.bf.filter(o => o.def.types.has(tax.per)).length;   // (read/branch.js opp_tax: counted on the paying player's side)
       if (tax.n == null) { g.skip(cardName(ctx), 'opponent tax with an unreadable amount: ' + (e.text || e.condition.text || '').slice(0, 70)); ctx.prevDid = false; continue; }

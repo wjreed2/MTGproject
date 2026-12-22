@@ -849,7 +849,7 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
       const f = Object.assign({}, o); delete f.types; delete f.text;
       if (Object.keys(f).length) aim.filter = f;
       // (the division is not a quality of the target: "divided as you choose among …" is read above)
-      const ot = lc(o.text || '').replace(/\bdivided (?:as you choose|evenly)(?: among (?:them|those targets))?(?: instead)?\b/, '').trim();
+      const ot = lc(o.text || '').replace(/\bdivided (?:as you choose|evenly)(?: among (?:them|those targets))?(?: instead)?\b/, '').replace(/;\s*any number of targets,?\s*damage\s*$/, '').trim();   // (Hail of Arrows: the data's count words after "attacking")
       if (ot && !/^(?:player or planeswalker|creature or planeswalker|creature or player|opponent or planeswalker|any target)$/.test(ot)) aim.filter = Object.assign({}, aim.filter || {}, { text: ot });
       // the data's own object types narrow "target creature" ("target creature with flying") but never widen the words
       Object.assign(aim, countOf(/\beach of them\b/.test(toW) && /\bchoose any target, then choose another target\b/.test(lc(e.text)) ? lc(e.text) : toW, t));   // Comet Storm: the targets are chosen in the sentence before
