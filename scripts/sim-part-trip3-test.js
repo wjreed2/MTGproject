@@ -3901,6 +3901,18 @@ row("Seek (Hide // Seek): exiles a card from op's library, I gain its mana value
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Valor's Reach Tag Team's Warriors: two attacking together each get a +1/+1 counter; one attacking alone gets none", () => {
+  const H = mk({ me: ['Invasion of Kylem // Valor\'s Reach Tag Team'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const { tokenDef } = require('../engine2/sim/cards');
+  const spec = { name: 'Warrior', types: 'Creature — Warrior', pt: '3/2', colors: ['R', 'W'], abilities_text: 'Whenever this token and at least one other creature token attack, put a +1/+1 counter on this token.' };
+  const a = g.createToken(tokenDef(spec)), b = g.createToken(tokenDef(spec)); a.sick = false; b.sick = false; H.settle();
+  H.turn('me', { attack: [['me:Warrior#1', 'op'], ['me:Warrior#2', 'op']] }); H.settle();
+  check('both have a +1/+1 counter', ((a.counters || {})['+1/+1'] || 0) === 1 && ((b.counters || {})['+1/+1'] || 0) === 1, [a.counters, b.counters, H.log(/Warrior|counter/, 6)]);
+  H.turn('op', {}); H.turn('me', { attack: [[g.bf.filter(o => o.def.name === 'Warrior').indexOf(a) === 0 ? 'me:Warrior#1' : 'me:Warrior#2', 'op']] }); H.settle();
+  check('alone: no new counter', ((a.counters || {})['+1/+1'] || 0) === 1, [a.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

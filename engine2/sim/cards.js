@@ -3123,6 +3123,11 @@ function tokenAbilities(text, name) {
   take(new RegExp(CP + ': draw a card\\.?', 'i'), m => ({ kind: 'activated', cost: cost(m[1]), effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: you }] }));
   take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): search your library for a basic land card, put it onto the battlefield tapped, then shuffle\.?/i, m => ({ kind: 'activated', cost: cost(m[1]),
     effects: [{ op: 'search_library', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['land'], text: 'basic land card' } }, zone_from: 'library', zone_to: 'battlefield', text: 'Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.' }] }));
+  // e3e415 (Valor's Reach Tag Team's Warriors): "Whenever this token and at least one other creature token attack, put a +1/+1 counter
+  // on this token.": the attack trigger read/trigger_attack.js reads (rd.others), the counter the data files for "on this creature"
+  take(new RegExp('whenever ' + me + ' and at least one other creature token attack, put a \\+1/\\+1 counter on ' + me + '\\.?', 'i'), m => ({ kind: 'triggered',
+    trigger: { event: 'attack', controller_scope: 'you', subject: { or_self: true } }, text: 'Whenever this creature and at least one other creature token attack, put a +1/+1 counter on this creature.',
+    effects: [{ op: 'put_counter', n: { kind: 'fixed', value: 1 }, counter_kind: '+1/+1', target: { who: 'any', object: { or_self: true } }, text: 'put a +1/+1 counter on this creature.' }] }));
   // e2 (Ashiok, Nightmare Muse's Nightmare): "Whenever this token attacks or blocks, each opponent exiles the top two cards of their
   // library.": the attack and the block triggers the card data files for "attacks or blocks" (Embalmed Brawler), each with the exile
   // the data files for the same words (Sire of Stagnation's "exiles the top two cards of their library")
