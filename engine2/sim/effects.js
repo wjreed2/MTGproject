@@ -3447,6 +3447,16 @@ const OPS = {
       g.note(`    puts ${cards.length} exiled card${cards.length === 1 ? '' : 's'} with ${rd.ctr} counters into ${g.name}'s hand`);
       return cards.some(o => o.zone === 'hand');
     }
+    if (rd.form === 'study_pick') {   // c5c34c (Imbraham, Dean of Theory; read/bounce.js): one card you own in exile with that counter on it, to your hand
+      if (ctx.announcing) return false;
+      const cs = g.you.exile.filter(o => ((o.counters || {})[rd.ctr] || 0) > 0 && !o.stolen);
+      if (!cs.length) return false;
+      if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'put a card in exile with a ' + rd.ctr + ' counter into your hand')) return false;
+      const best = cs.slice().sort((a, b) => (b.def.isLand ? -1 : b.def.mv || 0) - (a.def.isLand ? -1 : a.def.mv || 0))[0];
+      const pick = g.isHuman && g.pilot.chooseCards ? ((g.pilot.chooseCards(g, cs, 1, 'hand') || []).find(o => cs.includes(o)) || best) : best;
+      g.note(`    ${pick.def.name} returns to ${g.name}'s hand`); g.move(pick, 'hand');
+      return pick.zone === 'hand';
+    }
     // "Put all cards exiled with this enchantment into their owners' hands" (Connecting the Dots, Bomat Courier, Kyren Archive):
     // what its own exile marked (exiledWith), wherever the source is now (it was sacrificed as a cost); each to its owner's hand.
     if (rd.form === 'exiled_with' || rd.form === 'exiled') {
