@@ -268,6 +268,9 @@ function interpretText(text) {
   // T23 (Steel Hellkite): "each nonland permanent … whose controller was dealt combat damage by this creature this turn": the
   // players the source hit in combat this turn (Game#noteDealt cdmgTo), the permanent's controller among them
   eat(/\bwhose controller was dealt combat damage by (?:this creature|~) this turn\b/g, (g, o, src) => { const k = g.table ? g.table.turnId() : g.turnKey, c = o.home || g; return !!(src && src.cdmgTo && src.cdmgTo.key === k && [...src.cdmgTo.to].some(p => p === c || p.game === c)); });
+  // e3 (Seasinger): "target creature whose controller controls an Island": that controller has a permanent of that land subtype
+  { const wm = /\bwhose controller controls an? (plains|island|swamp|mountain|forest)\b/.exec(rest);
+    if (wm) eat(/\bwhose controller controls an? (?:plains|island|swamp|mountain|forest)\b/g, (g, o) => { const c = o.home || g; return c.bf.some(x => x.zone === 'battlefield' && hasSub(c, x, wm[1])); }); }
   // T326 (Admiral Beckett Brass): "controlled by a player who was dealt combat damage by three or more Pirates this turn": the
   // Pirates on the battlefield that hit that player in combat this turn (Game#noteDealt cdmgTo)
   eat(/\bcontrolled by a player who was dealt combat damage by (two|three|four|five|\d+) or more ([a-z]+?)s this turn\b/g, (g, o, src) => { const m = /\bdealt combat damage by (two|three|four|five|\d+) or more ([a-z]+?)s this turn\b/.exec(key); if (!m) return false;

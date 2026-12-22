@@ -5499,6 +5499,7 @@ const OPS = {
       if (!ty.split(' or ').some(t => t.split(' ').every(w => w === 'noncreature' ? !h.isCreature(o) : has(w)))) return false;
       if (/\bnonland\b/.test(nn) && d.isLand) return false;
       if (/\bnoncreature\b/.test(nn) && h.isCreature(o)) return false;
+      if (rd.ctlControls && !h.bf.some(x => x.zone === 'battlefield' && F.hasSub(h, x, rd.ctlControls))) return false;   // e3 (Seasinger): its controller controls an Island
       if (/\bnontoken\b/.test(nn) && o.isToken) return false;
       if (/(?:^| )legendary\b/.test(nn) && !(d.supertypes && d.supertypes.has('legendary'))) return false;
       if (/\bnonlegendary\b/.test(nn) && d.supertypes && d.supertypes.has('legendary')) return false;

@@ -4235,6 +4235,17 @@ row('Cadaverous Bloom', () => {
     check('Cadaverous Bloom: no gaps', H.skips().length === 0, H.skips());
   }
 });
+console.log('Seasinger: gain control of a creature whose controller controls an Island, while Seasinger stays tapped');
+row('Seasinger', () => {
+  const H = mk({ me: ['Seasinger', 'Island'], op: ['Hill Giant', 'Island'], op2: ['Serra Angel'] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+  g.move(g.you.library.find(x => x.def.name === 'Island'), 'battlefield'); o.move(o.you.library.find(x => x.def.name === 'Island'), 'battlefield');
+  H.put('me:Seasinger'); H.put('op:Hill Giant'); H.put('op2:Serra Angel'); H.settle();
+  H.activate('me:Seasinger', 0, {});
+  check('Seasinger: takes Hill Giant (its controller has an Island), not Serra Angel (no Island)', g.bf.some(x => x.def.name === 'Hill Giant') && H.G('op2').bf.some(x => x.def.name === 'Serra Angel'), [H.bf('me'), H.bf('op2')]);
+  const s = g.bf.find(x => x.def.name === 'Seasinger'); s.tapped = false; g.dirty(); H.settle();
+  check('Seasinger untapped: Hill Giant goes back', o.bf.some(x => x.def.name === 'Hill Giant'), [H.bf('me'), H.bf('op')]);
+  check('Seasinger: no gaps', H.skips().length === 0, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
