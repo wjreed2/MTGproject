@@ -211,6 +211,8 @@ function classify(e, rd, w0, at, def, a) {
   // T326 (Journey to the Lost City): "Put all permanent cards exiled with this enchantment onto the battlefield, then sacrifice it":
   // "it" is this permanent (the put's cards are "them")
   if (who0 === 'you' && /^(?:then )?sacrifice it$/.test(w) && /\bput all permanent cards exiled with this (enchantment|artifact|creature) onto the battlefield, then sacrifice it\b/.test(at)) return set('self', { who: 'you' });
+  // c5 (Lunar Force): "sacrifice this enchantment and counter that spell": the sacrifice half (the counter is read/counter_spell.js 'that')
+  if (who0 === 'you' && /^(?:when(?:ever)? an opponent casts a spell, )?sacrifice this enchantment and counter that spell$/.test(w) && /^when(?:ever)? an opponent casts a spell, sacrifice this enchantment and counter that spell\.?$/.test(lc(at).trim())) return set('self', { who: 'you' });
   // T326 (Doom Foretold): "If that player can't, they discard a card, …, then you sacrifice this enchantment": the list's last part
   if (/^if that player can'?t, they discard a card, [^.]*, then you sacrifice this enchantment$/.test(w)) return set('self', { who: 'you' });
   // Braids, Arisen Nightmare (effects.js braidsEnd reads the whole ability)

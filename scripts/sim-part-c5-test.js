@@ -4706,5 +4706,20 @@ row("Benevolent Unicorn: my Shock at op deals 1; op's Shock at my Hill Giant dea
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Lunar Force: when an opponent casts a spell, sacrifice this enchantment and counter that spell");
+row("Lunar Force: op casts Hill Giant: countered, Lunar Force sacrificed; op's next Hill Giant resolves; my own spell is not countered", () => {
+  const H = mk({ me: ['Lunar Force', 'Gray Ogre', 'Island x20'], op: ['Hill Giant x2', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const lf = H.put('me:Lunar Force');
+  H.cast('me:Gray Ogre', { pool: ['R', 'C', 'C'] });
+  check('my Gray Ogre resolves; Lunar Force stays', g.bf.some(o => o.def.name === 'Gray Ogre') && lf.zone === 'battlefield', [lf.zone]);
+  H.cast('op:Hill Giant', { pool: ['R', 'C', 'C', 'C'] });
+  check('Hill Giant countered; Lunar Force in the graveyard', !op.bf.some(o => o.def.name === 'Hill Giant') && op.you.graveyard.some(o => o.def.name === 'Hill Giant') && lf.zone === 'graveyard', [lf.zone, H.log(/Lunar|counter|Giant/, 6)]);
+  H.cast('op:Hill Giant', { pool: ['R', 'C', 'C', 'C'] });
+  check('the second Hill Giant resolves', op.bf.some(o => o.def.name === 'Hill Giant'), null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
