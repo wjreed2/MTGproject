@@ -1268,9 +1268,6 @@
     "Desdemona, Freedom's Edge": [
      "the deck check never saw this work: The escape cost is equal to its mana cost plus exile two other cards from your graveyard."
     ],
-    "Gary Clone": [
-     "the engine can't yet do: Squad {2} (As an additional cost to cast this spell, you may pay {2} any number of times. When this creature enters, create that many tokens that are copies of it.) Whenever this creature attacks, each creature you control named Gary Clone gets +1/+0 until end of turn."
-    ],
     "Lethal Scheme": [
      "the deck check never saw this work: Destroy target creature or planeswalker.",
      "the deck check never saw this work: Each creature that convoked this spell connives."
