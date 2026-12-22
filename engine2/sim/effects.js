@@ -13536,6 +13536,14 @@ function setPT(g, e, ctx) {
     const r = rollDiceN(g, rd.n, rd.sides, ctx); if (r.length < 2) return false;
     o.setP = r[0]; o.setT = r[1]; g.dirty(); g.note(`    ${o.def.name}: base power ${r[0]}, base toughness ${r[1]}`); return true;
   }
+  if (rd.form === 'twice_hit') {   // c5 (Amplifire, read/set_pt.js): twice the revealed creature card's power and toughness, until your next turn
+    if (ctx.announcing) return false;
+    const o = ctx.src && ctx.src.zone === 'battlefield' ? ctx.src : null, c = ctx.revealHit;
+    if (!o || !c || !c.def || !c.def.isCreature) return false;
+    const num = v => (Number.isFinite(+v) ? +v : 0), p = 2 * num(c.def.basePower), tt = 2 * num(c.def.baseToughness);
+    (o.home || g).addMod(o, { setPow: p, setTou: tt, until: 'next_turn', by: o.home || g });
+    g.note(`    ${o.def.name}: base power ${p}, base toughness ${tt} until your next turn (${c.def.name})`); return true;
+  }
   if (rd.form === 'by' && rd.by === 'pump') { const dr = PUMP.doubling(e); if (!dr) return null; return dr.switch ? OPS.pump(g, PUMP_OF.get(e) || (PUMP_OF.set(e, Object.assign({}, e, { op: 'pump' })), PUMP_OF.get(e)), ctx) : doublePT(g, e, ctx, dr); }
   return shapeOp(g, e, ctx);
 }

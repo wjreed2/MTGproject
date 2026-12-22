@@ -546,7 +546,7 @@ class Game {
     // a leveler's striation P/T box (711.2a, layer 7b): a static shape of its own (k7e.js def.rdShape), applied by LAY.basePT below
     if (obj.setT != null) ch.toughness = obj.setT;
     if (obj.setP != null) ch.power = obj.setP;           // Evra, Halcyon Witness: its power exchanged with a life total
-    if (obj.mods) for (const m of obj.mods) if (m.setPow != null) ch.power = m.setPow;   // T326 (effects.js exchangePower, Serene Master): a base power until end of combat (613.4b), in timestamp order
+    if (obj.mods) for (const m of obj.mods) { if (m.setPow != null) ch.power = m.setPow; if (m.setTou != null) ch.toughness = m.setTou; }   // (c5, Amplifire: setTou)   // T326 (effects.js exchangePower, Serene Master): a base power until end of combat (613.4b), in timestamp order
     { const yc = obj.zone === 'battlefield' && F.yourTurnCreature(d); if (yc && this.isCreature(obj)) { ch.power = yc.p; ch.toughness = yc.t; } }   // Kaito: a 3/4 during your turn
     // T326 (Ms. Marvel, Kamala Khan: effects.js base_power_q): a base power counted as it is asked, until end of turn (613.4b)
     if (obj.basePQ && obj.zone === 'battlefield' && obj.basePQ.until === (this.table ? this.table.turnId() : this.turnKey)) { c.chars.set(obj.id, ch); const v = F.quantity(this, obj.basePQ.q, { src: obj, obj }, null); c.chars.delete(obj.id); if (v != null && Number.isFinite(v)) ch.power = v; }

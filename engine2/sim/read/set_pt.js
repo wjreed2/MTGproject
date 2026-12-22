@@ -54,6 +54,10 @@ function early(e, a, def) {
   // toughness" (effects.js rollDiceN diceSwapOf)
   if (/^its base power becomes the first result and its base toughness becomes the second result\.?$/.test(own.trim()) && /^as this creature enters, roll a six-sided die twice\./.test(whole.trim())) { put(e, { form: 'dice_pt', n: 2, sides: 6, _t: t }); return true; }
   if (/^you may exchange one result with this creature's base power or base toughness$/.test(own.trim()) && /^if you would roll one or more six-sided dice, instead roll them and you may exchange one result with this creature's base power or base toughness\.?$/.test(whole.trim())) { put(e, { form: 'by', by: 'dice_swap', _t: t }); return true; }
+  // c5 (Amplifire): "… reveal cards from the top of your library until you reveal a creature card. Until your next turn, this creature's
+  // base power becomes twice that card's power and its base toughness becomes twice that card's toughness.": the card the reveal found
+  // (effects.js set_pt 'twice_hit': ctx.revealHit), a base P/T (613.4b) until its controller's next turn
+  if (/^this creature'?s base power becomes twice that card'?s power and its base toughness becomes twice that card'?s toughness\.?$/.test(own.trim()) && /\breveal cards from the top of your library until you reveal a creature card\. until your next turn, this creature'?s base power becomes twice that card'?s power\b/.test(whole)) { put(e, { form: 'twice_hit', _t: t }); return true; }
   if (/\bsticker\b/.test(own) || /^(\{[^}]+\})+ — \d+\/\d+$/.test(whole.trim())) { put(e, { form: 'by', by: 'sticker', _t: t }); return true; }
   // T326 (Evra, Halcyon Witness): "Exchange your life total with ~'s power" is the gain_life beside it (read/gain_life.js
   // exchange_stat sets the power too)

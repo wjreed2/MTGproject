@@ -3643,5 +3643,22 @@ row("Mind Raker: no opponent's card in exile: nothing, no discard", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Amplifire: at your upkeep, reveal until a creature card; until your next turn its base P/T becomes twice that card's; the revealed cards go to the bottom");
+row("Amplifire: Swamp then Shivan Dragon (5/5) on top: Amplifire is 10/10; both go to the bottom; it is still 10/10 on op's turn", () => {
+  const H = mk({ me: ['Amplifire', 'Shivan Dragon', 'Swamp x20'], op: ['Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const am = H.put('me:Amplifire');
+  const sd = H.find('me:Shivan Dragon', ['library', 'hand']); if (sd.zone !== 'library') g.move(sd, 'library');
+  const sw = g.you.library.find(o => o.def.name === 'Swamp');
+  g.you.library.splice(g.you.library.indexOf(sd), 1); g.you.library.splice(g.you.library.indexOf(sw), 1); g.you.library.unshift(sw, sd);
+  H.turn('me', {});
+  check('Amplifire 10/10', g.chars(am).power === 10 && g.chars(am).toughness === 10, [g.chars(am).power, g.chars(am).toughness, H.log(/Amplifire|reveal/, 6)]);
+  const L = g.you.library, n = L.length;
+  check('Swamp and Shivan Dragon on the bottom', [L[n - 1], L[n - 2]].includes(sd) && [L[n - 1], L[n - 2]].includes(sw) && sd.zone === 'library', [sd.zone, L.slice(-3).map(o => o.def.name)]);
+  H.turn('op', {});
+  check('still 10/10 during op\'s turn', g.chars(am).power === 10 && g.chars(am).toughness === 10, [g.chars(am).power, g.chars(am).toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
