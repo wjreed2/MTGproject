@@ -605,7 +605,8 @@ function classify(e, rd, w, at, def, a) {
     { const dm = /^if its controller has more than (\w+) cards? in (?:their )?hand, (?:they|that player) exiles? cards from their hand equal to the difference$/.exec(w);
       if (dm && num(dm[1]) != null) return set('hand', { dropText: true, whose: 'about', chooser: 'owner', downTo: num(dm[1]), n: 1 }); }
     const theirsAt = /\btarget (?:opponent|player)\b/.test(at) && /\b(?:from it|their hand|that player's hand|target opponent's hand|target player's hand)\b/.test(w + ' ' + at);
-    const whose = who === 'target_opponent' || who === 'target_player' || theirsAt ? 'target'
+    const whose = who === 'each_player' && /^each player exiles? (?:a|one|two|three) cards? from their hand$/.test(w) ? 'each_player'   // c5 (Mind Swords): each player, from their own hand, their choice (effects.js exilePlayers)
+      : who === 'target_opponent' || who === 'target_player' || theirsAt ? 'target'
       : who === 'each_opponent' ? 'each_opponent' : /\bthat player'?s hand\b|\bfrom it\b|^(?:then )?that player exiles?\b[^.]*\btheir hand\b/.test(w) ? 'that' : 'you';   // (e2 Ashiok, Nightmare Muse: "then that player …")
     // T82: another player named as the one who exiles from "their hand" ("that source's controller exiles a card from their
     // hand", Rona, Tolarian Obliterator) is not this player's hand: not read, never your own; "at random" is not read either

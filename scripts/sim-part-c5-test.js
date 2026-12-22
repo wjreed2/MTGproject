@@ -3776,5 +3776,33 @@ row("Grim Captain's Call: only Vampire Nighthawk in the graveyard: it returns, t
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Mind Swords: if you control a Swamp, you may sacrifice a creature rather than pay its mana cost; each player exiles two cards from their hand");
+function msw() {
+  const H = mk({ me: ['Mind Swords', 'Grizzly Bears', 'Swamp x20'], op: ['Island x20'], op2: ['Island x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); myTurn(H);
+  for (const p of [g, op, op2]) for (let i = 0; i < 3; i++) p.move(p.you.library[0], 'hand');
+  const ms = H.put('me:Mind Swords', 'hand');
+  return { H, g, op, op2, ms, hs: () => [g, op, op2].map(p => p.you.hand.length), ex: () => [g, op, op2].map(p => p.you.exile.length) };
+}
+row("Mind Swords for {1}{B}: each of the three players exiles two cards from their hand", () => {
+  const { H, g, op, op2, hs, ex } = msw();
+  const h0 = hs();
+  H.cast('me:Mind Swords', { pool: ['B', 'C'] });
+  const h1 = hs();
+  check('hands: me -3 (the spell and two), each opponent -2', h1[0] === h0[0] - 3 && h1[1] === h0[1] - 2 && h1[2] === h0[2] - 2, [h0, h1]);
+  check('two exiled each', ex().every(n => n === 2), [ex(), H.log(/exile/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Mind Swords: with a Swamp, cast by sacrificing Grizzly Bears (no mana)", () => {
+  const { H, g, ms, ex } = msw();
+  H.put('me:Swamp'); const gb = H.put('me:Grizzly Bears'); g.you.pool.length = 0;
+  for (const o of g.bf) if (g.isLandObj(o)) o.tapped = true;
+  const info = require('../engine2/sim/pilot').pitchCast(g, ms);   // (the AI's way to its substitute cost when it cannot pay the mana)
+  check('castable with no mana, by its substitute cost', !!info, info);
+  if (info) { g.cast(ms, info); H.settle(); }
+  check('Grizzly Bears sacrificed (my commander: to the command zone); the exiles happened', ['graveyard', 'command'].includes(gb.zone) && H.log(/sacrifice Grizzly Bears/).length >= 1 && ex().every(n => n === 2), [gb.zone, ex(), H.log(/sacrific|Mind Swords/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
