@@ -4332,5 +4332,21 @@ row("Dark Suspicions: op holds 1, I hold 4: X is negative, no life lost", () => 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Encumbered Reejerey: enters with three -1/-1 counters; whenever it becomes tapped while it has a -1/-1 counter on it, remove one");
+row("Encumbered Reejerey: cast: three -1/-1 counters; each tap removes one; tapped with none left: nothing", () => {
+  const H = mk({ me: ['Encumbered Reejerey', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.cast('me:Encumbered Reejerey', { pool: ['W', 'W', 'U', 'U', 'C', 'C', 'C', 'C'] }); H.settle();
+  const w = g.bf.find(o => o.def.name === 'Encumbered Reejerey');
+  const c0 = w && (w.counters || {})['-1/-1'];
+  const tap = () => { w.tapped = true; g.tappedNow(w); H.settle(); w.tapped = false; };
+  tap(); const c1 = (w.counters || {})['-1/-1'] || 0;
+  tap(); tap(); const c3 = (w.counters || {})['-1/-1'] || 0;
+  tap(); const c4 = (w.counters || {})['-1/-1'] || 0;
+  check('3 -> 2 -> 0 -> 0', c0 === 3 && c1 === 2 && c3 === 0 && c4 === 0, [c0, c1, c3, c4, H.log(/Reejerey/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
