@@ -4309,6 +4309,24 @@ row('The Blackstaff of Waterdeep', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Xenic Poltergeist: {T}: a noncreature artifact is an artifact creature with P/T equal to its mana value until your next upkeep");
+row('Xenic Poltergeist', () => {
+  const H = mk({ me: ['Xenic Poltergeist', 'Mind Stone'], op: ['Sol Ring'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Xenic Poltergeist', 'battlefield'); H.put('me:Mind Stone', 'battlefield'); H.put('op:Sol Ring', 'battlefield');
+  const xp = g.bf.find(o => o.def.name === 'Xenic Poltergeist'), ms = g.bf.find(o => o.def.name === 'Mind Stone'), sr = og.bf.find(o => o.def.name === 'Sol Ring');
+  xp.sick = false; xp.summoningSick = false;
+  H.turn('me', { main1: () => { H.activate('me:Xenic Poltergeist', 0, { aim: ms, keepTurn: true }); H.settle(); } });
+  const c = g.chars(ms);
+  check('Mind Stone (mana value 2) is a 2/2 artifact creature', g.isCreature(ms) && c.power === 2 && c.toughness === 2, [g.isCreature(ms), c.power, c.toughness, H.log(/Poltergeist|Mind Stone/i, 5)]);
+  check('Sol Ring untouched', !og.isCreature(sr), null);
+  H.turn('op', {});
+  check("still a creature through the opponent's turn", g.isCreature(ms), null);
+  H.turn('me', {});
+  check('your next upkeep: no longer a creature', !g.isCreature(ms), g.chars(ms));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

@@ -83,6 +83,8 @@ function describe(words, known, caps) {
 function durationOf(c, whole, a, def, e) {
   if (/\buntil end of turn\b/.test(c) || /^until end of turn\b/.test(whole)) return { k: 'eot' };
   if (/\buntil your next turn\b/.test(c) || /^until your next turn\b/.test(whole)) return { k: 'next_turn' };
+  // e3 (Xenic Poltergeist): "until your next upkeep" ends as that turn begins: no player has priority in the untap step before it (502.4)
+  if (/\buntil your next upkeep\b/.test(c) || /^until your next upkeep\b/.test(whole)) return { k: 'next_turn' };
   let m;
   if ((m = /\bfor as long as (?:it|that (?:creature|land|permanent|artifact)) has an? ([a-z0-9+\-/]+) counter on it\b/.exec(c + ' ' + whole))) return { k: 'while_counter', kind: m[1] };
   if (/\bfor as long as (?:this [a-z]+|~) remains on the battlefield\b/.test(c + ' ' + whole) || /\bfor as long as you control (?:this [a-z]+|~)(?!\w)/.test(c + ' ' + whole)) return { k: 'while_src' };
@@ -233,7 +235,7 @@ function readClause(c0, quotes, e, a, def, whole) {
   let lead = '';
   // "… is a 5/5 Golem artifact creature as long as you control three or more artifacts": the condition at the end
   c = c.replace(/ ((?:for )?as long as (?!it has an? [a-z0-9+\-\/]+ counter on it|that [a-z]+ has an? [a-z0-9+\-\/]+ counter on it|this [a-z]+ remains on the battlefield|~ remains on the battlefield|(?:this [a-z]+|~) remains tapped$|you control (?:this [a-z]+|~)$)[^,.]+)$/, (m, x) => { lead = lead || x.replace(/^for /, ''); return ''; });
-  c = c.replace(/^(until end of turn|until your next turn|during your turn|(?:for )?as long as [^,]+), /, (m, x) => { lead = x; return ''; });
+  c = c.replace(/^(until end of turn|until your next turn|until your next upkeep|during your turn|(?:for )?as long as [^,]+), /, (m, x) => { lead = x; return ''; });
   if (/^(as long as|during)/.test(lead) && !(e && e.condition)) return null;          // a condition the data did not keep
   const b = (e && e.becomes) || {};
   const known = new Set((b.sub || []).map(lc));
