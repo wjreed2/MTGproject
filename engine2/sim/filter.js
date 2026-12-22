@@ -1856,8 +1856,8 @@ function quantity0(g, n, ctx, dflt) {
   // POOLB chroma (the mana symbols of a colour in mana costs; a hybrid symbol of that colour counts): of the permanents you
   // control, or of the cards in your graveyard
   { const ft = String((n && n.formula) || '').trim().toLowerCase().replace(/\.$/, ''); let q;
-    if (ft && (q = /^(?:x, where x is )?(?:the number of |for each )(white|blue|black|red|green) mana symbols? in the mana costs? of (permanents you control|cards in your graveyard)$/.exec(ft))) {
-      const objs = q[2] === 'permanents you control' ? g.bf : g.you.graveyard;
+    if (ft && (q = /^(?:x, where x is )?(?:the number of |for each )(white|blue|black|red|green) mana symbols? in the mana costs? of (permanents you control|cards in your graveyard|the revealed cards)$/.exec(ft))) {
+      const objs = q[2] === 'permanents you control' ? g.bf : q[2] === 'the revealed cards' ? ((ctx && (ctx.revealedWay || ctx.revealed)) || []) : g.you.graveyard;   // (T326 Sanity Grinding: the cards the reveal step before showed)
       return objs.reduce((k, o) => k + ((o.def.cost && o.def.cost.pips) || []).filter(p => p.includes(DEVOTION[q[1]])).length, 0);
     }
   }

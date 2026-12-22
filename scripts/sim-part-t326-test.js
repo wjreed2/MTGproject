@@ -29266,5 +29266,86 @@ row('a person removes two of three (two Tetravites), then next upkeep exiles bot
   check('both Tetravites exiled; Tetravus back to three counters', toks.every(o => o.zone === 'exile' || o.zone === 'gone') && (tv.counters || {})['+1/+1'] === 3, [toks.map(o => o.zone), tv.counters, H.log(/Tetrav|exile/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Icatian Infantry: "{1}: This creature gains first strike until end of turn. / {1}: This creature gains banding until end of turn."
+// (read/grant_keyword.js: both keywords, banding modelled by Game#formBands))
+console.log('Icatian Infantry: {1} first strike, {1} banding, each until end of turn');
+row('both abilities: first strike and banding this turn, gone next turn', () => {
+  const H = mk({ me: ['Icatian Infantry'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const ii = H.put('me:Icatian Infantry'); ii.sick = false; H.settle();
+  H.activate('me:Icatian Infantry', 0, { pool: ['C'], keepTurn: true }); H.settle();
+  H.activate('me:Icatian Infantry', 1, { pool: ['C'], keepTurn: true }); H.settle();
+  const k = g.chars(ii).keywords;
+  check('first strike and banding', k.has('first strike') && k.has('banding'), [...k]);
+  H.turn('op', {});
+  const k2 = g.chars(ii).keywords;
+  check('both gone after the turn', !k2.has('first strike') && !k2.has('banding'), [...k2]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Park Bleater: "Whenever another creature you own enters, you get {TK}. / {W}, {T}: You may put a sticker on a creature you own that
+// entered this turn." (read/put_counter.js: a ticket counter; 'sticker': no player brings a sticker sheet, none is put))
+console.log('Park Bleater: a ticket for each other creature of mine that enters; no sticker sheet');
+row('Hill Giant enters: one ticket; the sticker ability puts no sticker', () => {
+  const H = mk({ me: ['Park Bleater', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const pb = H.put('me:Park Bleater'); pb.sick = false; H.settle();
+  const t0 = ((g.you.pcounters || {}).ticket) || 0;
+  H.put('me:Hill Giant'); H.settle();
+  check('one ticket', ((g.you.pcounters || {}).ticket || 0) === t0 + 1, [t0, g.you.pcounters]);
+  H.activate('me:Park Bleater', 0, { pool: ['W'], keepTurn: true }); H.settle();
+  check('no sticker (no sheet)', H.log(/no sticker sheet/, 20).length === 1, H.log(/sticker|Bleater/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's creature entering gives me no ticket", () => {
+  const H = mk({ me: ['Park Bleater'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Park Bleater'); H.settle();
+  const t0 = ((g.you.pcounters || {}).ticket) || 0;
+  H.put('op:Hill Giant'); H.settle();
+  check('no ticket', ((g.you.pcounters || {}).ticket || 0) === t0, [t0, g.you.pcounters]);
+});
+// (Honorable Passage: "The next time a source of your choice would deal damage to any target this turn, prevent that damage. If damage
+// from a red source is prevented this way, Honorable Passage deals that much damage to the source's controller." (read/prevent_damage.js
+// readThen 'source_ctl' with srcColour; prevent.js rider gated on the source's colour; read/branch.js by_prevent))
+console.log("Honorable Passage: the chosen source's next damage is prevented; a red source's controller takes that much");
+row("op Bolts me; I answer with Honorable Passage on the Bolt: I take 0, op takes 3", () => {
+  const H = mk({ me: ['Honorable Passage'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); H.settle();
+  g.pilot.chooseSource = (gg, cands) => cands.find(o => o.def.name === 'Lightning Bolt') || null;
+  const m0 = g.you.life, o0 = op.you.life, o2 = op2.you.life;
+  H.respondWith('me', 'Honorable Passage');
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:me', keepTurn: true }); H.settle();
+  check('Honorable Passage cast', H.log(/Honorable Passage/, 100).length > 0, H.log(/Passage|Bolt/, 6));
+  check('I took 0', g.you.life === m0, [m0, g.you.life, H.log(/damage|prevent/i, 6)]);
+  check('op took 3', op.you.life === o0 - 3, [o0, op.you.life]);
+  check('op2 untouched', op2.you.life === o2, op2.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("a green source (Hornet Sting) is prevented but nothing is dealt back", () => {
+  const H = mk({ me: ['Honorable Passage'], op: ['Hornet Sting'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.settle();
+  g.pilot.chooseSource = (gg, cands) => cands.find(o => o.def.name === 'Hornet Sting') || null;
+  const m0 = g.you.life, o0 = op.you.life;
+  H.respondWith('me', 'Honorable Passage');
+  H.cast('op:Hornet Sting', { pool: ['G'], aim: 'player:me', keepTurn: true }); H.settle();
+  check('Honorable Passage cast', H.log(/Honorable Passage/, 100).length > 0, H.log(/Passage|Sting/, 6));
+  check('I took 0', g.you.life === m0, [m0, g.you.life, H.log(/damage|prevent/i, 6)]);
+  check('op took 0', op.you.life === o0, [o0, op.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Sanity Grinding: "Chroma — Reveal the top ten cards of your library. For each blue mana symbol in the mana costs of the revealed cards,
+// target opponent mills a card. Then put the cards you revealed this way on the bottom of your library in any order." (read/filter.js
+// chroma over "the revealed cards"; read/ability_word.js chroma; read/tuck.js 'rest' for "the cards you revealed this way"))
+console.log("Sanity Grinding: op mills one per blue pip among my top ten; they go to the bottom");
+row("my top ten holds Counterspell (UU) and Merfolk of the Pearl Trident (U) among lands: op mills 3, my revealed cards stay in the library", () => {
+  const H = mk({ me: ['Sanity Grinding', 'Counterspell', 'Merfolk of the Pearl Trident', 'Island', 'Forest'], op: ['Hill Giant', 'Forest', 'Swamp', 'Mountain', 'Plains', 'Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const toTop = n => { const o = H.find('me:' + n, ['library']); const lib = g.you.library; lib.splice(lib.indexOf(o), 1); lib.unshift(o); return o; };
+  toTop('Counterspell'); toTop('Merfolk of the Pearl Trident');
+  const l0 = g.you.library.length, og0 = op.you.graveyard.length;
+  H.cast('me:Sanity Grinding', { pool: ['U', 'U', 'U'], aim: 'player:op' }); H.settle();
+  check('op milled 3', op.you.graveyard.length === og0 + 3, [og0, op.you.graveyard.map(o => o.def.name), H.log(/Sanity|mill/i, 6)]);
+  check('my library lost only the Grinding (cast from it)', g.you.library.length === l0 - 1, [l0, g.you.library.length]);
+  const names = g.you.library.map(o => o.def.name);
+  check('the revealed cards went to the bottom', names.slice(-10).includes('Counterspell') && names.slice(-10).includes('Merfolk of the Pearl Trident') && names[0] !== 'Merfolk of the Pearl Trident', [names.slice(0, 3), names.slice(-10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

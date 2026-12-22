@@ -213,6 +213,7 @@ function rider(g, sh, take, src, rec) {
   if (!t) return;
   const n = t.n === 1 ? 1 : take;
   if (!(n > 0)) return;
+  if (t.srcColour) { const cs = src ? (((src.zone === 'battlefield' && (src.home || g).chars) ? (src.home || g).chars(src).colors : null) || (src.def && src.def.colors) || []) : []; if (!cs.includes(t.srcColour)) return; }   // T326 (Honorable Passage: only a red source's)
   if (t.k === 'remove_counter') { if (o && o.zone === 'battlefield' && o.counters && o.counters[t.kind] > 0) { const had = o.counters[t.kind]; o.counters[t.kind] = Math.max(0, had - n); const gone = had - o.counters[t.kind]; ctlOf(g, o).dirty(); g.note(`    ${o.def.name} loses ${n === 1 ? 'a' : n} ${t.kind} counter${n === 1 ? '' : 's'}`);
     // e2 (Bloatfly Swarm): then each player gets a rad counter for each counter removed this way
     if (t.radEach && gone > 0) { const c = ctlOf(g, o); for (const p of c.table ? c.table.games.filter(x => !x.eliminated) : [c]) p.givePlayerCounter('rad', gone, { by: c }); } } }
