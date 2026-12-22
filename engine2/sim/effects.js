@@ -3512,6 +3512,21 @@ const OPS = {
       return bounceSpell(g, T, item);
     }
     if (rd.form !== 'permanent' && rd.form !== 'spell_or_permanent') return false;
+    // T326 (Rescuer Sphinx, read/bounce.js asEnters): "As this creature enters, you may return a nonland permanent you control to its
+    // owner's hand" (614.12): never the entering creature; the AI returns one with an enters trigger it can cast again (pilot
+    // chooseEnterReturn), a person is asked; "If you do" reads ctx.prevDid
+    if (rd.asEnters) {
+      if (ctx.announcing) return false;
+      const cands = g.bf.filter(o => o && o !== ctx.src && o.zone === 'battlefield' && !(o.def.types && o.def.types.has('land')));
+      let pick = null;
+      if (cands.length) {
+        if (g.isHuman) { if (!g.pilot.chooseMay || g.pilot.chooseMay(g, ctx, rd.words)) pick = [].concat(g.pilot.chooseCards(g, cands, 1, 'hand') || []).find(o => cands.includes(o)) || null; }
+        else pick = g.pilot.chooseEnterReturn ? g.pilot.chooseEnterReturn(g, cands, ctx.src) : null;
+      }
+      if (!pick) { g.note(`    ${ctx.src ? ctx.src.def.name + ': ' : ''}returns nothing as it enters`); ctx.prevDid = false; return false; }
+      (pick.home || g).move(pick, 'hand'); g.note(`    returns ${pick.def.name} to its owner's hand`);
+      ctx.last = [pick]; ctx.prevDid = true; return true;
+    }
     // "You may return …": its controller decides as it resolves (the targets were chosen as it was put on the stack)
     if (rd.may && !ctx.announcing && g.pilot.chooseMay && ctx.mayAsked !== e && !g.pilot.chooseMay(g, ctx, rd.words || 'return it to its owner\'s hand')) return false;
     // to its OWNER's hand (a permanent another player controls goes to that player's hand, 400.3); a token there ceases to
@@ -8611,7 +8626,19 @@ const OPS = {
       for (const o of ctx.last || []) if (o && o.zone === 'battlefield') o.putWith = { src: ctx.src, entry: ctx.src.bfEntries || 0 };
       return did; }
     const rd = rdGy(e, ctx);
-    if (rd && rd.wasCreature && ctx.evt && ctx.evt.obj && ctx.evt.obj.wasNonCreature) return false;   // "if it was a creature": not when it dies as the enchantment
+    if (rd && rd.wasCreature && ctx.evt && ctx.evt.obj && ctx.evt.obj.wasNonCreature) return false;
+    // T326 (Aether Rift, read/reanimate.js anyLife): "… unless any player pays 5 life": each player in turn order (101.4) may pay; the
+    // AI pays to keep an opponent's card out (pilot.payToStopReturn), a person is asked; one who pays stops the return
+    if (rd && rd.anyLife && !ctx.announcing) {
+      const card = [].concat(ctx.discarded || [], ctx.last || []).find(o => o && o.def && o.zone === 'graveyard') || null, T = g.table;
+      const all = T ? T.games.filter(h => !h.lost && !h.eliminated) : [g], i0 = Math.max(0, all.indexOf(T && T.active ? T.active : g));
+      for (let k = 0; k < all.length; k++) { const h = all[(i0 + k) % all.length];
+        if (h.you.life < rd.anyLife || (T && T.costBanWhy && T.costBanWhy(h, 'life'))) continue;
+        const yes = h.isHuman && h.pilot.chooseMay ? !!h.pilot.chooseMay(h, ctx, 'pay ' + rd.anyLife + ' life so ' + (card ? card.def.name : 'it') + ' is not returned', { life: rd.anyLife })
+          : h !== g && !!(h.pilot.payToStopReturn && h.pilot.payToStopReturn(h, card, rd.anyLife));
+        if (yes) { h.loseLife(rd.anyLife, { pay: true }); h.note(`    ${h.name} pays ${rd.anyLife} life: ${card ? card.def.name : 'it'} is not returned`); return false; }
+      }
+    }   // "if it was a creature": not when it dies as the enchantment
     // T219 (read/reanimate.js 'reveal_hit'): the card another player's reveal-until found, from their library onto the
     // battlefield under your control (a stand-in, as a search of another library does); no card found: nothing
     if (rd && rd.form === 'reveal_hit') {
@@ -17683,7 +17710,7 @@ function gyReturn(g, e, ctx) {
       // T313 (Heart-Shaped Herb): "You may sacrifice a creature. If you do, return that card …": the card the sacrifice just before put
       // into a graveyard (a borrowed creature's own card, in its owner's graveyard)
       const sacd = !ctx.chosen && ctx.prevEff && ctx.prevEff.op === 'sacrifice_forced' && (ctx.sacrificedAll || []).length ? ctx.sacrificedAll.map(o => (o.zone === 'gone' && o.ownerCard ? o.ownerCard.card : o)) : null;
-      let its = ctx.chosen ? [ctx.chosen] : sacd ? sacd : ctx.evt && ctx.evt.obj && ctx.evt.obj.zone !== 'gone' ? [ctx.evt.obj] : ctx.evt && ctx.evt.obj && ctx.evt.obj.ownerCard ? [ctx.evt.obj.ownerCard.card] : rd.form === 'chosen' ? [] : lp && lp.zone === 'graveyard' ? [lp] : [].concat(ctx.milled || ctx.last || []);
+      let its = ctx.chosen ? [ctx.chosen] : sacd ? sacd : ctx.evt && ctx.evt.obj && ctx.evt.obj.zone !== 'gone' ? [ctx.evt.obj] : ctx.evt && ctx.evt.obj && ctx.evt.obj.ownerCard ? [ctx.evt.obj.ownerCard.card] : rd.form === 'chosen' ? [] : (ctx.discarded || []).length && !ctx.milled ? ctx.discarded.slice() : lp && lp.zone === 'graveyard' ? [lp] : [].concat(ctx.milled || ctx.last || []);
       // T326 (Hans Eriksson, Lurking Predators): "reveal the top card of your library. If it's a creature card, put it onto the
       // battlefield" (zone_from library): the card revealed, still on top of the library, not the event's
       const fromLib = e.zone_from === 'library' && !ctx.chosen;
@@ -17691,6 +17718,7 @@ function gyReturn(g, e, ctx) {
       its = its.filter(o => o && (fromLib ? o.zone === 'library' : o.zone === 'graveyard') && !o.isToken);
       // P27: the card that died is found only while it is the same object (400.7): it may have left the graveyard and come back
       its = its.filter(o => !(ctx.evt && o === ctx.evt.obj && ctx.evt.objMoves != null && o.moves !== ctx.evt.objMoves));
+      // (T326 Aether Rift: "discard a card at random. If you discard a creature card this way, return it": the card the discard took, ctx.discarded)
       if (!its.length) return false;
       const withK = rd.to === 'battlefield' ? withCountersOf(g, ctx, rd) : null;
       ctx.last = [];

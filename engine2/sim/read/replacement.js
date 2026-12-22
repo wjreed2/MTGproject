@@ -499,6 +499,9 @@ function one(rec, def) {
     // with …": the reveal is the branch condition's (read/branch.js reveal_or_ctl), nothing of its own
     // T326 (Hamlet Vanguard): "~ enters with two +1/+1 counters on it for each other nontoken Human you control" (read/repeat_for_each.js enters_each)
     || (e.op === 'repeat_for_each' && /^~ enters with (?:a|one|two|three) \+1\/\+1 counters? on it for each other (?:nontoken )?[a-z]+ you control$/.test(t) && (e.sub || []).length === 1 && e.sub[0].op === 'put_counter')
+    // T326 (Rescuer Sphinx): "As ~ enters, you may return a nonland permanent you control to its owner's hand. If you do, ~ enters with
+    // a +1/+1 counter on it.": the may return as it enters (read/bounce.js asEnters), its counters 'did'
+    || (e.op === 'bounce' && /^as ~ enters, you may return an? (?:nonland )?permanent you control to its owner'?s hand\. if you do, ~ enters with /.test(t) && (require('./bounce').read(e, a, null) || {}).asEnters)
     || (e.op === 'reveal' && /^as ~ enters, you may reveal an? ([a-z]+) card from your hand\. if you do or if you control an? \1, ~ enters with /.test(t))
     // T326 (Ulamog's Despoiler): "As ~ enters, you may put two cards your opponents own from exile into their owners' graveyards. If
     // you do, ~ enters with four +1/+1 counters on it.": the may branch around the process (read/mill.js exiled_opp), its counters 'did'

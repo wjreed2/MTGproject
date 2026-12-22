@@ -2461,6 +2461,19 @@ function makePilot(options) {
     /** T103: "attach any number of Auras and Equipment you control to target permanent or player" (Ardenn): its own creature
      *  that can attack with the most power (a voltron), else its own creature with the most power, else nobody worth it (itself). */
     /** T326 (Enchantment Alteration): which Aura to move: one that hurts my permanent, else a helpful one on another player's. */
+    // T326 (Rescuer Sphinx: "As this creature enters, you may return a nonland permanent you control to its owner's hand"): a
+    // nontoken permanent of mine with an enters trigger that my lands can cast again (the most expensive); else none is returned
+    // T326 (Aether Rift: "return it … unless any player pays 5 life"): an opponent's creature card of mana value 4 or more, with
+    // life to spare (more than twice the price plus 5)
+    payToStopReturn(g, card, n) {
+      return !!card && card.def && card.def.types && card.def.types.has('creature') && (card.def.mv || 0) >= 4 && g.you.life > n * 2 + 5;
+    },
+    chooseEnterReturn(g, cands, src) {
+      const lands = g.bf.filter(o => o.zone === 'battlefield' && o.def.types && o.def.types.has('land')).length;
+      const etb = o => !o.isToken && (o.def.triggers || []).some(r => r && r.a && r.a.trigger && r.a.trigger.event === 'etb' && !r.keyword);
+      const ok = cands.filter(o => (o.home || g) === g && etb(o) && (o.def.mv || 0) <= lands).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0));
+      return ok[0] || null;
+    },
     chooseAuraMove(g, cands) { const bad = o => shutsDown(o.def) || hurtsHost(o.def), mineOn = o => (o.attachedTo.home || g) === g;
       return cands.find(o => bad(o) && mineOn(o)) || cands.find(o => !bad(o) && !mineOn(o)) || cands[0] || null; },
     /** … and where: a hurtful Aura onto another player's strongest, a helpful one onto my strongest (power; a land counts 0). */

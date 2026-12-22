@@ -681,7 +681,8 @@ const READ = [
   [/^an? ([a-z ,-]+?) card milled this way$/, m => (require('./discard').cardKind(m[1]) ? { k: 'milled', kind: m[1] } : null)],
   [/^if a card with the chosen name (?:is|was) milled this way$/, () => ({ k: 'milled', named: true })],   // T300 (Predict): the name the ability chose (read/choose.js card_name: ctx.chosenName)
   [/^if (?:at least one |an? )([a-z ,-]+?) card (?:is|was) milled this way$/, m => (require('./discard').cardKind(m[1]) ? { k: 'milled', kind: m[1] } : null)],
-  [/^if you discarded an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card(?: this way)?$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],
+  // (T326 Aether Rift: "If you discard a creature card this way", the present tense)
+  [/^if you discard(?:ed)? an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card(?: this way)?$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],
   // T326: "If the discarded card was an artifact card" (Leonardo da Vinci), "a Zombie card" (Necromancer's Stockpile): the card the
   // step before (or the cost) discarded, of that kind (read/discard.js cardKind; filter.js 'discarded' rd.kind)
   [/^if the discarded card was an? ([a-z][a-z ]*?) card$/, m => { const kind = require('./discard').cardKind(m[1]); return kind && Object.keys(kind).length ? { k: 'discarded', last: true, kind } : null; }],

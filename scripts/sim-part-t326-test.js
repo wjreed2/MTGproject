@@ -28724,5 +28724,100 @@ row("bushido 1 when it becomes blocked by Hill Giant: the Giant dies", () => {
   check('Giant dead', r.hg.zone === 'graveyard', [r.hg.zone, r.H.log(/Yamazaki|bushido|Giant/i, 8)]);
   check('no gaps', r.H.skips().length === 0, r.H.skips());
 });
+// (Cooperation: "Enchant creature / Enchanted creature has banding." (read/grant_keyword.js plain; banding is modelled: Game#formBands,
+// Table#declareBlocks band, Table#blockShare / #duel bandSplit))
+console.log('Cooperation: the enchanted creature has banding; it and another attacker form a band');
+row('cast on Gray Ogre: banding; Gray Ogre and Hill Giant attack in a band, the attacking player divides the blocker\'s damage', () => {
+  const H = mk({ me: ['Cooperation', 'Hill Giant', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mh = H.put('me:Hill Giant'), mo = H.put('me:Gray Ogre'), oh = H.put('op:Hill Giant'); H.settle();
+  check('no banding before', !g.chars(mo).keywords.has('banding'));
+  g.pilot.chooseAuraHost = () => mo; H.cast('me:Cooperation', { pool: ['W', 'C', 'C'] }); H.settle();
+  const co = H.find('me:Cooperation', ['battlefield']);
+  check('attached to Gray Ogre; it has banding, Hill Giant does not', !!co && co.attachedTo === mo && g.chars(mo).keywords.has('banding') && !g.chars(mh).keywords.has('banding'), [co && co.attachedTo && co.attachedTo.def.name, H.log(/Cooperation/, 3)]);
+  const L = H.G('op').you.life;
+  H.turn('me', { main1: () => {}, attack: [['me:Hill Giant', 'op'], ['me:Gray Ogre', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Hill Giant' } } }); H.settle();
+  check('a band; their Hill Giant blocks the band', H.log(/(Gray Ogre, Hill Giant|Hill Giant, Gray Ogre) attack in a band/).length === 1 && H.log(/Hill Giant blocks the band/).length === 1, H.log(/band/, 4));
+  check('I divide its 3 damage: both of mine live, theirs dies, no damage to op', mh.zone === 'battlefield' && mo.zone === 'battlefield' && oh.zone === 'graveyard' && H.G('op').you.life === L, { mh: mh.zone, mo: mo.zone, oh: oh.zone, lost: L - H.G('op').you.life });
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Prize Wall: "Defender / {U}, {T}: You get {TK}. / {4}{U}, {T}: You may put a sticker on a nonland permanent you own. Activate only
+// as a sorcery." (read/put_counter.js 'player' ticket and 'sticker'; no player brings a sticker sheet, as Clandestine Chameleon))
+console.log('Prize Wall: {U},{T}: a ticket; the sticker ability puts none (no sticker sheet)');
+row('{U}, {T}: one ticket counter; Prize Wall tapped', () => {
+  const H = mk({ me: ['Prize Wall', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const pw = H.put('me:Prize Wall'); pw.sick = false; H.settle();
+  const t0 = ((g.you.pcounters || {}).ticket) || 0;
+  check('activated', H.activate('me:Prize Wall', 0, { pool: ['U'] }) === true, H.log(/Prize Wall/, 3));
+  check('1 ticket, tapped', (((g.you.pcounters || {}).ticket) || 0) === t0 + 1 && pw.tapped, [g.you.pcounters, pw.tapped]);
+  check('has defender', g.chars(pw).keywords.has('defender'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('{4}{U}, {T} as a sorcery: no sticker sheet, so no sticker', () => {
+  const H = mk({ me: ['Prize Wall', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const pw = H.put('me:Prize Wall'); pw.sick = false; H.put('me:Hill Giant'); H.settle();
+  let ok = null; H.turn('me', { main1: () => { ok = H.activate('me:Prize Wall', 1, { pool: ['U', 'C', 'C', 'C', 'C'] }); } });
+  check('activated in my main phase', ok === true && H.log(/no sticker sheet/, 40).length === 1, [ok, H.log(/sticker|Prize Wall/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Rescuer Sphinx: "Flying / As this creature enters, you may return a nonland permanent you control to its owner's hand. If you do,
+// this creature enters with a +1/+1 counter on it." (read/bounce.js asEnters, read/replacement.js enters_with; effects.js bounce
+// asEnters, never the entering creature; the counter's "If you do" ctx.prevDid; pilot.chooseEnterReturn))
+console.log('Rescuer Sphinx: as it enters, may return a nonland permanent I control; if I do, a +1/+1 counter');
+row('AI with five Islands: returns Mulldrifter (an enters trigger it can recast); the Sphinx enters with a counter, a 4/3 flyer', () => {
+  const H = mk({ me: ['Rescuer Sphinx', 'Mulldrifter', 'Hill Giant', 'Island x5'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const md = H.put('me:Mulldrifter'), hg = H.put('me:Hill Giant'); for (let i = 0; i < 5; i++) H.put('me:Island'); H.settle();
+  H.cast('me:Rescuer Sphinx', { pool: ['U', 'U', 'C', 'C'] }); H.settle();
+  const sp = H.find('me:Rescuer Sphinx', ['battlefield']);
+  check('Mulldrifter in hand, Hill Giant and the Islands stay', md.zone === 'hand' && hg.zone === 'battlefield' && g.bf.filter(o => o.def.name === 'Island').length === 5, [md.zone, hg.zone]);
+  check('the Sphinx: one +1/+1 counter, 4/3 flying', !!sp && (sp.counters || {})['+1/+1'] === 1 && g.chars(sp).power === 4 && g.chars(sp).toughness === 3 && g.hasKw(sp, 'flying'), sp && [sp.counters, g.chars(sp).power, g.chars(sp).toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('AI with only a vanilla creature: returns nothing; no counter (3/2)', () => {
+  const H = mk({ me: ['Rescuer Sphinx', 'Hill Giant', 'Island x5'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); for (let i = 0; i < 5; i++) H.put('me:Island'); H.settle();
+  H.cast('me:Rescuer Sphinx', { pool: ['U', 'U', 'C', 'C'] }); H.settle();
+  const sp = H.find('me:Rescuer Sphinx', ['battlefield']);
+  check('Hill Giant stays; the Sphinx 3/2, no counter', hg.zone === 'battlefield' && !!sp && !(sp.counters || {})['+1/+1'] && g.chars(sp).power === 3 && H.log(/returns nothing as it enters/, 6).length === 1, [hg.zone, sp && sp.counters, H.log(/Sphinx|returns/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const yes of [true, false]) row(`person: ${yes ? 'returns Hill Giant: a counter' : 'declines: nothing returned, no counter'}; the entering Sphinx is never offered`, () => {
+  const H = mk({ me: ['Rescuer Sphinx', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre'); H.settle();
+  H.ans.may = yes; H.ans.cards = 'Hill Giant';
+  H.cast('me:Rescuer Sphinx', { pool: ['U', 'U', 'C', 'C'] }); H.settle();
+  const sp = H.find('me:Rescuer Sphinx', ['battlefield']);
+  check('on the battlefield', !!sp, H.log(/Sphinx/, 4));
+  if (yes) check('offered Gray Ogre and Hill Giant only', H.asked.some(a => /\[(Gray Ogre, Hill Giant|Hill Giant, Gray Ogre)\]/.test(a)) && !H.asked.some(a => /Rescuer Sphinx\]|Rescuer Sphinx,/.test(a) && /\[/.test(a)), H.asked);
+  check(yes ? 'Hill Giant in hand, one counter' : 'Hill Giant stays, no counter', yes ? hg.zone === 'hand' && (sp.counters || {})['+1/+1'] === 1 : hg.zone === 'battlefield' && !(sp.counters || {})['+1/+1'], [hg.zone, sp && sp.counters]);
+  check('Gray Ogre stays', go.zone === 'battlefield');
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Aether Rift: "At the beginning of your upkeep, discard a card at random. If you discard a creature card this way, return it from your
+// graveyard to the battlefield unless any player pays 5 life." (read/reanimate.js anyLife; effects.js reanimate: each player in turn
+// order may pay; pilot.payToStopReturn: an opponent pays for a creature of mana value 4 or more with life to spare; a person is asked))
+console.log('Aether Rift: upkeep, discard at random; a creature card discarded returns unless any player pays 5 life');
+for (const [card, back] of [['Gray Ogre', true], ['Serra Angel', false], ['Shock', false]]) row(`AI: ${card} discarded: ${card === 'Shock' ? 'not a creature, stays in the graveyard' : back ? 'nobody pays for a 2/2: it returns' : 'op pays 5 life: it stays in the graveyard'}`, () => {
+  const H = mk({ me: ['Aether Rift', card, 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Aether Rift'); const c = H.put('me:' + card, 'hand'); H.settle();
+  for (const o of g.you.hand.slice()) if (o !== c) g.move(o, 'library');
+  const L = { op: H.G('op').you.life, op2: H.G('op2').you.life, me: g.you.life };
+  let z = null; H.turn('me', { main1: () => { z = c.zone; } });
+  const paid = ['op', 'op2'].filter(s => H.G(s).you.life === L[s] - 5);
+  check('discarded at random', H.log(new RegExp('discards? ' + card + '|' + card + '.*discard', 'i'), 30).length >= 1 || c.zone !== 'hand', H.log(/discard/i, 4));
+  if (card === 'Shock') check('in the graveyard; no one pays', z === 'graveyard' && !paid.length && g.you.life === L.me, [z, paid]);
+  else if (back) check('on the battlefield; no one pays', z === 'battlefield' && !paid.length, [z, paid, H.log(/pays|return/i, 4)]);
+  else check('exactly one opponent pays 5 life; it stays in the graveyard', z === 'graveyard' && paid.length === 1 && g.you.life === L.me && H.log(/pays 5 life: Serra Angel is not returned/, 30).length === 1, [z, paid, H.log(/pays|return/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('person (the Rift is mine): asked first, declines; nobody pays for Gray Ogre; it returns', () => {
+  const H = mk({ me: ['Aether Rift', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Aether Rift'); const c = H.put('me:Gray Ogre', 'hand'); H.settle();
+  for (const o of g.you.hand.slice()) if (o !== c) g.move(o, 'library');
+  H.ans.may = false; let z = null;
+  H.turn('me', { main1: () => { z = c.zone; } });
+  check('asked to pay 5 life', H.asked.some(a => /pay 5 life so Gray Ogre is not returned/.test(a)), H.asked);
+  check('Gray Ogre on the battlefield', z === 'battlefield', [z, H.log(/Ogre/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
