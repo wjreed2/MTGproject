@@ -3734,5 +3734,29 @@ row("Mundungu: op has an Island but declines to pay: countered, 40 life", () => 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Cyclops Gladiator (4/4): attacks: you may have it deal damage equal to its power to target creature defending player controls; if you do, that creature deals damage equal to its power to it");
+row("Cyclops Gladiator attacks op: 4 damage kills op's Grizzly Bears, the Bears deal 2 back", () => {
+  const H = mk({ me: ['Cyclops Gladiator', 'Mountain x20'], op: ['Grizzly Bears', 'Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const cg = H.put('me:Cyclops Gladiator'), gb = H.put('op:Grizzly Bears');
+  H.turn('me', { attack: [['me:Cyclops Gladiator', 'op']] });
+  check('Grizzly Bears (op\'s commander) died; Cyclops survived', ['graveyard', 'command'].includes(gb.zone) && H.log(/Grizzly Bears dies|Grizzly Bears → (?:graveyard|command)/i).length + H.log(/Grizzly Bears/).length > 0 && cg.zone === 'battlefield', [gb.zone, cg.zone, H.log(/Cyclops|Grizzly|damage/, 8)]);
+  check('dealt as damage, not a fight', H.log(/fights/).length === 0, H.log(/fight/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Tolarian Entrancer: whenever it becomes blocked by a creature, gain control of that creature at end of combat");
+row("Tolarian Entrancer attacks op, op's Hill Giant blocks: at end of combat I control Hill Giant (for good)", () => {
+  const H = mk({ me: ['Tolarian Entrancer', 'Island x20'], op: ['Swamp x20', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const te = H.put('me:Tolarian Entrancer'), hg = H.put('op:Hill Giant');
+  H.turn('me', { attack: [['me:Tolarian Entrancer', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Tolarian Entrancer' } } });
+  const mine = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('Hill Giant on my battlefield', !!mine && !op.bf.some(o => o.def.name === 'Hill Giant'), [H.bf('me'), H.bf('op'), H.log(/control|Entrancer|blocks/, 6)]);
+  H.turn('op', {});
+  check('still mine after op\'s turn', g.bf.some(o => o.def.name === 'Hill Giant'), [H.bf('me'), H.bf('op')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

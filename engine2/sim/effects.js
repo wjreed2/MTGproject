@@ -4985,20 +4985,21 @@ const OPS = {
     if (rd.may && !g.isHuman && !lethal(o)) { g.note(`    ${mine.def.name} does not fight ${o.def.name}`); return false; }   // T326: the AI fights when it kills
     if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `${mine.def.name} fights ${o.def.name}`)) return false;
     const back = pw(o), fwd = pw(mine);
-    g.note(`    ${mine.def.name} fights ${(o.home || g) !== g ? o.home.name + "'s " : ''}${o.def.name}`);
+    const isFight = rd.mutual !== 'mutual';   // c5 (Cyclops Gladiator, Grim Contest: "each deals damage … to the other" is no fight by name, 701.14: nothing that hears a fight hears it)
+    g.note(`    ${mine.def.name} ${isFight ? 'fights' : 'and'} ${(o.home || g) !== g ? o.home.name + "'s " : ''}${o.def.name}${isFight ? '' : ' deal damage to each other'}`);
     // Both at once (701.14b): wither, infect, deathtouch and lifelink of each are read by Game#damageCreature.
     // (T16: the excess damage the other creature is dealt, 120.4a: "If the creature the opponent controls is dealt excess damage
     // this way", The Last Agni Kai: ctx.excessDealt, as a damage step records it)
     if (rd.dieExile) o.exileIfDies = T.turnId();   // T128 (read/fight.js): "If that creature would die this turn, exile it instead"
     const pre = exPre(o.home || g, o);
     if (rd.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey;   // T300 (read/fight.js): "If that creature would die this turn, exile it instead" (Mawloc)
-    const TT = T || g; TT.fighting = true;   // T326 batch 11: the damage records are a fight's (Game#noteDealt r.fight), and both fought this turn (Boxing Ring)
+    const TT = T || g; if (isFight) TT.fighting = true;   // T326 batch 11: the damage records are a fight's (Game#noteDealt r.fight), and both fought this turn (Boxing Ring)
     try { exPost(pre, (mine.home || g).damageCreature(o, fwd, mine), ctx, g, mine);
-      (o.home || g).damageCreature(mine, back, o); } finally { delete TT.fighting; }
-    { const k = T ? T.turnId() : g.turnKey; mine.fightKey = k; o.fightKey = k; }
+      (o.home || g).damageCreature(mine, back, o); } finally { if (isFight) delete TT.fighting; }
+    if (isFight) { const k = T ? T.turnId() : g.turnKey; mine.fightKey = k; o.fightKey = k; }
     // T326 (Neyith of the Dire Hunt: "Whenever one or more creatures you control fight", read/trigger_state_trigger.js 'fights'): heard by
     // each fighter's controller, once per fight (both theirs: once)
-    { const hs = []; for (const x of [mine, o]) { const h = x.home || g; if (!hs.includes(h)) { hs.push(h); h.emit('fights', { obj: x, controller: 'you' }); } } }
+    if (isFight) { const hs = []; for (const x of [mine, o]) { const h = x.home || g; if (!hs.includes(h)) { hs.push(h); h.emit('fights', { obj: x, controller: 'you' }); } } }
     g.dirty(); g.sba(); T.settle();
     return true;
   },
@@ -5014,6 +5015,18 @@ const OPS = {
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'gain_control: ' + rd.unread); }
     if (!T) return false;
     if (rd.form === 'aura') return false;                                         // Game#controlEnds reads def.rdSteal
+    if (rd.form === 'blocker_eoc') {   // c5 (Tolarian Entrancer, read/gain_control.js): the blocker, at end of combat, still the same object
+      if (ctx.announcing) return false;
+      const oc = ctx.evt && ctx.evt.other; if (!oc || oc.zone !== 'battlefield') return false;
+      const at = oc.bfEntries || 0;
+      later(g, ctx, 'combat', () => {
+        if (oc.zone !== 'battlefield' || (oc.bfEntries || 0) !== at) { g.note(`    ${oc.def.name} is no longer there: no control change`); return; }
+        if ((oc.home || g) === g) return;   // (already this player's)
+        g.takeControl(oc, {}); g.dirty(); if (T) T.settle();
+      });
+      g.note(`    ${g.name} gains control of ${oc.def.name} at end of combat`);
+      return true;
+    }
     if (rd.form === 'token_thief') {   // e2 (Crafty Cutpurse, read/gain_control.js): this turn, an opponent's tokens are made under this player's control
       if (ctx.announcing) return false;
       (T.tokenThieves = (T.tokenThieves || []).filter(x => x.key === T.turnId())).push({ key: T.turnId(), by: g });
