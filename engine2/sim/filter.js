@@ -101,6 +101,9 @@ function interpretText(text) {
     eat(/\byou (?:both )?own and control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) === me && !o.stolen; });
     // e2 (Coveted Falcon): "target permanent you own but don't control": another player controls it, taken from the source's
     // controller (Game#takeControl marks o.stolen.from; Game#ownerSeat)
+    // c5 (Telim'Tor's Edict): "target permanent you own or control": controlled by the source's controller, or owned by them and
+    // taken by another player (o.stolen.from)
+    eat(/\byou own or control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) === me || (!!o.stolen && o.stolen.from === me); });
     eat(/\byou own but don'?t control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) !== me && !!o.stolen && o.stolen.from === me; });
     // T194: "creatures enchanted player controls" (Curse of Death's Hold, Overwhelming Splendor): controlled by the player the
     // source Aura enchants (Game obj.enchantsPlayer, 303.4); an Aura enchanting no player matches nothing

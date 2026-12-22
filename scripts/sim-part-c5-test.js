@@ -4206,5 +4206,19 @@ row("Clay Champion paid {G}{G}{G}{W}{C}{C}{C} (one {G}{G}, no {W}{W}): three cou
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Telim'Tor's Edict: exile target permanent you own or control; draw a card at the beginning of the next turn's upkeep");
+row("Telim'Tor's Edict on my Hill Giant: exiled; at op's upkeep I draw a card", () => {
+  const H = mk({ me: ["Telim'Tor's Edict", 'Hill Giant', 'Mountain x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const hg = H.put('me:Hill Giant');
+  H.cast("me:Telim'Tor's Edict", { pool: ['R', 'C'], aim: hg });
+  const h0 = g.you.hand.length;
+  check('Hill Giant exiled; no draw yet', hg.zone === 'exile' && g.you.hand.length === h0, [hg.zone, g.you.hand.length]);
+  H.turn('op', {});
+  check("drew one at op's upkeep", g.you.hand.length === h0 + 1, [h0, g.you.hand.length, H.log(/Edict|draw/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
