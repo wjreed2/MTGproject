@@ -7155,6 +7155,19 @@ const OPS = {
       if (!o || !(o.zone === 'exile' ? g.suspendedNow(o) : o.zone === 'battlefield' && (o.counters || {}).time > 0)) return false;
       const ok = timeStep(g, o, g.pilot.chooseTimeTravel ? g.pilot.chooseTimeTravel(g, o, ctx.src) : null); if (ok) g.dirty(); return ok;
     }
+    if (rd.form === 'had_n_either') {   // e3e415 (Dismantle; read/put_counter.js)
+      if (ctx.announcing) return false;
+      const gone = [].concat(ctx.last || [], ctx.died || [], ctx.picked ? [...ctx.picked.values()].flat() : []).find(o => o && o.def && !o.kind && o.zone !== 'battlefield' && o.zone !== 'stack');
+      const n = gone ? Object.values(gone.lastCounters || {}).reduce((s, v) => s + (v > 0 ? v : 0), 0) : 0;
+      if (!n) return false;
+      const arts = g.bf.filter(o => o.zone === 'battlefield' && (o.home || g) === g && ((g.chars(o).types && g.chars(o).types.has) ? g.chars(o).types.has('artifact') : o.def.types.has('artifact')));
+      if (!arts.length) return false;
+      const pick = (g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, arts, 1, 'counter') || []).find(o => arts.includes(o)) : null) || arts.slice().sort((x, y) => (g.isCreature(y) ? 1 : 0) - (g.isCreature(x) ? 1 : 0))[0];
+      const kind = g.isHuman && g.pilot.pickOne ? (rd.kinds[g.pilot.pickOne(g, { what: 'counter kind', options: rd.kinds }) || 0] || rd.kinds[0]) : g.isCreature(pick) ? '+1/+1' : 'charge';
+      pick.counters = pick.counters || {}; pick.counters[kind] = (pick.counters[kind] || 0) + n; g.dirty();
+      g.note(`    put ${n} ${kind} counter${n === 1 ? '' : 's'} on ${pick.def.name}`);
+      return true;
+    }
     // T39: "with one fewer <kind> counter on it" (read/put_counter.js fewer): the return before this put them on as it entered
     // (withCountersOf); with no return, there is nothing to put them on
     if (rd.fewer) { if (ctx.announcing) return false; const ew = ctx.enteredWith && ctx.enteredWith.e === e ? ctx.enteredWith : null; if (ew) ctx.enteredWith = null; return !!ew && ew.objs.some(o => o.zone === 'battlefield' && ((o.counters || {})[ew.kind] || 0) > 0); }

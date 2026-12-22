@@ -3971,6 +3971,16 @@ row('Valentina Allegra de Fontaine makes my Serpent Specialist (a Villain) a Her
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Dismantle on op's Steel Overseer with three +1/+1 counters: three charge counters go on my Mind Stone; on a bare one, none", () => {
+  for (const n of [3, 0]) {
+    const H = mk({ me: ['Dismantle', 'Mind Stone'], op: ['Steel Overseer'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+    const ms = H.put('me:Mind Stone'), so = H.put('op:Steel Overseer'); if (n) so.counters = { '+1/+1': n }; og.dirty(); H.settle();
+    H.cast('me:Dismantle', { pool: ['R', 'C', 'C'], aim: so }); H.settle();
+    check(n + ' counters: Overseer destroyed, ' + n + ' charge on Mind Stone', so.zone === 'graveyard' && ((ms.counters || {}).charge || 0) === n, [so.zone, ms.counters, H.log(/Dismantle|counter/, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

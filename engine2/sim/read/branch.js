@@ -931,6 +931,7 @@ const READ_TAIL = [
   [/^(?:then )?if there are (\w+) or more cards exiled with [a-z][a-z' ,-]*$/, (m, t, raw) => (num(m[1]) == null || !/ exiled with [A-Z][^ ]*(?: (?:of|the|[A-Z][^ ]*))*$/.test(String(raw || '').trim()) ? null : { k: 'exiled_n', n: num(m[1]) })],
   [/^as long as (?:equipped|enchanted) creature is (un)?tapped$/, m => ({ k: 'host_tapped', neg: !!m[1] })],   // Sword of the Paruns
   [/^(?:as long as )?the top card of your library is (white|blue|black|red|green)$/, m => ({ k: 'top_colour', c: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] })],   // Vampire Nocturnus (its "as long as" lost)
+  [/^if that (?:artifact|creature|permanent) had counters on it$/, () => ({ k: 'counters', who: 'it', kind: null, cmp: '>=', n: 1, had: true })],   // e3e415 (Dismantle: the destroyed artifact, as it last existed)
   [/^(?:as long as )?(?:this creature|it) has (\w+) or more counters on it$/, m => (num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: null, cmp: '>=', n: num(m[1]) })],   // Warden of the Inner Sky (its "as long as" lost)
   [/^(?:as long as|if) (?!(?:enchanted|equipped|target|that|another|each|a|an|this|it)\b)([a-z][a-z ,'-]*?|he|she) is equipped$|^if (?:he|she)'s equipped$/, (m, t, raw) => (!m[1] || /^(?:he|she)$/.test(m[1]) || nameWord(m[1].split(' ')[0], raw) ? { k: 'self_equipped' } : null)],   // Raksha Golden Cub, Whiplash
   [/^as long as any player controls (an? .+)$/, m => ({ k: 'any_control', clause: m[1] })],   // Knight of Grace / Knight of Malice
