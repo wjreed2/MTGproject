@@ -4348,5 +4348,26 @@ row("Encumbered Reejerey: cast: three -1/-1 counters; each tap removes one; tapp
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Armament of Nyx: enchanted creature has double strike as long as it's an enchantment; otherwise, prevent all damage it would deal");
+row("Armament of Nyx on op's Craw Wurm (not an enchantment): no double strike, its combat damage is prevented", () => {
+  const H = mk({ me: ['Armament of Nyx', 'Plains x20'], op: ['Craw Wurm', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cw = H.put('op:Craw Wurm'); cw.sick = false; myTurn(H);
+  const a = H.put('me:Armament of Nyx', 'hand'); H.cast('me:Armament of Nyx', { pool: ['W', 'C', 'C'], aim: 'op:Craw Wurm' }); H.settle();
+  check('attached; no double strike', a.attachedTo === cw && !H.kws('op:Craw Wurm').includes('double strike'), [a.attachedTo && a.attachedTo.def.name, H.kws('op:Craw Wurm')]);
+  const l0 = g.you.life; H.turn('op', { attack: [['op:Craw Wurm', 'me']] });
+  check('its damage is prevented', g.you.life === l0, [l0, g.you.life, H.log(/Wurm|prevent|damage/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Armament of Nyx on my Boon Satyr (an enchantment creature): double strike, 8 damage", () => {
+  const H = mk({ me: ['Armament of Nyx', 'Boon Satyr', 'Plains x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); const bs = H.put('me:Boon Satyr'); bs.sick = false; myTurn(H);
+  const a = H.put('me:Armament of Nyx', 'hand'); H.cast('me:Armament of Nyx', { pool: ['W', 'C', 'C'], aim: 'me:Boon Satyr' }); H.settle();
+  check('attached; double strike', a.attachedTo === bs && H.kws('me:Boon Satyr').includes('double strike'), [a.attachedTo && a.attachedTo.def.name, H.kws('me:Boon Satyr')]);
+  const l0 = op.you.life; H.turn('me', { attack: [['me:Boon Satyr', 'op']] });
+  check('op took 8', l0 - op.you.life === 8, [l0, op.you.life, H.log(/Satyr|damage/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
