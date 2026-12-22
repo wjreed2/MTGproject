@@ -126,6 +126,9 @@ function readWords0(s0, at, def) {
   if (new RegExp('^for as long as ' + SRC + " remains tapped, gain control of target creature of an opponent's choice they control$").test(s)) return { form: 'opp_choice', dur: 'src_tapped', whose: 'opp', n: 1, upTo: false };
   // T326 (Crown of Empires): "gain control of that creature instead if you control …": the branch's condition (read/branch.js), filed in the clause
   s = s.replace(/^(gain control of that creature) instead if you control [^.]+$/, '$1');
+  // e3 (Evil's Thrall): "If you control a Villain …, gain control of that creature until the end of your next turn instead.": the
+  // branch's replacement of the one-turn gain before it (read/branch.js insteadOf)
+  if (/^gain control of that creature until the end of your next turn instead$/.test(s)) return { form: 'it', of: 'that', dur: 'your_next', untap: true, haste: true, may: false, insteadOfTarget: true };
   const may = /^you may /.test(s); s = s.replace(/^you may /, '');
   // P25b: "for each opponent, gain control of up to one target creature that player controls": a target per opponent
   const perOpp = /^for each opponent, (?=gain control of (?:up to one )?target [a-z ,-]+ that player controls\b)/.test(s); s = s.replace(/^for each opponent, (?=gain control)/, '');
@@ -476,6 +479,13 @@ function read(e, a, def, clause) {
   // Flip a coin. If you lose the flip, that opponent gains control of that creature.": the creature and the opponent chosen as it
   // resolves (not targets, 115.1), given on a lost flip (the branch's own flip; effects.js gain_control 'give' of 'chosen_mine')
   if ((/^(?:if you lose the flip, )?that opponent gains control of that creature\.?$/.test(s.trim()) || s.trim() === at.trim()) && /\bchoose a creature you control and an opponent\. flip a coin\. if you lose the flip, that opponent gains control of that creature\.?$/.test(at.trim())) return { form: 'give', to: 'chosen_opp', of: 'chosen_mine', dur: 'perm' };
+  // e3 (Turf War): "Whenever a creature deals combat damage to a player, if that player controls one or more lands with contested
+  // counters on them, that creature's controller gains control of one of those lands of their choice and untaps it.": one of the
+  // damaged player's lands with that counter, to the creature's controller, untapped (effects.js gain_control dmg_pl_land_ctr)
+  { const cm = /^whenever a creature deals combat damage to a player, if that player controls one or more lands with ([a-z]+) counters on them, that creature'?s controller gains control of one of those lands of their choice and untaps it\.?$/.exec(at.trim());
+    if (cm && /^that creature'?s controller gains control of one of those lands of their choice(?: and untaps it)?\.?$/.test(s.trim())) {
+      const r = { form: 'dmg_pl_land_ctr', kind: cm[1], untap: true, key: 'dmg_pl_land_ctr|' + cm[1] };
+      Object.defineProperty(e, 'rd', { value: r, enumerable: false, writable: true, configurable: true }); return r; } }
   // (T326: "<Name> of <Place>" calls itself by its first name: "Starke" for Starke of Rath)
   const first = (/^([a-z'-]{4,}) of [a-z]/.exec(short) || [])[1];
   const sub = t => { if (nm) t = t.split(nm).join('~'); if (short && short.length > 3) t = t.split(short).join('~'); if (first) t = t.replace(new RegExp('\\b' + first + '\\b', 'g'), '~'); return t; };

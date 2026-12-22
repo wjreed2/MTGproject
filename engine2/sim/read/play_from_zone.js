@@ -160,6 +160,9 @@ function exiledWithRead(e, w, at, def, a, from, rd) {
 }
 function classify(e, rd, w, at, def, a) {
   const from = e.zone_from || null, to = e.zone_to || null;
+  // e3 (Distant Memories): "Any opponent may have you put that card into your hand." filed as a play_from_zone exile>hand: the card the
+  // search exiled, into your hand (effects.js play_from_zone 'exiled_to_hand'; the branch asks the opponents)
+  if (from === 'exile' && to === 'hand' && /\bsearch your library for a card, exile it, then shuffle\. any opponent may have you put that card into your hand\./.test(lc(at || ''))) { rd.form = 'exiled_to_hand'; rd.from = from; rd.to = to; return; }
   // T326 (Mirror-Mad Phantasm): "The player puts that card onto the battlefield" after its reveal until a card named it: the reveal's (read/reveal.js until_named_self)
   if (/^the player puts that card onto the battlefield$/.test(lc(w || '').trim()) && /\bshuffles it into their library\. if that player does, they reveal cards from the top of that library until a card named ([a-z0-9' ,-]+|~) is revealed\. the player puts that card onto the battlefield and all other cards revealed this way into their graveyard\b/.test(lc(at || ''))) { rd.form = 'by'; rd.by = 'reveal'; return; }
   const who = (e.target && e.target.who) || null;

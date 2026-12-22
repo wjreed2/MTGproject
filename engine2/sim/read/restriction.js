@@ -939,6 +939,9 @@ function onceOf(e, a, at, t, def) {
   // T326 (Dynaheir, Invoker Adept): "You may activate abilities of other creatures you control as though those creatures had haste."
   // (Game#_hasteActs: a permission, not a restriction; "other": never this creature's own)
   if ((k === 'other' || !k) && /^you may activate abilities of (?:other )?creatures you control as though those creatures had haste\.?$/.test(lc(at).trim())) return { form: 'by', by: 'haste_abilities' };
+  // e3 (Undergrowth): "this effect doesn't affect combat damage that would be dealt by red creatures" after "Prevent all combat damage
+  // that would be dealt this turn. If this spell's additional cost was paid, …": the prevention's exception (read/prevent_damage.js notColourPaid)
+  if (/^this effect doesn'?t affect combat damage that would be dealt by (?:white|blue|black|red|green) creatures\.?$/.test(lc(t).trim()) && /\bprevent all combat damage that would be dealt this turn\. if this spell'?s additional cost was paid, this effect doesn'?t affect\b/.test(lc(at))) return { form: 'by', by: 'prevent_damage' };
   // Backup's own line is the backup keyword's (read/keyword.js grants it), not a second grant.
   // (T326: "… can't be blocked this turn except by Vehicles or by creatures with haste" (Fast // Furious): blim:only, the same help)
   if ((k === 'other' || !k) && kwsFor(e, { text: at }) && kwsFor(e, { text: at }).every(x => /^blim:(?:max_n|only):/.test(x))) return { form: 'kw', harm: false };
@@ -1186,6 +1189,9 @@ function read(e, a, def, where) {
   // e2 (The Phasing of Zhalfir): "It can't phase in for as long as you control this Saga." after "Another target … phases out": the
   // phasing's own duration (read/phase_out.js until 'source_held')
   if (!rd.form && /^(?:it|that permanent) can'?t phase in for as long as you control (?:this (?:saga|enchantment|artifact|creature)|~)\.?$/.test(lc(e.text).trim()) && sibOf(a, x => x.op === 'phase_out' && (require('./phase_out').read(x, a, def) || {}).until === 'source_held')) { rd.form = 'by'; rd.by = 'phase_out'; delete rd.unread; }
+  // e3 (Teferi, Timeless Voyager): "Until the end of your next turn, they can't phase in." after "Each creature target opponent
+  // controls phases out.": the phasing's own duration (read/phase_out.js until 'after_next_turn')
+  if (!rd.form && /^until the end of your next turn, they can'?t phase in\.?$/.test(lc(e.text).trim()) && require('./phase_out').TEF.test(lc(at).trim()) && sibOf(a, x => x.op === 'phase_out' && (require('./phase_out').read(x, a, def) || {}).until === 'after_next_turn')) { rd.form = 'by'; rd.by = 'phase_out'; delete rd.unread; }
   // T326: "All creatures attack enchanted creature's controller each combat if able" (Public Enemy, an Aura's static): every
   // other player's creatures must attack that player if able (508.1d); Game#attackAtNow finds the Aura (def.attackHostCtl)
   if (e.restriction_kind === 'must_attack' && def && def.isAura && /^all creatures attack enchanted creature'?s controller each combat if able\.?$/.test(lc(at).trim())) { rd.form = 'by'; rd.by = 'attack_host_ctl'; def.attackHostCtl = true; }

@@ -2130,7 +2130,8 @@ function makePilot(options) {
       return c[0] || null;
     },
     chooseBasicLandType(g, land, ctx) {
-      const types = ['plains', 'island', 'swamp', 'mountain', 'forest'];
+      // (e3, Roots of Life ctx.opts: only the types the card lists)
+      const types = ctx && ctx.opts ? ctx.opts.slice() : ['plains', 'island', 'swamp', 'mountain', 'forest'];
       if (ctx && ctx.own) {   // P48b: our own land / lands take the type (Thran Portal, Multiversal Passage, Realmwright): the colour our deck needs that our lands make least
         const col = { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }, id = g.identity || [];
         const n = t => g.bf.filter(o => o !== land && g.isLandObj(o) && F.hasSub(g, o, t)).length;

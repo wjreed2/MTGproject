@@ -1816,7 +1816,7 @@ SPECIAL.transform = (def) => {
   return { param: null, back: b.name, layout: 'transform', n: 1 };
 };
 const MANIFEST_KW = { manifest: /\bmanifest/, 'manifest dread': /\bmanifests? dread\b/, cloak: /\bcloak/ };
-const manifestEffect = e => !!(e && e.rd && !e.rd.unread && (e.rd.form === 'manifest' || e.rd.form === 'x_creatures' || e.rd.form === 'manifest_exiled' || e.rd.form === 'disguise_pile' || (e.rd.form === 'by' && /manifest|cloak/.test(e.rd.by || '')) || (e.op === 'repeat_for_each' && (e.rd.form === 'removed_ctl_manifest' || e.rd.form === 'dread_times'))));
+const manifestEffect = e => !!(e && e.rd && !e.rd.unread && (e.rd.form === 'manifest' || e.rd.form === 'x_creatures' || e.rd.form === 'manifest_exiled' || e.rd.form === 'manifest_looked' || e.rd.form === 'disguise_pile' || (e.rd.form === 'by' && /manifest|cloak/.test(e.rd.by || '')) || (e.op === 'repeat_for_each' && (e.rd.form === 'removed_ctl_manifest' || e.rd.form === 'dread_times'))));
 function anyManifest(effs) { for (const e of effs || []) { if (!e) continue; if (manifestEffect(e)) return true; for (const k of ['sub', 'then', 'else']) if (e[k] && anyManifest([].concat(e[k]))) return true; if (e.modes && Array.isArray(e.modes.options) && e.modes.options.some(o => anyManifest([].concat(o)))) return true; } return false; }
 for (const name of Object.keys(MANIFEST_KW)) {
   DONE.push(name);
@@ -2594,7 +2594,11 @@ SPECIAL.convoke = (def, lines) => {
 SPECIAL.improvise = (def, lines) => (unnamed(lines, /\bimprovise\b/i) ? { param: null, restriction: null, cost: null, n: 1 } : plain('improvise')(def, lines));
 SPECIAL.delve = (def, lines) => {
   const r = unnamed(lines, /\bdelve\b/i) ? { param: null, restriction: null, cost: null, n: 1 } : plain('delve')(def, lines);
-  const bad = !r.unread && lines.find(l => /\bdelve ability\b/i.test(l));   // "exiled with this creature's delve ability" (Soulflayer): not played
+  // "exiled with this creature's delve ability" (e3, Soulflayer): played only as "If a creature card with <kw> was exiled with this
+  // creature's delve ability, this creature has <kw>. The same is true for …", each branch's condition read (read/branch.js delved_kw)
+  const soul = l => /^if a creature card with flying was exiled with this creature's delve ability, this creature has flying\. the same is true for [a-z ,]+\.?$/i.test(l.trim())
+    && effectsOf(def).filter(e => e.op === 'branch' && e.condition && /delve ability/i.test(String(e.condition.text || ''))).every(e => (require('./branch').read(e.condition) || {}).k === 'delved_kw');
+  const bad = !r.unread && lines.find(l => /\bdelve ability\b/i.test(l) && !soul(l));
   return bad ? { unread: bad } : r;
 };
 const AFF_TYPES = { artifacts: 'artifact', creatures: 'creature', enchantments: 'enchantment', planeswalkers: 'planeswalker', lands: 'land', permanents: 'permanent' };

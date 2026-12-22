@@ -213,7 +213,9 @@ function classify(e, rd, w, at, def, a) {
   // P26r: "until Haytham Kenway leaves the battlefield": the card's own name (or its short name) is the card itself
   const nm = lc(def && def.name).split(' // ')[0], nm1 = nm.split(',')[0];
   const wn = nm.length > 2 ? w.split(nm).join('this').split(nm1.length > 2 ? nm1 : '\u0000').join('this') : w;
-  const cn = nm.length > 2 ? cond.split(nm).join('this').split(nm1.length > 2 ? nm1 : '\u0000').join('this') : cond;   // (T5: the condition names the card too: Abdel Adrian)
+  let cn = nm.length > 2 ? cond.split(nm).join('this').split(nm1.length > 2 ? nm1 : '\u0000').join('this') : cond;   // (T5: the condition names the card too: Abdel Adrian)
+  // e3 (Cloak and Dagger, Entwined): a name of two ("Cloak and Dagger") takes the plural "leave"
+  if (/ and /.test(nm1)) cn = cn.replace(/^until this leave the battlefield$/, 'until this leaves the battlefield');
   rd.until = /\buntil (?:this|~|that|the|enchanted|equipped)(?!\w)[a-z' ,]*? leaves the battlefield\b/.test(wn) || /^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cn) ? 'leaves' : null;
   if (/^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cn)) rd.condRead = true;     // the data filed the duration as a condition
   // T123 (724): "exile target creature an opponent controls until an opponent becomes the monarch" (Palace Jailer): back when
@@ -459,6 +461,13 @@ function classify(e, rd, w, at, def, a) {
   // (Rory Williams): its own cast trigger exiles the spell from the stack with that many time counters (evt_spell, rd.time)
   { const tm = a && a.trigger && a.trigger.event === 'cast_spell' && /^when you cast this spell\b/.test(lc(a.text || '').replace(/^[^—]*—\s*/, '')) && /^exile it with (an?|one|two|three|four|five|six|\d+) time counters? on it$/.exec(w);
     if (tm && num(tm[1] === 'an' ? 'a' : tm[1]) > 0) return set('evt_spell', { time: num(tm[1] === 'an' ? 'a' : tm[1]) }); }
+  // e3 (All Hallow's Eve): "Exile All Hallow's Eve with two scream counters on it." (its static words, run as the spell resolves): the
+  // spell exiles itself with that many counters of that kind (rd.counters; Game#resolve puts them on), the put_counter beside it is this one's
+  { const km = isSpellCard && /^exile (.+) with (an?|one|two|three|four|five|six|\d+) ([a-z]+) counters? on it$/.exec(w);
+    if (km && km[3] !== 'time' && (km[1] === 'this spell' || km[1] === lc(def.name)) && num(km[2] === 'an' ? 'a' : km[2]) > 0) {
+      for (const x of (a && a.effects) || []) if (x && x.op === 'put_counter' && x !== e && lc(String(x.counter || x.counter_kind || x.kind || '')) === km[3]) x.rdBy = 'exile';
+      return set('self_spell', { counters: { kind: km[3], n: num(km[2] === 'an' ? 'a' : km[2]) } });
+    } }
   // T196: "Exile Inspiring Refrain / Venture Forth with three time counters on it" (an instant or sorcery with suspend): this
   // spell goes to exile as it resolves (not to the graveyard) with that many time counters (rd.time; game.js puts them on as
   // it moves). The data's put_counter after it is this one's (rdBy): before, it put the counters on the cards just exiled

@@ -418,6 +418,9 @@ function read(rec, def) {
   if (!rd.unread && !rd.condRead && tr.condition && /^choose one that hasn'?t been chosen(?: this turn)?$/i.test(String(tr.condition.text || '').trim()) && /, choose one that hasn'?t been chosen(?: this turn)? —/i.test(String(rec.a.text || ''))) rd.condRead = true;
   // T326 (Ink-Treader Nephilim): "…, if that spell targets only this creature, …": the intervening if is the head's "that targets only ~"
   if (!rd.unread && !rd.condRead && !rd.targets && tr.condition && /^if that spell targets only (?:this creature|~)$/i.test(String(tr.condition.text || '').trim())) { rd.targets = { k: 'self', only: true }; rd.condRead = true; }
+  // e3 (Beamsplitter Mage): "…, if you control one or more other creatures that spell could target, choose one of those creatures. Copy
+  // that spell. …": with none the copy step has no creature to aim at and makes no copy (effects.js per_creature pickOne)
+  if (!rd.unread && !rd.condRead && rd.targets && rd.targets.k === 'self' && rd.targets.only && tr.condition && /^if you control one or more other creatures that spell could target$/i.test(String(tr.condition.text || '').trim()) && /, choose one of those creatures\. copy that spell\. the copy targets the chosen creature\.?$/i.test(String(rec.a.text || ''))) rd.condRead = true;
   // trip3 (Feather, Radiant Arbiter): the data's condition "that targets only <full name>" restates the head's "that targets only ~"
   if (!rd.unread && !rd.condRead && rd.targets && rd.targets.k === 'self' && rd.targets.only && tr.condition && def && String(tr.condition.text || '').trim().toLowerCase() === 'that targets only ' + String(def.name || '').toLowerCase()) rd.condRead = true;
   // c5 (Inkling Mascot): the data's condition "spell targets a creature" restates the head's "that targets a creature"

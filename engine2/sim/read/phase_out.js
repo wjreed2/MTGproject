@@ -22,6 +22,8 @@
 
 const { lc, sentences } = require('./clauses');
 
+// e3 (Teferi, Timeless Voyager): the -8's whole words (read() below; read/restriction.js marks its "can't phase in" sentence)
+const TEF = /^(?:[^:]*: )?each creature target opponent controls phases out\. until the end of your next turn, they can'?t phase in\.?$/;
 const UNREAD = [
   /\bphases? in\b/,                                      // phasing in (Time and Tide, The Pandorica): not phasing out
   /\bcan'?t phase in\b/,                                 // a "can't phase in" duration (The Phasing of Zhalfir, The Pandorica, Teferi, Timeless Voyager)
@@ -81,12 +83,17 @@ function readWords(e, s, def, a) {
     if (held.test(body) && act.test(at)) return { what: 'it', until: 'source_tapped' };
     if (/^that permanent phases in$/.test(body) && a && a.kind === 'triggered' && def && [].concat(def.activated || [], (def.abilities || [])).some(r => act.test(lc((r && (r.a || r).text) || '')))) return { what: 'none', by: 'source_tapped' };
   }
-  const untapThose = /^untap all creatures, then those creatures phase out until (?:this enchantment|~) leaves the battlefield$/.test(body);   // e2 (Out of Time): read below
-  if (!untapThose) for (const re of UNREAD) if (re.test(body)) return { unread: s };
+  const untapThose = /^untap all creatures, then those creatures phase out until (?:this enchantment|~) leaves the battlefield$/.test(body);
+  // e3 (Teferi, Timeless Voyager): "Each creature target opponent controls phases out. Until the end of your next turn, they can't
+  // phase in.": they stay out through that player's untap steps until your next turn has begun (rd.until 'after_next_turn':
+  // effects.js phaseUntil.seq, Game#untapPhasing waits)
+  const afterNext = /^each creature target opponent controls phases out$/.test(body) && TEF.test(at.trim());   // e2 (Out of Time): read below
+  if (!untapThose && !afterNext) for (const re of UNREAD) if (re.test(body)) return { unread: s };
   // e2 (The Phasing of Zhalfir): "Another target nonland permanent phases out. It can't phase in for as long as you control this
   // Saga.": it stays phased out while this permanent's controller keeps it on the battlefield (rd.until 'source_held': Game#untapPhasing
   // waits; once that ends it phases in at its controller's next untap step, 702.26a)
   if (/^another target [a-z ]+ phases out\. (?:it|that permanent) can'?t phase in for as long as you control (?:this (?:saga|enchantment|artifact|creature)|~)\.?$/.test(at.replace(/^[^—]*— /, '').trim())) rd.until = 'source_held';
+  else if (afterNext) rd.until = 'after_next_turn';
   else if (/\bcan'?t phase in\b/.test(at)) return { unread: s + " (can't phase in)" };
   const tail = body.replace(/^.*? phases? out/, '');
   if (/^ until (?:this enchantment|this artifact|~|[a-z' ,.]+) leaves the battlefield\b/.test(tail)) {
@@ -162,4 +169,4 @@ function parse(def) {
   }
   return def;
 }
-module.exports = { read, parse, readWords };
+module.exports = { TEF, read, parse, readWords };

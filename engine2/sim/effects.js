@@ -1794,7 +1794,7 @@ function wideCounterTargets(g, e, ctx, kind, isPT) {
   // e2 (Crashing Wave): "distribute three stun counters among any number of tapped creatures your opponents control": no target;
   // the ones that fit as it resolves (tapped by the step before), the counters split among them (distribution)
   if (!e.target.n_targets && /\bdistribute\b.*\bamong any number of\b/i.test(String(e.text || '')) && !/\btarget\b/i.test(String(e.text || ''))) { if (ctx.announcing) return []; return pool(); }
-  if (!(e.target.n_targets && (harmKind(kind) || f.controller === 'opp'))) return null;
+  if (!(e.target.n_targets && (harmKind(kind) || f.controller === 'opp' || (e.rd && e.rd.harm)))) return null;   // (e3 Musician: rd.harm, read/put_counter.js)
   const n = e.target.n_targets;
   const ts = chosen(g, e, ctx, () => {
     const cands = pool().filter(o => legalTarget(g, o, ctx));
@@ -3390,6 +3390,19 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'bounce: ' + rd.unread); }
     if (rd.form === 'by') return false;                                     // another part's code does it (Hellkite Courser: play_from_zone)
+    // e3 (Imbraham, Dean of Theory; read/bounce.js): one card of yours in exile with that counter, into your hand (the AI: the costliest
+    // nonland card, else a land when it has no land drop in hand)
+    if (rd.form === 'exile_ctr_pick') {
+      if (ctx.announcing) return false;
+      const cs = g.you.exile.filter(o => o && !(o.home && o.home !== g) && ((o.counters || {})[rd.kind] || 0) > 0);
+      if (!cs.length) return false;
+      let pk = null;
+      if (g.isHuman && g.pilot.chooseCards) pk = [].concat(g.pilot.chooseCards(g, cs.slice(), 1, null, `${cardName(ctx)}: you may put a card with a ${rd.kind} counter into your hand`) || []).find(o => cs.includes(o)) || null;
+      else { const needLand = !g.you.hand.some(o => o.def.isLand); pk = (needLand && cs.find(o => o.def.isLand)) || cs.filter(o => !o.def.isLand).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0] || cs[0]; }
+      if (!pk) return false;
+      g.move(pk, 'hand'); g.note(`    puts ${pk.def.name} into hand`);
+      return true;
+    }
     if (rd.form === 'exiled_rest') {   // c5c34c (Portent of Calamity; read/bounce.js): the per-type exile's cards still in exile, into your hand
       if (ctx.announcing) return false;
       const cs = (ctx.perTypeExiled || []).filter(o => o && o.zone === 'exile' && g.you.exile.includes(o));
@@ -4105,6 +4118,13 @@ const OPS = {
       g.move(o, 'library'); const L = g.you.library; if (L[0] === o) { L.shift(); L.push(o); } else if (L.includes(o) && L[L.length - 1] !== o) { L.splice(L.indexOf(o), 1); L.push(o); }
       g.note(`    ${o.def.name}: top of the graveyard to the bottom of the library`); return true;
     }
+    // e3 (All Hallow's Eve; read/tuck.js): this card, still in exile, into its owner's graveyard
+    if (rd.form === 'self_exile_gy') {
+      const o = ctx.src, h = o && (g.table ? g.table.games : [g]).find(x => x.you.exile.includes(o));
+      if (!h) return false;
+      h.move(o, 'graveyard'); h.note(`    ${o.def.name} is put into ${h.name}'s graveyard`);
+      return true;
+    }
     if (rd.form === 'opp_exiled_gy') {   // c5 (Mind Raker; read/tuck.js): a face-up exiled card an opponent owns, into its owner's graveyard
       if (ctx.announcing) return false;
       const games = (g.table ? g.table.games : [g]).filter(h => h !== g && !h.eliminated);
@@ -4562,6 +4582,8 @@ const OPS = {
         if (rd.until === 'source_leaves' && ctx.src) o.phaseUntil = { src: ctx.src, tapIn: !!rd.tapIn };
         else if (rd.until === 'source_held' && ctx.src) o.phaseUntil = { src: ctx.src, held: ctx.src.home || g };   // e2 (The Phasing of Zhalfir)
         else if (rd.until === 'source_tapped' && ctx.src) o.phaseUntil = { src: ctx.src, whileTapped: true };   // trip3 (The Pandorica)
+        // e3 (Teferi, Timeless Voyager): out until the end of the caster's next turn (Game#untapPhasing waits while that turn has not begun)
+        else if (rd.until === 'after_next_turn') o.phaseUntil = { by: g, seq: (g.turnSeq || 0) + 1 };
       }
       ctx.phasedWay = hit.filter(o => o.zone === 'phased');   // (e2 Out of Time: "for each creature that phased out this way", filter.js step 'phased')
       if (hit.length) { g.dirty(); if (g.table) g.table.crossDirty = true; }
@@ -4722,9 +4744,9 @@ const OPS = {
     if (rd.form === 'sac_unless_discard') {                           // e2 (The Long Reach of Night: read/sacrifice_forced.js)
       if (ctx.announcing) return false;
       let any = false;
-      for (const p of apnap(g, rd.who === 'each_player' ? [g].concat(g.livingOpps()) : g.livingOpps())) {   // (T326 each_player: Possessed Portal)
+      for (const p of apnap(g, rd.who === 'you' ? [g] : rd.who === 'each_player' ? [g].concat(g.livingOpps()) : g.livingOpps())) {   // (T326 each_player: Possessed Portal; e3 'you': Oath of Lim-Dûl)
         const h = p && (p.game || p); if (!h || h.eliminated) continue;
-        const fit = o => o.zone === 'battlefield' && !o.phasedOut && (rd.kind === 'creature' ? h.isCreature(o) : rd.kind === 'permanent' ? true : rd.kind === 'nonland permanent' ? !o.def.isLand : o.def.types.has(rd.kind));
+        const fit = o => o.zone === 'battlefield' && !o.phasedOut && !(rd.notSrc && o === ctx.src) && (rd.kind === 'creature' ? h.isCreature(o) : rd.kind === 'permanent' ? true : rd.kind === 'nonland permanent' ? !o.def.isLand : o.def.types.has(rd.kind));
         const cs = h.bf.filter(fit);
         const worth = o => { const c = h.chars(o); return (c.power || 0) + (c.toughness || 0) + (o.def.mv || 0); };
         const least = cs.slice().sort((x, y) => worth(x) - worth(y))[0] || null;
@@ -5384,6 +5406,23 @@ const OPS = {
       if (ctx.announcing) return false;
       if (!o || o.zone !== 'battlefield' || (o.home || g) === g || !legalTarget(g, o, ctx)) return false;
       g.takeControl(o, {}); g.dirty(); T.settle();
+      return true;
+    }
+    // e3 (Turf War, read/gain_control.js): the damaged player's lands with that counter; the damaging creature's controller takes one
+    // (the AI: the costliest, a nonbasic first) and untaps it
+    if (rd.form === 'dmg_pl_land_ctr') {
+      if (ctx.announcing) return false;
+      const ev = ctx.evt || {}, cr = ev.obj, p = ev.opp || ev.player, vh = p ? (p.game || (p.you ? p : null)) : null;
+      const to = cr ? T.games.find(h => h.bf.includes(cr)) || cr.home || null : null;
+      if (!vh || !to || to === vh || to.eliminated) return false;
+      const lands = vh.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand && ((o.counters || {})[rd.kind] || 0) > 0);
+      if (!lands.length) return false;
+      const v = o => (o.def.supertypes && [...o.def.supertypes].some(x => /basic/i.test(x)) ? 0 : 2) + (o.def.mv || 0);
+      let pk = lands.slice().sort((a, b) => v(b) - v(a))[0];
+      if (to.isHuman && to.pilot.chooseCards && lands.length > 1) pk = [].concat(to.pilot.chooseCards(to, lands.slice(), 1, null, `${cardName(ctx)}: the land you gain control of`) || []).find(x => lands.includes(x)) || pk;
+      to.takeControl(pk, {}); const now = to.bf.find(o => o === pk || (o.stolen && o.stolen.card === pk)) || pk;
+      if (now.tapped) now.tapped = false;
+      g.note(`    ${to.name} gains control of ${pk.def.name} and untaps it`); to.dirty(); g.dirty(); T.settle();
       return true;
     }
     if (rd.form === 'blocker_eoc') {   // c5 (Tolarian Entrancer, read/gain_control.js): the blocker, at end of combat, still the same object
@@ -6134,7 +6173,8 @@ const OPS = {
         // T320: "put a shield counter on target creature … You gain control of that creature" (Shield Broker): a step that sets no
         // ctx.last; "that creature" is the one target the ability chose (still legal on resolution)
         if (!last.length && !ctx.last && ctx.picked) { const ps = [...ctx.picked.values()].flat().filter(o => o && o.def && !o.kind); if (ps.length === 1 && legalTarget(g, ps[0], ctx)) last = ps; }
-        if (rd.tghX && !last.length && ctx.picked) { const ps = [...ctx.picked.values()].flat().filter(o => o && o.def && !o.kind && o.zone === 'battlefield'); if (ps.length === 1 && legalTarget(g, ps[0], ctx)) last = ps; }
+        // (e3, Evil's Thrall rd.insteadOfTarget: the targeted gain it replaces did not run: that step's one target)
+        if ((rd.tghX || rd.insteadOfTarget) && !last.length && ctx.picked) { const ps = [...new Set([...ctx.picked.values()].flat())].filter(o => o && o.def && !o.kind && o.zone === 'battlefield'); if (ps.length === 1 && legalTarget(g, ps[0], ctx)) last = ps; }
         let objs = rd.of === 'evt_to' ? (ctx.evt && ctx.evt.to ? [ctx.evt.to] : []) : rd.of === 'enchanted' ? (evo ? [evo] : []) : rd.of === 'that' ? (evo ? [evo] : last.slice(0, 1)) : (last.length ? last : evo ? [evo] : []);
         // e3 (Welcome to the Fold, read/gain_control.js tghX): only a creature whose toughness is at most X as paid
         if (rd.tghX) { const X = Math.max(0, +(ctx.x != null ? ctx.x : (src && src.xPaid) || 0) || 0); objs = objs.filter(o => (o.home || g).isCreature(o) && ((o.home || g).chars(o).toughness || 0) <= X); }
@@ -7240,7 +7280,11 @@ const OPS = {
       const ts = chosen(g, e, ctx, () => {
         const out = [];
         for (const h of games) {
-          const c = h.bf.filter(o => h.isCreature(o) && !o.phasedOut && legalTarget(g, o, ctx)); if (!c.length) continue;
+          const c = h.bf.filter(o => (rd.land ? o.def.isLand : h.isCreature(o)) && !o.phasedOut && legalTarget(g, o, ctx)); if (!c.length) continue;
+          // e3 (Turf War, rd.land): a land of each player's (the AI: its own least valuable, an opponent's most valuable)
+          const lv = o => (o.def.supertypes && [...o.def.supertypes].some(x => /basic/i.test(x)) ? 0 : 2) + (o.def.mv || 0);
+          if (rd.land && !g.isHuman) { const srt = c.slice().sort((x, y) => lv(x) - lv(y)); out.push(h === g ? srt[0] : srt[srt.length - 1]); continue; }
+          if (rd.land && g.isHuman) { out.push(...[].concat(g.pilot.chooseEnemyTargets ? g.pilot.chooseEnemyTargets(g, c, 1, 'counters', () => c, false, true) || [] : [c[0]]).filter(o => c.includes(o)).slice(0, 1)); continue; }
           const pk = h === g ? g.pilot.chooseCreatures(g, c, 1, 'counters', ctx)
             : g.isHuman ? g.pilot.chooseEnemyTargets(g, c, 1, 'counters', () => c, false, true)
             : [c.slice().sort((x, y) => (h.chars(x).power || 0) - (h.chars(y).power || 0))[0]];
@@ -7575,6 +7619,16 @@ const OPS = {
       const gr = ctx.granter; if (!gr || gr.zone !== 'battlefield') return false;
       (gr.home || g).addCounter(gr, kind, n, by); g.note(`    ${n > 1 ? n + ' ' : 'a '}${kind} counter${n > 1 ? 's' : ''} on ${gr.def.name}`);
       return true;
+    }
+    // e3 (Kianne / Imbraham, read/put_counter.js): the cards this ability's exile just took, still in exile (a card there takes counters
+    // as suspend's do: no battlefield replacements apply)
+    if (rd.anaphor === 'exiled') {
+      if (ctx.announcing) return false;
+      const os = (ctx.exiled || []).filter(o => o && o.zone === 'exile');
+      const k = String(e.counter_kind || rd.kind || '').toLowerCase(), n = F.quantity(g, e.n, ctx, 1) || 1;
+      for (const o of os) o.counters = Object.assign({}, o.counters, { [k]: ((o.counters || {})[k] || 0) + n });
+      if (os.length) g.note(`    puts ${n} ${k} counter${n === 1 ? '' : 's'} on ${os.map(o => o.def.name).join(', ')} in exile`);
+      return os.length > 0;
     }
     if (rd.anaphor === 'blinked' && ctx.blinked && (rd.blinkedAll || !(e.target && e.target.object))) {
       if (ctx.announcing) return false;
@@ -7926,6 +7980,8 @@ const OPS = {
         const cands = g.bf.filter(o => (o.home || g) === g && !o.phasedOut && nounOk(o) && ((o.counters || {})[rd.kind] || 0) > 0);
         objs = cands.length ? ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, cands.length) : cands) || []).filter(o => cands.includes(o)) : [];
       }
+      // (e3, All Hallow's Eve: "remove a scream counter from it" in its own trigger from exile, evt.exileTick: this card there)
+      else if (rd.from === 'it' && ctx.evt && ctx.evt.exileTick) objs = ctx.src && ctx.src.zone === 'exile' ? [ctx.src] : [];
       else objs = ownTargets(g, e, ctx, { creatures: false });
     }
     const n = amount();
@@ -9065,12 +9121,13 @@ const OPS = {
       if (!pick || !pick.faceDown || !may()) return false;
       return (pick.home || g).turnFaceUp(pick, cardName(ctx));
     }
-    if (rd.form === 'face_down' && sc.k === 'target' && (sc.n === 'any' || sc.n === 1) && sc.morph) {   // (T326 Backslide: n 1)   // trip3 (Weaver of Lies): any number of target creatures with morph abilities (702.37b: megamorph is one), not this one
+    if (rd.form === 'face_down' && sc.k === 'target' && (sc.n === 'any' || sc.n === 1) && sc.morph) {   // (e3 Master of the Veil: n 1, "you may"; T326 Backslide: n 1)   // trip3 (Weaver of Lies): any number of target creatures with morph abilities (702.37b: megamorph is one), not this one
       const morphy = o => { const mi = (o.home || g).morphInfo(o.def); return !!mi && (mi.kind === 'morph' || mi.kind === 'megamorph'); };
       const legal = () => (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && (!sc.other || o !== src) && !o.faceDown && !o.frontDef && (o.home || g).isCreature(o) && morphy(o) && legalTarget(g, o, ctx));
-      const objs = chosen(g, e, ctx, () => { const c = legal(); if (!c.length) return []; if (g.isHuman && g.pilot.chooseCards) return (g.pilot.chooseCards(g, c, c.length, null, `${src ? src.def.name + ': t' : 'T'}urn any number of target creatures with morph abilities face down`) || []).filter(o => c.includes(o)); return c.filter(o => g.isForeign(o)).slice(0, sc.n === 1 ? 1 : 99); });
+      const objs = chosen(g, e, ctx, () => { const c = legal(); if (!c.length) return []; if (g.isHuman && g.pilot.chooseCards) return (g.pilot.chooseCards(g, c, c.length, null, `${src ? src.def.name + ': t' : 'T'}urn any number of target creatures with morph abilities face down`) || []).filter(o => c.includes(o)).slice(0, sc.n === 1 ? 1 : c.length); const foes = c.filter(o => g.isForeign(o)); return sc.n === 1 ? foes.sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0)).slice(0, 1) : foes; });
       if (ctx.announcing) return false;
       let k = 0;
+      if (sc.n === 1 && (objs || []).length && !may()) return false;   // (e3 Master of the Veil: "you may")
       for (const o of objs || []) if (o && o.zone === 'battlefield' && !o.faceDown && !o.frontDef && legalTarget(g, o, ctx)) { (o.home || g).putFaceDown(o, 'turned'); k++; }
       if (k) g.note(`    turns ${k} creature${k === 1 ? '' : 's'} face down`);
       return k > 0;
@@ -9439,7 +9496,10 @@ const OPS = {
         // T326 (Massimo, the Magician): "… copy the exiled card" in the granted words: the card this ability exiled, carried with it
         if (/\bcopy the exiled card\b/i.test(text) && (ctx.exiled || []).length) rec.carry = { exiled: ctx.exiled.slice() };
         if (subs !== e.sub) for (const x of subs) if (x && x.op === 'exile') try { require('./read/exile').read(x, rec.a, hosts[0] && hosts[0].def); } catch (_) { /* read at run */ }
+        // e3 (Musician): "If it doesn't have "…", it gains that ability": a host that already has these words gains nothing more
+        const onlyNew = /^if it doesn'?t have this ability$/i.test(String((e.condition && e.condition.text) || '').trim());
         for (const o of hosts) {
+          if (onlyNew && (o.gained || []).some(x => x && x.rec && x.rec.a && x.rec.a.text === text && x.entry === (o.bfEntries || 0))) { g.note(`    ${o.def.name} already has "${text.slice(0, 70)}"`); continue; }
           spellHold(g, o, o => { (o.gained = o.gained || []).push(Object.assign({ event: rd.event, rec, until, entry: o.bfEntries || 0, by: g, ts: BLANK_STAMP(g) }, rd.cast ? { cast: true } : {}, rd.land ? { land: true } : {}, rd.whileCtr ? { whileCtr: rd.whileCtr } : {})); (o.home || g).dirty(); });   // (T282 cast: Game#_emit, the holder as the head's source; T292 spellHold)
           g.note(`    ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name} gains "${text.slice(0, 70)}${text.length > 70 ? '…' : ''}"${until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
         }
@@ -10133,6 +10193,11 @@ const OPS = {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
     if (rd.ifDidnt && !ctx.announcing && ctx.prevDid) return false;   // T326 (Spark of Creativity: "If you don't" after the may-damage)
     if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to cast'); return false; }   // (T326: read/play_from_zone.js)
+    if (rd.form === 'exiled_to_hand') {   // e3 (Distant Memories, read/play_from_zone.js): the card the search exiled, into your hand
+      if (ctx.announcing) return false;
+      const c = [].concat(ctx.last || [], ctx.exiled || []).find(o => o && o.def && o.zone === 'exile'); if (!c) return false;
+      g.move(c, 'hand'); g.note(`    puts ${c.def.name} into hand`); ctx.prevDid = true; return true;
+    }
     if (rd.form === 'delayed_blink') {   // c5 (Sentinel of the Pearl Trident, read/play_from_zone.js): the reanimate op's delayed blink
       if (!e._asRean) Object.defineProperty(e, '_asRean', { value: Object.assign({}, e, { op: 'reanimate' }), enumerable: false });
       return OPS.reanimate(g, e._asRean, ctx);
@@ -10784,6 +10849,14 @@ const OPS = {
         if (!nd || !nd.def) { g.note('    no card name was noted: nothing to copy'); return false; }
         return g.castCopyOf({ def: nd.def, zone: 'gone' }, ctx.src.def.name);
       }
+      // e3 (Reversal of Fortune; read/copy_spell.js of 'revealed_hand'): an instant or sorcery card of the hand the reveal before it
+      // showed (ctx.revealedHand), the best one; its copy may be cast free (Game#castCopyOf asks the pilot)
+      if (rd.of === 'revealed_hand') {
+        const cs = (ctx.revealedHand || []).filter(o => o && o.def && o.zone === 'hand' && (rd.types || []).some(t => o.def.types.has(t)));
+        if (!cs.length) { g.note('    no instant or sorcery card in the revealed hand: nothing to copy'); return false; }
+        const pick = cs.slice().sort((x, y) => (g.pilot.priority ? g.pilot.priority(g, y) - g.pilot.priority(g, x) : 0))[0];
+        return g.castCopyOf(pick, ctx.src.def.name);
+      }
       // T326 batch E (Zethi, Arcane Blademaster; read/copy_spell.js of 'kick_own'): each card you own in exile with a kick counter
       // on it stays there; a copy of each may be cast, paying its costs (707.12)
       if (rd.of === 'kick_own') {
@@ -11109,6 +11182,8 @@ const OPS = {
       // (T326, Precursor Golem: rd.n.sub, each other Golem; rd.n.notAimed, not the one the spell already targets, the source may be one)
       const aimedNow = rd.n.notAimed && it && it.ctx ? new Set(cp.aimedBy(it.ctx)) : null;
       aims = pool.filter(o => (rd.n.notAimed ? !aimedNow.has(o) : o !== ctx.src) && (!rd.n.sub || F.hasSub(o.home || cp, o, rd.n.sub)) && (o.home || cp).isCreature(o) && !o.phasedOut && legalTarget(cp, o, Object.assign({}, it.ctx || {}, { pickMoves: null }))).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
+      // (e3, Beamsplitter Mage rd.n.pickOne: "choose one of those creatures": one of them, the strongest)
+      if (rd.n.pickOne && aims.length > 1) aims = [aims.slice().sort((x, y) => ((y.home || cp).chars(y).power || 0) - ((x.home || cp).chars(x).power || 0))[0]];
       n = aims.length;
     } else n = rd.n.of === 'x' ? Math.max(0, ctx.x || 0) : F.quantity(g, e.n, ctx, 1);
     if (rd.ctlEach) n = rd.ctlEach.filter(w => cp.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || cp) === cp && (w === 'creature' ? cp.isCreature(o) : o.def.types.has(w)))).length;   // T326 (Banish into Fable: read/copy_spell.js)
@@ -13723,7 +13798,10 @@ const OPS = {
     // [with a single target]": one target of a spell on the stack moves to another the same spell could take.
     { if (rd.form === 'retarget' && g.table) {
         const T = g.table, single = rd.single, kind = rd.kind, may = rd.may;
-        const aims = it => retargetAims(g, it).map(a => rd.toCreature ? Object.assign({}, a, { cands: a.cands.filter(o => o && o.def && o !== ctx.src && o.zone === 'battlefield' && (o.home || g).isCreature(o)) }) : a);   // (T326 Quicksilver Dragon: "to another creature")
+        // e3 (Meddle, rd.crOnly): the one target is a creature, and the new one is another creature
+        const isCrAim = (it, x) => !!x && !isPlayerAim(x) && x.zone === 'battlefield' && (x.home || it.g).isCreature(x);
+        // (T326 Quicksilver Dragon: "to another creature", rd.toCreature)
+        const aims = it => retargetAims(g, it).map(a => rd.crOnly ? (isCrAim(it, a.was) ? Object.assign({}, a, { cands: a.cands.filter(x => isCrAim(it, x)) }) : null) : rd.toCreature ? Object.assign({}, a, { cands: a.cands.filter(o => o && o.def && o !== ctx.src && o.zone === 'battlefield' && (o.home || g).isCreature(o)) }) : a).filter(Boolean);
         // e2 (Wyll's Reversal, read/choose.js): "Choose target spell or ability with one or more targets": only held for the rows
         // after it (ctx.heldItem); "You may choose new targets for that spell or ability": that held item, not a new target
         if (rd.hold) {
@@ -14632,6 +14710,24 @@ function shapeOp(g, e, ctx, rdOver) {
     (g.table || g).crossDirty = true; g.dirty();
     return true;
   }
+  // e3 (Vision Charm; read/change_type.js 'land_type_swap'): a land type and a basic land type chosen as it resolves; each land of the
+  // first becomes the second until end of turn, its other land types and their mana abilities gone (305.7). The AI takes the basic
+  // type its opponents have most lands of, and turns those into a basic type none of their lands has.
+  if (rd.form === 'land_type_swap') {
+    if (ctx.announcing) return false;
+    const BASIC = ['plains', 'island', 'swamp', 'mountain', 'forest'];
+    const all = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand);
+    const theirs = all.filter(o => g.isForeign(o));
+    const n = t => theirs.filter(o => F.hasSub(o.home || g, o, t)).length;
+    const first = BASIC.slice().sort((x, y) => n(y) - n(x))[0];
+    if (!first || !n(first)) { g.note('    no land of a type worth changing'); return false; }
+    const second = BASIC.filter(t => t !== first).sort((x, y) => n(x) - n(y))[0];
+    const hit = all.filter(o => F.hasSub(o.home || g, o, first));
+    g.note(`    chooses ${first} and ${second}: ${hit.length} land(s) become ${second}`);
+    for (const o of hit) LAY.add(g, o, { subs: { set: [second], kind: 'land' }, landSet: true, harm: true }, 'eot', ctx.src);
+    (g.table || g).crossDirty = true; g.dirty();
+    return hit.length > 0;
+  }
   if (rd.form !== 'shape') return ctx.announcing ? false : skip(g, ctx, e.op + ' not read: ' + String(rd.unread || e.text || ctx.abilityText || '').slice(0, 80));
   const sc = rd.scope, sp = rd.sp, src = ctx.src;
   const table = () => (g.table ? g.table.games : [g]).flatMap(h => h.bf);
@@ -15468,7 +15564,10 @@ function exileBy(g, e, ctx, rd) {
     case 'self_spell':
       // This instant or sorcery exiles itself as it resolves.
       if (ctx.announcing) return false;
-      ctx.selfExile = true; if (rd.time) ctx.selfExileTime = rd.time; return true;   // (T196: "… with three time counters on it": game.js puts them on as it moves)
+      ctx.selfExile = true; if (rd.time) ctx.selfExileTime = rd.time;
+      // (e3, All Hallow's Eve: rd.counters, another kind)
+      if (rd.counters) ctx.selfExileCounters = rd.counters;
+      return true;   // (T196: "… with three time counters on it": game.js puts them on as it moves)
     case 'evt_spell': {
       // T178 (Taigam): the spell the cast trigger is about leaves the stack for exile, if it is still there (not a counter, 701.6)
       if (ctx.announcing) return false;
@@ -17726,6 +17825,26 @@ function gyReturn(g, e, ctx) {
     (c.gained = c.gained || []).push({ event: 'deal_combat_damage', rec, until: null, entry: c.bfEntries || 0, by: g, ts: BLANK_STAMP(g) });
     g.dirty(); ctx.last = [c];
     return true;
+  }
+  if (rd.form === 'manifest_looked') {   // e3 (Write into Being; read/reanimate.js): of the two looked at, one manifested, the other on top or bottom
+    if (ctx.announcing) return false;
+    const cs = g.you.library.slice(0, 2); if (!cs.length) return false;
+    // the AI manifests a creature card (it can be turned face up), else the card it wants least in hand; the other goes on top when it
+    // is a spell, or a land while it has few lands, else to the bottom
+    let pk = null;
+    if (g.isHuman && g.pilot.chooseCards && cs.length > 1) pk = [].concat(g.pilot.chooseCards(g, cs.slice(), 1, null, `${cardName(ctx)}: the card to manifest`) || []).find(o => cs.includes(o)) || null;
+    if (!pk) pk = cs.find(o => o.def.isCreature) || cs.slice().sort((a, b) => (a.def.isLand ? 0 : 1) - (b.def.isLand ? 0 : 1) || (a.def.mv || 0) - (b.def.mv || 0))[0];
+    const m = g.manifest(pk, false);
+    const rest = cs.find(o => o !== pk && o.zone === 'library');
+    if (rest) {
+      const lands = g.bf.filter(o => o.def.isLand).length + g.you.hand.filter(o => o.def.isLand).length;
+      let top = !rest.def.isLand || lands < 5;
+      if (g.isHuman && g.pilot.chooseMay) top = g.pilot.chooseMay(g, ctx, `put ${rest.def.name} on top of your library (else the bottom)`) !== false;
+      const i = g.you.library.indexOf(rest); g.you.library.splice(i, 1);
+      if (top) g.you.library.unshift(rest); else g.you.library.push(rest);
+      g.note(`    puts a card on the ${top ? 'top' : 'bottom'} of the library`);
+    }
+    return !!m;
   }
   if (rd.form === 'among_lib') return OPS.search_library(g, Object.assign({}, e, { op: 'search_library', rd: rd.among }), ctx);   // T326 (Wood Sage)
   if (rd.form === 'manifest_exiled') {   // T326 (Jeskai Infiltrator; read/reanimate.js): the cards this ability exiled (the pile), each manifested
