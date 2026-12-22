@@ -4469,5 +4469,45 @@ row("Ovinomancer: {T}, return it to hand: op's Hill Giant destroyed, op gets a 0
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Writ of Passage: whenever enchanted creature attacks, if its power is 2 or less, it can't be blocked this turn; forecast {1}{U}, reveal: target creature with power 2 or less can't be blocked this turn");
+function writUpkeep(target) {
+  const H = mk({ me: ['Writ of Passage', 'Raging Goblin', 'Hill Giant', 'Island x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.t.active = g; for (const x of H.t.games) x.phase = x === g ? 'upkeep' : 'opp'; H.t.step = 'upkeep';
+  const rg = H.put('me:Raging Goblin'), hg = H.put('me:Hill Giant'); H.put('me:Writ of Passage', 'hand');
+  const w = g.you.hand.find(o => o.def.name === 'Writ of Passage'); g.you.pool.push('U', 'C');
+  const rec = w.def.handAbilities[0];
+  return { H, g, w, rec, rg, hg };
+}
+row("Writ of Passage forecast in my upkeep on Raging Goblin (power 1): unblockable this turn; the Writ stays in hand; not a second time this turn", () => {
+  const { H, g, w, rec, rg } = writUpkeep();
+  const info = g.handActivatable(w, rec);
+  check('activatable in upkeep', !!info, null);
+  if (info) { g.activateFromHand(w, rec, info); H.settle(); }
+  check("Raging Goblin can't be blocked; Writ in hand", H.kws('me:Raging Goblin').includes('unblockable') && w.zone === 'hand', [H.kws('me:Raging Goblin'), w.zone, H.log(/Writ|reveal/, 5)]);
+  g.you.pool.push('U', 'C');
+  check('once each turn', !g.handActivatable(w, rec), null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Writ of Passage forecast: not in my main phase", () => {
+  const { H, g, w, rec } = writUpkeep();
+  g.phase = 'main1'; H.t.step = 'main1';
+  check('not activatable', !g.handActivatable(w, rec), null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Writ of Passage on Raging Goblin: it attacks unblockable; on Hill Giant (power 3): blockable", () => {
+  const H = mk({ me: ['Writ of Passage', 'Raging Goblin', 'Island x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const rg = H.put('me:Raging Goblin'); rg.sick = false; myTurn(H);
+  H.cast('me:Writ of Passage', { pool: ['U', 'C'], aim: rg }); H.settle();
+  H.turn('me', { attack: [['me:Raging Goblin', 'op']] });
+  check('the attack trigger made it unblockable', H.log(/Writ of Passage/, 10).some(l => /triggers \(attack\)/.test(l)) && H.skips().length === 0, [H.log(/Writ|Goblin|block/, 8)]);
+  const H2 = mk({ me: ['Writ of Passage', 'Hill Giant', 'Island x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const hg = H2.put('me:Hill Giant'); hg.sick = false; myTurn(H2);
+  H2.cast('me:Writ of Passage', { pool: ['U', 'C'], aim: hg }); H2.settle();
+  H2.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check("Hill Giant: no can't-be-blocked", !H2.kws('me:Hill Giant').includes('unblockable'), [H2.kws('me:Hill Giant'), H2.log(/Writ|Giant/, 8)]);
+  check('no gaps', H2.skips().length === 0, H2.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
