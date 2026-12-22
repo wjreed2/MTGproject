@@ -3600,6 +3600,17 @@ row('Plated Pegasus: op Bolts me and 1 of the 3 is prevented', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Carom on my Hill Giant: op Shocks it, 1 goes to op Llanowar Elves (dies), the Giant takes 1; I draw', () => {
+  const H = mk({ me: ['Carom', 'Hill Giant', 'Island'], op: ['Shock', 'Llanowar Elves'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const gb = H.put('me:Hill Giant'); const le = H.put('op:Llanowar Elves'); H.put('me:Carom', 'hand'); H.put('me:Island', 'library'); H.put('op:Shock', 'hand'); H.settle();
+  const h0 = g.you.hand.length;
+  H.cast('me:Carom', { pool: ['W', 'C'], aim: 'me:Hill Giant' }); H.settle();
+  check('drew a card', g.you.hand.length - h0 === 0 && H.log(/cast Carom/).length === 1, [g.you.hand.length - h0, H.log(/Carom/, 4)]);
+  H.cast('op:Shock', { pool: ['R'], aim: 'me:Hill Giant', keepTurn: true }); H.settle();
+  check('Elves die, the Giant has 1 damage', le.zone === 'graveyard' && gb.zone === 'battlefield' && gb.damage === 1, [le.zone, gb.zone, gb.damage, H.log(/Shock|dealt|Elves|Giant/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

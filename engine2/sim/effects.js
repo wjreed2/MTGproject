@@ -12527,8 +12527,12 @@ const OPS = {
     }
     // ── where redirected damage goes ──
     if (rd.redirect === 'target') {
-      const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(x => (x.home || g).isCreature(x) && legalTarget(g, x, ctx) && (!rd.redirectYou || (x.home || g) === g)), own = all.filter(x => (x.home || g) === g); return g.isHuman ? g.pilot.chooseCreatures(g, all, 1, 'damage', ctx).slice(0, 1) : own.sort((x, y) => g.chars(y).toughness - g.chars(x).toughness).slice(0, 1); });
-      if (!ctx.announcing) { if (!o) return false; sh.redirectObj = o; }
+      // (e3 Carom, rd.redirectOther: "another target creature": not the protected one; the AI sends it to the opponents' creature it hurts most, the least toughness)
+      const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(x => (x.home || g).isCreature(x) && legalTarget(g, x, ctx) && (!rd.redirectYou || (x.home || g) === g) && !(rd.redirectOther && x === sh.toObj)), own = all.filter(x => (x.home || g) === g);
+        if (g.isHuman) return g.pilot.chooseCreatures(g, all, 1, 'damage', ctx).slice(0, 1);
+        if (rd.redirectOther) { const foes = all.filter(x => (x.home || g) !== g).sort((x, y) => (x.home || g).chars(x).toughness - (y.home || g).chars(y).toughness); return (foes.length ? foes : own.sort((x, y) => g.chars(y).toughness - g.chars(x).toughness)).slice(0, 1); }
+        return own.sort((x, y) => g.chars(y).toughness - g.chars(x).toughness).slice(0, 1); });
+      if (!ctx.announcing) { if (!o || (rd.redirectOther && o === sh.toObj)) return false; sh.redirectObj = o; }
     } else if (rd.redirect === 'chosen' && rd.chooseOwn) {   // e2 (Gideon's Sacrifice; read/damage.js): a creature / planeswalker of yours, chosen as it resolves (not a target)
       if (!ctx.announcing) {
         const cands = g.bf.filter(o => !o.phasedOut && rd.chooseOwn.some(t => t === 'creature' ? g.isCreature(o) : !!(o.def.types && o.def.types.has(t))));

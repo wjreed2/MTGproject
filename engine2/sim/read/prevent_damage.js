@@ -184,6 +184,7 @@ function readRedirect(s) {
   if (s === "that source's controller" || s === "the source's controller") return 'source_ctl';
   if (s === 'its controller' || s === "that creature's controller") return 'host_ctl';
   if (/^target creature(?: you control)?$/.test(s)) return 'target';
+  if (s === 'another target creature') return 'target';   // e3 (Carom): not the protected one (rd.redirectOther; effects.js)
   if (s === 'the chosen permanent' || s === 'that creature' || s === 'the chosen creature') return 'chosen';
   return undefined;
 }
@@ -310,6 +311,7 @@ function readSentence(s0, rest) {
   }
   if ((m = /^the next (\w+) damage that would be dealt to (.+?) is dealt to (.+?) instead$/.exec(s))) {
     out.pool = true; out.amount = num(m[1]) != null ? num(m[1]) : m[1] === 'x' ? 'x' : undefined; out.redirect = readRedirect(m[3]); if (/ you control$/.test(m[3])) out.redirectYou = true;
+    if (m[3] === 'another target creature') out.redirectOther = true;
     if (out.amount === undefined || !out.redirect || !setTo(m[2])) return fail();
     return noTail() ? out : null;
   }
