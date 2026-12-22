@@ -4036,6 +4036,17 @@ row("Lethal Exploit on op's Craw Wurm (6/4): with no modified creature it is 4/2
   }
 });
 
+console.log('Invoke the Ancients: two 4/5 Spirits, each with one counter of a kind chosen (reach, vigilance or trample)');
+row('Invoke the Ancients', () => {
+  const H = mk({ me: ['Invoke the Ancients'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Invoke the Ancients', 'hand'); H.cast('me:Invoke the Ancients', { pool: 'GGGGGGGGGG' });
+  const toks = g.bf.filter(o => o.isToken);
+  check('Invoke the Ancients: two Spirit tokens', toks.length === 2, H.bf('me'));
+  const kinds = toks.map(o => Object.keys(o.counters || {}).filter(k => o.counters[k] > 0));
+  check('Invoke the Ancients: each has exactly one reach / vigilance / trample counter', kinds.every(ks => ks.length === 1 && ['reach', 'vigilance', 'trample'].includes(ks[0])), kinds);
+  check('Invoke the Ancients: the counter grants its keyword', toks.every((o, i) => g.hasKw(o, kinds[i][0])), kinds);
+  check('Invoke the Ancients: no gaps', H.skips().length === 0, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

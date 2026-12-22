@@ -11555,6 +11555,16 @@ const OPS = {
       }
       return did;
     }
+    if (rd.form === 'made_kind_choice') {
+      // e3 (Invoke the Ancients): each token just made gets one counter of a kind its controller chooses (pilot.chooseCounterKind)
+      if (ctx.announcing) return false;
+      let did = false;
+      for (const o of (ctx.madeAll || []).filter(o => o && o.zone === 'battlefield')) {
+        const k = g.pilot.chooseCounterKind ? g.pilot.chooseCounterKind(g, o, rd.kinds.slice(), 'put') : rd.kinds[0];
+        (o.home || g).putCounters(o, { [rd.kinds.includes(k) ? k : rd.kinds[0]]: 1 }, g); did = true;
+      }
+      return did;
+    }
     if (rd.form === 'batch_tokens') {                                             // T6: each token of the batch an opponent controls (Kambal)
       if (ctx.announcing) return false;
       const ev = ctx.evt || {}, objs = ((ev.tkBatch && ev.tkBatch.objs) || (ev.obj ? [ev.obj] : [])).filter(o => o && o.isToken && (o.home || g) !== g);
