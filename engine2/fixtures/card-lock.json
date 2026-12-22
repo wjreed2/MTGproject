@@ -285,9 +285,6 @@
     "Molten Birth": [
      "the deck check never saw this work: If you win the flip, return Molten Birth to its owner's hand."
     ],
-    "Okaun, Eye of Chaos": [
-     "the engine can't yet do: Partner with Zndrsplt, Eye of Wisdom (When this creature enters, target player may put Zndrsplt into their hand from their library, then shuffle.) At the beginning of combat on your turn, flip a coin until you lose a flip. Whenever a player wins a coin flip, double Okaun's power and toughness until end of turn."
-    ],
     "Planar Chaos": [
      "the deck check never saw this work: At the beginning of your upkeep, flip a coin.",
      "the deck check never saw this work: If you lose the flip, sacrifice this enchantment."
@@ -485,10 +482,6 @@
     "Infesting Radroach": [
      "the deck check never saw this work: Whenever an opponent mills a nonland card, if this creature is in your graveyard, you may return it to your hand."
     ],
-    "Nightkin Ambusher": [
-     "the deck check never saw this work: This creature can't be blocked as long as defending player has a rad counter.",
-     "the engine can't yet do: This creature can't be blocked as long as defending player has a rad counter."
-    ],
     "Screeching Scorchbeast": [
      "the deck check never saw this work: Whenever one or more nonland cards are milled, you may create that many 2/2 black Zombie Mutant creature tokens.",
      "the engine can't yet do: Whenever one or more nonland cards are milled, you may create that many 2/2 black Zombie Mutant creature tokens."
@@ -614,9 +607,6 @@
     ],
     "Parcelbeast": [
      "the deck check never saw this work: If you don't put the card onto the battlefield, put it into your hand."
-    ],
-    "Ukkima, Stalking Shadow": [
-     "the engine can't yet do: Partner with Cazur, Ruthless Stalker (When this creature enters, target player may put Cazur into their hand from their library, then shuffle.) Ukkima can't be blocked. When Ukkima leaves the battlefield, it deals X damage to target player and you gain X life, where X is its power."
     ],
     "Vesuvan Duplimancy": [
      "the deck check never saw this work: Whenever you cast a spell that targets only a single artifact or creature you control, create a token that's a copy of that artifact or creature, except it's not legendary."
@@ -1001,9 +991,6 @@
   "grazilaxx-scholar": {
    "hash": "62e9fc9a242e909a2c90e75bc6db6ac7bbe593c6",
    "problems": {
-    "Defiler of Dreams": [
-     "the engine can't yet do: As an additional cost to cast blue permanent spells, you may pay 2 life."
-    ],
     "Ghostly Pilferer": [
      "the deck check never saw this work: Whenever this creature becomes untapped, you may pay {2}."
     ],
@@ -1652,8 +1639,7 @@
      "the deck check never saw this work: You may cast a spell from among them without paying its mana cost."
     ],
     "Phantom Steed": [
-     "the deck check never saw this work: Sacrifice that token at end of combat.",
-     "the engine can't yet do: Sacrifice that token at end of combat."
+     "the deck check never saw this work: Sacrifice that token at end of combat."
     ],
     "Revivify": [
      "the deck check never saw this work: 15+ | Return those cards from your graveyard to the battlefield."
@@ -1712,8 +1698,7 @@
      "the deck check never saw this work: Whenever you discard a creature card, you may pay {2}{U}."
     ],
     "Lost Monarch of Ifnir": [
-     "the deck check never saw this work: At the beginning of your second main phase, if a player was dealt combat damage by a Zombie this turn, mill three cards, then you may return a creature card from your graveyard to your hand.",
-     "the engine can't yet do: At the beginning of your second main phase, if a player was dealt combat damage by a Zombie this turn, mill three cards, then you may return a creature card from your graveyard to your hand."
+     "the deck check never saw this work: At the beginning of your second main phase, if a player was dealt combat damage by a Zombie this turn, mill three cards, then you may return a creature card from your graveyard to your hand."
     ]
    }
   },
@@ -1938,14 +1923,10 @@
      "the deck check never saw this work: If you put +1/+1 counters on five Dragons this way, you win the game."
     ],
     "Rith, Liberated Primeval": [
-     "the deck check never saw this work: At the beginning of your end step, if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4/4 red Dragon creature token with flying.",
-     "the engine can't yet do: At the beginning of your end step, if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4/4 red Dragon creature token with flying."
+     "the deck check never saw this work: At the beginning of your end step, if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4/4 red Dragon creature token with flying."
     ],
     "Rivaz of the Claw": [
      "the deck check never saw this work: Whenever you cast a Dragon creature spell from your graveyard, it gains \"When this creature dies, exile it.\""
-    ],
-    "Sarkhan, Soul Aflame": [
-     "the engine can't yet do: Dragon spells you cast cost {1} less to cast. Whenever a Dragon you control enters, you may have Sarkhan become a copy of it until end of turn, except its name is Sarkhan, Soul Aflame and it's legendary in addition to its other types."
     ]
    }
   },
@@ -2046,9 +2027,6 @@
     "Life Goes On": [
      "the deck check never saw this work: You gain 4 life."
     ],
-    "Merry, Warden of Isengard": [
-     "the engine can't yet do: Partner with Pippin, Warden of Isengard (When this creature enters, target player may put Pippin into their hand from their library, then shuffle.) Whenever one or more artifacts you control enter, create a 1/1 white Soldier creature token with lifelink. This ability triggers only once each turn."
-    ],
     "Motivated Pony": [
      "the deck check never saw this work: If a Food entered the battlefield under your control this turn, untap those creatures and they get an additional +2/+2 until end of turn.",
      "the deck check never saw this work: Whenever this creature attacks, attacking creatures get +1/+1 until end of turn."
@@ -2115,9 +2093,6 @@
     ],
     "Kurbis, Harvest Celebrant": [
      "the deck check never saw this work: Remove a +1/+1 counter from Kurbis: Prevent all damage that would be dealt this turn to another target creature with a +1/+1 counter on it."
-    ],
-    "Merry, Warden of Isengard": [
-     "the engine can't yet do: Partner with Pippin, Warden of Isengard (When this creature enters, target player may put Pippin into their hand from their library, then shuffle.) Whenever one or more artifacts you control enter, create a 1/1 white Soldier creature token with lifelink. This ability triggers only once each turn."
     ],
     "Monument to Perfection": [
      "the deck check never saw this work: {3}: This artifact becomes a 9/9 Phyrexian Construct artifact creature, loses all abilities, and gains indestructible and toxic 9."
