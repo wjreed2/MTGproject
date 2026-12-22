@@ -4439,5 +4439,35 @@ row("Price of Betrayal: no permanent with counters; op has three experience and 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Ovinomancer: enters: sacrifice it unless you return three basic lands you control to their owner's hand; {T}, return it to hand: destroy target creature, no regeneration, its controller creates a 0/1 Sheep");
+row("Ovinomancer: three Islands and a nonbasic on the table: the three Islands go back to hand, it stays", () => {
+  const H = mk({ me: ['Ovinomancer', 'Island x23', 'Glacial Fortress'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const isl = [H.put('me:Island'), H.put('me:Island'), H.put('me:Island')]; const gf = H.put('me:Glacial Fortress');
+  H.cast('me:Ovinomancer', { pool: ['U', 'C', 'C'] }); H.settle();
+  const ov = g.bf.find(o => o.def.name === 'Ovinomancer');
+  check('Ovinomancer stays; three Islands in hand; Glacial Fortress stays', !!ov && isl.every(o => o.zone === 'hand') && gf.zone === 'battlefield', [!!ov, isl.map(o => o.zone), gf.zone, H.log(/Ovinomancer|returns|sacrific/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Ovinomancer: only two basic lands: it is sacrificed, the lands stay", () => {
+  const H = mk({ me: ['Ovinomancer', 'Island x23', 'Glacial Fortress'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const isl = [H.put('me:Island'), H.put('me:Island')]; H.put('me:Glacial Fortress');
+  H.cast('me:Ovinomancer', { pool: ['U', 'C', 'C'] }); H.settle();
+  check('sacrificed; Islands stay', !g.bf.some(o => o.def.name === 'Ovinomancer') && g.you.graveyard.some(o => o.def.name === 'Ovinomancer') && isl.every(o => o.zone === 'battlefield'), [isl.map(o => o.zone), H.log(/Ovinomancer|sacrific/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Ovinomancer: {T}, return it to hand: op's Hill Giant destroyed, op gets a 0/1 green Sheep", () => {
+  const H = mk({ me: ['Ovinomancer', 'Island x20'], op: ['Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  H.put('me:Island'); H.put('me:Island'); H.put('me:Island');
+  const ov = H.put('me:Ovinomancer'); H.settle(); ov.sick = false; const hg = H.put('op:Hill Giant');
+  H.activate('me:Ovinomancer', 0, { aim: hg }); H.settle();
+  const sh = op.bf.find(o => o.def.name === 'Sheep');
+  check('Giant destroyed; Sheep 0/1 for op; Ovinomancer in hand', hg.zone === 'graveyard' && !!sh && op.chars(sh).power === 0 && op.chars(sh).toughness === 1 && g.you.hand.some(o => o.def.name === 'Ovinomancer'), [hg.zone, !!sh, H.log(/Ovinomancer|Sheep|destroy/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

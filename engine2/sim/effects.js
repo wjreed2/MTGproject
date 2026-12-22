@@ -20973,7 +20973,7 @@ function runList0(g, list, ctx) {
         unlessDone = true;
         const fits = o => (!up.type || (up.type === 'permanent' ? true : up.type === 'creature' ? (o.zone === 'battlefield' ? g.isCreature(o) : o.def.types.has('creature')) : up.type === 'land' ? o.def.isLand : o.def.types.has(up.type)))
           && (!up.sub || (o.zone === 'battlefield' ? F.hasSub(g, o, up.sub) : (o.def.subLc || []).includes(up.sub)))
-          && (!up.notSub || !(o.def.subLc || []).includes(up.notSub)) && (!up.untapped || !o.tapped);
+          && (!up.notSub || !(o.def.subLc || []).includes(up.notSub)) && (!up.untapped || !o.tapped) && (!up.basic || !!(o.def.supertypes && o.def.supertypes.has('basic')));
         const gy = g.you.graveyard;
         const cands = up.act === 'discard' ? g.you.hand.filter(fits)
           : up.act === 'exile_gy' ? (up.top ? (gy.length && fits(gy[gy.length - 1]) ? [gy[gy.length - 1]] : []) : gy.filter(fits))
