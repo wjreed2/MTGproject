@@ -4652,5 +4652,22 @@ row("Alex Wilder escaped from the graveyard: +2/+0 and haste; a Hill Giant cast 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Piercing Rays: exile target tapped creature; forecast {2}{W}, reveal: tap target untapped creature (your upkeep, once each turn)");
+row("Piercing Rays forecast in my upkeep: op's Hill Giant tapped, the card stays in hand; then cast in main: the tapped Giant exiled", () => {
+  const H = mk({ me: ['Piercing Rays', 'Plains x20'], op: ['Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.t.active = g; for (const x of H.t.games) x.phase = x === g ? 'upkeep' : 'opp'; H.t.step = 'upkeep';
+  const hg = H.put('op:Hill Giant'); H.put('me:Piercing Rays', 'hand');
+  const pr = g.you.hand.find(o => o.def.name === 'Piercing Rays'); g.you.pool.push('W', 'C', 'C');
+  const rec = pr.def.handAbilities[0]; const info = g.handActivatable(pr, rec);
+  check('activatable in upkeep', !!info, null);
+  if (info) { g.activateFromHand(pr, rec, info); H.settle(); }
+  check('Hill Giant tapped; Rays in hand', hg.tapped && pr.zone === 'hand', [hg.tapped, pr.zone, H.log(/Rays|tap/, 5)]);
+  g.phase = 'main1'; H.t.step = 'main1';
+  H.cast('me:Piercing Rays', { pool: ['W', 'C', 'C', 'C', 'C', 'C'], aim: hg });
+  check('Hill Giant exiled', hg.zone === 'exile', [hg.zone, H.log(/Rays|exile/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -2479,6 +2479,7 @@ function evalRd(g, rd, ctx, src) {
     case 'both': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.some(v => v === false) ? false : vs.every(v => v === true) ? true : undefined; }   // T46: "during your turn, as long as …"
     // ---- T46 (read/branch.js, static shapes)
     case 'you_lost_way': return !!(ctx && ctx.lostWay > 0);   // T212 (read/branch.js)
+    case 'act_timing': return true;   // c5 (Piercing Rays: read/branch.js, the forecast's timing, checked as it was activated)
     case 'named_bf': { const hs = g.table ? g.table.games.filter(x => !x.eliminated) : [g]; return hs.some(h => h.bf.some(o => !o.phasedOut && h.isCreature(o) && lc(String((h.chars(o).name) || o.def.name)) === rd.name)); }   // c5 (Pious Kitsune)
     case 'meld_pair': return !!meldPair(g, src || (ctx && ctx.src), rd);   // trip3 (meld, 701.42: read/branch.js)
     case 'self_alias': {   // T46: the card's own name as the subject: asked as "this creature" when the source is that card

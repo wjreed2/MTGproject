@@ -394,6 +394,9 @@ const READ = [
   [/^if (?:it|this spell|this creature) was kicked with its ((?:\{[^}]+\})+) kicker$/, m => ({ k: 'paid', what: 'kicked', with: m[1].toUpperCase() })],   // two kicker costs (702.33b): read/keyword.js costs
   [/\bkicked\b/, (m, t) => ({ k: 'paid', what: 'kicked', neg: /\b(?:wasn'?t|was not|not) kicked\b|\bunkicked\b/.test(t) })],
   [/^if (?:this spell|it) was cast from (?:a |your )?(graveyard|exile)$/, m => ({ k: 'cast_from', zone: m[1] })],   // (Rocket-Powered Goblin Glider: "it", the permanent the spell became)
+  // c5 (Piercing Rays): forecast's reminder filed as the effect's condition ("Activate this ability only during your upkeep"): the
+  // activation's own timing (read/activated.js forecast: upkeep, once each turn), so it always holds as the ability resolves
+  [/^activate this ability only during your upkeep$/, () => ({ k: 'act_timing' })],
   [/^if this spell was cast from your hand$/, () => ({ k: 'cast_from', zone: 'hand' })],
   [/^(?:then )?if a creature named ([a-z0-9 ,'-]+) is on the battlefield$/, m => ({ k: 'named_bf', name: m[1].trim() })],   // c5 (Pious Kitsune: Eight-and-a-Half-Tails, anyone's; filter.js)
   [/^if this spell was cast from your hand and you'?ve cast another spell named ([a-z0-9 ,'-]+) this game$/, m => ({ k: 'cast_from', zone: 'hand', named: m[1] })],   // T2: Approach of the Second Sun (Game#cast keeps castNames for the game)
