@@ -30,6 +30,14 @@ function interpretText(text) {
   let rest = key;
   const preds = [];
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
+  // trip3 (Chorale of the Void): "target creature card from defending player's graveyard": a card in the graveyard of the player
+  // the source (or the creature it is on) attacks (defendingGame)
+  eat(/\bfrom defending player'?s graveyard\b/g, (g, o, src, ref) => { const d = defendingGame(g, src, ref); return !!d && d !== 'many' && o.zone === 'graveyard' && (o.owner || o.home || g) === d; });
+  // trip3 (Siege Dragon: "each creature without flying that player controls", filed as "…, controlled by defending player"): the
+  // player the source attacks (defendingGame)
+  eat(/,? controlled by defending player$/g, (g, o, src, ref) => { const d = defendingGame(g, src, ref); return !!d && d !== 'many' && (o.home || g) === d; });
+  // trip3 (Slitherwisp): "another spell that has flash": read as "with flash" (a single keyword the card has)
+  rest = rest.replace(/\bthat has (flash|flying|haste|trample|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike|cycling|convoke)$/, 'with $1');
   // trip3 (Flame Sweep): "each creature except for creatures you control with flying": not the source's controller's fliers
   eat(/(?:^|,? )except for creatures you control with flying\b/g, (g, o, src) => !(src && (o.home || g) === (src.home || g) && (o.home || g).hasKw(o, 'flying')));
   // c5c34c (Sundering Archaic, converge: "… target nonland permanent an opponent controls with mana value less than or equal to the number of
@@ -585,6 +593,8 @@ function interpretText(text) {
   // trip3 (Gossamer Chains): "target unblocked creature": an attacking creature no blocker was declared for
   eat(/\bunblocked\b/g, (g, o) => { const h = o.home || g; return !!o.attacking && !(h.combat && h.combat.blocked && h.combat.blocked.has(o)); });
   // trip3 (Sacred Excavation): "cards with cycling": any cycling keyword (typecycling and landcycling count, 702.29)
+  // trip3 (Halimar Tidecaller): "card with awaken"
+  eat(/\bwith awaken\b/g, (g, o) => !!(o.def && o.def.keywords && o.def.keywords.has('awaken')));
   eat(/\bwith cycling\b/g, (g, o) => [...((o.def && o.def.keywords) || new Map()).keys()].some(k => /cycling$/.test(k)));
   // T326: "another target nonattacking creature you control" (Spider-Man, To the Rescue): not attacking (before "attacking")
   eat(/\bnon-?attacking\b/g, (g, o) => !o.attacking);
@@ -731,6 +741,8 @@ function interpretText(text) {
   eat(/\b(?:with )?mana value less than or equal to (?:[a-z' ,-]+?'s|his|her|its) power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv <= g.chars(src).power);
   eat(/\bof (their|your|his or her|its controller'?s) choice\b/g, null);
   eat(/\bthe rest\b/g, null);
+  // trip3 (Donna Noble): "a creature it's paired with" (with the source itself named before it: the trigger's own "or")
+  eat(/^(?:(?:a )?creature )?it'?s paired with$/g, (g, o, src) => !!src && !!src.pairedWith && o === require('./read/keyword').pairedMate(src));
   eat(/\b(this creature and the creature it'?s paired with|both creatures)\b/g, (g, o, src) => !!src && (o === src || (!!src.pairedWith && o === require('./read/keyword').pairedMate(src))));   // soulbond (K5: read/keyword.js pairedMate, 702.95e)
   eat(/,?\s*\boptional\b/g, null);                                          // "you may put…": the choice is the pilot's
   // "a spell that targets only Zada": the spell on the stack has exactly one target, and it is this permanent.
@@ -1967,6 +1979,8 @@ function quantity0(g, n, ctx, dflt) {
     return L.filter(o => (!n.nontoken || !o.isToken) && (n.noun === 'permanent' || n.noun === 'creature' ? (n.noun === 'permanent' || o.def.isCreature || (o.def.types && o.def.types.has('creature'))) : true) && (!n.yours || (ctx.diedCtl && ctx.diedCtl.get(o)) === g)).length;
   }
   if (!n) return dflt === undefined ? 1 : dflt;
+  // trip3 (Civic Saber, Blessing of the Nephilim): "for each of its colors": the colours of the creature it is attached to (the pumped one)
+  if (n.kind === 'count' && n.of && /^its colou?rs$/i.test(String(n.of.text || '').trim())) { const s = ctx && ctx.src, o = (ctx && ctx.obj) || (s && s.attachedTo); if (!o || !o.def) return 0; return new Set(colsOf(o.home || g, o)).size; }
   if (n.kind === 'variable' && WORD_NUM[String(n.formula || '').trim().toLowerCase()] != null && !/^an?$/i.test(String(n.formula || '').trim())) return WORD_NUM[String(n.formula).trim().toLowerCase()];   // c5c34c (Withengar Unbound: "thirteen" filed as a variable)
   // T177: "Choose 1, 2, or 3 at random" (Tibalt's Trickery, Haktos): one of those numbers, by the game's random source
   { const q = /^choose ((?:\d+, )*\d+,? or \d+) at random\.?$/i.exec(String((n && n.formula) || '').trim());
@@ -3115,6 +3129,7 @@ function evalRd(g, rd, ctx, src) {
       const used = new Set(), ok = rd.want.every(c => { const i = o.spentAs.findIndex((u, j) => !used.has(j) && String(u).includes(c)); if (i < 0) return false; used.add(i); return true; });
       return rd.neg ? !ok : ok; }
     case 'colours_spent_n': { const o = (src && src.spentAs ? src : null) || evo || src; if (!o) return undefined; const ok = new Set((Array.isArray(o.spentAs) ? o.spentAs : []).filter(c => 'WUBRG'.includes(c))).size >= rd.n; return rd.neg ? !ok : ok; }
+    case 'no_colour_spent': { const o = evo || src; if (!o) return undefined; return !(Array.isArray(o.spentAs) ? o.spentAs : []).some(c => 'WUBRG'.includes(c)); }   // trip3 (Void Mirror; no payment recorded: none spent)
     case 'free_or_uncast': { const o = evo || src; if (!o) return undefined; return !o.wasCast || !((o.manaSpent || 0) > 0); }
     case 'opps_count': { let k = 0; for (const p of g.livingOpps()) { const h = p.game; if (!h) return undefined; k += h.bf.filter(o => !o.phasedOut && (rd.what === 'creature' ? h.isCreature(o) : rd.what === 'land' ? !!o.def.isLand : o.def.types.has(rd.what))).length; } const ok = k >= rd.n; return rd.neg ? !ok : ok; }
     case 'mana_spent': { const o = evo || src; if (!o) return undefined; const ok = (o.manaSpent || 0) >= rd.n; return rd.neg ? !ok : ok; }
@@ -3284,6 +3299,7 @@ function evalRd(g, rd, ctx, src) {
     case 'ring_bearer': return !!src && src.zone === 'battlefield' && (src.home || g).ringBearer === src;   // c5c34c (Frodo Baggins)
     case 'ring_tempted': return (g.ringTempted || 0) >= rd.n && (rd.bearer !== 'self' || (!!src && g.ringBearer === src && src.zone === 'battlefield'));   // T96 (read/branch.js)
     case 'attacked_you': return (g.table ? g.table.games : [g]).some(h => h !== g && h.attackPlan && h.bf.some(o => o.attacking && ((p => !!p && p.game === g)(h.attackPlan.get(o)) || (rd.walkers && h.walkerPlan && (w => !!w && w.zone === 'battlefield' && g.bf.includes(w))(h.walkerPlan.get(o))))));   // (T211 walkers: "you and/or a planeswalker you control")
+    case 'any_attacked_last': return g.livingOpps().some(p => g.attackedMeLast(p));   // trip3 (Avenge)
     case 'that_attacked_last': { const ev = ctx && ctx.evt, p0 = ev && (ev.opp || ev.player); if (!p0) return false;   // T211 (O-Kagachi)
       const p = p0.game ? p0 : (g.opps || []).find(o => o.game === p0); return !!p && p.game !== g && g.attackedMeLast(p); }
     case 'monarch': if (rd.who === 'none') return !(g.table ? g.table.games : [g]).some(h => !h.dead && h.you.monarch); return rd.who === 'opp' ? (g.opps || []).some(p => p.game && !p.dead && p.game.you.monarch) : rd.who === 'not_you' ? !g.you.monarch : !!g.you.monarch;
@@ -3538,6 +3554,11 @@ function evalRd(g, rd, ctx, src) {
       if (rd.k === 'pt_named') return src.zone === 'battlefield' ? CMP[rd.cmp]((src.home || g).chars(src)[rd.stat], rd.n) : false;
       return evalRd(g, { k: 'state', who: 'self', what: rd.what }, ctx, src);
     }
+    case 'self_named_cr': {   // trip3 (Hydro-Man): the source, named, is a creature now
+      const nm = lc(src && src.def && src.def.name);
+      if (!src || !(nm === rd.name || nm.split(',')[0] === rd.name || nm.split(' ')[0] === rd.name)) return undefined;
+      return src.zone === 'battlefield' && (src.home || g).isCreature(src);
+    }
     case 'started_untapped': {   // "if Rasputin started the turn untapped": untapped when its controller's turn began (Game#_turnSteps)
       const nm = lc(src && src.def && src.def.name);
       if (!src || !(rd.name === '~' || nm === rd.name || nm.split(',')[0] === rd.name || nm.split(' ')[0] === rd.name)) return undefined;
@@ -3729,6 +3750,8 @@ function condition(g, cond, ctx) {
     if (qa || qc) { const o = (ctx && ctx.obj) || src; if (!o) return false;
       return qa ? !!o[qa[1]] : (((o.counters || {})[qc[1]] || 0) > 0); } }
   // The rest of the wordings: read/branch.js matched each of its WORDS patterns once (RB.words); W(i) is pattern i's match.
+  // trip3 (Bark of Doran): "As long as equipped creature's toughness is greater than its power": the host's, now
+  if (/^as long as (?:equipped|enchanted) creature'?s toughness is greater than its power$/.test(lc(cond.text || '').trim().replace(/[.,]$/, ''))) { const h = src && src.attachedTo; if (!h || h.zone !== 'battlefield') return false; const c = (h.home || g).chars(h); return c.toughness > c.power; }
   const W = i => RB.words(cond)[i];
   // "As long as equipped/enchanted creature is legendary, it has hexproof" (Champion's Helm, Gimli's Axe, Combat Research): the host now
   if (!!W(0)) { const h = src && src.attachedTo; return !!(h && h.zone === 'battlefield' && h.def.supertypes && h.def.supertypes.has('legendary')); }

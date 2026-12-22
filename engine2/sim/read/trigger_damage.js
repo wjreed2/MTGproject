@@ -220,6 +220,9 @@ function readRd(rec, def) {
   let h = headOf(text1);
   if (!h) return { unread: 'no "when / whenever" head: ' + t0.slice(0, 90) };
   { const m = PAIR.exec(h); if (m) { pair = true; h = m[1] + ' ' + m[2]; } }
+  // trip3 (Park Heights Maverick): "Whenever this creature deals combat damage to a player or dies": the damage half first (the dies
+  // half is its own record)
+  { const m = /^(.+? deals? (?:combat )?damage to .+?) or (?:dies|attacks|blocks|becomes blocked|enters(?: the battlefield)?)$/.exec(h); if (m) { pair = true; h = m[1]; } }
   // "whenever that creature / either of those creatures / a creature you control deals combat damage to a player this turn /
   // this combat" (Captain Howler, Stensian Sanguinist, Love on the Battlefield, Surge to Victory): a delayed trigger the ability
   // or spell before it makes (603.7c), for the rest of the turn or of this combat, about the creatures that ability named

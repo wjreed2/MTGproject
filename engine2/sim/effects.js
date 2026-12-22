@@ -5149,6 +5149,8 @@ const OPS = {
         if (rd.who === 'controller' && ctx.removed && ctx.thatController && !ctx.trigger && e.target && e.target.who === 'controller') { players = ctx.thatController.eliminated ? [] : [ctx.thatController]; break; }
         const s = side(e, ctx, 'opp1');
         players = s === 'you' ? [g] : s === 'all' ? seatsFrom(living()) : oppsFor(g, s).map(p => p.game);
+        // trip3 (Aether Barrier): "Whenever a player casts …, that player sacrifices …": this seat cast it (no opponent on the event)
+        if (rd.who === 'that_player' && ctx.trigger && ctx.evt && !ctx.evt.opp && /^whenever a player casts\b/i.test(String(ctx.abilityText || '').trim())) players = [g];
         // an AI's untargeted "that player" with no choice made: the opponent with the fewest things to choose between
         if (players.length === 1 && players[0] !== g && !ctx.evt && !rd.may && !g.live && !(ctx.tpPick && ctx.tpPick.has(e)) && !(ctx.tpFollow && ctx.tpFollow.has(e))) {
           const has = g.livingOpps().map(p => ({ p, n: p.game.bf.filter(o => F.matches(p.game, Object.assign({}, rd.f, { controller: null }), o, null)).length })).filter(x => x.n > 0).sort((a, b) => a.n - b.n);
@@ -20169,6 +20171,7 @@ function lifeAmount(g, e, ctx, rd, s) {
   if (rd.amount === 'half' || rd.amount === 'third') { const v = lifeOf(g, s) / (rd.amount === 'half' ? 2 : 3); return Math.max(0, rd.up ? Math.ceil(v) : Math.floor(v)); }
   if (rd.amount === 'life') return Math.max(0, lifeOf(g, s));
   if (rd.amount === 'lost_way') return ctx.lifeLost || 0;
+  if (rd.amount === 'destroyed_way') return F.quantity(g, { kind: 'destroyed_way', noun: rd.dwNoun }, ctx, 0) || 0;   // trip3 (Avenge)
   if (rd.amount === 'all_but') return Math.max(0, lifeOf(g, s) - rd.allBut);   // T326: "lose all but 1 life"
   if (rd.amount === 'lost_entered') return (ctx.src && ctx.src.lostEntered) || 0;   // T326: Soulgorger Orgg's leaves trigger
   if (rd.amount === 'last_n') return (ctx.last || []).length;
@@ -22385,7 +22388,10 @@ function runList0(g, list, ctx) {
       // trip3 (Sabertooth Cobra: "that player gets a poison counter … unless they pay {2}"): the player the damage event names is this
       // seat itself: its own choice to pay
       const selfEvt = !opp && !selfHost && e.op !== 'counter_spell' && ctx.trigger && ctx.evt && ctx.evt.controller === 'you' && /\b(?:deals|dealt) (?:combat )?damage to (?:a|that) player\b/i.test(String(ctx.abilityText || '')) && /\bunless (?:they|that player) pays?\b/i.test(String(ctx.abilityText || ''));
-      if ((selfHost || selfEvt) && tax.n != null) {
+      // trip3 (Aether Barrier: "Whenever a player casts a creature spell, that player sacrifices a permanent unless they pay {1}"): this
+      // seat cast it: its own choice to pay
+      const selfCast = !opp && !selfHost && !selfEvt && e.op !== 'counter_spell' && ctx.trigger && ctx.evt && !ctx.evt.opp && /^whenever a player casts\b/i.test(String(ctx.abilityText || '').trim()) && /\bthat player [^.]*\bunless (?:they|that player) pays?\b/i.test(String(ctx.abilityText || ''));
+      if ((selfHost || selfEvt || selfCast) && tax.n != null) {
         const plan = g.planPay({ generic: tax.n, pips: [], x: 0, life: 0, phy: [] });
         if (plan && (!g.pilot.payUnless || g.pilot.payUnless(g, tax.n, { who: 'self', effect: e, src: ctx.src }) !== false)) { g.pay(plan); g.note(`    pays {${tax.n}}`); ctx.prevDid = false; continue; }
         // not paid: the effect happens
@@ -23015,6 +23021,9 @@ function runList0(g, list, ctx) {
         : e.rd && e.rd.form === 'granter' && ctx.granter ? F.condition(g, e.condition, Object.assign({}, ctx, { src: ctx.granter }))
         : F.condition(g, e.condition, ctx);
       if (!otherwise) ctx.lastCond = r;
+      // trip3 (Phantom Steed): "create a … token that's a copy … Sacrifice that token at end of combat": the copy made it a delayed
+      // sacrifice already (copyPermanent c.leave); this clause is that one, not a second sacrifice (no copy made: nothing to sacrifice)
+      if (r === null && e.op === 'sacrifice_forced' && !!RB.flow(e.condition, 29) && (p => p && (p.op === 'clone' || p.op === 'copy_permanent'))(list[list.indexOf(e) - 1]) && /\bsacrifice (?:that token|it|them|those tokens) at end of combat\b/i.test(String((ctx.rec && ctx.rec.a && ctx.rec.a.text) || (ctx.triggerRec && ctx.triggerRec.a && ctx.triggerRec.a.text) || ''))) continue;
       if (r === null) { g.skip(cardName(ctx), 'condition: ' + e.condition.text); ctx.prevDid = false; continue; }
       if (!r) { ctx.prevDid = false; continue; }
     }
@@ -23904,6 +23913,9 @@ function grantHosts(g, e, ctx, rd) {
   let hosts = null;
   if (ctx.picked) for (const [k, xs] of ctx.picked) if (same(k)) { hosts = xs.filter(x => x && !x.kind && x.zone === 'battlefield'); break; }
   if (!hosts && !(ctx.picked && ctx.picked.has(e)) && ctx.aimed && ctx.aimed.length && !ctx.announcing) hosts = ctx.aimed.filter(o => o.zone === 'battlefield');
+  // trip3 (Can't Stay Away: "Return target creature card … to the battlefield. It gains …", filed as "the returned creature"): what
+  // the step before put onto the battlefield
+  if (!hosts && !ctx.announcing && /^the returned creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) hosts = (ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield');
   // T326 (Massimo, the Magician): "Whenever … another creature you control enters, exile … card … from your graveyard. If a card is
   // exiled this way, that creature gains …": the creature that entered, when nothing earlier in the ability was a permanent
   if (!hosts && !ctx.announcing && rd.hostIs === 'that' && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && ctx.evt && ctx.evt.event === 'etb' && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && (ctx.evt.obj.home || g).isCreature(ctx.evt.obj)
