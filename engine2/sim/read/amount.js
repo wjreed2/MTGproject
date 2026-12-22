@@ -881,6 +881,10 @@ function sumPart(p) {
   let m;
   if ((m = /^the number of (other )?(.+?) (you control|on the battlefield)$/.exec(lc(p)))) { const nn = ppNoun(m[2]);   // (T326: lower case, "Zombies on the battlefield": Soulless One)
     if (nn) return { what: 'count', count: 'pp', zone: 'battlefield', who: m[3] === 'you control' ? 'you' : 'all', other: !!m[1], nn }; }
+  // c5 (Dark Suspicions: "the number of cards in that player's hand minus the number of cards in your hand"): a hand count
+  // read by ppRead (filter.js ownAmount, 'that player' = the player the effect is about)
+  if ((m = /^the number of cards in (your|their|that player's) hand$/.exec(lc(p)))) { if (m[1] === 'your') return { what: 'count', count: 'pp', zone: 'hand', who: 'you', cardType: null, words: p };
+    const pp = ppRead(core(p.replace(/that player's/i, 'their')), p, false); if (pp) return pp; }
   const r = readOf({ kind: 'variable', formula: p });
   return r && !r.unread && OWN.some(f => f(r)) && r.what !== 'special' ? r : null;
 }

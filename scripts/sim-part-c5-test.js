@@ -4309,5 +4309,28 @@ row("Skullslither Worm: both opponents' hands empty: four counters", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Dark Suspicions: at the beginning of each opponent's upkeep, that player loses X life, X = cards in that player's hand minus cards in your hand");
+function ds(opHand, myHand) {
+  const H = mk({ me: ['Dark Suspicions', 'Swamp x20'], op: ['Forest x30'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('me:Dark Suspicions');
+  g.you.hand.length = 0; for (let i = 0; i < myHand; i++) g.move(g.you.library[0], 'hand');
+  op.you.hand.length = 0; for (let i = 0; i < opHand; i++) op.move(op.you.library[0], 'hand');
+  const l0 = op.you.life, m0 = g.you.life;
+  H.turn('op', {});
+  return { H, lost: l0 - op.you.life, mine: m0 - g.you.life };
+}
+row("Dark Suspicions: op holds 5, I hold 2: op loses 3 at its upkeep", () => {
+  const { H, lost, mine } = ds(5, 2);
+  check('op lost 3, I lost nothing', lost === 3 && mine === 0, [lost, mine, H.log(/Suspicions|loses/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Dark Suspicions: op holds 1, I hold 4: X is negative, no life lost", () => {
+  const { H, lost } = ds(1, 4);
+  check('op lost nothing', lost === 0, [lost, H.log(/Suspicions|loses/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
