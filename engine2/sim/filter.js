@@ -293,8 +293,10 @@ function interpretText(text) {
     const n = ({ two: 2, three: 3, four: 4, five: 5 })[m[1]] || +m[1], k = g.table ? g.table.turnId() : g.turnKey, c = o.home || g;
     const bfs = g.table ? g.table.games.flatMap(h => h.bf) : g.bf;
     return bfs.filter(x => x.cdmgTo && x.cdmgTo.key === k && [...x.cdmgTo.to].some(p => p === c || p.game === c) && hasSub(x.home || g, x, m[2])).length >= n; });
-  eat(/\b(?:from )?among the cards milled this way\b/g, null);
+  eat(/\b(?:from )?among the (?:cards milled this way|milled cards)\b/g, null);   // (c5c34c T'Chaka: "from among the milled cards")
   eat(/\bput into a graveyard this way\b/g, null);
+  // c5c34c (Shieldmage Advocate): "target card from an opponent's graveyard": a card in the graveyard of a player other than the source's controller
+  eat(/\bfrom an opponent'?s graveyard\b/g, (g, o, src) => { const me = (src && (src.home || null)) || g; return o.zone === 'graveyard' && (o.home || g) !== me; });
   eat(/\bwith mana value equal to (?:that|the|the chosen) number\b/g, (g, o, src) => !!src && src.chosenNumber != null && (o.def.mv || 0) === src.chosenNumber);   // T326 (Void)
   eat(/\bwith power greater than or equal to the chosen number\b/g, (g, o, src) => !!src && src.chosenNumber != null && (o.home || g).chars(o).power >= src.chosenNumber);   // Expel the Interlopers
   // Flourishing Defenses: "-1/-1 counter placed on a creature" — the counter's kind is the trigger's own check (Game#_emit)
@@ -341,6 +343,12 @@ function interpretText(text) {
   eat(/\b(?:with )?mana value less than that creature'?s mana value\b/g, (g, o, src, ref) => !!ref && !!ref.def && o !== ref && (o.def.mv || 0) < (ref.def.mv || 0));   // T326 (Arni Metalbrow: the trigger's creature)
   eat(/\b(?:with )?(?:a )?lesser mana value(?: than (?:the creature that died|that creature|it))?\b/g, (g, o, src, ref) => !!ref && o !== ref && o.def.mv < ref.def.mv);
   // 506.5: a creature attacks alone if it is the only creature declared as an attacker.
+  // c5c34c (Viper, Cruel Conspirator): "target creature that's attacking alone": the one declared attacker (506.5)
+  eat(/\b(?:that'?s|that is|which is) attacking alone\b/g, (g, o) => { const h = o.home || g, c = h.combat; return !!c && !!o.attacking && (c.declared || c.attackers).length === 1 && (c.declared || c.attackers)[0] === o; });
+  // c5c34c (Kitesail Skirmisher): "another target creature attacking the same player or planeswalker": the one the source attacks
+  eat(/\battacking the same player or planeswalker\b/g, (g, o, src) => !!o.attacking && !!src && !!src.defending && !!o.defending && o.defending.game === src.defending.game && (o.defending.pw || null) === (src.defending.pw || null));
+  // c5c34c (Death's Approach): "creature cards in its controller's graveyard": the enchanted creature's controller's graveyard
+  eat(/\bin its controller'?s graveyard\b/g, (g, o, src) => { const host = src && src.attachedTo, h = host ? (host.home || g) : (src && src.home) || g; return o.zone === 'graveyard' && (o.home || g) === h; });
   eat(/\battacks alone\b/g, (g, o) => { const h = o.home || g, c = h.combat; return !!c && !!o.attacking && (c.declared || c.attackers).length === 1 && (c.declared || c.attackers)[0] === o; });
   // T326: "permanent cards in graveyards that were put there from the battlefield this turn" (Sudden Salvation): one kind of card,
   // in any graveyard. Not with alternatives ("target spell, nonland permanent, or card in a graveyard": Endless Detour, whose
@@ -369,7 +377,10 @@ function interpretText(text) {
   // in now; its castFrom is its last cast's, or none (the cut of "spells you cast from anywhere other than your hand" never held)
   const castZone = o => (/^(?:hand|graveyard|exile|library|command)$/.test(o.zone || '') ? o.zone : o.castFrom);
   eat(/\b(?:(?<!\byou )cast )?from anywhere other than (their|your) hand\b/g, (g, o) => !!castZone(o) && castZone(o) !== 'hand');   // Ghostly Pilferer (T311: "cast from anywhere …", Fortune Teller's Talent)
-  eat(/\bcast from (?:your|their|a) graveyard\b/g, (g, o) => castZone(o) === 'graveyard');   // T326 (Patrician Geist: "spells you cast from your graveyard")
+  eat(/\bcast from (?:your|their|a) graveyard\b/g, (g, o) => castZone(o) === 'graveyard');
+  // c5c34c (Sevinne, the Chronoclasm): "your first instant or sorcery spell from your graveyard each turn": this turn's castLog holds one
+  // instant or sorcery cast from the graveyard, and it is this one
+  eat(/\byour first instant or sorcery spell from your graveyard each turn\b/g, (g, o) => { if (!(o.def.types.has('instant') || o.def.types.has('sorcery')) || castZone(o) !== 'graveyard') return false; const L = ((o.home || g).you.castLog || []).filter(c => c.from === 'graveyard' && ((c.types || []).includes('instant') || (c.types || []).includes('sorcery'))); return L.length === 1 && (!L[0].obj || L[0].obj === o); });   // T326 (Patrician Geist: "spells you cast from your graveyard")
   eat(/\b(destroyed|exiled|sacrificed) this way\b/g, null);
   // trip3 (Zenos yae Galvus): "creatures other than ~ and the chosen creature": the creature its choice kept (obj.chosenPerm) too
   eat(/\bother than (?:this creature|~) and the chosen creature$/g, (g, o, src) => o !== src && !(src && src.chosenPerm && src.chosenPerm.o === o));
@@ -524,6 +535,9 @@ function interpretText(text) {
     eat(/\bnon-?outlaws?\b/g, (g, o) => !isO(o));
     eat(/(?<!-)\boutlaws?\b/g, (g, o) => isO(o)); }
   eat(/\bthat attacked this turn\b/g, (g, o) => o.attackedKey === g.turnKey);
+  // c5c34c (Halls of Mist): "creatures that attacked during their controller's last turn": that player's most recent turn before this one
+  // if it is theirs now, else their latest (Game#combatPhase o.attackSeqs, the attacker's own turn numbers)
+  eat(/\b(?:that )?attacked during their controller'?s last turn\b/g, (g, o) => { const h = o.home || g, T = g.table; const last = (h.turnSeq || 0) - (!T || T.active === h ? 1 : 0); return last > 0 && (o.attackSeqs || []).includes(last); });
   // T326 (Invasion of Pyrulea): "other transformed permanents you control": a double-faced permanent showing its back face (712.8e)
   eat(/(?<!\benters )\btransformed\b(?! (?:this|into|by)\b)/g, (g, o) => !!o.frontDef && o.def === o.frontDef.backDef);
   eat(/\bthat saddled (?:it|this creature|~) this turn\b/g, (g, o, src) => !!src && (src.saddledBy || []).includes(o) && src.saddledKey === (src.home || g).turnKeyOf());   // e2 (The Gitrog, Giant Beaver, Fortune, Calamity: Game#saddle mount.saddledBy, 702.171)
@@ -993,6 +1007,18 @@ function controlClause(g, clause, src, not) {
   // T326 (Crown of Empires): "artifacts named Scepter of Empires and Throne of Empires": one of each name
   { const nm = /^(?:artifacts|permanents|creatures) named (.+?) and (.+?)$/.exec(String(clause || '').trim().replace(/\.$/, ''));
     if (nm) return [nm[1], nm[2]].every(n => g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && o.def.name.toLowerCase() === n.toLowerCase())); }
+  // c5c34c (Might Makes Right): "if you control each creature on the battlefield with the greatest power": every creature with the
+  // greatest power is yours (none on the battlefield: none to control)
+  if (/^each creature on the battlefield with the greatest power$/.test(String(clause || '').trim().replace(/\.$/, ''))) {
+    const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o)).map(o => ({ o, h, p: h.chars(o).power })));
+    if (!all.length) return false; const mx = Math.max(...all.map(x => x.p)); return all.filter(x => x.p === mx).every(x => (x.o.home || x.h) === g); }
+  // c5c34c (Timely Reinforcements): "if you control fewer creatures than an opponent": some living opponent controls more
+  { const fw = /^fewer (creatures|lands) than an opponent$/.exec(String(clause || '').trim().replace(/\.$/, ''));
+    if (fw) { const n = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || h) === h && (fw[1] === 'lands' ? o.def.isLand : h.isCreature(o))).length, mine = n(g);
+      return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => n(h) > mine); } }
+  // c5c34c (Jiang Yanggu: "if you don't control a creature named Mowu"): one name, no comma or "and" in it
+  { const nm = /^an? (creature|permanent|artifact) named ([a-z0-9' -]+)$/.exec(String(clause || '').trim().toLowerCase().replace(/\.$/, ''));
+    if (nm && !/\b(?:and|or)\b/.test(nm[2])) return g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && o.def.name.toLowerCase() === nm[2].trim() && (nm[1] === 'permanent' || (nm[1] === 'creature' ? g.isCreature(o) : o.def.types.has(nm[1])))); }
   const parts = clause.split(/\s+and\s+(?=an? |\d|one |two |three |four |five |six |seven |eight |nine |ten |at least |no )/);
   for (const part of parts) {
     let t = part.trim().replace(/\.$/, '');
@@ -1402,6 +1428,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'basePow') { const o = ctx && ctx.src; return o && o.def ? Math.max(0, o.def.basePower || 0) : null; }   // e2 (Curie): its base power (a copy's: Game copy-fx def)
   if (r.what === 'scryN') { const ev = ctx && ctx.evt; return ev && ev.kind === 'scry' && ev.n != null ? ev.n : null; }   // T93: the cards the triggering scry looked at
   if (r.what === 'count' && r.count === 'spells') return g.you.spellsThisTurn || 0;
+  if (r.what === 'count' && r.count === 'namedTokens') return new Set(g.bf.filter(o => o.isToken && !o.phasedOut && (!r.kind || o.def.types.has(r.kind))).map(o => o.def.name)).size;   // c5c34c (Sandsteppe War Riders, Neriv: read/amount.js)
   if (r.what === 'count' && r.count === 'party') return partySize(g);
   if (r.what === 'count' && r.count === 'devoured') { const o = src || (ctx && ctx.obj); if (!o) return null; return (o.devoured || []).filter(x => r.kind === 'permanent' || (x.def && x.def.types && x.def.types.has(r.kind))).length; }   // T255 (Skullmulcher: Game#_entered obj.devoured, the permanents as they were sacrificed)
   if (r.what === 'count' && r.count === 'convoked') { const o = src || (ctx && ctx.obj); return o && Array.isArray(o.convokedWith) ? o.convokedWith.length : (o ? 0 : null); }   // T213 (Ancient Imperiosaur)
@@ -1472,6 +1499,11 @@ function ownAmount(g, r, ctx) {
   // yet): the creature the trigger event is about, as it last existed (One with the Kami's dies trigger)
   const thatEvt = r.what === 'stat' && r.of === 'that' && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.def && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.last && ctx.last.length) && !(ctx.picked && ctx.picked.size)
     && !ctx.sacrificed && !ctx.sacrificedAll && !ctx.discarded && !ctx.exiled && !ctx.exiledWay && !ctx.milled && !ctx.revealed && !ctx.tookNone;   // (e2: tookNone, a step whose own object was none: O-Kagachi's empty choice)   // T297: the ability's own object (a sacrifice / discard, even of nothing) is "that creature", not the event's
+  // c5c34c (Calibrated Blast): "damage equal to that card's mana value" after "reveal cards … until you reveal a nonland card": the card
+  // it found (effects.js ctx.revealHit), when nothing later took its place
+  if (r.what === 'stat' && r.of === 'that' && !thatEvt && ctx && ctx.revealHit && ctx.revealHit.def && !ctx.removed && !(ctx.last && ctx.last.length) && /\bthat card'?s\b/.test(String(r.words || ''))) {
+    const o = ctx.revealHit; if (r.stat === 'mv') return o.def.mv || 0;
+    return Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0); }
   if (r.what === 'stat' && (['died', 'exiledWay', 'thatPerm', 'beheld'].includes(r.of) || thatEvt)) {
     let o = null;
     if (r.of === 'beheld') o = ctx && ctx.src && (ctx.src.revealed || ctx.src.beheld);
@@ -1957,6 +1989,9 @@ function quantity0(g, n, ctx, dflt) {
       if (dk && ctx && ctx.discarded) { const RDI = require('./read/discard'), f = dk[1] ? RDI.cardKind(dk[1].toLowerCase()) : null; if (!dk[1] || f) return ctx.discarded.filter(o => !f || RDI.fits(o, f)).length; } }
     if (/^(?:each )?opponent who can'?t discard a card$/i.test(of.text || '')) return ctx && ctx.couldntDiscardWho ? ctx.couldntDiscardWho.filter(h => h !== g).length : (ctx && ctx.couldntDiscard) || 0;   // Cruel Grimnarch
     { const cm = /^([a-z+/0-9-]+) counters? on (?:this|it) ?([a-z]*)$/i.exec(String(of.text || '').trim()); if (cm && ctx && ctx.src) { const on = ctx.staticSrc && cm[2] && !/creature/i.test(cm[2]) ? ctx.staticSrc : ctx.src; return ((on.counters || {})[cm[1].toLowerCase()]) || 0; } }
+    // c5c34c (Death's Approach): "creature cards in its controller's graveyard": the enchanted creature's controller's graveyard
+    if (of.zone === 'graveyard' && /^(?:([a-z]+) )?cards? in its controller'?s graveyard$/i.test(String(of.text || '').trim())) { const s0 = (ctx && (ctx.staticSrc || ctx.src)) || null, host = s0 && s0.attachedTo, h = host ? (host.home || g) : (s0 && s0.home) || g;
+      return h.you.graveyard.filter(o => !of.types || !of.types.length || of.types.some(t => o.def.types.has(String(t).toLowerCase()))).length; }
     // "…the number of cards in your opponents' graveyards" (Consuming Aberration): the real graveyards at a table.
     if (g.table && of.zone === 'graveyard' && of.controller === 'opp') return g.livingOpps().reduce((a, p) => a + (p.game ? p.game.you.graveyard.filter(o => !of.types || !of.types.length || of.types.some(t => o.def.types.has(String(t).toLowerCase()))).length : 0), 0);
     // Sisay: "for each color among other legendary permanents you control".
@@ -2577,6 +2612,13 @@ function evalRd(g, rd, ctx, src) {
     // ---- T46 (read/branch.js, static shapes)
     case 'you_lost_way': return !!(ctx && ctx.lostWay > 0);   // T212 (read/branch.js)
     case 'act_timing': return true;   // c5 (Piercing Rays: read/branch.js, the forecast's timing, checked as it was activated)
+    case 'late_pay_not': {   // c5c34c (Koya, Death from Above; read/branch.js): at that end step, "you may pay {3}{B}. If you don't": true when not paid
+      if (!ctx) return undefined;
+      const memo = ctx.latePaid = ctx.latePaid || new Map(); if (memo.has(rd.cost)) return !memo.get(rd.cost);
+      const cost = require('./mana').parseCost(String(rd.cost).toUpperCase()), plan = g.planPay ? g.planPay(cost) : null;
+      const yes = !!plan && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: String(rd.cost).toUpperCase(), life: 0 }) : true);
+      if (yes) { g.pay(g.livePlan ? g.livePlan(cost, plan) : plan); g.note(`    pays ${String(rd.cost).toUpperCase()}`); } else g.note(`    ${plan ? 'does not pay' : "can't pay"} ${String(rd.cost).toUpperCase()}`);
+      memo.set(rd.cost, yes); return !yes; }
     case 'named_bf': { const hs = g.table ? g.table.games.filter(x => !x.eliminated) : [g]; return hs.some(h => h.bf.some(o => !o.phasedOut && h.isCreature(o) && lc(String((h.chars(o).name) || o.def.name)) === rd.name)); }   // c5 (Pious Kitsune)
     case 'meld_pair': return !!meldPair(g, src || (ctx && ctx.src), rd);   // trip3 (meld, 701.42: read/branch.js)
     case 'self_alias': {   // T46: the card's own name as the subject: asked as "this creature" when the source is that card
@@ -3443,6 +3485,7 @@ function evalRd(g, rd, ctx, src) {
       if (!s || !String(s.def.name).toLowerCase().startsWith(rd.name)) return undefined;
       if (!it || it.zone !== 'battlefield' || s.zone !== 'battlefield') return false;
       const a = (it.home || g).chars(it).power, b = (s.home || g).chars(s).power; return rd.cmp === '>' ? a > b : a < b; }
+    case 'atk_alone': { const o = src && (src.attachedTo || src); if (!o || o.zone !== 'battlefield') return false; const h = o.home || g, c = h.combat; return !!c && !!o.attacking && (c.declared || c.attackers).length === 1 && (c.declared || c.attackers)[0] === o; }   // c5c34c (Gutter Skulker: read/branch.js)
     case 'act_timing': return true;   // T211: words another reading enforces (activation timing: Game#activatable; crew bonus: Game#crewPower)
     case 'opp_poison': { const r = g.livingOpps().some(p => (p.poison || 0) >= rd.n); return rd.neg ? !r : r; }   // P53b corrupted
     case 'tp_counters_lt': { const p = g.targetOpp(); return p ? playerCounters(p, rd.kind) < rd.n : undefined; }   // T180 (Vraska, Betrayal's Sting)

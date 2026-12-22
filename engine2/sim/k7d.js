@@ -130,6 +130,7 @@ function parse(def) {
 const KEYS = ['station', 'craft'];
 // Cards a kernel scenario has played sentence by sentence (scripts/sim-playtest-k7d-test.js).
 const VERIFIED = new Set([
+  "Idol of the Deep King // Sovereign's Macuahuitl",   // c5c34c: scripts/sim-part-c5-test.js (craft with Ornithopter from the graveyard: Macuahuitl, attached on entering)
   'Entropic Battlecruiser',   // e2: scripts/sim-part-e2-test.js (station, its 1+ discard trigger, 8+ flying and attack)
   'U.S.S. Farragut, Bold Explorer',   // trip3: scripts/sim-part-trip3-test.js (station by Craw Wurm then Gray Ogre: 6, then 8, a 4/4 flying creature; the landfall put, end-step bottom and draw)
   'U.S.S. Enterprise-A, Free Spirit', 'Rescue Skiff',   // picard: scripts/sim-part-picard-test.js (station by tapping, the 6+ / 10+ creature, flying, lifelink)
