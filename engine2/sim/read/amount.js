@@ -1151,6 +1151,11 @@ function read(n) {
   if (Object.prototype.hasOwnProperty.call(n, 'rda')) return n.rda;
   let r = readOf(n);
   if (r && r.unread) { let m = null; try { m = moreRead(n); } catch (_) { m = null; } if (m) r = m; }   // T274
+  // e3 (Maelstrom Muse): "where X is this creature's power as this ability resolves": counted as it resolves anyway (608.2h), so the
+  // words before "as this ability resolves" are the amount
+  if (r && (r.unread || r.what === 'special') && /\s+as this ability resolves$/i.test(String(n.formula || ''))) {
+    let r2 = null; try { r2 = readOf(Object.assign({}, n, { kind: n.kind === 'x' ? 'variable' : n.kind, formula: String(n.formula).replace(/\s+as this ability resolves$/i, '') })); } catch (_) { r2 = null; }
+    if (r2 && !r2.unread && r2.what !== 'special') r = r2; }
   try { Object.defineProperty(n, 'rda', { value: r, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
   return r;
 }

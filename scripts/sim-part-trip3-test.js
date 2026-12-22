@@ -3705,6 +3705,15 @@ row('Haunted Plate Mail: with no creatures, {0} makes it a 4/4 Spirit artifact c
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Maelstrom Muse (power 2) attacks: Divination costs {2} less ({U}) this turn; not before the attack', () => {
+  const H = mk({ me: ['Maelstrom Muse', 'Divination'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const mm = H.put('me:Maelstrom Muse'); mm.sick = false; const dv = H.put('me:Divination', 'hand'); H.settle();
+  let before = null, after = null;
+  H.turn('me', { main1: () => { g.you.pool.push('U'); before = g.castable(dv, 'hand'); g.you.pool.length = 0; }, attack: [['me:Maelstrom Muse', 'op']], main2: () => { g.you.pool.push('U'); after = g.castable(dv, 'hand'); g.you.pool.length = 0; } });
+  check('{U} is not enough before; enough after', !before && !!after, [!!before, after && after.cost, H.log(/Muse|less/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
