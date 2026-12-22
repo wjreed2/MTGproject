@@ -1769,6 +1769,7 @@ class Game {
     // P48: "As this enters, choose a color / a creature type / a card name / a number / a card type" (614.12; read/choose.js
     // def.rdChoose): made as it enters, kept on this object while it stays (a new object chooses again, 400.7).
     obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = obj.chosenParity = obj.chosenKws = obj.chosenColors = obj.chosenPerm = null;
+    if (obj.castType) { const dm = (obj.moves || 0) - obj.castType.moves; if (dm >= 1 && dm <= 2) obj.chosenType = obj.castType.ty; obj.castType = null; }   // (e3 Caller of the Hunt: the type chosen as it was cast: onto the stack and from it, no other move)
     if (obj.pregameColor) obj.chosenColor = obj.pregameColor;   // T326 (Clara Oswald): chosen before the game began, for the whole game (Game#openingHandActions)
     obj.secret = null;   // T344: which of its choices are still secret (choose.js secret; read/activated.js reveal_choice shows one)
     for (const c of RCH.enterChoices(obj.def)) {
@@ -7906,6 +7907,7 @@ class Game {
       // T326 (read/cost.js 'blight'): blight a creature you control, or pay the mana instead (the AI pays when it has no creature
       // that survives the counters, or none at all)
       if (ard.pay === 'exile_bf') { if (!this.exileBfCands(ard, obj).length) return null; continue; }   // T326 (read/cost.js 'exile_bf')
+      if (ard.pay === 'choose_type') continue;   // (e3 Caller of the Hunt: chosen as it is cast, Game#cast)
       if (ard.pay === 'waterbend') { if (ard.n === 'x') { cost.x = (cost.x || 0) + 1; waterX = true; continue; } if (mode !== 'free') { cost.generic += ard.n; waterN += ard.n; } continue; }   // (e2 Crashing Wave: waterbend {X} is the spell's X)   // T326 (Benevolent River Spirit): helpers below, before the plan
       if (ard.pay === 'blight') {
         const cr = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o) && (o.home || this) === this);
@@ -9012,6 +9014,13 @@ class Game {
         }
         if (ard.act === 'blight') { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o)); if (want && cands.length) { this.payBlight(obj, { n: ard.n, cands }); obj.addPaid = true; } }
         else if (want && KA.can(this, { act: 'evidence', n: ard.n }, obj) && KA.perform(this, { act: 'evidence', n: ard.n }, obj)) obj.addPaid = true;
+        continue;
+      }
+      if (ard.pay === 'choose_type') {   // e3 (Caller of the Hunt, read/cost.js 'choose_type'): the creature type, chosen as it is cast (601.2h)
+        // (the AI: the creature type most creatures on the battlefield have, every player's; the person is asked)
+        let best = null; if (!this.isHuman) { const n = new Map(); for (const h of (this.table ? this.table.games.filter(x => !x.eliminated) : [this])) for (const o of h.bf) if (h.isCreature(o)) for (const sb of (o.def.subLc || [])) n.set(sb, (n.get(sb) || 0) + 1); for (const [k, v] of n) if (!best || v > n.get(best)) best = k; }
+        const ty = best || (this.pilot.chooseCreatureType ? this.pilot.chooseCreatureType(this, obj, { kind: 'creature_type' }) : null);
+        if (ty) { obj.chosenType = ty; obj.castType = { ty, moves: obj.moves || 0 }; this.note(`    ${d.name}: chooses ${ty}`); }
         continue;
       }
       if (ard.pay === 'exile_bf') {   // T326 (read/cost.js 'exile_bf'): exiled as it is cast, linked to this card (607.2a)

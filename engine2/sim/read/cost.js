@@ -106,7 +106,7 @@ function costX(k, body, ac, def) {
 const PAYS = new Set(['sacrifice', 'discard', 'pay_life', 'tap_untapped', 'exile_gy', 'return_hand', 'cost_x']);
 function payOf(ac, out, t) {
   if (out.kind === 'life_or_mana') return 'group';
-  if (out.kind === 'reveal' || out.kind === 'behold' || out.kind === 'blight' || out.kind === 'exile_bf' || out.kind === 'forage' || out.kind === 'waterbend') return out.kind;
+  if (out.kind === 'reveal' || out.kind === 'behold' || out.kind === 'blight' || out.kind === 'exile_bf' || out.kind === 'forage' || out.kind === 'waterbend' || out.kind === 'choose_type') return out.kind;
   if (PAYS.has(out.kind)) return out.kind;
   if (out.kind) return 'none';
   if (ac.kind === 'kicker' || /\byou may\b/i.test(t) || /^gift\b/i.test(t)) return 'none';
@@ -275,6 +275,8 @@ function readAdd(ac, t, def) {
   // controller chooses (Game#cast obj.addPaid, 601.2h); branch.js 'paid' what 'additional' reads "if this spell's additional cost was paid"
   { const sc = /^(?:as an additional cost to cast this spell, )?you may sacrifice an? (artifact|creature|enchantment|land|permanent)\.?$/i.exec(t.trim());
     if (sc) return { kind: 'opt_kw', act: 'sac', type: sc[1].toLowerCase() === 'permanent' ? null : sc[1].toLowerCase(), n: 1 }; }
+  // e3 (Caller of the Hunt): "As an additional cost to cast this spell, choose a creature type.": chosen as it is cast (Game#cast obj.chosenType)
+  if (/^(?:as an additional cost to cast this spell, )?choose a creature type\.?$/i.test(t.trim())) return { kind: 'choose_type' };
   if (/\byou may\b/i.test(t)) return { unread: 'optional additional cost: ' + t };
   if (ac.alt && ac.kind === 'pay_mana') return { kind: 'pay_mana' };                            // T27: the mana way of an "or" line (Game#castable plans it)
   const p = plainAdd(ac, t, def);

@@ -3780,6 +3780,18 @@ row("Aura Graft on op's Pacifism (on my Gray Ogre): I take it and move it onto o
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Caller of the Hunt: chooses Elf as it is cast (two Elves in play, one Bear) and enters 2/2; another Elf makes it 3/3', () => {
+  const H = mk({ me: ['Caller of the Hunt', 'Llanowar Elves'], op: ['Elvish Mystic', 'Grizzly Bears'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  H.put('me:Llanowar Elves'); const em = H.put('op:Elvish Mystic', 'hand'); H.put('op:Grizzly Bears'); H.put('me:Caller of the Hunt', 'hand'); H.settle();
+  og.move(em, 'battlefield'); H.settle();
+  H.cast('me:Caller of the Hunt', { pool: ['G', 'G', 'C'] }); H.settle();
+  const c = g.bf.find(o => o.def.name === 'Caller of the Hunt');
+  check('Elf chosen, 2/2', !!c && c.chosenType === 'elf' && g.chars(c).power === 2 && g.chars(c).toughness === 2, [c && c.chosenType, c && g.chars(c).power, H.log(/Caller|chooses/, 4)]);
+  const le2 = g.newObj(g.bf.find(o => o.def.name === 'Llanowar Elves').def, 'gone'); g.you.battlefield.push(le2); le2.zone = 'battlefield'; g.dirty(); H.settle();
+  check('3/3 with a third Elf', !!c && g.chars(c).power === 3, [c && g.chars(c).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
