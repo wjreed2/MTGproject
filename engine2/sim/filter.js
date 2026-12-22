@@ -445,6 +445,9 @@ function interpretText(text) {
   // T199: "each permanent you control but don't own" (Staff of Eden, The Horus Heresy): on your battlefield, taken from its owner
   eat(/\byou control but don'?t own\b/g, (g, o) => o.zone === 'battlefield' && (g.bf || []).includes(o) && !!o.stolen);   // (Game#takeControl: the taken permanent's stand-in, o.stolen)
   eat(/\b(an opponent controls|you don'?t control|your opponents control)\b/g, (g, o) => (g.isForeign ? g.isForeign(o) : !!o.oppOwned));
+  // c5c34c (Sorrow's Path): "two target blocking creatures controlled by the same opponent": each an opponent's; that both are one
+  // opponent's is effects.js swapBlockers' check
+  eat(/\bcontrolled by the same opponent\b/g, (g, o) => (g.isForeign ? g.isForeign(o) : !!o.oppOwned));
   eat(/\b(?:an? |another )?(?:creature|artifact) or vehicles?\b/g, null);   // RF3: the type gate in matches() reads it (creature, or a Vehicle)
   // e2 (Quag Feast): "Choose target creature, planeswalker, or Vehicle. … destroy the chosen permanent": the data's words for the
   // one target ("the chosen permanent (creature, planeswalker, or Vehicle)"): the type gate in matches() reads the kinds

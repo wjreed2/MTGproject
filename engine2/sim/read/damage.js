@@ -781,6 +781,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   else if (/\bto each opponent who controls more lands than you(?: equal to the difference)?$/.test(toW.trim()) && /^(?:equal to )?the difference$/.test(nf)) { rd.to = 'each'; rd.each = { perms: null, players: 'opps_more_lands' }; rd.amount = 'land_diff'; if (e.condition && /^(?:each opponent )?who controls more lands than you$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }
   else if (/\bto each player who (?:doesn't|does not) have max speed$/.test(toW.trim())) { rd.to = 'each'; rd.each = { perms: null, players: 'not_max_speed' }; if (e.condition && /^each player who (?:doesn't|does not) have max speed$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }
   else if (/\bto each player who chose that number$/.test(toW.trim()) && /\bdeterm\w* the highest and lowest numbers\b/.test(at)) { rd.to = 'each'; rd.each = { perms: null, players: 'bid_high' }; rd.ownQual = true; }
+  // c5c34c (Sorrow's Path): "it deals 2 damage to you and each creature you control" filed as two effects, the second "to you" with each
+  // creature you control as its object: that one is the creatures (the first is you)
+  else if (who === 'you' && o.all && types.length === 1 && types[0] === 'creature' && o.controller === 'you' && !String(e.text || '').trim() && /\bdamage to you and each creature you control\b/.test(at)) { rd.to = 'each'; rd.each = { perms: Object.assign({}, o, { all: undefined }), players: null }; }
   else if (who === 'you' || /^ ?(?:to )?you$|\bdamage to you\b/.test(toW) && !/\byou and\b|\bto you or\b/.test(toW)) rd.to = 'you';
   // (T47, Viseling / Iron Maiden: "at the beginning of each opponent's upkeep, … deals X damage to that player" is the event's
   // player, not each opponent, whatever the data's who says; as Sulfuric Vortex below)

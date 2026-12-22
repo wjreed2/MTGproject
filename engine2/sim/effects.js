@@ -374,6 +374,30 @@ function mentorTargets(g, src) {
 function RC_READ(e, ctx) { try { return require('./read/cost').read(e, (ctx.rec && ctx.rec.a) || { kind: ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell', text: ctx.abilityText || '' }, ctx.src && ctx.src.def); } catch (_) { return null; } }
 /** P54k: does hexproof stop seat `g` targeting `o` (Table#hexOk: Nowhere to Run, Glaring Spotlight lift it)? */
 /** 506.4: o is no longer an attacking or blocking creature (its combat's attackers, plan and blocks forget it). */
+// c5c34c (Sorrow's Path, read/choose.js 'swap_blockers'): two blocking creatures of one opponent; if each could block every attacker the
+// other blocks (Table#canBlock), both leave combat and each then blocks what the other was blocking (506.4; no block triggers: 509.1)
+function swapBlockers(g, e, ctx) {
+  const T = g.table, ag = T && T.fights && T.fights.ag, c = ag && ag.combat, bm = c && c.blockMap;
+  if (!bm) { g.note('    no creatures are blocking'); return false; }
+  const blockedBy = o => [...bm].filter(([at, b]) => at.zone === 'battlefield' && b && b.blockers && b.blockers.includes(o)).map(([at]) => at);
+  const ok = o => o && o.zone === 'battlefield' && o.blocking && o.home && o.home !== g && blockedBy(o).length && legalTarget(g, o, ctx);
+  let pr = ((ctx.picked && ctx.picked.get(e)) || []).filter(ok);
+  if (!(pr.length === 2 && pr[0].home === pr[1].home)) {
+    // the pick the activation made, else the pair a swap helps most: two blockers of one opponent on different attackers
+    const all = [...new Set([...bm.values()].flatMap(b => (b && b.blockers) || []))].filter(ok), pairs = [];
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (all[i].home === all[j].home && blockedBy(all[i]).some(x => !blockedBy(all[j]).includes(x))) pairs.push([all[i], all[j]]);
+    pr = pairs[0] || null;
+  }
+  if (!pr) { g.note('    no two blocking creatures of one opponent to choose'); return false; }
+  const [x, y] = pr, dg = x.home, ax = blockedBy(x), ay = blockedBy(y);
+  g.note(`    chooses ${x.def.name} and ${y.def.name}`);
+  if (!ay.every(at => T.canBlock(dg, x, ag, at)) || !ax.every(at => T.canBlock(dg, y, ag, at))) { g.note('    one of them could not block all creatures the other is blocking: nothing happens'); return true; }
+  for (const [, b] of bm) if (b && b.blockers) b.blockers = b.blockers.map(o => o === x ? y : o === y ? x : o);
+  { const bx = x.blockingAtts, by = y.blockingAtts; if (bx || by) { x.blockingAtts = by ? by.slice() : ay.slice(); y.blockingAtts = bx ? bx.slice() : ax.slice(); } }
+  for (const h of T.games) h.dirty(); T.crossDirty = true;
+  g.note(`    ${x.def.name} and ${y.def.name} are removed from combat; ${x.def.name} now blocks ${ay.map(o => o.def.name).join(', ')}, ${y.def.name} blocks ${ax.map(o => o.def.name).join(', ')}`);
+  return true;
+}
 function removeFromCombat(g, o) {
   const T = g.table, ag = (T && T.fights && T.fights.ag) || (T && T.active) || g, c = ag && ag.combat;
   if (o.attacking) {
@@ -13393,6 +13417,7 @@ const OPS = {
     const rd = e.rd || RCH.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'choice not read: ' + String(rd.unread).slice(0, 80)); }
     if (rd.form === 'by') return false;   // T50: another part's code makes this choice (change_type's 'of your choice')
+    if (rd.form === 'swap_blockers') { if (ctx.announcing) return false; return swapBlockers(g, e, ctx); }   // c5c34c (Sorrow's Path)
     if (rd.form === 'named_unchosen') { if (ctx.announcing) return false; return namedChoose(g, rd, ctx); }   // c5 (Garth One-Eye)
     if (rd.form === 'as_exile') {   // T326 (Extirpate, read/choose.js): exile's gy_target, as Surgical Extraction's line (one stand-in per effect: its picks)
       if (!e._asExile) Object.defineProperty(e, '_asExile', { value: Object.assign({}, e, { op: 'exile', rd: undefined }), enumerable: false });

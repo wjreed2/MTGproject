@@ -6771,5 +6771,45 @@ row("Chaos Moon: next turn the Mountain makes {R} again (an odd turn's bonus and
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Sorrow's Path: {T}: two blockers of one opponent swap what they block if each could block the other's; whenever it becomes tapped, 2 damage to you and each creature you control");
+const spRun = (H, s, g) => {
+  let used = false, snap = null;
+  H.resp.me = (gg, v) => {
+    if (gg !== g) return null;
+    if (used && !snap && !v.top) { const c = H.t.fights && H.t.fights.ag && H.t.fights.ag.combat; snap = c && c.blockMap ? [...c.blockMap].map(([a, b]) => a.def.name + '<' + b.blockers.map(o => o.def.name).join('+')) : []; return null; }
+    if (used || v.step !== 'blockers' || v.top) return null; used = true; const rec = s.def.activated[0], info = g.activatable(s, rec); return info ? { obj: s, rec, info } : null; };
+  return () => ({ used, snap });
+};
+row("Sorrow's Path: my Hill Giant and Craw Wurm attack; op's Grizzly Bears block the Giant, op's Hill Giant the Wurm; the Path swaps them; I take 2", () => {
+  const H = mk({ me: ["Sorrow's Path", 'Hill Giant', 'Craw Wurm', 'Forest x20'], op: ['Grizzly Bears', 'Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); const s = H.put("me:Sorrow's Path"); H.put('me:Hill Giant'); H.put('me:Craw Wurm'); H.put('op:Grizzly Bears'); H.put('op:Hill Giant');
+  const l0 = g.you.life, st = spRun(H, s, g);
+  H.turn('me', { attack: [['me:Hill Giant', 'op'], ['me:Craw Wurm', 'op']], blocks: { 'op:Grizzly Bears': 'me:Hill Giant', 'op:Hill Giant': 'me:Craw Wurm' } });
+  H.resp.me = null; const r = st();
+  check('activated', r.used, r);
+  check('swapped: the Bears block the Wurm, op\'s Giant blocks my Giant', !!r.snap && r.snap.includes('Hill Giant<Hill Giant') && r.snap.includes('Craw Wurm<Grizzly Bears'), [r.snap, H.log(/Sorrow|blocks|chooses/, 8)]);
+  check('the tap: I took 2', g.you.life === l0 - 2, l0 - g.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Sorrow's Path: op's Wind Drake blocks my Serra Angel, op's Grizzly Bears my Hill Giant: the Bears couldn't block a flyer: nothing swaps; my creatures took 2", () => {
+  const H = mk({ me: ["Sorrow's Path", 'Hill Giant', 'Serra Angel', 'Forest x20'], op: ['Grizzly Bears', 'Wind Drake', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); const s = H.put("me:Sorrow's Path"); const hg = H.put('me:Hill Giant'), sa = H.put('me:Serra Angel'); H.put('op:Grizzly Bears'); H.put('op:Wind Drake');
+  const st = spRun(H, s, g);
+  let dmg = null; const r0 = H.resp.me; H.resp.me = (gg, v) => { if (!dmg && gg === g && H.log(/could not block/).length) dmg = [hg.damage, sa.damage]; return r0(gg, v); };
+  H.turn('me', { attack: [['me:Hill Giant', 'op'], ['me:Serra Angel', 'op']], blocks: { 'op:Grizzly Bears': 'me:Hill Giant', 'op:Wind Drake': 'me:Serra Angel' } });
+  H.resp.me = null; const r = st();
+  check('activated; blocks unchanged', r.used && !!r.snap && r.snap.includes('Hill Giant<Grizzly Bears') && r.snap.includes('Serra Angel<Wind Drake'), [r.snap, H.log(/Sorrow|could not|blocks/, 8)]);
+  check('the tap: Hill Giant and Serra Angel took 2 each', !!dmg && dmg[0] === 2 && dmg[1] === 2, dmg);
+  check('noted: nothing happens', H.log(/could not block all creatures the other is blocking/).length > 0, H.log(/Sorrow/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Sorrow's Path: tapped outside combat? no blockers, no target: it can't be activated", () => {
+  const H = mk({ me: ["Sorrow's Path", 'Forest x20'], op: ['Grizzly Bears', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const s = H.put("me:Sorrow's Path"); H.put('op:Grizzly Bears');
+  const r = g.activatable(s, s.def.activated[0]);
+  check('not activatable', !r, r && Object.keys(r));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

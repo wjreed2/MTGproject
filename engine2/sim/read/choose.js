@@ -415,6 +415,15 @@ function read(e, a, def) {
   // with the snapshot (cards.js def.namedEntries)
   { const gm = /^choose a card name that hasn'?t been chosen from among (.+)$/.exec(w);
     if (gm && a && a.kind === 'activated') { const gm2 = /choose a card name that hasn'?t been chosen from among ([^.]+)\./i.exec(String(a.text || '')) || gm; e.rd = { key, form: 'named_unchosen', names: gm2[1].split(/,\s*(?:and\s+)?|\s+and\s+/).map(x => x.trim()).filter(Boolean) }; return e.rd; } }
+  // c5c34c (Sorrow's Path): "Choose two target blocking creatures controlled by the same opponent. If each of those creatures could block
+  // all creatures that the other is blocking, remove both of them from combat. Each one then blocks all creatures the other was
+  // blocking.": the two blockers swap what they block (effects.js choose 'swap_blockers'); the branch and its step are this reading's
+  if ((!w || /^choose two target blocking creatures controlled by the same opponent\b/.test(w)) && a && a.kind === 'activated' && /^\{t\}: choose two target blocking creatures controlled by the same opponent\. if each of those creatures could block all creatures that the other is blocking, remove both of them from combat\. each one then blocks all creatures the other was blocking\.?$/.test(lc(a && a.text).trim())) {
+    const effs = (a && a.effects) || [], i = effs.indexOf(e), b = effs[i + 1];
+    if (b && b.op === 'branch' && effs.length === i + 2) {
+      const by = x => { try { Object.defineProperty(x, 'rdBy', { value: 'choose', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:choose', form: 'by', by: 'choose' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } };
+      by(b); for (const x of b.sub || []) by(x);
+      e.rd = { key, form: 'swap_blockers' }; return e.rd; } }
   // c5c34c (Koh, the Face Stealer): "Pay 1 life: Choose a creature card exiled with ~.": the pick (obj.chosenCard; effects.js choose
   // 'exiled_with_pick'), which read/grant_ability.js inheritOf 'chosenCard' then gives ~ the abilities of
   { const nm = lc(def && (def.frontName || def.name)).split(',')[0].trim();
