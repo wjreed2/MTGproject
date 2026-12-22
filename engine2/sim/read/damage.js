@@ -823,9 +823,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     rd.to = 'it';
     rd.it = /\bto (?:it|that creature|the creature)\b/.test(toW) && prev && prev.rd && prev.rd.to === 'aim' ? 'aim' : 'evt';
     if (/\bto (?:them|those creatures)\b/.test(toW)) rd.it = 'last';
+    if (rd.mayCtl && rd.it === 'evt' && /\bto it\b/.test(toW) && a && a.kind === 'activated' && (a.effects || []).filter(x => x && x.target && x.target.n_targets === 1).length === 1) rd.it = 'picked';   // (e2 Requiem Monolith: the ability's one target)
   } else if (/^\s*to each of those creatures$/.test(toW) && /^x target attacking creatures become blocked\. (?:~|[^.]+) deals 1 damage to each of those creatures\.?/.test(lc(String(a && a.text || '')).replace(/^cast this spell only during the declare blockers step\.\s*/, ''))) {
     rd.to = 'it'; rd.it = 'last';   // c5c34c (Choking Vines): the creatures the become-blocked before it touched (effects.js ctx.last)
-    if (rd.mayCtl && rd.it === 'evt' && /\bto it\b/.test(toW) && a && a.kind === 'activated' && (a.effects || []).filter(x => x && x.target && x.target.n_targets === 1).length === 1) rd.it = 'picked';   // (e2 Requiem Monolith: the ability's one target)
   } else {
     // a target
     // a subtype the data already holds ("target Spirit creature", Nine-Ringed Bo: object.sub) is the filter's, not a kind
