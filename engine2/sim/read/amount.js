@@ -328,7 +328,8 @@ function family(s) {
   if (/^for each card exiled with (?:~|this [a-z]+|[a-z][a-z' ,-]+)$/.test(s) && !/\bexiled with (?:it|them|that [a-z]+|those [a-z]+)$/.test(s)) return { what: 'exiledWithSrc', t22: true };
   // T212: "your speed" (702.179: Game#speed, 0 with no speed)
   if (/^your speed$/.test(s)) return { what: 'speed', t22: true };
-  if (/^the amount of unspent mana you have$/.test(s)) return { what: 'unspent', t22: true };   // T326 batch 11 (Glissa Sunseeker): the mana in your pool (filter.js)
+  if (/^the amount of unspent mana you have$/.test(s)) return { what: 'unspent', t22: true };
+  if (/^(?:for )?each unspent mana you have$/.test(s)) return { what: 'unspent', t22: true };   // c5c34c (Omnath, Locus of the Void: "+1/+1 for each unspent mana you have")   // T326 batch 11 (Glissa Sunseeker): the mana in your pool (filter.js)
   // T326: "their total power" after "whenever one or more <creatures> you control attack" (Vulpine Harvester): the attacking creatures
   // the trigger's subject names, their powers summed as it resolves (filter.js; no attack trigger subject: null, unread in play)
   if (/^their total power$/.test(s)) return { what: 'atkSubjPower', t22: true };

@@ -7266,5 +7266,16 @@ row("Might Makes Right: op's Serra Angel (4) outpowers my Hill Giant: nothing", 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Omnath, Locus of the Void (c5c34c play gaps)");
+row("Omnath, Locus of the Void: landfall adds {C}{C}: an 8/8 with two unspent mana", () => {
+  const H = mk({ me: ['Omnath, Locus of the Void', 'Forest x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); H.put('me:Omnath, Locus of the Void');
+  check('6/6 with no mana', H.pt('me:Omnath, Locus of the Void') === '6/6', [H.pt('me:Omnath, Locus of the Void'), g.you.pool, H.log(/Omnath|add/i, 4)]);
+  const f = g.you.library.find(o => o.def.name === 'Forest'); g.move(f, 'battlefield'); H.settle();
+  check('{C}{C} in my pool', g.you.pool.length === 2, [g.you.pool, H.log(/Omnath|landfall|add/i, 4)]);
+  check('8/8 with two unspent mana', H.pt('me:Omnath, Locus of the Void') === '8/8', [H.pt('me:Omnath, Locus of the Void')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
