@@ -8328,6 +8328,20 @@ const OPS = {
       for (const o of cs) g.move(o, 'graveyard'); g.note(`    ${h.name} doesn't: into the graveyard, and ${g.name} draws ${e.rd.draw}`);
       g.draw(e.rd.draw); return true;
     }
+    if (e.rd && e.rd.form === 'each_lands_exile') {   // e3 (Clear the Land, read/reveal.js): each player's top N; the lands enter tapped under that player's control, the rest exiled
+      if (ctx.announcing) return false;
+      const seats = apnap(g, [g].concat(g.livingOpps())).map(s => seatGame(g, s) || g).filter(h => h && !h.eliminated && h.you);
+      let any = false;
+      for (const h of seats) {
+        const cs = h.you.library.slice(0, e.rd.n); if (!cs.length) continue;
+        h.revealed(cs, 'library'); any = true;
+        const lands = cs.filter(c => c.def.types.has('land')), rest = cs.filter(c => !lands.includes(c));
+        g.note(`    ${h.name} reveals ${cs.map(c => c.def.name).join(', ')}`);
+        for (const c of lands) h.move(c, 'battlefield', { tapped: true });
+        for (const c of rest) h.move(c, 'exile');
+      }
+      return any;
+    }
     if (e.rd && e.rd.form === 'top_each_lose_hand') {   // e2 (Duskmantle Seer, read/reveal.js)
       if (ctx.announcing) return false;
       // each player, in turn order from you, reveals their top card, loses life equal to its mana value, and puts it into their hand

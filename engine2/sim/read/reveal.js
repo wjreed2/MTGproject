@@ -410,6 +410,13 @@ function classify(e, rd, w0, at, a, def) {
     if (e.op === 'reveal' && cm && N[cm[1]] && N[cm[2]] && new RegExp('^reveal the top ' + cm[1] + ' cards of your library$').test(w)) {
       const walkC = xs => { for (const x of xs || []) if (x && x !== e) { claim(x); walkC(x.sub); } }; walkC(a && a.effects);
       return set('opp_hand_or_draw', { n: N[cm[1]], draw: N[cm[2]], pub: true }); } }
+  // e3 (Clear the Land): "Each player reveals the top five cards of their library, puts all land cards revealed this way onto the
+  // battlefield tapped, and exiles the rest": each player with their own cards (effects.js reveal 'each_lands_exile'); the put and the
+  // exile filed after it are its words (claimed)
+  { const cm = /^each player reveals the top (\w+) cards of their library, puts all land cards revealed this way onto the battlefield tapped, and exiles the rest$/.exec(w);
+    if (cm && num(cm[1]) > 0) { const L = (a && a.effects) || [], i = L.indexOf(e);
+      if (i >= 0) for (const x of L.slice(i + 1, i + 3)) if (x && (x.op === 'reanimate' || x.op === 'exile')) claim(x);
+      return set('each_lands_exile', { pub: true, n: num(cm[1]) }); } }
   // e2 (Duskmantle Seer): "each player reveals the top card of their library, loses life equal to that card's mana value, then
   // puts it into their hand": each player in turn, with their own card (effects.js reveal 'top_each_lose_hand'); the lose_life and
   // the "puts it into their hand" filed after it are its words (claimed)

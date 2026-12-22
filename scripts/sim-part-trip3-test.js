@@ -3562,7 +3562,18 @@ row('World Queller: at my upkeep the AI names artifact (both opponents have a So
   }
 });
 
-// trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
+row('Clear the Land: each player\'s top five: the lands enter tapped under their control, the rest are exiled', () => {
+  const H = mk({ me: ['Clear the Land', 'Forest', 'Hill Giant'], op: ['Mountain', 'Gray Ogre'], op2: ['Island'] }, { ai: true, cards });
+  H.put('me:Hill Giant', 'library'); H.put('op:Gray Ogre', 'library');
+  const S = ['me', 'op', 'op2'], top = S.map(s => H.G(s).you.library.slice(0, 5)), b0 = S.map(s => H.G(s).bf.length);
+  const wantL = top.map(t => t.filter(c => c.def.types.has('land')).length), wantX = top.map(t => t.filter(c => !c.def.types.has('land')).length);
+  H.put('me:Clear the Land', 'hand'); H.cast('me:Clear the Land', { pool: ['G', 'C', 'C'] }); H.settle();
+  const add = S.map((s, i) => H.G(s).bf.length - b0[i]), ex = S.map(s => H.G(s).you.exile.length);
+  const ok = top.every((t, i) => t.every(c => (c.def.types.has('land') ? c.zone === 'battlefield' && c.tapped : c.zone === 'exile')));
+  check('each top five: lands in tapped, the rest exiled (' + wantL.join() + ' / ' + wantX.join() + ')', ok && add.join() === wantL.join() && ex.join() === wantX.join() && wantX[0] === 1 && wantX[1] === 1, [add, ex, H.log(/reveals/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
   H.put('me:Hugh, First of Many'); const g = H.G('me');
