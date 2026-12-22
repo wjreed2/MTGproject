@@ -18160,7 +18160,8 @@ function castNow(g, e, ctx, rd, ff) {
   if (rd.targeted && (rd.pool === 'gy' || rd.pool === 'opp_gy')) {
     const pw = () => (rd.pwCap && ctx.src ? g.chars(ctx.src).power : null);
     const cands = () => {
-      const zs = rd.pool === 'gy' ? (rd.anyGy && g.table ? [g].concat(g.livingOpps().map(p => p.game)) : [g]) : (g.table ? g.livingOpps().map(p => p.game) : []);   // (T326 day A anyGy: "from a graveyard", Halo Forager)
+      // (e3 defGy, Memory Vampire: the defending player, the one its combat damage was dealt to)
+      const zs = rd.defGy ? (ctx.evt && ctx.evt.opp && ctx.evt.opp.game && !ctx.evt.opp.game.eliminated ? [ctx.evt.opp.game] : []) : rd.pool === 'gy' ? (rd.anyGy && g.table ? [g].concat(g.livingOpps().map(p => p.game)) : [g]) : (g.table ? g.livingOpps().map(p => p.game) : []);   // (T326 day A anyGy: "from a graveyard", Halo Forager)
       const xv = rd.mvX ? (g._runX != null ? g._runX : ctx.x) : null; if (rd.mvX && xv == null) return [];   // (T326 day A mvX: "with mana value X", the X paid)
       const nm = rd.sameNameEvt ? (ctx.evt && ctx.evt.obj && ctx.evt.obj.def && ctx.evt.obj.def.name) || null : null;   // T326 (Harness the Storm)
       if (rd.sameNameEvt && !nm) return [];

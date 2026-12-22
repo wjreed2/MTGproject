@@ -793,6 +793,12 @@ function classify(e, rd, w, at, def, a) {
     }
   }
   // ── another player's hand / graveyard ──
+  // e3 (Memory Vampire): "… Then you may collect evidence 9. When you do, you may cast target nonland card from defending player's
+  // graveyard without paying its mana cost." (the data's cast has no words of its own): the damaged player's graveyard (effects.js
+  // castNow defGy, ctx.evt.opp), the card the target, cast now free
+  if (from === 'graveyard' && !lc(e.text || '').trim() && /\bcollect evidence \d+\. when you do, you may cast target nonland card from defending player'?s graveyard without paying its mana cost\.?$/.test(at) && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'deal_combat_damage') {
+    rd.form = 'cast_now'; rd.pool = 'opp_gy'; rd.max = 1; rd.free = true; rd.targeted = true; rd.defGy = true; return;
+  }
   if (from === 'hand' && rd.free && /from among those cards/.test(w)) { rd.form = 'cast_now'; rd.pool = 'opp_hand'; rd.max = 1; return; }
   if (from === 'graveyard' && OPP_ZONE.test(w + ' ' + at) && /\bcast\b/.test(w)) {
     rd.form = 'cast_now'; rd.pool = 'opp_gy'; rd.max = 1; rd.permOnly = /nonland permanent/.test(at);

@@ -4073,6 +4073,16 @@ row('Split the Spoils', () => {
   check('Split the Spoils: the piles are noted', H.log(/piles: .* chooses .* for the hand/).length === 1, H.log(/pile/));
   check('Split the Spoils: no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Memory Vampire: combat damage to a player, mill, collect evidence 9, then cast a nonland card from the defending player\'s graveyard free');
+row('Memory Vampire', () => {
+  const H = mk({ me: ['Memory Vampire', 'Shivan Dragon', 'Serra Angel'], op: ['Divination', 'Hill Giant'], op2: ['Gray Ogre'] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Memory Vampire'); H.put('me:Shivan Dragon', 'graveyard'); H.put('me:Serra Angel', 'graveyard'); H.put('op:Divination', 'graveyard'); H.put('op2:Gray Ogre', 'graveyard');
+  H.turn('me', { attack: [['me:Memory Vampire', 'op']] });
+  check('Memory Vampire: evidence collected (my graveyard exiled)', g.you.exile.filter(o => ['Shivan Dragon', 'Serra Angel'].includes(o.def.name)).length === 2, g.you.exile.map(o => o.def.name));
+  check('Memory Vampire: Divination cast from the defending player\'s graveyard', H.log(/cast.*Divination|Divination.*cast/i).length >= 1, H.log(/Divination|evidence|mill/i));
+  check('Memory Vampire: the other opponent\'s card is not a candidate (Gray Ogre stays put)', H.G('op2').you.graveyard.some(o => o.def.name === 'Gray Ogre'), H.log(/Gray Ogre/));
+  check('Memory Vampire: no gaps', H.skips().length === 0, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
