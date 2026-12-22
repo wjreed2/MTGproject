@@ -71,6 +71,9 @@ function readWords(s, def, a) {
   // T26: "You may unattach an Equipment from a creature you control. If you do, tap that creature …" (Akiri): an Equipment
   // of yours attached to a creature of yours, chosen as it resolves (not a target); that creature is "that creature" (ctx.last)
   if (/^unattach an equipment from a creature you control$/.test(s)) return { form: 'unattach_choose', may };
+  // c5 (Crown of the Ages): "Attach target Aura attached to a creature to another creature.": any Aura on a creature, targeted; the new
+  // creature is not targeted, one the Aura could enchant (effects.js 'aura_move')
+  if (/^attach target aura attached to a creature to another creature$/.test(s)) return { form: 'aura_move', may: false };
   // reconfigure: attach to target creature you control (the unattach half is the keyword's own)
   if (/^reconfigure\b/.test(s)) return { form: 'target', wearer: 'self', whose: 'you', kind: 'creature', may };
   // T326: "If you control Equipment named Helm of Kaldra, Sword of Kaldra, and Shield of Kaldra, create Kaldra, a legendary 4/4 …
@@ -149,7 +152,7 @@ function readWords(s, def, a) {
   if (/^(?:you may )?attach this aura to that player$/.test(s) && /^whenever a player attacks you, (?:you may )?attach this aura to that player\.?$/.test(lc(a && a.text).trim())) return { form: 'player_attacker', wearer: 'self', may: /^you may\b/.test(s) || may };
   if (/^attach this aura to another one of your opponents chosen at random$/.test(s)) return { form: 'player_random', wearer: 'self', may };
   // "attach [it / this Equipment] to target creature [you control]"
-  if ((m = new RegExp('^attach (?:' + SELF + ' )?to (?:(up to one|one) )?target ((?:legendary |nontoken |untapped |tapped |attacking )?[a-z]+)( you control| an opponent controls)?$').exec(s))) {
+  if ((m = new RegExp('^attach (?:' + SELF + ' )?to (?:(up to one|one) )?target ((?:legendary |nontoken |untapped |tapped |attacking |non-[a-z]+ )?[a-z]+)( you control| an opponent controls)?$').exec(s))) {   // (c5 Rosethorn Halberd: 'non-human', a subtype it isn't: effects.js quals)
     const it = /^attach it\b/.test(s);
     const kind = m[2].split(' ').pop();
     if (kind === 'player' || kind === 'opponent' || kind === 'land') return null;

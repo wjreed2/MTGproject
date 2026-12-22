@@ -80,6 +80,7 @@ function read(e, a, def, where) {
     // e2 (Plague of Vermin): "Starting with you, each player may pay any amount of life. Repeat this process until no one pays life.":
     // each player in turn, round after round, until a round with no payment (effects.js; ctx.paidEach, each player's total)
     if (/^starting with you, each player may pay any amount of life\. repeat this process until no one pays life\b/.test(String(at || '').toLowerCase().trim())) { rd.each = true; return rd; }
+    if (/\bpay any amount of life\. target opponent reveals that many cards from their hand\b/.test(String(at || '').toLowerCase())) rd.forReveal = true;   // c5 (Vizkopa Confessor: the AI pays for the cards it would see)
     if (!/^(?:you may )?pay any amount of life\b/.test(G.fullClause(at, w))) rd.unread = 'any amount paid by: ' + G.fullClause(at, w).slice(0, 50);
     return rd;
   }

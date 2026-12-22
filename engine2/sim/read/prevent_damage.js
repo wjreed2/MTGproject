@@ -93,6 +93,7 @@ function readFrom(s) {
   if (s === 'artifact') return { types: ['artifact'] };
   if (s === 'spell') return { spell: true };
   if (s === 'spell you control') return { spell: true, ctl: 'you' };
+  if (s === 'spell that target it') return { spell: true, targetsIt: true };   // c5 (Bronze Horse): a spell aimed at the protected creature (prevent.js fits)
   if (s === 'instant or sorcery spell') return { spell: true, types: ['instant', 'sorcery'] };
   if (s === '~' || s === 'it') return { self: true };
   if (s === 'enchanted creature' || s === 'equipped creature') return { host: true };
@@ -274,9 +275,10 @@ function readSentence(s0, rest) {
   // c5 (Armament of Nyx: "Enchanted creature has double strike as long as it's an enchantment. Otherwise, prevent all damage that
   // would be dealt by enchanted creature."): the prevention holds while the host is not an enchantment (prevent.js condOk)
   if (/^otherwise, prevent all damage that would be dealt by enchanted creature$/.test(s)) { out.cond = 'host_not_ench'; s = s.slice('otherwise, '.length); }
-  const cm = /^as long as ~ is untapped, /.exec(s) || /^as long as you'?re the monarch, /.exec(s) || /^as long as you have a full party, /.exec(s) || /^during your turn, /.exec(s) || new RegExp('^as long as ~ has an? ' + KIND + ' counter on it, ').exec(s) || /^as long as you control a permanent of each color, /.exec(s) || /^as long as an artifact creature you control is attacking, /.exec(s);
+  const cm = /^as long as ~ is untapped, /.exec(s) || /^as long as you'?re the monarch, /.exec(s) || /^as long as you have a full party, /.exec(s) || /^during your turn, /.exec(s) || new RegExp('^as long as ~ has an? ' + KIND + ' counter on it, ').exec(s) || /^as long as you control a permanent of each color, /.exec(s) || /^as long as an artifact creature you control is attacking, /.exec(s) || /^as long as you control another creature, /.exec(s);
+  // (c5, Bronze Horse: "as long as you control another creature": prevent.js condOk 'another_creature')
   // (T326, Spirit of Resistance: "as long as you control a permanent of each color": prevent.js condOk 'each_colour')
-  if (cm) { out.cond = /each color/.test(cm[0]) ? 'each_colour' : /artifact creature you control is attacking/.test(cm[0]) ? 'artcre_attacking' : /untapped/.test(cm[0]) ? 'untapped' : /monarch/.test(cm[0]) ? 'monarch' : /full party/.test(cm[0]) ? 'party' : /^during your turn/.test(cm[0]) ? 'your_turn' : 'counter:' + cm[1]; s = s.slice(cm[0].length); }
+  if (cm) { out.cond = /another creature/.test(cm[0]) ? 'another_creature' : /each color/.test(cm[0]) ? 'each_colour' : /artifact creature you control is attacking/.test(cm[0]) ? 'artcre_attacking' : /untapped/.test(cm[0]) ? 'untapped' : /monarch/.test(cm[0]) ? 'monarch' : /full party/.test(cm[0]) ? 'party' : /^during your turn/.test(cm[0]) ? 'your_turn' : 'counter:' + cm[1]; s = s.slice(cm[0].length); }
   else if (/ during your turn$/.test(s)) { out.cond = 'your_turn'; s = s.replace(/ during your turn$/, ''); }   // T215: the same at the end (Gideon Blackblade)
   const comb = w => (w ? (/noncombat/.test(w) ? false : true) : null);
   const fail = () => null;

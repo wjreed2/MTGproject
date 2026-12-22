@@ -209,6 +209,7 @@ function read(e, a, def, where, cl, bw, effs) {
   if (!e || e.op !== 'draw') return null;
   const text = norm(e.text), at = norm(a && a.text);
   const key = text + '|' + JSON.stringify(e.n || null) + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_from || '') + '|' + at.length;
+  if (/^and draw three cards$/.test(text.trim()) && /\bthat player chooses target player who has more cards in hand than they do and is their opponent\. the first player may discard their hand and draw three cards\b/.test(at)) return (e.rd = { key, form: 'by', by: 'oath', who: null, may: false, n: null });   // c5 (Oath of Scholars: read/discard.js oath_hand draws)
   if (e.rdBy === 'search_library') return (e.rd = { key, form: 'by', by: e.rdBy, who: null, may: false, n: null });
   if (/^you draw a card for each land card put into a graveyard this way\.?$/.test(text.trim()) && require('./modal').WASTEWAKER.test(at.replace(/\s+/g, ' '))) return (e.rd = { key, form: 'by', by: 'modal', who: null, may: false, n: null });   // e2 (Eumidian Wastewaker: the modal 'disc_or_sac_both' draws)
   if (e.rdBy === 'tuck') return (e.rd = { key, form: 'by', by: e.rdBy, who: null, may: false, n: null });   // e2 (Vendilion Clique: read/tuck.js hand_pick draws for that player only when a card went)   // T101: a search's split did it (read/search_library.js)
@@ -319,6 +320,11 @@ function read(e, a, def, where, cl, bw, effs) {
   // T326 (Manifold Insights): "Starting with the next opponent in turn order, each opponent chooses a different nonland card from
   // among them. Put the chosen cards into your hand and the rest on the bottom of your library in a random order." (effects.js
   // drawToHand eachOppPick: one card each, opponents in turn order; the rest to the bottom, shuffled)
+  // c5 (Sword-Point Diplomacy): "For each of those cards, put that card into your hand unless any opponent pays 3 life.": card by
+  // card, the opponents in turn order may pay (the first who does keeps it out; it stays for "the rest") (effects.js eachUnlessLife)
+  { const sm = /^for each of those cards, put that card into your hand unless any opponent pays (\w+) life$/.exec(t);
+    const num = require('./clauses').num;
+    if (sm && num(sm[1]) != null && e.condition && /^unless any opponent pays \w+ life$/i.test(String(e.condition.text || '').trim())) { rd.form = 'to_hand'; rd.who = 'you'; rd.zone = 'library'; rd.eachUnlessLife = num(sm[1]); rd.condRead = true; return rd; } }
   if (/^starting with the next opponent in turn order, each opponent chooses a different nonland card from among them\. put the chosen cards into your hand and the rest on the bottom of your library in a random order$/.test(t)) {
     rd.form = 'to_hand'; rd.who = 'you'; rd.zone = 'library'; rd.eachOppPick = 'nonland'; return rd; }
   if (e.zone_from === 'library' || e.zone_from === 'exile' || TO_HAND.test(t) || /^(?:the rest|one pile|that pile)$/.test(formula)) {

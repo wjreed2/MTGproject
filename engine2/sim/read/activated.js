@@ -174,6 +174,9 @@ function costPart(p, selfName) {
   if (/^exile cards from your graveyard equal to the number of opponents you have$/.test(s)) return { k: 'gy_exile', n: 1, kind: '', self: false, oppsN: true };
   // c5c34c (Say Its Name): "Exile this card and two other cards named Say Its Name from your graveyard": the card and that many of its namesakes
   if ((m = /^exile this card and (two|three|four|five|six|\d+) other cards named (?:this permanent|~|this card) from your graveyard$/.exec(s))) return { k: 'gy_exile', n: num(m[1]), kind: '', self: true, named: true };
+  // c5 (Corpseweft): "Exile one or more creature cards from your graveyard": at least one, as many as the payer chooses (the AI: all
+  // of them; Game#activate gyExile oneOrMore; "the cards exiled this way" are these, ctx.exiledWay)
+  if ((m = /^exile one or more (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker|legendary) )?cards from your graveyard$/.exec(s))) return { k: 'gy_exile', n: 1, kind: m[1] || '', self: false, oneOrMore: true };
   if ((m = GY_EXILE_COST.exec(s))) {
     const w = m[1].toLowerCase(), kind = (m[3] || '').toLowerCase();
     if (kind && !GY_KINDS.has(kind)) return null;
@@ -597,6 +600,9 @@ function readWith(a, line, selfName) {
     } }
   const text = String(a.text || '');
   rd.exhaust = /^exhaust\s*—/i.test(text) || rd.parts.some(p => p.k === 'exhaust');
+  // c5 (Mild-Mannered Librarian): "… Activate only once." printed on the ability: once for this object (400.7), as exhaust is
+  // (Game#activatable obj.exhausted), but no exhaust ability word (Elvish Refueler does not reopen it)
+  if (!rd.exhaust && /\.\s*activate only once\.?$/i.test(text.trim())) rd.onceOnly = true;   // (only when true: a field on every reading changes every card's precheck fingerprint)
   rd.powerup = /^power-up\s*[\u2014-]/i.test(text);   // K4: "Power-up — [cost]: [effect]" (Game#activatable: once per object; its mana cost off if it entered this turn)
   rd.waterbend = /^(?:exhaust — )?waterbend \{/i.test(text) || rd.parts.some(p => p.k === 'waterbend');
   // e2 (Heirloom Epic): "For each mana in this ability's activation cost, you may tap an untapped creature you control rather than pay that mana"
@@ -727,6 +733,9 @@ function othersCuts(d) {
     if (mh) out.push({ kind: 'power-up', n: +mh[1], other: true, creature: true });
     // e3e415 (Advancing the Spirit): the first power-up ability of each of your turns for {0} (Game#activatable puFreeTid)
     if (/^you may pay \{0\} rather than pay the power-up cost of the first power-up ability you activate during each of your turns\.?$/i.test(String(rec.a.text || '').trim())) out.push({ kind: 'power-up', n: 0, free: true });
+    // c5 (Boom Scholar): "Exhaust abilities of other permanents you control cost {2} less to activate." (not its own)
+    const mx = /^exhaust abilities of other permanents you control cost \{(\d+)\} less to activate\.?$/i.exec(String(rec.a.text || '').trim());   // (the data's effect words drop "of other permanents you control")
+    if (mx) out.push({ kind: 'exhaust', n: +mx[1], other: true });
   }
   return (d._actCuts = out);
 }

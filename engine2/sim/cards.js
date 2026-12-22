@@ -945,6 +945,8 @@ function parseOptCost(raw, opts) {
     if ((m = /^exile (a|one|two|three|four|five|six) cards? from your graveyard$/i.exec(p))) { out.parts.push({ kind: 'exile_gy', n: NUMW[lc(m[1])] }); continue; }
     // T326 (Summons of Saruman: "Flashback—{3}{U}{R}, Exile X cards from your graveyard"): X chosen as it is cast (601.2b), paid with that many (Game#cast)
     if (xOk && /^exile x cards from your graveyard$/i.test(p)) { out.parts.push({ kind: 'exile_gy', n: 0, x: true }); continue; }
+    // c5 (Flash of Insight: "Flashback—{1}{U}, Exile X blue cards from your graveyard"): X cards of that colour (Game#cast, #payOptParts)
+    if (xOk && (m = /^exile x (white|blue|black|red|green) cards from your graveyard$/i.exec(p))) { out.parts.push({ kind: 'exile_gy', n: 0, x: true, colour: COLOUR_LETTER[lc(m[1])] }); continue; }
     // T326 (Light Up the Night: "Flashback—{3}{R}, Remove X loyalty counters from among planeswalkers you control"): X chosen as it is
     // cast (601.2b), that many loyalty counters taken from the caster's planeswalkers (Game#cast, #payOptParts)
     if (xOk && /^remove x loyalty counters from among planeswalkers you control$/i.test(p)) { out.parts.push({ kind: 'remove_loyalty', n: 0, x: true }); continue; }
@@ -3207,6 +3209,10 @@ function tokenAbilities(text, name) {
     effects: [{ op: 'lose_game', target: { who: 'any', object: { text: 'that player' } }, text: 'that player loses the game' }], text: m[0].trim() }));
   take(/whenever this (?:token|creature) deals damage to a planeswalker, destroy that planeswalker\.?/i, m => ({ kind: 'triggered', trigger: { event: 'deals_damage', subject: { or_self: true }, controller_scope: 'you' },
     effects: [{ op: 'destroy', target: { who: 'any', object: { types: ['planeswalker'] }, n_targets: 1 }, text: 'destroy that planeswalker' }], text: 'Whenever this token deals damage to a planeswalker, destroy that planeswalker.' }));
+  // c5 (Serpent Generator's Snake): "Whenever this creature deals damage to a player, that player gets a poison counter.": Pit Scorpion's
+  // card data shape (read/trigger_deals_damage.js, read/put_counter.js)
+  take(/whenever this (?:token|creature) deals damage to a player, that player gets a poison counter\.?/i, m => ({ kind: 'triggered', trigger: { event: 'deals_damage', subject: { or_self: true }, controller_scope: 'you', condition: { text: 'deals damage to a player' } },
+    effects: [{ op: 'put_counter', n: { kind: 'fixed', value: 1 }, counter_kind: 'poison', target: { who: 'any' }, text: 'that player gets a poison counter' }], text: 'Whenever this creature deals damage to a player, that player gets a poison counter.' }));
   // T87: "When this token leaves the battlefield, it deals N damage to any target." (Weapons Manufacturing's Munitions)
   take(/when this (?:token|creature|artifact) leaves the battlefield, it deals (\d+) damage to any target\.?/i, m => ({ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'any', n_targets: 1 } }] }));
   // T87: Pilot tokens: "This token [saddles Mounts and] crews Vehicles [and saddles Mounts] as though its power were N greater." (read/pump.js
@@ -3518,7 +3524,8 @@ function cleaveDef(d) {
   const cl = (x, B) => {
     if (Array.isArray(x)) return x.map(y => cl(y, B)).filter(y => y !== undefined);
     if (!x || typeof x !== 'object' || x instanceof Map || x instanceof Set) return x;
-    if (x.op && x.condition && /\bremoved if cleave\b/i.test(String(x.condition.text || ''))) return undefined;   // a sentence that is all bracketed words
+    if (x.op && x.condition && /\bremoved if cleave\b/i.test(String(x.condition.text || ''))) return undefined;
+    if (x.op && x.condition && /^unless this spell was cast for its cleave cost$/i.test(String(x.condition.text || '').trim())) return undefined;   // (c5 Inspired Idea: the data's way of saying the same)   // a sentence that is all bracketed words
     if (x.op && typeof x.text === 'string' && /^\[[^\]]*\]\.?$/.test(x.text.trim())) return undefined;
     const o = {};
     for (const [k, v] of Object.entries(x)) {

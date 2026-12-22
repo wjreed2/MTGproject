@@ -61,6 +61,10 @@ function read(e, a, def, cl) {
   if (e.rdBy === 'reveal' && e.rd && e.rd.key === 'by:reveal') return e.rd;   // trip3 (Hostile Negotiations): a reveal step another reveal's reading claimed (claim below)   // T222: another reader's effect does this clause (read/repeat_for_each.js removed_ctl_reveal)
   const own = lc(e.text).replace(/\.$/, '');
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_to || '');
+  // c5 (Corpse Appraiser): the look of that sentence, filed with no words of its own under the branch "If a card is put into exile
+  // this way": the top N of your library (the put after it is read/reanimate.js 'looked_hand_gy')
+  { const dm = e.op === 'look_at' && !own && new RegExp("\\bif a card is put into exile this way, look at the top (two|three|four) cards of your library, then put one of those cards into your hand and the rest into your graveyard\\b").exec(lc((a && a.text) || ''));
+    if (dm) { e.rd = { key, own, words: dm[0], form: 'top', pub: false, may: false, whose: 'you', n: { two: 2, three: 3, four: 4 }[dm[1]] }; return e.rd; } }
   // trip3 (Line Cutter, Command Performance): "roll to visit your Attractions" (701.52a): a six-sided die is rolled; no player has
   // an Attraction, so none is visited (read/attraction.js; effects.js reveal 'visit')
   if (require('./attraction').isVisit(own)) { e.rd = { key, form: 'visit' }; return e.rd; }
@@ -251,6 +255,9 @@ function classify(e, rd, w0, at, a, def) {
   }
   // T326 (Mesmeric Sliver): "fateseal N" (701.29a: look at the top N cards of an opponent's library, any number to the bottom, the rest on
   // top): the look at the target opponent's library the data files (read/tuck.js "put that card on the bottom of that library")
+  // c5 (Spin into Myth): "fateseal 2" with no look of its own words: the target opponent's top N, any number to the bottom, the rest on
+  // top in any order (effects.js reveal 'fateseal')
+  { const fm = e.op === 'look_at' && e.target && e.target.who === 'target_opponent' && /^fateseal (\d+|two|three|four)$/.exec(w); if (fm) return set('fateseal', { n: /^\d+$/.test(fm[1]) ? +fm[1] : { two: 2, three: 3, four: 4 }[fm[1]], pub: false }); }
   if (e.op === 'look_at' && e.target && e.target.who === 'target_opponent') w = w.replace(/^fateseal (?:1|one): look at the top card of an opponent's library$/, "look at the top card of target opponent's library");   // (T326: "You look at the top four cards …", Witness the Future)
   // T326 (Omnath, Locus of All): "If you don't reveal it, put it into your hand." filed as "put it into your hand, whether or not you
   // reveal it": the looked-at card (ctx.last) to its owner's hand (effects.js reveal 'last_to_hand')
@@ -378,6 +385,8 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Lens of Clarity): "… and at face-down creatures you don't control any time": information only (the pilot never reasons
   // about another player's face-down identities, so nothing in play changes)
   // (T326, Found Footage: "… face-down creatures your opponents control any time")
+  // c5 (Revealing Wind): "You may look at each face-down creature that's attacking or blocking.": information only, as it resolves
+  if (/^(?:you may )?look at each face-down creature that'?s attacking or blocking$/.test(w)) return set('static', { what: 'face_down_combat', pub: false });
   if (/^(?:you may )?look at face-down creatures (?:you don'?t control|your opponents control) (?:at )?any time$/.test(w)) return set('static', { what: 'face_down_any_time', pub: false });
   if (/^(?:you |players )?play with the top card of (?:your|their) librar(?:y|ies) revealed$/.test(w)) return set('static', { what: 'top_revealed', pub: true });
   // trip3 (Sen Triplets): "… that player … plays with their hand revealed" this turn: information only, as below
@@ -429,6 +438,12 @@ function classify(e, rd, w0, at, a, def) {
     if (i >= 0) for (const x of L.slice(i + 1, i + 3)) if (x && (x.op === 'lose_life' || x.op === 'draw')) claim(x);
     return set('top_each_lose_hand', { pub: true });
   }
+  // c5 (Wood Sage): "reveal the top four cards of your library and put all of them with that name into your hand": the put is the
+  // effect filed after it (read/reanimate.js revealed_named)
+  if (/^reveal the top (\w+) cards of your library and put all of them with that name into your hand$/.test(w)) { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1]; if (nx && nx.op === 'return_from_gy' && /^put all of them with that name into your hand\.?$/i.test(String(nx.text || '').trim())) w = w.replace(/ and put all of them with that name into your hand$/, ''); }
+  // c5 (Ambassador K'Ehleyr): "each player reveals the top card of their library, then draws a card" (parley): the draw is the draw filed
+  // after it (each player); this is the reveal
+  if (/^each player reveals the top card of their library, then draws a card$/.test(w)) { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1]; if (nx && nx.op === 'draw' && nx.target && nx.target.who === 'each_player') w = 'each player reveals the top card of their library'; }
   if (/^reveals\b/.test(w)) { const who = e.target && e.target.who; const sj = { owner: 'its owner', controller: 'its controller', target_player: 'target player', target_opponent: 'target opponent', each_player: 'each player', each_opponent: 'each opponent' }[who]; if (!sj) return unread(w); w = sj + ' ' + w; }
   rd.may = /^you may\b/.test(w);
   w = w.replace(/^you may /, '');
@@ -467,6 +482,12 @@ function classify(e, rd, w0, at, a, def) {
   if ((m = /^choose a card at random (?:in|from) (your|target player's|target opponent's|that player's) graveyard$/.exec(w))) return set('gy_random', { whose: WHOSE[m[1]], pub: true });
   // P45b: "Look at a card at random in target player's hand" (Urza's Bauble): only the looker sees it
   if ((m = /^look at a card at random in (target player's|target opponent's|that player's) hand$/.exec(w))) return set('hand_random', { whose: WHOSE[m[1]], pub: false });
+  // c5 (Nebuchadnezzar): "target opponent reveals X cards at random from their hand": X of them at random (effects.js hand_random n)
+  if ((m = new RegExp('^(?:' + SUBJ_RE + ' )?reveals? x cards at random from (?:their|your) hand$').exec(w))) {
+    const whose = m[1] ? SUBJ[m[1]] : 'you';
+    if (!whose || whose === 'defending' || whose === 'opp' || !e.n) return unread(w);
+    return set('hand_random', { whose, nX: true });
+  }
   // "target opponent reveals a card at random from their hand"
   if ((m = new RegExp('^(?:' + SUBJ_RE + ' )?reveals? a card at random from (?:their|your) hand$').exec(w))) {
     const whose = m[1] ? SUBJ[m[1]] : 'you';
@@ -475,8 +496,11 @@ function classify(e, rd, w0, at, a, def) {
   }
   // P45b: "target player reveals three cards from their hand and you choose one of them" / "reveals X cards …, where X is …" /
   // "a number of cards … equal to …": the discard after it reveals them and has the choice made (read/discard.js rd.revealN)
-  if ((m = new RegExp('^(?:' + SUBJ_RE + ' )?reveals? (a|an|one|two|three|four|five|x|a number of) cards? from (?:their|your) hand\\b(?! at random)').exec(w))) {
+  if ((m = new RegExp('^(?:' + SUBJ_RE + ' )?reveals? (a|an|one|two|three|four|five|x|a number of|that many) cards? from (?:their|your) hand\\b(?! at random)').exec(w))) {   // (c5 Vizkopa Confessor: 'that many', the exile after it)
     const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1];
+    // c5 (Vizkopa Confessor): the exile after it reveals that many (read/exile.js revealN; read by words here: the exile's reading may
+    // be the one in progress)
+    if (m[2] === 'that many' && nx && nx.op === 'exile' && /\bpay any amount of life\. target opponent reveals that many cards from their hand\. you choose one of them and exile it\b/.test(lc(at || ''))) return set('by', { by: 'exile' });
     let dr = null; try { dr = nx && nx.op === 'discard' ? require('./discard').read(nx, a, def) : null; } catch (_) { dr = null; }
     if (dr && !dr.unread && dr.revealN !== undefined) return set('by', { by: 'discard' });
     let xr = null; try { xr = nx && nx.op === 'exile' ? require('./exile').read(nx, a, def) : null; } catch (_) { xr = null; }

@@ -200,6 +200,9 @@ function classify(e, rd, w0, at, def, a) {
   // still legal as this ability resolves, that player simultaneously sacrifices the artifact and returns the artifact card to the
   // battlefield." (Goblin Welder): both targets this effect's own (effects.js 'swap'); the reanimate beside it is this one's
   { const m = SWAP.exec(at.replace(/\s+/g, ' ').trim()); if (m) return set('swap', { type: m[1] }); }
+  // c5 (Tyrannical Pitlord): "When this creature leaves the battlefield, sacrifice the chosen creature." the creature chosen as it
+  // entered ("As this creature enters, choose another creature you control": Game#_entered obj.chosenPerm), if still that object
+  if (/^(?:when this creature leaves the battlefield, )?sacrifice the chosen creature$/.test(w) && def && require('./choose').enterChoices(def).some(c => c && c.kind === 'own_creature')) return set('chosen_perm');
   // T326 (Fatal Grudge): "each opponent chooses a permanent they control that … and sacrifices it": the same as "each opponent sacrifices a permanent that …"
   w = w.replace(/^each opponent chooses (an? [a-z]+) they control( that shares a card type with the sacrificed permanent) and sacrifices it$/, 'each opponent sacrifices $1$2');
   // T326 (Goblin Assassin): "each player flips a coin. each player whose coin comes up tails sacrifices a creature of their choice":
@@ -207,6 +210,9 @@ function classify(e, rd, w0, at, def, a) {
   if (/\beach player flips a coin\. each player whose coin comes up tails sacrifices a creature of their choice$/.test(w)) return set('choose', { who: 'each_player', n: 1, any: false, half: null, f: { types: ['creature'], controller: null }, coinTails: true, condRead: true });
   // T326 (Desolation): "each player who tapped a land for mana this turn sacrifices a land of their choice": only those players
   // (effects.js rd.landMana: Game#manaTapped landManaKey)
+  // c5 (Tectonic Hellion): "Whenever this creature attacks, each player who controls the most lands sacrifices two lands of their
+  // choice": only those players, counted as it resolves (effects.js rd.mostLands)
+  if (/^(?:whenever this creature attacks, )?each player who controls the most lands sacrifices two lands of their choice$/.test(w)) return set('choose', { who: 'each_player', n: 2, any: false, half: null, f: { types: ['land'], controller: null }, mostLands: true, condRead: true });
   if (/^each player who tapped a land for mana this turn sacrifices a land of their choice$/.test(w)) return set('choose', { who: 'each_player', n: 1, any: false, half: null, f: { types: ['land'], controller: null }, landMana: true, condRead: true });
   // T326 (Greed's Gambit): "… you discard a card, lose 2 life, and sacrifice a creature" / "you discard three cards, lose 6
   // life, and sacrifice three creatures": the sacrifice is the list's last part (the discard and the life loss are their own effects)
@@ -221,6 +227,8 @@ function classify(e, rd, w0, at, def, a) {
   // T326 (Journey to the Lost City): "Put all permanent cards exiled with this enchantment onto the battlefield, then sacrifice it":
   // "it" is this permanent (the put's cards are "them")
   if (who0 === 'you' && /^(?:then )?sacrifice it$/.test(w) && /\bput all permanent cards exiled with this (enchantment|artifact|creature) onto the battlefield, then sacrifice it\b/.test(at)) return set('self', { who: 'you' });
+  // c5 (Lunar Force): "sacrifice this enchantment and counter that spell": the sacrifice half (the counter is read/counter_spell.js 'that')
+  if (who0 === 'you' && /^(?:when(?:ever)? an opponent casts a spell, )?sacrifice this enchantment and counter that spell$/.test(w) && /^when(?:ever)? an opponent casts a spell, sacrifice this enchantment and counter that spell\.?$/.test(lc(at).trim())) return set('self', { who: 'you' });
   // trip3 (Second Chance): "sacrifice this enchantment and take an extra turn after this one": the source; the turn is the
   // extra_turn beside it (its own words), as the data files it
   if (who0 === 'you' && /^(?:(?:at the beginning of|when|whenever) [^.]*?, )?sacrifice (?:this (?:enchantment|artifact|creature)|~) and take an extra turn after this one$/.test(w) && ((a && a.effects) || []).some(x => x && x.op === 'extra_turn')) return set('self', { who: 'you' });

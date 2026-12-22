@@ -60,6 +60,7 @@ function condOk(sh) {
   if (c === 'monarch') return !!h.you.monarch;
   if (c === 'party') return F.partySize(h) === 4;   // T221: "as long as you have a full party" (Multiclass Baldric, 700.8)
   if (c === 'creature') return h.bf.some(x => h.isCreature(x));
+  if (c === 'another_creature') return h.bf.some(x => x !== o && !x.phasedOut && h.isCreature(x));   // c5 (Bronze Horse)
   if (c === 'your_turn') return !h.table || h.table.active === h;
   if (c.startsWith('counter:')) return !!o && !!o.counters && o.counters[c.slice(8)] > 0;
   if (c.startsWith('life>=')) return h.you.life >= +c.slice(6);
@@ -143,7 +144,16 @@ function fits(g, sh, src, rec, combat, n) {
   if (rd.atMost != null && n > rd.atMost) return false;
   if (!condOk(sh)) return false;
   if (rd.both) { const me = sh.temp ? sh.toObj : rd.to.k === 'host' ? sh.obj && sh.obj.attachedTo : sh.obj; return !!me && (rec.obj === me || src === me); }
+  // c5 (Bronze Horse, from.targetsIt): "spells that target it": the spell dealing it aims at the recipient (its stack item's ctx.picked)
+  if (rd.from && rd.from.targetsIt && !spellAims(g, src, rec.obj)) return false;
   return toFits(g, sh, rec) && fromFits(g, sh, src);
+}
+function spellAims(g, src, o) {
+  if (!src || !o) return false;
+  const T = g.table, items = T ? [T.resolving].concat(T.stack || []) : [];
+  const it = items.find(x => x && x.kind === 'spell' && x.obj === src);
+  const pk = it && it.ctx && it.ctx.picked;
+  return !!pk && [...pk.values()].some(xs => [].concat(xs || []).includes(o));
 }
 /** How much of `n` this shield takes (prevents or redirects). */
 function takes(sh, n) {

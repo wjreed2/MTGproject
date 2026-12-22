@@ -229,6 +229,11 @@ function classify(e, rd, w, at, def, a) {
     && ((a && a.effects) || []).some(x => x && x.op === 'cost_reduction' && /^without paying its mana cost\.?$/i.test(String(x.text || '').trim()))) { w = w + ' without paying its mana cost'; rd.words = w; }
   // the second half of a blink: "[then] return it to the battlefield [tapped] under its owner's control [at the beginning of
   // the next end step]" (the reanimate op does it, from the cards the exile before it took)
+  // c5 (Sentinel of the Pearl Trident): "you may exile target historic permanent you control. If you do, return that card to the
+  // battlefield under its owner's control at the beginning of the next end step": the delayed half of the blink, done as the
+  // reanimate op's 'blink' delay 'end' (effects.js play_from_zone 'delayed_blink'; nothing exiled: nothing comes back)
+  { const i = listOf((a && a.effects) || [], []).indexOf(e), pv = i > 0 ? listOf(a.effects, [])[i - 1] : null;
+    if (from === 'exile' && to === 'battlefield' && pv && pv.op === 'exile' && /^if you do, return (?:that card|it) to the battlefield under its owner'?s control at the beginning of the next end step$/.test(w)) { rd.form = 'delayed_blink'; return; } }
   if (from === 'exile' && to === 'battlefield' && /^(?:then )?return (?:it|that card|them|those cards|the exiled cards?|each card exiled this way)\b[^.]*\bto the battlefield\b/.test(w)) { rd.form = 'return'; rd.ifExiled = !/^then\b/.test(w); return; }
   // ── keywords and other parts ──
   // a keyword's reminder or cost line filed as a play permission (flashback, retrace, escape …): the keyword's own part

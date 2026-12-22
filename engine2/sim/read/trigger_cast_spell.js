@@ -411,6 +411,8 @@ function read(rec, def) {
   if (!rd.unread && !rd.condRead && !rd.targets && tr.condition && /^if that spell targets only (?:this creature|~)$/i.test(String(tr.condition.text || '').trim())) { rd.targets = { k: 'self', only: true }; rd.condRead = true; }
   // trip3 (Feather, Radiant Arbiter): the data's condition "that targets only <full name>" restates the head's "that targets only ~"
   if (!rd.unread && !rd.condRead && rd.targets && rd.targets.k === 'self' && rd.targets.only && tr.condition && def && String(tr.condition.text || '').trim().toLowerCase() === 'that targets only ' + String(def.name || '').toLowerCase()) rd.condRead = true;
+  // c5 (Inkling Mascot): the data's condition "spell targets a creature" restates the head's "that targets a creature"
+  if (!rd.unread && !rd.condRead && rd.targets && rd.targets.k === 'perm' && !rd.targets.only && String(rd.targets.types) === 'creature' && tr.condition && /^(?:that )?spell targets an? creature$/i.test(String(tr.condition.text || '').trim()) && /\bthat targets an? creature\b/i.test(String(rec.a.text || ''))) rd.condRead = true;
   if (!rd.unread && rd.gyAct && tr.condition && /^you cast a spell from your graveyard or activate an ability of a card in your graveyard$/i.test(String(tr.condition.text || '').trim())) rd.condRead = true;
   if (rd.paidBySrc && tr.spentFrom) rd.spentText = tr.spentFrom;   // T342: that one of its mana abilities (cards.js splitSpentRider)
   Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });

@@ -39,6 +39,10 @@ function plainAdd(ac, t, def) {
   // you control to their owner's hand" on a spell with no {X} in its mana cost: X is chosen as it is cast (601.2b) and that
   // many are paid (601.2h; Game#cast payCostX). A mana {X} beside it (Aether Tide) is not this shape: unread.
   { const cx = costX(k, body, ac, def); if (cx) return cx; }
+  // c5 (Kaervek's Spite): "sacrifice all permanents you control and discard your hand": every permanent, the whole hand (none at all
+  // pays it too; Game#cast pays ard.all / ard.hand)
+  if (k === 'sacrifice' && /^sacrifice all permanents you control$/i.test(body)) return { kind: 'sacrifice', n: 1, all: true };
+  if (k === 'discard' && /^discard your hand$/i.test(body)) return { kind: 'discard', n: 1, hand: true };
   if (k === 'sacrifice') {
     { const hm = /^sacrifice half the (lands|creatures|artifacts|permanents) you control, rounded up$/i.exec(body); if (hm) return { kind: 'sacrifice', n: 1, half: hm[1].toLowerCase().replace(/s$/, '') }; }   // T214 (Tectonic Split): Game#addlN counts them as it is cast
     if (/\bany number\b|\bx\b/i.test(body)) return { unread: 'sacrifice X / any number: ' + body };
@@ -448,7 +452,7 @@ function readAlt(a, def) {
   if (sb) return { kind: 'subst', parts: sb.parts, cond: sb.cond, mana: sb.mana || '', evoke: !!sb.evoke };
   if (name === 'bestow') return /^(\{[^}]+\})+$/.test(trim(a.cost || '')) ? { kind: 'mode', mode: 'bestow' } : { unread: 'bestow cost: ' + (a.cost || t) };
   // T326 (Fierce Retribution): cleave's reminder line with a mana cost: Game#cast mode 'cleave' (cards.js cleaveDef)
-  if (name === 'cleave' && /^(\{[^}]+\})+$/.test(trim(a.cost || '')) && (!t || /^(?:you may cast this spell for its cleave cost\. )?if you do, remove the words in square brackets\.?$/i.test(t))) return { kind: 'mode', mode: 'cleave' };   // (c5c34c, Alchemist's Gambit: the data kept only "If you do, …")
+  if (name === 'cleave' && /^(\{[^}]+\})+$/.test(trim(a.cost || '')) && (!t || /^(?:(?:you may cast this spell for its cleave cost\. )?if you do, )?remove the words in square brackets\.?$/i.test(t))) return { kind: 'mode', mode: 'cleave' };   // (c5c34c, Alchemist's Gambit: the data kept only "If you do, …")
   if (MODES.has(name)) {
     if (name === 'evoke' && !/\{/.test(String(a.cost || ''))) return { unread: 'evoke cost: ' + t };
     return { kind: 'mode', mode: name };
@@ -936,6 +940,7 @@ function readReduction(e, a, def) {
   { const q = /^activated abilities of equipment you control that target (this creature|~) cost \{(\d+)\} less to activate\.?$/i.exec(trim(text || at));
     if (q) return { scope: 'ability', by: 'equip_target', host: 'self', n: +q[2], anyEquip: true }; }
   if (/^power-up abilities of other creatures you control cost \{(\d+)\} less to activate\.?$/i.test(trim(text || at))) return { scope: 'ability', by: 'activated', kind: 'power-up', n: +/\{(\d+)\}/.exec(trim(text || at))[1], other: true };   // T326 (Hulk, Gamma Goliath; read/activated.js othersCuts)
+  if (/^exhaust abilities of other permanents you control cost \{(\d+)\} less to activate\.?$/i.test(trim(at)) && /^exhaust abilities (?:of other permanents you control )?cost \{\d+\} less to activate\.?$/i.test(trim(text || at))) return { scope: 'ability', by: 'activated', kind: 'exhaust', n: +/\{(\d+)\}/.exec(trim(at))[1], other: true };   // c5 (Boom Scholar; read/activated.js othersCuts)
   const m = ABILITY_KIND.exec(EQUIP_ALT(trim(text || at)));   // ("Equip costs you pay cost {1} less.", Auriok Steelshaper: the same cut)
   if (m) return { scope: 'ability', by: 'activated', kind: m[1].toLowerCase(), n: +m[2] };
   { const mp = /^(boast|exhaust) abilities you activate cost \{(\d+)\} less to activate for each [a-z]+ you control\.?$/i.exec(trim(text || at));   // T312 (Dragonkin Berserker; read/activated.js othersCuts)
@@ -1036,6 +1041,8 @@ function readReduction(e, a, def) {
     if (tm) filter = Object.assign({}, filter, { types: [lc(tm[1]), lc(tm[2])], text: tm[3] }); }
   if (!filter) { const sc = scopeFromText(text || at); if (sc) filter = sc.filter; }
   if (!filter && a.kind === 'static' && /^spells you cast cost \{w\}\{u\}\{b\}\{r\}\{g\} less to cast\.?$/i.test(trim(at || text))) filter = {};   // trip3 (Aang, Master of Elements): every spell of yours; the cut is the coloured symbols (cutSymbols; a pip the spell lacks takes nothing, 601.2f)
+  // c5 (Memory Crystal): "Buyback costs cost {2} less.": every player's buyback (Game#castable buybackCut; never below its coloured part)
+  if (a.kind === 'static' && /^buyback costs cost \{(\d+)\} less\.?$/i.test(trim(at || text))) return { scope: 'buyback_cut', n: +/\{(\d+)\}/.exec(at || text)[1] };
   // trip3 (Henzie "Toolbox" Torre): "Blitz costs you pay cost {1} less for each time you've cast your commander from the command zone this
   // game.": a cut of the blitz cost only (scope 'alt_cut': Game#spellCost mode 'blitz'; the spells loop leaves it)
   { const am = /^(blitz) costs you pay cost \{(\d+)\} less for each time you'?ve cast your commander from the command zone this game\.?$/i.exec(String(text || at || '').trim());
@@ -1091,6 +1098,10 @@ function readReduction(e, a, def) {
   if (e.n && e.n.kind === 'count' && e.n.of && /^party\b|\bin your party\b/i.test(String(e.n.of.text || ''))) out.party = true;
   // T105: free words of the scope filter.js cannot read ("Unlock costs you pay", "cycling costs", "that share a card type with the
   // exiled card") made F.matches skip at the table while the line counted read: unread here (read/filter.js qualifierUnread)
+  // c5 (Mana Matrix): "Instant and enchantment spells you cast cost {2} less to cast.": the words only name the two card types the
+  // data's types hold (filter.js matches: either type); nothing left to read
+  { const tm = out.filter && out.filter.text && /^(instant|sorcery|artifact|enchantment|creature|planeswalker) and (instant|sorcery|artifact|enchantment|creature|planeswalker) spells you cast$/i.exec(String(out.filter.text).trim());
+    if (tm && (out.filter.types || []).length === 2 && [tm[1], tm[2]].every(k => out.filter.types.some(t => lc(t) === lc(k))) && !out.filter.sub) { const f = Object.assign({}, out.filter); delete f.text; out.filter = f; } }
   if (out.filter && out.filter.text && !out.cond && !out.nth && !out.party) { const qu = require('./filter').qualifierUnread(out.filter); if (qu) return { unread: 'cost reduction scope: ' + String(qu).slice(0, 120) }; }
   return out;
 }

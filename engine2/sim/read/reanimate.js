@@ -95,9 +95,16 @@ const LAND_AURA_GRANTS = /\breturn it to the battlefield\. it'?s an aura enchant
 function read(e, a, def, cl) {
   if (!e || !OPS.has(e.op)) return null;
   const key = keyOf(e, a);
+  // c5 (Wood Sage): "… Reveal the top four cards of your library and put all of them with that name into your hand.": the revealed cards
+  // with the chosen name (effects.js reanimate 'revealed_named'); the mill after it puts the rest away
+  if (e.op === 'return_from_gy' && /^put all of them with that name into your hand\.?$/.test(lc(e.text).trim()) && /\bchoose a creature card name\. reveal the top \w+ cards of your library and put all of them with that name into your hand\. put the rest into your graveyard\b/.test(lc(a && a.text))) return (e.rd = { key, own: lc(e.text).replace(/\.$/, ''), form: 'revealed_named', gy: true, to: 'hand' });
   // c5c34c (Audacious Swap): "If it's a land card, they put it onto the battlefield": the card the owner's exile took, onto that owner's battlefield (effects.js runList)
   if (/^they put it onto the battlefield\.?$/.test(lc(e.text).trim()) && require('./play_from_zone').SWAP_TOP.test(lc((a && a.text) || (def && def.text) || ''))) { e.rd = { key, form: 'by', by: 'owner_swap' }; return e.rd; }
   if (e.rd && e.rd.key === key) return e.rd;
+  // c5 (Corpse Appraiser): "If a card is put into exile this way, look at the top three cards of your library, then put one of those
+  // cards into your hand and the rest into your graveyard.": one of the cards looked at into your hand, the rest into your graveyard
+  // (effects.js gyReturn 'looked_hand_gy'; the look before it is read/reveal.js 'top')
+  if (e.op === 'return_from_gy' && /^put one of those cards into your hand and the rest into your graveyard\.?$/.test(lc(e.text).trim()) && /\bif a card is put into exile this way, look at the top (two|three|four) cards of your library, then put one of those cards into your hand and the rest into your graveyard\b/.test(lc((a && a.text) || ''))) { e.rd = { key, own: lc(e.text).replace(/\.$/, ''), form: 'looked_hand_gy', n: 1, gy: true, to: 'hand' }; return e.rd; }
   // T326 (Magar of the Magic Strings): "Note the name of target instant or sorcery card in your graveyard and put it onto the battlefield
   // face down. It's a 3/3 creature with "Whenever this creature deals combat damage to a player, …" and "If this creature would leave the
   // battlefield, exile it instead of putting it anywhere else."": the card face down as an N/N creature (Game#putFaceDown as), its name noted
@@ -166,6 +173,10 @@ function read(e, a, def, cl) {
   { const am = /^assimilate an? ([a-z]+ )?card exiled with (?:it|this [a-z]+)$/.exec(own); if (am) { const r = { key, form: 'assim_exiled', kind: am[1] ? am[1].trim() : null, to: 'battlefield', control: 'you', assimilate: true, gy: false }; e.rd = r; return r; } }
   const ownOk = RETURN_VERB.test(own) && /\b(?:graveyard|battlefield|hand|library|exiled)\b/.test(own);
   let words = (ownOk ? own : lc(cl || own)).replace(/\s*\([^)]*\)/g, '').replace(/\.$/, '').trim();
+  // c5 (Mtenda Griffin): "Return this creature to its owner's hand and return target Griffin card from your graveyard to your hand."
+  // the clause is the bounce's (read/bounce.js self) and this one's: the words after the "and"
+  { const bm = e.op === 'return_from_gy' && /^return this creature to its owner'?s hand and (return target [a-z]+ card from your graveyard to your hand)$/.exec(words);
+    if (bm && a && listOf(a.effects, []).some(x => x && x !== e && x.op === 'bounce')) words = bm[1]; }
   // T326 day D (Avatar Destiny: "Return this card to its owner's hand and up to one creature card milled this way to the battlefield
   // under your control."): the data's second object of the same "Return", its own words with no verb: that return, read alone
   if (!ownOk && /^and (?:up to (?:one|two|three) |an? |target )[^.]*? (?:to|onto) (?:the battlefield|your hand)\b/.test(own) && /^(?:then )?return\b/.test(lc(cl || '').trim())) words = 'return ' + own.slice(4);
@@ -581,6 +592,9 @@ function grammar(rd, w) {
   // c5 (Infectious Rage): "When enchanted creature dies, choose a creature at random this Aura can enchant. Return this card to the
   // battlefield attached to that creature.": one at random among those it could enchant (effects.js putBack 'random')
   if (/^choose a creature at random this aura can enchant\. return this card to the battlefield attached to that creature$/.test(s)) { s = 'return this card from your graveyard to the battlefield'; rd.attached = true; rd.attachedTo = 'random'; }
+  // c5 (Oath of Ghouls): "The first player may return a creature card from their graveyard to their hand.": the upkeep's player
+  // (the event's, rd.from 'that'), their own graveyard
+  if (/^the first player may return an? [a-z]+ card from their graveyard to their hand$/.test(s)) { s = s.replace(/^the first player may /, 'you may '); rd.firstPlayer = true; }
   const m = SENTENCE.exec(s);
   if (!m) return 'no return sentence';
   if (m[1]) rd.may = true;
@@ -621,7 +635,8 @@ function grammar(rd, w) {
   // anywhere else."": the grant is its own op (read/grant_ability.js leave_exile on the returned card)
   if (/^(?:and )?it gains "if this permanent would leave the battlefield, exile it instead of putting it anywhere else\.?"$/.test(after)) after = '';
   if (/^when this [a-z]+ leaves the battlefield$/.test(after) && rd.obj === 'that' && rd.fromExile !== false) after = '';   // T326 batch 11 (Portcullis): the leave trigger's own head (read/trigger_leave.js), the card its linked exile holds
-  if (/^or unlock a locked door of a room you control$/.test(after)) after = '';   // e2 (Ghostly Dancers): the other option of the choice (read/modal.js choice)
+  if (/^or unlock a locked door of a room you control$/.test(after)) after = '';
+  if (/^(?:and )?it loses all abilities$/.test(after) ) { rd.losesAllBeside = true; after = ''; }   // c5 (Retched Wretch): the change_type beside it (read/change_type.js; checked in read())   // e2 (Ghostly Dancers): the other option of the choice (read/modal.js choice)
   if (after) return 'after: ' + after;
   if (rd.controlUnread) return 'after: under their control';
   if (rd.orderUnread) return 'after: in any order';
@@ -714,6 +729,7 @@ function classify(e, rd, w, at, def, a) {
   let why = grammar(rd, w);
   // e2 (Lae'zel's Acrobatics): "Return those cards to the battlefield …, then exile them again.": the data files the exile as the
   // effect after it (an exile of "them", the cards this returned); the return itself is the words before it
+  if (!why && rd.losesAllBeside && !(a && listOf(a.effects, []).some(x => x && x.op === 'change_type' && x.becomes && x.becomes.loses_abilities))) why = 'after: it loses all abilities';   // (c5 Retched Wretch: only with that change_type)
   if (why === 'after: then exile them again' && a) { const L = listOf(a.effects, []), x = L[L.indexOf(e) + 1]; if (x && x.op === 'exile' && /^then exile them again\.?$/.test(lc(x.text))) why = null; }
   // T313 (Deathmist Raptor): the data cut "you may" off the effect's own words ("… you may return this card from your graveyard …"):
   // read/optional.js sees no choice, so nobody asked; gyReturn asks (rd.mayLost)
@@ -797,12 +813,13 @@ function classify(e, rd, w, at, def, a) {
   const tObj = e.target && e.target.object;
   const capLost = !why && rd.xWords && tObj && !/\bmana value x\b/.test(lc(tObj.text || '')) && /\bmana value x or less\b/.test(lc(rd.what || ''));
   if (!why && rd.xWords && (capLost || /\bmana value x\b/.test(lc(tObj && tObj.text || ''))) && !/\{x\}/i.test(String((a && a.cost && a.cost.mana) || ''))) {
-    const xm = /\bwhere x is ([a-z0-9 ~'{}-]+?)(?:\.|$)/.exec(w), A = require('./amount'), r = xm && A.read({ kind: 'variable', formula: xm[1] });
+    const xm = /\bwhere x is ([a-z0-9 ~'{}-]+?)(?:\.|$)/.exec(w), A = require('./amount');
+    const r = xm && A.read({ kind: 'variable', formula: xm[1] });
     // T59: one more amount the counter counts: "the amount of mana spent to cast this creature" (Game#settleSpent manaSpent,
     // filter.js quantity). (T326: and "the number of modified creatures you control", Unforgiving One)
     // (T326: a count of your own permanents, "the number of modified creatures you control" (Unforgiving One): filter.js phraseObjs)
     const okAmt = r && !r.unread && r.what !== 'special' && (r.what === 'stat' || (r.what === 'count' && r.count === 'permanents' && r.zone === 'battlefield' && r.whose === 'you') || /^the amount of life you gained this turn$/.test(xm[1]) ||
-      /^the amount of mana spent to cast this creature$/.test(xm[1]) || /^the amount of damage this creature dealt to that player$/.test(xm[1]) || /^the amount of \{s\} spent to cast this spell$/.test(xm[1]));   // (T198: Venerable Warsinger, Blood on the Snow)
+      /^the amount of mana spent to cast this creature$/.test(xm[1]) || /^the amount of damage this creature dealt to that player$/.test(xm[1]) || /^the amount of \{s\} spent to cast this spell$/.test(xm[1]) || (r.what === 'count' && r.count === 'players' && r.whose === 'opp' && !!r.t274 && /^the number of players you attacked this combat$/.test(xm[1])));   // c5 (Custodi Soulcaller: read/amount.js fam274)   // (T198: Venerable Warsinger, Blood on the Snow)
     if (okAmt) { rd.xAmt = { kind: 'variable', formula: xm[1] }; if (capLost) tObj.text = (tObj.text ? tObj.text + ' ' : '') + 'mana value X or less'; }
   }
   if (!why && !rd.xAmt && rd.xWords && /\bmana value x\b/.test(lc(rd.what || '') + ' ' + lc(e.target && e.target.object && e.target.object.text || '')) && /\bwhere x is\b/.test(w) && !/\{x\}/i.test(String((a && a.cost && a.cost.mana) || ''))) { rd.form = 'unread'; rd.unread = 'mana value X where X is an amount (not a paid X): ' + w.slice(0, 120); return; }
