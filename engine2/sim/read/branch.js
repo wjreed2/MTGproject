@@ -695,6 +695,7 @@ const READ = [
   // P33 for P44d's attack conditions (read/restriction.js condOf hands its words here as "if …"): Lupine Prototype, Bontu the
   // Glorified, Sab-Sunen, Pipsqueak, Slumbering Dragon, Ketramose
   [/^if a player has no cards in hand$/, () => ({ k: 'any_hand_empty' })],
+  [/^if each player has no cards in hand$/, () => ({ k: 'any_hand_empty', every: true })],   // e3 (Howltooth Hollow): every living player's hand empty
   [/^if a creature (?:you control died|died under your control) this turn$/, () => ({ k: 'turn', what: 'died_yours' })],
   [/^if a modified creature (?:you control died|died under your control) this turn$/, () => ({ k: 'turn', what: 'died_yours_mod' })],   // T300: modified as it died (700.9; Game#move turnLog died .mod)
   // P53 revolt: "if / as long as a permanent left the battlefield under your control this turn" (Game#move leftKey)

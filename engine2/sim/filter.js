@@ -3270,7 +3270,7 @@ function evalRd(g, rd, ctx, src) {
     case 'self_zone': { const nm = lc(src && src.def && src.def.name); if (!src || !(nm === rd.name || nm.split(',')[0] === rd.name || /^this [a-z]+$/.test(rd.name))) return undefined; return rd.zones.includes(src.zone) && (rd.zones.includes('battlefield') && src.zone === 'battlefield' ? (src.home || g) === g : true); }
     case 'any_none': return (g.table ? g.table.games.filter(h => !h.over && !h.dead && !h.eliminated) : [g]).some(h => !h.bf.some(o => !o.phasedOut && (rd.what === 'creature' ? h.isCreature(o) : o.def.types.has(rd.what))));   // T117 (Sothera)
     case 'gy_kw': return g.you.graveyard.some(o => o.def.isCreature && o.def.keywords && o.def.keywords.has(rd.kw));   // T117 (Bleeding Effect): the card's own printed keyword
-    case 'any_hand_empty': return (g.table ? g.table.games.filter(h => !h.over && !h.dead) : [g]).some(h => h.you.hand.length === 0);
+    case 'any_hand_empty': { const hs = g.table ? g.table.games.filter(h => !h.over && !h.dead) : [g]; return rd.every ? hs.every(h => h.you.hand.length === 0) : hs.some(h => h.you.hand.length === 0); }
     case 'any_gy': { const r = (g.table ? g.table.games : [g]).some(h => h.you.graveyard.length >= rd.n); return rd.neg ? !r : r; }   // T167: any player's graveyard (T326: or unless)
     case 'exile_count': return (g.table ? g.table.games : [g]).reduce((k, h) => k + h.you.exile.length, 0) >= rd.n;
     case 'x_library': {   // Thassa's Oracle (devotion as X)

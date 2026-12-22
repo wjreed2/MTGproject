@@ -3724,6 +3724,19 @@ row('Merciful Mandate in response to op attacking Brimaz: I end the combat (no d
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Howltooth Hollow: hideaway 4 looks and exiles one face down (no gap); with every hand empty, {B},{T} plays it free', () => {
+  const H = mk({ me: ['Howltooth Hollow', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const hh = H.put('me:Howltooth Hollow', 'hand'); H.settle();
+  H.turn('me', { main1: () => { g.playLand(hh); H.settle(); } });
+  const hid = g.you.exile.find(o => o.faceDown || o.hiddenBy || o.hideaway) || g.you.exile[0];
+  check('a card exiled under it; looked at 4', !!hid && H.log(/looks at 4 cards/).length === 1, [g.you.exile.map(o => o.def.name), H.log(/Hollow|looks|hideaway/, 5)]);
+  for (const h of H.t.games) h.you.hand.length = 0;
+  H.turn('op', {});
+  H.turn('me', { main1: () => { for (const h of H.t.games) h.you.hand.length = 0; hh.tapped = false; const idx = hh.def.activated.findIndex(r => /play the exiled card/i.test(r.a.text || '')); H.activate('me:Howltooth Hollow', idx, { pool: ['B'] }); H.settle(); } });
+  check('the hidden card left exile (played free)', !!hid && hid.zone !== 'exile', [hid && hid.def.name, hid && hid.zone, H.log(/Hollow|play|cast/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
