@@ -4354,6 +4354,49 @@ row('Cover of Winter', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Teferi, Timeless Voyager: -8: the target opponent's creatures phase out and stay out until the end of your next turn");
+row('Teferi, Timeless Voyager', () => {
+  const H = mk({ me: ['Teferi, Timeless Voyager'], op: ['Hill Giant', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Teferi, Timeless Voyager', 'battlefield'); H.put('op:Hill Giant', 'battlefield'); H.put('op:Llanowar Elves', 'battlefield');
+  const tf = g.bf.find(o => o.def.name === 'Teferi, Timeless Voyager');
+  const hg = og.bf.find(o => o.def.name === 'Hill Giant'), le = og.bf.find(o => o.def.name === 'Llanowar Elves');
+  tf.counters = Object.assign({}, tf.counters, { loyalty: 9 });
+  H.turn('me', { main1: () => { H.activate('me:Teferi, Timeless Voyager', 2, { loyalty: true, aim: 'player:op', keepTurn: true }); H.settle(); } });
+  check("the opponent's creatures phase out", hg.zone === 'phased' && le.zone === 'phased', [hg.zone, le.zone, H.log(/Teferi|phase/i, 5)]);
+  H.turn('op', {});
+  check("still out through the opponent's next turn", hg.zone === 'phased' && le.zone === 'phased', [hg.zone, le.zone]);
+  H.turn('me', {});
+  H.turn('op', {});
+  check('your next turn over: they phase in at their untap step', hg.zone === 'battlefield' && le.zone === 'battlefield', [hg.zone, le.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Beamsplitter Mage: an instant targeting only it is copied onto one other creature you control");
+row('Beamsplitter Mage', () => {
+  const H = mk({ me: ['Beamsplitter Mage', 'Hill Giant', 'Llanowar Elves', 'Giant Growth', 'Giant Growth'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Beamsplitter Mage', 'battlefield'); H.put('me:Hill Giant', 'battlefield'); H.put('me:Llanowar Elves', 'battlefield');
+  const bm = g.bf.find(o => o.def.name === 'Beamsplitter Mage'), hg = g.bf.find(o => o.def.name === 'Hill Giant'), le = g.bf.find(o => o.def.name === 'Llanowar Elves');
+  const p0 = [bm, hg, le].map(o => g.chars(o).power);
+  let p1 = null;
+  H.turn('me', { main1: () => { H.cast('me:Giant Growth', { aim: bm, keepTurn: true }); H.settle(); p1 = [bm, hg, le].map(o => g.chars(o).power); } });
+  check('the Mage gets +3/+3 and exactly one other creature gets the copy', p1[0] === p0[0] + 3 && (p1[1] - p0[1]) + (p1[2] - p0[2]) === 3, [p0, p1, H.log(/Beamsplitter|Growth|cop/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Reversal of Fortune: the target opponent reveals their hand; you may cast a copy of an instant or sorcery in it free");
+row('Reversal of Fortune', () => {
+  const H = mk({ me: ['Reversal of Fortune'], op: ['Lightning Bolt', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const bolt = og.you.hand.find(o => o.def.name === 'Lightning Bolt') || (H.put('op:Lightning Bolt', 'hand'), og.you.hand.find(o => o.def.name === 'Lightning Bolt'));
+  const o0 = og.you.life;
+  H.turn('me', { main1: () => { H.cast('me:Reversal of Fortune', { aim: 'player:op', keepTurn: true }); H.settle(); } });
+  check('a copy of their Bolt is cast: 3 damage to them', og.you.life === o0 - 3, [o0, og.you.life, H.log(/Reversal|Bolt|copy|reveal/i, 8)]);
+  check('their Bolt card stays in their hand', bolt.zone === 'hand', bolt.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

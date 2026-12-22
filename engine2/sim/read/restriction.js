@@ -1152,6 +1152,9 @@ function read(e, a, def, where) {
   // e2 (The Phasing of Zhalfir): "It can't phase in for as long as you control this Saga." after "Another target … phases out": the
   // phasing's own duration (read/phase_out.js until 'source_held')
   if (!rd.form && /^(?:it|that permanent) can'?t phase in for as long as you control (?:this (?:saga|enchantment|artifact|creature)|~)\.?$/.test(lc(e.text).trim()) && sibOf(a, x => x.op === 'phase_out' && (require('./phase_out').read(x, a, def) || {}).until === 'source_held')) { rd.form = 'by'; rd.by = 'phase_out'; delete rd.unread; }
+  // e3 (Teferi, Timeless Voyager): "Until the end of your next turn, they can't phase in." after "Each creature target opponent
+  // controls phases out.": the phasing's own duration (read/phase_out.js until 'after_next_turn')
+  if (!rd.form && /^until the end of your next turn, they can'?t phase in\.?$/.test(lc(e.text).trim()) && require('./phase_out').TEF.test(lc(at).trim()) && sibOf(a, x => x.op === 'phase_out' && (require('./phase_out').read(x, a, def) || {}).until === 'after_next_turn')) { rd.form = 'by'; rd.by = 'phase_out'; delete rd.unread; }
   // T326: "All creatures attack enchanted creature's controller each combat if able" (Public Enemy, an Aura's static): every
   // other player's creatures must attack that player if able (508.1d); Game#attackAtNow finds the Aura (def.attackHostCtl)
   if (e.restriction_kind === 'must_attack' && def && def.isAura && /^all creatures attack enchanted creature'?s controller each combat if able\.?$/.test(lc(at).trim())) { rd.form = 'by'; rd.by = 'attack_host_ctl'; def.attackHostCtl = true; }

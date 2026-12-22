@@ -4461,6 +4461,8 @@ const OPS = {
         if (rd.until === 'source_leaves' && ctx.src) o.phaseUntil = { src: ctx.src, tapIn: !!rd.tapIn };
         else if (rd.until === 'source_held' && ctx.src) o.phaseUntil = { src: ctx.src, held: ctx.src.home || g };   // e2 (The Phasing of Zhalfir)
         else if (rd.until === 'source_tapped' && ctx.src) o.phaseUntil = { src: ctx.src, whileTapped: true };   // trip3 (The Pandorica)
+        // e3 (Teferi, Timeless Voyager): out until the end of the caster's next turn (Game#untapPhasing waits while that turn has not begun)
+        else if (rd.until === 'after_next_turn') o.phaseUntil = { by: g, seq: (g.turnSeq || 0) + 1 };
       }
       ctx.phasedWay = hit.filter(o => o.zone === 'phased');   // (e2 Out of Time: "for each creature that phased out this way", filter.js step 'phased')
       if (hit.length) { g.dirty(); if (g.table) g.table.crossDirty = true; }
@@ -10462,6 +10464,14 @@ const OPS = {
         if (!nd || !nd.def) { g.note('    no card name was noted: nothing to copy'); return false; }
         return g.castCopyOf({ def: nd.def, zone: 'gone' }, ctx.src.def.name);
       }
+      // e3 (Reversal of Fortune; read/copy_spell.js of 'revealed_hand'): an instant or sorcery card of the hand the reveal before it
+      // showed (ctx.revealedHand), the best one; its copy may be cast free (Game#castCopyOf asks the pilot)
+      if (rd.of === 'revealed_hand') {
+        const cs = (ctx.revealedHand || []).filter(o => o && o.def && o.zone === 'hand' && (rd.types || []).some(t => o.def.types.has(t)));
+        if (!cs.length) { g.note('    no instant or sorcery card in the revealed hand: nothing to copy'); return false; }
+        const pick = cs.slice().sort((x, y) => (g.pilot.priority ? g.pilot.priority(g, y) - g.pilot.priority(g, x) : 0))[0];
+        return g.castCopyOf(pick, ctx.src.def.name);
+      }
       // T326 batch E (Zethi, Arcane Blademaster; read/copy_spell.js of 'kick_own'): each card you own in exile with a kick counter
       // on it stays there; a copy of each may be cast, paying its costs (707.12)
       if (rd.of === 'kick_own') {
@@ -10787,6 +10797,8 @@ const OPS = {
       // (T326, Precursor Golem: rd.n.sub, each other Golem; rd.n.notAimed, not the one the spell already targets, the source may be one)
       const aimedNow = rd.n.notAimed && it && it.ctx ? new Set(cp.aimedBy(it.ctx)) : null;
       aims = pool.filter(o => (rd.n.notAimed ? !aimedNow.has(o) : o !== ctx.src) && (!rd.n.sub || F.hasSub(o.home || cp, o, rd.n.sub)) && (o.home || cp).isCreature(o) && !o.phasedOut && legalTarget(cp, o, Object.assign({}, it.ctx || {}, { pickMoves: null }))).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
+      // (e3, Beamsplitter Mage rd.n.pickOne: "choose one of those creatures": one of them, the strongest)
+      if (rd.n.pickOne && aims.length > 1) aims = [aims.slice().sort((x, y) => ((y.home || cp).chars(y).power || 0) - ((x.home || cp).chars(x).power || 0))[0]];
       n = aims.length;
     } else n = rd.n.of === 'x' ? Math.max(0, ctx.x || 0) : F.quantity(g, e.n, ctx, 1);
     // T321: "The copy targets that token" (Frontline Heroism, rd.aimLast): the token the step before made is the copy's target
