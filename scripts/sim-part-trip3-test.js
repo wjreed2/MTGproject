@@ -3175,6 +3175,16 @@ row('Magmatic Sprinter: two oil counters on itself; the first end step removes t
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Time to Feed: my Craw Wurm fights op\'s Gray Ogre, the Ogre dies: I gain 3; against op\'s Craw Wurm my Bears die, op\'s Wurm lives: no life', () => {
+  for (const [mine, theirs, dies] of [['Craw Wurm', 'Gray Ogre', true], ['Grizzly Bears', 'Craw Wurm', false]]) {
+    const H = mk({ me: ['Time to Feed', mine], op: [theirs], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const m = H.put('me:' + mine); const t = H.put('op:' + theirs); H.put('me:Time to Feed', 'hand');
+    const l0 = g.you.life; H.cast('me:Time to Feed', { pool: ['G', 'C', 'C'], aim: [t, m] }); H.settle();
+    check(theirs + (dies ? ' dies, +3 life' : ' lives, no life'), (t.zone === 'graveyard') === dies && g.you.life === l0 + (dies ? 3 : 0), [t.zone, m.zone, g.you.life - l0, H.log(/./, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
