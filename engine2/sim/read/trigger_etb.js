@@ -182,6 +182,7 @@ function readHead(text, def) {
     else if ((x = /^ attached to a creature\b/.exec(tail))) rd.attached = true;
     else if ((x = /^ from (a|your|an opponent'?s) graveyard\b/.exec(tail))) rd.from = x[1] === 'your' ? 'your graveyard' : x[1] === 'a' ? 'graveyard' : 'opp graveyard';
     else if ((x = /^ from exile\b/.exec(tail))) rd.from = 'exile';
+    else if ((x = /^ this way\b/.exec(tail)) && def && def.keywords && def.keywords.has('escape')) {}   // T326 (Pharika's Spawn): "When it enters this way" after "escapes with": its condition is read/branch.js's (paid escaped)
     else if ((x = /^ from your hand\b/.exec(tail))) rd.from = 'hand';
     else if ((x = /^ during the declare attackers step\b/.exec(tail))) rd.during = 'declare_attackers';
     else if ((x = /^ during combat\b/.exec(tail))) rd.during = 'combat';

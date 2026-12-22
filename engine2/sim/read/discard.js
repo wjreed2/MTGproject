@@ -134,6 +134,9 @@ function read(e, a, def, cl) {
   const words = (/\bdiscard/.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
   const rd = { key, own, words, form: null };
   e.rd = rd;
+  // T326 (Phantasmagorian: "When you cast this spell, any player may discard three cards. If a player does, counter Phantasmagorian."):
+  // each player in turn order may discard N; one who does makes the "if a player does" after it true (effects.js 'any_may')
+  { const m = /^any player may discard (\w+) cards$/.exec(words.trim()); if (m && num(m[1])) { rd.form = 'any_may'; rd.n = num(m[1]); return rd; } }
   // c5 (Nebuchadnezzar): "Then that player discards all cards with that name revealed this way.": the named cards among those the reveal
   // before it showed (effects.js discardOp 'named_revealed')
   if (/^(?:then )?that player discards all cards with that name revealed this way$/.test(own.trim()) && /\bchoose a card name\. target opponent reveals x cards at random from their hand\b/.test(at)) { rd.form = 'named_revealed'; rd.who = 'that'; return rd; }

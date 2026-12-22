@@ -612,6 +612,11 @@ function extras(a, rd) {
     // not a mana ability itself: Game#manaRiders puts it on the queue, it goes on the stack)
     if (RIDER_OPS.has(e.op) && /^when you do, /i.test(String(e.text || '').trim()) && !e.condition && !DELAYED.test(String(e.text || '').trim().replace(/^when you do, /i, ''))) { riders.push(e); continue; }
     if (e.op === 'branch' && condOk(e.condition) && (e.sub || []).length && e.sub.every(plain)) { riders.push(e); continue; }
+    // T326 (Initiates of the Ebon Hand): "If this ability has been activated four or more times this turn, sacrifice this creature at
+    // the beginning of the next end step": the count is Game#manaRiders' (filter.js act_times manaActN); the sacrifice a delayed one
+    // (read/sacrifice_forced.js self, when 'end')
+    if (e.op === 'branch' && e.condition && RB && RB.isRead(e.condition) && RB.read(e.condition).k === 'act_times' && (e.sub || []).length === 1 && e.sub[0].op === 'sacrifice_forced'
+      && /^sacrifice (?:this creature|this permanent|~) at the beginning of the next end step\.?$/i.test(String(e.sub[0].text || '').trim())) { riders.push(e); continue; }
     if (plain(e)) { riders.push(e); continue; }
     // T326 (Rainbow Vale; cards.js manaDelayTail): "At the beginning of the next end step, an opponent gains control of this land.": a
     // delayed trigger the mana ability makes (effects.js runList delays it; read/gain_control.js give, chosen_opp)

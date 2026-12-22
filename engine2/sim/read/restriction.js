@@ -125,6 +125,9 @@ const LOCKS = [
   [/^each creature with one or more counters on it can'?t attack you (?:or planeswalkers you control )?unless its controller pays \{x\}, where x is the number of counters on that creature\.?$/i, () => ({ kind: 'attack_tax', n: 0, xCounters: true })],
   [/creatures can'?t attack planeswalkers you control unless (?:its|their) controller pays \{(\d+)\} for each creature they control that'?s attacking a planeswalker you control\.?$/i, m => ({ kind: 'attack_tax', n: +m[1], pwOnly: true })],
   [/creatures can'?t attack you (?:or planeswalkers you control )?unless (?:its|their) controller pays \{(\d+)\}/i, (m, t) => ({ kind: 'attack_tax', n: +m[1], untapped: /as long as (this creature|[^.,]+) is untapped, creatures can'?t attack you/i.test(t) })],
+  // T326 (Flooded Woodlands): "Green creatures can't attack unless their controller sacrifices a land of their choice for each green
+  // creature they control that's attacking.": every player's, a land per attacker of that colour (Table#payAttackTax attack_sac)
+  [/(?:^|\n)(white|blue|black|red|green) creatures can'?t attack unless their controller sacrifices a land of their choice for each \1 creature they control that'?s attacking\.?(?:$|\n| \()/i, m => ({ kind: 'attack_sac', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1].toLowerCase()], all: true })],
   // T28: Archangel of Tithes, "As long as this creature is attacking, creatures can't block unless their controller pays {1} for
   // each of those creatures" (509.1d: a cost to block, each blocking creature's controller; Table#blockTax, Table#payBlockTax).
   // Only while the permanent itself attacks; War Cadence's one-shot "This turn, … for each blocking creature" is not this lock.
@@ -153,6 +156,8 @@ const LOCKS = [
   // T238: "Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn." (Damping
   // Sphere): every player's, counted on the caster (Game#castsThisTurn; Table#spellTax)
   [/(?:^|\n)each spell a player casts costs \{(\d+)\} more to cast for each other spell that player has cast this turn\.?(?:$|\n)/i, m => ({ kind: 'spell_tax', n: 0, per: +m[1], perOther: true, types: [], all: true })],
+  // T326 (Hum of the Radix): "Each artifact spell costs {1} more to cast for each artifact its controller controls." (Table#spellTax perCtl)
+  [/(?:^|\n)each (artifact|creature|enchantment) spell costs \{(\d+)\} more to cast for each \1 its controller controls\.?(?:$|\n)/i, m => ({ kind: 'spell_tax', n: 0, per: +m[2], perCtl: m[1].toLowerCase(), types: [m[1].toLowerCase()], all: true })],
   [/(?:^|\n)each spell costs \{(\d+)\} more to cast except during its controller'?s turn/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], all: true, onTurn: 'not_caster' })],
   [/(?:^|\n)spells your opponents cast from graveyards or from exile cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], from: ['graveyard', 'exile'] })],
   // T326 (Anointed Peacekeeper): "Spells your opponents cast with the chosen name cost {2} more to cast." / "Activated abilities of
@@ -403,6 +408,9 @@ function attackerSpec(w) {
 // are exactly two ... to them") does not match: unread.
 const LEGEND_RULE = /(?:^|\n|\. )the ["\u201c]legend rule["\u201d] doesn'?t apply(?: to ([a-z ]+?) you control)?\.?(?:\n|$)/i;
 function legendRuleOf(text) {
+  // T326 (Brothers Yamazaki): 'If there are exactly two permanents named Brothers Yamazaki on the battlefield, the "legend rule" doesn't
+  // apply to them.': each such permanent, while exactly two with its name are on the battlefield (Game#sba selfPair)
+  { const p = /(?:^|\n|\. )if there are exactly two permanents named ([^.\n]+?) on the battlefield, the ["\u201c]legend rule["\u201d] doesn'?t apply to them\.?(?:\n|$)/i.exec(String(text || '')); if (p) return { all: false, scope: 'self_pair', name: p[1].trim() }; }
   const m = LEGEND_RULE.exec(String(text || '')); if (!m) return null;
   if (!m[1]) return { all: true, scope: 'permanents' };
   const w = lc(m[1]).trim(), S = { permanents: 'permanents', tokens: 'tokens', creatures: 'creatures', 'creature tokens': 'creature_tokens' };
@@ -462,7 +470,8 @@ function kwsFor(e, a) {
   const k = e && e.op === 'restriction' && (e.restriction_kind || (/^(?:this creature|it|~) can'?t be blocked (?:this turn )?except by /i.test(String(e.text || '').trim()) ? 'other' : null));
   if (!k) return null;
   if (k === 'must_block' && HORDE_BLOCK.test(lc(a && a.text).trim()) && /^you choose how those creatures block\.?$/.test(lc(e.text).trim())) return ['must_block'];   // trip3 (Brutal Hordechief)
-  const t = lc(e.text || (a && a.text));
+  // (T326 Blinding Flare: the data's words are only the subject, "Any number of target creatures": the ability's sentence says what)
+  const t = lc(/^(?:any number of|up to (?:one|two|three|four|five|x)|one|two|three|four|five|x) target creatures?$/i.test(String(e.text || '').trim()) ? (a && a.text) || e.text : (e.text || (a && a.text)));
   // "can block an additional creature each combat" / "… N additional creatures" / "can block any number of creatures" (509.1a):
   // Table#blockCap, any restriction kind the IR gave it (Iona's Blessing: other).
   { const xb = blockMore(t + ' ' + lc(a && a.text)); if (xb && /can block (an|one|two|three|\d+) additional creatures?|can block any number of creatures/.test(t)) return [xb]; }
@@ -887,6 +896,8 @@ const BLOCK_REQ = /^(?:you may have target (?:[a-z]+ )?creature (?:defending pla
 // the first must block the second (rd.blockReq 'tgt2'; OPS.restriction picks a blocker and an attacker).
 const BLOCK_REQ2 = /^target creature blocks target creature this turn if able\.?$/;
 function blockReqOf(e, a, at, t, def) {
+  // (T326 Tower Above: a granted trigger's copy with no words of its own, read in the trigger's text: its effect after the head)
+  if (!e.text && t === at && /^when(?:ever)? [^,]+, /i.test(String(t).trim())) t = String(t).trim().replace(/^when(?:ever)? [^,]+, /i, '');
   const m = BLOCK_REQ.exec(lc(t).trim()), f = e.target && e.target.object;
   if (f && e.target.n_targets === 2 && BLOCK_REQ2.test(lc(t).trim())) return { form: 'block_req', blockReq: 'tgt2', harm: true, subject: { anaphor: false, theirs: false, textTheirs: false, ftext: null } };
   if (!m || !f || e.target.n_targets !== 1 || (f.text && !/^(artifact creature|defending player controls)(; blocks it)?$/.test(lc(f.text)))) return null;
@@ -972,7 +983,10 @@ function onceOf(e, a, at, t, def) {
       steps: (m => (m ? NUM[m[1].toLowerCase()] : undefined))(/\bnext (two|three|four|five) untap steps\b/i.exec(t)),
     };
     // P54d: "Target player can't play lands this turn." (Turf Wound, Solfatara, Pardic Miner): Table landBans, Game#landBanWhy
-    case 'cant_play_lands': return /^(?:target player |that player )?can'?t play lands this turn\.?$/i.test(t.split(/\n| \/ /)[0].replace(/^[^."]*?:\s*/, '').trim()) && (!e.target || ['target_player', 'target_opponent'].includes(e.target.who)) ? { form: 'land_ban' } : null;
+    // T326 (Moonhold): "Target player can't play lands this turn if {R} was spent to cast this spell and can't cast creature spells this
+    // turn if {W} was spent …": this half the lands (its condition the data's own, read/branch.js colour_spent); the cast half cant_cast's
+    case 'cant_play_lands': if (/^target player can'?t play lands this turn if \{[wubrg]\} was spent to cast this spell and can'?t cast [a-z]+ spells this turn if \{[wubrg]\} was spent to cast this spell\.?(?: \(do both if \{[wubrg]\}\{[wubrg]\} was spent\.?\))?$/i.test(String(t).trim()) && e.target && e.target.who === 'target_player' && e.condition) return { form: 'land_ban' };
+      return /^(?:target player |that player )?can'?t play lands this turn\.?$/i.test(t.split(/\n| \/ /)[0].replace(/^[^."]*?:\s*/, '').trim()) && (!e.target || ['target_player', 'target_opponent'].includes(e.target.who)) ? { form: 'land_ban' } : null;
     // T215: "You can cast only one more spell this turn" (Irencrag Feat): a cap on the caster's casts for the rest of the turn
     case 'max_one_spell': { if (/^you can'?t cast more than one spell this way each turn\.?$/.test(lc(t || '').trim()) && /\byou may cast spells from among cards exiled with (?:this [a-z]+|~)\./i.test(String(at || ''))) return { form: 'by', by: 'play_from_zone' };   // T326 batch 12 (Hedonist's Trove: read/play_from_zone.js oncePerTurn)
       const m = /^you can cast only (one|two|three) more spells? this turn\.?$/.exec(lc(t || '').trim()); return m && (!e.target || !e.target.who || e.target.who === 'you') ? { form: 'cast_cap', more: NUM[m[1]] } : null; }
@@ -1070,6 +1084,9 @@ function read(e, a, def, where) {
   if (AA_SENT.test(e.text || '') || AA_SENT.test(at)) { e = Object.assign({}, e, { text: String(e.text || '').replace(AA_SENT, '').trim() }); at = at.replace(AA_SENT, '').trim(); }
   // T326 (Tahngarth, First Mate): "<it> is attacking that player or planeswalker" after the lend: the control change's (effects.js gain_control 'lend_attack')
   { const m = /\bhave that opponent gain control of ([^.]+?) until end of combat\. if you do, choose a player or planeswalker that opponent is attacking\. \1 is attacking that player or planeswalker\b/.exec(lc(at)); if (m && new RegExp('^(?:' + m[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '|~) is attacking that player or planeswalker\\.?$').test(lc(e.text || '').trim().replace(lc((def && def.name) || '') || /$^/, '~'))) return { key, form: 'by', by: 'gain_control' }; }
+  // T326 (Sulu, Heroic Helmsman): "~ stations Spacecraft and crews Vehicles as though his power were tripled": Game#crewPower and
+  // station's "its power" (filter.js) read it (tripleCrew)
+  if (tripleCrew(def) && /^(?:[a-z][a-z' ,.-]*? )?stations spacecraft and crews vehicles as though (?:his|her|its|their) power were tripled\.?$/i.test(String(e.text || '').trim())) return (e.rd = { key, k: e.restriction_kind || 'other', form: 'by', by: 'crew_triple', kws: null, st: null });
   // c5 (Writ of Passage): a forecast ability's effect the data filed with the keyword's timing as its words ("Activate only during your
   // upkeep and only from hand"; read/activated.js forecast holds that rule): read as the ability's own sentence
   if (/^activate only during your upkeep and only from hand\.?$/i.test(String(e.text || '').trim()) && /^forecast\s*[\u2014-]/i.test(at.trim()) && (!a.effects || a.effects.filter(x => x && x.op === 'restriction').length === 1)) e = Object.assign({}, e, { text: at.replace(/^forecast\s*[\u2014-]\s*[^:]*:\s*/i, '').trim() });
@@ -1081,6 +1098,9 @@ function read(e, a, def, where) {
     const ar = (() => { try { return require('./activated').read(a, def); } catch (_) { return null; } })();
     if (ar && !ar.unread && ar.t && ar.t.beforeAttackers) { rd.form = 'by'; rd.by = 'activated'; return (e.rd = rd); }
   }
+  // T326 (Spatial Binding): "Until your next upkeep, target permanent can't phase out.": a mark on the target (Game#phaseOut refuses
+  // it until this controller's next upkeep; effects.js restriction 'no_phase_out')
+  if (/^until your next upkeep, target permanent can'?t phase out\.?$/i.test(String(e.text || at).trim()) || /^pay \d+ life: until your next upkeep, target permanent can'?t phase out\.?$/i.test(at.trim())) { rd.form = 'no_phase_out'; rd.binds = 'object'; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // "This creature enters tapped" as a replacement (not "creatures your opponents control enter tapped"): Game#_entersTapped.
   rd.etSelf = /enters? (the battlefield )?tapped/.test(lc(at)) && !/\b(opponents?|players?) control enter/.test(lc(at)) && !othersEnterTapped(at);
   rd.freezeNext = e.restriction_kind === 'cant_untap' && !e.condition && untapsNot(at);
@@ -1133,6 +1153,9 @@ function read(e, a, def, where) {
   // abilities of that permanent can't be activated this turn.": the ban falls on the countered ability's source, a permanent on
   // the battlefield (effects.js counterItem ctx.counteredAb; restrictOnce rd.counteredWay), never a target; none when the
   // ability came from a card elsewhere
+  // (T326 Interdict: "Counter target activated ability from an artifact, creature, enchantment, or land. That permanent's activated abilities
+  // can't be activated this turn.": the same permanent)
+  if (rd.k === 'cant_activate' && !rd.form && /\bcounter target activated ability from an? [a-z, ]+\. that permanent'?s activated abilities can'?t be activated this turn\b/.test(lc(at)) && sibOf(a, x => x.op === 'counter_spell')) { rd.form = 'kw'; rd.kws = ['no_activate']; rd.harm = true; rd.counteredWay = true; return (e.rd = rd); }
   if (rd.k === 'cant_activate' && !rd.form && /\bif a permanent'?s ability is countered this way, activated abilities of that permanent can'?t be activated this turn\b/.test(lc(at)) && sibOf(a, x => x.op === 'counter_spell')) { rd.form = 'kw'; rd.kws = ['no_activate']; rd.harm = true; rd.counteredWay = true; return (e.rd = rd); }
   // P22b: "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): the prevention part's reading (prevent.js
   // unprevForTurn); "The damage can't be prevented" is the damage effect's own (read/damage.js noPrevent)
@@ -1269,6 +1292,8 @@ function read(e, a, def, where) {
   // (Awesome Presence): a cost to block that one creature (509.1d), per blocker; not unblockable (Table#payBlockedTax)
   if (where === 'static' && rd.k === 'cant_be_blocked') { const m = /^(enchanted creature|equipped creature|~|this creature) can'?t be blocked unless defending player pays \{(\d+)\} for each creature they control that'?s blocking it\.?$/.exec(lc(at).trim());
     if (m) { delete rd.unread; rd.form = 'blocked_tax'; rd.n = +m[2]; rd.who = /^enchanted/.test(m[1]) ? 'enchanted' : /^equipped/.test(m[1]) ? 'equipped' : 'self'; rd.kws = null; rd.st = null; rd.condRead = true; } }
+  // T326 (Flooded Woodlands): the colour's attack cost in sacrificed lands is the card's table lock attack_sac (Table#payAttackTax)
+  if (where === 'static' && def && locksIn(at).some(l => l.kind === 'attack_sac') && (rdr(def).locks || []).some(l => l.kind === 'attack_sac')) { delete rd.unread; rd.form = 'by'; rd.by = 'attack_sac'; rd.kws = null; rd.st = null; rd.condRead = true; }
   // T326 (Oppressive Rays): "Enchanted creature can't attack or block unless its controller pays {3}": a cost to attack (508.1d)
   // or block (509.1d) with that creature, not a ban: rd.hostTax, charged by Table#hostTaxOf at Table#payAttackTax / payBlockSelfTax
   if (where === 'static' && /^cant_(?:attack|block|attack_or_block)$/.test(rd.k || '')) { const m = /^enchanted creature can'?t (attack or block|attack|block) unless its controller pays \{(\d+)\}( for each card in your hand)?\.?$/.exec(lc(at).trim());   // (c5 Cowed by Wisdom: "{1} for each card in your hand", the Aura's controller's hand as it is paid: Table#hostTaxOf perHand)
@@ -1356,6 +1381,7 @@ function readByPrinted(e, a, def) {
     if (r.entersTapped && /enters? (the battlefield )?tapped/.test(t)) return true;
     if (r.noLegendRule && /legend rule/.test(t)) return true;
     if (r.maxHand != null && /maximum hand size is/.test(t)) return true;
+    if (r.maxHandChosen != null && /^the chosen player'?s maximum hand size is \w+\.?$/.test(lc((a && a.text) || e.text || '').trim())) return true;   // T326
     if (r.maxHandCounter && /maximum hand size is equal to the number of [a-z]+ counters on this\b/.test(t)) return true;
     if (r.maxHandDelta && /^your maximum hand size is (?:reduced|increased) by \w+\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
     if (r.keepsAura && /doesn'?t remove/.test(t)) return true;
@@ -1366,6 +1392,7 @@ function readByPrinted(e, a, def) {
     if (r.equipFlash && /activate equip abilities any time you could cast an instant/.test(t)) return true;
     if (r.landsUntapped && /enter untapped/.test(t)) return true;
     if ((r.noCountersSelf || r.noCountersEnchanted) && /can'?t have counters put on/.test(t)) return true;
+    if (r.ctrCap && /can'?t have more than \w+ [a-z+/-]+ counters on (?:it|her|him)\.?$/.test(t)) return true;   // T326
     if (r.crewByToughness && /(?:crews vehicles|saddles mounts and crews vehicles|crews vehicles and saddles mounts) using its toughness/.test(t)) return true;
     if (r.stationByToughnessGt && /stations permanents using its toughness rather than its power/.test(t)) return true;   // T326
     if (r.crewBonus && /crews vehicles(?: and saddles mounts)? as though its power were \d+ greater/.test(t)) return true;   // T326
@@ -1557,6 +1584,8 @@ function printed(def) {
     untapCaps: untapCapsOf(noQuotes),
     untapSelf: !hasK('cant_untap') && /(?:^|\n|\. )(?:this [a-z]+|~|it) doesn'?t untap during your untap step/i.test(text),
     untapEnchanted: !hasK('cant_untap') && /enchanted (?:creature|permanent|artifact|land) (?:[^.\n]*? and )?doesn'?t untap during its controller'?s untap step/i.test(text),
+    // T326 (Bewitching Leechcraft): the enchanted creature untaps in its controller's untap step only by removing a counter of that kind (Game#untapStep)
+    untapPayEnch: ((/enchanted creature has "if this creature would untap during your untap step, remove an? ([+-]\d+\/[+-]\d+) counter from it instead\. if you do, untap it\.?"/i.exec(text) || [])[1]) || undefined,   // (undefined when absent: no new field on every card)
     vow: /enchanted creature [^.]*can'?t attack you\b/i.test(text),
     // T33: Assault Suit, "Equipped creature … can't attack you or planeswalkers you control" (Game#mayAttackAt: the Equipment's controller)
     vowEquip: /(?:^|\n)equipped creature [^.]*can'?t attack you\b/i.test(text) || undefined,
@@ -1579,6 +1608,8 @@ function printed(def) {
     // P54d: "Your maximum hand size is reduced / increased by N" (Thought Eater, Trusted Advisor): added after the set size (Game#maxHandSize)
     maxHandDelta: (re => { let n = 0, m; while ((m = re.exec(text))) { const k = NUM[m[2].toLowerCase()] != null ? NUM[m[2].toLowerCase()] : +m[2]; if (Number.isFinite(k)) n += m[1].toLowerCase() === 'reduced' ? -k : k; } return n || undefined; })(/(?:^|\n)your maximum hand size is (reduced|increased) by (\w+)\.(?:\n|$)/gi),
     maxHandCounter: (/\byour maximum hand size is equal to the number of ([a-z]+) counters on this (?:enchantment|artifact|creature)\b/i.exec(text) || [])[1] || undefined,   // T326 (Midnight Oil): Game#maxHandSize
+    // T326 (Cursed Rack): "The chosen player's maximum hand size is four." (the opponent chosen as it entered: Game#maxHandSize)
+    maxHandChosen: (m => (m && NUM[m[1].toLowerCase()] != null ? NUM[m[1].toLowerCase()] : undefined))(/\bthe chosen player'?s maximum hand size is (\w+)\b/i.exec(text)),
     maxHand: (m => (m ? (NUM[m[1].toLowerCase()] != null ? NUM[m[1].toLowerCase()] : /^\d+$/.test(m[1]) ? +m[1] : null) : null))(/\byour maximum hand size is (\w+)\b/i.exec(text)),
     // T18 (606.3): Oath of Teferi, "You may activate the loyalty abilities of planeswalkers you control twice each turn rather than
     // only once." (Game#loyaltyOptions)
@@ -1606,6 +1637,8 @@ function printed(def) {
     // Tatterkite: "This creature can't have counters put on it." (Game#putCounters)
     // P54k: Blossombind, "Enchanted creature [can't become untapped and] can't have counters put on it." (Table#counterBanWhy)
     noCountersEnchanted: /(?:^|\n|\. )enchanted creature (?:[a-z' ]+ and )?can'?t have counters put on it\./i.test(text),
+    // T326 (Rasputin Dreamweaver): "Rasputin can't have more than seven dream counters on it." (Game#putCounters): { kind, n }
+    ctrCap: (m => (m && NUM[m[1]] != null ? { kind: m[2].toLowerCase(), n: NUM[m[1]] } : undefined))(new RegExp("(?:^|\\n)(?:this creature|this permanent|" + name + "|" + name.split(',')[0] + "|" + name.split(/[ ,]/)[0] + ") can'?t have more than (\\w+) ([a-z+/-]+) counters on (?:it|her|him)\\.", 'i').exec(text)),
     noCountersSelf: new RegExp("(?:^|\\n)(?:this creature|" + name + ") can'?t have counters put on (?:it|her|him)", 'i').test(text),
     // Giant Ox: "This creature crews Vehicles using its toughness rather than its power." (Game#crewPower)
     crewByToughness: /(?:crews vehicles|saddles mounts and crews vehicles|crews vehicles and saddles mounts) using its toughness rather than its power/i.test(text),
@@ -2003,6 +2036,8 @@ function atkCard(r, def) {
     const lk = locksIn(r.text).find(l => l.kind === 'attack_tax');
     return lk ? { form: 'by', by: 'attack_tax' } : { unread: r.text };
   }
+  // T326 (Flooded Woodlands): "<colour> creatures can't attack unless their controller sacrifices a land …": the table lock attack_sac
+  if (/^(?:white|blue|black|red|green) creatures can'?t attack unless their controller sacrifices a land of their choice for each\b/.test(t) && locksIn(r.text).some(l => l.kind === 'attack_sac')) return { form: 'by', by: 'attack_sac' };
   if (/^(?:~ )?can'?t attack (?:its owner|its owner or planeswalkers its owner controls)$/.test(t)) return { form: 'owner', atk: { who: 'self', notOwner: true } };
   // T99: "<creatures> can't attack you [or planeswalkers you control]." filed as the card's rule: the table lock no_attack_you
   // (LOCKS, Game#lockAttackWhy) when this card's own printed locks hold the same words
@@ -2224,6 +2259,8 @@ function otherCard(r, def) {
     const acts = [].concat(def && def.abilities || []).map(a => a && (a.a || a)).filter(a => a && a.kind === 'activated');
     const xCost = a => { const c = lc(String(a.text || '').split(':')[0]); return /\{x\}|\bsacrifice x\b/.test(c) && !/\bexile x\b|\bremove x\b/.test(c) && (!/waterbend/.test(c) || /^(?:exhaust — )?waterbend \{x\}$/.test(c)); };   // (e2: "Waterbend {X}", Katara: a mana X, helpers or not)
     if (acts.length && acts.some(a => lc(a.text).includes(w)) && acts.filter(a => lc(a.text).includes(w)).every(xCost)) return { form: 'by', by: 'activated' };
+    // T326 (Aladdin's Lamp): the line filed apart from the one X-cost ability it follows in the card's text
+    { const xs = acts.filter(xCost); if (xs.length === 1 && lc(def && def.text).includes(lc(xs[0].text).trim().replace(/\.$/, '') + ". x can't be 0")) return { form: 'by', by: 'activated' }; }
     return { unread: text };
   }
   if (/^enchant [a-z ,]+$/.test(t)) return def && def.keywords && def.keywords.has && def.keywords.has('enchant') ? { form: 'by', by: 'keyword:enchant' } : { unread: text };
@@ -2510,7 +2547,14 @@ function parse(def) {
   // Every block requirement the card has is a must_block read here (the rest stay a recorded gap).
   if (def.rdr.blockReq) {
     let all = true, any = false;
-    const look = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'restriction' && !(e.rd && e.rd.form === 'block_chooser' && !e.rd.unread) && /if able|do so|must be blocked/i.test((e.text || '') + ' ' + ((e.rd && e.rd.key) || '')) && !(e.rd && !e.rd.unread && e.rd.kws && e.rd.kws.length && e.rd.kws.every(k => k === 'block_any') && !/if able/i.test(e.text || '')) /* (c5 Blaze of Glory: "can block any number" beside the requirement, the key holding the ability's words) */ && !(e.rd && !e.rd.unread && e.rd.kws && e.rd.kws.length && e.rd.kws.every(k => /^blim:/.test(k)) && !/if able|do so|must be blocked/i.test(e.text || ''))) {   /* (T326 Glorfindel: a block limit beside a lure mode, the key holding the ability's words, is no requirement) */ any = true; if (!(e.rd && e.rd.form === 'block_req' && !e.rd.unread) && !(e.rd && e.rd.kws && e.rd.kws.some(k => /^lure_/.test(k))) && !(e.rd && e.rd.kws && e.rd.kws.includes('must_block') && !/\bblocks? (it|that|this creature)\b|do so|must be blocked/i.test(e.rd.key))) all = false; } look(e.sub); look([].concat(e.then || [])); look([].concat(e.else || [])); if (e.modes && e.modes.options) for (const o of e.modes.options) look([].concat(o)); } };   // (T306: a mode's requirement too, You've Been Caught Stealing)
+    // (T326 Tower Above, read/grant_ability.js: a spell's quoted trigger grant, its own copies of the requirement, each read in the
+    // trigger's words; the spell's copies are the grant's)
+    const grantReq = e => { if (e.op !== 'grant_ability' || !(e.sub || []).length || !(e.sub || []).every(x => x && x.op === 'restriction')) return false;
+      let st = null; try { const g0 = require('./grant_ability').read(e, null, def); st = g0 && g0.st; } catch (_) { st = null; }
+      const ra = st && st.kind === 'grant_trigger' && st.rec && st.rec.a; if (!ra || ra.effects === e.sub) return false;
+      for (const c of ra.effects) { const ct = c.text || String(ra.text || '').replace(/^when(?:ever)? [^,]+, /i, ''); if (!/if able/i.test(ct)) continue; any = true; const b = blockReqOf(c, Object.assign({ kind: 'triggered' }, ra), ra.text || '', ct, def); if (!b) all = false; }
+      return true; };
+    const look = effs => { for (const e of effs || []) { if (!e) continue; if (grantReq(e)) continue; if (e.op === 'restriction' && !(e.rd && e.rd.form === 'block_chooser' && !e.rd.unread) && /if able|do so|must be blocked/i.test((e.text || '') + ' ' + ((e.rd && e.rd.key) || '')) && !(e.rd && !e.rd.unread && e.rd.kws && e.rd.kws.length && e.rd.kws.every(k => k === 'block_any') && !/if able/i.test(e.text || '')) /* (c5 Blaze of Glory: "can block any number" beside the requirement, the key holding the ability's words) */ && !(e.rd && !e.rd.unread && e.rd.kws && e.rd.kws.length && e.rd.kws.every(k => /^blim:/.test(k)) && !/if able|do so|must be blocked/i.test(e.text || ''))) {   /* (T326 Glorfindel: a block limit beside a lure mode, the key holding the ability's words, is no requirement) */ any = true; if (!(e.rd && e.rd.form === 'block_req' && !e.rd.unread) && !(e.rd && e.rd.kws && e.rd.kws.some(k => /^lure_/.test(k))) && !(e.rd && e.rd.kws && e.rd.kws.includes('must_block') && !/\bblocks? (it|that|this creature)\b|do so|must be blocked/i.test(e.rd.key))) all = false; } look(e.sub); look([].concat(e.then || [])); look([].concat(e.else || [])); if (e.modes && e.modes.options) for (const o of e.modes.options) look([].concat(o)); } };   // (T306: a mode's requirement too, You've Been Caught Stealing)
     for (const a of def.abilities || []) look(a && a.effects);
     def.rdr.blockReqRead = any && all;
     // P44d: the card's own block requirement / lure, read from its card-level entry (rd.mblk / rd.must.block; Table#declareBlocks)
@@ -2532,6 +2576,8 @@ function lockChosenOf(def) {
 }
 function rdr(def) { return def ? (def.rdr || (def.rdr = printed(def))) : null; }
 /** e.rd, read now if the effect was built after the card was loaded (a granted or runtime effect). */
+/** T326 (Sulu, Heroic Helmsman): does this card crew and station as though its power were tripled? */
+function tripleCrew(def) { return !!def && String(def.text || '').split('\n').some(l => require('./keyword').TRIPLE_CREW.test(l.trim())); }
 function of(e, a, where) { return (e.rd && (!a || !a.text || e.rd.key.indexOf('|' + String(a.text || '') + '|') >= 0)) ? e.rd : read(e, a || {}, null, where || 'spell'); }
 
 // T215: a card that says "<Name> / This creature isn't legendary if it's a token." (Aeve): its token copies are not legendary
@@ -2541,4 +2587,4 @@ function notLegendTok(def) {
   const v = new RegExp('(?:^|\\n)(?:' + nm + '|this creature|~) isn\'?t legendary if it\'?s a token\\.?(?:\\n|$)', 'i').test(String(def.faceText || def.text || ''));
   Object.defineProperty(def, '_nlt', { value: v, writable: true, configurable: true, enumerable: false }); return v;
 }
-module.exports = { poisonOne, creatureManaOf, lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { tripleCrew, poisonOne, creatureManaOf, lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

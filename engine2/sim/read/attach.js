@@ -135,6 +135,9 @@ function readWords(s, def, a) {
     const on = m[3] === ' attached to a creature you control';
     return Object.assign({ form: 'equip_to', wKinds: m[2].split(' or '), wWhose: m[3] && !on ? 'you' : 'any', wOn: on ? 'your_creature' : null, wN: m[1] === 'any number of ' ? Infinity : 1, upToW: !!m[1], host, upTo: !!m[4], whose: m[7] ? 'you' : 'any', hq: m[5] ? 'attacking' : null, may, gen: true }, hostSub ? { hostSub } : {}, wMv ? { wMv } : {});
   }
+  // T326 (Enchantment Alteration): "Attach target Aura attached to a creature or land to another permanent of that type": the Aura is the
+  // target; where it goes is chosen as it resolves, another permanent of the type its host has that it can enchant (effects.js aura_move)
+  if ((m = /^attach target aura attached to an? (creature|land|artifact|enchantment)(?: or (creature|land|artifact|enchantment))? to another permanent of that type$/.exec(s))) return { form: 'aura_move', onKinds: [m[1], m[2]].filter(Boolean), may };
   // "you may attach an Equipment you control to it" (Nahiri, the Lithomancer; Goldwardens' Gambit): no target; the creature
   // the ability made or named (form 'eq_to_host')
   if (/^attach an equipment you control to (?:it|him|her|that creature|the token)$/.test(s)) return { form: 'eq_to_host', host: 'it', may };   // (trip3 Winter Soldier, Icy Assassin: "him", the card it returned)
@@ -271,6 +274,7 @@ function read(e, a, def, clause) {
   if (nm) s = s.split(nm).join('~'); if (short && short.length > 3) s = s.split(short).join('~');
   const key = s + '|' + ((def && def.name) || '') + '|' + ((a && a.kind) || '');
   if (e.rd && e.rd.key === key) return e.rd;
+  if (e.rdBy === 'sacrifice_forced') { e.rd = { key, form: 'by', by: e.rdBy }; return e.rd; }   // T326 (Nettlevine Blight: read/sacrifice_forced.js 'self_move_grantor' attaches)
   let rd = null;
   // the keyword lines whose own trigger makes a carrier and attaches the card to it (Job select's Hero, living weapon's Germ)
   const kwl = lc(a && a.text).replace(/\([^)]*\)/g, '').trim();
@@ -369,6 +373,7 @@ function aoFits(g, r, o) {
 /** May Aura `aura` enchant `host` (another Aura on it says "can't be enchanted by other Auras")? */
 function cantEnchant(g, aura, host) {
   if (!host || !g) return false;
+  if (host.def && host.def.noEnchant) return true;   // T326 (a Tetravite token: cards.js tokenDef def.noEnchant)
   const all = (g.bf || []).concat(g.foreignBf ? g.foreignBf() : []);
   return all.some(x => x !== aura && x.attachedTo === host && x.zone === 'battlefield' && x.def && x.def.isAura && rules(x.def).shield && !(aura && aura.def && aura.def.name === x.def.name && aura === x));
 }

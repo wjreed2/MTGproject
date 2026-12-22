@@ -88,7 +88,10 @@ function spellAlt(words) {
 function nounList(seg, rd) {
   // "… ability from an artifact or enchantment source"
   let from = null;
-  seg = seg.replace(/ from an? ((?:[a-z]+)(?:,? (?:or )?[a-z]+)*) source$/, (m, t) => { from = t.split(/,? or |, /).map(x => x.trim()); return ''; });
+  // (T326 Interdict: "activated ability from an artifact, creature, enchantment, or land": the same, "source" unsaid)
+  const fromList = (m, t) => { from = t.split(/,? or |, /).map(x => x.trim()); return ''; };
+  if (/ from an? [a-z ,]+ source$/.test(seg)) seg = seg.replace(/ from an? ((?:[a-z]+)(?:,? (?:or )?[a-z]+)*) source$/, fromList);
+  else seg = seg.replace(/ from an? ((?:[a-z]+)(?:,? (?:or )?[a-z]+)*)$/, fromList);
   if (from && from.some(t => !TYPES.includes(t.replace(/^non/, '')) && t !== 'colorless')) return false;   // (T214: "a noncreature source", Dissonant Wave)
   const parts = seg.split(/,? and\/or |, or |,? or |, /).map(s => s.trim()).filter(Boolean);
   // a piece with no noun takes the next piece's ("instant or sorcery spell", "activated or triggered ability")
@@ -167,6 +170,8 @@ function classify(e, rd, w0, a) {
   w = w.replace(/^you get an emblem with "(?:whenever|when) [^,"]+, (?=counter (?:that spell|it)$)/, '');
   w = w.replace(/^[a-z ,]+ (?:has|have|gains?) "(?:whenever|when) this creature becomes the target of [^,"]+, (?=counter (?:that spell or ability|that spell|it)$)/, '');   // e2 (Kira, Great Glass-Spinner): a granted becomes-target trigger read with its grant's words   // T214: an emblem's trigger read with the emblem's words (Jace, Unraveler of Secrets)
   w = w.replace(/^gift an? [a-z ]+? (?=counter\b)/, '');
+  // T326 (Hesitation): "sacrifice this enchantment and counter that spell": the sacrifice is its own effect before this (read/sacrifice_forced.js form 'self')
+  w = w.replace(/^sacrifice (?:this (?:enchantment|artifact|creature|permanent)|~) and (?=counter that spell$)/, '');
   // c5 (Suffocating Blast): "Counter target spell and ~ deals 3 damage to target creature.": the damage is the damage effect beside it
   // (read/damage.js reads it alone); the counter is the sentence's first half
   { const dm = /^(counter target spell) and (?:~|[a-z' ,-]+?) deals (\d+) damage to target creature$/.exec(w);

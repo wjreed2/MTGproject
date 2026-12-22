@@ -443,6 +443,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   if (!rd.token && (!tok || (!tok.name && !tok.types))) { rd.unread = 'token with no description: ' + (t || aw).slice(0, 100); return rd; }
   // ── Everywhere (every basic land type) ──
   { const m = /\bland token named ([a-z' -]+?) that is every basic land type\b/.exec(t || aw); if (m) rd.everyBasic = { name: m[1].replace(/\b\w/g, c => c.toUpperCase()) }; }
+  // T326 (Riptide Replicator): "an X/X creature token of the chosen color and type": the colour and creature type its source chose as it
+  // entered (obj.chosenColor / chosenType; effects.js create_token chosenCT)
+  if (tok && /^of the chosen colou?r and (?:creature )?type(?:; x is [^.]+)?\.?$/i.test(String(tok.abilities_text || '').trim())) rd.chosenCT = true;
   // ── X/X ──
   if (tok && /^x\/x$/.test(lc(tok.pt))) {
     // the effect's own sentence first (its words, or the one sentence of the ability that creates), then the ability

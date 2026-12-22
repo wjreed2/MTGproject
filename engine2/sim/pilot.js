@@ -26,6 +26,15 @@ const F = require('./filter');
 const REMOVAL_OPS = new Set(['destroy', 'exile', 'bounce', 'tuck']);
 function removalHits(g, o, src) {
   if (!g.foreignBf || !Array.isArray(o) || !o.length) return false;
+  // T326 (Sawblade Slinger): "this creature fights target <kind> an opponent controls": worth it when the source kills one of
+  // theirs the fight may target and lives (read/fight.js vs 'opp' / vsSub)
+  if (o.length === 1 && o[0] && o[0].op === 'fight' && src && src.def && (src.zone === 'battlefield' || src.zone === 'stack')) {   // (its ETB's modes are chosen as it enters)
+    let rd = o[0].rd && !o[0].rd.unread ? o[0].rd : null; if (!rd) try { rd = require('./read/fight').read(o[0], { text: String(src.def.text || '') }, src.def); } catch (_) { rd = null; }
+    if (!rd || rd.unread || rd.who !== 'self' || rd.vs !== 'opp') return false;
+    const me = src.zone === 'battlefield' ? (src.home || g).chars(src) : { power: +src.def.basePower || 0, toughness: +src.def.baseToughness || 0 }, pw = Math.max(0, me.power || 0);
+    return g.foreignBf().some(p => { const h = p.home || g; if (p.zone !== 'battlefield' || !h.isCreature(p) || (rd.vsSub && !F.subsOf(h, p).includes(rd.vsSub))) return false;
+      const c = h.chars(p); return c.toughness - (p.damage || 0) <= pw && Math.max(0, c.power || 0) < me.toughness - (src.damage || 0); });
+  }
   return o.every(x => x && REMOVAL_OPS.has(x.op) && x.target && x.target.n_targets && x.target.object && x.target.object.controller !== 'you' && !x.target.object.all && !x.target.object.zone && (!x.zone_from || x.zone_from === 'battlefield'))
     && o.every(x => g.foreignBf().some(p => p.zone === 'battlefield' && F.matches(p.home || g, Object.assign({}, x.target.object, { controller: null }), p, src)));
 }
@@ -2034,6 +2043,7 @@ function makePilot(options) {
       const T = g.table ? g.table.games : [g];
       if (T.some(h => h.bf.some(o => o.putWith && o.putWith.src === obj && o.putWith.entry === (obj.bfEntries || 0)))) return true;
       // T326 (Lwaxana Troi): a creature's triggers doubled while it stays tapped (effects.js extra_trigger tapped_target)
+      if ((g.table ? g.table.games : [g]).some(h => h !== g && h.bf.some(o => (o.drainMarks || []).some(m => m.src === obj && g.drainHolds(m))))) return true;   // T326 (Giant Oyster): an opponent's creature it drains
       return g.bf.some(o => (o.trigExtraWhile || []).some(l => l.by === obj && l.untaps === (obj.untaps || 0)));
     },
     /** Dredge instead of drawing? When the card is one we would cast again: an Aura needs a host, a land-recursion spell needs lands to return. */
@@ -2160,6 +2170,12 @@ function makePilot(options) {
       return gy.slice().sort((a, b) => own ? val(a) - val(b) : val(b) - val(a)).slice(0, n);
     },
     chooseExileCost(g, cands, n, src) { return this.chooseSacrifice(g, cands, n, src); },   // T326: "Exile a land you control" as a cost: the one it would sacrifice
+    // T326 (Flooded Woodlands, Table#payAttackTax attack_sac): the AI sacrifices lands for an attacker only with five or more left after,
+    // or when the attack could finish a defender it is planned at
+    payAttackSac(g, a, n, lands) {
+      if (lands.length - n >= 5) return true;
+      const p = g.attackPlan && g.attackPlan.get(a); return !!(p && p.game && !p.dead && p.game.you && p.game.you.life <= (g.chars(a).power || 0));
+    },
     chooseSacrifice(g, cands, n, src) {
       // A creature grown with counters (an Army, a +1/+1 engine) is worth its counters; a decayed token is the cheapest
       // thing to give up (it can't block and leaves after attacking anyway).
@@ -2451,6 +2467,26 @@ function makePilot(options) {
     // P25c: target Equipment / Auras to attach ("any number of target Equipment"): the AI moves its own, unattached ones first
     /** T103: "attach any number of Auras and Equipment you control to target permanent or player" (Ardenn): its own creature
      *  that can attack with the most power (a voltron), else its own creature with the most power, else nobody worth it (itself). */
+    /** T326 (Enchantment Alteration): which Aura to move: one that hurts my permanent, else a helpful one on another player's. */
+    // T326 (Rescuer Sphinx: "As this creature enters, you may return a nonland permanent you control to its owner's hand"): a
+    // nontoken permanent of mine with an enters trigger that my lands can cast again (the most expensive); else none is returned
+    // T326 (Aether Rift: "return it … unless any player pays 5 life"): an opponent's creature card of mana value 4 or more, with
+    // life to spare (more than twice the price plus 5)
+    payToStopReturn(g, card, n) {
+      return !!card && card.def && card.def.types && card.def.types.has('creature') && (card.def.mv || 0) >= 4 && g.you.life > n * 2 + 5;
+    },
+    chooseEnterReturn(g, cands, src) {
+      const lands = g.bf.filter(o => o.zone === 'battlefield' && o.def.types && o.def.types.has('land')).length;
+      const etb = o => !o.isToken && (o.def.triggers || []).some(r => r && r.a && r.a.trigger && r.a.trigger.event === 'etb' && !r.keyword);
+      const ok = cands.filter(o => (o.home || g) === g && etb(o) && (o.def.mv || 0) <= lands).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0));
+      return ok[0] || null;
+    },
+    chooseAuraMove(g, cands) { const bad = o => shutsDown(o.def) || hurtsHost(o.def), mineOn = o => (o.attachedTo.home || g) === g;
+      return cands.find(o => bad(o) && mineOn(o)) || cands.find(o => !bad(o) && !mineOn(o)) || cands[0] || null; },
+    /** … and where: a hurtful Aura onto another player's strongest, a helpful one onto my strongest (power; a land counts 0). */
+    chooseAuraMoveHost(g, aura, cands) { const bad = shutsDown(aura.def) || hurtsHost(aura.def), pw = o => ((o.home || g).isCreature(o) ? (o.home || g).chars(o).power : 0);
+      const mine = cands.filter(o => (o.home || g) === g).sort((a, b) => pw(b) - pw(a)), theirs = cands.filter(o => (o.home || g) !== g).sort((a, b) => pw(b) - pw(a));
+      return (bad ? theirs[0] || mine[mine.length - 1] : mine[0] || theirs[theirs.length - 1]) || null; },
     chooseAttachHost(g, perms, seats) {
       const mine = perms.filter(o => (o.home || g) === g && g.isCreature(o)).sort((a, b) => (+(!a.tapped && !a.sick) - +(!b.tapped && !b.sick)) || (g.chars(a).power - g.chars(b).power)).reverse();
       return mine[0] || (seats.includes(g) ? g : perms.find(o => (o.home || g) === g) || seats[0] || perms[0] || null);

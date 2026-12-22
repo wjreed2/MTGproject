@@ -222,13 +222,13 @@
   },
   {
    "card": "Sulu, Heroic Helmsman",
-   "variation": "unread: 'as though his power were tripled' (crew / station)",
+   "variation": "read (T326): 'as though his power were tripled' (read/keyword.js TRIPLE_CREW: Game#crewPower, station; played in sim-part-t326-test)",
    "text": "(reading)",
    "steps": [
     {
      "expect": {
-      "keyword triple unread": "kw:Sulu, Heroic Helmsman:triple:unread",
-      "lock gives words:keyword:triple": "part:Sulu, Heroic Helmsman:triple:has"
+      "keyword triple read": "kw:Sulu, Heroic Helmsman:triple:read",
+      "lock gives no words:keyword:triple": "part:Sulu, Heroic Helmsman:triple:not"
      }
     }
    ]

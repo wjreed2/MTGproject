@@ -99,6 +99,9 @@ function readWords0(s0, at, def) {
   // T326 (Yasova Dragonclaw): "… until end of turn, untap that creature, and it gains haste until end of turn" in one sentence: the
   // untap and the haste are the ability's (untap / haste below, its untap and grant_keyword by this reading)
   s = s.replace(/^(gain control of target creature [a-z' ,~-]+) until end of turn, untap that creature,? and it gains haste until end of turn$/, '$1 until end of turn');   // (not "that creature … untap it": Jet's Brainwashing, its own form below)
+  // T326 (Skyfire Kirin): "you may gain control of target creature with that spell's mana value until end of turn": the cast
+  // trigger's spell (filter.js 'with that spell's mana value')
+  if (/^you may gain control of target creature with that spell'?s mana value until end of turn$/.test(s)) return { form: 'target', dur: 'eot', whose: 'any', n: 1, upTo: false, untap: false, haste: false, may: true, noun: 'creature', other: false, spellMv: true };
   // T180: "that player draws three cards and gains control of this artifact" (Coveted Jewel): the draw is its own effect
   s = s.replace(/^(that player|they|that opponent) draws? (?:a|an|one|two|three|four|five|\d+) cards? and (?=gains? control of )/, '$1 ');
   // a trigger's own words filed in the clause ("whenever this creature blocks …, "), a reflexive "when you do, "
@@ -118,6 +121,9 @@ function readWords0(s0, at, def) {
   if (/^(?:if this spell'?s madness cost was paid, )?instead gain control of that creature if its toughness is x or less$/.test(s)) return { form: 'it', of: 'that', dur: 'perm', untap: false, haste: false, may: false, tghX: true };
   // T326 (Jet's Brainwashing): the kicked branch's clause (read/branch.js paid), its untap and haste the control change's
   if (/^(?:if this spell was kicked, )?gain control of that creature until end of turn, untap it, and it gains haste until end of turn$/.test(s)) return { form: 'it', of: 'that', dur: 'eot', untap: true, haste: true, may: false };
+  // T326 (Preacher): "for as long as this creature remains tapped, gain control of target creature of an opponent's choice they control"
+  // (effects.js gain_control 'opp_choice': an opponent you choose picks it among their creatures)
+  if (new RegExp('^for as long as ' + SRC + " remains tapped, gain control of target creature of an opponent's choice they control$").test(s)) return { form: 'opp_choice', dur: 'src_tapped', whose: 'opp', n: 1, upTo: false };
   // T326 (Crown of Empires): "gain control of that creature instead if you control …": the branch's condition (read/branch.js), filed in the clause
   s = s.replace(/^(gain control of that creature) instead if you control [^.]+$/, '$1');
   const may = /^you may /.test(s); s = s.replace(/^you may /, '');
@@ -421,7 +427,7 @@ function readTarget(s, dur, perOpp) {
   return { form: 'target', dur, whose: perOpp ? 'each_opp' : whose, eachOpp: perOpp || undefined, n, upTo: /^up to|^any/.test(cnt), noun: types.length ? types.join(' or ') : 'permanent', types, ftext: phrase, other: !!m[2] };
 }
 
-const LOSE_TAP = /\bwhen you lose control of (?:the|that) creature, tap it\b/;
+const LOSE_TAP = /\bwhen you lose control of (?:the|that) (?:creature|artifact), tap it\b/;   // (T326 Magus of the Unseen: the artifact)
 const LOSE_UNATTACH = /\bwhen you lose control of that (?:equipment|aura) this turn, if it'?s attached to a creature you control, unattach it\.?$/;
 const SUBST = /^exchange control of target noncreature spell and target creature\. then the spell'?s controller may choose new targets for it\.?$/;
 function read(e, a, def, clause) {

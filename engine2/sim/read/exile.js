@@ -227,6 +227,12 @@ function classify(e, rd, w, at, def, a) {
   rd.link = facts.link || null;
   rd.youOwn = /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b(?! and control)/.test(w);   // (T181: 'you own and control' is the filter's, filter.js)
   if (e.target && e.target.n_targets) rd.n = e.target.n_targets;
+  // T326 (Vizier of Deferment): "exile target creature if it attacked or blocked this turn": any creature may be targeted; it is exiled
+  // only if it did, checked as the ability resolves (608.2b; effects.js exilePermanents ifFought), as read/destroy.js's ifMv
+  if (/^if it attacked or blocked this turn$/.test(lc(f.text || '')) && e.target && e.target.n_targets !== undefined && /^(?:you may )?exile target creature if it attacked or blocked this turn$/.test(w)) {
+    if (!e.rdFought) { Object.defineProperty(e, 'rdFought', { value: true, enumerable: false }); const o2 = Object.assign({}, f); delete o2.text; e.target = Object.assign({}, e.target, { object: o2 }); }
+    rd.ifFought = true; }
+  if (e.rdFought) { rd.ifFought = true; rd.ownQual = true; }
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {});
     // P35f (detector, wrong WHO): "from defending player's graveyard" read as your own graveyard (Rysorian Badger): a gap
     if (form === 'graveyard' && rd.whose === 'you' && /\bdefending player'?s graveyard\b/.test(w)) { rd.form = 'unread'; rd.unread = w; }
@@ -268,14 +274,30 @@ function classify(e, rd, w, at, def, a) {
   if (/^exile the pile of an opponent'?s choice$/.test(w) && DOG.test(at)) return set('by', { by: 'reanimate' });
   // T344 (Opposition Agent): "While an opponent is searching their library, they exile each card they find": the card's search rule
   // (read/gain_control.js searchAgent, effects.js search_library)
+  // T326 (Lost Legacy): the search's own words given to the data's exile ("Search target player's graveyard, hand, and library for any number
+  // of cards with that name and exile them"): read/search_library.js exiles them (rd.to 'exile')
+  if (/^search target player'?s graveyard, hand, and library for any number of cards with that name and exile them$/.test(w)) return set('by', { by: 'search_library' });
   if (/^while an opponent is searching their library, they exile each card they find$/.test(w) && require('./gain_control').searchAgent(def)) return set('by', { by: 'search_agent' });
   // T134: "Target opponent reveals their hand. You choose a nonland card from that player's graveyard or hand and exile it"
   // (Never Happened, Psychic Intrusion, Covetous Urge), "… You choose a nonland card from it or a card from their graveyard.
   // Exile that card" (Agonizing Remorse): one card, chosen by this ability's controller among that player's hand (nonland)
   // and graveyard (`gy` 'nonland' | 'any'), no target (form 'hand_gy'; "that card" after it is the card: ctx.last)
+  // T326 (Shadows' Verdict): "Exile all creatures and planeswalkers with mana value 3 or less from the battlefield and all creature and
+  // planeswalker cards with mana value 3 or less from all graveyards." (effects.js 'bf_gy_all': every player's, at once)
+  { const m = /^exile all ([a-z]+)s and ([a-z]+)s with mana value (\d+) or (less|greater) from the battlefield and all \1 and \2 cards with mana value \3 or \4 from all graveyards$/.exec(w);
+    if (m && ['creature', 'planeswalker', 'artifact', 'enchantment', 'land'].includes(m[1]) && ['creature', 'planeswalker', 'artifact', 'enchantment', 'land'].includes(m[2])) return set('bf_gy_all', { kinds: [m[1], m[2]], mv: +m[3], mvOp: m[4] === 'less' ? '<=' : '>=' }); }
+  // T326 (Wormfang Crab): "When this creature enters, an opponent chooses a permanent you control other than this creature and exiles
+  // it": one of this player's other permanents, an opponent choosing (effects.js 'opp_picks_mine'; the leaves ability's return is the link)
+  { const m = /^(?:when (?:this creature|~) enters, )?an opponent chooses an? (permanent|creature|artifact|enchantment|land) you control other than (?:this creature|~) and exiles it$/.exec(w);
+    if (m) return set('opp_picks_mine', { kind: m[1], theirs: false, targets: false }); }
   if (/^target opponent reveals their hand\b/.test(at)) {
     if (/^you choose a nonland card from that player'?s graveyard or hand and exile it$/.test(w)) return set('hand_gy', { whose: 'target', gy: 'nonland', dropText: true });
     if (/^you choose a nonland card from it or a card from their graveyard\. exile that card$/.test(w)) return set('hand_gy', { whose: 'target', gy: 'any', dropText: true });
+    // T326 (Thought Distortion): "Exile all noncreature, nonland cards from that player's hand and graveyard." (the data's words empty): every such card
+    // of both zones (effects.js 'hand_gy_all'; `not`: the card types excluded)
+    { const m = /^target opponent reveals their hand\. exile all ((?:non[a-z]+(?:, | and )?)+) cards from that player'?s hand and graveyard\.?$/.exec(at.replace(/^this spell can'?t be countered\.\s*/, '').replace(/\n/g, ' ').trim());
+      const not = m ? m[1].split(/, | and /).map(x => x.replace(/^non/, '')).filter(Boolean) : null;
+      if (m && (!w || /^exile all /.test(w)) && not.every(t => ['creature', 'land', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker'].includes(t))) return set('hand_gy_all', { whose: 'target', not, dropText: true }); }
   }
   if (/^exile (?:one|it) face down/.test(w) && def && def.keywords && def.keywords.has && def.keywords.has('hideaway')) return set('hideaway');
   // a replacement's "instead" (rules.js reads the replacement; Dauthi Voidwalker, Rest in Peace)
@@ -655,7 +677,7 @@ function classify(e, rd, w, at, def, a) {
     // and exile it.": that player reveals that many (their pick), you choose among those (as Taster of Wares; the amount is the reveal's
     // "that many", the life paid: effects.js rd.revealN null)
     if (/^you choose one of them and exile it$/.test(w) && whose !== 'you' && /\bpay any amount of life\. target opponent reveals that many cards from their hand\. you choose one of them and exile it\b/.test(at)) return set('hand', { dropText: true, whose, chooser: 'you', n: 1, revealN: null });
-    const chooser = whose === 'you' ? 'owner' : /\byou choose\b|^you may exile a\b|^for each opponent, exile an? [a-z ]+ card they revealed this way\b/.test(w) || /\byou choose\b|\blook at target opponent's hand\b/.test(at) ? 'you' : 'owner';
+    const chooser = whose === 'you' ? 'owner' : /\byou choose\b|^you may exile a\b|^(?:if you do, )?choose an? [a-z ,]+ card from it and exile that card$|^for each opponent, exile an? [a-z ]+ card they revealed this way\b/.test(w) || /\byou choose\b|\blook at target opponent's hand\b/.test(at) ? 'you' : 'owner';
     const nm = /\bexiles? (\w+) cards?\b/.exec(w);
     const until = rd.until || (/\buntil (?:this|~)(?!\w)[a-z ]*? leaves the battlefield\b/.test(at) && /\bexile\b[^.]*\buntil\b/.test(at) ? 'leaves' : null);
     return set('hand', { dropText: /^(?:(?:a|an|one|two|three|that) )?(?:nonland |nonartifact, nonland |instant or sorcery |creature )?cards? (?:you choose|of their choice|from it)?$|^(?:a|an) nonland card$/.test(lc(f.text)) || !f.text || /^that player exiles (?:a|one) card from their hand\.?$/.test(lc(f.text)), whose, chooser, imprint, n: rd.n || (nm ? num(nm[1]) : null) || 1, anyNumber: /\bany number of cards\b/.test(w), all: /\bexile all (?:the )?cards from\b/.test(w), until, nonland: /\bnonland\b/.test(w + ' ' + lc(f.text)) });
@@ -764,6 +786,9 @@ function classify(e, rd, w, at, def, a) {
   // battlefield."): the tokens this permanent's own abilities made while it was on the battlefield (Game#createToken madeBySrc;
   // effects.js exile 'src_tokens'), only in a leaves-the-battlefield trigger of a card that makes tokens
   // (T326, Dance of Many: "create a token that's a copy of target nontoken creature" … "exile the token": one token, a copy)
+  // T326 (Tetravus): "you may exile any number of tokens created with this creature": the tokens this source made in its stint on the
+  // battlefield (effects.js exile 'src_tokens_any', o.madeBySrc), as many as its controller chooses (ctx.amount for "that many")
+  if (/^you may exile any number of tokens created with (?:this creature|~)$/.test(w)) return set('src_tokens_any', { may: true });
   if (/^exile (?:those|the) tokens?(?: when .+ leaves the battlefield)?$/.test(w) && a && a.trigger && a.trigger.event === 'ltb' && def && (def.abilities || []).some(x => x && x.trigger && x.trigger.event === 'etb' && (x.effects || []).some(y => y && (y.op === 'create_token' || (y.op === 'copy_permanent' && /\bcreate an? token\b/i.test((y.text || '') + ' ' + (x.text || ''))))))) return set('src_tokens');
   // T326 (Zuko, Conflicted): "Exile Zuko, then return him to the battlefield under an opponent's control": this permanent, back on an
   // opponent's battlefield (effects.js exile 'self_to_opp'; its gain_control is this reading's, read/gain_control.js)

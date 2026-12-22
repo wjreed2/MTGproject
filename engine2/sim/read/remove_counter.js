@@ -157,6 +157,9 @@ function readWords(s, e) {
   // permanents, as many as its controller chooses (none allowed); what follows counts them (ctx.removedCounters) ('among_any')
   // T326: "you may remove any number of +1/+1 counters from among creatures you control" (Galloping Lizrog): of the kind, from
   // its controller's creatures, as many as it chooses (none allowed); what follows counts them (ctx.removedCounters) ('among_own_any')
+  // T326 (Tetravus): "you may remove any number of +1/+1 counters from this creature": as many of its own as its controller chooses
+  // (effects.js remove_counter 'self_any': ctx.removedCounters for "that many"; the AI takes them all)
+  if ((m = new RegExp('^(?:you may )?remove any number of ' + KIND + ' counters from (?:~|this creature)$').exec(s))) return { form: 'kind', from: 'self_any', kind: m[1], n: 'any', upTo: true };
   if ((m = new RegExp('^remove any number of ' + KIND + ' counters from among creatures you control$').exec(s))) return { form: 'kind', from: 'among_own_any', kind: m[1], n: 'any', upTo: true, noun: 'creature' };
   if (/^remove any number of counters from among permanents on the battlefield$/.test(s)) return { form: 'any_kind', from: 'among_any', n: 'any', upTo: true };
   // T326 batch E (Rhys, the Evermore): "Remove any number of counters from target creature you control.": any kinds from that target,
@@ -176,6 +179,9 @@ function read(e, a, def) {
   // c5c34c (Dr. McCoy, Surly Surgeon): a destroy replacement's "instead remove all +1/+1 counters from it and all damage already dealt to
   // it is healed": Game#counterSave does it (counterSaveOf below), not a remove_counter that runs
   else if (a && a.kind === 'replacement' && counterSaveOf(def)) rd = { form: 'by', by: 'counter_save' };
+  // T326 (Spikeshell Harrier): "reduce that opponent's speed by 1. This effect can't reduce their speed below 1." after a bounce of an
+  // opponent's permanent: that player's speed (effects.js remove_counter 'speed_down'; the "if" before it is read/branch.js that_opp_speed_max)
+  else if (/^reduce that opponent'?s speed by 1\. this effect can'?t reduce their speed below 1\.?$/.test(lc(e.text || '').trim())) rd = { form: 'speed_down', n: 1, min: 1, condRead: false };
   // trip3 (Comet, Stellar Pup): a die result's loyalty change, "3 — [−1]" or "… then [−2]" after the damage: that many loyalty counters
   // from this planeswalker (the data's amount; a loyalty ability's own symbol, 606.4, as the put_counter "[+2]" beside it)
   else if (lc(e.counter_kind) === 'loyalty' && e.target && e.target.object && e.target.object.or_self && e.n && e.n.kind === 'fixed' && e.n.value > 0
@@ -212,6 +218,9 @@ function read(e, a, def) {
       else rd = { unread: words || lc(a && a.text) || '(no words)' };
     }
   }
+  // T326 (Giant Oyster): "When this creature leaves the battlefield or becomes untapped, remove all -1/-1 counters from the creature.":
+  // the creature its draw-step counters went on (effects.js remove_counter 'drained', put_counter 'drain_draw')
+  if (rd && rd.form === 'kind' && rd.from === 'it' && rd.n === 'all' && /^remove all \S+ counters from the creature\.?$/i.test(String(e.text || '').trim()) && a && /^when (?:this creature|~) leaves the battlefield or becomes untapped, /i.test(String(a.text || '').trim()) && def && (def.abilities || []).some(b => /\bat the beginning of each of your draw steps, put an? \S+ counter on that creature\b/i.test(String((b && b.text) || '')))) rd = Object.assign({}, rd, { from: 'drained' });
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;

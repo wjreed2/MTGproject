@@ -127,6 +127,15 @@ function read(e, a, def, cl) {
   const f0 = (e.target && e.target.object) || null;
   const key = own + '|' + at.length + '|' + ((e.target && e.target.who) || '') + '|' + JSON.stringify(f0 || null).length + '|' + String((e.condition && e.condition.text) || '').length + '|' + JSON.stringify(e.n || null);
   if (e.rd && (e.rd.key === key || (e.rd.form && e.rd.own === own && own))) return e.rd;
+  // T326 (Nettlevine Blight: Enchanted permanent has "At the beginning of your end step, sacrifice this permanent and attach Nettlevine
+  // Blight to a creature or land you control."): the holder sacrificed, then the Aura granting it moved onto one of that player's
+  // creatures or lands (chosen, not targeted: 303.4f) before it would go to the graveyard (effects.js 'self_move_grantor'; the attach
+  // under it is this reading's)
+  { const w0 = own || at.trim().replace(/^at the beginning of your end step, /, '').replace(/\.$/, '');
+    const m = /^sacrifice this permanent and attach (?!it\b|this\b)([a-z0-9' ,-]+?) to an? (creature or land|creature|land|permanent) you control$/.exec(w0);
+    if (m && a && Array.isArray(a.effects) && def && lc(def.name) === m[1].trim()) {
+      for (const x of a.effects) if (x && x !== e && x.op === 'attach') try { Object.defineProperty(x, 'rdBy', { value: 'sacrifice_forced', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+      e.rd = { key, own, words: w0, form: 'self_move_grantor', onto: m[2].split(' or ') }; return e.rd; } }
   // T82: words another part's reader plays (read/copy_permanent.js: the quoted ability of a token copy's exception, Electroduplicate)
   if (e.rdBy) { e.rd = { key, own, words: own, form: 'by', by: e.rdBy }; return e.rd; }
   // e2 (Whims of the Fates): "Starting with you, each player separates all permanents they control into three piles. Then each player
@@ -200,6 +209,9 @@ function classify(e, rd, w0, at, def, a) {
   // still legal as this ability resolves, that player simultaneously sacrifices the artifact and returns the artifact card to the
   // battlefield." (Goblin Welder): both targets this effect's own (effects.js 'swap'); the reanimate beside it is this one's
   { const m = SWAP.exec(at.replace(/\s+/g, ' ').trim()); if (m) return set('swap', { type: m[1] }); }
+  // T326 (Shape Anew): "The controller of target artifact sacrifices it, then reveals cards … until they reveal an artifact card": the
+  // reveal is the next step's own (read/reveal.js another player's until)
+  if (a && Array.isArray(a.effects) && (a.effects[a.effects.indexOf(e) + 1] || {}).op === 'reveal') w = w.replace(/^the controller of target ([a-z]+) sacrifices it, then reveals cards from the top of their library until they reveal an? [a-z]+ card$/, "target $1's controller sacrifices it");
   // c5 (Tyrannical Pitlord): "When this creature leaves the battlefield, sacrifice the chosen creature." the creature chosen as it
   // entered ("As this creature enters, choose another creature you control": Game#_entered obj.chosenPerm), if still that object
   if (/^(?:when this creature leaves the battlefield, )?sacrifice the chosen creature$/.test(w) && def && require('./choose').enterChoices(def).some(c => c && c.kind === 'own_creature')) return set('chosen_perm');
@@ -317,6 +329,10 @@ function classify(e, rd, w0, at, def, a) {
       }
       if ((m = /each player chooses an? (creature|planeswalker)(?: or (creature|planeswalker))? they control, then sacrifices the rest/.exec(s)))
         return set('rest', { who: 'each_player', keep: { n: 1, oneOf: true }, f: { types: [m[1], m[2]].filter(Boolean) } });
+      // T326 (Global Ruin): "each player chooses from the lands they control a land of each basic land type, then sacrifices the rest":
+      // as a party's, one land per basic land type kept (a land of two types keeps one place)
+      if (/\beach player chooses from the lands they control a land of each basic land type, then sacrifices the rest/.test(s))
+        return set('rest', { who: 'each_player', keep: { subs: ['plains', 'island', 'swamp', 'mountain', 'forest'] }, f: { types: ['land'] } });
       if (/\beach player chooses a party from among creatures they control, then sacrifices the rest/.test(s))
         return set('rest', { who: 'each_player', keep: { subs: ['cleric', 'rogue', 'warrior', 'wizard'] }, f: { types: ['creature'] } });
       if ((m = /\b(that player|target player|target opponent|each player|each opponent) chooses (up to )?(\w+) ([a-z ]+?) they control,? then sacrifices the rest/.exec(s))) {
@@ -362,6 +378,10 @@ function classify(e, rd, w0, at, def, a) {
   if (Array.isArray(e.sub) && e.sub.length && /\. if you do, [^.]+$/.test(w)) { w = w.replace(/\. if you do, [^.]+$/, ''); rd.ifDoSub = true; }
   // ---- lead-ins the flow reads, and timing ----
   w = w.replace(/^(?:if you do|if they do|when you do|then|and|if you lose the flip|if you win the flip|otherwise),? /, '').replace(/^(?:then )/, '');
+  // T326 (To the Slaughter): "Delirium — If …, instead that player sacrifices …": the branch's sacrifice in place of the one before it (runList's instead)
+  if (/^instead (?:that player|each player|each opponent|target player|target opponent) sacrifices\b/.test(w)) { w = w.slice(8); rd.instead = true; }
+  // (and "sacrifices a creature and a planeswalker of their choice": one of each kind, effects.js eachKinds)
+  { const ek = /\bsacrifices? an? ([a-z]+) and an? ([a-z]+) of their choice$/.exec(w); if (ek && ek[1] !== ek[2] && TYPES.includes(ek[1]) && TYPES.includes(ek[2])) rd.eachKinds = [ek[1], ek[2]]; }
   if (/^if [^,]+, (?:you may )?(?:[a-z' ]+ )?sacrific/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
   // a trigger head left in the clause ("at the beginning of your upkeep, sacrifice this creature")
   w = w.replace(/^(?:when|whenever|at the beginning of(?! (?:the|your) next (?:end step|upkeep|cleanup step), )|at end of)\b[^,]*, (?:if [^,]*, )?(?=(?:you may |then )?(?:sacrific\w*|each|target|that|its|any|defending|you|enchanted)\b)/, '');
@@ -390,6 +410,9 @@ function classify(e, rd, w0, at, def, a) {
     if (um0) return unread('punisher: ' + w); }
   // "unless …" is the flow's (runList reads the condition / oppTax); keep the clause before it
   { const um = / unless (.+)$/.exec(w); if (um) { rd.unless = um[1]; w = w.slice(0, um.index); } }
+  // T326 (Tariff): "… unless they pay that creature's mana cost": the chosen creature's own cost, paid by its controller instead (effects.js
+  // sacrifice_forced rd.payOwnCost; the AI pays when it can)
+  if (rd.unless && /^they pay that creature'?s mana cost$/.test(rd.unless.trim())) { rd.payOwnCost = true; rd.condRead = true; delete rd.unless; }
   if (rd.unless && /\bthat creature'?s mana cost\b/.test(rd.unless)) return unread('punisher: ' + w + ' unless ' + rd.unless);   // Tariff: the sacrificed creature's own cost (P33)
   if (/\bunless\b/.test(cond) && !rd.unless) rd.unless = cond.replace(/^unless /, '');
   // a second action the data holds as its own effect ("sacrifice it and draw two cards", "…, then draw a card")

@@ -320,7 +320,7 @@ function apply(g, n, src, rec, info) {
   // a new event starts with no shield applied; redirected damage carries the set of the event it came from
   const done = peek ? new Set() : info.redirected && info.pvApplied ? info.pvApplied : (info.pvApplied = new Set());
   const unprev = !!info.noPrevent || !!(g.table && g.table.unpreventable(src && src.home, combat, src));
-  const cands = all.filter(sh => !done.has(sh) && fits(g, sh, src, rec, combat, n) && (!unprev || sh.rd.redirect || (sh.rd.then && sh.rd.then.n === 1)) && !(info.noRedirect && sh.rd.redirect));   // (e3 noRedirect: Lava Burst's damage to a creature)
+  const cands = all.filter(sh => !done.has(sh) && fits(g, sh, src, rec, combat, n) && (!unprev || sh.rd.redirect || sh.rd.mirror || (sh.rd.then && sh.rd.then.n === 1)) && !(info.noRedirect && sh.rd.redirect));   // (e3 noRedirect: Lava Burst's damage to a creature)
   const affected = rec.obj ? ctlOf(g, rec.obj) : rec.pl;
   cands.sort((a, b) => rank(a) - rank(b) || (a.h === affected ? 0 : 1) - (b.h === affected ? 0 : 1));   // the affected player's own first
   while (n > 0 && cands.length) {
@@ -333,6 +333,9 @@ function apply(g, n, src, rec, info) {
     done.add(sh);
     if (!fits(g, sh, src, rec, combat, n)) continue;
     const rd = sh.rd, take = takes(sh, n);
+    // T326 (Eye for an Eye): a replacement that prevents nothing: the damage is dealt, and the rider deals that much again (615 no;
+    // 614: so "can't be prevented" does not stop it)
+    if (rd.mirror) { if (peek) continue; used(sh, n); g.note(`    ${sh.obj && sh.obj.def ? sh.obj.def.name : 'a replacement'}: ${n} damage to ${nameOf(g, rec)}, and that much to the source's controller`); rider(g, sh, n, src, rec); continue; }
     if (rd.redirect) {
       const to = redirectTo(g, sh, src, rec);
       if (!to || !(take > 0) || (to.obj && to.obj === rec.obj) || (to.pl && to.pl === rec.pl)) continue;

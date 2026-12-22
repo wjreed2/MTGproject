@@ -116,7 +116,7 @@ function read(e, a, def) {
  * plain card type (or "another", "two", "a nontoken ...") is not this reading.
  */
 const PE_TYPE = '(?:artifact|creature|land|enchantment|planeswalker|permanent)';
-const PE_WAY = '(sacrifice|discard) (?:an?|one) (' + PE_TYPE + '(?: card)?|card)';
+const PE_WAY = '(sacrifice|discard) (?:an?|one) (' + PE_TYPE + '(?: card)?|(?:nonland )?card)';   // (T326 Bullseye, Death Dealer: "discard a nonland card": effects.js payEither)
 const PE_RE = new RegExp('(?:^|[,.:] )you may ' + PE_WAY + ' or ' + PE_WAY + '(?:\\.|$)');
 // T326: "sacrifice a permanent unless you discard a card" (Bebop & Rocksteady): the same two ways, one of them REQUIRED (no
 // declining: effects.js payEither ways.must); the "unless" way first
