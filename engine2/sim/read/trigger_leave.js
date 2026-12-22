@@ -168,6 +168,8 @@ function readHead1(text, def, ev) {
   // half is read/trigger_cast_spell.js's record)
   // (T326, Kratos, Stoic Father: "Whenever you attack with one or more Gods and whenever a God dies": the attack half is its own record)
   { const km = /^whenever you attack with [a-z ]+? and (whenever (?:a|an|another) [a-z]+ dies(?:,.*)?)$/.exec(l); if (km) { rd.pair = 'attack'; l = km[1]; } }
+  // trip3 (Bartered Cow): "When this creature dies and when you discard this card, …": the discard half is read/trigger_discard.js's record
+  { const dm = /^(when this [a-z]+ dies) and when you discard (?:this card|~)(,.*)?$/.exec(l); if (dm) { rd.pair = 'discard'; l = dm[1] + (dm[2] || ''); } }
   { const pm = /^(when(?:ever)?) (?:you cycle (?:this card|~)|you cast (?:this spell|~)|this [a-z]+ enters|~ enters|an opponent casts a spell during your turn) and when(?:ever)? (.*)$/.exec(l); if (pm) { rd.pair = /cycle/.test(l.slice(0, 30)) ? 'cycle' : /an opponent casts/.test(l.slice(0, 30)) ? 'opp_cast' : /cast/.test(l.slice(0, 30)) ? 'cast' : 'etb'; l = pm[1] + ' ' + pm[2]; } }
   // the head ends at the first comma after its verb ("whenever another Goblin, Orc, or Army you control dies, …")
   let head; { const ps = l.split(/,\s/); let i = 0; head = ps[0]; while (!LEAVE_VERB.test(head) && i + 1 < ps.length) head += ', ' + ps[++i]; if (!LEAVE_VERB.test(head)) head = ps[0]; }
@@ -225,6 +227,12 @@ function readHead1(text, def, ev) {
   // "this creature enters or dies", "this creature enters or leaves the battlefield", "phases out or leaves"
   { const x = /^(.+?) (enters(?: the battlefield)?|phases out|is turned face up|attacks|blocks|deals combat damage to a player|transforms into [a-z ,'-]+?) or$/.exec(subj);
     if (x) { rd.pair = x[2] === 'phases out' ? 'phase_out' : x[2] === 'is turned face up' ? 'turned_face_up' : /^attacks/.test(x[2]) ? 'attack' : /^blocks/.test(x[2]) ? 'block' : /^deals/.test(x[2]) ? 'deal_combat_damage' : /^transforms/.test(x[2]) ? 'transforms' : 'etb'; subj = x[1]; } }
+  // trip3 (Merieke Ri Berit): "When ~ leaves the battlefield or becomes untapped, …": the untapped half is its own becomes_untapped
+  // record (read/trigger_becomes_untapped.js); this record is the leaving
+  if (/^ or becomes untapped$/.test(tail) && /^leaves? the battlefield$/.test(verb) && def && (def.triggers || []).some(r => r && r.a && r.a.trigger && r.a.trigger.event === 'becomes_untapped' && lc(r.a.text) === lc(text))) { rd.pair = 'becomes_untapped'; tail = ''; }
+  // trip3 (The Pandorica): "When ~ becomes untapped or leaves the battlefield, …": the untapped half is its own becomes_untapped record
+  { const x = /^(~|this [a-z]+) becomes untapped or$/.exec(subj);
+    if (x && /^leaves? the battlefield$/.test(verb) && !tail.trim() && !rd.pair && def && (def.triggers || []).some(r => r && r.a && r.a.trigger && r.a.trigger.event === 'becomes_untapped' && lc(r.a.text) === lc(text))) { rd.pair = 'becomes_untapped'; subj = x[1]; } }
   // T326 batch E (Jerren, Corrupted Bishop): "Whenever ~ enters or another nontoken Human you control dies": the dies half is the
   // other subject's (the enters half is its own etb record)
   { const x = /^(?:~|this creature) enters(?: the battlefield)? or ((?:another|an?) [a-z ]+)$/.exec(subj); if (x && /^(dies|die)$/.test(verb) && !rd.pair) { rd.pair = 'etb'; subj = x[1]; } }   // (e2 Carth the Lion: "or a planeswalker you control dies")
@@ -237,6 +245,9 @@ function readHead1(text, def, ev) {
   // T326 (Dance of Many: "When this enchantment enters, create a token that's a copy of target nontoken creature. … When the token leaves
   // the battlefield, sacrifice this enchantment."): a token this permanent made while on the battlefield now (Game#createToken madeBySrc)
   if (subj === 'the token' && /leave/.test(verb) && !tail.trim() && def && (def.abilities || []).some(x => x && x.trigger && x.trigger.event === 'etb' && (x.effects || []).some(y => y && (y.op === 'create_token' || y.op === 'copy_permanent')) && /\bcreate an? token\b/i.test(String(x.text || '')))) { rd.srcToken = true; rd.hear = ['ltb']; return rd; }
+  // trip3 (Zenos yae Galvus): "When the chosen creature leaves the battlefield, …": the creature its enters trigger chose (read/choose.js
+  // opp_keep_creature: obj.chosenPerm), that object only (400.7)
+  if (subj === 'the chosen creature' && /leave/.test(verb) && !tail.trim() && def && /\bchoose a creature an opponent controls\b/i.test(String(def.text || ''))) { rd.chosenPerm = true; rd.hear = ['ltb']; return rd; }
   if (/^(dies|die)$/.test(verb)) rd.hear = ['dies'];
   else if (/leave/.test(verb)) rd.hear = ['ltb'];
   else {
@@ -451,6 +462,7 @@ function fits(g, rd, evt, src, F, event) {
   if (rd.linked) return (!rd.hear || rd.hear.includes(event)) && !!o.putWith && o.putWith.src === src && o.putWith.entry === ((src && src.bfEntries) || 0);   // e2 (Havengul Mystery)
   if (rd.orCommand && event === 'ltb') { if (evt.to !== 'command' || evt.died) return false; return fits(g, Object.assign({}, rd, { orCommand: false, hear: ['ltb'] }), evt, src, F, event); }   // T326 (Reyhan)
   if (!rd.hear || !rd.hear.includes(event)) return false;
+  if (rd.chosenPerm) { const cp = src && src.chosenPerm; return !!cp && cp.o === o && (o.moves || 0) <= cp.moves + 1; }   // trip3 (Zenos)
   if (rd.srcToken) return !!o.isToken && !!src && o.madeBySrc === src && o.madeBySrcMoves === (src.moves || 0);   // T326 (Dance of Many)
   // put into a graveyard: a token reaches it from the battlefield (704.5d) and is heard as 'dies'; a card as 'to_graveyard'
   if (rd.from && rd.from !== 'battlefield' && event === 'dies' && !o.isToken) return false;

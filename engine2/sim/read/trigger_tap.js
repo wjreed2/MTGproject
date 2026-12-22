@@ -35,7 +35,9 @@ function headOf(text, def) {
     for (const n of names(def)) l = l.split(n).join('~');
     const c = /\bwhenever ((?:this creature|~) (?:saddles a mount or )?crews a vehicle(?: during your main phase)?),/.exec(l);   // T326 batch 11
     if (c) return c[1].trim();
-    const m = /\bwhen(?:ever)? ([^,.]*?\b(?:become?s? (?:un)?tapped|is tapped for mana|taps? [^,.]* for mana)[^,.]*|you tap (?:an?|one or more) untapped [^,.]*)/.exec(l);
+    const sd = /\bwhenever ((?:this creature|~) becomes saddled for the first time each turn),/.exec(l);   // trip3 (Stubborn Burrowfiend)
+    if (sd) return sd[1].trim();
+    const m = /\bwhen(?:ever)? ([^,.]*?\b(?:become?s? (?:un)?tapped|is tapped for mana|taps? [^,.]* for mana)[^,.]*|you tap (?:an?|one or more) untapped [^,.]*|you untap one or more permanents during your untap step)/.exec(l);   // (T326 The Millennium Calendar: the last)
     if (m) return m[1].trim();
   }
   return null;
@@ -45,10 +47,13 @@ function headOf(text, def) {
 function readPerm(s) {
   // T326 batch K (Mine Layer): "a land with a mine counter on it": one with a counter of that kind on it (p.counter)
   let ctr = null; { const cm = /^(.+?) with an? ([a-z+/0-9-]+) counter on it$/.exec(s); if (cm) { ctr = cm[2]; s = cm[1]; } }
+  // e3 (Roots of Life): "a land of the chosen type an opponent controls": of the basic land type its source chose as it entered (p.chosenLand)
+  let chosenLand = false; { const cm = /^(an? land) of the chosen type( you control| an opponent controls)?$/.exec(s); if (cm) { chosenLand = true; s = cm[1] + (cm[2] || ''); } }
   const m = /^(another |an? )([a-z -]+?)( you control| an opponent controls)?$/.exec(s);
   if (!m) return null;
   const p = { types: [], subs: [], whose: m[3] ? (/you/.test(m[3]) ? 'you' : 'opp') : 'any' };
   if (ctr) p.counter = ctr;
+  if (chosenLand) p.chosenLand = true;
   if (/another/.test(m[1])) p.other = true;
   let or = false;
   for (const w of m[2].replace(/,/g, ' ').trim().split(/\s+/)) {   // (e2 Keeper of Progenitus: "a Mountain, Forest, or Plains": any of them)
@@ -87,6 +92,27 @@ function readHead(text, def, ev) {
     Object.defineProperty(rd, 'head', { value: h, enumerable: false, configurable: true });
     return rd;
   }
+  // c5c34c (Agent Maria Hill): "Whenever ~ becomes tapped to pay a teamwork cost": Game#cast emits 'teamwork_tap' { obj } for each creature
+  // it taps for a spell's teamwork (read/cost.js opt_kw 'teamwork')
+  if (ev === 'becomes_tapped' && /^(?:this creature|~) becomes tapped to pay a teamwork cost$/.test(r)) {
+    rd.self = true; rd.hear = ['teamwork_tap'];
+    Object.defineProperty(rd, 'head', { value: h, enumerable: false, configurable: true });
+    return rd;
+  }
+  // trip3 (Stubborn Burrowfiend): "Whenever this creature becomes saddled for the first time each turn": Game#saddle emits 'saddled'
+  // only the first time this permanent is saddled in a turn
+  if (ev === 'becomes_tapped' && /^(?:this creature|~) becomes saddled for the first time each turn$/.test(r)) {
+    rd.self = true; rd.hear = ['saddled']; rd.saddled = true;
+    Object.defineProperty(rd, 'head', { value: h, enumerable: false, configurable: true });
+    return rd;
+  }
+  // c5 (Encumbered Reejerey): "Whenever this creature becomes tapped while it has a -1/-1 counter on it": only while the source
+  // has a counter of that kind as it becomes tapped (fits: src.counters)
+  if (ev === 'becomes_tapped' && (x = /^(?:this creature|~) becomes tapped while it has an? ([a-z+\/0-9-]+) counter on it$/.exec(r))) {
+    rd.self = true; rd.whileCtr = x[1];
+    Object.defineProperty(rd, 'head', { value: h, enumerable: false, configurable: true });
+    return rd;
+  }
   if ((x = / during your (turn|untap step)$/.exec(r))) { rd.during = x[1] === 'turn' ? 'your_turn' : 'untap_step'; r = r.slice(0, x.index); }
   if (ev === 'tapped_for_mana') {
     if ((x = /^(you|an opponent|a player) taps? (.+) for mana$/.exec(r))) {
@@ -101,6 +127,10 @@ function readHead(text, def, ev) {
     // creatures your opponents control" (Sharae: once per batch, 603.2c): a permanent of an opponent's that became tapped by a
     // spell or ability you control (effects.js tapUntap hands the event its tapper). Only an opponent's permanent: a cost of
     // yours that taps your own (crew, convoke, {T}) carries no tapper, so "you control" stays unread.
+    // T326 (The Millennium Calendar): "Whenever you untap one or more permanents during your untap step, put that many …": once for
+    // the untap step's batch of your permanents (603.2c), "that many" its size (Game#untapEmit evt.amount)
+    if (ev === 'becomes_untapped' && rd.during === 'untap_step' && /^you untap one or more permanents$/.test(r)) { rd.perm = readPerm('a permanent you control'); rd.some = true; rd.untapCount = true; }
+    else
     if (ev === 'becomes_tapped' && (x = /^you tap (an?|one or more) untapped (.+)$/.exec(r))) {
       const p = readPerm('a ' + x[2].replace(/ your opponents control$/, ' an opponent controls').replace(/\b([a-z]+)s(?= an opponent controls$)/, '$1'));
       if (!p || p.whose !== 'opp' || rd.during) return { unread: h };
@@ -146,7 +176,8 @@ function read(rec, def) {
   const rd = readHead(rec.a.text, def, tr.event);
   // an intervening "if" (603.4) stays the trigger's condition: Game#_triggerCtx / _resolveTrigger check it on trigger and resolution
   if (!rd.unread && tr.condition && tr.condition.text && /^if\b/.test(lc(tr.condition.text).trim()) && !require('./branch').isRead(tr.condition)) rd.unread = 'condition: ' + lc(tr.condition.text);
-  if (!rd.unread && tr.condition && tr.condition.text && !/^if\b/.test(lc(tr.condition.text).trim())) { if (condRestated(tr, rd.head)) rd.condRead = true; else rd.unread = 'condition: ' + lc(tr.condition.text); }
+  if (!rd.unread && rd.whileCtr && tr.condition && lc(tr.condition.text).trim().replace(/[.,]$/, '') === 'while it has a' + (/^[aeiou]/.test(rd.whileCtr) ? 'n ' : ' ') + rd.whileCtr + ' counter on it') rd.condRead = true;   // (c5: the head's own "while", read above)
+  else if (!rd.unread && tr.condition && tr.condition.text && !/^if\b/.test(lc(tr.condition.text).trim())) { if (condRestated(tr, rd.head)) rd.condRead = true; else rd.unread = 'condition: ' + lc(tr.condition.text); }
   // T14: a mana-adding "tapped for mana" trigger is a triggered mana ability (605.1b) that cards.js reads as the source's
   // manaBonus (read/add_mana.js bonusHead + bonus: which permanent, whose, monarch, {C}, the chosen colour) and Game#sources
   // applies as the mana is made, never through the stack: read when that reading reads it whole (hear nothing here)
@@ -176,6 +207,7 @@ function objFits(G, rd, o, src, F) {
   if (p.subs.length && !p.subs.some(s => F.hasSub(H, o, s))) return false;
   if (p.nonbasic && d.supertypes && d.supertypes.has('basic')) return false;
   if (p.counter && !(((o.counters || {})[p.counter] || 0) > 0)) return false;
+  if (p.chosenLand && !(src && src.chosenLandType && F.hasSub(H, o, src.chosenLandType))) return false;
   if (p.snow && !(d.supertypes && d.supertypes.has('snow'))) return false;
   if (p.nontoken && o.isToken) return false;
   return true;
@@ -184,12 +216,15 @@ function objFits(G, rd, o, src, F) {
 function fits(G, rd, evt, src, F, event) {
   if (!rd.hear.includes(event)) return false;
   if (event === 'etb' || event === 'ltb') return evt.obj === src;
+  if (event === 'saddled') return !!rd.saddled && evt.obj === src;
+  if (event === 'teamwork_tap') return evt.obj === src;   // c5c34c (Agent Maria Hill)
   if (event === 'crews') return !!rd.crews && evt.crewer === src && (evt.kind === 'crew' || rd.crews.saddle) && (!rd.crews.main || (/^main/.test(G.phase || '') && (!G.table || G.table.active === G)));
   const o = evt.obj, H = (o && o.home) || G;
   if (rd.by === 'you' && H !== G) return false;
   if (rd.by === 'opp' && H === G) return false;
   if (rd.tapper === 'you' && evt.tapper !== G) return false;   // T250: tapped by a spell or ability G controls
   if (!objFits(G, rd, o, src, F)) return false;
+  if (rd.whileCtr && !(((src.counters || {})[rd.whileCtr] || 0) > 0)) return false;
   if (rd.during) {
     const A = G.table ? G.table.active : G;
     if (A !== G) return false;

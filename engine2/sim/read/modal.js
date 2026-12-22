@@ -120,12 +120,19 @@ function readHead(head, n) {
   for (const s of ss.slice(1)) {
     if (/^you may choose the same mode more than once$/.test(s)) { out.repeat = true; continue; }
     if (/^activate only\b/.test(s)) continue;
+    // T326 (Gnostro, Voice of the Crags): "Choose one. X is the number of spells you've cast this turn.": the modes' X, counted as the
+    // mode is chosen (read/amount.js; effects.js pickModes ctx.x)
+    if ((m = /^x is (the (?:number|amount) of .+)$/.exec(s))) { const q = { kind: 'variable', formula: m[1] }, A = require('./amount').read(q); if (A && !A.unread) { out.xIs = q; continue; } }
     // e2 (Call Damage Control): "Choose up to two. Return those cards from your graveyard to your hand." the modes are the cards
     // ("• Target artifact card."); the data files each mode as that return (checked by the caller: out.returnThose)
     if (/^return those cards from your graveyard to your hand$/.test(s)) { out.returnThose = true; continue; }
     // T326 day A (Outlaws' Merriment): "Create a red and white creature token with those characteristics." the modes are the
     // tokens' characteristics; the data's modes are those create_token effects, each whole (colours included)
-    if (/^create an? [a-z ]+ creature token with those characteristics$/.test(s)) continue;
+    if (/^create an?(?: [a-z ]+)? creature token with those characteristics$/.test(s)) continue;   // (c5c34c Genku, Future Shaper: no colours named)
+    // trip3 (Wild Shape): "Until end of turn, target creature you control has that base power and toughness, becomes that creature
+    // type, and gains that ability." the modes are the shapes ("• 1/3 Turtle with hexproof."); cards.js gives each mode that
+    // creature's change (change_type shape) and the keyword on that same creature
+    if (/^until end of turn, target creature you control has that base power and toughness, becomes that creature type, and gains that ability$/.test(s)) continue;
     // "Each mode must target a different player." (Balor, Shadrix Silverquill): announce keeps each mode's player apart
     if (/^each mode must target a different player$/.test(s)) { out.diffPlayer = true; continue; }                                    // the activated reader's (read/activated.js)
     // T326 (Typhoid Mary, Fractured): "Choose one at random. If you discarded a card this turn, you choose one instead." the random
@@ -151,6 +158,16 @@ function readHead(head, n) {
   // T326 (Hawkeye, Master Marksman): "you may pay {1} up to three times. When you do, choose up to that many —": the same count,
   // the payment read as it resolves (effects.js: the modal's own payment, then the reflexive step)
   if (out.maxX && /\byou may pay (?:\{[^}]+\})+ up to (?:two|three|four|five) times\. when you do, choose up to that many\s*[—–]?\s*$/i.test(String(head || "").trim())) { delete out.maxX; out.maxPaid = true; out.paysOwn = true; }
+  // c5c34c (Riku of Many Paths): "choose up to X, where X is the number of times you chose a mode for that spell": the triggering
+  // spell's modes chosen as it was cast (Game#cast obj.castModes; effects.js modeCount)
+  if (out.maxX && /\bchoose up to x, where x is the number of times you chose a mode for that spell\s*[—–]?\s*$/i.test(String(head || "").trim())) { delete out.maxX; out.maxSpellModes = true; }
+  // T326 (Bumi, King of Three Trials): "choose up to X, where X is the number of Lesson cards in your graveyard —": X counted as the modes
+  // are chosen (read/amount.js; effects.js modeCount maxQ)
+  if (out.maxX) { const xm = /\bchoose up to x, where x is ([^—–]+?)\s*[—–]?\s*$/i.exec(String(head || '').trim());
+    if (xm) { const q = { kind: 'variable', formula: xm[1].trim() }; if (require('./amount').read(q) && !require('./amount').read(q).unread) { delete out.maxX; out.maxQ = q; } } }
+  // e3 (The Ruinous Wrecking Crew): "When ~ enters, choose up to X —": X as the permanent was cast (107.3m; effects.js modeCount
+  // the source's xPaid)
+  if (out.maxX && /^when (?:~|[^,]+?) enters, choose up to x\s*[—–]?\s*$/i.test(String(head || '').trim())) { delete out.maxX; out.maxXPaid = true; }
   if (out.maxX) return { unread: head, part: 'amounts (P35): choose up to X' };
   return out;
 }
@@ -160,7 +177,12 @@ function readChoice(e, words) {
   const w = lc(words).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
   const opts = e.modes.options;
   if (opts.every(o => Array.isArray(o) && o.length === 1 && o[0] && o[0].op === 'add_mana')) return { form: 'mana' };
+  // c5c34c (Curse of Inertia): "that attacking player may tap or untap target permanent of their choice": the attacking player's pick (effects.js atk_toggle)
+  if (opts.length === 2 && /^that attacking player may tap or untap target permanent of their choice\.?$/.test(w)) return { form: 'atk_toggle', asksMay: true };
   if (opts.length === 2 && /\btap or untap\b/.test(w) && !/\b(?:that|attacking) player may\b/.test(w)) return { form: 'choice' };
+  // e3 (Cloak and Dagger, Entwined): "You may exile a nonland card from their hand or the chosen creature until ~ leave the battlefield."
+  // filed as two exiles (each read/exile.js 'leaves'): one of them, or neither (rd.may), chosen as it resolves
+  if (opts.length === 2 && /^you may exile a nonland card from their hand or the chosen creature until [a-z' ,]+ leaves? the battlefield\.?$/.test(w) && opts.every(o => [].concat(o).length === 1 && [].concat(o)[0] && [].concat(o)[0].op === 'exile')) return { form: 'choice', may: true };
   // "Choose artifact, creature, or land. Tap all untapped permanents of the chosen type target player controls, or untap all tapped
   // permanents of that type that player controls." (Turnabout): the card type first (src.chosenCardType, filter.js "of the chosen
   // type"), then one of the two
@@ -280,6 +302,19 @@ function readAll(e, text, def) {
     if (kinds && n === kinds.length && o.every((l, i) => l.length === 1 && l[0] && l[0].op === 'put_counter' && lc(l[0].counter_kind || '') === kinds[i])) {
       for (const x of o.flat()) if (x && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
       return { form: 'kw_counter_on_it', kinds, modes: null }; } }
+  // trip3 (Lavabrink Floodgates): "At the beginning of each player's upkeep, that player may put a doom counter on this artifact or
+  // remove a doom counter from it." filed as a put mode and a remove mode: the upkeep's player chooses one or neither (effects.js
+  // 'ctr_toggle')
+  { const o = e.modes.options.map(x => [].concat(x)), m = /^that player may put an? ([a-z]+) counter on (?:this [a-z]+|~) or remove an? ([a-z]+) counter from it\.?$/.exec(lc(et || text).trim());
+    if (m && m[1] === m[2] && n === 2 && o[0].length === 1 && o[1].length === 1 && o[0][0] && o[0][0].op === 'put_counter' && o[1][0] && o[1][0].op === 'remove_counter' && o.every(l => lc(l[0].counter_kind || '') === m[1])) {
+      for (const x of o.flat()) if (x && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
+      return { form: 'ctr_toggle', kind: m[1], modes: null, mayWords: 'that player may put or remove a ' + m[1] + ' counter' }; } }
+  // trip3 (Marina Vendrell): "Lock or unlock a door of target Room you control." filed as a lock mode (tap) and an unlock mode (untap):
+  // not modes, one target Room; which door is locked or unlocked is chosen as it resolves (effects.js 'room_door'; 709.5)
+  { const o = e.modes.options.map(x => [].concat(x));
+    if (/^lock or unlock a door of target room you control\.?$/.test(lc(et || text).trim()) && n === 2 && o.every(l => l.length === 1 && l[0] && (l[0].op === 'tap' || l[0].op === 'untap'))) {
+      for (const x of o.flat()) if (x && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
+      return { form: 'room_door', modes: null }; } }
   // e2 (Staff Room): "Whenever a creature you control deals combat damage to a player, turn that creature face up or put a +1/+1
   // counter on it." filed as two modes (transform_flip, put_counter): the creature of the event (effects.js 'faceup_or_counter')
   { const o = e.modes.options.map(x => [].concat(x));
@@ -431,13 +466,25 @@ function readAll(e, text, def) {
   // one of the two as it resolves (each opponent in turn order), "that player" / "they" in the options being that player
   if (!ws && n === 2) {
     // (Sycorax Commander: the whole trigger's words, an ability word and the trigger head before the choice)
-    const vw = lc(et || text).trim().replace(/^(?:[a-z' ]+ — )?(?:when|whenever) [^,—]+, (?=(?:each opponent|that player) faces a villainous choice — )/, '');
+    const vw = lc(et || text).trim().replace(/^(?:[a-z' ]+ — )?(?:when|whenever) [^,—]+, (?=(?:each opponent|that player|defending player) faces a villainous choice — )/, '');
+    // c5c34c (Hunted by The Family): "Choose up to four target creatures you don't control. For each of them, that creature's controller
+    // faces a villainous choice — That creature becomes …, or you create a token that's a copy of it.": each target's controller faces
+    // it, "that creature" / "it" that target (effects.js faces 'each_target'); the becomes step read with its own words (read/change_type.js)
+    if (e.target && e.target.n_targets && /^choose up to (?:one|two|three|four|five) target creatures you don'?t control\. for each of them, that creature'?s controller faces a villainous choice — [^.]*?, or [^.]*?\.?$/.test(lc(et || text).trim())) {
+      const CT = require('./change_type'); let ok = true;
+      for (const o of e.modes.options) for (const x of [].concat(o)) if (x && x.op === 'set_pt') {
+        const r = CT.read(x, { text: x.text || '', effects: [x], kind: 'activated' }, def); if (!r || r.unread || r.form !== 'shape' || !r.scope || r.scope.k !== 'it') ok = false; }
+      if (ok) return { form: 'villain', faces: 'each_target', modes: null };
+    }
+    // T326 (Midnight Crusader Shuttle): "defending player faces …" with a sentence after the choice ("If you gain control of a creature this
+    // way, …"): the attacker's defending player (effects.js faces 'defending')
+    if (/^defending player faces a villainous choice — [^.]*?, or [^.]*?\.(?: if you gain control of a creature this way, [^.]*\.)?$/.test(vw) && e.modes.options.every(o => [].concat(o).length && [].concat(o).every(x => x && x.op))) return { form: 'villain', faces: 'defending', modes: null };
     const m = /^(?:then )?(each opponent|that player) faces a villainous choice — (?:[^.]*?), or (?:[^.]*?)\.?$/.exec(vw);
     if (m && !/\btarget\b/.test(lc(et || text)) && e.modes.options.every(o => [].concat(o).length && [].concat(o).every(x => x && x.op))) return { form: 'villain', faces: m[1] === 'each opponent' ? 'each_opp' : 'that', modes: null };
     // T198: "Then target opponent faces …" (Great Intelligence's Plan: the opponent is a target, chosen as the spell is cast), "each
     // opponent who lost N or more life this turn faces …" (Davros), "<Target creature's owner shuffles it …>, then faces …" (This
     // Is How It Ends: no subject of its own, the owner of what the effect before it targeted, maybe yourself)
-    const w2 = lc(et || text).trim(), opts = e.modes.options.every(o => [].concat(o).length && [].concat(o).every(x => x && x.op));
+    const w2 = lc(et || text).trim().replace(/^[ivx]+(?:, [ivx]+)* — /, ''), opts = e.modes.options.every(o => [].concat(o).length && [].concat(o).every(x => x && x.op));
     const m2 = opts && /^(?:then )?(target opponent|each opponent who lost (\d+) or more life this turn|faces) (?:faces )?a villainous choice — (?:[^.]*?), or (?:[^.]*?)\.?$/.exec(w2.replace(/^then faces /, 'faces '));
     // T326 (The Master, Gallifrey's End): "choose an opponent with the most life among your opponents. That player faces …": that one (a tie: you choose)
     if (opts && /^(?:you may )?(?:then )?choose an opponent with the most life among your opponents\. that player faces a villainous choice — (?:[^.]*?), or (?:[^.]*?)\.?$/.test(w2) && !/\btarget\b/.test(w2)) return { form: 'villain', faces: 'most_life', modes: null };
@@ -511,7 +558,10 @@ function readAll(e, text, def) {
   // Tiered (702.183): "• Fire — {0} — Fire Magic deals 1 damage …": exactly one mode, its cost paid with the cast
   if ((!cost || cost === 'tiered') && (kws.has('tiered') || /^\s*tiered\b/i.test(head))) {
     const tw = tierWords(ws);
-    if (tw && !/\bchosen\b/i.test(head.replace(/\([^)]*\)/g, ' '))) return { form: 'modes', modes: tw.map(readMode), min: 1, max: 1, chooser: 'you', repeat: false, unchosen: null, more: null, cost: 'tiered', at: 'cast', diffNames };
+    // c5c34c (Vincent's Limit Break): "… and has the chosen base power and toughness. • Galian Beast — {0} — 3/2.": each tier is
+    // only a size; the mode's set_pt reads it (read/set_pt.js tier_pt: the head's target, until end of turn)
+    const tierPt = tw && tw.every(w => /^\d+\/\d+\.?$/.test(w)) && /\bhas the chosen base power and toughness\.?\s*$/i.test(head.replace(/\([^)]*\)/g, ' ').trim());
+    if (tw && (tierPt || !/\bchosen\b/i.test(head.replace(/\([^)]*\)/g, ' ')))) return { form: 'modes', modes: tw.map(readMode), min: 1, max: 1, chooser: 'you', repeat: false, unchosen: null, more: null, cost: 'tiered', at: 'cast', diffNames };
     return { form: 'unread', modes: ws.map(readMode), unread: head || text, part: 'keyword:tiered', parked: false };
   }
   const modes = ws.map(readMode);

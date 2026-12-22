@@ -28,6 +28,7 @@
  *              roll { sides }                         "Roll a d8" (e2: the result is obj.costRoll)
  *              energy { n }                           "Pay {E}{E}"
  *              life { n } | life_identity             "Pay 2 life" written in the words; War Room's identity count
+ *              life_hand                               "Pay 1 life for each card in your hand" (Hand of Vecna)
  *              craft_art | exile_art_x                Craft-with-artifact backs; Fabrication Foundry
  *              exhaust | waterbend | boast            the ability word written as a cost
  *   rd.counter  a.cost.remove_counter read: { n, kind, any, all, energy } (kind 'any' = a counter of any kind) — only from
@@ -93,10 +94,15 @@ const GY_KINDS = new Set(['creature', 'artifact', 'land', 'enchantment', 'instan
 function costPart(p, selfName) {
   // (P24) a granted ability's cost naming the permanent that gives it (read/grant_ability.js abilityOf words it so)
   if (/^sacrifice the granting permanent$/.test(String(p).trim())) return { k: 'sac_granter' };
+  // e3e415 (Back from the Brink): "Exile a creature card from your graveyard and pay its mana cost": that card's mana cost added to
+  // the ability's (Game#activatable gyPay: the AI the costliest it can afford), the card exiled as it is paid (ctx.exiledWay)
+  { const gp = /^exile an? (creature|artifact|enchantment|land|planeswalker) card from your graveyard and pay its mana cost$/i.exec(String(p).trim()); if (gp) return { k: 'gy_paycost', kind: gp[1].toLowerCase() }; }
   if (/^unattach the granting permanent$/.test(String(p).trim())) return { k: 'unattach_granter' };
   // e2 (Captain America, First Avenger): "Unattach an Equipment from <this creature>": one Equipment attached to it (Game#activatable;
   // the effect's "that Equipment" is it: ctx.unattachedEq)
   { const um = /^unattach an equipment from (.+)$/i.exec(String(p).trim()); if (um) { const w = um[1].toLowerCase(), nm = String(selfName || '').toLowerCase(); if (w === '~' || w === 'this creature' || w === 'this permanent' || (nm && (w === nm || w === nm.split(',')[0].trim()))) return { k: 'unattach_eq' }; } }
+  // T326 (Sunforger): "Unattach this Equipment": the cost is that it is attached now and comes off (Game#activatable unattachSelf)
+  if (/^unattach (?:this equipment|~)$/i.test(String(p).trim()) || (selfName && String(p).trim().toLowerCase() === 'unattach ' + String(selfName).toLowerCase())) return { k: 'unattach_self' };
   if (/^exile the granting permanent$/.test(String(p).trim())) return { k: 'exile_granter' };
   if (/^tap the granting permanent$/.test(String(p).trim())) return { k: 'tap_granter' };   // T326 (Fishing Pole: "Tap Fishing Pole")   // T42: The Dominion Bracelet
   const s = p.toLowerCase().replace(/[.]+$/, '').trim();
@@ -156,6 +162,8 @@ function costPart(p, selfName) {
   }
   // T326: "Discard a legendary card with the same name as a legendary permanent you control" (Key to the Side-Door): a duplicate of a
   // legend you have out (Game#activatable discard_kind sameLegend)
+  // c5 (Sphinx of the Chimes): "Discard two nonland cards with the same name": a pair of one name (Game#activatable discard_kind sameName)
+  if (s === 'discard two nonland cards with the same name') return { k: 'discard_kind', n: 2, words: ['nonland'], sameName: true };
   if (s === 'discard a legendary card with the same name as a legendary permanent you control') return { k: 'discard_kind', n: 1, words: ['legendary'], sameLegend: true };
   // (P11c) "Discard a Mountain card or a red card", "Discard a land card or Shrine card": one card that is either
   if ((m = /^discard (?:an?|one) ([a-z]+) card or (?:an? )?([a-z]+) card$/.exec(s))) return { k: 'discard_kind', n: 1, words: [m[1], m[2]] };
@@ -164,13 +172,19 @@ function costPart(p, selfName) {
   // T326 batch 12: "Exile cards from your graveyard equal to the number of opponents you have" (Araumi): n is counted as it is
   // activated (Game#activatable gy_exile oppsN)
   if (/^exile cards from your graveyard equal to the number of opponents you have$/.test(s)) return { k: 'gy_exile', n: 1, kind: '', self: false, oppsN: true };
+  // c5c34c (Say Its Name): "Exile this card and two other cards named Say Its Name from your graveyard": the card and that many of its namesakes
+  if ((m = /^exile this card and (two|three|four|five|six|\d+) other cards named (?:this permanent|~|this card) from your graveyard$/.exec(s))) return { k: 'gy_exile', n: num(m[1]), kind: '', self: true, named: true };
+  // c5 (Corpseweft): "Exile one or more creature cards from your graveyard": at least one, as many as the payer chooses (the AI: all
+  // of them; Game#activate gyExile oneOrMore; "the cards exiled this way" are these, ctx.exiledWay)
+  if ((m = /^exile one or more (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker|legendary) )?cards from your graveyard$/.exec(s))) return { k: 'gy_exile', n: 1, kind: m[1] || '', self: false, oneOrMore: true };
   if ((m = GY_EXILE_COST.exec(s))) {
     const w = m[1].toLowerCase(), kind = (m[3] || '').toLowerCase();
     if (kind && !GY_KINDS.has(kind)) return null;
     return w === 'x' ? { k: 'gy_exile', x: true, n: 0, kind, self: !!m[4] } : { k: 'gy_exile', n: num(w), kind, self: !!m[4] };
   }
-  if ((m = /^exile (?:an?|one) ([a-z ]+?) cards? from your (graveyard|hand)$/.exec(s))) {
-    const words = m[1].split(/\s+or\s+|\s+/).filter(w => w !== 'card');
+  // (e3 Cadaverous Bloom: "Exile a card from your hand": any card, words [])
+  if ((m = /^exile (?:an?|one) (?:([a-z ]+?) )?cards? from your (graveyard|hand)$/.exec(s))) {
+    const words = (m[1] || '').split(/\s+or\s+|\s+/).filter(w => w && w !== 'card');
     if (!words.every(w => w === 'nonland' || TYPES.includes(w) || /^[a-z]+$/.test(w))) return null;
     return { k: 'exile_card', zone: m[2], words };
   }
@@ -205,15 +219,32 @@ function costPart(p, selfName) {
   // T15: "Reveal this card from your hand" (forecast, 702.57; Tetzimoc): the ability works from the hand and the card stays there
   if (/^reveal this (?:card|creature) from your hand$/.test(s)) return { k: 'hand_reveal' };
   // (P11b) "Exile a creature you control" (The Soul Stone, Altar of Bhaal, City of Shadows), "…another nontoken artifact creature you control"
+  // T326 (Synthesis Pod): "Exile a spell you control": a spell of yours on the stack (Game#activatable 'exile_spell'; it leaves the stack, not countered)
+  if (/^exile a spell you control$/.test(s)) return { k: 'exile_spell', n: 1 };
   if ((m = /^exile (an?|another) (.+?) you control$/.exec(s))) { const f = filterWords(m[2]); if (!f || f.kw || !f.types.length && !f.subs.length) return null; return { k: 'exile_own', n: 1, f, another: m[1] === 'another' }; }
   if ((m = new RegExp('^pay ' + N + ' life$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'life', n }; }
   if (/^pay life equal to the number of colou?rs in your commanders?'? colou?r identity$/.test(s)) return { k: 'life_identity' };
+  if (/^pay 1 life for each card in your hand$/.test(s)) return { k: 'life_hand' };
+  // c5c34c (Skeleton Scavengers): "Pay {1} for each +1/+1 counter on this creature": generic mana per counter on it now (Game#activatable)
+  { const m = /^pay \{(\d+)\} for each ([+\-]\d+\/[+\-]\d+|[a-z]+) counter on this creature$/.exec(s); if (m) return { k: 'mana_per_counter', n: +m[1], kind: m[2] }; }
+  if (/^x is the number of cards in an opponent'?s hand$/.test(s)) return { k: 'x_opp_hand' };   // c5c34c (Bargaining Table): X is set, not chosen; the opponent is chosen (Game#activatable)   // c5c34c (Hand of Vecna's equip): the hand counted as it is paid (Game#activatable)
   if ((m = /^sacrifice x ([a-z]+?)s$/.exec(s))) return { k: 'sac_x', kind: m[1] };
   if ((m = new RegExp('^sacrifice ' + N + ' (.+)$').exec(s)) && num(m[1]) > 1) { const f = filterWords(m[2]); if (!f || f.kw) return null; return { k: 'sac_n', n: num(m[1]), f }; }
   if (/^exile this artifact, exile another artifact you control or an artifact card from your graveyard$/.test(s)) return { k: 'craft_art' };
   if (/^exile one or more other artifacts you control with total mana value x$/.test(s)) return { k: 'exile_art_x' };
+  // c5c34c (Baron Helmut Zemo): "Exile any number of black cards from your graveyard with fifteen or more black mana symbols among
+  // their mana costs" (Game#activatable exileGyPips: cards of that colour whose cost symbols of it add up to N or more)
+  if ((m = /^exile any number of (white|blue|black|red|green) cards from your graveyard with ([a-z]+|\d+) or more \1 mana symbols among their mana costs$/.exec(s)) && num(m[2]) > 0) return { k: 'exile_gy_pips', color: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]], min: num(m[2]) };
+  // trip3 (The Book of Vile Darkness): "Exile ~ and artifacts you control named A and B": this permanent and one artifact you control of
+  // each name (Game#activatable exileNamed; the exiled cards are ctx.exiledWay)
+  if ((m = /^exile (.+?) and artifacts you control named (.+?) and (.+)$/.exec(s)) && (m[1] === '~' || m[1] === 'this artifact' || m[1] === 'this permanent' || (selfName && m[1] === String(selfName).toLowerCase()))) return { k: 'exile_named', names: [m[2], m[3]] };
+  // trip3 (The Capitoline Triad): "Exile any number of historic cards from your graveyard with total mana value 30 or greater": cards of
+  // the graveyard whose mana values add up to at least N (Game#activatable exileGyMv; the AI exiles the fewest, highest first)
+  if ((m = /^exile any number of (historic|artifact|creature|legendary) cards from your graveyard with total mana value (\d+) or greater$/.exec(s))) return { k: 'exile_gy_mv', what: m[1], n: +m[2] };
   // Tapping other permanents you control as a cost (no summoning sickness for them: 302.6 applies only to {T}/{Q}).
   if ((m = /^tap (an untapped|another untapped|another) (creature) you control$/.exec(s))) return { k: 'tap_others', n: 1, another: true, f: filterWords('creature'), station: false };
+  // trip3 (Karn, Living Legacy's emblem): "Tap an untapped artifact you control": any untapped artifact of yours (302.6: not {T}, so no summoning sickness)
+  if (/^tap an untapped artifact you control$/.test(s)) return { k: 'tap_others', n: 1, another: false, f: filterWords('artifact'), station: false };
   // T326 (Radiant, Serra Archangel): "Tap another untapped creature you control with flying": the same, of those with the keyword (fits f.kw)
   if ((m = /^tap (an|another) untapped creature you control with (flying|haste|defender)$/.exec(s))) return { k: 'tap_others', n: 1, another: m[1] === 'another', f: filterWords('creature with ' + m[2]) };
   // T326: "Tap any number of untapped creatures you control other than this creature with total power 10 or greater" (Mossbridge
@@ -223,6 +254,9 @@ function costPart(p, selfName) {
   if ((m = /^tap x untapped (.+?) you control$/.exec(s))) { const f = filterWords(m[1]); if (!f || f.kw || f.token && f.nontoken) return null; return { k: 'tap_others', x: true, n: 0, another: false, f }; }
   // (P11b) "Tap enchanted creature" / "Tap enchanted land" (Veteran's Voice, Earthlore): the permanent this Aura is attached to
   if ((m = /^tap enchanted (creature|land|permanent|artifact)$/.exec(s))) return { k: 'tap_host', type: m[1] };
+  // c5 (Weight of Conscience): "Tap two untapped creatures you control that share a creature type": two that have a creature type
+  // in common (Game#activatable tap_others shareType)
+  if ((m = new RegExp('^tap ' + N + ' untapped creatures you control that share a creature type$').exec(s)) && num(m[1]) > 1 && num(m[1]) !== 'x') return { k: 'tap_others', n: num(m[1]), another: false, f: filterWords('creature'), shareType: true };
   const sT = s.replace(/^(tap \S+ (?:other )?untapped .+?) you control named this permanent$/, '$1 named this permanent you control');   // (Templar Knight: the name after "you control")
   if ((m = new RegExp('^tap ' + N + '( other)? untapped (.+?) you control$').exec(sT)) || (m = /^tap (another)( )?untapped (.+?) you control$/.exec(s))) {
     const n = num(m[1]); const f = filterWords(m[3]);
@@ -256,6 +290,9 @@ function elsewhereOf(a, other) {
   if (o === 'exile this card from your graveyard' || o === 'put this card from your graveyard on the bottom of your library') return 'graveyard';
   if (/unblocked attack/.test(o) || /^(commander )?ninjutsu\b/i.test(t)) return 'ninjutsu';
   if (o === 'equip') return 'equip';
+  // "Any time you could mulligan and this card is in your hand, you may exile all the cards from your hand, then draw that many
+  // cards" (Serum Powder): no ability on the battlefield; done at the opening hand (Game#setup, before each keep-or-mulligan)
+  if (/^any time you could mulligan and this card is in your hand$/.test(o)) return 'mulligan';
   return null;
 }
 
@@ -319,6 +356,8 @@ function counterCost(spec, selfName) {
   if ((m = /^(eight|fifty) \{e\}$/.exec(s))) return { energy: num(m[1]) || 50 };
   // the source named by name or "this X" / "it": from this permanent
   const from = /\s+from (it|this [a-z]+|~|[a-z0-9' ,-]+)$/.exec(s);
+  // e3 (Hankyu, read/grant_ability.js): "from the granting permanent": paid from it (Game#activatable rec.granter)
+  if (from && from[1] === 'the granting permanent') { const r = counterCost(s.slice(0, from.index), selfName); return r.unread || r.energy || r.from ? { unread: 'remove ' + s } : Object.assign(r, { granter: true }); }
   if (from) {
     const w = from[1];
     const nm = String(selfName || '').toLowerCase(), first = nm.split(',')[0].trim();
@@ -371,6 +410,10 @@ function cutOf(line) {
   // generic part and coloured symbols (pips), each symbol off one equal symbol of the cost (Game#activatable), only with "if …"
   { const cm = /\bthis ability costs \{(\d+)\}((?:\{[wubrg]\})+) less to activate (if [^.]+?)(?:\.|$)/i.exec(String(line || '').replace(/\s*\([^()]*\)/g, ''));
     if (cm && +cm[1] > 0) return { n: +cm[1], pips: cm[2].toUpperCase().match(/[WUBRG]/g), cond: cm[3].toLowerCase() }; }
+  // (c5 Wayta, Trainer Prodigy: "This ability costs {2} less to activate if it targets two creatures you control": Game#activatable
+  // takes the cut only with both targets ours (obj.abTargetOnly, as Professor Hojo's))
+  { const om = /\bthis ability costs \{(\d+)\} less to activate if it targets two creatures you control\b/i.exec(String(line || ''));
+    if (om) return { n: +om[1], ownPair: true }; }
   const m = CUT.exec(String(line || '').replace(/\s*\([^()]*\)/g, ''));   // (rf1) reminder text after it: Voldaren Estate's Blood token
   if (!m) return null;
   const tail = (m[2] || '').toLowerCase();
@@ -425,10 +468,17 @@ function readWith(a, line, selfName) {
   // sentence after its colon, timing() below reads it from the line (rd.t, conds), so it is no cost to pay
   if (/^activate (?:this ability )?only\b[^.]*\.?$/i.test(other)) { const ln = String(line || a.text || ''), at = ln.indexOf(':');
     if (at >= 0 && ln.slice(at).toLowerCase().includes(other.toLowerCase().replace(/\.$/, ''))) other = ''; }
+  // c5c34c (Aether Storm): "Any player may activate this ability." filed as a cost: read/any_activate.js reads it from the line
+  if (/^any player may activate this ability\.?$/i.test(other)) { const ln = String(line || a.text || ''), at = ln.indexOf(':');
+    if (at >= 0 && /\bany player may activate this ability\b/i.test(ln.slice(at))) other = ''; }
   // "Spend only black mana on X" (Crypt Rats; 107.3 / T155 as a spell's, read/restriction.js x_colour): filed as a cost, it is
   // how the {X} is paid (Game#activationCost pays X with that colour's pips; the live driver lowers those for a smaller X)
   { const xm = /^spend only (white|blue|black|red|green) mana on x\.?$/i.exec(other);
     if (xm && /\{x\}/i.test(String(c.mana || ''))) { rd.xColour = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[xm[1].toLowerCase()]; other = ''; } }
+  // e3 (Detention Vortex): "Only your opponents may activate this ability and only as a sorcery." filed as a cost: who may activate
+  // it (read/any_activate.js oppsOnly; Game#activatable) and when (timing: "and only as a sorcery"), nothing to pay
+  { const om = /^only your opponents may activate this ability( and only as a sorcery)?\.?$/i.exec(other);
+    if (om && /\bonly your opponents may activate this ability\b/i.test(String(line || a.text || ''))) other = ''; }
   const nm = String(selfName || '').toLowerCase(), first = nm.split(',')[0].trim();
   if (other) {
     rd.elsewhere = elsewhereOf(a, other);
@@ -450,6 +500,9 @@ function readWith(a, line, selfName) {
           const rc = counterCost(p.replace(/^remove /, ''), selfName);
           if (rc && !rc.unread) { rd.counter = rc; continue; }
         }
+        // c5 (Jetfire, Ingenious Scientist): the data's cost.remove_counter also left whole in the words ("Remove one or more +1/+1
+        // counters from among artifacts you control"): the same cost, read once from remove_counter below (rd.counter)
+        if (c.remove_counter && p === 'remove ' + String(c.remove_counter).toLowerCase().trim()) continue;
         // T190: "Sacrifice Mount Doom and a legendary artifact" filed in the words (no data sacrifice): this permanent, and one other
         // permanent of that kind (602.2b: two different permanents; the same pieces FIX5 builds from a data sacrifice)
         { const sm2 = !c.sacrifice && /^sacrifice this (?:permanent|land|artifact|creature|enchantment) and (?:an?|another) ([a-z ]+)$/.exec(p), f2 = sm2 && filterWords(sm2[1].replace(/ you control$/, ''));   // (e2: "this land and a creature you control", Great Hall of Starnheim: a sacrifice is always your own)
@@ -480,19 +533,26 @@ function readWith(a, line, selfName) {
     if (rd.parts.some(p => p.k === 'hand_exile')) { rd.zone = 'hand'; rd.handExile = true; }
     else if (rd.parts.some(p => p.k === 'hand_reveal')) { rd.zone = 'hand'; rd.handStay = true; rd.handReveal = true; }
     else if (o === 'discard this card' || o === 'discard this card (from hand)' || (c.discard === 1 && !o && (/cycling\b/i.test(String(a.text || "")) || /\bdiscard this card\b/.test(head)))) rd.zone = 'hand';
-    else if (o === 'exile this card from your graveyard') rd.zone = 'graveyard';
+    else if (o === 'exile this card from your graveyard') { rd.zone = 'graveyard'; rd.gyManaSelf = true; }
+    else if (rd.parts.some(p => p.k === 'gy_exile' && p.named)) rd.zone = 'graveyard';   // c5c34c (Say Its Name): the card and its namesakes, from the graveyard (Game#graveyardActivatable namedEx)
     else if (/\b(return|put) this card (?:and (?:up to one other )?target [a-z]+ card )?from your graveyard\b/i.test(String(a.text || "")) && !(c.sacrifice && (c.sacrifice.or_self || /^this\b/i.test(c.sacrifice.text || '')))) {
       // P19: a sacrifice of another permanent ("Sacrifice a land", Earthquake Dragon) is paid from the battlefield; the ability still works here.
-      const m = /^exile (?:an?|one) ((?:[a-z]+)(?: or [a-z]+)?) card from your graveyard$/.exec(o);
+      const m = /^exile (?:an?|one|another) ((?:[a-z]+)(?: or [a-z]+)?) card from your graveyard$/.exec(o);   // (trip3 Scrapheap Scrounger: "another creature card")
       const sacOther = (c.sacrifice && /^sacrifice (?:an?|another|one|two|three) [a-z ]+$/.test(o) && !/\bthis\b/.test(o))
         || /^return (?:an?|one|two|three) [a-z ]+ you control to (?:its|their) owners?'?s? hands?$/.test(o);   // Multani: return two lands you control
       const blightOnly = /^blight \d+(?: \(.*\))?$/.test(o);   // T15: "{1}{W}, Blight 2: Return this card from your graveyard" (Evershrike's Gift): a creature on the battlefield pays
       // T291: "Tap three untapped Clerics you control: Return this card from your graveyard to your hand" (Gangrenous Goliath,
       // Otharri, Deathless Ancient): the creatures tapped are on the battlefield; the ability works from the graveyard
       const tapOthers = rd.parts.some(p => p.k === 'tap_others');
-      if (!o || m || sacOther || blightOnly || tapOthers) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); }
+      // trip3 (Despoiler of Souls): "Exile two other creature cards from your graveyard": that many of that kind, never this card
+      const mN = /^exile (two|three|four|five|six|seven) (?:other )?(?:([a-z]+(?: or [a-z]+)?) )?cards from your graveyard$/.exec(o);   // (trip3 Bone Dragon: "seven other cards", any card)   // (trip3 Salvage Titan: "three artifact cards", this card not among them)
+      if (!o || m || mN || sacOther || blightOnly || tapOthers) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); if (mN) { rd.gyExileKinds = mN[2] ? mN[2].split(/\s+or\s+/) : ['card']; rd.gyExileN = ['two', 'three', 'four', 'five', 'six', 'seven'].indexOf(mN[1]) + 2; } }
     }
     else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'command' && e.target && e.target.object && e.target.object.or_self)) { rd.zone = 'command'; rd.gyKeep = true; }
+    else if (a.emblemAct) { rd.zone = 'command'; rd.gyKeep = true; }   // trip3 (Karn, Living Legacy): an emblem's activated ability works from the command zone (Game#addEmblem cmdAbilities)
+    // T3 (Torrent Elemental): "{3}{B/G}{B/G}: Put this card from exile onto the battlefield tapped. Activate only as a sorcery.": it
+    // works from exile (def.exileAbilities; Game#graveyardActivatable, pilot graveyardAbilityOption)
+    else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'exile') && /^\{[^}]*\}(?:\{[^}]*\})*: put this card from exile onto the battlefield(?: tapped)?\.(?: activate only as a sorcery\.)?$/i.test(String(a.text || '').trim())) { rd.zone = 'exile'; rd.gyKeep = true; }
     // P15d: "{4}: Put this card from your hand onto the battlefield" (Talon Gates of Madara): activated from the hand
     else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'hand' && e.target && e.target.object && e.target.object.or_self) && /^\{[^}]*\}: put this card from your hand onto the battlefield\.?$/i.test(String(a.text || ''))) { rd.zone = 'hand'; rd.handStay = true; }   // not discarded: the effect moves it
     if (rd.zone === 'hand' && rd.elsewhere === 'hand') rd.elsewhere = null;
@@ -515,6 +575,11 @@ function readWith(a, line, selfName) {
     // T263: "Sacrifice one or more artifacts" (Radiant Lotus): any number from 1 (602.2b: chosen as it is paid), this one too when it is
     // of that kind; sac_x with oneOrMore (Game#activate passes them as ctx.removedAll: "for each artifact sacrificed this way")
     else if (c.sacrifice && /^one or more (artifact|creature|land|enchantment|permanent)s$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) rd.parts.push({ k: 'sac_x', kind: /^one or more ([a-z]+)s$/i.exec(String(c.sacrifice.text).trim())[1].toLowerCase(), oneOrMore: true });
+    // t326 (Krav, the Unredeemed): "{B}, Sacrifice X creatures:" filed as the sacrifice's own text: sac_x (X chosen as it is paid,
+    // Game#activatable sacX), as the same words in the cost's free text are
+    else if (c.sacrifice && /^sacrifice x (artifact|creature|land|enchantment|permanent)s$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) rd.parts.push({ k: 'sac_x', kind: /^sacrifice x ([a-z]+)s$/i.exec(String(c.sacrifice.text).trim())[1].toLowerCase() });
+    // t326 (Insatiable Frugivore): "Sacrifice X Foods:" filed as the sacrifice's text "X Foods" with the subtype: sac_x of that subtype
+    else if (c.sacrifice && /^(?:sacrifice )?x [a-z]+s$/i.test(String(c.sacrifice.text || '').trim()) && Array.isArray(c.sacrifice.sub) && c.sacrifice.sub.length === 1 && !c.sacrifice.types && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) rd.parts.push({ k: 'sac_x', kind: String(c.sacrifice.sub[0]).toLowerCase() });
     // T326: "Sacrifice up to three permanents" (Baba Lysaga, Night Witch): any number from 0 to that many, this one too (sac_x upTo;
     // Game#activate passes them as ctx.sacrificedAll)
     else if (c.sacrifice && /^up to (two|three|four|five) (artifact|creature|land|enchantment|permanent)s$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) { const um = /^up to (\w+) ([a-z]+)s$/i.exec(String(c.sacrifice.text).trim()); rd.parts.push({ k: 'sac_x', kind: um[2].toLowerCase(), upTo: num(um[1]) }); }
@@ -550,6 +615,9 @@ function readWith(a, line, selfName) {
     } }
   const text = String(a.text || '');
   rd.exhaust = /^exhaust\s*—/i.test(text) || rd.parts.some(p => p.k === 'exhaust');
+  // c5 (Mild-Mannered Librarian): "… Activate only once." printed on the ability: once for this object (400.7), as exhaust is
+  // (Game#activatable obj.exhausted), but no exhaust ability word (Elvish Refueler does not reopen it)
+  if (!rd.exhaust && /\.\s*activate only once\.?$/i.test(text.trim())) rd.onceOnly = true;   // (only when true: a field on every reading changes every card's precheck fingerprint)
   rd.powerup = /^power-up\s*[\u2014-]/i.test(text);   // K4: "Power-up — [cost]: [effect]" (Game#activatable: once per object; its mana cost off if it entered this turn)
   rd.waterbend = /^(?:exhaust — )?waterbend \{/i.test(text) || rd.parts.some(p => p.k === 'waterbend');
   // e2 (Heirloom Epic): "For each mana in this ability's activation cost, you may tap an untapped creature you control rather than pay that mana"
@@ -608,6 +676,8 @@ function parse(def) {
     const rd = read(a, def);
     // "This ability costs {1} less to activate for each …": the amount is the card data's own cost_reduction effect (in the
     // ability's effects or a static of its line); none found, the cut is not read.
+    // (c5: the "if it targets two creatures you control" cut is Game#activatable's own: the data's condition is that)
+    if (rd.cut && rd.cut.ownPair) for (const e of a.effects || []) if (e && e.op === 'cost_reduction' && e.condition && /^if it targets two creatures you control\.?$/i.test(String(e.condition.text || '').trim())) e.rdBy = 'activated';
     if (rd.cut && (rd.cut.each || rd.cut.cond) && !rd.cut.eff && !rd.cut.f && !rd.cut.pc && !rd.cut.selfCtr) {
       const own = (a.effects || []).find(e => e && e.op === 'cost_reduction');
       // (T326, Thaumaton Torpedo: the data's effect holds "This ability costs {3} less to activate" and its condition the "if …":
@@ -676,6 +746,11 @@ function othersCuts(d) {
     // T326 (Hulk, Gamma Goliath): "Power-up abilities of other creatures you control cost {3} less to activate."
     const mh = /^power-up abilities of other creatures you control cost \{(\d+)\} less to activate\.?$/i.exec(String(e.text || rec.a.text || '').trim());
     if (mh) out.push({ kind: 'power-up', n: +mh[1], other: true, creature: true });
+    // e3e415 (Advancing the Spirit): the first power-up ability of each of your turns for {0} (Game#activatable puFreeTid)
+    if (/^you may pay \{0\} rather than pay the power-up cost of the first power-up ability you activate during each of your turns\.?$/i.test(String(rec.a.text || '').trim())) out.push({ kind: 'power-up', n: 0, free: true });
+    // c5 (Boom Scholar): "Exhaust abilities of other permanents you control cost {2} less to activate." (not its own)
+    const mx = /^exhaust abilities of other permanents you control cost \{(\d+)\} less to activate\.?$/i.exec(String(rec.a.text || '').trim());   // (the data's effect words drop "of other permanents you control")
+    if (mx) out.push({ kind: 'exhaust', n: +mx[1], other: true });
   }
   return (d._actCuts = out);
 }

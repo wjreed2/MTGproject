@@ -21,6 +21,10 @@ function readWords(s, at) {
   if (/^(?:[a-z' -]+ — )?the first time you flip one or more coins each turn, those coins come up heads and you win those flips$/.test(s)) return { form: 'first_heads' };
   if (/^flip a coin(?:\. (?:if you (?:win|lose) the flip|for each flip you won).*)?$/.test(s)) return { form: 'one', may: false };
   if (/^you may flip a coin$/.test(s)) return { form: 'one', may: true };
+  // e3e415 (Fickle Efreet): "flip a coin at end of combat. If you lose the flip, …": the flip and the branch after it at end of combat
+  // (effects.js flip_coin rd.later: a delayed trigger of this ability, 603.7)
+  if (/^flip a coin at end of combat$/.test(s) && /\bflip a coin at end of combat\. if you (?:win|lose) the flip\b/.test(String(at || '').toLowerCase())) return { form: 'one', may: false, later: 'combat' };
+  if (/^choose a source you control and flip a coin$/.test(s)) return { form: 'one', may: false };   // trip3 (Desperate Gambit: the choice is the choose effect's, read/choose.js source_pick)
   if (/^flip a coin until you lose a flip$/.test(s)) return { form: 'until', may: false };
   // e2 (Ral Zarek, Guest Lecturer): "Flip five coins. Target opponent skips their next X turns, where X is the number of coins that came up heads" (no call: ctx.coinHeads)
   { const hm = /^flip (two|three|four|five|six|seven) coins$/.exec(s); if (hm && /\bwhere x is the number of coins that came up heads\b/.test(String(at || ''))) return { form: 'heads', may: false, n: { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 }[hm[1]] }; }
@@ -32,6 +36,7 @@ function readWords(s, at) {
 }
 
 const CLASH = /^you and target opponent each flip a coin\. [^.]+? deals (\d+|one|two|three) damage to each player whose coin comes up tails\. repeat this process until both players'? coins come up heads on the same flip\.?$/;
+const PER_FLIP = /^whenever [^,]+ attacks, choose a number between 1 and 5\. flip that many coins\. for each flip you win, draw a card\. for each flip you lose, [^.]+? deals (\d+) damage to you\. if you won five flips this way, you may cast spells from your hand this turn without paying their mana costs\.?$/;
 function read(e, a, def) {
   if (!e || e.op !== 'flip_coin') return null;
   const own = lc(e.text).replace(/\.$/, '');
@@ -48,6 +53,16 @@ function read(e, a, def) {
   if (!rd && a) { const m = CLASH.exec(lc(a.text).trim());
     if (m) { rd = { form: 'clash', n: +m[1] || ({ one: 1, two: 2, three: 3 })[m[1]] || 1 }; const i = Array.isArray(a.effects) ? a.effects.indexOf(e) : -1;
       if (i >= 0) for (const x of a.effects.slice(i + 1, i + 3)) if (x && (x.op === 'damage' || x.op === 'branch')) try { Object.defineProperty(x, 'rdBy', { value: 'flip_coin', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } } }
+  // trip3 (Yusri, Fortune's Flame): "choose a number between 1 and 5. Flip that many coins. For each flip you win, draw a card. For each
+  // flip you lose, ~ deals 2 damage to you. If you won five flips this way, you may cast spells from your hand this turn without paying
+  // their mana costs.": the whole run of flips (effects.js flip_coin 'per_flip'); the draw, the repeat with its damage and the branch
+  // with its permission after it are its words (rdBy)
+  if (a && (!rd || rd.unread)) { const m = PER_FLIP.exec(lc(a.text).replace(/\s+/g, ' ').trim());
+    if (m) { rd = { form: 'per_flip', dmg: +m[1], allN: 5 };
+      const claim = x => { if (!x || typeof x !== 'object') return; try { Object.defineProperty(x, 'rdBy', { value: 'flip_coin', enumerable: false, configurable: true, writable: true }); } catch (_) {} for (const y of [].concat(x.sub || [])) claim(y); };
+      for (const y of [].concat(e.sub || [])) claim(y);
+      const i = Array.isArray(a.effects) ? a.effects.indexOf(e) : -1;
+      if (i >= 0) for (const x of a.effects.slice(i + 1)) if (x && (x.op === 'repeat_for_each' || x.op === 'branch')) claim(x); } }
   rd = rd || { unread: s || lc(a && a.text) || '(no words)' };
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });

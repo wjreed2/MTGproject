@@ -195,6 +195,7 @@ function attacks(g, o) {
 
 /** Cards whose keyword sentences (and every other sentence) a kernel scenario has played: scripts/sim-playtest-k7c-test.js. */
 const VERIFIED = new Set([
+  "Enduring Sliver",   // c5c34c: scripts/sim-part-c5-test.js (outlast {2} on a Sliver: a +1/+1 counter, tapped)
   // fabricate
   "Visionary Augmenter", "Angel of Invention", "Maulfist Squad", "Ambitious Aetherborn", "Marionette Apprentice", "Peema Outrider", "Weaponcraft Enthusiast", "Glint-Sleeve Artisan", "Iron League Steed", "Propeller Pioneer", "Highspire Artisan", "Accomplished Automaton", "Elegant Edgecrafters",
   "Cayth, Famed Mechanist",   // T37: its own fabricate and the one it grants: scripts/sim-part-t37-test.js
@@ -227,6 +228,17 @@ const VERIFIED = new Set([
   "Sam, Loyal Attendant",
   // T305: partner with Haldan (the target player, its controller, searches Haldan into the hand): scripts/sim-part-t305-test.js (three seats)
   "Pako, Arcane Retriever",
+  // trip3: backup 1 on another creature (the counter; "can't be blocked by creatures with power 2 or less" / damage by toughness):
+  // scripts/sim-part-trip3-test.js
+  "Chomping Kavu", "Streetwise Negotiator",
+  // trip3: partner with each other, cast from hand on either seat (its controller searches the other into the hand): scripts/sim-part-trip3-test.js
+  "Blaring Captain", "Blaring Recruiter", "Finch Formation", "Enduring Bondwarden", "Trynn, Champion of Freedom", "Jenny Flint", "Regna, the Redeemer", "Hangar Scrounger", "Gloomfang Mauler",
+  // c5c34c (top 20k leftovers): partner with, cast from hand (the target player, me, searches the partner into the hand; AI and person):
+  // scripts/sim-part-c5-test.js (three seats)
+  "Merry, Warden of Isengard", "Pir, Imaginative Rascal", "Shabraz, the Skyshark", "Evie Frye", "Okaun, Eye of Chaos", "Virtus the Veiled",
+  "Cazur, Ruthless Stalker", "Ukkima, Stalking Shadow", "Kamber, the Plunderer",
+  // c5c34c: partner with Pako, cast from hand (its controller searches Pako into the hand): scripts/sim-part-c5-test.js (three seats, two seats casting)
+  "Haldan, Avid Arcanist",
   // T326: partner with Amy Pond, entering off suspend (its controller searches Amy Pond into the hand): scripts/sim-part-t326-test.js (three seats)
   "Rory Williams",
   // T326: partner with Khorvath Brightflame, cast from hand (its controller searches Khorvath into the hand): scripts/sim-part-t326-test.js (person and AI)
@@ -243,6 +255,24 @@ const VERIFIED = new Set([
   "Gorm the Great",
   // T326: squad paid once (the data files its reminder as a kicker, read/cost.js), miracle, flying, vigilance: scripts/sim-part-t326-test.js (person and AI)
   "Zephyrim",
+  // c5c34c: partner with Jenny Flint (person and AI), must be blocked, a Clue and a Food for a creature it damaged that dies: scripts/sim-part-c5-test.js
+  "Madame Vastra",
+  // c5c34c: partner with Nikara (person and AI), exiles another creature until it leaves, its power in +1/+1 counters: scripts/sim-part-c5-test.js
+  "Yannik, Scavenging Sentinel",
+  // T326: offspring paid (the 1/1 token copy and its own enters trigger), each card's other sentences: scripts/sim-part-t326-test.js (three seats)
+  "Bushy Bodyguard", "Manifold Mouse", "Thornplate Intimidator", "Flowerfoot Swordmaster", "Rust-Shield Rampager",
+  // T326: backup onto another creature, which gains the abilities below until end of turn and uses them: scripts/sim-part-t326-test.js (three seats)
+  "Voldaren Thrillseeker", "Mirror-Style Master", "Death-Greeter's Champion", "Doomskar Warrior",
+  // T326: mobilize 1 (the Warrior attacks, sacrificed at the end step); outlast, its own and the granted one: scripts/sim-part-t326-test.js (three seats)
+  "Zurgo's Vanguard", "Reigning Victor", "Arcus Acolyte",
+  // T326: partner with, cast from hand (person and AI: the partner searched into the hand), each card's other sentences: scripts/sim-part-t326-test.js
+  "Rocksteady, Mutant Marauder", "Bebop, Skull & Crossbones", "Timin, Youthful Geist", "Rhoda, Geist Avenger", "Zndrsplt, Eye of Wisdom",
+  "Owen Grady, Raptor Trainer", "Laurine, the Diversion", "Will Kenrith", "Nikara, Lair Scavenger", "Amy Pond", "Silvar, Devourer of the Free",
+  // T326: squad paid (once / twice: the token copies), each card's other sentences: scripts/sim-part-t326-test.js (three seats)
+  "Roadkill Rodney", "Gary Clone", "Arco-Flagellant",
+  // T326: partner with Regna (person and AI); {B}, sacrifice X creatures (read/activated.js sac_x from the sacrifice's own text): draws X,
+  // gains X, X counters: scripts/sim-part-t326-test.js
+  "Krav, the Unredeemed",
 ]);
 const KEYS = ['fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with'];
 function audit(def) {

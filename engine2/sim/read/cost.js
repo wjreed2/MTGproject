@@ -39,8 +39,15 @@ function plainAdd(ac, t, def) {
   // you control to their owner's hand" on a spell with no {X} in its mana cost: X is chosen as it is cast (601.2b) and that
   // many are paid (601.2h; Game#cast payCostX). A mana {X} beside it (Aether Tide) is not this shape: unread.
   { const cx = costX(k, body, ac, def); if (cx) return cx; }
+  // c5 (Kaervek's Spite): "sacrifice all permanents you control and discard your hand": every permanent, the whole hand (none at all
+  // pays it too; Game#cast pays ard.all / ard.hand)
+  if (k === 'sacrifice' && /^sacrifice all permanents you control$/i.test(body)) return { kind: 'sacrifice', n: 1, all: true };
+  if (k === 'discard' && /^discard your hand$/i.test(body)) return { kind: 'discard', n: 1, hand: true };
   if (k === 'sacrifice') {
     { const hm = /^sacrifice half the (lands|creatures|artifacts|permanents) you control, rounded up$/i.exec(body); if (hm) return { kind: 'sacrifice', n: 1, half: hm[1].toLowerCase().replace(/s$/, '') }; }   // T214 (Tectonic Split): Game#addlN counts them as it is cast
+    // T326 (Nahiri's Sacrifice): "sacrifice an artifact or creature with mana value X" (no {X} in the mana cost): X is the sacrificed
+    // permanent's mana value (Game#cast addl mvX: info.x)
+    if (/^sacrifice an? (?:artifact|creature|artifact or creature|creature or artifact|permanent) with mana value x$/i.test(body) && !(def && def.cost && def.cost.x)) return { kind: 'sacrifice', n: 1, mvX: true };
     if (/\bany number\b|\bx\b/i.test(body)) return { unread: 'sacrifice X / any number: ' + body };
     const n = ac.n || count();
     if (n == null && !/\bor\b/.test(body)) return { unread: 'sacrifice: ' + body };
@@ -71,6 +78,8 @@ function plainAdd(ac, t, def) {
   }
   if (k === 'pay_life') {
     if (ac.n == null && /pay x life/i.test(body)) return { kind: 'pay_life', n: null, x: true };    // paid as X (Toxic Deluge)
+    // trip3 (Phyrexian Purge): "This spell costs 3 life more to cast for each target": that much per target chosen (Game#castable lifeTargets)
+    { const pm = ac.n == null && /^this spell costs (\d+) life more to cast for each target$/i.exec(String(body).trim()); if (pm) return { kind: 'pay_life', n: 0, perTarget: +pm[1] }; }
     if (ac.n == null) return { unread: 'pay life: ' + body };
     return { kind: 'pay_life', n: ac.n };
   }
@@ -89,6 +98,8 @@ function costX(k, body, ac, def) {
   // e2 (Soul Immolation): "As an additional cost to cast this spell, blight X." with no {X} in the mana cost: X chosen as it is
   // cast, that many -1/-1 counters on a creature you control (Game#payCostX verb 'blight'; its cap: read/restriction.js x_max)
   if (!def.cost.x && /^blight x$/i.test(body)) return { kind: 'cost_x', verb: 'blight' };
+  // T326 (Abandon Hope): "As an additional cost to cast this spell, discard X cards" with {X} in the mana cost: the same one X
+  if (def.cost.x && k === 'discard' && /^discard x cards$/i.test(body)) return { kind: 'cost_x', verb: 'discard', random: false, manaX: true };
   if (def.cost.x) return k === 'exile_from_graveyard' && (m = /^exile x (creature )?cards from your graveyard$/i.exec(body)) ? { kind: 'cost_x', verb: 'exile_gy', types: m[1] ? ['creature'] : null, manaX: true } : null;
   if (k === 'sacrifice' && (m = /^sacrifice x (creatures|lands|artifacts)$/i.exec(body))) return { kind: 'cost_x', verb: 'sacrifice', types: [m[1].toLowerCase().replace(/s$/, '')] };
   if (k === 'discard' && (m = /^discard x cards( at random)?$/i.exec(body))) return { kind: 'cost_x', verb: 'discard', random: !!m[1] };
@@ -104,7 +115,7 @@ function costX(k, body, ac, def) {
 const PAYS = new Set(['sacrifice', 'discard', 'pay_life', 'tap_untapped', 'exile_gy', 'return_hand', 'cost_x']);
 function payOf(ac, out, t) {
   if (out.kind === 'life_or_mana') return 'group';
-  if (out.kind === 'reveal' || out.kind === 'behold' || out.kind === 'blight' || out.kind === 'exile_bf' || out.kind === 'forage' || out.kind === 'waterbend') return out.kind;
+  if (out.kind === 'reveal' || out.kind === 'behold' || out.kind === 'blight' || out.kind === 'exile_bf' || out.kind === 'forage' || out.kind === 'waterbend' || out.kind === 'choose_type') return out.kind;
   if (PAYS.has(out.kind)) return out.kind;
   if (out.kind) return 'none';
   if (ac.kind === 'kicker' || /\byou may\b/i.test(t) || /^gift\b/i.test(t)) return 'none';
@@ -126,7 +137,14 @@ const SAC_CUT_RE = /^\s*\{\d+\} less (?:to cast )?for each (?:nonland )?(?:perma
 function readAdd(ac, t, def) {
   const lt = lc(t);
   for (const re of LIFE_OR_MANA) if (re.test(t)) return { kind: 'life_or_mana' };
-  if (ac.alt && ac.kind === 'forage' && /^forage$/i.test(t.trim())) return { kind: 'forage', n: 1 };   // T326 day A: one way of an "or" line (Game#addlPayable, #cast)
+  if (ac.alt && ac.kind === 'forage' && /^forage$/i.test(t.trim())) return { kind: 'forage', n: 1 };
+  // c5c34c (Detective's Phoenix): the data's additional "Collect evidence 6." is the bestow cost's part ("Bestow—{R}, Collect evidence
+  // 6."): paid only when cast for bestow (Game#cast), never as an additional cost of the plain cast
+  { const be = /^collect evidence (\d+)\.?$/i.exec(String(t || '').trim());
+    if (be && def && (def.alternative || []).some(a => a && a.name === 'bestow' && new RegExp(', collect evidence ' + be[1] + '\\b', 'i').test(String(a.text || '')))) return { kind: 'bestow_evidence', n: +be[1], pay: 'none' }; }
+  // c5c34c (Urgent Necropsy): "collect evidence X, where X is the total mana value of the permanents this spell targets": X is known
+  // only once the targets are chosen (601.2c before 601.2h): Game#cast collects it after the announce (targets it can't pay for dropped)
+  if (/^(?:as an additional cost to cast this spell, )?collect evidence x, where x is the total mana value of the permanents this spell targets\.?$/i.test(t.trim())) return { kind: 'evidence_tgt' };   // T326 day A: one way of an "or" line (Game#addlPayable, #cast)
   // T326 (Tegwyll's Scouring): "tapping three untapped creatures you control with flying" of "You may cast this spell as though it had
   // flash by tapping …": paid only when it is cast at a time a sorcery could not be (read/restriction.js flashTap; Game#cast taps them)
   if (ac.kind === 'tap_untapped' && def && /\bas though it had flash by tapping (?:two|three|four|five|\d+) untapped creatures you control with [a-z]+ in addition to paying its other costs\b/i.test(String(def.text || ''))) return { kind: 'flash_tap' };
@@ -162,9 +180,14 @@ function readAdd(ac, t, def) {
   if (ac.kind === 'kicker') {
     if (/^multikicker\b/i.test(t) && !(def && def.keywords && def.keywords.has && def.keywords.has('multikicker'))) return { unread: 'multikicker cost not on the keyword: ' + t };
     if (KICK_MANA.test(t) || /^kicker$/i.test(t)) return { kind: /^multikicker/i.test(t) ? 'multikicker' : 'kicker' };
+    // e3 (Undergrowth): "As an additional cost to cast this spell, you may pay {2}{R}." filed as a kicker without the keyword: an
+    // optional mana payment (Game#castable optPay, obj.addPaid; "if this spell's additional cost was paid", filter.js 'paid')
+    if (/^you may pay ((?:\{[wubrgc0-9]\})+)\.?$/i.test(t.trim()) && !(def && def.keywords && def.keywords.has && def.keywords.has('kicker'))) return { kind: 'kicker', optPay: t.trim().replace(/^you may pay /i, '').replace(/\.$/, '').toUpperCase() };
     if (/\{x\}/i.test(t)) return { kind: 'kicker', x: true };
     // T326: a kicker of parts, not mana (read/keyword.js SPECIAL.kicker parts; Game#castable kickParts, #cast pays them)
-    if (/^kicker\b/i.test(t) && def && def.keywords && def.keywords.has && def.keywords.has('kicker')) { const kr = require('./keyword').kw(def, 'kicker'); if (kr && !kr.unread && (kr.parts || []).length) return { kind: 'kicker', parts: true }; }
+    // (e3 Goblin Barrage: the data's text is the cost alone, "Sacrifice an artifact or Goblin", which the keyword's own line holds)
+    if (def && def.keywords && def.keywords.has && def.keywords.has('kicker')) { const kr = require('./keyword').kw(def, 'kicker');
+      if (kr && !kr.unread && (kr.parts || []).length && (/^kicker\b/i.test(t) || (kr.line && new RegExp('^kicker\\s*[—–-]\\s*' + t.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.?(?:\\s*\\(|$)', 'i').test(String(kr.line).trim())))) return { kind: 'kicker', parts: true }; }
     return { unread: 'non-mana kicker: ' + t };
   }
   if (/^delve\b|^each card you exile from your graveyard while casting this spell pays for/i.test(t)) return { kind: 'keyword', kw: 'delve' };
@@ -242,6 +265,12 @@ function readAdd(ac, t, def) {
   // branch.js 'paid' what 'additional' reads "if this spell was cast using teamwork")
   { const tw = /^(?:as an additional cost to cast this spell, )?you may tap any number of (?:untapped )?creatures you control with total power (\d+) or more\.?$/i.exec(t.trim());
     if (tw) return { kind: 'opt_kw', act: 'teamwork', n: +tw[1] }; }
+  // (trip3, Go Nuts!: the data's text "Teamwork 3 (optional): tap any number of creatures you control with total power 3 or more")
+  { const to = /^teamwork (\d+) \(optional\): tap any number of (?:untapped )?creatures you control with total power (\d+) or more\.?$/i.exec(t.trim());
+    if (to && to[1] === to[2]) return { kind: 'opt_kw', act: 'teamwork', n: +to[1] }; }
+  // (c5c34c, Helicarrier Strike: "Teamwork 2 (optional: tap any number of creatures you control with total power 2 or more)")
+  { const tp = /^teamwork (\d+) \(optional: tap any number of (?:untapped )?creatures you control with total power (\d+) or more\)\.?$/i.exec(t.trim());
+    if (tp && tp[1] === tp[2]) return { kind: 'opt_kw', act: 'teamwork', n: +tp[1] }; }
   // (T326, Repulsor Blast: the data's text is the keyword alone, "Teamwork 2", with the keyword on the card)
   { const tk = /^teamwork (\d+)$/i.exec(t.trim());
     if (tk && def && (def.keywords && def.keywords.has ? def.keywords.has('teamwork') : /\bteamwork \d+\b/i.test(String(def.text || '')))) return { kind: 'opt_kw', act: 'teamwork', n: +tk[1] }; }
@@ -263,6 +292,8 @@ function readAdd(ac, t, def) {
   // controller chooses (Game#cast obj.addPaid, 601.2h); branch.js 'paid' what 'additional' reads "if this spell's additional cost was paid"
   { const sc = /^(?:as an additional cost to cast this spell, )?you may sacrifice an? (artifact|creature|enchantment|land|permanent)\.?$/i.exec(t.trim());
     if (sc) return { kind: 'opt_kw', act: 'sac', type: sc[1].toLowerCase() === 'permanent' ? null : sc[1].toLowerCase(), n: 1 }; }
+  // e3 (Caller of the Hunt): "As an additional cost to cast this spell, choose a creature type.": chosen as it is cast (Game#cast obj.chosenType)
+  if (/^(?:as an additional cost to cast this spell, )?choose a creature type\.?$/i.test(t.trim())) return { kind: 'choose_type' };
   if (/\byou may\b/i.test(t)) return { unread: 'optional additional cost: ' + t };
   if (ac.alt && ac.kind === 'pay_mana') return { kind: 'pay_mana' };                            // T27: the mana way of an "or" line (Game#castable plans it)
   const p = plainAdd(ac, t, def);
@@ -381,7 +412,7 @@ function freeAlt(a) {
  *  (Blasphemous Edict): the data's 'other' alternative, a mana cost with its condition written after. */
 function otherManaAlt(a) { const cost = trim(a.cost || ''); if (a.name === 'other' && /^(\{[^}]+\})+$/.test(cost) && !/^\{0\}$/.test(cost) && !(a.condition && a.condition.text) && /^you may pay (?:\{[^}]+\})+ rather than pay this spell'?s mana cost\.?$/i.test(trim(a.text || '').replace(/’/g, "'"))) return true;   // T174: no condition (Baleful Mastery, the Bringers)
   return otherManaAlt0(a); }
-function otherManaAlt0(a) { const cost = trim(a.cost || ''); return a.name === 'other' && /^(\{[^}]+\})+$/.test(cost) && !/^\{0\}$/.test(cost) && !!(a.condition && a.condition.text) && (/^you may pay (?:\{[^}]+\})+ rather than pay this spell'?s mana cost if /i.test(trim(a.text || '').replace(/’/g, "'")) || /^as long as [^,]+, you may pay (?:\{[^}]+\})+ to cast this spell\.?$/i.test(trim(a.text || '').replace(/’/g, "'"))); }   // (T326: "As long as you've discarded a card this turn, you may pay {B/R} to cast this spell", Asmoranomardicadaistinaculdacar)
+function otherManaAlt0(a) { const cost = trim(a.cost || ''); return a.name === 'other' && /^(\{[^}]+\})+$/.test(cost) && !/^\{0\}$/.test(cost) && !!(a.condition && a.condition.text) && (/^you may pay (?:\{[^}]+\})+ rather than pay this spell'?s mana cost if /i.test(trim(a.text || '').replace(/’/g, "'")) || /^if [^,]+, you may pay (?:\{[^}]+\})+ rather than pay this spell'?s mana cost\.?$/i.test(trim(a.text || '').replace(/’/g, "'")) || /^as long as [^,]+, you may pay (?:\{[^}]+\})+ to cast this spell\.?$/i.test(trim(a.text || '').replace(/’/g, "'"))); }   // (T326: "As long as you've discarded a card this turn, you may pay {B/R} to cast this spell", Asmoranomardicadaistinaculdacar; "If <condition>, you may pay {1}{G} rather than …", Baloth Cage Trap)
 /** A Trap-like mana cost paid instead ("If …, you may pay {U} rather than pay this spell's mana cost"). */
 function manaAlt(a) {
   const cost = trim(a.cost || '');
@@ -414,6 +445,9 @@ function readAlt(a, def) {
   // it is the keyword's (read/keyword.js faceUpKw parts; Game#faceUpOptions pays it), never a way to cast the card
   if (name === 'other' && !a.cost && lt && def && def.keywords) { let fk = null; try { fk = require('./keyword').faceUpKw(def); } catch (_) { fk = null; }
     if (fk && fk.parts && fk.parts.length && lc(def.text || '').replace(/\s*[—–-]\s*/g, '—').includes(fk.kind + '—' + lt.replace(/\.$/, ''))) return { kind: 'face_up_cost' }; }
+  // e3 (Master of the Veil): the morph reminder "cast this card face down as a 2/2 creature for {3}" filed as an alternative cost: the
+  // keyword's own way to cast it face down (Game#castable morph), not another
+  if (name === 'other' && /^\{3\}$/.test(trim(a.cost || '')) && /^cast this card face down as a 2\/2 creature for \{3\}\.?$/.test(lt) && def && def.keywords && ['morph', 'megamorph', 'disguise'].some(k => def.keywords.has && def.keywords.has(k))) return { kind: 'face_up_cost' };
   // T326: "You may cast this creature from your graveyard by paying {B}{B} and sacrificing two creatures rather than paying its
   // mana cost." (Scourge of Nel Toth): castSelf's line (mode 'gyextra' with def.castSelfMana), never a cost from the hand
   if (a.zone_cast_from === 'graveyard' && /^you may cast this (?:card|creature) from your graveyard by paying /i.test(t)) { const cs = castSelf(def); if (cs && cs.instead) return { kind: 'cast_self', extra: true }; }
@@ -424,12 +458,15 @@ function readAlt(a, def) {
   // times." (Liesa, Shroud of Dusk): the commander tax paid in life (903.8; Game#spellCost via taxLife)
   { const tl = /^rather than pay \{2\} for each previous time you'?ve cast this spell from the command zone this game, pay (\d+) life that many times\.?$/i.exec(t.replace(/’/g, "'"));
     if (tl) return { kind: 'tax_life', n: +tl[1] }; }
+  // c5c34c (Detective's Phoenix): "Bestow—{R}, Collect evidence 6." the mana (a.cost) and the evidence (Game#castable / Game#cast bestow)
+  { const be = name === 'bestow' && /^(\{[^}]+\})+$/.test(trim(a.cost || '')) && /^bestow\s*[—–-]\s*(?:\{[^}]+\})+, collect evidence (\d+)\.?$/i.exec(String(a.text || '').replace(/\s*\([^)]*\)\s*$/, '').trim());
+    if (be) return { kind: 'mode', mode: 'bestow', evidence: +be[1] }; }
   const sb = substOfAlt(a);
   if (sb && sb.unread) return { unread: sb.unread };
   if (sb) return { kind: 'subst', parts: sb.parts, cond: sb.cond, mana: sb.mana || '', evoke: !!sb.evoke };
   if (name === 'bestow') return /^(\{[^}]+\})+$/.test(trim(a.cost || '')) ? { kind: 'mode', mode: 'bestow' } : { unread: 'bestow cost: ' + (a.cost || t) };
   // T326 (Fierce Retribution): cleave's reminder line with a mana cost: Game#cast mode 'cleave' (cards.js cleaveDef)
-  if (name === 'cleave' && /^(\{[^}]+\})+$/.test(trim(a.cost || '')) && (!t || /^you may cast this spell for its cleave cost\. if you do, remove the words in square brackets\.?$/i.test(t))) return { kind: 'mode', mode: 'cleave' };
+  if (name === 'cleave' && /^(\{[^}]+\})+$/.test(trim(a.cost || '')) && (!t || /^(?:(?:you may cast this spell for its cleave cost\. )?if you do, )?remove the words in square brackets\.?$/i.test(t))) return { kind: 'mode', mode: 'cleave' };   // (c5c34c, Alchemist's Gambit: the data kept only "If you do, …")
   if (MODES.has(name)) {
     if (name === 'evoke' && !/\{/.test(String(a.cost || ''))) return { unread: 'evoke cost: ' + t };
     return { kind: 'mode', mode: name };
@@ -460,6 +497,10 @@ function readAlt(a, def) {
   // T326 (Nomads' Assembly): rebound's reminder (702.88a) filed as an alternative cost with no cost: the keyword's own (Game rebound)
   if (def && def.keywords && def.keywords.has && def.keywords.has('rebound') && !a.cost && /^if you cast this spell from your hand, exile it as it resolves\. at the beginning of your next upkeep, you may cast this card from exile without paying its mana cost\.?$/i.test(t)) return { kind: 'keyword', kw: 'rebound' };
   if (def && def.keywords && def.keywords.has && def.keywords.has('harmonize') && def.harmonize && /^you may cast this card from your graveyard for its harmonize cost\. you may tap a creature you control to reduce that cost by \{x\}, where x is its power\. then exile this spell\.?$/i.test(t)) return { kind: 'keyword', kw: 'harmonize' };
+  // c5c34c: "More Than Meets the Eye {cost}" (702.162a): the keyword's own line, cast converted by Game#castable mode 'mtmte'
+  // c5: "Moonfolk offering (You may cast this spell any time you could cast an instant by sacrificing …)" (702.48; read/keyword.js offering)
+  if (/^[a-z][a-z' -]*? offering\b/.test(lt) && def) { let q = null; try { q = require('./keyword').offeringOf(def); } catch (_) { q = null; } return q && lt.startsWith(q + ' offering') ? { kind: 'keyword', kw: 'offering' } : { unread: 'offering: ' + t }; }
+  if (/^more than meets the eye\b/.test(lt) && def) { let r = null; try { r = require('./keyword').kw(def, 'more than meets the eye'); } catch (_) { r = null; } return r && r.cost ? { kind: 'keyword', kw: 'more than meets the eye' } : { unread: 'more than meets the eye: ' + t }; }
   const kw = KW_LINE.exec(lt);
   if (kw) { const k = kw[1].replace(/^jump-start$/, 'jumpstart'); return NOT_RUN.has(k) ? { unread: k + ': ' + t } : { kind: 'keyword', kw: k }; }
   // T214: "You may cast this spell as though it had flash if you pay {2} more to cast it." (Rout, Saproling Symbiosis): Game#flashOk
@@ -485,6 +526,8 @@ function selfMore(def) {
 }
 function flashMore(def) {
   for (const a of (def && def.alternative) || []) { const rd = alternative(a, def); if (rd.kind === 'flash_more') return rd.mana; }
+  // T326 (Oakshade Stalker): the same line where the data keeps it as a static ability (read/grant_keyword.js self_flash flashMore)
+  for (const a of (def && def.abilities) || []) { const m = a && a.kind === 'static' && /^you may cast this spell as though it had flash if you pay ((?:\{[^}]+\})+) more to cast it\.?$/i.exec(trim(String(a.text || '').split('\n')[0]).replace(/\s*\(.*\)\s*$/, '')); if (m) return m[1].toUpperCase(); }
   return null;
 }
 /** The card's cost paid instead of its mana cost that is not mana, or null. Both seats read this. */
@@ -560,6 +603,7 @@ function aimOf(words, def) {
   const w = lc(trim(words)).replace(/\.$/, ''), nm = lc((def && def.name) || '');
   if (/^this (?:creature|permanent|artifact|enchantment|planeswalker)$/.test(w) || w === '~' || (nm && (w === nm || w === nm.split(',')[0]))) return { self: true };
   if (w === 'enchanted creature') return { host: 'enchanted' };
+  if (w === 'enchanted player') return { host: 'enchanted_player', player: true };   // c5c34c (Infectious Curse): the player its source enchants (aimFitsPlayer)
   // T57: qualifiers on the aim ("a tapped permanent", "an attacking or tapped creature", "a blue permanent you don't control",
   // "a creature with flying", "a creature you control with a +1/+1 counter on it", "a permanent with mana value 1",
   // "an attacking nontoken creature", "a Mount or Vehicle you control"): each kind of word is any-of, the kinds all hold.
@@ -604,6 +648,7 @@ function aimFits(aim, o, h, src, s) {
   if (aim && aim.card) { if (!o || o.zone !== 'graveyard' || !aim.types.every(t => o.def.types.has(t))) return false; const v = o.def.mv || 0; return !aim.mv || (aim.mv.cmp === 'eq' ? v === aim.mv.n : aim.mv.cmp === 'less' ? v <= aim.mv.n : v >= aim.mv.n); }   // T326: a card in a graveyard
   if (!aim || !o || o.zone !== 'battlefield') return false;
   if (aim.self) return o === src;
+  if (aim.player) return false;   // (a player aim: aimFitsPlayer)
   if (aim.host === 'enchanted') return !!src && src.attachedTo === o;
   const home = o.home || h;
   if (aim.ctl === 'you' && home !== s) return false;
@@ -622,6 +667,12 @@ function aimFits(aim, o, h, src, s) {
   if (aim.mv) { const v = o.def.mv || 0; if (aim.mv.cmp === 'eq' ? v !== aim.mv.n : aim.mv.cmp === 'less' ? v > aim.mv.n : v < aim.mv.n) return false; }
   return true;
 }
+/** c5c34c: does player seat `p` answer to a player aim of a static on `src` (Infectious Curse: "enchanted player")? */
+// c5c34c (Acolyte of Bahamut): 'Commander creatures you own have "The first Dragon spell you cast each turn costs {2} less to cast."':
+// each such commander gives its controller the cut on the first spell of that subtype each turn (Game#spellCost cmdrFirst)
+function cmdrFirstOf(at) { const m = /^commander creatures you own have "the first ([a-z]+) spell you cast each turn costs \{(\d+)\} less to cast\.?"\.?$/.exec(lc(trim(at || '')).replace(/[“”]/g, '"')); return m && SUBS_OK(m[1]) ? { scope: 'cmdr_first', sub: m[1], n: +m[2] } : null; }
+const SUBS_OK = w => require('../subtypes.json').some(x => String(x).toLowerCase() === w);
+function aimFitsPlayer(aim, p, src) { return !!(aim && aim.player && aim.host === 'enchanted_player' && src && src.zone === 'battlefield' && p && src.enchantsPlayer === p); }
 /** Does the spell aim at permanents at all ("target creature", "target artifact or enchantment"), not only players or spells? */
 function aimsAtPermanents(def) {
   if (!def) return false;
@@ -631,6 +682,8 @@ function aimsAtPermanents(def) {
 }
 const TARGET_TAX = /^spells your opponents cast that target (.+?) cost (?:\{(\d+)\} more|an additional (\d+) life) to cast\.?$/i;
 const ABILITY_TAX = /^abilities your opponents activate that target (.+?) cost \{(\d+)\} more to activate\.?$/i;
+// c5c34c (Accursed Witch): "Spells your opponents cast that target this creature cost {1} less to cast." (rd.who 'opp', rd.cut)
+const TARGET_OPP_CUT = /^spells your opponents cast that target (.+?) cost \{(\d+)\} less to cast\.?$/i;
 const TARGET_CUT = /^(?:([a-z]+) )?spells you cast that target (.+?) cost \{(\d+)\} less to cast\.?$/i;
 
 function read(e, a, def) {
@@ -695,6 +748,8 @@ function turnCutWords(e, text) {
   const m = TURN_CUT.exec(s); if (!m) return null;
   const words = lc([m[2] || m[3] || '', m[5] || ''].join(' ').trim()).replace(/\band\/or\b/g, 'or').replace(/^instant and sorcery$/, 'instant or sorcery');
   const out = { scope: 'turn', next: !!m[1], kind: null, n: null, fromExile: !!m[4] };
+  // e3 (Goblin Maskmaker): "face-down spells you cast this turn cost {1} less": only a spell cast face down (Game#castable 'facedown'; turnCuts faceDown)
+  if (words === 'face-down' && !m[1] && !m[4] && m[6] !== 'X' && !m[7]) return Object.assign(out, { n: +m[6], faceDown: true });
   if (words) { const f = require('./trigger_cast_spell').readSpellWords(words); if (!f || f.unread) return { unread: 'turn cost cut spells: ' + words }; out.spellWords = words; }
   if (m[6] !== 'X' && !m[7]) { out.n = +m[6]; return out; }
   if (m[6] !== 'X' && +m[6] !== 1) return { unread: 'turn cost cut amount: ' + s.slice(0, 120) };
@@ -704,7 +759,14 @@ function turnCutWords(e, text) {
 }
 function readReduction(e, a, def) {
   const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
+  if (a.kind === 'static') { const cf = cmdrFirstOf(at); if (cf) return cf; }
+  // e3e415 (Advancing the Spirit): "You may pay {0} rather than pay the power-up cost of the first power-up ability you activate
+  // during each of your turns" (read/activated.js othersCuts free; Game#activatable cost)
+  if (/^you may pay \{0\} rather than pay the power-up cost of the first power-up ability you activate during each of your turns\.?$/i.test(trim(at))) return { scope: 'ability', by: 'activated', kind: 'power-up', free: true };
   if (a.kind === 'static') { const df = defilerOf(at); if (df) return df; }
+  // trip3 (Heart of Kiran): "You may remove a loyalty counter from a planeswalker you control rather than pay ~'s crew cost.": its crew
+  // cost paid another way (Game#crew opts.loyaltyFrom; pilot.js crew takes it when its creatures cannot crew)
+  if (a.kind === 'static' && def && /^(?:you may )?remove a loyalty counter from a planeswalker you control rather than pay (?:the|its|[^.]+?'s) crew cost\.?$/i.test(trim(at)) && /\bcrew \d/i.test(String(def.text || ''))) return { scope: 'by', by: 'crew_loyalty' };
   // T326 (Fugitive Codebreaker): "Disguise {5}{R}. This cost is reduced by {1} for each instant and sorcery card in your graveyard."
   // (the keyword's line): the turn-face-up cost, generic mana off for each such card (Game#faceUpCost, 702.168)
   { const fu = a.kind === 'static' && /^(?:disguise|morph|megamorph) (?:\{[^}]+\})+\. this cost is reduced by \{(\d+)\} for each (instant and sorcery|instant or sorcery|creature|land|artifact|enchantment) cards? in your graveyard\.?$/i.exec(trim(at.replace(/\s*\([^)]*\)/g, '')));
@@ -736,6 +798,10 @@ function readReduction(e, a, def) {
   if (a.kind !== 'static') {
     const tm = /^(the next (?:(noncreature|creature|artifact|instant or sorcery|instant|sorcery) )?spell you cast this turn costs|(artifact|creature|noncreature|instant and sorcery) spells you cast this turn cost) \{(\d+)\} less to cast\.?$/i.exec(trim(text || at).replace(/\s+/g, ' ').replace(/^(?:[ivx]+(?:, [ivx]+)*) [—–-] /i, ''));   // (a chapter's "II — ")
     if (tm) return { scope: 'turn', next: !!/^the next/i.test(tm[1]), kind: lc(tm[2] || tm[3] || '').replace(' and ', ' or ') || null, n: +tm[4] };
+    // trip3 (Don & Raph, Hard Science): "the next noncreature spell you cast this turn has affinity for artifacts": {1} less for each
+    // artifact its controller controls as it is cast (702.41a; Game#spellCost tc.affinity, counted then)
+    { const af = /^the next (?:(noncreature|creature|artifact|instant or sorcery|instant|sorcery) )?spell you cast this turn has affinity for artifacts\.?$/i.exec(trim(text || at).replace(/\s+/g, ' '));
+      if (af && (a.kind === 'triggered' || a.kind === 'activated')) return { scope: 'turn', next: true, kind: af[1] ? lc(af[1]) : null, n: 0, affinity: 'artifact' }; }
     const tw = turnCutWords(e, text || at) || (text && /^can be cast without paying its mana cost\.?$/i.test(trim(text)) ? turnCutWords(e, at) : null);
     // T326: the data's condition only restates the cut's own "the next <kind> spell you cast this turn" (Invasion of the Giants III)
     if (tw && !tw.unread && tw.next && e && e.condition && /^the next (?:[a-z ,/-]+ )?spell you cast this turn$/i.test(trim(e.condition.text || '')) && lc(text || at).includes(lc(trim(e.condition.text)))) tw.condRead = true;
@@ -757,6 +823,11 @@ function readReduction(e, a, def) {
   // 'foretold_cut': obj.foretold, obj.foretoldCut; Game#spellCost)
   { const fm = /^its foretell cost is its mana cost reduced by \{(\d+)\}\.?$/i.exec(trim(text));
     if (fm && a && (a.effects || []).some(x => x && x.op === 'exile' && /\bexile a card from your hand face down\. it becomes foretold\b/i.test(String(x.text || '')))) return { scope: 'by', by: 'foretold_cut', n: +fm[1] }; }
+  // trip3 (Aisha of Sparks and Smoke): "without paying its mana cost" split off a cast-now from the hand (read/play_from_zone.js, free)
+  if (/^without paying its mana cost\.?$/i.test(trim(text)) && a && a.kind === 'triggered') {
+    const pz = (a.effects || []).filter(x => x && x.op === 'play_from_zone');
+    if (pz.length === 1 && (z => z && !z.unread && z.form === 'cast_now' && z.free)(require('./play_from_zone').read(pz[0], a, def))) return { scope: 'by', by: 'play_from_zone' };
+  }
   // T326: "That spell has undaunted." beside the play_from_zone permission of the same ability that reads it (Durnan: rd.undaunted)
   if (/^that spell has undaunted\.?$/i.test(trim(text))) {
     const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects);
@@ -773,7 +844,17 @@ function readReduction(e, a, def) {
   // e2 (Quistis Trepe): "…, and mana of any type can be spent to cast that spell." beside a cast-now from a graveyard: that permission's
   // own any-mana (read/play_from_zone.js rd.anyMana)
   if (a.kind === 'triggered' && /^and mana of any type can be spent to cast that spell\.?$/i.test(trim(text)) && (a.effects || []).some(x => x && x.op === 'play_from_zone' && (z => z && z.form === 'cast_now' && z.anyMana)(require('./play_from_zone').read(x, a, def)))) return { scope: 'by', by: 'play_from_zone' };
+  // T326 (The Face of Boe): "If you do, pay its suspend cost rather than its mana cost." after "You may cast a spell with suspend from
+  // your hand": the cast-now's own alternative cost (read/play_from_zone.js pool 'hand_suspend')
+  if (a.kind === 'activated' && /^if you do, pay its suspend cost rather than its mana cost\.?$/i.test(trim(text)) && (a.effects || []).some(x => x && x.op === 'play_from_zone' && (z => z && z.form === 'cast_now' && z.pool === 'hand_suspend')(require('./play_from_zone').read(x, a, def)))) return { scope: 'ability', by: 'play_from_zone' };
+  // t326 (Will Kenrith −2): "Until your next turn, instant, sorcery, and planeswalker spells that player casts cost {2} less to cast." after
+  // "Target player draws two cards.": that player's spells of those types, until your next turn (effects.js cost_reduction tillNext)
+  { const q = /(?:^|[.:\u2014]\s*)until your next turn, ([a-z, ]+?) spells that player casts cost \{(\d+)\} less to cast\.?$/i.exec(trim(at));
+    const ks = q ? q[1].split(/,\s*(?:and |or )?|\s+(?:and|or)\s+/).map(x => x.trim()).filter(Boolean) : [];
+    if (q && !text && e.duration === 'until_your_next_turn' && e.target && e.target.who === 'target_player' && ks.length && ks.every(k => SPELL_TYPES.includes(k))) return { scope: 'turn', n: +q[2], kinds: ks, tillNext: true }; }
   if (a.kind === 'activated' || a.kind === 'mana') return /this ability costs/i.test(both) || !text ? { scope: 'ability', by: 'activated' } : { unread: 'reduction in an activated ability: ' + (text || at).slice(0, 160) };
+  // c5c34c (Spellweaver Helix): "If you do, you may cast the copy without paying its mana cost.": the copy's own free cast (read/copy_spell.js helix)
+  if (a.kind === 'triggered' && /^you may cast the copy without paying its mana cost\.?$/i.test(trim(text)) && /^whenever a player casts a card, if it has the same name as one of the cards exiled with this artifact, you may copy the other\. if you do, you may cast the copy without paying its mana cost\.?$/i.test(lc(at).trim())) return { scope: 'by', by: 'copy_spell' };
   if (a.kind !== 'static') return { unread: 'reduction made by a ' + (a.kind || 'one-shot') + ' ability: ' + (text || at).slice(0, 160) };
   // Omniscience: spells from your hand for nothing (Game#spellCost); Darksteel Monolith's {0} once each turn (Game#monolithPick);
   // Aluren (a table rule: read/restriction.js lock 'aluren').
@@ -808,8 +889,9 @@ function readReduction(e, a, def) {
     if (q) return { scope: 'by', by: 'free_once', counter: lc(q[1]) }; }
   // T248: "Once each turn, you may pay {0} rather than pay the mana cost for a [creature] spell you cast from exile" (Tlincalli
   // Hunter, Warped Space): the same once-per-source {0}, for a spell its controller casts from exile (kind: its card type)
-  { const q = /^once each turn, you may pay \{0\} rather than pay the mana cost for an? (?:(artifact|creature|enchantment|instant|sorcery|planeswalker|noncreature) )?spell you cast from exile\.?$/i.exec(trim(at).replace(/\s+/g, ' '));
-    if (q && a.kind === 'static') return { scope: 'by', by: 'free_once', from: 'exile', kind: q[1] ? lc(q[1]) : null }; }
+  // t326 (Dragon's Smile): "Once during each of your turns, …": the same, only while its controller is the active player (yourTurn)
+  { const q = /^once (each turn|during each of your turns), you may pay \{0\} rather than pay the mana cost for an? (?:(artifact|creature|enchantment|instant|sorcery|planeswalker|noncreature) )?spell you cast from exile\.?$/i.exec(trim(at).replace(/\s+/g, ' '));
+    if (q && a.kind === 'static') return Object.assign({ scope: 'by', by: 'free_once', from: 'exile', kind: q[2] ? lc(q[2]) : null }, /your turns/i.test(q[1]) ? { yourTurn: true } : {}); }
   if (/any player may cast creature spells with mana value 3 or less without paying their mana costs/i.test(at)) return { scope: 'by', by: 'restriction' };
   if (/^affinity for /i.test(both.trim()) || /^affinity for /i.test(at.trim())) return { scope: 'affinity' };   // the keyword's count (Game#spellCost)
   // T194: the Visions cycle's "This spell costs {X} less to cast this way, where X is the greatest mana value of a commander you
@@ -842,7 +924,7 @@ function readReduction(e, a, def) {
     // stack; effects.js counterFits)
     const ts = !ti && e.condition && /^if it targets a spell or ability that targets a creature you control with power (\d+) or greater\.?$/i.exec(String(e.condition.text || '').trim());
     if (ts) { out.targetIf = { stackPower: +ts[1] }; out.condRead = true; }   // (the condition is this reading's: not asked again as the spell resolves)
-    else if (ti) out.targetIf = ti[1].toLowerCase();
+    else if (ti) { out.targetIf = ti[1].toLowerCase(); out.condRead = true; }   // (trip3, Run Behind: the condition is the cut's, not asked again as the spell resolves)
     else if (!ts && tAim && !tAim.self && !tAim.host) { out.targetIf = { aim: tAim }; if (!condRead(e.condition)) out.condRead = true; }   // (T312: a condition only this reading owns is not asked again as the spell resolves)
     else if (!ts && e.condition && e.condition.text && !/for each|where x is/i.test(e.condition.text)) { out.cond = e.condition; if (!condRead(e.condition)) return { unread: 'cost reduction condition: ' + e.condition.text.slice(0, 120) }; }
     const per = /^\s*\{(\d+)\} less[^.]*for each/i.exec((e.n && e.n.formula) || '');
@@ -866,6 +948,10 @@ function readReduction(e, a, def) {
   // "Equip abilities you activate that target this creature [Cloud / enchanted creature] cost {2} less to activate"
   // (Fervent Champion, Helitrooper, Dwarven Mauler, Cloud, Strong Back): the equip's cost follows the creature chosen as its
   // target (Game#equipHostCost); host 'self' (this creature or its name) or 'enchanted'
+  // trip3 (Ghostfire Blade): "This Equipment's equip ability costs {2} less to activate if it targets a colorless creature": the
+  // Equipment's own equip, by the creature chosen as its target (Game#equipHostCost own, host 'colorless')
+  { const q = /^this equipment's equip ability costs \{(\d+)\} less to activate if it targets a colorless creature\.?$/i.exec(trim(text || at));
+    if (q) return { scope: 'ability', by: 'equip_target', host: 'colorless', own: true, n: +q[1] }; }
   { const q = EQUIP_TARGET.exec(trim(text || at));
     if (q) { const w = q[1].toLowerCase(), nm = String((def && def.name) || '').toLowerCase();
       const host = w === 'enchanted creature' ? 'enchanted' : w === 'this creature' || w === nm || w === nm.split(',')[0] ? 'self' : null;
@@ -876,6 +962,7 @@ function readReduction(e, a, def) {
   { const q = /^activated abilities of equipment you control that target (this creature|~) cost \{(\d+)\} less to activate\.?$/i.exec(trim(text || at));
     if (q) return { scope: 'ability', by: 'equip_target', host: 'self', n: +q[2], anyEquip: true }; }
   if (/^power-up abilities of other creatures you control cost \{(\d+)\} less to activate\.?$/i.test(trim(text || at))) return { scope: 'ability', by: 'activated', kind: 'power-up', n: +/\{(\d+)\}/.exec(trim(text || at))[1], other: true };   // T326 (Hulk, Gamma Goliath; read/activated.js othersCuts)
+  if (/^exhaust abilities of other permanents you control cost \{(\d+)\} less to activate\.?$/i.test(trim(at)) && /^exhaust abilities (?:of other permanents you control )?cost \{\d+\} less to activate\.?$/i.test(trim(text || at))) return { scope: 'ability', by: 'activated', kind: 'exhaust', n: +/\{(\d+)\}/.exec(trim(at))[1], other: true };   // c5 (Boom Scholar; read/activated.js othersCuts)
   const m = ABILITY_KIND.exec(EQUIP_ALT(trim(text || at)));   // ("Equip costs you pay cost {1} less.", Auriok Steelshaper: the same cut)
   if (m) return { scope: 'ability', by: 'activated', kind: m[1].toLowerCase(), n: +m[2] };
   { const mp = /^(boast|exhaust) abilities you activate cost \{(\d+)\} less to activate for each [a-z]+ you control\.?$/i.exec(trim(text || at));   // T312 (Dragonkin Berserker; read/activated.js othersCuts)
@@ -944,6 +1031,9 @@ function readReduction(e, a, def) {
   // this turn, mana abilities included (Game#actTypesNow: Game#activate and Game#manaTapped record each)
   { const f = /^the first activated ability of an? (artifact|creature|land|planeswalker|enchantment) you activate each turn costs \{(\d+)\} less to activate\.?$/i.exec(trim(at || text).replace(/\s+/g, ' '));
     if (f) return { scope: 'ability', by: 'group', types: [lc(f[1])], mine: true, n: +f[2], floor: 0, first: true }; }
+  // T326 (Professor Hojo): "The first activated ability you activate during your turn that targets a creature you control costs {2}
+  // less to activate.": once each of your turns (Game#firstOwnTargetCut; the ability may then target only your creatures)
+  { const q = a.kind === 'static' && /^the first activated ability you activate during your turn that targets a creature you control costs \{(\d+)\} less to activate\.?$/i.exec(trim(at || text)); if (q) return { scope: 'first_ab_own_target', n: +q[1] }; }
   if (/abilities you activate|equip cost|activated abilities|to activate/i.test(both)) return { unread: 'ability cost reduction: ' + (text || at).slice(0, 160) };
   // T37: "If this spell was cast from a graveyard, you may play cards this way without paying their mana costs." (Ignite the
   // Future): the cards the same ability's play_from_zone permission just gave become free to play (OPS.cost_reduction, ctx.granted)
@@ -961,11 +1051,27 @@ function readReduction(e, a, def) {
   { const q = a.kind === 'static' && TARGET_CUT.exec(trim(at || text));
     const aim = q && aimOf(q[2], def), kind = q && q[1] ? lc(q[1]) : null;
     if (aim && (!kind || SPELL_TYPES.includes(kind) || subOk(kind))) return { scope: 'target', who: 'you', aim, n: +q[3], kind }; }
+  { const q = a.kind === 'static' && TARGET_OPP_CUT.exec(trim(at || text)), aim = q && aimOf(q[1], def);
+    if (aim && aim.self) return { scope: 'target', who: 'opp', aim, n: +q[2], cut: true }; }
   // T326: "The first spell you cast with {X} in its mana cost each turn costs {N} less to cast[ for each …]" (Zimone, Infinite
   // Analyst): any spell with {X}, only while none of yours with {X} was cast before it this turn (Game#spellCost castLog)
   { const q = a.kind === 'static' && /^the first spell you cast with \{x\} in its mana cost each turn costs \{\d+\} less to cast(?: for each [^.]+)?\.?$/i.exec(trim(at || text)); if (q) return { scope: 'spells', filter: {}, firstX: true }; }
   let filter = a.applies_to || (e.target && e.target.object) || null;
+  // trip3 (Spectacle Mage: "Instant and sorcery spells you cast with mana value 5 or greater"): the data's types say only 'spell'
+  // and its words name the card types: those types (either), the words after them the rest of the scope
+  { const tm = filter && filter.text && (filter.types || []).join() === 'spell' && /^(instant|sorcery|creature|artifact|enchantment|planeswalker) (?:and|or|and\/or) (instant|sorcery|creature|artifact|enchantment|planeswalker) (spells?\b.*)$/i.exec(String(filter.text).trim());
+    if (tm) filter = Object.assign({}, filter, { types: [lc(tm[1]), lc(tm[2])], text: tm[3] }); }
   if (!filter) { const sc = scopeFromText(text || at); if (sc) filter = sc.filter; }
+  if (!filter && a.kind === 'static' && /^spells you cast cost \{w\}\{u\}\{b\}\{r\}\{g\} less to cast\.?$/i.test(trim(at || text))) filter = {};   // trip3 (Aang, Master of Elements): every spell of yours; the cut is the coloured symbols (cutSymbols; a pip the spell lacks takes nothing, 601.2f)
+  // c5 (Memory Crystal): "Buyback costs cost {2} less.": every player's buyback (Game#castable buybackCut; never below its coloured part)
+  if (a.kind === 'static' && /^buyback costs cost \{(\d+)\} less\.?$/i.test(trim(at || text))) return { scope: 'buyback_cut', n: +/\{(\d+)\}/.exec(at || text)[1] };
+  // trip3 (Henzie "Toolbox" Torre): "Blitz costs you pay cost {1} less for each time you've cast your commander from the command zone this
+  // game.": a cut of the blitz cost only (scope 'alt_cut': Game#spellCost mode 'blitz'; the spells loop leaves it)
+  { const am = /^(blitz) costs you pay cost \{(\d+)\} less for each time you'?ve cast your commander from the command zone this game\.?$/i.exec(String(text || at || '').trim());
+    if (am) return { scope: 'alt_cut', mode: am[1].toLowerCase(), n: +am[2], per: 'commanderCasts' }; }
+  // trip3 (Vine Gecko): "The first kicked spell you cast each turn costs {1} less to cast.": a cut once the kick is chosen (601.2f, the
+  // total cost), while no kicked spell of yours was cast before it this turn (Game#castable kickedCut; castLog kicked)
+  { const km = a.kind === 'static' && /^the first kicked spell you cast each turn costs \{(\d+)\} less to cast\.?$/i.exec(trim(at || text)); if (km) return { scope: 'kicked_first', n: +km[1] }; }
   if (!filter) return { unread: 'cost reduction with no readable scope: ' + (text || at).slice(0, 160) };
   const out = { scope: 'spells', filter };
   // picard (Momo, Friendly Flier): "The first non-Lemur creature spell with flying you cast during each of your turns costs {1}
@@ -978,9 +1084,9 @@ function readReduction(e, a, def) {
   // "The second spell you cast each turn costs {1} less" (Uthros Psionicist): Game#spellCost asks you.spellsThisTurn
   // T100: the same words as the scope itself, no condition (Alisaie Leveilleur: applies_to "the second spell you cast each turn")
   const NTH = /^the second spell you cast each turn\.?$/i;
-  const nthScope = !e.condition && filter && !filter.types && !filter.sub && NTH.test(String(filter.text || '').trim());
+  const nthScope = !e.condition && filter && (!filter.types || (filter.types.length === 1 && lc(filter.types[0]) === 'spell')) && !filter.sub && NTH.test(String(filter.text || '').trim());   // (c5c34c Monk Class: types ['spell'])
   const nth = nthScope || (e.condition && NTH.test(String(e.condition.text || '').trim()));
-  if (nth) { out.nth = 2; if (filter && filter.text && !filter.types && !filter.sub) out.filter = {}; }   // (any spell: the words name only which one)
+  if (nth) { out.nth = 2; if (filter && filter.text && (!filter.types || nthScope) && !filter.sub) out.filter = {}; }   // (any spell: the words name only which one)
   // T326 (Patrician Geist): "Spells you cast from your graveyard cost {1} less" with the scope's words filed as the condition:
   // the scope (filter.js "cast from your graveyard": the zone the spell is cast from)
   else if (e.condition && /^spells you cast from your graveyard$/i.test(String(e.condition.text || '').trim()) && (!(filter && filter.text) || /^(?:spells you )?(?:cast )?from your graveyard$/i.test(String(filter.text).trim()))) out.filter = Object.assign({}, filter, { text: 'cast from your graveyard' });
@@ -1004,11 +1110,20 @@ function readReduction(e, a, def) {
   { const q = a.kind === 'static' && TARGET_CUT.exec(trim(at || text));
     const aim = q && aimOf(q[2], def), kind = q && q[1] ? lc(q[1]) : null;
     if (aim && (!kind || SPELL_TYPES.includes(kind) || subOk(kind))) return { scope: 'target', who: 'you', aim, n: +q[3], kind }; }
+  { const q = a.kind === 'static' && TARGET_OPP_CUT.exec(trim(at || text)), aim = q && aimOf(q[1], def);
+    if (aim && aim.self) return { scope: 'target', who: 'opp', aim, n: +q[2], cut: true }; }
+  // c5c34c (Hinata, Dawn-Crowned; Battlefield Thaumaturge): {1} less for each target / each creature it targets: Game#tgtCostRules
+  // (castable counts the targets the spell would take; Game#cast counts the ones chosen, before paying)
+  if (a.kind === 'static' && /^(?:spells you cast cost \{1\} less to cast for each target|each instant and sorcery spell you cast costs \{1\} less to cast for each creature it targets)\.?$/i.test(trim(text || at))) return { scope: 'tgt_each', by: 'game' };
   if (/that targets?|for each target|opponents cast/i.test(text || at)) return { unread: 'reduction by target or for opponents: ' + (text || at).slice(0, 160) };
   // "{1} less … for each creature in your party" (Sea Gate Colossus): the data's count text names the party; 700.8 (filter.js partySize)
   if (e.n && e.n.kind === 'count' && e.n.of && /^party\b|\bin your party\b/i.test(String(e.n.of.text || ''))) out.party = true;
   // T105: free words of the scope filter.js cannot read ("Unlock costs you pay", "cycling costs", "that share a card type with the
   // exiled card") made F.matches skip at the table while the line counted read: unread here (read/filter.js qualifierUnread)
+  // c5 (Mana Matrix): "Instant and enchantment spells you cast cost {2} less to cast.": the words only name the two card types the
+  // data's types hold (filter.js matches: either type); nothing left to read
+  { const tm = out.filter && out.filter.text && /^(instant|sorcery|artifact|enchantment|creature|planeswalker) and (instant|sorcery|artifact|enchantment|creature|planeswalker) spells you cast$/i.exec(String(out.filter.text).trim());
+    if (tm && (out.filter.types || []).length === 2 && [tm[1], tm[2]].every(k => out.filter.types.some(t => lc(t) === lc(k))) && !out.filter.sub) { const f = Object.assign({}, out.filter); delete f.text; out.filter = f; } }
   if (out.filter && out.filter.text && !out.cond && !out.nth && !out.party) { const qu = require('./filter').qualifierUnread(out.filter); if (qu) return { unread: 'cost reduction scope: ' + String(qu).slice(0, 120) }; }
   return out;
 }
@@ -1035,8 +1150,11 @@ function readIncrease(e, a, def) {
     if (q && (!k || SPELL_TYPES.includes(k.replace(/^non/, ''))) && (e.duration === 'until_your_next_turn' || e.duration === 'eot') && new RegExp('(?:^|[.\\n—] *)' + (e.duration === 'eot' ? 'this turn|until end of turn' : 'until your next turn') + ', ' + trim(text).replace(/[.{}]/g, '\\$&'), 'i').test(at)) return { scope: 'timed', who: 'opp', types: k ? [k] : [], n: +q[2], until: e.duration === 'eot' ? 'eot' : 'next_turn' }; }
   let RS = null; try { RS = require('./restriction'); } catch (_) { RS = null; }
   const locks = RS ? RS.locksIn(at || text) : [];
-  { const q = a.kind === 'static' && TARGET_TAX.exec(trim(at || text)), aim = q && aimOf(q[1], def);
-    if (aim) return { scope: 'target', who: 'opp', aim, n: q[2] ? +q[2] : 0, life: q[3] ? +q[3] : 0, kind: null }; }
+  // T326 (Monastery Siege): "• Dragons — Spells your opponents cast that target you or a permanent you control cost {2} more
+  // to cast.": the mode's name in front is the record's condition (read/branch.js named_mode); "you or …" adds the player as an
+  // aim (aim.player: Game#spellCost targetIf.players, Game#playerHexproof while that spell is cast)
+  { const tx = trim(at || text).replace(/^• [A-Za-z]+ — /, ''), q = a.kind === 'static' && TARGET_TAX.exec(tx), yo = q && /^you or (.+)$/i.exec(q[1]), aim = q && aimOf(yo ? yo[1] : q[1], def);
+    if (aim && (!yo || (!aim.self && !aim.host && aim.ctl === 'you'))) return { scope: 'target', who: 'opp', aim: yo ? Object.assign({}, aim, { player: true }) : aim, n: q[2] ? +q[2] : 0, life: q[3] ? +q[3] : 0, kind: null }; }
   // T213: the same tax granted to a group of your permanents ('Creatures you control with flying have "Spells your opponents cast
   // that target this creature cost {2} more to cast."', Jubilant Skybonder; 'Creatures and enchantments you control have "…
   // this permanent …"', Callaphe): each of them carries it, which is the tax on spells that target one of them (601.2f); the
@@ -1058,11 +1176,12 @@ function readIncrease(e, a, def) {
     if (q) return { scope: 'enchanted_act', n: +q[1] }; }
   // T238: an ability tax in the same words is read only as a lock (act_tax, Table#actTax): Tithe Taker's second half
   if (/\babilities\b[^.]*\bmore to activate\b/i.test(at || text) && !locks.some(l => l.kind === 'act_tax')) return { unread: 'ability cost increase: ' + (at || text).slice(0, 160) };
+  if (a.kind === 'static' && /^spells your opponents cast cost \{1\} more to cast for each target\.?$/i.test(trim(text || at))) return { scope: 'tgt_each', by: 'game' };   // c5c34c (Hinata): Game#tgtCostRules
   if (locks.some(l => l.kind === 'spell_tax' || l.kind === 'act_tax' || l.kind === 'spell_floor')) return { scope: 'tax', by: 'restriction' };   // Thalia, Thorn of Amethyst: Table#spellTax (T238: Suppression Field Table#actTax, Trinisphere Table#spellFloor)
   if (locks.some(l => l.kind === 'attack_tax')) return { scope: 'attack', by: 'restriction' };      // Propaganda: Table#attackTax
   if (locks.some(l => l.kind === 'block_tax')) return { scope: 'block', by: 'restriction' };        // T28 Archangel of Tithes: Table#blockTax
   // T29: "This spell costs {1} more to cast for each target beyond the first." with no strive word (Fireball): the same cost
-  if (/^this spell costs? (?:\{[^}]+\})+ more to cast for each target beyond the first\.?$/i.test(trim(at || text))) return { scope: 'strive', by: 'strive' };
+  if ([at, text].some(w => /^this spell costs? (?:\{[^}]+\})+ more to cast for each target beyond the first\.?$/i.test(trim(w)))) return { scope: 'strive', by: 'strive' };   // (c5c34c Officious Interrogation: the static's words are the whole spell's; the effect's own sentence)
   if ((/^strive\b/i.test(at.trim()) || ((def && def.additional) || []).some(x => /^strive\b/i.test(String(x.text || '').trim()))) && /for each target beyond the first/i.test(both)) return { scope: 'strive', by: 'strive' };
   if (/^(?:multi)?kicker\b/i.test(at.trim()) || /^(?:multi)?kicker\b/i.test(text.trim())) return { scope: 'kicker', by: 'kicker' };
   // T29: "You may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its
@@ -1100,6 +1219,9 @@ function readIncrease(e, a, def) {
   // e2 (Carth the Lion): "Planeswalkers' loyalty abilities you activate cost an additional [+1] to activate." (606.4, 118.8): a
   // loyalty cost N becomes N+k (Game#loyMore; loyaltyOptions and activateLoyalty)
   { const q = a.kind === 'static' && /^planeswalkers'? loyalty abilities you activate cost an additional \[\+(\d+)\] to activate\.?$/i.exec(trim(at || text)); if (q) return { scope: 'loyalty_more', n: +q[1] }; }
+  // c5c34c (Mavinda, Students' Advocate): "it costs {8} more to cast this way" under "If that spell doesn't target a creature you control":
+  // the graveyard permission's rider (read/play_from_zone.js taxUnlessOwn; Game#spellCost gyTaxUnlessOwn)
+  if (/^it costs \{\d+\} more to cast this way\.?$/i.test(trim(text)) && /\byou may cast target [a-z ]+ card from your graveyard this turn\. if that spell doesn'?t target a creature you control, it costs \{\d+\} more to cast this way\b/i.test(at)) return { scope: 'by', by: 'play_from_zone' };
   return { unread: 'cost increase: ' + (text || at).slice(0, 160) };
 }
 /** cards.js buildDef: read every cost line and every cost effect of the def once. */
@@ -1196,13 +1318,13 @@ function castSelf(def) {
   // T214: "You may cast this card from your graveyard using its mutate ability" (Brokkos): only for its mutate cost (cards.js
   // def.castSelfVia; Game#castable 'mutate' from the graveyard, legal.js / Game#castFromOptions offer it)
   // e2 (Timeline Culler): warp too, only for its warp cost (def.castSelfVia 'warp'; live/legal.js offers warp from the graveyard)
-  { const vk = /^using its (mutate|blitz|warp) ability$/i.exec(tail); if (vk && !m[1] && def && def.keywords && def.keywords.has && def.keywords.has(vk[1].toLowerCase())) return { zones: ['graveyard'], cond: null, via: vk[1].toLowerCase() }; }   // (T326: blitz, Tenacious Underdog / Sabin)
+  { const vk = /^using its (mutate|blitz|warp|bestow) ability$/i.exec(tail); if (vk && !m[1] && def && def.keywords && def.keywords.has && def.keywords.has(vk[1].toLowerCase())) return { zones: ['graveyard'], cond: null, via: vk[1].toLowerCase() }; }   // (T326: blitz, Tenacious Underdog / Sabin)
   if (/^using its [a-z-]+ ability$/i.test(tail)) return { unread: 'cast from the graveyard with a keyword: ' + tail };   // (no keyword is offered from the graveyard yet: Game#castable / legal.js)
   // T326 batch 12: "You may cast this creature from your graveyard if you pay {1} more to cast it for each other creature card in your
   // graveyard." (Risen Executioner): its mana cost and {1} more for each (cards.js def.castSelfMore, Game#spellCost)
   if (!m[1] && /^if you pay \{1\} more to cast it for each other creature card in your graveyard$/i.test(tail)) return { zones: ['graveyard'], cond: null, more: 'creature' };
   const c = /^(?:if|as long as) (.+)$/i.exec(tail);
-  if (c && condRead({ text: tail })) return { zones, cond: { text: tail } };
+  if (c && condRead({ text: tail })) return Object.assign({ zones, cond: { text: tail } }, !m[1] && /\bif you cast (?:this card|it) this way and it would be put into your graveyard, exile it instead\b/i.test(own) ? { gyExile: true } : {});   // (c5, Eelectrocute: the exile is this cast's, Game#cast stackGyExile)
   // T326: "by paying {B}{B} and sacrificing two creatures rather than paying its mana cost" (Scourge of Nel Toth): mode 'gyextra'
   // with the mana in place of its mana cost (cards.js def.castSelfMana, Game#spellCost)
   const rb = /^by paying ((?:\{[wubrgc0-9]\})+)(?:,? and (.+?))? rather than paying its mana cost$/i.exec(tail);
@@ -1258,7 +1380,12 @@ const unreadAlternative = def => ((def && def.alternative) || []).some(a => !!al
  *  energy and the kind, or null. Filed as play_from_zone (read/play_from_zone.js gives it to this path); Game#grantedAlts. */
 const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 function energyAlt(text) {
-  const m = /^you may pay (one|two|three|four|five|six|seven|eight|nine|ten) \{e\} rather than pay the mana cost for (permanent )?spells you cast\.?$/i.exec(String(text || '').trim().replace(/\s+/g, ' '));
-  return m ? { energy: NUMW[m[1].toLowerCase()], perm: !!m[2] } : null;
+  const t = String(text || '').trim().replace(/\s+/g, ' ');
+  const m = /^you may pay (one|two|three|four|five|six|seven|eight|nine|ten) \{e\} rather than pay the mana cost for (permanent )?spells you cast\.?$/i.exec(t);
+  if (m) return { energy: NUMW[m[1].toLowerCase()], perm: !!m[2] };
+  // trip3 (Primal Prayers): "You may cast creature spells with mana value 3 or less by paying {E} rather than paying their mana
+  // costs. If you cast a spell this way, you may cast it as though it had flash." (Game#grantedAlts: kind, mana value; Game#flashOk)
+  const c = /^you may cast (creature|artifact|enchantment|instant|sorcery|planeswalker) spells with mana value (\d+) or less by paying ((?:\{e\})+) rather than paying their mana costs\.(?: if you cast a spell this way, you may cast it as though it had flash\.?)?$/i.exec(t);
+  return c ? { energy: c[3].length / 3, type: c[1].toLowerCase(), mvMax: +c[2], flash: /as though it had flash/i.test(t) } : null;
 }
-module.exports = { selfMore, energyAlt, taxLife, flashMore, castSelf, gyExtraParts, defilerOf, otherManaAlt, aimOf, aimFits, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };
+module.exports = { selfMore, energyAlt, taxLife, flashMore, castSelf, gyExtraParts, defilerOf, otherManaAlt, aimOf, aimFits, aimFitsPlayer, cmdrFirstOf, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };

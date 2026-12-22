@@ -38,6 +38,12 @@ function enterOf(text, def) {
   let s = lc(text).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.$/, '');
   s = s.replace(/^[a-z' ]+ — /, '');                                       // an ability word (Callidus Assassin's "Polymorphine —")
   const rd = { form: 'enter' };
+  // ea806f (The Fourteenth Doctor): "… enter as a copy of <what>. If you do, it gains haste until end of turn": haste for this turn
+  // only (Game#_entered: an until-end-of-turn mod), and only when it did copy something
+  s = s.replace(/\. if you do, it gains haste until end of turn$/, () => { rd.hasteEot = true; return ''; });
+  // T326 (Superior Spider-Man): "… enter as a copy of any creature card in a graveyard, except …. When you do, exile that card.": the
+  // card copied is exiled once it has entered (Game#_entered rd.exileCopied)
+  s = s.replace(/\. when you do, exile that card$/, () => { rd.exileCopied = true; return ''; });
   let m = /^(?:you may have )?(?:this [a-z]+|~|it|[a-z0-9' ,.-]+?) enters?( tapped)? as a copy of (.+)$/.exec(s.replace(/^you may have /, ''))
     || /^as (?:this [a-z]+|~|it|[a-z0-9' ,.-]+?) enters(?: the battlefield)?, you may have it become a copy of (.+)$/.exec(s);
   if (!m) return { form: 'enter', unread: 'enter as a copy: ' + s.slice(0, 100) };
@@ -49,6 +55,9 @@ function enterOf(text, def) {
   // what it may copy: "any creature on the battlefield", "a creature you control", "a creature an opponent controls",
   // "an artifact or creature you control", "any artifact or enchantment on the battlefield"
   let wh = what;
+  // ea806f (Activated Sleeper, The Fourteenth Doctor): "… card in a graveyard that was put there from the battlefield this turn" /
+  // "… from your library this turn": rd.gyBf / rd.gyLib (Game#_entered: the card's gyFromBf / fromLibKey marks)
+  { const o = / card in (?:a|your) graveyard that was put there from (the battlefield|your library) this turn$/.exec(wh); if (o) { rd[o[1] === 'the battlefield' ? 'gyBf' : 'gyLib'] = true; wh = wh.slice(0, o.index) + wh.slice(o.index).replace(/ that was put there from .*$/, ''); } }
   if (/ that entered this turn$/.test(wh)) { rd.thisTurn = true; wh = wh.replace(/ that entered this turn$/, ''); }   // Sakashima's Protege
   // T2: "a creature you control with power 4 or greater" (Deceptive Frostkite); "any creature on the battlefield with mana value
   // less than or equal to the amount of mana spent to cast this creature" (Mockingbird): Game#_entered's candidates
@@ -57,6 +66,13 @@ function enterOf(text, def) {
   // T178: "any land card in a graveyard" (Echoing Deeps): a CARD in a graveyard is copied (707.2: its copiable values); rd.gy
   // 'any' | 'you' names which graveyards Game#_entered offers
   { const g = / card in (a|your) graveyard$/.exec(wh); if (g) { rd.gy = g[1] === 'your' ? 'you' : 'any'; wh = wh.slice(0, g.index); } }
+  // ea806f (The Fourteenth Doctor): "a Doctor card in your graveyard": a card of that subtype, whatever its card type
+  { const sg = rd.gy && /^(?:a|an|any) ([a-z]+)$/.exec(wh);
+    if (sg && !TYPES.has(sg[1]) && require('./filter').isSub(sg[1])) {
+      rd.filter = { sub: [sg[1].charAt(0).toUpperCase() + sg[1].slice(1)] }; rd.whose = 'any';
+      if (ex) { const e = exceptEnter(ex[2], def); if (e.unread) return Object.assign(rd, { unread: e.unread }); rd.except = e; }
+      return rd;
+    } }
   // T326 (The Master, Formed Anew): "a creature card in exile with a takeover counter on it": a CARD in any exile with that counter (rd.exCtr)
   { const x = / card in exile with an? ([a-z]+) counter on it$/.exec(wh); if (x && !rd.gy) { rd.exCtr = x[1]; wh = wh.slice(0, x.index); } }
   // T326 (Jwari Shapeshifter): "any Ally creature on the battlefield": a creature of that subtype
@@ -109,9 +125,18 @@ function exceptEnter(x, def) {
   // T2: "it enters with X additional +1/+1 counters on it" (Altered Ego): X as it was cast (Game#cast obj.paidX)
   t = t.replace(/(?:^|,? (?:and )?)it enters with x additional ([+\-\d/a-z]+) counters on it/, (_, k) => { out.xCounters = k; return ''; }).replace(/^,?\s*(?:and )?/, '').trim();
   if (!t) return out;
+  // ea806f (Vesuvan Doppelganger): "it doesn't copy that creature's color[ and …]": the copy keeps the copier's own colours (707.9b;
+  // Game#_entered keepColor)
+  t = t.replace(/^it doesn'?t copy that creature'?s colou?r(?:,? and |$)/, () => { out.keepColor = true; return ''; }).trim();
+  if (!t) return out;
+  // ea806f (Hulking Metamorph): "…, and its power and toughness are equal to this creature's power and toughness": the copier's own
+  // P/T as it was cast (prototyped or not; Game#_entered ptOwn)
+  t = t.replace(/,? and its power and toughness are equal to this creature's power and toughness$/, () => { out.ptOwn = true; return ''; }).trim();
+  if (!t) return out;
   // T2: "his name is …" (Chameleon), an elided subject after a comma ("it isn't legendary, is an artifact …, and has myriad":
   // Auton Soldier)
   t = t.replace(/^(?:his|her) name is /, 'its name is ').replace(/, (?=(?:is|has) )/g, ', it ');
+  t = t.replace(/ and (?:he|she)'?s /, " and it's ").replace(/ in addition to (?:his|her) other types$/, ' in addition to its other types');   // T326 (Superior Spider-Man)
   // T178: "it has vanishing 3 if that creature doesn't have vanishing" (Flesh Duplicate): the keyword with its number, only when
   // the copied creature lacks it (Game#_entered kwIfNot: the keyword's triggers and its time counters as it enters)
   { const v = /^it has (vanishing) (\d+) if that creature doesn'?t have \1$/.exec(t); if (v) { out.kwIfNot = { kw: v[1], n: +v[2] }; return out; } }
@@ -121,7 +146,7 @@ function exceptEnter(x, def) {
   // (T2: its name, legendary, and card types that replace its own: "it's an artifact" with "(It's not a creature.)", Machine
   // God's Effigy; Game#_entered applies them)
   if (r.addSubs && r.addSubs.includes('snow')) { r.addSubs = r.addSubs.filter(x => x !== 'snow'); if (!r.addSubs.length) delete r.addSubs; r.snow = true; }   // e2 (Moritte): "snow in addition to its other types" (a supertype)
-  for (const k of Object.keys(r)) if (!['notLegendary', 'addSubs', 'addTypes', 'kw', 'abilities', 'pt', 'name', 'legendary', 'types', 'snow'].includes(k)) return { unread: 'except: ' + t.slice(0, 80) };
+  for (const k of Object.keys(r)) if (!['notLegendary', 'addSubs', 'addTypes', 'kw', 'abilities', 'pt', 'name', 'legendary', 'types', 'snow', 'addColors'].includes(k)) return { unread: 'except: ' + t.slice(0, 80) };   // (ea806f addColors: Lazotep Convert's "4/4 black Zombie in addition to its other colors and types")
   if (r.types && (r.subs || r.colors)) return { unread: 'except: ' + t.slice(0, 80) };
   if (r.addSubs && r.addSubs.includes('legendary')) { r.addSubs = r.addSubs.filter(x => x !== 'legendary'); if (!r.addSubs.length) delete r.addSubs; r.legendary = true; }   // "it's legendary in addition to its other types" (a supertype)
   return Object.assign(out, r);
@@ -145,6 +170,11 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    a copy while it stays attached (copy-fx.js until.attachedBy); the data's condition is the duration (condRead) ──
   if (/^that creature becomes a copy of a creature card exiled with (?:this equipment|~)$/.test(t) && /^whenever (?:this equipment|~) becomes attached to a creature, for as long as (?:this equipment|~) remains attached to it, that creature becomes a copy\b/.test(aw)) {
     rd.form = 'become_attached'; rd.condRead = true; return rd; }
+  // c5c34c (Dinosaur Headdress): "As this Equipment becomes attached to a creature, choose an exiled creature card used to craft this
+  // Equipment. Equipped creature is a copy of the chosen card.": as it becomes attached (Game#attachCheck runs it), the creature it is
+  // attached to, a copy of one of its craft materials while it stays attached (rd.crafted: the cards obj.craftedWith in exile)
+  if (/^as (?:this equipment|~) becomes attached to a creature, choose an exiled creature card used to craft (?:this equipment|~)\. equipped creature is a copy of the (?:last )?chosen card\.?$/.test(aw.replace(/\s+/g, ' ').trim())) {
+    rd.form = 'become_attached'; rd.crafted = true; rd.asAttach = true; return rd; }
   // (e2 Blade of Shared Souls: "…, for as long as this Equipment remains attached to it, you may have that creature become a copy
   // of another target creature you control": the same duration, of the effect's own target (chosen as the trigger goes on the
   // stack; 115.1), the creature it is attached to asked first)
@@ -155,11 +185,30 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    Moonlit Meditation; 614.1a): form 'first_tokens' (Game#rules tokenCopyFirst, effects.js makeTokens) ──
   { const ft = a && a.kind === 'replacement' && /^(as long as this equipment is attached to a creature, )?the first time you would create one or more tokens each turn, you may instead create that many tokens that are copies of (equipped creature|enchanted permanent)\.?$/.exec(aw);
     if (ft) { rd.form = 'first_tokens'; rd.may = true; rd.hostCreature = !!ft[1] || ft[2] === 'equipped creature'; return rd; } }
+  // T326 (Esix, Fractal Bloom): "The first time you would create one or more tokens during each of your turns, you may instead choose a
+  // creature other than Esix and create that many tokens that are copies of that creature.": the same replacement, only in its
+  // controller's turns, the creature chosen as it applies (any creature but the source; rd.choose, rd.myTurn)
+  if (a && a.kind === 'replacement' && /^the first time you would create one or more tokens during each of your turns, you may instead choose a creature other than [^,.]+? and create that many tokens that are copies of that creature\.?$/.test(aw)) {
+    rd.form = 'first_tokens'; rd.may = true; rd.choose = true; rd.myTurn = true; return rd; }
   // ── T326 (Infinite Reflection): "When this Aura enters attached to a creature, each other nontoken creature you control becomes a copy
   //    of that creature." (effects.js others_into_host: the creature it is attached to, 707.2 for good) and "Nontoken creatures you control
   //    enter as a copy of enchanted creature." (614.1c on every other nontoken creature of yours entering: Game#_entered, othersEnterHost) ──
+  // ── ea806f (Secret Invasion): "When this Aura enters, exile up to one target creature other than enchanted creature until this Aura
+  //    leaves the battlefield. Enchanted creature becomes a copy of that creature until this Aura leaves the battlefield.": the creature
+  //    the exile took (608.2h: as it last existed), on the Aura's host, for as long as the Aura stays on the battlefield: form 'aura_host'
+  if (t === 'enchanted creature becomes a copy of that creature until this aura leaves the battlefield' && prev && prev.op === 'exile' && prev.target && prev.target.n_targets) { rd.form = 'aura_host'; return rd; }
   if (a && a.kind === 'triggered' && t === 'each other nontoken creature you control becomes a copy of that creature' && /^when (?:this aura|~) enters attached to a creature, /.test(aw)) { rd.form = 'others_into_host'; return rd; }
+  // ── c5 (Essence of the Wild): "Creatures you control enter as a copy of this creature." (614.1c on every creature of yours entering,
+  //    tokens too: Game#_entered othersEnterSelf) ──
+  if (a && a.kind === 'replacement' && t === 'enter as a copy of this creature' && aw.replace(/\.$/, '') === 'creatures you control enter as a copy of this creature') { rd.form = 'others_enter_self'; return rd; }
   if (a && a.kind === 'replacement' && t === 'enter as a copy of enchanted creature' && aw.replace(/\.$/, '') === 'nontoken creatures you control enter as a copy of enchanted creature') { rd.form = 'others_enter_host'; return rd; }
+  // ── T326 (Vesuvan Shapeshifter): "As this creature enters or is turned face up, you may choose another creature on the battlefield. If
+  //    you do, until this creature is turned face down, it becomes a copy of that creature, except it has "…"": the enter copy's reading
+  //    of those words (Game#_entered), the same choice as it is turned face up (rd.faceUp: Game#turnFaceUp faceUpCopy); the copy lasts
+  //    until it is turned face down (Game#turnFaceDown ends it) ──
+  { const VS = /^as this creature enters or is turned face up, you may choose another creature on the battlefield\. if you do, until this creature is turned face down, it becomes a copy of that creature(, except .+)?\.?$/.exec(aw);
+    if (a && a.kind === 'replacement' && VS) { const r = enterOf('as this creature enters, you may have it become a copy of another creature on the battlefield' + (VS[1] || ''), def);
+      Object.assign(rd, r, { key, faceUp: true }); return rd; } }
   // ── "enter as a copy of" (a replacement, 614.1c) ──
   if ((a && a.kind === 'replacement') && /\benters? (?:tapped )?as a copy of\b|\bas [^,]+ enters[^,]*, you may have it become a copy of\b/.test(aw)) {
     const line = String(a.text || '').split('\n').find(l => /\benters? (?:tapped )?as a copy of\b|you may have it become a copy of\b/i.test(l)) || a.text;
@@ -196,21 +245,47 @@ function read(e, a, def, where, ptext, prev, effs) {
       if (rd.n == null) return unread('populate: ' + t);
       return rd;
     } }
+  // ── T326 (Kaya, Spirits' Justice): "you may choose a creature card from among them. Until end of turn, target token you control
+  //    becomes a copy of it[, except it has flying]" after an exile batch trigger (read/trigger_exiled.js): one creature card of the
+  //    batch (in exile now), chosen as it resolves; the target token becomes a copy of it until end of turn (707.2, 707.9b); the
+  //    exception is the data's next effect (grant_keyword lastRef) or this one's (form 'batch_card_token') ──
+  if (/^you may choose a creature card from among them\. until end of turn, target token you control becomes a copy of it$/.test(t) && a && a.trigger && a.trigger.event === 'exiled') {
+    rd.form = 'batch_card_token'; rd.until = 'eot'; rd.may = true;
+    const xm = /, except (it has [a-z ]+)\.?$/.exec(lc(a.text || '')); if (xm) { const x = CT.exceptOf(xm[1]); if (x.unread || Object.keys(x).some(k => k !== 'kw')) return unread('becomes a copy, except: ' + xm[1]); rd.except = x; }
+    return rd;
+  }
   // ── "this creature becomes a copy of [another] target <type> [you control] [until end of turn][, except its name is ~ and it
   //    has this ability]" (707.2 on itself: Sunfrill Imitator, Mirage Mirror, Shameless Charlatan): form 'become' ──
-  { const bt = t.replace(/^\{[^:]*:\s*/, '').replace(/^(?:[^:]*: )/, '');
+  // c5c34c (Mindlink Mech): "until end of turn, this Vehicle becomes a copy of target nonlegendary creature that crewed it this turn, except …":
+  // the duration first, and the target's "that crewed it this turn" (filter.js, Game#crew crewersTurn) left to the target's own filter
+  { let lead = false; let bt = t.replace(/^\{[^:]*:\s*/, '').replace(/^(?:[^:]*: )/, '');
+    if (/^until end of turn, this vehicle becomes a copy of target /.test(bt)) { bt = bt.replace(/^until end of turn, /, ''); lead = true; }
+    // c5c34c (Tilonalli's Skinshifter): "Whenever this creature attacks, it becomes a copy of another target nonlegendary attacking
+    // creature until end of turn.": the attack trigger's head set aside; "attacking" is the target's own filter word (filter.js)
+    if (a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'attack' && (!bt || /^whenever this creature attacks, it becomes a copy\b/.test(bt)) && /^whenever this creature attacks, it becomes a copy of another target nonlegendary attacking creature until end of turn\.?$/.test(aw)) bt = 'it becomes a copy of another target nonlegendary creature until end of turn';
+    if (/ that crewed it this turn(?=,|$)/.test(bt) && e.target && /\bthat crewed it this turn$/.test(lc((e.target.object || {}).text || ''))) bt = bt.replace(/ that crewed it this turn(?=,|$)/, '');
     const b = /^(?:you may have )?(?:this (?:creature|artifact|land|enchantment|vehicle)|it|~)(?: become|( becomes)) a copy of (another )?target ((?:non[a-z]+ )?(?:[a-z]+(?:, | or |, or ))*[a-z]+)( you control)?( until end of turn)?(?:, except (.+))?$/.exec(bt);
     if (b && e.target && e.target.n_targets) {
-      rd.form = 'become'; rd.may = /^you may\b/.test(bt); rd.other = !!b[2]; rd.until = b[5] ? 'eot' : null;
+      rd.form = 'become'; rd.may = /^you may\b/.test(bt); rd.other = !!b[2]; rd.until = b[5] || lead ? 'eot' : null;
       if (b[6] && /"/.test(b[6])) { const bw = becomeOf(t, def, e, prev, text + '\n' + at); if (bw && !bw.unread) { Object.assign(rd, bw); return rd; } return unread((bw && bw.unread) || 'becomes a copy, except: ' + b[6]); }   // T240: a quoted ability (Aurora Shifter)
       if (b[6]) { const parts = b[6].split(/,? and (?=it has |its name )/);
-        for (const x of parts) { if (/^its name is [a-z0-9' ,-]+$/.test(x)) rd.keepName = true; else if (/^it has this ability$/.test(x)) rd.thisAbility = true; else {
+        for (const x of parts) { if (/^its name is [a-z0-9' ,-]+$/.test(x)) rd.keepName = true; else if (/^it has this ability$/.test(x)) rd.thisAbility = true; else if (/^it doesn'?t copy that creature'?s colou?r$/.test(x)) rd.keepColor = true; else {   // (ea806f keepColor: Vesuvan Doppelganger)
           // (T326: a type exception, "except it isn't legendary and it's a Robot artifact in addition to its other types" (Shore
           // Leave Planet): the wider reading's (create_token.js exceptOf, 707.9b))
           const bw = becomeOf(t, def, e, prev, text + '\n' + at); if (bw && !bw.unread) { delete rd.keepName; delete rd.thisAbility; Object.assign(rd, bw); return rd; }
           return unread((bw && bw.unread) || 'becomes a copy, except: ' + x); } } }
       return rd;
     } }
+  // ── c5c34c (The Myriad Pools): "Whenever you cast a permanent spell using mana produced by The Myriad Pools, up to one other target
+  //    permanent you control becomes a copy of that spell until end of turn.": the spell's copiable values (707.2, 707.10: a copy of a
+  //    permanent spell becomes a copy of that card) on the target until end of turn (effects.js become_spell) ──
+  if (/^up to one other target permanent you control becomes a copy of that spell until end of turn$/.test(t) && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'cast_spell') {
+    rd.form = 'become_spell'; rd.until = 'eot'; return rd; }
+  // ── c5c34c (The Animus): "{T}: Until your next turn, target legendary creature you control becomes a copy of target creature card in
+  //    exile with a memory counter on it. Activate only as a sorcery.": the second target a card in any exile with that counter (effects.js
+  //    become_target rd.second.exCtr; 707.2, 611.2b) ──
+  if (/^target legendary creature you control becomes a copy of target creature card in exile with a memory counter on it$/.test(t) && /^\{t\}: until your next turn, target legendary creature you control becomes a copy of target creature card in exile with a memory counter on it\. activate only as a sorcery\.?$/.test(aw)) {
+    rd.form = 'become_target'; rd.first = { types: ['creature'], you: true, legendary: true }; rd.second = { types: ['creature'], exCtr: 'memory' }; rd.until = 'next_turn'; return rd; }
   // ── T178: "Target artifact you control becomes a copy of another target artifact or creature you control until end of turn,
   //    except it's an artifact in addition to its other types" (Saheeli, Sublime Artificer; 707.2, 707.9b): two targets, the
   //    first becomes a copy of the second: form 'become_target' (first { types, you }, second { types, you }, until, except) ──
@@ -230,6 +305,19 @@ function read(e, a, def, where, ptext, prev, effs) {
       if (bt[7]) { const x = CT.exceptOf(bt[7]); if (x.unread || Object.keys(x).some(k => !['addTypes', 'notLegendary', 'kw'].includes(k))) return unread('becomes a copy, except: ' + bt[7]); rd.except = x; }
       return rd;
     } }
+  // c5c34c (Volrath's Shapeshifter): "As long as the top card of your graveyard is a creature card, this creature has the full text of that
+  // card and has the text "{2}: Discard a card."": Game#gyTopShapes keeps it a copy of that card (its "{2}: Discard a card." added) while
+  // it is the top one (copy-fx.js until.gyTop); the data's condition is that duration
+  if (/^this creature has the full text of that card$/.test(t) && a && a.kind === 'static' && e.condition && /^as long as the top card of your graveyard is a creature card$/i.test(String(e.condition.text || '').trim())) { rd.form = 'gy_top_text'; rd.condRead = true; return rd; }
+  // c5c34c (Olag, Ludevic's Hubris): "As this creature transforms into Olag, it becomes a copy of a creature card exiled with it, except its
+  // name is Olag, …, it's 4/4, and it's a legendary blue and black Zombie in addition to its other colors and types": as it turns up
+  // (Game#transform), a copy of one of the cards exiled with it (effects.js clone 'become_exiled')
+  { const bx = /^it becomes a copy of a creature card exiled with it, except (.+)$/.exec(t);
+    if (bx && a && a.kind === 'replacement' && /^as (?:this creature|~) transforms into /.test(aw)) {
+      const x = CT.exceptOf(bx[1]); if (x.unread) return unread('becomes a copy, except: ' + bx[1]);
+      if (x.addSubs && x.addSubs.includes('legendary')) { x.addSubs = x.addSubs.filter(y => y !== 'legendary'); if (!x.addSubs.length) delete x.addSubs; x.legendary = true; }
+      if (Object.keys(x).some(k => !['name', 'pt', 'addColors', 'addSubs', 'legendary'].includes(k))) return unread('becomes a copy, except: ' + bx[1]);
+      rd.form = 'become_exiled'; rd.except = x; return rd; } }
   // ── T11: the wider "becomes a copy" family (707.2 on itself): the ability's own words when the effect has none (Thespian's
   //    Stage), the card's name as the subject (Irma, Gogo, Sarkhan), "up to one other target", a card in your graveyard
   //    (Shifting Woodland; "with mana value X": Likeness Looter), "a copy of it" (the trigger's object: Sarkhan; the effect's own
@@ -303,6 +391,10 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (lk) { rd.form = 'each_become'; rd.scope = { you: true, types: ['creature'] }; rd.until = lk[1] ? 'eot' : null; rd.ownTarget = { types: ['creature'] }; if (lk[2]) rd.except = { notLegendary: true }; return rd; }
     // (T326: "You may have Shapeshifters you control become copies of that creature until end of turn" (Absorb Identity: the
     // creature the step before returned to its owner's hand, as it last existed))
+    // (ea806f, Deceiver of Form: "reveal the top card of your library. If a creature card is revealed this way, you may have creatures you
+    // control other than this creature become copies of that card until end of turn": the revealed card, still on top (rd.ofRevealed))
+    if (/^(?:you may have )?creatures you control other than (?:this creature|~) become copies of that card until end of turn$/.test(t) && /\breveal the top card of your library\. if a creature card is revealed this way, /.test(aw)) {
+      rd.form = 'each_become'; rd.scope = { you: true, types: ['creature'], notSelf: true }; rd.until = 'eot'; rd.ofRevealed = true; if (/^you may\b/.test(t)) rd.mayAsk = true; return rd; }
     const cn = /^(?:(you may have) )?([a-z]+?)s you control become copies of (?:it|that creature)( until end of turn| until the next end step)?$/.exec(t);
     if (cn && prev && prev.target && prev.target.n_targets) {
       const w = cn[2], card = ['creature', 'artifact', 'enchantment', 'land', 'permanent'].includes(w);
@@ -317,6 +409,11 @@ function read(e, a, def, where, ptext, prev, effs) {
   // copy of that creature, …" (Echoing Assault): only the target, which the next effect (create_token, copy of 'chosen') copies
   { const nx = (effs || [])[(effs || []).indexOf(e) + 1];
     if (/^choose target (?:nontoken )?creature that'?s attacking that player$/.test(t) && e.target && e.target.n_targets && nx && nx.op === 'create_token' && /^create a token that'?s a copy of that creature\b/i.test(nx.text || '')) { rd.form = 'pick'; rd.forToken = true; return rd; } }
+  // e3 (Polymorphous Rush): strive, "Choose a creature on the battlefield. Any number of target creatures you control each become a copy
+  // of that creature until end of turn.": the targets paid for (ctx.src.striveTargets), the creature chosen as it resolves (any
+  // player's; effects.js clone 'targets_become')
+  { const pr = /^choose a creature on the battlefield\. any number of target creatures you control each become a copy of that creature( until end of turn)?$/.exec(t);
+    if (pr && e.target && e.target.object && def && require('./ability_word').striveOf(def) && (pr[1] || e.duration === 'eot')) { rd.form = 'targets_become'; rd.until = 'eot'; return rd; } }
   // ── other "becomes a copy of" wordings: not read yet (a tail) ──
   if (/\b(?:becomes?|become) (?:a )?cop(?:y|ies) of\b|\bis a copy of\b/.test(t || aw)) return unread('becomes a copy: ' + (t || aw));
   // ── a spell copy is copy_spell's ──
@@ -368,6 +465,10 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    creature. exile those tokens at the beginning of the next end step" (Hate Mirage): one copy of each target ──
   { const h = /^choose up to (one|two|three|\d+) target ([a-z' ]+?)\. for each of (?:those creatures|them), create a token that'?s a copy of (?:that creature|it)(?:\. exile (?:those tokens|them) at the beginning of the next end step)?$/.exec(t);
     if (h && e.target && e.target.n_targets) { rd.form = 'token'; rd.multi = NUM[h[1]] || +h[1] || (h[1] === 'one' ? 1 : null); rd.copy = { of: 'target', except: null }; if (/exile (?:those tokens|them) at the beginning of the next end step/.test(t)) rd.copy.leave = { act: 'exile', when: 'end', unless: null }; rd.tapped = false; rd.attacking = null; return rd; } }
+  // ── T326 (March of Progress): "Choose target artifact creature you control. For each creature chosen this way, create a token
+  //    that's a copy of it": one copy of the one target (overloaded, "each": one of each, game.js overloaded target.object.all) ──
+  { const h = /^choose target ([a-z' ]+?)\. for each (?:creature|permanent|artifact) chosen this way, create a token that'?s a copy of it$/.exec(t);
+    if (h && e.target && e.target.object) { rd.form = 'token'; rd.multi = 1; rd.copy = { of: 'target', except: null }; rd.tapped = false; rd.attacking = null; return rd; } }
   // ── T184: strive (207.2c): "Choose any number of target creatures you control. For each of them, create a token that's a copy
   //    of that creature" (Twinflame): as many targets as were paid for (ctx.src.striveTargets, Game#castable / the person's count) ──
   { const h = /^choose any number of target ([a-z' ]+?)\. for each of (?:those creatures|them), create a token that'?s a copy of (?:that creature|it)$/.exec(t);
@@ -402,6 +503,9 @@ function read(e, a, def, where, ptext, prev, effs) {
     try { r = CT.read(sh, a, def, where, ptext, prev, (effs || []).map(x => (x === e ? sh : x))); } catch (err) { return unread('token copy: ' + err.message); }
     if (!r) return unread('token copy: ' + (t || aw));
     if (r.form === 'populate') { rd.form = 'populate'; rd.n = 1; return rd; }
+    // T326 (Three Dog, Galaxy News DJ): "create a token that's a copy of that Aura attached to that creature" in its repeat: the repeat's own
+    // (read/repeat_for_each.js sac_aura_each: the Aura sacrificed, as it last existed)
+    if (r.unread && /^create a token that'?s a copy of that aura attached to that creature\.?$/.test(lc(e.text || '').trim()) && require('./repeat_for_each').SAC_AURA.test(lc((a && a.text) || ''))) { rd.form = 'by'; rd.by = 'repeat_for_each'; return rd; }
     if (r.unread) return unread(r.unread);
     if (r.form !== 'copy' || !r.copy) return unread('token copy: ' + (t || aw));
     rd.form = 'token'; rd.copy = r.copy;
@@ -428,8 +532,14 @@ function read(e, a, def, where, ptext, prev, effs) {
     else if (/^(?:each opponent|target opponent|target player|each player|each of your teammates|each friend|you may have target player)\b/.test(t) && !['each_opponent', 'target_opponent', 'target_player', 'each_player'].includes(e.target && e.target.who)) return unread('who creates the copy: ' + t);
     else if (/^(?:each of your teammates|each friend|you may have target player other than)\b/.test(t) && rd.who !== 'target_other') return unread('who creates the copy: ' + t);
     // words create_token's copy reading leaves to other effects of the ability ("attached to …", "that attacks …")
+    // T326 (Stangg, Echo Warrior): "For each Aura and Equipment attached to ~, create a token that's a copy of it attached to <the token
+    // made before>.": the repeat's own (read/repeat_for_each.js copy_attached_made; Three Dog: SAC_AURA, sac_aura_each)
+    if (/\battached to\b/.test(t) && (require('./repeat_for_each').COPY_ATTACHED.test(lc((a && a.text) || '')) || require('./repeat_for_each').SAC_AURA.test(lc((a && a.text) || '')))) { rd.form = 'by'; rd.by = 'repeat_for_each'; return rd; }
     if (/\battached to\b/.test(t)) return unread('token copy attached: ' + t);
-    if (/\bfor each (?:creature|opponent|of)\b/.test(t) && !rd.copy.eachOpp) return unread('token copy for each: ' + t);
+    // trip3 (March of Progress): "Choose target artifact creature you control. For each creature chosen this way, create a token that's a
+    // copy of it.": a copy of the target (of each, overloaded: effects.js tokenCopies 'target' with target.object.all)
+    if (/^choose target [a-z ]+? you control\. for each (?:creature|permanent|artifact) chosen this way, create a token that'?s a copy of it$/.test(t) && e.target && e.target.n_targets) rd.copy = Object.assign({}, rd.copy, { of: 'target', chosenEach: true });
+    if (/\bfor each (?:creature|opponent|of)\b/.test(t) && !rd.copy.eachOpp && !rd.copy.chosenEach) return unread('token copy for each: ' + t);
     // T144: "a copy of up to one target creature" with one target the data marks up to one (Elminster's Simulacrum): none chosen, no copy
     const upOne = rd.copy.of === 'target' && /\bcopy of up to one target\b/.test(t) && !/\bup to (?:\w+) target\b[^]*\bup to\b/.test(t) && e.target && e.target.up_to && (e.target.n_targets || 1) === 1;
     // T326 batch E (Mythos of Illuna): "If {R}{G} was spent to cast this spell, instead create a token that's a copy of that
@@ -463,15 +573,22 @@ function becomeOf(s0, def, e, prev, src) {
   s = s.replace(/^(?:[a-z' ]+ — )?(?:at the beginning of|whenever|when) [^,]+, (?=(?:you may have |until (?:end of turn|your next turn), )?(?:this [a-z]+|it|~) become)/, '');
   if (/^if you do, /.test(s) && ((e && e.condition && /^if you do$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) || (prev && /^you may /i.test(String(prev.text || '').trim())))) s = s.slice(11);   // (T326: Identity Thief, the branch's "if you do")
   let pre = null; { const u = /^until (end of turn|your next turn), /.exec(s); if (u) { pre = u[1]; s = s.slice(u[0].length); } }
+  if (e && e.target && /\bthat crewed it this turn$/.test(lc((e.target.object || {}).text || ''))) s = s.replace(/ that crewed it this turn(?=,|$)/, '');   // c5c34c (Mindlink Mech): the target's own filter (filter.js)
   // T326 (Zygon Infiltrator): "… becomes a copy of that creature for as long as that creature remains tapped": until 'tapped'
   // (copy-fx.js endUntapped: it ends once that creature untaps or leaves the battlefield, 611.2b)
   let tapDur = false; { const u = / for as long as that creature remains tapped$/.exec(s); if (u && /\bcopy of that creature for/.test(s)) { tapDur = true; s = s.slice(0, u.index); } }
+  // ea806f (Taskmaster, Mercenary Mimic): "up to one target creature on the battlefield or creature card in a graveyard": either
+  // (effects.js bfOrGy: the battlefield's creatures and every graveyard's creature cards)
+  let bfOrGy = false; s = s.replace(/ target creature on the battlefield or creature card in a graveyard\b/, () => { bfOrGy = true; return ' target creature'; });
   // (T234: "you may have ~ become a copy of that creature" after an effect that chose it: Kimahri)
-  const m = /^(?:then )?(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non-?[a-z]+ )?(?:(?:non-?[a-z]+ )?[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?(?: of the chosen (?:creature )?type| with an? counter on it)?|(it|that creature|that card|another creature you control|the sacrificed creature|the exiled creature|an? (?:[a-z]+ or )?[a-z]+ card from among those cards))( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(s);
+  const m = /^(?:then )?(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non-?[a-z]+ )?(?:(?:non-?[a-z]+ )?[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?(?: of the chosen (?:creature )?type| with an? counter on it)?|(it|that creature|that card|another creature you control|the sacrificed creature|the exiled creature|an? (?:[a-z]+ or )?[a-z]+ card from among those cards|an? (?:[a-z]+ )?card exiled with (?:it|~)|target [a-z]+ card exiled with (?:it|~)|the exiled card))( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(s);
   if (!m) return null;
   const dur = pre || (m[9] ? m[9].trim().replace(/^until /, '') : null);
-  const rd = { form: 'become', may: /^(?:then )?you may\b/.test(s), other: !!m[3], until: tapDur ? (dur ? 'unread' : 'tapped') : dur === 'end of turn' ? 'eot' : dur === 'your next turn' ? 'next_turn' : null, upTo: !!m[2] };
+  const rd = { form: 'become', bfOrGy: bfOrGy || undefined, may: /^(?:then )?you may\b/.test(s), other: !!m[3], until: tapDur ? (dur ? 'unread' : 'tapped') : dur === 'end of turn' ? 'eot' : dur === 'your next turn' ? 'next_turn' : null, upTo: !!m[2] };
   if (rd.until === 'unread') return { unread: 'two durations: ' + s };
+  // (ea806f, Taskmaster: "At the beginning of your first main phase, until your next turn, Taskmaster becomes …": the duration ahead of
+  // the subject, outside the effect's words; the data's duration with the ability's words saying it)
+  if (!rd.until && !dur && e && e.duration === 'until_your_next_turn' && /\buntil your next turn, (?:~|this [a-z]+|it) becomes? a copy\b/.test(lc(src || '').split(nm).join('~').replace(new RegExp('\\b' + esc(short) + '\\b', 'g'), '~'))) rd.until = 'next_turn';
   if (tapDur && m[8] !== 'that creature') return { unread: 'for as long as that creature remains tapped: ' + s };
   // T326: "you may exile another target nontoken creature. If you do, this creature becomes a copy of that creature" (Identity
   // Thief): the creature the exile took, now a card in exile (608.2h: its copiable values as it last existed): 'moved'
@@ -503,7 +620,21 @@ function becomeOf(s0, def, e, prev, src) {
   else if (m[8] === 'the sacrificed creature') { if (!/\bsacrifice (?:another|a) creature\b/.test(lc(src || ''))) return { unread: 'becomes a copy of the sacrificed creature: no sacrifice: ' + s }; rd.of = 'sacrificed'; }
   // e2 (Curie, Emergent Intelligence): "{1}{U}, Exile another nontoken artifact creature you control: ~ becomes a copy of the exiled
   // creature": the creature the cost exiled, now a card in exile (608.2h; Game#activate ctx.exiledWay)
+  // trip3 (Lazav, Wearer of Faces): "you may have ~ become a copy of a creature card exiled with it until end of turn": one of the
+  // cards this permanent exiled (607.2a, o.exiledWith; read/exile.js marks), chosen as it resolves
+  // trip3 (Mimeoplasm, Revered One): "~ becomes a copy of target creature card exiled with it": the same, one of the cards it exiled
+  // (the AI's pick as it resolves: a card in exile has no ward or hexproof to stop the target)
+  else if (/^target [a-z]+ card exiled with (?:it|~)$/.test(m[8] || '')) { const ty = /^target ([a-z]+) card/.exec(m[8])[1]; if (!TYPES.has(ty)) return { unread: 'becomes a copy of: ' + m[8] }; rd.of = 'exiledWith'; rd.gyTypes = [ty]; }
+  else if (/^an? [a-z]+ card exiled with (?:it|~)$/.test(m[8] || '')) { const ty = /^an? ([a-z]+) card/.exec(m[8])[1]; if (!TYPES.has(ty)) return { unread: 'becomes a copy of: ' + m[8] }; rd.of = 'exiledWith'; rd.gyTypes = [ty]; }
+  // (trip3 Dermotaxi: "Imprint — As this Vehicle enters, exile a creature card from a graveyard. / …: this Vehicle becomes a copy of
+  // the exiled card, …": the card its imprint exiled (607.2a, o.exiledWith))
+  else if (m[8] === 'the exiled card') { if (!(def && def.keywords && def.keywords.has && def.keywords.has('imprint'))) return { unread: 'becomes a copy of the exiled card: no imprint: ' + s }; rd.of = 'exiledWith'; rd.gyTypes = ['permanent']; }
   else if (m[8] === 'the exiled creature') { if (!/\bexile another (?:nontoken )?(?:[a-z]+ )?creature you control:/.test(lc(src || ''))) return { unread: 'becomes a copy of the exiled creature: no exile cost: ' + s }; rd.of = 'exiledWay'; }
+  // ea806f (Lazav, Wearer of Faces): "you may have Lazav become a copy of a creature card exiled with it until end of turn": one of the
+  // cards this permanent's own exiles marked (read/exile.js marks, 607.2a), chosen as it resolves
+  // ea806f (Dermotaxi): "this Vehicle becomes a copy of the exiled card": the card its own imprint exiled (read/exile.js marks; obj.imprinted)
+  else if (m[8] === 'the exiled card') { if (!require('./exile').cardFacts(def).marks) return { unread: 'becomes a copy of the exiled card: nothing of its own exiles: ' + s }; rd.of = 'imprinted'; }
+  else if (/ card exiled with (?:it|~)$/.test(m[8] || '')) { const ty = /^an? (?:([a-z]+) )?card exiled/.exec(m[8]); if (ty[1] && !TYPES.has(ty[1])) return { unread: 'becomes a copy of: ' + m[8] }; rd.of = 'exiledWith'; rd.gyTypes = [ty[1] || 'permanent']; }
   else if (m[8] === 'that card') {
     // T240: "If you do, ~ becomes a copy of that card" (Scion of the Ur-Dragon, Shadow Kin): the card the effect before it put
     // into a graveyard or exile (a search, an exile), as it is now or as it last existed (608.2h)
@@ -515,6 +646,9 @@ function becomeOf(s0, def, e, prev, src) {
     // (T326 Nascent Metamorph: "target opponent reveals cards … until they reveal a creature card. This creature becomes a copy of that
     // card until end of turn": the card the reveal found, still in that library (effects.js ctx.revealHit))
     else if (prev && prev.op === 'reveal' && /\breveals cards from the top of their library until they reveal a creature card\. this creature becomes a copy of that card until end of turn\b/.test(lc(src || ''))) rd.of = 'revealHit';
+    // T326 (Valki, God of Lies): "{X}: Choose a creature card exiled with ~ with mana value X. ~ becomes a copy of that card.": one of
+    // the cards this permanent's own exile marked (607.2a), of that type, its mana value the X paid (effects.js exiledWith mvX)
+    else if (prev && prev.op === 'choose' && /(?:^|\. )(?:\{x\}: )?choose an? ([a-z]+) card exiled with [^.]+ with mana value x\. [^.]+ becomes a copy of that card\.?$/.test(lc(src || '').trim()) && TYPES.has(/choose an? ([a-z]+) card/.exec(lc(src))[1])) { rd.of = 'exiledWith'; rd.gyTypes = [/choose an? ([a-z]+) card/.exec(lc(src))[1]]; rd.mvX = true; }
     else if (!prev && /\bwhenever an? (?:[a-z]+ )?card is put into (?:an opponent's|a|your) graveyard\b/.test(lc(src || ''))) rd.of = 'evt';
     else {
     if (!(prev && ((prev.op === 'search_library' && /^(?:graveyard|exile)$/.test(prev.zone_to || '')) || prev.op === 'exile'))) return { unread: 'becomes a copy of that card: no card moved before: ' + s };
@@ -531,6 +665,7 @@ function becomeOf(s0, def, e, prev, src) {
   if (m[10]) {
     let x = m[10].replace(/\b(?:her|his) name is /g, 'its name is ').replace(/\b(?:she|he) has /g, 'it has ').replace(/\b(?:she|he)'s /g, "it's ").replace(/\b(?:her|his) other types\b/g, 'its other types');
     x = x.replace(/(?:^|,? and )its name is ~(?=$|,| and )/, () => { rd.keepName = true; return ''; }).replace(/^,?\s*(?:and )?/, '');
+    x = x.replace(/^(it's \d+\/\d+) and has this ability$/, (_, p) => { rd.thisAbility = true; return p; });   // (trip3 Mimeoplasm, Revered One: "it's 0/0 and has this ability")
     x = x.replace(/(?:^|,? and |(?<=it has [a-z ]+) and )(?:it has )?this ability$/, () => { rd.thisAbility = true; return ''; }).replace(/^,?\s*(?:and )?/, '').trim();
     // (T240: "it has this ability and "<quoted>"" (Aurora Shifter): this ability, and the quoted one as "it has "…"")
     x = x.replace(/^it has this ability and (?="[^"]*"$)/, () => { rd.thisAbility = true; return 'it has '; });
@@ -540,8 +675,11 @@ function becomeOf(s0, def, e, prev, src) {
       x = x.replace(/"[^"]*"/g, q => qs.find(o => o.toLowerCase() === q) || q);
       const r = CT.exceptOf(x);
       if (r.unread) return { unread: 'becomes a copy, except: ' + x };
+      // (ea806f, Taskmaster: "he's a legendary Human Mercenary Villain creature": a whole type line, not "in addition" (707.9b): its
+      // card types and subtypes replace the copy's; "legendary" among the words is the supertype)
+      if (r.types && r.subs && !r.addTypes && !r.addSubs && /^it'?s an? [a-z ]+$/.test(x)) { if (r.subs.includes('legendary')) { r.legendary = true; r.subs = r.subs.filter(y => y !== 'legendary'); } r.onlyTypes = true; if (!r.subs.every(y => require('./filter').isSub(y))) return { unread: 'becomes a copy, except: ' + x }; }
       // (T234: its base size "it's 1/4" and quoted abilities "and has "…"": Cephalid Facetaker; exceptDef applies them, 707.9b)
-      for (const k of Object.keys(r)) if (!['notLegendary', 'addSubs', 'addTypes', 'kw', 'pt', 'abilities'].includes(k)) return { unread: 'becomes a copy, except: ' + x };
+      for (const k of Object.keys(r)) if (!['notLegendary', 'addSubs', 'addTypes', 'kw', 'pt', 'abilities'].concat(r.onlyTypes ? ['types', 'subs', 'legendary', 'onlyTypes'] : []).includes(k)) return { unread: 'becomes a copy, except: ' + x };
       if (r.addSubs && r.addSubs.includes('legendary')) { r.addSubs = r.addSubs.filter(y => y !== 'legendary'); if (!r.addSubs.length) delete r.addSubs; r.legendary = true; }
       rd.except = r;
     }
@@ -576,4 +714,10 @@ function othersEnterHost(def) {
   if (def._oeh === undefined) Object.defineProperty(def, '_oeh', { value: (def.replacements || []).some(r => { const a = r && (r.a || r); return a && a.kind === 'replacement' && (a.effects || []).some(e => e && e.op === 'clone' && (read(e, a, def) || {}).form === 'others_enter_host'); }), enumerable: false, configurable: true, writable: true });
   return def._oeh;
 }
-module.exports = { parse, read, of, enterOf, othersEnterHost };
+/** c5 (Essence of the Wild): does this permanent say "Creatures you control enter as a copy of this creature"? */
+function othersEnterSelf(def) {
+  if (!def) return false;
+  if (def._oes === undefined) Object.defineProperty(def, '_oes', { value: (def.replacements || []).some(r => { const a = r && (r.a || r); return a && a.kind === 'replacement' && (a.effects || []).some(e => e && e.op === 'clone' && (read(e, a, def) || {}).form === 'others_enter_self'); }), enumerable: false, configurable: true, writable: true });
+  return def._oes;
+}
+module.exports = { parse, read, of, enterOf, othersEnterHost, othersEnterSelf };

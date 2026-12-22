@@ -73,6 +73,7 @@ function copyOf(w, e, where, self) {
   if (/^(enchanted creature|enchanted permanent|enchanted artifact|enchanted land|enchanted enchantment)\b/.test(w)) return 'enchanted';   // (T11: Mechanized Production's artifact)
   if (/^(?:(?:a|the) )?(?:creature )?card (?:you )?exiled with (?:this|cards named)\b|^the exiled card\b|^the exiled creature card\b/.test(w)) return 'exiled_with';
   if (/^the sacrificed creature\b/.test(w)) return 'sacrificed';
+  if (/^the blighted creature\b/.test(w)) return 'blighted';   // trip3 (Grub, Notorious Auntie): the creature the blight before it put the counters on (effects.js ctx.blighted)
   if (/^that permanent\b|^that token\b/.test(w)) return 'copy_of';
   if (/^(it|that creature|that card|that artifact|that permanent|that enchantment|that land|the creature|them)\b/.test(w)) return where === 'it_left' ? 'self' : 'evt';
   return null;
@@ -243,6 +244,14 @@ function read(e, a, def, where, ptext, prev, effs) {
   const t = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
   const aw = lc(at), pw = lc(ptext);
   const tok = e.token || null, name = lc(tok && tok.name), ab = lc(tok && tok.abilities_text);
+  // trip3 (The Book of Vile Darkness): "Create Vecna, a legendary 8/8 black Zombie God creature token with indestructible and all triggered
+  // abilities of the exiled cards.": the subtypes the data drops, and the abilities of the cards its cost exiled (effects.js create_token
+  // rd.exiledTrigs: ctx.exiledWay)
+  { const vm = tok && ab === 'indestructible and all triggered abilities of the exiled cards' && /^create [a-z ,']+, a legendary \d+\/\d+ [a-z]+ ((?:[a-z]+ )+)creature token with indestructible and all triggered abilities of the exiled cards$/.exec(t);
+    if (vm) { rd.token = Object.assign({}, tok, { types: 'Legendary Creature — ' + vm[1].trim().split(' ').map(w => w[0].toUpperCase() + w.slice(1)).join(' '), abilities_text: 'Indestructible' }); rd.exiledTrigs = true; return rd; } }
+  // trip3 (Liege of the Hollows): "each player may pay any amount of mana. Then each player creates a number of 1/1 green Squirrel creature
+  // tokens equal to the amount of mana they paid this way": each player in turn pays, then makes that many (effects.js each_pay_make)
+  if (tok && /\beach player may pay any amount of mana\. then each player creates a number of [0-9a-z\/ ]+ creature tokens equal to the amount of mana they paid this way\.?$/.test(aw)) { rd.form = 'each_pay_make'; return rd; }
   where = where || (a && a.kind === 'replacement' ? 'replacement' : '');
   // the sentence of the ability this effect is ("create …"), when the effect has no words of its own
   const own = t || (() => { const ss = aw.split(/(?<=[.!])\s+/); const hit = ss.filter(s => /\bcreates?\b|\bincubate\b|\bpopulate\b|\binvestigate\b|\bamass\b/.test(s)); return hit.length === 1 ? hit[0].replace(/\.$/, '') : ''; })();
@@ -253,7 +262,7 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    Garvey): the host is the effect's own target, chosen as it goes on the stack; the token is created attached to it
   //    (effects.js create_token auraHost; 303.4f: not cast, no enchant check against a target of its own) ──
   if (tok && /\baura\b/i.test(String(tok.types || '')) && !/\brole\b/i.test(String(tok.types || '') + ' ' + name) && e.target && e.target.object && e.target.n_targets === 1) {
-    const hm = /\battached to (another |up to one )?target (creature|land)( you control| an opponent controls)?(?=[.,]|$| that\b| it\b)/.exec(t + ' ' + aw);
+    const hm = /\battached to (another |up to one )?target (creature|land|permanent)( you control| an opponent controls)?(?=[.,]|$| that\b| it\b)/.exec(t + ' ' + aw);   // (c5: permanent, Estrid, the Masked's Mask)
     const ty = hm && (e.target.object.types || []);
     if (hm && ty.length === 1 && ty[0] === hm[2] && !!hm[1] === !!(e.target.object.other || e.target.up_to) && (!hm[3] || e.target.object.controller === (hm[3] === ' you control' ? 'you' : 'opp'))) rd.auraHost = { kind: hm[2], other: hm[1] === 'another ', upTo: hm[1] === 'up to one ', whose: hm[3] === ' you control' ? 'you' : hm[3] ? 'opp' : null };
   }
@@ -281,6 +290,11 @@ function read(e, a, def, where, ptext, prev, effs) {
     // the linked exile's owner), manifest dread itself (701.62: two looked at, one manifested, the other to the graveyard)
     if (/^the exiled card'?s owner manifests dread\b/.test(t)) { rd.who = 'exiled_owner'; rd.dread = true; }
     return rd; }
+  // trip3 (Cloudform, Lightform): "When this enchantment enters, it becomes an Aura with enchant creature. Manifest the top card of your
+  // library and attach this enchantment to it.": the data files the manifest as a "Manifested creature" token; it is the manifest
+  // (701.40), and becoming an Aura is the attach's own (read/attach.js asAura: Game#attach makes it an Aura with enchant creature)
+  if (tok && /^manifested creature$/.test(name) && /^it becomes an aura with enchant creature\. manifest the top card of your library$/.test(t)
+    && a && a.kind === 'triggered' && ((a.effects || []).some(x => x && x.op === 'attach' && /^attach this enchantment to it\.?$/i.test(String(x.text || '').trim())))) { rd.form = 'manifest'; return rd; }
   // ── Attractions (Unfinity, 701.51a, 717): opening puts the top card of the player's Attraction deck onto the battlefield.
   // No deck here has an Attraction deck (a Commander deck has none), so it does nothing (form 'attraction': the handler notes it)
   if (/^open an attraction\b/.test(t)) { rd.form = 'attraction'; return rd; }
@@ -323,6 +337,12 @@ function read(e, a, def, where, ptext, prev, effs) {
   { const sm = /^target_opponent$/.test((e.target && e.target.who) || '') && e.target.up_to && e.target.n_targets == null && def && require('./ability_word').striveOf(def)
       && /(?:^|\. )choose any number of target opponents\b/.test(aw) && /^create x [^.]*?tokens?, where x is the number of ([a-z ]+) those opponents control\.?$/.exec(t);
     if (sm) { rd.youMake = rd.tpStrive = true; rd.n = { kind: 'variable', formula: 'the number of ' + sm[1] + ' that player controls' }; } }
+  // c5c34c (Officious Interrogation): "This spell costs {W}{U} more to cast for each target beyond the first. Choose any number of target
+  //    players. Investigate X times, where X is the total number of creatures those players control.": the same strive count over
+  //    players (you too: rd.tpAll), X the sum of each still-legal player's creatures, that many Clues
+  { const sm = (e.target && e.target.who) === 'target_player' && e.target.n_targets == null && def && require('./ability_word').striveOf(def)
+      && /^choose any number of target players\. investigate x times, where x is the total number of ([a-z]+) those players control\.?$/.exec(t);
+    if (sm) { rd.youMake = rd.tpStrive = rd.tpAll = true; rd.n = { kind: 'variable', formula: 'the number of ' + sm[1] + ' that player controls' }; } }
   if (e.condition && /^each opponent attacking that player does the same\.?$/i.test(String(e.condition.text || '').trim()) && /^whenever enchanted player is attacked\b/.test(aw)) rd.sameForAttackers = rd.condRead = true;
   // T5: "Each player who controls an artifact or enchantment creates …" (Fade from History): only those players (runList
   // checks each seat's battlefield as it resolves); the clause is its own condition
@@ -332,12 +352,16 @@ function read(e, a, def, where, ptext, prev, effs) {
   // eachMay asks them; ctx.madeBy records who did, for "each opponent who doesn't" and "the number of opponents who
   // investigated this way")
   if ((e.target && e.target.who) === 'each_opponent' && /^each opponent may investigate\.?$/i.test(String(e.text || '').trim())) rd.eachMay = 'investigate';
+  // trip3 (Zagorka, Mother of Sanctum): "each player may create a tapped land token named Sanctum …. Each opponent who does can't
+  // attack you during their next turn": each other player's choice (ctx.madeBy, effects.js restriction 'vow' madeBy), and tapped
+  if (/^each player may create a tapped land token named [a-z' ,-]+$/i.test(String(e.text || '').trim())) { rd.eachMay = 'create a ' + String(e.text).trim().replace(/^each player may create a /i, ''); rd.mayTapped = true; }
   // ── tapped / tapped and attacking ──
   // (e2 Season of the Bold: "{P} — Create a tapped Treasure token.": a Season's pawprint mode, its words after the dash)
   const sentence = String(own || pw).replace(/^(?:\{p\})+ — /, '').replace(/^choose target (?:player|opponent)\. /, '').replace(/^when(?:ever)? [^,]+, (?=(?:you )?creates? )/, '');   // (e2 King of the Oathbreakers: the ability's sentence with its trigger head)   // (T326: Wreck Hunter's folded "choose target player.", effects.js handCountKey)
   if (/\btapped and attacking\b/.test(sentence + ' ' + ab)) { rd.tapped = true; rd.attacking = /\bfor each opponent\b/.test(sentence) ? 'each_opp' : 'src'; }
   else if (/^(?:then )?(?:you )?creates? (?:an? |\w+ |a number of |that many |x )?tapped\b|\btokens? (?:that are|that'?s) tapped\b/.test(sentence) || /^(?:then )?(?:target opponent|each opponent|each player|its controller|that player|they) creates? (?:an? |\w+ )?tapped\b/.test(sentence)) rd.tapped = true;
   else if (tok && tok.tapped) rd.tapped = true;
+  else if (rd.mayTapped) rd.tapped = true;
   else if (/^(?:enters )?tapped\.?$/.test(String(ab || '').trim())) rd.tapped = true;
   // T139: "tapped" held only in the amount's words ("Create a tapped Powerstone token." on its own line, Gix's Caress: n.formula
   // 'a tapped Powerstone token', no sentence of its own): it entered untapped
@@ -357,6 +381,9 @@ function read(e, a, def, where, ptext, prev, effs) {
     rd.form = 'copy';
     let what = cw ? cw[1] || cw[3] : 'this card', ex = cw ? cw[2] || cw[4] : null;
     if (!cw) { const m = /\bexcept (.+?)(?:\.(?:\s|$)|$)/.exec(own || aw) || /\bexcept (.+?)(?:\.(?:\s|$)|$)/.exec(ab); if (m) ex = m[1]; }
+    // T326 (Shredder, Shadow Master): "a copy of ~ tapped and attacking that player": the words after the name are the token's
+    // entering state (eachOpp 'attacking' below), not what it copies
+    if (what && / tapped and attacking that (?:player|opponent)$/.test(what) && /\bfor each other opponent\b/.test(aw)) what = what.replace(/ tapped and attacking that (?:player|opponent)$/, '');
     // the keyword with its reminder text left out of the data ("Eternalize {2}{G}{G}"): the rules' own except (702.128a
     // eternalize: a 4/4 black Zombie and its other creature types, no mana cost; 702.127a embalm: white Zombie, no mana cost)
     if (!ex && ownCard) { const kw = /^(eternalize|embalm)\b/.exec(aw); const subs = ((def && def.subLc) || []).filter(x => x !== 'zombie').join(' ');
@@ -412,11 +439,17 @@ function read(e, a, def, where, ptext, prev, effs) {
     // Siegebreaker): tapped and attacking, one per opponent (the repeat around it runs once: read/repeat_for_each.js)
     if (!rd.copy.eachOpp && /\bfor each opponent, create a tapped token that'?s a copy of [^.]+? attacking that (?:opponent|player)\b/.test(aw)) { rd.copy.eachOpp = 'attacking'; rd.tapped = true; }
     if (/\bother than defending player\b/.test(own || aw)) rd.copy.notDefending = true;
+    // T326 (Shredder, Shadow Master): "Whenever ~ attacks a player, for each other opponent, create a token that's a copy of ~ tapped
+    // and attacking that player": one per opponent other than the defending player (the repeat around it runs once)
+    if (!rd.copy.eachOpp && /\bfor each other opponent, create a token that'?s a copy of [^.]+? tapped and attacking that (?:opponent|player)\b/.test(aw)) { rd.copy.eachOpp = 'attacking'; rd.copy.notDefending = true; rd.tapped = true; }
     return rd;
   }
   if (!rd.token && (!tok || (!tok.name && !tok.types))) { rd.unread = 'token with no description: ' + (t || aw).slice(0, 100); return rd; }
   // ── Everywhere (every basic land type) ──
   { const m = /\bland token named ([a-z' -]+?) that is every basic land type\b/.exec(t || aw); if (m) rd.everyBasic = { name: m[1].replace(/\b\w/g, c => c.toUpperCase()) }; }
+  // T326 (Riptide Replicator): "an X/X creature token of the chosen color and type": the colour and creature type its source chose as it
+  // entered (obj.chosenColor / chosenType; effects.js create_token chosenCT)
+  if (tok && /^of the chosen colou?r and (?:creature )?type(?:; x is [^.]+)?\.?$/i.test(String(tok.abilities_text || '').trim())) rd.chosenCT = true;
   // ── X/X ──
   if (tok && /^x\/x$/.test(lc(tok.pt))) {
     // the effect's own sentence first (its words, or the one sentence of the ability that creates), then the ability

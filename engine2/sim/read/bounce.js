@@ -56,6 +56,9 @@ function classify(e, rd, w0, at, a, def) {
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // c5c34c (Portent of Calamity): "Then put the rest of the exiled cards into your hand.": the cards its per-type exile took that are
+  // still in exile (the one cast is gone; effects.js bounce 'exiled_rest')
+  if (/^(?:then )?put the rest of the exiled cards into your hand$/.test(w) && /\bfor each card type, you may exile a card of that type from among them\b/.test(at)) return set('exiled_rest');
   if (/^if that spell is countered this way\b/.test(cond) || / instead of into (?:that player'?s|its owner'?s|their|his or her) graveyard$/.test(w)) return set('countered');   // a countered spell's "instead" destination (runList)
   // e2 (Soulfire Grand Master): "The next time you cast an instant or sorcery spell from your hand this turn, put that card into your
   // hand instead of into your graveyard as it resolves": a rider on that spell (Game#cast nextCastReturn; it returns as buyback does)
@@ -103,6 +106,10 @@ function classify(e, rd, w0, at, a, def) {
   // bounce rd.eachKeeps: src.sparedNow, which "not chosen this way" reads, filter.js)
   { const m = /^each player chooses an? (nonland permanent|permanent|creature|artifact|enchantment|land) they control\. return all ([a-z ]+?)s not chosen this way to their owners'? hands$/.exec(w);
     if (m && m[1] === m[2] && f.all) return set('permanent', { eachKeeps: m[1], anaphor: null, self: false }); }
+  // T326 (Rescuer Sphinx): "As this creature enters, you may return a nonland permanent you control to its owner's hand. If you do,
+  // this creature enters with a +1/+1 counter on it.": a choice made as it enters (614.12, read/replacement.js enters_with; Game#_entered),
+  // never the entering creature itself (it is not on the battlefield yet: effects.js bounce rd.asEnters)
+  if (a && a.kind === 'replacement' && /^as (?:~|this [a-z]+) enters, you may return an? (?:nonland )?permanent you control to its owner'?s hand$/.test(w)) { w = w.replace(/^as (?:~|this [a-z]+) enters, /, ''); rd.asEnters = true; }
   rd.may = /^(?:you may )(?:return|put)\b/.test(w);
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of (?:other )?target\b/.test(w);
   rd.anyNumber = /\bany number of (?:other )?target\b/.test(w);
@@ -128,6 +135,10 @@ function classify(e, rd, w0, at, a, def) {
   // object's controller may pay (effects.js removal unlessCtl); the condition is this reader's, not runList's tax
   { const um = / unless its controller pays (\{\d+\})$/.exec(w), cm = /^unless its controller pays (\{\d+\})$/.exec(cond);
     if (um || cm) { if (um) w = w.slice(0, um.index); rd.unlessCtl = (um || cm)[1]; rd.condRead = true; } }
+  // trip3 (Magmatic Sprinter): "return this creature to its owner's hand unless you remove two oil counters from it": the condition
+  // is that "unless" and effects.js runList pays it (read/branch.js unlessPick remove_self)
+  { const ur = / (unless you remove [^,]+ counters? from (?:it|this creature))$/.exec(w);
+    if (ur && cond === ur[1] && require('./branch').unlessPick(cond)) w = w.slice(0, ur.index); }
   // T326 (Blood Clock): "that player returns a permanent they control to its owner's hand unless they pay 2 life": that player
   // may pay the life instead (effects.js removal unlessLife; the AI pays while it keeps 10 or more life, a person is asked)
   { const ul = /^(that player returns an? [a-z ]+ they control to its owner'?s hand) unless they pay (\w+) life$/.exec(w), cl = /^unless they pay (\w+) life$/.exec(cond);
@@ -140,6 +151,9 @@ function classify(e, rd, w0, at, a, def) {
   // T326: "Roll a d10. Return up to X cards from among cards exiled with this artifact to their owners' hands, where X is the
   // result." (Bag of Devouring): up to the die's result of them (effects.js ctx.dieResult), its controller choosing which
   if (/^return up to x cards from among cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~) to their owners'? hands, where x is the result$/.test(w) && /\broll a d\d+\. return up to x cards\b/.test(at)) return set('exiled_with', { upToDie: true });
+  // c5c34c (Negative Zone Portal): "… sacrifice this artifact and return a card exiled with it at random to its owner's hand": one of the
+  // cards this permanent exiled (obj.exiledWith, kept after it left), at random (effects.js exiled_with rd.random)
+  if (/^return a card exiled with it at random to its owner'?s hand$/.test(w) && /\bsacrifice this artifact and return a card exiled with it at random to its owner'?s hand\b/.test(at)) return set('exiled_with', { random: true });
   // e2 (The Aesir Escape Valhalla): "III — Return this Saga and the exiled card to their owner's hand." split in two: this half is the
   // card chapter I exiled, linked to the Saga (read/exile.js marks): the cards exiled with it, to their owners' hands
   if (/^return this saga and the exiled card to their owner'?s'? hands?$/.test(w) && !(f.or_self) && def && require('./exile').cardFacts && require('./exile').cardFacts(def).marks) return set('exiled_with');
@@ -154,8 +168,23 @@ function classify(e, rd, w0, at, a, def) {
   if (who === 'each_player' && /^each player returns to their hand all cards they own exiled with it$/.test(w) && /^when this [a-z]+ leaves the battlefield\b/.test(at)) return set('exiled_with');
   // T134: "Return / Put a card exiled with this creature / this Saga to / into its owner's hand" (Bane Alley Broker, Roads Go Ever,
   // Ever On): one card its exile marked (607.2a), chosen by this ability's controller as it resolves (no target)
+  // T3 (Gustha's Scepter): "Return a card you own exiled with this artifact to your hand": one of those its controller owns (rd.youOwn)
+  if (!/\btarget\b/.test(w) && /^return a card you own exiled with (?:this (?:artifact|creature|enchantment|permanent)|~) to your hand$/.test(w)) return set('exiled_with', { one: true, youOwn: true });
   if (!/\btarget\b/.test(w) && /^(?:return|put) a card exiled with (?:this (?:artifact|creature|enchantment|permanent|saga)|~) (?:to its owner'?s hand|into its owner'?s hand)$/.test(w)) return set('exiled_with', { one: true });
+  // trip3 (Nyla, Shirshu Sleuth): "return target card exiled with Nyla to its owner's hand": one card this source exiled (607.2a), named
+  // by its short name; the target is one of those cards, picked as it resolves (rd.one)
+  if (def && /\btarget\b/.test(w)) { const nm = lc(String(def.name || '').split(' // ')[0]).trim(), sh = nm.split(',')[0].trim();
+    const m = /^return target card exiled with (.+?) to its owner'?s hand$/.exec(w);
+    if (m && ['~', 'this creature', 'this artifact', 'this enchantment', 'this permanent', nm, sh].includes(m[1])) return set('exiled_with', { one: true }); }
   if (e.zone_from === 'exile' && /\bthe exiled card\b/.test(w) && (/\bbeholds?\b|\bbehold\b/.test(at + ' ' + lc(def && def.text)) || !!(def && def.keywords && def.keywords.has && def.keywords.has('behold')))) return set('beheld');   // the behold is the card's cost, not this ability's
+  // T3 (Muse Vortex): "Then put the exiled instant and sorcery cards that weren't cast this way into your hand" after a free cast from
+  // among them: the cards this ability exiled of those types still in exile (a card cast left it)
+  if (e.zone_from === 'exile' && /^(?:then )?put the exiled instant and sorcery cards that weren'?t cast this way into your hand$/.test(w) && (a && a.effects || []).some(x => x && x.op === 'play_from_zone')) return set('exiled', { types: ['instant', 'sorcery'] });
+  // c5 (Flamewar, Brash Veteran): "Put all exiled cards you own with intel counters on them into your hand": every card of yours in
+  // exile with a counter of that kind on it (effects.js bounce 'exiled_ctr')
+  { const m = /^put all exiled cards you own with ([a-z+\/0-9-]+) counters on them into your hand$/.exec(w); if (m) return set('exiled_ctr', { ctr: m[1] }); }
+  // c5 (Worlds Within Worlds): "Exile all creatures. … Then put all cards exiled this way into their owners' hands.": what the exile took
+  if (/^(?:then )?put all cards exiled this way into their owners'? hands$/.test(w) && /^exile all creatures\./.test(at)) return set('exiled');
   if (e.zone_from === 'exile' && /^(?:return|put) the exiled cards? (?:to (?:its|their) owners?'?s? hands?|into (?:your|its owner'?s|their owners?'?) hands?)$/.test(w)) return set('exiled');
   // T38: "Target opponent chooses a permanent they control and returns it to its owner's hand" (Teferi, Temporal Pilgrim);
   // "Each opponent chooses a creature with the greatest mana value among creatures they control. Return those creatures to
@@ -184,6 +213,13 @@ function classify(e, rd, w0, at, a, def) {
     if (m && e.target && e.target.object && !e.target.object.text && e.target.object.all) e.target.object.text = m[1]; }
   // T39: "Put the exiled card into your hand if it wasn't cast this way." (Beseech the Mirror): the card this ability exiled,
   // if it is still in exile (a spell cast from there has left it; effects.js 'exiled' takes only cards still exiled)
+  // e3 (Mangara's Tome): "The next time you would draw a card this turn, instead put the top card of the exiled pile into its owner's hand":
+  // the replacement's own move (read/branch.js next_draw_pile; Game#draw nd.pile: the top card of this source's pile, o.pile)
+  if (/^(?:the next time you would draw a card this turn, instead )?put the top card of the exiled pile into its owner'?s hand$/.test(w) && /\bexile them in a face-down pile\b/.test(lc((def && def.text) || ''))) { rd.by = 'branch'; return set('by'); }
+  // e3 (Imbraham, Dean of Theory): "Then you may put a card you own in exile with a study counter on it into your hand." (effects.js bounce 'exile_ctr_pick')
+  { const m = e.zone_from === 'exile' && /^(?:then )?you may put a card you own in exile with an? ([a-z]+) counter on it into your hand$/.exec(w); if (m) { rd.kind = m[1]; rd.may = true; return set('exile_ctr_pick'); } }
+  // e3 (Kianne, Dean of Substance): "Exile the top card of your library. If it's a land card, put it into your hand.": the card just exiled
+  if (e.zone_from === 'exile' && /^put it into your hand$/.test(w) && /^(?:\{[^}]+\}(?:, )?)*: exile the top card of your library\. if it'?s an? [a-z]+ card, put it into your hand\./.test(at)) return set('exiled');
   if (e.zone_from === 'exile' && /^put the exiled card into your hand if it wasn'?t cast this way$/.test(w) && /\byou may cast the exiled card\b/.test(at)) return set('exiled');
   // T326 (Discover the Impossible): "You may cast the exiled card …. If you don't, put that card into your hand.": the card this
   // ability exiled, if it is still in exile (one cast has left it: effects.js 'exiled' takes only cards still exiled)

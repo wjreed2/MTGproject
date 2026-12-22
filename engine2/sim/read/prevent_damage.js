@@ -72,8 +72,12 @@ const single = w => w.replace(/ves$/, 'f').replace(/ies$/, 'y').replace(/s$/, ''
 function norm(text, def) {
   let t = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/[‘’]/g, "'");
   const names = [];
-  if (def && def.name) { names.push(def.name); names.push(String(def.name).split(',')[0]); if (def.frontName) names.push(def.frontName, String(def.frontName).split(',')[0]); }
+  if (def && def.name) { names.push(def.name); names.push(String(def.name).split(',')[0]); if (def.frontName) names.push(def.frontName, String(def.frontName).split(',')[0]);
+  }
   for (const n of [...new Set(names)].filter(Boolean).sort((a, b) => b.length - a.length)) t = t.split(n).join('~');
+  // A legendary card is called by its first name ("Rasputin" for Rasputin Dreamweaver), when that word is none of its own types.
+  const w1 = def && def.name && /^([A-Z][a-z]+) [A-Z]/.exec(String(def.name).split(',')[0]);
+  if (w1 && def.isLegendary && !(def.subLc || []).includes(lc(w1[1]))) t = t.replace(new RegExp('\\b' + w1[1] + '\\b', 'g'), '~');
   return lc(t).replace(/\bthis (?:creature|permanent|artifact|enchantment|land|aura|equipment|vehicle|planeswalker|token)\b/g, '~');
 }
 
@@ -83,15 +87,17 @@ function readFrom(s) {
   let m;
   if (!s || s === 'source') return null;
   if (s === 'source you control') return { ctl: 'you' };
-  if (s === 'source an opponent controls' || s === 'source your opponents control') return { ctl: 'opp' };
+  if (s === 'source an opponent controls' || s === 'source your opponents control' || s === "source you don't control") return { ctl: 'opp' };   // (e3 Channel Harm: "you don't control")
   if (/^source of the colou?r of your choice$/.test(s)) return { colourNow: true };   // T326 (Prismatic Strands): a colour chosen as it resolves (effects.js sh.colour)
   if (s === 'source of your choice') return { chosen: true };
+  if (s === 'source with the chosen name') return { chosenName: true };   // e3 (Gideon's Intervention): the name its permanent chose (prevent.js fromFits)
   if (s === 'source of your choice of the chosen color') return { chosen: true, chosenColour: true };
   if ((m = new RegExp('^((?:' + COLRE + ')(?:(?:,? and/or |,? or |, |,? and )(?:' + COLRE + '))*) source( of your choice)?$').exec(s))) return Object.assign({ colours: colours(m[1]) }, m[2] ? { chosen: true } : {});
   if ((m = /^(artifact|creature|land|enchantment|instant or sorcery) source( of your choice)?$/.exec(s))) return Object.assign({ types: m[1].split(' or ') }, m[2] ? { chosen: true } : {});
   if (s === 'artifact') return { types: ['artifact'] };
   if (s === 'spell') return { spell: true };
   if (s === 'spell you control') return { spell: true, ctl: 'you' };
+  if (s === 'spell that target it') return { spell: true, targetsIt: true };   // c5 (Bronze Horse): a spell aimed at the protected creature (prevent.js fits)
   if (s === 'instant or sorcery spell') return { spell: true, types: ['instant', 'sorcery'] };
   if (s === '~' || s === 'it') return { self: true };
   if (s === 'enchanted creature' || s === 'equipped creature') return { host: true };
@@ -100,12 +106,14 @@ function readFrom(s) {
   if (s === 'target spell') return { target: true, spell: true };
   if (s === 'target instant or sorcery spell') return { target: true, spell: true, types: ['instant', 'sorcery'] };
   // (T326 Old Fat Spider Can't See Me: "up to one target creature": none chosen, nothing prevented)
+  if (s === 'x target creatures') return { target: true, what: 'creature', adj: [], xN: true };   // e3 (Serene Sunset): X of them, one shield each (effects.js)
   if ((m = /^(up to one )?target (.+?)$/.exec(s))) { const tw = tgtWords(m[2]); if (tw && (tw.noun === 'creature' || tw.noun === 'permanent')) return Object.assign({ target: true, what: tw.noun, adj: tw.adj }, m[1] ? { upTo: true } : {}); return undefined; }
   if (s === 'that creature') return { that: true };
   if (s === 'creature of your choice') return { chosen: true, creature: true };
   if (s === 'unblocked creature of your choice') return { chosen: true, creature: true, unblocked: true };   // e2 (Forcefield): chosen among the unblocked attackers (effects.js fitsS)
   if (s === 'creature' || s === 'creatures') return { creature: true };
   if (s === 'creatures your opponents control' || s === 'creature an opponent controls') return { creature: true, ctl: 'opp' };
+  if (s === 'creatures target opponent controls') return { creature: true, tgtOpp: true };   // e3 (Encircling Fissure): that opponent's (effects.js sh.fromPl; prevent.js fromFits)
   if ((m = /^(attacking|blocking|unblocked) creatures?$/.exec(s))) return { creature: true, [m[1]]: true };
   if (s === 'creatures blocking it') return { creature: true, blocking: true };
   if ((m = /^non-?([a-z]+) creatures$/.exec(s))) return { creature: true, notSubs: [m[1]] };
@@ -135,7 +143,7 @@ function readTo(s) {
   if (!s || s === 'a permanent or player' || s === 'any permanent or player') return { k: 'any' };
   if (s === 'you') return { k: 'you' };
   if (s === '~' || s === 'it' || s === 'him' || s === 'her' || s === 'them') return { k: 'self' };
-  if (s === 'any target' || s === 'target creature or player' || s === 'target permanent or player') return { k: 'target', what: 'any' };
+  if (s === 'any target' || s === 'target creature or player' || s === 'target permanent or player' || s === 'target creature, planeswalker, or player') return { k: 'target', what: 'any' };   // (trip3 Martyrdom: 'target creature, planeswalker, or player')
   if (s === 'any number of targets, divided as you choose' || s === 'any number of targets') return { k: 'divided' };
   if (s === 'target player or planeswalker') return { k: 'target', what: 'player_pw' };
   // T326: "target player, planeswalker, or Sliver creature" (Cautery Sliver): a player, a planeswalker, or a creature of that subtype
@@ -156,7 +164,7 @@ function readTo(s) {
   if (s === 'an opponent') return { k: 'group', ctl: 'opp', you: true, types: [] };
   if (s === 'an opponent or a permanent an opponent controls') return { k: 'group', ctl: 'opp', you: true, types: ['permanent'] };
   // "you and [other] permanents you control", "you or a [creature / planeswalker / Hero] you control"
-  if ((m = /^you (?:and|or|and\/or) (?:an? |each )?(other |another )?([a-z]+?)s? you control$/.exec(s))) return Object.assign({ k: 'group', ctl: 'you', you: true, other: !!m[1] }, nounSpec(m[2]));
+  if ((m = /^you (?:and|or|and\/or) (?:an? |each |one or more )?(other |another )?([a-z]+?)s? you control$/.exec(s))) return Object.assign({ k: 'group', ctl: 'you', you: true, other: !!m[1] }, nounSpec(m[2]));
   // "[other] [attacking] creatures you control", "another Dinosaur you control", "creature tokens you control", "a Cleric creature you control"
   if ((m = /^(?:an? |each )?(other |another )?(attacking |blocking |nontoken )?(?:(artifact|[a-z]+) )?([a-z]+?)s?( tokens?)? you control$/.exec(s))) {
     if (m[4] === 'token' && !m[5]) { m[4] = m[3] || 'permanent'; m[3] = undefined; m[5] = ' token'; }
@@ -182,6 +190,9 @@ function readRedirect(s) {
   if (s === "that source's controller" || s === "the source's controller") return 'source_ctl';
   if (s === 'its controller' || s === "that creature's controller") return 'host_ctl';
   if (/^target creature(?: you control)?$/.test(s)) return 'target';
+  if (s === 'target attacking creature') return 'target';   // c5c34c (Turn the Tables): the target's qualifier is on the effect's own target (e.target)
+  if (s === 'another target creature') return 'target';
+  if (s === 'itself') return 'source';   // c5c34c (Shield Dancer: "that creature deals that damage to itself instead"): back to the source (prevent.js)   // e3 (Carom): not the protected one (rd.redirectOther; effects.js)
   if (s === 'the chosen permanent' || s === 'that creature' || s === 'the chosen creature') return 'chosen';
   return undefined;
 }
@@ -200,19 +211,28 @@ function readThen(r) {
   if ((m = new RegExp('^put an? ' + KIND + ' counter on (~|it|him|her)$').exec(r))) return { k: 'put_counter', kind: m[1], n: 1, on: 'self' };
   if (/^you gain life equal to the damage prevented this way$/.test(r) || /^you gain that much life$/.test(r)) return { k: 'gain_life' };
   if (/^the source's controller draws cards equal to the damage prevented this way$/.test(r)) return { k: 'draw', who: 'source_ctl' };
-  if (/^that creature's owner shuffles it into their library$/.test(r)) return { k: 'shuffle_that', n: 1 };   // e2 (Weeping Angel): the creature the damage would be dealt to (prevent.js rider)
+  if (/^that creature's owner shuffles it into their library$/.test(r)) return { k: 'shuffle_that', n: 1 };
+  // trip3 (Khârn the Betrayer): "If damage would be dealt to ~, prevent that damage and an opponent of your choice gains control of it"
+  // (prevent.js rider: the permanent the damage would be dealt to, to an opponent its controller chooses; the data's gain_control is this)
+  if (/^an opponent of your choice gains control of (?:it|~)$/.test(r)) return { k: 'give_chosen_opp' };   // e2 (Weeping Angel): the creature the damage would be dealt to (prevent.js rider)
   if (/^mill twice that many cards$/.test(r)) return { k: 'mill', who: 'you', mult: 2 };
   if (/^each opponent mills that many cards$/.test(r)) return { k: 'mill', who: 'each_opponent', mult: 1 };
   // T326 (Immortal Coil): "Exile a card from your graveyard for each 1 damage prevented this way" (prevent.js rider: as many as it has)
   if (/^exile a card from your graveyard for each 1 damage prevented this way$/.test(r)) return { k: 'exile_gy' };
   if (/^exile that many cards from the top of your library$/.test(r) || /^exile cards from the top of your library equal to the damage prevented this way$/.test(r)) return { k: 'exile_top' };
   if (/^if damage is prevented this way, ~ deals that much damage to that source's controller$/.test(r)) return { k: 'damage', who: 'source_ctl' };
+  // T326 (Honorable Passage): "If damage from a red source is prevented this way, ~ deals that much damage to the source's controller": the same,
+  // only for a source of that colour (prevent.js rider srcColour)
+  { const cm = /^if damage from an? (white|blue|black|red|green) source is prevented this way, ~ deals that much damage to (?:that|the) source's controller$/.exec(r); if (cm) return { k: 'damage', who: 'source_ctl', srcColour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cm[1]] }; }
+  if (/^if damage is prevented this way, you may have ~ deal that much damage to target creature$/.test(r)) return { k: 'damage', who: 'tgt_creature', may: true };   // e3 (Channel Harm: prevent.js rider, a creature chosen each time)
   // T326 (New Way Forward): "When damage is prevented this way, ~ deals that much damage to that source's controller and you draw that
   // many cards": a reflexive trigger (603.12) of the two; the data's damage and draw effects under that condition are this rider's
   if (/^when damage is prevented this way, ~ deals that much damage to that source's controller and you draw that many cards$/.test(r)) return { k: 'damage', who: 'source_ctl', draw: true, reflex: true };
   // T115: "For each 1 damage prevented this way, create a 2/1 … creature token with flying" (Inkshield): the ability's own
   // create_token effect, that many tokens, made as the damage is prevented (prevent.js rider; not a trigger)
   if (/^for each 1 damage prevented this way, create an? [^.]*\btokens?\b[^.]*$/.test(r)) return { k: 'create_token', n: 'that' };
+  // e3 (Hostility): "Create a 3/1 red Elemental Shaman creature token with haste for each 1 damage prevented this way": the same, the count last
+  if (/^create an? [^.]*\btoken\b[^.]* for each 1 damage prevented this way$/.test(r)) return { k: 'create_token', n: 'that' };
   if (/^if damage is prevented this way, create that many [^.]*\btokens\b.*$/.test(r)) return { k: 'create_token', n: 'that' };   // e2 (Ria Ivor): the same, its words
   // T103: "When damage is prevented this way, ~ deals that much damage to any [other] target" (Phyrexian Vindicator): a
   // reflexive trigger (603.12), its target chosen as it goes on the stack (prevent.js rider queues it)
@@ -244,6 +264,8 @@ function readSentence(s0, rest) {
   // e2 (Suppressor Skyguard): "prevent all combat damage that would be dealt to you this combat" in an attack trigger: the turn's
   // shield (this combat's damage is the turn's combat damage but for an extra combat, which is rare)
   if (/^prevent all combat damage that would be dealt to you this combat$/.test(s)) s = s.replace(/ this combat$/, ' this turn');
+  // e3 (Plated Pegasus): "prevent 1 damage that spell would deal to that permanent or player": the same as "prevent 1 of that damage"
+  s = s.replace(/^(if a spell would deal damage to a permanent or player, prevent (\w+)) damage that spell would deal to that permanent or player$/, '$1 of that damage');
   const out = { amount: 'all', pool: false, once: false, combat: null, to: { k: 'any' }, from: null, both: false, redirect: null, then: null, cond: null, dur: 'static' };
   let m;
   const turn = /\bthis turn\b/.test(s) || /^until end of turn, /.test(s);
@@ -260,10 +282,19 @@ function readSentence(s0, rest) {
   // (T326, Battletide Alchemist: "… you may prevent X of that damage, where X is the number of Clerics you control": the creatures
   // of that subtype, count 'sub:cleric'; "you may": the shield's controller chooses each time, rd.may)
   { const xm = /^(if .+?, (?:you may )?prevent x of that damage), where x is the number of (creatures|[a-z]+s) you control$/.exec(s); if (xm) { xCount = xm[2] === 'creatures' ? 'creature' : 'sub:' + xm[2].replace(/s$/, ''); s = xm[1]; } }
+  // e3 (Cover of Winter): "…, prevent X of that damage, where X is the number of age counters on ~": the source's counters (prevent.js count 'counter:<kind>')
+  { const xm = /^(if .+?, prevent x of that damage), where x is the number of ([a-z]+) counters on ~$/.exec(s); if (xm) { xCount = 'counter:' + xm[2]; s = xm[1]; } }
+  // T326 (Plated Pegasus): "if a spell would deal damage to a permanent or player, prevent 1 damage that spell would deal to that permanent
+  // or player": the same as "… prevent 1 of that damage" (each recipient's damage from the spell, one less)
+  s = s.replace(/^(if a spell would deal damage to a permanent or player), prevent (\w+) damage that spell would deal to that permanent or player$/, '$1, prevent $2 of that damage');
   if (/^if [^,]+ would deal damage to a player, you may prevent x of that damage$/.test(s) && xCount) { out.may = true; s = s.replace(', you may prevent ', ', prevent '); }
-  const cm = /^as long as ~ is untapped, /.exec(s) || /^as long as you'?re the monarch, /.exec(s) || /^as long as you have a full party, /.exec(s) || /^during your turn, /.exec(s) || new RegExp('^as long as ~ has an? ' + KIND + ' counter on it, ').exec(s) || /^as long as you control a permanent of each color, /.exec(s) || /^as long as an artifact creature you control is attacking, /.exec(s);
+  // c5 (Armament of Nyx: "Enchanted creature has double strike as long as it's an enchantment. Otherwise, prevent all damage that
+  // would be dealt by enchanted creature."): the prevention holds while the host is not an enchantment (prevent.js condOk)
+  if (/^otherwise, prevent all damage that would be dealt by enchanted creature$/.test(s)) { out.cond = 'host_not_ench'; s = s.slice('otherwise, '.length); }
+  const cm = /^as long as ~ is untapped, /.exec(s) || /^as long as you'?re the monarch, /.exec(s) || /^as long as you have a full party, /.exec(s) || /^during your turn, /.exec(s) || new RegExp('^as long as ~ has an? ' + KIND + ' counter on it, ').exec(s) || /^as long as you control a permanent of each color, /.exec(s) || /^as long as an artifact creature you control is attacking, /.exec(s) || /^as long as you control another creature, /.exec(s);
+  // (c5, Bronze Horse: "as long as you control another creature": prevent.js condOk 'another_creature')
   // (T326, Spirit of Resistance: "as long as you control a permanent of each color": prevent.js condOk 'each_colour')
-  if (cm) { out.cond = /each color/.test(cm[0]) ? 'each_colour' : /artifact creature you control is attacking/.test(cm[0]) ? 'artcre_attacking' : /untapped/.test(cm[0]) ? 'untapped' : /monarch/.test(cm[0]) ? 'monarch' : /full party/.test(cm[0]) ? 'party' : /^during your turn/.test(cm[0]) ? 'your_turn' : 'counter:' + cm[1]; s = s.slice(cm[0].length); }
+  if (cm) { out.cond = /another creature/.test(cm[0]) ? 'another_creature' : /each color/.test(cm[0]) ? 'each_colour' : /artifact creature you control is attacking/.test(cm[0]) ? 'artcre_attacking' : /untapped/.test(cm[0]) ? 'untapped' : /monarch/.test(cm[0]) ? 'monarch' : /full party/.test(cm[0]) ? 'party' : /^during your turn/.test(cm[0]) ? 'your_turn' : 'counter:' + cm[1]; s = s.slice(cm[0].length); }
   else if (/ during your turn$/.test(s)) { out.cond = 'your_turn'; s = s.replace(/ during your turn$/, ''); }   // T215: the same at the end (Gideon Blackblade)
   const comb = w => (w ? (/noncombat/.test(w) ? false : true) : null);
   const fail = () => null;
@@ -288,9 +319,11 @@ function readSentence(s0, rest) {
   // ── redirection (614.9) ──
   if ((m = /^all (combat |noncombat )?damage that would be dealt to (.+?)(?: by (.+?))? is dealt to (.+?) instead$/.exec(s))) {
     out.combat = comb(m[1]); out.redirect = readRedirect(m[4]); if (/ you control$/.test(m[4])) out.redirectYou = true;
+    if (m[4] === 'target attacking creature') out.redirectAttacking = true;   // c5c34c (Turn the Tables): effects.js picks among attackers only
     if (!out.redirect || !setTo(m[2]) || !setFrom(m[3] || '')) return fail();
     // T326: "… by target unblocked creature is dealt to its controller instead" (Mirror Strike): "its" is that source's
     if (out.redirect === 'host_ctl' && m[4] === 'its controller' && out.from && out.from.target) out.redirect = 'source_ctl';
+    if (m[4] === 'another target creature') out.redirectOther = true;   // T326 (Kor Chant): not the protected one, as Carom
     return noTail() ? out : null;
   }
   // T326 (Blood of the Martyr): "if damage would be dealt to any creature, you may have that damage dealt to you instead" (the shield's
@@ -300,14 +333,24 @@ function readSentence(s0, rest) {
     if (!setTo(m[1] === 'any creature' ? 'creatures' : 'creatures you control')) return fail();
     return noTail() ? out : null;
   }
+  // c5c34c (Shining Shoal): "The next X damage that a source of your choice would deal to you and/or creatures you control this turn is
+  // dealt to any target instead": a pool shield from one chosen source, sent to a player or creature chosen as it resolves (effects.js redirectAny)
+  if ((m = /^the next (\w+) damage that (a source of your choice) would deal to (.+?) is dealt to any target instead$/.exec(s))) {
+    out.pool = true; out.amount = num(m[1]) != null ? num(m[1]) : m[1] === 'x' ? 'x' : undefined; out.redirect = 'target'; out.redirectAny = true;
+    if (out.amount === undefined || !setFrom(m[2]) || !setTo(m[3])) return fail();
+    return noTail() ? out : null;
+  }
   if ((m = /^the next (\w+) damage that would be dealt to (.+?) is dealt to (.+?) instead$/.exec(s))) {
     out.pool = true; out.amount = num(m[1]) != null ? num(m[1]) : m[1] === 'x' ? 'x' : undefined; out.redirect = readRedirect(m[3]); if (/ you control$/.test(m[3])) out.redirectYou = true;
+    if (m[3] === 'another target creature') out.redirectOther = true;
     if (out.amount === undefined || !out.redirect || !setTo(m[2])) return fail();
     return noTail() ? out : null;
   }
-  if ((m = /^the next time (.+?) would deal (combat |noncombat )?damage(?: to (.+?))?, (?:that damage is dealt to|it deals that damage to|that source deals that damage to) (.+?) instead$/.exec(s))) {
+  if ((m = /^the next time (.+?) would deal (combat |noncombat )?damage(?: to (.+?))?, (?:that damage is dealt to|it deals that damage to|that source deals that damage to|that creature deals that damage to|that spell deals that damage to) (.+?) instead$/.exec(s))) {
     out.once = true; out.combat = comb(m[2]); out.redirect = readRedirect(m[4]); if (/ you control$/.test(m[4])) out.redirectYou = true;
     if (!out.redirect || !setFrom(m[1]) || !setTo(m[3] || '')) return fail();
+    // e3 (Aegis of Honor): "… that spell deals that damage to its controller instead": "its" is the spell's
+    if (out.redirect === 'host_ctl' && m[4] === 'its controller' && out.from && out.from.spell) out.redirect = 'source_ctl';
     return noTail() ? out : null;
   }
   if ((m = /^if (.+?) would deal (combat |noncombat )?damage to (.+?), (?:it|that source|that spell) deals that damage to (.+?) instead$/.exec(s))) {
@@ -336,6 +379,12 @@ function readSentence(s0, rest) {
   }
 
   // ── "Prevent all [combat] damage that would be dealt [to …] [and dealt by … / by …]" ──
+  // e3 (Inspire Awe): "Prevent all combat damage that would be dealt this turn except combat damage that would be dealt by enchanted
+  // creatures and enchantment creatures": every source but those (from.notEnchCr; prevent.js fromFits)
+  // c5c34c (Well-Laid Plans): "Prevent all damage that would be dealt to a creature by another creature if they share a color.": a creature
+  // source and a creature recipient that share a colour, as the damage is dealt (prevent.js from.shareColour)
+  if (/^prevent all damage that would be dealt to a creature by another creature if they share a colou?r$/.test(s)) { out.to = { k: 'group', types: ['creature'] }; out.from = { creature: true, shareColour: true, notSelf: true }; return out; }
+  if (/^prevent all combat damage that would be dealt except combat damage that would be dealt by enchanted creatures and enchantment creatures$/.test(s)) { out.combat = true; out.from = { notEnchCr: true }; return restThen(); }
   if ((m = /^prevent all (combat |noncombat )?damage that would be dealt(?: (to and dealt by|to|by) (.+?))?(?: by (.+))?$/.exec(s))) {
     out.combat = comb(m[1]);
     if (m[2] === 'to and dealt by') { out.both = true; if (!setTo(m[3])) return fail(); }
@@ -394,6 +443,15 @@ function read(e, a, def) {
   if (!e || e.op !== 'prevent_damage') return null;
   const key = lc(e.text) + '|' + lc(a && a.text).length + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
+  // trip3 (Desperate Gambit): "If you lose the flip, the next time it would deal damage this turn, prevent that damage.": a once shield on
+  // the source the spell chose (read/choose.js source_pick: ctx.chosenSrc), this turn
+  if (e.target && e.target.object && /^the chosen source, the next time it would deal damage$/i.test(String(e.target.object.text || '').trim()) && /^choose a source you control and flip a coin\. if you win the flip, the next time that source would deal damage this turn, it deals double that damage instead\. if you lose the flip, the next time it would deal damage this turn, prevent that damage\.?$/.test(lc(a && a.text).trim())) { e.rd = { key, amount: 'all', pool: false, once: true, combat: null, to: { k: 'any' }, from: { chosenSrc: true }, both: false, redirect: null, then: null, cond: null, dur: 'turn', form: 'shield' }; return e.rd; }
+  // T326 (Pollen Remedy): "If this spell was kicked, prevent the next 6 damage this way instead.": the card's own prevention sentence
+  // with this amount, on what that one chose (runList's instead, samePick)
+  { const im = /^prevent the next (\w+) damage this way instead$/.exec(lc(e.text).trim().replace(/\.$/, ''));
+    const fm = im && /\bprevent the next \w+ damage (that would be dealt this turn to [^.]+)\./.exec(norm((def && def.text) || '', def));
+    if (im && fm && e.target) { const r = readSentence('prevent the next ' + im[1] + ' damage ' + fm[1], '');
+      if (r && !r.unread) { if (!r.form) r.form = 'shield'; r.samePick = true; r.key = key; Object.defineProperty(e, 'rd', { value: r, enumerable: false, writable: true, configurable: true }); return r; } } }
   const all = listOf((a && a.effects) || [e], []).filter(x => x.op === 'prevent_damage');
   const ss = sentencesOf((a && a.text) || e.text || '', def);
   const mine = ss.map((x, i) => ({ x, i })).filter(o => VERB.test(o.x));
@@ -428,6 +486,10 @@ function read(e, a, def) {
   // runs it with that creature as ctx.last)
   if (!rd && pick && a && /^for each blocking creature, flip a coin\./.test(lc(a.text))) { const m = /^if you win the flip, (prevent all combat damage that would be dealt by that creature this turn)\.?$/.exec(pick.x);
     if (m) rd = readSentence(m[1], ''); }
+  // c5c34c (Delirium): "Tap target creature that player controls. That creature deals damage equal to its power to the player. Prevent
+  // all combat damage that would be dealt to and dealt by the creature this turn.": "the creature" is the target, "that creature"
+  if (!rd && pick && a && /^tap target creature that player controls\. that creature deals damage equal to its power to the player\. /.test(norm(a.text, def)) && /^prevent all combat damage that would be dealt to and dealt by the creature this turn\.?$/.test(pick.x))
+    rd = readSentence(pick.x.replace(/\bthe creature\b/, 'that creature'), '');
   if (!rd) rd = { form: 'unread', unread: (pick && pick.x) || own || lc(a && a.text) || '(no words)' };
   else if (!rd.form) rd.form = rd.dur === 'turn' || rd.dur === 'next' || rd.dur === 'src_bf' || (a && (a.kind === 'activated' || a.kind === 'triggered' || (def && def.isPermanent === false))) ? 'shield' : 'static';
   // (e2 Dark Sphere: the data's condition is the shield's own "The next time … would deal damage …" head, read with the shield)
@@ -445,16 +507,25 @@ function read(e, a, def) {
   // an effect of a spell or of an ability that resolves is for the turn only when its words say so
   // (the duration the data also filed as the effect's condition is this reading's: "for as long as this Saga remains on the battlefield")
   if (rd.dur === 'src_bf' && e.condition && /^for as long as (?:this [a-z]+|~) remains on the battlefield\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+  if (rd.cond === 'host_not_ench' && e.condition && /^otherwise\b/i.test(String(e.condition.text || '').trim())) rd.condRead = true;   // c5 (Armament of Nyx)
   if (rd.cond === 'artcre_attacking' && e.condition && /^as long as an artifact creature you control is attacking\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;   // e2 (Sanwell, Avenger Ace)
   if (rd.form === 'shield' && rd.dur !== 'turn' && rd.dur !== 'next' && rd.dur !== 'src_bf' && !rd.pool && !rd.once) { rd.unread = (pick && pick.x) || own; rd.form = 'unread'; }
   // the data's free words on the target ("attacking creature; damage dealt by it"): the part after ';' is this reader's
   if (!rd.unread && e.target && e.target.object && typeof e.target.object.text === 'string' && e.target.object.text.includes(';')) e.target.object.text = e.target.object.text.split(';')[0].trim();
+  // e3 (Undergrowth): "Prevent all combat damage that would be dealt this turn. If this spell's additional cost was paid, this effect
+  // doesn't affect combat damage that would be dealt by red creatures.": that colour's creatures excepted when it was paid
+  // (prevent.js notColourPaid, the spell's addPaid); the restriction after it is this one's (read/restriction.js)
+  { const um = rd && !rd.unread && rd.combat && !rd.from && /\bif this spell'?s additional cost was paid, this effect doesn'?t affect combat damage that would be dealt by (white|blue|black|red|green) creatures\b/.exec(lc(a && a.text));
+    if (um) rd.from = { notColourPaid: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[um[1]], creature: false }; }
   rd.key = key;
   if (rd.then && a && Array.isArray(a.effects)) for (const x of listOf(a.effects, [])) if (x !== e && (x.op === 'remove_counter' || x.op === 'put_counter' || x.op === 'gain_life' || x.op === 'draw' || x.op === 'mill') && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true });
   // T115: the token rider's create_token is the shield's (rd.then.eff), never run by itself
+  if (rd.then && rd.then.k === 'give_chosen_opp' && a && Array.isArray(a.effects)) for (const x of listOf(a.effects, [])) if (x !== e && x.op === 'gain_control' && /^an opponent of your choice gains control of it\.?$/i.test(String(x.text || '').trim())) { Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', configurable: true, writable: true, enumerable: false }); x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'prevent_damage' }; }
   if (rd.then && rd.then.k === 'create_token' && a && Array.isArray(a.effects)) { const xs = listOf(a.effects, []).filter(x => x !== e && x.op === 'create_token' && !x.rdBy); if (xs.length === 1) { Object.defineProperty(xs[0], 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true }); Object.defineProperty(rd.then, 'eff', { value: xs[0], enumerable: false, writable: true }); } else { rd.unread = 'token rider: ' + ((pick && pick.x) || own); rd.form = 'unread'; } }
   // T326 (Comeuppance): the two conditioned damage effects are the reflect rider's
   if (rd.then && rd.then.k === 'reflect' && a && Array.isArray(a.effects)) for (const x of listOf(a.effects, [])) if (x !== e && x.op === 'damage' && !x.rdBy && x.condition && /^if damage from a (?:non)?creature source is prevented this way$/i.test(String(x.condition.text || '').trim())) Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, configurable: true });
+  // e3 (Channel Harm): the data's own damage effect under "If damage is prevented this way" is the shield's rider (rd.then tgt_creature)
+  if (rd.then && rd.then.who === 'tgt_creature' && a && Array.isArray(a.effects)) for (const x of listOf(a.effects, [])) if (x !== e && x.op === 'damage' && !x.rdBy && x.condition && /^if damage is prevented this way$/i.test(String(x.condition.text || '').trim())) Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true });
   // T5 (Deflecting Palm): the data files the "then" as a branch "If damage is prevented this way" around the damage; rd.then is it
   if (rd.then && rd.then.k === 'damage' && a && Array.isArray(a.effects)) for (const x of listOf(a.effects, [])) if (x !== e && x.op === 'branch' && !x.rdBy && x.condition && /^if damage is prevented this way$/i.test(String(x.condition.text || '').trim()) && (x.sub || []).length === 1 && x.sub[0].op === 'damage') Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true });
   if (rd.then && rd.then.reflex && a && Array.isArray(a.effects)) for (const x of listOf(a.effects, [])) if (x !== e && (x.op === 'damage' || x.op === 'draw') && !x.rdBy && x.condition && /^when damage is prevented this way$/i.test(String(x.condition.text || '').trim())) Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true, configurable: true });
@@ -468,6 +539,13 @@ function read(e, a, def) {
  * dealt to enchanted creature instead"): the same fields, or null when its words are not a prevention or redirection.
  */
 function readLine(text, def) {
+  // T326 (Eye for an Eye): "The next time a source of your choice would deal damage to you this turn, instead that source deals that
+  // much damage to you and ~ deals that much damage to that source's controller.": Deflecting Palm's shield that prevents nothing
+  // (mirror: the damage is dealt, and the rider deals that much again; prevent.js apply)
+  if (/^the next time a source of your choice would deal damage to you this turn, instead that source deals that much damage to you and ~ deals that much damage to that source's controller\.?$/.test(norm(text, def).trim())) {
+    const r = readLine("The next time a source of your choice would deal damage to you this turn, prevent that damage. If damage is prevented this way, ~ deals that much damage to that source's controller.", def);
+    return r ? Object.assign(r, { mirror: true }) : null;
+  }
   const ss = sentencesOf(text, def);
   const i = ss.findIndex(x => VERB.test(x));
   if (i < 0) return null;

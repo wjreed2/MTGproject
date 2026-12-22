@@ -1130,27 +1130,26 @@
   },
   {
    "card": "The Valeyard",
-   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "variation": "T326: read, villain_extra (played in scripts/sim-part-t326-test.js)",
    "steps": [
     {
      "expect": {
-      "words:extra_trigger": "wpart:The Valeyard:extra_trigger:has"
+      "no words:extra_trigger": "wpart:The Valeyard:extra_trigger:not"
      }
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Wayta, Trainer Prodigy",
-   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "variation": "trip3: read, filed as dmgd_trigger_extra (played in scripts/sim-part-trip3-test.js)",
    "steps": [
     {
      "expect": {
-      "words:extra_trigger": "wpart:Wayta, Trainer Prodigy:extra_trigger:has"
+      "no words": "wpart:Wayta, Trainer Prodigy:extra_trigger:not",
+      "dmgd_trigger_extra": "xt:Wayta, Trainer Prodigy:dmgd_trigger_extra"
      }
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Panoptic Projektor",
@@ -1166,15 +1165,15 @@
   },
   {
    "card": "Bifur, Melodic Rider",
-   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "variation": "read (as long as you have an enduring story: the rule's condition; played in scripts/sim-part-c5-test.js)",
    "steps": [
     {
      "expect": {
-      "words:extra_trigger": "wpart:Bifur, Melodic Rider:extra_trigger:has"
+      "no words": "wpart:Bifur, Melodic Rider:extra_trigger:not",
+      "src_trigger_extra": "xt:Bifur, Melodic Rider:src_trigger_extra"
      }
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Lwaxana Troi, Charming Guest",
@@ -1189,15 +1188,14 @@
   },
   {
    "card": "The Masamune",
-   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "variation": "read (trip3: read/grant_ability.js, scope 'attached'; played in scripts/sim-part-trip3-test.js)",
    "steps": [
     {
      "expect": {
-      "words:extra_trigger": "wpart:The Masamune:extra_trigger:has"
+      "no words": "wpart:The Masamune:extra_trigger:not"
      }
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Panharmonicon",

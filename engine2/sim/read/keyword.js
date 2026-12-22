@@ -155,6 +155,9 @@ const plain = name => (def, lines) => {
 const MANA = /^(?:\{[^}x]+\})+$/i;
 /** "Squad {2}", "Squad—{1}, Discard a card.", "Offspring {1}{R}", "Outlast {W}", "Plot {2}{U}": the cost words after the name. */
 /** T190: a card with no plot cost whose ability exiles a spell that "becomes plotted" (Aven Interrupter; read/exile.js rd.plot). */
+/** trip3 (Fblthp, Lost on the Range): "The top card of your library has plot. The plot cost is equal to its mana cost. / You may plot
+ *  nonland cards from the top of your library.": its controller may plot the top card of their library (Game#castable plot_exile) */
+function plotTop(def) { const t = String((def && def.text) || '').replace(/\([^)]*\)/g, ' '); return /(?:^|\n)the top card of your library has plot\. the plot cost is equal to its mana cost\.?\s*(?:\n|$)/im.test(t) && /(?:^|\n)you may plot nonland cards from the top of your library\.?\s*(?:\n|$)/im.test(t); }
 function plotByExile(def) { return [].concat((def && def.abilities) || []).some(a => a && ((a.effects || []).some(e => e && e.op === 'exile' && /^exile target [a-z ]*spell\. it becomes plotted\.?$/i.test(String(e.text || '').trim()))
   // e2 (Kellan Joins Up): "you may exile a nonland card … from your hand. If you do, it becomes plotted" (read/play_from_zone.js 'plotted')
   || /\byou may exile an? (?:nonland )?card (?:with mana value \d+ or less )?from (?:your hand|among them)\. if you do, it becomes plotted\b/i.test(String(a.text || ''))
@@ -260,7 +263,7 @@ const SPECIAL = {
   squad: (def, lines) => costOf(def, lines, 'squad', false),
   offspring: (def, lines) => costOf(def, lines, 'offspring', false),
   outlast: (def, lines) => costOf(def, lines, 'outlast', true),   // the printed one; "… have outlast {2}" is granted (grant_keyword, P41)
-  plot: (def, lines) => { const c = costOf(def, lines, 'plot', true); return c.unread && plotByExile(def) ? { param: null, restriction: null, cost: null, n: 1, by: 'exile' } : c; },   // (T190: no plot cost; "exile target spell. It becomes plotted.")
+  plot: (def, lines) => { const c = costOf(def, lines, 'plot', true); return c.unread && plotByExile(def) ? { param: null, restriction: null, cost: null, n: 1, by: 'exile' } : c.unread && plotTop(def) ? { param: null, restriction: null, cost: null, n: 1, by: 'top' } : c; },   // (trip3 'top': Fblthp)   // (T190: no plot cost; "exile target spell. It becomes plotted.")
   'partner with'(def, lines) {
     const p = String(def.keywords.get('partner with') || '').trim();
     const l = lines.find(x => /^partner with\s+\S/i.test(x));
@@ -295,13 +298,16 @@ const SPECIAL = {
     const printed = String(def.faceText || def.text || '');
     if (!/(^|\n)\s*station\b/i.test(printed)) return { unread: '(no printed station line)' };
     const at = /it'?s an artifact creature at (\d+)\+/i.exec(printed);
-    const creatureAt = at ? +at[1] : null, tiers = []; let cur = null;
+    let creatureAt = at ? +at[1] : null; const tiers = []; let cur = null;
     for (const raw of printed.split('\n')) {
       const line = raw.trim(); if (!line) continue;
       const m = /^(\d+)\+\s*\|\s*(.*)$/.exec(line);
       if (m) { cur = +m[1]; tiers.push({ n: cur, text: m[2], key: normS(m[2]) }); continue; }
       if (cur != null) tiers.push({ n: cur, text: line, key: normS(line) });
     }
+    // T326 (S.S. Botany Bay): no reminder text: a printed power and toughness is the box beside the highest striation (721.2b), the
+    // artifact creature at that many charge counters
+    if (creatureAt == null && tiers.length && def.basePower != null && def.baseToughness != null && def.types && def.types.has('artifact')) creatureAt = Math.max(...tiers.map(t => t.n));
     if (creatureAt != null && !tiers.some(t => t.n === creatureAt)) tiers.push({ n: creatureAt, text: '', key: '', pt: true });
     const recN = new Map(), seen = new Set();
     for (const k of ['triggers', 'statics', 'activated', 'replacements', 'manaAbilities']) for (const r of def[k] || []) {
@@ -625,8 +631,9 @@ function actionKw(name) {
     // e2 (Mole Man, Moloid Master): a line whose only such words are a created token's quoted ability, when that token's own
     // ability reads (cards.js tokenDef: the token carries it, not this card)
     const tokTexts = []; for (const k of ['statics', 'replacements', 'triggers', 'activated', 'loyaltyAbilities']) for (const rec of def[k] || []) { const a = rec && (rec.a || rec); for (const e of listOf((a && a.effects) || [], [])) if (e.op === 'create_token' && e.token && e.token.abilities_text && verb.test(e.token.abilities_text)) tokTexts.push(e.token); }
+    // (c5, Falcon, Winged Wonder: "Flying. Whenever Redwing attacks, surveil 1.": the quote may be one sentence of the token's text)
     const tokOk = l => { const outside = l.replace(/"[^"]*"/g, ''); if (verb.test(outside)) return false; const qs = (l.match(/"[^"]*"/g) || []).map(q => q.slice(1, -1).replace(/[.,]$/, '').trim()).filter(q => verb.test(q)); if (!qs.length) return false;
-      return qs.every(q => tokTexts.some(tk => { if (String(tk.abilities_text).replace(/[.,]$/, '').trim() !== q) return false; let td = null; try { td = require('../cards').tokenDef(tk); } catch (_) { td = null; } if (!td) return false; let ok = 0;
+      return qs.every(q => tokTexts.some(tk => { const at = String(tk.abilities_text).replace(/[.,]$/, '').trim(); if (at !== q && !String(tk.abilities_text).split(/(?<=\.)\s+/).some(x => x.replace(/[.,]$/, '').trim() === q)) return false; let td = null; try { td = require('../cards').tokenDef(tk); } catch (_) { td = null; } if (!td) return false; let ok = 0;
         for (const k of ['statics', 'triggers', 'activated']) for (const rec of td[k] || []) for (const e of listOf((rec.a && rec.a.effects) || [], [])) if (e.op === name) { const rd = R.read(e, rec.a, td); if (!rd || rd.unread) return false; ok++; }
         return ok > 0; })); };
     const loose = lines.filter(l => !n && !tokOk(l) && (/"/.test(l) || !/^[^:"]*\bmill (?:a card|\w+ cards)\b[^:"]*:/i.test(l)));   // (with effects of its own all read, a quoted line is the granted ability's read effect)
@@ -692,7 +699,7 @@ DONE.push('web-slinging', 'beam me up');
 // no such effect (All of History, All at Once: no spell effect at all) is unread.
 SPECIAL['time travel'] = (def, lines) => {
   const all = [def, def.backDef].filter(Boolean).flatMap(d => ['statics', 'triggers', 'activated'].flatMap(z => (d[z] || []).flatMap(r => (r.a && r.a.effects) || [])));
-  const deep = e => !!e && typeof e === 'object' && ((e.op === 'proliferate' && (/time travel/i.test(String(e.text || '') + ' ' + String(e.keyword || '')) || e.counter_kind === 'time')) || Object.keys(e).some(k => k !== 'rd' && !k.startsWith('_') && (Array.isArray(e[k]) ? e[k].some(deep) : e[k] && typeof e[k] === 'object' && deep(e[k]))));   // (a repeat around it: The Tenth Doctor)
+  const deep = e => !!e && typeof e === 'object' && ((e.op === 'proliferate' && (/time travel/i.test(String(e.text || '') + ' ' + String(e.keyword || '')) || e.counter_kind === 'time')) || (e.op === 'remove_counter' && /^time travel(?:, then time travel)+\.?$/i.test(String(e.text || '').trim())) || Object.keys(e).some(k => k !== 'rd' && !k.startsWith('_') && (Array.isArray(e[k]) ? e[k].some(deep) : e[k] && typeof e[k] === 'object' && deep(e[k]))));   // (a repeat around it: The Tenth Doctor)
   return all.some(deep) ? { param: null, restriction: null, cost: null, n: 1 } : { unread: lines.find(l => /time travel/i.test(l)) || '(no time travel effect in the data)' };
 };
 DONE.push('time travel');
@@ -843,7 +850,7 @@ SPECIAL.waterbend = (def, lines) => {
   return { param: null, restriction: null, cost: null, n: 1, forms };
 };
 // K8b: reconfigure (702.151a): "Reconfigure <mana>" (rd.cost); cards.js makes both its abilities from it. "Reconfigure—Pay
-// {2} or {E}{E}{E}" (Razorfield Ripper) is unread.
+// {2} or {E}{E}{E}" (Razorfield Ripper): rd.alt, the energy cost (c5c34c).
 // T326 (Arcanum Wings): aura swap (702.65a): "Aura swap <mana>" (rd.cost): "[Cost]: You may exchange this Aura with an Aura card in
 // your hand." The data keeps that ability as its own record (read/attach.js aura_swap; effects.js the exchange, 702.65b / 701.12b)
 SPECIAL['aura swap'] = (def, lines) => {
@@ -864,6 +871,9 @@ SPECIAL.fortify = (def, lines) => {
 SPECIAL.reconfigure = (def, lines) => {
   const ls = lines.filter(l => /^reconfigure\b/i.test(l));
   const m = ls.length === 1 && /^reconfigure\s*((?:\{[^}]+\})+)\.?$/i.exec(ls[0].trim());
+  // c5c34c (Razorfield Ripper): "Reconfigure—Pay {2} or {E}{E}{E}": either cost, each a pair of abilities (cards.js: alt, an energy payment)
+  const m2 = !m && ls.length === 1 && /^reconfigure\s*[—–-]\s*pay ((?:\{\d+\})+) or ((?:\{e\})+)\.?$/i.exec(ls[0].replace(/\([^)]*\)/g, '').trim());
+  if (m2) return { param: null, restriction: null, cost: m2[1].toUpperCase(), alt: 'Pay ' + m2[2].toUpperCase(), n: 1 };
   return m ? { param: null, restriction: null, cost: m[1].toUpperCase(), n: 1 } : { unread: ls[0] || lines.find(l => /reconfigure/i.test(l)) || '(no printed line)' };
 };
 // K8b: ingest (702.115a), plain ("Ingest"); cards.js ingestTriggers gives the card one rule-worded trigger per instance.
@@ -911,6 +921,7 @@ SPECIAL.behold = (def, lines) => {
     if (/\byou may behold (?:a|an) [a-z]+\. if you do\b/i.test(l) && !/\bbeh[oe]ld\b[^.]*\bbeh[oe]ld\b/i.test(l.replace(/you may behold/i, '')) && hasBeholdMay(def)) continue;
     // e2 (Dispelling Exhale): a line that only asks whether one was beheld ("If a Dragon was beheld, …": read/branch.js, the effect's own reading)
     if (/\bif an? [a-z]+ was beheld\b/i.test(l) && !/\bbehold\b/i.test(l)) continue;
+    if (/^as this land enters, you may behold an? [a-z]+\. if you don'?t, this land enters tapped\.?/i.test(l.replace(/\s*\([^)]*\)/g, ''))) continue;   // t326 (Theorist's Sanctum: read/restriction.js entersTapped 'behold')
     // T326 (Molten Exhale): flash for beholding (read/restriction.js timingCard flashBehold, the cast_timing entry's own reading)
     if (/^you may cast this spell as though it had flash if you behold an? [a-z]+ as an additional cost to cast it\b/i.test(l) && (def.restrictions || []).some(r => r.kind === 'cast_timing' && (require('./restriction').cardRead(r, def) || {}).flashBehold)) continue;
     if (/^flashback\b/i.test(l)) { const fb = require('../cards').parseOptCost(l.replace(/^flashback\s*[—–-]?\s*/i, '')); if (fb && fb.parts.some(p => p.kind === 'behold')) continue; return { unread: l }; }
@@ -979,9 +990,9 @@ function actions(def) {
         if (N !== 'x') e.n = { kind: 'fixed', value: N };
         e.counter_kind = '+1/+1';
       } else {
-        if (N === 'x') { e.kwAct = { name, n: N, unread: noRem(a.text).trim() }; continue; }   // support X: unread (SPECIAL.support); the handler records the gap
+        // support X: up to X targets, X as paid (107.3a; effects.js counts them from the X paid)
         e.n = { kind: 'fixed', value: 1 }; e.counter_kind = '+1/+1';
-        e.target = { who: 'any', object: Object.assign({ types: ['creature'] }, perm ? { other: true } : {}), up_to: true, n_targets: N };
+        e.target = Object.assign({ who: 'any', object: Object.assign({ types: ['creature'] }, perm ? { other: true } : {}), up_to: true }, N === 'x' ? {} : { n_targets: N });
       }
       delete e.rd;
       e.kwAct = { name, n: N };
@@ -1077,7 +1088,8 @@ function exertRead(def, lines) {
   const self = '(?:this creature|this land|this artifact|this permanent|it|' + [nm, first].filter(Boolean).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')';
   const ATT = new RegExp('^(if this creature hasn\'?t been exerted this turn, )?you may exert ' + self + ' as (?:it|he|she|they) attacks?\\.(?:\\s+when you do, (.+?)\\.?)?$');
   const COST = new RegExp('^(?:(?:\\{[^}]+\\})+,\\s*)*exert ' + self + '(?:,\\s*[^:]+)?:\\s');
-  const recs = def.activated || def.mana ? (def.activated || []).concat(def.mana || []) : (def.abilities || []).filter(a => a && (a.kind === 'activated' || a.kind === 'mana')).map(a => ({ a })),   // the built records (what plays), else the data's
+  const recs = def.activated || def.mana ? (def.activated || []).concat(def.mana || [], def.manaAbilities || []) :   // (T326 Oasis Ritualist: a mana ability's exert cost, Game#manaExtra)
+    (def.abilities || []).filter(a => a && (a.kind === 'activated' || a.kind === 'mana')).map(a => ({ a })),   // the built records (what plays), else the data's
     out = { param: null, restriction: null, cost: null, n: 1, attack: false, once: false, does: null, rec: null };
   for (const l of lines) {
     const lc = l.toLowerCase().trim();
@@ -1089,9 +1101,13 @@ function exertRead(def, lines) {
       const tr = (def.triggers || []).filter(r => r.a && r.a.trigger && r.a.trigger.event === 'attack' && String(r.a.text || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim() === lc.replace(/\s+/g, ' '));
       if (m[2] && tr.length !== 1) return { unread: l.trim() };
       out.rec = tr[0] || null;
-      if (!m[2]) return { unread: l.trim() };   // "you may exert …" with nothing of its own: only a "whenever you exert" watcher uses it
+      // "you may exert …" with nothing of its own: only a "whenever you exert" watcher uses it (T326, Rohirrim Chargers: its own such
+      // watcher, read/trigger_state_trigger.js exerts): exerted as it attacks when its pilot wants (Game#_plainExerts), else unread
+      if (!m[2] && !m[1] && (def.triggers || []).some(r => r.a && /^whenever you exert a creature, /i.test(String(r.a.text || '').trim()))) { out.plain = true; continue; }
+      if (!m[2]) return { unread: l.trim() };
       continue;
     }
+    if (/^whenever you exert a creature, /.test(lc)) continue;   // T326 (Rohirrim Chargers): the watcher, read/trigger_state_trigger.js exerts
     if (COST.test(lc)) {
       const head = lc.split(':')[0];
       if (!recs.some(r => String((r.a && r.a.text) || '').toLowerCase().split(':')[0].trim() === head.trim())) return { unread: l.trim() };   // the ability is missing from the card data
@@ -1226,6 +1242,8 @@ function craftOwnRecord(a) {
 }
 /** Is ability `a` of `def` a keyword's own copy the engine never runs (the card lock counts it under keyword:<name>)? */
 function ownRecord(def, a) {
+  // c5 (Blitzwing, Cruel Tormentor): the data's static copy of the read "More Than Meets the Eye {cost}" line (Game#castable 'mtmte' casts it)
+  if (def && a && a.kind === 'static' && /^more than meets the eye\b/i.test(String(a.text || '').trim()) && def.keywords && def.keywords.has && def.keywords.has('more than meets the eye') && kw(def, 'more than meets the eye')) return true;
   if (def && def.keywords && def.keywords.has && def.keywords.has('craft') && craftOwnRecord(a)) return true;
   if (module.exports.eternalizeOwnRecord(def, a) || module.exports.replicateOwnRecord(def, a) || (module.exports.fuseOwnRecord(a) && !!kw(def, 'fuse'))) return true;   // K6   // K6: the data's spelled-out eternalize (Game#graveyardKeywordOptions runs the keyword's)
   // K6b: the data's spelled-out 'Start your engines!' (speed starts at 1 / goes up): Game#_entered and Game#damageOpp run the keyword's
@@ -1239,6 +1257,9 @@ function ownRecord(def, a) {
   // T326 (Arcane Heist): the data's spelled-out cipher trigger ("Cipher (Then you may exile this spell card encoded on a creature you
   // control. Whenever that creature deals combat damage …)"): cards.js spliceCipherCasualty drops it and def.cipher runs the keyword's own
   if (def && def.cipher && a && a.kind === 'triggered' && /^cipher\b/i.test(String(a.text || '').trim())) return true;
+  // trip3 (Arcbound Wanderer): the data's spelled-out "Modular—Sunburst" dies trigger: cards.js drops it and def.modular (0: sunburst's
+  // counters, 702.43b) runs the keyword's own (effects.js OPS.modular)
+  if (def && def.modular != null && a && a.kind === 'triggered' && /^modular\s*[\u2014-]\s*sunburst\b/i.test(String(a.text || '').trim())) return true;
   // K5: the data's own spelled-out cumulative upkeep (cards.js keywordTriggers drops it and runs the keyword's record from
   // rdKw; keyword:cumulative upkeep)
   if (def && def.keywords && def.keywords.has && def.keywords.has('cumulative upkeep') && a && a.kind === 'triggered' && /^cumulative upkeep\b/i.test(String(a.text || '').trim()) && kw(def, 'cumulative upkeep')) return true;
@@ -1351,7 +1372,7 @@ function coloursSpent(obj) {
   return new Set(obj.spentAs.filter(c => /^[WUBRG]$/.test(c))).size;
 }
 
-module.exports = { definedQuality, definedFits, plotByExile, beholdMay, ingestTriggers, bargainLine, soulbondStatics, pairedMate, exertRec, exertUnreadRec, coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, equipHost, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
+module.exports = { definedQuality, definedFits, plotByExile, plotTop, beholdMay, ingestTriggers, bargainLine, soulbondStatics, pairedMate, exertRec, exertUnreadRec, coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, equipHost, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
 
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1387,6 +1408,8 @@ function tokenForms(name, s, def) {
   // T326: "When you do, … deals X damage …, where X is the amassed Army's power" (Foray of Orcs): the Army the amass before it put
   // counters on (amount.js 'amassed', effects.js ctx.amassed), not a token of its own
   if (name === 'amass' && /\bwhere x is the amassed army'?s power\b/.test(s)) out.push('amassed');
+  // (Grishnákh: "… target … with power less than or equal to the amassed Army's power": read/gain_control.js rd.army, filter.js)
+  if (name === 'amass' && /\bwith power less than or equal to the amassed army'?s power\b/.test(s)) out.push('amassed');
   if (new RegExp('\\bsacrific(?:e|es|ed|ing) ' + NUMWORD + '?\\s?(?:untapped |tapped )?(?:[a-z]+ )?' + N + '\\b').test(s)) out.push('sacrifice');
   // e2 (Skullport Merchant): "Sacrifice another creature or a Treasure": the cost's filter takes either (filter.js interpretText)
   else if (new RegExp('\\bsacrific(?:e|es|ed|ing) (?:another |an? )?(?:creature|artifact|enchantment|land|planeswalker) or an? ' + N + '\\b').test(s)) out.push('sacrifice');
@@ -1402,7 +1425,9 @@ function tokenForms(name, s, def) {
   if (name === 'treasure' && /\bfor each mana from a treasure spent to cast (?:it|them|that spell)\b/.test(s)) out.push('spent');   // T185 (Kalain: filter.js quantity, Game#cast obj.treasureMana)
   if (name === 'treasure' && /\bif mana from a treasure was spent to cast (?:it|that spell|this spell)(?=[,.])/.test(s)) out.push('spent');
   if (name === 'treasure' && /^the first spell you cast each turn that mana from a treasure was spent to cast has [a-z]+\.?$/.test(s)) out.push('spent');
-  if (name === 'treasure' && /\bif mana from a treasure was spent to activate this ability(?=[,.])/.test(s)) out.push('spent');   // T326 (Forsworn Paladin: Game#activate ctx.treasureMana, filter.js treasure_act)   // T180 (Rain of Riches: read/grant_keyword.js treasureFirst)
+  if (name === 'treasure' && /\bif mana from a treasure was spent to activate this ability(?=[,.])/.test(s)) out.push('spent');
+  if (name === 'treasure' && /\bif mana from a treasure was spent to cast it or activate it(?=[,.])/.test(s)) out.push('spent');   // T326 (Vazi, Keen Negotiator: read/branch.js treasure_evt)
+  if (name === 'treasure' && /\bfor each mana from treasures spent to activate this ability(?=[,.])/.test(s)) out.push('spent');   // T326 (Mr. House: read/reveal.js roll_treasure, ctx.treasureMana)   // T326 (Forsworn Paladin: Game#activate ctx.treasureMana, filter.js treasure_act)   // T180 (Rain of Riches: read/grant_keyword.js treasureFirst)
   // T23 (Goldspan Dragon): "Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color."": read by
   // read/grant_ability.js (st 'treasure_double'; Game#sources rules.treasureDouble)
   if (name === 'treasure' && /^treasures you control have ["“]\{t\}, sacrifice this artifact: add two mana of any one color\.?["”]\.?$/.test(s)) out.push('grant');
@@ -1666,8 +1691,9 @@ SPECIAL.cipher = (def, lines) => {
 };
 // K7: freerunning (702.173a): "Freerunning [mana cost]" (rd.cost; cards.js def.freerunning, Game#castable mode 'freerunning'
 // once an Assassin or commander of ours dealt combat damage to a player this turn). A cost that is not mana ("Freerunning—Return
-// a blue creature you control to its owner's hand", Escape Detection) is unread.
-SPECIAL.freerunning = (def, lines) => kwCost(def, lines, 'freerunning', { x: true });
+// a blue creature you control to its owner's hand", Escape Detection) is read by cards.js parseOptCost (rd.parts: def.freerunParts,
+// paid by Game#cast; Game#castable checks they can be).
+SPECIAL.freerunning = (def, lines) => kwCost(def, lines, 'freerunning', { x: true, parts: true });
 // K7: blight (keyword action: that player puts N -1/-1 counters on a creature they control). Each printed line naming it is
 //   a cost  "As an additional cost to cast this spell, [you may] blight N[ or pay {c}]." (read/cost.js, part cost:additional),
 //           "<costs>, Blight N[, …]: …" (read/activated.js, part activated), "Ward—Blight N." (read/ward.js, keyword:ward):
@@ -1758,6 +1784,10 @@ for (const name of FACE_KW) {
       }
       const m = new RegExp('^' + name + ' ((?:\\{[^}x]+\\})+)$').exec(it);
       if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), kind: name, n: 1 };
+      // trip3 (Bane of the Living): "Morph {X}{B}{B}": X chosen as it is turned face up (107.3; Game#faceUpOptions), the face-up trigger's X
+      // (T326 Warbreak Trumpeter: "Morph {X}{X}{R}": X twice, paid as 2X generic: Game#faceUpOptions u.cost.x)
+      const mx = new RegExp('^' + name + ' ((?:\\{x\\})+(?:\\{[^}x]+\\})+)$').exec(it);
+      if (mx) return { param: null, restriction: null, cost: mx[1].toUpperCase(), kind: name, n: 1, x: true };
       // T326 (Fathom Seer: "Morph—Return two Islands you control to their owner's hand"): a cost of parts other than mana (cards.js
       // parseOptCost; Game#faceUpOptions / #payFaceUp pay them), no {X}
       const mw = new RegExp('^' + name + '\\s*[—–-]\\s*(.+?)\\.?$').exec(it), pc = mw && !/\{x\}/i.test(mw[1]) ? require('../cards').parseOptCost(mw[1]) : null;
@@ -1790,7 +1820,7 @@ SPECIAL.transform = (def) => {
   return { param: null, back: b.name, layout: 'transform', n: 1 };
 };
 const MANIFEST_KW = { manifest: /\bmanifest/, 'manifest dread': /\bmanifests? dread\b/, cloak: /\bcloak/ };
-const manifestEffect = e => !!(e && e.rd && !e.rd.unread && (e.rd.form === 'manifest' || e.rd.form === 'x_creatures' || e.rd.form === 'manifest_exiled' || (e.rd.form === 'by' && /manifest|cloak/.test(e.rd.by || '')) || (e.op === 'repeat_for_each' && e.rd.form === 'removed_ctl_manifest')));
+const manifestEffect = e => !!(e && e.rd && !e.rd.unread && (e.rd.form === 'manifest' || e.rd.form === 'x_creatures' || e.rd.form === 'manifest_exiled' || e.rd.form === 'manifest_looked' || e.rd.form === 'disguise_pile' || (e.rd.form === 'by' && /manifest|cloak/.test(e.rd.by || '')) || (e.op === 'repeat_for_each' && (e.rd.form === 'removed_ctl_manifest' || e.rd.form === 'dread_times'))));
 function anyManifest(effs) { for (const e of effs || []) { if (!e) continue; if (manifestEffect(e)) return true; for (const k of ['sub', 'then', 'else']) if (e[k] && anyManifest([].concat(e[k]))) return true; if (e.modes && Array.isArray(e.modes.options) && e.modes.options.some(o => anyManifest([].concat(o)))) return true; } return false; }
 for (const name of Object.keys(MANIFEST_KW)) {
   DONE.push(name);
@@ -1817,7 +1847,10 @@ for (const name of Object.keys(MANIFEST_KW)) {
 DONE.push('assimilate');
 SPECIAL.assimilate = (def) => {
   const RA = require('./reanimate');
-  const has = (effs, a) => (effs || []).some(e => e && ((e.op === 'reanimate' || e.op === 'return_from_gy') && (RA.read(e, a, def) || {}).assimilate || ['sub', 'then', 'else'].some(k => e[k] && has([].concat(e[k]), a))));
+  // (e3 Gift of Perfection: a reveal that assimilates one of the cards it found, read/reveal.js 'opp_until_assim'; The Best of Both
+  // Worlds: a control change that assimilates its target, read/gain_control.js rd.borg)
+  const RV = require('./reveal');
+  const has = (effs, a) => (effs || []).some(e => e && ((e.op === 'reanimate' || e.op === 'return_from_gy') && (RA.read(e, a, def) || {}).assimilate || (e.op === 'reveal' && (RV.read(e, a, def) || {}).form === 'opp_until_assim') || (e.op === 'gain_control' && (require('./gain_control').read(e, a, def) || {}).borg) || ['sub', 'then', 'else'].some(k => e[k] && has([].concat(e[k]), a))));
   let n = 0;
   for (const a of (def.abilities || []).concat(def.spell ? [def.spell] : [])) {
     const t = String(a.text || '').replace(/\([^)]*\)/g, ' ').toLowerCase();
@@ -2026,6 +2059,10 @@ SPECIAL.regenerate = (def) => {
   if (def.kwStub || !String(def.text || '').trim()) return { param: null, restriction: null, cost: null, n: 0 };
   return { unread: linesOf(def).find(l => REGEN_WORD.test(l)) || '(no ability names regeneration)' };
 };
+// T326 (Sulu, Heroic Helmsman): the data's keyword 'triple' tags "~ stations Spacecraft and crews Vehicles as though his power were
+// tripled": read by read/restriction.js tripleCrew (Game#crewPower, filter.js station's "its power")
+const TRIPLE_CREW = /^(?:[a-z][a-z' ,.-]*?|~|this creature) stations spacecraft and crews vehicles as though (?:his|her|its|their) power were tripled\.?$/i;
+module.exports.TRIPLE_CREW = TRIPLE_CREW;
 // K4: the data's keyword 'heal' is not a keyword or a keyword action: it tags every card whose text (reminder included)
 // says "heal" / "healed". On a regeneration ability it is regeneration's own reminder (701.19a: "remove all damage marked
 // on it"), read and played by keyword:regenerate. An ability naming heal is read when it names regeneration and the
@@ -2039,10 +2076,21 @@ SPECIAL.heal = (def) => {
   const regen = def.keywords && def.keywords.has('regenerate') && !SPECIAL.regenerate(def).unread;   // read now, as heal is (parse)
   // (T326 Wolverine, Fierce Fighter: its damage replacement is read/replacement.js dmg_heal, Game#markDamage)
   const HEAL_REP = /^if damage would be dealt to [^,]+, instead that damage is dealt, but all other damage already dealt to (?:him|her|it|them) is healed\.?$/i;
-  for (const l of ls) if (!HEAL_REP.test(l) && !(regen && REGEN_WORD.test(l.replace(/\([^)]*\)/g, ' ')) && !HEAL_WORD.test(l.replace(/\([^)]*\)/g, ' ')))) return { unread: l.slice(0, 160) };
+  const SAVE = require('./remove_counter');   // c5c34c (Dr. McCoy, Surly Surgeon: Game#counterSave heals it)
+  for (const l of ls) if (!HEAL_REP.test(l) && !(SAVE.SAVE_RE.test(l.toLowerCase()) && SAVE.counterSaveOf(def)) && !(regen && REGEN_WORD.test(l.replace(/\([^)]*\)/g, ' ')) && !HEAL_WORD.test(l.replace(/\([^)]*\)/g, ' ')))) return { unread: l.slice(0, 160) };
   return { param: null, restriction: null, cost: null, n: ls.length };
 };
 DONE.push('heal');
+// c5c34c: the data's keyword 'face a dilemma' (Star Trek) is the reminder "(You face a dilemma as you choose one or more modes for a
+// spell or ability.)": Game#faceDilemma counts it; the abilities that care ("whenever you face a dilemma", "if you faced a dilemma this
+// turn") are read by their own parts. Read when every printed line naming it is one of those or the reminder.
+SPECIAL['face a dilemma'] = (def) => {
+  const ls = String(def.text || '').split('\n').map(l => l.trim()).filter(l => /\bdilemma\b/i.test(l));
+  const ok = l => { const x = l.replace(/\s*\(you face a dilemma as you choose one or more modes for a spell or ability\.\)/i, '').trim(); return !x || /^whenever you face a dilemma, /i.test(x) || /^at the beginning of each end step, if you faced a dilemma this turn, /i.test(x) || /^at the beginning of your end step, create [^.]+ for each dilemma you've faced this turn\.$/i.test(x); };
+  if (!ls.length || !ls.every(ok)) return { unread: ls.find(l => !ok(l)) || '(no printed line)' };
+  return { param: null, restriction: null, cost: null, n: ls.length };
+};
+DONE.push('face a dilemma');
 // K4: firebending N (702.189? "Whenever this creature attacks, add N {R}. This mana lasts until end of combat."): rd.param N,
 // or "Firebending X, where X is <amount>" rd.x the amount's words (read/amount.js must read them; filter.quantity counts
 // them as the trigger resolves). Game#kwParams reads rd.param / rd.x only. Any other wording is unread.
@@ -2099,7 +2147,7 @@ SPECIAL.discover = (def) => {
     // (T175: "If the discovered card's mana value is less than N, … equal to the difference": the amount read/amount.js reads
     // as discoverGap, effects.js discover keeps ctx.discovered)
     const gapRead = /\bif the discovered card'?s mana value is less than \d+, [^.]*\bequal to the difference\b/i.test(t) && (function has(es) { return (es || []).some(e => e && ((e.n && /^(?:equal to )?the difference$/i.test(String(e.n.formula || '').trim())) || has([].concat(e.sub || [], e.then || [], e.else || [])))); })(a.effects);   // the same words read/amount.js reads as discoverGap (that reader may run after this one)
-    if ((/\bdiscover(?:ed)? card\b|\bdiscover again\b/i.test(t) && !gapRead) || !discRead(a, def)) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
+    if ((/\bdiscover(?:ed)? card\b|\bdiscover again\b(?! for the same value)/i.test(t) && !gapRead) || !discRead(a, def)) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
     n++;
   }
   if (n) return { param: null, restriction: null, cost: null, n };
@@ -2112,7 +2160,8 @@ DONE.push('discover');
 // second activation by the same object, 400.7; Game#activate marks it). Lines that only name exhaust abilities ("whenever
 // you activate an exhaust ability", Elvish Refueler, Boom Scholar) are their own parts' (trigger, restriction, cost_reduction).
 SPECIAL.exhaust = (def) => {
-  const printed = String((def.faceText || '') + '\n' + (def.text || '')).split('\n').filter(l => /^\s*exhaust\s*[\u2014-]/i.test(l)).length;
+  // (trip3 Avatar Kuruk: a back face's faceText and text hold the same line: each printed line once, by its cost)
+  const printed = new Set(String((def.faceText || '') + '\n' + (def.text || '')).split('\n').map(l => l.trim()).filter(l => /^exhaust\s*[\u2014-]/i.test(l)).map(l => l.split(':')[0].toLowerCase())).size;   // (the cost head: a faceText line may be cut short)
   const RA = require('./activated');
   const recs = (def.abilities || []).filter(a => a && a.kind === 'activated' && RA.read(a, def).exhaust);
   if (printed && recs.length >= printed) return { param: null, restriction: null, cost: null, n: printed };
@@ -2309,6 +2358,7 @@ function kwActLines(name) {
       if (name === 'collect evidence') {
         const optEv = (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'opt_kw' && r.act === 'evidence'; });
         if (optEv && /^as an additional cost to cast this spell, you may collect evidence \d+\.?$/.test(t)) continue;
+        if (/^bestow\s*—\s*(?:\{[^}]+\})+, collect evidence \d+\.?(?: \([^)]*\))?$/.test(t) && (def.alternative || []).some(a => a && a.name === 'bestow' && /, collect evidence \d+/i.test(String(a.text || '')))) continue;   // c5c34c (Detective's Phoenix): the bestow cost's
         if (optEv && !/\bcollect evidence\b/.test(t.replace(/\bif evidence was collected\b/g, '')) && /\bif evidence was collected\b/.test(t)) continue;
         // T326 (Conspiracy Unraveler): "You may collect evidence N rather than pay the mana cost for spells you cast." (read/cost.js
         // by 'granted' evidence: Game#grantedAlts)
@@ -2376,6 +2426,8 @@ SPECIAL.echo = (def, lines) => {
     const m = /^echo\s*((?:\{[^}x]+\})+)\.?$/i.exec(l.trim());
     if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), n: 1 };
   }
+  // T326 (Rakdos Headliner): "Echo—Discard a card." (cards.js: the upkeep's payment is a discard)
+  for (const l of lines) if (/^echo\s*[—–-]\s*discard a card\.?$/i.test(l.trim().replace(/\s*\(.*\)\s*$/, ''))) return { param: null, restriction: null, cost: null, discard: 1, n: 1 };
   const p = String(def.keywords.get('echo') || '').trim();
   if ((def.kwStub || unnamed(lines, /^echo\b/i)) && MANA.test(p)) return { param: null, restriction: null, cost: p.toUpperCase(), n: 1 };
   return { unread: lines.find(l => /^echo\b/i.test(l)) || '(no printed line)' };
@@ -2444,7 +2496,9 @@ const costKw = (name, extra) => (def, lines) => {
   if ((def.kwStub || unnamed(lines, new RegExp('^' + name + '\\b', 'i'))) && /^(?:\{[^}]+\})+$/.test(p)) return { param: null, restriction: null, cost: p.toUpperCase(), n: 1 };
   return { unread: lines.find(l => new RegExp('^' + name + '\\b', 'i').test(l.trim())) || '(no printed line)' };
 };
-SPECIAL.bestow = costKw('bestow');
+// c5c34c (Detective's Phoenix): "Bestow—{R}, Collect evidence 6.": the mana and collect evidence N, both paid for bestow (Game#castable /
+// Game#cast bestow evidence; read/cost.js 'bestow_evidence' the data's additional record)
+SPECIAL.bestow = costKw('bestow', t => { const m = /^bestow\s*[—–-]\s*((?:\{[^}]+\})+), collect evidence (\d+)\.?$/i.exec(t.replace(/\s*\([^)]*\)\s*$/, '').trim()); return m ? { param: null, restriction: null, cost: m[1].toUpperCase(), evidence: +m[2], n: 1 } : null; });
 SPECIAL.emerge = costKw('emerge', t => { const m = /^emerge from (artifact)\s*((?:\{[^}]+\})+)\.?$/i.exec(t); return m ? { param: null, restriction: null, cost: m[2].toUpperCase(), n: 1, from: m[1].toLowerCase() } : null; });   // (e2 Crabomination: live/legal.js emergeFrom sacrifices an artifact)
 SPECIAL.evoke = costKw('evoke', t => {
   const m = /^evoke\s*[—–-]\s*exile an? (white|blue|black|red|green) card from your hand\.?$/i.exec(t);
@@ -2547,7 +2601,11 @@ SPECIAL.convoke = (def, lines) => {
 SPECIAL.improvise = (def, lines) => (unnamed(lines, /\bimprovise\b/i) ? { param: null, restriction: null, cost: null, n: 1 } : plain('improvise')(def, lines));
 SPECIAL.delve = (def, lines) => {
   const r = unnamed(lines, /\bdelve\b/i) ? { param: null, restriction: null, cost: null, n: 1 } : plain('delve')(def, lines);
-  const bad = !r.unread && lines.find(l => /\bdelve ability\b/i.test(l));   // "exiled with this creature's delve ability" (Soulflayer): not played
+  // "exiled with this creature's delve ability" (e3, Soulflayer): played only as "If a creature card with <kw> was exiled with this
+  // creature's delve ability, this creature has <kw>. The same is true for …", each branch's condition read (read/branch.js delved_kw)
+  const soul = l => /^if a creature card with flying was exiled with this creature's delve ability, this creature has flying\. the same is true for [a-z ,]+\.?$/i.test(l.trim())
+    && effectsOf(def).filter(e => e.op === 'branch' && e.condition && /delve ability/i.test(String(e.condition.text || ''))).every(e => (require('./branch').read(e.condition) || {}).k === 'delved_kw');
+  const bad = !r.unread && lines.find(l => /\bdelve ability\b/i.test(l) && !soul(l));
   return bad ? { unread: bad } : r;
 };
 const AFF_TYPES = { artifacts: 'artifact', creatures: 'creature', enchantments: 'enchantment', planeswalkers: 'planeswalker', lands: 'land', permanents: 'permanent' };
@@ -2638,6 +2696,8 @@ SPECIAL.double = (def) => {
     const t = noAw(String(a.text || '').replace(/\([^)]*\)/g, ' '));
     if (!DOUBLE_WORD.test(t)) continue;
     if (a.rdRep && a.rdRep.form === 'damage_mod' && a.rdRep.cls && a.rdRep.cls.mult === 2) { n++; continue; }
+    // trip3 (Game of Chaos): "Double the life stakes with each flip." after its two flip branches: effects.js chaosLoop doubles them
+    if (/\bdouble the life stakes with each flip\.?$/i.test(t.trim()) && (a.effects || []).filter(e => e && e.op === 'branch' && /^if you (?:win|lose) the flip, you (?:gain|lose) 1 life and (?:target|that) opponent (?:loses|gains) 1 life, and (?:you decide|that player decides) whether to flip again\.?$/i.test(String(e.text || '').trim())).length === 2) { n++; continue; }
     const vs = regenEffects(a.effects, []).map(e => dblRead(e, a, def)).filter(Boolean);
     if (vs.includes('no') || !vs.includes('yes')) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
     n++;
@@ -2661,6 +2721,7 @@ function tplRead(e, a, def) {
     return rd && !rd.unread && rd.form === 'replace' && rd.mod && rd.mod.mult === 3 ? 'yes' : (own || (rd && /triple/i.test(String(rd.key || '')))) ? 'no' : null;
   }
   if (e.op === 'add_mana') return rd && !rd.unread && rd.colours === 'double_pool' ? 'yes' : own ? 'no' : null;   // T342: mana (701.10f, Doubling Cube: read/add_mana.js)
+  if (e.op === 'restriction' && require('./restriction').tripleCrew(def) && TRIPLE_CREW.test(String(a.text || '').trim())) return 'yes';   // T326 (Sulu, Heroic Helmsman: TRIPLE_CREW above)
   if (e.op === 'grant_ability' || e.op === 'branch' || e.op === 'modal') return null;   // the effects inside are walked
   return own ? 'no' : null;
 }
@@ -2870,9 +2931,12 @@ module.exports.disturbFaceUnread = disturbFaceUnread;
 // damage proven T3 (Mizzium Mortars, Electrickery: every opponent's); any other (tap, 'each player' discards, doubling,
 // become-a-creature, token copies of each) is unread: words:keyword:overload, never verified.
 const OVERLOAD_OK = new Set(['tap', 'discard', 'damage', 'bounce', 'destroy', 'exile', 'pump', 'grant_keyword', 'counter_spell', 'play_from_zone', 'copy_spell', 'put_counter', 'restriction', 'search_library', 'set_pt', 'change_type']);   // T247: set_pt / change_type shapes (game.js overloaded: scope 'each')
+// T326 (March of Progress): a token copy of one target, read so (read/copy_permanent.js form 'token' multi 1): "each" makes one copy
+// of each permanent that fits (effects.js copy_permanent multi with target.object.all)
+function overloadCopyOk(e) { if (e.op !== 'copy_permanent') return false; try { const r = require('./copy_permanent').of(e, null, null); return !!(r && r.form === 'token' && r.multi === 1 && r.copy && r.copy.of === 'target'); } catch (_) { return false; } }
 function overloadWhy(def) {
   const bad = [];
-  const walk = es => { for (const e of es || []) { if (!e) continue; if (e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))) && (!OVERLOAD_OK.has(e.op) || ((DOUBLE_WORD.test(String(e.text || '')) || (e.rd && (e.rd.form === 'double' || e.rd.double))) && !(e.rd && e.rd.thisWay)))) bad.push(e.op + ': ' + String(e.text || '').slice(0, 80)); walk(e.sub); } };
+  const walk = es => { for (const e of es || []) { if (!e) continue; if (e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))) && (!(OVERLOAD_OK.has(e.op) || overloadCopyOk(e) || (e.op === 'copy_permanent' && (() => { try { const r = require('./copy_permanent').read(e, null, def); return !!r && !r.unread && r.copy && r.copy.of === 'target' && !r.copy.except; } catch (_) { return false; } })())) || ((DOUBLE_WORD.test(String(e.text || '')) || (e.rd && (e.rd.form === 'double' || e.rd.double))) && !(e.rd && e.rd.thisWay)))) bad.push(e.op + ': ' + String(e.text || '').slice(0, 80)); walk(e.sub); } };
   // T20: "then double the number of +1/+1 counters on each creature that had a +1/+1 counter put on it this way" (Fangs of
   // Kalonia): the doubling follows the counters the put made (put_counter rd.thisWay, ctx.counterPut), one target or each
   const thisWayDbl = a => (a.effects || []).some(x => x && x.op === 'put_counter' && x.rd && x.rd.form === 'double' && x.rd.thisWay) && (a.effects || []).filter(x => x && x.op === 'put_counter').length === 2;
@@ -2885,6 +2949,36 @@ module.exports.overloadWhy = overloadWhy;
 // rows at three seats), so it is no longer held unread.
 function spliceWhy(def) { return null; }
 for (const k of K2_KW) { DONE.push(k); SPECIAL[k] = k2Read(k); if (k === 'splice') { const b1 = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = b1(def, lines), why = !r.unread && !r.notPrinted && spliceWhy(def); return why ? { unread: why } : r; }; } if (k === 'overload') { const b0 = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = b0(def, lines), why = !r.unread && !r.notPrinted && overloadWhy(def); return why ? { unread: why } : r; }; } if (k === 'disturb') { const base = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = base(def, lines), why = !r.unread && !r.notPrinted && disturbFaceUnread(def.backDef); return why ? { unread: why } : r; }; } module.exports.KEEP_PLAY_KW.add(k); }
+// c5c34c (20 Dec): the Transformers keywords. "More Than Meets the Eye {cost}" (702.162a: cast this card converted, its back
+// face up, for that cost rather than its mana cost; Game#castable mode 'mtmte'): rd.cost, read as K2's costs are (mana only,
+// one line). "Convert" (701.50a: transform, said of a converting card) on a transforming double-faced card: its sentences
+// are read/transform_flip.js's ("convert: each face"). "Living metal" (702.161a: as long as it's your turn, this Vehicle is
+// also a creature; Game#isCreature): plain, and only on a Vehicle.
+DONE.push('more than meets the eye', 'convert', 'living metal');
+SPECIAL['more than meets the eye'] = (def, lines) => {
+  const r = k2Read('more than meets the eye')(def, [...new Set(lines)]);   // (the data repeats the line in faceText and text: Blitzwing)
+  if (r.unread || r.notPrinted) return r;
+  return def.layout === 'transform' && !def.isBack && def.backDef ? r : { unread: r.line + ' (not the front face of a transforming card)' };
+};
+SPECIAL.convert = (def) => (def.layout === 'transform' ? { param: null, restriction: null, cost: null, n: 1 } : { unread: 'convert on a card with no other face (' + (def.layout || 'normal') + ')' });
+SPECIAL['living metal'] = (def, lines) => {
+  const r = plain('living metal')(def, lines);
+  if (r.unread) return r;
+  return (def.subLc || []).includes('vehicle') && def.hasPT ? r : { unread: 'living metal on a permanent that is not a Vehicle with power and toughness' };
+};
+// Offering (702.48, c5): "[Quality] offering" (Patron of the Moon's Moonfolk, Blast-Furnace Hellkite's artifact): param, the
+// quality in lower case (a creature type or a card type). Cast from hand any time you could cast an instant by sacrificing a
+// permanent with it, the spell's total cost reduced by that permanent's mana cost, color included (live/legal.js altInfo 'offering')
+DONE.push('offering');
+SPECIAL.offering = (def, lines) => {
+  const CT = require('../data/creature-types.json'), types = new Set((Array.isArray(CT) ? CT : Object.keys(CT)).map(t => String(t).toLowerCase()));
+  const hits = [...new Set(lines)].map(l => /^([a-z][a-z' -]*?) offering$/i.exec(l.trim())).filter(Boolean);
+  if (hits.length !== 1) return { unread: lines.find(l => /\boffering\b/i.test(l)) || '(no printed line)' };
+  const q = hits[0][1].toLowerCase();
+  return types.has(q) || q === 'artifact' ? { param: q, restriction: null, cost: null, n: 1 } : { unread: hits[0][0] };
+};
+module.exports.offeringOf = def => { const r = def && def.keywords && def.keywords.has && def.keywords.has('offering') ? kw(def, 'offering') : null; return r ? r.param : null; };
+module.exports.livingMetal = def => !!(def && def.keywords && def.keywords.has && def.keywords.has('living metal') && kw(def, 'living metal'));
 /** K2: the read cost of one of these keywords, { mana, parts, exileN?, onto? }, or null (absent, unread, or not the card's own). */
 module.exports.k2Cost = function (def, name) { const r = kw(def, name); return r && !r.notPrinted && r.cost ? { mana: r.cost, parts: r.parts || [], exileN: r.exileN, exileTypes: r.exileTypes, onto: r.onto, words: r.words } : null; };
 module.exports.K2_KW = K2_KW;
@@ -2957,6 +3051,11 @@ SPECIAL['max speed'] = (def, lines) => {
   const norm = s => String(s || '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/\.$/, '');
   const body = s => norm(s).replace(/^max speed\s*[—–-]\s*/, '');
   const recs = [];
+  // c5c34c (Tsagan, Raider Warlord: "Max speed — Tsagan has deathtouch. Other creatures you control have first strike."): one printed
+  // line the data files as one record per sentence, each carrying the max speed condition: each sentence its own line here
+  const own0 = own.slice(); own.length = 0;
+  const findRec = s => ['activated', 'manaAbilities', 'gyAbilities', 'handAbilities', 'statics', 'triggers', 'replacements'].some(z => (def[z] || []).some(r => r && r.a && (norm(r.a.text) === norm(s) || body(r.a.text) === body(s))));
+  for (const l of own0) { const parts = body(l).split(/(?<=\.)\s+(?=[a-z])/).map(x => x.replace(/\.$/, '')); if (!findRec(l) && parts.length > 1 && parts.every((p, i) => findRec(i ? p : 'max speed — ' + p))) parts.forEach((p, i) => own.push(i ? p : 'max speed — ' + p)); else own.push(l); }
   for (const l of own) {
     let hit = null;
     for (const z of ['activated', 'manaAbilities', 'gyAbilities', 'handAbilities', 'statics', 'triggers', 'replacements']) for (const r of def[z] || []) if (!hit && r && r.a && (norm(r.a.text) === norm(l) || body(r.a.text) === body(l))) hit = { r, z };
@@ -2985,7 +3084,9 @@ module.exports.maxSpeedOff = (g, def, rec) => {
 // other words, a bare "Mayhem" (Oscorp Industries: a land played from the graveyard) is unread. Game#ninjutsuOptions casts a
 // sneak card from rdKw; Game#castable mode 'mayhem' casts from the graveyard a card discarded this turn (obj.discardKey).
 SPECIAL.sneak = (def, lines) => kwCost(def, lines, 'sneak');
-SPECIAL.mayhem = (def, lines) => kwCost(def, lines, 'mayhem');
+// T326 (Oscorp Industries): a bare "Mayhem" on a land (702.191a: "You may play this card from your graveyard if you discarded it
+// this turn"): no cost; Game#gyLands offers it as the land drop (Game#mayhemLandOk)
+SPECIAL.mayhem = (def, lines) => { if (def && def.isLand) { const ls = kwItems(lines).filter(l => /^mayhem\b/i.test(l)); if (ls.length === 1 && /^mayhem\.?$/i.test(ls[0].replace(/\s*\([^)]*\)\s*$/, '').trim())) return { param: null, restriction: null, cost: null, parts: [], n: 1, land: true, line: ls[0] }; } return kwCost(def, lines, 'mayhem'); };
 for (const k of ['sneak', 'mayhem']) if (!DONE.includes(k)) DONE.push(k);
 { const k6a = module.exports.k6AltKeyword;
   /** K6b: the data's "Sneak {…}" / "Mayhem {…}" alternative-cost record of a card whose keyword is read is the keyword's line. */

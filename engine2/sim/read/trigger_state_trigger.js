@@ -9,7 +9,9 @@
 //   { form: 'daynight', hear: 'daynight', to }  "Whenever day becomes night or night becomes day" (to null: either change);
 //                                             the data sometimes splits the pair into one record per direction (Brimstone
 //                                             Vandal): each record then hears only its own change (to 'night' / 'day')
+//   { form: 'case_solved', hear: 'case_solved' }  "and whenever you solve a Case" (effects.js solve, 719.3b)
 //   { form: 'room', hear: 'room_unlocked' }   Eerie's "and whenever you fully unlock a Room" (Game#unlock)
+//   { form: 'fights', hear: 'fights' }        "whenever one or more creatures you control fight" (effects.js fight)
 //   { form: 'monarch' | 'ring' | 'dice' | 'coin' | 'dungeon' }   P31i: readEvent below
 //   { unread, foreign: true }                 every other head (Attractions,
 //                                             stickers, phasing, unattach, lose control, cumulative upkeep, ...): the lock
@@ -32,6 +34,11 @@ function readState(rec, def) {
     return { unread: 'condition: ' + cond, foreign: true };
   }
   if (AWB.unlocksRoom(rec)) return { form: 'room', hear: 'room_unlocked', condRead: true };
+  // T326 (Rohirrim Chargers): "Whenever you exert a creature, …": Game emits 'exerts' as a creature of yours is exerted (701.39; evt.obj, that creature)
+  if (/^whenever you exert a creature, /.test(t) && (!cond || /^(?:whenever )?you exert a creature$/.test(cond))) return { form: 'exerts', hear: 'exerts', condRead: true };
+  // T326 (Neyith of the Dire Hunt: "Whenever one or more creatures you control fight or become blocked, …"): the fight half (effects.js fight
+  // emits 'fights' to each fighter's controller, once a fight); the data's becomes_blocked record of the same words is the other half
+  if (/^whenever one or more creatures you control fight or become blocked, /.test(t)) return { form: 'fights', hear: 'fights', condRead: true };
   // e2 (Mobilizer Mech): "whenever this Vehicle becomes crewed" filed here: Game#crew emits becomes_crewed (read/keyword.js BECOMES_CREWED)
   if (require('./keyword').BECOMES_CREWED.test(t)) return { form: 'crewed', hear: 'becomes_crewed', condRead: true };
   // T326 (Thought Lash: "When a player doesn't pay this enchantment's cumulative upkeep, that player exiles all cards from their
@@ -49,7 +56,7 @@ function readState(rec, def) {
 //   dice     "whenever you roll one or more dice" (once per roll, 706: evt.batch; "the result" = the batch's total),
 //            "whenever you roll a die's highest natural result" (each die: its natural result equals its sides),
 //            "when you roll a natural 20" (natural: that face; T326 Critical Hit, from the graveyard)
-//   coin     "whenever you / a player win(s) a coin flip" (coin_flip, filter.js flipCoins; each flip won)
+//   coin     "whenever you / a player win(s) a coin flip" (coin_flip, filter.js flipCoins; each flip won); lost: "lose(s)", each flip lost
 //   dungeon  "whenever you complete a dungeon" (dungeon_completed, dungeons.js complete)
 function selfWord(w, def) {
   w = String(w || '').trim();
@@ -73,10 +80,27 @@ function readEvent(t, cond, def) {
   // T326 (Coffin Queen): "When this creature becomes untapped or you lose control of this creature, …": the control half (Game#takeControl
   // emits 'lost_control' about the permanent as it leaves its controller; the untap half is read/trigger_tap.js)
   if (/^when (?:this creature|~) becomes untapped or you lose control of (?:this creature|~), /.test(t) && /^you lose control of (?:this creature|~)$/.test(cond.replace(/^when /, ''))) return { form: 'lost_control', hear: 'lost_control', condRead: true };
+  // T3 (Gustha's Scepter): "When you lose control of this artifact, …": Game#takeControl's 'lost_control', and the one Game#emit adds
+  // as it leaves the battlefield (you no longer control it then either)
+  if (/^when you lose control of (?:this (?:artifact|creature|enchantment|permanent)|~), /.test(t) && /^(?:when )?you lose control of (?:this (?:artifact|creature|enchantment|permanent)|~)$/.test(cond)) return { form: 'lost_control', hear: 'lost_control', condRead: true, left: true };
+  // (trip3 Khârn the Betrayer: the card's own name, after its label word)
+  { const nm = /^when you lose control of ([^,]+), /.exec(t), nc = /^(?:when )?you lose control of (.+)$/.exec(cond);
+    if (nm && nc && nm[1] === nc[1] && selfWord(nm[1], def)) return { form: 'lost_control', hear: 'lost_control', condRead: true, left: true }; }
   // e2 (Zidane, Tantalus Thief): "Whenever an opponent gains control of a permanent from you, …": Game#takeControl's 'lost_control'
   // about a permanent of yours that an opponent took (evt.taker), once each
   if (/^whenever an opponent gains control of a permanent from you, /.test(t)) return { form: 'opp_took', hear: 'lost_control', condRead: true };
+  // c5c34c (Risky Move): "When you gain control of this enchantment from another player, …": Game#takeControl's 'gained_control' about
+  // this permanent, as it joins its new controller (also back to its owner from another player)
+  if (/^when you gain control of this (?:enchantment|creature|artifact|permanent) from another player, /.test(t)) return { form: 'gained_control', hear: 'gained_control', condRead: true };
+  // T326 (Case File Auditor): "When this creature enters and whenever you solve a Case, …": the second head, effects.js solve's 'case_solved'
+  // (719.3b; the enters head is its own etb record)
+  if (/^when (?:this creature|~) enters and whenever you solve a case, /.test(t) && (!cond || /^(?:whenever )?you solve a case$/.test(cond))) return { form: 'case_solved', hear: 'case_solved', condRead: true };
+  // c5c34c (Curator of Sun's Creation): 'Whenever you discover, …': effects.js discover's 'discovered' (701.57c: found a card or not), evt.n its value
+  if (/^whenever you discover, /.test(t)) return { form: 'discovered', hear: 'discovered', condRead: true };
+  // c5c34c (Psychic Battle): "Whenever a player chooses one or more targets, …": Game#becameTargets's 'targets_chosen' (any player's)
+  if (/^whenever a player chooses one or more targets, /.test(t) && (!cond || /^(?:whenever )?a player chooses one or more targets$/.test(cond))) return { form: 'targets', hear: 'targets_chosen', condRead: true };
   if (/^whenever you roll one or more dice, /.test(t)) return { form: 'dice', hear: 'die_roll', some: true, condRead: true };
+  if (/^whenever you roll to visit your attractions, /.test(t)) return { form: 'dice', hear: 'die_roll', visit: true, condRead: true };   // trip3 ("Lifetime" Pass Holder: only a roll to visit, 701.52a; effects.js evt.visit)
   if ((m = /^whenever you roll your (second|third|fourth|fifth) die each turn,? /.exec(t + ' '))) return { form: 'dice', hear: 'die_roll', nth: { second: 2, third: 3, fourth: 4, fifth: 5 }[m[1]], condRead: true };   // T326 (Resolute Veggiesaur: effects.js rollDiceN evt.nth)
   if (/^whenever you roll a die's highest natural result, /.test(t)) return { form: 'dice', hear: 'die_roll', highest: true, condRead: true };
   if ((m = /^whenever you roll an? (\d+) or (\d+), /.exec(t))) return { form: 'dice', hear: 'die_roll', oneOf: [+m[1], +m[2]], condRead: true };   // T326 (Atomwheel Acrobats: that roll, either result; fits)
@@ -84,6 +108,7 @@ function readEvent(t, cond, def) {
   if ((m = /^whenever you roll an? (\d+), /.exec(t))) return { form: 'dice', hear: 'die_roll', exact: +m[1], condRead: true };   // T326 (Night Shift of the Living Dead: the branch on these words checks the roll, filter.js)
   if ((m = /^when(?:ever)? you roll a natural (\d+), /.exec(t))) return { form: 'dice', hear: 'die_roll', natural: +m[1], condRead: true };   // T326 (Critical Hit)
   if ((m = /^whenever (you|a player) wins? a coin flip, /.exec(t))) return { form: 'coin', hear: 'coin_flip', who: m[1] === 'you' ? 'you' : 'any', condRead: true };
+  if ((m = /^whenever (you|a player) loses? a coin flip, /.exec(t))) return { form: 'coin', lost: true, hear: 'coin_flip', who: m[1] === 'you' ? 'you' : 'any', condRead: true };   // c5c34c (Karplusan Minotaur): each flip lost
   if (/^whenever you complete a dungeon, /.test(t)) return { form: 'dungeon', hear: 'dungeon_completed', condRead: true };
   // T171: "Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on this creature" (Selfless
   // Squire): each shield's prevention of damage to this player (prevent.js apply emits damage_prevented; evt.amount = that many)
@@ -96,6 +121,9 @@ function readEvent(t, cond, def) {
     if (c && !/^(?:this equipment|~|[a-z' ,-]+?) becomes unattached from an? (?:permanent|creature)$/.test(c)) return { unread: 'condition: ' + cond, foreign: true };
     return { form: 'unattach', hear: null, creature: m[2] === 'creature', condRead: true };
   }
+  // trip3 (The Most Dangerous Gamer): "Whenever you open an Attraction" / "Whenever you claim the prize of an Attraction": no player
+  // has an Attraction deck (read/attraction.js), so neither ever happens; the trigger hears no event
+  if (/^whenever you (?:open an attraction|claim the prize of an attraction), /.test(t) && (!cond || /^(?:whenever )?you (?:open an attraction|claim the prize of an attraction)$/.test(cond))) return { form: 'attraction', hear: null, condRead: true };
   return null;
 }
 function read(rec, def) {
@@ -130,6 +158,8 @@ function fits(g, rd, evt, src) {
   if (rd.form === 'daynight') return !rd.to || (evt && evt.to === rd.to);
   if (rd.form === 'room') return !!evt && evt.controller !== 'opp';
   if (rd.form === 'crewed') return !!evt && evt.obj === src;
+  if (rd.form === 'fights') return !!evt && evt.controller !== 'opp';   // (T326 Neyith)
+  if (rd.form === 'exerts') return !!evt && evt.controller !== 'opp' && !!evt.obj;   // (T326 Rohirrim Chargers)
   if (!evt) return false;
   if (rd.form === 'monarch') {
     if (rd.who === 'you' ? evt.controller === 'opp' : rd.who === 'opp' ? evt.controller !== 'opp' : false) return false;
@@ -139,16 +169,22 @@ function fits(g, rd, evt, src) {
   if (rd.form === 'ring') return evt.controller !== 'opp' && (!rd.bearer || (!!evt.obj && (!rd.other || evt.obj !== src)));
   if (rd.form === 'dice') {
     if (evt.controller === 'opp') return false;
+    if (rd.visit && !evt.visit) return false;   // trip3: a roll to visit your Attractions only
     if (rd.highest) return evt.amount != null && !!evt.sides && evt.amount === evt.sides;   // a natural result (adjustments come later)
     if (rd.natural) return evt.amount === rd.natural && !evt.planar;
     if (rd.nth) return evt.nth === rd.nth;   // T326 (Resolute Veggiesaur): this player's Nth die this turn
+    if (rd.exact) return evt.amount === rd.exact && !evt.planar;   // trip3 (Complaints Clerk, Dee Kay: no branch re-checks the roll): each die with that result
     if (rd.oneOf) return evt.amount != null && rd.oneOf.includes(evt.amount);   // T326 (Atomwheel Acrobats): each die with one of those results   // "a natural 20": the die's own face (effects.js emits the roll before any adjustment)
     const b = evt.batch; if (!b) return true;                                                // one or more dice: once per roll (706.2)
     b.heard = b.heard || []; if (b.heard.some(([s, r]) => s === src && r === rd)) return false; b.heard.push([src, rd]); return true;
   }
   if (rd.form === 'lost_control') return evt.obj === src;   // T326 (Coffin Queen)
+  if (rd.form === 'case_solved') return evt.controller !== 'opp';   // T326 (Case File Auditor): a Case of mine
+  if (rd.form === 'discovered') return evt.controller !== 'opp';   // c5c34c (Curator of Sun's Creation)
+  if (rd.form === 'targets') return !!evt.itemCtx;   // c5c34c (Psychic Battle): any player's
+  if (rd.form === 'gained_control') return evt.obj === src && evt.controller !== 'opp';   // c5c34c (Risky Move)
   if (rd.form === 'opp_took') return evt.controller !== 'opp' && !!evt.taker && evt.taker !== g;   // e2 (Zidane)
-  if (rd.form === 'coin') return !!evt.won && (rd.who === 'any' || evt.controller !== 'opp');
+  if (rd.form === 'coin') return (rd.lost ? evt.won === false : !!evt.won) && (rd.who === 'any' || evt.controller !== 'opp');
   if (rd.form === 'dungeon') return evt.controller !== 'opp';
   if (rd.form === 'prevented') return evt.controller !== 'opp' && evt.amount > 0;
   return false;
@@ -161,8 +197,9 @@ function synth(g, src, rec) {
   if (rd.form === 'monarch') { const o = g.opps && g.opps.find(p => p.game && !p.game.eliminated); return rd.who === 'opp' ? (o ? { h: g, ev: 'becomes_monarch', payload: { controller: 'opp', opp: o } } : null) : { h: g, ev: 'becomes_monarch', payload: { controller: 'you' } }; }
   if (rd.form === 'ring') { const c = g.bf.find(o => o !== src && g.isCreature(o)) || (g.isCreature(src) && !rd.other ? src : null); return rd.bearer && !c ? null : { h: g, ev: 'ring_tempts', payload: { obj: c || undefined, controller: 'you' } }; }
   if (rd.form === 'dice') return { h: g, ev: 'die_roll', payload: { amount: 6, sides: 6, controller: 'you', batch: { rolls: [6], sum: 6, sides: 6 } } };
-  if (rd.form === 'coin') return { h: g, ev: 'coin_flip', payload: { won: true, controller: 'you' } };
+  if (rd.form === 'coin') return { h: g, ev: 'coin_flip', payload: { won: !rd.lost, controller: 'you' } };
   if (rd.form === 'dungeon') return { h: g, ev: 'dungeon_completed', payload: { controller: 'you' } };
+  if (rd.form === 'targets') return { h: g, ev: 'targets_chosen', payload: { controller: 'you', chooser: g, itemCtx: {} } };
   if (rd.form === 'prevented') return { h: g, ev: 'damage_prevented', payload: { controller: 'you', amount: 2 } };
   return null;
 }

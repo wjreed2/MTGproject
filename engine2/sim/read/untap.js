@@ -31,7 +31,9 @@ function read(e, a, def, cl) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
   }
-  const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
+  let words = (VERB.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
+  // e3 (Galvanic Alchemist): the granted ability's own words in quotes ('… has "{2}{U}: Untap this creature."'): that untap is the quoted one
+  { const qm = !VERB.test(own) && /"(?:\{[^}]+\})+: (untap (?:this creature|~))\.?"/.exec(words); if (qm) words = qm[1]; }
   const rd = { key, own, words, form: null };
   e.rd = rd;
   classify(e, rd, words, lc(a && a.text), a, def);
@@ -54,6 +56,10 @@ function classify(e, rd, w0, at, a, def) {
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // T326 (Teferi, Who Slows the Sunset +1): "Choose up to one target artifact, up to one target creature, and up to one target land. Untap
+  // the chosen permanents you control. Tap the chosen permanents you don't control.": one choice of each kind; this effect does both
+  // (effects.js untap 'chosen_split'; the tap beside it is this one's, read/tap.js)
+  if (/^untap the chosen permanents you control$/.test(w) && /^(?:\+1: )?choose up to one target artifact, up to one target creature, and up to one target land\. untap the chosen permanents you control\. tap the chosen permanents you don'?t control\./.test(at)) return set('chosen_split', { kinds: ['artifact', 'creature', 'land'] });
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (!w) return unread('(no words)');
   // T326 (Nissa, Genesis Mage +2: "Untap up to two target creatures and up to two target lands." filed as two untaps with the
@@ -64,6 +70,8 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Jet's Brainwashing): "… gain control of that creature until end of turn, untap it, and it gains haste …": the control
   // change untaps it (read/gain_control.js untap: Game#takeControl)
   if (/^(?:if this spell was kicked, )?gain control of that creature until end of turn, untap it, and it gains haste until end of turn$/.test(w)) return set('by', { by: 'gain_control' });
+  // e3 (Turf War): "… gains control of one of those lands of their choice and untaps it": the control change's (read/gain_control.js dmg_pl_land_ctr)
+  if (/^(?:and )?untaps it$/.test(w) && /\bgains control of one of those lands of their choice and untaps it\b/.test(lc(a && a.text))) return set('by', { by: 'gain_control' });
   // T326 (Yasova Dragonclaw): "gain control of target creature … until end of turn, untap that creature, and it gains haste until end of
   // turn" filed with the whole sentence: the control change untaps it (read/gain_control.js untap) when the gain_control beside it reads so
   if (/^(?:if you do, )?gain control of target creature [a-z' ,-]+ until end of turn, untap that creature, and it gains haste until end of turn$/.test(w) && a && (a.effects || []).concat(...(a.effects || []).map(x => (x && x.sub) || [])).some(x => x && x !== e && x.op === 'gain_control' && x.duration !== 'permanent' && x.target && x.target.n_targets === 1)) return set('by', { by: 'gain_control' });   // (no reader call here: a reading made without its clause would be cached wrong)
@@ -81,6 +89,9 @@ function classify(e, rd, w0, at, a, def) {
   { const al = /^as long as ([^,]+), (untap .+ during (?:each other player'?s|each opponent'?s) untap steps?)$/.exec(w);
     if (al) { const c = { text: 'if ' + al[1] }; if (!require('./branch').isRead(c)) return unread(w); rd.stepCond = c; w = al[2]; } }
   // "Untap … during each other player's untap step" (Seedborn Muse, Unwinding Clock, Murkfiend Liege): a static rule
+  // trip3 (Thousand Moons Infantry): the data's words are only "during each other player's untap step"; the ability's are the sentence
+  { const aw = lc(at || (a && a.text) || '').replace(/\.$/, '').trim();
+    if (/^during (?:each other player'?s|each opponent'?s) untap steps?$/.test(w) && /^untap (?:this creature|this artifact|this land|this permanent|~) during (?:each other player'?s|each opponent'?s) untap steps?$/.test(aw)) return set('step', { step: { who: /opponent/.test(aw) ? 'opps' : 'others', what: 'self' } }); }
   { const m = /^untap (.+?) during (each other player'?s|each opponent'?s) untap steps?$/.exec(w) || (/^during (each other player'?s|each opponent'?s) untap steps?$/.test(cond) ? [null, w.replace(/^untap /, ''), cond.replace(/^during /, '').replace(/ untap steps?$/, '')] : null);
     if (m) {
       const wh = /opponent/.test(m[2]) ? 'opps' : 'others', what = m[1];

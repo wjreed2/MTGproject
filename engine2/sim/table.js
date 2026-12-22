@@ -27,9 +27,9 @@ const effects = require('./effects');
 
 const MAX_TRIGGERS = 20000;
 
-const FORWARDED = new Set(['to_library' /* T326 (Wan Shi Tong) */, 'creature_card_gy', 'player_attacks', 'player_attacked', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
+const FORWARDED = new Set(['targets_chosen' /* c5c34c (Psychic Battle) */, 'to_library' /* T326 (Wan Shi Tong) */, 'creature_card_gy', 'player_attacks', 'player_attacked', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
   'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'lifeloss', 'mill', 'becomes_tapped', 'tapped_for_mana', 'becomes_untapped', 'ltb', 'searches_library', 'scry_or_surveil', 'becomes_target', 'to_graveyard', 'precombat_main', 'postcombat_main',
-  'turned_face_up', 'transforms', 'counter_placed', 'leaves_gy', 'commits_crime', 'token_created', 'exiled', 'activates_ability', 'shuffles', 'end_combat', 'becomes_monarch', 'coin_flip', 'becomes_attached']);   // T227: becomes_attached   // P31i   // P31f   // P47: "whenever a permanent is turned face up" hears other players' (Aphetto Runecaster)   // P31e: main phases (each player's first main phase)
+  'turned_face_up', 'transforms', 'counter_placed', 'leaves_gy', 'commits_crime', 'token_created', 'exiled', 'phased_out', 'activates_ability', 'shuffles', 'end_combat', 'becomes_monarch', 'coin_flip', 'becomes_attached']);   // T227: becomes_attached   // P31i   // P31f   // P47: "whenever a permanent is turned face up" hears other players' (Aphetto Runecaster)   // P31e: main phases (each player's first main phase)
 const UNBLOCKABLE = ['unblockable'];   // shadow, horsemanship, fear, intimidate: blockable by some creatures (canBlock)
 
 // Rules a permanent sets for other players, read from its text once per card.
@@ -136,7 +136,7 @@ const RS = require('./read/restriction');
 const RKW = require('./read/keyword');   // P52: landwalks, protection (walkBlocked, protFrom)
 const lockKinds = RS.lockKinds;
 /** Does a card (def) fit lock words ['noncreature'], ['nonartifact'], ['nonphyrexian'], ['creature'] ([] = every spell)? */
-function typesOk(d, types) { return !types || !types.length || types.every(t => { const neg = t.startsWith('non'), w = neg ? t.slice(3) : t; const has = (d.types && d.types.has(w)) || (d.subLc || []).includes(w); return neg ? !has : has; }); }
+function typesOk(d, types) { return !types || !types.length || types.every(t => { const neg = t.startsWith('non'), w = neg ? t.slice(3) : t; const has = w === 'permanent' ? !!d.isPermanent : (d.types && d.types.has(w)) || (d.subLc || []).includes(w);  /* c5c34c (Codie: permanent spells) */ return neg ? !has : has; }); }
 function locksOf(def) { return def.isPermanent && !def.isToken ? RS.rdr(def).locks : []; }
 
 // What a reviewer needs to judge a turn (trace only): what the player still held and could pay for,
@@ -273,6 +273,7 @@ class Table {
     for (const v of this.games) if (v.atCleanup && v.atCleanup.length) { v.runAt(v.atCleanup); v.flush(); }   // T326: "at the beginning of the next cleanup step" (Thawing Glaciers; 514.3a)
     for (const v of this.games) { for (const o of v.bf) { if (!(!o.neutered && !o.faceDown && RS.rdr(o.def).keepsDamage)) o.damage = 0; v.expireMods(o, m => m.until === 'eot'); if (o.shapeCrew) { o.shapeCrew = undefined; o.crewedKey = null; } } v.dirty(); }   // (T326 batch 12: a Vehicle made a creature until end of turn, effects.js shapeCrew)
     if (this.games[0]) require('./copy-fx').endTurn(this.games[0]);        // T234: copies until end of turn (707.2 with a duration)
+    if (this.games[0]) require('./text-fx').endTurn(this.games[0]);        // trip3: text changes until end of turn (612)
     if (this.games[0]) require('./layers').endTurn(this.games[0]);        // "until end of turn" changes of type, colour and base size (514.2)
     this.settle();
   }
@@ -393,13 +394,18 @@ class Table {
     const state = { mana: have, spellsTurn: og.you.spellsThisTurn, i: og.seat };
     const fake = { actingOpp: this.active === og ? state : null, rng: this.rng };
     // An AI seat's own decision (pilot.payUnless: what it loses against the mana's best other use); else the silent policy.
-    const mine = og.pilot.payUnless ? og.pilot.payUnless(og, n, Object.assign({ who: 'opp' }, info || {})) : undefined;
-    const yes = mine !== undefined ? mine : this.policy.payTax(fake, state, n, info || {});
-    if (!yes) { viewer.note(`    ${og.name} does not pay {${n}}`); return false; }
-    const plan = planPayment({ generic: n, pips: [] }, og.you.pool, og.sourcesFor(null));
+    // trip3 (Thrull Wizard, read/counter_spell.js rd.unless.orPip): "{B} or {3}": the one coloured mana when it can be paid, else the generic
+    const pipPlan = info && info.orPip ? planPayment({ generic: 0, pips: [info.orPip] }, og.you.pool, og.sourcesFor(null)) : null, nOwe = pipPlan ? 1 : n, says = pipPlan ? info.orPip : String(n);
+    const mine = og.pilot.payUnless ? og.pilot.payUnless(og, nOwe, Object.assign({ who: 'opp' }, info || {})) : undefined;
+    const yes = mine !== undefined ? mine : this.policy.payTax(fake, state, nOwe, info || {});
+    const life = (info && info.life) || 0;   // c5 (Mundungu: "pays {1} and 1 life"): both or neither (119.4: only with that much life)
+    if (life && (og.you.life < life || (og.lifeFrozen && og.lifeFrozen()))) { viewer.note(`    ${og.name} cannot pay ${life} life`); return false; }
+    if (!yes) { viewer.note(`    ${og.name} does not pay {${says}}${life ? ' and ' + life + ' life' : ''}`); return false; }
+    const plan = pipPlan || planPayment({ generic: n, pips: [] }, og.you.pool, og.sourcesFor(null));
     if (!plan) { viewer.note(`    ${og.name} cannot pay {${n}}`); return false; }
     og.pay(plan); og.you.pool = plan.poolAfter;
-    viewer.note(`    ${og.name} pays {${n}}`);
+    if (life) og.loseLife(life, { pay: true });
+    viewer.note(`    ${og.name} pays {${says}}${life ? ' and ' + life + ' life' : ''}`);
     return true;
   }
   /**
@@ -453,7 +459,7 @@ class Table {
     if (!og || og.eliminated || !p) return false;
     // ("another nonland permanent", Torment of Venom: other than this and than the creature it targeted)
     const src = ctx && ctx.src, kind = String((p.sac && p.sac.what) || 'permanent');
-    let cands = p.sac ? og.bf.filter(o => !o.phasedOut && !(p.sac.other && (o === src || (ctx && ctx.picked && [...ctx.picked.values()].flat().includes(o)))) && (kind === 'permanent' ? true : kind === 'nonland permanent' ? !(o.def.isLand || (og.isLandObj && og.isLandObj(o))) : kind === 'creature' ? og.isCreature(o) : o.def.types.has(kind))) : [];
+    let cands = p.sac ? og.bf.filter(o => !o.phasedOut && !(p.sac.other && (o === src || (ctx && ctx.picked && [...ctx.picked.values()].flat().includes(o)))) && (kind === 'permanent' ? true : kind === 'nonland permanent' ? !(o.def.isLand || (og.isLandObj && og.isLandObj(o))) : kind === 'creature' ? og.isCreature(o) : kind === 'creature or planeswalker' ? (og.isCreature(o) || (og.chars(o).types || o.def.types).has('planeswalker')) : o.def.types.has(kind))) : [];   // (T326 Remorseless Punishment: creature or planeswalker)
     if (p.sac && p.sac.only) cands = cands.filter(o => o === p.sac.only);   // T326: "unless that player sacrifices it" (that permanent only)
     const ways = ['life'];
     if (cands.length >= ((p.sac && p.sac.n) || 1)) ways.push('sacrifice');
@@ -530,6 +536,7 @@ class Table {
       for (const o of s.bf) for (const l of locksOf(o.def)) {
         if (o.neutered || o.faceDown) continue;
         if (l.enchanted) { if (o.enchantsPlayer === g) out.push({ l, s, o }); continue; }   // a Curse: only the enchanted player
+        if (l.chosen) { const cp = o.chosenPlayer, cg = cp && (cp.game || cp); if (cg === g) out.push({ l, s, o }); continue; }   // c5 (Cursed Rack): the player its controller chose
         if (l.you) { if (s === g) out.push({ l, s, o }); continue; }                         // P44c: Moderation binds its controller only
         if (l.enchCtl) { const at = o.attachedTo; if (at && this.games.some(x => x === g && x.bf.includes(at))) out.push({ l, s, o }); continue; }   // T129: Brand of Ill Omen
         if (l.whileAttacking) continue;   // T150: Table#cantCastWhy asks it directly (attacking changes without an epoch bump)
@@ -557,6 +564,7 @@ class Table {
       if (l.kind !== 'no_counters' || (l.ckind && l.ckind !== kind)) continue;
       if (l.types.some(t => t === 'creature' ? ctl.isCreature(obj) : obj.def.types.has(t))) return `${o.def.name}: ${l.words}`;
     }
+    { const b = (obj.counterBans || []).find(x => x.by.zone === 'battlefield' && (x.by.bfEntries || 0) === x.entry && (obj.bfEntries || 0) === x.oEntry); if (b) return `${b.by.def.name}: it can't have counters put on it`; }   // e3 (Suncleanser, effects.js no_counters_while)
     for (const h of this.games) for (const a of h.bf) if (a.attachedTo === obj && !a.neutered && require('./read/restriction').rdr(a.def).noCountersEnchanted) return `${a.def.name}: enchanted creature can't have counters put on it`;
     return null;
   }
@@ -656,7 +664,7 @@ class Table {
    *  graveyards", Ashes of the Abhorrent), or null. Battlefield permanents are cantActivateWhy's. */
   /** T155: a player's activation ban this turn (Abeyance: T.actBans, effects.js act_ban); `a` none = a mana ability. */
   playerActBanWhy(g, a, notMana) {
-    for (const b of this.actBans || []) if (!b.loyalty && b.turn === this.turnId() && b.seat === g.seat && !(b.nonmana && !notMana && (!a || require('./cards').isManaAbility(a)))) return `${b.src}: ${g.name} can't activate abilities that aren't mana abilities this turn`;
+    for (const b of this.actBans || []) if (!b.loyalty && b.turn === this.turnId() && b.seat === g.seat && !(b.nonmana && !notMana && (!a || require('./cards').isManaAbility(a)))) return `${b.src}: ${g.name} can't activate abilities${b.nonmana ? " that aren't mana abilities" : ''} this turn`;
     return null;
   }
   zoneActBanWhy(g, obj) {
@@ -720,13 +728,14 @@ class Table {
     for (const { l, s, o } of ls) {
       if (l.kind !== 'spell_tax') continue;
       if (l.chosenName && !(o && o.chosenName && obj.def.name === o.chosenName)) continue;   // T215: Disruptor Flute
+      if (l.chosenCardType && !(o && o.chosenCardType && obj.def.types.has(o.chosenCardType))) continue;   // c5c34c (Arachne, Psionic Weaver)
       if (l.onTurn === 'lock' && this.active !== s) continue;          // "during your turn": the lock's controller's turn
       if (l.onTurn === 'not_caster' && this.active === g) continue;    // "except during its controller's turn"
       if (l.from && !l.from.includes(obj.zone)) continue;               // "cast from graveyards or from exile" (asked before it moves)
       const d = obj.def, ts = l.types;
       if (ts.length && !ts.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))) continue;
       if (!taxFits(l, obj)) continue;
-      n += l.perOther ? l.per * g.castsThisTurn() : l.n;   // T238: Damping Sphere, {1} for each other spell the caster cast this turn
+      n += l.perOther ? l.per * g.castsThisTurn() : l.perCtl ? l.per * g.bf.filter(x => x.zone === 'battlefield' && (l.perCtl === 'creature' ? g.isCreature(x) : x.def.types.has(l.perCtl))).length : l.n;   // (T326 Hum of the Radix: perCtl)   // T238: Damping Sphere, {1} for each other spell the caster cast this turn
     }
     // T185: a tax for a while (effects.js cost_increase scope 'timed': "until your next turn" / "this turn")
     if (this.castBans) for (const b of this.castBans) {
@@ -747,7 +756,9 @@ class Table {
     const mana = require('./cards').isManaAbility(a);
     let n = 0;
     for (const { l, s, o } of this.locksOn(g)) { if (l.kind !== 'act_tax' || (l.onTurn === 'lock' && this.active !== s) || (mana && !l.mana)) continue;   // (T326 Skyseer's Chariot: l.mana reaches mana abilities)
+      if (l.loyaltyOnly && !(obj && (((obj.home || g).loyaltyAbilitiesOf ? (obj.home || g).loyaltyAbilitiesOf(obj) : (obj.def && obj.def.loyaltyAbilities)) || []).some(r => r && (r.a || r) === a))) continue;   // c5 (Eidolon of Obstruction): loyalty abilities only
       if (l.chosenName && !(obj && o && o.chosenName && obj.def.name === o.chosenName)) continue;   // T326 (Anointed Peacekeeper): sources with the chosen name only
+      if (l.colour) { const h = (obj && obj.home) || g, c = obj && h.chars ? h.chars(obj) : null; if (!obj || !((c && c.colors) || obj.def.colors || []).includes(l.colour) || (l.ofType !== 'permanent' && !(l.ofType === 'creature' ? h.isCreature(obj) : ((c && c.types) || obj.def.types).has(l.ofType)))) continue; }   // c5 (Gloom)
       n += l.n; }
     return n;
   }
@@ -764,17 +775,20 @@ class Table {
     return out;
   }
   /** Mana per creature seat `ag` must pay to attack seat `dg` (Propaganda, Ghostly Prison). */
-  attackTax(ag, dg, onWalker) { let n = 0; for (const { l, s, o } of this.locksOn(ag)) if (l.kind === 'attack_tax' && s === dg && (!l.pwOnly || onWalker)) n += l.n + this.taxX(l, s, o) + (l.phy || []).length; for (const t of this.taxesTurn(dg)) n += t.n + (t.life ? 1 : 0); return n; }
+  attackTax(ag, dg, onWalker, a) { let n = 0; for (const { l, s, o } of this.locksOn(ag)) if (l.kind === 'attack_tax' && s === dg && (!l.pwOnly || onWalker)) n += l.n + this.taxX(l, s, o, a) + (l.phy || []).length; for (const t of this.taxesTurn(dg)) n += t.n + (t.life ? 1 : 0); return n; }
   /** e2 (War Tax, Sivitri; effects.js attack_tax_turn): the attack costs made by abilities still in force, on attacks against `dg`. */
   taxLive(t) { return t.turn ? t.turn === this.turnId() : !!t.vs && !t.vs.eliminated && (t.vs.turnSeq || 0) === t.seq; }
   taxesTurn(dg) { return (this.attackTaxTurn || []).filter(t => this.taxLive(t) && (!t.vs || t.vs === dg)); }
   /** e2: the life per attacker those cost (Sivitri: "pays 2 life for each of those creatures"). */
   attackTaxLife(ag, dg) { return this.taxesTurn(dg).reduce((a, t) => a + (t.life || 0), 0); }
   /** T45: a tax's X counted on the lock owner's side ("where X is the number of enchantments you control", Sphere of Safety). */
-  taxX(l, s, o) { if (l.xDomain) return ['plains', 'island', 'swamp', 'mountain', 'forest'].filter(t => s.bf.some(b => s.isLandObj(b) && F.hasSub(s, b, t))).length;   // T215: domain (Collective Restraint)
+  /** T326 (Nils): the part of the tax that is the attacker `a`'s own (xCounters: its counters), for the pilot's budget. */
+  attackTaxEach(ag, dg, a, onWalker) { let n = 0; for (const { l, s, o } of this.locksOn(ag)) if (l.kind === 'attack_tax' && l.xCounters && s === dg && (!l.pwOnly || onWalker)) n += this.taxX(l, s, o, a); return n; }
+  taxX(l, s, o, a) { if (l.xCounters) return a ? Object.values(a.counters || {}).reduce((k, v) => k + (v > 0 ? v : 0), 0) : 0;   // T326 (Nils): the attacker's counters
+    if (l.xDomain) return ['plains', 'island', 'swamp', 'mountain', 'forest'].filter(t => s.bf.some(b => s.isLandObj(b) && F.hasSub(s, b, t))).length;   // T215: domain (Collective Restraint)
     return l.xCount ? s.bf.filter(b => F.matches(s, { types: [l.xCount] }, b, o)).length : 0; }
   /** T34: the tax per attacker as a cost: generic {N}s and Phyrexian pips (Norn's Annex {W/P}: Game#phyChoice, {W} or 2 life). */
-  attackTaxCost(ag, dg, onWalker) { let s = ''; for (const { l, s: o, o: x } of this.locksOn(ag)) if (l.kind === 'attack_tax' && o === dg && (!l.pwOnly || onWalker)) { const n = l.n + this.taxX(l, o, x); if (n) s += '{' + n + '}'; for (const c of l.phy || []) s += '{' + c + '/P}'; } for (const t of this.taxesTurn(dg)) if (t.n) s += '{' + t.n + '}'; return parseCost(s); }
+  attackTaxCost(ag, dg, onWalker, a) { let s = ''; for (const { l, s: o, o: x } of this.locksOn(ag)) if (l.kind === 'attack_tax' && o === dg && (!l.pwOnly || onWalker)) { const n = l.n + this.taxX(l, o, x, a); if (n) s += '{' + n + '}'; for (const c of l.phy || []) s += '{' + c + '/P}'; } for (const t of this.taxesTurn(dg)) if (t.n) s += '{' + t.n + '}'; return parseCost(s); }
   /**
    * T28: mana seat `dg` pays for each creature it blocks with (509.1d): Archangel of Tithes' "As long as this creature is
    * attacking, creatures can't block unless their controller pays {1} for each of those creatures" (lock block_tax, read/
@@ -848,7 +862,7 @@ class Table {
   hostTaxOf(a, what) {
     let n = 0;
     for (const s of this.games) if (!s.eliminated) for (const o of s.bf) if (o.attachedTo === a && !o.neutered && !o.phasedOut)
-      for (const ab of (o.def.abilities || [])) if (ab && ab.kind === 'static') for (const e of ab.effects || []) if (e && e.op === 'restriction') { const rd = RS.of(e, ab, 'static'); if (rd && rd.form === 'host_tax' && rd.hostTax[what]) n += rd.hostTax.n; }
+      for (const ab of (o.def.abilities || [])) if (ab && ab.kind === 'static') for (const e of ab.effects || []) if (e && e.op === 'restriction') { const rd = RS.of(e, ab, 'static'); if (rd && rd.form === 'host_tax' && rd.hostTax[what]) n += rd.hostTax.perHand ? rd.hostTax.n * s.you.hand.length : rd.hostTax.n; }
     return n;
   }
   /** T326 (Skyseer's Chariot): the tax on `obj`'s mana abilities seat `g` pays (act_tax locks that reach mana abilities, l.mana). */
@@ -930,14 +944,31 @@ class Table {
   }
   payAttackTax(g, attackers) {
     const out = [];
+    // T326 (Flooded Woodlands, read/restriction.js attack_sac): a land sacrificed per lock for each attacker of its colour, paid as
+    // attackers are declared (508.1g/h); one its controller can't or won't pay for does not attack
+    const sacLs = this.locksOn(g).filter(x => x.l.kind === 'attack_sac');
+    if (sacLs.length) {
+      const kept = [];
+      for (const a of attackers) {
+        const cs = ((a.home || g).chars(a).colors || a.def.colors || []), n = sacLs.filter(x => cs.includes(x.l.colour)).length;
+        if (!n) { kept.push(a); continue; }
+        const lands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand && (o.home || g) === g);
+        const pay = lands.length >= n && (g.isHuman ? (g.pilot.chooseMay ? g.pilot.chooseMay(g, `sacrifice ${n} land${n > 1 ? 's' : ''} for ${a.def.name} to attack`, a) !== false : true) : (g.pilot.payAttackSac ? g.pilot.payAttackSac(g, a, n, lands) : false));
+        if (!pay) { g.note(`  ${a.def.name} does not attack: ${n} land${n > 1 ? 's' : ''} not sacrificed`); if (g.attackPlan) g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
+        const picks = (g.pilot.chooseSacrifice(g, lands, n, a) || []).filter(o => lands.includes(o)).slice(0, n); for (const o of lands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
+        g.note(`  sacrifice ${picks.map(o => o.def.name).join(', ')} for ${a.def.name} to attack`); for (const o of picks) g.sacrifice(o);
+        kept.push(a);
+      }
+      attackers = kept;
+    }
     for (const a of attackers) {
       // T113: a creature attacking a battle is not attacking its protector (a tax on attacking a player does not apply)
-      const w = g.walkerPlan && g.walkerPlan.get(a), p = g.attackPlan && g.attackPlan.get(a), n = p && !(w && w.def.types.has('battle')) ? this.attackTax(g, p.game, !!w) : 0;   // (e2: !!w, a planeswalker-only tax, Onakke Oathkeeper)
+      const w = g.walkerPlan && g.walkerPlan.get(a), p = g.attackPlan && g.attackPlan.get(a), n = p && !(w && w.def.types.has('battle')) ? this.attackTax(g, p.game, !!w, a) : 0;   // (e2: !!w, a planeswalker-only tax, Onakke Oathkeeper)
       // T155: the creature's own "can't attack unless you pay {N} [for each +1/+1 counter on it]" (read/restriction.js selfTaxOf)
       const self = p ? RS.selfTaxOf(a.def, 'atk', a) + this.hostTaxOf(a, 'atk') : 0;   // (T326: an Aura's on it too, Oppressive Rays)
       if (!n && !self) { out.push(a); continue; }
       const srcs = g.sourcesFor(null).filter(x => x.obj !== a), withSelf = c => c && self ? Object.assign({}, c, { generic: (c.generic || 0) + self }) : c;
-      const cost = withSelf(n ? g.phyChoice(this.attackTaxCost(g, p.game, !!w), a, c => planPayment(withSelf(c), g.you.pool, srcs)) : { generic: 0, pips: [] });
+      const cost = withSelf(n ? g.phyChoice(this.attackTaxCost(g, p.game, !!w, a), a, c => planPayment(withSelf(c), g.you.pool, srcs)) : { generic: 0, pips: [] });
       const lifeTax = n ? this.attackTaxLife(g, p.game) : 0;   // e2 (Sivitri): life, payable only with that much (119.4)
       if (lifeTax && cost) { cost.life = (cost.life || 0) + lifeTax; if (g.you.life < cost.life || g.lifeFrozen()) { g.note(`  ${a.def.name} does not attack: ${cost.life} life not paid`); g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; } }
       const plan = cost && planPayment(cost, g.you.pool, srcs);
@@ -967,9 +998,17 @@ class Table {
   // priority passes around the table starting with whoever last acted — or the active player
   // after something resolves. A player who acts gets priority again. When everyone passes in a
   // row the top of the stack resolves; with an empty stack the step ends.
-  nextLiving(g) { const n = this.games.length; for (let k = 1; k < n; k++) { const v = this.games[(g.seat + k) % n]; if (!v.eliminated) return v; } return null; }
-  orderFrom(g) { const n = this.games.length, s = g ? g.seat : 0, out = []; for (let k = 0; k < n; k++) { const v = this.games[(s + k) % n]; if (!v.eliminated) out.push(v); } return out; }
-  push(item) { this.stack.push(item); this.holder = item.g; }
+  // (T326, Aeon Engine: turn order runs the other way once reversed, this.dir -1 (effects.js 'reverse_turns'); APNAP and "the next
+  // player" follow it (101.4); left and right do not change)
+  nextLiving(g) { const n = this.games.length, d = this.dir || 1; for (let k = 1; k < n; k++) { const v = this.games[(((g.seat + d * k) % n) + n) % n]; if (!v.eliminated) return v; } return null; }
+  orderFrom(g) { const n = this.games.length, s = g ? g.seat : 0, d = this.dir || 1, out = []; for (let k = 0; k < n; k++) { const v = this.games[(((s + d * k) % n) + n) % n]; if (!v.eliminated) out.push(v); } return out; }
+  push(item) { this.stack.push(item); this.holder = item.g; this.stackPut(item); }
+  /** T326 (Grip of Chaos; read/trigger_stack_put.js): a spell or ability was put onto the stack, its targets chosen: every living
+   *  seat hears stack_put (controller 'you' for the item's own seat). Only while some permanent listens for it (none: no cost). */
+  stackPut(item) {
+    if (!item || !item.g || !this.games.some(h => !h.eliminated && h.bf.some(o => (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'stack_put')))) return;
+    for (const h of this.games) if (!h.eliminated) h.emit('stack_put', { item, obj: item.obj || item.src || null, controller: h === item.g ? 'you' : 'opp' });
+  }
   /** State-based actions everywhere, then pending triggers onto the stack in turn order from the active player. */
   collect() {
     for (let pass = 0; pass < 20 && !this.over; pass++) {
@@ -991,6 +1030,7 @@ class Table {
           if (!(ctx.picked && [...ctx.picked.values()].some(xs => xs && xs.length)) && !(ctx.tpPick && ctx.tpPick.size) && !(ctx.anyPick && ctx.anyPick.size) && !ctx.aim && g.targetsAvailable && !g.targetsAvailable(q.rec.a.effects || [], q.src)) { g.note(`    ${q.src.def.name}'s trigger has no legal target: removed from the stack`); continue; }
           g.becameTargets(g.aimedBy(ctx), null, ctx);
           this.stack.push({ kind: 'ability', trigger: true, q, g, src: q.src, label: q.src.def.name, effs: q.rec.a.effects || [], ctx, resolve: () => g._resolveTrigger(q, ctx) });
+          this.stackPut(this.stack[this.stack.length - 1]);   // (T326 Grip of Chaos)
           any = true;
         }
       }
@@ -1105,7 +1145,8 @@ class Table {
       if (!ts || ts.unread || o.neutered || o.faceDown) continue;
       const ty = !ts.types.length || ts.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)));
       const co = !ts.colours.length || ts.colours.some(c => (d.colors || []).includes(c));
-      if (ty && co) return true;
+      const sb = !ts.subs || ts.subs.some(t => (d.subLc || []).includes(t) || !!d.changeling);   // c5c34c (Goldbug): a creature type
+      if (ty && co && sb) return true;
     }
     // "Creature spells can't be countered" (Leyline of Lifeforce): any player's permanent, any player's spell (P44).
     for (const h of this.games) {
@@ -1115,7 +1156,8 @@ class Table {
         if (!ts || ts.unread || o.neutered || o.faceDown) continue;
         const ty = !ts.types.length || ts.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)));
         const co = !ts.colours.length || ts.colours.some(c => (d.colors || []).includes(c));
-        if (ty && co) return true;
+        const sb = !ts.subs || ts.subs.some(t => (d.subLc || []).includes(t) || !!d.changeling);
+        if (ty && co && sb) return true;
       }
     }
     return false;
@@ -1215,6 +1257,7 @@ class Table {
     if (b.has('unleash') && ((blocker.counters || {})['+1/+1'] || 0) > 0) return false;   // unleash (702.98b)
     if (b.has('cant_block')) return false;                      // a v7 restriction (rules.js restrictionKeywords)
     if (blocker.pacified) return false;
+    if (this.sectorBlock != null && this.sectorBlock === this.turnId() && dg.sectorOf(blocker) !== ag.sectorOf(attacker)) return false;   // c5 (Space Beleren +1)
     if (blocker.suspected) return false;                                   // suspected: menace, and can't block
     if (blocker.coward && F.hasSub(ag, attacker, 'warrior') && ag.bf.some(o => RS.rdr(o.def).cowards)) return false;
     if (protectedFrom(ag, attacker, blocker)) return false;
@@ -1242,7 +1285,7 @@ class Table {
       if (rule === 'only' || rule === 'no') {   // P54g: a blocker filter (read/restriction.js blockerSpec)
         const fit = RS.blimFits(n, (k, v) => k === 'sub' ? F.hasSub(dg, blocker, v) : k === 'kw' ? b.has(v) : k === 'col' ? colourNow(blocker).includes(String(v).toUpperCase())
           : k === 'sup' ? (v === 'legendary' ? !!blocker.def.isLegendary : !!(blocker.def.supertypes && blocker.def.supertypes.has(v))) : k === 'type' ? (dg.isArtifact ? dg.isArtifact(blocker) : blocker.def.types.has(v))
-          : k === 'token' ? !!blocker.isToken : k === 'monarch' ? !!dg.you.monarch : k === 'abil' ? F.hasAbilities(dg, blocker) : false);
+          : k === 'token' ? !!blocker.isToken : k === 'monarch' ? !!dg.you.monarch : k === 'abil' ? F.hasAbilities(dg, blocker) : k === 'mono' ? colourNow(blocker).filter(c => 'WUBRG'.includes(c)).length === 1 : false);
         if (rule === 'only' ? !fit : fit) return false;
       }
     }
@@ -1263,7 +1306,7 @@ class Table {
     if (a.has('fear') && !isArt && !bc.includes('B')) return false;                          // 702.36b
     if (a.has('intimidate') && !isArt && !bc.some(x => colourNow(attacker).includes(x))) return false;   // 702.13b
     if (a.has('skulk') && dg.chars(blocker).power > ag.chars(attacker).power) return false;
-    if (a.has('shadow') !== b.has('shadow')) return false;
+    if (a.has('shadow') !== b.has('shadow') && !(a.has('shadow') && !blocker.neutered && RS.rdr(blocker.def).blockShadow)) return false;   // (c5 Aetherflame Wall: blocks shadow as though it had none)
     return true;
   }
   /** P54j: the landwalks dg's blockers may ignore (lock walk_ok: Undertow, Staff of the Ages): a test on a walk's name, or null. */
@@ -1271,6 +1314,7 @@ class Table {
   /** Why `blocker` (dg's) can't block `attacker` (ag's), for the person: ' (the plain reason)' or ''. */
   /** P54i: the "<creatures> can't block creatures you control" lock of ag's that stops `b` (dg's) blocking ag's attackers, or null. */
   noBlockYours(dg, b, ag) {
+    if (b.duty && b.duty.by === ag && ((b.counters || {})[b.duty.ctr] || 0) > 0) return { o: { def: { name: b.duty.name } }, l: { words: "it can't block creatures you control" } };   // T326 (Immortal Obligation, read/goad.js duty)
     const ls = this.locked(dg, 'no_block_yours');
     return (ls && ls.find(x => x.s === ag && !x.o.phasedOut && RS.fitsSpec(x.l.spec, dg, b, null, null, { src: x.o, s: x.s }))) || null;
   }
@@ -1320,11 +1364,23 @@ class Table {
    * damage is dealt (pilot.chooseBlockSplit; the person is asked). A prediction (apply false) uses the AI's division and asks
    * no one. Returns the damage it deals to `att`.
    */
+  /** trip3 (banding): Table bandSplit for the pilot (pilot.bandingBlock) */
+  bandSplitOf(h, objs, power, dt) { return bandSplit(h, objs, power, false, dt ? objs.map(() => ({ t: 1, dmg: 0, dt: true })) : null); }
   blockShare(dg, b, att, power, apply) {
     const atts = (b.blockingAtts || []).filter(a => a.zone === 'battlefield' && a.attacking);
     if (atts.length < 2) return power;
     const key = b.blocking + ':' + atts.length + ':' + power;
     if (apply && b.blockSplit && b.blockSplit.key === key) return b.blockSplit.map.get(att) || 0;
+    // trip3 (banding, 702.22k): blocking a creature with banding, its damage is divided by the attacking player (bandSplit: as few
+    // of theirs die as can be)
+    const ag = this.games.find(h => h.bf.includes(atts[0]));
+    const legBand = ag && atts.length > 1 && atts.every(a => a.def.supertypes && a.def.supertypes.has('legendary')) && atts.some(a => ag.chars(a).keywords.has('bands with other legendary'));   // (e3: bands with other legendary creatures)
+    if (ag && (legBand || atts.some(a => ag.chars(a).keywords.has('banding')))) {
+      const parts = bandSplit(ag, atts, power, true);
+      const map = new Map(atts.map((a, i) => [a, parts[i]]));
+      if (apply && !(b.blockSplit && b.blockSplit.key === key)) { b.blockSplit = { key, map }; ag.note(`    ${ag.name} divides ${b.def.name}'s ${power} damage (banding): ${atts.map((a, i) => a.def.name + ' ' + parts[i]).join(', ')}`); }
+      return map.get(att) || 0;
+    }
     const ai = splitLethal(dg, atts, power);
     let parts = ai;
     if (apply && dg.pilot.chooseBlockSplit) { const got = dg.pilot.chooseBlockSplit(dg, b, atts, power, ai); if (Array.isArray(got) && got.length === atts.length && got.every(x => x >= 0) && got.reduce((s, x) => s + x, 0) === power) parts = got; }
@@ -1451,9 +1507,13 @@ class Table {
     }
     return '';
   }
+  /** trip3 (Invasion Plans): "The attacking player chooses how each creature blocks each combat" on any battlefield (read/restriction.js 'attacker_blocks'). */
+  attackerBlocks() {
+    return this.games.some(h => !h.eliminated && h.bf.some(src => !src.neutered && !src.phasedOut && (src.def.statics || []).some(rec => h.active(src, rec) && (rec.a.effects || []).some(e => e && e.op === 'restriction' && e.rd && e.rd.form === 'attacker_blocks'))));
+  }
   declareBlocks(ag, assignments) {
     const out = new Map();
-    try { return this._declareBlocks(ag, assignments, out); } finally { if (this.blockChooser && this.blockChooser.by === ag) this.blockChooser = null; }   // T36: one combat
+    try { return this._declareBlocks(ag, assignments, out); } finally { if (this.blockChooser && this.blockChooser.by === ag && !this.blockChooser.turn) this.blockChooser = null; }   // T36: one combat
   }
   _declareBlocks(ag, assignments, out) {
     const byDef = new Map();
@@ -1462,10 +1522,13 @@ class Table {
       const cmd = new Map(atts.map(a => [a, a.isCommander ? (ag.opps.find(p => p.game === dg).cmdDmg || 0) : null]));
       // T36: "you choose which creatures block this combat and how" (Odric; Table#blockChooser): the attacking player declares the
       // defender's blocks. The AI declares none; the person is asked for each defending player. Requirements below still apply.
-      const bc = this.blockChooser && this.blockChooser.key === this.turnId() && this.blockChooser.by === ag ? ag : null;
-      const blocks = bc ? (ag.isHuman && ag.pilot.chooseBlocks ? ag.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd, chooser: ag }) : new Map()) : dg.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd });
-      if (bc) dg.note(`  ${ag.name} chooses how ${dg.name}'s creatures block`);
+      const anyBc = this.blockChooser && this.blockChooser.any && this.blockChooser.key === this.turnId() && !this.blockChooser.by.eliminated ? this.blockChooser.by : null;   // (trip3 Master Warcraft: anyone's blocks)
+      const bc = anyBc ? (anyBc === dg ? null : anyBc) : (this.blockChooser && this.blockChooser.key === this.turnId() && this.blockChooser.by === ag) || this.attackerBlocks() ? ag : null;
+      const blocks = bc ? (bc.isHuman && bc.pilot.chooseBlocks ? bc.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd, chooser: bc }) : new Map()) : dg.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd });
+      if (bc) dg.note(`  ${bc.name} chooses how ${dg.name}'s creatures block`);
       let one = !!this.locked(dg, 'one_blocker');                    // Silent Arbiter: one blocker each combat, for anyone
+      // c5 (Caverns of Despair): no more than N creatures block this combat (each creature counted once, whatever it blocks)
+      let capLeft = (() => { const bl = this.locked(dg, 'block_cap'); return bl ? Math.min(...bl.map(x => x.l.n)) : Infinity; })(); const capUsed = new Set();
       // Block requirements (509.1c): a creature of the defender's that must block blocks if it can (the pilot's choice is kept
       // where it already blocks; else the first attacker it can block).
       { const used = new Set([].concat(...[...blocks.values()]));
@@ -1500,6 +1563,7 @@ class Table {
           for (const { x } of this.cardRules(att, 'att')) if (x.max && legal.length > x.max && this.ruleOn(x, att, ag, dg)) legal = legal.slice(0, x.max);
           for (const { x } of this.lures(att)) if (x.exact && legal.length > x.exact) { dg.note(`  ${att.def.name} must be blocked by exactly ${x.exact}: ${legal.slice(x.exact).map(b => b.def.name).join(', ')} don't block`); legal = legal.slice(0, x.exact); } }   // e2 (Nacatl War-Pride, mblk.exact)
         if (one && legal.length) { legal = legal.slice(0, 1); one = 'used'; }
+        if (capLeft !== Infinity && legal.length) { const fresh = legal.filter(b => !capUsed.has(b)); if (fresh.length > capLeft) legal = legal.filter(b => capUsed.has(b)).concat(fresh.slice(0, Math.max(0, capLeft))); for (const b of legal) if (!capUsed.has(b)) { capUsed.add(b); capLeft--; } }
         if (legal.length && this.blockSetWhy(ag, att, legal)) { dg.note(`  block of ${att.def.name} refused: ${this.blockSetWhy(ag, att, legal)}`); legal = []; }
         if (legal.length) { plan.push([att, legal]); for (const b of legal) nBlocked.set(b, (nBlocked.get(b) || 0) + 1); }
       }
@@ -1512,6 +1576,14 @@ class Table {
         dg.note(`  ${bad.def.name} does not block: ${x.why}`);
         for (const p of plan) p[1] = p[1].filter(o => o !== bad);
         for (let i = plan.length - 1; i >= 0; i--) if (!plan[i][1].length || this.blockSetWhy(ag, plan[i][0], plan[i][1])) plan.splice(i, 1);
+      }
+      // trip3 (banding, 702.22h): a creature blocking one creature of a band blocks the whole band
+      if (ag.combat && ag.combat.bands && ag.combat.bands.length) for (const band of ag.combat.bands) {
+        const mem = band.filter(a => atts.includes(a) && a.zone === 'battlefield' && a.attacking);
+        const by = [...new Set([].concat(...plan.filter(p => mem.includes(p[0])).map(p => p[1])))];
+        if (!by.length || mem.length < 2) continue;
+        for (const a of mem) { const p = plan.find(x => x[0] === a); if (p) p[1] = by.slice(); else plan.push([a, by.slice()]); }
+        dg.note(`  ${by.map(b => b.def.name).join(', ')} block${by.length === 1 ? 's' : ''} the band (${mem.map(a => a.def.name).join(', ')})`);
       }
       // T28: costs to block (509.1d-f, Archangel of Tithes): paid once the declaration is legal; unpaid blockers do not block
       { const kept = this.payBlockTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
@@ -1566,10 +1638,16 @@ class Table {
       if (aHits) {
         let power = a.p;
         const live = asUnb ? [] : bs.filter(x => !x.dead);
+        // trip3 (banding, 702.22j): blocked by a creature with banding, the attacker's damage is divided among its blockers by the
+        // defending player (bandSplit: as few of theirs die as can be); with trample each still takes lethal damage before any goes
+        // through (702.19c), so that order stands
+        const defBand = !ak.has('trample') && live.length > 1 && (live.some(x => x.k.has('banding')) || (live.every(x => x.b.def.supertypes && x.b.def.supertypes.has('legendary')) && live.some(x => x.k.has('bands with other legendary'))));   // (e3: or legendary blockers, one with "bands with other legendary creatures")
+        const gives = defBand ? bandSplit(dg, live.map(x => x.b), power, false, live.map(x => ({ t: x.t, dmg: x.dmg, dt: ak.has('deathtouch') }))) : null;
+        if (defBand && apply && first === strikesFirst(ak)) dg.note(`    ${dg.name} divides ${att.def.name}'s ${power} damage (banding): ${live.map((x, i) => x.b.def.name + ' ' + gives[i]).join(', ')}`);
         live.forEach((x, i) => {
           // lethal damage (702.19c): its toughness (already lowered by counters) less the damage marked on it
           const need = ak.has('deathtouch') ? 1 : Math.max(1, x.t - x.dmg);
-          const give = i === live.length - 1 && !ak.has('trample') ? power : Math.min(power, need);
+          const give = gives ? gives[i] : i === live.length - 1 && !ak.has('trample') ? power : Math.min(power, need);
           if (give > 0 && !x.safe && x.sh > 0) { power -= give; x.sh--; x.shUsed++; return; }   // prevented by a shield counter
           if (give > 0) { power -= give; if (!x.safe) { const n = ag.modDamage(PV.apply(ag, give, att, { obj: x.b }, { combat: true, peek: !apply }), att, { combat: true, perm: true, obj: x.b, peek: !apply }); toX.set(x, n); a.dealt += n; if (n > 0) dealt.push([ag, att, x.b, n, st]); if (ak.has('deathtouch') && n > 0) x.dt = true; } }
         });
@@ -1675,8 +1753,9 @@ class Table {
   _beginTurn(g, extra) {
     this.dayNightStep(this.active);
     { const was = this._turnIdNow; for (const v of this.games) { v.lostLastTurn = was && v.lossKey === was ? v.lossTurn : 0; v.crEnteredLast = was && v._tl && v._tl.k === was ? v._tl.entered.map(x => x.obj) : []; } }   // (+ Ephara: creatures that entered under each player's control last turn, Game#turnLog)   // P33d: "if you lost life last turn" (Game#markLoss)
-    for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura && !o.goad.whileCtl) o.goad = null;
+    for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura && !o.goad.whileCtl && !o.goad.whileCtr) o.goad = null;
     this.active = g; this.turnX = extra ? (this.turnX || 0) + 1 : 0; this._turnIdNow = this.turnId();
+    for (const h of this.games) if (h.dirty) h.dirty();   // (c5 Angry Mob, Kaito: a size that holds only during its controller's turn is redone when the turn changes)
     this.monarchAtTurn = this.games.find(v => !v.eliminated && v.you.monarch) || null;
     for (const v of this.games) v.lifeTurnStart = v.you.life;   // T326 day D (Sengir, the Dark Baron: "that player's life total as the turn began", filter.js)   // P31i: "if you were the monarch as the turn began" (Knights of the Black Rose)
     if (this.castBans) this.castBans = this.castBans.filter(b => !(b.nextOf ? b.nextOf === g && b.live : b.ends === 'start' ? b.by === g : b.ends === 'end' ? (b.by.turnSeq || 0) > b.seq : b.by === g && this.round >= b.round + 2) && !b.by.eliminated && !(b.turn && b.turn !== this.turnId()));   // T80: 'start' ends as its maker's next turn begins, 'end' once that turn is over (turnSeq), not by rounds (seat order)
@@ -1685,6 +1764,7 @@ class Table {
     // T326 (Power Surge: "the number of untapped lands they controlled at the beginning of this turn"): each player's count as
     // the turn begins, before its untap step (filter.js quantity)
     for (const v of this.games) if (!v.eliminated) v.landsAtStart = { key: this._turnIdNow, untapped: v.bf.filter(o => o.zone === 'battlefield' && v.isLandObj(o) && !o.tapped).length };
+    for (const v of this.games) if (!v.eliminated) v.handAtStart = { key: this._turnIdNow, n: v.you.hand.length };   // T326 (Mindstorm Crown: filter.js hand_at_start)
     for (const v of this.games) {
       v.turn = this.round;
       if (v === g || v.eliminated) continue;
@@ -1699,11 +1779,17 @@ class Table {
     for (const g of this.games) { g.turn = 0; g.setup(); }
     for (const g of this.games) g.openingHandActions(g === this.games[0]);     // Gemstone Caverns, Leylines: the first seat starts
     const opening = this.log.length;
+    // each round is one turn slot per seat; the next seat is the one after the last in turn order (T326 Aeon Engine: this.dir, set
+    // as a turn is taken, so the order can reverse mid-round; unreversed this is seat 0, 1, 2, … every round)
+    let at = 0;
     for (this.round = 1; this.round <= this.opts.maxTurns; this.round++) {
-      for (const g of this.games) {
+      for (let slot = 0; slot < this.games.length; slot++) {
+        const g = this.games[at], n = this.games.length;
+        at = (((g.seat + (this.dir || 1)) % n) + n) % n;
         if (this.over) break;
         if (g.eliminated) continue;
         this.seatTurn(g);
+        at = (((g.seat + (this.dir || 1)) % n) + n) % n;   // (the order as it stands after this turn: reversed during it, the seat before is next)
         // One entry per player turn, for the review timeline: where its log ends and how the table stands.
         if (this.opts.trace) this.timeline.push({ round: this.round, seat: g.seat, to: this.log.length,
           life: this.games.map(x => (x.eliminated ? null : x.you.life)),
@@ -1721,6 +1807,16 @@ class Table {
 }
 
 /** The AI's division of a multi-blocker's damage (510.1d): lethal damage to each attacker in turn, the rest to the last. */
+/** trip3 (banding, 702.22j-k): `power` damage divided among `objs` by the player `h` controlling them, so that as few die as can
+ *  be: each takes what it survives first (the toughest first), the rest on the one of least worth (lowest mana value). `st`: the
+ *  creatures' toughness / marked damage as the fight has them (else now); `attackers`: theirs are attacking creatures. */
+function bandSplit(h, objs, power, attackers, st) {
+  const S = objs.map((o, i) => { const x = st && st[i]; const t = x ? x.t : h.chars(o).toughness, dmg = x ? x.dmg : o.damage || 0; return { i, o, room: x && x.dt ? 0 : Math.max(0, t - dmg - 1), worth: (o.def.mv || 0) + (h.isCreature(o) ? h.chars(o).power : 0) }; });
+  const parts = objs.map(() => 0); let left = Math.max(0, power | 0);
+  for (const x of S.slice().sort((p, q) => q.room - p.room)) { const g = Math.min(left, x.room); parts[x.i] += g; left -= g; }
+  if (left > 0) { const dump = S.slice().sort((p, q) => p.worth - q.worth)[0]; parts[dump.i] += left; }
+  return parts;
+}
 function splitLethal(dg, atts, power) {
   const out = []; let left = power;
   atts.forEach((a, i) => { const h = a.home || dg, c = h.chars(a); const need = Math.max(0, c.toughness - (a.damage || 0)); const give = i === atts.length - 1 ? left : Math.min(left, need); out.push(give); left -= give; });

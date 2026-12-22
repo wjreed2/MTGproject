@@ -49,14 +49,27 @@ function readWords(s, xOk) {
   // T326: "Creatures your opponents control with power less than ~'s power are goaded" (Baeloth Barrityl): while it is on the
   // battlefield, by its controller, each opposing creature whose power is less than its own (Game#sameNameGoader, def.goadsLessPower)
   if (/^creatures your opponents control with power less than (?:~|this creature)'s power are goaded$/.test(s)) return { form: 'less_power', whose: 'opp', forever: false };
+  // T326 (Koloth, Tribble Hunter): "All Tribbles get +1/+0 and are goaded": every creature of that type, each player's own included
+  // (701.15b), while the source is on the battlefield, by its controller (Game#sameNameGoader, def.goadsType); the pump is pump's
+  if ((m = /^all ([a-z]+?)s (?:get [+-]\d+\/[+-]\d+ and )?are goaded$/.exec(s))) return { form: 'type_all', type: m[1], whose: 'any', forever: false };
   // the Aura's or Equipment's host
   if ((m = /^(enchanted|equipped) creature\b(?:[^.]*?,)?(?:[^.]*? and)? is goaded$/.exec(s))) return { form: 'host', attach: m[1], whose: 'any', forever: false };
+  // T326 (Jon Irenicus, Shattered One): "It's goaded for the rest of the game and it gains "This creature can't be sacrificed."": the creature
+  // just given (ctx.last), forever; the quoted ability is read/grant_ability.js's no_sac
+  if (/^it'?s goaded for the rest of the game and it gains "this creature can'?t be sacrificed\.?"$/.test(s)) return { form: 'it', whose: 'any', may: false, forever: true };
   if (/^the tokens? (?:are|is) goaded for the rest of the game$/.test(s)) return { form: 'tokens', whose: 'any', forever: true };
   // T326 (The War Games): "The tokens are goaded for as long as this Saga remains on the battlefield.": every token the chapter made, each
   // player's (701.15b: yours too), while the Saga stays (effects.js: goad.aura = the Saga, as an Aura's goad: Game#mustAttackNow)
+  // T326 (Hot Pursuit): "As long as this enchantment remains on the battlefield, that creature is also goaded.": what the step before it
+  // suspected (ctx.last), goaded while this permanent stays (goad.aura = it)
+  if (/^as long as this (?:enchantment|artifact|creature|permanent) remains on the battlefield, that creature is also goaded$/.test(s)) return { form: 'it', whose: 'any', may: false, forever: false, whileSrc: true, condRead: true };
   if (/^the tokens? (?:are|is) goaded for as long as (?:this (?:saga|enchantment|permanent)|~) remains on the battlefield$/.test(s)) return { form: 'tokens', whose: 'any', forever: false, whileSrc: true, condRead: true };
   // T326 (Vislor Turlough): "you may have an opponent gain control of it. If you do, it's goaded for as long as they control it": what the
   // give before it moved (ctx.last), goaded by you while that player controls it (goad.whileCtl: Game#mustAttackNow, table.js)
+  // T326 (Immortal Obligation): "For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you
+  // control, and can't block creatures you control.": what the reanimate before it returned (ctx.last), goaded by you while the counter
+  // stays (goad.whileCtr), and bound to you (o.duty: Game#lockAttackWhy, Table#noBlockYours) for as long
+  if ((m = /^for as long as that creature has an? ([a-z]+) counter on it, it is goaded, can'?t attack you or a permanent you control, and can'?t block creatures you control$/.exec(s))) return { form: 'it', whose: 'any', may: false, forever: false, whileCtr: m[1], duty: true, condRead: true };
   if (/^(?:if you do, )?it'?s goaded for as long as they control it$/.test(s)) return { form: 'it', whose: 'any', forever: false, whileCtl: true, condRead: true };
   if ((m = /^for each opponent, goad (up to one )?target creature that (?:player|opponent) controls$/.exec(s))) return { form: 'per_opp', whose: 'that_player', upTo: !!m[1], n: 1, may, forever };
   if ((m = /^goad (?:(up to) (one|two|three|four|five|x|\d+) )?target creatures?(?: (.+))?$/.exec(s))) {
@@ -69,6 +82,9 @@ function readWords(s, xOk) {
     if (whose === 'that_player' && m[3]) return { form: 'target', whose, n, upTo: !!m[1], may, forever, ownQual: true };
     return { form: 'target', whose, n, upTo: !!m[1], may, forever };
   }
+  // c5 (Slicer, Hired Muscle): "if you do, untap ~, goad it, and it can't be sacrificed this turn": the source itself, given to that
+  // player just before (the untap and the sacrifice ban are read/untap.js's and read/restriction.js's)
+  if (/^if you do, untap ~, goad it, and it can'?t be sacrificed this turn$/.test(s)) return { form: 'self', whose: 'any', may: false, forever: false };
   if (/^goad (?:it|them|that creature|those creatures)$/.test(s) || /^(?:tap|untap|put a \+1\/\+1 counter on) (?:(?:up to one )?target creature(?: [a-z' ]+)?|that creature) and goad (?:it|them)$/.test(s)
     || /^untap and goad (?:that creature|it)$/.test(s) || /^untap all attacking creatures and goad them$/.test(s)) return { form: 'it', whose: 'any', may, forever };
   // "Then goad all suspected creatures" (701.60): each suspected creature at resolution, whoever controls it (Nelly Borca)
@@ -130,6 +146,8 @@ function parse(def) {
   for (const rec of def.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e && e.op === 'goad' && e.rd && e.rd.form === 'host') def.goadsHost = e.rd.attach;
   // the data sometimes leaves the goad out of an Aura's or Equipment's static ("Enchanted creature gets +2/+2 and is goaded"
   // filed as the pump only): its own sentence still says so
+  def.goadsType = undefined;
+  for (const rec of def.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e && e.op === 'goad' && e.rd && e.rd.form === 'type_all') def.goadsType = e.rd.type;
   def.goadsLessPower = (def.statics || []).some(rec => ((rec.a && rec.a.effects) || []).some(e => e && e.op === 'goad' && e.rd && e.rd.form === 'less_power')) || undefined;
   if (!def.goadsHost) for (const rec of def.statics || []) for (const sx of sentences(rec.a && rec.a.text)) { const r = /\bgoaded$/.test(sx.replace(/\.$/, '')) ? readWords(sx.replace(/\.$/, '')) : null; if (r && r.form === 'host') def.goadsHost = r.attach; }
   return def;

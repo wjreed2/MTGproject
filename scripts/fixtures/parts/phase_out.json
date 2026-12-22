@@ -603,10 +603,9 @@
   },
   {
    "card": "Teferi's Realm",
-   "variation": "unread: a tail",
+   "variation": "read (c5c34c: read/phase_out.js chosen_type, played in sim-part-c5-test.js)",
    "text": "",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "Time and Tide",
@@ -617,17 +616,15 @@
   },
   {
    "card": "The Pandorica",
-   "variation": "unread: a tail",
+   "variation": "trip3: untap another target nonland permanent, then it phases out while The Pandorica stays tapped (read/phase_out.js until source_tapped); play row in sim-part-trip3-test.js",
    "text": "",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "Teferi, Timeless Voyager",
    "variation": "unread: a tail",
    "text": "",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "Vronos, Masked Inquisitor",

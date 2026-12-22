@@ -31,14 +31,14 @@ function clauseOf(s) {
   return { head: (cut < 0 ? head : head.slice(cut + 2)).trim(), tail };
 }
 
-const SUBJ = /(?:^|, |\band |\bthen )(you|(?:that|the) player|enchanted player|target (?:opponent|player)|each player (?:this creature|~) attacked this turn|each (?:opponent|player)(?: who doesn't control an? [a-z ,]+?| with exactly (?:\d+|[a-z]+) life)?)$/;
+const SUBJ = /(?:^|, |\band |\bthen )(you|its owner|(?:that|the) player|enchanted player|target (?:opponent|player)|each player (?:this creature|~) attacked this turn|each (?:opponent|player)(?: who doesn't control an? [a-z ,]+?| with exactly (?:\d+|[a-z]+) life)?)$/;
 
 function readWords(c, hasCond) {
   let s = c.head, m, when = null;
   if ((m = /^at the beginning of (that turn's|your next) end step, /.exec(s))) { when = m[1] === 'your next' ? 'your_next_end' : 'that_turn_end'; s = s.slice(m[0].length); }
   // (T326 Etrata: "That player loses the game if they own three or more exiled cards with hit counters on them": the data's
   // condition holds the "if", read/branch.js owns_exiled_ctr)
-  if (c.tail && !/^,? then each player (?:gains|loses) \d+ life$/.test(c.tail) && !(hasCond && /^if they own (?:\w+) or more exiled cards with [a-z]+ counters on them$/.test(c.tail))) return null;
+  if (c.tail && !/^,? then each player (?:gains|loses) \d+ life$/.test(c.tail) && !(hasCond && /^if they own (?:\w+) or more exiled cards with [a-z]+ counters on them$/.test(c.tail)) && !(hasCond && /^if the ring has tempted you \w+ or more times this game$/.test(c.tail))) return null;
   if (!(m = SUBJ.exec(s))) return null;
   const subj = m[1], before = s.slice(0, m.index + m[0].length - m[1].length);
   // a condition before the subject ("if you don't, ", "then if it has no oil counters on it, ", an intervening "if"): the data
@@ -48,7 +48,8 @@ function readWords(c, hasCond) {
   let rd = null;
   if (subj === 'you') rd = { who: 'you' };
   else if (/^(?:that|the) player$/.test(subj)) rd = { who: 'that' };
-  else if (subj === 'enchanted player') rd = { who: 'enchanted' };   // e2 (Sinner's Judgment): the player this Aura enchants (effects.js)
+  else if (subj === 'enchanted player') rd = { who: 'enchanted' };
+  else if (subj === 'its owner' && hasCond) rd = { who: 'owner_it' };   // T326 (The Deck of Many Things: "When that creature dies, its owner loses the game": the dead creature's owner, effects.js)   // e2 (Sinner's Judgment): the player this Aura enchants (effects.js)
   else if ((m = /^target (opponent|player)$/.exec(subj))) rd = { who: 'target_' + m[1] };
   else if (/^each player (?:this creature|~) attacked this turn$/.test(subj)) rd = { who: 'attacked_by_src' };   // T326 (Angel of Destiny): Game#combatPhase records o.atkOpps
   else if ((m = /^each (opponent|player)$/.exec(subj))) rd = { who: m[1] === 'opponent' ? 'opps' : 'all' };
@@ -68,10 +69,27 @@ function read(e, a, def, hasCond) {
   if (pm) { const rd = { who: 'you', when: 'your_next_upkeep', pact: pm[1].toUpperCase(), key: 'pact|' + pm[1] + '|' + def.name }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   const own = lc(e.text);
   let s = VERB.test(own) ? own : '';
+  // c5c34c (Frodo, Sauron's Bane): a granted "Whenever …, that player loses the game if the Ring has tempted you four or more times
+  // this game. Otherwise, …" (the data files the loss with no words, under the grant): the quoted ability's own words
+  if (!s && a && a.text) { const qm = /"(whenever [^"]*?\blose(?:s)? the game if the ring has tempted you \w+ or more times this game\.[^"]*)"/.exec(lc(a.text)); if (qm) s = qm[1]; }
   if (!s && a && a.text) { const t = lc(a.text).replace(/"[^"]*"/g, x => (VERB.test(lc(own)) ? x : x.slice(1, -1))); s = t; }
   const cond = !!hasCond || !!e.condition || !!(a && ((a.trigger && a.trigger.condition) || a.condition)) || !!(a && (a.effects || []).some(x => x && x.op === 'branch' && x.condition && (x.sub || []).includes(e)));   // (e2 Sinner's Judgment: the branch it is under holds the "if")
   const key = s + '|' + cond + '|' + ((def && def.name) || '');
   if (e.rd && (e.rd.key === key || e.rd.pact)) return e.rd;
+  // trip3 (Vessel of the All-Consuming): "Whenever this creature deals damage to a player, if it has dealt 10 or more damage to that
+  // player this turn, they lose the game.": they are that player (the trigger's condition: read/branch.js self_dealt_pl)
+  if (/^they lose the game\.?$/.test(own) && a && a.trigger && a.trigger.event === 'deals_damage' && /^whenever (?:this creature|~) deals damage to a player, if it has dealt \w+ or more damage to that player this turn, they lose the game\.?$/.test(lc(a.text).trim())) {
+    const rd = { who: 'that', when: null, key };
+    Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd;
+  }
+  // c5c34c (Alchemist's Gambit): "Take an extra turn after this one. During that turn, damage can't be prevented. [At the beginning of
+  // that turn's end step, you lose the game.]" with the loss in a cleave card's square brackets: those words (cast for its cleave
+  // cost, cards.js cleaveDef removes them: no loss, rd.cleavedOut)
+  if (!VERB.test(own) && def && (def.alternative || []).some(x => x && x.name === 'cleave')) {
+    const bm = /\[(at the beginning of that turn's end step, you lose the game)\.?\]/.exec(s);
+    if (bm) s = bm[1];
+  }
+  if (!VERB.test(own) && def && def.cleaved && /\btake an extra turn after this one\./.test(s) && !/\blose the game\b/.test(s)) { const rd0 = { who: 'you', cleavedOut: true, key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0; }
   const c = s ? clauseOf(s + (/\.$/.test(s) ? '' : '.')) : null;
   // the same words twice in one ability (two modes): one reading
   const rd = (c && readWords(c, cond)) || { unread: s || lc(a && a.text) || '(no words)' };

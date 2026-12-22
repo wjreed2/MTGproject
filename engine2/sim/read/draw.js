@@ -209,6 +209,7 @@ function read(e, a, def, where, cl, bw, effs) {
   if (!e || e.op !== 'draw') return null;
   const text = norm(e.text), at = norm(a && a.text);
   const key = text + '|' + JSON.stringify(e.n || null) + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_from || '') + '|' + at.length;
+  if (/^and draw three cards$/.test(text.trim()) && /\bthat player chooses target player who has more cards in hand than they do and is their opponent\. the first player may discard their hand and draw three cards\b/.test(at)) return (e.rd = { key, form: 'by', by: 'oath', who: null, may: false, n: null });   // c5 (Oath of Scholars: read/discard.js oath_hand draws)
   if (e.rdBy === 'search_library') return (e.rd = { key, form: 'by', by: e.rdBy, who: null, may: false, n: null });
   if (/^you draw a card for each land card put into a graveyard this way\.?$/.test(text.trim()) && require('./modal').WASTEWAKER.test(at.replace(/\s+/g, ' '))) return (e.rd = { key, form: 'by', by: 'modal', who: null, may: false, n: null });   // e2 (Eumidian Wastewaker: the modal 'disc_or_sac_both' draws)
   if (e.rdBy === 'tuck') return (e.rd = { key, form: 'by', by: e.rdBy, who: null, may: false, n: null });   // e2 (Vendilion Clique: read/tuck.js hand_pick draws for that player only when a card went)   // T101: a search's split did it (read/search_library.js)
@@ -235,6 +236,9 @@ function read(e, a, def, where, cl, bw, effs) {
     } }
   // T326 (Goliath Hatchery): "choose a creature you control, then draw cards equal to its total toxic value" (702.164b): the
   // controller chooses one as it resolves (pilot chooseCreatures 'stat_toxic'), the count its Game#toxicTotal (effects.js drawCount)
+  // c5 (Baleful Stare): "Target opponent reveals their hand. You draw a card for each Mountain and red card in it.": each card in the
+  // revealed hand that is a Mountain or is red, counted once (effects.js drawCount rd.mtnRed: the reveal's target player, ctx.tpNow)
+  if ((t === '' || t === 'you draw a card for each mountain and red card in it') && /^target opponent reveals their hand\. you draw a card for each mountain and red card in it\.?$/.test(lc(at).trim())) { rd.who = 'you'; rd.mtnRed = true; return rd; }
   if (t === 'choose a creature you control, then draw cards equal to its total toxic value') { rd.who = 'you'; rd.chooseToxic = true; return rd; }
   // T326 (Pain's Reward): "… The high bidder loses life equal to the high bid and draws four cards.": the high bidder of the auction
   // the lose_life before it ran (read/lose_life.js 'bid_any', effects.js ctx.bidWinner)
@@ -253,6 +257,7 @@ function read(e, a, def, where, cl, bw, effs) {
     // T326 (Leader, Super-Genius): "If a creature you control would connive, instead you draw a card, then that creature connives.":
     // effects.js connive draws one for each such permanent its controller has first (connivePre)
     if (CONNIVE_PRE.test(lc(at).trim())) { rd.form = 'by'; rd.by = 'connive'; return rd; }
+    if (cryptOf(at)) { rd.form = 'by'; rd.by = 'crypt'; return rd; }
     if (a && !require('../rules').classifyReplacement({ a })) rd.unread = 'draw replacement not modelled (M1): ' + lc(at).slice(0, 80);
     return rd;
   }
@@ -308,13 +313,18 @@ function read(e, a, def, where, cl, bw, effs) {
     return rd; }
   // T19: a wordless draw after "look at the top card of your library. If it's a <kind> card, you may reveal it and put it into
   // your hand" (Sarinth Steelseeker): that card, put into the hand, not drawn
-  if (!t && e.n && e.n.kind === 'fixed' && e.n.value === 1 && /\blook at the top card of your library\. if it'?s an? [a-z ]+? card, you may reveal it and put it into your hand\b/.test(lc(at))) { rd.form = 'to_hand'; rd.who = 'you'; rd.zone = 'library'; rd.anaphor = 'it'; rd.afterReveal = true; return rd; }
+  if (!t && e.n && e.n.kind === 'fixed' && e.n.value === 1 && /\blook at the top card of your library\. if (?:it'?s an? [a-z ]+? card|it shares a card type with that permanent), you may reveal (?:it|that card) and put it into your hand\b/.test(lc(at))) { rd.form = 'to_hand';   /* (c5c34c: Amareth, the Lustrous's shares-a-type check) */ rd.who = 'you'; rd.zone = 'library'; rd.anaphor = 'it'; rd.afterReveal = true; return rd; }
   // T326 (Believe): a wordless draw after "Look at the top card of your library. You may put it onto the battlefield if it's a <kind>
   // card. If you don't, put it into your hand.": that card (still on top: the look's ctx.revealed), put into the hand, not drawn
   if (!t && e.n && e.n.kind === 'fixed' && e.n.value === 1 && /\blook at the top card of your library\. you may put it onto the battlefield if it'?s an? [a-z ]+? card\. if you don'?t, put it into your hand\b/.test(lc(at))) { rd.form = 'to_hand'; rd.who = 'you'; rd.zone = 'library'; return rd; }
   // T326 (Manifold Insights): "Starting with the next opponent in turn order, each opponent chooses a different nonland card from
   // among them. Put the chosen cards into your hand and the rest on the bottom of your library in a random order." (effects.js
   // drawToHand eachOppPick: one card each, opponents in turn order; the rest to the bottom, shuffled)
+  // c5 (Sword-Point Diplomacy): "For each of those cards, put that card into your hand unless any opponent pays 3 life.": card by
+  // card, the opponents in turn order may pay (the first who does keeps it out; it stays for "the rest") (effects.js eachUnlessLife)
+  { const sm = /^for each of those cards, put that card into your hand unless any opponent pays (\w+) life$/.exec(t);
+    const num = require('./clauses').num;
+    if (sm && num(sm[1]) != null && e.condition && /^unless any opponent pays \w+ life$/i.test(String(e.condition.text || '').trim())) { rd.form = 'to_hand'; rd.who = 'you'; rd.zone = 'library'; rd.eachUnlessLife = num(sm[1]); rd.condRead = true; return rd; } }
   if (/^starting with the next opponent in turn order, each opponent chooses a different nonland card from among them\. put the chosen cards into your hand and the rest on the bottom of your library in a random order$/.test(t)) {
     rd.form = 'to_hand'; rd.who = 'you'; rd.zone = 'library'; rd.eachOppPick = 'nonland'; return rd; }
   if (e.zone_from === 'library' || e.zone_from === 'exile' || TO_HAND.test(t) || /^(?:the rest|one pile|that pile)$/.test(formula)) {
@@ -399,9 +409,12 @@ function read(e, a, def, where, cl, bw, effs) {
   if (w && w.chooserPick) rd.chooserPick = w.chooserPick;
   if (rd.chooser && e.condition && /\bmay have (?:you|them|that player|target \w+) draw\b/.test(lc(e.condition.text))) rd.condRead = true;
   // the amount: the data's n, unless it is missing or only a name
-  const named = !e.n || (e.n.kind === 'variable' && /^(?:cycling|[a-z]*cycling|draw a card|a card|draw|draws a card)$/.test(formula));
+  const addOne = !!(e.n && e.n.kind === 'variable' && formula === 'an additional card' && /\bdraw an additional card\b/.test(lc(at)));   // (T326, Monastery Siege)
+  const named = !e.n || (e.n.kind === 'variable' && /^(?:cycling|[a-z]*cycling|draw a card|a card|draw|draws a card)$/.test(formula)) || addOne;
   let amt = cycling ? { n: { kind: 'fixed', value: 1 } } : amountOf(words || own);
   if (!amt && named && formula) amt = amountOf('draw ' + formula.replace(/^draw /, ''));
+  // T326 (Monastery Siege): "draw an additional card" in the draw step, filed as a variable amount: one card more, the trigger's draw
+  if (!amt && addOne) amt = { n: { kind: 'fixed', value: 1 } };
   if (amt && amt.upTo != null) rd.upTo = amt.upTo;
   if (amt && amt.diff || /^(?:cards )?equal to the difference$|^the difference$/.test(formula)) {
     const ab = bw + ' ' + lc(at);
@@ -568,6 +581,9 @@ function markAttacker(def) {
   }
 }
 const parse0 = parse;
+// c5c34c (Breathstealer's Crypt): each player's draw, revealed; a creature card is discarded unless its drawer pays N life (Game#draw cryptOf)
+const CRYPT = /^if a player would draw a card, instead they draw a card and reveal it\. if it'?s a creature card, that player discards it unless they pay (\d+) life\.?$/;
+const cryptOf = at => { const m = CRYPT.exec(String(at || '').toLowerCase().trim()); return m ? { life: +m[1] } : null; };
 const CONNIVE_PRE = /^if a creature you control would connive, instead you draw a card, then that creature connives\.?$/;
 /** T326: how many "If a creature you control would connive, instead you draw a card, then …" a permanent has (0 or 1). */
 function connivePre(def) {
@@ -575,4 +591,4 @@ function connivePre(def) {
   if (def._connivePre === undefined) { let n = 0; for (const r of def.replacements || []) if (r && r.a && CONNIVE_PRE.test(lc(r.a.text).trim())) n++; try { Object.defineProperty(def, '_connivePre', { value: n, enumerable: false }); } catch (_) { return n; } }
   return def._connivePre;
 }
-module.exports = { parse: def => { const r = parse0(def); markAttacker(def); return r; }, read, clauses, body, whoOf, connivePre };
+module.exports = { parse: def => { const r = parse0(def); markAttacker(def); return r; }, read, clauses, body, whoOf, connivePre, cryptOf };

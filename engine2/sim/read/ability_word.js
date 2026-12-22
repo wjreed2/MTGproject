@@ -67,7 +67,7 @@ const COND = /\b(activate only if|as long as|if|unless) ((?:(?!\bif\b)[^,.;])+)/
 // this spell); strive's cost as Game striveCost reads it.
 const CONVERGE = /\b(?:for each|the number of) colou?rs? of mana spent to cast (?:it|that spell|this spell)\b/i;
 const STRIVE = /costs? (?:\{[^}]+\})+ more to cast for each target beyond the first/i;
-const STRIVE_OPS = new Set(['destroy', 'exile', 'bounce', 'tuck', 'put_counter', 'gain_control']);   // (T326 batch K: gain_control, Harness by Force)
+const STRIVE_OPS = new Set(['destroy', 'exile', 'bounce', 'tuck', 'put_counter', 'gain_control', 'restriction']);   // (T326 Blinding Flare: restriction, effects.js restrictionTargets)   // (T326 batch K: gain_control, Harness by Force)
 const AWB = require('./trigger_gains_ability_word_bonus');
 const RA = require('./activated');
 const UNDERGROWTH = /\b(?:the number of|for each) creature cards? in your graveyard\b/i;
@@ -124,9 +124,12 @@ function lineUnread(def, word, line) {
     // whileCtl), not a condition of the line
     if (kind === 'as long as' && /^they control it$/i.test(words) && /\bit'?s goaded for as long as they control it\b/i.test(body)
       && [def].concat(def.backDef || []).some(d => (d.triggers || []).concat(d.statics || [], d.activated || []).some(r => r && r.a && (r.a.effects || []).some(e => e && e.op === 'goad' && e.rd && !e.rd.unread && e.rd.whileCtl)))) continue;
+    // c5c34c (Chief Montgomery Scott): "It enters with X additional +1/+1 counters on it if it's a creature and X additional charge counters
+    // on it if it's a Spacecraft": each counter step's own condition (the data's put_counter conditions, read by the branch part)
+    if (kind === 'if' && /^it'?s a creature and x additional charge counters on it$/i.test(words) && /\bit enters with x additional \+1\/\+1 counters on it if it'?s a creature and x additional charge counters on it if it'?s a spacecraft\b/i.test(body)) continue;
     // T97: "You may play that card for as long as it remains exiled" (Valakut Exploration): a play permission's duration, read by
     // read/play_from_zone.js (rd.dur 'exiled'), not a condition
-    if (kind === 'as long as' && /^(?:it|they|that card|those cards) remains? exiled$/i.test(words) && /\b(?:play|cast) (?:it|them|that card|those cards) for as long as\b/i.test(body)) continue;
+    if (kind === 'as long as' && /^(?:it|they|that card|those cards) remains? exiled$/i.test(words) && /\b(?:play|cast) (?:it|them|that card|those cards|the chosen cards) for as long as\b/i.test(body)) continue;   // (e3 Ensign Pavel Chekov: "the chosen cards")
     // T326 (The Wondrous Wasp: "Wasp's Sting — When ~ enters, tap up to one target creature. It loses all abilities for as long as ~
     // remains on the battlefield."): the loss's own duration, read with it (read/restriction.js loses_abilities), not a condition
     if (kind === 'as long as' && /\bloses all abilities for as long as\b/i.test(body) && (/^this creature remains on the battlefield$/i.test(words) || (nameRe && new RegExp('^' + esc(nm) + ' remains on the battlefield$', 'i').test(words)))) {
@@ -151,6 +154,9 @@ function lineUnread(def, word, line) {
     // e2 (Galactus: "Insatiable Hunger — ~ attacks … each combat if able unless you control a creature named …"): the line is a
     // card-level rule read/restriction.js reads whole, its "unless" with it (cardRead's when): not a branch's condition
     if (/^if able unless /i.test(t) && (def.restrictions || []).some(r => r && normKey(String(r.text || '').replace(new RegExp('^' + esc(word) + ' — ', 'i'), '')) === normKey(body) && (() => { const rd = require('./restriction').cardRead(r, def); return !!(rd && !rd.unread && rd.must && rd.must.when); })())) continue;
+    // c5c34c (Ultra Magnus, Armored Carrier): "attacking creatures you control gain …. If those creatures have total power 8 or greater":
+    // those are the attacking creatures you control (cards.js puts those words in the data's condition)
+    if (/^if those creatures have total power \d+ or greater$/i.test(t) && /\battacking creatures you control gain [^.]*\. if those creatures have total power \d+ or greater\b/i.test(body)) t = t.replace(/^if those creatures/i, 'if attacking creatures you control');
     if (!RB.isRead({ text: t })) return t;
   }
   // K8b: "… instead <step>, then <step>" (Precognitive Perception's "instead scry 3, then draw three cards"): the data's branch
@@ -207,7 +213,9 @@ function lineUnread(def, word, line) {
   // (read/trigger_gains_ability_word_bonus.js unlocksRoom; Game#unlock emits it)
   if (word === 'eerie' && /\band whenever you fully unlock a room\b/i.test(body) && !(def.triggers || []).some(r => AWB.unlocksRoom(r))) return 'eerie: the unlock head is not read: ' + body.slice(0, 80);
   // P53c converge (the colours of mana spent: filter.js quantity, Game#settleSpent obj.spentAs): the amount must be the form it counts
-  if (word === 'converge' && !CONVERGE.test(body)) return 'converge: ' + body.slice(0, 80);
+  // (c5c34c Sundering Archaic: the target's "with mana value less than or equal to the number of colors of mana spent to cast this creature",
+  // filter.js eats it against the permanent's own spentAs)
+  if (word === 'converge' && !CONVERGE.test(body) && !/\bwith mana value less than or equal to the number of colou?rs of mana spent to cast this creature\b/i.test(body)) return 'converge: ' + body.slice(0, 80);
   // P53c strive (an additional cost per target beyond the first: Game#castable striveCost over def.additional)
   if (word === 'strive' && !(striveOf(def) && STRIVE.test(body))) return 'strive: ' + body.slice(0, 80);
   if (word === 'strive') {   // the targets paid for: only the ops that count ctx.src.striveTargets (effects.js removal, put_counter)
@@ -222,7 +230,10 @@ function lineUnread(def, word, line) {
     // "those target creatures", the pump's own targets: effects.js grant hosts priorAim)
     const pumpOk = tgt && tgt.op === 'pump' && rest.every(e => (e.op === 'grant_keyword' && e.rd && e.rd.afterPump && !e.rd.unread) || (e.op === 'grant_ability' && /^those (?:target )?creatures$/i.test(String((e.target.object && e.target.object.text) || '').trim())));
     const gaOk = tgt && tgt.op === 'grant_ability' && !rest.length && tgt.rd && tgt.rd.form === 'trigger' && tgt.rd.hostIs === 'target';
-    if (tgt && !STRIVE_OPS.has(tgt.op) && !pumpOk && !gaOk && !(tgt.op === 'clone' && tgt.rd && tgt.rd.multi === 'strive')) return 'strive: ' + tgt.op + ' does not count the targets paid for';
+    // c5 (Phalanx Formation): "Any number of target creatures each gain double strike until end of turn": a plain grant on its own
+    // targets (effects.js grant_keyword through ownTargets, which takes as many as were paid for)
+    const gkOk = tgt && tgt.op === 'grant_keyword' && !rest.length && (() => { let r = null; try { r = require('./grant_keyword').read(tgt, null, def); } catch (_) { r = null; } return !!(r && r.form === 'plain' && !r.unread); })();
+    if (tgt && !STRIVE_OPS.has(tgt.op) && !pumpOk && !gaOk && !gkOk && !(tgt.op === 'clone' && tgt.rd && (tgt.rd.multi === 'strive' || tgt.rd.form === 'targets_become'))) return 'strive: ' + tgt.op + ' does not count the targets paid for';
   }
   // P53d channel (207.2c): "Channel — {cost}, Discard this card: …" is an activated ability that works from the hand (cards.js
   // def.handAbilities; read/activated.js rd.zone 'hand', its "This ability costs {1} less …" rd.cut; Game#handActivatable)
@@ -245,9 +256,13 @@ function lineUnread(def, word, line) {
   // activated ability ("Imprint — {T}: Exile target artifact card from a graveyard") read by read/activated.js. What the other
   // lines do with "the exiled card" is their own effects' parts (linked abilities, 607).
   if (word === 'imprint') {
-    const r = recOf(def, line, ['triggers', 'activated', 'manaAbilities']);
+    // (ea806f, Dermotaxi: "Imprint — As this Vehicle enters, exile a creature card from a graveyard": a replacement read/replacement.js
+    // classifies (enter_exile_gy))
+    { const rr = recOf(def, line, ['replacements']); if (rr) return require('./replacement').classify(rr.r) ? null : 'imprint: replacement not read: ' + body.slice(0, 80); }
+    const r = recOf(def, line, ['triggers', 'activated', 'manaAbilities', 'replacements']);
     if (!r) return 'imprint: no ability for: ' + body.slice(0, 80);
-    if (r.kind === 'triggers') {
+    if (r.kind === 'replacements') { const rr = require('./replacement').read(r.r, def); if (rr && rr.unread) return 'imprint: ' + String(rr.unread).slice(0, 80); }   // (trip3 Dermotaxi: "As this Vehicle enters, exile …")
+    else if (r.kind === 'triggers') {
       const ev = r.r.a.trigger && r.r.a.trigger.event; let rd = null;
       try { rd = require('./trigger_' + ev).read(r.r, def); } catch (_) { return 'imprint filed as ' + ev + ': ' + body.slice(0, 80); }
       if (rd && rd.unread) return 'imprint head: ' + String(rd.unread).slice(0, 80);
@@ -291,7 +306,7 @@ function lineUnread(def, word, line) {
   }
   // POOLB chroma: only the two counts filter.js quantity reads (mana symbols of a colour in the mana costs of permanents you
   // control / of cards in your graveyard); 'in its mana cost' (per object), 'the revealed cards', 'the sacrificed creature' are unread
-  if (word === 'chroma' && !/\b(?:the number of|for each) (?:white|blue|black|red|green) mana symbols? in the mana costs? of (?:permanents you control|cards in your graveyard)\b/i.test(body)) return 'chroma: ' + body.slice(0, 80);
+  if (word === 'chroma' && !/\b(?:the number of|for each) (?:white|blue|black|red|green) mana symbols? in the mana costs? of (?:permanents you control|cards in your graveyard|the revealed cards)\b/i.test(body) && !/^each creature you control gets \+1\/\+1 for each (?:white|blue|black|red|green) mana symbol in its mana cost\.?$/i.test(body.trim())) return 'chroma: ' + body.slice(0, 80);
   if (word === 'fathomless descent' && !/\bthe number of permanent cards in your graveyard\b/i.test(body)) return 'fathomless descent: ' + body.slice(0, 80);
   // a static pump whose X the layers cannot count (Game#statics records 'static pump with a formula' only while playing: Song of
   // Stupefaction's 'Enchanted permanent gets -X/-0'): unread here so the lock sees it (T85: read/amount.js defineX now writes
@@ -403,6 +418,9 @@ function labelOf(def, k) {
     // 701.38 voting: read/vote.js reads the vote and every use of it; anything else about votes is a silent wrong card otherwise
     // T69: a vote read whole by read/vote.js (effects.js voteAt casts it); any other voting words stay a gap
     if (/\bvot(?:e|es|ed|ing)\b/i.test(body)) { const V = require('./vote').of(body); if (!V || V.unread) { unread = w + ': voting is not modelled: ' + (V && V.unread ? V.unread : body).slice(0, 80); break; } }
+    // trip3 (Tolabow, Loch Rascal: "Rulebreaker — If ~ is your commander, …, and your deck can have any basic land cards"): a
+    // deck-building rule (read/restriction.js DECK_RULE), nothing in play
+    if (require('./restriction').selfStaticRead(line, def)) continue;
     const u = lineUnread(def, w, line);   // every condition in the line read by read/branch.js
     if (u) { unread = w + ': ' + u; break; }
     const key = normKey(body);
@@ -414,6 +432,9 @@ function labelOf(def, k) {
       // (after a newline or a sentence's end: Groundswell's record is one line; an "instead" of more than one step is not one the
       // engine replaces whole (effects.js runList: one step for one step): not read, unless each step replaces its own (manySteps))
       for (const a2 of d.abilities || []) { const at2 = String((a2 && a2.text) || ''); if ((a2 && a2.effects || []).some((e, i, es) => e && e.op === 'branch' && e.text && !(/\binstead\.?$/i.test(String(e.text)) && [].concat(e.sub || []).length !== 1 && !manySteps(es, i)) && normKey(String(e.text).replace(head, '')) === key && at2.length > String(e.text).length && new RegExp('(?:\\n|[.!] )' + esc(String(e.text)) + '$').test(at2))) hit = true; }
+      // (T326 Mysteries of the Deep: the branch filed with no words of its own: its condition and its one step, "…, draw three cards instead")
+      for (const a2 of d.abilities || []) { const at2 = String((a2 && a2.text) || ''); if ((a2 && a2.effects || []).some(e => { if (!e || e.op !== 'branch' || e.text || !e.condition || !e.condition.text || [].concat(e.sub || []).length !== 1 || !e.sub[0] || !e.sub[0].text) return false;
+        const t2 = String(e.condition.text).trim() + ', ' + String(e.sub[0].text).trim().replace(/\.$/, ''); return normKey(t2) === key && new RegExp('\\n' + esc(w) + ' \u2014 ' + esc(t2) + '\\.?$', 'i').test(at2); })) hit = true; }
       // T326 (Nothic: "Weird Insight — When this creature dies, roll a d20." over its result rows): the record holds the line
       // and the die rows under it (read/roll_die.js reads them)
       for (const kind of REC_KINDS) for (const r of d[kind] || []) { const ls = String((r && r.a && r.a.text) || '').split('\n'); if (ls.length > 1 && normKey(ls[0].replace(head, '')) === key && /\broll a d\d+\.?$/i.test(ls[0].trim()) && ls.slice(1).every(x => require('./roll_die').rangeOf(x))) hit = true; }

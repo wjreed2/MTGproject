@@ -119,6 +119,7 @@ const BY_KEYWORD = [
 ];
 
 const SWAP = /^(?:[^:"]*:\s+)?choose target (artifact|creature|enchantment|permanent) a player controls and target \1 card in that player'?s graveyard\. if both targets are still legal as this ability resolves, that player simultaneously sacrifices the \1 and returns the \1 card to the battlefield\.?$/;
+function nm0(def) { return def && def.name ? lc(String(def.name).split(' // ')[0]) : null; }
 function read(e, a, def, cl) {
   if (!e || e.op !== 'sacrifice_forced') return null;
   const own = lc(e.text).replace(/\.$/, '');
@@ -126,6 +127,15 @@ function read(e, a, def, cl) {
   const f0 = (e.target && e.target.object) || null;
   const key = own + '|' + at.length + '|' + ((e.target && e.target.who) || '') + '|' + JSON.stringify(f0 || null).length + '|' + String((e.condition && e.condition.text) || '').length + '|' + JSON.stringify(e.n || null);
   if (e.rd && (e.rd.key === key || (e.rd.form && e.rd.own === own && own))) return e.rd;
+  // T326 (Nettlevine Blight: Enchanted permanent has "At the beginning of your end step, sacrifice this permanent and attach Nettlevine
+  // Blight to a creature or land you control."): the holder sacrificed, then the Aura granting it moved onto one of that player's
+  // creatures or lands (chosen, not targeted: 303.4f) before it would go to the graveyard (effects.js 'self_move_grantor'; the attach
+  // under it is this reading's)
+  { const w0 = own || at.trim().replace(/^at the beginning of your end step, /, '').replace(/\.$/, '');
+    const m = /^sacrifice this permanent and attach (?!it\b|this\b)([a-z0-9' ,-]+?) to an? (creature or land|creature|land|permanent) you control$/.exec(w0);
+    if (m && a && Array.isArray(a.effects) && def && lc(def.name) === m[1].trim()) {
+      for (const x of a.effects) if (x && x !== e && x.op === 'attach') try { Object.defineProperty(x, 'rdBy', { value: 'sacrifice_forced', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+      e.rd = { key, own, words: w0, form: 'self_move_grantor', onto: m[2].split(' or ') }; return e.rd; } }
   // T82: words another part's reader plays (read/copy_permanent.js: the quoted ability of a token copy's exception, Electroduplicate)
   if (e.rdBy) { e.rd = { key, own, words: own, form: 'by', by: e.rdBy }; return e.rd; }
   // e2 (Whims of the Fates): "Starting with you, each player separates all permanents they control into three piles. Then each player
@@ -146,6 +156,16 @@ function read(e, a, def, cl) {
   if (/(?:^|— )each opponent sacrifices an? (creature|artifact|enchantment|nonland permanent|permanent) of their choice unless they discard a card\.?$/.test(at.trim()) && e.target && e.target.who === 'each_opponent') {
     const k = /each opponent sacrifices an? ([a-z ]+?) of their choice unless/.exec(at)[1];
     e.rd = { key, own, words: own, form: 'sac_unless_discard', who: 'each_opponent', kind: k }; return e.rd; }
+  // e3 (Rishadan Brigand): "each opponent sacrifices a permanent of their choice unless they pay {3}.": each opponent chooses which
+  // (effects.js 'sac_unless_discard' with rd.payN: the mana tax in place of the discard)
+  if (/(?:^|, )each opponent sacrifices an? (creature|artifact|enchantment|nonland permanent|permanent) of their choice unless they pay \{(\d+)\}\.?$/.test(at.trim()) && e.target && e.target.who === 'each_opponent') {
+    const m = /each opponent sacrifices an? ([a-z ]+?) of their choice unless they pay \{(\d+)\}/.exec(at);
+    e.rd = { key, own, words: own, form: 'sac_unless_discard', who: 'each_opponent', kind: m[1], payN: +m[2], condRead: true }; return e.rd; }
+  // e3 (Oath of Lim-Dûl): "Whenever you lose life, for each 1 life you lost, sacrifice a permanent other than this enchantment unless
+  // you discard a card.": once each time the repeat runs (read/repeat_for_each.js 'count'), you choose: a permanent other than
+  // this one, or a card discarded (effects.js 'sac_unless_discard', rd.who 'you', notSrc)
+  if (!own && /^whenever you lose life, for each 1 life you lost, sacrifice a permanent other than (?:this enchantment|~) unless you discard a card\.?$/.test(at.trim())) {
+    e.rd = { key, own, words: own, form: 'sac_unless_discard', who: 'you', kind: 'permanent', notSrc: true, condRead: true }; return e.rd; }
   // T326 (Possessed Portal): "At the beginning of each end step, each player sacrifices a permanent of their choice unless they
   // discard a card.": every player, the same choice (rd.who 'each_player')
   if (/^at the beginning of each end step, each player sacrifices an? (creature|artifact|enchantment|nonland permanent|permanent) of their choice unless they discard a card\.?$/.test(at.trim()) && e.target && e.target.who === 'each_player') {
@@ -175,10 +195,20 @@ function read(e, a, def, cl) {
 const own0 = e => /\bsacrific/.test(lc(e.text));
 function classify(e, rd, w0, at, def, a) {
   let w = w0;
+  // e3 (Lord of Tresserhorn): "you lose 2 life, you sacrifice two creatures, and target opponent draws two cards": a list of clauses,
+  // each its own effect's (lose_life, draw): this one is the sacrifice
+  { const wb = w.replace(/^when [^,]+ enters, /, ''), parts = /^[^,]+(?:, [^,]+)+$/.test(wb) ? wb.split(/, (?:and )?/) : null, sp = parts && parts.filter(x => /\bsacrific/.test(x));
+    if (sp && sp.length === 1 && parts.length >= 3 && !own0(e) && parts.every(x => x === sp[0] || /^(?:you|target opponent|target player|each opponent) (?:lose|loses|draw|draws|gain|gains|discard|discards)\b/.test(x))) w = sp[0]; }
   const f0 = (e.target && e.target.object) || null, who0 = (e.target && e.target.who) || null;
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { if (rd.mvIf && form !== 'that' && form !== 'unread') { rd.unread = 'mana value condition: ' + w; form = 'unread'; } rd.form = form; Object.assign(rd, extra || {}); return rd; };   // (T326 mvIf: read for the anaphor only)
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // e3 (Global Ruin): "Each player chooses from the lands they control a land of each basic land type, then sacrifices the rest":
+  // each keeps at most one land per basic land type (one land may stand for several), the rest go (effects.js keep_basic_types)
+  if (/^each player chooses from the lands they control a land of each basic land type, then sacrifices the rest$/.test(w)) return set('keep_basic_types', { who: 'each_player' });
+  // e3 (World Queller): "you may choose a card type. If you do, each player sacrifices a permanent of their choice of that type": the
+  // choice is this effect's (effects.js chosen_type_each: the AI picks a type its opponents have and it lacks, else none)
+  if (/^each player sacrifices a permanent of their choice of that type$/.test(w) && /\byou may choose a card type\. if you do, each player sacrifices a permanent of their choice of that type\b/.test(at)) return set('chosen_type_each', { who: 'each_player' });
   rd.when = 'now';
   // e2 (Pox): "… then sacrifices a third of the creatures they control of their choice, then sacrifices a third of the lands they control
   // of their choice. Round up each time.": each player, a third of that kind, rounded up (effects.js amount rd.third)
@@ -189,6 +219,12 @@ function classify(e, rd, w0, at, def, a) {
   // still legal as this ability resolves, that player simultaneously sacrifices the artifact and returns the artifact card to the
   // battlefield." (Goblin Welder): both targets this effect's own (effects.js 'swap'); the reanimate beside it is this one's
   { const m = SWAP.exec(at.replace(/\s+/g, ' ').trim()); if (m) return set('swap', { type: m[1] }); }
+  // T326 (Shape Anew): "The controller of target artifact sacrifices it, then reveals cards … until they reveal an artifact card": the
+  // reveal is the next step's own (read/reveal.js another player's until)
+  if (a && Array.isArray(a.effects) && (a.effects[a.effects.indexOf(e) + 1] || {}).op === 'reveal') w = w.replace(/^the controller of target ([a-z]+) sacrifices it, then reveals cards from the top of their library until they reveal an? [a-z]+ card$/, "target $1's controller sacrifices it");
+  // c5 (Tyrannical Pitlord): "When this creature leaves the battlefield, sacrifice the chosen creature." the creature chosen as it
+  // entered ("As this creature enters, choose another creature you control": Game#_entered obj.chosenPerm), if still that object
+  if (/^(?:when this creature leaves the battlefield, )?sacrifice the chosen creature$/.test(w) && def && require('./choose').enterChoices(def).some(c => c && c.kind === 'own_creature')) return set('chosen_perm');
   // T326 (Fatal Grudge): "each opponent chooses a permanent they control that … and sacrifices it": the same as "each opponent sacrifices a permanent that …"
   w = w.replace(/^each opponent chooses (an? [a-z]+) they control( that shares a card type with the sacrificed permanent) and sacrifices it$/, 'each opponent sacrifices $1$2');
   // T326 (Goblin Assassin): "each player flips a coin. each player whose coin comes up tails sacrifices a creature of their choice":
@@ -196,6 +232,12 @@ function classify(e, rd, w0, at, def, a) {
   if (/\beach player flips a coin\. each player whose coin comes up tails sacrifices a creature of their choice$/.test(w)) return set('choose', { who: 'each_player', n: 1, any: false, half: null, f: { types: ['creature'], controller: null }, coinTails: true, condRead: true });
   // T326 (Desolation): "each player who tapped a land for mana this turn sacrifices a land of their choice": only those players
   // (effects.js rd.landMana: Game#manaTapped landManaKey)
+  // c5 (Tectonic Hellion): "Whenever this creature attacks, each player who controls the most lands sacrifices two lands of their
+  // choice": only those players, counted as it resolves (effects.js rd.mostLands)
+  if (/^(?:whenever this creature attacks, )?each player who controls the most lands sacrifices two lands of their choice$/.test(w)) return set('choose', { who: 'each_player', n: 2, any: false, half: null, f: { types: ['land'], controller: null }, mostLands: true, condRead: true });
+  // c5c34c (Natural Balance): "Each player who controls six or more lands chooses five lands they control and sacrifices the rest.": each
+  // player keeps five lands (one with five or fewer keeps them all, so the condition is the keep's own: condRead)
+  if (/^chooses five lands they control and sacrifices the rest\.?$/.test(w) && /^each player who controls six or more lands chooses five lands they control and sacrifices the rest\. each player who controls four or fewer lands may search\b/.test(at.trim()) && e.condition && /^each player who controls six or more lands$/i.test(String(e.condition.text || '').trim())) return set('rest', { who: 'each_player', keep: { n: 5 }, f: { types: ['land'] }, condRead: true });
   if (/^each player who tapped a land for mana this turn sacrifices a land of their choice$/.test(w)) return set('choose', { who: 'each_player', n: 1, any: false, half: null, f: { types: ['land'], controller: null }, landMana: true, condRead: true });
   // T326 (Greed's Gambit): "… you discard a card, lose 2 life, and sacrifice a creature" / "you discard three cards, lose 6
   // life, and sacrifice three creatures": the sacrifice is the list's last part (the discard and the life loss are their own effects)
@@ -210,6 +252,11 @@ function classify(e, rd, w0, at, def, a) {
   // T326 (Journey to the Lost City): "Put all permanent cards exiled with this enchantment onto the battlefield, then sacrifice it":
   // "it" is this permanent (the put's cards are "them")
   if (who0 === 'you' && /^(?:then )?sacrifice it$/.test(w) && /\bput all permanent cards exiled with this (enchantment|artifact|creature) onto the battlefield, then sacrifice it\b/.test(at)) return set('self', { who: 'you' });
+  // c5 (Lunar Force): "sacrifice this enchantment and counter that spell": the sacrifice half (the counter is read/counter_spell.js 'that')
+  if (who0 === 'you' && /^(?:when(?:ever)? an opponent casts a spell, )?sacrifice this enchantment and counter that spell$/.test(w) && /^when(?:ever)? an opponent casts a spell, sacrifice this enchantment and counter that spell\.?$/.test(lc(at).trim())) return set('self', { who: 'you' });
+  // trip3 (Second Chance): "sacrifice this enchantment and take an extra turn after this one": the source; the turn is the
+  // extra_turn beside it (its own words), as the data files it
+  if (who0 === 'you' && /^(?:(?:at the beginning of|when|whenever) [^.]*?, )?sacrifice (?:this (?:enchantment|artifact|creature)|~) and take an extra turn after this one$/.test(w) && ((a && a.effects) || []).some(x => x && x.op === 'extra_turn')) return set('self', { who: 'you' });
   // T326 (Doom Foretold): "If that player can't, they discard a card, …, then you sacrifice this enchantment": the list's last part
   if (/^if that player can'?t, they discard a card, [^.]*, then you sacrifice this enchantment$/.test(w)) return set('self', { who: 'you' });
   // Braids, Arisen Nightmare (effects.js braidsEnd reads the whole ability)
@@ -228,6 +275,15 @@ function classify(e, rd, w0, at, def, a) {
   if (a && a.kind === 'ward_like' && /^ward—sacrifice\b/.test(at.trim()) && require('./ward').printedLines(String(def && def.text || '')).length) return set('by', { by: 'ward' });
   // a keyword's own reminder text
   for (const [re, k] of BY_KEYWORD) if (re.test(w) || ((!w || (a && a.kind === 'replacement')) && re.test(at))) return set('by', { by: k });
+  // e3 (Land Equilibrium): the replacement's sacrifice is Game#_entered's (read/replacement.js land_equilibrium)
+  if (a && a.kind === 'replacement' && require('./replacement').LAND_EQ.test(lc(at).trim().replace(/\.$/, ''))) return set('by', { by: 'land_equilibrium' });
+  // e3 (Overlaid Terrain): "As this enchantment enters, sacrifice all lands you control.": run as it enters (read/replacement.js
+  // enters_sac_all, Game#_simpleReplacement), the plain sacrifice of all of them
+  { const m = a && a.kind === 'replacement' ? /^as (?:this (?:enchantment|artifact|creature|permanent)|~) enters, (sacrifice all (?:lands|creatures|artifacts|enchantments) you control)\.?$/.exec(lc(at).trim()) : null;
+    if (m) return classify(e, rd, m[1], m[1], def, null); }
+  // e3 (Crackling Emergence, Harmonious Emergence): "If enchanted land would be destroyed, instead sacrifice this Aura and that land
+  // gains indestructible until end of turn": Game#umbraSave (auraSaveOf), the grant_keyword beside it that replacement's too
+  if (a && a.kind === 'replacement' && auraSaveOf(def)) { for (const x of (a.effects || [])) if (x && x.op === 'grant_keyword' && /^that (?:land|creature|permanent) gains indestructible until end of turn$/.test(lc(x.text).trim())) x.rdBy = 'sacrifice_forced'; return set('by', { by: 'aura_save' }); }
   // a replacement's "instead" (rules.js) is not a sacrifice that runs
   if (a && a.kind === 'replacement') return unread('replacement: ' + (w || at));
 
@@ -239,6 +295,9 @@ function classify(e, rd, w0, at, def, a) {
   // controlled by the player who controls the fewest, then sacrifices the rest. Players discard cards and sacrifice creatures the
   // same way.": each keeps as many as the player with the fewest has (keep.fewest, counted before anyone sacrifices); the lands
   // first, the creatures after the discard (read/discard.js keep 'fewest')
+  // e3 (Balancing Act): the same with permanents ("… a number of permanents they control equal to the number of permanents controlled
+  // by the player who controls the fewest, then sacrifices the rest. Each player discards cards the same way."): every permanent
+  if (/^each player chooses a number of permanents they control equal to the number of permanents controlled by the player who controls the fewest, then sacrifices the rest\.?$/.test(w)) return set('rest', { who: 'each_player', keep: { fewest: true }, f: { types: ['permanent'] } });
   if (/\beach player chooses a number of lands they control equal to the number of lands controlled by the player who controls the fewest, then sacrifices the rest\b/.test(at)) {
     if (/^each player chooses a number of lands they control (?:equal to the number of lands controlled by the player who controls the fewest, then|and) sacrifices the rest\.?$/.test(w)) return set('rest', { who: 'each_player', keep: { fewest: true }, f: { types: ['land'] } });
     if (/^players (?:discard cards and )?sacrifice creatures the same way\.?$|^players sacrifice creatures and discard cards the same way\.?$/.test(w)) return set('rest', { who: 'each_player', keep: { fewest: true }, f: { types: ['creature'] } });
@@ -265,10 +324,11 @@ function classify(e, rd, w0, at, def, a) {
       let m;
       if ((m = /each player chooses any number of creatures they control with total power (\d+) or less, then sacrifices all other creatures they control/.exec(s)))
         return set('rest', { who: 'each_player', keep: { power: +m[1] }, f: { types: ['creature'] } });
-      if ((m = /each player chooses (an? [a-z, ]+?) from among the nonland permanents they control, then sacrifices the rest/.exec(s))) {
-        const kinds = m[1].split(/,\s*(?:and\s+)?|\s+and\s+/).map(x => x.replace(/^an?\s+/, '').trim()).filter(Boolean);
+      // (trip3 Ajani, Nacatl Avenger: "Each opponent chooses …": each opponent)
+      if ((m = /(each player|each opponent) chooses (an? [a-z, ]+?) from among the nonland permanents they control, then sacrifices the rest/.exec(s))) {
+        const kinds = m[2].split(/,\s*(?:and\s+)?|\s+and\s+/).map(x => x.replace(/^an?\s+/, '').trim()).filter(Boolean);
         if (!kinds.every(k => TYPES.includes(k))) return unread(s);
-        return set('rest', { who: 'each_player', keep: { kinds, chooser: yourChoice ? 'you' : undefined }, f: { types: ['permanent'], text: 'nonland' } });
+        return set('rest', { who: m[1].replace(' ', '_'), keep: { kinds, chooser: yourChoice ? 'you' : undefined }, f: { types: ['permanent'], text: 'nonland' } });
       }
       // T326 (Cataclysm): "each player chooses from among the permanents they control an artifact, a creature, an enchantment, and a
       // land, then sacrifices the rest": one of each kind kept, every other permanent sacrificed
@@ -279,6 +339,10 @@ function classify(e, rd, w0, at, def, a) {
       }
       if ((m = /each player chooses an? (creature|planeswalker)(?: or (creature|planeswalker))? they control, then sacrifices the rest/.exec(s)))
         return set('rest', { who: 'each_player', keep: { n: 1, oneOf: true }, f: { types: [m[1], m[2]].filter(Boolean) } });
+      // T326 (Global Ruin): "each player chooses from the lands they control a land of each basic land type, then sacrifices the rest":
+      // as a party's, one land per basic land type kept (a land of two types keeps one place)
+      if (/\beach player chooses from the lands they control a land of each basic land type, then sacrifices the rest/.test(s))
+        return set('rest', { who: 'each_player', keep: { subs: ['plains', 'island', 'swamp', 'mountain', 'forest'] }, f: { types: ['land'] } });
       if (/\beach player chooses a party from among creatures they control, then sacrifices the rest/.test(s))
         return set('rest', { who: 'each_player', keep: { subs: ['cleric', 'rogue', 'warrior', 'wizard'] }, f: { types: ['creature'] } });
       if ((m = /\b(that player|target player|target opponent|each player|each opponent) chooses (up to )?(\w+) ([a-z ]+?) they control,? then sacrifices the rest/.exec(s))) {
@@ -324,9 +388,13 @@ function classify(e, rd, w0, at, def, a) {
   if (Array.isArray(e.sub) && e.sub.length && /\. if you do, [^.]+$/.test(w)) { w = w.replace(/\. if you do, [^.]+$/, ''); rd.ifDoSub = true; }
   // ---- lead-ins the flow reads, and timing ----
   w = w.replace(/^(?:if you do|if they do|when you do|then|and|if you lose the flip|if you win the flip|otherwise),? /, '').replace(/^(?:then )/, '');
+  // T326 (To the Slaughter): "Delirium — If …, instead that player sacrifices …": the branch's sacrifice in place of the one before it (runList's instead)
+  if (/^instead (?:that player|each player|each opponent|target player|target opponent) sacrifices\b/.test(w)) { w = w.slice(8); rd.instead = true; }
+  // (and "sacrifices a creature and a planeswalker of their choice": one of each kind, effects.js eachKinds)
+  { const ek = /\bsacrifices? an? ([a-z]+) and an? ([a-z]+) of their choice$/.exec(w); if (ek && ek[1] !== ek[2] && TYPES.includes(ek[1]) && TYPES.includes(ek[2])) rd.eachKinds = [ek[1], ek[2]]; }
   if (/^if [^,]+, (?:you may )?(?:[a-z' ]+ )?sacrific/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
   // a trigger head left in the clause ("at the beginning of your upkeep, sacrifice this creature")
-  w = w.replace(/^(?:when|whenever|at the beginning of|at end of)\b[^,]*, (?:if [^,]*, )?(?=(?:you may |then )?(?:sacrific\w*|each|target|that|its|any|defending|you|enchanted)\b)/, '');
+  w = w.replace(/^(?:when|whenever|at the beginning of(?! (?:the|your) next (?:end step|upkeep|cleanup step), )|at end of)\b[^,]*, (?:if [^,]*, )?(?=(?:you may |then )?(?:sacrific\w*|each|target|that|its|any|defending|you|enchanted)\b)/, '');
   // T326: "Sacrifice it at the beginning of the next end step if it has mana value 3 or less" (Angrath, the Flame-Chained):
   // the condition is checked as it is sacrificed (rd.mvIf { op, n }: effects.js, the anaphor form)
   { const mm = / if it has mana value (\d+) or (less|greater|more)$/.exec(w);
@@ -352,6 +420,9 @@ function classify(e, rd, w0, at, def, a) {
     if (um0) return unread('punisher: ' + w); }
   // "unless …" is the flow's (runList reads the condition / oppTax); keep the clause before it
   { const um = / unless (.+)$/.exec(w); if (um) { rd.unless = um[1]; w = w.slice(0, um.index); } }
+  // T326 (Tariff): "… unless they pay that creature's mana cost": the chosen creature's own cost, paid by its controller instead (effects.js
+  // sacrifice_forced rd.payOwnCost; the AI pays when it can)
+  if (rd.unless && /^they pay that creature'?s mana cost$/.test(rd.unless.trim())) { rd.payOwnCost = true; rd.condRead = true; delete rd.unless; }
   if (rd.unless && /\bthat creature'?s mana cost\b/.test(rd.unless)) return unread('punisher: ' + w + ' unless ' + rd.unless);   // Tariff: the sacrificed creature's own cost (P33)
   if (/\bunless\b/.test(cond) && !rd.unless) rd.unless = cond.replace(/^unless /, '');
   // a second action the data holds as its own effect ("sacrifice it and draw two cards", "…, then draw a card")
@@ -394,6 +465,12 @@ function classify(e, rd, w0, at, def, a) {
   for (const [re, k] of WHO) { const m = re.exec(w); if (m) { who = k; rd.may = !!m[1]; rest = w.slice(m[0].length); break; } }
   // e2 (Canoptek Wraith): "you may pay {3} and sacrifice it" on the creature's own trigger: the mana is paid, then it is sacrificed
   // (effects.js sacrifice_forced 'self' payFirst); "if you do" after it holds only when both were done
+  // T326 (Three Dog, Galaxy News DJ): "Whenever you attack, you may pay {2} and sacrifice an Aura attached to ~. When you sacrifice an
+  // Aura this way, …": the mana, then one Aura attached to this permanent (effects.js sacrifice_forced 'attached_aura'; ctx.sacAura for the
+  // reflexive part, read/repeat_for_each.js sac_aura_each)
+  { const pm = /^(?:you may )?(?:pay ((?:\{[0-9wubrgc]\})+) and )?sacrifice an aura attached to ([^.]+)$/.exec(w);
+    const cm = a && a.trigger && /^whenever you attack, you may pay ((?:\{[0-9wubrgc]\})+) and sacrifice an aura attached to ([^.]+)\. when you sacrifice an aura this way, /.exec(at);
+    if (pm && cm && (pm[2] === cm[2]) && [nm0(def), nm0(def) && nm0(def).split(/,| the | of /)[0].trim(), '~', 'this creature'].includes(pm[2])) return set('attached_aura', { who: 'you', may: true, payFirst: cm[1].toUpperCase() }); }
   { const pm = /^(?:you may )?pay ((?:\{[0-9wubrgc]\})+) and sacrifice (?:it|this creature)$/.exec(w); if (pm && a && a.trigger && /\byou may pay /.test(lc(a.text))) return set('self', { who: 'you', may: true, payFirst: pm[1].toUpperCase() }); }
   // T217: "you may sacrifice two Blood tokens. If you do, …" (Strefan): an optional sacrifice of more than one is done whole or not
   // at all (with one Blood token you can't choose to sacrifice two, so "if you do" is false): rd.whole
@@ -423,7 +500,7 @@ function classify(e, rd, w0, at, def, a) {
   if (SELF_NOUN.test(rest) || /^(?:her|him)$/.test(rest) || (nm && (rest === nm || rest === short))) return set('self', { who });
   // "sacrifice enchanted creature" / "equipped creature": the permanent this Aura or Equipment is attached to
   if (/^(?:enchanted|equipped) (?:creature|permanent|land|artifact)$/.test(rest)) return set('that', { who, of: 'host' });
-  { const am = /^(it|them|that creature|that token|those tokens|the token|the tokens|the creature|those creatures|that permanent|those permanents|that land|those lands|that artifact|the copy|that card)$/.exec(rest);
+  { const am = /^(it|them|that creature|that token|those tokens|the token|the tokens|the creature|those creatures|that permanent|those permanents|that land|those lands|that artifact|the copy|that card|all tokens created this way)$/.exec(rest);   // (T326 Stangg, Echo Warrior: "all tokens created this way", the ability's tokens, ctx.last)
     if (am) {
       const base = rd.granted || at, before = base.slice(0, Math.max(0, base.indexOf(w.slice(0, 14))));
       const made = /\bcreates?\b|\bputs? [^.]*onto the battlefield\b|\breturns? [^.]*to the battlefield\b|\bgains? control\b|\bexchange control\b/.test(before) && !/\bthis aura leaves\b|\bthis enchantment leaves\b/.test(before);
@@ -523,6 +600,10 @@ function classify(e, rd, w0, at, def, a) {
     const K = { artifacts: { types: ['artifact'] }, enchantments: { types: ['enchantment'] }, creatures: { types: ['creature'] }, lands: { types: ['land'] }, 'nonbasic lands': { types: ['land'], text: 'nonbasic' }, planeswalkers: { types: ['planeswalker'] }, tokens: { token: true } };
     const ws = lm ? lm[1].split(/,\s*/).filter(Boolean).concat([lm[2]]) : null;
     if (ws && ws.length >= 3 && ws.every(x => K[x]) && (!f0 || !f0.text || /sacrific|,|\bunrestricted\)/.test(lc(f0.text)) || !f0.types)) return set(all ? 'all' : 'choose', { who, n, any, half, f: { types: ['permanent'], controller: who === 'you' ? 'you' : null }, anyOf: ws.map(x => K[x]) }); }
+  // trip3 (West Wind Avatar): "a token or a land": a permanent of either kind (anyOf, the K kinds above)
+  { const tm = /^(token|land|creature|artifact|enchantment|planeswalker) or an? (token|land|creature|artifact|enchantment|planeswalker)$/.exec(rest);
+    const K1 = { token: { token: true }, land: { types: ['land'] }, creature: { types: ['creature'] }, artifact: { types: ['artifact'] }, enchantment: { types: ['enchantment'] }, planeswalker: { types: ['planeswalker'] } };
+    if (tm && tm[1] !== tm[2] && n != null) return set(all ? 'all' : 'choose', { who, n, any, half, f: { types: ['permanent'], controller: who === 'you' ? 'you' : null }, anyOf: [K1[tm[1]], K1[tm[2]]] }); }
   // the filter: the data's object when it says what kind, else the noun
   let f;
   const fromNoun = nounFilter(rest);
@@ -559,7 +640,12 @@ function walkAbility(a, def) {
     // T217: the effect's own words that only end the clause ("a creature of their choice", Savra): the clause that holds them
     // (not the trigger's own "whenever you sacrifice …" sentence before it)
     { const own = lc(e.text).replace(/\.$/, ''); const j = own && !/\bsacrific/.test(own) ? cl.findIndex((x, q) => !used.has(q) && x.includes(own) && /\bsacrifices? /.test(x.split(own)[0].split(/, /).pop() || '')) : -1; if (j >= 0) { used.add(j); c = cl[j]; } }
-    if (c == null && !/\bsacrific/.test(lc(e.text))) { while (k < cl.length && used.has(k)) k++; if (k < cl.length) { used.add(k); c = cl[k++]; } }
+    // T326 (Ashling, the Limitless): an effect with no words whose next clause is the trigger's own "whenever you sacrifice …, <no
+    // sacrifice>" sentence: the first later clause that does sacrifice ("… sacrifice it unless you pay {W}{U}{B}{R}{G}")
+    if (c == null && !/\bsacrific/.test(lc(e.text))) { while (k < cl.length && used.has(k)) k++;
+      const body = x => x.replace(/^(?:when|whenever)\b[^,]*, /, '');
+      if (k < cl.length && /^whenever you sacrifice\b/.test(cl[k]) && !/\bsacrific/.test(body(cl[k]))) { const j = cl.findIndex((x, q) => q > k && !used.has(q) && /\bsacrific/.test(body(x))); if (j >= 0) { used.add(j); c = cl[j]; } }
+      if (c == null && k < cl.length) { used.add(k); c = cl[k++]; } }
     read(e, a, def, c);
     // "Each player chooses …, then sacrifices the rest": the choose before it is this sacrifice's (it says what is kept)
     const rd = e.rd, pv = list[list.indexOf(e) - 1];
@@ -589,6 +675,8 @@ const PROTECT = [
   [/^(?:this (?:artifact|creature|permanent|enchantment|land)|~) can'?t be sacrificed\.?$/, () => ({ self: true })],
   [/\bcan'?t be sacrificed\b/, (s, nm) => (nm && [nm, short(nm)].some(x => x && new RegExp('^' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b[^."]*\\bcan\'?t be sacrificed\\b').test(s)) ? { self: true } : null)],
   [/^spells and abilities your opponents control can'?t cause you to sacrifice permanents\.?$/, () => ({ fromOpps: true })],
+  // trip3 (Tamiyo, Collector of Tales): "… can't cause you to discard cards or sacrifice permanents" (Game#discard: noOppDiscard)
+  [/^spells and abilities your opponents control can'?t cause you to discard cards or sacrifice permanents\.?$/, () => ({ fromOpps: true, noOppDiscard: true })],
   // T326 (Quark, Humble Proprietor): "You can't sacrifice Treasure tokens." (Game#cantSacYours: neither as a cost nor to an effect)
   [/^you can'?t sacrifice treasure tokens\.?$/, () => ({ yourTreasures: true })],
   // T36: "Triggered abilities you control can't cause you to sacrifice or exile creature tokens you control." (The Master,
@@ -625,4 +713,8 @@ function protectLine(text, def) {
   return PROTECT.some(([re, fn]) => re.test(s) && !!fn(s, nm));
 }
 
-module.exports = { SWAP, parse, read, clausesOf, nounFilter, protectOf, protectLine, END_TOKENS };
+/** e3: the Aura's "If enchanted <land/creature/permanent> would be destroyed, instead sacrifice this Aura and that <noun> gains
+ *  indestructible until end of turn" replacement (Game#umbraSave), or null. */
+const AURA_SAVE = /^if enchanted (land|creature|permanent) would be destroyed, instead sacrifice (?:this aura|~) and that (?:land|creature|permanent) gains indestructible until end of turn\.?$/;
+function auraSaveOf(def) { for (const r of (def && def.replacements) || []) { const m = r && r.a && AURA_SAVE.exec(lc(r.a.text).trim()); if (m) return { noun: m[1] }; } return null; }
+module.exports = { SWAP, parse, read, clausesOf, nounFilter, protectOf, protectLine, END_TOKENS, auraSaveOf };

@@ -134,6 +134,16 @@ function read(e, a, def, cl) {
   const words = (/\bdiscard/.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
   const rd = { key, own, words, form: null };
   e.rd = rd;
+  // T326 (Phantasmagorian: "When you cast this spell, any player may discard three cards. If a player does, counter Phantasmagorian."):
+  // each player in turn order may discard N; one who does makes the "if a player does" after it true (effects.js 'any_may')
+  { const m = /^any player may discard (\w+) cards$/.exec(words.trim()); if (m && num(m[1])) { rd.form = 'any_may'; rd.n = num(m[1]); return rd; } }
+  // c5 (Nebuchadnezzar): "Then that player discards all cards with that name revealed this way.": the named cards among those the reveal
+  // before it showed (effects.js discardOp 'named_revealed')
+  if (/^(?:then )?that player discards all cards with that name revealed this way$/.test(own.trim()) && /\bchoose a card name\. target opponent reveals x cards at random from their hand\b/.test(at)) { rd.form = 'named_revealed'; rd.who = 'that'; return rd; }
+  // c5 (Oath of Scholars): "that player chooses target player who has more cards in hand than they do and is their opponent. The
+  // first player may discard their hand and draw three cards.": the upkeep's player, if such an opponent; the draw is this one's
+  // (effects.js discardOp 'oath_hand'; read/draw.js by 'oath')
+  if (/^that player chooses target player who has more cards in hand than they do and is their opponent\. the first player may discard their hand$/.test(own.trim())) { rd.form = 'oath_hand'; rd.who = 'that'; rd.may = true; rd.n = 3; return rd; }
   classify(e, rd, words, at, def, a);
   return rd;
 }
@@ -165,6 +175,12 @@ function classify(e, rd, w0, at, def, a) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   rd.when = 'now';
+  // e3e415 (Phantasmagorian): "any player may discard three cards. If a player does, …": each player in turn order may discard that
+  // many; one who does stops it (effects.js discard 'any_may'; "if a player does" is ctx.prevDid)
+  { const am = /^any player may discard (two|three|four|five|\d+) cards$/.exec(lc(e.text || '').trim().replace(/\.$/, ''));
+    if (am) return set('any_may', { n: ({ two: 2, three: 3, four: 4, five: 5 })[am[1]] || +am[1] }); }
+  // c5 (Noxious Vapors): "… then discards all other nonland cards": read/reveal.js 'vapors' does it
+  if (/^(?:then )?(?:each player )?discards all other nonland cards$/.test(lc(e.text || '').trim().replace(/\.$/, '')) && /\bchooses one card of each colou?r from it, then discards all other nonland cards\b/.test(lc((a && a.text) || ''))) return set('by', { by: 'reveal' });
   // T326 (Harness Infinity): "Exchange your hand and graveyard." filed as a discard and a return: the return does the exchange (no
   // card is discarded: read/reanimate.js 'exchange_zones')
   if (/^exchange your (?:hand|graveyard|library) and (?:hand|graveyard|library)\.?$/.test(lc(e.text).trim()) && a && (a.effects || []).some(x => x && x !== e && x.op === 'return_from_gy' && /^exchange your\b/i.test(String(x.text || '').trim()))) return set('by', { by: 'exchange_zones' });
@@ -183,6 +199,7 @@ function classify(e, rd, w0, at, def, a) {
   // a replacement's "instead" (Mox Diamond's "discard a land card instead", Library of Leng): not a discard that runs here
   if (a && a.kind === 'replacement' && oppDiscardLine(at)) return set('by', { by: 'replacement' });   // Game#discard (oppDiscardOf)
   if (a && a.kind === 'replacement' && LENG.test(lc(at).trim())) return set('by', { by: 'replacement' });   // e2: Game#discard (lengOf)
+  if (a && a.kind === 'replacement' && require('./draw').cryptOf(at)) return set('by', { by: 'replacement' });   // c5c34c (Breathstealer's Crypt): Game#draw
   if (a && a.kind === 'replacement') return unread('replacement: ' + (w || at));
   // "… connives" / "recruit" / "learn" whose discard the data kept as a plain effect of its own (read/draw.js did not claim it):
   // the reminder text is the reading ("draw a card, then discard a card"; learn's "discard a card to draw a card" is its mode)
@@ -203,6 +220,12 @@ function classify(e, rd, w0, at, def, a) {
   for (let k = 0; k < 2; k++) {
   w = w.replace(/^\+ (?:\{[^}]+\})+ — /, '').replace(/^if [^,]+, instead /, '').replace(/^(?:if you do|if they do|then|and|instead),? /, '').replace(/^if [^,]+, (?=(?:you )?(?:may )?draw\b|(?:that|target) player reveals\b)/, '');
   w = w.replace(/^(target opponent|target player|that player|each opponent) reveals their hand and (?=discards\b)/, '$1 ');
+  // trip3 (Unscrupulous Agent: "target opponent exiles a card from their hand"): a discard of their choice that goes to exile instead
+  // (not a discard: no discard event; effects.js discardNow rd.toExile)
+  if (/^(target opponent|target player) exiles a card from their hand$/.test(w)) { w = w.replace(/ exiles a card from their hand$/, ' discards a card'); rd.toExile = true; }
+  // c5 (Bladecoil Serpent): "for each {B}{B} spent to cast it, each opponent discards a card": a card per pair, the data's amount (e.n;
+  // read/amount.js pairSpent)
+  if (/^for each \{([wubrg])\}\{\1\} spent to cast it, each opponent discards a card$/.test(w) && e.n && e.n.kind === 'variable') { w = 'each opponent discards a card for each'; rd.pairSpent = true; }
   // T344 (Wheel of Misfortune): "each player who didn't choose the lowest number discards their hand": the players are the
   // repeat's (read/repeat_for_each.js bid_seats: effects.js discardSeats keeps only them), the discard is each one's whole hand
   if (/\bdeterm\w* the highest and lowest numbers\b/.test(at)) w = w.replace(/^each player who didn'?t choose the (?:lowest|highest) number (?=discards\b)/, 'each player ');
@@ -392,6 +415,9 @@ function classify(e, rd, w0, at, def, a) {
   if ((m = /^half (?:the )?cards in (?:their|your) hand(?:, rounded (up|down))?$/.exec(rest))) return set('n', { who, n: null, half: m[1] || (/\bround (up|down) each time\b/.exec(at || '') || [])[1] || 'down' });
   // T163: "Choose a color. … discards all cards of that color" (Persecute, Crosis), "Choose a nonland card name. … discards all
   // cards with that name" (Cabal Therapy): chosen as it resolves (effects.js discardNow), only when the ability says what is chosen
+  // c5 (Tsabo's Decree): "Choose a creature type. Target player reveals their hand and discards all creature cards of that type.": the
+  // type the choose step before it named (ctx.chosenType; effects.js discardNow chosenF)
+  if (/^all creature cards of that type$/.test(rest) && /\bchoose a creature type\b/.test(at)) return set('all_kind', { who, f: { types: ['creature'], chosenType: true } });
   if ((m = /^all cards (of that colou?r|with that name)$/.exec(rest))) {
     if (/colou?r$/.test(m[1])) { if (!/\bchoose a colou?r\b/.test(at)) return unread(w); return set('all_kind', { who, f: { chosenColour: true } }); }
     const nm = /\bchoose a (nonland )?card name\b/.exec(at); if (!nm) return unread(w);
@@ -399,6 +425,9 @@ function classify(e, rd, w0, at, def, a) {
   }
   // T326: "Whenever you cast a Spirit or Arcane spell, target player reveals their hand and discards all cards with that spell's
   // mana value" (Infernal Kirin): the cast spell's mana value as it resolves (effects.js discardNow, filter.js quantity)
+  // T326 (Void): "Choose a number. … discards all nonland cards with mana value equal to the number": the number the choose step named
+  { const vm = /^all ([a-z]+ )?cards with mana value equal to (?:the|that|the chosen) number$/.exec(rest);
+    if (vm && /^choose a number\. /.test(at)) { const f = vm[1] ? cardKind(vm[1].trim()) : {}; if (f == null) return unread(w); return set('all_kind', { who, f: Object.assign({}, f, { chosenMv: true }) }); } }
   if (/^all cards with that spell'?s mana value$/.test(rest) && a && a.trigger && a.trigger.event === 'cast_spell') return set('all_kind', { who, f: { evtMv: true } });
   if ((m = /^all ([a-z ,-]+?) cards?(?: in (?:their|your) hand)?$/.exec(rest))) {
     const f = cardKind(m[1]); if (f == null || !Object.keys(f).length) return unread(w);
@@ -407,6 +436,7 @@ function classify(e, rd, w0, at, def, a) {
   if (/^(?:it|that card)$/.test(rest)) return set('it', { who });
   // T219: "you may discard one or more land cards. When you do, …" (Loamcrafter Faun): any number, none meaning you did not
   if ((m = /^one or more ([a-z ,-]*?) ?cards$/.exec(rest)) && who === 'you' && rd.may) { const f = m[1] ? cardKind(m[1]) : {}; if (f == null) return unread(w); return set('n', { who, n: null, any: true, anyNumber: true, f: Object.keys(f).length ? f : null }); }   // (anyNumber: the data's amount 'one or more' is this choice, not a count)
+  if (/^any number of cards at random$/.test(rest) && who === 'you') return set('n', { who, n: null, any: true, random: true });   // trip3 (Rites of Initiation): how many is chosen, which ones are random (pilot.js chooseRandomDiscardN)
   if ((m = /^any number of ([a-z ,-]*?) ?cards?$/.exec(rest))) { const f = m[1] ? cardKind(m[1]) : {}; if (f == null) return unread(w); return set('n', { who, n: null, any: true, f: Object.keys(f).length ? f : null }); }
   if ((m = new RegExp('^(up to )?(' + NUMW + ') ([a-z ,-]*?) ?cards?( at random)?$').exec(rest))) {
     const nWord = m[2];

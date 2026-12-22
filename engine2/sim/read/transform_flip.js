@@ -29,12 +29,18 @@ const RULES = [
   [new RegExp('^(?:exile (?:' + SELF + '|it), )?(?:then )?return (' + SELF + '|it) to the battlefield \\(front face up\\)$'),
     (m, c) => ({ form: 'return', from: /^exile /.test(c) ? 'exile' : 'moved', what: m[1] === 'it' ? 'it' : 'self', tapped: false, ctl: 'owner', front: true })],
   [/^transformed$/, () => ({ form: 'return', from: 'moved', what: 'it', tapped: false, ctl: 'owner', rider: true })],
+  [/^flipped$/, () => ({ form: 'return', from: 'moved', what: 'it', tapped: false, ctl: 'owner', rider: true, flip: true })],   // trip3 (Homura): "return it to the battlefield flipped" (read/reanimate.js flipped: effects.js putBack)
   // e2 (Esper Origins): "exile it, then put it onto the battlefield transformed under its owner's control" (the exile is its own step)
   [new RegExp('^(?:then )?put (' + SELF + '|it) onto the battlefield (tapped and )?transformed under (your|its owner\'s) control$'),
     m => ({ form: 'return', from: 'moved', what: m[1] === 'it' ? 'it' : 'self', tapped: !!m[2], ctl: m[3] === 'your' ? 'you' : 'owner' })],
   // e2 (Aang, at the Crossroads): "transform Aang at the beginning of the next upkeep": a delayed trigger (603.7) about this object
   [new RegExp('^(?:then )?transform ' + SELF + ' at the beginning of the next upkeep$'), () => ({ form: 'transform', may: false, scope: { k: 'self' }, then: null, later: 'upkeep' })],
+  // c5 (Ultra Magnus, Tactician; Slicer, High-Speed Antagonist): "convert ~ / it at end of combat": a delayed trigger at the end of this
+  // combat about this object ("it": the source of its own trigger)
+  [new RegExp('^(?:then )?(?:transform|convert) (?:' + SELF + '|it) at end of combat$'), () => ({ form: 'transform', may: false, scope: { k: 'self' }, then: null, later: 'combat' })],
   // transform / convert
+  // c5 (Blaster, Morale Booster): "If ~ has no +1/+1 counters on it, convert it.": "it" is the permanent the condition is about, itself
+  [new RegExp('^if ' + SELF + ' has no [a-z+/0-9-]+ counters on it, (?:transform|convert) it$'), () => ({ form: 'transform', may: false, scope: { k: 'self' }, then: null })],
   [new RegExp('^(?:then )?(you may )?(?:transform|convert) (' + SELF + '|it|him|her|that (?:creature|permanent|artifact|land))(?:, then untap it)?$'),
     (m, c) => ({ form: 'transform', may: !!m[1], scope: { k: new RegExp('^' + SELF + '$').test(m[2]) ? 'self' : 'it' }, then: /then untap it$/.test(c) ? 'untap' : null })],
   [/^(?:then )?(you may )?(?:transform|convert) (?:(up to one|any number of|all|each) )?(?:(another|other) )?(target )?([a-z -]+?)( you control)?$/,
@@ -59,6 +65,13 @@ const RULES = [
   [/^(you may )?turn target (creature|permanent)( an opponent controls| you don't control)? face down\. it's an? (\d+)\/(\d+) ((?:[a-z]+ )*?)(artifact )?creature\.?$/,
     (m, c, e) => (e.target && e.target.object ? { form: 'face_down', may: !!m[1], scope: { k: 'target', filter: e.target.object, n: 1, opp: !!m[3] },
       as: { pt: m[4] + '/' + m[5], subs: m[6].trim() ? m[6].trim().split(' ') : [], artifact: !!m[7] } } : null)],
+  // trip3 (Weaver of Lies): "turn any number of target creatures with morph abilities other than this creature face down": targets
+  // with morph or megamorph (702.37b), not this one (effects.js face_down 'target', n 'any', morph)
+  // e3 (Master of the Veil): "you may turn target creature with a morph ability face down": one such target (effects.js the Weaver form, n 1)
+  [/^(you may )?turn target creature with a morph ability face down$/, (m, c, e) => (e.target && e.target.object ? { form: 'face_down', may: !!m[1] || !!e.target.up_to, scope: { k: 'target', filter: { types: ['creature'] }, n: 1, morph: true } } : null)],   // (the data's "you may": up_to)
+  [/^turn any number of target creatures with morph abilities other than this creature face down$/, (m, c, e) => (e.target && e.target.object ? { form: 'face_down', may: false, scope: { k: 'target', filter: { types: ['creature'] }, n: 'any', morph: true, other: true } } : null)],
+  // T326 (Backslide): "Turn target creature with a morph ability face down." (the same, one target; this creature allowed)
+  [/^turn target creature with a morph ability face down$/, (m, c, e) => (e.target && e.target.object ? { form: 'face_down', may: false, scope: { k: 'target', filter: { types: ['creature'] }, n: 1, morph: true, other: false } } : null)],
   // day and night
   [/^(?:it )?becomes? (day|night)$/, m => ({ form: 'daynight', day: m[1] === 'day' })],
 ];
@@ -89,8 +102,24 @@ function branchCond(a, e) { let hit = null; const walk = es => { for (const x of
 function readOne(e, a, def) {
   const t = (a.text || '').length;
   const own = norm(e.text || '', def), whole = lc(a.text || '');
+  // T326 (Dominating Licid): a Licid's "loses this ability and becomes an Aura enchantment with enchant creature" filed as a transform:
+  // read/change_type.js's 'licid' (effects.js transform_flip hands it to change_type's licid)
+  { const end = a && a.kind === 'activated' && /^this creature loses this ability and becomes an aura enchantment with enchant creature\.?$/.test(lc(e.text || '').trim()) ? require('./change_type').licidEnd(a) : null;
+    if (end) return { form: 'licid', endCost: end, _t: t }; }
+  // trip3 (meld, 701.42): "[then] meld them into <name>." after "exile them", with "you both own and control" in the ability: the pair is
+  // exiled and melded into one permanent (effects.js transform_flip 'meld', Game#meld); the exile before it is this one's (claimed)
+  { const mm = /^(?:then )?meld them into (.+?)\.?$/i.exec(String(e.text || '').trim());
+    const pm = mm && /\ban? (creature|artifact|land) named (.+?)(?:, (?:exile them|you may pay)\b| are attacking\b)/i.exec(String(a.text || ''));
+    if (mm && pm && /\byou both own and control\b/.test(whole)) {
+      walk(a.effects, x => { if (x !== e && x.op === 'exile' && (/^(?:exile them)?$/i.test(String(x.text || '').trim()) || /^if you both own and control\b/i.test(String(x.text || '').trim()))) Object.defineProperty(x, 'rdBy', { value: 'transform_flip', enumerable: false, configurable: true, writable: true }); });
+      return { form: 'meld', into: mm[1].trim(), kind: pm[1].toLowerCase(), partner: pm[2].trim(), attacking: /\bare attacking\b/.test(whole), tappedAttacking: /\bit enters tapped and attacking\b/.test(whole), _t: t };
+    } }
+  if (/^you may turn this creature face down$/.test(own) && /^at the beginning of your upkeep, you may turn this creature face down\.?$/.test(whole.trim())) return { form: 'face_down', upkeepSelf: true, may: /^you may /.test(own), _t: t };   // T326 (Vesuvan Shapeshifter): Game#turnFaceDown
   if (/^this (?:case|~) becomes solved$/.test(own) && def && (def.subtypes || []).includes('Case')) return { form: 'solve', _t: t };   // e2 (the Cases: cards.js's solve record, 719.3b)
   for (const [re, by] of BY) if (re.test(own) || (!own && re.test(whole))) return { form: 'by', by, _t: t };
+  // trip3 (Radiant Grace): "When enchanted creature dies, return this card to the battlefield transformed under your control attached to
+  // target opponent.": the return (read/reanimate.js attachOpp; effects.js gyReturn 'self') puts it back with its back face up
+  if (/^when enchanted creature dies, return this card to the battlefield transformed under your control attached to target opponent\.?$/.test(whole.trim()) && (a.effects || []).some(x => x && x.op === 'return_from_gy')) return { form: 'by', by: 'reanimate', _t: t };
   // T326 (Vengeful Strangler): "return it to the battlefield transformed under your control attached to target …": the return
   // (read/reanimate.js rd.attachedTo 'target') puts the card back with its back face up; nothing of its own
   if (require('./reanimate').dfcAttachTarget(a) && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; const r = require('./reanimate').readIn(x, a, def); return !!r && r.attachedTo === 'target' && r.transformed; })) return { form: 'by', by: 'reanimate', _t: t };
@@ -121,6 +150,8 @@ function readOne(e, a, def) {
   }
   // T326 (Azor's Gateway): "…, you gain 5 life, untap ~, and transform it.": "it" is the card the list untapped, itself
   if (!/\btransform (?!it\b)/.test(own)) for (const s2 of clauses(a.text)) { if (/, untap ~,? and transform it$/.test(norm(s2, def))) return { form: 'transform', may: false, scope: { k: 'self' }, then: null, _t: t }; }
+  // c5 (Flamewar, Brash Veteran): "Put a +1/+1 counter on ~ and convert it.": "it" is the card the counter went on, itself
+  if (!/\b(?:transform|convert) (?!it\b)/.test(own)) for (const s2 of clauses(a.text)) { if (/^put an? \+1\/\+1 counter on ~ and (?:transform|convert) it$/.test(norm(s2, def))) return { form: 'transform', may: false, scope: { k: 'self' }, then: null, _t: t }; }
   // P23c: a "becomes" sentence the card data filed as transform_flip (Liquimetal Coating, Opal Acrolith, Thundersteel
   // Colossus's crew line, Shimmering Mirage): no transform / flip / face words, so it is a type change; read/change_type.js
   // reads it as it reads its own (form 'ct': the change_type reading the handler applies), else it stays unread

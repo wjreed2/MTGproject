@@ -27,7 +27,7 @@ const SEARCH = ['hand', 'battlefield', 'graveyard', 'exile', 'command', 'library
 /** What a target is for, in words (the engine's op names are not shown to the person). */
 const PURPOSE = { reattack: 'to change what it is attacking', pick_lesser: 'to gain the effect', search_name: 'whose name you search your library for', block_req: 'that must block it if able', switch: 'to switch its power and toughness', populate: 'to copy (populate)', animate: 'to become a creature', backup: 'to get the backup counters (another creature also gains its abilities until end of turn)', bite: 'to deal the damage', damage: 'to deal damage to', destroy: 'to destroy', exile: 'to exile', bounce: 'to return to hand', tap: 'to tap', untap: 'to untap', pump: 'to boost',
   grant_keyword: 'to give an ability to', grant_ability: 'to give an ability to', counters: 'to put counters on', add_counters: 'to put counters on', remove_counters: 'to take counters from',
-  gain_control: 'to gain control of', copy: 'to copy', attach: 'to attach to', fight: 'to fight', protect: 'to protect', phase_out: 'to phase out', sacrifice: 'to sacrifice',
+  gain_control: 'to gain control of', exchange: 'to gain control of', copy: 'to copy', attach: 'to attach to', fight: 'to fight', protect: 'to protect', phase_out: 'to phase out', sacrifice: 'to sacrifice',
   set_pt: 'to change the power and toughness of', regenerate: 'to regenerate', blink: 'to flicker', flicker: 'to flicker', goad: 'to goad', transform: 'to transform', debuff: 'to shrink',
   cant_block: 'that can\'t block', cant_attack: 'that can\'t attack', return: 'to return', reanimate: 'to return to the battlefield', mill: 'to mill', loot: 'to loot',
   draw_watch: '(until your next turn, whenever one of them deals combat damage, you draw a card)' };
@@ -70,7 +70,7 @@ class HumanGame extends Game {
    * engine's AI never does it, so its castable() refuses: the twins are set aside while it looks.
    */
   castable(obj, mode) {
-    const d = (mode === 'back' || mode === 'command_back' || mode === 'disturb') && obj.def.backDef ? obj.def.backDef : obj.def;
+    const d = (mode === 'back' || mode === 'command_back' || mode === 'disturb' || mode === 'mtmte') && obj.def.backDef ? obj.def.backDef : obj.def;
     if (!this.live || !d.isPermanent || !d.isLegendary) return super.castable(obj, mode);
     const bf = this.you.battlefield, out = [];
     for (let i = bf.length - 1; i >= 0; i--) if (bf[i].def.name === d.name) out.push([i, bf.splice(i, 1)[0]]);
@@ -405,7 +405,7 @@ function makeHumanPilot(D) {
     chooseOkoExchange(g, own, opposing, src) {
       if (!own.length || !opposing.length) return [];
       const a = this.chooseOwnTargets(g, own, 1, { op: 'gain_control', src, avoid: src });
-      const b = this.chooseEnemyTargets(g, opposing, 1, 'gain_control');
+      const b = this.chooseEnemyTargets(g, opposing, 1, 'exchange');
       return a.length && b.length ? [a[0], b[0]] : [];
     },
     chooseEnemyTargets(g, cands, n, op, legal, exact = false, optional = false) {
@@ -1482,6 +1482,11 @@ function makeHumanPilot(D) {
       const dflt = ai.chooseKeyword(g, src, opts, targets);
       const i = D.pickOne({ card: src, text: `${src.def.name}: which keyword for ${(targets || []).map(o => o.def.name).join(', ')}?`, options: opts.slice(), dflt: Math.max(0, opts.indexOf(dflt)) });
       return opts[i] || dflt;
+    },
+    choosePwType(g, obj, opts) {   // c5c34c (Deification): a planeswalker type, the deck's own first
+      if (opts.length < 2) return opts[0];
+      const i = D.pickOne({ card: obj, text: `${obj.def.name}: choose a planeswalker type`, options: opts.map(t => t.charAt(0).toUpperCase() + t.slice(1)), dflt: 0 });
+      return opts[i] || opts[0];
     },
     chooseCardType(g, src, opts, targets, how) {
       const dflt = ai.chooseCardType(g, src, opts, targets, how);

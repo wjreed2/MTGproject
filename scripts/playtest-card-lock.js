@@ -83,7 +83,7 @@ function unreadBy(e, a, def) {
 }
 
 // The trigger events with a head reader (engine2/sim/read/trigger_<event>.js exporting read(rec, def) -> { unread? }).
-const TRIGGER_READERS = ['etb', 'cast_spell', 'upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw', 'dies', 'ltb', 'put_into_graveyard', 'sacrifice', 'attack', 'unblocked', 'block', 'becomes_blocked', 'deal_combat_damage', 'deals_damage', 'dealt_damage', 'saga_chapter', 'gains_ability_word_bonus', 'becomes_tapped', 'becomes_untapped', 'tapped_for_mana', 'lifegain', 'lifeloss', 'discard', 'main_phase', 'turn_begins', 'transforms', 'turned_face_up', 'counter_placed', 'leaves_graveyard', 'becomes_monstrous', 'plotted', 'searches_library', 'commits_crime', 'token_created', 'exiled', 'activates_ability', 'shuffles', 'turn_ends', 'state_trigger', 'exploits', 'mill', 'explores', 'scry_or_surveil', 'connives', 'becomes_attached', 'counter_removed'];   // T227: read/trigger_connives.js   // T93: read/trigger_scry_or_surveil.js   // K5: read/trigger_exploits.js   // P31g: read/trigger_state_trigger.js   // P47: read/trigger_face.js (trigger_transforms.js, trigger_turned_face_up.js)   // P31e: read/trigger_main_phase.js   // P31d: read/trigger_discard.js   // P31c: read/trigger_tap.js, trigger_life.js   // P53: read/trigger_saga_chapter.js, trigger_gains_ability_word_bonus.js   // P30: the damage events (read/trigger_damage.js)   // P28: the combat events (read/trigger_attack.js, trigger_block.js)   // P27: the leaving events (read/trigger_leave.js)
+const TRIGGER_READERS = ['stack_put' /* T326 Grip of Chaos */, 'etb', 'cast_spell', 'upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw', 'dies', 'ltb', 'put_into_graveyard', 'sacrifice', 'attack', 'unblocked', 'block', 'becomes_blocked', 'deal_combat_damage', 'deals_damage', 'dealt_damage', 'saga_chapter', 'gains_ability_word_bonus', 'becomes_tapped', 'becomes_untapped', 'tapped_for_mana', 'lifegain', 'lifeloss', 'discard', 'main_phase', 'turn_begins', 'transforms', 'turned_face_up', 'counter_placed', 'leaves_graveyard', 'becomes_monstrous', 'plotted', 'searches_library', 'commits_crime', 'token_created', 'exiled', 'activates_ability', 'shuffles', 'turn_ends', 'state_trigger', 'exploits', 'mill', 'explores', 'scry_or_surveil', 'connives', 'becomes_attached', 'counter_removed'];   // T227: read/trigger_connives.js   // T93: read/trigger_scry_or_surveil.js   // K5: read/trigger_exploits.js   // P31g: read/trigger_state_trigger.js   // P47: read/trigger_face.js (trigger_transforms.js, trigger_turned_face_up.js)   // P31e: read/trigger_main_phase.js   // P31d: read/trigger_discard.js   // P31c: read/trigger_tap.js, trigger_life.js   // P53: read/trigger_saga_chapter.js, trigger_gains_ability_word_bonus.js   // P30: the damage events (read/trigger_damage.js)   // P28: the combat events (read/trigger_attack.js, trigger_block.js)   // P27: the leaving events (read/trigger_leave.js)
 // P40b: the data's keyword 'role token' (cards that create Role tokens) is the part keyword:role.
 const kwPart = k => { const n = String(k).toLowerCase(); return n === 'role token' ? 'role' : n; };
 // D1 (DET, 10 Dec): the skips the engine only records when an ability is used ("activation condition not read: Activate only
@@ -173,7 +173,10 @@ function useGaps(def) {
   // T326: converge's "if its mana value is less than or equal to the number of colors of mana spent to cast this spell" (Prismatic
   // Ending; filter.js evalRd spent_cmp) is answered from the spell's own payment (spentAs) and its one target, which a probe table
   // has neither of: not asked on an instant's / sorcery's own effects (spellStatic); anywhere else it stays a gap
-  const stepOnly = (c, a) => { if (a && resolveOnly(c, a)) return true; let r; try { r = RB.read(c); } catch (_) { return false; } return !!r && (STEP_KINDS.has(r.k) || votesOwn(r, a) || (r.k === 'spent_cmp' && !!a && spellStatic(a))); };
+  const stepOnly = (c, a) => { if (a && resolveOnly(c, a)) return true; let r; try { r = RB.read(c); } catch (_) { return false; } return !!r && (STEP_KINDS.has(r.k) || votesOwn(r, a) || (r.k === 'spent_cmp' && !!a && spellStatic(a)) || dieOwn(r, a)); };
+  // T326 (The Deck of Many Things): "If the result is 0 or less" in an ability that rolls a die is answered from that roll (effects.js
+  // roll_die ctx.dieResult, after its "subtract …"), never on a probe table
+  function dieOwn(r, a) { return r.k === 'die_result' && !r.any && !!a && (a.effects || []).some(e => e && e.op === 'roll_die' && e.rd && e.rd.form === 'roll'); }
   const levelBand = c => /^\s*level \d+(?:\+|-\d+)\s*$/i.test(c.text || '');
   // a condition read only as a FLOW pattern (branch.js FLOW: "at the beginning of the next end step", "when you next cast …")
   // sets the order of the effect list, not a true / false: not asked, except "Activate only …" on a mana ability (Game#sources asks it)
@@ -395,6 +398,9 @@ function scopeGaps(def, g, F) {
     // T115: the rider of a graveyard permission ("If you cast a spell this way, that artifact enters tapped", Edgar) read by that
     // permission (read/replacement.js form 'by' play_from_zone) and not among the permanent's own enters-tapped forms
     if (!locks.length) { let byPz = false; try { const rec = (def.replacements || []).find(r => (r.a || r) === a); const rr = rec && require('../engine2/sim/read/replacement').read(rec, def); byPz = !!(rr && !rr.unread && rr.form === 'by' && rr.by === 'play_from_zone') && !(RS.rdr(def).entersTapped || []).length; } catch (_) { byPz = false; } if (byPz) continue; }
+    // c5c34c (Kira Nerys, Firebrand): "… instead it enters tapped and attacking" read by read/replacement.js form 'enter_attacking'
+    // (Game#rules enterAttacking, Game#move: tapped AND attacking, only while one of yours attacks); row in sim-part-c5-test.js
+    if (!locks.length) { let rr = null; try { const rec = (def.replacements || []).find(r => (r.a || r) === a); rr = rec && require('../engine2/sim/read/replacement').read(rec, def); } catch (_) { rr = null; } if (rr && !rr.unread && rr.form === 'enter_attacking') continue; }
     if (!locks.length) { out.push({ part: 'words:filter', reason: 'replacement scope read as its own enters tapped: ' + a.text }); break; }
     if (locks.every(l => l.played && /^creatures played by your opponents$/.test(ft))) continue;   // T326 (Uphill Battle): the lock holds the scope (played: cast from the stack, Game#_entered)
     let t = null; try { t = ft ? (f.rdq || F.interpretText(f.text)) : null; } catch (_) { t = null; }
@@ -490,8 +496,13 @@ function sourceGaps(def) {
   // (T157) ...but "Sacrifice this artifact: Add {R}" with nothing else to pay and only plain mana made (the Ramos artifacts) is its
   // own source beside the tap (Game#sources '<id>:sac'): one payment may tap it and then sacrifice it
   const sacOnly = a => { const c = a.cost || {}; return !!c.sacrifice && !c.sacrifice.types && !c.sacrifice.sub && !c.mana && !c.life && !c.discard && !c.untap_symbol && /^sacrifice this [a-z]+: add (?:\{[WUBRGC]\})+\.$/i.test(String(a.text || '').trim()) && a.effects.every(e => e && e.op === 'add_mana' && !e.condition); };
-  if (def.isPermanent !== false && mana.some(a => a.cost && a.cost.tap) && mana.some(a => noTap(a) && !sacOnly(a)))
-    out.push({ part: 'words:add_mana', reason: 'mana ability with no {T} beside a {T} one (Game#sources: one tap): ' + mana.find(a => noTap(a) && !sacOnly(a)).text });
+  // (T326) ...and a filter, "{1}: Add {R} or {W}" with only plain mana to pay and no more made than paid (Skyshroud Elf), is its own source
+  // beside the tap too (Game#sources '<id>:flt'): one payment may tap it and feed that mana to the filter
+  const fltOnly = a => { const c = a.cost || {}; if (!c.mana || c.sacrifice || c.life || c.discard || c.other || c.remove_counter || c.untap_symbol || c.tap) return false;
+    const mc = parseCost(c.mana); if (!mc || mc.x || mc.life || !(mc.mv > 0)) return false;
+    return /^(?:\{\d+\}|\{[WUBRGC]\})+: add \{[WUBRGC]\}(?: or \{[WUBRGC]\})*\.$/i.test(String(a.text || '').trim()) && mc.mv >= 1 && (a.effects || []).every(e => e && e.op === 'add_mana'); };
+  if (def.isPermanent !== false && mana.some(a => a.cost && a.cost.tap) && mana.some(a => noTap(a) && !sacOnly(a) && !fltOnly(a)))
+    out.push({ part: 'words:add_mana', reason: 'mana ability with no {T} beside a {T} one (Game#sources: one tap): ' + mana.find(a => noTap(a) && !sacOnly(a) && !fltOnly(a)).text });
   for (const u of sourceGapsB(def, mana, parseCost)) out.push(u);   // D10b
   return out;
 }
@@ -580,6 +591,9 @@ function manaCostGaps(def) {
     let cost = rec.a.cost || {};
     if (!cost.tap && /^\{T\}(?::|,)/.test(String(rec.a.text || '').trim())) cost = Object.assign({}, cost, { tap: true });
     let mc = null; try { mc = cost.mana ? parseCost(cost.mana) : null; } catch (_) { mc = null; }
+    // (trip3, Game#sources xOne: "{X}, {T}, Sacrifice this artifact: Add X mana in any combination of colors", Wizard's Rockets, as X = 1;
+    // played in scripts/sim-part-trip3-test.js)
+    if (mc && mc.x && !mc.generic && !(mc.pips || []).length && /^\{x\}, \{t\}, sacrifice (?:this artifact|~): add x mana in any combination of colors\.?$/i.test(String(rec.a.text || '').trim())) mc = parseCost('{1}');
     let extra = null, varied = false;
     if (cost.other || cost.remove_counter) {
       let g = null; try { g = useGame(); } catch (_) { g = null; }
@@ -756,8 +770,9 @@ const Q_KINDS = new Set(['variable', 'count']);
 const Q_OPS = new Set(['draw', 'discard', 'mill', 'create_token', 'put_counter', 'remove_counter', 'monstrosity', 'add_mana', 'extra_turn', 'exile', 'damage', 'gain_life', 'lose_life', 'drain', 'cost_reduction', 'cost_increase']);
 const RAM = require('../engine2/sim/read/amount');
 // the part reader's own amount fields (its handler counts these itself, before or instead of filter.quantity)
-const Q_FORMS = new Set(['hand', 'all_kind', 'double', 'excess', 'those_counters', 'move_to', 'looked', 'piles', 'pile', 'until', 'energy', 'half', 'set', 'becomes', 'any_amount', 'exchange']);   // (T163 all_kind: read/discard.js, every card of the kind in hand, effects.js discardNow counts the hand)   // (T212 exchange: read/gain_life.js, the exchange itself is the amount; effects.js sets ctx.amount to the life lost or gained, Mister Negative)   // (T6: any_amount, read/lose_life.js: the payer names it, effects.js lifeOp; Necrodominance)
-const Q_OWN = ['diff', 'half', 'third', 'fromAmount', 'amount', 'which', 'dblKinds', 'by', 'die', 'upTo', 'until', 'pile', 'everyBasic', 'untilNonland', 'anyNumber', 'nX', 'untilMv', 'fewer', 'sacWay', 'pushLuck', 'chooseToxic', 'eachOppPick'];   // (T326 pushLuck: read/exile.js "as many times as you choose, you may exile the top card", Dance with Calamity: effects.js exiles one at a time while the player chooses, never filter.quantity; rows in sim-part-t326-test.js)   // (T6 untilMv: read/exile.js, Tasha's Hideous Laughter; T39 fewer: read/put_counter.js, effects.js withCountersOf counts it; T187 sacWay: read/cost.js, Game#spellCost counts the picks of the sac_any line)
+// (T326 shield_of: the redirect half of a shield, effects.js damage returns before any amount is asked; Kor Chant row in sim-part-t326-test.js)
+const Q_FORMS = new Set(['shield_of', 'hand', 'all_kind', 'double', 'excess', 'those_counters', 'move_to', 'looked', 'piles', 'pile', 'until', 'energy', 'half', 'set', 'becomes', 'any_amount', 'exchange']);   // (T163 all_kind: read/discard.js, every card of the kind in hand, effects.js discardNow counts the hand)   // (T212 exchange: read/gain_life.js, the exchange itself is the amount; effects.js sets ctx.amount to the life lost or gained, Mister Negative)   // (T6: any_amount, read/lose_life.js: the payer names it, effects.js lifeOp; Necrodominance)
+const Q_OWN = ['diff', 'half', 'third', 'fromAmount', 'amount', 'which', 'dblKinds', 'by', 'die', 'upTo', 'until', 'pile', 'everyBasic', 'untilNonland', 'anyNumber', 'nX', 'untilMv', 'fewer', 'sacWay', 'pushLuck', 'chooseToxic', 'eachOppPick', 'hostCost', 'mtnRed'];   // (trip3 hostCost: read/add_mana.js, the enchanted permanent's mana cost is the amount, Elemental Resonance)   // (T326 pushLuck: read/exile.js "as many times as you choose, you may exile the top card", Dance with Calamity: effects.js exiles one at a time while the player chooses, never filter.quantity; rows in sim-part-t326-test.js)   // (T6 untilMv: read/exile.js, Tasha's Hideous Laughter; T39 fewer: read/put_counter.js, effects.js withCountersOf counts it; T187 sacWay: read/cost.js, Game#spellCost counts the picks of the sac_any line)   // (c5 mtnRed: read/draw.js, Baleful Stare: effects.js drawCount counts the revealed hand's Mountains and red cards itself, never filter.quantity; rows in sim-part-c5-test.js)
 // (e2: 'third', Pox: read/discard.js and read/sacrifice_forced.js "a third of …, rounded up": effects.js counts it from the hand / the
 // candidates, never filter.quantity; row in scripts/sim-part-e2-test.js)
 // (T326 chooseToxic: read/draw.js, effects.js drawCount counts the chosen creature's Game#toxicTotal; Goliath Hatchery row in sim-part-t326-test.js;
@@ -782,7 +797,7 @@ function whoAmountGap(e, a, q, rda) {
   const t = (own || ((a.effects || []).filter(x => x && x.n).length === 1 ? String(a.text || '') : '')).toLowerCase().replace(/\([^)]*\)/g, '');
   const m = /\b(?:equal to|for each|where x is)\b([^.]*)/.exec(t); if (!m) return null;
   const ph = m[1];
-  if (/^\s*(?:each )?(?:opponent|player)\b/.test(ph)) return null;   // "for each opponent, … that player controls": a loop over players, not a count
+  if (/^\s*(?:each )?(?:other )?(?:opponent|player)\b/.test(ph)) return null;   // "for each opponent, … that player controls": a loop over players, not a count (T326 Zevlor: "for each other opponent")
   if (/\btarget (?:opponent|player)(?:'s| controls?\b)|\bthe chosen player\b/.test(ph)) return 'amount counts a chosen player\'s, no player chosen: ' + m[0].trim();
   if (rda.whose === 'opp' && /\b(?:that player|that opponent|defending player)(?:'s| controls?\b)|\bthey control\b|\btheir (?:hand|graveyard|library)\b/.test(ph)) return 'amount counts one player\'s, read as every opponent\'s: ' + m[0].trim();
   return null;
@@ -794,7 +809,9 @@ function whoAmountGap(e, a, q, rda) {
 // or "put an artifact card revealed this way into your hand" (oneOf: Glint Raker): effects.js takes every revealed card still in
 // the library, or one of that type, never filter.quantity; rows in sim-part-t326-test.js)
 // (T326 day B: "for each color pair, choose a card that's exactly those colors" (colorPairs: Niv-Mizzet Reborn): one per pair)
-const Q_OP_OWN = { mill: new Set(['exiled']), discard: new Set(['rest']), gain_life: new Set(['exchange']), lose_life: new Set(['bid_life', 'bid_any', 'items_hide', 'items_fewest']), put_counter: new Set(['same_counters', 'enters_temp']), remove_counter: new Set(['undo_put']) };   // (T326 mill 'exiled': every card exiled with the source, its count the data's words for them, Pinnacle Starcage)   // (T326 remove_counter 'undo_put': one per counter the distribute before it put, effects.js ctx.putEach; Bounty of the Hunt row in sim-part-t326)   // (T326 lose_life 'bid_any': the same, Pain's Reward rows in sim-part-t326)   // (T326 lose_life 'items_hide' / 'items_fewest': the hidden numbers and half life are the effect's own, Goblin Game rows in sim-part-t326)   // (T326 lose_life 'bid_life': "the high bid" is the bidding's own, effects.js lifeOp, never filter.quantity; Mages' Contest row in sim-part-t326)   // (T326 put_counter 'enters_temp': read/put_counter.js extraOf, n from the words, never filter.quantity; Game#entersExtras, rows in sim-part-t326 (Arlinn, Combine Guildmage))   // (T326 put_counter 'same_counters': effects.js copies the event's counter bundle or the source's own counters, never filter.quantity; rows in sim-part-put_counter)   // (gain_life 'exchange': effects.js lifeOp exchanges the two totals, 119.5)
+// (c5c34c damage 'shield': read/damage.js plays read/prevent_damage.js's redirection shield, whose amount is each damage event it
+// replaces (prevent.js), never filter.quantity: Turn the Tables' "All combat damage that would be dealt to you this turn"; row in sim-part-c5-test.js)
+const Q_OP_OWN = { damage: new Set(['shield']), mill: new Set(['exiled']), discard: new Set(['rest']), gain_life: new Set(['exchange']), lose_life: new Set(['bid_life', 'bid_any', 'items_hide', 'items_fewest', 'part']), put_counter: new Set(['same_counters', 'enters_temp']), remove_counter: new Set(['undo_put']), create_token: new Set(['each_pay_make']) };   // (trip3 create_token 'each_pay_make': each player's own payment is the amount, Liege of the Hollows)   // (T326 mill 'exiled': every card exiled with the source, its count the data's words for them, Pinnacle Starcage)   // (T326 remove_counter 'undo_put': one per counter the distribute before it put, effects.js ctx.putEach; Bounty of the Hunt row in sim-part-t326)   // (T326 lose_life 'bid_any': the same, Pain's Reward rows in sim-part-t326)   // (T326 lose_life 'items_hide' / 'items_fewest': the hidden numbers and half life are the effect's own, Goblin Game rows in sim-part-t326)   // (T326 lose_life 'bid_life': "the high bid" is the bidding's own, effects.js lifeOp, never filter.quantity; Mages' Contest row in sim-part-t326)   // (T326 put_counter 'enters_temp': read/put_counter.js extraOf, n from the words, never filter.quantity; Game#entersExtras, rows in sim-part-t326 (Arlinn, Combine Guildmage))   // (T326 put_counter 'same_counters': effects.js copies the event's counter bundle or the source's own counters, never filter.quantity; rows in sim-part-put_counter)   // (gain_life 'exchange': effects.js lifeOp exchanges the two totals, 119.5)   // (c5, Blessed Wind: lose_life 'part' is the loss half of a gain_life 'set' / 'exchange' (read/lose_life.js); effects.js lifeOp returns at once for it, the set counts the difference, so its own amount is never asked)
 function qtyGaps(def) {
   const out = [];
   if (!def || !(def.abilities || []).length) return out;
@@ -808,6 +825,9 @@ function qtyGaps(def) {
     // (T251: an activated ability that sacrifices as its cost has the permanent it sacrificed in play, Game#activate ctx.sacrificed:
     // "the sacrificed creature's toughness" (Geralf, Visionary Stitcher; Ooze Garden); the probe gives it a stand-in, the source)
     const sacCost = a.kind === 'activated' && a.cost && a.cost.sacrifice ? { sacrificed: obj } : {};
+    // (c5: an activated ability whose cost exiles "one or more … cards from your graveyard" has those cards in play, Game#activate
+    // ctx.exiledWay: "twice the number of cards exiled this way" (Corpseweft; row in sim-part-c5-test.js); the probe gives it one)
+    if (a.kind === 'activated' && /^[^:"]*\bexile one or more [a-z ]*cards from your graveyard\b[^:"]*:/i.test(String(a.text || ''))) sacCost.exiledWay = [obj];
     // (T326: an ability that says "you may pay one or more {E} / any amount of {E}" has paid it before its "{E} paid this way" is
     // counted (effects.js runList FLOW 39, pump payE: ctx.energyPaid); the probe gives it the payment)
     const ePaid = /\bpay (?:one or more|any amount of) \{e\}/i.test(String(a.text || '')) ? { energyPaid: 1 } : {};
@@ -955,6 +975,7 @@ function partsOne(def) {
     if (!a) continue;
     if (RKW.ownRecord(def, a)) continue;   // P40b: the data's spelled-out craft ability (never run: k7d.js runs the keyword's own; keyword:craft)
     if (a.kind === 'triggered') {
+      if (RKW.isOutlastTrigger(a.text)) { out.add('keyword:outlast'); continue; }   // e3 (Herald of Anafenza): k7c.js runs it on the keyword's outlast event, not the data's (sim-part-trip3-test.js)
       out.add('trigger:' + ((a.trigger && a.trigger.event) || 'unknown'));
       // A trigger whose head its event's reader leaves unread is never verified by "trigger:<event>": the part words:trigger:<event>
       // (P12 etb, P29 cast_spell, P31 upkeep / draw_step / begin_combat / end_step; one reader per event, read/trigger_<event>.js).

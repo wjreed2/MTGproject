@@ -905,7 +905,7 @@
        "notSubs": [
         "robot"
        ],
-       "creature": false,
+       "creature": true,
        "mv": 3,
        "colors": "WR",
        "legendary": true,
@@ -970,7 +970,7 @@
        "subs": [
         "vehicle"
        ],
-       "creature": false,
+       "creature": true,
        "mv": 4,
        "colors": "B",
        "kws": [
@@ -1003,7 +1003,7 @@
        "subs": [
         "vehicle"
        ],
-       "creature": false,
+       "creature": true,
        "mv": 3,
        "colors": "WU",
        "transformed": true

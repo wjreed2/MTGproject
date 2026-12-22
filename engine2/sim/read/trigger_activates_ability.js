@@ -15,6 +15,7 @@
 //     kinds   ['exhaust'] ...               the ability's kind (none: any ability)
 //     noMana  "that isn't a mana ability"
 //     noTap   "without {T} in its activation cost"
+//     sacPaid "if one or more permanents were sacrificed to activate it" (T326, evt.sacPaid)
 //     src     { types, subs, whose ('you' | 'opp'), enchanted, bf }   the source of the ability
 //     self    a cycling head about this card ("when you cycle this card")
 //     paidBySrc "when you spend this mana to activate an ability" (T342, cards.js splitSpentRider): the source's own mana paid
@@ -72,6 +73,8 @@ function readHead(h) {
   // (read from its words: the trigger is heard as the ability is activated, Game#actEvent evt.abilText)
   if ((y = /^an ability that targets (?:a |an )?((?:creature|player|planeswalker|permanent)(?:(?:, | or )(?:a |an )?(?:creature|player|planeswalker|permanent))*)$/.exec(s))) { rd.tgtKinds = y[1].split(/, | or /).map(x => x.replace(/^an? /, '')); return rd; }
   if (/^an ability$/.test(s)) return rd;
+  // c5c34c (Leori, Sparktouched Hunter's delayed trigger): "an ability of a planeswalker of the chosen type": the type its maker chose (src.chosenType)
+  if (/^an ability of a planeswalker of the chosen type$/.test(s)) { rd.src = { types: ['planeswalker'], subs: [], chosenType: true }; return rd; }
   if ((y = /^a loyalty ability of (enchanted planeswalker|a ([a-z]+) planeswalker)$/.exec(s))) {
     rd.kinds = ['loyalty'];
     if (y[2]) { if (!SUBS.has(y[2])) return { unread: h }; rd.src = { types: ['planeswalker'], subs: [y[2]] }; } else rd.src = { enchanted: true };
@@ -98,6 +101,9 @@ function read(rec) {
   const c = lc(tr.condition && tr.condition.text).trim().replace(/[.,]$/, '').replace(/^(?:whenever|when) /, '');
   if (!rd.unread && c) {
     if (c === "if it isn't a mana ability") { rd.noMana = true; rd.condRead = true; }
+    // T326 (Ashnod the Uncaring): "if one or more permanents were sacrificed to activate it": its costs sacrificed one (Game#actEvent
+    // evt.sacPaid; a mana source sacrificed for the mana does not count)
+    else if (c === 'if one or more permanents were sacrificed to activate it') { rd.sacPaid = true; rd.condRead = true; }
     else if (h.includes(c) || /^when you cycle this card$/.test(c)) rd.condRead = true;
     else if (/^if\b/.test(c)) { if (require('./branch').isRead(tr.condition)) {} else rd.unread = 'condition: ' + c; }
     else rd.unread = 'condition: ' + c;
@@ -117,6 +123,7 @@ function fits(G, rd, evt, src, F, event) {
   if (rd.kinds && !rd.kinds.includes(evt.kind)) return false;
   if (rd.noMana && evt.mana) return false;
   if (rd.noTap && evt.tap) return false;
+  if (rd.sacPaid && !evt.sacPaid) return false;
   if (rd.xCost && !evt.xCost) return false;
   if (rd.minSpent && !((evt.spent || 0) >= rd.minSpent)) return false;
   if (rd.tgtKinds) { const t = String(evt.abilText || '').toLowerCase().replace(/"[^"]*"/g, '').replace(/^[^:]*:/, '');
@@ -134,6 +141,7 @@ function fits(G, rd, evt, src, F, event) {
     const ty = t => (t === 'permanent' ? true : t === 'creature' ? (o.zone === 'battlefield' ? H.isCreature(o) : !!o.def.isCreature) : t === 'land' ? !!(o.def.isLand || (H.isLandObj && H.isLandObj(o))) : o.def.types.has(t));
     const okT = !s.types.length || s.types.some(ty), okS = !s.subs.length || s.subs.some(x => F.hasSub(H, o, x));
     if (!(okT && okS)) return false;
+    if (s.chosenType) { const t = src && src.chosenType; if (!t || !F.hasSub(H, o, String(t).toLowerCase())) return false; }   // c5c34c (Leori)
   }
   return true;
 }

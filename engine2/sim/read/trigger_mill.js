@@ -10,8 +10,7 @@
 //   "whenever <you | an opponent | a player> mill(s) one or more [kind] cards" / "... mills a [kind] card"
 //   "whenever one or more [kind] cards are milled" (any player's)
 //   "whenever a [kind] card is put into <your | an opponent's> graveyard from anywhere" (one card at a time; a token is no card)
-// Not read (each needs more than these fields): "one or more ... from anywhere" (a batch of cards from several zones at once:
-// no batch event; read only when the trigger is once each turn, T14), "this card is put into your graveyard from your library" (a trigger from the graveyard), colours, "for
+// Not read (each needs more than these fields): "this card is put into your graveyard from your library" (a trigger from the graveyard), colours, "for
 // the first time each turn", "during your turn", "other than the battlefield", "into a library", "discards or mills".
 const RML = require('./mill');
 const lc = s => String(s || '').toLowerCase();
@@ -38,13 +37,18 @@ function read(rec) {
   // the first card of the first batch fires it and nothing more that turn, so one card at a time is the same trigger
   else if ((m = new RegExp("^whenever one or more (?:" + KIND + " )?cards are put into (your|an opponent's) graveyard from anywhere( during your turn)?( for the first time each turn)?$").exec(head)) && tr.once_each_turn)
     rd = { hear: 'to_graveyard', whose: WHOSE[m[2]], kind: m[1] || null, some: false, from: 'any', once: true, during: m[3] ? 'your_turn' : null };
+  // trip3 (Titania, Voice of Gaea): "whenever one or more [kind] cards are put into <your | an opponent's> graveyard from anywhere":
+  // once for the cards one mill, one resolving spell or ability or one pass of state-based actions puts there (Game#move anyBatch)
+  else if ((m = new RegExp("^whenever one or more (?:" + KIND + " )?cards are put into (your|an opponent's) graveyard from anywhere$").exec(head)))
+    rd = { hear: 'to_graveyard', whose: WHOSE[m[2]], kind: m[1] || null, some: true, from: 'any' };
   // T229: "whenever a [subtype] [kind] card is put into <whose> graveyard from anywhere other than the battlefield" (Disa the
   // Restless): one card at a time, any zone but the battlefield (from 'nonbf'); `sub` = the card's creature type
   else if ((m = new RegExp("^whenever an? (?:([a-z]+) )??(?:" + KIND + " )?card is put into (your|an opponent's) graveyard from anywhere other than the battlefield$").exec(head)) && !(m[1] && /^(?:creature|land|nonland|permanent|noncreature|white|blue|black|red|green)$/.test(m[1])))
     rd = { hear: 'to_graveyard', whose: WHOSE[m[3]], kind: m[2] || null, sub: m[1] || null, some: false, from: 'nonbf' };
   // T229: "when this card is put into your graveyard from your library" (Gaea's Blessing, Narcomoeba): the card itself, heard
   // from the graveyard (cards.js sets rec.gy from rd.self)
-  else if (/^when (?:this card|~) is put into your graveyard from your library$/.test(head)) rd = { hear: 'to_graveyard', whose: 'you', kind: null, self: true, some: false, from: 'library' };
+  // (trip3, Creeping Chill: the card's own name, "When Creeping Chill is put into …": read(rec) has no def to name it; one card's name)
+  else if (/^when (?:this card|~|(?!(?:an?|another|one|each|all|any) )[a-z][a-z ,'-]*?) is put into your graveyard from your library$/.test(head)) rd = { hear: 'to_graveyard', whose: 'you', kind: null, self: true, some: false, from: 'library' };
   // T326: "whenever one or more cards are put into a library from anywhere" (Wan Shi Tong, All-Knowing): any player's library, any
   // zone (Game#move emits 'to_library', forwarded to every seat; a token is no card), once for the cards one resolution puts there
   else if (/^whenever one or more cards are put into a library from anywhere$/.test(head)) rd = { hear: 'to_library', whose: 'any', kind: null, some: true, from: 'any' };

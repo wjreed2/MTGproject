@@ -23,7 +23,7 @@
 {"card":"Infesting Radroach","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Infesting Radroach:mill:read"}}]},
 {"card":"Sand Scout","variation":"'one or more ... cards are put into your graveyard from anywhere', once each turn: read (T14; played in who-t14.json)","steps":[{"expect":{"read":"trig:Sand Scout:mill:read"}}]},
 {"card":"Gaea's Blessing","variation":"'when this card is put into your graveyard from your library', heard from the graveyard (T229; played in sim-part-t229-test.js)","steps":[{"expect":{"read":"trig:Gaea's Blessing:mill:read"}}]},
-{"card":"Titania, Voice of Gaea","variation":"its mill-event head is not read: words:trigger:mill (a tail)","steps":[{"expect":{"read":"trig:Titania, Voice of Gaea:mill:unread"}}]},
+{"card":"Titania, Voice of Gaea","variation":"its mill-event head is read: one or more land cards from anywhere, once a batch (trip3; scripts/sim-part-trip3-test.js plays it)","steps":[{"expect":{"read":"trig:Titania, Voice of Gaea:mill:read"}}]},
 {"card":"Undead Alchemist","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Undead Alchemist:mill:read"}}]},
 {"card":"Polluted Cistern // Dim Oubliette","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Polluted Cistern // Dim Oubliette:mill:read"}}]},
 {"card":"Grolnok, the Omnivore","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Grolnok, the Omnivore:mill:read"}}]},
@@ -39,6 +39,6 @@
 {"card":"Vulturous Zombie","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Vulturous Zombie:mill:read"}}]},
 {"card":"Quest for Ancient Secrets","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Quest for Ancient Secrets:mill:read"}}]},
 {"card":"Lo and Li, Royal Advisors","variation":"its mill-event head is read: the mill half of 'discards a card or mills one or more cards' (the discard half is read/trigger_discard.js's)","steps":[{"expect":{"read":"trig:Lo and Li, Royal Advisors:mill:read"}}]},
-{"card":"Creeping Chill","variation":"its mill-event head is not read: words:trigger:mill (a tail)","steps":[{"expect":{"read":"trig:Creeping Chill:mill:unread"}}]},
+{"card":"Creeping Chill","variation":"its mill-event head is read (trip3: the card's own name as the subject)","steps":[{"expect":{"read":"trig:Creeping Chill:mill:read"}}]},
 {"card":"Countryside Crusher","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Countryside Crusher:mill:read"}}]},
 {"card":"Soulcipher Board // Cipherbound Spirit","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Soulcipher Board // Cipherbound Spirit:mill:read"}}]}]}

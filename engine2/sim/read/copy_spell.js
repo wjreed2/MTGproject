@@ -50,6 +50,13 @@ function read(e, a, def, cl) {
   const f = (e.target && e.target.object) || {};
   const key = own + '|' + lc(a && a.text).length + '|' + (f.text || '') + '|' + (f.types || []).join(',') + '|' + lc(e.condition && e.condition.text) + '|' + (e.rdBy || '') + '|' + (a && a.kind || '') + '|' + JSON.stringify(e.n || null);
   if (e.rd && (e.rd.key === key || (!a && e.rd.form))) return e.rd;
+  // e3e415 (Meletis Charlatan): "The controller of target instant or sorcery spell copies it. That player may choose new targets for
+  // the copy.": the plain target copy ("copy target … spell. you may choose new targets …"), its copier the spell's controller
+  // (copier 'caster': effects.js copy_spell, the player whose spell it is)
+  { const cm = /^the controller of target (instant or sorcery|instant|sorcery) spell copies it\. that player may choose new targets for the copy$/.exec(own);
+    if (cm) { const t2 = 'Copy target ' + cm[1] + ' spell. You may choose new targets for the copy.', e2 = Object.assign({}, e, { text: t2 }); delete e2.rd;
+      const r2 = read(e2, Object.assign({}, a || {}, { text: t2, effects: [e2] }), def);
+      if (r2 && !r2.unread) { e.rd = Object.assign({}, r2, { key, copier: 'caster' }); return e.rd; } } }
   if (cl === undefined && a && Array.isArray(a.effects)) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
@@ -61,6 +68,18 @@ function read(e, a, def, cl) {
     if (t && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'cast_spell' && new RegExp('^whenever you cast [a-z ,]+? spell, ' + t[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.?$').test(lc(a.text).replace(/\s*\([^)]*\)/g, '').trim())) words = t[1]; }
   const rd = { key, own, words, form: null };
   e.rd = rd;
+  // trip3 (Myra the Magnificent): "For as long as that Attraction is on the battlefield, whenever you visit it, copy the exiled card":
+  // no player has an Attraction (read/attraction.js), none is chosen or visited, so no copy is ever made
+  if (/^for as long as that attraction is on the battlefield, whenever you visit it, copy\b/.test(words)) { rd.form = 'noop'; rd.attraction = true; return rd; }
+  // c5c34c (Baron Helmut Zemo): "Copy those exiled cards. You may cast up to three of the copies without paying their mana costs.":
+  // the cards its cost exiled (ctx.exiledWay), up to three of them cast as copies, free (effects.js castFreeNow copy; an
+  // instant or sorcery is cast itself and goes back to exile: the same outcome); the cast that follows is this reading's (rdBy)
+  if (words === 'copy those exiled cards' && a && a.kind === 'activated' && /\bcopy those exiled cards\. you may cast up to three of the copies without paying their mana costs\b/.test(lc(a.text))) {
+    rd.form = 'exiled_cast'; rd.max = 3;
+    const nx = (a.effects || [])[(a.effects || []).indexOf(e) + 1];
+    if (nx && nx.op === 'play_from_zone') try { Object.defineProperty(nx, 'rdBy', { value: 'copy_spell', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+    return rd;
+  }
   classify(e, rd, words, a, def);
   return rd;
 }
@@ -105,8 +124,25 @@ function classify(e, rd, w0, a, def) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   // Ulalek's second clause, filed on its own: its meaning is on the copy effect before it (src 'all', spells and abilities)
   if (/^then copy all other activated and triggered abilities you control$/.test(w)) return set('noop');
+  // T326 (Speedball, New Warrior): "Whenever a player casts a spell that targets ~, … You may choose new targets for that spell.": the
+  // spell that triggered it, retargeted as the trigger resolves (effects.js retarget_evt; not a copy)
+  if (/^you may choose new targets for that spell$/.test(w) && a && a.kind === 'triggered' && /^whenever a player casts a spell that targets /.test(at)) return set('retarget_evt', { may: true });
+  // c5 (Garth One-Eye): "Create a copy of the card with the chosen name. You may cast the copy. (You still pay its costs.)": a copy of
+  // the named card (cards.js def.namedEntries) in exile, cast paying its costs or gone (effects.js cast_copy of 'named'); the "you
+  // may cast the copy" sentence is this one's (rdBy)
+  if (/^create a copy of the card with the chosen name$/.test(w) && /\bchoose a card name that hasn'?t been chosen from among\b/.test(at)) {
+    for (const x of (a && a.effects) || []) if (x && x !== e && x.op === 'play_from_zone' && /^you may cast the copy\.?$/i.test(String(x.text || '').trim())) { try { Object.defineProperty(x, 'rdBy', { value: 'copy_spell', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
+    return set('cast_copy', { of: 'named' }); }
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // T326 (Zevlor, Elturel Exile): "{2}, {T}: When you next cast an instant or sorcery spell that targets only a single opponent or a single
+  // permanent an opponent controls this turn, for each other opponent, choose that player or a permanent they control, copy that spell, and
+  // the copy targets the chosen player or permanent.": a delayed trigger for the rest of the turn, once, on the next such spell (effects.js
+  // 'next_zev'); its effect (the emblem's, 'zev_each') one copy per other opponent, aimed at that player or a permanent of theirs
+  if (/^(?:when you next cast [^,]+(?:,[^,]+)*?, )?for each other opponent, choose that player or a permanent they control, copy that spell, and the copy targets the chosen player or permanent$/.test(w)) {
+    if (e.condition && /^when you next cast an instant or sorcery spell that targets only a single opponent or a single permanent an opponent controls this turn$/.test(lc(e.condition.text).trim().replace(/[.,]$/, ''))) return set('next_zev', { condRead: true });
+    if (!e.condition || /^(?:whenever you cast an instant or sorcery spell, )?for each other opponent, choose that player or a permanent they control/.test(at)) return set('zev_each', {});
+  }
   // T326 (Repeated Reverberation): "When you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn,
   // copy that spell or ability twice …": one delayed trigger (effects.js form 'next_rr'); the data's condition is its head
   if (/^when you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn, copy that spell or ability twice\. you may choose new targets for the copies\.?$/.test(at.trim()) && (!e.condition || /^when you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn$/.test(lc(String(e.condition.text || '')).trim().replace(/[.,]$/, ''))))
@@ -124,9 +160,25 @@ function classify(e, rd, w0, a, def) {
   // wordless copy under it: casualty's (def.casualty: Game#castable / cast copy the spell), never a copy of this ability's own
   if (!w && !lc(e.text).trim() && def && def.casualty && /^casualty (?:\d+|x)\b/.test(lc(a && a.text).trim())) return set('by', { by: 'casualty' });
   if (!w) return unread('(no words)');
+  // c5c34c (Spellweaver Helix): "you may copy the other. If you do, you may cast the copy without paying its mana cost.": the other card
+  // exiled with it (filter.js helix_name: ctx.helixOther), copied and cast free, the card staying (effects.js copy_spell 'helix')
+  if (/^you may copy the other$/.test(w) && /^whenever a player casts a card, if it has the same name as one of the cards exiled with this artifact, you may copy the other\. if you do, you may cast the copy without paying its mana cost\.?$/.test(lc(at).trim())) return set('helix', { condRead: false });
   // T326 (Mysterious Stranger): "choose one of them at random and copy it. You may cast the copy without paying its mana cost.": one of
   // the cards exiled this way at random (effects.js 'rand_pick' narrows ctx.last); the next clause casts its copy (read/play_from_zone.js copyAfter)
+  // c5c34c (Capricious Hellraiser): "exile three cards at random from your graveyard. Choose a noncreature, nonland card from among them and
+  // copy it. You may cast the copy without paying its mana cost.": its controller chooses one of those cards (effects.js 'pick_kind' narrows
+  // ctx.last; none such: nothing); the next clause casts its copy (read/play_from_zone.js copyAfter)
+  if (/^choose a noncreature, nonland card from among them and copy it$/.test(w) && /\bexile three cards at random from your graveyard\. choose a noncreature, nonland card from among them and copy it\. you may cast the copy without paying its mana cost\.?$/.test(lc(a && a.text))) return set('pick_kind', { notTypes: ['creature', 'land'] });
   if (/^choose one of them at random and copy it$/.test(w) && /\. you may cast the copy without paying its mana cost\.?$/.test(lc(a && a.text))) return set('rand_pick');
+  // trip3 (Chandra, Pyromaster's -7): "Choose an instant or sorcery card exiled this way and copy it three times. You may cast the
+  // copies without paying their mana costs.": one card exiled this way (effects.js 'pick_times' narrows ctx.last, ctx.copyTimes); the
+  // next clause casts its copies (read/play_from_zone.js copyAfter, times)
+  { const pt = /^choose an? (instant or sorcery|instant|sorcery) card exiled this way and copy it (two|three|four) times$/.exec(w);
+    if (pt && /\. you may cast the copies without paying their mana costs\.?$/.test(lc(a && a.text))) return set('pick_times', { types: pt[1].split(' or '), times: { two: 2, three: 3, four: 4 }[pt[2]] }); }
+  // T326 (Banish into Fable): "copy it if you control an artifact, then copy it if you control an enchantment": one copy for each
+  // card type you control, checked as it resolves (rd.ctlEach; effects.js copies that many)
+  { const ce = /^copy it if you control an? (artifact|creature|enchantment|land|planeswalker), then copy it if you control an? (artifact|creature|enchantment|land|planeswalker)$/.exec(w);
+    if (ce) { rd.ctlEach = [ce[1], ce[2]]; w = 'copy it'; } }
   // T326: "copy it if you control a planeswalker, Cleric, Druid, Shaman, Warlock, or Wizard" (Mentor's Guidance): checked as it
   // resolves (rd.ifCtl: card types / subtypes, any one of them among the permanents you control)
   { const ic = /^(copy it) if you control (?:an? )?([a-z ,]+)$/.exec(w);
@@ -166,11 +218,35 @@ function classify(e, rd, w0, a, def) {
   // (Mirrorwing Dragon): the caster copies it, one copy aimed at each of the caster's other creatures (effects.js per_creature)
   if (/^that player copies that spell for each other creature they control that the spell could target(?:\. each copy targets a different one of those creatures)?$/.test(w) && /^whenever a player casts an? (?:instant|sorcery)\b[^.]*, that player copies that spell for each other creature they control that the spell could target\. each copy targets a different one of those creatures\.?$/.test(at))
     return set('copy', { src: 'evt', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: 'caster', newTargets: 'forced', n: { k: 'per_creature' } });
+  // c5c34c (Agrus Kos, Eternal Soldier): "Whenever ~ becomes the target of an ability that targets only it, you may pay {1}{R/W}. If
+  // you do, copy that ability for each other creature you control that ability could target. Each copy targets a different one of
+  // those creatures.": the ability that targeted it (the becomes_target event's item), one copy aimed at each of the copier's other
+  // creatures (effects.js per_creature, copyStackAbility aims)
+  if (/^(?:if you do, )?copy that ability for each other creature you control that ability could target(?:\. each copy targets a different one of those creatures)?$/.test(w) && /^whenever [a-z ,~]+? becomes the target of an ability that targets only it, you may pay (?:\{[^}]+\})+\. if you do, copy that ability for each other creature you control that ability could target\. each copy targets a different one of those creatures\./.test(at.trim()))
+    return set('copy', { src: 'evt', what: 'ability', spells: null, abilities: { activated: true, triggered: true }, copier: 'you', newTargets: 'forced', n: { k: 'per_creature' } });
   // T326 (Ink-Treader Nephilim): "…, if that spell targets only this creature, copy the spell for each other creature that spell could
   // target. Each copy targets a different one of those creatures.": this creature's controller copies it, one copy aimed at each
   // other creature anyone controls (effects.js per_creature anyWho)
   if (/^copy the spell for each other creature that spell could target(?:\. each copy targets a different one of those creatures)?$/.test(w) && /^whenever a player casts an instant or sorcery spell, if that spell targets only (?:this creature|~), copy the spell for each other creature that spell could target\. each copy targets a different one of those creatures\.?$/.test(at.trim()))
     return set('copy', { src: 'evt', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: 'you', newTargets: 'forced', n: { k: 'per_creature', anyWho: true } });
+  // c5c34c (Exterminator Magmarch): "Whenever you cast an instant or sorcery spell that targets only a single nonland permanent an opponent
+  // controls, if another opponent controls one or more nonland permanents that spell could target, choose one of those permanents. Copy
+  // that spell. The copy targets the chosen permanent.": one copy aimed at a nonland permanent of another opponent (effects.js rd.aimOtherOpp;
+  // none: no copy, as the intervening if, 603.4)
+  // T326 (Chef's Kiss): "Gain control of target spell that targets only a single permanent or player. Copy it, then reselect the targets at
+  // random for the spell and the copy. The new targets can't be you or a permanent you control.": the spell the control change took (its
+  // pick), copied once; each one's target chosen again at random among its legal targets other than you and yours (effects.js 'kiss')
+  if (/^copy it, then reselect the targets at random for the spell and the copy(?:\. the new targets can'?t be you or a permanent you control)?$/.test(w) && /^gain control of target spell that targets only a single permanent or player\. copy it, then reselect the targets at random for the spell and the copy\. the new targets can'?t be you or a permanent you control\.?$/.test(lc(a && a.text).trim()))
+    return set('kiss', { copier: 'you', n: { k: 'fixed', n: 1 } });
+  if (/^choose one of those permanents\. copy that spell\. the copy targets the chosen permanent$/.test(w) && /^whenever you cast an instant or sorcery spell that targets only a single nonland permanent an opponent controls, if another opponent controls one or more nonland permanents that spell could target, /.test(lc(at).trim()))
+    return set('copy', { src: 'evt', what: 'spell', spells: [{ types: ['instant', 'sorcery'], notTypes: [], colours: [] }], copier: 'you', newTargets: 'forced', n: { k: 'fixed', n: 1 }, aimOtherOpp: true });
+  // c5c34c (Radiate / Radiant Performer): "Choose target instant or sorcery spell [spell or ability] that targets only a single permanent or
+  // player. Copy that spell [or ability] for each other permanent or player the spell [or ability] could target. Each copy targets a different
+  // one of those permanents and players.": the target has exactly one target (rd.single); one copy aimed at each other legal target
+  // (effects.js perOtherAim: retargetAims' candidates, setRetarget on each copy)
+  { const rm = /^choose target (instant or sorcery spell|spell or ability) that targets only a single permanent or player\. copy that (spell|spell or ability) for each other permanent or player the (?:spell|spell or ability) could target\. each copy targets a different one of those permanents and players$/.exec(w);
+    if (rm && e.target && e.target.n_targets) { const ab = rm[1] === 'spell or ability';
+      return set('copy', { src: 'target', nTargets: 1, ctl: null, copier: 'you', may: false, newTargets: 'keep', what: ab ? 'spell_or_ability' : 'spell', spells: [{ types: ab ? [] : ['instant', 'sorcery'], notTypes: [], colours: [] }], abilities: ab ? { activated: true, triggered: true } : null, n: { k: 'fixed', n: 1 }, except: null, once: false, single: true, perOtherAim: true }); } }
   // T326 (Precursor Golem): "Whenever a player casts an instant or sorcery spell that targets only a single Golem, that player copies
   // that spell for each other Golem that spell could target. Each copy targets a different one of those Golems.": the caster copies
   // it, one copy aimed at each other Golem on the battlefield (effects.js per_creature sub, notAimed)
@@ -180,6 +256,10 @@ function classify(e, rd, w0, a, def) {
   if (/^that player copies (?:it|that spell) and may choose new targets for the copy$/.test(w) && (!a || a.rdTurnWatch || /^whenever a player casts an? (?:instant|sorcery)\b/.test(at))) return set('copy', { src: 'evt', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: 'caster', newTargets: 'may', n: { k: 'fixed', n: 1 } });
   // T326 (Psychic Rebuttal): "you may copy the spell countered this way" after this spell's counter (effects.js ctx.counteredIt)
   if (/^(?:you may )?copy the spell countered this way$/.test(w)) return set('copy', { src: 'countered', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], abilities: null, copier: 'you', newTargets: NEW_T.test(at) || / you may choose new targets for the copy/.test(String(e.text || '').toLowerCase()) ? 'may' : 'keep', n: { k: 'fixed', n: 1 }, except: null, once: false });
+  // T326 (Split Decision): "Choose target instant or sorcery spell. … If duplication gets more votes or the vote is tied, copy the spell.
+  // You may choose new targets for the copy.": a copy of the spell the ability's first sentence targets (the effect holds that target)
+  { const cm = /^(?:[a-z ]+ — )?choose target (instant or sorcery|instant|sorcery) spell\./.exec(at.trim());
+    if (cm && /^copy the spell$/.test(w) && e.target && e.target.n_targets) return set('copy', { src: 'target', nTargets: 1, ctl: null, copier: 'you', may: false, newTargets: /\byou may choose new targets for the copy\b/.test(at) ? 'may' : 'keep', what: 'spell', spells: [{ types: cm[1].split(' or '), notTypes: [], colours: [] }], abilities: null, n: { k: 'fixed', n: 1 }, except: null, once: false }); }
   // T66: tempting offer copies (Tempt with Mayhem): "Choose target instant or sorcery spell. Each opponent may copy that spell
   // and may choose new targets for the copy they control." (copier 'tempt': each opponent decides, the copy theirs; ctx.tempted
   // counts them) and "You copy that spell once plus an additional time for each opponent who copied the spell this way."
@@ -269,7 +349,8 @@ function classify(e, rd, w0, a, def) {
     else if ((m = /,? except (?:that )?the copy is an? (artifact|enchantment|creature) in addition to its other types$/.exec(w))) { rd.except = { addType: m[1] }; w = w.slice(0, m.index).trim(); }   // T214 (Tawnos, the Toymaker)
     // T321: "except the copy is a 1/1 Spirit in addition to its other types" (Donal, Herald of Wings; 707.9b): base power and
     // toughness and one more creature type, on the copy and the token it becomes
-    else if ((m = /,? except (?:that )?the copy is an? (\d+)\/(\d+) ([a-z]+) in addition to its other types$/.exec(w))) { rd.except = { becomes: { power: +m[1], toughness: +m[2], sub: m[3].charAt(0).toUpperCase() + m[3].slice(1) } }; w = w.slice(0, m.index).trim(); }
+    // (trip3 Salinae, the Ocean Mother: "a 1/1 Fish creature in addition to its other types": a creature too, an artifact spell's copy as well)
+    else if ((m = /,? except (?:that )?the copy is an? (\d+)\/(\d+) ([a-z]+)( creature)? in addition to its other types$/.exec(w))) { rd.except = { becomes: Object.assign({ power: +m[1], toughness: +m[2], sub: m[3].charAt(0).toUpperCase() + m[3].slice(1) }, m[4] ? { creature: true } : {}) }; w = w.slice(0, m.index).trim(); }
     else if (/\bexcept\b/.test(w)) return unread(w0); }
   // the data kept only the except-clause as the words (Double Major, Fork): the copy's object is the target's own
   if (!w && rd.except) {
@@ -282,6 +363,19 @@ function classify(e, rd, w0, a, def) {
   }
   // Ulalek: every spell of yours on the stack, then every other activated and triggered ability of yours (707.10)
   if (/^copy all spells you control, then copy all other activated and triggered abilities you control$/.test(w)) return set('copy', { what: 'spell_or_ability', src: 'all', ctl: 'you' });
+  // T326 (Magar of the Magic Strings, its gained trigger): "you may create a copy of the card with the noted name. You may cast the copy
+  // without paying its mana cost": the card the permanent noted (obj.noted, read/reanimate.js 'noted_down'), copied and cast free (the
+  // sibling cast is this one's: claimed)
+  if (/^you may create a copy of the card with the noted name\.?$/.test(String(e.text || '').toLowerCase().trim())) {
+    const es = (a && a.effects) || [], sibs = es.includes(e) ? es : ((es.find(x => x && (x.sub || []).includes(e)) || {}).sub || []);   // (in the gaining ability's words: the grant's own list)
+    const sib = sibs.find(x => x && x !== e && x.op === 'play_from_zone' && /^you may cast the copy without paying its mana cost\.?$/i.test(String(x.text || '').trim()));
+    if (sib) { sib.rdBy = 'copy_spell'; return set('cast_copy', { of: 'noted', free: true }); } }
+  // e3 (Reversal of Fortune): "Target opponent reveals their hand. You may copy an instant or sorcery card in it. If you do, you may
+  // cast the copy without paying its mana cost.": a card of the hand the reveal showed (ctx.revealedHand), its copy cast free (the
+  // sibling cast is this one's: claimed)
+  if (/^you may copy an instant or sorcery card in it\.?$/.test(String(e.text || '').toLowerCase().trim()) && /^target opponent reveals their hand\. you may copy an instant or sorcery card in it\. if you do, you may cast the copy without paying its mana cost\.?$/.test(at.trim())) {
+    const sib = require('./clauses').listOf((a && a.effects) || [], []).find(x => x && x !== e && x.op === 'play_from_zone' && /^you may cast the copy without paying its mana cost\.?$/i.test(String(x.text || '').trim()));
+    if (sib) { sib.rdBy = 'copy_spell'; return set('cast_copy', { of: 'revealed_hand', types: ['instant', 'sorcery'], free: true }); } }
   if (/^copy all spells you control$/.test(w)) return set('copy', { what: 'spell', src: 'all', ctl: 'you' });
   if (/^(?:for each card exiled this way, )?copy (?:it|that card)(?:,? and|, then) you may cast the copy without paying its mana cost$/.test(w)) {
     // (T326: ", then" (Shiko, Paragon of the Way), whose data also files "you may cast the copy …" as a play_from_zone of its own:
@@ -294,6 +388,9 @@ function classify(e, rd, w0, a, def) {
     else if ((m = / for each time you'?ve cast your commander from the command zone this game$/.exec(w))) { rd.n = { k: 'commander' }; w = w.slice(0, m.index); }
     else if ((m = / for each other instant (?:and|or) sorcery spells? you'?ve cast (?:before it )?this turn$/.exec(w))) { rd.n = { k: 'storm_before' }; w = w.slice(0, m.index); }
     else if ((m = / for each other creature you control that the spell could target\. each copy targets a different one of them$/.exec(w)) || (m = / for each other creature you control that the spell could target$/.exec(w))) { rd.n = { k: 'per_creature' }; rd.newTargets = 'forced'; w = w.slice(0, m.index); }
+    // e3 (Beamsplitter Mage): "…, choose one of those creatures. Copy that spell. The copy targets the chosen creature.": one of the
+    // other creatures you control the spell could target (effects.js per_creature pickOne); none: no copy
+    else if ((m = /\. the copy targets the chosen creature$/.exec(w)) && /\bif you control one or more other creatures that spell could target, choose one of those creatures\. copy that spell\. the copy targets the chosen creature\.?$/.test(at)) { rd.n = { k: 'per_creature', pickOne: true }; rd.newTargets = 'forced'; w = w.slice(0, m.index); }
     // T321: "copy it for each kind of counter among permanents you control" (Storm of Forms): one copy per distinct counter kind
     // on the copier's permanents (122.1), counted as it resolves
     else if ((m = / for each kind of counter among permanents you control$/.exec(w))) { rd.n = { k: 'counter_kinds' }; w = w.slice(0, m.index); }
@@ -354,6 +451,11 @@ function classify(e, rd, w0, a, def) {
       if (/those spells/.test(m[1])) return /^you may cast (?:up to one target|target) [a-z]+ card\b[^.]*\bwithout paying (?:its|their) mana costs?\./.test(at) ? set('copy', { src: 'cast_way', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }] }) : unread(w0);
       // "copy it" of a card that an earlier clause exiled / found, cast by the next clause: not a spell on the stack
       // (T288: also "… exile a nonland card at random from your graveyard. Copy it. You may cast the copy …", Wondrous Crucible)
+      // c5c34c (Soundwave, Sonic Spy): "Exile target … card … Copy it. You may cast the copy without paying its mana cost. If you do,
+      // <effect>." whose data files the cast as the may of a branch holding only the effect after "if you do": this is the cast
+      // (of 'last', free; Game#castCopyOf asks), and the branch runs its effect when it was cast (rd.castMay: effects.js branch)
+      if (m[1] === 'it' && w === 'copy it' && a && /\bexile target [^.]*\. copy it\. you may cast the copy without paying its mana cost\. if you do, /.test(at)
+        && require('./clauses').listOf(a.effects || [], []).some(x => x && x.op === 'branch' && /^you may cast the copy without paying its mana cost\. if you do, /i.test(String(x.text || '')) && !(x.sub || []).some(y => y && /\bcast the copy\b/i.test(String(y.text || ''))))) return set('cast_copy', { of: 'last', free: true, castMay: true });
       if (m[1] === 'it' && /\bcopy it,? and you may cast the copy\b|\bexile\b[^.]*\bcopy it\b|\bexile\b[^.]*\. copy it\. you may cast the copy\b/.test(at) && !/\bwhenever you cast\b|\bwhen you (?:next )?cast\b|\bwhen you cast your next\b/.test(at)) return /\byou may cast the copy\b/.test(at) ? set('by', { by: 'cast_copy' }) : unread(w0);
       // e2 (Wyll's Reversal): "Choose target spell or ability with one or more targets. … Then copy it.": the spell or ability
       // the choice held (effects.js choose 'retarget' hold: ctx.heldItem)
@@ -366,6 +468,8 @@ function classify(e, rd, w0, a, def) {
   // copies if able without paying their mana costs." (Spelltwine): every card this ability exiled (ctx.exiled), each copy cast,
   // not optional ("if able": must, 608.2g / 117.1)
   if (/^copy those cards\. cast the copies if able without paying their mana costs$/.test(w) && a && (a.effects || []).filter(x => x && x.op === 'exile' && x !== e && x.target && x.target.n_targets).length >= 2) return set('cast_copy', { of: 'exiled', all: true, free: true, must: true });
+  // c5c34c (Wizard's Spellbook): "20 | Copy each card exiled with this artifact.": a die row's own words, the cast after it (read/play_from_zone.js)
+  if (/^\d+(?:[—–-]\d+)? \| copy each card exiled with (?:this artifact|~)$/.test(w) && /\bmay cast any number of the copies\b/.test(at)) return set('by', { by: 'cast_copy' });
   // (e2: Panoptic Mirror: "you may copy a card exiled with this artifact", one of the cards it imprinted)
   if (/^copy (?:that|the exiled|those exiled|the) cards?\b|^copy each card exiled\b|^copy the card\b|^(?:you may )?copy a card exiled with this (?:artifact|permanent|creature|enchantment)$/.test(w)) return /\bcast the copy\b|\bmay cast (?:it|them|the copies)\b/.test(at) ? set('by', { by: 'cast_copy' }) : unread(w0);
   // a target
@@ -480,8 +584,21 @@ function walkAbility(a, def) {
   // (T326: the list that holds an effect, a branch's included)
   const listOf = (l, x) => { if (!Array.isArray(l)) return null; if (l.includes(x)) return l; for (const y of l) { const r = y && (listOf(y.sub, x) || listOf(y.then, x) || listOf(y.else, x)); if (r) return r; } return null; };
   let nx2 = null;
+  // trip3 (Spellweaver Volute): "copy the enchanted instant card. You may cast the copy without paying its mana cost. If you do, exile the
+  // enchanted card and attach this Aura to another instant card in a graveyard.": the card this Aura enchants in a graveyard (its
+  // enchantsCard), copied and cast free; the "if you do" branch is this one's (effects.js cast_copy of 'enchanted' rd.thenMove)
   for (const e of es) {
-    if (!e.rd || !((e.rd.form === 'by' && e.rd.by === 'cast_copy') || (e.rd.form === 'unread' && e.rd.unread === 'copy them'))) continue;   // (T326: Tamiyo's "copy them", below)
+    if (lc(e.text || '').replace(/\.$/, '') !== 'copy the enchanted instant card') continue;
+    const i = list.indexOf(e), nx = i >= 0 ? list[i + 1] : null, subs = nx && nx.op === 'branch' ? nx.sub || [] : [];
+    if (!(nx && /^you may cast the copy without paying its mana cost\. if you do\.*$/i.test(String((nx.condition && nx.condition.text) || '').trim()) && subs.length === 2
+      && /^exile the enchanted card\.?$/i.test(String(subs[0].text || '').trim()) && /^attach this aura to another instant card in a graveyard\.?$/i.test(String(subs[1].text || '').trim()))) continue;
+    if (!(def && require('./keyword').enchantOf(def) && require('./keyword').enchantOf(def).card)) continue;
+    e.rd = Object.assign(e.rd || {}, { form: 'cast_copy', of: 'enchanted', free: true, thenMove: true }); delete e.rd.by; delete e.rd.unread;
+    Object.defineProperty(nx, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
+    for (const x of subs) Object.defineProperty(x, 'rdBy', { value: 'copy_spell', enumerable: false, configurable: true, writable: true });
+  }
+  for (const e of es) {
+    if (!e.rd || !((e.rd.form === 'by' && e.rd.by === 'cast_copy') || (e.rd.form === 'unread' && (e.rd.unread === 'copy them' || !String(e.text || '').trim())))) continue;   // (T326: Tamiyo's "copy them", below; Bloodthirsty Adversary's textless one)
     const i = list.indexOf(e), nx = i >= 0 ? list[i + 1] : null;
     const w = lc(e.text || '').replace(/\.$/, '');
     const subs = nx && nx.op === 'branch' && /^if you do$/i.test(String((nx.condition && nx.condition.text) || '').trim()) ? (nx.sub || []) : null;
@@ -513,6 +630,12 @@ function walkAbility(a, def) {
       // T326 (The Tale of Tamiyo): "Exile any number of target … cards from your graveyard. Copy them. You may cast any number of
       // the copies.": each card the exile before it took (ctx.exiled), copied, each copy cast paying its costs
       Object.assign(e.rd, { form: 'cast_copy', of: 'exiled', all: true, paid: true }); delete e.rd.by; delete e.rd.unread;
+      Object.defineProperty(nx2, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
+    } else if (!w && /\bexile up to that many target [^.]*\bcards? [^.]*from your graveyard and copy them\. you may cast any number of the copies without paying their mana costs\b/.test(lc((a && a.text) || '')) && (sl => { const j = sl ? sl.indexOf(e) : -1, px = j > 0 ? sl[j - 1] : null, n2 = j >= 0 ? sl[j + 1] : null; return !!(px && px.op === 'exile' && n2 && n2.op === 'play_from_zone' && /^you may cast any number of the copies without paying their mana costs\.?$/.test(lc(n2.text || '')) && (nx2 = n2)); })(listOf(list, e))) {
+      // T326 (Bloodthirsty Adversary): the textless "copy them" of "exile up to that many target … cards … from your graveyard and copy
+      // them. You may cast any number of the copies without paying their mana costs." (the reflexive step's, read/repeat_for_each.js
+      // 'paid_times'): each card the exile before it took (ctx.exiled), copied, each copy cast free
+      Object.assign(e.rd, { form: 'cast_copy', of: 'exiled', all: true, free: true }); delete e.rd.by; delete e.rd.unread;
       Object.defineProperty(nx2, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
     } else if (/^(?:you may )?copy the exiled card$/.test(w)) { e.rd.form = 'unread'; e.rd.unread = 'cast a copy: ' + w + (said ? '; ' + said : ''); }
     // (other "copy it, and you may cast the copy" wordings: the cast is play_from_zone's, form 'by' as read)

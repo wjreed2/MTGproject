@@ -43,7 +43,7 @@ const subOk = w => { SUBS = SUBS || new Set(require('../subtypes.json').map(x =>
 const AIMS = { you: 'you', 'a creature': 'creature', 'a creature you control': 'creature_you', 'a permanent you control': 'permanent_you', 'a player': 'player', 'a planeswalker': 'planeswalker',
   'one or more creatures you control': 'creature_you', 'a creature or player': ['creature', 'player'], 'you or a creature you control': ['you', 'creature_you'], 'you or a permanent you control': ['you', 'permanent_you'],
   'a creature or planeswalker you control': ['creature_you', 'planeswalker'], 'one or more permanents you control': 'permanent_you', 'you or a permanent you control': ['you', 'permanent_you'],
-  'an artifact or creature you control': ['artifact_you', 'creature_you'], 'this creature': 'self', 'a land you control': 'land_you', 'a creature you control or you': ['creature_you', 'you'] };
+  'an artifact or creature you control': ['artifact_you', 'creature_you'], 'this creature': 'self', 'a land you control': 'land_you', 'a creature you control or you': ['creature_you', 'you'], 'an enchantment': 'enchantment' };   // (trip3 Vigilant Martyr: 'an enchantment')
 const PER = { 'card in your graveyard': 'gy_you', 'artifact you control': 'artifacts_you', 'creature you control': 'creatures_you', 'basic land type among lands you control': 'domain' };
 
 function read(e, a, def, cl) {
@@ -59,6 +59,9 @@ function read(e, a, def, cl) {
   const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\s*\([^)]*\)/g, '').replace(/\."$/, '').replace(/\.$/, '').replace(/^\+\s*(?:\{[^}]+\})+\s*[—–-]\s*/, '');   // (a spree mode's cost: "+ {1}{U} — ")
   const rd = { key, own, words, form: null, dest: 'graveyard' };
   e.rd = rd;
+  // e3 (Ice Cave): "Whenever a player casts a spell, any other player may pay that spell's mana cost. If a player does, counter the
+  // spell.": that spell (form 'that'), countered when another player pays its mana cost (effects.js othersPay)
+  if (!own && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'cast_spell' && /^any other player may pay that spell'?s mana cost$/.test(lc(e.condition && e.condition.text).trim()) && /\bany other player may pay that spell'?s mana cost\. if a player does, counter the spell\b/.test(lc(a.text))) { rd.form = 'that'; rd.othersPay = true; rd.condRead = true; return rd; }
   classify(e, rd, words, a);
   return rd;
 }
@@ -85,7 +88,10 @@ function spellAlt(words) {
 function nounList(seg, rd) {
   // "… ability from an artifact or enchantment source"
   let from = null;
-  seg = seg.replace(/ from an? ((?:[a-z]+)(?:,? (?:or )?[a-z]+)*) source$/, (m, t) => { from = t.split(/,? or |, /).map(x => x.trim()); return ''; });
+  // (T326 Interdict: "activated ability from an artifact, creature, enchantment, or land": the same, "source" unsaid)
+  const fromList = (m, t) => { from = t.split(/,? or |, /).map(x => x.trim()); return ''; };
+  if (/ from an? [a-z ,]+ source$/.test(seg)) seg = seg.replace(/ from an? ((?:[a-z]+)(?:,? (?:or )?[a-z]+)*) source$/, fromList);
+  else seg = seg.replace(/ from an? ((?:[a-z]+)(?:,? (?:or )?[a-z]+)*)$/, fromList);
   if (from && from.some(t => !TYPES.includes(t.replace(/^non/, '')) && t !== 'colorless')) return false;   // (T214: "a noncreature source", Dissonant Wave)
   const parts = seg.split(/,? and\/or |, or |,? or |, /).map(s => s.trim()).filter(Boolean);
   // a piece with no noun takes the next piece's ("instant or sorcery spell", "activated or triggered ability")
@@ -129,7 +135,9 @@ function unlessOf(w, rd) {
   const rest = w.slice(0, m.index), u = m[1].replace(/\.$/, '').trim();
   let mm;
   if ((mm = /^\{(\d+)\}(?: instead)?$/.exec(u))) rd.unless = { mana: +mm[1], per: null };
+  else if ((mm = /^\{(\d+)\} and (\d+) life$/.exec(u))) rd.unless = { mana: +mm[1], per: null, life: +mm[2] };   // c5 (Mundungu): the mana and the life together (Table#payTax info.life)
   else if (/^\{x\}$/.test(u)) rd.unless = { mana: 'x', per: null };
+  else if ((mm = /^\{([wubrg])\} or \{(\d+)\}$/.exec(u))) rd.unless = { mana: +mm[2], per: null, orPip: mm[1].toUpperCase() };   // trip3 (Thrull Wizard): "{B} or {3}", either (Table#payTax info.orPip)
   else if (/^twice \{x\}$/.test(u)) rd.unless = { mana: 'x', per: null, times: 2 };   // T151: Thassa's Intervention
   // T151: "{X}, where X is your devotion to <colour>" (Thassa's Rebuff): read/amount.js calls devotion 'special', filter.js counts it
   else if (/^\{x\}, where x is your devotion to (?:white|blue|black|red|green)$/.test(u)) rd.unless = { mana: 0, per: null, q: amt(u.replace(/^\{x\}, where x is /, '')), qk: 1 };
@@ -143,7 +151,8 @@ function unlessOf(w, rd) {
   else if (/^\{x\}, where x is (?:its|that spell'?s) mana value$/.test(u)) rd.unless = { mana: 'mv', per: null };
   else if ((mm = /^\{x\}, where x is (.+)$/.exec(u)) && !/\b(?:its|it|that spell|the spell|that player|they|their)\b/.test(mm[1]) && amountOk(mm[1])) rd.unless = { mana: 0, per: null, q: amt(mm[1]), qk: 1 };
   // (not a colour-word noun or "revealed this way": filter.js quantity has no count for those words and gives null = 0)
-  else if ((mm = /^\{(\d+)\} for each (.+)$/.exec(u)) && !/\b(?:its|it|that spell|the spell|that player|they|their)\b/.test(mm[2]) && !/^(?:white|blue|black|red|green|colorless|multicolored) |\brevealed\b/.test(mm[2]) && amountOk('for each ' + mm[2])) rd.unless = { mana: 0, per: null, q: amt('for each ' + mm[2]), qk: +mm[1] };
+  // (trip3, Spell Syphon: "{1} for each blue permanent you control" is counted: read/amount.js permanents of that colour)
+  else if ((mm = /^\{(\d+)\} for each (.+)$/.exec(u)) && !/\b(?:its|it|that spell|the spell|that player|they|their)\b/.test(mm[2]) && (!/^(?:white|blue|black|red|green|colorless|multicolored) |\brevealed\b/.test(mm[2]) || /^(?:white|blue|black|red|green) permanents? you control$/.test(mm[2])) && amountOk('for each ' + mm[2])) rd.unless = { mana: 0, per: null, q: amt('for each ' + mm[2]), qk: +mm[1] };
   else return { w: rest, ok: false, why: 'unless ' + u };
   return { w: rest, ok: true };
 }
@@ -160,7 +169,13 @@ function classify(e, rd, w0, a) {
   w = w.replace(/^[a-z ,]+ (?:has|have|gains?) "(?:[^":]*: )?(?=(?:you may )?counter\b)/, '');   // T151: a granted ability read with its grant's words (Sunken Field: "Enchanted land has "{T}: Counter …")
   w = w.replace(/^you get an emblem with "(?:whenever|when) [^,"]+, (?=counter (?:that spell|it)$)/, '');
   w = w.replace(/^[a-z ,]+ (?:has|have|gains?) "(?:whenever|when) this creature becomes the target of [^,"]+, (?=counter (?:that spell or ability|that spell|it)$)/, '');   // e2 (Kira, Great Glass-Spinner): a granted becomes-target trigger read with its grant's words   // T214: an emblem's trigger read with the emblem's words (Jace, Unraveler of Secrets)
-  w = w.replace(/^gift an? [a-z ]+? (?=counter\b)/, '');                         // "Gift a card" (gift.js) run into the clause (Long River's Pull)
+  w = w.replace(/^gift an? [a-z ]+? (?=counter\b)/, '');
+  // T326 (Hesitation): "sacrifice this enchantment and counter that spell": the sacrifice is its own effect before this (read/sacrifice_forced.js form 'self')
+  w = w.replace(/^sacrifice (?:this (?:enchantment|artifact|creature|permanent)|~) and (?=counter that spell$)/, '');
+  // c5 (Suffocating Blast): "Counter target spell and ~ deals 3 damage to target creature.": the damage is the damage effect beside it
+  // (read/damage.js reads it alone); the counter is the sentence's first half
+  { const dm = /^(counter target spell) and (?:~|[a-z' ,-]+?) deals (\d+) damage to target creature$/.exec(w);
+    if (dm && a && (a.effects || []).some(x => x && x !== e && x.op === 'damage' && (!x.text || new RegExp('deals ' + dm[2] + ' damage to target creature\\.?$').test(String(x.text).toLowerCase())))) w = dm[1]; }   // "Gift a card" (gift.js) run into the clause (Long River's Pull)
   w = w.replace(/, then (?:proliferate|scry \d+|draw a card|surveil \d+)$/, '');   // the next effect's words run into the clause (Fuel for the Cause)
   if (/^you may /.test(w)) { rd.may = true; w = w.replace(/^you may /, ''); }
   // T151: "counter that spell / it unless you sacrifice a creature / a land" (Blood Funnel, Mana Vortex): the counter's controller
@@ -169,6 +184,9 @@ function classify(e, rd, w0, a) {
   { const um = / (unless you [a-z ]+)$/.exec(w), ct = lc(e.condition && e.condition.text).trim().replace(/[.,]$/, '');
     if (um && um[1] === ct && require('./branch').unlessPick(ct) && !require('./branch').unlessPick(ct).powerSum) { rd.unlessYou = ct; w = w.slice(0, um.index).replace(/^(?:whenever|when) [^,]+, (?=counter )/, ''); } }
   rd.n = 1; rd.upTo = false; rd.ctl = null;
+  // c5c34c (Swindler's Scheme): the data gives the counter the branch's whole sentence: its condition is the branch's, the cast after
+  // "and" is play_from_zone's ('scheme_cast')
+  if (/^counter that spell and that opponent may cast the revealed card without paying its mana cost$/.test(w) && a && a.trigger && a.trigger.event === 'cast_spell' && /\bif it shares a card type with that spell, counter that spell and that opponent may cast the revealed card\b/.test(lc(a.text))) return set('that', { spells: [spellAlt('')], abilities: null });
   // "Exile any number of target spells" (Mindbreak Trap): not a counter (701.6)
   if (/^exile any number of target spells$/.test(w)) return set('target', { notCounter: true, dest: 'exile', n: 'any', upTo: true, spells: [spellAlt('')], abilities: null });
   // "Counter all spells your opponents control and all abilities your opponents control" (Glen Elendra's Answer, Kadena's Silencer)
@@ -178,20 +196,32 @@ function classify(e, rd, w0, a) {
   // its controller pays {4}": each of them, each controller asked for that tax on their own (effects.js counter_spell 'all' eachTax)
   { const m = /^for each spell and ability your opponents control, counter it unless its controller pays \{(\d+)\}$/.exec(w);
     if (m) return set('all', { spells: [spellAlt('')], abilities: { activated: true, triggered: true, from: null }, ctl: 'opp', eachTax: +m[1] }); }
+  // c5c34c (Grimoire Thief): "Turn all cards exiled with this creature face up. Counter all spells with those names.": every spell (any
+  // player's) whose name is one of the cards this object's exile marked (effects.js csFits namesExiled)
+  if (/^(?:counter )?all spells with those names$/.test(w) && /\bturn all cards exiled with this (?:creature|artifact|enchantment|permanent) face up\. counter all spells with those names\b/.test(lc(a && a.text))) return set('all', { spells: [spellAlt('')], abilities: null, ctl: null, namesExiled: true });
   // T214: "Counter all other spells" (Reverse the Polarity), "… and counter all abilities" (Summary Dismissal): every player's (not this one)
   { const m = /^(?:counter )?all (?:other )?(spells|abilities)$/.exec(w);
     if (m) return set('all', { spells: m[1] === 'spells' ? [spellAlt('')] : null, abilities: m[1] === 'abilities' ? { activated: true, triggered: true, from: null } : null, ctl: null }); }
   // T214: "Choose target spell. Surveil 2, then counter the chosen spell unless …" (Swallowed by Leviathan): the target the data gave this effect
   if (e.target && /^counter the chosen spell\b/.test(w)) w = w.replace(/^counter the chosen spell\b/, 'counter target spell');
+  // T326 (Split Decision): "Choose target instant or sorcery spell. … If denial gets more votes, counter the spell.": the spell the
+  // ability's first sentence targets (the data gives the effect that target)
+  if (e.target && e.target.n_targets && /^counter the spell$/.test(w) && /^(?:[a-z ]+ — )?choose target [a-z ]*spell\./.test(lc(a && a.text).trim())) w = 'counter target spell';
   // T214: "Counter target loyalty ability of a planeswalker" (Verdant Command): an activated loyalty ability (606)
   if (/^counter target loyalty ability of a planeswalker$/.test(w)) return set('target', { spells: null, abilities: { activated: true, triggered: false, from: null, loyalty: true } });
   // T27: "Counter target noncreature spell unless its controller pays {1}. Ferocious — If …, counter that spell instead."
   // (Stubborn Denial, Silumgar's Scorn, Bring the Ending): the counter before it, on the spell it targeted, with no tax
   // (effects.js runList's "instead": the previous counter's pick; rd.samePick)
   if (/^counter that spell instead(?: if [^,]+)?$/.test(w) && e.target) return set('target', { samePick: true, spells: [spellAlt('')], abilities: null });
+  // c5 (Prohibit): "If this spell was kicked, counter that spell if its mana value is 4 or less instead.": the same target as the first
+  // counter, its own limit (runList's instead, samePick; onlyIf checked on resolution)
+  { const pm = /^counter that spell if its mana value is (\d+) or less instead$/.exec(w); if (pm && e.target) return set('target', { samePick: true, spells: [spellAlt('')], abilities: null, onlyIf: { mv: { op: '<=', n: +pm[1] } } }); }
   // T326: "Counter that spell unless its controller pays {4} instead if this spell was cast using teamwork." (We Say Thee Nay!): the
   // counter before it, on the spell it targeted, with this tax in place of that one (rd.samePick, rd.unless)
   if (/^counter that spell unless .+ instead$/.test(w) && e.target) { const u = unlessOf(w.replace(/ instead$/, ''), rd); if (u.ok && /^counter that spell$/.test(u.w.trim()) && rd.unless) return set('target', { samePick: true, spells: [spellAlt('')], abilities: null }); }
+  // c5 (Lunar Force: "When an opponent casts a spell, sacrifice this enchantment and counter that spell."): the counter half of the
+  // data's shared words (the sacrifice is read/sacrifice_forced.js 'self'); the event's spell
+  if (/^sacrifice this enchantment and counter that spell$/.test(w) && a && a.trigger && a.trigger.event === 'cast_spell') return set('that', { spells: [spellAlt('')], abilities: null });
   // the event's object: "counter that spell", "counter it", "counter that spell or ability"
   { const u = unlessOf(w, rd); if (!u.ok) return unread(u.why);
     // T93: "counter that spell if it has the same mana value as the revealed card" (Counterbalance): checked on resolution
@@ -224,6 +254,7 @@ function classify(e, rd, w0, a) {
       else if (/^its controller is poisoned$/.test(t)) rd.onlyIf = { poisoned: true };
       else if (/^you control more creatures than that spell'?s controller$/.test(t)) rd.onlyIf = { moreCreatures: true };
       else if (/^its mana value is less than or equal to the greatest mana value among permanents you control$/.test(t)) rd.onlyIf = { mvLeBest: true };
+      else if (/^it shares a colou?r with a creature you control$/.test(t)) rd.onlyIf = { shareYourCreature: true };   // trip3 (Jaded Response: effects.js onlyIfWhy)
       else return unread('if ' + t);
       if (lc(e.condition && e.condition.text).trim().replace(/[.,]$/, '') === 'if ' + t) rd.condRead = true;   // T326 batch 11: the data's condition is this check (runList leaves it to onlyIf)
       rest = rest.slice(0, c.index);

@@ -234,7 +234,11 @@ function read(e, a, def, where) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = { key, dw: e.target ? e.target.who : undefined, form: 'gain', amount: null };
   if (where === 'replacement' && /\bwould (?:gain|lose) life\b/.test(lc(at))) { const m = modOf(at); rd.form = 'replace'; if (m.unread) rd.unread = m.unread; else rd.mod = m.mod; return rd; }
-  return gainWords(e, a, def, rd, w, f, at);
+  const out = gainWords(e, a, def, rd, w, f, at);
+  // trip3 (Avenge): "Destroy all creatures. You gain 1 life for each creature destroyed this way.": the data counts the creatures
+  // left on the battlefield; it is the ones the destroy before it destroyed (filter.js destroyed_way: ctx.died)
+  { const dw = e.op === 'gain_life' && e.n && e.n.kind === 'count' && !e.text && /\byou gain 1 life for each (creature|permanent) destroyed this way\.?$/.exec(lc(at).trim()); if (dw && out && !out.unread) { out.amount = 'destroyed_way'; out.dwNoun = dw[1]; } }
+  return out;
 }
 function gainWords(e, a, def, rd, w, f, at) {
   let m;
@@ -249,7 +253,11 @@ function gainWords(e, a, def, rd, w, f, at) {
   // "Double target player's life total" (Beacon of Immortality), "double its controller's life total" (Celestial Mantle)
   if ((m = /\bdouble (your|target player's|its controller's|that player's) life total\b/.exec(w + ' ' + f))) { rd.form = 'double'; rd.who = { your: 'you', "target player's": 'aim', "its controller's": 'controller', "that player's": 'that' }[m[1]]; return rd; }
   // "Your life total becomes 7" (Elderscale Wurm), "Each player's life total becomes the highest …" (Arbiter of Knollridge)
-  if (/\blife totals? becomes?\b|\bhave your life total become\b/.test(w + ' ' + f)) return setWords(e, rd, w, f);
+  // (c5, Blessed Wind: the data splits "<player>'s life total becomes N" into this gain under a "life<N" metric of the caster's and a
+  // loss under "life>N" (read/lose_life.js 'part'); the set counts the difference itself (119.5), so that metric is no condition)
+  if (/\blife totals? becomes?\b|\bhave your life total become\b/.test(w + ' ' + f)) { setWords(e, rd, w, f);
+    if (!rd.unread && e.condition && /\blife totals? becomes?\b/i.test(String(e.condition.text || '')) && /^life[<>]=?\d+$/.test(String(e.condition.metric || '').replace(/\s+/g, '')) && ((a && a.effects) || []).some(x => x && x !== e && x.op === 'lose_life')) rd.condRead = true;
+    return rd; }
   // T326: "if your life total is less than your starting life total, it becomes equal to your starting life total" (Resolute
   // Archangel): "it" is your life total (119.5, the branch's condition decides when); the data files a gain of no words
   if (!lc(e.text).trim() && /^your starting life total$/.test(f.trim()) && /\bif your life total is less than your starting life total, it becomes equal to your starting life total\b/.test(lc(at))) { Object.assign(rd, { form: 'set', to: 'start', who: 'you' }); return rd; }

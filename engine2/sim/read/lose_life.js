@@ -9,6 +9,14 @@ function read(e, a, def, where) {
   const key = [e.text || '', f, e.target && e.target.who, at.length, where || ''].join('|');
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = { key, dw: e.target ? e.target.who : undefined, form: 'lose', amount: null };
+  // e3e415 (Shriveling Rot): "Until end of turn, whenever a creature dies, that creature's controller loses life equal to its
+  // toughness.": a delayed trigger for the turn (effects.js lifeOp 'eot_dies_tough': Game#emit untilEotWhen 'leave' fire), the
+  // toughness the creature last had on the battlefield
+  if (/^until end of turn, whenever a creature dies, that creature's controller loses life equal to its toughness\.?$/.test(lc(e.text || '').trim())) { rd.form = 'eot_dies_tough'; return rd; }
+  // trip3 (The Celestial Toymaker): "each opponent loses 2 life for each spell or ability that caused … into a pile this turn": the data's
+  // formula keeps the count only; the life per spell or ability is the words' (effects.js lifeAmount rd.per)
+  { const pm = /^for each spell or ability that caused one or more players to guess or to group cards or permanents into a pile this turn$/.test(f) && new RegExp('\\bloses? (\\d+|two|three|four|five) life ' + f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').exec(lc(at));
+    if (pm) rd.per = ({ two: 2, three: 3, four: 4, five: 5 })[pm[1]] || +pm[1]; }
   // T326 (Mages' Contest): "You and target spell's controller bid life. You start the bidding with a bid of 1. In turn order, each player
   // may top the high bid. The bidding ends if the high bid stands. The high bidder loses life equal to the high bid.": the bidding
   // (effects.js lifeOp 'bid_life': ctx.bidWon for read/branch.js 'bid_won'); the spell is the counter's target after it
@@ -72,6 +80,7 @@ function read(e, a, def, where) {
     // e2 (Plague of Vermin): "Starting with you, each player may pay any amount of life. Repeat this process until no one pays life.":
     // each player in turn, round after round, until a round with no payment (effects.js; ctx.paidEach, each player's total)
     if (/^starting with you, each player may pay any amount of life\. repeat this process until no one pays life\b/.test(String(at || '').toLowerCase().trim())) { rd.each = true; return rd; }
+    if (/\bpay any amount of life\. target opponent reveals that many cards from their hand\b/.test(String(at || '').toLowerCase())) rd.forReveal = true;   // c5 (Vizkopa Confessor: the AI pays for the cards it would see)
     if (!/^(?:you may )?pay any amount of life\b/.test(G.fullClause(at, w))) rd.unread = 'any amount paid by: ' + G.fullClause(at, w).slice(0, 50);
     return rd;
   }
@@ -143,6 +152,11 @@ function read(e, a, def, where) {
     rd.unlessEither = { sac: { n: 1, what: m[3], other: m[1] === 'another' || !!m[2] }, discard: numOf(m[4]) };
     const ct = String((e && e.condition && e.condition.text) || '').trim().toLowerCase();
     if (/^unless (?:they|that player|he or she|its controller) sacrifices? /.test(ct)) rd.condRead = true;
+  }
+  // T326 (Remorseless Punishment): "… loses 5 life unless that player discards two cards or sacrifices a creature or planeswalker of
+  // their choice. Repeat this process once.": either way out (Table#punishInstead); the repeat is the second lose_life, the same condition
+  else if ((m = /^unless (?:they|that player) discards? (a|an|one|two|three) cards? or sacrifices? (a|an) (creature or planeswalker|creature|nonland permanent|permanent)(?: of their choice)?\.?$/.exec(String((e && e.condition && e.condition.text) || '').trim().toLowerCase()))) {
+    rd.unlessEither = { sac: { n: 1, what: m[3], other: false }, discard: numOf(m[1]) }; rd.condRead = true; delete rd.unlessDiscard;
   }
   // "… loses 3 life unless they discard a card" (each player chooses: Game#oppDiscardsInstead)
   else if ((m = /\bunless (?:they|that player|he or she) [a-z ,]*?discards? (a|an|one|two|three|\d+) cards?\b/.exec(w))) {

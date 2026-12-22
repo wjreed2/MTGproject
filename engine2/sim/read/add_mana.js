@@ -54,6 +54,7 @@ const KINDS = [
   [/either of the circled colou?rs/, () => ({ colours: 'circled' })],   // Cryptic Spires (Game#manaEnv: two of the deck's colours)
   [/exiled cards?'?s? colou?rs|colou?rs of the exiled card/, () => ({ colours: 'imprinted' })],
   [/any of this (?:creature|permanent|artifact)'?s colou?rs/, () => ({ colours: 'own_colours' })],
+  [/for each colou?r among the exiled cards used to craft (?:this creature|it|~)/, () => ({ colours: 'each_among', among: { zone: 'crafted' } })],   // c5c34c (Sunbird Effigy): its craft materials (Game: obj.craftedWith)
   [/for each colou?r among (monocolou?red )?(permanents|creatures) you control/, m => ({ colours: 'each_among', among: { zone: 'battlefield', mono: !!m[1], types: m[2] === 'creatures' ? ['creature'] : null } })],
   [/any colou?r among legendary creatures and planeswalkers you control/, () => ({ colours: 'among', among: { zone: 'battlefield', legendary: true, types: ['creature', 'planeswalker'] } })],
   [/any colou?r among legendary permanents you control/, () => ({ colours: 'among', among: { zone: 'battlefield', legendary: true } })],
@@ -68,6 +69,7 @@ const KINDS = [
   [/\bchoose a colou?r\b/, () => ({ colours: 'choose', oneColour: true })],
   [/\{([wubrg])\} or (?:one mana of )?(?:the )?chosen colou?r/, m => ({ colours: 'chosen', orFixed: m[1].toUpperCase() })],
   [/\bchosen colou?r\b|colou?r of your choice from/, () => ({ colours: 'chosen' })],
+  [/\badd mana equal to enchanted permanent'?s mana cost\b/, () => ({ colours: 'host_cost', hostCost: true })],   // trip3 (Elemental Resonance): effects.js add_mana, the host's printed cost
   [/\bin any combination of its colou?rs\b/, () => ({ colours: 'looked_card' })],   // T326 (Omnath, Locus of All): the card the ability looked at (effects.js add_mana, ctx.last)
   [/((?:\{[wubrg]\},? (?:and\/or |or )?)+\{[wubrg]\}),? in any combination|in any combination of ((?:\{[wubrg]\},? ?(?:and\/or |or )?)+)/, m => ({ colours: 'combo', once: [((m[1] || m[2]).match(/\{([wubrg])\}/g) || []).map(x => x[1].toUpperCase()).join('')] })],
   [/\bany (?:one )?colou?rs?\b|any combination of colou?rs|\bdifferent colou?rs\b/, () => ({ colours: 'any' })],
@@ -122,6 +124,12 @@ function read(e, words) {
   if (rd.colours === 'any') {
     rd.oneColour = /\bany one colou?r\b/.test(s) && !/any combination/.test(s);
     rd.different = /\bdifferent colou?rs\b/.test(s);
+  }
+  // e3 (Cadaverous Bloom): "Add {B}{B} or {G}{G}": groups of k of one colour each, a choice among them: k units of the same colour,
+  // that colour one of those (oneColour; effects.js)
+  if (rd.colours === 'fixed' && !(rd.once && rd.once.length && rd.once[0])) {
+    const gs = String((e && e.mana) || '').trim().split(/\s*,\s*(?:or\s+)?|\s+or\s+/).map(x => (x.match(/\{([WUBRGC])\}/gi) || []).map(t => t[1].toUpperCase()));
+    if (gs.length > 1 && gs.every(gr => gr.length > 1 && gr.length === gs[0].length && gr.every(c => c === gr[0])) && new Set(gs.map(gr => gr[0])).size === gs.length) { rd.once = Array(gs[0].length).fill(gs.map(gr => gr[0]).join('')); rd.oneColour = true; }
   }
   if ((rd.colours === 'fixed' || rd.colours === 'combo') && !(rd.once && rd.once.length && rd.once[0])) rd.colours = 'unread';
   if (e && e.n == null) { const x = /\b(two|three|four|five|six|seven|eight|nine|ten) mana (?:of|in) any\b/.exec(s); if (x) rd.n = NUM[x[1]]; }
@@ -535,7 +543,11 @@ const FREEZE_SELF = /^this (?:land|artifact|creature|permanent) doesn'?t untap d
 // Sacellum Godspeaker): { words, units: ['C','C'], types: [...], minPower }. Game#sources makes the mana for as many matching
 // cards as are in the hand (revealing more than needed costs nothing: the planner spends only what it uses) and reveals them.
 const REVEAL_HAND = /^\{T\}: reveal any number of ((artifact|creature|land|enchantment|instant|sorcery|legendary) cards?(?: with power (\d+) or greater)?) (?:in|from) your hand\. add ((?:\{[WUBRGC]\})+) for each card revealed this way\.?$/i;
+// c5c34c (Rosheen, Roaring Prophet): "{T}: Reveal any number of cards with {X} in their mana cost in your hand. Add {C}{C} for each card
+// revealed this way. Spend this mana only on costs that contain {X}.": type 'xcost' (the restriction is the ability's own sentence, a.rdMana.only)
+const REVEAL_X = /^\{T\}: reveal any number of cards with \{x\} in their mana costs? (?:in|from) your hand\. add ((?:\{[WUBRGC]\})+) for each card revealed this way\.(?: spend this mana only on costs that contain \{x\}\.?)?$/i;
 function revealHand(txt) {
+  { const x = REVEAL_X.exec(String(txt || '').trim()); if (x) return { words: 'cards with {x} in their mana cost', type: 'xcost', minPower: null, units: x[1].match(/[WUBRGC]/g) }; }
   const m = REVEAL_HAND.exec(String(txt || '').trim());
   if (!m) return null;
   return { words: m[1].toLowerCase(), type: m[2].toLowerCase(), minPower: m[3] != null ? +m[3] : null, units: m[4].match(/[WUBRGC]/g) };
@@ -543,6 +555,8 @@ function revealHand(txt) {
 /** T76: the cards in `hand` (game objects) a revealHand reading counts. */
 function revealHandCards(rh, hand) {
   return (hand || []).filter(o => { const d = o.def; if (!d) return false;
+    if (o.planMode) return false;   // c5c34c (Rosheen): the card being cast is on the stack as its costs are paid (601.2a, 601.2g), not in the hand
+    if (rh.type === 'xcost') return /\{x\}/i.test(String((d.cost && d.cost.raw) || ''));
     const typed = rh.type === 'legendary' ? !!(d.supertypes && d.supertypes.has('legendary')) : d.types.has(rh.type);
     return typed && (rh.minPower == null || (d.types.has('creature') && Number(d.basePower) >= rh.minPower)); });
 }
@@ -571,6 +585,7 @@ function extras(a, rd) {
     if (!e || !e.op || e.op === 'add_mana' || e.op === 'damage' || e.op === 'choose' || e.op === 'modal') continue;
     if (e.op === 'restriction' && (rd.only || rd.noGeneric || rd.lasts || e.restriction_kind === 'mana_persists')) continue;
     if (e.op === 'branch' && rd.grant && rd.grant.branch === e) continue;
+    if (e.op === 'reveal' && rd.revealHand) continue;   // c5c34c (Rosheen): the reveal Game#sources makes with the mana (revealHand)
     // T259: "When you next cast a spell with {X} in its mana cost this turn, …" (Brass Infiniscope, Chocobo Camp): a delayed
     // trigger the mana ability makes as it resolves (603.7c; read/branch.js turn_when, effects.js turnWhen); its effects are
     // read by their own readers when it triggers
@@ -597,6 +612,11 @@ function extras(a, rd) {
     // not a mana ability itself: Game#manaRiders puts it on the queue, it goes on the stack)
     if (RIDER_OPS.has(e.op) && /^when you do, /i.test(String(e.text || '').trim()) && !e.condition && !DELAYED.test(String(e.text || '').trim().replace(/^when you do, /i, ''))) { riders.push(e); continue; }
     if (e.op === 'branch' && condOk(e.condition) && (e.sub || []).length && e.sub.every(plain)) { riders.push(e); continue; }
+    // T326 (Initiates of the Ebon Hand): "If this ability has been activated four or more times this turn, sacrifice this creature at
+    // the beginning of the next end step": the count is Game#manaRiders' (filter.js act_times manaActN); the sacrifice a delayed one
+    // (read/sacrifice_forced.js self, when 'end')
+    if (e.op === 'branch' && e.condition && RB && RB.isRead(e.condition) && RB.read(e.condition).k === 'act_times' && (e.sub || []).length === 1 && e.sub[0].op === 'sacrifice_forced'
+      && /^sacrifice (?:this creature|this permanent|~) at the beginning of the next end step\.?$/i.test(String(e.sub[0].text || '').trim())) { riders.push(e); continue; }
     if (plain(e)) { riders.push(e); continue; }
     // T326 (Rainbow Vale; cards.js manaDelayTail): "At the beginning of the next end step, an opponent gains control of this land.": a
     // delayed trigger the mana ability makes (effects.js runList delays it; read/gain_control.js give, chosen_opp)

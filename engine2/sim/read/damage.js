@@ -56,7 +56,8 @@
 const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 const lc = s => norm(s).toLowerCase();
-const DIE_EXILE = /^if (?:(?:that|the) creature(?: or planeswalker)?|it) would die this turn,?(?: exile it instead\.?)?$|^if an? (?:creature|permanent|creature or planeswalker) dealt damage this way would die this turn,?(?: exile it instead\.?)?$/;   // (T5: "a permanent", Spikefield Hazard, Chandra, Awakened Inferno: a creature or planeswalker, the ones that die)   // P33f: Anger of the Gods, Pillar of Flame
+// (trip3, Unnatural Aggression: "If the creature an opponent controls would die this turn": a fight's opponent's creature, read/fight.js)
+const DIE_EXILE = /^if (?:(?:that|the) creature(?: or planeswalker| an opponent controls)?|it) would die this turn,?(?: exile it instead\.?)?$|^if an? (?:creature|permanent|creature or planeswalker) dealt damage this way would die this turn,?(?: exile it instead\.?)?$/;   // (T5: "a permanent", Spikefield Hazard, Chandra, Awakened Inferno: a creature or planeswalker, the ones that die)   // P33f: Anger of the Gods, Pillar of Flame
 
 // The effect after list[i] that may be its "If that creature would die this turn, exile it instead". Looked past: "That creature
 // loses indestructible until end of turn" / "it can't be regenerated this turn" (Smite the Deathless, Burn from Within,
@@ -83,6 +84,8 @@ const numOf = w => (w == null ? null : NUM[w] != null ? NUM[w] : /^\d+$/.test(w)
 function body(at, kind) {
   let t = String(at || '');
   t = t.replace(/^[^—\n"]{1,40} — (?=[A-Z])/, '');
+  // c5 (Harsh Justice): "This turn, whenever …, it deals …" (a turn-long trigger, read/grant_ability.js turn_trigger): the head starts at "whenever"
+  if (kind === 'triggered') t = t.replace(/^(?:this turn|until end of turn), (?=whenever )/i, '');
   if (kind === 'triggered') { const m = /^(?:whenever|when|at)\b(?:[^,"]|"[^"]*")*?,\s*/i.exec(t); if (m) t = t.slice(m[0].length); }
   if (kind === 'activated') { const i = t.indexOf(': '); if (i > 0 && i < 200 && !/\.\s/.test(t.slice(0, i))) t = t.slice(i + 2); }
   return t;
@@ -90,7 +93,7 @@ function body(at, kind) {
 // The trigger head ("whenever equipped creature attacks"), for what "it" means.
 function head(at, kind) {
   if (kind !== 'triggered') return '';
-  const m = /^(?:[^—\n"]{1,40} — )?((?:whenever|when|at)\b(?:[^,"]|"[^"]*")*?),/i.exec(String(at || ''));
+  const m = /^(?:[^—\n"]{1,40} — )?((?:whenever|when|at)\b(?:[^,"]|"[^"]*")*?),/i.exec(String(at || '').replace(/^(?:this turn|until end of turn), (?=whenever )/i, ''));
   return m ? lc(m[1]) : '';
 }
 
@@ -321,6 +324,8 @@ function countOf(w, t) {
   let m;
   if (/\bany number of (?:other )?(?:target|targets)\b|\bany number of target\b/.test(w)) return { n: 'any', min: /\bdivided\b/.test(w) ? 1 : 0 };
   if ((m = /\b(one|two|three)(?:, (two|three))?,? or (two|three|four|five) (?:other )?targets\b/.exec(w))) return { n: numOf(m[3]), min: numOf(m[1]) };
+  // c5c34c (Batroc the Leaper): "each of up to X targets, where X is the number of times he was kicked": the kicks (effects.js dmgAims 'kicks')
+  if (/\bup to x (?:other )?targets?\b/.test(w) && /\bwhere x is the number of times (?:he|she|it|they|[a-z0-9][a-z0-9 ,'-]*) (?:was|were) kicked\b/.test(w)) return { n: 'kicks', min: 0, upTo: true };
   if ((m = /\b(?:each of )?up to (one|two|three|four|five|x|\d+) (?:other )?(?:targets?|target [a-z ]+)\b/.exec(w))) return { n: numOf(m[1]), min: 0, upTo: true };
   if ((m = /\b(?:each of )?(two|three|four|five|x|\d+) (?:other )?(?:targets|target [a-z ]+s)\b/.exec(w))) return { n: numOf(m[1]), min: numOf(m[1]) };
   if (/\bchoose any target, then choose another target for each time this spell was kicked\b/.test(w)) return { n: 'kicked', min: 1 };
@@ -369,10 +374,17 @@ function sourceOf(subj, def, hd, prev) {
   // e2 (Requiem Monolith): "That creature's controller may have this artifact deal 1 damage to it": this permanent, to the target
   // creature, only if that creature's controller says so (effects.js dealDamage rd.mayCtl)
   if (/^that creature's controller may have (?:~|this (?:artifact|creature|enchantment|permanent))$/.test(s)) return { from: 'self', mayCtl: true };
+  // c5c34c (Pandemonium): "Whenever a creature enters, that creature's controller may have it deal damage equal to its power to any
+  // target of their choice": the entering creature deals it; its controller says yes or no and chooses the target (effects.js
+  // dmgAims chooser, dealDamage mayEvtCtl)
+  if (/^that creature's controller may have it$/.test(s)) return { from: 'evt', mayEvtCtl: true, chooser: 'evt_ctl' };
   // T224: "Target opponent may have Risk Factor deal 4 damage to them. If that player doesn't, ..." : only that player may, chosen
   // as a target on the stack (effects.js chosenPlayer)
   if (/^target (?:opponent|player) may have (?:~|it|this [a-z]+|[a-z ,'-]+?)$/.test(s) && (s.replace(/^target (?:opponent|player) may have /, '') === name || s.endsWith(' ' + short) || /^(?:~|it|this [a-z]+)$/.test(s.replace(/^target (?:opponent|player) may have /, '')) || name.startsWith(s.replace(/^target (?:opponent|player) may have /, '')))) return { from: 'self', volunteer: 'target' };
-  if (s !== name && /\band\b/.test(s) && !/^(?:each|target|up to)\b/.test(s)) s = s.replace(/^.*\band\s+/, '');
+  // c5c34c (Descent into Avernus): "each player creates X Treasure tokens and this enchantment deals X damage": a first action ends
+  // with "and": the source is this permanent (the tail)
+  { const tl = /\band\s+(~|this (?:enchantment|artifact|creature|permanent|land))$/.exec(s); if (tl && /^each (?:player|opponent)\b/.test(s) && /\b(?:creates?|draws?|gains?|loses?|mills?|discards?|sacrifices?)\b/.test(s.slice(0, tl.index))) s = tl[1]; }
+  if (s !== name && /\band\b/.test(s) && !/^(?:each|target|up to|any number of target)\b/.test(s)) s = s.replace(/^.*\band\s+/, '');   // (c5: "any number of target …", Graceful Takedown)
   s = s.replace(/^(?:you may have|you may|have)\s+/, '');
   const named = s && s.split(' ').every(w => name.split(/[ ,]+/).includes(w)) && s.length >= 3;   // "ajani", "captain burnham": the card's own name, shortened
   if (!s || s === '~' || s === name || s === short || s === back || named || s === 'this emblem' || /^this (?:spacecraft|creature|artifact|enchantment|land|planeswalker|spell|permanent|vehicle|card|aura|equipment|saga|battle|token|class|case|room|siege|kindred|dungeon|attraction|contraption|plane|phenomenon)$/.test(s)) return { from: 'self' };
@@ -396,6 +408,9 @@ function sourceOf(subj, def, hd, prev) {
   }
   // T326: "Target creature you control and up to one other target legendary creature you control each deal damage equal to their
   // power …" (Friendly Rivalry): two of mine, the second legendary and optional (effects.js dmgSources fa.legend2)
+  // c5 (Graceful Takedown): "any number of target enchanted creatures you control and up to one other target creature you control
+  // each": all the enchanted ones chosen, and one more of any kind (effects.js fromAim enchAny)
+  if (/^any number of target enchanted creatures you control and up to one other target creature you control(?: each)?$/.test(s)) return { from: 'aim_own', fromAim: { mine: true, n: 99, upTo: true, enchAny: true } };
   if (/^target creature you control and up to one other target legendary creature you control(?: each)?$/.test(s)) return { from: 'aim_own', fromAim: { mine: true, n: 2, upTo: true, legend2: true } };
   if (/^(?:up to (?:one|two) )?target creatures? you control each$|^up to two target creatures you control$/.test(s)) return { from: 'aim_own', fromAim: { mine: true, n: /two/.test(s) ? 2 : 1, upTo: /up to/.test(s) } };
   if (/^target creature an opponent controls$|^target creature you don'?t control$/.test(s)) return { from: 'aim', fromAim: { theirs: true } };
@@ -407,7 +422,7 @@ function sourceOf(subj, def, hd, prev) {
   if (/^(?:equipped|enchanted) creature$/.test(s)) return { from: 'host' };
   if (/^that creature$|^the creature$|^that permanent$|^that source$/.test(s)) return { from: 'evt' };
   if (/^the chosen creature$|^the creature you chose$/.test(s)) return { from: 'chosen' };
-  if (/^(?:it|he|she|they)$/.test(s)) {
+  if (/^(?:it|he|she|they|him|her)$/.test(s)) {   // (trip3 Elektra, Femme Fatale: "you may have her deal …")
     // "it" is the trigger's subject when that is another object ("whenever equipped creature attacks, it deals …"), else this
     if (hd && /^(?:whenever|when) (?:equipped|enchanted) creature\b/.test(hd)) return { from: 'host' };
     if (hd && /^(?:whenever|when) (?:a|an|another|one or more|each|target|that)\b|^(?:whenever|when) this [a-z]+ or another\b/.test(hd) && !/^(?:whenever|when) (?:a|an) (?:player|opponent|source)\b/.test(hd)) return { from: 'evt' };
@@ -493,8 +508,11 @@ function modOf(e, a, W, def) {
   { const c = /^(until (?:your next turn|end of turn)),\s*/.exec(t); if (c) { mod.turn = c[1] === 'until end of turn' ? true : 'next'; t = t.slice(c[0].length); } }
   t = t.replace(/^.*?(?=\bif (?:a|an|another|any)\b[^.]*\bwould deal\b|\bdouble all damage\b)/, '');
   let m, src, to = 'any', amt;
-  if ((m = /^double all (combat )?damage (?:that )?(.+?) would deal(?: this turn)?\.?$/.exec(t))) { src = m[2]; mod.mult = 2; if (m[1]) mod.combat = true; }
-  else if ((m = /^if (.+?) would deal (?:an amount of )?(combat |noncombat )?damage(?: less than [^ ]+(?: [^ ]+)*?'s power)?(?: this turn)?(?: to (.+?))?(?: this turn)?(?: while [^,]+)?, (.+?)\.?$/.exec(t))) {
+  // T326 (Divine Presence): "If a source would deal 4 or more damage to a permanent or player, that source deals 3 damage to that
+  // permanent or player instead.": a cap (Game#modDamage capMin / capTo, applied last: the lesser, 616.1)
+  if ((m = /^if a source would deal (\w+) or more damage to (a permanent or player|a player or permanent|a creature|a player), that source deals (\w+) damage to that (?:permanent or player|player or permanent|creature|player) instead\.?$/.exec(t)) && numOf(m[1]) > 0 && numOf(m[3]) >= 0) { src = 'a source'; to = toOf(m[2]); mod.capMin = numOf(m[1]); mod.capTo = numOf(m[3]); }
+  else if ((m = /^double all (combat )?damage (?:that )?(.+?) would deal(?: this turn)?\.?$/.exec(t))) { src = m[2]; mod.mult = 2; if (m[1]) mod.combat = true; }
+  else if ((m = /^if (.+?) would deal (?:an amount of |1 or more )?(combat |noncombat )?damage(?: less than [^ ]+(?: [^ ]+)*?'s power)?(?: this turn)?(?: to (.+?))?(?: this turn)?(?: while [^,]+)?, (.+?)\.?$/.exec(t))) {
     src = m[1]; if (m[2]) mod.combat = m[2] === 'combat '; to = m[3] ? toOf(m[3]) : 'any'; amt = m[4];
     if (/\bthis turn\b/.test(t.slice(0, t.indexOf(m[4]))) && !mod.turn) mod.turn = true;
     if (/ while there are four or more card types among cards in your graveyard/.test(t)) mod.cond = 'delirium';
@@ -502,6 +520,8 @@ function modOf(e, a, W, def) {
     else if (/\btriple\b|\bthree times\b/.test(amt)) mod.mult = 3;
     else if (/\bdouble\b|\btwice\b/.test(amt)) mod.mult = 2;
     else if ((m = /that (?:much )?damage plus (\d+|one|two|three)\b/.exec(amt))) mod.add = numOf(m[1]);
+    else if ((m = /^it deals that much damage minus (\d+|one|two|three) to that permanent or player instead$/.exec(amt))) mod.add = -numOf(m[1]);   // c5 (Benevolent Unicorn: Game#modDamage, never below 0)
+    else if ((m = /^it deals (\d+) damage to that permanent or player instead(?:\. draw a card)?$/.exec(amt)) && /would deal 1 or more /.test(t)) { mod.setN = +m[1]; mod.mult = 1; }   // c5c34c (Equal Treatment: Game#modDamage, any amount of 1 or more becomes N)
     else if (/that much damage plus x, where x is [^.]*'s power/.test(amt)) mod.addPower = true;
     else if (/^it deals that much damage plus x instead$/.test(amt) && /^\{x\}/.test(lc(a && a.text))) mod.addX = true;   // e2 (Taii Wakeen): the X paid to activate it (effects.js damage 'replace')
     else if ((m = /that much damage plus an amount of damage equal to the number of ([a-z+\/-]+) counters on (?:this (?:enchantment|artifact|creature|permanent)|~)(?: instead)?$/.exec(amt))) mod.addCtr = m[1];   // T97 (Fated Firepower)
@@ -524,11 +544,29 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   const t = e.target || {}, o = t.object || {}, who = t.who, types = o.types || [], at = lc(a && a.text);
   e.rd = rd;
   if (e.rdBy === 'flip_coin') { rd.form = 'by'; return rd; }
+  if (e.rdBy === 'damage') { rd.form = 'by'; rd.by = 'damage'; return rd; }   // trip3: another damage effect's own step (pack_hunt)
+  // trip3 (Master of the Wild Hunt): "Tap all untapped Wolf creatures you control. Each Wolf tapped this way deals damage equal to its
+  // power to target creature. That creature deals damage equal to its power divided as its controller chooses among any number of
+  // those Wolves.": one reading of the three (effects.js 'pack_hunt': the tap, each one's damage, the creature's back)
+  { const pm = /^each ([a-z]+) tapped this way deals damage equal to its power to target creature\.?$/.exec(own.trim());
+    const L = pm && a && Array.isArray(a.effects) ? a.effects : null, i = L ? L.indexOf(e) : -1, pv = i > 0 ? L[i - 1] : null, nx = L && i >= 0 ? L[i + 1] : null;
+    if (pm && pv && pv.op === 'tap' && new RegExp('^tap all untapped ' + pm[1] + ' creatures you control\\.?$').test(lc(pv.text).trim()) && pv.target && pv.target.object
+      && nx && nx.op === 'damage' && new RegExp('^that creature deals damage equal to its power divided as its controller chooses among any number of those ' + pm[1] + '(?:s|es|ves)?\\.?$').test(lc(nx.text).trim().replace(/wolves/, pm[1] + 's'))) {
+      pv.rdBy = 'damage'; nx.rdBy = 'damage'; try { nx.rd = { key: 'by|pack', form: 'by', by: 'damage' }; } catch (_) { /* fixed */ }
+      rd.form = 'pack_hunt'; rd.f = Object.assign({}, pv.target.object); return rd;
+    } }
   // T326 (Molten Influence): "Counter target … spell unless its controller has <this spell> deal 4 damage to them": the counter's choice
   // (read/counter_spell.js unless act 'damage'; Table#unlessAct deals it)
   if (/^(?:[a-z',-]+ ){0,4}deals? (\d+) damage to them\.?$/.test(own.trim()) && /^counter target [a-z ]*spell unless its controller has [a-z',-]+(?: [a-z',-]+){0,4} deal \d+ damage to them\.?$/.test(at.trim())) { rd.form = 'by'; rd.by = 'counter_spell'; return rd; }
+  // c5c34c (Delirium): "Tap target creature that player controls. That creature deals damage equal to its power to the player.": the
+  // creature the tap took (ctx.last) deals it, to its controller (the active player: effects.js dealDamage src_ctl)
+  if (/^tap target creature that player controls\. that creature deals damage equal to its power to the player\. /.test(at) && e.n && /^(?:damage )?equal to its power$/.test(lc(e.n.formula))) { Object.assign(rd, { from: 'last', amount: 'power', to: 'player', player: 'src_ctl' }); return rd; }
   if (VOTES_OPP_DMG.test(at)) { rd.form = 'by'; rd.by = 'repeat_for_each'; return rd; }   // e2 (Mob Verdict: repeat_for_each 'votes_opp_damage' deals it)
   if (a && require('./choose').oneOfTwo(a, def)) { rd.form = 'by'; rd.by = 'choose'; return rd; }   // T326 (Trial of Agony: choose 'one_of_two' deals it)   // T326 (Mana Clash: read/flip_coin.js clash deals it)
+  // trip3 (Desperate Gambit): "If you win the flip, the next time that source would deal damage this turn, it deals double that damage
+  // instead." (the data's condition holds the head): the chosen source's next damage this turn, doubled once (ctx.chosenSrc)
+  if (/^it deals double that damage instead\.?$/.test(own.trim()) && e.condition && /^if you win the flip, the next time that source would deal damage this turn$/i.test(String(e.condition.text || '').trim()) && /^choose a source you control and flip a coin\. if you win the flip, the next time that source would deal damage this turn, it deals double that damage instead\. if you lose the flip, the next time it would deal damage this turn, prevent that damage\.?$/.test(lc(a && a.text).trim())) {
+    rd.form = 'next_mod'; rd.chosenSrc = true; rd.condRead = true; rd.mod = { mult: 2, add: 0, to: 'any', src: { thatObj: true }, turn: 'eot', once: true }; delete rd.unread; return rd; }
   // e2 (Impulsive Maneuvers): "[If you win the flip,] the next time that creature would deal combat damage this turn, it deals
   // double that damage instead": a one-shot replacement (614.1a) of the trigger's creature, used up by the next damage event it applies to
   { const nx = /^(?:if you win the flip, )?the next time that creature would deal (combat )?damage this turn, it deals (double|triple) that damage instead\.?$/.exec(own.trim());
@@ -567,7 +605,16 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     // (e2 Saving Grace: "When this Aura enters, all damage that would be dealt this turn to you and permanents you control is dealt to
     // enchanted creature instead.": the Aura's own shield, sent to what it enchants: prevent.js redirectTo 'host')
     const ho = sh && sh.redirect === 'host' && !sh.once && !sh.pool && a.kind === 'triggered' && /^when this aura enters, all damage that would be dealt this turn to you and permanents you control is dealt to enchanted creature instead\.?$/.test(lc(a.text || '').trim());
-    if (sh && sh.redirect && (sh.once || sh.pool || (sh.from && sh.from.target) || co || ho) && sh.dur === 'turn') {
+    if (sh && sh.mirror && sh.dur === 'turn' && !(a.effects || []).some(x => x && x.op === 'prevent_damage')) { if (e.condition && /^the next time a source of your choice would deal damage to you this turn$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; rd.form = 'shield'; Object.defineProperty(rd, 'pv', { value: Object.assign(sh, { form: 'shield' }), enumerable: false, configurable: true, writable: true }); return rd; }   // T326 (Eye for an Eye: read/prevent_damage.js mirror)
+    // c5c34c (Turn the Tables): "All combat damage that would be dealt to you this turn is dealt to target attacking creature instead.":
+    // a spell's shield of the turn to one target attacking creature (prevent.js redirect 'target', the effect's own aim)
+    const tt = sh && sh.redirect === 'target' && !sh.once && !sh.pool && !sh.from && def && def.isPermanent === false && /^all combat damage that would be dealt to you this turn is dealt to target attacking creature instead\.?$/.test(lc(a.text || '').trim());
+    // c5c34c (Soltari Guerrillas): the data's condition is the shield's own "The next time this creature would deal combat damage …" head
+    if (sh && sh.once && e.condition && /^the next time this creature would deal (?:combat )?damage\b/i.test(String(e.condition.text || '').trim()) && lc(a.text || '').includes(lc(e.condition.text).trim())) rd.condRead = true;
+    // (T326 Kor Chant: "All damage that would be dealt this turn to target creature you control by a source of your choice is dealt to
+    // another target creature instead": the shield's redirect, the chosen source's damage for the turn)
+    const kc = sh && sh.redirect === 'target' && sh.redirectOther && sh.from && sh.from.chosen && /^all damage that would be dealt this turn to target creature you control by a source of your choice is dealt to another target creature instead\.?$/.test(lc(a.text || '').trim());
+    if (sh && sh.redirect && (sh.once || sh.pool || (sh.from && sh.from.target) || co || ho || tt || kc) && sh.dur === 'turn') {
       const sib = [];
       (function walk(l) { for (const x of l || []) { if (!x) continue; if (x.op === 'prevent_damage') sib.push(x); walk(x.sub); walk(x.then); walk(x.else); } })(a.effects);
       const pv = sib.map(x => PD.read(x, a, def)).find(r => r && r.form === 'shield' && r.redirect === sh.redirect);
@@ -586,9 +633,16 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     if (!mo.unread && e.condition && /^if [^.]*\bwould deal damage\b/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
     return rd;
   }
+  // c5 (Megatron, Destructive Force): "If excess damage would be dealt to that creature this way, instead that damage is dealt to that
+  // creature's controller [and you convert ~]": the damage before it deals the excess to the controller (rd.excess); this one is that
+  if (/^instead that damage is dealt to that creature'?s controller$/.test(own.trim()) && /\bif excess damage would be dealt to that creature this way, instead that damage is dealt to that creature'?s controller\b/.test(at)) { rd.form = 'excess'; return rd; }
   // "…excess damage is dealt to that creature's controller instead" (Ram Through's second sentence)
   if (/^excess damage$/.test(lc(e.n && e.n.formula)) || /\bexcess damage is dealt to\b/.test(W)) { rd.form = 'excess'; return rd; }
 
+  // c5 (Oath of Mages): "that player chooses target player who has more life than they do and is their opponent. The first player
+  // may have this enchantment deal 1 damage to the second player.": the upkeep's player chooses (effects.js oathLifePick) and may
+  // have this source deal it to that player (dealDamage rd.oath)
+  if (/^that player chooses target player who has more life than they do and is their opponent\. the first player may have (?:this enchantment|~) deal (?:\d+|one|two|three) damage to the second player\.?$/.test(lc(String(e.text || '')).trim()) && e.n && e.n.kind === 'fixed') { rd.from = 'self'; rd.to = 'player'; rd.player = 'evt'; rd.oath = 'life'; return rd; }
   // what deals it
   // T326 (Pia's Revolution): "… unless target opponent has this enchantment deal 3 damage to them": this source, to that opponent
   // (the branch's condition, effects.js runList unless_tp_dmg, deals it)
@@ -611,13 +665,19 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // T326: "…deals twice that much damage instead" (Chocobo Kick, Surtland Flinger): twice what the damage it replaces would deal
   // (that one is not dealt, so it has dealt nothing to count: effects.js dmgAmount works its amount out)
   if (/^twice that much(?: damage)?$/.test(nf) && /\binstead\.?$/.test(lc(e.text)) && prev && prev.op === 'damage' && prev.rd && prev.rd.form === 'deal') { rd.amount = 'twice_prev'; }
-  else if (/^any amount of \{e\} paid$/.test(nf)) rd.amount = 'energy';
+  // (trip3, Harnessed Lightning: the formula "any amount of {E} you pay")
+  else if (/^any amount of \{e\} (?:paid|you pay)$/.test(nf)) rd.amount = 'energy';
+  // t326 (Territorial Aetherkite): "Then you may pay one or more {E}. When you do, this creature deals that much damage to …": the
+  // energy paid as the damage is dealt (effects.js dmgAmount 'energy'; none paid: no damage, as the reflexive trigger never happens)
+  else if (/\bdeals? that much damage\b/.test(W) && /\byou may pay one or more \{e\}\. when you do, [^.]*\bdeals? that much damage\b/.test(at)) rd.amount = 'energy';
   else if (/^an amount of damage of your choice$/.test(nf)) rd.amount = 'choice';   // Volcano Hellion: one number, chosen as it resolves   // Galvanic Discharge: "you may pay any amount of {E}. … deals that much damage"
   else if (/^that much(?: damage)?$|^(?:equal to )?that much damage$/.test(nf) || /\bdeals? that much damage\b/.test(W) && (!e.n || e.n.kind === 'count' || e.n.kind === 'variable')) {
     // what the event counted (Boros Reckoner: "is dealt damage, it deals that much damage") when nothing before it in the
     // ability counted; else what the part before it did (Valakut Exploration: "put them into their owner's graveyard, then …")
     // (T322: right after a remove_counter step, "that much" is the number of counters it removed: Ashling the Pilgrim)
     rd.amount = 'that_much'; rd.muchFrom = e._first ? 'evt' : e._afterRm ? 'removed' : 'last';
+    // c5c34c (Arcee, Sharpshooter): an activated ability whose cost removes "one or more" / X counters: the counters that cost removed (Game#activate ctx.removedCounters)
+    if (rd.muchFrom === 'evt' && a && a.kind === 'activated' && /^[^:"]*\bremove (?:one or more|any number of|x) [^:"]*\bcounters? from [^:"]+:/.test(lc(a.text))) rd.muchFrom = 'removed';
     // T326: a delayed trigger's own "that much" ("until end of turn, whenever he deals combat damage to an opponent, he deals that
     // much damage to …": Human Torch): the event's damage, not what its maker carried
     if (rd.muchFrom === 'last' && /\buntil (?:end of turn|your next turn), whenever (?:he|she|it|this creature) deals (?:combat )?damage to [^,]+, (?:he|she|it|this creature) deals that much damage\b/.test(lc(a && a.text))) rd.muchFrom = 'evt';
@@ -654,13 +714,16 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   else if (/^(?:equal to )?its (power|toughness)$/.test(nf)) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
   else if (/^(?:equal to )?its mana value$/.test(nf) && rd.from === 'aim') rd.amount = 'mv';   // T326: the target permanent dealing it (Enchanter's Bane): its mana value (202.3)
   // P35b: "…each deal damage equal to their power" (Allies at Last, Tandem Takedown): each dealing creature its own power
-  else if (/^(?:equal to )?their (power|toughness)$/.test(nf) && (rd.from === 'aim_own' || rd.from === 'aim')) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
+  else if (/^(?:damage )?(?:equal to )?their (power|toughness)$/.test(nf) && (rd.from === 'aim_own' || rd.from === 'aim')) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
   // T170: "each <permanent> deals N damage": N from each source; a count in the data (the total) is not each one's amount (Missy)
   else if (rd.from === 'each_src' && e.n && e.n.kind === 'count' && !nf && /\bdeals? (\d+) damage\b/.test(cl ? cl.words : W)) { rd.amount = 'fixed'; rd.n = +RegExp.$1; }
   else rd.amount = null;
 
   // "…and the damage can't be prevented" in its own clause (Urza's Rage kicked), or "The damage can't be prevented." as the next
   // sentence (Combust, Volcano Hellion). ("Damage can't be prevented this turn" is a rule for the turn, not this damage.)
+  // e3 (Lava Burst): "If ~ would deal damage to a creature, that damage can't be prevented or dealt instead to another permanent or
+  // player": its damage to a creature only (effects.js dealOne: noPrevent and noRedirect; prevent.js)
+  if (/(?:^|\n|\. )if (?:~|this spell|[a-z' -]+?) would deal damage to a creature, that damage can'?t be prevented or dealt instead to another permanent or player\b/.test(lc(def && def.text).replace(new RegExp(lc(def && def.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '~'))) rd.unprevCreature = true;
   if (/\b(?:the|this) damage can'?t be prevented\b/.test(W) || (cl && /^(?:the|this) damage can'?t be prevented\b/.test(cl.next))) rd.noPrevent = true;
   // T24: "If X is 5 or more, … the damage can't be prevented" (Banefire): only with that X (effects dealOne)
   { const bx = !rd.noPrevent && /\bdeals x damage\b/.test(at) && /\bif x is (\d+) or more, [^.]*\bthe damage can'?t be prevented\b/.exec(lc(def && def.text)); if (bx) rd.noPreventX = +bx[1]; }
@@ -675,6 +738,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // T116: "…4 damage to any target and 2 damage to you" (Psionic Blast): the second amount and whom it is dealt to are the next
   // effect's; this one's recipient ends before it
   let toW = W.replace(/^.*?\bdamage\b/, ' ').replace(/\s+and (?:\d+|x) damage\b.*$/, '');
+  // trip3 (Comet, Stellar Pup): "… deals damage equal to the number of loyalty counters on him to a creature or player": no target (115.1),
+  // the creature or player chosen as it resolves (effects.js 'pick_any'); the amount is the data's
+  if (/^\s*equal to the number of loyalty counters on (?:him|her|it|~) to an? creature or player(?:, then \[[\u2212-]\d+\])?\.?$/.test(toW) && !/\btarget\b/.test(lc(own)) && e.n && e.n.kind === 'variable') { rd.to = 'pick_any'; return rd; }
   // T326: "…deals damage equal to the power of that card or creature instead" (Dragon's Fire), with no amount in the data: the
   // words' amount (read/amount.js; effects.js dmgAmount 'words'), dealt to what the damage it replaces aimed at
   { const em = rd.amount == null && /^\s*equal to (.+?) instead\.?$/.exec(toW);
@@ -683,6 +749,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // T148: "…deals 3 damage to that creature and 3 damage to that creature's controller" (Assembled Alphas) filed as two effects:
   // the first one's own words end at "that creature"; the second half (its own effect) is not this one's recipient
   if (/\bdamage to (?:that creature|it)\.?$/.test(own) && /^\s*to (?:that creature|it) and (?:\d+|x) damage to /.test(toW)) toW = toW.replace(/ and (?:\d+|x) damage to .*$/, '');
+  // e3 (Aura Barbs): "Each enchantment deals 2 damage to its controller, then each Aura …": the clause runs on into the next sentence's words
+  if (rd.from === 'each_src' && /^\s*to its (?:controller|owner), then each [a-z ]+ deals? \d+ damage to /.test(toW)) toW = toW.replace(/, then each .*$/, '');
   // T202: "choose an opponent at random. ~ deals damage … to that player or a planeswalker that player controls" (Vial Smasher):
   // "that player" is the opponent chosen at random as it resolves (not a target, not the event's player); rd.orWalker: the
   // controller may deal it to one of that player's planeswalkers instead (effects.js dmgPlayerRef 'random_opp')
@@ -696,7 +764,10 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // ref is read without the "or a planeswalker" half (effects.js walkerInstead)
   if (!randOpp && /^\s*to that player or a planeswalker that player controls\.?$/.test(toW)) { rd.orWalker = true; toW = ' to that player'; }
   // "…If this spell was kicked, it deals 4 damage instead" (Burst Lightning): the same targets as the damage it replaces
-  if ((/^\s*instead\b/.test(toW) || /^\s*(?:divided as you choose )?among (?:them|those (?:permanents|creatures|targets)(?: and\/or players)?) instead$/.test(toW) || /^\s*to that (?:permanent|creature|planeswalker|target) instead$/.test(toW) || /^instead\b/.test(own) && /^\s*to that (?:permanent or player|player or permanent|creature or player|target)\b/.test(toW)) && prev && prev.rd && prev.rd.form === 'deal' && prev.rd.to === 'aim') { rd.to = 'same'; return rd; }   // Urza's Rage: "instead it deals 10 damage to that permanent or player"
+  if ((/^\s*instead\b/.test(toW) || /^\s*(?:divided as you choose )?among (?:them|those (?:permanents|creatures|targets)(?: and\/or players)?) instead$/.test(toW) || /^\s*to that (?:permanent|creature|planeswalker|target) instead$/.test(toW) || /^instead\b/.test(own) && /^\s*to each of those (?:permanents and\/or players|targets)$/.test(toW) || /^instead\b/.test(own) && /^\s*to that (?:permanent or player|player or permanent|creature or player|target)\b/.test(toW)) && prev && prev.rd && prev.rd.form === 'deal' && prev.rd.to === 'aim') { rd.to = 'same'; return rd; }   // Urza's Rage: "instead it deals 10 damage to that permanent or player"
+  // T326 (Sundering Stroke): "…If at least seven red mana was spent to cast this spell, instead ~ deals 7 damage to each of those
+  // permanents and/or players": the full amount to each target the divided damage before it chose
+  if (/^instead\b/.test(own) && /^\s*to each of those (?:permanents and\/or players|creatures|targets|permanents)\.?$/.test(toW) && prev && prev.rd && prev.rd.form === 'deal' && prev.rd.to === 'aim') { rd.to = 'same'; return rd; }
   // T326: "…deals 7 damage to a creature an opponent controls chosen at random" (Cinderheart Giant): not a target; one of the
   // opponents' permanents of that type, picked by the game's rng as it resolves (none: no damage)
   if (/^\s*to an? (creature|planeswalker|permanent) an opponent controls chosen at random\.?$/.test(toW)) { rd.to = 'random_perm'; rd.randomPerm = RegExp.$1; return rd; }
@@ -709,7 +780,11 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     if (!tm) { rd.unread = 'to: ' + toW.trim().slice(0, 60); return rd; }
     const q = m[1].slice(0, tm.index).trim();
     rd.to = 'each'; rd.each = { perms: { types: tm[1] === 'permanent' ? [] : [tm[1]], all: true, text: q || undefined }, players: null, ofAim: m[2] === 'opponent' ? 'opps' : 'all' };
-  } else if (rd.from === 'each_src' && /^\s*to its (?:controller|owner)$/.test(toW)) { rd.to = 'player'; rd.player = 'src_ctl'; }   // Rakdos Charm: each to its own controller
+    rd.ownQual = true;   // (e3 Aggravate: the data's object words are this sentence's, read here: read/filter.js mark leaves them)
+  } else if (rd.from === 'each_src' && /^\s*to its (?:controller|owner)$/.test(toW)) { rd.to = 'player'; rd.player = 'src_ctl'; }
+  // e3 (Aura Barbs): "each Aura attached to a creature deals 2 damage to the creature it's attached to": each source to its own host
+  // (effects.js perHost); the data's object words are this sentence's (rd.ownQual)
+  else if (rd.from === 'each_src' && /^\s*to the creature it'?s attached to$/.test(toW)) { rd.to = 'host'; rd.each = null; rd.ownQual = true; }   // Rakdos Charm: each to its own controller
   // T344 (Wheel of Misfortune): "deals damage equal to the highest number to each player who chose that number": the highest
   // bidders of the secret bid just revealed (effects.js bidOp), the caster too
   // "…deals 2 damage to each player who doesn't have max speed" (Outpace Oblivion): every living player whose speed is under 4 (702.179)
@@ -721,6 +796,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   else if (/\bto each opponent who controls more lands than you(?: equal to the difference)?$/.test(toW.trim()) && /^(?:equal to )?the difference$/.test(nf)) { rd.to = 'each'; rd.each = { perms: null, players: 'opps_more_lands' }; rd.amount = 'land_diff'; if (e.condition && /^(?:each opponent )?who controls more lands than you$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }
   else if (/\bto each player who (?:doesn't|does not) have max speed$/.test(toW.trim())) { rd.to = 'each'; rd.each = { perms: null, players: 'not_max_speed' }; if (e.condition && /^each player who (?:doesn't|does not) have max speed$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }
   else if (/\bto each player who chose that number$/.test(toW.trim()) && /\bdeterm\w* the highest and lowest numbers\b/.test(at)) { rd.to = 'each'; rd.each = { perms: null, players: 'bid_high' }; rd.ownQual = true; }
+  // c5c34c (Sorrow's Path): "it deals 2 damage to you and each creature you control" filed as two effects, the second "to you" with each
+  // creature you control as its object: that one is the creatures (the first is you)
+  else if (who === 'you' && o.all && types.length === 1 && types[0] === 'creature' && o.controller === 'you' && !String(e.text || '').trim() && /\bdamage to you and each creature you control\b/.test(at)) { rd.to = 'each'; rd.each = { perms: Object.assign({}, o, { all: undefined }), players: null }; }
   else if (who === 'you' || /^ ?(?:to )?you$|\bdamage to you\b/.test(toW) && !/\byou and\b|\bto you or\b/.test(toW)) rd.to = 'you';
   // (T47, Viseling / Iron Maiden: "at the beginning of each opponent's upkeep, … deals X damage to that player" is the event's
   // player, not each opponent, whatever the data's who says; as Sulfuric Vortex below)
@@ -750,7 +828,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   } else if (ref && !/\btarget\b/.test(toW.replace(/\bthat [a-z]+'?s controller\b/, ''))) {
     rd.to = 'player'; rd.player = ref;
     // T83: "to that player and each creature that player controls" (Cerebral Eruption): the creatures are part of the words, not read
-    if (/\band (?:each|all) [a-z ,'-]*?(?:creature|planeswalker|permanent)s?\b/.test(toW)) { rd.unread = 'and each … that player controls: ' + toW.trim().slice(0, 60); return rd; }
+    // c5: "... to that player and each creature that player controls" exactly: that player's creatures too (effects.js 'player' andCreatures)
+    if (/\bto that player and each creature that player controls\s*$/.test(toW) && /^target_(?:opponent|player)$/.test(String((e.target && e.target.who) || ''))) rd.andCreatures = true;
+    else if (/\band (?:each|all) [a-z ,'-]*?(?:creature|planeswalker|permanent)s?\b/.test(toW)) { rd.unread = 'and each … that player controls: ' + toW.trim().slice(0, 60); return rd; }
     // (or after "…to that creature" that is the aimed one: Kamahl's Sledge's threshold sentence, effects.js dmgPlayerRef follows it)
     if (ref === 'ctl') rd.player = prev && prev.rd && (prev.rd.to === 'aim' || (prev.rd.to === 'it' && prev.rd.it === 'aim' && prev.rd.after)) ? 'aim_ctl' : 'evt_ctl';
   } else if (/^choose target\b/.test(bw || own) && e.target && e.target.n_targets && /\bto that (?:creature|permanent|planeswalker)\b/.test(toW)) {
@@ -771,7 +851,11 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     rd.to = 'it';
     rd.it = /\bto (?:it|that creature|the creature)\b/.test(toW) && prev && prev.rd && prev.rd.to === 'aim' ? 'aim' : 'evt';
     if (/\bto (?:them|those creatures)\b/.test(toW)) rd.it = 'last';
+    // T326 (Earthbind): "When this Aura enters, if enchanted creature has flying, this Aura deals 2 damage to that creature": the host
+    if (rd.it === 'evt' && /\bto that creature\b/.test(toW) && /^when this aura enters, if enchanted creature has [a-z ]+, this aura deals \w+ damage to that creature\b/.test(lc(a && a.text))) rd.it = 'host';
     if (rd.mayCtl && rd.it === 'evt' && /\bto it\b/.test(toW) && a && a.kind === 'activated' && (a.effects || []).filter(x => x && x.target && x.target.n_targets === 1).length === 1) rd.it = 'picked';   // (e2 Requiem Monolith: the ability's one target)
+  } else if (/^\s*to each of those creatures$/.test(toW) && /^x target attacking creatures become blocked\. (?:~|[^.]+) deals 1 damage to each of those creatures\.?/.test(lc(String(a && a.text || '')).replace(/^cast this spell only during the declare blockers step\.\s*/, ''))) {
+    rd.to = 'it'; rd.it = 'last';   // c5c34c (Choking Vines): the creatures the become-blocked before it touched (effects.js ctx.last)
   } else {
     // a target
     // a subtype the data already holds ("target Spirit creature", Nine-Ringed Bo: object.sub) is the filter's, not a kind
@@ -784,7 +868,7 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
       const f = Object.assign({}, o); delete f.types; delete f.text;
       if (Object.keys(f).length) aim.filter = f;
       // (the division is not a quality of the target: "divided as you choose among …" is read above)
-      const ot = lc(o.text || '').replace(/\bdivided (?:as you choose|evenly)(?: among (?:them|those targets))?(?: instead)?\b/, '').trim();
+      const ot = lc(o.text || '').replace(/\bdivided (?:as you choose|evenly)(?: among (?:them|those targets))?(?: instead)?\b/, '').replace(/;\s*any number of targets,?\s*damage\s*$/, '').trim();   // (Hail of Arrows: the data's count words after "attacking")
       if (ot && !/^(?:player or planeswalker|creature or planeswalker|creature or player|opponent or planeswalker|any target)$/.test(ot)) aim.filter = Object.assign({}, aim.filter || {}, { text: ot });
       // the data's own object types narrow "target creature" ("target creature with flying") but never widen the words
       Object.assign(aim, countOf(/\beach of them\b/.test(toW) && /\bchoose any target, then choose another target\b/.test(lc(e.text)) ? lc(e.text) : toW, t));   // Comet Storm: the targets are chosen in the sentence before
@@ -793,6 +877,10 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
       // controls"): the data's two targets count the source's; this one is one, among the source's controller's (effects.js dmgAims srcCtl)
       if (rd.from === 'aim' && rd.fromAim && aim.another && ((t && t.n_targets === 2 && aim.n === 2) || aim.n === 1) && /^(?:[a-z' ]+ )?to another target creature that player controls$/.test(toW.trim())) {
         aim.n = 1; aim.min = 1; if (rd.fromAim.theirs) aim.srcCtl = true; }   // (e2: Breaking of the Fellowship's data counts this one alone: n 1)
+      // c5c34c: "any target of an opponent's choice" (Karplusan Minotaur: an opponent you choose picks it, effects.js dmgAims chooser
+      // 'opp'), "… of their choice" (Pandemonium: the chooser its source read, chooser 'evt_ctl'): who chooses, not a quality of the target
+      { const cw = /(?:^| )of (an opponent'?s|their) choice$/.exec((aim.filter && aim.filter.text) || toW.trim());
+        if (cw && (cw[1] !== 'their' || rd.chooser)) { if (cw[1] !== 'their') rd.chooser = 'opp'; if (aim.filter && aim.filter.text) { const r = aim.filter.text.replace(/(?:^| )of (?:an opponent'?s|their) choice$/, '').trim(); if (!r || r === 'any target') { delete aim.filter.text; if (!Object.keys(aim.filter).length) delete aim.filter; } else aim.filter.text = r; } } }
       rd.aim = aim;
     } else if (who === 'any' && !Object.keys(o).length && t.n_targets === 1 && !W.trim()) {
       rd.to = 'aim'; rd.aim = { player: 'all', creature: true, planeswalker: true, battle: true, n: 1, min: 1 };
@@ -814,6 +902,7 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   }
 
   // "…If the creature you control has trample, excess damage is dealt to that creature's controller instead"
+  if (rd.to === 'aim' && rd.aim && rd.aim.creature && !rd.aim.player && /\bdeals damage equal to [^.]* to target creature\. if excess damage would be dealt to that creature this way, instead that damage is dealt to that creature'?s controller\b/.test(at)) rd.excess = 'controller';   // c5 (Megatron)
   if (/\bexcess damage is dealt to (?:that creature'?s|its) controller instead\b/.test(bw)) { rd.excess = 'controller'; if (/\bif the creature you control has trample\b/.test(bw)) rd.excessIf = 'trample'; }
   if (rd.from === 'aim_own' && rd.fromAim && o.controller === 'you' && rd.to === 'aim' && !rd.aim) delete rd.fromAim.filter;
   // T326 (a silent misreading found, Shellshock): "For each opponent, choose up to one target creature that player controls. ~ deals
@@ -839,3 +928,4 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
 }
 
 module.exports = { VOTES_OPP_DMG, DIE_EXILE, dieExileNext, isDieExile, parse, read, clauses, body, sourceOf, playerRef, aimKindsOf, countOf };
+

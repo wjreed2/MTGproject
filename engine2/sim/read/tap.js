@@ -34,6 +34,7 @@ function read(e, a, def, cl) {
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (f.text || '') + '|' + (e.target && e.target.n_targets || '');
   // (T326: not an unread reading of an effect with no words of its own: a granted ability's effects are read again with the
   // quoted words, read/grant_ability.js readGranted; Pathway Arrows)
+  if (e.rdBy === 'damage') { e.rd = { key, own, form: 'by', by: 'damage' }; return e.rd; }   // trip3 (Master of the Wild Hunt): the pack's damage taps them (read/damage.js pack_hunt)
   if (e.rd && (e.rd.key === key || (e.rd.form && (!own ? e.rd.form !== 'unread' : e.rd.own === own)))) return e.rd;
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
@@ -60,20 +61,30 @@ function classify(e, rd, w0, at, a, def) {
   let w = w0;
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // T326 (Teferi, Who Slows the Sunset +1): the untap before it chooses and taps these (read/untap.js chosen_split)
+  if (/^tap the chosen permanents you don'?t control$/.test(w) && /^(?:\+1: )?choose up to one target artifact, up to one target creature, and up to one target land\. untap the chosen permanents you control\. tap the chosen permanents you don'?t control\./.test(at)) return set('by', { by: 'untap' });
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // c5 (Rhystic Deluge): "tap target creature unless its controller pays {1}": as it resolves the controller may pay to keep it
+  // untapped (effects.js tap rd.ctlTax, Table#payTax; the bounce's T217 reading)
+  { const ut = /^(tap target [a-z ]+?) unless its controller pays ((?:\{\d+\})+)$/.exec(w);
+    if (ut) { rd.ctlTax = (ut[2].match(/\d+/g) || []).reduce((x, y) => x + +y, 0); rd.condRead = true; w = ut[1]; } }
   // e2 (Wall of Stolen Identity): "tap the copied creature and it doesn't untap … for as long as you control this creature": the creature
   // the copier copied (the trigger's evt.copied, Game#_entered); the freeze is the restriction beside it
   // e2 (Arena): "Tap target creature you control and target creature of an opponent's choice they control. Those creatures fight each
   // other.": both taps are the fight's (read/fight.js readThose vs 'opp_choice', effects.js fight tapBoth)
   if (/\btap target creature you control and target creature of an opponent's choice they control\. those creatures fight each other\b/.test(at)) return set('by', { by: 'fight' });
   if (/^tap the copied creature\b/.test(w) && /\bas a copy of\b/.test(lc((def && def.text) || ''))) return set('copied');
+  // T326 (Midnight Crusader Shuttle): "If you gain control of a creature this way, tap it, and it's attacking that player.": the creature the
+  // control change before it took (ctx.last), tapped and put into the attack on the player who faced the choice (effects.js tap 'taken_attack')
+  if (/^(?:if you gain control of a creature this way, )?tap it, and it'?s attacking that player\.?$/.test(w) && /\byou gain control of a creature of your choice that player controls until end of turn\. if you gain control of a creature this way, tap it, and it'?s attacking that player\b/.test(at)) return set('taken_attack');
   // T326 (Fell Beast's Shriek): "Each opponent chooses a creature they control. Tap and goad the chosen creatures.": each opponent's
   // choice made here, those tapped (effects.js tap 'opp_choice'; the goad beside it reads them as ctx.last)
   if (/^tap and goad the chosen creatures$/.test(w) && /\beach opponent chooses a creature they control\. tap and goad the chosen creatures\b/.test(at)) return set('opp_choice', { type: 'creature' });
   // read elsewhere: "enters tapped" (a replacement Game#_entersTapped reads, 614.1c) and a bare "tapped" the data split off
   // T326: "When you lose control of the creature, tap it" beside "gain control of … until end of turn" (Ray of Command): the
   // control effect's (read/gain_control.js tapOnLose)
-  if (/^when you lose control of (?:the|that) creature, tap it$/.test(w) && a && (a.effects || []).some(x => x && x.op === 'gain_control' && (require('./gain_control').read(x, a, def) || {}).tapOnLose)) return set('by', { by: 'gain_control', condRead: true });
+  if ((/^when you lose control of (?:the|that) (?:creature|artifact), tap it$/.test(w) || (/^tap it$/.test(w) && e.condition && /^when you lose control of (?:the|that) (?:creature|artifact)\.?$/i.test(String(e.condition.text || '').trim()))) &&   // (T326 Magus of the Unseen: the words split from their condition)
+      a && (a.effects || []).some(x => x && x.op === 'gain_control' && ((x.rd && !x.rd.unread ? x.rd : require('./gain_control').read(x, a, def)) || {}).tapOnLose)) return set('by', { by: 'gain_control', condRead: true });
   if (/\benters? (?:the battlefield )?tapped\b|^tapped$|\benters? (?:the battlefield )?(?:tapped and )?attacking\b/.test(w) || (a && a.kind === 'replacement' && /\btapped\b/.test(w))) return set('by', { by: 'enters_tapped' });
   if (!w && /\benters? (?:the battlefield )?tapped\b/.test(at)) return set('by', { by: 'enters_tapped' });
   if (/^tap all lands in the other piles$/.test(w) && a && require('./destroy').BEND_ALL.test(lc(a.text || '').trim())) return set('by', { by: 'destroy' });   // T326 (Bend or Break: destroy 'bend_piles')
@@ -119,6 +130,12 @@ function classify(e, rd, w0, at, a, def) {
   // "you may tap N untapped <kind> you control" (no target): an optional choice of your own as it resolves
   // (T147: "another untapped Merfolk you control" / "two other untapped creatures you control", Meanders Guide, Gravelgill
   // Scoundrel, Tidal Terror: never this permanent, which own_choice never offers)
+  // c5c34c (Augusta, Dean of Order): "Whenever you attack, untap each creature you control, then tap any number of untapped creatures
+  // you control." (the data drops "untapped"): any of them, chosen as it resolves; the AI taps its attackers (its other tapped
+  // creatures get +1/+0, the untapped +0/+1: effects.js own_choice pick 'attackers')
+  if (/^(?:then )?tap any number of (?:untapped )?creatures you control$/.test(w) && /\bwhenever you attack, untap each creature you control, then tap any number of (?:untapped )?creatures you control\b/.test(at)) return set('own_choice', { n: 'any', kind: { types: ['creature'] }, may: false, pick: 'attackers' });
+  // c5 (Redcap Raiders): "you may tap an untapped non-Human creature you control": one, never this one (filter.js "non-<type>")
+  { const nm = /^you may tap an untapped non-([a-z]+) creature you control$/.exec(w); if (nm) return set('own_choice', { n: 1, kind: { types: ['creature'], text: 'non-' + nm[1] }, may: true }); }
   { const m = /^(?:you may )?tap (\w+|any number of|another)(?: other)? untapped ([a-z ,/]+?) you control$/.exec(w);
     if (m && !/\btarget\b/.test(m[0])) {
       const n = m[1] === 'any number of' ? 'any' : m[1] === 'x' ? 'x' : m[1] === 'another' ? 1 : num(m[1]);   // (T27: "you may tap X untapped Myr you control", Myr Battlesphere: X is how many are tapped, ctx.x)
@@ -138,6 +155,9 @@ function classify(e, rd, w0, at, a, def) {
   // T326 day A (Trap the Trespassers): "… put that many stun counters on it, then tap it." after a vote: the put_counter's own
   // (read/put_counter.js votes_each tapAfter taps each voted-for permanent)
   if (/^(?:then )?tap it$/.test(w) && /\bfor each (?:creature|permanent) with one or more votes, put that many [a-z]+ counters on it, then tap it\b/.test(at)) return set('by', { by: 'votes_each' });
+  // T326 (Jon Irenicus, Shattered One): "target opponent gains control of up to one target creature you control. Put two +1/+1 counters on
+  // it and tap it.": the creature just given (ctx.last: a new object on its new controller's side)
+  if (/^put (?:a|an|one|two|three|four|five) [+\-\d\/a-z]+ counters? on it and tap it$/.test(w) && /\btarget opponent gains control of up to one target creature you control\. put [a-z]+ [+\-\d\/a-z]+ counters? on it and tap it\b/.test(at)) return set('given');
   // "tap it" / "tap that creature": the target an earlier effect named, or the trigger's object
   { const m = /^(?:you may )?(?:and )?tap (it|that creature|that permanent|that land|that artifact|them|those creatures)(?: and (?:put|it|goad)\b.*)?$/.exec(w);
     if (m && !(e.target && e.target.n_targets && /\btarget\b/.test(w))) {
@@ -161,13 +181,18 @@ function classify(e, rd, w0, at, a, def) {
     const whose = /\byour opponents control\b|\ban opponent controls\b|\beach opponent controls\b|\bdefending player controls\b/.test(w) || f.controller === 'opp' ? 'opp'
       : /\b(?:target player|that player|target opponent|chosen player) controls\b/.test(w) || who === 'target_player' || who === 'target_opponent' ? 'player'
         : f.controller === 'you' || /\byou control\b/.test(w) ? 'you' : 'any';
+    // T3 (Torrent Elemental: "Whenever this creature attacks, tap all creatures defending player controls."): the player the attacker
+    // attacks (effects.js tap pool 'defending': the attack event's player)
+    if (/^tap all creatures defending player controls$/.test(w) && a && a.trigger && a.trigger.event === 'attack') return set('all', { whose: 'defending', filter: null });
     if (/\bdefending player\b/.test(w)) return unread(w);
     return set('all', { whose, filter: f.types || f.sub || f.text || f.colors ? null : allNoun(w) });
   }
   // targets
   if (/\btarget\b/.test(w) || (e.target && e.target.n_targets)) {
     const whose = f.controller === 'opp' || /\b(?:an opponent|your opponents) controls?\b|\byou don'?t control\b/.test(w) ? 'opp' : f.controller === 'you' || /\byou control\b/.test(w) ? 'you' : 'any';
-    if (/\bdefending player controls\b|\bthat player controls\b/.test(w)) return set('target', { whose: 'opp', ofPlayer: /\bdefending player\b/.test(w) ? 'defending' : 'that', filter: Object.keys(f).length ? null : nounOf(w) });
+    // (c5c34c Delirium: "Tap target creature that player controls. That creature deals …": the creature tapped is "that creature",
+    // ctx.last for the damage after it, read/damage.js)
+    if (/\bdefending player controls\b|\bthat player controls\b/.test(w)) return set('target', Object.assign({ whose: 'opp', ofPlayer: /\bdefending player\b/.test(w) ? 'defending' : 'that', filter: Object.keys(f).length ? null : nounOf(w) }, /^tap target creature that player controls\. that creature deals\b/.test(lc(a && a.text)) ? { lastSet: true } : {}));
     if (!f.types && !f.sub && !nounOf(w) && !f.text) return unread(w);
     return set('target', { whose, filter: f.types || f.sub || f.text ? null : nounOf(w) });
   }

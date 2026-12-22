@@ -44,6 +44,10 @@ function vsOf(w) {
   { const nm = /^((?:up to one )?(?:another|other) target creature) named ([a-z][a-z' -]*)$/.exec(w); if (nm) { const v = vsOf(nm[1]); return v ? Object.assign(v, { vsNamed: nm[2] }) : null; } }
   // T326 (Ulrich, Uncontested Alpha): "target non-Werewolf creature you don't control": that creature type excluded (effects.js fight)
   { const nm = /^(up to one )?target non-([a-z]+) creature\b(.*)$/.exec(w); if (nm && !/^(?:token|legendary|artifact|enchantment|land)$/.test(nm[2])) { const v = vsOf((nm[1] || '') + 'target creature' + nm[3]); return v ? Object.assign(v, { notSub: nm[2] }) : null; } }
+  // T326 (Sawblade Slinger): "target Zombie an opponent controls": a creature of that type (effects.js fight vsSub)
+  { const nm = /^(up to one )?target ([a-z]+) (an opponent controls|you don'?t control|defending player controls)$/.exec(w); if (nm && !/^(?:creature|token|legendary|artifact|enchantment|land|planeswalker|permanent|nonland|other|another)$/.test(nm[2])) { const v = vsOf((nm[1] || '') + 'target creature ' + nm[3]); return v ? Object.assign(v, { vsSub: nm[2] }) : null; } }
+  // c5 (Hunt the Hunter): "target green creature an opponent controls": a creature of that colour now (effects.js fight vsColour)
+  { const cm = /^target (white|blue|black|red|green) creature\b(.*)$/.exec(w); if (cm) { const v = vsOf('target creature' + cm[2]); return v ? Object.assign(v, { vsColour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cm[1]] }) : null; } }
   w = w.replace(/^up to one /, () => { up = true; return ''; }).replace(/^(?:up to one )?other target/, 'other target');
   if (/^up to one other target creature$/.test(w)) return { vs: 'other', upTo: true };
   for (const [re, k] of VS) if (re.test(w)) return { vs: k, upTo: up };
@@ -53,7 +57,9 @@ function vsOf(w) {
 // The fight sentence of the ability: its own words, else the ability's one sentence with "fight".
 function wordsOf(e, a, def) {
   const nm = lc(def && def.name), short = nm.split(/,| \/\/ /)[0].trim();
-  const norm = s => { let t = lc(s); if (nm) t = t.split(nm).join('~'); if (short && short.length > 3) t = t.split(short).join('~'); return t.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim(); };
+  // (whole words only: T326, Prepare // Fight's back face is named Fight, and "fights" is not its name)
+  const wre = x => new RegExp('(?<![a-z])' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![a-z])', 'g');
+  const norm = s => { let t = lc(s); if (nm) t = t.replace(wre(nm), '~'); if (short && short.length > 3) t = t.replace(wre(short), '~'); return t.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim(); };
   const own = norm(e.text).replace(/\.$/, '');
   if (own && /\bfights?\b|\bfight\b/.test(own) && !/^fights\b/.test(own)) return own;
   const ss = norm(a && a.text).split(/(?<=\.)\s+|\n|\s*•\s*/).map(s => s.replace(/\.$/, '').trim())
@@ -113,6 +119,10 @@ function readWords(s) {
 // other." (Tail Swipe, Blizzard Brawl, Longstalk Brawl, Hog-Monkey Rampage, Malamet Battle Glyph): the two targets named
 // in the ability's first sentence are the fight's own target and its second target.
 function readThose(s, a) {
+  // trip3 (Time to Feed): "Choose target creature an opponent controls. … Target creature you control fights that creature.": the
+  // creature chosen first is the fight's second target
+  { const tm = /^target ((?:[a-z]+ )*?)creature you control fights that creature$/.exec(s), cm = /^choose (target creature (?:you don'?t control|an opponent controls))\./.exec(lc(a && a.text));
+    if (tm && cm) { const v = vsOf(cm[1]); if (v) return Object.assign({ who: 'target_own', mutual: 'fight', may: false }, tm[1].trim() ? { ownWords: tm[1].trim() } : {}, v); } }
   if (!/^(?:then )?(?:those|the chosen) creatures fight each other$/.test(s)) return null;   // (T326: "the chosen creatures", Duel for Dominance)
   // e2 (Arena): "Tap target creature you control and target creature of an opponent's choice they control. Those creatures fight
   // each other.": you choose an opponent, that player chooses the second target among their creatures; the fight taps both (the taps
@@ -143,6 +153,13 @@ function read(e, a, def) {
   // T326 (Hans Eriksson; cards.js thisWayFight): "When you do, it fights ~": the creature just put onto the battlefield fights this one
   // (no target: effects.js fight vs 'self')
   if (/^it fights ~$/.test(lc(s || '').trim()) && e.condition && /^when you do$/i.test(String(e.condition.text || '').trim())) { const rd = { who: 'it', vs: 'self', mutual: 'fight', may: false, key }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // trip3 (Grothama, All-Devouring): 'Other creatures have "Whenever this creature attacks, you may have it fight <Grothama>."': the
+  // holder fights the creature that grants the ability (no target: effects.js fight vs 'grantor', ctx.grantor)
+  if (e.target && e.target.object && /\bfight the granting creature$/.test(lc(e.target.object.text || '')) && /^(?:whenever this creature attacks, )?you may have it fight [^.]+$/.test(lc(s || '').trim())) { const rd = { who: 'self', vs: 'grantor', mutual: 'fight', may: true, key }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // c5 (Cyclops Gladiator): "Whenever this creature attacks, you may have it deal damage equal to its power to target creature defending
+  // player controls. If you do, that creature deals damage equal to its power to this creature.": each deals damage equal to its power
+  // to the other (no fight by name, 701.14; effects.js fight mutual 'mutual'), optional
+  if (/^you may have it deal damage equal to its power to target creature defending player controls\. if you do, that creature deals damage equal to its power to this creature\.?$/.test(lc(s || '').trim()) && a && a.trigger && a.trigger.event === 'attack') { const rd = { who: 'self', vs: 'defending', upTo: false, mutual: 'mutual', may: true, stat: 'power', key }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   const gc = /^choose target creature you control and (target creature (?:you don'?t control|an opponent controls))\. each of those creatures deals damage equal to its (toughness|power) to the other\.?$/.exec(lc(s || '').trim());
   const gcA = !e.text && /^choose target creature you control and target creature (?:you don'?t control|an opponent controls)\. each of those creatures deals damage equal to its (?:toughness|power) to the other\.?$/.test(lc(a && a.text).trim());
   const rd = gcA ? { form: 'by', by: 'fight' } : gc && vsOf(gc[1]) ? Object.assign({ who: 'target_own', mutual: 'mutual', may: false, stat: gc[2] }, vsOf(gc[1])) : /^each of those tokens fights a different one of those creatures$/.test(s || '') ? { form: 'by', by: 'repeat_for_each' } : (s && (readWords(s) || readThose(s, a))) || { unread: s || lc(a && a.text) || '(no words)' };

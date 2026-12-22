@@ -53,12 +53,20 @@ function readWords(s, e) {
   let m;
   s = s.replace(/[.;]$/, '').replace(/^(?:then )?(?:you may )?/, '').trim();
   const may = /^you may /.test(s);
+  // trip3 (Alaundo the Seer): "remove a time counter from each other card you own in exile" (effects.js exile_each)
+  if ((m = /^remove an? ([a-z]+) counter from each other card you own in exile$/.exec(s))) return { form: 'exile_each', kind: m[1], n: 1, ownQual: true };
   // T326 (Bounty of the Hunt): "For each +1/+1 counter you put on a creature this way, remove a +1/+1 counter from that creature at the
   // beginning of the next cleanup step": the counters the distribute before it put, each creature its own (effects.js ctx.putEach)
   if ((m = /^remove an? ([+-]\d\/[+-]\d) counter from that creature at the beginning of the next cleanup step$/.exec(s))) return { form: 'undo_put', kind: m[1], when: 'cleanup' };
   // T326 (Clockwork Beetle): "Whenever this creature attacks or blocks, remove a +1/+1 counter from it at end of combat": one of
   // that kind from this permanent, later (a delayed trigger made now, 603.7: effects.js rd.later 'combat')
   if ((m = /^remove an? ([+-]\d\/[+-]\d) counter from (?:it|~|this creature) at end of combat$/.exec(s)) && e && e.rdSelfCombat) return { form: 'kind', from: 'self', kind: m[1], n: 1, later: 'combat' };
+  // trip3 (Portent Tracker; cards.js rdFromTarget): "Choose target battle. If an opponent protects it, remove a defense counter from
+  // it": the ability's one target, held by this step (from 'target')
+  if (e && e.rdFromTarget && (m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters? from it$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'target', kind: m[2], n: num(m[1]) };
+  // trip3 (Systems Override): "If you do, remove ten charge counters from it at the beginning of the next end step": that many of
+  // the kind from the permanent the spell put them on (its one target, from 'aimed': effects.js ctx.picked), later (a delayed trigger made now, 603.7: rd.later)
+  if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters? from ' + IT + ' at the beginning of the next end step$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'aimed', kind: m[2], n: num(m[1]), later: 'end' };
   // T326: "put a charge counter on it or remove one from it" (Immard, the Stormcleaver; Jinxed Choker): one counter of the kind
   // the put half names (the data's counter_kind), from this permanent
   if (/^remove one from (?:it|~)$/.test(s) && e && e.counter_kind && e.target && e.target.object && e.target.object.or_self) return { form: 'kind', from: 'self', kind: lc(e.counter_kind), n: 1 };
@@ -89,14 +97,17 @@ function readWords(s, e) {
   if ((m = /^(target opponent|target player|each opponent) loses all (?:([a-z]+) )?counters$/.exec(s))) return { form: 'player', who: m[1].replace(/ /g, '_'), kind: m[2] || null, n: 'all' };
   // "remove all counters from target creature" / "remove up to three counters from target permanent" (no kind named)
   // (T326, Cemetery Desecrator: "remove X counters from target permanent, where X is the mana value of the exiled card": X is the
-  // data's amount, counted as it resolves (rd.n 'that'))
-  if ((m = new RegExp('^remove x counters from (' + TGT + '), where x is .+$').exec(s)) && e && e.n && e.n.kind === 'variable') return { form: 'any_kind', from: 'target', n: 'that', upTo: /^up to one /.test(m[1]) };
+  // data's amount, counted as it resolves (rd.n 'that')) (c5 Thornmantle Striker: the data's X of kind 'x' with its formula)
+  if ((m = new RegExp('^remove x counters from (' + TGT + '), where x is .+$').exec(s)) && e && e.n && (e.n.kind === 'variable' || (e.n.kind === 'x' && e.n.formula))) return { form: 'any_kind', from: 'target', n: 'that', upTo: /^up to one /.test(m[1]) };
   if ((m = new RegExp('^remove (up to )?' + NW + ' counters? from (' + TGT + ')$').exec(s))) return { form: 'any_kind', from: 'target', n: m[2] === 'x' ? 'x' : num(m[2]), upTo: !!m[1] || /^up to one /.test(m[3]) };
   if ((m = new RegExp('^remove all counters from (' + TGT + ')$').exec(s))) return { form: 'any_kind', from: 'target', n: 'all', upTo: /^up to one /.test(m[1]) };
   // "remove all counters from up to one target permanent or opponent" (Mutated Cultist): a permanent or an opponent (rd.orOpp)
   // T326: "When you do, you may remove a counter from another target permanent or opponent." (Etched Slith): one counter of any
   // kind, from a permanent other than this one or from an opponent (rd.orOpp, n 1: effects.js takes one counter that player has)
   if ((m = /^(?:when you do, )?(you may )?remove (?:a|one) counter from another target permanent or opponent$/.exec(s))) return { form: 'any_kind', from: 'target', n: 1, upTo: !!m[1], orOpp: true };
+  // c5 (Price of Betrayal): "Remove up to five counters from target artifact, creature, planeswalker, or opponent.": a permanent of
+  // those types (the data's types) or an opponent (rd.orOpp; effects.js: up to N of that player's counters, never their poison)
+  if ((m = new RegExp('^remove up to ' + NW + ' counters from target artifact, creature, planeswalker, or opponent$').exec(s)) && m[1] !== 'x') return { form: 'any_kind', from: 'target', n: num(m[1]), upTo: true, orOpp: true };
   if ((m = /^remove all counters from up to one target permanent or opponent$/.exec(s))) return { form: 'any_kind', from: 'target', n: 'all', upTo: true, orOpp: true };
   if ((m = new RegExp('^remove all counters from (?:all|each) (?:permanents?|creatures?)$').exec(s))) return { form: 'any_kind', from: 'each', n: 'all' };
   if ((m = new RegExp('^remove all counters from ' + IT + '$').exec(s))) return { form: 'any_kind', from: 'it', n: 'all' };
@@ -146,6 +157,9 @@ function readWords(s, e) {
   // permanents, as many as its controller chooses (none allowed); what follows counts them (ctx.removedCounters) ('among_any')
   // T326: "you may remove any number of +1/+1 counters from among creatures you control" (Galloping Lizrog): of the kind, from
   // its controller's creatures, as many as it chooses (none allowed); what follows counts them (ctx.removedCounters) ('among_own_any')
+  // T326 (Tetravus): "you may remove any number of +1/+1 counters from this creature": as many of its own as its controller chooses
+  // (effects.js remove_counter 'self_any': ctx.removedCounters for "that many"; the AI takes them all)
+  if ((m = new RegExp('^(?:you may )?remove any number of ' + KIND + ' counters from (?:~|this creature)$').exec(s))) return { form: 'kind', from: 'self_any', kind: m[1], n: 'any', upTo: true };
   if ((m = new RegExp('^remove any number of ' + KIND + ' counters from among creatures you control$').exec(s))) return { form: 'kind', from: 'among_own_any', kind: m[1], n: 'any', upTo: true, noun: 'creature' };
   if (/^remove any number of counters from among permanents on the battlefield$/.test(s)) return { form: 'any_kind', from: 'among_any', n: 'any', upTo: true };
   // T326 batch E (Rhys, the Evermore): "Remove any number of counters from target creature you control.": any kinds from that target,
@@ -160,7 +174,19 @@ function read(e, a, def) {
   if (e.rd && e.rd.key === key) return e.rd;
   let rd = null;
   if (e.rdMove) rd = { form: 'move' };
+  else if (/^time travel(?:, then time travel)+\.?$/.test(lc(e.text || '').trim())) rd = { form: 'time_travel', n: lc(e.text).split('time travel').length - 1 };   // c5c34c (The Parting of the Ways II: effects.js remove_counter)
   else if (e.rdBy) rd = { form: 'by', by: e.rdBy };
+  // c5c34c (Dr. McCoy, Surly Surgeon): a destroy replacement's "instead remove all +1/+1 counters from it and all damage already dealt to
+  // it is healed": Game#counterSave does it (counterSaveOf below), not a remove_counter that runs
+  else if (a && a.kind === 'replacement' && counterSaveOf(def)) rd = { form: 'by', by: 'counter_save' };
+  // T326 (Spikeshell Harrier): "reduce that opponent's speed by 1. This effect can't reduce their speed below 1." after a bounce of an
+  // opponent's permanent: that player's speed (effects.js remove_counter 'speed_down'; the "if" before it is read/branch.js that_opp_speed_max)
+  else if (/^reduce that opponent'?s speed by 1\. this effect can'?t reduce their speed below 1\.?$/.test(lc(e.text || '').trim())) rd = { form: 'speed_down', n: 1, min: 1, condRead: false };
+  // trip3 (Comet, Stellar Pup): a die result's loyalty change, "3 — [−1]" or "… then [−2]" after the damage: that many loyalty counters
+  // from this planeswalker (the data's amount; a loyalty ability's own symbol, 606.4, as the put_counter "[+2]" beside it)
+  else if (lc(e.counter_kind) === 'loyalty' && e.target && e.target.object && e.target.object.or_self && e.n && e.n.kind === 'fixed' && e.n.value > 0
+    && (/^(?:\d+(?: or \d+)? — )?\[[\u2212-]\d+\]\.?$/.test(lc(e.text || '').trim()) || (!String(e.text || '').trim() && new RegExp('\\bthen \\[[\\u2212-]' + e.n.value + '\\]').test(lc(a && a.text)))))
+    rd = { form: 'kind', from: 'self', kind: 'loyalty', n: e.n.value };
   // T326 batch E (Xenosquirrels): "After you roll a die, you may remove a +1/+1 counter from this creature. If you do, increase or
   // decrease the result by 1.": the cost of the die adjust its roll_die sub reads (read/roll_die.js 'adjust', def.diceAdjust; effects.js adjustDie)
   else if (/^after you roll a die, you may remove a \+1\/\+1 counter from this creature\. if you do, increase or decrease the result by 1\.?$/.test(lc(a && a.text).trim()) && ((a && a.effects) || []).some(x => x && x.op === 'branch' && [].concat(x.sub || []).some(y => y && y.op === 'roll_die'))) rd = { form: 'by', by: 'roll_die' };
@@ -192,6 +218,9 @@ function read(e, a, def) {
       else rd = { unread: words || lc(a && a.text) || '(no words)' };
     }
   }
+  // T326 (Giant Oyster): "When this creature leaves the battlefield or becomes untapped, remove all -1/-1 counters from the creature.":
+  // the creature its draw-step counters went on (effects.js remove_counter 'drained', put_counter 'drain_draw')
+  if (rd && rd.form === 'kind' && rd.from === 'it' && rd.n === 'all' && /^remove all \S+ counters from the creature\.?$/i.test(String(e.text || '').trim()) && a && /^when (?:this creature|~) leaves the battlefield or becomes untapped, /i.test(String(a.text || '').trim()) && def && (def.abilities || []).some(b => /\bat the beginning of each of your draw steps, put an? \S+ counter on that creature\b/i.test(String((b && b.text) || '')))) rd = Object.assign({}, rd, { from: 'drained' });
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;
@@ -205,4 +234,14 @@ function parse(def) {
   }
   return def;
 }
-module.exports = { read, parse, readWords };
+/** c5c34c (Dr. McCoy, Surly Surgeon): "If another creature you control with a +1/+1 counter on it would be destroyed, instead remove all
+ *  +1/+1 counters from it and all damage already dealt to it is healed." (614.1a): the card's such replacement, or null. */
+const SAVE_RE = /^if another creature you control with a \+1\/\+1 counter on it would be destroyed, instead remove all \+1\/\+1 counters from it and all damage already dealt to it is healed\.?$/;
+function counterSaveOf(def) {
+  if (!def) return null;
+  if (def.rdCounterSave !== undefined) return def.rdCounterSave;
+  const r = (def.replacements || []).find(x => x && x.a && x.a.replaces && x.a.replaces.event === 'destroy' && SAVE_RE.test(lc(x.a.text).trim())) || null;
+  try { Object.defineProperty(def, 'rdCounterSave', { value: r ? { other: true, kind: '+1/+1' } : null, enumerable: false, configurable: true, writable: true }); } catch (_) { return r ? { other: true, kind: '+1/+1' } : null; }
+  return def.rdCounterSave;
+}
+module.exports = { read, parse, readWords, counterSaveOf, SAVE_RE };

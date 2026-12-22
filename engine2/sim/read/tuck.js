@@ -38,7 +38,9 @@ function read(e, a, def, cl) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
   }
-  const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
+  // c5 (Overgrown Pest): the data's words "the rest in a random order" for "Put the rest on the bottom of your library in a random order."
+  const own1 = own === 'the rest in a random order' && /\bput the rest on the bottom of your library in a random order\b/.test(lc(a && a.text)) ? 'put the rest on the bottom of your library in a random order' : own;
+  const words = (VERB.test(own1) ? own1 : lc(cl || own1)).replace(/\.$/, '');
   const rd = { key, own, words, form: null };
   e.rd = rd;
   // e2 (Quintorius, Loremaster): "If that spell would be put into a graveyard, put it on the bottom of its owner's library instead."
@@ -49,6 +51,19 @@ function read(e, a, def, cl) {
   if (a && a.kind === 'replacement' && require('./discard').NEPH.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return rd; }   
   if (a && a.kind === 'replacement' && require('./replacement').LOOK_DRAW.test(lc(a.text).trim())) { rd.form = 'by'; rd.by = 'replacement'; return rd; }
   if (a && a.kind === 'replacement' && require('./replacement').DONT_BLINK.test(lc(a.text).trim().replace(/\s+/g, ' '))) { rd.form = 'by'; rd.by = 'replacement'; return rd; }   // T326 (Don't Blink): Game#move enterShuffleTurn   // T326 (Tomorrow, Azami's Familiar): Game#drawReplaced 'look_pick'   // e2 (Nephalia Academy): Game#discard (nephOf)
+  // trip3 (Guff Rewrites History): "For each player, choose target nonenchantment, nonland permanent that player controls. Those
+  // permanents' owners shuffle them into their libraries. Each player who controlled one of those permanents exiles cards from the top
+  // of their library until they exile a nonland card, then puts the rest on the bottom of their library in a random order. Each player
+  // may cast the nonland card they exiled without paying its mana cost.": the whole of it (effects.js tuck 'guff'); the exile and the
+  // cast after it are this reading's (rdBy)
+  if (/^for each player, choose target nonenchantment, nonland permanent that player controls\. those permanents' owners shuffle them into their libraries$/.test(own) && a && Array.isArray(a.effects)) {
+    const i = a.effects.indexOf(e), x1 = a.effects[i + 1], x2 = a.effects[i + 2];
+    if (x1 && x1.op === 'exile' && /^each player who controlled one of those permanents exiles cards from the top of their library until they exile a nonland card, then puts the rest on the bottom of their library in a random order\.?$/i.test(String(x1.text || '').trim())
+      && x2 && x2.op === 'play_from_zone' && /^each player may cast the nonland card they exiled without paying its mana cost\.?$/i.test(String(x2.text || '').trim())) {
+      for (const x of [x1, x2]) try { Object.defineProperty(x, 'rdBy', { value: 'tuck', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:tuck', form: 'by', by: 'tuck' }, enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+      rd.form = 'guff'; rd.ownQual = true; return rd;
+    }
+  }
   classify(e, rd, words, lc(a && a.text), a, def);
   return rd;
 }
@@ -98,14 +113,24 @@ function classify(e, rd, w0, at, a, def) {
   if (/^put target face-up card (?:they own|that player owns) in exile on the bottom of their library$/.test(w) && a && a.trigger && /combat_damage|deal_combat_damage/.test(String(a.trigger.event || '')) && /\bto a player\b/.test(at)) return set('exile_target', { whose: 'damaged', pos: 'bottom' });
   // T326 (Riftsweeper): "choose target face-up exiled card. its owner shuffles it into their library": anyone's face-up exiled card
   // T326 (Sentinel of Lost Lore): "put target card you don't own in exile that has an Adventure on the bottom of its owner's library"
+  // c5 (Blade of the Swarm): "put target exiled card with warp on the bottom of its owner's library": anyone's face-up exiled card
+  // that has warp (702.185), to the bottom of its owner's library
+  if (/^put target exiled card with warp on the bottom of its owner'?s library$/.test(w)) return set('exile_target', { whose: 'any', pos: 'bottom', kw: 'warp' });
   if (/^put target card you don'?t own in exile that has an adventure on the bottom of its owner'?s library$/.test(w)) return set('exile_target', { whose: 'any', pos: 'bottom', notMine: true, adventure: true });
   if (/^(?:its owner shuffles it into their library)$/.test(w) && /\bchoose target face-up exiled card\. its owner shuffles it into their library\b/.test(lc(at))) return set('exile_target', { whose: 'any', pos: 'shuffle' });
   // T326 (Marchesa, Dealer of Death): "look at the top two cards of your library. Put one of them into your hand and the other
   // into your graveyard": filed as a tuck with the hand part's words; one of the looked-at cards into your hand (the mill takes the other)
-  if (/^put one of them into your hand$/.test(own0(e)) && /\blook at the top two cards of your library\. put one of them into your hand and the other into your graveyard\b/.test(lc(at))) return set('looked_hand', { n: 1 });
+  if (/^put one of them into your hand$/.test(own0(e)) && /\blook at the top (?:two cards of your library\. put one of them into your hand and the other|three cards of your library\. put one of them into your hand and the rest) into your graveyard\b/.test(lc(at))) return set('looked_hand', { n: 1 });   // (c5: Testament Bearer, three and "the rest")
   // T326 (Psychotic Episode): "You choose a card revealed this way. That player puts the chosen card on the bottom of their
   // library." after "target player reveals their hand and the top card of their library": that player's hand and top card, you choose
   if (/^you choose a card revealed this way\. that player puts the chosen card on the bottom of their library$/.test(w) && /^target player reveals their hand and the top card of their library\. /.test(lc(at))) return set('hand_top', { pos: 'bottom' });
+  // T326 (Worldpurge): "Return all permanents to their owners' hands. Each player chooses up to seven cards in their hand, then shuffles
+  // the rest into their library. Each player loses all unspent mana.": each player in turn order keeps up to that many (the rest
+  // shuffled in; the AI keeps what its cleanup discard would), then every pool empties (the sentence after it, rdBy; effects.js tuck 'keep_hand')
+  { const m = /^each player chooses up to (seven|\d+) cards in their hand, then shuffles the rest into their library$/.exec(w);
+    if (m) { const sibs = listOf((a && a.effects) || [], []), lm = sibs.find(x => x && x !== e && /^each player loses all unspent mana\.?$/i.test(String(x.text || '').trim()));
+      if (lm) try { Object.defineProperty(lm, 'rdBy', { value: 'tuck', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+      return set('keep_hand', { n: m[1] === 'seven' ? 7 : +m[1], pos: 'shuffle', loseMana: !!lm }); } }
   // T326 (Mirror of Fate): "Choose up to seven face-up exiled cards you own. Exile all the cards from your library, then put the
   // chosen cards on top of your library": the chosen cards were in exile before the library went there (effects.js: not ctx.exiled)
   if (/^choose up to seven face-up exiled cards you own\.\.\. put the chosen cards on top of your library$/.test(w) && /\bexile all the cards from your library, then put the chosen cards on top of your library\b/.test(lc(at))) return set('mirror', { n: 7, pos: 'top' });
@@ -117,8 +142,20 @@ function classify(e, rd, w0, at, a, def) {
     for (const x of [dr]) if (x) try { Object.defineProperty(x, 'rdBy', { value: 'tuck', enumerable: false, configurable: true, writable: true }); } catch (_) {}
     return set('hand_pick', { pos: 'bottom', thenDraw: !!dr });
   }
+  // trip3 (U.S.S. Farragut, Bold Explorer): "… onto the battlefield. That creature gains haste. At the beginning of the next end step, put
+  // it on the bottom of your library. When you do, draw a card.": a delayed trigger (603.7) for the creature the step before put
+  // there; the reflexive draw after it (rdBy) only when it went (effects.js tuck 'later_bottom')
+  if (/^at the beginning of the next end step, put (?:it|that creature) on the bottom of (?:your|its owner'?s) library$/.test(w)) {
+    const sibs = listOf((a && a.effects) || [], []), i = sibs.indexOf(e), dr = i >= 0 && sibs[i + 1] && sibs[i + 1].op === 'draw' && /^when you do, draw a card\.?$/i.test(String(sibs[i + 1].text || '').trim()) ? sibs[i + 1] : null;
+    if (dr) try { Object.defineProperty(dr, 'rdBy', { value: 'tuck', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+    return set('later_bottom', { pos: 'bottom', thenDraw: !!dr });
+  }
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // c5 (Anurid Scavenger): "sacrifice this creature unless you put a card from your graveyard on the bottom of your library": the
+  // payment of the sacrifice's "unless" (its condition; effects.js runList pays it, read/branch.js unlessPick tuck_gy), not a step
+  { const um = /^sacrifice [^.]+? (unless you put a card from your graveyard on the bottom of your library)$/.exec(w);
+    if (um && listOf((a && a.effects) || [], []).some(x => x && x.op === 'sacrifice_forced' && x.condition && lc(x.condition.text).trim() === um[1])) return set('by', { by: 'unless' }); }
   // T326 (The Great Aurora): "Each player shuffles all cards from their hand and all permanents they own into their library, then draws
   // that many cards.": one shuffle of both (form 'hand' perms, permsCount: "that many" counts the cards of both); the data's second
   // half, "and all permanents they own into their library", is that same step's
@@ -131,6 +168,9 @@ function classify(e, rd, w0, at, a, def) {
   // T190: "Then shuffle and put the last cards you looked at this way on top in any order." (Lim-Dûl's Vault): the cards the look
   // (and the repeat's looks, read/repeat_for_each.js 'pay_look') saw last (ctx.last): the library shuffled, then they go on top
   if (/^(?:then )?shuffle and put the last cards you looked at this way on top(?: of your library)? in any order$/.test(w) && a && (a.effects || []).some(x => x && x.op === 'look_at')) return set('looked_last', { pos: 'top', order: 'any' });
+  // T3 (Muse Vortex): "… into your hand and the rest on the bottom of your library in a random order" after an exile from the top of
+  // the library: the cards this ability exiled still in exile (form 'exiled')
+  if (e.zone_from === 'exile' && /^(?:and )?the rest on the bottom of your library in a random order$/.test(w) && /\bput the exiled instant and sorcery cards that weren'?t cast this way into your hand and the rest on the bottom of your library in a random order\b/.test(lc(at))) return set('exiled', { pos: 'bottom', order: 'random' });
   if (/^the rest on the bottom of their library in a random order$/.test(w) && require('./reveal').VASTLANDS.test(lc(at).replace(/\s+/g, ' '))) return set('by', { by: 'reveal' });   // T175: Explore the Vastlands (read/reveal.js each_top_pick)
   if (/^if that spell is countered this way\b/.test(cond) || / instead of into (?:that player'?s|its owner'?s|their|his or her) graveyard$/.test(w)) { const p = posOf(w, e); return set('by', Object.assign({ by: 'counter' }, p || { pos: null })); }
   // T174: "If you don't cast it, put it on the bottom of your library" after "reveal / look at the top card of your library"
@@ -143,7 +183,18 @@ function classify(e, rd, w0, at, a, def) {
   // e2 (Bucolic Ranch; cards.js): "If you don't put it into your hand, you may put it on the bottom of your library" after "look at
   // the top card of your library": the card looked at, if it is still in the library (the hand took it: nothing), you choose
   if (/^if you don'?t put it into your hand, you may put it on the bottom of your library$/.test(own0(e)) && /\blook at the top card of your library\b/.test(lc(at))) return set('rest', { pos: 'bottom', n: 1, order: null, may: true, words: 'put it on the bottom of your library' });
+  // T3 (Gustha's Scepter): "When you lose control of this artifact, put all cards exiled with this artifact into their owner's
+  // graveyard." (no words of its own): every card its exile marked (607.2a), each into its owner's graveyard (effects.js tuck)
+  if (!w && e.zone_from === 'exile' && /^when you lose control of this (?:artifact|creature|enchantment|permanent), put all cards exiled with this (?:artifact|creature|enchantment|permanent) into their owners?'?s?'? graveyards?\.?$/.test(lc(at).trim())) return set('exiled_with_gy');
   if (!w) return unread('(no words)');
+  // e3 (All Hallow's Eve): "At the beginning of your upkeep, if this card is exiled with a scream counter on it, … put it into your
+  // graveyard …": this card, from exile into its owner's graveyard (effects.js tuck 'self_exile_gy')
+  if (/^put it into your graveyard$/.test(w) && a && a.kind === 'triggered' && /^at the beginning of your upkeep, if this card is exiled with an? [a-z]+ counter on it, /.test(lc(at || ''))) return set('self_exile_gy');
+  // c5 (Mind Raker): "you may put a card an opponent owns from exile into that player's graveyard. If you do, each opponent discards a
+  // card.": no target; one face-up card in exile that an opponent owns, the controller's choice (effects.js tuck 'opp_exiled_gy')
+  if (/^you may put a card an opponent owns from exile into that player'?s graveyard$/.test(w)) return set('opp_exiled_gy', { may: true });
+  // c5 (Soldevi Digger): "Put the top card of your graveyard on the bottom of your library.": the last card put there (effects.js tuck 'gy_top')
+  if (/^put the top card of your graveyard on the bottom of your library$/.test(w)) return set('gy_top');
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '');
   if (/^if [^,]+, (?:instead )?(?:you may )?(?:put|shuffle)\b/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
   // T326: the data split "If you win, you may put that creature on top of its owner's library instead" (Whirlpool Whelm): the
@@ -200,6 +251,9 @@ function classify(e, rd, w0, at, a, def) {
   // T2: "Look at the top card of target player's library. You may put that card on the bottom of that player's library" (Jace,
   // the Mind Sculptor): the card looked at, in the library it was looked at in (ctx.revealed; rd.theirs)
   { const m = /^(?:you )?(?:may )?put that card on (?:the )?(bottom|top) of that (?:player'?s )?library$/.exec(w); if (m && (/\blook at the top card of target (?:player|opponent)'?s library\b/.test(at) || /\bfateseal 1\b/.test(at))) return set('rest', { pos: m[1], theirs: true, n: 1, order: null }); }
+  // ea806f (Deceiver of Form): "reveal the top card of your library. … You may put that card on the bottom of your library": the card
+  // revealed, still in the library (ctx.revealed); the "may" is the effect's own gate
+  if (/^(?:you )?(?:may )?put that card on (?:the )?bottom of your library$/.test(w) && /\breveal the top card of your library\b/.test(at)) return set('rest', { pos: 'bottom', n: 1, order: null });
   // T2: "For each attacking creature, its owner puts it on their choice of the top or bottom of their library" (Aetherspouts):
   // all of them (the filter is the data's), each owner choosing for each of theirs
   if (f.all && /^for each [a-z ]+?, its owner puts it on their choice of the top or bottom of their library$/.test(w)) w = 'its owner puts each on their choice of the top or bottom of their library';
@@ -209,6 +263,10 @@ function classify(e, rd, w0, at, a, def) {
   // still in exile (a card cast this way has left exile; form 'exiled' moves only those still there), each into its owner's
   // library (400.3); in a random order nobody chooses, so who "puts" them changes nothing
   if (EXILED_NOT_CAST.test(w) && sibling(a, e, 'exile') && sibling(a, e, 'play_from_zone')) return set('exiled', { pos: 'bottom', order: 'random' });
+  // c5 (Lieutenant Nyota Uhura): "Target opponent exiles the top X cards of their library … You may cast an instant or sorcery spell from
+  // among them … Then that player puts the rest on the bottom of their library in a random order.": "the rest" are those exiled
+  // cards still in exile (as T53)
+  if (/^(?:then )?that player puts the rest on the bottom of their library in a random order$/.test(w) && sibling(a, e, 'exile') && sibling(a, e, 'play_from_zone') && /\btarget opponent exiles the top \w+ cards of their library\b/.test(at)) return set('exiled', { pos: 'bottom', order: 'random' });
   // T69: "Exile any number of cards from your hand face down. … Then look at the exiled cards and put them on top of your library
   // in any order" (Scroll Rack): the cards this ability exiled (ctx.exiled), in the order their owner chooses (form 'exiled')
   if (/^put them on top of your library in any order$/.test(w) && sibling(a, e, 'exile') && /\bexile any number of cards from your hand face down\b[^]*\bthen look at the exiled cards and put them\b/.test(at)) return set('exiled', { pos: 'top', order: 'any' });
@@ -219,6 +277,11 @@ function classify(e, rd, w0, at, a, def) {
   // (Herald of Amity: the seven not cast stayed in exile)
   // (T196: "Put that card onto the battlefield and the rest on the bottom …" (Venture Forth): the data's own effect starts at
   // "the rest", the verb is the sentence's)
+  // trip3 (The Day of the Doctor): "Exile cards from the top of your library until you exile a legendary card. You may play that card
+  // for as long as this Saga remains on the battlefield. Put the rest of those exiled cards on the bottom …": the card it stopped on
+  // stays in exile (exceptHit: ctx.untilHit), the others go to the bottom
+  if (/^put the rest of those exiled cards on the bottom of your library in a random order$/.test(w) && sibling(a, e, 'exile') && sibling(a, e, 'play_from_zone') && /\bexile cards from the top of your library until you exile an? [a-z ]+ card\. you may play that card\b/.test(at) && !/\b(?:look at|reveals?|revealed)\b/.test(at))
+    return set('exiled', { pos: 'bottom', order: 'random', exceptHit: true });
   if ((/^put (?:the rest|each other card exiled this way|the other cards exiled this way) on the bottom of your library in a random order$/.test(w)
        || (/^the rest on the bottom of your library in a random order$/.test(w) && /\. put (?:that card|those [a-z ]*cards) onto the battlefield and the rest on the bottom of your library in a random order\b/.test(at)))
       && sibling(a, e, 'exile') && sibling(a, e, 'play_from_zone') && /\bexile (?:cards from the top of your library until|the top [a-z]+ cards of your library\.)/.test(at) && !/\b(?:look at|reveals?|revealed)\b/.test(at))
@@ -272,8 +335,9 @@ function classify(e, rd, w0, at, a, def) {
 
   // (T53: "on the bottom of its owner's library" too: Spell Crumple, Sanguine Sacrament)
   // the rest of the cards looked at / revealed
-  if (/\b(?:the rest|the others?|the other cards?|all other cards revealed this way|the revealed cards|those cards|the remaining cards|all the cards revealed this way|the cards revealed this way)\b/.test(w)
-      || /^the rest$/.test(lc(f.text)) || (e.zone_from === 'library' && !f.types)) {
+  if (/\b(?:the rest|the others?|the other cards?|all other cards revealed this way|the revealed cards|those cards|the remaining cards|all the cards revealed this way|the cards revealed this way|the cards you revealed this way)\b/.test(w)   // (T326 Sanity Grinding: "the cards you revealed this way")
+      || /^the rest$/.test(lc(f.text)) || (e.zone_from === 'library' && !f.types)
+      || (/^(?:then )?put the revealed card on the bottom of your library$/.test(w) && sibling(a, e, 'reveal'))) {   // (trip3 Lost in the Woods: the one card revealed, still in the library)
     // T2: "Then shuffle the rest into your library" (Genesis Hydra): the cards left are still in the library: it is shuffled
     if (rd.pos === 'shuffle' && /^shuffle the rest(?: of the revealed cards)? into your library$/.test(w)) return set('rest', { order: null });   // (T326: "the rest of the revealed cards", Mass Polymorph)
     if (rd.pos !== 'bottom' && rd.pos !== 'top') return unread(w);
@@ -313,6 +377,12 @@ function classify(e, rd, w0, at, a, def) {
     // Perish the Thought: you choose the card, from that player's hand)
     return set('hand', { n, who: each ? 'each' : tgt ? 'target' : 'you', chooser: tgt && /\byou choose\b/.test(lc(f.text)) ? 'you' : undefined });
   }
+  // T326 (Endless Detour): "The owner of target spell, nonland permanent, or card in a graveyard puts it on their choice of the
+  // top or bottom of their library": one target of three kinds; the graveyard card is the third choice (effects.js tuck gyCard,
+  // a card in an opponent's graveyard when there is no spell and no permanent to aim at). The object is read whole here (ownQual).
+  const m3 = /^the owner of target spell, (nonland permanent|creature),? or card in a graveyard puts it on their choice of the top or bottom of their library$/.exec(w);
+  if (m3 && rd.pos === 'choice' && /^target spell, (?:nonland permanent|creature),? or card in a graveyard$/.test(lc(f.text)))
+    return set('spell_or_permanent', { spellTypes: null, nonland: m3[1] === 'nonland permanent', permTypes: m3[1] === 'creature' ? ['creature'] : null, colours: null, chooser: 'owner', anaphor: null, self: false, gyCard: true, ownQual: true });
   // from a graveyard
   if (e.zone_from === 'graveyard' || /\bgraveyards?\b/.test(w)) {
     if (/\bhand\b/.test(w)) return unread(w);
@@ -361,7 +431,8 @@ function classify(e, rd, w0, at, a, def) {
     if (m && rd.pos === 'choice') {
       const col = m[2] ? m[2].split(' or ').map(c => ({ red: 'R', green: 'G' })[c]) : null;
       return set('spell_or_permanent', { spellTypes: null, nonland: m[1] === 'nonland permanent', permTypes: m[1] === 'creature' ? ['creature'] : null, colours: col, chooser: 'owner', anaphor: null, self: false });
-    } }
+    }
+  }
   // T198: "[they] shuffle another creature they own into their library" (This Is How It Ends' villainous choice, "they" the player
   // facing it): that player picks one creature they own on the battlefield (effects.js tuck 'they_own'); never a target
   if (/^(?:they )?shuffle another creature they own into their library$/.test(w) && (who === 'target_player' || who === 'target_opponent')) return set('they_own', { pos: 'shuffle', chooser: 'that', targeted: false, types: ['creature'] });

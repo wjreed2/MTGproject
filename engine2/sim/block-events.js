@@ -109,6 +109,9 @@ function readSpec(rec, def) {
   // T326: "Whenever a creature blocks this creature, that creature gets -1/-1" (Extraction Integrant's grant): the same event as
   // "this creature becomes blocked by a creature" (509.3d: once for each creature blocking it), its "that creature" the blocker
   if (ev === 'becomes_blocked') h = h.replace(/^(?:a|an) creature blocks this creature\b/, 'this creature becomes blocked by a creature');
+  // T326 (Neyith of the Dire Hunt: "Whenever one or more creatures you control fight or become blocked"): the blocked half here; the data's
+  // state_trigger record of the same words is the fight half (read/trigger_state_trigger.js 'fights')
+  if (ev === 'becomes_blocked') h = h.replace(/^one or more creatures you control fight or become blocked\b/, 'one or more creatures you control become blocked');
   // the damage head runs on to its 'deals' (Giggling Skitterspike: "…becomes the target of a spell, it deals damage …"): the head ends at the comma
   h = h.replace(/^(.+? (?:attacks or blocks or becomes the target of a spell|attacks or blocks|blocks or becomes blocked)), (?:it|this creature|[a-z]+) (?:deals?|dealt)\b.*$/, '$1');
   // T148: any block head whose effect says "deal" / "dealt" (headOf runs on to it: "this creature becomes blocked by a creature,
@@ -222,9 +225,16 @@ function synth(g, src, rec) {
 
 // Cards whose block abilities a kernel scenario has played sentence by sentence (scripts/sim-playtest-ev2-test.js).
 const VERIFIED = new Set([
+  // c5c34c: flanking on a blocker (it dies as a 1/1), its regeneration replacement, and the opponents-only {2}: scripts/sim-part-c5-test.js
+  'Knight of the Holy Nimbus',
   'Wall of Frost', 'Jareth, Leonine Titan', 'Ichorclaw Myr', 'Engulfing Slagwurm', 'Infiltration Lens', 'Grazilaxx, Illithid Scholar',
   'Goblin Cadets', 'Gorgon Recluse', 'Elder Gargaroth', 'Liberty Prime, Recharged', 'Wand of Orcus', "Smuggler's Copter", 'Tide of War',
   'Mana-Charged Dragon',
+  // trip3: scripts/sim-part-trip3-test.js (bushido 2 as it blocks; {2}: regenerate target Samurai / bushido 1 blocking, flash /
+  // bushido 2 blocked, attacks each combat)
+  'Isao, Enlightened Bushi', 'Silverstorm Samurai', 'Battle-Mad Ronin',
+  // trip3: scripts/sim-part-trip3-test.js (flanking on a flier blocked by Ornithopter / bushido 1 blocking, its enter tap)
+  'Knight of Sursi', 'Sensei Golden-Tail', 'Konda, Lord of Eiganjo', 'Samurai of the Pale Curtain', 'Outrider en-Kor', 'Kitsune Dawnblade', "Kuro's Taken", 'Ronin Cliffrider', 'Iizuka the Ruthless', 'Indebted Samurai', "Konda's Hatamoto", 'Pentarch Paladin', "Opal-Eye, Konda's Yojimbo", 'Nagao, Bound by Honor',
   // vanilla flanking / bushido / rampage creatures (every keyword of each)
   'Benalish Cavalry', 'Mtenda Herder', 'Shadow Rider', "Suq'Ata Lancer", 'Nezumi Ronin', 'Jade Avenger', 'Kitsune Blademaster',
   'Mothrider Samurai', 'Devoted Retainer', 'Ronin Cavekeeper', 'Ronin Houndmaster', 'Samurai Enforcers', 'Araba Mothrider',
@@ -234,6 +244,8 @@ const VERIFIED = new Set([
   'Takeno, Samurai General',
   // T326: Bushido 1 when it blocks (scripts/sim-part-t326-test.js, Kentaro row)
   'Kentaro, the Smiling Cat',
+  // T326: Bushido 1 when it blocks and when it becomes blocked (scripts/sim-part-t326-test.js, Brothers Yamazaki rows)
+  'Brothers Yamazaki',
 ]);
 
 /** T126: the missing block half of "whenever ~ attacks or blocks" (Sapphire Dragon: the data holds only the attack trigger). A copy

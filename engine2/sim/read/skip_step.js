@@ -38,6 +38,7 @@ function readWords(s, kind, e) {
   if ((m = /^if (a player|an opponent) would begin an extra turn, that player skips that turn instead$/.exec(s))) return { form: 'skip_extra', who: m[1] === 'a player' ? 'all' : 'opp' };
   // e2 (Obeka, Brute Chronologist): "The player whose turn it is may end the turn." — that player chooses (effects.js activeMay)
   if (/^the player whose turn it is may end the turn$/.test(s)) return { form: 'end_turn', activeMay: true };
+  if (/^if it'?s a combat phase, you may end the combat phase$/.test(s)) return { form: 'end_combat', may: true };   // e3 (Merciful Mandate): only during combat, its caster's choice (effects.js)
   if (/^end the combat phase$/.test(s)) return { form: 'end_combat' };   // T326 (Mandate of Peace): Table#run ends it after this resolves (Game#_endTheCombat)
   if ((m = /^(if it'?s your turn, )?end the turn$/.exec(s))) return m[1] ? { form: 'end_turn', yourTurn: true } : { form: 'end_turn' };   // (the condition: a branch, read again by the handler)
   // e2 (Fatespinner): "that player chooses draw step, main phase, or combat phase. the player skips each instance of the chosen step

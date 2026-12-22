@@ -128,6 +128,10 @@ class LiveTable extends Table {
  *   onTable     optional (table, driver) => void, called once the table exists (tests)
  * @param {object} port  blocking: emit(op), ask(prompt) → answer, next(ctx) → event, poll() → event[], lookup(name) → entry|null
  */
+// AI seats at the live table now and then leave mana up with nothing behind it (pilot.js P.bluff), and read the open mana of
+// the other seats (P.wary: the key spell last into open blue, an Aura held into open removal mana). Both were neutral in
+// simulation (21 Dec A/B over the verified pool: wary +0.2 pts), so they are on only here, where a person plays.
+const LIVE_BLUFF = 0.1, LIVE_WARY = 0.3;
 function playLive(config, port) {
   const c = Object.assign({ humanSeat: 0, seed: 1, maxTurns: 40, respond: 'able', stops: null, ownStack: true, autoPass: true, playOn: true }, config);
   if (!c.human || !c.opponents || c.opponents.length < 1) throw new Error('playLive: need a human deck and at least one opponent');
@@ -140,7 +144,7 @@ function playLive(config, port) {
   for (let i = 0; i < n; i++) {
     if (i === hs) { seats.push({ deck: humanDeck, name: c.human.commander || c.human.name || 'You', pilot: D.pilot }); continue; }
     const fx = c.opponents[oi], plan = planLinks(fx);
-    seats.push({ deck: loadDeck(fx), name: fx.commander || fx.name, pilot: makePilot({ interaction: 'fire', planLinks: plan.links, combos: plan.combos, skill: c.skill, params: (c.params && c.params[oi]) || null }) });
+    seats.push({ deck: loadDeck(fx), name: fx.commander || fx.name, pilot: makePilot({ interaction: 'fire', planLinks: plan.links, combos: plan.combos, skill: c.skill, params: Object.assign({ bluff: LIVE_BLUFF, wary: LIVE_WARY }, (c.params && c.params[oi]) || {}) }) });
     oi++;
   }
   const T = new LiveTable(seats, { rng: mulberry32(c.seed), maxTurns: c.maxTurns, trace: true }, D);
@@ -411,11 +415,19 @@ function makeDriver(c, port, hs) {
     },
     /** A cast intent, made ready: X, kicker, how to pay, and its pre-chosen targets / modes. */
     castIntent(g, ev, action) {
-      const a = action._, obj = a.obj, def = (a.mode === 'back' || a.mode === 'command_back' || a.mode === 'disturb') && obj.def.backDef ? obj.def.backDef : a.mode === 'bestow' && obj.def.bestowDef ? obj.def.bestowDef : a.mode === 'prototype' && obj.def.protoDef ? obj.def.protoDef
+      const a = action._, obj = a.obj, def = (a.mode === 'back' || a.mode === 'command_back' || a.mode === 'disturb' || a.mode === 'mtmte') && obj.def.backDef ? obj.def.backDef : a.mode === 'bestow' && obj.def.bestowDef ? obj.def.bestowDef : a.mode === 'prototype' && obj.def.protoDef ? obj.def.protoDef
         : a.mode === 'fuse' && obj.def.fuseDef ? obj.def.fuseDef : a.mode === 'awaken' && obj.def.awakenDef ? obj.def.awakenDef : obj.def;
       let base = a.info;
       // Emerge: which creature is sacrificed (the cost is reduced by its mana value). Only those that leave it payable are offered.
       let sac = null;
+      if (a.mode === 'offering') {   // c5 (702.48): which permanent of its quality is sacrificed (the cost less its mana cost)
+        const fits = L.offerCands(g, obj).filter(o => L.quietly(g, () => L.altInfo(g, obj, 'offering', o)));
+        if (!fits.length) { D.refuse(L.whyNotCast(g, obj, 'offering') || `${def.name}: nothing to sacrifice for its offering`, ev); return null; }
+        const named = ev.sacrifice ? fits.find(o => D.refMatches(o, ev.sacrifice)) : null;
+        sac = named || (fits.length === 1 ? fits[0] : D.choose({ what: 'sacrifice', purpose: 'offering', text: `${def.name}'s offering: sacrifice which? (its mana cost is reduced by that permanent's mana cost)`, cands: fits, min: 1, max: 1, dflt: base.sac && fits.includes(base.sac) ? [base.sac] : [fits[0]], source: obj })[0]) || fits[0];
+        base = L.altInfo(g, obj, 'offering', sac);
+        if (!base) { D.refuse(`${def.name}: an offering of ${sac.def.name} cannot be paid`, ev); return null; }
+      }
       if (a.mode === 'emerge') {
         const fits = L.emergeCands(g, obj).filter(o => L.quietly(g, () => L.altInfo(g, obj, 'emerge', o)));
         if (!fits.length) { D.refuse(L.whyNotCast(g, obj, 'emerge') || `${def.name}: no creature to sacrifice for emerge`, ev); return null; }
@@ -747,7 +759,8 @@ function makeDriver(c, port, hs) {
       const run = () => {
         if (a.mark) a.mark();
         obj.liveKicked = kicked; obj.liveKickedWith = kickedWith && kickedWith.length ? kickedWith.slice() : undefined;
-        if (sac && sac.zone === 'battlefield') { g.note(`emerge: sacrifice ${sac.def.name} (mana value ${sac.def.mv || 0})`); g.sacrifice(sac); obj.emergePending = sac; }   // (T326: Game#cast obj.emerged / sacrificedFor)
+        if (sac && sac.zone === 'battlefield' && a.mode === 'offering') { g.note(`offering: sacrifice ${sac.def.name} (${(sac.def.cost && sac.def.cost.raw) || 'no mana cost'})`); g.sacrifice(sac); }
+        else if (sac && sac.zone === 'battlefield') { g.note(`emerge: sacrifice ${sac.def.name} (mana value ${sac.def.mv || 0})`); g.sacrifice(sac); obj.emergePending = sac; }   // (T326: Game#cast obj.emerged / sacrificedFor)
         // the cost paid instead of its mana cost (paid as it is cast: the cast resolves the priority round itself).
         // The spell is still in hand here, so the line names only what pays.
         for (const { part, objs } of subst || []) D.paySubst(g, obj, part, objs);
@@ -778,15 +791,16 @@ function makeDriver(c, port, hs) {
         let did = false;
         for (const obj of g.you.hand.slice()) {
           if (g.over || obj.zone !== 'hand') continue;
-          for (const mode of ['emerge', 'warp']) {
+          for (const mode of ['emerge', 'warp', 'offering']) {
             if (!L.altOf(obj.def, mode, g, obj) || !L.sorceryTiming(g)) continue;
             const info = L.quietly(g, () => L.altInfo(g, obj, mode));
             if (!info) continue;
-            const want = mode === 'emerge' ? g.pilot.emergeWanted(g, obj, info.sac) : g.pilot.warpWanted(g, obj);
+            const want = mode === 'emerge' ? g.pilot.emergeWanted(g, obj, info.sac) : mode === 'offering' ? g.pilot.offeringWanted(g, obj, info.sac) : g.pilot.warpWanted(g, obj);
             if (!want) continue;
             const sac = info.sac;
             const cast = Object.assign({}, info); delete cast.sac; if (mode !== 'warp') delete cast.liveMode;   // (K4: warp's liveMode arms its end-step exile in Game#_resolve)
-            if (sac && sac.zone === 'battlefield') { g.note(`emerge: sacrifice ${sac.def.name} (mana value ${sac.def.mv || 0}) to cast ${obj.def.name}`); g.sacrifice(sac); obj.emergePending = sac; }   // (T326: Game#cast obj.emerged / sacrificedFor)
+            if (sac && sac.zone === 'battlefield' && mode === 'offering') { g.note(`offering: sacrifice ${sac.def.name} (${(sac.def.cost && sac.def.cost.raw) || 'no mana cost'}) to cast ${obj.def.name}`); g.sacrifice(sac); }
+            else if (sac && sac.zone === 'battlefield') { g.note(`emerge: sacrifice ${sac.def.name} (mana value ${sac.def.mv || 0}) to cast ${obj.def.name}`); g.sacrifice(sac); obj.emergePending = sac; }   // (T326: Game#cast obj.emerged / sacrificedFor)
             else if (mode === 'warp') g.note(`cast ${obj.def.name} for its warp cost`);
             g.cast(obj, cast); g.flush();
             did = true; break;
@@ -880,7 +894,7 @@ function makeDriver(c, port, hs) {
           const ex = info.extra || {};
           if (rd.equip && (rec.a.effects || []).some(e => e.op === 'attach')) {
             const base = ex.equipBase || null, tapFilter = c.tap ? s => s.obj !== obj : null;
-            const costFor = h => (base ? g.equipHostCost(base, rd, h) : info.cost);
+            const costFor = h => (base ? g.equipHostCost(base, rd, h, obj) : info.cost);
             const hosts = (ex.equipHosts || D.equipHosts(g, obj, rec)).filter(h => !!D.planFrom(g, ev, costFor(h), { abilityOf: obj, rec }, tapFilter));
             if (!hosts.length) { D.refuse(`${obj.def.name}: there is no creature of yours it can be attached to now`, ev); return null; }
             const named = ev.targets ? D.pickFrom(hosts, [].concat(ev.targets), 1)[0] : null;

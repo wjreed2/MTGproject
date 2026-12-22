@@ -106,6 +106,9 @@ function craftDefault(g, spec, cands) {
   const xs = cands.slice().sort((a, b) => cost(a) - cost(b));
   if (spec.each) { const out = []; for (const w of spec.each) { const o = xs.find(x => !out.includes(x) && fits(g, x, spec, w)); if (!o) return null; out.push(o); } return craftOk(g, spec, out) ? out : null; }
   if (spec.share) { for (const ty of TYPES) { const ys = xs.filter(o => o.def.types.has(ty)); if (ys.length >= 2) return ys.slice(0, 2); } return null; }
+  // c5c34c (Wretched Bonemass, Mastercraft Raptor): "one or more": every graveyard card that fits too (free materials; the back
+  // face counts them: total power, keywords), at least n
+  if (spec.orMore && xs.length >= spec.n) { const gy = xs.filter(o => o.zone === 'graveyard'); return gy.length >= spec.n ? gy : xs.slice(0, spec.n); }
   return xs.length >= spec.n ? xs.slice(0, spec.n) : null;
 }
 function craftParse(def) {
@@ -127,7 +130,12 @@ function parse(def) {
 const KEYS = ['station', 'craft'];
 // Cards a kernel scenario has played sentence by sentence (scripts/sim-playtest-k7d-test.js).
 const VERIFIED = new Set([
+  "Idol of the Deep King // Sovereign's Macuahuitl",   // c5c34c: scripts/sim-part-c5-test.js (craft with Ornithopter from the graveyard: Macuahuitl, attached on entering)
   'Entropic Battlecruiser',   // e2: scripts/sim-part-e2-test.js (station, its 1+ discard trigger, 8+ flying and attack)
+  "Kaslem's Stonetree // Kaslem's Strider",   // trip3: scripts/sim-part-trip3-test.js (its enter look puts a land tapped; craft with a Cave from the graveyard: a 5/5)
+  'Jade Seedstones // Jadeheart Attendant', 'U.S.S. Cerritos, Following Up', "Queen's Diamond", 'Susurian Dirgecraft', 'Borg Scout Sphere', 'Tetzin, Gnome Champion // The Golden-Gear Colossus', "K'Vort-Class Raider", 'U.S.S. Stargazer, Here and There', 'Transwarp Hub', 'U.S.S. Voyager, Lone Wanderer', 'Class-F Shuttlecraft', 'U.S.S. Defiant, Mirror Migrant', 'U.S.S. Defiant, Tough Little Ship', 'U.S.S. Enterprise-E, Sovereign', 'U.S.S. Prometheus, Prototype', 'Shuttlecraft Galileo', 'U.S.S. Discovery, at Black Alert',   // trip3: scripts/sim-part-trip3-test.js (craft with a creature card from the graveyard: 7/7, life; station by Craw Wurm, its two Officers)
+  'D-7 Battle Cruiser', 'Oberth-Class Starship', 'U.S.S. Excelsior, Cutting Edge',   // trip3: scripts/sim-part-trip3-test.js (station by Craw Wurm, then Gray Ogre; the 3+ Klingon, the enter search / destroy, flying)
+  'U.S.S. Farragut, Bold Explorer',   // trip3: scripts/sim-part-trip3-test.js (station by Craw Wurm then Gray Ogre: 6, then 8, a 4/4 flying creature; the landfall put, end-step bottom and draw)
   'U.S.S. Enterprise-A, Free Spirit', 'Rescue Skiff',   // picard: scripts/sim-part-picard-test.js (station by tapping, the 6+ / 10+ creature, flying, lifelink)
   'Wedgelight Rammer', 'Lumen-Class Frigate', 'Galvanizing Sawship', 'Uthros Scanship', 'Suurok-Class Science Vessel', 'Atmospheric Greenhouse',
   'Pinnacle Kill-Ship', 'Warmaker Gunship', 'Extinguisher Battleship', 'Class-4 Tactical Cube', 'Debris Field Crusher', 'Sledge-Class Seedship',
@@ -151,9 +159,31 @@ const VERIFIED = new Set([
   "Saheeli's Lattice", "Saheeli's Lattice // Mastercraft Raptor",
   // T326: scripts/sim-part-t326-test.js (station by Hill Giant's power, a flying artifact creature at 3+; the enters / dies discard-draw)
   'U.S.S. Enterprise-C, Time-Tossed',
+  // T326: scripts/sim-part-t326-test.js (no reminder text: stationed by Craw Wurm then Gray Ogre, 6 then 8, a 3/5 flying artifact
+  // creature at 8 (read/keyword.js: the printed P/T beside the highest striation); its tap's linked exiles, the creature cards I own back
+  // on combat damage)
+  'S.S. Botany Bay',
   // T326: scripts/sim-part-t326-test.js (the craft with two creature cards from the graveyard, the back face's shared-type choice and
   // its free next spell of that type; person and AI)
   'Eye of Ojer Taq', 'Eye of Ojer Taq // Apex Observatory',
+  // trip3: scripts/sim-part-trip3-test.js (crafted with four nonlands with activated abilities; Locus has each of their abilities,
+  // once each turn, and copies it)
+  'The Enigma Jewel', 'The Enigma Jewel // Locus of Enlightenment',
+  // c5c34c: scripts/sim-part-c5-test.js (crafted with two creature cards from the graveyard; Bonemass's size and the keywords of the
+  // exiled materials, lost when one leaves exile)
+  'Altar of the Wretched', 'Altar of the Wretched // Wretched Bonemass',
+  // c5c34c: scripts/sim-part-c5-test.js (crafted with three cards of three colours from the graveyard; Effigy's size and its mana of
+  // each colour among the materials)
+  'Sunbird Standard', 'Sunbird Standard // Sunbird Effigy',
+  // c5c34c: scripts/sim-part-c5-test.js (crafted with a Dinosaur, a Merfolk, a Pirate and a Vampire from the graveyard; The Grim
+  // Captain's attack returns a crafted creature card tapped and attacking)
+  'Throne of the Grim Captain', 'Throne of the Grim Captain // The Grim Captain',
+  // T326: scripts/sim-part-t326-test.js (stationed (the AI after combat) or charged; each card's striations and other sentences:
+  // Labship's 2/2 flyer, a Spacecraft below its striation too (Game#isCreature: a type-changing effect); Enterprise's landfall charge)
+  'Synthesizer Labship', 'Wurmwall Sweeper', 'Fell Gravship', 'Type-03 Borg Vessel', 'Starship Enterprise', 'Specimen Freighter',
+  // T326: scripts/sim-part-t326-test.js (the front's enters trigger, crafted with an artifact from the battlefield or graveyard, the back face)
+  'Inverted Iceberg', 'Inverted Iceberg // Iceberg Titan', 'Spring-Loaded Sawblades', 'Spring-Loaded Sawblades // Bladewheel Chariot',
+  'Lodestone Needle', 'Lodestone Needle // Guidestone Compass',
 ]);
 function audit(def) {
   const out = (def.k7dUnread || []).slice();

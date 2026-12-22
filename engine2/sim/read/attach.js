@@ -37,13 +37,23 @@ function readWords(s, def, a) {
   s = s.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().replace(/[.;]$/, '').trim();
   s = s.replace(/^\d+(?:—\d+)? \| /, '').replace(/^if you do, /, '');
   s = s.replace(/^if an? [a-z ,-]+? (?:is|was) put onto the battlefield this way, (?=(?:you may )?attach it\b)/, '');   // T97: the branch's condition (read/branch.js 'way' 'put'), Armored Skyhunter
+  if (/^then attach them to another creature$/.test(s) && a && require('./gain_control').FUMBLE.test(String(a.text || '').toLowerCase().trim())) return { form: 'by', by: 'gain_control' };   // c5c34c (Fumble: gain_control fumble attaches them)
   // "create a 2/1 Dwarf Berserker token, then attach this Equipment to it": the create is create_token's; the attach is ours
   s = s.replace(/^(?:create|manifest|put) [^"]*?(?:, then| and) (?=(?:you may )?attach )/, '');
   s = s.replace(/^(?:then|and) /, '').replace(/^you may /, () => { may = true; return ''; }).replace(/^then /, '').trim();
   const self = isWearable(def);
   // a Licid becomes an Aura and attaches itself (change of type and a cost to end it): not read here
-  if (a && /\bloses this ability and becomes an aura\b|\bto end this effect\b/.test(lc(a.text))) return null;
+  if (a && /\bloses this ability and becomes an aura\b|\bto end this effect\b/.test(lc(a.text))) {
+    // trip3 (Tempting Licid): read/change_type.js reads the Licid line; the attach onto the ability's target is its (effects.js 'licid')
+    const ct = (a.effects || []).find(x => x && x.op === 'change_type');
+    // (T326 Dominating Licid: its change filed as transform_flip, the "you may pay {U} to end this effect" in the attach's own words)
+    if (!ct && (a.effects || []).some(x => x && x.op === 'transform_flip') && require('./change_type').licidEnd(a) && /^attach it to target creature(?:\. you may pay (?:\{[0-9wubrgc]\})+ to end this effect)?$/.test(s)) return { form: 'licid' };
+    return ct && (require('./change_type').read(ct, a, def) || {}).form === 'licid' && /^attach it to target creature$/.test(s) ? { form: 'licid' } : null;
+  }
   // the Aura's own enchant line
+  // e3 (Next of Kin): "return this card to the battlefield attached to that creature at the beginning of the next end step", filed as
+  // an attach: a return of this card (read/reanimate.js reads it: delay 'end', attachedTo 'that creature'; effects.js attach as_return)
+  if (/^return this card to the battlefield attached to that creature at the beginning of the next end step$/.test(s) && def && def.isAura) return { form: 'as_return' };
   if (/^enchant [a-z ,'-]+$/.test(s) && a && a.kind === 'static') return { form: 'enchant' };
   // an equip ability, with or without its reminder
   if (/^equip\b/.test(s) || (a && a.rd && a.rd.equip)) return { form: 'equip', may };
@@ -51,6 +61,8 @@ function readWords(s, def, a) {
   if (/^attach a curse attached to you to one of your opponents$/.test(s)) return { form: 'curse_to_opp', may };
   // K8b: reconfigure's other half, "unattach from a creature" (702.151a; cards.js reconfigureAbilities)
   if (/^reconfigure: unattach$/.test(s)) return { form: 'unattach_self' };
+  // c5c34c (Elbrus, the Binding Blade): "When equipped creature deals combat damage to a player, unattach Elbrus, then transform it."
+  if (/^unattach ~$/.test(s) && def && def.subLc && def.subLc.includes('equipment')) return { form: 'unattach_self' };
   // T326 (Stolen Uniform): "Attach it to the chosen creature." the Equipment the control change took (ctx.last) onto this effect's own
   // target, chosen with it; "When you lose control of that Equipment this turn, … unattach it." the control change's (read/gain_control.js)
   if (/^attach it to the chosen creature$/.test(s) && a && /^choose target creature you control and target (?:equipment|aura)\. gain control of that (?:equipment|aura) until end of turn\./.test(String(a.text || '').toLowerCase())) return { form: 'target', wearer: 'made', whose: 'you', kind: 'creature', quals: [], upTo: false, may };
@@ -61,6 +73,9 @@ function readWords(s, def, a) {
   // T26: "You may unattach an Equipment from a creature you control. If you do, tap that creature …" (Akiri): an Equipment
   // of yours attached to a creature of yours, chosen as it resolves (not a target); that creature is "that creature" (ctx.last)
   if (/^unattach an equipment from a creature you control$/.test(s)) return { form: 'unattach_choose', may };
+  // c5 (Crown of the Ages): "Attach target Aura attached to a creature to another creature.": any Aura on a creature, targeted; the new
+  // creature is not targeted, one the Aura could enchant (effects.js 'aura_move')
+  if (/^attach target aura attached to a creature to another creature$/.test(s)) return { form: 'aura_move', may: false };
   // reconfigure: attach to target creature you control (the unattach half is the keyword's own)
   if (/^reconfigure\b/.test(s)) return { form: 'target', wearer: 'self', whose: 'you', kind: 'creature', may };
   // T326: "If you control Equipment named Helm of Kaldra, Sword of Kaldra, and Shield of Kaldra, create Kaldra, a legendary 4/4 …
@@ -112,6 +127,9 @@ function readWords(s, def, a) {
   // T220: the target creature may be named by its creature type ("to target Rebel you control": Barret): hostSub
   // e2 (Frodo, Determined Hero): "target Equipment you control with mana value 2 or 3": wMv, the wearer's mana values
   let wMv = null; { const mv = / with mana value (\d+) or (\d+)(?= to )/.exec(s); if (mv && /^attach (?:up to one |any number of )?target (?:equipment|aura|aura or equipment) you control with mana value/.test(s)) { wMv = [+mv[1], +mv[2]]; s = s.replace(mv[0], ''); } }
+  // e3 (Simic Guildmage): "attach target Aura attached to a permanent to another permanent with the same controller": the Aura's
+  // present host is the anchor; the new host a target of that host's controller (wOn 'any', hKind, sameCtl)
+  if ((m = /^attach target aura attached to an? (permanent|creature) to another (permanent|creature) with the same controller$/.exec(s))) return { form: 'equip_to', wKinds: ['aura'], wWhose: 'any', wOn: m[1] === 'creature' ? 'creature' : 'any', wN: 1, upToW: false, host: 'target', upTo: false, whose: 'any', hq: null, hKind: m[2], sameCtl: true, may, gen: true };
   if ((m = /^attach (up to one |any number of )?target (equipment|aura|aura or equipment)( you control| attached to a creature you control)? to (?:(up to one )?target (attacking )?([a-z]+)( you control)?|(it|that creature|~|this creature|him|her))$/.exec(s))) {
     const hostSub = m[6] && m[6] !== 'creature' ? m[6] : null;
     if (hostSub && !require('./filter').isSub(hostSub)) return null;
@@ -119,9 +137,12 @@ function readWords(s, def, a) {
     const on = m[3] === ' attached to a creature you control';
     return Object.assign({ form: 'equip_to', wKinds: m[2].split(' or '), wWhose: m[3] && !on ? 'you' : 'any', wOn: on ? 'your_creature' : null, wN: m[1] === 'any number of ' ? Infinity : 1, upToW: !!m[1], host, upTo: !!m[4], whose: m[7] ? 'you' : 'any', hq: m[5] ? 'attacking' : null, may, gen: true }, hostSub ? { hostSub } : {}, wMv ? { wMv } : {});
   }
+  // T326 (Enchantment Alteration): "Attach target Aura attached to a creature or land to another permanent of that type": the Aura is the
+  // target; where it goes is chosen as it resolves, another permanent of the type its host has that it can enchant (effects.js aura_move)
+  if ((m = /^attach target aura attached to an? (creature|land|artifact|enchantment)(?: or (creature|land|artifact|enchantment))? to another permanent of that type$/.exec(s))) return { form: 'aura_move', onKinds: [m[1], m[2]].filter(Boolean), may };
   // "you may attach an Equipment you control to it" (Nahiri, the Lithomancer; Goldwardens' Gambit): no target; the creature
   // the ability made or named (form 'eq_to_host')
-  if (/^attach an equipment you control to (?:it|that creature|the token)$/.test(s)) return { form: 'eq_to_host', host: 'it', may };
+  if (/^attach an equipment you control to (?:it|him|her|that creature|the token)$/.test(s)) return { form: 'eq_to_host', host: 'it', may };   // (trip3 Winter Soldier, Icy Assassin: "him", the card it returned)
   // T326 batch E (Unexpected Request): "… to that creature. If you do, unattach it at the beginning of the next end step." (effects.js later 'end')
   if (/^attach an equipment you control to (?:it|that creature)\. if you do, unattach it at the beginning of the next end step\.?$/.test(s)) return { form: 'eq_to_host', host: 'it', may, unattachEnd: true };
   // T326 batch E (Reckless Crew): "For each of those tokens, you may attach an Equipment you control to it." filed on its own (no
@@ -136,7 +157,7 @@ function readWords(s, def, a) {
   if (/^(?:you may )?attach this aura to that player$/.test(s) && /^whenever a player attacks you, (?:you may )?attach this aura to that player\.?$/.test(lc(a && a.text).trim())) return { form: 'player_attacker', wearer: 'self', may: /^you may\b/.test(s) || may };
   if (/^attach this aura to another one of your opponents chosen at random$/.test(s)) return { form: 'player_random', wearer: 'self', may };
   // "attach [it / this Equipment] to target creature [you control]"
-  if ((m = new RegExp('^attach (?:' + SELF + ' )?to (?:(up to one|one) )?target ((?:legendary |nontoken |untapped |tapped |attacking )?[a-z]+)( you control| an opponent controls)?$').exec(s))) {
+  if ((m = new RegExp('^attach (?:' + SELF + ' )?to (?:(up to one|one) )?target ((?:legendary |nontoken |untapped |tapped |attacking |non-[a-z]+ )?[a-z]+)( you control| an opponent controls)?$').exec(s))) {   // (c5 Rosethorn Halberd: 'non-human', a subtype it isn't: effects.js quals)
     const it = /^attach it\b/.test(s);
     const kind = m[2].split(' ').pop();
     if (kind === 'player' || kind === 'opponent' || kind === 'land') return null;
@@ -145,6 +166,10 @@ function readWords(s, def, a) {
   // T29: "attach an Equipment that was attached to ~ to that creature" (Zack Fair, after it was sacrificed): an Equipment of
   // yours whose last host was this card (Game#move lastHost), onto the creature the ability named (form 'was_attached')
   if (/^attach an equipment that was attached to ~ to that creature$/.test(s)) return { form: 'was_attached', host: 'that', may };
+  // trip3 (Rhuk, Hexgold Nabber): "Whenever an equipped creature you control other than ~ attacks or dies, you may attach all Equipment
+  // attached to that creature to ~": the Equipment on that creature now, or (it died) those whose last host it was and that are
+  // unattached (Game#move lastHost), onto this creature
+  if (/^attach all equipment attached to that creature to ~$/.test(s) && a && a.kind === 'triggered' && /^whenever an equipped creature you control other than [^,]+ attacks or dies, /i.test(String(a.text || ''))) return { form: 'all_from_that', may };
   // T29: "you may attach one of them to a Samurai you control" (Gilgamesh): one of the Equipment the ability just put onto the
   // battlefield, onto a creature of yours (of that subtype) chosen as it resolves, no target (form 'one_of_them')
   if ((m = /^attach one of them to an? ([a-z]+) you control$/.exec(s))) return { form: 'one_of_them', hostSub: m[1] === 'creature' ? null : m[1], may };
@@ -161,6 +186,9 @@ function readWords(s, def, a) {
   if (/^attached to target (?:creature or planeswalker|creature|planeswalker) an opponent controls$/.test(s) && a && require('./reanimate').dfcAttachTarget(a) && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; const r = require('./reanimate').readIn(x, a, def); return !!r && r.attachedTo === 'target'; })) return { form: 'role', may: false };
   // T220: "… attached to a creature you control" split off a return that reads it (read/reanimate.js rd.attachedTo; One Last Job)
   if (/^attached to a creature you control$/.test(s) && a && reRider(a, 'a creature you control', def)) return { form: 'role', may: false };
+  // T326 (Rohirrim Chargers): "Whenever you exert a creature, reveal cards … until you reveal an Equipment card. Put that card onto the
+  // battlefield attached to that creature, …": the Equipment the put just made, onto the exerted creature (effects.js attach put_to_evt)
+  if (/^attached to that creature$/.test(s) && a && /^whenever you exert a creature, reveal cards from the top of your library until you reveal an equipment card\. put that card onto the battlefield attached to that creature\b/.test(lc(a.text).trim())) return { form: 'put_to_evt', may: false };
   if (/^attached to that creature$/.test(s) && a && /\bto the battlefield attached to that creature\b/.test(lc(a.text)) && (a.effects || []).some(x => x && x.op === 'reanimate' && /attached to that creature/i.test(x.text || ''))) return { form: 'role', may: false };
   // T314: "attach this Aura / Equipment to a creature you control" (Breath of Fury): the card itself, onto a creature its
   // controller chooses as it resolves (no target, 701.3)
@@ -184,7 +212,8 @@ function readWords(s, def, a) {
     const it = /^attach it\b/.test(s);
     if (it && !self && m[1] === 'it') return null;
     // Necromancy: "attach this enchantment to it" — the enchantment has just become an Aura (its own enters trigger)
-    const asAura = !self && /^attach this enchantment\b/.test(s) && !!def && !!def.types && def.types.has('enchantment');
+    // (T326 Last Voyage of the _____: "then it becomes an Aura with enchant creature. … attach this Aura to it": the Aura it just became)
+    const asAura = !self && (/^attach this enchantment\b/.test(s) || /^attach this aura\b/.test(s) && /\bit becomes an aura with enchant creature\b/.test(lc((a && a.text) || ''))) && !!def && !!def.types && def.types.has('enchantment');
     // (T326, Ratonhnhaké꞉ton: "create a … token. When you do, return target Equipment card …, then attach it to that token": the
     // token this ability made, a return between them; effects.js reads ctx.madeAll)
     const hostToken = it && !self && m[1] === 'that token' && !!a && (a.effects || []).some(x => x && x.op === 'create_token') && (a.effects || []).some(x => x && x.op === 'reanimate');
@@ -223,6 +252,9 @@ function read(e, a, def, clause) {
   const nm = lc(def && def.name), short = nm.split(/,| \/\/ /)[0].trim();
   let s = lc(clause != null ? clause : e.text);
   if (!s && a && a.kind === 'static' && /^enchant /i.test(String(a.text || '').trim())) s = lc(a.text);
+  // trip3 (Command Performance): "You may put a sticker on a nonland permanent you own" (Unfinity stickers, 123.?): no player here
+  // brings a sticker sheet (as no deck brings an Attraction deck, read/attraction.js), so no sticker is put (effects.js 'sticker')
+  if (/^(?:you may )?put an? (?:name |art |ability )?sticker on (?:a|target|another) [a-z ,-]+?\.?$/.test(s.trim())) return { form: 'sticker' };
   if (!s && a && a.rd && a.rd.equip) s = 'equip';
   // T326: 'Noncreature, non-Equipment artifacts you control are Equipment in addition to their other types and have "Equipped
   // creature gets +1/+0" and equip {1}.' (Dan Lewis): the data's granted equip ability has no words of its own; the static's are these
@@ -245,6 +277,7 @@ function read(e, a, def, clause) {
   if (nm) s = s.split(nm).join('~'); if (short && short.length > 3) s = s.split(short).join('~');
   const key = s + '|' + ((def && def.name) || '') + '|' + ((a && a.kind) || '');
   if (e.rd && e.rd.key === key) return e.rd;
+  if (e.rdBy === 'sacrifice_forced') { e.rd = { key, form: 'by', by: e.rdBy }; return e.rd; }   // T326 (Nettlevine Blight: read/sacrifice_forced.js 'self_move_grantor' attaches)
   let rd = null;
   // the keyword lines whose own trigger makes a carrier and attaches the card to it (Job select's Hero, living weapon's Germ)
   const kwl = lc(a && a.text).replace(/\([^)]*\)/g, '').trim();
@@ -254,14 +287,25 @@ function read(e, a, def, clause) {
   if (!rd && /\brole token attached to\b/.test(lc(a && a.text)) && (!s || /^attached to\b|\brole token attached to\b/.test(s))) rd = { form: 'role', may: false };
   // e2 (Curse of Misfortunes): the Curse the search puts onto the battlefield enchants that player (read/search_library.js auraOn)
   if (!rd && /^put it onto the battlefield attached to that player(?:, then shuffle)?\.?$/.test(s) && /\bsearch your library for a curse card that doesn'?t have the same name as a curse attached to enchanted player, put it onto the battlefield attached to that player\b/.test(lc(a && a.text))) { rd = { form: 'by', by: 'search_library', may: false }; if (!e.rdBy) Object.defineProperty(e, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); }
+  // T3 (Necrotic Plague): the return's own "attached to that creature" (read/reanimate.js chooser 'evtCtl')
+  if (!rd && /^return this card from its owner'?s graveyard to the battlefield attached to that creature\.?$/.test(s) && /^when enchanted creature dies, its controller chooses target creature one of their opponents controls\. return this card from its owner'?s graveyard to the battlefield attached to that creature\.?$/.test(lc(a && a.text).trim())) { rd = { form: 'by', by: 'return_from_gy', may: false }; if (!e.rdBy) Object.defineProperty(e, 'rdBy', { value: 'return_from_gy', configurable: true, writable: true, enumerable: false }); }
+  // trip3 (Radiant Grace): the return's own "… transformed under your control attached to target opponent" (read/reanimate.js attachOpp)
+  if (!rd && /^return this card to the battlefield transformed under your control attached to target opponent\.?$/.test(s) && /^when enchanted creature dies, return this card to the battlefield transformed under your control attached to target opponent\.?$/.test(lc(a && a.text).trim())) { rd = { form: 'by', by: 'return_from_gy', may: false }; if (!e.rdBy) Object.defineProperty(e, 'rdBy', { value: 'return_from_gy', enumerable: false }); }
   // e2 (Sovereigns of Lost Alara): the Aura the search puts onto the battlefield enchants the trigger's creature (read/search_library.js auraOn 'evt')
   if (!rd && /^attached to that creature, then shuffle\.?$/.test(s) && /\bsearch your library for an aura card that could enchant that creature, put it onto the battlefield attached to that creature, then shuffle\b/.test(lc(a && a.text))) { rd = { form: 'by', by: 'search_library', may: false }; if (!e.rdBy) Object.defineProperty(e, 'rdBy', { value: 'search_library', enumerable: false }); }
   // T326 batch E (Bitterheart Witch): "search your library for a Curse card, put it onto the battlefield attached to target
   // player": the Curse the search puts onto the battlefield enchants that target player (read/search_library.js auraOn 'target')
+  // c5c34c (Accursed Witch): "When this creature dies, return it to the battlefield transformed under your control attached to target
+  // opponent.": the target opponent only (chosen as the trigger goes on the stack); the transform_flip return puts the Curse back
+  // face enchanting that player (effects.js transform_flip 'return', ctx.tpPick), or nothing if that player is no longer legal (608.2b)
+  if (!rd && /^attached to target opponent\.?$/.test(s) && e.target && e.target.who === 'target_opponent' && /^when this creature dies, return it to the battlefield transformed under your control attached to target opponent\.?$/.test(lc(a && a.text).trim())) { rd = { form: 'by', by: 'transform_flip', may: false, tp: true }; }
   if (!rd && /^attached to target player\.?$/.test(s) && e.target && /^target_(?:player|opponent)$/.test(e.target.who || '') && /\bsearch your library for an? curse card, put it onto the battlefield attached to target player\b/.test(lc(a && a.text))) { rd = { form: 'by', by: 'search_library', may: false, tp: true }; }   // (no rdBy: announce skips rdBy effects, and the player is chosen there)
+  // e3 (Aura Graft): "Gain control of target Aura that's attached to a permanent. Attach it to another permanent it can enchant.": the
+  // Aura the step before took, moved to another permanent its enchant line allows (chosen, not targeted; effects.js reattach_other)
+  if (!rd && /^attach it to another permanent it can enchant\.?$/.test(s) && /\bgain control of target aura\b/.test(lc(a && a.text))) rd = { form: 'reattach_other', may: false };
   if (!rd && s) rd = readWords(s, def, a);
   if (!rd && !s && e.target && e.target.object && e.target.n_targets && a && /^equip\b/i.test(String(a.text || '').trim())) rd = { form: 'equip', may: false };
-  if (!rd && !s && e.target && e.target.object && e.target.n_targets && a && a.kind === 'activated' && /^fortify (?:\{[^}]+\})+$/i.test(String(a.text || '').trim())) rd = { form: 'fortify', may: false };   // T326 (Darksteel Garrison)
+  if (!rd && !s && e.target && e.target.object && e.target.n_targets && a && a.kind === 'activated' && /^fortify (?:\{[^}]+\})+$/i.test(String(a.text || '').replace(/\s*\([^)]*\)/g, '').trim())) rd = { form: 'fortify', may: false };   // T326 (Darksteel Garrison)
   rd = rd || { unread: s || lc(a && a.text) || '(no words)' };
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
@@ -332,6 +376,7 @@ function aoFits(g, r, o) {
 /** May Aura `aura` enchant `host` (another Aura on it says "can't be enchanted by other Auras")? */
 function cantEnchant(g, aura, host) {
   if (!host || !g) return false;
+  if (host.def && host.def.noEnchant) return true;   // T326 (a Tetravite token: cards.js tokenDef def.noEnchant)
   const all = (g.bf || []).concat(g.foreignBf ? g.foreignBf() : []);
   return all.some(x => x !== aura && x.attachedTo === host && x.zone === 'battlefield' && x.def && x.def.isAura && rules(x.def).shield && !(aura && aura.def && aura.def.name === x.def.name && aura === x));
 }

@@ -71,21 +71,13 @@
     ],
     "Mavinda, Students' Advocate": [
      "the deck check never saw this work: If that spell doesn't target a creature you control, it costs {8} more to cast this way.",
-     "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead.",
-     "the engine can't yet do: If that spell doesn't target a creature you control, it costs {8} more to cast this way."
-    ],
-    "Sunforger": [
-     "the deck check never saw this work: {R}{W}, Unattach this Equipment: Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its mana cost.",
-     "the engine can't yet do: {R}{W}, Unattach this Equipment: Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its mana cost."
+     "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead."
     ]
    }
   },
   "edhrec-ghyrson-pingers": {
    "hash": "ca3a88bae788dff430d32b7c1ad4626a07301561",
    "problems": {
-    "Cast into the Fire": [
-     "the deck check never saw this work: • Cast into the Fire deals 1 damage to each of up to two target creatures."
-    ],
     "Electrickery": [
      "the deck check never saw this work: Electrickery deals 1 damage to target creature you don't control."
     ],
@@ -103,8 +95,7 @@
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, draw a card if that player has more cards in hand than each other player."
     ],
     "Gisela, the Broken Blade": [
-     "the deck check never saw this work: At the beginning of your end step, if you both own and control Gisela and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares.",
-     "the engine can't yet do: At the beginning of your end step, if you both own and control Gisela and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares."
+     "the deck check never saw this work: At the beginning of your end step, if you both own and control Gisela and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares."
     ],
     "The Book of Exalted Deeds": [
      "the deck check never saw this work: It gains \"You can't lose the game and your opponents can't win the game.\" Activate only as a sorcery."
@@ -176,16 +167,13 @@
   "edhrec-isshin-attacks": {
    "hash": "82694169465f0b5a19646102aefde6a3f93bac5b",
    "problems": {
-    "Brutal Hordechief": [
-     "the deck check never saw this work: {3}{R/W}{R/W}: Creatures your opponents control block this turn if able, and you choose how those creatures block.",
-     "the engine can't yet do: {3}{R/W}{R/W}: Creatures your opponents control block this turn if able, and you choose how those creatures block."
-    ],
     "Mardu Siegebreaker": [
      "the deck check never saw this work: When this creature enters, exile up to one other target creature you control until this creature leaves the battlefield.",
      "the deck check never saw this work: Whenever this creature attacks, for each opponent, create a tapped token that's a copy of the exiled card attacking that opponent."
     ],
     "Mishra, Claimed by Gix": [
-     "the deck check never saw this work: If Mishra, Claimed by Gix and a creature named Phyrexian Dragon Engine are attacking, and you both own and control them, exile them, then meld them into Mishra, Lost to Phyrexia."
+     "the deck check never saw this work: If Mishra, Claimed by Gix and a creature named Phyrexian Dragon Engine are attacking, and you both own and control them, exile them, then meld them into Mishra, Lost to Phyrexia.",
+     "the deck check never saw this work: It enters tapped and attacking."
     ],
     "Otharri, Suns' Glory": [
      "the deck check never saw this work: {2}{R}{W}, Tap an untapped Rebel you control: Return this card from your graveyard to the battlefield tapped."
@@ -257,15 +245,8 @@
   "edhrec-krark-coinflip": {
    "hash": "515b22569034aea501995702bdb80c613c7976e7",
    "problems": {
-    "Desperate Gambit": [
-     "the deck check never saw this work: Choose a source you control and flip a coin.",
-     "the deck check never saw this work: If you win the flip, the next time that source would deal damage this turn, it deals double that damage instead.",
-     "the engine can't yet do: Choose a source you control and flip a coin.",
-     "the engine can't yet do: Choose a source you control and flip a coin. If you win the flip, the next time that source would deal damage this turn, it deals double that damage instead. If you lose the flip, the next time it would deal damage this turn, prevent that damage."
-    ],
     "Double Vision": [
-     "the deck check never saw this work: Whenever you cast your first instant or sorcery spell each turn, copy that spell.",
-     "the engine can't yet do: Whenever you cast your first instant or sorcery spell each turn, copy that spell."
+     "the deck check never saw this work: Whenever you cast your first instant or sorcery spell each turn, copy that spell."
     ],
     "Fiery Gambit": [
      "the deck check never saw this work: Flip a coin until you lose a flip or choose to stop flipping.",
@@ -276,8 +257,7 @@
     ],
     "Game of Chaos": [
      "the deck check never saw this work: If you lose the flip, you lose 1 life and that opponent gains 1 life, and that player decides whether to flip again.",
-     "the deck check never saw this work: If you win the flip, you gain 1 life and target opponent loses 1 life, and you decide whether to flip again.",
-     "the engine can't yet do: Flip a coin. If you win the flip, you gain 1 life and target opponent loses 1 life, and you decide whether to flip again. If you lose the flip, you lose 1 life and that opponent gains 1 life, and that player decides whether to flip again. Double the life stakes with each flip."
+     "the deck check never saw this work: If you win the flip, you gain 1 life and target opponent loses 1 life, and you decide whether to flip again."
     ],
     "Increasing Vengeance": [
      "the deck check never saw this work: Copy target instant or sorcery spell you control.",
@@ -286,10 +266,6 @@
     ],
     "Jaya Ballard": [
      "the deck check never saw this work: −8: You get an emblem with \"You may cast instant and sorcery spells from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead.\""
-    ],
-    "Karplusan Minotaur": [
-     "the deck check never saw this work: Whenever you lose a coin flip, this creature deals 1 damage to any target of an opponent's choice.",
-     "the engine can't yet do: Whenever you lose a coin flip, this creature deals 1 damage to any target of an opponent's choice."
     ],
     "Krark, the Thumbless": [
      "the deck check never saw this work: If you lose the flip, return that spell to its owner's hand."
@@ -309,9 +285,6 @@
     "Molten Birth": [
      "the deck check never saw this work: If you win the flip, return Molten Birth to its owner's hand."
     ],
-    "Okaun, Eye of Chaos": [
-     "the engine can't yet do: Partner with Zndrsplt, Eye of Wisdom (When this creature enters, target player may put Zndrsplt into their hand from their library, then shuffle.) At the beginning of combat on your turn, flip a coin until you lose a flip. Whenever a player wins a coin flip, double Okaun's power and toughness until end of turn."
-    ],
     "Planar Chaos": [
      "the deck check never saw this work: At the beginning of your upkeep, flip a coin.",
      "the deck check never saw this work: If you lose the flip, sacrifice this enchantment."
@@ -323,10 +296,6 @@
     ],
     "Return the Favor": [
      "the deck check never saw this work: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability."
-    ],
-    "Risky Move": [
-     "the deck check never saw this work: When you gain control of this enchantment from another player, choose a creature you control and an opponent.",
-     "the engine can't yet do: When you gain control of this enchantment from another player, choose a creature you control and an opponent."
     ],
     "Tibalt's Trickery": [
      "the deck check never saw this work: Then they put the exiled cards on the bottom of their library in a random order.",
@@ -399,9 +368,6 @@
     "Bottle-Cap Blast": [
      "the deck check never saw this work: If excess damage was dealt to a permanent this way, create that many tapped Treasure tokens."
     ],
-    "Lifecraft Engine": [
-     "the engine can't yet do: Vehicle creatures you control are the chosen creature type in addition to their other types."
-    ],
     "Magda, Brazen Outlaw": [
      "the deck check never saw this work: Sacrifice five Treasures: Search your library for an artifact or Dragon card, put that card onto the battlefield, then shuffle."
     ],
@@ -437,10 +403,6 @@
    "problems": {
     "Bottomless Pool // Locker Room": [
      "the deck check never saw this work: Whenever one or more creatures you control deal combat damage to a player, draw a card."
-    ],
-    "Cramped Vents // Access Maze": [
-     "the deck check never saw this work: You gain life equal to the excess damage dealt this way.",
-     "the engine can't yet do: You gain life equal to the excess damage dealt this way."
     ],
     "Derelict Attic // Widow's Walk": [
      "the deck check never saw this work: Whenever a creature you control attacks alone, it gets +1/+0 and gains deathtouch until end of turn."
@@ -485,9 +447,7 @@
      "the deck check never saw this work: Whenever you cast an enchantment spell, put a number of +1/+1 counters equal to that spell's mana value on up to one target creature."
     ],
     "Smoky Lounge // Misty Salon": [
-     "the deck check never saw this work: At the beginning of your first main phase, add {R}{R}.",
-     "the deck check never saw this work: When you unlock this door, create an X/X blue Spirit creature token with flying, where X is the number of unlocked doors among Rooms you control.",
-     "the engine can't yet do: Spend this mana only to cast Room spells and unlock doors."
+     "the deck check never saw this work: When you unlock this door, create an X/X blue Spirit creature token with flying, where X is the number of unlocked doors among Rooms you control."
     ],
     "Surgical Suite // Hospital Room": [
      "the deck check never saw this work: Whenever you attack, put a +1/+1 counter on target attacking creature."
@@ -522,10 +482,6 @@
     "Infesting Radroach": [
      "the deck check never saw this work: Whenever an opponent mills a nonland card, if this creature is in your graveyard, you may return it to your hand."
     ],
-    "Nightkin Ambusher": [
-     "the deck check never saw this work: This creature can't be blocked as long as defending player has a rad counter.",
-     "the engine can't yet do: This creature can't be blocked as long as defending player has a rad counter."
-    ],
     "Screeching Scorchbeast": [
      "the deck check never saw this work: Whenever one or more nonland cards are milled, you may create that many 2/2 black Zombie Mutant creature tokens.",
      "the engine can't yet do: Whenever one or more nonland cards are milled, you may create that many 2/2 black Zombie Mutant creature tokens."
@@ -536,10 +492,6 @@
     "Tato Farmer": [
      "the deck check never saw this work: {T}: Put target land card in a graveyard that was milled this turn onto the battlefield under your control tapped.",
      "the engine can't yet do: {T}: Put target land card in a graveyard that was milled this turn onto the battlefield under your control tapped."
-    ],
-    "The Master, Transcendent": [
-     "the deck check never saw this work: {T}: Put target creature card in a graveyard that was milled this turn onto the battlefield under your control.",
-     "the engine can't yet do: {T}: Put target creature card in a graveyard that was milled this turn onto the battlefield under your control."
     ],
     "Vexing Radgull": [
      "the deck check never saw this work: Otherwise, proliferate.",
@@ -554,8 +506,7 @@
      "the deck check never saw this work: 15—20 | You choose which creatures block this turn and how those creatures block.",
      "the deck check never saw this work: Roll two d20 and ignore the lower roll.",
      "the deck check never saw this work: They block this turn if able.",
-     "the engine can't yet do: 1—14 | Choose any number of creatures.",
-     "the engine can't yet do: They block this turn if able."
+     "the engine can't yet do: 1—14 | Choose any number of creatures."
     ],
     "Celebr-8000": [
      "the deck check never saw this work: If you rolled doubles, it also gains double strike until end of turn.",
@@ -572,14 +523,7 @@
      "the deck check never saw this work: If one or more opponents had the highest result, this creature can't attack those players or planeswalkers they control this combat."
     ],
     "Comet, Stellar Pup": [
-     "the deck check never saw this work: 0: Roll a six-sided die.",
-     "the deck check never saw this work: 3 — [−1], then return a card with mana value 2 or less from your graveyard to your hand.",
-     "the deck check never saw this work: 4 or 5 — Comet deals damage equal to the number of loyalty counters on him to a creature or player, then [−2].",
-     "the deck check never saw this work: 6 — [+1], and you may activate Comet's loyalty ability two more times this turn.",
-     "the engine can't yet do: 0: Roll a six-sided die.",
-     "the engine can't yet do: 3 — [−1], then return a card with mana value 2 or less from your graveyard to your hand.",
-     "the engine can't yet do: 4 or 5 — Comet deals damage equal to the number of loyalty counters on him to a creature or player, then [−2].",
-     "the engine can't yet do: 6 — [+1], and you may activate Comet's loyalty ability two more times this turn."
+     "the deck check never saw this work: 6 — [+1], and you may activate Comet's loyalty ability two more times this turn."
     ],
     "Contraband Livestock": [
      "the deck check never saw this work: 1—9 | Its controller creates a 4/4 green Ox creature token.",
@@ -664,9 +608,6 @@
     "Parcelbeast": [
      "the deck check never saw this work: If you don't put the card onto the battlefield, put it into your hand."
     ],
-    "Ukkima, Stalking Shadow": [
-     "the engine can't yet do: Partner with Cazur, Ruthless Stalker (When this creature enters, target player may put Cazur into their hand from their library, then shuffle.) Ukkima can't be blocked. When Ukkima leaves the battlefield, it deals X damage to target player and you gain X life, where X is its power."
-    ],
     "Vesuvan Duplimancy": [
      "the deck check never saw this work: Whenever you cast a spell that targets only a single artifact or creature you control, create a token that's a copy of that artifact or creature, except it's not legendary."
     ]
@@ -689,9 +630,6 @@
     "Delayed Blast Fireball": [
      "the deck check never saw this work: Delayed Blast Fireball deals 2 damage to each opponent and each creature they control.",
      "the deck check never saw this work: If this spell was cast from exile, it deals 5 damage to each opponent and each creature they control instead."
-    ],
-    "Dream Devourer": [
-     "the deck check never saw this work: Whenever you foretell a card, this creature gets +2/+0 until end of turn."
     ],
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
@@ -786,15 +724,12 @@
    "hash": "9b449e3d158a8a4868bd8e7278220b24e544f698",
    "problems": {
     "Deadpool, Trading Card": [
-     "the engine can't yet do: As Deadpool enters, you may exchange his text box and another creature's."
+     "the deck check never saw this work: At the beginning of your upkeep, you lose 3 life.",
+     "the deck check never saw this work: {3}, Sacrifice this creature: Each other player draws a card."
     ],
     "Emiel the Blessed": [
      "the deck check never saw this work: If it's a Unicorn, put two +1/+1 counters on it instead.",
      "the deck check never saw this work: Whenever another creature you control enters, you may pay {G/W}."
-    ],
-    "Nicol Bolas, Dragon-God": [
-     "the deck check never saw this work: +1: You draw a card.",
-     "the engine can't yet do: Nicol Bolas has all loyalty abilities of all other planeswalkers on the battlefield."
     ],
     "Primevals' Glorious Rebirth": [
      "the deck check never saw this work: Return all legendary permanent cards from your graveyard to the battlefield."
@@ -804,9 +739,6 @@
   "edhrec-tergrid-discard": {
    "hash": "a7a993f28ef2e41e166c6e5a36a870b97ef9de86",
    "problems": {
-    "Imp's Mischief": [
-     "the engine can't yet do: You lose life equal to that spell's mana value."
-    ],
     "Liliana, Waker of the Dead": [
      "the deck check never saw this work: Each opponent who can't loses 3 life."
     ],
@@ -1059,9 +991,6 @@
   "grazilaxx-scholar": {
    "hash": "62e9fc9a242e909a2c90e75bc6db6ac7bbe593c6",
    "problems": {
-    "Defiler of Dreams": [
-     "the engine can't yet do: As an additional cost to cast blue permanent spells, you may pay 2 life."
-    ],
     "Ghostly Pilferer": [
      "the deck check never saw this work: Whenever this creature becomes untapped, you may pay {2}."
     ],
@@ -1093,9 +1022,7 @@
     ],
     "Guff Rewrites History": [
      "the deck check never saw this work: Each player may cast the nonland card they exiled without paying its mana cost.",
-     "the deck check never saw this work: For each player, choose target nonenchantment, nonland permanent that player controls.",
-     "the engine can't yet do: Each player may cast the nonland card they exiled without paying its mana cost.",
-     "the engine can't yet do: For each player, choose target nonenchantment, nonland permanent that player controls."
+     "the deck check never saw this work: Each player who controlled one of those permanents exiles cards from the top of their library until they exile a nonland card, then puts the rest on the bottom of their library in a random order."
     ],
     "Ichormoon Gauntlet": [
      "the deck check never saw this work: Whenever you cast a noncreature spell, choose a counter on target permanent."
@@ -1104,11 +1031,7 @@
      "the deck check never saw this work: Whenever you cast a planeswalker spell, you may return this card from your graveyard to the battlefield."
     ],
     "Leori, Sparktouched Hunter": [
-     "the deck check never saw this work: Until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability.",
-     "the deck check never saw this work: Whenever Leori deals combat damage to a player, choose a planeswalker type.",
-     "the deck check never saw this work: You may choose new targets for the copies.",
-     "the engine can't yet do: Until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability.",
-     "the engine can't yet do: Whenever Leori deals combat damage to a player, choose a planeswalker type."
+     "the deck check never saw this work: You may choose new targets for the copies."
     ],
     "Mila, Crafty Companion": [
      "the deck check never saw this work: +1: You may discard a card.",
@@ -1244,10 +1167,6 @@
   "precon-anje-madness": {
    "hash": "c87dabca5140b7b5539c89adc98bd9f4637c585f",
    "problems": {
-    "Aeon Engine": [
-     "the deck check never saw this work: {T}, Exile this artifact: Reverse the game's turn order.",
-     "the engine can't yet do: {T}, Exile this artifact: Reverse the game's turn order."
-    ],
     "Anje Falkenrath": [
      "the deck check never saw this work: Whenever you discard a card, if it has madness, untap Anje Falkenrath."
     ],
@@ -1336,9 +1255,6 @@
     "Desdemona, Freedom's Edge": [
      "the deck check never saw this work: The escape cost is equal to its mana cost plus exile two other cards from your graveyard."
     ],
-    "Gary Clone": [
-     "the engine can't yet do: Squad {2} (As an additional cost to cast this spell, you may pay {2} any number of times. When this creature enters, create that many tokens that are copies of it.) Whenever this creature attacks, each creature you control named Gary Clone gets +1/+0 until end of turn."
-    ],
     "Lethal Scheme": [
      "the deck check never saw this work: Destroy target creature or planeswalker.",
      "the deck check never saw this work: Each creature that convoked this spell connives."
@@ -1378,9 +1294,7 @@
      "the deck check never saw this work: Lieutenant — As long as you control your commander, this creature gets +2/+2 and has \"Whenever this creature attacks, it deals 7 damage to target creature defending player controls.\""
     ],
     "Volcanic Offering": [
-     "the deck check never saw this work: Destroy target nonbasic land you don't control and target nonbasic land of an opponent's choice you don't control.",
-     "the deck check never saw this work: Volcanic Offering deals 7 damage to target creature you don't control and 7 damage to target creature of an opponent's choice you don't control.",
-     "the engine can't yet do: Destroy target nonbasic land you don't control and target nonbasic land of an opponent's choice you don't control."
+     "the deck check never saw this work: Destroy target nonbasic land you don't control and target nonbasic land of an opponent's choice you don't control."
     ]
    }
   },
@@ -1404,12 +1318,7 @@
    "hash": "6f9e106b6014b2c2ee5864cbde12cd9fc2e7fe16",
    "problems": {
     "Betor, Ancestor's Voice": [
-     "the deck check never saw this work: Return up to one target creature card with mana value less than or equal to the amount of life you lost this turn from your graveyard to the battlefield.",
-     "the engine can't yet do: Return up to one target creature card with mana value less than or equal to the amount of life you lost this turn from your graveyard to the battlefield."
-    ],
-    "Canopy Gargantuan": [
-     "the deck check never saw this work: At the beginning of your upkeep, put a number of +1/+1 counters on each other creature you control equal to that creature's toughness.",
-     "the engine can't yet do: At the beginning of your upkeep, put a number of +1/+1 counters on each other creature you control equal to that creature's toughness."
+     "the deck check never saw this work: Return up to one target creature card with mana value less than or equal to the amount of life you lost this turn from your graveyard to the battlefield."
     ],
     "Colfenor's Urn": [
      "the deck check never saw this work: At the beginning of the end step, if three or more cards have been exiled with this artifact, sacrifice it."
@@ -1427,9 +1336,6 @@
     ],
     "Harsh Mercy": [
      "the deck check never saw this work: Each player chooses a creature type."
-    ],
-    "Rukarumel, Biologist": [
-     "the engine can't yet do: Slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types."
     ]
    }
   },
@@ -1440,17 +1346,12 @@
      "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead.",
      "the deck check never saw this work: When this creature enters, you may cast target instant or sorcery card with mana value 3 or less from your graveyard without paying its mana cost."
     ],
-    "Haldan, Avid Arcanist": [
-     "the engine can't yet do: Partner with Pako, Arcane Retriever (When this creature enters, target player may put Pako into their hand from their library, then shuffle.) You may play lands and cast noncreature spells from among cards you exiled that have fetch counters on them, and you may spend mana as though it were mana of any color to cast those spells.",
-     "the engine can't yet do: You may play lands and cast noncreature spells from among cards you exiled that have fetch counters on them, and you may spend mana as though it were mana of any color to cast those spells."
-    ],
     "Jace, Architect of Thought": [
      "the deck check never saw this work: You may cast those cards without paying their mana costs.",
      "the deck check never saw this work: −8: For each player, search that player's library for a nonland card and exile it, then that player shuffles."
     ],
     "Lavabrink Floodgates": [
-     "the deck check never saw this work: At the beginning of each player's upkeep, that player may put a doom counter on this artifact or remove a doom counter from it.",
-     "the engine can't yet do: At the beginning of each player's upkeep, that player may put a doom counter on this artifact or remove a doom counter from it."
+     "the deck check never saw this work: At the beginning of each player's upkeep, that player may put a doom counter on this artifact or remove a doom counter from it."
     ],
     "Melek, Izzet Paragon": [
      "the deck check never saw this work: Whenever you cast an instant or sorcery spell from your library, copy it."
@@ -1533,7 +1434,6 @@
      "the deck check never saw this work: Whenever this enchantment or another permanent you control is turned face up, scry 1, then draw a card."
     ],
     "Ugin's Mastery": [
-     "the deck check never saw this work: Whenever you attack with creatures with total power 6 or greater, you may turn a face-down creature you control face up.",
      "the deck check never saw this work: Whenever you cast a colorless creature spell, manifest the top card of your library."
     ],
     "Unexplained Absence": [
@@ -1626,18 +1526,10 @@
      "the deck check never saw this work: Whenever you cast a noncreature spell that targets only Feather, you may choose any number of other creatures that spell could target and pay {2} for each of those creatures."
     ],
     "Hot Pursuit": [
-     "the deck check never saw this work: As long as this enchantment remains on the battlefield, that creature is also goaded.",
-     "the deck check never saw this work: At the beginning of combat on your turn, if two or more players have lost the game, gain control of all goaded and/or suspected creatures until end of turn.",
-     "the deck check never saw this work: When this enchantment enters, suspect target creature an opponent controls.",
-     "the engine can't yet do: As long as this enchantment remains on the battlefield, that creature is also goaded.",
-     "the engine can't yet do: At the beginning of combat on your turn, if two or more players have lost the game, gain control of all goaded and/or suspected creatures until end of turn.",
-     "the engine can't yet do: When this enchantment enters, suspect target creature an opponent controls. As long as this enchantment remains on the battlefield, that creature is also goaded. At the beginning of combat on your turn, if two or more players have lost the game, gain control of all goaded and/or suspected creatures until end of turn. Untap them. They gain haste until end of turn."
+     "the deck check never saw this work: At the beginning of combat on your turn, if two or more players have lost the game, gain control of all goaded and/or suspected creatures until end of turn."
     ],
     "Immortal Obligation": [
-     "the deck check never saw this work: For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control.",
-     "the deck check never saw this work: Return target creature card from an opponent's graveyard to the battlefield under their control with a duty counter on it.",
-     "the engine can't yet do: For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control.",
-     "the engine can't yet do: Return target creature card from an opponent's graveyard to the battlefield under their control with a duty counter on it."
+     "the deck check never saw this work: Return target creature card from an opponent's graveyard to the battlefield under their control with a duty counter on it."
     ],
     "Kazuul, Tyrant of the Cliffs": [
      "the deck check never saw this work: Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}."
@@ -1716,9 +1608,6 @@
   "precon-saheeli-artifacts": {
    "hash": "a7ecbc40b063927983ef6e3e5b94018ba6c8970d",
    "problems": {
-    "Coveted Jewel": [
-     "the deck check never saw this work: Untap it."
-    ],
     "Echo Storm": [
      "the deck check never saw this work: When you cast this spell, copy it for each time you've cast your commander from the command zone this game."
     ],
@@ -1749,16 +1638,8 @@
     "Extract Brain": [
      "the deck check never saw this work: You may cast a spell from among them without paying its mana cost."
     ],
-    "Nihiloor": [
-     "the deck check never saw this work: When Nihiloor enters, for each opponent, tap up to one untapped creature you control.",
-     "the deck check never saw this work: When you do, gain control of target creature that player controls with power less than or equal to the tapped creature's power for as long as you control Nihiloor.",
-     "the deck check never saw this work: Whenever you attack with a creature an opponent owns, you gain 2 life and that player loses 2 life.",
-     "the engine can't yet do: When Nihiloor enters, for each opponent, tap up to one untapped creature you control.",
-     "the engine can't yet do: Whenever you attack with a creature an opponent owns, you gain 2 life and that player loses 2 life."
-    ],
     "Phantom Steed": [
-     "the deck check never saw this work: Sacrifice that token at end of combat.",
-     "the engine can't yet do: Sacrifice that token at end of combat."
+     "the deck check never saw this work: Sacrifice that token at end of combat."
     ],
     "Revivify": [
      "the deck check never saw this work: 15+ | Return those cards from your graveyard to the battlefield."
@@ -1817,8 +1698,7 @@
      "the deck check never saw this work: Whenever you discard a creature card, you may pay {2}{U}."
     ],
     "Lost Monarch of Ifnir": [
-     "the deck check never saw this work: At the beginning of your second main phase, if a player was dealt combat damage by a Zombie this turn, mill three cards, then you may return a creature card from your graveyard to your hand.",
-     "the engine can't yet do: At the beginning of your second main phase, if a player was dealt combat damage by a Zombie this turn, mill three cards, then you may return a creature card from your graveyard to your hand."
+     "the deck check never saw this work: At the beginning of your second main phase, if a player was dealt combat damage by a Zombie this turn, mill three cards, then you may return a creature card from your graveyard to your hand."
     ]
    }
   },
@@ -2043,14 +1923,10 @@
      "the deck check never saw this work: If you put +1/+1 counters on five Dragons this way, you win the game."
     ],
     "Rith, Liberated Primeval": [
-     "the deck check never saw this work: At the beginning of your end step, if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4/4 red Dragon creature token with flying.",
-     "the engine can't yet do: At the beginning of your end step, if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4/4 red Dragon creature token with flying."
+     "the deck check never saw this work: At the beginning of your end step, if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4/4 red Dragon creature token with flying."
     ],
     "Rivaz of the Claw": [
      "the deck check never saw this work: Whenever you cast a Dragon creature spell from your graveyard, it gains \"When this creature dies, exile it.\""
-    ],
-    "Sarkhan, Soul Aflame": [
-     "the engine can't yet do: Dragon spells you cast cost {1} less to cast. Whenever a Dragon you control enters, you may have Sarkhan become a copy of it until end of turn, except its name is Sarkhan, Soul Aflame and it's legendary in addition to its other types."
     ]
    }
   },
@@ -2127,9 +2003,6 @@
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
     ],
-    "Imp's Mischief": [
-     "the engine can't yet do: You lose life equal to that spell's mana value."
-    ],
     "Nether Traitor": [
      "the deck check never saw this work: Whenever another creature is put into your graveyard from the battlefield, you may pay {B}."
     ],
@@ -2153,9 +2026,6 @@
     ],
     "Life Goes On": [
      "the deck check never saw this work: You gain 4 life."
-    ],
-    "Merry, Warden of Isengard": [
-     "the engine can't yet do: Partner with Pippin, Warden of Isengard (When this creature enters, target player may put Pippin into their hand from their library, then shuffle.) Whenever one or more artifacts you control enter, create a 1/1 white Soldier creature token with lifelink. This ability triggers only once each turn."
     ],
     "Motivated Pony": [
      "the deck check never saw this work: If a Food entered the battlefield under your control this turn, untap those creatures and they get an additional +2/+2 until end of turn.",
@@ -2208,8 +2078,7 @@
      "the deck check never saw this work: Landfall — Whenever a land you control enters, create a 1/1 green Insect creature token."
     ],
     "Titania, Voice of Gaea": [
-     "the deck check never saw this work: At the beginning of your upkeep, if there are four or more land cards in your graveyard and you both own and control Titania, Voice of Gaea and a land named Argoth, Sanctum of Nature, exile them, then meld them into Titania, Gaea Incarnate.",
-     "the engine can't yet do: At the beginning of your upkeep, if there are four or more land cards in your graveyard and you both own and control Titania, Voice of Gaea and a land named Argoth, Sanctum of Nature, exile them, then meld them into Titania, Gaea Incarnate."
+     "the deck check never saw this work: At the beginning of your upkeep, if there are four or more land cards in your graveyard and you both own and control Titania, Voice of Gaea and a land named Argoth, Sanctum of Nature, exile them, then meld them into Titania, Gaea Incarnate."
     ]
    }
   },
@@ -2224,9 +2093,6 @@
     ],
     "Kurbis, Harvest Celebrant": [
      "the deck check never saw this work: Remove a +1/+1 counter from Kurbis: Prevent all damage that would be dealt this turn to another target creature with a +1/+1 counter on it."
-    ],
-    "Merry, Warden of Isengard": [
-     "the engine can't yet do: Partner with Pippin, Warden of Isengard (When this creature enters, target player may put Pippin into their hand from their library, then shuffle.) Whenever one or more artifacts you control enter, create a 1/1 white Soldier creature token with lifelink. This ability triggers only once each turn."
     ],
     "Monument to Perfection": [
      "the deck check never saw this work: {3}: This artifact becomes a 9/9 Phyrexian Construct artifact creature, loses all abilities, and gains indestructible and toxic 9."

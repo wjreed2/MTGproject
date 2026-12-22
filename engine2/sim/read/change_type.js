@@ -34,7 +34,7 @@ const subKind = s => (LAND_SUBS.has(s) ? 'land' : ART_SUBS.has(s) ? 'artifact' :
 /** "Mountains" → "mountain", "Mercenaries" → "mercenary", "Elves" → "elf" (a word the data's own list confirms wins). */
 function singular(w, known) {
   if (known && known.has(w)) return w;
-  const tries = [w.replace(/ies$/, 'y'), w.replace(/ves$/, 'f'), w.replace(/(ch|sh|x|s)es$/, '$1'), w.replace(/s$/, '')];
+  const tries = [w.replace(/ies$/, 'y'), w.replace(/ves$/, 'f'), w.replace(/(ch|sh|x|s)es$/, '$1'), w.replace(/s$/, ''), w.replace(/oes$/, 'o')];   // (e3e415 'oes': Heroes, Valentina Allegra de Fontaine: only when the data's list confirms it)
   if (known) for (const t of tries) if (t !== w && known.has(t)) return t;
   if (/^(plains|urza's|treefolk|eldrazi)$/.test(w) || !/s$/.test(w) || /(ss|us|is)$/.test(w)) return w;
   return tries.find(t => t !== w) || w;
@@ -83,13 +83,15 @@ function describe(words, known, caps) {
 function durationOf(c, whole, a, def, e) {
   if (/\buntil end of turn\b/.test(c) || /^until end of turn\b/.test(whole)) return { k: 'eot' };
   if (/\buntil your next turn\b/.test(c) || /^until your next turn\b/.test(whole)) return { k: 'next_turn' };
+  // e3 (Xenic Poltergeist): "until your next upkeep" ends as that turn begins: no player has priority in the untap step before it (502.4)
+  if (/\buntil your next upkeep\b/.test(c) || /^until your next upkeep\b/.test(whole)) return { k: 'next_turn' };
   let m;
   if ((m = /\bfor as long as (?:it|that (?:creature|land|permanent|artifact)) has an? ([a-z0-9+\-/]+) counter on it\b/.exec(c + ' ' + whole))) return { k: 'while_counter', kind: m[1] };
   if (/\bfor as long as (?:this [a-z]+|~) remains on the battlefield\b/.test(c + ' ' + whole) || /\bfor as long as you control (?:this [a-z]+|~)(?!\w)/.test(c + ' ' + whole)) return { k: 'while_src' };
   if (/\bfor as long as (?:this [a-z]+|~) remains tapped\b/.test(c + ' ' + whole)) return { k: 'while_tapped' };   // T326 (Immovable Rod): ends when the source untaps or leaves (611.2b; layers.js live)
   if (/\bfor as long as\b/.test(c)) return null;
   if (/\b(this turn|until)\b/.test(c)) return null;
-  const perm = def && (def.isPermanent || (def.types && ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'].some(t => def.types.has(t))));
+  const perm = def && (def.isPermanent || def.isEmblem || (def.types && ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'].some(t => def.types.has(t))));
   if (a && a.kind === 'static' && perm) return { k: 'static' };
   if (e && e.duration === 'eot') return { k: 'eot' };
   return { k: 'perm' };
@@ -100,7 +102,7 @@ function scopeOf(subj, e, a, def) {
   const s = subj.trim().replace(/^(then|and|if you do,|instead,?) /, '');
   const f = (a && a.applies_to) || (e.target && e.target.object) || null;
   const nm = def ? lc(def.name).split(' // ')[0] : '', short = nm.split(/,| of the | the /)[0];   // (e2: "Gideon" of Gideon of the Trials)
-  if (/^(this (creature|land|artifact|permanent|enchantment|vehicle|equipment|token|card|aura|class|saga|planeswalker)|~|it|he|she)$/.test(s) && (!f || f.or_self) && !/^(it|he|she)$/.test(s)) return { k: 'self' };
+  if (/^(this (creature|land|artifact|permanent|enchantment|vehicle|equipment|token|card|aura|class|saga|case|planeswalker)|this ~|~|it|he|she)$/.test(s) && (!f || f.or_self) && !/^(it|he|she)$/.test(s)) return { k: 'self' };
   if (nm && (s === nm || s === short)) return { k: 'self' };
   if (/^(it|he|she|they|that (creature|land|permanent|artifact|token|card|enchantment)|those (creatures|permanents|lands|tokens)|the (token|creature|chosen permanents?)|each of (them|those creatures))$/.test(s)) return (f && f.or_self && !f.types && /^(it|he|she)$/.test(s) && !/\btarget\b/.test(lc(a && a.text))) ? { k: 'self' } : { k: 'it' };
   if (/^(enchanted|equipped|fortified) (creature|permanent|land|artifact|enchantment|planeswalker|vehicle|plains|island|swamp|mountain|forest)$/.test(s)) return { k: 'host' };
@@ -143,7 +145,7 @@ function scopeOf(subj, e, a, def) {
   return null;
 }
 
-const ODD = /\b(copy|text box|text of|instances|named|name|prepared|solved|suspected|saddled|harness|day|night|level|sticker|choice of|(?<!(?:creature type|colou?r|basic land type) of )your choice|of the chosen|chosen (?!type|creature type|basic land type|color)|same is true|spells|cards|exchange|mana value|aura with|enchant |monstrous|renowned|goaded|phased|face|door|locked|crewed|bestowed|tapped|untapped|attacking|blocking)\b/;
+const ODD = /\b(copy|text box|text of|instances|named|name|prepared|solved|suspected|saddled|harness|day|night|level|sticker|choice of|(?<!(?:creature type|colou?rs?|basic land type) of )your choice|of the chosen|chosen (?!type|creature type|basic land type|color)|same is true|spells|cards|exchange|mana value|aura with|enchant |monstrous|renowned|goaded|phased|face|door|locked|crewed|bestowed|tapped|untapped|attacking|blocking)\b/;
 
 /** T30: the condition of the branch whose sub list holds effect e (searched through the ability's effects). */
 function parentCond(list, e) {
@@ -160,11 +162,14 @@ function parentCond(list, e) {
  */
 function readClause(c0, quotes, e, a, def, whole) {
   let c = lc(c0).replace(/[.!]+$/, '').replace(/\bit's\b/g, 'it is').replace(/\bthey're\b/g, 'they are').replace(/\b(he|she)'s\b/g, '$1 is').replace(/\bthat's\b/g, 'that is').replace(/\s+/g, ' ').trim();
+  // e3 (Dralnu's Crusade): "all goblins are black and are zombies in addition to their other creature types": one colour and one subtype
+  c = c.replace(/^(all [a-z]+s) are (white|blue|black|red|green) and are ([a-z]+s) in addition to their other creature types$/, '$1 are $2 $3 in addition to their other creature types');
   const nm = def ? lc(def.name).split(' // ')[0] : '';
   // (T326 day C, Lizard, Connors's Curse: a short name that is also the subtype the effect gives, "becomes a green Lizard creature",
   // stays a word)
   const subWord = sh => !!(e && e.becomes && [].concat(e.becomes.sub || []).some(x => lc(x) === sh));
-  if (nm) c = c.split(nm).join('~'); { const sh = nm.split(/,| of the | the /)[0]; if (sh && sh.length > 3 && sh !== nm && !subWord(sh)) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
+  if (nm && !subWord(nm)) c = c.split(nm).join('~'); {   // (trip3 Coward: the whole name, a subtype the effect gives, stays a word too)
+    const sh = nm.split(/,| of the | the /)[0]; if (sh && sh.length > 3 && sh !== nm && !subWord(sh)) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
   const sp = {}; let still = false;
   // the cost, the trigger's head and the chapter number are not the sentence
   c = c.replace(/^(?:[ivx]+(?:, [ivx]+)* — )/, '').replace(/^[a-z' ]{3,30} — /, '');
@@ -174,10 +179,12 @@ function readClause(c0, quotes, e, a, def, whole) {
   // T30: the condition of the branch this effect sits in ("If X is 6 or more, those permanents are 4/4 creatures …", Dance of
   // the Manse): the branch checks it (read/branch.js), only when that reading holds it
   { const pc = e && a && parentCond(a.effects, e); const w = pc && pc.text ? 'if ' + lc(pc.text).replace(/^if /, '').replace(/[.,]+$/, '').trim() + ', ' : null;
-    if (w && c.startsWith(w) && require('./branch').isRead(pc)) c = c.slice(w.length); }
+    if (w && c.startsWith(w) && require('./branch').isRead(pc)) c = c.slice(w.length);
+    else if (w && c.startsWith(w.replace(/^if this creature /, 'if ~ ')) && require('./branch').isRead(pc)) c = c.slice(w.replace(/^if this creature /, 'if ~ ').length); }   // (c5c34c Kellan: the card's name in the words, cards.js ownNameCond)
   // e2 (Iron Man Armor): the effect's own condition ("{2}: If this Equipment isn't a creature, it becomes …"), checked by runList
   { const ec = e && e.condition; const w = ec && ec.text ? 'if ' + lc(ec.text).replace(/^if /, '').replace(/[.,]+$/, '').trim() + ', ' : null;
-    if (w && c.startsWith(w) && require('./branch').isRead(ec)) c = c.slice(w.length); }
+    if (w && c.startsWith(w) && require('./branch').isRead(ec)) c = c.slice(w.length);
+    else if (w && c.startsWith(w.replace(/^if this creature /, 'if ~ ')) && require('./branch').isRead(ec)) c = c.slice(w.replace(/^if this creature /, 'if ~ ').length); }   // (c5c34c Kellan: the card's name in the words, cards.js ownNameCond)
   // P23b: the trigger's intervening "if" (603.4), which the card data keeps as the trigger's condition and Game checks
   // ("When an opponent casts a creature spell, if this permanent is an enchantment, it becomes a 4/4 Giant creature")
   { const tc = a && a.trigger && a.trigger.condition; const w = tc && tc.text ? 'if ' + lc(tc.text).replace(/^if /, '').replace(/[.,]+$/, '').trim() + ', ' : null;
@@ -190,10 +197,13 @@ function readClause(c0, quotes, e, a, def, whole) {
   { const pk = /^put an? [a-z0-9+\/-]+ counter on (?:it|~|this creature) and (?=(?:it|he|she) )/.exec(c); if (pk && a && (a.effects || []).some(function has(x) { return x && (x.op === 'put_counter' || (x.sub || []).some(has)); })) c = c.slice(pk[0].length); }
   // "It's still a land." / ", that's still a land" / "(it's) not a creature"
   c = c.replace(/[,.]? ?(?:it|that|they|he|she) (?:is|are) still (?:an? )?([a-z]+)s?\b\.?/g, () => { still = true; return ''; }).trim();
+  // e3 (Haunted Plate Mail): "… artifact creature that's no longer an Equipment": the subtype is lost (sp.loseSubs; layers.js)
+  c = c.replace(/ that is no longer an equipment$/, () => { sp.loseSubs = ['equipment']; return ''; });
   let whereX = null;
   c = c.replace(/, where x is ([^.]+)$/, (m, x) => { whereX = x.trim(); return ''; });
   c = c.replace(/^[•·]\s*/, '');
-  c = c.replace(/^\d+(?:[—–-]\d+)? — (?=(?:it|that creature)\b)/, '');   // e2 (Six-Sided Die): a die result's label ("1 — It has base toughness 1 …")
+  // e2 (Six-Sided Die): a die result's label ("1 — It has base toughness 1 …")
+  c = c.replace(/^\d+(?:[—–-]\d+)? — (?=(?:it|that creature)\b)/, '');
   c = c.replace(/\byou may have (.+?) become\b/, (m, x) => { sp.may = true; return x + ' becomes'; });
   // P23b: "this creature's base power and toughness become 4/1" is "this creature has base power and toughness 4/1"
   c = c.replace(/^(.+?)'s base power and (?:base )?toughness (?:becomes?|are) (\d+|x)\/(\d+|x)\b(?! or \d)/, '$1 has base power and toughness $2/$3');
@@ -207,15 +217,25 @@ function readClause(c0, quotes, e, a, def, whole) {
   // T326: "you may change this creature's base power and toughness to that creature's power and toughness until end of turn"
   // (Eldrazi Mimic): the creature the trigger is about, its size as it resolves (608.2h); the "may" is the optional reader's
   c = c.replace(/^(?:you may )?change (~|this creature)'s base power and toughness to that creature's power and toughness\b/, '$1 has base power and toughness equal to that creature\'s power and toughness');
+  // e3 (Galion, Elvenking's Butler): "choose up to one other target creature you control. Its base power and toughness become equal to
+  // Galion's power and toughness until end of turn": the chosen target's base size, the source's size as it resolves (608.2h)
+  { const first = nm.split(/[ ,]+/)[0], gm = /^its base power and toughness becomes? equal to ([a-z~][a-z' ,-]*?)'s power and toughness\b/.exec(c);
+    if (gm && (gm[1] === '~' || gm[1] === 'this creature' || (first && first.length > 3 && gm[1] === first))) c = 'it has base power and toughness equal to this creature\'s power and toughness' + c.slice(gm[0].length); }
+  // e3 (Exuberant Wolfbear): "you may change the base power and toughness of target Human you control to this creature's power and
+  // toughness until end of turn": the target's base size, the source's size as it resolves (608.2h)
+  c = c.replace(/^(?:you may )?change the base power and toughness of (target [a-z ]+?) to (?:~|this creature)'s power and toughness\b/, '$1 has base power and toughness equal to this creature\'s power and toughness');
   // T220: "you may have the base power and toughness of other creatures you control become equal to Tanazir Quandrix's power and
   // toughness until end of turn": the source's size as it resolves (608.2h), each of those creatures' base size (613.4b)
   c = c.replace(/^the base power and toughness of (.+?) becomes? equal to (~|this creature)'s power and toughness\b/, '$1 have base power and toughness equal to this creature\'s power and toughness');
+  // trip3 (Sita Varma, Masked Racer): "… of each other creature you control become equal to Sita Varma's power until end of turn": both
+  // equal to the source's power as it resolves
+  c = c.replace(/^the base power and toughness of (.+?) becomes? equal to (~|this creature)'s power(?! and)\b/, '$1 have base power and toughness each equal to this creature\'s power');
   // "target attacking Vampire that isn't a Demon becomes …": the subject's own "isn't" is the filter's (the card data has it)
   c = c.replace(/ that (?:isn't|aren't|is not|are not) an? ([a-z]+)(?= (?:becomes?|has|have|is|are|loses?|gains?)\b)/, ' non$1');
   let lead = '';
   // "… is a 5/5 Golem artifact creature as long as you control three or more artifacts": the condition at the end
-  c = c.replace(/ ((?:for )?as long as (?!it has an? [a-z0-9+\-\/]+ counter on it|that [a-z]+ has an? [a-z0-9+\-\/]+ counter on it|this [a-z]+ remains on the battlefield|~ remains on the battlefield|you control (?:this [a-z]+|~)$)[^,.]+)$/, (m, x) => { lead = lead || x.replace(/^for /, ''); return ''; });
-  c = c.replace(/^(until end of turn|until your next turn|during your turn|(?:for )?as long as [^,]+), /, (m, x) => { lead = x; return ''; });
+  c = c.replace(/ ((?:for )?as long as (?!it has an? [a-z0-9+\-\/]+ counter on it|that [a-z]+ has an? [a-z0-9+\-\/]+ counter on it|this [a-z]+ remains on the battlefield|~ remains on the battlefield|(?:this [a-z]+|~) remains tapped$|you control (?:this [a-z]+|~)$)[^,.]+)$/, (m, x) => { lead = lead || x.replace(/^for /, ''); return ''; });
+  c = c.replace(/^(until end of turn|until your next turn|until your next upkeep|during your turn|(?:for )?as long as [^,]+), /, (m, x) => { lead = x; return ''; });
   if (/^(as long as|during)/.test(lead) && !(e && e.condition)) return null;          // a condition the data did not keep
   const b = (e && e.becomes) || {};
   const known = new Set((b.sub || []).map(lc));
@@ -231,7 +251,8 @@ function readClause(c0, quotes, e, a, def, whole) {
   let m, touched = false, addition = false;
   // (the name first: "… creature with haste named Vitu-Ghazi" (Awakening of Vitu-Ghazi), not a keyword's words)
   // (T326: "… creature named Fenric and loses all abilities" (The Curse of Fenric): the name ends before that, read below)
-  if ((m = /\bnamed ([^,.]+?)(?= and loses all abilities$|$)/.exec(rest))) { sp.named = c0.slice(c0.toLowerCase().lastIndexOf('named ') + 6).replace(/[.]+$/, '').replace(/,\s*it'?s still an? [a-z]+$/i, '').replace(/ and loses all abilities$/i, '').trim(); rest = rest.replace(m[0], ' '); }
+  // (T326: a name may hold a comma, "… artifact named Everflame, Heroes' Legacy" (The Irencrag); ", it's still a land" is no part of it)
+  if ((m = /\bnamed ((?:[^,.]|, (?!it'?s still\b|it has\b))+?)(?= and loses all abilities$|, it has\b|$)/.exec(rest))) { sp.named = c0.slice(c0.toLowerCase().lastIndexOf('named ') + 6).replace(/[.]+$/, '').replace(/,\s*it has\b.*$/i, '').replace(/,\s*it'?s still an? [a-z]+$/i, '').replace(/ and loses all abilities$/i, '').trim(); rest = rest.replace(m[0], ' '); }
   if (/\bin addition to (?:its|their|his|her) other (?:colors and |creature |land |card )?types\b/.test(rest)) addition = true;
   // T326 (Tajuru Paragon: "~ is also a Cleric, Rogue, Warrior, and Wizard."): "is also" keeps its other types (205.1b), and the
   // comma list of single type words is one description
@@ -273,6 +294,7 @@ function readClause(c0, quotes, e, a, def, whole) {
   // (T326: "… a Treefolk creature with haste and base power and toughness equal to this creature's power and toughness" (Woodcaller
   // Automaton): the source's size as it resolves (608.2h))
   else if ((m = /^(?:has|have) base power and toughness equal to that creature's power and toughness(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "that creature's power" }, t: { q: "that creature's toughness" } }; touched = true; rest = rest.replace(m[0], ' '); }
+  else if ((m = /^(?:has|have) base power and toughness each equal to (?:this creature|~)'s power(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "this creature's power" }, t: { q: "this creature's power" } }; touched = true; rest = rest.replace(m[0], '').trim(); }   // trip3 (Sita Varma)
   else if ((m = /(?:^(?:has|have)|\b(?:with|and)) base power and toughness equal to (?:this creature|~)'s power and toughness(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "this creature's power" }, t: { q: "this creature's toughness" } }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /^(?:has|have) base (power|toughness) equal to (the number of [^,.]+?|that creature's (?:power|toughness)|(?:\d+ plus )?the greatest power among other creatures you control)(?= until|,|$)/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: { q: m[2] }, t: null } : { p: null, t: { q: m[2] } }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /\b(?:has|have) base (power|toughness) (\d+)\b/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: +m[2], t: null } : { p: null, t: +m[2] }; touched = true; rest = rest.replace(m[0], ' '); }
@@ -293,7 +315,9 @@ function readClause(c0, quotes, e, a, def, whole) {
       sp.subs = { set: ['$land'], kind: 'land' }; sp.chosenL = 'that'; touched = true; rest = rest.replace(dm[0], ' ');
     } else if ((chm = /^(?:chosen (?:creature )?type|that (?:creature )?type|(creature) type of your choice)$/.exec(chW))) {
       sp.subs = addition ? { add: ['$type'], kind: 'creature' } : { set: ['$type'], kind: 'creature' }; sp.chosen = /^that/.test(chW) ? 'that' : chm[1] ? 'pick' : 'src'; touched = true; rest = rest.replace(dm[0], ' ');
-    } else if ((chm = /^(?:chosen colou?r|that colou?r|colou?r of your choice)$/.exec(chW))) {
+    // (T326 Prismatic Lace: "the color or colors of your choice": a colour chosen as it resolves; one colour is a legal choice and the
+    // one the controller makes here)
+    } else if ((chm = /^(?:chosen colou?r|that colou?r|colou?r of your choice|colou?r or colou?rs of your choice)$/.exec(chW))) {
       sp.colors = colAdd ? { add: ['$color'] } : { set: ['$color'] }; sp.chosenC = /^that/.test(chW) ? 'that' : /choice$/.test(chW) ? 'pick' : 'src'; touched = true; rest = rest.replace(dm[0], ' ');
     } else if (/^(?:basic land type of your choice|chosen basic land type)$/.test(chW)) {
       sp.subs = addition ? { add: ['$land'], kind: 'land' } : { set: ['$land'], kind: 'land' }; sp.chosenL = /choice$/.test(chW) ? 'pick' : 'src'; touched = true; rest = rest.replace(dm[0], ' ');
@@ -383,25 +407,114 @@ function lingerStatics(def) {
   if (!def || !(def.triggers || []).some(r => r && r.a && LINGER_RE.test(lc(r.a.text || '').trim()))) return [];
   return (def.statics || []).filter(r => r && r.a && (r.a.effects || []).some(x => x && x.op === 'change_type'));
 }
+const OPP_TAKE = /(?:^|\. )for as long as (?:this creature|~) remains on the battlefield, gain control of that permanent, it loses all abilities, and it can'?t attack or block\.?$/;
+// trip3 (Bludgeon Brawl): "Each noncreature, non-Equipment artifact is an Equipment with equip {X} and "Equipped creature gets +X/+0,"
+// where X is that artifact's mana value.": a static shape on each such artifact (as it is before this change, 613.6), the Equipment
+// subtype and, with it, equip {its mana value} and the pump (layers.js sp.equipMv); the grant_keyword / grant_ability beside it are this one's
+const EQUIP_MV = /^each noncreature, non-equipment artifact is an equipment with equip \{x\} and "equipped creature gets \+x\/\+0,?" where x is that artifact's mana value\.?$/;
 function readAbility(a, def) {
   if (!a) return;
+  // e3e415 (Prismatic Lace): "becomes the color or colors of your choice": one colour chosen as it resolves (the common case; a set
+  // of several colours is not offered). Read before the clauses are split at "or".
+  if (a && /\bbecomes the colou?r or colou?rs of your choice\b/i.test(String(a.text || ''))) a = Object.assign({}, a, { text: String(a.text).replace(/\bbecomes the colou?r or colou?rs of your choice\b/i, 'becomes the color of your choice') });
+  if (a.kind === 'static' && EQUIP_MV.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
+    if (ct.length === 1) { put(ct[0], { form: 'shape', scope: { k: 'each', filter: { types: ['artifact'], text: 'noncreature, non-Equipment', all: null }, other: false }, dur: { k: 'static' }, sp: { subs: { add: ['equipment'], kind: 'artifact' }, equipMv: true, harm: false, quoted: null }, _t: (a.text || '').length }); return; } }
+  // (e3 Dominating Licid: a cost of several symbols, "{1}{U}{U}, {T}:")
+  // trip3 (Tempting Licid; the Licids, Tempest): "{G}, {T}: This creature loses this ability and becomes an Aura enchantment with enchant
+  // creature. Attach it to target creature. You may pay {G} to end this effect.": the creature becomes an Aura (cards.js licidForm,
+  // Game#licidEnd: its controller may pay to end it, and it is a creature again), the attach beside it is this change's (read/attach.js licid)
+  // (T326 Dominating Licid: a cost of several symbols, "{1}{U}{U}, {T}"; the data files its change as transform_flip, read/transform_flip.js)
+  { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
+    const end = licidEnd(a);
+    if (end && ct.length === 1 && a.kind === 'activated') { put(ct[0], { form: 'licid', endCost: end }); return; } }
+  // T326 (Kitesail Larcenist): "When this creature enters, for each player, choose up to one other target artifact or creature that player
+  // controls. For as long as this creature remains on the battlefield, the chosen permanents become Treasure artifacts with "{T}, Sacrifice
+  // this artifact: Add one mana of any color" and lose all other abilities.": up to one of each player's (perPlayer), a Treasure (205.1a:
+  // its other card types gone, Vraska's shape) while the source stays (while_src); the quoted mana ability is the shape's (sp.treasure)
+  if (/^when (?:this creature|~) enters, for each player, choose up to one other target artifact or creature that player controls\. for as long as (?:this creature|~) remains on the battlefield, the chosen permanents become treasure artifacts with "\{t\}, sacrifice this artifact: add one mana of any color" and lose all other abilities\.?$/.test(lc(String(a.text || '')).split(lc(def && def.name || '\u0000')).join('~').trim())) {
+    const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
+    if (ct.length === 1) { put(ct[0], { form: 'shape', scope: { k: 'target', filter: { types: ['artifact', 'creature'] }, n: 1, upTo: true, other: true, perOpp: true, perPlayer: true }, dur: { k: 'while_src' }, sp: { loseAbilities: true, loseOtherTypes: true, types: { set: ['artifact'] }, subs: { set: ['treasure'], kind: 'artifact' }, quoted: null, treasure: true, harm: true }, condRead: true, _t: 'kitesail' }); return; }
+  }
+  // T326 (The Irencrag): "… you may have ~ become a legendary Equipment artifact named Everflame, Heroes' Legacy. If you do, it gains equip
+  // {3} and "Equipped creature gets +3/+3" and loses all other abilities.": itself (self, for good), its types set (205.1a), the name
+  // its own (sp.named); what it gains is the new shape's text (sp.gains: layers.js builds the definition from it, after the loss,
+  // 613.1f), so the equip and quoted grants beside it are this change's (grant_keyword / grant_ability form 'by')
+  { const at = String(a.text || ''), nm = def && def.name || '\u0000';
+    const m = /, you may have (?:~|this artifact) become an? (legendary )?equipment artifact named ([^.]+?)\. if you do, it gains equip (\{\d+\}) and "([^"]+)" and loses all other abilities\.?$/.exec(lc(at).split(lc(nm)).join('~').trim());
+    const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
+    if (m && ct.length === 1) { const nmAt = at.slice(at.toLowerCase().indexOf(' named ') + 7).split('.')[0].trim(), q = at.slice(at.indexOf('"') + 1, at.lastIndexOf('"'));
+      put(ct[0], { form: 'shape', scope: { k: 'self' }, dur: { k: 'perm' }, sp: Object.assign({ loseAbilities: true, loseOtherTypes: true, types: { set: ['artifact'] }, subs: { set: ['equipment'], kind: 'artifact' }, named: nmAt, gains: q.replace(/\.?$/, '.') + '\n' + 'Equip ' + m[3], may: true, quoted: null, harm: false }, m[1] ? { supers: { add: ['legendary'] } } : {}), _t: 'irencrag' });
+      return; } }
   // T326 (Tezzeret the Schemer): 'You get an emblem with "At the beginning of combat on your turn, target artifact you control becomes
   // …"': the emblem's own effects (the grant's sub) are read with the emblem's quoted ability, not the loyalty ability around it
   const inEmblem = new Set();
   if (/\byou get an emblem with "/i.test(String(a.text || ''))) walk(a.effects, x => { if (x.op === 'grant_ability' && Array.isArray(x.sub) && x.sub.length && x.text && x.granted && x.granted.kind === 'triggered' && x.granted.event) {
     walk(x.sub, y => inEmblem.add(y)); readAbility({ kind: 'triggered', text: x.text, effects: x.sub, trigger: { event: x.granted.event } }, def); } });
+  // c5c34c (Sisay's Ingenuity): 'Enchanted creature has "{2}{U}: Target creature becomes the color of your choice until end of turn."':
+  // the granted activated ability's own change (the grant's sub) is read with its quoted words, not the static around it
+  if (a.kind === 'static') walk(a.effects, x => { if (x.op === 'grant_ability' && Array.isArray(x.sub) && x.sub.length && x.text && x.granted && x.granted.kind === 'activated' && String(a.text || '').replace(/[“”]/g, '"').includes('"' + x.text + '"')) {
+    walk(x.sub, y => inEmblem.add(y)); readAbility({ kind: 'activated', text: x.text, effects: x.sub, cost: { mana: x.granted.cost_mana || null } }, def); } });
+  // trip3 (Wild Shape): a change the data gives a sentence of its own (cards.js rdOwnSentence: a mode's change, whose words the
+  // ability's head says for every mode) is read from that sentence alone
+  walk(a.effects, x => { if (OPS.has(x.op) && x.rdOwnSentence && x.text && x.text !== a.text && !inEmblem.has(x)) { inEmblem.add(x); readAbility({ kind: a.kind, text: x.text, effects: [x] }, def); } });
   const list = []; walk(a.effects, e => { if (OPS.has(e.op) && !inEmblem.has(e)) list.push(e); });
   if (!list.length) return;
+  // c5c34c (Opportunistic Dragon): "For as long as this creature remains on the battlefield, gain control of that permanent, it loses all
+  // abilities, and it can't attack or block.": the permanent taken (scope 'it') loses all abilities and can't attack or block (the
+  // v7 restriction keywords cant_attack / cant_block, same timestamp: layers.js keeps them) while this creature stays (while_src)
+  // c5 (Retched Wretch): "… return it to the battlefield under its owner's control and it loses all abilities.": the returned
+  // permanent (scope 'it': the return's ctx.last) loses all abilities for good (613.1f)
+  if (/\breturn it to the battlefield under its owner'?s control and it loses all abilities\.?$/.test(String(a.text || '').toLowerCase().trim()) && list.length === 1 && list[0].op === 'change_type' && list[0].becomes && list[0].becomes.loses_abilities && (a.effects || []).some(x => x && x.op === 'reanimate')) { put(list[0], { form: 'shape', scope: { k: 'it' }, dur: { k: 'perm' }, sp: { loseAbilities: true, harm: false, quoted: null }, _t: (a.text || '').length }); return; }
+  if (OPP_TAKE.test(String(a.text || '').toLowerCase().replace(/\s+/g, ' '))) {
+    for (const e of list) if (e.op === 'change_type' && !(e.rd && (e.rd.form || e.rd.unread))) put(e, { form: 'shape', scope: { k: 'it' }, dur: { k: 'while_src' }, sp: { loseAbilities: true, kws: ['cant_attack', 'cant_block'], harm: true, quoted: null }, _t: (a.text || '').length });
+    if (list.every(e => e.rd && (e.rd.form || e.rd.unread))) return;
+  }
   const { list: sents, quotes } = sentences(a.text || '');
+  // trip3 (Possessed Goat): "Put three +1/+1 counters on this creature and it becomes a black Demon in addition to its other colors
+  // and types.": the counters are read/put_counter.js's; the change is the second clause
+  sents.forEach((s, i) => { const m = /^((?:[^:.]+: )?)put (?:a|an|one|two|three|four|five|\d+) \+1\/\+1 counters? on this creature and (it becomes [^.]+ in addition to its other colou?rs and types\.?)$/i.exec(s.trim()); if (m) sents[i] = m[1] + m[2][0].toUpperCase() + m[2].slice(1); });
   const used = new Map();
   for (const e of list) {
     if (e.rd && e.rd.form && e.rd._t === (a.text || '').length) continue;
     const own = lc(e.text || '').replace(/[.]+$/, '').trim();
     if (e.op === 'set_pt' && require('./set_pt').early(e, a, def)) continue;
+    // c5 (Ultra Magnus, Armored Carrier; Blitzwing, Adaptive Assailant): the data's own record of the keyword line "Living metal": the
+    // keyword is Game#isCreature's (read/keyword.js livingMetal)
+    if (e.op === 'change_type' && /^living metal\.?$/.test(lc(a.text || '').trim()) && def && require('./keyword').livingMetal(def)) { put(e, { form: 'by', by: 'keyword', _t: (a.text || '').length }); continue; }
     // T326 (Titania's Song): "If this enchantment leaves the battlefield, this effect continues until end of turn.": the static before it
     // stays until the turn ends (Game#move: an until-end-of-turn emblem holding the card's own static records)
     if (e.op === 'change_type' && /^if this (?:enchantment|artifact|creature|permanent|land) leaves the battlefield, this effect continues until end of turn\.?$/.test(lc(a.text || '').trim()) && def && lingerStatics(def).length) { put(e, { form: 'by', by: 'linger', _t: (a.text || '').length }); continue; }
     // T326 (Airtight Alibi): "If it's suspected, it's no longer suspected." (effects.js change_type 'unsuspect')
+    // trip3 (Sleight of Mind, Magical Hack, Artificial Evolution, Whim of Volrath): a text-changing effect (612): one color word,
+    // basic land type or creature type of the target spell or permanent replaced with another (text-fx.js; effects.js 'text_swap')
+    // trip3 (Deadpool, Trading Card): "As ~ enters, you may exchange his text box and another creature's." (read/replacement.js
+    // enters_box_swap): this one and another creature, for good (effects.js 'text_box_swap' self)
+    if (e.op === 'change_type' && /^you may exchange (?:his|her|its|their) text box and another creature's$/.test(own) && /^as (?:~|this [a-z]+|[^,]+) enters, /i.test(String(a.text || ''))) { put(e, { form: 'text_box_swap', self: true, may: true, _t: (a.text || '').length }); continue; }
+    if (e.op === 'change_type' && /^for as long as this (?:enchantment|artifact|creature|permanent) remains on the battlefield, exchange the text boxes of those creatures$/.test(own) && e.target && e.target.n_targets === 2) { put(e, { form: 'text_box_swap', _t: (a.text || '').length }); continue; }   // trip3 (Exchange of Words): text-fx.js boxSwap
+    if (e.op === 'change_type') {
+      const W = { 'color word': 'color', 'basic land type': 'land', 'creature type': 'creature' };
+      const ow = own.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/[.]+$/, '');
+      const at = lc(a.text || '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ');
+      const tm = /^change the text(?: of (target spell or permanent|target permanent|target spell))? by replacing all instances of one (color word|basic land type|creature type) with another(?: or one (color word|basic land type) with another)?( until end of turn)?$/.exec(ow);
+      const tgt = tm && (tm[1] || (/\bchange the text of (target spell or permanent|target permanent|target spell) by replacing\b/.exec(at) || [])[1]);
+      if (tm && tgt) {
+        const notTo = (/\bthe new (?:creature type|color word|basic land type) can'?t be ([a-z]+)\b/.exec(at) || [])[1] || null;
+        // the data's "choose one creature type and another" beside it: this effect's own choice
+        walk(a.effects, x => { if (x !== e && x.op === 'choose' && /^one (?:creature type|color word|basic land type) and another\b/i.test(String(x.text || '').trim())) { x.rdBy = 'change_type'; x.rd = { form: 'by', by: 'change_type' }; } });
+        put(e, { form: 'text_swap', kinds: [W[tm[2]]].concat(tm[3] ? [W[tm[3]]] : []), spells: /spell/.test(tgt), permanents: /permanent/.test(tgt), until: tm[4] || e.duration === 'eot' || /\bby replacing all instances of one [a-z ]+ with another(?: or one [a-z ]+ with another)? until end of turn\b/.test(at) ? 'eot' : null, notTo, _t: (a.text || '').length });
+        continue;
+      }
+    }
+    // e3 (Vision Charm): "Choose a land type and a basic land type. Each land of the first chosen type becomes the second chosen type
+    // until end of turn.": both chosen as it resolves (the `choose` beside it is this one's), each such land's land types replaced (305.7;
+    // effects.js 'land_type_swap')
+    if (e.op === 'change_type' && /^each land of the first chosen type becomes the second chosen type until end of turn$/.test(own) && (() => { const al = []; walk(a.effects, x => al.push(x)); return al; })().some(x => x !== e && x.op === 'choose' && /^choose a land type and a basic land type\.?$/i.test(String(x.text || '').trim()))) {
+      const al = []; walk(a.effects, x => al.push(x));
+      for (const x of al) if (x !== e && x.op === 'choose' && /^choose a land type and a basic land type\.?$/i.test(String(x.text || '').trim())) { x.rdBy = 'change_type'; x.rd = { form: 'by', by: 'change_type' }; }
+      put(e, { form: 'land_type_swap', dur: { k: 'eot' }, _t: (a.text || '').length }); continue; }
+    // trip3 (Eliminate the Impossible): "Creatures your opponents control get -2/-0 until end of turn. If any of them are suspected,
+    // they're no longer suspected.": every suspected creature of that group
+    if (e.op === 'change_type' && /^they'?re no longer suspected$/.test(own) && e.condition && /^if any of them are suspected$/i.test(String(e.condition.text || '').trim()) && /\bcreatures your opponents control get\b[^.]*\. if any of them are suspected\b/.test(lc(a.text || ''))) { put(e, { form: 'unsuspect', group: 'opp', condRead: true, _t: (a.text || '').length }); continue; }
     if (e.op === 'change_type' && /^(?:if it'?s suspected, )?it'?s no longer suspected$/.test(own)) { put(e, { form: 'unsuspect', condRead: true, _t: (a.text || '').length }); continue; }
     // T326 (Sparkshaper Visionary): "choose any number of target planeswalkers you control. Until end of turn, they become 3/3 …": the
     // pick step (its targets the shape after it acts on: effects.js 'pick_targets' ctx.last)
@@ -423,7 +536,19 @@ function readAbility(a, def) {
         const cond = e.condition || (a.effects || []).map(x => x && x.condition).find(Boolean);
         if (cond) for (const x of a.effects || []) if (x && x.op === 'grant_keyword' && !x.condition) x.condition = cond;
         continue; }
+      // trip3 (Grist, the Hunger Tide): off the battlefield it is a creature of that subtype (filter.js offBfCreature) and that size
+      // (cards.js basePower / baseToughness, hasPT false); the set_pt beside it is this sentence's
+      if (pk === 'off_battlefield' && def && require('../filter').offBfCreature && require('../filter').offBfCreature(def) && /^as long as [^,.]+ isn'?t on the battlefield, it'?s an? \d+\/\d+ [a-z]+ creature in addition to its other types\.?$/.test(lc(a.text || '').trim())) {
+        put(e, { form: 'by', by: 'off_bf_creature', _t: (a.text || '').length });
+        for (const x of list) if (x !== e && x.op === 'set_pt') put(x, { form: 'by', by: 'off_bf_creature', _t: (a.text || '').length });
+        continue; }
       if (pk) { put(e, { unread: (a.text || '').slice(0, 120), parked: pk, _t: (a.text || '').length }); continue; } }
+    // T326 (Bronzehide Lion): "… It's an Aura enchantment with enchant creature you control and "<ability>," and it loses all other
+    // abilities.": the reanimate's (read/reanimate.js creatureAura)
+    if (require('./reanimate').CREATURE_AURA.test(lc(a.text || '').trim()) && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; let r = null; try { r = require('./reanimate').read(x, a, def); } catch (_) {} return !!(r && r.creatureAura); })) { put(e, { form: 'by', by: 'reanimate', _t: (a.text || '').length }); continue; }
+    // T326 (Old-Growth Troll): "… return it to the battlefield. It's an Aura enchantment with enchant Forest you control and …": the
+    // reanimate's (read/reanimate.js landAura grants)
+    if (/\breturn it to the battlefield\. it'?s an aura enchantment with enchant (?:forest|island|swamp|mountain|plains|land) you control and "enchanted (?:forest|island|swamp|mountain|plains|land) has '[^']+' and '[^']+'\.?'?"\.?$/.test(lc(a.text || '').trim()) && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; let r = null; try { r = require('./reanimate').read(x, a, def); } catch (_) {} return !!(r && r.landAura && r.landAura.grants); })) { put(e, { form: 'by', by: 'reanimate', _t: (a.text || '').length }); continue; }
     // e2 (Fang, Roku's Companion): "… return this card to the battlefield under your control. He's a Spirit in addition to his other
     // types.": the returned card's added subtype is the reanimate's (read/reanimate.js addSub)
     if (/\breturn this card to the battlefield under your control\. (?:he|she)'?s an? [a-z]+ in addition to (?:his|her) other types\.?$/.test(lc(a.text || '').trim()) && (a.effects || []).some(x => x && x.op === 'reanimate')) { put(e, { form: 'by', by: 'reanimate', _t: (a.text || '').length }); continue; }
@@ -443,6 +568,9 @@ function readAbility(a, def) {
       // Necromancy: "it becomes an Aura with "enchant creature put onto the battlefield with <this card>."" beside the return and
       // an "attach this enchantment to it": the attach (read/attach.js asAura) is that change
       if (/^it becomes an aura with "enchant creature put onto the battlefield with [^"]+\.?"$/.test(own) && sib0.some(x => x.op === 'reanimate') && sib0.some(x => x.op === 'attach' && /^attach this enchantment to it\b/i.test(String(x.text || '').trim()))) { put(e, { form: 'by', by: 'aura_swap', _t: T0 }); continue; }
+      // T326 (Last Voyage of the _____): "then it becomes an Aura with enchant creature. Return a creature card … and attach this Aura to
+      // it": the attach (read/attach.js asAura, "this Aura") is that change; with nothing to attach to, effects.js attach's 704.5m
+      if (/^(?:then )?it becomes an aura with enchant creature$/.test(own) && sib0.some(x => x.op === 'reanimate') && sib0.some(x => x.op === 'attach' && /^attach this aura to it\b/i.test(String(x.text || '').trim()))) { put(e, { form: 'by', by: 'aura_swap', _t: T0 }); continue; }
       // T216: amass's "It's also an Orc" / "The amassed Army becomes an Orc if it isn't one" filed as its own change_type after the
       // amass's create / counters (Corsairs of Umbar, Sauron): the amass keyword action does it (701.47a, effects.js runList)
       // (T326 batch 13, Gríma Wormtongue: the amass inside a branch, "If the sacrificed creature was legendary, amass Orcs 2")
@@ -498,6 +626,42 @@ function readAbility(a, def) {
       if (okScope && sp.subs && (sp.subs.add || []).length === 1 && sp.subs.add[0] === '$type' && !sp.types) { sp.offBfChosen = true; put(e, { form: 'part', of: first, _t: T }); continue; }
       if (okScope && JSON.stringify((sp.types || {}).add) === '["artifact"]' && !sp.subs) { sp.offBfTypes = { types: ['artifact'], of: 'creature' }; put(e, { form: 'part', of: first, _t: T }); continue; }
     }
+    // trip3 (Psychic Paper): "Equipped creature has ward {1}, it can't be blocked, and its name and creature type are the last chosen
+    // name and creature type." with "As this Equipment becomes attached to a creature, choose a creature card name and a creature type"
+    // (Game#attachCheck: obj.chosenName, obj.chosenType): its host's name and creature types become those (layers.js '$name', '$type')
+    if (e.op === 'change_type' && a.kind === 'static' && /^its name and creature type are the last chosen name and creature type$/.test(lc(e.text || '').trim()) && /^equipped creature has [^.]*, and its name and creature type are the last chosen name and creature type\.?$/.test(lc(a.text).trim()) && def && ((def.replacements || []).some(r => r && r.a && /^as (?:this equipment|~) becomes attached to a creature, choose a creature card name and a creature type\.?$/i.test(String(r.a.text || '').trim())) || (def.abilities || []).some(b => b && b.kind === 'replacement' && /^as (?:this equipment|~) becomes attached to a creature, choose a creature card name and a creature type\.?$/i.test(String(b.text || '').trim())))) {
+      put(e, { form: 'shape', scope: { k: 'host' }, dur: { k: 'static' }, sp: { named: '$name', subs: { set: ['$type'], kind: 'creature' }, chosen: 'src', harm: false, quoted: null }, _t: T }); continue;
+    }
+    // c5c34c (Rukarumel, Biologist): "Slivers you control and nontoken creatures you control are the chosen type in addition to their other
+    // creature types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield.": the
+    // Arcane Adaptation change (the chosen type, offBfChosen), its scope either of two groups (layers.js scope.either)
+    if (e.op === 'change_type' && a.kind === 'static' && /^slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types\. the same is true for creature spells you control and creature cards you own that aren't on the battlefield\.?$/.test(lc(a.text).trim())) {
+      const r = readClause('creatures you control are the chosen type in addition to their other creature types', [], e, Object.assign({}, a, { applies_to: { types: ['creature'], controller: 'you', all: true } }), def, lc(a.text));
+      if (r && r.sp && r.sp.subs && (r.sp.subs.add || [])[0] === '$type' && r.scope && r.scope.k === 'each') {
+        put(e, { form: 'shape', scope: { k: 'each', filter: { types: ['creature'] }, whose: 'you', other: false, either: [{ sub: 'sliver' }, { nontoken: true }] }, dur: { k: 'static' }, sp: Object.assign({}, r.sp, { offBfChosen: true }), _t: T });
+        continue;
+      }
+    }
+    // ea806f (Leyline of Transformation, Conspiracy): both sentences filed as this one effect, with no shape beside it: "Creatures you
+    // control are the chosen type[ in addition to their other types]. The same is true for creature spells you control and creature
+    // cards you own that aren't on the battlefield." with a creature type chosen as it entered: the whole static, added (offBfChosen)
+    // or replacing the creature types (offBfChosenSet: filter.js subsOf)
+    if (def && (a.effects || []).filter(x => x && OPS.has(x.op)).length === 1 && /^creatures you control are the chosen type( in addition to their other types)?\. the same is true for creature spells you control and creature cards you own that aren't on the battlefield\.?$/.test(lc(a.text).trim().replace(/\s+/g, ' ')) && require('./choose').enterChoices(def).some(c => c && c.kind === 'creature_type')) {
+        const add = / in addition to their other types\./.test(lc(a.text));
+        put(e, { form: 'shape', scope: { k: 'each', filter: { types: ['creature'], controller: 'you', all: null }, whose: 'you', other: false }, dur: { k: 'static' }, sp: Object.assign({ subs: add ? { add: ['$type'], kind: 'creature' } : { set: ['$type'], kind: 'creature' }, chosen: 'src', harm: false, quoted: null }, add ? { offBfChosen: true } : { offBfChosenSet: true }), _t: T }); continue;
+    }
+    // T326 (Mycosynth Lattice, Painter's Servant): "All cards that aren't on the battlefield, spells, and permanents are colorless." /
+    // "… are the chosen color in addition to their other colors.": every player's permanents (a static shape, layers.js; the chosen
+    // colour of the source, chosenCols) and every card and spell elsewhere (sp.offBfColors all: filter.js colsOf)
+    { const cm = /^all cards that aren't on the battlefield, spells, and permanents are (colou?rless|the chosen colou?r in addition to their other colou?rs)\.?$/.exec(lc(a.text).trim().replace(/\s+/g, ' '));
+      if (cm && def && (a.effects || []).filter(x => x && OPS.has(x.op)).length === 1) { const c = /^colou?rless$/.test(cm[1]) ? { set: [] } : { add: ['$color'] };
+        put(e, { form: 'shape', scope: { k: 'each', filter: { types: ['permanent'], controller: 'any', all: null }, whose: 'any', other: false }, dur: { k: 'static' }, sp: Object.assign({ colors: c, harm: false, offBfColors: Object.assign({ of: 'any', all: true }, c) }, c.add ? { chosenC: 'src' } : {}), _t: T }); continue; } }
+    // T326 (Celestial Dawn): "Nonland permanents you control are white. The same is true for spells you control and nonland cards you
+    // own that aren't on the battlefield.": the colour on the battlefield (a static shape, layers.js) and on those cards elsewhere
+    // (sp.offBfColors -> def.rdOffColors: filter.js colsOf)
+    { const cm = /^nonland permanents you control are (white|blue|black|red|green)\. the same is true for spells you control and nonland cards you own that aren't on the battlefield\.?$/.exec(lc(a.text).trim().replace(/\s+/g, ' '));
+      if (cm && def && (a.effects || []).filter(x => x && OPS.has(x.op)).length === 1) { const c = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cm[1]];
+        put(e, { form: 'shape', scope: { k: 'each', filter: { nonland: true, controller: 'you', all: null }, whose: 'you', other: false }, dur: { k: 'static' }, sp: { colors: { set: [c] }, harm: false, offBfColors: { set: [c], of: 'nonland' } }, _t: T }); continue; } }
     if (e.target && e.target.object && /aren't on the battlefield/.test(lc(e.target.object.text || '')) && !ownS) {
       const first = sibs.find(x => x !== e && x.rd && x.rd.form === 'shape');
       const same = sents.some(s => /^the same is true for creature spells you control and creature cards you own that aren't on the battlefield\.?$/.test(lc(s).trim()));
@@ -524,6 +688,11 @@ function readAbility(a, def) {
       // is its last clause; the steps before it are their own effects (siblings with those ops)
       { const tl = !e.text && /^if you do, [^.]*?, and (it becomes [^.,]+ in addition to its other (?:creature )?types)\.?$/i.exec(c);
         if (tl && sibs.some(x => x !== e && x.op === 'put_counter') && sibs.some(x => x !== e && x.op === 'grant_keyword')) c = tl[1]; }
+      // trip3 (Coward): "Target creature can't block this turn and becomes a Coward in addition to its other types until end of turn": the
+      // can't-block half is the restriction beside it (the same words); the change is the rest, on the same target
+      let oneAim = false;   // (the one target of the sentence: the restriction's, ctx.aimed)
+      { const cb = /^target creature can'?t block this turn and (becomes an? [a-z]+ in addition to its other types until end of turn)\.?$/i.exec(c);
+        if (cb && sibs.some(x => x !== e && x.op === 'restriction' && (!x.text || lc(x.text) === lc(c)))) { c = 'Target creature ' + cb[1]; oneAim = true; } }
       { const isA = /^if it'?s an? ([a-z]+), (?=it )/i.exec(c); if (isA && e.condition == null && sibs.some(x => x.op === 'branch' && x.condition && lc(x.condition.text).trim() === lc(isA[0]).replace(/, $/, '').trim() && (x.sub || []).includes(e))) c = c.slice(isA[0].length); }
       if (sents[idx + 1] && /^(it|that|they)('s|'re| is| are) still\b/i.test(sents[idx + 1])) c = c.replace(/[.]+$/, '') + ', ' + sents[idx + 1];
       if (used.has(idx)) { const first = used.get(idx); if (first.rd && first.rd.form === 'shape') { put(e, Object.assign({ form: 'part', of: first, _t: T }, first.rd.condRead && e.condition && first.condition && lc(e.condition.text) === lc(first.condition.text) ? { condRead: true } : {})); done = true; break; } continue; }
@@ -536,7 +705,8 @@ function readAbility(a, def) {
       for (const x of sibs) { if (x === e || x.op !== 'restriction' || !x.text) continue; const t = lc(x.text).replace(/[.]+$/, '').trim(), i = t.length > 8 ? lc(c).indexOf(t) : -1; if (i > 0 && /(?:,? and|,)\s*$/.test(c.slice(0, i))) c = (c.slice(0, i).replace(/(?:,? and|,)\s*$/, '') + c.slice(i + t.length)).trim(); }
       // (T326: "each equal to the number of cards exiled this way": what the step before it did, Trench Gorger, read/amount.js step)
       // an odd word in what the sentence DOES is not ours; in whom it is about (the filter, the card data's) or in "where X is …" it is
-      { const lcC = lc(c).replace(/q\d+/g, ' ').replace(a && a.kind === 'triggered' ? /^when(?:ever)? [^,]+, (?=target |each |all |it |~ |this )/ : /^\u0000/, '').replace(/^[a-z' ]{3,30} — /, '').replace(e.condition ? /^as long as [^,]+, / : /^\u0000/, '').replace(/, where x is [^.]+/, ' ').replace(/power and (?:base )?toughness each equal to its mana value/, 'power and toughness each equal to that').replace(/power and (?:base )?toughness each equal to the number of cards (?:exiled|milled|revealed|discarded) this way/, 'power and toughness each equal to that').replace(/ named [^,.]+\.?$/, ' '), vm = / (?:becomes?|is|are|has|have|loses?|gains?)\b/.exec(lcC.replace(/ that (?:isn't|aren't|is not|are not) an? [a-z]+/, ''));
+      // (e3, The Blackstaff of Waterdeep: "… for as long as <source> remains tapped" is the duration (durOf while_tapped), not an odd word)
+      { const lcC = lc(c).replace(/q\d+/g, ' ').replace(a && a.kind === 'triggered' ? /^when(?:ever)? [^,]+, (?=target |each |all |it |~ |this )/ : /^\u0000/, '').replace(/^[a-z' ]{3,30} — /, '').replace(e.condition ? /^as long as [^,]+, / : /^\u0000/, '').replace(/, where x is [^.]+/, ' ').replace(/power and (?:base )?toughness each equal to its mana value/, 'power and toughness each equal to that').replace(/power and (?:base )?toughness each equal to the number of cards (?:exiled|milled|revealed|discarded) this way/, 'power and toughness each equal to that').replace(/ named [^,.]+\.?$/, ' ').replace(/ for as long as (?:~|this [a-z]+|[a-z][a-z' ,-]*?) remains tapped\.?$/, ' '), vm = / (?:becomes?|is|are|has|have|loses?|gains?)\b/.exec(lcC.replace(/ that (?:isn't|aren't|is not|are not) an? [a-z]+/, ''));
         const pred = vm && /\b(target|each|all|creatures|lands|permanents|artifacts)\b/.test(lcC.slice(0, vm.index)) ? lcC.slice(lcC.indexOf(vm[0])) : lcC;
         // (T326: "becomes a legendary 0/0 Elemental creature with haste named Vitu-Ghazi" (Awakening of Vitu-Ghazi): the name a
         // creature it becomes has, which readClause reads (sp.named; layers.js names it))
@@ -545,6 +715,7 @@ function readAbility(a, def) {
       let r = null;
       try { r = readClause(c, quotes, pickData(e, list), a, def, sents.length === 1 ? a.text : (/^until /i.test(sents[idx]) ? sents[idx] : "")); } catch (err) { if (process.env.RD_DEBUG) console.error(err); r = null; }
       if (!r) { firstWords = firstWords || c; continue; }
+      if (oneAim) r.scope = { k: 'it' };
       used.set(idx, e);
       // T190: a quoted characteristic-defining P/T ("becomes a creature with haste and "This creature's power and toughness are
       // each equal to the number of lands you control."", Druid Class): the size of what it becomes (layers.js counts it as it
@@ -574,7 +745,11 @@ function readAbility(a, def) {
       if (r.scope.filter && /aren'?t on the battlefield/i.test(String(r.scope.filter.text || '')) && (r.sp.chosen || r.sp.chosenC)) { firstWords = firstWords || c; used.delete(idx); continue; }   // the cards elsewhere too (Conspiracy, Arcane Adaptation): not read
       // "Vehicle creatures you control": a crewed Vehicle is a creature by Game#crew (crewedKey), not by a type change layers.js sees
       // (T326: not "target creature or Vehicle" (Suit Up): filter.js reads that "or" (RF3), a Vehicle that is no creature included)
-      if (r.scope.filter && (r.scope.filter.sub || []).some(x => /^vehicle$/i.test(x)) && (r.scope.filter.types || []).includes('creature') && !/\b(?:creature|artifact)s? or vehicles?\b/i.test(String(r.scope.filter.text || ''))) { firstWords = firstWords || c; used.delete(idx); continue; }
+      // (T326 Lifecraft Engine: "Vehicle creatures you control are the chosen creature type in addition to their other types": only a
+      // creature type added, a static: filter.js matches 'creature' by Game#isCreature, a crewed one included, and crewing dirties the
+      // game, so layers.js re-reads the group as it is crewed and as the crew ends)
+      const crewOnlySubs = r.scope.k === 'each' && r.dur.k === 'static' && r.sp.subs && r.sp.subs.kind === 'creature' && (r.sp.subs.add || []).length && !r.sp.types && !r.sp.pt && !r.sp.loseAbilities && !r.sp.kws && !r.sp.colors;
+      if (!crewOnlySubs && r.scope.filter && (r.scope.filter.sub || []).some(x => /^vehicle$/i.test(x)) && (r.scope.filter.types || []).includes('creature') && !/\b(?:creature|artifact)s? or vehicles?\b/i.test(String(r.scope.filter.text || ''))) { firstWords = firstWords || c; used.delete(idx); continue; }
       // (T326 Foraging Wickermaw: "{1}: Add one mana of any color. This creature becomes that color until end of turn.": in a mana
       // ability, the colour the one mana was made in; Game#pay / #tapForMana give it to the rider as ctx.chosenColor, manaColourOf)
       if ((r.sp.chosen === 'that' || r.sp.chosenC === 'that') && !sibs.some(x => x.op === 'choose') && !(r.sp.chosenC === 'that' && !r.sp.chosen && r.scope.k === 'self' && r.dur.k === 'eot' && manaColourOf(a))) { firstWords = firstWords || c; used.delete(idx); continue; }
@@ -604,7 +779,7 @@ function readAbility(a, def) {
       // T181: the quoted mana ability the shape itself gives ('... loses all land types and abilities and has "{T}: Add {C}."',
       // Ultima: sp.mana), filed beside it as a grant_ability with those words: the shape's (layers.js), not a second grant
       if ((r.sp.mana || []).length) for (const x of sibs) if (x !== e && x.op === 'grant_ability' && !x.rdBy && new RegExp('^\\{t\\}: add ' + r.sp.mana.map(u => '\\{' + u.toLowerCase() + '\\}').join('') + '\\.?$').test(lc(x.text).trim())) { try { Object.defineProperty(x, 'rdBy', { value: 'change_type', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } }
-      put(e, Object.assign({ form: 'shape', scope: r.scope, dur: r.dur, sp: r.sp, _t: T }, e.condition && (unl || r.dur.k === 'while_counter' || (r.dur.k === 'while_src' && /^for as long as (?:you control (?:this [a-z]+|~)|(?:this [a-z]+|~) remains on the battlefield)$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, '')))) ? { condRead: true } : {})); done = true; break;   // (e2: the condition is the duration, Welcome to . . .)
+      put(e, Object.assign({ form: 'shape', scope: r.scope, dur: r.dur, sp: r.sp, _t: T }, e.condition && (unl || r.dur.k === 'while_counter' || (r.dur.k === 'while_tapped' && /^for as long as .+ remains tapped$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) || (r.dur.k === 'while_src' && /^for as long as (?:you control (?:this [a-z]+|~)|(?:this [a-z]+|~) remains on the battlefield)$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, '')))) ? { condRead: true } : {})); done = true; break;   // (e2: the condition is the duration, Welcome to . . .)
     }
     if (!done && byWhole) { put(e, { form: 'by', by: byWhole[1], _t: T }); continue; }
     if (!done) put(e, { unread: (firstWords || e.text || a.text || '').slice(0, 120), _t: T });
@@ -629,6 +804,9 @@ function loseShape(e, a, def) {
     || sents.find(x => /\b(?:have|has) q\d+ and los(?:e|es) all other abilities$/i.test(x.replace(/[.]+$/, '')) && (!own || lc(x).includes(own)));
   // T326: an Aura's "It has defender and loses all other abilities." (Spider-Man No More), "it" the enchanted creature its
   // sentence before names: the host loses its abilities; the keyword the sentence gives stays (brought with the loss, layers.js sp.kws)
+  // T326 (Ray of Frost): "As long as enchanted creature is red, it loses all abilities." on an Aura: the host's loss, its condition the
+  // effect's own (read/branch.js 'is' host; parse below keeps e.condition as the entry's cond, layers.js asks it)
+  if (def && def.isAura && e.condition && /^as long as enchanted creature is (?:white|blue|black|red|green), it loses all abilities$/.test(at.replace(/[.]+$/, ''))) return { scope: { k: 'host' }, dur: { k: 'static' }, sp: { loseAbilities: true, kws: null, harm: true } };
   if (!s && def && def.isAura && /^enchanted creature\b/m.test(lc(def.text || ''))) {
     const m = /^it (?:has ([a-z]+) and )?loses all other abilities$/.exec(at.replace(/[.]+$/, ''));
     if (m && (!m[1] || KWS.includes(m[1]))) return { scope: { k: 'host' }, dur: { k: 'static' }, sp: { loseAbilities: true, kws: m[1] ? [m[1]] : null, harm: true } };
@@ -686,12 +864,20 @@ function parse(def) {
     { const ol = st.filter(x => x.rd.sp.offBfLands && x.rd.sp.subs && x.rd.sp.subs.add).flatMap(x => x.rd.sp.subs.add); Object.defineProperty(d, 'rdOffLands', { value: ol.length ? ol : null, enumerable: false, writable: true, configurable: true }); }
     Object.defineProperty(d, 'rdOffCreatures', { value: st.some(x => x.rd.sp.offBfCreatures), enumerable: false, writable: true, configurable: true });
     { const ot = st.map(x => x.rd.sp.offBfTypes).filter(Boolean); Object.defineProperty(d, 'rdOffTypes', { value: ot.length ? ot : null, enumerable: false, writable: true, configurable: true }); }   // T22
+    { const oc = st.map(x => x.rd.sp.offBfColors).filter(Boolean); if (oc.length) Object.defineProperty(d, 'rdOffColors', { value: oc, enumerable: false, writable: true, configurable: true }); }   // T326 (Celestial Dawn)
     Object.defineProperty(d, 'rdOffChosen', { value: st.some(x => x.rd.sp.offBfChosen), enumerable: false, writable: true, configurable: true });   // T22 (Arcane Adaptation)
+    if (st.some(x => x.rd.sp.offBfChosenSet)) Object.defineProperty(d, 'rdOffChosenSet', { value: true, enumerable: false, writable: true, configurable: true });   // ea806f (Conspiracy)
     for (const x of d.rdShape || []) if (x.levelPT) st.push(x);   // a leveler's striation P/T boxes (k7e.js, read earlier by read/keyword.js)
     Object.defineProperty(d, 'rdShape', { value: st.length ? st : null, enumerable: false, writable: true, configurable: true });
   }
 }
 /** The reading of one effect, read on the spot when a card's ability was built at run time. */
+/** A Licid's ability ("…: This creature loses this ability and becomes an Aura enchantment with enchant creature. Attach it to target
+ *  creature. You may pay {G} to end this effect."): the cost to end it ("{G}"), else null. */
+function licidEnd(a) {
+  const m = a && /^(?:\{[^}]+\}(?:,? ?\{[^}]+\})*: )?this creature loses this ability and becomes an aura enchantment with enchant creature\. attach it to target creature\. you may pay ((?:\{[0-9wubrgc]\})+) to end this effect\.?$/.exec(lc(a.text || '').trim());
+  return m ? m[1].toUpperCase() : null;
+}
 function read(e, a, def) {
   if (e.rd && (e.rd.form || e.rd.unread)) return e.rd;
   readAbility(a || { text: e.text || '', effects: [e], kind: 'activated' }, def);
@@ -740,4 +926,4 @@ function manaColourOf(a) {
   const adds = (a.effects || []).filter(x => x && x.op === 'add_mana');
   return adds.length === 1 && /\badd one mana of any colou?r\. this (?:creature|artifact|permanent) becomes that colou?r until end of turn\b/i.test(String(a.text || ''));
 }
-module.exports = { lingerStatics, manaColourOf, enteringBecomes, lostAddition, loseShape, parse, read, of, readClause, sentences, describe, subKind, BASIC, LAND_SUBS, ART_SUBS, ENCH_SUBS, KWS };
+module.exports = { licidEnd, EQUIP_MV, lingerStatics, manaColourOf, enteringBecomes, lostAddition, loseShape, parse, read, of, readClause, sentences, describe, subKind, BASIC, LAND_SUBS, ART_SUBS, ENCH_SUBS, KWS };

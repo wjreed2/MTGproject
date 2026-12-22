@@ -116,7 +116,7 @@ function read(e, a, def) {
  * plain card type (or "another", "two", "a nontoken ...") is not this reading.
  */
 const PE_TYPE = '(?:artifact|creature|land|enchantment|planeswalker|permanent)';
-const PE_WAY = '(sacrifice|discard) (?:an?|one) (' + PE_TYPE + '(?: card)?|card)';
+const PE_WAY = '(sacrifice|discard) (?:an?|one) (' + PE_TYPE + '(?: card)?|(?:nonland )?card)';   // (T326 Bullseye, Death Dealer: "discard a nonland card": effects.js payEither)
 const PE_RE = new RegExp('(?:^|[,.:] )you may ' + PE_WAY + ' or ' + PE_WAY + '(?:\\.|$)');
 // T326: "sacrifice a permanent unless you discard a card" (Bebop & Rocksteady): the same two ways, one of them REQUIRED (no
 // declining: effects.js payEither ways.must); the "unless" way first
@@ -191,6 +191,11 @@ function lostMay(a) {
   let head = at.replace(/^[^—.:]{1,40}\s—\s*/, '');
   if (a.kind === 'triggered') head = head.replace(/^(?:whenever|when|at the beginning of)\b[^,]*,\s*(?:if [^,]*,\s*)?/, '');
   else head = head.replace(/^[^:"]*:\s*/, '');
+  // the mulligan-time ability (read/activated.js elsewhere 'mulligan', Serum Powder): its head is when it may be done, the reminder after
+  if (a.kind === 'activated') head = head.replace(/^any time you could mulligan and this card is in your hand,\s*(?=you may )/, '').replace(/\s*\(you can do this in addition to taking mulligans\.\)$/, '');
+  // trip3 (_____ Goblin): "you may put a name sticker on it": no player brings a sticker sheet (read/attach.js sticker), so there is no
+  // choice to make; what rides on the sticker counts none (read/amount.js stickerVowels)
+  if (/^you may put an? (?:name |art |ability )?sticker on (?:it|~|this creature)\. /.test(head)) return;
   // later sentences that only ride on the choice: declining it leaves them nothing to do
   const RIDER = /^(?:(?:if|when) (?:you|they) do\b|if you (?:win|lose) the flip\b|this mana\b|it's still a land\b)/;
   const sents = head.split(/\.\s+/);

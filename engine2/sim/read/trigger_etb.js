@@ -182,6 +182,7 @@ function readHead(text, def) {
     else if ((x = /^ attached to a creature\b/.exec(tail))) rd.attached = true;
     else if ((x = /^ from (a|your|an opponent'?s) graveyard\b/.exec(tail))) rd.from = x[1] === 'your' ? 'your graveyard' : x[1] === 'a' ? 'graveyard' : 'opp graveyard';
     else if ((x = /^ from exile\b/.exec(tail))) rd.from = 'exile';
+    else if ((x = /^ this way\b/.exec(tail)) && def && def.keywords && def.keywords.has('escape')) {}   // T326 (Pharika's Spawn): "When it enters this way" after "escapes with": its condition is read/branch.js's (paid escaped)
     else if ((x = /^ from your hand\b/.exec(tail))) rd.from = 'hand';
     else if ((x = /^ during the declare attackers step\b/.exec(tail))) rd.during = 'declare_attackers';
     else if ((x = /^ during combat\b/.exec(tail))) rd.during = 'combat';
@@ -242,6 +243,11 @@ function read(rec, def) {
   const key = String(rec.a.text || '') + '\u0001' + ((tr.condition && tr.condition.text) || '');
   if (tr.rdEtb && tr.rdEtb.key === key) return tr.rdEtb;
   let rd;
+  // trip3 (Aboleth Spawn): "Whenever a creature entering under an opponent's control causes a triggered ability of that creature to
+  // trigger, …": no enters head of its own (hear only evt.watch); Game#_emit queues it beside each enters trigger of an opponent's creature
+  // that its own entering caused (copy_spell src 'evt' finds that trigger on the stack)
+  if (/^(?:[^—]{1,60}—\s*)?whenever a creature entering under an opponent's control causes a triggered ability of that creature to trigger,/i.test(String(rec.a.text || '').trim())) rd = { watch: 'opp_etb_trigger', n: 1, adj: {}, condRead: true };
+  else
   // A door ("When you unlock this door") is not an entering (709.5): it is the room's own event, not read here.
   if (/^when you unlock this door\b/i.test(String(rec.a.text || '').replace(/^[^—]{1,60}—\s*/, ''))) rd = { self: true, door: true, n: 1, adj: {} };   // 709.5h: also when the Room enters with this door unlocked (cast as it)
   // "As this creature enters, …" is a replacement (614.12), not a trigger.
@@ -258,6 +264,13 @@ function read(rec, def) {
   // e2 (Urborg Lhurgoyf): "As this creature enters, mill three cards for each time it was kicked." — done as it enters (614.12,
   // Game#_enter runs it with the entering counters), never a trigger
   else if (/^as (?:this [a-z]+|~) enters, mill (?:a|one|two|three|four|five|\d+) cards?(?: for each time it was kicked)?\.?$/i.test(String(rec.a.text || '').trim()) && (rec.a.effects || []).length === 1 && rec.a.effects[0] && rec.a.effects[0].op === 'mill' && !tr.condition) rd = { asEnters: 'run', self: true, n: 1, adj: {} };
+  // c5 (Tyrannical Pitlord): "As this creature enters, choose another creature you control." with the card's next line "The chosen
+  // creature gets +3/+3 and has flying." glued on, filed as an enters trigger: the choice is Game#_entered's (read/choose.js
+  // enterChoices own_creature, obj.chosenPerm, 614.12) and the line a static on that creature while both stay (Game#_entered
+  // chosenBuff); never a trigger
+  else if (/^as (?:this [a-z]+|~) enters, choose another creature you control\.\s*the chosen creature gets \+\d+\/\+\d+(?: and has (?:flying|trample|vigilance|haste|lifelink|deathtouch|first strike|menace|reach))?\.?$/i.test(String(rec.a.text || '').trim()) && (rec.a.effects || []).every(e => e && (e.op === 'pump' || e.op === 'grant_keyword')) && def && require('./choose').enterChoices(def).some(c => c && c.kind === 'own_creature')) {
+    const m = /the chosen creature gets \+(\d+)\/\+(\d+)(?: and has ([a-z ]+?))?\.?$/i.exec(String(rec.a.text).trim());
+    rd = { asEnters: 'chosen_buff', p: +m[1], t: +m[2], kw: m[3] ? m[3].toLowerCase() : undefined, n: 1, adj: {} }; }
   else if (/^as (?:this [a-z]+|~) enters\b/i.test(String(rec.a.text || '').trim())) rd = { unread: 'as this enters (a replacement, 614.12)' };
   // T326 (Theoretical Duplication): a spell's "Whenever <a creature …> enters this turn, …": a delayed trigger the spell makes as it
   // resolves (603.7c; Game#armLater kind 'etb', rd.later 'turn'); the data's condition "this turn" is that
@@ -268,9 +281,22 @@ function read(rec, def) {
   // e2 (Wall of Stolen Identity): "When you do, tap the copied creature …" after "You may have this creature enter as a copy of …": the
   // reflexive trigger of that choice (603.12), queued by Game#_entered as it copies (rd.cloneDone: never on the plain enters event)
   else if (/^when you do, tap the copied creature and it doesn'?t untap during its controller'?s untap step for as long as you control (?:this creature|~)\.?$/i.test(String(rec.a.text || '').trim()) && def && (def.replacements || []).some(r => r && r.a && (r.a.effects || []).some(x => x && x.op === 'clone'))) rd = { self: true, n: 1, adj: {}, cloneDone: true };
+  // trip3 (Jailbreak): a spell's "When that permanent enters, …" after its step that returns one target card to the battlefield: a
+  // delayed trigger (603.7) about that permanent, made as the spell resolves; Game#armLater queues it for the permanent that
+  // entered (rd.thatEntered: never an ordinary enters trigger)
+  else if (def && !def.isPermanent && /^when that (?:permanent|creature) enters, /i.test(String(rec.a.text || '').trim())
+    && (def.statics || []).some(r => r && r.a && (r.a.effects || []).some(e => e && (e.op === 'reanimate' || e.op === 'return_from_gy') && e.target && e.target.n_targets === 1 && /\bto the battlefield\b/i.test(String(e.text || '')))))
+    rd = { thatEntered: true, condRead: true };
+  // trip3 (Strict Proctor): "Whenever a permanent entering causes a triggered ability to trigger, counter that ability unless its
+  // controller pays {2}.": no enters trigger of its own; a tax on each ability an entering sets off (Game#_resolveTrigger trigTax),
+  // its counter step that tax (rdBy)
+  else if (/^whenever a permanent entering causes a triggered ability to trigger, counter that ability unless its controller pays \{(\d+)\}\.?$/i.test(String(rec.a.text || '').trim())) {
+    rd = { trigTax: +/\{(\d+)\}/.exec(rec.a.text)[1], condRead: true };
+    for (const e of rec.a.effects || []) if (e && e.op === 'counter_spell') e.rdBy = 'trigger_etb';
+  }
   else rd = readHead(rec.a.text, def);
-  if (!rd.unread) {
-    rd.condRead = condRestated(rd, tr.condition) || !!rd.laterCond || !!rd.cloneDone;
+  if (!rd.unread && !rd.thatEntered && !rd.trigTax) {
+    rd.condRead = condRestated(rd, tr.condition) || !!rd.laterCond || !!rd.cloneDone || (!!rd.watch && /^causes a triggered ability of that creature to trigger$/i.test(String((tr.condition && tr.condition.text) || "").trim()));   // (trip3 Aboleth Spawn: the watch head)
     // e2 (Mistbind Clique): "When a Faerie is championed with this creature, …" (702.72): not an enters trigger; cards.js champion
     // queues it when the keyword exiles a card of that kind (rd.championed: never on the plain enters event)
     { const cm = /^when an? ([a-z]+) is championed with (?:this creature|~)$/i.exec(String((tr.condition && tr.condition.text) || '').trim()); if (cm && rd.self) { rd.championed = cm[1].toLowerCase(); rd.condRead = true; } }
@@ -353,6 +379,7 @@ function objFits1(G, rd, o, src, F) {
  */
 function fits(g, rd, evt, src, F) {
   const o = evt.obj; if (!o) return false;
+  if (rd.watch || evt.watch) return !!(rd.watch && evt.watch && evt.watch.kind === rd.watch);   // (trip3 Aboleth Spawn: only the queued watch event)
   const mine = evt.controller !== 'opp';
   if (rd.self || (rd.orSelf && o === src)) {
     if (o !== src || !mine) return false;
@@ -373,7 +400,7 @@ function fits(g, rd, evt, src, F) {
     else if (evt.from !== rd.from) return false;
   }
   if (rd.championed) return false;   // e2: cards.js champion queues it
-  if (rd.cloneDone) return false;   // e2: Game#_entered queues it as the copy is made (Wall of Stolen Identity)
+  if (rd.cloneDone || rd.thatEntered || rd.trigTax) return false;   // (trip3 thatEntered: Game#armLater queues it)   // e2: Game#_entered queues it as the copy is made (Wall of Stolen Identity)
   if (rd.selfCtr && !(src && src.zone === 'battlefield' && ((src.counters || {})[rd.selfCtr] || 0) > 0)) return false;
   if (rd.during) {
     const T = g.table, ag = T ? T.active : g, inCombat = !!(ag && ag.phase === 'combat' && ag.combat);

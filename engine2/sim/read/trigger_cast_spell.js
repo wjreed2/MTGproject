@@ -68,7 +68,7 @@ const esc = x => x.replace(/[.*+?^${}()|[\]\\!]/g, '\\$&');
 // "multicolored instant or sorcery", "white or blue", "noncreature", "Spirit or Arcane", "Beast or Bird creature",
 // "phyrexian creature or artifact creature" → { alts, adj } or { unread }
 const ADJ = {
-  legendary: a => { a.legendary = true; }, nonlegendary: a => { a.legendary = false; }, historic: a => { a.historic = true; },
+  legendary: a => { a.legendary = true; }, nonlegendary: a => { a.legendary = false; }, historic: a => { a.historic = true; }, modal: a => { a.modal = true; },
   outlaw: a => { a.outlaw = true; }, colorless: a => { a.colourless = true; }, multicolored: a => { a.multicolour = true; },
   monocolored: a => { a.mono = true; }, kicked: a => { a.kicked = true; }, permanent: a => { a.permanent = true; }, snow: a => { a.snow = true; },
   another: a => { a.other = true; }, other: a => { a.other = true; }, adventure: a => { a.adventure = true; },
@@ -103,6 +103,8 @@ function readSpellWords(s0) {
     // T180 (Talion, the Kindly Lord): "a spell with mana value, power, or toughness equal to the chosen number" (the source's
     // number chosen as it entered, Game#_entered obj.chosenNumber; power and toughness only a creature spell has, 208.1)
     else if ((m = /\s+with mana value, power, or toughness equal to the chosen number$/.exec(s))) out.adj.chosenNumStat = true;
+    // T326 (Nyota Uhura, Communications): "a spell with mana value equal to the chosen number" (the source's number, chosen as it entered)
+    else if ((m = /\s+with mana value equal to the chosen number$/.exec(s))) out.adj.chosenNumMv = true;
     else if ((m = /\s+with power, toughness, or mana value (\d+)$/.exec(s))) out.adj.anyStatN = +m[1];   // T326 batch 11 (The Fantastic Four)
     else if ((m = /\s+(?:you|they) don'?t own$/.exec(s))) out.adj.notOwned = true;
     else if ((m = /\s+that doesn'?t share a creature type with a creature you control or a creature card in your graveyard$/.exec(s))) out.adj.newType = true;
@@ -110,6 +112,7 @@ function readSpellWords(s0) {
     else if ((m = /\s+that'?s (\w+) or more colou?rs$/.exec(s)) && num(m[1])) out.adj.nColours = { op: '>=', n: num(m[1]) };
     else if ((m = /\s+that'?s exactly (\w+) colou?rs$/.exec(s)) && num(m[1])) out.adj.nColours = { op: '=', n: num(m[1]) };
     else if ((m = /\s+that'?s (white|blue|black|red|green)$/.exec(s))) (out.adj.colours = out.adj.colours || []).push(COLOURS[m[1]]);
+    else if ((m = /\s+that shares a colou?r or mana value with the exiled card$/.exec(s))) out.adj.sharesImprint = true;   // T326 (Thought Prison): the card the source imprinted (src.imprinted)
     else break;
     s = s.slice(0, s.length - m[0].length).trim();
   }
@@ -185,6 +188,8 @@ function readTargets(s) {
   if ((m = /^with (\w+) or more targets$/.exec(s)) && num(m[1])) return { k: 'any', min: num(m[1]) };
   // e2 (Ivy, Gleeful Spellthief): "… a single creature other than ~": not this permanent (rd notSelf)
   { const os = /^(that targets .+?) other than (?:~|this creature)$/.exec(s); if (os) { const r = readTargets(os[1]); return r && r.k !== 'self' ? Object.assign(r, { notSelf: true }) : null; } }
+  // T326 (Reparations): "that targets you or a creature you control": a creature of yours, or you as a target player (rd.you)
+  if ((m = /^that targets you or an? (creature|permanent|planeswalker|artifact|enchantment) you control$/.exec(s))) return { k: 'own', types: [m[1]], you: true, only: false, single: false };
   // "that targets [only] [a single | one or more | N or more] <nouns> [you control | you don't control | an opponent controls]"
   if (!(m = /^that targets (only )?(a single |one or more |an? |(\w+) or more )?(.+?)( you control| you don'?t control| an opponent controls?)?$/.exec(s))) return null;
   if (m[3] && !num(m[3])) return null;
@@ -217,6 +222,9 @@ const TAILS = [
   [/ during their turn$/, rd => { rd.during = 'their_turn'; }],
   [/ during combat$/, rd => { rd.during = 'combat'; }],
   [/ this turn$/, rd => { rd.thisTurn = true; }],
+  // trip3 (Social Snub): "when you cast this spell while you control a creature": the data's trigger condition (Game#_triggerCtx;
+  // filter.js condition reads "while you control a …" as its "if")
+  [/ while you control an? [a-z]+$/, rd => { rd.whileCtl = true; }],
   // T23 (Fire Lord Azula): "whenever you cast a spell while ~ is attacking": the trigger's own permanent is attacking as it is cast
   [/ while (?:~|this creature) is attacking$/, rd => { rd.srcAttacking = true; }],
   [/ while you control your commander$/, rd => { rd.ctlCommander = true; }],   // T326 batch 11 (Ancestral Communion)
@@ -274,6 +282,9 @@ function readHead(text, def) {
   if ((x = /^(whenever you cast .+?) or activate an ability$/.exec(head))) { rd.pair = 'activates_ability'; head = x[1]; }
   // T326 (Neerdiv, Devious Diver): "… or activate an ability of a card in your graveyard": that half is heard from Game#actEvent (rd.gyAct)
   if ((x = /^(whenever you cast a spell from your graveyard) or activate an ability of a card in your graveyard$/.exec(head))) { rd.gyAct = true; head = x[1]; }
+  // T326 (Vazi, Keen Negotiator): "whenever an opponent casts a spell or activates an ability": one record (the data's cast_spell); the
+  // activation half is heard from an opponent's activates_ability event (Game#_emit rd.oppAct)
+  if ((x = /^(whenever an opponent casts a spell) or activates an ability$/.exec(head))) { rd.oppAct = true; head = x[1]; }
   if ((x = /^whenever (you|a player) plays? an? (?:legendary )?land(?: from exile)? or (casts? .+)$/.exec(head))) { rd.pair = 'landfall'; head = 'whenever ' + x[1] + ' ' + x[2]; }
   // the data files these as cast triggers; their event is another one, decided by Game#_emit's aliasOf
   if (/^whenever a spell or ability you control counters a spell$/.test(head)) return { alias: 'countered_spell', adj: {} };
@@ -283,6 +294,9 @@ function readHead(text, def) {
   // or a land played that has them (Game#playLand emits 'play_card'; rd.playCard, rd.minTypes)
   // T326 (Recycle, Null Profusion): "Whenever you play a card" filed twice, as a cast trigger and a landfall one (read/trigger_landfall.js
   // reads the land played): this half is any spell you cast
+  // c5 (Prowl, Stoic Strategist): "Whenever a player plays a card exiled with ~": any player casts it, or plays it as a land
+  // (Game#playLand 'play_card'), straight from among the cards this permanent exiled (Game#move obj.leftXw)
+  if (/^whenever a player plays a card exiled with ~$/.test(head)) { Object.assign(rd, { xwSrc: true, playCard: true }); return rd; }
   if (/^whenever you play a card$/.test(head)) { const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts }); Object.assign(rd.adj, f.adj); return rd; }
   if (/^whenever you play a card with two or more card types$/.test(head)) { const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts, playCard: true, minTypes: 2 }); Object.assign(rd.adj, f.adj); return rd; }
   if (/^whenever you roll one or more dice$/.test(head)) return { alias: 'die_roll', adj: {} };
@@ -362,6 +376,7 @@ function condRestated(rd, cond, head) {
   if (rd.from && /^(?:if you cast it )?from (?:anywhere other than )?(?:your|their|a) (?:hand|graveyard)$/.test(c)) return true;
   if (rd.expend && c.replace(/^(?:whenever|when|if) /, '') === 'you expend ' + rd.expend) return true;
   if (rd.adj && rd.adj.chosenNumStat && /^(?:if it has |with )?mana value, power, or toughness equal to the chosen number$/.test(c)) return true;   // T180
+  if (rd.adj && rd.adj.chosenNumMv && /^(?:with )?mana value equal to the chosen number$/.test(c)) return true;   // T326 (Nyota Uhura, Communications)
   if (rd.adj && rd.adj.anyStatN != null && c === 'with power, toughness, or mana value ' + rd.adj.anyStatN) return true;   // T326 batch 11
   if (rd.during && /^during (?:your turn|an opponent'?s turn|combat|their turn|your main phase)$/.test(c)) return true;
   return false;
@@ -376,6 +391,12 @@ function read(rec, def) {
   let rd;
   // T326 (The Ruinous Powers): "When you cast a spell this way, …" after the ability's play permission (effects.js grant
   // o.permitSrc): Game#cast queues it for the card that permission let you cast (rd.castWay); never heard as a cast
+  // c5c34c (Obsidian Order Operative, Elim Garak): "Whenever you face a dilemma, …": Game#faceDilemma's event (Game#_emit queues it), never a cast
+  if (/^whenever you face a dilemma,/i.test(String(rec.a.text || '').trim()) && (!tr.condition || /^whenever you face a dilemma$/i.test(String(tr.condition.text || '').trim()))) {
+    rd = { dilemma: true, who: 'you', adj: {}, condRead: !!tr.condition };
+    Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
+    Object.defineProperty(tr, 'rdCast', { value: rd, enumerable: false, configurable: true, writable: true });
+    return rd; }
   if (/^when you cast a spell this way,/i.test(String(rec.a.text || '').trim()) && (!tr.condition || /^cast this way$/i.test(String(tr.condition.text || '').trim()))) {
     rd = { castWay: true, who: 'you', adj: {}, condRead: !!tr.condition };
     Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
@@ -392,6 +413,7 @@ function read(rec, def) {
   if (tr.rdCopyWatch) rd = { copyWatch: true, adj: {} };
   else rd = readHead(rec.a.text, def);
   if (!rd.unread) rd.condRead = condRestated(rd, tr.condition, headOf(rec.a.text, def));
+  if (rd.whileCtl) rd.condRead = false;   // trip3 (Social Snub): the condition is tested (Game#_triggerCtx, filter.js condition)
   // T326 day B (Tablet of the Guilds): "Whenever you cast a spell, if it's at least one of the chosen colors, …": the spell shares a
   // color with the source's two chosen colors (Game#_entered obj.chosenColors); checked as it triggers and as it resolves alike
   if (!rd.unread && !rd.condRead && tr.condition && /^if it'?s at least one of the chosen colou?rs$/i.test(String(tr.condition.text || '').trim())) { rd.adj = Object.assign({}, rd.adj, { chosenColours: true }); rd.condRead = true; }
@@ -399,6 +421,13 @@ function read(rec, def) {
   if (!rd.unread && !rd.condRead && tr.condition && /^choose one that hasn'?t been chosen(?: this turn)?$/i.test(String(tr.condition.text || '').trim()) && /, choose one that hasn'?t been chosen(?: this turn)? —/i.test(String(rec.a.text || ''))) rd.condRead = true;
   // T326 (Ink-Treader Nephilim): "…, if that spell targets only this creature, …": the intervening if is the head's "that targets only ~"
   if (!rd.unread && !rd.condRead && !rd.targets && tr.condition && /^if that spell targets only (?:this creature|~)$/i.test(String(tr.condition.text || '').trim())) { rd.targets = { k: 'self', only: true }; rd.condRead = true; }
+  // e3 (Beamsplitter Mage): "…, if you control one or more other creatures that spell could target, choose one of those creatures. Copy
+  // that spell. …": with none the copy step has no creature to aim at and makes no copy (effects.js per_creature pickOne)
+  if (!rd.unread && !rd.condRead && rd.targets && rd.targets.k === 'self' && rd.targets.only && tr.condition && /^if you control one or more other creatures that spell could target$/i.test(String(tr.condition.text || '').trim()) && /, choose one of those creatures\. copy that spell\. the copy targets the chosen creature\.?$/i.test(String(rec.a.text || ''))) rd.condRead = true;
+  // trip3 (Feather, Radiant Arbiter): the data's condition "that targets only <full name>" restates the head's "that targets only ~"
+  if (!rd.unread && !rd.condRead && rd.targets && rd.targets.k === 'self' && rd.targets.only && tr.condition && def && String(tr.condition.text || '').trim().toLowerCase() === 'that targets only ' + String(def.name || '').toLowerCase()) rd.condRead = true;
+  // c5 (Inkling Mascot): the data's condition "spell targets a creature" restates the head's "that targets a creature"
+  if (!rd.unread && !rd.condRead && rd.targets && rd.targets.k === 'perm' && !rd.targets.only && String(rd.targets.types) === 'creature' && tr.condition && /^(?:that )?spell targets an? creature$/i.test(String(tr.condition.text || '').trim()) && /\bthat targets an? creature\b/i.test(String(rec.a.text || ''))) rd.condRead = true;
   if (!rd.unread && rd.gyAct && tr.condition && /^you cast a spell from your graveyard or activate an ability of a card in your graveyard$/i.test(String(tr.condition.text || '').trim())) rd.condRead = true;
   if (rd.paidBySrc && tr.spentFrom) rd.spentText = tr.spentFrom;   // T342: that one of its mana abilities (cards.js splitSpentRider)
   Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
@@ -426,9 +455,11 @@ function spellFits(G, f, o, src, F) {
   return adjFits(f.adj || {}, o, src, G);
 }
 function adjFits(a, o, src, G) {
-  const d = o.def, sup = d.supertypes || new Set(), subs = d.subLc || [], cols = d.colors || [];
+  const d = o.def, sup = d.supertypes || new Set(), subs = d.subLc || [];
+  const F = G && require('../filter'), cols = F && F.colsOf ? F.colsOf(G, o) : d.colors || [];   // T326 (Celestial Dawn: your spells' colour off the battlefield)
   if (a.legendary != null && (sup.has('legendary') || !!d.isLegendary) !== a.legendary) return false;
   if (a.snow && !sup.has('snow')) return false;
+  if (a.modal && !(o.castModes > 0)) return false;   // c5c34c (Riku of Many Paths): a mode chosen as it was cast (Game#cast)
   if (a.historic && !(sup.has('legendary') || d.isLegendary || d.types.has('artifact') || subs.includes('saga'))) return false;
   if (a.outlaw && !['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'].some(s => subs.includes(s))) return false;
   if (a.permanent && !d.isPermanent) return false;
@@ -461,12 +492,14 @@ function adjFits(a, o, src, G) {
   if (a.chosenParity && !(src && src.chosenParity && ((mv % 2 === 1) === (src.chosenParity === 'odd')))) return false;   // T326 (Gollum: zero is even)
   if (a.chosenColours && !(src && src.chosenColors && src.chosenColors.some(c => cols.includes(c)))) return false;   // T326 day B (Tablet of the Guilds)
   if (a.anyStatN != null) { const n = a.anyStatN, cr = d.isCreature || (d.types && d.types.has('creature')); if (!(mv === n || (cr && ((d.basePower != null ? d.basePower : d.power) === n || (d.baseToughness != null ? d.baseToughness : d.toughness) === n)))) return false; }   // T326 batch 11: printed power / toughness of a creature spell (208.3)
+  if (a.chosenNumMv) { const n = src ? src.chosenNumber : null; if (n == null || mv !== n) return false; }   // T326 (Nyota Uhura, Communications)
   if (a.chosenNumStat) { const n = src ? src.chosenNumber : null; if (n == null) return false; const cr = d.isCreature || (d.types && d.types.has('creature')); if (!(mv === n || (cr && ((d.basePower != null ? d.basePower : d.power) === n || (d.baseToughness != null ? d.baseToughness : d.toughness) === n)))) return false; }   // T180
   if (a.notOwned && !(o.stolen || o.ownerCard || o.borrowed)) return false;
   if (a.card && o.castCopy) return false;
   if (a.newType && G && subs.some(s => G.bf.some(x => G.isCreature(x) && F0.hasSub(G, x, s)) || G.you.graveyard.some(x => x.def.isCreature && (x.def.subLc || []).includes(s)))) return false;   // Volo: none of its types is among them
   if (a.newType && !d.isCreature) return false;
   if (a.sharesSrc && !sharesType(G, o, src)) return false;
+  if (a.sharesImprint) { const im = src && src.imprinted; if (!im || im.zone !== 'exile' || !((im.def.colors || []).some(c => cols.includes(c)) || (im.def.mv || 0) === mv)) return false; }   // T326 (Thought Prison)
   if (a.sharesCommander && !(G && G.commander && G.commander.def.subLc.some(s => subs.includes(s)))) return false;
   return true;
 }
@@ -507,7 +540,7 @@ function nthOk(G, rd, evt, src, F) {
 function fits(g, rd, evt, src, F) {
   const o = evt.obj; if (!o) return false;
   if (rd.copyWatch) return false;                                  // queued by copyStackSpell, never by a cast
-  if (rd.castWay || rd.opening) return false;                     // T326: queued by Game#cast (the permission's source), never heard (e2: rd.opening, Chancellor of the Annex, the same)
+  if (rd.castWay || rd.opening || rd.dilemma) return false;   // (c5c34c rd.dilemma: heard on 'dilemma', Game#_emit)                     // T326: queued by Game#cast (the permission's source), never heard (e2: rd.opening, Chancellor of the Annex, the same)
   if (evt.copy && !rd.copy) return false;                          // 707.10: a copy is not cast
   const mine = evt.controller !== 'opp';
   const caster = mine ? g : ((evt.opp && evt.opp.game) || o.home || g);
@@ -527,6 +560,7 @@ function fits(g, rd, evt, src, F) {
   if (rd.commanderSpell && !(o.isCommander && !evt.copy)) return false;     // T319: the spell is your commander
   if (rd.minTypes && ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].filter(t => o.def.types && o.def.types.has(t)).length < rd.minTypes) return false;   // Rendmaw
   if (evt.event === 'play_card' && !rd.playCard) return false;
+  if (rd.xwSrc && !(o.leftXw && o.leftXw === src)) return false;   // c5 (Prowl)
   if (rd.srcAttacking && !(src && src.zone === 'battlefield' && src.attacking)) return false;   // T23
   if (rd.ctlCommander && !g.bf.some(x => x.isCommander && (x.owner || g) === g)) return false;   // T326 batch 11 (903.3: your commander, on the battlefield under your control)
   if (rd.srcCtr && !(src && src.zone === 'battlefield' && ((src.counters && src.counters[rd.srcCtr.kind]) || 0) >= rd.srcCtr.n)) return false;   // T326 batch 11
@@ -547,6 +581,30 @@ function fits(g, rd, evt, src, F) {
   }
   if (rd.targets) {
     const tg = (evt.targets || []).filter(Boolean), tk = rd.targets;
+    let hits = targetHits(g, tk, evt, src, F);
+    // T289: "with a single target" / "with two or more targets" (k 'any'): every target counts, a player too (115.7a; Game#cast
+    // evt.nTargets); Lightning Bolt aimed at a player is a spell with a single target
+    if (tk.k === 'any' && evt.nTargets != null && evt.nTargets > tg.length) {
+      if (tk.min && evt.nTargets < tk.min) return false;
+      if (tk.single && evt.nTargets !== 1) return false;
+      return true;
+    }
+    // (T326 Reparations, tk.you: the caster's player picks, seen from the caster, name this player)
+    if (!hits.length && tk.you && evt.castCtx) { const pc = evt.castCtx, cg = caster || (evt.obj && evt.obj.home);
+      const isMe = p => p && !p.obj && ((p.self && cg === g) || (p.opp && p.opp.game === g));
+      if ([...((pc.tpPick && pc.tpPick.values()) || [])].some(isMe) || [...((pc.anyPick && pc.anyPick.values()) || [])].some(isMe)) return true; }
+    if (!hits.length) return false;
+    if (tk.min && hits.length < tk.min) return false;
+    if (tk.only && hits.length !== tg.length) return false;
+    if (tk.single && new Set(tg).size !== 1) return false;
+  }
+  return true;
+}
+/** The cast spell's targets (as announced, evt.targets) that the head's "that targets <…>" words name (c5c34c: split out of fits,
+ *  so "put that many +1/+1 counters" counts them: Arcee, Acrobatic Coupe; filter.js quantity). */
+function targetHits(g, tk, evt, src, F) {
+  {
+    const tg = (evt.targets || []).filter(Boolean);
     const isC = x => x && x.def && (x.home || g).isCreature && (x.home || g).isCreature(x);
     const is1 = (x, t) => (t === 'permanent' ? true : t === 'creature' ? isC(x) : x.def.types.has(t) || (F ? F.hasSub(x.home || g, x, t) : (x.def.subLc || []).includes(t)));
     const modOk = x => !tk.modified || (!!x.counters && Object.values(x.counters).some(v => v > 0)) || (x.home || g).bf.some(y => y.attachedTo === x && (y.def.isEquipment || y.def.isAura));
@@ -557,20 +615,9 @@ function fits(g, rd, evt, src, F) {
     else if (tk.k === 'not_own') hits = tg.filter(x => typeOk(x) && (x.home || g) !== g);
     else if (tk.k === 'any') hits = tg;
     else hits = tg.filter(typeOk);
-    // T289: "with a single target" / "with two or more targets" (k 'any'): every target counts, a player too (115.7a; Game#cast
-    // evt.nTargets); Lightning Bolt aimed at a player is a spell with a single target
-    if (tk.k === 'any' && evt.nTargets != null && evt.nTargets > tg.length) {
-      if (tk.min && evt.nTargets < tk.min) return false;
-      if (tk.single && evt.nTargets !== 1) return false;
-      return true;
-    }
     if (tk.notSelf) hits = hits.filter(x => x !== src);   // e2 (Ivy)
-    if (!hits.length) return false;
-    if (tk.min && hits.length < tk.min) return false;
-    if (tk.only && hits.length !== tg.length) return false;
-    if (tk.single && new Set(tg).size !== 1) return false;
+    return hits;
   }
-  return true;
 }
 
 // ---------------------------------------------------------------------------------------------------- statics
@@ -589,4 +636,4 @@ function hearsCopy(rec, def) {
   return !rd.unread && !!rd.copy;
 }
 
-module.exports = { read, readHead, parse, fits, hearsCopy, spellFits, readSpellWords, extraOf, extraFits, EXTRA_RE };
+module.exports = { read, readHead, parse, fits, targetHits, hearsCopy, spellFits, readSpellWords, extraOf, extraFits, EXTRA_RE };

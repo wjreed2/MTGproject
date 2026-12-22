@@ -224,11 +224,11 @@ function runRow(r) {
       for (const [seat, o] of Object.entries(st.pilot)) { const P = G(seat).pilot; if (o.decline) { P.chooseMay = () => false; } if (o.pickCard) P.chooseCards = (gg, c, n) => c.filter(x => nameIs(x, o.pickCard)).concat(c).filter((x, i, a) => a.indexOf(x) === i).slice(0, n || 1); if ('keepCommander' in o) G(seat).returnExiledCommander = () => !o.keepCommander; }
     }
   }
-  // the reading: no destroy effect of the card left unread
+  // the reading: no destroy effect of the card left unread (one another reader claims, e.rdBy, is that reader's: the card lock counts it so)
   const d = sim.loadDeck(deckOf([r.card])).unique.find(x => nameIs(x, r.card));
   const un = []; let n = 0;
   const OPS = [].concat(table.ops || table.part);
-  const walk = (es, a) => { for (const e of es || []) { if (!e || typeof e !== 'object') continue; if (OPS.includes(e.op)) { n++; const RX = require('../engine2/sim/read/' + e.op); const rd = e.rd || RX.read(e, a, d); if (!rd || rd.unread) un.push(rd ? rd.unread : 'no reading'); } walk(e.sub, a); walk([].concat(e.then || []), a); walk([].concat(e.else || []), a); if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), a); } };
+  const walk = (es, a) => { for (const e of es || []) { if (!e || typeof e !== 'object') continue; if (OPS.includes(e.op) && !e.rdBy) { n++; const RX = require('../engine2/sim/read/' + e.op); const rd = e.rd || RX.read(e, a, d); if (!rd || rd.unread) un.push(rd ? rd.unread : 'no reading'); } walk(e.sub, a); walk([].concat(e.then || []), a); walk([].concat(e.else || []), a); if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), a); } };
   if (d) for (const k of ['statics', 'triggers', 'activated', 'loyaltyAbilities', 'replacements', 'handAbilities', 'gyAbilities', 'manaAbilities']) for (const rec of d[k] || []) walk(rec.a.effects, rec.a);
   if (process.env.LOG) for (const g of t.games) for (const l of g.log || []) console.log('    log', SEATS[t.games.indexOf(g)], l.text);
   if (process.env.LOG) for (const g of t.games) for (const [k, v] of g.skips || []) console.log('    skip', SEATS[t.games.indexOf(g)], k, [...v].join(' / '));

@@ -60,10 +60,12 @@ function condOk(sh) {
   if (c === 'monarch') return !!h.you.monarch;
   if (c === 'party') return F.partySize(h) === 4;   // T221: "as long as you have a full party" (Multiclass Baldric, 700.8)
   if (c === 'creature') return h.bf.some(x => h.isCreature(x));
+  if (c === 'another_creature') return h.bf.some(x => x !== o && !x.phasedOut && h.isCreature(x));   // c5 (Bronze Horse)
   if (c === 'your_turn') return !h.table || h.table.active === h;
   if (c.startsWith('counter:')) return !!o && !!o.counters && o.counters[c.slice(8)] > 0;
   if (c.startsWith('life>=')) return h.you.life >= +c.slice(6);
   if (c === 'artcre_attacking') return h.bf.some(x => !!x.attacking && h.isCreature(x) && ((h.chars(x).types || x.def.types).has('artifact')));   // e2 (Sanwell, Avenger Ace)
+  if (c === 'host_not_ench') { const x = o && o.attachedTo, hh = x && (x.home || h); return !!x && !((hh.chars(x).types || x.def.types).has('enchantment')); }   // c5 (Armament of Nyx)
   if (c === 'each_colour') return ['W', 'U', 'B', 'R', 'G'].every(k => h.bf.some(x => !x.phasedOut && (h.chars(x).colors || x.def.colors || []).includes(k)));   // T326 (Spirit of Resistance)
   return false;
 }
@@ -108,9 +110,11 @@ function fromFits(g, sh, src) {
   if (f.chosen) return true;                                       // its qualities were checked as it was chosen
   if (f.ctl === 'you' && sc !== h) return false;
   if (f.ctl === 'opp' && sc === h) return false;
+  if (f.tgtOpp && sc !== sh.fromPl) return false;   // (e3 Encircling Fissure: the target opponent's)
   if (f.spell && src.zone === 'battlefield') return false;
   if (f.colours && !f.colours.some(c => coloursOf(src).includes(c))) return false;
   if (f.colourNow && !(sh.colour && coloursOf(src).includes(sh.colour))) return false;   // T326 (Prismatic Strands: the colour chosen as it resolved)
+  if (f.chosenName && !(sh.obj && sh.obj.chosenName && (src.def.name === sh.obj.chosenName || src.def.frontName === sh.obj.chosenName))) return false;   // e3 (Gideon's Intervention)
   if (f.chosenColour && !(sh.obj && sh.obj.chosenColor && coloursOf(src).includes(sh.obj.chosenColor))) return false;
   if (f.types && !f.types.some(t => hasType(sc, src, t))) return false;
   if (f.creature && !hasType(sc, src, 'creature')) return false;
@@ -118,6 +122,8 @@ function fromFits(g, sh, src) {
   if (f.blocking && !src.blocking) return false;
   if (f.unblocked && !(src.attacking && !(sc.combat && sc.combat.blocked && sc.combat.blocked.has(src)))) return false;
   if (f.notSubs && f.notSubs.some(s => hasSub(sc, src, s))) return false;
+  if (f.notColourPaid && sh.obj && sh.obj.addPaid && sc.isCreature(src) && coloursOf(src).includes(f.notColourPaid)) return false;   // e3 (Undergrowth)
+  if (f.notEnchCr && sc.isCreature(src) && (hasType(sc, src, 'enchantment') || (sc.table ? sc.table.games : [sc]).some(x => x.bf.some(o => o.attachedTo === src && o.def.isAura)))) return false;   // e3 (Inspire Awe)
   // P22b qualities
   const me = sh.temp ? (sh.obj || sh.fromObj) : sh.obj;
   if (f.other && src === me) return false;
@@ -139,7 +145,18 @@ function fits(g, sh, src, rec, combat, n) {
   if (rd.atMost != null && n > rd.atMost) return false;
   if (!condOk(sh)) return false;
   if (rd.both) { const me = sh.temp ? sh.toObj : rd.to.k === 'host' ? sh.obj && sh.obj.attachedTo : sh.obj; return !!me && (rec.obj === me || src === me); }
+  // c5 (Bronze Horse, from.targetsIt): "spells that target it": the spell dealing it aims at the recipient (its stack item's ctx.picked)
+  if (rd.from && rd.from.targetsIt && !spellAims(g, src, rec.obj)) return false;
+  // c5c34c (Well-Laid Plans, from.shareColour): the creature dealing it and the creature dealt it share a colour (another creature: not itself)
+  if (rd.from && rd.from.shareColour) { const o = rec.obj; if (!o || !src || o === src || !src.def) return false; const sc = coloursOf(src), oc = coloursOf(o); if (!sc.some(c => oc.includes(c))) return false; }
   return toFits(g, sh, rec) && fromFits(g, sh, src);
+}
+function spellAims(g, src, o) {
+  if (!src || !o) return false;
+  const T = g.table, items = T ? [T.resolving].concat(T.stack || []) : [];
+  const it = items.find(x => x && x.kind === 'spell' && x.obj === src);
+  const pk = it && it.ctx && it.ctx.picked;
+  return !!pk && [...pk.values()].some(xs => [].concat(xs || []).includes(o));
 }
 /** How much of `n` this shield takes (prevents or redirects). */
 function takes(sh, n) {
@@ -150,6 +167,8 @@ function takes(sh, n) {
   if (a && a.allBut != null) return Math.max(0, n - a.allBut);
   if (a && a.count === 'creature') { const h = sh.h; return Math.min(n, h ? h.bf.filter(o => !o.phasedOut && h.isCreature(o)).length : 0); }   // T326 (Shield of the Avatar)
   if (a && /^sub:/.test(a.count || '')) { const h = sh.h, t = a.count.slice(4); return Math.min(n, h ? h.bf.filter(o => !o.phasedOut && h.isCreature(o) && require('./filter').hasSub(h, o, t)).length : 0); }   // T326 (Battletide Alchemist: Clerics)
+  // e3 (Cover of Winter): X is the number of counters of that kind on the shield's own permanent
+  if (a && /^counter:/.test(a.count || '')) { const o = sh.obj, k = a.count.slice(8); return Math.min(n, (o && o.zone === 'battlefield' && o.counters && o.counters[k]) || 0); }
   if (a === 'half_up') return Math.ceil(n / 2);
   if (a === 'half_down') return Math.floor(n / 2);
   return 0;
@@ -173,6 +192,7 @@ function redirectTo(g, sh, src, rec) {
   if (r === 'host') return o && o.attachedTo && o.attachedTo.zone === 'battlefield' ? { obj: o.attachedTo } : null;
   if (r === 'you') return { pl: sh.h };
   if (r === 'source_ctl') return src ? { pl: ctlOf(g, src) } : null;
+  if (r === 'source') return src && src.zone === 'battlefield' ? { obj: src } : null;   // c5c34c (Shield Dancer): to the source itself
   if (r === 'host_ctl') { const c = rec.obj || (o && o.attachedTo); return c ? { pl: ctlOf(g, c) } : null; }
   if (r === 'target' || r === 'chosen') { const t = sh.redirectObj || (o && o.chosenPermanent); return t && t.zone === 'battlefield' ? { obj: t } : sh.redirectPl ? { pl: sh.redirectPl } : null; }
   return null;
@@ -199,10 +219,16 @@ function rider(g, sh, take, src, rec) {
   if (!t) return;
   const n = t.n === 1 ? 1 : take;
   if (!(n > 0)) return;
+  if (t.srcColour) { const cs = src ? (((src.zone === 'battlefield' && (src.home || g).chars) ? (src.home || g).chars(src).colors : null) || (src.def && src.def.colors) || []) : []; if (!cs.includes(t.srcColour)) return; }   // T326 (Honorable Passage: only a red source's)
   if (t.k === 'remove_counter') { if (o && o.zone === 'battlefield' && o.counters && o.counters[t.kind] > 0) { const had = o.counters[t.kind]; o.counters[t.kind] = Math.max(0, had - n); const gone = had - o.counters[t.kind]; ctlOf(g, o).dirty(); g.note(`    ${o.def.name} loses ${n === 1 ? 'a' : n} ${t.kind} counter${n === 1 ? '' : 's'}`);
     // e2 (Bloatfly Swarm): then each player gets a rad counter for each counter removed this way
     if (t.radEach && gone > 0) { const c = ctlOf(g, o); for (const p of c.table ? c.table.games.filter(x => !x.eliminated) : [c]) p.givePlayerCounter('rad', gone, { by: c }); } } }
   else if (t.k === 'put_counter') { const on = t.on === 'that' ? (rec.obj || sh.toObj) : o; if (on && on.zone === 'battlefield') ctlOf(g, on).addCounter(on, t.kind, n); }
+  else if (t.k === 'draw_half_both') {   // trip3 (Sokrates, Athenian Teacher): the source's controller and the player it would have dealt the damage to each draw half, rounded down
+    const k = Math.floor(take / 2); if (!(k > 0)) return;
+    const c = src ? ctlOf(g, src) : null, p = rec && rec.pl ? (rec.pl.game || rec.pl) : null;
+    for (const x of [c, p]) if (x && x.draw && !x.eliminated) { x.note(`    ${x.name} draws ${k}`); x.draw(k); }
+  }
   else if (t.k === 'gain_life') h.gainLife(take);
   else if (t.k === 'draw') { const c = src ? ctlOf(g, src) : null; if (c) { c.note(`    ${c.name} draws ${take}`); c.draw(take); } }
   else if (t.k === 'mill') {
@@ -214,6 +240,16 @@ function rider(g, sh, take, src, rec) {
     const c = src ? ctlOf(g, src) : null; if (!o) return;
     const name = (o.def && o.def.name) || '(shield)';
     h.queueDelayed(o, `${name} — when damage is prevented this way, it deals ${take} damage to that source's controller and you draw ${take}`, { run: () => { if (c && !c.eliminated) deal(g, { pl: c }, take, o, {}); if (t.draw && !h.eliminated) { h.note(`    ${h.name} draws ${take}`); h.draw(take); } } });
+  }
+  else if (t.k === 'damage' && t.who === 'tgt_creature') {   // e3 (Channel Harm): "you may have ~ deal that much damage to target creature": one its controller chooses then (the AI: an opponent's it kills, else its biggest)
+    if (!o || !h || h.eliminated) return;
+    const EF = require('./effects'), lt = EF.legalTarget || null;
+    const cs = (h.table ? h.table.games.filter(x => !x.eliminated) : [h]).flatMap(x => x.bf.filter(c => c.zone === 'battlefield' && !c.phasedOut && x.isCreature(c) && (!lt || lt(h, c, { src: o }))));
+    let pick = null;
+    if (h.isHuman) { const ws = cs.length && h.pilot.chooseEnemyTargets ? (h.pilot.chooseEnemyTargets(h, cs, 1, 'damage', () => cs) || []).filter(c => cs.includes(c)) : []; pick = ws[0] || null; if (pick && h.pilot.chooseMay && !h.pilot.chooseMay(h, { src: o }, `${o.def.name}: deal ${take} damage to ${pick.def.name}`)) pick = null; }
+    else { const theirs = cs.filter(c => (c.home || h) !== h), kill = theirs.filter(c => (c.home || h).chars(c).toughness <= take), pw = c => (c.home || h).chars(c).power || 0;
+      pick = (kill.length ? kill : theirs).sort((x, y) => pw(y) - pw(x))[0] || null; }
+    if (pick) { h.note(`    ${o.def.name} deals ${take} damage to ${pick.def.name}`); deal(g, { obj: pick }, take, o, {}); }
   }
   else if (t.k === 'damage') { const c = src ? ctlOf(g, src) : null; if (c && o) deal(g, { pl: c }, take, o, {}); }
   else if (t.k === 'cmd_strike') {   // T326 (Judgment of Alexander): a reflexive trigger for damage from a creature: each commander creature h controls deals damage equal to its power to it
@@ -251,6 +287,13 @@ function rider(g, sh, take, src, rec) {
     require('./coverage').alias(x, t.eff);
     require('./effects').run(h, [x], { src: sh.obj || null, abilityText: '' });
   }
+  else if (t.k === 'give_chosen_opp') {   // trip3 (Khârn the Betrayer): the permanent, to an opponent of its controller's choice
+    const on = rec.obj || sh.toObj; if (!on || on.zone !== 'battlefield') return;
+    const hc = ctlOf(g, on), opps = hc ? hc.livingOpps() : [];
+    if (!opps.length) return;
+    const p = (opps.length > 1 && hc.pilot.chooseNamedOpp ? hc.pilot.chooseNamedOpp(hc, opps, `gains control of ${on.def.name}`) : null) || opps[0], to = p.game || p;
+    if (to && to !== hc && !to.eliminated) { to.takeControl(on, {}); g.note(`    ${to.name} gains control of ${on.def.name}`); }
+  }
   else if (t.k === 'shuffle_that') {   // e2 (Weeping Angel): "that creature's owner shuffles it into their library"
     const on = rec.obj || sh.toObj; if (!on || on.zone !== 'battlefield') return;
     const hc = ctlOf(g, on); hc.move(on, 'library');
@@ -281,7 +324,7 @@ function apply(g, n, src, rec, info) {
   // a new event starts with no shield applied; redirected damage carries the set of the event it came from
   const done = peek ? new Set() : info.redirected && info.pvApplied ? info.pvApplied : (info.pvApplied = new Set());
   const unprev = !!info.noPrevent || !!(g.table && g.table.unpreventable(src && src.home, combat, src));
-  const cands = all.filter(sh => !done.has(sh) && fits(g, sh, src, rec, combat, n) && (!unprev || sh.rd.redirect || (sh.rd.then && sh.rd.then.n === 1)));
+  const cands = all.filter(sh => !done.has(sh) && fits(g, sh, src, rec, combat, n) && (!unprev || sh.rd.redirect || sh.rd.mirror || (sh.rd.then && sh.rd.then.n === 1)) && !(info.noRedirect && sh.rd.redirect));   // (e3 noRedirect: Lava Burst's damage to a creature)
   const affected = rec.obj ? ctlOf(g, rec.obj) : rec.pl;
   cands.sort((a, b) => rank(a) - rank(b) || (a.h === affected ? 0 : 1) - (b.h === affected ? 0 : 1));   // the affected player's own first
   while (n > 0 && cands.length) {
@@ -294,6 +337,9 @@ function apply(g, n, src, rec, info) {
     done.add(sh);
     if (!fits(g, sh, src, rec, combat, n)) continue;
     const rd = sh.rd, take = takes(sh, n);
+    // T326 (Eye for an Eye): a replacement that prevents nothing: the damage is dealt, and the rider deals that much again (615 no;
+    // 614: so "can't be prevented" does not stop it)
+    if (rd.mirror) { if (peek) continue; used(sh, n); g.note(`    ${sh.obj && sh.obj.def ? sh.obj.def.name : 'a replacement'}: ${n} damage to ${nameOf(g, rec)}, and that much to the source's controller`); rider(g, sh, n, src, rec); continue; }
     if (rd.redirect) {
       const to = redirectTo(g, sh, src, rec);
       if (!to || !(take > 0) || (to.obj && to.obj === rec.obj) || (to.pl && to.pl === rec.pl)) continue;
@@ -370,6 +416,8 @@ function floor(pl, n) {
 function unprev(T, sg, combat, src) {
   if (!T || !T.games) return false;
   if (T.unprevTurn && T.unprevTurn.until === T.turnId() && (!T.unprevTurn.combat || combat)) return true;
+  // c5c34c (Alchemist's Gambit): the extra turn that spell made (the first extra turn its caster takes after it resolved)
+  { const x = T.unprevExtra; if (x && T.active === x.g && x.g.extraTurnNow && (x.g.turnSeq || 0) > x.after) { if (x.turn == null) x.turn = T.turnId(); if (x.turn === T.turnId()) return true; } }
   for (const g of T.games) {
     if (g.eliminated) continue;
     for (const o of g.bf) {

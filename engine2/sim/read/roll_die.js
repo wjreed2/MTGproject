@@ -56,8 +56,8 @@ function readWords(s) {
   if (/^increase or decrease the result by 1$/.test(s)) return { form: 'adjust' };
   // (T326 Night Shift of the Living Dead: "after you roll a die, you may pay 1 life. if you do, …" once each turn: def.diceLifeAdjust)
   if (/^after you roll a die, you may pay 1 life\. if you do, increase or decrease the result by 1\. do this only once each turn$/.test(s)) return { form: 'adjust_life' };
-  // Squid Fire Knight: one more die for that player's next roll this turn; the Knight's controller ignores one
-  if (/^the next time target player would roll one or more dice this turn, instead they roll that many dice plus one, then you choose one of those rolls to ignore$/.test(s)) return { form: 'next_extra' };
+  // Squid Fire Knight: one more die for that player's next roll this turn; the Knight's controller ignores one (T326 Bamboozling Beeble: "… plus one and you choose …")
+  if (/^the next time target player would roll one or more dice this turn, instead they roll that many dice plus one,? (?:then|and) you choose one of those rolls to ignore$/.test(s)) return { form: 'next_extra' };
   return null;
 }
 

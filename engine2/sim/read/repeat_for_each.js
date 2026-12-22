@@ -1,4 +1,8 @@
 'use strict';
+// T326 (Stangg, Echo Warrior): the token made first ("create <Name>, a … token") then "for each aura and equipment attached to ~, create a
+// token that's a copy of it attached to <Name>"
+const SAC_AURA = /\bsacrifice an aura attached to [^.]+\. when you sacrifice an aura this way, for each other attacking creature you control, create a token that'?s a copy of that aura attached to that creature\./;
+const COPY_ATTACHED = /\bcreate ([a-z' -]+), an? [^.]*\btoken\b[^.]*\.(?: [^.]+\.)? for each aura and equipment attached to [^,]+, create a token that'?s a copy of it attached to \1\./;
 // Reader for the part repeat_for_each (P26b, 10 Dec): what a "for each …" / "… N times" / "repeat this process" effect
 // repeats and how, read once when the card is loaded. effects.js OPS.repeat_for_each (and its runList cases) read e.rd only:
 //
@@ -58,6 +62,10 @@ function readWords(s, e, a, kind, def) {
   // e2 (Topography Tracker): "instead it explores, then it explores again": the explore replacement (read/explore.js TWICE;
   // effects.js explore doubles each explore)
   if (require('./explore').TWICE.test(String((a && a.text) || '').trim())) return { form: 'by', by: 'explore' };
+  // e3 (Kaboom!): "Choose any number of target players or planeswalkers. For each of them, reveal cards from the top of your library
+  // until you reveal a nonland card, ~ deals damage equal to that card's mana value to that player or planeswalker, then you put the
+  // revealed cards on the bottom of your library in any order": the whole sentence, its reveal and damage steps included (effects.js reveal_dmg_each)
+  if (/^choose any number of target players or planeswalkers\. for each of them, reveal cards from the top of your library until you reveal a nonland card, (?:~|[^,]+?) deals damage equal to that card'?s mana value to that player or planeswalker, then you put the revealed cards on the bottom of your library in any order$/.test(s)) return { form: 'reveal_dmg_each' };
   // T326 (Super-Adaptoid): "choose another target creature. If that creature has haste and ~ doesn't, put a haste counter on ~. Do the
   // same for flying, first strike, …": each keyword counter (122.1b) the target has and the source lacks (effects.js kw_mirror)
   { const KC = ['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'shadow', 'trample', 'vigilance'];
@@ -65,6 +73,14 @@ function readWords(s, e, a, kind, def) {
     if (km && km[1] === km[2] && sub0 && sub0.op === 'put_counter' && /\(matching\)$/.test(String(sub0.counter_kind || '')) && e.target && e.target.object && e.target.object.other) {
       const kws = [km[1]].concat(km[3].split(/,? and |, /).map(x => x.trim()).filter(Boolean));
       if (kws.every(k => KC.includes(k))) return { form: 'kw_mirror', kws };
+    } }
+  // trip3 (Feather, Radiant Arbiter): "you may choose any number of other creatures that spell could target and pay {2} for each of those
+  // creatures. If you do, for each of those creatures, copy that spell. The copy targets that creature.": the cast spell (the trigger's
+  // event), one copy aimed at each creature chosen and paid for (effects.js 'pay_copy_each'); the copy under it is this reading's (rdBy)
+  { const pm = /^you may choose any number of other creatures that spell could target and pay ((?:\{[^}]+\})+) for each of those creatures\. if you do, for each of those creatures, copy that spell\. the copy targets that creature\.?$/.exec(lc(e.text || s || '').trim());
+    if (pm && sub.length === 1 && sub0.op === 'copy_spell') {
+      try { Object.defineProperty(sub0, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); Object.defineProperty(sub0, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+      return { form: 'pay_copy_each', cost: pm[1].toUpperCase() };
     } }
   // T326 (Judgment of Alexander): "each commander creature you control deals damage equal to its power to that creature" under "Whenever
   // damage from a creature is prevented this way": the prevention's rider does it (read/prevent_damage.js cmd_strike, prevent.js)
@@ -89,6 +105,31 @@ function readWords(s, e, a, kind, def) {
     const ex = ((a && a.effects) || []).filter(x => x && x.op === 'exile');
     if (ex.length === 1) { for (const x of [ex[0], sub0, sub[1]]) Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
       return { form: 'oversimplify' }; } }
+  // c5c34c (Stangg, Echo Warrior): "For each Aura and Equipment attached to Stangg, create a token that's a copy of it attached to Stangg
+  // Twin. Sacrifice all tokens created this way at the beginning of the next end step.": a token copy of each, attached to the token the
+  // ability made (ctx.madeAll), then every token the ability made sacrificed at the next end step (effects.js 'attached_copies'); the
+  // copy and the sacrifice are this reading's
+  if (/^for each aura and equipment attached to [^,]+, create a token that'?s a copy of it attached to [^.]+$/.test(s) && sub.length === 1 && sub0.op === 'copy_permanent') {
+    const effs = (a && a.effects) || [], sac = effs[effs.indexOf(e) + 1];
+    if (sac && sac.op === 'sacrifice_forced' && /^sacrifice all tokens created this way at the beginning of the next end step\.?$/i.test(String(sac.text || '').trim())) {
+      for (const x of [sub0, sac]) Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+      return { form: 'attached_copies' }; } }
+  // c5c34c (Riku of Many Paths): "choose up to X, where X is the number of times you chose a mode for that spell — …" filed as a
+  // repeat over its modal: one choice of up to X modes (read/modal.js maxSpellModes), once
+  if (/^choose up to x, where x is the number of times you chose a mode for that spell\b/.test(s) && sub.length === 1 && sub0.op === 'modal') return { form: 'once' };
+  // c5c34c (Nihiloor): "for each opponent, tap up to one untapped creature you control. When you do, gain control of target creature
+  // that player controls with power less than or equal to the tapped creature's power for as long as you control ~": per opponent,
+  // a tap of your own (the cost of the reflexive "when you do", 603.12) and the take it pays for (effects.js 'tap_steal'); the tap
+  // and the take under it are this reading's
+  if (/^for each opponent, tap up to one untapped creature you control\. when you do, gain control of target creature that player controls with power less than or equal to the tapped creature'?s power for as long as you control [^.]+$/.test(s)
+    && sub.length === 2 && sub0.op === 'tap' && sub[1].op === 'gain_control') {
+    for (const x of sub) Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+    return { form: 'tap_steal' }; }
+  // T326 (Cleansing): "for each land, destroy that land unless any player pays 1 life": each land in turn, every player in turn order
+  // (101.4) may pay the life to keep it; those no one paid for are destroyed (effects.js 'each_unless_life'); the destroy is this reading's
+  if ((m = /^for each (land|creature|artifact|enchantment|permanent), destroy that \1 unless any player pays (\d+) life$/.exec(s)) && sub.length === 1 && sub0.op === 'destroy') {
+    Object.defineProperty(sub0, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+    return { form: 'each_unless_life', type: m[1], n: +m[2] }; }
   // e2 (Chaos Defiler): "for each opponent, choose a nonland permanent that player controls. Destroy one of them chosen at
   // random.": a choice (not a target) among each opponent's nonland permanents, then one of the chosen destroyed at random
   // (effects.js 'choose_destroy_random'); the destroy under it is this reading's
@@ -203,6 +244,8 @@ function readWords(s, e, a, kind, def) {
   if (/^for each opponent, choose up to one target creature that player controls\. [^.]*\bdeals [^.]*\bdamage\b[^.]* to each of the chosen creatures$/.test(s) && sub.length === 1 && sub0.op === 'damage' && (require('./damage').read(sub0, a, def) || {}).to === 'per_opp') return { form: 'once' };
   // T326 day B (Doomsday Confluence): "Choose X. You may choose the same mode more than once." the modal's own count (read/modal.js
   // xExact, effects.js modeCount): the modal runs once and picks X modes
+  // T326 (Bumi, King of Three Trials): "choose up to X, where X is …" filed as a repeat over the modal: the modal once, its count X (read/modal.js maxQ)
+  if (/^choose up to x, where x is .+$/.test(s) && sub.length === 1 && sub0.op === 'modal' && (require('./modal').read(sub0, a, def) || {}).maxQ) return { form: 'once' };
   if (/^choose x\. you may choose the same mode more than once$/.test(s) && sub.length === 1 && sub0.op === 'modal' && (require('./modal').read(sub0, a, def) || {}).xExact) return { form: 'once' };
   // T326 (Precursor Golem): "that player copies that spell for each other Golem that spell could target. Each copy targets a
   // different one of those Golems.": the copy makes one per such Golem itself (read/copy_spell.js n per_creature sub): run once
@@ -369,6 +412,8 @@ function readWords(s, e, a, kind, def) {
   // "For each card exiled this way, copy it, and you may cast the copy …" (Mizzix's Mastery): the sub once per card the
   // exile before it exiled, with that card as "it" (ctx.last / ctx.exiled of one card)
   if (/^for each card exiled this way, copy it\b/.test(s) && sub.length) return { form: 'each_exiled' };
+  // trip3 (Foggy Swamp Visions): "For each creature card exiled this way, create a token that's a copy of it.": the same, the copy step once per card
+  if (/^for each (?:creature |artifact |permanent )?card exiled this way, create a token that'?s a copy of it$/.test(s) && sub.length === 1 && sub[0].op === 'copy_permanent') return { form: 'each_exiled' };
   // T326 (Attempted Murder): "Roll X six-sided dice. For each even result, <A>. For each odd result, <B>.": the dice, then each
   // branch's steps once per result of its parity (read/branch.js 'die_parity' only names them)
   if (/^roll (?:x|a|one|two|three|four|five|\d+) six-sided dice?$/.test(s) && sub.length && sub.every(x => x.op === 'branch' && /^for each (?:even|odd) result$/i.test(String((x.condition && x.condition.text) || '').trim()))) return { form: 'dice_parity' };
@@ -382,13 +427,14 @@ function readWords(s, e, a, kind, def) {
   // "until <its name> leaves the battlefield" (Haytham Kenway), "into its owner's library third from the top" (Riptide
   // Gearhulk: the tuck reader reads the position), and "for each player" (Demonic Junker: every living player, you too)
   { const nm = lc(def && def.name), s2 = s.replace(/\.? \((?:zero|0) is even\.?\)$/, '').split(nm && nm.length > 2 ? nm : '\u0000').join('~');
+    // (T326, Kaya, Spirits' Justice: "for each other player": every other player is an opponent here (no teams), as "for each opponent")
     // T6: "When you do, for each opponent, …" (The Balrog of Moria: the reflexive trigger's own words) and "For any number of
     // opponents, destroy target … that player controls" (Windgrace's Judgment: a target of each opponent you choose; none for the rest)
-    const re = /^(?:when you do, )?for (each|any number of) (opponents?|player), (?:exile|destroy|return|gain control of|tap|put) (?:up to one )?target [a-z -]+? that player controls(?: with an? (?:even|odd) mana value)?(?: until (?:this [a-z]+|~) leaves the battlefield| until end of turn| to its owner's hand| into its owner's library (?:second|third|fourth|fifth) from the top| on top of its owner's library| on the bottom of its owner's library)?$/;
+    const re = /^(?:when you do, )?for (each|any number of) (opponents?|player|other player), (?:exile|destroy|return|gain control of|tap|put) (?:up to one )?target [a-z -]+? that player controls(?: with an? (?:even|odd) mana value)?(?: until (?:this [a-z]+|~) leaves the battlefield| until end of turn| to its owner's hand| into its owner's library (?:second|third|fourth|fifth) from the top| on top of its owner's library| on the bottom of its owner's library)?$/;
     const m2 = re.exec(s2);
     const anyOpps = !!m2 && m2[1] === 'any number of' && m2[2] === 'opponents';
     if (m2 && (m2[1] === 'each' ? m2[2] !== 'opponents' && /\bup to one target\b/.test(s2) : anyOpps) && sub.length === 1 && ['exile', 'destroy', 'bounce', 'gain_control', 'tap', 'tuck'].includes(sub0.op) && sub0.target && sub0.target.object && (sub0.target.up_to || anyOpps))
-      return Object.assign({ form: 'per_opp', subText: (e.text ? String(e.text).trim() : s).replace(/\.? \((?:zero|0) is even\.?\)$/i, '').replace(/^(?:when you do, )?for (?:each|any number of) (?:opponents?|player), /i, '') }, m2[2] === 'player' ? { players: 'all' } : {}, anyOpps ? { anyOpps: true } : {}, /^when you do, /.test(s2) ? { whenDo: true } : {}); }
+      return Object.assign({ form: 'per_opp', subText: (e.text ? String(e.text).trim() : s).replace(/\.? \((?:zero|0) is even\.?\)$/i, '').replace(/^(?:when you do, )?for (?:each|any number of) (?:opponents?|other player|player), /i, '') }, m2[2] === 'player' ? { players: 'all' } : {}, anyOpps ? { anyOpps: true } : {}, /^when you do, /.test(s2) ? { whenDo: true } : {}); }
   // T144: the same one-target-per-opponent shape with another verb: "For each opponent, <name> deals 3 damage to up to one
   // target creature that player controls" (Tri-Sentinel), "goad up to one target creature that player controls" (Sontaran
   // General), "you create a token that's a copy of up to one target creature that player controls" (Elminster's Simulacrum)
@@ -438,6 +484,15 @@ function readWords(s, e, a, kind, def) {
   // T278: "Destroy up to X target artifacts. If X is 5 or more, for each artifact destroyed this way, create a token that's a copy
   // of it." (Red Sun's Twilight): the artifacts the destroy before it destroyed (ctx.died; 608.2h: as they last existed on the
   // battlefield, 707.2), one copy of each; "those tokens" the copies made; rd.pool 'died'
+  // c5c34c (Chaotic Transformation): "For each permanent exiled this way, its controller reveals cards from the top of their library
+  // until they reveal a card that shares a card type with it, puts that card onto the battlefield, then shuffles." (effects.js
+  // repeat_for_each 'polymorph_each': the whole of it; the sub's reveal and put are this form's, read/reveal.js 'by')
+  if (s === 'for each permanent exiled this way, its controller reveals cards from the top of their library until they reveal a card that shares a card type with it, puts that card onto the battlefield, then shuffles') return { form: 'polymorph_each' };
+  // c5c34c (Foggy Swamp Visions): "Exile X target creature cards from graveyards. For each creature card exiled this way, create a
+  // token that's a copy of it.": the cards the exile before it took (ctx.exiled), still in exile; rd.pool 'exiled_way'
+  if (/^for each creature card exiled this way, create a token that'?s a copy of it$/.test(s) && sub.length === 1 && ['create_token', 'clone', 'copy_permanent'].includes(sub0.op)
+    && a && listOf(a.effects || [], []).some(x => x && x.op === 'exile' && x.target && x.target.object && String(x.target.object.types) === 'creature'))
+    return { form: 'copy_counted', pool: 'exiled_way', tapAtk: false, notLeg: false, words: [], type: 'creature' };
   if (/^for each artifact destroyed this way, create a token that'?s a copy of it$/.test(s) && sub.length === 1 && ['create_token', 'clone', 'copy_permanent'].includes(sub0.op)
     && a && listOf(a.effects || [], []).some(x => x && x.op === 'destroy' && x.target && x.target.object && String(x.target.object.types) === 'artifact' && !x.target.object.all))
     return { form: 'copy_counted', pool: 'died', tapAtk: false, notLeg: false, words: [], type: 'artifact' };
@@ -492,6 +547,12 @@ function readWords(s, e, a, kind, def) {
   // Adeline: one token per opponent, each attacking its own opponent)
   { const m = /^(?:whenever [^,]+, )?(for each opponent, (?:you )?create an? [a-z0-9/ ]+? creature token that'?s tapped and attacking that (?:opponent|player))$/.exec(s);
     if (m && sub.length === 1 && sub0.op === 'create_token') return { form: 'lead', subText: m[1] }; }
+  // T326 (Shredder, Shadow Master): "for each other opponent, create a token that's a copy of ~ tapped and attacking that player, except
+  // it isn't legendary": the copy makes one per opponent other than the defending player (read/create_token.js eachOpp, notDefending)
+  if (sub.length === 1 && sub0.op === 'copy_permanent' && !sub0.condition && /^for each other opponent, create a token that'?s a copy of [^.]+? tapped and attacking that player(?:, except [^.]+)?$/.test(s)) {
+    const cp = require('./copy_permanent').read(sub0, a, def);
+    if (cp && !cp.unread && cp.copy && cp.copy.eachOpp === 'attacking' && cp.copy.notDefending) return { form: 'once' };
+  }
   // T26: "for each opponent, create a 1/1 red Goblin creature token that's tapped and attacking that player" (Ainok Strike
   // Leader) filed as a repeat around the token: the token part makes one per opponent, each attacking its own opponent
   // (read/create_token.js perOpp, attacking 'each_opp', as Adeline's): the sub runs once
@@ -514,6 +575,10 @@ function readWords(s, e, a, kind, def) {
   }
   // "Put a +1/+1 counter on each attacking creature you control" filed as a repeat over the creatures: one effect, once
   if (sub.length === 1 && !/\bfor each\b|\btimes\b|\brepeat\b/.test(s) && /^(?:then )?put an? [+-]\d\/[+-]\d counter on each [a-z ]+$/.test(s) && SAFE.has(sub0.op)) return { form: 'once' };
+  // e3 (Invoke the Ancients): "Create two 4/5 … tokens. For each of them, put your choice of a reach counter, a vigilance counter,
+  // or a trample counter on it": each token the create before it made (effects.js ctx.madeAll), one counter of a kind chosen for it
+  { const m = /^for each of them, put your choice of (an? [a-z]+ counter(?:, an? [a-z]+ counter)*,? or an? [a-z]+ counter) on it$/.exec(s);
+    if (m && /\bcreate [^.]*\btokens?\. for each of them, put your choice of\b/.test(lc(a && a.text))) return { form: 'made_kind_choice', kinds: m[1].split(/,? or |, /).map(w => w.replace(/^an? | counter$/g, '')) }; }
   // T6: "Whenever one or more tokens your opponents control enter, for each of them, create a tapped token that's a copy of it"
   // (Kambal, Profiteering Mayor): the sub once for each token of the event's batch an opponent controls (Game#move tkBatch),
   // that token being "it" (the copy part's 'evt')
@@ -545,6 +610,10 @@ function readWords(s, e, a, kind, def) {
   // e2 (Lich's Mastery): "Whenever you lose life, for each 1 life you lost, exile a permanent you control or a card from your hand or
   // graveyard": the exile once for each life the event lost (read/amount.js evtDmg)
   if (/^for each 1 life you lost, exile a permanent you control or a card from your hand or graveyard$/.test(s) && sub.length === 1 && sub0.op === 'exile' && e.n
+    && (() => { let r = null; try { r = require('./amount').read(e.n); } catch (_) { r = null; } return !!(r && !r.unread); })()) return { form: 'count' };
+  // e3 (Oath of Lim-Dûl): "for each 1 life you lost, sacrifice a permanent other than this enchantment unless you discard a card":
+  // the sacrifice-or-discard once for each life the event lost (read/sacrifice_forced.js sac_unless_discard)
+  if (/^for each 1 life you lost, sacrifice a permanent other than (?:this enchantment|~) unless you discard a card$/.test(s) && sub.length === 1 && sub0.op === 'sacrifice_forced' && e.n
     && (() => { let r = null; try { r = require('./amount').read(e.n); } catch (_) { r = null; } return !!(r && !r.unread); })()) return { form: 'count' };
   if (/^each creature that convoked this spell connives$/.test(s) && sub.length === 2 && sub0.op === 'draw' && sub[1].op === 'discard') return { form: 'connive_all' };
   if ((e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim())) || /^for each opponent who (?:does|do|searches a library this way), /.test(s)) return { form: 'tempted' };
@@ -598,6 +667,9 @@ function readWords(s, e, a, kind, def) {
       && /^those players put the exiled cards onto the battlefield, then shuffle\.?$/.test(lc(sub[2].text || '').trim())) {
       for (const x of sub) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, configurable: true, writable: true }); } catch (_) {} }
       return { form: 'removed_ctl_reveal', rest: 'shuffle', kinds: ['artifact', 'creature'], exileFirst: true, destroyed: true }; } }
+  // c5c34c (Tombstone Stairwell): "each player creates a 2/2 black Zombie creature token with haste named Tombspawn for each creature
+  // card in their graveyard": each player, as many as the creature cards in their own graveyard (effects.js removed_ctl_token gyEach)
+  if (/^each player creates an? [^,]+? token(?: with [a-z ]+?)?(?: named [a-z]+)? for each creature card in their graveyard$/.test(s) && sub.length === 1 && sub0 && sub0.op === 'create_token') return { form: 'removed_ctl_token', gyEach: 'creature' };
   // T326 (Kamahl's Summons): "Then each player creates a 2/2 … token for each card they revealed this way": one token per card, by the
   // player who revealed it (the reveal before it read whose 'each': effects.js ctx.revealedEach)
   { const L = (a && a.effects) || [], i = L.indexOf(e);
@@ -703,6 +775,44 @@ function read(e, a, def) {
   const s = wordsOf(e, a);
   const key = s + '|' + ((def && def.name) || '') + '|' + (e.sub || []).map(x => x && x.op).join(',');
   if (e.rd && e.rd.key === key) return e.rd;
+  // T326 (Stangg, Echo Warrior): "create <a named token> … For each Aura and Equipment attached to ~, create a token that's a copy of it
+  // attached to <that token>.": each attached to this permanent copied once, the copy attached to the token the ability just made; ctx.last
+  // then holds that token and the copies ("all tokens created this way", read/sacrifice_forced.js) (effects.js 'copy_attached_made')
+  // T326 (Three Dog, Galaxy News DJ): "When you sacrifice an Aura this way, for each other attacking creature you control, create a token
+  // that's a copy of that Aura attached to that creature.": the Aura the sacrifice before it took (ctx.sacAura), a copy on each (effects.js)
+  if (/^for each other attacking creature you control, create a token that'?s a copy of that aura attached to that creature$/.test(s) && SAC_AURA.test(lc((a && a.text) || ''))) {
+    const rd0 = { form: 'sac_aura_each', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
+  }
+  // T326 (Mirror Match): "For each creature attacking you or a planeswalker you control, create a token that's a copy of that creature
+  // and that's blocking that creature.": each such attacker copied, the token put onto the battlefield blocking it (509.1 does not
+  // apply: it was never declared as a blocker; 506.3); the tokens are ctx.last ("those tokens", read/exile.js later) (effects.js 'mirror_block')
+  if (/^for each creature attacking you or a planeswalker you control, create a token that'?s a copy of that creature and that'?s blocking that creature$/.test(s)) {
+    const rd0 = { form: 'mirror_block', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
+  }
+  if (/^for each aura and equipment attached to [^,]+, create a token that'?s a copy of it attached to .+$/.test(s) && COPY_ATTACHED.test(lc((a && a.text) || ''))) {
+    const rd0 = { form: 'copy_attached_made', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
+  }
+  // T326 (Bloodthirsty Adversary): "you may pay {2}{R} any number of times. When you pay this cost one or more times, <the rest>" filed
+  // as a repeat whose condition is the payment: the Adversary cycle's reflexive step (603.12), its subs that step's effects with "that
+  // many" = the times paid (effects.js, as the data's branch on the payment)
+  if (e.condition && /^when you pay this cost one or more times[.,]?$/i.test(String(e.condition.text || '').trim()) && (e.sub || []).length
+    && /^any number of times you pay (?:\{[^}]+\})+$/i.test(String((e.n && e.n.formula) || '').trim()) && /\byou may pay (?:\{[^}]+\})+ any number of times\. when you pay this cost one or more times\b/.test(lc((a && a.text) || ''))) {
+    const rd0 = { form: 'paid_times', key, condRead: true }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
+  }
+  // trip3 (Valgavoth's Onslaught): "Manifest dread X times" filed as a repeat of a reveal named "Manifest dread": the manifests themselves
+  // (effects.js 'dread_times': manifestOf dread each time; ctx.blinked: "… on each of those creatures", read/put_counter.js)
+  if (/^manifest dread (?:x|a|one|two|three|four|five|\d+) times$/.test(s) && (e.sub || []).length === 1 && e.sub[0] && e.sub[0].op === 'reveal' && /^manifest dread\.?$/i.test(String(e.sub[0].text || '').trim())) {
+    const x = e.sub[0]; x.rdBy = 'repeat_for_each'; try { Object.defineProperty(x, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* fixed */ }
+    const rd0 = { form: 'dread_times', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
+  }
+  // trip3 (Thieves' Auction): "Starting with you, each player chooses one of the exiled cards and puts it onto the battlefield tapped
+  // under their control. Repeat this process until all cards exiled this way have been chosen." after an exile of all of them: the
+  // draft (effects.js 'auction'; the data's gain_control step is its put)
+  if (/^starting with you, each player chooses one of the exiled cards and puts it onto the battlefield tapped under their control\. repeat this process until all cards exiled this way have been chosen$/.test(s)
+    && a && (a.effects || []).some(x => x && x !== e && x.op === 'exile' && x.target && x.target.object && x.target.object.all)) {
+    for (const x of e.sub || []) if (x && x.op === 'gain_control') { x.rdBy = 'repeat_for_each'; try { Object.defineProperty(x, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* fixed */ } }
+    const rd0 = { form: 'auction', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
+  }
   const rd = readWords(s, e, a, a && a.kind, def) || { unread: s || lc(a && a.text) || '(no words)' };
   rd.key = key;
   // a counted pump with nothing to repeat: read/pump.js turns it into a pump and gives it its own (enumerable) e.rd
@@ -727,3 +837,5 @@ function parse(def) {
   return def;
 }
 module.exports = { read, parse, readWords, wordsOf };
+module.exports.COPY_ATTACHED = COPY_ATTACHED;
+module.exports.SAC_AURA = SAC_AURA;

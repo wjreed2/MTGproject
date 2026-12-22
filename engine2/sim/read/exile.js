@@ -1,4 +1,5 @@
 'use strict';
+const PORTENT = /\breveal the top x cards of your library\. for each card type, you may exile a card of that type from among them\. put the rest into your graveyard\. you may cast a spell from among the exiled cards without paying its mana cost if you exiled four or more cards this way\. then put the rest of the exiled cards into your hand\.?$/;   // c5c34c
 const ALLURE = /\ban opponent exiles a nonland card from among them, then you put the rest into your hand\. that opponent may cast the exiled card without paying its mana cost\.?$/;
 // Reader for the part exile (P10, 9 Dec): every wording decision about an exile effect is made here, once, when the card is
 // loaded. The handler (effects.js OPS.exile, its wrapper, removal() for an exile, and the exile cases of runList) reads only
@@ -81,6 +82,8 @@ function cardFacts(def) {
   // (T93: the card's own name stands for "this permanent": "cards exiled with The Temporal Anchor", "exiled with Valgavoth")
   const nm = lc(String(def.frontName || def.name || '').split(' // ')[0]), short = nm.split(',')[0].trim();
   let dt = lc(def.text);
+  // c5c34c (Jacob Hauken, Inspector // Hauken's Insight): a transforming card's back face plays "the cards exiled with this permanent" its front exiled (the same object)
+  if (def.backDef && def.backDef !== def && /\bexiled with this permanent\b/i.test(String(def.backDef.text || '')) && !/\bexiled with\b/.test(dt)) dt += '\n' + lc(def.backDef.text);
   for (const x of [nm, short]) if (x && x.length > 2) dt = dt.split('exiled with ' + x).join('exiled with ~');
   const f = {
     // P53d: an Imprint card's exile is linked to it (607.2a) whatever its other lines call the card ("exiled with it", "the
@@ -90,7 +93,7 @@ function cardFacts(def) {
     // (T326: "put a card exiled with it into its owner's graveyard", Foreboding Steamboat: 'linked_to_gy')
     // (T257: "if a card is exiled with it" / "if there are cards exiled with it" (Smirking Spelljacker): its own exiles, 607.2a)
     // (e2 The Aesir Escape Valhalla: a later chapter's "the exiled card" is the one chapter I exiled, linked to the Saga, 607.2a)
-    marks: (/\bthis saga\b/.test(dt) && /\bii — [^\n]*\bthe exiled card\b|\biii — [^\n]*\bthe exiled card\b/.test(dt)) || /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bassimilate an? (?:[a-z]+ )?card exiled with it\b|\bleaves the battlefield, each player returns to (?:the battlefield|their hand) all cards they own exiled with it\b|\b(?:all|each) (?:(?:permanent|creature|artifact|enchantment|land|instant|sorcery) )?cards? exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b|\bif (?:a card is|there are (?:[a-z0-9]+ or more )?cards) exiled with it\b|\bput an? (?:[a-z]+ )?card exiled with it into its owner'?s graveyard\b|\bas long as a card exiled with it has [a-z ]+\b|\bleaves the battlefield, the exiled card'?s owner may cast that card\b|\b(?:dies|leaves the battlefield), put the cards exiled with it into their owners?'?s?'? hands?\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
+    marks: /\b(?:all|each) (?:[a-z]+ )?cards? you own exiled with it\b/.test(dt) /* T326 (S.S. Botany Bay) */ || /\bpower and toughness are each equal to the exiled card'?s mana value\b/.test(dt) || (/\bthis saga\b/.test(dt) && /\bii — [^\n]*\bthe exiled card\b|\biii — [^\n]*\bthe exiled card\b/.test(dt)) || /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bassimilate an? (?:[a-z]+ )?card exiled with it\b|\bbecomes? a copy of (?:an?|target) (?:[a-z]+ )?card exiled with (?:it|~)(?!\w)|\bleaves the battlefield, each player returns to (?:the battlefield|their hand) all cards they own exiled with it\b|\b(?:all|each) (?:(?:permanent|creature|artifact|enchantment|land|instant|sorcery) )?cards? exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b|\bif (?:a card is|there are (?:[a-z0-9]+ or more )?cards) exiled with it\b|\bput an? (?:[a-z]+ )?card exiled with it into its owner'?s graveyard\b|\bas long as a card exiled with it has [a-z ]+\b|\bleaves the battlefield, the exiled card'?s owner may cast that card\b|\b(?:dies|leaves the battlefield), put the cards exiled with it into their owners?'?s?'? hands?\b|\bfor as long as you control [^,]+, you may play one of the exiled cards\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
     // (T291: "…return the exiled card to its owner's hand" (Mesmeric Fiend, Angel of Serenity): the same link, to the hand)
     link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to (?:the battlefield under (?:its|their) owner'?s'? control|(?:its|their) owners?'?s?'? hands?)\b/.test(dt)
       || /\bwhen this [a-z]+ leaves the battlefield, put the exiled cards? onto the battlefield under (?:its|their) owner'?s'? control\b/.test(dt)   // (T326, Savior of Ollenbock)
@@ -107,6 +110,7 @@ function convokeShare(e) {
   return !!o && !!o.all && JSON.stringify(o.types || []) === '["creature"]' && (!o.text || o.text === CONVOKE_SHARE_TEXT) && /^exile all creatures except those that share a creature type with a creature that convoked this spell\.?$/i.test(String(e.text || '').trim());
 }
 const DOG = /^separate all creature cards in your graveyard into two piles\. exile the pile of an opponent'?s choice and return the other to the battlefield\.?$/;
+const STORM_RUN = /^whenever a player casts a spell from their hand, that player exiles it, then exiles cards from the top of their library until they exile a card that shares a card type with it\. that player may cast that card without paying its mana cost\. then they put all cards exiled with (?:this enchantment|~) on the bottom of their library in a random order\.?$/;
 function read(e, a, def, cl) {
   if (!e || e.op !== 'exile') return null;
   { const ga = require('./clauses').grantedAbility(e, a); if (ga) { a = ga; cl = undefined; } }   // T326 (Duelist's Flame): a granted quoted ability's own
@@ -133,6 +137,30 @@ function read(e, a, def, cl) {
   // e2 (Lich's Mastery): "exile a permanent you control or a card from your hand or graveyard": one of yours from any of those
   // zones, your choice (effects.js 'own_any')
   if (/^exile a permanent you control or a card from your hand or graveyard$/.test(words)) { rd.form = 'own_any'; return rd; }
+  // c5c34c (Ertai's Meddling): "Target spell's controller exiles it with X delay counters on it. At the beginning of each of that
+  // player's upkeeps, if that card is exiled, remove a delay counter from it. If the card has no delay counters on it, the player
+  // puts it onto the stack as a copy of the original spell.": the spell off the stack into exile with X delay counters (effects.js
+  // exile 'meddle'), its upkeep countdown Game#suspendUpkeep's, the card put back on the stack with the spell's targets, X and
+  // modes (not cast); the counters, the upkeep branch and its copy are this reading's (rdBy)
+  if (/^target spell'?s controller exiles it with x delay counters on it$/.test(words) && /\bat the beginning of each of that player'?s upkeeps, if that card is exiled, remove a delay counter from it\. if the card has no delay counters on it, the player puts it onto the stack as a copy of the original spell\b/.test(at)) {
+    rd.form = 'meddle';
+    const mark = xs => { for (const x of xs || []) if (x && x !== e) { try { Object.defineProperty(x, 'rdBy', { value: 'exile', enumerable: false, configurable: true, writable: true }); } catch (_) {} mark(x.sub); } };
+    mark((a && a.effects) || []);
+    return rd;
+  }
+  // trip3 (Share the Spoils): "… When they do, exile the top card of their library.": the permission's own rider (read/play_from_zone.js
+  // thenTop; Game#cast / playLand)
+  if (/^exile the top card of their library$/.test(words) && /^during each player'?s turn, that player may play a land or cast a spell from among cards exiled with (?:~|this enchantment), and they may spend mana as though it were mana of any colou?r to cast that spell\. when they do, exile the top card of their library\.?$/.test(lc(a && a.text).trim())) { rd.form = 'by'; rd.by = 'play_from_zone'; return rd; }
+  // trip3 (Expose the Culprit): "Exile any number of face-up creatures you control with disguise in a face-down pile, shuffle that pile,
+  // then cloak them.": the creatures chosen, exiled and cloaked again in a random order (effects.js exile 'disguise_pile'); the
+  // data's "then cloak them" after it is this reading's (rdBy)
+  if (/^exile any number of face-up creatures you control with disguise in a face-down pile, shuffle that pile,?(?: then cloak them)?$/.test(words)) {
+    rd.form = 'disguise_pile'; rd.ownQual = true;
+    const lists = [(a && Array.isArray(a.effects)) ? a.effects : []].concat(...((a && a.effects) || []).filter(x => x && x.op === 'modal' && x.modes && Array.isArray(x.modes.options)).map(x => x.modes.options));
+    const sibs = lists.find(l => Array.isArray(l) && l.includes(e)) || [], nx = sibs[sibs.indexOf(e) + 1] || null;
+    if (nx && nx.op === 'reanimate' && /^then cloak them\.?$/i.test(String(nx.text || '').trim())) try { Object.defineProperty(nx, 'rdBy', { value: 'exile', enumerable: false, configurable: true, writable: true }); Object.defineProperty(nx, 'rd', { value: { key: 'by:exile', form: 'by', by: 'exile' }, enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+    return rd;
+  }
   classify(e, rd, words, at, def, a);
   if (ux && rd.form === 'it') { rd.it = 'aim_prev'; delete rd.anaphor; }   // (T326 Meticulous Excavation: the return's target, effects.js)
   // T326 (Disorienting Choice): "For each opponent, choose up to one target … that player controls. For each permanent chosen this
@@ -145,6 +173,9 @@ function classify(e, rd, w, at, def, a) {
   // T326 day B (Etrata, Deadly Fugitive's granted "Turn this creature face up. If you can't, exile it, then you may cast the exiled
   // card …"): the branch's condition the data left on the words; "it" is this creature
   if (/^if you can'?t, exile it, then you may cast the exiled card\b/.test(w) && e.condition == null) w = w.replace(/^if you can'?t, /, '').replace(/, then you may cast the exiled card\b.*$/, '');
+  // c5c34c (Alchemist's Gambit): "[At the beginning of that turn's end step, you lose the game.] Exile Alchemist's Gambit.": a cleave card's
+  // square-bracketed sentence before it is another effect's (read/lose_game.js), not this exile's words
+  if (def && (def.alternative || []).some(x => x && x.name === 'cleave') && /^\[[^\]]*\]\s*exile /.test(w)) w = w.replace(/^\[[^\]]*\]\s*/, '');
   // T326 (Abstract Performance): "Exile the top four cards of your library in a face-down pile, then exile the top four cards of your
   // library in a face-up pile. An opponent chooses one of those piles. Put that pile into your graveyard. Look at the cards in the
   // other pile. You may cast a spell from among them without paying its mana cost. Put the rest into your hand.": the whole ability
@@ -182,7 +213,9 @@ function classify(e, rd, w, at, def, a) {
   // P26r: "until Haytham Kenway leaves the battlefield": the card's own name (or its short name) is the card itself
   const nm = lc(def && def.name).split(' // ')[0], nm1 = nm.split(',')[0];
   const wn = nm.length > 2 ? w.split(nm).join('this').split(nm1.length > 2 ? nm1 : '\u0000').join('this') : w;
-  const cn = nm.length > 2 ? cond.split(nm).join('this').split(nm1.length > 2 ? nm1 : '\u0000').join('this') : cond;   // (T5: the condition names the card too: Abdel Adrian)
+  let cn = nm.length > 2 ? cond.split(nm).join('this').split(nm1.length > 2 ? nm1 : '\u0000').join('this') : cond;   // (T5: the condition names the card too: Abdel Adrian)
+  // e3 (Cloak and Dagger, Entwined): a name of two ("Cloak and Dagger") takes the plural "leave"
+  if (/ and /.test(nm1)) cn = cn.replace(/^until this leave the battlefield$/, 'until this leaves the battlefield');
   rd.until = /\buntil (?:this|~|that|the|enchanted|equipped)(?!\w)[a-z' ,]*? leaves the battlefield\b/.test(wn) || /^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cn) ? 'leaves' : null;
   if (/^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cn)) rd.condRead = true;     // the data filed the duration as a condition
   // T123 (724): "exile target creature an opponent controls until an opponent becomes the monarch" (Palace Jailer): back when
@@ -196,6 +229,12 @@ function classify(e, rd, w, at, def, a) {
   rd.link = facts.link || null;
   rd.youOwn = /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b(?! and control)/.test(w);   // (T181: 'you own and control' is the filter's, filter.js)
   if (e.target && e.target.n_targets) rd.n = e.target.n_targets;
+  // T326 (Vizier of Deferment): "exile target creature if it attacked or blocked this turn": any creature may be targeted; it is exiled
+  // only if it did, checked as the ability resolves (608.2b; effects.js exilePermanents ifFought), as read/destroy.js's ifMv
+  if (/^if it attacked or blocked this turn$/.test(lc(f.text || '')) && e.target && e.target.n_targets !== undefined && /^(?:you may )?exile target creature if it attacked or blocked this turn$/.test(w)) {
+    if (!e.rdFought) { Object.defineProperty(e, 'rdFought', { value: true, enumerable: false }); const o2 = Object.assign({}, f); delete o2.text; e.target = Object.assign({}, e.target, { object: o2 }); }
+    rd.ifFought = true; }
+  if (e.rdFought) { rd.ifFought = true; rd.ownQual = true; }
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {});
     // P35f (detector, wrong WHO): "from defending player's graveyard" read as your own graveyard (Rysorian Badger): a gap
     if (form === 'graveyard' && rd.whose === 'you' && /\bdefending player'?s graveyard\b/.test(w)) { rd.form = 'unread'; rd.unread = w; }
@@ -204,6 +243,14 @@ function classify(e, rd, w, at, def, a) {
   // another part's reader does this clause with its own effect (Suplex's "if that creature would die this turn, exile it
   // instead": read/damage.js dieExile)
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // trip3 (Rona, Tolarian Obliterator): "Whenever a source deals damage to Rona, that source's controller exiles a card from their
+  // hand at random.": the damage's source's controller (effects.js exile 'src_hand_random'; another player's card is borrowed, ctx.last)
+  if (/^that source'?s controller exiles a card from their hand at random$/.test(w) && a && a.trigger && a.trigger.event === 'dealt_damage') return set('src_hand_random');
+  // trip3 (The Day of the Doctor): "Choose up to three Doctors. You may exile all other creatures.": the chosen creatures of that
+  // subtype stay, every other creature is exiled if you choose to (effects.js exile 'keep_chosen'); the data files the words as the
+  // effect's own condition too (condRead)
+  { const m = /^choose up to (one|two|three) ([a-z]+?)s\. you may exile all other creatures$/.exec(w);
+    if (m) return set('keep_chosen', { n: { one: 1, two: 2, three: 3 }[m[1]], sub: m[2], may: true, condRead: !!(e.condition && lc(e.condition.text).replace(/\.$/, '') === w) }); }
   // T326 (Mairsil, the Pretender): "you may exile an artifact or creature card from your hand or graveyard and put a cage counter on it":
   // one card of those types from either zone, chosen as it resolves (effects.js exile 'hand_gy_pick'); the counter is the data's
   // put_counter after it ("the exiled card": ctx.last)
@@ -216,6 +263,10 @@ function classify(e, rd, w, at, def, a) {
   { const NW = { a: 1, an: 1, one: 1, two: 2, three: 3 };
     const m = /^each (player|opponent) chooses (a|an|one|two|three) ([a-z ,-]+?) they control\. exile (?:them|those (?:creatures|permanents)|it|that (?:creature|permanent))(?: until [^.]+)?$/.exec(w);
     if (m && e.target && /^(?:each_player|each_opponent)$/.test(e.target.who || '') && !require('./filter').qualifierUnread(Object.assign({}, f, { controller: null }))) return set('each_chooses', { scope: m[1] === 'player' ? 'all' : 'opps', n: NW[m[2]], targets: false }); }
+  // e3 (Grinning Totem, Elkin Lair): "if you haven't played it, put it into its owner's graveyard" / "if the player hasn't played the
+  // card, they put it into their graveyard": the card the play permission was for, still in exile (read/branch.js 'unplayed'), to
+  // its owner's graveyard (effects.js 'unplayed_to_gy')
+  if (/^(?:they )?put it into (?:its owner'?s|their) graveyard$/.test(w) && e.zone_from === 'exile' && /\bif (?:you haven'?t|the player hasn'?t|that player hasn'?t) played (?:it|the card|that card), (?:they )?put it into (?:its owner'?s|their) graveyard\b/.test(at)) return set('unplayed_to_gy', {});
   // T326: "put a card exiled with it into its owner's graveyard" (Foreboding Steamboat): one card this permanent exiled (607.2a,
   // o.exiledWith), its controller's choice, to its owner's graveyard; "If you do" after it is whether one went (effects.js)
   { const m = /^put an? (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker) )?card exiled with (?:it|this (?:permanent|creature|artifact|enchantment|vehicle)|~) into its owner'?s graveyard$/.exec(w);
@@ -225,18 +276,40 @@ function classify(e, rd, w, at, def, a) {
   if (/^exile the pile of an opponent'?s choice$/.test(w) && DOG.test(at)) return set('by', { by: 'reanimate' });
   // T344 (Opposition Agent): "While an opponent is searching their library, they exile each card they find": the card's search rule
   // (read/gain_control.js searchAgent, effects.js search_library)
+  // T326 (Lost Legacy): the search's own words given to the data's exile ("Search target player's graveyard, hand, and library for any number
+  // of cards with that name and exile them"): read/search_library.js exiles them (rd.to 'exile')
+  if (/^search target player'?s graveyard, hand, and library for any number of cards with that name and exile them$/.test(w)) return set('by', { by: 'search_library' });
   if (/^while an opponent is searching their library, they exile each card they find$/.test(w) && require('./gain_control').searchAgent(def)) return set('by', { by: 'search_agent' });
   // T134: "Target opponent reveals their hand. You choose a nonland card from that player's graveyard or hand and exile it"
   // (Never Happened, Psychic Intrusion, Covetous Urge), "… You choose a nonland card from it or a card from their graveyard.
   // Exile that card" (Agonizing Remorse): one card, chosen by this ability's controller among that player's hand (nonland)
   // and graveyard (`gy` 'nonland' | 'any'), no target (form 'hand_gy'; "that card" after it is the card: ctx.last)
+  // T326 (Shadows' Verdict): "Exile all creatures and planeswalkers with mana value 3 or less from the battlefield and all creature and
+  // planeswalker cards with mana value 3 or less from all graveyards." (effects.js 'bf_gy_all': every player's, at once)
+  { const m = /^exile all ([a-z]+)s and ([a-z]+)s with mana value (\d+) or (less|greater) from the battlefield and all \1 and \2 cards with mana value \3 or \4 from all graveyards$/.exec(w);
+    if (m && ['creature', 'planeswalker', 'artifact', 'enchantment', 'land'].includes(m[1]) && ['creature', 'planeswalker', 'artifact', 'enchantment', 'land'].includes(m[2])) return set('bf_gy_all', { kinds: [m[1], m[2]], mv: +m[3], mvOp: m[4] === 'less' ? '<=' : '>=' }); }
+  // T326 (Wormfang Crab): "When this creature enters, an opponent chooses a permanent you control other than this creature and exiles
+  // it": one of this player's other permanents, an opponent choosing (effects.js 'opp_picks_mine'; the leaves ability's return is the link)
+  { const m = /^(?:when (?:this creature|~) enters, )?an opponent chooses an? (permanent|creature|artifact|enchantment|land) you control other than (?:this creature|~) and exiles it$/.exec(w);
+    if (m) return set('opp_picks_mine', { kind: m[1], theirs: false, targets: false }); }
   if (/^target opponent reveals their hand\b/.test(at)) {
     if (/^you choose a nonland card from that player'?s graveyard or hand and exile it$/.test(w)) return set('hand_gy', { whose: 'target', gy: 'nonland', dropText: true });
     if (/^you choose a nonland card from it or a card from their graveyard\. exile that card$/.test(w)) return set('hand_gy', { whose: 'target', gy: 'any', dropText: true });
+    // T326 (Thought Distortion): "Exile all noncreature, nonland cards from that player's hand and graveyard." (the data's words empty): every such card
+    // of both zones (effects.js 'hand_gy_all'; `not`: the card types excluded)
+    { const m = /^target opponent reveals their hand\. exile all ((?:non[a-z]+(?:, | and )?)+) cards from that player'?s hand and graveyard\.?$/.exec(at.replace(/^this spell can'?t be countered\.\s*/, '').replace(/\n/g, ' ').trim());
+      const not = m ? m[1].split(/, | and /).map(x => x.replace(/^non/, '')).filter(Boolean) : null;
+      if (m && (!w || /^exile all /.test(w)) && not.every(t => ['creature', 'land', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker'].includes(t))) return set('hand_gy_all', { whose: 'target', not, dropText: true }); }
   }
   if (/^exile (?:one|it) face down/.test(w) && def && def.keywords && def.keywords.has && def.keywords.has('hideaway')) return set('hideaway');
   // a replacement's "instead" (rules.js reads the replacement; Dauthi Voidwalker, Rest in Peace)
-  if (a && a.kind === 'replacement') return set('replace');
+  // (trip3 Dermotaxi: "Imprint — As this Vehicle enters, exile a creature card from a graveyard": not an "instead", the exile run as it
+  // enters (read/replacement.js enters_exile): read below as a graveyard exile)
+  // (trip3 Mimeoplasm, Revered One: "As ~ enters, exile up to X creature cards from your graveyard. It enters with …": the same)
+  // (c5c34c Living Lore: the data gave the exile no words; the ability's sentence keeps its "As this creature enters, " lead)
+  if (a && a.kind === 'replacement' && !lc(e.text) && /^as (?:~|this [a-z]+) enters, exile an instant or sorcery card from your graveyard$/.test(w)) w = w.replace(/^as (?:~|this [a-z]+) enters, /, '');
+  if (a && a.kind === 'replacement' && !(/^exile an? (?:[a-z]+ |instant or sorcery )?card from (?:a|your|an opponent's) graveyard$/.test(w) && /^(?:imprint — )?as (?:~|this [a-z]+) enters, exile an? /.test(lc(a.text || '').trim()))
+    && !(/^exile up to x creature cards from your graveyard$/.test(w) && /^as [a-z ,'-]+ enters, exile up to x creature cards from your graveyard\. it enters with /.test(lc(a.text || '').trim()))) return set('replace');
   // (T288: "back" only when the ability says "return it to your hand at the beginning of the next end step" (Feather); "exile that
   // card with a dream counter on it instead …" (Goliath Daydreamer) puts that counter on it and leaves it in exile)
   // T326 (Gandalf of the Secret Fire): a cast trigger's "exile that card with three time counters on it instead of …" (no zone
@@ -255,6 +328,9 @@ function classify(e, rd, w, at, def, a) {
   if (/^if a card would be put into your graveyard from anywhere this turn, exile (?:that card|it) instead$/.test(w) && (!cond || /^if a card would be put into your graveyard from anywhere this turn$/.test(cond))) return set('gy_turn', { condRead: true });
   { const m = /\binstead\b/.test(w) && /^if an? (permanent|creature) (you control )?would (?:die|be put into a graveyard from the battlefield) this turn, exile it instead$/.exec(w);
     if (m) return set('turn_instead', { what: m[1], yours: !!m[2] }); }
+  // c5 (Eelectrocute): "You may cast this card from your graveyard as long as …. If you cast it this way and it would be put into your
+  // graveyard, exile it instead.": that cast's (read/cost.js castSelf gyExile; Game#cast stackGyExile)
+  if (/^if you cast (?:this card|it) this way and it would be put into your graveyard, exile it instead$/.test(w) && def && a && a.kind !== 'replacement' && (require('./cost').castSelf(def) || {}).gyExile) return set('by', { by: 'cast_self', condRead: true });
   if (/\binstead\b/.test(w) && /\bwould (?:die|be put into|leave)\b/.test(w + ' ' + cond) && !/^exile those auras at the beginning of\b/.test(w)) return set('replace');
   if (/^(?:if [^,]+, )?(?:instead )?exile (?:it|them|that card|that creature|that spell|those cards)\b[^.]* instead\b/.test(w)) return set('replace');
 
@@ -294,6 +370,10 @@ function classify(e, rd, w, at, def, a) {
       rd.withCtr = ct[1]; return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: false, thatPlayer: false, xTargets: false, ctlMay: true }); }
     if (ct && ct[1] !== 'time' && !(nx && nx.op === 'put_counter') && (ct[2] === 'them' || /\bits controller may exile\b/.test(w))) {
       rd.unread = 'exiled with a counter: ' + w; return set('unread'); } }
+  // trip3 (Lukka, Coppercoat Outcast): "exile target creature you control, then reveal cards from the top of your library until …" with
+  // no words of its own: the reveal-until is the next effect's (read/reveal.js ref 'exiled')
+  { const m5 = /, then reveal cards from the top of your library until [^.]*$/.exec(w), L = m5 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
+    if (m5 && !lc(e.text) && nx && nx.op === 'reveal' && /^exile target [a-z ]+$/.test(w.slice(0, m5.index))) w = w.slice(0, m5.index); }
   // T218: "exile it and you create a <token>" (Curse of Clinging Webs) with no words of its own: the token is the next effect's
   { const m2 = / and (?:you )?create an? [^.]*\btoken\b[^.]*$/.exec(w), L = m2 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
     if (m2 && nx && nx.op === 'create_token') w = w.slice(0, m2.index); }
@@ -338,6 +418,7 @@ function classify(e, rd, w, at, def, a) {
   // (Plunge into Darkness): the looked-at cards not put into the hand (effects.js 'looked_rest': ctx.revealedWay still in the
   // library); read before as one card off the top
   if (/^(?:and |then )?exile the rest$/.test(w) && /\blook at (?:the top \w+|that many) cards? (?:from the top )?of your library\. put (?:one|two) of (?:those|them|the) cards? into your hand and exile the rest\b/.test(at)) return set('looked_rest', { whose: 'you' });
+  if (/^(?:and |then )?exile the rest$/.test(w) && /\breveal the top \w+ cards of your library\. for each of those cards, put that card into your hand unless any opponent pays \w+ life\. then exile the rest\b/.test(at)) return set('looked_rest', { whose: 'you' });   // c5 (Sword-Point Diplomacy): the revealed cards no one let into the hand
   if (/^(?:and |then )?exile the rest$/.test(w) && /\blook at the top \w+ cards of your library\. you may put one of those cards back on top of your library\. exile the rest\b/.test(at)) return set('looked_rest', { whose: 'you' });   // e2 (Devourer of Destiny: read/reveal.js 'keep_one_top' took one out of ctx.revealedWay)
   // T326 (Psychic Surgery: "Whenever an opponent shuffles their library, you may look at the top two cards of that library. You may
   // exile one of those cards. Then put the rest on top of that library in any order."): one of the looked-at cards of the shuffler's
@@ -365,11 +446,28 @@ function classify(e, rd, w, at, def, a) {
   // the trigger is about, still on the stack (not this permanent: from 'stack' read it as the source's own spell, which it is not);
   // T326 (Eye of the Storm): "Whenever a player casts an instant or sorcery card, exile it.", any player's spell
   if (w === 'exile it' && a && a.trigger && a.trigger.event === 'cast_spell' && !isSpellCard && /^whenever (?:you cast [^.]*?\bspells?\b|a player casts an? [^.]*?\b(?:spell|card)\b)[^.]*?, exile it(?:, then\b|\.)/.test(lc(a.text || '').replace(/^[^—]*—\s*/, ''))) return set('evt_spell');
-  if (!isSpellCard && a && a.trigger && a.trigger.event === 'cast_spell' && /^whenever a player casts an? [^,.]*?\b(?:spell|card), exile it$/.test(w)) return set('evt_spell');   // (T326 Eye of the Storm: the words carry the head)
+  if (!isSpellCard && a && a.trigger && a.trigger.event === 'cast_spell' && /^whenever a player casts an? [^,.]*?\b(?:spell|card), exile it$/.test(w)) return set('evt_spell');
+  // trip3 (Knowledge Pool, Possibility Storm): "Whenever a player casts a spell from their hand, that player exiles it": the cast spell,
+  // any player's, from the stack (marked as exiled with this permanent when its other words name such cards: Game rd.marks)
+  if (!isSpellCard && a && a.trigger && a.trigger.event === 'cast_spell' && /^(?:then )?that player exiles it$/.test(w) && /^whenever a player casts a spell from their hand, that player exiles it\b/.test(lc(a.text || ''))) {
+    // (Possibility Storm: the rest of the sentence is this exile's run: exile from the top until a card that shares a card type with it,
+    // that player may cast it free, then every card exiled with this enchantment to the bottom of its owner's library, at random; the
+    // reveal, play_from_zone and tuck after it are its words: rdBy)
+    if (STORM_RUN.test(lc(a.text || '').replace(/\s+/g, ' ').trim())) { const i = (a.effects || []).indexOf(e);
+      for (const x of (a.effects || []).slice(i + 1)) if (x && ['reveal', 'play_from_zone', 'tuck'].includes(x.op)) try { Object.defineProperty(x, 'rdBy', { value: 'exile', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+      return set('evt_spell', { storm: true, marks: true }); }
+    return set('evt_spell'); }   // (T326 Eye of the Storm: the words carry the head)
   // T326: "When you cast this spell from anywhere other than exile, exile it with three time counters on it. It gains suspend."
   // (Rory Williams): its own cast trigger exiles the spell from the stack with that many time counters (evt_spell, rd.time)
   { const tm = a && a.trigger && a.trigger.event === 'cast_spell' && /^when you cast this spell\b/.test(lc(a.text || '').replace(/^[^—]*—\s*/, '')) && /^exile it with (an?|one|two|three|four|five|six|\d+) time counters? on it$/.exec(w);
     if (tm && num(tm[1] === 'an' ? 'a' : tm[1]) > 0) return set('evt_spell', { time: num(tm[1] === 'an' ? 'a' : tm[1]) }); }
+  // e3 (All Hallow's Eve): "Exile All Hallow's Eve with two scream counters on it." (its static words, run as the spell resolves): the
+  // spell exiles itself with that many counters of that kind (rd.counters; Game#resolve puts them on), the put_counter beside it is this one's
+  { const km = isSpellCard && /^exile (.+) with (an?|one|two|three|four|five|six|\d+) ([a-z]+) counters? on it$/.exec(w);
+    if (km && km[3] !== 'time' && (km[1] === 'this spell' || km[1] === lc(def.name)) && num(km[2] === 'an' ? 'a' : km[2]) > 0) {
+      for (const x of (a && a.effects) || []) if (x && x.op === 'put_counter' && x !== e && lc(String(x.counter || x.counter_kind || x.kind || '')) === km[3]) x.rdBy = 'exile';
+      return set('self_spell', { counters: { kind: km[3], n: num(km[2] === 'an' ? 'a' : km[2]) } });
+    } }
   // T196: "Exile Inspiring Refrain / Venture Forth with three time counters on it" (an instant or sorcery with suspend): this
   // spell goes to exile as it resolves (not to the graveyard) with that many time counters (rd.time; game.js puts them on as
   // it moves). The data's put_counter after it is this one's (rdBy): before, it put the counters on the cards just exiled
@@ -405,21 +503,23 @@ function classify(e, rd, w, at, def, a) {
       const n = rd.n || (nm ? num(nm[1]) : nn ? num(nn[1]) : 1);
       // T323: "target creatures from the battlefield and/or creature cards from graveyards" (Angel of Serenity): each target is
       // a creature on the battlefield or a creature card in a graveyard (rd.bfToo; before, only graveyards were looked at)
-      return set('gy_target', Object.assign({ gy, n: n || 1, nX: !!(nm && nm[1] === 'x') || !!(nn && nn[1] === 'x'), anyNumber: /\bany number of target\b/.test(w) }, lastSubOf(w, f), (/\btarget [a-z ]*creatures? from the battlefield and\/or creature cards? from graveyards\b/.test(w) || /\btarget creature from the battlefield or creature card from a graveyard\b/.test(w)) ? { bfToo: true } : {}));
+      return set('gy_target', Object.assign({ gy, n: n || 1, nX: !!(nm && nm[1] === 'x') || !!(nn && nn[1] === 'x'), anyNumber: /\bany number of target\b/.test(w) }, /\bup to that many target\b/.test(w) ? { thatMany: true } : {}, lastSubOf(w, f), /\btarget [a-z ]*cards? with mana value x from\b/.test(w) && !/\bmana value x\b/.test(lc((f && f.text) || '')) ? { mvX: true } : {}, (/\btarget [a-z ]*creatures? from the battlefield and\/or creature cards? from graveyards\b/.test(w) || /\btarget creature from the battlefield or creature card from a graveyard\b/.test(w)) ? { bfToo: true } : {}));
     } }
 
   // cascade's and discover's own reminder text (702.85a, 701.57a): the keyword does the exiling and the casting itself
   // K4: discover spelled out by the data as three steps (Chimil, Daring Discovery: this exile, "cast it without paying its mana
   // cost or put it into your hand", "put the rest on the bottom in a random order"), with no discover effect of its own: this
   // exile runs the discover (effects.js, rd.runs, rd.n), and the two steps after it are claimed (rdBy 'discover').
-  { const dm = /^exile cards from the top of your library until you exile a nonland card with mana value (\d+) or less$/.exec(w.trim());
+  // (c5c34c Ashaya's Enduring Bond: "Discover X, where X is the amount of mana spent to cast this spell" spelled out "… with that mana value
+  // or less", the X the exile's own amount: n 'x', effects.js reads e.n)
+  { const dm = /^exile cards from the top of your library until you exile a nonland card with mana value (\d+) or less$/.exec(w.trim()) || (e.n && e.n.kind === 'x' && /^exile cards from the top of your library until you exile a nonland card with that mana value or less$/.test(w.trim()) ? [w, 'x'] : null);
     if (dm && a && Array.isArray(a.effects)) {
       const es = a.effects, i = es.indexOf(e), PZ = require('./play_from_zone');
       const own = es.some(x => x && x !== e && ((x.op === 'play_from_zone' && /\bdiscover\b/i.test(String(x.text || ''))) || (x.op === 'search_library' && /^discover\b/i.test(String(x.text || '')))));
       const pz = es[i + 1], tk = es[i + 2];
       if (!own && i >= 0 && pz && pz.op === 'play_from_zone' && /^cast it without paying its mana cost or put it into your hand\.?$/i.test(String(pz.text || '').trim()) && tk && tk.op === 'tuck' && /^(?:then )?put the rest on the bottom (?:of your library )?in a random order\.?$/i.test(String(tk.text || '').trim())) {
         pz.rdBy = 'discover'; tk.rdBy = 'discover'; void PZ;
-        return set('by', { by: 'discover', runs: true, n: +dm[1] });
+        return set('by', { by: 'discover', runs: true, n: dm[1] === 'x' ? 'x' : +dm[1] });
       }
     } }
   // T326 (Hurl into History: "Counter target artifact or creature spell. Discover X, where X is that spell's mana value."): the
@@ -464,6 +564,9 @@ function classify(e, rd, w, at, def, a) {
     // you put the rest into your hand. That opponent may cast the exiled card without paying its mana cost.": the opponent's pick
     // (effects.js 'allure'; read/play_from_zone.js 'allure_cast' is the cast)
     if (/^an opponent exiles a nonland card from among them$/.test(w) && pvTop && ALLURE.test(at)) return set('allure', { dropText: true });
+    // c5c34c (Portent of Calamity): "For each card type, you may exile a card of that type from among them.": as many of the
+    // revealed cards as have card types apart (one type each; effects.js exile 'per_type', ctx.exiledWayN for the "four or more")
+    if (/^for each card type, you may exile a card of that type from among them$/.test(w) && pvTop && PORTENT.test(at)) return set('per_type', { dropText: true });
     if (/\bfrom among them$/.test(w) && !/^exile the top\b/.test(w)) { rd.unread = 'exile from among the cards looked at: ' + w; return set('unread'); } }
   // the top of a library
   if (from === 'library' || /\b(?:the )?top (?:\w+ )?(?:cards?|half) of (?:your|their|his or her|its owner's|that player's|target player's|target opponent's|each player's|each opponent's|an opponent's) library\b|\bcards from the top of (?:your|their|each player's) library\b/.test(w)) {
@@ -476,6 +579,9 @@ function classify(e, rd, w, at, def, a) {
     // T326 (Breeches, Brazen Plunderer): "Whenever one or more Pirates you control deal damage to your opponents, exile the top card of
     // each of those opponents' libraries": only the opponents that damage was dealt to (effects.js exilePlayers 'damaged')
     if (/\beach of those opponents'? libraries\b/.test(w) && /\bdeals? (?:combat )?damage to (?:your opponents|one or more (?:of your )?opponents)\b/.test(at)) whose = 'damaged';
+    // trip3 (The Ruinous Powers): "choose an opponent at random. Exile the top card of that player's library": that opponent chosen at
+    // random as it resolves, no target (effects.js exile 'library' whose 'random_opp': randomPick, the game's rng)
+    if ((whose === 'that' || whose === 'target') && /^(?:[^.]*, )?choose an opponent at random\. exile the top card of that player'?s library$/.test(w)) whose = 'random_opp';
     const look = /exile one of them/.test(w) ? (num((/\bthe top (\w+) cards\b/.exec(at) || [])[1]) || 4) : null;
     // (T2: "Exile all cards from target player's library", Jace, the Mind Sculptor's -12: every card, not one)
     const all = /^(?:then )?(?:you may )?exile all (?:the )?cards from (?:your|their|target (?:player|opponent)'?s|that player'?s|each (?:player|opponent)'?s) library$/.test(w) || /^that player exiles all cards from their library$/.test(w) || undefined;   // (T326, Thought Lash)
@@ -539,7 +645,8 @@ function classify(e, rd, w, at, def, a) {
     { const dm = /^if its controller has more than (\w+) cards? in (?:their )?hand, (?:they|that player) exiles? cards from their hand equal to the difference$/.exec(w);
       if (dm && num(dm[1]) != null) return set('hand', { dropText: true, whose: 'about', chooser: 'owner', downTo: num(dm[1]), n: 1 }); }
     const theirsAt = /\btarget (?:opponent|player)\b/.test(at) && /\b(?:from it|their hand|that player's hand|target opponent's hand|target player's hand)\b/.test(w + ' ' + at);
-    const whose = who === 'target_opponent' || who === 'target_player' || theirsAt ? 'target'
+    const whose = who === 'each_player' && /^each player exiles? (?:a|one|two|three) cards? from their hand$/.test(w) ? 'each_player'   // c5 (Mind Swords): each player, from their own hand, their choice (effects.js exilePlayers)
+      : who === 'target_opponent' || who === 'target_player' || theirsAt ? 'target'
       : who === 'each_opponent' ? 'each_opponent' : /\bthat player'?s hand\b|\bfrom it\b|^(?:then )?that player exiles?\b[^.]*\btheir hand\b/.test(w) ? 'that' : 'you';   // (e2 Ashiok, Nightmare Muse: "then that player …")
     // T82: another player named as the one who exiles from "their hand" ("that source's controller exiles a card from their
     // hand", Rona, Tolarian Obliterator) is not this player's hand: not read, never your own; "at random" is not read either
@@ -564,6 +671,10 @@ function classify(e, rd, w, at, def, a) {
       const L = ((a && a.effects) || []).filter(y => y && y !== e), dr = L.find(y => y.op === 'draw'), dc = L.find(y => y.op === 'discard'), rt = L.find(y => y.op === 'return_from_gy' || (y.op === 'play_from_zone' && y.zone_from === 'exile' && y.zone_to === 'hand'));   // (e2 Memory Jar: the return filed as a play_from_zone)
       if (dr && dc && rt && L.length === 3) { for (const y of L) Object.defineProperty(y, 'rdBy', { value: 'exile', configurable: true, writable: true, enumerable: false });
         return set('jar', { dropText: true, faceDown: true, n: 7 }); } }
+    // T326 (Rona, Tolarian Obliterator: "Whenever a source deals damage to Rona, that source's controller exiles a card from their hand
+    // at random."): on a damage trigger, the player who controls the source that dealt it (effects.js exilePlayers 'source_ctl': the
+    // event's damage records)
+    if (/^that source'?s controller exiles a card from their hand at random$/.test(w) && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'dealt_damage') return set('hand', { dropText: true, whose: 'source_ctl', chooser: 'owner', n: 1, random: true });
     if (whose === 'you' && /^(?!you\b)[a-z' ]+? exiles?\b[^.]*\btheir hand\b/.test(w)) { rd.form = 'unread'; rd.unread = 'who exiles from their hand: ' + w; return rd; }
     // e2 (Crabomination): "target opponent exiles …, and a card at random from their hand": one card of that hand at random (effects.js exile 'hand' rd.random)
     if (whose !== 'you' && /^(?:(?:target opponent|that player|each opponent) exiles? )?(?:and )?a card at random from their hand$/.test(w)) return set('hand', { dropText: true, whose, chooser: 'owner', n: 1, random: true });
@@ -573,7 +684,11 @@ function classify(e, rd, w, at, def, a) {
     // as the discard's Blackmail wording); the reveal before it is this one's (read/reveal.js by 'exile')
     { const rv = /^you choose one of those cards\. that player exiles it$/.test(w) && whose !== 'you' && /\breveals (a|one|two|three|four|x|a number of) cards? from their hand\b/.exec(at);
       if (rv) return set('hand', { dropText: true, whose, chooser: 'you', n: 1, revealN: rv[1] === 'x' || rv[1] === 'a number of' ? null : num(rv[1]) }); }
-    const chooser = whose === 'you' ? 'owner' : /\byou choose\b|^you may exile a\b/.test(w) || /\byou choose\b|\blook at target opponent's hand\b/.test(at) ? 'you' : 'owner';
+    // c5 (Vizkopa Confessor): "pay any amount of life. Target opponent reveals that many cards from their hand. You choose one of them
+    // and exile it.": that player reveals that many (their pick), you choose among those (as Taster of Wares; the amount is the reveal's
+    // "that many", the life paid: effects.js rd.revealN null)
+    if (/^you choose one of them and exile it$/.test(w) && whose !== 'you' && /\bpay any amount of life\. target opponent reveals that many cards from their hand\. you choose one of them and exile it\b/.test(at)) return set('hand', { dropText: true, whose, chooser: 'you', n: 1, revealN: null });
+    const chooser = whose === 'you' ? 'owner' : /\byou choose\b|^you may exile a\b|^(?:if you do, )?choose an? [a-z ,]+ card from it and exile that card$|^for each opponent, exile an? [a-z ]+ card they revealed this way\b/.test(w) || /\byou choose\b|\blook at target opponent's hand\b/.test(at) ? 'you' : 'owner';
     const nm = /\bexiles? (\w+) cards?\b/.exec(w);
     const until = rd.until || (/\buntil (?:this|~)(?!\w)[a-z ]*? leaves the battlefield\b/.test(at) && /\bexile\b[^.]*\buntil\b/.test(at) ? 'leaves' : null);
     return set('hand', { dropText: /^(?:(?:a|an|one|two|three|that) )?(?:nonland |nonartifact, nonland |instant or sorcery |creature )?cards? (?:you choose|of their choice|from it)?$|^(?:a|an) nonland card$/.test(lc(f.text)) || !f.text || /^that player exiles (?:a|one) card from their hand\.?$/.test(lc(f.text)), whose, chooser, imprint, n: rd.n || (nm ? num(nm[1]) : null) || 1, anyNumber: /\bany number of cards\b/.test(w), all: /\bexile all (?:the )?cards from\b/.test(w), until, nonland: /\bnonland\b/.test(w + ' ' + lc(f.text)) });
@@ -590,6 +705,8 @@ function classify(e, rd, w, at, def, a) {
       : who === 'each_opponent' || /\beach opponent'?s graveyard\b/.test(w) ? 'each_opponent'
       : who === 'target_player' || who === 'target_opponent' || /\btarget (?:player|opponent)'?s graveyard\b/.test(w) ? 'target'
       : /\bthat player'?s graveyard\b/.test(w) ? 'that'
+      // c5c34c (Soundwave, Sonic Spy): "whenever … deal combat damage to a player, exile target … from their graveyard": the damaged player's
+      : /\bfrom their graveyard\b/.test(w) && /^whenever [^,]*\bdeals? combat damage to a player\b/.test(at) ? 'that'
       : /\bdefending player'?s graveyard\b/.test(w) ? 'defending'          // T326 (Blue Mage's Cane): filter.js defendingGame (effects.js exilePlayers0)
       : f.controller === 'opp' || /\ban opponent'?s graveyard\b/.test(w) ? 'opp'
       : /\bfrom a graveyard\b/.test(w) ? 'any' : 'you';                       // "a card from a graveyard": any player's, yours too
@@ -618,8 +735,8 @@ function classify(e, rd, w, at, def, a) {
     // T326: "target instant or sorcery card from defending player's graveyard" (Blue Mage's Cane): the filter's words end with
     // the graveyard this reading names (whose); the qualifier is the rest (rd.qual, as "at random" above)
     // (T326 Hama, the Bloodbender: "up to one noncreature, nonland card from that player's graveyard", whose 'that', the same)
-    if (!rd.ownQual && ((whose === 'defending' && /\s*\bfrom defending player'?s graveyard$/.test(lc(f.text))) || (whose === 'that' && /\s*\bfrom that player'?s graveyard$/.test(lc(f.text))))) {
-      const qt = lc(f.text).replace(/\s*\bfrom (?:defending|that) player'?s graveyard$/, '').replace(/^(?:an? |one )?(?:card|cards)$/, '').trim(), q = qt ? require('./filter').qualifierUnread(Object.assign({}, f, { text: qt })) : null;
+    if (!rd.ownQual && ((whose === 'defending' && /\s*\bfrom defending player'?s graveyard$/.test(lc(f.text))) || (whose === 'that' && /\s*\bfrom (?:that player'?s|their) graveyard$/.test(lc(f.text))))) {
+      const qt = lc(f.text).replace(/\s*\bfrom (?:(?:defending|that) player'?s|their) graveyard$/, '').replace(/^(?:an? |one )?(?:card|cards)$/, '').trim(), q = qt ? require('./filter').qualifierUnread(Object.assign({}, f, { text: qt })) : null;
       if (q) { rd.unread = 'qualifier: ' + q; return set('unread'); }
       rd.qual = qt || null; rd.ownQual = true;
     }
@@ -633,6 +750,9 @@ function classify(e, rd, w, at, def, a) {
 
   // several zones at once ("search … graveyard, hand, and library", "from their graveyard or hand", "a permanent or a card from
   // your hand"): not one zone's exile
+  // trip3 (Nicol Bolas, Dragon-God): "Each opponent exiles a card from their hand or a permanent they control.": each opponent's own pick
+  // of either (effects.js exile 'hand_or_perm')
+  if (/^each opponent exiles a card from their hand or a permanent they control$/.test(w)) return set('hand_or_perm', { whose: 'each_opponent', ownQual: true });
   if (/\b(?:graveyard|hand|library),? (?:hand,? )?(?:and|or) (?:library|hand|graveyard)\b|\bor a (?:card|permanent)\b[^.]*\b(?:hand|graveyard|control)\b|\bfrom (?:the battlefield|exile) and\b|\band (?:all )?(?:cards from )?(?:all )?graveyards\b/.test(w)) { rd.unread = w; return set('unread'); }
   if (/^(?:you may )?exile (?:all |each |target |up to \w+ target |\w+ )?[^.]*\bcards?\b[^.]*\bfrom\b[^.]*\b(?:graveyards?|hand|library)\b/.test(w)) { rd.unread = w; return set('unread'); }
   // T326: "Target opponent exiles a creature or planeswalker they control with the greatest mana value among creatures and
@@ -677,6 +797,9 @@ function classify(e, rd, w, at, def, a) {
   // battlefield."): the tokens this permanent's own abilities made while it was on the battlefield (Game#createToken madeBySrc;
   // effects.js exile 'src_tokens'), only in a leaves-the-battlefield trigger of a card that makes tokens
   // (T326, Dance of Many: "create a token that's a copy of target nontoken creature" … "exile the token": one token, a copy)
+  // T326 (Tetravus): "you may exile any number of tokens created with this creature": the tokens this source made in its stint on the
+  // battlefield (effects.js exile 'src_tokens_any', o.madeBySrc), as many as its controller chooses (ctx.amount for "that many")
+  if (/^you may exile any number of tokens created with (?:this creature|~)$/.test(w)) return set('src_tokens_any', { may: true });
   if (/^exile (?:those|the) tokens?(?: when .+ leaves the battlefield)?$/.test(w) && a && a.trigger && a.trigger.event === 'ltb' && def && (def.abilities || []).some(x => x && x.trigger && x.trigger.event === 'etb' && (x.effects || []).some(y => y && (y.op === 'create_token' || (y.op === 'copy_permanent' && /\bcreate an? token\b/i.test((y.text || '') + ' ' + (x.text || ''))))))) return set('src_tokens');
   // T326 (Zuko, Conflicted): "Exile Zuko, then return him to the battlefield under an opponent's control": this permanent, back on an
   // opponent's battlefield (effects.js exile 'self_to_opp'; its gain_control is this reading's, read/gain_control.js)
@@ -685,6 +808,15 @@ function classify(e, rd, w, at, def, a) {
     if (re.test(w) && def && def.isPermanent !== false) return set('self_to_opp'); }
   // permanents on the battlefield
   const blinkWords = /\breturn (?:it|that card|those cards|them|the exiled cards?)\b[^.]*\bto the battlefield\b/.test(w);
+  // e3 (Tawnos's Coffin): "Exile target creature and all Auras attached to it. Note the number and kind of counters that were on that
+  // creature. When this artifact leaves the battlefield or becomes untapped, return that exiled card …": the creature (its target) with
+  // its Auras, its counters noted (effects.js exilePermanents rd.coffin: src.coffinRec); the Aura sentence is that one's
+  { const cof = /\bexile target creature and all auras attached to it\. note the number and kind of counters that were on that creature\. when this artifact leaves the battlefield or becomes untapped, return that exiled card to the battlefield under its owner'?s control tapped with the noted number and kind of counters on it\. if you do, return the other exiled cards to the battlefield under their owner'?s control attached to that permanent\b/.test(lc((def && def.text) || ''));
+    if (cof && /^and all auras attached to it\. note the number and kind of counters that were on that creature$/.test(w)) { rd.by = 'exile'; return set('by'); }
+    if (cof && !w && a && a.kind === 'activated' && e.target && e.target.object) rd.coffin = true; }
+  // e3 (The Best of Both Worlds): "Exile the Borg assimilated with this Saga, then return it …": the permanent this source assimilated
+  // (o.assimWith, effects.js gain_control rd.borg)
+  if (/^exile the borg assimilated with (?:this saga|~), then return it to the battlefield under its owner'?s control$/.test(w)) return set('permanent', { blinkWords, anaphor: 'assimWith', targets: false, theirs: false, thatPlayer: false, xTargets: false });
   const anaphor = /^(?:you may )?exile (?:that creature|that land|that artifact|that enchantment|that permanent)\b/.test(w) ? 'that' : /^(?:you may )?exile (?:it|them)\b/.test(w) || /^then exile them again$/.test(w) ? 'it' : null;   // (e2: "then exile them again", Lae'zel's Acrobatics: what the return before it put back)
   if (f.types || f.or_self || f.all || f.sub || f.controller || f.text || who === 'any' || from === 'battlefield' || anaphor || /^(?:you may )?exile (?:target|another target|other target|up to|all|each|any number|two target|three target|x target)\b/.test(w))
     // e2 (Fortune, Velvet Repo Man): "exile it and up to one creature that saddled it this turn": this permanent and, at your

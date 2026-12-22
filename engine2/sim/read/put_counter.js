@@ -87,6 +87,8 @@ function modOf(t) {
   else if (/\bthree times that many\b/.test(res)) { op = 'mult'; k = 3; }
   else if (/\bthat many plus (one|two|1|2)\b/.test(res)) { op = 'add'; k = numOf(/\bthat many plus (one|two|1|2)\b/.exec(res)[1]); }
   else if (/\bhalf that many\b/.test(res) && /\brounded down\b/.test(t)) { op = 'half'; k = 2; }
+  // t326 (Vizier of Remedies): "that many -1/-1 counters minus one are put on it instead": one fewer (none below zero)
+  else if (/\bthat many (?:[+-]\d\/[+-]\d |[a-z]+ )?counters minus one\b/.test(res)) { op = 'add'; k = -1; }
   else return null;
   const mod = { op, k, kinds: null, perm: null, owner: 'you', players: null, putter: null, effectOnly: /^if an effect would put\b/.test(head), modularOnly: /^if a modular triggered ability\b/.test(head) };
   if (/^if you would\b/.test(head)) mod.putter = 'you';
@@ -202,6 +204,28 @@ function read(e, a, def, where, ptext, prev) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = e.rd = { key, form: 'put', kind: null };
   const t0 = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
+  // T326 (Giant Oyster): "… target tapped creature doesn't untap …, and at the beginning of each of your draw steps, put a -1/-1 counter on
+  // that creature" under "for as long as this creature remains tapped": a mark on that creature (effects.js put_counter 'drain_draw';
+  // Game#drainDraw puts the counter in each of this player's draw steps while the source stays tapped)
+  if (e.condition && /^at the beginning of each of your draw steps, for as long as (?:this creature|~) remains tapped$/.test(lc(String(e.condition.text || '').trim()).replace(/[.,]$/, '')) && e.counter_kind && (!t0 || /^put an? \S+ counter on that creature$/.test(t0)) && /\bat the beginning of each of your draw steps, put an? \S+ counter on that creature\b/.test(lc(at))) {
+    rd.form = 'drain_draw'; rd.kind = lc(e.counter_kind); rd.condRead = true; return rd;
+  }
+  // t326 (Sanctum Lurker): "empower Jace N" (the data: create a Jace planeswalker token if you don't control one, then loyalty counters on
+  // "a Jace token you control"): your Jace token (effects.js counterOnto 'empower')
+  if (e.counter_kind && lc(e.counter_kind) === 'loyalty' && /\bempower ([a-z]+) \d+\b/.test(lc(at)) && e.target && e.target.object && e.target.object.token && (e.target.object.sub || []).map(lc).includes(/\bempower ([a-z]+) \d+\b/.exec(lc(at))[1])) {
+    rd.kind = 'loyalty'; rd.onto = 'empower'; rd.empowerSub = /\bempower ([a-z]+) \d+\b/.exec(lc(at))[1]; return rd; }
+  // c5c34c (Takklemaggot): "At the beginning of the upkeep of enchanted creature's controller, put a -0/-1 counter on that creature.": the
+  // creature it enchants (effects.js counterOnto 'host')
+  if (a && a.kind === 'triggered' && /^at the beginning of the upkeep of enchanted creature'?s controller, put an? [^ ]+ counter on that creature\.?$/.test(lc(a.text || '').trim()) && e.target && e.target.object && /^that creature$/i.test(String(e.target.object.text || '').trim())) {
+    rd.kind = lc(e.counter_kind || ''); rd.onto = 'host'; return rd; }
+  // c5c34c (Chief Montgomery Scott): "You may put a creature or Spacecraft card from your hand onto the battlefield. It enters with X
+  // additional +1/+1 counters on it if it's a creature and X additional charge counters on it if it's a Spacecraft": the card put
+  // (ctx.last), each kind only for its type (rd.lastType; the data's condition is that type: read here)
+  if (!t0 && !(e.target && e.target.who) && /\byou may put a creature or spacecraft card from your hand onto the battlefield\. it enters with x additional \+1\/\+1 counters on it if it'?s a creature and x additional charge counters on it if it'?s a spacecraft\b/.test(lc(at))) {
+    const k = lc(e.counter_kind); rd.kind = k; rd.onto = 'last'; rd.lastType = k === '+1/+1' ? 'creature' : k === 'charge' ? 'spacecraft' : null; rd.condRead = true; return rd; }
+  // c5c34c (The Parting of the Ways I): "For each nonland card exiled this way, put a number of time counters on that card equal to its
+  // mana value.": each nonland card this ability exiled (effects.js put_counter 'per_exiled_mv'; the grant after it: ctx.suspendOnly)
+  if (/^for each nonland card exiled this way, put a number of time counters on that card equal to its mana value$/.test(t0)) { rd.form = 'per_exiled_mv'; rd.kind = 'time'; rd.nonland = true; rd.condRead = true; return rd; }
   // T326 (Aegis of the Legion: "Whenever equipped creature mentors a creature, put a shield counter on that creature."): the
   // mentored creature (the 'mentors' event's object), not a target (effects.js put_counter evt_obj)
   if (a && a.kind === 'triggered' && /^whenever equipped creature mentors a creature, put an? [a-z0-9+\/-]+ counter on that creature\.?$/.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim())) { rd.form = 'evt_obj'; rd.kind = lc(e.counter_kind); return rd; }
@@ -210,6 +234,10 @@ function read(e, a, def, where, ptext, prev) {
   { const m = /^roll (one|two|three|four|five|six|\d+) six-sided dice and store those results on it$/.exec(t0);
     if (m) { rd.form = 'store_dice'; rd.n = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }[m[1]] || +m[1]; return rd; } }
   if (/^(?:you may )?reroll any number of this creature'?s stored results$/.test(t0)) { rd.form = 'reroll_stored'; return rd; }
+  // e3e415 (Dismantle): "If that artifact had counters on it, put that many +1/+1 counters or charge counters on an artifact you
+  // control": as many as the destroyed artifact had as it last existed (ctx.last, lastCounters), of one kind the controller picks
+  // (the AI: +1/+1 on a creature, else charge), on an artifact of theirs (effects.js put_counter 'had_n_either')
+  if ((/^put that many \+1\/\+1 counters or charge counters on an artifact you control$/.test(t0) || (!t0 && /\bput that many \+1\/\+1 counters or charge counters on an artifact you control\b/.test(lc(at)))) && /\bif that artifact had counters on it\b/.test(lc(at))) { rd.form = 'had_n_either'; rd.kinds = ['+1/+1', 'charge']; rd.condRead = true; return rd; }
   // e2 (Case of the Stashed Skeleton): "create a 2/1 black Skeleton creature token and suspect it" filed as a put_counter of kind
   // 'suspect': no counter, the suspect designation (701.60) on the token the step before it made (effects.js put_counter 'suspect_made')
   if (lc(e.counter_kind) === 'suspect' && /^suspect (?:it|them)$/.test(t0) && ((prev || (a && Array.isArray(a.effects) ? a.effects[a.effects.indexOf(e) - 1] : null)) || {}).op === 'create_token') { rd.form = 'suspect_made'; return rd; }
@@ -232,10 +260,15 @@ function read(e, a, def, where, ptext, prev) {
     if (m) { rd.form = 'time_target'; rd.kind = 'time'; rd.ownQual = true; rd.n = m[1] === 'x' ? 'x' : { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]] || +m[1]; return rd; } }   // (T326 x: Timecrafting, X as paid)
   // T326: infect / wither's own reminder (Blight Mamba: the data filed "Infect" as a replacement with its two counters): the keyword
   // is the engine's (Game damage: -1/-1 and poison counters, 702.90 / 702.80), not these effects
+  // c5c34c (Skeleton Scavengers): "When it regenerates this way, put a +1/+1 counter on it": the regeneration shield's (read/regenerate.js thenCounter)
+  if (e.condition && /^when it regenerates this way$/i.test(String(e.condition.text || '').trim()) && a && a.kind === 'activated' && /:\s*regenerate (?:this creature|~|[^.]+)\. when it regenerates this way, put a \+1\/\+1 counter on it\.?$/i.test(String(a.text || '').trim())) { rd.form = 'by'; rd.by = 'regenerate'; rd.condRead = true; return rd; }
   if (a && a.kind === 'replacement' && /^(infect|wither)\.?$/.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has(lc(at).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''))) { rd.form = 'by'; rd.by = 'keyword:' + lc(at).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''); return rd; }
   // T326 (Thromok the Insatiable: "Devour X, where X is the number of creatures devoured this way" filed as a replacement with its
   // reminder's counters): the keyword's (read/keyword.js devour param 'devoured', Game#_entered: X times X), not this effect
   if (a && a.kind === 'replacement' && /^devour x, where x is the number of creatures devoured this way\.?$/.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has('devour')) { const K = require('./keyword').kw(def, 'devour'); if (K && K.param === 'devoured') { rd.form = 'by'; rd.by = 'keyword:devour'; return rd; } }
+  // trip3 (Thunder-Thrash Elder: "Devour 3" filed as a replacement with its reminder's counters): the keyword's (read/keyword.js
+  // devour, Game#_entered: N counters per creature devoured), not this effect
+  if (a && a.kind === 'replacement' && def && def.keywords && def.keywords.has && def.keywords.has('devour')) { const dm = /^devour (\d+)\.?$/.exec(lc(at).replace(/\s*\([^)]*\)/g, '').trim()), K = dm && require('./keyword').kw(def, 'devour'); if (K && K.param === +dm[1]) { rd.form = 'by'; rd.by = 'keyword:devour'; return rd; } }
   // T227: "put two +1/+1 counters on it at the beginning of the next end step" (Protean Hydra) with no condition of the data's to
   // delay it: a delayed trigger (603.7) made as this resolves, rd.later 'end' | 'yourEnd' (effects.js put_counter later())
   const lm = !e.condition && / at the beginning of (the|your) next end step$/.exec(t0);
@@ -245,6 +278,8 @@ function read(e, a, def, where, ptext, prev) {
   const kind = rd.kind = kindOf(e, t || aw) || null;
   const who = (e.target && e.target.who) || null;
   if (e.n && /^the number of colors it is$/i.test(String((e.n.of && e.n.of.text) || e.n.formula || '').trim())) rd.perObj = true;   // T326: each target's own (Jared Carthalion)
+  // c5c34c (Canopy Gargantuan): "on each other creature you control equal to that creature's toughness": each one's own
+  if (e.n && e.target && e.target.object && e.target.object.all && /^that creature'?s (?:power|toughness)$/i.test(String((e.n.of && e.n.of.text) || e.n.formula || '').trim())) rd.perObj = true;
   let obj = (e.target && e.target.object) || null;
   // T326: "Choose target creature, then choose another target creature for each time this spell was kicked" (Strength of the
   // Tajuru, multikicker): the words are a count, one target plus one per kick (601.2c), not a qualifier: rd.kickedN, played by
@@ -272,6 +307,9 @@ function read(e, a, def, where, ptext, prev) {
   // data gave the counter its own target, so a second, different pick was made. "Each of them" / "those creatures" are the
   // previous effect's targets (608.2b: only those still legal), no target of its own.
   if (prev && /^(?:tap|untap|put_counter)$/.test(prev.op) && prev.target && prev.target.n_targets && e.target && e.target.n_targets && /\bon (?:each of )?(?:them|those (?:creatures|permanents))$/.test(t)) rd.onPrev = true;
+  // trip3 (Valgavoth's Onslaught): "then put X +1/+1 counters on each of those creatures" after "Manifest dread X times": the manifested
+  // creatures (effects.js ctx.blinked), not the data's object
+  if (prev && prev.op === 'repeat_for_each' && /^manifest dread (?:x|a|one|two|three|four|five|\d+) times$/i.test(String(prev.text || '').trim()) && /^(?:then )?put [^.]* counters? on each of those creatures\.?$/.test(t)) { rd.anaphor = 'blinked'; rd.blinkedAll = true; }
   // T326: "Create a 1/1 Squirrel token. Put a +1/+1 counter on that token …" (Animal Friend's granted trigger): no words of its own,
   // the object "that token": what the create_token before it made (effects.js put_counter anaphor 'made': ctx.last)
   if (prev && prev.op === 'create_token' && !t && obj && /^(?:that token|those tokens)$/i.test(String(obj.text || '').trim()) && !(e.target && e.target.n_targets)) rd.anaphor = 'made';
@@ -306,6 +344,12 @@ function read(e, a, def, where, ptext, prev) {
   // T97: "exile it with a hit counter on it" (Mari, the Killing Quill): the data's counter step after the exile, no target: the
   // card that exile just exiled (effects.js exIt, ctx.last)
   if (prev && prev.op === 'exile' && !text && kind && !obj && new RegExp('\\bexile (?:it|that card|that creature) with an? ' + kind.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + ' counter on it\\b').test(aw)) rd.inExile = true;
+  // c5 (Flamewar, Streetwise Operative): "exile that many cards from the top of your library face down. Put an intel counter on each
+  // of them.": one counter on each card that exile just exiled (effects.js exIt); the data's amount was the words "each of them"
+  if (prev && prev.op === 'exile' && kind && (formula === 'each of them' || e._exEach) && /^put an? [a-z+\/0-9-]+ counter on each of them\.?$/.test(lc(String(e.text || '')).trim()) && /\bexile [^.]*\bcards? from the top of your library(?: face down)?\. put an? [a-z+\/0-9-]+ counter on each of them\b/.test(aw)) { rd.inExile = true; rd.exEach = true; e.n = { kind: 'fixed', value: 1 }; e._exEach = true; }   // (e._exEach: the key changes with the amount, so the next read sees it)
+  // c5c34c (Pako, Arcane Retriever: "exile the top card of each player's library and put a fetch counter on each of them"): one on
+  // each card that exile just exiled (effects.js exIt); the data's target was each player, and no counter was put
+  if (prev && prev.op === 'exile' && kind && /^and put an? [a-z+\/0-9-]+ counter on each of them\.?$/.test(lc(String(e.text || '')).trim()) && /\bexile the top card of each player'?s library and put an? [a-z+\/0-9-]+ counter on each of them\b/.test(aw)) { rd.inExile = true; rd.exEach = true; if (!e.n) e.n = { kind: 'fixed', value: 1 }; }
   // T326: "Put four time counters on each of those cards that has suspend" (Ecstatic Beauty): of the cards just exiled, only those
   // with suspend (Game#hasSuspend; the data's condition is that qualifier: effects.js rd.hasSuspend)
   if (kind === 'time' && /^put (?:a|one|two|three|four|five|six|\d+) time counters? on each of those cards that has suspend$/.test(t) && e.condition && /^each of those cards that has suspend$/.test(lc(String(e.condition.text || '').trim()))) { rd.hasSuspend = true; rd.condRead = true; }
@@ -317,9 +361,35 @@ function read(e, a, def, where, ptext, prev) {
     if (!(e.target && e.target.object && e.target.object.all)) { rd.unread = 'each creature target player controls: ' + text; return rd; }
   }
 
+  // T326 (Dismantle: "Destroy target artifact. If that artifact had counters on it, put that many +1/+1 counters or charge counters on an
+  // artifact you control."): as many counters as it last had (its lastCounters), of one of the two kinds, on an artifact of yours chosen
+  // as it resolves (not a target; effects.js 'died_ctrs')
+  if (lc(e.counter_kind) === '+1/+1 or charge' && e.n && /^that many$/i.test(String(e.n.formula || '').trim()) && a && Array.isArray(a.effects)
+    && a.effects.some(x => x && x.op === 'branch' && (x.sub || []).includes(e) && /^if that artifact had counters on it$/i.test(String((x.condition && x.condition.text) || '').trim()))
+    && e.target && e.target.object && (e.target.object.types || []).join() === 'artifact' && e.target.object.controller === 'you' && !e.target.n_targets) {
+    rd.form = 'died_ctrs'; rd.choiceKinds = ['+1/+1', 'charge']; rd.kind = '+1/+1'; return rd;
+  }
+  // T326 (Rampaging Geoderm: "target attacking creature gets +1/+1 until end of turn. If it's attacking a battle, put a +1/+1 counter on
+  // it instead."): "it" in the branch that replaces the targeted effect before it is that effect's one target (anaphor 'prev')
+  if (!rd.anaphor && /^put (?:a|an|one|two|three|\d+) [^.]*?counters? on it instead$/.test(t) && a && Array.isArray(a.effects)) {
+    const bi = a.effects.findIndex(x => x && x.op === 'branch' && (x.sub || []).includes(e)), pe = bi > 0 ? a.effects[bi - 1] : null;
+    if (pe && pe.target && pe.target.n_targets === 1 && !pe.target.up_to && !(e.target && e.target.n_targets)) { rd.anaphor = 'prev'; Object.defineProperty(rd, 'prevE', { value: pe, enumerable: false, configurable: true }); }
+  }
   // T326 (Fishing Pole: a granted '{1}, {T}, Tap Fishing Pole: Put a bait counter on Fishing Pole.'; the data's object "the Equipment
   // granting this ability"): the permanent that grants it (ctx.granter), not the one that has it
   if (!rd.anaphor && obj && /^the (?:equipment|aura|permanent) granting this ability$/i.test(String(obj.text || '').trim())) rd.anaphor = 'granter';
+  // e3 (Kianne, Dean of Substance: "Exile the top card of your library. If it's a land card, put it into your hand. Otherwise, put a study
+  // counter on it."; Imbraham, Dean of Theory: "Exile the top X cards of your library and put a study counter on each of them."): on the
+  // cards that exile took, in exile (effects.js put_counter anaphor 'exiled')
+  if (!rd.anaphor && !(e.target && e.target.n_targets) && (/^\{t\}: exile the top card of your library\. if it'?s an? [a-z]+ card, put it into your hand\. otherwise, put an? [a-z]+ counter on it\.?$/.test(lc(at).trim())
+    || (/^(?:and )?put an? [a-z]+ counter on each of them$/.test(t) && prev && prev.op === 'exile' && prev.zone_from === 'library' && /\bexile the top x cards of your library and put an? [a-z]+ counter on each of them\b/.test(lc(at))))) rd.anaphor = 'exiled';
+  // e3 (Musician): the counter brings "At the beginning of your upkeep, destroy this creature unless you pay {1} for each … counter on
+  // it" with it: a harmful counter, aimed at an opponent's creature (effects.js wideCounterTargets rd.harm)
+  if (obj && e.target && e.target.n_targets && /\. if it doesn'?t have "at the beginning of your upkeep, destroy this creature unless you pay (?:\{\d+\})+ for each [a-z]+ counter on it,?" it gains that ability\.?$/.test(lc(at).trim())) rd.harm = true;
+  // e3 (Hankyu: 'Equipped creature has "{T}: Put an aim counter on Hankyu"'; the data's object is the holder's): the counter goes on
+  // the Equipment named, the permanent granting the ability (ctx.granter)
+  if (!rd.anaphor && obj && obj.or_self && a && a.kind === 'static' && def && def.name && /^equipped creature has "/.test(lc(at))
+    && lc(at).includes('"{t}: put ' + (/^[aeiou]/.test(lc(e.counter_kind)) ? 'an ' : 'a ') + lc(e.counter_kind) + ' counter on ' + lc(def.name) + '"')) rd.anaphor = 'granter';
 
   // T79: "Tap target creature defending player controls and put a stun counter on it" (Mjölnir): the data gave the counter a
   // target of its own (the AI put it on another player's creature): "it" is the one target of the effect before it
@@ -338,7 +408,7 @@ function read(e, a, def, where, ptext, prev) {
     && obj && /^each of those (?:permanents|creatures)$/i.test(String(obj.text || '').trim())) rd.anaphor = 'tapped_all';
 
   // ── replacements that change how many counters are put (616) ──
-  if (where === 'replacement' && /\bwould (?:be )?(?:put|get)\b/.test(aw) && /\b(twice|three times|that many plus|half that many)\b/.test(aw + ' ' + formula)) {
+  if (where === 'replacement' && /\bwould (?:be )?(?:put|get)\b/.test(aw) && (/\b(twice|three times|that many plus|half that many)\b/.test(aw + ' ' + formula) || /\bthat many (?:[+-]\d\/[+-]\d |[a-z]+ )?counters minus one\b/.test(aw))) {
     // the sentence of the ability that this effect is (Vorinclex: "… twice that many …. If an opponent would … half …")
     const sents = at.split(/(?<=\.)\s+(?=If )/).filter(x => /\bwould (?:be )?(?:put|get)\b/i.test(x));
     const want = /half/.test(formula) ? /half that many/i : /twice/.test(formula) ? /twice that many/i : /three times/.test(formula) ? /three times that many/i : /plus/.test(formula) ? /that many plus/i : null;
@@ -351,8 +421,18 @@ function read(e, a, def, where, ptext, prev) {
   // T92: the same replacement made by a spell or an ability for a while ("{4}{W}: Until end of turn, if you would put one or more +1/+1
   // counters on a creature you control, put that many plus one ... instead", Prairie Dog): nothing makes it a replacement for the
   // turn, and the handler put no counter (a play-only gap): unread
+  // T326 (Prairie Dog): "Until end of turn, if you would put one or more +1/+1 counters on a creature you control, put that many plus one
+  // … instead": the same modification for this turn only (effects.js temp_modify: Game#counterMods g.tempCounterMods)
+  if (where !== 'replacement') { const tw = lc(text || '').trim().replace(/\.$/, ''), tm = /^(?:until end of turn, )?(if you would put [^.]*\binstead)$/.exec(tw), tAll = lc(at || '');
+    if (tm && !tAll.includes('until end of turn, ' + tm[1])) tm.length = 0;
+    const mod = tm && tm[1] && /\bthat many plus\b/.test(tm[1]) ? modOf(tm[1]) : null; if (mod && !mod.unread) { rd.form = 'temp_modify'; rd.mod = mod; return rd; } }
   if (where !== 'replacement' && /\bif [a-z ]+ would (?:be )?(?:put|get)\b[^.]*\bcounters?\b[^.]*\binstead\b/.test(lc(text) + ' ' + aw) && /\b(twice|three times|that many plus|half that many)\b/.test(aw + ' ' + formula)) { rd.unread = 'counter replacement made for a while: ' + (text || at).slice(0, 120); return rd; }
   // ── stickers (Unfinity): "a sticker is not a counter" (123.1); they need the sticker sheets (103.2d), not modelled ──
+  // T326 (Clandestine Chameleon): "you may put a sticker on a nonland permanent you own": as read/attach.js's (trip3, Command
+  // Performance), no player here brings a sticker sheet, so no sticker is put (effects.js 'sticker')
+  if (/^(?:then )?(?:you may )?put an? (?:name |art |ability |power and toughness )?sticker on (?:(?:a|target|another) [a-z ,-]+?|it)\.?$/.test(String(t || aw).trim())) { rd.form = 'sticker'; return rd; }   // ("on it": T326 Last Voyage of the _____)
+  // T326 (_____-o-saurus): "Put a +1/+1 counter on it for each unique vowel on that sticker.": no sticker was put (no sheet), so none
+  if (e.n && /^for each unique vowel on that sticker$/i.test(String(e.n.formula || '').trim()) && /\byou may put a name sticker on it\b/.test(lc(aw))) { rd.form = 'sticker'; return rd; }
   if (/\bstickers?\b/.test(t || aw) && !/\bcounters?\b/.test(lc(e.counter_kind))) { rd.unread = 'a sticker (123.1: not a counter; the sticker sheets of 103.2d are not modelled): ' + (t || aw).slice(0, 80); return rd; }
   // ── a Class's "Level N" ──
   if (kind === 'level' && /^level (\d+)$/.test(t)) { rd.form = 'class_level'; rd.level = +/(\d+)/.exec(t)[1]; return rd; }
@@ -471,11 +551,15 @@ function read(e, a, def, where, ptext, prev) {
   // ── this permanent enters with counters (614.1c) ──
   // (a static the data filed for "This creature enters with X +1/+1 counters on it", Hangarback Walker: the same replacement)
   // (T100: "This creature escapes with two +1/+1 counters on it" (Woe Strider, 702.138c): the same, its condition read as 'escaped')
-  const selfEnters = where === 'static' && (/^this [a-z]+(?: [a-z]+)? enters with (?!an? additional\b)/.test(aw) || (/^this [a-z]+ escapes with (?:an?|\w+) [^.]*counters? on it\.?$/.test(aw) && !!e.condition && require('./branch').readText(String(e.condition.text || '')).k === 'paid'));
+  const selfEnters = where === 'static' && (/^this [a-z]+(?: [a-z]+)? enters (?:tapped )?with (?!an? additional\b)/.test(aw) || (/^this [a-z]+ escapes with (?:an?|\w+) [^.]*counters? on it\.?$/.test(aw) && !!e.condition && require('./branch').readText(String(e.condition.text || '')).k === 'paid'));
+  // (c5c34c Hickory Woodlot, Peat Bog: "This land enters tapped with two depletion counters on it": the same, tapped as well)
   // T326 batch K (Phylactery Lich): "As this creature enters, put a phylactery counter on an artifact you control.": as it enters
   // (614.12), one of its controller's permanents of that type gets the counter (effects.js put_counter 'enters_on')
   { const om = where === 'replacement' && /^as (?:this creature|this permanent|~) enters, put an? ([a-z]+) counter on an? (artifact|creature|land|enchantment|permanent) you control\.?$/.exec(aw.trim());
     if (om && om[1] === kind) { rd.form = 'enters_on'; rd.onType = om[2]; return rd; } }
+  // c5c34c (Olag, Ludevic's Hubris): "Put a number of +1/+1 counters on Olag equal to the number of creature cards exiled with it." after its
+  // as-transform copy (read/replacement.js as_transform): on it, as it turns up (effects.js put_counter 'as_transform_self')
+  if (where === 'replacement' && kind === '+1/+1' && /^as (?:this creature|~) transforms into [^.]+\. put a number of \+1\/\+1 counters on [a-z~ ,']+ equal to the number of creature cards exiled with it\.?$/.test(aw.trim())) { rd.form = 'as_transform_self'; return rd; }
   if (where === 'replacement' || selfEnters) {
     const x = extraOf(at) || (text && extraOf(text));
     if (x && x.unread) { rd.unread = 'enters with additional counters, ' + x.unread; return rd; }
@@ -505,6 +589,9 @@ function read(e, a, def, where, ptext, prev) {
   else if (!t && !obj && prev && prev.op === 'create_token' && ptext && /\bcreate [^.]*\btokens?\b[^.]*\band put [^.]*\bcounters? on (?:it|them|that token|those tokens|each of them)\b/.test(lc(norm(ptext))) && !/\btarget\b/.test(lc(norm(ptext)))) rd.anaphor = 'made';
   // T22: "Return target creature card … to the battlefield. Put a flying counter on it." (Call a Surprise Witness): the card the
   // return just before it put onto the battlefield (ctx.last), not a target (the data files "it" as a filter of its own)
+  // e3 (Kianne, Dean of Substance): "Create a 0/0 … token. Put a +1/+1 counter on it for each …" with no words of its own and no object:
+  // the token the create_token before it made
+  if (!rd.anaphor && !t && !obj && !ptext && prev && prev.op === 'create_token' && /\btokens?\. put an? [^.]*?counters? on it for each\b/.test(lc(at))) rd.anaphor = 'made';
   if (prev && prev.op === 'reanimate' && !obj && !t && !ptext && /\bput an? (?:[+\-0-9\/]+|loyalty) counter or an? (?:[+\-0-9\/]+|loyalty) counter on it\b/.test(aw)) rd.anaphor = 'returned';   // T185 (Elspeth Conquers Death III)
   if (prev && prev.op === 'reanimate' && obj && /^(?:it|that creature)$/i.test(String(obj.text || '').trim()) && !/\btarget\b/.test(t) && /\bcounters? on (?:it|that creature)\b/.test(t || lc(norm(ptext)) || aw)) rd.anaphor = 'returned';
   // T186: no words, no target and no sentence of its own, in an ability with ONE target ("Gain control of target creature. It becomes a
@@ -518,7 +605,7 @@ function read(e, a, def, where, ptext, prev) {
   }  // (Tezzeret, Cruel Captain: "Untap target artifact or creature. If it's an artifact creature, put a +1/+1 counter on it."): a
   // branch's counter with no words of its own, the data's object only the condition's types: "it" is the ability's one target
   // (before: a second target of its own, on another creature)
-  if (!t && ptext && !rd.anaphor && a && Array.isArray(a.effects) && (aw.match(/\btarget\b/g) || []).length === 1 && /^if it'?s [^,.]+, put an? [a-z+\/0-9-]+ counters? on it\.?$/.test(lc(norm(ptext)))) {
+  if (!t && ptext && !rd.anaphor && a && Array.isArray(a.effects) && (aw.match(/\btarget\b/g) || []).length === 1 && /^if it'?s [^,.]+, put (?:an?|one|two|three|four|five|six|seven|eight|nine|ten|\d+) [a-z+\/0-9-]+ counters? on it\.?$/.test(lc(norm(ptext)))) {   // (trip3 Systems Override: "put ten charge counters on it")
     const te = a.effects.find(x => x && x !== e && x.op !== 'branch' && x.target && x.target.object && !x.target.up_to && /\btarget\b/.test(lc(x.text || '')));
     if (te) { rd.anaphor = 'prev'; Object.defineProperty(rd, 'prevE', { value: te, enumerable: false, configurable: true }); }
   }
@@ -538,6 +625,8 @@ function read(e, a, def, where, ptext, prev) {
   // Sequence): no target, the permanent the search put onto the battlefield (ctx.last), as anaphor 'returned' reads it
   if (!obj && !rd.anaphor && a && Array.isArray(a.effects) && /\bcounters? on it\b/.test(t) && !/\btarget\b/.test(t)
     && a.effects.slice(0, Math.max(0, a.effects.indexOf(e))).some(x => x && x.op === 'search_library' && x.zone_to === 'battlefield')) rd.anaphor = 'returned';
+  // trip3 (Portent Tracker; cards.js rdPrevE): the target an earlier step of the ability holds
+  if (!rd.anaphor && e.rdPrevE) { rd.anaphor = 'prev'; Object.defineProperty(rd, 'prevE', { value: e.rdPrevE, enumerable: false, configurable: true }); }
   // ── a blink's own counter: "If it's a Spirit, put a +1/+1 counter on it" ──
   if (!obj && !rd.anaphor && /\bcounters? on (?:it|that creature|that permanent|them)\b/.test(t || lc(norm(ptext)))) rd.anaphor = 'blinked';
   // ── "distribute N counters among …" ──
@@ -547,6 +636,12 @@ function read(e, a, def, where, ptext, prev) {
   // least one counter each (effects.js)
   { const dm = rd.distribute && (who === 'target_player' || who === 'target_opponent' || who === 'you') && /^(?:then )?distribute (?:\w+) [^ ]+ counters? among any number of creatures( and\/or vehicles)? target player controls$/.exec(t);
     if (dm) { rd.form = 'distribute_player'; rd.vehicles = !!dm[1]; rd.ownQual = true; return rd; } }
+  // T326 (Nils, Discipline Enforcer): "for each player, put a +1/+1 counter on up to one target creature that player controls": one
+  // target among each player's creatures, each its own choice, yours too (115.1; effects.js put_counter 'per_player_target')
+  if (who === 'each_player' && obj && e.target.up_to && /^for each player, up to one target creature that player controls$/.test(lc(obj.text || '')) && /(?:^|, )for each player, put an? [^ ]+ counter on up to one target creature that player controls\.?$/.test(lc(at).trim())) { rd.form = 'per_player_target'; rd.upTo = true; rd.ownQual = true; rd.n = 1; return rd; }
+  // e3 (Turf War): "for each player, put a contested counter on target land that player controls": one target land of each player's,
+  // yours too (the same form, rd.land)
+  if (who === 'each_player' && /^for each player, put an? [a-z+\/0-9-]+ counter on target land that player controls$/.test(t)) { rd.form = 'per_player_target'; rd.land = true; rd.ownQual = true; rd.n = 1; return rd; }
   // ── "target player puts … on each creature they control" / "each creature target player controls" ──
   if (who === 'target_player' && obj && obj.all) rd.eachPlayer = true;
   if (/\bup to\b/.test(t) || (obj && e.target.up_to)) rd.upTo = true;

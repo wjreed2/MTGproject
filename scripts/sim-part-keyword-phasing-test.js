@@ -112,7 +112,8 @@ for (const n of ["Teferi's Drake", 'Sandbar Crocodile', 'Merfolk Raiders']) {
 {
   const sh = printed('Shimmer');
   const rds = (sh.statics || []).flatMap(rec => rec.a.effects.filter(e => e.op === 'grant_keyword').map(e => RD_GK.read(e, rec.a, sh)));
-  check('Shimmer ("each land of the chosen type has phasing"): flagged, never every land', rds.length > 0 && rds.every(x => x.unread), rds);
+  // (T326: read now: the land type chosen as it enters is kept, obj.chosenLandType; only lands of that type, sim-part-t326 Shimmer rows)
+  check('Shimmer ("each land of the chosen type has phasing"): read (the chosen land type is kept)', rds.length > 0 && rds.every(x => !x.unread && x.kw === 'phasing'), rds);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
