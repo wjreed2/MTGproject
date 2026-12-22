@@ -79,7 +79,8 @@ function readSubject(s, rd) {
   if ((x = /^(.+?) crewed by ~ this turn$/.exec(s))) { rd.crewedBySrc = true; s = x[1]; }
   if ((x = /^goaded (.+)$/.exec(s))) { rd.adj.goaded = true; s = x[1]; }
   if ((x = /^modified (.+)$/.exec(s))) { rd.adj.modified = true; s = x[1]; }
-  if ((x = /^suspected (.+)$/.exec(s))) { rd.adj.suspected = true; s = x[1]; }   // c5c34c (Clandestine Meddler: "one or more suspected creatures you control", 701.60)
+  if ((x = /^suspected (.+)$/.exec(s))) { rd.adj.suspected = true; s = x[1]; }
+  if ((x = /^saddled (.+)$/.exec(s))) { rd.adj.saddled = true; s = x[1]; }   // t326 (Jandor, Fortuned Traveler): saddled this turn (702.171b, Game#isSaddled)   // c5c34c (Clandestine Meddler: "one or more suspected creatures you control", 701.60)
   if ((x = /^(.+?) that'?s enchanted or equipped$/.exec(s))) { rd.adj.enchOrEquip = true; s = x[1]; }
   // "an enchanted creature or enchantment creature you control" (Kestia): an Aura is attached to it, or it is an enchantment
   if ((x = /^enchanted creature or enchantment creature( you control)?$/.exec(s))) { rd.adj.enchOrEnchantment = true; s = 'creature' + (x[1] || ''); }
@@ -335,6 +336,7 @@ function objOk(G, rd, o, src, F) {
   if (a.manaAb && !(G.manaRecs ? G.manaRecs(o) : o.def.manaAbilities || []).length) return false;   // e2 (Raggadragga)
   if (a.enchanted && !(G.table ? G.table.games.flatMap(h => h.bf) : G.bf || []).some(x => x.attachedTo === o && x.def.isAura)) return false;   // e2
   if (a.suspected && !o.suspected) return false;   // c5c34c (Clandestine Meddler)
+  if (a.saddled && !((o.home || G).isSaddled ? (o.home || G).isSaddled(o) : false)) return false;   // t326 (Jandor)
   if (a.goaded && !(o.goad && o.goad.by !== G && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) return false;   // K5
   if (a.modified && !((o.counters && Object.values(o.counters).some(v => v > 0)) || (G.bf || []).some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura)))) return false;   // 700.9
   if (a.enchOrEquip && !(G.table ? G.table.games.flatMap(h => h.bf) : G.bf || []).some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura))) return false;

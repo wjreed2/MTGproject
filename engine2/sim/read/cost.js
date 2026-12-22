@@ -884,8 +884,9 @@ function readReduction(e, a, def) {
     if (q) return { scope: 'by', by: 'free_once', counter: lc(q[1]) }; }
   // T248: "Once each turn, you may pay {0} rather than pay the mana cost for a [creature] spell you cast from exile" (Tlincalli
   // Hunter, Warped Space): the same once-per-source {0}, for a spell its controller casts from exile (kind: its card type)
-  { const q = /^once each turn, you may pay \{0\} rather than pay the mana cost for an? (?:(artifact|creature|enchantment|instant|sorcery|planeswalker|noncreature) )?spell you cast from exile\.?$/i.exec(trim(at).replace(/\s+/g, ' '));
-    if (q && a.kind === 'static') return { scope: 'by', by: 'free_once', from: 'exile', kind: q[1] ? lc(q[1]) : null }; }
+  // t326 (Dragon's Smile): "Once during each of your turns, …": the same, only while its controller is the active player (yourTurn)
+  { const q = /^once (each turn|during each of your turns), you may pay \{0\} rather than pay the mana cost for an? (?:(artifact|creature|enchantment|instant|sorcery|planeswalker|noncreature) )?spell you cast from exile\.?$/i.exec(trim(at).replace(/\s+/g, ' '));
+    if (q && a.kind === 'static') return Object.assign({ scope: 'by', by: 'free_once', from: 'exile', kind: q[2] ? lc(q[2]) : null }, /your turns/i.test(q[1]) ? { yourTurn: true } : {}); }
   if (/any player may cast creature spells with mana value 3 or less without paying their mana costs/i.test(at)) return { scope: 'by', by: 'restriction' };
   if (/^affinity for /i.test(both.trim()) || /^affinity for /i.test(at.trim())) return { scope: 'affinity' };   // the keyword's count (Game#spellCost)
   // T194: the Visions cycle's "This spell costs {X} less to cast this way, where X is the greatest mana value of a commander you

@@ -3492,7 +3492,16 @@ function tokenDef(spec) {
   // read by read/restriction.js cardRead like a card's own (Game#cardAttackWhy, Table#canBlock); a sentence it cannot read
   // stays in the token's words (unbuilt: the play skip and the lock's words:create_token).
   { const rs = tokenSelfRules(spec.abilities_text, spec.name); if (rs) { def.restrictions.push(...rs.rules); spec = Object.assign({}, spec, { abilities_text: rs.rest }); } }
-  let tokAbs = kwOnlyAura ? [] : spec.abilities_text ? tokenAbilities(spec.abilities_text, spec.name) : [];   // (T326: the token's own name: tokenAbilities me)
+  // t326 (Sanctum Lurker's "empower Jace": a Jace planeswalker token with "[−1]: Surveil 1 / [−3]: Draw a card."): a planeswalker token's
+  // loyalty lines, each "[±N]: <effect>" built as a printed loyalty ability (finishDef: cost.other the loyalty, 606.4); every line or none
+  let pwAbs = null;
+  if (spec.abilities_text && /\bplaneswalker\b/i.test(String(spec.types || ''))) {
+    const lines = String(spec.abilities_text).split(/\n+|[.;]\s+(?=\[)/).map(x => x.trim()).filter(Boolean), out = [];   // (newlines, "; " or ". " between the lines: Theorist's Sanctum, Jace's Machinations)
+    for (const l of lines) { const m = /^\[([+\-−–]?\d+)\]:\s*(.+)$/.exec(l); const cg = m ? require('./rules').compileGranted('{1}: ' + m[2]) : null;
+      if (!cg || !(cg.effects || []).length) break; out.push({ kind: 'activated', cost: { other: m[1] }, effects: JSON.parse(JSON.stringify(cg.effects)), text: l }); }
+    if (lines.length && out.length === lines.length) pwAbs = out;
+  }
+  let tokAbs = pwAbs || (kwOnlyAura ? [] : spec.abilities_text ? tokenAbilities(spec.abilities_text, spec.name) : []);   // (T326: the token's own name: tokenAbilities me)
   // One triggered or activated ability in the granted-ability grammar ("Whenever you cast a noncreature spell,
   // this token deals 1 damage to each opponent."): compiled from its text.
   if (!tokAbs && spec.abilities_text && !/\n/.test(spec.abilities_text.trim())) {

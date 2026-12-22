@@ -1098,6 +1098,11 @@ function read(e, a, def, where) {
   // c5 (Writ of Passage): a forecast ability's effect the data filed with the keyword's timing as its words ("Activate only during your
   // upkeep and only from hand"; read/activated.js forecast holds that rule): read as the ability's own sentence
   if (/^activate only during your upkeep and only from hand\.?$/i.test(String(e.text || '').trim()) && /^forecast\s*[\u2014-]/i.test(at.trim()) && (!a.effects || a.effects.filter(x => x && x.op === 'restriction').length === 1)) e = Object.assign({}, e, { text: at.replace(/^forecast\s*[\u2014-]\s*[^:]*:\s*/i, '').trim() });
+  // t326 (Sanctum Lurker): "Planeswalkers you control aren't put into their owners' graveyards for having 0 loyalty.": the 704.5i
+  // state-based action passes over your planeswalkers while it is on the battlefield (Game#sba pwZeroOk)
+  if (/^planeswalkers you control aren'?t put into their owners'? graveyards for having 0 loyalty\.?$/i.test(String((a && a.text) || '').trim()) && a && (!a.kind || a.kind === 'static')) return (e.rd = { key, k: e.restriction_kind || 'other', form: 'pw_zero_ok', binds: 'all', dur: 'static' });
+  // T326 (Disciple of Caelus Nin): "Permanents can't phase in.": no phased-out permanent phases in while it is on the battlefield (Game#phaseIn)
+  if (/^permanents can'?t phase in\.?$/i.test(String(e.text || '').trim()) && a && (!a.kind || a.kind === 'static')) return (e.rd = { key, k: e.restriction_kind || 'other', form: 'no_phase_in', binds: 'all', dur: 'static' });
   // T326 (Lineprancers): "… blocks target creature you control with a power and toughness sticker on it …": no sticker sheet, no
   // creature with a sticker, no legal target (Game#activatable never activates it; effects.js 'sticker_target' does nothing)
   if (/\btarget [a-z ]*creatures? you control with an? (?:[a-z ]+ )?sticker on it\b/i.test(String(e.text || '') + ' ' + at)) return (e.rd = { key, k: e.restriction_kind || 'other', form: 'sticker_target' });
@@ -1461,7 +1466,11 @@ function selfStaticRead(text, def) {
 }
 function entersTappedForm(text, defText) {
   const t = lc(/^if you don'?t\b/i.test(String(text || '').trim()) ? (defText || text) : text);
-  let m = ET_REVEAL.exec(t);
+  // t326 (Theorist's Sanctum): "As this land enters, you may behold a Jace. If you don't, this land enters tapped." (701.66a: a Jace you
+  // control or a Jace card revealed from your hand; first, as its reminder names a reveal from hand too)
+  let m = /\byou may behold an? ([a-z]+)\. if you don'?t, (?:this land|it) enters tapped\b/.exec(t);
+  if (m) return { kind: 'behold', subs: [m[1]] };
+  m = ET_REVEAL.exec(t);
   if (m) return { kind: 'reveal', subs: m.slice(1).filter(Boolean) };
   if ((m = /you may pay (\d+) life/.exec(t))) return { kind: 'pay_life', n: +m[1] };
   if (/unless you have two or more opponents/.test(t)) return { kind: 'two_opps' };

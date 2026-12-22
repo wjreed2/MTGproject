@@ -1649,6 +1649,7 @@ function counterOnto(g, e, ctx, rd, kind) {
   if (rd.onto === 'evt') return ctx.announcing ? [] : [ctx.evt && ctx.evt.obj].filter(on);
   if (rd.onto === 'host') return ctx.announcing ? [] : [ctx.src && ctx.src.attachedTo].filter(on);   // c5c34c (Takklemaggot): the creature it enchants
   if (rd.onto === 'aimed') return ctx.announcing ? [] : (ctx.aimed || []).filter(on);
+  if (rd.onto === 'empower') return ctx.announcing ? [] : g.bf.filter(o => on(o) && o.isToken && F.hasSub(g, o, rd.empowerSub)).slice(0, 1);   // t326 (Sanctum Lurker: your Jace token)
   if (rd.onto === 'last') return ctx.announcing ? [] : (ctx.last || []).filter(on).filter(o => !rd.lastType || (rd.lastType === 'creature' ? (o.home || g).isCreature(o) : F.hasSub(o.home || g, o, rd.lastType)));   // (c5c34c lastType: Chief Montgomery Scott)
   const f = (e.target && e.target.object) || { types: ['permanent'] };
   if (rd.form === 'move_to' && rd.from === 'prev') {
@@ -1823,6 +1824,17 @@ function wideCounterTargets(g, e, ctx, kind, isPT) {
   const fits = o => o.zone === 'battlefield' && (!isPT || (o.home || g).isCreature(o)) && F.matches(o.home || g, any, o, ctx.src);
   // "…on each creature target player controls" (Contagion Engine): the player chosen as it went on the stack (runList: ctx.tpNow).
   if (f.all && ctx.tpNow) { if (ctx.announcing) return []; const h = ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game; return h ? h.bf.filter(fits) : []; }
+  // t326 (Olinda the Oblivious): "for each opponent, put an odor counter on up to one target creature that player controls …": up to
+  // n targets among each opponent's permanents, chosen as it goes on the stack
+  if (e.target.who === 'each_opponent' && f.controller === 'opp' && e.target.n_targets && !f.all) {
+    const n = e.target.n_targets;
+    const ts = chosen(g, e, ctx, () => g.livingOpps().map(p => p.game).filter(Boolean).flatMap(h => {
+      const c = h.bf.filter(fits).filter(o => legalTarget(g, o, ctx));
+      if (!c.length) return [];
+      return (g.pilot.chooseEnemyTargets(g, c, Math.min(n, c.length), 'counters', () => c) || []).filter(o => c.includes(o)).slice(0, n);
+    }));
+    return ctx.announcing ? [] : ts.filter(o => o.zone === 'battlefield' && legalTarget(g, o, ctx));
+  }
   if (f.controller === 'you' || (e.target.who && e.target.who !== 'any')) return null;
   const pool = () => (f.controller === 'opp' ? [] : g.bf).concat(g.foreignBf()).filter(fits);
   if (f.all) { if (ctx.announcing) return []; return pool(); }
@@ -1916,6 +1928,9 @@ function ownTargets(g, e, ctx, opts) {
     if (!f && !ctx.announcing && pointsBack(e, ctx)) { const pa = priorAim(e, ctx); if (pa) return pa.filter(o => o.zone === 'battlefield'); }
     if ((f || who === 'you' || who == null) && !(isAnaphor(e) && ctx.aimed && ctx.aimed.length)) return untargeted(ctx.src && ctx.src.zone === 'battlefield' && (!creatureOnly || g.isCreature(ctx.src) || (opts && opts.selfAny)) ? [ctx.src] : []);
   }
+  // t326 (Jandor, Fortuned Traveler): the data's "the attacking saddled creature" for "it" in a "whenever a saddled creature you control
+  // attacks" trigger: the trigger's own attacker (evt.obj), never every creature the words fit
+  if (f && /^the attacking saddled creature$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.event === 'attack' && ctx.evt.obj) return untargeted(ctx.evt.obj.zone === 'battlefield' ? [ctx.evt.obj] : []);
   // Wand of Orcus: "it (equipped creature) and Zombies you control": the creature it is attached to, and every one of the others.
   if (f && /^it \((?:equipped|enchanted) creature\) and [a-z]+s you control$/i.test(String(f.text || '').trim()) && f.sub && f.sub.length) {
     const host = ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? [ctx.src.attachedTo] : [];
@@ -4605,6 +4620,12 @@ const OPS = {
   phase_out(g, e, ctx) {
     const rd = e.rd || require('./read/phase_out').read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'phase_out: ' + String(rd.unread).slice(0, 80)); }
+    if (rd.what === 'unchosen') {   // T326 (Disciple of Caelus Nin, read/phase_out.js): all but this permanent and the ones each player kept
+      if (ctx.announcing) return false;
+      const kept = ctx.keptChosen || new Set();
+      for (const h of g.table ? g.table.games.filter(x => !x.eliminated) : [g]) h.phaseOutWith(h.bf.filter(o => o !== ctx.src && !kept.has(o)));
+      return true;
+    }
     if (rd.what === 'none') return false;   // trip3 (The Pandorica, read/phase_out.js by 'source_tapped'): the phasing's own duration, Game#phaseInLeft
     const onBf = o => o && o.zone === 'battlefield';
     const f = Object.assign({}, (e.target && e.target.object) || {}, { all: null, or_self: null, text: /^(?:nonland|nonland permanents?)$/i.test(String((e.target && e.target.object && e.target.object.text) || '')) ? 'nonland' : null });
@@ -7725,7 +7746,7 @@ const OPS = {
     const crOnly = isPT && !subNonCr && !(tyF && tyF.length && !tyF.includes('creature') && !tyF.includes('permanent'));
     // T262 rd.onPrev ("Put a stun counter on each of them"): the targets the effect before it chose, still legal; none of its own
     if (rd.onPrev && ctx.announcing) return false;
-    const targets = rd.lastType || rd.onto === 'host' ? counterOnto(g, e, ctx, rd, kind) /* (c5c34c, Chief Montgomery Scott: the card put, of that type; Takklemaggot: the creature it enchants) */ : rd.onPrev ? ((ctx.picked && ctx.prevEff && ctx.picked.get(ctx.prevEff)) || []).filter(o => o && o.def && o.zone === 'battlefield' && legalTarget(g, o, ctx)) : wideCounterTargets(g, e, ctx, kind, crOnly) || ownTargets(g, e, ctx, { creatures: crOnly, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
+    const targets = rd.lastType || rd.onto === 'host' || rd.onto === 'empower' ? counterOnto(g, e, ctx, rd, kind) /* (c5c34c, Chief Montgomery Scott: the card put, of that type; Takklemaggot: the creature it enchants; t326 Sanctum Lurker's empower) */ : rd.onPrev ? ((ctx.picked && ctx.prevEff && ctx.picked.get(ctx.prevEff)) || []).filter(o => o && o.def && o.zone === 'battlefield' && legalTarget(g, o, ctx)) : wideCounterTargets(g, e, ctx, kind, crOnly) || ownTargets(g, e, ctx, { creatures: crOnly, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
     if (ctx.announcing) return false;
     // "Distribute N counters among one, two, or three targets" (601.2d): N in all, at least one on each, divided as the
     // controller chose (pilot.chooseDistribution; the person is asked). Each permanent's own controller's rules apply.
@@ -9212,6 +9233,13 @@ const OPS = {
     const text = e.text || '';
     const rd = GA.of(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
     switch (rd.form) {
+      case 'instant_loyalty_eot': {   // t326 (Jace's Machinations, read/grant_ability.js): this turn, loyalty abilities of your <sub> planeswalkers at instant speed (Game#instantLoyalty)
+        if (ctx.announcing) return false;
+        const tid = g.table ? g.table.turnId() : g.turnKey;
+        (g.instantLoyaltyEot = (g.instantLoyaltyEot || []).filter(x => x.until === tid)).push({ until: tid, sub: rd.sub || null });
+        g.note(`    until end of turn, ${g.name} may activate loyalty abilities of ${rd.sub ? rd.sub[0].toUpperCase() + rd.sub.slice(1) + ' ' : ''}planeswalkers at instant speed`);
+        return true;
+      }
       case 'temp_mana_bonus': {   // T326 (Chaos Moon, read/grant_ability.js): this turn, that land type tapped for mana adds one more (as High Tide's)
         if (ctx.announcing) return false;
         const holder = g.table || g, tid = g.table ? g.table.turnId() : g.turnKey;
@@ -10255,6 +10283,16 @@ const OPS = {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
     if (rd.ifDidnt && !ctx.announcing && ctx.prevDid) return false;   // T326 (Spark of Creativity: "If you don't" after the may-damage)
     if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to cast'); return false; }   // (T326: read/play_from_zone.js)
+    if (rd.form === 'opp_turn_free') {   // T326 (Cmdr. Troi, read/play_from_zone.js): the active opponent may cast one free; you copy it
+      if (ctx.announcing) return false;
+      const T = g.table, D = T && T.active && T.active !== g && !T.active.eliminated ? T.active : null;
+      if (!D) { ctx.prevDid = false; return false; }
+      const rec = []; castFreeNow(D, D.you.hand.slice(), 1, { record: rec });
+      const sp = rec[0], item = sp && T.stack.find(it => it.kind === 'spell' && it.obj === sp);
+      if (!sp) { D.note(`    ${D.name} casts nothing`); ctx.prevDid = false; return false; }
+      if (item && rd.copy) copyStackSpell(g, item, 1, null, { newTargets: 'may' });
+      ctx.prevDid = true; return true;
+    }
     if (rd.form === 'exiled_to_hand') {   // e3 (Distant Memories, read/play_from_zone.js): the card the search exiled, into your hand
       if (ctx.announcing) return false;
       const c = [].concat(ctx.last || [], ctx.exiled || []).find(o => o && o.def && o.zone === 'exile'); if (!c) return false;
@@ -13599,6 +13637,19 @@ const OPS = {
     // T326 (Fight or Flight; read/choose.js 'pile_attack'): you separate the active opponent's creatures into two piles (the AI: what
     // pileSplit makes, for that player); that player chooses one (pilot.choosePile 'attack': the pile worth more); the others can't attack this turn
     if (rd.form === 'sticker') { if (!ctx.announcing) g.note(`    ${g.name} has no sticker sheet: no sticker is put`); return false; }   // T326 (Stiltstrider; read/choose.js)
+    if (rd.form === 'keep_n') {   // T326 (Disciple of Caelus Nin, read/choose.js): starting with you, each player keeps up to n permanents
+      if (ctx.announcing) return false;
+      const T = g.table, seats = T ? [g].concat(T.games.filter(h => h !== g && !h.eliminated)) : [g], kept = new Set();
+      for (const h of seats) {
+        const own = h.bf.filter(o => o.zone === 'battlefield' && o !== ctx.src);
+        // the AI keeps its most valuable: nonland permanents by mana value, then lands
+        const pick = h.isHuman && h.pilot.choosePermanents ? (h.pilot.choosePermanents(h, own, rd.n, 'keep', ctx) || []).slice(0, rd.n)
+          : own.slice().sort((a, b) => ((a.def.isLand ? 1 : 0) - (b.def.isLand ? 1 : 0)) || ((b.def.mv || 0) - (a.def.mv || 0))).slice(0, rd.n);
+        for (const o of pick) kept.add(o);
+        h.note(`    ${h.name} chooses ${pick.length ? pick.map(o => o.def.name).join(', ') : 'nothing'}`);
+      }
+      ctx.keptChosen = kept; return true;
+    }
     if (rd.form === 'attack_pledge') {   // T326 (Oracle en-Vec; read/choose.js PLEDGE)
       if (ctx.announcing) return false;
       const tpk = (ctx.tpPick && ctx.tpPick.get(e)) || (ctx.tpFollow && ctx.tpFollow.get(e)), p = tpk && tpk.opp, h = p && p.game;
@@ -23584,7 +23635,8 @@ function grantHosts(g, e, ctx, rd) {
   if (!hosts && !ctx.announcing && rd.hostIs === 'that' && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) { const pa = priorAim(e, ctx); if (pa && pa.length) hosts = pa.filter(o => o.zone === 'battlefield'); }
   // e2 (Setessan Tactics: "any number of target creatures each get +1/+1 and gain "{T}: …""): "those target creatures" are the earlier
   // step's targets, never targets of their own (nothing chosen for this step on announcement)
-  if (!hosts && /^those (?:target )?creatures$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) { const pa = ctx.announcing ? [] : priorAim(e, ctx); hosts = (pa || []).filter(o => o.zone === 'battlefield'); }
+  // (t326 "each of those creatures": Olinda the Oblivious)
+  if (!hosts && /^(?:each of )?those (?:target )?creatures$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) { const pa = ctx.announcing ? [] : priorAim(e, ctx); hosts = (pa || []).filter(o => o.zone === 'battlefield'); }
   // an object that is not a creature ("target artifact you control gains …", Quicksmith Rebel): that kind of permanent
   if (!hosts) { const ty = ((e.target && e.target.object && e.target.object.types) || []).map(x => String(x).toLowerCase()); hosts = ownTargets(g, e, ctx, { anyController: true, creatures: !(ty.length && !ty.includes('creature')) }); }
   return hosts || [];

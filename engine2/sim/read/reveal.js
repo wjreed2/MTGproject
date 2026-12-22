@@ -433,6 +433,9 @@ function classify(e, rd, w0, at, a, def) {
   // "As this land enters, you may reveal an Elemental card from your hand. If you don't, it enters tapped": the enters-tapped
   // condition game.js reads (read/restriction.js entersTapped 'reveal')
   if (/^as (?:this [a-z]+|~) enters(?: the battlefield)?, (?:you may )?reveal\b/.test(w)) return set('by', { by: 'cost' });
+  // t326 (Theorist's Sanctum): "you may behold a Jace" of "As this land enters, you may behold a Jace. If you don't, this land enters
+  // tapped.": the same enters-tapped condition (read/restriction.js entersTapped 'behold')
+  if (/^you may behold an? [a-z]+$/.test(w) && /^as (?:this land|~) enters(?: the battlefield)?, you may behold an? [a-z]+\. if you don'?t, (?:this land|it) enters tapped\b/.test(lc(at || ''))) return set('by', { by: 'cost' });
   // no subject in the words: the data's player ("… then reveals the top card of their library", Chaos Warp)
   // trip3 (Covenant of Minds): "Reveal the top three cards of your library. Target opponent may choose to put those cards into your
   // hand. If they don't, put those cards into your graveyard and draw five cards.": the reveal does it all (effects.js reveal

@@ -333,6 +333,9 @@ function inheritOf(at, def) {
   // Choose a creature card exiled with ~" chose last (obj.chosenCard, effects.js choose 'exiled_with_pick'), while it is still exiled
   // with ~ (Game#inheritFrom 'chosenCard'); its triggered abilities too (trig: Game#watchGrantRecs)
   if (/^~ has all activated and triggered abilities of the last chosen card$/.test(t)) return { zone: 'chosenCard', whats: null, trig: true };
+  // T326 (Idris, Soul of the TARDIS): "~ has all activated and triggered abilities of the exiled card [and gets +X/+X, …]": the card its
+  // imprint exiled (Game#inheritFrom 'exile': exiledWith / imprinted), its triggered abilities too (trig); the pump is the pump effect's
+  if (/^(?:~|this creature) has all activated and triggered abilities of the exiled card(?: and gets \+x\/\+x, where x is the exiled card'?s mana value)?$/.test(t)) return { zone: 'exile', whats: null, trig: true };
   // trip3 (Nicol Bolas, Dragon-God): "~ has all loyalty abilities of all other planeswalkers on the battlefield.": anyone's
   // (Game#loyaltyAbilitiesOf inherits.loyalty)
   if (/^(?:~|this planeswalker) has all loyalty abilities of all other planeswalkers on the battlefield$/.test(t)) return { zone: 'battlefield', whats: ['planeswalker'], whose: 'any', other: true, loyalty: true };
@@ -1189,6 +1192,14 @@ function read(e, a, def, where) {
   { const al = /\bthis aura gains "enchanted creature loses (flying|trample|first strike|haste|reach|vigilance)\.?"/.exec(lc(a.text || ''));
     if (al && new RegExp('^enchanted creature loses ' + al[1] + '\\.?$').test(lc(e.text || '').trim())) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); y.rd = { key: 'by:grant_ability', form: 'by', by: 'grant_ability', k: 'other', unread: null }; } catch (_) {} }
       const rd = { key, standing: false, st: null, form: 'aura_lose_kw', kw: al[1], unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
+  // t326 (Olinda the Oblivious): '… put an odor counter on up to one target creature … Each of those creatures has "At the beginning of
+  // your upkeep, you lose 2 life" for as long as it has an odor counter on it.': the creatures the counters went on (ctx.last) gain
+  // their controller's upkeep trigger while the counter stays (effects.js grant_ability form 'trigger' step, Game#_emit whileCtr)
+  { const om = /\beach of those creatures has "at the beginning of your (upkeep|end step), [^"]+" for as long as it has an? ([a-z]+) counter on it\./.exec(lc(a.text || ''));
+    if (om && a.kind === 'triggered' && /^each of those creatures$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && e.granted && e.granted.kind === 'triggered' && e.granted.event === (om[1] === 'upkeep' ? 'upkeep' : 'end_step')
+      && (a.effects || []).some(x => x && x.op === 'put_counter' && x.counter_kind === om[2]) && (e.sub || []).length) {
+      const rd = { key, standing: false, st: null, form: 'trigger', event: e.granted.event, until: 'permanent', hostIs: 'that', targeted: false, step: true, whileCtr: om[2], condRead: true, unread: null };
+      Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
   // T326 (Bronzehide Lion): the returned Aura's own ability, not a grant (read/reanimate.js creatureAura; effects.js putBack)
   if (a.kind === 'triggered' && require('./reanimate').CREATURE_AURA.test(lc(a.text || '').trim()) && (a.effects || []).filter(x => x && x.op === 'grant_ability').length === 1 && (a.effects || []).some(x => x && x.op === 'reanimate')) { e.rd = { key, form: 'by', by: 'reanimate', standing: false }; return e.rd; }
   // c5c34c (The Eighth Doctor): the exile rider of the graveyard permission beside it (read/play_from_zone.js leaveExile; Game#_entered)
@@ -1210,6 +1221,10 @@ function read(e, a, def, where) {
   { const m = /^(creature|artifact|enchantment|instant|sorcery)? ?spells you cast have sticker kicker ((?:\{[0-9wubrgc]\})+)\.?(?:\s*\(.*)?$/i.exec(String(a.text || '').trim());
     if (m && (!a.kind || a.kind === 'static') && /^sticker kicker /i.test(String(e.text || '').trim())) { const rd = { key, standing: false, st: null, form: 'sticker_kicker', cost: m[2].toUpperCase(), spell: { type: m[1] ? m[1].toLowerCase() : null, non: null, from: null }, unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
   if (a.kind === 'static' && require('./change_type').EQUIP_MV.test(String(a.text || '').toLowerCase().trim())) { for (const x of [].concat(e.sub || [])) if (x && typeof x === 'object') Object.defineProperty(x, 'rdBy', { value: 'change_type', enumerable: false, configurable: true, writable: true }); const rd = { key, standing: false, st: null, form: 'by', by: 'change_type', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }   // trip3 (Bludgeon Brawl: layers.js equipMv)
+  // t326 (Jace's Machinations): "Until end of turn, you may activate loyalty abilities of Jace planeswalkers you control on any player's turn
+  // any time you could cast an instant.": Teferi's emblem's permission for this turn, for that subtype (effects.js 'instant_loyalty_eot')
+  { const il = /^you may activate loyalty abilities of (?:([a-z]+) )?planeswalkers you control on any player'?s turn any time you could cast an instant\.?$/i.exec(String(e.text || '').trim());
+    if (il && /\buntil end of turn, you may activate loyalty abilities of /i.test(String(a.text || ''))) { const rd = { key, standing: false, st: null, form: 'instant_loyalty_eot', sub: il[1] ? il[1].toLowerCase() : null, unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
   // T326 (Chaos Moon): "until end of turn, … whenever a player taps a Mountain for mana, that player adds an additional {R}": High Tide's
   // table-wide mana bonus for this turn (effects.js 'temp_mana_bonus': Game#manaBonuses), no ability granted to a permanent
   { const tm = /^whenever a player taps an? (plains|island|swamp|mountain|forest|land) for mana, that player adds an additional \{([wubrgc])\}\.?$/i.exec(String(e.text || '').trim());

@@ -77,6 +77,9 @@ function readWords(a, e, def) {
   // trip3 (Wayta, Trainer Prodigy): "If a creature you control being dealt damage causes a triggered ability of a permanent you control
   // to trigger, …": Game#_damageTriggers repeats your permanents' dealt_damage triggers set off by damage to your creature
   if (/^if a creature you control being dealt damage causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/.test(t)) return { st: { kind: 'dmgd_trigger_extra' } };
+  // t326 (Dr. Beverly Crusher): "If you gaining life causes a triggered ability of a permanent you control to trigger, …": Game#emit
+  // doubles your permanents' lifegain triggers for your own life gain (never an opponent's, evt.controller 'opp')
+  if (/^if you gaining life causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/.test(t)) return { st: { kind: 'event_trigger_extra', event: 'lifegain', you: true } };
   if (/^if turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/.test(t)) return { st: { kind: 'event_trigger_extra', event: 'turned_face_up' } };
   { const x = require('./trigger_cast_spell').extraOf(t); if (x && /^if you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/.test(t)) return { st: x }; }
   // T103: "As long as Cloud is equipped, if a triggered ability of …": the condition is read by read/branch.js (its printed
@@ -99,10 +102,12 @@ function readWords(a, e, def) {
     const so = /^(.+?) or an? (equipment|aura) attached to (?:it|him|her|them)$/.exec(m[1]);
     if (so && (so[1] === '~' || so[1] === 'this creature' || (def && lc(def.name).split(',')[0] === so[1]))) return { st: Object.assign({ kind: 'src_trigger_extra', attached: false, selfOr: so[2], f: null, another: [] }, condition ? { condition } : {}) };
     if (condition && !whileCond && !asLong) return { unread: why };
-    const sj = subjectOf(m[1]);
+    // t326 (Jabs, Mistress of Mockery): "a permanent you control but don't own": srcFits also wants a source another player owns
+    const notOwn = / you control but (?:don't|do not) own$/.test(m[1]);
+    const sj = subjectOf(notOwn ? m[1].replace(/ but (?:don't|do not) own$/, '') : m[1]);
     if (!sj) return { unread: why };
     if (sj.attached) return whileCond || asLong ? { unread: why } : { st: { kind: 'src_trigger_extra', attached: true, f: null, another: [] } };
-    return { st: Object.assign({ kind: 'src_trigger_extra', attached: false, f: { alts: sj.f.alts, adj: sj.f.adj }, whose: sj.f.whose || 'any', another: sj.another }, whileCond || asLong ? { condition } : {}) };
+    return { st: Object.assign({ kind: 'src_trigger_extra', attached: false, f: { alts: sj.f.alts, adj: sj.f.adj }, whose: sj.f.whose || 'any', another: sj.another }, notOwn ? { notOwn: true } : {}, whileCond || asLong ? { condition } : {}) };
   }
   if (/^if an? .+? entering(?: the battlefield)?(?: under your control)?(?: or leaving the battlefield)? causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/.test(t)) {
     const x = TE.extraOf(t); return x && !x.unread ? { st: x } : { unread: why };
@@ -141,6 +146,7 @@ function srcFits(g, x, src, F) {
   const onStack = src.zone === 'stack';   // a spell's own triggers ("when you cast this spell"): the spell alternatives only
   if (!onStack && src.zone !== 'battlefield') return false;
   if (x.whose === 'you' && !onStack && !g.bf.includes(src)) return false;
+  if (x.notOwn && !src.stolen && !src.borrowed && g.ownerOf(src) === g) return false;   // t326 (Jabs): owned by another player (taken: o.stolen, Game#takeControl)
   let alts = x.f.alts.filter(al => !!al.spell === onStack);
   if (src === x.src) alts = alts.filter(al => !(x.another || []).some(n => n === al.noun || al.all.includes(n)) && !al.anotherItem);
   if (!alts.length) return false;
