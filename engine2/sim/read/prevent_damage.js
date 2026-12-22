@@ -476,6 +476,11 @@ function read(e, a, def) {
   if (rd.form === 'shield' && rd.dur !== 'turn' && rd.dur !== 'next' && rd.dur !== 'src_bf' && !rd.pool && !rd.once) { rd.unread = (pick && pick.x) || own; rd.form = 'unread'; }
   // the data's free words on the target ("attacking creature; damage dealt by it"): the part after ';' is this reader's
   if (!rd.unread && e.target && e.target.object && typeof e.target.object.text === 'string' && e.target.object.text.includes(';')) e.target.object.text = e.target.object.text.split(';')[0].trim();
+  // e3 (Undergrowth): "Prevent all combat damage that would be dealt this turn. If this spell's additional cost was paid, this effect
+  // doesn't affect combat damage that would be dealt by red creatures.": that colour's creatures excepted when it was paid
+  // (prevent.js notColourPaid, the spell's addPaid); the restriction after it is this one's (read/restriction.js)
+  { const um = rd && !rd.unread && rd.combat && !rd.from && /\bif this spell'?s additional cost was paid, this effect doesn'?t affect combat damage that would be dealt by (white|blue|black|red|green) creatures\b/.exec(lc(a && a.text));
+    if (um) rd.from = { notColourPaid: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[um[1]], creature: false }; }
   rd.key = key;
   if (rd.then && a && Array.isArray(a.effects)) for (const x of listOf(a.effects, [])) if (x !== e && (x.op === 'remove_counter' || x.op === 'put_counter' || x.op === 'gain_life' || x.op === 'draw' || x.op === 'mill') && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true });
   // T115: the token rider's create_token is the shield's (rd.then.eff), never run by itself

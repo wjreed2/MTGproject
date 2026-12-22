@@ -8146,7 +8146,11 @@ class Game {
     if (!kicks && mode !== 'free' && !this.noKick && (d.additional.length || d.keywords.has('kicker'))) {
       // P50: the kicker cost is read/keyword.js's (mana; two kicker costs, or one that is not mana, unread: not offered)
       const kr = d.keywords.has('kicker') ? RKW.kw(d, 'kicker') : null, kl = !kr && d.rdKw && d.rdKw.kicker && d.rdKw.kicker.legacy;
-      const km = kr && !(kr.parts || []).length ? (kr.costs || [kr.cost]) : kl ? [kl] : null;
+      // e3 (Undergrowth): an optional mana additional cost filed as a kicker without the keyword (read/cost.js optPay): paid like one;
+      // the AI pays it only on its own turn with a creature of that cost's colour (the card's exception helps it then)
+      const op = !kr && !kl ? (d.additional || []).map(ac => ac && ac.kind === 'kicker' ? require('./read/cost').additional(ac, d) : null).find(r => r && r.optPay) : null;
+      const opWant = op && (this.isHuman || ((!this.table || this.table.active === this) && this.bf.some(o => this.isCreature(o) && parseCost(op.optPay).pips.some(c => require('./table').colourNow(o).includes(c)))));
+      const km = kr && !(kr.parts || []).length ? (kr.costs || [kr.cost]) : kl ? [kl] : opWant ? [op.optPay] : null;
       if (km && km.length > 1) {
         // two kicker costs (702.33b): each that the spare mana still pays for, in printed order; obj.kickedWith says which
         const all = { generic: 0, pips: [] }; kickedWith = [];
@@ -9150,6 +9154,7 @@ class Game {
     if (info.mode === 'command' || (COMMAND_MODES.has(info.mode) && castFrom === 'command')) { this.you.commanderCasts++; obj.cmdCasts = (obj.cmdCasts || 0) + 1; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
     // T183: Opal Palace's mana paid for your commander (read/add_mana.js grant 'cmd_counters'): it enters with that many more counters
     if (obj.cmdCounterMana) { const cm = obj.cmdCounterMana; obj.cmdCounterMana = null; const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts; if (n > 0) { const c = Object.assign({}, obj.castCounters && obj.castCounters.key === this.turnKey ? obj.castCounters.c : null); c[cm.counter] = (c[cm.counter] || 0) + n; obj.castCounters = { key: this.turnKey, c, src: cm.src }; } }
+    if (info.kicks && !d.keywords.has('kicker') && (d.additional || []).some(ac => ac && ac.kind === 'kicker' && /^you may pay (?:\{[wubrgc0-9]\})+\.?$/i.test(String(ac.text || '').trim()))) obj.addPaid = true;   // e3 (Undergrowth: read/cost.js optPay)
     obj.kicked = info.kicks || 0; obj.kickedWith = info.kicks && info.kickedWith ? info.kickedWith.slice() : undefined; obj.squadPaid = d.opt && d.opt.squad ? info.squad || 0 : 0; obj.offspringPaid = !!(info.offspring && this.optSpec(obj, 'offspring')); obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0; if (castFrom === 'exile') obj.exileCasts = (obj.exileCasts || 0) + 1;   // ("until this card is cast from exile": effects.js mana_target)
     if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
     // effect coverage: "Kicker {G} (You may pay an additional {G} as you cast this spell.)" — that line is done here, when the kicker is paid

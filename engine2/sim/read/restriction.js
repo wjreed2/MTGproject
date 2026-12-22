@@ -918,6 +918,9 @@ function onceOf(e, a, at, t, def) {
   // T326 (Dynaheir, Invoker Adept): "You may activate abilities of other creatures you control as though those creatures had haste."
   // (Game#_hasteActs: a permission, not a restriction; "other": never this creature's own)
   if ((k === 'other' || !k) && /^you may activate abilities of (?:other )?creatures you control as though those creatures had haste\.?$/.test(lc(at).trim())) return { form: 'by', by: 'haste_abilities' };
+  // e3 (Undergrowth): "this effect doesn't affect combat damage that would be dealt by red creatures" after "Prevent all combat damage
+  // that would be dealt this turn. If this spell's additional cost was paid, …": the prevention's exception (read/prevent_damage.js notColourPaid)
+  if (/^this effect doesn'?t affect combat damage that would be dealt by (?:white|blue|black|red|green) creatures\.?$/.test(lc(t).trim()) && /\bprevent all combat damage that would be dealt this turn\. if this spell'?s additional cost was paid, this effect doesn'?t affect\b/.test(lc(at))) return { form: 'by', by: 'prevent_damage' };
   // Backup's own line is the backup keyword's (read/keyword.js grants it), not a second grant.
   // (T326: "… can't be blocked this turn except by Vehicles or by creatures with haste" (Fast // Furious): blim:only, the same help)
   if ((k === 'other' || !k) && kwsFor(e, { text: at }) && kwsFor(e, { text: at }).every(x => /^blim:(?:max_n|only):/.test(x))) return { form: 'kw', harm: false };

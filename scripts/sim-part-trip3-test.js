@@ -4257,6 +4257,19 @@ row('Oath of Lim-Dûl', () => {
   check('Oath of Lim-Dûl: the Oath itself stays', g.bf.some(x => x.def.name === 'Oath of Lim-Dûl'), H.bf('me'));
   check('Oath of Lim-Dûl: no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Undergrowth: prevent all combat damage this turn; with {2}{R} paid, red creatures\' combat damage is not prevented');
+row('Undergrowth', () => {
+  for (const paid of [false, true]) {
+    const H = mk({ me: ['Undergrowth', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+    H.put('me:Hill Giant'); H.put('me:Gray Ogre'); H.put('me:Undergrowth', 'hand'); H.settle();
+    const life = o.you.life;
+    H.turn('me', { main1: () => H.cast('me:Undergrowth', { pool: paid ? 'GRRR' : 'G', keepTurn: true }), attack: [['me:Hill Giant', 'op'], ['me:Gray Ogre', 'op']] }, { op: { blocks: {} } });
+    const u = g.you.graveyard.find(x => x.def.name === 'Undergrowth');
+    check('Undergrowth ' + (paid ? 'paid' : 'unpaid') + ': its additional cost ' + (paid ? 'paid' : 'not paid'), !!u && !!u.addPaid === paid, u && u.addPaid);
+    check('Undergrowth ' + (paid ? 'paid: the red creatures (Hill Giant 3, Gray Ogre 2) deal their damage' : 'unpaid: no combat damage'), o.you.life === life - (paid ? 5 : 0), [life, o.you.life, H.log(/prevent|damage/i).slice(-4)]);
+    check('Undergrowth: no gaps', H.skips().length === 0, H.skips());
+  }
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
