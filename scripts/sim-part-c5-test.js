@@ -4118,5 +4118,16 @@ row("Lure of Prey: no opponent cast a creature spell this turn: not castable", (
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Blow Your House Down: up to three target creatures can't block this turn; destroy any of them that are Walls");
+row("Blow Your House Down at op's Wall of Wood and Hill Giant: the Wall is destroyed; the Giant can't block this turn", () => {
+  const H = mk({ me: ['Blow Your House Down', 'Mountain x20'], op: ['Wall of Wood', 'Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const ww = H.put('op:Wall of Wood'), hg = H.put('op:Hill Giant');
+  H.cast('me:Blow Your House Down', { pool: ['R', 'C', 'C'] });
+  check('Wall of Wood destroyed; Hill Giant alive and can\'t block', ww.zone === 'graveyard' && hg.zone === 'battlefield' && op.chars(hg).keywords.has('cant_block'), [ww.zone, hg.zone, [...op.chars(hg).keywords], H.log(/Blow|destroy|block/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

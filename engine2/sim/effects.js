@@ -3049,6 +3049,14 @@ const OPS = {
       g.sba(); if (g.table) g.table.settle();
       return n > 0;
     }
+    if (rd.form === 'them_sub') {   // c5 (Blow Your House Down, read/destroy.js): those the earlier effect targeted that have the subtype
+      if (ctx.announcing) return false;
+      const pk = e._pickOf, pkey = pk && ctx.picked ? (ctx.picked.has(pk) ? pk : [...ctx.picked.keys()].find(k => k && k !== e && k.op === pk.op && JSON.stringify(k.target) === JSON.stringify(pk.target))) : null;
+      const hit = ((pkey && ctx.picked.get(pkey)) || []).filter(o => o && o.zone === 'battlefield' && legalTarget(g, o, ctx) && F.hasSub(o.home || g, o, rd.sub));
+      let n = 0; for (const o of hit) if ((o.home || g).destroy(o)) { n++; (ctx.died = ctx.died || []).push(o); }
+      if (hit.length) { g.sba(); if (g.table) g.table.settle(); }
+      return n > 0;
+    }
     if (rd.form === 'least_power') {   // c5 (Drop of Honey, read/destroy.js): the creature with the least power on the table; ties: the controller chooses (the AI an opponent's, the costliest)
       if (ctx.announcing) return false;
       const all = [g].concat(g.livingOpps().map(p => p.game)).flatMap(h => h.bf.filter(o => !o.phasedOut && h.isCreature(o)).map(o => ({ h, o, p: h.chars(o).power })));
