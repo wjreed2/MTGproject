@@ -65,6 +65,9 @@ function read(e, a, def) {
   // T326 (Debt of Loyalty): "Regenerate target creature. You gain control of that creature if it regenerates this way.": the shield
   // carries the control change (Game#regenerate, as it is used; read/gain_control.js 'by')
   if (rd.who === 'target' && /^regenerate target creature\. you gain control of that creature if it regenerates this way\.?$/.test(PD.norm((a && a.text) || '', def).trim())) rd.thenControl = true;
+  // c5c34c (Skeleton Scavengers): "Regenerate this creature. When it regenerates this way, put a +1/+1 counter on it.": the shield carries the
+  // counter (Game#regenerate puts it as the shield is used; read/put_counter.js 'by')
+  if (rd.who === 'self' && /:\s*regenerate (?:this creature|~)\. when it regenerates this way, put a \+1\/\+1 counter on it\.?$/.test(PD.norm((a && a.text) || '', def).trim())) rd.thenCounter = '+1/+1';
   // T326 (Soldevi Sentry): "{1}: Choose target opponent. Regenerate this creature. When it regenerates this way, that player may draw a
   // card.": the shield carries the draw beside it (Game#regenerate runs it as the shield is used; rdBy: never run as the ability resolves)
   if (rd.who === 'self' && a && /^\{[^}]+\}: choose target opponent\. regenerate (?:this creature|~)\. when it regenerates this way, that player may draw a card\.?$/.test(PD.norm(a.text || '', def).trim())) {

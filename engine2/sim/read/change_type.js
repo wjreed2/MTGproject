@@ -450,6 +450,10 @@ function readAbility(a, def) {
   const inEmblem = new Set();
   if (/\byou get an emblem with "/i.test(String(a.text || ''))) walk(a.effects, x => { if (x.op === 'grant_ability' && Array.isArray(x.sub) && x.sub.length && x.text && x.granted && x.granted.kind === 'triggered' && x.granted.event) {
     walk(x.sub, y => inEmblem.add(y)); readAbility({ kind: 'triggered', text: x.text, effects: x.sub, trigger: { event: x.granted.event } }, def); } });
+  // c5c34c (Sisay's Ingenuity): 'Enchanted creature has "{2}{U}: Target creature becomes the color of your choice until end of turn."':
+  // the granted activated ability's own change (the grant's sub) is read with its quoted words, not the static around it
+  if (a.kind === 'static') walk(a.effects, x => { if (x.op === 'grant_ability' && Array.isArray(x.sub) && x.sub.length && x.text && x.granted && x.granted.kind === 'activated' && String(a.text || '').replace(/[“”]/g, '"').includes('"' + x.text + '"')) {
+    walk(x.sub, y => inEmblem.add(y)); readAbility({ kind: 'activated', text: x.text, effects: x.sub, cost: { mana: x.granted.cost_mana || null } }, def); } });
   // trip3 (Wild Shape): a change the data gives a sentence of its own (cards.js rdOwnSentence: a mode's change, whose words the
   // ability's head says for every mode) is read from that sentence alone
   walk(a.effects, x => { if (OPS.has(x.op) && x.rdOwnSentence && x.text && x.text !== a.text && !inEmblem.has(x)) { inEmblem.add(x); readAbility({ kind: a.kind, text: x.text, effects: [x] }, def); } });

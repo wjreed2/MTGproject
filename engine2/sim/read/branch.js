@@ -316,6 +316,12 @@ const READ = [
   [/^if an opponent created a token this way$/, () => ({ k: 'opp_made_way' })],   // T326 (Lucy MacLean: effects.js tokenCopies ctx.copyMakers)
   // T326 (Gandalf, Westward Voyager): "If any of those cards shares a card type with that spell": the cards each opponent revealed
   [/^if any of those cards shares a card type with that spell$/, () => ({ k: 'revealed_shares_type' })],
+  // c5c34c (Swindler's Scheme): "you may reveal the top card of your library. If it shares a card type with that spell": the card revealed
+  [/^if it shares a card type with that spell$/, () => ({ k: 'revealed_shares_type' })],
+  // c5c34c (The Caretaker): "if you faced a dilemma this turn" (Game#faceDilemma, turnLog 'dilemma')
+  [/^if you faced a dilemma this turn$/, () => ({ k: 'faced_dilemma' })],
+  // c5c34c (Chaos Moon): "count the number of permanents. If the number is odd / even": Chaos Lord's count (filter.js perm_parity)
+  [/^if the number is (odd|even)$/, m => ({ k: 'perm_parity', parity: m[1], counted: true })],
   [/^if one or more (?:[+\-\/\w]+ )?counters are moved this way$/, () => ({ k: 'moved_way' })],   // T326 (Black Panther, Wakandan King: effects.js put_counter move_to, ctx.movedWay)
   [/^if they guessed wrong$/, () => ({ k: 'guessed_right', neg: true })],   // T326 (The Toymaker's Trap: effects.js choose 'guess_num')   // T326 (Gollum, Scheming Guide: effects.js choose 'guess_kind', ctx.guessedRight)
   [/^for each flip you lose$/, () => ({ k: 'die_parity' })],   // T326 (Mutalith Vortex Beast: read/repeat_for_each.js 'flip_per_opp' runs the steps)
@@ -458,6 +464,12 @@ const READ = [
   [/^(if|unless) ((?:\{[wubrgc]\})+) was spent to cast (?:it|this spell|this creature)$/, m => ({ k: 'colour_spent', want: m[2].match(/[wubrgc]/g).map(c => c.toUpperCase()), neg: m[1] === 'unless' })],
   // e3 (Sundering Stroke): "if at least seven red mana was spent to cast this spell": that many units of the colour (colour_spent)
   [/^if at least (\w+) (white|blue|black|red|green) mana was spent to cast (?:it|that spell|this spell)$/, m => (num(m[1]) ? { k: 'colour_spent', want: Array(num(m[1])).fill({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[2]]), neg: false } : null)],
+  // trip3 (Steel Exemplar): "unless two or more colors of mana were spent to cast it": the colours the payment spent (filter.js 'colours_spent_n')
+  [/^(if|unless) (\w+) or more colou?rs of mana were spent to cast (?:it|this spell|this creature)$/, m => (num(m[2]) == null ? null : { k: 'colours_spent_n', n: num(m[2]), neg: m[1] === 'unless' })],
+  // trip3 (Freestrider Commando): "if it wasn't cast or no mana was spent to cast it" (filter.js 'free_or_uncast')
+  [/^if it wasn'?t cast or no mana was spent to cast it$/, () => ({ k: 'free_or_uncast' })],
+  // trip3 (Turbulent Wetlands): "unless your opponents control eight or more lands": all the opponents' together (filter.js 'opps_count')
+  [/^(if|unless) your opponents control (\w+) or more (lands|creatures|artifacts|enchantments)$/, m => (num(m[2]) == null ? null : { k: 'opps_count', n: num(m[2]), what: m[3].replace(/s$/, ''), neg: m[1] === 'unless' })],
   [/^(if|unless) (?:at least )?(\w+)(?: or more)? mana was spent to cast (?:it|that spell|this spell)$/, m => (num(m[2]) == null ? null : { k: 'mana_spent', n: num(m[2]), neg: m[1] === 'unless' })],
   // ---- what the card or creature is
   // "If it's a land card" (Coiling Oracle), "if it was a creature card", "if that card is a nonland card": the card this
@@ -514,6 +526,8 @@ const READ = [
   [/^if enchanted permanent is a creature with the greatest power among creatures on the battlefield$/, () => ({ k: 'greatest_pow', host: true })],   // c5 (Historian's Wisdom): the Aura's host, a creature; tied counts (it has the greatest)
   // T211: "if three or more cards have been exiled with this artifact" (Colfenor's Urn): obj.exiledWith, every exile zone
   [/^if (\w+) or more cards have been exiled with (?:this [a-z]+|~)$/, m => (num(m[1]) == null ? null : { k: 'exw_n', n: num(m[1]) })],
+  // c5c34c (Negative Zone Portal): "if there are four or more creature cards exiled with this artifact": the same count, of one card type
+  [/^if there are (\w+) or more (creature|artifact|land|instant|sorcery|enchantment) cards exiled with (?:this [a-z]+|~)$/, m => (num(m[1]) == null ? null : { k: 'exw_n', n: num(m[1]), type: m[2] })],
   // T211: "As long as there are four or more card types among cards exiled with this creature" (Keen-Eyed Curator): obj.exiledWith
   [/there are (\w+) or more card types among cards exiled with (?:this [a-z]+|~)$/, m => (num(m[1]) == null ? null : { k: 'exw_types', n: num(m[1]) })],
   [/there are (\w+) or more card types among cards in your graveyard$/, m => (num(m[1]) == null ? null : { k: 'gy_types', n: num(m[1]) })],
@@ -773,6 +787,9 @@ const READ = [
   // one or more Phyrexians you control attack"): the total power of the attacking creatures the trigger is about (amount.js atkSubjPower)
   [/^if its mana value is less than or equal to their total power$/, () => ({ k: 'stat_q', who: 'it', stat: 'mv', cmp: '<=', of: 'their total power' })],
   [/^if its (mana value|power) is less than or equal to the number of colou?rs of mana spent to cast this spell$/, m => ({ k: 'spent_cmp', stat: m[1] === 'power' ? 'power' : 'mv' })],
+  // c5c34c (Thijarian Witness: "Whenever another creature dies, if it was attacking or blocking alone, …"): the dead creature's last known
+  // attack / block (Game#move lastAttacking / lastBlocking) as the only attacker declared / only blocker declared this combat (506.5)
+  [/^if it was attacking or blocking alone$/, () => ({ k: 'was_alone' })],
   // P53c void: "if / unless / as long as a nonland permanent left the battlefield this turn or a spell was warped this turn"
   // (any player's: Game#move table.leftNonland; a warp cast: Game#cast table.warped)
   // T211: "if Void's condition is not met" (Decode Transmissions: the plain half of a Void "instead")
@@ -822,6 +839,8 @@ const READ = [
   [/^if a creature card in your graveyard has (flying|first strike|double strike|deathtouch|haste|hexproof|indestructible|lifelink|menace|reach|trample|vigilance|defender)$/, m => ({ k: 'gy_kw', kw: m[1] })],
   // "If a land card is discarded this way" (Lord Windgrace): the discard just before it, as "if you discarded a land card"
   [/^if an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card is discarded this way$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],
+  // c5c34c (Rowdy Crew): "If two cards that share a card type are discarded this way": the discard just before it (ctx.discarded)
+  [/^if two cards that share a card type are discarded this way$/, () => ({ k: 'discarded', shareType: 2 })],
   // T128: "If that creature was green or white" (Gloomlance), "If that creature was blue or black" (Gloomwidow's Feast): the
   // colour of the creature the effect before it was about, as it last existed (filter.js evalRd 'is'). WORDS 10 held these as
   // read while its evaluator compared the words with subtypes / card types only (false for a colour: a silent wrong answer)

@@ -284,6 +284,7 @@ function searchWords(s, rd, e) {
   if (dieN) rd.n = 'data';
   if (rd.perVote && rd.n === 1) { rd.n = 'amt'; rd.nAmt = { kind: 'variable', formula: rd.perVote }; }
   if (rd.landGapMost) rd.n = 'land_gap_most';
+  if (rd.landToFive) rd.n = 'land_to_five';   // c5c34c (Natural Balance)
   if (rd.landGap) { rd.n = 'amt'; rd.nAmt = { kind: 'variable', formula: 'the difference between the number of lands the chosen opponent controls and the number of lands you control' }; }   // T326 (Boreas Charger)
   const desc = descOf(f[3] || '');
   if (!desc) { rd.unread = 'search for: ' + (f[3] || '') + ' card'; return rd; }
@@ -576,6 +577,11 @@ function read(e, a, def, done) {
   // (effects.js rd.n 'land_gap_most': a player who trails by none does not search)
   { const lm = /^each player who controls fewer lands than the player who controls the most lands searches their library for a number of ([a-z ]+?) cards less than or equal to the difference\b/.exec(own);
     if (lm) { own = 'each player searches their library for up to two ' + lm[1] + ' cards' + own.slice(lm[0].length); rd.landGapMost = true; rd.condRead = true; } }
+  // c5c34c (Natural Balance): "Each player who controls four or fewer lands may search their library for up to X basic land cards and put
+  // them onto the battlefield, where X is five minus the number of lands they control. Then each player who searched their library this
+  // way shuffles.": each such player, up to five minus their lands (effects.js rd.n 'land_to_five': a player with five or more does not search)
+  if (/^each player who controls six or more lands chooses five lands they control and sacrifices the rest\. each player who controls four or fewer lands may search their library for up to x basic land cards and put them onto the battlefield, where x is five minus the number of lands they control\. then each player who searched their library this way shuffles\.?$/.test(String(at || '').toLowerCase().trim())
+    && e.condition && /^each player who controls four or fewer lands$/i.test(String(e.condition.text || '').trim())) { own = 'each player may search their library for up to five basic land cards and put them onto the battlefield, then shuffle'; rd.landToFive = true; rd.condRead = true; }
   // Aven Mindcensor: a replacement of every search an opponent makes (701.23f)
   { const mm = /\bif an opponent would search a library, that player searches the top (\w+) cards of that library instead\b/.exec(at);
     if (mm) { rd.form = 'replace'; rd.top = numOf(mm[1]); rd.scope = 'opps'; if (rd.top == null) rd.unread = 'searches the top: ' + mm[1]; return rd; } }
@@ -801,8 +807,9 @@ function read(e, a, def, done) {
     }
     // T326 (Test of Talents): the same draw after any same-name search that exiles ("That player shuffles, then draws a card for each
     // card exiled from their hand this way"): this search's drawHand (effects.js search_library: the cards it took from a hand)
-    if (!rd.unread && !rd.drawHand && rd.to === 'exile' && rd.find && rd.find.sameName && /\bthat player shuffles, then draws a card for each card exiled from their hand this way\b/.test(at)) {
-      const dr = all.filter(x => x && x.op === 'draw' && /^that player shuffles, then draws a card for each card exiled from their hand this way\.?$/i.test(String(x.text || '').trim()));
+    if (!rd.unread && !rd.drawHand && rd.to === 'exile' && rd.find && (rd.find.sameName || rd.find.nameOf === 'chosen') && /\bthat player shuffles, then draws a card for each card exiled from their hand this way\b/.test(at)) {
+      // (c5c34c: The End files the draw with no words, its amount the formula; The Stone Brain names a chosen card name)
+      const dr = all.filter(x => x && x.op === 'draw' && (/^that player shuffles, then draws a card for each card exiled from their hand this way\.?$/i.test(String(x.text || '').trim()) || (!x.text && x.n && /^a card for each card exiled from their hand this way$/i.test(String(x.n.formula || '').trim()))));
       if (dr.length === 1) { rd.drawHand = true; rd.shuffle = true; Object.defineProperty(dr[0], 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); if (dr[0].rd) dr[0].rd = { key: dr[0].rd.key, form: 'by', by: 'search_library', who: null, may: false, n: null }; }
     }
     // T326 (March of Burgeoning Life): "Choose target creature with mana value less than X. Search your library for a creature card with the
@@ -894,7 +901,7 @@ function read(e, a, def, done) {
           if (x !== tgt[0]) Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false });
           if (x.op === 'mill' || x.op === 'choose') x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'search_library' };   // (read before this search)
         }
-      } else if (!rd.unread && rd.to !== 'oppSplit' && rd.to !== 'randDiff' && !(rd.to === 'exile' && later.join(' ').startsWith('an opponent chooses one of those cards. shuffle that card into your library.')) && later.some(x => /\bchooses?\b|\bthe chosen cards?\b/.test(x))) rd.unread = 'a player chooses among the found cards: ' + (later.find(x => /\bchooses?\b/.test(x)) || '').slice(0, 50); }
+      } else if (!rd.unread && !rd.landToFive /* (c5c34c Natural Balance: the choosing is the sacrifice before it) */ && rd.to !== 'oppSplit' && rd.to !== 'randDiff' && !(rd.to === 'exile' && later.join(' ').startsWith('an opponent chooses one of those cards. shuffle that card into your library.')) && later.some(x => /\bchooses?\b|\bthe chosen cards?\b/.test(x))) rd.unread = 'a player chooses among the found cards: ' + (later.find(x => /\bchooses?\b/.test(x)) || '').slice(0, 50); }
     // e2 (Doomsday): "Search your library and graveyard for five cards and exile the rest. Put the chosen cards on top of your library in
     // any order.": form 'doomsday' (effects.js: five of the two zones, the rest of both exiled, the five on top); the exile and the put
     // are this search's (rdBy)

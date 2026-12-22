@@ -225,6 +225,8 @@ function synth(g, src, rec) {
 
 // Cards whose block abilities a kernel scenario has played sentence by sentence (scripts/sim-playtest-ev2-test.js).
 const VERIFIED = new Set([
+  // c5c34c: flanking on a blocker (it dies as a 1/1), its regeneration replacement, and the opponents-only {2}: scripts/sim-part-c5-test.js
+  'Knight of the Holy Nimbus',
   'Wall of Frost', 'Jareth, Leonine Titan', 'Ichorclaw Myr', 'Engulfing Slagwurm', 'Infiltration Lens', 'Grazilaxx, Illithid Scholar',
   'Goblin Cadets', 'Gorgon Recluse', 'Elder Gargaroth', 'Liberty Prime, Recharged', 'Wand of Orcus', "Smuggler's Copter", 'Tide of War',
   'Mana-Charged Dragon',
@@ -232,7 +234,7 @@ const VERIFIED = new Set([
   // bushido 2 blocked, attacks each combat)
   'Isao, Enlightened Bushi', 'Silverstorm Samurai', 'Battle-Mad Ronin',
   // trip3: scripts/sim-part-trip3-test.js (flanking on a flier blocked by Ornithopter / bushido 1 blocking, its enter tap)
-  'Knight of Sursi', 'Kitsune Dawnblade',
+  'Knight of Sursi', 'Kitsune Dawnblade', "Kuro's Taken", 'Ronin Cliffrider', 'Iizuka the Ruthless',
   // vanilla flanking / bushido / rampage creatures (every keyword of each)
   'Benalish Cavalry', 'Mtenda Herder', 'Shadow Rider', "Suq'Ata Lancer", 'Nezumi Ronin', 'Jade Avenger', 'Kitsune Blademaster',
   'Mothrider Samurai', 'Devoted Retainer', 'Ronin Cavekeeper', 'Ronin Houndmaster', 'Samurai Enforcers', 'Araba Mothrider',

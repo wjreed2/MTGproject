@@ -5346,6 +5346,175 @@ row('Blur of Blades: a -1/-1 counter on op\'s Craw Wurm, 2 damage to op only', (
   check('a -1/-1 counter, op takes 2, op2 none', ((w.counters || {})['-1/-1'] || 0) === 1 && l0 - o.you.life === 2 && o2.you.life === l2, [w.counters, l0 - o.you.life, l2 - o2.you.life]);
   check('no gaps', !H.skips().length, H.skips());
 });
+row('Rishadan Brigand: enters; op (no mana to pay {3}) sacrifices a permanent of their choice', () => {
+  const H = mk({ me: ['Rishadan Brigand'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const b = H.put('op:Grizzly Bears');
+  H.put('me:Rishadan Brigand', 'hand');
+  H.cast('me:Rishadan Brigand', { pool: ['U', 'C', 'C', 'C', 'C'] });
+  check('op sacrificed the Bears', b.zone !== 'battlefield', [b.zone, H.log(/Brigand|sacrific|pay/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Feaster of Fools: devour 2: devouring Ornithopter gives two +1/+1 counters', () => {
+  const H = mk({ me: ['Feaster of Fools', 'Ornithopter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const orn = H.put('me:Ornithopter');
+  H.put('me:Feaster of Fools', 'hand');
+  const P0 = g.pilot.chooseDevour; g.pilot.chooseDevour = (gg, cands) => cands.filter(o => o.def.name === 'Ornithopter');
+  H.cast('me:Feaster of Fools', { pool: ['B', 'B', 'C', 'C', 'C', 'C'] });
+  g.pilot.chooseDevour = P0;
+  const fe = g.bf.find(o => o.def.name === 'Feaster of Fools');
+  check('two counters, flying', !!fe && orn.zone !== 'battlefield' && ((fe.counters || {})['+1/+1'] || 0) === 2 && g.hasKw(fe, 'flying'), [orn.zone, fe && fe.counters, H.log(/Feaster|devour/i, 5)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('The Everforger: casting Ornithopter (an artifact creature spell) copies it once', () => {
+  const H = mk({ me: ['The Everforger', 'Ornithopter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  H.put('me:The Everforger');
+  H.put('me:Ornithopter', 'hand');
+  H.cast('me:Ornithopter', { pool: [] });
+  const os = g.bf.filter(o => o.def.name === 'Ornithopter');
+  check('two Ornithopters, one a token', os.length === 2 && os.some(o => o.isToken), [os.length, H.log(/Everforger|cop/i, 5)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('K\'Vort-Class Raider: station by Craw Wurm (6): a flying, menace, haste artifact creature; hexproof on my turn', () => {
+  const H = mk({ me: ['K\'Vort-Class Raider', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const sh = H.put('me:K\'Vort-Class Raider');
+  const m = H.put('me:Craw Wurm'); m.sick = true; const sr = sh.def.activated.find(r => r.station), info = sr && g.activatable(sh, sr);
+  if (info) { g.activate(sh, sr, Object.assign({}, info, { tapOther: m })); H.settle(); }
+  check('six: a flying menace haste creature', (sh.counters || {}).charge === 6 && g.isCreature(sh) && g.hasKw(sh, 'flying') && g.hasKw(sh, 'menace') && g.hasKw(sh, 'haste'), [sh.counters, g.isCreature(sh)]);
+  check('hexproof during my turn', g.hasKw(sh, 'hexproof') && g.hasKw(m, 'hexproof'), [g.hasKw(sh, 'hexproof'), g.hasKw(m, 'hexproof')]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Tomb Robber + Shadowed Caravel: {1}, discard: Tomb Robber explores (a Forest on top goes to my hand); the Caravel gets a counter', () => {
+  const H = mk({ me: ['Tomb Robber', 'Shadowed Caravel', 'Forest', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const tr = H.put('me:Tomb Robber'); tr.sick = false; const sc = H.put('me:Shadowed Caravel');
+  const isl = H.put('me:Island', 'hand');
+  const f = g.you.library.find(c => c.def.name === 'Forest'); g.you.library.splice(g.you.library.indexOf(f), 1); g.you.library.unshift(f);
+  H.activate('me:Tomb Robber', 0, { pool: ['C'], keepTurn: true }); H.settle();
+  check('discarded a card; the Forest went to my hand', isl.zone === 'graveyard' && f.zone === 'hand', [isl.zone, f.zone, H.log(/Robber|explore|reveal|discard/i, 6)]);
+  check('the Caravel got a +1/+1 counter', ((sc.counters || {})['+1/+1'] || 0) === 1, [sc.counters, H.log(/Caravel/i, 4)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Kuro\'s Taken: bushido 1 as it blocks the Bears (2 power kills it); {1}{B} regenerates it from a Lightning Bolt', () => {
+  const H = mk({ me: ['Kuro\'s Taken'], op: ['Grizzly Bears', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const kt = H.put('me:Kuro\'s Taken'); kt.sick = false; const b = H.put('op:Grizzly Bears'); b.sick = false;
+  H.turn('op', { attack: [['op:Grizzly Bears', 'me']], blocks: { 'me:Kuro\'s Taken': 'op:Grizzly Bears' } });
+  check('bushido: the Bears died', b.zone !== 'battlefield', [b.zone, kt.zone, H.log(/Taken|bushido|Bears/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Kuro\'s Taken: {1}{B}: regenerate, a Lightning Bolt does not kill it', () => {
+  const H = mk({ me: ['Kuro\'s Taken'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const k2 = H.put('me:Kuro\'s Taken'); k2.sick = false;
+  const T = g.table; T.active = g; g.phase = 'main1';
+  H.activate('me:Kuro\'s Taken', 0, { pool: ['B', 'C'] });
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: k2, keepTurn: true });
+  check('regenerated: stays, tapped', k2.zone === 'battlefield' && k2.tapped, [k2.zone, k2.tapped, H.log(/Taken|regenerat|Bolt/, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Grizzlegom, Hurloon Hero: attacks with a Plains, Island, Swamp, Mountain and Forest: a Soldier, a card, 1 life drained, a counter, 1 life gained', () => {
+  const H = mk({ me: ['Grizzlegom, Hurloon Hero', 'Plains', 'Island', 'Swamp', 'Mountain', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const gz = H.put('me:Grizzlegom, Hurloon Hero'); gz.sick = false;
+  for (const l of ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']) H.put('me:' + l);
+  const h0 = g.you.hand.length, l0 = g.you.life, o0 = op.you.life;
+  H.turn('me', { attack: [['me:Grizzlegom, Hurloon Hero', 'op2']] });
+  const sol = g.bf.filter(o => o.isToken && /soldier/i.test(o.def.name));
+  check('one Soldier, one card, a counter', sol.length === 1 && g.you.hand.length >= h0 + 1 && ((gz.counters || {})['+1/+1'] || 0) === 1, [sol.length, g.you.hand.length - h0, gz.counters, H.log(/Grizzlegom|Soldier|draw/i, 6)]);
+  check('op lost 1, I gained 1', op.you.life === o0 - 1 && g.you.life === l0 + 1, [op.you.life - o0, g.you.life - l0]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Maular, the Next Evolution: attacks (MV 7): its power and toughness double to 20/20', () => {
+  const H = mk({ me: ['Maular, the Next Evolution'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const m = H.put('me:Maular, the Next Evolution'); m.sick = false;
+  let pt = null;
+  H.turn('me', { attack: [['me:Maular, the Next Evolution', 'op']], main2: () => { const c = g.chars(m); pt = [c.power, c.toughness]; } });
+  check('20/20 after attacking', pt && pt[0] === 20 && pt[1] === 20, [pt, H.log(/Maular|double/i, 4)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Turbulent Wetlands: op controls no lands: enters tapped; with eight lands among the opponents: untapped', () => {
+  const H = mk({ me: ['Turbulent Wetlands', 'Turbulent Shore'], op: ['Forest', 'Forest', 'Forest', 'Forest'], op2: ['Island', 'Island', 'Island', 'Island'] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const w = H.put('me:Turbulent Wetlands', 'hand'); g.playLand(w); H.settle();
+  check('enters tapped', w.zone === 'battlefield' && w.tapped, [w.zone, w.tapped]);
+  for (let k = 0; k < 4; k++) { H.put('op:Forest'); H.put('op2:Island'); }
+  g.landsPlayed = 0; g.landPlays = 0;
+  const s = H.put('me:Turbulent Shore', 'hand'); g.move(s, 'battlefield'); H.settle();
+  check('eight opposing lands: Turbulent Shore enters untapped', s.zone === 'battlefield' && !s.tapped, [s.zone, s.tapped]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Steel Exemplar: cast with colourless mana: two +1/+1 counters; cast with two colours: none', () => {
+  const H = mk({ me: ['Steel Exemplar', 'Steel Exemplar'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const a = H.put('me:Steel Exemplar', 'hand'); H.cast('me:Steel Exemplar', { pool: ['C', 'C', 'C', 'C', 'C'] });
+  check('colourless: two counters', a.zone === 'battlefield' && ((a.counters || {})['+1/+1'] || 0) === 2, [a.zone, a.counters]);
+  const b = H.put('me:Steel Exemplar', 'hand'); H.cast('me:Steel Exemplar', { pool: ['R', 'G', 'C', 'C', 'C'] });
+  check('red and green: no counters', b.zone === 'battlefield' && !((b.counters || {})['+1/+1'] > 0), [b.zone, b.counters, a.spentAs, b.spentAs]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Freestrider Commando: cast with mana: no counters; put onto the battlefield without casting: two +1/+1 counters', () => {
+  const H = mk({ me: ['Freestrider Commando', 'Freestrider Commando'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const a = H.put('me:Freestrider Commando', 'hand'); H.cast('me:Freestrider Commando', { pool: ['G', 'C', 'C'] });
+  check('cast with mana: no counters', a.zone === 'battlefield' && !((a.counters || {})['+1/+1'] > 0), [a.zone, a.counters]);
+  const b = g.you.library.find(o => o.def.name === 'Freestrider Commando'); g.move(b, 'battlefield'); H.settle();
+  check('not cast: two counters', b.zone === 'battlefield' && ((b.counters || {})['+1/+1'] || 0) === 2, [b.zone, b.counters]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Run Behind: costs {1} less targeting the attacking Gray Ogre ({2}{U}); the Ogre goes to op\'s library', () => {
+  const H = mk({ me: ['Run Behind', 'Island'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const rb = H.put('me:Run Behind', 'hand'); const bs = H.put('op:Gray Ogre'); bs.sick = false;
+  const T = g.table; T.active = H.G('op'); bs.attacking = true; bs.tapped = true;
+  const ok = H.cast('me:Run Behind', { pool: ['U', 'C', 'C'], aim: bs, keepTurn: true });
+  check('the Ogre left the battlefield for the library', bs.zone === 'library', [bs.zone, !!ok, H.log(/Run Behind|Ogre|library/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Quicksand Whirlpool: costs {3} less targeting op\'s tapped Craw Wurm ({2}{W}): exiles it', () => {
+  const H = mk({ me: ['Quicksand Whirlpool'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const w = H.put('op:Craw Wurm'); w.tapped = true;
+  H.put('me:Quicksand Whirlpool', 'hand');
+  H.cast('me:Quicksand Whirlpool', { pool: ['W', 'C', 'C'], aim: w });
+  check('the Wurm exiled for {2}{W}', w.zone === 'exile', [w.zone, H.log(/Whirlpool|exile/i, 4)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Ronin Cliffrider: attacks: 1 damage to each creature op controls (Llanowar Elves dies); bushido 1: the blocking Gray Ogre dies, the Cliffrider lives', () => {
+  const H = mk({ me: ['Ronin Cliffrider'], op: ['Llanowar Elves', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const rc = H.put('me:Ronin Cliffrider'); rc.sick = false; const el = H.put('op:Llanowar Elves'); const og = H.put('op:Gray Ogre');
+  H.turn('me', { attack: [['me:Ronin Cliffrider', 'op']] }, { op: { blocks: { 'op:Gray Ogre': 'me:Ronin Cliffrider' } } });
+  check('the Elves and the Ogre died; the Cliffrider lives', el.zone !== 'battlefield' && og.zone !== 'battlefield' && rc.zone === 'battlefield', [el.zone, og.zone, rc.zone, H.log(/Cliffrider|bushido|damage/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Iizuka the Ruthless: bushido 2 as it blocks Craw Wurm (5 power kills it); {2}{R}, sacrifice Kuro\'s Taken: Samurai gain double strike', () => {
+  const H = mk({ me: ['Iizuka the Ruthless', 'Kuro\'s Taken'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const iz = H.put('me:Iizuka the Ruthless'); iz.sick = false; const w = H.put('op:Craw Wurm'); w.sick = false;
+  H.turn('op', { attack: [['op:Craw Wurm', 'me']], blocks: { 'me:Iizuka the Ruthless': 'op:Craw Wurm' } });
+  check('bushido: the Wurm died', w.zone !== 'battlefield', [w.zone, iz.zone, H.log(/Iizuka|bushido|Wurm/i, 6)]);
+  const kt = H.put('me:Kuro\'s Taken');
+  if (iz.zone !== 'battlefield') g.move(iz, 'battlefield');
+  iz.sick = false;
+  const T = g.table; T.active = g; g.phase = 'main1';
+  H.activate('me:Iizuka the Ruthless', 0, { pool: ['R', 'C', 'C'] });
+  check('the Taken sacrificed; Iizuka has double strike', kt.zone !== 'battlefield' && g.hasKw(iz, 'double strike'), [kt.zone, g.hasKw(iz, 'double strike'), H.log(/Iizuka|double|sacrific/i, 5)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

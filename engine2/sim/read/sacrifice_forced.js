@@ -156,6 +156,11 @@ function read(e, a, def, cl) {
   if (/(?:^|— )each opponent sacrifices an? (creature|artifact|enchantment|nonland permanent|permanent) of their choice unless they discard a card\.?$/.test(at.trim()) && e.target && e.target.who === 'each_opponent') {
     const k = /each opponent sacrifices an? ([a-z ]+?) of their choice unless/.exec(at)[1];
     e.rd = { key, own, words: own, form: 'sac_unless_discard', who: 'each_opponent', kind: k }; return e.rd; }
+  // e3 (Rishadan Brigand): "each opponent sacrifices a permanent of their choice unless they pay {3}.": each opponent chooses which
+  // (effects.js 'sac_unless_discard' with rd.payN: the mana tax in place of the discard)
+  if (/(?:^|, )each opponent sacrifices an? (creature|artifact|enchantment|nonland permanent|permanent) of their choice unless they pay \{(\d+)\}\.?$/.test(at.trim()) && e.target && e.target.who === 'each_opponent') {
+    const m = /each opponent sacrifices an? ([a-z ]+?) of their choice unless they pay \{(\d+)\}/.exec(at);
+    e.rd = { key, own, words: own, form: 'sac_unless_discard', who: 'each_opponent', kind: m[1], payN: +m[2], condRead: true }; return e.rd; }
   // e3 (Oath of Lim-Dûl): "Whenever you lose life, for each 1 life you lost, sacrifice a permanent other than this enchantment unless
   // you discard a card.": once each time the repeat runs (read/repeat_for_each.js 'count'), you choose: a permanent other than
   // this one, or a card discarded (effects.js 'sac_unless_discard', rd.who 'you', notSrc)
@@ -230,6 +235,9 @@ function classify(e, rd, w0, at, def, a) {
   // c5 (Tectonic Hellion): "Whenever this creature attacks, each player who controls the most lands sacrifices two lands of their
   // choice": only those players, counted as it resolves (effects.js rd.mostLands)
   if (/^(?:whenever this creature attacks, )?each player who controls the most lands sacrifices two lands of their choice$/.test(w)) return set('choose', { who: 'each_player', n: 2, any: false, half: null, f: { types: ['land'], controller: null }, mostLands: true, condRead: true });
+  // c5c34c (Natural Balance): "Each player who controls six or more lands chooses five lands they control and sacrifices the rest.": each
+  // player keeps five lands (one with five or fewer keeps them all, so the condition is the keep's own: condRead)
+  if (/^chooses five lands they control and sacrifices the rest\.?$/.test(w) && /^each player who controls six or more lands chooses five lands they control and sacrifices the rest\. each player who controls four or fewer lands may search\b/.test(at.trim()) && e.condition && /^each player who controls six or more lands$/i.test(String(e.condition.text || '').trim())) return set('rest', { who: 'each_player', keep: { n: 5 }, f: { types: ['land'] }, condRead: true });
   if (/^each player who tapped a land for mana this turn sacrifices a land of their choice$/.test(w)) return set('choose', { who: 'each_player', n: 1, any: false, half: null, f: { types: ['land'], controller: null }, landMana: true, condRead: true });
   // T326 (Greed's Gambit): "… you discard a card, lose 2 life, and sacrifice a creature" / "you discard three cards, lose 6
   // life, and sacrifice three creatures": the sacrifice is the list's last part (the discard and the life loss are their own effects)

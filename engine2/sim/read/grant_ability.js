@@ -1174,6 +1174,16 @@ function read(e, a, def, where) {
   // T326 (Bewitching Leechcraft): the untap rule the host gets is Game#untapStep's (read/restriction.js untapPayEnch); its quoted parts too
   if (UNTAP_PAY.test(lc(a.text || '').trim())) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
     const rd = { key, standing: false, st: null, form: 'by', by: 'untap_pay', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // c5c34c (Volrath's Shapeshifter): '… and has the text "{2}: Discard a card."' beside its full-text copy (read/copy_permanent.js
+  // gy_top_text; Game#gyTopShapes adds the ability to the copy)
+  if (/^as long as the top card of your graveyard is a creature card, this creature has the full text of that card and has the text "\{2\}: discard a card\."\.?$/.test(lc(a.text || '').trim()) && /^\{2\}: discard a card\.?$/i.test(String(e.text || '').trim())) {
+    for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) {} }
+    const rd = { key, standing: false, st: null, form: 'by', by: 'gy_top_text', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // c5c34c (Chaos Moon): "until end of turn, … whenever a player taps a Mountain for mana, that player adds an additional {R}": High Tide's
+  // table-wide mana bonus for this turn (effects.js grant_ability 'mana_bonus_turn' -> Game#manaBonuses tempManaBonus)
+  { const mb = /^whenever (a player|you) taps? an? (forest|plains|island|swamp|mountain) for mana, (?:that player|you) adds? an additional \{([wubrgc])\}\.?$/.exec(lc(e.text || '').trim());
+    if (mb && e.duration === 'eot' && e.granted && e.granted.event === 'tapped_for_mana') { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) {} }
+      const rd = { key, standing: false, st: null, form: 'mana_bonus_turn', whose: mb[1] === 'you' ? 'you' : 'any', sub: mb[2], unit: mb[3].toUpperCase(), unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
   // T326 (Earthbind): "… and this Aura gains "Enchanted creature loses flying."": the host loses the keyword while this Aura stays on it
   // (effects.js grant_ability 'aura_lose_kw': a lose mod on the host, Game#chars m.whileAtt)
   { const al = /\bthis aura gains "enchanted creature loses (flying|trample|first strike|haste|reach|vigilance)\.?"/.exec(lc(a.text || ''));

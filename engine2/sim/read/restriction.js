@@ -367,6 +367,8 @@ const LOCKS = [
   // their mana costs can't be cast". Table#cantCastWhy. A word the spec cannot read gives no lock.
   [/(?:^|\n|\. )(you|your opponents|players|each opponent|enchanted creature'?s controller) can'?t cast ((?:[a-z]+ )*?)spells\.(?:$|\n| )/i, m => castSpec(m[2], { who: m[1] })],
   [/(?:^|\n|\. )((?:[a-z]+ )*?)spells with mana value (\d+) or greater can'?t be cast\.(?:$|\n| )/i, m => castSpec(m[1], { who: 'players', mvGe: +m[2] })],
+  // c5c34c (Aether Storm): "Creature spells can't be cast.": every player (Table#cantCastWhy)
+  [/(?:^|\n|\. )((?:[a-z]+ )*?)spells can'?t be cast\.(?:$|\n| )/i, m => castSpec(m[1], { who: 'players' })],
   [/(?:^|\n|\. )((?:[a-z]+ )*?)spells with \{x\} in their mana costs can'?t be cast\.(?:$|\n| )/i, m => (l => l && Object.assign(l, { kind: 'no_cast_xcost' }))(castSpec(m[1], { who: 'players', xCost: true }))],
   // T129: "Your opponents / Players can't cast spells with the same name as the exiled card / a card exiled with <this>"
   // (Ixalan's Binding, Ashiok's Erasure, Exclusion Ritual, Godsend, Circu): the names of the cards exiled with this permanent
@@ -755,6 +757,10 @@ function onResolution(e, at, ot, a) {
     for (const x of (a && a.effects) || []) if (x && x !== e && x.op === 'choose' && x.choice === 'color') { x.rdBy = 'restriction'; try { Object.defineProperty(x, 'rd', { value: { key: 'by:restriction', form: 'by', by: 'restriction' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* fixed */ } }
     return { form: 'land_colour_turn' };
   }
+  // c5c34c (Chaos Moon): "until end of turn, … if a player taps a Mountain for mana, that Mountain produces colorless mana instead of any
+  // other type": this turn's land mana replacement for that basic land type (effects.js 'land_c_turn'; Game#sources landManaTurns)
+  { const lc_ = /^if a player taps an? (forest|plains|island|swamp|mountain) for mana, that \1 produces colorless mana instead of any other type\.?$/i.exec(String(t || '').trim());
+    if (lc_ && e.duration === 'eot') return { form: 'land_c_turn', sub: lc_[1].toLowerCase() }; }
   if (/^the next time target creature adapts this turn, it adapts as though it had no \+1\/\+1 counters on it\.?$/i.test(t) && e.target && e.target.n_targets === 1) return { form: 'adapt_free' };
   // T36: "you choose which creatures block this combat and how those creatures block" (Odric, Master Tactician; 509.1 as
   // changed by the effect): Table#blockChooser, used by Table#declareBlocks for this combat's block declaration
@@ -786,6 +792,9 @@ function onResolution(e, at, ot, a) {
     const hit = s1.filter(x => /\bbecomes? blocked\b/i.test(x));
     if (hit.length === 1 && /^target unblocked attacking creature becomes blocked\.?$/i.test(hit[0])) return { form: 'become_blocked' };
     if (hit.length === 1 && /^attacking creatures become blocked\.?$/i.test(hit[0])) return { form: 'become_blocked', all: true };
+    // c5c34c (Choking Vines): "X target attacking creatures become blocked. Choking Vines deals 1 damage to each of those creatures.": X
+    // targets (the data's n x), the damage after it to those (read/damage.js it 'last': effects.js sets ctx.last to those blocked)
+    if (hit.length === 1 && /^x target attacking creatures become blocked\.?$/i.test(hit[0]) && e && e.n && e.n.kind === 'x') return { form: 'become_blocked', xTargets: true };
   }
   // T158: "Until end of turn, this creature loses "Prevent all damage that would be dealt to this creature."" (Glittering Lynx /
   // Lion): the source's own standing prevention shield is off this turn (prevent.js standing reads o.prevLostKey)
@@ -2192,8 +2201,8 @@ function fitsSpec(spec, g, o, vg, vs, by) {
 // keyword's reminder text; or a deck-building rule with no part in a game (CR 100.2a / 903 / 702.124 partner / background:
 // form 'deck'; the deck is taken as built). A rule on attacking, blocking or targeting is read by the sibling reader of that kind
 // (rd.blk / att / atk / must / mblk / tgt: Table#cardRules reads them whatever the kind). The rest is unread.
-const DECK_RULE = /^(?:~ can be your commander|a deck can have (?:any number of|up to \w+) cards named ~|partner(?:—| - |-)[a-z &',]+|partner with [^.]+|choose a background|friends forever|doctor's companion|(?:rulebreaker — )?a deck with this commander has no maximum deck size|(?:rulebreaker — )?a deck with this commander can have [a-z]+ cards of any colou?r identity and any basic land cards|(?:rulebreaker — )?if ~ is your commander, the colou?r identity of [a-z ]+ cards in your deck can include one colou?r of your choice not in your commander's colou?r identity, and your deck can have any basic land cards)$/;
-const DECK_EFF = /^(?:(?:~ )?can be your commander(?: alongside another commander that has partner(?:—| - |-)[a-z &',]+)?|a deck can have any number of cards named ~|partner(?:—| - |-)[a-z &',]+: can be one of two commanders (?:if both have this ability|with another [a-z &',]+ commander)|choose a background|a deck with this commander has no maximum deck size|a deck with this commander can have [a-z]+ cards of any colou?r identity and any basic land cards|if ~ is your commander, the colou?r identity of [a-z ]+ cards in your deck can include one colou?r of your choice not in your commander's colou?r identity, and your deck can have any basic land cards)$/;   // (trip3 Seluma, Tolabow: rulebreaker deck rules) (T326 Whtz, the Bibliophile: a deck-building rule)
+const DECK_RULE = /^(?:~ can be your commander|a deck can have (?:any number of|up to \w+) cards named ~|partner(?:—| - |-)[a-z &',]+|partner with [^.]+|choose a background|friends forever|doctor's companion|(?:rulebreaker — )?a deck with this commander has no maximum deck size|(?:rulebreaker — )?a deck with this commander can have (?:any land cards|[a-z0-9 ]+? cards(?: with mana value \d+ or (?:greater|less))? of any colou?r identity and any basic land cards)|(?:rulebreaker — )?if ~ is your commander, the colou?r identity of [a-z ]+ cards in your deck can include one colou?r of your choice not in your commander's colou?r identity, and your deck can have any basic land cards)$/;
+const DECK_EFF = /^(?:(?:~ )?can be your commander(?: alongside another commander that has partner(?:—| - |-)[a-z &',]+)?|a deck can have any number of cards named ~|partner(?:—| - |-)[a-z &',]+: can be one of two commanders (?:if both have this ability|with another [a-z &',]+ commander)|choose a background|a deck with this commander has no maximum deck size|a deck with this commander can have (?:any land cards|[a-z0-9 ]+? cards(?: with mana value \d+ or (?:greater|less))? of any colou?r identity and any basic land cards)|if ~ is your commander, the colou?r identity of [a-z ]+ cards in your deck can include one colou?r of your choice not in your commander's colou?r identity, and your deck can have any basic land cards)$/;   // (trip3 Seluma, Tolabow: rulebreaker deck rules) (T326 Whtz, the Bibliophile: a deck-building rule)
 const DRAFT_EFF = /^(?:draft (?:~|this card) face up|(?:each player )?passes the last card from each booster pack to a player who drafted a card named ~)$/;
 function deckWords(text, def) { const w = lc(text).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''); const n = def && lc(def.name); return n ? w.split(n).join('~').split(lc(String(def.name).split(',')[0])).join('~') : w.replace(/^[a-z][a-z' ,-]*? (?=can be your commander$)/, '~ ').replace(/cards named [a-z][a-z' ,-]*$/, 'cards named ~'); }
 function otherCard(r, def) {
@@ -2274,6 +2283,10 @@ function otherCard(r, def) {
     if (acts.length && acts.some(a => lc(a.text).includes(w)) && acts.filter(a => lc(a.text).includes(w)).every(xCost)) return { form: 'by', by: 'activated' };
     // T326 (Aladdin's Lamp): the line filed apart from the one X-cost ability it follows in the card's text
     { const xs = acts.filter(xCost); if (xs.length === 1 && lc(def && def.text).includes(lc(xs[0].text).trim().replace(/\.$/, '') + ". x can't be 0")) return { form: 'by', by: 'activated' }; }
+    // c5c34c (Ludevic, Necrogenius): "{X}{U}{U}{B}{B}, Exile X creature cards from your graveyard: … X can't be 0.": the one ability with a
+    // mana X and an exile-X cost, whose X the AI may otherwise take as 0 (Game#activatable: xMinActOf)
+    { const gx = acts.filter(a => { const c = lc(String(a.text || '').split(':')[0]); return /\{x\}/.test(c) && /\bexile x [a-z ]*cards? from your graveyard\b/.test(c); });
+      if (gx.length === 1 && acts.filter(xCost).length === 0) return { form: 'x_min_act', xMin: 1 }; }
     return { unread: text };
   }
   if (/^enchant [a-z ,]+$/.test(t)) return def && def.keywords && def.keywords.has && def.keywords.has('enchant') ? { form: 'by', by: 'keyword:enchant' } : { unread: text };
@@ -2326,6 +2339,7 @@ function noCopyOf(it) {
 }
 /** T326: the least X of an alternative way's X part ("If you cast this spell this way, X can't be 0", Light Up the Night), by mode. */
 function xAltMinOf(def, mode) { return (def && def.restrictions || []).some(r => r && (r.kind || 'other') === 'other' && (cardRead(r, def) || {}).form === 'x_min_alt' && cardRead(r, def).mode === mode) ? 1 : 0; }
+function xMinActOf(def) { return (def && def.restrictions || []).some(r => r && (r.kind || 'other') === 'other' && cardRead(r, def).form === 'x_min_act') ? 1 : 0; }   // c5c34c (Ludevic)
 function xMinOf(def) { return (def && def.restrictions || []).some(r => r && (r.kind || 'other') === 'other' && cardRead(r, def).form === 'x_min') ? 1 : 0; }
 /** A static ability that is only a printed self-lure, "All creatures able to block this creature do so." (Nath's Elite): the data
  *  files it as a must_block restriction effect; cards.js moves it to the card's restrictions (mblkCard reads it). */
@@ -2600,4 +2614,4 @@ function notLegendTok(def) {
   const v = new RegExp('(?:^|\\n)(?:' + nm + '|this creature|~) isn\'?t legendary if it\'?s a token\\.?(?:\\n|$)', 'i').test(String(def.faceText || def.text || ''));
   Object.defineProperty(def, '_nlt', { value: v, writable: true, configurable: true, enumerable: false }); return v;
 }
-module.exports = { tripleCrew, poisonOne, creatureManaOf, lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { xMinActOf, tripleCrew, poisonOne, creatureManaOf, lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

@@ -154,6 +154,7 @@ function turnTally(s) {
   // c5 (Storm Entity): "for each other spell cast this turn": every player's spells this turn (no "you"), less the source when it is one
   if ((m = /^(?:for each|the number of) (other )?spells? cast this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'spells', kind: null, other: !!m[1], whose: 'each' };
   if ((m = /^(?:for each|the number of) (creatures?|[a-z]+) that died (under your control )?this turn$/.exec(s)) && (/^creature/.test(m[1]) || subWordOk(m[1]))) return { what: 'count', count: 'turn', tally: 'died', sub: /^creature/.test(m[1]) ? null : m[1], whose: m[2] ? 'you' : 'each' };
+  if (/^(?:for each|the number of) dilemmas? you(?:'ve)? faced this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'dilemma', whose: 'you' };   // c5c34c (Captain Benjamin Sisko: Game#faceDilemma turnLog 'dilemma')
   if (/^(?:for each|the number of) creatures? you(?:'ve)? attacked with this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'attackedWith', whose: 'you' };   // T326 (Search Party Captain: Game turnLog 'attackedWith')
   if ((m = new RegExp('^(?:for each|the number of) cards? ' + TP_WHO + ' (?:have |has |had )?(?:cycled or )?discarded this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'discarded', whose: whoTurn(m[1]) };   // (T326 Hollow One: "cycled or discarded" is the discards: cycling discards the card as its cost, 702.29a)   // P35e (Game#discard: turnLog 'discarded')
   // T223 (Geralf, the Fleshwright): "for each other Zombie that entered the battlefield under your control this turn" (creatures,
@@ -325,6 +326,7 @@ function family(s) {
   if ((m = /^the (greatest|total) (mana value|power|toughness) among cards exiled this way$/.exec(s))) return { what: 'among', agg: m[1], stat: STAT[m[2]], among: 'exiledThisWay', t22: true };
   // T326 day C (Creeping Inn): "where X is the number of creature cards exiled with this creature": of one card type only
   { const ek = /^(?:for each|the number of) (creature|artifact|land|instant|sorcery|enchantment) cards? exiled with (?:~|this [a-z]+)$/.exec(s); if (ek) return { what: 'exiledWithSrc', kind: ek[1], t22: true }; }
+  if (/^the mana value of the card exiled with this permanent$/.test(s)) return { what: 'exiledWithSrc', mv: true, t22: true };   // c5c34c (Living Lore: read/set_pt.js)
   if (/^for each card exiled with (?:~|this [a-z]+|[a-z][a-z' ,-]+)$/.test(s) && !/\bexiled with (?:it|them|that [a-z]+|those [a-z]+)$/.test(s)) return { what: 'exiledWithSrc', t22: true };
   // T212: "your speed" (702.179: Game#speed, 0 with no speed)
   if (/^your speed$/.test(s)) return { what: 'speed', t22: true };
@@ -518,6 +520,9 @@ function family(s) {
   // event's player), their life as this turn began (Table#_beginTurn lifeTurnStart)
   if (/^that player'?s life total as the turn began$/.test(s)) return { what: 'lostLifeStart' };
   if (/^the life paid as (?:this (?:artifact|creature|permanent)|~) entered$/.test(s)) return { what: 'enterLifePaid' };   // T326 (Phyrexian Processor: the source's obj.enterLifePaid)
+  // c5c34c (Light from Within, chroma: "Each creature you control gets +1/+1 for each white mana symbol in its mana cost"): each creature's own
+  // cost (filter.js quantity 'objPips': ctx.obj, the creature a static counts for)
+  { const pm = /^for each (white|blue|black|red|green) mana symbol in its mana cost$/.exec(s); if (pm) return { what: 'objPips', col: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[pm[1]] }; }
   { const pm = /^(?:the )?number of (white|blue|black|red|green) mana symbols in (?:its|that spell'?s) mana cost$/.exec(s); if (pm) return { what: 'evtPips', col: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[pm[1]] }; }
   // T69: "for each strength vote", "the number of profit votes", "each death vote" (701.38: the votes of the ability's own vote,
   // effects.js runVote ctx.votes; read/vote.js)
@@ -1116,6 +1121,7 @@ const OWN = [
   r => r.what === 'carry',
   r => r.what === 'votes',
   r => r.what === 'evtPips',
+  r => r.what === 'objPips',
   r => r.what === 'scryN',
   r => r.what === 'paidEach',
   r => r.what === 'unattachedEqMv',   // e2 (Elminster: "costs {X} less, where X is the number of cards looked at while scrying this way"; filter.js quantity)
