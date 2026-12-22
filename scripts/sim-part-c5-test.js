@@ -8815,5 +8815,37 @@ row("Antagonism: my end step with no damage dealt: 2 to me; after Grizzly Bears 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Will of the All-Hunter (c5c34c catalog: \"if it's (not) blocking\")");
+row("Will of the All-Hunter: a Grizzly Bears not blocking gets +2/+2; a blocking one gets two +1/+1 counters instead", () => {
+  for (const blk of [false, true]) {
+    const H = mk({ me: ['Will of the All-Hunter', 'Grizzly Bears', 'Forest x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me5(H, g);
+    const gb = H.put('me:Grizzly Bears'); H.settle(); if (blk) gb.blocking = g.turnKey || 1;
+    g.you.pool.push('G', 'G'); H.cast('me:Will of the All-Hunter', { keepTurn: true, aim: gb }); H.settle();
+    const ctr = (gb.counters || {})['+1/+1'] || 0;
+    check(blk ? 'blocking: two +1/+1 counters (a 4/4), no pump' : 'not blocking: +2/+2, no counters', blk ? ctr === 2 && g.chars(gb).power === 4 : ctr === 0 && g.chars(gb).power === 4, [ctr, g.chars(gb).power]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("An-Havva Inn (c5c34c catalog: \"X plus 1 life, where X is the number of …\")");
+row("An-Havva Inn: two green creatures of mine and one of op's (Grizzly Bears, Llanowar Elves; op's Grizzly Bears) and a Hill Giant: I gain 4", () => {
+  const H = mk({ me: ['An-Havva Inn', 'Grizzly Bears', 'Llanowar Elves', 'Hill Giant', 'Forest x10'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me5(H, g);
+  H.put('me:Grizzly Bears'); H.put('me:Llanowar Elves'); H.put('me:Hill Giant'); H.put('op:Grizzly Bears'); H.settle(); const l0 = g.you.life;
+  g.you.pool.push('G', 'G', 'G'); H.cast('me:An-Havva Inn', { keepTurn: true }); H.settle();
+  check('gained 3 + 1 = 4', g.you.life - l0 === 4, g.you.life - l0);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Whipkeeper (c5c34c catalog: \"equal to the damage already dealt to it this turn\")");
+row("Whipkeeper: op's Hill Giant Shocked (2 marked): {T}: 2 more to it, it dies; an undamaged Craw Wurm takes 0", () => {
+  const H = mk({ me: ['Whipkeeper', 'Shock', 'Mountain x10'], op: ['Hill Giant', 'Craw Wurm'], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me5(H, g);
+  const w = H.put('me:Whipkeeper'); w.sick = false; const hg = H.put('op:Hill Giant'), cw = H.put('op:Craw Wurm'); H.settle();
+  H.activate('me:Whipkeeper', 0, { aim: cw }); check('Craw Wurm undamaged: 0 damage', (cw.damage || 0) === 0 && cw.zone === 'battlefield', [cw.damage, cw.zone]);
+  w.tapped = false; g.you.pool.push('R'); H.cast('me:Shock', { keepTurn: true, aim: hg }); H.settle();
+  check('Hill Giant has 2 damage', (hg.damage || 0) === 2, hg.damage);
+  H.activate('me:Whipkeeper', 0, { aim: hg }); check('Whipkeeper deals 2 more: Hill Giant dies', hg.zone !== 'battlefield', [hg.zone, hg.damage]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

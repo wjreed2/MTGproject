@@ -1250,6 +1250,7 @@ const READ_TAIL = [
   [/^(?:if|as long as) ([a-z][a-z0-9' ,-]*?) is (attacking|blocking|tapped|untapped)$/, m => (/^(?:it|this|that|enchanted|equipped)\b/.test(m[1]) ? null : { k: 'state_named', name: m[1], what: m[2] })],
   // "if this creature is attacking or blocking" (Sawback Manticore), "if this creature is blocked" (Cinder Crawler)
   [/^if this creature is attacking or blocking$/, () => ({ k: 'state', who: 'self', what: 'in_combat' })],
+  [/^if it'?s (not )?blocking(?:, instead)?$/, m => ({ k: 'state', what: 'blocking', neg: !!m[1] })],   // c5 (Will of the All-Hunter: the target)
   // T23: "Tromokratis has hexproof unless it's attacking or blocking": the permanent itself, negated
   [/^unless (?:it'?s|it is|this creature is) (attacking or blocking|attacking|blocking)$/, m => ({ k: 'state', who: 'self', what: m[1] === 'attacking or blocking' ? 'in_combat' : m[1], neg: true })],
   [/^if this creature is blocked$/, () => ({ k: 'state', who: 'self', what: 'blocked' })],
