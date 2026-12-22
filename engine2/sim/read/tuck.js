@@ -38,7 +38,9 @@ function read(e, a, def, cl) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
   }
-  const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
+  // c5 (Overgrown Pest): the data's words "the rest in a random order" for "Put the rest on the bottom of your library in a random order."
+  const own1 = own === 'the rest in a random order' && /\bput the rest on the bottom of your library in a random order\b/.test(lc(a && a.text)) ? 'put the rest on the bottom of your library in a random order' : own;
+  const words = (VERB.test(own1) ? own1 : lc(cl || own1)).replace(/\.$/, '');
   const rd = { key, own, words, form: null };
   e.rd = rd;
   // e2 (Quintorius, Loremaster): "If that spell would be put into a graveyard, put it on the bottom of its owner's library instead."

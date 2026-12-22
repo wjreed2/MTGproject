@@ -4255,5 +4255,18 @@ row("Soldevi Digger: graveyard Hill Giant then Lightning Bolt: the Bolt (top) go
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Overgrown Pest: enters: look at the top five; you may reveal a land or double-faced card and put it into your hand; the rest on the bottom in a random order");
+row("Overgrown Pest: top five four Hill Giants and a Forest: the Forest to my hand; the Giants to the bottom", () => {
+  const H = mk({ me: ['Overgrown Pest', 'Hill Giant x4', 'Forest', 'Island x20'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const L = g.you.library, top = [...L.filter(o => o.def.name === 'Hill Giant').slice(0, 4), L.find(o => o.def.name === 'Forest')];
+  for (const o of top) L.splice(L.indexOf(o), 1); L.unshift(...top);
+  H.put('me:Overgrown Pest');
+  check('Forest in hand', top[4].zone === 'hand', top[4].zone);
+  check('the four Giants are the bottom four', top.slice(0, 4).every(o => L.indexOf(o) >= L.length - 4), [top.slice(0, 4).map(o => L.indexOf(o)), L.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
