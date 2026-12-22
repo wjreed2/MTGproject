@@ -242,6 +242,10 @@ function classify(e, rd, w0, at, def, a) {
   if (a && a.kind === 'ward_like' && /^ward—sacrifice\b/.test(at.trim()) && require('./ward').printedLines(String(def && def.text || '')).length) return set('by', { by: 'ward' });
   // a keyword's own reminder text
   for (const [re, k] of BY_KEYWORD) if (re.test(w) || ((!w || (a && a.kind === 'replacement')) && re.test(at))) return set('by', { by: k });
+  // e3 (Overlaid Terrain): "As this enchantment enters, sacrifice all lands you control.": run as it enters (read/replacement.js
+  // enters_sac_all, Game#_simpleReplacement), the plain sacrifice of all of them
+  { const m = a && a.kind === 'replacement' ? /^as (?:this (?:enchantment|artifact|creature|permanent)|~) enters, (sacrifice all (?:lands|creatures|artifacts|enchantments) you control)\.?$/.exec(lc(at).trim()) : null;
+    if (m) return classify(e, rd, m[1], m[1], def, null); }
   // e3 (Crackling Emergence, Harmonious Emergence): "If enchanted land would be destroyed, instead sacrifice this Aura and that land
   // gains indestructible until end of turn": Game#umbraSave (auraSaveOf), the grant_keyword beside it that replacement's too
   if (a && a.kind === 'replacement' && auraSaveOf(def)) { for (const x of (a.effects || [])) if (x && x.op === 'grant_keyword' && /^that (?:land|creature|permanent) gains indestructible until end of turn$/.test(lc(x.text).trim())) x.rdBy = 'sacrifice_forced'; return set('by', { by: 'aura_save' }); }

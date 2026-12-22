@@ -4197,6 +4197,17 @@ row('Emergence', () => {
     check(aura + ': no gaps', H.skips().length === 0, H.skips());
   }
 });
+console.log('Overlaid Terrain: "As this enchantment enters, sacrifice all lands you control"');
+row('Overlaid Terrain', () => {
+  const H = mk({ me: ['Overlaid Terrain', 'Forest'], op: ['Forest'], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+  for (let i = 0; i < 3; i++) { const f = g.you.library.find(x => x.def.name === 'Forest'); g.move(f, 'battlefield'); }
+  { const f = o.you.library.find(x => x.def.name === 'Forest'); o.move(f, 'battlefield'); }
+  H.put('me:Overlaid Terrain', 'hand'); H.settle();
+  H.cast('me:Overlaid Terrain', { pool: 'GGGG' });
+  check('Overlaid Terrain: on the battlefield', g.bf.some(x => x.def.name === 'Overlaid Terrain'), H.bf('me'));
+  check('Overlaid Terrain: all my lands sacrificed, the opponent\'s kept', !g.bf.some(x => x.def.isLand) && g.you.graveyard.filter(x => x.def.name === 'Forest').length === 3 && o.bf.some(x => x.def.isLand), [H.bf('me'), H.bf('op')]);
+  check('Overlaid Terrain: no gaps', H.skips().length === 0, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
