@@ -7517,6 +7517,20 @@ const OPS = {
   },
   add_mana(g, e, ctx) {
     if (e.rd && e.rd.colours === 'by') return false;   // T326: a play permission's rider (read/add_mana.js; Black Cat, Cunning Thief)
+    // trip3 (Elemental Resonance, read/add_mana.js 'host_cost'): mana equal to the enchanted permanent's mana cost: each coloured symbol its
+    // colour (a hybrid one: one of them, the first for the AI; a person chooses), {C} and {S} as they are, the generic as {C}; X is 0
+    if (e.rd && e.rd.colours === 'host_cost') {
+      if (ctx && ctx.announcing) return false;
+      const host = ctx && ctx.src && ctx.src.attachedTo, c = host && host.zone === 'battlefield' && host.def.cost;
+      if (!c) { g.note('    nothing enchanted: no mana'); return false; }
+      const add = [];
+      for (const p of [].concat(c.pips || [], c.phy || [])) { const ps = String(p).split('').filter(x => 'WUBRGCS'.includes(x)); if (!ps.length) continue; const ch = ps.length > 1 && g.isHuman && g.pilot.chooseColor ? g.pilot.chooseColor(g, ctx.src, { only: ps }) : null; add.push(ps.includes(ch) ? ch : ps[0]); }
+      for (let i = 0; i < (c.generic || 0); i++) add.push('C');
+      if (!add.length) { g.note('    a mana cost of nothing: no mana'); return false; }
+      for (const u of add) g.you.pool.push(u);
+      g.note(`    adds ${add.map(u => '{' + u + '}').join('')}`); g.dirty();
+      return true;
+    }
     // T326 (Omnath, Locus of All): "add three mana in any combination of its colors": the card the ability looked at (ctx.last)
     if (e.rd && e.rd.colours === 'looked_card') {
       if (ctx && ctx.announcing) return false;

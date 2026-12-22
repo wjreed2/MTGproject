@@ -3299,6 +3299,15 @@ row('Liege of the Hollows dies: each player pays all its mana (me three Forests,
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Elemental Resonance on Craw Wurm: at my first main phase {G}{G}{C}{C}{C}{C} is added', () => {
+  const H = mk({ me: ['Elemental Resonance', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const cw = H.put('me:Craw Wurm'); const er = H.put('me:Elemental Resonance'); er.attachedTo = cw; g.dirty();
+  let pool = null;
+  H.turn('me', { main1: () => { pool = g.you.pool.slice().sort().join(''); } });
+  check('the pool at main 1: CCCCGG', pool === 'CCCCGG', [pool, H.log(/Resonance|adds/i)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
