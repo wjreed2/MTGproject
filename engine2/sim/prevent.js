@@ -221,6 +221,16 @@ function rider(g, sh, take, src, rec) {
     const name = (o.def && o.def.name) || '(shield)';
     h.queueDelayed(o, `${name} — when damage is prevented this way, it deals ${take} damage to that source's controller and you draw ${take}`, { run: () => { if (c && !c.eliminated) deal(g, { pl: c }, take, o, {}); if (t.draw && !h.eliminated) { h.note(`    ${h.name} draws ${take}`); h.draw(take); } } });
   }
+  else if (t.k === 'damage' && t.who === 'tgt_creature') {   // e3 (Channel Harm): "you may have ~ deal that much damage to target creature": one its controller chooses then (the AI: an opponent's it kills, else its biggest)
+    if (!o || !h || h.eliminated) return;
+    const EF = require('./effects'), lt = EF.legalTarget || null;
+    const cs = (h.table ? h.table.games.filter(x => !x.eliminated) : [h]).flatMap(x => x.bf.filter(c => c.zone === 'battlefield' && !c.phasedOut && x.isCreature(c) && (!lt || lt(h, c, { src: o }))));
+    let pick = null;
+    if (h.isHuman) { const ws = cs.length && h.pilot.chooseEnemyTargets ? (h.pilot.chooseEnemyTargets(h, cs, 1, 'damage', () => cs) || []).filter(c => cs.includes(c)) : []; pick = ws[0] || null; if (pick && h.pilot.chooseMay && !h.pilot.chooseMay(h, { src: o }, `${o.def.name}: deal ${take} damage to ${pick.def.name}`)) pick = null; }
+    else { const theirs = cs.filter(c => (c.home || h) !== h), kill = theirs.filter(c => (c.home || h).chars(c).toughness <= take), pw = c => (c.home || h).chars(c).power || 0;
+      pick = (kill.length ? kill : theirs).sort((x, y) => pw(y) - pw(x))[0] || null; }
+    if (pick) { h.note(`    ${o.def.name} deals ${take} damage to ${pick.def.name}`); deal(g, { obj: pick }, take, o, {}); }
+  }
   else if (t.k === 'damage') { const c = src ? ctlOf(g, src) : null; if (c && o) deal(g, { pl: c }, take, o, {}); }
   else if (t.k === 'cmd_strike') {   // T326 (Judgment of Alexander): a reflexive trigger for damage from a creature: each commander creature h controls deals damage equal to its power to it
     if (!src || src.zone !== 'battlefield' || !ctlOf(g, src).isCreature(src)) return;

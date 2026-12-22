@@ -83,7 +83,7 @@ function readFrom(s) {
   let m;
   if (!s || s === 'source') return null;
   if (s === 'source you control') return { ctl: 'you' };
-  if (s === 'source an opponent controls' || s === 'source your opponents control') return { ctl: 'opp' };
+  if (s === 'source an opponent controls' || s === 'source your opponents control' || s === "source you don't control") return { ctl: 'opp' };   // (e3 Channel Harm: "you don't control")
   if (/^source of the colou?r of your choice$/.test(s)) return { colourNow: true };   // T326 (Prismatic Strands): a colour chosen as it resolves (effects.js sh.colour)
   if (s === 'source of your choice') return { chosen: true };
   if (s === 'source with the chosen name') return { chosenName: true };   // e3 (Gideon's Intervention): the name its permanent chose (prevent.js fromFits)
@@ -211,6 +211,7 @@ function readThen(r) {
   if (/^exile a card from your graveyard for each 1 damage prevented this way$/.test(r)) return { k: 'exile_gy' };
   if (/^exile that many cards from the top of your library$/.test(r) || /^exile cards from the top of your library equal to the damage prevented this way$/.test(r)) return { k: 'exile_top' };
   if (/^if damage is prevented this way, ~ deals that much damage to that source's controller$/.test(r)) return { k: 'damage', who: 'source_ctl' };
+  if (/^if damage is prevented this way, you may have ~ deal that much damage to target creature$/.test(r)) return { k: 'damage', who: 'tgt_creature', may: true };   // e3 (Channel Harm: prevent.js rider, a creature chosen each time)
   // T326 (New Way Forward): "When damage is prevented this way, ~ deals that much damage to that source's controller and you draw that
   // many cards": a reflexive trigger (603.12) of the two; the data's damage and draw effects under that condition are this rider's
   if (/^when damage is prevented this way, ~ deals that much damage to that source's controller and you draw that many cards$/.test(r)) return { k: 'damage', who: 'source_ctl', draw: true, reflex: true };
@@ -467,6 +468,8 @@ function read(e, a, def) {
   if (rd.then && rd.then.k === 'create_token' && a && Array.isArray(a.effects)) { const xs = listOf(a.effects, []).filter(x => x !== e && x.op === 'create_token' && !x.rdBy); if (xs.length === 1) { Object.defineProperty(xs[0], 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true }); Object.defineProperty(rd.then, 'eff', { value: xs[0], enumerable: false, writable: true }); } else { rd.unread = 'token rider: ' + ((pick && pick.x) || own); rd.form = 'unread'; } }
   // T326 (Comeuppance): the two conditioned damage effects are the reflect rider's
   if (rd.then && rd.then.k === 'reflect' && a && Array.isArray(a.effects)) for (const x of listOf(a.effects, [])) if (x !== e && x.op === 'damage' && !x.rdBy && x.condition && /^if damage from a (?:non)?creature source is prevented this way$/i.test(String(x.condition.text || '').trim())) Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, configurable: true });
+  // e3 (Channel Harm): the data's own damage effect under "If damage is prevented this way" is the shield's rider (rd.then tgt_creature)
+  if (rd.then && rd.then.who === 'tgt_creature' && a && Array.isArray(a.effects)) for (const x of listOf(a.effects, [])) if (x !== e && x.op === 'damage' && !x.rdBy && x.condition && /^if damage is prevented this way$/i.test(String(x.condition.text || '').trim())) Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true });
   // T5 (Deflecting Palm): the data files the "then" as a branch "If damage is prevented this way" around the damage; rd.then is it
   if (rd.then && rd.then.k === 'damage' && a && Array.isArray(a.effects)) for (const x of listOf(a.effects, [])) if (x !== e && x.op === 'branch' && !x.rdBy && x.condition && /^if damage is prevented this way$/i.test(String(x.condition.text || '').trim()) && (x.sub || []).length === 1 && x.sub[0].op === 'damage') Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true });
   if (rd.then && rd.then.reflex && a && Array.isArray(a.effects)) for (const x of listOf(a.effects, [])) if (x !== e && (x.op === 'damage' || x.op === 'draw') && !x.rdBy && x.condition && /^when damage is prevented this way$/i.test(String(x.condition.text || '').trim())) Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true, configurable: true });

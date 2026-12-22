@@ -3503,6 +3503,15 @@ row('Galion, Elvenking\'s Butler attacks: Elite Vanguard is base 4/4 for the tur
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Channel Harm: op\'s Lightning Bolt at my Gray Ogre is prevented and Channel Harm deals 3 to op\'s Hill Giant', () => {
+  const H = mk({ me: ['Channel Harm', 'Gray Ogre'], op: ['Hill Giant', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const go = H.put('me:Gray Ogre'); const hg = H.put('op:Hill Giant'); H.put('me:Channel Harm', 'hand'); H.put('op:Lightning Bolt', 'hand'); H.settle();
+  H.cast('me:Channel Harm', { pool: ['W', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: go, keepTurn: true }); H.settle();
+  check('the Ogre lives, the Giant dies', go.zone === 'battlefield' && hg.zone === 'graveyard', [go.zone, hg.zone, H.log(/./, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
