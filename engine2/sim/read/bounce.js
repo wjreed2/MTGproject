@@ -147,6 +147,9 @@ function classify(e, rd, w0, at, a, def) {
   // T326: "Roll a d10. Return up to X cards from among cards exiled with this artifact to their owners' hands, where X is the
   // result." (Bag of Devouring): up to the die's result of them (effects.js ctx.dieResult), its controller choosing which
   if (/^return up to x cards from among cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~) to their owners'? hands, where x is the result$/.test(w) && /\broll a d\d+\. return up to x cards\b/.test(at)) return set('exiled_with', { upToDie: true });
+  // c5c34c (Negative Zone Portal): "… sacrifice this artifact and return a card exiled with it at random to its owner's hand": one of the
+  // cards this permanent exiled (obj.exiledWith, kept after it left), at random (effects.js exiled_with rd.random)
+  if (/^return a card exiled with it at random to its owner'?s hand$/.test(w) && /\bsacrifice this artifact and return a card exiled with it at random to its owner'?s hand\b/.test(at)) return set('exiled_with', { random: true });
   // e2 (The Aesir Escape Valhalla): "III — Return this Saga and the exiled card to their owner's hand." split in two: this half is the
   // card chapter I exiled, linked to the Saga (read/exile.js marks): the cards exiled with it, to their owners' hands
   if (/^return this saga and the exiled card to their owner'?s'? hands?$/.test(w) && !(f.or_self) && def && require('./exile').cardFacts && require('./exile').cardFacts(def).marks) return set('exiled_with');

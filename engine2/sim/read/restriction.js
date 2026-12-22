@@ -362,6 +362,8 @@ const LOCKS = [
   // their mana costs can't be cast". Table#cantCastWhy. A word the spec cannot read gives no lock.
   [/(?:^|\n|\. )(you|your opponents|players|each opponent|enchanted creature'?s controller) can'?t cast ((?:[a-z]+ )*?)spells\.(?:$|\n| )/i, m => castSpec(m[2], { who: m[1] })],
   [/(?:^|\n|\. )((?:[a-z]+ )*?)spells with mana value (\d+) or greater can'?t be cast\.(?:$|\n| )/i, m => castSpec(m[1], { who: 'players', mvGe: +m[2] })],
+  // c5c34c (Aether Storm): "Creature spells can't be cast.": every player (Table#cantCastWhy)
+  [/(?:^|\n|\. )((?:[a-z]+ )*?)spells can'?t be cast\.(?:$|\n| )/i, m => castSpec(m[1], { who: 'players' })],
   [/(?:^|\n|\. )((?:[a-z]+ )*?)spells with \{x\} in their mana costs can'?t be cast\.(?:$|\n| )/i, m => (l => l && Object.assign(l, { kind: 'no_cast_xcost' }))(castSpec(m[1], { who: 'players', xCost: true }))],
   // T129: "Your opponents / Players can't cast spells with the same name as the exiled card / a card exiled with <this>"
   // (Ixalan's Binding, Ashiok's Erasure, Exclusion Ritual, Godsend, Circu): the names of the cards exiled with this permanent
@@ -776,6 +778,9 @@ function onResolution(e, at, ot, a) {
     const hit = s1.filter(x => /\bbecomes? blocked\b/i.test(x));
     if (hit.length === 1 && /^target unblocked attacking creature becomes blocked\.?$/i.test(hit[0])) return { form: 'become_blocked' };
     if (hit.length === 1 && /^attacking creatures become blocked\.?$/i.test(hit[0])) return { form: 'become_blocked', all: true };
+    // c5c34c (Choking Vines): "X target attacking creatures become blocked. Choking Vines deals 1 damage to each of those creatures.": X
+    // targets (the data's n x), the damage after it to those (read/damage.js it 'last': effects.js sets ctx.last to those blocked)
+    if (hit.length === 1 && /^x target attacking creatures become blocked\.?$/i.test(hit[0]) && e && e.n && e.n.kind === 'x') return { form: 'become_blocked', xTargets: true };
   }
   // T158: "Until end of turn, this creature loses "Prevent all damage that would be dealt to this creature."" (Glittering Lynx /
   // Lion): the source's own standing prevention shield is off this turn (prevent.js standing reads o.prevLostKey)

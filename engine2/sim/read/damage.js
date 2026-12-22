@@ -597,7 +597,12 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     // (e2 Saving Grace: "When this Aura enters, all damage that would be dealt this turn to you and permanents you control is dealt to
     // enchanted creature instead.": the Aura's own shield, sent to what it enchants: prevent.js redirectTo 'host')
     const ho = sh && sh.redirect === 'host' && !sh.once && !sh.pool && a.kind === 'triggered' && /^when this aura enters, all damage that would be dealt this turn to you and permanents you control is dealt to enchanted creature instead\.?$/.test(lc(a.text || '').trim());
-    if (sh && sh.redirect && (sh.once || sh.pool || (sh.from && sh.from.target) || co || ho) && sh.dur === 'turn') {
+    // c5c34c (Turn the Tables): "All combat damage that would be dealt to you this turn is dealt to target attacking creature instead.":
+    // a spell's shield of the turn to one target attacking creature (prevent.js redirect 'target', the effect's own aim)
+    const tt = sh && sh.redirect === 'target' && !sh.once && !sh.pool && !sh.from && def && def.isPermanent === false && /^all combat damage that would be dealt to you this turn is dealt to target attacking creature instead\.?$/.test(lc(a.text || '').trim());
+    // c5c34c (Soltari Guerrillas): the data's condition is the shield's own "The next time this creature would deal combat damage …" head
+    if (sh && sh.once && e.condition && /^the next time this creature would deal (?:combat )?damage\b/i.test(String(e.condition.text || '').trim()) && lc(a.text || '').includes(lc(e.condition.text).trim())) rd.condRead = true;
+    if (sh && sh.redirect && (sh.once || sh.pool || (sh.from && sh.from.target) || co || ho || tt) && sh.dur === 'turn') {
       const sib = [];
       (function walk(l) { for (const x of l || []) { if (!x) continue; if (x.op === 'prevent_damage') sib.push(x); walk(x.sub); walk(x.then); walk(x.else); } })(a.effects);
       const pv = sib.map(x => PD.read(x, a, def)).find(r => r && r.form === 'shield' && r.redirect === sh.redirect);
@@ -818,6 +823,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     rd.to = 'it';
     rd.it = /\bto (?:it|that creature|the creature)\b/.test(toW) && prev && prev.rd && prev.rd.to === 'aim' ? 'aim' : 'evt';
     if (/\bto (?:them|those creatures)\b/.test(toW)) rd.it = 'last';
+  } else if (/^\s*to each of those creatures$/.test(toW) && /^x target attacking creatures become blocked\. (?:~|[^.]+) deals 1 damage to each of those creatures\.?/.test(lc(String(a && a.text || '')).replace(/^cast this spell only during the declare blockers step\.\s*/, ''))) {
+    rd.to = 'it'; rd.it = 'last';   // c5c34c (Choking Vines): the creatures the become-blocked before it touched (effects.js ctx.last)
     if (rd.mayCtl && rd.it === 'evt' && /\bto it\b/.test(toW) && a && a.kind === 'activated' && (a.effects || []).filter(x => x && x.target && x.target.n_targets === 1).length === 1) rd.it = 'picked';   // (e2 Requiem Monolith: the ability's one target)
   } else {
     // a target

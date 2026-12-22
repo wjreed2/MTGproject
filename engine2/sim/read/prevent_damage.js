@@ -185,7 +185,9 @@ function readRedirect(s) {
   if (s === "that source's controller" || s === "the source's controller") return 'source_ctl';
   if (s === 'its controller' || s === "that creature's controller") return 'host_ctl';
   if (/^target creature(?: you control)?$/.test(s)) return 'target';
-  if (s === 'another target creature') return 'target';   // e3 (Carom): not the protected one (rd.redirectOther; effects.js)
+  if (s === 'target attacking creature') return 'target';   // c5c34c (Turn the Tables): the target's qualifier is on the effect's own target (e.target)
+  if (s === 'another target creature') return 'target';
+  if (s === 'itself') return 'source';   // c5c34c (Shield Dancer: "that creature deals that damage to itself instead"): back to the source (prevent.js)   // e3 (Carom): not the protected one (rd.redirectOther; effects.js)
   if (s === 'the chosen permanent' || s === 'that creature' || s === 'the chosen creature') return 'chosen';
   return undefined;
 }
@@ -302,6 +304,7 @@ function readSentence(s0, rest) {
   // ── redirection (614.9) ──
   if ((m = /^all (combat |noncombat )?damage that would be dealt to (.+?)(?: by (.+?))? is dealt to (.+?) instead$/.exec(s))) {
     out.combat = comb(m[1]); out.redirect = readRedirect(m[4]); if (/ you control$/.test(m[4])) out.redirectYou = true;
+    if (m[4] === 'target attacking creature') out.redirectAttacking = true;   // c5c34c (Turn the Tables): effects.js picks among attackers only
     if (!out.redirect || !setTo(m[2]) || !setFrom(m[3] || '')) return fail();
     // T326: "… by target unblocked creature is dealt to its controller instead" (Mirror Strike): "its" is that source's
     if (out.redirect === 'host_ctl' && m[4] === 'its controller' && out.from && out.from.target) out.redirect = 'source_ctl';
@@ -320,7 +323,7 @@ function readSentence(s0, rest) {
     if (out.amount === undefined || !out.redirect || !setTo(m[2])) return fail();
     return noTail() ? out : null;
   }
-  if ((m = /^the next time (.+?) would deal (combat |noncombat )?damage(?: to (.+?))?, (?:that damage is dealt to|it deals that damage to|that source deals that damage to) (.+?) instead$/.exec(s))) {
+  if ((m = /^the next time (.+?) would deal (combat |noncombat )?damage(?: to (.+?))?, (?:that damage is dealt to|it deals that damage to|that source deals that damage to|that creature deals that damage to) (.+?) instead$/.exec(s))) {
     out.once = true; out.combat = comb(m[2]); out.redirect = readRedirect(m[4]); if (/ you control$/.test(m[4])) out.redirectYou = true;
     if (!out.redirect || !setFrom(m[1]) || !setTo(m[3] || '')) return fail();
     return noTail() ? out : null;
@@ -353,6 +356,9 @@ function readSentence(s0, rest) {
   // ── "Prevent all [combat] damage that would be dealt [to …] [and dealt by … / by …]" ──
   // e3 (Inspire Awe): "Prevent all combat damage that would be dealt this turn except combat damage that would be dealt by enchanted
   // creatures and enchantment creatures": every source but those (from.notEnchCr; prevent.js fromFits)
+  // c5c34c (Well-Laid Plans): "Prevent all damage that would be dealt to a creature by another creature if they share a color.": a creature
+  // source and a creature recipient that share a colour, as the damage is dealt (prevent.js from.shareColour)
+  if (/^prevent all damage that would be dealt to a creature by another creature if they share a colou?r$/.test(s)) { out.to = { k: 'group', types: ['creature'] }; out.from = { creature: true, shareColour: true, notSelf: true }; return out; }
   if (/^prevent all combat damage that would be dealt except combat damage that would be dealt by enchanted creatures and enchantment creatures$/.test(s)) { out.combat = true; out.from = { notEnchCr: true }; return restThen(); }
   if ((m = /^prevent all (combat |noncombat )?damage that would be dealt(?: (to and dealt by|to|by) (.+?))?(?: by (.+))?$/.exec(s))) {
     out.combat = comb(m[1]);

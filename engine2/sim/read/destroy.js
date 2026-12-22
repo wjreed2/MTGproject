@@ -463,6 +463,10 @@ function classify(e, rd, w0, at, def, a, own) {
     rd.tpWhose = true;
     if (/^(?:all )?[a-z ]+? target (?:player|opponent) controls$/.test(lc(f.text))) rd.dropText = true;
   }
+  // c5c34c (Gaze of the Gorgon): "Regenerate target creature. At this turn's next end of combat, destroy all creatures that blocked or were
+  // blocked by it this turn.": at end of combat, the creatures paired in a block with the regenerated target this turn (effects.js later
+  // 'aim_blocked', Game#dispatchBlocks o.blkWith); the data's condition is that timing
+  if (/^at this turn'?s next end of combat, destroy all creatures that blocked or were blocked by it this turn$/.test(w) && /^regenerate target creature\. /.test(at)) { rd.condRead = true; return set('later', { when: 'combat', of: 'aim_blocked', targets: false }); }
   // (words the filter's own text holds are filter.js's to read: checked just below, not here)
   { const ft = lc(f.text).replace(/\.$/, ''); let rest = ft && !rd.dropText ? w.split(ft).join(' ') : w;
     if (ft && !rd.dropText && /, /.test(ft)) for (const piece of ft.split(/, /)) if (piece.length > 3) rest = rest.split(piece).join(' ');   // (T217: "nonland, without a fate counter on it", Oblivion Stone)

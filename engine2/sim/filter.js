@@ -30,6 +30,9 @@ function interpretText(text) {
   let rest = key;
   const preds = [];
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
+  // c5c34c (Sundering Archaic, converge: "… target nonland permanent an opponent controls with mana value less than or equal to the number of
+  // colors of mana spent to cast this creature"): the colours of the spell's payment (Game#cast obj.spentAs, kept on the permanent)
+  eat(/\s*with mana value less than or equal to the number of colou?rs of mana spent to cast this creature\s*$/g, (g, o, src) => !!(src && Array.isArray(src.spentAs)) && (o.def.mv || 0) <= new Set(src.spentAs.filter(c => 'WUBRG'.includes(c))).size);
   // c5c34c (Kira Nerys, Firebrand: "Whenever another creature you control enters, it gets +1/+1"): the data's gloss of "it", the
   // creature the trigger heard enter (effects.js passes it as ref); with no event object, the words choose nothing more
   eat(/^\s*it \(the entering creature\)\s*$/g, (g, o, src, ref) => !ref || o === ref);
@@ -1392,6 +1395,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'stat' && r.of === 'target' && r.stat === 'mv') { let o = null; if (ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || []).find(y => y && y.def && !y.kind); if (x) { o = x; break; } } return o ? o.def.mv || 0 : null; }   // T326 (Fateful Handoff)
   if (r.what === 'enterLifePaid') return (ctx && ctx.src && ctx.src.enterLifePaid) || 0;   // T326 (Phyrexian Processor)
   if (r.what === 'lostLifeStart') { const p = ctx && ctx.evt && ctx.evt.player; return p && p.lifeTurnStart != null ? Math.max(0, p.lifeTurnStart) : null; }   // T326 day D (Sengir)
+  if (r.what === 'objPips') { const o = ctx && ctx.obj, c = o && o.def && o.def.cost; if (!o || !o.def) return null; return c ? [].concat(c.pips || [], c.phy || []).filter(p => String(p).includes(r.col)).length : 0; }   // c5c34c (read/amount.js, Light from Within)
   if (r.what === 'evtPips') { const sp = ctx && ctx.evt && ctx.evt.obj, c = sp && sp.def && sp.def.cost; if (!c) return null; return [].concat(c.pips || [], c.phy || []).filter(p => String(p).includes(r.col)).length; }   // T326 day D (read/amount.js, Namor)
   if (r.what === 'votes') { const V = ctx && ctx.votes; return V ? (V.counts[r.opt] || 0) : null; }   // T69: the ability's own vote (effects.js runVote)   // P35b: 700.8
   // P35b: "for each creature destroyed this way": what the step before it really removed (ctx.removedAll), of that noun
@@ -2594,6 +2598,14 @@ function evalRd(g, rd, ctx, src) {
       else q = quantity(g, { kind: 'variable', formula: rd.of }, ctx, null);   // (amount.js reads '1 plus …' itself)
       return v == null || q == null ? undefined : CMP[rd.cmp](v, q);
     }
+    case 'was_alone': {   // c5c34c (read/branch.js, Thijarian Witness)
+      const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return false;
+      const a = g.table ? g.table.active : g, c = a && a.combat; if (!c) return false;
+      const dec = (c.declared || c.attackers || []);
+      if (o.lastAttacking && dec.length === 1 && dec[0] === o) return true;
+      const bl = new Set(); if (c.blockMap) for (const v of c.blockMap.values()) for (const b of (v && v.blockers) || []) bl.add(b);
+      return !!o.lastBlocking && bl.size === 1 && bl.has(o);
+    }
     case 'spent_cmp': {   // P53c converge: the single target's mana value / power <= the colours of mana spent to cast this spell
       const sp = ctx && ctx.src; if (!sp || !Array.isArray(sp.spentAs)) return undefined;
       const os = ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : [];
@@ -2921,7 +2933,7 @@ function evalRd(g, rd, ctx, src) {
     case 'lki_pow': { const o = ctx && ctx.evt && ctx.evt.obj; if (!o) return false; const p = o.zone === 'battlefield' ? (o.home || g).chars(o).power : (o.lastPower != null ? o.lastPower : null); return p == null ? undefined : p >= rd.n; }   // T211 (Anax)
     case 'greatest_pow': { const o = rd.host ? (src && src.zone === 'battlefield' ? src.attachedTo : null) : (ctx && ctx.evt && ctx.evt.obj) || itOf(g, ctx, src); if (!o || o.zone !== 'battlefield' || (rd.host && !(o.home || g).isCreature(o))) return false;   // (c5: rd.host, Historian's Wisdom)   // T211 (Strength-Testing Hammer)
       const all = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(x => h.isCreature(x)).map(x => h.chars(x).power)); return (o.home || g).chars(o).power >= Math.max(...all); }
-    case 'exw_n': { const o = src || (ctx && ctx.src); if (!o) return false; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(x => x.exiledWith === o).length >= rd.n; }   // T211 (Colfenor's Urn)
+    case 'exw_n': { const o = src || (ctx && ctx.src); if (!o) return false; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(x => x.exiledWith === o && (!rd.type || x.def.types.has(rd.type))).length >= rd.n; }   // T211 (Colfenor's Urn; c5c34c rd.type: Negative Zone Portal)
     case 'exw_types': { const o = src || (ctx && ctx.src); if (!o) return false; const T = new Set(['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery', 'tribal']);   // T211 (Keen-Eyed Curator)
       const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(x => x.exiledWith === o); return new Set(ex.flatMap(x => [...x.def.types].filter(t => T.has(t)))).size >= rd.n; }
     case 'gy_types': return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size >= rd.n;
@@ -3143,7 +3155,9 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'self_ctr': return src ? ((src.counters || {})[rd.kind] || 0) >= rd.n : undefined;   // T5 (Malcolm)
     case 'discarded': {
+      const CARD_TYPES_SHARE = ds => ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].some(t => ds.every(o => o.def.types.has(t)));
       if (!(ctx && ctx.discarded)) return undefined;
+      if (rd.shareType) { const ds = ctx.discarded.filter(o => o && o.def); if (ds.length < rd.shareType) return false; return CARD_TYPES_SHARE(ds); }   // c5c34c (Rowdy Crew)
       if (rd.kind) { const o = ctx.discarded[ctx.discarded.length - 1]; return !!o && require('./read/discard').fits(o, rd.kind); }   // T326 ("the discarded card was a Zombie card")
       return ctx.discarded.some(o => !rd.type || (rd.neg ? !o.def.types.has(rd.type) : o.def.types.has(rd.type)));
     }

@@ -33,7 +33,8 @@ function read(rec) {
   if (/^whenever you roll a die,/.test(h)) rd = { hear: 'die_roll' };
   else if (/^whenever you give a gift,/.test(h)) rd = { hear: 'gives_gift' };
   else if (/^whenever you forage,/.test(h)) rd = { hear: 'forages' };
-  else if (/^whenever you activate an exhaust ability,/.test(h)) rd = { hear: 'exhaust_activated' };   // c5c34c (Rangers' Aetherhive): Game#activate emits it   // T326 (Corpseberry Cultivator): kwaction.js perform emits it (701.61a)   // T326 (Jolly Gerbils): gift.js give emits it as the promised opponent gets the gift (702.174)
+  else if (/^whenever you activate an exhaust ability,/.test(h)) rd = { hear: 'exhaust_activated' };
+  else if (/^when this creature'?s echo cost is paid,/.test(h)) rd = { hear: 'echo_paid', self: true };   // c5c34c (Shah of Naar Isle): cards.js payOrSacrifice emits it with the creature   // c5c34c (Rangers' Aetherhive): Game#activate emits it   // T326 (Corpseberry Cultivator): kwaction.js perform emits it (701.61a)   // T326 (Jolly Gerbils): gift.js give emits it as the promised opponent gets the gift (702.174)
   else if (unlocksRoom(rec)) rd = { hear: 'room_unlocked' };
   // (T326 batch 12, Ghost Ark: "Repair Barge — Whenever this Vehicle becomes crewed, …": P51 read/keyword.js crewedTriggers files it on
   // 'becomes_crewed', which Game#crew emits)

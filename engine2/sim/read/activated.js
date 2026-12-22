@@ -221,6 +221,8 @@ function costPart(p, selfName) {
   if ((m = new RegExp('^pay ' + N + ' life$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'life', n }; }
   if (/^pay life equal to the number of colou?rs in your commanders?'? colou?r identity$/.test(s)) return { k: 'life_identity' };
   if (/^pay 1 life for each card in your hand$/.test(s)) return { k: 'life_hand' };
+  // c5c34c (Skeleton Scavengers): "Pay {1} for each +1/+1 counter on this creature": generic mana per counter on it now (Game#activatable)
+  { const m = /^pay \{(\d+)\} for each ([+\-]\d+\/[+\-]\d+|[a-z]+) counter on this creature$/.exec(s); if (m) return { k: 'mana_per_counter', n: +m[1], kind: m[2] }; }
   if (/^x is the number of cards in an opponent'?s hand$/.test(s)) return { k: 'x_opp_hand' };   // c5c34c (Bargaining Table): X is set, not chosen; the opponent is chosen (Game#activatable)   // c5c34c (Hand of Vecna's equip): the hand counted as it is paid (Game#activatable)
   if ((m = /^sacrifice x ([a-z]+?)s$/.exec(s))) return { k: 'sac_x', kind: m[1] };
   if ((m = new RegExp('^sacrifice ' + N + ' (.+)$').exec(s)) && num(m[1]) > 1) { const f = filterWords(m[2]); if (!f || f.kw) return null; return { k: 'sac_n', n: num(m[1]), f }; }
@@ -460,6 +462,9 @@ function readWith(a, line, selfName) {
   // sentence after its colon, timing() below reads it from the line (rd.t, conds), so it is no cost to pay
   if (/^activate (?:this ability )?only\b[^.]*\.?$/i.test(other)) { const ln = String(line || a.text || ''), at = ln.indexOf(':');
     if (at >= 0 && ln.slice(at).toLowerCase().includes(other.toLowerCase().replace(/\.$/, ''))) other = ''; }
+  // c5c34c (Aether Storm): "Any player may activate this ability." filed as a cost: read/any_activate.js reads it from the line
+  if (/^any player may activate this ability\.?$/i.test(other)) { const ln = String(line || a.text || ''), at = ln.indexOf(':');
+    if (at >= 0 && /\bany player may activate this ability\b/i.test(ln.slice(at))) other = ''; }
   // "Spend only black mana on X" (Crypt Rats; 107.3 / T155 as a spell's, read/restriction.js x_colour): filed as a cost, it is
   // how the {X} is paid (Game#activationCost pays X with that colour's pips; the live driver lowers those for a smaller X)
   { const xm = /^spend only (white|blue|black|red|green) mana on x\.?$/i.exec(other);

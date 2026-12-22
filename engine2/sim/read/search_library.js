@@ -795,8 +795,9 @@ function read(e, a, def, done) {
     }
     // T326 (Test of Talents): the same draw after any same-name search that exiles ("That player shuffles, then draws a card for each
     // card exiled from their hand this way"): this search's drawHand (effects.js search_library: the cards it took from a hand)
-    if (!rd.unread && !rd.drawHand && rd.to === 'exile' && rd.find && rd.find.sameName && /\bthat player shuffles, then draws a card for each card exiled from their hand this way\b/.test(at)) {
-      const dr = all.filter(x => x && x.op === 'draw' && /^that player shuffles, then draws a card for each card exiled from their hand this way\.?$/i.test(String(x.text || '').trim()));
+    if (!rd.unread && !rd.drawHand && rd.to === 'exile' && rd.find && (rd.find.sameName || rd.find.nameOf === 'chosen') && /\bthat player shuffles, then draws a card for each card exiled from their hand this way\b/.test(at)) {
+      // (c5c34c: The End files the draw with no words, its amount the formula; The Stone Brain names a chosen card name)
+      const dr = all.filter(x => x && x.op === 'draw' && (/^that player shuffles, then draws a card for each card exiled from their hand this way\.?$/i.test(String(x.text || '').trim()) || (!x.text && x.n && /^a card for each card exiled from their hand this way$/i.test(String(x.n.formula || '').trim()))));
       if (dr.length === 1) { rd.drawHand = true; rd.shuffle = true; Object.defineProperty(dr[0], 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); if (dr[0].rd) dr[0].rd = { key: dr[0].rd.key, form: 'by', by: 'search_library', who: null, may: false, n: null }; }
     }
     if (!rd.unread && rd.find && rd.find.sameName && rd.sameRef !== 'exiledNow' && rd.sameRef !== 'mine') {

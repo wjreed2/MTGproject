@@ -509,6 +509,9 @@ function family(s) {
   // event's player), their life as this turn began (Table#_beginTurn lifeTurnStart)
   if (/^that player'?s life total as the turn began$/.test(s)) return { what: 'lostLifeStart' };
   if (/^the life paid as (?:this (?:artifact|creature|permanent)|~) entered$/.test(s)) return { what: 'enterLifePaid' };   // T326 (Phyrexian Processor: the source's obj.enterLifePaid)
+  // c5c34c (Light from Within, chroma: "Each creature you control gets +1/+1 for each white mana symbol in its mana cost"): each creature's own
+  // cost (filter.js quantity 'objPips': ctx.obj, the creature a static counts for)
+  { const pm = /^for each (white|blue|black|red|green) mana symbol in its mana cost$/.exec(s); if (pm) return { what: 'objPips', col: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[pm[1]] }; }
   { const pm = /^(?:the )?number of (white|blue|black|red|green) mana symbols in (?:its|that spell'?s) mana cost$/.exec(s); if (pm) return { what: 'evtPips', col: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[pm[1]] }; }
   // T69: "for each strength vote", "the number of profit votes", "each death vote" (701.38: the votes of the ability's own vote,
   // effects.js runVote ctx.votes; read/vote.js)
@@ -1100,6 +1103,7 @@ const OWN = [
   r => r.what === 'carry',
   r => r.what === 'votes',
   r => r.what === 'evtPips',
+  r => r.what === 'objPips',
   r => r.what === 'scryN',
   r => r.what === 'paidEach',
   r => r.what === 'unattachedEqMv',   // e2 (Elminster: "costs {X} less, where X is the number of cards looked at while scrying this way"; filter.js quantity)

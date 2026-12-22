@@ -3262,6 +3262,17 @@ const OPS = {
         });
         return true;
       }
+      if (rd.of === 'aim_blocked') {   // c5c34c (Gaze of the Gorgon, read/destroy.js): at end of combat, the creatures paired in a block with the target this turn
+        const v = [...((ctx.picked && ctx.picked.values()) || [])].flat().filter(o => o && o.def), t = v[0]; if (!t) return false;
+        later(g, ctx, 'combat', () => {
+          const tk = h => (h.table ? h.table.turnId() : h.turnKey), k = tk(t.home || g);
+          const objs = t.blkWith && t.blkWith.key === k ? [...t.blkWith.set].filter(o => o && o.zone === 'battlefield') : [];
+          if (!objs.length) { g.note(`    no creature blocked or was blocked by ${t.def.name} this turn`); return; }
+          for (const o of objs) { g.note(`    destroy ${o.def.name}`); (o.home || g).destroy(o); }
+          g.sba(); if (g.table) g.table.settle();
+        });
+        g.note(`    at this turn's next end of combat: destroy the creatures that blocked or were blocked by ${t.def.name}`); return true;
+      }
       if (rd.of === 'self_blocked') {   // c5 (Defiant Vanguard, read/destroy.js): itself and the creatures it blocked, at end of combat, each still the same object
         const src = ctx.src; if (!src || src.zone !== 'battlefield') return false;
         const objs = [src].concat((src.blockingAtts || []).filter(o => o && o.zone === 'battlefield')), at = new Map(objs.map(o => [o, o.bfEntries || 0]));
@@ -3420,6 +3431,7 @@ const OPS = {
       // T134: "a card exiled with this creature" (rd.one): this ability's controller chooses one of them (the person is asked)
       // T326 (Bag of Devouring, rd.upToDie): up to the die's result of them, chosen by this ability's controller
       if (rd.upToDie) { const n = Math.max(0, ctx.dieResult || 0); if (cards.length > n) { const picks = (g.pilot.chooseCards(g, cards.map(x => x[1]), n, 'hand') || []).filter(o => cards.some(x => x[1] === o)).slice(0, n); const keep = picks.length ? picks : cards.slice(0, n).map(x => x[1]); cards.splice(0, cards.length, ...cards.filter(x => keep.includes(x[1]))); } }
+      if (rd.random && cards.length > 1) { const k = Math.floor((g.rng ? g.rng() : Math.random()) * cards.length); cards.splice(0, cards.length, cards[k]); }   // c5c34c (Negative Zone Portal)
       if (rd.one && cards.length > 1) { const pick = (g.pilot.chooseCards(g, cards.map(x => x[1]), 1, 'hand') || [])[0] || cards[0][1]; cards.splice(0, cards.length, ...cards.filter(x => x[1] === pick).slice(0, 1)); }
       for (const [h, o] of cards) { h.note(`    ${o.def.name} returns to ${h.name}'s hand`); h.move(o, 'hand'); }
       return cards.length > 0;
@@ -4469,6 +4481,21 @@ const OPS = {
         const cands = [...new Set([...((ctx.picked && ctx.picked.entries()) || [])].filter(([k]) => k !== e).flatMap(([, v]) => v || []))].filter(o => o && o.def && onBf(o) && (o.home || g) === g);
         hit = cands.length ? (g.pilot.chooseCreatures(g, cands, cands.length, 'permanent_optional', ctx, 'phase_out') || []).filter(o => cands.includes(o)) : [];
         if (!hit.length) { g.note('    no creature chosen to phase out'); return false; }
+      }
+      // c5c34c (Teferi's Realm, read/phase_out.js 'chosen_type'): the upkeep's player (ctx.evt.opp, else this permanent's controller)
+      // chooses a kind; every player's nontoken permanents of it phase out. The AI takes the kind that costs the opponents the most
+      // of their worth against its own (Pilot#choosePhaseKind for a person)
+      else if (rd.what === 'chosen_type') {
+        if (ctx.announcing) return false;
+        const ch = ctx.evt && ctx.evt.opp && ctx.evt.opp.game ? ctx.evt.opp.game : g, all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]);
+        const of = (k, h) => h.bf.filter(o => onBf(o) && (o.home || h) === h && !o.isToken && (k === 'creature' ? h.isCreature(o) : o.def.types.has(k)) && !(k === 'enchantment' && rd.nonAura && (o.def.subtypes || []).map(x => String(x).toLowerCase()).includes('aura')));
+        const worth = o => (o.def.mv || 0) + 1 + (o.isCommander ? 10 : 0);
+        const score = k => all.reduce((n, h) => n + of(k, h).reduce((m, o) => m + worth(o), 0) * (h === ch ? -1 : 1 / Math.max(1, all.length - 1)), 0);
+        const k = ch.isHuman && ch.pilot.chooseOption ? ch.pilot.chooseOption(ch, rd.kinds.map(x => x === 'enchantment' ? 'non-Aura enchantment' : x), `${ctx.src.def.name}: choose a kind of permanent to phase out`)
+          : rd.kinds.slice().sort((x, y) => score(y) - score(x))[0];
+        const kind = String(k || rd.kinds[0]).replace(/^non-aura /i, '');
+        g.note(`    ${ch.name} chooses ${kind === 'enchantment' ? 'non-Aura enchantment' : kind}: all nontoken permanents of that type phase out`);
+        hit = all.flatMap(h => of(kind, h));
       }
       else if (rd.what === 'pair') { const ev = ctx.evt || {}; hit = [ctx.src, ev.blocker, ev.attacker, ev.other, ev.obj].filter(o => o && o !== undefined); }
       else if (rd.what === 'it') {
@@ -12266,7 +12293,7 @@ const OPS = {
         if (c.blockMap.has(o)) continue;
         const p = ag.attackPlan && ag.attackPlan.get(o), dg = p && p.game;
         if (!dg) continue;
-        c.blockMap.set(o, { dg, blockers: [] }); (c.blocked = c.blocked || new Set()).add(o); did = true;
+        c.blockMap.set(o, { dg, blockers: [] }); (c.blocked = c.blocked || new Set()).add(o); did = true; if (rd.xTargets) (ctx.last = Array.isArray(ctx.last) && ctx.lastBlockedBy === e ? ctx.last : (ctx.lastBlockedBy = e, [])).push(o);
         ag.note(`    ${o.def.name} becomes blocked`);
         if ((o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'becomes_blocked') || ['rampage', 'bushido', 'afflict'].some(k => ag.hasKw(o, k)))
           skip(g, ctx, 'becomes blocked with no blocker: its "becomes blocked" trigger is not dispatched');
@@ -12717,8 +12744,15 @@ const OPS = {
     // ── where redirected damage goes ──
     if (rd.redirect === 'target') {
       // (e3 Carom, rd.redirectOther: "another target creature": not the protected one; the AI sends it to the opponents' creature it hurts most, the least toughness)
-      const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(x => (x.home || g).isCreature(x) && legalTarget(g, x, ctx) && (!rd.redirectYou || (x.home || g) === g) && !(rd.redirectOther && x === sh.toObj)), own = all.filter(x => (x.home || g) === g);
+      const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(x => (x.home || g).isCreature(x) && legalTarget(g, x, ctx) && (!rd.redirectYou || (x.home || g) === g) && !(rd.redirectOther && x === sh.toObj) && (!rd.redirectAttacking || x.attacking)), own = all.filter(x => (x.home || g) === g);
         if (g.isHuman) return g.pilot.chooseCreatures(g, all, 1, 'damage', ctx).slice(0, 1);
+        // c5c34c: damage taken from an attacker (Turn the Tables: "target attacking creature") or this creature's own damage to an opponent
+        // sent elsewhere (Soltari Guerrillas: "The next time this creature would deal combat damage to an opponent …"): an opponent's
+        // creature, the attacker with the greatest power / the toughest one this creature's power kills, else the least toughness
+        if (rd.redirectAttacking || (rd.from && rd.from.self && rd.to && rd.to.ctl === 'opp')) { const foes = all.filter(x => (x.home || g) !== g), T = x => (x.home || g).chars(x).toughness, P = x => (x.home || g).chars(x).power;
+          if (rd.redirectAttacking) return foes.sort((x, y) => P(y) - P(x)).slice(0, 1);
+          const pw = ctx.src && ctx.src.zone === 'battlefield' ? g.chars(ctx.src).power : 0, kill = foes.filter(x => T(x) <= pw).sort((x, y) => T(y) - T(x));
+          return (kill.length ? kill : foes.sort((x, y) => T(x) - T(y))).slice(0, 1); }
         if (rd.redirectOther) { const foes = all.filter(x => (x.home || g) !== g).sort((x, y) => (x.home || g).chars(x).toughness - (y.home || g).chars(y).toughness); return (foes.length ? foes : own.sort((x, y) => g.chars(y).toughness - g.chars(x).toughness)).slice(0, 1); }
         return own.sort((x, y) => g.chars(y).toughness - g.chars(x).toughness).slice(0, 1); });
       if (!ctx.announcing) { if (!o || (rd.redirectOther && o === sh.toObj)) return false; sh.redirectObj = o; }
@@ -12956,7 +12990,7 @@ const OPS = {
       if (list.length) g.note(`    ${list.map(o => o.def.name).join(', ')}: the next time it would be destroyed this turn, its damage is removed instead`);
       return list.length > 0;
     }
-    for (const o of list) { o.regen = o.regen && o.regen.key === key ? { key, n: o.regen.n + 1, thenCtl: o.regen.thenCtl } : { key, n: 1 }; if (rd.thenControl) (o.regen.thenCtl = (o.regen.thenCtl || []).slice()).push(g); }   // (T326 thenControl: Debt of Loyalty)
+    for (const o of list) { o.regen = o.regen && o.regen.key === key ? { key, n: o.regen.n + 1, thenCtl: o.regen.thenCtl } : { key, n: 1 }; if (rd.thenControl) (o.regen.thenCtl = (o.regen.thenCtl || []).slice()).push(g); if (rd.thenCounter) o.regen.thenCounter = rd.thenCounter; }   // (T326 thenControl: Debt of Loyalty)
     if (list.length) g.note(`    regeneration shield on ${list.map(o => o.def.name).join(', ')}`);
     return list.length > 0;
   },
@@ -13922,7 +13956,8 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
     const others = f.controller === 'you' || !g.table ? [] : g.foreignBf().filter(o => isC(o) && F.matches(g, any, o, ctx.src));
     return harm ? others.concat(f.controller ? [] : mine) : mine.concat(f.controller === 'any' ? others : []);
   }
-  const n = (e.target && e.target.n_targets) || 1;
+  // (c5c34c Choking Vines: "X target attacking creatures": the data's n x, X as cast)
+  const n = e.n && e.n.kind === 'x' && e.op === 'restriction' && /^x target /i.test(String(e.text || '').trim()) ? Math.max(0, ctx.x || 0) : (e.target && e.target.n_targets) || 1;
   if (harm || theirs) {
     if (!g.table) return [];
     // A target "creature" with no controller named is any creature on the table (115.1): the person is offered their own too;
@@ -15542,7 +15577,8 @@ function removal(g, e, ctx, act) {
     if (ctx.returnedWay.length) g.note(`    returns ${ctx.returnedWay.map(o => o.def.name).join(', ')}`);
     return ctx.returnedWay.length > 0;
   }
-  if (f.or_self && !f.types && !f.sub) { if (ctx.announcing) return false; if (ctx.src && ctx.src.zone === 'battlefield') { act(ctx.src); return true; } return false; }
+  // (c5c34c Aether Storm: another player's activation, read/any_activate.js: the permanent's own game moves it, not the activator's)
+  if (f.or_self && !f.types && !f.sub) { if (ctx.announcing) return false; if (ctx.src && ctx.src.zone === 'battlefield') { act(ctx.src, ctx.src.home || g); return true; } return false; }
   // T326 (read/bounce.js chosenPl, Multiple Choice): the caster may name a player as it resolves; the AI names the opponent whose
   // least such permanent is worth the most (no one when no opponent has one), the person is asked. That player returns one of
   // their own, their choice (an AI gives up its least: tapped first, then the cheapest; the person is asked).

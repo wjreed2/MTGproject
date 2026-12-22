@@ -136,7 +136,12 @@ function read(e, a, def) {
   }
   const key = 'phase_out|' + s + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
-  const rd = s ? readWords(e, s, def, a) : { unread: lc(a && a.text) || '(no words)' };
+  // c5c34c (Teferi's Realm): "At the beginning of each player's upkeep, that player chooses artifact, creature, land, or non-Aura
+  // enchantment. All nontoken permanents of that type phase out.": the upkeep's player chooses one of the four (effects.js phase_out
+  // 'chosen_type'); every player's nontoken permanents of it phase out
+  const rd = /^that player chooses artifact, creature, land, or non-aura enchantment\. all nontoken permanents of that type phase out$/.test(s) && a && a.kind === 'triggered' && /^at the beginning of each player'?s upkeep, /i.test(String(a.text || '').trim())
+    ? { what: 'chosen_type', kinds: ['artifact', 'creature', 'land', 'enchantment'], nonAura: true, nontoken: true }
+    : s ? readWords(e, s, def, a) : { unread: lc(a && a.text) || '(no words)' };
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;

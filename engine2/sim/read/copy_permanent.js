@@ -260,6 +260,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   // the duration first, and the target's "that crewed it this turn" (filter.js, Game#crew crewersTurn) left to the target's own filter
   { let lead = false; let bt = t.replace(/^\{[^:]*:\s*/, '').replace(/^(?:[^:]*: )/, '');
     if (/^until end of turn, this vehicle becomes a copy of target /.test(bt)) { bt = bt.replace(/^until end of turn, /, ''); lead = true; }
+    // c5c34c (Tilonalli's Skinshifter): "Whenever this creature attacks, it becomes a copy of another target nonlegendary attacking
+    // creature until end of turn.": the attack trigger's head set aside; "attacking" is the target's own filter word (filter.js)
+    if (a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'attack' && (!bt || /^whenever this creature attacks, it becomes a copy\b/.test(bt)) && /^whenever this creature attacks, it becomes a copy of another target nonlegendary attacking creature until end of turn\.?$/.test(aw)) bt = 'it becomes a copy of another target nonlegendary creature until end of turn';
     if (/ that crewed it this turn(?=,|$)/.test(bt) && e.target && /\bthat crewed it this turn$/.test(lc((e.target.object || {}).text || ''))) bt = bt.replace(/ that crewed it this turn(?=,|$)/, '');
     const b = /^(?:you may have )?(?:this (?:creature|artifact|land|enchantment|vehicle)|it|~)(?: become|( becomes)) a copy of (another )?target ((?:non[a-z]+ )?(?:[a-z]+(?:, | or |, or ))*[a-z]+)( you control)?( until end of turn)?(?:, except (.+))?$/.exec(bt);
     if (b && e.target && e.target.n_targets) {
