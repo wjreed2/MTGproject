@@ -29602,5 +29602,78 @@ row("banding, then it and Gray Ogre attack in a band; the second ability gives t
   check('my Hill Giant (not attacking) did not', giantTr === false, giantTr);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Wish: "You may play a card you own from outside the game this turn." (read/play_from_zone.js 'outside': a Commander game has no
+// cards outside the game, as Mastermind's Acquisition / Vivien, Arkbow Ranger))
+console.log("Wish: no card outside the game to play");
+row("cast: nothing outside the game; my hand and library unchanged", () => {
+  const H = mk({ me: ['Wish'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const h0 = g.you.hand.length, l0 = g.you.library.length;
+  H.cast('me:Wish', { pool: ['R', 'C', 'C'] }); H.settle();
+  check('Wish resolved', H.find('me:Wish', ['graveyard']).zone === 'graveyard', H.log(/Wish/, 4));
+  check('noted: no card outside the game', H.log(/no card outside the game/, 10).length === 1, H.log(/outside|Wish/i, 4));
+  check('hand and library unchanged (Wish itself came from the library)', g.you.hand.length === h0 && g.you.library.length === l0 - 1, [h0, g.you.hand.length, l0, g.you.library.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Strife Scholar // Awaken the Ages: "Ward—Pay 2 life. / This creature enters prepared." // "Create two 2/2 red and white Spirit
+// creature tokens." (722.3: cards.js def.entersPrepared / prepDef; Game#castPrepared; read/play_from_zone.js 'prepared' for the
+// reminder "while it's prepared, …"))
+console.log("Strife Scholar: ward (pay 2 life); enters prepared; a copy of Awaken the Ages makes two 2/2 Spirits and unprepares it");
+row("cast: prepared; cast the copy for {5}{R}: two 2/2 Spirits; unprepared", () => {
+  const H = mk({ me: ['Strife Scholar // Awaken the Ages'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const ss = H.cast('me:Strife Scholar', { pool: ['R', 'C', 'C'] }); H.settle();
+  check('entered prepared', !!ss && ss.zone === 'battlefield' && ss.prepared === true, ss && [ss.zone, ss.prepared]);
+  check('ward', g.chars(ss).keywords.has('ward') || [...g.chars(ss).keywords].some(k => /^ward/.test(k)), [...g.chars(ss).keywords]);
+  for (const m of ['R', 'C', 'C', 'C', 'C', 'C']) g.you.pool.push(m);
+  const was = H.t.active; H.t.active = g; const ok = g.castPrepared(ss); H.settle(); H.t.active = was; g.you.pool.length = 0;
+  const sp = g.bf.filter(o => o.isToken && /spirit/i.test((o.def.subtypes ? [...o.def.subtypes].join(' ') : '') + ' ' + o.def.name));
+  check('two 2/2 Spirit tokens', ok && sp.length === 2 && sp.every(o => g.chars(o).power === 2 && g.chars(o).toughness === 2), [ok, sp.map(o => o.def.name), H.log(/Awaken|Spirit/, 4)]);
+  check('no longer prepared', ss.prepared === false, ss.prepared);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("ward: op's Shock at it costs op 2 life, or is countered", () => {
+  const H = mk({ me: ['Strife Scholar // Awaken the Ages'], op: ['Shock'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  const ss = H.cast('me:Strife Scholar', { pool: ['R', 'C', 'C'] }); H.settle();
+  const l0 = op.you.life;
+  H.cast('op:Shock', { pool: ['R'], aim: 'me:Strife Scholar', keepTurn: true }); H.settle();
+  const paid = op.you.life === l0 - 2 && ss.zone === 'graveyard', countered = op.you.life === l0 && ss.zone === 'battlefield';
+  check('ward paid (2 life, Scholar dies) or Shock countered', paid || countered, [l0, op.you.life, ss.zone, H.log(/ward|Shock|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Benalish Hero, Mesa Pegasus: banding (702.22; Game#formBands, Table#declareBlocks band, Table#blockShare / #duel bandSplit))
+for (const [nm, extra] of [['Benalish Hero', null], ['Mesa Pegasus', 'flying']]) {
+  console.log(`${nm}: banding${extra ? ', ' + extra : ''}; attacks in a band with a creature without banding`);
+  row(`${nm} and Hill Giant attack in a band; op's Gray Ogre blocks the band; I divide its damage, both mine live`, () => {
+    const H = mk({ me: [nm, 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const b = H.put('me:' + nm), mh = H.put('me:Hill Giant'), og = H.put('op:Gray Ogre'); b.sick = false; mh.sick = false; H.settle();
+    check(`${nm} has banding${extra ? ' and ' + extra : ''}`, g.chars(b).keywords.has('banding') && (!extra || g.chars(b).keywords.has(extra)), [...g.chars(b).keywords]);
+    H.turn('me', { main1: () => {}, attack: [['me:' + nm, 'op'], ['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Gray Ogre': 'me:Hill Giant' } } }); H.settle();
+    check('a band, blocked as a group', H.log(/attack in a band/).length === 1 && H.log(/Gray Ogre blocks the band/).length === 1, H.log(/band/, 4));
+    check('both of mine live, the Ogre dies', b.zone === 'battlefield' && mh.zone === 'battlefield' && og.zone === 'graveyard', { b: b.zone, mh: mh.zone, og: og.zone, log: H.log(/damage|dies|band/i, 8) });
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+// (Fortified Area: "Wall creatures you control get +1/+0 and have banding.")
+console.log("Fortified Area: my Walls get +1/+0 and banding; op's Wall and my non-Walls don't");
+row("my Wall of Stone 1/8 with banding; my Gray Ogre and op's Wall of Stone unchanged; blocking op's Hill Giant with the Wall and the Ogre, I put its 3 on the Wall", () => {
+  const H = mk({ me: ['Fortified Area', 'Wall of Stone', 'Gray Ogre'], op: ['Wall of Stone', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Fortified Area'); const w = H.put('me:Wall of Stone'), mo = H.put('me:Gray Ogre'), ow = H.put('op:Wall of Stone'), oh = H.put('op:Hill Giant'); oh.sick = false; H.settle();
+  check('my Wall 1/8 with banding', g.chars(w).power === 1 && g.chars(w).toughness === 8 && g.chars(w).keywords.has('banding'), [g.chars(w).power, g.chars(w).toughness, [...g.chars(w).keywords]]);
+  check('my Gray Ogre unchanged', g.chars(mo).power === 2 && !g.chars(mo).keywords.has('banding'), [g.chars(mo).power, [...g.chars(mo).keywords]]);
+  check("op's Wall unchanged", op.chars(ow).power === 0 && !op.chars(ow).keywords.has('banding'), [op.chars(ow).power, [...op.chars(ow).keywords]]);
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Wall of Stone': 'op:Hill Giant', 'me:Gray Ogre': 'op:Hill Giant' } } }); H.settle();
+  check('both blockers live', w.zone === 'battlefield' && mo.zone === 'battlefield', { w: w.zone, mo: mo.zone, log: H.log(/damage|block|dies/i, 8) });
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (_____-o-saurus: "Trample / When this creature enters, you may put a name sticker on it. Put a +1/+1 counter on it for each unique vowel
+// on that sticker." (read/choose.js and read/put_counter.js 'sticker': no player brings a sticker sheet, so no sticker and no counters))
+console.log("_____-o-saurus: trample; no sticker sheet, so no name sticker and no counters");
+row("enters: no sticker, no +1/+1 counters, trample", () => {
+  const H = mk({ me: ['_____-o-saurus'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const s = H.put('me:_____-o-saurus'); H.settle();
+  check('trample', g.chars(s).keywords.has('trample'), [...g.chars(s).keywords]);
+  check('no +1/+1 counters', !((s.counters || {})['+1/+1']), s.counters);
+  check('noted: no sticker sheet', H.log(/no sticker sheet/, 20).length >= 1, H.log(/sticker|saurus/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

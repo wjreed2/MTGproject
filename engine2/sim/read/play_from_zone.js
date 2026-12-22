@@ -194,6 +194,8 @@ function classify(e, rd, w, at, def, a) {
   // T326 (Spawnsire of Ulamog: "Cast any number of Eldrazi spells from among cards you own outside the game without paying their
   // mana costs"): a Commander game has no cards outside the game (as read/reveal.js 'outside', Vivien, Arkbow Ranger): none to cast
   if (/^(?:you may )?cast (?:any number of |up to \w+ )?(?:[a-z]+ )?spells? from among cards you own outside the game\b/.test(w)) { rd.form = 'outside'; return; }
+  // T326 (Wish): "You may play a card you own from outside the game this turn.": a Commander game has no cards outside the game
+  if (/^a card you own from outside the game$/.test(w) && /^you may play a card you own from outside the game this turn\.?$/.test(lc(at).trim())) { rd.form = 'outside'; return; }
   if (require('./cost').energyAlt(at)) { rd.form = 'by'; rd.by = 'granted_cost'; return; }
   if (/^you may cast the card without paying its mana cost$/.test(lc(e.text || '')) && /\bthat player guesses whether the card'?s mana value is greater than \d+\. if the player guessed wrong, you may cast the card\b/.test(at)) { rd.form = 'by'; rd.by = 'mv_guess'; return; }   // T326 (Master of Predicaments: effects.js runList)   // T326 (Nissa, Worldsoul Speaker): an alternative cost of energy, Game#grantedAlts
   // T301: "When this creature dies, put each permanent card exiled with it onto the battlefield under the control of that card's
@@ -241,7 +243,7 @@ function classify(e, rd, w, at, def, a) {
     if (kw) { rd.form = 'by'; rd.by = 'keyword:' + kw[1]; return; } }
   // e2 (Pigment Wrangler, Adventurous Eater): the data's restatement of "This creature enters prepared" (722.3): cards.js
   // def.entersPrepared / def.prepDef; Game#castPrepared casts the copy (pilot.js, live/legal.js offer it)
-  if (def && def.prepDef && def.entersPrepared && /^this creature enters prepared\.?$/.test(String(at).trim()) && /^enters prepared(?:;|:) (?:while prepared, )?you may cast a copy of its (?:prepare )?spell\b/.test(w)) { rd.form = 'by'; rd.by = 'prepared'; return; }
+  if (def && def.prepDef && def.entersPrepared && /^this creature enters prepared\.?$/.test(String(at).trim()) && /^enters prepared(?:;|:) (?:while prepared, )?you may cast a copy of its (?:prepare )?spell\b/.test(w.replace(/^enters prepared(;|:) while it'?s prepared, /, 'enters prepared$1 '))) { rd.form = 'by'; rd.by = 'prepared'; return; }   // (T326 Strife Scholar: "while it's prepared, ")
   // e2 (Federation Resupply): the data's spelled-out beam me up reminder under the keyword's own line ("Beam me up {3}{W}"):
   // read/keyword.js 'beam me up' (Game#castable RETURN_ALT) casts it from the graveyard
   if (/^beam me up (?:\{[^}]+\})+$/.test(String(at).trim()) && /^cast from graveyard for (?:\{[^}]+\})+ if you also return a creature you control to its owner'?s hand$/.test(w)) { const k = def && require('./keyword').kw(def, 'beam me up'); if (k && !k.unread && !k.notPrinted) { rd.form = 'by'; rd.by = 'keyword:beam me up'; return; } }
