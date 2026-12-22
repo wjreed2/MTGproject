@@ -407,10 +407,6 @@
     "Bottomless Pool // Locker Room": [
      "the deck check never saw this work: Whenever one or more creatures you control deal combat damage to a player, draw a card."
     ],
-    "Cramped Vents // Access Maze": [
-     "the deck check never saw this work: You gain life equal to the excess damage dealt this way.",
-     "the engine can't yet do: You gain life equal to the excess damage dealt this way."
-    ],
     "Derelict Attic // Widow's Walk": [
      "the deck check never saw this work: Whenever a creature you control attacks alone, it gets +1/+0 and gains deathtouch until end of turn."
     ],
