@@ -31785,5 +31785,141 @@ row("Aegar: op2's Lightning Bolt on op's Gray Ogre (excess, not my source): no d
   H.cast('op2:Lightning Bolt', { aim: 'op:Gray Ogre', keepTurn: true }); H.settle();
   check('no draw', g.you.hand.length === h0, [h0, g.you.hand.length, H.log(/Aegar|draw/i, 6)]);
 });
+// (t326 15000-20000 leftovers, 22 Dec day, batch 70: Garruk, Savage Herald; The Fantastic Four)
+console.log("Garruk, Savage Herald: -2: target creature you control deals damage equal to its power to another target creature");
+row("Garruk -2: my Hill Giant (3 power) deals 3 to op's Centaur Courser (3/3): it dies; Hill Giant unhurt", () => {
+  const H = mk({ me: ['Garruk, Savage Herald', 'Hill Giant'], op: ['Centaur Courser'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), gk = H.put('me:Garruk, Savage Herald'); const hg = H.put('me:Hill Giant'); const cc = H.put('op:Centaur Courser');
+  H.activate('me:Garruk, Savage Herald', 1, { loyalty: true, aim: ['me:Hill Giant', 'op:Centaur Courser'], keepTurn: true }); H.settle();
+  check('Centaur Courser dead; Hill Giant on the battlefield, no damage', cc.zone !== 'battlefield' && hg.zone === 'battlefield' && !(hg.damage > 0), [cc.zone, hg.zone, hg.damage, H.log(/Garruk|damage|Courser/i, 8)]);
+  check('loyalty 5 - 2 = 3', (gk.counters || {}).loyalty === 3, [gk.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("The Fantastic Four: enters and whenever you cast a spell with power, toughness, or mana value 4: choose one not chosen this turn");
+row("The Fantastic Four: casting Centaur Courser (toughness 3, power 3, mv 3): no trigger; Hill Giant (mv 4): a trigger", () => {
+  const H = mk({ me: ['The Fantastic Four', 'Centaur Courser', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:The Fantastic Four'); H.settle();
+  const n0 = H.log(/Fantastic Four triggers/i, 50).length;
+  H.cast('me:Centaur Courser', { keepTurn: true }); H.settle();
+  const n1 = H.log(/Fantastic Four triggers/i, 50).length;
+  H.cast('me:Hill Giant', { keepTurn: true }); H.settle();
+  const n2 = H.log(/Fantastic Four triggers/i, 50).length;
+  check('Courser: no new trigger; Hill Giant: one', n1 === n0 && n2 === n1 + 1, [n0, n1, n2, H.log(/Fantastic/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 21700-23400, 22 Dec day, batch 71: Mascot Interception, Out of the Way, Roadside Blowout, Hunter's Mark: "costs {N} less if it targets …")
+console.log("Mascot Interception: {3} less if it targets a creature token; gain control of target creature until end of turn, untap it, +2/+0 and haste");
+row("Mascot Interception for {R} at op's 2/2 Soldier token: mine until end of turn, no gaps", () => {
+  const H = mk({ me: ['Mascot Interception'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const { tokenDef } = require('/Users/Will/dev/MTGproject-playtest-t326/engine2/sim/cards');
+  op.createToken(tokenDef({ name: 'Soldier', types: 'Creature — Soldier', pt: '2/2', colors: ['W'] })); const tk = op.bf.find(o => o.isToken);
+  const ob = H.cast('me:Mascot Interception', { pool: ['R'], aim: 'op:Soldier', keepTurn: true });
+  check('cast with one R; the token is mine', !!ob && g.bf.some(o => o.isToken && o.def.name === 'Soldier'), [!!ob, g.bf.map(o => o.def.name), H.log(/Mascot|control/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Mascot Interception with only {R} and no token to target: not castable", () => {
+  const H = mk({ me: ['Mascot Interception'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('op:Hill Giant');
+  const ob = H.cast('me:Mascot Interception', { pool: ['R'], aim: 'op:Hill Giant', keepTurn: true });
+  check('not cast', !ob, [!!ob]);
+});
+
+console.log("Out of the Way: {2} less if it targets a green permanent; return target nonland permanent an opponent controls to its owner's hand; draw a card");
+row("Out of the Way for {1}{U} at op's Centaur Courser (green): bounced, a card drawn, no gaps", () => {
+  const H = mk({ me: ['Out of the Way', 'Forest x3'], op: ['Centaur Courser'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const cc = H.put('op:Centaur Courser'); const h0 = g.you.hand.length;
+  const ob = H.cast('me:Out of the Way', { pool: ['U', 'C'], aim: 'op:Centaur Courser', keepTurn: true });
+  check('cast; Courser in hand; drew', !!ob && cc.zone === 'hand' && g.you.hand.length === h0 + 1, [!!ob, cc.zone, h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Roadside Blowout: {2} less if it targets a permanent with mana value 1; return target creature or Vehicle an opponent controls; draw a card");
+row("Roadside Blowout for {U} at op's Llanowar Elves (mv 1): bounced, no gaps", () => {
+  const H = mk({ me: ['Roadside Blowout', 'Forest x3'], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const le = H.put('op:Llanowar Elves');
+  const ob = H.cast('me:Roadside Blowout', { pool: ['U'], aim: 'op:Llanowar Elves', keepTurn: true });
+  check('cast; Elves in hand', !!ob && le.zone === 'hand', [!!ob, le.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Hunter's Mark: {3} less if it targets a blue permanent you don't control; can't be countered; target creature you control +1/+1, then deals damage equal to its power to target creature or planeswalker you don't control");
+row("Hunter's Mark at full cost: Hill Giant (4/4 after) deals 4 to op's Centaur Courser: it dies, no gaps", () => {
+  const H = mk({ me: ['Hunter\'s Mark', 'Hill Giant'], op: ['Centaur Courser'], op2: [] }, { ai: true, cards });
+  H.put('me:Hill Giant'); const cc = H.put('op:Centaur Courser');
+  const ob = H.cast("me:Hunter's Mark", { pool: ['G', 'C', 'C', 'C'], aim: ['me:Hill Giant', 'op:Centaur Courser'], keepTurn: true });
+  check('cast; Courser dead', !!ob && cc.zone !== 'battlefield', [!!ob, cc.zone, H.log(/Mark|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 72: Phantasmal Mount)
+console.log("Phantasmal Mount: {T}: target creature you control with toughness 2 or less gets +1/+1 and flying until end of turn; when this creature leaves this turn, sacrifice that creature; when that creature leaves this turn, sacrifice this creature");
+row("Phantasmal Mount on Elite Vanguard; then the Mount is Bolted: Elite Vanguard is sacrificed", () => {
+  const H = mk({ me: ['Phantasmal Mount', 'Elite Vanguard', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), pm = H.put('me:Phantasmal Mount'), ev = H.put('me:Elite Vanguard'); pm.sick = false;
+  H.activate('me:Phantasmal Mount', 0, { aim: 'me:Elite Vanguard', keepTurn: true }); H.settle();
+  const pt = H.pt('me:Elite Vanguard');
+  H.cast('me:Lightning Bolt', { aim: 'me:Phantasmal Mount', keepTurn: true }); H.settle();
+  check('Vanguard was 3/2 with the pump; after the Mount dies, Vanguard is gone too', String(pt).startsWith('3/2') && pm.zone !== 'battlefield' && ev.zone !== 'battlefield', [pt, pm.zone, ev.zone, H.log(/Mount|Vanguard|sacrific/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Phantasmal Mount on Elite Vanguard; then Vanguard is Bolted: the Mount is sacrificed", () => {
+  const H = mk({ me: ['Phantasmal Mount', 'Elite Vanguard', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), pm = H.put('me:Phantasmal Mount'), ev = H.put('me:Elite Vanguard'); pm.sick = false;
+  H.activate('me:Phantasmal Mount', 0, { aim: 'me:Elite Vanguard', keepTurn: true }); H.settle();
+  H.cast('me:Lightning Bolt', { aim: 'me:Elite Vanguard', keepTurn: true }); H.settle();
+  check('both gone', pm.zone !== 'battlefield' && ev.zone !== 'battlefield', [pm.zone, ev.zone, H.log(/Mount|Vanguard|sacrific/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Phantasmal Mount: the next turn, the Mount dying no longer takes Vanguard", () => {
+  const H = mk({ me: ['Phantasmal Mount', 'Elite Vanguard', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), pm = H.put('me:Phantasmal Mount'), ev = H.put('me:Elite Vanguard'); pm.sick = false;
+  H.activate('me:Phantasmal Mount', 0, { aim: 'me:Elite Vanguard', keepTurn: true }); H.settle();
+  H.turn('op', { main1: () => {} });
+  H.cast('me:Lightning Bolt', { aim: 'me:Phantasmal Mount', keepTurn: true }); H.settle();
+  check('Vanguard survives', ev.zone === 'battlefield', [pm.zone, ev.zone]);
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 73: Nalathni Dragon)
+console.log("Nalathni Dragon: {R}: +1/+0 until end of turn; if this ability has been activated four or more times this turn, sacrifice it at the beginning of the next end step (the condition sits on the sacrifice itself, not a branch)");
+row("Nalathni Dragon activated four times: 5/1, sacrificed at the end step", () => {
+  const H = mk({ me: ['Nalathni Dragon'], op: [], op2: [] }, { ai: true, cards });
+  const nd = H.put('me:Nalathni Dragon'); nd.sick = false;
+  let pt = null;
+  H.turn('me', { main1: () => { for (let i = 0; i < 4; i++) H.activate('me:Nalathni Dragon', 0, { pool: ['R'], keepTurn: true }); pt = H.pt('me:Nalathni Dragon'); } });
+  check('5/1 after four, then gone', String(pt).startsWith('5/1') && nd.zone !== 'battlefield', [pt, nd.zone, H.log(/Nalathni|sacrific/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Nalathni Dragon activated three times: 4/1, stays", () => {
+  const H = mk({ me: ['Nalathni Dragon'], op: [], op2: [] }, { ai: true, cards });
+  const nd = H.put('me:Nalathni Dragon'); nd.sick = false;
+  let pt = null;
+  H.turn('me', { main1: () => { for (let i = 0; i < 3; i++) H.activate('me:Nalathni Dragon', 0, { pool: ['R'], keepTurn: true }); pt = H.pt('me:Nalathni Dragon'); } });
+  check('4/1 after three, still here', String(pt).startsWith('4/1') && nd.zone === 'battlefield', [pt, nd.zone, H.log(/Nalathni|sacrific/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 73: Acidic Dagger)
+console.log("Acidic Dagger: {4},{T}: whenever target creature deals combat damage to a non-Wall creature this turn, destroy it; when the targeted creature leaves the battlefield this turn, sacrifice this artifact");
+row("Acidic Dagger on Elite Vanguard, then Vanguard is Bolted: the Dagger is sacrificed", () => {
+  const H = mk({ me: ['Acidic Dagger', 'Elite Vanguard', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const ad = H.put('me:Acidic Dagger'), ev = H.put('me:Elite Vanguard');
+  H.activate('me:Acidic Dagger', 0, { pool: ['C', 'C', 'C', 'C'], aim: 'me:Elite Vanguard', keepTurn: true }); H.settle();
+  H.cast('me:Lightning Bolt', { aim: 'me:Elite Vanguard', keepTurn: true }); H.settle();
+  check('both gone', ad.zone !== 'battlefield' && ev.zone !== 'battlefield', [ad.zone, ev.zone, H.log(/Dagger|Vanguard|sacrific/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Acidic Dagger: the next turn, Vanguard dying leaves the Dagger alone", () => {
+  const H = mk({ me: ['Acidic Dagger', 'Elite Vanguard', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const ad = H.put('me:Acidic Dagger'), ev = H.put('me:Elite Vanguard');
+  H.activate('me:Acidic Dagger', 0, { pool: ['C', 'C', 'C', 'C'], aim: 'me:Elite Vanguard', keepTurn: true }); H.settle();
+  H.turn('op', { main1: () => {} });
+  H.cast('me:Lightning Bolt', { aim: 'me:Elite Vanguard', keepTurn: true }); H.settle();
+  check('Dagger stays', ad.zone === 'battlefield' && ev.zone !== 'battlefield', [ad.zone, ev.zone]);
+});
+row("Acidic Dagger on an attacking Hill Giant: the blocking Serra Angel (3/3 damage, toughness 4) is destroyed", () => {
+  const H = mk({ me: ['Acidic Dagger', 'Hill Giant'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const ad = H.put('me:Acidic Dagger'), hg = H.put('me:Hill Giant'), sa = H.put('op:Serra Angel'); hg.sick = false;
+  H.turn('me', { main1: () => { H.activate('me:Acidic Dagger', 0, { pool: ['C', 'C', 'C', 'C'], aim: 'me:Hill Giant', keepTurn: true }); H.settle(); }, attack: [['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Serra Angel': 'me:Hill Giant' } } });
+  check('Serra Angel destroyed by the Dagger trigger; the Giant died to 4 damage, so the Dagger is gone too', sa.zone !== 'battlefield' && hg.zone !== 'battlefield' && ad.zone !== 'battlefield', [sa.zone, hg.zone, ad.zone, H.log(/Dagger|Serra|Giant|destroy|sacrific/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

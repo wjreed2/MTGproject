@@ -1102,6 +1102,9 @@ function liveOf(g, o) { if (!o || o.zone !== 'limbo') return o; for (const h of 
 /** c5c34c: the objects an ability's targets picked (ctx.picked: effect → object(s)), in order. */
 function pickedObjs(ctx) { const out = []; if (ctx && ctx.picked) for (const v of ctx.picked.values()) for (const x of [].concat(v || [])) if (x && x.def && !out.includes(x)) out.push(x); return out; }
 function controlClause(g, clause, src, not) {
+  // t326 (Escaped Shapeshifter): "a creature with flying not named Escaped Shapeshifter": the rest of the clause, among permanents of other names
+  { const nn = /^(.+?) not named ([a-z0-9' ,-]+)$/.exec(String(clause || '').trim().replace(/\.$/, ''));
+    if (nn && !/\bnamed\b/.test(nn[1]) && !not) { const name = nn[2].trim(); return controlClause(g, nn[1], src, o => lc(o.def.name) === name || lc(o.def.name).split(',')[0] === name); } }
   // trip3 (Faerie Miscreant): "if you control another creature named Faerie Miscreant": a creature of yours of that name, not the source
   { const an = /^another (creature|permanent|artifact) named (.+)$/.exec(String(clause || '').trim().replace(/\.$/, ''));
     if (an) return g.bf.some(o => o !== src && o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && (an[1] === 'creature' ? g.isCreature(o) : an[1] === 'permanent' || o.def.types.has(an[1])) && o.def.name.toLowerCase() === an[2].toLowerCase()); }
@@ -1222,7 +1225,7 @@ function controlClause(g, clause, src, not) {
       if (!ok) { const nm = a.replace(/^an? /, ''), sp = nm.replace(/-/g, ' '); if (!g.knownNames || !(g.knownNames.has(nm) || g.knownNames.has(sp))) return null; tests.push(o => lc(o.def.name) === nm || lc(o.def.name) === sp); }
       else tests.push(o => preds.every(p => p(o)));
     }
-    let objs = g.bf.filter(o => (!other || o !== src) && o !== not && (!susp || o.suspected) && tests.some(tf => tf(o)));
+    let objs = g.bf.filter(o => (!other || o !== src) && (typeof not === 'function' ? !not(o) : o !== not) && (!susp || o.suspected) && tests.some(tf => tf(o)));
     if (pw) objs = objs.filter(o => g.isCreature(o) && cmp(g.chars(o)[pw.stat || 'power'], pw));
     if (kw) objs = objs.filter(o => g.hasKw(o, kw));
     if (ctr) objs = objs.filter(o => ctr === true ? Object.values(o.counters || {}).some(v => v > 0) : ((o.counters || {})[ctr.kind] || 0) >= ctr.n);
