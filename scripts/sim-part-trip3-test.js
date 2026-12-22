@@ -3913,6 +3913,18 @@ row("Valor's Reach Tag Team's Warriors: two attacking together each get a +1/+1 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Meletis Charlatan aimed at op's Divination: op copies it and draws four", () => {
+  const H = mk({ me: ['Meletis Charlatan'], op: ['Divination'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  const mc = H.put('me:Meletis Charlatan'); mc.sick = false; const dv = H.put('op:Divination', 'hand'), h0 = og.you.hand.length;
+  H.t.active = og; for (const x of H.t.games) x.phase = x === og ? 'main1' : 'opp';
+  H.t.running = true; H.cast('op:Divination', { pool: ['U', 'C', 'C'], hold: true, keepTurn: true });
+  const ok = H.activate('me:Meletis Charlatan', 0, { pool: ['U', 'C', 'C'], aim: dv, hold: true, keepTurn: true });
+  H.t.running = false; H.settle();
+  check('activated', ok === true);
+  check('op drew four (Divination and its copy, both op\'s)', og.you.hand.length === h0 - 1 + 4, [h0, og.you.hand.length, H.log(/Charlatan|Divination|cop|draw/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
