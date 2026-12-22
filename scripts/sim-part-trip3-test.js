@@ -3582,6 +3582,15 @@ row('Pirate Ship: while I control an Island it stays; when the last Island goes,
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Global Ruin: I keep Tundra (Plains and Island) and a Forest, losing Plains, Island and the other Forest; op keeps one Mountain', () => {
+  const H = mk({ me: ['Global Ruin', 'Tundra', 'Plains', 'Island', 'Forest'], op: ['Mountain'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  const tu = H.put('me:Tundra'); H.put('me:Plains'); H.put('me:Island'); H.put('me:Forest'); H.put('me:Forest'); H.put('op:Mountain'); H.put('op:Mountain'); H.settle();
+  H.put('me:Global Ruin', 'hand'); H.cast('me:Global Ruin', { pool: ['W', 'C', 'C', 'C', 'C'] }); H.settle();
+  const mine = g.bf.filter(o => o.def.isLand).map(o => o.def.name).sort().join(), theirs = og.bf.filter(o => o.def.isLand).length;
+  check('me: Forest,Tundra; op: one Mountain', mine === 'Forest,Tundra' && tu.zone === 'battlefield' && theirs === 1, [mine, theirs, H.log(/keeps/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

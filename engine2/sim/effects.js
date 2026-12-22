@@ -4436,6 +4436,20 @@ const OPS = {
       const h = gr.home || g; ctx.granterCtl = h;
       return !!h.sacrifice(gr);
     }
+    if (rd.form === 'keep_basic_types') {   // e3 (Global Ruin, read/sacrifice_forced.js): each player keeps a land of each basic land type, sacrifices the rest
+      if (ctx.announcing) return false;
+      const BT = ['plains', 'island', 'swamp', 'mountain', 'forest'], all = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
+      let any = false;
+      for (const h of all) {
+        const lands = h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || h) === h && o.def.isLand), tys = o => BT.filter(t => F.hasSub(h, o, t));
+        const keep = new Set();
+        for (const t of BT) { if ([...keep].some(o => tys(o).includes(t))) continue; const cs = lands.filter(o => tys(o).includes(t)).sort((a, b) => tys(b).length - tys(a).length || (a.tapped ? 1 : 0) - (b.tapped ? 1 : 0)); if (cs.length) keep.add(cs[0]); }
+        const gone = lands.filter(o => !keep.has(o));
+        if (gone.length) h.note(`    ${h.name} keeps ${[...keep].map(o => o.def.name).join(', ') || 'no land'}`);
+        for (const o of gone) if (h.sacrifice(o)) any = true;
+      }
+      return any;
+    }
     if (rd.form === 'chosen_type_each') {   // e3 (World Queller, read/sacrifice_forced.js): the card type chosen now, then each player's own choice of one of that type
       if (ctx.announcing) return false;
       const TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'land', 'planeswalker'], all = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];

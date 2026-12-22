@@ -184,6 +184,9 @@ function classify(e, rd, w0, at, def, a) {
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { if (rd.mvIf && form !== 'that' && form !== 'unread') { rd.unread = 'mana value condition: ' + w; form = 'unread'; } rd.form = form; Object.assign(rd, extra || {}); return rd; };   // (T326 mvIf: read for the anaphor only)
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // e3 (Global Ruin): "Each player chooses from the lands they control a land of each basic land type, then sacrifices the rest":
+  // each keeps at most one land per basic land type (one land may stand for several), the rest go (effects.js keep_basic_types)
+  if (/^each player chooses from the lands they control a land of each basic land type, then sacrifices the rest$/.test(w)) return set('keep_basic_types', { who: 'each_player' });
   // e3 (World Queller): "you may choose a card type. If you do, each player sacrifices a permanent of their choice of that type": the
   // choice is this effect's (effects.js chosen_type_each: the AI picks a type its opponents have and it lacks, else none)
   if (/^each player sacrifices a permanent of their choice of that type$/.test(w) && /\byou may choose a card type\. if you do, each player sacrifices a permanent of their choice of that type\b/.test(at)) return set('chosen_type_each', { who: 'each_player' });
