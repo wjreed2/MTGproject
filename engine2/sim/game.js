@@ -10958,6 +10958,7 @@ class Game {
     return o => {
       const d = o.def;
       if (cardHeld(o)) return true;
+      if (o.ctrNoUntap && o.ctrNoUntap.entry === (o.bfEntries || 0) && ((o.counters || {})[o.ctrNoUntap.kind] || 0) > 0) return true;   // c5 (Mindbender Spores: effects.js grant_ability ctr_no_untap)
       if (RS.rdr(d).untapSelf && !o.faceDown && !o.neutered) return true;
       if (o.untapLock && o.untapLock.src && (o.untapLock.while ? o.untapLock.while() : o.untapLock.src.zone === 'battlefield')) return true;   // v7 cant_untap "for as long as you control …"
       // Claustrophobia is usually another player's Aura: look on every battlefield.

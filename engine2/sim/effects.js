@@ -1852,6 +1852,8 @@ function ownTargets(g, e, ctx, opts) {
   // blocking it (block-events.js instances: evt.other), not the trigger's own creature
   // e2 (Mirror Shield's grant): "that creature (the other creature)" in a block-pair trigger: the other creature of the pair (evt.other)
   if (f && /^that creature \(the other creature\)$/i.test(String(f.text || '').trim()) && ctx.evt && /^(?:block|becomes_blocked)$/.test(ctx.evt.event || '')) return untargeted(ctx.evt.other && ctx.evt.other.zone === 'battlefield' ? [ctx.evt.other] : []);
+  // c5 (Mindbender Spores): "the creature it blocks" in a "blocks a creature" trigger: the attacker of the pair (evt.other)
+  if (f && /^the creature it blocks$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.event === 'block') return untargeted(ctx.evt.other && ctx.evt.other.zone === 'battlefield' ? [ctx.evt.other] : []);
   if (f && /^that creature \(the blocker\)$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.event === 'becomes_blocked') return untargeted(ctx.evt.other && ctx.evt.other.zone === 'battlefield' ? [ctx.evt.other] : []);
   // "…on the creature that entered" (Tribute to the World Tree): the trigger's own creature, not a target.
   if (f && /^the (creature|permanent|artifact|land) that entered$/i.test(String(f.text || '').trim())) return untargeted(ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? [ctx.evt.obj] : []);
@@ -8916,6 +8918,13 @@ const OPS = {
       }
       // T186: 'It gains "You can't lose the game and your opponents can't win the game."' (The Book of Exalted Deeds): the
       // permanent carries the static while it stays on the battlefield (obj.gainedCantLose, this entry only; Table#_cantStatic)
+      case 'ctr_no_untap': {   // c5 (Mindbender Spores, read/grant_ability.js): doesn't untap while it has a counter of that kind (Game#_untapLocks)
+        const hosts = grantHosts(g, e, ctx, rd);
+        if (ctx.announcing) return false;
+        if (!hosts.length) return false;
+        for (const o of hosts) { o.ctrNoUntap = { kind: rd.counter, entry: o.bfEntries || 0 }; g.note(`    ${o.def.name} gains "${text.slice(0, 80)}"`); }
+        return true;
+      }
       case 'cantlose': {
         const hosts = grantHosts(g, e, ctx, rd);
         if (ctx.announcing) return false;
@@ -22203,6 +22212,10 @@ function grantHosts(g, e, ctx, rd) {
   // exiled this way, that creature gains …": the creature that entered, when nothing earlier in the ability was a permanent
   if (!hosts && !ctx.announcing && rd.hostIs === 'that' && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && ctx.evt && ctx.evt.event === 'etb' && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && (ctx.evt.obj.home || g).isCreature(ctx.evt.obj)
     && !(ctx.last || []).some(o => o && o.zone === 'battlefield') && !(ctx.picked && [...ctx.picked.values()].flat().some(o => o && o.def && o.zone === 'battlefield'))) hosts = [ctx.evt.obj];
+  // c5 (Mindbender Spores: "Whenever this creature blocks a creature, put four fungus counters on that creature. The creature gains …"):
+  // in a "blocks a creature" trigger, "that creature" is the attacker of the pair (block-events.js evt.other), never the blocker
+  if (!hosts && !ctx.announcing && rd.hostIs === 'that' && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && ctx.evt && ctx.evt.event === 'block' && ctx.evt.other
+    && /^whenever (?:this creature|~) blocks a creature,/i.test(String((ctx.triggerRec && ctx.triggerRec.a && ctx.triggerRec.a.text) || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || ''))) hosts = ctx.evt.other.zone === 'battlefield' ? [ctx.evt.other] : [];
   if (!hosts && rd.hostIs === 'that' && ctx.last && ctx.last.length) hosts = ctx.announcing ? [] : ctx.last.filter(o => o.zone === 'battlefield');
   // T292: "it gains …" said of the spell a cast trigger is about (Rivaz of the Claw, "that creature spell"): a permanent spell on
   // the stack; the grant waits on it and is the permanent's as it enters from that stay on the stack (608.3, 400.7: spellHold)

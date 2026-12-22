@@ -4386,5 +4386,28 @@ row("Cursed Rack: cast, an opponent chosen; at that player's cleanup they discar
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Mindbender Spores: whenever it blocks a creature, four fungus counters on that creature; it gains \"doesn't untap during your untap step if it has a fungus counter on it\" and \"at the beginning of your upkeep, remove a fungus counter\"");
+row("Mindbender Spores blocks op's Hill Giant: 4 fungus counters; next op turn it stays tapped and loses one counter", () => {
+  const H = mk({ me: ['Mindbender Spores', 'Island x20'], op: ['Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const ms = H.put('me:Mindbender Spores'); const hg = H.put('op:Hill Giant'); hg.sick = false;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Mindbender Spores': 'op:Hill Giant' } } });
+  const c1 = (hg.counters || {}).fungus || 0;
+  check('four fungus counters on the Giant (Spores, a 0/1, dies in the fight)', c1 === 4, [c1, ms.zone, H.log(/Spores|fungus/, 6)]);
+  H.turn('op', {});
+  const c2 = (hg.counters || {}).fungus || 0;
+  check("op's next turn: Hill Giant didn't untap; upkeep removed one (3)", hg.tapped && c2 === 3, [hg.tapped, c2]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Mindbender Spores: a Hill Giant with no fungus counter left untaps normally", () => {
+  const H = mk({ me: ['Mindbender Spores', 'Island x20'], op: ['Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards });
+  H.put('me:Mindbender Spores'); const hg = H.put('op:Hill Giant'); hg.sick = false;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Mindbender Spores': 'op:Hill Giant' } } });
+  hg.counters.fungus = 0; hg.tapped = true;
+  H.turn('op', {});
+  check('untapped (no counter)', !hg.tapped || hg.attacking, [hg.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
