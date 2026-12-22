@@ -30,6 +30,8 @@ function interpretText(text) {
   let rest = key;
   const preds = [];
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
+  // trip3 (Flame Sweep): "each creature except for creatures you control with flying": not the source's controller's fliers
+  eat(/(?:^|,? )except for creatures you control with flying\b/g, (g, o, src) => !(src && (o.home || g) === (src.home || g) && (o.home || g).hasKw(o, 'flying')));
   // c5c34c (Sundering Archaic, converge: "… target nonland permanent an opponent controls with mana value less than or equal to the number of
   // colors of mana spent to cast this creature"): the colours of the spell's payment (Game#cast obj.spentAs, kept on the permanent)
   eat(/\s*with mana value less than or equal to the number of colou?rs of mana spent to cast this creature\s*$/g, (g, o, src) => !!(src && Array.isArray(src.spentAs)) && (o.def.mv || 0) <= new Set(src.spentAs.filter(c => 'WUBRG'.includes(c))).size);
@@ -1396,6 +1398,7 @@ function baseSize(g, o) {
 /** The families read/amount.js reads that no older branch counts (undefined: not one of them). */
 function ownAmount(g, r, ctx) {
   if (!r) return undefined;
+  if (r.what === 'count' && r.count === 'youHurt') return g.you.hurtKey === g.dmgKey() ? g.you.hurtN || 0 : 0;   // trip3 (Simulacrum)
   if (r.what === 'count' && r.count === 'tpHurt') { const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : null; if (!h) return null; return h.you.hurtKey === g.dmgKey() ? h.you.hurtN || 0 : 0; }   // c5 (Final Punishment)
   if (r.what === 'count' && r.count === 'oppMaxHand') return Math.max(0, ...(g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : (g.opps || []).map(p => p.game).filter(Boolean)).map(h => h.you.hand.length));   // T326 (Adamaro)
   if (r.what === 'count' && r.count === 'minusMaxLife') return r.from - Math.max(...(g.table ? g.table.games.filter(h => !h.eliminated) : [g]).map(h => h.you.life));   // T326 (Scourge of the Skyclaves)
@@ -1750,6 +1753,7 @@ function ownAmount(g, r, ctx) {
     if (r.count === 'moreThanYou') { const k = h => h.bf.filter(o => o.zone === 'battlefield' && (r.noun === 'creature' ? h.isCreature(o) : o.def.types.has(r.noun))).length; const mine = k(g); return all.filter(h => h !== g && k(h) >= mine + r.by).length; }   // T201
     if (r.count === 'diedCounters') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o) return null; const cs = o.zone === 'battlefield' ? o.counters : o.lastCounters; return Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }
     if (r.count === 'excessWay') return ctx && ctx.excessDealt != null ? ctx.excessDealt : 0;
+    if (r.count === 'oppMaxDrawn') return Math.max(0, ...g.livingOpps().map(p => (p.game && p.game.you.drawnThisTurn) || 0));   // trip3 (Thought Sponge)
     if (r.count === 'drewWho') return ctx && ctx.drewWhoWay ? new Set(ctx.drewWhoWay.filter(h => !r.opp || h !== g)).size : 0;   // T299 (Cut a Deal)
     if (r.count === 'toGyWay') return ctx && ctx.toGyWay != null ? ctx.toGyWay : 0;
     if (r.count === 'batchTypes') { const ev = ctx && ctx.evt; if (!ev || !ev.obj) return null; const cs = ev.batch && ev.batch.events ? ev.batch.events.map(x => x.obj).filter(Boolean) : [ev.obj];   // T222

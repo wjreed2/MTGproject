@@ -232,7 +232,7 @@ const VERIFIED = new Set([
   // scripts/sim-part-trip3-test.js
   "Chomping Kavu", "Streetwise Negotiator",
   // trip3: partner with each other, cast from hand on either seat (its controller searches the other into the hand): scripts/sim-part-trip3-test.js
-  "Blaring Captain", "Blaring Recruiter", "Finch Formation", "Enduring Bondwarden",
+  "Blaring Captain", "Blaring Recruiter", "Finch Formation", "Enduring Bondwarden", "Trynn, Champion of Freedom", "Jenny Flint", "Regna, the Redeemer", "Hangar Scrounger", "Gloomfang Mauler",
   // c5c34c (top 20k leftovers): partner with, cast from hand (the target player, me, searches the partner into the hand; AI and person):
   // scripts/sim-part-c5-test.js (three seats)
   "Merry, Warden of Isengard", "Pir, Imaginative Rascal", "Shabraz, the Skyshark", "Evie Frye", "Okaun, Eye of Chaos", "Virtus the Veiled",

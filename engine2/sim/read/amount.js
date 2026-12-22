@@ -463,9 +463,7 @@ function family(s) {
   if (/^the number of counters it had on it$/.test(s) || /^that number of \+1\/\+1 counters$/.test(s)) return { what: 'count', count: 'diedCounters', t22: true };
   // T22: 'the amount of excess damage dealt to that creature this way' (Hell to Pay): what the damage before it dealt beyond
   // lethal (120.4a; effects.js ctx.excessDealt)
-  if (/^(?:the amount of )?(?:the )?excess damage dealt to (?:that|the) creature this way$/.test(s)) return { what: 'count', count: 'excessWay', t22: true };
-  // c5c34c (Windswift Slice, Cramped Vents, Overwhelming Victory): "the amount of excess damage dealt this way", "the excess damage dealt this way"
-  if (/^(?:the amount of )?(?:the )?excess damage dealt this way$/.test(s)) return { what: 'count', count: 'excessWay', t22: true };
+  if (/^(?:the amount of )?(?:the )?excess damage dealt (?:to (?:that|the) creature )?this way$/.test(s)) return { what: 'count', count: 'excessWay', t22: true };
   // T22: 'for each card put into your graveyard this way' (Dihada: "put … into your hand and the rest into your graveyard"):
   // the cards the step before it put there (ctx.toGyWay)
   if (/^for each card put into your graveyard this way$/.test(s)) return { what: 'count', count: 'toGyWay', t22: true };
@@ -583,6 +581,10 @@ function readOf(n) {
   // c5 (Final Punishment): "loses life equal to the damage already dealt to that player this turn": the damage the player the effect
   // is about (ctx.tpNow, its target) was dealt this turn (filter.js ownAmount tpHurt: Game hurtKey / hurtN)
   if (n.kind === 'variable' && /^(?:equal to )?the damage already dealt to that player this turn$/i.test(String(n.formula || '').trim())) return { what: 'count', count: 'tpHurt', words: n.formula, t22: true };
+  // trip3 (Simulacrum): "the damage dealt to you this turn" (filter.js youHurt: Game hurtKey / hurtN, as Final Punishment's)
+  if (n.kind === 'variable' && /^(?:equal to )?the damage dealt to you this turn$/i.test(String(n.formula || '').trim())) return { what: 'count', count: 'youHurt', words: n.formula, t22: true };
+  // trip3 (Thought Sponge): "the greatest number of cards an opponent has drawn this turn" (filter.js oppMaxDrawn)
+  if (n.kind === 'variable' && /^(?:equal to )?the greatest number of cards an opponent has drawn this turn$/i.test(String(n.formula || '').trim())) return { what: 'count', count: 'oppMaxDrawn', words: n.formula, t22: true };
   if (n.kind === 'fixed') return { what: 'fixed', value: n.value == null ? 1 : n.value };
   // e2 (Marut): "for each mana from a Treasure spent to cast it" filed as a count of those words (filter.js treasureSpent)
   if (n.kind === 'count' && n.of && /^mana from a treasure spent to cast (?:it|this creature|this spell)$/i.test(String(n.of.text || '').trim())) return { what: 'count', count: 'treasureSpent', words: n.of.text, t26: true };
