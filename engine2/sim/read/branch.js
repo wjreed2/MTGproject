@@ -345,7 +345,11 @@ const READ = [
   // "if you don't [do it]" (it was read as an unanswered "you may" and never lost the life): "unless you control", below
   [/^if you (?:don'?t|do not) control (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1], neg: true })],
   [/^if you don'?t(?! control\b)\b/, () => ({ k: 'did', neg: true, who: 'you' })],
-  [/^if no one does\b/, () => ({ k: 'did', neg: true, who: 'no' })],   // Browbeat, Book Burning (P6): no player had it deal damage to them
+  [/^if no one does\b/, () => ({ k: 'did', neg: true, who: 'no' })],
+  // e3 (Distant Memories): "Any opponent may have you put that card into your hand. If no player does, you draw three cards.": each
+  // opponent in turn order is asked (filter.js opp_vol_hand, ctx.prevDid); "if no player does" reads it
+  [/^any opponent may have you put that card into your hand$/, () => ({ k: 'opp_vol_hand' })],
+  [/^if no player does$/, () => ({ k: 'did', neg: true, who: 'no' })],   // Browbeat, Book Burning (P6): no player had it deal damage to them
   [/^otherwise\b/, () => ({ k: 'otherwise' })],
   // P13: "If that creature dies this way" (Saw in Half), "If a creature is destroyed this way" (Noxious Gearhulk): what the
   // destroy before it actually put into a graveyard (not a target that was indestructible, regenerated or shielded)

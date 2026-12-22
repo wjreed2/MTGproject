@@ -2463,7 +2463,18 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'gy_tax_rider': return false;
     case 'retarget_cr': return true;
-    case 'grant_new': return true;   // e3 (Musician): the grant's own check (effects.js grant_ability onlyNew)   // e3 (Meddle): the retarget step's own (effects.js crOnly: only such a spell, only to a creature)   // c5c34c (Mavinda: the rider is the cast's, Game#spellCost gyTaxUnlessOwn)
+    case 'grant_new': return true;
+    case 'opp_vol_hand': {   // e3 (Distant Memories): each opponent in turn order may have you put the card it exiled into your hand (the AI: a land or a cheap card, else it lets you draw)
+      if (!ctx || ctx.announcing) return false;
+      if (ctx.oppVolHand !== undefined) return ctx.oppVolHand;
+      const c = [].concat(ctx.last || [], ctx.exiled || []).find(o => o && o.def && o.zone === 'exile');
+      const T = g.table, order = T ? (() => { const at = Math.max(0, T.games.indexOf(T.active)); return T.games.slice(at).concat(T.games.slice(0, at)).filter(h => h !== g && !h.eliminated && !h.dead); })() : [];
+      let who = null;
+      if (c) for (const h of order) { const yes = h.isHuman ? (h.pilot.chooseMay ? h.pilot.chooseMay(h, ctx, `have ${g.name} put ${c.def.name} into their hand (else they draw three cards)`) !== false : false) : (!!c.def.isLand || (c.def.mv || 0) <= 2); if (yes) { who = h; break; } }
+      if (who) g.note(`    ${who.name} has ${g.name} put ${c.def.name} into their hand`); else g.note('    no opponent does');
+      ctx.oppVolHand = !!who; ctx.prevDid = !!who; ctx.volunteered = who;
+      return !!who;
+    }   // e3 (Musician): the grant's own check (effects.js grant_ability onlyNew)   // e3 (Meddle): the retarget step's own (effects.js crOnly: only such a spell, only to a creature)   // c5c34c (Mavinda: the rider is the cast's, Game#spellCost gyTaxUnlessOwn)
     case 'exiled_way_n': return !!ctx && (ctx.exiledWayN || 0) >= rd.n;   // c5c34c (Portent of Calamity)
     case 'exiled_n': { if (!src) return undefined; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src).length >= rd.n; }
     case 'host_tapped': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; return rd.neg ? !h.tapped : !!h.tapped; }

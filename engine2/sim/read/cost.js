@@ -437,6 +437,9 @@ function readAlt(a, def) {
   // it is the keyword's (read/keyword.js faceUpKw parts; Game#faceUpOptions pays it), never a way to cast the card
   if (name === 'other' && !a.cost && lt && def && def.keywords) { let fk = null; try { fk = require('./keyword').faceUpKw(def); } catch (_) { fk = null; }
     if (fk && fk.parts && fk.parts.length && lc(def.text || '').replace(/\s*[—–-]\s*/g, '—').includes(fk.kind + '—' + lt.replace(/\.$/, ''))) return { kind: 'face_up_cost' }; }
+  // e3 (Master of the Veil): the morph reminder "cast this card face down as a 2/2 creature for {3}" filed as an alternative cost: the
+  // keyword's own way to cast it face down (Game#castable morph), not another
+  if (name === 'other' && /^\{3\}$/.test(trim(a.cost || '')) && /^cast this card face down as a 2\/2 creature for \{3\}\.?$/.test(lt) && def && def.keywords && ['morph', 'megamorph', 'disguise'].some(k => def.keywords.has && def.keywords.has(k))) return { kind: 'face_up_cost' };
   // T326: "You may cast this creature from your graveyard by paying {B}{B} and sacrificing two creatures rather than paying its
   // mana cost." (Scourge of Nel Toth): castSelf's line (mode 'gyextra' with def.castSelfMana), never a cost from the hand
   if (a.zone_cast_from === 'graveyard' && /^you may cast this (?:card|creature) from your graveyard by paying /i.test(t)) { const cs = castSelf(def); if (cs && cs.instead) return { kind: 'cast_self', extra: true }; }

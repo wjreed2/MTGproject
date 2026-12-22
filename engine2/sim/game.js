@@ -2451,13 +2451,13 @@ class Game {
       // way, …" (read/reveal.js static first_draw; read/trigger_draw.js revealWay): revealed as it is drawn, the matching trigger queued
       if (!(opts && opts.silent) && this.you.drawnThisTurn === 1 && c.zone === 'hand') for (const o of this.bf) {
         if (o.zone !== 'battlefield' || o.phasedOut) continue;
-        const fd = (o.def.statics || []).flatMap(r => r.a.effects || []).map(e => e && e.op === 'reveal' ? /^(you may )?reveal the first card you draw (on each of your turns|each turn as you draw it)\.?$/i.exec(String(e.text || '').trim()) : null).find(Boolean);
+        const fd = (o.def.statics || []).flatMap(r => r.a.effects || []).map(e => e && e.op === 'reveal' ? /^(you may )?reveal the first card you draw (on each of your turns|each turn as you draw it|each turn)\.?$/i.exec(String(e.text || '').trim()) : null).find(Boolean);
         if (!fd || (/your turns/i.test(fd[2]) && this.table && this.table.active !== this)) continue;
-        const fits = rw => rw === 'land' ? !!c.def.isLand : rw === 'nonland' ? !c.def.isLand : c.def.types.has('instant') || c.def.types.has('sorcery');
+        const fits = rw => rw === 'land' ? !!c.def.isLand : rw === 'basic land' ? !!c.def.isLand && [...(c.def.supertypes || [])].some(x => /^basic$/i.test(x)) : rw === 'nonland' ? !c.def.isLand : c.def.types.has('instant') || c.def.types.has('sorcery');
         const recs = (o.def.triggers || []).filter(rec => !rec.keyword && rec.a.trigger && rec.a.trigger.event === 'draw' && TDR.read(rec, o.def).revealWay);
         if (fd[1] && !(recs.some(rec => fits(TDR.read(rec, o.def).revealWay)) && (!this.pilot.chooseMay || this.isHuman === false || this.pilot.chooseMay(this, { src: o }, 'reveal ' + c.def.name)))) continue;   // (Kefnet: "you may": the AI reveals when it sets off a trigger)
         this.revealed([c], 'hand'); this.note(`    ${o.def.name}: reveals ${c.def.name}, the first card drawn this turn`);
-        for (const rec of recs) { const rw = TDR.read(rec, o.def).revealWay; if (fits(rw)) this.queueDelayed(o, `${o.def.name} — ${String(rec.a.text || '').replace(/^whenever you reveal an? [a-z]+ card this way,\s*/i, '')}`, { effects: rec.a.effects, evt: { obj: c, controller: 'you' } }); }
+        for (const rec of recs) { const rw = TDR.read(rec, o.def).revealWay; if (fits(rw)) this.queueDelayed(o, `${o.def.name} — ${String(rec.a.text || '').replace(/^whenever you reveal an? [a-z ]+? card this way,\s*/i, '')}`, { effects: rec.a.effects, evt: { obj: c, controller: 'you' } }); }
       }
       // Miracle (702.94a, K6): the first card drawn this turn may be revealed as it is drawn; when it is, a trigger goes on the
       // stack and, as it resolves, its owner may cast it for its miracle cost (read/keyword.js rdKw.miracle; MIRACLE_REC).
@@ -13697,6 +13697,8 @@ function restatedCond(rec) {
   // trigger's condition: the modes' own (read/modal.js youIf), no intervening "if"
   { const ct = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim();
     if (/^choose one at random\. if [^.]+, you choose one instead\.?$/i.test(ct) && (rec.a.effects || []).some(e => e && e.op === 'modal' && e.rd && e.rd.youIf)) return (rec._restated = true); }
+  // e3 (Master of the Veil): "When this creature is turned face up, …" with the data's condition "turned face up": the head itself
+  if (rec.a.trigger && rec.a.trigger.event === 'transforms' && /^when(?:ever)? (?:this creature|~) is turned face up, /i.test(String(rec.a.text || '').trim()) && /^turned face up$/i.test(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim())) return (rec._restated = true);
   if (/^whenever you give a gift, /i.test(String(rec.a.text || '').trim()) && /^whenever you give a gift[.,]?$/i.test(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim())) return (rec._restated = true);   // T326 (Jolly Gerbils): heard as gives_gift (gift.js give)
   // A damage trigger's condition that only repeats its head ("combat damage", "deals damage to an opponent"): read by damage-events.js.
   { const ev = rec.a.trigger && rec.a.trigger.event; if (DMG_EVENTS.has(ev)) { const sp = DE.spec(rec, { name: '' }); if (sp && (DE.condRead(rec, sp) || (sp.later && sp.condRead) || sp.anyBy || (sp.onlyTarget && sp.condRead))) return (rec._restated = true); } }   // (T281 anyBy: "if any of that damage was dealt by …"; T194: a delayed head's own "this turn", read/trigger_damage.js sp.later)

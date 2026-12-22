@@ -8854,12 +8854,13 @@ const OPS = {
       if (!pick || !pick.faceDown || !may()) return false;
       return (pick.home || g).turnFaceUp(pick, cardName(ctx));
     }
-    if (rd.form === 'face_down' && sc.k === 'target' && sc.n === 'any' && sc.morph) {   // trip3 (Weaver of Lies): any number of target creatures with morph abilities (702.37b: megamorph is one), not this one
+    if (rd.form === 'face_down' && sc.k === 'target' && (sc.n === 'any' || sc.n === 1) && sc.morph) {   // (e3 Master of the Veil: n 1, "you may")   // trip3 (Weaver of Lies): any number of target creatures with morph abilities (702.37b: megamorph is one), not this one
       const morphy = o => { const mi = (o.home || g).morphInfo(o.def); return !!mi && (mi.kind === 'morph' || mi.kind === 'megamorph'); };
       const legal = () => (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && (!sc.other || o !== src) && !o.faceDown && !o.frontDef && (o.home || g).isCreature(o) && morphy(o) && legalTarget(g, o, ctx));
-      const objs = chosen(g, e, ctx, () => { const c = legal(); if (!c.length) return []; if (g.isHuman && g.pilot.chooseCards) return (g.pilot.chooseCards(g, c, c.length, null, `${src ? src.def.name + ': t' : 'T'}urn any number of target creatures with morph abilities face down`) || []).filter(o => c.includes(o)); return c.filter(o => g.isForeign(o)); });
+      const objs = chosen(g, e, ctx, () => { const c = legal(); if (!c.length) return []; if (g.isHuman && g.pilot.chooseCards) return (g.pilot.chooseCards(g, c, c.length, null, `${src ? src.def.name + ': t' : 'T'}urn any number of target creatures with morph abilities face down`) || []).filter(o => c.includes(o)).slice(0, sc.n === 1 ? 1 : c.length); const foes = c.filter(o => g.isForeign(o)); return sc.n === 1 ? foes.sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0)).slice(0, 1) : foes; });
       if (ctx.announcing) return false;
       let k = 0;
+      if (sc.n === 1 && (objs || []).length && !may()) return false;   // (e3 Master of the Veil: "you may")
       for (const o of objs || []) if (o && o.zone === 'battlefield' && !o.faceDown && !o.frontDef && legalTarget(g, o, ctx)) { (o.home || g).putFaceDown(o, 'turned'); k++; }
       if (k) g.note(`    turns ${k} creature${k === 1 ? '' : 's'} face down`);
       return k > 0;
@@ -9892,6 +9893,11 @@ const OPS = {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
     if (rd.ifDidnt && !ctx.announcing && ctx.prevDid) return false;   // T326 (Spark of Creativity: "If you don't" after the may-damage)
     if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to cast'); return false; }   // (T326: read/play_from_zone.js)
+    if (rd.form === 'exiled_to_hand') {   // e3 (Distant Memories, read/play_from_zone.js): the card the search exiled, into your hand
+      if (ctx.announcing) return false;
+      const c = [].concat(ctx.last || [], ctx.exiled || []).find(o => o && o.def && o.zone === 'exile'); if (!c) return false;
+      g.move(c, 'hand'); g.note(`    puts ${c.def.name} into hand`); ctx.prevDid = true; return true;
+    }
     if (rd.form === 'delayed_blink') {   // c5 (Sentinel of the Pearl Trident, read/play_from_zone.js): the reanimate op's delayed blink
       if (!e._asRean) Object.defineProperty(e, '_asRean', { value: Object.assign({}, e, { op: 'reanimate' }), enumerable: false });
       return OPS.reanimate(g, e._asRean, ctx);
@@ -17314,6 +17320,26 @@ function gyReturn(g, e, ctx) {
     (c.gained = c.gained || []).push({ event: 'deal_combat_damage', rec, until: null, entry: c.bfEntries || 0, by: g, ts: BLANK_STAMP(g) });
     g.dirty(); ctx.last = [c];
     return true;
+  }
+  if (rd.form === 'manifest_looked') {   // e3 (Write into Being; read/reanimate.js): of the two looked at, one manifested, the other on top or bottom
+    if (ctx.announcing) return false;
+    const cs = g.you.library.slice(0, 2); if (!cs.length) return false;
+    // the AI manifests a creature card (it can be turned face up), else the card it wants least in hand; the other goes on top when it
+    // is a spell, or a land while it has few lands, else to the bottom
+    let pk = null;
+    if (g.isHuman && g.pilot.chooseCards && cs.length > 1) pk = [].concat(g.pilot.chooseCards(g, cs.slice(), 1, null, `${cardName(ctx)}: the card to manifest`) || []).find(o => cs.includes(o)) || null;
+    if (!pk) pk = cs.find(o => o.def.isCreature) || cs.slice().sort((a, b) => (a.def.isLand ? 0 : 1) - (b.def.isLand ? 0 : 1) || (a.def.mv || 0) - (b.def.mv || 0))[0];
+    const m = g.manifest(pk, false);
+    const rest = cs.find(o => o !== pk && o.zone === 'library');
+    if (rest) {
+      const lands = g.bf.filter(o => o.def.isLand).length + g.you.hand.filter(o => o.def.isLand).length;
+      let top = !rest.def.isLand || lands < 5;
+      if (g.isHuman && g.pilot.chooseMay) top = g.pilot.chooseMay(g, ctx, `put ${rest.def.name} on top of your library (else the bottom)`) !== false;
+      const i = g.you.library.indexOf(rest); g.you.library.splice(i, 1);
+      if (top) g.you.library.unshift(rest); else g.you.library.push(rest);
+      g.note(`    puts a card on the ${top ? 'top' : 'bottom'} of the library`);
+    }
+    return !!m;
   }
   if (rd.form === 'manifest_exiled') {   // T326 (Jeskai Infiltrator; read/reanimate.js): the cards this ability exiled (the pile), each manifested
     if (ctx.announcing) return false;

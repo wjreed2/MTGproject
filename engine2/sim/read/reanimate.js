@@ -144,6 +144,12 @@ function read(e, a, def, cl) {
   // T326 (Jeskai Infiltrator): "exile it and the top card of your library in a face-down pile, shuffle that pile, then manifest those
   // cards": the cards those exiles took, each put onto the battlefield face down as a 2/2 (701.40; effects.js gyReturn 'manifest_exiled')
   if (/^then manifest those cards$/.test(own) && /\bexile it and the top (?:card|two cards|three cards) of your library in a face-down pile, shuffle that pile, then manifest those cards\b/.test(lc(a && a.text)) && a && (a.effects || []).filter(x => x && x.op === 'exile').length >= 2) { const r = { key, form: 'manifest_exiled', to: 'battlefield', from: 'you', gy: false }; e.rd = r; return r; }
+  // e3 (Write into Being): "Look at the top two cards of your library. Manifest one of those cards, then put the other on the top or
+  // bottom of your library.": one of the looked-at cards manifested (701.40), the other placed (effects.js gyReturn 'manifest_looked';
+  // the tuck after it is this reading's)
+  if (/^manifest one of those cards$/.test(own) && /^look at the top two cards of your library\. manifest one of those cards, then put the other on the top or bottom of your library\.?(?: \(|$)/.test(lc((a && a.text) || (def && def.text)).trim())) {
+    for (const x of ((a && a.effects) || [])) if (x && x.op === 'tuck' && x !== e) try { Object.defineProperty(x, 'rdBy', { value: 'reanimate', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:reanimate', form: 'by', by: 'reanimate' }, enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+    const r = { key, form: 'manifest_looked', to: 'battlefield', from: 'you', gy: false }; e.rd = r; return r; }
   // T326 (Revival Experiment): "For each permanent type, return up to one card of that type from your graveyard to the battlefield"
   // (effects.js gyReturn 'per_type')
   if (/^for each permanent type, return up to one card of that type from your graveyard to the battlefield$/.test(own)) { const r = { key, form: 'per_type', to: 'battlefield', from: 'you', gy: true }; e.rd = r; return r; }

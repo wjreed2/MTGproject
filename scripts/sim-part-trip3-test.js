@@ -4615,6 +4615,54 @@ row('Kianne // Imbraham: Kianne exiles the top card (a land to hand, else a stud
   check('Imbraham: two cards exiled with study counters, one of them put into hand', ex.length === 1 && inHand.length === 1 && (ex[0].counters || {}).study === 1, [go.zone, lb.zone, go.counters, lb.counters, H2.log(/Imbraham|exile|study|hand/, 6)]);
   check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
 });
+row('Rowen: the first card drawn each turn is revealed; a basic land revealed this way draws a card, a nonland card does not', () => {
+  for (const land of [true, false]) {
+    const H = mk({ me: ['Rowen', 'Forest', 'Hill Giant', 'Gray Ogre', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    H.put('me:Rowen');
+    const top = land ? g.you.library.find(o => o.def.name === 'Forest') : H.find('me:Hill Giant') || H.put('me:Hill Giant', 'library');
+    g.you.library.splice(g.you.library.indexOf(top), 1); g.you.library.unshift(top);
+    let drawn = null;
+    H.turn('me', { main1: () => { H.settle(); drawn = g.you.drawnThisTurn; } });
+    const drew = H.log(/Rowen: reveals/, 3);
+    if (land) check('Rowen: the Forest is revealed and one more card is drawn', drew.length === 1 && drawn === 2, [drew, drawn, H.log(/Rowen|draw/, 6)]);
+    else check('Rowen: the Hill Giant is revealed, no extra card', drew.length === 1 && drawn === 1, [drew, drawn, H.log(/Rowen|draw/, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row('Distant Memories: the searched card is exiled; an opponent may let you have it, else you draw three', () => {
+  const H = mk({ me: ['Distant Memories', 'Hill Giant', 'Gray Ogre', 'Llanowar Elves', 'Lightning Bolt', 'Forest'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const d0 = g.you.drawnThisTurn || 0;
+  H.cast('me:Distant Memories', { pool: ['U', 'U', 'C', 'C'] }); H.settle();
+  const ex = g.you.exile.filter(o => o.def.name !== 'Distant Memories');
+  const gave = H.log(/has me put .* into their hand/, 2).length > 0, drew = (g.you.drawnThisTurn || 0) - d0;
+  check('Distant Memories: either the card went to hand (no draws) or it stays exiled and three cards are drawn', gave ? (ex.length === 0 && drew === 0) : (ex.length === 1 && drew === 3), [gave, ex.map(o => o.def.name), drew, H.log(/Distant|search|exile|opponent|draw/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+  const H2 = mk({ me: ['Distant Memories', 'Hill Giant', 'Gray Ogre', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards }); const g2 = H2.G('me');
+  for (const o of g2.you.library.filter(o => o.def.isLand || (o.def.mv || 0) < 3).slice()) g2.move(o, 'graveyard');
+  const e0 = g2.you.drawnThisTurn || 0;
+  H2.cast('me:Distant Memories', { pool: ['U', 'U', 'C', 'C'] }); H2.settle();
+  const ex2 = g2.you.exile.filter(o => o.def.name !== 'Distant Memories');
+  check('Distant Memories: a costly card is kept from you: it stays exiled and you draw three', ex2.length === 1 && (g2.you.drawnThisTurn || 0) - e0 === Math.min(3, g2.you.library.length + 3), [ex2.map(o => o.def.name), (g2.you.drawnThisTurn || 0) - e0, H2.log(/Distant|search|opponent|draw/, 8)]);
+});
+row('Write into Being: of the top two, the creature card is manifested (a face-down 2/2); the other goes on top (few lands)', () => {
+  const H = mk({ me: ['Write into Being', 'Hill Giant', 'Forest', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const fo = g.you.library.find(o => o.def.name === 'Forest'), hg = H.put('me:Hill Giant', 'library');
+  g.you.library.splice(g.you.library.indexOf(fo), 1); g.you.library.splice(1, 0, fo);
+  H.cast('me:Write into Being', { pool: ['U', 'C', 'C'] }); H.settle();
+  const fd = g.bf.find(o => o.faceDown);
+  check('Write into Being: a face-down 2/2 is on the battlefield', !!fd && g.chars(fd).power === 2 && g.chars(fd).toughness === 2, fd && [fd.def.name, g.chars(fd).power]);
+  check('Write into Being: the Hill Giant is the manifested card, the Forest on top', hg.zone !== 'library' && g.you.library[0] === fo, [hg.zone, g.you.library.slice(0, 2).map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Master of the Veil: cast face down; turned face up, it turns an opponent\'s face-up morph creature face down', () => {
+  const H = mk({ me: ['Master of the Veil'], op: ['Master of the Veil'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  const theirs = H.put('op:Master of the Veil');
+  const mine = H.cast('me:Master of the Veil', { mode: 'facedown', pool: ['C', 'C', 'C'] }); H.settle();
+  check('Master of the Veil: mine is a face-down 2/2', !!mine && mine.zone === 'battlefield' && mine.faceDown, mine && [mine.zone, mine.faceDown]);
+  if (mine) { g.turnFaceUp(mine, 'Master of the Veil'); H.settle(); }
+  check('Master of the Veil: face up, it turns the opponent\'s morph creature face down', !!mine && !mine.faceDown && theirs.faceDown, [mine && mine.faceDown, theirs.faceDown, H.log(/Master|face/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
