@@ -164,6 +164,8 @@ function interpretText(text) {
           if (!/^(?:this creature|it|~|a legendary creature)$/.test(who) && !(src && (lc(src.def.name) === who || lc(src.def.name).split(',')[0] === who))) { if (src) g.skip(src.def.frontName || src.def.name, 'filter: blocked by ' + who); return false; }
           return paired(g, o).some(x => who === 'a legendary creature' ? !!x.def.isLegendary : x === src); }); } }
     eat(/\b(?:that |which )?blocked or (?:was|were) blocked this turn\b/g, (g, o) => paired(g, o).length > 0);
+    // T326 (Urza's Engine): "attacking creatures banded with this creature": the band it attacks in this combat (Game#bandOf)
+    eat(/\bbanded with (?:this creature|~)$/g, (g, o, src) => { if (!src || !o.attacking) return false; const sg = src.home || g, b = sg.bandOf ? sg.bandOf(src) : null; return !!b && b.includes(o); });
     // c5c34c (Arcades Sabboth: "Each untapped creature you control gets +0/+2 as long as it's not attacking"): a vigilance attacker is
     // untapped and attacking, so the words are a test of their own
     eat(/,?\s*as long as it'?s not attacking$/g, (g, o) => !o.attacking);
@@ -288,6 +290,7 @@ function interpretText(text) {
     return bfs.filter(x => x.cdmgTo && x.cdmgTo.key === k && [...x.cdmgTo.to].some(p => p === c || p.game === c) && hasSub(x.home || g, x, m[2])).length >= n; });
   eat(/\b(?:from )?among the cards milled this way\b/g, null);
   eat(/\bput into a graveyard this way\b/g, null);
+  eat(/\bwith mana value equal to (?:that|the|the chosen) number\b/g, (g, o, src) => !!src && src.chosenNumber != null && (o.def.mv || 0) === src.chosenNumber);   // T326 (Void)
   eat(/\bwith power greater than or equal to the chosen number\b/g, (g, o, src) => !!src && src.chosenNumber != null && (o.home || g).chars(o).power >= src.chosenNumber);   // Expel the Interlopers
   // Flourishing Defenses: "-1/-1 counter placed on a creature" — the counter's kind is the trigger's own check (Game#_emit)
   eat(/(?:-1\/-1|\+1\/\+1|\b[a-z]+) counters? (?:is |are )?(?:placed|put) on (?:a|an|one or more) creatures?\b/g, (g, o) => o.zone !== 'battlefield' || (o.home || g).isCreature(o));
@@ -1860,8 +1863,8 @@ function quantity0(g, n, ctx, dflt) {
   // POOLB chroma (the mana symbols of a colour in mana costs; a hybrid symbol of that colour counts): of the permanents you
   // control, or of the cards in your graveyard
   { const ft = String((n && n.formula) || '').trim().toLowerCase().replace(/\.$/, ''); let q;
-    if (ft && (q = /^(?:x, where x is )?(?:the number of |for each )(white|blue|black|red|green) mana symbols? in the mana costs? of (permanents you control|cards in your graveyard)$/.exec(ft))) {
-      const objs = q[2] === 'permanents you control' ? g.bf : g.you.graveyard;
+    if (ft && (q = /^(?:x, where x is )?(?:the number of |for each )(white|blue|black|red|green) mana symbols? in the mana costs? of (permanents you control|cards in your graveyard|the revealed cards)$/.exec(ft))) {
+      const objs = q[2] === 'permanents you control' ? g.bf : q[2] === 'the revealed cards' ? ((ctx && (ctx.revealedWay || ctx.revealed)) || []) : g.you.graveyard;   // (T326 Sanity Grinding: the cards the reveal step before showed)
       return objs.reduce((k, o) => k + ((o.def.cost && o.def.cost.pips) || []).filter(p => p.includes(DEVOTION[q[1]])).length, 0);
     }
   }

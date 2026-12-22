@@ -3506,6 +3506,14 @@ function makePilot(options) {
       return myTurn && beforeCombat && able >= 2 ? n : 0;
     },
     chooseNumber(g, src, lo, hi) {
+      // T326 (Void): "Destroy all artifacts and creatures with mana value equal to that number": the mana value that costs the
+      // opponents the most and me the least (their artifacts and creatures +1 each, mine -1.2)
+      if (/\bdestroy all artifacts and creatures with mana value equal to that number\b/i.test(String((src && src.def && src.def.text) || ''))) {
+        const ps = g.bf.concat(g.table ? g.foreignBf() : []).filter(o => o.zone === 'battlefield' && ((o.home || g).isCreature(o) || o.def.types.has('artifact')) && !(o.home || g).hasKw(o, 'indestructible'));
+        let best = lo, bestV = -Infinity;
+        for (let k = lo; k <= Math.min(hi, 16); k++) { const v = ps.filter(o => (o.def.mv || 0) === k).reduce((s, o) => s + (o.home && o.home !== g ? 1 : -1.2) * (threat(g, o) + 1), 0); if (v > bestV) { bestV = v; best = k; } }
+        return best;
+      }
       const all = g.bf.concat(g.table ? g.foreignBf() : []).filter(o => (o.home || g).isCreature(o) && !(o.home || g).hasKw(o, 'indestructible'));
       let best = hi, bestV = -Infinity;
       for (let k = lo; k <= hi; k++) {

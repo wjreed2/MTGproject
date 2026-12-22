@@ -425,6 +425,9 @@ function classify(e, rd, w0, at, def, a) {
   }
   // T326: "Whenever you cast a Spirit or Arcane spell, target player reveals their hand and discards all cards with that spell's
   // mana value" (Infernal Kirin): the cast spell's mana value as it resolves (effects.js discardNow, filter.js quantity)
+  // T326 (Void): "Choose a number. … discards all nonland cards with mana value equal to the number": the number the choose step named
+  { const vm = /^all ([a-z]+ )?cards with mana value equal to (?:the|that|the chosen) number$/.exec(rest);
+    if (vm && /^choose a number\. /.test(at)) { const f = vm[1] ? cardKind(vm[1].trim()) : {}; if (f == null) return unread(w); return set('all_kind', { who, f: Object.assign({}, f, { chosenMv: true }) }); } }
   if (/^all cards with that spell'?s mana value$/.test(rest) && a && a.trigger && a.trigger.event === 'cast_spell') return set('all_kind', { who, f: { evtMv: true } });
   if ((m = /^all ([a-z ,-]+?) cards?(?: in (?:their|your) hand)?$/.exec(rest))) {
     const f = cardKind(m[1]); if (f == null || !Object.keys(f).length) return unread(w);

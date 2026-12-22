@@ -1454,6 +1454,7 @@ const READ_TAIL = [
   [/^each player who discarded a card this way$/, () => ({ k: 'disc_each' })],
   [/^if damage is prevented this way$/, () => ({ k: 'by_prevent' })],
   [/^whenever damage from a creature is prevented this way$/, () => ({ k: 'by_prevent' })],
+  [/^if damage from an? (?:white|blue|black|red|green) source is prevented this way$/, () => ({ k: 'by_prevent' })],   // T326 (Honorable Passage: read/prevent_damage.js then srcColour)
   [/^if this card is exiled with an? [a-z]+ counter on it$/, () => ({ k: 'by_self_tick' })],   // T326 (Darigaaz Reincarnated: Game#suspendUpkeep, from exile)
   [/^if that creature has the keyword and (?:~|[a-z][a-z0-9' ,-]*?) doesn'?t$/, () => ({ k: 'by_kw_mirror' })],   // T326 (Super-Adaptoid: read/repeat_for_each.js kw_mirror checks each keyword)   // T326 (Judgment of Alexander: the prevention's rider, prevent.js cmd_strike)
   [/^when it deals excess damage this way$/, () => ({ k: 'excess_reflex' })],   // T326 (Unleash the Inferno): a reflexive trigger on the damage before it (effects.js REFLEX_IF, ctx.excessDealt)
