@@ -687,7 +687,9 @@ class Game {
     const d = obj.def;
     if (d.isVehicle) return obj.zone === 'battlefield' && (obj.crewedKey === this.turnKey || !!obj.vehCreature || (vehOffTurn(d) && !!this.table && this.table.active !== this && !obj.neutered && !obj.blank));   // (T326 vehCreature / veh_off_turn: read/change_type.js)
     if (!d.isCreature && obj.zone === 'battlefield' && (obj.vehCreature || (obj.crewedKey != null && obj.crewedKey === this.turnKey))) return true;   // T326: a crewless Vehicle animated by its own ability (Tangle Tumbler)
-    if (d.stationCreatureAt != null) return K7D.stationCreature(obj);                    // station: an artifact creature at N+ (721.2b)
+    // station: an artifact creature at N+ (721.2b); below it, still a creature while a type-changing effect makes it one (t326:
+    // Synthesizer Labship's "up to one other target artifact you control becomes an artifact creature", layer 4 shape)
+    if (d.stationCreatureAt != null) return K7D.stationCreature(obj) || (!!obj.shape && obj.zone === 'battlefield' && !!d.isCreature && !obj.shape.def0.isCreature);
     if (obj.earthbent && obj.zone === 'battlefield') return true;
     if (obj.animated && obj.zone === 'battlefield' && this.landAnimated(obj)) return true;
     if (!d.isCreature && obj.zone === 'battlefield' && RKW.livingMetal(d) && !obj.neutered && !obj.blank && (this.table ? this.table.active === this : this.phase !== 'opp')) return true;   // c5c34c: living metal (702.161a), during its controller's turn
@@ -896,6 +898,7 @@ class Game {
         // T100: "This creature enters with X +1/+1 counters on it" (Hangarback Walker): Game#move puts them as it enters (the same test)
         if (e.op === 'put_counter' && (rec.a.effects || []).every(x => x.op === 'put_counter' && RPC.read(x, rec.a, d, 'static').form === 'enters_with' && !RPC.read(x, rec.a, d, 'static').unread)) continue;
         if (e.op === 'choose' && e.rdBy === 'space_sculptor') continue;   // c5 (Space Beleren): Game#assignSectors
+        if (e.op === 'choose' && (RCHOOSE.read(e, rec.a, d) || {}).by === 'deck_rule') continue;   // t326 (Jace, Multiverse Architect: "… can be your commander", read/choose.js)
         if (e.op === 'add_mana' && (sp => sp && !sp.unread)(SA.read(e.text || rec.a.text))) continue;
         if (e.op === 'add_mana' && /^(?:and )?you may spend mana as though it were mana of any colou?r to cast it\.?$/i.test(String(e.text || '').trim()) && (rec.a.effects || []).some(x => x.op === 'play_from_zone' && ((RPZ_S().read(x, rec.a, d) || {}).st || {}).onceAny && ((RPZ_S().read(x, rec.a, d) || {}).st || {}).zone === 'exile_counter')) continue;   // c5c34c (Evelyn, the Covetous): the permission's anyMana
         if (e.op === 'add_mana' && /^you may spend mana from snow sources as though it were mana of any colou?r to cast those spells\.?$/i.test(String(e.text || '').trim()) && (rec.a.effects || []).some(x => x.op === 'play_from_zone' && ((RPZ_S().read(x, rec.a, d) || {}).st || {}).snowAny)) continue;   // c5c34c (Draugr Necromancer): the permission's snowAny   // T326: a "spend mana as though …" rule filed as add_mana (Nathan Drake): Game#spendAnyFor
@@ -1564,6 +1567,7 @@ class Game {
     if (from === 'exile') { obj.onAdventure = false; obj.plotted = null; }
     if (to === 'exile' && from !== 'exile') { const T = this.table || this, k = this.table ? this.table.turnId() : this.turnKey; if (T.exiledKey !== k) { T.exiledKey = k; T.exiledN = 0; } T.exiledN++; }   // P33g: "if one or more cards were put into exile this turn" (any player's)      // a plotted card is plotted only while it stays in exile
     if (to === 'graveyard') { const k = from === 'battlefield' ? this.dmgKey() : null; obj.gyFromBf = k; if (obj.ownerCard && obj.ownerCard.card) obj.ownerCard.card.gyFromBf = k; }   // "put there from the battlefield this turn"
+    if (to === 'graveyard') obj.gyFromLib = from === 'library' ? (this.table ? this.table.turnId() : this.turnKey) : null;   // t326 (The Weaver King): "put there from their library this turn"
     if (to === 'graveyard' && obj.def.isCreature && !obj.isToken) this.gyCreatureKey = this.turnKey;
     // Something taken from another player: when it leaves the battlefield, the card goes to its owner's zone.
     // "If it would leave the battlefield, exile it instead" (unearth; Gruesome Encore's rider) before a borrowed object goes home
@@ -4801,6 +4805,9 @@ class Game {
   _triggerCtx(q) {
     // a "this turn" trigger about one object ("Whenever that creature deals combat damage this turn", P24 turn_trigger bound):
     // only that object's events
+    // t326 (Gastal Thrillseeker): the data's spelled-out "Start your engines!" (a lifeloss trigger "on each of your turns; Max speed is 4"):
+    // the keyword's own speed rise runs instead (Game#damageOpp, 702.179); the audit skips it too (above)
+    if (q.rec && q.rec.a && /^start your engines!?\s*(?:\([^)]*\))?\s*$/i.test(String(q.rec.a.text || '').trim()) && q.src && RKW.kw(q.src.def, 'start your engines!')) return null;
     if (q.rec && q.rec.bound && !(q.evt && q.rec.bound.has(q.evt.obj))) return null;
     if (q.rec && q.rec.boundOpp && !(q.evt && q.evt.opp && q.evt.opp.game === q.rec.boundOpp)) return null;   // T16: "… to that player" (Great Train Heist)
     const x = this._exertGate(q);
@@ -6146,6 +6153,7 @@ class Game {
     const gb = this.gambitNow(o);
     if (gb && p && p.game === gb.by) return false;
     if (p && this.attackBar && this.attackBar.some(b => b.by === p.game && (b.turn === this.turnKey || (b.nextSeq != null && (this.turnSeq || 0) === b.nextSeq)))) return false;   // Sandswirl Wanderglyph
+    if (w && this.pwBar && this.pwBar.some(b => b.turn === this.turnKey && b.by.bf.includes(w) && F.hasSub(b.by, w, b.sub))) return false;   // t326 (Jace, Multiverse Architect: not its Jaces this turn)
     if (p && this.vowBar && this.vowBar.some(b => b.by === p.game && (b.by.turnSeq || 0) === b.seq)) return false;   // T160: Orzhov Advokist, until that player's next turn
     // A Vow (Vow of Duty): an Aura of that player's on it says it can't attack them.
     if (p && p.game && p.game.bf.some(x => x.attachedTo === o && x.def.isAura && !x.neutered && RS.rdr(x.def).vow)) return false;
@@ -11895,12 +11903,12 @@ class Game {
   turnCutsFor(obj) {
     if (!this.turnCuts || !this.turnCuts.length) return [];
     const now = this.table ? this.table.turnId() : this.turnKey, d = obj.def;
-    this.turnCuts = this.turnCuts.filter(t => t.turn === now);
+    this.turnCuts = this.turnCuts.filter(t => t.turn === now || (t.till && t.till.g.turnSeq === t.till.seq));   // (t326 Will Kenrith: until its caster's next turn)
     const ty = d.types || new Set(), fits = k => !k || (k === 'noncreature' ? !ty.has('creature') : k === 'instant or sorcery' ? ty.has('instant') || ty.has('sorcery') : ty.has(k));
     const CS = require('./read/trigger_cast_spell');   // T107: spell words ("historic", "black or red") and "from exile"
     const wordsFit = w => { if (!w) return true; const f = CS.readSpellWords(w); return !f.unread && CS.spellFits(this, f, obj, null, F); };
     const named = nm => !nm || d.name === nm || String(d.name || '').split(' // ').includes(nm);   // T326 (Cheering Fanatic)
-    return this.turnCuts.filter(t => !t.faceDown && named(t.name) && fits(t.kind) && wordsFit(t.words) && (!t.fromExile || obj.zone === 'exile') && (!t.fromHand || obj.zone === 'hand'));
+    return this.turnCuts.filter(t => !t.faceDown && named(t.name) && (t.kinds ? t.kinds.some(fits) : fits(t.kind)) && wordsFit(t.words) && (!t.fromExile || obj.zone === 'exile') && (!t.fromHand || obj.zone === 'hand'));
   }
   /** The equip cuts that follow the target (read/cost.js equip_target) on our permanents: [{ o, host, n }]. */
   /** T326 (Tyvar the Bellicose): a permanent of this player's grants its creatures the mana-counters trigger (read/grant_ability.js 'mana_counters'). */
@@ -13845,7 +13853,7 @@ function attachedAway(g, src, filter) { return !!(src.attachedTo && src.attached
 /** "…, you may have ~ deal that much damage to any target. Do this only once each turn." (She-Hulk): the limit is on doing it. */
 function doOnceEachTurn(rec) { return !!(rec.a && /\bdo this only once each turn\b/i.test(rec.a.text || '')); }
 /** EV2 step 3: cards whose explore, exploit or "searches their library" parts a kernel scenario has played (scripts/sim-playtest-ev2-test.js). */
-const ACTION_VERIFIED = new Set(['Infernal Captor', 'Legion Vanguard' /* trip3: scripts/sim-part-trip3-test.js, {1}, sacrifice another creature: explores */, 'Mindleech Ghoul', 'Jenny, Generated Anomaly' /* trip3: scripts/sim-part-trip3-test.js, exploits Gray Ogre: each opponent exiles from hand; explores on combat damage */, 'Silumgar Sorcerer' /* c5c34c: scripts/sim-part-c5-test.js, flashed in, exploits Savannah Lions and counters Hill Giant */, 'Tomb Robber', 'Shadowed Caravel' /* trip3: scripts/sim-part-trip3-test.js, {1}, discard: explores; the Caravel counts it */, 'Graf Reaver' /* trip3: scripts/sim-part-trip3-test.js, exploits Gray Ogre and destroys a planeswalker; its upkeep damage */, 'Lieutenant Hikaru Sulu' /* trip3: scripts/sim-part-trip3-test.js, explores as it attacks (becomes tapped); its unblockable ability */, 'Silumgar Scavenger' /* T326: scripts/sim-part-t326-test.js, exploits Savannah Lions: counter and haste */, 'Twists and Turns // Mycoid Maze' /* T326: scripts/sim-part-t326-test.js, scry 1 then its enters explore */, 'Glowcap Lantern' /* T326: scripts/sim-part-t326-test.js, the equipped creature explores as it attacks */, 'Deadeye Tracker' /* T326 batch K: scripts/sim-part-t326-test.js, explores after its exile */, 'Defossilize' /* T326 batch I: scripts/sim-part-t326-test.js, the returned creature explores twice */, 'Amalia Benavides Aguirre', 'Profaner of the Dead' /* T326: scripts/sim-part-t326-test.js */, "Prishe's Wanderings" /* T326: scripts/sim-part-t326-test.js */, 'Subterranean Schooner' /* T326 day B: scripts/sim-part-t326-test.js */, 'Over the Edge' /* T222: scripts/sim-part-t222-test.js */, 'Hakbal of the Surging Soul' /* T96: scripts/sim-playtest-ev2-actions-test.js */, 'Overcharged Amalgam' /* T104: scripts/sim-playtest-ev2-actions-test.js */, 'Merfolk Branchwalker', 'Jadelight Ranger', 'Jadelight Spelunker', 'Wildgrowth Walker', 'Merfolk Cave-Diver',
+const ACTION_VERIFIED = new Set(['Lodestone Needle // Guidestone Compass' /* t326: scripts/sim-part-t326-test.js, crafted; the Compass makes Grizzly Bears explore (a nonland: a counter) */, 'Infernal Captor', 'Legion Vanguard' /* trip3: scripts/sim-part-trip3-test.js, {1}, sacrifice another creature: explores */, 'Mindleech Ghoul', 'Jenny, Generated Anomaly' /* trip3: scripts/sim-part-trip3-test.js, exploits Gray Ogre: each opponent exiles from hand; explores on combat damage */, 'Silumgar Sorcerer' /* c5c34c: scripts/sim-part-c5-test.js, flashed in, exploits Savannah Lions and counters Hill Giant */, 'Tomb Robber', 'Shadowed Caravel' /* trip3: scripts/sim-part-trip3-test.js, {1}, discard: explores; the Caravel counts it */, 'Graf Reaver' /* trip3: scripts/sim-part-trip3-test.js, exploits Gray Ogre and destroys a planeswalker; its upkeep damage */, 'Lieutenant Hikaru Sulu' /* trip3: scripts/sim-part-trip3-test.js, explores as it attacks (becomes tapped); its unblockable ability */, 'Silumgar Scavenger' /* T326: scripts/sim-part-t326-test.js, exploits Savannah Lions: counter and haste */, 'Twists and Turns // Mycoid Maze' /* T326: scripts/sim-part-t326-test.js, scry 1 then its enters explore */, 'Glowcap Lantern' /* T326: scripts/sim-part-t326-test.js, the equipped creature explores as it attacks */, 'Deadeye Tracker' /* T326 batch K: scripts/sim-part-t326-test.js, explores after its exile */, 'Defossilize' /* T326 batch I: scripts/sim-part-t326-test.js, the returned creature explores twice */, 'Amalia Benavides Aguirre', 'Profaner of the Dead' /* T326: scripts/sim-part-t326-test.js */, "Prishe's Wanderings" /* T326: scripts/sim-part-t326-test.js */, 'Subterranean Schooner' /* T326 day B: scripts/sim-part-t326-test.js */, 'Over the Edge' /* T222: scripts/sim-part-t222-test.js */, 'Hakbal of the Surging Soul' /* T96: scripts/sim-playtest-ev2-actions-test.js */, 'Overcharged Amalgam' /* T104: scripts/sim-playtest-ev2-actions-test.js */, 'Merfolk Branchwalker', 'Jadelight Ranger', 'Jadelight Spelunker', 'Wildgrowth Walker', 'Merfolk Cave-Diver',
   'Astrid Peth' /* T213: scripts/sim-part-t213-test.js */, 'Lurking Chupacabra', 'Nicanzil, Current Conductor', 'Path of Discovery', 'Captain Kathryn Janeway', 'Enter the Unknown', "Miner's Guidewing",
   'Seeker of Sunlight', 'River Herald Scout', 'Pathfinding Axejaw', "Ixalli's Diviner", "Queen's Agent", "Tishana's Wayfinder", 'Siren Lookout',
   "Seekers' Squire", "Kinjalli's Dawnrunner", 'River Herald Guide', 'Brazen Buccaneers', 'Sunrise Seeker', 'Emissary of Sunrise', 'Cenote Scout',

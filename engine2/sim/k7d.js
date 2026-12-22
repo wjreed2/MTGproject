@@ -178,6 +178,12 @@ const VERIFIED = new Set([
   // c5c34c: scripts/sim-part-c5-test.js (crafted with a Dinosaur, a Merfolk, a Pirate and a Vampire from the graveyard; The Grim
   // Captain's attack returns a crafted creature card tapped and attacking)
   'Throne of the Grim Captain', 'Throne of the Grim Captain // The Grim Captain',
+  // T326: scripts/sim-part-t326-test.js (stationed (the AI after combat) or charged; each card's striations and other sentences:
+  // Labship's 2/2 flyer, a Spacecraft below its striation too (Game#isCreature: a type-changing effect); Enterprise's landfall charge)
+  'Synthesizer Labship', 'Wurmwall Sweeper', 'Fell Gravship', 'Type-03 Borg Vessel', 'Starship Enterprise', 'Specimen Freighter',
+  // T326: scripts/sim-part-t326-test.js (the front's enters trigger, crafted with an artifact from the battlefield or graveyard, the back face)
+  'Inverted Iceberg', 'Inverted Iceberg // Iceberg Titan', 'Spring-Loaded Sawblades', 'Spring-Loaded Sawblades // Bladewheel Chariot',
+  'Lodestone Needle', 'Lodestone Needle // Guidestone Compass',
 ]);
 function audit(def) {
   const out = (def.k7dUnread || []).slice();
