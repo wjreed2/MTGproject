@@ -12001,7 +12001,7 @@ class Game {
       const g0 = this.groupAbilityCut(obj, 0, false, true); if (g0) cost.generic = Math.max(0, cost.generic - g0); }
     if (cost.phy.length) { this.skip(obj.def.name, 'Phyrexian mana in an ability activated from the graveyard is not paid'); return null; }
     const exileCands = rec.gyExileKinds ? this.you.graveyard.filter(o => o !== obj && rec.gyExileKinds.some(k => o.def.types.has(k))) : null;
-    if (exileCands && !exileCands.length) return null;                 // nothing to exile for the cost: it cannot be activated
+    if (exileCands && exileCands.length < (rec.gyExileN || 1)) return null;                 // nothing (not enough) to exile for the cost: it cannot be activated
     // c5c34c (Say Its Name; read/activated.js gy_exile named): "Exile this card and two other cards named <it> from your graveyard"
     let namedEx = null;
     { const gn = (rd.parts || []).find(p => p.k === 'gy_exile' && p.named); if (gn) { const cs = this.you.graveyard.filter(o => o !== obj && o.def.name === obj.def.name); if (cs.length < gn.n) return null; namedEx = cs.slice(0, gn.n); } }
@@ -12064,8 +12064,9 @@ class Game {
     if (info.namedEx) { const xs = info.namedEx.filter(o => o.zone === 'graveyard' && o !== obj); for (const o of xs) this.move(o, 'exile'); if (xs.length) this.note(`    exile ${xs.length} other ${obj.def.name} from the graveyard`); }   // c5c34c (Say Its Name)
     if (info.exileCands) {      // "Exile an instant or sorcery card from your graveyard" (the cost): the pilot (the person) picks one
       const cands = info.exileCands.filter(o => o.zone === 'graveyard' && o !== obj);
-      const pick = (this.pilot.chooseExileFromGraveyard(this, cands, 1) || []).find(o => cands.includes(o)) || cands[0];
-      if (pick) { this.note(`    exile ${pick.def.name} from the graveyard`); this.move(pick, 'exile'); }
+      const k = rec.gyExileN || 1, got = (this.pilot.chooseExileFromGraveyard(this, cands, k) || []).filter(o => cands.includes(o));
+      for (const o of cands) { if (got.length >= k) break; if (!got.includes(o)) got.push(o); }
+      for (const pick of got.slice(0, k)) { this.note(`    exile ${pick.def.name} from the graveyard`); this.move(pick, 'exile'); }
     }
     this.actEvent(obj, null, rec.a);   // P31f
     this._ability(obj, obj.def.name, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '' });
@@ -13501,7 +13502,6 @@ const K2_WRONG = {
   'Scrapheap Scrounger': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
   'Ludevic, Necrogenius': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
   'Salvage Titan': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
-  'Despoiler of Souls': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
   'Drudge Spell': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
   'Cryptwailing': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
   'Gallia, Tragic Host': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
@@ -13754,7 +13754,7 @@ function attachedAway(g, src, filter) { return !!(src.attachedTo && src.attached
 /** "…, you may have ~ deal that much damage to any target. Do this only once each turn." (She-Hulk): the limit is on doing it. */
 function doOnceEachTurn(rec) { return !!(rec.a && /\bdo this only once each turn\b/i.test(rec.a.text || '')); }
 /** EV2 step 3: cards whose explore, exploit or "searches their library" parts a kernel scenario has played (scripts/sim-playtest-ev2-test.js). */
-const ACTION_VERIFIED = new Set(['Silumgar Scavenger' /* T326: scripts/sim-part-t326-test.js, exploits Savannah Lions: counter and haste */, 'Twists and Turns // Mycoid Maze' /* T326: scripts/sim-part-t326-test.js, scry 1 then its enters explore */, 'Glowcap Lantern' /* T326: scripts/sim-part-t326-test.js, the equipped creature explores as it attacks */, 'Deadeye Tracker' /* T326 batch K: scripts/sim-part-t326-test.js, explores after its exile */, 'Defossilize' /* T326 batch I: scripts/sim-part-t326-test.js, the returned creature explores twice */, 'Amalia Benavides Aguirre', 'Profaner of the Dead' /* T326: scripts/sim-part-t326-test.js */, "Prishe's Wanderings" /* T326: scripts/sim-part-t326-test.js */, 'Subterranean Schooner' /* T326 day B: scripts/sim-part-t326-test.js */, 'Over the Edge' /* T222: scripts/sim-part-t222-test.js */, 'Hakbal of the Surging Soul' /* T96: scripts/sim-playtest-ev2-actions-test.js */, 'Overcharged Amalgam' /* T104: scripts/sim-playtest-ev2-actions-test.js */, 'Merfolk Branchwalker', 'Jadelight Ranger', 'Jadelight Spelunker', 'Wildgrowth Walker', 'Merfolk Cave-Diver',
+const ACTION_VERIFIED = new Set(['Lieutenant Hikaru Sulu' /* trip3: scripts/sim-part-trip3-test.js, explores as it attacks (becomes tapped); its unblockable ability */, 'Silumgar Scavenger' /* T326: scripts/sim-part-t326-test.js, exploits Savannah Lions: counter and haste */, 'Twists and Turns // Mycoid Maze' /* T326: scripts/sim-part-t326-test.js, scry 1 then its enters explore */, 'Glowcap Lantern' /* T326: scripts/sim-part-t326-test.js, the equipped creature explores as it attacks */, 'Deadeye Tracker' /* T326 batch K: scripts/sim-part-t326-test.js, explores after its exile */, 'Defossilize' /* T326 batch I: scripts/sim-part-t326-test.js, the returned creature explores twice */, 'Amalia Benavides Aguirre', 'Profaner of the Dead' /* T326: scripts/sim-part-t326-test.js */, "Prishe's Wanderings" /* T326: scripts/sim-part-t326-test.js */, 'Subterranean Schooner' /* T326 day B: scripts/sim-part-t326-test.js */, 'Over the Edge' /* T222: scripts/sim-part-t222-test.js */, 'Hakbal of the Surging Soul' /* T96: scripts/sim-playtest-ev2-actions-test.js */, 'Overcharged Amalgam' /* T104: scripts/sim-playtest-ev2-actions-test.js */, 'Merfolk Branchwalker', 'Jadelight Ranger', 'Jadelight Spelunker', 'Wildgrowth Walker', 'Merfolk Cave-Diver',
   'Astrid Peth' /* T213: scripts/sim-part-t213-test.js */, 'Lurking Chupacabra', 'Nicanzil, Current Conductor', 'Path of Discovery', 'Captain Kathryn Janeway', 'Enter the Unknown', "Miner's Guidewing",
   'Seeker of Sunlight', 'River Herald Scout', 'Pathfinding Axejaw', "Ixalli's Diviner", "Queen's Agent", "Tishana's Wayfinder", 'Siren Lookout',
   "Seekers' Squire", "Kinjalli's Dawnrunner", 'River Herald Guide', 'Brazen Buccaneers', 'Sunrise Seeker', 'Emissary of Sunrise', 'Cenote Scout',

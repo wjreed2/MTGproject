@@ -227,6 +227,11 @@ const VERIFIED = new Set([
   "Sam, Loyal Attendant",
   // T305: partner with Haldan (the target player, its controller, searches Haldan into the hand): scripts/sim-part-t305-test.js (three seats)
   "Pako, Arcane Retriever",
+  // trip3: backup 1 on another creature (the counter; "can't be blocked by creatures with power 2 or less" / damage by toughness):
+  // scripts/sim-part-trip3-test.js
+  "Chomping Kavu", "Streetwise Negotiator",
+  // trip3: partner with each other, cast from hand on either seat (its controller searches the other into the hand): scripts/sim-part-trip3-test.js
+  "Blaring Captain", "Blaring Recruiter",
   // c5c34c: partner with Pako, cast from hand (its controller searches Pako into the hand): scripts/sim-part-c5-test.js (three seats, two seats casting)
   "Haldan, Avid Arcanist",
   // T326: partner with Amy Pond, entering off suspend (its controller searches Amy Pond into the hand): scripts/sim-part-t326-test.js (three seats)

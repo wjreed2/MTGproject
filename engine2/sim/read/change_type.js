@@ -507,6 +507,9 @@ function readAbility(a, def) {
       const al = []; walk(a.effects, x => al.push(x));
       for (const x of al) if (x !== e && x.op === 'choose' && /^choose a land type and a basic land type\.?$/i.test(String(x.text || '').trim())) { x.rdBy = 'change_type'; x.rd = { form: 'by', by: 'change_type' }; }
       put(e, { form: 'land_type_swap', dur: { k: 'eot' }, _t: (a.text || '').length }); continue; }
+    // trip3 (Eliminate the Impossible): "Creatures your opponents control get -2/-0 until end of turn. If any of them are suspected,
+    // they're no longer suspected.": every suspected creature of that group
+    if (e.op === 'change_type' && /^they'?re no longer suspected$/.test(own) && e.condition && /^if any of them are suspected$/i.test(String(e.condition.text || '').trim()) && /\bcreatures your opponents control get\b[^.]*\. if any of them are suspected\b/.test(lc(a.text || ''))) { put(e, { form: 'unsuspect', group: 'opp', condRead: true, _t: (a.text || '').length }); continue; }
     if (e.op === 'change_type' && /^(?:if it'?s suspected, )?it'?s no longer suspected$/.test(own)) { put(e, { form: 'unsuspect', condRead: true, _t: (a.text || '').length }); continue; }
     // T326 (Sparkshaper Visionary): "choose any number of target planeswalkers you control. Until end of turn, they become 3/3 …": the
     // pick step (its targets the shape after it acts on: effects.js 'pick_targets' ctx.last)

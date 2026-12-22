@@ -1817,7 +1817,7 @@ function finishDef(def) {
       const rz = require('./read/activated').read(a, def);
       if (rz.zone === 'hand') { def.handAbilities.push(rec); return; }
       if (rz.zone === 'exile') { rec.gyKeep = true; (def.exileAbilities = def.exileAbilities || []).push(rec); return; }   // T3 (Torrent Elemental; only on a card that has one)
-      if (rz.zone === 'graveyard' || rz.zone === 'command') { if (rz.gyKeep) rec.gyKeep = true; if (rz.gyExileKinds) rec.gyExileKinds = rz.gyExileKinds; (rz.zone === 'command' ? def.cmdAbilities : def.gyAbilities).push(rec); return; }
+      if (rz.zone === 'graveyard' || rz.zone === 'command') { if (rz.gyKeep) rec.gyKeep = true; if (rz.gyExileKinds) rec.gyExileKinds = rz.gyExileKinds; if (rz.gyExileN) rec.gyExileN = rz.gyExileN; (rz.zone === 'command' ? def.cmdAbilities : def.gyAbilities).push(rec); return; }
     }
     // T249 (Clamavus: "Each creature you control gets +1/+1 for each +1/+1 counter on it", its "for each …" filed as the pump's
     // condition): the amount's own words (read/pump.js rd.n counts them), not a true / false

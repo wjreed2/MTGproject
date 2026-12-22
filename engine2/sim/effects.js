@@ -13261,6 +13261,11 @@ const OPS = {
       if (rd.form === 'licid') return licidBecome(g, ctx, rd); }
     if (RD_SHAPE.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).form === 'unsuspect') {
       if (ctx.announcing) return false;
+      if (RD_SHAPE.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).group === 'opp') {
+        const os = (g.table ? g.foreignBf() : []).filter(o => o.suspected && (o.home || g).isCreature(o));
+        for (const o of os) { o.suspected = false; (o.home || g).dirty(); g.note(`    ${o.def.name} is no longer suspected`); }
+        return os.length > 0;
+      }
       const o = (ctx.src && ctx.src.def && ctx.src.def.isAura && ctx.src.attachedTo) || (ctx.last || []).find(x => x && x.def && x.zone === 'battlefield');
       if (!o || !o.suspected) return false;
       o.suspected = false; (o.home || g).dirty(); g.note(`    ${o.def.name} is no longer suspected`); return true;
@@ -14532,7 +14537,10 @@ function suspectBanned(o) {
 const RD_TF = require('./read/transform_flip');
 const LAY = require('./layers');
 function shapeRead(e, ctx) {
-  if (e.rd && (e.rd.form || e.rd.unread)) return e.rd;
+  // (Ego Erasure: a copy bound to its target player was read from its own clause alone, "lose all creature types", which says
+  // nothing about whom; the card's own record of the whole sentence, found below, is the reading)
+  const ownOnly = !!(e.rd && !e.rd.form && e.rd.unread && e.rd._t === String(e.text || '').length);
+  if (e.rd && (e.rd.form || e.rd.unread) && !ownOnly) return e.rd;
   // a copy of the effect made as it ran (its player bound): the reading of the card's own effect it was copied from
   const sig = x => JSON.stringify([x.op, x.becomes || null, x.duration || null, x.pump || null, x.text || null]);
   for (const d of [ctx.src && ctx.src.def, ctx.src && ctx.src.shape && ctx.src.shape.def0].filter(Boolean)) for (const k of ['statics', 'triggers', 'activated', 'loyaltyAbilities']) for (const rec of d[k] || []) {
@@ -14540,6 +14548,7 @@ function shapeRead(e, ctx) {
     walk(rec.a && rec.a.effects);
     if (hit) { Object.defineProperty(e, 'rd', { value: hit.rd, enumerable: false, writable: true, configurable: true }); return hit.rd; }
   }
+  if (ownOnly) return e.rd;
   return RD_SHAPE.read(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || { kind: 'activated', text: ctx.abilityText || e.text || '', effects: [e] }, ctx.src && ctx.src.def);
 }
 /**
@@ -20760,7 +20769,10 @@ function dmgPlayerRef(g, e, rd, ctx) {
     }
     // T303 (Unlicensed Disintegration: "Destroy target creature. If you control an artifact, ~ deals 3 damage to that creature's
     // controller"): no event object (a spell): the controller of what the step before destroyed / exiled (ctx.thatController)
-    case 'evt_ctl': { const o = ev.obj; if (o && o.home) return pickOf(g, o.home); if (!o && ctx.thatController && ctx.thatController.you) return pickOf(g, ctx.thatController); if (o && o.oppOwned && o.opp) return { opp: o.opp }; const t = thatOppOf(g, ctx); return t ? { opp: t } : ev.controller === 'you' ? { self: true } : null; }
+    case 'evt_ctl': { const o = ev.obj; if (o && o.home) return pickOf(g, o.home); if (!o && ctx.thatController && ctx.thatController.you) return pickOf(g, ctx.thatController);
+      // "Tap target creature. ~ deals 2 damage to that creature's controller" (Sonic Assault): the one creature the step before targeted
+      if (!o) { const pv = ctx.prevEff && ctx.picked && ctx.picked.get(ctx.prevEff), x = pv && pv.length === 1 ? pv[0] : null; if (x && x.def && x.home) return pickOf(g, x.home); }
+      if (o && o.oppOwned && o.opp) return { opp: o.opp }; const t = thatOppOf(g, ctx); return t ? { opp: t } : ev.controller === 'you' ? { self: true } : null; }
     // aim_ctl in a delayed trigger (Searing Blood: "when that creature dies this turn"): that creature's controller
     case 'aim_ctl': { const af = rd.after, p = af && ctx.picked && (ctx.picked.get(af) || (af.rd && af.rd.to === 'it' && af.rd.it === 'aim' && af.rd.after && ctx.picked.get(af.rd.after))); const o = (p && p[0]) || (ctx.evt && ctx.evt.obj); const oh = o && (o.zone !== 'battlefield' && o.lki && o.lki.moves === o.moves && o.lki.g ? o.lki.g : o.home); return oh ? pickOf(g, oh) : null; }   // (T326: one that left, its controller as it last existed: Tuktuk Scrapper)
     case 'host_ctl': { const h = src && src.attachedTo; return h && h.home ? pickOf(g, h.home) : null; }
