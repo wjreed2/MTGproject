@@ -5911,6 +5911,21 @@ class Game {
   umbraSave(obj, canRegen) {
     const auras = [];
     for (const h of this.table ? this.table.games : [this]) for (const a of h.bf) if (a.attachedTo === obj && a.zone === 'battlefield' && (h.hasKw(a, 'umbra armor') || h.hasKw(a, 'totem armor'))) auras.push(a);
+    // e3 (Crackling Emergence): "If enchanted land would be destroyed, instead sacrifice this Aura and that land gains indestructible
+    // until end of turn" (read/sacrifice_forced.js auraSaveOf): the same choice among the Auras that replace it
+    const SF = require('./read/sacrifice_forced'), saves = [];
+    for (const h of this.table ? this.table.games : [this]) for (const a of h.bf) if (a.attachedTo === obj && a.zone === 'battlefield' && SF.auraSaveOf(a.def)) saves.push(a);
+    if (!auras.length && saves.length) {
+      const ctl0 = obj.home && obj.home.pilot ? obj.home : this;
+      const pick = saves.length === 1 && !canRegen ? saves[0] : (ctl0.pilot.chooseUmbra ? ctl0.pilot.chooseUmbra(ctl0, obj, saves, canRegen) : saves[0]);
+      if (!pick) return false;
+      const ah = pick.home || this;
+      this.note(`    ${pick.def.name}: ${obj.def.name} is not destroyed; ${pick.def.name} is sacrificed and ${obj.def.name} gains indestructible until end of turn`);
+      ah.sacrifice ? ah.sacrifice(pick) : ah.move(pick, 'graveyard');
+      require('./layers').add(obj.home || this, obj, { kws: ['indestructible'] }, 'eot', pick);
+      (obj.home || this).dirty();
+      return true;
+    }
     if (!auras.length) return false;
     const ctl = obj.home && obj.home.pilot ? obj.home : this;                     // the enchanted permanent's controller chooses (616.1)
     const pick = auras.length === 1 && !canRegen ? auras[0] : (ctl.pilot.chooseUmbra ? ctl.pilot.chooseUmbra(ctl, obj, auras, canRegen) : auras[0]);

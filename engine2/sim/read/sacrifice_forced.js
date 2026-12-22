@@ -242,6 +242,9 @@ function classify(e, rd, w0, at, def, a) {
   if (a && a.kind === 'ward_like' && /^ward—sacrifice\b/.test(at.trim()) && require('./ward').printedLines(String(def && def.text || '')).length) return set('by', { by: 'ward' });
   // a keyword's own reminder text
   for (const [re, k] of BY_KEYWORD) if (re.test(w) || ((!w || (a && a.kind === 'replacement')) && re.test(at))) return set('by', { by: k });
+  // e3 (Crackling Emergence, Harmonious Emergence): "If enchanted land would be destroyed, instead sacrifice this Aura and that land
+  // gains indestructible until end of turn": Game#umbraSave (auraSaveOf), the grant_keyword beside it that replacement's too
+  if (a && a.kind === 'replacement' && auraSaveOf(def)) { for (const x of (a.effects || [])) if (x && x.op === 'grant_keyword' && /^that (?:land|creature|permanent) gains indestructible until end of turn$/.test(lc(x.text).trim())) x.rdBy = 'sacrifice_forced'; return set('by', { by: 'aura_save' }); }
   // a replacement's "instead" (rules.js) is not a sacrifice that runs
   if (a && a.kind === 'replacement') return unread('replacement: ' + (w || at));
 
@@ -660,4 +663,8 @@ function protectLine(text, def) {
   return PROTECT.some(([re, fn]) => re.test(s) && !!fn(s, nm));
 }
 
-module.exports = { SWAP, parse, read, clausesOf, nounFilter, protectOf, protectLine, END_TOKENS };
+/** e3: the Aura's "If enchanted <land/creature/permanent> would be destroyed, instead sacrifice this Aura and that <noun> gains
+ *  indestructible until end of turn" replacement (Game#umbraSave), or null. */
+const AURA_SAVE = /^if enchanted (land|creature|permanent) would be destroyed, instead sacrifice (?:this aura|~) and that (?:land|creature|permanent) gains indestructible until end of turn\.?$/;
+function auraSaveOf(def) { for (const r of (def && def.replacements) || []) { const m = r && r.a && AURA_SAVE.exec(lc(r.a.text).trim()); if (m) return { noun: m[1] }; } return null; }
+module.exports = { SWAP, parse, read, clausesOf, nounFilter, protectOf, protectLine, END_TOKENS, auraSaveOf };

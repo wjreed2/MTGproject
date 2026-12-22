@@ -4184,6 +4184,19 @@ row('Ice Cave', () => {
     check('Ice Cave: no gaps', H.skips().length === 0, H.skips());
   }
 });
+console.log('Crackling / Harmonious Emergence: the enchanted land would be destroyed: the Aura is sacrificed instead, the land indestructible this turn');
+row('Emergence', () => {
+  for (const [aura, kill, pool] of [['Crackling Emergence', 'Lightning Bolt', 'RRR'], ['Harmonious Emergence', 'Stone Rain', 'GGGRRR']]) {
+    const H = mk({ me: [aura, kill, 'Mountain'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const m = g.you.library.find(x => x.def.name === 'Mountain'); g.move(m, 'battlefield'); H.put('me:' + aura, 'hand'); H.put('me:' + kill, 'hand'); H.settle();
+    H.cast('me:' + aura, { pool: aura === 'Crackling Emergence' ? 'RR' : 'GGG', aim: m });
+    check(aura + ': on my Mountain, which is a creature', g.bf.some(x => x.def.name === aura && x.attachedTo === m) && g.isCreature(m), [H.bf('me')]);
+    H.cast('me:' + kill, { pool, aim: m });
+    check(aura + ': ' + kill + ' does not destroy the land; the Aura is sacrificed', m.zone === 'battlefield' && !g.bf.some(x => x.def.name === aura) && g.you.graveyard.some(x => x.def.name === aura), [m.zone, H.bf('me'), H.log(/sacrific|indestructible|destroy/i)]);
+    check(aura + ': the land has indestructible until end of turn', g.hasKw(m, 'indestructible'), [...g.chars(m).keywords]);
+    check(aura + ': no gaps', H.skips().length === 0, H.skips());
+  }
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
