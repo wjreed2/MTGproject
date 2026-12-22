@@ -2938,6 +2938,7 @@ function evalRd(g, rd, ctx, src) {
       if (a === 'all') return b === 'all' || b.length > 0; if (b === 'all') return a.length > 0;
       return a.some(x => b.includes(x));
     }
+    case 'act_limit': return true;   // t326 (Soul Kiss): the limit was checked as it was activated (Game#actTimingWhy t.maxTurn)
     case 'act_times': {   // this activated ability's activations this turn (Game#activate counts obj.used 'n<idx>:<turnKey>')
       if (ctx && ctx.manaActN != null) return ctx.manaActN >= rd.n;   // T326 (Initiates of the Ebon Hand): a mana ability's (Game#manaRiders)
       if (!src || !ctx || !ctx.activated) return undefined;
@@ -3339,7 +3340,7 @@ function evalRd(g, rd, ctx, src) {
         case 'land_entered': return g.landEnteredKey === (g.table ? g.table.turnId() : g.turnKey);   // Game#move
         case 'opp_countered_cr': return g.oppCounteredCrKey === (g.table ? g.table.turnId() : g.turnKey);   // trip3 (Summoning Trap): Table#counter
         case 'opp_destroyed_nc': return g.oppDestroyedNcKey === (g.table ? g.table.turnId() : g.turnKey);   // trip3 (Cobra Trap): Game#destroy
-        case 'entered_kind': { const hit = h => { const L = h.enteredLog; return !!L && L.key === (h.table ? h.table.turnId() : h.turnKey) && L.list.some(x => (rd.faceDown ? x.fd : x.types.includes(rd.type)) && (!rd.other || x.o !== src)); };   // (trip3 Tunnel Tipster rd.faceDown: a face-down creature, whatever its card)
+        case 'entered_kind': { const hit = h => { const L = h.enteredLog; return !!L && L.key === (h.table ? h.table.turnId() : h.turnKey) && L.list.some(x => (rd.faceDown ? x.fd : x.types.includes(rd.type)) && (!rd.other || x.o !== src) && (!rd.fly || x.fly)); };   /* (t326 Flying Drone rd.fly: it had flying as it entered) */   // (trip3 Tunnel Tipster rd.faceDown: a face-down creature, whatever its card)
           return rd.opp ? (g.livingOpps ? g.livingOpps() : []).some(p => p.game && hit(p.game)) : hit(g); }   // (T326 Baloth Cage Trap: rd.opp, an opponent's)   // T31: Game#move enteredLog   // Game#move
         // ---- P33d (new turn memory)
         case 'descended': return g.turnLog('gyPerm').length > 0;

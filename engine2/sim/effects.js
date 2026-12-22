@@ -4998,6 +4998,14 @@ const OPS = {
     if (ctx.announcing) return false;                                  // a sacrifice targets no permanent (player targets: chosenPlayer)
     if (!rd || rd.form === 'unread') return skip(g, ctx, 'sacrifice not read: ' + ((rd && rd.unread) || e.text || ''));
     if (rd.form === 'by' || rd.form === 'braids') return false;        // the keyword's own code / braidsEnd does it
+    /* t326 (Krovikan Vampire, Seraph; read/sacrifice_forced.js lose_ctl): the card the step before put onto the battlefield is sacrificed when
+       this player loses control of the source (Game#emit fireCtlLinks); already lost: now */
+    if (rd.form === 'lose_ctl') {
+      if (ctx.announcing) return false;
+      const o = [].concat(ctx.last || []).find(x => x && x.def && x.zone === 'battlefield' && (x.home || g) === g), s = ctx.src; if (!o) return false;
+      if (!s || s.zone !== 'battlefield' || (s.home || g) !== g) { if (g.sacrifice(o)) g.note(`    sacrifice ${o.def.name}`); return true; }
+      (s.ctlLinks = s.ctlLinks || []).push({ o, g, text: String(e.text || (ctx.ability && ctx.ability.text) || '').trim() }); g.note(`    ${o.def.name} will be sacrificed when ${g.name} loses control of ${s.def.name}`); return true;
+    }
     if (rd.youMay && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, e.text || rd.words)) return false;   // "you may have target opponent sacrifice …"
     const T = g.table;
     const seatsFrom = list => { if (!T) return list; const order = T.games.slice(T.games.indexOf(T.active)).concat(T.games.slice(0, T.games.indexOf(T.active))); return order.filter(h => list.includes(h) && !h.eliminated && !h.over); };
@@ -6420,6 +6428,10 @@ const OPS = {
     let picks = tapPicks(g, e, ctx, rd, 'tap');
     if (ctx.announcing || !picks) return false;
     // c5 (Rhystic Deluge, read/tap.js ctlTax): each target's controller may pay to keep it untapped
+    /* t326 (Vectis Dominator, read/tap.js ctlLife): each target's controller may pay N life to keep it untapped (119.4; the AI while it keeps 10 or more, a person is asked) */
+    if (rd.ctlLife != null && !ctx.announcing) picks = picks.filter(o => { const c = o.home || g, n = rd.ctlLife; if (o.tapped) return true;
+      const can = c.you.life >= n && !(c.lifeFrozen && c.lifeFrozen()), yes = can && (c.isHuman && c.pilot.chooseMay ? !!c.pilot.chooseMay(c, ctx, `pay ${n} life to keep ${o.def.name} untapped`) : c.you.life - n >= 10);
+      if (!yes) return true; c.loseLife(n, { pay: true }); g.note(`    ${c.name} pays ${n} life: ${o.def.name} stays untapped`); return false; });
     if (rd.ctlTax != null && g.table) picks = picks.filter(o => { const c = o.home || g; if (o.tapped || !g.table.payTax(g, { game: c }, rd.ctlTax, { kind: 'other', src: ctx.src, effect: e, by: g, who: c === g ? 'self' : 'opp' })) return true; g.note(`    ${o.def.name} stays untapped`); return false; });
     return tapUntap(g, e, ctx, rd, picks, 'tap');
   },
@@ -22943,6 +22955,13 @@ function runList0(g, list, ctx) {
         if (!lt) { ctx.prevDid = false; continue; }
         /* ("When this creature leaves …, sacrifice that creature": "that creature" stays the one chosen earlier) */
         (lt.whenLeaves = lt.whenLeaves || []).push({ fn: o => { if ((g.table ? g.table.turnId() : g.turnKey) !== tid) return; if (g.eliminated || g.over || !src) return; g.queueDelayed(src, text, { effects: later, carry: Object.assign({}, carry, { last: [selfL && that ? that : o] }, selfL && that ? { aimed: [that] } : {}), evt: { obj: o } }); } });
+        ctx.prevDid = true; any = true; continue;
+      }
+      /* t326 (Barreling Attack): "When that creature becomes blocked this turn": the creature an earlier step chose, once, as blockers are
+         declared this turn (o.whenBlocked, Game#dispatchBlocks); "it" / "blocking it": that creature (evt.obj) */
+      if (/^when that creature becomes blocked this turn$/i.test(c27)) {
+        if (!that) { ctx.prevDid = false; continue; }
+        (that.whenBlocked = that.whenBlocked || []).push({ fn: o => { if ((g.table ? g.table.turnId() : g.turnKey) !== tid) return; if (g.eliminated || g.over || !src) return; g.queueDelayed(src, text, { effects: later, carry: Object.assign({}, carry, { last: [o], aimed: [o] }), evt: { obj: o } }); } });
         ctx.prevDid = true; any = true; continue;
       }
       if (!that) fn(gone);                                       // it already died as this resolved (Searing Blood's 2 damage)

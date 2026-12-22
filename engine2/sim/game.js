@@ -2095,7 +2095,7 @@ class Game {
     if (obj.def.isLand) this.landEnteredKey = this.table ? this.table.turnId() : this.turnKey;
     // T31: what entered under this player's control this turn ("as long as you had another creature enter the battlefield under
     // your control this turn", Saddled Rimestag; "as long as an artifact entered …", Sentinel Sarah Lyons): read/branch.js turn entered
-    { const k = this.table ? this.table.turnId() : this.turnKey; if (!this.enteredLog || this.enteredLog.key !== k) this.enteredLog = { key: k, list: [] }; this.enteredLog.list.push({ o: obj, types: [...obj.def.types], fd: !!obj.faceDown }); }   // "if you had a land enter the battlefield under your control this turn"
+    { const k = this.table ? this.table.turnId() : this.turnKey; if (!this.enteredLog || this.enteredLog.key !== k) this.enteredLog = { key: k, list: [] }; this.enteredLog.list.push({ o: obj, types: [...obj.def.types], fd: !!obj.faceDown, fly: !!this.hasKw(obj, 'flying') }); }   /* (t326 Flying Drone: fly, as it entered) */   // "if you had a land enter the battlefield under your control this turn"
     obj.sick = true; obj.enteredTurn = this.turn; obj.enteredBy = this.seat; obj.enteredTid = this.table ? this.table.turnId() : this.turnKey;
     // "Lands you control enter untapped" (Spelunking) is a replacement its controller applies last (616.1), over the land's own
     // "enters tapped", an opponent's lock and an effect's "put it onto the battlefield tapped" (P44).
@@ -4089,6 +4089,9 @@ class Game {
     }
   }
   emit(event, payload) {
+    /* t326 (Krovikan Vampire, Seraph; effects.js lose_ctl): "sacrifice it when you lose control of this creature": control taken or the source left (a delayed trigger, 603.7) */
+    if ((event === 'lost_control' || (event === 'ltb' && !(payload && payload.fwd))) && payload && payload.obj && payload.obj.ctlLinks) { const s = payload.obj, ls = s.ctlLinks; s.ctlLinks = null;
+      for (const l of ls) { const { o, g } = l; if (g.eliminated || g.over || o.zone !== 'battlefield' || (o.home || g) !== g) continue; g.queueDelayed(s, l.text || 'Sacrifice it when you lose control of this creature', { run: () => { if (o.zone === 'battlefield' && (o.home || g) === g && g.sacrifice(o)) g.note(`    sacrifice ${o.def.name}`); } }); } }
     // T3 (Gustha's Scepter, read/trigger_state_trigger.js lost_control rd.left): a permanent that leaves the battlefield is no longer
     // controlled by its controller: "when you lose control of this artifact" triggers for it too
     if (event === 'ltb' && payload && payload.obj && !payload.fwd && payload.obj.def && (payload.obj.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'state_trigger' && (P31F.state_trigger.read(r, payload.obj.def) || {}).left)) this.emit('lost_control', { controller: 'you', obj: payload.obj, left: true });
@@ -5596,6 +5599,8 @@ class Game {
     // P13b: who blocked whom this turn, on each creature ("blocked or was blocked by …", filter.js)
     { const k = this.table ? this.table.turnId() : this.turnKey; const add = (a, b) => { if (!a.blkWith || a.blkWith.key !== k) a.blkWith = { key: k, set: new Set() }; a.blkWith.set.add(b); };
       for (const p of info.pairs) if (p.att && p.b) { add(p.att, p.b); add(p.b, p.att); p.att.blockedKey = k; p.b.blockingKey = k; } }   // P33g: "if it was blocked this turn", "attacked or blocked this turn"
+    /* t326 (Barreling Attack, effects.js FLOW 27): "when that creature becomes blocked this turn": once, as its blockers are declared */
+    { const seen = new Set(); for (const p of info.pairs) { const o = p.att; if (!o || seen.has(o) || !o.whenBlocked) continue; seen.add(o); const w = o.whenBlocked; o.whenBlocked = null; for (const d of w) d.fn(o); } }
     for (const h of this.table ? this.table.games : [this]) if (!h.eliminated && !h.over) h._blockTriggers(info);
   }
   _blockTriggers(info) {
@@ -10162,6 +10167,7 @@ class Game {
       const twice = rd.boast && this.isCreature(obj) && this.bf.some(o => !o.neutered && RA.boastTwice(o.def));
       if (twice ? (obj.used['n' + rec.idx + ':' + this.turnKey] || 0) >= 2 : obj.used['a' + rec.idx] === this.turnKey) return `${name}'s ability can be activated only once each turn`;
     }
+    if (t.maxTurn && (obj.used['n' + rec.idx + ':' + this.turnKey] || 0) >= t.maxTurn) return `${name}'s ability can be activated no more than ${t.maxTurn} times each turn`;   // t326 (Soul Kiss; read/activated.js t.maxTurn)
     if (rd.exhaust && obj.exhausted && obj.exhausted[rec.idx] === (obj.moves || 0) && !this.exhaustAgainNow()) return `${name}'s exhaust ability has been activated already`;
     if (rd.onceOnly && obj.exhausted && obj.exhausted[rec.idx] === (obj.moves || 0)) return `${name}'s ability can be activated only once`;   // c5 (Mild-Mannered Librarian)
     // K4: once per object (400.7); T326 (Wonder Man): one more time for each "can be activated an additional time" you control

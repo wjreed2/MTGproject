@@ -158,6 +158,9 @@ function useGaps(def) {
   // reads false on an empty board can be null in play, whatever branch.js isRead says (it matched the words, the engine cannot answer)
   const pnul = (cond, ctx) => { let p; try { p = popGame(); } catch (_) { return false; }
     const po = { def, zone: 'battlefield', id: -1, counters: {}, owner: p, controller: p, home: p };
+    // (t326 Insubordination: an Aura on the battlefield is attached to something (303.4c, 704.5m): on the table with permanents it
+    // is attached to a creature there, so a condition about its host ('unless that creature attacked this turn') is asked of one)
+    if (def.isAura && !po.attachedTo) po.attachedTo = p.bf.find(o => p.isCreature(o)) || null;
     try { return F.condition(p, cond, Object.assign({ src: po }, ctx)) === null; } catch (e) { thrown.add((cond && cond.text) + ' (' + (e && e.message) + ')'); return false; } };
   const nul = (cond, ctx) => nul0(cond, ctx) || pnul(cond, ctx);
   // D1c narrowing (P33d): a reading about the step just before it in the same ability ("If you discarded a nonland card" after a
