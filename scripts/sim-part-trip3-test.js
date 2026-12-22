@@ -3092,6 +3092,17 @@ row('The Space Family Goblinson: a +1/+1 counter for each die; trample only once
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Silhana Wayfinder: the Hill Giant among the top four goes back on top, the rest to the bottom; with no creature or land, all four to the bottom', () => {
+  for (const tops of [['Divination', 'Hill Giant', 'Lightning Bolt', 'Disenchant'], ['Divination', 'Overrun', 'Lightning Bolt', 'Disenchant']]) {
+    const H = mk({ me: ['Silhana Wayfinder'].concat(tops), op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const objs = tops.slice().reverse().map(n => H.put('me:' + n, 'library'));
+    H.put('me:Silhana Wayfinder', 'hand'); H.cast('me:Silhana Wayfinder', { pool: ['G', 'C'] }); H.settle();
+    const L = g.you.library, gi = objs.find(o => o.def.name === 'Hill Giant'), rest = objs.filter(o => o !== gi);
+    check(gi ? 'the Giant on top, three at the bottom' : 'all four at the bottom', (gi ? L[0] === gi : true) && rest.every(o => L.indexOf(o) >= L.length - rest.length), objs.map(o => o.def.name + '@' + L.indexOf(o)));
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

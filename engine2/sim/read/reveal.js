@@ -416,6 +416,10 @@ function classify(e, rd, w0, at, a, def) {
   // Thicket): rd.find
   if ((m = /^reveal up to one ([a-z ]+?) card from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at)) {
     const d = RSL.descOf(m[1]); if (d && !d.any && !/ and |,/.test(m[1])) return set('pick_show', { find: { alts: d.alts } }); }
+  // trip3 (Silhana Wayfinder): "You may reveal a creature or land card from among them and put it on top of your library" before "put the
+  // rest on the bottom …": up to one shown; it stays in the library, out of the rest (ctx.revealed), so it ends on top
+  if ((m = /^(?:you may )?reveal an? ([a-z ]+?) card from among them and put it on top of your library$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at) && /\bput the rest on the bottom of your library\b/.test(at)) {
+    const d = RSL.descOf(m[1]); if (d && !d.any) return set('pick_show', { find: { alts: d.alts } }); }
   // e2 (Whiskervale Forerunner): "you may reveal a creature card with mana value 3 or less from among them" (the may is up to one)
   if ((m = /^(?:you may )?reveal an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card with mana value (\d+) or less from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at)) return set('pick_show', { kind: m[1], mvMax: +m[2] });
   // T226: "Look at the top card of your library. You may reveal it if it's a land card. Create … if you revealed it this way."
