@@ -12757,6 +12757,8 @@ class Game {
     for (const x of (this.eachCombat || []).filter(x => x.turn === this.turnKey)) { if (x.once) this.eachCombat = this.eachCombat.filter(y => y !== x); this.queueDelayed(x.ctx.src, `${x.ctx.src ? x.ctx.src.def.name + ' — a' : 'A'}t the beginning of ${x.once ? 'the next combat phase' : 'each combat'} this turn, ${String(x.e.text || '').replace(/^at the beginning of (?:each combat|the next combat phase) this turn,\s*/i, '')}`, { effects: [x.e], carry: Object.assign({}, x.ctx) }); this.flush(); }
     if (this.over) { this.combat = null; return; }
     if (this.pilot.crew) this.pilot.crew(this);
+    // trip3 (Season of the Witch: "except for creatures that couldn't attack"): the creatures that could have been declared (filter.js)
+    for (const o of this.bf) if (this.isCreature(o) && !o.phasedOut && !this.cantAttackWhy(o)) o.couldAttackKey = this.turnKey;
     // trip3 (Master Warcraft, effects.js choose 'attack_chooser'): another player chooses which of this player's creatures attack this
     // turn (the person is asked; the AI sends none); its own choice when it is that player
     const ach = this.table && this.table.attackChooser && this.table.attackChooser.key === this.table.turnId() && this.table.attackChooser.by !== this && !this.table.attackChooser.by.eliminated ? this.table.attackChooser.by : null;

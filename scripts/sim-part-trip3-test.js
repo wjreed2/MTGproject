@@ -3256,6 +3256,14 @@ row('Fertile Imagination: two Saprolings for each card of the chosen type in op\
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Season of the Witch: my end step destroys my Hill Giant that could attack and did not; the summoning-sick Ogre and op\'s Craw Wurm stay', () => {
+  const H = mk({ me: ['Season of the Witch', 'Hill Giant', 'Gray Ogre'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Season of the Witch'); const hg = H.put('me:Hill Giant'); const go = H.put('me:Gray Ogre'); const cw = H.put('op:Craw Wurm');
+  H.turn('me', { main1: () => { go.sick = true; }, attack: [] }); H.settle();
+  check('Hill Giant destroyed, Gray Ogre and Craw Wurm not', hg.zone === 'graveyard' && go.zone === 'battlefield' && cw.zone === 'battlefield', [hg.zone, go.zone, cw.zone, H.log(/Season|destroy|upkeep|life/i)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
