@@ -322,8 +322,6 @@ function family(s) {
   if ((m = /^the (greatest|total) (mana value|power|toughness) among cards exiled this way$/.exec(s))) return { what: 'among', agg: m[1], stat: STAT[m[2]], among: 'exiledThisWay', t22: true };
   // T326 day C (Creeping Inn): "where X is the number of creature cards exiled with this creature": of one card type only
   { const ek = /^(?:for each|the number of) (creature|artifact|land|instant|sorcery|enchantment) cards? exiled with (?:~|this [a-z]+)$/.exec(s); if (ek) return { what: 'exiledWithSrc', kind: ek[1], t22: true }; }
-  // c5c34c (Kianne, Dean of Substance): "for each different mana value among nonland cards you own in exile with study counters on them"
-  { const sm = /^for each different mana value among nonland cards you own in exile with ([a-z]+) counters on them$/.exec(s); if (sm) return { what: 'exileCtrMvs', ctr: sm[1], t22: true }; }
   if (/^the mana value of the card exiled with this permanent$/.test(s)) return { what: 'exiledWithSrc', mv: true, t22: true };   // c5c34c (Living Lore: read/set_pt.js)
   if (/^for each card exiled with (?:~|this [a-z]+|[a-z][a-z' ,-]+)$/.test(s) && !/\bexiled with (?:it|them|that [a-z]+|those [a-z]+)$/.test(s)) return { what: 'exiledWithSrc', t22: true };
   // T212: "your speed" (702.179: Game#speed, 0 with no speed)

@@ -329,11 +329,6 @@ function read(e, a, def, where, ptext, prev) {
   // c5c34c (Pako, Arcane Retriever: "exile the top card of each player's library and put a fetch counter on each of them"): one on
   // each card that exile just exiled (effects.js exIt); the data's target was each player, and no counter was put
   if (prev && prev.op === 'exile' && kind && /^and put an? [a-z+\/0-9-]+ counter on each of them\.?$/.test(lc(String(e.text || '')).trim()) && /\bexile the top card of each player'?s library and put an? [a-z+\/0-9-]+ counter on each of them\b/.test(aw)) { rd.inExile = true; rd.exEach = true; if (!e.n) e.n = { kind: 'fixed', value: 1 }; }
-  // c5c34c (Kianne, Dean of Substance: "Exile the top card of your library. If it's a land card, put it into your hand. Otherwise, put a
-  // study counter on it."; Imbraham, Dean of Theory: "Exile the top X cards of your library and put a study counter on each of them."):
-  // on the card(s) that exile just exiled, in exile (effects.js exIt)
-  if (kind === 'study' && /\bexile the top card of your library\. if it'?s a land card, put it into your hand\. otherwise, put a study counter on it\b/.test(aw) && !text) rd.inExile = true;
-  if (kind === 'study' && prev && prev.op === 'exile' && /^put a study counter on each of them\.?$/.test(lc(String(e.text || '')).trim()) && /\bexile the top x cards of your library and put a study counter on each of them\b/.test(aw)) { rd.inExile = true; rd.exEach = true; }
   // T326: "Put four time counters on each of those cards that has suspend" (Ecstatic Beauty): of the cards just exiled, only those
   // with suspend (Game#hasSuspend; the data's condition is that qualifier: effects.js rd.hasSuspend)
   if (kind === 'time' && /^put (?:a|one|two|three|four|five|six|\d+) time counters? on each of those cards that has suspend$/.test(t) && e.condition && /^each of those cards that has suspend$/.test(lc(String(e.condition.text || '').trim()))) { rd.hasSuspend = true; rd.condRead = true; }
@@ -531,9 +526,6 @@ function read(e, a, def, where, ptext, prev) {
   // T85: the same with no words of its own, under a branch whose sentence says it ("If you do, create a 1/1 … Hero creature
   // token and put X +1/+1 counters on it": G'raha Tia): the token made, never the source (it put them on G'raha)
   else if (!t && !obj && prev && prev.op === 'create_token' && ptext && /\bcreate [^.]*\btokens?\b[^.]*\band put [^.]*\bcounters? on (?:it|them|that token|those tokens|each of them)\b/.test(lc(norm(ptext))) && !/\btarget\b/.test(lc(norm(ptext)))) rd.anaphor = 'made';
-  // c5c34c (Kianne, Dean of Substance): "Create a 0/0 green and blue Fractal creature token. Put a +1/+1 counter on it for each …": the
-  // next sentence, no words of its own: the token just made
-  if (!rd.anaphor && !t && !obj && prev && prev.op === 'create_token' && /\bcreate an? 0\/0 [^.]*\btoken\. put an? \+1\/\+1 counter on it for each\b/.test(aw) && !/\btarget\b/.test(aw)) rd.anaphor = 'made';
   // T22: "Return target creature card … to the battlefield. Put a flying counter on it." (Call a Surprise Witness): the card the
   // return just before it put onto the battlefield (ctx.last), not a target (the data files "it" as a filter of its own)
   if (prev && prev.op === 'reanimate' && !obj && !t && !ptext && /\bput an? (?:[+\-0-9\/]+|loyalty) counter or an? (?:[+\-0-9\/]+|loyalty) counter on it\b/.test(aw)) rd.anaphor = 'returned';   // T185 (Elspeth Conquers Death III)

@@ -6656,37 +6656,5 @@ row("Bösium Strip: only the top card of my graveyard (Lava Axe, not Shock benea
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
-console.log("Kianne, Dean of Substance // Imbraham, Dean of Theory: {T}: exile your top card, a land to hand, else a study counter on it; {4}{G}: a 0/0 Fractal with a +1/+1 counter per different mana value among your study cards; (back) {X}{U}{U}, {T}: exile the top X with study counters, then you may put one into your hand");
-row("Kianne: a nonland top card gets a study counter in exile; a land top card goes to hand; {4}{G}: Fractal counts the different mana values", () => {
-  const H = mk({ me: ['Kianne, Dean of Substance // Imbraham, Dean of Theory', 'Lava Axe', 'Shock', 'Hill Giant', 'Forest x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
-  const g = H.G('me'); myTurn(H);
-  const lib = g.you.library, top = n => { const o = lib.find(x => x.def.name === n); lib.splice(lib.indexOf(o), 1); lib.unshift(o); return o; };
-  const ki = H.put('me:Kianne, Dean of Substance // Imbraham, Dean of Theory');
-  const la = top('Lava Axe');
-  check('activated', H.activate('me:Kianne, Dean of Substance // Imbraham, Dean of Theory', 0) === true, H.log(/Kianne/, 4));
-  check('Lava Axe exiled with a study counter', la.zone === 'exile' && (la.counters || {}).study === 1, [la.zone, la.counters, H.log(/Lava Axe|study/i, 4)]);
-  ki.tapped = false; const fo = top('Forest');
-  H.activate('me:Kianne, Dean of Substance // Imbraham, Dean of Theory', 0); H.settle();
-  check('a land: into my hand', fo.zone === 'hand', [fo.zone, H.log(/Forest/, 4)]);
-  ki.tapped = false; const sh = top('Shock');
-  H.activate('me:Kianne, Dean of Substance // Imbraham, Dean of Theory', 0); H.settle();
-  check('Shock exiled with a study counter', sh.zone === 'exile' && (sh.counters || {}).study === 1, [sh.zone, sh.counters]);
-  H.activate('me:Kianne, Dean of Substance // Imbraham, Dean of Theory', 1, { pool: ['G', 'C', 'C', 'C', 'C'] }); H.settle();
-  const fr = g.bf.find(o => o.isToken && /Fractal/.test(o.def.name));
-  check('a Fractal with two +1/+1 counters (mana values 5 and 1)', !!fr && (fr.counters['+1/+1'] || 0) === 2, [fr && fr.counters, H.log(/Fractal|counter/i, 6)]);
-  check('no gaps', H.skips().length === 0, H.skips());
-});
-row("Imbraham, Dean of Theory (X = 2): the top two exiled with study counters; then I put one (Hill Giant, the bigger) into my hand", () => {
-  const H = mk({ me: ['Kianne, Dean of Substance // Imbraham, Dean of Theory', 'Shock', 'Hill Giant', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
-  const g = H.G('me'); myTurn(H);
-  const lib = g.you.library, top = n => { const o = lib.find(x => x.def.name === n); lib.splice(lib.indexOf(o), 1); lib.unshift(o); return o; };
-  const hg = top('Hill Giant'), sh = top('Shock');
-  const im = H.put('me:Kianne, Dean of Substance // Imbraham, Dean of Theory', 'hand'); im.frontDef = im.def; im.def = im.def.backDef; g.move(im, 'battlefield'); H.settle(); im.sick = false; g.dirty();
-  check('Imbraham on the battlefield', im.zone === 'battlefield' && /Imbraham/.test(im.def.name), [im.zone, im.def.name]);
-  check('activated with X = 2', H.activate('me:Imbraham, Dean of Theory', 0, { pool: ['U', 'U', 'C', 'C'], x: 2 }) === true, H.log(/Imbraham/, 4));
-  check('Shock exiled with a study counter; Hill Giant to my hand', sh.zone === 'exile' && (sh.counters || {}).study === 1 && hg.zone === 'hand', [sh.zone, sh.counters, hg.zone, H.log(/study|returns|exile/i, 6)]);
-  check('no gaps', H.skips().length === 0, H.skips());
-});
-
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

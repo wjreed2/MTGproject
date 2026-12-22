@@ -56,11 +56,6 @@ function classify(e, rd, w0, at, a, def) {
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
-  // c5c34c (Kianne, Dean of Substance): "Exile the top card of your library. If it's a land card, put it into your hand.": the card the exile
-  // took (effects.js bounce 'exiled')
-  if (/^put it into your hand$/.test(w) && e.zone_from === 'exile' && /^\{t\}: exile the top card of your library\. if it'?s a land card, put it into your hand\. otherwise, put a study counter on it\.?$/.test(at.trim())) return set('exiled');
-  // c5c34c (Imbraham, Dean of Theory): "Then you may put a card you own in exile with a study counter on it into your hand." (effects.js 'study_pick')
-  if (/^(?:then )?(?:you may )?put a card you own in exile with an? ([a-z]+) counter on it into your hand$/.test(w) && e.zone_from === 'exile') return set('study_pick', { ctr: /with an? ([a-z]+) counter/.exec(w)[1], may: /\byou may\b/.test(w) });
   // c5c34c (Portent of Calamity): "Then put the rest of the exiled cards into your hand.": the cards its per-type exile took that are
   // still in exile (the one cast is gone; effects.js bounce 'exiled_rest')
   if (/^(?:then )?put the rest of the exiled cards into your hand$/.test(w) && /\bfor each card type, you may exile a card of that type from among them\b/.test(at)) return set('exiled_rest');
