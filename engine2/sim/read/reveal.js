@@ -469,6 +469,12 @@ function classify(e, rd, w0, at, a, def) {
   if ((m = /^choose a card at random (?:in|from) (your|target player's|target opponent's|that player's) graveyard$/.exec(w))) return set('gy_random', { whose: WHOSE[m[1]], pub: true });
   // P45b: "Look at a card at random in target player's hand" (Urza's Bauble): only the looker sees it
   if ((m = /^look at a card at random in (target player's|target opponent's|that player's) hand$/.exec(w))) return set('hand_random', { whose: WHOSE[m[1]], pub: false });
+  // c5 (Nebuchadnezzar): "target opponent reveals X cards at random from their hand": X of them at random (effects.js hand_random n)
+  if ((m = new RegExp('^(?:' + SUBJ_RE + ' )?reveals? x cards at random from (?:their|your) hand$').exec(w))) {
+    const whose = m[1] ? SUBJ[m[1]] : 'you';
+    if (!whose || whose === 'defending' || whose === 'opp' || !e.n) return unread(w);
+    return set('hand_random', { whose, nX: true });
+  }
   // "target opponent reveals a card at random from their hand"
   if ((m = new RegExp('^(?:' + SUBJ_RE + ' )?reveals? a card at random from (?:their|your) hand$').exec(w))) {
     const whose = m[1] ? SUBJ[m[1]] : 'you';
@@ -477,8 +483,11 @@ function classify(e, rd, w0, at, a, def) {
   }
   // P45b: "target player reveals three cards from their hand and you choose one of them" / "reveals X cards …, where X is …" /
   // "a number of cards … equal to …": the discard after it reveals them and has the choice made (read/discard.js rd.revealN)
-  if ((m = new RegExp('^(?:' + SUBJ_RE + ' )?reveals? (a|an|one|two|three|four|five|x|a number of) cards? from (?:their|your) hand\\b(?! at random)').exec(w))) {
+  if ((m = new RegExp('^(?:' + SUBJ_RE + ' )?reveals? (a|an|one|two|three|four|five|x|a number of|that many) cards? from (?:their|your) hand\\b(?! at random)').exec(w))) {   // (c5 Vizkopa Confessor: 'that many', the exile after it)
     const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1];
+    // c5 (Vizkopa Confessor): the exile after it reveals that many (read/exile.js revealN; read by words here: the exile's reading may
+    // be the one in progress)
+    if (m[2] === 'that many' && nx && nx.op === 'exile' && /\bpay any amount of life\. target opponent reveals that many cards from their hand\. you choose one of them and exile it\b/.test(lc(at || ''))) return set('by', { by: 'exile' });
     let dr = null; try { dr = nx && nx.op === 'discard' ? require('./discard').read(nx, a, def) : null; } catch (_) { dr = null; }
     if (dr && !dr.unread && dr.revealN !== undefined) return set('by', { by: 'discard' });
     let xr = null; try { xr = nx && nx.op === 'exile' ? require('./exile').read(nx, a, def) : null; } catch (_) { xr = null; }

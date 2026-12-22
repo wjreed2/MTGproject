@@ -645,6 +645,10 @@ function classify(e, rd, w, at, def, a) {
     // as the discard's Blackmail wording); the reveal before it is this one's (read/reveal.js by 'exile')
     { const rv = /^you choose one of those cards\. that player exiles it$/.test(w) && whose !== 'you' && /\breveals (a|one|two|three|four|x|a number of) cards? from their hand\b/.exec(at);
       if (rv) return set('hand', { dropText: true, whose, chooser: 'you', n: 1, revealN: rv[1] === 'x' || rv[1] === 'a number of' ? null : num(rv[1]) }); }
+    // c5 (Vizkopa Confessor): "pay any amount of life. Target opponent reveals that many cards from their hand. You choose one of them
+    // and exile it.": that player reveals that many (their pick), you choose among those (as Taster of Wares; the amount is the reveal's
+    // "that many", the life paid: effects.js rd.revealN null)
+    if (/^you choose one of them and exile it$/.test(w) && whose !== 'you' && /\bpay any amount of life\. target opponent reveals that many cards from their hand\. you choose one of them and exile it\b/.test(at)) return set('hand', { dropText: true, whose, chooser: 'you', n: 1, revealN: null });
     const chooser = whose === 'you' ? 'owner' : /\byou choose\b|^you may exile a\b|^for each opponent, exile an? [a-z ]+ card they revealed this way\b/.test(w) || /\byou choose\b|\blook at target opponent's hand\b/.test(at) ? 'you' : 'owner';
     const nm = /\bexiles? (\w+) cards?\b/.exec(w);
     const until = rd.until || (/\buntil (?:this|~)(?!\w)[a-z ]*? leaves the battlefield\b/.test(at) && /\bexile\b[^.]*\buntil\b/.test(at) ? 'leaves' : null);

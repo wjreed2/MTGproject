@@ -5468,5 +5468,62 @@ row('Rosethorn Halberd: Elite Vanguard (Human) and Llanowar Elves: it goes on th
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log('Lieutenant Nyota Uhura: {4}, {T}: target opponent exiles the top X cards (X = differently named lands you control); you may cast an instant or sorcery among them free; that player puts the rest on the bottom in a random order');
+row("Lieutenant Nyota Uhura: Forest, Island, Mountain, Forest (X 3); op's top Lightning Bolt, Swamp, Swamp: Bolt cast free, the Swamps to the bottom", () => {
+  const H = mk({ me: ['Lieutenant Nyota Uhura', 'Forest x2', 'Island', 'Mountain', 'Plains x20'], op: ['Lightning Bolt', 'Swamp x22'], op2: ['Forest x20'] }, { ai: true, cards });
+  const u = H.put('me:Lieutenant Nyota Uhura'); for (const n of ['Forest', 'Forest', 'Island', 'Mountain']) H.put('me:' + n);
+  const op = H.G('op'), lib = op.you.library, b = lib.find(o => o.def.name === 'Lightning Bolt'); lib.splice(lib.indexOf(b), 1); lib.unshift(b);
+  const top3 = lib.slice(0, 3); myTurn(H);
+  const life0 = [H.G('op').you.life, H.G('op2').you.life].reduce((x, y) => x + y);
+  H.activate('me:Lieutenant Nyota Uhura', 0, { aim: 'player:op', pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  const life1 = [H.G('op').you.life, H.G('op2').you.life].reduce((x, y) => x + y);
+  check('Bolt cast (in op\'s graveyard, 3 damage dealt to someone)', b.zone === 'graveyard' && life0 - life1 === 3, [b.zone, life0 - life1, H.log(/Uhura|Bolt|exile|bottom/, 10)]);
+  check('the two Swamps on the bottom of op\'s library', top3.slice(1).every(o => o.zone === 'library' && lib.indexOf(o) >= lib.length - 2), top3.map(o => [o.zone, lib.indexOf(o), lib.length]));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+
+console.log('Vizkopa Confessor: enters: pay any amount of life; target opponent reveals that many cards from their hand; you choose one of them and exile it');
+row("Vizkopa Confessor: op holds Hill Giant, Lightning Bolt, Forest; I pay 3: they reveal all three, I exile one", () => {
+  const H = mk({ me: ['Vizkopa Confessor', 'Plains x20'], op: ['Hill Giant', 'Lightning Bolt', 'Forest', 'Swamp x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  op.you.hand.slice().forEach(o => op.move(o, 'library')); const three = ['Hill Giant', 'Lightning Bolt', 'Forest'].map(n => H.find('op:' + n, ['library'])); for (const o of three) op.move(o, 'hand');
+  H.cast('me:Vizkopa Confessor', { aim: 'player:op', pool: ['W', 'B', 'C', 'C', 'C'] }); H.settle();
+  check('I paid 3 life', g.you.life === 37, [g.you.life, H.log(/pays|Vizkopa/, 6)]);
+  check('one of the three exiled, two left in hand', three.filter(o => o.zone === 'exile').length === 1 && op.you.hand.length === 2, [three.map(o => o.zone), op.you.hand.length, H.log(/reveals|exile/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Vizkopa Confessor: op holds 3 cards, I am at 16 life: I pay only 1 (down to 15): op reveals one of their choice, I exile it', () => {
+  const H = mk({ me: ['Vizkopa Confessor', 'Plains x20'], op: ['Hill Giant', 'Lightning Bolt', 'Forest', 'Swamp x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H); g.you.life = 16;
+  const three = ['Hill Giant', 'Lightning Bolt', 'Forest'].map(n => H.find('op:' + n, ['library'])); for (const o of three) op.move(o, 'hand');
+  H.cast('me:Vizkopa Confessor', { aim: 'player:op', pool: ['W', 'B', 'C', 'C', 'C'] }); H.settle();
+  check('life 15, one card exiled, two in hand', g.you.life === 15 && three.filter(o => o.zone === 'exile').length === 1 && op.you.hand.length === 2, [g.you.life, three.map(o => o.zone), H.log(/pays|reveals|exile/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+
+console.log('Nebuchadnezzar: {X}, {T}, your turn: choose a card name; target opponent reveals X cards at random from their hand; they discard the revealed cards with that name');
+row('Nebuchadnezzar: X 3, op holds Lightning Bolt x2 and Forest; I name Lightning Bolt: both Bolts discarded, the Forest stays', () => {
+  const H = mk({ me: ['Nebuchadnezzar', 'Plains x20'], op: ['Lightning Bolt x2', 'Forest', 'Swamp x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const n = H.put('me:Nebuchadnezzar'), g = H.G('me'), op = H.G('op'); myTurn(H);
+  const cs = [...op.you.library.filter(o => o.def.name === 'Lightning Bolt'), op.you.library.find(o => o.def.name === 'Forest')]; for (const o of cs) op.move(o, 'hand');
+  g.pilot.chooseCardName = () => 'Lightning Bolt';
+  H.activate('me:Nebuchadnezzar', 0, { aim: 'player:op', x: 3, pool: ['C', 'C', 'C'] }); H.settle();
+  check('both Bolts in the graveyard, Forest in hand', cs[0].zone === 'graveyard' && cs[1].zone === 'graveyard' && cs[2].zone === 'hand', [cs.map(o => o.zone), H.log(/Nebuchadnezzar|reveal|discard|name/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Nebuchadnezzar: X 1, op holds only Forests; I name Lightning Bolt: one revealed, nothing discarded (op holds Forests only)', () => {
+  const H = mk({ me: ['Nebuchadnezzar', 'Plains x20'], op: ['Forest x3', 'Swamp x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  H.put('me:Nebuchadnezzar'); const g = H.G('me'), op = H.G('op'); myTurn(H);
+  for (const o of op.you.library.filter(o => o.def.name === 'Forest')) op.move(o, 'hand');
+  g.pilot.chooseCardName = () => 'Lightning Bolt';
+  const n0 = op.you.hand.length;
+  H.activate('me:Nebuchadnezzar', 0, { aim: 'player:op', x: 1, pool: ['C'] }); H.settle();
+  check('op hand unchanged', op.you.hand.length === n0 && n0 > 0, [op.you.hand.length, n0, H.log(/reveal|discard|name/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

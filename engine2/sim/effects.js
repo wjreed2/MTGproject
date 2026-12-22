@@ -2497,6 +2497,14 @@ const RDI = require('./read/discard');
 function discardOp(g, e, ctx) {
   const rd = e.rd && e.rd.form ? e.rd : RDI.readIn(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || null, ctx.src && ctx.src.def);
   if (ctx.announcing && rd && rd.form !== 'unread' && rd.who === 'target_players') { announceTargetPlayers(g, e, ctx, rd); return false; }   // T75
+  if (rd && rd.form === 'named_revealed') {   // c5 (Nebuchadnezzar, read/discard.js): the revealed cards with the chosen name
+    if (ctx.announcing) return false;
+    const nm = ctx.chosenName || (ctx.src && ctx.src.chosenName), shown = (ctx.revealed || []).filter(o => o && o.zone === 'hand' && o.def && nm && (o.def.name === nm || o.def.frontName === nm));
+    if (!shown.length) { g.note('    no revealed card is named ' + (nm || '(no name)')); return false; }
+    const T = g.table, h = (T ? T.games : [g]).find(x => x.you.hand.includes(shown[0]));
+    if (!h) return false;
+    h.discardAll(shown, { src: ctx.src }); g.note(`    ${h.name} discards ${shown.map(o => o.def.name).join(', ')}`); return true;
+  }
   if (rd && rd.form === 'oath_hand') {   // c5 (Oath of Scholars, read/discard.js): the upkeep's player may discard their hand and draw three
     if (ctx.announcing) return false;
     const h = oathUpkeeper(g, ctx); if (!h || h.eliminated) return false;
@@ -15911,6 +15919,12 @@ function peek(g, e, ctx) {
     }
     case 'hand_random': {
       const h = seats[0]; if (!h || !h.you.hand.length) return false;
+      if (rd.nX) {   // c5 (Nebuchadnezzar, read/reveal.js): X cards at random
+        const k = Math.max(0, Math.floor(F.quantity(g, e.n, ctx, 0) || 0)), pool = h.you.hand.slice(), cs = [];
+        while (cs.length < k && pool.length) cs.push(pool.splice(Math.floor(h.rng() * pool.length), 1)[0]);
+        if (!cs.length) { g.note('    no cards revealed'); ctx.revealed = []; ctx.last = []; return false; }
+        show(h, cs, 'hand'); ctx.last = cs.slice(); ctx.revealed = cs; return true;
+      }
       const c = h.you.hand[Math.floor(h.rng() * h.you.hand.length)];
       show(h, [c], 'hand'); ctx.last = [c]; ctx.revealed = [c];   // P45b: looked at (Urza's Bauble) or revealed
       return true;
@@ -19218,7 +19232,9 @@ function lifeOp(g, e, ctx) {
       }
       // "You may pay any amount of life. If you do, draw that many cards." (Necrodominance): the pilot names it (the person, at a live table)
       // (T326 rd.entering, Phyrexian Processor: the amount stays with the permanent; pilot.chooseLifeToPay names it)
-      const k = Math.max(0, Math.min(g.lifeFrozen() ? 0 : g.you.life, Math.floor(g.pilot.chooseLifeToPay ? g.pilot.chooseLifeToPay(g, ctx) : 0)));
+      // c5 (Vizkopa Confessor, rd.forReveal): the AI pays for as many cards as the biggest opponent's hand, down to a safe life
+      const vz = rd.forReveal && !g.isHuman ? Math.min(Math.max(0, ...g.livingOpps().map(p => (p.game ? p.game.you.hand.length : 0))), Math.max(0, Math.min(g.you.life - 15, Math.floor(g.you.life / 2)))) : null;
+      const k = Math.max(0, Math.min(g.lifeFrozen() ? 0 : g.you.life, Math.floor(vz != null ? vz : g.pilot.chooseLifeToPay ? g.pilot.chooseLifeToPay(g, ctx) : 0)));
       ctx.amount = k;
       if (rd.entering && ctx.src) ctx.src.enterLifePaid = k;
       if (k <= 0) { g.note('    pays no life'); return false; }

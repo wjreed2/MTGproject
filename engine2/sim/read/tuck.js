@@ -253,6 +253,10 @@ function classify(e, rd, w0, at, a, def) {
   // still in exile (a card cast this way has left exile; form 'exiled' moves only those still there), each into its owner's
   // library (400.3); in a random order nobody chooses, so who "puts" them changes nothing
   if (EXILED_NOT_CAST.test(w) && sibling(a, e, 'exile') && sibling(a, e, 'play_from_zone')) return set('exiled', { pos: 'bottom', order: 'random' });
+  // c5 (Lieutenant Nyota Uhura): "Target opponent exiles the top X cards of their library … You may cast an instant or sorcery spell from
+  // among them … Then that player puts the rest on the bottom of their library in a random order.": "the rest" are those exiled
+  // cards still in exile (as T53)
+  if (/^(?:then )?that player puts the rest on the bottom of their library in a random order$/.test(w) && sibling(a, e, 'exile') && sibling(a, e, 'play_from_zone') && /\btarget opponent exiles the top \w+ cards of their library\b/.test(at)) return set('exiled', { pos: 'bottom', order: 'random' });
   // T69: "Exile any number of cards from your hand face down. … Then look at the exiled cards and put them on top of your library
   // in any order" (Scroll Rack): the cards this ability exiled (ctx.exiled), in the order their owner chooses (form 'exiled')
   if (/^put them on top of your library in any order$/.test(w) && sibling(a, e, 'exile') && /\bexile any number of cards from your hand face down\b[^]*\bthen look at the exiled cards and put them\b/.test(at)) return set('exiled', { pos: 'top', order: 'any' });
