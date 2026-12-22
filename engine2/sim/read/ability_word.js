@@ -67,7 +67,7 @@ const COND = /\b(activate only if|as long as|if|unless) ((?:(?!\bif\b)[^,.;])+)/
 // this spell); strive's cost as Game striveCost reads it.
 const CONVERGE = /\b(?:for each|the number of) colou?rs? of mana spent to cast (?:it|that spell|this spell)\b/i;
 const STRIVE = /costs? (?:\{[^}]+\})+ more to cast for each target beyond the first/i;
-const STRIVE_OPS = new Set(['destroy', 'exile', 'bounce', 'tuck', 'put_counter', 'gain_control']);   // (T326 batch K: gain_control, Harness by Force)
+const STRIVE_OPS = new Set(['destroy', 'exile', 'bounce', 'tuck', 'put_counter', 'gain_control', 'restriction']);   // (T326 Blinding Flare: restriction, effects.js restrictionTargets)   // (T326 batch K: gain_control, Harness by Force)
 const AWB = require('./trigger_gains_ability_word_bonus');
 const RA = require('./activated');
 const UNDERGROWTH = /\b(?:the number of|for each) creature cards? in your graveyard\b/i;

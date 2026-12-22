@@ -28068,5 +28068,81 @@ for (const two of [true, false]) row(`op had ${two ? 'two lands' : 'one land'} e
   g.you.pool.length = 0;
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Stronghold Overseer: "{B}{B}: Creatures with shadow get +1/+0 until end of turn and creatures without shadow get -1/-0 until end of turn."
+// (filter.js: "without shadow"))
+console.log('Stronghold Overseer: {B}{B}: shadow creatures +1/+0, the rest -1/-0');
+row("activated: the Overseer (shadow) +1, my Savannah Lions and op's Gray Ogre -1", () => {
+  const H = mk({ me: ['Stronghold Overseer', 'Savannah Lions'], op: ['Gray Ogre'], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const so = H.put('me:Stronghold Overseer'), sl = H.put('me:Savannah Lions'), go = H.put('op:Gray Ogre'); H.settle();
+  const p = o => (o.home || g).chars(o).power, b = [so, sl, go].map(p);
+  g.you.pool.push('B', 'B');
+  const rec = so.def.activated[0], info = g.activatable(so, rec); check('activatable', !!info, info);
+  if (info) { g.activate(so, rec, info); H.settle(); }
+  const a = [so, sl, go].map(p);
+  check('+1, -1, -1', a[0] - b[0] === 1 && a[1] - b[1] === -1 && a[2] - b[2] === -1, [b, a]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Rakdos Headliner: "Echo—Discard a card." (read/keyword.js echo discard: cards.js upkeep))
+console.log('Rakdos Headliner: echo paid by discarding a card');
+for (const card of [true, false]) row(`next upkeep ${card ? 'with Lightning Bolt in hand: discarded, the Headliner stays' : 'with an empty hand: sacrificed'}`, () => {
+  const H = mk({ me: ['Rakdos Headliner', 'Lightning Bolt', 'Craw Wurm x5'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const rh = H.put('me:Rakdos Headliner'); H.settle();
+  for (const c of g.you.hand.slice()) g.move(c, 'library');
+  const lb = H.find('me:Lightning Bolt'); if (card) g.move(lb, 'hand');
+  H.turn('me', { attack: [] });
+  check(card ? 'Bolt discarded, Headliner on the battlefield' : 'Headliner sacrificed', card ? lb.zone === 'graveyard' && rh.zone === 'battlefield' : rh.zone === 'graveyard', [lb.zone, rh.zone, H.log(/echo|Headliner/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Blinding Flare: "Strive — This spell costs {R} more to cast for each target beyond the first. Any number of target creatures can't block
+// this turn." (read/restriction.js kwsFor: the subject-only words; effects.js restrictionTargets: strive's targets))
+// (Wave of Indifference: "X target creatures can't block this turn.")
+console.log("Blinding Flare / Wave of Indifference: several target creatures can't block this turn");
+const cantBlock = (H, o) => { const h = o.home; const c = h.chars(o); return !!(c.keywords && c.keywords.has('cant_block')) || (h.mayBlock ? !h.mayBlock(o) : false); };
+row("Blinding Flare for {R}{R}{R}: three of op's creatures can't block", () => {
+  const H = mk({ me: ['Blinding Flare'], op: ['Gray Ogre', 'Hill Giant', 'Savannah Lions'], op2: [] }, { ai: true, cards });
+  const os = ['Gray Ogre', 'Hill Giant', 'Savannah Lions'].map(n => H.put('op:' + n)); H.settle();
+  H.turn('me', { main1: () => { H.cast('me:Blinding Flare', { pool: ['R', 'R', 'R'], keepTurn: true }); H.settle();
+    check('three targets', os.filter(o => cantBlock(H, o)).length === 3, [os.map(o => cantBlock(H, o)), H.log(/Flare|block|target/i, 6)]); } });
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Wave of Indifference with X=2: two of op's creatures can't block", () => {
+  const H = mk({ me: ['Wave of Indifference'], op: ['Gray Ogre', 'Hill Giant', 'Savannah Lions'], op2: [] }, { ai: true, cards });
+  const os = ['Gray Ogre', 'Hill Giant', 'Savannah Lions'].map(n => H.put('op:' + n)); H.settle();
+  H.turn('me', { main1: () => { H.cast('me:Wave of Indifference', { pool: ['R', 'C', 'C'], keepTurn: true }); H.settle();
+    check('two targets', os.filter(o => cantBlock(H, o)).length === 2, [os.map(o => cantBlock(H, o)), H.log(/Wave|block|target|X=/i, 6)]); } });
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Shadows' Verdict: "Exile all creatures and planeswalkers with mana value 3 or less from the battlefield and all creature and planeswalker
+// cards with mana value 3 or less from all graveyards." (read/exile.js bf_gy_all))
+console.log("Shadows' Verdict: small creatures and planeswalkers exiled, on the battlefield and in graveyards");
+row("Savannah Lions (mine), op's Gray Ogre and Jace Beleren (mv 3) exiled, Craw Wurm stays; graveyards: Diregraf Ghoul exiled, Hill Giant (mv 4) and Lightning Bolt stay", () => {
+  const H = mk({ me: ["Shadows' Verdict", 'Savannah Lions', 'Craw Wurm', 'Grizzly Bears', 'Diregraf Ghoul'], op: ['Gray Ogre', 'Jace Beleren', 'Hill Giant', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const sl = H.put('me:Savannah Lions'), cw = H.put('me:Craw Wurm'), go = H.put('op:Gray Ogre'), jb = H.put('op:Jace Beleren');
+  const gb = H.put('me:Diregraf Ghoul', 'graveyard'), hg = H.put('op:Hill Giant', 'graveyard'), lb = H.put('op:Lightning Bolt', 'graveyard'); H.settle();
+  H.turn('me', { main1: () => { H.cast("me:Shadows' Verdict", { pool: ['B', 'B', 'C', 'C', 'C'], keepTurn: true }); H.settle(); } });
+  check('Lions, Ogre, Jace, Ghoul exiled', [sl, go, jb, gb].every(o => o.zone === 'exile'), [sl.zone, go.zone, jb.zone, gb.zone, H.log(/Verdict|exile/i, 4)]);
+  check('Wurm, Hill Giant, Bolt stay', cw.zone === 'battlefield' && hg.zone === 'graveyard' && lb.zone === 'graveyard', [cw.zone, hg.zone, lb.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Silumgar Scavenger: "Exploit. Whenever another creature you control dies, put a +1/+1 counter on this creature. It gains haste until end
+// of turn if it exploited that creature." (read/branch.js exploited_that: Game EXPLOIT_REC exploitedBy))
+console.log('Silumgar Scavenger: a counter when another creature of mine dies; haste when it was the one exploited');
+row("exploits Savannah Lions: a counter and haste; later Gray Ogre dies: another counter (haste only from the exploit)", () => {
+  const H = mk({ me: ['Silumgar Scavenger', 'Savannah Lions', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const sl = H.put('me:Savannah Lions'), go = H.put('me:Gray Ogre'); H.settle();
+  g.pilot.chooseExploit = (gg, src, cands) => cands.find(o => o === sl);
+  H.turn('me', { main1: () => { H.cast('me:Silumgar Scavenger', { pool: ['B', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+    const sc = H.find('me:Silumgar Scavenger', ['battlefield']);
+    check('Lions sacrificed; a +1/+1 counter; haste', sl.zone === 'graveyard' && H.ctr('me:Silumgar Scavenger') === 1 && g.hasKw(sc, 'haste'), [sl.zone, H.ctr('me:Silumgar Scavenger'), sc && g.hasKw(sc, 'haste'), H.log(/Scavenger|exploit|haste/i, 6)]);
+  }, attack: [] });
+  H.turn('op', {});
+  const sc = H.find('me:Silumgar Scavenger', ['battlefield']);
+  g.destroy ? g.destroy(go) : g.move(go, 'graveyard'); H.settle();
+  check('Ogre dies: two counters, no haste now', H.ctr('me:Silumgar Scavenger') === 2 && !g.hasKw(sc, 'haste'), [H.ctr('me:Silumgar Scavenger'), g.hasKw(sc, 'haste')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

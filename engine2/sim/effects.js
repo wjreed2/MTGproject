@@ -13684,7 +13684,9 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
     const others = f.controller === 'you' || !g.table ? [] : g.foreignBf().filter(o => isC(o) && F.matches(g, any, o, ctx.src));
     return harm ? others.concat(f.controller ? [] : mine) : mine.concat(f.controller === 'any' ? others : []);
   }
-  const n = (e.target && e.target.n_targets) || 1;
+  const xN = /^x target /i.test(String(e.text || '').trim()) ? Math.max(0, +(ctx.x != null ? ctx.x : (ctx.src && ctx.src.xPaid) || 0) || 0) : null;   // (T326 Wave of Indifference: "X target creatures")
+  if (xN === 0) return [];
+  const n = (e.target && e.target.n_targets) || xN || (ctx.src && ctx.src.striveTargets) || 1;   // (T326 Blinding Flare: strive's targets paid for)
   if (harm || theirs) {
     if (!g.table) return [];
     // A target "creature" with no controller named is any creature on the table (115.1): the person is offered their own too;
@@ -14968,6 +14970,22 @@ function exileBy(g, e, ctx, rd) {
       exileCard(h, c, rd);
       if (c.zone === 'exile') { ctx.last = [c]; ctx.exiled = (ctx.exiled || []).concat([c]); ctx.amount = 1; g.note(`    exile ${c.def.name} from ${h.name}'s ${from}`); }
       return c.zone === 'exile';
+    }
+    case 'bf_gy_all': {
+      // T326 (Shadows' Verdict, read/exile.js): every permanent of those kinds within the mana value, then every such card in every graveyard
+      if (ctx.announcing) return false;
+      const hs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+      const mvOk = o => rd.mvOp === '<=' ? (o.def.mv || 0) <= rd.mv : (o.def.mv || 0) >= rd.mv;
+      const permOk = o => { const h = o.home || g; return rd.kinds.some(k => (k === 'creature' ? h.isCreature(o) : (h.chars(o).types || o.def.types).has(k))); };
+      const cardOk = o => rd.kinds.some(k => o.def.types.has(k));
+      const perms = hs.flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && permOk(o) && mvOk(o)));
+      const gys = hs.flatMap(h => h.you.graveyard.filter(o => cardOk(o) && mvOk(o)).map(o => [h, o]));
+      ctx.last = [];
+      for (const o of perms) { (o.home || g).move(o, 'exile'); if (o.zone === 'exile' || o.zone === 'limbo' || !o.zone) ctx.last.push(o); }
+      for (const [h, o] of gys) if (o.zone === 'graveyard') { exileCard(h, o, rd); if (o.zone === 'exile') ctx.last.push(o); }
+      ctx.exiled = (ctx.exiled || []).concat(ctx.last); ctx.amount = ctx.last.length;
+      if (ctx.last.length) g.note(`    exile ${ctx.last.map(o => o.def.name).join(', ')}`);
+      return ctx.last.length > 0;
     }
     case 'opp_picks_mine': {
       // T326 (Wormfang Crab, read/exile.js): an opponent (the first living one) chooses one of this player's other permanents of that kind; it is

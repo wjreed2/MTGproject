@@ -86,7 +86,9 @@ function nounList(seg, rd) {
   // "… ability from an artifact or enchantment source"
   let from = null;
   // (T326 Interdict: "activated ability from an artifact, creature, enchantment, or land": the same, "source" unsaid)
-  seg = seg.replace(/ from an? ((?:[a-z]+)(?:,? (?:or )?[a-z]+)*)(?: source)?$/, (m, t) => { from = t.split(/,? or |, /).map(x => x.trim()); return ''; });
+  const fromList = (m, t) => { from = t.split(/,? or |, /).map(x => x.trim()); return ''; };
+  if (/ from an? [a-z ,]+ source$/.test(seg)) seg = seg.replace(/ from an? ((?:[a-z]+)(?:,? (?:or )?[a-z]+)*) source$/, fromList);
+  else seg = seg.replace(/ from an? ((?:[a-z]+)(?:,? (?:or )?[a-z]+)*)$/, fromList);
   if (from && from.some(t => !TYPES.includes(t.replace(/^non/, '')) && t !== 'colorless')) return false;   // (T214: "a noncreature source", Dissonant Wave)
   const parts = seg.split(/,? and\/or |, or |,? or |, /).map(s => s.trim()).filter(Boolean);
   // a piece with no noun takes the next piece's ("instant or sorcery spell", "activated or triggered ability")

@@ -2405,6 +2405,8 @@ SPECIAL.echo = (def, lines) => {
     const m = /^echo\s*((?:\{[^}x]+\})+)\.?$/i.exec(l.trim());
     if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), n: 1 };
   }
+  // T326 (Rakdos Headliner): "Echo—Discard a card." (cards.js: the upkeep's payment is a discard)
+  for (const l of lines) if (/^echo\s*[—–-]\s*discard a card\.?$/i.test(l.trim().replace(/\s*\(.*\)\s*$/, ''))) return { param: null, restriction: null, cost: null, discard: 1, n: 1 };
   const p = String(def.keywords.get('echo') || '').trim();
   if ((def.kwStub || unnamed(lines, /^echo\b/i)) && MANA.test(p)) return { param: null, restriction: null, cost: p.toUpperCase(), n: 1 };
   return { unread: lines.find(l => /^echo\b/i.test(l)) || '(no printed line)' };

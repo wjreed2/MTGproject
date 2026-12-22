@@ -2721,7 +2721,14 @@ function keywordTriggers(def) {
   // P51: echo's cost from read/keyword.js (rdKw.echo.cost, mana only); an unread "Echo—Discard a card." keeps its old play
   if (kw.has('echo')) {
     const re = require('./read/keyword').kw1(def, 'echo');
-    const cost = re ? parseCost(re.cost) : kw.get('echo') ? parseCost(kw.get('echo')) : def.cost;
+    const cost = re && re.discard ? null : re ? parseCost(re.cost) : kw.get('echo') ? parseCost(kw.get('echo')) : def.cost;
+    // T326 (Rakdos Headliner, read/keyword.js echo discard): "Echo—Discard a card": paid by discarding one (the person is asked; the AI pays with a card in hand)
+    if (re && re.discard) add('upkeep', null, 'Echo', (g, ctx) => !ctx.src.echoDone && ctx.src.zone === 'battlefield', (g, ctx) => { ctx.src.echoDone = true; const src = ctx.src;
+      if (src.zone !== 'battlefield') return;
+      const pay = g.you.hand.length > 0 && (!g.pilot.chooseMayPay || g.pilot.chooseMayPay(g, { src }, { mana: 'discard a card (echo)' }));
+      const c = pay ? (g.pilot.chooseDiscard(g, 1) || [])[0] : null;
+      if (c && c.zone === 'hand') { g.discard(c); g.note(`    discard ${c.def.name} (echo) for ${src.def.name}`); } else { g.note('    echo not paid'); g.sacrifice(src); } });
+    else
     add('upkeep', null, 'Echo', (g, ctx) => !ctx.src.echoDone && ctx.src.zone === 'battlefield', (g, ctx) => { ctx.src.echoDone = true; payOrSacrifice(g, ctx.src, cost, 'echo'); });
   }
   // Modular N (702.43a): enters with N +1/+1 counters (Game#move); "When this permanent is put into a graveyard from the

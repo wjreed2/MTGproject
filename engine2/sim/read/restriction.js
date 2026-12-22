@@ -454,7 +454,8 @@ function kwsFor(e, a) {
   const k = e && e.op === 'restriction' && (e.restriction_kind || (/^(?:this creature|it|~) can'?t be blocked (?:this turn )?except by /i.test(String(e.text || '').trim()) ? 'other' : null));
   if (!k) return null;
   if (k === 'must_block' && HORDE_BLOCK.test(lc(a && a.text).trim()) && /^you choose how those creatures block\.?$/.test(lc(e.text).trim())) return ['must_block'];   // trip3 (Brutal Hordechief)
-  const t = lc(e.text || (a && a.text));
+  // (T326 Blinding Flare: the data's words are only the subject, "Any number of target creatures": the ability's sentence says what)
+  const t = lc(/^(?:any number of|up to (?:one|two|three|four|five|x)|one|two|three|four|five|x) target creatures?$/i.test(String(e.text || '').trim()) ? (a && a.text) || e.text : (e.text || (a && a.text)));
   // "can block an additional creature each combat" / "… N additional creatures" / "can block any number of creatures" (509.1a):
   // Table#blockCap, any restriction kind the IR gave it (Iona's Blessing: other).
   { const xb = blockMore(t + ' ' + lc(a && a.text)); if (xb && /can block (an|one|two|three|\d+) additional creatures?|can block any number of creatures/.test(t)) return [xb]; }

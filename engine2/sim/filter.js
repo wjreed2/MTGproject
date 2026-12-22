@@ -675,7 +675,7 @@ function interpretText(text) {
   { const reDh = new RegExp("\\bthat (?:doesn'?t|don'?t) have (" + KW96 + '(?:(?:,? (?:or|and)|,) ' + KW96 + ')*)\\b', 'g'); let mm;
     while ((mm = reDh.exec(rest))) { const ks = mm[1].split(/,? (?:or|and) |, /); preds.push((g, o, src, ref) => !ks.some(k => kwOf(g, o, k, ref))); }
     rest = rest.replace(reDh, ' '); }
-  const kwNo = /\bwithout (flying|haste|defender)\b/g;
+  const kwNo = /\bwithout (flying|haste|defender|shadow)\b/g;   // (T326 Stronghold Overseer: shadow)
   while ((m = kwNo.exec(key))) { const k = m[1]; preds.push((g, o, src, ref) => !kwOf(g, o, k, ref)); }
   rest = rest.replace(kwNo, ' ');
   { const reKw = new RegExp('(?:^|\\s)(?:with )?(' + KW96 + ')(?=\\s|$)', 'g'); let mm;
@@ -2541,6 +2541,7 @@ function evalRd(g, rd, ctx, src) {
     case 'evt_pow_gt_self': { const d = evtPowGap(g, ctx, src); return d == null ? null : d > 0; }   // T326 (Drizzt Do'Urden)
     case 'no_life_way': return ctx ? !(ctx.lifeLost > 0) : null;   // c5 (Blitzwing): the life the lose_life before it really took
     case 'total_power': return g.bf.filter(o => g.isCreature(o) && !o.phasedOut && (!rd.atk || o.attacking)).reduce((n, o) => n + Math.max(0, g.chars(o).power), 0) >= rd.n;
+    case 'exploited_that': { const d = ctx && ctx.evt && ctx.evt.obj; return !!(d && src && d.exploitedBy === src); }   // T326 (Silumgar Scavenger)
     case 'ctl_since_turn': return src ? src.zone === 'battlefield' && !src.sick : undefined;   // T326 (Rocket Launcher)
     case 'hand_at_start': { if (!g.table) return undefined; const r = g.handAtStart, n = r && r.key === g.table.turnId() ? r.n : 0; return rd.none ? n === 0 : n > 0; }   // T326 (Mindstorm Crown: Table#_beginTurn)
     case 'that_opp_speed_max': { const h = thatOppOfPick(g, ctx); if (!h) return ctx ? false : undefined; const T = g.table; return (T ? T.games.filter(x => x !== h && !x.eliminated) : []).every(x => (h.speed || 0) > (x.speed || 0)); }   // T326 (Spikeshell Harrier)

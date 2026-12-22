@@ -571,6 +571,8 @@ const READ = [
   // K8 celebration: "if / as long as two or more nonland permanents entered the battlefield under your control this turn"
   [/^(?:if|as long as) (\w+) or more nonland permanents entered the battlefield under your control this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'entered', n: num(m[1]), kinds: ['nonland permanent'] })],
   // K8 infusion: "as long as you gained life this turn" (Thornfist Striker), "unless you gained life this turn" (Tragedy Feaster)
+  // T326 (Silumgar Scavenger): "if it exploited that creature" (the creature the dies trigger is about was its exploit's sacrifice: Game EXPLOIT_REC exploitedBy)
+  [/^if it exploited that creature$/, () => ({ k: 'exploited_that' })],
   // T326 (Rocket Launcher): "Activate only if you've controlled this artifact continuously since the beginning of your most recent turn"
   // (summoning sickness's own test, 302.6, for any permanent: obj.sick, cleared at its controller's untap step)
   [/^(?:activate only )?if you'?ve controlled this (?:artifact|creature|permanent|land|enchantment) continuously since the beginning of your most recent turn$/, () => ({ k: 'ctl_since_turn' })],

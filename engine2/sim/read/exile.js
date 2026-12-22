@@ -269,6 +269,10 @@ function classify(e, rd, w, at, def, a) {
   // (Never Happened, Psychic Intrusion, Covetous Urge), "… You choose a nonland card from it or a card from their graveyard.
   // Exile that card" (Agonizing Remorse): one card, chosen by this ability's controller among that player's hand (nonland)
   // and graveyard (`gy` 'nonland' | 'any'), no target (form 'hand_gy'; "that card" after it is the card: ctx.last)
+  // T326 (Shadows' Verdict): "Exile all creatures and planeswalkers with mana value 3 or less from the battlefield and all creature and
+  // planeswalker cards with mana value 3 or less from all graveyards." (effects.js 'bf_gy_all': every player's, at once)
+  { const m = /^exile all ([a-z]+)s and ([a-z]+)s with mana value (\d+) or (less|greater) from the battlefield and all \1 and \2 cards with mana value \3 or \4 from all graveyards$/.exec(w);
+    if (m && ['creature', 'planeswalker', 'artifact', 'enchantment', 'land'].includes(m[1]) && ['creature', 'planeswalker', 'artifact', 'enchantment', 'land'].includes(m[2])) return set('bf_gy_all', { kinds: [m[1], m[2]], mv: +m[3], mvOp: m[4] === 'less' ? '<=' : '>=' }); }
   // T326 (Wormfang Crab): "When this creature enters, an opponent chooses a permanent you control other than this creature and exiles
   // it": one of this player's other permanents, an opponent choosing (effects.js 'opp_picks_mine'; the leaves ability's return is the link)
   { const m = /^(?:when (?:this creature|~) enters, )?an opponent chooses an? (permanent|creature|artifact|enchantment|land) you control other than (?:this creature|~) and exiles it$/.exec(w);
