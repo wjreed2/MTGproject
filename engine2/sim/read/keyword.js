@@ -2073,10 +2073,21 @@ SPECIAL.heal = (def) => {
   const regen = def.keywords && def.keywords.has('regenerate') && !SPECIAL.regenerate(def).unread;   // read now, as heal is (parse)
   // (T326 Wolverine, Fierce Fighter: its damage replacement is read/replacement.js dmg_heal, Game#markDamage)
   const HEAL_REP = /^if damage would be dealt to [^,]+, instead that damage is dealt, but all other damage already dealt to (?:him|her|it|them) is healed\.?$/i;
-  for (const l of ls) if (!HEAL_REP.test(l) && !(regen && REGEN_WORD.test(l.replace(/\([^)]*\)/g, ' ')) && !HEAL_WORD.test(l.replace(/\([^)]*\)/g, ' ')))) return { unread: l.slice(0, 160) };
+  const SAVE = require('./remove_counter');   // c5c34c (Dr. McCoy, Surly Surgeon: Game#counterSave heals it)
+  for (const l of ls) if (!HEAL_REP.test(l) && !(SAVE.SAVE_RE.test(l.toLowerCase()) && SAVE.counterSaveOf(def)) && !(regen && REGEN_WORD.test(l.replace(/\([^)]*\)/g, ' ')) && !HEAL_WORD.test(l.replace(/\([^)]*\)/g, ' ')))) return { unread: l.slice(0, 160) };
   return { param: null, restriction: null, cost: null, n: ls.length };
 };
 DONE.push('heal');
+// c5c34c: the data's keyword 'face a dilemma' (Star Trek) is the reminder "(You face a dilemma as you choose one or more modes for a
+// spell or ability.)": Game#faceDilemma counts it; the abilities that care ("whenever you face a dilemma", "if you faced a dilemma this
+// turn") are read by their own parts. Read when every printed line naming it is one of those or the reminder.
+SPECIAL['face a dilemma'] = (def) => {
+  const ls = String(def.text || '').split('\n').map(l => l.trim()).filter(l => /\bdilemma\b/i.test(l));
+  const ok = l => { const x = l.replace(/\s*\(you face a dilemma as you choose one or more modes for a spell or ability\.\)/i, '').trim(); return !x || /^whenever you face a dilemma, /i.test(x) || /^at the beginning of each end step, if you faced a dilemma this turn, /i.test(x) || /^at the beginning of your end step, create [^.]+ for each dilemma you've faced this turn\.$/i.test(x); };
+  if (!ls.length || !ls.every(ok)) return { unread: ls.find(l => !ok(l)) || '(no printed line)' };
+  return { param: null, restriction: null, cost: null, n: ls.length };
+};
+DONE.push('face a dilemma');
 // K4: firebending N (702.189? "Whenever this creature attacks, add N {R}. This mana lasts until end of combat."): rd.param N,
 // or "Firebending X, where X is <amount>" rd.x the amount's words (read/amount.js must read them; filter.quantity counts
 // them as the trigger resolves). Game#kwParams reads rd.param / rd.x only. Any other wording is unread.

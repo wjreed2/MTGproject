@@ -147,6 +147,8 @@ function fits(g, sh, src, rec, combat, n) {
   if (rd.both) { const me = sh.temp ? sh.toObj : rd.to.k === 'host' ? sh.obj && sh.obj.attachedTo : sh.obj; return !!me && (rec.obj === me || src === me); }
   // c5 (Bronze Horse, from.targetsIt): "spells that target it": the spell dealing it aims at the recipient (its stack item's ctx.picked)
   if (rd.from && rd.from.targetsIt && !spellAims(g, src, rec.obj)) return false;
+  // c5c34c (Well-Laid Plans, from.shareColour): the creature dealing it and the creature dealt it share a colour (another creature: not itself)
+  if (rd.from && rd.from.shareColour) { const o = rec.obj; if (!o || !src || o === src || !src.def) return false; const sc = coloursOf(src), oc = coloursOf(o); if (!sc.some(c => oc.includes(c))) return false; }
   return toFits(g, sh, rec) && fromFits(g, sh, src);
 }
 function spellAims(g, src, o) {
@@ -190,6 +192,7 @@ function redirectTo(g, sh, src, rec) {
   if (r === 'host') return o && o.attachedTo && o.attachedTo.zone === 'battlefield' ? { obj: o.attachedTo } : null;
   if (r === 'you') return { pl: sh.h };
   if (r === 'source_ctl') return src ? { pl: ctlOf(g, src) } : null;
+  if (r === 'source') return src && src.zone === 'battlefield' ? { obj: src } : null;   // c5c34c (Shield Dancer): to the source itself
   if (r === 'host_ctl') { const c = rec.obj || (o && o.attachedTo); return c ? { pl: ctlOf(g, c) } : null; }
   if (r === 'target' || r === 'chosen') { const t = sh.redirectObj || (o && o.chosenPermanent); return t && t.zone === 'battlefield' ? { obj: t } : sh.redirectPl ? { pl: sh.redirectPl } : null; }
   return null;

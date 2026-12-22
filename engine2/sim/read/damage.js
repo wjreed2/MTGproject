@@ -601,10 +601,15 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     // enchanted creature instead.": the Aura's own shield, sent to what it enchants: prevent.js redirectTo 'host')
     const ho = sh && sh.redirect === 'host' && !sh.once && !sh.pool && a.kind === 'triggered' && /^when this aura enters, all damage that would be dealt this turn to you and permanents you control is dealt to enchanted creature instead\.?$/.test(lc(a.text || '').trim());
     if (sh && sh.mirror && sh.dur === 'turn' && !(a.effects || []).some(x => x && x.op === 'prevent_damage')) { if (e.condition && /^the next time a source of your choice would deal damage to you this turn$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; rd.form = 'shield'; Object.defineProperty(rd, 'pv', { value: Object.assign(sh, { form: 'shield' }), enumerable: false, configurable: true, writable: true }); return rd; }   // T326 (Eye for an Eye: read/prevent_damage.js mirror)
+    // c5c34c (Turn the Tables): "All combat damage that would be dealt to you this turn is dealt to target attacking creature instead.":
+    // a spell's shield of the turn to one target attacking creature (prevent.js redirect 'target', the effect's own aim)
+    const tt = sh && sh.redirect === 'target' && !sh.once && !sh.pool && !sh.from && def && def.isPermanent === false && /^all combat damage that would be dealt to you this turn is dealt to target attacking creature instead\.?$/.test(lc(a.text || '').trim());
+    // c5c34c (Soltari Guerrillas): the data's condition is the shield's own "The next time this creature would deal combat damage …" head
+    if (sh && sh.once && e.condition && /^the next time this creature would deal (?:combat )?damage\b/i.test(String(e.condition.text || '').trim()) && lc(a.text || '').includes(lc(e.condition.text).trim())) rd.condRead = true;
     // (T326 Kor Chant: "All damage that would be dealt this turn to target creature you control by a source of your choice is dealt to
     // another target creature instead": the shield's redirect, the chosen source's damage for the turn)
     const kc = sh && sh.redirect === 'target' && sh.redirectOther && sh.from && sh.from.chosen && /^all damage that would be dealt this turn to target creature you control by a source of your choice is dealt to another target creature instead\.?$/.test(lc(a.text || '').trim());
-    if (sh && sh.redirect && (sh.once || sh.pool || (sh.from && sh.from.target) || co || ho || kc) && sh.dur === 'turn') {
+    if (sh && sh.redirect && (sh.once || sh.pool || (sh.from && sh.from.target) || co || ho || tt || kc) && sh.dur === 'turn') {
       const sib = [];
       (function walk(l) { for (const x of l || []) { if (!x) continue; if (x.op === 'prevent_damage') sib.push(x); walk(x.sub); walk(x.then); walk(x.else); } })(a.effects);
       const pv = sib.map(x => PD.read(x, a, def)).find(r => r && r.form === 'shield' && r.redirect === sh.redirect);
@@ -776,6 +781,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   else if (/\bto each opponent who controls more lands than you(?: equal to the difference)?$/.test(toW.trim()) && /^(?:equal to )?the difference$/.test(nf)) { rd.to = 'each'; rd.each = { perms: null, players: 'opps_more_lands' }; rd.amount = 'land_diff'; if (e.condition && /^(?:each opponent )?who controls more lands than you$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }
   else if (/\bto each player who (?:doesn't|does not) have max speed$/.test(toW.trim())) { rd.to = 'each'; rd.each = { perms: null, players: 'not_max_speed' }; if (e.condition && /^each player who (?:doesn't|does not) have max speed$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }
   else if (/\bto each player who chose that number$/.test(toW.trim()) && /\bdeterm\w* the highest and lowest numbers\b/.test(at)) { rd.to = 'each'; rd.each = { perms: null, players: 'bid_high' }; rd.ownQual = true; }
+  // c5c34c (Sorrow's Path): "it deals 2 damage to you and each creature you control" filed as two effects, the second "to you" with each
+  // creature you control as its object: that one is the creatures (the first is you)
+  else if (who === 'you' && o.all && types.length === 1 && types[0] === 'creature' && o.controller === 'you' && !String(e.text || '').trim() && /\bdamage to you and each creature you control\b/.test(at)) { rd.to = 'each'; rd.each = { perms: Object.assign({}, o, { all: undefined }), players: null }; }
   else if (who === 'you' || /^ ?(?:to )?you$|\bdamage to you\b/.test(toW) && !/\byou and\b|\bto you or\b/.test(toW)) rd.to = 'you';
   // (T47, Viseling / Iron Maiden: "at the beginning of each opponent's upkeep, … deals X damage to that player" is the event's
   // player, not each opponent, whatever the data's who says; as Sulfuric Vortex below)
@@ -831,6 +839,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     // T326 (Earthbind): "When this Aura enters, if enchanted creature has flying, this Aura deals 2 damage to that creature": the host
     if (rd.it === 'evt' && /\bto that creature\b/.test(toW) && /^when this aura enters, if enchanted creature has [a-z ]+, this aura deals \w+ damage to that creature\b/.test(lc(a && a.text))) rd.it = 'host';
     if (rd.mayCtl && rd.it === 'evt' && /\bto it\b/.test(toW) && a && a.kind === 'activated' && (a.effects || []).filter(x => x && x.target && x.target.n_targets === 1).length === 1) rd.it = 'picked';   // (e2 Requiem Monolith: the ability's one target)
+  } else if (/^\s*to each of those creatures$/.test(toW) && /^x target attacking creatures become blocked\. (?:~|[^.]+) deals 1 damage to each of those creatures\.?/.test(lc(String(a && a.text || '')).replace(/^cast this spell only during the declare blockers step\.\s*/, ''))) {
+    rd.to = 'it'; rd.it = 'last';   // c5c34c (Choking Vines): the creatures the become-blocked before it touched (effects.js ctx.last)
   } else {
     // a target
     // a subtype the data already holds ("target Spirit creature", Nine-Ringed Bo: object.sub) is the filter's, not a kind
