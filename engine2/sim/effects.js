@@ -1190,6 +1190,7 @@ function csFits(rd, it, g, ctx) {
     if (rd.hasX && !(d.cost && d.cost.x)) return false;
     if (rd.notFromHand && it.obj.castFrom === 'hand' && !it.obj.isCopy) return false;
     if (rd.namesExiled) { const src = ctx && ctx.src, names = new Set(src ? (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === src)).map(o => o.def.name) : []); if (!String(d.name).split(' // ').concat(d.name).some(n => names.has(n))) return false; }   // c5c34c (Grimoire Thief)
+    if (rd.secondTurn) { const h = it.obj.home || g, k = h.table ? h.table.turnId() : h.turnKey; if (!(it.obj.tableNthKey === k && it.obj.tableNth === 2)) return false; }   // c5c34c (Second Guess: Game#cast tableNth)
     if (rd.chosenName) { const nm = ctx && ctx.src && ctx.src.chosenName; if (!nm || (d.name !== nm && !String(d.name).split(' // ').includes(nm))) return false; }   // T326: Declaration of Naught
   } else if (it.kind === 'ability') {
     const ab = rd.abilities;
@@ -23288,6 +23289,9 @@ function runList0(g, list, ctx) {
       // "Otherwise" is the other arm of the condition just before it.
       const otherwise = RB.isOtherwise(e.condition);
       const r = ctx.mayPay && ctx.mayPay.paid && RB.isDid(e.condition, ['you', 'they']) ? true
+        // c5c34c (Gaea's Liege: "Target land becomes a Forest until this creature leaves the battlefield"): the duration is the change's own
+        // (read/change_type.js dur 'while_src'), not a test
+        : e.op === 'change_type' && e.rd && e.rd.dur && e.rd.dur.k === 'while_src' && /^until (?:this [a-z]+|~) leaves the battlefield$/i.test(String(e.condition.text || '').trim()) ? true
         : adaptFreeNow(g, e, ctx) ? true   // T36: Biomancer's Familiar's mark (rd.form 'adapt_free'): this adapt as though no counters
         // (T326, Binding Negotiation: "You may choose a nonland card from it. If you do, they discard it. Otherwise, …": the arm
         // before is "you may … if you do": "otherwise" is whether it was done (a yes with nothing to choose is not done))

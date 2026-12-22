@@ -87,6 +87,7 @@ function fits(o, f, x) {
   if (f.subs && !f.subs.some(sb => (d.subLc || []).includes(sb))) return false;
   if (f.colours) { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }; if (!f.colours.some(c => (d.colors || []).includes(C[c]))) return false; }
   if (f.notTypes && f.notTypes.some(has)) return false;
+  if (f.notColour && (d.colors || []).includes({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[f.notColour])) return false;   // c5c34c (Redcap Melee: "a nonred permanent")
   if (f.mvMax != null && (d.mv || 0) > (f.mvMax === 'x' ? (x == null ? 0 : x) : f.mvMax)) return false;
   if (f.mvMin != null && (d.mv || 0) < (f.mvMin === 'x' ? (x == null ? 0 : x) : f.mvMin)) return false;
   if (f.colour) { const cs = (d.colors || []).length; const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };

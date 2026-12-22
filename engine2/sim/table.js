@@ -946,6 +946,16 @@ class Table {
     const out = [];
     // T326 (Flooded Woodlands, read/restriction.js attack_sac): a land sacrificed per lock for each attacker of its colour, paid as
     // attackers are declared (508.1g/h); one its controller can't or won't pay for does not attack
+    // c5c34c (Leviathan, cards.js def.selfAtkSac): "can't attack unless you sacrifice two Islands": its own cost, paid as it is declared
+    { const kept = [];
+      for (const a of attackers) { const sa = !a.neutered && a.def.selfAtkSac; if (!sa) { kept.push(a); continue; }
+        const ls = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.hasSub(g, o, sa.sub));
+        const pay = ls.length >= sa.n && (!g.isHuman || !g.pilot.chooseMay || g.pilot.chooseMay(g, `sacrifice ${sa.n} ${sa.sub}s for ${a.def.name} to attack`, a) !== false);
+        if (!pay) { g.note(`  ${a.def.name} does not attack: ${sa.n} ${sa.sub}s not sacrificed`); if (g.attackPlan) g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
+        const picks = (g.pilot.chooseSacrifice(g, ls, sa.n, a) || []).filter(o => ls.includes(o)).slice(0, sa.n); for (const o of ls) { if (picks.length >= sa.n) break; if (!picks.includes(o)) picks.push(o); }
+        g.note(`  sacrifice ${picks.map(o => o.def.name).join(', ')} for ${a.def.name} to attack`); for (const o of picks) g.sacrifice(o);
+        kept.push(a); }
+      attackers = kept; }
     const sacLs = this.locksOn(g).filter(x => x.l.kind === 'attack_sac');
     if (sacLs.length) {
       const kept = [];
@@ -1294,7 +1304,7 @@ class Table {
     }
     // "This creature can't be blocked by creatures with power N or less" (Elegant Edgecrafters, Rust-Shield Rampager): printed on the attacker.
     { const n = attacker.neutered ? null : RS.rdr(attacker.def).blockedPowerLe; if (n != null && dg.chars(blocker).power <= n) return false; }
-    if (a.has('flying') && !b.has('flying') && !b.has('reach')) return false;
+    if (a.has('flying') && !b.has('flying') && !b.has('reach') && !(blocker.def.reachVs && F.hasSub(ag, attacker, blocker.def.reachVs))) return false;   // (c5c34c Dragon Hunter: def.reachVs)
     // "This creature can block only creatures with flying." (Departed Soulkeeper, Cloud Sprite)
     if (!a.has('flying') && RS.rdr(blocker.def).blockOnlyFliers) return false;
     if (!a.has('flying') && this.onlyFliersWhy(dg, blocker)) return false;   // T49: Dense Canopy / Chaosphere, Stratus Walk's host
@@ -1337,7 +1347,7 @@ class Table {
   cantBlockWhy(dg, b, ag, a) {
     const A = ag.chars(a).keywords, B = dg.chars(b).keywords;
     if (!A.has('flying')) { const w = this.onlyFliersWhy(dg, b); if (w) return ` (${w})`; }
-    if (A.has('flying') && !B.has('flying') && !B.has('reach')) return ' (it has flying)';
+    if (A.has('flying') && !B.has('flying') && !B.has('reach') && !(b.def.reachVs && F.hasSub(ag, a, b.def.reachVs))) return ' (it has flying)';
     for (const k of ['unblockable', 'shadow', 'horsemanship', 'fear', 'intimidate']) if (A.has(k) && (k === 'unblockable' || !this.canBlock(dg, b, ag, a))) return ` (${k === 'unblockable' ? "it can't be blocked" : k})`;
     { const w = RKW.walkBlocked(dg, a.def, A, this.walkOk(dg)); if (w) return ` (${w})`; }
     if (b.tapped) return ' (tapped)';

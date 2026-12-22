@@ -457,6 +457,7 @@ function interpretText(text) {
   eat(/\b(?:a player'?s|their|your) first instant or sorcery spell each turn\b/g, (g, o) => (o.def.types.has('instant') || o.def.types.has('sorcery')) && ((o.home || g).you.instSorcSpellsThisTurn || 0) === 1);
   // (Nev, the Practical Dean: "your first spell with {X} in its mana cost each turn": the castLog's X spells this turn, this the first)
   eat(/\b(?:(?:a player'?s|their|your) )?first spell with \{x\} in its mana cost(?: each turn)?\b/g, (g, o) => { if (!(o.def.cost && o.def.cost.x)) return false; const L = ((o.home || g).you.castLog || []).filter(c => c.def && c.def.cost && c.def.cost.x); return L.length === 1 && (!L[0].obj || L[0].obj === o); });
+  eat(/\bthat'?s the second spell cast this turn\b/g, (g, o) => { const h = o.home || g, k = h.table ? h.table.turnId() : h.turnKey; return o.tableNthKey === k && o.tableNth === 2; });   // c5c34c (Second Guess: Game#cast tableNth)
   eat(/\b(?:a player'?s|their|your) second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);
   eat(/\b(?:a player'?s|their|your) first spell during each opponent'?s turn\b/g, (g, o) => { const h = o.home || g, T = g.table; return !!T && T.active !== h && (h.you.spellsThisTurn || 0) === 1; });
   // T326 (The Fifth Doctor): "that didn't attack or enter this turn": neither attacked (obj.attackedKey) nor entered this turn
@@ -737,6 +738,9 @@ function interpretText(text) {
   // "exile target creature an opponent controls with greater power" (Éowyn, Fearless Knight): greater than the source's, now
   // T326 (Triumph of Gerrard): "target creature you control with the greatest power": the greatest (or tied for it) among the creatures
   // its controller controls (the filter's own controller words say whose)
+  // c5c34c (Culling Scales: "destroy target nonland permanent with the lowest mana value"): the lowest (or tied for it) among every
+  // nonland permanent on the battlefield
+  eat(/\bwith the lowest mana value\b/g, (g, o) => { const all = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(x => !x.phasedOut && (x.home || h) === h && !x.def.isLand)); return all.length > 0 && all.every(x => (x.def.mv || 0) >= (o.def.mv || 0)); });
   eat(/^with the greatest power$/g, (g, o) => { const h = o.home || g; if (!h.isCreature(o)) return false; const p = h.chars(o).power; return h.bf.filter(x => (x.home || h) === h && h.isCreature(x)).every(x => h.chars(x).power <= p); });
   // c5 (Favor of the Mighty: "Each creature with the greatest mana value has protection from each color."): the greatest (or tied
   // for it) among every creature on the battlefield (a permanent's mana value is its card's, 202.3)
@@ -2803,6 +2807,7 @@ function evalRd(g, rd, ctx, src) {
     case 'exiled_n': { if (!src) return undefined; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src).length >= rd.n; }
     // c5c34c (Animate Artifact "As long as enchanted artifact isn't a creature, it's an artifact creature …"): judged on the host's own
     // printed types, not on what this effect makes it (else it would switch itself off)
+    case 'self_atk_sac': { const h = (src && src.home) || g; const can = h.bf.filter(o => !o.phasedOut && (o.home || h) === h && hasSub(h, o, rd.sub)).length >= rd.n; return rd.pos ? can : !can; }   // c5c34c (Leviathan): the restriction holds while the cost can't be paid
     case 'host_noncr': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const d0 = h.shape ? h.shape.def0 : h.def; return !(d0.types && d0.types.has && d0.types.has('creature')); }
     case 'host_tapped': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; return rd.neg ? !h.tapped : !!h.tapped; }
     case 'top_colour': { const c = g.you.library[0]; return !!c && (c.def.colors || []).includes(rd.c); }

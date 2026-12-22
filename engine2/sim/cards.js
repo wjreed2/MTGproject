@@ -676,6 +676,12 @@ function buildDef(entry) {
     // Chimera) is the card's lure, as Elvish Bard's is filed (read/restriction.js selfLureStatic; Table#lures)
     { const RSL = require('./read/restriction'), lu = def.abilities.filter(a => RSL.selfLureStatic(a));
       if (lu.length) { def.abilities = def.abilities.filter(a => !lu.includes(a)); def.restrictions = def.restrictions.concat(lu.map(a => ({ kind: 'must_block', text: a.text }))); } }
+    // c5c34c (Dragon Hunter): "This creature can block Dragons as though it had reach." filed as a reach grant with a condition: a block
+    // exception against attackers of that subtype (def.reachVs; Table#canBlock / #cantBlockWhy, pilot.js), the static dropped
+    { const RV = /^this creature can block ([a-z]+?)s as though it had reach\.?$/i, rv = def.abilities.filter(a => a && a.kind === 'static' && RV.test(String(a.text || '').trim()));
+      if (rv.length) { def.reachVs = RV.exec(String(rv[0].text).trim())[1].toLowerCase(); def.abilities = def.abilities.filter(a => !rv.includes(a)); } }
+    // c5c34c (Leviathan): "This creature can't attack unless you sacrifice two Islands." (Table#payAttackTax: paid as attackers are declared)
+    { const sm = /(?:^|\n)this creature can'?t attack unless you sacrifice (two|three|four) ([a-z]+)s\.?(?: \(|$|\n)/i.exec(String(def.text || '')); if (sm) def.selfAtkSac = { n: { two: 2, three: 3, four: 4 }[sm[1].toLowerCase()], sub: sm[2].toLowerCase() }; }
     def.additional = (face.costs && face.costs.additional) || [];
     def.alternative = (face.costs && face.costs.alternative) || [];
     // c5 (Champion of the Path): "As an additional cost to cast this spell, behold a(n) <Sub> and exile it." also filed as a static
