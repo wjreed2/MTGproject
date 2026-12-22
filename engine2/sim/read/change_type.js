@@ -497,6 +497,13 @@ function readAbility(a, def) {
         continue;
       }
     }
+    // e3 (Vision Charm): "Choose a land type and a basic land type. Each land of the first chosen type becomes the second chosen type
+    // until end of turn.": both chosen as it resolves (the `choose` beside it is this one's), each such land's land types replaced (305.7;
+    // effects.js 'land_type_swap')
+    if (e.op === 'change_type' && /^each land of the first chosen type becomes the second chosen type until end of turn$/.test(own) && (() => { const al = []; walk(a.effects, x => al.push(x)); return al; })().some(x => x !== e && x.op === 'choose' && /^choose a land type and a basic land type\.?$/i.test(String(x.text || '').trim()))) {
+      const al = []; walk(a.effects, x => al.push(x));
+      for (const x of al) if (x !== e && x.op === 'choose' && /^choose a land type and a basic land type\.?$/i.test(String(x.text || '').trim())) { x.rdBy = 'change_type'; x.rd = { form: 'by', by: 'change_type' }; }
+      put(e, { form: 'land_type_swap', dur: { k: 'eot' }, _t: (a.text || '').length }); continue; }
     if (e.op === 'change_type' && /^(?:if it'?s suspected, )?it'?s no longer suspected$/.test(own)) { put(e, { form: 'unsuspect', condRead: true, _t: (a.text || '').length }); continue; }
     // T326 (Sparkshaper Visionary): "choose any number of target planeswalkers you control. Until end of turn, they become 3/3 …": the
     // pick step (its targets the shape after it acts on: effects.js 'pick_targets' ctx.last)

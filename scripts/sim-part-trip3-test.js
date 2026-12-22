@@ -4397,6 +4397,20 @@ row('Reversal of Fortune', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Vision Charm: lands of one chosen type become a chosen basic land type until end of turn");
+row('Vision Charm', () => {
+  const H = mk({ me: ['Vision Charm'], op: ['Island', 'Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), F = require('../engine2/sim/filter');
+  for (let i = 0; i < 2; i++) { const c = og.you.library.find(o => o.def.name === 'Island') || og.you.hand.find(o => o.def.name === 'Island'); if (c) og.move(c, 'battlefield'); }
+  const isl = og.bf.filter(o => o.def.name === 'Island');
+  let mid = null;
+  g.pilot.chooseModes = () => [1];
+  H.turn('me', { main1: () => { H.cast('me:Vision Charm', { keepTurn: true }); H.settle(); mid = isl.map(o => [F.hasSub(og, o, 'island'), ['plains', 'swamp', 'mountain', 'forest'].filter(t => F.hasSub(og, o, t))]); } });
+  check("the opponent's two Islands are another basic type this turn, no longer Islands", isl.length === 2 && mid.every(([i, o]) => !i && o.length === 1), [isl.length, mid, H.log(/Vision|chooses|Island/i, 6)]);
+  check('back to Islands after the turn', isl.every(o => F.hasSub(og, o, 'island')), null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

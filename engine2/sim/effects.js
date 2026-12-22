@@ -14232,6 +14232,24 @@ function shapeOp(g, e, ctx, rdOver) {
     (g.table || g).crossDirty = true; g.dirty();
     return true;
   }
+  // e3 (Vision Charm; read/change_type.js 'land_type_swap'): a land type and a basic land type chosen as it resolves; each land of the
+  // first becomes the second until end of turn, its other land types and their mana abilities gone (305.7). The AI takes the basic
+  // type its opponents have most lands of, and turns those into a basic type none of their lands has.
+  if (rd.form === 'land_type_swap') {
+    if (ctx.announcing) return false;
+    const BASIC = ['plains', 'island', 'swamp', 'mountain', 'forest'];
+    const all = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand);
+    const theirs = all.filter(o => g.isForeign(o));
+    const n = t => theirs.filter(o => F.hasSub(o.home || g, o, t)).length;
+    const first = BASIC.slice().sort((x, y) => n(y) - n(x))[0];
+    if (!first || !n(first)) { g.note('    no land of a type worth changing'); return false; }
+    const second = BASIC.filter(t => t !== first).sort((x, y) => n(x) - n(y))[0];
+    const hit = all.filter(o => F.hasSub(o.home || g, o, first));
+    g.note(`    chooses ${first} and ${second}: ${hit.length} land(s) become ${second}`);
+    for (const o of hit) LAY.add(g, o, { subs: { set: [second], kind: 'land' }, landSet: true, harm: true }, 'eot', ctx.src);
+    (g.table || g).crossDirty = true; g.dirty();
+    return hit.length > 0;
+  }
   if (rd.form !== 'shape') return ctx.announcing ? false : skip(g, ctx, e.op + ' not read: ' + String(rd.unread || e.text || ctx.abilityText || '').slice(0, 80));
   const sc = rd.scope, sp = rd.sp, src = ctx.src;
   const table = () => (g.table ? g.table.games : [g]).flatMap(h => h.bf);
