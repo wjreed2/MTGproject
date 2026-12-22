@@ -3758,5 +3758,23 @@ row("Tolarian Entrancer attacks op, op's Hill Giant blocks: at end of combat I c
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Grim Captain's Call: return a Pirate card from your graveyard to your hand, then do the same for Vampire, Dinosaur, and Merfolk");
+row("Grim Captain's Call: Kitesail Freebooter, Vampire Nighthawk, Raging Swordtooth, Merfolk Looter, Hill Giant in the graveyard: the four return, Hill Giant stays", () => {
+  const H = mk({ me: ["Grim Captain's Call", 'Kitesail Freebooter', 'Vampire Nighthawk', 'Raging Swordtooth', 'Merfolk Looter', 'Hill Giant', 'Swamp x20'], op: ['Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const gy = ['Kitesail Freebooter', 'Vampire Nighthawk', 'Raging Swordtooth', 'Merfolk Looter', 'Hill Giant'].map(n => H.put('me:' + n, 'graveyard'));
+  H.put("me:Grim Captain's Call", 'hand'); H.cast("me:Grim Captain's Call", { pool: ['B', 'C', 'C'] });
+  check('the four in hand; Hill Giant in the graveyard', gy.slice(0, 4).every(o => o.zone === 'hand') && gy[4].zone === 'graveyard', [gy.map(o => o.def.name + ':' + o.zone), H.log(/return|Call/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Grim Captain's Call: only Vampire Nighthawk in the graveyard: it returns, the rest find nothing", () => {
+  const H = mk({ me: ["Grim Captain's Call", 'Vampire Nighthawk', 'Swamp x20'], op: ['Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const vn = H.put('me:Vampire Nighthawk', 'graveyard');
+  H.put("me:Grim Captain's Call", 'hand'); H.cast("me:Grim Captain's Call", { pool: ['B', 'C', 'C'] });
+  check('Vampire Nighthawk in hand', vn.zone === 'hand', [vn.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
