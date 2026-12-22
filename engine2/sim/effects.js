@@ -17122,6 +17122,32 @@ function gyReturn(g, e, ctx) {
     ctx.handGyDone = true;
     return any;
   }
+  // e3 (Shrouded Lore; read/reanimate.js 'opp_choose_repeat'): the target opponent picks a card of this player's graveyard (the AI:
+  // the one worth least to this player); this player may pay the cost to have them pick again among the cards not yet chosen (the
+  // AI pays while it can and a better card is left); the last chosen card goes to the hand
+  if (rd.form === 'opp_choose_repeat') {
+    if (ctx.announcing) return false;
+    const tp = [].concat((ctx.picked && ctx.picked.get(e)) || []).find(x => x && x.game && x.game !== g) || (g.livingOpps ? g.livingOpps().filter(p => !p.dead)[0] : null);
+    const ch = tp ? seatGame(g, tp) : null, val = o => (g.pilot.cardValue ? g.pilot.cardValue(g, o) : 1) || 0;
+    const chosenSet = new Set(); let last = null;
+    for (let n = 0; n < 60; n++) {
+      const cs = g.you.graveyard.filter(o => !chosenSet.has(o));
+      if (!cs.length) break;
+      const pk = ch && ch.isHuman && ch.pilot.chooseCards ? (ch.pilot.chooseCards(ch, cs.slice(), 1, 'other_hand', `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a card in ${g.name}'s graveyard`) || [])[0] : cs.slice().sort((x, y) => val(x) - val(y))[0];
+      last = cs.includes(pk) ? pk : cs[0]; chosenSet.add(last);
+      g.note(`    ${ch ? ch.name : 'the opponent'} chooses ${last.def.name}`);
+      const rest = g.you.graveyard.filter(o => !chosenSet.has(o));
+      if (!rest.length) break;
+      const cost = parseCost(rd.cost), plan = g.planPay(cost);
+      if (!plan) break;
+      const yes = g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: rd.cost, life: 0 }) : rest.some(o => val(o) > val(last));
+      if (!yes) break;
+      g.pay(g.livePlan && g.pilot.chooseMayPay ? g.livePlan(cost, plan) : plan); g.note(`    pays ${rd.cost}: chosen again`);
+    }
+    ctx.last = [];
+    if (last && last.zone === 'graveyard' && g.you.graveyard.includes(last)) { g.move(last, 'hand'); ctx.last.push(last); g.note(`    puts ${last.def.name} into the hand`); return true; }
+    return false;
+  }
   // e3 (Split the Spoils; read/reanimate.js 'opp_pile'): the cards the exile before it took, in two piles (the AI evens them, the person
   // is asked); an opponent (the person names one) chooses the pile put into this player's hand (the AI: the one worth less to this
   // player), the other goes to the graveyard

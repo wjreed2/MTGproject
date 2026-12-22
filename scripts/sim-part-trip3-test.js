@@ -4105,6 +4105,20 @@ row('Blightreaper Thallid', () => {
     check('Blightsower Thallid dies: a second Saproling', !g.bf.some(x => /Thallid/.test(x.def.name)) && sap(g) === 2, H.bf('me'));
     check('Blightsower dies: no gaps', H.skips().length === 0, H.skips()); }
 });
+console.log('Shrouded Lore: the target opponent chooses a card in my graveyard; each {B} paid has them choose again among the others; the last to my hand');
+row('Shrouded Lore', () => {
+  const gy = ['Hill Giant', 'Gray Ogre', 'Serra Angel', 'Shivan Dragon'];
+  for (const [pool, many] of [['B', false], ['BBBB', true]]) {
+    const H = mk({ me: ['Shrouded Lore'].concat(gy), op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    for (const n of gy) H.put('me:' + n, 'graveyard');
+    H.put('me:Shrouded Lore', 'hand'); H.cast('me:Shrouded Lore', { pool });
+    const got = g.you.hand.filter(o => gy.includes(o.def.name)).map(o => o.def.name), picks = H.log(/ chooses (Hill Giant|Gray Ogre|Serra Angel|Shivan Dragon)$/), paid = H.log(/pays \{B\}: chosen again/).length;
+    check('Shrouded Lore ' + pool + ': one card to hand, the last chosen', got.length === 1 && picks.length === paid + 1 && picks[picks.length - 1].endsWith(got[0]), [got, picks]);
+    check('Shrouded Lore ' + pool + ': ' + (many ? 'pays to choose again' : 'no {B} left: one choice'), many ? paid >= 1 : paid === 0, picks);
+    check('Shrouded Lore ' + pool + ': no card chosen twice', new Set(picks.map(l => l.replace(/.* chooses /, ''))).size === picks.length, picks);
+    check('Shrouded Lore ' + pool + ': no gaps', H.skips().length === 0, H.skips());
+  }
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
