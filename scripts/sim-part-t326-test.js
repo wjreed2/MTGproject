@@ -30895,5 +30895,97 @@ row("Lodestone Needle: op's Hill Giant tapped with two stun counters; crafted: t
   check('Grizzly Bears explored: a nonland, a +1/+1 counter', p1c188(gb) === 1, [gb.counters, H.log(/explore/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 c5-split 10000-15000: "dealt damage this way" riders, "has convoke" cast triggers, start your engines!)
+console.log("Incinerate: 3 damage to any target; a creature dealt damage this way can't be regenerated this turn");
+row("Incinerate: op's Hill Giant (with a regeneration shield) takes 3 and isn't regenerated", () => {
+  const H = mk({ me: ['Incinerate'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'); hg.regenShields = 1; hg.regen = 1;
+  H.cast('me:Incinerate', { aim: 'op:Hill Giant' });
+  check('Hill Giant died (not regenerated)', hg.zone === 'graveyard', [hg.zone, H.log(/Incinerate|regenerat|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Incinerate: 3 to a player', () => {
+  const H = mk({ me: ['Incinerate'], op: [], op2: [] }, { ai: true, cards });
+  const l0 = H.G('op').you.life; H.cast('me:Incinerate', { aim: 'op' });
+  check('op lost 3', H.G('op').you.life === l0 - 3, [l0, H.G('op').you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Burn from Within: X damage to any target; a creature dealt damage loses indestructible this turn; if it would die this turn, exile it instead');
+row("Burn from Within X=4: op's Darksteel Myr-like indestructible Hill Giant loses indestructible and is exiled", () => {
+  const H = mk({ me: ['Burn from Within'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'), hg = H.put('op:Hill Giant'); op.addMod(hg, { kw: 'indestructible' }); op.dirty();
+  H.cast('me:Burn from Within', { aim: 'op:Hill Giant', x: 4 });
+  check('Hill Giant exiled', hg.zone === 'exile', [hg.zone, H.log(/Burn|indestructible|exile/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Huatli, Warrior Poet: +2 gain life equal to the greatest power; 0 a 3/3 Dinosaur with trample; -X X damage divided, creatures dealt damage can\'t block');
+row('Huatli: +2 gains 4 (Hill Giant); 0 makes a Dinosaur; -2 on Gray Ogre: it can\'t block', () => {
+  const H = mk({ me: ['Huatli, Warrior Poet', 'Hill Giant'], op: ['Gray Ogre', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), hu = H.put('me:Huatli, Warrior Poet'), hg = H.put('me:Hill Giant'), go = H.put('op:Gray Ogre'), gb = H.put('op:Grizzly Bears'); H.settle();
+  H.t.active = g; g.phase = 'main1';
+  const l0 = g.you.life;
+  g.activateLoyalty(hu, hu.def.loyaltyAbilities[0]); H.settle();
+  check('+2: gained 3 (Hill Giant power 3)', g.you.life === l0 + 3, [l0, g.you.life, H.log(/Huatli|gain/i, 4)]);
+  hu.used = {}; g.activateLoyalty(hu, hu.def.loyaltyAbilities[1]); H.settle();
+  const dn = g.bf.find(o => o.isToken && /Dinosaur/.test(o.def.name));
+  check('0: a 3/3 Dinosaur with trample', dn && g.chars(dn).power === 3 && g.hasKw(dn, 'trample'), H.bf('me'));
+  hu.used = {}; hu.counters.loyalty = 5;
+  const rec = hu.def.loyaltyAbilities[2];
+  g.pilot.chooseX = () => 1; g.pilot.chooseLoyaltyX = () => 1;
+  H.activate('me:Huatli, Warrior Poet', 2, { loyalty: true, aim: 'op:Grizzly Bears' });
+  const hit = [hg, go, gb].find(o => (o.damage || 0) > 0);   // (the AI's divided-damage pick: X=1 kills nothing of op's)
+  check('-X: 1 damage dealt to a creature', !!hit, [hg.damage, go.damage, gb.damage, H.log(/Huatli|damage/i, 6)]);
+  const atk = hit === hg ? gb : hg, hh = hit && (hit.home || (g.bf.includes(hit) ? g : op)), ah = atk === hg ? g : op;
+  check("the creature dealt damage can't block this turn", !!hit && !H.t.canBlock(hh, hit, ah, atk), hit && hit.def.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Kasla, the Broken Halo: convoke; flying, vigilance, haste; whenever you cast another spell that has convoke, scry 2, then draw');
+row('Kasla: another convoke spell cast: scry 2 then draw', () => {
+  const H = mk({ me: ['Kasla, the Broken Halo', 'Saint Traft and Rem Karolus', 'Stoke the Flames'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), k = H.put('me:Kasla, the Broken Halo');
+  check('flying, vigilance, haste', ['flying', 'vigilance', 'haste'].every(x => g.hasKw(k, x)));
+  const h0 = g.you.hand.length;
+  H.cast('me:Stoke the Flames', { aim: 'op' });
+  check('scried and drew one', H.log(/scry/i, 8).length >= 1 && g.you.hand.length === h0 + 1 - 0, [h0, g.you.hand.length, H.log(/Kasla|scry|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Saint Traft and Rem Karolus: becomes tapped: Human / Spirit / Angel by resolution count; cast a spell that has convoke: untap it');
+row('Saint Traft: attacks (tapped): a Human; a convoke spell untaps it', () => {
+  const H = mk({ me: ['Saint Traft and Rem Karolus', 'Stoke the Flames'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), st = H.put('me:Saint Traft and Rem Karolus'); st.sick = false;
+  let snap = null;
+  H.turn('me', { attack: [['me:Saint Traft and Rem Karolus', 'op']], main2: () => { const t1 = st.tapped; H.cast('me:Stoke the Flames', { aim: 'op', keepTurn: true }); snap = [t1, st.tapped]; } });
+  check('a 1/1 red Human token', g.bf.some(o => o.isToken && /Human/.test(o.def.name)), [H.bf('me'), H.log(/Saint Traft|token/i, 6)]);
+  check('tapped after the attack, untapped by the convoke spell', snap && snap[0] === true && snap[1] === false, [snap, H.log(/untap/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+const RKW_maxOff = (g, o) => { const r = (o.def.manaAbilities || []).concat(o.def.activated || []).find(q => /add \{R\}\{R\}/i.test(q.a.text || '')); return !!require('../engine2/sim/read/keyword.js').maxSpeedOff(g, o.def, r); };
+console.log('Endrider Catalyzer: start your engines!; max speed: {T}: add {R}{R}');
+row('Endrider Catalyzer: no mana ability below max speed; at 4: {R}{R}', () => {
+  const H = mk({ me: ['Endrider Catalyzer'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), e = H.put('me:Endrider Catalyzer'); e.sick = false;
+  check('speed starts at 1', g.speed === 1 || g.you.speed === 1, [g.speed, g.you.speed]);
+  const mana = () => (e.def.manaAbilities || []).concat(e.def.activated || []).filter(r => /add \{R\}\{R\}/i.test(r.a.text || ''));
+  check('its {R}{R} ability is a max speed ability', mana().length === 1, (e.def.manaAbilities || []).map(r => r.a.text));
+  check('not usable at speed 1', RKW_maxOff(g, e));
+  g.speed = 4; g.dirty();
+  check('usable at speed 4', !RKW_maxOff(g, e));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Gastal Thrillseeker: start your engines!; enters: 1 damage to target opponent, gain 1; max speed: deathtouch, haste');
+row('Gastal Thrillseeker: enters: op takes 1, I gain 1; speed goes up on my turn', () => {
+  const H = mk({ me: ['Gastal Thrillseeker'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), l0 = [g.you.life, H.G('op').you.life, H.G('op2').you.life];
+  H.cast('me:Gastal Thrillseeker', { aim: 'op' });
+  check('speed went to 2 (an opponent lost life on my turn)', g.speed === 2, [g.speed, H.log(/speed/i, 4)]);
+  check('an opponent took 1; I gained 1', g.you.life === l0[0] + 1 && (H.G('op').you.life + H.G('op2').you.life) === l0[1] + l0[2] - 1, [g.you.life, H.G('op').you.life, H.G('op2').you.life, H.log(/Gastal|damage|speed/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

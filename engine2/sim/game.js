@@ -4793,6 +4793,9 @@ class Game {
   _triggerCtx(q) {
     // a "this turn" trigger about one object ("Whenever that creature deals combat damage this turn", P24 turn_trigger bound):
     // only that object's events
+    // t326 (Gastal Thrillseeker): the data's spelled-out "Start your engines!" (a lifeloss trigger "on each of your turns; Max speed is 4"):
+    // the keyword's own speed rise runs instead (Game#damageOpp, 702.179); the audit skips it too (above)
+    if (q.rec && q.rec.a && /^start your engines!?\s*(?:\([^)]*\))?\s*$/i.test(String(q.rec.a.text || '').trim()) && q.src && RKW.kw(q.src.def, 'start your engines!')) return null;
     if (q.rec && q.rec.bound && !(q.evt && q.rec.bound.has(q.evt.obj))) return null;
     if (q.rec && q.rec.boundOpp && !(q.evt && q.evt.opp && q.evt.opp.game === q.rec.boundOpp)) return null;   // T16: "… to that player" (Great Train Heist)
     const x = this._exertGate(q);

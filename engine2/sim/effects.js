@@ -14611,6 +14611,9 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
     if (/^(?:they|those (?:creatures|permanents))\b/i.test(String(e.text || '').trim())) { const all = (ctx.last || []).filter(o => o && o.zone === 'battlefield' && isC(o)); if (all.length > 1) return all; }
     if (it.length) return it.slice(0, 1);
   }
+  // t326 (Incinerate: "A creature dealt damage this way can't be regenerated this turn."; Huatli, Warrior Poet: "Creatures dealt damage
+  // this way can't block this turn."): the creatures this resolution's damage was dealt to (dealDamage: ctx.dealtTo)
+  if (/^dealt damage this way$/i.test(String(f.text || '').trim()) || /^(?:an?y? creatures?|each creature|creatures) dealt damage this way\b/i.test(String(e.text || '').trim())) return ctx.announcing ? [] : [...new Set((ctx.dealtTo || []).filter(o => o && o.def && o.zone === 'battlefield' && isC(o)))];
   const any = Object.assign({}, f, { controller: null, all: null, text: sj.textTheirs ? null : sj.ftext != null ? sj.ftext : f.text });
   const theirs = f.controller === 'opp' || sj.theirs;
   // T80: "Creatures target opponent controls attack this turn if able. During that player's next untap step, creatures they
