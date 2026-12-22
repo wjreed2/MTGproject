@@ -3030,6 +3030,27 @@ row('Extinction: the type chosen as it resolves (Giant: two opponents\' Hill Gia
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('U.S.S. Farragut, Bold Explorer: landfall puts Hill Giant from the hand with haste; at the end step it goes to the bottom of the library and I draw', () => {
+  const H = mk({ me: ['U.S.S. Farragut, Bold Explorer', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:U.S.S. Farragut, Bold Explorer'); const gi = H.put('me:Hill Giant', 'hand'); H.put('me:Forest', 'hand');
+  let haste = null, hand1 = null;
+  H.turn('me', { main1: () => { const f = g.you.hand.find(o => o.def.name === 'Forest'); g.playLand(f); H.settle(); haste = gi.zone === 'battlefield' && g.hasKw(gi, 'haste'); hand1 = g.you.hand.length; } }); H.settle();
+  const L = g.you.library;
+  check('the Giant entered with haste', haste === true, haste);
+  check('at the end step: the Giant at the bottom, a card drawn', gi.zone === 'library' && L.indexOf(gi) === L.length - 1 && g.you.hand.length === hand1 + 1, [gi.zone, L.indexOf(gi), L.length, hand1, g.you.hand.length]);
+});
+row('U.S.S. Farragut, Bold Explorer: station by Craw Wurm (6): six charge counters, not a creature; then Gray Ogre (2) next turn: eight, a 4/4 flying artifact creature', () => {
+  const H = mk({ me: ['U.S.S. Farragut, Bold Explorer', 'Craw Wurm', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), sh = H.put('me:U.S.S. Farragut, Bold Explorer'); H.settle();
+  const T = g.table, was = T.active; T.active = g; g.phase = 'main1';
+  const st = by => { const m = H.put('me:' + by); m.sick = true; const sr = sh.def.activated.find(r => r.station), info = sr && g.activatable(sh, sr); if (info) { g.activate(sh, sr, Object.assign({}, info, { tapOther: m })); H.settle(); } return !!info && m.tapped; };
+  const a = st('Craw Wurm');
+  check('six charge counters, not a creature', a && (sh.counters || {}).charge === 6 && !g.isCreature(sh), [a, sh.counters, g.isCreature(sh)]);
+  T.active = was; let b = null;
+  H.turn('me', { main1: () => { g.phase = 'main1'; b = st('Gray Ogre'); } }); H.settle();   // (the AI stations a permanent once a turn: the next turn)
+  check('eight: a 4/4 flying artifact creature', b && (sh.counters || {}).charge === 8 && g.isCreature(sh) && g.hasKw(sh, 'flying') && g.chars(sh).power === 4, [b, sh.counters, g.isCreature(sh), g.hasKw(sh, 'flying'), g.chars(sh).power]);
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

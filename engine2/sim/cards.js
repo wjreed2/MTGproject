@@ -2510,6 +2510,9 @@ function keywordTriggers(def) {
       if (e.n && /^creature type of your choice$/i.test(String(e.n.formula || '').trim())) delete e.n;
       Object.defineProperty(e, 'typeChoice', { value: true, enumerable: false, configurable: true, writable: true });
     }
+    // trip3 (U.S.S. Farragut, Bold Explorer: "you may put a creature card from your hand onto the battlefield" filed as a reanimate, read
+    // as a graveyard pick): the put from the hand Sneak Attack's data files as play_from_zone (read/play_from_zone.js form 'put')
+    if (e && e.op === 'reanimate' && e.zone_from === 'hand' && e.zone_to === 'battlefield' && /^(?:you may )?put an? [a-z]+ card from your hand onto the battlefield\.?$/i.test(String(e.text || '').trim())) e.op = 'play_from_zone';
     // trip3 (Extinction: "Destroy all creatures of the creature type of your choice"): the same choice as it resolves, for a destroy
     if (e && e.op === 'destroy' && e.target && e.target.object && /^(?:creatures )?of the creature type of your choice$/i.test(String(e.target.object.text || '').trim()) && /^destroy all creatures of the creature type of your choice\.?$/i.test(String(e.text || r.a.text || '').trim())) {
       e.target = Object.assign({}, e.target, { object: Object.assign({}, e.target.object, { types: ['creature'], text: 'of the chosen type', all: true }) });

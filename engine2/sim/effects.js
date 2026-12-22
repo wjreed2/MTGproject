@@ -4104,6 +4104,13 @@ const OPS = {
       g.note(`    puts ${picks.length} exiled card${picks.length === 1 ? '' : 's'} on top of their library`);
       return picks.length > 0;
     }
+    if (rd.form === 'later_bottom') {   // trip3 (U.S.S. Farragut, read/tuck.js): runList's own delay hands it back at the next end step: the creature put there goes to the bottom of its owner's library; then the reflexive draw
+      if (ctx.announcing) return true;
+      let moved = 0;
+      for (const o of [].concat(ctx.last || [])) { if (!o || o.zone !== 'battlefield') continue; (o.home || g).move(o, 'library', { bottom: true }); g.note(`    ${o.def.name} goes to the bottom of its owner's library`); moved++; }
+      if (moved && rd.thenDraw) g.draw(1);
+      return moved > 0;
+    }
     if (rd.form === 'hand_pick') {   // e2 (Vendilion Clique, read/tuck.js): you choose a nonland card in the looked-at hand; that player reveals it, puts it on the bottom, then draws a card
       if (ctx.announcing) return false;   // (the look before it chose the player)
       const tp = chosenPlayer(g, e, ctx);

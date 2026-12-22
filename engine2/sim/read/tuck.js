@@ -130,6 +130,14 @@ function classify(e, rd, w0, at, a, def) {
     for (const x of [dr]) if (x) try { Object.defineProperty(x, 'rdBy', { value: 'tuck', enumerable: false, configurable: true, writable: true }); } catch (_) {}
     return set('hand_pick', { pos: 'bottom', thenDraw: !!dr });
   }
+  // trip3 (U.S.S. Farragut, Bold Explorer): "… onto the battlefield. That creature gains haste. At the beginning of the next end step, put
+  // it on the bottom of your library. When you do, draw a card.": a delayed trigger (603.7) for the creature the step before put
+  // there; the reflexive draw after it (rdBy) only when it went (effects.js tuck 'later_bottom')
+  if (/^at the beginning of the next end step, put (?:it|that creature) on the bottom of (?:your|its owner'?s) library$/.test(w)) {
+    const sibs = listOf((a && a.effects) || [], []), i = sibs.indexOf(e), dr = i >= 0 && sibs[i + 1] && sibs[i + 1].op === 'draw' && /^when you do, draw a card\.?$/i.test(String(sibs[i + 1].text || '').trim()) ? sibs[i + 1] : null;
+    if (dr) try { Object.defineProperty(dr, 'rdBy', { value: 'tuck', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+    return set('later_bottom', { pos: 'bottom', thenDraw: !!dr });
+  }
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
   // T326 (The Great Aurora): "Each player shuffles all cards from their hand and all permanents they own into their library, then draws
