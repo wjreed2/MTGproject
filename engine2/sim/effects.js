@@ -4696,7 +4696,9 @@ const OPS = {
         const worth = o => { const c = h.chars(o); return (c.power || 0) + (c.toughness || 0) + (o.def.mv || 0); };
         const least = cs.slice().sort((x, y) => worth(x) - worth(y))[0] || null;
         // the person is asked; the AI discards (a land first, else its cheapest card) when what it would sacrifice is worth keeping
-        const canDiscard = h.you.hand.length > 0;
+        // (Rishadan Brigand, rd.payN: the opponent pays the tax instead)
+        if (rd.payN) { const opp = g.opps.find(q => q.game === h); if (h !== g && opp && g.oppPays(opp, rd.payN, { kind: 'other', src: ctx.src, effect: e, by: g })) continue; }
+        const canDiscard = !rd.payN && h.you.hand.length > 0;
         const disc = canDiscard && (h.isHuman && h.pilot.chooseUnless ? !!h.pilot.chooseUnless(h, ctx, { life: 0, mana: null, discard: 1, text: 'unless they discard a card' }) : !!least && worth(least) >= 4);
         if (disc) { const pick = (h.pilot.chooseDiscard ? h.pilot.chooseDiscard(h, 1) : null) || [h.you.hand.slice().sort((x, y) => (y.def.isLand ? 1 : 0) - (x.def.isLand ? 1 : 0) || (x.def.mv || 0) - (y.def.mv || 0))[0]]; for (const o of pick) if (o && h.you.hand.includes(o)) { h.note(`    ${h.name} discards ${o.def.name} instead`); h.discard(o); any = true; } continue; }
         if (!cs.length) continue;

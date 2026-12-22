@@ -458,6 +458,12 @@ const READ = [
   [/^(if|unless) ((?:\{[wubrgc]\})+) was spent to cast (?:it|this spell|this creature)$/, m => ({ k: 'colour_spent', want: m[2].match(/[wubrgc]/g).map(c => c.toUpperCase()), neg: m[1] === 'unless' })],
   // e3 (Sundering Stroke): "if at least seven red mana was spent to cast this spell": that many units of the colour (colour_spent)
   [/^if at least (\w+) (white|blue|black|red|green) mana was spent to cast (?:it|that spell|this spell)$/, m => (num(m[1]) ? { k: 'colour_spent', want: Array(num(m[1])).fill({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[2]]), neg: false } : null)],
+  // trip3 (Steel Exemplar): "unless two or more colors of mana were spent to cast it": the colours the payment spent (filter.js 'colours_spent_n')
+  [/^(if|unless) (\w+) or more colou?rs of mana were spent to cast (?:it|this spell|this creature)$/, m => (num(m[2]) == null ? null : { k: 'colours_spent_n', n: num(m[2]), neg: m[1] === 'unless' })],
+  // trip3 (Freestrider Commando): "if it wasn't cast or no mana was spent to cast it" (filter.js 'free_or_uncast')
+  [/^if it wasn'?t cast or no mana was spent to cast it$/, () => ({ k: 'free_or_uncast' })],
+  // trip3 (Turbulent Wetlands): "unless your opponents control eight or more lands": all the opponents' together (filter.js 'opps_count')
+  [/^(if|unless) your opponents control (\w+) or more (lands|creatures|artifacts|enchantments)$/, m => (num(m[2]) == null ? null : { k: 'opps_count', n: num(m[2]), what: m[3].replace(/s$/, ''), neg: m[1] === 'unless' })],
   [/^(if|unless) (?:at least )?(\w+)(?: or more)? mana was spent to cast (?:it|that spell|this spell)$/, m => (num(m[2]) == null ? null : { k: 'mana_spent', n: num(m[2]), neg: m[1] === 'unless' })],
   // ---- what the card or creature is
   // "If it's a land card" (Coiling Oracle), "if it was a creature card", "if that card is a nonland card": the card this

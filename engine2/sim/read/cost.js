@@ -915,7 +915,7 @@ function readReduction(e, a, def) {
     // stack; effects.js counterFits)
     const ts = !ti && e.condition && /^if it targets a spell or ability that targets a creature you control with power (\d+) or greater\.?$/i.exec(String(e.condition.text || '').trim());
     if (ts) { out.targetIf = { stackPower: +ts[1] }; out.condRead = true; }   // (the condition is this reading's: not asked again as the spell resolves)
-    else if (ti) out.targetIf = ti[1].toLowerCase();
+    else if (ti) { out.targetIf = ti[1].toLowerCase(); out.condRead = true; }   // (trip3, Run Behind: the condition is the cut's, not asked again as the spell resolves)
     else if (!ts && tAim && !tAim.self && !tAim.host) { out.targetIf = { aim: tAim }; if (!condRead(e.condition)) out.condRead = true; }   // (T312: a condition only this reading owns is not asked again as the spell resolves)
     else if (!ts && e.condition && e.condition.text && !/for each|where x is/i.test(e.condition.text)) { out.cond = e.condition; if (!condRead(e.condition)) return { unread: 'cost reduction condition: ' + e.condition.text.slice(0, 120) }; }
     const per = /^\s*\{(\d+)\} less[^.]*for each/i.exec((e.n && e.n.formula) || '');
