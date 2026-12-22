@@ -5694,6 +5694,128 @@ row('Animal Magnetism: the top five hold Gray Ogre and Craw Wurm: the opponent g
   check('the Ogre on the battlefield, the Wurm and the rest in the graveyard', og.zone === 'battlefield' && cw.zone === 'graveyard' && objs.slice(2).every(o => o.zone === 'graveyard'), [objs.map(o => o.def.name + ':' + o.zone), H.log(/Magnetism|chooses|battlefield/i, 5)]);
   check('no gaps', !H.skips().length, H.skips());
 });
+row('Mindleech Ghoul: exploits Gray Ogre: op and op2 each exile a card from their hand', () => {
+  const H = mk({ me: ['Mindleech Ghoul', 'Gray Ogre'], op: ['Island'], op2: ['Swamp'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  H.t.active = g; g.phase = 'main1';
+  const og = H.put('me:Gray Ogre'); const a = H.put('op:Island', 'hand'), b = H.put('op2:Swamp', 'hand');
+  const e1 = op.you.exile.length, e2 = op2.you.exile.length;
+  H.put('me:Mindleech Ghoul', 'hand');
+  const P0 = g.pilot.chooseExploit; g.pilot.chooseExploit = (gg, src, cands) => cands.find(o => o.def.name === 'Gray Ogre') || null;
+  H.cast('me:Mindleech Ghoul', { pool: ['B', 'B', 'C', 'C'] });
+  g.pilot.chooseExploit = P0;
+  check('the Ogre exploited; each opponent exiled a card from hand', og.zone === 'graveyard' && op.you.exile.length === e1 + 1 && op2.you.exile.length === e2 + 1, [og.zone, op.you.exile.length - e1, op2.you.exile.length - e2, H.log(/Ghoul|exploit|exile/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Spacecraft stations by Craw Wurm (6 power, after combat, one a turn): each reaches its threshold; the creature ones become artifact creatures with their keywords', () => {
+  const ships = [['U.S.S. Stargazer, Here and There', 6, ['flying'], true], ['Transwarp Hub', 3, [], false], ['U.S.S. Voyager, Lone Wanderer', 8, ['flying', 'vigilance'], true], ['Class-F Shuttlecraft', 6, ['flying', 'vigilance'], true], ['U.S.S. Defiant, Mirror Migrant', 8, ['flying'], true], ['U.S.S. Defiant, Tough Little Ship', 5, ['flying', 'hexproof'], true]];
+  for (const [name, need, kws, cr] of ships) {
+    const H = mk({ me: [name, 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    const sh = H.put('me:' + name); const m = H.put('me:Craw Wurm');
+    const st = () => { if (sh.zone !== 'battlefield') return; const sr = sh.def.activated.find(r => r.station), info = sr && g.activatable(sh, sr); if (info) { g.activate(sh, sr, Object.assign({}, info, { tapOther: m })); H.settle(); } };
+    H.turn('me', { main2: st });
+    if (((sh.counters || {}).charge || 0) < need) H.turn('me', { main2: st });
+    const n = (sh.counters || {}).charge || 0;
+    check(name + ': ' + n + ' charge counters' + (cr ? ', an artifact creature' : ', not a creature') + (kws.length ? ' with ' + kws.join(', ') : ''), n >= need && g.isCreature(sh) === cr && kws.every(k => g.hasKw(sh, k)), [sh.zone, n, g.isCreature(sh), kws.map(k => g.hasKw(sh, k))]);
+    check(name + ': no gaps', !H.skips().length, H.skips());
+  }
+});
+row('Indebted Samurai, Konda\'s Hatamoto: bushido 1 as each blocks op\'s Gray Ogre (2/2): the Ogre dies, the Samurai lives', () => {
+  for (const name of ['Indebted Samurai', 'Konda\'s Hatamoto']) {
+    const H = mk({ me: [name], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    const s = H.put('me:' + name); s.sick = false; const og = H.put('op:Gray Ogre'); og.sick = false;
+    H.turn('op', { attack: [['op:Gray Ogre', 'me']], blocks: { ['me:' + name]: 'op:Gray Ogre' } });
+    check(name + ': the Ogre died, the Samurai lives', og.zone !== 'battlefield' && s.zone === 'battlefield', [og.zone, s.zone, H.log(/bushido|Ogre|Samurai|Hatamoto/i, 6)]);
+    check(name + ': no gaps', !H.skips().length, H.skips());
+  }
+});
+row('Pentarch Paladin: flanking: a blocking Llanowar Elves gets -1/-1 and dies', () => {
+  const H = mk({ me: ['Pentarch Paladin'], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const p = H.put('me:Pentarch Paladin'); p.sick = false; const el = H.put('op:Llanowar Elves');
+  H.turn('me', { attack: [['me:Pentarch Paladin', 'op']] }, { op: { blocks: { 'op:Llanowar Elves': 'me:Pentarch Paladin' } } });
+  check('the Elves died, the Paladin lives', el.zone !== 'battlefield' && p.zone === 'battlefield', [el.zone, p.zone, H.log(/flanking|Elves|Paladin/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Jenny, Generated Anomaly: double strike; combat damage to op: it explores (a Forest on top goes to my hand)', () => {
+  const H = mk({ me: ['Jenny, Generated Anomaly', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const j = H.put('me:Jenny, Generated Anomaly'); j.sick = false;
+  const fs = g.you.library.filter(c => c.def.name === 'Forest'); for (const f of fs) { g.you.library.splice(g.you.library.indexOf(f), 1); g.you.library.unshift(f); }
+  H.turn('me', { attack: [['me:Jenny, Generated Anomaly', 'op']] });
+  check('explored: a Forest went to my hand', fs.some(f => f.zone === 'hand') && H.log(/explore|reveal/i, 20).length > 0, [fs.map(f => f.zone), H.log(/Jenny|explore|reveal/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Scrapheap Scrounger: can\'t block; {1}{B}, exile Gray Ogre from my graveyard: returns to the battlefield', () => {
+  const H = mk({ me: ['Scrapheap Scrounger', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const sc = H.put('me:Scrapheap Scrounger', 'graveyard'); const og = H.put('me:Gray Ogre', 'graveyard');
+  const rec = sc.def.gyAbilities[0]; g.you.pool.push('B', 'C');
+  const ok = rec && g.graveyardActivatable(sc, rec); if (ok) { g.activateFromGraveyard(sc, rec, ok); H.settle(); } g.you.pool.length = 0;
+  check('back on the battlefield, the Ogre exiled', sc.zone === 'battlefield' && og.zone === 'exile', [!!ok, sc.zone, og.zone, H.log(/Scrounger|exile/i, 5)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Finch Formation: offspring {3} paid: a 1/1 flying token copy too; each enters and gives Gray Ogre flying', () => {
+  const H = mk({ me: ['Finch Formation', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const og = H.put('me:Gray Ogre'); const ff = H.put('me:Finch Formation', 'hand');
+  const P0 = g.pilot.wantsOptional; g.pilot.wantsOptional = (gg, o, kind) => (kind === 'offspring' ? 1 : P0 ? P0.call(g.pilot, gg, o, kind) : 0);
+  g.you.pool.push('U', 'C', 'C', 'C', 'C', 'C');
+  const info = g.castable(ff, 'hand');
+  check('castable with offspring paid ({2}{U} + {3})', !!info && !!info.offspring && info.cost.generic === 5, info && info.cost);
+  if (info) { g.cast(ff, info); H.settle(); } g.you.pool.length = 0; g.pilot.wantsOptional = P0;
+  const fs = g.bf.filter(o => o.def.name === 'Finch Formation');
+  const tk = fs.find(o => o.isToken);
+  check('the Formation and a 1/1 token copy, both flying; the Ogre flies', fs.length === 2 && !!tk && g.chars(tk).power === 1 && g.chars(tk).toughness === 1 && g.hasKw(tk, 'flying') && g.hasKw(og, 'flying'), [fs.length, tk && [g.chars(tk).power, g.chars(tk).toughness], g.hasKw(og, 'flying'), H.log(/Finch|offspring|flying/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Seeds of Innocence: destroys every artifact; each controller gains its mana value (me: Bonesplitter 1; op: Ornithopter 0 and Bonesplitter 1)', () => {
+  const H = mk({ me: ['Seeds of Innocence', 'Bonesplitter'], op: ['Ornithopter', 'Bonesplitter'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.t.active = g; g.phase = 'main1';
+  const a = H.put('me:Bonesplitter'), b = H.put('op:Ornithopter'), c = H.put('op:Bonesplitter');
+  const l0 = g.you.life, o0 = op.you.life;
+  H.put('me:Seeds of Innocence', 'hand'); H.cast('me:Seeds of Innocence', { pool: ['G', 'G', 'C'] });
+  check('all three destroyed; I gain 1, op gains 1', [a, b, c].every(o => o.zone === 'graveyard') && g.you.life === l0 + 1 && op.you.life === o0 + 1, [[a, b, c].map(o => o.zone), g.you.life - l0, op.you.life - o0, H.log(/Seeds|life/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Faerie Miscreant: the first one draws nothing; the second (another Faerie Miscreant there) draws a card', () => {
+  const H = mk({ me: ['Faerie Miscreant', 'Faerie Miscreant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  H.put('me:Faerie Miscreant', 'hand'); const h0 = g.you.hand.length;
+  H.cast('me:Faerie Miscreant', { pool: ['U'] });
+  const d1 = g.you.hand.length - (h0 - 1);
+  H.put('me:Faerie Miscreant', 'hand'); const h1 = g.you.hand.length;
+  H.cast('me:Faerie Miscreant', { pool: ['U'] });
+  const d2 = g.you.hand.length - (h1 - 1);
+  check('first: no card; second: one card', d1 === 0 && d2 === 1, [d1, d2, H.log(/Miscreant|draw/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Mycosynth Fiend: +1/+1 for each poison counter my opponents have (op 2, op2 1: a 5/5)', () => {
+  const H = mk({ me: ['Mycosynth Fiend'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const H0 = mk({ me: ['Mycosynth Fiend'], op: [], op2: [] }, { ai: true, cards }); const f0 = H0.put('me:Mycosynth Fiend'); const c0 = H0.G('me').chars(f0);
+  H.G('op').you.poison = 2; H.G('op2').you.poison = 1;
+  const f = H.put('me:Mycosynth Fiend'); const c1 = g.chars(f);
+  check('2/2, then 5/5', c0.power === 2 && c0.toughness === 2 && c1.power === 5 && c1.toughness === 5, [[c0.power, c0.toughness], [c1.power, c1.toughness]]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Sabertooth Cobra: hits op: a poison counter; op (no mana) does not pay {2}: another at op\'s next upkeep', () => {
+  const H = mk({ me: ['Sabertooth Cobra'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const sc = H.put('me:Sabertooth Cobra'); sc.sick = false;
+  H.turn('me', { attack: [['me:Sabertooth Cobra', 'op']] });
+  const p1 = op.you.poison || 0;
+  H.turn('op', {});
+  const p2 = op.you.poison || 0;
+  check('one poison counter, then two after op\'s upkeep', p1 === 1 && p2 === 2, [p1, p2, H.log(/Cobra|poison|pay/i, 8)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

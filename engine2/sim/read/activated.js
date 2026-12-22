@@ -537,7 +537,7 @@ function readWith(a, line, selfName) {
     else if (rd.parts.some(p => p.k === 'gy_exile' && p.named)) rd.zone = 'graveyard';   // c5c34c (Say Its Name): the card and its namesakes, from the graveyard (Game#graveyardActivatable namedEx)
     else if (/\b(return|put) this card (?:and (?:up to one other )?target [a-z]+ card )?from your graveyard\b/i.test(String(a.text || "")) && !(c.sacrifice && (c.sacrifice.or_self || /^this\b/i.test(c.sacrifice.text || '')))) {
       // P19: a sacrifice of another permanent ("Sacrifice a land", Earthquake Dragon) is paid from the battlefield; the ability still works here.
-      const m = /^exile (?:an?|one) ((?:[a-z]+)(?: or [a-z]+)?) card from your graveyard$/.exec(o);
+      const m = /^exile (?:an?|one|another) ((?:[a-z]+)(?: or [a-z]+)?) card from your graveyard$/.exec(o);   // (trip3 Scrapheap Scrounger: "another creature card")
       const sacOther = (c.sacrifice && /^sacrifice (?:an?|another|one|two|three) [a-z ]+$/.test(o) && !/\bthis\b/.test(o))
         || /^return (?:an?|one|two|three) [a-z ]+ you control to (?:its|their) owners?'?s? hands?$/.test(o);   // Multani: return two lands you control
       const blightOnly = /^blight \d+(?: \(.*\))?$/.test(o);   // T15: "{1}{W}, Blight 2: Return this card from your graveyard" (Evershrike's Gift): a creature on the battlefield pays

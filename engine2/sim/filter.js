@@ -1008,6 +1008,9 @@ function subWord(g, w) {
 const CARD_TYPES = new Set(['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'permanent', 'token']);
 const COLOUR_OF = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 function controlClause(g, clause, src, not) {
+  // trip3 (Faerie Miscreant): "if you control another creature named Faerie Miscreant": a creature of yours of that name, not the source
+  { const an = /^another (creature|permanent|artifact) named (.+)$/.exec(String(clause || '').trim().replace(/\.$/, ''));
+    if (an) return g.bf.some(o => o !== src && o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && (an[1] === 'creature' ? g.isCreature(o) : an[1] === 'permanent' || o.def.types.has(an[1])) && o.def.name.toLowerCase() === an[2].toLowerCase()); }
   // T326 (Crown of Empires): "artifacts named Scepter of Empires and Throne of Empires": one of each name
   { const nm = /^(?:artifacts|permanents|creatures) named (.+?) and (.+?)$/.exec(String(clause || '').trim().replace(/\.$/, ''));
     if (nm) return [nm[1], nm[2]].every(n => g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && o.def.name.toLowerCase() === n.toLowerCase())); }
@@ -2007,6 +2010,8 @@ function quantity0(g, n, ctx, dflt) {
       return h.you.graveyard.filter(o => !of.types || !of.types.length || of.types.some(t => o.def.types.has(String(t).toLowerCase()))).length; }
     // "…the number of cards in your opponents' graveyards" (Consuming Aberration): the real graveyards at a table.
     if (g.table && of.zone === 'graveyard' && of.controller === 'opp') return g.livingOpps().reduce((a, p) => a + (p.game ? p.game.you.graveyard.filter(o => !of.types || !of.types.length || of.types.some(t => o.def.types.has(String(t).toLowerCase()))).length : 0), 0);
+    // trip3 (Mycosynth Fiend): "for each poison counter your opponents have": the living opponents' poison, summed (playerCounters)
+    if (/^poison counters (?:your opponents|each opponent) ha(?:ve|s)$/i.test(String(of.text || '').trim())) return g.livingOpps().reduce((k, o) => k + playerCounters(o, 'poison'), 0);
     // Sisay: "for each color among other legendary permanents you control".
     // K5: the data also holds it as { types: ['land'], controller: 'you', text: 'differently named' } (strange new worlds: The Traveler)
     if (/^differently named lands you control$/i.test(String(of.text || '').trim()) || (/^differently named$/i.test(String(of.text || '').trim()) && (of.types || []).length === 1 && /^land$/i.test(of.types[0]) && of.controller === 'you' && !of.zone)) return new Set(g.bf.filter(o => o.def.isLand || (g.isLandObj && g.isLandObj(o))).map(o => o.def.name)).size;   // All-Fates Scroll

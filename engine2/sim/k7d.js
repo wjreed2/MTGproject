@@ -133,7 +133,7 @@ const VERIFIED = new Set([
   "Idol of the Deep King // Sovereign's Macuahuitl",   // c5c34c: scripts/sim-part-c5-test.js (craft with Ornithopter from the graveyard: Macuahuitl, attached on entering)
   'Entropic Battlecruiser',   // e2: scripts/sim-part-e2-test.js (station, its 1+ discard trigger, 8+ flying and attack)
   "Kaslem's Stonetree // Kaslem's Strider",   // trip3: scripts/sim-part-trip3-test.js (its enter look puts a land tapped; craft with a Cave from the graveyard: a 5/5)
-  'Jade Seedstones // Jadeheart Attendant', 'U.S.S. Cerritos, Following Up', "K'Vort-Class Raider",   // trip3: scripts/sim-part-trip3-test.js (craft with a creature card from the graveyard: 7/7, life; station by Craw Wurm, its two Officers)
+  'Jade Seedstones // Jadeheart Attendant', 'U.S.S. Cerritos, Following Up', "K'Vort-Class Raider", 'U.S.S. Stargazer, Here and There', 'Transwarp Hub', 'U.S.S. Voyager, Lone Wanderer', 'Class-F Shuttlecraft', 'U.S.S. Defiant, Mirror Migrant', 'U.S.S. Defiant, Tough Little Ship',   // trip3: scripts/sim-part-trip3-test.js (craft with a creature card from the graveyard: 7/7, life; station by Craw Wurm, its two Officers)
   'D-7 Battle Cruiser', 'Oberth-Class Starship', 'U.S.S. Excelsior, Cutting Edge',   // trip3: scripts/sim-part-trip3-test.js (station by Craw Wurm, then Gray Ogre; the 3+ Klingon, the enter search / destroy, flying)
   'U.S.S. Farragut, Bold Explorer',   // trip3: scripts/sim-part-trip3-test.js (station by Craw Wurm then Gray Ogre: 6, then 8, a 4/4 flying creature; the landfall put, end-step bottom and draw)
   'U.S.S. Enterprise-A, Free Spirit', 'Rescue Skiff',   // picard: scripts/sim-part-picard-test.js (station by tapping, the 6+ / 10+ creature, flying, lifelink)

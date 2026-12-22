@@ -232,7 +232,7 @@ const VERIFIED = new Set([
   // scripts/sim-part-trip3-test.js
   "Chomping Kavu", "Streetwise Negotiator",
   // trip3: partner with each other, cast from hand on either seat (its controller searches the other into the hand): scripts/sim-part-trip3-test.js
-  "Blaring Captain", "Blaring Recruiter",
+  "Blaring Captain", "Blaring Recruiter", "Finch Formation",
   // c5c34c: partner with Pako, cast from hand (its controller searches Pako into the hand): scripts/sim-part-c5-test.js (three seats, two seats casting)
   "Haldan, Avid Arcanist",
   // T326: partner with Amy Pond, entering off suspend (its controller searches Amy Pond into the hand): scripts/sim-part-t326-test.js (three seats)
