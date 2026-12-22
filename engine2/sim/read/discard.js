@@ -134,6 +134,10 @@ function read(e, a, def, cl) {
   const words = (/\bdiscard/.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
   const rd = { key, own, words, form: null };
   e.rd = rd;
+  // c5 (Oath of Scholars): "that player chooses target player who has more cards in hand than they do and is their opponent. The
+  // first player may discard their hand and draw three cards.": the upkeep's player, if such an opponent; the draw is this one's
+  // (effects.js discardOp 'oath_hand'; read/draw.js by 'oath')
+  if (/^that player chooses target player who has more cards in hand than they do and is their opponent\. the first player may discard their hand$/.test(own.trim())) { rd.form = 'oath_hand'; rd.who = 'that'; rd.may = true; rd.n = 3; return rd; }
   classify(e, rd, words, at, def, a);
   return rd;
 }

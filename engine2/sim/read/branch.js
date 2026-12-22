@@ -1390,6 +1390,10 @@ const READ_TAIL = [
   // T326 (Oath of Lieges, Oath of Druids): "that player chooses target player who controls more lands than they do and is their
   // opponent": the upkeep's player has such an opponent (filter.js oath); "the first player" of the sub is that player
   [/^that player chooses target player who controls more (lands|creatures) than they do and is their opponent$/, m => ({ k: 'oath', kind: m[1] })],
+  // c5 (Oath of Ghouls): "… whose graveyard has fewer creature cards in it than their graveyard does and is their opponent"
+  [/^that player chooses target player whose graveyard has fewer creature cards in it than their graveyard does and is their opponent$/, () => ({ k: 'oath', kind: 'gy_fewer' })],
+  // c5 (Oath of Scholars): "… who has more cards in hand than they do and is their opponent"
+  [/^that player chooses target player who has more cards in hand than they do and is their opponent$/, () => ({ k: 'oath', kind: 'hand' })],
   [/^if (?:this creature|this vehicle|~) attacked or blocked this combat$/, () => ({ k: 'eoc_fought' })],   // T326 (Daredevil Dragster: the end-of-combat event's fighters, read/trigger_turn_ends.js)
   [/^if one or more ([a-z]+) cards were put into that graveyard this way$/, m => ({ k: 'milled_type', type: m[1] })],   // T326 (Helm of Obedience: the mill before it, ctx.milled)
   [/^if the revealed land card was an? [a-z]+$/, () => ({ k: 'by_dmg_double' })],   // T326 (Goblin Charbelcher: read/damage.js doubleIfHit on the damage before it)

@@ -2224,7 +2224,7 @@ function drawOp(g, e, ctx) {
   if (rd.unread) return skip(g, ctx, 'draw not read: ' + rd.unread);
   switch (rd.form) {
     case 'replace': return false;                                    // a replacement's own words: rules.js applies it to a draw
-    case 'by': if (rd.by === 'reveal' || rd.by === 'tuck' || rd.by === 'modal') return false; break;   // (e2: read/tuck.js hand_pick draws)          // T175: read/reveal.js each_top_pick puts them into hand (Explore the Vastlands)
+    case 'by': if (rd.by === 'reveal' || rd.by === 'tuck' || rd.by === 'modal' || rd.by === 'oath') return false; break;   // (c5 'oath': Oath of Scholars, discardOp oath_hand)   // (e2: read/tuck.js hand_pick draws)          // T175: read/reveal.js each_top_pick puts them into hand (Explore the Vastlands)
     case 'lesson': if (!ctx.announcing) g.note('    no Lesson card outside the game to reveal'); return false;
     case 'piles': return drawPiles(g, e, ctx, rd);
     case 'to_hand': return drawToHand(g, e, ctx, rd);
@@ -2497,6 +2497,17 @@ const RDI = require('./read/discard');
 function discardOp(g, e, ctx) {
   const rd = e.rd && e.rd.form ? e.rd : RDI.readIn(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || null, ctx.src && ctx.src.def);
   if (ctx.announcing && rd && rd.form !== 'unread' && rd.who === 'target_players') { announceTargetPlayers(g, e, ctx, rd); return false; }   // T75
+  if (rd && rd.form === 'oath_hand') {   // c5 (Oath of Scholars, read/discard.js): the upkeep's player may discard their hand and draw three
+    if (ctx.announcing) return false;
+    const h = oathUpkeeper(g, ctx); if (!h || h.eliminated) return false;
+    const T = g.table, more = (T ? T.games : [g]).some(x => x !== h && !x.eliminated && !x.playerHexproof(g) && x.you.hand.length > h.you.hand.length);
+    if (!more) { g.note('    no opponent of ' + h.name + ' has more cards in hand'); return false; }
+    const want = h.isHuman ? (h.pilot.chooseMay ? h.pilot.chooseMay(h, { src: ctx.src }, 'discard your hand and draw three cards') : true)
+      : h.you.hand.length <= 2 || h.you.hand.filter(o => !(o.def && o.def.isLand)).length === 0;
+    if (!want) { g.note('    ' + h.name + ' keeps their hand'); return false; }
+    const n0 = h.you.hand.length; h.discardAll(h.you.hand.slice(), { src: ctx.src });
+    h.draw(3); g.note(`    ${h.name} discards their hand (${n0}) and draws three`); return true;
+  }
   if (rd && rd.form === 'connive') return connive(g, e, ctx, rd.connive);   // T326 day A (Unstable Experiment; read/discard.js)
   if (ctx.announcing) return false;                                  // a discard targets no object (player targets: chosenPlayer)
   if (!rd || rd.form === 'unread') return skip(g, ctx, 'discard not read: ' + ((rd && rd.unread) || e.text || ''));
@@ -3255,11 +3266,12 @@ const OPS = {
       else if (rd.of === 'other') { const o = ctx.evt && (ctx.evt.other || ctx.evt.obj); objs = o && o.zone === 'battlefield' ? [o] : []; }
       else if (ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield') objs = [ctx.evt.obj];
       if (!objs.length) { g.note('    nothing to destroy later: it has left the battlefield'); return false; }
-      const atKey = g.turnKey;   // (T11: "if it attacked this turn": the turn the ability resolved in)
+      const atKey = g.turnKey, notKey = rd.ifNotAttacked && objs[0] ? (objs[0].home || g).turnKey : null;   // (c5 Nettling Imp: the attacker's own turn)   // (T11: "if it attacked this turn": the turn the ability resolved in)
       for (const o of objs) {
         const at = rd.of === 'event' && ctx.evt.objEntry != null ? ctx.evt.objEntry : o.bfEntries || 0;
         later(g, ctx, rd.when, () => {
           if (o.zone !== 'battlefield' || (o.bfEntries || 0) !== at) { g.note(`    ${o.def.name} is no longer there: nothing is destroyed`); return; }
+          if (rd.ifNotAttacked && o.attackedKey === notKey) { g.note(`    ${o.def.name} attacked this turn: it is not destroyed`); return; }   // c5 (Nettling Imp)
           if (rd.ifAttacked && o.attackedKey !== atKey) { g.note(`    ${o.def.name} did not attack this turn: it is not destroyed`); return; }   // T11 (Berserk)
           g.note(`    destroy ${o.def.name}`); (o.home || g).destroy(o, rd.noRegen ? { noRegen: true } : undefined); g.sba(); if (g.table) g.table.settle();
         });
@@ -9326,7 +9338,7 @@ const OPS = {
       const w0 = wearer();
       const q = rd.quals || [];
       const cands = pool.filter(o => o !== w0 && o.zone === 'battlefield' && (rd.kind === 'permanent' || (o.home || g).isCreature(o))
-        && (!q.includes('legendary') || !!(o.def.supertypes && o.def.supertypes.has('legendary'))) && (!q.includes('nontoken') || !o.isToken) && F.matches(o.home || g, ff, o, ctx.src) && legalTarget(g, o, { src: w0 || ctx.src }) && (!w0 || fits(w0, o)));
+        && (!q.includes('legendary') || !!(o.def.supertypes && o.def.supertypes.has('legendary'))) && (!q.includes('nontoken') || !o.isToken) && !q.some(x => /^non-/.test(x) && F.hasSub(o.home || g, o, x.slice(4))) && F.matches(o.home || g, ff, o, ctx.src) && legalTarget(g, o, { src: w0 || ctx.src }) && (!w0 || fits(w0, o)));
       const picks = chosen(g, e, ctx, () => {
         const c = cands.filter(o => !w0 || o !== w0.attachedTo);
         if (!c.length) return [];
@@ -13619,7 +13631,7 @@ function restrictOnce(g, e, ctx, rd) {
     if (rd.counteredWay && ctx.announcing) return false;
     const hit = rd.counteredWay ? [...new Set((ctx.counteredAb || []).filter(x => x && x.def && x.zone === 'battlefield'))]   // e2 (Trickbind): the countered ability's permanent
       : rd.dealtWay ? [...new Set((ctx.dealtTo || []).filter(x => x && x.def && x.zone === 'battlefield' && (x.home || g).isCreature(x)))]   // T100: "each creature dealt damage this way"
-      : pk ? ((pkey && ctx.picked.get(pkey)) || []).filter(x => x && x.zone === 'battlefield' && legalTarget(g, x, ctx)) : restrictionTargets(g, e, ctx, rd.harm, (f0.types || []).some(t => t !== 'creature'));   // P54c: detain of a nonland permanent
+      : pk ? ((pkey && ctx.picked.get(pkey)) || []).filter(x => x && x.zone === 'battlefield' && legalTarget(g, x, ctx)) : restrictionTargets(g, e, ctx, rd.harm || /\bthe active player has controlled continuously\b/i.test(String(f0.text || '')), (f0.types || []).some(t => t !== 'creature'));   // (c5 Nettling Imp: the active player's, on an opponent's turn: an opponent's creature)   // P54c: detain of a nonland permanent
     if (ctx.announcing) return false;
     const u0 = rd.lasting && untilOf(e) === 'eot' ? 'permanent' : untilOf(e);   // T292 rd.lasting (611.2a)
     const tw = /\bfor as long as it remains tapped\b/i.test(text);   // T326 (Braided Net): the ban ends when that permanent untaps or leaves
@@ -13856,6 +13868,17 @@ function setPT(g, e, ctx) {
     const o = ctx.src && ctx.src.def ? ctx.src : null; if (!o) return false;
     const r = rollDiceN(g, rd.n, rd.sides, ctx); if (r.length < 2) return false;
     o.setP = r[0]; o.setT = r[1]; g.dirty(); g.note(`    ${o.def.name}: base power ${r[0]}, base toughness ${r[1]}`); return true;
+  }
+  if (rd.form === 'pt_choice') {   // c5 (Master of Winds, read/set_pt.js): base P/T one of two until end of turn, or neither
+    if (ctx.announcing) return false;
+    const o = ctx.src && ctx.src.zone === 'battlefield' ? ctx.src : null; if (!o) return false;
+    const h = o.home || g, mine = g.table ? g.table.active === g : true;
+    let pk = null;
+    if (g.isHuman && g.pilot.chooseMay) pk = rd.opts.find(x => g.pilot.chooseMay(g, { src: o }, 'have its base power and toughness become ' + x[0] + '/' + x[1] + ' until end of turn')) || null;
+    else pk = (mine ? rd.opts.slice().sort((a, b) => b[0] - a[0]) : rd.opts.slice().sort((a, b) => b[1] - a[1]))[0];
+    if (!pk) return false;
+    h.addMod(o, { setPow: pk[0], setTou: pk[1], until: 'eot', by: h });
+    g.note(`    ${o.def.name}: base power and toughness ${pk[0]}/${pk[1]} until end of turn`); return true;
   }
   if (rd.form === 'tou_plus_blocker') {   // c5 (Sentinel, read/set_pt.js): base toughness 1 plus the target's power, indefinitely
     const src = ctx.src, T = g.table;
@@ -17644,6 +17667,7 @@ function gyReturn(g, e, ctx) {
   // whose graveyards
   const seats = rd.form === 'aura' || rd.from === 'any' ? [g].concat(g.table ? g.livingOpps().map(p => p.game) : [])
     : rd.from === 'opp' ? (g.table ? g.livingOpps().map(p => p.game) : [])
+    : rd.from === 'that' && rd.firstPlayer ? [oathUpkeeper(g, ctx)].filter(Boolean)   // c5 (Oath of Ghouls): the upkeep's player, you or not
     : rd.from === 'that' ? [((ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (ctx.tpNow && ctx.tpNow.game) || (g.thatOpp && g.thatOpp.game) || null)].filter(Boolean)
     : rd.from === 'tp' ? [ctx.tpNow ? (ctx.tpNow.self ? g : ctx.tpNow.opp && !ctx.tpNow.opp.dead && ctx.tpNow.opp.game) : null].filter(Boolean)   // T313 (Tariel): the target player's
     : rd.from === 'evtOwner' ? [(() => { const ev = ctx.evt && ctx.evt.obj; return ev ? (ev.ownerCard ? ev.ownerCard.h : holderOf(g, ev) || ev.home || null) : null; })()].filter(h => h && !h.eliminated)   // T313 (Reincarnation): the dead creature's owner's
@@ -17719,7 +17743,7 @@ function gyReturn(g, e, ctx) {
     const k = Math.min(n, cands.length);
     // T126: "Target player returns a creature card from their graveyard to their hand" (Obscura Confluence, Donnie & April): that
     // player chooses the card (it is not targeted, 115.1), from their own graveyard; the person is asked when it is theirs
-    const ch = rd.from === 'that' && rd.who === 'target_player' && !rd.targeted && seats.length === 1 && seats[0] !== g && /^target (?:player|opponent) returns\b/.test(rd.words || '') ? seats[0] : g;
+    const ch = rd.firstPlayer && seats.length === 1 ? seats[0] : rd.from === 'that' && rd.who === 'target_player' && !rd.targeted && seats.length === 1 && seats[0] !== g && /^target (?:player|opponent) returns\b/.test(rd.words || '') ? seats[0] : g;
     // T143: an AI does not aim a second trigger at the card another of its items on the stack already aims at (Forked-Branch
     // Garami's two soulshift triggers: both took the same Spirit and the second fizzled) while other legal cards are left
     let cs = cands;

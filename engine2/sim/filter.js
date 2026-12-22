@@ -157,6 +157,9 @@ function interpretText(text) {
           if (!/^(?:this creature|it|~|a legendary creature)$/.test(who) && !(src && (lc(src.def.name) === who || lc(src.def.name).split(',')[0] === who))) { if (src) g.skip(src.def.frontName || src.def.name, 'filter: blocked by ' + who); return false; }
           return paired(g, o).some(x => who === 'a legendary creature' ? !!x.def.isLegendary : x === src); }); } }
     eat(/\b(?:that |which )?blocked or (?:was|were) blocked this turn\b/g, (g, o) => paired(g, o).length > 0);
+    // c5 (Nettling Imp): "… the active player has controlled continuously since the beginning of the turn": the active player's, not
+    // summoning sick (Game#untap clears o.sick for what its controller has held since its turn began; 302.6)
+    eat(/\b(?:that )?the active player has controlled continuously since the beginning of the turn\b/g, (g, o) => { const act = g.table ? g.table.active : g; return (o.home || g) === act && !o.sick; });
     // e2 (Wall of Nets): "all creatures blocked by this creature" (at end of combat): the attackers it blocked this combat
     eat(/\b(?:that (?:are|were) )?blocked by (?:this creature|~)$/g, (g, o, src) => !!src && paired(g, o).includes(src) && !!o.attacking);
     // T326 (Archangel of Strife): "controlled by players who chose war": its controller's word as the source entered (Game#_entered
@@ -2745,8 +2748,12 @@ function evalRd(g, rd, ctx, src) {
     case 'ctl_fought': { const k = g.table ? g.table.turnId() : g.turnKey; return g.bf.some(o => g.isCreature(o) && o.fightKey === k); }   // T326 batch 11 (Boxing Ring)
     case 'eoc_fought': { const ev = ctx && ctx.evt; if (!ev || !ev.fought) return undefined; return !!src && ev.fought.includes(src); }   // T326 (Daredevil Dragster)
     case 'oath': {   // T326 (Oath of Lieges / Druids): the upkeep's player, and an opponent of theirs with more of the kind
-      const ev = ctx && ctx.evt; if (!ev) return undefined;
-      const h = ev.controller === 'opp' ? (ev.opp && (ev.opp.game || ev.opp)) : g; if (!h || !h.bf) return undefined;
+      const ev = ctx && ctx.evt; if (!ev && rd.kind !== 'gy_fewer' && rd.kind !== 'hand') return undefined;
+      // (c5: the new kinds out of an upkeep, a stand-in ctx: the controller is "that player")
+      const h = !ev ? g : ev.controller === 'opp' ? (ev.opp && (ev.opp.game || ev.opp)) : g; if (!h || !h.bf) return undefined;
+      // c5 (Oath of Ghouls 'gy_fewer': fewer creature cards in the graveyard; Oath of Scholars 'hand': more cards in hand)
+      if (rd.kind === 'gy_fewer') { const c = x => x.you.graveyard.filter(o => o.def && o.def.isCreature).length, mine = c(h); return (g.table ? g.table.games : [g]).some(x => x !== h && !x.eliminated && c(x) < mine); }
+      if (rd.kind === 'hand') { const mine = h.you.hand.length; return (g.table ? g.table.games : [g]).some(x => x !== h && !x.eliminated && x.you.hand.length > mine); }
       const n = x => x.bf.filter(o => !o.phasedOut && (rd.kind === 'lands' ? !!o.def.isLand : x.isCreature(o))).length, mine = n(h);
       return (g.table ? g.table.games : [g]).some(x => x !== h && !x.eliminated && n(x) > mine);
     }

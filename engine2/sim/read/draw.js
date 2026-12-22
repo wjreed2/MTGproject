@@ -209,6 +209,7 @@ function read(e, a, def, where, cl, bw, effs) {
   if (!e || e.op !== 'draw') return null;
   const text = norm(e.text), at = norm(a && a.text);
   const key = text + '|' + JSON.stringify(e.n || null) + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_from || '') + '|' + at.length;
+  if (/^and draw three cards$/.test(text.trim()) && /\bthat player chooses target player who has more cards in hand than they do and is their opponent\. the first player may discard their hand and draw three cards\b/.test(at)) return (e.rd = { key, form: 'by', by: 'oath', who: null, may: false, n: null });   // c5 (Oath of Scholars: read/discard.js oath_hand draws)
   if (e.rdBy === 'search_library') return (e.rd = { key, form: 'by', by: e.rdBy, who: null, may: false, n: null });
   if (/^you draw a card for each land card put into a graveyard this way\.?$/.test(text.trim()) && require('./modal').WASTEWAKER.test(at.replace(/\s+/g, ' '))) return (e.rd = { key, form: 'by', by: 'modal', who: null, may: false, n: null });   // e2 (Eumidian Wastewaker: the modal 'disc_or_sac_both' draws)
   if (e.rdBy === 'tuck') return (e.rd = { key, form: 'by', by: e.rdBy, who: null, may: false, n: null });   // e2 (Vendilion Clique: read/tuck.js hand_pick draws for that player only when a card went)   // T101: a search's split did it (read/search_library.js)

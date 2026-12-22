@@ -155,6 +155,9 @@ function classify(e, rd, w0, at, def, a, own) {
   if (/^for each opponent, destroy up to one target [a-z ,-]+? that player controls$/.test(w) && who === 'each_opponent' && (e.target.n_targets === 1 || (!e.target.n_targets && e.n && e.n.value === 1)) && e.target.up_to) { w = w.replace(/^for each opponent, /, ''); rd.eachOpp = true; }
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // c5 (Nettling Imp): "Destroy it at the beginning of the next end step if it didn't attack this turn.": the target the choice before
+  // it named, destroyed then unless it attacked this turn (effects.js 'later' ifNotAttacked)
+  if (/^destroy (?:it|that creature) at the beginning of the next end step if it didn'?t attack this turn$/.test(w) && /\bchoose target [^.]*creature\b[^.]*\. that creature attacks this turn if able\./.test(at)) return set('later', { when: 'end', of: 'target', ifNotAttacked: true, condRead: true });
   // e2 (Crooked Scales): the flip's own wordless "If you win the flip" destroy is the sentence that says so, not the last one
   if (!own && cond === 'if you win the flip' && who === 'any' && f.controller === 'opp' && /\bflip a coin\. if you win the flip, destroy target creature an opponent controls\. if you lose the flip, destroy target creature you control unless you pay (?:\{\d+\})+ and repeat this process\.?$/.test(at || '')) { w = 'destroy target creature an opponent controls'; rd.words = w; }
   // e2 (Crooked Scales): "If you lose the flip, destroy target creature you control unless you pay {3} and repeat this process.":

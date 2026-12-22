@@ -5363,5 +5363,110 @@ row('Sentinel: not in combat: no target, the ability does nothing (toughness 1)'
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Oath of Scholars: each upkeep, if an opponent of that player has more cards in hand, they may discard their hand and draw three");
+row("Oath of Scholars: op's upkeep, op holds 1 card (Island), I hold 5: op discards it and draws three", () => {
+  const H = mk({ me: ['Oath of Scholars', 'Forest x25'], op: ['Island', 'Forest x25'], op2: ['Forest x25'] }, { ai: true, cards });
+  H.put('me:Oath of Scholars'); const g = H.G('me'), op = H.G('op');
+  op.you.hand.slice().forEach(o => op.move(o, 'library')); const isl = H.find('op:Island', ['library']); op.move(isl, 'hand');
+  for (let i = 0; i < 5; i++) if (g.you.library[0]) g.move(g.you.library[0], 'hand');
+  H.turn('op', {});
+  check('Island discarded, op drew three', isl.zone === 'graveyard' && H.log(/discards their hand \(1\) and draws three/, 3).length === 1, [isl.zone, H.log(/Oath|discard|draws/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Oath of Scholars: my upkeep with the most cards in hand: nothing happens', () => {
+  const H = mk({ me: ['Oath of Scholars', 'Forest x25'], op: ['Forest x25'], op2: ['Forest x25'] }, { ai: true, cards });
+  H.put('me:Oath of Scholars'); const g = H.G('me');
+  for (const s of ['op', 'op2']) { const h = H.G(s); h.you.hand.slice().forEach(o => h.move(o, 'library')); }
+  for (let i = 0; i < 3; i++) if (g.you.library[0]) g.move(g.you.library[0], 'hand');
+  const gy0 = g.you.graveyard.length;
+  H.turn('me', {});
+  check('no discard', g.you.graveyard.length === gy0 && !H.log(/discards their hand/, 3).length, [g.you.graveyard.length, H.log(/Oath|discard/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Oath of Ghouls: each upkeep, if an opponent of that player has fewer creature cards in their graveyard, they may return a creature card from their graveyard to their hand");
+row("Oath of Ghouls: op's upkeep, op's graveyard has Gray Ogre and Savannah Lions, mine none: op returns one to hand", () => {
+  const H = mk({ me: ['Oath of Ghouls', 'Forest x25'], op: ['Gray Ogre', 'Savannah Lions', 'Forest x25'], op2: ['Forest x25'] }, { ai: true, cards });
+  H.put('me:Oath of Ghouls'); const op = H.G('op');
+  const a = H.find('op:Gray Ogre'), b = H.find('op:Savannah Lions'); op.move(a, 'graveyard'); op.move(b, 'graveyard');
+  H.turn('op', {});
+  const back = [a, b].filter(o => o.zone !== 'graveyard').length;
+  check('one of them left op\'s graveyard (to hand, maybe cast)', back === 1, [a.zone, b.zone, H.log(/Oath|return|hand/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Oath of Ghouls: my upkeep, my graveyard has fewer creature cards than theirs: nothing returns', () => {
+  const H = mk({ me: ['Oath of Ghouls', 'Hill Giant', 'Forest x25'], op: ['Gray Ogre', 'Savannah Lions', 'Forest x25'], op2: ['Forest x25'] }, { ai: true, cards });
+  H.put('me:Oath of Ghouls'); const op = H.G('op'), g = H.G('me');
+  const hg = H.find('me:Hill Giant'); g.move(hg, 'graveyard');
+  for (const n of ['Gray Ogre', 'Savannah Lions']) op.move(H.find('op:' + n), 'graveyard');
+  const og = H.G('op2'); og.move(H.find('op2:Forest'), 'graveyard');   // (op2: no creature cards: fewer than my one)
+  H.turn('me', {});
+  check('op2 has fewer: I return my Hill Giant', hg.zone !== 'graveyard', [hg.zone, H.log(/Oath|return|Hill Giant/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Oath of Ghouls: my upkeep, no opponent has fewer creature cards than me (none each): nothing', () => {
+  const H = mk({ me: ['Oath of Ghouls', 'Forest x25'], op: ['Forest x25'], op2: ['Forest x25'] }, { ai: true, cards });
+  H.put('me:Oath of Ghouls'); H.turn('me', {});
+  check('nothing returned', !H.log(/returns? .* to .*hand/, 3).length, H.log(/Oath|return/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Jodah's Avenger: {0}: until end of turn, -1/-1 and your choice of double strike, protection from red, vigilance, or shadow");
+row("Jodah's Avenger: activated once: 3/3 with one of the four keywords, until end of turn", () => {
+  const H = mk({ me: ["Jodah's Avenger", 'Forest x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const o = H.put("me:Jodah's Avenger"), g = H.G('me'); myTurn(H);
+  H.activate("me:Jodah's Avenger", 0);
+  const c = g.chars(o), kws = ['double strike', 'vigilance', 'shadow'].filter(k => g.hasKw(o, k)).concat(g.chars(o).prot && g.chars(o).prot.length ? ['protection'] : []);
+  check('3/3', c.power === 3 && c.toughness === 3, c);
+  check('one keyword gained', kws.length >= 1 || H.log(/gains (double strike|protection|vigilance|shadow)/, 3).length === 1, [kws, H.log(/Avenger|gains/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Nettling Imp: {T}, an opponent's turn before attackers: target non-Wall creature the active player has controlled since the turn began attacks if able; destroyed at the next end step if it didn't attack");
+row("Nettling Imp: op's turn, before attacks: op's Gray Ogre must attack (into my Hill Giant)", () => {
+  const H = mk({ me: ['Nettling Imp', 'Hill Giant', 'Forest x20'], op: ['Gray Ogre', 'Wall of Stone', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const imp = H.put('me:Nettling Imp'); H.put('me:Hill Giant'); const ogre = H.put('op:Gray Ogre'); H.put('op:Wall of Stone');
+  const g = H.G('me'), op = H.G('op'); let used = false;
+  H.resp.me = (gg, v) => { if (used || gg !== g || H.t.active !== op || v.top || v.step === 'attackers' || v.step === 'blockers' || v.step === 'end') return null; const rec = imp.def.activated[0]; H.aim(g, ogre); const info = g.activatable(imp, rec); if (!info) return null; used = true; return { obj: imp, rec, info }; };
+  H.turn('op', {});
+  H.resp.me = null;
+  check('activated in op\'s turn', used, H.log(/Nettling|Imp/, 6));
+  check('Gray Ogre attacked', ogre.attackedKey === op.turnKey || H.log(/Gray Ogre/, 12).some(l => /attack/.test(l)), [ogre.zone, H.log(/Gray Ogre|attack/, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Nettling Imp: the target did not attack (tapped, it could not): destroyed at the end step', () => {
+  const H = mk({ me: ['Nettling Imp', 'Forest x20'], op: ['Gray Ogre', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const imp = H.put('me:Nettling Imp'); const ogre = H.put('op:Gray Ogre');
+  const g = H.G('me'), op = H.G('op'); let used = false;
+  H.resp.me = (gg, v) => { if (used || gg !== g || H.t.active !== op || v.top || v.step === 'attackers' || v.step === 'blockers' || v.step === 'end') return null; const rec = imp.def.activated[0]; H.aim(g, ogre); const info = g.activatable(imp, rec); if (!info) return null; used = true; ogre.tapped = true; op.dirty(); return { obj: imp, rec, info }; };
+  H.turn('op', {});
+  H.resp.me = null;
+  check('activated, Gray Ogre destroyed at end step', used && ogre.zone === 'graveyard', [used, ogre.zone, H.log(/Gray Ogre|destroy|Nettling/, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Master of Winds: whenever you cast an instant, sorcery or Wizard spell, you may have its base P/T become 4/1 or 1/4 until end of turn");
+row('Master of Winds: Lightning Bolt on my turn: 4/1; on op\'s turn: 1/4', () => {
+  const H = mk({ me: ['Master of Winds', 'Lightning Bolt x2', 'Forest x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const m = H.put('me:Master of Winds'), g = H.G('me'); myTurn(H);
+  H.cast('me:Lightning Bolt', { aim: 'player:op', pool: ['R'] }); H.settle();
+  check('4/1 on my turn', g.chars(m).power === 4 && g.chars(m).toughness === 1, [g.chars(m), H.log(/Master|base/, 6)]);
+  H.t.active = H.G('op'); H.cast('me:Lightning Bolt', { aim: 'player:op', pool: ['R'], keepTurn: true }); H.settle();
+  check("1/4 on op's turn", g.chars(m).power === 1 && g.chars(m).toughness === 4, [g.chars(m), H.log(/Master|base/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Rosethorn Halberd: when it enters, attach it to target non-Human creature you control');
+row('Rosethorn Halberd: Elite Vanguard (Human) and Llanowar Elves: it goes on the Elves (+2/+1)', () => {
+  const H = mk({ me: ['Rosethorn Halberd', 'Elite Vanguard', 'Llanowar Elves', 'Forest x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const v = H.put('me:Elite Vanguard'), el = H.put('me:Llanowar Elves'), g = H.G('me'); myTurn(H);
+  H.cast('me:Rosethorn Halberd', { pool: ['G'] }); H.settle();
+  const hb = g.bf.find(o => o.def.name === 'Rosethorn Halberd');
+  check('attached to the Elves, 3/2', hb && hb.attachedTo === el && g.chars(el).power === 3 && g.chars(el).toughness === 2, [hb && hb.attachedTo && hb.attachedTo.def.name, g.chars(el), H.log(/Halberd|attach/, 6)]);
+  check('not the Human', !(hb && hb.attachedTo === v), 0);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

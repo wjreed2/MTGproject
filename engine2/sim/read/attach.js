@@ -149,7 +149,7 @@ function readWords(s, def, a) {
   if (/^(?:you may )?attach this aura to that player$/.test(s) && /^whenever a player attacks you, (?:you may )?attach this aura to that player\.?$/.test(lc(a && a.text).trim())) return { form: 'player_attacker', wearer: 'self', may: /^you may\b/.test(s) || may };
   if (/^attach this aura to another one of your opponents chosen at random$/.test(s)) return { form: 'player_random', wearer: 'self', may };
   // "attach [it / this Equipment] to target creature [you control]"
-  if ((m = new RegExp('^attach (?:' + SELF + ' )?to (?:(up to one|one) )?target ((?:legendary |nontoken |untapped |tapped |attacking )?[a-z]+)( you control| an opponent controls)?$').exec(s))) {
+  if ((m = new RegExp('^attach (?:' + SELF + ' )?to (?:(up to one|one) )?target ((?:legendary |nontoken |untapped |tapped |attacking |non-[a-z]+ )?[a-z]+)( you control| an opponent controls)?$').exec(s))) {   // (c5 Rosethorn Halberd: 'non-human', a subtype it isn't: effects.js quals)
     const it = /^attach it\b/.test(s);
     const kind = m[2].split(' ').pop();
     if (kind === 'player' || kind === 'opponent' || kind === 'land') return null;
