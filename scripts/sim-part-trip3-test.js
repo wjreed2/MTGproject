@@ -4444,6 +4444,20 @@ row('Cloak and Dagger', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Porphyry Nodes: each upkeep destroys the creature with the least power; with no creatures left it is sacrificed");
+row('Porphyry Nodes', () => {
+  const H = mk({ me: ['Porphyry Nodes'], op: ['Hill Giant', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('op:Hill Giant', 'battlefield'); H.put('op:Llanowar Elves', 'battlefield'); H.put('me:Porphyry Nodes', 'battlefield');
+  const pn = g.bf.find(o => o.def.name === 'Porphyry Nodes'), hg = og.bf.find(o => o.def.name === 'Hill Giant'), le = og.bf.find(o => o.def.name === 'Llanowar Elves');
+  H.turn('me', {});
+  check('your upkeep: the 1-power Elves are destroyed, the Giant stays', le.zone === 'graveyard' && hg.zone === 'battlefield' && pn.zone === 'battlefield', [le.zone, hg.zone, pn.zone, H.log(/Porphyry|destroy/i, 5)]);
+  H.turn('op', {});
+  H.turn('me', {});
+  check('next upkeep: the Giant goes; no creatures left, the Nodes are sacrificed', hg.zone === 'graveyard' && pn.zone === 'graveyard', [hg.zone, pn.zone, H.log(/Porphyry|destroy|sacrific/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
