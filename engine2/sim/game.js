@@ -3809,6 +3809,15 @@ class Game {
     return true;
   }
   /** T326 (Lwaxana Troi): how many "while <source> remains tapped" doublers hold for this permanent's triggers (effects.js extra_trigger). */
+  /** T326 (Giant Oyster, effects.js put_counter 'drain_draw'): does mark `m` still hold (its source on the battlefield, tapped since then)? */
+  drainHolds(m) { const s = m && m.src; return !!s && s.zone === 'battlefield' && s.tapped && (s.bfEntries || 0) === m.entry && (s.untaps || 0) === m.untaps; }
+  /** (Giant Oyster) the counter each marked creature gets at the beginning of this player's draw step: a delayed trigger of its source. */
+  drainDraw() {
+    for (const h of this.table ? this.table.games : [this]) for (const o of h.bf) for (const m of o.drainMarks || []) {
+      if (m.ctl !== this || !this.drainHolds(m)) continue;
+      this.queueDelayed(m.src, `At the beginning of your draw step, put a ${m.kind} counter on ${o.def.name}`, { run: () => { if (o.zone !== 'battlefield' || !this.drainHolds(m)) return false; (o.home || h).addCounter(o, m.kind, 1); this.note(`    ${o.def.name} gets a ${m.kind} counter`); return true; } });
+    }
+  }
   tapLinkExtra(src) {
     if (!src || !src.trigExtraWhile || !src.trigExtraWhile.length) return 0;
     src.trigExtraWhile = src.trigExtraWhile.filter(l => l.by.zone === 'battlefield' && l.by.tapped && (l.by.bfEntries || 0) === l.entry && (l.by.untaps || 0) === l.untaps);
@@ -12686,7 +12695,7 @@ class Game {
     this._phase('draw');
     // "Skip your draw step."
     if (this.skipsStep('draw')) this.note('draw step skipped');
-    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); this._othersDraw(); }
+    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); this._othersDraw(); this.drainDraw(); }
     this.flush();
     if (this.over) return;
     this.phaseQ = ['combat', 'main2'];                                           // the phases after main 1 (500.8); extra ones go in as main 1 makes them
@@ -12839,7 +12848,7 @@ class Game {
     if (this.over) return;
     this._phase('draw');
     if (this.skipsStep('draw')) this.note('draw step skipped');
-    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); this._othersDraw(); }
+    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); this._othersDraw(); this.drainDraw(); }
     this.flush();
   }
   /**

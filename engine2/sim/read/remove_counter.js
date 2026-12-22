@@ -212,6 +212,9 @@ function read(e, a, def) {
       else rd = { unread: words || lc(a && a.text) || '(no words)' };
     }
   }
+  // T326 (Giant Oyster): "When this creature leaves the battlefield or becomes untapped, remove all -1/-1 counters from the creature.":
+  // the creature its draw-step counters went on (effects.js remove_counter 'drained', put_counter 'drain_draw')
+  if (rd && rd.form === 'kind' && rd.from === 'it' && rd.n === 'all' && /^remove all \S+ counters from the creature\.?$/i.test(String(e.text || '').trim()) && a && /^when (?:this creature|~) leaves the battlefield or becomes untapped, /i.test(String(a.text || '').trim()) && def && (def.abilities || []).some(b => /\bat the beginning of each of your draw steps, put an? \S+ counter on that creature\b/i.test(String((b && b.text) || '')))) rd = Object.assign({}, rd, { from: 'drained' });
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;

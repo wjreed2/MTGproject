@@ -23005,6 +23005,35 @@ for (const op of Object.keys(OPS)) {
     return true;
   };
 }
+// T326 (Giant Oyster, read/put_counter.js 'drain_draw'): "that creature" (the target the ability picked) is marked; Game#drainDraw puts
+// the counter in each of this player's draw steps while the source stays tapped (drainHolds)
+{ const pc1 = OPS.put_counter;
+  OPS.put_counter = function (g, e, ctx) {
+    const rd = e && e.rd;
+    if (!rd || rd.form !== 'drain_draw') return pc1.call(this, g, e, ctx);
+    if (ctx.announcing) return false;
+    const src = ctx.src, o = [...((ctx.picked && ctx.picked.values()) || [])].flat().find(x => x && x.def && x.zone === 'battlefield');
+    if (!src || !o) return false;
+    o.drainMarks = (o.drainMarks || []).concat([{ src, ctl: g, kind: rd.kind, entry: src.bfEntries || 0, untaps: src.untaps || 0 }]);
+    g.note(`    ${o.def.name} gets a ${rd.kind} counter in each of ${g.name}'s draw steps while ${src.def.name} stays tapped`);
+    return true;
+  };
+}
+// (Giant Oyster, read/remove_counter.js from 'drained'): every counter of that kind off the creatures its draw steps marked
+{ const rc2 = OPS.remove_counter;
+  OPS.remove_counter = function (g, e, ctx) {
+    const rd = e && e.op === 'remove_counter' ? e.rd : null;
+    if (!rd || rd.from !== 'drained') return rc2.call(this, g, e, ctx);
+    if (ctx.announcing) return false;
+    const src = ctx.src; let any = false;
+    for (const h of g.table ? g.table.games : [g]) for (const o of h.bf) {
+      if (!(o.drainMarks || []).some(m => m.src === src)) continue;
+      o.drainMarks = o.drainMarks.filter(m => m.src !== src);
+      const n = (o.counters || {})[rd.kind] || 0; if (n > 0) { (o.home || h).addCounter(o, rd.kind, -n); g.note(`    ${o.def.name}: ${n} ${rd.kind} counter${n > 1 ? 's' : ''} removed`); any = true; }
+    }
+    return any;
+  };
+}
 /** c5c34c (Exterminator Magmarch): the nonland permanents of opponents of `g` other than the controller of the single permanent stack
  *  item `it` targets, that it could target (read/copy_spell.js aimOtherOpp; filter.js its intervening if) */
 function otherOppAims(g, it) {

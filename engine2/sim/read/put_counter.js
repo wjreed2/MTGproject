@@ -202,6 +202,12 @@ function read(e, a, def, where, ptext, prev) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = e.rd = { key, form: 'put', kind: null };
   const t0 = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
+  // T326 (Giant Oyster): "… target tapped creature doesn't untap …, and at the beginning of each of your draw steps, put a -1/-1 counter on
+  // that creature" under "for as long as this creature remains tapped": a mark on that creature (effects.js put_counter 'drain_draw';
+  // Game#drainDraw puts the counter in each of this player's draw steps while the source stays tapped)
+  if (e.condition && /^at the beginning of each of your draw steps, for as long as (?:this creature|~) remains tapped$/.test(lc(String(e.condition.text || '').trim()).replace(/[.,]$/, '')) && e.counter_kind && (!t0 || /^put an? \S+ counter on that creature$/.test(t0)) && /\bat the beginning of each of your draw steps, put an? \S+ counter on that creature\b/.test(lc(at))) {
+    rd.form = 'drain_draw'; rd.kind = lc(e.counter_kind); rd.condRead = true; return rd;
+  }
   // c5c34c (The Parting of the Ways I): "For each nonland card exiled this way, put a number of time counters on that card equal to its
   // mana value.": each nonland card this ability exiled (effects.js put_counter 'per_exiled_mv'; the grant after it: ctx.suspendOnly)
   if (/^for each nonland card exiled this way, put a number of time counters on that card equal to its mana value$/.test(t0)) { rd.form = 'per_exiled_mv'; rd.kind = 'time'; rd.nonland = true; rd.condRead = true; return rd; }

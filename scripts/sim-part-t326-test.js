@@ -29070,5 +29070,44 @@ row('two Forests, op at 1 life: the AI pays for the lethal Elves attack', () => 
   H.turn('me', { attack: [['me:Llanowar Elves', 'op']] });
   check('one Forest sacrificed; op at 0 or less', fs.filter(o => o.zone === 'battlefield').length === 1 && op.you.life <= 0, [fs.map(o => o.zone), op.you.life, H.log(/sacrifice|attack/i, 6)]);
 });
+// (Giant Oyster: "{T}: For as long as this creature remains tapped, target tapped creature doesn't untap during its controller's untap step,
+// and at the beginning of each of your draw steps, put a -1/-1 counter on that creature. When this creature leaves the battlefield or becomes
+// untapped, remove all -1/-1 counters from the creature." (read/put_counter.js 'drain_draw': a mark on the target, Game#drainDraw's delayed
+// trigger in each of my draw steps while the Oyster stays tapped; read/remove_counter.js from 'drained'; pilot.chooseKeepTapped keeps it tapped))
+console.log('Giant Oyster: a -1/-1 counter each of my draw steps while it stays tapped; off again when it untaps or leaves');
+const oyster = () => {
+  const H = mk({ me: ['Giant Oyster'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const oy = H.put('me:Giant Oyster'); oy.sick = false; const hg = H.put('op:Hill Giant'); hg.tapped = true; H.settle();
+  H.activate('me:Giant Oyster', 0, { aim: hg, keepTurn: true }); H.settle();
+  return { H, g, oy, hg };
+};
+row("op's tapped Hill Giant: stays tapped through op's untap step; a counter in each of my draw steps while the AI keeps the Oyster tapped", () => {
+  const { H, oy, hg } = oyster();
+  H.turn('op', {});
+  check("Hill Giant didn't untap in op's untap step", hg.tapped, hg.tapped);
+  H.turn('me', {});
+  check('the Oyster stayed tapped; Hill Giant has one -1/-1 counter', oy.tapped && (hg.counters || {})['-1/-1'] === 1, [oy.tapped, hg.counters, H.log(/Oyster|Hill Giant/i, 8)]);
+  H.turn('op', {}); H.turn('me', {});
+  check('two counters after my next draw step; still tapped', (hg.counters || {})['-1/-1'] === 2 && hg.tapped, [hg.counters, hg.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('the Oyster untaps: the counters come off and Hill Giant untaps in its next untap step', () => {
+  const { H, g, oy, hg } = oyster();
+  H.turn('op', {}); H.turn('me', {});
+  check('one counter', (hg.counters || {})['-1/-1'] === 1, hg.counters);
+  g.pilot.chooseKeepTapped = () => false; H.turn('op', {}); H.turn('me', {});
+  check('the Oyster untapped; no -1/-1 counters left on Hill Giant', !oy.tapped && !((hg.counters || {})['-1/-1'] > 0), [oy.tapped, hg.counters, H.log(/Oyster|Hill Giant|counter/i, 8)]);
+  H.turn('op', {});
+  check("Hill Giant untapped in op's next untap step", !hg.tapped || hg.attacked, [hg.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('the Oyster is destroyed: the counters come off', () => {
+  const { H, g, oy, hg } = oyster();
+  H.turn('op', {}); H.turn('me', {});
+  check('one counter', (hg.counters || {})['-1/-1'] === 1, hg.counters);
+  g.destroy(oy); H.settle();
+  check('the Oyster is gone; Hill Giant has no -1/-1 counters', oy.zone !== 'battlefield' && !((hg.counters || {})['-1/-1'] > 0), [oy.zone, hg.counters, H.log(/Oyster|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
