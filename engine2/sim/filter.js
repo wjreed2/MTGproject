@@ -2733,8 +2733,6 @@ function evalRd(g, rd, ctx, src) {
     case 'self_dealt_pl': { const o = src || (ctx && ctx.src), ev = ctx && ctx.evt, v = ev && ev.victim; if (!o || !v) return undefined; const k = g.dmgKey(); return (o.dealtPlKey === k && o.dealtPl ? o.dealtPl.get(v.game || v) || 0 : 0) >= rd.n; }   // trip3 (Vessel of the All-Consuming)
     case 'self_dealt': { const o = src || (ctx && ctx.src); if (!o) return undefined; const k = g.dmgKey(); return (o.dealtAmtKey === k ? o.dealtAmt || 0 : 0) >= rd.n; }   // T326 (Chandra, Fire of Kaladesh)
     case 'faced_dilemma': return g.turnLog('dilemma').length > 0;   // c5c34c (The Caretaker)
-    case 'perm_parity': { if (!/\bcount the number of permanents\b/i.test(String((ctx && ctx.abilityText) || ''))) return undefined;   // c5c34c (Chaos Moon)
-      const n = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).reduce((s, h) => s + h.bf.filter(o => o.zone === 'battlefield').length, 0); return (n % 2 === 1) === (rd.parity === 'odd'); }
     case 'revealed_shares_type': { if (!ctx || ctx.announcing) return undefined; const sp = ctx.evt && ctx.evt.obj; if (!sp) return false;   // T326 (Gandalf, Westward Voyager)
       const CT = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'], st = CT.filter(t => sp.def.types.has(t));
       return [].concat(ctx.revealed || []).some(o => o && o.def && st.some(t => o.def.types.has(t))); }
@@ -2786,7 +2784,8 @@ function evalRd(g, rd, ctx, src) {
     case 'lki_ctr': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) return undefined; return Object.values(v.counters || {}).some(n => n > 0); }   // TLV.snapshot
     case 'lki_pow_diff': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) return undefined; return v.power !== o.def.basePower; }   // TLV.snapshot
     case 'lost_last_turn': return g.table ? (rd.opp ? g.livingOpps().some(p => p.game && (p.game.lostLastTurn || 0) > 0) : (g.lostLastTurn || 0) > 0) : undefined;   // P33d (Table#_beginTurn)
-    case 'perm_parity': { const n = (g.table ? g.table.games : [g]).filter(h => !h.dead).reduce((k, h) => k + h.bf.length, 0); return (n % 2 === 0) === (rd.parity === 'even'); }
+    case 'perm_parity': { if (rd.counted && !/\bcount the number of permanents\b/i.test(String((ctx && ctx.abilityText) || ''))) return undefined;   // (c5c34c Chaos Moon: "the number" only where the ability counts the permanents)
+      const n = (g.table ? g.table.games : [g]).filter(h => !h.dead).reduce((k, h) => k + h.bf.length, 0); return (n % 2 === 0) === (rd.parity === 'even'); }
     case 'opp_ctr_none': return g.livingOpps().every(p => !p.game || !p.game.bf.some(o => ((o.counters || {})[rd.kind] || 0) > 0));
     case 'tough_gt': return g.bf.filter(o => g.isCreature(o) && g.chars(o).toughness > g.chars(o).power).length >= rd.n;
     case 'auras_on': { if (!src) return undefined; const n = (g.table ? g.table.games : [g]).reduce((k, h) => k + h.bf.filter(o => o.attachedTo === src && o.def.subtypes.includes('Aura')).length, 0); return n >= rd.n; }

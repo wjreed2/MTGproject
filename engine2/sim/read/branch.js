@@ -313,9 +313,8 @@ const READ = [
   [/^if it shares a card type with that spell$/, () => ({ k: 'revealed_shares_type' })],
   // c5c34c (The Caretaker): "if you faced a dilemma this turn" (Game#faceDilemma, turnLog 'dilemma')
   [/^if you faced a dilemma this turn$/, () => ({ k: 'faced_dilemma' })],
-  // c5c34c (Chaos Moon): "count the number of permanents. If the number is odd / even" (filter.js: every permanent on the battlefield;
-  // only where the ability counts the permanents)
-  [/^if the number is (odd|even)$/, m => ({ k: 'perm_parity', parity: m[1] })],
+  // c5c34c (Chaos Moon): "count the number of permanents. If the number is odd / even": Chaos Lord's count (filter.js perm_parity)
+  [/^if the number is (odd|even)$/, m => ({ k: 'perm_parity', parity: m[1], counted: true })],
   [/^if one or more (?:[+\-\/\w]+ )?counters are moved this way$/, () => ({ k: 'moved_way' })],   // T326 (Black Panther, Wakandan King: effects.js put_counter move_to, ctx.movedWay)
   [/^if they guessed wrong$/, () => ({ k: 'guessed_right', neg: true })],   // T326 (The Toymaker's Trap: effects.js choose 'guess_num')   // T326 (Gollum, Scheming Guide: effects.js choose 'guess_kind', ctx.guessedRight)
   [/^for each flip you lose$/, () => ({ k: 'die_parity' })],   // T326 (Mutalith Vortex Beast: read/repeat_for_each.js 'flip_per_opp' runs the steps)
