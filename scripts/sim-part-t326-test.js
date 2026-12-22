@@ -30248,5 +30248,85 @@ row("cast in my turn: Jace token with 8 loyalty; instant-speed loyalty this turn
   check('next turn: no more', !!j && !g.instantLoyalty(j), null);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (The Weaver King: "Shadow" / "Whenever The Weaver King deals combat damage to a player, they mill that many cards. Then for each opponent,
+// put a creature card from that player's graveyard that was put there from their library this turn onto the battlefield under your
+// control.": read/reanimate.js 'per_opp_lib' (Game#move gyFromLib))
+console.log('The Weaver King: the player it hits mills that many; a creature card milled this turn comes to me');
+row("it hits op: op mills as many as its power, the best creature card milled comes to my battlefield; an older one stays", () => {
+  const H = mk({ me: ['The Weaver King'], op: ['Serra Angel', 'Hill Giant x10'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op2.bf.slice().forEach(o => op2.move(o, 'graveyard'));
+  const wk = H.put('me:The Weaver King'); wk.sick = false;
+  const sa = H.put('op:Serra Angel', 'graveyard');
+  for (const o of op.you.library.slice()) if (o.def.name !== 'Hill Giant') op.move(o, 'exile');
+  const lib0 = op.you.library.length, pw = g.chars(wk).power;
+  H.turn('me', { attack: [['me:The Weaver King', 'op']] }); H.settle();
+  check('op milled as many as the power', lib0 - op.you.library.length >= pw, [pw, lib0, op.you.library.length, H.log(/mill|Weaver/, 6)]);
+  const mine = g.bf.filter(o => o.def.name !== 'The Weaver King' && o.def.isCreature);
+  check('one creature card came to me', mine.length === 1 && mine[0].def.name === 'Hill Giant', [mine.map(o => o.def.name), op.you.graveyard.map(o => o.def.name + ':' + o.gyFromLib), H.log(null, 10)]);
+  check("the Serra Angel already there stays in op's graveyard", sa.zone === 'graveyard', sa.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Kuroki, Thief of Talents: "Menace" / "At the beginning of your end step, target opponent may draw four cards. If they do, look at that
+// player's hand and you may cast a spell from their hand without paying its mana cost. If they don't, put two +1/+1 counters on Kuroki.":
+// read/play_from_zone.js 'opp_hand_free' (castFreeNow: the card through a stand-in, Game#borrow), read/reveal.js 'hand' whose aim)
+console.log("Kuroki, Thief of Talents: op may draw four; if so I cast a spell from op's hand free, else two +1/+1 counters");
+row("my end step: op draws four (or not); Hill Giant from op's hand is cast by me free, or Kuroki gets two counters", () => {
+  const H = mk({ me: ['Kuroki, Thief of Talents'], op: ['Hill Giant', 'Island x10'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op2.bf.slice().forEach(o => op2.move(o, 'graveyard'));
+  const k = H.put('me:Kuroki, Thief of Talents'); H.put('op:Hill Giant', 'hand'); H.settle();
+  const h0 = op.you.hand.length;
+  H.turn('me', {}); H.settle();
+  const drew = op.you.hand.length >= h0 + 3 || g.bf.some(o => o.def.name === 'Hill Giant');
+  if (drew) {
+    check('op drew four', /draws? 4|draws four|draw 4/i.test(H.log(null, 30).join('\n')), H.log(/draw|Kuroki/, 8));
+    check("Hill Giant cast from op's hand onto my battlefield", g.bf.some(o => o.def.name === 'Hill Giant'), H.log(null, 14));
+    check('the Giant came out of op\'s hand', !op.you.hand.some(o => o.def.name === 'Hill Giant'), op.you.hand.map(o => o.def.name));
+  } else {
+    check('declined: Kuroki has two +1/+1 counters', ((k.counters || {})['+1/+1'] || 0) === 2, [k.counters, H.log(/Kuroki|draw/, 8)]);
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Jace, Multiverse Architect: "At the beginning of combat on each opponent's turn, they may pay {2}. If they don't, creatures they control
+// can't attack Jaces you control this turn." / "Jace, Multiverse Architect can be your commander.": the tax by runList (oppTax), unpaid
+// read/restriction.js no_attack_sub (Game#mayAttackAt pwBar); the commander line a deck-building rule (read/choose.js deck_rule))
+console.log("Jace, Multiverse Architect: an opponent who doesn't pay {2} can't attack my Jaces that turn");
+row("op has no mana: at its beginning of combat it can't pay; its creatures can't attack my Jace this turn (they may attack me)", () => {
+  const H = mk({ me: ['Jace, Multiverse Architect'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op2.bf.slice().forEach(o => op2.move(o, 'graveyard'));
+  const j = H.put('me:Jace, Multiverse Architect'); const hg = H.put('op:Hill Giant'); hg.sick = false;
+  for (const o of op.bf.slice()) if (o.def.isLand) op.move(o, 'graveyard');
+  H.settle();
+  let can = null, canMe = null;
+  H.turn('op', { main1: () => {}, main2: () => { const p = op.opps.find(x => x.game === g); can = op.mayAttackAt(hg, p, j); canMe = op.mayAttackAt(hg, p); } }); H.settle();
+  check('a bar on op this turn', (op.pwBar || []).length === 1, [op.pwBar && op.pwBar.length, H.log(/Jace|pay|attack/, 8)]);
+  check("op's Hill Giant can't attack my Jace", can === false, can);
+  check('it may still attack me', canMe === true, canMe);
+  const p = op.opps.find(x => x.game === g);
+  H.turn('me', {}); H.settle();
+  check('next turn the bar is gone', op.mayAttackAt(hg, p, j) === true, null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Boros Battleshaper: "At the beginning of each combat, up to one target creature attacks or blocks this combat if able and up to one
+// target creature can't attack or block this combat.": the "or blocks" effect rides on the attack requirement's target (read/restriction.js
+// rd.pickOf); an attack requirement read as its keyword is no block requirement (blockReqRead))
+console.log('Boros Battleshaper: one creature must attack or block this combat, another can\'t attack or block');
+row("my combat: one creature attacks or blocks if able (the same creature both ways), another can't attack or block", () => {
+  const H = mk({ me: ['Boros Battleshaper', 'Grizzly Bears'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op2.bf.slice().forEach(o => op2.move(o, 'graveyard'));
+  const bs = H.put('me:Boros Battleshaper'), gb = H.put('me:Grizzly Bears'), hg = H.put('op:Hill Giant'), go = H.put('op:Gray Ogre');
+  for (const o of [bs, gb, hg, go]) o.sick = false; H.settle();
+  let seen = null;
+  H.turn('me', { main2: () => { seen = [bs, gb, hg, go].map(o => [o.def.name, (o.mods || []).filter(m => /^(must_attack|must_block|cant_attack|cant_block)$/.test(m.kw)).map(m => m.kw).sort().join('+')]); } }); H.settle();
+  const marks = (seen || []).filter(x => x[1]);
+  const both = marks.filter(x => x[1] === 'must_attack+must_block'), cant = marks.filter(x => x[1] === 'cant_attack+cant_block');
+  check('one creature must attack and must block (the same one)', both.length === 1 && marks.every(x => x[1] === 'must_attack+must_block' || x[1] === 'cant_attack+cant_block'), [seen, H.log(/Battleshaper|must|can't/i, 8)]);
+  check("another can't attack or block", cant.length === 1 && cant[0][0] !== both[0][0], seen);
+  check('something was targeted', marks.length >= 1, [seen, H.log(/Battleshaper/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
