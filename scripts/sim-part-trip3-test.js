@@ -3991,6 +3991,16 @@ row('Prismatic Lace on my red Hill Giant: it becomes the chosen colour, and stay
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Phantasmagorian: op with five cards discards three and counters it; op with two cards cannot, and it resolves', () => {
+  for (const n of [5, 2]) {
+    const H = mk({ me: ['Phantasmagorian'], op: ['Hill Giant', 'Gray Ogre', 'Shock', 'Divination', 'Mind Stone'], op2: [] }, { ai: true, cards }); const og = H.G('op');
+    og.you.hand.length = 0; for (const c of ['Hill Giant', 'Gray Ogre', 'Shock', 'Divination', 'Mind Stone'].slice(0, n)) H.put('op:' + c, 'hand'); H.settle();
+    const p = H.put('me:Phantasmagorian', 'hand'); H.cast('me:Phantasmagorian', { pool: ['B', 'B', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+    check(n === 5 ? 'countered; op has two cards left' : 'resolved; op kept its two', n === 5 ? p.zone === 'graveyard' && og.you.hand.length === 2 : p.zone === 'battlefield' && og.you.hand.length === 2, [p.zone, og.you.hand.length, H.log(/Phantasm|discards/, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

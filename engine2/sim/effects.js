@@ -2484,6 +2484,20 @@ function discardOp(g, e, ctx) {
   if (rd && rd.form === 'connive') return connive(g, e, ctx, rd.connive);   // T326 day A (Unstable Experiment; read/discard.js)
   if (ctx.announcing) return false;                                  // a discard targets no object (player targets: chosenPlayer)
   if (!rd || rd.form === 'unread') return skip(g, ctx, 'discard not read: ' + ((rd && rd.unread) || e.text || ''));
+  if (rd.form === 'any_may') {   // e3e415 (Phantasmagorian; read/discard.js): each player in turn order may discard rd.n cards
+    const T = g.table, all = T ? T.games.filter(h => !h.lost && !h.eliminated) : [g], i0 = Math.max(0, all.indexOf(T && T.active ? T.active : g));
+    for (let k = 0; k < all.length; k++) { const h = all[(i0 + k) % all.length];
+      if (h.you.hand.length < rd.n) continue;
+      // the AI discards to stop another player's spell only with cards to spare (two more than it gives up); a person is asked
+      const yes = h.isHuman && h.pilot.chooseMay ? !!h.pilot.chooseMay(h, ctx, 'discard ' + rd.n + ' cards') : h !== g && h.you.hand.length >= rd.n + 2;
+      if (!yes) continue;
+      const picks = [...new Set((h.pilot.chooseDiscard ? h.pilot.chooseDiscard(h, rd.n) : []) || [])].filter(o => h.you.hand.includes(o)).concat(h.you.hand).filter((o, i, x) => x.indexOf(o) === i).slice(0, rd.n);
+      for (const o of picks) h.discard ? h.discard(o) : h.move(o, 'graveyard');
+      h.note(`    ${h.name} discards ${picks.map(o => o.def.name).join(', ')}`);
+      ctx.prevDid = true; return true;
+    }
+    ctx.prevDid = false; return false;
+  }
   if (rd.form === 'by') return false;                               // connive / recruit / learn, a cost, a branch's "unless"
   // T101: "you may pay {1} and discard a card. If you do, …" (read/discard.js payFirst): only as the asked first step of its may-branch;
   // with too few cards in hand or the mana not there, neither is done (and what follows "if you do" does not happen)
