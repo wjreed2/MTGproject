@@ -377,6 +377,11 @@ function read(e, a, def, where, ptext, prev) {
   // T92: the same replacement made by a spell or an ability for a while ("{4}{W}: Until end of turn, if you would put one or more +1/+1
   // counters on a creature you control, put that many plus one ... instead", Prairie Dog): nothing makes it a replacement for the
   // turn, and the handler put no counter (a play-only gap): unread
+  // T326 (Prairie Dog): "Until end of turn, if you would put one or more +1/+1 counters on a creature you control, put that many plus one
+  // … instead": the same modification for this turn only (effects.js temp_modify: Game#counterMods g.tempCounterMods)
+  if (where !== 'replacement') { const tw = lc(text || '').trim().replace(/\.$/, ''), tm = /^(?:until end of turn, )?(if you would put [^.]*\binstead)$/.exec(tw), tAll = lc(at || '');
+    if (tm && !tAll.includes('until end of turn, ' + tm[1])) tm.length = 0;
+    const mod = tm && tm[1] && /\bthat many plus\b/.test(tm[1]) ? modOf(tm[1]) : null; if (mod && !mod.unread) { rd.form = 'temp_modify'; rd.mod = mod; return rd; } }
   if (where !== 'replacement' && /\bif [a-z ]+ would (?:be )?(?:put|get)\b[^.]*\bcounters?\b[^.]*\binstead\b/.test(lc(text) + ' ' + aw) && /\b(twice|three times|that many plus|half that many)\b/.test(aw + ' ' + formula)) { rd.unread = 'counter replacement made for a while: ' + (text || at).slice(0, 120); return rd; }
   // ── stickers (Unfinity): "a sticker is not a counter" (123.1); they need the sticker sheets (103.2d), not modelled ──
   // T326 (Clandestine Chameleon): "you may put a sticker on a nonland permanent you own": as read/attach.js's (trip3, Command

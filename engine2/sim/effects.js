@@ -301,6 +301,7 @@ function pickModes(g, e, ctx) {
     return [yes ? 0 : 1];
   }
   if (rd.mayElse) { const yes = g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, rd.mayWords) !== false : true; g.note(`    ${yes ? 'does' : 'does not'}: ${rd.mayWords}`); const f0 = [].concat(e.modes.options[0])[0]; if (yes && f0 && ctx) { ctx.mayAsked = f0; ctx.mayAskedRd = f0.rd || null; ctx.mayYesFor = f0; ctx.mayYesSeat = g; } return [yes ? 0 : 1]; }
+  if (rd.xIs && ctx) ctx.x = Math.max(0, F.quantity(g, rd.xIs, ctx, 0) || 0);   // T326 (Gnostro): "X is the number of …" (read/modal.js xIs)
   const cnt = modeCount(g, e, ctx);
   if (!legal.length) { g.note(`    ${ctx.src && ctx.src.def ? ctx.src.def.name : 'it'}: no mode has a legal target`); return []; }
   const max = rd.repeat ? cnt.max : Math.min(cnt.max, legal.length), min = Math.min(cnt.min, max);
@@ -6842,6 +6843,12 @@ const OPS = {
     const rd = RD_PC.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {};
     if (rd.unread) return skip(g, ctx, 'put_counter: ' + rd.unread);
     if (rd.form === 'sticker') { if (!ctx.announcing) g.note(`    ${g.name} has no sticker sheet: no sticker is put`); return false; }   // T326 (read/put_counter.js; as read/attach.js's)
+    if (rd.form === 'temp_modify') {   // T326 (Prairie Dog, read/put_counter.js): a counter modification for the rest of this turn
+      if (ctx.announcing) return false;
+      const now = g.table ? g.table.turnId() : g.turnKey;
+      (g.tempCounterMods = (g.tempCounterMods || []).filter(x => x.turn === now)).push({ turn: now, obj: ctx.src, mod: rd.mod });
+      g.note(`    until end of turn: ${g.name}'s +1/+1 counters on its creatures are that many plus one`); return true;
+    }
     if (rd.form === 'died_ctrs') {   // T326 (Dismantle, read/put_counter.js): that many counters, one of the two kinds, on an artifact of yours
       if (ctx.announcing) return false;
       const d = (ctx.died || []).slice(-1)[0] || (ctx.removedAll || []).slice(-1)[0]; if (!d) return false;
@@ -9326,6 +9333,21 @@ const OPS = {
       if (any) ctx.attachedHost = host;   // T326 (Thorin, Mountain-king): "When one or more Equipment become attached to that creature this way"
       return any;
     }
+    if (rd.form === 'aura_move') {
+      // T326 (read/attach.js aura_move, Enchantment Alteration): the target Aura on a permanent of one of rd.onKinds moves to another
+      // permanent of that same type it can legally enchant (701.3b: with none, it stays). The Aura's controller does not change.
+      const typeOf = h => rd.onKinds.find(k => (k === 'creature' ? (h.home || g).isCreature(h) : !!(h.def.types && h.def.types.has(k))));
+      const wc = () => g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && o.def.isAura && o.attachedTo && o.attachedTo.zone === 'battlefield' && typeOf(o.attachedTo) && legalTarget(g, o, ctx));
+      const ws = chosen(g, e, ctx, () => { const c = wc(); const p = c.length ? (g.pilot.chooseAuraMove ? g.pilot.chooseAuraMove(g, c) : c[0]) : null; return p ? [p] : []; });
+      if (ctx.announcing) return false;
+      const w = (ws || []).find(o => wc().includes(o));
+      if (!w) { g.note('    attach: the Aura is no longer a legal target'); return false; }
+      const k = typeOf(w.attachedTo), was = w.attachedTo;
+      const cands = g.bf.concat(g.foreignBf()).filter(o => o !== was && !o.phasedOut && typeOf(o) === k && fits(w, o));
+      if (!cands.length) { g.note(`    attach: no other ${k} ${w.def.name} can enchant; it stays`); return false; }
+      const host = (g.pilot.chooseAuraMoveHost ? g.pilot.chooseAuraMoveHost(g, w, cands) : null) || cands[0];
+      return put(w, host);
+    }
     if (rd.form === 'any_to') {
       // T103 (read/attach.js 'any_to'): any number of its controller's Auras / Equipment (not targets: chosen as it resolves)
       // onto a target permanent / creature / player, or the trigger's own object. Each goes only where it may legally be
@@ -10188,6 +10210,15 @@ const OPS = {
     if (e.rdPrep) return prepareSelf(g, ctx);   // K4: "this creature becomes prepared" filed as its reminder (read/keyword.js SPECIAL.prepared)
     const rd = RD_CPS.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'noop') return false;          // the next clause's / that mechanic's own code
+    if (rd.form === 'retarget_evt') {   // T326 (Speedball, New Warrior: read/copy_spell.js): the trigger's spell, new targets if its controller wants
+      if (ctx.announcing || !g.table) return false;
+      const sp = ctx.evt && ctx.evt.obj, it = sp && g.table.stack.find(x => x.obj === sp && x.kind === 'spell');
+      const o1 = it ? [{ it, aims: retargetAims(g, it).filter(a => a.cands.length) }].filter(o => o.aims.length) : [];
+      if (!o1.length) return false;
+      const pick = g.pilot.chooseRetarget ? g.pilot.chooseRetarget(g, o1, ctx.src, it) : null;
+      if (!pick || !pick.to) { g.note(`    ${stackObj(it).def.name} keeps its targets`); return false; }
+      setRetarget(g, pick); return true;
+    }
     if (rd.form === 'exiled_cast') {   // c5c34c (Baron Helmut Zemo: read/copy_spell.js): the cards the cost exiled, up to three cast as copies, free
       if (ctx.announcing) return false;
       const cs = (ctx.exiledWay || []).filter(o => o && o.zone === 'exile' && !o.def.isLand);
@@ -16024,6 +16055,7 @@ function scryCards(g, n, away) {
   if (away === 'graveyard') for (const o of g.bf) if (!o.neutered && !o.phasedOut) for (const rec of o.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'surveil' && e.rd && e.rd.form === 'more') n += e.rd.more;
   const cards = g.you.library.slice(0, n);
   if (!cards.length) return { top: [], gone: [] };
+  if (away === 'graveyard') g.surveilledKey = g.turnKey;   // T326: "if you've surveilled this turn" (read/branch.js 'surveilled')
   const r = (g.pilot.chooseScry && g.pilot.chooseScry(g, cards, away)) || { top: cards.filter(o => g.pilot.keepOnTop(g, o)) };
   const top = [...new Set((r.top || []).filter(o => cards.includes(o)))];
   const gone = (r.away || []).filter(o => cards.includes(o) && !top.includes(o));

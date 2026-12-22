@@ -951,7 +951,10 @@ function onceOf(e, a, at, t, def) {
       steps: (m => (m ? NUM[m[1].toLowerCase()] : undefined))(/\bnext (two|three|four|five) untap steps\b/i.exec(t)),
     };
     // P54d: "Target player can't play lands this turn." (Turf Wound, Solfatara, Pardic Miner): Table landBans, Game#landBanWhy
-    case 'cant_play_lands': return /^(?:target player |that player )?can'?t play lands this turn\.?$/i.test(t.split(/\n| \/ /)[0].replace(/^[^."]*?:\s*/, '').trim()) && (!e.target || ['target_player', 'target_opponent'].includes(e.target.who)) ? { form: 'land_ban' } : null;
+    // T326 (Moonhold): "Target player can't play lands this turn if {R} was spent to cast this spell and can't cast creature spells this
+    // turn if {W} was spent …": this half the lands (its condition the data's own, read/branch.js colour_spent); the cast half cant_cast's
+    case 'cant_play_lands': if (/^target player can'?t play lands this turn if \{[wubrg]\} was spent to cast this spell and can'?t cast [a-z]+ spells this turn if \{[wubrg]\} was spent to cast this spell\.?(?: \(do both if \{[wubrg]\}\{[wubrg]\} was spent\.?\))?$/i.test(String(t).trim()) && e.target && e.target.who === 'target_player' && e.condition) return { form: 'land_ban' };
+      return /^(?:target player |that player )?can'?t play lands this turn\.?$/i.test(t.split(/\n| \/ /)[0].replace(/^[^."]*?:\s*/, '').trim()) && (!e.target || ['target_player', 'target_opponent'].includes(e.target.who)) ? { form: 'land_ban' } : null;
     // T215: "You can cast only one more spell this turn" (Irencrag Feat): a cap on the caster's casts for the rest of the turn
     case 'max_one_spell': { if (/^you can'?t cast more than one spell this way each turn\.?$/.test(lc(t || '').trim()) && /\byou may cast spells from among cards exiled with (?:this [a-z]+|~)\./i.test(String(at || ''))) return { form: 'by', by: 'play_from_zone' };   // T326 batch 12 (Hedonist's Trove: read/play_from_zone.js oncePerTurn)
       const m = /^you can cast only (one|two|three) more spells? this turn\.?$/.exec(lc(t || '').trim()); return m && (!e.target || !e.target.who || e.target.who === 'you') ? { form: 'cast_cap', more: NUM[m[1]] } : null; }

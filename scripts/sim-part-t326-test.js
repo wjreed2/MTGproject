@@ -28144,5 +28144,379 @@ row("exploits Savannah Lions: a counter and haste; later Gray Ogre dies: another
   check('Ogre dies: two counters, no haste now', H.ctr('me:Silumgar Scavenger') === 2 && !g.hasKw(sc, 'haste'), [H.ctr('me:Silumgar Scavenger'), g.hasKw(sc, 'haste')]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Darkblade Agent: "As long as you've surveilled this turn, this creature has deathtouch and 'Whenever this creature deals combat damage
+// to a player, you draw a card.'" (read/branch.js surveilled: effects.js scryCards surveilledKey))
+console.log("Darkblade Agent: deathtouch and the draw trigger only on a turn I've surveilled");
+row("no surveil: no deathtouch; Consider (surveil 1): deathtouch; my next turn: gone again", () => {
+  const H = mk({ me: ['Darkblade Agent', 'Consider'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const da = H.put('me:Darkblade Agent'); H.settle();
+  check('no deathtouch yet', !g.hasKw(da, 'deathtouch'), g.hasKw(da, 'deathtouch'));
+  H.turn('me', { main1: () => { H.cast('me:Consider', { pool: ['U'], keepTurn: true }); H.settle();
+    check('surveilled: deathtouch', g.hasKw(da, 'deathtouch'), [g.surveilledKey, g.turnKey, H.log(/surveil|Consider/i, 4)]); }, attack: [] });
+  H.turn('op', {});
+  H.turn('me', { main1: () => { check('a new turn: no deathtouch', !g.hasKw(da, 'deathtouch'), g.hasKw(da, 'deathtouch')); }, attack: [] });
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("surveilled, attacks an empty board: combat damage draws a card", () => {
+  const H = mk({ me: ['Darkblade Agent', 'Consider'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const da = H.put('me:Darkblade Agent'); H.settle();
+  H.turn('op', {});
+  let hand0 = 0;
+  H.turn('me', { main1: () => { H.cast('me:Consider', { pool: ['U'], keepTurn: true }); H.settle(); hand0 = g.you.hand.length; }, attack: [['me:Darkblade Agent', 'op']] });
+  check('drew one from the combat damage', g.you.hand.length === hand0 + 1, [hand0, g.you.hand.length, H.log(/Darkblade|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Necromancer's Magemark: "Creatures you control that are enchanted get +1/+1. If a creature you control that's enchanted would die,
+// return it to its owner's hand instead." (read/replacement.js enchanted: Game#gyReplace))
+console.log("Necromancer's Magemark: my enchanted creatures +1/+1 and to hand instead of dying");
+row("on Savannah Lions: 3/2; Lions destroyed: to my hand; Gray Ogre (not enchanted) destroyed: graveyard", () => {
+  const H = mk({ me: ["Necromancer's Magemark", 'Savannah Lions', 'Gray Ogre'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const sl = H.put('me:Savannah Lions'), go = H.put('me:Gray Ogre'); H.settle();
+  H.turn('me', { main1: () => { H.cast("me:Necromancer's Magemark", { pool: ['B', 'C', 'C'], keepTurn: true, aim: sl }); H.settle(); }, attack: [] });
+  const mm = H.find("me:Necromancer's Magemark", ['battlefield']);
+  check('attached to the Lions', mm && mm.attachedTo === sl, mm && mm.attachedTo && mm.attachedTo.def.name);
+  const c = g.chars(sl), c2 = g.chars(go);
+  check('Lions 3/2, Ogre 2/2', c.power === 3 && c.toughness === 2 && c2.power === 2 && c2.toughness === 2, [c.power, c.toughness, c2.power, c2.toughness]);
+  g.destroy(sl); H.settle();
+  check('Lions to my hand', sl.zone === 'hand' || g.you.hand.some(o => o.def.name === 'Savannah Lions'), [sl.zone, g.you.hand.map(o => o.def.name)]);
+  g.destroy(go); H.settle();
+  check('Ogre to the graveyard', g.you.graveyard.some(o => o.def.name === 'Gray Ogre'), g.you.graveyard.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Wakandan Royal Guard: "When this creature enters, put a +1/+1 counter on target creature. If that creature is another Hero, put two
+// +1/+1 counters on it instead." (read/branch.js 'is' notSelf))
+console.log('Wakandan Royal Guard: one counter, two on another Hero');
+const wrg = (target) => {
+  const H = mk({ me: ['Wakandan Royal Guard', 'Contract Hero', 'Savannah Lions'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const ch = H.put('me:Contract Hero'), sl = H.put('me:Savannah Lions'); H.settle();
+  const t = target === 'hero' ? ch : target === 'lions' ? sl : null;
+  H.turn('me', { main1: () => { if (t) H.aim(g, t); H.cast('me:Wakandan Royal Guard', { pool: ['G', 'C', 'C', 'C', 'C'], keepTurn: true, aim: t || undefined }); H.settle(); }, attack: [] });
+  return { H, g, ch, sl, wg: H.find('me:Wakandan Royal Guard', ['battlefield']) };
+};
+row("on Contract Hero (another Hero): two counters", () => {
+  const { H, ch } = wrg('hero');
+  check('two on the Hero', (ch.counters && ch.counters['+1/+1']) === 2, [ch.counters, H.log(/Wakandan|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("on Savannah Lions (no Hero): one counter", () => {
+  const { H, sl } = wrg('lions');
+  check('one on the Lions', (sl.counters && sl.counters['+1/+1']) === 1, [sl.counters, H.log(/Wakandan|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("on itself (a Hero, but not another): one counter", () => {
+  const H = mk({ me: ['Wakandan Royal Guard', 'Contract Hero', 'Savannah Lions', 'Gray Ogre'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const wg = H.put('me:Wakandan Royal Guard', 'hand'); H.settle();
+  H.turn('me', { main1: () => { H.cast('me:Wakandan Royal Guard', { pool: ['G', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle(); }, attack: [] });
+  const w = H.find('me:Wakandan Royal Guard', ['battlefield']);
+  check('one counter on itself', w && (w.counters && w.counters['+1/+1']) === 1, [w && w.counters, H.log(/Wakandan|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Govern the Guildless: "Gain control of target monocolored creature. / Forecast — {1}{U}, Reveal this card from your hand: Target creature
+// becomes the color or colors of your choice until end of turn." (reads clean: control, set colour, forecast))
+console.log('Govern the Guildless: steal a monocolored creature; forecast recolours one');
+row("cast on op's Gray Ogre (monocolored): I control it", () => {
+  const H = mk({ me: ['Govern the Guildless', 'Savannah Lions'], op: ['Gray Ogre', 'Watchwolf'], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const og = H.put('op:Gray Ogre'), ww = H.put('op:Watchwolf'); H.settle();
+  H.turn('me', { main1: () => { H.cast('me:Govern the Guildless', { pool: ['U', 'C', 'C', 'C', 'C', 'C'], keepTurn: true, aim: og }); H.settle(); }, attack: [] });
+  check('I control the Ogre', g.bf.some(o => o.def.name === 'Gray Ogre') && !H.G('op').bf.some(o => o.def.name === 'Gray Ogre'), [g.bf.map(o => o.def.name), H.G('op').bf.map(o => o.def.name)]);
+  check('Watchwolf stays', H.G('op').bf.includes(ww), H.G('op').bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op has only Watchwolf (green-white): Govern can't take it", () => {
+  const H = mk({ me: ['Govern the Guildless', 'Savannah Lions'], op: ['Watchwolf'], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const ww = H.put('op:Watchwolf'); H.settle();
+  H.turn('me', { main1: () => { try { H.cast('me:Govern the Guildless', { pool: ['U', 'C', 'C', 'C', 'C', 'C'], keepTurn: true, aim: ww }); } catch (e) {} H.settle(); }, attack: [] });
+  check('Watchwolf still op\'s', H.G('op').bf.some(o => o.def.name === 'Watchwolf') && !g.bf.some(o => o.def.name === 'Watchwolf'), [H.G('op').bf.map(o => o.def.name), g.bf.map(o => o.def.name), H.log(/Govern|Watchwolf/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("forecast in my upkeep: Gray Ogre becomes the chosen colour; the card stays in hand", () => {
+  const H = mk({ me: ['Govern the Guildless', 'Savannah Lions'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const og = H.put('op:Gray Ogre');
+  const gv = H.find('me:Govern the Guildless', ['hand', 'library']); if (gv.zone !== 'hand') { g.you.library.splice(g.you.library.indexOf(gv), 1); gv.zone = 'hand'; g.you.hand.push(gv); }
+  H.settle(); H.t.active = g; H.t.step = 'upkeep'; g.phase = 'upkeep';
+  for (const m of ['U', 'C']) g.you.pool.push(m);
+  g.pilot.chooseColor = () => 'U';
+  const rec = gv.def.handAbilities[0], info = g.handActivatable(gv, rec);
+  check('activatable in upkeep', !!info, info);
+  const TB = require('../engine2/sim/table');
+  if (info) { g.pilot.chooseShapeTargets = () => [og]; H.aim(g, og); g.activateFromHand(gv, rec, info); H.settle(); }
+  check('the Ogre is blue now', JSON.stringify(TB.colourNow(og)) === '["U"]', [TB.colourNow(og), H.log(/Govern|colou?r|becomes/i, 6)]);
+  check('Govern still in hand', gv.zone === 'hand', gv.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Polygraph Orb: "When this artifact enters, look at the top four cards of your library. Put two of them into your hand and the rest into
+// your graveyard. You lose 2 life. / {2}, {T}, Collect evidence 3: Each opponent loses 3 life unless they discard a card or sacrifice a
+// creature." (reads clean))
+console.log('Polygraph Orb: two of four to hand, two to the graveyard, lose 2; collect evidence 3: punisher');
+row("enters: hand +2, graveyard +2, 2 life lost; activated: an opponent with no cards and no creatures loses 3", () => {
+  const H = mk({ me: ['Polygraph Orb', 'Hill Giant x8'], op: ['Savannah Lions'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  let po = null, h0 = 0, gy0 = 0, l0 = 0, inHand = false;
+  H.turn('me', { main1: () => { h0 = g.you.hand.length; inHand = g.you.hand.some(o => o.def.name === 'Polygraph Orb'); gy0 = g.you.graveyard.length; l0 = g.you.life;
+    H.cast('me:Polygraph Orb', { pool: ['B', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+    po = H.find('me:Polygraph Orb', ['battlefield']); }, attack: [] });
+  check('two to hand (the Orb left it), two to the graveyard, 2 life', g.you.hand.length === h0 - (inHand ? 1 : 0) + 2 && g.you.graveyard.length === gy0 + 2 && g.you.life === l0 - 2, [h0, g.you.hand.length, gy0, g.you.graveyard.length, l0, g.you.life]);
+  op.you.hand.length = 0; for (const o of op.bf.slice()) if (op.isCreature(o)) op.move(o, 'graveyard'); H.settle();
+  H.put('me:Hill Giant', 'graveyard'); H.settle();
+  for (const m of ['C', 'C']) g.you.pool.push(m);
+  const rec = po.def.activated.find(r => /collect evidence/i.test(r.text || (r.a && r.a.text) || '')) || po.def.activated[0];
+  const info = g.activatable(po, rec); check('activatable (a Hill Giant, mana value 4, in the graveyard)', !!info, info);
+  const ol = op.you.life;
+  if (info) { g.activate(po, rec, info); H.settle(); }
+  check('op loses 3', op.you.life === ol - 3, [ol, op.you.life, H.log(/Polygraph|evidence|loses/i, 6)]);
+  check('evidence exiled from my graveyard', g.you.exile.some(o => o.def.name === 'Hill Giant'), g.you.exile.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("activated: an opponent with a card in hand discards it instead of losing life", () => {
+  const H = mk({ me: ['Polygraph Orb', 'Hill Giant x8'], op: ['Savannah Lions', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const po = H.put('me:Polygraph Orb'); H.settle(); po.sick = false;
+  for (const n of ['Hill Giant', 'Hill Giant']) H.put('me:' + n, 'graveyard');
+  op.you.hand.length = 0; for (const o of op.bf.slice()) if (op.isCreature(o)) op.move(o, 'graveyard');
+  const og = H.find('op:Gray Ogre', ['library', 'graveyard', 'hand']); H.put('op:Gray Ogre', 'hand'); H.settle();
+  for (const m of ['C', 'C']) g.you.pool.push(m);
+  const rec = po.def.activated[0], info = g.activatable(po, rec); check('activatable', !!info, info);
+  const ol = op.you.life, oh = op.you.hand.length;
+  if (info) { g.activate(po, rec, info); H.settle(); }
+  check('op discarded or lost 3 (one of them, not both)', (op.you.hand.length === oh - 1 && op.you.life === ol) || (op.you.hand.length === oh && op.you.life === ol - 3), [oh, op.you.hand.length, ol, op.you.life, H.log(/Polygraph|discard|loses/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Hesitation: "When a player casts a spell, sacrifice this enchantment and counter that spell." (read/counter_spell.js: the sacrifice is
+// its own effect before the counter))
+console.log("Hesitation: the first spell cast is countered and Hesitation goes");
+row("op casts Lightning Bolt at me: Hesitation sacrificed, the Bolt countered; op's next Bolt resolves", () => {
+  const H = mk({ me: ['Hesitation', 'Savannah Lions'], op: ['Lightning Bolt x2', 'Gray Ogre'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), op = H.G('op');
+  const hs = H.put('me:Hesitation'); H.settle();
+  const l0 = g.you.life;
+  H.turn('op', { main1: () => { H.cast('op:Lightning Bolt', { pool: ['R'], keepTurn: true, aim: 'player:me' }); H.settle(); } , attack: [] });
+  check('Hesitation in my graveyard', hs.zone === 'graveyard', [hs.zone, H.log(/Hesitation|counter|Bolt/i, 6)]);
+  check('no damage: the Bolt was countered', g.you.life === l0 && op.you.graveyard.some(o => o.def.name === 'Lightning Bolt'), [l0, g.you.life, op.you.graveyard.map(o => o.def.name)]);
+  H.turn('me', { attack: [] });
+  H.turn('op', { main1: () => { H.cast('op:Lightning Bolt', { pool: ['R'], keepTurn: true, aim: 'player:me' }); H.settle(); }, attack: [] });
+  check('the second Bolt resolves: 3 damage', g.you.life === l0 - 3, [l0, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("I cast Savannah Lions myself: my own spell is countered too", () => {
+  const H = mk({ me: ['Hesitation', 'Savannah Lions', 'Gray Ogre'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const hs = H.put('me:Hesitation'); const sl = H.put('me:Savannah Lions', 'hand'); H.settle();
+  H.turn('me', { main1: () => { H.cast('me:Savannah Lions', { pool: ['W'], keepTurn: true }); H.settle(); }, attack: [] });
+  check('Lions countered into the graveyard, Hesitation gone', g.you.graveyard.some(o => o.def.name === 'Savannah Lions') && hs.zone === 'graveyard', [g.you.graveyard.map(o => o.def.name), hs.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Oakshade Stalker: "You may cast this spell as though it had flash if you pay {2} more to cast it." (read/cost.js flashMore over the
+// static line; read/grant_keyword.js self_flash flashMore))
+console.log("Oakshade Stalker: flash for {2} more");
+row("on op's turn: {2}{G} is not enough, {4}{G} casts it; in my main phase {2}{G} is", () => {
+  const H = mk({ me: ['Oakshade Stalker', 'Savannah Lions'], op: ['Gray Ogre'], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const os = H.put('me:Oakshade Stalker', 'hand'); H.settle();
+  const cost = () => { const sp = g.spellCost ? g.spellCost(os) : null; return sp ? sp.generic + sp.pips.length : null; };
+  let offTurn = null, offOk = null;
+  H.turn('op', { main1: () => { offTurn = cost(); offOk = g.flashOk(os.def, os); }, attack: [] });
+  check('on op\'s turn: may cast it (flash), for 5', offOk === true && offTurn === 5, [offOk, offTurn]);
+  let onTurn = null;
+  H.turn('me', { main1: () => { onTurn = cost(); }, attack: [] });
+  check('my main phase: 3', onTurn === 3, onTurn);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Enchantment Alteration: "Attach target Aura attached to a creature or land to another permanent of that type." (read/attach.js
+// aura_move: effects.js; pilot chooseAuraMove / chooseAuraMoveHost))
+console.log('Enchantment Alteration: move an Aura to another creature or land');
+row("op's Pacifism on my Savannah Lions: moved onto op's Gray Ogre; my Lions can attack", () => {
+  const H = mk({ me: ['Enchantment Alteration', 'Savannah Lions'], op: ['Pacifism', 'Gray Ogre'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), op = H.G('op');
+  const sl = H.put('me:Savannah Lions'), og = H.put('op:Gray Ogre'); H.settle();
+  H.turn('op', { main1: () => { H.cast('op:Pacifism', { pool: ['W', 'C'], keepTurn: true, aim: sl }); H.settle(); }, attack: [] });
+  const pc = H.find('op:Pacifism', ['battlefield']);
+  check('Pacifism on my Lions', pc && pc.attachedTo === sl, pc && pc.attachedTo && pc.attachedTo.def.name);
+  H.turn('me', { main1: () => { H.cast('me:Enchantment Alteration', { pool: ['U'], keepTurn: true, aim: pc }); H.settle(); }, attack: [] });
+  check('Pacifism now on the Ogre, still op\'s', pc.attachedTo === og && op.bf.includes(pc), [pc.attachedTo && pc.attachedTo.def.name, pc.zone, H.log(/Alteration|attach|Pacifism/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's Wild Growth on op's Forest: moved onto my Forest (a land stays on a land)", () => {
+  const H = mk({ me: ['Enchantment Alteration', 'Savannah Lions', 'Forest'], op: ['Wild Growth', 'Gray Ogre', 'Forest'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), op = H.G('op');
+  const og = H.put('op:Gray Ogre'), of = H.put('op:Forest'), mf = H.put('me:Forest'); H.settle();
+  check('both have a land', !!of && !!mf, [op.bf.map(o => o.def.name), g.bf.map(o => o.def.name)]);
+  H.turn('op', { main1: () => { H.cast('op:Wild Growth', { pool: ['G'], keepTurn: true, aim: of }); H.settle(); }, attack: [] });
+  const wgr = H.find('op:Wild Growth', ['battlefield']);
+  check('Wild Growth on op\'s land', wgr && wgr.attachedTo === of, wgr && wgr.attachedTo && wgr.attachedTo.def.name);
+  H.turn('me', { main1: () => { H.cast('me:Enchantment Alteration', { pool: ['U'], keepTurn: true, aim: wgr }); H.settle(); }, attack: [] });
+  check('on one of my lands now', wgr.attachedTo && (wgr.attachedTo.home || g) === g && wgr.attachedTo.def.isLand, [wgr.attachedTo && wgr.attachedTo.def.name, H.log(/Alteration|attach|Wild/i, 6)]);
+  check('never on a creature', !(wgr.attachedTo && g.isCreature(wgr.attachedTo)), wgr.attachedTo && wgr.attachedTo.def.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Gnostro, Voice of the Crags: "{T}: Choose one. X is the number of spells you've cast this turn. • Scry X. • Gnostro deals X damage to
+// target creature. • You gain X life." (read/modal.js xIs: effects.js pickModes ctx.x))
+console.log("Gnostro: X is the spells I've cast this turn");
+const gno = (mode, spells) => {
+  const H = mk({ me: ['Gnostro, Voice of the Crags', 'Shock x3', 'Savannah Lions'], op: ['Hill Giant'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), op = H.G('op');
+  const gn = H.put('me:Gnostro, Voice of the Crags'), hg = H.put('op:Hill Giant'); H.settle(); gn.sick = false;
+  g.pilot.chooseModes = (gg, e) => [mode];
+  let r = {};
+  H.turn('me', { main1: () => {
+    for (let i = 0; i < spells; i++) { H.put('me:Shock', 'hand'); H.cast('me:Shock', { pool: ['R'], keepTurn: true, aim: 'player:op2' }); H.settle(); }
+    r.l0 = g.you.life; r.lib0 = g.you.library.slice(0, 3);
+    const rec = gn.def.activated[0], info = g.activatable(gn, rec); r.info = !!info;
+    if (info) { if (mode === 1) H.aim(g, hg); g.activate(gn, rec, info); H.settle(); } r.dmg = hg.damage || 0;
+  }, attack: [] });
+  return Object.assign(r, { H, g, op, gn, hg });
+};
+row("two spells cast, then the damage mode: 2 damage to Hill Giant (3/3 lives, 2 marked)", () => {
+  const r = gno(1, 2);
+  check('activatable', r.info, r.info);
+  check('2 damage on the Giant', r.dmg === 2 && r.hg.zone === 'battlefield', [r.dmg, r.hg.zone, r.H.log(/Gnostro|damage/i, 6)]);
+  check('no gaps', r.H.skips().length === 0, r.H.skips());
+});
+row("three spells cast, then the damage mode: 3 damage kills Hill Giant", () => {
+  const r = gno(1, 3);
+  check('the Giant died', r.hg.zone === 'graveyard', [r.hg.zone, r.hg.damage, r.H.log(/Gnostro|damage/i, 6)]);
+  check('no gaps', r.H.skips().length === 0, r.H.skips());
+});
+row("two spells cast, then the life mode: I gain 2", () => {
+  const r = gno(2, 2);
+  check('+2 life', r.g.you.life === r.l0 + 2, [r.l0, r.g.you.life, r.H.log(/Gnostro|gain/i, 6)]);
+  check('no gaps', r.H.skips().length === 0, r.H.skips());
+});
+row("no spells cast, then the life mode: X is 0, no life", () => {
+  const r = gno(2, 0);
+  check('+0 life', r.g.you.life === r.l0, [r.l0, r.g.you.life]);
+  check('no gaps', r.H.skips().length === 0, r.H.skips());
+});
+row("one spell cast, then the scry mode: scry 1", () => {
+  const r = gno(0, 1);
+  check('scried 1', r.H.log(/scry 1\b/i, 4).length > 0, r.H.log(/Gnostro|scry/i, 6));
+  check('no gaps', r.H.skips().length === 0, r.H.skips());
+});
+// (Speedball, New Warrior: "Whenever a player casts a spell that targets Speedball, he gets +2/+2 until end of turn. You may choose new
+// targets for that spell." (read/copy_spell.js retarget_evt: effects.js, pilot chooseRetarget))
+console.log("Speedball: +2/+2 when targeted, and may send the spell elsewhere");
+row("op Shocks Speedball: +2/+2 and the Shock goes elsewhere; Speedball lives", () => {
+  const H = mk({ me: ['Speedball, New Warrior', 'Savannah Lions'], op: ['Shock', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const sb = H.put('me:Speedball, New Warrior'), og = H.put('op:Gray Ogre'); H.settle();
+  const l0 = op.you.life, p0 = g.chars(sb).power;
+  let pw = null;
+  H.turn('op', { main1: () => { H.cast('op:Shock', { pool: ['R'], keepTurn: true, aim: sb }); H.settle(); pw = sb.zone === 'battlefield' ? g.chars(sb).power : null; }, attack: [] });
+  check('Speedball alive, +2 power this turn', sb.zone === 'battlefield' && pw === p0 + 2, [sb.zone, p0, pw, H.log(/Speedball|Shock|target/i, 8)]);
+  check('the Shock hit something else (Ogre dead or a player hurt)', og.zone === 'graveyard' || op.you.life < l0 || H.G('op2').you.life < 40, [og.zone, op.you.life, H.G('op2').you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("I Giant Growth Speedball: +2/+2 and +3/+3 (it keeps its target)", () => {
+  const H = mk({ me: ['Speedball, New Warrior', 'Giant Growth', 'Savannah Lions'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const sb = H.put('me:Speedball, New Warrior'), gg = H.put('me:Giant Growth', 'hand'); H.settle();
+  const p0 = g.chars(sb).power; let pw = null;
+  H.turn('me', { main1: () => { H.cast('me:Giant Growth', { pool: ['G'], keepTurn: true, aim: sb }); H.settle(); pw = g.chars(sb).power; }, attack: [] });
+  check('+5 power', pw === p0 + 5, [p0, pw, H.log(/Speedball|Growth/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Lava Blister: "Destroy target nonbasic land unless its controller has Lava Blister deal 6 damage to them." (read/destroy.js unlessDmg:
+// the card's own name; the damage the data files beside it is the destroy's))
+console.log("Lava Blister: the land's controller picks: lose the land or take 6");
+row("op's Command Tower: either destroyed with no damage, or kept for 6 damage (never both)", () => {
+  const H = mk({ me: ['Lava Blister', 'Savannah Lions'], op: ['Command Tower', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const ct = H.put('op:Command Tower'); H.settle();
+  const l0 = op.you.life;
+  H.turn('me', { main1: () => { H.cast('me:Lava Blister', { pool: ['R', 'C'], keepTurn: true, aim: ct }); H.settle(); }, attack: [] });
+  const gone = ct.zone !== 'battlefield', hurt = l0 - op.you.life;
+  check('one or the other', (gone && hurt === 0) || (!gone && hurt === 6), [ct.zone, l0, op.you.life, H.log(/Blister|Tower|damage|destroy/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op at 5 life: keeps no land worth dying for: the Tower is destroyed", () => {
+  const H = mk({ me: ['Lava Blister', 'Savannah Lions'], op: ['Command Tower', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const ct = H.put('op:Command Tower'); H.settle(); op.you.life = 5;
+  H.turn('me', { main1: () => { H.cast('me:Lava Blister', { pool: ['R', 'C'], keepTurn: true, aim: ct }); H.settle(); }, attack: [] });
+  check('destroyed, op still at 5', ct.zone !== 'battlefield' && op.you.life === 5, [ct.zone, op.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("a basic land is no target", () => {
+  const H = mk({ me: ['Lava Blister', 'Savannah Lions'], op: ['Forest', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const fo = H.put('op:Forest'); H.settle(); const l0 = op.you.life;
+  H.turn('me', { main1: () => { try { H.cast('me:Lava Blister', { pool: ['R', 'C'], keepTurn: true, aim: fo }); } catch (e) {} H.settle(); }, attack: [] });
+  check('the Forest stays, no damage', fo.zone === 'battlefield' && op.you.life === l0, [fo.zone, op.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Moonhold: "Target player can't play lands this turn if {R} was spent to cast this spell and can't cast creature spells this turn if {W}
+// was spent to cast this spell. (Do both if {R}{W} was spent.)" (read/restriction.js land_ban: each half its colour_spent condition))
+console.log("Moonhold: red spent: no lands; white spent: no creature spells; both: both");
+const moon = (pool) => {
+  const H = mk({ me: ['Moonhold', 'Savannah Lions'], op: ['Gray Ogre', 'Forest'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), op = H.G('op');
+  const og = H.put('op:Gray Ogre', 'hand'), fo = H.put('op:Forest', 'hand'); H.settle();
+  const r = {};
+  // (the harness casts at my turn; the bans are "this turn": asked in the same turn, the cast ban with no timing (Table#cantCastWhy))
+  H.turn('me', { main1: () => {
+    H.cast('me:Moonhold', { pool, keepTurn: true, aim: 'player:op' }); H.settle();
+    r.land = op.landBanWhy(); r.ogre = !H.t.cantCastWhy(op, og);
+  }, attack: [] });
+  H.turn('op', { main1: () => { r.landNext = op.landBanWhy(); r.ogreNext = !H.t.cantCastWhy(op, og); }, attack: [] });
+  return Object.assign(r, { H });
+};
+row("{R} spent: op can't play lands, can cast Gray Ogre", () => {
+  const r = moon(['R', 'C', 'C']);
+  check('no lands', !!r.land, r.land); check('creatures ok', r.ogre === true, r.ogre);
+  check('no gaps', r.H.skips().length === 0, r.H.skips());
+});
+row("{W} spent: op may play lands, can't cast Gray Ogre", () => {
+  const r = moon(['W', 'C', 'C']);
+  check('lands ok', !r.land, r.land); check('no creature spells', r.ogre === false, r.ogre);
+  check('no gaps', r.H.skips().length === 0, r.H.skips());
+});
+row("{R}{W} spent: both", () => {
+  const r = moon(['R', 'W', 'C']);
+  check('no lands', !!r.land, r.land); check('no creature spells', r.ogre === false, r.ogre);
+  check('op\'s own turn after: both again', !r.landNext && r.ogreNext === true, [r.landNext, r.ogreNext]);
+  check('no gaps', r.H.skips().length === 0, r.H.skips());
+});
+// (Prairie Dog: "At the beginning of your end step, if you haven't cast a spell from your hand this turn, put a +1/+1 counter on this
+// creature. / {4}{W}: Until end of turn, if you would put one or more +1/+1 counters on a creature you control, put that many plus one
+// +1/+1 counters on it instead." (read/put_counter.js temp_modify: effects.js g.tempCounterMods; Game#counterMods))
+console.log("Prairie Dog: a counter at my end step if I cast nothing from hand; {4}{W}: counters this turn are that many plus one");
+const pd = (act, castLions) => {
+  const H = mk({ me: ['Prairie Dog', 'Savannah Lions', 'Gray Ogre'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const dog = H.put('me:Prairie Dog'); H.settle(); dog.sick = false;
+  if (castLions) H.put('me:Savannah Lions', 'hand');
+  H.turn('me', { main1: () => {
+    if (castLions) { H.cast('me:Savannah Lions', { pool: ['W'], keepTurn: true }); H.settle(); }
+    if (act) { for (const m of ['W', 'C', 'C', 'C', 'C']) g.you.pool.push(m); const rec = dog.def.activated[0], info = g.activatable(dog, rec); if (info) { g.activate(dog, rec, info); H.settle(); } }
+  }, attack: [] });
+  return { H, g, dog };
+};
+row("no spell, no activation: one counter at my end step", () => {
+  const { H, dog } = pd(false, false);
+  check('1 counter', H.ctr('me:Prairie Dog') === 1, [H.ctr('me:Prairie Dog'), H.log(/Prairie|counter/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("activated, no spell: two counters at my end step (that many plus one)", () => {
+  const { H } = pd(true, false);
+  check('2 counters', H.ctr('me:Prairie Dog') === 2, [H.ctr('me:Prairie Dog'), H.log(/Prairie|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("cast Savannah Lions from hand: no counter at my end step", () => {
+  const { H } = pd(false, true);
+  check('0 counters', !H.ctr('me:Prairie Dog'), H.ctr('me:Prairie Dog'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("activated last turn: next turn's end-step counter is one again", () => {
+  const { H, g } = pd(true, false);
+  H.turn('op', {}); H.turn('me', { attack: [] });
+  check('2 then 1: 3 counters', H.ctr('me:Prairie Dog') === 3, H.ctr('me:Prairie Dog'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -582,6 +582,9 @@ const READ = [
   [/^if you had a card in hand(?: at the beginning of this turn)?$/, () => ({ k: 'hand_at_start', none: false })],
   // T326 (Needlebite Trap): "if an opponent gained life this turn" (the Trap's alternative cost, Game#castable)
   [/^if an opponent gained life this turn$/, () => ({ k: 'turn', what: 'opp_gained', n: 1 })],
+  // T326 (Darkblade Agent, Necromancer's Magemark): "as long as you've surveilled this turn": a surveil of 1 or more this turn
+  // (effects.js scryCards' surveilledKey; surveil 0 is no event, 701.25b)
+  [/^(?:if|as long as) you'?ve surveilled this turn$/, () => ({ k: 'turn', what: 'surveilled' })],
   [/^(if|as long as|unless) (?:you|your team) gained life this turn$/,   /* (Regna: a team of one in a free-for-all pod) */ m => ({ k: 'turn', what: 'gained', n: 1, neg: m[1] === 'unless' })],
   [/^if you(?:'ve)? gained (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'gained', n: num(m[1]) })],
   // T5: "if you've drawn more than one card this turn" (Proft's Eidetic Memory): at least that many plus one
@@ -610,6 +613,8 @@ const READ = [
   // "if you've cast a noncreature spell this turn": the caster's own spells this turn (Game#cast castLog; the spell itself counts as cast)
   // T20: "as long as you've cast a spell this turn" (Fortune Teller's Talent): the caster's own spells this turn, one or more
   [/^(?:if|as long as) you'?ve cast a spell this turn$/, () => ({ k: 'turn', what: 'spells', n: 1 })],
+  // T326 (Prairie Dog): "if you haven't cast a spell from your hand this turn": none of this turn's casts came from the hand (castLog from)
+  [/^if you haven'?t cast a spell from your hand this turn$/, () => ({ k: 'turn', what: 'cast_hand_none' })],
   [/^(?:activate only )?if you'?ve cast another spell this turn$/, () => ({ k: 'turn', what: 'spells_other', n: 1 })],
   [/^(?:activate only )?if you'?ve cast an? ([a-z ]+?) spell this turn$/, m => ({ k: 'turn', what: 'cast_kind', kind: m[1] })],
   // T23: "As long as you've cast two or more noncreature spells this turn" (Lyse Hext): N or more of that kind (castLog)
@@ -923,6 +928,9 @@ const READ_TAIL = [
     const of = (/^that (land|creature|artifact) /.exec(subj) || [])[1];
     return Object.assign({ k: 'is', who, alts: words, neg: /n'?t$/.test(subj.split(' ').pop()), card: !!m[3] }, of ? { of } : {});
   }],
+  // T326 (Wakandan Royal Guard): "If that creature is another Hero": the object the effect before it handled, of that kind and not
+  // this permanent itself (filter.js 'is' notSelf)
+  [/^if that creature is another ([a-z]+)$/, (m, t, raw) => { const words = isWords(m[1], raw); return words ? { k: 'is', who: 'it', alts: words, neg: false, card: false, notSelf: true } : null; }],
   // comparisons with the other players: "if an opponent has more cards in hand than you" (Beza), "if an opponent controls more
   // creatures than you" (Sunset Revelry), "if you have more life than an opponent" (Feudkiller's Verdict), "if you control more
   // creatures than each other player" (Advice from the Fae), "if an opponent has at least four more cards in hand than you"

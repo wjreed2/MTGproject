@@ -507,6 +507,8 @@ function selfMore(def) {
 }
 function flashMore(def) {
   for (const a of (def && def.alternative) || []) { const rd = alternative(a, def); if (rd.kind === 'flash_more') return rd.mana; }
+  // T326 (Oakshade Stalker): the same line where the data keeps it as a static ability (read/grant_keyword.js self_flash flashMore)
+  for (const a of (def && def.abilities) || []) { const m = a && a.kind === 'static' && /^you may cast this spell as though it had flash if you pay ((?:\{[^}]+\})+) more to cast it\.?$/i.exec(trim(String(a.text || '').split('\n')[0]).replace(/\s*\(.*\)\s*$/, '')); if (m) return m[1].toUpperCase(); }
   return null;
 }
 /** The card's cost paid instead of its mana cost that is not mana, or null. Both seats read this. */

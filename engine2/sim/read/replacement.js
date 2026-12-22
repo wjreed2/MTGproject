@@ -241,6 +241,9 @@ const GY = [
   [/^if a (nontoken )?creature an opponent controls would die, exile (?:it|that card) with an? ([a-z]+) counter on it instead$/, m => ({ what: 'creature', other: false, nontoken: !!m[1], ctl: 'opp', from: 'battlefield', to: 'exile', counter: m[2] })],
   // T326 (Etching of Kumano): "If a creature dealt damage this turn by a source you controlled would die, exile it instead" (Game#gyReplace hurtByYou)
   [/^if a creature dealt damage this turn by a source you controlled would die, exile it instead$/, () => ({ what: 'creature', ctl: 'any', from: 'battlefield', to: 'exile', hurtByYou: true })],
+  // T326 (Necromancer's Magemark): "If a creature you control that's enchanted would die, return it to its owner's hand instead": one an
+  // Aura is attached to as it dies (Game#gyReplace enchanted)
+  [new RegExp("^if a creature you control that'?s enchanted would die, " + DEST + ' instead$'), m => ({ what: 'creature', ctl: 'you', from: 'battlefield', to: dest(m[1]), enchanted: true })],
   [new RegExp('^if an? ([a-z]+) you control would die, ' + DEST + ' instead$'), m => (/^(creature|permanent|card|token)$/.test(m[1]) ? null : { what: 'creature', subs: [m[1]], ctl: 'you', from: 'battlefield', to: dest(m[2]) })],
 ];
 // (T283: "… when you do, you may pay {2}. if you do, create …" (Valentin): the reflexive trigger's payment, effects.js mayPay over the

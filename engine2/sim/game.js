@@ -1324,6 +1324,7 @@ class Game {
           if (from !== 'battlefield' || (k.what === 'creature' && !wasCreature)) continue;
           if ((k.ctl === 'you' && ctl !== h) || (k.ctl === 'opp' && ctl === h) || (k.other && o === obj) || (k.nontoken && obj.isToken)) continue;
           if (k.subs && !k.subs.some(sb => F.hasSub(ctl, obj, sb))) continue;
+          if (k.enchanted && !(this.table ? this.table.games : [this]).some(g2 => g2.bf.some(a => a.attachedTo === obj && a.def.subLc && a.def.subLc.includes('aura')))) continue;   // T326 (Necromancer's Magemark)
           if (k.hurtByYou && !(obj.hurtKey === ctl.dmgKey() && (obj.hurtBy || []).some(x => x.src && (x.src.home && x.src.home.you ? x.src.home : null) === h))) continue;   // T326 (Etching of Kumano)
         }
         cands.push(Object.assign(zone(k), { by: o, k, h }));
@@ -2831,7 +2832,8 @@ class Game {
     const seats = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
     const ctl = to.obj ? (to.obj.home || this) : to.player;
     const out = [];
-    for (const h of seats) for (const { obj: src, mod } of h.rules().counterMods) {
+    const tmp = h => { const now = this.table ? this.table.turnId() : this.turnKey; return (h.tempCounterMods || []).filter(x => x.turn === now); };   // T326 (Prairie Dog: effects.js temp_modify)
+    for (const h of seats) for (const { obj: src, mod } of h.rules().counterMods.concat(tmp(h))) {
       if (mod.kinds && !mod.kinds.includes(kind)) continue;
       if (mod.effectOnly && opts && opts.cost) continue;
       if (mod.modularOnly && !(opts && opts.modular)) continue;          // Zabaz: only a modular triggered ability's counters
@@ -5752,7 +5754,7 @@ class Game {
     // the card's own "You may cast this spell as though it had flash [if …]" (read/grant_keyword.js 'self_flash')
     for (const r of def.statics || []) for (const e of (r.a && r.a.effects) || []) {
       const rd = e.op === 'grant_keyword' && e.rd && e.rd.form === 'self_flash' ? e.rd : null;
-      if (!rd) continue;
+      if (!rd || rd.flashMore) continue;   // (T326: "if you pay {2} more": RC.flashMore above)
       if (rd.freeOnly && how !== 'free_condition' && how !== 'free') continue;   // T326 (Qasali Ambusher): flash only for its free cast
       if (!rd.cond) return true;
       let ok = null; try { ok = F.condition(this, { text: rd.cond }, { src: obj || null }); } catch (_) { ok = null; }

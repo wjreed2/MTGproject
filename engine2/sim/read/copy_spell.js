@@ -117,6 +117,9 @@ function classify(e, rd, w0, a, def) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   // Ulalek's second clause, filed on its own: its meaning is on the copy effect before it (src 'all', spells and abilities)
   if (/^then copy all other activated and triggered abilities you control$/.test(w)) return set('noop');
+  // T326 (Speedball, New Warrior): "Whenever a player casts a spell that targets ~, … You may choose new targets for that spell.": the
+  // spell that triggered it, retargeted as the trigger resolves (effects.js retarget_evt; not a copy)
+  if (/^you may choose new targets for that spell$/.test(w) && a && a.kind === 'triggered' && /^whenever a player casts a spell that targets /.test(at)) return set('retarget_evt', { may: true });
   // c5 (Garth One-Eye): "Create a copy of the card with the chosen name. You may cast the copy. (You still pay its costs.)": a copy of
   // the named card (cards.js def.namedEntries) in exile, cast paying its costs or gone (effects.js cast_copy of 'named'); the "you
   // may cast the copy" sentence is this one's (rdBy)

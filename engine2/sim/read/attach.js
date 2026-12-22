@@ -126,6 +126,9 @@ function readWords(s, def, a) {
     const on = m[3] === ' attached to a creature you control';
     return Object.assign({ form: 'equip_to', wKinds: m[2].split(' or '), wWhose: m[3] && !on ? 'you' : 'any', wOn: on ? 'your_creature' : null, wN: m[1] === 'any number of ' ? Infinity : 1, upToW: !!m[1], host, upTo: !!m[4], whose: m[7] ? 'you' : 'any', hq: m[5] ? 'attacking' : null, may, gen: true }, hostSub ? { hostSub } : {}, wMv ? { wMv } : {});
   }
+  // T326 (Enchantment Alteration): "Attach target Aura attached to a creature or land to another permanent of that type": the Aura is the
+  // target; where it goes is chosen as it resolves, another permanent of the type its host has that it can enchant (effects.js aura_move)
+  if ((m = /^attach target aura attached to an? (creature|land|artifact|enchantment)(?: or (creature|land|artifact|enchantment))? to another permanent of that type$/.exec(s))) return { form: 'aura_move', onKinds: [m[1], m[2]].filter(Boolean), may };
   // "you may attach an Equipment you control to it" (Nahiri, the Lithomancer; Goldwardens' Gambit): no target; the creature
   // the ability made or named (form 'eq_to_host')
   if (/^attach an equipment you control to (?:it|that creature|the token)$/.test(s)) return { form: 'eq_to_host', host: 'it', may };

@@ -2330,6 +2330,13 @@ function makePilot(options) {
     // P25c: target Equipment / Auras to attach ("any number of target Equipment"): the AI moves its own, unattached ones first
     /** T103: "attach any number of Auras and Equipment you control to target permanent or player" (Ardenn): its own creature
      *  that can attack with the most power (a voltron), else its own creature with the most power, else nobody worth it (itself). */
+    /** T326 (Enchantment Alteration): which Aura to move: one that hurts my permanent, else a helpful one on another player's. */
+    chooseAuraMove(g, cands) { const bad = o => shutsDown(o.def) || hurtsHost(o.def), mineOn = o => (o.attachedTo.home || g) === g;
+      return cands.find(o => bad(o) && mineOn(o)) || cands.find(o => !bad(o) && !mineOn(o)) || cands[0] || null; },
+    /** … and where: a hurtful Aura onto another player's strongest, a helpful one onto my strongest (power; a land counts 0). */
+    chooseAuraMoveHost(g, aura, cands) { const bad = shutsDown(aura.def) || hurtsHost(aura.def), pw = o => ((o.home || g).isCreature(o) ? (o.home || g).chars(o).power : 0);
+      const mine = cands.filter(o => (o.home || g) === g).sort((a, b) => pw(b) - pw(a)), theirs = cands.filter(o => (o.home || g) !== g).sort((a, b) => pw(b) - pw(a));
+      return (bad ? theirs[0] || mine[mine.length - 1] : mine[0] || theirs[theirs.length - 1]) || null; },
     chooseAttachHost(g, perms, seats) {
       const mine = perms.filter(o => (o.home || g) === g && g.isCreature(o)).sort((a, b) => (+(!a.tapped && !a.sick) - +(!b.tapped && !b.sick)) || (g.chars(a).power - g.chars(b).power)).reverse();
       return mine[0] || (seats.includes(g) ? g : perms.find(o => (o.home || g) === g) || seats[0] || perms[0] || null);

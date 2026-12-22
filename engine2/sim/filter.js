@@ -2973,6 +2973,7 @@ function evalRd(g, rd, ctx, src) {
           return g.leftKey === g.turnKey;    // P53 revolt (Game#move)
         case 'void': { const T = g.table, now = T ? T.turnId() : g.turnKey; const did = T ? (T.leftNonland === now || T.warped === now) : (g.leftNonland === now || g.warped === now); return rd.neg ? !did : did; }   // P53c
         case 'gained': { const r = (g.lifeGainTurn || 0) >= rd.n; return rd.neg ? !r : r; }   // (P33d: "if you didn't gain life this turn")
+        case 'surveilled': return g.surveilledKey === g.turnKey;   // T326 (Darkblade Agent)
         case 'opp_gained': return g.livingOpps().some(p => p.game && (p.game.lifeGainTurn || 0) >= rd.n);   // T326 (Needlebite Trap)
         case 'opp_lost':                                      // from any source (Game#markLoss); with no table, what this seat dealt
           if (!g.table && rd.n === 1 && (g.oppLossTurn || 0) > 0) return true;
@@ -3008,6 +3009,7 @@ function evalRd(g, rd, ctx, src) {
         case 'died_yours_mod': return g.turnLog('died').some(x => !!x.mod);   // T300 (Intermediate Chirography)
         case 'died_yours_non': return g.turnLog('died').some(x => !(x.def.subLc || []).includes(rd.sub) && !(x.def.keywords && x.def.keywords.has('changeling')));   // P33b (Cult Conscript): your creatures that died this turn
         case 'left_gy': return g.turnLog('leftGy').filter(x => !rd.kind || (x.def.types && x.def.types.has(rd.kind))).length >= rd.n;   // P33b (Essence Anchor): cards that left your graveyard this turn
+        case 'cast_hand_none': return !(g.you.castLog || []).some(x => x.from === 'hand');   // T326 (Prairie Dog)
         case 'spells': return (g.you.spellsThisTurn || 0) >= rd.n;   // P33b (Xerex Strobe-Knight)
         case 'entered': {   // P33b: permanents that entered under your control this turn (Game#move turnLog('perm'))
           const fits = d => rd.kinds.some(w => (w === 'permanent' ? true : w === 'nonland permanent' ? !d.types.has('land') : w === 'creature' ? !!(d.isCreature || d.types.has('creature')) : d.types.has(w) || (d.subLc || []).includes(w) || (d.subLc || []).includes(w.replace(/s$/, ''))));
@@ -3256,6 +3258,7 @@ function evalRd(g, rd, ctx, src) {
       // T165: "that land is …": the candidate of that type (the event's land when the ability targeted a nonland card)
       if (rd.of && o && o.def && !o.def.types.has(rd.of)) { const alt = [ctx && ctx.evt && ctx.evt.obj, ctx && ctx.obj].find(x => x && x.def && x.def.types.has(rd.of)); if (alt) o = alt; }
       if (!o) return rd.who === 'host' || (rd.who === 'exiled' && ctx && (ctx.exiled || ctx.exiledWay)) ? false : undefined;
+      if (rd.notSelf && o === src) return false;   // T326 (Wakandan Royal Guard): "another"
       // T22: a permanent that has just left the battlefield is read as it last existed there (608.2h: Infernal Vessel's "if it
       // wasn't a Demon", a Demon by a resolved effect)
       const lk = o.zone !== 'battlefield' && o.lki && o.lki.moves === o.moves ? o.lki : null;
