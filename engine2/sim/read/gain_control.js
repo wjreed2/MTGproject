@@ -438,7 +438,7 @@ function read(e, a, def, clause) {
   if (e.rdBy === 'repeat_for_each') return (e.rd = { form: 'by', by: e.rdBy });   // trip3 (Thieves' Auction): the repeat's own put (read/repeat_for_each.js auction)
   const nm = lc(def && def.name), short = nm.split(/,| \/\/ /)[0].trim();
   let s = lc(clause != null ? clause : e.text);
-  if (!s && a && (a.kind === 'static' || VERB.test(lc(a.text)))) s = lc(a.text);   // an effect filed without words: its ability's
+  if (!s && a && (a.kind === 'static' || VERB.test(lc(a.text)))) s = lc(a.text).replace(/^[+\u2212\u2013-]?(?:\d+|x): /, '');   // an effect filed without words: its ability's (t326 Ashiok, Sculptor of Fears: less a loyalty cost)
   const at = lc(a && a.text);
   // c5c34c (Juxtapose): "You and target player exchange control of the creature you each control with the greatest mana value. Then
   // exchange control of artifacts the same way. …": each kind in turn, the greatest of each side (a tie: its controller chooses);

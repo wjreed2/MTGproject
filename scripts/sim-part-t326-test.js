@@ -31732,5 +31732,33 @@ row("Mirkwood Trapper: I attack op with it and Hill Giant: I choose Hill Giant (
   check('op took 6', l0 - o1.you.life === 6, [l0, o1.you.life, H.log(/Trapper|chooses|Hill Giant/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 10000-15000, 22 Dec day, batch 68: Invasion Tactics, Ashiok, Sculptor of Fears; Sphinx of Foresight clean in the card pass)
+console.log("Invasion Tactics: ETB creatures you control get +2/+2 until end of turn; one or more Allies you control deal combat damage to a player: draw a card");
+row("Invasion Tactics: Kazandu Blademaster (an Ally) connects: one card drawn", () => {
+  const H = mk({ me: ['Invasion Tactics', 'Kazandu Blademaster', 'Forest x6'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Invasion Tactics'); const kb = H.put('me:Kazandu Blademaster'); kb.sick = false;
+  let h1 = null;
+  H.turn('me', { main1: () => { h1 = g.you.hand.length; }, attack: [['me:Kazandu Blademaster', 'op']] });
+  check('drew one after combat', g.you.hand.length === h1 + 1, [h1, g.you.hand.length, H.log(/Invasion|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Invasion Tactics: Hill Giant (no Ally) connects: no draw", () => {
+  const H = mk({ me: ['Invasion Tactics', 'Hill Giant', 'Forest x6'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Invasion Tactics'); const hg = H.put('me:Hill Giant'); hg.sick = false;
+  let h1 = null;
+  H.turn('me', { main1: () => { h1 = g.you.hand.length; }, attack: [['me:Hill Giant', 'op']] });
+  check('no draw', g.you.hand.length === h1, [h1, g.you.hand.length]);
+});
+
+console.log("Ashiok, Sculptor of Fears: -11: gain control of all creatures target opponent controls");
+row("Ashiok -11 aimed at op: Hill Giant and Gray Ogre become mine; op2's Centaur Courser stays", () => {
+  const H = mk({ me: ['Ashiok, Sculptor of Fears'], op: ['Hill Giant', 'Gray Ogre'], op2: ['Centaur Courser'] }, { ai: true, cards });
+  const g = H.G('me'), as = H.put('me:Ashiok, Sculptor of Fears'); as.counters = { loyalty: 11 };
+  H.put('op:Hill Giant'); H.put('op:Gray Ogre'); H.put('op2:Centaur Courser');
+  H.activate('me:Ashiok, Sculptor of Fears', 2, { loyalty: true, aim: 'op', keepTurn: true }); H.settle();
+  const mine = n => g.bf.some(o => o.def.name === n);
+  check('Hill Giant and Gray Ogre mine; Centaur Courser not', mine('Hill Giant') && mine('Gray Ogre') && !mine('Centaur Courser'), [g.bf.map(o => o.def.name), H.log(/Ashiok|control/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
