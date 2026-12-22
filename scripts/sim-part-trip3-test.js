@@ -3452,6 +3452,15 @@ row('Welcome to the Fold: cast normally it takes Gray Ogre but not Hill Giant; f
   }
 });
 
+row('Exuberant Wolfbear attacks: Elite Vanguard (a Human) is base 4/4 for the turn, 2/1 again after', () => {
+  const H = mk({ me: ['Exuberant Wolfbear', 'Elite Vanguard'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const w = H.put('me:Exuberant Wolfbear'); const v = H.put('me:Elite Vanguard'); w.sick = false; H.settle();
+  let pt = null;
+  H.turn('me', { attack: [['me:Exuberant Wolfbear', 'op']], main2: () => { pt = [g.chars(v).power, g.chars(v).toughness].join('/'); } });
+  check('4/4 after the attack, 2/1 at the next turn', pt === '4/4' && [g.chars(v).power, g.chars(v).toughness].join('/') === '2/1', [pt, H.log(/Wolfbear|Vanguard/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
