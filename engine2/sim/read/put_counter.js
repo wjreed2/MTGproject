@@ -269,6 +269,8 @@ function read(e, a, def, where, ptext, prev) {
   const kind = rd.kind = kindOf(e, t || aw) || null;
   const who = (e.target && e.target.who) || null;
   if (e.n && /^the number of colors it is$/i.test(String((e.n.of && e.n.of.text) || e.n.formula || '').trim())) rd.perObj = true;   // T326: each target's own (Jared Carthalion)
+  // c5c34c (Canopy Gargantuan): "on each other creature you control equal to that creature's toughness": each one's own
+  if (e.n && e.target && e.target.object && e.target.object.all && /^that creature'?s (?:power|toughness)$/i.test(String((e.n.of && e.n.of.text) || e.n.formula || '').trim())) rd.perObj = true;
   let obj = (e.target && e.target.object) || null;
   // T326: "Choose target creature, then choose another target creature for each time this spell was kicked" (Strength of the
   // Tajuru, multikicker): the words are a count, one target plus one per kick (601.2c), not a qualifier: rd.kickedN, played by

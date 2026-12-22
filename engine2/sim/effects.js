@@ -6613,6 +6613,9 @@ const OPS = {
       const T = String(ty).replace(/\b\w/g, c => c.toUpperCase());
       def = Object.assign(Object.create(def), { name: T, subtypes: [T], subLc: [String(ty).toLowerCase()], colors: co ? [co] : [] });
     }
+    // c5c34c (Artifact Mutation): "X tokens, where X is that artifact's mana value" with no artifact taken (none targeted, nothing
+    // removed): there is no such artifact: none
+    if (n == null && !ctx.announcing && /^that (?:artifact|enchantment|creature|permanent)'?s mana value$/i.test(String((e.n && e.n.formula) || '').trim()) && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.last && ctx.last.length) && !(ctx.picked && [...ctx.picked.values()].flat().some(x => x && x.def))) { g.note('    no ' + String(e.n.formula).split(/'/)[0].replace(/^that /i, '') + ' was taken: no tokens'); return false; }
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'token count: ' + ((e.n && e.n.formula) || e.text || ''));
     if (ctx.copyMade && tok && tok.name === 'Copy Token') return false;      // the copy was already made by the effect that chose what to copy
     ctx.last = [];
@@ -7599,6 +7602,7 @@ const OPS = {
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null && e.n && e.n.kind === 'x' && !e.n.formula) n = 0;       // X when it was not cast: 0 (107.3m)
     { const sy = !e.n && /^(?:then )?you get ((?:\{(?:tk|e)\})+)$/i.exec(String(e.text || '').trim().replace(/\.$/, '')); if (sy) n = sy[1].split('}').length - 1; }   // T326 (Stiltstrider: "you get {TK}{TK}" with no amount in the data: one per symbol)
+    if (rd.perObj && /^that creature'?s (?:power|toughness)$/i.test(String((e.n && e.n.formula) || '').trim())) n = 1;   // c5c34c (Canopy Gargantuan): each one's own, counted below (ctx.obj)
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
     // Blight N: that player puts N -1/-1 counters on a creature they control ("each opponent blights 1", High Perfect Morcant).
     if (rd.form === 'blight') {
@@ -7730,7 +7734,7 @@ const OPS = {
       const split = distribution(g, targets, n, ctx);
       ctx.putEach = [];   // T326 (Bounty of the Hunt: read/remove_counter.js 'undo_put'): the counters each one got (replacements included)
       targets.forEach((o, i) => { if (split[i] > 0) { const c0 = (o.counters || {})[kind] || 0; (o.home || g).addCounter(o, kind, split[i], by); const d = ((o.counters || {})[kind] || 0) - c0; if (d > 0) ctx.putEach.push([o, d]); } });
-    } else for (const o of targets) { if (isBolster(e)) ctx.bolstered = [o]; const b = {}, m = rd.perObj ? F.quantity(g, e.n, Object.assign(Object.create(ctx), { obj: o }), 1) || 0 : n; if (rd.perObj && m <= 0) continue; for (const k of kinds) b[k] = m; (o.home || g).putCounters(o, b, by); }   // (T326 perObj: each target's own amount)
+    } else for (const o of targets) { if (isBolster(e)) ctx.bolstered = [o]; const b = {}, m = rd.perObj ? F.quantity(g, e.n, Object.assign(Object.create(ctx), { obj: o, perObj: o }), 1) || 0 : n; if (rd.perObj && m <= 0) continue; for (const k of kinds) b[k] = m; (o.home || g).putCounters(o, b, by); }   // (T326 perObj: each target's own amount)
     if (isPT) g.sba();
     return targets.length > 0;
   },
@@ -8979,7 +8983,17 @@ const OPS = {
   surveil(g, e, ctx) { const did = scryLike(g, e, ctx, 'graveyard'); return scryThenPrev(g, e, ctx) || did; },
   // P19: both read by read/reanimate.js (e.rd); gyReturn reads the fields (the Enduring cycle filed as return_from_gy, a
   // blink's second half filed as a return from exile: the same sentence, the same reading)
-  return_from_gy(g, e, ctx) { return gyReturn(g, e, ctx); },
+  return_from_gy(g, e, ctx) {
+    // c5c34c (Echoing Return): "Return target creature card and all other cards with the same name as that card from your graveyard
+    // to your hand": the target, then every other card in that graveyard with its name
+    if (e.n && e.n.of && /^all other cards with the same name as that card$/i.test(String(e.n.of.text || '').trim()) && e.zone_to === 'hand') {
+      const e1 = Object.assign({}, e, { n: undefined }); let did = gyReturn(g, e1, ctx); if (ctx.announcing) return did;
+      const got = (ctx.last || []).filter(o => o && o.def && o.zone === 'hand');
+      for (const t of got) { const h = t.home || g; for (const o of h.you.graveyard.slice()) if (o !== t && o.def.name === t.def.name) { h.move(o, 'hand'); ctx.last.push(o); did = true; h.note(`    ${o.def.name} (the same name) returns to ${h.name}'s hand`); } }
+      return did;
+    }
+    return gyReturn(g, e, ctx);
+  },
   reanimate(g, e, ctx) {
     // T326 (read/reanimate.js whenFight: Back for More): "When you do, it fights up to one target creature you don't control": the
     // data's fight under this return, run when a card was returned (a reflexive trigger's choice, as it resolves), on that card (ctx.last)
@@ -16327,7 +16341,11 @@ function removal(g, e, ctx, act) {
     if (xr && xr.tpWhose && !ctx.tpNow) { skip(g, ctx, e.op + ': no player chosen for "' + xr.words + '"'); return false; }
     const tpH = xr && xr.tpWhose ? (ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game) : null;
     const victims0 = (tpH ? (tpH === g ? g.bf.slice() : g.foreignBf().filter(o => (o.home || g) === tpH)) : (theirsOnly ? [] : g.bf.slice()).concat(T && f.controller !== 'you' ? g.foreignBf() : [])).filter(o => F.matches(g, xr && xr.except ? Object.assign({}, allF, { other: false }) : allF, o, ctx.src, e.op === 'destroy' && ctx.trigger && ctx.evt ? ctx.evt.obj : undefined) && !(spared && spared(o)));   // (P13c: the event's object for 'share a color with it')
-    const victims = xr && xr.except === 'chosen_one' ? victims0.filter(o => !(ctx.last || []).includes(o)) : victims0;   // (The Nipton Lottery: not the creature it chose)
+    const victims1 = xr && xr.except === 'chosen_one' ? victims0.filter(o => !(ctx.last || []).includes(o)) : victims0;   // (The Nipton Lottery: not the creature it chose)
+    // c5c34c (Abyssal Harvester): "Create a token that's a copy of it … Then exile all other Nightmare tokens you control": not the
+    // token(s) this ability just made
+    const justMade = /\ball other\b[^.]*\btokens?\b/i.test(String(e.text || '')) ? new Set([].concat(ctx.madeAll || [], ctx.copyTokens || [])) : null;
+    const victims = justMade && justMade.size ? victims1.filter(o => !justMade.has(o)) : victims1;
     if (victims.length) {
       const per = new Map(); for (const o of victims) { const h = (o.home || g).name; per.set(h, (per.get(h) || 0) + 1); }
       g.note(`    ${e.op} all: ${victims.length} permanent${victims.length > 1 ? 's' : ''} (${[...per].map(([k, v]) => k + ' ' + v).join(', ')})${victims.some(o => o.def.isLand) ? ', lands included' : ''}`);

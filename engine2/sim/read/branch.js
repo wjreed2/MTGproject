@@ -123,6 +123,10 @@ const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const DIG_WORDS = 'the next time you would draw a card this turn, instead look at the top x cards of your library, put all but one of them on the bottom of your library in a random order, then draw a card';   // T326 (Aladdin's Lamp)
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage', 'bounce', 'discard']);   // T55
 const READ = [
+  // c5c34c (Hour of Revelation): "if there are ten or more nonland permanents on the battlefield"; (Ghostfire Slice) "if an opponent
+  // controls a multicolored permanent"
+  [/^if there are (\w+) or more (nonland )?permanents on the battlefield$/, m => (num(m[1]) == null ? null : { k: 'bf_count', what: m[2] ? 'nonland' : 'permanent', cmp: '>=', n: num(m[1]) })],
+  [/^if an opponent controls an? multicolou?red permanent$/, () => ({ k: 'opp_multi' })],
   // e3 (Evil's Thrall): "if you control a Villain with greater mana value than that creature": a permanent of that subtype you control
   // whose mana value is greater than the creature the spell acts on (filter.js ctl_sub_mv_gt)
   [/^if you control an? ([a-z]+) with greater mana value than that creature$/, m => ({ k: 'ctl_sub_mv_gt', sub: m[1] })],

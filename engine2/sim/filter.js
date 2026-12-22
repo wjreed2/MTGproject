@@ -414,10 +414,16 @@ function interpretText(text) {
   // its cast triggers)
   { const fm = /\b(?:(?:a player'?s|their|your) first (noncreature )?spell each turn|(noncreature), first each turn)\b/.exec(rest);
     if (fm) { const nc = !!(fm[1] || fm[2]); eat(/\b(?:(?:a player'?s|their|your) first (?:noncreature )?spell each turn|noncreature, first each turn)\b/g, (g, o) => { const y = (o.home || g).you; if (nc) return !o.def.isCreature && (y.spellsThisTurn || 0) - (y.creatureSpellsThisTurn || 0) === 1; return (y.spellsThisTurn || 0) === 1; }); } }
+  // c5c34c (Double Vision "your first instant or sorcery spell each turn", Jori En / Tomb of Horrors Adventurer "your second
+  // spell each turn", Alela "your first spell during each opponent's turn"): the caster's per-turn counts (Game#cast counts the
+  // spell before its cast triggers; the table resets them every turn)
+  eat(/\b(?:a player'?s|their|your) first instant or sorcery spell each turn\b/g, (g, o) => (o.def.types.has('instant') || o.def.types.has('sorcery')) && ((o.home || g).you.instSorcSpellsThisTurn || 0) === 1);
+  eat(/\b(?:a player'?s|their|your) second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);
+  eat(/\b(?:a player'?s|their|your) first spell during each opponent'?s turn\b/g, (g, o) => { const h = o.home || g, T = g.table; return !!T && T.active !== h && (h.you.spellsThisTurn || 0) === 1; });
   // T311 (Let the Galaxy Burn): "that didn't enter this turn" (Game obj.enteredTurn, as "that entered this turn")
   eat(/\b(?:that|which) (?:didn'?t|did not) enter (?:the battlefield )?this turn\b/g, (g, o) => o.enteredTurn !== g.turn);
   // T311 (Garna, the Bloodflame): "that were put there from anywhere this turn" (a graveyard card: Game#move obj.gyKey)
-  eat(/\b(?:that|which) (?:were|was) put there from anywhere this turn\b/g, (g, o) => { const h = o.home || g; return o.zone === 'graveyard' && o.gyKey != null && o.gyKey === (h.table ? h.table.turnId() : h.turnKey); });
+  eat(/\b(?:that|which) (?:were|was) put there (?:from anywhere )?this turn\b/g, (g, o) => { const h = o.home || g; return o.zone === 'graveyard' && o.gyKey != null && o.gyKey === (h.table ? h.table.turnId() : h.turnKey); });
   eat(/,? or (?:a )?cop(?:y|ies) (?:thereof|of (?:it|one|that spell))\b/g, null);
   // T217: "Equipment, instant, or sorcery card" (Thor, God of Thunder), "artifact, instant, or sorcery card": a card of ANY of the
   // listed card types / subtypes (the whole filter text is that list, one card)
@@ -1500,6 +1506,9 @@ function ownAmount(g, r, ctx) {
   }
   // T253: "where X is that creature's power" in a trigger whose ability has no earlier object (no target, nothing removed or made
   // yet): the creature the trigger event is about, as it last existed (One with the Kami's dies trigger)
+  // c5c34c (Canopy Gargantuan): "put … on each other creature you control equal to that creature's toughness": the one being
+  // counted (effects.js put_counter perObj, ctx.perObj)
+  if (r.what === 'stat' && r.of === 'that' && ctx && ctx.perObj && ctx.perObj.def && r.stat !== 'mv') { const o = ctx.perObj; if (o.zone !== 'battlefield') return null; return Math.max(0, (o.home || g).chars(o)[r.stat]); }
   const thatEvt = r.what === 'stat' && r.of === 'that' && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.def && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.last && ctx.last.length) && !(ctx.picked && ctx.picked.size)
     && !ctx.sacrificed && !ctx.sacrificedAll && !ctx.discarded && !ctx.exiled && !ctx.exiledWay && !ctx.milled && !ctx.revealed && !ctx.tookNone;   // (e2: tookNone, a step whose own object was none: O-Kagachi's empty choice)   // T297: the ability's own object (a sacrifice / discard, even of nothing) is "that creature", not the event's
   // c5c34c (Calibrated Blast): "damage equal to that card's mana value" after "reveal cards … until you reveal a nonland card": the card
@@ -3395,7 +3404,8 @@ function evalRd(g, rd, ctx, src) {
       return h.you.hand.length >= rd.n;
     }
     case 'all_life': return (g.table ? g.table.games : [g]).filter(h => !h.dead).every(h => h.you.life <= rd.n);
-    case 'bf_count': { const ev = rd.otherEvt ? ctx && ctx.evt && ctx.evt.obj : null; const n = (g.table ? g.table.games : [g]).filter(h => !h.dead).reduce((k, h) => k + h.bf.filter(o => !(ev && o === ev) && (rd.sub ? hasSub(h, o, rd.sub) : rd.what === 'creature' ? h.isCreature(o) : o.def.types.has(rd.what))).length, 0); return CMP[rd.cmp](n, rd.n); }
+    case 'bf_count': { const ev = rd.otherEvt ? ctx && ctx.evt && ctx.evt.obj : null; const n = (g.table ? g.table.games : [g]).filter(h => !h.dead).reduce((k, h) => k + h.bf.filter(o => !(ev && o === ev) && (rd.sub ? hasSub(h, o, rd.sub) : rd.what === 'creature' ? h.isCreature(o) : rd.what === 'permanent' ? true : rd.what === 'nonland' ? !o.def.types.has('land') : o.def.types.has(rd.what))).length, 0); return CMP[rd.cmp](n, rd.n); }
+    case 'opp_multi': return g.livingOpps().some(p => p.game && p.game.bf.some(o => (o.def.colors || []).length > 1));   // c5c34c (Ghostfire Slice)
     case 'opp_none': return g.livingOpps().every(p => !p.game || !p.game.bf.some(o => rd.what === 'creature' ? p.game.isCreature(o) : o.def.types.has(rd.what)));
     case 'opps_count': return g.livingOpps().reduce((k, p) => k + (p.game ? p.game.bf.filter(o => rd.what === 'creature' ? p.game.isCreature(o) : rd.what === 'permanent' || o.def.types.has(rd.what)).length : 0), 0) >= rd.n;   // T312
     case 'opp_hand0': return g.livingOpps().some(p => p.game && p.game.you.hand.length === 0);

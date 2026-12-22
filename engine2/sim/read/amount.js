@@ -385,6 +385,9 @@ function family(s) {
   // T194: 'the greatest mana value of a commander you / they own on the battlefield or in the command zone' (Visions of Dominance,
   // Imposing Grandeur): that player's commanders now in either zone, the largest (0 with none); 'they' is the player the effect
   // is about (ctx.tpNow: effects.js drawCount sets it per seat for perPlayer amounts)
+  // c5c34c (Stinging Study): "the mana value of a commander you own on the battlefield or in the command zone": one commander,
+  // the player's pick (with partners: the greatest, the most cards)
+  if (/^the mana value of a commander you own on the battlefield or in the command zone$/.test(s)) return { what: 'cmdMv', whose: 'you' };
   if ((m = /^the greatest mana value of a commander (you|they) own on the battlefield or in the command zone$/.exec(s))) return Object.assign({ what: 'cmdMv', whose: m[1] === 'you' ? 'you' : 'player' }, m[1] === 'they' ? { perPlayer: true } : {});
   // T6: 'the number of creatures attacking them' (Within Range): the creatures attacking the player the effect is about (ctx.tpNow)
   if (/^the number of creatures attacking them$/.test(s)) return { what: 'count', count: 'attackingThem', perPlayer: true, t6: true };
