@@ -424,6 +424,9 @@ function read(e, a, def) {
   // trip3 (Desperate Gambit): "Choose a source you control and flip a coin. If you win the flip, the next time that source would deal damage
   // this turn, …": one source of yours, chosen as it resolves (not a target): ctx.chosenSrc (read/damage.js next_mod chosen, prevent from chosenSrc)
   if (/^choose a source you control$/.test(w) && /^choose a source you control and flip a coin\. if you win the flip, the next time that source would deal damage this turn, it deals double that damage instead\. if you lose the flip, the next time it would deal damage this turn, prevent that damage\.?$/.test(lc(a && a.text).trim())) { e.rd = { key, form: 'source_pick' }; return e.rd; }
+  // T326 (Eye for an Eye): "a source of your choice", the next-time shield's own source, chosen as the shield is made (read/damage.js
+  // 'shield' pv from.chosen; effects.js chooseSource)
+  if (w === 'a source of your choice' && a && (a.effects || []).some(x => x && x !== e && x.op === 'damage' && x.condition && /^the next time a source of your choice would deal damage to you this turn$/i.test(String(x.condition.text || '').trim()))) { e.rd = { key, form: 'by', by: 'damage' }; return e.rd; }
   if (e.rdBy === 'change_type') { e.rd = { key, form: 'by', by: 'change_type' }; return e.rd; }   // trip3 (Artificial Evolution): the text change's own two types (read/change_type.js text_swap)
   // e2 (Storage Matrix): "each player chooses artifact, creature, or land during their untap step": the untap step's own choice
   // (read/restriction.js untapCaps choose, Game#_untapCapHeld)

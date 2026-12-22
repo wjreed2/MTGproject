@@ -317,6 +317,10 @@ function inheritOf(at, def) {
   // trip3 (Nicol Bolas, Dragon-God): "~ has all loyalty abilities of all other planeswalkers on the battlefield.": anyone's
   // (Game#loyaltyAbilitiesOf inherits.loyalty)
   if (/^(?:~|this planeswalker) has all loyalty abilities of all other planeswalkers on the battlefield$/.test(t)) return { zone: 'battlefield', whats: ['planeswalker'], whose: 'any', other: true, loyalty: true };
+  // T326 (Clandestine Chameleon): "~ has all abilities of ability stickers on other permanents you own and cards in your graveyard": no
+  // player here brings a sticker sheet (read/attach.js, read/put_counter.js 'sticker'), so there is no ability sticker to have
+  // (Game#inheritFrom 'stickers')
+  if (/^(?:~|this creature) has all abilities of ability stickers on other permanents you own(?: and cards in your graveyard)?$/.test(t)) return { zone: 'stickers', whats: null };
   let m = /^(?:as long as (.+?), )?(?:this (?:creature|artifact|permanent)|it|~) has all activated abilities of (.+)$/.exec(t);
   if (!m) return null;
   const cond = m[1] || null, src = m[2];

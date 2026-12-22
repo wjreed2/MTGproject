@@ -558,6 +558,10 @@ function grammar(rd, w) {
   // T326 (Chandra, Chill of Compliance): "Surveil 1. If you put a noncreature, nonland card into your graveyard this way, put that
   // card into your hand.": the card the surveil put there (ctx.wentToGy, form 'this_way'); the branch's condition picks its kind
   if (/^if you put an? (?:non)?[a-z]+(?:, (?:non)?[a-z]+)+ card into your graveyard this way, put that card into your hand$/.test(s)) { s = 'return that card from your graveyard to your hand'; rd.thisWay = true; rd.yours = true; rd.gyWay = true; }
+  // T326 (Bortuk Bonerattle): "choose target creature card in your graveyard. Return that card to the battlefield if its mana value is
+  // less than or equal to <amount>. Otherwise, put it into your hand.": one targeted return, the mana value the effect's own condition
+  // (runList, read/branch.js stat_q); the "otherwise" return to hand is the effect after it
+  s = s.replace(/^(?:(?:when ~ enters, )?if you cast it, )?choose target ([a-z]+) card in your graveyard\. return that card to the battlefield if its mana value is less than or equal to [^.]+(?:\. otherwise, put it into your hand)?$/, 'return target $1 card from your graveyard to the battlefield');
   const m = SENTENCE.exec(s);
   if (!m) return 'no return sentence';
   if (m[1]) rd.may = true;
@@ -876,6 +880,11 @@ function classify(e, rd, w, at, def, a) {
   }
   // trip3 (Song of Inspiration; cards.js rdAimed): "Return those cards to your hand" after "Choose up to two target permanent cards
   // in your graveyard": the cards the spell targets (the first row's return holds the target: effects.js gyReturn 'aimed')
+  // T326 (Bortuk Bonerattle): "Otherwise, put it into your hand." after a targeted return of a card from your graveyard to the battlefield
+  // under a condition: the card that return targeted (effects.js gyReturn 'aimed')
+  if (anaph && rd.to === 'hand' && /^put it into your hand$/.test(w) && e.condition && /^otherwise\.?$/i.test(String(e.condition.text || '').trim())) {
+    const L = listOf(a && a.effects, []), i = L.indexOf(e), p = i > 0 ? L[i - 1] : null;
+    if (p && p.op === 'reanimate' && p.condition && p.target && p.target.n_targets === 1 && p.target.object && p.target.object.zone === 'graveyard') { rd.form = 'aimed'; return; } }
   if (e && e.rdAimed && rd.to === 'hand') { rd.form = 'aimed'; if (e.target && e.target.object) rd.targeted = true; return; }
   if (anaph) { rd.form = 'evt'; return; }
   rd.form = 'pick';

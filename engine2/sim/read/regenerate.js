@@ -65,6 +65,11 @@ function read(e, a, def) {
   // T326 (Debt of Loyalty): "Regenerate target creature. You gain control of that creature if it regenerates this way.": the shield
   // carries the control change (Game#regenerate, as it is used; read/gain_control.js 'by')
   if (rd.who === 'target' && /^regenerate target creature\. you gain control of that creature if it regenerates this way\.?$/.test(PD.norm((a && a.text) || '', def).trim())) rd.thenControl = true;
+  // T326 (Soldevi Sentry): "{1}: Choose target opponent. Regenerate this creature. When it regenerates this way, that player may draw a
+  // card.": the shield carries the draw beside it (Game#regenerate runs it as the shield is used; rdBy: never run as the ability resolves)
+  if (rd.who === 'self' && a && /^\{[^}]+\}: choose target opponent\. regenerate (?:this creature|~)\. when it regenerates this way, that player may draw a card\.?$/.test(PD.norm(a.text || '', def).trim())) {
+    const dr = (a.effects || []).find(x => x && x.op === 'draw' && x.condition && /^when it regenerates this way\b/i.test(String(x.condition.text || '').trim()));
+    if (dr) { rd.thenEff = dr; Object.defineProperty(dr, 'rdBy', { value: 'regenerate', enumerable: false, writable: true, configurable: true }); } }
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;

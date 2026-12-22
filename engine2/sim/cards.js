@@ -2136,7 +2136,12 @@ function finishDef(def) {
       } else {
         // (e2 Transmogrant's Crown: "Equip {2} or {B}", the cost words "{2} or {B}": two mana costs, one ability each)
         const mm = a.cost && !a.cost.mana && /^((?:\{[^}]+\})+) or ((?:\{[^}]+\})+)$/i.exec(String(a.cost.other || '').trim());
-        if (mm) { def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: mm[1].toUpperCase(), other: null }), orCost: 1 }), idx }); def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: mm[2].toUpperCase(), other: null }), orCost: 2 }), idx }); }
+        // T326 (Bullseye, Death Dealer): "Sacrifice an artifact or discard a nonland card": one ability per way of paying (as above)
+        const sd = a.cost && /^(sacrifice an? [a-z]+) or (discard an? (?:[a-z]+ )?card)$/i.exec(String(a.cost.other || '').trim());
+        if (sd) { const st = /^sacrifice an? ([a-z]+)$/i.exec(sd[1])[1].toLowerCase();   // (the sacrifice as the data holds one: cost.sacrifice)
+          def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { other: null, sacrifice: { types: [st], controller: 'you' } }), orCost: 1 }), idx });
+          def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { other: sd[2][0].toUpperCase() + sd[2].slice(1) }), orCost: 2 }), idx }); }
+        else if (mm) { def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: mm[1].toUpperCase(), other: null }), orCost: 1 }), idx }); def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: mm[2].toUpperCase(), other: null }), orCost: 2 }), idx }); }
         else def.activated.push(rec);
       }
     }
@@ -2161,6 +2166,14 @@ function finishDef(def) {
   });
   // T19: the missing attack half of "whenever ~ enters or attacks" (read/trigger_etb.js missingAttackHalf)
   for (const rec of def.triggers.slice()) { const h = require('./read/trigger_etb').missingAttackHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':attack' })); }
+  // T326 (Janice Rand, Essential Aide): the attack half of "Whenever … enters or attacks, …" filed with the sentence cut short (its text a
+  // prefix of the enters half's, an effect folded into another): the enters half's words and effects, under its own attack event
+  for (const rec of def.triggers) {
+    const a = rec && rec.a, tx = String((a && a.text) || '').trim();
+    if (!a || !a.trigger || a.trigger.event !== 'attack' || !/^whenever [^,]+ enters or attacks, /i.test(tx)) continue;
+    const tw = def.triggers.find(r => r !== rec && r.a && r.a.trigger && r.a.trigger.event === 'etb' && String(r.a.text || '').trim() !== tx && String(r.a.text || '').trim().startsWith(tx.replace(/\.$/, '')));
+    if (tw) { const ai = (def.abilities || []).indexOf(a); rec.a = Object.assign({}, a, { text: tw.a.text, effects: tw.a.effects }); if (ai >= 0) def.abilities[ai] = rec.a; }
+  }
   // e2 (Desert Warfare): "Whenever you sacrifice a Desert and whenever a Desert card is put into your graveyard from your hand or library,
   // <effect>": two triggers with the one effect, the sacrifice (read/trigger_sacrifice.js) and the zone change (read/trigger_mill.js)
   for (const rec of def.triggers.slice()) { const tx = String((rec.a && rec.a.text) || '').trim(), m = /^Whenever you sacrifice (an? [A-Za-z]+) and whenever (an? [A-Za-z]+ card is put into your graveyard from your hand or library), (.+)$/.exec(tx);
@@ -3390,6 +3403,8 @@ function tokenDef(spec) {
   // T100: "tapped and attacking (that player)" kept as the token's abilities is how it ENTERS, not an ability: read/create_token.js
   // reads it from the same words (rd.tapped, rd.attacking; 'that player' per opponent: rd.perOpp / each_opp)
   if (def.unmodelledText && /^tapped and attacking(?: that (?:player|opponent))?\.?$/i.test(String(def.unmodelledText).trim())) def.unmodelledText = null;
+  // T326 (Riptide Replicator): "of the chosen color and type[; X is …]" is what the token is, not an ability (read/create_token.js chosenCT)
+  if (def.unmodelledText && /^of the chosen colou?r and (?:creature )?type(?:; x is [^.]+)?\.?$/i.test(String(def.unmodelledText).trim())) def.unmodelledText = null;
   // Volo's Journal: "Hexproof. Whenever you cast a creature spell, note one of its creature types …" — the noting is Game#cast's.
   if (def.unmodelledText && /^(?:hexproof\.\s*)?whenever you cast a creature spell, note one of its creature types that hasn'?t been noted for [^.]+\.$/i.test(String(def.unmodelledText).trim())) def.unmodelledText = null;
   tokenCache.set(key, def);

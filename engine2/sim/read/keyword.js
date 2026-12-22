@@ -1776,7 +1776,8 @@ for (const name of FACE_KW) {
       const m = new RegExp('^' + name + ' ((?:\\{[^}x]+\\})+)$').exec(it);
       if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), kind: name, n: 1 };
       // trip3 (Bane of the Living): "Morph {X}{B}{B}": X chosen as it is turned face up (107.3; Game#faceUpOptions), the face-up trigger's X
-      const mx = new RegExp('^' + name + ' ((?:\\{x\\})(?:\\{[^}x]+\\})+)$').exec(it);
+      // (T326 Warbreak Trumpeter: "Morph {X}{X}{R}": X twice, paid as 2X generic: Game#faceUpOptions u.cost.x)
+      const mx = new RegExp('^' + name + ' ((?:\\{x\\})+(?:\\{[^}x]+\\})+)$').exec(it);
       if (mx) return { param: null, restriction: null, cost: mx[1].toUpperCase(), kind: name, n: 1, x: true };
       // T326 (Fathom Seer: "Morph—Return two Islands you control to their owner's hand"): a cost of parts other than mana (cards.js
       // parseOptCost; Game#faceUpOptions / #payFaceUp pay them), no {X}

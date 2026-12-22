@@ -1038,6 +1038,9 @@ function read(e, a, def, where) {
   { const m = /\bhave that opponent gain control of ([^.]+?) until end of combat\. if you do, choose a player or planeswalker that opponent is attacking\. \1 is attacking that player or planeswalker\b/.exec(lc(at)); if (m && new RegExp('^(?:' + m[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '|~) is attacking that player or planeswalker\\.?$').test(lc(e.text || '').trim().replace(lc((def && def.name) || '') || /$^/, '~'))) return { key, form: 'by', by: 'gain_control' }; }
   const ot = (e.target && e.target.object && e.target.object.text) || '';
   const rd = { key, k: e.restriction_kind || 'other', binds: bindsOf(e, a), dur: durOf(e, a), kws: kwsFor(e, a), st: null, form: null, subject: subjectOf(e) };
+  // T326 (Spatial Binding): "Until your next upkeep, target permanent can't phase out.": a mark on the target (Game#phaseOut refuses
+  // it until this controller's next upkeep; effects.js restriction 'no_phase_out')
+  if (/^until your next upkeep, target permanent can'?t phase out\.?$/i.test(String(e.text || at).trim()) || /^pay \d+ life: until your next upkeep, target permanent can'?t phase out\.?$/i.test(at.trim())) { rd.form = 'no_phase_out'; rd.binds = 'object'; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // "This creature enters tapped" as a replacement (not "creatures your opponents control enter tapped"): Game#_entersTapped.
   rd.etSelf = /enters? (the battlefield )?tapped/.test(lc(at)) && !/\b(opponents?|players?) control enter/.test(lc(at)) && !othersEnterTapped(at);
   rd.freezeNext = e.restriction_kind === 'cant_untap' && !e.condition && untapsNot(at);
@@ -1285,6 +1288,7 @@ function readByPrinted(e, a, def) {
     if (r.entersTapped && /enters? (the battlefield )?tapped/.test(t)) return true;
     if (r.noLegendRule && /legend rule/.test(t)) return true;
     if (r.maxHand != null && /maximum hand size is/.test(t)) return true;
+    if (r.maxHandChosen != null && /^the chosen player'?s maximum hand size is \w+\.?$/.test(lc((a && a.text) || e.text || '').trim())) return true;   // T326
     if (r.maxHandCounter && /maximum hand size is equal to the number of [a-z]+ counters on this\b/.test(t)) return true;
     if (r.maxHandDelta && /^your maximum hand size is (?:reduced|increased) by \w+\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
     if (r.keepsAura && /doesn'?t remove/.test(t)) return true;
@@ -1294,6 +1298,7 @@ function readByPrinted(e, a, def) {
     if (r.equipFlash && /activate equip abilities any time you could cast an instant/.test(t)) return true;
     if (r.landsUntapped && /enter untapped/.test(t)) return true;
     if ((r.noCountersSelf || r.noCountersEnchanted) && /can'?t have counters put on/.test(t)) return true;
+    if (r.ctrCap && /can'?t have more than \w+ [a-z+/-]+ counters on (?:it|her|him)\.?$/.test(t)) return true;   // T326
     if (r.crewByToughness && /(?:crews vehicles|saddles mounts and crews vehicles|crews vehicles and saddles mounts) using its toughness/.test(t)) return true;
     if (r.stationByToughnessGt && /stations permanents using its toughness rather than its power/.test(t)) return true;   // T326
     if (r.crewBonus && /crews vehicles(?: and saddles mounts)? as though its power were \d+ greater/.test(t)) return true;   // T326
@@ -1505,6 +1510,8 @@ function printed(def) {
     // P54d: "Your maximum hand size is reduced / increased by N" (Thought Eater, Trusted Advisor): added after the set size (Game#maxHandSize)
     maxHandDelta: (re => { let n = 0, m; while ((m = re.exec(text))) { const k = NUM[m[2].toLowerCase()] != null ? NUM[m[2].toLowerCase()] : +m[2]; if (Number.isFinite(k)) n += m[1].toLowerCase() === 'reduced' ? -k : k; } return n || undefined; })(/(?:^|\n)your maximum hand size is (reduced|increased) by (\w+)\.(?:\n|$)/gi),
     maxHandCounter: (/\byour maximum hand size is equal to the number of ([a-z]+) counters on this (?:enchantment|artifact|creature)\b/i.exec(text) || [])[1] || undefined,   // T326 (Midnight Oil): Game#maxHandSize
+    // T326 (Cursed Rack): "The chosen player's maximum hand size is four." (the opponent chosen as it entered: Game#maxHandSize)
+    maxHandChosen: (m => (m && NUM[m[1].toLowerCase()] != null ? NUM[m[1].toLowerCase()] : undefined))(/\bthe chosen player'?s maximum hand size is (\w+)\b/i.exec(text)),
     maxHand: (m => (m ? (NUM[m[1].toLowerCase()] != null ? NUM[m[1].toLowerCase()] : /^\d+$/.test(m[1]) ? +m[1] : null) : null))(/\byour maximum hand size is (\w+)\b/i.exec(text)),
     // T18 (606.3): Oath of Teferi, "You may activate the loyalty abilities of planeswalkers you control twice each turn rather than
     // only once." (Game#loyaltyOptions)
@@ -1529,6 +1536,8 @@ function printed(def) {
     // Tatterkite: "This creature can't have counters put on it." (Game#putCounters)
     // P54k: Blossombind, "Enchanted creature [can't become untapped and] can't have counters put on it." (Table#counterBanWhy)
     noCountersEnchanted: /(?:^|\n|\. )enchanted creature (?:[a-z' ]+ and )?can'?t have counters put on it\./i.test(text),
+    // T326 (Rasputin Dreamweaver): "Rasputin can't have more than seven dream counters on it." (Game#putCounters): { kind, n }
+    ctrCap: (m => (m && NUM[m[1]] != null ? { kind: m[2].toLowerCase(), n: NUM[m[1]] } : undefined))(new RegExp("(?:^|\\n)(?:this creature|this permanent|" + name + "|" + name.split(',')[0] + "|" + name.split(/[ ,]/)[0] + ") can'?t have more than (\\w+) ([a-z+/-]+) counters on (?:it|her|him)\\.", 'i').exec(text)),
     noCountersSelf: new RegExp("(?:^|\\n)(?:this creature|" + name + ") can'?t have counters put on (?:it|her|him)", 'i').test(text),
     // Giant Ox: "This creature crews Vehicles using its toughness rather than its power." (Game#crewPower)
     crewByToughness: /(?:crews vehicles|saddles mounts and crews vehicles|crews vehicles and saddles mounts) using its toughness rather than its power/i.test(text),

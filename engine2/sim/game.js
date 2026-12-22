@@ -1198,6 +1198,7 @@ class Game {
     // (read/grant_ability.js inheritOf: which cards, in which zone; fields only)
     const fits = c => !inh.whats || inh.whats.some(w => w === 'historic' ? false : (c.def.subLc || []).includes(w) || c.def.types.has(w));
     if (inh.zone === 'top') { const c = this.you.library[0]; return c && fits(c) ? [c] : []; }
+    if (inh.zone === 'stickers') return [];   // T326 (Clandestine Chameleon): no sticker sheet, no ability sticker (read/grant_ability.js)
     if (inh.zone === 'crafted') return (obj.craftedWith || []).filter(c => c && c.zone === 'exile' && c !== obj);   // trip3 (Locus of Enlightenment)
     if (inh.zone === 'chosen') { const cp = obj.chosenPerm, c = cp && cp.o; return c && c !== obj && c.zone === 'battlefield' && (c.moves || 0) === cp.moves && !c.phasedOut ? [c] : []; }   // T326 (Scheming Fence)
     if (inh.zone === 'exile') return (this.table && !inh.own ? this.table.games : [this]).flatMap(h => h.you.exile).filter(c => (inh.counter ? ((c.counters || {})[inh.counter] || 0) > 0 : (c.exiledWith === obj || obj.imprinted === c)) && fits(c));   // (e2 Rex: inh.counter, any card in exile with that counter)
@@ -1265,6 +1266,7 @@ class Game {
     // 402.2 / 613.7: the latest 'is N' sets it (Necrodominance five, Twenty-Toed Toad twenty), then the changes apply
     let ts = -Infinity;
     for (const o of this.bf) { if (o.neutered) continue; const r = RS.rdr(o.def), mh = r.maxHandCounter ? ((o.counters || {})[r.maxHandCounter] || 0) : r.maxHand; if (mh != null && Number.isFinite(mh) && (o.ts || 0) >= ts) { n = mh; ts = o.ts || 0; } }   // (T326 Midnight Oil: maxHandCounter)
+    for (const h of this.table ? this.table.games : [this]) for (const o of h.bf) { if (o.neutered || o.phasedOut) continue; const mc = RS.rdr(o.def).maxHandChosen, cp = o.chosenPlayer; if (mc != null && cp && (cp === this || cp.game === this) && (o.ts || 0) >= ts) { n = mc; ts = o.ts || 0; } }   // T326 (Cursed Rack: the chosen player's)
     for (const o of this.bf) if (!o.neutered && !o.faceDown) n += RS.rdr(o.def).maxHandDelta || 0;   // P54d: Thought Eater -3, Trusted Advisor +2
     return Math.max(0, n);
   }
@@ -2634,11 +2636,14 @@ class Game {
     }
     if (!shield && !(obj.def.rdReps && obj.def.rdReps.regenAuto && !obj.neutered)) return false;
     const thenCtl = shield && obj.regen.thenCtl && obj.regen.thenCtl.length ? obj.regen.thenCtl.shift() : null;   // T326 (Debt of Loyalty)
+    const thenRun = shield && obj.regen.thenRun && obj.regen.thenRun.length ? obj.regen.thenRun.shift() : null;   // T326 (Soldevi Sentry)
     if (shield) obj.regen.n--;
     obj.tapped = true; obj.damage = 0; obj.deathtouched = false; obj.attacking = false; obj.blocking = null; this.dirty();
     this.note(`    ${obj.def.name} regenerates`);
     { const k = this.table ? this.table.turnId() : this.turnKey; obj.regenLog = obj.regenLog && obj.regenLog.key === k ? { key: k, n: obj.regenLog.n + 1 } : { key: k, n: 1 }; }   // T326 (Spiny Starfish: "for each time it regenerated this turn")
     if (thenCtl && !thenCtl.eliminated && (obj.home || this) !== thenCtl && obj.zone === 'battlefield') thenCtl.takeControl(obj, {});
+    // T326 (Soldevi Sentry, read/regenerate.js thenEff): "when it regenerates this way, …": the shield's rider, now
+    if (thenRun && !thenRun.g.eliminated) { try { effects.OPS[thenRun.e.op](thenRun.g, thenRun.e, thenRun.ctx); } catch (err) { this.skip(obj.def.name, 'regeneration rider: ' + err.message); } }
     return true;
   }
   /** How many tokens are created for each one of `def` an effect would create: the token multipliers in play (616.1; a
@@ -2730,6 +2735,8 @@ class Game {
       const n = this.applyCounterMods({ obj }, kind, bundle[kind] || 0, mods);
       if (!(n > 0)) continue;
       const c = obj.counters = obj.counters || {};
+      { const cap = !obj.neutered && !obj.faceDown && RS.rdr(obj.def).ctrCap;   // T326: "can't have more than seven dream counters on it" (Rasputin)
+        if (cap && cap.kind === kind && (c[kind] || 0) + n > cap.n) { const k2 = Math.max(0, cap.n - (c[kind] || 0)); if (!k2) { this.note(`    no ${kind} counter on ${obj.def.name} (it can't have more than ${cap.n})`); continue; } c[kind] = (c[kind] || 0) + k2; put[kind] = k2; if (obj.blank) obj.blank.ctrs.delete(kind); continue; } }
       c[kind] = Math.min(MAX_COUNTERS, (c[kind] || 0) + n); put[kind] = n;
       if (obj.blank) obj.blank.ctrs.delete(kind);                    // a keyword counter put on after it lost its abilities works (a later timestamp)
     }
@@ -10749,7 +10756,7 @@ class Game {
    * this player's own in this.phased, another player's waiting on this player's next untap step (phasedWith).
    */
   phaseOutWith(list) {
-    const all = list.filter(o => o.zone === 'battlefield' && o.home === this);
+    const all = list.filter(o => o.zone === 'battlefield' && o.home === this && !(o.noPhaseOut && this.phaseOutBarred(o)));   // (T326 Spatial Binding: one that can't phase out stays, and what is attached to it)
     for (let i = 0; i < all.length; i++) for (const x of this.bf) if (x.attachedTo === all[i] && !all.includes(x)) all.push(x);
     for (const o of all) { this.note(`    ${o.def.name} phases out`); this.phaseOut(o, true); }
     if (this.table) for (const h of this.table.games) if (h !== this) for (const x of h.bf.slice()) if (x.attachedTo && all.includes(x.attachedTo)) { h.note(`    ${x.def.name} phases out with ${x.attachedTo.def.name}`); h.phaseOut(x, true); x.phasedWith = this; }
@@ -10791,8 +10798,17 @@ class Game {
     return any;
   }
   /** One permanent phases out: treated as though it does not exist until this player's next untap step. No leaves- or enters-triggers. */
+  /** T326 (Spatial Binding, effects.js restriction 'no_phase_out'): can `o` not phase out now? Until that player's next upkeep (its
+   * untap step's phasing comes first, 502.1); expired, the mark is cleared. */
+  phaseOutBarred(o) {
+    const np = o.noPhaseOut; if (!np) return false;
+    const h = np.g, live = (h.turnSeq || 0) <= np.seq || ((h.turnSeq || 0) === np.seq + 1 && h.phase === 'untap');
+    if (live) { this.note(`    ${o.def.name} can't phase out`); return true; }
+    o.noPhaseOut = null; return false;
+  }
   phaseOut(o, quiet) {
     if (o.zone !== 'battlefield' || o.home !== this) return false;
+    if (o.noPhaseOut && this.phaseOutBarred(o)) return false;
     if (!quiet) this.note(`    ${o.def.name} phases out`);
     this._remove(o); o.zone = 'phased'; (this.phased = this.phased || []).push(o);
     if (this.combat && this.combat.attackers) this.combat.attackers = this.combat.attackers.filter(x => x !== o);
@@ -11068,6 +11084,7 @@ class Game {
     this._actGy = null;
     const sacPaid = !!(this._actSac && this._actSac.obj === obj && this._actSac.n > 0); this._actSac = null;
     const actTreasure = this._actTreasure || 0; this._actTreasure = 0;
+    if (kind === 'exhaust') this.emit('exhausts', { obj, controller: 'you' });   // T326 (Rangers' Aetherhive: "whenever you activate an exhaust ability"; read/trigger_gains_ability_word_bonus.js)
     this.emit('activates_ability', { obj, sacPaid, treasureMana: actTreasure, kind: kind || null, mana: effs.length > 0 && effs.every(e => e.op === 'add_mana'), tap: !!(a && a.cost && a.cost.tap), xCost: !!(a && a.cost && /\{X\}/i.test(String(a.cost.mana || ''))), controller: 'you', paidAbil: paidAbil || [], spent: spent || 0, lifePaid: lifePaid || 0, abilText: (a && a.text) || null });   // (T326 spent: the mana paid to activate it, Dynaheir)
   }
   /**
@@ -12193,6 +12210,7 @@ class Game {
   _turnSteps(extra) {
     this.turnSeq = (this.turnSeq || 0) + 1; this.turnKey = 'y' + this.turnSeq; this.extraTurnNow = !!extra;
     this.turnDamage = 0; this.turnCasts = 0; this.turnMana = 0;
+    for (const o of this.bf) o.untappedAtTurn = o.tapped ? null : this.turnSeq;   // ("if Rasputin started the turn untapped": read/branch.js started_untapped)
     this._phase('untap');
     this.note(`── Turn ${this.turn}${extra ? ' (extra turn)' : ''} ──`);
     this.you.landsPlayed = 0; this.you.spellsThisTurn = 0; this.you.creatureSpellsThisTurn = 0; this.you.instSorcSpellsThisTurn = 0; this.you.castLog = []; this.extraCombats = 0;
@@ -13220,7 +13238,7 @@ function restatedCond(rec) {
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
 // Every event Game#emit / #_emit is called with (keep in step), plus those read another way: saga chapters
 // (Game#addCounter), "deals damage" / "is dealt damage" (Game#dispatchDamage, damage-events.js).
-const KERNEL_EVENTS = new Set(['stack_put', 'fights', 'exerts', 'forages', 'gives_gift', 'trains', 'mentors', 'phases_in', 'becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
+const KERNEL_EVENTS = new Set(['stack_put', 'fights', 'exerts', 'exhausts', 'forages', 'gives_gift', 'trains', 'mentors', 'phases_in', 'becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
   'combat_damage_to_you', 'counter_placed', 'countered_spell', 'creature_card_gy', 'creature_leaves_gy', 'daynight', 'deal_combat_damage',
   'connives', 'die_roll', 'dies', 'discard', 'draw', 'draw_step', 'dungeon_completed', 'end_step', 'etb', 'exiled', 'exiled_from_hand', 'foretold',
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
@@ -13253,6 +13271,7 @@ function aliasOf(rec) {
   else if (/^whenever one or more cards are put into exile from your hand\b/i.test(String(rec.a.text || '').trim())) a = 'exiled_from_hand';
   else if (/^whenever you foretell a card\b/i.test(String(rec.a.text || '').trim())) a = 'foretold';
   else if (/^whenever you give a gift\b/i.test(String(rec.a.text || '').trim())) a = 'gives_gift';
+  else if (rec.a.trigger && rec.a.trigger.event === 'gains_ability_word_bonus' && /^whenever you activate an exhaust ability\b/i.test(String(rec.a.text || '').trim())) a = 'exhausts';   // T326 (Rangers' Aetherhive; Game#actEvent)
   else if (/^whenever you forage\b/i.test(String(rec.a.text || '').trim())) a = 'forages';   // T326 (Corpseberry Cultivator; kwaction.js)   // T326 (Jolly Gerbils; gift.js give)
   else if (/^when(?:ever)? the ring tempts you\b/i.test(String(rec.a.text || '').trim())) a = 'ring_tempts';   // (e2: Ringwraiths' graveyard "When …")
   else if (/^(?:[a-z ]+ — )?whenever you roll (a die|one or more dice|a \d+|dice|a natural)/i.test(String(rec.a.text || '').trim()) || /^whenever you roll\b/.test(t.trim())) a = 'die_roll';

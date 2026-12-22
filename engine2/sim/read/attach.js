@@ -258,6 +258,7 @@ function read(e, a, def, clause) {
   if (nm) s = s.split(nm).join('~'); if (short && short.length > 3) s = s.split(short).join('~');
   const key = s + '|' + ((def && def.name) || '') + '|' + ((a && a.kind) || '');
   if (e.rd && e.rd.key === key) return e.rd;
+  if (e.rdBy === 'sacrifice_forced') { e.rd = { key, form: 'by', by: e.rdBy }; return e.rd; }   // T326 (Nettlevine Blight: read/sacrifice_forced.js 'self_move_grantor' attaches)
   let rd = null;
   // the keyword lines whose own trigger makes a carrier and attaches the card to it (Job select's Hero, living weapon's Germ)
   const kwl = lc(a && a.text).replace(/\([^)]*\)/g, '').trim();

@@ -1355,7 +1355,7 @@ function ownAmount(g, r, ctx) {
   // P35b: "for each creature destroyed this way": what the step before it really removed (ctx.removedAll), of that noun
   // (T326: "for each creature sacrificed this way" after a forced sacrifice, Gluttonous Hellkite: what it took, ctx.sacrificedAll)
   if (r.what === 'count' && r.count === 'step' && r.step === 'removed') { const pool = ctx && (ctx.removedAll || (r.verb === 'sacrificed' ? ctx.sacrificedAll : null)); if (!pool) return null; return pool.filter(o => r.noun === 'permanent' || (r.noun === 'nonland permanent' ? !o.def.isLand : r.noun === 'creature' ? (o.def.isCreature || (o.lki && o.lki.types && o.lki.types.includes && o.lki.types.includes('creature'))) : o.def.types.has(r.noun))).length; }
-  if (r.what === 'fixed' && (r.upTo || r.energy || r.counterWords || r.typeWords || r.grouped)) return r.value;   // (T76 typeWords: Jeweled Amulet's type filed as the amount)
+  if (r.what === 'fixed' && (r.upTo || r.energy || r.ticket || r.counterWords || r.typeWords || r.grouped)) return r.value;   // (T76 typeWords: Jeweled Amulet's type filed as the amount)
     // (T47 counterWords: 'a +1/+1 counter')
   if (r.what === 'count' && r.count === 'turn') return turnTally(g, r, ctx);   // P35d
   // P35e: what the step before it did (its own record; none: the step did not run, null = a gap)
@@ -1624,6 +1624,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'dealtWay') return new Set(((ctx && ctx.dealtTo) || []).filter(x => x && x.def && (x.def.isCreature || (x.lki && x.lki.types && x.lki.types.includes && x.lki.types.includes('creature'))))).size;   // T326 (Shellshock)
   if (r.what === 'storedMode') { const o = (ctx && (ctx.obj || ctx.src)) || null; const ds = (o && o.storedDice) || []; const c = new Map(); for (const d of ds) c.set(d, (c.get(d) || 0) + 1); return ds.length ? Math.max(...c.values()) : 0; }   // T326 (Centaur of Attention)
   if (r.what === 'notedMax') { const o = (ctx && (ctx.obj || ctx.src)) || null; const k = g.table && g.table.turnId ? g.table.turnId() : g.turnKey; return o && o.noted && o.noted.k === k ? o.noted.max : 0; }   // T326 (Bell Borca: Game#noteExiled)
+  if (r.what === 'revealedColour') { const c = ctx && ctx.chosenColor; if (!c || !ctx.revealedWay) return null; return ctx.revealedWay.filter(o => o && o.def && (o.def.colors || []).includes(c)).length; }   // T326 (Darigaaz, the Igniter)
   if (r.what === 'colorsIt') { const o = ctx && ctx.obj; return o && o.def ? new Set(((o.home || g).chars(o).colors || o.def.colors || [])).size : 0; }   // T326 (Jared Carthalion)
   if (r.what === 'maxDmgTurn') { const T = g.table || g, k = g.table ? g.table.turnId() : g.turnKey; return T.maxDmg && T.maxDmg.key === k ? T.maxDmg.n : 0; }   // T326 (Impact Resonance)
   if (r.what === 'lifeMax') return Math.max(...(g.table ? g.table.games.filter(h => !h.eliminated) : [g]).map(h => h.you.life));
@@ -2351,6 +2352,8 @@ function evtPowGap(g, ctx, src) {
 function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
   switch (rd.k) {
+    case 'died_had_ctrs': { const o = ctx && ((ctx.died || []).slice(-1)[0] || (ctx.removedAll || []).slice(-1)[0]); if (!o) return false; const cs = o.zone === 'battlefield' ? o.counters : o.lastCounters; return Object.values(cs || {}).some(v => v > 0); }   // T326 (Dismantle)
+    case 'atk_battle': { const o = (evo && evo.def && evo.attacking) ? evo : itOf(g, ctx, src); if (!o || !o.attacking) return o ? false : undefined; const h = o.home || g, w = h.walkerPlan && h.walkerPlan.get(o); return !!(w && w.def && w.def.types.has('battle')); }   // T326 (Rampaging Geoderm)
     case 'atk_your_opp': { const o = (evo && evo.def && evo.attacking) ? evo : itOf(g, ctx, src); if (!o || !o.attacking) return undefined; const h = o.home || g, p = h.attackPlan && h.attackPlan.get(o); if (!p || !p.game) return undefined; return p.game !== g && !(h.walkerPlan && h.walkerPlan.get(o)); }   // e2 (Scriv's Contract)
     case 'lone_atk': { const o = (evo && evo.def && evo.attacking) ? evo : itOf(g, ctx, src); if (!o || !o.defending || !o.defending.game) return undefined; const c = (o.home || g).combat; if (!c) return undefined; return !(c.declared || c.attackers).some(x => x !== o && x.defending && x.defending.game === o.defending.game); }   // 'no other creatures are attacking that player'
     case 'hit_other': return src ? src.hitCrKey === (src.home || g).dmgKey() : undefined;   // 'dealt damage to another creature this turn' (Game#noteDamage)
@@ -2358,6 +2361,7 @@ function evalRd(g, rd, ctx, src) {
     case 'top_power': { const o = itOf(g, ctx, src); if (!o || o.zone !== 'battlefield') return undefined; const pw = x => (x.home || g).chars(x).power; const p = pw(o); return !(g.table ? g.table.games : [g]).some(h => h.bf.some(x => x !== o && h.isCreature(x) && pw(x) > p)); }   // 'no other creature has greater power'
     case 'lki_att': { const o = evo || itOf(g, ctx, src); if (!o) return false;   /* (T211: no object at all: not enchanted or equipped, as D1b asks on an empty table) */ if (o.zone === 'battlefield') { const all = g.table ? g.table.games.flatMap(h => h.bf) : g.bf; const on = all.filter(a => a.attachedTo === o).map(a => (a.def.subLc || [])); return rd.any.some(w => on.some(sl => sl.includes(w === 'enchanted' ? 'aura' : 'equipment'))); }   // (T211: still there: as it is now)
       const v = o.lki; if (!v) return undefined; return rd.any.some(w => !!v[w]); }   // 'if it was enchanted or equipped' (TLV.snapshot)
+    case 'lki_aura_you': { const o = evo || itOf(g, ctx, src); if (!o) return false; const v = o.lki; if (!v || v.moves !== o.moves) return undefined; return (v.auraCtl || []).includes(g); }   // T326 (Dawn Evangel)
     case 'host_is': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const hg = h.home || g; return (!rd.basic || h.def.supertypes.has('basic')) && hasSub(hg, h, rd.sub); }
     case 'shares_evt_top': {   // T326 (Amareth): your library's top card (what the look before it saw) and the event's permanent
       const it = (ctx && ctx.evt && ctx.evt.obj) || null, top = g.you.library[0]; if (!it || !it.def) return undefined; if (!top) return false;
@@ -2882,7 +2886,7 @@ function evalRd(g, rd, ctx, src) {
     // each mana symbol of the colour(s) among the mana costs of the permanents you control, a hybrid symbol of both colours once (700.5)
     case 'devotion': { const h = (src && src.home) || g; return CMP[rd.cmp](devotionOf(h, rd.colors), rd.n); }
     case 'life': return CMP[rd.cmp](g.you.life, rd.n);
-    case 'opp_life': return g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= rd.n);
+    case 'opp_life': { const r = g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= rd.n); return rd.neg ? !r : r; }   // (T326 neg: Vampire Lacerator's "unless an opponent has 10 or less life")
     case 'reveal_or_ctl': { const src = ctx && ctx.src, is = o => o !== src && (F_hasSubOrType(g, o, rd.sub)); return g.bf.some(is) || g.you.hand.some(is); }   // T326 (Dragon's Disciple)
     case 'life_start': return rd.more != null ? g.you.life >= STARTING_LIFE + rd.more : g.you.life < STARTING_LIFE;
     case 'turn': {
@@ -3215,6 +3219,11 @@ function evalRd(g, rd, ctx, src) {
       const nm = lc(src && src.def && src.def.name); if (!src || !(nm === rd.name || nm.split(',')[0] === rd.name || nm.split(' // ')[0] === rd.name)) return undefined;
       if (rd.k === 'pt_named') return src.zone === 'battlefield' ? CMP[rd.cmp]((src.home || g).chars(src)[rd.stat], rd.n) : false;
       return evalRd(g, { k: 'state', who: 'self', what: rd.what }, ctx, src);
+    }
+    case 'started_untapped': {   // "if Rasputin started the turn untapped": untapped when its controller's turn began (Game#_turnSteps)
+      const nm = lc(src && src.def && src.def.name);
+      if (!src || !(rd.name === '~' || nm === rd.name || nm.split(',')[0] === rd.name || nm.split(' ')[0] === rd.name)) return undefined;
+      const h = src.home || g; return src.zone === 'battlefield' && src.untappedAtTurn != null && src.untappedAtTurn === (h.turnSeq || 0);
     }
     case 'self_suspended': return !!src && (src.home || g).suspendedNow(src);
     case 'own_exile': return g.you.exile.length > 0;

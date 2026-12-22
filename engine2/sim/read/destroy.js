@@ -345,6 +345,16 @@ function classify(e, rd, w0, at, def, a, own) {
       rd.ifMv = Object.assign({}, mvc); rd.anaphor = im[2] === 'that' ? 'that' : null; rd.words = im[1];
       return set('permanent');
     } }
+  // T326 (Overload): "Destroy target artifact if its mana value is 2 or less. If this spell was kicked, destroy that artifact if its
+  // mana value is 5 or less instead.": the kicked branch acts on the same target with its own limit, checked as it resolves (608.2b;
+  // runList's instead, samePick; the first destroy's limit is its own condition)
+  { const om = /^destroy that ([a-z]+) if its mana value is (\d+) or less instead$/.exec(w);
+    if (om && !e.target) {
+      const br = a && (a.effects || []).find(b => b && b.op === 'branch' && Array.isArray(b.sub) && b.sub.length === 1 && b.sub[0] === e);
+      const first = br && (a.effects || [])[(a.effects || []).indexOf(br) - 1];
+      if (first && first.op === 'destroy' && first.target && first.target.object && (first.target.object.types || []).includes(om[1]) && first.condition && /^if its mana value is \d+ or less\.?$/i.test(String(first.condition.text || '').trim())) {
+        rd.instead = true; rd.samePick = true; rd.ifMv = { op: '<=', n: +om[2] }; rd.anaphor = 'that'; rd.words = 'destroy that ' + om[1];
+        return set('permanent'); } } }
   // T326: "Destroy target nonblack creature if its toughness is less than or equal to the number of cards in your graveyard"
   // (Ghastly Demise), "… target artifact or enchantment if its mana value is less than or equal to the number of cards in your
   // hand" (Rending Vines): checked as it resolves (608.2b), the amount counted then (rd.ifStat; the data's condition is these words)

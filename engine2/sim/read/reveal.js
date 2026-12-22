@@ -440,6 +440,10 @@ function classify(e, rd, w0, at, a, def) {
     if (/^reveal a card from your hand$/.test(w) && nx && nx.op === 'search_library' && /\bwith the same name as that card\b/i.test(String(nx.text || ''))) return set('by', { by: 'search_library' });
     return unread(w);
   }
+  // T326 (Darigaaz, the Igniter): "… choose a color, then that player reveals their hand and ~ deals damage to the player equal to the
+  // number of cards of that color revealed this way": the hand of the player the trigger is about; the choice and the damage are the
+  // effects beside it (read/amount.js revealedColour)
+  if (/^(?:if you do, )?choose a colou?r, then that player reveals their hand and (?:~|it|this creature|[a-z]+) deals damage to the player equal to the number of cards of that colou?r revealed this way$/.test(w) && evtPlayerHead(a)) return set('hand', { whose: 'that', pub: true });
   // T326 (Psychotic Episode): "Target player reveals their hand and the top card of their library. You choose a card revealed
   // this way. That player puts the chosen card on the bottom of their library.": the tuck after it does all of it (read/tuck.js hand_top)
   if (/^target player reveals their hand and the top card of their library$/.test(w) && /\. you choose a card revealed this way\. that player puts the chosen card on the bottom of their library\b/.test(lc(at))) return set('by', { by: 'tuck' });

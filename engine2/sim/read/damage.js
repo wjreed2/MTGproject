@@ -589,6 +589,7 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     // (e2 Saving Grace: "When this Aura enters, all damage that would be dealt this turn to you and permanents you control is dealt to
     // enchanted creature instead.": the Aura's own shield, sent to what it enchants: prevent.js redirectTo 'host')
     const ho = sh && sh.redirect === 'host' && !sh.once && !sh.pool && a.kind === 'triggered' && /^when this aura enters, all damage that would be dealt this turn to you and permanents you control is dealt to enchanted creature instead\.?$/.test(lc(a.text || '').trim());
+    if (sh && sh.mirror && sh.dur === 'turn' && !(a.effects || []).some(x => x && x.op === 'prevent_damage')) { if (e.condition && /^the next time a source of your choice would deal damage to you this turn$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; rd.form = 'shield'; Object.defineProperty(rd, 'pv', { value: Object.assign(sh, { form: 'shield' }), enumerable: false, configurable: true, writable: true }); return rd; }   // T326 (Eye for an Eye: read/prevent_damage.js mirror)
     if (sh && sh.redirect && (sh.once || sh.pool || (sh.from && sh.from.target) || co || ho) && sh.dur === 'turn') {
       const sib = [];
       (function walk(l) { for (const x of l || []) { if (!x) continue; if (x.op === 'prevent_damage') sib.push(x); walk(x.sub); walk(x.then); walk(x.else); } })(a.effects);
@@ -727,6 +728,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   if (!randOpp && /^\s*to that player or a planeswalker that player controls\.?$/.test(toW)) { rd.orWalker = true; toW = ' to that player'; }
   // "…If this spell was kicked, it deals 4 damage instead" (Burst Lightning): the same targets as the damage it replaces
   if ((/^\s*instead\b/.test(toW) || /^\s*(?:divided as you choose )?among (?:them|those (?:permanents|creatures|targets)(?: and\/or players)?) instead$/.test(toW) || /^\s*to that (?:permanent|creature|planeswalker|target) instead$/.test(toW) || /^instead\b/.test(own) && /^\s*to that (?:permanent or player|player or permanent|creature or player|target)\b/.test(toW)) && prev && prev.rd && prev.rd.form === 'deal' && prev.rd.to === 'aim') { rd.to = 'same'; return rd; }   // Urza's Rage: "instead it deals 10 damage to that permanent or player"
+  // T326 (Sundering Stroke): "…If at least seven red mana was spent to cast this spell, instead ~ deals 7 damage to each of those
+  // permanents and/or players": the full amount to each target the divided damage before it chose
+  if (/^instead\b/.test(own) && /^\s*to each of those (?:permanents and\/or players|creatures|targets|permanents)\.?$/.test(toW) && prev && prev.rd && prev.rd.form === 'deal' && prev.rd.to === 'aim') { rd.to = 'same'; return rd; }
   // T326: "…deals 7 damage to a creature an opponent controls chosen at random" (Cinderheart Giant): not a target; one of the
   // opponents' permanents of that type, picked by the game's rng as it resolves (none: no damage)
   if (/^\s*to an? (creature|planeswalker|permanent) an opponent controls chosen at random\.?$/.test(toW)) { rd.to = 'random_perm'; rd.randomPerm = RegExp.$1; return rd; }

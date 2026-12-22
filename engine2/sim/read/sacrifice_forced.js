@@ -127,6 +127,15 @@ function read(e, a, def, cl) {
   const f0 = (e.target && e.target.object) || null;
   const key = own + '|' + at.length + '|' + ((e.target && e.target.who) || '') + '|' + JSON.stringify(f0 || null).length + '|' + String((e.condition && e.condition.text) || '').length + '|' + JSON.stringify(e.n || null);
   if (e.rd && (e.rd.key === key || (e.rd.form && e.rd.own === own && own))) return e.rd;
+  // T326 (Nettlevine Blight: Enchanted permanent has "At the beginning of your end step, sacrifice this permanent and attach Nettlevine
+  // Blight to a creature or land you control."): the holder sacrificed, then the Aura granting it moved onto one of that player's
+  // creatures or lands (chosen, not targeted: 303.4f) before it would go to the graveyard (effects.js 'self_move_grantor'; the attach
+  // under it is this reading's)
+  { const w0 = own || at.trim().replace(/^at the beginning of your end step, /, '').replace(/\.$/, '');
+    const m = /^sacrifice this permanent and attach (?!it\b|this\b)([a-z0-9' ,-]+?) to an? (creature or land|creature|land|permanent) you control$/.exec(w0);
+    if (m && a && Array.isArray(a.effects) && def && lc(def.name) === m[1].trim()) {
+      for (const x of a.effects) if (x && x !== e && x.op === 'attach') try { Object.defineProperty(x, 'rdBy', { value: 'sacrifice_forced', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+      e.rd = { key, own, words: w0, form: 'self_move_grantor', onto: m[2].split(' or ') }; return e.rd; } }
   // T82: words another part's reader plays (read/copy_permanent.js: the quoted ability of a token copy's exception, Electroduplicate)
   if (e.rdBy) { e.rd = { key, own, words: own, form: 'by', by: e.rdBy }; return e.rd; }
   // e2 (Whims of the Fates): "Starting with you, each player separates all permanents they control into three piles. Then each player
@@ -281,6 +290,10 @@ function classify(e, rd, w0, at, def, a) {
       }
       if ((m = /each player chooses an? (creature|planeswalker)(?: or (creature|planeswalker))? they control, then sacrifices the rest/.exec(s)))
         return set('rest', { who: 'each_player', keep: { n: 1, oneOf: true }, f: { types: [m[1], m[2]].filter(Boolean) } });
+      // T326 (Global Ruin): "each player chooses from the lands they control a land of each basic land type, then sacrifices the rest":
+      // as a party's, one land per basic land type kept (a land of two types keeps one place)
+      if (/\beach player chooses from the lands they control a land of each basic land type, then sacrifices the rest/.test(s))
+        return set('rest', { who: 'each_player', keep: { subs: ['plains', 'island', 'swamp', 'mountain', 'forest'] }, f: { types: ['land'] } });
       if (/\beach player chooses a party from among creatures they control, then sacrifices the rest/.test(s))
         return set('rest', { who: 'each_player', keep: { subs: ['cleric', 'rogue', 'warrior', 'wizard'] }, f: { types: ['creature'] } });
       if ((m = /\b(that player|target player|target opponent|each player|each opponent) chooses (up to )?(\w+) ([a-z ]+?) they control,? then sacrifices the rest/.exec(s))) {

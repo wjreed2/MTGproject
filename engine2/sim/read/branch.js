@@ -418,6 +418,8 @@ const READ = [
   [/^unless you (?:sacrifice|return|discard|exile|remove) /, (m, t) => (unlessPick(t) ? { k: 'unless_pick' } : null)],
   // "sacrifice it unless {G} was spent to cast it" (Plaxmanta, Patagia Viper, the Invasion 'unless' cycle): each colour from a unit
   // of the cast's payment (Game#settleSpent obj.spentAs); neg: "unless"
+  // T326 (Sundering Stroke): "if at least seven red mana was spent to cast this spell": N of that colour (filter.js colour_spent)
+  [/^(if|unless) at least (\w+) (white|blue|black|red|green) mana was spent to cast (?:it|this spell)$/, m => (num(m[2]) ? { k: 'colour_spent', want: Array(num(m[2])).fill({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[3]]), neg: m[1] === 'unless' } : null)],
   [/^(if|unless) ((?:\{[wubrgc]\})+) was spent to cast (?:it|this spell|this creature)$/, m => ({ k: 'colour_spent', want: m[2].match(/[wubrgc]/g).map(c => c.toUpperCase()), neg: m[1] === 'unless' })],
   [/^(if|unless) (?:at least )?(\w+)(?: or more)? mana was spent to cast (?:it|that spell|this spell)$/, m => (num(m[2]) == null ? null : { k: 'mana_spent', n: num(m[2]), neg: m[1] === 'unless' })],
   // ---- what the card or creature is
@@ -515,6 +517,7 @@ const READ = [
   }],
   // "as long as you control a Desert or there is a Desert card in your graveyard" (Solitary Camel, Sidewinder Naga): either half
   [/^(?:if|as long as) you control (an? [a-z ]+?) or an? ([a-z]+) entered the battlefield under your control this turn$/, m => { const a = readText('if you control ' + m[1]), b = m[2] === 'land' ? { k: 'turn', what: 'land_entered' } : readText('if a ' + m[2] + ' entered the battlefield under your control this turn'); return a.k !== 'text' && b.k !== 'text' ? { k: 'either', parts: [a, b] } : null; }],   // Earth Rumble Wrestlers
+  [/^if an aura you controlled was attached to it$/, () => ({ k: 'lki_aura_you' })],   // T326 (Dawn Evangel): as it last existed, an Aura of this ability's controller on it (603.10a; TLV.snapshot auraCtl)
   [/^if it was (enchanted|equipped)(?: or (enchanted|equipped))?$/, m => ({ k: 'lki_att', any: [m[1], m[2]].filter(Boolean) })],   // Koll, the Forgemaster: as it last existed (603.10a)
   [/^activate only if enchanted creature is (white|blue|black|red|green) and (un)?tapped$/, m => ({ k: 'and', parts: [{ k: 'host_col', c: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] }, { k: 'host_tapped', neg: !!m[2] }] })],   // Nature's Chosen
   [/^(?:activate only )?(?:if|as long as) you control (an? [a-z]+) or there is (an? [a-z]+) card in your graveyard$/, m => { const a = readText('if you control ' + m[1]), b = readText('if there is ' + m[2] + ' card in your graveyard'); return a && b && a.k !== 'text' && b.k !== 'text' ? { k: 'either', parts: [a, b] } : null; }],
@@ -934,6 +937,8 @@ const READ_TAIL = [
   [/^if it'?s the (second|third) creature spell you cast this turn$/, m => ({ k: 'nth_creature_spell', n: m[1] === 'second' ? 2 : 3 })],   // Vengevine
   [/^if you control (\w+) or more creatures that share a creature type$/, m => (num(m[1]) == null ? null : { k: 'share_type', n: num(m[1]) })],   // Littjara Kinseekers
   [/^if no other creatures are attacking that player$/, () => ({ k: 'lone_atk' })],
+  [/^if that (artifact|creature|permanent) had counters on it$/, () => ({ k: 'died_had_ctrs' })],   // T326 (Dismantle): the permanent the destroy before it removed, as it last existed (filter.js)
+  [/^if (?:it'?s|that creature is) attacking a battle$/, () => ({ k: 'atk_battle' })],   // T326 (Rampaging Geoderm): the creature attacks a battle (Game walkerPlan; filter.js)
   [/^if it'?s attacking one of your opponents$/, () => ({ k: 'atk_your_opp' })],   // e2 (Scriv, the Obligator's Contract): the trigger's attacker attacks a player who is your opponent (no planeswalker, 506.3c)   // Jin Sakai, Ghost of Tsushima
   [/^as long as its controller controls (another creature|no other creatures)$/, m => ({ k: 'host_ctl_other', neg: /^no/.test(m[1]) })],   // Favorable Destiny, Predator's Gambit
   [/^as long as an? ([a-z]+) card is in your graveyard$/, m => ({ k: 'gy_count', n: 1, words: [m[1]], or: true })],   // Vengeful Firebrand, Windwright Mage
@@ -957,6 +962,7 @@ const READ_TAIL = [
   [/^if your life total is less than (\w+)$/, m => (num(m[1]) == null ? null : { k: 'life', cmp: '<', n: num(m[1]) })],   // T326 batch 11 (Elderscale Wurm)
   [/^if your life total is (\w+) or less$/, m => (num(m[1]) == null ? null : { k: 'life', cmp: '<=', n: num(m[1]) })],
   [/^if an opponent has (\w+) or less life$/, m => (num(m[1]) == null ? null : { k: 'opp_life', n: num(m[1]) })],
+  [/^unless an opponent has (\w+) or less life$/, m => (num(m[1]) == null ? null : { k: 'opp_life', n: num(m[1]), neg: true })],   // T326 (Vampire Lacerator)
   // who controls the object: "If you control that creature" (Dreamdew Entrancer), "If an opponent controls that creature"
   // (Fear of Immobility), "If you controlled that permanent" (Boomerang Basics: as it last existed)
   [/^if (you|an opponent) control(?:s|led)? (?:that (?:creature|permanent|artifact)|it)$/, (m, t) => ({ k: 'ctl', who: m[1] === 'you' ? 'you' : 'opp', was: /controlled/.test(t) })],
@@ -1056,6 +1062,8 @@ const READ_TAIL = [
   // capashen is attacking": the ability's own permanent (filter.js checks the name is the source's)
   [/^if ([a-z][a-z' ,-]*?)'s (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[3]) == null ? null : { k: 'pt_named', name: m[1], stat: m[2], cmp: m[4] === 'greater' ? '>=' : '<=', n: num(m[3]) })],
   // (T21: "as long as K-9 is untapped": a static's own condition; a name with digits)
+  // T326 (Rasputin Dreamweaver): "if Rasputin started the turn untapped" (filter.js started_untapped; Game#_turnSteps untappedAtTurn)
+  [/^if (~|it|this [a-z]+|[a-z][a-z0-9' ,-]*?) started the turn untapped$/, m => ({ k: 'started_untapped', name: /^(?:~|it|this )/.test(m[1]) ? '~' : m[1] })],
   [/^(?:if|as long as) ([a-z][a-z0-9' ,-]*?) is (attacking|blocking|tapped|untapped)$/, m => (/^(?:it|this|that|enchanted|equipped)\b/.test(m[1]) ? null : { k: 'state_named', name: m[1], what: m[2] })],
   // "if this creature is attacking or blocking" (Sawback Manticore), "if this creature is blocked" (Cinder Crawler)
   [/^if this creature is attacking or blocking$/, () => ({ k: 'state', who: 'self', what: 'in_combat' })],
@@ -2121,6 +2129,11 @@ function unlessPick(text) {
     const k = kind(m[5]); if (!k) return null;
     if (m[4] && !require('./filter').isSub(m[4])) return null;
     return Object.assign({ act: 'return', n: 1, other: m[1] === 'another', untapped: !!m[2], notSub: m[4] || null }, k);
+  }
+  // (T326 Ovinomancer: "unless you return three basic lands you control to their owner's hand": N of them, basic ones (up.basic))
+  if ((m = /^unless you return (two|three|four|five|\d+) (basic )?([a-z]+) you control to their owner'?s'? hands?$/.exec(t))) {
+    const k = kind(m[3]), n = NUM(m[1]); if (!k || !n) return null;
+    return Object.assign({ act: 'return', n, other: false, untapped: false, notSub: null }, k, m[2] ? { basic: true } : {});
   }
   if ((m = /^unless you discard (a|an) (land|creature|artifact|instant|sorcery|enchantment) card$/.exec(t))) return { act: 'discard', n: 1, type: m[2] };
   if (/^unless you exile a card from your graveyard$/.test(t)) return { act: 'exile_gy', n: 1 };

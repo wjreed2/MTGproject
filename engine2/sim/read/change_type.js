@@ -34,7 +34,7 @@ const subKind = s => (LAND_SUBS.has(s) ? 'land' : ART_SUBS.has(s) ? 'artifact' :
 /** "Mountains" → "mountain", "Mercenaries" → "mercenary", "Elves" → "elf" (a word the data's own list confirms wins). */
 function singular(w, known) {
   if (known && known.has(w)) return w;
-  const tries = [w.replace(/ies$/, 'y'), w.replace(/ves$/, 'f'), w.replace(/(ch|sh|x|s)es$/, '$1'), w.replace(/s$/, '')];
+  const tries = [w.replace(/ies$/, 'y'), w.replace(/ves$/, 'f'), w.replace(/(ch|sh|x|s)es$/, '$1'), w.replace(/s$/, ''), w.replace(/oes$/, 'o')];   // (T326: "Heroes", Valentina)
   if (known) for (const t of tries) if (t !== w && known.has(t)) return t;
   if (/^(plains|urza's|treefolk|eldrazi)$/.test(w) || !/s$/.test(w) || /(ss|us|is)$/.test(w)) return w;
   return tries.find(t => t !== w) || w;
@@ -143,7 +143,7 @@ function scopeOf(subj, e, a, def) {
   return null;
 }
 
-const ODD = /\b(copy|text box|text of|instances|named|name|prepared|solved|suspected|saddled|harness|day|night|level|sticker|choice of|(?<!(?:creature type|colou?r|basic land type) of )your choice|of the chosen|chosen (?!type|creature type|basic land type|color)|same is true|spells|cards|exchange|mana value|aura with|enchant |monstrous|renowned|goaded|phased|face|door|locked|crewed|bestowed|tapped|untapped|attacking|blocking)\b/;
+const ODD = /\b(copy|text box|text of|instances|named|name|prepared|solved|suspected|saddled|harness|day|night|level|sticker|choice of|(?<!(?:creature type|colou?rs?|basic land type) of )your choice|of the chosen|chosen (?!type|creature type|basic land type|color)|same is true|spells|cards|exchange|mana value|aura with|enchant |monstrous|renowned|goaded|phased|face|door|locked|crewed|bestowed|tapped|untapped|attacking|blocking)\b/;
 
 /** T30: the condition of the branch whose sub list holds effect e (searched through the ability's effects). */
 function parentCond(list, e) {
@@ -301,7 +301,9 @@ function readClause(c0, quotes, e, a, def, whole) {
       sp.subs = { set: ['$land'], kind: 'land' }; sp.chosenL = 'that'; touched = true; rest = rest.replace(dm[0], ' ');
     } else if ((chm = /^(?:chosen (?:creature )?type|that (?:creature )?type|(creature) type of your choice)$/.exec(chW))) {
       sp.subs = addition ? { add: ['$type'], kind: 'creature' } : { set: ['$type'], kind: 'creature' }; sp.chosen = /^that/.test(chW) ? 'that' : chm[1] ? 'pick' : 'src'; touched = true; rest = rest.replace(dm[0], ' ');
-    } else if ((chm = /^(?:chosen colou?r|that colou?r|colou?r of your choice)$/.exec(chW))) {
+    // (T326 Prismatic Lace: "the color or colors of your choice": a colour chosen as it resolves; one colour is a legal choice and the
+    // one the controller makes here)
+    } else if ((chm = /^(?:chosen colou?r|that colou?r|colou?r of your choice|colou?r or colou?rs of your choice)$/.exec(chW))) {
       sp.colors = colAdd ? { add: ['$color'] } : { set: ['$color'] }; sp.chosenC = /^that/.test(chW) ? 'that' : /choice$/.test(chW) ? 'pick' : 'src'; touched = true; rest = rest.replace(dm[0], ' ');
     } else if (/^(?:basic land type of your choice|chosen basic land type)$/.test(chW)) {
       sp.subs = addition ? { add: ['$land'], kind: 'land' } : { set: ['$land'], kind: 'land' }; sp.chosenL = /choice$/.test(chW) ? 'pick' : 'src'; touched = true; rest = rest.replace(dm[0], ' ');

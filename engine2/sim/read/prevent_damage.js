@@ -72,8 +72,12 @@ const single = w => w.replace(/ves$/, 'f').replace(/ies$/, 'y').replace(/s$/, ''
 function norm(text, def) {
   let t = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/[‘’]/g, "'");
   const names = [];
-  if (def && def.name) { names.push(def.name); names.push(String(def.name).split(',')[0]); if (def.frontName) names.push(def.frontName, String(def.frontName).split(',')[0]); }
+  if (def && def.name) { names.push(def.name); names.push(String(def.name).split(',')[0]); if (def.frontName) names.push(def.frontName, String(def.frontName).split(',')[0]);
+  }
   for (const n of [...new Set(names)].filter(Boolean).sort((a, b) => b.length - a.length)) t = t.split(n).join('~');
+  // A legendary card is called by its first name ("Rasputin" for Rasputin Dreamweaver), when that word is none of its own types.
+  const w1 = def && def.name && /^([A-Z][a-z]+) [A-Z]/.exec(String(def.name).split(',')[0]);
+  if (w1 && def.isLegendary && !(def.subLc || []).includes(lc(w1[1]))) t = t.replace(new RegExp('\\b' + w1[1] + '\\b', 'g'), '~');
   return lc(t).replace(/\bthis (?:creature|permanent|artifact|enchantment|land|aura|equipment|vehicle|planeswalker|token)\b/g, '~');
 }
 
@@ -263,6 +267,9 @@ function readSentence(s0, rest) {
   // (T326, Battletide Alchemist: "… you may prevent X of that damage, where X is the number of Clerics you control": the creatures
   // of that subtype, count 'sub:cleric'; "you may": the shield's controller chooses each time, rd.may)
   { const xm = /^(if .+?, (?:you may )?prevent x of that damage), where x is the number of (creatures|[a-z]+s) you control$/.exec(s); if (xm) { xCount = xm[2] === 'creatures' ? 'creature' : 'sub:' + xm[2].replace(/s$/, ''); s = xm[1]; } }
+  // T326 (Plated Pegasus): "if a spell would deal damage to a permanent or player, prevent 1 damage that spell would deal to that permanent
+  // or player": the same as "… prevent 1 of that damage" (each recipient's damage from the spell, one less)
+  s = s.replace(/^(if a spell would deal damage to a permanent or player), prevent (\w+) damage that spell would deal to that permanent or player$/, '$1, prevent $2 of that damage');
   if (/^if [^,]+ would deal damage to a player, you may prevent x of that damage$/.test(s) && xCount) { out.may = true; s = s.replace(', you may prevent ', ', prevent '); }
   const cm = /^as long as ~ is untapped, /.exec(s) || /^as long as you'?re the monarch, /.exec(s) || /^as long as you have a full party, /.exec(s) || /^during your turn, /.exec(s) || new RegExp('^as long as ~ has an? ' + KIND + ' counter on it, ').exec(s) || /^as long as you control a permanent of each color, /.exec(s) || /^as long as an artifact creature you control is attacking, /.exec(s);
   // (T326, Spirit of Resistance: "as long as you control a permanent of each color": prevent.js condOk 'each_colour')
@@ -400,6 +407,12 @@ function read(e, a, def) {
   // trip3 (Desperate Gambit): "If you lose the flip, the next time it would deal damage this turn, prevent that damage.": a once shield on
   // the source the spell chose (read/choose.js source_pick: ctx.chosenSrc), this turn
   if (e.target && e.target.object && /^the chosen source, the next time it would deal damage$/i.test(String(e.target.object.text || '').trim()) && /^choose a source you control and flip a coin\. if you win the flip, the next time that source would deal damage this turn, it deals double that damage instead\. if you lose the flip, the next time it would deal damage this turn, prevent that damage\.?$/.test(lc(a && a.text).trim())) { e.rd = { key, amount: 'all', pool: false, once: true, combat: null, to: { k: 'any' }, from: { chosenSrc: true }, both: false, redirect: null, then: null, cond: null, dur: 'turn', form: 'shield' }; return e.rd; }
+  // T326 (Pollen Remedy): "If this spell was kicked, prevent the next 6 damage this way instead.": the card's own prevention sentence
+  // with this amount, on what that one chose (runList's instead, samePick)
+  { const im = /^prevent the next (\w+) damage this way instead$/.exec(lc(e.text).trim().replace(/\.$/, ''));
+    const fm = im && /\bprevent the next \w+ damage (that would be dealt this turn to [^.]+)\./.exec(norm((def && def.text) || '', def));
+    if (im && fm && e.target) { const r = readSentence('prevent the next ' + im[1] + ' damage ' + fm[1], '');
+      if (r && !r.unread) { if (!r.form) r.form = 'shield'; r.samePick = true; r.key = key; Object.defineProperty(e, 'rd', { value: r, enumerable: false, writable: true, configurable: true }); return r; } } }
   const all = listOf((a && a.effects) || [e], []).filter(x => x.op === 'prevent_damage');
   const ss = sentencesOf((a && a.text) || e.text || '', def);
   const mine = ss.map((x, i) => ({ x, i })).filter(o => VERB.test(o.x));
@@ -479,6 +492,13 @@ function read(e, a, def) {
  * dealt to enchanted creature instead"): the same fields, or null when its words are not a prevention or redirection.
  */
 function readLine(text, def) {
+  // T326 (Eye for an Eye): "The next time a source of your choice would deal damage to you this turn, instead that source deals that
+  // much damage to you and ~ deals that much damage to that source's controller.": Deflecting Palm's shield that prevents nothing
+  // (mirror: the damage is dealt, and the rider deals that much again; prevent.js apply)
+  if (/^the next time a source of your choice would deal damage to you this turn, instead that source deals that much damage to you and ~ deals that much damage to that source's controller\.?$/.test(norm(text, def).trim())) {
+    const r = readLine("The next time a source of your choice would deal damage to you this turn, prevent that damage. If damage is prevented this way, ~ deals that much damage to that source's controller.", def);
+    return r ? Object.assign(r, { mirror: true }) : null;
+  }
   const ss = sentencesOf(text, def);
   const i = ss.findIndex(x => VERB.test(x));
   if (i < 0) return null;

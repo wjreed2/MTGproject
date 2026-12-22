@@ -121,6 +121,11 @@ function readWords(s, e, a, kind, def) {
     && sub.length === 2 && sub0.op === 'tap' && sub[1].op === 'gain_control') {
     for (const x of sub) Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
     return { form: 'tap_steal' }; }
+  // T326 (Cleansing): "for each land, destroy that land unless any player pays 1 life": each land in turn, every player in turn order
+  // (101.4) may pay the life to keep it; those no one paid for are destroyed (effects.js 'each_unless_life'); the destroy is this reading's
+  if ((m = /^for each (land|creature|artifact|enchantment|permanent), destroy that \1 unless any player pays (\d+) life$/.exec(s)) && sub.length === 1 && sub0.op === 'destroy') {
+    Object.defineProperty(sub0, 'rdBy', { value: 'repeat_for_each', configurable: true, writable: true, enumerable: false });
+    return { form: 'each_unless_life', type: m[1], n: +m[2] }; }
   // e2 (Chaos Defiler): "for each opponent, choose a nonland permanent that player controls. Destroy one of them chosen at
   // random.": a choice (not a target) among each opponent's nonland permanents, then one of the chosen destroyed at random
   // (effects.js 'choose_destroy_random'); the destroy under it is this reading's
