@@ -4430,6 +4430,20 @@ row("All Hallow's Eve", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Cloak and Dagger: +2/+0 and shroud; when a Rogue enters you may attach it to that Rogue");
+row('Cloak and Dagger', () => {
+  const H = mk({ me: ['Cloak and Dagger', 'Zulaport Cutthroat', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Cloak and Dagger', 'battlefield'); H.put('me:Hill Giant', 'battlefield');
+  const cd = g.bf.find(o => o.def.name === 'Cloak and Dagger');
+  let zc = null;
+  H.turn('me', { main1: () => { H.cast('me:Zulaport Cutthroat', { keepTurn: true }); H.settle(); zc = g.bf.find(o => o.def.name === 'Zulaport Cutthroat'); } });
+  check('the Rogue entering: the Equipment attached to it', !!zc && cd.attachedTo === zc, [zc && zc.zone, cd.attachedTo && cd.attachedTo.def.name, H.log(/Cloak|attach/i, 5)]);
+  const c = g.chars(zc);
+  check('equipped: +2/+0 and shroud', c.power === 3 && c.toughness === 1 && g.hasKw(zc, 'shroud'), [c.power, c.toughness, [...c.keywords]]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
