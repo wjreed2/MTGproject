@@ -778,7 +778,7 @@ function read(e, a, def, done) {
       const before = all.slice(0, all.indexOf(e));
       if (rd.find.sameName === 'target') rd.sameRef = 'target';
       else if (/^whenever [^,]*\bcreature\b[^,]*\bdies\b/.test(at)) rd.sameRef = 'evt';
-      else if (before.some(x => ['exile', 'counter_spell', 'destroy'].includes(x.op))) rd.sameRef = perExiled ? 'all' : 'done';
+      else if (before.some(x => ['exile', 'counter_spell', 'destroy'].includes(x.op) || (x.op === 'choose' && /^choose target card in a graveyard other than a basic land card\.?$/i.test(String(x.text || '').trim())))) rd.sameRef = perExiled ? 'all' : 'done';   // (T326 Extirpate: the choice is Surgical Extraction's exile, read/choose.js as_exile)
       else {
         // T50: "<player> reveals their hand. You choose a nonland card from it. Search that player's … same name as that card"
         // (Shimian Specter, Lobotomy): read/reveal.js leaves the choice to this search (rd.rider); the searcher picks the card

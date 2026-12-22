@@ -800,7 +800,8 @@ function d20Roll(g, ctx, d20Text) {
   }
 }
 function flipCoins(g, ctx, src, opts) {
-  const p = g.bf.some(o => !o.neutered && o.def.coinThumb) ? 0.75 : 0.5;   // Krark's Thumb (read/flip_coin.js 'thumb')
+  const noCall = !!(opts && opts.noCall);   // T326 (Molten Sentry): an uncalled flip, heads ("won") or tails ("lost"): nobody wins or loses it (705.2)
+  const p = !noCall && g.bf.some(o => !o.neutered && o.def.coinThumb) ? 0.75 : 0.5;   // Krark's Thumb (read/flip_coin.js 'thumb')
   // "until you lose a flip": the reader's form when an op flips (opts.until); a bare condition's own words otherwise
   const until = opts ? !!opts.until : /flip a coin until you lose a flip/i.test(ctx.abilityText || (src && src.def.text) || '');
   let w = 0, lost = false;
@@ -811,6 +812,7 @@ function flipCoins(g, ctx, src, opts) {
   if (max > 0) g.coinFirstTurn = tk;
   if (max > 0) do { if (heads || g.rng() < p) { w++; heads = false; } else { lost = true; break; } } while (until && w < max);   // "until you lose a flip": every win counts (705)
   ctx.coin = { w, lost };
+  if (noCall) { g.note(`    coin flip: ${lost ? 'tails' : 'heads'}`); return ctx.coin; }
   if (g.emit) { for (let i = 0; i < w; i++) g.emit('coin_flip', { won: true, controller: 'you' }); if (lost) g.emit('coin_flip', { won: false, controller: 'you' }); }   // P31i: "whenever you / a player win(s) a coin flip" (each flip)
   g.note(`    coin flip: ${lost ? (w ? w + ' won, then lost' : 'lost') : 'won' + (w > 1 ? ' ' + w : '')}`);
   return ctx.coin;
@@ -2018,7 +2020,8 @@ function quantity0(g, n, ctx, dflt) {
   if (/^(x, where x is )?the total toughness of (other )?creatures you control$/.test(f.trim())) return g.bf.filter(o => g.isCreature(o) && !(/other/.test(f) && o === src)).reduce((k, o) => k + Math.max(0, g.chars(o).toughness), 0);
   if (/any number/.test(f)) return Infinity;
   if (/^one mana\b/.test(f.trim())) return 1;
-  if (/\bthat (many|much)\b|damage dealt this way|the damage dealt/.test(f) && ctx && ctx.evt && ctx.evt.amount != null) return ctx.evt.amount;
+  // T326 (Jagged Poppet: "that player discards cards equal to the damage"): the damage the trigger heard
+  if (/\bthat (many|much)\b|damage dealt this way|the damage dealt|\bequal to the damage$/.test(f) && ctx && ctx.evt && ctx.evt.amount != null) return ctx.evt.amount;
   // (T326: "the spell's mana value", Dovescape: the same spell, the cast event's)
   if (/^(?:that|the) spell'?s mana value$/.test(f.trim()) && ctx && ctx.evt && ctx.evt.obj) return ctx.evt.obj.def.mv || 0;
   // T100: a spell's "target spell … that spell's mana value" (Imp's Mischief): the one spell this ability targeted (ctx.picked)
@@ -2388,6 +2391,19 @@ function evalRd(g, rd, ctx, src) {
       const CT = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
       return CT.some(ty => top.def.types.has(ty) && it.def.types.has(ty));
     }
+    case 'aim_more_life': {   // T326 (Pulse of the Forge): the target player, or the target planeswalker's controller
+      if (!ctx) return undefined;
+      const seats = [];
+      for (const p of (ctx.tpPick ? [...ctx.tpPick.values()] : [])) if (p) seats.push(p.self ? g : p.opp && p.opp.game);
+      for (const v of (ctx.picked ? [...ctx.picked.values()] : [])) for (const o of [].concat(v || [])) if (o && o.def && o.zone === 'battlefield' && (o.home || g).chars(o).types.has('planeswalker')) seats.push(o.home || g);
+      const h = seats.find(x => x && x.you); if (!h) return ctx.announcing ? undefined : false;
+      return h.you.life > g.you.life;
+    }
+    case 'shares_way': {   // T326 (Holistic Wisdom): the target and the card the cost exiled (none exiled: it shares nothing)
+      const ex = [].concat((ctx && ctx.exiledWay) || []).filter(o => o && o.def); if (!ex.length) return false;
+      const it = itOf(g, ctx, null); if (!it || !it.def) return false;
+      return ex.some(o => [...o.def.types].some(ty => it.def.types.has(ty)));
+    }
     case 'shares_exiled': {
       const it = (ctx && ctx.evt && (ctx.evt.obj || ctx.evt.spell)) || null; if (!it || !it.def || !src) return undefined;
       const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src);
@@ -2619,6 +2635,7 @@ function evalRd(g, rd, ctx, src) {
       return a.some(x => b.includes(x));
     }
     case 'act_times': {   // this activated ability's activations this turn (Game#activate counts obj.used 'n<idx>:<turnKey>')
+      if (ctx && ctx.manaActN != null) return ctx.manaActN >= rd.n;   // T326 (Initiates of the Ebon Hand): a mana ability's (Game#manaRiders)
       if (!src || !ctx || !ctx.activated) return undefined;
       const rec = (src.def.activated || []).find(r => r && r.a && (r.a.text || '') === (ctx.abilityText || '')); if (!rec) return undefined;
       return ((src.used || {})['n' + rec.idx + ':' + (src.home || g).turnKey] || 0) >= rd.n;
@@ -2725,10 +2742,10 @@ function evalRd(g, rd, ctx, src) {
     case 'ctl_fought': { const k = g.table ? g.table.turnId() : g.turnKey; return g.bf.some(o => g.isCreature(o) && o.fightKey === k); }   // T326 batch 11 (Boxing Ring)
     case 'eoc_fought': { const ev = ctx && ctx.evt; if (!ev || !ev.fought) return undefined; return !!src && ev.fought.includes(src); }   // T326 (Daredevil Dragster)
     case 'oath': {   // T326 (Oath of Lieges / Druids): the upkeep's player, and an opponent of theirs with more of the kind
-      const ev = ctx && ctx.evt; if (!ev) return undefined;
-      const h = ev.controller === 'opp' ? (ev.opp && (ev.opp.game || ev.opp)) : g; if (!h || !h.bf) return undefined;
-      const n = x => x.bf.filter(o => !o.phasedOut && (rd.kind === 'lands' ? !!o.def.isLand : x.isCreature(o))).length, mine = n(h);
-      return (g.table ? g.table.games : [g]).some(x => x !== h && !x.eliminated && n(x) > mine);
+      const ev = ctx && ctx.evt; if (!ev && !(ctx && ctx.src)) return undefined;   // (no event: the source's controller's upkeep)
+      const h = !ev ? g : ev.controller === 'opp' ? (ev.opp && (ev.opp.game || ev.opp)) : g; if (!h || !h.bf) return undefined;
+      const n = x => rd.kind === 'gy_creatures' ? x.you.graveyard.filter(o => o.def.types && o.def.types.has('creature')).length : x.bf.filter(o => !o.phasedOut && (rd.kind === 'lands' ? !!o.def.isLand : x.isCreature(o))).length, mine = n(h);
+      return (g.table ? g.table.games : [g]).some(x => x !== h && !x.eliminated && (rd.fewer ? n(x) < mine : n(x) > mine));   // (Oath of Ghouls: fewer)
     }
     case 'same_name_perm': { const o = ctx && [].concat(ctx.last || [])[0]; if (!o || !o.def) return ctx && ctx.revealedWay ? false : undefined; return (g.table ? g.table.games : [g]).some(h => h.bf.some(x => x !== o && !x.phasedOut && x.def.name === o.def.name)); }   // T326 (Retraced Image)
     case 'excess_reflex': return !!(ctx && ctx.excessDealt > 0);   // T326 (Unleash the Inferno)
@@ -2974,7 +2991,8 @@ function evalRd(g, rd, ctx, src) {
         case 'inst_sorc': return (g.you.instSorcSpellsThisTurn || 0) >= rd.n + (rd.other && !(ctx && ctx.beforeCast) ? 1 : 0);
         case 'crime': return g.crimeKey === (g.table ? g.table.turnId() : g.turnKey);   // Game: set as a spell or ability of yours targets an opponent or what they have
         case 'land_entered': return g.landEnteredKey === (g.table ? g.table.turnId() : g.turnKey);   // Game#move
-        case 'entered_kind': { const L = g.enteredLog; return !!L && L.key === (g.table ? g.table.turnId() : g.turnKey) && L.list.some(x => x.types.includes(rd.type) && (!rd.other || x.o !== src)); }   // T31: Game#move enteredLog   // Game#move
+        case 'entered_kind': { const hit = h => { const L = h.enteredLog; return !!L && L.key === (h.table ? h.table.turnId() : h.turnKey) && L.list.some(x => x.types.includes(rd.type) && (!rd.other || x.o !== src)); };
+          return rd.opp ? (g.livingOpps ? g.livingOpps() : []).some(p => p.game && hit(p.game)) : hit(g); }   // (T326 Baloth Cage Trap: rd.opp, an opponent's)   // T31: Game#move enteredLog   // Game#move
         // ---- P33d (new turn memory)
         case 'descended': return g.turnLog('gyPerm').length > 0;
         case 'dmg_amt': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; return o.dmgAmtKey === g.dmgKey() && (o.dmgAmt || 0) >= rd.n; }
@@ -3021,6 +3039,7 @@ function evalRd(g, rd, ctx, src) {
     case 'x': return ctx && ctx.x != null ? CMP[rd.cmp](ctx.x, rd.n) : ctx && ctx.xWhere != null ? CMP[rd.cmp](ctx.xWhere, rd.n) : undefined;   // T110: an X the ability defines by its words ('where X is …', filter.js quantity ctx.xWhere)
     case 'flip': {
       if (!ctx) return undefined;
+      if (!ctx.coin && rd.face) flipCoins(g, ctx, src, { noCall: true });   // T326 (Molten Sentry): heads or tails, no call
       if (!ctx.coin) flipCoins(rd.who === 'that' && ctx.evt && ctx.evt.opp && ctx.evt.opp.game ? ctx.evt.opp.game : g, ctx, src);      // (T211 who 'that': the player the event is about flips) one flip (or "flip until you lose") per resolution; Krark's Thumb makes a win 3 in 4
       return rd.win ? !ctx.coin.lost && (rd.n == null || ctx.coin.w >= rd.n) : ctx.coin.lost;
     }

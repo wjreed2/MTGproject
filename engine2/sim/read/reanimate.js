@@ -128,6 +128,10 @@ function read(e, a, def, cl) {
   // T326 (Jeskai Infiltrator): "exile it and the top card of your library in a face-down pile, shuffle that pile, then manifest those
   // cards": the cards those exiles took, each put onto the battlefield face down as a 2/2 (701.40; effects.js gyReturn 'manifest_exiled')
   if (/^then manifest those cards$/.test(own) && /\bexile it and the top (?:card|two cards|three cards) of your library in a face-down pile, shuffle that pile, then manifest those cards\b/.test(lc(a && a.text)) && a && (a.effects || []).filter(x => x && x.op === 'exile').length >= 2) { const r = { key, form: 'manifest_exiled', to: 'battlefield', from: 'you', gy: false }; e.rd = r; return r; }
+  // T326 (Wood Sage): "Choose a creature card name. Reveal the top four cards of your library and put all of them with that name into
+  // your hand.": the revealed cards with the chosen name, as Tamiyo's "put all cards with the chosen name from among them" (effects.js
+  // gyReturn 'among_lib': search_library 'among'); the reveal is read/reveal.js's
+  if (own === 'put all of them with that name into your hand' && /\bchoose an? (?:[a-z]+ )?card name\. reveal the top \w+ cards of your library and put all of them with that name into your hand\b/.test(lc((a && a.text) || (def && def.text) || ''))) { const r = { key, form: 'among_lib', to: 'hand', from: 'you', gy: false, among: { key: key + '|among', form: 'among', may: false, reveal: false, upTo: false, n: 'all', find: { any: true, nameOf: 'chosen' }, to: 'hand', tapped: false, rest: null } }; e.rd = r; return r; }
   // T326 (Revival Experiment): "For each permanent type, return up to one card of that type from your graveyard to the battlefield"
   // (effects.js gyReturn 'per_type')
   if (/^for each permanent type, return up to one card of that type from your graveyard to the battlefield$/.test(own)) { const r = { key, form: 'per_type', to: 'battlefield', from: 'you', gy: true }; e.rd = r; return r; }
@@ -526,6 +530,7 @@ function grammar(rd, w) {
   // (T326 Virtus's Maneuver: "each friend" is you, as read/sacrifice_forced.js reads "each foe" as each opponent: friend or foe, 701.x)
   s = s.replace(/^each friend (?=(?:returns?) an? [a-z]+ card from their graveyard to their hand$)/, 'you ').replace(/^you (?=returns an? [a-z]+ card from their graveyard to their hand$)/, 'you ');
   s = s.replace(/^you returns (an? [a-z]+ card) from their graveyard to their hand$/, 'you return $1 from your graveyard to your hand');
+  s = s.replace(/^the first player (?=may return an? [a-z]+ card from their graveyard to their hand$)/, () => { rd.upkeepP = true; return 'that player '; });   // T326 (Oath of Ghouls: the upkeep's player, read/branch.js oath; effects.js gyReturn 'upkeep')
   s = s.replace(/^(each player|that player|target player|each opponent|each other player|you) (?=(?:may )?(?:returns?|puts?|shuffles?)\b)/, (_, w) => { rd.who = w === 'you' ? 'you' : w === 'each other player' ? 'each_opponent' : w.replace(' ', '_'); return ''; });   // (T326: "each other player may return …", Enslaved Horror: each opponent, from their own graveyard)
   // T326: "Target opponent puts a creature card of their choice from their graveyard onto the battlefield under your control"
   // (Visions of Dread): that opponent chooses one from their own graveyard; it comes under your control (effects.js opp_choose)
@@ -700,6 +705,7 @@ function classify(e, rd, w, at, def, a) {
     rd.to = rd.toWords;
   } else if (rd.toWords === 'bottom' || rd.toWords === 'shuffle') rd.to = rd.toWords;
   rd.from = rd.fromWords ? fromOf(rd.fromWords, e) : fromOf(w, e);
+  if (rd.upkeepP) rd.from = 'upkeep';   // T326 (Oath of Ghouls)
   if (rd.fromTp) rd.from = 'tp';   // T313: the target player's graveyard (ctx.tpNow)
   if (rd.perSeatOne) Object.assign(rd, { from: 'any', perSeat: 1, perSeatType: rd.perSeatOne, perSeatAll: true });   // T313: every player's, one each
   // T313 (Reincarnation): "a creature card from its owner's graveyard … under the control of that creature's owner": the owner of the

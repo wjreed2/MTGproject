@@ -174,6 +174,7 @@ function costPart(p, selfName) {
     if (kind && !GY_KINDS.has(kind)) return null;
     return w === 'x' ? { k: 'gy_exile', x: true, n: 0, kind, self: !!m[4] } : { k: 'gy_exile', n: num(w), kind, self: !!m[4] };
   }
+  if (/^exile a card from your hand$/.test(s)) return { k: 'exile_card', zone: 'hand', words: [] };   // T326 (Holistic Wisdom): any card
   if ((m = /^exile (?:an?|one) ([a-z ]+?) cards? from your (graveyard|hand)$/.exec(s))) {
     const words = m[1].split(/\s+or\s+|\s+/).filter(w => w !== 'card');
     if (!words.every(w => w === 'nonland' || TYPES.includes(w) || /^[a-z]+$/.test(w))) return null;

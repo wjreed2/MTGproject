@@ -1502,6 +1502,8 @@ function printed(def) {
     untapCaps: untapCapsOf(noQuotes),
     untapSelf: !hasK('cant_untap') && /(?:^|\n|\. )(?:this [a-z]+|~|it) doesn'?t untap during your untap step/i.test(text),
     untapEnchanted: !hasK('cant_untap') && /enchanted (?:creature|permanent|artifact|land) (?:[^.\n]*? and )?doesn'?t untap during its controller'?s untap step/i.test(text),
+    // T326 (Bewitching Leechcraft): the enchanted creature untaps in its controller's untap step only by removing a counter of that kind (Game#untapStep)
+    untapPayEnch: ((/enchanted creature has "if this creature would untap during your untap step, remove an? ([+-]\d+\/[+-]\d+) counter from it instead\. if you do, untap it\.?"/i.exec(text) || [])[1]) || null,
     vow: /enchanted creature [^.]*can'?t attack you\b/i.test(text),
     // T33: Assault Suit, "Equipped creature … can't attack you or planeswalkers you control" (Game#mayAttackAt: the Equipment's controller)
     vowEquip: /(?:^|\n)equipped creature [^.]*can'?t attack you\b/i.test(text) || undefined,
@@ -2173,6 +2175,8 @@ function otherCard(r, def) {
     const acts = [].concat(def && def.abilities || []).map(a => a && (a.a || a)).filter(a => a && a.kind === 'activated');
     const xCost = a => { const c = lc(String(a.text || '').split(':')[0]); return /\{x\}|\bsacrifice x\b/.test(c) && !/\bexile x\b|\bremove x\b/.test(c) && (!/waterbend/.test(c) || /^(?:exhaust — )?waterbend \{x\}$/.test(c)); };   // (e2: "Waterbend {X}", Katara: a mana X, helpers or not)
     if (acts.length && acts.some(a => lc(a.text).includes(w)) && acts.filter(a => lc(a.text).includes(w)).every(xCost)) return { form: 'by', by: 'activated' };
+    // T326 (Aladdin's Lamp): the line filed apart from the one X-cost ability it follows in the card's text
+    { const xs = acts.filter(xCost); if (xs.length === 1 && lc(def && def.text).includes(lc(xs[0].text).trim().replace(/\.$/, '') + ". x can't be 0")) return { form: 'by', by: 'activated' }; }
     return { unread: text };
   }
   if (/^enchant [a-z ,]+$/.test(t)) return def && def.keywords && def.keywords.has && def.keywords.has('enchant') ? { form: 'by', by: 'keyword:enchant' } : { unread: text };

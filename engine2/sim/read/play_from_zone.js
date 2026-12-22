@@ -1069,6 +1069,10 @@ function classify(e, rd, w, at, def, a) {
     // trip3 (The Omenkeel): "… that player exiles that many cards from the top of their library. You may play lands from among those cards
     // for as long as they remain exiled.": the lands of the cards that exile moved (effects.js landsOnly), each for as long as it stays
     if (/^you may play lands from among those cards for as long as they remain exiled$/.test(w) && rd.dur === 'exiled') { rd.landsOnly = true; rd.verb = 'play'; if (e.condition && /^for as long as they remain exiled\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; return; }
+    // T326 (Meeting of the Five): "Exile the top ten cards of your library. You may cast spells with exactly three colors from among them
+    // this turn. Add …. Spend this mana only …": those cards with exactly that many colours (105.2; Game#exilePlayable o.playNColors)
+    { const nc = /^exile the top [a-z]+ cards of your library\. you may cast spells with exactly (two|three|four|five) colors from among them this turn\.(?: add [^.]+\. spend this mana only to cast spells with exactly \1 colors\.?)?$/.exec(w);
+      if (nc && rd.dur === 'turn') { rd.form = 'permit'; rd.verb = 'cast'; rd.nColors = { two: 2, three: 3, four: 4, five: 5 }[nc[1]]; return; } }
     if (/\bas though it had flash\b|\bonly\b|\bif you\b|\bduring your turn\b|\bcreature spell|\bnonland|\binstant|\bsorcery|\bfrom among\b/.test(w) && !/^you may (?:play|cast) (?:that card|those cards|them|it|the exiled (?:nonland )?cards?) /.test(w)) { rd.form = 'unread'; rd.unread = 'qualified permission: ' + w; return; }
     return;
   }

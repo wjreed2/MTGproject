@@ -16,6 +16,7 @@ const put = (e, rd) => { Object.defineProperty(e, 'rd', { value: rd, enumerable:
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
 
 const CDA = /^(?:[a-z' ,-]+? — )?(?:~|this (?:creature|card|token|permanent|vehicle))'s (power and toughness are each|power is|toughness is) equal to (.+?)(?: and its toughness is equal to that number(?: plus (\d+|[a-z]+))?)?\.?$/;
+const COIN_SHAPE = /^as (?:this creature|~) enters, flip a coin\. if the coin comes up heads, (?:this creature|~) enters as an? \d+\/\d+ creature with [a-z]+\. if it comes up tails, (?:this creature|~) enters as an? \d+\/\d+ creature with [a-z]+\.?$/;   // (T326 Molten Sentry)
 const SHAPE_CHOICE = /^as (?:this creature|~) enters, it becomes your choice of (?:an? \d+\/\d+ creature with [a-z]+, )+(?:or )?an? \d+\/\d+ creature with [a-z]+\.?$/;   // (e2 Corrupted Shapeshifter)
 const quantityOf = (e, words) => {
   let w = words.trim(), plus = 0;
@@ -70,6 +71,10 @@ function early(e, a, def) {
   // e2 (Corrupted Shapeshifter): "As this creature enters, it becomes your choice of a 3/3 creature with flying, a 2/5 creature with
   // vigilance, or a 0/12 creature with defender": one choice's base size (613.4b, layer 7b) on itself for as long as it stays, set
   // as it enters (read/replacement.js runs the choice then, 614.12); the keyword beside it is grant_keyword's
+  // T326 (Molten Sentry): "As this creature enters, flip a coin. If the coin comes up heads, this creature enters as a 5/2 creature with
+  // haste. If it comes up tails, …": each branch's size, as Corrupted Shapeshifter's (read/replacement.js COIN_SHAPE; the branch the flip's)
+  { const pm = /^enters as an? (\d+)\/(\d+) creature$/.exec(own.trim());
+    if (pm && a.kind === 'replacement' && COIN_SHAPE.test(whole.trim())) { put(e, { form: 'shape', scope: { k: 'self' }, dur: { k: 'perm' }, sp: { pt: { p: +pm[1], t: +pm[2] }, harm: false, quoted: null }, _t: t }); return true; } }
   { const pm = /^an? (\d+)\/(\d+) creature$/.exec(own.trim());
     if (pm && a.kind === 'replacement' && SHAPE_CHOICE.test(whole.trim())) { put(e, { form: 'shape', scope: { k: 'self' }, dur: { k: 'perm' }, sp: { pt: { p: +pm[1], t: +pm[2] }, harm: false, quoted: null }, _t: t }); return true; } }
   if (/^level \d|^\d+\+? \|/m.test(whole) && !own) { put(e, { form: 'by', by: 'keyword', _t: t }); return true; }      // level up / station boxes (k7d, k7e)
@@ -115,4 +120,4 @@ function parse(def) {
 }
 function read(e, a, def) { return require('./change_type').read(e, a, def); }
 
-module.exports = { SHAPE_CHOICE, parse, read, of: read, early, CDA };
+module.exports = { COIN_SHAPE, SHAPE_CHOICE, parse, read, of: read, early, CDA };

@@ -165,6 +165,10 @@ function classify(e, rd, w0, a, def) {
   // next clause casts its copies (read/play_from_zone.js copyAfter, times)
   { const pt = /^choose an? (instant or sorcery|instant|sorcery) card exiled this way and copy it (two|three|four) times$/.exec(w);
     if (pt && /\. you may cast the copies without paying their mana costs\.?$/.test(lc(a && a.text))) return set('pick_times', { types: pt[1].split(' or '), times: { two: 2, three: 3, four: 4 }[pt[2]] }); }
+  // T326 (Banish into Fable): "copy it if you control an artifact, then copy it if you control an enchantment": one copy for each
+  // card type you control, checked as it resolves (rd.ctlEach; effects.js copies that many)
+  { const ce = /^copy it if you control an? (artifact|creature|enchantment|land|planeswalker), then copy it if you control an? (artifact|creature|enchantment|land|planeswalker)$/.exec(w);
+    if (ce) { rd.ctlEach = [ce[1], ce[2]]; w = 'copy it'; } }
   // T326: "copy it if you control a planeswalker, Cleric, Druid, Shaman, Warlock, or Wizard" (Mentor's Guidance): checked as it
   // resolves (rd.ifCtl: card types / subtypes, any one of them among the permanents you control)
   { const ic = /^(copy it) if you control (?:an? )?([a-z ,]+)$/.exec(w);

@@ -446,6 +446,9 @@ function staticOf(a, e, def) {
   if (require('./sacrifice_forced').END_TOKENS.test(lc(a.text || '').trim().replace(/\s+/g, ' '))) return { kind: 'end_nosac' };   // e2 (Zurgo): Game#sacProtected (read/sacrifice_forced.js endTokens)
   if (/^commander creatures you own have "room abilities of dungeons you own trigger an additional time\.?"\.?$/.test(lc(a.text || '').trim())) return { kind: 'read_elsewhere', by: 'room_cmdr' };   // e2 (Dungeon Delver): dungeons.js, a row checks it
   if (require('./cost').cmdrFirstOf(a.text)) return { kind: 'read_elsewhere', by: 'cmdr_first' };
+  // T326 (Bewitching Leechcraft): "Enchanted creature has \"If this creature would untap during your untap step, remove a +1/+1 counter from
+  // it instead. If you do, untap it.\"": Game#untapStep pays it (read/restriction.js untapPayEnch); the quoted parts are that rule's
+  if (UNTAP_PAY.test(lc(a.text || '').trim())) { (function mark(l) { for (const x of l || []) { if (!x) continue; try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); Object.defineProperty(x, 'rd', { value: { form: 'by', by: 'grant_ability' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } mark(x.sub); } })(e && e.sub); return { kind: 'read_elsewhere', by: 'untap_pay' }; }
   if (SCION_DRAW.test(lc(a.text || '').trim())) { (function mark(l) { for (const x of l || []) { if (!x) continue; try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); Object.defineProperty(x, 'rd', { value: { form: 'by', by: 'grant_ability' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } mark(x.sub); } })(e && e.sub); return { kind: 'read_elsewhere', by: 'cmdr_draw' }; }   // c5c34c (Scion of Halaster): Game#draw, a row checks it   // c5c34c (Acolyte of Bahamut): Game#spellCost, a row checks it
   // Read where they apply: doubled room abilities (effects venture), Ranar's free foretell.
   if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere', by: 'card' };
@@ -598,6 +601,7 @@ function gyEncoreOf(a, e) {
   return { kind: 'gy_encore', words, cost: /mana value$/.test(t) ? 'mv' : 'mana_cost' };
 }
 // c5c34c (Scion of Halaster): the commander's first-draw replacement (Game#draw cmdrDraw)
+const UNTAP_PAY = /^enchanted creature has "if this creature would untap during your untap step, remove an? [+-]\d+\/[+-]\d+ counter from it instead\. if you do, untap it\.?"\.?(?: \(otherwise, it doesn'?t untap\.\))?$/;
 const SCION_DRAW = /^commander creatures you own have "the first time you would draw a card each turn, instead look at the top two cards of your library\. put one of them into your graveyard and the other back on top of your library\. then draw a card\.?"\.?$/;
 const FLASH_TYPES = new Set(['creature', 'noncreature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'colorless', 'historic']);
 let _SUBS = null; const SUBS = () => _SUBS || (_SUBS = new Set(require('../subtypes.json').map(x => String(x).toLowerCase())));
@@ -1142,6 +1146,9 @@ function read(e, a, def, where) {
   a = a || {};
   const key = String(e.text || '') + '|' + String(a.text || '').length + '|' + (where || '') + '|' + ((def && def.name) || '');
   if (e.rd && (e.rd.key === key || !where || e.rd.by === 'copy_spell' || e.rd.by === 'play_from_zone')) return e.rd;   // (a copy's own words: read/copy_spell.js; T326 a cast-now's: read/play_from_zone.js castWayBranch)
+  // T326 (Bewitching Leechcraft): the untap rule the host gets is Game#untapStep's (read/restriction.js untapPayEnch); its quoted parts too
+  if (UNTAP_PAY.test(lc(a.text || '').trim())) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
+    const rd = { key, standing: false, st: null, form: 'by', by: 'untap_pay', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // T326 (Bronzehide Lion): the returned Aura's own ability, not a grant (read/reanimate.js creatureAura; effects.js putBack)
   if (a.kind === 'triggered' && require('./reanimate').CREATURE_AURA.test(lc(a.text || '').trim()) && (a.effects || []).filter(x => x && x.op === 'grant_ability').length === 1 && (a.effects || []).some(x => x && x.op === 'reanimate')) { e.rd = { key, form: 'by', by: 'reanimate', standing: false }; return e.rd; }
   // c5c34c (The Eighth Doctor): the exile rider of the graveyard permission beside it (read/play_from_zone.js leaveExile; Game#_entered)

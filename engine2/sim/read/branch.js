@@ -120,6 +120,7 @@ function turnWhen(once, h, raw) {
 // [pattern, builder(match, text) -> rd | null]. First match wins; a builder returning null passes on to the next.
 // T46: a text a WORDS pattern already reads (filter.js answers it by the pattern's index): a new READ entry leaves it alone
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
+const DIG_WORDS = 'the next time you would draw a card this turn, instead look at the top x cards of your library, put all but one of them on the bottom of your library in a random order, then draw a card';   // T326 (Aladdin's Lamp)
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage', 'bounce', 'discard']);   // T55
 const READ = [
   [/^if that creature shares a colou?r with the mana that land produced$/, () => ({ k: 'shares_mana_colour' })],   // c5c34c (C.A.M.P.: filter.js; the tapped_for_mana event's colour, Game#manaTapped)
@@ -148,13 +149,14 @@ const READ = [
   [/^(?:if )?the number of attacking creatures is greater than the number of ([a-z+/0-9-]+) counters on (?:this creature|~|it|[a-z][a-z0-9' .-]*)$/, m => ({ k: 'attackers_gt_ctr', kind: m[1] })],
   // e2 (the Cases' solve conditions): "creatures you control have total power 8 or greater" (formidable's words too), "there are
   // five colors among permanents you control", "three or more creatures attacked this turn" (every player's, declared: turnLog)
+  // (T326 Puca's Eye: "Activate only if there are five colors …": the generic colour WORDS would stop the inner reading)
   [/^(?:if|as long as) creatures you control have total power (\d+) or greater$/, m => ({ k: 'total_power', n: +m[1] })],
   // c5 (Ultra Magnus, Armored Carrier): "Whenever ~ attacks, attacking creatures you control gain indestructible … If those creatures have total
   // power 8 or greater, …": the attacking creatures you control now (filter.js total_power atk)
   // c5 (Blitzwing, Cruel Tormentor): "target opponent loses life equal to … If no life is lost this way, …": the lose_life before it (effects.js ctx.lifeLost)
   [/^if no life is lost this way$/, () => ({ k: 'no_life_way' })],
   [/^if attacking creatures you control have total power (\d+) or greater$/, m => ({ k: 'total_power', n: +m[1], atk: true })],   // (c5c34c: cards.js says "those creatures" in these words, Ultra Magnus only)
-  [/^(?:if|as long as) there are (\w+) colou?rs among permanents you control$/, m => (num(m[1]) ? { k: 'colors_among', n: num(m[1]) } : null)],
+  [/^(?:activate only )?(?:if|as long as) there are (\w+) colou?rs among permanents you control\.?$/, m => (num(m[1]) ? { k: 'colors_among', n: num(m[1]) } : null)],
   [/^if (\w+) or more creatures attacked this turn$/, m => (num(m[1]) ? { k: 'n_attacked', n: num(m[1]) } : null)],
   // e2 (Springheart Nantuko): "If you didn't create a token this way" after "you may pay …. If you do, create a token …": the
   // effect before it made none (ctx.prevDid false: not paid, or nothing copied)
@@ -210,6 +212,10 @@ const READ = [
   // T326 (Urabrask, Heretic Praetor): "At the beginning of each opponent's upkeep, the next time they would draw a card this turn, instead
   // they exile the top card of their library. They may play it this turn.": that player's next draw (effects.js nextDrawThey)
   [/^the next time they would draw a card this turn, instead$/, () => ({ k: 'next_draw_they' })],
+  // T326 (Aladdin's Lamp): "The next time you would draw a card this turn, instead look at the top X cards of your library, put all but
+  // one of them on the bottom of your library in a random order, then draw a card.": the look, the tuck and the draw are the
+  // replacement (effects.js next_draw_dig: Game#draw keeps one of the top X on top, then draws it)
+  [/^the next time you would draw a card this turn, instead$/, () => ({ k: 'next_draw_dig' })],
   // T10: "you may forage. If you do" / "you may collect evidence 4. If you do" / "… When you do": the keyword action is the
   // choice (701.61a, 701.59a); runList asks, performs it (engine2/sim/kwaction.js) and runs the rest only if it was done
   // T202: "When this Siege enters, you may sacrifice an artifact or creature. When you do, exile target …" (Invasion of New
@@ -389,7 +395,10 @@ const READ = [
   [/^if tribute (wasn'?t|was) paid$/, m => ({ k: 'paid', what: 'tribute', neg: /n/.test(m[1]) })],   // K5 tribute (702.104b): Game#_entered records obj.tributePaid
   [/^(unless|if) it escaped$/, m => ({ k: 'paid', what: 'escaped', neg: m[1] === 'unless' })],
   [/^this [a-z]+ escapes with (?:an?|\w+) [^.]*counters? on it\.?$/, () => ({ k: 'paid', what: 'escaped' })],
-  [/^it escapes$/, () => ({ k: 'paid', what: 'escaped' })],   // T326 (Polukranos, Unchained: "It escapes with twelve +1/+1 counters on it instead")   // T100: Woe Strider's static filed with its own words as the condition (702.138c)
+  // T326 (Pharika's Spawn): "This creature escapes with two +1/+1 counters on it. When it enters this way, …": the trigger's own
+  // condition after the escape sentence (the only printed use): it escaped
+  [/^when it enters this way$/, () => ({ k: 'paid', what: 'escaped' })],
+  [/^(?:it|this (?:creature|permanent|artifact|enchantment)) escapes$/, () => ({ k: 'paid', what: 'escaped' })],   // (T326 Pharika's Spawn: "This creature escapes" filed as the replacement's condition)   // T326 (Polukranos, Unchained: "It escapes with twelve +1/+1 counters on it instead")   // T100: Woe Strider's static filed with its own words as the condition (702.138c)
   [/^if (?:it|this spell|this creature) was kicked twice$/, () => ({ k: 'paid', what: 'kicked', min: 2 })],   // Archangel of Wrath: both of two kicker costs (702.33b)
   [/^if (?:it|this spell|this creature) was kicked with its ((?:\{[^}]+\})+) kicker$/, m => ({ k: 'paid', what: 'kicked', with: m[1].toUpperCase() })],   // two kicker costs (702.33b): read/keyword.js costs
   [/\bkicked\b/, (m, t) => ({ k: 'paid', what: 'kicked', neg: /\b(?:wasn'?t|was not|not) kicked\b|\bunkicked\b/.test(t) })],
@@ -603,6 +612,8 @@ const READ = [
      // Karakyk Guardian, Palladia-Mors (Game dealtKey: set by any damage it deals, cleared as it enters)
   [/^(?:if|as long as) enchanted land is an? (basic )?([a-z]+)$/, m => ({ k: 'host_is', basic: !!m[1], sub: m[2] })],   // Goblin Caves, Goblin Shrine: the Aura's land
   [/^if it shares a card type with the exiled card$/, () => ({ k: 'shares_exiled' })],
+  // T326 (Holistic Wisdom): "… if it shares a card type with the card exiled this way": the cost's exiled card (ctx.exiledWay; Game#activate exile_card)
+  [/^if it shares a card type with the card exiled this way$/, () => ({ k: 'shares_way' })],
   // T326 (Amareth, the Lustrous): "look at the top card of your library. If it shares a card type with that permanent": the top
   // card against the permanent the trigger's event is about
   [/^if it shares a card type with that (?:permanent|creature|card)$/, () => ({ k: 'shares_evt_top' })],   // Cemetery Gatekeeper, Cemetery Protector: the card its enters ability exiled (read/exile.js marks: exiledWith)
@@ -611,6 +622,7 @@ const READ = [
   // enter …": Game#move enteredLog ("another creature": the P33 'entered' reading below, Saddled Rimestag)
   [/^(?:if|as long as) you had (an?) (creature|artifact) enter the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[2], other: false })],
   [/^(?:if|as long as) an? (creature|artifact) entered the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[1], other: false })],
+  [/^if an opponent had an? (creature|artifact) enter the battlefield under their control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[1], other: false, opp: true })],   // T326 (Baloth Cage Trap)
   // e2 (Master's Manufactory): "if this artifact or another artifact entered the battlefield under your control this turn": the same (it is one)
   [/^(?:if|as long as) this (creature|artifact) or another \1 entered the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[1], other: false })],
   // T82: "as long as you've sacrificed a nontoken permanent this turn" (Evendo Brushrazer): Game#sacrifice's sacTurn (nontoken: its non-token words)
@@ -624,7 +636,10 @@ const READ = [
   [/^(?:flip a coin\. )?if you win (one|two|three) or more (?:coin )?flips$/, m => ({ k: 'flip', win: true, n: num(m[1]) })],
   // T326 (Two-Headed Giant): "flip two coins. If both coins come up heads / tails": two flips, no call (filter.js ctx.coins2)
   [/^while you'?re activating a craft ability$/, () => ({ k: 'crafting' })],   // e2 (Market Gnome): exiled paying your craft cost (Game evt.crafting)
-  [/^if you win all the flips$/, () => ({ k: 'flip', win: true })],   // e2 (Squee's Revenge: flip until a loss or the chosen number)
+  [/^if you win all the flips$/, () => ({ k: 'flip', win: true })],
+  // T326 (Molten Sentry): "flip a coin. If the coin comes up heads, … If it comes up tails, …": an uncalled flip (705.2: nobody wins or
+  // loses it), heads or tails (filter.js flip face; flipCoins noCall)
+  [/^if (?:the coin|it) comes up (heads|tails)$/, m => ({ k: 'flip', win: m[1] === 'heads', face: m[1] })],   // e2 (Squee's Revenge: flip until a loss or the chosen number)
   [/^(?:flip two coins\. )?if both coins come up (heads|tails)$/, m => ({ k: 'coins2', heads: m[1] === 'heads' })],
   // ---- connive and its kin: the card the discard just before took
   // P46: "if a land card is milled this way", "if at least one Zombie card is milled this way": the cards the mill before it took (ctx.milled)
@@ -898,6 +913,9 @@ const READ_TAIL = [
   // creatures than you" (Sunset Revelry), "if you have more life than an opponent" (Feudkiller's Verdict), "if you control more
   // creatures than each other player" (Advice from the Fae), "if an opponent has at least four more cards in hand than you"
   [/^(?:then )?if an opponent (?:has|controls) (?:at least (\w+) )?more (cards in hand|creatures|lands|life) than you$/, m => (m[1] && num(m[1]) == null ? null : { k: 'versus', who: 'opp', stat: STAT[m[2]], by: m[1] ? num(m[1]) : 1 })],
+  // T326 (Pulse of the Forge): "Then if that player or that planeswalker's controller has more life than you": the damage's target
+  // player, or its target planeswalker's controller (filter.js aim_more_life)
+  [/^(?:then )?if that player or that planeswalker'?s controller has more life than you$/, () => ({ k: 'aim_more_life' })],
   [/^if you (?:have|control) (more|less) (cards in hand|creatures|lands|life) than (an opponent|each other player)$/, m => ({ k: 'versus', who: 'you', stat: STAT[m[2]], less: m[1] === 'less', each: /each/.test(m[3]) })],
   // counters on this permanent or on the object: "If there are no depletion counters on this land" (Hickory Woodlot), "if this
   // card has no egg counters on it" (Darigaaz), "if that creature has three or more +1/+1 counters on it" (Hadana's Climb), "if
@@ -1376,6 +1394,8 @@ const READ_TAIL = [
   // T326 (Oath of Lieges, Oath of Druids): "that player chooses target player who controls more lands than they do and is their
   // opponent": the upkeep's player has such an opponent (filter.js oath); "the first player" of the sub is that player
   [/^that player chooses target player who controls more (lands|creatures) than they do and is their opponent$/, m => ({ k: 'oath', kind: m[1] })],
+  // T326 (Oath of Ghouls): "… whose graveyard has fewer creature cards in it than their graveyard does …": an opponent with fewer
+  [/^that player chooses target player whose graveyard has fewer creature cards in it than their graveyard does and is their opponent$/, () => ({ k: 'oath', kind: 'gy_creatures', fewer: true })],
   [/^if (?:this creature|this vehicle|~) attacked or blocked this combat$/, () => ({ k: 'eoc_fought' })],   // T326 (Daredevil Dragster: the end-of-combat event's fighters, read/trigger_turn_ends.js)
   [/^if one or more ([a-z]+) cards were put into that graveyard this way$/, m => ({ k: 'milled_type', type: m[1] })],   // T326 (Helm of Obedience: the mill before it, ctx.milled)
   [/^if the revealed land card was an? [a-z]+$/, () => ({ k: 'by_dmg_double' })],   // T326 (Goblin Charbelcher: read/damage.js doubleIfHit on the damage before it)
@@ -2082,6 +2102,8 @@ function parse(def) {
         // T16: a "whenever … this turn" delayed trigger is the effect's own flow (effects.js turnWhen), not a true/false
         // (only effects whose play in Game#draw's place is table-tested: Words of Wind's each-player bounce returned one permanent)
         if (read(e.condition).k === 'next_draw_they' && !e.rdCond && e.op === 'exile') { try { Object.defineProperty(e, 'rdCond', { value: 'next_draw_they', enumerable: false, configurable: true, writable: true }); } catch (_) {} }   // T326 (Urabrask)
+        if (read(e.condition).k === 'next_draw_dig' && !e.rdCond && e.op === 'look_at' && effs[i + 1] && effs[i + 1].op === 'tuck' && effs[i + 2] && effs[i + 2].op === 'draw' && ab && lc(ab.text).includes(DIG_WORDS)) {
+          try { for (const [x, k] of [[e, 'next_draw_dig'], [effs[i + 1], 'next_draw_dig_part'], [effs[i + 2], 'next_draw_dig_part']]) Object.defineProperty(x, 'rdCond', { value: k, enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         if (read(e.condition).k === 'next_draw' && !e.rdCond && NEXT_DRAW_OPS.has(e.op)) { try { Object.defineProperty(e, 'rdCond', { value: 'next_draw', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         // T158: "Any player may activate this ability [but only during …]" filed as the effect's condition (Armageddon Clock): who
         // may activate it and when (read/any_activate.js, Game#activatable), read when that reader finds the ability it is about
@@ -2150,4 +2172,4 @@ function unlessPick(text) {
   if ((m = /^unless you exile the top (creature )?card of your graveyard$/.exec(t))) return { act: 'exile_gy', n: 1, top: true, type: m[1] ? 'creature' : null };
   return null;
 }
-module.exports = { actWhen, d20Mod, joinWhenYouDo, joinWhenYouDoAt, reflexCost, unlessPick, UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, reflexPay, reflexPayEff, reflexAct, reflexSplit, subReflex, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };
+module.exports = { DIG_WORDS, actWhen, d20Mod, joinWhenYouDo, joinWhenYouDoAt, reflexCost, unlessPick, UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, reflexPay, reflexPayEff, reflexAct, reflexSplit, subReflex, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };

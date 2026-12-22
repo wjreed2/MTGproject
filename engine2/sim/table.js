@@ -454,7 +454,7 @@ class Table {
     if (!og || og.eliminated || !p) return false;
     // ("another nonland permanent", Torment of Venom: other than this and than the creature it targeted)
     const src = ctx && ctx.src, kind = String((p.sac && p.sac.what) || 'permanent');
-    let cands = p.sac ? og.bf.filter(o => !o.phasedOut && !(p.sac.other && (o === src || (ctx && ctx.picked && [...ctx.picked.values()].flat().includes(o)))) && (kind === 'permanent' ? true : kind === 'nonland permanent' ? !(o.def.isLand || (og.isLandObj && og.isLandObj(o))) : kind === 'creature' ? og.isCreature(o) : o.def.types.has(kind))) : [];
+    let cands = p.sac ? og.bf.filter(o => !o.phasedOut && !(p.sac.other && (o === src || (ctx && ctx.picked && [...ctx.picked.values()].flat().includes(o)))) && (kind === 'permanent' ? true : kind === 'nonland permanent' ? !(o.def.isLand || (og.isLandObj && og.isLandObj(o))) : kind === 'creature' ? og.isCreature(o) : kind === 'creature or planeswalker' ? (og.isCreature(o) || (og.chars(o).types || o.def.types).has('planeswalker')) : o.def.types.has(kind))) : [];   // (T326 Remorseless Punishment: creature or planeswalker)
     if (p.sac && p.sac.only) cands = cands.filter(o => o === p.sac.only);   // T326: "unless that player sacrifices it" (that permanent only)
     const ways = ['life'];
     if (cands.length >= ((p.sac && p.sac.n) || 1)) ways.push('sacrifice');

@@ -243,8 +243,9 @@ function read(e, a, def) {
   const kwPiece = !!text && /^(?:and )?(?:gains? )?[a-z ]+$/i.test(text.trim()) && !/\b(?:it|its|that|this|those|target|creatures?|each|all|you|they)\b/i.test(text) && lc0(text).replace(/^(?:and )?(?:gains? )?/, '').replace(/ until end of turn\.?$/, '').trim() === String(rd.kw || '').toLowerCase();
   if (!f && (!text || kwPiece) && /\btarget creature gets [^.]*? and gains [a-z ]+ until end of turn\b/i.test(at)) rd.afterPump = true;
   // "Any number of target creatures each get +1/+1 and gain indestructible until end of turn" (Ajani's Presence: the grant has the
-  // data's own copy of the target and only its piece of the words): the same creatures the pump just targeted, not a new pick
-  else if (f && kwPiece && !f.controller && /\b(?:any number of )?target creatures each get [^.]*? and gain [a-z ]+ until end of turn\b/i.test(at)) rd.afterPump = true;
+  // data's own copy of the target and only its piece of the words; T326 Aerial Formation: no words at all): the same creatures the
+  // pump just targeted, not a new pick
+  else if (f && (kwPiece || !text) && !f.controller && /\b(?:any number of )?target creatures each get [^.]*? and gain [a-z ]+ until end of turn\b/i.test(at)) rd.afterPump = true;
   // T165: "Untap target creature. It gets +1/+0 and gains indestructible until end of turn." (Moment of Valor): the grant's words
   // are only "and gains <keyword> until end of turn." after an "It gets" about the creature the sentence before targeted
   else if (!f && text && /^and gains? [a-z ]+ until end of turn\.?$/i.test(text.trim()) && lc0(text).replace(/^and gains? /, '').replace(/ until end of turn\.?$/, '').trim() === String(rd.kw || '').toLowerCase()

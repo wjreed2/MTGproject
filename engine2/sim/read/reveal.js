@@ -58,6 +58,8 @@ function read(e, a, def, cl) {
   { const ga = require('./clauses').grantedAbility(e, a); if (ga) { a = ga; cl = undefined; } }   // T326 (Duelist's Flame): a granted quoted ability's own
   if (e.rdBy && e.rdBy !== 'reveal' && e.rd && e.rd.form === 'by') return e.rd;
   if (e.rdBy === 'reveal' && e.rd && e.rd.key === 'by:reveal') return e.rd;   // trip3 (Hostile Negotiations): a reveal step another reveal's reading claimed (claim below)   // T222: another reader's effect does this clause (read/repeat_for_each.js removed_ctl_reveal)
+  // T326 (Aladdin's Lamp: read/branch.js next_draw_dig): the look is Game#draw's, in the replaced draw
+  if (e.op === 'look_at' && a && lc(a.text).includes(require('./branch').DIG_WORDS) && (!lc(e.text).trim() || /^the next time you would draw a card this turn, instead look at the top x cards\b/.test(lc(e.text)))) return { form: 'by', by: 'next_draw' };
   const own = lc(e.text).replace(/\.$/, '');
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_to || '');
   // trip3 (Line Cutter, Command Performance): "roll to visit your Attractions" (701.52a): a six-sided die is rolled; no player has
@@ -531,6 +533,10 @@ function classify(e, rd, w0, at, a, def) {
   // choose effect's before it (read/choose.js card_name); this is the reveal
   { const cm = /^choose an? (?:nonland )?card name, then ((?:reveal|look at) the top .+)$/.exec(w), L = (a && a.effects) || [], i = L.indexOf(e);
     if (cm && i > 0 && L[i - 1] && L[i - 1].op === 'choose' && L[i - 1].choice === 'card_name') w = cm[1]; }
+  // T326 (Wood Sage): "… reveal the top four cards of your library and put all of them with that name into your hand": the reveal; the
+  // put is the return after it (read/reanimate.js among_lib)
+  { const L = (a && a.effects) || [], i = L.indexOf(e), nm = /^(reveal the top \w+ cards of your library) and put all of them with that name into your hand$/.exec(w);
+    if (nm && L.slice(0, i).some(x => x && x.op === 'choose' && x.choice === 'card_name') && L.slice(i + 1).some(x => x && x.op === 'return_from_gy' && /^put all of them with that name into your hand\.?$/i.test(String(x.text || '').trim()))) w = nm[1]; }
   // the top N of a library
   { const re = new RegExp('^(?:' + SUBJ_RE + ' )?(?:(?:shuffles? (?:your|their) library, then )?)(reveals?|looks? at) the top (card|(\\w+) cards) of (your|their|target player\'s|target opponent\'s|that player\'s|that opponent\'s|each player\'s|each opponent\'s|an opponent\'s|defending player\'s|its owner\'s) library(.*)$');
     if ((m = re.exec(w))) {
@@ -769,6 +775,10 @@ function classify(e, rd, w0, at, a, def) {
     return set('until', { whose: 'you', find: Object.assign({ alts: d.alts }, mvTail ? { mv: mvTail } : {}, kwAlt ? { orKw: kwAlt } : {}), want, pub: true, shuffleFirst: /^shuffle/.test(w), share, hitTo });
   }
   if (mvTail || kwAlt) return unread(wMv);
+  // T326 (Riptide Shapeshifter): "Choose a creature type. Reveal cards from the top of your library until you reveal a creature card of
+  // that type.": the type the choose before it chose (ctx.chosenType), one card (Kindred Summons' chosenType)
+  if (/^reveal cards from the top of your library until you reveal a creature card of that type$/.test(w) && /\bchoose a creature type\. reveal cards from the top of your library until you reveal a creature card of that type\b/.test(lc(at))) {
+    const d = RSL.descOf('creature'); if (d && !d.any) return set('until', { whose: 'you', find: { alts: d.alts }, want: 1, chosenType: true, pub: true }); }
   // T97: "until you reveal X creature cards of the chosen type, where X is the number of creatures you control of that type"
   // (Kindred Summons): the type the choose before it chose (ctx.chosenType); X the amount's words (filter.js quantity)
   if ((m = /^reveal cards from the top of your library until you reveal x ([a-z ]+?) cards? of the chosen type, where x is (.+)$/.exec(w))) {

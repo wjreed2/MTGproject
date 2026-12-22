@@ -106,6 +106,9 @@ function readWords0(s0, at, def) {
   if ((m = /^gain control of target (nonland permanent|creature|permanent) (controlled by a player who was dealt combat damage by (?:two|three|four|five|\d+) or more [a-z]+s this turn)$/.exec(s))) return { form: 'target', dur: 'perm', whose: 'opp', n: 1, upTo: false, untap: false, haste: false, may: false, noun: m[1], ftext: m[2], other: false };
   // T326 (Jet's Brainwashing): the kicked branch's clause (read/branch.js paid), its untap and haste the control change's
   if (/^(?:if this spell was kicked, )?gain control of that creature until end of turn, untap it, and it gains haste until end of turn$/.test(s)) return { form: 'it', of: 'that', dur: 'eot', untap: true, haste: true, may: false };
+  // T326 (Preacher): "for as long as this creature remains tapped, gain control of target creature of an opponent's choice they control"
+  // (effects.js gain_control 'opp_choice': an opponent you choose picks it among their creatures)
+  if (new RegExp('^for as long as ' + SRC + " remains tapped, gain control of target creature of an opponent's choice they control$").test(s)) return { form: 'opp_choice', dur: 'src_tapped', whose: 'opp', n: 1, upTo: false };
   // T326 (Crown of Empires): "gain control of that creature instead if you control …": the branch's condition (read/branch.js), filed in the clause
   s = s.replace(/^(gain control of that creature) instead if you control [^.]+$/, '$1');
   const may = /^you may /.test(s); s = s.replace(/^you may /, '');
