@@ -22810,6 +22810,7 @@ function runList0(g, list, ctx) {
         const fits = o => (!up.type || (up.type === 'permanent' ? true : up.type === 'creature' ? (o.zone === 'battlefield' ? g.isCreature(o) : o.def.types.has('creature')) : up.type === 'land' ? o.def.isLand : o.def.types.has(up.type)))
           && (!up.sub || (o.zone === 'battlefield' ? F.hasSub(g, o, up.sub) : (o.def.subLc || []).includes(up.sub)))
           && (!up.notSub || !(o.def.subLc || []).includes(up.notSub)) && (!up.untapped || !o.tapped) && (!up.basic || !!(o.def.supertypes && o.def.supertypes.has('basic')))
+          && (!up.notType || !(up.notType === 'land' ? o.def.isLand : o.def.types.has(up.notType)))   // e3e415 (Drekavac: read/branch.js)
           && (!up.historic || o.def.types.has('artifact') || !!o.def.isLegendary || (o.def.subLc || []).includes('saga'));
         const gy = g.you.graveyard;
         const cands = up.act === 'discard' ? g.you.hand.filter(fits)

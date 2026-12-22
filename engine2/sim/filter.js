@@ -3397,6 +3397,8 @@ function evalRd(g, rd, ctx, src) {
       return undefined;
     }
     case 'your_turn': return rd.neg ? !myTurn(g) : myTurn(g);
+    case 'stickered': return g.bf.some(o => (o.home || g) === g && o.zone === 'battlefield' && Array.isArray(o.stickers) && o.stickers.length > 0);   // e3e415 (Big Winner)
+    case 'self_new_ctl': { const o = src || (ctx && ctx.src); if (!o || o.zone !== 'battlefield' || !myTurn(g)) return undefined; const r = !!o.sick; return rd.neg ? !r : r; }   // e3e415 (Erg Raiders)
     case 'evt_by_attacking': { const ev = ctx && ctx.evt; return !!ev && (ev.records || [ev]).some(r => r && r.src && r.src.attacking && (r.amount || 0) > 0); }   // c5c34c (Glyph of Life: damage dealt by an attacking creature)
     case 'your_step': return myTurn(g) && g.phase === rd.step;   // T326 (Closing Statement)
     case 'opp_excess_turn': { const holder = g.table || g, k = g.table ? g.table.turnId() : g.turnKey, ex = holder.excessSeats; return !!ex && ex.key === k && [...ex.seats].some(h => h !== g); }   // c5c34c (Rith)
@@ -3498,7 +3500,7 @@ function evalRd(g, rd, ctx, src) {
       const v = o.zone === 'battlefield' ? (o.home || g).chars(o)[rd.stat] : rd.stat === 'power' ? o.lastPower : o.lastToughness;
       return v == null ? undefined : CMP[rd.cmp](v, rd.n);
     }
-    case 'self_ctr': return src ? ((src.counters || {})[rd.kind] || 0) >= rd.n : undefined;   // T5 (Malcolm)
+    case 'self_ctr': return src ? (rd.exact ? ((src.counters || {})[rd.kind] || 0) === rd.n : ((src.counters || {})[rd.kind] || 0) >= rd.n) : undefined;   // (e3e415 Homarid: rd.exact)   // T5 (Malcolm)
     case 'discarded': {
       const CARD_TYPES_SHARE = ds => ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].some(t => ds.every(o => o.def.types.has(t)));
       if (!(ctx && ctx.discarded)) return undefined;
@@ -3567,6 +3569,15 @@ function evalRd(g, rd, ctx, src) {
       const all = (g.table ? g.table.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).filter(x => x.zone === 'battlefield' && !x.phasedOut && (x.home || g).isCreature(x));
       const pw = x => (x.home || g).chars(x).power;
       return all.every(x => pw(o) <= pw(x));
+    }
+    case 'attacked_now': {   // e3e415 (Kongming's Contraptions): a creature attacks you (or a planeswalker of yours) in this combat
+      const T = g.table; if (!T) return false;
+      return T.games.some(h => h !== g && !h.eliminated && h.combat && (h.combat.attackers || []).some(o => o.attacking && h.attackPlan && h.attackPlan.get(o) && h.attackPlan.get(o).game === g));
+    }
+    case 'aim_same_name': {   // e3e415 (Winnow): another permanent on the battlefield shares its target's name
+      let o = null; if (ctx && ctx.picked) for (const xs of ctx.picked.values()) for (const x of [].concat(xs || [])) if (!o && x && x.def && x.zone === 'battlefield') o = x;
+      if (!o || o.faceDown) return false;
+      return (g.table ? g.table.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).some(x => x !== o && x.zone === 'battlefield' && !x.phasedOut && !x.faceDown && x.def.name === o.def.name);
     }
     case 'choose_opp': {   // e3e415 (Keeper of the Flame): the opponent chosen at announce still qualifies (608.2b)
       const p = ctx && ctx.chooseOpp; if (!p || !p.opp) return false;

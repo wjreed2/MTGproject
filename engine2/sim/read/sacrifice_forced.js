@@ -525,6 +525,9 @@ function classify(e, rd, w0, at, def, a) {
       if (am[1] === 'it' && of === 'evt' && who === 'you' && !(a && a.kind === 'triggered')) return set('self', { who });
       // T162: "This Aura's controller sacrifices it" (Soul Ransom: an ability its opponents activate): the source, by its controller
       if (am[1] === 'it' && of === 'evt' && who === 'controller' && !made && !(a && a.kind === 'triggered') && /^this (?:aura|creature|artifact|enchantment|permanent)'s controller (?:may )?sacrifices it$/.test(w.trim())) return set('self', { who });
+      // e3e415 (Goblin Ski Patrol): "{1}{R}: This creature gets +2/+0 and gains flying. Its controller sacrifices it at the beginning of
+      // the next end step.": an activated ability about this creature: "it" is the source, by its controller
+      if (am[1] === 'it' && of === 'evt' && who === 'controller' && !made && a && a.kind === 'activated' && /^its controller sacrifices it\b/.test(w.trim()) && /^(?:\{[^}]*\}[^:]*: )?this creature gets\b/.test(before.trim())) return set('self', { who });
       return set('that', { who, of, plural: /^(them|those|the tokens)/.test(am[1]) });
     } }
   // "one of them" of two targets (Incriminate, Retribution, Barrin's Spite): their controller sacrifices one of the targets

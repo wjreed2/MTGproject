@@ -389,6 +389,10 @@ function classify(e, rd, w0, at, def, a, own) {
   { const cm = /^(destroy target creature) if it shares a colou?r with the most common colou?r among all permanents or a colou?r tied for most common$/.exec(w);
     const ct = e.condition ? lc(e.condition.text).trim().replace(/\.$/, '') : '';
     if (cm && ct === w.slice(cm[1].length + 1) && !f.text && !f.all) { rd.ifCommon = true; rd.condRead = true; w = cm[1]; if (/\ba creature destroyed this way can'?t be regenerated\b/.test(lc(at || ''))) rd.noRegen = true; } }
+  // e3e415 (Winnow): "Destroy target nonland permanent if another permanent with the same name is on the battlefield": the data's
+  // condition is these words (read/branch.js aim_same_name, checked by runList as it resolves)
+  { const sn = / if another permanent with the same name is on the battlefield$/; const ct = e.condition ? lc(e.condition.text).trim().replace(/\.$/, '') : '';
+    if (sn.test(w) && /^destroy target /.test(w) && ct === 'if another permanent with the same name is on the battlefield') w = w.replace(sn, ''); }
   // e3 (Twinstrike): "Hellbent — Destroy those creatures instead if you have no cards in hand" filed under the branch of that condition: the
   // branch decides it (runList's instead replaces the damage before it)
   { const tm = /^(destroy (?:that creature|those creatures) instead) (if [^,]+)$/.exec(w); if (tm && lc(at).includes(tm[0])) { w = tm[1]; rd.branchLead = true; } }
