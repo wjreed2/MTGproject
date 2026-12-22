@@ -13671,6 +13671,8 @@ function restrictOnce(g, e, ctx, rd) {
         if (!own) return false;
         ban.only = own; ban.opps = false; ban.name = ref.def.name;
       }
+      // e3e415 (Comply): "… can't cast spells with the chosen name": the name this spell chose before it (ctx.chosenName, choose)
+      if (/^with the chosen name$/.test(String(f.text || '').toLowerCase().trim())) { if (!ctx.chosenName) return false; ban.name = ctx.chosenName; }
       // T326 (Living Breakthrough): "… with the same mana value as that spell": the spell this cast trigger is about (its mana value on the stack, 202.3e)
       if (/^with the same mana value as that spell$/.test(String(f.text || '').toLowerCase().trim())) {
         const L = ctx.evt && ctx.evt.castLog, sp = ctx.evt && ctx.evt.obj;

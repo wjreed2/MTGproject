@@ -969,7 +969,7 @@ function onceOf(e, a, at, t, def) {
       // by its class instead: the unread is dropped for it below)
       const kinds = /^(?:non)?(?:creature|artifact|enchantment|instant|sorcery|planeswalker|land)(?: (?:or|and) (?:non)?(?:creature|artifact|enchantment|instant|sorcery|planeswalker))*(?: spells?)?$/;
       const known = !ot || kinds.test(ot.split(';')[0].trim()) || /^defending player$/.test(ot) || /^(?:spells )?from anywhere other than their hands?$/.test(ot)
-        || (/^with the same name as that creature$/.test(ot) && e.target && e.target.who === 'owner') || /^additional spells$/.test(ot)
+        || (/^with the same name as that creature$/.test(ot) && e.target && e.target.who === 'owner') || /^additional spells$/.test(ot) || (/^with the chosen name$/.test(ot) && /\bchoose a card name\b/.test(lc(at)))   // (e3e415 Comply: the name the spell chose, effects.js ban.name)
         || (/^with the same mana value as that spell$/.test(ot) && /^whenever you cast a spell, your opponents can'?t cast spells with the same mana value as that spell until your next turn\.?$/.test(lc(at).trim()));   // T326 (Living Breakthrough)
       // T326 (Azor, the Lawbringer): "each opponent can't cast instant or sorcery spells during that player's next turn": each
       // opponent, for their own next turn only (effects.js ban.nextOf, Table#_beginTurn); the data's condition is those words

@@ -3925,6 +3925,17 @@ row("Meletis Charlatan aimed at op's Divination: op copies it and draws four", (
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Comply (Failure // Comply) from my graveyard naming Shock: op can't cast Shock until my next turn; Divination still can", () => {
+  const H = mk({ me: ['Failure // Comply'], op: ['Shock', 'Divination'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  H.put('me:Failure // Comply', 'graveyard'); const sh = H.put('op:Shock', 'hand'), dv = H.put('op:Divination', 'hand'); H.settle();
+  g.pilot.chooseCardName = () => 'Shock';
+  check('Comply cast from the graveyard', !!H.cast('me:Failure // Comply', { mode: 'back', from: 'graveyard', pool: ['W'] })); H.settle();
+  og.you.pool = ['R', 'U', 'C', 'C']; H.t.active = og;
+  check('Shock banned, Divination not', !og.castable(sh, 'hand') && !!og.castable(dv, 'hand'), H.log(/Comply|name/, 4));
+  og.you.pool = [];
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
