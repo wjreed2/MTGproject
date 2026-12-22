@@ -728,6 +728,10 @@ function classify(e, rd, w, at, def, a) {
       const AMT = require('./amount').read({ kind: 'variable', formula: hm[3] });
       if (AMT && !AMT.unread) { rd.form = 'hand_gy_mv'; rd.may = !!hm[1] || undefined; rd.kind = hm[2]; rd.cap = hm[3]; rd.to = 'battlefield'; rd.control = 'you';
         if (hm[4]) { rd.withCounters = true; rd.counters = { '+1/+1': ({ a: 1, an: 1, one: 1, two: 2, three: 3 })[hm[4]] }; } return; } } }
+  // trip3 (Swift Warkite): "you may put a creature card with mana value 3 or less from your hand or graveyard onto the battlefield": a
+  // fixed cap (effects.js 'hand_gy_mv')
+  { const hm = /^(you may )?put an? (creature|artifact|enchantment|permanent) card with mana value (\d+) or less from your (?:hand or graveyard|graveyard or hand) onto the battlefield$/.exec(w);
+    if (hm) { rd.form = 'hand_gy_mv'; rd.may = !!hm[1] || undefined; rd.kind = hm[2]; rd.cap = hm[3]; rd.to = 'battlefield'; rd.control = 'you'; return; } }
   // e3 (Next of Kin): "When enchanted creature dies, you may put a creature card you own with lesser mana value from your hand or from
   // the command zone onto the battlefield": one creature card of yours in either zone with mana value less than the dead creature's
   { const hm = /^(you may )?put a creature card you own with lesser mana value from your hand or from the command zone onto the battlefield$/.exec(w);

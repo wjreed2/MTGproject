@@ -548,6 +548,10 @@ function interpretText(text) {
   eat(/\battacking or blocking\b/g, (g, o) => !!o.attacking || (!!o.blocking && !!g.table && !!g.table.active && o.blocking === g.table.active.turnKey && !!g.table.active.combat));
   // T158: "target unblocked attacking creature" (Curtain of Light, Trap Runner): an attacker with no block-map entry (509.1h)
   eat(/\bunblocked attacking\b/g, (g, o) => { const h = o.home || g; return !!o.attacking && !(h.combat && h.combat.blocked && h.combat.blocked.has(o)); });
+  // trip3 (Gossamer Chains): "target unblocked creature": an attacking creature no blocker was declared for
+  eat(/\bunblocked\b/g, (g, o) => { const h = o.home || g; return !!o.attacking && !(h.combat && h.combat.blocked && h.combat.blocked.has(o)); });
+  // trip3 (Sacred Excavation): "cards with cycling": any cycling keyword (typecycling and landcycling count, 702.29)
+  eat(/\bwith cycling\b/g, (g, o) => [...((o.def && o.def.keywords) || new Map()).keys()].some(k => /cycling$/.test(k)));
   // T326: "another target nonattacking creature you control" (Spider-Man, To the Rescue): not attacking (before "attacking")
   eat(/\bnon-?attacking\b/g, (g, o) => !o.attacking);
   eat(/\battacking\b/g, (g, o) => !!o.attacking);
@@ -2032,6 +2036,9 @@ function quantity0(g, n, ctx, dflt) {
   if (/for each time it has attacked this turn$/.test(f.trim())) { const o = (ctx && ctx.obj) || null; return o ? (o.attackedKey === g.turnKey ? o.attacksTurn || 0 : 0) : 0; }
   // Tarmogoyf, Nighthawk Scavenger: the card types among the cards in every / each opponent's graveyard
   { const tm = /card types among cards in (all|your opponents'?) graveyards/.exec(f); if (tm) { const gs = (g.table ? g.table.games : [g]).filter(h => tm[1] === 'all' || h !== g); return new Set(gs.flatMap(h => h.you.graveyard).flatMap(o => [...o.def.types])).size; } }
+  // trip3 (Command Chair): "X is the greatest mana value among commanders you control": commanders on the battlefield under your
+  // control (none: 0)
+  if (/^(?:x,? where x is )?the greatest mana value among commanders you control$/.test(f.trim().replace(/\.$/, ''))) { const h = (src && src.home) || g; return Math.max(0, ...h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o.isCommander && (o.home || h) === h).map(o => o.def.mv || 0)); }
   // "the greatest mana value among your commanders" (Cactus Preserve, Majestic Genesis): the commanders you own, wherever they are
   if (/^(?:x, where x is )?the greatest mana value among your commanders$/.test(f.trim().replace(/\.$/, ''))) { const h = (src && src.home) || g; return Math.max(0, ...[h.commander, h.commander2].filter(Boolean).map(o => { const d = o.frontDef || (o.shape ? o.shape.def0 : o.def); return d.mv || 0; })); }
   if (/card types among cards in your graveyard/.test(f)) return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size;
@@ -2187,6 +2194,9 @@ function quantity0(g, n, ctx, dflt) {
       return os.filter(o => hasSub(g, o, String(t).toLowerCase()) || !!o.def.changeling).length * (cm[1] ? +cm[1] : 1);
     } }
   {
+    // trip3 (Urabrask's Anointer): "X is the number of permanents you control with oil counters on them": a counter kind on any permanent
+    { const pm = /^(?:x,? (?:where x is )?)?the number of permanents you control with (?:an? |one or more )?([a-z0-9+\/-]+) counters? on (?:it|them)\.?$/.exec(f.trim());
+      if (pm) return g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && ((o.counters || {})[pm[1]] || 0) > 0).length; }
     // "4 life for each creature you control with power 4 or greater", "+1/+1 for each land you control", "the number of Forests you control"
     const gm = /(?:^|\b)(?:(\d+) (?:life |damage )?)?(?:for each|the number of|equal to the number of|x is the number of) (.+?) you control(?: with power (\d+) or greater)?(?: and (?:each )?(.+?) card in your graveyard)?\.?$/.exec(f.trim());
     if (gm && !/attached|that share|among|counter/.test(gm[2])) {
