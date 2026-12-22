@@ -268,6 +268,8 @@ function modeCount(g, e, ctx) {
   if (rd.maxPaid) max = Math.min(n, Math.max(0, (ctx && ctx.amount) | 0));   // e2 (Tranquil Frillback): up to the times paid
   if (rd.maxQ) { max = Math.min(n, Math.max(0, F.quantity(g, rd.maxQ, ctx, 0) || 0)); min = 0; }   // T326 (Bumi): up to X, X counted now
   if (rd.maxSpellModes) { const o = ctx && ctx.evt && ctx.evt.obj; max = Math.min(n, Math.max(0, (o && o.castModes) | 0)); min = 0; }   // c5c34c (Riku of Many Paths)   // e2 (Tranquil Frillback): up to the times paid
+  // e3 (The Ruinous Wrecking Crew): up to X, X paid as the permanent was cast
+  if (rd.maxXPaid) { max = Math.min(n, Math.max(0, (ctx && ctx.src && ctx.src.xPaid) | 0)); min = 0; }
   if (rd.xExact) { const x = Math.max(0, (ctx && (ctx.x ?? (ctx.src && ctx.src.xPaid))) || 0); min = max = rd.repeat ? x : Math.min(n, x); }
   return { min: Math.min(min, max), max, free };
 }

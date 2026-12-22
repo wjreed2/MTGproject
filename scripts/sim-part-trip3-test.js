@@ -4047,6 +4047,19 @@ row('Invoke the Ancients', () => {
   check('Invoke the Ancients: the counter grants its keyword', toks.every((o, i) => g.hasKw(o, kinds[i][0])), kinds);
   check('Invoke the Ancients: no gaps', H.skips().length === 0, H.skips());
 });
+console.log('The Ruinous Wrecking Crew: "When ~ enters, choose up to X" — up to X modes, X as it was cast');
+row('The Ruinous Wrecking Crew', () => {
+  for (const [pool, x] of [['BR', 0], ['BRR', 1], ['BRRRRRRRR', 7]]) {
+    const H = mk({ me: ['The Ruinous Wrecking Crew', 'Hill Giant'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    H.put('me:The Ruinous Wrecking Crew', 'hand'); H.cast('me:The Ruinous Wrecking Crew', { pool });
+    const o = g.bf.find(y => y.def.name === 'The Ruinous Wrecking Crew');
+    const m = (H.log(/choosing modes? ([\d, and]+) of 4/)[0] || '').replace(/.* of 4.*/, s => s).match(/choosing modes? ([\d, and]+?) of 4/);
+    const picked = m ? m[1].split(/,| and /).filter(t => t.trim()).length : 0;
+    check('Wrecking Crew X=' + x + ': X +1/+1 counters (a 0/0: X=0 dies)', x === 0 ? !o : !!o && o.xPaid === x && ((o.counters || {})['+1/+1'] | 0) === x, [o && o.xPaid, o && o.counters]);
+    check('Wrecking Crew X=' + x + ': at most X modes (and some when X > 0)', picked <= Math.min(x, 4) && (x === 0 || picked > 0), [picked, H.log(/mode/)]);
+    check('Wrecking Crew X=' + x + ': no gaps', H.skips().length === 0, H.skips());
+  }
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
