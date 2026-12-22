@@ -254,7 +254,8 @@ function classify(e, rd, w0, a) {
       else if (/^its controller is poisoned$/.test(t)) rd.onlyIf = { poisoned: true };
       else if (/^you control more creatures than that spell'?s controller$/.test(t)) rd.onlyIf = { moreCreatures: true };
       else if (/^its mana value is less than or equal to the greatest mana value among permanents you control$/.test(t)) rd.onlyIf = { mvLeBest: true };
-      else if (/^it shares a colou?r with a creature you control$/.test(t)) rd.onlyIf = { shareYourCreature: true };   // trip3 (Jaded Response: effects.js onlyIfWhy)
+      else if (/^it shares a colou?r with a creature you control$/.test(t)) rd.onlyIf = { shareYourCreature: true };
+      else if (/^it was kicked$/.test(t)) rd.onlyIf = { kicked: true };   // e3 (Ertai's Trickery: effects.js onlyIfWhy)   // trip3 (Jaded Response: effects.js onlyIfWhy)
       else return unread('if ' + t);
       if (lc(e.condition && e.condition.text).trim().replace(/[.,]$/, '') === 'if ' + t) rd.condRead = true;   // T326 batch 11: the data's condition is this check (runList leaves it to onlyIf)
       rest = rest.slice(0, c.index);
@@ -275,6 +276,7 @@ function classify(e, rd, w0, a) {
   if (xIs) { if (!rd.mv || rd.mv.n !== 'x') return unread(w0); rd.mv.n = { q: amt(xIs) }; }
   rest = rest.replace(/ with \{x\} in its mana cost$/, () => { rd.hasX = true; return ''; });
   rest = rest.replace(/ \[?that wasn'?t cast from its owner'?s hand\]?$/, () => { rd.notFromHand = true; return ''; });
+  rest = rest.replace(/ cast from a graveyard$/, () => { rd.fromGy = true; return ''; });   // e3 (Laquatus's Disdain): effects.js csFits
   // T326: "Counter target spell with the chosen name" (Declaration of Naught: "As this enchantment enters, choose a card name"):
   // the name this permanent chose (obj.chosenName; effects.js csFits)
   rest = rest.replace(/ with the chosen name$/, () => { rd.chosenName = true; return ''; });
@@ -285,7 +287,7 @@ function classify(e, rd, w0, a) {
     if (t) { const v = AIMS[t[1]]; if (!v) return unread(w0); rd.aimsAt = [].concat(v); rest = rest.slice(0, t.index); } }
   if (/\b(?:that|which|whose|with|without|cast|wasn'?t|named|of the chosen|chosen)\b/.test(rest)) return unread(w0);
   if (!nounList(rest.trim(), rd)) return unread(w0);
-  if (!rd.spells && (rd.mv || rd.ptMax != null || rd.aimsAt || rd.onlyIf || rd.hasX || rd.notFromHand || rd.chosenName || rd.secondTurn)) return unread(w0);
+  if (!rd.spells && (rd.mv || rd.ptMax != null || rd.aimsAt || rd.onlyIf || rd.hasX || rd.notFromHand || rd.fromGy || rd.chosenName || rd.secondTurn)) return unread(w0);
   return set('target');
 }
 

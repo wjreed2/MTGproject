@@ -420,6 +420,9 @@ function readAbility(a, def) {
   if (a && /\bbecomes the colou?r or colou?rs of your choice\b/i.test(String(a.text || ''))) a = Object.assign({}, a, { text: String(a.text).replace(/\bbecomes the colou?r or colou?rs of your choice\b/i, 'becomes the color of your choice') });
   if (a.kind === 'static' && EQUIP_MV.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
     if (ct.length === 1) { put(ct[0], { form: 'shape', scope: { k: 'each', filter: { types: ['artifact'], text: 'noncreature, non-Equipment', all: null }, other: false }, dur: { k: 'static' }, sp: { subs: { add: ['equipment'], kind: 'artifact' }, equipMv: true, harm: false, quoted: null }, _t: (a.text || '').length }); return; } }
+  // e3 (Melting): "All lands are no longer snow." a static shape on every land: the snow supertype lost (layers.js sp.supers lose)
+  if (a.kind === 'static' && /^all lands are no longer snow\.?(?: \(the snow supertype is removed\.?\))?$/.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
+    if (ct.length === 1) { put(ct[0], { form: 'shape', scope: { k: 'each', filter: { types: ['land'], all: null }, other: false }, dur: { k: 'static' }, sp: { supers: { lose: ['snow'] }, harm: false, quoted: null }, _t: (a.text || '').length }); return; } }
   // (e3 Dominating Licid: a cost of several symbols, "{1}{U}{U}, {T}:")
   // trip3 (Tempting Licid; the Licids, Tempest): "{G}, {T}: This creature loses this ability and becomes an Aura enchantment with enchant
   // creature. Attach it to target creature. You may pay {G} to end this effect.": the creature becomes an Aura (cards.js licidForm,

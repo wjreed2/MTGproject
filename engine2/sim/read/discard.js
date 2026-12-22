@@ -381,7 +381,11 @@ function classify(e, rd, w0, at, def, a) {
   { const pm = /^you may pay ((?:\{[0-9wubrgc]\})+) and (discard (?:a|one|two) cards?)$/.exec(w); if (pm) {
       // (only as the first step of the branch the words open: Wolf of Devil's Breach's flat list has no "if you do" gate for what follows)
       const br = a && (a.effects || []).find(b => b && b.op === 'branch' && Array.isArray(b.sub) && b.sub[0] === e && b.sub.length >= 2 && b.condition && /^you may pay /i.test(String(b.condition.text || '')));
-      if (!br) return unread(w);
+      // e3e415 (Wolf of Devil's Breach): a flat list, the step after it gated "if you do": this step asks its own "may" (effects.js payFlat)
+      const es = a && Array.isArray(a.effects) ? a.effects : [], nx = es[es.indexOf(e) + 1];
+      const flat = !br && es.indexOf(e) >= 0 && nx && nx.condition && /^if you do$/i.test(String(nx.condition.text || '').trim());
+      if (!br && !flat) return unread(w);
+      if (flat) rd.payFlat = true;
       rd.payFirst = pm[1].toUpperCase(); w = 'you ' + pm[2]; } }
   // T326 (Blim, Comedic Genius): "then each player loses life and discards cards equal to …": the life is the ability's lose_life
   // (the same amount); the discard is the rest

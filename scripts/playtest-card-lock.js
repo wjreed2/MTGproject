@@ -224,7 +224,7 @@ function useGaps(def) {
     const walk = effs => { let prev = null; for (const e of effs || []) { if (!e || !e.op) continue;
       const c = e.condition, wl = wayLater(c, prev); prev = e;
       if (spellStatic(a) && !e.rd) unreadBy(e, a, def);   // (D1e: a part reader's rd.form 'by': another part's code does it, condition and all: Anger of the Gods)
-      if (e.op !== 'branch' && !paidTimes(e, a) && !e.rdBy && !(e.rd && e.rd.form === 'by') && !(spellStatic(a) && COST_OPS.has(e.op)) && !(c && c.text && kwCost(c.text)) && !(def.awakenN && require('../engine2/sim/cards').awakenClause(e)) && c && c.text && !stationCond(c) && !wl && !stepOnly(c, a) && !levelBand(c) && unlessAsked(e, c) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
+      if (e.op !== 'branch' && !paidTimes(e, a) && !e.rdBy && !(e.rd && e.rd.form === 'by') && !(spellStatic(a) && COST_OPS.has(e.op)) && !(c && c.text && kwCost(c.text)) && !(def.awakenN && require('../engine2/sim/cards').awakenClause(e)) && c && c.text && !stationCond(c) && !wl && !stepOnly(c, a) && !levelBand(c) && unlessAsked(e, c) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated', abilityText: a.text || '' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated', abilityText: a.text || '' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });   // (t326 Nalathni Dragon: the ability's own text, as Game#activate's ctx has it: filter.js act_times finds its count by it)
       for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
       if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
     walk(a.effects);
@@ -1179,11 +1179,13 @@ async function catalog() {
       const isTop2 = TOP2 > 0 && (rank.get(d.name) || 99999) <= TOP2; if (isTop2) top2++;   // CATALOG_TOP2: a second, wider window (the tracker's top 20,000)
       const ps = partsOf(d); if (!ps.size) noParts++;
       const missing = [...ps].filter(p => !vp.has(p));
+      if (process.env.CATALOG_LIST_FILE) { const st = !missing.length ? cleanState(d, vp, flagged, readingKnown) : null; if (missing.length || st !== 'verified') (global.__unver = global.__unver || []).push({ name: d.name, rank: rank.get(d.name) || 99999, missing, state: st }); }   // the cards not VERIFIED, by rank, for splitting the work
       if (!missing.length) { allParts++; if (cleanState(d, vp, flagged, readingKnown) === 'verified') { const pg = playGap(d); if (pg) { playFlag.push([d.name, rank.get(d.name) || 99999, pg]); if (isTop) topPlayFlag++; } else { verified++; if (isTop) topVerified++; if (isTop2) top2Verified++; } } }
       else if (missing.length === 1) blocking.set(missing[0], (blocking.get(missing[0]) || 0) + 1);
       else if (missing.length === 2 && process.env.CATALOG_PAIRS) { const k = missing.sort().join(' + '); (global.__pairs = global.__pairs || new Map()).set(k, (global.__pairs.get(k) || 0) + 1); }   // K5: pairs of missing parts (CATALOG_PAIRS=1)
     }
   }
+  if (process.env.CATALOG_LIST_FILE) fs.writeFileSync(process.env.CATALOG_LIST_FILE, JSON.stringify((global.__unver || []).sort((a, b) => a.rank - b.rank), null, 1));
   await db.end();
   console.log(`${n} Commander-legal cards with card data; verified parts: ${vp.size ? [...vp].sort().join(', ') : 'none yet'}`);
   console.log(`every part verified: ${allParts} cards (${noParts} of them use no part at all: no abilities and no keywords)`);
