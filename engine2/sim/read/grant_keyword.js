@@ -128,6 +128,9 @@ function read(e, a, def) {
   // K8b: "Creatures you control gain <kw> until end of turn." with no subject in the data (Unbreakable Formation) granted to
   // nothing at all: its subject is every creature its controller controls.
   if (!e.target && /^creatures you control gain [a-z ,]+ until end of turn\.?$/i.test(text)) e.target = { who: 'you', object: { types: ['creature'], controller: 'you', all: true } };
+  // c5 (Phalanx Formation): "Any number of target creatures each gain double strike until end of turn." with no words of its own in the
+  // data: its ability's words, so it is targeted (effects.js isTargeted) and takes as many as strive paid for (ownTargets)
+  if (!e.text && a && (a.effects || []).length === 1 && /^any number of target creatures each gain [a-z ]+ until end of turn\.?$/i.test(at)) e.text = a.text;
   // the data may name the quality inside the keyword ("protection from white": Strength of Lunacy): keyword + parameter
   const pq = /^protection (from .+)$/i.exec(norm(e.keyword)) && !norm(e.keyword_param) ? /^protection (from .+)$/i.exec(norm(e.keyword)) : null;
   const raw = pq ? 'protection' : norm(e.keyword).toLowerCase();

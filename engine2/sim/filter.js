@@ -3161,7 +3161,7 @@ function evalRd(g, rd, ctx, src) {
       const h = p ? (p.game || (p.you ? p : null)) : (rd.spells0 && myTurn(g) ? g : null);   // (P33d Impatience: "each player's end step" on your own turn is about you)
       if (!h) return false;                                  // no player the trigger is about: nothing to be true of
       if (rd.is === 'monarch') return !!h.you.monarch;
-      if (rd.spells0) return (h.you.spellsThisTurn || 0) === 0;   // P33d (Impatience)
+      if (rd.spells0) return ((rd.creature ? h.you.creatureSpellsThisTurn : h.you.spellsThisTurn) || 0) === 0;   // (c5: Predatory Advantage, creature spells)   // P33d (Impatience)
       if (rd.lostLt != null) return h.lostThisTurn() < rd.lostLt;
       if (rd.lostAny) return h.lostThisTurn() > 0;   // T326 (Thought-Stalker Warlock)   // T191: "if that player lost less than 8 life this turn" (Lolth's emblem)
       if (rd.is === 'poisoned') return (h.you.poison || p.poison || 0) > 0;

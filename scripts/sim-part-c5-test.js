@@ -3575,5 +3575,51 @@ row("Eelectrocute: cast from hand at Hill Giant: 2 damage, to the graveyard as u
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Predatory Advantage: at the beginning of each opponent's end step, if that player didn't cast a creature spell this turn, create a 2/2 green Lizard");
+function pa(cast) {
+  const H = mk({ me: ['Predatory Advantage', 'Forest x20'], op: ['Grizzly Bears', 'Divination', 'Island x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  H.put('me:Predatory Advantage'); H.settle();
+  if (cast) H.put('op:' + cast, 'hand');
+  H.turn('op', cast ? { main1: () => { H.cast('op:' + cast, { keepTurn: true }); H.settle(); } } : {});
+  return { H, g, op, liz: () => g.bf.filter(o => o.def.name === 'Lizard' || (o.isToken && /lizard/i.test((o.def.subtypes || []).join(' ')))) };
+}
+row("Predatory Advantage: op casts nothing: a 2/2 green Lizard at op's end step", () => {
+  const { H, liz } = pa(null);
+  check('one Lizard, 2/2', liz().length === 1 && H.pt('me:' + liz()[0].def.name) === '2/2', [H.bf('me'), H.log(/Lizard|Predatory/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Predatory Advantage: op casts Grizzly Bears: no Lizard", () => {
+  const { H, liz } = pa('Grizzly Bears');
+  check('Grizzly Bears was cast', H.log(/cast Grizzly Bears/).length >= 1, H.log(/Grizzly/, 3));
+  check('no Lizard', liz().length === 0, H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Predatory Advantage: op casts only Divination (not a creature): a Lizard", () => {
+  const { H, liz } = pa('Divination');
+  check('Divination was cast; one Lizard', H.log(/cast Divination/).length >= 1 && liz().length === 1, [H.log(/Divination|Lizard/, 4), H.bf('me')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Phalanx Formation (strive {1}{W}): any number of target creatures each gain double strike until end of turn");
+function px(pool) {
+  const H = mk({ me: ['Phalanx Formation', 'Grizzly Bears', 'Hill Giant', 'Elite Vanguard', 'Plains x20'], op: ['Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const bs = ['Grizzly Bears', 'Hill Giant', 'Elite Vanguard'].map(n => H.put('me:' + n));
+  H.put('me:Phalanx Formation', 'hand');
+  H.cast('me:Phalanx Formation', { pool });
+  return { H, g, bs, ds: () => bs.filter(o => [...g.chars(o).keywords].includes('double strike')).length };
+}
+row("Phalanx Formation: {2}{W} only: one of Grizzly Bears, Hill Giant, Elite Vanguard gains double strike", () => {
+  const { H, ds } = px(['W', 'C', 'C']);
+  check('exactly one has double strike', ds() === 1, [ds(), H.log(/Phalanx|double/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Phalanx Formation: {2}{W} plus {1}{W}{1}{W}: all three gain double strike", () => {
+  const { H, ds } = px(['W', 'C', 'C', 'W', 'C', 'W', 'C']);
+  check('three have double strike', ds() === 3, [ds(), H.log(/Phalanx|double/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
