@@ -6729,5 +6729,47 @@ row("Captain Benjamin Sisko: activate with Sisko the only Officer: exile five; S
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Chaos Moon: each upkeep count the permanents; odd: red creatures +1/+1 and Mountains add an additional {R} this turn; even: red creatures -1/-1 and Mountains make {C} instead");
+const cmSetup = (H, odd) => {
+  const g = H.G('me');
+  H.put('me:Chaos Moon'); const gob = H.put('me:Raging Goblin'); const m = H.put('me:Mountain'), f = H.put('me:Forest');
+  const n = () => H.t.games.reduce((s, h) => s + h.bf.filter(o => o.zone === 'battlefield').length, 0);
+  if ((n() % 2 === 1) !== odd) H.put('me:Mountain');
+  return { g, gob, m, f, n: n() };
+};
+row("Chaos Moon: an odd number of permanents at my upkeep: Raging Goblin 2/2, my Mountain taps for {R}{R}, the Forest for {G}", () => {
+  const H = mk({ me: ['Chaos Moon', 'Raging Goblin', 'Mountain x10', 'Forest x10'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const { g, gob, m, f, n } = cmSetup(H, true);
+  let pt = null, mu = null, fu = null, av = null;
+  H.turn('me', { main1: () => { const c = g.chars(gob); pt = [c.power, c.toughness]; const src = g.sources(); mu = src.filter(x => x.obj === m).map(x => x.units.join('')); fu = src.filter(x => x.obj === f).map(x => x.units.join('')); av = g.available(); } });
+  check('odd count', n % 2 === 1, n);
+  check('Raging Goblin 2/2', pt && pt[0] === 2 && pt[1] === 2, [pt, H.log(/Chaos Moon|until end of turn/i, 6)]);
+  check('Forest still {G}', fu && fu.length > 0 && fu.every(u => u === 'G'), fu);
+  check('Mountains add an additional {R}: available is lands + Mountains', av === g.bf.filter(o => g.isLandObj(o)).length + g.bf.filter(o => g.isLandObj(o) && o.def.name === 'Mountain').length, [av, mu]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Chaos Moon: an even number of permanents at my upkeep: Raging Goblin 0/0 dies, my Mountain taps for {C}, the Forest still {G}", () => {
+  const H = mk({ me: ['Chaos Moon', 'Raging Goblin', 'Mountain x10', 'Forest x10'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const { g, gob, m, f, n } = cmSetup(H, false);
+  let mu = null, fu = null, av = null;
+  H.turn('me', { main1: () => { const src = g.sources(); mu = src.filter(x => x.obj === m).map(x => x.units.join('')); fu = src.filter(x => x.obj === f).map(x => x.units.join('')); av = g.available(); } });
+  check('even count', n % 2 === 0, n);
+  check('Raging Goblin (1/1, -1/-1) died', gob.zone === 'graveyard', [gob.zone, H.log(/Chaos Moon|Goblin/i, 6)]);
+  check('my Mountain makes {C}', mu && mu.length > 0 && mu.every(u => u === 'C'), mu);
+  check('Forest still {G}', fu && fu.length > 0 && fu.every(u => u === 'G'), fu);
+  check('no extra mana', av === g.bf.filter(o => g.isLandObj(o)).length, av);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Chaos Moon: next turn the Mountain makes {R} again (an odd turn's bonus and an even turn's {C} last the turn only)", () => {
+  const H = mk({ me: ['Chaos Moon', 'Raging Goblin', 'Mountain x10', 'Forest x10'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const { g, m } = cmSetup(H, false);
+  H.turn('me', {});
+  const T = H.t, tid = T.turnId; T.turnId = () => 'later'; for (const h of T.games) h.dirty();
+  const mu = g.sources().filter(x => x.obj === m).map(x => x.units.join(''));
+  T.turnId = tid; for (const h of T.games) h.dirty();
+  check('Mountain {R} on a later turn', mu.length > 0 && mu.every(u => u === 'R'), mu);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

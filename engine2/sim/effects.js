@@ -9074,6 +9074,14 @@ const OPS = {
     switch (rd.form) {
       case 'in_shape': return ctx.announcing ? false : !!(ctx.shapeDid && ctx.shapeDid.size);   // T190: part of a change_type shape (layers.js)
       case 'by': return false;                                        // a copy's own words (Choreographed Sparks: copyStackSpell)
+      case 'mana_bonus_turn': {   // c5c34c (Chaos Moon, read/grant_ability.js): this turn's table-wide mana bonus (High Tide's: Game#manaBonuses)
+        if (ctx.announcing) return false;
+        const holder = g.table || g, tid = g.table ? g.table.turnId() : g.turnKey;
+        (holder.tempManaBonus = (holder.tempManaBonus || []).filter(x => x.until === tid)).push({ until: tid, home: g, name: cardName(ctx),
+          sp: { text: text, sub: rd.sub, whose: rd.whose, kind: 'fixed', units: [rd.unit], n: 1 } });
+        for (const h of g.table ? g.table.games : [g]) h.dirty();
+        g.note(`    until end of turn, ${rd.sub}s tapped for mana add an additional {${rd.unit}}`); return true;
+      }
       case 'aura_lose_kw': {   // T326 (Earthbind, read/grant_ability.js): the host loses the keyword while this Aura is attached to it
         if (ctx.announcing) return false;
         const au = ctx.src, host = au && au.zone === 'battlefield' ? au.attachedTo : null;
@@ -12756,6 +12764,13 @@ const OPS = {
       const T = g.table; (T.hexOkTurns = (T.hexOkTurns || []).filter(r => r.key === T.turnId())).push({ key: T.turnId(), by: g });
       g.note(`    until end of turn, hexproof doesn't stop ${g.name}'s spells and abilities`);
       return true;
+    }
+    if (rd.form === 'land_c_turn') {   // c5c34c (Chaos Moon, read/restriction.js): this turn, that basic land type's mana is {C} (Game#sources)
+      if (ctx.announcing) return false;
+      const T = g.table || g, k = g.table ? g.table.turnId() : g.turnKey;
+      (T.landManaTurns = (T.landManaTurns || []).filter(x => x.key === k)).push({ key: k, unit: 'C', sub: rd.sub });
+      for (const h of g.table ? g.table.games : [g]) h.dirty();
+      g.note(`    until end of turn, ${rd.sub}s tapped for mana produce colorless mana instead`); return true;
     }
     if (rd.form === 'land_colour_turn') {   // trip3 (Hall of Gemstone, read/restriction.js): the upkeep's player chooses a colour for this turn's land mana
       if (ctx.announcing) return false;

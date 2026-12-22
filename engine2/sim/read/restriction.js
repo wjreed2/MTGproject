@@ -756,6 +756,10 @@ function onResolution(e, at, ot, a) {
     for (const x of (a && a.effects) || []) if (x && x !== e && x.op === 'choose' && x.choice === 'color') { x.rdBy = 'restriction'; try { Object.defineProperty(x, 'rd', { value: { key: 'by:restriction', form: 'by', by: 'restriction' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* fixed */ } }
     return { form: 'land_colour_turn' };
   }
+  // c5c34c (Chaos Moon): "until end of turn, … if a player taps a Mountain for mana, that Mountain produces colorless mana instead of any
+  // other type": this turn's land mana replacement for that basic land type (effects.js 'land_c_turn'; Game#sources landManaTurns)
+  { const lc_ = /^if a player taps an? (forest|plains|island|swamp|mountain) for mana, that \1 produces colorless mana instead of any other type\.?$/i.exec(String(t || '').trim());
+    if (lc_ && e.duration === 'eot') return { form: 'land_c_turn', sub: lc_[1].toLowerCase() }; }
   if (/^the next time target creature adapts this turn, it adapts as though it had no \+1\/\+1 counters on it\.?$/i.test(t) && e.target && e.target.n_targets === 1) return { form: 'adapt_free' };
   // T36: "you choose which creatures block this combat and how those creatures block" (Odric, Master Tactician; 509.1 as
   // changed by the effect): Table#blockChooser, used by Table#declareBlocks for this combat's block declaration
