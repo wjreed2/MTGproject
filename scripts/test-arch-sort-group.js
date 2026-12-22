@@ -177,4 +177,41 @@ assert.strictEqual(_archGroupRows(rows), null);
     'a card with a role tag is not untagged under All tags');
 }
 
+// Choose tags: only ticked tags get a group; the choice is per deck.
+{
+  const store = new Map();
+  sandbox.localStorage = {
+    getItem: k => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: k => store.delete(k),
+  };
+  sandbox.activeDeckId = 'd1';
+  const cards = [
+    { name: 'Boss', isCommander: true, roleTags: ['Ramp'] },
+    { name: 'Sol Ring', roleTags: ['Ramp'], qty: 1 },
+    { name: 'Forest Friend', roleTags: ['Ramp', 'Card Draw'], qty: 2 },
+    { name: 'Swords', roleTags: ['Removal'], qty: 1 },
+    { name: 'Bear', roleTags: [] },
+  ];
+  const keys = () => Object.keys(_buildDeckGroups(cards, 'tag_pick'));
+
+  assert.deepStrictEqual([...sandbox._deckTagPickOptions({ cards })].map(o => `${o.label}:${o.count}`),
+    ['Card Draw:2', 'Ramp:3', 'Removal:1'], 'checklist offers mainboard tags with counts');
+  assert.deepStrictEqual(keys(), ['Commander', 'Card Draw', 'Ramp', 'Removal', 'Untagged'],
+    'never narrowed shows every tag');
+
+  sandbox._setDeckPickedTagKeys('d1', ['ramp']);
+  const groups = _buildDeckGroups(cards, 'tag_pick');
+  assert.deepStrictEqual(Object.keys(groups), ['Commander', 'Ramp', 'No chosen tag']);
+  assert.deepStrictEqual(names(groups['No chosen tag']), ['Swords', 'Bear'], 'no card drops out of the list');
+  assert.deepStrictEqual(JSON.parse(store.get('mtg_deck_group_tag_pick_d1')), ['ramp']);
+
+  sandbox._setDeckPickedTagKeys('d1', []);
+  assert.deepStrictEqual(keys(), ['Commander', 'No chosen tag'], 'None is not the same as All');
+  sandbox.activeDeckId = 'd2';
+  assert.ok(keys().includes('Removal'), 'another deck keeps its own choice');
+  sandbox._setDeckPickedTagKeys('d1', null);
+  assert.ok(!store.has('mtg_deck_group_tag_pick_d1'));
+}
+
 console.log('test-arch-sort-group: ok');

@@ -2616,7 +2616,7 @@ function _glassSelectSyncLabels() {
     // an anonymous flex item, which no rule can reach, and a long option ran
     // straight out of both sides of the trigger.
     btn.innerHTML = (prefix ? `<span class="glass-dd-prefix">${escapeHtml(prefix)}</span>` : '')
-      + `<span class="glass-dd-text">${escapeHtml(opt ? opt.text : '')}</span>${_GLASS_DD_CARET}`;
+      + `<span class="glass-dd-text">${escapeHtml(opt ? (opt.dataset.glassText || opt.text) : '')}</span>${_GLASS_DD_CARET}`;
     btn.disabled = sel.disabled;
   });
   const dirSel = document.getElementById('deckStackSortDirSelect');
@@ -2627,25 +2627,82 @@ function _glassSelectSyncLabels() {
   if (dirSel && dirBtn) dirBtn.textContent = dirSel.value === 'desc' ? '↓' : '↑';
 }
 
+const _GLASS_CHEVRON_RIGHT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px;flex-shrink:0" aria-hidden="true"><path d="M6 4 10 8 6 12"/></svg>';
+const _GLASS_CHEVRON_LEFT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px;flex-shrink:0" aria-hidden="true"><path d="M10 4 6 8 10 12"/></svg>';
+
+// Menu pages an option can open in place of closing the menu, named by the
+// option's data-glass-panel. Each fills `menu` below the back row.
+const _GLASS_MENU_PANELS = {
+  deckTagPick: _renderDeckTagPickPanel,
+};
+
 function _glassMenuOpen(sel, wrap) {
   const menu = document.createElement('div');
   menu.className = 'glass-menu';
-  for (const opt of sel.options) {
-    if (opt.hidden) continue;
+
+  const choose = opt => {
+    if (sel.value !== opt.value) {
+      sel.value = opt.value;
+      sel.dispatchEvent(new Event('change')); // runs the select's inline onchange
+    }
+    _glassSelectSyncLabels();
+  };
+  const addRow = (parent, text, selected, onClick) => {
     const item = document.createElement('button');
     item.type = 'button';
-    item.className = 'glass-menu-item' + (opt.value === sel.value ? ' selected' : '');
-    item.textContent = opt.text;
-    item.addEventListener('click', () => {
-      _glassMenuCloseAll();
-      if (sel.value !== opt.value) {
-        sel.value = opt.value;
-        sel.dispatchEvent(new Event('change')); // runs the select's inline onchange
+    item.className = 'glass-menu-item' + (selected ? ' selected' : '');
+    item.textContent = text;
+    item.addEventListener('click', onClick);
+    parent.appendChild(item);
+    return item;
+  };
+  // Moving between pages keeps the menu open, so the click must not reach the
+  // document listener that closes it.
+  const addPageRow = (text, selected, open) => {
+    const item = addRow(menu, text, selected, e => { e.stopPropagation(); open(); });
+    item.classList.add('glass-menu-item--drill');
+    item.insertAdjacentHTML('beforeend', _GLASS_CHEVRON_RIGHT);
+  };
+  const startPage = (backLabel, goBack) => {
+    menu.replaceChildren();
+    if (!backLabel) return;
+    const back = addRow(menu, backLabel, false, e => { e.stopPropagation(); goBack(); });
+    back.classList.add('glass-menu-item--back');
+    back.setAttribute('aria-label', `Back from ${backLabel}`);
+    back.insertAdjacentHTML('afterbegin', _GLASS_CHEVRON_LEFT);
+  };
+  const refit = () => { if (menu.isConnected) _glassMenuFit(menu, wrap); };
+
+  const showPanel = (opt, goBack) => {
+    startPage(opt.text, goBack);
+    _GLASS_MENU_PANELS[opt.dataset.glassPanel](menu);
+    refit();
+  };
+  // `parent` is the <select> for the first page, or one of its <optgroup>s.
+  const showPage = parent => {
+    startPage(parent === sel ? '' : parent.label, () => showPage(sel));
+    for (const node of parent.children) {
+      if (node.hidden) continue;
+      if (node.tagName === 'OPTGROUP') {
+        addPageRow(node.label, node.contains(sel.options[sel.selectedIndex]), () => showPage(node));
+      } else if (_GLASS_MENU_PANELS[node.dataset.glassPanel]) {
+        addPageRow(node.text, node.value === sel.value, () => {
+          choose(node);
+          showPanel(node, () => showPage(parent));
+        });
+      } else {
+        addRow(menu, node.text, node.value === sel.value, () => { _glassMenuCloseAll(); choose(node); });
       }
-      _glassSelectSyncLabels();
-    });
-    menu.appendChild(item);
-  }
+    }
+    refit();
+  };
+
+  // Open on the page holding the current choice, so changing it again is direct.
+  const current = sel.options[sel.selectedIndex];
+  const home = current && current.parentNode.tagName === 'OPTGROUP' ? current.parentNode : sel;
+  if (current && _GLASS_MENU_PANELS[current.dataset.glassPanel]) showPanel(current, () => showPage(home));
+  else showPage(home);
+
   // A menu inside a scrolling/clipping ancestor cannot just be absolutely
   // positioned: it grows that ancestor's scroll area instead of overlaying the
   // page. The collection's quick-filter row is `overflow-x: auto` (which makes
@@ -2660,6 +2717,49 @@ function _glassMenuOpen(sel, wrap) {
     wrap.appendChild(menu);
   }
   _glassMenuFit(menu, wrap);
+}
+
+/** Group → Tags → Choose tags: a checkbox per tag in the open deck. */
+function _renderDeckTagPickPanel(menu) {
+  const deck = getActiveDeck();
+  const options = _deckTagPickOptions(deck);
+  const body = document.createElement('div');
+  body.className = 'glass-menu-checks';
+  // Ticking several boxes in a row must not close the menu.
+  body.addEventListener('click', e => e.stopPropagation());
+  menu.appendChild(body);
+  if (!options.length) {
+    body.innerHTML = '<div class="glass-menu-empty">No tags in this deck yet</div>';
+    return;
+  }
+  const picked = _deckPickedTagKeys(deck.id);
+  body.innerHTML = `<div class="glass-menu-check-actions">
+      <button type="button" class="glass-menu-item" data-pick="all">All</button>
+      <button type="button" class="glass-menu-item" data-pick="none">None</button>
+    </div>`
+    + options.map(o => `<label class="glass-menu-item glass-menu-check">
+      <input type="checkbox" value="${escapeHtml(o.key)}"${!picked || picked.has(o.key) ? ' checked' : ''}>
+      <span class="glass-menu-check-label">${escapeHtml(o.label)}</span>
+      <span class="glass-menu-check-count">${o.count}</span>
+    </label>`).join('');
+  const apply = keys => {
+    _setDeckPickedTagKeys(deck.id, keys);
+    renderDeckList(deck);
+  };
+  const boxes = [...body.querySelectorAll('input[type="checkbox"]')];
+  body.addEventListener('change', e => {
+    // Start from the saved choice so a chosen tag whose cards are out of the
+    // deck right now is still chosen when they come back.
+    const next = new Set(_deckPickedTagKeys(deck.id) || options.map(o => o.key));
+    if (e.target.checked) next.add(e.target.value);
+    else next.delete(e.target.value);
+    apply(next);
+  });
+  body.querySelectorAll('[data-pick]').forEach(btn => btn.addEventListener('click', () => {
+    const all = btn.dataset.pick === 'all';
+    boxes.forEach(b => { b.checked = all; });
+    apply(all ? null : []);
+  }));
 }
 
 /** Nearest ancestor that would clip or scroll an absolutely-positioned child. */
@@ -2825,7 +2925,8 @@ if (typeof document !== 'undefined') {
 }
 
 function _isTagGroupByMode(groupBy) {
-  return groupBy === 'tag_all' || groupBy === 'tag_default' || groupBy === 'tag_primary' || groupBy === 'tag_secondary';
+  return groupBy === 'tag_all' || groupBy === 'tag_default' || groupBy === 'tag_primary' || groupBy === 'tag_secondary'
+    || groupBy === 'tag_pick';
 }
 
 /** Tags on a card used for deck-list grouping (includes disabled-for-deck tags). */
@@ -2876,7 +2977,61 @@ function _tagsOnCardForGroupTier(card, tier) {
     return [...new Set([...userTags, ...tieredDefaults])].filter(t => _tagMatchesDeckGroupTier(card, t, tier));
   }
   if (tier === 'tag_all') return _allTagsOnCard(card);
+  if (tier === 'tag_pick') {
+    const picked = _deckPickedTagKeys(typeof activeDeckId !== 'undefined' ? activeDeckId : null);
+    const tags = _allTagsOnCard(card);
+    return picked ? tags.filter(t => picked.has(_tagTierKey(t))) : tags;
+  }
   return userTags;
+}
+
+// ── Group → Tags → Choose tags ──────────────────────────────────────────────
+// Which tags get their own group, picked from a checklist. Remembered per deck
+// on this device. null means never narrowed: every tag shows, later ones too.
+const _deckTagPickCache = new Map();
+
+function _deckTagPickStorageKey(deckId) {
+  return `mtg_deck_group_tag_pick_${deckId || 'none'}`;
+}
+
+/** Set of chosen tag keys for a deck, or null when all tags are shown. */
+function _deckPickedTagKeys(deckId) {
+  const id = deckId || 'none';
+  if (_deckTagPickCache.has(id)) return _deckTagPickCache.get(id);
+  let picked = null;
+  try {
+    const parsed = JSON.parse(localStorage.getItem(_deckTagPickStorageKey(id)) || 'null');
+    if (Array.isArray(parsed)) picked = new Set(parsed.map(String));
+  } catch (_) { /* private mode / bad data: show everything */ }
+  _deckTagPickCache.set(id, picked);
+  return picked;
+}
+
+function _setDeckPickedTagKeys(deckId, keys) {
+  const id = deckId || 'none';
+  const picked = keys ? new Set(keys) : null;
+  _deckTagPickCache.set(id, picked);
+  try {
+    if (picked) localStorage.setItem(_deckTagPickStorageKey(id), JSON.stringify([...picked]));
+    else localStorage.removeItem(_deckTagPickStorageKey(id));
+  } catch (_) { /* private mode / quota: still applies for this visit */ }
+}
+
+/** Every tag on the deck's mainboard as { key, label, count }, A to Z. */
+function _deckTagPickOptions(deck) {
+  const byKey = new Map();
+  for (const card of (deck && deck.cards) || []) {
+    if (card.isCommander) continue; // always in its own group
+    const seen = new Set();
+    for (const t of _allTagsOnCard(card)) {
+      const key = _tagTierKey(t);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      if (!byKey.has(key)) byKey.set(key, { key, label: normalizeDeckTagName(t) || t, count: 0 });
+      byKey.get(key).count += Number(card.qty) || 1;
+    }
+  }
+  return [...byKey.values()].sort((a, b) => a.label.localeCompare(b.label));
 }
 
 let _deckListSearchDebounce = null;
@@ -3361,12 +3516,16 @@ function _deckTagGroupLeftoverLabel(groupBy) {
   if (groupBy === 'tag_default') return 'No default tag';
   if (groupBy === 'tag_primary') return 'No primary tag';
   if (groupBy === 'tag_secondary') return 'No secondary tag';
+  if (groupBy === 'tag_pick' && _deckPickedTagKeys(typeof activeDeckId !== 'undefined' ? activeDeckId : null)) {
+    return 'No chosen tag';
+  }
   return 'Untagged';
 }
 
 function _isDeckTagLeftoverLabel(key) {
   return key === 'Untagged' || key === 'No default tag'
-    || key === 'No primary tag' || key === 'No secondary tag';
+    || key === 'No primary tag' || key === 'No secondary tag'
+    || key === 'No chosen tag';
 }
 
 function _compareDeckTagGroupKeys(a, b) {

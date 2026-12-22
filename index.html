@@ -871,10 +871,13 @@
             <select id="deckGroupBySelect" class="deck-select" data-glass-label="Group" onchange="setDeckGroupBy(this.value)">
               <option value="type">Type</option>
               <option value="subtype">Subtype</option>
-              <option value="tag_all">All tags</option>
-              <option value="tag_default">Default tags</option>
-              <option value="tag_primary">Primary tags</option>
-              <option value="tag_secondary">Secondary tags</option>
+              <optgroup label="Tags">
+                <option value="tag_all">All tags</option>
+                <option value="tag_default">Default tags</option>
+                <option value="tag_primary">Primary tags</option>
+                <option value="tag_secondary">Secondary tags</option>
+                <option value="tag_pick" data-glass-panel="deckTagPick" data-glass-text="Chosen tags">Choose tags…</option>
+              </optgroup>
               <option value="color">Color</option>
               <option value="coloring">Coloring</option>
               <option value="cmc">Mana Value</option>
