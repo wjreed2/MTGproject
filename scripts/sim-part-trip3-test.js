@@ -3351,6 +3351,17 @@ row('Suncleanser: mode 1 strips op\'s Hill Giant and it gets no counters while S
   check('no gaps', H2.skips().length === 0, H2.skips());
 });
 
+row('Simic Guildmage: Holy Strength moves from my Gray Ogre to my Hill Giant; on op\'s lone creature it can\'t move to mine', () => {
+  for (const mine of [true, false]) {
+    const H = mk({ me: ['Simic Guildmage', 'Gray Ogre', 'Hill Giant', 'Holy Strength'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const sg = H.put('me:Simic Guildmage'); const go = H.put(mine ? 'me:Gray Ogre' : 'op:Gray Ogre'); const hg = H.put('me:Hill Giant'); const hs = H.put('me:Holy Strength'); hs.attachedTo = go; g.dirty(); H.G('op').dirty(); H.settle();
+    const rec = sg.def.activated.find(r => /attach target aura/i.test(String(r.a.text || ''))); g.you.pool.push('U', 'C');
+    const info = g.activatable(sg, rec); if (info) g.activate(sg, rec, info); g.you.pool.length = 0; H.settle();
+    check(mine ? 'moved onto Hill Giant' : 'stays on op\'s Gray Ogre', mine ? hs.attachedTo === hg : hs.attachedTo === go, [hs.attachedTo && hs.attachedTo.def.name, H.log(/./, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

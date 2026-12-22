@@ -9126,7 +9126,7 @@ const OPS = {
       const wk = rd.wKey || (rd.wKey = Object.freeze({ op: 'attach', part: 'wearer' }));
       const kindOk = o => rd.wKinds.some(k => (k === 'equipment' ? o.def.isEquipment : o.def.isAura)) && (!rd.wMv || rd.wMv.includes(o.def.mv || 0));   // (e2 wMv: Frodo, Determined Hero)
       const wPool = rd.wWhose === 'you' ? g.bf : g.bf.concat(g.foreignBf());
-      const onOk = o => rd.wOn !== 'your_creature' || !!(o.attachedTo && o.attachedTo.zone === 'battlefield' && (o.attachedTo.home || g) === g && g.isCreature(o.attachedTo));   // T65 (Halvar)
+      const onOk = o => rd.wOn === 'any' || rd.wOn === 'creature' ? !!(o.attachedTo && o.attachedTo.zone === 'battlefield' && (rd.wOn === 'any' || (o.attachedTo.home || g).isCreature(o.attachedTo))) : rd.wOn !== 'your_creature' || !!(o.attachedTo && o.attachedTo.zone === 'battlefield' && (o.attachedTo.home || g) === g && g.isCreature(o.attachedTo));   // T65 (Halvar)
       const wc = () => wPool.filter(o => o.zone === 'battlefield' && kindOk(o) && onOk(o) && legalTarget(g, o, ctx));
       const named = () => {
         if (rd.host === 'self') return ctx.src && ctx.src.zone === 'battlefield' ? ctx.src : null;
@@ -9136,7 +9136,9 @@ const OPS = {
         return rd.host === 'that' ? evo || last : last || evo || me;
       };
       const hPool = rd.whose === 'you' ? g.bf : g.bf.concat(g.foreignBf());
-      const hc = () => hPool.filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && (!rd.hq || o.attacking) && (!rd.hostSub || F.hasSub(o.home || g, o, rd.hostSub[0].toUpperCase() + rd.hostSub.slice(1)) || F.hasSub(o.home || g, o, rd.hostSub)) && legalTarget(g, o, ctx));
+      const anchorOf = () => { if (!rd.sameCtl) return null; const w = ((ctx.picked && ctx.picked.get(wk)) || [])[0]; return w && w.attachedTo && w.attachedTo.zone === 'battlefield' ? w.attachedTo : null; };   // e3 (Simic Guildmage)
+      const ctlOk = o => { if (!rd.sameCtl) return true; const an = anchorOf(); return !!an && o !== an && (o.home || g) === (an.home || g); };
+      const hc = () => hPool.filter(o => o.zone === 'battlefield' && (rd.hKind === 'permanent' || (o.home || g).isCreature(o)) && ctlOk(o) && (!rd.hq || o.attacking) && (!rd.hostSub || F.hasSub(o.home || g, o, rd.hostSub[0].toUpperCase() + rd.hostSub.slice(1)) || F.hasSub(o.home || g, o, rd.hostSub)) && legalTarget(g, o, ctx));
       const ws = chosen(g, wk, ctx, () => { const c = wc(); return c.length ? g.pilot.chooseWearers(g, c, rd.wN, { src: ctx.src, min: rd.upToW ? 0 : 1 }) : []; });
       if (ctx.announcing && ctx.announced) ctx.announced.add(wk);
       const hs = rd.host === 'target' ? chosen(g, e, ctx, () => { const c = hc(); return c.length ? g.pilot.chooseCreatures(g, c, 1, 'attach', ctx).slice(0, 1) : []; }) : null;

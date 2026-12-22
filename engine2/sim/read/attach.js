@@ -119,6 +119,9 @@ function readWords(s, def, a) {
   // T220: the target creature may be named by its creature type ("to target Rebel you control": Barret): hostSub
   // e2 (Frodo, Determined Hero): "target Equipment you control with mana value 2 or 3": wMv, the wearer's mana values
   let wMv = null; { const mv = / with mana value (\d+) or (\d+)(?= to )/.exec(s); if (mv && /^attach (?:up to one |any number of )?target (?:equipment|aura|aura or equipment) you control with mana value/.test(s)) { wMv = [+mv[1], +mv[2]]; s = s.replace(mv[0], ''); } }
+  // e3 (Simic Guildmage): "attach target Aura attached to a permanent to another permanent with the same controller": the Aura's
+  // present host is the anchor; the new host a target of that host's controller (wOn 'any', hKind, sameCtl)
+  if ((m = /^attach target aura attached to an? (permanent|creature) to another (permanent|creature) with the same controller$/.exec(s))) return { form: 'equip_to', wKinds: ['aura'], wWhose: 'any', wOn: m[1] === 'creature' ? 'creature' : 'any', wN: 1, upToW: false, host: 'target', upTo: false, whose: 'any', hq: null, hKind: m[2], sameCtl: true, may, gen: true };
   if ((m = /^attach (up to one |any number of )?target (equipment|aura|aura or equipment)( you control| attached to a creature you control)? to (?:(up to one )?target (attacking )?([a-z]+)( you control)?|(it|that creature|~|this creature|him|her))$/.exec(s))) {
     const hostSub = m[6] && m[6] !== 'creature' ? m[6] : null;
     if (hostSub && !require('./filter').isSub(hostSub)) return null;
