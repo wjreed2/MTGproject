@@ -712,7 +712,10 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // own, from the discard step before it (effects.js ctx.discardedBy), never below 0
   else if (/^(?:equal to )?(\d+) minus the number of cards they discarded this way$/.test(nf)) { rd.amount = 'minus_disc'; rd.minusOf = +RegExp.$1; }
   else if (/^(?:equal to )?its (power|toughness)$/.test(nf)) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
-  else if (/^(?:equal to )?its mana value$/.test(nf) && rd.from === 'aim') rd.amount = 'mv';   // T326: the target permanent dealing it (Enchanter's Bane): its mana value (202.3)
+  else if (/^(?:equal to )?its mana value$/.test(nf) && rd.from === 'aim') rd.amount = 'mv';
+  // e3e415 (Terminal Velocity's granted "When this permanent leaves the battlefield, it deals damage equal to its mana value to
+  // each creature"): the source dealing it, its own mana value (as it last existed, 608.2h: its card's)
+  else if (/^(?:damage )?(?:equal to )?its mana value$/.test(nf) && rd.from === 'self') rd.amount = 'mv';   // T326: the target permanent dealing it (Enchanter's Bane): its mana value (202.3)
   // P35b: "…each deal damage equal to their power" (Allies at Last, Tandem Takedown): each dealing creature its own power
   else if (/^(?:damage )?(?:equal to )?their (power|toughness)$/.test(nf) && (rd.from === 'aim_own' || rd.from === 'aim')) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
   // T170: "each <permanent> deals N damage": N from each source; a count in the data (the total) is not each one's amount (Missy)
@@ -905,6 +908,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   if (rd.to === 'aim' && rd.aim && rd.aim.creature && !rd.aim.player && /\bdeals damage equal to [^.]* to target creature\. if excess damage would be dealt to that creature this way, instead that damage is dealt to that creature'?s controller\b/.test(at)) rd.excess = 'controller';   // c5 (Megatron)
   if (/\bexcess damage is dealt to (?:that creature'?s|its) controller instead\b/.test(bw)) { rd.excess = 'controller'; if (/\bif the creature you control has trample\b/.test(bw)) rd.excessIf = 'trample'; }
   if (rd.from === 'aim_own' && rd.fromAim && o.controller === 'you' && rd.to === 'aim' && !rd.aim) delete rd.fromAim.filter;
+  // t326 (Lightmine Field): "Whenever one or more creatures attack, ~ deals damage to each of those creatures …": the attacking creatures
+  if (!rd.unread && rd.to === 'each' && rd.each && rd.each.perms && /^each of those creatures$/i.test(String(rd.each.perms.text || '').trim()) && /^whenever one or more creatures attack, /.test(at)) rd.each.perms = Object.assign({}, rd.each.perms, { text: 'attacking creatures' });
   // T326 (a silent misreading found, Shellshock): "For each opponent, choose up to one target creature that player controls. ~ deals
   // X damage to each of those creatures": the creatures chosen per opponent, not each opponent; no per-opponent damage targets yet
   // T326: read now: one target per opponent among that player's creatures, chosen as it goes on the stack (rd.to 'per_opp',

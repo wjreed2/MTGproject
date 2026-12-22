@@ -35,6 +35,9 @@ function interpretText(text) {
   eat(/\bfrom defending player'?s graveyard\b/g, (g, o, src, ref) => { const d = defendingGame(g, src, ref); return !!d && d !== 'many' && o.zone === 'graveyard' && (o.owner || o.home || g) === d; });
   // trip3 (Siege Dragon: "each creature without flying that player controls", filed as "…, controlled by defending player"): the
   // player the source attacks (defendingGame)
+  // trip3 (Fire Nation Salvagers: "… deal combat damage to a player, put target creature or Vehicle card from that player's graveyard onto
+  // the battlefield under your control"): "that player" is the one dealt damage, an opponent: a card in another player's graveyard
+  eat(/\s*from that player'?s graveyard$/g, (g, o, src) => o.zone === 'graveyard' && (o.owner || o.home || g) !== ((src && src.home) || g));
   eat(/,? controlled by defending player$/g, (g, o, src, ref) => { const d = defendingGame(g, src, ref); return !!d && d !== 'many' && (o.home || g) === d; });
   // trip3 (Slitherwisp): "another spell that has flash": read as "with flash" (a single keyword the card has)
   rest = rest.replace(/\bthat has (flash|flying|haste|trample|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike|cycling|convoke)$/, 'with $1');
@@ -285,6 +288,8 @@ function interpretText(text) {
     if (a === 'all') return b === 'all' || b.length > 0; if (b === 'all') return a.length > 0;
     return a.some(x => b.includes(x)); });
   eat(/\bwith no abilities\b/g, (g, o) => !hasAbilities(g, o));   // T326 (Jasmine Boreal of the Seven)
+  // trip3 (Bloodbond March): "all cards with the same name as that spell": the spell the event is about (ref)
+  eat(/\bwith the same name as that spell\b/g, (g, o, src, ref) => !!ref && !!ref.def && o.def.name === ref.def.name);
   eat(/\bwith the same name as that creature\b/g, (g, o, src) => !!src && o.def.name === src.def.name);   // Mirror Box: src is the creature pumped
   // T278: "target creature with the same name as this creature" (the quoted ability of a clone's exception, Evil Twin, Callidus
   // Assassin): the source's name as it is now, which is the copied name (707.2)
@@ -377,7 +382,7 @@ function interpretText(text) {
   eat(/\b(?:up to )?x target\b/g, null);   // "Tap X target creatures": the count is the effect's
   // trip3 (Dual Nature: "When this enchantment leaves the battlefield, exile all tokens created with this enchantment"): the tokens
   // this source made during its stint on the battlefield (the one just ended, once it has left: effects.js src_tokens)
-  eat(/^tokens created with (?:this (?:enchantment|artifact|permanent)|~)$/, (g, o, src) => {
+  eat(/^tokens created with (?:this (?:enchantment|artifact|permanent|creature)|it|~)$/, (g, o, src) => {   // (Arcane Artisan: "with it")
     if (!src || !o.isToken || o.madeBySrc !== src) return false;
     const was = src.zone === 'battlefield' ? src.moves || 0 : src.lki ? src.lki.moves - 1 : null;
     return was != null && o.madeBySrcMoves === was;
@@ -455,15 +460,22 @@ function interpretText(text) {
   eat(/\b(?:in your graveyard )?that you cycled or discarded this turn\b/g, (g, o) => { const h = o.home || g; return o.zone === 'graveyard' && o.discardKey != null && o.discardKey === (h.table ? h.table.turnId() : h.turnKey); });
   // c5c34c (The Master, Transcendent): "creature card in a graveyard that was milled this turn" (Game#mill obj.milledKey)
   eat(/\b(?:that|which) (?:were|was) milled this turn\b/g, (g, o) => { const h = o.home || g; return o.zone === 'graveyard' && o.milledKey != null && o.milledKey === h.turnKey; });
+  // t326 (Storrev, Devkarin Lich): "that wasn't put there this combat": not put into the graveyard during this combat (Game#move obj.gyCombat)
+  eat(/\b(?:that|which) (?:wasn'?t|was not|weren'?t) put there this combat\b/g, (g, o) => { const h = o.home || g, ag = h.table ? h.table.active : h, cb = ag && ag.combat; return o.zone === 'graveyard' && !(cb && o.gyCombat === cb); });
   eat(/\b(?:that|which) (?:were|was) put there (?:from anywhere )?this turn\b/g, (g, o) => { const h = o.home || g; return o.zone === 'graveyard' && o.gyKey != null && o.gyKey === (h.table ? h.table.turnId() : h.turnKey); });
   eat(/,? or (?:a )?cop(?:y|ies) (?:thereof|of (?:it|one|that spell))\b/g, null);
   // T217: "Equipment, instant, or sorcery card" (Thor, God of Thunder), "artifact, instant, or sorcery card": a card of ANY of the
   // listed card types / subtypes (the whole filter text is that list, one card)
-  { const lm = /^\s*(?:an? )?((?:[a-z]+, )+or [a-z]+) cards?\s*$/.exec(rest);
+  // (trip3 Relic Amulet: "an instant, sorcery, or Wizard spell": the same list of a spell)
+  { const lm = /^\s*(?:an? )?((?:[a-z]+, )+or [a-z]+) (?:cards?|spells?)\s*$/.exec(rest);
     const CT = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'instant', 'sorcery', 'battle', 'kindred'];
     const ws = lm ? lm[1].split(/,? or |, /).map(x => x.trim()).filter(Boolean) : [];
     if (lm && ws.length >= 3 && ws.every(x => CT.includes(x) || require('./read/filter').isSub(x))) {
       rest = ' '; preds.push((g, o) => ws.some(x => CT.includes(x) ? o.def.types.has(x) : (o.zone === 'battlefield' ? hasSub(g, o, x) : o.def.subLc.includes(x)))); } }
+  // trip3 (Airlift Chaplain): "a Plains card or a creature card with mana value 3 or less" (the whole filter text): one of a subtype or card
+  // type, or of the second card type with that mana value or less
+  { const am = /^\s*(?:an? )?([a-z]+) card or (?:an? )?(artifact|creature|enchantment|instant|sorcery|land|planeswalker) card with mana value (\d+) or less\s*$/.exec(rest);
+    if (am) { const w1 = am[1], t2 = am[2], n = +am[3]; rest = ' '; preds.push((g, o) => o.def.types.has(w1) || (o.def.subLc || []).includes(w1) || (o.def.types.has(t2) && (o.def.mv || 0) <= n)); } }
   // c5c34c (Opportunistic Dragon): "target Human or artifact an opponent controls": a subtype or a card type, either one (the
   // whole filter text is the two words; the controller is the data's)
   { const tm = /^\s*(?:an? )?([a-z]+) or ([a-z]+)\s*$/.exec(rest);
@@ -606,7 +618,7 @@ function interpretText(text) {
   // trip3 (Sacred Excavation): "cards with cycling": any cycling keyword (typecycling and landcycling count, 702.29)
   // trip3 (Halimar Tidecaller): "card with awaken"
   eat(/\bwith awaken\b/g, (g, o) => !!(o.def && o.def.keywords && o.def.keywords.has('awaken')));
-  eat(/\bwith cycling\b/g, (g, o) => [...((o.def && o.def.keywords) || new Map()).keys()].some(k => /cycling$/.test(k)));
+  eat(/\bwith (?:a )?cycling(?: abilit(?:y|ies))?\b/g, (g, o) => [...((o.def && o.def.keywords) || new Map()).keys()].some(k => /cycling$/.test(k)));
   // T326: "another target nonattacking creature you control" (Spider-Man, To the Rescue): not attacking (before "attacking")
   eat(/\bnon-?attacking\b/g, (g, o) => !o.attacking);
   eat(/\battacking\b/g, (g, o) => !!o.attacking);
@@ -755,6 +767,11 @@ function interpretText(text) {
   // trip3 (Donna Noble): "a creature it's paired with" (with the source itself named before it: the trigger's own "or")
   eat(/^(?:(?:a )?creature )?it'?s paired with$/g, (g, o, src) => !!src && !!src.pairedWith && o === require('./read/keyword').pairedMate(src));
   eat(/\b(this creature and the creature it'?s paired with|both creatures)\b/g, (g, o, src) => !!src && (o === src || (!!src.pairedWith && o === require('./read/keyword').pairedMate(src))));   // soulbond (K5: read/keyword.js pairedMate, 702.95e)
+  // t326 (Resplendent Marshal): "… that shares a creature type with the exiled card": the card this resolution exiled (T.runCtx.exiled,
+  // the last one); a changeling on either side shares every type
+  eat(/\s*\b(?:that )?shares a creature type with the exiled card\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx, ex = rc && rc.src === src && (rc.exiled || []).filter(x => x && x.def).slice(-1)[0];
+    if (!ex) return false; const ch = x => !!(x.def.keywords && x.def.keywords.has('changeling')); const a = ch(ex) ? 'all' : (ex.def.subLc || []), b = ch(o) ? 'all' : subsOf(o.home || g, o);
+    if (a === 'all') return b === 'all' || b.length > 0; if (b === 'all') return a.length > 0; return a.some(t => b.includes(t)); });
   // t326 (Ground Seal): the data's "Cards in graveyards" (zone graveyard): a card in any graveyard
   eat(/^cards in graveyards$/gi, (g, o) => o.zone === 'graveyard');
   // t326 (Bioshift): "onto another target creature with the same controller": the other targets this spell or ability has chosen
@@ -1532,7 +1549,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'chosenColoursOf') { const src = ctx && ctx.src, o = (ctx && ctx.evt && ctx.evt.obj) || (ctx && ctx.spell); if (!src || !src.chosenColors || !o || !o.def) return 0; const cs = o.def.colors || []; return src.chosenColors.filter(c => cs.includes(c)).length; }   // T326 day B (Tablet of the Guilds)
   if (r.what === 'stat' && r.of === 'target' && r.stat === 'mv') { let o = null; if (ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || []).find(y => y && y.def && !y.kind); if (x) { o = x; break; } } return o ? o.def.mv || 0 : null; }   // T326 (Fateful Handoff)
   if (r.what === 'enterLifePaid') return (ctx && ctx.src && ctx.src.enterLifePaid) || 0;   // T326 (Phyrexian Processor)
-  if (r.what === 'lostLifeStart') { const p = ctx && ctx.evt && ctx.evt.player; return p && p.lifeTurnStart != null ? Math.max(0, p.lifeTurnStart) : null; }   // T326 day D (Sengir)
+  if (r.what === 'lostLifeStart') { const p = ctx && ctx.evt && (ctx.evt.player || (ctx.evt.opp && ctx.evt.opp.game)); if (!p) return null; const v = p.lifeTurnStart != null ? p.lifeTurnStart : p.you && typeof p.you.life === 'number' ? p.you.life : null; return v == null ? null : Math.max(0, v); }   // (t326: no turn begun yet at this table: its life now)   // T326 day D (Sengir)
   if (r.what === 'objPips') { const o = ctx && ctx.obj, c = o && o.def && o.def.cost; if (!o || !o.def) return null; return c ? [].concat(c.pips || [], c.phy || []).filter(p => String(p).includes(r.col)).length : 0; }   // c5c34c (read/amount.js, Light from Within)
   if (r.what === 'evtPips') { const sp = ctx && ctx.evt && ctx.evt.obj, c = sp && sp.def && sp.def.cost; if (!c) return null; return [].concat(c.pips || [], c.phy || []).filter(p => String(p).includes(r.col)).length; }   // T326 day D (read/amount.js, Namor)
   if (r.what === 'votes') { const V = ctx && ctx.votes; return V ? (V.counts[r.opt] || 0) : null; }   // T69: the ability's own vote (effects.js runVote)   // P35b: 700.8
@@ -2354,7 +2371,7 @@ function quantity0(g, n, ctx, dflt) {
     // T326 (Power Surge): "the number of untapped lands they controlled at the beginning of this turn": that player's count as the
     // turn began (Table#_beginTurn landsAtStart); "they" is the event's player (each player's upkeep: that player)
     { const um = /^(?:x,? (?:where x is )?)?the number of untapped lands (they|you) controlled at the beginning of this turn\.?$/.exec(f.trim());
-      if (um) { const ep = um[1] === 'you' ? g : ctx && ctx.evt && (ctx.evt.player || ctx.evt.opp); const h = ep ? (ep.you ? ep : ep.game || null) : null;
+      if (um) { const ep = um[1] === 'you' ? g : (ctx && ctx.evt && (ctx.evt.player || ctx.evt.opp)) || (g.table && g.table.active) || null; const h = ep ? (ep.you ? ep : ep.game || null) : null;   // (t326: no event, an estimate: the active player's)
         if (!h || !g.table) return null; const r = h.landsAtStart; return r && r.key === g.table.turnId() ? r.untapped : 0; } }   // (no count this turn: none)
     // T267: "the number of artifacts your opponents control" (Viridian Lorebearers), "for each creature an opponent controls": the
     // same phrase over every other living player's battlefield at a table (Game#foreignBf)
@@ -2387,7 +2404,8 @@ function quantity0(g, n, ctx, dflt) {
     if (/^(the amount of )?mana spent to cast (it|this spell|this creature|that spell)$/.test(ft)) { const o = /that spell/.test(ft) && evt && evt.obj ? evt.obj : src; return o && o.manaSpent != null ? o.manaSpent : o && o === src && o.def && !o.wasCast ? 0 : null; }   // (T326, Wurmquake: not cast, no mana spent to cast it)
     // "for each unspent green mana you have" (Omnath, Locus of Mana): the units in the pool that are that colour.
     if ((q = /^for each unspent (white|blue|black|red|green) mana you have$/.exec(ft))) return g.you.pool.filter(u => String(u) === DEVOTION[q[1]]).length;   // (T122: a unit may carry a record)
-    if (/^the number of attacking creatures(?: you control)?$/.test(ft)) return g.bf.filter(o => o.attacking && g.isCreature(o)).length;
+    if (/^(?:equal to )?the number of attacking creatures you control$/.test(ft)) return g.bf.filter(o => o.attacking && g.isCreature(o)).length;
+    if (/^(?:equal to )?the number of attacking creatures$/.test(ft)) return (g.table ? g.table.games : [g]).filter(h => !h.eliminated).reduce((n, h) => n + h.bf.filter(o => o.attacking && h.isCreature(o)).length, 0);   // (t326 Lightmine Field: any player's)   // Mishra, Claimed by Gix ("whenever you attack")
     // trip3 (Siani, Eye of the Storm): "the number of attacking creatures with flying" (only the active player attacks)
     if (/^the number of attacking creatures with flying$/.test(ft)) return g.bf.filter(o => o.attacking && g.isCreature(o) && g.hasKw(o, 'flying')).length;   // Mishra, Claimed by Gix ("whenever you attack")
     if (/^the total power of attacking creatures$/.test(ft)) return ((g.combat && g.combat.attackers) || []).reduce((k, o) => k + Math.max(0, g.chars(o).power), 0);
@@ -2400,7 +2418,7 @@ function quantity0(g, n, ctx, dflt) {
     if (/^(equal to )?the mana value of the discarded card$/.test(ft)) { const d = ctx && ctx.discarded && ctx.discarded[0]; return d ? d.def.mv || 0 : null; }
     if (/^(equal to )?(that (permanent|creature|card|spell)'?s|its) mana value$/.test(ft)) { const dz = ctx && Array.isArray(ctx.discarded) ? ctx.discarded : null;   // (ctx.discarded is a list: the card the discard before it discarded, 0 when none was)
       if (dz && !(ctx.removed || (ctx.last && ctx.last[0]))) return dz.length ? dz[dz.length - 1].def.mv || 0 : 0;
-      const o = (ctx && ctx.removed) || (ctx && ctx.last && ctx.last[0]) || (evt && evt.obj) || null; if (o) return o.def.mv || 0; }
+      const o = (ctx && ctx.removed) || (ctx && ctx.last && ctx.last[0]) || (evt && evt.obj) || null; if (o && o.def) return o.def.mv || 0; }
     // T326 (Morgue Burst): "equal to the power of the card returned this way": the card the return before it moved (ctx.last), its printed power in hand
     if (/^(?:equal to )?the power of the card returned this way$/.test(ft)) { const o = (ctx && ctx.last && ctx.last[0]) || null; if (o) return o.zone === 'hand' ? Math.max(0, +o.def.basePower || 0) : 0;
       return ctx && ctx.announcing ? Math.max(0, ...g.you.graveyard.filter(c => c.def.types.has('creature')).map(c => +c.def.basePower || 0)) : 0; }   // (as it is cast: the best card it could return)
@@ -2965,7 +2983,7 @@ function evalRd(g, rd, ctx, src) {
     case 'warp_cast': { const o = itOf(g, ctx, src); return o ? o.warpedIn != null && o.warpedIn === (o.moves || 0) : undefined; }   // T326 (Full Bore)
     case 'sneak_paid': return src ? !!src.sneakPaid && (!rd.turn || src.sneakKey === (src.home || g).turnKey) : undefined;   // (T326 rd.turn: Karai)
     case 'enlisted': { const o = evo || itOf(g, ctx, src); if (!o) return undefined; const h = o.home || g; return o.enlistedKey === h.turnKey + ':' + (h.combat ? h.combat.index : 0); }
-    case 'ltb_died': { const ev = ctx && ctx.evt; if (!ev || !ev.to) return undefined; const d = ev.to === 'graveyard' && !!(ev.obj && (ev.obj.lki ? ev.obj.lki.creature : true)); return rd.neg ? !d : d; }   // the 'ltb' event's destination
+    case 'ltb_died': { const ev = ctx && ctx.evt; const to = ev && (ev.to || (ev.obj && ev.obj.zone && ev.obj.zone !== 'battlefield' ? ev.obj.zone : null)); if (!ev || !to) return undefined; const d = to === 'graveyard' && !!(ev.obj && (ev.obj.lki ? ev.obj.lki.creature : true)); return rd.neg ? !d : d; }   // the 'ltb' event's destination
     case 'atk_opps': { const c = g.combat; if (!c) return false; return new Set((c.attackers || []).filter(o => o.zone === 'battlefield' && o.defending && o.defending.game).map(o => o.defending.game)).size >= rd.n; }   // the players being attacked
     case 'gy_act': return g.gyActKey === g.dmgKey();   // Game#activate
     case 'played_from': { const pf = g.playFrom && g.playFrom.k === g.dmgKey() ? [...g.playFrom[rd.cast ? 'cast' : 'zones']] : []; const r = rd.zone ? pf.includes(rd.zone) : pf.some(z => z !== rd.notZone); return rd.neg ? !r : r; }   // Game#notePlayFrom
@@ -3302,6 +3320,8 @@ function evalRd(g, rd, ctx, src) {
         case 'inst_sorc': return (g.you.instSorcSpellsThisTurn || 0) >= rd.n + (rd.other && !(ctx && ctx.beforeCast) ? 1 : 0);
         case 'crime': return g.crimeKey === (g.table ? g.table.turnId() : g.turnKey);   // Game: set as a spell or ability of yours targets an opponent or what they have
         case 'land_entered': return g.landEnteredKey === (g.table ? g.table.turnId() : g.turnKey);   // Game#move
+        case 'opp_countered_cr': return g.oppCounteredCrKey === (g.table ? g.table.turnId() : g.turnKey);   // trip3 (Summoning Trap): Table#counter
+        case 'opp_destroyed_nc': return g.oppDestroyedNcKey === (g.table ? g.table.turnId() : g.turnKey);   // trip3 (Cobra Trap): Game#destroy
         case 'entered_kind': { const hit = h => { const L = h.enteredLog; return !!L && L.key === (h.table ? h.table.turnId() : h.turnKey) && L.list.some(x => (rd.faceDown ? x.fd : x.types.includes(rd.type)) && (!rd.other || x.o !== src)); };   // (trip3 Tunnel Tipster rd.faceDown: a face-down creature, whatever its card)
           return rd.opp ? (g.livingOpps ? g.livingOpps() : []).some(p => p.game && hit(p.game)) : hit(g); }   // (T326 Baloth Cage Trap: rd.opp, an opponent's)   // T31: Game#move enteredLog   // Game#move
         // ---- P33d (new turn memory)
