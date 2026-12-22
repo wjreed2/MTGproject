@@ -3870,5 +3870,36 @@ row("Drop of Honey: the last creature (op's Llanowar Elves) destroyed in my upke
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Tsabo's Assassin: {T}: destroy target creature if it shares a color with the most common color among all permanents (or tied); it can't be regenerated");
+function tsa() {
+  const H = mk({ me: ["Tsabo's Assassin", 'Hill Giant x20'], op: ['Llanowar Elves x2', 'Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards });
+  myTurn(H);
+  const ta = H.put("me:Tsabo's Assassin"), e1 = H.put('op:Llanowar Elves'), e2 = H.put('op:Llanowar Elves'), hg = H.put('op:Hill Giant');
+  return { H, ta, e1, e2, hg };
+}
+row("Tsabo's Assassin: green most common (two Elves; one black, one red): Llanowar Elves destroyed", () => {
+  const { H, e1 } = tsa();
+  const r = H.activate("me:Tsabo's Assassin", 0, { aim: e1 });
+  check('Elves destroyed', e1.zone === 'graveyard', [r, e1.zone, H.log(/Tsabo|destroy/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Tsabo's Assassin: Hill Giant (red, not the most common) targeted: not destroyed", () => {
+  const { H, hg } = tsa();
+  H.activate("me:Tsabo's Assassin", 0, { aim: hg });
+  check('Hill Giant lives; the note says why', hg.zone === 'battlefield' && H.log(/shares no colour/).length === 1, [hg.zone, H.log(/Tsabo|destroy|colour/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Linebreaker Baloth: enlist; can't be blocked by creatures with power 2 or less");
+row("Linebreaker Baloth attacks, enlists Hill Giant (+3/+0); op's Grizzly Bears (power 2) can't block it", () => {
+  const H = mk({ me: ['Linebreaker Baloth', 'Hill Giant', 'Wall of Wood', 'Forest x20'], op: ['Grizzly Bears x2', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const lb = H.put('me:Linebreaker Baloth'), hg = H.put('me:Hill Giant'); H.put('me:Wall of Wood'); const gb = H.put('op:Grizzly Bears');
+  const op = H.G('op'), l0 = op.you.life;
+  H.turn('me', { attack: [['me:Linebreaker Baloth', 'op']] }, { op: { blocks: { 'op:Grizzly Bears': 'me:Linebreaker Baloth' } } });
+  check('Hill Giant tapped (enlisted); op took 7 (4 + 3), Bears never blocked', hg.tapped && l0 - op.you.life === 7 && gb.zone === 'battlefield', [hg.tapped, l0 - op.you.life, gb.zone, H.log(/enlist|Baloth|block/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

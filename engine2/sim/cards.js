@@ -2741,7 +2741,7 @@ function keywordTriggers(def) {
   if (kw.has('afflict')) def.triggers = def.triggers.filter(r => r.keyword || !/^afflict\b/i.test(String(r.a.text || '').trim()));
   // Enlist (Game#enlist), umbra armor (Game#umbraSave), read ahead (Game#move): read from the keyword; the data's copy goes.
   for (const [k, re] of [['enlist', /^enlist\b/i], ['umbra armor', /^(?:umbra|totem) armor\b/i], ['totem armor', /^(?:umbra|totem) armor\b/i], ['read ahead', /^read ahead\b/i]])
-    if (kw.has(k)) for (const z of ['replacements', 'triggers', 'statics']) def[z] = def[z].filter(r => r.keyword || !re.test(String(r.a.text || '').trim()));
+    if (kw.has(k)) for (const z of ['replacements', 'triggers', 'statics']) def[z] = def[z].filter(r => { if (r.keyword || !re.test(String(r.a.text || '').trim())) return true; if (typeof r.idx === 'number') (def.rdKwSwap || (def.rdKwSwap = new Map())).set(r.idx, null); return false; });   // (c5 Linebreaker Baloth: rdKwSwap marks the dropped copy, so the lock's parts skip its spelled-out reminder)
   // P39: soulshift, renown, fading run from read/keyword.js's fields (rd.param, rd.n); the card data's own copies go.
   const RK = require('./read/keyword');
   RK.renownTriggers(def);
