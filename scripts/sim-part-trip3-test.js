@@ -3362,6 +3362,18 @@ row('Simic Guildmage: Holy Strength moves from my Gray Ogre to my Hill Giant; on
   }
 });
 
+row('Next of Kin: Hill Giant dies, Gray Ogre (mana value 3) comes from hand; at the end step Next of Kin returns on it; a refusal puts nothing', () => {
+  for (const yes of [true, false]) {
+    const H = mk({ me: ['Next of Kin', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const hg = H.put('me:Hill Giant'); const nk = H.put('me:Next of Kin'); nk.attachedTo = hg; const go = H.put('me:Gray Ogre', 'hand'); g.dirty(); H.settle();
+    if (!yes) { g.isHuman = true; g.pilot = Object.assign(Object.create(g.pilot), { chooseMay: () => false }); }
+    g.sacrifice(hg); H.settle();
+    const z0 = go.zone; H.turn('me', {});
+    check(yes ? 'Ogre put in; Next of Kin back on it after the end step' : 'refused: Ogre in hand, Next of Kin stays in the graveyard', yes ? (z0 === 'battlefield' && nk.zone === 'battlefield' && nk.attachedTo === go) : (go.zone === 'hand' && nk.zone === 'graveyard'), [z0, go.zone, nk.zone, nk.attachedTo && nk.attachedTo.def.name, H.log(/Kin|Ogre/, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

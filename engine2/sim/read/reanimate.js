@@ -657,6 +657,10 @@ function classify(e, rd, w, at, def, a) {
       const AMT = require('./amount').read({ kind: 'variable', formula: hm[3] });
       if (AMT && !AMT.unread) { rd.form = 'hand_gy_mv'; rd.may = !!hm[1] || undefined; rd.kind = hm[2]; rd.cap = hm[3]; rd.to = 'battlefield'; rd.control = 'you';
         if (hm[4]) { rd.withCounters = true; rd.counters = { '+1/+1': ({ a: 1, an: 1, one: 1, two: 2, three: 3 })[hm[4]] }; } return; } } }
+  // e3 (Next of Kin): "When enchanted creature dies, you may put a creature card you own with lesser mana value from your hand or from
+  // the command zone onto the battlefield": one creature card of yours in either zone with mana value less than the dead creature's
+  { const hm = /^(you may )?put a creature card you own with lesser mana value from your hand or from the command zone onto the battlefield$/.exec(w);
+    if (hm && /^when enchanted creature dies, /.test(lc(at).trim())) { rd.form = 'hand_cmd_lesser'; rd.may = !!hm[1] || undefined; rd.to = 'battlefield'; rd.control = 'you'; return; } }
   // T198: "Return this card and [up to one other] target <kind> card from your graveyard to the battlefield [tapped]" (Sandman,
   // Shifting Scoundrel; Slimefoot and Squee) filed as two returns: this card (or_self), then the target card (chosen as the
   // ability is activated); each effect reads its own half of the sentence

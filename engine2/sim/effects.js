@@ -9013,6 +9013,16 @@ const OPS = {
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'attach: ' + rd.unread); }
     if (rd.form === 'sticker') { if (!ctx.announcing) g.note(`    ${g.name} has no sticker sheet: no sticker is put`); return false; }   // trip3 (read/attach.js)
     if (rd.form === 'enchant') return false;                                           // the enchant line: rdKw.enchant (P38c)
+    // e3 (Next of Kin, read/attach.js as_return): at the next end step this card returns from the graveyard attached to the creature
+    // the step before put onto the battlefield (a delayed trigger; reanimate's 'self' return with ctx.returnedCreature as the host)
+    if (rd.form === 'as_return') {
+      if (ctx.announcing) return false;
+      const host = (ctx.last || []).find(o => o && o.zone === 'battlefield'), me = ctx.src; if (!host || !me) return false;
+      const re = Object.assign({}, e, { op: 'reanimate', zone_from: 'graveyard', zone_to: 'battlefield', target: e.target || { who: 'you' } });
+      later(g, ctx, 'end', () => { const c2 = { src: me, returnedCreature: host, trigger: true }; OPS.reanimate(g, re, c2); });
+      g.note(`    ${me.def.name} returns attached to ${host.def.name} at the beginning of the next end step`);
+      return true;
+    }
     if (rd.form === 'by' && rd.by === 'gain_control') return false;   // T326 (Stolen Uniform): Game#takeControl unattachOnLose
     if (rd.form === 'by' && rd.tp) { if (ctx.announcing) chosenPlayer(g, e, ctx); return false; }   // T326 batch E (Bitterheart Witch): the target player only; the search attaches (auraOn 'target_player')
     const RKW = require('./read/keyword');
@@ -17067,6 +17077,21 @@ function gyReturn(g, e, ctx) {
       if (o.zone !== 'battlefield') return false;
       if (withK && withK.e) ctx.enteredWith = { e: withK.e, objs: [o], kind: withK.kind };
       ctx.last = [o]; return true;
+    }
+    case 'hand_cmd_lesser': {
+      // e3 (Next of Kin, read/reanimate.js): a creature card its controller owns, from hand or the command zone, with mana value less
+      // than the creature that died (its last known mana value)
+      if (ctx.announcing) return false;
+      const dead = ctx.evt && ctx.evt.obj, cap = dead && dead.def ? dead.def.mv || 0 : null; if (cap == null) return false;
+      const cands = g.you.hand.concat(g.you.command).filter(o => o.def.isCreature && (o.def.mv || 0) < cap && (!o.owner || o.owner === g)).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0));   // (the AI's pick: the costliest)
+      if (!cands.length) { g.note(`    no creature card with mana value less than ${cap} in hand or the command zone`); return false; }
+      if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'put a creature card onto the battlefield from your hand or the command zone')) return false;
+      const o = g.isHuman ? ((g.pilot.chooseCards(g, cands, 1, 'battlefield') || []).filter(x => cands.includes(x)))[0] : cands[0];
+      if (!o) return false;
+      g.note(`    put ${o.def.name} onto the battlefield from ${o.zone === 'hand' ? 'hand' : 'the command zone'}`);
+      g.move(o, 'battlefield');
+      if (o.zone !== 'battlefield') return false;
+      ctx.last = [o]; ctx.returnedCreature = o; return true;
     }
     case 'hand_gy_attach': {
       // T20 (Danitha, Benalia's Hope): an Aura or Equipment card from your hand or graveyard onto the battlefield attached to the source

@@ -49,6 +49,9 @@ function readWords(s, def, a) {
     return ct && (require('./change_type').read(ct, a, def) || {}).form === 'licid' && /^attach it to target creature$/.test(s) ? { form: 'licid' } : null;
   }
   // the Aura's own enchant line
+  // e3 (Next of Kin): "return this card to the battlefield attached to that creature at the beginning of the next end step", filed as
+  // an attach: a return of this card (read/reanimate.js reads it: delay 'end', attachedTo 'that creature'; effects.js attach as_return)
+  if (/^return this card to the battlefield attached to that creature at the beginning of the next end step$/.test(s) && def && def.isAura) return { form: 'as_return' };
   if (/^enchant [a-z ,'-]+$/.test(s) && a && a.kind === 'static') return { form: 'enchant' };
   // an equip ability, with or without its reminder
   if (/^equip\b/.test(s) || (a && a.rd && a.rd.equip)) return { form: 'equip', may };
