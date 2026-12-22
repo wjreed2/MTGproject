@@ -362,6 +362,12 @@ function classify(e, rd, w0, a, def) {
     const es = (a && a.effects) || [], sibs = es.includes(e) ? es : ((es.find(x => x && (x.sub || []).includes(e)) || {}).sub || []);   // (in the gaining ability's words: the grant's own list)
     const sib = sibs.find(x => x && x !== e && x.op === 'play_from_zone' && /^you may cast the copy without paying its mana cost\.?$/i.test(String(x.text || '').trim()));
     if (sib) { sib.rdBy = 'copy_spell'; return set('cast_copy', { of: 'noted', free: true }); } }
+  // e3 (Reversal of Fortune): "Target opponent reveals their hand. You may copy an instant or sorcery card in it. If you do, you may
+  // cast the copy without paying its mana cost.": a card of the hand the reveal showed (ctx.revealedHand), its copy cast free (the
+  // sibling cast is this one's: claimed)
+  if (/^you may copy an instant or sorcery card in it\.?$/.test(String(e.text || '').toLowerCase().trim()) && /^target opponent reveals their hand\. you may copy an instant or sorcery card in it\. if you do, you may cast the copy without paying its mana cost\.?$/.test(at.trim())) {
+    const sib = require('./clauses').listOf((a && a.effects) || [], []).find(x => x && x !== e && x.op === 'play_from_zone' && /^you may cast the copy without paying its mana cost\.?$/i.test(String(x.text || '').trim()));
+    if (sib) { sib.rdBy = 'copy_spell'; return set('cast_copy', { of: 'revealed_hand', types: ['instant', 'sorcery'], free: true }); } }
   if (/^copy all spells you control$/.test(w)) return set('copy', { what: 'spell', src: 'all', ctl: 'you' });
   if (/^(?:for each card exiled this way, )?copy (?:it|that card)(?:,? and|, then) you may cast the copy without paying its mana cost$/.test(w)) {
     // (T326: ", then" (Shiko, Paragon of the Way), whose data also files "you may cast the copy …" as a play_from_zone of its own:
@@ -374,6 +380,9 @@ function classify(e, rd, w0, a, def) {
     else if ((m = / for each time you'?ve cast your commander from the command zone this game$/.exec(w))) { rd.n = { k: 'commander' }; w = w.slice(0, m.index); }
     else if ((m = / for each other instant (?:and|or) sorcery spells? you'?ve cast (?:before it )?this turn$/.exec(w))) { rd.n = { k: 'storm_before' }; w = w.slice(0, m.index); }
     else if ((m = / for each other creature you control that the spell could target\. each copy targets a different one of them$/.exec(w)) || (m = / for each other creature you control that the spell could target$/.exec(w))) { rd.n = { k: 'per_creature' }; rd.newTargets = 'forced'; w = w.slice(0, m.index); }
+    // e3 (Beamsplitter Mage): "…, choose one of those creatures. Copy that spell. The copy targets the chosen creature.": one of the
+    // other creatures you control the spell could target (effects.js per_creature pickOne); none: no copy
+    else if ((m = /\. the copy targets the chosen creature$/.exec(w)) && /\bif you control one or more other creatures that spell could target, choose one of those creatures\. copy that spell\. the copy targets the chosen creature\.?$/.test(at)) { rd.n = { k: 'per_creature', pickOne: true }; rd.newTargets = 'forced'; w = w.slice(0, m.index); }
     // T321: "copy it for each kind of counter among permanents you control" (Storm of Forms): one copy per distinct counter kind
     // on the copier's permanents (122.1), counted as it resolves
     else if ((m = / for each kind of counter among permanents you control$/.exec(w))) { rd.n = { k: 'counter_kinds' }; w = w.slice(0, m.index); }

@@ -560,7 +560,9 @@ function interpretText(text) {
   // "Destroy all creatures that aren't of the chosen type" (Kindred Judgment, Crippling Fear): the rest.
   eat(/\b(?:that|which) (?:aren'?t|isn'?t|are not|is not) of the chosen type\b|\bnot of the chosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !t || !o.def.subLc.includes(t); });
   eat(/\bof that (?:creature )?type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling); });   // "choose a creature type. Other permanents … of that type" (Selfless Safewright)
-  eat(/\bof the chosen type\b|\bof the chosen creature type\b|\bchosen type\b/g, (g, o, src) => { if (src && src.chosenCardType && !src.chosenType) return !!(o.def.types && o.def.types.has(src.chosenCardType));   // P48b: a card type chosen as it entered (Cloud Key, Archon of Valor's Reach, Stenn)
+  eat(/\bof the chosen type\b|\bof the chosen creature type\b|\bchosen type\b/g, (g, o, src) => { if (src && src.chosenCardType && !src.chosenType) return !!(o.def.types && o.def.types.has(src.chosenCardType));
+    // (e3, Roots of Life: a basic land type chosen as it entered, for a land)
+    if (src && src.chosenLandType && !src.chosenType && o.def.isLand) return hasSub(o.home || g, o, src.chosenLandType);   // P48b: a card type chosen as it entered (Cloud Key, Archon of Valor's Reach, Stenn)
     const t = (src && src.chosenType) || g.chosenType; return !!t && (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling); });   // P48: a changeling is every type (702.73a)
   // P48b: "… the chosen opponent controls" (Canker Abomination, Call to Arms, Skyshroud War Beast): the player its source chose as it entered (obj.chosenPlayer)
   eat(/\b(?:that |which )?the chosen (?:opponent|player) controls\b/g, (g, o, src) => { const P = src && src.chosenPlayer, pg = P && (P.game || P); return !!pg && (o.home || g) === pg; });
@@ -2784,8 +2786,13 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'same_name_perm': { const o = ctx && [].concat(ctx.last || [])[0]; if (!o || !o.def) return ctx && ctx.revealedWay ? false : undefined; return (g.table ? g.table.games : [g]).some(h => h.bf.some(x => x !== o && !x.phasedOut && x.def.name === o.def.name)); }   // T326 (Retraced Image)
     case 'excess_reflex': return !!(ctx && ctx.excessDealt > 0);   // T326 (Unleash the Inferno)
+    // e3 (Soulflayer): a creature card the source's delve exiled (Game obj.delved, as it was cast) had that keyword
+    case 'delved_kw': return !!(src && (src.delved || []).some(c => c && c.def && c.def.isCreature && c.def.keywords && c.def.keywords.has && c.def.keywords.has(rd.kw)));
+    // e3 (Evil's Thrall): you control a permanent of that subtype whose mana value is greater than the creature the spell acts on
+    case 'ctl_sub_mv_gt': { const t = itOf(g, ctx, null); if (!t || !t.def) return false; const v = t.def.mv || 0; return g.bf.some(o => o !== t && !o.phasedOut && !g.isForeign(o) && hasSub(g, o, rd.sub) && (o.def.mv || 0) > v); }
     case 'by_kw_mirror': return false;   // (T326 Super-Adaptoid)
-    case 'by_self_tick': return false;   // T326 (Darigaaz Reincarnated: Game#suspendUpkeep, from exile)   // T326 (Super-Adaptoid: effects.js repeat_for_each kw_mirror)
+    // (e3, All Hallow's Eve: the trigger Game#suspendUpkeep puts on from exile, evt.exileTick: while the card is still exiled with that counter)
+    case 'by_self_tick': { const o = ctx && ctx.evt && ctx.evt.exileTick ? ctx.src : null; return !!(o && o.zone === 'exile' && ((o.counters || {})[ctx.evt.exileTick] || 0) > 0); }
     case 'by_prevent': return false;   // T326 (Acolyte's Reward: the prevention's rider does it, prevent.js)
     case 'disc_each': return true;   // T326 (Borderland Explorer: effects.js runList, once per player)
     case 'by_flip': return false;   // T326 (Mana Clash: read/flip_coin.js clash)
@@ -3018,6 +3025,8 @@ function evalRd(g, rd, ctx, src) {
         case 'sac_n': return g.turnLog('sac').filter(x => (x.types || []).includes(rd.noun) || (x.def && (x.def.subLc || []).includes(rd.noun))).length >= rd.n;   // T223
         case 'opp_drawn': return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => (h.you.drawnThisTurn || 0) >= rd.n);   // T107
         case 'opp_spells': return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => (h.you.spellsThisTurn || 0) >= rd.n);   // T107
+        // e3 (Case of the Gorgon's Kiss): creature cards (no tokens) put into any graveyard this turn
+        case 'all_gy_creature_cards': return (g.table ? g.table.games : [g]).filter(Boolean).reduce((c, h) => c + h.turnLog('gyBf').concat(h.turnLog('gyNotBf')).filter(x => !x.tok && !x.token && x.def && x.def.isCreature).length, 0) >= rd.n;
         case 'opp_gy_cards': return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => h.turnLog('gyBf').concat(h.turnLog('gyNotBf')).filter(x => !x.tok).length >= rd.n);   // T326 (Ravenous Trap)
         case 'you_discarded': return g.table ? g.table.discardKey === g.table.turnId() && g.table.discarders.has(g.seat) : g.discardKey === g.turnKey;
         case 'died_yours_mod': return g.turnLog('died').some(x => !!x.mod);   // T300 (Intermediate Chirography)
@@ -3293,7 +3302,8 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'counters': {
       const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined;
-      const cs = (o.zone !== 'battlefield' && o.lastCounters) ? o.lastCounters : (o.counters || {});   // left the battlefield: as it last existed (608.2h)
+      // (e3, All Hallow's Eve: a card's own trigger from exile, evt.exileTick, counts the counters it has there)
+      const cs = (o.zone !== 'battlefield' && o.lastCounters && !(o.zone === 'exile' && ctx && ctx.evt && ctx.evt.exileTick)) ? o.lastCounters : (o.counters || {});   // left the battlefield: as it last existed (608.2h)
       const n = rd.kind ? (cs[rd.kind] || 0) : Object.values(cs).reduce((k, v) => k + (v > 0 ? v : 0), 0);
       return rd.parity ? (n % 2 === 0) === (rd.parity === 'even') : CMP[rd.cmp](n, rd.n);
     }

@@ -1835,8 +1835,11 @@ class Game {
         const p = os.length > 1 && this.pilot.chooseNamedOpp ? this.pilot.chooseNamedOpp(this, os, "look at that player's hand") || os[0] : os[0], h = p && p.game;
         if (h) { this.looked(h.you.hand.slice(), 'hand', this); this.note(`    ${obj.def.name}: looks at ${h.name}'s hand (${h.you.hand.length})`); }
         obj.chosenName = this.pilot.chooseCardName ? this.pilot.chooseCardName(this, obj, c, h ? { nameFrom: h, seenHand: h.you.hand.slice() } : undefined) : null; if (obj.chosenName) this.note(`    ${obj.def.name}: chooses the name ${obj.chosenName}`); }
+      // e3 (Sarpadian Empires, Vol. VII; read/choose.js colour_type_pair): one colour and creature type from the card's list; the AI takes
+      // the first pair in its deck's colours
+      else if (c.kind === 'colour_type_pair') { const id = this.identity || []; const pk = c.opts.find(x => id.includes(x.color)) || c.opts[c.opts.length - 1]; obj.chosenColor = pk.color; obj.chosenType = pk.type; this.note(`    ${obj.def.name}: chooses ${pk.color} ${pk.type}`); }
       else if (c.kind === 'card_name') { obj.chosenName = this.pilot.chooseCardName ? this.pilot.chooseCardName(this, obj, c) : null; if (obj.chosenName) this.note(`    ${obj.def.name}: chooses the name ${obj.chosenName}`); }
-      else if (c.kind === 'basic_land_type') { const t = this.pilot.chooseBasicLandType ? this.pilot.chooseBasicLandType(this, c.whose === 'enchanted' ? obj.attachedTo || null : c.whose === 'walk' ? null : obj, c.whose === 'walk' ? { src: obj, walk: true } : { src: obj, own: c.whose !== 'enchanted' }) : null; obj.chosenLandType = t ? String(t).toLowerCase() : null; if (obj.chosenLandType) this.note(`    ${obj.def.name}: chooses ${obj.chosenLandType}`); else this.skip(obj.def.name, 'basic land type as it enters: none chosen'); }   // read by change_type (sp.chosenL 'src')
+      else if (c.kind === 'basic_land_type') { const t = this.pilot.chooseBasicLandType ? this.pilot.chooseBasicLandType(this, c.whose === 'enchanted' ? obj.attachedTo || null : c.whose === 'walk' ? null : obj, c.whose === 'walk' ? { src: obj, walk: true, opts: c.opts || null } : { src: obj, own: c.whose !== 'enchanted', opts: c.opts || null }) : null; obj.chosenLandType = t ? String(t).toLowerCase() : null; if (obj.chosenLandType) this.note(`    ${obj.def.name}: chooses ${obj.chosenLandType}`); else this.skip(obj.def.name, 'basic land type as it enters: none chosen'); }   // read by change_type (sp.chosenL 'src')
       // T326 day C (Dauntless Bodyguard): "As this creature enters, choose another creature you control": that object, kept with the
       // move count it had (a new object is not the chosen one, 400.7); the AI keeps its most valuable creature safe
       else if (c.kind === 'own_creature') { const cands = this.bf.filter(o => o !== obj && !o.phasedOut && this.isCreature(o));
@@ -2803,12 +2806,13 @@ class Game {
    * cost: true when they are put as a cost (Doubling Season's "an effect" does not apply), src }.
    */
   addCounter(obj, kind, n, opts) {
-    if (obj.zone !== 'battlefield' || !n) return;
+    // (e3, All Hallow's Eve: a counter removed from a card in exile, its own "remove a scream counter from it" there)
+    if (!n || (obj.zone !== 'battlefield' && !(n < 0 && obj.zone === 'exile'))) return;
     if (n > 0) return void this.putCounters(obj, { [kind]: n }, opts);
     const c = obj.counters = obj.counters || {}, was = c[kind] || 0;
     c[kind] = Math.min(MAX_COUNTERS, Math.max(0, (c[kind] || 0) + n));
     this.dirty();
-    if (kind === 'time' && was > 0 && !c[kind]) this.emit('last_time_counter', { obj });   // K5: vanishing's "when the last is removed" (702.63a)
+    if (kind === 'time' && was > 0 && !c[kind] && obj.zone === 'battlefield') this.emit('last_time_counter', { obj });   // K5: vanishing's "when the last is removed" (702.63a)
   }
   /**
    * One counter event (122.6): `bundle` { kind: n } put on `obj` at once (everything a permanent enters with is one event,
@@ -5576,6 +5580,13 @@ class Game {
       o.counters[k]--; this.note(`    ${o.def.name}: an ${k} counter is removed (${o.counters[k]} left)`);
       if (o.counters[k] === 0) { this.note(`    ${o.def.name} returns to the battlefield`); this.move(o, 'battlefield'); }
     } }); }
+    // e3 (All Hallow's Eve): its own "At the beginning of your upkeep, if this card is exiled with a <kind> counter on it, …" trigger
+    // works from exile (113.6): put on the stack as a trigger of that card, while the counter is there
+    for (const o of this.you.exile.slice()) {
+      if (!o.def || o.faceDown || (o.home && o.home !== this) || RRE_TICK.selfTickOf(o.def)) continue;
+      for (const r of o.def.triggers || []) { const m = r && r.a && /^at the beginning of your upkeep, if this card is exiled with an? ([a-z]+) counter on it, /.exec(String(r.a.text || '').toLowerCase().trim());
+        if (m && ((o.counters || {})[m[1]] || 0) > 0) this.queueDelayed(o, `${o.def.name}: its upkeep trigger from exile`, { run: () => { const q = { src: o, rec: r, evt: { obj: o, controller: 'you', event: 'upkeep', exileTick: m[1] } }; const ctx = this._triggerCtx(q); if (ctx) this._resolveTrigger(q, ctx); } }); }
+    }
     // T326 (Uvilda, read/grant_ability.js exile_tick): a card that gained "At the beginning of your upkeep, if this card is exiled, remove
     // a <kind> counter from it" (its controller's upkeep: the player who gave it; the last one off triggers its cast, Game#tickCast)
     for (const o of this.you.exile.slice()) if (o.tick && o.tick.up && o.tick.ctl === this && ((o.counters || {})[o.tick.kind] || 0) > 0) this.queueDelayed(o, `${o.def.name}: remove a ${o.tick.kind} counter`, { run: () => {
@@ -8156,7 +8167,11 @@ class Game {
     if (!kicks && mode !== 'free' && !this.noKick && (d.additional.length || d.keywords.has('kicker'))) {
       // P50: the kicker cost is read/keyword.js's (mana; two kicker costs, or one that is not mana, unread: not offered)
       const kr = d.keywords.has('kicker') ? RKW.kw(d, 'kicker') : null, kl = !kr && d.rdKw && d.rdKw.kicker && d.rdKw.kicker.legacy;
-      const km = kr && !(kr.parts || []).length ? (kr.costs || [kr.cost]) : kl ? [kl] : null;
+      // e3 (Undergrowth): an optional mana additional cost filed as a kicker without the keyword (read/cost.js optPay): paid like one;
+      // the AI pays it only on its own turn with a creature of that cost's colour (the card's exception helps it then)
+      const op = !kr && !kl ? (d.additional || []).map(ac => ac && ac.kind === 'kicker' ? require('./read/cost').additional(ac, d) : null).find(r => r && r.optPay) : null;
+      const opWant = op && (this.isHuman || ((!this.table || this.table.active === this) && this.bf.some(o => this.isCreature(o) && parseCost(op.optPay).pips.some(c => require('./table').colourNow(o).includes(c)))));
+      const km = kr && !(kr.parts || []).length ? (kr.costs || [kr.cost]) : kl ? [kl] : opWant ? [op.optPay] : null;
       if (km && km.length > 1) {
         // two kicker costs (702.33b): each that the spare mana still pays for, in printed order; obj.kickedWith says which
         const all = { generic: 0, pips: [] }; kickedWith = [];
@@ -9160,6 +9175,7 @@ class Game {
     if (info.mode === 'command' || (COMMAND_MODES.has(info.mode) && castFrom === 'command')) { this.you.commanderCasts++; obj.cmdCasts = (obj.cmdCasts || 0) + 1; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
     // T183: Opal Palace's mana paid for your commander (read/add_mana.js grant 'cmd_counters'): it enters with that many more counters
     if (obj.cmdCounterMana) { const cm = obj.cmdCounterMana; obj.cmdCounterMana = null; const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts; if (n > 0) { const c = Object.assign({}, obj.castCounters && obj.castCounters.key === this.turnKey ? obj.castCounters.c : null); c[cm.counter] = (c[cm.counter] || 0) + n; obj.castCounters = { key: this.turnKey, c, src: cm.src }; } }
+    if (info.kicks && !d.keywords.has('kicker') && (d.additional || []).some(ac => ac && ac.kind === 'kicker' && /^you may pay (?:\{[wubrgc0-9]\})+\.?$/i.test(String(ac.text || '').trim()))) obj.addPaid = true;   // e3 (Undergrowth: read/cost.js optPay)
     obj.kicked = info.kicks || 0; obj.kickedWith = info.kicks && info.kickedWith ? info.kickedWith.slice() : undefined; obj.squadPaid = d.opt && d.opt.squad ? info.squad || 0 : 0; obj.offspringPaid = !!(info.offspring && this.optSpec(obj, 'offspring')); obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0; if (castFrom === 'exile') obj.exileCasts = (obj.exileCasts || 0) + 1;   // ("until this card is cast from exile": effects.js mana_target)
     if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
     // effect coverage: "Kicker {G} (You may pay an additional {G} as you cast this spell.)" — that line is done here, when the kicker is paid
@@ -9669,6 +9685,8 @@ class Game {
       }
       if (obj.zone === 'stack') this.move(obj, paradigm || info.mode === 'flashback' || info.mode === 'beam me up' || info.exileAfter || ctx.selfExile ? 'exile' : 'graveyard');
       if (obj.keepXw) { if (obj.zone === 'exile') obj.exiledWith = obj.keepXw; obj.keepXw = null; }   // c5c34c (Wizard's Spellbook): a copy cast from it; the card stays exiled with it
+      // e3 (All Hallow's Eve; read/exile.js self_spell counters): exiled with that many counters of another kind
+      if (ctx.selfExileCounters && !fizzled && obj.zone === 'exile' && !obj.isCopy) { const sc = ctx.selfExileCounters; obj.counters = Object.assign({}, obj.counters); obj.counters[sc.kind] = (obj.counters[sc.kind] || 0) + sc.n; this.note(`    ${d.name} is exiled with ${sc.n} ${sc.kind} counter${sc.n === 1 ? '' : 's'}`); }
       if (ctx.selfExileTime && !fizzled && obj.zone === 'exile' && !obj.isCopy) { obj.counters = Object.assign({}, obj.counters); obj.counters.time = (obj.counters.time || 0) + ctx.selfExileTime; this.note(`    ${d.name} is exiled with ${ctx.selfExileTime} time counter${ctx.selfExileTime === 1 ? '' : 's'}`); }   // T196 (read/exile.js self_spell time)
       // Haunt on an instant or sorcery (702.55a): "When this spell card is put into a graveyard after resolving, exile it haunting target creature."
       if (!fizzled && !obj.isCopy && !obj.castCopy && d.keywords.has('haunt') && obj.zone === 'graveyard') this.queue.push({ src: obj, rec: HAUNT_REC, evt: { card: obj, at: obj.moves } });   // a card played from exile (impulse draw) goes to the graveyard like any other
@@ -10439,6 +10457,8 @@ class Game {
     if ((c.remove_counter && !rd.parts.some(p => p.fromRc)) || rd.counter) {   // (T15: or read from the cost's words, rd.counter; T324: not "X energy", the energy_x piece)
       const spec = rd.counter;
       if (spec && spec.from) { rc = this.counterPay(obj, spec); if (!rc) return null; if (spec.x) x = rc.n; }   // (P11b) from other permanents of yours
+      // e3 (Hankyu: "Remove all aim counters from Hankyu", read/activated.js rd.counter.granter): from the permanent granting it
+      else if (spec && spec.granter) { const gr = rec && rec.granter; if (!gr || gr.zone !== 'battlefield' || spec.x || spec.any) return null; rc = this.counterPay(gr, spec); if (!rc) return null; rc.on = gr; }
       else if (spec && (spec.x || spec.any)) {
         const have = ((obj.counters || {})[spec.kind] || 0);
         let n = have;
@@ -10724,7 +10744,8 @@ class Game {
         // T15: "Remove any number of storage counters" (602.2b: the number is chosen as the cost is paid): the controller's choice
         if (info.rc.oneOrMore && this.isHuman && info.rc.most > 1 && this.pilot.chooseNumber) { const k = +this.pilot.chooseNumber(this, obj, 1, info.rc.most); if (Number.isFinite(k) && k >= 1 && k <= info.rc.most) info.rc.n = k; }   // T326 (Simic Manipulator)
         if (info.rc.any && this.pilot.chooseCountersRemoved) { const k = +this.pilot.chooseCountersRemoved(this, obj, info.rc.kind, info.rc.have, a); if (Number.isFinite(k) && k >= 0 && k <= ((obj.counters || {})[info.rc.kind] || 0)) info.rc.n = k; }
-        if (info.rc.n) { obj.counters[info.rc.kind] -= info.rc.n; this.note(`    removes ${info.rc.n} ${info.rc.kind} counter${info.rc.n === 1 ? '' : 's'} from ${obj.def.name}`); this.dirty(); }
+        { const on = info.rc.on || obj;
+          if (info.rc.n) { on.counters[info.rc.kind] -= info.rc.n; this.note(`    removes ${info.rc.n} ${info.rc.kind} counter${info.rc.n === 1 ? '' : 's'} from ${on.def.name}`); this.dirty(); } }
       }
     }
     if (ex0 && ex0.energy) { this.you.pcounters.energy -= ex0.energy; this.note(`    pays ${ex0.energy} energy`); }
@@ -11258,7 +11279,8 @@ class Game {
    */
   untapPhasing(phasing) {
     // (e2: phaseUntil.held, "can't phase in for as long as you control this Saga": only while it is still that player's)
-    const waits = o => (o.phasedWith && o.phasedWith !== this) || (o.phaseUntil && o.phaseUntil.src && o.phaseUntil.src.zone === 'battlefield' && (!o.phaseUntil.whileTapped || o.phaseUntil.src.tapped) && (!o.phaseUntil.held || (o.phaseUntil.src.home || o.phaseUntil.held) === o.phaseUntil.held)) || (o.attachedTo && o.attachedTo.zone === 'phased');
+    // (e3: phaseUntil.seq, "until the end of your next turn, they can't phase in": while that player's next turn has not begun)
+    const waits = o => (o.phasedWith && o.phasedWith !== this) || (o.phaseUntil && o.phaseUntil.by && o.phaseUntil.seq != null && (o.phaseUntil.by.turnSeq || 0) < o.phaseUntil.seq) || (o.phaseUntil && o.phaseUntil.src && o.phaseUntil.src.zone === 'battlefield' && (!o.phaseUntil.whileTapped || o.phaseUntil.src.tapped) && (!o.phaseUntil.held || (o.phaseUntil.src.home || o.phaseUntil.held) === o.phaseUntil.held)) || (o.attachedTo && o.attachedTo.zone === 'phased');
     for (const o of (this.phased || []).slice()) if (o.zone === 'phased' && !waits(o)) this.phaseIn(o);
     if (phasing.length) this.phaseOutWith(phasing);
   }

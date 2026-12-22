@@ -2575,7 +2575,11 @@ SPECIAL.convoke = (def, lines) => {
 SPECIAL.improvise = (def, lines) => (unnamed(lines, /\bimprovise\b/i) ? { param: null, restriction: null, cost: null, n: 1 } : plain('improvise')(def, lines));
 SPECIAL.delve = (def, lines) => {
   const r = unnamed(lines, /\bdelve\b/i) ? { param: null, restriction: null, cost: null, n: 1 } : plain('delve')(def, lines);
-  const bad = !r.unread && lines.find(l => /\bdelve ability\b/i.test(l));   // "exiled with this creature's delve ability" (Soulflayer): not played
+  // "exiled with this creature's delve ability" (e3, Soulflayer): played only as "If a creature card with <kw> was exiled with this
+  // creature's delve ability, this creature has <kw>. The same is true for …", each branch's condition read (read/branch.js delved_kw)
+  const soul = l => /^if a creature card with flying was exiled with this creature's delve ability, this creature has flying\. the same is true for [a-z ,]+\.?$/i.test(l.trim())
+    && effectsOf(def).filter(e => e.op === 'branch' && e.condition && /delve ability/i.test(String(e.condition.text || ''))).every(e => (require('./branch').read(e.condition) || {}).k === 'delved_kw');
+  const bad = !r.unread && lines.find(l => /\bdelve ability\b/i.test(l) && !soul(l));
   return bad ? { unread: bad } : r;
 };
 const AFF_TYPES = { artifacts: 'artifact', creatures: 'creature', enchantments: 'enchantment', planeswalkers: 'planeswalker', lands: 'land', permanents: 'permanent' };

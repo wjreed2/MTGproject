@@ -547,7 +547,10 @@ function grammar(rd, w) {
   // (Drana, the Last Bloodchief): the defending player chooses one; it returns under your control
   { const r = /^defending player chooses an? (nonlegendary )?creature card in your graveyard\. you return that card to the battlefield\b(.*)$/.exec(s);
     if (r) { rd.oppChoose = 'defending'; rd.nonLegendary = !!r[1]; s = 'return each creature card from your graveyard to the battlefield' + r[2]; } }
-  s = s.replace(/^each player chooses a creature type\. (?=each player returns\b)/, '');   // T20 (Patriarch's Bidding): the spell's choice (read/choose.js spellChoice each)
+  s = s.replace(/^each player chooses a creature type\. (?=each player returns\b)/, '');
+  // e3 (All Hallow's Eve): the branch's "if there are no more scream counters on it" and the tuck's "put it into your graveyard" (read/tuck.js
+  // self_exile_gy) before the mass return in the one sentence the data filed for this effect
+  s = s.replace(/^(?:if there are no more [a-z]+ counters on it, )?put it into your graveyard and (?=each player returns all creature cards from their graveyard to the battlefield$)/, '');   // T20 (Patriarch's Bidding): the spell's choice (read/choose.js spellChoice each)
   s = s.replace(/^then (?=you |each |that )/, '');
   s = s.replace(/^[a-z][a-z' -]{1,30} — (?=(?:you may )?return\b)/, '');   // T326: an ability word or mode label ("Repair — Return …", Damage Control Crew; "Converge — …", Uncle's Musings)
   // T326: "you may return to your hand all creature cards that were put into your graveyard from the battlefield this turn" (Fell

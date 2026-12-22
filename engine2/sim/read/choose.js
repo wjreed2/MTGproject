@@ -68,7 +68,13 @@ function phrase(p) {
   if ((m = /^a number between (\d+) and (\d+)$/.exec(p))) return { kind: 'number', lo: +m[1], hi: +m[2] };
   if (/^a card type$/.test(p)) return { kind: 'card_type', opts: CARD_TYPES.slice() };
   if (/^a card type shared among two exiled cards used to craft it$/.test(p)) return { kind: 'card_type', opts: CARD_TYPES.slice(), crafted: true };   // T326 (Apex Observatory): one the craft materials share (Game#_entered: obj.craftedWith)
+  // e3 (Sarpadian Empires, Vol. VII): "choose white Citizen, blue Camarid, black Thrull, red Goblin, or green Saproling": one colour and
+  // creature type pair from the list (Game#_entered obj.chosenColor / chosenType; effects.js "of the chosen color and type")
+  { const COLW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, ws = p.split(/,? or |, /);
+    if (ws.length >= 2 && ws.every(w => /^(white|blue|black|red|green) [a-z]+$/.test(w))) return { kind: 'colour_type_pair', opts: ws.map(w => { const [c, t] = w.split(' '); return { color: COLW[c], type: t }; }) }; }
   if (/^a basic land type$/.test(p)) return { kind: 'basic_land_type' };
+  // e3 (Roots of Life): "choose Island or Swamp": a basic land type from that list (Game#_entered obj.chosenLandType)
+  if ((m = /^(plains|island|swamp|mountain|forest) or (plains|island|swamp|mountain|forest)$/.exec(p))) return { kind: 'basic_land_type', opts: [m[1], m[2]] };
   if (/^odd or even$/.test(p)) return { kind: 'parity' };   // P48c: "choose odd or even. (Zero is even.)" (obj.chosenParity / ctx.chosenParity; filter.js 'of the chosen quality')
   // "choose artifact, creature, enchantment, instant, or sorcery" (Cloud Key, Archon of Valor's Reach): a card type from a list
   if ((m = /^([a-z]+(?:, [a-z]+)+,? or [a-z]+)$/.exec(p))) { const ws = m[1].split(/,? or |, /); if (ws.every(w => CARD_TYPES.includes(w))) return { kind: 'card_type', opts: ws }; }
@@ -120,6 +126,8 @@ function enterChoices(def) {
     // T326 (Traveler's Cloak): "choose a land type" for "has landwalk of the chosen type": one of the basic land types (the walk
     // that matters against the opponents' lands; Game#_entered asks with walk, the pilot names the opponents' most common one)
     if (!r && w && /^a land type$/.test(w) && /\bhas landwalk of the chosen type\b/.test(lc(def.text))) r = { kind: 'basic_land_type', whose: 'walk' };
+    // (e3, Roots of Life: "whenever a land of the chosen type an opponent controls becomes tapped": the type the opponents' lands have most)
+    if (r && r.kind === 'basic_land_type' && r.opts && /\ba land of the chosen type an opponent controls\b/.test(lc(def.text))) r.whose = 'walk';
     // the land type chosen as it enters: whose land takes it ("this land is / lands you control are the chosen type": ours; an Aura: the enchanted land's)
     if (r && r.kind === 'basic_land_type' && r.whose !== 'walk') r = /\benchanted land is the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'enchanted' }) : /\b(?:this land is|lands you control are) the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'yours' }) : { unread: l };
     if (r && r.kind === 'card_type' && /\bspells you cast of the chosen type\b/.test(lc(def.text))) r.own = true;   // the choice is for our own spells (the AI names our most common type)

@@ -1830,6 +1830,20 @@ function finishDef(def) {
     // e3 (Pirate Ship): "When you control no Islands, sacrifice this creature." filed under the sacrifice event: a state trigger
     // (603.8; state-triggers.js "you control no <kind>")
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'sacrifice' && /^when you control no [a-z ]+, sacrifice (?:this creature|~)\.?$/i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
+    // e3 (Porphyry Nodes): "When there are no creatures on the battlefield, sacrifice this enchantment." filed under turn_ends: a
+    // state trigger (603.8; state-triggers.js "there are no <kind> on the battlefield")
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'turn_ends' && /^when there are no [a-z]+ on the battlefield, sacrifice (?:this (?:creature|enchantment|artifact|permanent)|~)\.?$/i.test(String(a.text || '').trim())) {
+      a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
+      // (its sacrifice's words in the data carry a "state trigger: … when …" wrapper: the sacrifice alone)
+      for (const e of a.effects || []) if (e && e.op === 'sacrifice_forced' && /^state trigger: (sacrifice [^,]+?) when /i.test(String(e.text || ''))) e.text = /^state trigger: (sacrifice [^,]+?) when /i.exec(e.text)[1];
+    }
+    // e3 (Soulflayer): "If a creature card with flying was exiled with this creature's delve ability, this creature has flying. The same
+    // is true for first strike, …" filed as branches around one-turn keyword grants: each is a static grant of that keyword under that
+    // condition for its own keyword (read/branch.js delved_kw; filter.js reads obj.delved)
+    if (a.kind === 'static' && Array.isArray(a.effects) && a.effects.length && a.effects[0] && a.effects[0].op === 'branch' && a.effects[0].condition && /^if a creature card with flying was exiled with this creature's delve ability$/i.test(String(a.effects[0].condition.text || '').trim())
+      && a.effects.every(b => b && b.op === 'branch' && Array.isArray(b.sub) && b.sub.length === 1 && b.sub[0] && b.sub[0].op === 'grant_keyword' && b.sub[0].keyword)) {
+      a.effects = a.effects.map(b => { const kw = String(b.sub[0].keyword).toLowerCase(), x = Object.assign({}, b.sub[0], { condition: { text: 'if a creature card with ' + kw + " was exiled with this creature's delve ability" } }); delete x.rd; return x; });
+    }
     // T243: "Whenever you win a coin flip, …" filed under counter_placed (Chance Encounter): the coin-flip event
     // (read/trigger_state_trigger.js form 'coin'), not a counter
     // T326 (The Toymaker's Trap): the secret number and the guess are in the ability's words only; its branches read the guess

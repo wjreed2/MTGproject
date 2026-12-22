@@ -83,6 +83,8 @@ function describe(words, known, caps) {
 function durationOf(c, whole, a, def, e) {
   if (/\buntil end of turn\b/.test(c) || /^until end of turn\b/.test(whole)) return { k: 'eot' };
   if (/\buntil your next turn\b/.test(c) || /^until your next turn\b/.test(whole)) return { k: 'next_turn' };
+  // e3 (Xenic Poltergeist): "until your next upkeep" ends as that turn begins: no player has priority in the untap step before it (502.4)
+  if (/\buntil your next upkeep\b/.test(c) || /^until your next upkeep\b/.test(whole)) return { k: 'next_turn' };
   let m;
   if ((m = /\bfor as long as (?:it|that (?:creature|land|permanent|artifact)) has an? ([a-z0-9+\-/]+) counter on it\b/.exec(c + ' ' + whole))) return { k: 'while_counter', kind: m[1] };
   if (/\bfor as long as (?:this [a-z]+|~) remains on the battlefield\b/.test(c + ' ' + whole) || /\bfor as long as you control (?:this [a-z]+|~)(?!\w)/.test(c + ' ' + whole)) return { k: 'while_src' };
@@ -100,7 +102,7 @@ function scopeOf(subj, e, a, def) {
   const s = subj.trim().replace(/^(then|and|if you do,|instead,?) /, '');
   const f = (a && a.applies_to) || (e.target && e.target.object) || null;
   const nm = def ? lc(def.name).split(' // ')[0] : '', short = nm.split(/,| of the | the /)[0];   // (e2: "Gideon" of Gideon of the Trials)
-  if (/^(this (creature|land|artifact|permanent|enchantment|vehicle|equipment|token|card|aura|class|saga|planeswalker)|~|it|he|she)$/.test(s) && (!f || f.or_self) && !/^(it|he|she)$/.test(s)) return { k: 'self' };
+  if (/^(this (creature|land|artifact|permanent|enchantment|vehicle|equipment|token|card|aura|class|saga|case|planeswalker)|this ~|~|it|he|she)$/.test(s) && (!f || f.or_self) && !/^(it|he|she)$/.test(s)) return { k: 'self' };
   if (nm && (s === nm || s === short)) return { k: 'self' };
   if (/^(it|he|she|they|that (creature|land|permanent|artifact|token|card|enchantment)|those (creatures|permanents|lands|tokens)|the (token|creature|chosen permanents?)|each of (them|those creatures))$/.test(s)) return (f && f.or_self && !f.types && /^(it|he|she)$/.test(s) && !/\btarget\b/.test(lc(a && a.text))) ? { k: 'self' } : { k: 'it' };
   if (/^(enchanted|equipped|fortified) (creature|permanent|land|artifact|enchantment|planeswalker|vehicle|plains|island|swamp|mountain|forest)$/.test(s)) return { k: 'host' };
@@ -200,7 +202,8 @@ function readClause(c0, quotes, e, a, def, whole) {
   let whereX = null;
   c = c.replace(/, where x is ([^.]+)$/, (m, x) => { whereX = x.trim(); return ''; });
   c = c.replace(/^[•·]\s*/, '');
-  c = c.replace(/^\d+(?:[—–-]\d+)? — (?=(?:it|that creature)\b)/, '');   // e2 (Six-Sided Die): a die result's label ("1 — It has base toughness 1 …")
+  // e2 (Six-Sided Die): a die result's label ("1 — It has base toughness 1 …")
+  c = c.replace(/^\d+(?:[—–-]\d+)? — (?=(?:it|that creature)\b)/, '');
   c = c.replace(/\byou may have (.+?) become\b/, (m, x) => { sp.may = true; return x + ' becomes'; });
   // P23b: "this creature's base power and toughness become 4/1" is "this creature has base power and toughness 4/1"
   c = c.replace(/^(.+?)'s base power and (?:base )?toughness (?:becomes?|are) (\d+|x)\/(\d+|x)\b(?! or \d)/, '$1 has base power and toughness $2/$3');
@@ -231,8 +234,8 @@ function readClause(c0, quotes, e, a, def, whole) {
   c = c.replace(/ that (?:isn't|aren't|is not|are not) an? ([a-z]+)(?= (?:becomes?|has|have|is|are|loses?|gains?)\b)/, ' non$1');
   let lead = '';
   // "… is a 5/5 Golem artifact creature as long as you control three or more artifacts": the condition at the end
-  c = c.replace(/ ((?:for )?as long as (?!it has an? [a-z0-9+\-\/]+ counter on it|that [a-z]+ has an? [a-z0-9+\-\/]+ counter on it|this [a-z]+ remains on the battlefield|~ remains on the battlefield|you control (?:this [a-z]+|~)$)[^,.]+)$/, (m, x) => { lead = lead || x.replace(/^for /, ''); return ''; });
-  c = c.replace(/^(until end of turn|until your next turn|during your turn|(?:for )?as long as [^,]+), /, (m, x) => { lead = x; return ''; });
+  c = c.replace(/ ((?:for )?as long as (?!it has an? [a-z0-9+\-\/]+ counter on it|that [a-z]+ has an? [a-z0-9+\-\/]+ counter on it|this [a-z]+ remains on the battlefield|~ remains on the battlefield|(?:this [a-z]+|~) remains tapped$|you control (?:this [a-z]+|~)$)[^,.]+)$/, (m, x) => { lead = lead || x.replace(/^for /, ''); return ''; });
+  c = c.replace(/^(until end of turn|until your next turn|until your next upkeep|during your turn|(?:for )?as long as [^,]+), /, (m, x) => { lead = x; return ''; });
   if (/^(as long as|during)/.test(lead) && !(e && e.condition)) return null;          // a condition the data did not keep
   const b = (e && e.becomes) || {};
   const known = new Set((b.sub || []).map(lc));
@@ -494,6 +497,13 @@ function readAbility(a, def) {
         continue;
       }
     }
+    // e3 (Vision Charm): "Choose a land type and a basic land type. Each land of the first chosen type becomes the second chosen type
+    // until end of turn.": both chosen as it resolves (the `choose` beside it is this one's), each such land's land types replaced (305.7;
+    // effects.js 'land_type_swap')
+    if (e.op === 'change_type' && /^each land of the first chosen type becomes the second chosen type until end of turn$/.test(own) && (() => { const al = []; walk(a.effects, x => al.push(x)); return al; })().some(x => x !== e && x.op === 'choose' && /^choose a land type and a basic land type\.?$/i.test(String(x.text || '').trim()))) {
+      const al = []; walk(a.effects, x => al.push(x));
+      for (const x of al) if (x !== e && x.op === 'choose' && /^choose a land type and a basic land type\.?$/i.test(String(x.text || '').trim())) { x.rdBy = 'change_type'; x.rd = { form: 'by', by: 'change_type' }; }
+      put(e, { form: 'land_type_swap', dur: { k: 'eot' }, _t: (a.text || '').length }); continue; }
     if (e.op === 'change_type' && /^(?:if it'?s suspected, )?it'?s no longer suspected$/.test(own)) { put(e, { form: 'unsuspect', condRead: true, _t: (a.text || '').length }); continue; }
     // T326 (Sparkshaper Visionary): "choose any number of target planeswalkers you control. Until end of turn, they become 3/3 …": the
     // pick step (its targets the shape after it acts on: effects.js 'pick_targets' ctx.last)
@@ -681,7 +691,8 @@ function readAbility(a, def) {
       for (const x of sibs) { if (x === e || x.op !== 'restriction' || !x.text) continue; const t = lc(x.text).replace(/[.]+$/, '').trim(), i = t.length > 8 ? lc(c).indexOf(t) : -1; if (i > 0 && /(?:,? and|,)\s*$/.test(c.slice(0, i))) c = (c.slice(0, i).replace(/(?:,? and|,)\s*$/, '') + c.slice(i + t.length)).trim(); }
       // (T326: "each equal to the number of cards exiled this way": what the step before it did, Trench Gorger, read/amount.js step)
       // an odd word in what the sentence DOES is not ours; in whom it is about (the filter, the card data's) or in "where X is …" it is
-      { const lcC = lc(c).replace(/q\d+/g, ' ').replace(a && a.kind === 'triggered' ? /^when(?:ever)? [^,]+, (?=target |each |all |it |~ |this )/ : /^\u0000/, '').replace(/^[a-z' ]{3,30} — /, '').replace(e.condition ? /^as long as [^,]+, / : /^\u0000/, '').replace(/, where x is [^.]+/, ' ').replace(/power and (?:base )?toughness each equal to its mana value/, 'power and toughness each equal to that').replace(/power and (?:base )?toughness each equal to the number of cards (?:exiled|milled|revealed|discarded) this way/, 'power and toughness each equal to that').replace(/ named [^,.]+\.?$/, ' '), vm = / (?:becomes?|is|are|has|have|loses?|gains?)\b/.exec(lcC.replace(/ that (?:isn't|aren't|is not|are not) an? [a-z]+/, ''));
+      // (e3, The Blackstaff of Waterdeep: "… for as long as <source> remains tapped" is the duration (durOf while_tapped), not an odd word)
+      { const lcC = lc(c).replace(/q\d+/g, ' ').replace(a && a.kind === 'triggered' ? /^when(?:ever)? [^,]+, (?=target |each |all |it |~ |this )/ : /^\u0000/, '').replace(/^[a-z' ]{3,30} — /, '').replace(e.condition ? /^as long as [^,]+, / : /^\u0000/, '').replace(/, where x is [^.]+/, ' ').replace(/power and (?:base )?toughness each equal to its mana value/, 'power and toughness each equal to that').replace(/power and (?:base )?toughness each equal to the number of cards (?:exiled|milled|revealed|discarded) this way/, 'power and toughness each equal to that').replace(/ named [^,.]+\.?$/, ' ').replace(/ for as long as (?:~|this [a-z]+|[a-z][a-z' ,-]*?) remains tapped\.?$/, ' '), vm = / (?:becomes?|is|are|has|have|loses?|gains?)\b/.exec(lcC.replace(/ that (?:isn't|aren't|is not|are not) an? [a-z]+/, ''));
         const pred = vm && /\b(target|each|all|creatures|lands|permanents|artifacts)\b/.test(lcC.slice(0, vm.index)) ? lcC.slice(lcC.indexOf(vm[0])) : lcC;
         // (T326: "becomes a legendary 0/0 Elemental creature with haste named Vitu-Ghazi" (Awakening of Vitu-Ghazi): the name a
         // creature it becomes has, which readClause reads (sp.named; layers.js names it))
@@ -754,7 +765,7 @@ function readAbility(a, def) {
       // T181: the quoted mana ability the shape itself gives ('... loses all land types and abilities and has "{T}: Add {C}."',
       // Ultima: sp.mana), filed beside it as a grant_ability with those words: the shape's (layers.js), not a second grant
       if ((r.sp.mana || []).length) for (const x of sibs) if (x !== e && x.op === 'grant_ability' && !x.rdBy && new RegExp('^\\{t\\}: add ' + r.sp.mana.map(u => '\\{' + u.toLowerCase() + '\\}').join('') + '\\.?$').test(lc(x.text).trim())) { try { Object.defineProperty(x, 'rdBy', { value: 'change_type', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } }
-      put(e, Object.assign({ form: 'shape', scope: r.scope, dur: r.dur, sp: r.sp, _t: T }, e.condition && (unl || r.dur.k === 'while_counter' || (r.dur.k === 'while_src' && /^for as long as (?:you control (?:this [a-z]+|~)|(?:this [a-z]+|~) remains on the battlefield)$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, '')))) ? { condRead: true } : {})); done = true; break;   // (e2: the condition is the duration, Welcome to . . .)
+      put(e, Object.assign({ form: 'shape', scope: r.scope, dur: r.dur, sp: r.sp, _t: T }, e.condition && (unl || r.dur.k === 'while_counter' || (r.dur.k === 'while_tapped' && /^for as long as .+ remains tapped$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) || (r.dur.k === 'while_src' && /^for as long as (?:you control (?:this [a-z]+|~)|(?:this [a-z]+|~) remains on the battlefield)$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, '')))) ? { condRead: true } : {})); done = true; break;   // (e2: the condition is the duration, Welcome to . . .)
     }
     if (!done && byWhole) { put(e, { form: 'by', by: byWhole[1], _t: T }); continue; }
     if (!done) put(e, { unread: (firstWords || e.text || a.text || '').slice(0, 120), _t: T });

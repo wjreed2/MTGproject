@@ -47,10 +47,13 @@ function headOf(text, def) {
 function readPerm(s) {
   // T326 batch K (Mine Layer): "a land with a mine counter on it": one with a counter of that kind on it (p.counter)
   let ctr = null; { const cm = /^(.+?) with an? ([a-z+/0-9-]+) counter on it$/.exec(s); if (cm) { ctr = cm[2]; s = cm[1]; } }
+  // e3 (Roots of Life): "a land of the chosen type an opponent controls": of the basic land type its source chose as it entered (p.chosenLand)
+  let chosenLand = false; { const cm = /^(an? land) of the chosen type( you control| an opponent controls)?$/.exec(s); if (cm) { chosenLand = true; s = cm[1] + (cm[2] || ''); } }
   const m = /^(another |an? )([a-z -]+?)( you control| an opponent controls)?$/.exec(s);
   if (!m) return null;
   const p = { types: [], subs: [], whose: m[3] ? (/you/.test(m[3]) ? 'you' : 'opp') : 'any' };
   if (ctr) p.counter = ctr;
+  if (chosenLand) p.chosenLand = true;
   if (/another/.test(m[1])) p.other = true;
   let or = false;
   for (const w of m[2].replace(/,/g, ' ').trim().split(/\s+/)) {   // (e2 Keeper of Progenitus: "a Mountain, Forest, or Plains": any of them)
@@ -197,6 +200,7 @@ function objFits(G, rd, o, src, F) {
   if (p.subs.length && !p.subs.some(s => F.hasSub(H, o, s))) return false;
   if (p.nonbasic && d.supertypes && d.supertypes.has('basic')) return false;
   if (p.counter && !(((o.counters || {})[p.counter] || 0) > 0)) return false;
+  if (p.chosenLand && !(src && src.chosenLandType && F.hasSub(H, o, src.chosenLandType))) return false;
   if (p.snow && !(d.supertypes && d.supertypes.has('snow'))) return false;
   if (p.nontoken && o.isToken) return false;
   return true;

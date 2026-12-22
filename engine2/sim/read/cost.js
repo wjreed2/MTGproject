@@ -175,6 +175,9 @@ function readAdd(ac, t, def) {
   if (ac.kind === 'kicker') {
     if (/^multikicker\b/i.test(t) && !(def && def.keywords && def.keywords.has && def.keywords.has('multikicker'))) return { unread: 'multikicker cost not on the keyword: ' + t };
     if (KICK_MANA.test(t) || /^kicker$/i.test(t)) return { kind: /^multikicker/i.test(t) ? 'multikicker' : 'kicker' };
+    // e3 (Undergrowth): "As an additional cost to cast this spell, you may pay {2}{R}." filed as a kicker without the keyword: an
+    // optional mana payment (Game#castable optPay, obj.addPaid; "if this spell's additional cost was paid", filter.js 'paid')
+    if (/^you may pay ((?:\{[wubrgc0-9]\})+)\.?$/i.test(t.trim()) && !(def && def.keywords && def.keywords.has && def.keywords.has('kicker'))) return { kind: 'kicker', optPay: t.trim().replace(/^you may pay /i, '').replace(/\.$/, '').toUpperCase() };
     if (/\{x\}/i.test(t)) return { kind: 'kicker', x: true };
     // T326: a kicker of parts, not mana (read/keyword.js SPECIAL.kicker parts; Game#castable kickParts, #cast pays them)
     // (e3 Goblin Barrage: the data's text is the cost alone, "Sacrifice an artifact or Goblin", which the keyword's own line holds)
