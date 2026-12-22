@@ -10877,7 +10877,8 @@ class Game {
       this.flush();
       return;
     }
-    this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a, info.plan && info.plan.paidAbil, spent, (this.lifePaidTot || 0) - lp0);   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
+    this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a, info.plan && info.plan.paidAbil, spent, (this.lifePaidTot || 0) - lp0);
+    if (rd.exhaust) this.emit('exhaust_activated', { obj, controller: 'you' });   // c5c34c (Rangers' Aetherhive: "whenever you activate an exhaust ability")   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
     const avoidNow = ex && ex.abTax && !ex.abTax.paid ? ex.abTax.fits : null;   // T188 (Kopala): not paid, those may not be targeted
     if (avoidNow) obj.abTargetAvoid = avoidNow;
     const onlyNow = ex && ex.hojo ? ex.hojo.only || null : ex && ex.ownPair ? ex.ownPair.only : null;
@@ -13636,7 +13637,7 @@ function restatedCond(rec) {
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
 // Every event Game#emit / #_emit is called with (keep in step), plus those read another way: saga chapters
 // (Game#addCounter), "deals damage" / "is dealt damage" (Game#dispatchDamage, damage-events.js).
-const KERNEL_EVENTS = new Set(['stack_put', 'fights', 'exerts', 'forages', 'gives_gift', 'trains', 'mentors', 'phases_in', 'becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
+const KERNEL_EVENTS = new Set(['stack_put', 'fights', 'exerts', 'forages', 'exhaust_activated', 'gives_gift', 'trains', 'mentors', 'phases_in', 'becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
   'combat_damage_to_you', 'counter_placed', 'countered_spell', 'creature_card_gy', 'creature_leaves_gy', 'daynight', 'deal_combat_damage',
   'connives', 'die_roll', 'dies', 'discard', 'draw', 'draw_step', 'dungeon_completed', 'end_step', 'etb', 'exiled', 'exiled_from_hand', 'foretold',
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
@@ -13669,6 +13670,7 @@ function aliasOf(rec) {
   else if (/^whenever one or more cards are put into exile from your hand\b/i.test(String(rec.a.text || '').trim())) a = 'exiled_from_hand';
   else if (/^whenever you foretell a card\b/i.test(String(rec.a.text || '').trim())) a = 'foretold';
   else if (/^whenever you give a gift\b/i.test(String(rec.a.text || '').trim())) a = 'gives_gift';
+  else if (/^whenever you activate an exhaust ability\b/i.test(String(rec.a.text || '').trim())) a = 'exhaust_activated';   // c5c34c (Rangers' Aetherhive; Game#activate)
   else if (/^whenever you forage\b/i.test(String(rec.a.text || '').trim())) a = 'forages';   // T326 (Corpseberry Cultivator; kwaction.js)   // T326 (Jolly Gerbils; gift.js give)
   else if (/^when(?:ever)? the ring tempts you\b/i.test(String(rec.a.text || '').trim())) a = 'ring_tempts';   // (e2: Ringwraiths' graveyard "When …")
   else if (/^(?:[a-z ]+ — )?whenever you roll (a die|one or more dice|a \d+|dice|a natural)/i.test(String(rec.a.text || '').trim()) || /^whenever you roll\b/.test(t.trim())) a = 'die_roll';

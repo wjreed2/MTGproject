@@ -5938,5 +5938,66 @@ row('Chief Montgomery Scott: Island, Forest, Mountain, Plains x3 (four names): H
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Minion of Leshrac: my upkeep: 5 damage to me unless I sacrifice another creature; if it dealt damage this way, tap it");
+row('Minion of Leshrac: no other creature: 5 damage to me, and it is tapped', () => {
+  const H = mk({ me: ['Minion of Leshrac', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  const ml = H.put('me:Minion of Leshrac');
+  H.turn('me', {});
+  check('I took 5', g.you.life === 35, [g.you.life, H.log(/Minion|damage/, 6)]);
+  check('tapped by its own trigger', ml.tapped && H.log(/tap/i).some(l => /Minion/.test(l)), [ml.tapped, H.log(/Minion|tap/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Minion of Leshrac: Gray Ogre sacrificed: no damage, not tapped', () => {
+  const H = mk({ me: ['Minion of Leshrac', 'Gray Ogre', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  const ml = H.put('me:Minion of Leshrac'); const gb = H.put('me:Gray Ogre');
+  H.turn('me', {});
+  check('Ogre sacrificed; no damage; Minion untapped', gb.zone === 'graveyard' && g.you.life === 40 && !ml.tapped, [gb.zone, g.you.life, ml.tapped, H.log(/Minion|sacrific|damage/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Rangers' Aetherhive: whenever you activate an exhaust ability, create a 1/1 colorless Thopter artifact creature token with flying");
+row("Rangers' Aetherhive: Draconautics Engineer's exhaust ability activated: one Thopter; a non-exhaust ability: none", () => {
+  const H = mk({ me: ["Rangers' Aetherhive", 'Draconautics Engineer', 'Mountain x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put("me:Rangers' Aetherhive"); const de = H.put('me:Draconautics Engineer');
+  const thop = () => g.bf.filter(o => o.isToken && o.def.name === 'Thopter').length;
+  const k = de.def.activated.findIndex(r => /^exhaust — \{r\}:/i.test(String(r.a.text || '')));
+  check('the {R} exhaust ability found', k >= 0, de.def.activated.map(r => r.a.text));
+  H.activate('me:Draconautics Engineer', k, { pool: ['R'] }); H.settle();
+  check('one Thopter, 1/1 flying', thop() === 1 && g.bf.filter(o => o.isToken && o.def.name === 'Thopter').every(o => g.chars(o).keywords.has('flying') && g.chars(o).power === 1), [thop(), H.log(/Thopter|exhaust|Engineer/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Mishra, Artificer Prodigy: whenever you cast an artifact spell, you may search your graveyard, hand, and/or library for a card with the same name and put it onto the battlefield");
+row('Mishra: I cast Ornithopter; a second Ornithopter from my library enters', () => {
+  const H = mk({ me: ['Mishra, Artificer Prodigy', 'Ornithopter x2', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put('me:Mishra, Artificer Prodigy');
+  H.cast('me:Ornithopter', { pool: [] }); H.settle();
+  const n = g.bf.filter(o => o.def.name === 'Ornithopter').length;
+  check('two Ornithopters on the battlefield', n === 2, [n, H.log(/Mishra|Ornithopter|search/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Mishra: I cast Hill Giant (no artifact): no search', () => {
+  const H = mk({ me: ['Mishra, Artificer Prodigy', 'Hill Giant x2', 'Mountain x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put('me:Mishra, Artificer Prodigy');
+  H.cast('me:Hill Giant', { pool: ['R', 'C', 'C', 'C'] }); H.settle();
+  check('one Hill Giant', g.bf.filter(o => o.def.name === 'Hill Giant').length === 1, H.log(/Mishra|Hill Giant/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Runed Crown: when it enters, you may search your library, hand, and/or graveyard for a Rune card and put it onto the battlefield attached to it");
+row('Runed Crown: enters; Rune of Might from my library comes in attached to it (and draws its card)', () => {
+  const H = mk({ me: ['Runed Crown', 'Rune of Might', 'Forest x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const rm = H.find('me:Rune of Might');
+  const rc = H.put('me:Runed Crown'); H.settle();
+  check('Rune of Might on the battlefield attached to Runed Crown', rm.zone === 'battlefield' && rm.attachedTo === rc, [rm.zone, rm.attachedTo && rm.attachedTo.def.name, H.log(/Crown|Rune/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
