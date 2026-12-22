@@ -1793,6 +1793,9 @@ function finishDef(def) {
     // T243: "When you have 30 or more life, flip Rune-Tail." filed under lifegain (Rune-Tail, Kitsune Ascendant): a state
     // trigger (603.8; state-triggers.js "you have N or more / less life"), not a life-gain event
     if (a.kind === 'triggered' && a.trigger && ['lifegain', 'lifeloss', 'life'].includes(a.trigger.event) && /^when you have \w+ or (?:more|less) life, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
+    // e3 (Pirate Ship): "When you control no Islands, sacrifice this creature." filed under the sacrifice event: a state trigger
+    // (603.8; state-triggers.js "you control no <kind>")
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'sacrifice' && /^when you control no [a-z ]+, sacrifice (?:this creature|~)\.?$/i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
     // T243: "Whenever you win a coin flip, …" filed under counter_placed (Chance Encounter): the coin-flip event
     // (read/trigger_state_trigger.js form 'coin'), not a counter
     // T326 (The Toymaker's Trap): the secret number and the guess are in the ability's words only; its branches read the guess
