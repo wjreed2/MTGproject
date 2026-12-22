@@ -553,7 +553,9 @@ function interpretText(text) {
   // "Destroy all creatures that aren't of the chosen type" (Kindred Judgment, Crippling Fear): the rest.
   eat(/\b(?:that|which) (?:aren'?t|isn'?t|are not|is not) of the chosen type\b|\bnot of the chosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !t || !o.def.subLc.includes(t); });
   eat(/\bof that (?:creature )?type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling); });   // "choose a creature type. Other permanents … of that type" (Selfless Safewright)
-  eat(/\bof the chosen type\b|\bof the chosen creature type\b|\bchosen type\b/g, (g, o, src) => { if (src && src.chosenCardType && !src.chosenType) return !!(o.def.types && o.def.types.has(src.chosenCardType));   // P48b: a card type chosen as it entered (Cloud Key, Archon of Valor's Reach, Stenn)
+  eat(/\bof the chosen type\b|\bof the chosen creature type\b|\bchosen type\b/g, (g, o, src) => { if (src && src.chosenCardType && !src.chosenType) return !!(o.def.types && o.def.types.has(src.chosenCardType));
+    // (e3, Roots of Life: a basic land type chosen as it entered, for a land)
+    if (src && src.chosenLandType && !src.chosenType && o.def.isLand) return hasSub(o.home || g, o, src.chosenLandType);   // P48b: a card type chosen as it entered (Cloud Key, Archon of Valor's Reach, Stenn)
     const t = (src && src.chosenType) || g.chosenType; return !!t && (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling); });   // P48: a changeling is every type (702.73a)
   // P48b: "… the chosen opponent controls" (Canker Abomination, Call to Arms, Skyshroud War Beast): the player its source chose as it entered (obj.chosenPlayer)
   eat(/\b(?:that |which )?the chosen (?:opponent|player) controls\b/g, (g, o, src) => { const P = src && src.chosenPlayer, pg = P && (P.game || P); return !!pg && (o.home || g) === pg; });

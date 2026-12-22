@@ -4492,6 +4492,34 @@ row("Evil's Thrall", () => {
   check('no gaps', a.H.skips().length === 0 && b.H.skips().length === 0, a.H.skips().concat(b.H.skips()));
 });
 
+console.log("Roots of Life: Island or Swamp chosen as it enters; you gain 1 life whenever an opponent's land of that type becomes tapped");
+row('Roots of Life', () => {
+  const H = mk({ me: ['Roots of Life'], op: ['Swamp', 'Swamp', 'Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  for (const n of ['Swamp', 'Swamp', 'Island']) { const c = og.you.library.find(o => o.def.name === n) || og.you.hand.find(o => o.def.name === n); if (c) og.move(c, 'battlefield'); }
+  let rl = null, l0 = 0, l1 = 0, l2 = 0;
+  H.turn('me', { main1: () => {
+    H.cast('me:Roots of Life', { keepTurn: true }); H.settle(); rl = g.bf.find(o => o.def.name === 'Roots of Life');
+    const sw = og.bf.find(o => o.def.name === 'Swamp' && !o.tapped), is = og.bf.find(o => o.def.name === 'Island' && !o.tapped);
+    l0 = g.you.life; sw.tapped = true; og.tappedNow([sw]); H.settle(); l1 = g.you.life; is.tapped = true; og.tappedNow([is]); H.settle(); l2 = g.you.life;
+  } });
+  check('chooses Swamp (the opponent has more Swamps than Islands)', !!rl && rl.chosenLandType === 'swamp', rl && rl.chosenLandType);
+  check("an opponent's Swamp tapped: +1 life; their Island: nothing", l1 === l0 + 1 && l2 === l1, [l0, l1, l2, H.log(/Roots|life/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Sarpadian Empires, Vol. VII: chooses a colour/type pair as it enters; {3},{T} makes a 1/1 of that colour and type', () => {
+  const H = mk({ me: ['Sarpadian Empires, Vol. VII'], op: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const F = require('../engine2/sim/filter');
+  const o = H.put('me:Sarpadian Empires, Vol. VII', 'battlefield');
+  H.settle();
+  check('Sarpadian: a pair is chosen', !!(o.chosenColor && o.chosenType), { c: o.chosenColor, t: o.chosenType });
+  H.activate('me:Sarpadian Empires, Vol. VII', 0, { pool: ['C', 'C', 'C'] });
+  H.settle();
+  const tk = g.you.battlefield.find(x => x.isToken);
+  check('Sarpadian: token of the chosen type and colour', !!tk && F.hasSub(g, tk, o.chosenType) && (tk.def.colors || []).includes(o.chosenColor), tk && { n: tk.def.name, c: tk.def.colors, s: tk.def.subtypes });
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
