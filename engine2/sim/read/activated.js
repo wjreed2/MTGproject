@@ -575,6 +575,9 @@ function readWith(a, line, selfName) {
     // T263: "Sacrifice one or more artifacts" (Radiant Lotus): any number from 1 (602.2b: chosen as it is paid), this one too when it is
     // of that kind; sac_x with oneOrMore (Game#activate passes them as ctx.removedAll: "for each artifact sacrificed this way")
     else if (c.sacrifice && /^one or more (artifact|creature|land|enchantment|permanent)s$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) rd.parts.push({ k: 'sac_x', kind: /^one or more ([a-z]+)s$/i.exec(String(c.sacrifice.text).trim())[1].toLowerCase(), oneOrMore: true });
+    // t326 (Krav, the Unredeemed): "{B}, Sacrifice X creatures:" filed as the sacrifice's own text: sac_x (X chosen as it is paid,
+    // Game#activatable sacX), as the same words in the cost's free text are
+    else if (c.sacrifice && /^sacrifice x (artifact|creature|land|enchantment|permanent)s$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) rd.parts.push({ k: 'sac_x', kind: /^sacrifice x ([a-z]+)s$/i.exec(String(c.sacrifice.text).trim())[1].toLowerCase() });
     // T326: "Sacrifice up to three permanents" (Baba Lysaga, Night Witch): any number from 0 to that many, this one too (sac_x upTo;
     // Game#activate passes them as ctx.sacrificedAll)
     else if (c.sacrifice && /^up to (two|three|four|five) (artifact|creature|land|enchantment|permanent)s$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) { const um = /^up to (\w+) ([a-z]+)s$/i.exec(String(c.sacrifice.text).trim()); rd.parts.push({ k: 'sac_x', kind: um[2].toLowerCase(), upTo: num(um[1]) }); }

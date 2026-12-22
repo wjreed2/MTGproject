@@ -5149,6 +5149,8 @@ const OPS = {
         if (rd.who === 'controller' && ctx.removed && ctx.thatController && !ctx.trigger && e.target && e.target.who === 'controller') { players = ctx.thatController.eliminated ? [] : [ctx.thatController]; break; }
         const s = side(e, ctx, 'opp1');
         players = s === 'you' ? [g] : s === 'all' ? seatsFrom(living()) : oppsFor(g, s).map(p => p.game);
+        // trip3 (Aether Barrier): "Whenever a player casts …, that player sacrifices …": this seat cast it (no opponent on the event)
+        if (rd.who === 'that_player' && ctx.trigger && ctx.evt && !ctx.evt.opp && /^whenever a player casts\b/i.test(String(ctx.abilityText || '').trim())) players = [g];
         // an AI's untargeted "that player" with no choice made: the opponent with the fewest things to choose between
         if (players.length === 1 && players[0] !== g && !ctx.evt && !rd.may && !g.live && !(ctx.tpPick && ctx.tpPick.has(e)) && !(ctx.tpFollow && ctx.tpFollow.has(e))) {
           const has = g.livingOpps().map(p => ({ p, n: p.game.bf.filter(o => F.matches(p.game, Object.assign({}, rd.f, { controller: null }), o, null)).length })).filter(x => x.n > 0).sort((a, b) => a.n - b.n);
@@ -10356,6 +10358,15 @@ const OPS = {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
     if (rd.ifDidnt && !ctx.announcing && ctx.prevDid) return false;   // T326 (Spark of Creativity: "If you don't" after the may-damage)
     if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to cast'); return false; }   // (T326: read/play_from_zone.js)
+    if (rd.form === 'opp_hand_free') {   // t326 (Kuroki, Thief of Talents, read/play_from_zone.js): a spell from the target opponent's hand, cast by you free
+      if (ctx.announcing) return false;
+      const tp = ctx.tpNow || [...((ctx.tpPick && ctx.tpPick.values()) || [])].find(x => x && x.opp && !x.self) || null;   // (the draw's target opponent: "that player")
+      const h = tp && !tp.self && tp.opp && !tp.opp.dead ? tp.opp.game : null;
+      if (!h || h.eliminated) { g.note('    no opponent to cast from'); return false; }
+      const n = castFreeNow(g, h.you.hand.filter(o => !o.def.isLand), 1);
+      if (!n) g.note(`    casts nothing from ${h.name}'s hand`);
+      return n > 0;
+    }
     if (rd.form === 'opp_turn_free') {   // T326 (Cmdr. Troi, read/play_from_zone.js): the active opponent may cast one free; you copy it
       if (ctx.announcing) return false;
       const T = g.table, D = T && T.active && T.active !== g && !T.active.eliminated ? T.active : null;
@@ -13215,6 +13226,16 @@ const OPS = {
         for (const o of ctx.vowed) o.vowAgainst = { by: g, counter: vc[1].toLowerCase() };
         return ctx.vowed.length > 0;
       } }
+    // t326 (Jace, Multiverse Architect, read/restriction.js no_attack_sub): the tax unpaid (runList oppTax), the player whose turn it is
+    // can't attack this player's planeswalkers of that subtype this turn (Game#mayAttackAt pwBar)
+    if (rd.form === 'no_attack_sub') {
+      if (ctx.announcing) return false;
+      const h = g.table && g.table.active !== g && !g.table.active.eliminated ? g.table.active : null;
+      if (!h) return false;
+      (h.pwBar = (h.pwBar || []).filter(b => b.turn === h.turnKey)).push({ by: g, sub: rd.sub, turn: h.turnKey });
+      g.note(`    ${h.name}'s creatures can't attack ${g.name}'s ${rd.sub[0].toUpperCase() + rd.sub.slice(1)}s this turn`);
+      return true;
+    }
     // e2 (Web of Inertia): "that player may exile a card from their graveyard. If the player doesn't, creatures they control can't
     // attack you this turn": the player who declined (ctx.declinedBy, the exile above) is barred from attacking this player this
     // turn (Game#mayAttackAt attackBar)
@@ -14422,6 +14443,16 @@ const OPS = {
         if (rd.amount) { n = F.quantity(g, e.n, ctx, null); if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'turn cost cut amount: ' + String(e.text || '').slice(0, 120)); return false; } }
         // (T201, 107.3: "cost {X} less …, where X is …" fixes X for the rest of the ability: "Exile the top X cards", Commander Liara Portyr)
         if (rd.amount && /\{x\}/i.test(String(e.text || '')) && ctx.x == null) ctx.x = n;
+        // t326 (Will Kenrith −2, read/cost.js tillNext): "that player" (the target the ability's draw chose), its spells of those types,
+        // until this player's next turn (Game#turnCutsFor till)
+        if (rd.tillNext) {
+          const tp = ctx.tpNow || ctx.tpLast || [...((ctx.tpPick && ctx.tpPick.values()) || [])].find(Boolean) || null;
+          const h = tp ? (tp.self ? g : tp.opp && !tp.opp.dead ? tp.opp.game : null) : null;
+          if (!h || h.eliminated) return skip(g, ctx, 'cost cut: no player for "that player"');
+          (h.turnCuts = h.turnCuts || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, till: { g, seq: g.turnSeq }, next: false, kind: null, kinds: rd.kinds.slice(), words: null, fromExile: false, n, free: false, from: cardName(ctx) });
+          g.note(`    until ${g.name}'s next turn, ${rd.kinds.join(', ')} spells ${h.name} casts cost {${n}} less`);
+          return true;
+        }
         // T326 (Cheering Fanatic, read/cost.js chosenName): spells with the name the choose step before chose, every player's
         if (rd.chosenName) {
           const nm = ctx.chosenName; if (!nm) return false;
@@ -14693,6 +14724,9 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
     // the step before acted on nothing, so nothing is restricted; the words are not a filter to look for
     if (/^(?:they|those (?:creatures|permanents))\b/i.test(String(e.text || f.text || '').trim()) && !(ctx.last || []).length && !pk.length && !(ctx.evt && ctx.evt.obj) && ctx.prevEff && ctx.prevEff.target && ctx.prevEff.target.up_to) return [];
   }
+  // t326 (Incinerate: "A creature dealt damage this way can't be regenerated this turn."; Huatli, Warrior Poet: "Creatures dealt damage
+  // this way can't block this turn."): the creatures this resolution's damage was dealt to (dealDamage: ctx.dealtTo)
+  if (/^dealt damage this way$/i.test(String(f.text || '').trim()) || /^(?:an?y? creatures?|each creature|creatures) dealt damage this way\b/i.test(String(e.text || '').trim())) return ctx.announcing ? [] : [...new Set((ctx.dealtTo || []).filter(o => o && o.def && o.zone === 'battlefield' && isC(o)))];
   const any = Object.assign({}, f, { controller: null, all: null, text: sj.textTheirs ? null : sj.ftext != null ? sj.ftext : f.text });
   const theirs = f.controller === 'opp' || sj.theirs;
   // T80: "Creatures target opponent controls attack this turn if able. During that player's next untap step, creatures they
@@ -18295,6 +18329,15 @@ function gyReturn(g, e, ctx) {
     return true;
   }
   // T326 (Skyship Weatherlight; read/reanimate.js 'exiled_random'): a card at random among those exiled with this source, to its owner's hand
+  if (rd.form === 'per_opp_lib') {   // t326 (read/reanimate.js, The Weaver King): one creature card of each opponent's put into their graveyard from their library this turn, onto your battlefield
+    if (ctx.announcing) return false;
+    const out = [];
+    for (const p of g.livingOpps()) { const h = p.game; if (!h) continue; const tk = h.table ? h.table.turnId() : h.turnKey;
+      const cs = h.you.graveyard.filter(o => o.def.types.has(rd.kind) && o.gyFromLib === tk);
+      const o = cs.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0]; if (!o) continue;
+      const q = putBack(g, o, h, rd, ctx); if (q) out.push(q); }
+    ctx.last = out; return out.length > 0;
+  }
   if (rd.form === 'assim_per_opp') {   // e2 (read/reanimate.js, Assimilate the Wounded): up to one card of each opponent's graveyard
     if (ctx.announcing) return false;
     const tk = g.table ? g.table.turnId() : g.turnKey, out = [];
@@ -19193,7 +19236,7 @@ function castFreeNow(g, cands, max, opts) {
     // T326 (lock hole, Talent of the Telepath: "Target opponent reveals the top seven cards of their library. You may cast an
     // instant or sorcery spell from among them"): a card in another player's library is cast through a stand-in (Game#borrow),
     // so it goes to its owner's graveyard after (before: it was cast as yours and went to your graveyard)
-    const home = o.zone === 'library' && g.table ? g.table.games.find(h => h !== g && !h.eliminated && h.you.library.includes(o)) : null;
+    const home = (o.zone === 'library' || o.zone === 'hand') && g.table ? g.table.games.find(h => h !== g && !h.eliminated && h.you[o.zone].includes(o)) : null;   // (t326 Kuroki: another player's hand too)
     const c = home ? g.borrow(home, o, 'quiet') : o;
     if (!c) continue;
     const info = g.castable(c, 'free');
@@ -20128,6 +20171,7 @@ function lifeAmount(g, e, ctx, rd, s) {
   if (rd.amount === 'half' || rd.amount === 'third') { const v = lifeOf(g, s) / (rd.amount === 'half' ? 2 : 3); return Math.max(0, rd.up ? Math.ceil(v) : Math.floor(v)); }
   if (rd.amount === 'life') return Math.max(0, lifeOf(g, s));
   if (rd.amount === 'lost_way') return ctx.lifeLost || 0;
+  if (rd.amount === 'destroyed_way') return F.quantity(g, { kind: 'destroyed_way', noun: rd.dwNoun }, ctx, 0) || 0;   // trip3 (Avenge)
   if (rd.amount === 'all_but') return Math.max(0, lifeOf(g, s) - rd.allBut);   // T326: "lose all but 1 life"
   if (rd.amount === 'lost_entered') return (ctx.src && ctx.src.lostEntered) || 0;   // T326: Soulgorger Orgg's leaves trigger
   if (rd.amount === 'last_n') return (ctx.last || []).length;
@@ -22344,7 +22388,10 @@ function runList0(g, list, ctx) {
       // trip3 (Sabertooth Cobra: "that player gets a poison counter … unless they pay {2}"): the player the damage event names is this
       // seat itself: its own choice to pay
       const selfEvt = !opp && !selfHost && e.op !== 'counter_spell' && ctx.trigger && ctx.evt && ctx.evt.controller === 'you' && /\b(?:deals|dealt) (?:combat )?damage to (?:a|that) player\b/i.test(String(ctx.abilityText || '')) && /\bunless (?:they|that player) pays?\b/i.test(String(ctx.abilityText || ''));
-      if ((selfHost || selfEvt) && tax.n != null) {
+      // trip3 (Aether Barrier: "Whenever a player casts a creature spell, that player sacrifices a permanent unless they pay {1}"): this
+      // seat cast it: its own choice to pay
+      const selfCast = !opp && !selfHost && !selfEvt && e.op !== 'counter_spell' && ctx.trigger && ctx.evt && !ctx.evt.opp && /^whenever a player casts\b/i.test(String(ctx.abilityText || '').trim()) && /\bthat player [^.]*\bunless (?:they|that player) pays?\b/i.test(String(ctx.abilityText || ''));
+      if ((selfHost || selfEvt || selfCast) && tax.n != null) {
         const plan = g.planPay({ generic: tax.n, pips: [], x: 0, life: 0, phy: [] });
         if (plan && (!g.pilot.payUnless || g.pilot.payUnless(g, tax.n, { who: 'self', effect: e, src: ctx.src }) !== false)) { g.pay(plan); g.note(`    pays {${tax.n}}`); ctx.prevDid = false; continue; }
         // not paid: the effect happens
@@ -22974,6 +23021,9 @@ function runList0(g, list, ctx) {
         : e.rd && e.rd.form === 'granter' && ctx.granter ? F.condition(g, e.condition, Object.assign({}, ctx, { src: ctx.granter }))
         : F.condition(g, e.condition, ctx);
       if (!otherwise) ctx.lastCond = r;
+      // trip3 (Phantom Steed): "create a … token that's a copy … Sacrifice that token at end of combat": the copy made it a delayed
+      // sacrifice already (copyPermanent c.leave); this clause is that one, not a second sacrifice (no copy made: nothing to sacrifice)
+      if (r === null && e.op === 'sacrifice_forced' && !!RB.flow(e.condition, 29) && (p => p && (p.op === 'clone' || p.op === 'copy_permanent'))(list[list.indexOf(e) - 1]) && /\bsacrifice (?:that token|it|them|those tokens) at end of combat\b/i.test(String((ctx.rec && ctx.rec.a && ctx.rec.a.text) || (ctx.triggerRec && ctx.triggerRec.a && ctx.triggerRec.a.text) || ''))) continue;
       if (r === null) { g.skip(cardName(ctx), 'condition: ' + e.condition.text); ctx.prevDid = false; continue; }
       if (!r) { ctx.prevDid = false; continue; }
     }
@@ -23863,6 +23913,9 @@ function grantHosts(g, e, ctx, rd) {
   let hosts = null;
   if (ctx.picked) for (const [k, xs] of ctx.picked) if (same(k)) { hosts = xs.filter(x => x && !x.kind && x.zone === 'battlefield'); break; }
   if (!hosts && !(ctx.picked && ctx.picked.has(e)) && ctx.aimed && ctx.aimed.length && !ctx.announcing) hosts = ctx.aimed.filter(o => o.zone === 'battlefield');
+  // trip3 (Can't Stay Away: "Return target creature card … to the battlefield. It gains …", filed as "the returned creature"): what
+  // the step before put onto the battlefield
+  if (!hosts && !ctx.announcing && /^the returned creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) hosts = (ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield');
   // T326 (Massimo, the Magician): "Whenever … another creature you control enters, exile … card … from your graveyard. If a card is
   // exiled this way, that creature gains …": the creature that entered, when nothing earlier in the ability was a permanent
   if (!hosts && !ctx.announcing && rd.hostIs === 'that' && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && ctx.evt && ctx.evt.event === 'etb' && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && (ctx.evt.obj.home || g).isCreature(ctx.evt.obj)
