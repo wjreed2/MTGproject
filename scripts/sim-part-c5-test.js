@@ -9118,5 +9118,52 @@ row("Mishra's War Machine at my upkeep: with an empty hand I take 3 and it is ta
   }
 });
 
+console.log("Skygames (c5c34c catalog: the granted \"Activate only as a sorcery.\")");
+row("Skygames on my Island: its granted {T} ability can't be activated on op's turn; in my main phase it gives Hill Giant flying", () => {
+  for (const myTurn of [false, true]) {
+    const H = mk({ me: ['Hill Giant', 'Skygames', 'Island x30'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    const isl = H.put('me:Island'), hg = H.put('me:Hill Giant'); H.settle();
+    const sg = H.put('me:Skygames'); sg.attachedTo = isl; H.settle();
+    const rec = g.grantedAbilities(isl).find(r => /gains flying/i.test(r.a.text || ''));
+    if (myTurn) c5me5(H, g); else { H.t.active = op; for (const x of H.t.games) x.phase = x === op ? 'main1' : 'opp'; }
+    const info = rec && g.activatable(isl, rec);
+    if (info) { g.activate(isl, rec, info); H.settle(); }
+    check('the Island has the granted ability', !!rec);
+    if (myTurn) check('my main phase: activated, the Giant has flying', !!info && g.hasKw(hg, 'flying'), [!!info, g.hasKw(hg, 'flying')]);
+    else check("op's turn: not activatable", !info && !g.hasKw(hg, 'flying'), !!info);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Anti-Magic Aura (c5c34c catalog: \"can't be enchanted by other Auras\")");
+row("Anti-Magic Aura on Hill Giant: Holy Strength can no longer enchant it", () => {
+  const H = mk({ me: ['Hill Giant', 'Anti-Magic Aura', 'Holy Strength', 'Island x30'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const hg = H.put('me:Hill Giant'); H.settle(); c5me5(H, g); g.you.pool.push('U', 'U', 'U'); H.cast('me:Anti-Magic Aura', { keepTurn: true, aim: hg }); H.settle();
+  const am = g.bf.find(o => o.def.name === 'Anti-Magic Aura'), hs = H.put('me:Holy Strength');
+  check('Anti-Magic Aura on the Giant; Holy Strength may not enchant it', !!am && am.attachedTo === hg && g.enchantOk(Object.assign({}, hs, { attachedTo: null, zone: 'stack' }), hg) === false);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Consecrate Land (c5c34c catalog: \"Enchanted land has indestructible and can't be enchanted by other Auras.\")");
+row("Consecrate Land on my Forest: op's Stone Rain does not destroy it (indestructible); another Aura may not enchant it", () => {
+  const H = mk({ me: ['Hill Giant', 'Consecrate Land', 'Forest x30'], op: ['Stone Rain', 'Mountain x5'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  const fo = H.put('me:Forest'); H.settle(); c5me5(H, g); g.you.pool.push('W'); H.cast('me:Consecrate Land', { keepTurn: true, aim: fo }); H.settle();
+  const cl = g.bf.find(o => o.def.name === 'Consecrate Land');
+  op.you.pool.push('R', 'R', 'R'); H.t.active = op; for (const x of H.t.games) x.phase = x === op ? 'main1' : 'opp'; H.cast('op:Stone Rain', { keepTurn: true, aim: fo }); H.settle();
+  check('the Forest survives Stone Rain', !!cl && cl.attachedTo === fo && fo.zone === 'battlefield' && g.hasKw(fo, 'indestructible'), fo.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Fearsome Temper (c5c34c catalog: granted \"{2}{R}: Target creature can't block this creature this turn.\")");
+row("Fearsome Temper on Hill Giant (5/5): before the ability op's Craw Wurm may block it; after {2}{R} targeting the Wurm it may not (this turn)", () => {
+  const H = mk({ me: ['Hill Giant', 'Fearsome Temper', 'Mountain x30'], op: ['Craw Wurm', 'Forest x5'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  const hg = H.put('me:Hill Giant'); hg.sick = false; const cw = H.put('op:Craw Wurm'); H.settle();
+  const ft = H.put('me:Fearsome Temper'); ft.attachedTo = hg; H.settle(); c5me5(H, g);
+  check('the Giant is 5/5', g.chars(hg).power === 5 && g.chars(hg).toughness === 5, g.chars(hg).power);
+  const before = H.t.canBlock(op, cw, g, hg);
+  const rec = g.grantedAbilities(hg).find(r => /can't block/i.test(r.a.text || '')); g.you.pool.push('R', 'R', 'R'); const info = rec && g.activatable(hg, rec); if (info) { g.activate(hg, rec, info); H.settle(); }
+  check('before: the Wurm may block; after the ability: it may not', before !== false && !!info && H.t.canBlock(op, cw, g, hg) === false, [before, !!info, H.t.canBlock(op, cw, g, hg)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

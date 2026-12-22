@@ -1304,6 +1304,7 @@ class Table {
     }
     // "This creature can't be blocked by creatures with power N or less" (Elegant Edgecrafters, Rust-Shield Rampager): printed on the attacker.
     { const n = attacker.neutered ? null : RS.rdr(attacker.def).blockedPowerLe; if (n != null && dg.chars(blocker).power <= n) return false; }
+    if (blocker.noBlockOf && blocker.noBlockOf.key === this.turnId() && blocker.noBlockOf.objs.includes(attacker)) return false;   // c5c34c (Fearsome Temper: effects.js cant_block_src)
     if (a.has('flying') && !b.has('flying') && !b.has('reach') && !(blocker.def.reachVs && F.hasSub(ag, attacker, blocker.def.reachVs))) return false;   // (c5c34c Dragon Hunter: def.reachVs)
     // "This creature can block only creatures with flying." (Departed Soulkeeper, Cloud Sprite)
     if (!a.has('flying') && RS.rdr(blocker.def).blockOnlyFliers) return false;

@@ -13104,6 +13104,12 @@ const OPS = {
       return did;
     }
     // "If you do, this creature assigns no combat damage this turn" (Floral Spuzzem, Kukemssa Pirates; 510.1): Game#combatPower is 0.
+    if (rd.form === 'cant_block_src') {   // c5c34c (Fearsome Temper: read/restriction.js)
+      const [o] = chosen(g, e, ctx, () => { const c = g.foreignBf().filter(x => (x.home || g).isCreature(x) && !hexBars(g, x) && !(x.home || g).hasKw(x, 'shroud')); return c.length ? [c.sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power)[0]] : []; });
+      if (ctx.announcing || !o || o.zone !== 'battlefield' || !ctx.src) return false;
+      const k = g.table ? g.table.turnId() : g.turnKey; o.noBlockOf = (o.noBlockOf && o.noBlockOf.key === k ? o.noBlockOf : { key: k, objs: [] }); o.noBlockOf.objs.push(ctx.src);
+      g.note(`    ${o.def.name} can't block ${ctx.src.def.name} this turn`); return true;
+    }
     if (rd.form === 'no_combat_dmg') {
       if (ctx.announcing) return false;
       const o = rd.host ? ctx.src && ctx.src.attachedTo : ctx.src;   // (c5 Laccolith Rig: the enchanted creature)
