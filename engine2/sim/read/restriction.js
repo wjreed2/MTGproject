@@ -1131,6 +1131,7 @@ function read(e, a, def, where) {
   // other player's creatures must attack that player if able (508.1d); Game#attackAtNow finds the Aura (def.attackHostCtl)
   if (e.restriction_kind === 'must_attack' && def && def.isAura && /^all creatures attack enchanted creature'?s controller each combat if able\.?$/.test(lc(at).trim())) { rd.form = 'by'; rd.by = 'attack_host_ctl'; def.attackHostCtl = true; }
   if (XUNPREV.test(lc(at)) && /^the damage can'?t be prevented\.?$/.test(lc(e.text).trim())) { rd.form = 'by'; rd.by = 'damage'; }
+  if (/^that damage can'?t be prevented or dealt instead to another permanent or player\.?$/.test(lc(e.text).trim()) && /\bwould deal damage to a creature, that damage can'?t be prevented or dealt instead to another permanent or player\b/.test(lc(at) + ' ' + lc(e.condition && e.condition.text) + ', ' + lc(e.text)) && /\bdeals? x damage to any target\b/.test(lc(def && def.text))) { rd.form = 'by'; rd.by = 'damage'; }   // e3 (Lava Burst: read/damage.js unprevCreature)
   // T326: "If that card is an enchantment card, it enters tapped and attacking" after a put from the hand (Summoner's Grimoire):
   // the put's own (read/play_from_zone.js rd.attackIf)
   if (/^it enters tapped and attacking\.?$/.test(lc(e.text).trim()) && /\bfrom your hand onto the battlefield\. if that card is an? [a-z]+ card, it enters tapped and attacking\b/.test(lc(at)) && sibOf(a, x => x.op === 'play_from_zone')) { rd.form = 'by'; rd.by = 'play_from_zone'; }

@@ -689,6 +689,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
 
   // "…and the damage can't be prevented" in its own clause (Urza's Rage kicked), or "The damage can't be prevented." as the next
   // sentence (Combust, Volcano Hellion). ("Damage can't be prevented this turn" is a rule for the turn, not this damage.)
+  // e3 (Lava Burst): "If ~ would deal damage to a creature, that damage can't be prevented or dealt instead to another permanent or
+  // player": its damage to a creature only (effects.js dealOne: noPrevent and noRedirect; prevent.js)
+  if (/(?:^|\n|\. )if (?:~|this spell|[a-z' -]+?) would deal damage to a creature, that damage can'?t be prevented or dealt instead to another permanent or player\b/.test(lc(def && def.text).replace(new RegExp(lc(def && def.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '~'))) rd.unprevCreature = true;
   if (/\b(?:the|this) damage can'?t be prevented\b/.test(W) || (cl && /^(?:the|this) damage can'?t be prevented\b/.test(cl.next))) rd.noPrevent = true;
   // T24: "If X is 5 or more, … the damage can't be prevented" (Banefire): only with that X (effects dealOne)
   { const bx = !rd.noPrevent && /\bdeals x damage\b/.test(at) && /\bif x is (\d+) or more, [^.]*\bthe damage can'?t be prevented\b/.exec(lc(def && def.text)); if (bx) rd.noPreventX = +bx[1]; }

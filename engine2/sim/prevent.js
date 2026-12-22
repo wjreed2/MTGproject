@@ -293,7 +293,7 @@ function apply(g, n, src, rec, info) {
   // a new event starts with no shield applied; redirected damage carries the set of the event it came from
   const done = peek ? new Set() : info.redirected && info.pvApplied ? info.pvApplied : (info.pvApplied = new Set());
   const unprev = !!info.noPrevent || !!(g.table && g.table.unpreventable(src && src.home, combat, src));
-  const cands = all.filter(sh => !done.has(sh) && fits(g, sh, src, rec, combat, n) && (!unprev || sh.rd.redirect || (sh.rd.then && sh.rd.then.n === 1)));
+  const cands = all.filter(sh => !done.has(sh) && fits(g, sh, src, rec, combat, n) && (!unprev || sh.rd.redirect || (sh.rd.then && sh.rd.then.n === 1)) && !(info.noRedirect && sh.rd.redirect));   // (e3 noRedirect: Lava Burst's damage to a creature)
   const affected = rec.obj ? ctlOf(g, rec.obj) : rec.pl;
   cands.sort((a, b) => rank(a) - rank(b) || (a.h === affected ? 0 : 1) - (b.h === affected ? 0 : 1));   // the affected player's own first
   while (n > 0 && cands.length) {

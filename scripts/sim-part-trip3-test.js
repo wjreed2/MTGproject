@@ -3412,6 +3412,16 @@ row('Mutual Destruction: it has flash while I control Ambush Viper, not with onl
   }
 });
 
+row('Lava Burst: X=3 kills op\'s Hill Giant through Inviolability (its prevention does not apply); a Lightning Bolt is prevented', () => {
+  for (const sp of ['Lightning Bolt', 'Lava Burst']) {
+    const H = mk({ me: [sp], op: ['Inviolability', 'Hill Giant'], op2: [] }, { ai: true, cards }); const og = H.G('op');
+    const hg = H.put('op:Hill Giant'); const iv = H.put('op:Inviolability'); iv.attachedTo = hg; og.dirty(); H.put('me:' + sp, 'hand'); H.settle();
+    H.cast('me:' + sp, { pool: ['R', 'C', 'C', 'C'], aim: hg }); H.settle();
+    check(sp === 'Lava Burst' ? 'Lava Burst: the Giant dies' : 'Bolt: prevented, the Giant lives', sp === 'Lava Burst' ? hg.zone === 'graveyard' : hg.zone === 'battlefield', [hg.zone, H.log(/./, 5)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
