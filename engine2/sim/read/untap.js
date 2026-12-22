@@ -31,7 +31,9 @@ function read(e, a, def, cl) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
   }
-  const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
+  let words = (VERB.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
+  // e3 (Galvanic Alchemist): the granted ability's own words in quotes ('… has "{2}{U}: Untap this creature."'): that untap is the quoted one
+  { const qm = !VERB.test(own) && /"(?:\{[^}]+\})+: (untap (?:this creature|~))\.?"/.exec(words); if (qm) words = qm[1]; }
   const rd = { key, own, words, form: null };
   e.rd = rd;
   classify(e, rd, words, lc(a && a.text), a, def);

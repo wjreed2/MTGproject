@@ -242,6 +242,10 @@ function classify(e, rd, w0, at, a, def) {
   // T225: the transmute ability's own reveal step, filed with no words beside its search (Perplex): the search reveals what it
   // finds (read/search_library.js reads the keyword's reminder)
   if (!w && /^transmute\b/.test(lc(at)) && listOf(a && a.effects, []).some(x => x !== e && x.op === 'search_library')) { const k = require('./keyword').kw(def, 'transmute'); if (k && !k.unread) return set('by', { by: 'search' }); }
+  // e3 (Howltooth Hollow): the hideaway trigger filed as "Hideaway 4" with no reminder: its look is the keyword's ("look at the top four
+  // cards of your library", 702.75a)
+  { const hm = !w && e.op === 'look_at' && def && def.keywords && def.keywords.has && def.keywords.has('hideaway') ? /^hideaway (\d+)$/.exec(lc(at || '').trim()) : null;
+    if (hm) w = 'look at the top ' + (['zero', 'one', 'two', 'three', 'four', 'five', 'six'][+hm[1]] || hm[1]) + ' cards of your library'; }
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:then|and|if you do),? /, '').replace(/^then /, '').replace(/^you (?=look at the top )/, '');
   // T326 (Farsight Ritual: "If this spell was bargained, look at the top eight cards of your library instead."): the one step of an

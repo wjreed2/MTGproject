@@ -50,6 +50,13 @@ function read(e, a, def, cl) {
   const f = (e.target && e.target.object) || {};
   const key = own + '|' + lc(a && a.text).length + '|' + (f.text || '') + '|' + (f.types || []).join(',') + '|' + lc(e.condition && e.condition.text) + '|' + (e.rdBy || '') + '|' + (a && a.kind || '') + '|' + JSON.stringify(e.n || null);
   if (e.rd && (e.rd.key === key || (!a && e.rd.form))) return e.rd;
+  // e3e415 (Meletis Charlatan): "The controller of target instant or sorcery spell copies it. That player may choose new targets for
+  // the copy.": the plain target copy ("copy target … spell. you may choose new targets …"), its copier the spell's controller
+  // (copier 'caster': effects.js copy_spell, the player whose spell it is)
+  { const cm = /^the controller of target (instant or sorcery|instant|sorcery) spell copies it\. that player may choose new targets for the copy$/.exec(own);
+    if (cm) { const t2 = 'Copy target ' + cm[1] + ' spell. You may choose new targets for the copy.', e2 = Object.assign({}, e, { text: t2 }); delete e2.rd;
+      const r2 = read(e2, Object.assign({}, a || {}, { text: t2, effects: [e2] }), def);
+      if (r2 && !r2.unread) { e.rd = Object.assign({}, r2, { key, copier: 'caster' }); return e.rd; } } }
   if (cl === undefined && a && Array.isArray(a.effects)) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;

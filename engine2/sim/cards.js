@@ -230,6 +230,27 @@ function lostManaCost(abilities) {
     return left.length ? Object.assign({}, a, { cost: Object.assign({}, c, { other: left.join(', ') }) }) : a;
   });
 }
+// e3e415 (Glyph Keeper): an activated record the data made of an embalm / eternalize keyword line ("Embalm {5}{U}{U}", its
+// effect a bare copy_permanent): the keyword itself is the ability (read/keyword.js, Game's embalm activation), so the record
+// is dropped and the card is played through the keyword alone, as every other embalm card is
+const KW_ECHO = /^(?:embalm|eternalize) (?:\{[^}]+\})+$/i;
+function kwEchoDrop(abilities) {
+  return (abilities || []).filter(a => !(a && a.kind === 'activated' && KW_ECHO.test(String(a.text || '').trim()) && (a.effects || []).length === 1 && a.effects[0].op === 'copy_permanent'));
+}
+// e3e415 (Powerleech): "Whenever <a permanent> becomes tapped or <a player> activates <an ability>, …" filed as one becomes_tapped
+// trigger: two triggers of the same effects, the tap one and an activation one (read/trigger_activates_ability.js reads its head)
+const TAP_OR_ACT = /^(whenever .+? becomes tapped) or ((?:an opponent|a player|you) activates? .+?), (.+)$/i;
+function tapOrActSplit(abilities) {
+  const out = [];
+  for (const a of abilities || []) {
+    // (Haunting Wind: the data already files the activation half as its own record of the same words: left as it is)
+    const m = a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'becomes_tapped' && !(abilities || []).some(b => b && b !== a && b.kind === 'triggered' && b.trigger && b.trigger.event === 'activates_ability' && b.text === a.text) && TAP_OR_ACT.exec(String(a.text || '').trim());
+    if (!m) { out.push(a); continue; }
+    out.push(Object.assign({}, a, { text: m[1] + ', ' + m[3] }));
+    out.push(Object.assign({}, a, { text: 'Whenever ' + m[2] + ', ' + m[3], trigger: { event: 'activates_ability', controller_scope: /^an opponent/i.test(m[2]) ? 'opponent' : 'you', subject: null, condition: null } }));
+  }
+  return out;
+}
 function nextGainsRefile(abilities) {
   return (abilities || []).map(a => {
     if (!a || a.kind !== 'mana' || !(a.effects || []).some(e => e && e.op === 'add_mana')) return a;
@@ -638,7 +659,7 @@ function buildDef(entry) {
       }
     }
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
-    def.abilities = thisWayFight(spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(attachTriggerRefile(searchExileRefile(splitSpentRider(wordCmdRefile(ifTriggerJoin(face.abilities || [], row && row.oracle_text))))))))), face), { name: def.name || (face && face.name) });   // (T326: Hans Eriksson: thisWayFight)   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
+    def.abilities = thisWayFight(spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(tapOrActSplit(kwEchoDrop(lostManaCost(attachTriggerRefile(searchExileRefile(splitSpentRider(wordCmdRefile(ifTriggerJoin(face.abilities || [], row && row.oracle_text))))))))))), face), { name: def.name || (face && face.name) });   // (T326: Hans Eriksson: thisWayFight)   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
     def.abilities = def.abilities.map(a => emblemWrap(a) || a).map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => topXExile(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a).map(a => lookKeepRefile(a) || a).map(a => manaDelayTail(a) || a).map(a => spellRedirectShield(a, !!(tl && (tl.types.has('instant') || tl.types.has('sorcery')))) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
@@ -917,6 +938,8 @@ function parseOptCost(raw, opts) {
     // T326: "Sacrifice an artifact or creature" (Vayne's Treachery's kicker): one permanent of either type
     // e2 (Gift of Doom: "Morph—Sacrifice another creature."): one other than the permanent paying it (Game#optPartsOk / #payOptParts skip obj)
     if ((m = /^sacrifice another (artifact|creature|enchantment|land|permanent)$/i.exec(p))) { const w = lc(m[1]); out.parts.push({ kind: 'sacrifice', n: 1, what: w === 'permanent' ? { controller: 'you' } : { types: [w], controller: 'you' } }); continue; }
+    // e3 (Goblin Barrage: "Kicker—Sacrifice an artifact or Goblin"): a card type or a subtype (filter.js orSubs)
+    if ((m = /^sacrifice (a|an|one) (artifact|creature|enchantment|land) or ([a-z]+)$/i.exec(p)) && !/^(?:artifact|creature|enchantment|land|planeswalker|permanent|token)$/i.test(m[3])) { out.parts.push({ kind: 'sacrifice', n: 1, what: { types: [lc(m[2])], sub: [m[3][0].toUpperCase() + lc(m[3]).slice(1)], text: lc(m[2]) + ' or ' + lc(m[3]), controller: 'you' } }); continue; }
     if ((m = /^sacrifice (a|an|one) (artifact|creature|enchantment|land) or (artifact|creature|enchantment|land)$/i.exec(p))) { out.parts.push({ kind: 'sacrifice', n: 1, what: { types: [lc(m[2]), lc(m[3])], controller: 'you' } }); continue; }
     if ((m = /^sacrifice (a|an|one|two|three|four) (lands?|creatures?|artifacts?|plains|islands?|swamps?|mountains?|forests?)$/i.exec(p))) {
       const w = lc(m[2]).replace(/s$/, ''), basic = { plain: 'Plains', island: 'Island', swamp: 'Swamp', mountain: 'Mountain', forest: 'Forest' }[w];
@@ -1813,6 +1836,15 @@ function finishDef(def) {
     // T15: "At the beginning of each of your postcombat main phases, …" filed as a static (Sphinx of the Second Sun): a main
     // phase trigger (read/trigger_main_phase.js), not a static (a static would never do it)
     if (a.kind === 'static' && !a.trigger && /^at the beginning of each of your (?:(?:pre|post)combat )?main phases?, /i.test(String(a.text || '').trim())) { a.kind = 'triggered'; a.trigger = { event: 'turn_begins', controller_scope: 'you', condition: null }; }
+    // e3e415 (Seek): "Search target opponent's library for a card and exile it. You gain life equal to its mana value. Then that
+    // player shuffles." filed as one search_library effect of the last sentence's words: the search (read/search_library.js reads the
+    // first sentence), then the life (its mana value: the exiled card, ctx.last; as The Aesir Escape Valhalla's data has it)
+    { const sk = /^(search target opponent's library for a card and exile it)\. you gain life equal to its mana value\. (then that player shuffles)\.?$/i.exec(String(a.text || '').trim());
+      if (sk && (a.effects || []).length === 1 && a.effects[0].op === 'search_library') a.effects = [a.effects[0],
+        { op: 'gain_life', n: { kind: 'variable', formula: 'its mana value' }, target: { who: 'you' }, text: 'You gain life equal to its mana value.' }]; }
+    // e3e415 (Afterburner Expert): "Whenever you activate an exhaust ability, …" filed under gains_ability_word_bonus: an
+    // activates_ability trigger (read/trigger_activates_ability.js kinds ['exhaust'])
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'gains_ability_word_bonus' && /^whenever you activate an exhaust ability, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'activates_ability', subject: null, condition: null });
     // T93: "Whenever you expend N, ..." filed under gains_ability_word_bonus (Wandertale Mentor, Roughshod Duo, Bark-Knuckle
     // Boxer): you expend N as you spend your Nth total mana to cast spells in a turn: a cast_spell trigger (read/trigger_cast_spell.js
     // rd.expend, Game#cast evt.expend), whose restating condition that reader claims.
@@ -3141,6 +3173,11 @@ function tokenAbilities(text, name) {
   take(new RegExp(CP + ': draw a card\\.?', 'i'), m => ({ kind: 'activated', cost: cost(m[1]), effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: you }] }));
   take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): search your library for a basic land card, put it onto the battlefield tapped, then shuffle\.?/i, m => ({ kind: 'activated', cost: cost(m[1]),
     effects: [{ op: 'search_library', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['land'], text: 'basic land card' } }, zone_from: 'library', zone_to: 'battlefield', text: 'Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.' }] }));
+  // e3e415 (Valor's Reach Tag Team's Warriors): "Whenever this token and at least one other creature token attack, put a +1/+1 counter
+  // on this token.": the attack trigger read/trigger_attack.js reads (rd.others), the counter the data files for "on this creature"
+  take(new RegExp('whenever ' + me + ' and at least one other creature token attack, put a \\+1/\\+1 counter on ' + me + '\\.?', 'i'), m => ({ kind: 'triggered',
+    trigger: { event: 'attack', controller_scope: 'you', subject: { or_self: true } }, text: 'Whenever this creature and at least one other creature token attack, put a +1/+1 counter on this creature.',
+    effects: [{ op: 'put_counter', n: { kind: 'fixed', value: 1 }, counter_kind: '+1/+1', target: { who: 'any', object: { or_self: true } }, text: 'put a +1/+1 counter on this creature.' }] }));
   // e2 (Ashiok, Nightmare Muse's Nightmare): "Whenever this token attacks or blocks, each opponent exiles the top two cards of their
   // library.": the attack and the block triggers the card data files for "attacks or blocks" (Embalmed Brawler), each with the exile
   // the data files for the same words (Sire of Stagnation's "exiles the top two cards of their library")
@@ -3377,6 +3414,9 @@ function selfName(text, name) {
   return text.replace(new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b(?!\\s+token)', 'g'), 'this creature');
 }
 function tokenDef(spec) {
+  // e3e415 (Riptide Replicator): the data's leftover words of the token's description ("of the chosen color and type; X is the number
+  // of charge counters on this artifact": the choice is the 'chosen type' name, X the create_token reading's pt): no abilities
+  if (spec && /^of the chosen colou?r and type(?:; x is [^.;]+)?\.?$/i.test(String(spec.abilities_text || '').trim())) spec = Object.assign({}, spec, { abilities_text: '' });
   if (spec && /^map$/i.test(String(spec.name || '').trim()) && spec.abilities_text !== MAP_TEXT) spec = Object.assign({}, spec, { types: spec.types || 'Artifact — Map', abilities_text: MAP_TEXT });
   // (T90: also when the data spells out the predefined text itself: "Blood token" with "{1}, {T}, Discard a card, ...")
   { const pnorm = x => String(x || '').toLowerCase().replace(/[.\s]+$/, '').replace(/\s+/g, ' ').trim();

@@ -125,6 +125,12 @@ function read(e, words) {
     rd.oneColour = /\bany one colou?r\b/.test(s) && !/any combination/.test(s);
     rd.different = /\bdifferent colou?rs\b/.test(s);
   }
+  // e3 (Cadaverous Bloom): "Add {B}{B} or {G}{G}": groups of k of one colour each, a choice among them: k units of the same colour,
+  // that colour one of those (oneColour; effects.js)
+  if (rd.colours === 'fixed' && !(rd.once && rd.once.length && rd.once[0])) {
+    const gs = String((e && e.mana) || '').trim().split(/\s*,\s*(?:or\s+)?|\s+or\s+/).map(x => (x.match(/\{([WUBRGC])\}/gi) || []).map(t => t[1].toUpperCase()));
+    if (gs.length > 1 && gs.every(gr => gr.length > 1 && gr.length === gs[0].length && gr.every(c => c === gr[0])) && new Set(gs.map(gr => gr[0])).size === gs.length) { rd.once = Array(gs[0].length).fill(gs.map(gr => gr[0]).join('')); rd.oneColour = true; }
+  }
   if ((rd.colours === 'fixed' || rd.colours === 'combo') && !(rd.once && rd.once.length && rd.once[0])) rd.colours = 'unread';
   if (e && e.n == null) { const x = /\b(two|three|four|five|six|seven|eight|nine|ten) mana (?:of|in) any\b/.exec(s); if (x) rd.n = NUM[x[1]]; }
   // "At the beginning of your next main phase, add …" (Mana Drain): a delayed trigger made as the spell resolves.

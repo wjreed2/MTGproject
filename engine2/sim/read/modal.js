@@ -165,6 +165,9 @@ function readHead(head, n) {
   // are chosen (read/amount.js; effects.js modeCount maxQ)
   if (out.maxX) { const xm = /\bchoose up to x, where x is ([^—–]+?)\s*[—–]?\s*$/i.exec(String(head || '').trim());
     if (xm) { const q = { kind: 'variable', formula: xm[1].trim() }; if (require('./amount').read(q) && !require('./amount').read(q).unread) { delete out.maxX; out.maxQ = q; } } }
+  // e3 (The Ruinous Wrecking Crew): "When ~ enters, choose up to X —": X as the permanent was cast (107.3m; effects.js modeCount
+  // the source's xPaid)
+  if (out.maxX && /^when (?:~|[^,]+?) enters, choose up to x\s*[—–]?\s*$/i.test(String(head || '').trim())) { delete out.maxX; out.maxXPaid = true; }
   if (out.maxX) return { unread: head, part: 'amounts (P35): choose up to X' };
   return out;
 }

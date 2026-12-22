@@ -94,6 +94,9 @@ const GY_KINDS = new Set(['creature', 'artifact', 'land', 'enchantment', 'instan
 function costPart(p, selfName) {
   // (P24) a granted ability's cost naming the permanent that gives it (read/grant_ability.js abilityOf words it so)
   if (/^sacrifice the granting permanent$/.test(String(p).trim())) return { k: 'sac_granter' };
+  // e3e415 (Back from the Brink): "Exile a creature card from your graveyard and pay its mana cost": that card's mana cost added to
+  // the ability's (Game#activatable gyPay: the AI the costliest it can afford), the card exiled as it is paid (ctx.exiledWay)
+  { const gp = /^exile an? (creature|artifact|enchantment|land|planeswalker) card from your graveyard and pay its mana cost$/i.exec(String(p).trim()); if (gp) return { k: 'gy_paycost', kind: gp[1].toLowerCase() }; }
   if (/^unattach the granting permanent$/.test(String(p).trim())) return { k: 'unattach_granter' };
   // e2 (Captain America, First Avenger): "Unattach an Equipment from <this creature>": one Equipment attached to it (Game#activatable;
   // the effect's "that Equipment" is it: ctx.unattachedEq)
@@ -179,9 +182,9 @@ function costPart(p, selfName) {
     if (kind && !GY_KINDS.has(kind)) return null;
     return w === 'x' ? { k: 'gy_exile', x: true, n: 0, kind, self: !!m[4] } : { k: 'gy_exile', n: num(w), kind, self: !!m[4] };
   }
-  if (/^exile a card from your hand$/.test(s)) return { k: 'exile_card', zone: 'hand', words: [] };   // T326 (Holistic Wisdom): any card
-  if ((m = /^exile (?:an?|one) ([a-z ]+?) cards? from your (graveyard|hand)$/.exec(s))) {
-    const words = m[1].split(/\s+or\s+|\s+/).filter(w => w !== 'card');
+  // (e3 Cadaverous Bloom: "Exile a card from your hand": any card, words [])
+  if ((m = /^exile (?:an?|one) (?:([a-z ]+?) )?cards? from your (graveyard|hand)$/.exec(s))) {
+    const words = (m[1] || '').split(/\s+or\s+|\s+/).filter(w => w && w !== 'card');
     if (!words.every(w => w === 'nonland' || TYPES.includes(w) || /^[a-z]+$/.test(w))) return null;
     return { k: 'exile_card', zone: m[2], words };
   }
@@ -464,6 +467,10 @@ function readWith(a, line, selfName) {
   // how the {X} is paid (Game#activationCost pays X with that colour's pips; the live driver lowers those for a smaller X)
   { const xm = /^spend only (white|blue|black|red|green) mana on x\.?$/i.exec(other);
     if (xm && /\{x\}/i.test(String(c.mana || ''))) { rd.xColour = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[xm[1].toLowerCase()]; other = ''; } }
+  // e3 (Detention Vortex): "Only your opponents may activate this ability and only as a sorcery." filed as a cost: who may activate
+  // it (read/any_activate.js oppsOnly; Game#activatable) and when (timing: "and only as a sorcery"), nothing to pay
+  { const om = /^only your opponents may activate this ability( and only as a sorcery)?\.?$/i.exec(other);
+    if (om && /\bonly your opponents may activate this ability\b/i.test(String(line || a.text || ''))) other = ''; }
   const nm = String(selfName || '').toLowerCase(), first = nm.split(',')[0].trim();
   if (other) {
     rd.elsewhere = elsewhereOf(a, other);
@@ -724,6 +731,8 @@ function othersCuts(d) {
     // T326 (Hulk, Gamma Goliath): "Power-up abilities of other creatures you control cost {3} less to activate."
     const mh = /^power-up abilities of other creatures you control cost \{(\d+)\} less to activate\.?$/i.exec(String(e.text || rec.a.text || '').trim());
     if (mh) out.push({ kind: 'power-up', n: +mh[1], other: true, creature: true });
+    // e3e415 (Advancing the Spirit): the first power-up ability of each of your turns for {0} (Game#activatable puFreeTid)
+    if (/^you may pay \{0\} rather than pay the power-up cost of the first power-up ability you activate during each of your turns\.?$/i.test(String(rec.a.text || '').trim())) out.push({ kind: 'power-up', n: 0, free: true });
     // c5 (Boom Scholar): "Exhaust abilities of other permanents you control cost {2} less to activate." (not its own)
     const mx = /^exhaust abilities of other permanents you control cost \{(\d+)\} less to activate\.?$/i.exec(String(rec.a.text || '').trim());   // (the data's effect words drop "of other permanents you control")
     if (mx) out.push({ kind: 'exhaust', n: +mx[1], other: true });

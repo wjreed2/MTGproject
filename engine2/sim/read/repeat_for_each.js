@@ -575,6 +575,10 @@ function readWords(s, e, a, kind, def) {
   }
   // "Put a +1/+1 counter on each attacking creature you control" filed as a repeat over the creatures: one effect, once
   if (sub.length === 1 && !/\bfor each\b|\btimes\b|\brepeat\b/.test(s) && /^(?:then )?put an? [+-]\d\/[+-]\d counter on each [a-z ]+$/.test(s) && SAFE.has(sub0.op)) return { form: 'once' };
+  // e3 (Invoke the Ancients): "Create two 4/5 … tokens. For each of them, put your choice of a reach counter, a vigilance counter,
+  // or a trample counter on it": each token the create before it made (effects.js ctx.madeAll), one counter of a kind chosen for it
+  { const m = /^for each of them, put your choice of (an? [a-z]+ counter(?:, an? [a-z]+ counter)*,? or an? [a-z]+ counter) on it$/.exec(s);
+    if (m && /\bcreate [^.]*\btokens?\. for each of them, put your choice of\b/.test(lc(a && a.text))) return { form: 'made_kind_choice', kinds: m[1].split(/,? or |, /).map(w => w.replace(/^an? | counter$/g, '')) }; }
   // T6: "Whenever one or more tokens your opponents control enter, for each of them, create a tapped token that's a copy of it"
   // (Kambal, Profiteering Mayor): the sub once for each token of the event's batch an opponent controls (Game#move tkBatch),
   // that token being "it" (the copy part's 'evt')

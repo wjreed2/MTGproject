@@ -9,6 +9,10 @@ function read(e, a, def, where) {
   const key = [e.text || '', f, e.target && e.target.who, at.length, where || ''].join('|');
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = { key, dw: e.target ? e.target.who : undefined, form: 'lose', amount: null };
+  // e3e415 (Shriveling Rot): "Until end of turn, whenever a creature dies, that creature's controller loses life equal to its
+  // toughness.": a delayed trigger for the turn (effects.js lifeOp 'eot_dies_tough': Game#emit untilEotWhen 'leave' fire), the
+  // toughness the creature last had on the battlefield
+  if (/^until end of turn, whenever a creature dies, that creature's controller loses life equal to its toughness\.?$/.test(lc(e.text || '').trim())) { rd.form = 'eot_dies_tough'; return rd; }
   // trip3 (The Celestial Toymaker): "each opponent loses 2 life for each spell or ability that caused … into a pile this turn": the data's
   // formula keeps the count only; the life per spell or ability is the words' (effects.js lifeAmount rd.per)
   { const pm = /^for each spell or ability that caused one or more players to guess or to group cards or permanents into a pile this turn$/.test(f) && new RegExp('\\bloses? (\\d+|two|three|four|five) life ' + f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').exec(lc(at));
