@@ -366,6 +366,8 @@ const READ = [
   // T97: "If an Equipment is put onto the battlefield this way" (Armored Skyhunter): what the put before it put onto the
   // battlefield (filter.js 'way' 'put': ctx.enteredWay / ctx.putWay / ctx.last, on the battlefield now)
   [/^if an? ([a-z ,-]+?) (?:is|was) put onto the battlefield this way$/, m => wayOf(m[1], 'put')],
+  // trip3 (Break Out): "If you didn't put the revealed card onto the battlefield this way": the card read/reveal.js 'pick_show' showed (filter.js shown_kept)
+  [/^if you didn'?t put the revealed card onto the battlefield this way$/, () => ({ k: 'shown_kept' })],
   // ---- facts of how the spell was cast
   [/^if (?:this (?:spell|creature)'?s|its) (freerunning|harmonize|impending|spectacle|surge|prowl|mayhem) cost was paid$/, m => ({ k: 'paid', what: m[1] })],   // (K8b: spectacle, Rix Maadi Reveler: the permanent cast for it; POOLB: prowl, Morsel Theft)
   [/^(?:then )?if (?:this spell|it|this creature|[a-z][a-z' ,-]*?) (?:was|is) bargained$|^if it'?s bargained$/, () => ({ k: 'paid', what: 'bargained' })],
@@ -415,7 +417,7 @@ const READ = [
   [/^(?:if|as long as) an opponent has cast a spell this turn$/, () => ({ k: 'opp_cast_any' })],   // T326 batch 11 (Captain Mar-Vell, Space-Born: Game#noteFlashCast castKinds)
   [/^if an opponent has cast an? (white|blue|black|red|green)(?: or (white|blue|black|red|green))? spell this turn$/, m => ({ k: 'opp_cast_colour', cols: [m[1], m[2]].filter(Boolean).map(c => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[c]) })],
   [/^if you control an? (white|blue|black|red|green)(?: or (white|blue|black|red|green))? permanent$/, m => ({ k: 'control_colour', cols: [m[1], m[2]].filter(Boolean).map(c => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[c]) })],
-  [/^if you control an? (permanent|creature) with (flash|flying|haste|trample|deathtouch|lifelink|vigilance|reach|menace|defender|first strike|double strike|hexproof|indestructible|shroud|fear|intimidate)$/, m => ({ k: 'control_kw', what: m[1], kw: m[2] })],
+  [/^(?:if|as long as) you control an? (permanent|creature) with (flash|flying|haste|trample|deathtouch|lifelink|vigilance|reach|menace|defender|first strike|double strike|hexproof|indestructible|shroud|fear|intimidate)$/, m => ({ k: 'control_kw', what: m[1], kw: m[2] })],
   // P29: "if {S} of any of that spell's colors was spent to cast it" (Boreal Outrider): a snow source's mana of one of its colours
   [/^if \{s\} of any of (?:that spell'?s|its) colou?rs was spent to cast (?:it|that spell|this spell)$/, () => ({ k: 'snow_spent' })],
   [/^if \{s\} was spent to cast (?:it|that spell|this spell)$/, () => ({ k: 'snow_spent', any: true })],   // Berg Strider: any snow mana
@@ -433,6 +435,8 @@ const READ = [
   [/^if (?:it'?s|it was|that card is|it is) an? ([a-z]+) card$/, m => ({ k: 'card_type', sub: m[1] })],
   // T326 (Kellan, Daring Traveler: "If it's a creature card with mana value 3 or less"): the card type and its mana value (filter.js card_type mv)
   [/^if (?:it'?s|that card is|it is) an? (creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent) card with mana value (\w+) or (less|greater)$/, m => (num(m[2]) == null ? null : { k: 'card_type', type: m[1], neg: false, mv: { n: num(m[2]), cmp: m[3] === 'less' ? 'le' : 'ge' } })],
+  // trip3 (Break Out): "If that card has mana value 2 or less": the card just picked (the 'mv' reading of "if it has mana value …")
+  [/^if that card has mana value (\w+) or (less|greater)$/, m => (num(m[1]) == null ? null : { k: 'mv', who: 'it', cmp: m[2] === 'less' ? '<=' : '>=', n: num(m[1]) })],
   // e2 (Grenzo, Dungeon Warden): "If it's a creature card with power less than or equal to Grenzo's power": the card just handled,
   // its power against this creature's (by its name, capitalised in the card's words, or "this creature's"; filter.js card_type powLeSelf)
   [/^if (?:it'?s|that card is|it is) a creature card with power less than or equal to ([a-z][a-z' ,-]*?)'s power$/, (m, t, raw) => { const nm = (/equal to ([A-Z][^']*?)'s power$/.exec(String(raw).trim()) || [])[1]; return nm || m[1] === 'this creature' ? { k: 'card_type', type: 'creature', neg: false, powLeSelf: true } : null; }],
@@ -592,6 +596,8 @@ const READ = [
   // "if you've cast a noncreature spell this turn": the caster's own spells this turn (Game#cast castLog; the spell itself counts as cast)
   // T20: "as long as you've cast a spell this turn" (Fortune Teller's Talent): the caster's own spells this turn, one or more
   [/^(?:if|as long as) you'?ve cast a spell this turn$/, () => ({ k: 'turn', what: 'spells', n: 1 })],
+  // trip3 (Sift Through Sands): "if you've cast a spell named Peer Through Depths and a spell named Reach Through Mists this turn" (castLog)
+  [/^if you'?ve cast a spell named ([a-z ,'-]+?) and a spell named ([a-z ,'-]+?) this turn$/, m => ({ k: 'turn', what: 'cast_names', names: [m[1], m[2]] })],
   [/^(?:activate only )?if you'?ve cast another spell this turn$/, () => ({ k: 'turn', what: 'spells_other', n: 1 })],
   [/^(?:activate only )?if you'?ve cast an? ([a-z ]+?) spell this turn$/, m => ({ k: 'turn', what: 'cast_kind', kind: m[1] })],
   // T23: "As long as you've cast two or more noncreature spells this turn" (Lyse Hext): N or more of that kind (castLog)
@@ -672,7 +678,8 @@ const READ = [
   [/^level (\d+) or higher$/, m => ({ k: 'class_level', n: +m[1] })],   // T215: a Class level's own line (Bard Class): the source's level
   [/^(.+); class is level (\d+)(?: or higher)?$/, m => (readText(m[1]).k === 'text' ? null : { k: 'with_level', text: m[1], n: +m[2] })],
   [/^(?:during|as long as it'?s|if it'?s) your turn$/, () => ({ k: 'your_turn' })],
-  [/^unless they control a commander$/, () => ({ k: 'pl_unless', cmdr: true, neg: true })],   // Crimson Honor Guard (the player the trigger is about)
+  [/^unless they control a commander$/, () => ({ k: 'pl_unless', cmdr: true, neg: true })],
+  [/^unless they control (\w+) or more basic lands$/, m => (num(m[1]) == null ? null : { k: 'pl_unless', basics: num(m[1]), neg: true })],   // trip3 (Furnace Punisher: the upkeep's player)   // Crimson Honor Guard (the player the trigger is about)
   [/^unless they have exactly (\w+) or exactly (\w+) cards in hand$/, m => (num(m[1]) == null || num(m[2]) == null ? null : { k: 'pl_unless', hand: [num(m[1]), num(m[2])], neg: true })],   // Skullcage
   [/^unless it'?s your turn$/, () => ({ k: 'your_turn', neg: true })],
   // T326: "This spell costs {2} less to cast during your end step" (Closing Statement): your turn, its end step (filter.js)
@@ -696,6 +703,7 @@ const READ = [
   [/^if a modified creature (?:you control died|died under your control) this turn$/, () => ({ k: 'turn', what: 'died_yours_mod' })],   // T300: modified as it died (700.9; Game#move turnLog died .mod)
   // P53 revolt: "if / as long as a permanent left the battlefield under your control this turn" (Game#move leftKey)
   [/^(?:if|as long as) a permanent (?:you controlled )?left the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'left_yours' })],
+  [/^(?:if|as long as) you'?ve rolled (\w+) or more dice this turn$/, m => (num(m[1]) == null ? null : { k: 'dice_turn', n: num(m[1]) })],   // trip3 (The Space Family Goblinson: Game diceTurn, this player's dice this turn)
   // P53c converge: "if its mana value / power is less than or equal to the number of colors of mana spent to cast this spell"
   // (Prismatic Ending, Exert Influence): the one target against the spell's colours spent (filter.js evalRd spent_cmp)
   // T140: the object's power / toughness / mana value against a count or another object's stat: "if its mana value is less than
@@ -950,6 +958,7 @@ const READ_TAIL = [
   [/^(?:if|as long as) your devotion to ([a-z]+)(?: and ([a-z]+))? is (\w+) or greater$/, m => { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }; return C[m[1]] && (!m[2] || C[m[2]]) && num(m[3]) != null ? { k: 'devotion', colors: [C[m[1]], C[m[2]]].filter(Boolean), cmp: '>=', n: num(m[3]) } : null; }],   // March of the Canonized (the same kind as Theros's gods)
   [/^if it'?s the (second|third) creature spell you cast this turn$/, m => ({ k: 'nth_creature_spell', n: m[1] === 'second' ? 2 : 3 })],   // Vengevine
   [/^if you control (\w+) or more creatures that share a creature type$/, m => (num(m[1]) == null ? null : { k: 'share_type', n: num(m[1]) })],   // Littjara Kinseekers
+  [/^if you control at least (\w+) creatures that share a creature type$/, m => (num(m[1]) == null ? null : { k: 'share_type', n: num(m[1]) })],   // trip3 (Synchronized Eviction)
   [/^if no other creatures are attacking that player$/, () => ({ k: 'lone_atk' })],
   [/^if it'?s attacking one of your opponents$/, () => ({ k: 'atk_your_opp' })],   // e2 (Scriv, the Obligator's Contract): the trigger's attacker attacks a player who is your opponent (no planeswalker, 506.3c)   // Jin Sakai, Ghost of Tsushima
   [/^as long as its controller controls (another creature|no other creatures)$/, m => ({ k: 'host_ctl_other', neg: /^no/.test(m[1]) })],   // Favorable Destiny, Predator's Gambit
@@ -1733,7 +1742,7 @@ const FLOW = [
   [/^when you (?:next cast an?|cast your next) ([a-z]+)(?: or ([a-z]+))? spell this turn$/i, true],   // 24 (effects.js)
   [/^at the beginning of (the|your) next (end step|upkeep)$/i, true],   // 25 (effects.js)
   [/^if that'?s another creature$/i, true],   // 26 (effects.js)
-  [/^when(?:ever)? (?:that creature|it|this creature|a creature dealt damage this way) dies(?: under your control)? this turn$|^when that creature dies, if it has an? [a-z0-9+\/-]+ counter on it$|^when that token dies$|^when that creature dies$|^when it'?s put into a graveyard this turn$/i, true],   // 27 (c5c34c Melira: "when it's put into a graveyard this turn", a creature or artifact it chose) (T326 The Deck of Many Things: "when that creature dies", no "this turn": whenever it dies) (T326 Tatsumasa: "when that token dies", the token it made, whenever that is) (T326 Xira: no "this turn", an intervening counter check) (effects.js; T326: "it … under your control" Desperate Measures, "this creature" Golden Guardian, "whenever a creature dealt damage this way" Ghired's Belligerence)
+  [/^when(?:ever)? (?:that creature|it|this creature|a creature dealt damage this way) dies(?: under your control)? this turn$|^whenever a creature dealt damage by that creature dies this turn$|^when that creature dies, if it has an? [a-z0-9+\/-]+ counter on it$|^when that token dies$|^when that creature dies$|^when it'?s put into a graveyard this turn$/i, true],   // 27 (c5c34c Melira: "when it's put into a graveyard this turn", a creature or artifact it chose) (T326 The Deck of Many Things: "when that creature dies", no "this turn": whenever it dies) (T326 Tatsumasa: "when that token dies", the token it made, whenever that is) (T326 Xira: no "this turn", an intervening counter check) (effects.js; T326: "it … under your control" Desperate Measures, "this creature" Golden Guardian, "whenever a creature dealt damage this way" Ghired's Belligerence)
   [/^if (?:that|the|an? (?:permanent|artifact|creature|enchantment|planeswalker|battle|land|instant|sorcery)(?:(?:,|,? or) (?:artifact|creature|enchantment|planeswalker|battle|land|instant|sorcery))*) spell is countered this way$/i, true],   // 28 (effects.js; T171: "the spell", Delay)
   [/^at end of combat$/i, true],   // 29 (effects.js)
   [/^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep)$/i, true],   // 30 (effects.js)
@@ -1843,6 +1852,9 @@ const reflexPay = cond => { { const a = cond && /^you may pay any amount of \{([
 /** RF3: reflexPay of an effect: its condition, or a branch "you may pay {E}{E}" whose first effect's words begin "When you do" (Riddle Gate Gargoyle). */
 const reflexPayEff = (e, a) => { if (!e || !e.condition) return null; const r = reflexPay(e.condition); if (r) return r;
   { const w = payWhen(e, a); if (w) return w; }
+  // trip3 (Tester of the Tangential): the whole sentence filed as the branch's condition ("you may pay {X}. When you do, move X +1/+1
+  // counters from this creature onto another target creature."), its effects the branch's subs with no words of their own
+  { const m = e.op === 'branch' && Array.isArray(e.sub) && e.sub.length && e.sub.every(x => x && !String(x.text || '').trim()) ? /^(you may pay (?:\{[^}]+\})+)\. when you do, \S.*$/i.exec(norm(e.condition.text)) : null; if (m) { const r = reflexPay({ text: m[1] + '. When you do' }); if (r) return r; } }
   return e.op === 'branch' && Array.isArray(e.sub) && e.sub[0] && /^when (?:you|they|that player) do/i.test(String(e.sub[0].text || '').trim()) ? reflexPay({ text: String(e.condition.text || '').replace(/[.,\s]+$/, '') + '. When you do' }) : null; };
 /** T126: a branch whose condition is only the payment ("you may pay {2}{R}") while the ability's own words go on ". When you do,"
  *  (Sparktongue Dragon, Go-Shintai of Boundless Vigor, Spellbook Vendor): the same reflexive trigger (603.12) as reflexPay's one
@@ -2155,6 +2167,9 @@ function unlessPick(text) {
   // (T326: "sacrifice ~ unless you remove a counter from a permanent you control" (Chisei, Heart of Oceans): one counter of any
   // kind from one of your permanents, this one too)
   if (/^unless you remove a counter from a permanent you control$/.test(t)) return { act: 'remove_counter', n: 1 };
+  // trip3 (Magmatic Sprinter): "return this creature to its owner's hand unless you remove two oil counters from it": that many of that
+  // kind from the permanent that asks (effects.js runList remove_self)
+  if ((m = /^unless you remove (a|an|one|two|three|four|five|\d+) ([a-z+\/0-9-]+) counters? from (?:it|this creature|this artifact|this permanent|~)$/.exec(t)) && NUM(m[1])) return { act: 'remove_self', n: NUM(m[1]), kind: m[2] };
   if ((m = /^unless you exile the top (creature )?card of your graveyard$/.exec(t))) return { act: 'exile_gy', n: 1, top: true, type: m[1] ? 'creature' : null };
   return null;
 }

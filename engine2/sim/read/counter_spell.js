@@ -43,7 +43,7 @@ const subOk = w => { SUBS = SUBS || new Set(require('../subtypes.json').map(x =>
 const AIMS = { you: 'you', 'a creature': 'creature', 'a creature you control': 'creature_you', 'a permanent you control': 'permanent_you', 'a player': 'player', 'a planeswalker': 'planeswalker',
   'one or more creatures you control': 'creature_you', 'a creature or player': ['creature', 'player'], 'you or a creature you control': ['you', 'creature_you'], 'you or a permanent you control': ['you', 'permanent_you'],
   'a creature or planeswalker you control': ['creature_you', 'planeswalker'], 'one or more permanents you control': 'permanent_you', 'you or a permanent you control': ['you', 'permanent_you'],
-  'an artifact or creature you control': ['artifact_you', 'creature_you'], 'this creature': 'self', 'a land you control': 'land_you', 'a creature you control or you': ['creature_you', 'you'] };
+  'an artifact or creature you control': ['artifact_you', 'creature_you'], 'this creature': 'self', 'a land you control': 'land_you', 'a creature you control or you': ['creature_you', 'you'], 'an enchantment': 'enchantment' };   // (trip3 Vigilant Martyr: 'an enchantment')
 const PER = { 'card in your graveyard': 'gy_you', 'artifact you control': 'artifacts_you', 'creature you control': 'creatures_you', 'basic land type among lands you control': 'domain' };
 
 function read(e, a, def, cl) {
@@ -131,6 +131,7 @@ function unlessOf(w, rd) {
   if ((mm = /^\{(\d+)\}(?: instead)?$/.exec(u))) rd.unless = { mana: +mm[1], per: null };
   else if ((mm = /^\{(\d+)\} and (\d+) life$/.exec(u))) rd.unless = { mana: +mm[1], per: null, life: +mm[2] };   // c5 (Mundungu): the mana and the life together (Table#payTax info.life)
   else if (/^\{x\}$/.test(u)) rd.unless = { mana: 'x', per: null };
+  else if ((mm = /^\{([wubrg])\} or \{(\d+)\}$/.exec(u))) rd.unless = { mana: +mm[2], per: null, orPip: mm[1].toUpperCase() };   // trip3 (Thrull Wizard): "{B} or {3}", either (Table#payTax info.orPip)
   else if (/^twice \{x\}$/.test(u)) rd.unless = { mana: 'x', per: null, times: 2 };   // T151: Thassa's Intervention
   // T151: "{X}, where X is your devotion to <colour>" (Thassa's Rebuff): read/amount.js calls devotion 'special', filter.js counts it
   else if (/^\{x\}, where x is your devotion to (?:white|blue|black|red|green)$/.test(u)) rd.unless = { mana: 0, per: null, q: amt(u.replace(/^\{x\}, where x is /, '')), qk: 1 };
@@ -144,7 +145,8 @@ function unlessOf(w, rd) {
   else if (/^\{x\}, where x is (?:its|that spell'?s) mana value$/.test(u)) rd.unless = { mana: 'mv', per: null };
   else if ((mm = /^\{x\}, where x is (.+)$/.exec(u)) && !/\b(?:its|it|that spell|the spell|that player|they|their)\b/.test(mm[1]) && amountOk(mm[1])) rd.unless = { mana: 0, per: null, q: amt(mm[1]), qk: 1 };
   // (not a colour-word noun or "revealed this way": filter.js quantity has no count for those words and gives null = 0)
-  else if ((mm = /^\{(\d+)\} for each (.+)$/.exec(u)) && !/\b(?:its|it|that spell|the spell|that player|they|their)\b/.test(mm[2]) && !/^(?:white|blue|black|red|green|colorless|multicolored) |\brevealed\b/.test(mm[2]) && amountOk('for each ' + mm[2])) rd.unless = { mana: 0, per: null, q: amt('for each ' + mm[2]), qk: +mm[1] };
+  // (trip3, Spell Syphon: "{1} for each blue permanent you control" is counted: read/amount.js permanents of that colour)
+  else if ((mm = /^\{(\d+)\} for each (.+)$/.exec(u)) && !/\b(?:its|it|that spell|the spell|that player|they|their)\b/.test(mm[2]) && (!/^(?:white|blue|black|red|green|colorless|multicolored) |\brevealed\b/.test(mm[2]) || /^(?:white|blue|black|red|green) permanents? you control$/.test(mm[2])) && amountOk('for each ' + mm[2])) rd.unless = { mana: 0, per: null, q: amt('for each ' + mm[2]), qk: +mm[1] };
   else return { w: rest, ok: false, why: 'unless ' + u };
   return { w: rest, ok: true };
 }
@@ -238,6 +240,7 @@ function classify(e, rd, w0, a) {
       else if (/^its controller is poisoned$/.test(t)) rd.onlyIf = { poisoned: true };
       else if (/^you control more creatures than that spell'?s controller$/.test(t)) rd.onlyIf = { moreCreatures: true };
       else if (/^its mana value is less than or equal to the greatest mana value among permanents you control$/.test(t)) rd.onlyIf = { mvLeBest: true };
+      else if (/^it shares a colou?r with a creature you control$/.test(t)) rd.onlyIf = { shareYourCreature: true };   // trip3 (Jaded Response: effects.js onlyIfWhy)
       else return unread('if ' + t);
       if (lc(e.condition && e.condition.text).trim().replace(/[.,]$/, '') === 'if ' + t) rd.condRead = true;   // T326 batch 11: the data's condition is this check (runList leaves it to onlyIf)
       rest = rest.slice(0, c.index);

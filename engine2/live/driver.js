@@ -894,7 +894,7 @@ function makeDriver(c, port, hs) {
           const ex = info.extra || {};
           if (rd.equip && (rec.a.effects || []).some(e => e.op === 'attach')) {
             const base = ex.equipBase || null, tapFilter = c.tap ? s => s.obj !== obj : null;
-            const costFor = h => (base ? g.equipHostCost(base, rd, h) : info.cost);
+            const costFor = h => (base ? g.equipHostCost(base, rd, h, obj) : info.cost);
             const hosts = (ex.equipHosts || D.equipHosts(g, obj, rec)).filter(h => !!D.planFrom(g, ev, costFor(h), { abilityOf: obj, rec }, tapFilter));
             if (!hosts.length) { D.refuse(`${obj.def.name}: there is no creature of yours it can be attached to now`, ev); return null; }
             const named = ev.targets ? D.pickFrom(hosts, [].concat(ev.targets), 1)[0] : null;

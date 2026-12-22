@@ -131,6 +131,10 @@ function classify(e, rd, w0, at, a, def) {
   // object's controller may pay (effects.js removal unlessCtl); the condition is this reader's, not runList's tax
   { const um = / unless its controller pays (\{\d+\})$/.exec(w), cm = /^unless its controller pays (\{\d+\})$/.exec(cond);
     if (um || cm) { if (um) w = w.slice(0, um.index); rd.unlessCtl = (um || cm)[1]; rd.condRead = true; } }
+  // trip3 (Magmatic Sprinter): "return this creature to its owner's hand unless you remove two oil counters from it": the condition
+  // is that "unless" and effects.js runList pays it (read/branch.js unlessPick remove_self)
+  { const ur = / (unless you remove [^,]+ counters? from (?:it|this creature))$/.exec(w);
+    if (ur && cond === ur[1] && require('./branch').unlessPick(cond)) w = w.slice(0, ur.index); }
   // T326 (Blood Clock): "that player returns a permanent they control to its owner's hand unless they pay 2 life": that player
   // may pay the life instead (effects.js removal unlessLife; the AI pays while it keeps 10 or more life, a person is asked)
   { const ul = /^(that player returns an? [a-z ]+ they control to its owner'?s hand) unless they pay (\w+) life$/.exec(w), cl = /^unless they pay (\w+) life$/.exec(cond);
@@ -160,6 +164,11 @@ function classify(e, rd, w0, at, a, def) {
   // T3 (Gustha's Scepter): "Return a card you own exiled with this artifact to your hand": one of those its controller owns (rd.youOwn)
   if (!/\btarget\b/.test(w) && /^return a card you own exiled with (?:this (?:artifact|creature|enchantment|permanent)|~) to your hand$/.test(w)) return set('exiled_with', { one: true, youOwn: true });
   if (!/\btarget\b/.test(w) && /^(?:return|put) a card exiled with (?:this (?:artifact|creature|enchantment|permanent|saga)|~) (?:to its owner'?s hand|into its owner'?s hand)$/.test(w)) return set('exiled_with', { one: true });
+  // trip3 (Nyla, Shirshu Sleuth): "return target card exiled with Nyla to its owner's hand": one card this source exiled (607.2a), named
+  // by its short name; the target is one of those cards, picked as it resolves (rd.one)
+  if (def && /\btarget\b/.test(w)) { const nm = lc(String(def.name || '').split(' // ')[0]).trim(), sh = nm.split(',')[0].trim();
+    const m = /^return target card exiled with (.+?) to its owner'?s hand$/.exec(w);
+    if (m && ['~', 'this creature', 'this artifact', 'this enchantment', 'this permanent', nm, sh].includes(m[1])) return set('exiled_with', { one: true }); }
   if (e.zone_from === 'exile' && /\bthe exiled card\b/.test(w) && (/\bbeholds?\b|\bbehold\b/.test(at + ' ' + lc(def && def.text)) || !!(def && def.keywords && def.keywords.has && def.keywords.has('behold')))) return set('beheld');   // the behold is the card's cost, not this ability's
   // T3 (Muse Vortex): "Then put the exiled instant and sorcery cards that weren't cast this way into your hand" after a free cast from
   // among them: the cards this ability exiled of those types still in exile (a card cast left it)

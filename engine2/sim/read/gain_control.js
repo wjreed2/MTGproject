@@ -110,6 +110,12 @@ function readWords0(s0, at, def) {
   // T326 (Admiral Beckett Brass): "gain control of target nonland permanent controlled by a player who was dealt combat damage by
   // three or more pirates this turn": the qualifier is filter.js's (rd.ftext, checked on the permanent)
   if ((m = /^gain control of target (nonland permanent|creature|permanent) (controlled by a player who was dealt combat damage by (?:two|three|four|five|\d+) or more [a-z]+s this turn)$/.exec(s))) return { form: 'target', dur: 'perm', whose: 'opp', n: 1, upTo: false, untap: false, haste: false, may: false, noun: m[1], ftext: m[2], other: false };
+  // e3 (Welcome to the Fold): "Gain control of target creature if its toughness is 2 or less. If this spell's madness cost was paid,
+  // instead gain control of that creature if its toughness is X or less.": the data's two branches (toughness, then madness paid);
+  // the first takes it only when the spell was not cast for madness (rd.notMadness), the second its target when its toughness is at
+  // most X (rd.tghX; effects.js gain_control)
+  if ((m = /^gain control of target creature if its toughness is (\d+) or less$/.exec(s)) && /\. if this spell'?s madness cost was paid, instead gain control of that creature if its toughness is x or less\b/.test(lc(at))) return { form: 'target', dur: 'perm', whose: 'any', n: 1, upTo: false, untap: false, haste: false, may: false, noun: 'creature', types: ['creature'], other: false, notMadness: true, tghLe: +m[1] };
+  if (/^(?:if this spell'?s madness cost was paid, )?instead gain control of that creature if its toughness is x or less$/.test(s)) return { form: 'it', of: 'that', dur: 'perm', untap: false, haste: false, may: false, tghX: true };
   // T326 (Jet's Brainwashing): the kicked branch's clause (read/branch.js paid), its untap and haste the control change's
   if (/^(?:if this spell was kicked, )?gain control of that creature until end of turn, untap it, and it gains haste until end of turn$/.test(s)) return { form: 'it', of: 'that', dur: 'eot', untap: true, haste: true, may: false };
   // T326 (Crown of Empires): "gain control of that creature instead if you control …": the branch's condition (read/branch.js), filed in the clause
@@ -308,6 +314,9 @@ function readWords0(s0, at, def) {
   if ((m = new RegExp('^exchange control of (target ' + PERM + '(?: you control)?) and (?:another )?(target ' + PERM + '(?: an opponent controls| you don\'t control)?) that shares (a card type|one of those types) with it$').exec(s)))
     return { form: 'exchange', self: false, a: m[1], b: m[2], pairShare: /^a card/.test(m[3]) ? 'card' : 'named', dur: 'perm', ownQual: true };
   // T326: "… and target permanent you neither own nor control" (Conjured Currency): of another player, not yours by ownership either
+  // trip3 (Spawnbroker): "exchange control of target creature you control and target creature with power less than or equal to that
+  // creature's power an opponent controls": the second's power at most the first's (effects.js rd.powLe, as rd.mvLe)
+  if (/^exchange control of target creature you control and target creature with power less than or equal to that creature'?s power an opponent controls$/.test(s)) return { form: 'exchange', self: false, a: 'target creature you control', b: 'target creature an opponent controls', powLe: true, dur: 'perm' };
   if ((m = new RegExp('^exchange control of (this ' + PERM + '|~|target ' + PERM + '(?: you control)?) and (target ' + PERM + '(?: an opponent controls| you don\'t control| you neither own nor control)?(?: with power 3 or less| with equal or lesser mana value)?)$').exec(s))) {
     // (T226: "… and target nonland permanent an opponent controls with equal or lesser mana value" (Puca's Mischief): rd.mvLe)
     if (/ with equal or lesser mana value$/.test(m[2])) return { form: 'exchange', self: !/^target/.test(m[1]), a: m[1], b: m[2].replace(/ with equal or lesser mana value$/, ''), mvLe: true, dur: 'perm' };

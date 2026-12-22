@@ -830,6 +830,11 @@ function onResolution(e, at, ot, a) {
   if ((k === 'must_attack' || !k) && /\bcreatures your opponents control attack this turn if able\b/i.test(t + ' ' + at)) return { form: 'opps_attack_turn' };
   if ((k === 'must_attack' || k === 'cant_attack') && /that combat/i.test(t)) return { form: 'gambit' };   // Illusionist's Gambit (before attack_bar: the same words)
   if (k === 'cant_attack' && /\bthey can'?t attack you or planeswalkers you control\b/i.test(ot + ' ' + t + ' ' + at)) return { form: 'attack_bar' };
+  // e3 (Suncleanser): "It can't have counters put on it for as long as this creature remains on the battlefield" after "remove all
+  // counters from target creature", "That player can't get counters for as long as …" after "target opponent loses all counters":
+  // the target (or the targeted player) gets no counters while the source stays (Table#counterBanWhy, Game#playerCounterBan)
+  if (/^it can'?t have counters put on it for as long as this creature remains on the battlefield\.?$/i.test(t.trim())) return { form: 'no_counters_while', who: 'it' };
+  if (/^that player can'?t get counters for as long as this creature remains on the battlefield\.?$/i.test(t.trim())) return { form: 'no_counters_while', who: 'player' };
   if (k === 'loses_abilities' && /for as long as this creature remains on the battlefield/i.test(t)) return { form: 'tidebinder' };
   if (/^remove all attacking creatures from combat$/i.test(t)) return { form: 'gambit_remove' };
   // T326 (Gollum, Scheming Guide): "remove Gollum from combat" in "Whenever Gollum attacks, …": the card's own short name (the data
@@ -1142,6 +1147,7 @@ function read(e, a, def, where) {
   // other player's creatures must attack that player if able (508.1d); Game#attackAtNow finds the Aura (def.attackHostCtl)
   if (e.restriction_kind === 'must_attack' && def && def.isAura && /^all creatures attack enchanted creature'?s controller each combat if able\.?$/.test(lc(at).trim())) { rd.form = 'by'; rd.by = 'attack_host_ctl'; def.attackHostCtl = true; }
   if (XUNPREV.test(lc(at)) && /^the damage can'?t be prevented\.?$/.test(lc(e.text).trim())) { rd.form = 'by'; rd.by = 'damage'; }
+  if (/^that damage can'?t be prevented or dealt instead to another permanent or player\.?$/.test(lc(e.text).trim()) && /\bwould deal damage to a creature, that damage can'?t be prevented or dealt instead to another permanent or player\b/.test(lc(at) + ' ' + lc(e.condition && e.condition.text) + ', ' + lc(e.text)) && /\bdeals? x damage to any target\b/.test(lc(def && def.text))) { rd.form = 'by'; rd.by = 'damage'; }   // e3 (Lava Burst: read/damage.js unprevCreature)
   // T326: "If that card is an enchantment card, it enters tapped and attacking" after a put from the hand (Summoner's Grimoire):
   // the put's own (read/play_from_zone.js rd.attackIf)
   if (/^it enters tapped and attacking\.?$/.test(lc(e.text).trim()) && /\bfrom your hand onto the battlefield\. if that card is an? [a-z]+ card, it enters tapped and attacking\b/.test(lc(at)) && sibOf(a, x => x.op === 'play_from_zone')) { rd.form = 'by'; rd.by = 'play_from_zone'; }

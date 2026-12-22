@@ -574,6 +574,9 @@ function grammar(rd, w) {
   // T326 (Chandra, Chill of Compliance): "Surveil 1. If you put a noncreature, nonland card into your graveyard this way, put that
   // card into your hand.": the card the surveil put there (ctx.wentToGy, form 'this_way'); the branch's condition picks its kind
   if (/^if you put an? (?:non)?[a-z]+(?:, (?:non)?[a-z]+)+ card into your graveyard this way, put that card into your hand$/.test(s)) { s = 'return that card from your graveyard to your hand'; rd.thisWay = true; rd.yours = true; rd.gyWay = true; }
+  // trip3 (Thunderkin Awakener): "choose target <card> in your graveyard <qualifier>. Return that card to the battlefield tapped and
+  // attacking": one targeted return (the choice is the target)
+  s = s.replace(/^choose target ([a-z ]+? card) in your graveyard ([^.]+)\. return that card (to the battlefield\b[^.]*)$/, 'return target $1 $2 from your graveyard $3');
   // c5 (Infectious Rage): "When enchanted creature dies, choose a creature at random this Aura can enchant. Return this card to the
   // battlefield attached to that creature.": one at random among those it could enchant (effects.js putBack 'random')
   if (/^choose a creature at random this aura can enchant\. return this card to the battlefield attached to that creature$/.test(s)) { s = 'return this card from your graveyard to the battlefield'; rd.attached = true; rd.attachedTo = 'random'; }
@@ -673,6 +676,10 @@ function classify(e, rd, w, at, def, a) {
       const AMT = require('./amount').read({ kind: 'variable', formula: hm[3] });
       if (AMT && !AMT.unread) { rd.form = 'hand_gy_mv'; rd.may = !!hm[1] || undefined; rd.kind = hm[2]; rd.cap = hm[3]; rd.to = 'battlefield'; rd.control = 'you';
         if (hm[4]) { rd.withCounters = true; rd.counters = { '+1/+1': ({ a: 1, an: 1, one: 1, two: 2, three: 3 })[hm[4]] }; } return; } } }
+  // e3 (Next of Kin): "When enchanted creature dies, you may put a creature card you own with lesser mana value from your hand or from
+  // the command zone onto the battlefield": one creature card of yours in either zone with mana value less than the dead creature's
+  { const hm = /^(you may )?put a creature card you own with lesser mana value from your hand or from the command zone onto the battlefield$/.exec(w);
+    if (hm && /^when enchanted creature dies, /.test(lc(at).trim())) { rd.form = 'hand_cmd_lesser'; rd.may = !!hm[1] || undefined; rd.to = 'battlefield'; rd.control = 'you'; return; } }
   // T198: "Return this card and [up to one other] target <kind> card from your graveyard to the battlefield [tapped]" (Sandman,
   // Shifting Scoundrel; Slimefoot and Squee) filed as two returns: this card (or_self), then the target card (chosen as the
   // ability is activated); each effect reads its own half of the sentence

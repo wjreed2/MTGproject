@@ -113,6 +113,7 @@ function fromFits(g, sh, src) {
   if (f.spell && src.zone === 'battlefield') return false;
   if (f.colours && !f.colours.some(c => coloursOf(src).includes(c))) return false;
   if (f.colourNow && !(sh.colour && coloursOf(src).includes(sh.colour))) return false;   // T326 (Prismatic Strands: the colour chosen as it resolved)
+  if (f.chosenName && !(sh.obj && sh.obj.chosenName && (src.def.name === sh.obj.chosenName || src.def.frontName === sh.obj.chosenName))) return false;   // e3 (Gideon's Intervention)
   if (f.chosenColour && !(sh.obj && sh.obj.chosenColor && coloursOf(src).includes(sh.obj.chosenColor))) return false;
   if (f.types && !f.types.some(t => hasType(sc, src, t))) return false;
   if (f.creature && !hasType(sc, src, 'creature')) return false;
@@ -120,6 +121,7 @@ function fromFits(g, sh, src) {
   if (f.blocking && !src.blocking) return false;
   if (f.unblocked && !(src.attacking && !(sc.combat && sc.combat.blocked && sc.combat.blocked.has(src)))) return false;
   if (f.notSubs && f.notSubs.some(s => hasSub(sc, src, s))) return false;
+  if (f.notEnchCr && sc.isCreature(src) && (hasType(sc, src, 'enchantment') || (sc.table ? sc.table.games : [sc]).some(x => x.bf.some(o => o.attachedTo === src && o.def.isAura)))) return false;   // e3 (Inspire Awe)
   // P22b qualities
   const me = sh.temp ? (sh.obj || sh.fromObj) : sh.obj;
   if (f.other && src === me) return false;
@@ -231,6 +233,16 @@ function rider(g, sh, take, src, rec) {
     const name = (o.def && o.def.name) || '(shield)';
     h.queueDelayed(o, `${name} — when damage is prevented this way, it deals ${take} damage to that source's controller and you draw ${take}`, { run: () => { if (c && !c.eliminated) deal(g, { pl: c }, take, o, {}); if (t.draw && !h.eliminated) { h.note(`    ${h.name} draws ${take}`); h.draw(take); } } });
   }
+  else if (t.k === 'damage' && t.who === 'tgt_creature') {   // e3 (Channel Harm): "you may have ~ deal that much damage to target creature": one its controller chooses then (the AI: an opponent's it kills, else its biggest)
+    if (!o || !h || h.eliminated) return;
+    const EF = require('./effects'), lt = EF.legalTarget || null;
+    const cs = (h.table ? h.table.games.filter(x => !x.eliminated) : [h]).flatMap(x => x.bf.filter(c => c.zone === 'battlefield' && !c.phasedOut && x.isCreature(c) && (!lt || lt(h, c, { src: o }))));
+    let pick = null;
+    if (h.isHuman) { const ws = cs.length && h.pilot.chooseEnemyTargets ? (h.pilot.chooseEnemyTargets(h, cs, 1, 'damage', () => cs) || []).filter(c => cs.includes(c)) : []; pick = ws[0] || null; if (pick && h.pilot.chooseMay && !h.pilot.chooseMay(h, { src: o }, `${o.def.name}: deal ${take} damage to ${pick.def.name}`)) pick = null; }
+    else { const theirs = cs.filter(c => (c.home || h) !== h), kill = theirs.filter(c => (c.home || h).chars(c).toughness <= take), pw = c => (c.home || h).chars(c).power || 0;
+      pick = (kill.length ? kill : theirs).sort((x, y) => pw(y) - pw(x))[0] || null; }
+    if (pick) { h.note(`    ${o.def.name} deals ${take} damage to ${pick.def.name}`); deal(g, { obj: pick }, take, o, {}); }
+  }
   else if (t.k === 'damage') { const c = src ? ctlOf(g, src) : null; if (c && o) deal(g, { pl: c }, take, o, {}); }
   else if (t.k === 'cmd_strike') {   // T326 (Judgment of Alexander): a reflexive trigger for damage from a creature: each commander creature h controls deals damage equal to its power to it
     if (!src || src.zone !== 'battlefield' || !ctlOf(g, src).isCreature(src)) return;
@@ -304,7 +316,7 @@ function apply(g, n, src, rec, info) {
   // a new event starts with no shield applied; redirected damage carries the set of the event it came from
   const done = peek ? new Set() : info.redirected && info.pvApplied ? info.pvApplied : (info.pvApplied = new Set());
   const unprev = !!info.noPrevent || !!(g.table && g.table.unpreventable(src && src.home, combat, src));
-  const cands = all.filter(sh => !done.has(sh) && fits(g, sh, src, rec, combat, n) && (!unprev || sh.rd.redirect || (sh.rd.then && sh.rd.then.n === 1)));
+  const cands = all.filter(sh => !done.has(sh) && fits(g, sh, src, rec, combat, n) && (!unprev || sh.rd.redirect || (sh.rd.then && sh.rd.then.n === 1)) && !(info.noRedirect && sh.rd.redirect));   // (e3 noRedirect: Lava Burst's damage to a creature)
   const affected = rec.obj ? ctlOf(g, rec.obj) : rec.pl;
   cands.sort((a, b) => rank(a) - rank(b) || (a.h === affected ? 0 : 1) - (b.h === affected ? 0 : 1));   // the affected player's own first
   while (n > 0 && cands.length) {

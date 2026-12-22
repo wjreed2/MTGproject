@@ -176,10 +176,20 @@ function read(e, a, def, cl) {
 const own0 = e => /\bsacrific/.test(lc(e.text));
 function classify(e, rd, w0, at, def, a) {
   let w = w0;
+  // e3 (Lord of Tresserhorn): "you lose 2 life, you sacrifice two creatures, and target opponent draws two cards": a list of clauses,
+  // each its own effect's (lose_life, draw): this one is the sacrifice
+  { const wb = w.replace(/^when [^,]+ enters, /, ''), parts = /^[^,]+(?:, [^,]+)+$/.test(wb) ? wb.split(/, (?:and )?/) : null, sp = parts && parts.filter(x => /\bsacrific/.test(x));
+    if (sp && sp.length === 1 && parts.length >= 3 && !own0(e) && parts.every(x => x === sp[0] || /^(?:you|target opponent|target player|each opponent) (?:lose|loses|draw|draws|gain|gains|discard|discards)\b/.test(x))) w = sp[0]; }
   const f0 = (e.target && e.target.object) || null, who0 = (e.target && e.target.who) || null;
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { if (rd.mvIf && form !== 'that' && form !== 'unread') { rd.unread = 'mana value condition: ' + w; form = 'unread'; } rd.form = form; Object.assign(rd, extra || {}); return rd; };   // (T326 mvIf: read for the anaphor only)
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // e3 (Global Ruin): "Each player chooses from the lands they control a land of each basic land type, then sacrifices the rest":
+  // each keeps at most one land per basic land type (one land may stand for several), the rest go (effects.js keep_basic_types)
+  if (/^each player chooses from the lands they control a land of each basic land type, then sacrifices the rest$/.test(w)) return set('keep_basic_types', { who: 'each_player' });
+  // e3 (World Queller): "you may choose a card type. If you do, each player sacrifices a permanent of their choice of that type": the
+  // choice is this effect's (effects.js chosen_type_each: the AI picks a type its opponents have and it lacks, else none)
+  if (/^each player sacrifices a permanent of their choice of that type$/.test(w) && /\byou may choose a card type\. if you do, each player sacrifices a permanent of their choice of that type\b/.test(at)) return set('chosen_type_each', { who: 'each_player' });
   rd.when = 'now';
   // e2 (Pox): "… then sacrifices a third of the creatures they control of their choice, then sacrifices a third of the lands they control
   // of their choice. Round up each time.": each player, a third of that kind, rounded up (effects.js amount rd.third)
@@ -219,6 +229,9 @@ function classify(e, rd, w0, at, def, a) {
   if (who0 === 'you' && /^(?:then )?sacrifice it$/.test(w) && /\bput all permanent cards exiled with this (enchantment|artifact|creature) onto the battlefield, then sacrifice it\b/.test(at)) return set('self', { who: 'you' });
   // c5 (Lunar Force): "sacrifice this enchantment and counter that spell": the sacrifice half (the counter is read/counter_spell.js 'that')
   if (who0 === 'you' && /^(?:when(?:ever)? an opponent casts a spell, )?sacrifice this enchantment and counter that spell$/.test(w) && /^when(?:ever)? an opponent casts a spell, sacrifice this enchantment and counter that spell\.?$/.test(lc(at).trim())) return set('self', { who: 'you' });
+  // trip3 (Second Chance): "sacrifice this enchantment and take an extra turn after this one": the source; the turn is the
+  // extra_turn beside it (its own words), as the data files it
+  if (who0 === 'you' && /^(?:(?:at the beginning of|when|whenever) [^.]*?, )?sacrifice (?:this (?:enchantment|artifact|creature)|~) and take an extra turn after this one$/.test(w) && ((a && a.effects) || []).some(x => x && x.op === 'extra_turn')) return set('self', { who: 'you' });
   // T326 (Doom Foretold): "If that player can't, they discard a card, …, then you sacrifice this enchantment": the list's last part
   if (/^if that player can'?t, they discard a card, [^.]*, then you sacrifice this enchantment$/.test(w)) return set('self', { who: 'you' });
   // Braids, Arisen Nightmare (effects.js braidsEnd reads the whole ability)
@@ -248,6 +261,9 @@ function classify(e, rd, w0, at, def, a) {
   // controlled by the player who controls the fewest, then sacrifices the rest. Players discard cards and sacrifice creatures the
   // same way.": each keeps as many as the player with the fewest has (keep.fewest, counted before anyone sacrifices); the lands
   // first, the creatures after the discard (read/discard.js keep 'fewest')
+  // e3 (Balancing Act): the same with permanents ("… a number of permanents they control equal to the number of permanents controlled
+  // by the player who controls the fewest, then sacrifices the rest. Each player discards cards the same way."): every permanent
+  if (/^each player chooses a number of permanents they control equal to the number of permanents controlled by the player who controls the fewest, then sacrifices the rest\.?$/.test(w)) return set('rest', { who: 'each_player', keep: { fewest: true }, f: { types: ['permanent'] } });
   if (/\beach player chooses a number of lands they control equal to the number of lands controlled by the player who controls the fewest, then sacrifices the rest\b/.test(at)) {
     if (/^each player chooses a number of lands they control (?:equal to the number of lands controlled by the player who controls the fewest, then|and) sacrifices the rest\.?$/.test(w)) return set('rest', { who: 'each_player', keep: { fewest: true }, f: { types: ['land'] } });
     if (/^players (?:discard cards and )?sacrifice creatures the same way\.?$|^players sacrifice creatures and discard cards the same way\.?$/.test(w)) return set('rest', { who: 'each_player', keep: { fewest: true }, f: { types: ['creature'] } });
@@ -539,6 +555,10 @@ function classify(e, rd, w0, at, def, a) {
     const K = { artifacts: { types: ['artifact'] }, enchantments: { types: ['enchantment'] }, creatures: { types: ['creature'] }, lands: { types: ['land'] }, 'nonbasic lands': { types: ['land'], text: 'nonbasic' }, planeswalkers: { types: ['planeswalker'] }, tokens: { token: true } };
     const ws = lm ? lm[1].split(/,\s*/).filter(Boolean).concat([lm[2]]) : null;
     if (ws && ws.length >= 3 && ws.every(x => K[x]) && (!f0 || !f0.text || /sacrific|,|\bunrestricted\)/.test(lc(f0.text)) || !f0.types)) return set(all ? 'all' : 'choose', { who, n, any, half, f: { types: ['permanent'], controller: who === 'you' ? 'you' : null }, anyOf: ws.map(x => K[x]) }); }
+  // trip3 (West Wind Avatar): "a token or a land": a permanent of either kind (anyOf, the K kinds above)
+  { const tm = /^(token|land|creature|artifact|enchantment|planeswalker) or an? (token|land|creature|artifact|enchantment|planeswalker)$/.exec(rest);
+    const K1 = { token: { token: true }, land: { types: ['land'] }, creature: { types: ['creature'] }, artifact: { types: ['artifact'] }, enchantment: { types: ['enchantment'] }, planeswalker: { types: ['planeswalker'] } };
+    if (tm && tm[1] !== tm[2] && n != null) return set(all ? 'all' : 'choose', { who, n, any, half, f: { types: ['permanent'], controller: who === 'you' ? 'you' : null }, anyOf: [K1[tm[1]], K1[tm[2]]] }); }
   // the filter: the data's object when it says what kind, else the noun
   let f;
   const fromNoun = nounFilter(rest);

@@ -47,7 +47,8 @@ function read(rec) {
     rd = { hear: 'to_graveyard', whose: WHOSE[m[3]], kind: m[2] || null, sub: m[1] || null, some: false, from: 'nonbf' };
   // T229: "when this card is put into your graveyard from your library" (Gaea's Blessing, Narcomoeba): the card itself, heard
   // from the graveyard (cards.js sets rec.gy from rd.self)
-  else if (/^when (?:this card|~) is put into your graveyard from your library$/.test(head)) rd = { hear: 'to_graveyard', whose: 'you', kind: null, self: true, some: false, from: 'library' };
+  // (trip3, Creeping Chill: the card's own name, "When Creeping Chill is put into …": read(rec) has no def to name it; one card's name)
+  else if (/^when (?:this card|~|(?!(?:an?|another|one|each|all|any) )[a-z][a-z ,'-]*?) is put into your graveyard from your library$/.test(head)) rd = { hear: 'to_graveyard', whose: 'you', kind: null, self: true, some: false, from: 'library' };
   // T326: "whenever one or more cards are put into a library from anywhere" (Wan Shi Tong, All-Knowing): any player's library, any
   // zone (Game#move emits 'to_library', forwarded to every seat; a token is no card), once for the cards one resolution puts there
   else if (/^whenever one or more cards are put into a library from anywhere$/.test(head)) rd = { hear: 'to_library', whose: 'any', kind: null, some: true, from: 'any' };
