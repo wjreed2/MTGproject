@@ -116,6 +116,14 @@ function early(e, a, def) {
         if (ym && def && def.basePower === 2 && def.baseToughness === 2) { const { q, plus } = quantityOf(e, ym[1]);
           if (!require('../filter').countable(q)) { put(e, { unread: 'counted amount not read: ' + ym[1], _t: t }); return true; }
           put(e, { form: 'cda', p: q, t: q, plus, tPlus: 0, yourTurn: true, condRead: true, _t: t }); return true; } }
+      // c5c34c (Gaea's Liege, printed */*): "As long as ~ isn't attacking, its power and toughness are each equal to the number of Forests
+      // you control. As long as ~ is attacking, … the number of Forests defending player controls.": one CDA (rd.atkDefending: while it
+      // attacks, game.js _chars counts that subtype among the defending player's permanents); the second sentence is the first's
+      { const gm = /^as long as ~ (isn't|is) attacking, its power and toughness are each equal to the number of ([a-z]+)s (you control|defending player controls)\.?$/.exec(c);
+        if (gm && e.condition && (gm[1] === 'is') === (gm[3] === 'defending player controls')) {
+          if (gm[1] === 'is') { put(e, { form: 'by', by: 'cda', _t: t }); return true; }
+          const sub = gm[2].charAt(0).toUpperCase() + gm[2].slice(1), q = { kind: 'count', of: { sub: [sub], controller: 'you' } };
+          put(e, { form: 'cda', p: q, t: q, plus: 0, tPlus: 0, atkDefending: sub, condRead: true, _t: t }); return true; } }
       const m = CDA.exec(c);
       if (!m) continue;
       if (e.condition || /\bas long as\b|\bduring\b/.test(c)) break;
@@ -144,7 +152,7 @@ function parse(def) {
   for (const d of [def, def && def.backDef].filter(Boolean)) {
     // read/change_type.js reads the sentences (it runs first and calls early()); here: what the card's own size is
     let cda = null;
-    for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'set_pt' && e.rd && e.rd.form === 'cda') { cda = cda || { p: null, t: null, plus: 0, tPlus: 0, rec, e }; if (e.rd.p) { cda.p = e.rd.p; cda.plus = e.rd.plus; } if (e.rd.t) { cda.t = e.rd.t; cda.tPlus = e.rd.tPlus; if (!e.rd.p) cda.plusT = e.rd.plus; } if (e.rd.yourTurn) cda.yourTurn = true; }
+    for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'set_pt' && e.rd && e.rd.form === 'cda') { cda = cda || { p: null, t: null, plus: 0, tPlus: 0, rec, e }; if (e.rd.p) { cda.p = e.rd.p; cda.plus = e.rd.plus; } if (e.rd.t) { cda.t = e.rd.t; cda.tPlus = e.rd.tPlus; if (!e.rd.p) cda.plusT = e.rd.plus; } if (e.rd.yourTurn) cda.yourTurn = true; if (e.rd.atkDefending) cda.atkDefending = e.rd.atkDefending; }
     Object.defineProperty(d, 'rdCda', { value: cda, enumerable: false, writable: true, configurable: true });
     let imp = null;
     for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'set_pt' && e.rd && e.rd.by === 'imprint') imp = { still: e.rd.still };

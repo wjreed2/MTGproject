@@ -136,6 +136,9 @@ function readWords(s, e) {
   // T326 (Quicksilver Fountain): "if all lands on the battlefield are Islands, remove all flood counters from them": "them" is every
   // permanent the data's filter names (target.object.all with its types)
   if ((m = new RegExp('^remove all ' + KIND + ' counters from them$').exec(s)) && e && e.target && e.target.object && e.target.object.all && (e.target.object.types || []).length) return { form: 'kind', from: 'each', kind: m[1], n: 'all', them: true };
+  // c5c34c (Temporal Distortion: "At the beginning of each player's upkeep, remove all hourglass counters from permanents that player
+  // controls", the data's words stopping at "counters"): the upkeep player's permanents (effects.js rd.evtCtl)
+  if ((m = new RegExp('^remove all ' + KIND + ' counters$').exec(s)) && e && e.target && e.target.object && /^permanents that player controls$/i.test(String(e.target.object.text || '').trim())) return { form: 'kind', from: 'each', kind: m[1], n: 'all', them: true, evtCtl: true };
   if ((m = new RegExp('^remove all ' + KIND + ' counters from (?:all|each) (?:creatures|permanents|lands)$').exec(s))) return { form: 'kind', from: 'each', kind: m[1], n: 'all' };
   // T218: "remove a counter from a creature or planeswalker you control" (Sanctuary Warden): one of its controller's permanents of
   // those types that has a counter, chosen as it resolves (not a target), one counter of any kind ('own_one', rd.types)
@@ -192,7 +195,9 @@ function read(e, a, def) {
   else if (/^after you roll a die, you may remove a \+1\/\+1 counter from this creature\. if you do, increase or decrease the result by 1\.?$/.test(lc(a && a.text).trim()) && ((a && a.effects) || []).some(x => x && x.op === 'branch' && [].concat(x.sub || []).some(y => y && y.op === 'roll_die'))) rd = { form: 'by', by: 'roll_die' };
   else {
     if (a && a.kind === 'triggered' && a.trigger && /^(?:attack|block|attack_or_block|attacks_or_blocks)$/.test(String(a.trigger.event || '')) && a.trigger.subject && a.trigger.subject.or_self && !e.rdSelfCombat) Object.defineProperty(e, 'rdSelfCombat', { value: true, enumerable: false, configurable: true, writable: true });   // (T326 Clockwork Beetle)
-    const own = PD.norm(e.text || '', def).replace(/\.$/, '').trim();
+    let own = PD.norm(e.text || '', def).replace(/\.$/, '').trim();
+    // c5 (Clockwork Vorrac): the data keeps only "at end of combat" of the Beetle's sentence: the whole clause from the ability's words
+    if (own === 'at end of combat' && e.rdSelfCombat) { const fm = /\b(remove an? [+-]\d\/[+-]\d counter from (?:it|~|this creature) at end of combat)\.?$/.exec(lc(a.text || '')); if (fm) own = fm[1]; }
     if (/^(?:you may )?move any number of \+1\/\+1 counters from ~$/.test(own) && e.target && e.target.object && e.target.object.or_self) rd = { form: 'move_any' };
     let words = own;
     if (words && !readWords(words, e)) { const ss = PD.sentencesOf(e.text || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, '').replace(TAIL, '').trim()).filter(x => readWords(x, e)); if (ss.length === 1) words = ss[0]; }

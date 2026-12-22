@@ -676,6 +676,15 @@ function buildDef(entry) {
     // Chimera) is the card's lure, as Elvish Bard's is filed (read/restriction.js selfLureStatic; Table#lures)
     { const RSL = require('./read/restriction'), lu = def.abilities.filter(a => RSL.selfLureStatic(a));
       if (lu.length) { def.abilities = def.abilities.filter(a => !lu.includes(a)); def.restrictions = def.restrictions.concat(lu.map(a => ({ kind: 'must_block', text: a.text }))); } }
+    // c5c34c (Bloodcrazed Hoplite: heroic): the data's trigger condition "spell targets this creature" repeats the subject's "that targets
+    // this creature", which the cast reader reads (read/trigger_cast_spell.js): the copy dropped
+    for (const a of def.abilities) { const tr = a && a.kind === 'triggered' && a.trigger; if (tr && tr.event === 'cast_spell' && tr.condition && /^spell targets this creature$/i.test(String(tr.condition.text || '').trim()) && tr.subject && /\bthat targets this creature\b/i.test(String(tr.subject.text || ''))) tr.condition = null; }
+    // c5c34c (Dragon Hunter): "This creature can block Dragons as though it had reach." filed as a reach grant with a condition: a block
+    // exception against attackers of that subtype (def.reachVs; Table#canBlock / #cantBlockWhy, pilot.js), the static dropped
+    { const RV = /^this creature can block ([a-z]+?)s as though it had reach\.?$/i, rv = def.abilities.filter(a => a && a.kind === 'static' && RV.test(String(a.text || '').trim()));
+      if (rv.length) { def.reachVs = RV.exec(String(rv[0].text).trim())[1].toLowerCase(); def.abilities = def.abilities.filter(a => !rv.includes(a)); } }
+    // c5c34c (Leviathan): "This creature can't attack unless you sacrifice two Islands." (Table#payAttackTax: paid as attackers are declared)
+    { const sm = /(?:^|\n)this creature can'?t attack unless you sacrifice (two|three|four) ([a-z]+)s\.?(?: \(|$|\n)/i.exec(String(def.text || '')); if (sm) def.selfAtkSac = { n: { two: 2, three: 3, four: 4 }[sm[1].toLowerCase()], sub: sm[2].toLowerCase() }; }
     def.additional = (face.costs && face.costs.additional) || [];
     def.alternative = (face.costs && face.costs.alternative) || [];
     // c5 (Champion of the Path): "As an additional cost to cast this spell, behold a(n) <Sub> and exile it." also filed as a static
@@ -2620,6 +2629,8 @@ function keywordTriggers(def) {
     // (T326, Fierce Retribution: the data's filter words "attacking (unless cast for its cleave cost)": the note is cleave's own, the
     // bracketed word stays for the normal cast; cleaveDef drops it for the cleave cast)
     if (e && z === 'statics' && (def.alternative || []).some(x => x && x.name === 'cleave')) for (const ob of [e.target && e.target.object, e.n && e.n.of]) if (ob && typeof ob.text === 'string' && /\s*\(unless cast for its cleave cost\)$/i.test(ob.text)) ob.text = ob.text.replace(/\s*\(unless cast for its cleave cost\)$/i, '').trim();
+    // c5 (Parasitic Grasp): the data's note "[Human] is removed if cleave cost was paid" on an object whose sub holds the word: the sub is the filter (cleaveDef drops it)
+    if (e && z === 'statics' && (def.alternative || []).some(x => x && x.name === 'cleave')) { const ob = e.target && e.target.object, m = ob && typeof ob.text === 'string' && /^\[([a-z]+)\] is removed if cleave cost was paid$/i.exec(ob.text.trim()); if (m && (ob.sub || []).some(x => x.toLowerCase() === m[1].toLowerCase())) delete ob.text; }
     if (e && z === 'statics' && (def.alternative || []).some(x => x && x.name === 'cleave')) for (const ob of [e.target && e.target.object, e.n && e.n.of]) {
       const B = [...String(r.a.text || '').matchAll(/\[(with [a-z]+)\]/gi)].map(m => m[1].toLowerCase());
       if (ob && !ob.text && !ob.mv_cmp && B.length === 1 && !/^with mana\b/.test(B[0])) ob.text = B[0];
@@ -3635,6 +3646,7 @@ function cleaveDef(d) {
     if (typeof o.text === 'string') { const t = o.text.toLowerCase(); if (B.some(b => t.startsWith(b))) delete o.text; else { const st = strip(o.text); if (st) o.text = st; else delete o.text; } }
     if (B.includes('you control') && o.controller === 'you') delete o.controller;
     if (B.some(b => /^with mana value \d+ or (?:less|greater|more)$/.test(b))) delete o.mv_cmp;
+    if (Array.isArray(o.sub) && o.sub.some(x => B.includes(String(x).toLowerCase()))) { o.sub = o.sub.filter(x => !B.includes(String(x).toLowerCase())); if (!o.sub.length) delete o.sub; }   // c5 (Parasitic Grasp: "[Human]")
     return o;
   };
   const cl = (x, B) => {
