@@ -2600,8 +2600,9 @@ function discardNow(g, e, ctx, rd) {
   // T163: "of that color" / "with that name" (read/discard.js chosenColour / chosenName): the choice the ability made before
   // (ctx.chosenColor / chosenName, Addle's choose step), else made now by its controller, once, before any card is seen
   const chosenF = (f, h) => {
-    if (!f || !(f.chosenColour || f.chosenName || f.evtMv || f.chosenType)) return f;
-    const out = Object.assign({}, f); delete out.chosenColour; delete out.chosenName; delete out.evtMv; delete out.chosenType;
+    if (!f || !(f.chosenColour || f.chosenName || f.evtMv || f.chosenType || f.chosenMv)) return f;
+    const out = Object.assign({}, f); delete out.chosenColour; delete out.chosenName; delete out.evtMv; delete out.chosenType; delete out.chosenMv;
+    if (f.chosenMv) { const v = ctx.chosenNumber != null ? ctx.chosenNumber : ctx.src && ctx.src.chosenNumber; out.mvMin = out.mvMax = Number.isFinite(v) ? v : -1; }   // T326: Void
     if (f.chosenType) { const t = String(ctx.chosenType || (ctx.src && ctx.src.chosenType) || '').toLowerCase(); out.subs = [t || '(none)']; }   // c5 (Tsabo's Decree, read/discard.js)
     if (f.evtMv) { const v = F.quantity(g, { kind: 'variable', formula: "that spell's mana value" }, ctx, null); out.mvMin = out.mvMax = Number.isFinite(v) ? v : -1; }   // T326: Infernal Kirin
     if (f.chosenColour) {
@@ -7456,6 +7457,7 @@ const OPS = {
     if (rd.fewer) { if (ctx.announcing) return false; const ew = ctx.enteredWith && ctx.enteredWith.e === e ? ctx.enteredWith : null; if (ew) ctx.enteredWith = null; return !!ew && ew.objs.some(o => o.zone === 'battlefield' && ((o.counters || {})[ew.kind] || 0) > 0); }
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null && e.n && e.n.kind === 'x' && !e.n.formula) n = 0;       // X when it was not cast: 0 (107.3m)
+    { const sy = !e.n && /^(?:then )?you get ((?:\{(?:tk|e)\})+)$/i.exec(String(e.text || '').trim().replace(/\.$/, '')); if (sy) n = sy[1].split('}').length - 1; }   // T326 (Stiltstrider: "you get {TK}{TK}" with no amount in the data: one per symbol)
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
     // Blight N: that player puts N -1/-1 counters on a creature they control ("each opponent blights 1", High Perfect Morcant).
     if (rd.form === 'blight') {
@@ -13342,6 +13344,7 @@ const OPS = {
     // or illegal: the one left is the only choice; none: nothing happens (608.2b)
     // T326 (Fight or Flight; read/choose.js 'pile_attack'): you separate the active opponent's creatures into two piles (the AI: what
     // pileSplit makes, for that player); that player chooses one (pilot.choosePile 'attack': the pile worth more); the others can't attack this turn
+    if (rd.form === 'sticker') { if (!ctx.announcing) g.note(`    ${g.name} has no sticker sheet: no sticker is put`); return false; }   // T326 (Stiltstrider; read/choose.js)
     if (rd.form === 'attack_pledge') {   // T326 (Oracle en-Vec; read/choose.js PLEDGE)
       if (ctx.announcing) return false;
       const tpk = (ctx.tpPick && ctx.tpPick.get(e)) || (ctx.tpFollow && ctx.tpFollow.get(e)), p = tpk && tpk.opp, h = p && p.game;

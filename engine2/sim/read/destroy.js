@@ -426,6 +426,9 @@ function classify(e, rd, w0, at, def, a, own) {
     if (sm && (f.all || f.other)) { const kind = nounFilter(sm[1]); if (!kind) return unread(w); return set('same_name', { kind }); } }
   // what an "all other" / "except" spares: this permanent, the tokens the ability just made, or kinds the words list
   // (Elspeth Tirel: "Destroy all other permanents except for lands and tokens"; Mageta: "… except for Mageta")
+  // T326 (Void): "Choose a number. Destroy all artifacts and creatures with mana value equal to that number.": the data's filter keeps
+  // "with mana value equal to the chosen number", which filter.js reads (the source's chosenNumber)
+  if (f.all && /^with mana value equal to (?:the chosen|that) number$/.test(lc(f.text)) && / with mana value equal to (?:that|the chosen) number$/.test(w) && /^choose a number\. /.test(at)) w = w.replace(/ with mana value equal to (?:that|the chosen) number$/, '');
   if (f.all) {
     const nm = def ? lc(String(def.name).split(' // ')[0]) : null, short = nm ? nm.split(/,| the | of /)[0] : null;
     const ex = /^(?:then )?destroy all (?:other )?([a-z ]+?),? except for ([a-z ,']+?)(?:\. (?:they|those creatures) can'?t be regenerated)?$/.exec(w);

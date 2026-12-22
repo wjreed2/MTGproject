@@ -29436,5 +29436,171 @@ row("only that one turn: during my turn nothing is restricted, and on op's turn 
   check('the Giant may attack on op\'s later turn', !/only the chosen/.test(why || ''), why);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Banding creatures, 702.22: "Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group.
+// If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage."
+// (Game#formBands, Table#declareBlocks band, Table#blockShare / #duel bandSplit). Each: it and my Hill Giant attack op in a band; op's
+// Gray Ogre blocks the band; I put the Ogre's 2 damage where it kills nothing (on the Giant), the Ogre dies)
+for (const [nm, extra] of [['Pikemen', 'first strike'], ['Kjeldoran Skyknight', 'flying'], ['Shield Bearer', null], ['Kjeldoran Knight', null], ['Teremko Griffin', 'flying'], ['Benalish Infantry', null], ['Timber Wolves', null], ['War Elephant', 'trample'], ['Noble Elephant', 'trample']]) {
+  console.log(`${nm}: banding${extra ? ', ' + extra : ''}; attacks in a band with a creature without banding`);
+  row(`${nm} and Hill Giant attack in a band; op's Gray Ogre blocks the band; I divide its damage, both mine live`, () => {
+    const H = mk({ me: [nm, 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const b = H.put('me:' + nm), mh = H.put('me:Hill Giant'), og = H.put('op:Gray Ogre'); b.sick = false; mh.sick = false; H.settle();
+    check(`${nm} has banding${extra ? ' and ' + extra : ''}`, g.chars(b).keywords.has('banding') && (!extra || g.chars(b).keywords.has(extra)), [...g.chars(b).keywords]);
+    H.turn('me', { main1: () => {}, attack: [['me:' + nm, 'op'], ['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Gray Ogre': 'me:Hill Giant' } } }); H.settle();
+    check('a band, blocked as a group', H.log(/attack in a band/).length === 1 && H.log(/Gray Ogre blocks the band/).length === 1, H.log(/band/, 4));
+    check('both of mine live, the Ogre dies', b.zone === 'battlefield' && mh.zone === 'battlefield' && og.zone === 'graveyard', { b: b.zone, mh: mh.zone, og: og.zone, log: H.log(/damage|dies|band/i, 8) });
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+console.log("Kjeldoran Knight: {1}{W}: +1/+0 and {W}{W}: +0/+2 until end of turn");
+row("both pumps: 2/3 this turn, 1/1 again after", () => {
+  const H = mk({ me: ['Kjeldoran Knight'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const k = H.put('me:Kjeldoran Knight'); H.settle();
+  H.activate('me:Kjeldoran Knight', 0, { pool: ['W', 'C'], keepTurn: true }); H.settle();
+  H.activate('me:Kjeldoran Knight', 1, { pool: ['W', 'W'], keepTurn: true }); H.settle();
+  check('2/3', g.chars(k).power === 2 && g.chars(k).toughness === 3, [g.chars(k).power, g.chars(k).toughness]);
+  H.turn('op', {});
+  check('1/1 after the turn', g.chars(k).power === 1 && g.chars(k).toughness === 1, [g.chars(k).power, g.chars(k).toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Wall of Shields: "Defender / Banding" (blocking: I divide the attacker's damage among my blockers, 702.22j))
+console.log("Wall of Shields: defender; banding when it blocks: I divide the attacker's damage");
+row("op's Hill Giant attacks me; Wall of Shields and my Gray Ogre block it: I put its 3 on the Wall, both live", () => {
+  const H = mk({ me: ['Wall of Shields', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const w = H.put('me:Wall of Shields'), mo = H.put('me:Gray Ogre'), oh = H.put('op:Hill Giant'); oh.sick = false; H.settle();
+  check('Wall of Shields: defender and banding; it can\'t attack', g.chars(w).keywords.has('defender') && g.chars(w).keywords.has('banding') && !!g.cantAttackWhy(w), [...g.chars(w).keywords]);
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Wall of Shields': 'op:Hill Giant', 'me:Gray Ogre': 'op:Hill Giant' } } }); H.settle();
+  check('both blockers live', w.zone === 'battlefield' && mo.zone === 'battlefield', { w: w.zone, mo: mo.zone, log: H.log(/damage|block|dies/i, 8) });
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Formation: "Target creature gains banding until end of turn." (read/grant_keyword.js))
+console.log("Formation: target creature gains banding until end of turn");
+row("on my Gray Ogre: it and Hill Giant attack in a band; gone next turn", () => {
+  const H = mk({ me: ['Formation', 'Gray Ogre', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mo = H.put('me:Gray Ogre'), mh = H.put('me:Hill Giant'); H.put('op:Gray Ogre'); mo.sick = false; mh.sick = false; H.settle();
+  H.turn('me', { main1: () => { H.cast('me:Formation', { pool: ['W', 'C'], aim: 'me:Gray Ogre' }); }, attack: [['me:Gray Ogre', 'op'], ['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Gray Ogre': 'me:Hill Giant' } } }); H.settle();
+  check('Formation cast', H.log(/cast Formation/, 60).length === 1, H.log(/Formation/, 4));
+  check('a band', H.log(/attack in a band/, 60).length === 1, H.log(/band/, 4));
+  H.turn('op', {});
+  check('banding gone', !g.chars(mo).keywords.has('banding'), [...g.chars(mo).keywords]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Rampaging Geoderm: "Trample, haste / Whenever you attack, target attacking creature gets +1/+1 until end of turn. If it's attacking a
+// battle, put a +1/+1 counter on it instead.")
+console.log("Rampaging Geoderm: whenever I attack, target attacking creature gets +1/+1 (a counter instead if it attacks a battle)");
+row("cast and attack the same turn (haste) with Hill Giant: one attacker gets +1/+1; op takes 3+3+1", () => {
+  const H = mk({ me: ['Rampaging Geoderm', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const mh = H.put('me:Hill Giant'); mh.sick = false; H.settle();
+  const l0 = op.you.life;
+  H.turn('me', { main1: () => { H.cast('me:Rampaging Geoderm', { pool: ['R', 'G', 'C', 'C'] }); }, attack: [['me:Rampaging Geoderm', 'op'], ['me:Hill Giant', 'op']] });
+  check('trigger: one attacker got +1/+1', H.log(/Rampaging Geoderm triggers/, 60).length >= 1, H.log(/Geoderm/, 6));
+  check('op took 7', op.you.life === l0 - 7, [l0, op.you.life, H.log(/damage/, 6)]);
+  check('no +1/+1 counter (no battle)', !((H.find('me:Hill Giant', ['battlefield']).counters || {})['+1/+1']) && !((H.find('me:Rampaging Geoderm', ['battlefield']).counters || {})['+1/+1']));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Preacher: "You may choose not to untap this creature during your untap step. / {T}: For as long as this creature remains tapped, gain
+// control of target creature of an opponent's choice they control.")
+console.log("Preacher: {T}: the opponent picks one of their creatures; I control it while Preacher stays tapped");
+row("op has Hill Giant and Gray Ogre: I gain one of them; kept tapped through my untap, I keep it; untapped, it goes back", () => {
+  const H = mk({ me: ['Preacher'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const p = H.put('me:Preacher'); p.sick = false; const oh = H.put('op:Hill Giant'), oo = H.put('op:Gray Ogre'); H.settle();
+  check('activated', H.activate('me:Preacher', 0, { aim: 'player:op', keepTurn: true }) !== false, H.log(/Preacher/, 4)); H.settle();
+  const mineN = g.bf.filter(o => ['Hill Giant', 'Gray Ogre'].includes(o.def.name)).map(o => o.def.name);
+  check('I control exactly one of them', mineN.length === 1, [g.bf.map(o => o.def.name), H.log(/control|Preacher/i, 6)]);
+  g.pilot.chooseKeepTapped = (gg, o) => o === p;
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('kept tapped: still mine', p.tapped && mineN.every(n => g.bf.some(o => o.def.name === n)), [p.tapped, g.bf.map(o => o.def.name)]);
+  g.pilot.chooseKeepTapped = () => false;
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('untapped: back to op', !p.tapped && mineN.every(n => op.bf.some(o => o.def.name === n) && !g.bf.some(o => o.def.name === n)), [p.tapped, op.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Bewitching Leechcraft: "Enchant creature / When this Aura enters, tap enchanted creature. / Enchanted creature has "If this creature
+// would untap during your untap step, remove a +1/+1 counter from it instead. If you do, untap it." (Otherwise, it doesn't untap.)")
+console.log("Bewitching Leechcraft: taps the creature; it untaps only by spending a +1/+1 counter");
+row("on op's Hill Giant with no counters: tapped, and it stays tapped through op's untap", () => {
+  const H = mk({ me: ['Bewitching Leechcraft'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const oh = H.put('op:Hill Giant'); H.settle();
+  g.pilot.chooseAuraHost = () => oh; H.cast('me:Bewitching Leechcraft', { pool: ['U', 'C'], aim: 'op:Hill Giant' }); H.settle();
+  check('attached and tapped', H.find('me:Bewitching Leechcraft', ['battlefield']).attachedTo === oh && oh.tapped, [oh.tapped, H.log(/Leechcraft/, 4)]);
+  H.turn('op', {});
+  check('still tapped after op\'s untap', oh.tapped, oh.tapped);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("on op's Hill Giant with two +1/+1 counters: op's untap spends one and untaps it", () => {
+  const H = mk({ me: ['Bewitching Leechcraft'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const oh = H.put('op:Hill Giant'); oh.counters = Object.assign(oh.counters || {}, { '+1/+1': 2 }); H.settle();
+  g.pilot.chooseAuraHost = () => oh; H.cast('me:Bewitching Leechcraft', { pool: ['U', 'C'], aim: 'op:Hill Giant' }); H.settle();
+  check('tapped', oh.tapped, oh.tapped);
+  H.turn('op', {});
+  check('untapped with one counter left', !oh.tapped || (oh.counters || {})['+1/+1'] === 1, [oh.tapped, oh.counters]);
+  check('one counter left', (oh.counters || {})['+1/+1'] === 1, oh.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Void: "Choose a number. Destroy all artifacts and creatures with mana value equal to that number. Then target player reveals their hand
+// and discards all nonland cards with mana value equal to the number." (read/destroy.js: filter.js reads "with mana value equal to the
+// chosen number" from the source's chosenNumber; read/discard.js all_kind chosenMv; pilot.js chooseNumber for this wording))
+console.log("Void: choose a number; artifacts and creatures of that mana value are destroyed; target player discards nonland cards of it");
+row("I name 4: op's Hill Giant dies, my Gray Ogre (3) lives; op discards its Hill Giant (4) but keeps a Forest and Gray Ogre", () => {
+  const H = mk({ me: ['Void', 'Gray Ogre'], op: ['Hill Giant', 'Hill Giant', 'Gray Ogre', 'Forest'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), op = H.G('op'); const mo = H.put('me:Gray Ogre'); const oh = H.put('op:Hill Giant'); H.settle();
+  op.you.hand.length = 0;
+  for (const n of ['Hill Giant', 'Gray Ogre', 'Forest']) { const o = H.find('op:' + n, ['library']); op.you.library.splice(op.you.library.indexOf(o), 1); o.zone = 'hand'; op.you.hand.push(o); }
+  g.pilot.chooseNumber = () => 4;
+  H.cast('me:Void', { pool: ['B', 'R', 'C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  check('chose 4', H.log(/chooses 4/, 20).length === 1, H.log(/Void|chooses/, 6));
+  check("op's Hill Giant destroyed, my Gray Ogre lives", oh.zone === 'graveyard' && mo.zone === 'battlefield', [oh.zone, mo.zone]);
+  check("op's hand: the Giant discarded, Ogre and Forest kept", op.you.hand.map(o => o.def.name).sort().join() === 'Forest,Gray Ogre', op.you.hand.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the AI names the mana value that hits op hardest: op's two Hill Giants (4) against my Gray Ogre (3)", () => {
+  const H = mk({ me: ['Void', 'Gray Ogre'], op: ['Hill Giant', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mo = H.put('me:Gray Ogre'); const a = H.put('op:Hill Giant'), b = H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Void', { pool: ['B', 'R', 'C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  check('named 4', H.log(/chooses 4/, 20).length === 1, H.log(/chooses/, 4));
+  check('both Giants dead, my Ogre lives', a.zone === 'graveyard' && b.zone === 'graveyard' && mo.zone === 'battlefield', [a.zone, b.zone, mo.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Stiltstrider: "Reach / When Stiltstrider enters, you get {TK}{TK}, then you may put a sticker on a nonland permanent you own."
+// (read/put_counter.js ticket; read/choose.js 'sticker': no sticker sheet))
+console.log("Stiltstrider: reach; enters: two tickets, no sticker sheet");
+row("enters: 2 tickets, no sticker", () => {
+  const H = mk({ me: ['Stiltstrider'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const t0 = ((g.you.pcounters || {}).ticket) || 0;
+  const s = H.put('me:Stiltstrider'); H.settle();
+  check('reach', g.chars(s).keywords.has('reach'), [...g.chars(s).keywords]);
+  check('2 tickets', ((g.you.pcounters || {}).ticket || 0) === t0 + 2, g.you.pcounters);
+  check('no sticker sheet', H.log(/no sticker sheet/, 20).length === 1, H.log(/sticker|Stiltstrider/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Bioluminary: "Whenever Bioluminary deals combat damage to a player, you get {TK}{TK}, then you may put a sticker on a nonland
+// permanent you own.")
+console.log("Bioluminary: combat damage to a player: two tickets, no sticker sheet");
+row("unblocked: op takes 1, I get 2 tickets", () => {
+  const H = mk({ me: ['Bioluminary'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  const b = H.put('me:Bioluminary'); b.sick = false; H.settle();
+  const t0 = ((g.you.pcounters || {}).ticket) || 0, l0 = op.you.life;
+  H.turn('me', { attack: [['me:Bioluminary', 'op']] });
+  check('op took 1', op.you.life === l0 - 1, [l0, op.you.life]);
+  check('2 tickets', ((g.you.pcounters || {}).ticket || 0) === t0 + 2, g.you.pcounters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Urza's Engine: "Trample / {3}: This creature gains banding until end of turn. / {3}: Attacking creatures banded with this creature
+// gain trample until end of turn." (filter.js "banded with this creature": Game#bandOf))
+console.log("Urza's Engine: {3} banding; {3} the attackers banded with it gain trample");
+row("banding, then it and Gray Ogre attack in a band; the second ability gives the Ogre trample, not op2's creature", () => {
+  const H = mk({ me: ["Urza's Engine", 'Gray Ogre', 'Hill Giant'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ue = H.put("me:Urza's Engine"), mo = H.put('me:Gray Ogre'), mh = H.put('me:Hill Giant'); ue.sick = false; mo.sick = false; H.put('op:Hill Giant'); H.settle();
+  let tr = null, giantTr = null, used = false;
+  H.resp.me = (gg, v) => { if (used || !gg.combat || !gg.combat.bands || !gg.combat.bands.length) return null; used = true; H.activate("me:Urza's Engine", 1, { pool: ['C', 'C', 'C'], keepTurn: true, hold: true }); return null; };
+  H.turn('me', { main1: () => { H.activate("me:Urza's Engine", 0, { pool: ['C', 'C', 'C'], keepTurn: true }); H.settle(); },
+    attack: [["me:Urza's Engine", 'op'], ['me:Gray Ogre', 'op']],
+    main2: () => { tr = g.chars(mo).keywords.has('trample'); giantTr = g.chars(mh).keywords.has('trample'); } });
+  H.resp.me = null;
+  check('a band', H.log(/attack in a band/, 60).length === 1, H.log(/band/, 4));
+  check('the banded Gray Ogre gained trample', tr === true, [tr, H.log(/Engine|trample/i, 6)]);
+  check('my Hill Giant (not attacking) did not', giantTr === false, giantTr);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
