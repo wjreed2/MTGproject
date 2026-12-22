@@ -574,7 +574,8 @@ function one(rec, def) {
   // T316: with "~ has protection from the chosen player" on the same line (True-Name Nemesis): read/grant_keyword.js protChosenPlayer plays it
   // T344: "As this creature enters, secretly choose an opponent." (Guardian Archon): the same choice, kept hidden (choose.js secret)
   // (T326 day C: "choose another creature you control", Dauntless Bodyguard: choose.js own_creature)
-  if (/^as ~ enters, (?:secretly )?choose (?:(?:a|an) (?:[a-z ]+|number between \d+ and \d+)|odd or even|another creature you control|\d+, \d+,? or \d+ at random)(?:\.\s*~ has protection from the chosen player)?$/.test(t) && def && effs.every(x => x && (x.op === 'choose' || (x.op === 'branch' && !(x.sub || []).length && !x.then && !x.else) || (x.op === 'grant_keyword' && /protection from the chosen player/.test(t) && x.rd && x.rd.protChosenPlayer)))) {
+  // (c5c34c, Council of the Absolute: "choose a noncreature, nonland card name": read/choose.js card_name nonland noncreature)
+  if (/^as ~ enters, (?:secretly )?choose (?:(?:a|an) (?:[a-z ]+|noncreature, nonland card name|number between \d+ and \d+)|odd or even|another creature you control|\d+, \d+,? or \d+ at random)(?:\.\s*~ has protection from the chosen player)?$/.test(t) && def && effs.every(x => x && (x.op === 'choose' || (x.op === 'branch' && !(x.sub || []).length && !x.then && !x.else) || (x.op === 'grant_keyword' && /protection from the chosen player/.test(t) && x.rd && x.rd.protChosenPlayer)))) {
     let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
     if (RCH && (def.rdChoose || []).length && !RCH.cardParts(def).some(p => /^words:/.test(p))) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
   }

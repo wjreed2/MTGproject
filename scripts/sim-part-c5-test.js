@@ -5769,5 +5769,33 @@ row("Bargaining Table: an opponent with 0 cards: X = 0, draws for free", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Council of the Absolute: as it enters, choose a noncreature, nonland card name; opponents can't cast spells with that name; yours cost {2} less");
+row("Council of the Absolute (Divination named): op can't cast Divination; mine costs only {U}; op can still cast Lightning Bolt", () => {
+  const H = mk({ me: ['Council of the Absolute', 'Divination', 'Island x20'], op: ['Divination', 'Lightning Bolt', 'Mountain x10', 'Island x10'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const co = H.put('me:Council of the Absolute'); co.chosenName = 'Divination'; H.t.epoch = (H.t.epoch || 0) + 1; H.t.games.forEach(x => x.dirty());
+  const od = H.put('op:Divination', 'hand'), ob = H.put('op:Lightning Bolt', 'hand');
+  for (let i = 0; i < 4; i++) { H.put('op:Island'); } H.put('op:Mountain');
+  check("op can't cast Divination", !op.castable(od, 'hand'), op.castable(od, 'hand'));
+  check('op can cast Lightning Bolt', !!op.castable(ob, 'hand'));
+  const md = H.put('me:Divination', 'hand'); H.put('me:Island');
+  const info = g.castable(md, 'hand');
+  check('my Divination is castable with one Island', !!info, info);
+  const h0 = g.you.hand.length;
+  if (info) { g.cast(md, info); H.settle(); }
+  check('it resolved: drew two', g.you.hand.length === h0 - 1 + 2 && md.zone === 'graveyard', [g.you.hand.length, h0, md.zone, H.log(/Divination/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Council of the Absolute: cast by the AI: it names a noncreature, nonland card (Divination, seen in the graveyard of op; not Hill Giant)', () => {
+  const H = mk({ me: ['Council of the Absolute', 'Plains x20'], op: ['Divination', 'Hill Giant', 'Island x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const op = H.G('op'); H.put('op:Divination', 'graveyard'); H.put('op:Hill Giant', 'graveyard');
+  const co = H.cast('me:Council of the Absolute', { pool: ['W', 'U', 'C', 'C'] }); H.settle();
+  const nm = co && co.chosenName;
+  check('on the battlefield with a name chosen', co && co.zone === 'battlefield' && !!nm, [co && co.zone, nm, H.log(/Council|names?/, 6)]);
+  check('the name is no creature or land card', nm === 'Divination', nm);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
