@@ -395,6 +395,13 @@ function classify(e, rd, w0, at, a, def) {
   // condition game.js reads (read/restriction.js entersTapped 'reveal')
   if (/^as (?:this [a-z]+|~) enters(?: the battlefield)?, (?:you may )?reveal\b/.test(w)) return set('by', { by: 'cost' });
   // no subject in the words: the data's player ("… then reveals the top card of their library", Chaos Warp)
+  // trip3 (Covenant of Minds): "Reveal the top three cards of your library. Target opponent may choose to put those cards into your
+  // hand. If they don't, put those cards into your graveyard and draw five cards.": the reveal does it all (effects.js reveal
+  // 'opp_hand_or_draw'; the branches and their steps are its)
+  { const N = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 }, cm = /^reveal the top (\w+) cards of your library\. target opponent may choose to put those cards into your hand\. if they don'?t, put those cards into your graveyard and draw (\w+) cards\.?$/.exec(lc(at || ''));
+    if (e.op === 'reveal' && cm && N[cm[1]] && N[cm[2]] && new RegExp('^reveal the top ' + cm[1] + ' cards of your library$').test(w)) {
+      const walkC = xs => { for (const x of xs || []) if (x && x !== e) { claim(x); walkC(x.sub); } }; walkC(a && a.effects);
+      return set('opp_hand_or_draw', { n: N[cm[1]], draw: N[cm[2]], pub: true }); } }
   // e2 (Duskmantle Seer): "each player reveals the top card of their library, loses life equal to that card's mana value, then
   // puts it into their hand": each player in turn, with their own card (effects.js reveal 'top_each_lose_hand'); the lose_life and
   // the "puts it into their hand" filed after it are its words (claimed)

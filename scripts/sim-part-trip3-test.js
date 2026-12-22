@@ -3275,6 +3275,21 @@ row('Rites of Initiation: with two attackers ready the AI discards its whole han
   }
 });
 
+row('Covenant of Minds: the AI opponent hands over the three revealed cards (no five-card draw)', () => {
+  const tops = ['Divination', 'Lightning Bolt', 'Disenchant'];
+  const H = mk({ me: ['Covenant of Minds'].concat(tops), op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const objs = tops.slice().reverse().map(n => H.put('me:' + n, 'library')); H.put('me:Covenant of Minds', 'hand'); const h0 = g.you.hand.length, l0 = g.you.library.length;
+  H.cast('me:Covenant of Minds', { pool: ['U', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('the three into my hand, nothing more drawn', objs.every(o => o.zone === 'hand') && g.you.hand.length === h0 - 1 + 3 && g.you.library.length === l0 - 3, [objs.map(o => o.zone), g.you.hand.length - h0, H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+  // a person who refuses: the three into my graveyard, then I draw five
+  const H2 = mk({ me: ['Covenant of Minds'].concat(tops), op: [], op2: [] }, { ai: true, cards }); const g2 = H2.G('me'), o2 = H2.G('op');
+  const objs2 = tops.slice().reverse().map(n => H2.put('me:' + n, 'library')); H2.put('me:Covenant of Minds', 'hand');
+  o2.isHuman = true; o2.pilot = Object.assign(Object.create(o2.pilot), { chooseMay: () => false }); const hb = g2.you.hand.length;
+  H2.cast('me:Covenant of Minds', { pool: ['U', 'C', 'C', 'C', 'C'] }); H2.settle();
+  check('refused: the three in my graveyard, five drawn', objs2.every(o => o.zone === 'graveyard') && g2.you.hand.length === hb - 1 + 5, [objs2.map(o => o.zone), g2.you.hand.length - hb, H2.log(/./, 4)]);
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

@@ -8199,6 +8199,16 @@ const OPS = {
       g.note(`    ${g.name} chose ${a1}, ${h.name} chose ${b1}: ${ctx.secretMatch ? 'they match' : "they don't match"}`);
       return true;
     }
+    if (e.rd && e.rd.form === 'opp_hand_or_draw') {   // trip3 (Covenant of Minds, read/reveal.js): the opponent chooses as it resolves
+      if (ctx.announcing) return false;
+      const cs = g.you.library.slice(0, e.rd.n); if (cs.length) g.revealed(cs, 'library');
+      const p = g.table ? chooseOppNow(g, e, ctx) : null, h = p && p.game && !p.dead ? p.game : null;
+      // the opponent: the fewer cards (the AI always hands over the revealed ones; a person is asked)
+      const give = !h || !cs.length ? true : h.isHuman && h.pilot.chooseMay ? !!h.pilot.chooseMay(h, { src: ctx.src }, 'put ' + cs.map(o => o.def.name).join(', ') + ' into ' + g.name + "'s hand") : true;
+      if (give) { for (const o of cs) g.move(o, 'hand'); g.note(`    ${h ? h.name : 'the opponent'} puts them into ${g.name}'s hand`); return true; }
+      for (const o of cs) g.move(o, 'graveyard'); g.note(`    ${h.name} doesn't: into the graveyard, and ${g.name} draws ${e.rd.draw}`);
+      g.draw(e.rd.draw); return true;
+    }
     if (e.rd && e.rd.form === 'top_each_lose_hand') {   // e2 (Duskmantle Seer, read/reveal.js)
       if (ctx.announcing) return false;
       // each player, in turn order from you, reveals their top card, loses life equal to its mana value, and puts it into their hand
