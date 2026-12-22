@@ -2793,12 +2793,13 @@ class Game {
    * cost: true when they are put as a cost (Doubling Season's "an effect" does not apply), src }.
    */
   addCounter(obj, kind, n, opts) {
-    if (obj.zone !== 'battlefield' || !n) return;
+    // (e3, All Hallow's Eve: a counter removed from a card in exile, its own "remove a scream counter from it" there)
+    if (!n || (obj.zone !== 'battlefield' && !(n < 0 && obj.zone === 'exile'))) return;
     if (n > 0) return void this.putCounters(obj, { [kind]: n }, opts);
     const c = obj.counters = obj.counters || {}, was = c[kind] || 0;
     c[kind] = Math.min(MAX_COUNTERS, Math.max(0, (c[kind] || 0) + n));
     this.dirty();
-    if (kind === 'time' && was > 0 && !c[kind]) this.emit('last_time_counter', { obj });   // K5: vanishing's "when the last is removed" (702.63a)
+    if (kind === 'time' && was > 0 && !c[kind] && obj.zone === 'battlefield') this.emit('last_time_counter', { obj });   // K5: vanishing's "when the last is removed" (702.63a)
   }
   /**
    * One counter event (122.6): `bundle` { kind: n } put on `obj` at once (everything a permanent enters with is one event,
@@ -5566,6 +5567,13 @@ class Game {
       o.counters[k]--; this.note(`    ${o.def.name}: an ${k} counter is removed (${o.counters[k]} left)`);
       if (o.counters[k] === 0) { this.note(`    ${o.def.name} returns to the battlefield`); this.move(o, 'battlefield'); }
     } }); }
+    // e3 (All Hallow's Eve): its own "At the beginning of your upkeep, if this card is exiled with a <kind> counter on it, …" trigger
+    // works from exile (113.6): put on the stack as a trigger of that card, while the counter is there
+    for (const o of this.you.exile.slice()) {
+      if (!o.def || o.faceDown || (o.home && o.home !== this) || RRE_TICK.selfTickOf(o.def)) continue;
+      for (const r of o.def.triggers || []) { const m = r && r.a && /^at the beginning of your upkeep, if this card is exiled with an? ([a-z]+) counter on it, /.exec(String(r.a.text || '').toLowerCase().trim());
+        if (m && ((o.counters || {})[m[1]] || 0) > 0) this.queueDelayed(o, `${o.def.name}: its upkeep trigger from exile`, { run: () => { const q = { src: o, rec: r, evt: { obj: o, controller: 'you', event: 'upkeep', exileTick: m[1] } }; const ctx = this._triggerCtx(q); if (ctx) this._resolveTrigger(q, ctx); } }); }
+    }
     // T326 (Uvilda, read/grant_ability.js exile_tick): a card that gained "At the beginning of your upkeep, if this card is exiled, remove
     // a <kind> counter from it" (its controller's upkeep: the player who gave it; the last one off triggers its cast, Game#tickCast)
     for (const o of this.you.exile.slice()) if (o.tick && o.tick.up && o.tick.ctl === this && ((o.counters || {})[o.tick.kind] || 0) > 0) this.queueDelayed(o, `${o.def.name}: remove a ${o.tick.kind} counter`, { run: () => {
@@ -9664,6 +9672,8 @@ class Game {
       }
       if (obj.zone === 'stack') this.move(obj, paradigm || info.mode === 'flashback' || info.mode === 'beam me up' || info.exileAfter || ctx.selfExile ? 'exile' : 'graveyard');
       if (obj.keepXw) { if (obj.zone === 'exile') obj.exiledWith = obj.keepXw; obj.keepXw = null; }   // c5c34c (Wizard's Spellbook): a copy cast from it; the card stays exiled with it
+      // e3 (All Hallow's Eve; read/exile.js self_spell counters): exiled with that many counters of another kind
+      if (ctx.selfExileCounters && !fizzled && obj.zone === 'exile' && !obj.isCopy) { const sc = ctx.selfExileCounters; obj.counters = Object.assign({}, obj.counters); obj.counters[sc.kind] = (obj.counters[sc.kind] || 0) + sc.n; this.note(`    ${d.name} is exiled with ${sc.n} ${sc.kind} counter${sc.n === 1 ? '' : 's'}`); }
       if (ctx.selfExileTime && !fizzled && obj.zone === 'exile' && !obj.isCopy) { obj.counters = Object.assign({}, obj.counters); obj.counters.time = (obj.counters.time || 0) + ctx.selfExileTime; this.note(`    ${d.name} is exiled with ${ctx.selfExileTime} time counter${ctx.selfExileTime === 1 ? '' : 's'}`); }   // T196 (read/exile.js self_spell time)
       // Haunt on an instant or sorcery (702.55a): "When this spell card is put into a graveyard after resolving, exile it haunting target creature."
       if (!fizzled && !obj.isCopy && !obj.castCopy && d.keywords.has('haunt') && obj.zone === 'graveyard') this.queue.push({ src: obj, rec: HAUNT_REC, evt: { card: obj, at: obj.moves } });   // a card played from exile (impulse draw) goes to the graveyard like any other

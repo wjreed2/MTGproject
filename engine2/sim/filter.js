@@ -2774,7 +2774,8 @@ function evalRd(g, rd, ctx, src) {
     case 'same_name_perm': { const o = ctx && [].concat(ctx.last || [])[0]; if (!o || !o.def) return ctx && ctx.revealedWay ? false : undefined; return (g.table ? g.table.games : [g]).some(h => h.bf.some(x => x !== o && !x.phasedOut && x.def.name === o.def.name)); }   // T326 (Retraced Image)
     case 'excess_reflex': return !!(ctx && ctx.excessDealt > 0);   // T326 (Unleash the Inferno)
     case 'by_kw_mirror': return false;   // (T326 Super-Adaptoid)
-    case 'by_self_tick': return false;   // T326 (Darigaaz Reincarnated: Game#suspendUpkeep, from exile)   // T326 (Super-Adaptoid: effects.js repeat_for_each kw_mirror)
+    // (e3, All Hallow's Eve: the trigger Game#suspendUpkeep puts on from exile, evt.exileTick: while the card is still exiled with that counter)
+    case 'by_self_tick': { const o = ctx && ctx.evt && ctx.evt.exileTick ? ctx.src : null; return !!(o && o.zone === 'exile' && ((o.counters || {})[ctx.evt.exileTick] || 0) > 0); }   // T326 (Super-Adaptoid: effects.js repeat_for_each kw_mirror)
     case 'by_prevent': return false;   // T326 (Acolyte's Reward: the prevention's rider does it, prevent.js)
     case 'disc_each': return true;   // T326 (Borderland Explorer: effects.js runList, once per player)
     case 'by_flip': return false;   // T326 (Mana Clash: read/flip_coin.js clash)
@@ -3283,7 +3284,8 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'counters': {
       const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined;
-      const cs = (o.zone !== 'battlefield' && o.lastCounters) ? o.lastCounters : (o.counters || {});   // left the battlefield: as it last existed (608.2h)
+      // (e3, All Hallow's Eve: a card's own trigger from exile, evt.exileTick, counts the counters it has there)
+      const cs = (o.zone !== 'battlefield' && o.lastCounters && !(o.zone === 'exile' && ctx && ctx.evt && ctx.evt.exileTick)) ? o.lastCounters : (o.counters || {});   // left the battlefield: as it last existed (608.2h)
       const n = rd.kind ? (cs[rd.kind] || 0) : Object.values(cs).reduce((k, v) => k + (v > 0 ? v : 0), 0);
       return rd.parity ? (n % 2 === 0) === (rd.parity === 'even') : CMP[rd.cmp](n, rd.n);
     }

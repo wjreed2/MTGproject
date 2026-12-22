@@ -4004,6 +4004,13 @@ const OPS = {
       g.move(o, 'library'); const L = g.you.library; if (L[0] === o) { L.shift(); L.push(o); } else if (L.includes(o) && L[L.length - 1] !== o) { L.splice(L.indexOf(o), 1); L.push(o); }
       g.note(`    ${o.def.name}: top of the graveyard to the bottom of the library`); return true;
     }
+    // e3 (All Hallow's Eve; read/tuck.js): this card, still in exile, into its owner's graveyard
+    if (rd.form === 'self_exile_gy') {
+      const o = ctx.src, h = o && (g.table ? g.table.games : [g]).find(x => x.you.exile.includes(o));
+      if (!h) return false;
+      h.move(o, 'graveyard'); h.note(`    ${o.def.name} is put into ${h.name}'s graveyard`);
+      return true;
+    }
     if (rd.form === 'opp_exiled_gy') {   // c5 (Mind Raker; read/tuck.js): a face-up exiled card an opponent owns, into its owner's graveyard
       if (ctx.announcing) return false;
       const games = (g.table ? g.table.games : [g]).filter(h => h !== g && !h.eliminated);
@@ -7690,6 +7697,8 @@ const OPS = {
         const cands = g.bf.filter(o => (o.home || g) === g && !o.phasedOut && nounOk(o) && ((o.counters || {})[rd.kind] || 0) > 0);
         objs = cands.length ? ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, cands.length) : cands) || []).filter(o => cands.includes(o)) : [];
       }
+      // (e3, All Hallow's Eve: "remove a scream counter from it" in its own trigger from exile, evt.exileTick: this card there)
+      else if (rd.from === 'it' && ctx.evt && ctx.evt.exileTick) objs = ctx.src && ctx.src.zone === 'exile' ? [ctx.src] : [];
       else objs = ownTargets(g, e, ctx, { creatures: false });
     }
     const n = amount();
@@ -15086,7 +15095,10 @@ function exileBy(g, e, ctx, rd) {
     case 'self_spell':
       // This instant or sorcery exiles itself as it resolves.
       if (ctx.announcing) return false;
-      ctx.selfExile = true; if (rd.time) ctx.selfExileTime = rd.time; return true;   // (T196: "… with three time counters on it": game.js puts them on as it moves)
+      ctx.selfExile = true; if (rd.time) ctx.selfExileTime = rd.time;
+      // (e3, All Hallow's Eve: rd.counters, another kind)
+      if (rd.counters) ctx.selfExileCounters = rd.counters;
+      return true;   // (T196: "… with three time counters on it": game.js puts them on as it moves)
     case 'evt_spell': {
       // T178 (Taigam): the spell the cast trigger is about leaves the stack for exile, if it is still there (not a counter, 701.6)
       if (ctx.announcing) return false;

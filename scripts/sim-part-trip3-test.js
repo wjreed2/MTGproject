@@ -4411,6 +4411,25 @@ row('Vision Charm', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("All Hallow's Eve: exiled with two scream counters; when the last comes off at your upkeep, it goes to your graveyard and every graveyard's creature cards return");
+row("All Hallow's Eve", () => {
+  const H = mk({ me: ["All Hallow's Eve", 'Hill Giant'], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Hill Giant', 'graveyard'); H.put('op:Llanowar Elves', 'graveyard');
+  const hg = g.you.graveyard.find(o => o.def.name === 'Hill Giant'), le = og.you.graveyard.find(o => o.def.name === 'Llanowar Elves');
+  let he = null;
+  H.turn('me', { main1: () => { H.cast("me:All Hallow's Eve", { keepTurn: true }); H.settle(); he = g.you.exile.find(o => o.def.name === "All Hallow's Eve"); } });
+  check('exiled with two scream counters', !!he && (he.counters || {}).scream === 2, he && he.counters);
+  H.turn('op', {});
+  H.turn('me', {});
+  check('one upkeep: one scream counter left, nothing returned', he.zone === 'exile' && he.counters.scream === 1 && hg.zone === 'graveyard', [he.zone, he.counters, hg.zone]);
+  H.turn('op', {});
+  H.turn('me', {});
+  check('the last counter off: it is in your graveyard', he.zone === 'graveyard', he.zone);
+  check('each player gets their own creature cards back', hg.zone === 'battlefield' && le.zone === 'battlefield' && (hg.home || g) === g && (le.home || og) === og, [hg.zone, le.zone, H.log(/Hallow|return|Giant|Elves/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

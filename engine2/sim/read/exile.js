@@ -435,6 +435,13 @@ function classify(e, rd, w, at, def, a) {
   // (Rory Williams): its own cast trigger exiles the spell from the stack with that many time counters (evt_spell, rd.time)
   { const tm = a && a.trigger && a.trigger.event === 'cast_spell' && /^when you cast this spell\b/.test(lc(a.text || '').replace(/^[^—]*—\s*/, '')) && /^exile it with (an?|one|two|three|four|five|six|\d+) time counters? on it$/.exec(w);
     if (tm && num(tm[1] === 'an' ? 'a' : tm[1]) > 0) return set('evt_spell', { time: num(tm[1] === 'an' ? 'a' : tm[1]) }); }
+  // e3 (All Hallow's Eve): "Exile All Hallow's Eve with two scream counters on it." (its static words, run as the spell resolves): the
+  // spell exiles itself with that many counters of that kind (rd.counters; Game#resolve puts them on), the put_counter beside it is this one's
+  { const km = isSpellCard && /^exile (.+) with (an?|one|two|three|four|five|six|\d+) ([a-z]+) counters? on it$/.exec(w);
+    if (km && km[3] !== 'time' && (km[1] === 'this spell' || km[1] === lc(def.name)) && num(km[2] === 'an' ? 'a' : km[2]) > 0) {
+      for (const x of (a && a.effects) || []) if (x && x.op === 'put_counter' && x !== e && lc(String(x.counter || x.counter_kind || x.kind || '')) === km[3]) x.rdBy = 'exile';
+      return set('self_spell', { counters: { kind: km[3], n: num(km[2] === 'an' ? 'a' : km[2]) } });
+    } }
   // T196: "Exile Inspiring Refrain / Venture Forth with three time counters on it" (an instant or sorcery with suspend): this
   // spell goes to exile as it resolves (not to the graveyard) with that many time counters (rd.time; game.js puts them on as
   // it moves). The data's put_counter after it is this one's (rdBy): before, it put the counters on the cards just exiled
