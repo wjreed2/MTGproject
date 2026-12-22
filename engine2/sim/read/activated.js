@@ -539,7 +539,9 @@ function readWith(a, line, selfName) {
       // T291: "Tap three untapped Clerics you control: Return this card from your graveyard to your hand" (Gangrenous Goliath,
       // Otharri, Deathless Ancient): the creatures tapped are on the battlefield; the ability works from the graveyard
       const tapOthers = rd.parts.some(p => p.k === 'tap_others');
-      if (!o || m || sacOther || blightOnly || tapOthers) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); }
+      // trip3 (Despoiler of Souls): "Exile two other creature cards from your graveyard": that many of that kind, never this card
+      const mN = /^exile (two|three|four|five|six|seven) other ([a-z]+(?: or [a-z]+)?) cards from your graveyard$/.exec(o);
+      if (!o || m || mN || sacOther || blightOnly || tapOthers) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); if (mN) { rd.gyExileKinds = mN[2].split(/\s+or\s+/); rd.gyExileN = ['two', 'three', 'four', 'five', 'six', 'seven'].indexOf(mN[1]) + 2; } }
     }
     else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'command' && e.target && e.target.object && e.target.object.or_self)) { rd.zone = 'command'; rd.gyKeep = true; }
     else if (a.emblemAct) { rd.zone = 'command'; rd.gyKeep = true; }   // trip3 (Karn, Living Legacy): an emblem's activated ability works from the command zone (Game#addEmblem cmdAbilities)

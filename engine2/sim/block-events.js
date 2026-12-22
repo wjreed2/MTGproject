@@ -228,6 +228,9 @@ const VERIFIED = new Set([
   'Wall of Frost', 'Jareth, Leonine Titan', 'Ichorclaw Myr', 'Engulfing Slagwurm', 'Infiltration Lens', 'Grazilaxx, Illithid Scholar',
   'Goblin Cadets', 'Gorgon Recluse', 'Elder Gargaroth', 'Liberty Prime, Recharged', 'Wand of Orcus', "Smuggler's Copter", 'Tide of War',
   'Mana-Charged Dragon',
+  // trip3: scripts/sim-part-trip3-test.js (bushido 2 as it blocks; {2}: regenerate target Samurai / bushido 1 blocking, flash /
+  // bushido 2 blocked, attacks each combat)
+  'Isao, Enlightened Bushi', 'Silverstorm Samurai', 'Battle-Mad Ronin',
   // vanilla flanking / bushido / rampage creatures (every keyword of each)
   'Benalish Cavalry', 'Mtenda Herder', 'Shadow Rider', "Suq'Ata Lancer", 'Nezumi Ronin', 'Jade Avenger', 'Kitsune Blademaster',
   'Mothrider Samurai', 'Devoted Retainer', 'Ronin Cavekeeper', 'Ronin Houndmaster', 'Samurai Enforcers', 'Araba Mothrider',
