@@ -2509,6 +2509,8 @@ function keywordTriggers(def) {
     if (src.zone !== 'battlefield') return;
     // T342: what the mana pays for ({ upkeepOf, kind }: "Spend this mana only to pay cumulative upkeep costs", Game spendOnly)
     const on = kind ? { upkeepOf: src, kind } : null;
+    // e3 (Thick-Skinned Goblin, read/cost.js kwcost echo zero): "You may pay {0} rather than pay the echo cost for permanents you control"
+    if (what === 'echo' && cost && g.bf.some(o => !o.neutered && !o.faceDown && (o.def.statics || []).some(rec => (rec.a.effects || []).some(e => e.op === 'cost_reduction' && (() => { const rk = require('./read/cost').read(e, rec.a, o.def); return rk && rk.scope === 'kwcost' && rk.kw === 'echo' && rk.zero; })()) && g.active(o, rec)))) cost = parseCost('{0}');
     let plan = cost ? (g.livePlan ? g.livePlan(cost, null, on) : g.planPay(cost, on)) : null;
     // Live play: the person decides whether to pay (only a live pilot has chooseMayPay).
     if (plan && g.pilot.chooseMayPay && !g.pilot.chooseMayPay(g, { src }, { mana: (cost.generic ? '{' + cost.generic + '}' : '') + cost.pips.map(p => '{' + p + '}').join('') + ' (' + what + ')' })) plan = null;
