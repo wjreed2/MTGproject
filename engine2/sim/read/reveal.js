@@ -431,6 +431,9 @@ function classify(e, rd, w0, at, a, def) {
     if (i >= 0) for (const x of L.slice(i + 1, i + 3)) if (x && (x.op === 'lose_life' || x.op === 'draw')) claim(x);
     return set('top_each_lose_hand', { pub: true });
   }
+  // c5 (Ambassador K'Ehleyr): "each player reveals the top card of their library, then draws a card" (parley): the draw is the draw filed
+  // after it (each player); this is the reveal
+  if (/^each player reveals the top card of their library, then draws a card$/.test(w)) { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1]; if (nx && nx.op === 'draw' && nx.target && nx.target.who === 'each_player') w = 'each player reveals the top card of their library'; }
   if (/^reveals\b/.test(w)) { const who = e.target && e.target.who; const sj = { owner: 'its owner', controller: 'its controller', target_player: 'target player', target_opponent: 'target opponent', each_player: 'each player', each_opponent: 'each opponent' }[who]; if (!sj) return unread(w); w = sj + ' ' + w; }
   rd.may = /^you may\b/.test(w);
   w = w.replace(/^you may /, '');

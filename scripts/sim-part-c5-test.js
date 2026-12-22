@@ -5551,5 +5551,33 @@ row('Brimstone Vandal: cast with no day/night: it becomes day; then night: each 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Ambassador K'Ehleyr: parley at the beginning of combat on your turn: each player reveals their top card, then draws; a +1/+1 counter for each nonland card revealed");
+row("Ambassador K'Ehleyr: tops Lightning Bolt (me), Hill Giant (op), Forest (op2): two counters; each player drew their top card", () => {
+  const H = mk({ me: ["Ambassador K'Ehleyr", 'Lightning Bolt', 'Plains x20'], op: ['Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const a = H.put("me:Ambassador K'Ehleyr");
+  const tops = [['me', 'Lightning Bolt'], ['op', 'Hill Giant'], ['op2', 'Forest']].map(([s, n]) => { const h = H.G(s), lib = h.you.library, o = lib.find(x => x.def.name === n); lib.splice(lib.indexOf(o), 1); return [h, o]; });
+  let fired = false;
+  H.turn('me', { main1: () => { for (const [h, o] of tops) h.you.library.unshift(o); fired = true; } });
+  const ctr = (a.counters && (a.counters['+1/+1'] || 0)) || 0;
+  check('two +1/+1 counters', fired && ctr === 2, [ctr, H.log(/K'Ehleyr|reveal|counter/, 8)]);
+  check('each top card was drawn (left the library)', tops.every(([h, o]) => o.zone !== 'library'), tops.map(([h, o]) => o.zone));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+
+console.log("Worlds Within Worlds: exile all creatures; each player may put any number of creature cards from their hand onto the battlefield; then the exiled cards go to their owners' hands; exile this");
+row("Worlds Within Worlds: my Gray Ogre and op's Hill Giant exiled then to hand; I put Llanowar Elves from hand onto the battlefield", () => {
+  const H = mk({ me: ['Worlds Within Worlds', 'Gray Ogre', 'Llanowar Elves', 'Forest x20'], op: ['Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const ogre = H.put('me:Gray Ogre'), hg = H.put('op:Hill Giant'); const el = H.find('me:Llanowar Elves'); g.move(el, 'hand');
+  H.cast('me:Worlds Within Worlds', { pool: ['G', 'U', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const ww = [...g.you.exile, ...g.you.graveyard].find(o => o.def.name === 'Worlds Within Worlds');
+  check("Gray Ogre and Hill Giant in their owners' hands", ogre.zone === 'hand' && hg.zone === 'hand', [ogre.zone, hg.zone, H.log(/Worlds|exile|hand/, 10)]);
+  check('Llanowar Elves on the battlefield', el.zone === 'battlefield', el.zone);
+  check('Worlds Within Worlds exiled', ww && ww.zone === 'exile', ww && ww.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
