@@ -1257,6 +1257,13 @@ function read(e, a, def, where) {
   // creature spells" (Vizier of the Menagerie): read/spend_any.js, Game#spendAnyFor
   if (rd.unread && where === 'static') { let sp = require('./spend_any').read(e.text || at); if ((!sp || sp.unread) && at && e.text) sp = require('./spend_any').read(at);   // (T326 Manascape Refractor: the data's words drop "you", the ability's keep it)
     if (sp && !sp.unread) { delete rd.unread; rd.form = 'spend_any'; Object.defineProperty(rd, 'spend', { value: sp, enumerable: false, writable: true, configurable: true }); } }
+  // c5 (Mythos of Vadrok): "… deals 5 damage divided as you choose among any number of target creatures and/or planeswalkers. If {W}{U}
+  // was spent to cast this spell, until your next turn, those permanents can't attack or block and their activated abilities can't be
+  // activated.": both bans fall on the damage's targets (rd.pickOf: the damage effect; effects.js restrictOnce), until your next turn
+  if ((rd.k === 'cant_attack_or_block' || rd.k === 'cant_activate') && /^~ deals 5 damage divided as you choose among any number of target creatures and\/or planeswalkers\. if \{w\}\{u\} was spent to cast this spell, until your next turn, those permanents can'?t attack or block and their activated abilities can'?t be activated\.?$/.test(lc(at).trim().replace(/^mythos of vadrok\b/, '~')) && a && Array.isArray(a.effects)) {
+    const dmg = a.effects.find(x => x && x.op === 'damage' && x.target);
+    if (dmg) { delete rd.unread; rd.form = 'kw'; rd.kws = rd.k === 'cant_activate' ? ['no_activate'] : ['cant_attack', 'cant_block']; rd.st = { kind: 'kw_restriction' }; rd.harm = true;
+      Object.defineProperty(rd, 'pickOf', { value: dmg, enumerable: false, configurable: true }); } }
   if (rd.unread === '') rd.unread = '(no words)';
   // T5 (Promise of Loyalty): "for as long as it has a vow counter on it" is the vow form's own (effects.js restriction: FLOW 5
   // sets vowAgainst, Game#mayAttackAt reads the counter as attacks are declared); never asked as a condition

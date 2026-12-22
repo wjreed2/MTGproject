@@ -4055,5 +4055,28 @@ row("Infectious Rage on op's Hill Giant: the Giant dies; Rage comes back on op's
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Mythos of Vadrok: 5 damage divided among any number of target creatures/planeswalkers; if {W}{U} was spent, until your next turn those can't attack or block and their activated abilities can't be activated");
+function myv(pool) {
+  const H = mk({ me: ['Mythos of Vadrok', 'Mountain x20'], op: ['Colossal Dreadmaw', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const cd = H.put('op:Colossal Dreadmaw');
+  H.put('me:Mythos of Vadrok', 'hand'); H.cast('me:Mythos of Vadrok', { pool, aim: cd });
+  return { H, g, op, cd };
+}
+row("Mythos of Vadrok with {W}{U} spent, all 5 to op's Colossal Dreadmaw (6/6): it lives, 5 damage, can't attack or block, no activations", () => {
+  const { H, op, cd } = myv(['R', 'R', 'W', 'U']);
+  const kw = op.chars(cd).keywords;
+  check('Dreadmaw alive with 5 damage', cd.zone === 'battlefield' && cd.damage === 5, [cd.zone, cd.damage, H.log(/Mythos|damage/, 5)]);
+  check("can't attack, can't block, no activations", kw.has('cant_attack') && kw.has('cant_block') && kw.has('no_activate'), [...kw]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Mythos of Vadrok without {W}{U} (paid {R}{R} and two colourless): only the damage", () => {
+  const { H, op, cd } = myv(['R', 'R', 'C', 'C']);
+  const kw = op.chars(cd).keywords;
+  check('5 damage; no bans', cd.damage === 5 && !kw.has('cant_attack') && !kw.has('cant_block') && !kw.has('no_activate'), [cd.damage, [...kw]]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
