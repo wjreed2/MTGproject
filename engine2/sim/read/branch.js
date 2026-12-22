@@ -691,6 +691,7 @@ const READ = [
   [/^if a modified creature (?:you control died|died under your control) this turn$/, () => ({ k: 'turn', what: 'died_yours_mod' })],   // T300: modified as it died (700.9; Game#move turnLog died .mod)
   // P53 revolt: "if / as long as a permanent left the battlefield under your control this turn" (Game#move leftKey)
   [/^(?:if|as long as) a permanent (?:you controlled )?left the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'left_yours' })],
+  [/^(?:if|as long as) you'?ve rolled (\w+) or more dice this turn$/, m => (num(m[1]) == null ? null : { k: 'dice_turn', n: num(m[1]) })],   // trip3 (The Space Family Goblinson: Game diceTurn, this player's dice this turn)
   // P53c converge: "if its mana value / power is less than or equal to the number of colors of mana spent to cast this spell"
   // (Prismatic Ending, Exert Influence): the one target against the spell's colours spent (filter.js evalRd spent_cmp)
   // T140: the object's power / toughness / mana value against a count or another object's stat: "if its mana value is less than

@@ -3137,6 +3137,10 @@ function evalRd(g, rd, ctx, src) {
       if (x > 0 && ctx) ctx.amount = x;
       return x > 0;
     }
+    case 'dice_turn': {   // trip3 (The Space Family Goblinson): this player's dice this turn (effects.js rollDiceN g.diceTurn)
+      const h = (ctx && ctx.src && ctx.src.home) || g, tk = h.table ? h.table.turnId() : h.turnKey;
+      return ((h.diceTurn && h.diceTurn.key === tk) ? h.diceTurn.n : 0) >= rd.n;
+    }
     case 'pl_unless': {   // "unless they …": the player the trigger is about (an opponent's step, or yours on your own turn)
       const ev = (ctx && ctx.evt) || {}, p = ev.opp || ev.player, h = p ? (p.game || (p.you ? p : null)) : (myTurn(g) ? g : null);
       if (!h) return undefined;

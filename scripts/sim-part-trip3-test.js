@@ -3081,6 +3081,17 @@ row('Unscrupulous Agent: as it enters, target opponent exiles a card from their 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('The Space Family Goblinson: a +1/+1 counter for each die; trample only once three dice were rolled this turn', () => {
+  const E = require('../engine2/sim/effects');
+  const H = mk({ me: ['The Space Family Goblinson'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sf = H.put('me:The Space Family Goblinson'); H.t.active = g;
+  const t0 = g.hasKw(sf, 'trample');
+  E.rollDiceN(g, 2, 6, { src: sf }); H.settle(); const t2 = g.hasKw(sf, 'trample'), c2 = (sf.counters || {})['+1/+1'];
+  E.rollDiceN(g, 1, 6, { src: sf }); H.settle(); const t3 = g.hasKw(sf, 'trample'), c3 = (sf.counters || {})['+1/+1'];
+  check('no trample at 0 or 2 dice; trample at 3; a counter per die', !t0 && !t2 && c2 === 2 && t3 && c3 === 3, [t0, t2, c2, t3, c3]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
