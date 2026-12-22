@@ -847,7 +847,7 @@ function classify(e, rd, w0, at, a, def) {
     // T211: the data files the pick's own noun phrase as the effect's condition ("a colorless card" / "a noncreature, nonland
     // card" + " from among them"): rd.find reads it, so the handler owns that condition (rdCond)
     if (e.condition && e.condition.text && p.find && !p.find.any) { const ct = lc(e.condition.text).replace(/[.\s]+$/, ''); if (ct && /^an? /.test(ct) && w.includes(ct + (/ from among them$/.test(ct) ? '' : ' from among them'))) { try { Object.defineProperty(e, 'rdCond', { value: 'pick', enumerable: false, configurable: true, writable: true }); } catch (_) {} } }
-    return set('pick', { pick: p.form, find: p.find, n: p.n, to: p.to, rest: p.rest || null, tapped: !!p.tapped, upTo: !!p.upTo, reveal: !!p.reveal || e.op === 'reveal', pickMay: !!p.may, chosenType: !!p.chosenType, shareEvt });
+    return set('pick', Object.assign({ pick: p.form, find: p.find, n: p.n, to: p.to, rest: p.rest || null, tapped: !!p.tapped, upTo: !!p.upTo, reveal: !!p.reveal || e.op === 'reveal', pickMay: !!p.may, chosenType: !!p.chosenType, shareEvt }, p.ownQual ? { ownQual: true } : {}));
   }
   return unread(w);
 }

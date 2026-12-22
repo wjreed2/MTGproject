@@ -458,7 +458,7 @@ function pickWords(s, rd) {
       // trip3 (Frontier Seeker): "a Mount creature card or a Plains card": one card that is either (descOf alts), not one of each
       { const om = /^([^,]+?) cards? or an? ([^,]+)$/.exec(f[3] || ''); if (om && (f[2] === 'a' || f[2] === 'an') && !/\band\b/.test(f[3])) f[3] = om[1] + ' or ' + om[2]; }
       // trip3 (Paradox Surveyor): "a land card or a card with {X} in its mana cost": the qualifier is the second item's (descOf xCost)
-      { const xm = /^(.+?) cards? or an?$/.exec(f[3] || ''); if (xm && (f[2] === 'a' || f[2] === 'an') && /^ with \{x\} in its mana cost$/i.test(f[5] || '')) { f[3] = xm[1] + ' or card with {x} in its mana cost'; f[5] = ''; } }
+      { const xm = /^(.+?) cards? or an?$/.exec(f[3] || ''); if (xm && (f[2] === 'a' || f[2] === 'an') && /^ with \{x\} in its mana cost$/i.test(f[5] || '')) { f[3] = xm[1] + ' or card with {x} in its mana cost'; f[5] = ''; rd.ownQual = true; } }
       if (/\bcards?,? (?:and\/or |or |and )?an? /.test(f[3] || '')) {
         const ws = ((f[2] === 'a' || f[2] === 'an' ? f[2] + ' ' : '') + f[3] + ' card').split(/,? and\/or |,? and |, /).map(x => x.trim().replace(/^(?:a|an) /, '').replace(/ card$/, ''));
         const ds = ws.map(descOf);
