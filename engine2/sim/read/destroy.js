@@ -228,6 +228,14 @@ function classify(e, rd, w0, at, def, a, own) {
   { const pn = /^for each (opponent|player), destroy up to one ([a-z ]+?) that player controls$/.exec(own ? w : w.replace(/^(?:when|whenever) [^,]+, (?=for each (?:opponent|player), )/, ''));
     const ft = lc(f.text), qual = !!ft && pn && (' ' + pn[2] + ' ').includes(' ' + ft + ' ') && !qualifierUnread(f);
     if (pn && !/\btarget\b/.test(pn[2]) && (!f.text || qual)) return set('per_player', { scope: pn[1] === 'player' ? 'all' : 'opps', upTo: true, targets: false }); }
+  // c5 (Blow Your House Down): "Up to three target creatures can't block this turn. Destroy any of them that are Walls.": the earlier
+  // effect's targets that are Walls now (effects.js destroy 'them_sub'; e._pickOf: that effect)
+  { const ts = /^destroy any of them that are ([a-z]+)s$/.exec(w), L = (a && a.effects) || [], i = L.indexOf(e), p = i > 0 ? L[i - 1] : null;
+    if (ts && p && p.target && p.target.n_targets && require('../subtypes.json').map(x => String(x).toLowerCase()).includes(ts[1])) { if (!e._pickOf) Object.defineProperty(e, '_pickOf', { value: p, enumerable: false, configurable: true }); return set('them_sub', { sub: ts[1], targets: false }); } }
+  // c5 (Drop of Honey): "At the beginning of your upkeep, destroy the creature with the least power. It can't be regenerated. If two or
+  // more creatures are tied for least power, you choose one of them.": no target; the least power on the table, ties the controller's
+  // choice (effects.js destroy 'least_power'); the "can't be regenerated" after it is this one's (rd.noRegen)
+  if (/^destroy the creature with the least power\. it can'?t be regenerated$/.test(w) && /^at the beginning of your upkeep, destroy the creature with the least power\. it can'?t be regenerated\. if two or more creatures are tied for least power, you choose one of them\.?$/.test(at.trim())) return set('least_power', { noRegen: true, targets: false });
   // T306: "For each opponent, choose a creature with the greatest power among creatures that player controls. Destroy those
   // creatures." (Highcliff Felidar), "for each opponent, choose an artifact or land that player controls. Destroy the chosen
   // permanents." (Ultimate Magic: Meteor): no target; the controller chooses one per opponent as it resolves, then all go at once
@@ -356,6 +364,12 @@ function classify(e, rd, w0, at, def, a, own) {
       if (!ar || ar.unread || ar.what === 'special' || ar.what === 'probe') return unread(w);
       rd.ifStat = Object.assign({ stat: sm[2] === 'mana value' ? 'mv' : sm[2], amt: sm[3] }, sm.op === '=' ? { eq: true } : {}); rd.condRead = true; w = sm[1];
     } }
+  // c5 (Tsabo's Assassin): "Destroy target creature if it shares a color with the most common color among all permanents or a color
+  // tied for most common. A creature destroyed this way can't be regenerated.": any creature is targeted; the colours are counted
+  // as it resolves (rd.ifCommon, filter.js common_colour); the data's condition is these words
+  { const cm = /^(destroy target creature) if it shares a colou?r with the most common colou?r among all permanents or a colou?r tied for most common$/.exec(w);
+    const ct = e.condition ? lc(e.condition.text).trim().replace(/\.$/, '') : '';
+    if (cm && ct === w.slice(cm[1].length + 1) && !f.text && !f.all) { rd.ifCommon = true; rd.condRead = true; w = cm[1]; if (/\ba creature destroyed this way can'?t be regenerated\b/.test(lc(at || ''))) rd.noRegen = true; } }
   if (/\binstead\b/.test(w)) {
     if (!(e.condition || rd.branchLead) || !/^(?:instead )?(?:you may )?destroy\b/.test(w) || /\binstead\b.*\binstead\b/.test(w)) return unread(w);
     w = w.replace(/^instead /, '').replace(/ instead$/, ''); rd.instead = true;
@@ -459,6 +473,9 @@ function classify(e, rd, w0, at, def, a, own) {
   // T326: "When this creature dies, destroy all permanents at the beginning of the next end step." (Bearer of the Heavens): a
   // delayed trigger (603.7) that destroys every permanent on the battlefield as it resolves (effects.js later 'all')
   if (/^destroy all permanents at the beginning of the next end step$/.test(w) && f.all && !(f.types || []).length && !f.controller && !f.text) return set('later', { when: 'end', of: 'all' });
+  // c5 (Defiant Vanguard): "When this creature blocks, at end of combat, destroy it and all creatures it blocked this turn.": itself and the
+  // attackers it blocks, later (effects.js later 'self_blocked'; the block pairs as the trigger resolves, Table blockingAtts)
+  if (/^at end of combat, destroy it and all creatures it blocked this turn$/.test(w) && a && a.trigger && a.trigger.event === 'block') return set('later', { when: 'combat', of: 'self_blocked', targets: false });
   { const bz = /^at the beginning of the next end step, destroy that creature if it attacked this turn$/.exec(w);
     if (bz && /\btarget creature\b/.test(at)) return set('later', { when: 'end', of: 'target', ifAttacked: true, condRead: true }); }
   { const m = /^(?:you may )?destroy (it|that creature|that permanent|them|those creatures|this creature|this artifact|the other creature)(?: at (end of combat|the beginning of the next end step))?$/.exec(w);

@@ -398,11 +398,14 @@ class Table {
     const pipPlan = info && info.orPip ? planPayment({ generic: 0, pips: [info.orPip] }, og.you.pool, og.sourcesFor(null)) : null, nOwe = pipPlan ? 1 : n, says = pipPlan ? info.orPip : String(n);
     const mine = og.pilot.payUnless ? og.pilot.payUnless(og, nOwe, Object.assign({ who: 'opp' }, info || {})) : undefined;
     const yes = mine !== undefined ? mine : this.policy.payTax(fake, state, nOwe, info || {});
-    if (!yes) { viewer.note(`    ${og.name} does not pay {${says}}`); return false; }
+    const life = (info && info.life) || 0;   // c5 (Mundungu: "pays {1} and 1 life"): both or neither (119.4: only with that much life)
+    if (life && (og.you.life < life || (og.lifeFrozen && og.lifeFrozen()))) { viewer.note(`    ${og.name} cannot pay ${life} life`); return false; }
+    if (!yes) { viewer.note(`    ${og.name} does not pay {${says}}${life ? ' and ' + life + ' life' : ''}`); return false; }
     const plan = pipPlan || planPayment({ generic: n, pips: [] }, og.you.pool, og.sourcesFor(null));
     if (!plan) { viewer.note(`    ${og.name} cannot pay {${n}}`); return false; }
     og.pay(plan); og.you.pool = plan.poolAfter;
-    viewer.note(`    ${og.name} pays {${says}}`);
+    if (life) og.loseLife(life, { pay: true });
+    viewer.note(`    ${og.name} pays {${says}}${life ? ' and ' + life + ' life' : ''}`);
     return true;
   }
   /**
@@ -560,6 +563,7 @@ class Table {
       if (l.kind !== 'no_counters' || (l.ckind && l.ckind !== kind)) continue;
       if (l.types.some(t => t === 'creature' ? ctl.isCreature(obj) : obj.def.types.has(t))) return `${o.def.name}: ${l.words}`;
     }
+    { const b = (obj.counterBans || []).find(x => x.by.zone === 'battlefield' && (x.by.bfEntries || 0) === x.entry && (obj.bfEntries || 0) === x.oEntry); if (b) return `${b.by.def.name}: it can't have counters put on it`; }   // e3 (Suncleanser, effects.js no_counters_while)
     for (const h of this.games) for (const a of h.bf) if (a.attachedTo === obj && !a.neutered && require('./read/restriction').rdr(a.def).noCountersEnchanted) return `${a.def.name}: enchanted creature can't have counters put on it`;
     return null;
   }
@@ -1728,6 +1732,7 @@ class Table {
     { const was = this._turnIdNow; for (const v of this.games) { v.lostLastTurn = was && v.lossKey === was ? v.lossTurn : 0; v.crEnteredLast = was && v._tl && v._tl.k === was ? v._tl.entered.map(x => x.obj) : []; } }   // (+ Ephara: creatures that entered under each player's control last turn, Game#turnLog)   // P33d: "if you lost life last turn" (Game#markLoss)
     for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura && !o.goad.whileCtl && !o.goad.whileCtr) o.goad = null;
     this.active = g; this.turnX = extra ? (this.turnX || 0) + 1 : 0; this._turnIdNow = this.turnId();
+    for (const h of this.games) if (h.dirty) h.dirty();   // (c5 Angry Mob, Kaito: a size that holds only during its controller's turn is redone when the turn changes)
     this.monarchAtTurn = this.games.find(v => !v.eliminated && v.you.monarch) || null;
     for (const v of this.games) v.lifeTurnStart = v.you.life;   // T326 day D (Sengir, the Dark Baron: "that player's life total as the turn began", filter.js)   // P31i: "if you were the monarch as the turn began" (Knights of the Black Rose)
     if (this.castBans) this.castBans = this.castBans.filter(b => !(b.nextOf ? b.nextOf === g && b.live : b.ends === 'start' ? b.by === g : b.ends === 'end' ? (b.by.turnSeq || 0) > b.seq : b.by === g && this.round >= b.round + 2) && !b.by.eliminated && !(b.turn && b.turn !== this.turnId()));   // T80: 'start' ends as its maker's next turn begins, 'end' once that turn is over (turnSeq), not by rounds (seat order)

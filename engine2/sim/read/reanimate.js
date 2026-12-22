@@ -164,6 +164,11 @@ function read(e, a, def, cl) {
   // control." with "attached to a creature you control" filed as an attach after it: the rider is this return's (read/attach.js reRider)
   if (ownOk && a && Array.isArray(a.effects)) { const i = a.effects.indexOf(e), nx = i >= 0 ? a.effects[i + 1] : null;
     if (nx && nx.op === 'attach' && /^attached to a creature you control\.?$/i.test(String(nx.text || '').trim()) && lc(a.text).includes(own + ' attached to a creature you control')) words = words + ' attached to a creature you control'; }
+  // c5 (Grim Captain's Call): "Return a Pirate card from your graveyard to your hand, then do the same for Vampire, Dinosaur, and Merfolk.":
+  // the data files one return per creature type (its target names the type); each is the plain return of a card of its type
+  { const gc = /^return an? ([a-z]+) card from your graveyard to your hand, then do the same for ((?:[a-z]+, )+and [a-z]+)\.?$/.exec(lc(a && a.text).trim());
+    const sub = e.op === 'return_from_gy' && e.target && e.target.object && (e.target.object.sub || [])[0];
+    if (gc && sub && [gc[1]].concat(gc[2].split(/, (?:and )?/)).includes(lc(sub))) words = 'return a ' + lc(sub) + ' card from your graveyard to your hand'; }
   // "Soulshift 4 (When this creature dies, you may return target Spirit card …)", "Recover {1}{G} (When a creature is put into
   // your graveyard …)": a keyword the engine has no rule of its own for; its reminder text is the sentence
   let wd = words;
@@ -305,6 +310,9 @@ const MODS = [
   [/^attached to target opponent\b/, rd => { rd.attachOpp = true; }],   // trip3 (Radiant Grace): its Curse face back on the battlefield, enchanting an opponent of this ability's controller (effects.js gyReturn 'self' ctx.attachPlayer, auraPick player)   // T326 (Lynde, Cheerful Tormentor): a Curse back on the battlefield, enchanting this ability's controller (effects.js auraPick player)
   [/^(?:they'?re|it'?s) (?:an? )?(artifact|enchantment)s? in addition to (?:their|its) other types\b/, (rd, m) => { rd.addType = m[1]; }],
   [/^attached to (it|that creature|that token|this creature|a creature you control|target creature you control|target creature)\b/, (rd, m) => { rd.attached = true; rd.attachedTo = m[1]; }],
+  // c5 (Reins of the Vinesteed): "… attached to a creature that shares a creature type with that creature": the creature that died (its
+  // last known types), any player's, its controller's choice, not a target (effects.js putBack 'shares_type')
+  [/^attached to a creature that shares a creature type with that creature\b/, rd => { rd.attached = true; rd.attachedTo = 'shares_type'; }],
   [/^attached to creatures you control\b/, rd => { rd.attached = true; rd.attachedTo = 'a creature you control'; }],   // T326 (Storm Herald): each Aura on one its controller chooses   // (T29: which one; 'that creature' after a creature returned before it: Unfinished Business, effects.js putBack0)
   // T326: "put it onto the battlefield from your graveyard instead" (Yidaro, Wandering Monster): the zone said after the destination
   [/^from your graveyard(?= instead\b)/, rd => { rd.fromWords = rd.fromWords || 'from your graveyard'; }],
@@ -561,6 +569,9 @@ function grammar(rd, w) {
   // trip3 (Thunderkin Awakener): "choose target <card> in your graveyard <qualifier>. Return that card to the battlefield tapped and
   // attacking": one targeted return (the choice is the target)
   s = s.replace(/^choose target ([a-z ]+? card) in your graveyard ([^.]+)\. return that card (to the battlefield\b[^.]*)$/, 'return target $1 $2 from your graveyard $3');
+  // c5 (Infectious Rage): "When enchanted creature dies, choose a creature at random this Aura can enchant. Return this card to the
+  // battlefield attached to that creature.": one at random among those it could enchant (effects.js putBack 'random')
+  if (/^choose a creature at random this aura can enchant\. return this card to the battlefield attached to that creature$/.test(s)) { s = 'return this card from your graveyard to the battlefield'; rd.attached = true; rd.attachedTo = 'random'; }
   const m = SENTENCE.exec(s);
   if (!m) return 'no return sentence';
   if (m[1]) rd.may = true;
@@ -657,6 +668,10 @@ function classify(e, rd, w, at, def, a) {
       const AMT = require('./amount').read({ kind: 'variable', formula: hm[3] });
       if (AMT && !AMT.unread) { rd.form = 'hand_gy_mv'; rd.may = !!hm[1] || undefined; rd.kind = hm[2]; rd.cap = hm[3]; rd.to = 'battlefield'; rd.control = 'you';
         if (hm[4]) { rd.withCounters = true; rd.counters = { '+1/+1': ({ a: 1, an: 1, one: 1, two: 2, three: 3 })[hm[4]] }; } return; } } }
+  // e3 (Next of Kin): "When enchanted creature dies, you may put a creature card you own with lesser mana value from your hand or from
+  // the command zone onto the battlefield": one creature card of yours in either zone with mana value less than the dead creature's
+  { const hm = /^(you may )?put a creature card you own with lesser mana value from your hand or from the command zone onto the battlefield$/.exec(w);
+    if (hm && /^when enchanted creature dies, /.test(lc(at).trim())) { rd.form = 'hand_cmd_lesser'; rd.may = !!hm[1] || undefined; rd.to = 'battlefield'; rd.control = 'you'; return; } }
   // T198: "Return this card and [up to one other] target <kind> card from your graveyard to the battlefield [tapped]" (Sandman,
   // Shifting Scoundrel; Slimefoot and Squee) filed as two returns: this card (or_self), then the target card (chosen as the
   // ability is activated); each effect reads its own half of the sentence
@@ -898,6 +913,9 @@ function walkAbility(a, def) {
   const ds = list.filter(e => OPS.has(e.op));
   if (!ds.length) return;
   const cl = clausesOf(a.text), used = new Set();
+  // c5 (Ulamog's Reclaimer): a sentence that is exactly a tuck's own words is the tuck's, never a text-less return's (tuck only: a
+  // sacrifice's or a put's sentence may be the one the return reads, Danse Macabre, Earth's Mightiest Heroes)
+  for (const e of list) { if (!e || e.op !== 'tuck') continue; const own = lc(e.text).replace(/\.$/, '').trim(); if (!own) continue; const i = cl.findIndex((c, k) => !used.has(k) && (c.trim().replace(/\.$/, '') === own || c.trim().replace(/\.$/, '').endsWith(', ' + own))); if (i >= 0) used.add(i); }
   for (const e of ds) { const own = lc(e.text).replace(/\.$/, ''); if (!own || !RETURN_VERB.test(own)) continue; const i = cl.findIndex((c, k) => !used.has(k) && c.includes(own.slice(0, 24))); if (i >= 0) used.add(i); }
   let k = 0;
   for (const e of ds) {

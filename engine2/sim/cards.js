@@ -1793,6 +1793,9 @@ function finishDef(def) {
     // T243: "When you have 30 or more life, flip Rune-Tail." filed under lifegain (Rune-Tail, Kitsune Ascendant): a state
     // trigger (603.8; state-triggers.js "you have N or more / less life"), not a life-gain event
     if (a.kind === 'triggered' && a.trigger && ['lifegain', 'lifeloss', 'life'].includes(a.trigger.event) && /^when you have \w+ or (?:more|less) life, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
+    // e3 (Pirate Ship): "When you control no Islands, sacrifice this creature." filed under the sacrifice event: a state trigger
+    // (603.8; state-triggers.js "you control no <kind>")
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'sacrifice' && /^when you control no [a-z ]+, sacrifice (?:this creature|~)\.?$/i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
     // T243: "Whenever you win a coin flip, …" filed under counter_placed (Chance Encounter): the coin-flip event
     // (read/trigger_state_trigger.js form 'coin'), not a counter
     // T326 (The Toymaker's Trap): the secret number and the guess are in the ability's words only; its branches read the guess
@@ -2150,7 +2153,7 @@ function finishDef(def) {
     if (a.kind === 'triggered' && (!a.trigger || !a.trigger.event || (a.trigger.event === 'gains_ability_word_bonus' && (!a.trigger.condition || /^whenever you roll an? \d+$/i.test(String(a.trigger.condition.text || '').trim())))) && /^whenever you roll an? \d+, /i.test(String(a.text || '').trim())) {
       a.trigger = Object.assign({}, a.trigger || {}, { event: 'state_trigger', subject: { or_self: true }, controller_scope: 'you', condition: null });
       for (const e of a.effects || []) if (e && e.condition && /^whenever you roll an? \d+$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) e.condition = null; }
-    if (a.kind === 'triggered' && a.trigger && /\b(return|put|exile) this card from your graveyard\b/i.test(a.text || '')) { rec.gy = true; def.hasGyTrigger = true; }   // T93: exile too (Council's Deliberation, Kozilek's Return, Ugin's Binding)
+    if (a.kind === 'triggered' && a.trigger && /\b(return|put|exile) this card from your graveyard\b/i.test(a.text || '') && !(a.trigger.event === 'dies' && /^when enchanted creature dies,/i.test(String(a.text || '').trim()))) { rec.gy = true; def.hasGyTrigger = true; }   // (c5 Reins of the Vinesteed: "When enchanted creature dies, you may return this card from your graveyard …" triggers on the battlefield, looking back, 603.10a)   // T93: exile too (Council's Deliberation, Kozilek's Return, Ugin's Binding)
     // "Enchantment creatures" is both types at once, not either.
     // (a modal ability's modes too: "target artifact creature you control" in Mirage Mockery's first mode)
     const flatE = list => (list || []).flatMap(e => [e].concat(e.modes && e.modes.options ? e.modes.options.flatMap(flatE) : [], e.sub ? flatE(e.sub) : []));
@@ -2505,7 +2508,8 @@ function keywordTriggers(def) {
     // choice as the filter words (and as the amount): every creature of a type its controller chooses as it resolves (effects.js
     // runList typeChoice; filter.js "of the chosen type")
     // (T326, Tribal Unity: "get +X/+X", the filter words without "creatures")
-    if (e && e.op === 'pump' && e.target && e.target.object && /^(?:creatures )?of the creature type of your choice$/i.test(String(e.target.object.text || '').trim()) && /\bcreatures of the creature type of your choice get [+-](?:\d+|x)\/[+-](?:\d+|x) until end of turn\b/i.test(String(r.a.text || ''))) {
+    // (trip3, Tribal Forcemage: "get +2/+2 and gain trample until end of turn": the grant the same choice's, ctx.typeChosen)
+    if (e && (e.op === 'pump' || (e.op === 'grant_keyword' && /\bcreatures of the creature type of your choice get [+-]\d+\/[+-]\d+ and gain [a-z ]+ until end of turn\b/i.test(String(r.a.text || '')))) && e.target && e.target.object && /^(?:creatures )?of the creature type of your choice$/i.test(String(e.target.object.text || '').trim()) && /\bcreatures of the creature type of your choice get [+-](?:\d+|x)\/[+-](?:\d+|x) (?:and gain [a-z ]+ )?until end of turn\b/i.test(String(r.a.text || ''))) {
       e.target = Object.assign({}, e.target, { object: { types: ['creature'], text: 'of the chosen type', all: true } });
       if (e.n && /^creature type of your choice$/i.test(String(e.n.formula || '').trim())) delete e.n;
       Object.defineProperty(e, 'typeChoice', { value: true, enumerable: false, configurable: true, writable: true });
@@ -2770,7 +2774,7 @@ function keywordTriggers(def) {
   if (kw.has('afflict')) def.triggers = def.triggers.filter(r => r.keyword || !/^afflict\b/i.test(String(r.a.text || '').trim()));
   // Enlist (Game#enlist), umbra armor (Game#umbraSave), read ahead (Game#move): read from the keyword; the data's copy goes.
   for (const [k, re] of [['enlist', /^enlist\b/i], ['umbra armor', /^(?:umbra|totem) armor\b/i], ['totem armor', /^(?:umbra|totem) armor\b/i], ['read ahead', /^read ahead\b/i]])
-    if (kw.has(k)) for (const z of ['replacements', 'triggers', 'statics']) def[z] = def[z].filter(r => r.keyword || !re.test(String(r.a.text || '').trim()));
+    if (kw.has(k)) for (const z of ['replacements', 'triggers', 'statics']) def[z] = def[z].filter(r => { if (r.keyword || !re.test(String(r.a.text || '').trim())) return true; if (typeof r.idx === 'number') (def.rdKwSwap || (def.rdKwSwap = new Map())).set(r.idx, null); return false; });   // (c5 Linebreaker Baloth: rdKwSwap marks the dropped copy, so the lock's parts skip its spelled-out reminder)
   // P39: soulshift, renown, fading run from read/keyword.js's fields (rd.param, rd.n); the card data's own copies go.
   const RK = require('./read/keyword');
   RK.renownTriggers(def);

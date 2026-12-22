@@ -817,6 +817,11 @@ function onResolution(e, at, ot, a) {
   if ((k === 'must_attack' || !k) && /\bcreatures your opponents control attack this turn if able\b/i.test(t + ' ' + at)) return { form: 'opps_attack_turn' };
   if ((k === 'must_attack' || k === 'cant_attack') && /that combat/i.test(t)) return { form: 'gambit' };   // Illusionist's Gambit (before attack_bar: the same words)
   if (k === 'cant_attack' && /\bthey can'?t attack you or planeswalkers you control\b/i.test(ot + ' ' + t + ' ' + at)) return { form: 'attack_bar' };
+  // e3 (Suncleanser): "It can't have counters put on it for as long as this creature remains on the battlefield" after "remove all
+  // counters from target creature", "That player can't get counters for as long as …" after "target opponent loses all counters":
+  // the target (or the targeted player) gets no counters while the source stays (Table#counterBanWhy, Game#playerCounterBan)
+  if (/^it can'?t have counters put on it for as long as this creature remains on the battlefield\.?$/i.test(t.trim())) return { form: 'no_counters_while', who: 'it' };
+  if (/^that player can'?t get counters for as long as this creature remains on the battlefield\.?$/i.test(t.trim())) return { form: 'no_counters_while', who: 'player' };
   if (k === 'loses_abilities' && /for as long as this creature remains on the battlefield/i.test(t)) return { form: 'tidebinder' };
   if (/^remove all attacking creatures from combat$/i.test(t)) return { form: 'gambit_remove' };
   // T326 (Gollum, Scheming Guide): "remove Gollum from combat" in "Whenever Gollum attacks, …": the card's own short name (the data
@@ -1126,6 +1131,7 @@ function read(e, a, def, where) {
   // other player's creatures must attack that player if able (508.1d); Game#attackAtNow finds the Aura (def.attackHostCtl)
   if (e.restriction_kind === 'must_attack' && def && def.isAura && /^all creatures attack enchanted creature'?s controller each combat if able\.?$/.test(lc(at).trim())) { rd.form = 'by'; rd.by = 'attack_host_ctl'; def.attackHostCtl = true; }
   if (XUNPREV.test(lc(at)) && /^the damage can'?t be prevented\.?$/.test(lc(e.text).trim())) { rd.form = 'by'; rd.by = 'damage'; }
+  if (/^that damage can'?t be prevented or dealt instead to another permanent or player\.?$/.test(lc(e.text).trim()) && /\bwould deal damage to a creature, that damage can'?t be prevented or dealt instead to another permanent or player\b/.test(lc(at) + ' ' + lc(e.condition && e.condition.text) + ', ' + lc(e.text)) && /\bdeals? x damage to any target\b/.test(lc(def && def.text))) { rd.form = 'by'; rd.by = 'damage'; }   // e3 (Lava Burst: read/damage.js unprevCreature)
   // T326: "If that card is an enchantment card, it enters tapped and attacking" after a put from the hand (Summoner's Grimoire):
   // the put's own (read/play_from_zone.js rd.attackIf)
   if (/^it enters tapped and attacking\.?$/.test(lc(e.text).trim()) && /\bfrom your hand onto the battlefield\. if that card is an? [a-z]+ card, it enters tapped and attacking\b/.test(lc(at)) && sibOf(a, x => x.op === 'play_from_zone')) { rd.form = 'by'; rd.by = 'play_from_zone'; }
@@ -1257,6 +1263,22 @@ function read(e, a, def, where) {
   // creature spells" (Vizier of the Menagerie): read/spend_any.js, Game#spendAnyFor
   if (rd.unread && where === 'static') { let sp = require('./spend_any').read(e.text || at); if ((!sp || sp.unread) && at && e.text) sp = require('./spend_any').read(at);   // (T326 Manascape Refractor: the data's words drop "you", the ability's keep it)
     if (sp && !sp.unread) { delete rd.unread; rd.form = 'spend_any'; Object.defineProperty(rd, 'spend', { value: sp, enumerable: false, writable: true, configurable: true }); } }
+  // c5 (Blaze of Glory): "Target creature defending player controls can block any number of creatures this turn. It blocks each
+  // attacking creature this turn if able.": the earlier effect's target must block every creature attacking as it resolves (cast
+  // before blockers), one requirement each (rd.blockReq 'all_att'; effects.js block_req; Table#blockReqs)
+  if (rd.k === 'must_block' && /^it blocks each attacking creature this turn if able\.?$/.test(lc(e.text || '').trim()) && a && Array.isArray(a.effects)) {
+    const i = a.effects.indexOf(e), prev = i > 0 ? a.effects[i - 1] : null;
+    if (prev && prev.target && prev.target.n_targets === 1) { delete rd.unread; rd.form = 'block_req'; rd.blockReq = 'all_att'; rd.harm = true; Object.defineProperty(e, '_pickOf', { value: prev, enumerable: false, configurable: true }); } }
+  // (c5 Blaze of Glory: the "can block any number" half, with "It blocks each attacking creature this turn if able" after it, is aimed at an
+  // opponent's creature: harmful, the AI picks among the defending player's)
+  if (rd.form === 'kw' && rd.kws && rd.kws.length === 1 && rd.kws[0] === 'block_any' && a && Array.isArray(a.effects)) { const nx = a.effects[a.effects.indexOf(e) + 1]; if (nx && /^it blocks each attacking creature this turn if able\.?$/.test(lc(nx.text || '').trim())) rd.harm = true; }
+  // c5 (Mythos of Vadrok): "… deals 5 damage divided as you choose among any number of target creatures and/or planeswalkers. If {W}{U}
+  // was spent to cast this spell, until your next turn, those permanents can't attack or block and their activated abilities can't be
+  // activated.": both bans fall on the damage's targets (rd.pickOf: the damage effect; effects.js restrictOnce), until your next turn
+  if ((rd.k === 'cant_attack_or_block' || rd.k === 'cant_activate') && /^~ deals 5 damage divided as you choose among any number of target creatures and\/or planeswalkers\. if \{w\}\{u\} was spent to cast this spell, until your next turn, those permanents can'?t attack or block and their activated abilities can'?t be activated\.?$/.test(lc(at).trim().replace(/^mythos of vadrok\b/, '~')) && a && Array.isArray(a.effects)) {
+    const dmg = a.effects.find(x => x && x.op === 'damage' && x.target);
+    if (dmg) { delete rd.unread; rd.form = 'kw'; rd.kws = rd.k === 'cant_activate' ? ['no_activate'] : ['cant_attack', 'cant_block']; rd.st = { kind: 'kw_restriction' }; rd.harm = true;
+      Object.defineProperty(rd, 'pickOf', { value: dmg, enumerable: false, configurable: true }); } }
   if (rd.unread === '') rd.unread = '(no words)';
   // T5 (Promise of Loyalty): "for as long as it has a vow counter on it" is the vow form's own (effects.js restriction: FLOW 5
   // sets vowAgainst, Game#mayAttackAt reads the counter as attacks are declared); never asked as a condition
@@ -2450,7 +2472,7 @@ function parse(def) {
   // Every block requirement the card has is a must_block read here (the rest stay a recorded gap).
   if (def.rdr.blockReq) {
     let all = true, any = false;
-    const look = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'restriction' && !(e.rd && e.rd.form === 'block_chooser' && !e.rd.unread) && /if able|do so|must be blocked/i.test((e.text || '') + ' ' + ((e.rd && e.rd.key) || '')) && !(e.rd && !e.rd.unread && e.rd.kws && e.rd.kws.length && e.rd.kws.every(k => /^blim:/.test(k)) && !/if able|do so|must be blocked/i.test(e.text || ''))) {   /* (T326 Glorfindel: a block limit beside a lure mode, the key holding the ability's words, is no requirement) */ any = true; if (!(e.rd && e.rd.form === 'block_req' && !e.rd.unread) && !(e.rd && e.rd.kws && e.rd.kws.some(k => /^lure_/.test(k))) && !(e.rd && e.rd.kws && e.rd.kws.includes('must_block') && !/\bblocks? (it|that|this creature)\b|do so|must be blocked/i.test(e.rd.key))) all = false; } look(e.sub); look([].concat(e.then || [])); look([].concat(e.else || [])); if (e.modes && e.modes.options) for (const o of e.modes.options) look([].concat(o)); } };   // (T306: a mode's requirement too, You've Been Caught Stealing)
+    const look = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'restriction' && !(e.rd && e.rd.form === 'block_chooser' && !e.rd.unread) && /if able|do so|must be blocked/i.test((e.text || '') + ' ' + ((e.rd && e.rd.key) || '')) && !(e.rd && !e.rd.unread && e.rd.kws && e.rd.kws.length && e.rd.kws.every(k => k === 'block_any') && !/if able/i.test(e.text || '')) /* (c5 Blaze of Glory: "can block any number" beside the requirement, the key holding the ability's words) */ && !(e.rd && !e.rd.unread && e.rd.kws && e.rd.kws.length && e.rd.kws.every(k => /^blim:/.test(k)) && !/if able|do so|must be blocked/i.test(e.text || ''))) {   /* (T326 Glorfindel: a block limit beside a lure mode, the key holding the ability's words, is no requirement) */ any = true; if (!(e.rd && e.rd.form === 'block_req' && !e.rd.unread) && !(e.rd && e.rd.kws && e.rd.kws.some(k => /^lure_/.test(k))) && !(e.rd && e.rd.kws && e.rd.kws.includes('must_block') && !/\bblocks? (it|that|this creature)\b|do so|must be blocked/i.test(e.rd.key))) all = false; } look(e.sub); look([].concat(e.then || [])); look([].concat(e.else || [])); if (e.modes && e.modes.options) for (const o of e.modes.options) look([].concat(o)); } };   // (T306: a mode's requirement too, You've Been Caught Stealing)
     for (const a of def.abilities || []) look(a && a.effects);
     def.rdr.blockReqRead = any && all;
     // P44d: the card's own block requirement / lure, read from its card-level entry (rd.mblk / rd.must.block; Table#declareBlocks)

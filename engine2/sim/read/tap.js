@@ -129,6 +129,8 @@ function classify(e, rd, w0, at, a, def) {
   // you control." (the data drops "untapped"): any of them, chosen as it resolves; the AI taps its attackers (its other tapped
   // creatures get +1/+0, the untapped +0/+1: effects.js own_choice pick 'attackers')
   if (/^(?:then )?tap any number of (?:untapped )?creatures you control$/.test(w) && /\bwhenever you attack, untap each creature you control, then tap any number of (?:untapped )?creatures you control\b/.test(at)) return set('own_choice', { n: 'any', kind: { types: ['creature'] }, may: false, pick: 'attackers' });
+  // c5 (Redcap Raiders): "you may tap an untapped non-Human creature you control": one, never this one (filter.js "non-<type>")
+  { const nm = /^you may tap an untapped non-([a-z]+) creature you control$/.exec(w); if (nm) return set('own_choice', { n: 1, kind: { types: ['creature'], text: 'non-' + nm[1] }, may: true }); }
   { const m = /^(?:you may )?tap (\w+|any number of|another)(?: other)? untapped ([a-z ,/]+?) you control$/.exec(w);
     if (m && !/\btarget\b/.test(m[0])) {
       const n = m[1] === 'any number of' ? 'any' : m[1] === 'x' ? 'x' : m[1] === 'another' ? 1 : num(m[1]);   // (T27: "you may tap X untapped Myr you control", Myr Battlesphere: X is how many are tapped, ctx.x)

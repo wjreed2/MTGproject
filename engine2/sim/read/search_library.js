@@ -348,6 +348,7 @@ function actions(r, rd, form) {
   // trip3 (Arachnus Spinner): "put it onto the battlefield attached to target creature": the Aura enters on the ability's own target
   // creature (effects.js auraOn 'target'; 303.4f), when it is still legal and could wear it
   if (rd.to === 'battlefield' && eat(/\battached to target creature\b/)) rd.auraOn = 'target';
+  if (rd.to === 'battlefield' && eat(/\battached to this creature\b/)) rd.auraOn = 'self';   // trip3 (Boonweaver Giant): onto the source (effects.js auraOn 'self')
   if (rd.to === 'battlefield' && (m = eat(/\bwith (an additional|an?|one|two|three|four|five|six|seven|eight|nine|ten)(?: additional)? ([a-z0-9+\/-]+) counters? on (?:it|them)\b/))) rd.withCounters = { [m[2]]: m[1] === 'an additional' ? 1 : numOf(m[1]) };
   if (eat(/\b(?:and |, )?(?:then )?(?:that player |the player |they )?(?:shuffles?|shuffle)(?: (?:your|their|that) library)?\b/)) rd.shuffle = true;
   void HAND;
@@ -626,6 +627,11 @@ function read(e, a, def, done) {
     if (bm && /^\d+$/.test(bm[1])) { rd.form = 'discover'; rd.n = +bm[1]; return rd; }
     if (bm && bm[2] && e.n && lc(String(e.n.formula || '')).trim() === lc(bm[2]).trim()) { const x = require('./amount').read({ kind: 'variable', formula: bm[2] }); if (x && !x.unread) { rd.form = 'discover'; rd.n = 'x'; return rd; } }
   }
+  // trip3 (Will Riker, First in the Field): "… until you reveal two land cards. Put those land cards onto the battlefield and the rest
+  // on the bottom …" with the put filed word-less (the rest is the tuck's): every card the reveal-until found (pickWords 'that' hits)
+  if (i < 0 && !own && e.zone_to === 'battlefield' && a && (a.effects || []).some(x => x && x.op === 'reveal' && x !== e) && /\buntil you reveal (?:two|three|\w+) (land|creature|artifact) cards\. put those \1 cards onto the battlefield and the rest on the bottom of your library in a random order\b/.test(lc(a.text))) {
+    const kw = /\bput those ([a-z]+) cards onto the battlefield\b/.exec(lc(a.text))[1], p = pickWords('put those ' + kw + ' cards onto the battlefield', {});
+    if (p && !p.unread && p.form === 'that' && p.hits) { Object.assign(rd, p); return rd; } }
   if (i < 0 && !own) return Object.assign(rd, { unread: 'no words' });
   let s = i >= 0 ? strip(ss[i]) : own;
   // T326 (Thunderous Debut): "put the revealed cards onto the battlefield / into your hand" after its reveal (read/reveal.js pick_reveal):
@@ -758,7 +764,8 @@ function read(e, a, def, done) {
     // your graveyard, hand, and/or library: the library is always searched (the handler pools all three), so "If you search
     // your library this way, shuffle" shuffles; "attached to this creature" (Boonweaver Giant) is the attach op's, not read here
     if (!rd.unread && rd.zones && rd.zones.includes('hand')) {
-      if (/\battached to\b/.test(at)) rd.unread = 'search zones: graveyard, hand, and/or library, then attached';
+      if (!rd.auraOn && rd.to === 'battlefield' && /\bfor an aura card and put it onto the battlefield attached to this creature\. if you search your library this way, shuffle\.?$/.test(at)) { rd.auraOn = 'self'; rd.shuffle = true; }   // (the data's own words cut short: "attached to this cr")
+      if (/\battached to\b/.test(at) && rd.auraOn !== 'self') rd.unread = 'search zones: graveyard, hand, and/or library, then attached';
       else if (/\bif you search your library this way, shuffle\b/.test(at)) rd.shuffle = true;
     }
     // only a trigger's own object is on record as "that creature" (Remembrance); a card revealed from hand (Infernal Tutor)

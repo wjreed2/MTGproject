@@ -62,6 +62,10 @@ function unwrap(s) {
     if ((m = /^(?:twice|double) (.+)$/.exec(s)) && !/^double the number of .*\bcounters?\b/.test(s)) { f.mult *= 2; s = m[1]; continue; }
     if ((m = /^half (.+?),? rounded (up|down)$/.exec(s))) { f.mult *= 0.5; f.round = m[2]; s = m[1]; continue; }
     if ((m = /^triple (.+)$/.exec(s))) { f.mult *= 3; s = m[1]; continue; }
+    // c5 (Skullslither Worm): "For each opponent who can't, put two +1/+1 counters": N for each opponent the discard before found unable
+    if ((m = /^(for each opponent who can'?t), put (two|three|four|\d+) \+1\/\+1 counters(?: on (?:it|this creature))?$/.exec(s))) { f.mult *= num(m[2]); s = m[1]; continue; }
+    // c5 (Clay Champion): "three +1/+1 counters on it for each {G}{G} spent to cast it": N for each pair of that colour
+    if ((m = /^(two|three|four|five|\d+) \+1\/\+1 counters on it (for each \{([wubrg])\}\{\3\} spent to cast (?:it|this creature|this spell))$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     // P35b: "five times X", "two times X" (Crackle with Power, Debt to the Deathless)
     if ((m = /^(two|three|four|five|six|seven|eight|nine|ten|\d+) times (x)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     // T326 (Burn at the Stake): "three times the number of creatures tapped this way" (the cost's taps: filter.js, Game#cast obj.sacAnyDone)
@@ -77,7 +81,9 @@ function unwrap(s) {
     if ((m = /^(x) (?:damage|life|cards?)$/.exec(s)) && f.mult !== 1) { s = m[1]; continue; }
     // T279: 'gets twice -X/-X' (Nuclear Fallout): the size is the pump's own (read/pump.js keeps the sign); X twice over
     if ((m = /^[+-](x)\/[+-]x$/.exec(s)) && f.mult !== 1) { s = m[1]; continue; }
-    if ((m = /^(\d+|two|three|four|five) (for each [a-z -]+? (?:discarded|tapped|revealed|exiled) this way|for each card you put into your hand this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // (T222: Search for Blex)   // P35f: "3 for each card exiled this way" (Crypt Incursion: the per-card number)
+    if ((m = /^(\d+|two|three|four|five) (for each [a-z -]+? (?:discarded|tapped|revealed|exiled) this way|for each card you put into your hand this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
+    // trip3 (Fertile Imagination): "two 1/1 green Saproling creature tokens for each card of the chosen type revealed this way"
+    if ((m = /^(two|three|four|five|\d+) [0-9a-z\/ ]+? creature tokens (for each [a-z -]+? (?:discarded|tapped|revealed|exiled) this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // (T222: Search for Blex)   // P35f: "3 for each card exiled this way" (Crypt Incursion: the per-card number)
     if ((m = /^(\d+|one|two|three|four|five) plus (the number of .+ this turn)$/.exec(s))) { f.plus += num(m[1]); s = m[2]; continue; }   // P35d: "2 plus the number of …" (Thunder Salvo)
     if ((m = /^(\d+|one|two|three|four|five) plus (the (?:sacrificed|discarded) [a-z]+'?s? (?:power|toughness|mana value))$/.exec(s))) { f.plus += num(m[1]); s = m[2]; continue; }
     // T47: '3 plus the number of artifacts you control' (Welding Sparks), 'one plus the number of …': the older branches read the
@@ -194,6 +200,7 @@ function STEP_NOUN(w, verb) {
     // T203: "for each Gate tapped this way" (Guild Summit): one subtype word (filter.js counts the tapped ones of that subtype)
     const sb = /^(?:untapped )?([a-z]+?)s?$/.exec(w); return sb && !/^(?:cards?|ones?|them|those|it)$/.test(sb[1]) ? { types: ['sub'], sub: sb[1] } : null;
   }
+  if (verb === 'revealed' && /^cards? of the chosen type$/.test(w)) return { chosenCardType: true };   // trip3 (Fertile Imagination: filter.js, ctx.chosenCardType)
   if (!/\bcards?$/.test(w)) return null;
   if (/^cards?$/.test(w)) return {};
   const f = require('./discard').cardKind(w); return f || null;
@@ -368,6 +375,9 @@ function family(s) {
   if (/^the greatest mana value among cards in exile$/.test(s)) return { what: 'exileMaxMv' };
   // T326: "the greatest mana value among Equipment attached to it" (Tetsuo, Imperial Champion): the source's Equipment, the largest (0 with none)
   if (/^(?:equal to )?the greatest mana value among equipment attached to (?:it|~|this creature)$/.test(s)) return { what: 'equipMaxMv' };
+  // c5 (Minion of the Wastes): 'the life paid as it entered': its "As this creature enters, pay any amount of life" (read/lose_life.js
+  // any_amount entering; effects.js keeps it on the permanent, enterLifePaid); 0 anywhere but the battlefield
+  if (/^the life paid as it entered$/.test(s)) return { what: 'enterLife' };
   // T194: 'the greatest mana value of a commander you / they own on the battlefield or in the command zone' (Visions of Dominance,
   // Imposing Grandeur): that player's commanders now in either zone, the largest (0 with none); 'they' is the player the effect
   // is about (ctx.tpNow: effects.js drawCount sets it per seat for perPlayer amounts)
@@ -416,6 +426,8 @@ function family(s) {
   if (/^for each \{s\} spent to cast this spell$/.test(s)) return { what: 'count', count: 'snowSpent', t26: true };
   // e2 (Marut): "create a Treasure token for each mana from a Treasure spent to cast it": its own payment's Treasure mana
   // (Game#cast obj.treasureMana; filter.js treasureSpent)
+  // c5 (Bladecoil Serpent): "for each {U}{U} spent to cast it": half the mana of that colour its own payment spent, rounded down (Game obj.spentAs)
+  { const m = /^for each \{([wubrg])\}\{\1\} spent to cast (?:it|this creature|this spell)$/.exec(s); if (m) return { what: 'count', count: 'pairSpent', colour: m[1].toUpperCase(), t26: true }; }
   if (/^(?:for each )?mana from a treasure spent to cast (?:it|this creature|this spell)$/.test(s)) return { what: 'count', count: 'treasureSpent', t26: true };
   // T201: "the number of opponents / players who control [at least two] more lands / creatures than you" (Priest of the Blessed
   // Graf, Heidegger, Oreskos Explorer, Surveyor's Scope): the living players whose count of that kind is at least yours plus N
@@ -873,6 +885,10 @@ function sumPart(p) {
   let m;
   if ((m = /^the number of (other )?(.+?) (you control|on the battlefield)$/.exec(lc(p)))) { const nn = ppNoun(m[2]);   // (T326: lower case, "Zombies on the battlefield": Soulless One)
     if (nn) return { what: 'count', count: 'pp', zone: 'battlefield', who: m[3] === 'you control' ? 'you' : 'all', other: !!m[1], nn }; }
+  // c5 (Dark Suspicions: "the number of cards in that player's hand minus the number of cards in your hand"): a hand count
+  // read by ppRead (filter.js ownAmount, 'that player' = the player the effect is about)
+  if ((m = /^the number of cards in (your|their|that player's) hand$/.exec(lc(p)))) { if (m[1] === 'your') return { what: 'count', count: 'pp', zone: 'hand', who: 'you', cardType: null, words: p };
+    const pp = ppRead(core(p.replace(/that player's/i, 'their')), p, false); if (pp) return pp; }
   const r = readOf({ kind: 'variable', formula: p });
   return r && !r.unread && OWN.some(f => f(r)) && r.what !== 'special' ? r : null;
 }
@@ -974,6 +990,8 @@ function fam274(s) {
   if ((m = R('(?:other )?creatures? blocking (?:it|this creature)( beyond the first)?').exec(s))) return { what: 't274', k: 'blockers', beyond: !!m[1] };
   if (R('other attacking creatures?').test(s)) return { what: 't274', k: 'otherAttacking' };
   if ((m = R('(attacking|blocking) creatures? other than [a-z0-9À-ɏ ,\'-]+').exec(s))) return { what: 't274', k: 'combatOther', which: m[1] };
+  // c5 (Astral Confrontation): "for each opponent you're attacking": the opponents a creature of yours is attacking now (0 out of combat)
+  if (/^(?:for each )?opponents? you'?re attacking$/.test(s)) return { what: 'count', count: 'players', whose: 'opp', noun: "opponents you're attacking" };
   if (R('opponents? you attacked this combat').test(s)) return { what: 'count', count: 'players', whose: 'opp', noun: 'opponents you attacked this turn', t274: true };
   if ((m = /^the (greatest|least|highest|lowest) power( and\/or toughness)? among (other )?(.+?) (you|your opponents) control$/.exec(s))) { const nn = ppNoun(m[4]); if (nn) return { what: 't274', k: 'among', agg: /greatest|highest/.test(m[1]) ? 'max' : 'min', both: !!m[2], other: !!m[3], nn, whose: m[5] === 'you' ? 'you' : 'opps' }; }
   if ((m = /^the (power|toughness|mana value) of the (exiled|milled) card$/.exec(s)) || ((m = /^the (exiled|milled) card's (power|toughness|mana value)$/.exec(s)) && (m = [m[0], m[2], m[1]])))
@@ -1110,7 +1128,8 @@ const OWN = [
   r => r.what === 'castMv',   // T6
   r => r.what === 'castMaxMv',   // T326
   r => r.what === 'wayAmt',   // T198 (filter.js ownAmount)
-  r => r.what === 'count' && r.count === 'snowSpent' && !!r.t26,   // T198: the snow mana spent on the spell (filter.js obj.spentSnow)
+  r => r.what === 'count' && r.count === 'snowSpent' && !!r.t26,
+  r => r.what === 'count' && r.count === 'pairSpent' && !!r.t26,   // c5 (Clay Champion, Bladecoil Serpent): each pair of that colour spent on the spell (filter.js obj.spentAs)   // T198: the snow mana spent on the spell (filter.js obj.spentSnow)
   r => r.what === 'endeavor',
   r => r.what === 't274' || !!r.t274,   // T274 (filter.js ownAmount)   // T6 (Reckless Endeavor)
   r => r.what === 'stillExiled',   // T6 (Dragonhawk)

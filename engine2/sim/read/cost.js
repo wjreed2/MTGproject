@@ -724,6 +724,8 @@ function turnCutWords(e, text) {
   const m = TURN_CUT.exec(s); if (!m) return null;
   const words = lc([m[2] || m[3] || '', m[5] || ''].join(' ').trim()).replace(/\band\/or\b/g, 'or').replace(/^instant and sorcery$/, 'instant or sorcery');
   const out = { scope: 'turn', next: !!m[1], kind: null, n: null, fromExile: !!m[4] };
+  // e3 (Goblin Maskmaker): "face-down spells you cast this turn cost {1} less": only a spell cast face down (Game#castable 'facedown'; turnCuts faceDown)
+  if (words === 'face-down' && !m[1] && !m[4] && m[6] !== 'X' && !m[7]) return Object.assign(out, { n: +m[6], faceDown: true });
   if (words) { const f = require('./trigger_cast_spell').readSpellWords(words); if (!f || f.unread) return { unread: 'turn cost cut spells: ' + words }; out.spellWords = words; }
   if (m[6] !== 'X' && !m[7]) { out.n = +m[6]; return out; }
   if (m[6] !== 'X' && +m[6] !== 1) return { unread: 'turn cost cut amount: ' + s.slice(0, 120) };
@@ -1282,7 +1284,7 @@ function castSelf(def) {
   // graveyard." (Risen Executioner): its mana cost and {1} more for each (cards.js def.castSelfMore, Game#spellCost)
   if (!m[1] && /^if you pay \{1\} more to cast it for each other creature card in your graveyard$/i.test(tail)) return { zones: ['graveyard'], cond: null, more: 'creature' };
   const c = /^(?:if|as long as) (.+)$/i.exec(tail);
-  if (c && condRead({ text: tail })) return { zones, cond: { text: tail } };
+  if (c && condRead({ text: tail })) return Object.assign({ zones, cond: { text: tail } }, !m[1] && /\bif you cast (?:this card|it) this way and it would be put into your graveyard, exile it instead\b/i.test(own) ? { gyExile: true } : {});   // (c5, Eelectrocute: the exile is this cast's, Game#cast stackGyExile)
   // T326: "by paying {B}{B} and sacrificing two creatures rather than paying its mana cost" (Scourge of Nel Toth): mode 'gyextra'
   // with the mana in place of its mana cost (cards.js def.castSelfMana, Game#spellCost)
   const rb = /^by paying ((?:\{[wubrgc0-9]\})+)(?:,? and (.+?))? rather than paying its mana cost$/i.exec(tail);
