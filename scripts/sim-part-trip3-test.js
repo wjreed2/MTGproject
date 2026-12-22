@@ -3402,6 +3402,16 @@ row('Herald of Anafenza: activating outlast puts a +1/+1 counter on it and makes
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Mutual Destruction: it has flash while I control Ambush Viper, not with only Gray Ogre ("as long as you control a permanent with flash")', () => {
+  for (const viper of [true, false]) {
+    const H = mk({ me: ['Mutual Destruction', 'Ambush Viper', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    H.put(viper ? 'me:Ambush Viper' : 'me:Gray Ogre'); const md = H.put('me:Mutual Destruction', 'hand'); H.settle();
+    const ok = g.flashOk(md.def, md);
+    check(viper ? 'flash with the Viper' : 'no flash with the Ogre', !!ok === viper, [ok]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
