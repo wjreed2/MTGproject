@@ -15884,7 +15884,7 @@ function exileBy(g, e, ctx, rd) {
     }
     case 'among': {   // T326 (read/exile.js 'among', Durnan): one of the cards just looked at that fits the filter, chosen
       if (ctx.announcing) return false;
-      const looked = (ctx.revealed || []).filter(o => o.zone === 'library' && g.you.library.includes(o));
+      const looked = (ctx.revealed || []).filter(o => o.zone === 'library' && (rd.anyLib ? (g.table ? g.table.games : [g]).some(h => h.you.library.includes(o)) : g.you.library.includes(o)));   // (t326 anyLib: target player's library, Dimir Machinations)
       const ff = Object.assign({}, f || {}, { zone: null, controller: null, all: null, text: rd.ffText || null });
       // ("with mana value X or less", rd.xLook: the X of the look before it, Keldon Flamesage's power)
       const xw = g._runX; if (rd.xLook) { const X = F.quantity(g, rd.xLook, ctx, null); if (X == null) return skip(g, ctx, 'exile from among them: the X of the look'); g._runX = X; }
@@ -15927,7 +15927,10 @@ function exileBy(g, e, ctx, rd) {
       }
       // T99: "the top half of their library, rounded up" (Ulamog, the Defiler): each player's own half (counted below)
       const half = /^the top half of (?:their|your|that player'?s) library, rounded (up|down)$/i.exec(String((e.n && e.n.formula) || '').trim());
-      const n = half ? 0 : rd.untilNonland || rd.untilType ? 1e6 : rd.untilMv ? 1e6 : rd.all ? 1e6 : F.quantity(g, e.n, ctx, 1);
+      // t326 (Shadow Urchin): "Whenever a creature you control with one or more counters on it dies, exile that many cards …": the
+      // counters it had as it last existed (Game#move obj.lastCounters)
+      const ctrDied = /^exile that many cards from the top of your library$/i.test(String(rd.words || '').trim()) && ctx.trigger && ctx.evt && ctx.evt.obj && /\bwith one or more counters on it dies, exile that many\b/i.test(String(ctx.abilityText || '')) && (ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj.counters : ctx.evt.obj.lastCounters);
+      const n = half ? 0 : ctrDied ? Object.values(ctrDied).reduce((k, v) => k + (v > 0 ? v : 0), 0) : rd.untilNonland || rd.untilType ? 1e6 : rd.untilMv ? 1e6 : rd.all ? 1e6 : F.quantity(g, e.n, ctx, 1);
       if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'exile amount: ' + ((e.n && e.n.formula) || rd.words));
       // T56: "until you exile X permanent cards" (the effect's amount) / "… with lesser mana value" (than the spell the trigger is about)
       let ut = rd.untilType, want = 1;
@@ -18909,6 +18912,8 @@ function gyReturn(g, e, ctx) {
   if (rd.differentMv && ff.text) ff.text = String(ff.text).replace(/,?\s*(?:(?:with )?different mana values|that each have a different mana value)\b/i, '').trim() || null;
   // trip3 (Fire Lord Sozin): "any number of target creature cards with total mana value X or less from that player's graveyard": the
   // cap is the pick's rule (choose below) and the graveyard is the pool's (rd.from 'that'), not qualities of each card
+  // (t326 Scout for Survivors: "up to three target creature cards with total mana value 3 or less from your graveyard": the same, any graveyard)
+  if (rd.totalMv && rd.from !== 'that' && ff.text) ff.text = String(ff.text).replace(/\s*with (?:a )?total mana value (?:x|\d+) or less\b/i, '').trim() || null;
   if (rd.totalMv && rd.from === 'that' && ff.text) ff.text = String(ff.text).replace(/^any number of target /i, '').replace(/\s*with (?:a )?total mana value (?:x|\d+) or less\b/i, '').replace(/\s*from that player'?s graveyard$/i, '').trim() || null;
   const cands = pool.filter(o => o !== ctx.src && (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(o.home || holderOf(g, o) || g, ff, o, ctx.src, ctx.evt && ctx.evt.obj));
   // T326 (Sparring Dummy): "You may put a land card milled this way into your hand": the person is asked (only with such a card to put)
@@ -20230,7 +20235,7 @@ function oppIfOk(g, s, c, ctx) {
   if (c.didntSac) { if (!ctx.sacrificedBy || !h) return null; return !(ctx.sacrificedBy.get(h) || []).length; }   // T185 (Fandaniel)
   if (c.didntMake) { if (!ctx.madeBy || !h) return null; return ctx.madeBy.get(h) === false; }   // e2 (Wernog: "each opponent who doesn't" investigate)
   if (c.poisonMin != null) return ((s === g ? g.you.poison : s.poison) || 0) >= c.poisonMin;
-  if (c.voted) { const V = (ctx.evt && ctx.evt.votes) || ctx.votes; if (!V || !h) return null; return RVOTE.votedWith(V, g, h, c.voted === 'same'); }   // T344 (Grudge Keeper)
+  if (c.voted) { const V = (ctx.evt && ctx.evt.votes) || ctx.votes; if (!V && h && ctx.trigger && ctx.evt && ctx.evt.event === 'votes_finished') return false; if (!V || !h) return null;   /* (t326: a votes_finished with no votes recorded: nobody voted, so nobody voted otherwise) */ return RVOTE.votedWith(V, g, h, c.voted === 'same'); }   // T344 (Grudge Keeper)
   if (c.discShareYours) {   // T326 (Creeping Dread, read/lose_life.js): a card type of theirs among the card types of mine
     if (!ctx.discardedBy || !h) return null; const TY = ['artifact', 'creature', 'enchantment', 'instant', 'land', 'planeswalker', 'sorcery', 'battle', 'kindred'];
     const mine = new Set((ctx.discardedBy.get(g) || []).flatMap(o => TY.filter(t => o.def.types.has(t))));

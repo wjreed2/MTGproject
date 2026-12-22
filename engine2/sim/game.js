@@ -1709,6 +1709,7 @@ class Game {
     if (to === 'graveyard' && obj.def.isPermanent && !obj.isToken && !obj.isCopy) this.turnLog('gyPerm').push({ def: obj.def });
     if (to === 'graveyard') this.turnLog(from === 'battlefield' ? 'gyBf' : 'gyNotBf').push({ def: obj.def, creature: !!(wasCreature || obj.def.isCreature), from, tok: !!obj.isToken });   // P33d: "an enchantment was put into your graveyard from the battlefield this turn" (Kami of Transience), "three or more cards … from anywhere other than the battlefield" (Dimir Strandcatcher)   // P33d: "if you descended this turn" (a permanent card put into your graveyard)
     if (to === 'graveyard') obj.gyKey = this.table ? this.table.turnId() : this.turnKey;   // T311: "put there … this turn" (filter.js)
+    if (to === 'graveyard') { const ag = this.table ? this.table.active : this; obj.gyCombat = (ag && ag.combat) || null; }   // t326 (Storrev): "put there this combat" (filter.js), this combat's object
     if (to === 'graveyard') { if (this.gyInKey !== this.turnKey) { this.gyInKey = this.turnKey; this.gyInTurn = 0; } this.gyInTurn++; }
     if (to === 'graveyard' && this._gyBatch && from === 'library' && !this._gyBatch.mill) this._gyBatch.events.push({ event: 'to_graveyard', obj });
     // trip3 (read/trigger_mill.js "one or more … from anywhere", Titania, Voice of Gaea): anyBatch, the cards one mill, one resolving

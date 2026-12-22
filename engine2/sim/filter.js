@@ -447,6 +447,8 @@ function interpretText(text) {
   eat(/\b(?:in your graveyard )?that you cycled or discarded this turn\b/g, (g, o) => { const h = o.home || g; return o.zone === 'graveyard' && o.discardKey != null && o.discardKey === (h.table ? h.table.turnId() : h.turnKey); });
   // c5c34c (The Master, Transcendent): "creature card in a graveyard that was milled this turn" (Game#mill obj.milledKey)
   eat(/\b(?:that|which) (?:were|was) milled this turn\b/g, (g, o) => { const h = o.home || g; return o.zone === 'graveyard' && o.milledKey != null && o.milledKey === h.turnKey; });
+  // t326 (Storrev, Devkarin Lich): "that wasn't put there this combat": not put into the graveyard during this combat (Game#move obj.gyCombat)
+  eat(/\b(?:that|which) (?:wasn'?t|was not|weren'?t) put there this combat\b/g, (g, o) => { const h = o.home || g, ag = h.table ? h.table.active : h, cb = ag && ag.combat; return o.zone === 'graveyard' && !(cb && o.gyCombat === cb); });
   eat(/\b(?:that|which) (?:were|was) put there (?:from anywhere )?this turn\b/g, (g, o) => { const h = o.home || g; return o.zone === 'graveyard' && o.gyKey != null && o.gyKey === (h.table ? h.table.turnId() : h.turnKey); });
   eat(/,? or (?:a )?cop(?:y|ies) (?:thereof|of (?:it|one|that spell))\b/g, null);
   // T217: "Equipment, instant, or sorcery card" (Thor, God of Thunder), "artifact, instant, or sorcery card": a card of ANY of the
@@ -595,7 +597,7 @@ function interpretText(text) {
   // trip3 (Sacred Excavation): "cards with cycling": any cycling keyword (typecycling and landcycling count, 702.29)
   // trip3 (Halimar Tidecaller): "card with awaken"
   eat(/\bwith awaken\b/g, (g, o) => !!(o.def && o.def.keywords && o.def.keywords.has('awaken')));
-  eat(/\bwith cycling\b/g, (g, o) => [...((o.def && o.def.keywords) || new Map()).keys()].some(k => /cycling$/.test(k)));
+  eat(/\bwith (?:a )?cycling(?: abilit(?:y|ies))?\b/g, (g, o) => [...((o.def && o.def.keywords) || new Map()).keys()].some(k => /cycling$/.test(k)));
   // T326: "another target nonattacking creature you control" (Spider-Man, To the Rescue): not attacking (before "attacking")
   eat(/\bnon-?attacking\b/g, (g, o) => !o.attacking);
   eat(/\battacking\b/g, (g, o) => !!o.attacking);
@@ -2330,7 +2332,7 @@ function quantity0(g, n, ctx, dflt) {
     // T326 (Power Surge): "the number of untapped lands they controlled at the beginning of this turn": that player's count as the
     // turn began (Table#_beginTurn landsAtStart); "they" is the event's player (each player's upkeep: that player)
     { const um = /^(?:x,? (?:where x is )?)?the number of untapped lands (they|you) controlled at the beginning of this turn\.?$/.exec(f.trim());
-      if (um) { const ep = um[1] === 'you' ? g : ctx && ctx.evt && (ctx.evt.player || ctx.evt.opp); const h = ep ? (ep.you ? ep : ep.game || null) : null;
+      if (um) { const ep = um[1] === 'you' ? g : (ctx && ctx.evt && (ctx.evt.player || ctx.evt.opp)) || (g.table && g.table.active) || null; const h = ep ? (ep.you ? ep : ep.game || null) : null;   // (t326: no event, an estimate: the active player's)
         if (!h || !g.table) return null; const r = h.landsAtStart; return r && r.key === g.table.turnId() ? r.untapped : 0; } }   // (no count this turn: none)
     // T267: "the number of artifacts your opponents control" (Viridian Lorebearers), "for each creature an opponent controls": the
     // same phrase over every other living player's battlefield at a table (Game#foreignBf)
@@ -2363,7 +2365,8 @@ function quantity0(g, n, ctx, dflt) {
     if (/^(the amount of )?mana spent to cast (it|this spell|this creature|that spell)$/.test(ft)) { const o = /that spell/.test(ft) && evt && evt.obj ? evt.obj : src; return o && o.manaSpent != null ? o.manaSpent : o && o === src && o.def && !o.wasCast ? 0 : null; }   // (T326, Wurmquake: not cast, no mana spent to cast it)
     // "for each unspent green mana you have" (Omnath, Locus of Mana): the units in the pool that are that colour.
     if ((q = /^for each unspent (white|blue|black|red|green) mana you have$/.exec(ft))) return g.you.pool.filter(u => String(u) === DEVOTION[q[1]]).length;   // (T122: a unit may carry a record)
-    if (/^the number of attacking creatures(?: you control)?$/.test(ft)) return g.bf.filter(o => o.attacking && g.isCreature(o)).length;   // Mishra, Claimed by Gix ("whenever you attack")
+    if (/^(?:equal to )?the number of attacking creatures you control$/.test(ft)) return g.bf.filter(o => o.attacking && g.isCreature(o)).length;
+    if (/^(?:equal to )?the number of attacking creatures$/.test(ft)) return (g.table ? g.table.games : [g]).filter(h => !h.eliminated).reduce((n, h) => n + h.bf.filter(o => o.attacking && h.isCreature(o)).length, 0);   // (t326 Lightmine Field: any player's)   // Mishra, Claimed by Gix ("whenever you attack")
     if (/^the total power of attacking creatures$/.test(ft)) return ((g.combat && g.combat.attackers) || []).reduce((k, o) => k + Math.max(0, g.chars(o).power), 0);
     if (/^(?:for each |the number of )colou?rs? among permanents you control$/.test(ft)) return new Set(g.bf.flatMap(o => o.def.colors || [])).size;
     if (/^twice that (much|many)$/.test(ft)) { const v = ctx && ctx.amount != null ? ctx.amount : evt && evt.amount != null ? evt.amount : null; return v == null ? null : 2 * v; }
