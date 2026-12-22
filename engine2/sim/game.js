@@ -563,7 +563,7 @@ class Game {
     if (blk && COV.COV.on) { const br = BLANK.recOf(obj), by = blk.aura || blk.from; if (br && by) COV.staticHit(by, br, by.home || this); }
     // "Loses all abilities" (and, with it, "is a 3/3"): an Aura an opponent put on it.
     // 604.3 / 613.4a: a characteristic-defining ability sets its own power and/or toughness, in every zone (read/set_pt.js).
-    if (d.rdCda) {
+    if (d.rdCda && !(d.rdCda.yourTurn && (h => (h.table ? h.table.active !== h : h.phase === 'opp'))(obj.home || this))) {   // (c5 Angry Mob: rdCda.yourTurn, only during its controller's turn; otherwise the printed size)
       const cd = d.rdCda, cx = { src: obj, obj };
       c.chars.set(obj.id, ch);                                   // guards recursion from a count that looks at this object
       const vp = cd.p ? F.quantity(this, cd.p, cx, null) : null, vt = cd.t ? (cd.t === cd.p ? vp : F.quantity(this, cd.t, cx, null)) : null;

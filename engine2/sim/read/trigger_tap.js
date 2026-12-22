@@ -96,6 +96,13 @@ function readHead(text, def, ev) {
     Object.defineProperty(rd, 'head', { value: h, enumerable: false, configurable: true });
     return rd;
   }
+  // c5 (Encumbered Reejerey): "Whenever this creature becomes tapped while it has a -1/-1 counter on it": only while the source
+  // has a counter of that kind as it becomes tapped (fits: src.counters)
+  if (ev === 'becomes_tapped' && (x = /^(?:this creature|~) becomes tapped while it has an? ([a-z+\/0-9-]+) counter on it$/.exec(r))) {
+    rd.self = true; rd.whileCtr = x[1];
+    Object.defineProperty(rd, 'head', { value: h, enumerable: false, configurable: true });
+    return rd;
+  }
   if ((x = / during your (turn|untap step)$/.exec(r))) { rd.during = x[1] === 'turn' ? 'your_turn' : 'untap_step'; r = r.slice(0, x.index); }
   if (ev === 'tapped_for_mana') {
     if ((x = /^(you|an opponent|a player) taps? (.+) for mana$/.exec(r))) {
@@ -159,7 +166,8 @@ function read(rec, def) {
   const rd = readHead(rec.a.text, def, tr.event);
   // an intervening "if" (603.4) stays the trigger's condition: Game#_triggerCtx / _resolveTrigger check it on trigger and resolution
   if (!rd.unread && tr.condition && tr.condition.text && /^if\b/.test(lc(tr.condition.text).trim()) && !require('./branch').isRead(tr.condition)) rd.unread = 'condition: ' + lc(tr.condition.text);
-  if (!rd.unread && tr.condition && tr.condition.text && !/^if\b/.test(lc(tr.condition.text).trim())) { if (condRestated(tr, rd.head)) rd.condRead = true; else rd.unread = 'condition: ' + lc(tr.condition.text); }
+  if (!rd.unread && rd.whileCtr && tr.condition && lc(tr.condition.text).trim().replace(/[.,]$/, '') === 'while it has a' + (/^[aeiou]/.test(rd.whileCtr) ? 'n ' : ' ') + rd.whileCtr + ' counter on it') rd.condRead = true;   // (c5: the head's own "while", read above)
+  else if (!rd.unread && tr.condition && tr.condition.text && !/^if\b/.test(lc(tr.condition.text).trim())) { if (condRestated(tr, rd.head)) rd.condRead = true; else rd.unread = 'condition: ' + lc(tr.condition.text); }
   // T14: a mana-adding "tapped for mana" trigger is a triggered mana ability (605.1b) that cards.js reads as the source's
   // manaBonus (read/add_mana.js bonusHead + bonus: which permanent, whose, monarch, {C}, the chosen colour) and Game#sources
   // applies as the mana is made, never through the stack: read when that reading reads it whole (hear nothing here)
@@ -204,6 +212,7 @@ function fits(G, rd, evt, src, F, event) {
   if (rd.by === 'opp' && H === G) return false;
   if (rd.tapper === 'you' && evt.tapper !== G) return false;   // T250: tapped by a spell or ability G controls
   if (!objFits(G, rd, o, src, F)) return false;
+  if (rd.whileCtr && !(((src.counters || {})[rd.whileCtr] || 0) > 0)) return false;
   if (rd.during) {
     const A = G.table ? G.table.active : G;
     if (A !== G) return false;
