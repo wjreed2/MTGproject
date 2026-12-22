@@ -3704,5 +3704,35 @@ row("Historian's Wisdom on Sol Ring (an artifact, not a creature): no draw, no b
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Mundungu: {T}: counter target spell unless its controller pays {1} and 1 life");
+function mu(opLand, opLife, pays) {
+  const H = mk({ me: ['Mundungu', 'Swamp x20'], op: ['Divination', 'Island x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const mu = H.put('me:Mundungu'); mu.sick = false;
+  if (opLand) H.put('op:Island');
+  op.you.life = opLife; if (pays != null) op.pilot.payUnless = () => pays;
+  const dv = H.put('op:Divination', 'hand'), h0 = op.you.hand.length;
+  opTurn(H);
+  H.t.running = true; H.cast('op:Divination', { pool: ['U', 'C', 'C'], hold: true, keepTurn: true });
+  H.activate('me:Mundungu', 0, { aim: dv, hold: true, keepTurn: true });
+  H.t.running = false; H.settle();
+  return { H, g, op, dv, h0 };
+}
+row("Mundungu: op has an untapped Island and 40 life and pays {1} and 1 life: Divination resolves; op at 39", () => {
+  const { H, op, dv, h0 } = mu(true, 40, true);
+  check('op paid: 39 life; Divination resolved (drew 2)', op.you.life === 39 && dv.zone === 'graveyard' && op.you.hand.length === h0 + 1, [op.you.life, dv.zone, op.you.hand.length, h0, H.log(/pays|Mundungu|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Mundungu: op has no untapped land: Divination is countered; op's life unchanged", () => {
+  const { H, op, dv, h0 } = mu(false, 40, true);
+  check('countered: no draw, 40 life', op.you.life === 40 && dv.zone === 'graveyard' && op.you.hand.length === h0 - 1, [op.you.life, dv.zone, op.you.hand.length, h0, H.log(/pays|Mundungu|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Mundungu: op has an Island but declines to pay: countered, 40 life", () => {
+  const { H, op, h0 } = mu(true, 40, false);
+  check('countered: no draw, 40 life', op.you.hand.length === h0 - 1 && op.you.life === 40, [op.you.hand.length, h0, H.log(/pays|cannot|Mundungu|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
