@@ -4099,5 +4099,24 @@ row("Blaze of Glory: not castable in a main phase (only during combat before blo
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Lure of Prey: cast only if an opponent cast a creature spell this turn; you may put a green creature card from your hand onto the battlefield");
+row("Lure of Prey: op cast Hill Giant this turn; I cast it and put Llanowar Elves from my hand onto the battlefield", () => {
+  const H = mk({ me: ['Lure of Prey', 'Llanowar Elves', 'Forest x20'], op: ['Hill Giant', 'Mountain x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); opTurn(H);
+  H.put('op:Hill Giant', 'hand'); H.cast('op:Hill Giant', { pool: ['R', 'C', 'C', 'C'], keepTurn: true });
+  const le = H.put('me:Llanowar Elves', 'hand');
+  const r = H.cast('me:Lure of Prey', { pool: ['G', 'G', 'C', 'C'], keepTurn: true });
+  check('cast; Elves on my battlefield', !!r && le.zone === 'battlefield' && g.bf.includes(le), [!!r, le.zone, H.log(/Lure|Elves/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Lure of Prey: no opponent cast a creature spell this turn: not castable", () => {
+  const H = mk({ me: ['Lure of Prey', 'Llanowar Elves', 'Forest x20'], op: ['Mountain x20'], op2: [] }, { ai: true, cards });
+  opTurn(H); H.put('me:Llanowar Elves', 'hand');
+  const r = H.cast('me:Lure of Prey', { pool: ['G', 'G', 'C', 'C'], keepTurn: true });
+  check('not cast', r === null, r && r.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
