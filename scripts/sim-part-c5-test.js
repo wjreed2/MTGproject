@@ -4572,5 +4572,25 @@ row("Laccolith Rig on my Hill Giant, blocked by op's Craw Wurm: 3 damage to the 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Boom Scholar: exhaust abilities of other permanents you control cost {2} less; exhaust {4}{R}{G}: creatures and Vehicles you control gain trample, two +1/+1 counters on it");
+row("Boom Scholar: Draconautics Engineer's exhaust {3}{R} costs {1}{R}; the Scholar's own exhaust is not cut", () => {
+  const H = mk({ me: ['Boom Scholar', 'Draconautics Engineer', 'Mountain x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const bs = H.put('me:Boom Scholar'), de = H.put('me:Draconautics Engineer'); bs.sick = false; de.sick = false;
+  const r1 = H.activate('me:Boom Scholar', 0, { pool: ['R', 'G', 'C', 'C'] });
+  check("Scholar's own exhaust with four mana: refused", r1 === null, r1);
+  const d0 = g.bf.filter(o => /Dragon/.test(o.def.name)).length;
+  const r2 = H.activate('me:Draconautics Engineer', 1, { pool: ['R', 'C'] });
+  check('Engineer exhaust with {1}{R}: a 4/4 Dragon', r2 === true && g.bf.filter(o => /Dragon/.test(o.def.name)).length === d0 + 1, [r2, H.log(/Engineer|Dragon/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Draconautics Engineer alone: exhaust {3}{R} with two mana is refused", () => {
+  const H = mk({ me: ['Draconautics Engineer', 'Mountain x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  myTurn(H); const de = H.put('me:Draconautics Engineer'); de.sick = false;
+  check('refused', H.activate('me:Draconautics Engineer', 1, { pool: ['R', 'C'] }) === null, null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

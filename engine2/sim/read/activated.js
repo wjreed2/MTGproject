@@ -720,6 +720,9 @@ function othersCuts(d) {
     // T326 (Hulk, Gamma Goliath): "Power-up abilities of other creatures you control cost {3} less to activate."
     const mh = /^power-up abilities of other creatures you control cost \{(\d+)\} less to activate\.?$/i.exec(String(e.text || rec.a.text || '').trim());
     if (mh) out.push({ kind: 'power-up', n: +mh[1], other: true, creature: true });
+    // c5 (Boom Scholar): "Exhaust abilities of other permanents you control cost {2} less to activate." (not its own)
+    const mx = /^exhaust abilities of other permanents you control cost \{(\d+)\} less to activate\.?$/i.exec(String(rec.a.text || '').trim());   // (the data's effect words drop "of other permanents you control")
+    if (mx) out.push({ kind: 'exhaust', n: +mx[1], other: true });
   }
   return (d._actCuts = out);
 }

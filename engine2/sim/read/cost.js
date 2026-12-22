@@ -921,6 +921,7 @@ function readReduction(e, a, def) {
   { const q = /^activated abilities of equipment you control that target (this creature|~) cost \{(\d+)\} less to activate\.?$/i.exec(trim(text || at));
     if (q) return { scope: 'ability', by: 'equip_target', host: 'self', n: +q[2], anyEquip: true }; }
   if (/^power-up abilities of other creatures you control cost \{(\d+)\} less to activate\.?$/i.test(trim(text || at))) return { scope: 'ability', by: 'activated', kind: 'power-up', n: +/\{(\d+)\}/.exec(trim(text || at))[1], other: true };   // T326 (Hulk, Gamma Goliath; read/activated.js othersCuts)
+  if (/^exhaust abilities of other permanents you control cost \{(\d+)\} less to activate\.?$/i.test(trim(at)) && /^exhaust abilities (?:of other permanents you control )?cost \{\d+\} less to activate\.?$/i.test(trim(text || at))) return { scope: 'ability', by: 'activated', kind: 'exhaust', n: +/\{(\d+)\}/.exec(trim(at))[1], other: true };   // c5 (Boom Scholar; read/activated.js othersCuts)
   const m = ABILITY_KIND.exec(EQUIP_ALT(trim(text || at)));   // ("Equip costs you pay cost {1} less.", Auriok Steelshaper: the same cut)
   if (m) return { scope: 'ability', by: 'activated', kind: m[1].toLowerCase(), n: +m[2] };
   { const mp = /^(boast|exhaust) abilities you activate cost \{(\d+)\} less to activate for each [a-z]+ you control\.?$/i.exec(trim(text || at));   // T312 (Dragonkin Berserker; read/activated.js othersCuts)
