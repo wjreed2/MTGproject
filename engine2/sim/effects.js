@@ -16575,8 +16575,20 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   // Aura stays (303.4f), an Equipment enters unattached
   const tokHost = rd.attachedTo === 'that token' ? (ctx.thatToken && ctx.thatToken.zone === 'battlefield' ? ctx.thatToken : null) : undefined;
   if (tokHost !== undefined && tokHost && o.def.isAura && ctl.enchantOk(Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' }), tokHost, { untargeted: true }) !== true) { g.note(`    ${o.def.name} can't enchant ${tokHost.def.name}: it stays in the graveyard (303.4f)`); return null; }
+  // c5 (Reins of the Vinesteed 'shares_type', Infectious Rage 'random'; read/reanimate.js): any player's creature it could enchant; one
+  // that shares a creature type with the creature that died (its controller's choice, its own first), or one at random
+  const anyHost = rd.attachedTo === 'shares_type' || rd.attachedTo === 'random' ? (() => {
+    const dead = ctx.evt && ctx.evt.obj, dt = dead ? new Set([...(dead.def.subtypes || [])].map(x => String(x).toLowerCase())) : new Set();
+    const cs = (g.table ? g.table.games.filter(x => !x.eliminated) : [g]).flatMap(h => h.bf.filter(x => x !== o && x !== dead && !x.phasedOut && h.isCreature(x)))
+      .filter(x => ctl.enchantOk(Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' }), x, { untargeted: true }) === true)
+      .filter(x => rd.attachedTo === 'random' || [...((x.home || g).chars(x).subtypes || x.def.subtypes || [])].some(t => dt.has(String(t).toLowerCase())));
+    if (!cs.length) return null;
+    if (rd.attachedTo === 'random') { const pk = cs[Math.floor(g.rng() * cs.length)]; g.note(`    at random: ${pk.def.name}`); return pk; }
+    const own = cs.filter(x => (x.home || g) === ctl);
+    return (ctl.pilot.chooseCreatures(ctl, own.length ? own : cs, 1, 'attach', ctx) || []).find(x => cs.includes(x)) || (own.length ? own : cs)[0];
+  })() : undefined;
   const tgtHost = rd.attachedTo === 'target creature' || rd.attachedTo === 'target' ? (ctx.tgtHost && ctx.tgtHost.zone === 'battlefield' ? ctx.tgtHost : null) : undefined;   // T326 day A (gyReturn 'self')
-  const hostOf = tgtHost !== undefined ? tgtHost : tokHost !== undefined ? tokHost : rd.attachHost ? (ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null) : yoursHost !== undefined ? yoursHost : thatHost;
+  const hostOf = anyHost !== undefined ? anyHost : tgtHost !== undefined ? tgtHost : tokHost !== undefined ? tokHost : rd.attachHost ? (ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null) : yoursHost !== undefined ? yoursHost : thatHost;
   if (thatHost !== undefined && o.def.isAura && thatHost && (ctl.enchantOk(Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' }), thatHost, { untargeted: true }) !== true)) { g.note(`    ${o.def.name} can't enchant ${thatHost.def.name}: it stays in the graveyard (303.4f)`); return null; }
   if (thatHost === null && !o.def.isAura) { g.note(`    ${o.def.name}: the creature is gone, it is not returned attached`); }
   if (o.def.isAura && rd.attachYou) pick = { auraPick: { player: g } };

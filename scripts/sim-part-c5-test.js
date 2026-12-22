@@ -4020,5 +4020,40 @@ row("Suffocating Blast on op's Divination, 3 damage to op's Hill Giant: both don
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Reins of the Vinesteed: enchanted creature +2/+2; when it dies, you may return this card attached to a creature that shares a creature type with it");
+row("Reins of the Vinesteed on Llanowar Elves (Elf Druid): Elves dies, Reins comes back on Elvish Mystic (Elf), not Hill Giant", () => {
+  const H = mk({ me: ['Reins of the Vinesteed', 'Llanowar Elves', 'Elvish Mystic', 'Hill Giant', 'Forest x20'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const le = H.put('me:Llanowar Elves'), em = H.put('me:Elvish Mystic'), hg = H.put('me:Hill Giant'), rv = H.put('me:Reins of the Vinesteed');
+  rv.attachedTo = le; g.dirty();
+  check('Elves 3/3 with Reins', g.chars(le).power === 3, g.chars(le).power);
+  g.destroy(le); H.settle();
+  const r2 = g.bf.find(o => o.def.name === 'Reins of the Vinesteed');
+  check('Reins back, on Elvish Mystic (3/3)', !!r2 && r2.attachedTo === em && g.chars(em).power === 3, [r2 && r2.attachedTo && r2.attachedTo.def.name, H.log(/Reins|return|attach/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Reins of the Vinesteed on Hill Giant, no other Giant: it stays in the graveyard", () => {
+  const H = mk({ me: ['Reins of the Vinesteed', 'Llanowar Elves', 'Hill Giant', 'Forest x20'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put('me:Llanowar Elves'); const hg = H.put('me:Hill Giant'), rv = H.put('me:Reins of the Vinesteed');
+  rv.attachedTo = hg; g.dirty();
+  g.destroy(hg); H.settle();
+  check('Reins in my graveyard', g.you.graveyard.some(o => o.def.name === 'Reins of the Vinesteed') && !g.bf.some(o => o.def.name === 'Reins of the Vinesteed'), [H.bf('me'), H.log(/Reins|graveyard/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Infectious Rage: enchanted creature +2/-1; when it dies, return this card attached to a creature at random it can enchant");
+row("Infectious Rage on op's Hill Giant: the Giant dies; Rage comes back on op's Grizzly Bears (the only other creature), a 4/1", () => {
+  const H = mk({ me: ['Infectious Rage', 'Mountain x20'], op: ['Hill Giant', 'Grizzly Bears', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const hg = H.put('op:Hill Giant'), gb = H.put('op:Grizzly Bears'), ir = H.put('me:Infectious Rage');
+  ir.attachedTo = hg; g.dirty(); op.dirty();
+  op.destroy(hg); H.settle();
+  const r2 = g.bf.find(o => o.def.name === 'Infectious Rage');
+  check('Rage back under my control, on the Bears (4/1)', !!r2 && r2.attachedTo === gb && op.chars(gb).power === 4 && op.chars(gb).toughness === 1, [r2 && r2.attachedTo && r2.attachedTo.def.name, H.log(/Rage|random|return/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
