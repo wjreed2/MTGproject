@@ -3361,6 +3361,9 @@ function selfName(text, name) {
   return text.replace(new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b(?!\\s+token)', 'g'), 'this creature');
 }
 function tokenDef(spec) {
+  // e3e415 (Riptide Replicator): the data's leftover words of the token's description ("of the chosen color and type; X is the number
+  // of charge counters on this artifact": the choice is the 'chosen type' name, X the create_token reading's pt): no abilities
+  if (spec && /^of the chosen colou?r and type(?:; x is [^.;]+)?\.?$/i.test(String(spec.abilities_text || '').trim())) spec = Object.assign({}, spec, { abilities_text: '' });
   if (spec && /^map$/i.test(String(spec.name || '').trim()) && spec.abilities_text !== MAP_TEXT) spec = Object.assign({}, spec, { types: spec.types || 'Artifact — Map', abilities_text: MAP_TEXT });
   // (T90: also when the data spells out the predefined text itself: "Blood token" with "{1}, {T}, Discard a card, ...")
   { const pnorm = x => String(x || '').toLowerCase().replace(/[.\s]+$/, '').replace(/\s+/g, ' ').trim();

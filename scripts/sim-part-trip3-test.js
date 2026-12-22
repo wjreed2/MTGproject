@@ -4001,6 +4001,18 @@ row('Phantasmagorian: op with five cards discards three and counters it; op with
   }
 });
 
+row("Riptide Replicator (X=4) and Volrath's Laboratory make a token of the colour and creature type chosen as they entered", () => {
+  for (const [n, p] of [['Riptide Replicator', 4], ["Volrath's Laboratory", 2]]) {
+    const H = mk({ me: [n, 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), F = require('../engine2/sim/filter');
+    H.put('me:Llanowar Elves'); H.put('me:' + n, 'hand'); H.settle();
+    H.cast('me:' + n, { pool: ['C', 'C', 'C', 'C', 'C', 'C', 'C'] }); H.settle(); const r = g.bf.find(o => o.def.name === n); r.sick = false;
+    check(n + ': activates', H.activate('me:' + n, 0, { pool: ['C', 'C', 'C', 'C', 'C'] }) === true); H.settle();
+    const t = g.bf.find(o => o.isToken);
+    check(n + ': a ' + p + '/' + p + ' token of the chosen colour and type', !!t && g.chars(t).power === p && g.chars(t).toughness === p && require('../engine2/sim/table').colourNow(t).join() === r.chosenColor && F.hasSub(g, t, String(r.chosenType).toLowerCase()), [t && t.def.name, r.chosenColor, r.chosenType, t && t.def.colors]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

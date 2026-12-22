@@ -6095,6 +6095,14 @@ const OPS = {
       if (cw) { const k = { two: 2, three: 3, four: 4, five: 5 }[cw[1].toLowerCase()] || +cw[1]; let w = 0; for (let i = 0; i < k; i++) w += F.flipCoins(g, ctx, ctx.src, { until: false }).w; ctx.coinWins = w; } }
     let tok = rd.token || e.token;
     // trip3 (The Book of Vile Darkness, read/create_token.js exiledTrigs): the triggered abilities of the cards its cost exiled
+    // e3e415 (Volrath's Laboratory, Riptide Replicator): "a … creature token of the chosen color and type": the colour and creature type
+    // the source chose as it entered (src.chosenColor / chosenType), not a token named "chosen type"
+    if (tok && /^chosen type$/i.test(String(tok.name || '').trim()) && /\bof the chosen colou?r and type\b/i.test(String(e.text || '') + ' ' + String(tok.abilities_text || '') + ' ' + String(ctx.abilityText || ''))) {
+      const s0 = ctx.src, ty = s0 && s0.chosenType, col = s0 && s0.chosenColor;
+      if (!ty) return skip(g, ctx, 'create_token: no creature type chosen');
+      const T1 = String(ty).replace(/^./, c => c.toUpperCase());
+      tok = Object.assign({}, tok, { name: T1, types: 'Creature — ' + T1, colors: col ? [col] : [], abilities_text: '' });
+    }
     if (rd.exiledTrigs) { const ex = (ctx.exiledWay || []).filter(o => o && o.def); tok = Object.assign({}, tok, { _predefAbilities: [].concat(...ex.map(o => (o.def.abilities || []).filter(a => a && a.kind === 'triggered'))), _predefKey: ex.map(o => o.def.name).sort().join('|') }); }
     switch (rd.form) {
       case 'modify': return false;                                   // a replacement: Game#rules reads it (616)
