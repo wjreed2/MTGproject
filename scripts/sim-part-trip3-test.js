@@ -5816,6 +5816,90 @@ row('Sabertooth Cobra: hits op: a poison counter; op (no mana) does not pay {2}:
   check('one poison counter, then two after op\'s upkeep', p1 === 1 && p2 === 2, [p1, p2, H.log(/Cobra|poison|pay/i, 8)]);
   check('no gaps', !H.skips().length, H.skips());
 });
+row('Spacecraft stations by Craw Wurm (after combat, one a turn): U.S.S. Enterprise-E, U.S.S. Prometheus, Shuttlecraft Galileo, U.S.S. Discovery reach their thresholds as flying artifact creatures', () => {
+  const ships = [['U.S.S. Enterprise-E, Sovereign', 8, ['flying', 'vigilance']], ['U.S.S. Prometheus, Prototype', 4, ['flying']], ['Shuttlecraft Galileo', 6, ['flying']], ['U.S.S. Discovery, at Black Alert', 6, ['flying']]];
+  for (const [name, need, kws] of ships) {
+    const H = mk({ me: [name, 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    const sh = H.put('me:' + name); const m = H.put('me:Craw Wurm');
+    const st = () => { if (sh.zone !== 'battlefield') return; const sr = sh.def.activated.find(r => r.station), info = sr && g.activatable(sh, sr); if (info) { g.activate(sh, sr, Object.assign({}, info, { tapOther: m })); H.settle(); } };
+    H.turn('me', { main2: st });
+    if (((sh.counters || {}).charge || 0) < need) H.turn('me', { main2: st });
+    const n = (sh.counters || {}).charge || 0;
+    check(name + ': ' + n + ' charge counters, an artifact creature with ' + kws.join(', '), n >= need && g.isCreature(sh) && kws.every(k => g.hasKw(sh, k)), [sh.zone, n, g.isCreature(sh), kws.map(k => g.hasKw(sh, k))]);
+    check(name + ': no gaps', !H.skips().length, H.skips());
+  }
+});
+row('Skystinger, Netcaster Spider: each blocks op\'s Serra Angel (4/4 flying) and its block bonus kills it', () => {
+  for (const name of ['Skystinger', 'Netcaster Spider']) {
+    const H = mk({ me: [name], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    const s = H.put('me:' + name); const an = H.put('op:Serra Angel'); an.sick = false;
+    H.turn('op', { attack: [['op:Serra Angel', 'me']], blocks: { ['me:' + name]: 'op:Serra Angel' } });
+    check(name + ': the Angel died', an.zone !== 'battlefield', [an.zone, s.zone, H.log(new RegExp(name.split(' ')[0] + '|Angel', 'i'), 6)]);
+    check(name + ': no gaps', !H.skips().length, H.skips());
+  }
+});
+row('Frostweb Spider: blocks op\'s attacking Ornithopter (flying): a +1/+1 counter at end of combat', () => {
+  const H = mk({ me: ['Frostweb Spider'], op: ['Ornithopter'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const s = H.put('me:Frostweb Spider'); const o = H.put('op:Ornithopter'); o.sick = false;
+  H.turn('op', { attack: [['op:Ornithopter', 'me']], blocks: { 'me:Frostweb Spider': 'op:Ornithopter' } });
+  check('a +1/+1 counter on the Spider', ((s.counters || {})['+1/+1'] || 0) === 1, [s.counters, H.log(/Frostweb|counter/i, 5)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Opal-Eye, Konda\'s Yojimbo: bushido 1 as it blocks op\'s Gray Ogre (2 power kills it); Nagao, Bound by Honor: attacks, bushido and its Samurai pump make it 5/5 against a blocking Hill Giant', () => {
+  { const H = mk({ me: ['Opal-Eye, Konda\'s Yojimbo'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+    const s = H.put('me:Opal-Eye, Konda\'s Yojimbo'); const og = H.put('op:Gray Ogre'); og.sick = false;
+    H.turn('op', { attack: [['op:Gray Ogre', 'me']], blocks: { 'me:Opal-Eye, Konda\'s Yojimbo': 'op:Gray Ogre' } });
+    check('Opal-Eye: the Ogre died', og.zone !== 'battlefield' && s.zone === 'battlefield', [og.zone, s.zone]);
+    check('Opal-Eye: no gaps', !H.skips().length, H.skips()); }
+  { const H = mk({ me: ['Nagao, Bound by Honor'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    const n = H.put('me:Nagao, Bound by Honor'); n.sick = false; const hg = H.put('op:Hill Giant');
+    H.turn('me', { attack: [['me:Nagao, Bound by Honor', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Nagao, Bound by Honor' } } });
+    check('Nagao: the Giant died, Nagao lives', hg.zone !== 'battlefield' && n.zone === 'battlefield', [hg.zone, n.zone, H.log(/Nagao|bushido|Giant/i, 6)]);
+    check('Nagao: no gaps', !H.skips().length, H.skips()); }
+});
+row('Legion Vanguard: {1}, sacrifice Gray Ogre: it explores (a Forest on top goes to my hand)', () => {
+  const H = mk({ me: ['Legion Vanguard', 'Gray Ogre', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const lv = H.put('me:Legion Vanguard'); const og = H.put('me:Gray Ogre');
+  const f = g.you.library.find(c => c.def.name === 'Forest'); g.you.library.splice(g.you.library.indexOf(f), 1); g.you.library.unshift(f);
+  H.activate('me:Legion Vanguard', 0, { pool: ['C'], keepTurn: true }); H.settle();
+  check('the Ogre sacrificed; the Forest went to my hand', og.zone === 'graveyard' && f.zone === 'hand', [og.zone, f.zone, H.log(/Vanguard|explore|reveal|sacrific/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Enduring Bondwarden: backup 1 on Gray Ogre: a +1/+1 counter on it', () => {
+  const H = mk({ me: ['Enduring Bondwarden', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const og = H.put('me:Gray Ogre');
+  H.put('me:Enduring Bondwarden', 'hand'); H.cast('me:Enduring Bondwarden', { pool: ['W'], aim: og });
+  check('a +1/+1 counter on the Ogre', ((og.counters || {})['+1/+1'] || 0) === 1, [og.counters, H.log(/Bondwarden|backup|counter/i, 5)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Bone Dragon: {3}{B}{B}, exile seven other cards from my graveyard: returns to the battlefield tapped', () => {
+  const H = mk({ me: ['Bone Dragon', 'Forest', 'Forest', 'Forest', 'Forest', 'Island', 'Island', 'Island', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const bd = H.put('me:Bone Dragon', 'graveyard');
+  const others = g.you.library.filter(o => o.def.name === 'Forest' || o.def.name === 'Island').slice(0, 7); for (const o of others) g.move(o, 'graveyard');
+  const rec = bd.def.gyAbilities[0]; g.you.pool.push('B', 'B', 'C', 'C', 'C');
+  const ok = rec && g.graveyardActivatable(bd, rec); if (ok) { g.activateFromGraveyard(bd, rec, ok); H.settle(); } g.you.pool.length = 0;
+  check('on the battlefield tapped; seven cards exiled', bd.zone === 'battlefield' && bd.tapped && others.every(o => o.zone === 'exile'), [!!rec, !!ok, bd.zone, bd.tapped, others.filter(o => o.zone === 'exile').length]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Soul Tithe: on op\'s Gray Ogre (MV 3); op, with no mana, does not pay {3} at their upkeep and sacrifices it', () => {
+  const H = mk({ me: ['Soul Tithe'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const og = H.put('op:Gray Ogre');
+  H.put('me:Soul Tithe', 'hand'); H.cast('me:Soul Tithe', { pool: ['W', 'C'], aim: og });
+  H.turn('op', {});
+  check('the Ogre sacrificed at op\'s upkeep', og.zone === 'graveyard', [og.zone, H.log(/Tithe|sacrific|pay/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

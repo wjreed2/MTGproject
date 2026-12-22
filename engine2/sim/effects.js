@@ -148,6 +148,8 @@ function oppTax(g, e, ctx) {
   if (cost.x) {
     // "Counter target spell unless its controller pays {X}" (Syncopate, Power Sink): the X this spell was cast with.
     if (!/\bx is\b/i.test(text) && ctx.spell && (ctx.x != null || (ctx.src && ctx.src.xPaid != null))) n += cost.x * Math.max(0, ctx.x != null ? ctx.x : ctx.src.xPaid);
+    // trip3 (Soul Tithe): "unless they pay {X}, where X is its mana value": the enchanted permanent's (else the event's object)
+    else if (/\bwhere x is its mana value\b/i.test(text) && ctx.src && (ctx.src.attachedTo || (ctx.evt && ctx.evt.obj))) { const o = ctx.src.attachedTo || ctx.evt.obj; n += cost.x * ((o.def && o.def.mv) || 0); }
     else if (!/x is (this creature'?s|its|~'s) power/i.test(text) || !ctx.src) return { n: null };
     else n += cost.x * Math.max(0, g.chars(ctx.src).power);
   }
@@ -5029,7 +5031,7 @@ const OPS = {
     if (rd.form === 'that') {
       let objs = [];
       if (rd.of === 'last') objs = (ctx.last || []).slice();
-      else if (rd.of === 'evt') objs = ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : [];
+      else if (rd.of === 'evt') objs = ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : (ctx.src && ctx.src.attachedTo && /\bat the beginning of the upkeep of enchanted (?:permanent|creature|artifact|land)'?s controller, that player sacrifices it\b/i.test(String(ctx.abilityText || '')) ? [ctx.src.attachedTo] : []);   // (trip3 Soul Tithe: an upkeep has no object; "it" is the enchanted permanent)
       else if (rd.of === 'host') { const raised = ctx.src && (g.table ? g.table.games : [g]).flatMap(h => h.bf).find(o => o.raisedBy === ctx.src); const h0 = ctx.src && (ctx.src.attachedTo || (ctx.src.zone !== 'battlefield' && ctx.src.leftHost) || ctx.src.lastHost || raised); objs = h0 ? [h0] : ctx.evt && ctx.evt.obj && ctx.evt.obj !== ctx.src ? [ctx.evt.obj] : []; }
       else if (rd.of === 'target') { if (ctx.picked) for (const v of ctx.picked.values()) for (const o of [].concat(v || [])) if (o && o.def && !o.kind && !objs.includes(o)) objs.push(o); if (!objs.length && ctx.aimed) objs = ctx.aimed.slice(); }
       objs = objs.filter(o => o && o.def && o.zone === 'battlefield');
@@ -22272,14 +22274,14 @@ function runList0(g, list, ctx) {
       if (e.op === 'counter_spell' && (!aimed || !g.table || g.table.stack.indexOf(aimed) < 0)) { ctx.prevDid = false; continue; }
       // trip3 (Seizures: "this Aura deals 3 damage to that creature's controller unless that player pays {3}"): an Aura on another
       // seat's creature: that seat pays
-      const hostSeat = !(ctx.evt && ctx.evt.opp) && !aimed && e.op !== 'counter_spell' && ctx.src && ctx.src.attachedTo && (ctx.src.attachedTo.home || g) !== g && /\b(?:enchanted|that) creature'?s controller\b[^.]*\bthat player\b/i.test(String(ctx.abilityText || '')) ? g.opps.find(p => p.game === ctx.src.attachedTo.home) : null;
+      const hostSeat = !(ctx.evt && ctx.evt.opp) && !aimed && e.op !== 'counter_spell' && ctx.src && ctx.src.attachedTo && (ctx.src.attachedTo.home || g) !== g && /\b(?:enchanted|that) (?:creature|permanent)'?s controller\b[^.]*\bthat player\b/i.test(String(ctx.abilityText || '')) ? g.opps.find(p => p.game === ctx.src.attachedTo.home) : null;
       // c5c34c (Divert: "change the target of target spell … unless that spell's controller pays {2}"): the retargeted spell's controller
       const rtAim = !aimed && e.op === 'choose' && ctx.picked && ctx.picked.get(e) && [].concat(ctx.picked.get(e))[0];
       const rtIt = rtAim && g.table && g.table.stack.includes(rtAim) && rtAim.g ? rtAim : null;
       const opp = (ctx.evt && ctx.evt.opp) || (aimed && g.opps.find(p => p.game === aimed.g)) || (rtIt && g.opps.find(p => p.game === rtIt.g)) || hostSeat || null;
       // "At the beginning of the upkeep of enchanted creature's controller, that player sacrifices that creature unless they pay
       // {2}" (Slow Motion) on one of this seat's own creatures: the payer is this seat, so it is this seat's own choice to pay
-      const selfHost = !opp && e.op !== 'counter_spell' && ctx.src && ctx.src.attachedTo && (ctx.src.attachedTo.home || g) === g && /\b(?:enchanted|that) creature'?s controller\b[^.]*\bthat player\b/i.test(String(ctx.abilityText || ''));   // (trip3 Seizures: "that creature's controller")
+      const selfHost = !opp && e.op !== 'counter_spell' && ctx.src && ctx.src.attachedTo && (ctx.src.attachedTo.home || g) === g && /\b(?:enchanted|that) (?:creature|permanent)'?s controller\b[^.]*\bthat player\b/i.test(String(ctx.abilityText || ''));   // (trip3 Soul Tithe: permanent; Seizures: "that creature's controller")
       // trip3 (Sabertooth Cobra: "that player gets a poison counter … unless they pay {2}"): the player the damage event names is this
       // seat itself: its own choice to pay
       const selfEvt = !opp && !selfHost && e.op !== 'counter_spell' && ctx.trigger && ctx.evt && ctx.evt.controller === 'you' && /\b(?:deals|dealt) (?:combat )?damage to (?:a|that) player\b/i.test(String(ctx.abilityText || '')) && /\bunless (?:they|that player) pays?\b/i.test(String(ctx.abilityText || ''));
