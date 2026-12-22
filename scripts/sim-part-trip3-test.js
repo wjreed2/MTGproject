@@ -3847,6 +3847,26 @@ row("Powerleech: op's Ornithopter attacking (tapped) gains me 1; op sacrificing 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Shriveling Rot, first mode: Shock's 2 damage to op's Hill Giant (3/3) gets it destroyed", () => {
+  const H = mk({ me: ['Shriveling Rot', 'Shock'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const hg = H.put('op:Hill Giant'); H.put('me:Shriveling Rot', 'hand'); H.put('me:Shock', 'hand'); H.settle();
+  g.pilot.chooseModes = () => [0];
+  H.cast('me:Shriveling Rot', { pool: ['B', 'B', 'C', 'C', 'C', 'C'] }); H.settle();
+  H.cast('me:Shock', { pool: ['R'], aim: hg }); H.settle();
+  check('the Giant is destroyed', hg.zone === 'graveyard', [hg.zone, H.log(/Rot|Shock|destroy|until/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Shriveling Rot, second mode: op's Gray Ogre dies to Shock and op loses 2 life (its toughness)", () => {
+  const H = mk({ me: ['Shriveling Rot', 'Shock'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  const go = H.put('op:Gray Ogre'); H.put('me:Shriveling Rot', 'hand'); H.put('me:Shock', 'hand'); H.settle();
+  g.pilot.chooseModes = () => [1]; const l0 = og.you.life;
+  H.cast('me:Shriveling Rot', { pool: ['B', 'B', 'C', 'C', 'C', 'C'] }); H.settle();
+  H.cast('me:Shock', { pool: ['R'], aim: go }); H.settle();
+  check('the Ogre died; op lost 2', go.zone === 'graveyard' && og.you.life === l0 - 2, [go.zone, l0, og.you.life, H.log(/Rot|Shock|loses|until/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

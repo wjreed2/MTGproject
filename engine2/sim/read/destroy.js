@@ -166,6 +166,9 @@ function classify(e, rd, w0, at, def, a, own) {
   // T326: a granted ability naming the permanent that grants it ("Enchanted creature … has '{T}: … destroy Heliod's
   // Punishment.'", the data's target "the granting Aura"): that permanent (Game#grantedAbilities rec.granter)
   if (/^the granting (?:aura|equipment|permanent)$/.test(lc(f.text)) && def && def.name && w.replace(/[."]+$/, '').replace(/^(?:then )?/, '').replace(e.condition && e.condition.text ? lc(e.condition.text) + ', ' : '\u0000', '') === 'destroy ' + lc(def.name)) return set('granter');
+  // e3e415 (Shriveling Rot): "Until end of turn, whenever a creature is dealt damage, destroy it.": a delayed trigger for the turn
+  // (effects.js destroy 'eot_dealt': Game#_damageTriggers untilEotWhen fire), each creature dealt damage destroyed as it triggers
+  if (/^until end of turn, whenever a creature is dealt damage, destroy it\.?$/.test(w)) return set('eot_dealt', { targets: false });
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   rd.may = /^(?:then )?you may (?:\w+ )?destroy\b/.test(w) || /^(?:then )?you may destroy\b/.test(own);
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of (?:other )?target\b/.test(w);

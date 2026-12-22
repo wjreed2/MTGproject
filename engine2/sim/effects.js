@@ -2996,6 +2996,20 @@ const OPS = {
       g.sba(); if (g.table) g.table.settle();
       return doomed.length + spared.length > 0;
     }
+    // e3e415 (read/destroy.js 'eot_dealt', Shriveling Rot): until end of turn, each creature dealt damage (any source, any seat)
+    // is destroyed by a delayed trigger of this spell (603.7c; Game#_damageTriggers untilEotWhen fire)
+    if (rd.form === 'eot_dealt') {
+      if (ctx.announcing) return true;
+      const tid = g.table ? g.table.turnId() : g.turnKey, src = ctx.src, carry = carryOf(ctx);
+      const kill = { op: 'destroy', text: 'Destroy it.', target: { object: { text: 'it' } } };
+      (g.untilEotWhen = g.untilEotWhen || []).push({ kind: 'dmg', turn: tid, combat: null, src, rec: null, fire: b => {
+        if (g.eliminated || g.over) return;
+        const hit = [...new Set(b.filter(r => r.to && r.amount > 0 && r.to.def && r.to.zone === 'battlefield' && (r.to.home || g).isCreature(r.to)).map(r => r.to))];
+        for (const o of hit) g.queueDelayed(src, 'Whenever a creature is dealt damage, destroy it.', { effects: [kill], carry: Object.assign({}, carry, { last: [o] }), evt: { obj: o } });
+      } });
+      g.note('    until end of turn: whenever a creature is dealt damage, destroy it');
+      return true;
+    }
     if (rd.form === 'granter') {                                            // T326 (read/destroy.js 'granter'): Heliod's Punishment
       const gr = ctx.granter;
       if (ctx.announcing) return !!gr;
@@ -18937,6 +18951,19 @@ function lifeOp(g, e, ctx) {
       if (yes) { h.loseLife(n, { pay: true }); h.note(`    ${h.name} pays ${n} life (half, rounded up)`); return true; }
     }
     return false;
+  }
+  if (rd.form === 'eot_dies_tough') {   // e3e415 (Shriveling Rot; read/lose_life.js)
+    if (ctx.announcing) return true;
+    const tid = g.table ? g.table.turnId() : g.turnKey, src = ctx.src, carry = carryOf(ctx);
+    (g.untilEotWhen = g.untilEotWhen || []).push({ kind: 'leave', turn: tid, combat: null, src, rec: null, fire: (evt, ev) => {
+      const dead = evt.obj;
+      if (ev !== 'dies' || !dead || !dead.def || !dead.def.isCreature && dead.lastToughness == null || g.eliminated || g.over) return;
+      const who = dead.home || g;
+      g.queueDelayed(src, "Whenever a creature dies, that creature's controller loses life equal to its toughness.", { effects: [], carry: Object.assign({}, carry, { last: [dead] }), evt: { obj: dead },
+        run: () => { const n = Math.max(0, dead.lastToughness || 0); if (n && !who.eliminated) { who.loseLife(n); g.note(`    ${who.name} loses ${n} life (${dead.def.name}'s toughness)`); } return true; } });
+    } });
+    g.note("    until end of turn: whenever a creature dies, that creature's controller loses life equal to its toughness");
+    return true;
   }
   if (rd.form === 'items_hide') {   // T326 (Goblin Game; read/lose_life.js)
     // Each player secretly names how many items they hide (1 or more; a person is asked, the AI hides 1 plus a quarter of its life, at most

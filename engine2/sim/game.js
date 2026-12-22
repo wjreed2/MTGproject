@@ -5416,7 +5416,9 @@ class Game {
       }
     }
     // Delayed "whenever … deals combat damage … this turn / this combat" triggers an ability or spell made (Game#armLater)
-    for (const d of this.laterTrigs('dmg')) for (const evt of DE.instances(this, d.src, d.rec, b)) {
+    // (e3e415 Shriveling Rot: an effect's own test, effects.js destroy 'eot_dealt')
+    for (const d of this.laterTrigs('dmg')) if (d.fire) d.fire(b);
+    for (const d of this.laterTrigs('dmg')) if (!d.fire) for (const evt of DE.instances(this, d.src, d.rec, b)) {
       if (d.bound && !(evt.obj && d.bound.has(evt.obj) && d.bound.get(evt.obj) === (evt.obj.moves || 0))) continue;
       evt.event = d.rec.a.trigger.event; this.queue.push({ src: d.src, rec: d.rec, evt, carry: d.carry || undefined });
     }
