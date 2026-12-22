@@ -163,6 +163,9 @@ function classify(e, rd, w0, at, a, def) {
   // graveyard." (no words of its own): every card its exile marked (607.2a), each into its owner's graveyard (effects.js tuck)
   if (!w && e.zone_from === 'exile' && /^when you lose control of this (?:artifact|creature|enchantment|permanent), put all cards exiled with this (?:artifact|creature|enchantment|permanent) into their owners?'?s?'? graveyards?\.?$/.test(lc(at).trim())) return set('exiled_with_gy');
   if (!w) return unread('(no words)');
+  // c5 (Mind Raker): "you may put a card an opponent owns from exile into that player's graveyard. If you do, each opponent discards a
+  // card.": no target; one face-up card in exile that an opponent owns, the controller's choice (effects.js tuck 'opp_exiled_gy')
+  if (/^you may put a card an opponent owns from exile into that player'?s graveyard$/.test(w)) return set('opp_exiled_gy', { may: true });
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '');
   if (/^if [^,]+, (?:instead )?(?:you may )?(?:put|shuffle)\b/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
   // T326: the data split "If you win, you may put that creature on top of its owner's library instead" (Whirlpool Whelm): the

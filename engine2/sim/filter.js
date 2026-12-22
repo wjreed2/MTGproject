@@ -1586,6 +1586,7 @@ function ownAmount(g, r, ctx) {
   // T326 (Smoky Lounge // Misty Salon): the unlocked doors of the Rooms this player controls (709.5): both of a fully unlocked Room,
   // else the one it was cast as (the same reading as 'room_door_names')
   if (r.t26 && r.count === 'unlockedDoors') return g.bf.filter(o => o.def && !o.phasedOut && (o.def.isRoom || (o.unlocked && o.frontDef && o.frontDef.isRoom))).reduce((n, o) => n + (o.unlocked ? 2 : 1), 0);
+  if (r.t26 && r.count === 'pairSpent') { const o = ctx && ctx.src; return o && o.wasCast && Array.isArray(o.spentAs) ? Math.floor(o.spentAs.filter(c => c === r.colour).length / 2) : 0; }   // c5 (Bladecoil Serpent: read/amount.js)
   if (r.t26 && r.count === 'treasureSpent') { const o = ctx && ctx.src; return o && o.wasCast ? o.treasureMana || 0 : 0; }   // e2 (Marut: read/amount.js)
   if (r.t26 && r.count === 'snowSpent') { const o = ctx && ctx.src; return o && o.spentSnow ? o.spentSnow.length : 0; }
   // T22 (read/amount.js t22 families)
@@ -2896,7 +2897,7 @@ function evalRd(g, rd, ctx, src) {
       if (!sac || !sac.def) return ctx && ctx.src ? undefined : false; if (!it || !it.def) return false; return (it.def.mv || 0) < (sac.def.mv || 0); }
     case 'rev_mvs': { const L = ctx && (ctx.revealedWay || ctx.revealed); if (!L) return ctx && ctx.prevDid === false ? false : undefined; return new Set(L.map(o => o.def.mv || 0)).size >= rd.n; }   // T211 (Atemsis)
     case 'lki_pow': { const o = ctx && ctx.evt && ctx.evt.obj; if (!o) return false; const p = o.zone === 'battlefield' ? (o.home || g).chars(o).power : (o.lastPower != null ? o.lastPower : null); return p == null ? undefined : p >= rd.n; }   // T211 (Anax)
-    case 'greatest_pow': { const o = (ctx && ctx.evt && ctx.evt.obj) || itOf(g, ctx, src); if (!o || o.zone !== 'battlefield') return false;   // T211 (Strength-Testing Hammer)
+    case 'greatest_pow': { const o = rd.host ? (src && src.zone === 'battlefield' ? src.attachedTo : null) : (ctx && ctx.evt && ctx.evt.obj) || itOf(g, ctx, src); if (!o || o.zone !== 'battlefield' || (rd.host && !(o.home || g).isCreature(o))) return false;   // (c5: rd.host, Historian's Wisdom)   // T211 (Strength-Testing Hammer)
       const all = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(x => h.isCreature(x)).map(x => h.chars(x).power)); return (o.home || g).chars(o).power >= Math.max(...all); }
     case 'exw_n': { const o = src || (ctx && ctx.src); if (!o) return false; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(x => x.exiledWith === o).length >= rd.n; }   // T211 (Colfenor's Urn)
     case 'exw_types': { const o = src || (ctx && ctx.src); if (!o) return false; const T = new Set(['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery', 'tribal']);   // T211 (Keen-Eyed Curator)
@@ -3004,6 +3005,7 @@ function evalRd(g, rd, ctx, src) {
         case 'p11_yours': return g.p11Key === g.dmgKey();
         case 'gy_bf': { const fit = x => rd.kinds.some(w => (w === 'permanent' ? true : w === 'creature' ? x.creature : x.def.types.has(w))); return (rd.any && g.table ? g.table.games : [g]).some(h => h.turnLog('gyBf').some(fit)); }
         case 'gy_not_bf': return g.turnLog('gyNotBf').length >= rd.n;
+        case 'rolled_face': { const tk = g.table ? g.table.turnId() : g.turnKey; return !!(g.diceTurn && g.diceTurn.key === tk && g.diceTurn.faces && g.diceTurn.faces.has(rd.n)); }   // c5 (Eelectrocute)
         case 'sacrificed': { const ws = g.sacTurn && g.sacTurn.key === g.turnKey ? (rd.nontoken ? g.sacTurn.nontoken : g.sacTurn.words) : null; return !!(ws && (ws.has(rd.word) || (rd.word === 'permanent' && ws.size > 0))); }
         // ---- P33g
         case 'was_blocked': case 'fought': {   // Game#dispatchBlocks (blockedKey on the attacker, blockingKey on the blocker); o.attackedKey
@@ -3182,7 +3184,7 @@ function evalRd(g, rd, ctx, src) {
       const h = p ? (p.game || (p.you ? p : null)) : (rd.spells0 && myTurn(g) ? g : null);   // (P33d Impatience: "each player's end step" on your own turn is about you)
       if (!h) return false;                                  // no player the trigger is about: nothing to be true of
       if (rd.is === 'monarch') return !!h.you.monarch;
-      if (rd.spells0) return (h.you.spellsThisTurn || 0) === 0;   // P33d (Impatience)
+      if (rd.spells0) return ((rd.creature ? h.you.creatureSpellsThisTurn : h.you.spellsThisTurn) || 0) === 0;   // (c5: Predatory Advantage, creature spells)   // P33d (Impatience)
       if (rd.lostLt != null) return h.lostThisTurn() < rd.lostLt;
       if (rd.lostAny) return h.lostThisTurn() > 0;   // T326 (Thought-Stalker Warlock)   // T191: "if that player lost less than 8 life this turn" (Lolth's emblem)
       if (rd.is === 'poisoned') return (h.you.poison || p.poison || 0) > 0;

@@ -417,6 +417,8 @@ function family(s) {
   if (/^for each \{s\} spent to cast this spell$/.test(s)) return { what: 'count', count: 'snowSpent', t26: true };
   // e2 (Marut): "create a Treasure token for each mana from a Treasure spent to cast it": its own payment's Treasure mana
   // (Game#cast obj.treasureMana; filter.js treasureSpent)
+  // c5 (Bladecoil Serpent): "for each {U}{U} spent to cast it": half the mana of that colour its own payment spent, rounded down (Game obj.spentAs)
+  { const m = /^for each \{([wubrg])\}\{\1\} spent to cast (?:it|this creature|this spell)$/.exec(s); if (m) return { what: 'count', count: 'pairSpent', colour: m[1].toUpperCase(), t26: true }; }
   if (/^(?:for each )?mana from a treasure spent to cast (?:it|this creature|this spell)$/.test(s)) return { what: 'count', count: 'treasureSpent', t26: true };
   // T201: "the number of opponents / players who control [at least two] more lands / creatures than you" (Priest of the Blessed
   // Graf, Heidegger, Oreskos Explorer, Surveyor's Scope): the living players whose count of that kind is at least yours plus N

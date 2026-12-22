@@ -159,6 +159,8 @@ function costPart(p, selfName) {
   }
   // T326: "Discard a legendary card with the same name as a legendary permanent you control" (Key to the Side-Door): a duplicate of a
   // legend you have out (Game#activatable discard_kind sameLegend)
+  // c5 (Sphinx of the Chimes): "Discard two nonland cards with the same name": a pair of one name (Game#activatable discard_kind sameName)
+  if (s === 'discard two nonland cards with the same name') return { k: 'discard_kind', n: 2, words: ['nonland'], sameName: true };
   if (s === 'discard a legendary card with the same name as a legendary permanent you control') return { k: 'discard_kind', n: 1, words: ['legendary'], sameLegend: true };
   // (P11c) "Discard a Mountain card or a red card", "Discard a land card or Shrine card": one card that is either
   if ((m = /^discard (?:an?|one) ([a-z]+) card or (?:an? )?([a-z]+) card$/.exec(s))) return { k: 'discard_kind', n: 1, words: [m[1], m[2]] };

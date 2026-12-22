@@ -168,6 +168,11 @@ function read(e, a, def, cl) {
   // control." with "attached to a creature you control" filed as an attach after it: the rider is this return's (read/attach.js reRider)
   if (ownOk && a && Array.isArray(a.effects)) { const i = a.effects.indexOf(e), nx = i >= 0 ? a.effects[i + 1] : null;
     if (nx && nx.op === 'attach' && /^attached to a creature you control\.?$/i.test(String(nx.text || '').trim()) && lc(a.text).includes(own + ' attached to a creature you control')) words = words + ' attached to a creature you control'; }
+  // c5 (Grim Captain's Call): "Return a Pirate card from your graveyard to your hand, then do the same for Vampire, Dinosaur, and Merfolk.":
+  // the data files one return per creature type (its target names the type); each is the plain return of a card of its type
+  { const gc = /^return an? ([a-z]+) card from your graveyard to your hand, then do the same for ((?:[a-z]+, )+and [a-z]+)\.?$/.exec(lc(a && a.text).trim());
+    const sub = e.op === 'return_from_gy' && e.target && e.target.object && (e.target.object.sub || [])[0];
+    if (gc && sub && [gc[1]].concat(gc[2].split(/, (?:and )?/)).includes(lc(sub))) words = 'return a ' + lc(sub) + ' card from your graveyard to your hand'; }
   // "Soulshift 4 (When this creature dies, you may return target Spirit card …)", "Recover {1}{G} (When a creature is put into
   // your graveyard …)": a keyword the engine has no rule of its own for; its reminder text is the sentence
   let wd = words;
@@ -910,6 +915,9 @@ function walkAbility(a, def) {
   const ds = list.filter(e => OPS.has(e.op));
   if (!ds.length) return;
   const cl = clausesOf(a.text), used = new Set();
+  // c5 (Ulamog's Reclaimer): a sentence that is exactly a tuck's own words is the tuck's, never a text-less return's (tuck only: a
+  // sacrifice's or a put's sentence may be the one the return reads, Danse Macabre, Earth's Mightiest Heroes)
+  for (const e of list) { if (!e || e.op !== 'tuck') continue; const own = lc(e.text).replace(/\.$/, '').trim(); if (!own) continue; const i = cl.findIndex((c, k) => !used.has(k) && (c.trim().replace(/\.$/, '') === own || c.trim().replace(/\.$/, '').endsWith(', ' + own))); if (i >= 0) used.add(i); }
   for (const e of ds) { const own = lc(e.text).replace(/\.$/, ''); if (!own || !RETURN_VERB.test(own)) continue; const i = cl.findIndex((c, k) => !used.has(k) && c.includes(own.slice(0, 24))); if (i >= 0) used.add(i); }
   let k = 0;
   for (const e of ds) {

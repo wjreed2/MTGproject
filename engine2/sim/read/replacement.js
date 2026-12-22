@@ -157,7 +157,7 @@ function classify(rec) {
   if (raidBr) { const r0 = classify({ a: Object.assign({}, a, { effects: [raidBr] }) }); return r0 && r0.kind === 'clone' ? Object.assign(r0, { raid: true }) : null; }
   if ((ev === 'etb' || (ev === 'enters the battlefield' && /\benter as a copy of\b/.test(lc(a.text))) || (ev === 'enters or is turned face up' && /^as this creature enters or is turned face up, you may choose another creature\b/.test(lc(a.text)))) && (e.op === 'clone' || e.op === 'copy_permanent')) {   // (T326 Vesuvan Shapeshifter: entering or turned face up)   // (T326 Quicksilver Gargantuan, Protean Raider: the data's event words)
     const rd = require('./copy_permanent').read(e, a, null);
-    if (rd && rd.form === 'others_enter_host') return { kind: 'read_elsewhere' };   // T326 (Infinite Reflection): Game#_entered othersEnterHost
+    if (rd && (rd.form === 'others_enter_host' || rd.form === 'others_enter_self')) return { kind: 'read_elsewhere' };   // T326 (Infinite Reflection): Game#_entered othersEnterHost
     if (rd && rd.form === 'enter') {
       if (rd.unread) return null;
       const ex = rd.except || {};
@@ -395,7 +395,7 @@ function one(rec, def) {
   // to him is healed" (Game#markDamage, def.rdReps.dmgHeal)
   // T326 (Glimpse the Cosmos): "If you cast this card this way and it would be put into your graveyard, exile it instead": its
   // graveyard cast's (read/cost.js castSelf gyExile; Game#cast stackGyExile)
-  if (/^if you cast this card this way and it would be put into your graveyard, exile it instead$/.test(t) && def && def.castSelfGyExile) return { form: 'by', by: 'cast_self', cls: { kind: 'read_elsewhere' } };
+  if (/^if you cast (?:this card|it) this way and it would be put into your graveyard, exile it instead$/.test(t) && def && def.castSelfGyExile) return { form: 'by', by: 'cast_self', cls: { kind: 'read_elsewhere' } };
   // T326 (Ashiok, Wicked Manipulator): "If you would pay life while your library has at least that many cards in it, exile that many
   // cards from the top of your library instead" (Game#loseLife with info.pay, def.rdReps.payLifeExile)
   if (/^if you would pay life while your library has at least that many cards in it, exile that many cards from the top of your library instead$/.test(t) && def && def.isPermanent !== false) return { form: 'pay_life_exile', cls: { kind: 'read_elsewhere' } };

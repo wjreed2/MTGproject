@@ -628,8 +628,9 @@ function actionKw(name) {
     // e2 (Mole Man, Moloid Master): a line whose only such words are a created token's quoted ability, when that token's own
     // ability reads (cards.js tokenDef: the token carries it, not this card)
     const tokTexts = []; for (const k of ['statics', 'replacements', 'triggers', 'activated', 'loyaltyAbilities']) for (const rec of def[k] || []) { const a = rec && (rec.a || rec); for (const e of listOf((a && a.effects) || [], [])) if (e.op === 'create_token' && e.token && e.token.abilities_text && verb.test(e.token.abilities_text)) tokTexts.push(e.token); }
+    // (c5, Falcon, Winged Wonder: "Flying. Whenever Redwing attacks, surveil 1.": the quote may be one sentence of the token's text)
     const tokOk = l => { const outside = l.replace(/"[^"]*"/g, ''); if (verb.test(outside)) return false; const qs = (l.match(/"[^"]*"/g) || []).map(q => q.slice(1, -1).replace(/[.,]$/, '').trim()).filter(q => verb.test(q)); if (!qs.length) return false;
-      return qs.every(q => tokTexts.some(tk => { if (String(tk.abilities_text).replace(/[.,]$/, '').trim() !== q) return false; let td = null; try { td = require('../cards').tokenDef(tk); } catch (_) { td = null; } if (!td) return false; let ok = 0;
+      return qs.every(q => tokTexts.some(tk => { const at = String(tk.abilities_text).replace(/[.,]$/, '').trim(); if (at !== q && !String(tk.abilities_text).split(/(?<=\.)\s+/).some(x => x.replace(/[.,]$/, '').trim() === q)) return false; let td = null; try { td = require('../cards').tokenDef(tk); } catch (_) { td = null; } if (!td) return false; let ok = 0;
         for (const k of ['statics', 'triggers', 'activated']) for (const rec of td[k] || []) for (const e of listOf((rec.a && rec.a.effects) || [], [])) if (e.op === name) { const rd = R.read(e, rec.a, td); if (!rd || rd.unread) return false; ok++; }
         return ok > 0; })); };
     const loose = lines.filter(l => !n && !tokOk(l) && (/"/.test(l) || !/^[^:"]*\bmill (?:a card|\w+ cards)\b[^:"]*:/i.test(l)));   // (with effects of its own all read, a quoted line is the granted ability's read effect)

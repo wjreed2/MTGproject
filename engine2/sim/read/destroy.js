@@ -228,6 +228,10 @@ function classify(e, rd, w0, at, def, a, own) {
   { const pn = /^for each (opponent|player), destroy up to one ([a-z ]+?) that player controls$/.exec(own ? w : w.replace(/^(?:when|whenever) [^,]+, (?=for each (?:opponent|player), )/, ''));
     const ft = lc(f.text), qual = !!ft && pn && (' ' + pn[2] + ' ').includes(' ' + ft + ' ') && !qualifierUnread(f);
     if (pn && !/\btarget\b/.test(pn[2]) && (!f.text || qual)) return set('per_player', { scope: pn[1] === 'player' ? 'all' : 'opps', upTo: true, targets: false }); }
+  // c5 (Drop of Honey): "At the beginning of your upkeep, destroy the creature with the least power. It can't be regenerated. If two or
+  // more creatures are tied for least power, you choose one of them.": no target; the least power on the table, ties the controller's
+  // choice (effects.js destroy 'least_power'); the "can't be regenerated" after it is this one's (rd.noRegen)
+  if (/^destroy the creature with the least power\. it can'?t be regenerated$/.test(w) && /^at the beginning of your upkeep, destroy the creature with the least power\. it can'?t be regenerated\. if two or more creatures are tied for least power, you choose one of them\.?$/.test(at.trim())) return set('least_power', { noRegen: true, targets: false });
   // T306: "For each opponent, choose a creature with the greatest power among creatures that player controls. Destroy those
   // creatures." (Highcliff Felidar), "for each opponent, choose an artifact or land that player controls. Destroy the chosen
   // permanents." (Ultimate Magic: Meteor): no target; the controller chooses one per opponent as it resolves, then all go at once
@@ -366,6 +370,12 @@ function classify(e, rd, w0, at, def, a, own) {
       if (!ar || ar.unread || ar.what === 'special' || ar.what === 'probe') return unread(w);
       rd.ifStat = Object.assign({ stat: sm[2] === 'mana value' ? 'mv' : sm[2], amt: sm[3] }, sm.op === '=' ? { eq: true } : {}); rd.condRead = true; w = sm[1];
     } }
+  // c5 (Tsabo's Assassin): "Destroy target creature if it shares a color with the most common color among all permanents or a color
+  // tied for most common. A creature destroyed this way can't be regenerated.": any creature is targeted; the colours are counted
+  // as it resolves (rd.ifCommon, filter.js common_colour); the data's condition is these words
+  { const cm = /^(destroy target creature) if it shares a colou?r with the most common colou?r among all permanents or a colou?r tied for most common$/.exec(w);
+    const ct = e.condition ? lc(e.condition.text).trim().replace(/\.$/, '') : '';
+    if (cm && ct === w.slice(cm[1].length + 1) && !f.text && !f.all) { rd.ifCommon = true; rd.condRead = true; w = cm[1]; if (/\ba creature destroyed this way can'?t be regenerated\b/.test(lc(at || ''))) rd.noRegen = true; } }
   if (/\binstead\b/.test(w)) {
     if (!(e.condition || rd.branchLead) || !/^(?:instead )?(?:you may )?destroy\b/.test(w) || /\binstead\b.*\binstead\b/.test(w)) return unread(w);
     w = w.replace(/^instead /, '').replace(/ instead$/, ''); rd.instead = true;
