@@ -796,7 +796,8 @@ const READ = [
   [/^if there were (\w+) or more card types among the sacrificed permanents$/, m => (num(m[1]) == null ? null : { k: 'sac_was', typesN: num(m[1]) })],
   [/^if the modified creature was sacrificed$/, () => ({ k: 'sac_was', modified: true })],
   [/^if an outlaw was sacrificed this way$/, () => ({ k: 'sac_was', kind: { subs: ['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'] } })],
-  [/^if the sacrificed (creature|permanent) was (?:an? )?([a-z]+)$/, m => { const kind = require('./discard').cardKind(m[2]); return kind ? { k: 'sac_was', kind } : null; }],
+  [/^if the sacrificed (creature|permanent|artifact) was (?:an? )?([a-z]+)$/, m => {   // (c5: "artifact", Splitting the Powerstone)
+   const kind = require('./discard').cardKind(m[2]); return kind ? { k: 'sac_was', kind } : null; }],
   // T21: "as long as K-9 is untapped" (the card's own name, with a digit or a hyphen: WORDS' dash guard would take the tail's copy)
   [/^as long as ([a-z][a-z0-9' ,-]*?) is (attacking|blocking|tapped|untapped)$/, m => (/^(?:it|this|that|enchanted|equipped)\b/.test(m[1]) ? null : { k: 'state_named', name: m[1], what: m[2] })],
   // T46 (words:condition, static shapes). Counters on this permanent, the "as long as" kept or lost: "As long as this creature

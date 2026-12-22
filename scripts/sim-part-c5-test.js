@@ -4615,5 +4615,26 @@ row("Pious Kitsune: {T}, remove a devotion counter: gain 1 life", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Splitting the Powerstone: as an additional cost, sacrifice an artifact; create two tapped Powerstone tokens; if the sacrificed artifact was legendary, draw a card");
+function stp(art) {
+  const H = mk({ me: ['Splitting the Powerstone', art, 'Island x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const a = H.put('me:' + art); const h0 = g.you.hand.length;
+  H.cast('me:Splitting the Powerstone', { pool: ['U', 'C', 'C'] }); H.settle();
+  const ps = g.bf.filter(o => o.def.name === 'Powerstone');
+  return { H, g, a, ps, drew: g.you.hand.length - h0 };
+}
+row("Splitting the Powerstone sacrificing Mox Amber (legendary): two tapped Powerstones and a card", () => {
+  const { H, a, ps, drew } = stp('Mox Amber');
+  check('Mox gone; 2 tapped Powerstones; drew 1', a.zone === 'graveyard' && ps.length === 2 && ps.every(o => o.tapped) && drew === 1, [a.zone, ps.length, drew, H.log(/Powerstone|sacrific|draw/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Splitting the Powerstone sacrificing Ornithopter (not legendary): two Powerstones, no card", () => {
+  const { H, a, ps, drew } = stp('Ornithopter');
+  check('Ornithopter gone; 2 Powerstones; drew 0', a.zone === 'graveyard' && ps.length === 2 && drew === 0, [a.zone, ps.length, drew]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
