@@ -30288,5 +30288,26 @@ row("my end step: op draws four (or not); Hill Giant from op's hand is cast by m
   }
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Jace, Multiverse Architect: "At the beginning of combat on each opponent's turn, they may pay {2}. If they don't, creatures they control
+// can't attack Jaces you control this turn." / "Jace, Multiverse Architect can be your commander.": the tax by runList (oppTax), unpaid
+// read/restriction.js no_attack_sub (Game#mayAttackAt pwBar); the commander line a deck-building rule (read/choose.js deck_rule))
+console.log("Jace, Multiverse Architect: an opponent who doesn't pay {2} can't attack my Jaces that turn");
+row("op has no mana: at its beginning of combat it can't pay; its creatures can't attack my Jace this turn (they may attack me)", () => {
+  const H = mk({ me: ['Jace, Multiverse Architect'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op2.bf.slice().forEach(o => op2.move(o, 'graveyard'));
+  const j = H.put('me:Jace, Multiverse Architect'); const hg = H.put('op:Hill Giant'); hg.sick = false;
+  for (const o of op.bf.slice()) if (o.def.isLand) op.move(o, 'graveyard');
+  H.settle();
+  let can = null, canMe = null;
+  H.turn('op', { main1: () => {}, main2: () => { const p = op.opps.find(x => x.game === g); can = op.mayAttackAt(hg, p, j); canMe = op.mayAttackAt(hg, p); } }); H.settle();
+  check('a bar on op this turn', (op.pwBar || []).length === 1, [op.pwBar && op.pwBar.length, H.log(/Jace|pay|attack/, 8)]);
+  check("op's Hill Giant can't attack my Jace", can === false, can);
+  check('it may still attack me', canMe === true, canMe);
+  const p = op.opps.find(x => x.game === g);
+  H.turn('me', {}); H.settle();
+  check('next turn the bar is gone', op.mayAttackAt(hg, p, j) === true, null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

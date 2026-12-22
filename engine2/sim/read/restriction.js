@@ -1098,6 +1098,11 @@ function read(e, a, def, where) {
   // c5 (Writ of Passage): a forecast ability's effect the data filed with the keyword's timing as its words ("Activate only during your
   // upkeep and only from hand"; read/activated.js forecast holds that rule): read as the ability's own sentence
   if (/^activate only during your upkeep and only from hand\.?$/i.test(String(e.text || '').trim()) && /^forecast\s*[\u2014-]/i.test(at.trim()) && (!a.effects || a.effects.filter(x => x && x.op === 'restriction').length === 1)) e = Object.assign({}, e, { text: at.replace(/^forecast\s*[\u2014-]\s*[^:]*:\s*/i, '').trim() });
+  // t326 (Jace, Multiverse Architect): "At the beginning of combat on each opponent's turn, they may pay {2}. If they don't, creatures they
+  // control can't attack Jaces you control this turn.": the tax is the condition's (effects.js runList oppTax); unpaid, that player's
+  // creatures can't attack your planeswalkers of that subtype this turn (effects.js restriction 'no_attack_sub', Game#mayAttackAt pwBar)
+  { const ot = String((e.target && e.target.object && e.target.object.text) || '').trim().toLowerCase(), sm = /^creatures they control can'?t attack ([a-z]+)s you control$/.exec(ot);
+    if (sm && a && a.kind === 'triggered' && /^at the beginning of combat on each opponent'?s turn, they may pay \{\d+\}\. if they don'?t, creatures they control can'?t attack [a-z]+s you control this turn\.?$/i.test(String(a.text || '').trim())) return (e.rd = { key, k: e.restriction_kind || 'cant_attack', form: 'no_attack_sub', sub: sm[1], binds: 'player', dur: 'eot' }); }
   // t326 (Sanctum Lurker): "Planeswalkers you control aren't put into their owners' graveyards for having 0 loyalty.": the 704.5i
   // state-based action passes over your planeswalkers while it is on the battlefield (Game#sba pwZeroOk)
   if (/^planeswalkers you control aren'?t put into their owners'? graveyards for having 0 loyalty\.?$/i.test(String((a && a.text) || '').trim()) && a && (!a.kind || a.kind === 'static')) return (e.rd = { key, k: e.restriction_kind || 'other', form: 'pw_zero_ok', binds: 'all', dur: 'static' });

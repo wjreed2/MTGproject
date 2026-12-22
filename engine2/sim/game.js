@@ -893,6 +893,7 @@ class Game {
         // T100: "This creature enters with X +1/+1 counters on it" (Hangarback Walker): Game#move puts them as it enters (the same test)
         if (e.op === 'put_counter' && (rec.a.effects || []).every(x => x.op === 'put_counter' && RPC.read(x, rec.a, d, 'static').form === 'enters_with' && !RPC.read(x, rec.a, d, 'static').unread)) continue;
         if (e.op === 'choose' && e.rdBy === 'space_sculptor') continue;   // c5 (Space Beleren): Game#assignSectors
+        if (e.op === 'choose' && (RCHOOSE.read(e, rec.a, d) || {}).by === 'deck_rule') continue;   // t326 (Jace, Multiverse Architect: "… can be your commander", read/choose.js)
         if (e.op === 'add_mana' && (sp => sp && !sp.unread)(SA.read(e.text || rec.a.text))) continue;
         if (e.op === 'add_mana' && /^(?:and )?you may spend mana as though it were mana of any colou?r to cast it\.?$/i.test(String(e.text || '').trim()) && (rec.a.effects || []).some(x => x.op === 'play_from_zone' && ((RPZ_S().read(x, rec.a, d) || {}).st || {}).onceAny && ((RPZ_S().read(x, rec.a, d) || {}).st || {}).zone === 'exile_counter')) continue;   // c5c34c (Evelyn, the Covetous): the permission's anyMana
         if (e.op === 'add_mana' && /^you may spend mana from snow sources as though it were mana of any colou?r to cast those spells\.?$/i.test(String(e.text || '').trim()) && (rec.a.effects || []).some(x => x.op === 'play_from_zone' && ((RPZ_S().read(x, rec.a, d) || {}).st || {}).snowAny)) continue;   // c5c34c (Draugr Necromancer): the permission's snowAny   // T326: a "spend mana as though …" rule filed as add_mana (Nathan Drake): Game#spendAnyFor
@@ -6135,6 +6136,7 @@ class Game {
     const gb = this.gambitNow(o);
     if (gb && p && p.game === gb.by) return false;
     if (p && this.attackBar && this.attackBar.some(b => b.by === p.game && b.turn === this.turnKey)) return false;   // Sandswirl Wanderglyph
+    if (w && this.pwBar && this.pwBar.some(b => b.turn === this.turnKey && b.by.bf.includes(w) && F.hasSub(b.by, w, b.sub))) return false;   // t326 (Jace, Multiverse Architect: not its Jaces this turn)
     if (p && this.vowBar && this.vowBar.some(b => b.by === p.game && (b.by.turnSeq || 0) === b.seq)) return false;   // T160: Orzhov Advokist, until that player's next turn
     // A Vow (Vow of Duty): an Aura of that player's on it says it can't attack them.
     if (p && p.game && p.game.bf.some(x => x.attachedTo === o && x.def.isAura && !x.neutered && RS.rdr(x.def).vow)) return false;

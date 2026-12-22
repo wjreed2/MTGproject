@@ -13124,6 +13124,16 @@ const OPS = {
         for (const o of ctx.vowed) o.vowAgainst = { by: g, counter: vc[1].toLowerCase() };
         return ctx.vowed.length > 0;
       } }
+    // t326 (Jace, Multiverse Architect, read/restriction.js no_attack_sub): the tax unpaid (runList oppTax), the player whose turn it is
+    // can't attack this player's planeswalkers of that subtype this turn (Game#mayAttackAt pwBar)
+    if (rd.form === 'no_attack_sub') {
+      if (ctx.announcing) return false;
+      const h = g.table && g.table.active !== g && !g.table.active.eliminated ? g.table.active : null;
+      if (!h) return false;
+      (h.pwBar = (h.pwBar || []).filter(b => b.turn === h.turnKey)).push({ by: g, sub: rd.sub, turn: h.turnKey });
+      g.note(`    ${h.name}'s creatures can't attack ${g.name}'s ${rd.sub[0].toUpperCase() + rd.sub.slice(1)}s this turn`);
+      return true;
+    }
     // e2 (Web of Inertia): "that player may exile a card from their graveyard. If the player doesn't, creatures they control can't
     // attack you this turn": the player who declined (ctx.declinedBy, the exile above) is barred from attacking this player this
     // turn (Game#mayAttackAt attackBar)
