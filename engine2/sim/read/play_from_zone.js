@@ -274,6 +274,11 @@ function classify(e, rd, w, at, def, a) {
   // spells from the top of your library"; the data kept no words of its own): the same permission for the rest of the turn, paid
   if (from === 'library' && !w && e.duration === 'eot' && /(?:^|\.\s)until end of turn, you may look at the top card of your library any time, and you may play lands and cast spells from the top of your library\.?$/.test(at)) {
     rd.form = 'top_turn'; rd.dur = 'turn'; rd.lands = true; rd.life = false; return; }
+  // T326 (Temporal Aperture): "{5}, {T}: Shuffle your library, then reveal the top card. Until end of turn, for as long as that card remains
+  // on top of your library, play with the top card of your library revealed and you may play that card without paying its mana cost.":
+  // that one card, free, while it is still on top this turn (form 'top_turn' card: effects.js g.topTurn.card, Game#rules castFrom)
+  if (/^for as long as that card remains on top of your library, play with the top card of your library revealed and you may play that card without paying its mana cost$/.test(w) && /\bshuffle your library, then reveal the top card\. until end of turn, for as long as that card remains on top of your library\b/.test(at)) {
+    rd.form = 'top_turn'; rd.dur = 'turn'; rd.lands = true; rd.life = false; rd.free = true; rd.thatCard = true; return; }
   if (from === 'library' && /^you may play cards from the top of your library$/.test(w) && /\buntil end of turn, you may look at the top card of your library any time and you may play cards from the top of your library\b/.test(at)) {
     rd.form = 'top_turn'; rd.dur = 'turn'; rd.lands = true; rd.life = /\bif you cast a spell this way, pay life equal to its mana value rather than pay its mana cost\b/.test(at); return; }
   // P15e: "You may cast it without paying its mana cost if it's an instant or sorcery spell" (Galvanoth): the top card of your

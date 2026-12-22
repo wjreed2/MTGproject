@@ -10175,9 +10175,11 @@ const OPS = {
       case 'top_turn': {
         // T178 (Gwenom): until end of turn, play cards from the top of your library (spells paid with life when rd.life)
         if (ctx.announcing) return false;
-        g.topTurn = { key: g.table ? g.table.turnId() : g.turnKey, life: !!rd.life, lands: !!rd.lands, src: ctx.src };
+        // (T326 Temporal Aperture, rd.thatCard: the card on top now, free, while it stays there)
+        const card = rd.thatCard ? g.you.library[0] || null : null; if (rd.thatCard && !card) return false;
+        g.topTurn = { key: g.table ? g.table.turnId() : g.turnKey, life: !!rd.life, lands: !!rd.lands, src: ctx.src, card, free: !!rd.free };
         g.dirty();
-        g.note(`    until end of turn, may play cards from the top of the library${rd.life ? ' (spells paid with life)' : ''}`);
+        g.note(card ? `    until end of turn, while ${card.def.name} stays on top of the library, may play it without paying its mana cost` : `    until end of turn, may play cards from the top of the library${rd.life ? ' (spells paid with life)' : ''}`);
         return true;
       }
       case 'gy_turn_all': {

@@ -28895,5 +28895,67 @@ row('on Gray Ogre: 6/6 trample wither; it attacks, op\'s Hill Giant must block, 
   H.turn('me', { attack: [['me:Gray Ogre', 'op']] });
   check('next turn: a 2/2 again, no trample, and its attack no longer triggers', H.pt('me:Gray Ogre') === '2/2' && !H.kws('me:Gray Ogre').includes('trample') && H.log(/Gray Ogre triggers \(attack\)/, 200).length === n0, [H.pt('me:Gray Ogre'), H.kws('me:Gray Ogre')]);
 });
+// (Kor Chant: "All damage that would be dealt this turn to target creature you control by a source of your choice is dealt to another
+// target creature instead." (read/prevent_damage.js redirect 'target' redirectOther, from chosen; read/damage.js shield_of; prevent.js))
+console.log('Kor Chant: this turn, the chosen source\'s damage to my creature goes to another target creature instead');
+row('cast in op\'s turn on Gray Ogre, source op\'s Hill Giant, redirect to op\'s Llanowar Elves: Gray Ogre blocks Hill Giant, takes nothing; the Elves die', () => {
+  const H = mk({ me: ['Kor Chant', 'Gray Ogre', 'Plains x2'], op: ['Hill Giant', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const go = H.put('me:Gray Ogre'), oh = H.put('op:Hill Giant'), le = H.put('op:Llanowar Elves'); H.put('me:Kor Chant', 'hand'); H.settle();
+  g.pilot.chooseOwnTargets = (gg, c) => c.includes(go) ? [go] : c.slice(0, 1);
+  g.pilot.chooseEnemyTargets = (gg, c, n, why, legal) => { const L = legal ? legal() : c; return L.includes(le) ? [le] : L.slice(0, 1); };
+  g.pilot.chooseSource = (gg, cands) => cands.find(x => (x.obj || x) === oh) || cands[0];
+  let cast = null;
+  H.turn('op', { main1: () => { const o = H.find('me:Kor Chant', ['hand']); g.you.pool.push('W', 'C', 'C'); const info = g.castable(o, 'hand'); cast = !!info; if (info) { g.cast(o, info); H.settle(); } }, attack: [['op:Hill Giant', 'me']] }, { me: { blocks: { 'me:Gray Ogre': 'op:Hill Giant' } } });
+  check('cast in op\'s turn', cast === true && H.log(/cast Kor Chant/, 40).length === 1, H.log(/Kor Chant/, 4));
+  check('Gray Ogre lives with no damage; the Elves die (the redirected 3)', go.zone === 'battlefield' && !go.damage && le.zone === 'graveyard', [go.zone, go.damage, le.zone, H.log(/dealt|Elves|instead|redirect/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Primitive Etchings: "Reveal the first card you draw each turn. Whenever you reveal a creature card this way, draw a card."
+// (read/reveal.js static first_draw; read/trigger_draw.js revealWay 'creature'; Game#draw: revealed as drawn, the trigger queued))
+console.log('Primitive Etchings: the first card drawn each turn is revealed; a creature card: draw another');
+for (const [top, extra] of [['Gray Ogre', true], ['Forest', false]]) row(`draw step: ${top} first: ${extra ? 'a creature, revealed, one more card' : 'not a creature, revealed, no more'}`, () => {
+  const H = mk({ me: ['Primitive Etchings', 'Gray Ogre', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Primitive Etchings'); H.settle();
+  const t = H.find('me:' + top); if (t.zone !== 'library') g.move(t, 'library'); g.you.library.splice(g.you.library.indexOf(t), 1); g.you.library.unshift(t);
+  const hg = H.find('me:Hill Giant'); if (hg.zone !== 'library') g.move(hg, 'library'); g.you.library.splice(g.you.library.indexOf(hg), 1); g.you.library.splice(1, 0, hg);
+  const h0 = g.you.hand.length; let h1 = null;
+  H.turn('me', { main1: () => { h1 = g.you.hand.length; } });
+  check(`${top} revealed as the first card drawn`, H.log(new RegExp('Primitive Etchings: reveals ' + top + ', the first card drawn this turn'), 40).length === 1, H.log(/Etchings|reveal/i, 4));
+  check(extra ? 'two cards drawn: Hill Giant too' : 'one card drawn; Hill Giant still on top', extra ? h1 === h0 + 2 && hg.zone === 'hand' : h1 === h0 + 1 && hg.zone === 'library', [h0, h1, hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Temporal Aperture: "{5}, {T}: Shuffle your library, then reveal the top card. Until end of turn, for as long as that card remains on
+// top of your library, play with the top card of your library revealed and you may play that card without paying its mana cost."
+// (read/play_from_zone.js top_turn thatCard free; effects.js g.topTurn.card; Game#rules castFrom objTest / topLandTests))
+console.log('Temporal Aperture: shuffle, reveal the top card; this turn, while it stays on top, play it for free');
+const apertureOn = (top, extra) => {
+  const H = mk({ me: ['Temporal Aperture', 'Serra Angel', 'Forest', 'Gray Ogre'].concat(extra || []), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ta = H.put('me:Temporal Aperture'); H.settle();
+  const t = H.find('me:' + top); if (t.zone !== 'library') g.move(t, 'library'); g.you.library.splice(g.you.library.indexOf(t), 1); g.you.library.unshift(t);
+  const go = H.find('me:Gray Ogre'); if (go.zone !== 'library') g.move(go, 'library'); g.you.library.splice(g.you.library.indexOf(go), 1); g.you.library.splice(1, 0, go);
+  const sh0 = g.shuffle; g.shuffle = function (arr) { if (arr === g.you.library) return arr; return sh0.apply(this, arguments); };   // (the shuffle keeps this order, so the row knows the top card)
+  for (let i = 0; i < 5; i++) g.you.pool.push('C');
+  const rec = ta.def.activated[0], info = g.activatable(ta, rec); if (info) { g.activate(ta, rec, info); H.settle(); }
+  g.shuffle = sh0;
+  return { H, g, t, go, ok: !!info };
+};
+row('top card Serra Angel: offered free; cast for nothing; Gray Ogre (now on top) is not offered', () => {
+  const { H, g, t, go, ok } = apertureOn('Serra Angel');
+  check('activated; Serra Angel revealed and on top', ok && g.you.library[0] === t && H.log(/while Serra Angel stays on top of the library, may play it without paying its mana cost/, 20).length === 1, H.log(/Aperture|reveal|top/i, 5));
+  g.you.pool.length = 0;
+  const opts = g.castFromOptions(), c = opts.find(x => x.obj === t);
+  check('offered from the top of the library, free', !!c && c.info.cost.generic + c.info.cost.pips.length === 0, opts.map(x => [x.obj.def.name, x.info.cost]));
+  if (c) { c.mark(); g.cast(c.obj, c.info); H.settle(); }
+  check('Serra Angel on the battlefield with no mana spent', t.zone === 'battlefield', [t.zone, H.log(/Serra/, 3)]);
+  check('Gray Ogre, now on top, is not offered', !g.castFromOptions().some(x => x.obj === go), g.castFromOptions().map(x => x.obj.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('top card Forest: may be played as the land from the top; drawn instead, the permission is gone', () => {
+  const { H, g, t, go } = apertureOn('Forest');
+  check('Forest offered as a land from the top', !!g.topLand(), g.you.library.slice(0, 2).map(o => o.def.name));
+  g.draw(1); H.settle();
+  check('drawn: Gray Ogre on top is neither a land nor offered', !g.topLand() && !g.castFromOptions().some(x => x.obj === go) && t.zone === 'hand', [t.zone, g.castFromOptions().map(x => x.obj.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

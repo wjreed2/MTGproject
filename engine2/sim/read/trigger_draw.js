@@ -74,8 +74,9 @@ function read(rec, def) {
   // T326 (Keranos, God of Storms): "Whenever you reveal a land / nonland card this way, …" after its static "Reveal the first card
   // you draw on each of your turns" (read/reveal.js static first_draw): Game#draw runs it (rd.revealWay: the kind); never heard as a
   // draw; the data's condition is the head
-  const rw = /^whenever you reveal an? (land|nonland|instant or sorcery) card this way,/i.exec(String(rec.a.text || '').trim());
-  if (rw && (!tr.condition || /^whenever you reveal an? (?:land|nonland|instant or sorcery) card this way$/i.test(String(tr.condition.text || '').trim()))) {
+  // (T326 Primitive Etchings: a creature card)
+  const rw = /^whenever you reveal an? (land|nonland|instant or sorcery|creature) card this way,/i.exec(String(rec.a.text || '').trim());
+  if (rw && (!tr.condition || /^whenever you reveal an? (?:land|nonland|instant or sorcery|creature) card this way$/i.test(String(tr.condition.text || '').trim()))) {
     const r0 = { revealWay: lc(rw[1]), whose: 'none', condRead: !!tr.condition };
     Object.defineProperty(r0, 'key', { value: key, enumerable: false, configurable: true });
     Object.defineProperty(tr, 'rdDraw', { value: r0, enumerable: false, configurable: true, writable: true });

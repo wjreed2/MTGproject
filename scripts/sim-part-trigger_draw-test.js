@@ -74,7 +74,8 @@ console.log('reader: wordings');
     ['Whenever you draw your first card during each of your draw steps, draw a card.', { whose: 'you', onlyDS: true }],
   ];
   for (const [text, want] of cases) { const rd = R(text); const ok = !rd.unread && Object.keys(want).every(k => JSON.stringify(rd[k]) === JSON.stringify(want[k])); check(`"${text.slice(0, 80)}" -> ${JSON.stringify(want)}`, ok, rd); }
-  check('"you reveal a creature card this way" -> unread (tail)', !!R('Whenever you reveal a creature card this way, draw a card.').unread);
+  // (T326: "a creature card" reads now, Primitive Etchings, with its static "Reveal the first card you draw each turn"; the tail stays proven on a kind with no reading)
+  check('"you reveal an artifact card this way" -> unread (tail)', !!R('Whenever you reveal an artifact card this way, draw a card.').unread);
 }
 
 function act(t, g, o, a) {

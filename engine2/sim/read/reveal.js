@@ -370,7 +370,8 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Keranos, God of Storms): "Reveal the first card you draw on each of your turns": Game#draw reveals it and runs the
   // card's "whenever you reveal a … card this way" (read/trigger_draw.js revealWay)
   if (/^reveal the first card you draw on each of your turns$/.test(w) && a && !a.trigger) return set('static', { what: 'first_draw', yourTurn: true, pub: true });
-  if (/^you may reveal the first card you draw each turn as you draw it$/.test(w) && a && !a.trigger) return set('static', { what: 'first_draw', pub: true });   // (T326: God-Eternal Kefnet, any turn, optional)
+  if (/^you may reveal the first card you draw each turn as you draw it$/.test(w) && a && !a.trigger) return set('static', { what: 'first_draw', pub: true });
+  if (/^reveal the first card you draw each turn$/.test(w) && a && !a.trigger) return set('static', { what: 'first_draw', pub: true });   // T326 (Primitive Etchings: any turn, always)   // (T326: God-Eternal Kefnet, any turn, optional)
   // information only
   if (/^(?:you may )?look at the top card of your library (?:at )?any time$/.test(w)) return set('static', { what: 'top_any_time', pub: false });
   // T326 (Lens of Clarity): "… and at face-down creatures you don't control any time": information only (the pilot never reasons

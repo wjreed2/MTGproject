@@ -310,6 +310,7 @@ function readSentence(s0, rest) {
     if (!out.redirect || !setTo(m[2]) || !setFrom(m[3] || '')) return fail();
     // T326: "… by target unblocked creature is dealt to its controller instead" (Mirror Strike): "its" is that source's
     if (out.redirect === 'host_ctl' && m[4] === 'its controller' && out.from && out.from.target) out.redirect = 'source_ctl';
+    if (m[4] === 'another target creature') out.redirectOther = true;   // T326 (Kor Chant): not the protected one, as Carom
     return noTail() ? out : null;
   }
   // T326 (Blood of the Martyr): "if damage would be dealt to any creature, you may have that damage dealt to you instead" (the shield's

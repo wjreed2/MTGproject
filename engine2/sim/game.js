@@ -981,7 +981,7 @@ class Game {
     if (r.tokenMult > 64 || r.proliferateMult > 8) this.skip('(kernel)', 'token/counter/proliferate multiplier capped (64/64/8)');
     r.tokenMult = Math.min(r.tokenMult, 64); r.creatureTokenMult = Math.min(r.creatureTokenMult, 64); r.proliferateMult = Math.min(r.proliferateMult, 8);
     // T178: a turn-long "you may play cards from the top of your library" an ability made (Gwenom: effects.js top_turn)
-    if (this.topTurn && this.topTurn.key === (this.table ? this.table.turnId() : this.turnKey)) { const tt = this.topTurn; r.castFrom.push({ kind: 'cast_from', zone: 'library', lands: tt.lands, words: null, life: tt.life, src: tt.src || { def: { name: 'top' }, used: {} }, id: 'topTurn', test: () => true, objTest: null, landTest: null }); if (tt.lands) r.landsFromTop = true; }
+    if (this.topTurn && this.topTurn.key === (this.table ? this.table.turnId() : this.turnKey) && (!this.topTurn.card || this.you.library[0] === this.topTurn.card)) { const tt = this.topTurn; r.castFrom.push({ kind: 'cast_from', zone: 'library', lands: tt.lands, words: null, life: tt.life, free: !!tt.free, src: tt.src || { def: { name: 'top' }, used: {} }, id: 'topTurn', test: () => true, objTest: tt.card ? (o => o === tt.card) : null, landTest: null }); if (tt.lands && !tt.card) r.landsFromTop = true; if (tt.lands && tt.card) (r.topLandTests = r.topLandTests || []).push(() => this.you.library[0] === tt.card && !!tt.card.def.isLand); }   // (T326 Temporal Aperture: that card only)
     return r;
   }
   /**
@@ -2447,9 +2447,9 @@ class Game {
       // way, …" (read/reveal.js static first_draw; read/trigger_draw.js revealWay): revealed as it is drawn, the matching trigger queued
       if (!(opts && opts.silent) && this.you.drawnThisTurn === 1 && c.zone === 'hand') for (const o of this.bf) {
         if (o.zone !== 'battlefield' || o.phasedOut) continue;
-        const fd = (o.def.statics || []).flatMap(r => r.a.effects || []).map(e => e && e.op === 'reveal' ? /^(you may )?reveal the first card you draw (on each of your turns|each turn as you draw it)\.?$/i.exec(String(e.text || '').trim()) : null).find(Boolean);
+        const fd = (o.def.statics || []).flatMap(r => r.a.effects || []).map(e => e && e.op === 'reveal' ? /^(you may )?reveal the first card you draw (on each of your turns|each turn as you draw it|each turn)\.?$/i.exec(String(e.text || '').trim()) : null).find(Boolean);
         if (!fd || (/your turns/i.test(fd[2]) && this.table && this.table.active !== this)) continue;
-        const fits = rw => rw === 'land' ? !!c.def.isLand : rw === 'nonland' ? !c.def.isLand : c.def.types.has('instant') || c.def.types.has('sorcery');
+        const fits = rw => rw === 'land' ? !!c.def.isLand : rw === 'nonland' ? !c.def.isLand : rw === 'creature' ? c.def.types.has('creature') : c.def.types.has('instant') || c.def.types.has('sorcery');   // (T326 Primitive Etchings: creature)
         const recs = (o.def.triggers || []).filter(rec => !rec.keyword && rec.a.trigger && rec.a.trigger.event === 'draw' && TDR.read(rec, o.def).revealWay);
         if (fd[1] && !(recs.some(rec => fits(TDR.read(rec, o.def).revealWay)) && (!this.pilot.chooseMay || this.isHuman === false || this.pilot.chooseMay(this, { src: o }, 'reveal ' + c.def.name)))) continue;   // (Kefnet: "you may": the AI reveals when it sets off a trigger)
         this.revealed([c], 'hand'); this.note(`    ${o.def.name}: reveals ${c.def.name}, the first card drawn this turn`);
