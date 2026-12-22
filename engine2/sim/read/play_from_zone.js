@@ -146,6 +146,10 @@ function exiledWithRead(e, w, at, def, a, from, rd) {
   // (e)
   { const m = /\byou may cast up to (one|two|three|four|five) spells from among face-up cards your opponents own from exile without paying their mana costs\.?$/.exec(A);
     if (m && /^(?:you may )?cast up to [a-z]+ spells without paying their mana costs$/.test(W)) { Object.assign(rd, { form: 'cast_now', pool: 'opp_exile', free: true, max: { one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]], faceUp: true }); return true; } }
+  // c5c34c (Living Lore): "Whenever this creature deals combat damage, you may sacrifice it. If you do, you may cast the exiled card without
+  // paying its mana cost.": the card its "As this creature enters, exile …" replacement exiled with it (read/exile.js marks), from wherever it is now
+  if (/^you may cast the exiled card without paying its mana cost$/.test(W) && /^whenever (?:this creature|~) deals combat damage, you may sacrifice it\. if you do, you may cast the exiled card without paying its mana cost\.?$/.test(A) && !e.duration
+    && def && (def.replacements || []).some(r => r && r.a && r.a.replaces && r.a.replaces.event === 'etb' && (r.a.effects || []).some(x => x && x.op === 'exile' && x.zone_from === 'graveyard'))) { Object.assign(rd, { form: 'cast_now', pool: 'exiled_with', free: true, max: 1, types: null }); return true; }
   // (c): only with nothing named before it in its own ability, and only on a card whose exiles are linked to it
   if (!nothingNamedBefore(a, e) || !linkedExiles(def) || e.duration) return false;
   const cond = new RegExp('\\bif (?:there are (?:([a-z]+|\\d+) or more )?cards|a card is) exiled with (?:it|' + REF + '),').test(A);
@@ -275,6 +279,10 @@ function classify(e, rd, w, at, def, a) {
   // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will, Magus of the Will, Gaea's
   // Will): every card there this turn, lands with the land play, spells for their costs as their types allow (gy_turn_all)
   if (from === 'graveyard' && /^until end of turn, you may play lands and cast spells from your graveyard\.?$/.test(w)) { rd.form = 'gy_turn_all'; rd.dur = 'turn'; return; }
+  // c5c34c (Bösium Strip): "Until end of turn, you may cast instant and sorcery spells from the top of your graveyard. If a spell cast this
+  // way would be put into a graveyard, exile it instead.": the top card only (the last put there), if an instant or sorcery, for its cost,
+  // exiled after (Game#castFromOptions gyTopTurn; the replacement sibling is this reading's: read/replacement.js 'gy_top_exile')
+  if (from === 'graveyard' && !rd.free && /^until end of turn, you may cast instant and sorcery spells from the top of your graveyard\.?$/.test(w) && def && (def.replacements || []).some(r => r && r.a && /^if a spell cast this way would be put into a graveyard, exile it instead\.?$/i.test(String(r.a.text || '').trim()))) { rd.form = 'gy_turn_all'; rd.dur = 'turn'; rd.spellsOnly = true; rd.gyTop = true; return; }
   if (from === 'graveyard' && !rd.free && /^you may cast spells from your graveyard this turn\.?$/.test(w)) { rd.form = 'gy_turn_all'; rd.dur = 'turn'; rd.spellsOnly = true; return; }   // trip3 (Forgotten Cellar): spells only (Game#castFromOptions gyAllTurn; no land play, Game#gyLands gyAllLands)
   // T178: "Whenever ~ attacks, until end of turn, you may look at the top card of your library any time and you may play cards from
   // the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost."
@@ -455,6 +463,9 @@ function classify(e, rd, w, at, def, a) {
   // e2 (Zoyowa's Justice): "The owner of target … shuffles it into their library. Then that player discovers X, where X is its mana
   // value": the owner discovers (effects.js runList discover in that player's game), X the shuffled card's mana value
   if (/^then that player discovers x, where x is its mana value$/.test(w) && a && (a.effects || []).some(x => x && x.op === 'tuck' && /^the owner of target [^.]+ shuffles it into their library$/i.test(String(x.text || '').trim().replace(/\.$/, '')))) { rd.form = 'by'; rd.by = 'discover'; rd.n = 'x'; rd.nOf = 'tucked_mv'; rd.who = 'tucked_owner'; return; }
+  // c5c34c (Swindler's Scheme): "… counter that spell and that opponent may cast the revealed card without paying its mana cost": the
+  // card revealed from your library, cast free now by the opponent whose spell set it off (effects.js 'scheme_cast', a stand-in)
+  if (/^that opponent may cast the revealed card without paying its mana cost$/.test(w) && a && /^whenever an opponent casts a spell from their hand, you may reveal the top card of your library\. if it shares a card type with that spell, counter that spell and that opponent may cast the revealed card without paying its mana cost\.?$/.test(String(a.text || '').toLowerCase().replace(/\s+/g, ' ').trim())) { rd.form = 'scheme_cast'; rd.free = true; return; }
   if (/^that opponent may cast the exiled card without paying its mana cost$/.test(w) && a && require('./exile').ALLURE.test(String(a.text || '').toLowerCase().replace(/\s+/g, ' ').trim())) { rd.form = 'allure_cast'; rd.free = true; return; }   // T326 (Allure of the Unknown: read/exile.js 'allure')
   // T326 (Invasion of Alara): "exile cards … until you exile two nonland cards with mana value 4 or less. You may cast one of those two
   // cards without paying its mana cost.": one of the two the exile stopped on (rd.fromHits: effects.js castNow, ctx.untilHits)
@@ -686,6 +697,11 @@ function classify(e, rd, w, at, def, a) {
     const kinds = pm ? [pm[1], pm[2]].filter(Boolean).map(k => k.split(' ')) : null, TY = ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'];
     if (pm && i > 0 && l.slice(0, i).some(x => x && x.op === 'exile') && /\bexile the top \w+ cards of your library\. you may cast an? [a-z ]+ spell from among them\./.test(at) && kinds.every(ws => ws.every(x => TY.includes(x) || require('../subtypes.json').some(y => String(y).toLowerCase() === x)))) {
       rd.form = 'cast_now'; rd.pool = 'seen'; rd.max = 1; rd.paid = true; rd.paidKinds = kinds; return; } }
+  // c5c34c (Captain Benjamin Sisko): "Exile the top five cards of your library. You may cast any number of spells with mana value less
+  // than or equal to <amount> from among those cards without paying their mana costs.": the exiled cards now, free, each under the cap
+  { const sk = from === 'exile' && rd.free && /^you may cast any number of spells with mana value less than or equal to (.+?) from among those cards without paying their mana costs$/.exec(w);
+    const am = sk && /\bexile the top \w+ cards of your library\. you may cast any number of spells\b/.test(at) ? mvAmt(sk, def) : null;
+    if (am) { rd.form = 'cast_now'; rd.pool = 'seen'; rd.max = Infinity; rd.mvCap = 'amt'; rd.mvAmt = am; rd.types = null; return; } }
   if (from === 'library' && rd.free && /from among them/.test(w)) {
     rd.form = 'cast_now'; rd.pool = 'seen'; rd.max = /\bany number of\b/.test(w) ? Infinity : 1;
     if (/^you may cast an instant or sorcery spell from among them without paying its mana cost$/.test(w) && /\bspell mastery — if there are two or more instant and\/or sorcery cards in your graveyard, you may cast up to two instant and\/or sorcery spells from among the revealed cards instead of one\b/.test(lc(def && def.text || ''))) { rd.moreIf = 'if there are two or more instant and/or sorcery cards in your graveyard'; rd.moreN = 2; }

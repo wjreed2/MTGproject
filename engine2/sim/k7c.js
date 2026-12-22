@@ -245,6 +245,10 @@ const VERIFIED = new Set([
   "Gorm the Great",
   // T326: squad paid once (the data files its reminder as a kicker, read/cost.js), miracle, flying, vigilance: scripts/sim-part-t326-test.js (person and AI)
   "Zephyrim",
+  // c5c34c: partner with Jenny Flint (person and AI), must be blocked, a Clue and a Food for a creature it damaged that dies: scripts/sim-part-c5-test.js
+  "Madame Vastra",
+  // c5c34c: partner with Nikara (person and AI), exiles another creature until it leaves, its power in +1/+1 counters: scripts/sim-part-c5-test.js
+  "Yannik, Scavenging Sentinel",
 ]);
 const KEYS = ['fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with'];
 function audit(def) {

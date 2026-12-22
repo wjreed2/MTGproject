@@ -213,7 +213,9 @@ function lineUnread(def, word, line) {
   // (read/trigger_gains_ability_word_bonus.js unlocksRoom; Game#unlock emits it)
   if (word === 'eerie' && /\band whenever you fully unlock a room\b/i.test(body) && !(def.triggers || []).some(r => AWB.unlocksRoom(r))) return 'eerie: the unlock head is not read: ' + body.slice(0, 80);
   // P53c converge (the colours of mana spent: filter.js quantity, Game#settleSpent obj.spentAs): the amount must be the form it counts
-  if (word === 'converge' && !CONVERGE.test(body)) return 'converge: ' + body.slice(0, 80);
+  // (c5c34c Sundering Archaic: the target's "with mana value less than or equal to the number of colors of mana spent to cast this creature",
+  // filter.js eats it against the permanent's own spentAs)
+  if (word === 'converge' && !CONVERGE.test(body) && !/\bwith mana value less than or equal to the number of colou?rs of mana spent to cast this creature\b/i.test(body)) return 'converge: ' + body.slice(0, 80);
   // P53c strive (an additional cost per target beyond the first: Game#castable striveCost over def.additional)
   if (word === 'strive' && !(striveOf(def) && STRIVE.test(body))) return 'strive: ' + body.slice(0, 80);
   if (word === 'strive') {   // the targets paid for: only the ops that count ctx.src.striveTargets (effects.js removal, put_counter)
@@ -304,7 +306,7 @@ function lineUnread(def, word, line) {
   }
   // POOLB chroma: only the two counts filter.js quantity reads (mana symbols of a colour in the mana costs of permanents you
   // control / of cards in your graveyard); 'in its mana cost' (per object), 'the revealed cards', 'the sacrificed creature' are unread
-  if (word === 'chroma' && !/\b(?:the number of|for each) (?:white|blue|black|red|green) mana symbols? in the mana costs? of (?:permanents you control|cards in your graveyard|the revealed cards)\b/i.test(body)) return 'chroma: ' + body.slice(0, 80);
+  if (word === 'chroma' && !/\b(?:the number of|for each) (?:white|blue|black|red|green) mana symbols? in the mana costs? of (?:permanents you control|cards in your graveyard|the revealed cards)\b/i.test(body) && !/^each creature you control gets \+1\/\+1 for each (?:white|blue|black|red|green) mana symbol in its mana cost\.?$/i.test(body.trim())) return 'chroma: ' + body.slice(0, 80);
   if (word === 'fathomless descent' && !/\bthe number of permanent cards in your graveyard\b/i.test(body)) return 'fathomless descent: ' + body.slice(0, 80);
   // a static pump whose X the layers cannot count (Game#statics records 'static pump with a formula' only while playing: Song of
   // Stupefaction's 'Enchanted permanent gets -X/-0'): unread here so the lock sees it (T85: read/amount.js defineX now writes

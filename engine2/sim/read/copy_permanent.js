@@ -260,6 +260,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   // the duration first, and the target's "that crewed it this turn" (filter.js, Game#crew crewersTurn) left to the target's own filter
   { let lead = false; let bt = t.replace(/^\{[^:]*:\s*/, '').replace(/^(?:[^:]*: )/, '');
     if (/^until end of turn, this vehicle becomes a copy of target /.test(bt)) { bt = bt.replace(/^until end of turn, /, ''); lead = true; }
+    // c5c34c (Tilonalli's Skinshifter): "Whenever this creature attacks, it becomes a copy of another target nonlegendary attacking
+    // creature until end of turn.": the attack trigger's head set aside; "attacking" is the target's own filter word (filter.js)
+    if (a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'attack' && (!bt || /^whenever this creature attacks, it becomes a copy\b/.test(bt)) && /^whenever this creature attacks, it becomes a copy of another target nonlegendary attacking creature until end of turn\.?$/.test(aw)) bt = 'it becomes a copy of another target nonlegendary creature until end of turn';
     if (/ that crewed it this turn(?=,|$)/.test(bt) && e.target && /\bthat crewed it this turn$/.test(lc((e.target.object || {}).text || ''))) bt = bt.replace(/ that crewed it this turn(?=,|$)/, '');
     const b = /^(?:you may have )?(?:this (?:creature|artifact|land|enchantment|vehicle)|it|~)(?: become|( becomes)) a copy of (another )?target ((?:non[a-z]+ )?(?:[a-z]+(?:, | or |, or ))*[a-z]+)( you control)?( until end of turn)?(?:, except (.+))?$/.exec(bt);
     if (b && e.target && e.target.n_targets) {
@@ -302,6 +305,19 @@ function read(e, a, def, where, ptext, prev, effs) {
       if (bt[7]) { const x = CT.exceptOf(bt[7]); if (x.unread || Object.keys(x).some(k => !['addTypes', 'notLegendary', 'kw'].includes(k))) return unread('becomes a copy, except: ' + bt[7]); rd.except = x; }
       return rd;
     } }
+  // c5c34c (Volrath's Shapeshifter): "As long as the top card of your graveyard is a creature card, this creature has the full text of that
+  // card and has the text "{2}: Discard a card."": Game#gyTopShapes keeps it a copy of that card (its "{2}: Discard a card." added) while
+  // it is the top one (copy-fx.js until.gyTop); the data's condition is that duration
+  if (/^this creature has the full text of that card$/.test(t) && a && a.kind === 'static' && e.condition && /^as long as the top card of your graveyard is a creature card$/i.test(String(e.condition.text || '').trim())) { rd.form = 'gy_top_text'; rd.condRead = true; return rd; }
+  // c5c34c (Olag, Ludevic's Hubris): "As this creature transforms into Olag, it becomes a copy of a creature card exiled with it, except its
+  // name is Olag, …, it's 4/4, and it's a legendary blue and black Zombie in addition to its other colors and types": as it turns up
+  // (Game#transform), a copy of one of the cards exiled with it (effects.js clone 'become_exiled')
+  { const bx = /^it becomes a copy of a creature card exiled with it, except (.+)$/.exec(t);
+    if (bx && a && a.kind === 'replacement' && /^as (?:this creature|~) transforms into /.test(aw)) {
+      const x = CT.exceptOf(bx[1]); if (x.unread) return unread('becomes a copy, except: ' + bx[1]);
+      if (x.addSubs && x.addSubs.includes('legendary')) { x.addSubs = x.addSubs.filter(y => y !== 'legendary'); if (!x.addSubs.length) delete x.addSubs; x.legendary = true; }
+      if (Object.keys(x).some(k => !['name', 'pt', 'addColors', 'addSubs', 'legendary'].includes(k))) return unread('becomes a copy, except: ' + bx[1]);
+      rd.form = 'become_exiled'; rd.except = x; return rd; } }
   // ── T11: the wider "becomes a copy" family (707.2 on itself): the ability's own words when the effect has none (Thespian's
   //    Stage), the card's name as the subject (Irma, Gogo, Sarkhan), "up to one other target", a card in your graveyard
   //    (Shifting Woodland; "with mana value X": Likeness Looter), "a copy of it" (the trigger's object: Sarkhan; the effect's own
