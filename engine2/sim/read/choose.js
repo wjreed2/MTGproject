@@ -184,7 +184,10 @@ function readWords(w, e, a, def) {
   if (/^(?:then )?(?:you may )?put an? (?:name |art |ability )?sticker on (?:(?:a|target|another) [a-z ,-]+?|it)$/.test(w)) return { form: 'sticker' };
   // T326 (Takklemaggot): "When enchanted creature dies, that creature's controller chooses a creature that this card could enchant.": that
   // player picks one (not a target; effects.js choose 'takkle_host'), the host of the return after it ("attached to that creature")
-  if (/^that creature'?s controller chooses a creature that this card could enchant$/.test(w)) return { form: 'takkle_host' };   // ("on it": _____-o-saurus)
+  if (/^that creature'?s controller chooses a creature that this card could enchant$/.test(w)) return { form: 'takkle_host' };
+  // T326 (Disciple of Caelus Nin): "starting with you, each player chooses up to five permanents they control": each keeps that many (effects.js
+  // choose 'keep_n': ctx.keptChosen, the phase_out after it)
+  { const km = /^starting with you, each player chooses up to (one|two|three|four|five) permanents they control$/.exec(w); if (km) return { form: 'keep_n', n: { one: 1, two: 2, three: 3, four: 4, five: 5 }[km[1]] }; }   // ("on it": _____-o-saurus)
   // T326 (Puca's Eye): "draw a card, then choose a color" filed as the choice's words: the draw is its own step
   if (/^draw (?:a|one|two|three) cards?, then choose /.test(w) && ((a && a.effects) || []).some(x => x && x.op === 'draw')) return readWords(w.replace(/^draw [^,]+, then /, ''), e, a, def);
   // T326 (Spellbook Seeker): "This creature enters prepared." filed as a choice holding its reminder ("…: while it's prepared, you may

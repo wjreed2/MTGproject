@@ -88,6 +88,10 @@ function readWords(e, s, def, a) {
   // phase in.": they stay out through that player's untap steps until your next turn has begun (rd.until 'after_next_turn':
   // effects.js phaseUntil.seq, Game#untapPhasing waits)
   const afterNext = /^each creature target opponent controls phases out$/.test(body) && TEF.test(at.trim());   // e2 (Out of Time): read below
+  // T326 (Disciple of Caelus Nin): "Starting with you, each player chooses up to five permanents they control. All permanents other than
+  // this creature that weren't chosen this way phase out.": every permanent but this one and those the choice kept (effects.js
+  // phase_out 'unchosen': ctx.keptChosen, read/choose.js keep_n); "Permanents can't phase in" is its static (Game#phaseIn)
+  if (/^all permanents other than (?:this creature|~) that weren'?t chosen this way phase out$/.test(body) && /\beach player chooses up to (?:one|two|three|four|five) permanents they control\b/.test(at)) return { what: 'unchosen' };
   if (!untapThose && !afterNext) for (const re of UNREAD) if (re.test(body)) return { unread: s };
   // e2 (The Phasing of Zhalfir): "Another target nonland permanent phases out. It can't phase in for as long as you control this
   // Saga.": it stays phased out while this permanent's controller keeps it on the battlefield (rd.until 'source_held': Game#untapPhasing
