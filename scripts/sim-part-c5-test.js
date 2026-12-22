@@ -4690,5 +4690,21 @@ row("Custodi Soulcaller and Hill Giant both attack op (one player): Runeclaw Bea
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Benevolent Unicorn: if a spell would deal damage to a permanent or player, it deals that much damage minus 1 instead");
+row("Benevolent Unicorn: my Shock at op deals 1; op's Shock at my Hill Giant deals 1; op's Hill Giant's combat damage is not cut", () => {
+  const H = mk({ me: ['Benevolent Unicorn', 'Shock', 'Hill Giant', 'Mountain x20'], op: ['Shock', 'Hill Giant', 'Mountain x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('me:Benevolent Unicorn'); const mhg = H.put('me:Hill Giant'); const ohg = H.put('op:Hill Giant'); ohg.sick = false; myTurn(H);
+  let l0 = op.you.life; H.cast('me:Shock', { pool: ['R'], aim: 'player:op' });
+  check('my Shock: op lost 1', l0 - op.you.life === 1, [l0 - op.you.life, H.log(/Shock|damage/, 4)]);
+  H.cast('op:Shock', { pool: ['R'], aim: mhg });
+  check("op's Shock: my Hill Giant has 1 damage", (mhg.damage || 0) === 1 && mhg.zone === 'battlefield', [mhg.damage, mhg.zone]);
+  l0 = g.you.life; mhg.tapped = true;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: {} } });
+  check('combat: I lost 3', l0 - g.you.life === 3, [l0 - g.you.life, H.log(/Giant|damage/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

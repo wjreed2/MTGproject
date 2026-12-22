@@ -506,6 +506,7 @@ function modOf(e, a, W, def) {
     else if (/\btriple\b|\bthree times\b/.test(amt)) mod.mult = 3;
     else if (/\bdouble\b|\btwice\b/.test(amt)) mod.mult = 2;
     else if ((m = /that (?:much )?damage plus (\d+|one|two|three)\b/.exec(amt))) mod.add = numOf(m[1]);
+    else if ((m = /^it deals that much damage minus (\d+|one|two|three) to that permanent or player instead$/.exec(amt))) mod.add = -numOf(m[1]);   // c5 (Benevolent Unicorn: Game#modDamage, never below 0)
     else if (/that much damage plus x, where x is [^.]*'s power/.test(amt)) mod.addPower = true;
     else if (/^it deals that much damage plus x instead$/.test(amt) && /^\{x\}/.test(lc(a && a.text))) mod.addX = true;   // e2 (Taii Wakeen): the X paid to activate it (effects.js damage 'replace')
     else if ((m = /that much damage plus an amount of damage equal to the number of ([a-z+\/-]+) counters on (?:this (?:enchantment|artifact|creature|permanent)|~)(?: instead)?$/.exec(amt))) mod.addCtr = m[1];   // T97 (Fated Firepower)
