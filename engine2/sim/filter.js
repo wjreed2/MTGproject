@@ -426,7 +426,7 @@ function interpretText(text) {
   // spell before its cast triggers; the table resets them every turn)
   eat(/\b(?:a player'?s|their|your) first instant or sorcery spell each turn\b/g, (g, o) => (o.def.types.has('instant') || o.def.types.has('sorcery')) && ((o.home || g).you.instSorcSpellsThisTurn || 0) === 1);
   // (Nev, the Practical Dean: "your first spell with {X} in its mana cost each turn": the castLog's X spells this turn, this the first)
-  eat(/\b(?:a player'?s|their|your) first spell with \{x\} in its mana cost each turn\b/g, (g, o) => { if (!(o.def.cost && o.def.cost.x)) return false; const L = ((o.home || g).you.castLog || []).filter(c => c.def && c.def.cost && c.def.cost.x); return L.length === 1 && (!L[0].obj || L[0].obj === o); });
+  eat(/\b(?:(?:a player'?s|their|your) )?first spell with \{x\} in its mana cost(?: each turn)?\b/g, (g, o) => { if (!(o.def.cost && o.def.cost.x)) return false; const L = ((o.home || g).you.castLog || []).filter(c => c.def && c.def.cost && c.def.cost.x); return L.length === 1 && (!L[0].obj || L[0].obj === o); });
   eat(/\b(?:a player'?s|their|your) second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);
   eat(/\b(?:a player'?s|their|your) first spell during each opponent'?s turn\b/g, (g, o) => { const h = o.home || g, T = g.table; return !!T && T.active !== h && (h.you.spellsThisTurn || 0) === 1; });
   // T311 (Let the Galaxy Burn): "that didn't enter this turn" (Game obj.enteredTurn, as "that entered this turn")
@@ -1911,7 +1911,9 @@ function turnTally(g, r, ctx) {
   if (r.whose === 'you') hs = [g];
   else if (r.whose === 'opps') hs = opps;
   else if (r.whose === 'each') hs = all;
-  else { const p = ctx && ctx.tpNow; const h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; if (!h) return null; hs = [h]; }
+  // c5c34c (Magebane Lizard "whenever a player casts a noncreature spell … to that player equal to the number of noncreature spells
+  // they've cast this turn"): a spell its own controller cast names that player as the event's 'you' (no evt.opp)
+  else { const p = ctx && ctx.tpNow, ev = ctx && ctx.evt; const h = p ? (p.self ? g : p.opp && p.opp.game) : ev && (ev.opp ? ev.opp.game : r.tally === 'spells' && ev.controller === 'you' && ev.obj && (ev.obj.home || g) === g ? g : null); if (!h) return null; hs = [h]; }
   const per = h => {
     if (r.tally === 'lost') return h.lostThisTurn();
     if (r.tally === 'drawn') return h.you.drawnThisTurn || 0;

@@ -7892,5 +7892,15 @@ row("Iron Man attacks: a Treasure, it sacrifices the Treasure (mv 0): finds Sol 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Magebane Lizard: its own controller casts two noncreature spells: it takes 1, then 2 (that player is the caster)", () => {
+  const H = mk({ me: ['Magebane Lizard', 'Lightning Bolt', 'Shock', 'Mountain x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); H.put('me:Magebane Lizard');
+  H.put('me:Shock', 'hand'); H.cast('me:Shock', { pool: ['R'], aim: 'player:op2', keepTurn: true }); H.settle();
+  check('first noncreature spell: I take 1', g.you.life === 39, [g.you.life, H.log(/Magebane|damage/i, 4)]);
+  H.put('me:Lightning Bolt', 'hand'); H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'player:op2', keepTurn: true }); H.settle();
+  check('second: I take 2 more', g.you.life === 37, [g.you.life, H.log(/Magebane|damage/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
