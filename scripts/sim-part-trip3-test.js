@@ -4294,6 +4294,21 @@ row("Case of the Gorgon's Kiss", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("The Blackstaff of Waterdeep: {1}{U}, {T}: another nontoken artifact you control is a 4/4 artifact creature while it stays tapped");
+row('The Blackstaff of Waterdeep', () => {
+  const H = mk({ me: ['The Blackstaff of Waterdeep', 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:The Blackstaff of Waterdeep', 'battlefield'); H.put('me:Sol Ring', 'battlefield');
+  const bs = g.bf.find(o => o.def.name === 'The Blackstaff of Waterdeep'), sr = g.bf.find(o => o.def.name === 'Sol Ring');
+  H.turn('me', { main1: () => { H.activate('me:The Blackstaff of Waterdeep', 0, { pool: ['U', 'U'], aim: sr, keepTurn: true }); H.settle(); } });
+  const c = g.chars(sr);
+  check('Sol Ring is a 4/4 artifact creature while the Blackstaff is tapped', bs.tapped && g.isCreature(sr) && c.power === 4 && c.toughness === 4, [bs.tapped, g.isCreature(sr), c.power, c.toughness, H.log(/Blackstaff|Sol Ring/i, 5)]);
+  check('the Blackstaff itself is not animated', !g.isCreature(bs), null);
+  bs.tapped = false; g.dirty();
+  check('the Blackstaff untapped: Sol Ring is no longer a creature', !g.isCreature(sr), g.chars(sr));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
