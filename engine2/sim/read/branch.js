@@ -139,6 +139,14 @@ const READ = [
   [/^escapes$/, () => ({ k: 'paid', what: 'escaped', neg: false })],
   // c5c34c (Visions of Ruin): "when cast via flashback" (a cost cut "to cast this way"): cast from the graveyard (filter.js via_gy)
   [/^when cast via flashback$/, () => ({ k: 'via_gy' })],
+  // c5c34c (Carnage, Crimson Chaos: mayhem's "if you discarded this card this turn", Game#discard obj.discardKey)
+  [/^if you discarded this card this turn$/, () => ({ k: 'discarded_self' })],
+  // c5c34c (Frodo Baggins): "as long as Frodo Baggins is your Ring-bearer" (g.ringBearer, filter.js ring_bearer)
+  [/^as long as (?:this creature|~|[a-z][a-z' ,-]*?) is your ring-bearer$/, () => ({ k: 'ring_bearer' })],
+  // c5c34c (Lost Monarch of Ifnir): "if a player was dealt combat damage by a Zombie this turn" (Game#damage cdmgTo on the creatures
+  // still on the battlefield: one that left since is not counted)
+  [/^if a player was dealt combat damage by an? ([a-z]+) this turn$/, m => ({ k: 'cdmg_by_sub', sub: m[1] })],
+  [/^if a creature or planeswalker an opponent controlled was dealt excess damage this turn$/, () => ({ k: 'opp_excess_turn' })],   // c5c34c (Rith: Game#damage excessSeats)
   // c5c34c (Deathbringer Regent): "if you cast it from your hand and there are five or more other creatures on the battlefield"
   [/^if you cast it from your hand and there are (\w+) or more other creatures on the battlefield$/, m => (num(m[1]) == null ? null : { k: 'cast_hand_bf', n: num(m[1]) })],
   // e3 (Evil's Thrall): "if you control a Villain with greater mana value than that creature": a permanent of that subtype you control
@@ -1881,7 +1889,7 @@ const FLOW = [
   [/^as long as this card is in your graveyard\b/i, true],   // 36 (game.js)
   [/^unless you tap an untapped ((?:permanent|creature|land|artifact)(?: or (?:creature|land|artifact))?) you control$/i, true],   // 37 (effects.js: Command Bridge; T249 "artifact or land": Public Thoroughfare)
   [/^unless you waterbend \{\d+\}$/i, true],   // 38 (effects.js runList: Game#payWaterbend; T5, Waterbending Lesson)
-  [/^you may pay one or more \{e\}\. if you do$/i, true],   // 39 (effects.js runList: T326, Pia Nalaar, Chief Mechanic; ctx.energyPaid)
+  [/^you may pay (?:one or more|any amount of) \{e\}(?:\. if you do)?$/i, true],   // (c5c34c: Rampaging Aetherhood's data stops before "If you do"; Suppression Ray: "any amount of {E}")   // 39 (effects.js runList: T326, Pia Nalaar, Chief Mechanic; ctx.energyPaid)
   [/^when the (?:creature|permanent) (?:an opponent controls|you don'?t control) dies this turn(?:, (if you control your commander))?$/i, true],   // 40 (effects.js runList, as 27: T326, Fight for the Throne)
 ];
 /** FLOW pattern i's match on the condition's words (read once per condition, cond.rd.f). */

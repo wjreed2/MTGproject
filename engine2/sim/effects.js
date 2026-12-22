@@ -7633,7 +7633,10 @@ const OPS = {
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null && e.n && e.n.kind === 'x' && !e.n.formula) n = 0;       // X when it was not cast: 0 (107.3m)
     { const sy = !e.n && /^(?:then )?you get ((?:\{(?:tk|e)\})+)$/i.exec(String(e.text || '').trim().replace(/\.$/, '')); if (sy) n = sy[1].split('}').length - 1; }   // T326 (Stiltstrider: "you get {TK}{TK}" with no amount in the data: one per symbol)
-    if (rd.perObj && /^that creature'?s (?:power|toughness)$/i.test(String((e.n && e.n.formula) || '').trim())) n = 1;   // c5c34c (Canopy Gargantuan): each one's own, counted below (ctx.obj)
+    if (rd.perObj && /^that creature'?s (?:power|toughness)$/i.test(String((e.n && e.n.formula) || '').trim())) n = 1;
+    // c5c34c (The Motherlode, Excavator: "choose target opponent. You get … equal to the number of nonbasic lands that player controls"): the
+    // opponent the ability chose
+    if (n == null && !ctx.announcing && e.n && e.n.of && /\bthat player controls\b/i.test(String(e.n.of.text || '')) && ctx.tpPick) { const p = [...ctx.tpPick.values()].filter(x => x && x.opp).pop(); if (p) n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: p }), 1); }   // c5c34c (Canopy Gargantuan): each one's own, counted below (ctx.obj)
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
     // Blight N: that player puts N -1/-1 counters on a creature they control ("each opponent blights 1", High Perfect Morcant).
     if (rd.form === 'blight') {
@@ -17187,6 +17190,7 @@ function scryLike(g, e, ctx, away) {
     if (away === 'library') { const el = h.bf.find(o => o.def.rdReps && o.def.rdReps.scryDraw && !o.neutered && !o.phasedOut); if (el) { h.note(`    ${el.def.name}: draws ${n} instead of scrying`); h.draw(n); any = true; continue; } }
     const r = scryCards(h, n, away);
     if (away === 'graveyard' && h === g) ctx.wentToGy = [].concat(ctx.wentToGy || [], r.gone || []);   // T326 (Chandra, Chill of Compliance): "put into your graveyard this way"
+    if (h === g) ctx.keptTop = (ctx.keptTop || 0) + Math.max(0, n - (r.gone || []).length);   // c5c34c (Starving Revenant: "for each card you put on top of your library")
     { const k = h.table ? h.table.turnId() : h.turnKey; if (!h.scryTurn || h.scryTurn.k !== k) h.scryTurn = { k, scry: 0, surveil: 0 }; h.scryTurn[e.op] = (h.scryTurn[e.op] || 0) + 1; }   // T326 batch 11: "for the first time each turn" (Whispering Snitch: Game#_emit)
     h.emit('scry_or_surveil', Object.assign({ kind: e.op, n, bottom: away === 'library' ? r.gone.length : 0, gone: r.gone.length }, away === 'library' && r.gone.length ? { amount: r.gone.length } : {}));   // T93: amount = the cards put on the bottom ("exile that many": The Temporal Anchor, the only "that many" scry trigger)
     if (h !== g && h.flush) h.flush();
@@ -22416,7 +22420,7 @@ function runList0(g, list, ctx) {
       k = Math.max(0, Math.min(have, Math.floor(+k || 0)));
       if (k < 1) { ctx.prevDid = false; continue; }
       pc.energy = have - k; g.note(`    pays ${k} energy`); g.dirty();
-      ctx.energyPaid = k;
+      ctx.energyPaid = k; if ((e.sub || []).some(x => x && x.n && /^that many$/i.test(String(x.n.formula || '')))) ctx.amount = k;   // (c5c34c Rampaging Aetherhood: "put that many +1/+1 counters": the energy paid)
       e = Object.assign({}, e, { condition: null });
     }
     { const s0 = e.condition && !!RB.flow(e.condition, 15) && (e.sub || [])[0];

@@ -464,6 +464,8 @@ function family(s) {
   // T22: 'the amount of excess damage dealt to that creature this way' (Hell to Pay): what the damage before it dealt beyond
   // lethal (120.4a; effects.js ctx.excessDealt)
   if (/^(?:the amount of )?(?:the )?excess damage dealt to (?:that|the) creature this way$/.test(s)) return { what: 'count', count: 'excessWay', t22: true };
+  // c5c34c (Windswift Slice, Cramped Vents, Overwhelming Victory): "the amount of excess damage dealt this way", "the excess damage dealt this way"
+  if (/^(?:the amount of )?(?:the )?excess damage dealt this way$/.test(s)) return { what: 'count', count: 'excessWay', t22: true };
   // T22: 'for each card put into your graveyard this way' (Dihada: "put … into your hand and the rest into your graveyard"):
   // the cards the step before it put there (ctx.toGyWay)
   if (/^for each card put into your graveyard this way$/.test(s)) return { what: 'count', count: 'toGyWay', t22: true };

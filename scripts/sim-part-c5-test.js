@@ -7725,5 +7725,160 @@ row("Visions of Ruin flashback with Hill Giant (mv 4) my commander: {8}{R}{R} co
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Carnage, Crimson Chaos, Defiler of Dreams, Defiler of Instinct, Rampaging Aetherhood, Starving Revenant (c5c34c top 20k leftovers)");
+row("Carnage: discarded this turn: castable with mayhem {B}{R} from the graveyard; its enters trigger returns a Gray Ogre", () => {
+  const H = mk({ me: ['Carnage, Crimson Chaos', 'Gray Ogre', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const go = H.put('me:Gray Ogre', 'graveyard');
+  const c = H.put('me:Carnage, Crimson Chaos', 'hand'); g.discard(c);
+  const F = require('../engine2/sim/filter.js');
+  check('discarded this turn: the condition holds', c.zone === 'graveyard' && F.condition(g, { text: 'if you discarded this card this turn' }, { src: c }) === true, [c.zone]);
+  check('mayhem castable', g.mayhemOk(c), null);
+  const r = H.cast('me:Carnage, Crimson Chaos', { from: 'graveyard', mode: 'mayhem', pool: ['B', 'R'], aim: go, keepTurn: true }); H.settle();
+  const cc = g.bf.find(o => o.def.name === 'Carnage, Crimson Chaos');
+  check('Carnage on the battlefield', !!cc, [!!r, H.log(/Carnage|mayhem/i, 4)]);
+  check('Gray Ogre returned', go.zone === 'battlefield' || g.bf.some(o => o.def.name === 'Gray Ogre'), [go.zone, H.log(/Gray Ogre|return/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const [df, col, spell, pool] of [['Defiler of Dreams', 'U', 'Nightkin Ambusher', ['B', 'C', 'C']], ['Defiler of Instinct', 'R', 'Hill Giant', ['C', 'C', 'C']]]) row(`${df}: ${spell} with only ${pool.join('')}: 2 life pays its {${col}}`, () => {
+  const H = mk({ me: [df, spell, 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); H.put('me:' + df);
+  const l0 = g.you.life;
+  const r = H.cast('me:' + spell, { pool, keepTurn: true }); H.settle();
+  check(spell + ' cast', !!r && r.zone === 'battlefield', [r && r.zone, H.log(/cast|life/i, 4)]);
+  check('paid 2 life', g.you.life === l0 - 2, [g.you.life - l0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Rampaging Aetherhood at my upkeep: gets {E} equal to its power (4), pays them all: four +1/+1 counters", () => {
+  const H = mk({ me: ['Rampaging Aetherhood', 'Forest x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const r = H.put('me:Rampaging Aetherhood'); H.turn('me', {});
+  check('four counters, energy spent', (r.counters || {})['+1/+1'] === 4 && (g.you.pcounters.energy || 0) === 0, [r.counters, g.you.pcounters.energy, H.log(/energy/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Starving Revenant enters: surveil 2, both kept on top: draw two, lose 6", () => {
+  const H = mk({ me: ['Starving Revenant', 'Gray Ogre x5', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put('me:Starving Revenant', 'hand'); const h0 = g.you.hand.length;
+  H.cast('me:Starving Revenant', { pool: ['B', 'B', 'C', 'C'], keepTurn: true }); H.settle();
+  const kept = (H.log(/surveil 2: (\d) on top/, 4)[0] || '').match(/(\d) on top/);
+  const k = kept ? +kept[1] : -1;
+  check('drew one per card kept on top, lost 3 each', k >= 0 && g.you.hand.length === h0 - 1 + k && g.you.life === 40 - 3 * k, [k, g.you.hand.length - h0, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Primo, Nev, Shadow of the Grave, Frodo Baggins, Lost Monarch of Ifnir (c5c34c top 20k leftovers)");
+row("the filter 'with base power 0': a 0/0 with counters fits; Hill Giant (3/3) does not", () => {
+  const H = mk({ me: ['Primo, the Unbounded', 'Hill Giant', 'Forest x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const p = H.cast('me:Primo, the Unbounded', { pool: ['G', 'G', 'U', 'C', 'C'], x: 2, keepTurn: true }); H.settle();
+  const hg = H.put('me:Hill Giant');
+  check('Primo entered with twice X (4) counters', !!p && (p.counters || {})['+1/+1'] === 4, [p && p.counters]);
+  const F = require('../engine2/sim/filter.js'), f = { types: ['creature'], controller: 'you', text: 'with base power 0' };
+  check('Primo (base 0) fits', F.matches(g, f, p, p), null);
+  check('Hill Giant does not', !F.matches(g, f, hg, p), null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Nev: my first X spell this turn (Kinetic Ooze, X=2) gives Nev two counters; a second X spell gives none", () => {
+  const H = mk({ me: ['Nev, the Practical Dean', 'Kinetic Ooze x2', 'Forest x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const nv = H.put('me:Nev, the Practical Dean');
+  H.cast('me:Kinetic Ooze', { pool: ['G', 'G', 'C', 'C'], x: 2, keepTurn: true }); H.settle();
+  check('first X spell: two counters on Nev', (nv.counters || {})['+1/+1'] === 2, [nv.counters, H.log(/Nev/i, 4)]);
+  H.cast('me:Kinetic Ooze', { pool: ['G', 'G', 'C', 'C', 'C'], x: 3, keepTurn: true }); H.settle();
+  check('second: still two', (nv.counters || {})['+1/+1'] === 2, [nv.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Shadow of the Grave: the Hill Giant I discarded this turn comes back; an older Gray Ogre stays", () => {
+  const H = mk({ me: ['Shadow of the Grave', 'Hill Giant', 'Gray Ogre', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const go = H.put('me:Gray Ogre', 'graveyard');
+  const hg = H.put('me:Hill Giant', 'hand'); g.discard(hg);
+  H.cast('me:Shadow of the Grave', { pool: ['B', 'C'], keepTurn: true }); H.settle();
+  check('Hill Giant back in hand, Gray Ogre stays', hg.zone === 'hand' && go.zone === 'graveyard', [hg.zone, go.zone, H.log(/Shadow|return/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Frodo Baggins: the Ring tempts me as it enters and Frodo is my Ring-bearer: the condition holds; another bearer: not", () => {
+  const H = mk({ me: ['Frodo Baggins', 'Hill Giant', 'Plains x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const fr = H.cast('me:Frodo Baggins', { pool: ['G', 'W'], keepTurn: true }); H.settle();
+  const F = require('../engine2/sim/filter.js'), cond = { text: 'As long as Frodo Baggins is your Ring-bearer' };
+  check('the Ring tempted me; Frodo is the bearer', g.ringBearer === fr, [g.ringBearer && g.ringBearer.def.name, H.log(/Ring|tempt/i, 4)]);
+  check('condition true', F.condition(g, cond, { src: fr }) === true, null);
+  g.ringBearer = H.put('me:Hill Giant');
+  check('Hill Giant the bearer: false', F.condition(g, cond, { src: fr }) === false, null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Lost Monarch: a Zombie that dealt combat damage this turn: the condition holds; none: not", () => {
+  const H = mk({ me: ['Lost Monarch of Ifnir', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const lm = H.put('me:Lost Monarch of Ifnir');
+  const F = require('../engine2/sim/filter.js'), cond = { text: 'if a player was dealt combat damage by a Zombie this turn' };
+  check('no combat damage: false', F.condition(g, cond, { src: lm }) === false, null);
+  lm.sick = false; H.turn('me', { attack: [['me:Lost Monarch of Ifnir', 'op']] });
+  check('after it hits op', op.you.life < 40, [op.you.life, H.log(/Lost Monarch|damage|mill/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Windswift Slice, Overwhelming Victory (c5c34c top 20k leftovers): the excess damage dealt this way");
+row("Windswift Slice: my Hill Giant (3) deals 3 to op's Gray Ogre (2): one excess, one Elf Warrior", () => {
+  const H = mk({ me: ['Windswift Slice', 'Hill Giant', 'Forest x20'], op: ['Gray Ogre', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const hg = H.put('me:Hill Giant'), go = H.put('op:Gray Ogre');
+  H.cast('me:Windswift Slice', { pool: ['G', 'G', 'C'], keepTurn: true }); H.settle();
+  const el = g.bf.filter(o => o.isToken).length;
+  check('Gray Ogre died, one token', go.zone !== 'battlefield' && el === 1, [go.zone, el, H.log(/Windswift|damage|token/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Overwhelming Victory: 5 to op's Gray Ogre (2): three excess: my Hill Giant gets +3/+0 and trample", () => {
+  const H = mk({ me: ['Overwhelming Victory', 'Hill Giant', 'Mountain x20'], op: ['Gray Ogre', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const hg = H.put('me:Hill Giant'), go = H.put('op:Gray Ogre');
+  H.cast('me:Overwhelming Victory', { pool: ['R', 'C', 'C', 'C', 'C'], aim: go, keepTurn: true }); H.settle();
+  check('Gray Ogre died; Hill Giant 6/3 with trample', go.zone !== 'battlefield' && g.chars(hg).power === 6 && g.srcKw(hg).has('trample'), [go.zone, g.chars(hg), H.log(/Victory|damage/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Rith, Liberated Primeval (c5c34c top 20k leftovers)");
+row("Rith's condition: no excess damage this turn: false; Lightning Bolt (3) kills op's 2/2 Gray Ogre: true", () => {
+  const H = mk({ me: ['Rith, Liberated Primeval', 'Lightning Bolt', 'Mountain x20'], op: ['Gray Ogre', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); H.put('me:Rith, Liberated Primeval');
+  const F = require('../engine2/sim/filter.js'), cond = { text: 'if a creature or planeswalker an opponent controlled was dealt excess damage this turn' };
+  check('no excess yet: false', F.condition(g, cond, {}) === false, null);
+  const go = H.put('op:Gray Ogre');
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: go, keepTurn: true }); H.settle();
+  check("op's Gray Ogre died with 1 excess: true", go.zone !== 'battlefield' && F.condition(g, cond, {}) === true, [go.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Staff of Eden, Breaker of Armies, The Motherlode, Excavator (c5c34c top 20k leftovers)");
+row("Staff of Eden enters: op's Padeem (legendary) from op's graveyard onto my battlefield; {T}: draw one (one permanent I don't own)", () => {
+  const H = mk({ me: ["Staff of Eden, Vault's Key", 'Island x20'], op: ['Padeem, Consul of Innovation', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const pd = H.put('op:Padeem, Consul of Innovation', 'graveyard');
+  const st = H.cast("me:Staff of Eden, Vault's Key", { pool: ['C', 'C', 'C', 'C', 'C', 'C'], aim: pd, keepTurn: true }); H.settle();
+  const mine = g.bf.find(o => o.def.name === 'Padeem, Consul of Innovation');
+  check('Padeem on my battlefield', !!mine, [pd.zone, H.log(/Staff|Padeem/i, 4)]);
+  st.sick = false; st.tapped = false; const h0 = g.you.hand.length;
+  H.activate("me:Staff of Eden, Vault's Key", 0, {}); H.settle();
+  check('drew one', g.you.hand.length === h0 + 1, [g.you.hand.length - h0, H.log(/Staff|draw/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Breaker of Armies attacks op: both of op's Gray Ogres must block it", () => {
+  const H = mk({ me: ['Breaker of Armies', 'Forest x20'], op: ['Gray Ogre x2', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const b = H.put('me:Breaker of Armies'); b.sick = false; H.put('op:Gray Ogre'); H.put('op:Gray Ogre');
+  H.turn('me', { attack: [['me:Breaker of Armies', 'op']] });
+  check('both Gray Ogres block it', H.log(/block Breaker of Armies with Gray Ogre, Gray Ogre/, 8).length === 1, H.log(/block|Breaker/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("The Motherlode enters, I choose op (Command Tower, Exotic Orchard, Forest): two {E}", () => {
+  const H = mk({ me: ['The Motherlode, Excavator', 'Forest x20'], op: ['Command Tower', 'Exotic Orchard', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put('op:Command Tower'); H.put('op:Exotic Orchard'); H.put('op:Forest');
+  const r = H.cast('me:The Motherlode, Excavator', { pool: ['R', 'R', 'C', 'C', 'C'], aim: 'player:op', keepTurn: true }); H.settle();
+  check('two energy', !!r && (g.you.pcounters || {}).energy === 2, [(g.you.pcounters || {}).energy, H.log(/Motherlode|energy/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

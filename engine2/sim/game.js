@@ -889,6 +889,8 @@ class Game {
         // trip3 (Mystic Veil, Ward of Lights): the sacrifice "if you cast it any time a sorcery couldn't have been cast" is the flash's
         // rider, run by Game#noteFlashCast (sacLate), not a static of its own
         if (e.op === 'sacrifice_forced' && e.condition && /^if you cast it any time a sorcery couldn'?t have been cast$/i.test(String(e.condition.text || '').trim()) && (rec.a.effects || []).some(x => x.rd && x.rd.form === 'self_flash' && x.rd.sacLate)) continue;
+        if (e.op === 'play_from_zone' && /^mayhem\b/i.test(String(rec.a.text || '').trim()) && (r => r && r.cost)(require('./read/keyword').kw(d, 'mayhem'))) continue;   // c5c34c (Carnage, Crimson Chaos): the keyword's own data line; Game#mayhemOk casts it (K6b, 702.191a)
+        if (e.op === 'cost_reduction' && e.condition && /^if you paid life this way\b/i.test(String(e.condition.text || '')) && RC.defilerOf(rec.a.text || '')) continue;   // c5c34c (Defiler of Dreams / Instinct): Game#defilerOffers pays the life and takes the pip off (T32)
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
         if (e.op === 'prevent_damage') { const pr = PD.read(e, rec.a, d); if (pr.unread) this.skip(d.name, 'damage prevention not read: ' + String(pr.unread).slice(0, 80)); continue; }   // prevent.js applies the fields
@@ -5455,6 +5457,9 @@ class Game {
     }
     // P33d: "if N or more damage was dealt to it this turn" (the Zuberas), "if that creature was dealt excess damage this turn" (Maarika)
     if (to) { const k = this.dmgKey(); if (to.dmgAmtKey !== k) { to.dmgAmtKey = k; to.dmgAmt = 0; } to.dmgAmt += amount; if (r.excess > 0) to.excessKey = k; }
+    // c5c34c (Rith, Liberated Primeval): "if a creature or planeswalker an opponent controlled was dealt excess damage this turn": the
+    // seats whose permanents took excess damage this turn (on the table, so it outlives the permanent)
+    if (to && r.excess > 0) { const T = this.table, k = T ? T.turnId() : this.turnKey, holder = T || this; if (!holder.excessSeats || holder.excessSeats.key !== k) holder.excessSeats = { key: k, seats: new Set() }; holder.excessSeats.seats.add(to.home || this); }
     // P30: "a creature … that dealt combat damage to you this turn" (Witch-king of Angmar): the players each source hit in combat this turn
     if (combat && src && !to && pl) { const k = this.table ? this.table.turnId() : this.turnKey; if (!src.cdmgTo || src.cdmgTo.key !== k) src.cdmgTo = { key: k, to: new Set() }; src.cdmgTo.to.add(pl); }
     // e2 (Marchesa, Resolute Monarch): "if you haven't been dealt combat damage since your last turn": the hit player's turn count then

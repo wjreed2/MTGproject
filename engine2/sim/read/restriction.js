@@ -2357,7 +2357,7 @@ function xMinOf(def) { return (def && def.restrictions || []).some(r => r && (r.
 function selfLureStatic(a) {
   if (!a || a.kind !== 'static' || (a.effects || []).length !== 1) return false;
   const e = a.effects[0];
-  return e.op === 'restriction' && e.restriction_kind === 'must_block' && /^all creatures able to block (?:this creature|~) do so\.?$/i.test(String(a.text || '').trim());
+  return e.op === 'restriction' && (e.restriction_kind === 'must_block' || e.restriction_kind === 'must_be_blocked') && /^all creatures able to block (?:this creature|~) do so\.?$/i.test(String(a.text || '').trim());   // (c5c34c Breaker of Armies: filed as must_be_blocked)
 }
 // T60: "Activate only as a sorcery / only during your turn / only once each turn / only if <cond>." filed as a card-level entry
 // (kind cast_timing or other) whose activated ability the data holds WITHOUT those words: read/activated.js has already put
