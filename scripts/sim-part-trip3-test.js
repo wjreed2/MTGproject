@@ -3810,6 +3810,19 @@ row("Afterburner Expert in my graveyard: activating Draconautics Engineer's exha
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Advancing the Spirit: my first power-up ability on my turn costs {0}; the second that turn costs its full price", () => {
+  const H = mk({ me: ['Advancing the Spirit', 'Serpent Specialist'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const pr = o => o.def.activated.find(r => /^power-up/i.test(String(r.a.text || '')));
+  const s = H.put('me:Serpent Specialist'); s.enteredTid = 'earlier'; H.settle();
+  g.you.pool = ['G', 'G', 'C', 'C', 'C', 'C']; const full = g.activatable(s, pr(s)).cost; g.you.pool = [];
+  H.put('me:Advancing the Spirit'); H.settle();
+  const c0 = g.activatable(s, pr(s)).cost;
+  check('{0} with Advancing the Spirit', c0.generic === 0 && c0.pips.length === 0 && full.generic + full.pips.length > 0, [full, c0]);
+  check('activates for nothing', H.activate('me:Serpent Specialist', s.def.activated.indexOf(pr(s)), { pool: [] }) === true, H.log(/Specialist|power/, 4)); H.settle();
+  check('first power-up used: puTid set', !g.puFreeNow(), g.puTid);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

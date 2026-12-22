@@ -721,6 +721,8 @@ function othersCuts(d) {
     // T326 (Hulk, Gamma Goliath): "Power-up abilities of other creatures you control cost {3} less to activate."
     const mh = /^power-up abilities of other creatures you control cost \{(\d+)\} less to activate\.?$/i.exec(String(e.text || rec.a.text || '').trim());
     if (mh) out.push({ kind: 'power-up', n: +mh[1], other: true, creature: true });
+    // e3e415 (Advancing the Spirit): the first power-up ability of each of your turns for {0} (Game#activatable puFreeTid)
+    if (/^you may pay \{0\} rather than pay the power-up cost of the first power-up ability you activate during each of your turns\.?$/i.test(String(rec.a.text || '').trim())) out.push({ kind: 'power-up', n: 0, free: true });
   }
   return (d._actCuts = out);
 }

@@ -738,6 +738,9 @@ function turnCutWords(e, text) {
 function readReduction(e, a, def) {
   const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
   if (a.kind === 'static') { const cf = cmdrFirstOf(at); if (cf) return cf; }
+  // e3e415 (Advancing the Spirit): "You may pay {0} rather than pay the power-up cost of the first power-up ability you activate
+  // during each of your turns" (read/activated.js othersCuts free; Game#activatable cost)
+  if (/^you may pay \{0\} rather than pay the power-up cost of the first power-up ability you activate during each of your turns\.?$/i.test(trim(at))) return { scope: 'ability', by: 'activated', kind: 'power-up', free: true };
   if (a.kind === 'static') { const df = defilerOf(at); if (df) return df; }
   // trip3 (Heart of Kiran): "You may remove a loyalty counter from a planeswalker you control rather than pay ~'s crew cost.": its crew
   // cost paid another way (Game#crew opts.loyaltyFrom; pilot.js crew takes it when its creatures cannot crew)

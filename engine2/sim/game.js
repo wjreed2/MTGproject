@@ -10392,6 +10392,9 @@ class Game {
     // T312: "Boast / Exhaust abilities you activate cost {1} less" (read/activated.js othersCuts) were read and never taken off
     if (rd.boast || rd.exhaust) cost.generic = Math.max(0, cost.generic - this.abilityCut(rd.boast ? 'boast' : 'exhaust', obj));
     if (rd.powerup) cost.generic = Math.max(0, cost.generic - this.abilityCut('power-up', obj));   // T326 (Hulk, Gamma Goliath)
+    // e3e415 (Advancing the Spirit): no power-up ability activated yet this turn, on my turn: {0} instead of its cost (the AI
+    // always takes it; Game#activate records the turn in puTid)
+    if (rd.powerup && this.puFreeNow()) { cost.generic = 0; cost.pips = []; }
     // K4 power-up: "Reduce the cost by its mana cost if it entered this turn": its generic part off the generic, each coloured
     // or hybrid symbol off one equal symbol (a symbol the cost lacks reduces nothing, 118.7c)
     if (rd.powerup && obj.zone === 'battlefield' && obj.enteredTid === (this.table ? this.table.turnId() : this.turnKey)) {
@@ -10655,6 +10658,7 @@ class Game {
         this.move(land, 'hand');
       }
     }
+    if (rd.powerup) this.puTid = this.table ? this.table.turnId() : this.turnKey;
     if (rd.powerup) { const pu = (obj.poweredUp = obj.poweredUp || {}), pn = (obj.poweredUpN = obj.poweredUpN || {}), mv = obj.moves || 0; pn[rec.idx] = pu[rec.idx] === mv ? (pn[rec.idx] || 1) + 1 : 1; pu[rec.idx] = mv; }   // K4 (T326: how many times, Wonder Man)
     if (rd.exhaust) { (obj.exhausted = obj.exhausted || {})[rec.idx] = obj.moves || 0;   /* K4: per object (400.7) */ this.exhaustKey = this.turnKey; }
     const ex = info.extra;
@@ -11700,6 +11704,11 @@ class Game {
       if (RC.read(e, rec.a, o.def).by === 'cycle_free') return true;
     }
     return false;
+  }
+  /** e3e415: a "first power-up ability you activate during each of your turns" for {0} applies now. */
+  puFreeNow() {
+    const tid = this.table ? this.table.turnId() : this.turnKey, mine = this.table ? this.table.active === this : this.phase !== 'opp';
+    return mine && this.puTid !== tid && this.bf.some(o => o.zone === 'battlefield' && !o.neutered && RA.othersCuts(o.def).some(k => k.free && k.kind === 'power-up'));
   }
   abilityCut(kind, obj) {
     let n = 0;
