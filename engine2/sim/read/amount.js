@@ -62,6 +62,8 @@ function unwrap(s) {
     if ((m = /^(?:twice|double) (.+)$/.exec(s)) && !/^double the number of .*\bcounters?\b/.test(s)) { f.mult *= 2; s = m[1]; continue; }
     if ((m = /^half (.+?),? rounded (up|down)$/.exec(s))) { f.mult *= 0.5; f.round = m[2]; s = m[1]; continue; }
     if ((m = /^triple (.+)$/.exec(s))) { f.mult *= 3; s = m[1]; continue; }
+    // c5 (Skullslither Worm): "For each opponent who can't, put two +1/+1 counters": N for each opponent the discard before found unable
+    if ((m = /^(for each opponent who can'?t), put (two|three|four|\d+) \+1\/\+1 counters(?: on (?:it|this creature))?$/.exec(s))) { f.mult *= num(m[2]); s = m[1]; continue; }
     // c5 (Clay Champion): "three +1/+1 counters on it for each {G}{G} spent to cast it": N for each pair of that colour
     if ((m = /^(two|three|four|five|\d+) \+1\/\+1 counters on it (for each \{([wubrg])\}\{\3\} spent to cast (?:it|this creature|this spell))$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     // P35b: "five times X", "two times X" (Crackle with Power, Debt to the Deathless)

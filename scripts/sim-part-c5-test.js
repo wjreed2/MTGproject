@@ -4289,5 +4289,25 @@ row("Thornmantle Striker (with Llanowar Elves: X=2), remove mode on op's Hill Gi
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Skullslither Worm: enters: each opponent discards a card; for each opponent who can't, put two +1/+1 counters on it");
+function sw(emptyOp2) {
+  const H = mk({ me: ['Skullslither Worm', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); myTurn(H);
+  op.you.hand.length = 0; op2.you.hand.length = 0; if (!emptyOp2) op2.move(op2.you.library[0], 'hand');
+  const w = H.put('me:Skullslither Worm');
+  return { H, w, op2 };
+}
+row("Skullslither Worm: op's hand empty, op2 has a Forest: op2 discards it; two counters (op couldn't)", () => {
+  const { H, w, op2 } = sw(false);
+  check('two counters; op2 hand empty', (w.counters || {})['+1/+1'] === 2 && op2.you.hand.length === 0, [w.counters, op2.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Skullslither Worm: both opponents' hands empty: four counters", () => {
+  const { H, w } = sw(true);
+  check('four counters', (w.counters || {})['+1/+1'] === 4, [w.counters, H.log(/Worm|discard/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
