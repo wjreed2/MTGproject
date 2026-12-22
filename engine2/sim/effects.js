@@ -7148,12 +7148,6 @@ const OPS = {
     const rd = RD_PC.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {};
     if (rd.unread) return skip(g, ctx, 'put_counter: ' + rd.unread);
     if (rd.form === 'sticker') { if (!ctx.announcing) g.note(`    ${g.name} has no sticker sheet: no sticker is put`); return false; }   // T326 (read/put_counter.js; as read/attach.js's)
-    if (rd.onHost) {   // T326 (Takklemaggot, read/put_counter.js): on the permanent this Aura / Equipment is attached to
-      if (ctx.announcing) return false;
-      const h = ctx.src && ctx.src.zone === 'battlefield' ? ctx.src.attachedTo : null;
-      if (!h || h.zone !== 'battlefield') return false;
-      (h.home || g).putCounters(h, { [rd.kind]: rd.n }, { by: g }); return true;
-    }
     if (rd.form === 'temp_modify') {   // T326 (Prairie Dog, read/put_counter.js): a counter modification for the rest of this turn
       if (ctx.announcing) return false;
       const now = g.table ? g.table.turnId() : g.turnKey;
@@ -13475,17 +13469,6 @@ const OPS = {
       }
       ctx.keptChosen = kept; return true;
     }
-    if (rd.form === 'takkle_host') {   // T326 (Takklemaggot, read/choose.js): the dead creature's controller picks a creature this card could enchant
-      if (ctx.announcing) return false;
-      const D = (ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && ctx.evt.opp.game) || g, me = ctx.src;
-      const cands = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && (!me || (o.home || g).enchantOk(Object.assign({}, me, { home: g, attachedTo: null, zone: 'stack' }), o, { untargeted: true }) === true));
-      // the AI hands it to another player's creature, the one it kills soonest (lowest toughness), else its own
-      const pick = !cands.length ? null : D.isHuman && D.pilot.chooseCreatures ? (D.pilot.chooseCreatures(D, cands, 1, 'takkle', ctx)[0] || cands[0])
-        : cands.slice().sort((a, b) => (((a.home || g) === D) - ((b.home || g) === D)) || ((a.home || g).chars(a).toughness - (b.home || g).chars(b).toughness))[0];
-      ctx.takkle = { chooser: D, host: pick || null }; ctx.returnedCreature = pick || null;
-      D.note(pick ? `    ${D.name} chooses ${pick.def.name}` : `    ${D.name} chooses no creature (none it could enchant)`);
-      ctx.prevDid = !!pick; return !!pick;
-    }
     if (rd.form === 'attack_pledge') {   // T326 (Oracle en-Vec; read/choose.js PLEDGE)
       if (ctx.announcing) return false;
       const tpk = (ctx.tpPick && ctx.tpPick.get(e)) || (ctx.tpFollow && ctx.tpFollow.get(e)), p = tpk && tpk.opp, h = p && p.game;
@@ -15496,21 +15479,6 @@ function exileBy(g, e, ctx, rd) {
       for (const c of picks) { if (rd.bfToo && c.zone === 'battlefield') { const hb = c.home || g; hb.move(c, 'exile', { commanderExile: true }); if (c.zone === 'exile') { ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); g.note(`    exile ${c.def.name} from the battlefield`); } continue; }
         const h = games.find(x => x.you.graveyard.includes(c)); if (!h) continue; exileCard(h, c, rd); if (c.zone === 'exile') { ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); g.note(`    exile ${c.def.name} from ${h.name}'s graveyard`); } }   // T178: what this ability exiled ("the exiled card")
       return ctx.last.length > 0;
-    }
-    case 'coffin_auras': {
-      // T326 (Tawnos's Coffin, read/exile.js): the creature the exile before it took (ctx.last), the Auras that were on it (Game#move
-      // lastHost) exiled too; the creature's counters as it left noted (lastCounters); each linked to this artifact (607.2a: src.coffin)
-      if (ctx.announcing) return false;
-      const host = (ctx.last || []).find(o => o && o.zone === 'exile');
-      if (!host || !ctx.src) return false;
-      const auras = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && o.lastHost === host && !o.attachedTo && o.def.subLc && o.def.subLc.includes('aura'));
-      const others = [];
-      for (const o of auras) { (o.home || g).move(o, 'exile', { commanderExile: true }); if (o.zone === 'exile') { o.exiledWith = ctx.src; others.push(o); g.note(`    exile ${o.def.name}`); } }
-      host.exiledWith = ctx.src;
-      const noted = Object.assign({}, host.lastCounters || {}); for (const k of Object.keys(noted)) if (!(noted[k] > 0)) delete noted[k];
-      ctx.src.coffin = { host, others, noted };
-      g.note(`    noted: ${Object.keys(noted).length ? Object.entries(noted).map(([k, v]) => v + ' ' + k).join(', ') : 'no counters'} on ${host.def.name}`);
-      return true;
     }
     case 'host_auras': {
       // T323 (read/exile.js): the permanent this Aura / Equipment is attached to, and all Auras attached to it (this one too)
@@ -18256,15 +18224,6 @@ function gyReturn(g, e, ctx) {
       }
       const hid = !(ctx.exiled && ctx.exiled.length) && rd.obj === 'exiled' && ctx.src && ctx.src.def.keywords.has('hideaway') ? (ctx.src.hiddenAll || (ctx.src.hidden ? [ctx.src.hidden] : [])) : null;   // K8: a hideaway card's other ability (Watcher for Tomorrow "put the exiled card into its owner's hand"): the card it hid
       const withSrc = rd.withSrc && ctx.src ? (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && (!rd.withKind || o.def.types.has(rd.withKind)))) : null;   // (T326 rd.withKind) T215: "all cards exiled with <this>"
-      // T326 (Tawnos's Coffin, read/reanimate.js rd.coffin): the creature card its exile linked (rd.others: the Auras), still in exile
-      const cof = rd.coffin && ctx.src && ctx.src.coffin || null;
-      if (rd.coffin) { const cs = cof ? (rd.others ? cof.others : [cof.host]).filter(o => o && o.zone === 'exile' && o.exiledWith === ctx.src) : [];
-        if (rd.others && !(ctx.returnedCreature && ctx.returnedCreature.zone === 'battlefield')) { ctx.blinked = []; return false; }
-        if (!cs.length) { ctx.blinked = []; return false; }
-        for (const o of cs) { const owner = holderOf(g, o, 'exile') || o.home || g; putBack(owner, o, owner, Object.assign({}, rd, { control: 'owner' }), ctx, !rd.others && rd.noted && Object.keys(cof.noted || {}).length ? { putCounters: Object.assign({}, cof.noted) } : undefined); }
-        if (!rd.others) ctx.src.coffin = Object.assign({}, cof, { host: null });
-        if (g.table) g.table.crossDirty = true;
-        ctx.blinked = cs.filter(o => o.zone === 'battlefield'); return ctx.blinked.length > 0; }
       const back = rd.pile ? (ctx.pileTake || []).filter(o => o.zone === 'exile') : (rd.others ? (ctx.exiledOthers || []) : (withSrc || hid || ctx.exiled || [])).filter(o => o.zone === 'exile' && (!o.home || o.home === g || !rd.mine));   // (T326 rd.pile, Boneyard Parley: every card of the chosen pile, under your control)
       if (!back.length) { ctx.blinked = []; return false; }
       const withK = withCountersOf(g, ctx, rd);
@@ -18322,23 +18281,6 @@ function gyReturn(g, e, ctx) {
       return true;
     }
     case 'self': {
-      // T326 (Takklemaggot): "If the player does, return this card … attached to that creature": only with the creature chosen (choose takkle_host)
-      if (ctx.takkle && rd.attachedTo === 'that creature' && !(ctx.takkle.host && ctx.takkle.host.zone === 'battlefield')) { if (!ctx.announcing) ctx.prevDid = false; return false; }
-      // T326 (Takklemaggot, read/reanimate.js rd.nonAura): "return this card … as a non-Aura enchantment. It loses "enchant creature" and gains
-      // "At the beginning of that player's upkeep, this enchantment deals 1 damage to that player."": that player the one who chose no creature
-      if (rd.nonAura) { if (ctx.announcing) return false;
-        const o = ctx.src; if (!o || o.zone !== 'graveyard') return false;
-        const owner = holderOf(g, o, 'graveyard') || o.home || g;
-        const d = o.def;   // (the non-Aura form as it enters: an Aura card would need something to enchant, 303.4f)
-        o.def = Object.assign(Object.create(d), { isAura: false, auraNeedsHost: false, subtypes: (d.subtypes || []).filter(x => x !== 'Aura'), subLc: (d.subLc || []).filter(x => x !== 'aura'), keywords: new Map([...d.keywords].filter(([k]) => k !== 'enchant')), formBase: d.formBase || d, nonAuraBy: true });
-        const p = putBack(owner, o, owner, Object.assign({}, rd, { attached: false, attachedTo: null, control: 'you' }), ctx);
-        if (!p || o.zone !== 'battlefield') { if (o.zone !== 'battlefield') o.def = d; return false; }
-        (o.home || g).dirty();
-        const V = (ctx.takkle && ctx.takkle.chooser) || (ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && ctx.evt.opp.game) || g, entry = o.bfEntries || 0;
-        const burn = () => later(V, { src: o }, 'yourUpkeep', () => { if (o.zone !== 'battlefield' || (o.bfEntries || 0) !== entry || V.eliminated || !o.def.nonAuraBy) return; V.note(`    ${o.def.name} deals 1 damage to ${V.name}`); V.damageYou(1, o); burn(); });
-        burn();
-        g.note(`    ${o.def.name} returns as a non-Aura enchantment: at the beginning of ${V.name}'s upkeep it deals 1 damage to them`);
-        ctx.prevDid = true; return true; }
       // "Return this card from your graveyard …": only while it is in a graveyard
       // T326 day A (Gryff's Boon): "… attached to target creature": the creature is targeted as the ability is put on the stack (an
       // Aura: one it could enchant); no longer a legal target as it resolves, and the ability does nothing (608.2b)

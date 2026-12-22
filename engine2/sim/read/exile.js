@@ -786,10 +786,6 @@ function classify(e, rd, w, at, def, a) {
     // back when it leaves (effects.js exile: the until path exiles the others too, so they are its exileUntil)
     if (/^exile target nonland permanent an opponent controls and all other nonland permanents your opponents control with the same name as that permanent until (?:this enchantment|~) leaves the battlefield$/.test(w) && rd.until === 'leaves' && !f.all) return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: true, thatPlayer: false, xTargets: false, sameName: 'opps', sameKind: 'nonland' });
     if (/^(?:you may )?exile target [^.]* and all other\b/.test(w)) { rd.unread = w; return set('unread'); } }
-  // T326 (Tawnos's Coffin): "Exile target creature and all Auras attached to it. Note the number and kind of counters that were on that
-  // creature.": the data's second exile: the Auras that were on the creature the first exiled (Game#move lastHost), its counters noted
-  // (lastCounters); all of them linked to this artifact (effects.js exile 'coffin_auras', read/reanimate.js coffin returns them)
-  if (/^and all auras attached to it\. note the number and kind of counters that were on that creature$/.test(w) && /\bexile target creature and all auras attached to it\. note the number and kind of counters that were on that creature\b/.test(lc(at || ''))) return set('coffin_auras');
   // T323: "Exile enchanted creature and all Auras attached to it" (Flickerform): the host of this Aura and every Aura on it,
   // this one too (effects.js exile 'host_auras'); ctx.last = the host ("that card"), ctx.exiled = every card exiled this way
   if (/^exile (?:enchanted|equipped) (?:creature|permanent) and all auras attached to it$/.test(w)) return set('host_auras');

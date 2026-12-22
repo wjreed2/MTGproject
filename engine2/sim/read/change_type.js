@@ -560,8 +560,6 @@ function readAbility(a, def) {
       // Necromancy: "it becomes an Aura with "enchant creature put onto the battlefield with <this card>."" beside the return and
       // an "attach this enchantment to it": the attach (read/attach.js asAura) is that change
       if (/^it becomes an aura with "enchant creature put onto the battlefield with [^"]+\.?"$/.test(own) && sib0.some(x => x.op === 'reanimate') && sib0.some(x => x.op === 'attach' && /^attach this enchantment to it\b/i.test(String(x.text || '').trim()))) { put(e, { form: 'by', by: 'aura_swap', _t: T0 }); continue; }
-      // T326 (Takklemaggot): "… as a non-Aura enchantment. It loses "enchant creature" and gains "…"": the return's (read/reanimate.js nonAura)
-      if (/\breturn this card to the battlefield under your control as a non-aura enchantment\. it loses "enchant creature" and gains "/.test(lc(a.text || '')) && sib0.some(x => (x.op === 'return_from_gy' || x.op === 'reanimate') && /\bas a non-aura enchantment\b/i.test(String(x.text || '')))) { put(e, { form: 'by', by: 'reanimate', _t: T0 }); continue; }
       // T326 (Last Voyage of the _____): "then it becomes an Aura with enchant creature. Return a creature card … and attach this Aura to
       // it": the attach (read/attach.js asAura, "this Aura") is that change; with nothing to attach to, effects.js attach's 704.5m
       if (/^(?:then )?it becomes an aura with enchant creature$/.test(own) && sib0.some(x => x.op === 'reanimate') && sib0.some(x => x.op === 'attach' && /^attach this aura to it\b/i.test(String(x.text || '').trim()))) { put(e, { form: 'by', by: 'aura_swap', _t: T0 }); continue; }

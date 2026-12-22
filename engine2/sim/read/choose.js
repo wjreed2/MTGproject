@@ -181,10 +181,7 @@ function words(e, a) {
 function readWords(w, e, a, def) {
   // T326 (Stiltstrider, Bioluminary): "then you may put a sticker on a nonland permanent you own" filed as a choice: as read/put_counter.js's
   // 'sticker', no player here brings a sticker sheet (103.2d), so none is put (effects.js choose 'sticker')
-  if (/^(?:then )?(?:you may )?put an? (?:name |art |ability )?sticker on (?:(?:a|target|another) [a-z ,-]+?|it)$/.test(w)) return { form: 'sticker' };
-  // T326 (Takklemaggot): "When enchanted creature dies, that creature's controller chooses a creature that this card could enchant.": that
-  // player picks one (not a target; effects.js choose 'takkle_host'), the host of the return after it ("attached to that creature")
-  if (/^that creature'?s controller chooses a creature that this card could enchant$/.test(w)) return { form: 'takkle_host' };
+  if (/^(?:then )?(?:you may )?put an? (?:name |art |ability )?sticker on (?:(?:a|target|another) [a-z ,-]+?|it)$/.test(w)) return { form: 'sticker' };   // ("on it": _____-o-saurus)
   // T326 (Disciple of Caelus Nin): "starting with you, each player chooses up to five permanents they control": each keeps that many (effects.js
   // choose 'keep_n': ctx.keptChosen, the phase_out after it)
   { const km = /^starting with you, each player chooses up to (one|two|three|four|five) permanents they control$/.exec(w); if (km) return { form: 'keep_n', n: { one: 1, two: 2, three: 3, four: 4, five: 5 }[km[1]] }; }   // ("on it": _____-o-saurus)

@@ -202,9 +202,6 @@ function read(e, a, def, where, ptext, prev) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = e.rd = { key, form: 'put', kind: null };
   const t0 = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
-  // T326 (Takklemaggot): "At the beginning of the upkeep of enchanted creature's controller, put a -0/-1 counter on that creature.": that
-  // creature is the one this Aura / Equipment is attached to (effects.js put_counter rd.onHost)
-  if (a && a.kind === 'triggered' && /^(?:enchanted|equipped) creature'?s controller$/i.test(String((a.trigger && a.trigger.subject && a.trigger.subject.text) || '').trim()) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && e.n && e.n.kind === 'fixed' && e.counter_kind) { rd.kind = String(e.counter_kind).toLowerCase(); rd.onHost = true; rd.n = +e.n.value || 1; return rd; }
   // T326 (Giant Oyster): "… target tapped creature doesn't untap …, and at the beginning of each of your draw steps, put a -1/-1 counter on
   // that creature" under "for as long as this creature remains tapped": a mark on that creature (effects.js put_counter 'drain_draw';
   // Game#drainDraw puts the counter in each of this player's draw steps while the source stays tapped)
