@@ -3574,6 +3574,15 @@ row('Clear the Land: each player\'s top five: the lands enter tapped under their
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Pirate Ship: while I control an Island it stays; when the last Island goes, it is sacrificed', () => {
+  const H = mk({ me: ['Pirate Ship', 'Island'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const is = H.put('me:Island'); const ps = H.put('me:Pirate Ship'); H.settle();
+  const z0 = ps.zone; g.sacrifice(is); H.settle();
+  check('stays with the Island, sacrificed after', z0 === 'battlefield' && ps.zone === 'graveyard', [z0, ps.zone, H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+// trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
   H.put('me:Hugh, First of Many'); const g = H.G('me');
