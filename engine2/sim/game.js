@@ -12128,7 +12128,9 @@ class Game {
     for (const o of riders) o.tapped = true;
     this.tappedNow(riders);
     for (const o of riders) this.emit('crews', { obj: mount, crewer: o, kind: 'saddle', controller: 'you' });   // T326 batch 11: "whenever this creature saddles a Mount" (read/trigger_tap.js)
+    const firstSaddle = !(mount.saddledKey === this.turnKeyOf() && mount.saddledFirstMoves === (mount.moves || 0));   // trip3 (Stubborn Burrowfiend: "for the first time each turn")
     mount.saddledKey = this.turnKeyOf(); mount.saddledMoves = mount.moves || 0; mount.saddledBy = riders.slice();
+    if (firstSaddle) { mount.saddledFirstMoves = mount.moves || 0; this.emit('saddled', { obj: mount, controller: 'you' }); }
     this.dirty();
     this.note(`saddle ${mount.def.name} with ${summarise(riders.map(o => o.def.name))}`);
     return true;

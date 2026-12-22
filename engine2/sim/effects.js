@@ -5584,14 +5584,15 @@ const OPS = {
             const typesOf = o => { const h = o.home || g; return ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'kindred'].filter(t => t === 'creature' ? h.isCreature(o) : o.def.types.has(t)); };
             const named = rd.pairShare === 'named' ? rd.a.replace(/^target /, '').replace(/ you control$/, '').split(' or ') : null;
             const shareOk = (x, y) => !rd.pairShare || typesOf(x).some(t => (!named || named.includes(t)) && typesOf(y).includes(t));
-            const mvOk = (x, y) => (!rd.mvLe || (y.def.mv || 0) <= (x.def.mv || 0)) && shareOk(x, y);
-            const bs2 = rd.mvLe || rd.pairShare ? bs.filter(y => as.some(x => x !== y && mvOk(x, y))) : bs;
+            const pwOf = o => Math.max(0, (o.home || g).chars(o).power || 0);   // (trip3 rd.powLe, Spawnbroker: the second's power at most the first's)
+            const mvOk = (x, y) => (!rd.mvLe || (y.def.mv || 0) <= (x.def.mv || 0)) && (!rd.powLe || pwOf(y) <= pwOf(x)) && shareOk(x, y);
+            const bs2 = rd.mvLe || rd.powLe || rd.pairShare ? bs.filter(y => as.some(x => x !== y && mvOk(x, y))) : bs;
             const pp = chosen(g, e, ctx, () => { let r = g.pilot.chooseOkoExchange ? g.pilot.chooseOkoExchange(g, as, bs2, src) || [] : (as.length && bs2.length ? [as[0], bs2[0]] : []);
               if (r.length === 2 && !mvOk(r[0], r[1]) && !g.isHuman) { const y = bs2.filter(z => (z.home || g) !== g).sort((p, q) => (q.def.mv || 0) - (p.def.mv || 0))[0]; const x = y && as.filter(z => z !== y && (z.home || g) !== (y.home || g) && mvOk(z, y)).sort((p, q) => (p.def.mv || 0) - (q.def.mv || 0))[0]; r = x && y ? [x, y] : []; }
               return r.length === 2 ? r : []; });
             if (ctx.announcing) return false;
             [A, B] = pp;
-            if (A && B && !mvOk(A, B)) { g.note(rd.pairShare ? '    the exchange does not happen (no shared type)' : '    the exchange does not happen (mana value)'); return false; }
+            if (A && B && !mvOk(A, B)) { g.note(rd.pairShare ? '    the exchange does not happen (no shared type)' : rd.powLe ? '    the exchange does not happen (power)' : '    the exchange does not happen (mana value)'); return false; }
           }
         }
         if (!A || !B || A === B || A.zone !== 'battlefield' || B.zone !== 'battlefield') { g.note('    the exchange does not happen (a target is gone)'); return false; }
@@ -7947,9 +7948,9 @@ const OPS = {
             if (!T) { g.note(`    ${o.def.name}: no legal player to enchant, stays in the library`); return; }
             o.enchantsPlayer = T; lib.move(o, 'battlefield', { tapped }); if (o.zone === 'battlefield') { if (g.table) g.table.curses = true; g.dirty(); ctx.last.push(o); g.note(`    ${o.def.name} enters attached to ${T.name}`); } return;
           }
-          if (rd.auraOn === 'evt' || rd.auraOn === 'target') {   // e2 (Sovereigns of Lost Alara): onto the trigger's creature, if it could still wear it
+          if (rd.auraOn === 'evt' || rd.auraOn === 'target' || rd.auraOn === 'self') {   // e2 (Sovereigns of Lost Alara): onto the trigger's creature, if it could still wear it
             // (trip3, Arachnus Spinner: "attached to target creature": the ability's target, if still on the battlefield, 608.2b)
-            const t = rd.auraOn === 'target' ? ((ctx.picked && ctx.picked.get(e)) || ctx.aimed || []).find(x => x && x.def && !x.kind && x.zone === 'battlefield') : ctx.evt && ctx.evt.obj;
+            const t = rd.auraOn === 'self' ? ctx.src : rd.auraOn === 'target' ? ((ctx.picked && ctx.picked.get(e)) || ctx.aimed || []).find(x => x && x.def && !x.kind && x.zone === 'battlefield') : ctx.evt && ctx.evt.obj;   // (trip3 Boonweaver Giant 'self': the source)
             if (!t || t.zone !== 'battlefield' || (t.home || g).enchantOk(Object.assign({}, o, { home: g, attachedTo: null, zone: 'stack' }), t, { untargeted: true }) !== true) { g.note(`    ${o.def.name}: nothing to enchant, stays in the ${o.zone}`); return; }
             lib.move(o, 'battlefield', { tapped }); if (o.zone !== 'battlefield') return;
             g._auraLand(o, { auraPick: { host: t } }); g.dirty(); ctx.last.push(o); g.note(`    put ${o.def.name} onto the battlefield attached to ${t.def.name}`); return;

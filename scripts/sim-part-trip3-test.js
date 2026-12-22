@@ -3185,6 +3185,67 @@ row('Time to Feed: my Craw Wurm fights op\'s Gray Ogre, the Ogre dies: I gain 3;
   }
 });
 
+row('West Wind Avatar: enters, the AI sacrifices its Soldier token (a token or a land) and gains 3; with only lands it keeps them', () => {
+  for (const tokenToo of [true, false]) {
+    const H = mk({ me: ['West Wind Avatar'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    for (let i = 0; i < 7; i++) H.put('me:Forest');
+    let tok = null; if (tokenToo) { tok = g.newObj(require('../engine2/sim/cards').tokenDef({ name: 'Soldier', types: 'Creature — Soldier', pt: '1/1' }), 'gone'); tok.isToken = true; g.you.battlefield.push(tok); tok.zone = 'battlefield'; g.dirty(); }
+    H.put('me:West Wind Avatar', 'hand'); const l0 = g.you.life;
+    H.cast('me:West Wind Avatar', { pool: ['G', 'G', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+    const forests = g.bf.filter(o => o.def.name === 'Forest').length;
+    check(tokenToo ? 'token sacrificed, +3 life, Forests kept' : 'nothing sacrificed, no life', tokenToo ? (!g.bf.includes(tok) && g.you.life === l0 + 3 && forests === 7) : (g.you.life === l0 && forests === 7), [g.you.life - l0, forests, H.log(/sacrific|gain/i)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+row('Boonweaver Giant: the Aura in the graveyard enters attached to it', () => {
+  const H = mk({ me: ['Boonweaver Giant', 'Arachnus Web'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const w = H.put('me:Arachnus Web', 'graveyard'); const bg = H.put('me:Boonweaver Giant', 'hand');
+  H.cast('me:Boonweaver Giant', { pool: ['W', 'C', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('Arachnus Web on the battlefield attached to Boonweaver Giant', w.zone === 'battlefield' && w.attachedTo === bg, [w.zone, w.attachedTo && w.attachedTo.def.name, H.log(/./, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Will Riker: at combat the first two lands revealed enter, the rest go to the bottom; they are sacrificed at the end step', () => {
+  const tops = ['Divination', 'Forest', 'Lightning Bolt', 'Mountain', 'Overrun'];
+  const H = mk({ me: ['Will Riker, First in the Field'].concat(tops), op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const objs = tops.slice().reverse().map(n => H.put('me:' + n, 'library')); H.put('me:Will Riker, First in the Field');
+  H.turn('me', { main1: () => {} }); H.settle();
+  const by = n => objs.find(o => o.def.name === n), L = g.you.library;
+  check('both lands entered and were sacrificed', H.log(/onto the battlefield: Forest, Mountain/).length === 1 && by('Forest').zone === 'graveyard' && by('Mountain').zone === 'graveyard', [H.log(/Riker|Forest|Mountain/)]);
+  check('Lightning Bolt at the bottom, Overrun (after the second land) still on top', L[L.length - 1] === by('Lightning Bolt') && L[0] === by('Overrun'), objs.map(o => o.def.name + '@' + L.indexOf(o)));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Stubborn Burrowfiend: saddled by Gray Ogre, mill two then +X/+X for creature cards in the graveyard', () => {
+  const H = mk({ me: ['Stubborn Burrowfiend', 'Gray Ogre', 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const sb = H.put('me:Stubborn Burrowfiend'); const go = H.put('me:Gray Ogre'); H.put('me:Hill Giant', 'library'); H.put('me:Grizzly Bears', 'library');   // (the Bears, drawn, is the harness's commander: milled it would go to the command zone)
+  let pt = null;
+  H.turn('me', { main1: () => { g.saddle(sb, [go]); H.settle(); const n = g.you.graveyard.filter(o => o.def.types.has('creature')).length; pt = [g.chars(sb).power, g.chars(sb).toughness, n]; } });
+  check('two milled, 2/2 + X', !!pt && pt[2] >= 1 && pt[0] === 2 + pt[2] && pt[1] === 2 + pt[2] && H.log(/Burrowfiend triggers/).length === 1, [pt, H.log(/Burrowfiend|saddle|mill/i)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Spawnbroker: Gray Ogre (2) swapped for op\'s Grizzly Bears (2), never the Craw Wurm (6); against only bigger creatures no swap', () => {
+  for (const theirs of [['Grizzly Bears', 'Craw Wurm'], ['Hill Giant', 'Craw Wurm']]) {
+    const H = mk({ me: ['Spawnbroker', 'Gray Ogre'], op: theirs, op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+    const go = H.put('me:Gray Ogre'); for (const n of theirs) H.put('op:' + n); H.put('me:Spawnbroker', 'hand');
+    H.cast('me:Spawnbroker', { pool: ['U', 'C', 'C'] }); H.settle();
+    const small = theirs[0] === 'Grizzly Bears';
+    check(small ? 'swapped with the Bears' : 'no swap', small ? (g.bf.some(o => o.def.name === 'Grizzly Bears') && og.bf.some(o => o.def.name === 'Gray Ogre') && !g.bf.some(o => o.def.name === 'Craw Wurm')) : (g.bf.some(o => o.def.name === 'Gray Ogre') && !g.bf.some(o => /Hill Giant|Craw Wurm/.test(o.def.name))), [g.bf.map(o => o.def.name), og.bf.map(o => o.def.name)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+row('Tribal Forcemage turned face up: creatures of the chosen type get +2/+2 and trample (the Ogres, not the Bears)', () => {
+  const H = mk({ me: ['Tribal Forcemage', 'Gray Ogre', 'Gray Ogre', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const tf = H.put('me:Tribal Forcemage'); g.putFaceDown(tf, 'morph'); const os = [H.put('me:Gray Ogre'), H.put('me:Gray Ogre')]; const gb = H.put('me:Grizzly Bears'); H.settle();
+  g.turnFaceUp(tf, 'morph'); H.settle();
+  const ct = String(tf.chosenType || '').toLowerCase(), hit = o => g.chars(o).power === o.def.basePower + 2 && g.hasKw(o, 'trample');
+  check('one type chosen; its creatures pumped and trampling, the others not', !!ct && [...os, gb].every(o => hit(o) === (o.def.subLc || []).includes(ct)) && os.some(hit), [ct, [...os, gb].map(o => o.def.name + ' ' + g.chars(o).power + ' ' + g.hasKw(o, 'trample')), H.log(/./, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

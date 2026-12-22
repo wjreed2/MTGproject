@@ -2505,7 +2505,8 @@ function keywordTriggers(def) {
     // choice as the filter words (and as the amount): every creature of a type its controller chooses as it resolves (effects.js
     // runList typeChoice; filter.js "of the chosen type")
     // (T326, Tribal Unity: "get +X/+X", the filter words without "creatures")
-    if (e && e.op === 'pump' && e.target && e.target.object && /^(?:creatures )?of the creature type of your choice$/i.test(String(e.target.object.text || '').trim()) && /\bcreatures of the creature type of your choice get [+-](?:\d+|x)\/[+-](?:\d+|x) until end of turn\b/i.test(String(r.a.text || ''))) {
+    // (trip3, Tribal Forcemage: "get +2/+2 and gain trample until end of turn": the grant the same choice's, ctx.typeChosen)
+    if (e && (e.op === 'pump' || (e.op === 'grant_keyword' && /\bcreatures of the creature type of your choice get [+-]\d+\/[+-]\d+ and gain [a-z ]+ until end of turn\b/i.test(String(r.a.text || '')))) && e.target && e.target.object && /^(?:creatures )?of the creature type of your choice$/i.test(String(e.target.object.text || '').trim()) && /\bcreatures of the creature type of your choice get [+-](?:\d+|x)\/[+-](?:\d+|x) (?:and gain [a-z ]+ )?until end of turn\b/i.test(String(r.a.text || ''))) {
       e.target = Object.assign({}, e.target, { object: { types: ['creature'], text: 'of the chosen type', all: true } });
       if (e.n && /^creature type of your choice$/i.test(String(e.n.formula || '').trim())) delete e.n;
       Object.defineProperty(e, 'typeChoice', { value: true, enumerable: false, configurable: true, writable: true });

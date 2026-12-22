@@ -534,6 +534,10 @@ function classify(e, rd, w0, at, def, a) {
     const K = { artifacts: { types: ['artifact'] }, enchantments: { types: ['enchantment'] }, creatures: { types: ['creature'] }, lands: { types: ['land'] }, 'nonbasic lands': { types: ['land'], text: 'nonbasic' }, planeswalkers: { types: ['planeswalker'] }, tokens: { token: true } };
     const ws = lm ? lm[1].split(/,\s*/).filter(Boolean).concat([lm[2]]) : null;
     if (ws && ws.length >= 3 && ws.every(x => K[x]) && (!f0 || !f0.text || /sacrific|,|\bunrestricted\)/.test(lc(f0.text)) || !f0.types)) return set(all ? 'all' : 'choose', { who, n, any, half, f: { types: ['permanent'], controller: who === 'you' ? 'you' : null }, anyOf: ws.map(x => K[x]) }); }
+  // trip3 (West Wind Avatar): "a token or a land": a permanent of either kind (anyOf, the K kinds above)
+  { const tm = /^(token|land|creature|artifact|enchantment|planeswalker) or an? (token|land|creature|artifact|enchantment|planeswalker)$/.exec(rest);
+    const K1 = { token: { token: true }, land: { types: ['land'] }, creature: { types: ['creature'] }, artifact: { types: ['artifact'] }, enchantment: { types: ['enchantment'] }, planeswalker: { types: ['planeswalker'] } };
+    if (tm && tm[1] !== tm[2] && n != null) return set(all ? 'all' : 'choose', { who, n, any, half, f: { types: ['permanent'], controller: who === 'you' ? 'you' : null }, anyOf: [K1[tm[1]], K1[tm[2]]] }); }
   // the filter: the data's object when it says what kind, else the noun
   let f;
   const fromNoun = nounFilter(rest);

@@ -35,6 +35,8 @@ function headOf(text, def) {
     for (const n of names(def)) l = l.split(n).join('~');
     const c = /\bwhenever ((?:this creature|~) (?:saddles a mount or )?crews a vehicle(?: during your main phase)?),/.exec(l);   // T326 batch 11
     if (c) return c[1].trim();
+    const sd = /\bwhenever ((?:this creature|~) becomes saddled for the first time each turn),/.exec(l);   // trip3 (Stubborn Burrowfiend)
+    if (sd) return sd[1].trim();
     const m = /\bwhen(?:ever)? ([^,.]*?\b(?:become?s? (?:un)?tapped|is tapped for mana|taps? [^,.]* for mana)[^,.]*|you tap (?:an?|one or more) untapped [^,.]*|you untap one or more permanents during your untap step)/.exec(l);   // (T326 The Millennium Calendar: the last)
     if (m) return m[1].trim();
   }
@@ -84,6 +86,13 @@ function readHead(text, def, ev) {
   // phase" (Canyon Vaulter): Game#crew / #saddle emit 'crews' { obj: the Vehicle or Mount ("that Vehicle"), crewer, kind } as it taps
   if (ev === 'becomes_tapped' && (x = /^(this creature|~) (saddles a mount or )?crews a vehicle( during your main phase)?$/.exec(r))) {
     rd.self = true; rd.hear = ['crews']; rd.crews = { saddle: !!x[2], main: !!x[3] };
+    Object.defineProperty(rd, 'head', { value: h, enumerable: false, configurable: true });
+    return rd;
+  }
+  // trip3 (Stubborn Burrowfiend): "Whenever this creature becomes saddled for the first time each turn": Game#saddle emits 'saddled'
+  // only the first time this permanent is saddled in a turn
+  if (ev === 'becomes_tapped' && /^(?:this creature|~) becomes saddled for the first time each turn$/.test(r)) {
+    rd.self = true; rd.hear = ['saddled']; rd.saddled = true;
     Object.defineProperty(rd, 'head', { value: h, enumerable: false, configurable: true });
     return rd;
   }
@@ -188,6 +197,7 @@ function objFits(G, rd, o, src, F) {
 function fits(G, rd, evt, src, F, event) {
   if (!rd.hear.includes(event)) return false;
   if (event === 'etb' || event === 'ltb') return evt.obj === src;
+  if (event === 'saddled') return !!rd.saddled && evt.obj === src;
   if (event === 'crews') return !!rd.crews && evt.crewer === src && (evt.kind === 'crew' || rd.crews.saddle) && (!rd.crews.main || (/^main/.test(G.phase || '') && (!G.table || G.table.active === G)));
   const o = evt.obj, H = (o && o.home) || G;
   if (rd.by === 'you' && H !== G) return false;

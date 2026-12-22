@@ -302,6 +302,9 @@ function readWords0(s0, at, def) {
   if ((m = new RegExp('^exchange control of (target ' + PERM + '(?: you control)?) and (?:another )?(target ' + PERM + '(?: an opponent controls| you don\'t control)?) that shares (a card type|one of those types) with it$').exec(s)))
     return { form: 'exchange', self: false, a: m[1], b: m[2], pairShare: /^a card/.test(m[3]) ? 'card' : 'named', dur: 'perm', ownQual: true };
   // T326: "… and target permanent you neither own nor control" (Conjured Currency): of another player, not yours by ownership either
+  // trip3 (Spawnbroker): "exchange control of target creature you control and target creature with power less than or equal to that
+  // creature's power an opponent controls": the second's power at most the first's (effects.js rd.powLe, as rd.mvLe)
+  if (/^exchange control of target creature you control and target creature with power less than or equal to that creature'?s power an opponent controls$/.test(s)) return { form: 'exchange', self: false, a: 'target creature you control', b: 'target creature an opponent controls', powLe: true, dur: 'perm' };
   if ((m = new RegExp('^exchange control of (this ' + PERM + '|~|target ' + PERM + '(?: you control)?) and (target ' + PERM + '(?: an opponent controls| you don\'t control| you neither own nor control)?(?: with power 3 or less| with equal or lesser mana value)?)$').exec(s))) {
     // (T226: "… and target nonland permanent an opponent controls with equal or lesser mana value" (Puca's Mischief): rd.mvLe)
     if (/ with equal or lesser mana value$/.test(m[2])) return { form: 'exchange', self: !/^target/.test(m[1]), a: m[1], b: m[2].replace(/ with equal or lesser mana value$/, ''), mvLe: true, dur: 'perm' };
