@@ -503,7 +503,10 @@ function modOf(e, a, W, def) {
   { const c = /^(until (?:your next turn|end of turn)),\s*/.exec(t); if (c) { mod.turn = c[1] === 'until end of turn' ? true : 'next'; t = t.slice(c[0].length); } }
   t = t.replace(/^.*?(?=\bif (?:a|an|another|any)\b[^.]*\bwould deal\b|\bdouble all damage\b)/, '');
   let m, src, to = 'any', amt;
-  if ((m = /^double all (combat )?damage (?:that )?(.+?) would deal(?: this turn)?\.?$/.exec(t))) { src = m[2]; mod.mult = 2; if (m[1]) mod.combat = true; }
+  // T326 (Divine Presence): "If a source would deal 4 or more damage to a permanent or player, that source deals 3 damage to that
+  // permanent or player instead.": a cap (Game#modDamage capMin / capTo, applied last: the lesser, 616.1)
+  if ((m = /^if a source would deal (\w+) or more damage to (a permanent or player|a player or permanent|a creature|a player), that source deals (\w+) damage to that (?:permanent or player|player or permanent|creature|player) instead\.?$/.exec(t)) && numOf(m[1]) > 0 && numOf(m[3]) >= 0) { src = 'a source'; to = toOf(m[2]); mod.capMin = numOf(m[1]); mod.capTo = numOf(m[3]); }
+  else if ((m = /^double all (combat )?damage (?:that )?(.+?) would deal(?: this turn)?\.?$/.exec(t))) { src = m[2]; mod.mult = 2; if (m[1]) mod.combat = true; }
   else if ((m = /^if (.+?) would deal (?:an amount of |1 or more )?(combat |noncombat )?damage(?: less than [^ ]+(?: [^ ]+)*?'s power)?(?: this turn)?(?: to (.+?))?(?: this turn)?(?: while [^,]+)?, (.+?)\.?$/.exec(t))) {
     src = m[1]; if (m[2]) mod.combat = m[2] === 'combat '; to = m[3] ? toOf(m[3]) : 'any'; amt = m[4];
     if (/\bthis turn\b/.test(t.slice(0, t.indexOf(m[4]))) && !mod.turn) mod.turn = true;
@@ -597,7 +600,11 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     // (e2 Saving Grace: "When this Aura enters, all damage that would be dealt this turn to you and permanents you control is dealt to
     // enchanted creature instead.": the Aura's own shield, sent to what it enchants: prevent.js redirectTo 'host')
     const ho = sh && sh.redirect === 'host' && !sh.once && !sh.pool && a.kind === 'triggered' && /^when this aura enters, all damage that would be dealt this turn to you and permanents you control is dealt to enchanted creature instead\.?$/.test(lc(a.text || '').trim());
-    if (sh && sh.redirect && (sh.once || sh.pool || (sh.from && sh.from.target) || co || ho) && sh.dur === 'turn') {
+    if (sh && sh.mirror && sh.dur === 'turn' && !(a.effects || []).some(x => x && x.op === 'prevent_damage')) { if (e.condition && /^the next time a source of your choice would deal damage to you this turn$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; rd.form = 'shield'; Object.defineProperty(rd, 'pv', { value: Object.assign(sh, { form: 'shield' }), enumerable: false, configurable: true, writable: true }); return rd; }   // T326 (Eye for an Eye: read/prevent_damage.js mirror)
+    // (T326 Kor Chant: "All damage that would be dealt this turn to target creature you control by a source of your choice is dealt to
+    // another target creature instead": the shield's redirect, the chosen source's damage for the turn)
+    const kc = sh && sh.redirect === 'target' && sh.redirectOther && sh.from && sh.from.chosen && /^all damage that would be dealt this turn to target creature you control by a source of your choice is dealt to another target creature instead\.?$/.test(lc(a.text || '').trim());
+    if (sh && sh.redirect && (sh.once || sh.pool || (sh.from && sh.from.target) || co || ho || kc) && sh.dur === 'turn') {
       const sib = [];
       (function walk(l) { for (const x of l || []) { if (!x) continue; if (x.op === 'prevent_damage') sib.push(x); walk(x.sub); walk(x.then); walk(x.else); } })(a.effects);
       const pv = sib.map(x => PD.read(x, a, def)).find(r => r && r.form === 'shield' && r.redirect === sh.redirect);
@@ -742,6 +749,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   if (!randOpp && /^\s*to that player or a planeswalker that player controls\.?$/.test(toW)) { rd.orWalker = true; toW = ' to that player'; }
   // "…If this spell was kicked, it deals 4 damage instead" (Burst Lightning): the same targets as the damage it replaces
   if ((/^\s*instead\b/.test(toW) || /^\s*(?:divided as you choose )?among (?:them|those (?:permanents|creatures|targets)(?: and\/or players)?) instead$/.test(toW) || /^\s*to that (?:permanent|creature|planeswalker|target) instead$/.test(toW) || /^instead\b/.test(own) && /^\s*to each of those (?:permanents and\/or players|targets)$/.test(toW) || /^instead\b/.test(own) && /^\s*to that (?:permanent or player|player or permanent|creature or player|target)\b/.test(toW)) && prev && prev.rd && prev.rd.form === 'deal' && prev.rd.to === 'aim') { rd.to = 'same'; return rd; }   // Urza's Rage: "instead it deals 10 damage to that permanent or player"
+  // T326 (Sundering Stroke): "…If at least seven red mana was spent to cast this spell, instead ~ deals 7 damage to each of those
+  // permanents and/or players": the full amount to each target the divided damage before it chose
+  if (/^instead\b/.test(own) && /^\s*to each of those (?:permanents and\/or players|creatures|targets|permanents)\.?$/.test(toW) && prev && prev.rd && prev.rd.form === 'deal' && prev.rd.to === 'aim') { rd.to = 'same'; return rd; }
   // T326: "…deals 7 damage to a creature an opponent controls chosen at random" (Cinderheart Giant): not a target; one of the
   // opponents' permanents of that type, picked by the game's rng as it resolves (none: no damage)
   if (/^\s*to an? (creature|planeswalker|permanent) an opponent controls chosen at random\.?$/.test(toW)) { rd.to = 'random_perm'; rd.randomPerm = RegExp.$1; return rd; }
@@ -818,6 +828,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     rd.to = 'it';
     rd.it = /\bto (?:it|that creature|the creature)\b/.test(toW) && prev && prev.rd && prev.rd.to === 'aim' ? 'aim' : 'evt';
     if (/\bto (?:them|those creatures)\b/.test(toW)) rd.it = 'last';
+    // T326 (Earthbind): "When this Aura enters, if enchanted creature has flying, this Aura deals 2 damage to that creature": the host
+    if (rd.it === 'evt' && /\bto that creature\b/.test(toW) && /^when this aura enters, if enchanted creature has [a-z ]+, this aura deals \w+ damage to that creature\b/.test(lc(a && a.text))) rd.it = 'host';
     if (rd.mayCtl && rd.it === 'evt' && /\bto it\b/.test(toW) && a && a.kind === 'activated' && (a.effects || []).filter(x => x && x.target && x.target.n_targets === 1).length === 1) rd.it = 'picked';   // (e2 Requiem Monolith: the ability's one target)
   } else {
     // a target

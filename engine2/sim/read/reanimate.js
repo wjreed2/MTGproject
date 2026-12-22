@@ -144,6 +144,16 @@ function read(e, a, def, cl) {
   // T326 (Jeskai Infiltrator): "exile it and the top card of your library in a face-down pile, shuffle that pile, then manifest those
   // cards": the cards those exiles took, each put onto the battlefield face down as a 2/2 (701.40; effects.js gyReturn 'manifest_exiled')
   if (/^then manifest those cards$/.test(own) && /\bexile it and the top (?:card|two cards|three cards) of your library in a face-down pile, shuffle that pile, then manifest those cards\b/.test(lc(a && a.text)) && a && (a.effects || []).filter(x => x && x.op === 'exile').length >= 2) { const r = { key, form: 'manifest_exiled', to: 'battlefield', from: 'you', gy: false }; e.rd = r; return r; }
+  // e3 (Write into Being): "Look at the top two cards of your library. Manifest one of those cards, then put the other on the top or
+  // bottom of your library.": one of the looked-at cards manifested (701.40), the other placed (effects.js gyReturn 'manifest_looked';
+  // the tuck after it is this reading's)
+  if (/^manifest one of those cards$/.test(own) && /^look at the top two cards of your library\. manifest one of those cards, then put the other on the top or bottom of your library\.?(?: \(|$)/.test(lc((a && a.text) || (def && def.text)).trim())) {
+    for (const x of ((a && a.effects) || [])) if (x && x.op === 'tuck' && x !== e) try { Object.defineProperty(x, 'rdBy', { value: 'reanimate', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:reanimate', form: 'by', by: 'reanimate' }, enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+    const r = { key, form: 'manifest_looked', to: 'battlefield', from: 'you', gy: false }; e.rd = r; return r; }
+  // T326 (Wood Sage): "Choose a creature card name. Reveal the top four cards of your library and put all of them with that name into
+  // your hand.": the revealed cards with the chosen name, as Tamiyo's "put all cards with the chosen name from among them" (effects.js
+  // gyReturn 'among_lib': search_library 'among'); the reveal is read/reveal.js's
+  if (own === 'put all of them with that name into your hand' && /\bchoose an? (?:[a-z]+ )?card name\. reveal the top \w+ cards of your library and put all of them with that name into your hand\b/.test(lc((a && a.text) || (def && def.text) || ''))) { const r = { key, form: 'among_lib', to: 'hand', from: 'you', gy: false, among: { key: key + '|among', form: 'among', may: false, reveal: false, upTo: false, n: 'all', find: { any: true, nameOf: 'chosen' }, to: 'hand', tapped: false, rest: null } }; e.rd = r; return r; }
   // T326 (Revival Experiment): "For each permanent type, return up to one card of that type from your graveyard to the battlefield"
   // (effects.js gyReturn 'per_type')
   if (/^for each permanent type, return up to one card of that type from your graveyard to the battlefield$/.test(own)) { const r = { key, form: 'per_type', to: 'battlefield', from: 'you', gy: true }; e.rd = r; return r; }
@@ -592,6 +602,10 @@ function grammar(rd, w) {
   // T326 (Chandra, Chill of Compliance): "Surveil 1. If you put a noncreature, nonland card into your graveyard this way, put that
   // card into your hand.": the card the surveil put there (ctx.wentToGy, form 'this_way'); the branch's condition picks its kind
   if (/^if you put an? (?:non)?[a-z]+(?:, (?:non)?[a-z]+)+ card into your graveyard this way, put that card into your hand$/.test(s)) { s = 'return that card from your graveyard to your hand'; rd.thisWay = true; rd.yours = true; rd.gyWay = true; }
+  // T326 (Bortuk Bonerattle): "choose target creature card in your graveyard. Return that card to the battlefield if its mana value is
+  // less than or equal to <amount>. Otherwise, put it into your hand.": one targeted return, the mana value the effect's own condition
+  // (runList, read/branch.js stat_q); the "otherwise" return to hand is the effect after it
+  s = s.replace(/^(?:(?:when ~ enters, )?if you cast it, )?choose target ([a-z]+) card in your graveyard\. return that card to the battlefield if its mana value is less than or equal to [^.]+(?:\. otherwise, put it into your hand)?$/, 'return target $1 card from your graveyard to the battlefield');
   // trip3 (Thunderkin Awakener): "choose target <card> in your graveyard <qualifier>. Return that card to the battlefield tapped and
   // attacking": one targeted return (the choice is the target)
   s = s.replace(/^choose target ([a-z ]+? card) in your graveyard ([^.]+)\. return that card (to the battlefield\b[^.]*)$/, 'return target $1 $2 from your graveyard $3');
@@ -641,6 +655,9 @@ function grammar(rd, w) {
   // anywhere else."": the grant is its own op (read/grant_ability.js leave_exile on the returned card)
   if (/^(?:and )?it gains "if this permanent would leave the battlefield, exile it instead of putting it anywhere else\.?"$/.test(after)) after = '';
   if (/^when this [a-z]+ leaves the battlefield$/.test(after) && rd.obj === 'that' && rd.fromExile !== false) after = '';   // T326 batch 11 (Portcullis): the leave trigger's own head (read/trigger_leave.js), the card its linked exile holds
+  // T326 (Aether Rift): "return it from your graveyard to the battlefield unless any player pays 5 life": each player in turn order may
+  // pay (effects.js reanimate rd.anyLife, pilot.payToStopReturn); one who does stops the return
+  { const m = /^unless any player pays (\d+|one|two|three|four|five|six|seven|eight|nine|ten) life$/.exec(after); if (m && num(m[1])) { rd.anyLife = num(m[1]); after = ''; } }
   if (/^or unlock a locked door of a room you control$/.test(after)) after = '';
   if (/^(?:and )?it loses all abilities$/.test(after) ) { rd.losesAllBeside = true; after = ''; }   // c5 (Retched Wretch): the change_type beside it (read/change_type.js; checked in read())   // e2 (Ghostly Dancers): the other option of the choice (read/modal.js choice)
   if (after) return 'after: ' + after;
@@ -661,6 +678,8 @@ function classify(e, rd, w, at, def, a) {
   if (ft === 'enchanted creature card') { rd.form = 'aura'; rd.from = 'any'; rd.control = 'you'; if (/\b(?:on)?to the battlefield tapped\b/.test(w)) rd.tapped = true; return; }   // T111: Dance of the Dead's "onto the battlefield tapped"
   if (e.zone_from === 'exile' && /\bcards they exiled this way\b/.test(w)) { rd.form = 'each_exiled'; return; }
   if (/^the top creature card of your graveyard$/.test(ft) || /\bthe top creature card of your graveyard\b/.test(w)) { rd.form = 'top'; eatSimple(rd, w); return; }
+  // T326 (Bone Dancer): "you may put the top creature card of defending player's graveyard onto the battlefield under your control" (effects.js 'top' topOf)
+  if (/^(?:you may )?put the top creature card of defending player'?s graveyard onto the battlefield under your control$/.test(w)) { rd.form = 'top'; rd.topOf = 'defending'; rd.control = 'you'; rd.from = 'any'; return; }
   if (e.zone_from === 'exile' && /\bleaves the battlefield, (?:return the exiled cards? to|put the exiled cards? onto) the battlefield under (?:its|their) owner'?s'? control\b/.test(at)) { rd.form = 'linked'; return; }   // (T326, Savior of Ollenbock: "put … onto")
   // T211 (Colfenor's Urn): "if three or more cards have been exiled with this artifact, sacrifice it. If you do, return those cards
   // to the battlefield under their owner's control": those cards are the ones exiled with it (607.2a, obj.exiledWith)
@@ -929,6 +948,11 @@ function classify(e, rd, w, at, def, a) {
   }
   // trip3 (Song of Inspiration; cards.js rdAimed): "Return those cards to your hand" after "Choose up to two target permanent cards
   // in your graveyard": the cards the spell targets (the first row's return holds the target: effects.js gyReturn 'aimed')
+  // T326 (Bortuk Bonerattle): "Otherwise, put it into your hand." after a targeted return of a card from your graveyard to the battlefield
+  // under a condition: the card that return targeted (effects.js gyReturn 'aimed')
+  if (anaph && rd.to === 'hand' && /^put it into your hand$/.test(w) && e.condition && /^otherwise\.?$/i.test(String(e.condition.text || '').trim())) {
+    const L = listOf(a && a.effects, []), i = L.indexOf(e), p = i > 0 ? L[i - 1] : null;
+    if (p && p.op === 'reanimate' && p.condition && p.target && p.target.n_targets === 1 && p.target.object && p.target.object.zone === 'graveyard') { rd.form = 'aimed'; return; } }
   if (e && e.rdAimed && rd.to === 'hand') { rd.form = 'aimed'; if (e.target && e.target.object) rd.targeted = true; return; }
   // c5c34c (Brilliance Unleashed): "Choose target artifact card in your graveyard. Return it to the battlefield …": the data's target on
   // this effect is the card "it" names (one target, chosen as it goes on the stack), not an event's object

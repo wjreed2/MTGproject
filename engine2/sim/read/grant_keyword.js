@@ -255,8 +255,9 @@ function read(e, a, def) {
   const kwPiece = !!text && /^(?:and )?(?:gains? )?[a-z ]+$/i.test(text.trim()) && !/\b(?:it|its|that|this|those|target|creatures?|each|all|you|they)\b/i.test(text) && lc0(text).replace(/^(?:and )?(?:gains? )?/, '').replace(/ until end of turn\.?$/, '').trim() === String(rd.kw || '').toLowerCase();
   if (!f && (!text || kwPiece) && /\btarget creature gets [^.]*? and gains [a-z ]+ until end of turn\b/i.test(at)) rd.afterPump = true;
   // "Any number of target creatures each get +1/+1 and gain indestructible until end of turn" (Ajani's Presence: the grant has the
-  // data's own copy of the target and only its piece of the words): the same creatures the pump just targeted, not a new pick
-  else if (f && kwPiece && !f.controller && /\b(?:any number of )?target creatures each get [^.]*? and gain [a-z ]+ until end of turn\b/i.test(at)) rd.afterPump = true;
+  // data's own copy of the target and only its piece of the words; T326 Aerial Formation: no words at all): the same creatures the
+  // pump just targeted, not a new pick
+  else if (f && (kwPiece || !text) && !f.controller && /\b(?:any number of )?target creatures each get [^.]*? and gain [a-z ]+ until end of turn\b/i.test(at)) rd.afterPump = true;
   // trip3 (Rouse the Mob): the same, the grant filed with the whole sentence as its words (the pump's own copy, beside it)
   else if (f && !f.controller && text && /^(?:any number of )?target creatures each get [^.]*? and gain [a-z ]+ until end of turn\.?$/i.test(text.trim()) && ((a && a.effects) || []).some(x => x && x.op === 'pump' && String(x.text || '').trim() === text.trim())) rd.afterPump = true;
   // T165: "Untap target creature. It gets +1/+0 and gains indestructible until end of turn." (Moment of Valor): the grant's words
@@ -363,7 +364,9 @@ function read(e, a, def) {
       if (cond && !/^(?:as long as|if)\s/i.test(cond.trim())) cond = null;                 // (the data sometimes repeats the sentence as its "condition")
       rd.form = 'self_flash'; rd.cond = cond ? cond.trim().replace(/^(?:as long as|if)\s+/i, 'if ').replace(/[.,]\s*$/, '').toLowerCase() : null; rd.sacLate = /any time a sorcery couldn.?t have been cast/.test((def && def.text ? String(def.text) : at).toLowerCase());
       // conditions that turn on things the game does not track (a crime is tracked: Game crimeKey, filter turn crime): a cost paid as it is cast, teamwork, being attacked
-      if (rd.cond && (/\bif you pay\b|teamwork/.test(rd.cond) || (/is attacking you/.test(rd.cond) && !require('./branch').isRead({ text: rd.cond })))) rd.unread = 'granted flash: its condition is not tracked: ' + rd.cond;   // (T326 Qasali Ambusher: "a creature is attacking you" is read: filter attacked_you)
+      // T326 (Oakshade Stalker): "… as though it had flash if you pay {2} more to cast it": read/cost.js flashMore's (Game#flashOk, #spellCost)
+      { const fm = rd.cond && /^if you pay ((?:\{[^}]+\})+) more to cast it$/.exec(rd.cond); if (fm && require('./cost').flashMore(def)) rd.flashMore = fm[1].toUpperCase(); }
+      if (rd.flashMore) { /* read: the cost path's */ } else if (rd.cond && (/\bif you pay\b|teamwork/.test(rd.cond) || (/is attacking you/.test(rd.cond) && !require('./branch').isRead({ text: rd.cond })))) rd.unread = 'granted flash: its condition is not tracked: ' + rd.cond;   // (T326 Qasali Ambusher: "a creature is attacking you" is read: filter attacked_you)
       // "you may cast this creature without paying its mana cost and as though it had flash": the flash only with that free
       // cast (Game#flashOk `how`; the free cast is the card's free_condition alternative)
       if (/without paying its mana cost and as though it had flash/.test(la)) rd.freeOnly = true;

@@ -140,6 +140,12 @@ function anySelector(phrase, def, role) {
   const whole = selector(phrase, def, role);
   if (whole) return whole;
   const p = phrase.trim();
+  // T326 (Beastmaster's Magemark): "a creature you control that's enchanted": the selector, and an Aura (Equipment) attached to it now
+  { const em = /^(.+?) that'?s (enchanted|equipped|enchanted or equipped)$/.exec(p);
+    const sb = em && selector(em[1], def, role);
+    if (sb && !sb.player) { const want = em[2];
+      const on = (g, o) => { const all = (g.table ? g.table.games : [g]).flatMap(h => h.bf); return all.some(x => x.attachedTo === o && ((want !== 'equipped' && x.def.isAura) || (want !== 'enchanted' && x.def.isEquipment))); };
+      return Object.assign({}, sb, { test: (g, src, s) => sb.test(g, src, s) && !!s.obj && on(g, s.obj) }); } }
   // "X and/or Y", "X or Y": try each split point
   const parts = p.split(/ (?:or|and\/or) /);
   for (let i = 1; i < parts.length; i++) {

@@ -24,7 +24,7 @@
 // A kind's qualifiers:
 //   color          { not: 'W'|'U'|'B'|'R'|'G' }                       "a color other than blue"
 //   creature_type  { not: 'wall' }                                     "a creature type other than Wall"
-//   card_name      { nonland, noncreature, creature, land, nonbasic, notBasicLand }   "a nonland card name"
+//   card_name      { nonland, noncreature, nonartifact, creature, land, nonbasic, notBasicLand }   "a nonland card name"
 //   number         { lo, hi }                                          "a number between 0 and 10" (hi null: any number)
 //   card_type      { opts: [...] }                                     "a card type" / "artifact, creature, or land"
 //   opponent       { random, secret }
@@ -52,6 +52,7 @@ function phrase(p) {
   if (/^(?:a|any) card name$/.test(p)) return { kind: 'card_name' };
   if (/^a nonland card name$/.test(p)) return { kind: 'card_name', nonland: true };
   if (/^a noncreature, nonland card name$/.test(p)) return { kind: 'card_name', nonland: true, noncreature: true };
+  if (/^a nonartifact, nonland card name$/.test(p)) return { kind: 'card_name', nonland: true, nonartifact: true };   // T326 (Lost Legacy)
   if (/^a creature card name$/.test(p)) return { kind: 'card_name', creature: true };
   if (/^a land card name$/.test(p)) return { kind: 'card_name', land: true };
   { const m = /^an? (artifact|enchantment|instant|sorcery|planeswalker) card name$/.exec(p); if (m) return { kind: 'card_name', type: m[1] }; }   // Dispossess
@@ -117,6 +118,9 @@ function enterChoices(def) {
     const w = m ? m[1].split(/\. /)[0] : null;   // the choice ends its sentence ("… choose a creature type. This artifact enters with …": the rest is another effect's)
     let r = w ? phrase(w) : null;
     if (!r && w && /^a colou?r and a creature type$/.test(w)) { out.push({ kind: 'color' }, { kind: 'creature_type' }); continue; }
+    // T326 (Booby Trap): "choose an opponent and a card name other than a basic land card name": the player (read/damage.js def.choosePlayer,
+    // Game#_entered obj.chosenPlayer) and the name (obj.chosenName)
+    if (!r && w && /^an opponent and a card name other than a basic land card name$/.test(w)) { out.push({ kind: 'opponent' }, { kind: 'card_name', notBasicLand: true }); continue; }
     if (!r && w && /^two colou?rs$/.test(w)) { out.push({ kind: 'color', n: 2 }); continue; }   // T326 day B (Tablet of the Guilds): obj.chosenColors
     if (!r && w && namedModes(def)) r = { kind: 'named', opts: namedModes(def) };
     // e2 (Greymond, Avacyn's Stalwart): "choose two abilities from among first strike, vigilance, and lifelink" (cards.js keeps
@@ -172,6 +176,8 @@ function words(e, a) {
 }
 
 function readWords(w, e, a, def) {
+  // T326 (Puca's Eye): "draw a card, then choose a color" filed as the choice's words: the draw is its own step
+  if (/^draw (?:a|one|two|three) cards?, then choose /.test(w) && ((a && a.effects) || []).some(x => x && x.op === 'draw')) return readWords(w.replace(/^draw [^,]+, then /, ''), e, a, def);
   // T326 (Spellbook Seeker): "This creature enters prepared." filed as a choice holding its reminder ("…: while it's prepared, you may
   // cast a copy of its spell"): cards.js def.entersPrepared, Game#move prepares it (722.3a); nothing resolves
   // c5 (Brimstone Vandal): "If it's neither day nor night, it becomes day as this creature enters.": Game#_entered (d.rdReps.day,
@@ -285,6 +291,10 @@ function readWords(w, e, a, def) {
   if (/^choose a colou?r before the game begins$/.test(t) && a && a.kind === 'static' && e.condition && /^if [^,]+ is your commander$/i.test(String(e.condition.text || '').trim())
       && def && (() => { const nm = lc(def.name).split(' // ')[0]; return lc(at).split(nm).join('~') === "if ~ is your commander, choose a color before the game begins. ~ is the chosen color."
         || / — if ~ is your commander, choose a color before the game begins\. ~ is the chosen color\.$/.test(lc(at).split(nm).join('~')); })()) return { form: 'pregame_colour', condRead: true };
+  // T326 (Abuna's Chant): entwine's reminder filed as its own line, "Choose both if you pay the entwine cost" (702.42a): the keyword's (read/modal.js cost 'entwine')
+  if (/^choose (?:both|all) if you pay the entwine cost$/.test(t) && def && def.keywords && def.keywords.has && def.keywords.has('entwine')) return { form: 'by', by: 'entwine' };
+  // T326 (Wormfang Crab): "an opponent chooses a permanent you control other than this creature and exiles it": the exile's choice (read/exile.js opp_picks_mine)
+  if (/^an opponent chooses an? (?:permanent|creature|artifact|enchantment|land) you control other than (?:this creature|~)$/.test(t) && /\bchooses an? [a-z]+ you control other than (?:this creature|~) and exiles it\b/.test(at)) return { form: 'by', by: 'exile' };
   if (/^an opponent chooses one of the exiled cards$/.test(t) && /\ban opponent chooses one of the exiled cards\. you put that card on the bottom of your library and return the other to the battlefield tapped\b/.test(at)) return { form: 'by', by: 'reanimate' };
   // T326 (Fell Beast's Shriek): "Each opponent chooses a creature they control. Tap and goad the chosen creatures.": the tap's
   // own reading makes the choices (read/tap.js 'opp_choice'; the goad acts on what it tapped)
@@ -338,10 +348,13 @@ function readWords(w, e, a, def) {
   if (/change the target of target instant or sorcery spell with a single target to this creature/.test(t)) return { form: 'to_self' };
   // trip3 (Torchling): "Change the target of target spell that targets only this creature": a spell whose one target is this; its new target chosen as this resolves (effects.js retarget onlySelf)
   if (/^change the target of target spell that targets only (?:this creature|~)$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'retarget', kind: 'spell', single: true, may: false, onlySelf: true };
+  // T326 (Quicksilver Dragon, cards.js onlySelfRetargetBranch): "if target spell has only one target and that target is this creature,
+  // change that spell's target to another creature": any spell is the target; the change only if its one target is this (effects.js retarget ifOnlySelf)
+  if (/^if target spell has only one target and that target is (?:this creature|~), change that spell's target to another creature$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'retarget', kind: 'spell', single: true, may: false, ifOnlySelf: true, toCreature: true };
   // T50: "change the target of target spell that targets only a single creature to this creature" (Muck Drubb): any spell (an
   // Aura spell too), not optional (must)
   if (/^change the target of target spell that targets only a single creature to (?:this creature|~)$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'to_self', anySpell: true, must: true };
-  if ((m = /^(?:\+ ?\{[^}]+\}(?:\{[^}]+\})* — )?(you may )?(?:change the target of|choose new targets for) target (spell or ability|spell|instant or sorcery spell|activated ability)( with a single target)?$/.exec(t))) return { form: 'retarget', kind: m[2], single: !!m[3], may: !!m[1] };   // (T11: a spree mode's "+ {1} —", Return the Favor)
+  if ((m = /^(?:\+ ?\{[^}]+\}(?:\{[^}]+\})* — )?(you may )?(?:change the targets? of|choose new targets for) target (spell or ability|spell|instant or sorcery spell|activated ability)( with a single target)?$/.exec(t))) return { form: 'retarget', kind: m[2], single: !!m[3], may: !!m[1] };   // (T11: a spree mode's "+ {1} —", Return the Favor)
   // e2 (Wyll's Reversal): "Choose target spell or ability with one or more targets." holds that item for the rows after it (hold);
   // "You may choose new targets for that spell or ability." retargets the held one (held)
   if (/^choose target spell or ability with one or more targets$/.test(t)) return { form: 'retarget', kind: 'spell or ability', single: false, may: true, hold: true };
@@ -401,6 +414,10 @@ const PILE_ATTACK = /^at the beginning of combat on each opponent'?s turn, separ
 function read(e, a, def) {
   if (!e || e.op !== 'choose') return null;
   const w = words(e, a), key = w + '|' + lc(a && a.text) + '|' + (e.choice || '') + '|' + ((a && a.kind) || '');
+  // T326 (Extirpate): "Choose target card in a graveyard other than a basic land card. Search its owner's graveyard, hand, and library
+  // for all cards with the same name as that card and exile them.": Surgical Extraction's line, filed as a choice (effects.js choose
+  // 'as_exile': exile's gy_target reading; read/search_library.js sameRef 'done')
+  if (/^choose target card in a graveyard other than a basic land card$/.test(w) && /\bsearch its owner'?s graveyard, hand, and library for (?:all|any number of) cards with the same name as that card and exile them\b/.test(lc(a && a.text))) { e.rd = { key, form: 'as_exile' }; return e.rd; }
   // c5 (space sculptor, Space Beleren): "divides the battlefield into alpha, beta, and gamma sectors. If a creature isn't assigned
   // to a sector, its controller assigns it to one": Game#sba assignSectors (Game#sectorOf)
   if (/^space sculptor\b/i.test(String((a && a.text) || '').trim()) && /^divides the battlefield into alpha, beta, and gamma sectors\b/.test(w)) { e.rd = { key, form: 'by', by: 'space_sculptor' }; e.rdBy = 'space_sculptor'; return e.rd; }
@@ -454,6 +471,9 @@ function read(e, a, def) {
   // trip3 (Desperate Gambit): "Choose a source you control and flip a coin. If you win the flip, the next time that source would deal damage
   // this turn, …": one source of yours, chosen as it resolves (not a target): ctx.chosenSrc (read/damage.js next_mod chosen, prevent from chosenSrc)
   if (/^choose a source you control$/.test(w) && /^choose a source you control and flip a coin\. if you win the flip, the next time that source would deal damage this turn, it deals double that damage instead\. if you lose the flip, the next time it would deal damage this turn, prevent that damage\.?$/.test(lc(a && a.text).trim())) { e.rd = { key, form: 'source_pick' }; return e.rd; }
+  // T326 (Eye for an Eye): "a source of your choice", the next-time shield's own source, chosen as the shield is made (read/damage.js
+  // 'shield' pv from.chosen; effects.js chooseSource)
+  if (w === 'a source of your choice' && a && (a.effects || []).some(x => x && x !== e && x.op === 'damage' && x.condition && /^the next time a source of your choice would deal damage to you this turn$/i.test(String(x.condition.text || '').trim()))) { e.rd = { key, form: 'by', by: 'damage' }; return e.rd; }
   if (e.rdBy === 'change_type') { e.rd = { key, form: 'by', by: 'change_type' }; return e.rd; }   // trip3 (Artificial Evolution): the text change's own two types (read/change_type.js text_swap)
   // e2 (Storage Matrix): "each player chooses artifact, creature, or land during their untap step": the untap step's own choice
   // (read/restriction.js untapCaps choose, Game#_untapCapHeld)
@@ -554,6 +574,7 @@ function nameFits(rd, d) {
   const types = d.types || new Set(), isLand = types.has('land');
   if (rd.nonland && isLand) return false;
   if (rd.noncreature && types.has('creature')) return false;
+  if (rd.nonartifact && types.has('artifact')) return false;   // T326 (Lost Legacy)
   if (rd.creature && !types.has('creature')) return false;
   if (rd.land && !isLand) return false;
   if (rd.type && !types.has(rd.type)) return false;

@@ -72,8 +72,12 @@ const single = w => w.replace(/ves$/, 'f').replace(/ies$/, 'y').replace(/s$/, ''
 function norm(text, def) {
   let t = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/[‘’]/g, "'");
   const names = [];
-  if (def && def.name) { names.push(def.name); names.push(String(def.name).split(',')[0]); if (def.frontName) names.push(def.frontName, String(def.frontName).split(',')[0]); }
+  if (def && def.name) { names.push(def.name); names.push(String(def.name).split(',')[0]); if (def.frontName) names.push(def.frontName, String(def.frontName).split(',')[0]);
+  }
   for (const n of [...new Set(names)].filter(Boolean).sort((a, b) => b.length - a.length)) t = t.split(n).join('~');
+  // A legendary card is called by its first name ("Rasputin" for Rasputin Dreamweaver), when that word is none of its own types.
+  const w1 = def && def.name && /^([A-Z][a-z]+) [A-Z]/.exec(String(def.name).split(',')[0]);
+  if (w1 && def.isLegendary && !(def.subLc || []).includes(lc(w1[1]))) t = t.replace(new RegExp('\\b' + w1[1] + '\\b', 'g'), '~');
   return lc(t).replace(/\bthis (?:creature|permanent|artifact|enchantment|land|aura|equipment|vehicle|planeswalker|token)\b/g, '~');
 }
 
@@ -275,6 +279,9 @@ function readSentence(s0, rest) {
   { const xm = /^(if .+?, (?:you may )?prevent x of that damage), where x is the number of (creatures|[a-z]+s) you control$/.exec(s); if (xm) { xCount = xm[2] === 'creatures' ? 'creature' : 'sub:' + xm[2].replace(/s$/, ''); s = xm[1]; } }
   // e3 (Cover of Winter): "…, prevent X of that damage, where X is the number of age counters on ~": the source's counters (prevent.js count 'counter:<kind>')
   { const xm = /^(if .+?, prevent x of that damage), where x is the number of ([a-z]+) counters on ~$/.exec(s); if (xm) { xCount = 'counter:' + xm[2]; s = xm[1]; } }
+  // T326 (Plated Pegasus): "if a spell would deal damage to a permanent or player, prevent 1 damage that spell would deal to that permanent
+  // or player": the same as "… prevent 1 of that damage" (each recipient's damage from the spell, one less)
+  s = s.replace(/^(if a spell would deal damage to a permanent or player), prevent (\w+) damage that spell would deal to that permanent or player$/, '$1, prevent $2 of that damage');
   if (/^if [^,]+ would deal damage to a player, you may prevent x of that damage$/.test(s) && xCount) { out.may = true; s = s.replace(', you may prevent ', ', prevent '); }
   // c5 (Armament of Nyx: "Enchanted creature has double strike as long as it's an enchantment. Otherwise, prevent all damage that
   // would be dealt by enchanted creature."): the prevention holds while the host is not an enchantment (prevent.js condOk)
@@ -310,6 +317,7 @@ function readSentence(s0, rest) {
     if (!out.redirect || !setTo(m[2]) || !setFrom(m[3] || '')) return fail();
     // T326: "… by target unblocked creature is dealt to its controller instead" (Mirror Strike): "its" is that source's
     if (out.redirect === 'host_ctl' && m[4] === 'its controller' && out.from && out.from.target) out.redirect = 'source_ctl';
+    if (m[4] === 'another target creature') out.redirectOther = true;   // T326 (Kor Chant): not the protected one, as Carom
     return noTail() ? out : null;
   }
   // T326 (Blood of the Martyr): "if damage would be dealt to any creature, you may have that damage dealt to you instead" (the shield's
@@ -422,6 +430,12 @@ function read(e, a, def) {
   // trip3 (Desperate Gambit): "If you lose the flip, the next time it would deal damage this turn, prevent that damage.": a once shield on
   // the source the spell chose (read/choose.js source_pick: ctx.chosenSrc), this turn
   if (e.target && e.target.object && /^the chosen source, the next time it would deal damage$/i.test(String(e.target.object.text || '').trim()) && /^choose a source you control and flip a coin\. if you win the flip, the next time that source would deal damage this turn, it deals double that damage instead\. if you lose the flip, the next time it would deal damage this turn, prevent that damage\.?$/.test(lc(a && a.text).trim())) { e.rd = { key, amount: 'all', pool: false, once: true, combat: null, to: { k: 'any' }, from: { chosenSrc: true }, both: false, redirect: null, then: null, cond: null, dur: 'turn', form: 'shield' }; return e.rd; }
+  // T326 (Pollen Remedy): "If this spell was kicked, prevent the next 6 damage this way instead.": the card's own prevention sentence
+  // with this amount, on what that one chose (runList's instead, samePick)
+  { const im = /^prevent the next (\w+) damage this way instead$/.exec(lc(e.text).trim().replace(/\.$/, ''));
+    const fm = im && /\bprevent the next \w+ damage (that would be dealt this turn to [^.]+)\./.exec(norm((def && def.text) || '', def));
+    if (im && fm && e.target) { const r = readSentence('prevent the next ' + im[1] + ' damage ' + fm[1], '');
+      if (r && !r.unread) { if (!r.form) r.form = 'shield'; r.samePick = true; r.key = key; Object.defineProperty(e, 'rd', { value: r, enumerable: false, writable: true, configurable: true }); return r; } } }
   const all = listOf((a && a.effects) || [e], []).filter(x => x.op === 'prevent_damage');
   const ss = sentencesOf((a && a.text) || e.text || '', def);
   const mine = ss.map((x, i) => ({ x, i })).filter(o => VERB.test(o.x));
@@ -509,6 +523,13 @@ function read(e, a, def) {
  * dealt to enchanted creature instead"): the same fields, or null when its words are not a prevention or redirection.
  */
 function readLine(text, def) {
+  // T326 (Eye for an Eye): "The next time a source of your choice would deal damage to you this turn, instead that source deals that
+  // much damage to you and ~ deals that much damage to that source's controller.": Deflecting Palm's shield that prevents nothing
+  // (mirror: the damage is dealt, and the rider deals that much again; prevent.js apply)
+  if (/^the next time a source of your choice would deal damage to you this turn, instead that source deals that much damage to you and ~ deals that much damage to that source's controller\.?$/.test(norm(text, def).trim())) {
+    const r = readLine("The next time a source of your choice would deal damage to you this turn, prevent that damage. If damage is prevented this way, ~ deals that much damage to that source's controller.", def);
+    return r ? Object.assign(r, { mirror: true }) : null;
+  }
   const ss = sentencesOf(text, def);
   const i = ss.findIndex(x => VERB.test(x));
   if (i < 0) return null;

@@ -59,6 +59,8 @@ function read(e, a, def, cl) {
   { const ga = require('./clauses').grantedAbility(e, a); if (ga) { a = ga; cl = undefined; } }   // T326 (Duelist's Flame): a granted quoted ability's own
   if (e.rdBy && e.rdBy !== 'reveal' && e.rd && e.rd.form === 'by') return e.rd;
   if (e.rdBy === 'reveal' && e.rd && e.rd.key === 'by:reveal') return e.rd;   // trip3 (Hostile Negotiations): a reveal step another reveal's reading claimed (claim below)   // T222: another reader's effect does this clause (read/repeat_for_each.js removed_ctl_reveal)
+  // T326 (Aladdin's Lamp: read/branch.js next_draw_dig): the look is Game#draw's, in the replaced draw
+  if (e.op === 'look_at' && a && lc(a.text).includes(require('./branch').DIG_WORDS) && (!lc(e.text).trim() || /^the next time you would draw a card this turn, instead look at the top x cards\b/.test(lc(e.text)))) return { form: 'by', by: 'next_draw' };
   const own = lc(e.text).replace(/\.$/, '');
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_to || '');
   // c5 (Corpse Appraiser): the look of that sentence, filed with no words of its own under the branch "If a card is put into exile
@@ -381,7 +383,11 @@ function classify(e, rd, w0, at, a, def) {
   }
   // T326 (Keranos, God of Storms): "Reveal the first card you draw on each of your turns": Game#draw reveals it and runs the
   // card's "whenever you reveal a … card this way" (read/trigger_draw.js revealWay)
+  // T326 (Booby Trap): "The chosen player reveals each card they draw.": information only, the cards public as they are drawn; the card's
+  // draw trigger (read/trigger_draw.js whose 'chosen', chosenName) sees each one's name (Game#draw's evt.obj)
+  if (/^the chosen player reveals each card they draw$/.test(w) && a && !a.trigger && def && (def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'draw' && /^when the chosen player draws a card with the chosen name\b/i.test(String(r.a.text || '')))) return set('by', { by: 'trigger_draw' });
   if (/^reveal the first card you draw on each of your turns$/.test(w) && a && !a.trigger) return set('static', { what: 'first_draw', yourTurn: true, pub: true });
+  if (/^reveal the first card you draw each turn$/.test(w) && a && !a.trigger) return set('static', { what: 'first_draw', pub: true });   // e3 (Rowen: every turn, not optional)
   if (/^you may reveal the first card you draw each turn as you draw it$/.test(w) && a && !a.trigger) return set('static', { what: 'first_draw', pub: true });   // (T326: God-Eternal Kefnet, any turn, optional)
   // information only
   if (/^(?:you may )?look at the top card of your library (?:at )?any time$/.test(w)) return set('static', { what: 'top_any_time', pub: false });
@@ -513,6 +519,10 @@ function classify(e, rd, w0, at, a, def) {
     if (/^reveal a card from your hand$/.test(w) && nx && nx.op === 'search_library' && /\bwith the same name as that card\b/i.test(String(nx.text || ''))) return set('by', { by: 'search_library' });
     return unread(w);
   }
+  // T326 (Darigaaz, the Igniter): "… choose a color, then that player reveals their hand and ~ deals damage to the player equal to the
+  // number of cards of that color revealed this way": the hand of the player the trigger is about; the choice and the damage are the
+  // effects beside it (read/amount.js revealedColour)
+  if (/^(?:if you do, )?choose a colou?r, then that player reveals their hand and (?:~|it|this creature|[a-z]+) deals damage to the player equal to the number of cards of that colou?r revealed this way$/.test(w) && evtPlayerHead(a)) return set('hand', { whose: 'that', pub: true });
   // T326 (Psychotic Episode): "Target player reveals their hand and the top card of their library. You choose a card revealed
   // this way. That player puts the chosen card on the bottom of their library.": the tuck after it does all of it (read/tuck.js hand_top)
   if (/^target player reveals their hand and the top card of their library$/.test(w) && /\. you choose a card revealed this way\. that player puts the chosen card on the bottom of their library\b/.test(lc(at))) return set('by', { by: 'tuck' });
@@ -593,6 +603,10 @@ function classify(e, rd, w0, at, a, def) {
   // choose effect's before it (read/choose.js card_name); this is the reveal
   { const cm = /^choose an? (?:nonland )?card name, then ((?:reveal|look at) the top .+)$/.exec(w), L = (a && a.effects) || [], i = L.indexOf(e);
     if (cm && i > 0 && L[i - 1] && L[i - 1].op === 'choose' && L[i - 1].choice === 'card_name') w = cm[1]; }
+  // T326 (Wood Sage): "… reveal the top four cards of your library and put all of them with that name into your hand": the reveal; the
+  // put is the return after it (read/reanimate.js among_lib)
+  { const L = (a && a.effects) || [], i = L.indexOf(e), nm = /^(reveal the top \w+ cards of your library) and put all of them with that name into your hand$/.exec(w);
+    if (nm && L.slice(0, i).some(x => x && x.op === 'choose' && x.choice === 'card_name') && L.slice(i + 1).some(x => x && x.op === 'return_from_gy' && /^put all of them with that name into your hand\.?$/i.test(String(x.text || '').trim()))) w = nm[1]; }
   // the top N of a library
   { const re = new RegExp('^(?:' + SUBJ_RE + ' )?(?:(?:shuffles? (?:your|their) library, then )?)(reveals?|looks? at) the top (card|(\\w+) cards) of (your|their|target player\'s|target opponent\'s|that player\'s|that opponent\'s|each player\'s|each opponent\'s|an opponent\'s|defending player\'s|its owner\'s) library(.*)$');
     if ((m = re.exec(w))) {
@@ -683,6 +697,10 @@ function classify(e, rd, w0, at, a, def) {
       if (!['aim', 'that', 'owner'].includes(whose) || !A || A.unread || i < 0 || n1 !== 'exile that card, then that player shuffles') return unread(w);
       claim(L[i + 1]);
       return set('until', { whose, find: { alts: RSL.descOf('card').alts, mv: { op: '=', amt: q } }, want: 1, pub: true, hitTo: 'exile', rest: 'shuffle' }); } }
+  // T326 (Shape Anew): "The controller of target artifact sacrifices it, then reveals cards … until they reveal an artifact card": the
+  // subject is the sacrifice's ("its controller": the target's)
+  if (/^reveals cards from the top of their library until they reveal an? [a-z]+ card$/.test(w)) { const L = listOf(a && a.effects, []), i = L.indexOf(e), pv = i > 0 ? L[i - 1] : null;
+    if (pv && pv.op === 'sacrifice_forced' && /^the controller of target [a-z]+ sacrifices it\b/.test(lc(pv.text || a.text || '').trim())) w = 'its controller ' + w; }
   const shareRemoved = / card that shares a card type with (?:that permanent|it|the destroyed permanent|the exiled permanent)$/.test(w);
   if ((m = new RegExp('^' + SUBJ_RE + ' reveals cards from the top of their library until (?:they reveal (a|an) ([a-z ,]+?) card|(a|an) ([a-z ,]+?) card is revealed)$').exec(w.replace(/ card that shares a card type with (?:that permanent|it|the destroyed permanent|the exiled permanent)$/, ' card')))) {
     const whose = SUBJ[m[1]];
@@ -831,6 +849,10 @@ function classify(e, rd, w0, at, a, def) {
     return set('until', { whose: 'you', find: Object.assign({ alts: d.alts }, mvTail ? { mv: mvTail } : {}, kwAlt ? { orKw: kwAlt } : {}), want, pub: true, shuffleFirst: /^shuffle/.test(w), share, hitTo });
   }
   if (mvTail || kwAlt) return unread(wMv);
+  // T326 (Riptide Shapeshifter): "Choose a creature type. Reveal cards from the top of your library until you reveal a creature card of
+  // that type.": the type the choose before it chose (ctx.chosenType), one card (Kindred Summons' chosenType)
+  if (/^reveal cards from the top of your library until you reveal a creature card of that type$/.test(w) && /\bchoose a creature type\. reveal cards from the top of your library until you reveal a creature card of that type\b/.test(lc(at))) {
+    const d = RSL.descOf('creature'); if (d && !d.any) return set('until', { whose: 'you', find: { alts: d.alts }, want: 1, chosenType: true, pub: true }); }
   // T97: "until you reveal X creature cards of the chosen type, where X is the number of creatures you control of that type"
   // (Kindred Summons): the type the choose before it chose (ctx.chosenType); X the amount's words (filter.js quantity)
   if ((m = /^reveal cards from the top of your library until you reveal x ([a-z ]+?) cards? of the chosen type, where x is (.+)$/.exec(w))) {

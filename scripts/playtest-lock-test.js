@@ -551,7 +551,8 @@ console.log('reading check');
   console.log('P51: crew / echo / cumulative upkeep wordings read/keyword.js leaves unread give words:keyword:<name>');
   const L = require('./playtest-card-lock');
   const cases = [
-    ['echo', { name: 'Test Imp', keywords: new Map([['echo', 'Discard a card']]), text: 'Flying\nEcho\u2014Discard a card.', abilities: [] }, { name: 'Test Guide', keywords: new Map([['echo', '{3}{W}{W}']]), text: 'Echo {3}{W}{W}', abilities: [] }],
+    // (t326: "Echo\u2014Discard a card." is read now: read/keyword.js echo discard, cards.js upkeep; played in sim-part-t326-test.js, Rakdos Headliner)
+    ['echo', { name: 'Test Imp', keywords: new Map([['echo', 'Pay 3 life']]), text: 'Flying\nEcho\u2014Pay 3 life.', abilities: [] }, { name: 'Test Guide', keywords: new Map([['echo', '{3}{W}{W}']]), text: 'Echo {3}{W}{W}', abilities: [] }],
     ['cumulative upkeep', { name: 'Test Grunt', keywords: new Map([['cumulative upkeep', "Return a land you control to its owner's hand"]]), text: "Cumulative upkeep\u2014Return a land you control to its owner's hand.", abilities: [] }, { name: 'Test Remora', keywords: new Map([['cumulative upkeep', '{1}']]), text: 'Cumulative upkeep {1}', abilities: [] }],
     ['crew', { name: 'Test Barge', keywords: new Map([['crew', '3']]), text: 'Crew 3 for each opponent.', abilities: [] }, { name: 'Test Copter', keywords: new Map([['crew', '1']]), text: 'Flying\nCrew 1', abilities: [] }],
     // (c5: "Bestow\u2014{R}, Collect evidence 6." is read now: read/keyword.js bestow evidence, game.js castable/cast; played in sim-part-c5-test.js, Detective's Phoenix)

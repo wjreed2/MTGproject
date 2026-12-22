@@ -241,6 +241,9 @@ const GY = [
   [/^if a (nontoken )?creature an opponent controls would die, exile (?:it|that card) with an? ([a-z]+) counter on it instead$/, m => ({ what: 'creature', other: false, nontoken: !!m[1], ctl: 'opp', from: 'battlefield', to: 'exile', counter: m[2] })],
   // T326 (Etching of Kumano): "If a creature dealt damage this turn by a source you controlled would die, exile it instead" (Game#gyReplace hurtByYou)
   [/^if a creature dealt damage this turn by a source you controlled would die, exile it instead$/, () => ({ what: 'creature', ctl: 'any', from: 'battlefield', to: 'exile', hurtByYou: true })],
+  // T326 (Necromancer's Magemark): "If a creature you control that's enchanted would die, return it to its owner's hand instead": one an
+  // Aura is attached to as it dies (Game#gyReplace enchanted)
+  [new RegExp("^if a creature you control that'?s enchanted would die, " + DEST + ' instead$'), m => ({ what: 'creature', ctl: 'you', from: 'battlefield', to: dest(m[1]), enchanted: true })],
   [new RegExp('^if an? ([a-z]+) you control would die, ' + DEST + ' instead$'), m => (/^(creature|permanent|card|token)$/.test(m[1]) ? null : { what: 'creature', subs: [m[1]], ctl: 'you', from: 'battlefield', to: dest(m[2]) })],
 ];
 // (T283: "… when you do, you may pay {2}. if you do, create …" (Valentin): the reflexive trigger's payment, effects.js mayPay over the
@@ -507,6 +510,9 @@ function one(rec, def) {
     // with …": the reveal is the branch condition's (read/branch.js reveal_or_ctl), nothing of its own
     // T326 (Hamlet Vanguard): "~ enters with two +1/+1 counters on it for each other nontoken Human you control" (read/repeat_for_each.js enters_each)
     || (e.op === 'repeat_for_each' && /^~ enters with (?:a|one|two|three) \+1\/\+1 counters? on it for each other (?:nontoken )?[a-z]+ you control$/.test(t) && (e.sub || []).length === 1 && e.sub[0].op === 'put_counter')
+    // T326 (Rescuer Sphinx): "As ~ enters, you may return a nonland permanent you control to its owner's hand. If you do, ~ enters with
+    // a +1/+1 counter on it.": the may return as it enters (read/bounce.js asEnters), its counters 'did'
+    || (e.op === 'bounce' && /^as ~ enters, you may return an? (?:nonland )?permanent you control to its owner'?s hand\. if you do, ~ enters with /.test(t) && (require('./bounce').read(e, a, null) || {}).asEnters)
     || (e.op === 'reveal' && /^as ~ enters, you may reveal an? ([a-z]+) card from your hand\. if you do or if you control an? \1, ~ enters with /.test(t))
     // T326 (Ulamog's Despoiler): "As ~ enters, you may put two cards your opponents own from exile into their owners' graveyards. If
     // you do, ~ enters with four +1/+1 counters on it.": the may branch around the process (read/mill.js exiled_opp), its counters 'did'
@@ -529,11 +535,20 @@ function one(rec, def) {
   // toughness becomes the second result": run as it enters (614.12; read/set_pt.js dice_pt)
   if (effs.length === 1 && effs[0].op === 'set_pt' && /^as (?:~|this creature) enters, roll a six-sided die twice\. its base power becomes the first result and its base toughness becomes the second result\.?$/.test(t.trim()))
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  // T326 (Molten Sentry): "As this creature enters, flip a coin. If the coin comes up heads, this creature enters as a 5/2 creature with
+  // haste. If it comes up tails, this creature enters as a 2/5 creature with defender": an uncalled flip as it enters (614.12), each
+  // branch a size (read/set_pt.js COIN_SHAPE) and a keyword on itself (read/branch.js flip face)
+  if (effs.length === 2 && require('./set_pt').COIN_SHAPE.test(t) && effs.every(b => b && b.op === 'branch' && (b.sub || []).length === 2 && b.sub[0].op === 'set_pt' && b.sub[1].op === 'grant_keyword'))
+    return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // e2 (Corrupted Shapeshifter): "As this creature enters, it becomes your choice of a 3/3 creature with flying, a 2/5 creature with
   // vigilance, or a 0/12 creature with defender": a choice of its controller's as it enters (614.12), each option a base size on
   // itself (read/set_pt.js) and that keyword (read/grant_keyword.js plain, on itself, for as long as it stays)
   if (effs.length === 1 && effs[0].op === 'modal' && require('./set_pt').SHAPE_CHOICE.test(t) && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2
     && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 2 && L[0] && L[0].op === 'set_pt' && L[1] && L[1].op === 'grant_keyword' && selfTgt(L[1]); }))
+    return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  // T326 (Primal Clay): the same choice, each option one set_pt record carrying its size, the Wall type and the keyword (read/set_pt.js SHAPE_CHOICE2)
+  if (effs.length === 1 && effs[0].op === 'modal' && require('./set_pt').SHAPE_CHOICE2.test(t) && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2
+    && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 1 && L[0] && L[0].op === 'set_pt'; }))
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // trip3 (Mimeoplasm, Revered One): "As ~ enters, exile up to X creature cards from your graveyard. It enters with three +1/+1 counters
   // on it for each creature card exiled this way": both run as it enters (614.1c, Game#_entered), the exile first (its X the spell's;
@@ -641,6 +656,9 @@ function one(rec, def) {
   if (/^(?:[a-z' -]+ — )?if you would lose the game, instead exile ~ and your life total becomes 1$/.test(t) && def && def.isPermanent !== false) return { form: 'lose_instead', cls: { kind: 'read_elsewhere' } };
   // T326 (Nefarious Lich): "If damage would be dealt to you, exile that many cards from your graveyard instead. If you can't, you lose
   // the game." (Game#damageYou, def.rdReps.dmgExileGy) and "If you would gain life, draw that many cards instead" (read/gain_life.js mods)
+  // T326 (Crumbling Sanctuary): "If damage would be dealt to a player, that player exiles that many cards from the top of their library
+  // instead." every player, whoever controls it (Game#dmgExileGyInstead, def.rdReps.dmgExileLib)
+  if (/^if damage would be dealt to a player, that player exiles that many cards from the top of their library instead$/.test(t) && def && def.isPermanent !== false) return { form: 'dmg_exile_lib', cls: { kind: 'read_elsewhere' } };
   if (/^if damage would be dealt to you, exile that many cards from your graveyard instead\. if you can'?t, you lose the game$/.test(t) && def && def.isPermanent !== false) return { form: 'dmg_exile_gy', cls: { kind: 'read_elsewhere' } };
   if (/^if you would gain life, draw that many cards instead$/.test(t)) return { form: 'by', by: 'gain_life', cls: { kind: 'read_elsewhere' } };   // T326 (Nefarious Lich: read/gain_life.js mods, Game#gainLife)
   // T326 (Quantum Riddler): "As long as you have one or fewer cards in hand, if you would draw one or more cards, you draw that many
@@ -718,6 +736,7 @@ function parse(def) {
     else if (rd.form === 'rad_gain') out.radGain = true;   // T221 (Game#radStep)
     else if (rd.form === 'attach_choose') { out.attachChoose = rd.attachChoose; if (rd.attachChoose === 'colour') (out.toStatics = out.toStatics || []).push(rec); }   // T326 (Sanctuary Blade)
     else if (rd.form === 'draw_plus') { out.drawPlus = { maxHand: 1, plus: 1 }; for (const e of rec.a.effects || []) if (e && e.op === 'draw') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Quantum Riddler)
+    else if (rd.form === 'dmg_exile_lib') { out.dmgExileLib = true; for (const e of rec.a.effects || []) if (e && e.op === 'exile') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Crumbling Sanctuary)
     else if (rd.form === 'dmg_exile_gy') { out.dmgExileGy = true; const walk = es => { for (const e of es || []) { if (!e || typeof e !== 'object') continue; if (e.op === 'exile' || e.op === 'lose_game' || e.op === 'branch') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); walk(e.sub); } }; walk(rec.a.effects); }   // T326 (Nefarious Lich)
     else if (rd.form === 'scry_draw') { out.scryDraw = true; for (const e of rec.a.effects || []) if (e && (e.op === 'draw' || e.op === 'scry')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Eligeth)
     else if (rd.form === 'pay_life_exile') { out.payLifeExile = true; for (const e of rec.a.effects || []) if (e && e.op === 'exile') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Ashiok)
@@ -769,7 +788,7 @@ function parse(def) {
     }
   }
   if (out.toStatics) { for (const rec of out.toStatics) { def.replacements.splice(def.replacements.indexOf(rec), 1); (def.statics = def.statics || []).push(rec); } delete out.toStatics; }
-  def.rdReps = out.foundry || out.deify || out.resolveExile || out.counterExilePlay || out.enterGatherTurn || out.enterShuffleTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
+  def.rdReps = out.foundry || out.deify || out.resolveExile || out.counterExilePlay || out.enterGatherTurn || out.enterShuffleTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.dmgExileLib || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
   return def;
 }
 /** The unread replacement abilities of a card (the lock: words:replacement). */

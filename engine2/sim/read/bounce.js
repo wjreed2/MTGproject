@@ -106,6 +106,10 @@ function classify(e, rd, w0, at, a, def) {
   // bounce rd.eachKeeps: src.sparedNow, which "not chosen this way" reads, filter.js)
   { const m = /^each player chooses an? (nonland permanent|permanent|creature|artifact|enchantment|land) they control\. return all ([a-z ]+?)s not chosen this way to their owners'? hands$/.exec(w);
     if (m && m[1] === m[2] && f.all) return set('permanent', { eachKeeps: m[1], anaphor: null, self: false }); }
+  // T326 (Rescuer Sphinx): "As this creature enters, you may return a nonland permanent you control to its owner's hand. If you do,
+  // this creature enters with a +1/+1 counter on it.": a choice made as it enters (614.12, read/replacement.js enters_with; Game#_entered),
+  // never the entering creature itself (it is not on the battlefield yet: effects.js bounce rd.asEnters)
+  if (a && a.kind === 'replacement' && /^as (?:~|this [a-z]+) enters, you may return an? (?:nonland )?permanent you control to its owner'?s hand$/.test(w)) { w = w.replace(/^as (?:~|this [a-z]+) enters, /, ''); rd.asEnters = true; }
   rd.may = /^(?:you may )(?:return|put)\b/.test(w);
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of (?:other )?target\b/.test(w);
   rd.anyNumber = /\bany number of (?:other )?target\b/.test(w);
