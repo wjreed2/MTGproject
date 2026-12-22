@@ -318,6 +318,22 @@ console.log('sweepmode: a modal spell with a sweeping mode is a sweeper, cast fo
     const e = modal(ac), picks = T.P.chooseModes(T.g, e, { src: ac });
     check('two creature modes', picks.length === 2 && picks.every(i => /creature/i.test(modeText(e, i))), picks.map(i => modeText(e, i)));
   });
+  // Nightmare Unmaking, played by name (the 21 Dec lock: "never saw this work" in precon-anje-madness once sweepmode changed when it
+  // is cast). "Choose one — Exile each creature with power greater than the number of cards in your hand. / … less than …". Two
+  // uncastable cards stay in our hand (no red or green mana), so the number is 2 when it resolves; our Gray Ogre (2) survives both.
+  const nu = deckOf('Grizzly Bears', ['Nightmare Unmaking', 'Gray Ogre', 'Hill Giant', 'Craw Wurm']);
+  for (const big of [true, false]) row('Nightmare Unmaking, ' + (big ? "op's Hill Giant (3) and op2's Craw Wurm (6): the greater-than mode" : "eleven opposing 1/1s: the less-than mode"), () => {
+    const T = table(nu, op);
+    T.lands(T.g, 'Swamp', 5); const ogre = T.put(T.g, 'Gray Ogre'); T.hand(T.g, 'Hill Giant'); T.hand(T.g, 'Craw Wurm');
+    if (big) { T.put(T.h, 'Hill Giant'); T.put(T.h2, 'Craw Wurm'); T.put(T.h2, 'Gray Ogre'); } else { soldiers(T.h, 6); soldiers(T.h2, 5); }
+    const card = T.hand(T.g, 'Nightmare Unmaking');
+    check('cast', T.P.priority(T.g, card) > 0, T.P.priority(T.g, card));
+    T.P.mainPhase(T.g); settle(T);
+    check('resolved: in the graveyard', card.zone === 'graveyard', [card.zone, T.g.log.slice(-6)]);
+    if (big) check("exiled op's Hill Giant and op2's Craw Wurm; op2's Gray Ogre stays", !T.h.bf.some(o => o.def.name === 'Hill Giant') && T.h2.you.exile.some(o => o.def.name === 'Craw Wurm') && T.h2.bf.some(o => o.def.name === 'Gray Ogre'), [T.h.bf.map(o => o.def.name), T.h2.bf.map(o => o.def.name), T.g.log.slice(-6)]);
+    else check('every Soldier gone', !T.h.bf.concat(T.h2.bf).some(o => o.def.name === 'Soldier'), [T.h.bf.map(o => o.def.name), T.g.log.slice(-6)]);
+    check('our Gray Ogre stays', ogre.zone === 'battlefield', ogre.zone);
+  });
 }
 
 console.log('wary, overext, bluff: reading the opponents (open mana in their colours, what they have cast) and leaving mana up');
