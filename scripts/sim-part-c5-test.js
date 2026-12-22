@@ -5670,5 +5670,104 @@ row('Retched Wretch: dies with no -1/-1 counter: stays in the graveyard', () => 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Arcades Sabboth: each untapped creature you control gets +0/+2 as long as it's not attacking");
+row('Arcades Sabboth: an untapped Grizzly Bears is 2/4; a tapped one 2/2; a vigilance attacker (untapped, attacking) gets nothing', () => {
+  const H = mk({ me: ['Arcades Sabboth', 'Grizzly Bears', 'Hill Giant', 'Serra Angel', 'Plains x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put('me:Arcades Sabboth'); const gb = H.put('me:Grizzly Bears'), hg = H.put('me:Hill Giant'), sa = H.put('me:Serra Angel');
+  hg.tapped = true; g.dirty();
+  check('untapped Grizzly Bears 2/4', g.chars(gb).toughness === 4 && g.chars(gb).power === 2, [g.chars(gb).power, g.chars(gb).toughness]);
+  check('tapped Hill Giant 3/3', g.chars(hg).toughness === 3, g.chars(hg).toughness);
+  sa.attacking = true; g.dirty();
+  check('attacking (untapped, vigilance) Serra Angel 4/4', !sa.tapped && g.chars(sa).toughness === 4, [sa.tapped, g.chars(sa).toughness]);
+  sa.attacking = false; g.dirty();
+  check('not attacking again: 4/6', g.chars(sa).toughness === 6, g.chars(sa).toughness);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Goblin Lyre: Sacrifice: flip a coin. Win: damage to target opponent or planeswalker equal to the creatures you control. Lose: damage to you equal to the creatures that opponent or that planeswalker's controller controls");
+row('Goblin Lyre: the flip is won: op (3 creatures) takes damage equal to my 2 creatures', () => {
+  const H = mk({ me: ['Goblin Lyre', 'Grizzly Bears', 'Gray Ogre', 'Mountain x20'], op: ['Hill Giant x3', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  H.put('me:Goblin Lyre'); H.put('me:Grizzly Bears'); H.put('me:Gray Ogre'); H.put('op:Hill Giant'); H.put('op:Hill Giant'); H.put('op:Hill Giant');
+  op.you.life = 30; g.rng = () => 0.1;
+  H.activate('me:Goblin Lyre', 0, { aim: { player: op } }); H.settle();
+  check('the flip won; op took 2', H.log(/coin flip: won/).length === 1 && op.you.life === 28 && g.you.life === 40, [op.you.life, g.you.life, H.log(/Lyre|coin|damage/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Goblin Lyre: the flip is lost: I take damage equal to op's 3 creatures (op targeted), not op2's none", () => {
+  const H = mk({ me: ['Goblin Lyre', 'Grizzly Bears', 'Gray Ogre', 'Mountain x20'], op: ['Hill Giant x3', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  H.put('me:Goblin Lyre'); H.put('me:Grizzly Bears'); H.put('op:Hill Giant'); H.put('op:Hill Giant'); H.put('op:Hill Giant');
+  op.you.life = 30; g.rng = () => 0.9;
+  H.activate('me:Goblin Lyre', 0, { aim: { player: op } }); H.settle();
+  check('the flip lost; I took 3, op none', H.log(/coin flip: lost/).length === 1 && g.you.life === 37 && op.you.life === 30, [g.you.life, op.you.life, H.log(/Lyre|coin|damage/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Clandestine Meddler: ETB suspect up to one other target creature you control; whenever one or more suspected creatures you control attack, surveil 1");
+row('Clandestine Meddler: enters and suspects my Hill Giant; Hill Giant attacks: surveil 1, once', () => {
+  const H = mk({ me: ['Clandestine Meddler', 'Hill Giant', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const hg = H.put('me:Hill Giant'); hg.sick = false;
+  H.cast('me:Clandestine Meddler', { aim: hg, pool: ['B', 'C', 'C'] }); H.settle();
+  check('Hill Giant is suspected (menace)', !!hg.suspected && g.chars(hg).keywords.has('menace'), [hg.suspected, H.log(/Meddler|suspect/, 8)]);
+  const n0 = H.log(/surveil/).length;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('surveil 1 once, as it attacked', H.log(/surveil/).length === n0 + 1, H.log(/surveil|Meddler/, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Clandestine Meddler: an unsuspected attacker: no surveil', () => {
+  const H = mk({ me: ['Clandestine Meddler', 'Hill Giant', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put('me:Clandestine Meddler'); const hg = H.put('me:Hill Giant'); hg.sick = false;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('no surveil', H.log(/surveil/).length === 0, H.log(/surveil|Meddler/, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Canal Courier: ETB you become the monarch; whenever it and another creature attack different players, it can't be blocked this combat");
+row('Canal Courier: it attacks op, Hill Giant attacks op2: it is unblockable (op has a Wall); damage lands', () => {
+  const H = mk({ me: ['Canal Courier', 'Hill Giant', 'Island x20'], op: ['Wall of Stone', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const cc = H.put('me:Canal Courier'), hg = H.put('me:Hill Giant'); cc.sick = false; hg.sick = false; H.put('op:Wall of Stone');
+  H.turn('me', { attack: [['me:Canal Courier', 'op'], ['me:Hill Giant', 'op2']] }, { op: { blocks: { 'op:Wall of Stone': 'me:Canal Courier' } } });
+  check('Canal Courier unblocked: op took 3', op.you.life === 37, [op.you.life, H.log(/Courier|block/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Canal Courier: both attack op: blockable (the Wall blocks it)', () => {
+  const H = mk({ me: ['Canal Courier', 'Hill Giant', 'Island x20'], op: ['Wall of Stone', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const cc = H.put('me:Canal Courier'), hg = H.put('me:Hill Giant'); cc.sick = false; hg.sick = false; H.put('op:Wall of Stone');
+  H.turn('me', { attack: [['me:Canal Courier', 'op'], ['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Wall of Stone': 'me:Canal Courier' } } });
+  check('Canal Courier blocked: op took 3 (Hill Giant only)', op.you.life === 37 && cc.zone === 'battlefield', [op.you.life, H.log(/Courier|block/, 8)]);
+  check('no trigger line', H.log(/can't be blocked/).length === 0, H.log(/Courier/, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Bargaining Table: {X}, {T}: Draw a card. X is the number of cards in an opponent's hand");
+row("Bargaining Table: op has 3 cards, op2 has 1: X = 1 (the fewest); draws a card", () => {
+  const H = mk({ me: ['Bargaining Table', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); myTurn(H);
+  const bt = H.put('me:Bargaining Table');
+  while (op.you.hand.length < 3) op.you.hand.push(op.you.library.shift());
+  while (op2.you.hand.length > 1) op2.you.library.unshift(op2.you.hand.pop()); while (op2.you.hand.length < 1) op2.you.hand.push(op2.you.library.shift());
+  const h0 = g.you.hand.length;
+  H.activate('me:Bargaining Table', 0, { pool: ['C', 'C', 'C'], keepPool: true }); H.settle();
+  check('drew a card', g.you.hand.length === h0 + 1, [g.you.hand.length, h0, H.log(/Bargaining|draw/, 6)]);
+  check('paid one mana (two left in the pool)', g.you.pool.length === 2, [g.you.pool.slice(), H.log(/Bargaining|X/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Bargaining Table: an opponent with 0 cards: X = 0, draws for free", () => {
+  const H = mk({ me: ['Bargaining Table', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); myTurn(H);
+  H.put('me:Bargaining Table');
+  while (op.you.hand.length) op.you.library.unshift(op.you.hand.pop()); while (op2.you.hand.length < 2) op2.you.hand.push(op2.you.library.shift());
+  const h0 = g.you.hand.length;
+  H.activate('me:Bargaining Table', 0, {}); H.settle();
+  check('drew a card', g.you.hand.length === h0 + 1, [g.you.hand.length, h0, H.log(/Bargaining|draw/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

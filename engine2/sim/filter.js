@@ -157,6 +157,9 @@ function interpretText(text) {
           if (!/^(?:this creature|it|~|a legendary creature)$/.test(who) && !(src && (lc(src.def.name) === who || lc(src.def.name).split(',')[0] === who))) { if (src) g.skip(src.def.frontName || src.def.name, 'filter: blocked by ' + who); return false; }
           return paired(g, o).some(x => who === 'a legendary creature' ? !!x.def.isLegendary : x === src); }); } }
     eat(/\b(?:that |which )?blocked or (?:was|were) blocked this turn\b/g, (g, o) => paired(g, o).length > 0);
+    // c5c34c (Arcades Sabboth: "Each untapped creature you control gets +0/+2 as long as it's not attacking"): a vigilance attacker is
+    // untapped and attacking, so the words are a test of their own
+    eat(/,?\s*as long as it'?s not attacking$/g, (g, o) => !o.attacking);
     // c5 (Nettling Imp): "… the active player has controlled continuously since the beginning of the turn": the active player's, not
     // summoning sick (Game#untap clears o.sick for what its controller has held since its turn began; 302.6)
     eat(/\b(?:that )?the active player has controlled continuously since the beginning of the turn\b/g, (g, o) => { const act = g.table ? g.table.active : g; return (o.home || g) === act && !o.sick; });
@@ -1155,6 +1158,10 @@ function quantity(g, n, ctx, dflt) {
     const f2 = Object.assign({}, of, { controller: null, all: null, text: null }); v = !h || (p.opp && h.playerHexproof && h.playerHexproof()) ? 0 : h.bf.filter(o => matches(h, f2, o, ctx && ctx.src)).length; }   // (the filter's other words: "tapped creature", Scroll of Isildur)
   else if (rda.what === 't274' && rda.k === 'tpPerms') { const p = ctx && ctx.tpPick && ctx.tpPick.get(n), h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game);   // T295: '<noun> target opponent controls' (effects.js handCountKey)
     v = !h || (p.opp && h.playerHexproof && h.playerHexproof()) ? 0 : h.bf.filter(o => ppFits(h, o, rda.nn, ctx && ctx.src)).length; }
+  // c5c34c (Goblin Lyre): the ability's one target, announced as it was activated (effects.js ctx.anyPick: { opp } a player, { obj } a
+  // planeswalker, its controller), whichever branch resolves
+  else if (rda.what === 't274' && rda.k === 'aimCtlPerms') { const a0 = ctx && ctx.anyPick ? [...ctx.anyPick.values()].find(x => x && (x.opp || x.obj)) : null;
+    const h = !a0 ? null : a0.opp ? (a0.opp.dead ? null : a0.opp.game) : (a0.obj.zone === 'battlefield' ? a0.obj.home : null); v = !h || !h.bf ? 0 : h.bf.filter(o => ppFits(h, o, rda.nn, ctx && ctx.src)).length; }
   else if (it && it.what === 'carry' && it.t6) v = carried(ctx);   // T6: 'that many' filed as a count (Elder Brain)
   else if (rda.what === 'carry' && rda.step === 'counters_removed') v = ctx && ctx.removedCounters != null ? ctx.removedCounters : null;
   // c5 (Jetfire, Ingenious Scientist): "Remove one or more +1/+1 counters from among artifacts you control: Target player adds that much

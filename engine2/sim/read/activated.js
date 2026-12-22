@@ -220,7 +220,8 @@ function costPart(p, selfName) {
   if ((m = /^exile (an?|another) (.+?) you control$/.exec(s))) { const f = filterWords(m[2]); if (!f || f.kw || !f.types.length && !f.subs.length) return null; return { k: 'exile_own', n: 1, f, another: m[1] === 'another' }; }
   if ((m = new RegExp('^pay ' + N + ' life$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'life', n }; }
   if (/^pay life equal to the number of colou?rs in your commanders?'? colou?r identity$/.test(s)) return { k: 'life_identity' };
-  if (/^pay 1 life for each card in your hand$/.test(s)) return { k: 'life_hand' };   // c5c34c (Hand of Vecna's equip): the hand counted as it is paid (Game#activatable)
+  if (/^pay 1 life for each card in your hand$/.test(s)) return { k: 'life_hand' };
+  if (/^x is the number of cards in an opponent'?s hand$/.test(s)) return { k: 'x_opp_hand' };   // c5c34c (Bargaining Table): X is set, not chosen; the opponent is chosen (Game#activatable)   // c5c34c (Hand of Vecna's equip): the hand counted as it is paid (Game#activatable)
   if ((m = /^sacrifice x ([a-z]+?)s$/.exec(s))) return { k: 'sac_x', kind: m[1] };
   if ((m = new RegExp('^sacrifice ' + N + ' (.+)$').exec(s)) && num(m[1]) > 1) { const f = filterWords(m[2]); if (!f || f.kw) return null; return { k: 'sac_n', n: num(m[1]), f }; }
   if (/^exile this artifact, exile another artifact you control or an artifact card from your graveyard$/.test(s)) return { k: 'craft_art' };

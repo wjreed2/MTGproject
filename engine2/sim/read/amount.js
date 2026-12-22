@@ -1034,6 +1034,9 @@ function fam274(s) {
   // T295: '2 life for each black creature target opponent controls' (Starlight, Honorable Scout, Renewing Dawn, Divine
   // Congregation): that player is a target of its own, chosen as the effect goes on the stack (effects.js handCountKey), whose
   // permanents of the noun are counted on resolution (filter.js quantity); no player chosen, or no longer legal: nothing
+  // c5c34c (Goblin Lyre: "… equal to the number of creatures that opponent or that planeswalker's controller controls"): the
+  // ability's target, a player or a planeswalker's controller (filter.js quantity: ctx.aimed)
+  if ((m = /^(?:equal to )?the number of (.+?) that opponent or that planeswalker'?s controller controls$/.exec(s))) { const nn = ppNoun(m[1]); if (nn) return { what: 't274', k: 'aimCtlPerms', nn }; }
   if ((m = R('(.+?) target (opponent|player) controls').exec(s))) { const nn = ppNoun(m[1]); if (nn) return { what: 't274', k: 'tpPerms', nn, tp: m[2] }; }
   // '+1/+1 counters on Haldir' (the data's count words without 'for each'): moreFamily's named counters
   return moreFamily(s) || fam308(s);
