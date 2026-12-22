@@ -3771,6 +3771,15 @@ row('Galvanic Alchemist paired with Gray Ogre: the tapped Ogre has "{2}{U}: Unta
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Aura Graft on op's Pacifism (on my Gray Ogre): I take it and move it onto op's Hill Giant", () => {
+  const H = mk({ me: ['Aura Graft', 'Gray Ogre'], op: ['Pacifism', 'Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  const go = H.put('me:Gray Ogre'), hg = H.put('op:Hill Giant'); const pc = H.put('op:Pacifism'); pc.attachedTo = go; og.dirty(); g.dirty(); H.put('me:Aura Graft', 'hand'); H.settle();
+  H.cast('me:Aura Graft', { pool: ['U', 'C', 'C', 'C', 'C', 'C', 'C', 'C'], aim: pc }); H.settle();
+  const mine = g.bf.find(o => o.def.name === 'Pacifism');
+  check('I control Pacifism, on the Giant; op has none left', !!mine && mine.attachedTo === hg && !og.bf.some(o => o.def.name === 'Pacifism'), [!!mine, mine && mine.attachedTo && mine.attachedTo.def.name, H.log(/Graft|Pacifism|attach|control/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

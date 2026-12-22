@@ -290,6 +290,9 @@ function read(e, a, def, clause) {
   // face enchanting that player (effects.js transform_flip 'return', ctx.tpPick), or nothing if that player is no longer legal (608.2b)
   if (!rd && /^attached to target opponent\.?$/.test(s) && e.target && e.target.who === 'target_opponent' && /^when this creature dies, return it to the battlefield transformed under your control attached to target opponent\.?$/.test(lc(a && a.text).trim())) { rd = { form: 'by', by: 'transform_flip', may: false, tp: true }; }
   if (!rd && /^attached to target player\.?$/.test(s) && e.target && /^target_(?:player|opponent)$/.test(e.target.who || '') && /\bsearch your library for an? curse card, put it onto the battlefield attached to target player\b/.test(lc(a && a.text))) { rd = { form: 'by', by: 'search_library', may: false, tp: true }; }   // (no rdBy: announce skips rdBy effects, and the player is chosen there)
+  // e3 (Aura Graft): "Gain control of target Aura that's attached to a permanent. Attach it to another permanent it can enchant.": the
+  // Aura the step before took, moved to another permanent its enchant line allows (chosen, not targeted; effects.js reattach_other)
+  if (!rd && /^attach it to another permanent it can enchant\.?$/.test(s) && /\bgain control of target aura\b/.test(lc(a && a.text))) rd = { form: 'reattach_other', may: false };
   if (!rd && s) rd = readWords(s, def, a);
   if (!rd && !s && e.target && e.target.object && e.target.n_targets && a && /^equip\b/i.test(String(a.text || '').trim())) rd = { form: 'equip', may: false };
   if (!rd && !s && e.target && e.target.object && e.target.n_targets && a && a.kind === 'activated' && /^fortify (?:\{[^}]+\})+$/i.test(String(a.text || '').replace(/\s*\([^)]*\)/g, '').trim())) rd = { form: 'fortify', may: false };   // T326 (Darksteel Garrison)

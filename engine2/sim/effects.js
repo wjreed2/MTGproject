@@ -9204,6 +9204,19 @@ const OPS = {
     const wearer = () => rd.wearer === 'picked' ? [...(ctx.picked || new Map()).values()].flat().find(o => wearable(o) && (o.home || g) === g) || null : rd.wearer === 'evt' ? (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null) : rd.asAura ? ctx.src : (rd.wearer === 'made' || (ctx.src && !wearable(ctx.src) && rd.form !== 'self_host'))
       ? (ctx.last || []).find(wearable) || (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null)
       : ctx.src;
+    if (rd.form === 'reattach_other') {
+      // e3 (Aura Graft): the Aura the step before took, onto another permanent it can enchant; the AI puts a harmful one on the
+      // opponents' strongest creature, any other on its own strongest (the person chooses)
+      if (ctx.announcing) return false;
+      const w = [...(ctx.picked || new Map()).values()].flat().find(o => o && o.def && o.def.isAura && o.zone === 'battlefield'); if (!w) return false;
+      const was = w.attachedTo, cands = g.bf.concat(g.foreignBf()).filter(o => o !== was && fits(w, o));
+      if (!cands.length) { g.note(`    ${w.def.name}: no other permanent it can enchant`); return false; }
+      const harm = /enchanted (?:creature|permanent)[^.]*?(?:can'?t attack|can'?t block|loses all|doesn'?t untap|gets -|deals no)|^enchanted (?:creature|permanent)'s controller loses/im.test(String(w.def.text || ''));
+      const pw = o => ((o.home || g).isCreature(o) ? (o.home || g).chars(o).power : -1) + (o.def.mv || 0) / 10;
+      const ai = (harm ? cands.filter(o => (o.home || g) !== g) : cands.filter(o => (o.home || g) === g)).sort((x, y) => pw(y) - pw(x))[0] || cands[0];
+      const pick = g.isHuman && g.pilot.chooseCards ? ((g.pilot.chooseCards(g, cands, 1, 'the permanent to attach ' + w.def.name + ' to') || []).find(o => cands.includes(o)) || ai) : ai;
+      return put(w, pick);
+    }
     if (rd.form === 'equip') {
       // Equip: the creature targeted as it was activated (its cost may have depended on it: Dragonfire Blade); its qualifier
       // is rdKw.equip's. Gone, or no longer a legal target, and the ability does nothing.
