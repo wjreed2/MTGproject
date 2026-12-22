@@ -556,6 +556,10 @@ function interpretText(text) {
     eat(/\b(?:that'?s|that is) not historic\b/g, (g, o) => !isH(o)); }
   // c5c34c (Glitch Interpreter "one or more colorless creatures you control"): the plural's "-s" taken off "colorless" ("colorles");
   // a face-down permanent is colorless (708.2)
+  // c5c34c (Invasion Tactics "one or more Allies you control"): the plural's "-s" taken off "Allies" ("allie"); (Aragorn, Hornburg Hero)
+  // "a renowned creature" (702.112: Game obj.renowned)
+  eat(/\ballie\b/g, (g, o) => hasSub(o.home || g, o, 'ally'));
+  eat(/\brenowned\b/g, (g, o) => !!o.renowned);
   eat(/\bcolorles\b/g, (g, o) => !!o.faceDown || !((o.home || g).chars(o).colors || o.def.colors || []).length);
   eat(/\bhistoric\b/g, (g, o) => legendNow(o) || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'));
   // T96: "goaded creatures" (Bothersome Quasit): goaded now (Game#goad o.goad; an Aura's goad while it is attached; "equipped creature is goaded")

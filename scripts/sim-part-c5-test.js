@@ -8191,5 +8191,65 @@ row("Glitch Interpreter: enters with no face-down permanent: back to hand, manif
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Stensia Masquerade, Adéwalé, Edward Kenway, Aragorn, Hornburg Hero, Toralf (c5c34c rescan-0930: damage triggers)");
+row("Stensia Masquerade: attacking Vampire Nighthawk has first strike; it hits op: a +1/+1 counter on it", () => {
+  const H = mk({ me: ['Stensia Masquerade', 'Vampire Nighthawk'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Stensia Masquerade'); const v = H.put('me:Vampire Nighthawk'); v.sick = false; H.settle();
+  let fs = null; const l0 = op.you.life;
+  H.turn('me', { attack: [['me:Vampire Nighthawk', 'op']] }, { op: { blocks: {} } });
+  check('op took 2; a +1/+1 counter on Vampire Nighthawk', op.you.life === l0 - 2 && ((v.counters || {})['+1/+1'] || 0) === 1, [l0 - op.you.life, v.counters, H.log(/Stensia|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Stensia Masquerade: an attacking creature has first strike", () => {
+  const H = mk({ me: ['Stensia Masquerade', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Stensia Masquerade'); const og = H.put('me:Gray Ogre'); H.settle();
+  const before = g.hasKw(og, 'first strike'); og.attacking = true; g.dirty(); const during = g.hasKw(og, 'first strike'); og.attacking = false; g.dirty();
+  check('not attacking: no first strike; attacking: first strike', !before && during, [before, during]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Adéwalé: enters: Smuggler's Copter (a Vehicle) from the top six to hand; in the graveyard, the crewed Copter hits op: it may return to hand", () => {
+  const H = mk({ me: ['Adéwalé, Breaker of Chains', "Smuggler's Copter", 'Gray Ogre', 'Island x12'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H); g.pilot.chooseMay = () => true;
+  const L = g.you.library; { const c = L.find(o => o.def.name === "Smuggler's Copter"); L.splice(L.indexOf(c), 1); L.unshift(c); }
+  const a = H.put('me:Adéwalé, Breaker of Chains'); H.settle();
+  check("Smuggler's Copter to hand", g.you.hand.some(o => o.def.name === "Smuggler's Copter"), [g.you.hand.map(o => o.def.name), H.log(/Adéwalé|reveal|hand/i, 6)]);
+  g.move(a, 'graveyard'); H.settle();
+  const sc = H.put("me:Smuggler's Copter"), og = H.put('me:Gray Ogre'); sc.sick = false; og.sick = false; H.settle();
+  const l0 = op.you.life;
+  H.turn('me', { main1: () => { g.crew(sc, [og]); H.settle(); }, attack: [["me:Smuggler's Copter", 'op']] }, { op: { blocks: {} } });
+  check('the Copter hit op; Adéwalé back in my hand', op.you.life === l0 - 3 && g.you.hand.some(o => o.def.name === 'Adéwalé, Breaker of Chains'), [l0 - op.you.life, a.zone, H.log(/Adéwalé|Copter|return/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Edward Kenway: the crewed Copter hits op: op's top card exiled face down (playable); end step: a Treasure for the tapped Vehicle", () => {
+  const H = mk({ me: ['Edward Kenway', "Smuggler's Copter", 'Gray Ogre'], op: ['Forest x10'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('me:Edward Kenway'); const sc = H.put("me:Smuggler's Copter"), og = H.put('me:Gray Ogre'); sc.sick = false; og.sick = false; H.settle();
+  const lib0 = op.you.library.length, l0 = op.you.life;
+  H.turn('me', { main1: () => { g.crew(sc, [og]); H.settle(); }, attack: [["me:Smuggler's Copter", 'op']] }, { op: { blocks: {} } });
+  const ex = [...new Set(op.you.exile.concat(g.you.exile).filter(o => o.def.name === 'Forest'))];
+  check("op's top card exiled", op.you.life === l0 - 3 && op.you.library.length === lib0 - 1 && ex.length >= 1, [l0 - op.you.life, lib0 - op.you.library.length, ex.length, H.log(/Edward|exile/i, 6)]);
+  check('end step: a Treasure (the tapped Copter)', g.bf.filter(o => o.isToken && o.def.name === 'Treasure').length >= 1, [g.bf.map(o => o.def.name), H.log(/Treasure/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Aragorn, Hornburg Hero: Hill Giant attacks (first strike, renown 1): a counter, renowned; next attack: its counters doubled (2)", () => {
+  const H = mk({ me: ['Aragorn, Hornburg Hero', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Aragorn, Hornburg Hero'); const hg = H.put('me:Hill Giant'); hg.sick = false; H.settle();
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] }, { op: { blocks: {} } });
+  check('renown 1: one counter, renowned', ((hg.counters || {})['+1/+1'] || 0) === 1 && !!hg.renowned, [hg.counters, hg.renowned, H.log(/renown|Aragorn/i, 6)]);
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] }, { op: { blocks: {} } });
+  check('renowned, it hits: counters doubled to two', ((hg.counters || {})['+1/+1'] || 0) === 2, [hg.counters, H.log(/double|Aragorn/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Toralf: Lightning Bolt on op's Gray Ogre (2/2): 1 excess; Toralf deals 1 to another target", () => {
+  const H = mk({ me: ["Toralf, God of Fury // Toralf's Hammer", 'Lightning Bolt'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); myTurn(H);
+  H.put("me:Toralf, God of Fury // Toralf's Hammer"); const og = H.put('op:Gray Ogre'); H.settle();
+  const l0 = [op.you.life, op2.you.life];
+  H.cast('me:Lightning Bolt', { aim: 'op:Gray Ogre', keepTurn: true }); H.settle();
+  const dealt = l0[0] - op.you.life + (l0[1] - op2.you.life);
+  check('Gray Ogre died; Toralf dealt 1 elsewhere', og.zone !== 'battlefield' && (dealt === 1 || H.log(/Toralf deals 1/i, 6).length >= 1), [og.zone, dealt, H.log(/Toralf|excess|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
