@@ -659,6 +659,8 @@ function staticOf(e, a) {
   { const m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(et || at); if (m) return { kind: 'extra_land', n: NUM[m[1]] || 1 }; }
   // "This creature can't be blocked by creatures with power N or less": Table#canBlock reads the printed line (def.rdr.blockedPowerLe).
   if (/^this creature can'?t be blocked by creatures with power \d+ or less\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };
+  // t326 (Ground Seal): "Cards in graveyards can't be the targets of spells or abilities": effects.js gyTargetBan (chosen, legalTarget)
+  if (k === 'cant_be_targeted' && /^cards in graveyards can'?t be the targets of spells or abilities\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };
   if (!k && kwsFor(e, a)) return { kind: 'kw_restriction' };   // P54j as_unblocked with no kind
   if (k === 'other' && /^counters remain on [^.]+ as it moves to any zone other than a player'?s hand or library\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };   // T326 Skullbriar: rdr keepCounters (Game#move)
   if (!k || k === 'other') {

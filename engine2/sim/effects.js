@@ -449,15 +449,10 @@ function removeFromCombat(g, o) {
   g.note(`    ${o.def.name} is removed from combat`);
 }
 function hexBars(g, o) { return (o.home || g).hasKw(o, 'hexproof') && !(g.table && g.table.hexOk(g, o)); }
-function gyShrouded(g, x) {
-  return (g.table ? g.table.games : [g]).some(h => !h.eliminated && h.continuous().some(ce => ce.e && ce.e.op === 'grant_keyword' && ce.e.keyword === 'shroud' && ce.filter && ce.filter.zone === 'graveyard' && F.matches(h, ce.filter, x, ce.src)));
-}
 function legalTarget(g, x, ctx) {
   if (x && x.kind) return !!g.table && g.table.stack.indexOf(x) >= 0;                // a spell on the stack
   if (ctx && ctx.pickMoves && ctx.pickMoves.has(x) && (x.moves || 0) !== ctx.pickMoves.get(x)) return false;                            // it changed zones since it was chosen (400.7)
-  // a card in a graveyard: still there (trip3 Dennick, Pious Apprentice: "Cards in graveyards can't be the targets of spells or abilities":
-  // a static's shroud for graveyard cards, from any player's permanent; Game#chars gives a card in a graveyard no continuous effects)
-  if (x && PICK_ZONE.has(x) && x.zone !== 'battlefield') return x.zone === PICK_ZONE.get(x) && !(x.zone === 'graveyard' && gyShrouded(g, x));
+  if (x && PICK_ZONE.has(x) && x.zone !== 'battlefield') return x.zone === PICK_ZONE.get(x) && !(x.zone === 'graveyard' && gyTargetBan(g));   // a card in a graveyard: still there (t326: and no Ground Seal)
   if (!x || x.zone !== 'battlefield') return false;
   if (ctx && ctx.flashYours && g.isForeign(x)) return false;   // e2 (Flash Photography): cast at instant speed only by targeting a permanent you control
   if (ctx && hexFromBlocks(g, x, ctx.src)) return false;
@@ -559,6 +554,11 @@ function carryOf(ctx) { const c = {}; for (const k of Object.keys(ctx || {})) if
 const PICK_ZONE = new WeakMap();     // a card chosen in a graveyard (or another zone): legal while it is still there
 // 400.7: an object that changes zones is a new object. A target remembers how many zone changes it had been through when it
 // was chosen (ctx.pickMoves); one that has left (and maybe come back: blinked in response) since is not that target any more.
+/** t326 (Ground Seal): "Cards in graveyards can't be the targets of spells or abilities": a permanent with it on the battlefield. */
+function gyTargetBan(g) {
+  return (g.table ? g.table.games : [g]).some(h => !h.eliminated && h.bf.some(o => o.zone === 'battlefield' && !o.neutered && !o.phasedOut
+    && (o.def.statics || []).some(r => /^cards in graveyards can'?t be the targets of spells or abilities\.?$/i.test(String(r.a && r.a.text || '').trim()))));
+}
 function notePick(x, ctx) { if (!x || x.kind || !x.zone) return; if (x.zone !== 'battlefield') PICK_ZONE.set(x, x.zone); if (ctx) (ctx.pickMoves = ctx.pickMoves || new Map()).set(x, x.moves || 0); }
 /**
  * What a copy of this permanent copies (707.2): its copiable values. A permanent that entered as a copy (a clone) is what
@@ -654,6 +654,8 @@ function chosen(g, e, ctx, compute0) {
         p = (p || []).filter(x => !before.has(x));
       }
     }
+    // t326 (Ground Seal): a card in a graveyard is no target while "cards in graveyards can't be the targets …" holds
+    if (p && p.length && isTargeted(e) && p.some(x => x && !x.kind && x.zone === 'graveyard') && gyTargetBan(g)) { for (const x of p.filter(x => x && !x.kind && x.zone === 'graveyard')) g.note(`    ${x.def.name} can't be the target of ${ctx.src ? ctx.src.def.name : 'that'} (a card in a graveyard)`); p = p.filter(x => !(x && !x.kind && x.zone === 'graveyard')); }
     if (p && p.length) { ctx.picked.set(e, p); for (const x of p) notePick(x, ctx); } return []; }
   if (ctx.picked && ctx.announced && ctx.announced.has(e)) return (ctx.picked.get(e) || []).filter(x => legalTarget(g, x, ctx));
   return compute();
@@ -16450,7 +16452,10 @@ function removal(g, e, ctx, act) {
   { const m = f && ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj !== ctx.src && (xr ? (xr.anaphor && !xr.targets ? [xr.words, xr.when === 'combat' ? 'combat' : undefined, xr.when === 'end' || xr.when === 'yourEnd' ? xr.when : undefined] : null) : !/\btarget\b/i.test(ctx.abilityText || '') && /^(?:you may )?(?:destroy|exile|return) (?:it|that creature)\b( at end of combat)?\.?$|^(?:you may )?(?:destroy|exile|return) it\b/i.exec(String(e.text || '').trim()));
     if (m) {
       if (ctx.announcing) return false;
-      const o = ctx.evt.obj, at = ctx.evt.objEntry != null ? ctx.evt.objEntry : o.bfEntries || 0;
+      // t326 (Zagras, Thief of Heartbeats): "whenever a creature you control deals combat damage to a planeswalker, destroy that
+      // planeswalker": the object dealt the damage (damage-events.js evt.to) when the words fit it and not the creature
+      const o0 = ctx.evt.obj, tw = ctx.evt.to && ctx.evt.to !== o0 && ctx.evt.to.def && F.matches(ctx.evt.to.home || g, f, ctx.evt.to, ctx.src) && !F.matches(o0.home || g, f, o0, ctx.src);
+      const o = tw ? ctx.evt.to : o0, at = !tw && ctx.evt.objEntry != null ? ctx.evt.objEntry : o.bfEntries || 0;
       const go = () => { if (o.zone !== 'battlefield' || (o.bfEntries || 0) !== at) return false; g.note(`    ${e.op} ${o.def.name}`); act(o, o.home && o.home !== g ? o.home : undefined); return true; };
       if (m[1]) { later(g, ctx, 'combat', go); return true; }
       if (m[2]) { later(g, ctx, m[2] === 'yourEnd' ? 'yourEnd' : 'end', go); return true; }               // "destroy it at the beginning of the next end step" (read/destroy.js when 'end')
