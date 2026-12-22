@@ -4608,6 +4608,7 @@ class Game {
         if (alias === 'mutates' && evt.obj !== src) continue;                // "whenever this creature mutates": only itself
         // "When this creature is turned face up": only itself; "whenever a permanent you control is turned face up": any that fits.
         if (alias === 'turned_face_up' && sub && (sub.or_self ? evt.obj !== src : !F.matches(this, Object.assign({}, sub, { text: null }), evt.obj, src))) continue;
+        if (rec.a.trigger.rdCopyWatch && !evt.copyWatch) continue;   // c5c34c (The Twelfth Doctor "whenever you copy a spell": only copyStackSpell's event, never a cast)
         if (evt.obj && !alias && !gyEvt && !auraAimed) {
           if (selfOnly || (!sub && OBJECT_EVENTS.has(event))) { if (evt.obj !== src) continue; }
           else if (sub && !F.matches(this, sub, evt.obj, src, evt.obj)) continue;
@@ -6151,6 +6152,7 @@ class Game {
     return false;
   }
   mayAttackAt(o, p, w) {
+    if (this.onlyAttack && this.onlyAttack.turn === this.turnKey && (this.combatsBegun || 0) === this.onlyAttack.after + 1 && !this.onlyAttack.objs.includes(o)) return false;   // c5c34c (Last Night Together, effects.js)
     { const ban = this.attackBansOf(o); if (ban && p && ban.includes(p.game || p)) return false; }   // Chaos Dragon, Call for Aid
     // Weathered Sentinels: with defender, only a player who attacked this player during their last turn.
     if (p && this.hasKw(o, 'defender') && !this._rdFlag('defAttack') && RS.rdr(o.def).defAttackers && !this.attackedMeLast(p)) return false;
@@ -13591,13 +13593,10 @@ const K2_WRONG = {
   'Visage of Dread // Dread Osseosaur': '"You choose an artifact or creature card from it. That player discards that card": the opponent discards a card of their own choice, of any type',
   // C1 (card-pass tables built from the card's text): parts that now run in the card pass but do the wrong thing (kernel scenarios)
   'Firion, Wild Rose Warrior': '"Whenever a nontoken Equipment you control enters, create a token that\'s a copy of it …": no token is made',
-  'Sokenzan, Crucible of Defiance': '"Create two 1/1 colorless Spirit creature tokens. They gain haste until end of turn.": the Spirits do not gain haste',
-  'Echoing Assault': '"Create a token that\'s a copy of that creature, except it\'s 1/1": a full-size copy is made as well as a 1/1 one',
   // K7b (harmonize cards): sentences other than harmonize that the kernel does not play right
   'Winternight Stories': '"Then discard two cards unless you discard a creature card": the choice is made as the spell is cast (a mode), before the three cards are drawn; it is the player\'s choice on resolution, after drawing',
   'Viewpoint Synchronization': '"Search your library for up to three basic land cards … Put two of them onto the battlefield tapped and the other into your hand": six lands are found (three to hand, then two to the battlefield, then one more to hand)',
   'Petty Larceny': '"You may play those cards for as long as they remain exiled, and mana of any type can be spent to cast them": the two cards exiled from the opponent\'s library are never offered to its caster',
-  'Overpowering Attack': '"If it\'s your main phase, there is an additional combat phase after this phase, followed by an additional main phase": none is given in the second main phase (only before combat)',
   'Glacial Dragonhunt': '"When you discard a nonland card this way, … deals 3 damage to target creature": a reflexive trigger, its target chosen after the discard; here the target is chosen as the spell is cast',
   // K7 (bargain cards): sentences other than bargain that the kernel does not play right
   // Kernel scenarios (scripts/sim-playtest-sonnet-b-test.js) check every sentence of these three, but the card pass cannot yet reach one part, so by the coverage rule they stay flagged
@@ -13611,7 +13610,6 @@ const K2_WRONG = {
   'Cryptwailing': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
   'Gallia, Tragic Host': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
   // Sonnet B (exile-from-graveyard / discard-hand / sacrifice costs): sentences other than the cost that the kernel does not play right
-  'Psychic Frog': '"Whenever this creature deals combat damage to a player or planeswalker, draw a card": damage to a planeswalker draws nothing (no combat-damage event is emitted for it)',
   'Rubble Rouser': '"{T}, Exile a card from your graveyard: Add {R}. When you do, this creature deals 1 damage to each opponent": a mana ability with a reflexive trigger is not modelled (here it uses the stack and cannot pay a cost as it is paid)',
   "Sigarda, Heron's Grace": '"You and Humans you control have hexproof": hexproof for the player is not modelled (opponents can still target you)',
   'Blinding Beam': 'mode 2: "creatures don\'t untap during target player\'s next untap step" freezes that player\'s non-creature permanents too',
@@ -13966,7 +13964,7 @@ function aliasOf(rec) {
   else if (/^(whenever )?a player attacks with (\w+) or more creatures$/.test(t.trim())) a = 'player_attacks';      // Aurelia, the Law Above
   else if (/whenever you play a (card|land) from exile\b/i.test(String(rec.a.text || ''))) a = 'play_from_exile';
   else if (rec.a.trigger.event === 'cast_spell' && /^whenever you roll one or more dice\b/i.test(String(rec.a.text || ''))) a = 'die_roll';    // Brazen Dwarf (the data files it as a cast trigger; read/trigger_cast_spell.js alias)
-  else if (/^a spell or ability you control counters a spell$/.test(t.trim())) a = 'countered_spell';   // Prosper: lands count too
+  else if (/^a spell or ability you control counters a spell$/.test(t.trim()) || (rec.a.trigger.event === 'cast_spell' && /^a spell or ability you control that counters a spell$/i.test(String((rec.a.trigger.subject && rec.a.trigger.subject.text) || '').trim()))) a = 'countered_spell';   // Prosper: lands count too   // (c5c34c Lullmage Mentor: the words filed as the subject)   // Prosper: lands count too
   else if (/put into your graveyard from anywhere/i.test(String((rec.a.trigger.subject && rec.a.trigger.subject.text) || '') + ' ' + t)) a = 'to_graveyard';
   else if (/^one or more cards leave your graveyard$/.test(t.trim())) a = 'leaves_gy';
   else if (/^whenever this creature mutates\b/i.test(String(rec.a.text || '').trim())) a = 'mutates';

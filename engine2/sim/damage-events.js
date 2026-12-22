@@ -120,7 +120,9 @@ function synthTry(g, src, rec, sp, wide) {
       for (const h of games) sources.push([{ id: 'synth-standin-' + h.seat, home: h, zone: 'battlefield', def: sd, counters: null, isCommander: true, renowned: true, standIn: true }, h]); }
     for (const h of games) for (const o of h.you.library) if (o.def.isCreature) sources.push([o, h]);
   }
-  const players = games.map(h => h).concat(T ? [] : g.opps);
+  // (c5c34c, Hoard Hauler "deals combat damage to a player, create a Treasure token for each artifact they control": an opponent
+  // first; a source's own controller only when no other player fits)
+  const players = games.filter(h => h !== g).concat(games.includes(g) ? [g] : []).concat(T ? [] : g.opps);
   const tos = [[src, null], src.attachedTo ? [src.attachedTo, null] : null].filter(Boolean).concat(objs.map(([o]) => [o, null])).concat(players.map(p => [null, p]));
   // c5c34c (Spider-Slayer "deals damage to a Spider"): the stand-in creatures as recipients too
   if (wide) for (const [o] of sources) if (o && o.standIn) tos.push([o, null]);

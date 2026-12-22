@@ -248,7 +248,11 @@ function interpretText(text) {
     const re = new RegExp('\\bwith ' + KW2 + '\\b', 'g');
     let m;
     while ((m = re.exec(rest))) { const k = m[1]; preds.push((g, o, src, ref) => kwOf(g, o, k, ref)); }
-    rest = rest.replace(re, ' '); }
+    rest = rest.replace(re, ' ');
+    // c5c34c (Rolling Earthquake "X damage to each creature without horsemanship and each player"): the keyword's absence
+    const reN = new RegExp('\\bwithout ' + KW2 + '\\b', 'g');
+    while ((m = reN.exec(rest))) { const k = m[1]; preds.push((g, o, src, ref) => !kwOf(g, o, k, ref)); }
+    rest = rest.replace(reN, ' '); }
   // T326: "an Assassin card or card with freerunning" (Jacob Frye): either the subtype (or card type) or the keyword ability
   // (its characteristics: a card in a graveyard has its printed keywords, 702.1)
   { const m = /\b(?:an? )?([a-z]+) cards? or (?:an? )?cards? with ([a-z]+)\b/.exec(rest);
@@ -444,6 +448,9 @@ function interpretText(text) {
   // pseudo-keyword lure_all, Table#lures): the words name no other object
   eat(/^\s*all creatures able to block this creature do so\s*$/g, null);
   // c5c34c (Shadow of the Grave): "that you cycled or discarded this turn" (cycling discards: Game#discard obj.discardKey)
+  // c5c34c (Ghost of Ramirez DePietro "return up to one target card in a graveyard that was discarded or put there from a library this
+  // turn"): Game#discard obj.discardKey, or the library trip obj.fromLibTurn, this turn
+  eat(/^\s*(?:cards? in (?:a graveyard|graveyards) )?that (?:was|were) discarded or put there from a library this turn\s*$/g, (g, o) => { const h = o.home || g, tk = h.table ? h.table.turnId() : h.turnKey; return o.zone === 'graveyard' && (o.discardKey === tk || (!!o.fromLibTurn && o.fromLibTurn === tk)); });
   eat(/\b(?:in your graveyard )?that you cycled or discarded this turn\b/g, (g, o) => { const h = o.home || g; return o.zone === 'graveyard' && o.discardKey != null && o.discardKey === (h.table ? h.table.turnId() : h.turnKey); });
   // c5c34c (The Master, Transcendent): "creature card in a graveyard that was milled this turn" (Game#mill obj.milledKey)
   eat(/\b(?:that|which) (?:were|was) milled this turn\b/g, (g, o) => { const h = o.home || g; return o.zone === 'graveyard' && o.milledKey != null && o.milledKey === h.turnKey; });
@@ -558,7 +565,26 @@ function interpretText(text) {
   // a face-down permanent is colorless (708.2)
   // c5c34c (Invasion Tactics "one or more Allies you control"): the plural's "-s" taken off "Allies" ("allie"); (Aragorn, Hornburg Hero)
   // "a renowned creature" (702.112: Game obj.renowned)
+  // c5c34c (Fear, Fire, Foes! "1 damage to each other creature with the same controller"): the target's controller (ref: the target)
+  eat(/\b(?:with|that have) the same controller\b/g, (g, o, src, ref) => !!ref && !!ref.def && (o.home || g) === (ref.home || g));
+  // c5c34c (Urianger Augurelt "whenever you play a land from exile or cast a spell from exile", the cast part): a spell cast from exile
+  eat(/^\s*a land you play or a spell you cast from exile\s*$/g, (g, o) => o.castFrom === 'exile' || (!!o.def.isLand && o.zone === 'battlefield'));   // (the land: Game#playLand's play_from_exile, read/trigger_cast_spell.js alias)
+  // c5c34c (Body Launderer "when this creature dies, return another target non-Rogue creature card with equal or lesser power"): the card's
+  // power at most the source's, as it last existed (a card in a graveyard: its printed power)
+  eat(/\bwith equal or lesser power\b/g, (g, o, src) => { if (!src || !src.def) return false; const sp = src.zone === 'battlefield' ? (src.home || g).chars(src).power : (src.lki && src.lki.power != null ? src.lki.power : src.lastPower != null ? src.lastPower : src.def.basePower);
+    const op = o.zone === 'battlefield' ? (o.home || g).chars(o).power : o.def.basePower; return sp != null && op != null && op <= sp; });
   eat(/\ballie\b/g, (g, o) => hasSub(o.home || g, o, 'ally'));
+  // c5c34c (Invasion of Tolvada "return target nonbattle permanent card from your graveyard to the battlefield")
+  // c5c34c (Localized Destruction "each creature you control with power equal to the amount of {E} paid this way"): effects.js
+  // runList's ctx.energyPaid
+  eat(/\bwith power equal to the amount of \{e\} paid this way\b/g, (g, o) => { const c = (g.table || g).runCtx, k = c && c.energyPaid; return k != null && (o.home || g).chars(o).power === k; });
+  eat(/\bnon-?battle\b/g, (g, o) => !o.def.types.has('battle'));
+  // c5c34c (Colfenor, the Last Yew "whenever Colfenor or another creature you control dies, return up to one other target creature card with
+  // lesser toughness"): less than the toughness the creature that died last had (Game obj.lastToughness; the target chosen as the trigger
+  // goes on the stack: effects.js announce _annCtx)
+  eat(/\bwith lesser toughness\b/g, (g, o) => { const c = (g.table || g).runCtx || (g.table || g)._annCtx, ev = c && c.evt, d = ev && ev.obj; if (!d || !d.def || o === d) return false; const t = d.lastToughness != null ? d.lastToughness : d.def.baseToughness; const ot = (o.home || g).chars(o).toughness; return t != null && ot != null && ot < t; });
+  // c5c34c (Tablet of the Guilds "whenever you cast a spell, if it's at least one of the chosen colors"): one of the source's chosenColors
+  eat(/^\s*at least one of the chosen colou?rs\s*$/g, (g, o, src) => !!(src && src.chosenColors) && ((o.home || g).chars(o).colors || o.def.colors || []).some(c => src.chosenColors.includes(c)));
   eat(/\brenowned\b/g, (g, o) => !!o.renowned);
   eat(/\bcolorles\b/g, (g, o) => !!o.faceDown || !((o.home || g).chars(o).colors || o.def.colors || []).length);
   eat(/\bhistoric\b/g, (g, o) => legendNow(o) || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'));
@@ -1581,6 +1607,13 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'stat' && r.of === 'that' && !thatEvt && ctx && ctx.revealHit && ctx.revealHit.def && !ctx.removed && !(ctx.last && ctx.last.length) && /\bthat card'?s\b/.test(String(r.words || ''))) {
     const o = ctx.revealHit; if (r.stat === 'mv') return o.def.mv || 0;
     return Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0); }
+  // c5c34c (Industrial Advancement "you may sacrifice a creature. If you do, look at the top X cards of your library, where X is that
+  // creature's mana value"): the creature the sacrifice took (effects.js runList ctx.sacrificed)
+  if (r.what === 'stat' && r.of === 'that' && ctx && ctx.sacrificed && ctx.sacrificed.def && !ctx.removed && !(ctx.last && ctx.last.length) && /\bthat creature'?s\b/.test(String(r.words || '')) && /\byou may sacrifice an? [a-z ]+?\. if you do\b/i.test(String((ctx.src && ctx.src.def && ctx.src.def.text) || ''))) { const o = ctx.sacrificed;   // (Altar of the Wretched: "where X is that creature's power", as it last existed)
+    if (r.stat === 'mv') return o.def.mv || 0; if (r.stat === 'power' || r.stat === 'toughness') { const v = r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness); return Math.max(0, +v || 0); } }
+  // c5c34c (Summon: Kujata III "Discard a card, then draw two cards. When you discard a card this way, this creature deals damage equal
+  // to that card's mana value to each opponent"): the card the discard discarded (ctx.discarded), the draw between taking none
+  if (r.what === 'stat' && r.of === 'that' && r.stat === 'mv' && ctx && ctx.discarded && ctx.discarded.length && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && /\bthat card'?s\b/.test(String(r.words || '')) && /\bwhen you discard a card this way\b/i.test(String((ctx.src && ctx.src.def && ctx.src.def.text) || ''))) { const o = ctx.discarded[ctx.discarded.length - 1]; return (o && o.def && o.def.mv) || 0; }
   // c5c34c (Energy Tap): "Tap target untapped creature you control. If you do, add … equal to that creature's mana value": the one
   // object the ability targeted, when no step since took or made another (no trigger event object either)
   if (r.what === 'stat' && r.of === 'that' && !thatEvt && ctx && !(ctx.evt && ctx.evt.obj) && ctx.picked && ctx.picked.size && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.last && ctx.last.length) && /\bthat creature'?s\b/.test(String(r.words || ''))) {
@@ -1630,7 +1663,7 @@ function ownAmount(g, r, ctx) {
   // T85: the difference between its power and toughness (Doran: the attacking or blocking creature the trigger is about, else the source)
   if (r.what === 'diff' && r.of === 'lostGap') { const p = ctx && ctx.evt && (ctx.evt.opp || ctx.evt.player || ctx.evt.victim); const h = p && (p.game || (p.you ? p : null)); if (!h || !h.lostThisTurn) return null; return Math.max(0, r.n - h.lostThisTurn()); }   // T191 (Lolth's emblem)
   if (r.what === 'diff' && r.of === 'ptGap') { const e0 = ctx && ctx.evt && ctx.evt.obj; const o = e0 && e0.zone === 'battlefield' && (e0.home || g).isCreature(e0) ? e0 : src; if (!o || o.zone !== 'battlefield') return null; const ch = (o.home || g).chars(o); return Math.abs(ch.power - ch.toughness); }
-  if (r.what === 'diff' && r.of === 'lifePair') { const ps = ctx && ctx.exchanged; if (!ps || ps.length !== 2) return null; const lf = s => (s === g ? g.you.life : s.life); return Math.abs(lf(ps[0]) - lf(ps[1])); }   // T326 (Profane Transfusion)
+  if (r.what === 'diff' && r.of === 'lifePair') { const ps = ctx && ctx.exchanged; if (!ps) return null; if (ps.length !== 2) return 0; const lf = s => (s === g ? g.you.life : s.life); return Math.abs(lf(ps[0]) - lf(ps[1])); }   // T326 (Profane Transfusion)
   if (r.what === 'diff' && r.of === 'spellCardMv') { const sp = ctx && ctx.evt && ctx.evt.obj, c = [].concat((ctx && ctx.last) || []).filter(o => o && o.def && !o.def.types.has('land') && o !== sp).pop(); if (!sp || !sp.def || !c) return null; return Math.abs((sp.def.mv || 0) - (c.def.mv || 0)); }   // Lady Loki
   if (r.what === 'diff' && r.of === 'baseGap') { const o = ctx && ctx.eachObj; if (!o || o.zone !== 'battlefield') return null; return Math.max(0, (o.home || g).chars(o).power - (o.def.basePower || 0)); }
   // T6: the targeted creature's power minus this creature's (Conformer Shuriken: the tap's target, the ability's own creature)
@@ -1981,10 +2014,26 @@ function turnTally(g, r, ctx) {
 function carried(ctx) {
   if (ctx && ctx.amount != null) return ctx.amount;
   if (ctx && ctx.evt && ctx.evt.amount != null) return ctx.evt.amount;
+  // c5c34c (Ingenious Artillerist "whenever one or more artifacts you control enter, … that much damage"; Screeching Scorchbeast
+  // "whenever one or more nonland cards are milled, … that many"): the objects of the event's batch the head names (one, alone)
+  const ev = ctx && ctx.evt, rec = ctx && ctx.triggerRec, tr = rec && rec.a && rec.a.trigger;
+  if (ev && ev.obj && tr && (tr.event === 'etb' || tr.event === 'mill') && /^whenever one or more\b/i.test(String(rec.a.text || ''))) {
+    const sub = tr.subject || {}, g = ev.obj.home || (ctx.src && ctx.src.home);
+    const f = Object.assign({}, sub, { text: null, controller: null, all: null }), non = /\bnon(land|creature|artifact)\b/i.exec(String(sub.text || ''));
+    const evs = ev.batch && Array.isArray(ev.batch.events) ? ev.batch.events.filter(x => x && x.event === tr.event && x.obj) : [{ obj: ev.obj }];
+    const fit = evs.filter(x => (!g || matches(x.obj.home || g, f, x.obj, ctx.src)) && !(non && (non[1] === 'land' ? x.obj.def.isLand : x.obj.def.types.has(non[1].toLowerCase()))));
+    return Math.max(fit.length, 1);
+  }
   return null;
 }
 function quantity0(g, n, ctx, dflt) {
   // c5c34c (Starving Revenant): "for each card you put on top of your library" after a scry / surveil: the cards it kept on top (effects.js scryLike ctx.keptTop)
+  // c5c34c (Pit of Offerings "Add one mana of any of the exiled cards' colors"): the data files the colour words as the amount; one
+  // mana (the colours: read/add_mana.js 'imprinted')
+  if (n && n.kind === 'variable' && /^any of the exiled cards'? colou?rs$/i.test(String(n.formula || '').trim())) return 1;
+  // c5c34c (By Invitation Only "Choose a number between 0 and 13. Each player sacrifices that many creatures"): the number chosen as
+  // the spell resolved (effects.js runList ctx.chosenNumber, read/choose.js spellChoice)
+  if (n && n.kind === 'variable' && /^a number between \d+ and \d+$/i.test(String(n.formula || '').trim())) { const c = ctx && ctx.chosenNumber != null ? ctx.chosenNumber : ctx && ctx.src && ctx.src.chosenNumber; if (c != null) return c; }
   if (n && n.kind === 'count' && n.of && /^cards? you put on top of your library$/i.test(String(n.of.text || '').trim())) return ctx && ctx.keptTop != null ? ctx.keptTop : null;
   // P13 (read/destroy.js): "for each creature [you controlled that was] destroyed this way": what the destroy really destroyed
   if (n && n.kind === 'destroyed_way') {

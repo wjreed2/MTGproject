@@ -1695,7 +1695,7 @@ const WORDS = [
   /^if ([a-z' ,-]+) is (un)?tapped$/,   // 42
   /^a card with two or more card types$/,   // 43
   /^if that card'?s mana value is (less than or equal to|less than|greater than or equal to|greater than|equal to) the number of (\w+) counters you have$/,   // 44
-  /^(\d+)\s*[—–-]\s*(\d+)$/,   // 45
+  /^(?:roll a d20\.?\s*)?(\d+)\s*[—–-]\s*(\d+)$/,   // 45   (c5c34c, Recruitment Drive / Farideh's Fireball: the first row filed with the "Roll a d20." before it)
   /^(\d+)(?:\s*\|\s*[a-z][a-z' ,!-]*)?$/,   // 46   (T5: a d20 row with a name of its own, "1 | Trapped!", Treasure Chest)
   /—|–|-/,   // 47
   /^if (it'?s|it is|that (?:creature|card|enchantment|permanent|artifact|token|spell) is|the token is|equipped creature is|enchanted creature is) an? ([a-z]+)$/,   // 48

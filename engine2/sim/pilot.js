@@ -242,6 +242,10 @@ function makePilot(options) {
       // trip3 (Bloodsky Berserker, Pyromancer's Assault): "your second spell each turn" is the cast reader's count (rd.nth), not a
       // filter word: it fires when this spell would be that one
       if (sub && sub.text && /\b(?:first|second|third|fourth|fifth) spell each turn\b/i.test(String(sub.text))) { const rc = require('./read/trigger_cast_spell').read(rec, src.def); if (rc && !rc.unread && rc.nth && !rc.nth.not && !rc.nth.table) { if ((g.you.spellsThisTurn || 0) + 1 === rc.nth.n) return true; continue; } }
+      // c5c34c (The Twelfth Doctor "whenever you copy a spell"; Lullmage Mentor "whenever a spell or ability you control counters a spell",
+      // the cast reader's alias): not set off by a cast
+      if (rec.a && rec.a.trigger && rec.a.trigger.rdCopyWatch) continue;
+      { const rc0 = require('./read/trigger_cast_spell').read(rec, src.def); if (rc0 && rc0.alias) continue; }
       if (!sub || F.matches(g, sub, obj, src, obj)) return true;
     }
     return false;
@@ -3515,6 +3519,15 @@ function makePilot(options) {
       return myTurn && beforeCombat && able >= 2 ? n : 0;
     },
     chooseNumber(g, src, lo, hi) {
+      // c5c34c (By Invitation Only "Each player sacrifices that many creatures of their choice"): each player loses their weakest that
+      // many; the number that costs the opponents the most against what it costs me (mine count 1.2 each)
+      if (/\beach player sacrifices that many creatures\b/i.test(String((src && src.def && src.def.text) || ''))) {
+        const seats = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+        const vals = seats.map(h => ({ me: h === g, v: h.bf.filter(o => o.zone === 'battlefield' && (o.home || h) === h && h.isCreature(o)).map(o => threat(h, o) + 1).sort((a, b) => a - b) }));
+        let best = lo, bestV = 0;
+        for (let k = Math.max(lo, 1); k <= hi; k++) { const v = vals.reduce((s, x) => s + (x.me ? -1.2 : 1) * x.v.slice(0, k).reduce((a, b) => a + b, 0), 0); if (v > bestV) { bestV = v; best = k; } }
+        return best;
+      }
       // T326 (Void): "Destroy all artifacts and creatures with mana value equal to that number": the mana value that costs the
       // opponents the most and me the least (their artifacts and creatures +1 each, mine -1.2)
       if (/\bdestroy all artifacts and creatures with mana value equal to that number\b/i.test(String((src && src.def && src.def.text) || ''))) {
