@@ -160,7 +160,7 @@ function readTo(s) {
   if (s === 'an opponent') return { k: 'group', ctl: 'opp', you: true, types: [] };
   if (s === 'an opponent or a permanent an opponent controls') return { k: 'group', ctl: 'opp', you: true, types: ['permanent'] };
   // "you and [other] permanents you control", "you or a [creature / planeswalker / Hero] you control"
-  if ((m = /^you (?:and|or|and\/or) (?:an? |each )?(other |another )?([a-z]+?)s? you control$/.exec(s))) return Object.assign({ k: 'group', ctl: 'you', you: true, other: !!m[1] }, nounSpec(m[2]));
+  if ((m = /^you (?:and|or|and\/or) (?:an? |each |one or more )?(other |another )?([a-z]+?)s? you control$/.exec(s))) return Object.assign({ k: 'group', ctl: 'you', you: true, other: !!m[1] }, nounSpec(m[2]));
   // "[other] [attacking] creatures you control", "another Dinosaur you control", "creature tokens you control", "a Cleric creature you control"
   if ((m = /^(?:an? |each )?(other |another )?(attacking |blocking |nontoken )?(?:(artifact|[a-z]+) )?([a-z]+?)s?( tokens?)? you control$/.exec(s))) {
     if (m[4] === 'token' && !m[5]) { m[4] = m[3] || 'permanent'; m[3] = undefined; m[5] = ' token'; }
@@ -271,6 +271,8 @@ function readSentence(s0, rest) {
   // (T326, Battletide Alchemist: "… you may prevent X of that damage, where X is the number of Clerics you control": the creatures
   // of that subtype, count 'sub:cleric'; "you may": the shield's controller chooses each time, rd.may)
   { const xm = /^(if .+?, (?:you may )?prevent x of that damage), where x is the number of (creatures|[a-z]+s) you control$/.exec(s); if (xm) { xCount = xm[2] === 'creatures' ? 'creature' : 'sub:' + xm[2].replace(/s$/, ''); s = xm[1]; } }
+  // e3 (Cover of Winter): "…, prevent X of that damage, where X is the number of age counters on ~": the source's counters (prevent.js count 'counter:<kind>')
+  { const xm = /^(if .+?, prevent x of that damage), where x is the number of ([a-z]+) counters on ~$/.exec(s); if (xm) { xCount = 'counter:' + xm[2]; s = xm[1]; } }
   if (/^if [^,]+ would deal damage to a player, you may prevent x of that damage$/.test(s) && xCount) { out.may = true; s = s.replace(', you may prevent ', ', prevent '); }
   // c5 (Armament of Nyx: "Enchanted creature has double strike as long as it's an enchantment. Otherwise, prevent all damage that
   // would be dealt by enchanted creature."): the prevention holds while the host is not an enchantment (prevent.js condOk)
@@ -321,9 +323,11 @@ function readSentence(s0, rest) {
     if (out.amount === undefined || !out.redirect || !setTo(m[2])) return fail();
     return noTail() ? out : null;
   }
-  if ((m = /^the next time (.+?) would deal (combat |noncombat )?damage(?: to (.+?))?, (?:that damage is dealt to|it deals that damage to|that source deals that damage to) (.+?) instead$/.exec(s))) {
+  if ((m = /^the next time (.+?) would deal (combat |noncombat )?damage(?: to (.+?))?, (?:that damage is dealt to|it deals that damage to|that source deals that damage to|that spell deals that damage to) (.+?) instead$/.exec(s))) {
     out.once = true; out.combat = comb(m[2]); out.redirect = readRedirect(m[4]); if (/ you control$/.test(m[4])) out.redirectYou = true;
     if (!out.redirect || !setFrom(m[1]) || !setTo(m[3] || '')) return fail();
+    // e3 (Aegis of Honor): "… that spell deals that damage to its controller instead": "its" is the spell's
+    if (out.redirect === 'host_ctl' && m[4] === 'its controller' && out.from && out.from.spell) out.redirect = 'source_ctl';
     return noTail() ? out : null;
   }
   if ((m = /^if (.+?) would deal (combat |noncombat )?damage to (.+?), (?:it|that source|that spell) deals that damage to (.+?) instead$/.exec(s))) {

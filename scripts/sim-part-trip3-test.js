@@ -4327,6 +4327,33 @@ row('Xenic Poltergeist', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Aegis of Honor: {1}: the next instant or sorcery damage to you this turn is dealt to that spell's controller instead");
+row('Aegis of Honor', () => {
+  const H = mk({ me: ['Aegis of Honor'], op: ['Lightning Bolt', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Aegis of Honor', 'battlefield');
+  let l0 = 0, o0 = 0;
+  H.turn('op', { main1: () => {
+    H.activate('me:Aegis of Honor', 0, { pool: ['C'], keepTurn: true }); H.settle();
+    l0 = g.you.life; o0 = og.you.life;
+    H.cast('op:Lightning Bolt', { aim: 'player:me', pool: ['R'], keepTurn: true }); H.settle();
+  } });
+  check('the Bolt aimed at you hits its caster instead', g.you.life === l0 && og.you.life === o0 - 3, [l0, g.you.life, o0, og.you.life, H.log(/Aegis|Bolt|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Cover of Winter: combat damage from a creature to you or your creatures is reduced by its age counters");
+row('Cover of Winter', () => {
+  const H = mk({ me: ['Cover of Winter'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Cover of Winter', 'battlefield'); H.put('op:Hill Giant', 'battlefield');
+  const cw = g.bf.find(o => o.def.name === 'Cover of Winter'), hg = og.bf.find(o => o.def.name === 'Hill Giant');
+  cw.counters = Object.assign({}, cw.counters, { age: 2 }); hg.sick = false; hg.summoningSick = false;
+  const l0 = g.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('the 3/3 Hill Giant deals 1 to you (2 prevented by two age counters)', g.you.life === l0 - 1, [l0, g.you.life, H.log(/Giant|prevent|Cover/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

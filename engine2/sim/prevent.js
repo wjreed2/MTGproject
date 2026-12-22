@@ -165,6 +165,8 @@ function takes(sh, n) {
   if (a && a.allBut != null) return Math.max(0, n - a.allBut);
   if (a && a.count === 'creature') { const h = sh.h; return Math.min(n, h ? h.bf.filter(o => !o.phasedOut && h.isCreature(o)).length : 0); }   // T326 (Shield of the Avatar)
   if (a && /^sub:/.test(a.count || '')) { const h = sh.h, t = a.count.slice(4); return Math.min(n, h ? h.bf.filter(o => !o.phasedOut && h.isCreature(o) && require('./filter').hasSub(h, o, t)).length : 0); }   // T326 (Battletide Alchemist: Clerics)
+  // e3 (Cover of Winter): X is the number of counters of that kind on the shield's own permanent
+  if (a && /^counter:/.test(a.count || '')) { const o = sh.obj, k = a.count.slice(8); return Math.min(n, (o && o.zone === 'battlefield' && o.counters && o.counters[k]) || 0); }
   if (a === 'half_up') return Math.ceil(n / 2);
   if (a === 'half_down') return Math.floor(n / 2);
   return 0;
