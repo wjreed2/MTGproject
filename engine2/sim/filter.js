@@ -1005,6 +1005,11 @@ function controlClause(g, clause, src, not) {
   // T326 (Crown of Empires): "artifacts named Scepter of Empires and Throne of Empires": one of each name
   { const nm = /^(?:artifacts|permanents|creatures) named (.+?) and (.+?)$/.exec(String(clause || '').trim().replace(/\.$/, ''));
     if (nm) return [nm[1], nm[2]].every(n => g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && o.def.name.toLowerCase() === n.toLowerCase())); }
+  // c5c34c (Padeem, Consul of Innovation): "if you control the artifact with the greatest mana value or tied for the greatest mana value"
+  if (/^the (artifact|creature|permanent) with the greatest mana value(?: or tied for the greatest mana value)?$/.test(String(clause || '').trim().replace(/\.$/, ''))) {
+    const kind = /^the (\w+)/.exec(String(clause).trim())[1], fits = (h, o) => kind === 'permanent' || (kind === 'creature' ? h.isCreature(o) : o.def.types.has(kind));
+    const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && fits(h, o)).map(o => ({ o, h })));
+    if (!all.length) return false; const mx = Math.max(...all.map(x => x.o.def.mv || 0)); return all.some(x => (x.o.def.mv || 0) === mx && (x.o.home || x.h) === g); }
   // c5c34c (Might Makes Right): "if you control each creature on the battlefield with the greatest power": every creature with the
   // greatest power is yours (none on the battlefield: none to control)
   if (/^each creature on the battlefield with the greatest power$/.test(String(clause || '').trim().replace(/\.$/, ''))) {

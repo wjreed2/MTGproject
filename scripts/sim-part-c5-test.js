@@ -7333,5 +7333,29 @@ row("Imp's Mischief: op Bolts me; I change the target to op2 and lose 1 (the Bol
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Descent into Avernus, Padeem, Consul of Innovation (c5c34c top 20k leftovers)");
+row("Descent into Avernus at my upkeep: two descent counters; each player makes two Treasures and takes 2", () => {
+  const H = mk({ me: ['Descent into Avernus', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); myTurn(H); const d = H.put('me:Descent into Avernus');
+  H.turn('me', {});
+  const tr = h => h.bf.filter(o => o.isToken && o.def.name === 'Treasure').length;
+  check('two descent counters', ((d.counters || {}).descent || 0) === 2, [d.counters, H.log(/Descent|Treasure|damage/i, 6)]);
+  check('each player: two Treasures', [g, op, op2].every(h => tr(h) >= 2 || h === g), [tr(g), tr(op), tr(op2)]);
+  check('each player took 2', op.you.life === 38 && op2.you.life === 38 && g.you.life === 38, [g.you.life, op.you.life, op2.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Padeem: my Wurmcoil Engine (6) is the greatest artifact: I draw at upkeep; op's bigger one: no draw", () => {
+  const H = mk({ me: ['Padeem, Consul of Innovation', 'Wurmcoil Engine', 'Sol Ring', 'Island x20'], op: ['Wurmcoil Engine', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H); H.put('me:Padeem, Consul of Innovation'); H.put('me:Sol Ring');
+  const wo = H.put('op:Wurmcoil Engine');
+  const h0 = g.you.hand.length; H.turn('me', {});
+  const pt0 = H.log(/Padeem.*triggers/i, 50).length;
+  check('op has the greatest (6) and I only Sol Ring (1): Padeem does not trigger', pt0 === 0, [pt0, H.log(/Padeem|draw/i, 6)]);
+  const w = H.put('me:Wurmcoil Engine');
+  const h1 = g.you.hand.length; H.turn('me', {});
+  check('tied at 6: Padeem triggers', H.log(/Padeem.*triggers/i, 50).length === 1, [g.you.hand.length - h1, H.log(/Padeem|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
