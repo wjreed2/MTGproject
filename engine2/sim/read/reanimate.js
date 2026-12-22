@@ -341,6 +341,13 @@ const MODS = [
   [/^attached to target opponent\b/, rd => { rd.attachOpp = true; }],   // trip3 (Radiant Grace): its Curse face back on the battlefield, enchanting an opponent of this ability's controller (effects.js gyReturn 'self' ctx.attachPlayer, auraPick player)   // T326 (Lynde, Cheerful Tormentor): a Curse back on the battlefield, enchanting this ability's controller (effects.js auraPick player)
   [/^(?:they'?re|it'?s) (?:an? )?(artifact|enchantment)s? in addition to (?:their|its) other types\b/, (rd, m) => { rd.addType = m[1]; }],
   [/^attached to (it|that creature|that token|this creature|a creature you control|target creature you control|target creature)\b/, (rd, m) => { rd.attached = true; rd.attachedTo = m[1]; }],
+  // T326 (Tawnos's Coffin): "attached to that permanent": the creature the return before it put back (ctx.returnedCreature)
+  [/^attached to that permanent\b/, rd => { rd.attached = true; rd.attachedTo = 'that creature'; }],
+  // T326 (Tawnos's Coffin): "with the noted number and kind of counters on it": the counters its exile noted (effects.js blink rd.coffin)
+  [/^with the noted number and kind of counters on it\b/, rd => { rd.noted = true; }],
+  // T326 (Takklemaggot): "… as a non-Aura enchantment. It loses "enchant creature" and gains "At the beginning of that player's upkeep, this
+  // enchantment deals 1 damage to that player."": effects.js putBack rd.nonAura (the change_type and grant_ability beside it are this one's)
+  [/^as a non-aura enchantment$/, rd => { rd.nonAura = true; }],
   // c5 (Reins of the Vinesteed): "… attached to a creature that shares a creature type with that creature": the creature that died (its
   // last known types), any player's, its controller's choice, not a target (effects.js putBack 'shares_type')
   [/^attached to a creature that shares a creature type with that creature\b/, rd => { rd.attached = true; rd.attachedTo = 'shares_type'; }],
@@ -412,6 +419,7 @@ function objectOf(rd, o) {
   // "return the other cards exiled this way to the battlefield … attached to that creature" (Flickerform): the cards the exile
   // before it took besides "that card" (effects.js exile host_auras: ctx.exiledOthers), each an Aura on the creature returned before it
   if (/^the other cards exiled this way$/.test(o)) { rd.obj = 'exiled'; rd.others = true; return true; }
+  if (/^the other exiled cards$/.test(o)) { rd.obj = 'exiled'; rd.others = true; return true; }   // T326 (Tawnos's Coffin: the Auras its exile took, rd.coffin)
   if (/^the top creature card of your graveyard$/.test(o)) { rd.obj = 'top'; return true; }
   // T326: "the creature card in your graveyard with the greatest power" (Desecrator Hag; the sentence split took the "with the
   // greatest" words off: rd.greatest; a tie is the controller's choice, the card's next sentence): one of the greatest
@@ -924,6 +932,9 @@ function classify(e, rd, w, at, def, a) {
     // between (effects.js blink rd.withSrc); with an exile before it, the blink pair as before
     { const i = (a && a.effects || []).indexOf(e); const wk = /\b(?:all|each) (?:(artifact|creature|enchantment|land|planeswalker) )?cards?(?: you own)? exiled with\b/.exec(w); if (wk && !(a && a.effects || []).slice(0, Math.max(0, i)).some(x => x && x.op === 'exile')) { rd.withSrc = true; if (wk[1]) rd.withKind = wk[1]; } }
     // (T326 S.S. Botany Bay: "return each creature card you own exiled with it": of that card type (rd.withKind), your own (rd.mine))
+    // T326 (Tawnos's Coffin): a trigger's "that exiled card" / "the other exiled cards": the cards this artifact's exile linked to it
+    // (effects.js exile coffin_auras: src.coffin), not an exile of the same ability
+    if (a && a.kind === 'triggered' && (rd.obj === 'exiled' || rd.obj === 'that') && /\bnote the number and kind of counters that were on that creature\b/.test(lc((def && def.text) || ''))) rd.coffin = true;
     if (rd.control == null) rd.control = 'owner';
     return;
   }
