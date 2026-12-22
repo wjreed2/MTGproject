@@ -263,6 +263,13 @@ function read(rec, def) {
   // e2 (Urborg Lhurgoyf): "As this creature enters, mill three cards for each time it was kicked." — done as it enters (614.12,
   // Game#_enter runs it with the entering counters), never a trigger
   else if (/^as (?:this [a-z]+|~) enters, mill (?:a|one|two|three|four|five|\d+) cards?(?: for each time it was kicked)?\.?$/i.test(String(rec.a.text || '').trim()) && (rec.a.effects || []).length === 1 && rec.a.effects[0] && rec.a.effects[0].op === 'mill' && !tr.condition) rd = { asEnters: 'run', self: true, n: 1, adj: {} };
+  // c5 (Tyrannical Pitlord): "As this creature enters, choose another creature you control." with the card's next line "The chosen
+  // creature gets +3/+3 and has flying." glued on, filed as an enters trigger: the choice is Game#_entered's (read/choose.js
+  // enterChoices own_creature, obj.chosenPerm, 614.12) and the line a static on that creature while both stay (Game#_entered
+  // chosenBuff); never a trigger
+  else if (/^as (?:this [a-z]+|~) enters, choose another creature you control\.\s*the chosen creature gets \+\d+\/\+\d+(?: and has (?:flying|trample|vigilance|haste|lifelink|deathtouch|first strike|menace|reach))?\.?$/i.test(String(rec.a.text || '').trim()) && (rec.a.effects || []).every(e => e && (e.op === 'pump' || e.op === 'grant_keyword')) && def && require('./choose').enterChoices(def).some(c => c && c.kind === 'own_creature')) {
+    const m = /the chosen creature gets \+(\d+)\/\+(\d+)(?: and has ([a-z ]+?))?\.?$/i.exec(String(rec.a.text).trim());
+    rd = { asEnters: 'chosen_buff', p: +m[1], t: +m[2], kw: m[3] ? m[3].toLowerCase() : undefined, n: 1, adj: {} }; }
   else if (/^as (?:this [a-z]+|~) enters\b/i.test(String(rec.a.text || '').trim())) rd = { unread: 'as this enters (a replacement, 614.12)' };
   // T326 (Theoretical Duplication): a spell's "Whenever <a creature …> enters this turn, …": a delayed trigger the spell makes as it
   // resolves (603.7c; Game#armLater kind 'etb', rd.later 'turn'); the data's condition "this turn" is that

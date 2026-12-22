@@ -1794,7 +1794,13 @@ class Game {
       // move count it had (a new object is not the chosen one, 400.7); the AI keeps its most valuable creature safe
       else if (c.kind === 'own_creature') { const cands = this.bf.filter(o => o !== obj && !o.phasedOut && this.isCreature(o));
         const pick = cands.length ? (this.pilot.chooseOwnCreature ? this.pilot.chooseOwnCreature(this, cands, obj) : cands.slice().sort((a, b) => ((b.def.mv || 0) + this.chars(b).power) - ((a.def.mv || 0) + this.chars(a).power))[0]) : null;
-        obj.chosenPerm = pick && cands.includes(pick) ? { o: pick, moves: pick.moves || 0 } : null; this.note(`    ${obj.def.name}: chooses ${obj.chosenPerm ? pick.def.name : 'no creature'}`); }
+        obj.chosenPerm = pick && cands.includes(pick) ? { o: pick, moves: pick.moves || 0 } : null; this.note(`    ${obj.def.name}: chooses ${obj.chosenPerm ? pick.def.name : 'no creature'}`);
+        // c5 (Tyrannical Pitlord: read/trigger_etb.js asEnters 'chosen_buff'): "The chosen creature gets +3/+3 and has flying." on
+        // that creature for as long as both stay the objects they are (expireMods drops it when either leaves, 611.3a)
+        if (obj.chosenPerm) for (const rec of obj.def.triggers || []) { const rb = rec.a && rec.a.trigger && rec.a.trigger.event === 'etb' && !rec.keyword ? TE.read(rec, obj.def) : null; if (!rb || rb.asEnters !== 'chosen_buff') continue;
+          const cp = obj.chosenPerm, sm = obj.moves || 0, h = pick.home || this, live = () => obj.zone === 'battlefield' && (obj.moves || 0) === sm && cp.o.zone === 'battlefield' && (cp.o.moves || 0) === cp.moves;
+          for (const m of [{ p: rb.p, t: rb.t, until: 'permanent' }].concat(rb.kw ? [{ kw: rb.kw, until: 'permanent' }] : [])) { Object.defineProperty(m, 'while', { value: live, enumerable: false }); h.addMod(pick, m); }
+          this.note(`    ${pick.def.name} gets +${rb.p}/+${rb.t}${rb.kw ? ' and has ' + rb.kw : ''} while ${obj.def.name} stays`); } }
       // T326 (Metamorphic Alteration): "As this Aura enters, choose a creature": any creature on the battlefield; its copiable values
       // as chosen are kept (obj.chosenCopyBase) for "Enchanted creature is a copy of the chosen creature" (Game#auraCopies)
       // T326 (Scheming Fence): "As this creature enters, you may choose a nonland permanent": any player's other than itself (the

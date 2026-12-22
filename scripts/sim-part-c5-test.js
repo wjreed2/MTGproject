@@ -4762,5 +4762,33 @@ row("Caverns of Despair: op attacks with three Hill Giants: two attack; my four 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Tyrannical Pitlord: as it enters, choose another creature you control: +3/+3 and flying; when it leaves the battlefield, sacrifice the chosen creature");
+row("Tyrannical Pitlord: enters choosing my Gray Ogre (5/5 flier); Pitlord destroyed: the Ogre is sacrificed; my other Gray Ogre stays", () => {
+  const H = mk({ me: ['Tyrannical Pitlord', 'Gray Ogre x2', 'Swamp x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const o1 = H.put('me:Gray Ogre');
+  const p = H.put('me:Tyrannical Pitlord');
+  const o2 = H.put('me:Gray Ogre');
+  const ch = g.chars(o1);
+  check('chosen Ogre is 5/5', ch.power === 5 && ch.toughness === 5, [ch.power, ch.toughness]);
+  check('chosen Ogre flies', g.hasKw(o1, 'flying'), H.log(/chooses/, 4));
+  g.destroy(p); H.settle && H.settle();
+  check('chosen Ogre sacrificed', o1.zone === 'graveyard', [o1.zone, H.log(/sacrific/, 6)]);
+  check('other Ogre stays', o2.zone === 'battlefield', o2.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Tyrannical Pitlord: the chosen Ogre died first and a new Gray Ogre is on the battlefield: Pitlord leaving sacrifices nothing", () => {
+  const H = mk({ me: ['Tyrannical Pitlord', 'Gray Ogre x2', 'Swamp x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const o1 = H.put('me:Gray Ogre');
+  const p = H.put('me:Tyrannical Pitlord');
+  g.destroy(o1); H.settle && H.settle();
+  const o2 = H.put('me:Gray Ogre');
+  g.destroy(p); H.settle && H.settle();
+  check('new Ogre stays', o2.zone === 'battlefield', [o2.zone, H.log(/sacrific/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

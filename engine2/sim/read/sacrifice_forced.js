@@ -190,6 +190,9 @@ function classify(e, rd, w0, at, def, a) {
   // still legal as this ability resolves, that player simultaneously sacrifices the artifact and returns the artifact card to the
   // battlefield." (Goblin Welder): both targets this effect's own (effects.js 'swap'); the reanimate beside it is this one's
   { const m = SWAP.exec(at.replace(/\s+/g, ' ').trim()); if (m) return set('swap', { type: m[1] }); }
+  // c5 (Tyrannical Pitlord): "When this creature leaves the battlefield, sacrifice the chosen creature." the creature chosen as it
+  // entered ("As this creature enters, choose another creature you control": Game#_entered obj.chosenPerm), if still that object
+  if (/^(?:when this creature leaves the battlefield, )?sacrifice the chosen creature$/.test(w) && def && require('./choose').enterChoices(def).some(c => c && c.kind === 'own_creature')) return set('chosen_perm');
   // T326 (Fatal Grudge): "each opponent chooses a permanent they control that … and sacrifices it": the same as "each opponent sacrifices a permanent that …"
   w = w.replace(/^each opponent chooses (an? [a-z]+) they control( that shares a card type with the sacrificed permanent) and sacrifices it$/, 'each opponent sacrifices $1$2');
   // T326 (Goblin Assassin): "each player flips a coin. each player whose coin comes up tails sacrifices a creature of their choice":

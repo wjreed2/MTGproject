@@ -4687,6 +4687,12 @@ const OPS = {
       if (done) ctx.sacAura = lki;
       return done;
     }
+    // ---- c5 (Tyrannical Pitlord): the creature the source chose as it entered (obj.chosenPerm), if still that object ----
+    if (rd.form === 'chosen_perm') {
+      const cp = ctx.src && ctx.src.chosenPerm, o = cp && cp.o;
+      if (!o || o.zone !== 'battlefield' || (o.moves || 0) !== cp.moves) return false;
+      return timed(() => { if (o.zone !== 'battlefield' || (o.moves || 0) !== cp.moves) return false; const h = o.home || g; if (!can(h, o)) return false; return doAll([[h, [o]]]).length > 0; });
+    }
     // ---- the source itself ("sacrifice this creature") ----
     if (rd.form === 'self') {
       const o = ctx.src;
