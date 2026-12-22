@@ -6708,6 +6708,18 @@ const OPS = {
       g.note(`    ${o.def.name} gets +${X}/+${X} until end of turn`);
       return true;
     }
+    if (rd.atkChosen) {   // t326 (Mirkwood Trapper, read/pump.js): the attacking player chooses one of their attackers (the AI: its strongest)
+      if (ctx.announcing) return false;
+      const T = g.table, h = T && T.active && T.active.combat ? T.active : g.combat ? g : null;
+      const cands = h ? h.combat.attackers.filter(o => o.zone === 'battlefield' && o.attacking && !o.phasedOut) : [];
+      if (!cands.length) { g.note('    no attacking creature to choose'); return false; }
+      const pw = o => (o.home || h).chars(o).power;
+      const o = cands.length === 1 ? cands[0] : h.isHuman ? ((h.pilot.chooseCreatures(h, cands, 1, 'pump', ctx) || []).find(x => cands.includes(x)) || cands[0]) : cands.slice().sort((a, b) => pw(b) - pw(a))[0];
+      const p = +((e.pump && e.pump.p) || 0), t = +((e.pump && e.pump.t) || 0);
+      (o.home || h).addMod(o, { p, t, until: 'eot', by: g });
+      g.note(`    ${h.name} chooses ${o.def.name}: it gets ${p >= 0 ? '+' : ''}${p}/${t >= 0 ? '+' : ''}${t} until end of turn`);
+      return true;
+    }
     if (rd.crewBonus) return false;                                                     // a static rule (Game#crewPower), nothing to do here
     if (rd.celebr) {   // T326 (Celebr-8000): two d6; each 1 is +1/+1, each other result its row's keyword, doubles double strike (until end of turn)
       if (ctx.announcing) return false;

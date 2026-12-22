@@ -116,6 +116,9 @@ function readOne(e, abilityText) {
   // resolves (no target): the Equipment's host or a creature of yours with that name (effects.js pump hostOrNamed)
   { const hn = /^equipped creature or a creature you control named ([a-z][a-z' ,-]*)$/i.exec(String((e.target && e.target.object && e.target.object.text) || '').trim());
     if (hn) { rd.hostOrNamed = hn[1]; rd.ownQual = true; } }
+  // t326 (Mirkwood Trapper): "that player chooses an attacking creature. It gets +2/+0" filed as the target words "attacking creature
+  // chosen by that player": the attacking player picks one of their attackers as it resolves (no target; effects.js pump atkChosen)
+  if (/^attacking creature chosen by that player$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) rd.atkChosen = true;
   { const m = AURA_INSTEAD.exec(own + ' ' + at);
     if (m) rd.aura = { p: +m[1], t: +m[2], own: AURA_INSTEAD.test(own), clause: !(e.target && e.target.object) && /^enchanted creature gets [^.]* instead\.?$/i.test(own) }; }
   // Doubling (701.10, tripling 701.11) — only from the effect's own words, or the ability's when the effect has none.

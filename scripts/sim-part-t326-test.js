@@ -31669,5 +31669,68 @@ row("Happily Ever After: 39 life: no win", () => {
   const { H, won } = HEA(39, false);
   check('no win', !won, H.log(/Happily|win/i, 6));
 });
+// (t326 10000-15000, 22 Dec day, batch 67: Clowning Around)
+console.log("Clowning Around: two 1/1 Clown Robot tokens, then roll a d6: equal to or less than the number of Robots you control: a third");
+const CLOWN = roll => {
+  const H = mk({ me: ['Clowning Around'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), rng = g.rng; g.rng = () => (roll - 1) / 6 + 0.01;
+  try { H.cast('me:Clowning Around', { keepTurn: true }); H.settle(); } finally { g.rng = rng; }
+  return { H, n: g.bf.filter(o => o.isToken && /clown robot/i.test(o.def.name)).length };
+};
+row("Clowning Around: a roll of 2 with two Robots: three Clown Robots", () => {
+  const { H, n } = CLOWN(2);
+  check('three tokens', n === 3, [n, H.log(/Clown|roll/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Clowning Around: a roll of 3 with two Robots: two", () => {
+  const { H, n } = CLOWN(3);
+  check('two tokens', n === 2, [n, H.log(/Clown|roll/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 10000-15000, 22 Dec day, batch 67 cont.: Fearless Swashbuckler, Mirkwood Trapper)
+console.log("Fearless Swashbuckler: haste; Vehicles you control have haste; whenever you attack, if a Pirate and a Vehicle attacked this combat, draw three, then discard two");
+row("Fearless Swashbuckler (a Pirate) and a crewed Vehicle attack: draw three, discard two (hand +1)", () => {
+  const H = mk({ me: ['Fearless Swashbuckler', 'Smuggler\'s Copter', 'Gray Ogre', 'Forest x8'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), fs = H.put('me:Fearless Swashbuckler'), sc = H.put("me:Smuggler's Copter"); fs.sick = false;
+  let h1 = null;
+  H.turn('me', { main1: () => { sc.crewedKey = g.turnKey; if (g.crewNow) g.crewNow(sc); sc.animUntil = 'eot'; h1 = g.you.hand.length; }, attack: [['me:Fearless Swashbuckler', 'op'], ["me:Smuggler's Copter", 'op']] });
+  const gy = g.you.graveyard.length;
+  check('drew three and discarded two', h1 != null && gy >= 2, [h1, g.you.hand.length, gy, H.log(/Swashbuckler|draw|discard|Copter/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Fearless Swashbuckler attacks alone: no Vehicle, no draw", () => {
+  const H = mk({ me: ['Fearless Swashbuckler', 'Forest x8'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), fs = H.put('me:Fearless Swashbuckler'); fs.sick = false;
+  let h1 = null;
+  H.turn('me', { main1: () => { h1 = g.you.hand.length; }, attack: [['me:Fearless Swashbuckler', 'op']] });
+  check('hand unchanged after main 1, nothing discarded', g.you.hand.length === h1 && g.you.graveyard.length === 0, [h1, g.you.hand.length, g.you.graveyard.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Mirkwood Trapper: a player attacks you: target attacking creature gets -2/-0; a player attacks someone else: that player chooses an attacking creature, it gets +2/+0");
+row("Mirkwood Trapper: op attacks op2 with Hill Giant: Hill Giant gets +2/+0, op2 takes 5", () => {
+  const H = mk({ me: ['Mirkwood Trapper'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o2 = H.G('op2'); H.put('me:Mirkwood Trapper'); const hg = H.put('op:Hill Giant'); hg.sick = false;
+  const l0 = o2.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'op2']] });
+  check('op2 took 5', l0 - o2.you.life === 5, [l0, o2.you.life, H.log(/./, 25)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Mirkwood Trapper: op attacks me with Hill Giant: it gets -2/-0, I take 1", () => {
+  const H = mk({ me: ['Mirkwood Trapper'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mt = H.put('me:Mirkwood Trapper'); const hg = H.put('op:Hill Giant'); hg.sick = false;
+  const l0 = g.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: {} } });
+  check('I took 1 (Trapper did not block)', l0 - g.you.life === 1, [l0, g.you.life, H.log(/Trapper|Hill Giant|-2/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Mirkwood Trapper: I attack op with it and Hill Giant: I choose Hill Giant (+2/+0), op takes 1 + 5", () => {
+  const H = mk({ me: ['Mirkwood Trapper', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o1 = H.G('op'); const mt = H.put('me:Mirkwood Trapper'), hg = H.put('me:Hill Giant'); mt.sick = false; hg.sick = false;
+  const l0 = o1.you.life;
+  H.turn('me', { attack: [['me:Mirkwood Trapper', 'op'], ['me:Hill Giant', 'op']] });
+  check('op took 6', l0 - o1.you.life === 6, [l0, o1.you.life, H.log(/Trapper|chooses|Hill Giant/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

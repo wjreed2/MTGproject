@@ -145,6 +145,8 @@ const READ = [
   // ability word makes the dash that keeps READ_TAIL's copy of this rule from being reached
   [/^if its controller has (\w+) or more poison counters$/, m => (num(m[1]) == null ? null : { k: 'poison', n: num(m[1]) })],
   // c5c34c (Game Over): "if a player's life total is less than or equal to half their starting life total" (any living player)
+  // t326 (Fearless Swashbuckler): "if a Pirate and a Vehicle attacked this combat": an attacker of each subtype (one that is both counts for both; here, not in READ_TAIL: a WORDS pattern takes it first)
+  [/^if an? ([a-z]+) and an? ([a-z]+) attacked this combat$/, m => (require('./filter').isSub(m[1]) && require('./filter').isSub(m[2]) ? { k: 'atk_subs', subs: [m[1], m[2]] } : null)],
   [/^if a player'?s life total is less than or equal to half their starting life total$/, () => ({ k: 'any_half_life' })],
   [/^(?:(?:if|as long as) )?your life total is less than or equal to half your starting life total$/, () => ({ k: 'half_life' })],   // t326 (Bane, Lord of Darkness)
   // c5c34c (Shilgengar): "If you sacrificed an Angel this way": the creature sacrificed to pay the cost (filter.js sac_sub, as it last existed)
@@ -327,6 +329,9 @@ const READ = [
   [/^if no cards are in that graveyard$/, () => ({ k: 'that_gy_empty' })],
   [/^if (?:they|that player|the player) can'?t$/, () => ({ k: 'did', neg: true, who: 'that', cant: true })],
   // a die's result as changed (Deck of Many Things: "If the result is 0 or less"); Chaos Dragon's "if one or more opponents had the highest result"
+  // t326 (Clowning Around): "roll a six-sided die. If the result is equal to or less than the number of Robots you control": the roll
+  // (effects.js runList die_result, from the branch's words) against that count now (filter.js die_result leSub)
+  [/^(?:then )?(?:roll an? (?:four|six|eight|ten|twelve|twenty)-sided die\. )?if the result is (?:equal to or less than|less than or equal to) the number of ([a-z]+?)s? you control$/, m => (require('./filter').isSub(m[1]) ? { k: 'die_result', leSub: m[1] } : null)],
   [/^if the result is (\d+) or (less|greater|more)$/, m => ({ k: 'die_result', n: +m[1], op: m[2] === 'less' ? '<=' : '>=' })],
   [/^an opponent separates those cards into two piles$/, () => ({ k: 'opp_piles' })],   // T326 (Boneyard Parley: effects.js runList makes the piles, ctx.pileTake / pileRest)
   [/^if you searched for an? (creature|artifact|land|enchantment) card that doesn'?t have that name$/, m => ({ k: 'searched_not_named', type: m[1] })],   // T326 (Sphinx Ambassador: read/reveal.js tp_names)

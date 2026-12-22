@@ -2944,7 +2944,8 @@ function evalRd(g, rd, ctx, src) {
     case 'die_result': { if (rd.any) { const ev = ctx && ctx.evt; if (!ev || ev.event !== 'die_roll') return undefined; const rs = ev.batch && ev.batch.events ? ev.batch.events.map(x => x.amount) : [ev.amount]; return rs.some(r => typeof r === 'number' && r >= rd.n); }   // T326 (Farideh: any die of the roll)
       const r = ctx && (ctx.dieResult != null ? ctx.dieResult : ctx.evt && ctx.evt.event === 'die_roll' ? ctx.evt.amount : null); if (r == null) return undefined;   // (T326 Monoxa: in a "whenever you roll" trigger, that roll)
       if (rd.gtDmg) { const d = ctx.evt && ctx.evt.amount; return r === rd.orIs || (d != null && r > d); }   // T326 (Sword of Hours)
-      if (rd.eqMv) { const o = src || ctx.src; return !!o && r === ((o.def && o.def.mv) || 0); }   // T326 (Captain Rex Nebula)
+      if (rd.eqMv) { const o = src || ctx.src; return !!o && r === ((o.def && o.def.mv) || 0); }
+      if (rd.leSub) return r <= g.bf.filter(o => !o.phasedOut && hasSub(g, o, rd.leSub)).length;   // t326 (Clowning Around: Robots you control)   // T326 (Captain Rex Nebula)
       return rd.op === '=' ? r === rd.n : rd.op === '<=' ? r <= rd.n : r >= rd.n; }   // effects.js roll_die (rd.mod)
     case 'roll_reflex': return !!ctx && !ctx.announcing && ctx.dieResult != null;   // trip3 (Slight Malfunction): rolled as the step came up (effects.js)
     case 'opp_protects': { const xs = ctx && ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : []; if (xs.length !== 1) return undefined; const p = xs[0].protector; return !!p && p !== g && !p.eliminated && (g.livingOpps ? g.livingOpps().some(q => q.game === p) : true); }   // trip3 (Portent Tracker; 310.8)
@@ -2962,7 +2963,7 @@ function evalRd(g, rd, ctx, src) {
     // not you, that no attacker attacks (as atk_opps counts the players being attacked)
     case 'atk_spare_opp': { const ag = (ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.table && g.table.active) || null; if (!ag || ag === g || !ag.table) return undefined; const c = ag.combat; if (!c) return undefined;
       const hit = new Set((c.declared || c.attackers || []).filter(o => o.defending && o.defending.game).map(o => o.defending.game)); return ag.table.games.some(h => h !== ag && h !== g && !h.eliminated && !hit.has(h)); }
-    case 'not_atk_you': { const ag = (ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.table && g.table.active) || null; if (!ag || ag === g) return undefined; const c = ag.combat; if (!c) return undefined; return !(c.declared || c.attackers || []).some(o => o.defending && o.defending.game === g); }
+    case 'not_atk_you': { const ag = (ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.table && g.table.active) || null; if (!ag) return undefined; if (ag === g) return true; /* (t326 Mirkwood Trapper: "whenever a player attacks": you never attack yourself) */ const c = ag.combat; if (!c) return undefined; return !(c.declared || c.attackers || []).some(o => o.defending && o.defending.game === g); }
     case 'sub_bf_gy': { const has = o => (o.def.subLc || []).includes(rd.sub); return g.bf.filter(o => o !== src && has(o)).length + g.you.graveyard.filter(has).length >= rd.n; }   // 'other <sub>s you control plus <sub> cards in your graveyard'
     case 'warp_cast': { const o = itOf(g, ctx, src); return o ? o.warpedIn != null && o.warpedIn === (o.moves || 0) : undefined; }   // T326 (Full Bore)
     case 'sneak_paid': return src ? !!src.sneakPaid && (!rd.turn || src.sneakKey === (src.home || g).turnKey) : undefined;   // (T326 rd.turn: Karai)
@@ -3224,6 +3225,7 @@ function evalRd(g, rd, ctx, src) {
     case 'life': return CMP[rd.cmp](g.you.life, rd.n);
     case 'opp_life': { const r = g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= rd.n); return rd.neg ? !r : r; }   // (T326 neg: Vampire Lacerator's "unless an opponent has 10 or less life")
     case 'reveal_or_ctl': { const src = ctx && ctx.src, is = o => o !== src && (F_hasSubOrType(g, o, rd.sub)); return g.bf.some(is) || g.you.hand.some(is); }   // T326 (Dragon's Disciple)
+    case 'atk_subs': { const A = ((g.combat && g.combat.attackers) || []).filter(o => o.zone === 'battlefield'); return rd.subs.every(sb => A.some(o => hasSub(g, o, sb))); }   // t326 (Fearless Swashbuckler)
     case 'half_life': return g.you.life * 2 <= STARTING_LIFE;   // t326 (Bane, Lord of Darkness)
     // c5c34c (Jared, Modify Memory, Auntie Ool: read/branch.js): the ability's picked targets / the step before's object / the trigger's object
     case 'evt_spell_pow': { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return undefined; const h = o.home || g; const p = o.zone === 'stack' || o.zone === 'battlefield' ? h.chars(o).power : (o.def.basePower != null ? o.def.basePower : null); if (p == null || !Number.isFinite(p)) return undefined; return CMP[rd.cmp](p, rd.n); }
