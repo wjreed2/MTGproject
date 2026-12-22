@@ -1447,6 +1447,8 @@ const READ_TAIL = [
   [/^if that player didn'?t cast a creature spell this turn$/, () => ({ k: 'that_pl', who: 'that', spells0: true, creature: true })],   // c5 (Predatory Advantage: creatureSpellsThisTurn)
   [/^if that player lost less than (\w+) life this turn$/, m => (num(m[1]) == null ? null : { k: 'that_pl', who: 'that', lostLt: num(m[1]) })],   // T191 (Lolth's emblem; filter.js that_pl)
   [/^if an? (artifact|creature|enchantment|land|planeswalker)(?: or (artifact|creature|enchantment|land|planeswalker))? was put into (your|a) graveyard from the battlefield this turn$/, m => ({ k: 'turn', what: 'gy_bf', kinds: [m[1], m[2]].filter(Boolean), any: m[3] === 'a' })],
+  // e3 (Case of the Gorgon's Kiss): every player's graveyard counts, creature cards only (Game#move turnLog gyBf / gyNotBf; filter.js)
+  [/^if (\w+) or more creature cards were put into graveyards from anywhere this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'all_gy_creature_cards', n: num(m[1]) })],
   [/^if an opponent had (\w+) or more cards put into their graveyard from anywhere this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'opp_gy_cards', n: num(m[1]) })],   // T326 (Ravenous Trap; Game#move turnLog gyBf / gyNotBf)
   [/^(?:if )?(\w+) or more cards were put into your graveyard from anywhere other than the battlefield this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'gy_not_bf', n: num(m[1]) })],
   [/^if ([a-z][a-z' ,-]*?) is in your graveyard or on the battlefield$/, m => ({ k: 'self_zone', name: m[1], zones: ['battlefield', 'graveyard'] })],

@@ -4270,6 +4270,30 @@ row('Undergrowth', () => {
     check('Undergrowth: no gaps', H.skips().length === 0, H.skips());
   }
 });
+console.log("Case of the Gorgon's Kiss: destroys a creature dealt damage this turn; three creature cards to graveyards solve it; solved, a 4/4 deathtouch lifelink Gorgon");
+row("Case of the Gorgon's Kiss", () => {
+  const H = mk({ me: ["Case of the Gorgon's Kiss", 'Shock', 'Hill Giant', 'Hill Giant', 'Llanowar Elves'], op: ['Hill Giant', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('op:Hill Giant', 'battlefield'); H.put('op:Llanowar Elves', 'battlefield');
+  const hg = og.bf.find(o => o.def.name === 'Hill Giant'), le = og.bf.find(o => o.def.name === 'Llanowar Elves');
+  let cs = null;
+  H.turn('me', { main1: () => {
+    H.cast('me:Shock', { aim: hg, keepTurn: true }); H.settle();
+    H.cast("me:Case of the Gorgon's Kiss", { keepTurn: true }); H.settle();
+    cs = g.bf.find(o => o.def.name === "Case of the Gorgon's Kiss");
+  } });
+  check('the Hill Giant Shock hurt is destroyed, the unhurt Elves stay', hg.zone === 'graveyard' && le.zone === 'battlefield', [hg.zone, le.zone, H.log(/Case|destroy|Giant/i, 6)]);
+  check('one creature card to a graveyard: unsolved', !!cs && !cs.solved, cs && cs.solved);
+  check('unsolved: not a creature', !!cs && !g.isCreature(cs), null);
+  H.turn('me', { main1: () => {
+    for (const n of ['Hill Giant', 'Hill Giant', 'Llanowar Elves']) { const c = g.you.library.find(o => o.def.name === n) || g.you.hand.find(o => o.def.name === n); if (c) g.move(c, 'graveyard'); }
+  } });
+  check('three creature cards to graveyards this turn: solved at its end step', cs.solved === true, H.log(/Case|solved/i, 5));
+  const ch = g.chars(cs), F = require('../engine2/sim/filter');
+  check('solved: a 4/4 Gorgon creature with deathtouch and lifelink', g.isCreature(cs) && ch.power === 4 && ch.toughness === 4 && ch.keywords.has('deathtouch') && ch.keywords.has('lifelink') && F.hasSub(g, cs, 'gorgon'), [ch.power, ch.toughness, [...ch.keywords], Object.keys(ch)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

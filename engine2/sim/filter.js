@@ -3007,6 +3007,8 @@ function evalRd(g, rd, ctx, src) {
         case 'sac_n': return g.turnLog('sac').filter(x => (x.types || []).includes(rd.noun) || (x.def && (x.def.subLc || []).includes(rd.noun))).length >= rd.n;   // T223
         case 'opp_drawn': return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => (h.you.drawnThisTurn || 0) >= rd.n);   // T107
         case 'opp_spells': return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => (h.you.spellsThisTurn || 0) >= rd.n);   // T107
+        // e3 (Case of the Gorgon's Kiss): creature cards (no tokens) put into any graveyard this turn
+        case 'all_gy_creature_cards': return (g.table ? g.table.games : [g]).filter(Boolean).reduce((c, h) => c + h.turnLog('gyBf').concat(h.turnLog('gyNotBf')).filter(x => !x.tok && !x.token && x.def && x.def.isCreature).length, 0) >= rd.n;
         case 'opp_gy_cards': return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => h.turnLog('gyBf').concat(h.turnLog('gyNotBf')).filter(x => !x.tok).length >= rd.n);   // T326 (Ravenous Trap)
         case 'you_discarded': return g.table ? g.table.discardKey === g.table.turnId() && g.table.discarders.has(g.seat) : g.discardKey === g.turnKey;
         case 'died_yours_mod': return g.turnLog('died').some(x => !!x.mod);   // T300 (Intermediate Chirography)

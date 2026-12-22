@@ -100,7 +100,7 @@ function scopeOf(subj, e, a, def) {
   const s = subj.trim().replace(/^(then|and|if you do,|instead,?) /, '');
   const f = (a && a.applies_to) || (e.target && e.target.object) || null;
   const nm = def ? lc(def.name).split(' // ')[0] : '', short = nm.split(/,| of the | the /)[0];   // (e2: "Gideon" of Gideon of the Trials)
-  if (/^(this (creature|land|artifact|permanent|enchantment|vehicle|equipment|token|card|aura|class|saga|planeswalker)|~|it|he|she)$/.test(s) && (!f || f.or_self) && !/^(it|he|she)$/.test(s)) return { k: 'self' };
+  if (/^(this (creature|land|artifact|permanent|enchantment|vehicle|equipment|token|card|aura|class|saga|case|planeswalker)|this ~|~|it|he|she)$/.test(s) && (!f || f.or_self) && !/^(it|he|she)$/.test(s)) return { k: 'self' };
   if (nm && (s === nm || s === short)) return { k: 'self' };
   if (/^(it|he|she|they|that (creature|land|permanent|artifact|token|card|enchantment)|those (creatures|permanents|lands|tokens)|the (token|creature|chosen permanents?)|each of (them|those creatures))$/.test(s)) return (f && f.or_self && !f.types && /^(it|he|she)$/.test(s) && !/\btarget\b/.test(lc(a && a.text))) ? { k: 'self' } : { k: 'it' };
   if (/^(enchanted|equipped|fortified) (creature|permanent|land|artifact|enchantment|planeswalker|vehicle|plains|island|swamp|mountain|forest)$/.test(s)) return { k: 'host' };
@@ -200,7 +200,8 @@ function readClause(c0, quotes, e, a, def, whole) {
   let whereX = null;
   c = c.replace(/, where x is ([^.]+)$/, (m, x) => { whereX = x.trim(); return ''; });
   c = c.replace(/^[•·]\s*/, '');
-  c = c.replace(/^\d+(?:[—–-]\d+)? — (?=(?:it|that creature)\b)/, '');   // e2 (Six-Sided Die): a die result's label ("1 — It has base toughness 1 …")
+  // e2 (Six-Sided Die): a die result's label ("1 — It has base toughness 1 …")
+  c = c.replace(/^\d+(?:[—–-]\d+)? — (?=(?:it|that creature)\b)/, '');
   c = c.replace(/\byou may have (.+?) become\b/, (m, x) => { sp.may = true; return x + ' becomes'; });
   // P23b: "this creature's base power and toughness become 4/1" is "this creature has base power and toughness 4/1"
   c = c.replace(/^(.+?)'s base power and (?:base )?toughness (?:becomes?|are) (\d+|x)\/(\d+|x)\b(?! or \d)/, '$1 has base power and toughness $2/$3');
