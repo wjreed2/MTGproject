@@ -30130,5 +30130,79 @@ row("in my turn: a card I may play from exile costs {0} once; on op's turn it co
   H.t.active = g;
   check('my turn: free once', !!g.freeOnceSrc(a1), null);
 });
+// (Jandor, Fortuned Traveler: "Each Beast, Camel, Horse, Elephant, and Wolf creature you control is a Mount in addition to its other types
+// and has saddle 2." / "Whenever a saddled creature you control attacks, it gets +2/+2 until end of turn. Draw a card. Create a Food
+// token.": a granted saddle's number (read/grant_keyword.js rd.n, Game#saddleOf kwParams); read/trigger_attack.js adj.saddled)
+console.log('Jandor, Fortuned Traveler: Elephants and the like have saddle 2; a saddled attacker gets +2/+2, a card and a Food');
+row("Trained Armodon (Elephant) has saddle 2; Grizzly Bears saddles it; it attacks: 5/5, I draw, a Food", () => {
+  const H = mk({ me: ['Jandor, Fortuned Traveler', 'Trained Armodon', 'Grizzly Bears', 'Forest x3'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Jandor, Fortuned Traveler'); const ar = H.put('me:Trained Armodon'), gb = H.put('me:Grizzly Bears'); ar.sick = false; gb.sick = false; H.settle();
+  check('Armodon: saddle 2, a Mount', g.saddleOf(ar) === 2 && require('../engine2/sim/filter.js').hasSub(g, ar, 'mount'), g.saddleOf(ar));
+  check('Grizzly Bears (a Bear): no saddle', g.saddleOf(gb) == null, g.saddleOf(gb));
+  const h0 = g.you.hand.length;
+  let ok = false, pw = null;
+  H.turn('me', { main1: () => { ok = !!g.saddle(ar, [gb]); }, attack: [['me:Trained Armodon', 'op']], main2: () => { pw = [g.chars(ar).power, g.chars(ar).toughness]; } }); H.settle();
+  check('saddled with Grizzly Bears', ok, H.log(/saddle/i, 4));
+  check('5/5 after attacking', pw && pw[0] === 5 && pw[1] === 5, [pw, H.log(/Jandor|gets/, 6)]);
+  check('drew a card (beyond the draw step)', g.you.hand.length === h0 + 2, [h0, g.you.hand.length]);
+  check('a Food token', g.bf.some(o => o.def.name === 'Food'), g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("an Armodon that isn't saddled attacks: no trigger", () => {
+  const H = mk({ me: ['Jandor, Fortuned Traveler', 'Trained Armodon'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Jandor, Fortuned Traveler'); const ar = H.put('me:Trained Armodon'); ar.sick = false; H.settle();
+  H.turn('me', { attack: [['me:Trained Armodon', 'op']] }); H.settle();
+  check('no Food', !g.bf.some(o => o.def.name === 'Food'), g.bf.map(o => o.def.name));
+});
+row("Jandor gone: Armodon has no saddle", () => {
+  const H = mk({ me: ['Jandor, Fortuned Traveler', 'Trained Armodon'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const j = H.put('me:Jandor, Fortuned Traveler'); const ar = H.put('me:Trained Armodon'); H.settle();
+  g.move(j, 'graveyard'); H.settle();
+  check('no saddle', g.saddleOf(ar) == null, g.saddleOf(ar));
+});
+// (Sanctum Lurker: "When this creature enters, empower Jace 1." / "Planeswalkers you control aren't put into their owners' graveyards for
+// having 0 loyalty." / 'Planeswalkers you control have "[+2]: This planeswalker deals 1 damage to each opponent and you gain 1 life."':
+// a planeswalker token's loyalty lines (cards.js tokenDef pwAbs), read/restriction.js pw_zero_ok (Game#pwZeroOk, 704.5i))
+console.log('Sanctum Lurker: a Jace token with loyalty, kept at 0 loyalty; planeswalkers have the +2');
+row("Lurker enters: a Jace token with 1 loyalty; its -1 surveils and it stays at 0; its +2 deals 1 to op and I gain 1", () => {
+  const H = mk({ me: ['Sanctum Lurker', 'Forest x6'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op2.bf.slice().forEach(o => op2.move(o, 'graveyard'));
+  H.put('me:Sanctum Lurker'); H.settle();
+  const j = g.bf.find(o => o.def.name === 'Jace');
+  check('a Jace token, 1 loyalty', !!j && j.isToken && (j.counters || {}).loyalty === 1, [j && j.counters, H.log(/Jace|empower|loyalty/, 6)]);
+  check('its abilities: -1 surveil, -3 draw, and the +2', !!j && j.def.loyaltyAbilities.length === 2, j && j.def.loyaltyAbilities.map(r => r.loyalty));
+  H.t.active = g;
+  const rec = g.loyaltyOptions(j).find(r => r.loyalty === -1);
+  if (rec) { g.activateLoyalty(j, rec); H.settle(); }
+  check('activated -1: surveil 1', !!rec && /surveil/i.test(H.log(null, 12).join('\n')), [g.loyaltyOptions(j).map(r => r.loyalty), H.log(null, 6)]);
+  check('Jace stays at 0 loyalty', j.zone === 'battlefield' && (j.counters || {}).loyalty === 0, [j.zone, j.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the granted +2 on a Jace token: 1 damage to op, I gain 1, loyalty 2", () => {
+  const H = mk({ me: ['Sanctum Lurker'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op2.bf.slice().forEach(o => op2.move(o, 'graveyard'));
+  H.put('me:Sanctum Lurker'); H.settle();
+  const j = g.bf.find(o => o.def.name === 'Jace'); H.t.active = g;
+  const all = g.loyaltyOptions(j);
+  const plus = (all || []).find(r => r.loyalty === 2);
+  const l0 = op.you.life, m0 = g.you.life;
+  if (plus) { g.activateLoyalty(j, plus); H.settle(); }
+  check('+2 offered', !!plus, all && all.map(r => r.loyalty));
+  check('op lost 1, I gained 1, Jace at 3', op.you.life === l0 - 1 && g.you.life === m0 + 1 && (j.counters || {}).loyalty === 3, [op.you.life - l0, g.you.life - m0, j.counters]);
+});
+row("Lurker gone: a 0-loyalty Jace token goes to the graveyard", () => {
+  const H = mk({ me: ['Sanctum Lurker'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const s = H.put('me:Sanctum Lurker'); H.settle();
+  const j = g.bf.find(o => o.def.name === 'Jace'); j.counters.loyalty = 0; g.sba(); H.settle();
+  check('kept while Lurker stays', j.zone === 'battlefield', j.zone);
+  g.move(s, 'graveyard'); H.settle(); g.sba(); H.settle();
+  check('gone after', j.zone !== 'battlefield', j.zone);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

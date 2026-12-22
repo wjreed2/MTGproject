@@ -1586,6 +1586,7 @@ function counterOnto(g, e, ctx, rd, kind) {
   if (rd.onto === 'self') return ctx.announcing ? [] : [ctx.src].filter(on);
   if (rd.onto === 'evt') return ctx.announcing ? [] : [ctx.evt && ctx.evt.obj].filter(on);
   if (rd.onto === 'aimed') return ctx.announcing ? [] : (ctx.aimed || []).filter(on);
+  if (rd.onto === 'empower') return ctx.announcing ? [] : g.bf.filter(o => on(o) && o.isToken && F.hasSub(g, o, rd.empowerSub)).slice(0, 1);   // t326 (Sanctum Lurker: your Jace token)
   if (rd.onto === 'last') return ctx.announcing ? [] : (ctx.last || []).filter(on).filter(o => !rd.lastType || (rd.lastType === 'creature' ? (o.home || g).isCreature(o) : F.hasSub(o.home || g, o, rd.lastType)));   // (c5c34c lastType: Chief Montgomery Scott)
   const f = (e.target && e.target.object) || { types: ['permanent'] };
   if (rd.form === 'move_to' && rd.from === 'prev') {
@@ -1864,6 +1865,9 @@ function ownTargets(g, e, ctx, opts) {
     if (!f && !ctx.announcing && pointsBack(e, ctx)) { const pa = priorAim(e, ctx); if (pa) return pa.filter(o => o.zone === 'battlefield'); }
     if ((f || who === 'you' || who == null) && !(isAnaphor(e) && ctx.aimed && ctx.aimed.length)) return untargeted(ctx.src && ctx.src.zone === 'battlefield' && (!creatureOnly || g.isCreature(ctx.src) || (opts && opts.selfAny)) ? [ctx.src] : []);
   }
+  // t326 (Jandor, Fortuned Traveler): the data's "the attacking saddled creature" for "it" in a "whenever a saddled creature you control
+  // attacks" trigger: the trigger's own attacker (evt.obj), never every creature the words fit
+  if (f && /^the attacking saddled creature$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.event === 'attack' && ctx.evt.obj) return untargeted(ctx.evt.obj.zone === 'battlefield' ? [ctx.evt.obj] : []);
   // Wand of Orcus: "it (equipped creature) and Zombies you control": the creature it is attached to, and every one of the others.
   if (f && /^it \((?:equipped|enchanted) creature\) and [a-z]+s you control$/i.test(String(f.text || '').trim()) && f.sub && f.sub.length) {
     const host = ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? [ctx.src.attachedTo] : [];
@@ -7641,7 +7645,7 @@ const OPS = {
     const crOnly = isPT && !subNonCr && !(tyF && tyF.length && !tyF.includes('creature') && !tyF.includes('permanent'));
     // T262 rd.onPrev ("Put a stun counter on each of them"): the targets the effect before it chose, still legal; none of its own
     if (rd.onPrev && ctx.announcing) return false;
-    const targets = rd.lastType ? counterOnto(g, e, ctx, rd, kind) /* (c5c34c, Chief Montgomery Scott: the card put, of that type) */ : rd.onPrev ? ((ctx.picked && ctx.prevEff && ctx.picked.get(ctx.prevEff)) || []).filter(o => o && o.def && o.zone === 'battlefield' && legalTarget(g, o, ctx)) : wideCounterTargets(g, e, ctx, kind, crOnly) || ownTargets(g, e, ctx, { creatures: crOnly, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
+    const targets = rd.lastType || rd.onto === 'empower' ? counterOnto(g, e, ctx, rd, kind) /* (c5c34c, Chief Montgomery Scott: the card put, of that type; t326 Sanctum Lurker's empower) */ : rd.onPrev ? ((ctx.picked && ctx.prevEff && ctx.picked.get(ctx.prevEff)) || []).filter(o => o && o.def && o.zone === 'battlefield' && legalTarget(g, o, ctx)) : wideCounterTargets(g, e, ctx, kind, crOnly) || ownTargets(g, e, ctx, { creatures: crOnly, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
     if (ctx.announcing) return false;
     // "Distribute N counters among one, two, or three targets" (601.2d): N in all, at least one on each, divided as the
     // controller chose (pilot.chooseDistribution; the person is asked). Each permanent's own controller's rules apply.

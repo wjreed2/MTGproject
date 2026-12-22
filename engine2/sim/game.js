@@ -672,6 +672,8 @@ class Game {
   ownerOf(obj) { return obj.home && obj.home !== this ? obj.home : this; }
   /** As hasKw, but for something that has just left the battlefield, as it last was there. */
   hadKw(obj, kw) { return obj.zone !== 'battlefield' && obj.lastKw && obj.lastKwMove === obj.moves ? obj.lastKw.has(kw) : this.hasKw(obj, kw); }
+  /** t326 (Sanctum Lurker, read/restriction.js pw_zero_ok): do this player's planeswalkers stay at 0 loyalty (704.5i passed over)? */
+  pwZeroOk() { return this.bf.some(x => !x.neutered && !x.faceDown && !x.phasedOut && (x.def.statics || []).some(r => r && r.a && (r.a.effects || []).some(e => e && e.op === 'restriction' && e.rd && e.rd.form === 'pw_zero_ok'))); }
   /** Is this object a creature right now? (Gods are not until their devotion is met.) */
   /** A land animated by "becomes an N/N creature": until end of turn (the table's turn) or for good. */
   landAnimated(obj) { const a = obj.animated; return !!a && (!a.until || a.until === (this.table ? this.table.turnId() : this.turnKey)); }
@@ -3781,7 +3783,7 @@ class Game {
         }
         if (d.types.has('battle') && o.counters && o.counters.defense != null && o.counters.defense <= 0 && !o.siegeDefeated && d.backDef && F.hasSub(this, o, 'siege')) { o.siegeDefeated = true; this.siegeTrigger(o); continue; }
         if (d.types.has('battle') && o.counters && o.counters.defense != null && o.counters.defense <= 0 && !o.siegeDefeated) { this.note(`    ${d.name} has no defense counters left`); this.move(o, 'graveyard'); changed = true; continue; }   // 704.5v
-        if (d.isPlaneswalker && o.counters && o.counters.loyalty != null && o.counters.loyalty <= 0) { this.note(`    ${d.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
+        if (d.isPlaneswalker && o.counters && o.counters.loyalty != null && o.counters.loyalty <= 0 && !this.pwZeroOk()) { this.note(`    ${d.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
       }
       return changed;
     } finally { if (own) T.lookBack = null; }
@@ -12373,7 +12375,9 @@ class Game {
   }
   /** P28: Saddle N (702.171): tap other untapped creatures you control with total power N or more; it becomes saddled until end
    *  of turn (or until it leaves the battlefield). Only as a sorcery: your main phase, the stack empty. */
-  saddleOf(o) { const r = o && o.zone === 'battlefield' && o.def.keywords && this.hasKw(o, 'saddle') ? RD_KW_K4.kw(o.def, 'saddle') : null, n = r ? r.param : NaN; return o && o.zone === 'battlefield' && n > 0 ? n : null; }   // K4: read/keyword.js rd.param
+  saddleOf(o) { const r = o && o.zone === 'battlefield' && o.def.keywords && o.def.keywords.has('saddle') && this.hasKw(o, 'saddle') ? RD_KW_K4.kw(o.def, 'saddle') : null; let n = r ? r.param : NaN;
+    if (!(n > 0) && o && o.zone === 'battlefield' && this.hasKw(o, 'saddle')) { const ps = this.kwParams(o, 'saddle'); if (ps.length) n = Math.min(...ps); }   // t326 (Jandor): a granted saddle N (read/grant_keyword.js rd.n)
+    return o && o.zone === 'battlefield' && n > 0 ? n : null; }   // K4: read/keyword.js rd.param
   isSaddled(o) { return !!o && o.saddledKey === this.turnKeyOf() && o.saddledMoves === (o.moves || 0); }
   turnKeyOf() { return this.table ? this.table.turnId() : this.turnKey; }
   saddle(mount, riders) {

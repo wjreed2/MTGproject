@@ -1089,6 +1089,9 @@ function read(e, a, def, where) {
   // c5 (Writ of Passage): a forecast ability's effect the data filed with the keyword's timing as its words ("Activate only during your
   // upkeep and only from hand"; read/activated.js forecast holds that rule): read as the ability's own sentence
   if (/^activate only during your upkeep and only from hand\.?$/i.test(String(e.text || '').trim()) && /^forecast\s*[\u2014-]/i.test(at.trim()) && (!a.effects || a.effects.filter(x => x && x.op === 'restriction').length === 1)) e = Object.assign({}, e, { text: at.replace(/^forecast\s*[\u2014-]\s*[^:]*:\s*/i, '').trim() });
+  // t326 (Sanctum Lurker): "Planeswalkers you control aren't put into their owners' graveyards for having 0 loyalty.": the 704.5i
+  // state-based action passes over your planeswalkers while it is on the battlefield (Game#sba pwZeroOk)
+  if (/^planeswalkers you control aren'?t put into their owners'? graveyards for having 0 loyalty\.?$/i.test(String((a && a.text) || '').trim()) && a && (!a.kind || a.kind === 'static')) return (e.rd = { key, k: e.restriction_kind || 'other', form: 'pw_zero_ok', binds: 'all', dur: 'static' });
   // T326 (Disciple of Caelus Nin): "Permanents can't phase in.": no phased-out permanent phases in while it is on the battlefield (Game#phaseIn)
   if (/^permanents can'?t phase in\.?$/i.test(String(e.text || '').trim()) && a && (!a.kind || a.kind === 'static')) return (e.rd = { key, k: e.restriction_kind || 'other', form: 'no_phase_in', binds: 'all', dur: 'static' });
   // T326 (Lineprancers): "… blocks target creature you control with a power and toughness sticker on it …": no sticker sheet, no
