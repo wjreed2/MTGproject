@@ -30248,5 +30248,45 @@ row("cast in my turn: Jace token with 8 loyalty; instant-speed loyalty this turn
   check('next turn: no more', !!j && !g.instantLoyalty(j), null);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (The Weaver King: "Shadow" / "Whenever The Weaver King deals combat damage to a player, they mill that many cards. Then for each opponent,
+// put a creature card from that player's graveyard that was put there from their library this turn onto the battlefield under your
+// control.": read/reanimate.js 'per_opp_lib' (Game#move gyFromLib))
+console.log('The Weaver King: the player it hits mills that many; a creature card milled this turn comes to me');
+row("it hits op: op mills as many as its power, the best creature card milled comes to my battlefield; an older one stays", () => {
+  const H = mk({ me: ['The Weaver King'], op: ['Serra Angel', 'Hill Giant x10'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op2.bf.slice().forEach(o => op2.move(o, 'graveyard'));
+  const wk = H.put('me:The Weaver King'); wk.sick = false;
+  const sa = H.put('op:Serra Angel', 'graveyard');
+  for (const o of op.you.library.slice()) if (o.def.name !== 'Hill Giant') op.move(o, 'exile');
+  const lib0 = op.you.library.length, pw = g.chars(wk).power;
+  H.turn('me', { attack: [['me:The Weaver King', 'op']] }); H.settle();
+  check('op milled as many as the power', lib0 - op.you.library.length >= pw, [pw, lib0, op.you.library.length, H.log(/mill|Weaver/, 6)]);
+  const mine = g.bf.filter(o => o.def.name !== 'The Weaver King' && o.def.isCreature);
+  check('one creature card came to me', mine.length === 1 && mine[0].def.name === 'Hill Giant', [mine.map(o => o.def.name), op.you.graveyard.map(o => o.def.name + ':' + o.gyFromLib), H.log(null, 10)]);
+  check("the Serra Angel already there stays in op's graveyard", sa.zone === 'graveyard', sa.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Kuroki, Thief of Talents: "Menace" / "At the beginning of your end step, target opponent may draw four cards. If they do, look at that
+// player's hand and you may cast a spell from their hand without paying its mana cost. If they don't, put two +1/+1 counters on Kuroki.":
+// read/play_from_zone.js 'opp_hand_free' (castFreeNow: the card through a stand-in, Game#borrow), read/reveal.js 'hand' whose aim)
+console.log("Kuroki, Thief of Talents: op may draw four; if so I cast a spell from op's hand free, else two +1/+1 counters");
+row("my end step: op draws four (or not); Hill Giant from op's hand is cast by me free, or Kuroki gets two counters", () => {
+  const H = mk({ me: ['Kuroki, Thief of Talents'], op: ['Hill Giant', 'Island x10'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op2.bf.slice().forEach(o => op2.move(o, 'graveyard'));
+  const k = H.put('me:Kuroki, Thief of Talents'); H.put('op:Hill Giant', 'hand'); H.settle();
+  const h0 = op.you.hand.length;
+  H.turn('me', {}); H.settle();
+  const drew = op.you.hand.length >= h0 + 3 || g.bf.some(o => o.def.name === 'Hill Giant');
+  if (drew) {
+    check('op drew four', /draws? 4|draws four|draw 4/i.test(H.log(null, 30).join('\n')), H.log(/draw|Kuroki/, 8));
+    check("Hill Giant cast from op's hand onto my battlefield", g.bf.some(o => o.def.name === 'Hill Giant'), H.log(null, 14));
+    check('the Giant came out of op\'s hand', !op.you.hand.some(o => o.def.name === 'Hill Giant'), op.you.hand.map(o => o.def.name));
+  } else {
+    check('declined: Kuroki has two +1/+1 counters', ((k.counters || {})['+1/+1'] || 0) === 2, [k.counters, H.log(/Kuroki|draw/, 8)]);
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

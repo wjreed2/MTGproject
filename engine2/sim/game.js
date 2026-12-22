@@ -1561,6 +1561,7 @@ class Game {
     if (from === 'exile') { obj.onAdventure = false; obj.plotted = null; }
     if (to === 'exile' && from !== 'exile') { const T = this.table || this, k = this.table ? this.table.turnId() : this.turnKey; if (T.exiledKey !== k) { T.exiledKey = k; T.exiledN = 0; } T.exiledN++; }   // P33g: "if one or more cards were put into exile this turn" (any player's)      // a plotted card is plotted only while it stays in exile
     if (to === 'graveyard') { const k = from === 'battlefield' ? this.dmgKey() : null; obj.gyFromBf = k; if (obj.ownerCard && obj.ownerCard.card) obj.ownerCard.card.gyFromBf = k; }   // "put there from the battlefield this turn"
+    if (to === 'graveyard') obj.gyFromLib = from === 'library' ? (this.table ? this.table.turnId() : this.turnKey) : null;   // t326 (The Weaver King): "put there from their library this turn"
     if (to === 'graveyard' && obj.def.isCreature && !obj.isToken) this.gyCreatureKey = this.turnKey;
     // Something taken from another player: when it leaves the battlefield, the card goes to its owner's zone.
     // "If it would leave the battlefield, exile it instead" (unearth; Gruesome Encore's rider) before a borrowed object goes home

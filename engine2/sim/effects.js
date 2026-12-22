@@ -10269,6 +10269,15 @@ const OPS = {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
     if (rd.ifDidnt && !ctx.announcing && ctx.prevDid) return false;   // T326 (Spark of Creativity: "If you don't" after the may-damage)
     if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to cast'); return false; }   // (T326: read/play_from_zone.js)
+    if (rd.form === 'opp_hand_free') {   // t326 (Kuroki, Thief of Talents, read/play_from_zone.js): a spell from the target opponent's hand, cast by you free
+      if (ctx.announcing) return false;
+      const tp = ctx.tpNow || [...((ctx.tpPick && ctx.tpPick.values()) || [])].find(x => x && x.opp && !x.self) || null;   // (the draw's target opponent: "that player")
+      const h = tp && !tp.self && tp.opp && !tp.opp.dead ? tp.opp.game : null;
+      if (!h || h.eliminated) { g.note('    no opponent to cast from'); return false; }
+      const n = castFreeNow(g, h.you.hand.filter(o => !o.def.isLand), 1);
+      if (!n) g.note(`    casts nothing from ${h.name}'s hand`);
+      return n > 0;
+    }
     if (rd.form === 'opp_turn_free') {   // T326 (Cmdr. Troi, read/play_from_zone.js): the active opponent may cast one free; you copy it
       if (ctx.announcing) return false;
       const T = g.table, D = T && T.active && T.active !== g && !T.active.eliminated ? T.active : null;
@@ -18095,6 +18104,15 @@ function gyReturn(g, e, ctx) {
     return true;
   }
   // T326 (Skyship Weatherlight; read/reanimate.js 'exiled_random'): a card at random among those exiled with this source, to its owner's hand
+  if (rd.form === 'per_opp_lib') {   // t326 (read/reanimate.js, The Weaver King): one creature card of each opponent's put into their graveyard from their library this turn, onto your battlefield
+    if (ctx.announcing) return false;
+    const out = [];
+    for (const p of g.livingOpps()) { const h = p.game; if (!h) continue; const tk = h.table ? h.table.turnId() : h.turnKey;
+      const cs = h.you.graveyard.filter(o => o.def.types.has(rd.kind) && o.gyFromLib === tk);
+      const o = cs.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0]; if (!o) continue;
+      const q = putBack(g, o, h, rd, ctx); if (q) out.push(q); }
+    ctx.last = out; return out.length > 0;
+  }
   if (rd.form === 'assim_per_opp') {   // e2 (read/reanimate.js, Assimilate the Wounded): up to one card of each opponent's graveyard
     if (ctx.announcing) return false;
     const tk = g.table ? g.table.turnId() : g.turnKey, out = [];
@@ -18993,7 +19011,7 @@ function castFreeNow(g, cands, max, opts) {
     // T326 (lock hole, Talent of the Telepath: "Target opponent reveals the top seven cards of their library. You may cast an
     // instant or sorcery spell from among them"): a card in another player's library is cast through a stand-in (Game#borrow),
     // so it goes to its owner's graveyard after (before: it was cast as yours and went to your graveyard)
-    const home = o.zone === 'library' && g.table ? g.table.games.find(h => h !== g && !h.eliminated && h.you.library.includes(o)) : null;
+    const home = (o.zone === 'library' || o.zone === 'hand') && g.table ? g.table.games.find(h => h !== g && !h.eliminated && h.you[o.zone].includes(o)) : null;   // (t326 Kuroki: another player's hand too)
     const c = home ? g.borrow(home, o, 'quiet') : o;
     if (!c) continue;
     const info = g.castable(c, 'free');

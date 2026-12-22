@@ -496,6 +496,10 @@ function classify(e, rd, w, at, def, a) {
   // they do, you copy that spell. You may choose new targets for the copy.": the active opponent (Game#activatable: only on an opponent's
   // turn) casts one if they choose; you copy it (effects.js 'opp_turn_free': the data has no effect of its own for the copy)
   if (from === 'hand' && /^target opponent whose turn it is may cast a spell from their hand without paying its mana cost$/.test(w) && /\. if they do, you copy that spell\. you may choose new targets for the copy\b/.test(lc(at))) { rd.form = 'opp_turn_free'; rd.copy = true; return; }
+  // t326 (Kuroki, Thief of Talents): "target opponent may draw four cards. If they do, look at that player's hand and you may cast a spell from
+  // their hand without paying its mana cost.": one spell of the target opponent's hand, cast by you free (effects.js 'opp_hand_free': the
+  // card through a stand-in, Game#borrow)
+  if (from === 'hand' && /^you may cast a spell from their hand without paying its mana cost$/.test(w) && /\btarget opponent may draw [a-z]+ cards?\. if they do, look at that player'?s hand and you may cast a spell from their hand without paying its mana cost\b/.test(lc(at))) { rd.form = 'opp_hand_free'; return; }
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }
