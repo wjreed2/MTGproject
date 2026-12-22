@@ -71,6 +71,9 @@ function readWords(s, def, a) {
   // T26: "You may unattach an Equipment from a creature you control. If you do, tap that creature …" (Akiri): an Equipment
   // of yours attached to a creature of yours, chosen as it resolves (not a target); that creature is "that creature" (ctx.last)
   if (/^unattach an equipment from a creature you control$/.test(s)) return { form: 'unattach_choose', may };
+  // c5 (Crown of the Ages): "Attach target Aura attached to a creature to another creature.": any Aura on a creature, targeted; the new
+  // creature is not targeted, one the Aura could enchant (effects.js 'aura_move')
+  if (/^attach target aura attached to a creature to another creature$/.test(s)) return { form: 'aura_move', may: false };
   // reconfigure: attach to target creature you control (the unattach half is the keyword's own)
   if (/^reconfigure\b/.test(s)) return { form: 'target', wearer: 'self', whose: 'you', kind: 'creature', may };
   // T326: "If you control Equipment named Helm of Kaldra, Sword of Kaldra, and Shield of Kaldra, create Kaldra, a legendary 4/4 …

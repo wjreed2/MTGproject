@@ -9267,6 +9267,21 @@ const OPS = {
       g.note(`    attach ${w.def.name} to ${h.def.name}`);
       return true;
     };
+    if (rd.form === 'aura_move') {   // c5 (Crown of the Ages, read/attach.js): target Aura on a creature, to another creature it can enchant
+      const T = g.table, all = (T ? T.games : [g]).flatMap(h => h.bf);
+      const onC = w => !!w && w.zone === 'battlefield' && w.def.isAura && !!w.attachedTo && w.attachedTo.zone === 'battlefield' && (w.attachedTo.home || g).isCreature(w.attachedTo);
+      const harm = w => /\benchanted creature (?:gets -|can'?t attack|can'?t block|doesn'?t untap|loses all)|\btap enchanted creature\b/i.test(String(w.def.text || ''));
+      const hostsOf = w => all.filter(o => o !== w.attachedTo && o.zone === 'battlefield' && (o.home || g).isCreature(o) && fits(w, o));
+      // the AI: an Aura that hurts one of its creatures goes to an opponent's; one that helps an opponent's creature comes to its own
+      const want = w => { const mine = (w.attachedTo.home || g) === g, hs = hostsOf(w); return harm(w) ? (mine ? hs.filter(o => (o.home || g) !== g) : []) : (!mine ? hs.filter(o => (o.home || g) === g) : []); };
+      const pk = chosen(g, e, ctx, () => { const cs = all.filter(w => onC(w) && legalTarget(g, w, ctx)); if (!cs.length) return []; if (g.isHuman) return (g.pilot.chooseEnemyTargets(g, cs, 1, 'attach', () => cs) || []).filter(x => cs.includes(x)).slice(0, 1); const good = cs.filter(w => want(w).length); return [(good[0] || cs[0])]; });
+      if (ctx.announcing) return false;
+      const w = (pk || [])[0]; if (!w || !onC(w) || !legalTarget(g, w, ctx)) return false;
+      const hs = hostsOf(w); if (!hs.length) { g.note(`    no other creature ${w.def.name} could enchant`); return false; }
+      const pref = want(w);
+      const host = g.isHuman && g.pilot.chooseCards ? ((g.pilot.chooseCards(g, hs, 1, null, 'the creature ' + w.def.name + ' moves to') || [])[0] || hs[0]) : (pref.length ? pref.slice().sort((a, b) => ((b.home || g).chars(b).power || 0) - ((a.home || g).chars(a).power || 0))[0] : hs[0]);
+      const ok = put(w, host); if (w.home && w.home !== g) w.home.dirty(); if (host.home && host.home !== g) host.home.dirty(); return ok;
+    }
     // The wearer: the card with the ability, or the Equipment / Aura an earlier effect made or put (or the trigger's object).
     const wearer = () => rd.wearer === 'picked' ? [...(ctx.picked || new Map()).values()].flat().find(o => wearable(o) && (o.home || g) === g) || null : rd.wearer === 'evt' ? (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null) : rd.asAura ? ctx.src : (rd.wearer === 'made' || (ctx.src && !wearable(ctx.src) && rd.form !== 'self_host'))
       ? (ctx.last || []).find(wearable) || (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null)

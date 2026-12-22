@@ -5630,5 +5630,24 @@ row('Wood Sage: top Gray Ogre, Forest, Gray Ogre, Hill Giant; I name Gray Ogre: 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log('Crown of the Ages: {4}, {T}: attach target Aura attached to a creature to another creature');
+row("Crown of the Ages: op's Pacifism on my Hill Giant: moved to op's Gray Ogre", () => {
+  const H = mk({ me: ['Crown of the Ages', 'Hill Giant', 'Forest x20'], op: ['Pacifism', 'Gray Ogre', 'Plains x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  H.put('me:Crown of the Ages'); const hg = H.put('me:Hill Giant'), ogre = H.put('op:Gray Ogre'), pac = H.put('op:Pacifism'); pac.attachedTo = hg; op.dirty(); g.dirty();
+  H.activate('me:Crown of the Ages', 0, { pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  check('Pacifism on the Gray Ogre', pac.zone === 'battlefield' && pac.attachedTo === ogre, [pac.zone, pac.attachedTo && pac.attachedTo.def.name, H.log(/Crown|attach|Pacifism/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Crown of the Ages: op's Holy Strength on op's Gray Ogre: moved to my Hill Giant (+1/+2)", () => {
+  const H = mk({ me: ['Crown of the Ages', 'Hill Giant', 'Forest x20'], op: ['Holy Strength', 'Gray Ogre', 'Plains x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  H.put('me:Crown of the Ages'); const hg = H.put('me:Hill Giant'), ogre = H.put('op:Gray Ogre'), hs = H.put('op:Holy Strength'); hs.attachedTo = ogre; op.dirty();
+  H.activate('me:Crown of the Ages', 0, { pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  check('Holy Strength on my Hill Giant, 4/5', hs.attachedTo === hg && g.chars(hg).power === 4 && g.chars(hg).toughness === 5, [hs.attachedTo && hs.attachedTo.def.name, g.chars(hg), H.log(/Crown|attach|Holy/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
