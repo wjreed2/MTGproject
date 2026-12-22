@@ -378,7 +378,7 @@ function sourceOf(subj, def, hd, prev) {
   // T224: "Target opponent may have Risk Factor deal 4 damage to them. If that player doesn't, ..." : only that player may, chosen
   // as a target on the stack (effects.js chosenPlayer)
   if (/^target (?:opponent|player) may have (?:~|it|this [a-z]+|[a-z ,'-]+?)$/.test(s) && (s.replace(/^target (?:opponent|player) may have /, '') === name || s.endsWith(' ' + short) || /^(?:~|it|this [a-z]+)$/.test(s.replace(/^target (?:opponent|player) may have /, '')) || name.startsWith(s.replace(/^target (?:opponent|player) may have /, '')))) return { from: 'self', volunteer: 'target' };
-  if (s !== name && /\band\b/.test(s) && !/^(?:each|target|up to)\b/.test(s)) s = s.replace(/^.*\band\s+/, '');
+  if (s !== name && /\band\b/.test(s) && !/^(?:each|target|up to|any number of target)\b/.test(s)) s = s.replace(/^.*\band\s+/, '');   // (c5: "any number of target …", Graceful Takedown)
   s = s.replace(/^(?:you may have|you may|have)\s+/, '');
   const named = s && s.split(' ').every(w => name.split(/[ ,]+/).includes(w)) && s.length >= 3;   // "ajani", "captain burnham": the card's own name, shortened
   if (!s || s === '~' || s === name || s === short || s === back || named || s === 'this emblem' || /^this (?:spacecraft|creature|artifact|enchantment|land|planeswalker|spell|permanent|vehicle|card|aura|equipment|saga|battle|token|class|case|room|siege|kindred|dungeon|attraction|contraption|plane|phenomenon)$/.test(s)) return { from: 'self' };
@@ -402,6 +402,9 @@ function sourceOf(subj, def, hd, prev) {
   }
   // T326: "Target creature you control and up to one other target legendary creature you control each deal damage equal to their
   // power …" (Friendly Rivalry): two of mine, the second legendary and optional (effects.js dmgSources fa.legend2)
+  // c5 (Graceful Takedown): "any number of target enchanted creatures you control and up to one other target creature you control
+  // each": all the enchanted ones chosen, and one more of any kind (effects.js fromAim enchAny)
+  if (/^any number of target enchanted creatures you control and up to one other target creature you control(?: each)?$/.test(s)) return { from: 'aim_own', fromAim: { mine: true, n: 99, upTo: true, enchAny: true } };
   if (/^target creature you control and up to one other target legendary creature you control(?: each)?$/.test(s)) return { from: 'aim_own', fromAim: { mine: true, n: 2, upTo: true, legend2: true } };
   if (/^(?:up to (?:one|two) )?target creatures? you control each$|^up to two target creatures you control$/.test(s)) return { from: 'aim_own', fromAim: { mine: true, n: /two/.test(s) ? 2 : 1, upTo: /up to/.test(s) } };
   if (/^target creature an opponent controls$|^target creature you don'?t control$/.test(s)) return { from: 'aim', fromAim: { theirs: true } };
@@ -684,7 +687,7 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   else if (/^(?:equal to )?its (power|toughness)$/.test(nf)) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
   else if (/^(?:equal to )?its mana value$/.test(nf) && rd.from === 'aim') rd.amount = 'mv';   // T326: the target permanent dealing it (Enchanter's Bane): its mana value (202.3)
   // P35b: "…each deal damage equal to their power" (Allies at Last, Tandem Takedown): each dealing creature its own power
-  else if (/^(?:equal to )?their (power|toughness)$/.test(nf) && (rd.from === 'aim_own' || rd.from === 'aim')) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
+  else if (/^(?:damage )?(?:equal to )?their (power|toughness)$/.test(nf) && (rd.from === 'aim_own' || rd.from === 'aim')) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
   // T170: "each <permanent> deals N damage": N from each source; a count in the data (the total) is not each one's amount (Missy)
   else if (rd.from === 'each_src' && e.n && e.n.kind === 'count' && !nf && /\bdeals? (\d+) damage\b/.test(cl ? cl.words : W)) { rd.amount = 'fixed'; rd.n = +RegExp.$1; }
   else rd.amount = null;

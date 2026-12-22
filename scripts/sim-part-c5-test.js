@@ -5260,5 +5260,25 @@ row("Kaervek's Spite: every opponent above 5 life: the AI won't pay it", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Graceful Takedown: any number of target enchanted creatures you control and up to one other target creature you control each deal damage equal to their power to target creature you don't control");
+row("Graceful Takedown: my Gray Ogre with Holy Strength (3/4) and my Hill Giant (3/3) each deal their power to op's Ancient Brontodon: 6 damage", () => {
+  const H = mk({ me: ['Graceful Takedown', 'Gray Ogre', 'Holy Strength', 'Hill Giant', 'Forest x20'], op: ['Ancient Brontodon', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const og = H.put('me:Gray Ogre'), hs = H.put('me:Holy Strength'); hs.attachedTo = og; g.dirty(); H.settle();
+  const hg = H.put('me:Hill Giant'); const br = H.put('op:Ancient Brontodon');
+  const r = H.cast('me:Graceful Takedown', { pool: ['G', 'C'], aim: br }); H.settle();
+  check('cast; Brontodon has 6 damage; my creatures took none', !!r && (br.damage || 0) === 6 && !(og.damage) && !(hg.damage), [!!r, br.damage, og.damage, hg.damage, H.log(/Takedown|damage|deals/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Graceful Takedown: no enchanted creature: only one of mine (Hill Giant) deals 3", () => {
+  const H = mk({ me: ['Graceful Takedown', 'Gray Ogre', 'Hill Giant', 'Forest x20'], op: ['Ancient Brontodon', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put('me:Gray Ogre'); H.put('me:Hill Giant'); const br = H.put('op:Ancient Brontodon');
+  const r = H.cast('me:Graceful Takedown', { pool: ['G', 'C'], aim: br }); H.settle();
+  check('Brontodon has 3 damage', !!r && (br.damage || 0) === 3, [!!r, br.damage, H.log(/Takedown|damage|deals/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

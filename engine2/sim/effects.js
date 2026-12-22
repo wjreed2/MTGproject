@@ -19326,6 +19326,14 @@ function dmgSources(g, e, rd, ctx) {
         if (!cs.length) return [];
         // T326 (Friendly Rivalry, fa.legend2): any one of mine, then up to one other that is legendary (the AI: its strongest
         // legendary second, its strongest other first; the person's second pick dropped when it is not legendary)
+        // c5 (Graceful Takedown, fa.enchAny): any number of my enchanted creatures and up to one other (the AI: every enchanted one
+        // with power, and its strongest other; the person's picks keep every enchanted one and the first other)
+        if (fa.enchAny) {
+          const ench = o => (g.table ? g.table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && ((h.chars(x).types || x.def.types).has('enchantment'))));
+          const pk = g.pilot.chooseAnyTarget || g.isHuman ? (g.pilot.chooseCreatures(g, cs, cs.length, 'bite', ctx) || []).filter(o => cs.includes(o)) : cs.filter(o => pw(o) > 0);
+          const en = pk.filter(ench), other = pk.find(o => !ench(o));
+          return other ? en.concat([other]) : en;
+        }
         if (fa.legend2) {
           if (g.pilot.chooseAnyTarget || g.isHuman) { const p = (g.pilot.chooseCreatures(g, cs, 2, 'bite', ctx) || []).slice(0, 2); return p.length === 2 && !p[1].def.isLegendary ? (p[0].def.isLegendary ? [p[1], p[0]] : p.slice(0, 1)) : p; }
           const lg = cs.find(o => o.def.isLegendary), first = cs.find(o => o !== lg);
