@@ -10886,6 +10886,41 @@ const OPS = {
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each: ' + rd.unread); }
     // the forms runList acts on itself (shares_type, colour_counter, removed_ctl_token) never reach here
     if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
+    // e3 (Kaboom!, read/repeat_for_each.js reveal_dmg_each): the targets are chosen as it is cast (an AI seat: each opponent; the person
+    // picks players and planeswalkers); for each one still legal, cards are revealed from the top until a nonland one, that card's mana
+    // value is dealt to it, and the revealed cards go to the bottom
+    if (rd.form === 'reveal_dmg_each') {
+      const src = ctx.src, games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+      const pRef = h => (h === g ? { self: true } : { opp: g.livingOpps().find(p => p.game === h) });
+      const walkers = () => games.flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.types.has('planeswalker') && legalTarget(g, o, ctx));
+      const pick = () => {
+        if (!g.isHuman) return { seats: games.filter(h => h !== g && playerLegal(g, pRef(h), src)), walkers: [] };
+        const legal = games.filter(h => playerLegal(g, pRef(h), src)).map(pRef);
+        const ps = (g.pilot.chooseTargetPlayers ? g.pilot.chooseTargetPlayers(g, legal, 0, legal.length, ctx, e) : legal) || [];
+        const ws = walkers(), wp = ws.length && g.pilot.chooseEnemyTargets ? (g.pilot.chooseEnemyTargets(g, ws, ws.length, 'damage', () => ws) || []).filter(o => ws.includes(o)) : [];
+        return { seats: ps.map(p => (p.self ? g : p.opp && p.opp.game)).filter(Boolean), walkers: wp };
+      };
+      const M = ctx.rdeAims || (ctx.rdeAims = new Map());
+      if (!M.has(e)) { M.set(e, pick()); if (ctx.announcing && ctx.announced) ctx.announced.add(e); }
+      if (ctx.announcing) return false;
+      const aims = M.get(e), L = g.you.library; let did = false;
+      const live = aims.seats.filter(h => !h.eliminated && playerLegal(g, pRef(h), src)).map(h => ({ h })).concat(aims.walkers.filter(o => walkers().includes(o)).map(o => ({ o })));
+      for (const t of live) {
+        const shown = []; let hit = null;
+        while (L.length) { const c = L.shift(); shown.push(c); if (!c.def.types.has('land')) { hit = c; break; } }
+        const n = hit ? hit.def.mv || 0 : 0;
+        g.note(`    reveals ${shown.map(c => c.def.name).join(', ') || 'nothing'}${hit ? ': ' + n + ' damage' : ''} to ${t.h ? t.h.name : t.o.def.name}`);
+        if (n > 0) {
+          if (t.o) (t.o.home || g).damagePermanent(t.o, n, src, { damage: true, src });
+          else if (t.h === g) g.damageYou(n, src, { damage: true, src });
+          else { const p = g.livingOpps().find(x => x.game === t.h); if (p) g.damageOpp(p, n, { damage: true, src }); }
+          did = true;
+        }
+        for (const c of shown) L.push(c);
+        g.dirty();
+      }
+      return did;
+    }
     if (rd.form === 'auction') {   // trip3 (Thieves' Auction, read/repeat_for_each.js): the exiled cards drafted in turn order, each onto the battlefield tapped
       if (ctx.announcing) return false;
       const pool = (ctx.exiled || []).filter(o => o && o.zone === 'exile');

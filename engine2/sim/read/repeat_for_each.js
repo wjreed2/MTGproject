@@ -62,6 +62,10 @@ function readWords(s, e, a, kind, def) {
   // e2 (Topography Tracker): "instead it explores, then it explores again": the explore replacement (read/explore.js TWICE;
   // effects.js explore doubles each explore)
   if (require('./explore').TWICE.test(String((a && a.text) || '').trim())) return { form: 'by', by: 'explore' };
+  // e3 (Kaboom!): "Choose any number of target players or planeswalkers. For each of them, reveal cards from the top of your library
+  // until you reveal a nonland card, ~ deals damage equal to that card's mana value to that player or planeswalker, then you put the
+  // revealed cards on the bottom of your library in any order": the whole sentence, its reveal and damage steps included (effects.js reveal_dmg_each)
+  if (/^choose any number of target players or planeswalkers\. for each of them, reveal cards from the top of your library until you reveal a nonland card, (?:~|[^,]+?) deals damage equal to that card'?s mana value to that player or planeswalker, then you put the revealed cards on the bottom of your library in any order$/.test(s)) return { form: 'reveal_dmg_each' };
   // T326 (Super-Adaptoid): "choose another target creature. If that creature has haste and ~ doesn't, put a haste counter on ~. Do the
   // same for flying, first strike, …": each keyword counter (122.1b) the target has and the source lacks (effects.js kw_mirror)
   { const KC = ['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'shadow', 'trample', 'vigilance'];

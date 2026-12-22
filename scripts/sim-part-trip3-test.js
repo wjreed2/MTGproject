@@ -3374,6 +3374,16 @@ row('Next of Kin: Hill Giant dies, Gray Ogre (mana value 3) comes from hand; at 
   }
 });
 
+row('Kaboom!: op takes 4 (Forest, Hill Giant revealed), op2 takes 3 (Gray Ogre); the revealed cards go to the bottom', () => {
+  const H = mk({ me: ['Kaboom!', 'Forest', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  ['Forest', 'Hill Giant', 'Gray Ogre'].reverse().forEach(n => H.put('me:' + n, 'library'));
+  H.put('me:Kaboom!', 'hand'); const l1 = H.G('op').you.life, l2 = H.G('op2').you.life;
+  H.cast('me:Kaboom!', { pool: ['R', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('4 to op, 3 to op2', l1 - H.G('op').you.life === 4 && l2 - H.G('op2').you.life === 3, [l1 - H.G('op').you.life, l2 - H.G('op2').you.life, H.log(/reveals/)]);
+  check('the three at the bottom', g.you.library.slice(-3).map(o => o.def.name).join() === 'Forest,Hill Giant,Gray Ogre', g.you.library.slice(-3).map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
