@@ -4636,5 +4636,21 @@ row("Splitting the Powerstone sacrificing Ornithopter (not legendary): two Power
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Alex Wilder, Runaway: whenever it or another creature you control enters, if you cast it from anywhere other than your hand, it gets +2/+0 and haste until end of turn; escape");
+row("Alex Wilder escaped from the graveyard: +2/+0 and haste; a Hill Giant cast from hand: nothing; a Hill Giant put onto the battlefield: nothing", () => {
+  const H = mk({ me: ['Alex Wilder, Runaway', 'Hill Giant x3', 'Mountain x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const aw = H.put('me:Alex Wilder, Runaway', 'graveyard'); for (let i = 0; i < 3; i++) g.move(g.you.library[0], 'graveyard');
+  const r = H.cast('me:Alex Wilder, Runaway', { from: 'graveyard', mode: 'escape', pool: ['R', 'C', 'C'] });
+  const a = g.bf.find(o => o.def.name === 'Alex Wilder, Runaway');
+  check('escaped: power +2, haste', !!r && !!a && g.chars(a).power === 3 && H.kws('me:Alex Wilder, Runaway').includes('haste'), [!!r, a && g.chars(a).power, a && H.kws('me:Alex Wilder, Runaway'), H.log(/Alex|escape/, 6)]);
+  const hg = H.cast('me:Hill Giant', { pool: ['R', 'C', 'C', 'C'] });
+  check('Hill Giant cast from hand: 3 power, no haste', hg && g.chars(hg).power === 3 && !g.chars(hg).keywords.has('haste'), [hg && g.chars(hg).power]);
+  const hg2 = H.put('me:Hill Giant'); H.settle();
+  check('Hill Giant put onto the battlefield (not cast): 3 power', g.chars(hg2).power === 3, g.chars(hg2).power);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

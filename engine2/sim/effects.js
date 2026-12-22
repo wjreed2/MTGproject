@@ -1856,7 +1856,8 @@ function ownTargets(g, e, ctx, opts) {
   if (f && /^the creature it blocks$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.event === 'block') return untargeted(ctx.evt.other && ctx.evt.other.zone === 'battlefield' ? [ctx.evt.other] : []);
   if (f && /^that creature \(the blocker\)$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.event === 'becomes_blocked') return untargeted(ctx.evt.other && ctx.evt.other.zone === 'battlefield' ? [ctx.evt.other] : []);
   // "…on the creature that entered" (Tribute to the World Tree): the trigger's own creature, not a target.
-  if (f && /^the (creature|permanent|artifact|land) that entered$/i.test(String(f.text || '').trim())) return untargeted(ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? [ctx.evt.obj] : []);
+  // (c5 Alex Wilder, Runaway: the data's "the entering creature", the same object)
+  if (f && /^the (?:(creature|permanent|artifact|land) that entered|entering (?:creature|permanent|artifact|land))$/i.test(String(f.text || '').trim())) return untargeted(ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? [ctx.evt.obj] : []);
   // "…onto that planeswalker" in an ability that targets nothing: the permanent the trigger is about.
   if (ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && !/\btarget\b/i.test(ctx.abilityText || '')
       && /\bthat (creature|planeswalker|permanent|artifact|enchantment|land)\b/i.test(e.text || (f && /^that (creature|planeswalker|permanent|artifact|enchantment|land)$/i.test(String(f.text || '').trim()) ? f.text : '')) && !g.isForeign(ctx.evt.obj) && F.matches(g, f, ctx.evt.obj, ctx.src, ctx.evt.obj)) return untargeted([ctx.evt.obj]);   // (T326 Olivia, Mobilized for War: a wordless step whose object is "that creature")
