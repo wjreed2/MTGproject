@@ -8612,5 +8612,55 @@ row("Phyrexian Tyranny: I draw two with no mana left: I lose 4", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Viewpoint Synchronization, Winternight Stories, Hidden Strings, Subira (c5c34c rescan-0930 b6: stale known-wrong entries)");
+const c5me5 = (H, g) => { H.t.active = g; for (const x of H.t.games) x.phase = x === g ? 'main1' : 'opp'; };
+row("Viewpoint Synchronization: three basic lands found: two onto the battlefield tapped, one into my hand", () => {
+  const H = mk({ me: ['Viewpoint Synchronization', 'Forest x10', 'Hill Giant x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me5(H, g);
+  const bf0 = g.bf.filter(o => o.def.isLand).length, h0 = g.you.hand.filter(o => o.def.isLand).length;
+  H.cast('me:Viewpoint Synchronization', { keepTurn: true }); H.settle();
+  check('two lands put tapped; one more land in hand', g.bf.filter(o => o.def.isLand).length - bf0 === 2 && g.bf.filter(o => o.def.isLand && o.tapped).length === 2 && g.you.hand.filter(o => o.def.isLand).length - h0 === 1, [g.bf.filter(o => o.def.isLand).length - bf0, g.you.hand.filter(o => o.def.isLand).length - h0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Winternight Stories: draws three, then discards a creature card if it drew one, else two cards", () => {
+  for (const [top, gyWant] of [[['Hill Giant', 'Hill Giant', 'Hill Giant'], ['Hill Giant']], [['Forest', 'Forest', 'Forest'], ['Forest', 'Forest']]]) {
+    const H = mk({ me: ['Winternight Stories', 'Hill Giant x5', 'Forest x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me5(H, g);
+    for (const o of g.you.hand.slice()) if (o.def.name !== 'Winternight Stories') g.move(o, 'library');
+    const L = g.you.library, pick = []; for (const n of top) pick.push(L.find(o => o.def.name === n && !pick.includes(o))); for (const c of pick) L.splice(L.indexOf(c), 1); L.unshift(...pick);
+    H.cast('me:Winternight Stories', { keepTurn: true }); H.settle();
+    const gy = g.you.graveyard.filter(o => o.def.name !== 'Winternight Stories').map(o => o.def.name);
+    check(`${top[0]}s drawn: discarded ${gyWant.join(', ')}`, JSON.stringify(gy) === JSON.stringify(gyWant), gy);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row("Hidden Strings: two different targets (op's Craw Wurm and Grizzly Bears), each tapped", () => {
+  const H = mk({ me: ['Hidden Strings', 'Hill Giant', 'Forest x3'], op: ['Grizzly Bears', 'Craw Wurm'], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me5(H, g);
+  H.put('me:Hill Giant'); const gb = H.put('op:Grizzly Bears'), cw = H.put('op:Craw Wurm'); H.settle();
+  H.cast('me:Hidden Strings', { keepTurn: true }); H.settle();
+  check('both op creatures tapped', gb.tapped && cw.tapped, [gb.tapped, cw.tapped, H.log(/Hidden|tap/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Subira: {1}: Gray Ogre can't be blocked; {1}{R}, {T}, discard hand: it hits op: I draw a card", () => {
+  const H = mk({ me: ['Subira, Tulzidi Caravanner', 'Gray Ogre', 'Forest x10'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  const s = H.put('me:Subira, Tulzidi Caravanner'), og = H.put('me:Gray Ogre'); og.sick = false; s.sick = false; const hg = H.put('op:Hill Giant'); H.settle(); let h0 = null, cant = null, r1 = null, r2 = null; const l0 = op.you.life;
+  H.turn('me', { main1: () => { for (const m of 'RRRR') g.you.pool.push(m); r1 = H.activate('me:Subira, Tulzidi Caravanner', 0, { keepTurn: true, aim: og, keepPool: true }); r2 = H.activate('me:Subira, Tulzidi Caravanner', 1, { keepTurn: true, keepPool: true }); g.you.pool.length = 0; h0 = g.you.hand.length; cant = H.t.canBlock(op, hg, g, og); }, attack: [['me:Gray Ogre', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Gray Ogre' } } });
+  check('both activated; Hill Giant cannot block the Ogre; op lost 2; one card drawn', r1 && r2 && cant === false && l0 - op.you.life === 2 && g.you.hand.length === h0 + 1, [r1, r2, cant, l0 - op.you.life, h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Phlage, Titan of Fire's Fury (c5c34c rescan-0930 b6: escape line's static copy dropped)");
+row("Phlage: escaped for {R}{R}{W}{W} + five graveyard cards it stays, deals 3 to op and I gain 3; hard cast it is sacrificed", () => {
+  { const H = mk({ me: ["Phlage, Titan of Fire's Fury", 'Forest x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op'); c5me5(H, g);
+    const p = H.put("me:Phlage, Titan of Fire's Fury", 'graveyard'); for (let i = 0; i < 5; i++) H.put('me:Forest', 'graveyard'); H.settle(); const l0 = op.you.life, m0 = g.you.life;
+    for (const m of 'RRWW') g.you.pool.push(m); const info = g.castable(p, 'escape');
+    check('castable by escape', !!info); if (info) { g.cast(p, info); H.settle(); }
+    check('on the battlefield; five cards exiled; 3 damage; 3 life', p.zone === 'battlefield' && g.you.graveyard.length === 0 && l0 - op.you.life === 3 && g.you.life - m0 === 3, [p.zone, g.you.graveyard.length, l0 - op.you.life, g.you.life - m0]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ["Phlage, Titan of Fire's Fury", 'Forest x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op'); c5me5(H, g); const l0 = op.you.life;
+    const p = H.put("me:Phlage, Titan of Fire's Fury", 'hand'); for (const m of 'RRW') g.you.pool.push(m);
+    H.cast("me:Phlage, Titan of Fire's Fury", { keepTurn: true }); H.settle();
+    check('hard cast: sacrificed, still deals 3', p.zone === 'graveyard' && l0 - op.you.life === 3, [p.zone, l0 - op.you.life]);
+    check('no gaps', H.skips().length === 0, H.skips()); }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1424,7 +1424,13 @@ function castOptions(def, entry) {
   // card's ordinary cast
   for (const k of ['escape', 'blitz']) { const kc = def.keywords.has(k) ? require('./read/keyword').k2Cost(def, k) : null; if (!kc) continue;
     const parts = String(kc.words || '').split(/,\s*/).slice(1).map(x => x.trim().toLowerCase().replace(/\.$/, ''));
-    def.additional = (def.additional || []).filter(ac => !parts.includes(String(ac.text || '').trim().toLowerCase().replace(/\.$/, ''))); }
+    def.additional = (def.additional || []).filter(ac => !parts.includes(String(ac.text || '').trim().toLowerCase().replace(/\.$/, '')));
+    // c5 (Phlage, Titan of Fire's Fury): the whole keyword line also filed as a static with a lone play_from_zone from the graveyard
+    // (rd.by 'keyword:escape'): the alternative's own copy, dropped
+    if (k === 'escape' && (def.alternative || []).some(x => x && x.name === 'escape')) {
+      const ownLine = a => !!a && a.kind === 'static' && (a.effects || []).length === 1 && a.effects[0].op === 'play_from_zone' && a.effects[0].zone_from === 'graveyard' && /^escape\s*[—-]/i.test(String(a.text || '').trim());
+      def.abilities = (def.abilities || []).filter(a => !ownLine(a)); def.statics = (def.statics || []).filter(r => !ownLine(r.a));
+    } }
   for (const kw of ['buyback', 'replicate', 'entwine', 'offspring', 'squad', 'escalate']) {
     if (!def.keywords.has(kw) && !(def.additional || []).some(x => new RegExp('^' + kw + '\\b', 'i').test(String(x.text || '').trim()))) continue;
     // offspring / squad (P40): the cost words are read/keyword.js's

@@ -13599,13 +13599,10 @@ const K2_WRONG = {
   'Visage of Dread // Dread Osseosaur': '"You choose an artifact or creature card from it. That player discards that card": the opponent discards a card of their own choice, of any type',
   // C1 (card-pass tables built from the card's text): parts that now run in the card pass but do the wrong thing (kernel scenarios)
   // K7b (harmonize cards): sentences other than harmonize that the kernel does not play right
-  'Winternight Stories': '"Then discard two cards unless you discard a creature card": the choice is made as the spell is cast (a mode), before the three cards are drawn; it is the player\'s choice on resolution, after drawing',
-  'Viewpoint Synchronization': '"Search your library for up to three basic land cards … Put two of them onto the battlefield tapped and the other into your hand": six lands are found (three to hand, then two to the battlefield, then one more to hand)',
   'Petty Larceny': '"You may play those cards for as long as they remain exiled, and mana of any type can be spent to cast them": the two cards exiled from the opponent\'s library are never offered to its caster',
   'Glacial Dragonhunt': '"When you discard a nonland card this way, … deals 3 damage to target creature": a reflexive trigger, its target chosen after the discard; here the target is chosen as the spell is cast',
   // K7 (bargain cards): sentences other than bargain that the kernel does not play right
   // Kernel scenarios (scripts/sim-playtest-sonnet-b-test.js) check every sentence of these three, but the card pass cannot yet reach one part, so by the coverage rule they stay flagged
-  'Subira, Tulzidi Caravanner': 'every sentence is checked by a kernel scenario, but the card pass never reaches the "draw a card" part (needs a creature that deals combat damage to a player), so it is not proved to run there',
   'Kyscu Drake': 'every sentence is checked by a kernel scenario, but the card pass has no Spitting Drake to put the +1/+1 counter on, so the counter part is not proved to run there',
   // Cards whose "Exile ... from your graveyard" cost the kernel now pays, but whose other sentences have no scenario yet: kept flagged
   // ('Winter, Cursed Rider': its exhaust X (the cost's exile, -X/-X to every seat's other nonartifact creatures, once) is played by
@@ -13625,7 +13622,6 @@ const K2_WRONG = {
   'Through the Breach': '"You may put a creature card from your hand onto the battlefield. That creature gains haste. Sacrifice that creature at the beginning of the next end step": haste and the sacrifice land on other permanents (an opponent\'s land was sacrificed)',
   'Shifting Borders': '"Exchange control of two target lands": the same land can be both targets and only one changes control (no exchange)',
   'Psychic Puppetry': '"You may tap or untap target permanent": tap or untap is chosen as it is cast and doing neither is not offered',
-  'Hidden Strings': '"You may tap or untap target permanent, then … another target permanent": both may be the same permanent, tap or untap is chosen as it is cast and doing neither is not offered',
   'Blessed Breath': '"Target creature you control gains protection from the color of your choice": no colour is chosen; protection only stops opponents targeting it (its damage, blocking and colour parts are not modelled)',
 };
 /** Mana units in an optional cost's mana part. */
