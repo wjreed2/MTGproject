@@ -6505,5 +6505,41 @@ row("Shining Shoal pitching Glorious Anthem (X = 3) against op's Lava Axe at me:
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Grimoire Thief: whenever it becomes tapped, exile the top three of target opponent's library face down; {U}, sacrifice it: turn those cards face up, counter all spells with those names");
+row("Grimoire Thief attacks: op's top three exiled face down with it; op casts Lava Axe (one of those names): {U}, sacrifice: countered", () => {
+  const H = mk({ me: ['Grimoire Thief', 'Island x20'], op: ['Lava Axe x2', 'Hill Giant', 'Mountain x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const lib = op.you.library, la = lib.filter(o => o.def.name === 'Lava Axe'), hg = lib.find(o => o.def.name === 'Hill Giant');
+  for (const o of [hg, la[0]]) { lib.splice(lib.indexOf(o), 1); lib.unshift(o); }
+  const gt = H.put('me:Grimoire Thief'); H.put('me:Island');
+  H.turn('me', { attack: [['me:Grimoire Thief', 'op']] });
+  const ex = op.you.exile.filter(o => o.exiledWith === gt);
+  check("three of op's cards exiled face down with it (Lava Axe, Hill Giant among them)", ex.length === 3 && ex.every(o => o.faceDown || o.exiledFaceDown) && ex.some(o => o.def.name === 'Lava Axe') && ex.some(o => o.def.name === 'Hill Giant'), [ex.map(o => [o.def.name, !!(o.faceDown || o.exiledFaceDown)]), H.log(/Grimoire|exile/i, 6)]);
+  gt.tapped = false; g.dirty();
+  let used = false;
+  H.resp.me = (gg, v) => { if (used || gg !== g || !v.top || v.top.g === g) return null; const rec = gt.def.activated[0]; const info = g.activatable(gt, rec); if (!info) return null; used = true; return { obj: gt, rec, info }; };
+  const me0 = g.you.life, axe = la[1];
+  H.cast('op:Lava Axe', { pool: ['R', 'C', 'C', 'C', 'C'], aim: 'player:me' }); H.settle();
+  check('the Thief sacrificed; the cards turned face up', gt.zone === 'graveyard' && ex.every(o => !o.faceDown && !o.exiledFaceDown), [gt.zone, ex.map(o => !!(o.faceDown || o.exiledFaceDown)), H.log(/Grimoire|face up/i, 6)]);
+  check("op's Lava Axe countered: I take nothing", axe.zone === 'graveyard' && g.you.life === me0 && H.log(/is countered/, 20).length > 0, [axe.zone, me0 - g.you.life, H.log(/./, 12)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Grimoire Thief: op's Hill Giant is not one of the exiled names: not countered", () => {
+  const H = mk({ me: ['Grimoire Thief', 'Island x20'], op: ['Lava Axe', 'Hill Giant x2', 'Mountain x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const lib = op.you.library, la = lib.find(o => o.def.name === 'Lava Axe'); lib.splice(lib.indexOf(la), 1); lib.unshift(la);
+  for (const o of lib.filter(x => x.def.name === 'Hill Giant')) { lib.splice(lib.indexOf(o), 1); lib.push(o); }
+  const gt = H.put('me:Grimoire Thief'); H.put('me:Island');
+  H.turn('me', { attack: [['me:Grimoire Thief', 'op']] });
+  gt.tapped = false; g.dirty();
+  let used = false;
+  H.resp.me = (gg, v) => { if (used || gg !== g || !v.top || v.top.g === g) return null; const rec = gt.def.activated[0]; const info = g.activatable(gt, rec); if (!info) return null; used = true; return { obj: gt, rec, info }; };
+  const hg = H.find('op:Hill Giant', ['library']); op.move(hg, 'hand');
+  H.cast('op:Hill Giant', { pool: ['R', 'C', 'C', 'C'] }); H.settle();
+  check('the Thief was sacrificed in answer', used && gt.zone === 'graveyard', [used, gt.zone]);
+  check('Hill Giant resolves', hg.zone === 'battlefield', [hg.zone, H.log(/./, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

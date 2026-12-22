@@ -188,6 +188,9 @@ function classify(e, rd, w0, a) {
   // its controller pays {4}": each of them, each controller asked for that tax on their own (effects.js counter_spell 'all' eachTax)
   { const m = /^for each spell and ability your opponents control, counter it unless its controller pays \{(\d+)\}$/.exec(w);
     if (m) return set('all', { spells: [spellAlt('')], abilities: { activated: true, triggered: true, from: null }, ctl: 'opp', eachTax: +m[1] }); }
+  // c5c34c (Grimoire Thief): "Turn all cards exiled with this creature face up. Counter all spells with those names.": every spell (any
+  // player's) whose name is one of the cards this object's exile marked (effects.js csFits namesExiled)
+  if (/^(?:counter )?all spells with those names$/.test(w) && /\bturn all cards exiled with this (?:creature|artifact|enchantment|permanent) face up\. counter all spells with those names\b/.test(lc(a && a.text))) return set('all', { spells: [spellAlt('')], abilities: null, ctl: null, namesExiled: true });
   // T214: "Counter all other spells" (Reverse the Polarity), "… and counter all abilities" (Summary Dismissal): every player's (not this one)
   { const m = /^(?:counter )?all (?:other )?(spells|abilities)$/.exec(w);
     if (m) return set('all', { spells: m[1] === 'spells' ? [spellAlt('')] : null, abilities: m[1] === 'abilities' ? { activated: true, triggered: true, from: null } : null, ctl: null }); }
