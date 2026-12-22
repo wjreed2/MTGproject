@@ -3063,6 +3063,16 @@ row('Vigilant Martyr: counters op\'s Disenchant aimed at my enchantment; a Light
   }
 });
 
+row('Furnace Punisher: on op\'s upkeep 2 damage to op unless op controls two or more basic lands (two Mountains: none; one: 2)', () => {
+  for (const n of [2, 1]) {
+    const H = mk({ me: ['Furnace Punisher'], op: ['Mountain', 'Mountain'], op2: [] }, { ai: true, cards });
+    const og = H.G('op'); H.put('me:Furnace Punisher'); for (let i = 0; i < n; i++) H.put('op:Mountain');
+    const l0 = og.you.life; H.turn('op', { main1: () => {} }); H.settle();
+    check(n + ' basic land' + (n > 1 ? 's' : '') + ': ' + (n >= 2 ? 'no damage' : '2 damage'), l0 - og.you.life === (n >= 2 ? 0 : 2), [l0 - og.you.life, H.log(/Punisher|damage/)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

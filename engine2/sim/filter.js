@@ -3140,7 +3140,7 @@ function evalRd(g, rd, ctx, src) {
     case 'pl_unless': {   // "unless they …": the player the trigger is about (an opponent's step, or yours on your own turn)
       const ev = (ctx && ctx.evt) || {}, p = ev.opp || ev.player, h = p ? (p.game || (p.you ? p : null)) : (myTurn(g) ? g : null);
       if (!h) return undefined;
-      const r = rd.cmdr ? h.bf.some(o => o.isCommander) : rd.hand ? rd.hand.includes(h.you.hand.length) : undefined;
+      const r = rd.cmdr ? h.bf.some(o => o.isCommander) : rd.hand ? rd.hand.includes(h.you.hand.length) : rd.basics != null ? h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand && !!(o.def.supertypes && o.def.supertypes.has('basic'))).length >= rd.basics : undefined;
       return r === undefined ? undefined : rd.neg ? !r : r;
     }
     case 'aim_entered': {   // T326 (Malamet Battle Glyph): its target you control entered this turn
