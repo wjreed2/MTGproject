@@ -2122,7 +2122,7 @@ const UNLESS_COST = /^unless you (?:discard (?:a|an|one|two|three) cards?|pay (?
  * land / another creature you control to its owner's hand", "unless you discard a land card", "unless you exile a card from
  * your graveyard / the top creature card of your graveyard" (Cosmic Larva, Rogue Elephant, Apocalypse Demon, Tragic Lesson,
  * Coral Atoll, Crosis's Catacombs, Quickling, Fallow Wurm, Rotting Giant, Barrow Ghoul): a cost of picked objects. null when the
- * words are not one of these. { act: sacrifice | return | discard | exile_gy, n, type, sub, other, untapped, notSub, top }
+ * words are not one of these. { act: sacrifice | return | discard | exile_gy | tuck_gy, n, type, sub, other, untapped, notSub, top }
  * (effects.js runList pays it; the person picks: human.js chooseUnless w.pick)
  */
 function unlessPick(text) {
@@ -2131,7 +2131,7 @@ function unlessPick(text) {
   const kind = w => { const x = w === 'plains' ? w : w.replace(/s$/, '');   // (T27: Karoo's "untapped Plains")
   if (['land', 'creature', 'artifact', 'enchantment', 'permanent'].includes(x)) return { type: x }; if (x !== w && require('./filter').isSub(w) && !require('./filter').isSub(x)) return { sub: w }; if (require('./filter').isSub(x)) return { sub: x }; return null; };   // (T300: a subtype that ends in s, "a Pegasus": Sacred Mesa)
   let m;
-  if ((m = /^unless you sacrifice (a|an|another|one|two|three|four|\d+) (untapped )?([a-z]+)$/.exec(t))) {
+  if ((m = /^unless you sacrifice (a|an|another|one|two|three|four|five|\d+) (untapped )?([a-z]+)$/.exec(t))) {   // (c5: Jokulmorder's five lands
     const k = kind(m[3]), n = NUM(m[1]); if (!k || !n) return null;
     return Object.assign({ act: 'sacrifice', n, other: m[1] === 'another', untapped: !!m[2] }, k);
   }
@@ -2150,6 +2150,8 @@ function unlessPick(text) {
   }
   if ((m = /^unless you discard (a|an) (land|creature|artifact|instant|sorcery|enchantment) card$/.exec(t))) return { act: 'discard', n: 1, type: m[2] };
   if (/^unless you exile a card from your graveyard$/.test(t)) return { act: 'exile_gy', n: 1 };
+  // c5 (Anurid Scavenger): "unless you put a card from your graveyard on the bottom of your library": one of yours, to the bottom
+  if (/^unless you put a card from your graveyard on the bottom of your library$/.test(t)) return { act: 'tuck_gy', n: 1 };
   // (T326: "sacrifice ~ unless you remove a counter from a permanent you control" (Chisei, Heart of Oceans): one counter of any
   // kind from one of your permanents, this one too)
   if (/^unless you remove a counter from a permanent you control$/.test(t)) return { act: 'remove_counter', n: 1 };

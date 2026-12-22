@@ -9566,6 +9566,10 @@ const OPS = {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
     if (rd.ifDidnt && !ctx.announcing && ctx.prevDid) return false;   // T326 (Spark of Creativity: "If you don't" after the may-damage)
     if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to cast'); return false; }   // (T326: read/play_from_zone.js)
+    if (rd.form === 'delayed_blink') {   // c5 (Sentinel of the Pearl Trident, read/play_from_zone.js): the reanimate op's delayed blink
+      if (!e._asRean) Object.defineProperty(e, '_asRean', { value: Object.assign({}, e, { op: 'reanimate' }), enumerable: false });
+      return OPS.reanimate(g, e._asRean, ctx);
+    }
     if (rd.form === 'gy_evt_put') return OPS.gain_control(g, Object.defineProperty({ op: 'gain_control', text: '' }, 'rd', { value: { key: 'pfz:gy_evt_put', form: 'gy_evt_put', unlessLife: rd.unlessLife, condRead: true }, enumerable: false }), ctx);   // trip3 (Nazgûl Battle-Mace)
     if (rd.form === 'attraction') { if (!ctx.announcing) g.note(`    ${g.name} has no Attraction deck: no Attraction is opened`); return false; }   // trip3 (701.51a; read/attraction.js)
     if (rd.form === 'next_free_chosen') {   // T326 (Apex Observatory, read/play_from_zone.js): the next spell this turn of the source's chosen card type, free
@@ -21008,7 +21012,7 @@ function runList0(g, list, ctx) {
           && (!up.notSub || !(o.def.subLc || []).includes(up.notSub)) && (!up.untapped || !o.tapped) && (!up.basic || !!(o.def.supertypes && o.def.supertypes.has('basic')));
         const gy = g.you.graveyard;
         const cands = up.act === 'discard' ? g.you.hand.filter(fits)
-          : up.act === 'exile_gy' ? (up.top ? (gy.length && fits(gy[gy.length - 1]) ? [gy[gy.length - 1]] : []) : gy.filter(fits))
+          : up.act === 'exile_gy' || up.act === 'tuck_gy' ? (up.top ? (gy.length && fits(gy[gy.length - 1]) ? [gy[gy.length - 1]] : []) : gy.filter(fits))
           : up.act === 'remove_counter' ? g.bf.filter(o => o.zone === 'battlefield' && Object.values(o.counters || {}).some(n => n > 0))
           : g.bf.filter(o => o.zone === 'battlefield' && o !== ctx.src && fits(o));   // (never the permanent that asks: "another" or not)
         let picks = null;
@@ -21041,6 +21045,7 @@ function runList0(g, list, ctx) {
             else if (up.act === 'remove_counter') { const ks = Object.keys(o.counters || {}).filter(k => o.counters[k] > 0);
               const k = ks.length > 1 ? g.pilot.chooseCounterKind(g, o, ks, 'remove') : ks[0];
               o.counters = Object.assign({}, o.counters); o.counters[k] -= 1; g.note(`    removes a ${k} counter from ${o.def.name}`); }
+            else if (up.act === 'tuck_gy') { g.note(`    puts ${o.def.name} from the graveyard on the bottom of the library`); g.move(o, 'library', { bottom: true }); }
             else { g.note(`    exiles ${o.def.name} from the graveyard`); g.move(o, 'exile'); }
           }
           g.dirty(); ctx.prevDid = false; continue;

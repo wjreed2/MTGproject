@@ -5043,5 +5043,58 @@ row("Memory Crystal: Capsize with buyback ({1}{U}{U} + {3} → {1}) paid with fo
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Jokulmorder: when it enters, sacrifice it unless you sacrifice five lands");
+for (const n of [5, 4]) row(`Jokulmorder: enters with ${n} Islands: ${n === 5 ? 'five Islands sacrificed, Jokulmorder stays' : 'Jokulmorder sacrificed, the Islands stay'}`, () => {
+  const H = mk({ me: ['Jokulmorder', 'Island x25'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const isl = []; for (let i = 0; i < n; i++) isl.push(H.put('me:Island'));
+  const j = H.put('me:Jokulmorder'); H.settle();
+  const gone = isl.filter(o => o.zone === 'graveyard').length;
+  if (n === 5) check('five Islands gone, Jokulmorder on the battlefield', gone === 5 && j.zone === 'battlefield', [gone, j.zone, H.log(/Jokulmorder|sacrifice/i, 8)]);
+  else check('Jokulmorder in the graveyard, no Island gone', gone === 0 && j.zone === 'graveyard', [gone, j.zone, H.log(/Jokulmorder|sacrifice/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Anurid Scavenger: at the beginning of your upkeep, sacrifice it unless you put a card from your graveyard on the bottom of your library");
+for (const gy of [true, false]) row(`Anurid Scavenger: my upkeep, ${gy ? 'Gray Ogre in my graveyard: Ogre to the bottom of my library, Scavenger stays' : 'empty graveyard: Scavenger sacrificed'}`, () => {
+  const H = mk({ me: ['Anurid Scavenger', 'Gray Ogre', 'Forest x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const sc = H.put('me:Anurid Scavenger');
+  const gb = H.put('me:Gray Ogre');
+  if (gy) g.move(gb, 'graveyard'); else g.move(gb, 'exile');
+  H.turn('me', {});
+  if (gy) check('Ogre at the bottom of my library, Scavenger on the battlefield', gb.zone === 'library' && g.you.library[g.you.library.length - 1] === gb && sc.zone === 'battlefield', [gb.zone, g.you.library.indexOf(gb), g.you.library.length, sc.zone, H.log(/Scavenger|bottom|sacrifice/i, 8)]);
+  else check('Scavenger in the graveyard', sc.zone === 'graveyard', [sc.zone, H.log(/Scavenger|sacrifice/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Grave Consequences: each player may exile any number of cards from their graveyard, then loses 1 life for each card in their graveyard; draw a card at the next upkeep");
+row("Grave Consequences: 3 cards in my graveyard, 1 in op's: each loses life for their own graveyard", () => {
+  const H = mk({ me: ['Grave Consequences', 'Hill Giant x3', 'Swamp x20'], op: ['Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  for (const o of g.you.library.filter(o => o.def.name === 'Hill Giant')) g.move(o, 'graveyard');
+  for (const o of op.you.library.filter(o => o.def.name === 'Hill Giant')) op.move(o, 'graveyard');
+  const lm = g.you.life, lo = op.you.life;
+  for (const h of [g, op]) h.pilot.chooseCards = () => [];
+  H.cast('me:Grave Consequences', { pool: ['B', 'C'] }); H.settle();
+  const nm = g.you.graveyard.filter(o => o.def.name === 'Hill Giant').length, no = op.you.graveyard.length;
+  check('I lose one per card in my graveyard, op one per card in theirs', lm - g.you.life === nm && lo - op.you.life === no && no >= 1, [lm - g.you.life, nm, lo - op.you.life, no, H.log(/Grave|loses/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Sentinel of the Pearl Trident: flash; enters: you may exile target historic permanent you control; if you do, return it at the beginning of the next end step");
+row("Sentinel of the Pearl Trident: enters in my main phase, exiles my Memory Crystal; it returns at my end step", () => {
+  const H = mk({ me: ['Sentinel of the Pearl Trident', 'Memory Crystal', 'Island x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const mc = H.put('me:Memory Crystal');
+  g.pilot.chooseMay = () => true; g.pilot.chooseOwnTargets = (gg, c, max) => c.filter(o => o === mc).slice(0, max);
+  let mid = null;
+  H.turn('me', { main1: () => { H.put('me:Sentinel of the Pearl Trident'); H.settle(); mid = mc.zone; } });
+  check('Memory Crystal exiled in my main phase', mid === 'exile', [mid, H.log(/Sentinel|Crystal|exile/, 6)]);
+  check('Memory Crystal back on the battlefield under my control after my end step', mc.zone === 'battlefield' && g.bf.includes(mc), [mc.zone, H.log(/Crystal|return/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

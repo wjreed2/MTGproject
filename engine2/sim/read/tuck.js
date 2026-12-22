@@ -134,6 +134,10 @@ function classify(e, rd, w0, at, a, def) {
   }
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // c5 (Anurid Scavenger): "sacrifice this creature unless you put a card from your graveyard on the bottom of your library": the
+  // payment of the sacrifice's "unless" (its condition; effects.js runList pays it, read/branch.js unlessPick tuck_gy), not a step
+  { const um = /^sacrifice [^.]+? (unless you put a card from your graveyard on the bottom of your library)$/.exec(w);
+    if (um && listOf((a && a.effects) || [], []).some(x => x && x.op === 'sacrifice_forced' && x.condition && lc(x.condition.text).trim() === um[1])) return set('by', { by: 'unless' }); }
   // T326 (The Great Aurora): "Each player shuffles all cards from their hand and all permanents they own into their library, then draws
   // that many cards.": one shuffle of both (form 'hand' perms, permsCount: "that many" counts the cards of both); the data's second
   // half, "and all permanents they own into their library", is that same step's

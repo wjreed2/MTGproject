@@ -597,6 +597,9 @@ function readOf(n) {
   { const vm = n.kind === 'count' && n.of && /^creature types? noted for (?:target )?permanent you control named (.+)$/i.exec(String(n.of.text || '').trim());
     if (vm) return { what: 'notedTypes', named: vm[1], words: n.of.text, t22: true }; }
   if (n.kind === 'count' && /^the number of colors it is$/i.test(String((n.of && n.of.text) || '').trim())) return { what: 'colorsIt', words: n.of.text, t22: true };   // T326 (Jared Carthalion; t22: read by its fields, filter.js ownAmount)
+  // c5 (Grave Consequences): "each player loses 1 life for each card in their graveyard" filed as a count of those words: that
+  // player's own graveyard (T47 ppFamily, ctx.tpNow), not yours
+  if (n.kind === 'count' && n.of && !n.of.types && /^cards? in their graveyard$/i.test(String(n.of.text || '').trim())) { const pp = ppRead('for each card in their graveyard', n.of.text); if (pp) return Object.assign(pp, { t47: true }); }   // (t47: filter.js quantity counts it from these fields)
   if (n.kind === 'count') {
     const of = n.of || {};
     { const fc = of.text && family(core(of.text)); if (fc && fc.what === 'count' && fc.count === 'counters' && fc.of === 'self') return Object.assign(fc, { words: of.text }); }   // "ribbon counters on this creature" filed as a count
