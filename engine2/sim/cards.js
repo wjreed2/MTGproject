@@ -672,6 +672,10 @@ function buildDef(entry) {
       if (lu.length) { def.abilities = def.abilities.filter(a => !lu.includes(a)); def.restrictions = def.restrictions.concat(lu.map(a => ({ kind: 'must_block', text: a.text }))); } }
     def.additional = (face.costs && face.costs.additional) || [];
     def.alternative = (face.costs && face.costs.alternative) || [];
+    // c5 (Champion of the Path): "As an additional cost to cast this spell, behold a(n) <Sub> and exile it." also filed as a static
+    // (exile): the additional cost's copy, dropped (added as the additional cost, Game#castable ard.pay 'behold', if the data has none)
+    { const BR = /^as an additional cost to cast this spell, behold an? [a-z]+(?: and exile it)?\.?$/i, bs = def.abilities.filter(a => a && a.kind === 'static' && BR.test(String(a.text || '').trim()));
+      if (bs.length) { if (!def.additional.some(ac => ac && /\bbehold\b/i.test(String(ac.text || '')))) def.additional = def.additional.concat(bs.map(a => ({ kind: 'other', n: null, text: a.text }))); def.abilities = def.abilities.filter(a => !bs.includes(a)); } }
     // e2 (Asinine Antics): "You may cast this spell as though it had flash if you pay {2} more to cast it" filed only as a restriction
     // (Rout's data also files it as an alternative cost): the same line read as Rout's (read/cost.js flash_more)
     { const FM = /^you may cast this spell as though it had flash if you pay (?:\{[^}]+\})+ more to cast it\.?$/i, fr = (def.restrictions || []).find(r => r && FM.test(String(r.text || '').trim()));

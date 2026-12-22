@@ -1900,6 +1900,10 @@ function ownTargets(g, e, ctx, opts) {
   // targeted creatures" are the ones the step before targeted (ctx.picked), none of its own
   // (Last Night Together "Choose two target creatures. Untap them. Put two +1/+1 counters on each of the chosen creatures": the same)
   if (f && /^(?:those targeted creatures|(?:each of )?the chosen creatures)$/i.test(String(f.text || '').trim())) { const os = []; if (ctx.picked) for (const v of ctx.picked.values()) for (const x of [].concat(v || [])) if (x && x.def && x.zone === 'battlefield' && !os.includes(x)) os.push(x); return untargeted(os.filter(o => (o.home || g).isCreature(o))); }
+  // c5 (Shay Cormac: "Whenever a creature an opponent controls becomes the target of a spell or ability you control, put a bounty
+  // counter on that creature"): an opponent's "that creature" is the trigger's own creature (evt.obj), untargeted
+  if (f && f.controller === 'opp' && /^that creature$/i.test(String(f.text || '').trim()) && !(e.target && e.target.n_targets) && ctx.evt && ctx.evt.obj && ctx.evt.obj.def && ctx.evt.obj !== ctx.src && (ctx.evt.obj.home || g) !== g)
+    return untargeted(ctx.evt.obj.zone === 'battlefield' && (!creatureOnly || (ctx.evt.obj.home || g).isCreature(ctx.evt.obj)) ? [ctx.evt.obj] : []);
   if (f && f.controller === 'opp') return [];
   // "They gain first strike" / "attacking creatures get…" with no "target": every one of them.
   const everyOne = f && !f.all && !isBolster(e) && !(e.target && e.target.n_targets) && !/\btarget\b/i.test(e.text || '') && (/^(they|those creatures)\b/i.test((e.text || '').trim()) || (/\bcreatures\b/i.test(f.text || '') && !/\btarget\b/i.test(f.text || '')));

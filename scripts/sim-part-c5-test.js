@@ -8662,5 +8662,59 @@ row("Phlage: escaped for {R}{R}{W}{W} + five graveyard cards it stays, deals 3 t
     check('no gaps', H.skips().length === 0, H.skips()); }
 });
 
+console.log("Sigarda, Heron's Grace (c5c34c rescan-0930 b6: the player's hexproof read)");
+row("Sigarda: I have hexproof (op's Lightning Bolt cannot aim at me), her Human Soldier token has hexproof, she does not; gone, I am a target again", () => {
+  const H = mk({ me: ["Sigarda, Heron's Grace", 'Forest x10'], op: ['Lightning Bolt', 'Mountain x5'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  const s = H.put("me:Sigarda, Heron's Grace"); s.sick = false; H.settle();
+  check('hexproof against op', g.playerHexproof(op) === true);
+  g.you.pool.push('G', 'G'); for (let i = 0; i < 3; i++) H.put('me:Forest', 'graveyard');
+  const rec = s.def.activated[0]; const info = g.activatable(s, rec); if (info) g.activate(s, rec, info); H.settle();
+  const tok = g.bf.find(o => o.def.name === 'Human Soldier');
+  check('Human Soldier token made; it has hexproof; Sigarda has none', !!tok && g.hasKw(tok, 'hexproof') && !g.hasKw(s, 'hexproof'), [!!tok, tok && g.hasKw(tok, 'hexproof'), g.hasKw(s, 'hexproof')]);
+  g.move(s, 'graveyard'); H.settle();
+  check('Sigarda gone: no hexproof for me', g.playerHexproof(op) === false);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Champion of the Path (c5c34c rescan-0930 b6: the behold cost's static copy dropped)");
+row("Champion of the Path: cast by beholding Air Elemental from hand (exiled); Air Elemental entering later deals 4 to op; Champion leaving returns the beheld card", () => {
+  const H = mk({ me: ['Champion of the Path', 'Air Elemental x2', 'Forest x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op'); c5me5(H, g);
+  const c = H.put('me:Champion of the Path', 'hand'), ae = H.put('me:Air Elemental', 'hand'); H.settle(); const l0 = op.you.life;
+  for (const m of 'RRRR') g.you.pool.push(m); H.cast('me:Champion of the Path', { keepTurn: true }); H.settle();
+  check('Champion on the battlefield; Air Elemental exiled', c.zone === 'battlefield' && ae.zone === 'exile', [c.zone, ae.zone]);
+  const ae2 = H.put('me:Air Elemental'); H.settle();
+  check('another Elemental enters: 4 damage to op', l0 - op.you.life === 4, l0 - op.you.life);
+  g.move(c, 'graveyard'); H.settle();
+  check('Champion leaves: the beheld card returns to hand', ae.zone === 'hand', ae.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Shay Cormac, Nowhere to Run (c5c34c rescan-0930 b6: ward losses read; an opponent's \"that creature\" is the event's)");
+row("Shay Cormac: targeting op's Craw Wurm with Shock puts a bounty counter on it", () => {
+  const H = mk({ me: ['Shay Cormac', 'Shock', 'Forest x10'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me5(H, g);
+  const cw = H.put('op:Craw Wurm'); H.put('me:Shay Cormac'); H.settle();
+  g.you.pool.push('R'); H.cast('me:Shock', { keepTurn: true, aim: cw }); H.settle();
+  check('one bounty counter on Craw Wurm', ((cw.counters || {}).bounty || 0) === 1, cw.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Shay Cormac: {1}: op's Waterfall Aerialist loses ward and Gladecover Scout hexproof; Shock kills the Aerialist with no ward paid; the bountied creature dying gives Shay two +1/+1 counters", () => {
+  const H = mk({ me: ['Shay Cormac', 'Shock', 'Forest x10'], op: ['Waterfall Aerialist', 'Gladecover Scout'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op'); c5me5(H, g);
+  const wa = H.put('op:Waterfall Aerialist'), gs = H.put('op:Gladecover Scout'), sh = H.put('me:Shay Cormac'); sh.sick = false; H.settle();
+  g.you.pool.push('G'); const rec = sh.def.activated[0], inf = g.activatable(sh, rec); if (inf) g.activate(sh, rec, inf); H.settle();
+  check('Gladecover Scout lost hexproof; Waterfall Aerialist lost ward', !op.hasKw(gs, 'hexproof') && !op.hasKw(wa, 'ward'), [op.hasKw(gs, 'hexproof'), op.hasKw(wa, 'ward')]);
+  g.you.pool.push('R'); H.cast('me:Shock', { keepTurn: true, aim: wa }); H.settle();
+  check('Aerialist dead; no ward trigger; Shay has two +1/+1 counters', wa.zone === 'graveyard' && !H.log(/ward/i, 5).some(l => /pays|triggers \(ward\)/.test(l)) && ((sh.counters || {})['+1/+1'] || 0) === 2, [wa.zone, H.log(/ward/i, 5), sh.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Nowhere to Run: its ETB -3/-3 may target op's hexproof Gladecover Scout; op's Waterfall Aerialist's ward doesn't trigger on my Shock", () => {
+  const H = mk({ me: ['Nowhere to Run', 'Shock', 'Forest x10'], op: ['Waterfall Aerialist', 'Gladecover Scout'], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me5(H, g);
+  const wa = H.put('op:Waterfall Aerialist'), gs = H.put('op:Gladecover Scout'); H.settle();
+  for (const m of 'BBB') g.you.pool.push(m); H.cast('me:Nowhere to Run', { keepTurn: true, aim: gs }); H.settle();
+  check('Gladecover Scout died to -3/-3', gs.zone === 'graveyard', gs.zone);
+  g.you.pool.push('R'); H.cast('me:Shock', { keepTurn: true, aim: wa }); H.settle();
+  check("Aerialist dead; its ward didn't trigger", wa.zone === 'graveyard' && H.log(/ward doesn't trigger/i, 5).some(l => /Waterfall Aerialist/.test(l)) && !H.log(/pays \{2\} for ward/i, 5).length, [wa.zone, H.log(/ward/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

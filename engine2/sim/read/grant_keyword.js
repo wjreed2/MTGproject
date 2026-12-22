@@ -290,6 +290,8 @@ function read(e, a, def) {
     const words = text || at;
     if (kind === 'static' && rd.kw === 'shroud' && /^you have shroud\b/i.test(at)) { rd.form = 'player_shroud'; return (e.rd = rd); }
     if (kind === 'static' && rd.kw === 'hexproof' && /^you have hexproof\b/i.test(at)) { rd.form = 'player_hexproof_static'; return (e.rd = rd); }
+    // c5 (Sigarda, Heron's Grace): "You and Humans you control have hexproof.": the player's half (its permanents' half is the next effect's)
+    if (kind === 'static' && rd.kw === 'hexproof' && /^you and [a-z ]+ you control have hexproof\.?$/i.test(String(at).trim())) { rd.form = 'player_hexproof_static'; return (e.rd = rd); }
     if (/^you (?:gain|have) (?:hexproof|shroud)\b|^you and permanents you control gain hexproof\b/i.test(words)) {
       // "You gain hexproof until your next turn" (Blossoming Calm), "You gain shroud until end of turn" (Gilded Light): `until`, `shroud`
       rd.form = 'player_hexproof'; if (rd.kw === 'shroud') rd.shroud = true; return (e.rd = rd);
