@@ -3051,6 +3051,11 @@ SPECIAL['max speed'] = (def, lines) => {
   const norm = s => String(s || '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/\.$/, '');
   const body = s => norm(s).replace(/^max speed\s*[—–-]\s*/, '');
   const recs = [];
+  // c5c34c (Tsagan, Raider Warlord: "Max speed — Tsagan has deathtouch. Other creatures you control have first strike."): one printed
+  // line the data files as one record per sentence, each carrying the max speed condition: each sentence its own line here
+  const own0 = own.slice(); own.length = 0;
+  const findRec = s => ['activated', 'manaAbilities', 'gyAbilities', 'handAbilities', 'statics', 'triggers', 'replacements'].some(z => (def[z] || []).some(r => r && r.a && (norm(r.a.text) === norm(s) || body(r.a.text) === body(s))));
+  for (const l of own0) { const parts = body(l).split(/(?<=\.)\s+(?=[a-z])/).map(x => x.replace(/\.$/, '')); if (!findRec(l) && parts.length > 1 && parts.every((p, i) => findRec(i ? p : 'max speed — ' + p))) parts.forEach((p, i) => own.push(i ? p : 'max speed — ' + p)); else own.push(l); }
   for (const l of own) {
     let hit = null;
     for (const z of ['activated', 'manaAbilities', 'gyAbilities', 'handAbilities', 'statics', 'triggers', 'replacements']) for (const r of def[z] || []) if (!hit && r && r.a && (norm(r.a.text) === norm(l) || body(r.a.text) === body(l))) hit = { r, z };

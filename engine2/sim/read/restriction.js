@@ -1812,7 +1812,9 @@ function addlCopy(text, def) {
 function onlyIfCard(r, def) {
   const text = String(r.text || '');
   const first = lc(String((def && def.name) || '').split(' // ')[0]).split(/[ ,]/)[0];
-  let t = selfWords(text, def).replace(/\s*\([^)]*\)/g, '').replace(/^[a-z0-9' ]+ — /, '').trim().replace(/\.$/, '');
+  // c5c34c (Ashaya's Enduring Bond): the legendary sorcery rule filed as the whole reminder "(You may cast a legendary sorcery only if …)": its words
+  const text0 = /^\(you may cast a legendary sorcery only if [^()]*\)\.?$/i.test(text.trim()) ? text.trim().replace(/^\((.*)\)\.?$/, '$1') : text;
+  let t = selfWords(text0, def).replace(/\s*\([^)]*\)/g, '').replace(/^[a-z0-9' ]+ — /, '').trim().replace(/\.$/, '');
   if (first) t = t.replace(new RegExp("^you can'?t cast " + esc(first) + '\\b'), "you can't cast ~");   // "You can't cast Rakdos unless …"
   if (ONLY_IF_ADDL.test(t) && (def && def.additional || []).some(ac => lc(ac.text).trim().replace(/\.$/, '') === lc(text).trim().replace(/\.$/, ''))) return { form: 'by', by: 'cost' };
   if (/^you can'?t cast this spell unless you have legal choices for all its targets$/.test(t)) return { form: 'targets' };
