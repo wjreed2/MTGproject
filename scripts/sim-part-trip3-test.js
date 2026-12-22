@@ -3591,6 +3591,15 @@ row('Global Ruin: I keep Tundra (Plains and Island) and a Forest, losing Plains,
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Plated Pegasus: op Bolts me and 1 of the 3 is prevented', () => {
+  const H = mk({ me: ['Plated Pegasus', 'Grizzly Bears'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Plated Pegasus'); const gb = H.put('me:Grizzly Bears'); H.put('op:Lightning Bolt', 'hand'); H.settle();
+  const l0 = g.you.life;
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:me' }); H.settle();
+  check('I lose 2, not 3', l0 - g.you.life === 2, [l0 - g.you.life, H.log(/Bolt|prevent/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
