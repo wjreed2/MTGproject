@@ -395,6 +395,7 @@ const READ = [
   [/\bkicked\b/, (m, t) => ({ k: 'paid', what: 'kicked', neg: /\b(?:wasn'?t|was not|not) kicked\b|\bunkicked\b/.test(t) })],
   [/^if (?:this spell|it) was cast from (?:a |your )?(graveyard|exile)$/, m => ({ k: 'cast_from', zone: m[1] })],   // (Rocket-Powered Goblin Glider: "it", the permanent the spell became)
   [/^if this spell was cast from your hand$/, () => ({ k: 'cast_from', zone: 'hand' })],
+  [/^(?:then )?if a creature named ([a-z0-9 ,'-]+) is on the battlefield$/, m => ({ k: 'named_bf', name: m[1].trim() })],   // c5 (Pious Kitsune: Eight-and-a-Half-Tails, anyone's; filter.js)
   [/^if this spell was cast from your hand and you'?ve cast another spell named ([a-z0-9 ,'-]+) this game$/, m => ({ k: 'cast_from', zone: 'hand', named: m[1] })],   // T2: Approach of the Second Sun (Game#cast keeps castNames for the game)
   [/^if this spell was cast from anywhere other than your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true })],
   // T16: "if the gift was promised and that creature isn't legendary" (Coiling Rebirth): a fact of how the spell was cast and a

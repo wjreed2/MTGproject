@@ -4592,5 +4592,28 @@ row("Draconautics Engineer alone: exhaust {3}{R} with two mana is refused", () =
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Pious Kitsune: your upkeep: a devotion counter on it, then if a creature named Eight-and-a-Half-Tails is on the battlefield, gain 1 life per devotion counter; {T}, remove a devotion counter: gain 1 life");
+row("Pious Kitsune: my upkeep without Eight-and-a-Half-Tails: a counter, no life; with op's Eight-and-a-Half-Tails out and two counters: gain 2", () => {
+  const H = mk({ me: ['Pious Kitsune', 'Plains x20'], op: ['Eight-and-a-Half-Tails', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const pk = H.put('me:Pious Kitsune');
+  let l0 = g.you.life; H.turn('me', {});
+  check('one counter, no life', (pk.counters || {}).devotion === 1 && g.you.life === l0, [pk.counters, g.you.life - l0]);
+  H.put('op:Eight-and-a-Half-Tails');
+  l0 = g.you.life; H.turn('me', {});
+  check('two counters, gained 2 at upkeep', (pk.counters || {}).devotion === 2 && g.you.life - l0 === 2, [pk.counters, g.you.life - l0, H.log(/Kitsune|life/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Pious Kitsune: {T}, remove a devotion counter: gain 1 life", () => {
+  const H = mk({ me: ['Pious Kitsune', 'Plains x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const pk = H.put('me:Pious Kitsune'); pk.sick = false; pk.counters = { devotion: 2 };
+  const l0 = g.you.life;
+  check('activated', H.activate('me:Pious Kitsune', 0) === true, null);
+  check('one counter left, +1 life', pk.counters.devotion === 1 && g.you.life === l0 + 1, [pk.counters, g.you.life - l0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
