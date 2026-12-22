@@ -239,6 +239,9 @@ function makePilot(options) {
       // T289: "… spell with a single target" / "that targets …" is the cast reader's (read/trigger_cast_spell.js targets), not a
       // filter word (filter.js would log it as a gap): judged by the spell's types here, by its targets as it is cast
       if (sub && sub.text && /^(?:with a single target|that targets\b)/i.test(String(sub.text).trim())) { const rc = require('./read/trigger_cast_spell').read(rec, src.def); if (rc && !rc.unread && rc.targets) sub = Object.assign({}, sub, { text: null }); }
+      // trip3 (Bloodsky Berserker, Pyromancer's Assault): "your second spell each turn" is the cast reader's count (rd.nth), not a
+      // filter word: it fires when this spell would be that one
+      if (sub && sub.text && /\b(?:first|second|third|fourth|fifth) spell each turn\b/i.test(String(sub.text))) { const rc = require('./read/trigger_cast_spell').read(rec, src.def); if (rc && !rc.unread && rc.nth && !rc.nth.not && !rc.nth.table) { if ((g.you.spellsThisTurn || 0) + 1 === rc.nth.n) return true; continue; } }
       if (!sub || F.matches(g, sub, obj, src, obj)) return true;
     }
     return false;

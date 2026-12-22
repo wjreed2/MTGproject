@@ -7939,7 +7939,9 @@ const OPS = {
       ctx.moveCounters = plan;
       return true;
     }
-    const amount = () => (rd.n === 'all' || rd.n === 'any' ? Infinity : rd.n === 'x' ? F.quantity(g, { kind: 'x' }, ctx, 0) : rd.n === 'x2' ? 2 * (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : rd.n === 'that' ? F.quantity(g, e.n, ctx, 1) : rd.n);
+    // trip3 (Magnanimous Magistrate): "if its mana value was 1 or greater, you may remove that many …": the dying creature's mana value
+    const thatMv = () => (/\bif its mana value was \d+ or greater, you may remove that many\b/i.test(String(ctx.abilityText || '')) && ctx.evt && ctx.evt.obj && ctx.evt.obj.def ? ctx.evt.obj.def.mv || 0 : null);
+    const amount = () => (rd.n === 'all' || rd.n === 'any' ? Infinity : rd.n === 'x' ? F.quantity(g, { kind: 'x' }, ctx, 0) : rd.n === 'x2' ? 2 * (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : rd.n === 'that' ? (F.quantity(g, e.n, ctx, 1) ?? thatMv()) : rd.n);
     // which permanents
     let objs;
     if (rd.from === 'target') {
@@ -14624,6 +14626,8 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   const sj = RS.of(e, { text: ctx.abilityText }).subject;
   const isC = o => anyPermanent || (o.home || g).isCreature(o);
   if (!f || (f.or_self && !f.types && !f.sub && !f.text)) return ctx.src && ctx.src.zone === 'battlefield' && isC(ctx.src) ? [ctx.src] : [];
+  // trip3 (Shield of the Righteous): "Whenever equipped creature blocks a creature, that creature doesn't untap …": the creature blocked (evt.other)
+  if (/^the creature blocked by (?:equipped|enchanted) creature$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.event === 'block') return ctx.evt.other && ctx.evt.other.zone === 'battlefield' ? [ctx.evt.other] : [];
   // e2 (Wall of Stolen Identity): "the copied creature": the one the copier copied (Game#_entered's evt.copied)
   if (/^the copied creature$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.copied) return ctx.evt.copied.zone === 'battlefield' ? [ctx.evt.copied] : [];
   // "it" / "that creature": the permanent the ability is about.
@@ -18496,7 +18500,7 @@ function gyReturn(g, e, ctx) {
     case 'hand_gy_mv': {
       // T326 (Nissa of Shadowed Boughs): a card of that kind with mana value at most the count, from your hand or graveyard
       if (ctx.announcing) return false;
-      const cap = F.quantity(g, { kind: 'variable', formula: rd.cap }, ctx, null);
+      const cap = /^\d+$/.test(String(rd.cap)) ? +rd.cap : F.quantity(g, { kind: 'variable', formula: rd.cap }, ctx, null);   // (trip3 Swift Warkite: a fixed cap)
       if (cap == null) return skip(g, ctx, 'reanimate cap: ' + rd.cap);
       const fits = o => (rd.kind === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.kind)) && (o.def.mv || 0) <= cap;
       const cands = g.you.hand.concat(g.you.graveyard).filter(fits);
@@ -18509,7 +18513,7 @@ function gyReturn(g, e, ctx) {
       g.move(o, 'battlefield', withK ? { putCounters: Object.assign({}, withK.map) } : undefined);
       if (o.zone !== 'battlefield') return false;
       if (withK && withK.e) ctx.enteredWith = { e: withK.e, objs: [o], kind: withK.kind };
-      ctx.last = [o]; return true;
+      ctx.last = [o]; ctx.revived = [o]; return true;   // (trip3 Swift Warkite: "That creature gains haste. Return it …" is about what came back)
     }
     case 'hand_cmd_lesser': {
       // e3 (Next of Kin, read/reanimate.js): a creature card its controller owns, from hand or the command zone, with mana value less
@@ -19731,7 +19735,12 @@ function putOf(g, e, ctx, rd, f) {
     const fx = e.n && e.n.kind === 'count' ? Object.assign({}, e.n.of, { zone: null, controller: null }) : rd.fText ? Object.assign({}, f, { text: rd.fText }) : f;   // (T326 rd.fText: Isolated Watchtower)
     // trip3 (Break Out): "you may put it onto the battlefield" after read/reveal.js 'pick_show': the card it showed, not the rest
     const rp = ctx.revealPick && /^(?:you may )?put it onto the battlefield\b/.test(String(rd.words || '')) && ctx.revealPick.zone === 'library' && g.you.library.includes(ctx.revealPick) ? ctx.revealPick : null;
-    let picks = (rp ? [rp] : ctx.revealed).filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, fx, o, ctx.src));
+    // trip3 (Animal Magnetism): "An opponent chooses a creature card from among them. Put that card onto the battlefield": the kind is
+    // the filter's (the data's types); the choice is an opponent's: the AI opponent gives the least of them (mana value, then size)
+    const oppPick = !!(f && /^an opponent chooses an? [a-z]+ card from among them$/i.test(String(f.text || '').trim()));
+    const fx2 = oppPick ? Object.assign({}, fx, { text: null }) : fx;
+    let picks = (rp ? [rp] : ctx.revealed).filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, fx2, o, ctx.src));
+    if (oppPick && picks.length > 1) { if (!g.livingOpps().length) return skip(g, ctx, 'put onto the battlefield: an opponent chooses, and there is none'); picks = [picks.slice().sort((x, y) => (x.def.mv || 0) - (y.def.mv || 0) || ((x.def.basePower || 0) + (x.def.baseToughness || 0)) - ((y.def.basePower || 0) + (y.def.baseToughness || 0)))[0]]; g.note(`    an opponent chooses ${picks[0].def.name}`); }
     // T326 (Smelting Vat, read/play_from_zone.js rd.totalMvCap): up to rd.upToN of them, mana values summed within the sacrificed
     // permanent's; the AI takes the most mana value it can, the person picks (a pick over the cap: the AI's instead)
     if (rd.totalMvCap === 'sacrificed') {
@@ -20083,6 +20092,14 @@ function lifeAmount(g, e, ctx, rd, s) {
   // (T118: not when the life is YOURS and the count names another player: "you gain 1 life for each artifact that player controls",
   // Emissary of Hope: that player is the trigger's, filter.js quantity's own fallback, not the gainer)
   if (n == null && !ctx.tpNow && s && !(rd && rd.who === 'you') && e.n && typeof e.n === 'object') { const ra = require('./read/amount').read(e.n); const r0 = ra && ra.base ? require('./read/amount').read({ kind: 'variable', formula: ra.base }) : ra; if (r0 && ((r0.count === 'turn' && r0.whose === 'player') || r0.perPlayer)) n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: s === g ? { self: true } : { opp: s } }), 1); }
+  // trip3: "you gain life equal to that card's mana value. Otherwise, you lose that much life" (Sheoldred's Restoration): the same
+  // amount as the other arm; "roll a six-sided die. If the result is 3 or less, you lose that much life" (Dissatisfied Customer): the roll
+  if (n == null && e.n && /^that much(?: life)?$/i.test(String(e.n.formula || '').trim())) {
+    const at = String(ctx.abilityText || (ctx.src && ctx.src.def && ctx.src.def.text) || '');
+    const eq = /\blife equal to ([^.]+?)\. otherwise, you lose that much life\b/i.exec(at);
+    if (eq) { const e2 = { op: e.op, n: { kind: 'variable', formula: eq[1] } }; n = F.quantity(g, e2.n, ctx, null); if (n == null) n = refQty(e2, ctx); if (n == null && !(ctx.last && ctx.last.length)) n = 0; }   // (nothing came back: no such card, no life, 608.2b)
+    else if (ctx.dieResult != null && /\broll an? [a-z0-9]+-sided die\. if the result is \d+ or less, you lose that much life\b/i.test(at)) n = ctx.dieResult;
+  }
   if (n == null) n = F.quantity(g, e.n, ctx, 1);
   if (n == null) n = refQty(e, ctx);
   // e3 (Serene Offering cast with no target, the card pass): "equal to its mana value" with no object at all (nothing targeted,
@@ -20833,7 +20850,8 @@ function dmgAims(g, e, rd, ctx, srcs) {
   const x = ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : 0;
   // T29: "any number of targets" with a cost for each target beyond the first (Fireball, 601.2f): as many as were paid for
   const paidN = a.n === 'any' && ctx.src && ctx.src.striveTargets ? ctx.src.striveTargets : 0;
-  const N = a.n === 'x' ? Math.max(0, x) : a.n === 'kicked' ? 1 + ((ctx.src && ctx.src.kicked) || 0) : paidN ? paidN : a.n === 'any' ? 99 : (a.n || 1);
+  const N = a.n === 'x' ? Math.max(0, x) : a.n === 'kicked' ? 1 + ((ctx.src && ctx.src.kicked) || 0) : a.n === 'kicks' ? Math.max(0, +((ctx.src && ctx.src.kicked) || 0)) :   // (c5c34c 'kicks': Batroc the Leaper)
+    paidN ? paidN : a.n === 'any' ? 99 : (a.n || 1);
   const min = a.n === 'kicked' || paidN ? N : Math.min(a.min != null ? a.min : N, N);
   const players = !!a.player, perms = !!(a.creature || a.planeswalker || a.battle);
   // T144: a target the effect's own filter narrows to one player's permanents (read/repeat_for_each.js per_opp: "for each
@@ -21991,7 +22009,7 @@ function runList0(g, list, ctx) {
       const rr = RB.read ? RB.read(e.condition) : null, sides = (rr && rr.sides) || 6;
       const r = adjustDie(g, Math.max(...rollDiceN(g, 1, sides, ctx)), false); ctx.dieResult = r; if (ctx.x == null || /\bwhere x is the result\b/i.test(String(e.text || ''))) ctx.x = r; if (sides === 20) ctx.d20 = r; }
     if (e.op === 'branch' && e.condition && !ctx.announcing && RB.kindOf(e.condition) === 'die_result') {
-      const rm = /^(?:then )?roll an? (four|six|eight|ten|twelve|twenty|\d+)-sided die\. /i.exec(String(e.text || '').trim());   // (e2 Boing!: "…, then roll a six-sided die. If the result is …")
+      const rm = /^(?:then )?roll an? (four|six|eight|ten|twelve|twenty|\d+)-sided die(?:\. |\.?$)/i.exec(String(e.text || '').trim());   // (trip3 Dissatisfied Customer: the roll alone is the branch's words; e2 Boing!: "…, then roll a six-sided die. If the result is …")
       if (rm) { const sides = ({ four: 4, six: 6, eight: 8, ten: 10, twelve: 12, twenty: 20 })[rm[1].toLowerCase()] || +rm[1];
         const r = adjustDie(g, Math.max(...rollDiceN(g, 1, sides, ctx)), false); ctx.dieResult = r; if (sides === 20) ctx.d20 = r; }
     }
@@ -22237,10 +22255,16 @@ function runList0(g, list, ctx) {
       // "Counter target spell unless its controller pays {3}": the player whose spell it is.
       const aimed = e.op === 'counter_spell' && (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0] || (g.table && csEventItem(g.table, ctx)));
       if (e.op === 'counter_spell' && (!aimed || !g.table || g.table.stack.indexOf(aimed) < 0)) { ctx.prevDid = false; continue; }
-      const opp = (ctx.evt && ctx.evt.opp) || (aimed && g.opps.find(p => p.game === aimed.g)) || null;
+      // trip3 (Seizures: "this Aura deals 3 damage to that creature's controller unless that player pays {3}"): an Aura on another
+      // seat's creature: that seat pays
+      const hostSeat = !(ctx.evt && ctx.evt.opp) && !aimed && e.op !== 'counter_spell' && ctx.src && ctx.src.attachedTo && (ctx.src.attachedTo.home || g) !== g && /\b(?:enchanted|that) creature'?s controller\b[^.]*\bthat player\b/i.test(String(ctx.abilityText || '')) ? g.opps.find(p => p.game === ctx.src.attachedTo.home) : null;
+      // c5c34c (Divert: "change the target of target spell … unless that spell's controller pays {2}"): the retargeted spell's controller
+      const rtAim = !aimed && e.op === 'choose' && ctx.picked && ctx.picked.get(e) && [].concat(ctx.picked.get(e))[0];
+      const rtIt = rtAim && g.table && g.table.stack.includes(rtAim) && rtAim.g ? rtAim : null;
+      const opp = (ctx.evt && ctx.evt.opp) || (aimed && g.opps.find(p => p.game === aimed.g)) || (rtIt && g.opps.find(p => p.game === rtIt.g)) || hostSeat || null;
       // "At the beginning of the upkeep of enchanted creature's controller, that player sacrifices that creature unless they pay
       // {2}" (Slow Motion) on one of this seat's own creatures: the payer is this seat, so it is this seat's own choice to pay
-      const selfHost = !opp && e.op !== 'counter_spell' && ctx.src && ctx.src.attachedTo && (ctx.src.attachedTo.home || g) === g && /\benchanted creature'?s controller\b[^.]*\bthat player\b/i.test(String(ctx.abilityText || ''));
+      const selfHost = !opp && e.op !== 'counter_spell' && ctx.src && ctx.src.attachedTo && (ctx.src.attachedTo.home || g) === g && /\b(?:enchanted|that) creature'?s controller\b[^.]*\bthat player\b/i.test(String(ctx.abilityText || ''));   // (trip3 Seizures: "that creature's controller")
       if (selfHost && tax.n != null) {
         const plan = g.planPay({ generic: tax.n, pips: [], x: 0, life: 0, phy: [] });
         if (plan && (!g.pilot.payUnless || g.pilot.payUnless(g, tax.n, { who: 'self', effect: e, src: ctx.src }) !== false)) { g.pay(plan); g.note(`    pays {${tax.n}}`); ctx.prevDid = false; continue; }
@@ -22746,12 +22770,14 @@ function runList0(g, list, ctx) {
         || (e.op === 'draw' && e.rd && e.rd.delay ? ['', e.rd.delay.whose, e.rd.delay.when] : null)
         // e3 (Grinning Totem, Elkin Lair): "At the beginning of your next upkeep / the next end step, if you haven't played it, …": a
         // branch delayed by its own words, its condition checked then (read/branch.js 'unplayed')
-        || (e.op === 'branch' && e.condition && (RB.read(e.condition) || {}).k === 'unplayed' && /^at the beginning of (the|your) next (end step|upkeep), /i.exec(String(e.text || '').trim())));   // "…draw up to two cards at the beginning of the next turn's upkeep" (Arcane Denial: read/draw.js)
+        || (e.op === 'branch' && e.condition && (RB.read(e.condition) || {}).k === 'unplayed' && /^at the beginning of (the|your) next (end step|upkeep), /i.exec(String(e.text || '').trim()))
+        || (e.op === 'branch' && e.condition && /^at the beginning of the next end step, you may pay (?:\{[^}]+\})+\. if you don'?t\b/i.test(String(e.condition.text || '').trim()) && /^at the beginning of (the) next (end step), /i.exec(String(e.text || '').trim())));   // c5c34c (Koya: read/branch.js late_pay_not)   // "…draw up to two cards at the beginning of the next turn's upkeep" (Arcane Denial: read/draw.js)
       if (dl) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         const later = Object.assign({}, e, { condition: null, duration: e.condition ? e.duration : undefined, text: String(e.text || '').trim().replace(/^at the beginning of (?:the|your) next (?:end step|turn'?s upkeep|upkeep), (\w)/i, (m0, c) => c.toUpperCase()).replace(/\s*at the beginning of (?:the|your) next (?:end step|turn'?s upkeep|upkeep)/i, '') });
         if (later.rd && later.rd.delay) later.rd = Object.assign({}, later.rd, { delay: null, leadDelay: false });   // drawn / returned then, not delayed again
         if (e.op === 'branch') later.condition = e.condition;   // (e3: the delayed branch keeps its condition)
+        { const kp = e.op === 'branch' && /^(at the beginning of the next end step, you may pay (?:\{[^}]+\})+\. if you don'?t)\b/i.exec(String(e.condition && e.condition.text || '').trim()); if (kp) later.condition = Object.assign({}, e.condition, { text: kp[1] }); }   // c5c34c (Koya: read/branch.js late_pay_not, the payment asked then)
         // T326 day A (Plague Reaver): "Choose target opponent. Return this creature … under that player's control at the beginning of
         // their next upkeep": that opponent (chosen now, ctx.tpNow) is who controls it then; the delayed trigger targets nothing
         // (e2 Endless Whispers: the same at the next end step, rd.control 'tp')
@@ -23354,6 +23380,12 @@ function runList0(g, list, ctx) {
           ctx.src.chosenTypes = [...new Set(ts)]; ctx.src.chosenType = null;
         } else
         ctx.src.chosenType = g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, ctx.src, ctx.src.def.rdSpellChoose) : g.chosenType;
+        if (ctx.src.chosenType) g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenType}`);
+      }
+      // c5c34c (Bloodline Shaman: "{T}: Choose a creature type. Reveal the top card …"): an ability whose first sentence is the choice
+      // with no choose effect filed for it: chosen as it resolves, before the effects that read "the chosen type" (filter.js last_chosen)
+      if (!ctx.announcing && ctx.src && !ctx.typeChosen && !ctx.src.def.rdSpellChoose && /(?:^|: )choose a creature type\. /i.test(String(ctx.abilityText || '')) && !/\bas [^.]*\benters\b/i.test(String(ctx.abilityText || '')) && !list.some(x => x && x.op === 'choose')) {
+        ctx.typeChosen = true; ctx.src.chosenType = g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, ctx.src, {}) : g.chosenType;
         if (ctx.src.chosenType) g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenType}`);
       }
       // T326 batch E (Karona, False God; cards.js typeChoice): "creatures of the creature type of your choice": chosen as it resolves

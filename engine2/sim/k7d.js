@@ -130,6 +130,7 @@ function parse(def) {
 const KEYS = ['station', 'craft'];
 // Cards a kernel scenario has played sentence by sentence (scripts/sim-playtest-k7d-test.js).
 const VERIFIED = new Set([
+  "Idol of the Deep King // Sovereign's Macuahuitl",   // c5c34c: scripts/sim-part-c5-test.js (craft with Ornithopter from the graveyard: Macuahuitl, attached on entering)
   'Entropic Battlecruiser',   // e2: scripts/sim-part-e2-test.js (station, its 1+ discard trigger, 8+ flying and attack)
   "Kaslem's Stonetree // Kaslem's Strider",   // trip3: scripts/sim-part-trip3-test.js (its enter look puts a land tapped; craft with a Cave from the graveyard: a 5/5)
   'Jade Seedstones // Jadeheart Attendant', 'U.S.S. Cerritos, Following Up', "K'Vort-Class Raider",   // trip3: scripts/sim-part-trip3-test.js (craft with a creature card from the graveyard: 7/7, life; station by Craw Wurm, its two Officers)
