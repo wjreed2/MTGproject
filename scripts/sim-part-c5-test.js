@@ -4544,5 +4544,19 @@ row("Testament Bearer dies: of the top three, one to hand, two to the graveyard;
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Mild-Mannered Librarian: {3}{G}: it becomes a Werewolf; two +1/+1 counters on it and you draw a card; activate only once");
+row("Mild-Mannered Librarian: activated: Werewolf (not Human), two counters, a card drawn; a second activation is refused", () => {
+  const H = mk({ me: ['Mild-Mannered Librarian', 'Forest x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const F = require('../engine2/sim/filter');
+  const ml = H.put('me:Mild-Mannered Librarian'); ml.sick = false; const h0 = g.you.hand.length;
+  const r = H.activate('me:Mild-Mannered Librarian', 0, { pool: ['G', 'C', 'C', 'C'] });
+  check('Werewolf, two counters, one card', r === true && (ml.counters || {})['+1/+1'] === 2 && g.you.hand.length === h0 + 1 && F.hasSub(g, ml, 'werewolf') && !F.hasSub(g, ml, 'human'), [r, ml.counters, g.you.hand.length - h0, F.hasSub(g, ml, "werewolf"), F.hasSub(g, ml, "human")]);
+  const r2 = H.activate('me:Mild-Mannered Librarian', 0, { pool: ['G', 'C', 'C', 'C'] });
+  check('second activation refused', r2 === null && (ml.counters || {})['+1/+1'] === 2, [r2, ml.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1153,6 +1153,10 @@ function read(e, a, def, where) {
   if (!rd.form && rd.k === 'cant_activate' && !String(e.text || '').trim() && a && a.kind === 'activated' && def && /\bactivate only if\b/i.test(at)) {
     const ra = require('./activated').read(a, def);
     if (ra && !ra.unread && ra.t && ra.t.conds.length && a.effects.filter(x => x && x.op === 'restriction').length === 1) { rd.form = 'by'; rd.by = 'activated'; rd.kws = null; rd.st = null; } }
+  // c5 (Mild-Mannered Librarian): "Activate only once." filed as an effect of the ability: read/activated.js rd.onceOnly holds it
+  if (!rd.form && rd.k === 'cant_activate' && a && a.kind === 'activated' && def && /^activate only once\.?$/i.test(String(e.text || '').trim())) {
+    const ra = require('./activated').read(a, def);
+    if (ra && !ra.unread && ra.onceOnly) { rd.form = 'by'; rd.by = 'activated'; rd.kws = null; rd.st = null; } }
   // trip3 (Tolaria: "… Activate only during any upkeep step." filed as an effect of the ability): read/activated.js timing reads it
   // onto the ability (rd.t.step 'upkeep', stepOf; Game#activatable honours it)
   if (!rd.form && rd.k === 'other' && a && a.kind === 'activated' && def && /^activate only during (?:any|your|each|an opponent'?s) upkeep(?: step)?\.?$/i.test(String(e.text || '').trim())) {

@@ -589,6 +589,9 @@ function readWith(a, line, selfName) {
     } }
   const text = String(a.text || '');
   rd.exhaust = /^exhaust\s*—/i.test(text) || rd.parts.some(p => p.k === 'exhaust');
+  // c5 (Mild-Mannered Librarian): "… Activate only once." printed on the ability: once for this object (400.7), as exhaust is
+  // (Game#activatable obj.exhausted), but no exhaust ability word (Elvish Refueler does not reopen it)
+  rd.onceOnly = !rd.exhaust && /\.\s*activate only once\.?$/i.test(text.trim());
   rd.powerup = /^power-up\s*[\u2014-]/i.test(text);   // K4: "Power-up — [cost]: [effect]" (Game#activatable: once per object; its mana cost off if it entered this turn)
   rd.waterbend = /^(?:exhaust — )?waterbend \{/i.test(text) || rd.parts.some(p => p.k === 'waterbend');
   // e2 (Heirloom Epic): "For each mana in this ability's activation cost, you may tap an untapped creature you control rather than pay that mana"

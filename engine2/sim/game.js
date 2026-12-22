@@ -9828,6 +9828,7 @@ class Game {
       if (twice ? (obj.used['n' + rec.idx + ':' + this.turnKey] || 0) >= 2 : obj.used['a' + rec.idx] === this.turnKey) return `${name}'s ability can be activated only once each turn`;
     }
     if (rd.exhaust && obj.exhausted && obj.exhausted[rec.idx] === (obj.moves || 0) && !this.exhaustAgainNow()) return `${name}'s exhaust ability has been activated already`;
+    if (rd.onceOnly && obj.exhausted && obj.exhausted[rec.idx] === (obj.moves || 0)) return `${name}'s ability can be activated only once`;   // c5 (Mild-Mannered Librarian)
     // K4: once per object (400.7); T326 (Wonder Man): one more time for each "can be activated an additional time" you control
     if (rd.powerup && this.table && this.table.noPowerUpTid && this.table.noPowerUpTid === this.table.turnId()) return `power-up abilities can't be activated this turn`;   // T326 (Kang the Conqueror)
     if (rd.powerup && obj.poweredUp && obj.poweredUp[rec.idx] === (obj.moves || 0) && ((obj.poweredUpN || {})[rec.idx] || 1) >= 1 + this.bf.filter(o => !o.neutered && RA.powerUpMore(o.def)).length) return `${name}'s power-up ability has been activated already`;
@@ -10571,6 +10572,7 @@ class Game {
       }
     }
     if (rd.powerup) { const pu = (obj.poweredUp = obj.poweredUp || {}), pn = (obj.poweredUpN = obj.poweredUpN || {}), mv = obj.moves || 0; pn[rec.idx] = pu[rec.idx] === mv ? (pn[rec.idx] || 1) + 1 : 1; pu[rec.idx] = mv; }   // K4 (T326: how many times, Wonder Man)
+    if (rd.onceOnly) (obj.exhausted = obj.exhausted || {})[rec.idx] = obj.moves || 0;   // c5: "Activate only once."
     if (rd.exhaust) { (obj.exhausted = obj.exhausted || {})[rec.idx] = obj.moves || 0;   /* K4: per object (400.7) */ this.exhaustKey = this.turnKey; }
     const ex = info.extra;
     if (ex && ex.forge) this.note(`    equip for {0} (${ex.forge})`);
