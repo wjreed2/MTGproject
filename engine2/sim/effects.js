@@ -713,7 +713,7 @@ function copyStackSpell(g, item, n, why, opts) {
   if (addT) d = Object.assign(Object.create(d), { types: new Set([...d.types, addT]) });
   // T321: "except the copy is a 1/1 Spirit in addition to its other types" (Donal): base P/T and a subtype on the copy (707.9b)
   const bec = opts.except && opts.except.becomes;
-  const becDef = cd => Object.assign(Object.create(cd), { basePower: bec.power, baseToughness: bec.toughness, hasPT: true, ptUnknown: false, subtypes: (cd.subtypes || []).concat(bec.sub), subLc: (cd.subLc || []).concat(bec.sub.toLowerCase()) });
+  const becDef = cd => Object.assign(Object.create(cd), { basePower: bec.power, baseToughness: bec.toughness, hasPT: true, ptUnknown: false, subtypes: (cd.subtypes || []).concat(bec.sub), subLc: (cd.subLc || []).concat(bec.sub.toLowerCase()) }, bec.creature && !cd.types.has('creature') ? { types: new Set([...cd.types, 'creature']), isCreature: true } : {});
   if (bec) d = becDef(d);
   const tokenDef = opts.tokenDef || (addT ? cd => Object.assign(Object.create(cd), { types: new Set([...cd.types, addT]) }) : null) || (opts.except && opts.except.notLegendary ? cd => (cd.isLegendary ? Object.assign(Object.create(cd), { isLegendary: false, supertypes: new Set([...(cd.supertypes || [])].filter(x => x !== 'legendary')) }) : cd) : null);
   g.note(`    copy ${d.name} ×${n}${why ? ' (' + why + ')' : ''}`);
@@ -13011,6 +13011,14 @@ const OPS = {
       if (ctx.announcing) return false;
       for (const h of ctx.declinedBy) if (h !== g && !h.eliminated) { (h.attackBar = (h.attackBar || []).filter(b => b.turn === h.turnKey)).push({ by: g, turn: h.turnKey }); g.note(`    ${h.name}'s creatures can't attack ${g.name} this turn`); }
       return ctx.declinedBy.length > 0;
+    }
+    // trip3 (Zagorka, read/restriction.js madeByNext): each opponent who made the token can't attack this player during that
+    // opponent's next turn (Game#mayAttackAt attackBar nextSeq)
+    if (rd.form === 'vow' && rd.madeByNext && g.table) {
+      if (ctx.announcing) return false;
+      let k = 0;
+      for (const [h, yes] of ctx.madeBy || []) if (yes && h !== g && !h.eliminated) { (h.attackBar = (h.attackBar || []).filter(b => b.turn === h.turnKey || (b.nextSeq != null && (h.turnSeq || 0) <= b.nextSeq))).push({ by: g, nextSeq: (h.turnSeq || 0) + 1 }); g.note(`    ${h.name} can't attack ${g.name} during their next turn`); k++; }
+      return k > 0;
     }
     // T160: "If a player does, creatures that player controls can't attack you or planeswalkers you control until your next
     // turn" (Orzhov Advokist): every player who put the counters is barred, creatures entering later too, until this

@@ -161,8 +161,10 @@ function interpretText(text) {
         eat(/\b(?:that |which )?(?:blocking or blocked by|blocked or (?:was|were) blocked by) (?:this creature|it|~|a legendary creature|[a-z][a-z' ,-]*?)(?: this turn)?$/g, (g, o, src) => {
           if (now && !inCombat(g, o)) return false;
           // a name: the source's own (Cromat); any other name is not read
-          if (!/^(?:this creature|it|~|a legendary creature)$/.test(who) && !(src && (lc(src.def.name) === who || lc(src.def.name).split(',')[0] === who))) { if (src) g.skip(src.def.frontName || src.def.name, 'filter: blocked by ' + who); return false; }
-          return paired(g, o).some(x => who === 'a legendary creature' ? !!x.def.isLegendary : x === src); }); } }
+          // trip3 (Time to Reflect): "a Zombie": a creature of that subtype
+          const subM = /^an? ([a-z]+)$/.exec(who), sub = subM && subM[1] !== 'legendary' && subM[1] !== 'creature' ? subM[1] : null;
+          if (!sub && !/^(?:this creature|it|~|a legendary creature)$/.test(who) && !(src && (lc(src.def.name) === who || lc(src.def.name).split(',')[0] === who))) { if (src) g.skip(src.def.frontName || src.def.name, 'filter: blocked by ' + who); return false; }
+          return paired(g, o).some(x => sub ? hasSub(x.home || g, x, sub) : who === 'a legendary creature' ? !!x.def.isLegendary : x === src); }); } }
     eat(/\b(?:that |which )?blocked or (?:was|were) blocked this turn\b/g, (g, o) => paired(g, o).length > 0);
     // c5c34c (Arcades Sabboth: "Each untapped creature you control gets +0/+2 as long as it's not attacking"): a vigilance attacker is
     // untapped and attacking, so the words are a test of their own
@@ -1361,6 +1363,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'ownExGy') { const mine = o => !o.stolen && !(o.home && o.home !== g); return g.you.exile.concat(g.you.graveyard).filter(o => mine(o) && r.kinds.some(k => o.def.types.has(k))).length; }   // T326 (Beacon Bolt)
   if (r.what === 'cursesOnEnch') { const pl = src && src.enchantsPlayer; if (!pl) return 0; const all = g.table ? g.table.games.flatMap(v => v.bf) : g.bf; return all.filter(o => o.enchantsPlayer === pl && (o.def.subLc || []).includes('curse')).length; }   // T326 (Curse of Surveillance)
   if (r.what === 'craftColours') { const o = ctx && ctx.src; return o ? new Set((o.craftedWith || []).filter(c => c && c.zone === 'exile').flatMap(c => (c.def.colors || []).filter(x => 'WUBRG'.includes(x)))).size : 0; }   // c5c34c (Sunbird Effigy)
+  if (r.what === 'craftMv') { const o = ctx && ctx.src; return o ? (o.craftedWith || []).filter(c => c && c.zone === 'exile').reduce((t, c) => t + (c.def.mv || 0), 0) : 0; }   // trip3 (Jadeheart Attendant)
   if (r.what === 'craftPow') { const o = ctx && ctx.src; return o ? (o.craftedWith || []).filter(c => c && c.zone === 'exile').reduce((t, c) => t + (+c.def.basePower || 0), 0) : 0; }   // T326 (Mastercraft Raptor)
   if (r.what === 'kwAmong') return r.kws.filter(k => g.bf.some(o => o.zone === 'battlefield' && g.isCreature(o) && g.hasKw(o, k))).length;   // T326 (Odric, Blood-Cursed)
   if (r.what === 'colourPairs') { const ps = new Set(); for (const o of g.bf) { const cs = [...new Set(g.chars(o).colors || o.def.colors || [])]; if (cs.length === 2) ps.add(cs.sort().join('')); } return ps.size; }   // T326 (Niv-Mizzet, Guildpact)

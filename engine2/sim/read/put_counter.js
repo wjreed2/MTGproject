@@ -254,6 +254,9 @@ function read(e, a, def, where, ptext, prev) {
   // T326 (Thromok the Insatiable: "Devour X, where X is the number of creatures devoured this way" filed as a replacement with its
   // reminder's counters): the keyword's (read/keyword.js devour param 'devoured', Game#_entered: X times X), not this effect
   if (a && a.kind === 'replacement' && /^devour x, where x is the number of creatures devoured this way\.?$/.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has('devour')) { const K = require('./keyword').kw(def, 'devour'); if (K && K.param === 'devoured') { rd.form = 'by'; rd.by = 'keyword:devour'; return rd; } }
+  // trip3 (Thunder-Thrash Elder: "Devour 3" filed as a replacement with its reminder's counters): the keyword's (read/keyword.js
+  // devour, Game#_entered: N counters per creature devoured), not this effect
+  if (a && a.kind === 'replacement' && def && def.keywords && def.keywords.has && def.keywords.has('devour')) { const dm = /^devour (\d+)\.?$/.exec(lc(at).replace(/\s*\([^)]*\)/g, '').trim()), K = dm && require('./keyword').kw(def, 'devour'); if (K && K.param === +dm[1]) { rd.form = 'by'; rd.by = 'keyword:devour'; return rd; } }
   // T227: "put two +1/+1 counters on it at the beginning of the next end step" (Protean Hydra) with no condition of the data's to
   // delay it: a delayed trigger (603.7) made as this resolves, rd.later 'end' | 'yourEnd' (effects.js put_counter later())
   const lm = !e.condition && / at the beginning of (the|your) next end step$/.exec(t0);

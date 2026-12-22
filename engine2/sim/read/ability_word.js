@@ -416,6 +416,9 @@ function labelOf(def, k) {
     // 701.38 voting: read/vote.js reads the vote and every use of it; anything else about votes is a silent wrong card otherwise
     // T69: a vote read whole by read/vote.js (effects.js voteAt casts it); any other voting words stay a gap
     if (/\bvot(?:e|es|ed|ing)\b/i.test(body)) { const V = require('./vote').of(body); if (!V || V.unread) { unread = w + ': voting is not modelled: ' + (V && V.unread ? V.unread : body).slice(0, 80); break; } }
+    // trip3 (Tolabow, Loch Rascal: "Rulebreaker — If ~ is your commander, …, and your deck can have any basic land cards"): a
+    // deck-building rule (read/restriction.js DECK_RULE), nothing in play
+    if (require('./restriction').selfStaticRead(line, def)) continue;
     const u = lineUnread(def, w, line);   // every condition in the line read by read/branch.js
     if (u) { unread = w + ': ' + u; break; }
     const key = normKey(body);

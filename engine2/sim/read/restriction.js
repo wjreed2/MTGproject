@@ -628,6 +628,7 @@ function blockerSpec(w) {
     x = x.replace(/^by /, '');   // T326: "except by Vehicles or by creatures with haste" (Fast // Furious)
     if ((m = /^creatures with (flying|defender|haste|reach|horsemanship|shadow)$/.exec(x))) out.push('kw=' + m[1]);
     else if (x === 'creature tokens') out.push('token');
+    else if (x === 'monocolored creatures') out.push('mono');   // trip3 (Nephilim Epochal): exactly one colour (105.2a; Table#canBlock)
     else if (x === 'creatures with abilities') out.push('abil');   // T326 (Jasmine Boreal of the Seven): Table#canBlock F.hasAbilities
     else if (x === 'creatures the monarch controls') out.push('monarch');
     else if ((m = /^(legendary|snow) creatures$/.exec(x))) out.push('sup=' + m[1]);
@@ -640,7 +641,7 @@ function blockerSpec(w) {
 }
 const CW = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
 /** A spec in words for the person: "Slivers", "black creatures", "artifact creatures or red creatures". */
-function blimWords(spec) { return String(spec).split('/').map(at => { const [k, v] = at.split('='); return k === 'sub' ? v[0].toUpperCase() + v.slice(1) + 's' : k === 'kw' ? 'creatures with ' + v : k === 'col' ? CW[String(v).toUpperCase()] + ' creatures' : k === 'sup' ? v + ' creatures' : k === 'type' ? v + ' creatures' : k === 'token' ? 'creature tokens' : k === 'monarch' ? 'creatures the monarch controls' : k === 'abil' ? 'creatures with abilities' : at; }).join(' or '); }
+function blimWords(spec) { return String(spec).split('/').map(at => { const [k, v] = at.split('='); return k === 'sub' ? v[0].toUpperCase() + v.slice(1) + 's' : k === 'kw' ? 'creatures with ' + v : k === 'col' ? CW[String(v).toUpperCase()] + ' creatures' : k === 'mono' ? 'monocolored creatures' : k === 'sup' ? v + ' creatures' : k === 'type' ? v + ' creatures' : k === 'token' ? 'creature tokens' : k === 'monarch' ? 'creatures the monarch controls' : k === 'abil' ? 'creatures with abilities' : at; }).join(' or '); }
 /** Does a blocker fit a blim:only / blim:no spec? `is` answers each atom: is(kind, value). */
 function blimFits(spec, is) { return String(spec).split('/').some(at => { const [k, v] = at.split('='); return !!is(k, v); }); }
 /** The rule a 'blim:' pseudo-keyword carries: { rule, n }. */
@@ -1198,7 +1199,7 @@ function read(e, a, def, where) {
   // P54j: a deck-building rule filed on an ability ("Daretti, Scrap Savant can be your commander", "A deck can have any number of
   // cards named Tempest Hawk", partner variants, "Choose a Background"): no part in a game (CR 903.3 / 702.124; the deck is taken
   // as built), as the card-level 'other' entries (DECK_RULE).
-  if (!rd.form && rd.k === 'other' && DECK_EFF.test(deckWords(e.text || at, def))) { rd.form = 'by'; rd.by = 'deck'; }
+  if (!rd.form && rd.k === 'other' && (DECK_EFF.test(deckWords(e.text || at, def)) || (at && DECK_EFF.test(deckWords(at, def).replace(/^rulebreaker — /, ''))))) { rd.form = 'by'; rd.by = 'deck'; }   // (trip3 Tolabow: the data's paraphrase; the printed words)
   // T326: a draft rule ("Draft this card face up", "Each player passes the last card from each booster pack to a player who
   // drafted a card named Canal Dredger"): it works only during a draft (CR 905), so nothing in a game
   if (!rd.form && rd.k === 'other' && DRAFT_EFF.test(deckWords(e.text || at, def))) { rd.form = 'by'; rd.by = 'draft'; rd.kws = null; rd.st = null; }
@@ -1234,6 +1235,9 @@ function read(e, a, def, where) {
   // the card's cast_only_if / cast_timing entry also as a static cant_cast; the entry (read, its timing) is what Game#castTimingWhy holds
   { const strip = w => lc(w).replace(/^[a-z' -]+ — /, '').trim().replace(/\.$/, '');
     if (!rd.form && def && where === 'static' && rd.k === 'cant_cast' && /^you can'?t cast /.test(strip(at)) && (def.restrictions || []).some(r => (r.kind === 'cast_only_if' || r.kind === 'cast_timing') && strip(r.text) === strip(at) && (x => x && !x.unread && (x.timing || x.when))(cardRead(r, def)))) { rd.form = 'by'; rd.by = 'card_rule'; rd.kws = null; } }
+  // trip3 (Zagorka, Mother of Sanctum): "Each opponent who does can't attack you during their next turn" after "each player may
+  // create …": each opponent who made the token (ctx.madeBy) is barred from attacking this player during their next turn
+  if (e.condition && /^each opponent who does$/i.test(String(e.condition.text || '').trim()) && /^can'?t attack you during their next turn\.?$/i.test(String(e.text || '').trim())) { rd.form = 'vow'; rd.madeByNext = true; rd.condRead = true; }
   if (!rd.form && def && where === 'static' && e.condition && condRule(def, at)) { rd.form = 'by'; rd.by = 'card_rule'; rd.kws = null; rd.condRead = true; }
   // T326 (Altar of the Pantheon, 700.5): "Your devotion to each color and each combination of colors is increased by one": every
   // devotion its controller's permanents count (filter.js devotionOf) is one more per such permanent
@@ -2180,8 +2184,8 @@ function fitsSpec(spec, g, o, vg, vs, by) {
 // keyword's reminder text; or a deck-building rule with no part in a game (CR 100.2a / 903 / 702.124 partner / background:
 // form 'deck'; the deck is taken as built). A rule on attacking, blocking or targeting is read by the sibling reader of that kind
 // (rd.blk / att / atk / must / mblk / tgt: Table#cardRules reads them whatever the kind). The rest is unread.
-const DECK_RULE = /^(?:~ can be your commander|a deck can have (?:any number of|up to \w+) cards named ~|partner(?:—| - |-)[a-z &',]+|partner with [^.]+|choose a background|friends forever|doctor's companion|(?:rulebreaker — )?a deck with this commander has no maximum deck size)$/;
-const DECK_EFF = /^(?:(?:~ )?can be your commander(?: alongside another commander that has partner(?:—| - |-)[a-z &',]+)?|a deck can have any number of cards named ~|partner(?:—| - |-)[a-z &',]+: can be one of two commanders (?:if both have this ability|with another [a-z &',]+ commander)|choose a background|a deck with this commander has no maximum deck size)$/;   // (T326 Whtz, the Bibliophile: a deck-building rule)
+const DECK_RULE = /^(?:~ can be your commander|a deck can have (?:any number of|up to \w+) cards named ~|partner(?:—| - |-)[a-z &',]+|partner with [^.]+|choose a background|friends forever|doctor's companion|(?:rulebreaker — )?a deck with this commander has no maximum deck size|(?:rulebreaker — )?a deck with this commander can have [a-z]+ cards of any colou?r identity and any basic land cards|(?:rulebreaker — )?if ~ is your commander, the colou?r identity of [a-z ]+ cards in your deck can include one colou?r of your choice not in your commander's colou?r identity, and your deck can have any basic land cards)$/;
+const DECK_EFF = /^(?:(?:~ )?can be your commander(?: alongside another commander that has partner(?:—| - |-)[a-z &',]+)?|a deck can have any number of cards named ~|partner(?:—| - |-)[a-z &',]+: can be one of two commanders (?:if both have this ability|with another [a-z &',]+ commander)|choose a background|a deck with this commander has no maximum deck size|a deck with this commander can have [a-z]+ cards of any colou?r identity and any basic land cards|if ~ is your commander, the colou?r identity of [a-z ]+ cards in your deck can include one colou?r of your choice not in your commander's colou?r identity, and your deck can have any basic land cards)$/;   // (trip3 Seluma, Tolabow: rulebreaker deck rules) (T326 Whtz, the Bibliophile: a deck-building rule)
 const DRAFT_EFF = /^(?:draft (?:~|this card) face up|(?:each player )?passes the last card from each booster pack to a player who drafted a card named ~)$/;
 function deckWords(text, def) { const w = lc(text).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''); const n = def && lc(def.name); return n ? w.split(n).join('~').split(lc(String(def.name).split(',')[0])).join('~') : w.replace(/^[a-z][a-z' ,-]*? (?=can be your commander$)/, '~ ').replace(/cards named [a-z][a-z' ,-]*$/, 'cards named ~'); }
 function otherCard(r, def) {
