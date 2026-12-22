@@ -13939,6 +13939,7 @@ function etbCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && t
 function restatedCond(rec) {
   if (rec._restated !== undefined) return rec._restated;
   if (require('./read/trigger_gains_ability_word_bonus').unlocksRoom(rec)) return (rec._restated = true);   // P53c eerie: the condition is the head (heard as room_unlocked)
+  if (/^whenever you collect evidence, /i.test(String(rec.a.text || '').trim()) && /^whenever you collect evidence[.,]?$/i.test(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim())) return (rec._restated = true);   // t326 (Surveillance Monitor): heard as collects_evidence
   if (/^whenever you forage, /i.test(String(rec.a.text || '').trim()) && /^whenever you forage[.,]?$/i.test(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim())) return (rec._restated = true);   // T326 (Corpseberry Cultivator): heard as forages
   // T326 (Typhoid Mary, Fractured): the data files the modal head "choose one at random. If …, you choose one instead." as the
   // trigger's condition: the modes' own (read/modal.js youIf), no intervening "if"
@@ -13982,7 +13983,7 @@ function restatedCond(rec) {
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
 // Every event Game#emit / #_emit is called with (keep in step), plus those read another way: saga chapters
 // (Game#addCounter), "deals damage" / "is dealt damage" (Game#dispatchDamage, damage-events.js).
-const KERNEL_EVENTS = new Set(['stack_put', 'fights', 'exerts', 'forages', 'exhaust_activated', 'echo_paid', 'gives_gift', 'trains', 'mentors', 'phases_in', 'becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
+const KERNEL_EVENTS = new Set(['stack_put', 'fights', 'exerts', 'forages', 'collects_evidence', 'exhaust_activated', 'echo_paid', 'gives_gift', 'trains', 'mentors', 'phases_in', 'becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
   'combat_damage_to_you', 'counter_placed', 'countered_spell', 'creature_card_gy', 'creature_leaves_gy', 'daynight', 'deal_combat_damage',
   'connives', 'die_roll', 'dies', 'discard', 'draw', 'draw_step', 'dungeon_completed', 'end_step', 'etb', 'exiled', 'exiled_from_hand', 'foretold',
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
@@ -14020,6 +14021,7 @@ function aliasOf(rec) {
   else if (/^whenever you give a gift\b/i.test(String(rec.a.text || '').trim())) a = 'gives_gift';
   else if (/^whenever you activate an exhaust ability\b/i.test(String(rec.a.text || '').trim())) a = 'exhaust_activated';
   else if (/^when this creature'?s echo cost is paid\b/i.test(String(rec.a.text || '').trim())) a = 'echo_paid';   // c5c34c (Shah of Naar Isle; cards.js payOrSacrifice)   // c5c34c (Rangers' Aetherhive; Game#activate)
+  else if (/^whenever you collect evidence\b/i.test(String(rec.a.text || '').trim())) a = 'collects_evidence';   // t326 (Surveillance Monitor; kwaction.js)
   else if (/^whenever you forage\b/i.test(String(rec.a.text || '').trim())) a = 'forages';   // T326 (Corpseberry Cultivator; kwaction.js)   // T326 (Jolly Gerbils; gift.js give)
   else if (/^when(?:ever)? the ring tempts you\b/i.test(String(rec.a.text || '').trim())) a = 'ring_tempts';   // (e2: Ringwraiths' graveyard "When …")
   else if (/^(?:[a-z ]+ — )?whenever you roll (a die|one or more dice|a \d+|dice|a natural)/i.test(String(rec.a.text || '').trim()) || /^whenever you roll\b/.test(t.trim())) a = 'die_roll';

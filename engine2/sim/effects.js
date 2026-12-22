@@ -139,7 +139,7 @@ function oppsFor(g, s) { return s === 'opps' || s === 'all' ? g.livingOpps() : s
 // opponent may pay to stop the effect. Returns { n } (n null when the amount is unreadable) or null.
 const TAX_UNLESS = /unless (?:that player|they|its controller|an opponent|target opponent|target player|that opponent|that spell'?s controller|that creature'?s controller|that permanent'?s controller or that player) pays? ((?:\{[^}]+\})+)/i;   // (T5: "that creature's controller", Kazuul: the attacking player, ctx.evt.opp)
 const UNLESS_M1 = /^unless (?:they|the player|that player) puts? a -1\/-1 counter on a creature they control\.?$/i;   // t326 (Tourach's Chant, Thelon's Chant): runList
-const TAX_MAY = /(?:that player|they|that opponent|the player) may pay ((?:\{[^}]+\})+)\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i;
+const TAX_MAY = /(?:that player|they|that opponent|the player|defending player) may pay ((?:\{[^}]+\})+)\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i;
 function oppTax(g, e, ctx) {
   const text = (e.text || '') + ' ' + ((e.condition && e.condition.text) || '');
   const m = TAX_UNLESS.exec(text) || TAX_MAY.exec(text);
@@ -3920,6 +3920,13 @@ const OPS = {
       const made = []; for (const c of pile) { const m = g.manifest(c, true); if (m) made.push(m); }
       g.note(`    exiles ${pile.length} face-up creature${pile.length === 1 ? '' : 's'} with disguise and cloaks ${made.length === 1 ? 'it' : 'them'}`);
       ctx.last = made; return made.length > 0;
+    }
+    if (rd.form === 'evidence') {   // t326 (read/exile.js: "you may collect evidence N" alone): asked, then kwaction.js performs it
+      if (ctx.announcing) return false;
+      const KA = require('./kwaction'), ka = { act: 'evidence', n: rd.n, words: (rd.mayEv ? 'you may ' : '') + 'collect evidence ' + rd.n };
+      const yes = KA.can(g, ka, ctx.src) && (!rd.mayEv || (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, ka.words) : true));
+      if (!yes || !KA.perform(g, ka, ctx.src)) { g.note(`    ${g.name} does not collect evidence ${rd.n}`); ctx.prevDid = false; return false; }
+      return true;
     }
     if (rd.form === 'own_any') {   // e2 (Lich's Mastery; read/exile.js): one of yours: a graveyard card first, then the least wanted card in hand, then the least valuable permanent (the source last)
       if (ctx.announcing) return false;
@@ -22645,7 +22652,7 @@ function runList0(g, list, ctx) {
       if (paid == null) { const c = parseCost(otax.mana.toUpperCase()), n = c.generic + c.pips.length; paid = false;
         for (const opp of g.livingOpps()) if (g.oppPays(opp, n, { kind: 'other', src: ctx.src, effect: e, by: g })) { paid = true; break; }
         (ctx.taxOnce = ctx.taxOnce || new Map()).set(tk, paid); }
-      if (paid) { ctx.prevDid = false; continue; }
+      if (otax.pos ? !paid : paid) { ctx.prevDid = false; continue; }   // (t326 pos: "if any player pays", Rhystic Scrying)
     }
     // (T326, We Say Thee Nay!: "Counter that spell unless its controller pays {4} instead if …" is a branch holding a counter: the
     // counter's own rd.unless is its tax, not the branch's words)

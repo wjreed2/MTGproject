@@ -65,6 +65,7 @@ function perform(g, act, src) {
     if (not) { g.move(not, 'exile'); g.note(`    exiles ${not.def.name}`); }
     for (const c of picks) g.move(c, 'exile');
     g.note(`    collects evidence ${act.n}: exiles ${picks.map(c => c.def.name).join(', ')}`);
+    g.emit('collects_evidence', { controller: 'you' });   // t326 (Surveillance Monitor, Evidence Examiner: "whenever you collect evidence")
     return true;
   }
   return false;

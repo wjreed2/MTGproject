@@ -51,6 +51,7 @@ function cardKind(s0) {
   if (mv) { if (mv[2] === 'less') out.mvMax = +mv[1]; else out.mvMin = +mv[1]; s = s.slice(0, mv.index).trim(); }
   { const cl = /^((?:white|blue|black|red|green)(?:,? or (?:white|blue|black|red|green))+) (.*)$/.exec(s);   // "a green or white creature card" (Talara's Bane)
     if (cl) { out.colours = cl[1].split(/,? or /); s = cl[2].trim(); } }
+  { const nc = /^non(white|blue|black|red|green) ?(.*)$/.exec(s); if (nc) { out.notColour = nc[1]; s = nc[2].trim(); if (!s) return out; } }   // t326 (Specter's Shriek: "a nonblack card")
   { const cm = /^(colorless|multicolored|monocolored|white|blue|black|red|green) ?(.*)$/.exec(s); if (cm) { out.colour = cm[1]; s = cm[2].trim(); if (!s) return out; } }
   if (/^nonbasic land$/.test(s)) { out.types = ['land']; out.notBasic = true; return out; }   // Encroach
   if (/^basic land$/.test(s)) { out.types = ['land']; out.basic = true; return out; }   // Thirst for Discovery
@@ -87,6 +88,7 @@ function fits(o, f, x) {
   if (f.subs && !f.subs.some(sb => (d.subLc || []).includes(sb))) return false;
   if (f.colours) { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }; if (!f.colours.some(c => (d.colors || []).includes(C[c]))) return false; }
   if (f.notTypes && f.notTypes.some(has)) return false;
+  if (f.notColour) { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }; if ((d.colors || []).includes(C[f.notColour])) return false; }   // t326 (Specter's Shriek)
   if (f.mvMax != null && (d.mv || 0) > (f.mvMax === 'x' ? (x == null ? 0 : x) : f.mvMax)) return false;
   if (f.mvMin != null && (d.mv || 0) < (f.mvMin === 'x' ? (x == null ? 0 : x) : f.mvMin)) return false;
   if (f.colour) { const cs = (d.colors || []).length; const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
