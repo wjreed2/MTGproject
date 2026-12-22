@@ -621,6 +621,10 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // "…excess damage is dealt to that creature's controller instead" (Ram Through's second sentence)
   if (/^excess damage$/.test(lc(e.n && e.n.formula)) || /\bexcess damage is dealt to\b/.test(W)) { rd.form = 'excess'; return rd; }
 
+  // c5 (Oath of Mages): "that player chooses target player who has more life than they do and is their opponent. The first player
+  // may have this enchantment deal 1 damage to the second player.": the upkeep's player chooses (effects.js oathLifePick) and may
+  // have this source deal it to that player (dealDamage rd.oath)
+  if (/^that player chooses target player who has more life than they do and is their opponent\. the first player may have (?:this enchantment|~) deal (?:\d+|one|two|three) damage to the second player\.?$/.test(lc(String(e.text || '')).trim()) && e.n && e.n.kind === 'fixed') { rd.from = 'self'; rd.to = 'player'; rd.player = 'evt'; rd.oath = 'life'; return rd; }
   // what deals it
   // T326 (Pia's Revolution): "… unless target opponent has this enchantment deal 3 damage to them": this source, to that opponent
   // (the branch's condition, effects.js runList unless_tp_dmg, deals it)

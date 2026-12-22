@@ -1024,6 +1024,8 @@ function announce(g, list, ctx) {
           try { if (e.op === 'set_pt') setPT(g, e, ctx); else OPS[e.op](g, e, ctx); } finally { g.quietSkips = was; ctx.next = nx0; ctx.skipNext = sk0; ctx.prevEff = pv0; }
           if (depth && !ctx.picked.has(e) && !(ctx.tpPick && ctx.tpPick.has(e)) && !(ctx.anyPick && ctx.anyPick.has(e))) ctx.announced.delete(e);        // nothing to pick yet (it refers to an earlier result): decided on resolution
         }
+        // c5 (Oath of Mages, read/damage.js oath): the upkeep's player chooses the target, an opponent of theirs with more life
+        if (e && e.op === 'damage' && !(ctx.tpPick && ctx.tpPick.has(e)) && dmgRead(e, ctx).oath === 'life') { oathLifePick(g, e, ctx); continue; }
         // "Target player …" / "target opponent …": the player, whatever the op.
         // the IR's second effect of one sentence ("Target player draws seven cards and loses 7 life": both filed with that
         // sentence as their text) is about the same target player, not a second one
@@ -13855,6 +13857,17 @@ function setPT(g, e, ctx) {
     const r = rollDiceN(g, rd.n, rd.sides, ctx); if (r.length < 2) return false;
     o.setP = r[0]; o.setT = r[1]; g.dirty(); g.note(`    ${o.def.name}: base power ${r[0]}, base toughness ${r[1]}`); return true;
   }
+  if (rd.form === 'tou_plus_blocker') {   // c5 (Sentinel, read/set_pt.js): base toughness 1 plus the target's power, indefinitely
+    const src = ctx.src, T = g.table;
+    const cands = () => (T ? T.games : [g]).flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && o !== src && (o.home || g).isCreature(o) && F.matches(g, { text: 'blocking or blocked by this creature' }, o, src) && legalTarget(g, o, ctx));
+    const pk = chosen(g, e, ctx, () => { const cs = cands(); return cs.length ? ((g.pilot.chooseEnemyTargets(g, cs, 1, 'pump', () => cs) || []).filter(x => cs.includes(x)).slice(0, 1)) : []; });
+    if (ctx.announcing) return false;
+    const o = (pk || [])[0];
+    if (!o || !cands().includes(o) || !src || src.zone !== 'battlefield') return false;
+    const tt = 1 + ((o.home || g).chars(o).power || 0);
+    (src.home || g).addMod(src, { setTou: tt, by: src.home || g });
+    g.note(`    ${src.def.name}: base toughness ${tt} (1 plus ${o.def.name}'s power)`); return true;
+  }
   if (rd.form === 'twice_hit') {   // c5 (Amplifire, read/set_pt.js): twice the revealed creature card's power and toughness, until your next turn
     if (ctx.announcing) return false;
     const o = ctx.src && ctx.src.zone === 'battlefield' ? ctx.src : null, c = ctx.revealHit;
@@ -19888,8 +19901,28 @@ function dealOne(g, src, p, n, rd, ctx) {
 
 const X_TARGETS = new WeakMap();   // e2 (Elrond): put_counter targets_x, its stand-in with the counted targets
 const PV_OF = new WeakMap();
+// c5 (Oath of Mages): the upkeep's player (the event's) and the target they choose: an opponent of theirs with more life who can be
+// targeted by this ability; the AI the one with the most life, the person asked (pilot chooseTargetPlayers); none, no target
+function oathUpkeeper(g, ctx) { const ev = ctx.evt || {}; const h = ev.controller === 'opp' ? (ev.opp && (ev.opp.game || ev.opp)) : g; return h && h.you ? h : null; }
+function oathLifePick(g, e, ctx) {
+  const h = oathUpkeeper(g, ctx); let pick = null;
+  if (h) {
+    const legal = h.opps.filter(p => !p.dead && p.game && !p.game.eliminated && p.game.you.life > h.you.life && playerLegal(g, pickOf(g, p.game), ctx.src)).map(p => ({ opp: p }));
+    let ch = null;
+    if (legal.length && h.isHuman && h.pilot.chooseTargetPlayers) ch = ((h.pilot.chooseTargetPlayers(h, legal, 1, 1, ctx, e) || [])[0]) || null;
+    if (legal.length && !ch) ch = legal.slice().sort((a, b) => b.opp.game.you.life - a.opp.game.you.life)[0];
+    pick = ch && legal.some(p => p.opp === ch.opp) ? pickOf(g, ch.opp.game) : null;
+  }
+  (ctx.tpPick = ctx.tpPick || new Map()).set(e, pick); ctx.announced.add(e);
+  return pick;
+}
 function dealDamage(g, e, ctx) {
   const rd = dmgRead(e, ctx);
+  if (rd.oath === 'life' && !ctx.announcing) {   // c5 (Oath of Mages): "the first player may": the upkeep's player says
+    const h = oathUpkeeper(g, ctx);
+    if (!h || h.eliminated || !(ctx.tpPick && ctx.tpPick.get(e) || ctx.tpNow)) return false;
+    if (h.isHuman && h.pilot.chooseMay && !h.pilot.chooseMay(h, { src: ctx.src }, 'have ' + ((ctx.src && ctx.src.def && ctx.src.def.name) || 'it') + ' deal damage to the second player')) { g.note('    the first player declines'); return false; }
+  }
   if (rd.form === 'excess') return !!ctx.dmgDid;   // dealt by the damage effect before it (what it did is what this did)
   if (rd.form === 'part') return !!ctx.dmgDid;
   if (rd.form === 'by') return false;   // T218: another part plays these words (Game#combatPower)

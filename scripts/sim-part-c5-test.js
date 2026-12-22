@@ -5308,5 +5308,60 @@ for (const rich of [true, false]) row(`Sword-Point Diplomacy: top Hill Giant, Gr
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Oath of Mages: each player's upkeep: that player chooses target opponent of theirs with more life; they may have it deal 1 damage to that player");
+row("Oath of Mages: op's upkeep (op 30, me 40, op2 35): op picks me, the one with the most life; my own Oath deals me 1", () => {
+  const H = mk({ me: ['Oath of Mages', 'Forest x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  H.put('me:Oath of Mages'); H.G('op').you.life = 30; H.G('op2').you.life = 35;
+  H.turn('op', {});
+  check('me 39, op 30, op2 35', H.G('me').you.life === 39 && H.G('op').you.life === 30 && H.G('op2').you.life === 35, [H.G('me').you.life, H.G('op').you.life, H.G('op2').you.life, H.log(/Oath|damage/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Oath of Mages: my upkeep (me 30, op 40, op2 35): op takes 1', () => {
+  const H = mk({ me: ['Oath of Mages', 'Forest x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  H.put('me:Oath of Mages'); H.G('me').you.life = 30; H.G('op2').you.life = 35;
+  H.turn('me', {});
+  check('op 39, op2 35, me 30', H.G('op').you.life === 39 && H.G('op2').you.life === 35 && H.G('me').you.life === 30, [H.G('me').you.life, H.G('op').you.life, H.G('op2').you.life, H.log(/Oath|damage/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Oath of Mages: my upkeep with the most life (me 40, op 30, op2 35): no target, nothing dealt', () => {
+  const H = mk({ me: ['Oath of Mages', 'Forest x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  H.put('me:Oath of Mages'); H.G('op').you.life = 30; H.G('op2').you.life = 35;
+  H.turn('me', {});
+  check('life unchanged', H.G('me').you.life === 40 && H.G('op').you.life === 30 && H.G('op2').you.life === 35, [H.G('me').you.life, H.G('op').you.life, H.G('op2').you.life, H.log(/Oath|damage/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const yes of [true, false]) row(`Oath of Mages (person): my upkeep (me 30, others 40): I ${yes ? 'have it deal 1 to an opponent' : 'decline: nothing dealt'}`, () => {
+  const H = mk({ me: ['Oath of Mages', 'Forest x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: false, cards });
+  H.put('me:Oath of Mages'); H.G('me').you.life = 30;
+  const g = H.G('me'), was = g.pilot.chooseMay; g.pilot.chooseMay = (h, c, why) => (/second player/.test(String(why)) ? yes : was ? was.call(g.pilot, h, c, why) : true);
+  H.turn('me', {});
+  const lost = 80 - H.G('op').you.life - H.G('op2').you.life;
+  check(yes ? 'one opponent took 1' : 'no one took damage', lost === (yes ? 1 : 0) && g.you.life === 30, [lost, g.you.life, H.log(/Oath|damage|declines/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Sentinel: {0}: change this creature's base toughness to 1 plus the power of target creature blocking or blocked by it (indefinitely)");
+row("Sentinel: attacks, op's Hill Giant blocks; activated after blocks: base toughness 4, it survives the 3 damage and stays 1/4 after the turn", () => {
+  const H = mk({ me: ['Sentinel', 'Forest x20'], op: ['Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const s = H.put('me:Sentinel'), hg = H.put('op:Hill Giant'); const g = H.G('me');
+  let used = false;
+  H.resp.me = (gg, v) => { if (used || gg !== g || v.step !== 'blockers' || v.top) return null; used = true; H.aim(g, hg); const rec = s.def.activated[0], info = g.activatable(s, rec); return info ? { obj: s, rec, info } : null; };
+  H.turn('me', { attack: [['me:Sentinel', 'op']], blocks: { 'op:Hill Giant': 'me:Sentinel' } });
+  H.resp.me = null;
+  check('activated', used, used);
+  check('Sentinel survives, toughness 4', s.zone === 'battlefield' && g.chars(s).toughness === 4, [s.zone, s.zone === 'battlefield' && g.chars(s), H.log(/Sentinel|toughness|Hill Giant/, 10)]);
+  H.turn('op', {});
+  check('still 1/4 a turn later', s.zone === 'battlefield' && g.chars(s).toughness === 4, s.zone === 'battlefield' && g.chars(s));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Sentinel: not in combat: no target, the ability does nothing (toughness 1)', () => {
+  const H = mk({ me: ['Sentinel', 'Forest x20'], op: ['Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const s = H.put('me:Sentinel'); H.put('op:Hill Giant'); myTurn(H);
+  H.activate('me:Sentinel', 0);
+  check('toughness 1', H.G('me').chars(s).toughness === 1, H.G('me').chars(s));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
