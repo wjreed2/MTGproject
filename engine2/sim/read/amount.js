@@ -385,6 +385,8 @@ function family(s) {
   // T194: 'the greatest mana value of a commander you / they own on the battlefield or in the command zone' (Visions of Dominance,
   // Imposing Grandeur): that player's commanders now in either zone, the largest (0 with none); 'they' is the player the effect
   // is about (ctx.tpNow: effects.js drawCount sets it per seat for perPlayer amounts)
+  // c5c34c (Magebane Lizard): "the number of noncreature spells they've cast this turn": the cast event's caster's (evt.castLog)
+  if (/^the number of noncreature spells (?:they'?ve|they have|that player has) cast this turn$/.test(s)) return { what: 'evtCastNoncreature' };
   // c5c34c (Stinging Study): "the mana value of a commander you own on the battlefield or in the command zone": one commander,
   // the player's pick (with partners: the greatest, the most cards)
   if (/^the mana value of a commander you own on the battlefield or in the command zone$/.test(s)) return { what: 'cmdMv', whose: 'you' };

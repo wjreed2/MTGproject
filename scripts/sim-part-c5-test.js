@@ -7509,5 +7509,67 @@ row("Echoing Return on a Hill Giant: it and my other Hill Giant come back to han
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Hickory Woodlot, Peat Bog, Kinetic Ooze, The Master, Transcendent, Magebane Lizard, Security Bypass (c5c34c top 20k leftovers)");
+for (const [land, spell, other] of [['Hickory Woodlot', 'Llanowar Elves', 'Island x20'], ['Peat Bog', 'Dark Ritual', 'Island x20']]) row(land + ": enters tapped with two depletion counters; each use removes one; the second empties it and it is sacrificed", () => {
+  const H = mk({ me: [land, spell + ' x3', other], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const w = H.put('me:' + land, 'hand'); g.move(w, 'battlefield');
+  check('enters tapped with two depletion counters', w.zone === 'battlefield' && w.tapped && (w.counters || {}).depletion === 2, [w.tapped, w.counters]);
+  w.tapped = false; const a = H.cast('me:' + spell, { noMana: true, keepTurn: true }); H.settle();
+  check('first use: cast with its mana, one counter left, still here', !!a && a.zone !== 'hand' && w.zone === 'battlefield' && (w.counters || {}).depletion === 1, [a && a.zone, w.zone, w.counters]);
+  w.tapped = false; const b = H.cast('me:' + spell, { noMana: true, keepTurn: true }); H.settle();
+  check('second use: no counters left, sacrificed', !!b && b.zone !== 'hand' && w.zone === 'graveyard', [b && b.zone, w.zone, H.log(/sacrific/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Kinetic Ooze cast for X=5: five counters, destroys op's Sol Ring, draws a card; X=2: no card", () => {
+  const H = mk({ me: ['Kinetic Ooze x2', 'Forest x20'], op: ['Sol Ring', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const sr = H.put('op:Sol Ring'); H.put('me:Kinetic Ooze', 'hand'); const h0 = g.you.hand.length;
+  const k = H.cast('me:Kinetic Ooze', { pool: ['G', 'G', 'C', 'C', 'C', 'C', 'C'], x: 5, keepTurn: true }); H.settle();
+  check('five +1/+1 counters', (k.counters || {})['+1/+1'] === 5, [k.counters]);
+  check("op's Sol Ring destroyed", sr.zone !== 'battlefield', [sr.zone]);
+  check('X 5: drew a card (hand -1 +1)', g.you.hand.length === h0, [g.you.hand.length - h0, H.log(/Ooze|draw/i, 4)]);
+  H.put('me:Kinetic Ooze', 'hand'); const h1 = g.you.hand.length;
+  H.cast('me:Kinetic Ooze', { pool: ['G', 'G', 'C', 'C'], x: 2, keepTurn: true }); H.settle();
+  check('X 2: no card', g.you.hand.length === h1 - 1, [g.you.hand.length - h1]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("The Master, Transcendent: a Hill Giant milled this turn comes back under my control as a green 3/3 Mutant; one that died isn't a choice", () => {
+  const H = mk({ me: ['The Master, Transcendent', 'Island x20'], op: ['Hill Giant', 'Gray Ogre', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const m = H.put('me:The Master, Transcendent'); m.sick = false; m.enteredTurn = -1;
+  const go = H.put('op:Gray Ogre'); op.move(go, 'graveyard');
+  const hg = op.you.library.find(o => o.def.name === 'Hill Giant'); op.you.library.splice(op.you.library.indexOf(hg), 1); op.you.library.unshift(hg); op.mill(1);
+  check('Hill Giant milled', hg.zone === 'graveyard' && hg.milledKey != null, [hg.zone]);
+  H.activate('me:The Master, Transcendent', 0, { aim: hg }); H.settle();
+  const back = g.bf.find(o => o.def.name === 'Hill Giant' || (o.def.frontName === 'Hill Giant'));
+  check('Hill Giant on my battlefield, a 3/3', !!back && g.chars(back).power === 3 && g.chars(back).toughness === 3, [back && g.chars(back), H.log(/Master|Hill Giant/i, 5)]);
+  check('Gray Ogre stays in the graveyard', go.zone === 'graveyard', [go.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Magebane Lizard: op casts its second noncreature spell this turn: 2 damage to op", () => {
+  const H = mk({ me: ['Magebane Lizard', 'Mountain x20'], op: ['Lightning Bolt', 'Shock', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H); H.put('me:Magebane Lizard');
+  opTurn(H);
+  H.put('op:Shock', 'hand'); H.cast('op:Shock', { pool: ['R'], aim: 'player:op2', keepTurn: true }); H.settle();
+  check('first noncreature spell: op takes 1', op.you.life === 39, [op.you.life, H.log(/Magebane|damage/i, 4)]);
+  H.put('op:Lightning Bolt', 'hand'); H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:op2', keepTurn: true }); H.settle();
+  check('second: op takes 2 more', op.you.life === 37, [op.you.life, H.log(/Magebane|damage/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Security Bypass: the enchanted Hill Giant attacking alone can't be blocked; with a second attacker it can", () => {
+  const H = mk({ me: ['Security Bypass', 'Hill Giant', 'Gray Ogre', 'Island x20'], op: ['Gray Ogre', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const hg = H.put('me:Hill Giant'); const sb = H.put('me:Security Bypass'); sb.attachedTo = hg;
+  const RB = require('../engine2/sim/read/branch.js'), F = require('../engine2/sim/filter.js');
+  const cond = { text: 'As long as enchanted creature is attacking alone' };
+  hg.attacking = true; g.combat = { declared: [hg], attackers: [hg] };
+  check('attacking alone: the condition holds', F.condition(g, cond, { src: sb }) === true, null);
+  const go = H.put('me:Gray Ogre'); go.attacking = true; g.combat = { declared: [hg, go], attackers: [hg, go] };
+  check('with Gray Ogre attacking too: it does not', F.condition(g, cond, { src: sb }) === false, null);
+  check('the condition is read', RB.read(cond).k === 'atk_alone', null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
