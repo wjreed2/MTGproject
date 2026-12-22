@@ -179,8 +179,9 @@ function costPart(p, selfName) {
     if (kind && !GY_KINDS.has(kind)) return null;
     return w === 'x' ? { k: 'gy_exile', x: true, n: 0, kind, self: !!m[4] } : { k: 'gy_exile', n: num(w), kind, self: !!m[4] };
   }
-  if ((m = /^exile (?:an?|one) ([a-z ]+?) cards? from your (graveyard|hand)$/.exec(s))) {
-    const words = m[1].split(/\s+or\s+|\s+/).filter(w => w !== 'card');
+  // (e3 Cadaverous Bloom: "Exile a card from your hand": any card, words [])
+  if ((m = /^exile (?:an?|one) (?:([a-z ]+?) )?cards? from your (graveyard|hand)$/.exec(s))) {
+    const words = (m[1] || '').split(/\s+or\s+|\s+/).filter(w => w && w !== 'card');
     if (!words.every(w => w === 'nonland' || TYPES.includes(w) || /^[a-z]+$/.test(w))) return null;
     return { k: 'exile_card', zone: m[2], words };
   }

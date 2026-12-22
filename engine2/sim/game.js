@@ -6499,6 +6499,16 @@ class Game {
         pays.push(() => { if (obj.zone === 'battlefield') { this.note(`    ${obj.def.name}: returns to its owner's hand for mana`); this.move(obj, 'hand'); } });   // (as Game#activate's returnSelf)
         continue;
       }
+      // e3 (Cadaverous Bloom: "Exile a card from your hand: Add {B}{B} or {G}{G}."): a card of the hand other than the spell being
+      // paid for, chosen as the mana is used (the AI only one it would discard anyway: pilot.wantsDiscard / chooseDiscard)
+      if (p.k === 'exile_card' && p.zone === 'hand' && !(p.words || []).length) {
+        const cands = () => this.you.hand.filter(o => o !== obj && o !== this._payFor);
+        if (!cands().length) return false;
+        if (!this.isHuman && !this.pilot.wantsDiscard(this, 1)) return false;
+        pays.push(() => { const cs = cands(); const pick = [].concat(this.pilot.chooseDiscard(this, 1, null, { only: o => cs.includes(o) }) || []).find(o => cs.includes(o)) || cs[0];
+          if (pick) { this.note(`    ${obj.def.name}: exiles ${pick.def.name} from the hand for mana`); this.move(pick, 'exile'); } });
+        continue;
+      }
       if (p.k === 'tap_others' && p.power) return null;   // T326: a total-power tap cost (Mossbridge Troll) is no mana ability's
       if (p.k === 'tap_others') {
         // "Tap an untapped creature you control" / "Tap two untapped Foods you control": tapping as a cost (not {T}) ignores summoning

@@ -4222,6 +4222,19 @@ row('Land Equilibrium', () => {
     check('Land Equilibrium: no gaps', H.skips().length === 0, H.skips());
   }
 });
+console.log('Cadaverous Bloom: "Exile a card from your hand: Add {B}{B} or {G}{G}" — paid with a spare card from hand');
+row('Cadaverous Bloom', () => {
+  for (const spare of [true, false]) {
+    const H = mk({ me: ['Cadaverous Bloom', 'Shrouded Lore', 'Hill Giant', 'Forest', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    H.put('me:Cadaverous Bloom'); for (const x of g.you.hand.slice()) g.move(x, 'library'); H.put('me:Hill Giant', 'graveyard'); H.put('me:Shrouded Lore', 'hand');
+    for (let i = 0; i < 9; i++) { const f = g.you.library.find(x => x.def.name === 'Forest'); if (i < 7) g.move(f, 'battlefield'); else if (spare) g.move(f, 'hand'); }
+    if (!spare) H.put('me:Serra Angel', 'hand');
+    H.settle(); for (const l of g.bf.filter(x => x.def.isLand)) l.tapped = true;
+    const r = H.cast('me:Shrouded Lore', { noMana: true });
+    check('Cadaverous Bloom ' + (spare ? 'with spare lands in hand: a Forest exiled, Shrouded Lore cast' : 'with only a card worth keeping: not used'), spare ? !!r && g.you.exile.some(x => x.def.name === 'Forest') && H.log(/Cadaverous Bloom: exiles Forest from the hand for mana/).length === 1 : !r && !g.you.exile.length, [!!r, g.you.exile.map(x => x.def.name), H.log(/Bloom|cast/)]);
+    check('Cadaverous Bloom: no gaps', H.skips().length === 0, H.skips());
+  }
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
