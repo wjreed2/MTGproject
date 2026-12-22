@@ -1189,6 +1189,7 @@ function csFits(rd, it, g, ctx) {
     if (rd.ptMax != null) { const ch = (it.obj.home || g).chars ? (it.obj.home || g).chars(it.obj) : null, p = ch ? ch.power : d.basePower, t = ch ? ch.toughness : d.baseToughness; if (!((p != null && p <= rd.ptMax) || (t != null && t <= rd.ptMax))) return false; }   // T326 (Stern Scolding)
     if (rd.hasX && !(d.cost && d.cost.x)) return false;
     if (rd.notFromHand && it.obj.castFrom === 'hand' && !it.obj.isCopy) return false;
+    if (rd.fromGy && (it.obj.castFrom !== 'graveyard' || it.obj.isCopy)) return false;   // e3 (Laquatus's Disdain)
     if (rd.namesExiled) { const src = ctx && ctx.src, names = new Set(src ? (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === src)).map(o => o.def.name) : []); if (!String(d.name).split(' // ').concat(d.name).some(n => names.has(n))) return false; }   // c5c34c (Grimoire Thief)
     if (rd.chosenName) { const nm = ctx && ctx.src && ctx.src.chosenName; if (!nm || (d.name !== nm && !String(d.name).split(' // ').includes(nm))) return false; }   // T326: Declaration of Naught
   } else if (it.kind === 'ability') {
@@ -1217,6 +1218,7 @@ function onlyIfWhy(rd, it, g, ctx) {
   // e2 (Disrupting Shoal): "if its mana value is X" (the X paid, or the pitched card's mana value: Game#cast info.x); a spell's X counts in its mana value
   if (c.mvX) { const x = ctx && Number.isFinite(ctx.x) ? ctx.x : 0, mv = (d.mv || 0) + (it.obj.castX || 0); if (mv !== x) return `mana value ${mv}, X ${x}`; }
   if (c.mv && !cmpMv(d.mv || 0, c.mv.op, c.mv.n)) return `mana value ${d.mv || 0}`;
+  if (c.kicked && !(it.obj.kicked > 0)) return 'not kicked';   // e3 (Ertai's Trickery)
   if (c.colours && !c.colours.some(x => (d.colors || []).includes(x))) return 'not that colour';
   if (c.poisoned && !((h.you.poison || 0) > 0)) return 'its controller is not poisoned';
   if (c.moreCreatures) { const n = x => x.bf.filter(o => x.isCreature(o)).length; if (!(n(g) > n(h))) return `${n(g)} creatures against ${n(h)}`; }
@@ -1937,7 +1939,9 @@ function ownTargets(g, e, ctx, opts) {
     if ((!f || hostEvt) && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && ctx.evt.obj !== ctx.src && (!creatureOnly || g.isCreature(ctx.evt.obj))
         && (/\b(it|that creature|that permanent|the creature)\b/i.test(e.text || ctx.parentText || '')
           // T326 (Beastmaster's Magemark): no words of its own, the ability's "Whenever <another creature> …, it gets …": that creature
-          || (!String(e.text || '').trim() && /^(?:when|whenever) (?!~|this creature|it\b)[^,]+, it gets\b/i.test(String(ctx.abilityText || '').trim())))) return untargeted([ctx.evt.obj]);   // T219: "The creature gets …" (Trepanation Blade)
+          || (!String(e.text || '').trim() && /^(?:when|whenever) (?!~|this creature|it\b)[^,]+, it gets\b/i.test(String(ctx.abilityText || '').trim()))
+          // e3 (Hedron Blade): no words of its own, "Whenever equipped creature becomes blocked …, it gains …": the host the event is about
+          || (!String(e.text || '').trim() && ctx.src && ctx.src.attachedTo === ctx.evt.obj && /^(?:when|whenever) (?:equipped|enchanted) creature [^,]+, it gains\b/i.test(String(ctx.abilityText || '').trim())))) return untargeted([ctx.evt.obj]);   // T219: "The creature gets …" (Trepanation Blade)
     // (T31: "Target creature gets +1/+1 … That creature gets an additional +4/+4 …" (Wild Might): the anaphor of a spell is what the
     // effect before it targeted, below; never the spell itself)
     // T260: no object of its own, words that point back at an earlier step's target (or none, the clause split): that target,
@@ -2658,7 +2662,10 @@ function discardOp(g, e, ctx) {
   // T101: "you may pay {1} and discard a card. If you do, …" (read/discard.js payFirst): only as the asked first step of its may-branch;
   // with too few cards in hand or the mana not there, neither is done (and what follows "if you do" does not happen)
   if (rd.payFirst) {
-    if (ctx.mayPre !== e || rd.form !== 'n' || rd.who !== 'you' || !(rd.n > 0) || rd.f || rd.random || rd.upTo) return skip(g, ctx, 'discard not read: you may pay ' + rd.payFirst + ' and discard (outside its may-branch)');
+    if (rd.payFlat && ctx.mayPre !== e && rd.form === 'n' && rd.who === 'you' && rd.n > 0 && !rd.f && !rd.random && !rd.upTo) {   // e3e415 (read/discard.js payFlat): asked here
+      if (ctx.announcing) return false;
+      if (g.you.hand.length < rd.n || (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'pay ' + rd.payFirst + ' and discard ' + rd.n))) { ctx.prevDid = false; return false; }
+    } else if (ctx.mayPre !== e || rd.form !== 'n' || rd.who !== 'you' || !(rd.n > 0) || rd.f || rd.random || rd.upTo) return skip(g, ctx, 'discard not read: you may pay ' + rd.payFirst + ' and discard (outside its may-branch)');
     if (g.you.hand.length < rd.n) { g.note(`    can't discard ${rd.n}: nothing is paid`); return false; }
     const cost = parseCost(rd.payFirst), plan = g.planPay(cost);
     if (!plan) { g.note(`    can't pay ${rd.payFirst}`); return false; }
@@ -9411,6 +9418,16 @@ const OPS = {
   // P24: what is given, to what and for how long is read once (read/grant_ability.js); this reads `rd` only.
   grant_ability(g, e, ctx) {
     if (e.rdPrep) return prepareSelf(g, ctx);   // K4: "it becomes prepared" (read/keyword.js SPECIAL.prepared)
+    // e3e415 (Cherished Hatchling): '… and whenever you cast a Dinosaur spell this turn, it gains "When this creature enters, …"': a
+    // turn-long watch on this player's casts (g.castGainTurn); each such spell carries the trigger onto the battlefield (Game#cast
+    // stamps obj.castGain, Game's entering applies it)
+    { const ct = /^whenever you cast an? ([a-z]+) spell this turn$/i.exec(String((e.target && e.target.object && e.target.object.text) || '').trim());
+      if (ct && e.granted && e.granted.kind === 'triggered' && Array.isArray(e.sub) && e.sub.length) {
+        if (ctx.announcing) return false;
+        const key = g.turnKey, rec = { a: { kind: 'triggered', trigger: { event: e.granted.event || 'etb', subject: { or_self: true }, controller_scope: 'you' }, effects: e.sub, text: String(e.text || '') }, idx: 'castturn:' + (ctx.src ? ctx.src.id : 0) };
+        (g.castGainTurn = (g.castGainTurn || []).filter(x => x.key === key)).push({ key, sub: ct[1].toLowerCase(), rec, src: cardName(ctx) });
+        g.note(`    this turn, each ${ct[1]} spell cast gains "${String(e.text || '').slice(0, 60)}"`); return true;
+      } }
     const text = e.text || '';
     const rd = GA.of(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
     switch (rd.form) {
@@ -13473,6 +13490,11 @@ const OPS = {
     if (!g.table) return false;                 // a goldfish takes no damage
     const rd = pvRead(e, ctx);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'damage prevention not read: ' + String(rd.unread).slice(0, 80));
+    if (rd.form === 'bump') {   // e3 (Elvish Healer): "prevent the next 2 damage instead": the shield the step before made, raised (read/prevent_damage.js)
+      if (ctx.announcing) return false;
+      const sh = ctx.lastShield; if (!sh || !(sh.left >= 0)) return skip(g, ctx, 'prevent … instead: no shield before it');
+      sh.left = rd.amount; sh.amt = rd.amount; g.note(`    instead, the next ${rd.amount} damage is prevented`); return true;
+    }
     // T92: a spell's "Until end of turn, damage that would reduce your life total to less than 1 reduces it to 1 instead" (Angel's
     // Grace): the floor for this turn (prevent.js floor reads g.floorTurn). Any other standing rule made by a SPELL did nothing and
     // said nothing (a permanent's is read by prevent.js from def.rdPrev): a gap now.
@@ -13521,7 +13543,7 @@ const OPS = {
       if (!ctx.announcing) { if (!it || !legalTarget(g, it, ctx)) return false; sh.fromObj = it.obj; }
     } else if (f.target && f.xN) {
       // e3 (Serene Sunset): "X target creatures": X as paid, chosen as it is cast (the AI: the opponents' strongest); one shield for each still legal
-      const X = Math.max(0, +(ctx.x != null ? ctx.x : (ctx.src && ctx.src.xPaid) || 0) || 0);
+      const X = f.nMax || Math.max(0, +(ctx.x != null ? ctx.x : (ctx.src && ctx.src.xPaid) || 0) || 0);
       const fitsX = o => { const h = o.home || g; return h.isCreature(o) && legalTarget(g, o, ctx); };
       const os = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(fitsX); if (!X || !all.length) return [];
         if (g.isHuman) return (g.pilot.chooseCreatures(g, all, Math.min(X, all.length), 'protect', ctx) || []).slice(0, X);
@@ -13538,10 +13560,10 @@ const OPS = {
       if (!q || !q.opp || !q.opp.game || !playerLegal(g, q, ctx.src)) return false;
       sh.fromPl = q.opp.game;
     } else if (f.target) {
-      const fitsF = o => { const h = o.home || g; return (f.what === 'permanent' || h.isCreature(o)) && pvAdj(h, o, f.adj) && legalTarget(g, o, ctx); };
+      const fitsF = o => { const h = o.home || g; return (f.what === 'permanent' || h.isCreature(o)) && pvAdj(h, o, f.adj) && !(f.ctl === 'you' && h !== g) && legalTarget(g, o, ctx); };
       // (T326 f.except, Terrifying Presence: the one creature whose damage is NOT prevented: the AI's own strongest)
       // (e2 Ria Ivor: a shield that makes tokens for the damage it prevents to players: the AI's own strongest creature that can attack)
-      const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(fitsF), foes = all.filter(x => g.isForeign(x)); if (f.except && !g.isHuman) { const own = all.filter(x => !g.isForeign(x)).sort((a, b) => g.chars(b).power - g.chars(a).power); return own.slice(0, 1); } if (!g.isHuman && rd.then && rd.then.k === 'create_token' && rd.to && rd.to.k === 'players') { const own = all.filter(x => !g.isForeign(x) && !x.tapped && (!x.sick || g.hasKw(x, 'haste'))).sort((a, b) => g.chars(b).power - g.chars(a).power); return own.slice(0, 1); } return g.isHuman ? g.pilot.chooseEnemyTargets(g, all, 1, 'tap', () => all) : (foes.length ? g.pilot.chooseEnemyTargets(g, foes, 1, 'tap') : []).slice(0, 1); });
+      const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(fitsF), foes = all.filter(x => g.isForeign(x)); if (f.ctl === 'you') { const own = all.slice().sort((a, b) => (b.blocking ? 1 : 0) - (a.blocking ? 1 : 0) || g.chars(b).toughness - g.chars(a).toughness); return g.isHuman ? (g.pilot.chooseOwnTargets(g, own, 1, 'protect') || []).slice(0, 1) : own.slice(0, 1); } if (f.except && !g.isHuman) { const own = all.filter(x => !g.isForeign(x)).sort((a, b) => g.chars(b).power - g.chars(a).power); return own.slice(0, 1); } if (!g.isHuman && rd.then && rd.then.k === 'create_token' && rd.to && rd.to.k === 'players') { const own = all.filter(x => !g.isForeign(x) && !x.tapped && (!x.sick || g.hasKw(x, 'haste'))).sort((a, b) => g.chars(b).power - g.chars(a).power); return own.slice(0, 1); } return g.isHuman ? g.pilot.chooseEnemyTargets(g, all, 1, 'tap', () => all) : (foes.length ? g.pilot.chooseEnemyTargets(g, foes, 1, 'tap') : []).slice(0, 1); });
       if (!ctx.announcing) { if (!o) return false; sh.fromObj = o; }
     } else if (f.that) { if (!ctx.announcing) { sh.fromObj = that(); if (!sh.fromObj) return false; } }
     else if (f.chosenSrc) { if (!ctx.announcing) { sh.fromObj = ctx.chosenSrc && ctx.chosenSrc.zone === 'battlefield' ? ctx.chosenSrc : null; if (!sh.fromObj) return false; } }   // trip3 (Desperate Gambit)
@@ -13623,7 +13645,7 @@ const OPS = {
       if (those.length) g.note(`    all damage to ${those.map(o => o.def.name).join(', ')} this turn is prevented`);
       return those.length > 0;
     }
-    PV.add(g, sh);
+    PV.add(g, sh); ctx.lastShield = sh; if (rd.form === 'shield' && sh.toObj && rd.to && rd.to.k === 'target') ctx.last = [sh.toObj];   // (e3 Elvish Healer: "if it's a green creature" after it: the creature shielded)
     const whom = sh.toObj ? ' to ' + sh.toObj.def.name : sh.toPl ? ' to ' + sh.toPl.name : t.k === 'you' ? ' to ' + g.name : '';
     const by = sh.fromObj && sh.fromObj.def ? ' from ' + sh.fromObj.def.name : '';
     g.note(`    ${rd.pool ? 'the next ' + sh.left : rd.once ? 'the next' : 'all'}${rd.combat === true ? ' combat' : rd.combat === false ? ' noncombat' : ''} damage${by}${whom} this turn is ${rd.redirect ? 'dealt to another instead' : rd.mirror ? 'dealt, and that much to its controller' : 'prevented'}`);

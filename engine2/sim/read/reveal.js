@@ -573,6 +573,8 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Vivien, Arkbow Ranger: "You may reveal a creature card you own from outside the game and put it into your hand"): a
   // Commander game has no cards outside the game (as read/search_library.js 'outside', Mastermind's Acquisition): never one
   if (/^reveal an? (?:[a-z]+ )?card you own from outside the game and put it into your hand$/.test(w)) return set('outside', {});
+  // e3 (Aven Soulgazer, Smoke Teller): "Look at target face-down creature": information only, nothing moves (708.6: its controller may always look)
+  if (e.op === 'look_at' && /^look at target face-down creature$/.test(w)) return set('static', { what: 'face_down_look' });
   // T326 (Spy Network): "Look at target player's hand, the top card of that player's library, and any face-down creatures they control":
   // the hand look (the rest is information only, as the hand is: nothing moves)
   // t326 (Kuroki, Thief of Talents): "If they do, look at that player's hand and you may cast a spell from their hand …": the target opponent's
@@ -585,6 +587,8 @@ function classify(e, rd, w0, at, a, def) {
     // T326: "Whenever Zara attacks, look at defending player's hand" (Zara, Renegade Recruiter): the attack's player (effects.js
     // drawSeats 'that': ctx.evt.opp); outside an attack trigger there is no defending player to name
     if (whose === 'defending' && a && a.trigger && a.trigger.event === 'attack') return set('hand', { whose, pub: /reveal/.test(m[2]) });
+    // e3 (Port Inspector): "Whenever this creature becomes blocked, you may look at defending player's hand": the player it attacked (information only)
+    if (whose === 'defending' && a && a.trigger && a.trigger.event === 'becomes_blocked') return set('hand', { whose, pub: false });
     if (!whose || whose === 'defending') return unread(w);
     return set('hand', { whose: whose === 'opp' ? 'aim' : whose, pub: /reveal/.test(m[2]) });
   }
