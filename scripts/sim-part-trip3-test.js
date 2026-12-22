@@ -3881,6 +3881,16 @@ row("Glyph Keeper: embalm {5}{U}{U} from my graveyard makes a white Zombie Sphin
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Lurebound Scarecrow: chooses green beside my Llanowar Elves and stays; once the Elves are gone it is sacrificed', () => {
+  const H = mk({ me: ['Lurebound Scarecrow', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const le = H.put('me:Llanowar Elves'); const s = H.put('me:Lurebound Scarecrow', 'hand'); H.settle();
+  H.cast('me:Lurebound Scarecrow', { pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  check('green chosen; still on the battlefield', s.chosenColor === 'G' && s.zone === 'battlefield', [s.chosenColor, s.zone, H.log(/Scarecrow/, 4)]);
+  g.destroy(le); H.settle();
+  check('sacrificed with no green permanent left', s.zone === 'graveyard', [s.zone, H.log(/Scarecrow|sacrifice/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
