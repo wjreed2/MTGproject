@@ -349,6 +349,9 @@ function readWords(w, e, a, def) {
   // T11: "Change a target of target spell or ability to this creature." (Spellskite): one of its targets becomes this, if this
   // is a legal target for it (115.7d); otherwise nothing changes
   if ((m = /^change a target of target (spell or ability|spell|instant or sorcery spell) to (?:this creature|~)$/.exec(t.split(lc(def && def.name)).join('~')))) return { form: 'retarget', kind: m[1], single: false, may: false, toSelf: true };
+  // e3 (Meddle): "If target spell has only one target and that target is a creature, change that spell's target to another creature.":
+  // a spell with a single target that is a creature; it moves to another creature (effects.js retarget crOnly; the branch is this)
+  if (/^change that spell'?s target to another creature$/.test(t) && a && /^if target spell has only one target and that target is a creature, change that spell'?s target to another creature\.?$/.test(lc(a.text || '').trim())) return { form: 'retarget', kind: 'spell', single: true, may: false, crOnly: true };
   // T175: "Choose a player with the most life or tied for most life." (The Black Gate): chosen as it resolves (not a target)
   if (/^choose a player with the most life or tied for most life$/.test(t)) return { form: 'player_most_life' };
   if ((m = /^for each player, choose a creature with power (\d+) or less that player controls$/.exec(t))) return { form: 'spared', power: +m[1] };

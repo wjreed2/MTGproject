@@ -341,6 +341,14 @@ function read(e, a, def, where, ptext, prev) {
   // T326 (Fishing Pole: a granted '{1}, {T}, Tap Fishing Pole: Put a bait counter on Fishing Pole.'; the data's object "the Equipment
   // granting this ability"): the permanent that grants it (ctx.granter), not the one that has it
   if (!rd.anaphor && obj && /^the (?:equipment|aura|permanent) granting this ability$/i.test(String(obj.text || '').trim())) rd.anaphor = 'granter';
+  // e3 (Kianne, Dean of Substance: "Exile the top card of your library. If it's a land card, put it into your hand. Otherwise, put a study
+  // counter on it."; Imbraham, Dean of Theory: "Exile the top X cards of your library and put a study counter on each of them."): on the
+  // cards that exile took, in exile (effects.js put_counter anaphor 'exiled')
+  if (!rd.anaphor && !(e.target && e.target.n_targets) && (/^\{t\}: exile the top card of your library\. if it'?s an? [a-z]+ card, put it into your hand\. otherwise, put an? [a-z]+ counter on it\.?$/.test(lc(at).trim())
+    || (/^(?:and )?put an? [a-z]+ counter on each of them$/.test(t) && prev && prev.op === 'exile' && prev.zone_from === 'library' && /\bexile the top x cards of your library and put an? [a-z]+ counter on each of them\b/.test(lc(at))))) rd.anaphor = 'exiled';
+  // e3 (Musician): the counter brings "At the beginning of your upkeep, destroy this creature unless you pay {1} for each … counter on
+  // it" with it: a harmful counter, aimed at an opponent's creature (effects.js wideCounterTargets rd.harm)
+  if (obj && e.target && e.target.n_targets && /\. if it doesn'?t have "at the beginning of your upkeep, destroy this creature unless you pay (?:\{\d+\})+ for each [a-z]+ counter on it,?" it gains that ability\.?$/.test(lc(at).trim())) rd.harm = true;
   // e3 (Hankyu: 'Equipped creature has "{T}: Put an aim counter on Hankyu"'; the data's object is the holder's): the counter goes on
   // the Equipment named, the permanent granting the ability (ctx.granter)
   if (!rd.anaphor && obj && obj.or_self && a && a.kind === 'static' && def && def.name && /^equipped creature has "/.test(lc(at))
@@ -530,6 +538,9 @@ function read(e, a, def, where, ptext, prev) {
   else if (!t && !obj && prev && prev.op === 'create_token' && ptext && /\bcreate [^.]*\btokens?\b[^.]*\band put [^.]*\bcounters? on (?:it|them|that token|those tokens|each of them)\b/.test(lc(norm(ptext))) && !/\btarget\b/.test(lc(norm(ptext)))) rd.anaphor = 'made';
   // T22: "Return target creature card … to the battlefield. Put a flying counter on it." (Call a Surprise Witness): the card the
   // return just before it put onto the battlefield (ctx.last), not a target (the data files "it" as a filter of its own)
+  // e3 (Kianne, Dean of Substance): "Create a 0/0 … token. Put a +1/+1 counter on it for each …" with no words of its own and no object:
+  // the token the create_token before it made
+  if (!rd.anaphor && !t && !obj && !ptext && prev && prev.op === 'create_token' && /\btokens?\. put an? [^.]*?counters? on it for each\b/.test(lc(at))) rd.anaphor = 'made';
   if (prev && prev.op === 'reanimate' && !obj && !t && !ptext && /\bput an? (?:[+\-0-9\/]+|loyalty) counter or an? (?:[+\-0-9\/]+|loyalty) counter on it\b/.test(aw)) rd.anaphor = 'returned';   // T185 (Elspeth Conquers Death III)
   if (prev && prev.op === 'reanimate' && obj && /^(?:it|that creature)$/i.test(String(obj.text || '').trim()) && !/\btarget\b/.test(t) && /\bcounters? on (?:it|that creature)\b/.test(t || lc(norm(ptext)) || aw)) rd.anaphor = 'returned';
   // T186: no words, no target and no sentence of its own, in an ability with ONE target ("Gain control of target creature. It becomes a
@@ -577,6 +588,9 @@ function read(e, a, def, where, ptext, prev) {
   // T326 (Nils, Discipline Enforcer): "for each player, put a +1/+1 counter on up to one target creature that player controls": one
   // target among each player's creatures, each its own choice, yours too (115.1; effects.js put_counter 'per_player_target')
   if (who === 'each_player' && obj && e.target.up_to && /^for each player, up to one target creature that player controls$/.test(lc(obj.text || '')) && /(?:^|, )for each player, put an? [^ ]+ counter on up to one target creature that player controls\.?$/.test(lc(at).trim())) { rd.form = 'per_player_target'; rd.upTo = true; rd.ownQual = true; rd.n = 1; return rd; }
+  // e3 (Turf War): "for each player, put a contested counter on target land that player controls": one target land of each player's,
+  // yours too (the same form, rd.land)
+  if (who === 'each_player' && /^for each player, put an? [a-z+\/0-9-]+ counter on target land that player controls$/.test(t)) { rd.form = 'per_player_target'; rd.land = true; rd.ownQual = true; rd.n = 1; return rd; }
   // ── "target player puts … on each creature they control" / "each creature target player controls" ──
   if (who === 'target_player' && obj && obj.all) rd.eachPlayer = true;
   if (/\bup to\b/.test(t) || (obj && e.target.up_to)) rd.upTo = true;

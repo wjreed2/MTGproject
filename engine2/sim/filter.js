@@ -1588,6 +1588,8 @@ function ownAmount(g, r, ctx) {
   // T47: a sum of two parts (read/amount.js sumPart), each counted as its own amount
   if (r.what === 'sum') { if (r.unread) return null; let k = 0; for (const [i, p] of r.parts.entries()) { const v = ownAmount(g, p, ctx); if (v == null) return null; k = r.agg === 'max' ? (i ? Math.max(k, v) : v) : k + (r.neg && r.neg[i] ? -v : v); } return k; }   // (T310 agg 'max': 'whichever is greater')   // (T79 neg: '<count> minus <count>')
   // T47: the distinct values among permanents (ppFamily nouns): mana values, powers, colours, card types, basic land types
+  // e3 (Kianne): the different mana values among the nonland cards you own in exile with that kind of counter on them
+  if (r.what === 'count' && r.count === 'exile_ctr_mv') return new Set(g.you.exile.filter(o => !o.def.isLand && ((o.counters || {})[r.kind] || 0) > 0 && !(o.home && o.home !== g)).map(o => o.def.mv || 0)).size;
   if (r.what === 'count' && r.count === 'distinct') {
     let h = g; if (r.who !== 'you') { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; }
     if (!h) return null;
@@ -2470,7 +2472,9 @@ function evalRd(g, rd, ctx, src) {
       if (ctx) ctx.helixOther = other || null;
       return !!other;
     }
-    case 'gy_tax_rider': return false;   // c5c34c (Mavinda: the rider is the cast's, Game#spellCost gyTaxUnlessOwn)
+    case 'gy_tax_rider': return false;
+    case 'retarget_cr': return true;
+    case 'grant_new': return true;   // e3 (Musician): the grant's own check (effects.js grant_ability onlyNew)   // e3 (Meddle): the retarget step's own (effects.js crOnly: only such a spell, only to a creature)   // c5c34c (Mavinda: the rider is the cast's, Game#spellCost gyTaxUnlessOwn)
     case 'exiled_way_n': return !!ctx && (ctx.exiledWayN || 0) >= rd.n;   // c5c34c (Portent of Calamity)
     case 'exiled_n': { if (!src) return undefined; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src).length >= rd.n; }
     case 'host_tapped': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; return rd.neg ? !h.tapped : !!h.tapped; }
@@ -3239,6 +3243,8 @@ function evalRd(g, rd, ctx, src) {
       const h = p ? (p.game || (p.you ? p : null)) : (rd.spells0 && myTurn(g) ? g : null);   // (P33d Impatience: "each player's end step" on your own turn is about you)
       if (!h) return false;                                  // no player the trigger is about: nothing to be true of
       if (rd.is === 'monarch') return !!h.you.monarch;
+      // e3 (Turf War): a land of that player's with that kind of counter
+      if (rd.landCtr) return h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand && ((o.counters || {})[rd.landCtr] || 0) > 0);
       if (rd.spells0) return ((rd.creature ? h.you.creatureSpellsThisTurn : h.you.spellsThisTurn) || 0) === 0;   // (c5: Predatory Advantage, creature spells)   // P33d (Impatience)
       if (rd.lostLt != null) return h.lostThisTurn() < rd.lostLt;
       if (rd.lostAny) return h.lostThisTurn() > 0;   // T326 (Thought-Stalker Warlock)   // T191: "if that player lost less than 8 life this turn" (Lolth's emblem)

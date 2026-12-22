@@ -4547,6 +4547,74 @@ row('Hostility: a spell of yours that would deal damage to an opponent is preven
   H.settle();
   check('Hostility: damage to a creature is dealt as usual', hg.zone === 'graveyard' && g.bf.filter(o => o.isToken).length === 3, [hg.zone, g.bf.filter(o => o.isToken).length]);
 });
+row('Turf War: a contested counter on a land of each player; a creature that hits a player takes one of that player\'s contested lands, untapped', () => {
+  const H = mk({ me: ['Turf War', 'Hill Giant', 'Mountain'], op: ['Forest'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const ml = g.you.library.find(o => o.def.name === 'Mountain'), fl = og.you.library.find(o => o.def.name === 'Forest');
+  g.move(ml, 'battlefield'); og.move(fl, 'battlefield'); H.put('me:Hill Giant');
+  H.put('me:Turf War'); H.settle();
+  check('Turf War: a contested counter on a land of each player', ((ml.counters || {}).contested || 0) === 1 && ((fl.counters || {}).contested || 0) === 1, [ml.counters, fl.counters]);
+  fl.tapped = true;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  const mine = g.bf.find(o => o === fl || (o.stolen && o.stolen.card === fl));
+  check('Turf War: the Giant\'s controller gains control of the Forest, untapped', !!mine && !og.bf.includes(fl) && !mine.tapped, [!!mine, og.bf.includes(fl), mine && mine.tapped, H.log(/Turf War|Forest|contested/, 6)]);
+});
+row('Meddle: op\'s Lightning Bolt at my Gray Ogre moves to another creature; a Bolt at me (a player) stays', () => {
+  for (const atCr of [true, false]) {
+    const H = mk({ me: ['Meddle', 'Gray Ogre'], op: ['Lightning Bolt', 'Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+    const go = H.put('me:Gray Ogre'), hg = H.put('op:Hill Giant'); const life = g.you.life;
+    H.t.running = true; H.cast('op:Lightning Bolt', { pool: ['R'], aim: atCr ? go : 'player:me', hold: true, keepTurn: true });
+    H.cast('me:Meddle', { pool: ['U', 'U'], hold: true, keepTurn: true });
+    H.t.running = false; H.settle();
+    if (atCr) check('Meddle: the Bolt goes to the Hill Giant, the Ogre lives', go.zone === 'battlefield' && hg.zone === 'graveyard', [go.zone, hg.zone, H.log(/Meddle|Bolt|target/, 8)]);
+    else check('Meddle: a Bolt aimed at a player is not changed', g.you.life === life - 3 && go.zone === 'battlefield' && hg.zone === 'battlefield', [g.you.life, life, go.zone, hg.zone, H.log(/Meddle|Bolt|target/, 8)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row('Musician: music counters on the target creature, which gains its upkeep destroy-unless-you-pay ability once; unpaid, it is destroyed', () => {
+  const H = mk({ me: ['Musician'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  const mu = H.put('me:Musician'), hg = H.put('op:Hill Giant');
+  H.activate('me:Musician', 0, { aim: hg }); mu.tapped = false;
+  H.activate('me:Musician', 0, { aim: hg });
+  const gained = (hg.gained || []).filter(x => x.event === 'upkeep');
+  check('Musician: two music counters, the ability gained once', ((hg.counters || {}).music || 0) === 2 && gained.length === 1, [hg.counters, gained.length, H.log(/Musician|Hill Giant/, 6)]);
+  H.turn('op', {});
+  check('Musician: at its upkeep, unpaid, the Hill Giant is destroyed', hg.zone === 'graveyard', [hg.zone, H.log(/Hill Giant|music|destroy/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Cloak and Dagger, Entwined: exiles a nonland card from the opponent\'s hand or their chosen creature until it leaves; it comes back then', () => {
+  const H = mk({ me: ['Cloak and Dagger, Entwined'], op: ['Hill Giant', 'Lightning Bolt'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  const hg = H.put('op:Hill Giant'), lb = H.put('op:Lightning Bolt', 'hand');
+  const cd = H.put('me:Cloak and Dagger, Entwined'); H.settle();
+  const gone = [hg, lb].filter(o => o.zone === 'exile');
+  check('Cloak and Dagger, Entwined: one of the two is exiled', gone.length === 1, [hg.zone, lb.zone, H.log(/Cloak|exile|reveal/, 6)]);
+  g.move(cd, 'graveyard'); H.settle();
+  check('Cloak and Dagger, Entwined: it returns when Cloak and Dagger leave', gone.length === 1 && gone[0].zone === (gone[0] === hg ? 'battlefield' : 'hand'), [hg.zone, lb.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Kianne // Imbraham: Kianne exiles the top card (a land to hand, else a study counter); the Fractal counts mana values; Imbraham exiles X with study counters and may take one back', () => {
+  const N = 'Kianne, Dean of Substance // Imbraham, Dean of Theory';
+  const H = mk({ me: [N, 'Hill Giant', 'Forest', 'Gray Ogre', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const fo = g.you.library.find(o => o.def.name === 'Forest'), hg = H.put('me:Hill Giant', 'library');
+  g.you.library.splice(g.you.library.indexOf(fo), 1); g.you.library.splice(1, 0, fo);
+  const ki = H.put('me:' + N);
+  H.activate('me:' + N, 0, {}); H.settle();
+  check('Kianne: the nonland card is exiled with a study counter', hg.zone === 'exile' && (hg.counters || {}).study === 1, [hg.zone, hg.counters, H.log(/Kianne|exile|study/, 5)]);
+  ki.tapped = false; H.activate('me:' + N, 0, {}); H.settle();
+  check('Kianne: the land goes to hand', fo.zone === 'hand', [fo.zone, g.you.library.slice(0, 2).map(o => o.def.name)]);
+  H.activate('me:' + N, 1, { pool: ['G', 'C', 'C', 'C', 'C'] }); H.settle();
+  const fr = g.bf.find(o => o.isToken && /Fractal/.test(o.def.name));
+  check('Kianne: the Fractal gets one +1/+1 counter (one mana value)', !!fr && (fr.counters || {})['+1/+1'] === 1, fr && fr.counters);
+  const H2 = mk({ me: [N, 'Gray Ogre', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards }); const g2 = H2.G('me');
+  const go = H2.put('me:Gray Ogre', 'library'), lb = H2.put('me:Lightning Bolt', 'library');
+  const im = H2.cast('me:' + N, { mode: 'back' }); H2.settle();
+  check('Imbraham: the back face is on the battlefield', !!im && im.zone === 'battlefield' && /Imbraham/.test(im.def.name), im && [im.zone, im.def.name]);
+  if (im) im.sick = false;
+  if (im) { const rec = im.def.activated[0]; for (const m of ['U', 'U', 'C', 'C']) g2.you.pool.push(m); const info = g2.activatable(im, rec, 2); if (info) { info.x = 2; g2.activate(im, rec, info); } g2.you.pool.length = 0; H2.settle(); }
+  const ex = [go, lb].filter(o => o.zone === 'exile'), inHand = [go, lb].filter(o => o.zone === 'hand');
+  check('Imbraham: two cards exiled with study counters, one of them put into hand', ex.length === 1 && inHand.length === 1 && (ex[0].counters || {}).study === 1, [go.zone, lb.zone, go.counters, lb.counters, H2.log(/Imbraham|exile|study|hand/, 6)]);
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
