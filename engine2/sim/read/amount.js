@@ -448,7 +448,8 @@ function family(s) {
   // T25: "the number of differently named lands you control" (All-Fates Scroll; K5's strange new worlds): the distinct names among
   // your lands (filter.js quantity, the data's of.text 'differently named lands you control')
   if (/^(?:the number of |for each )?differently named lands you control$/.test(s)) return { what: 'count', count: 'namedLands', whose: 'you', t25: true };
-  if (/^(?:the number of |for each )?differently named tokens you control$/.test(s)) return { what: 'count', count: 'namedTokens', whose: 'you' };   // c5c34c (Neriv, Crackling Vanguard: filter.js quantity)
+  if (/^(?:the number of |for each )?differently named tokens you control$/.test(s)) return { what: 'count', count: 'namedTokens', whose: 'you' };
+  if ((m = /^(?:the number of |for each )?differently named (artifact|creature|enchantment) tokens you control$/.exec(s))) return { what: 'count', count: 'namedTokens', whose: 'you', kind: m[1] };   // c5c34c (Sandsteppe War Riders: filter.js)   // c5c34c (Neriv, Crackling Vanguard: filter.js quantity)
   // T22: 'the number of counters it had on it' (Felisa: "whenever a nontoken creature you control dies"): the dies event's
   // creature as it last existed (608.2h; Game#move lastCounters), every kind
   // (T181: "if it had one or more counters on it, you may put that number of +1/+1 counters on target creature", Yuna, Grand
@@ -951,6 +952,8 @@ function moreFamily(s) {
   // T139: 'for each time Spell Contortion was kicked' (its own name): the spell's kicks, as 'for each time it was kicked'
   // T326 batch E (Zethi, Arcane Blademaster): "X is the number of times Zethi was kicked": the same count
   if ((m = /^the number of times ([a-z0-9][a-z0-9 ,'-]*) was kicked$/.exec(s)) && (m[1] === 'it' || !PRONOUN_OR_GROUP.test(m[1]))) return { what: 'kicked' };
+  // c5c34c (Batroc the Leaper: "a +1/+1 counter on him for each time he was kicked", the data's formula 'each time he was kicked')
+  if ((m = /^each time (he|she|it|they) (?:was|were) kicked$/.exec(s))) return { what: 'kicked' };
   if ((m = /^for each time ([a-z0-9][a-z0-9 ,'-]*) was kicked$/.exec(s)) && (m[1] === 'it' || !PRONOUN_OR_GROUP.test(m[1]))) return { what: 'kicked' };
   // T139: 'the number of attacking Zombies' (Varina: "whenever you attack with one or more Zombies"): attacking ones of that noun
   if ((m = /^(?:for each|the number of) (attacking [a-z ]+)$/.exec(s))) { PP_SUBS = PP_SUBS || new Set(require('../subtypes.json')); const nn = ppNoun(m[1].split(' ').map(w => (PP_SUBS.has(w.replace(/s$/, '')) ? w.replace(/s$/, '') : w)).join(' '));   /* ('zombies': ppNoun would make it 'zomby') */ if (nn && !nn.kw && !nn.alts) return { what: 'count', count: 'pp', zone: 'battlefield', who: 'all', noun: m[1], nn }; }
