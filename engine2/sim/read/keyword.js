@@ -1847,7 +1847,10 @@ for (const name of Object.keys(MANIFEST_KW)) {
 DONE.push('assimilate');
 SPECIAL.assimilate = (def) => {
   const RA = require('./reanimate');
-  const has = (effs, a) => (effs || []).some(e => e && ((e.op === 'reanimate' || e.op === 'return_from_gy') && (RA.read(e, a, def) || {}).assimilate || ['sub', 'then', 'else'].some(k => e[k] && has([].concat(e[k]), a))));
+  // (e3 Gift of Perfection: a reveal that assimilates one of the cards it found, read/reveal.js 'opp_until_assim'; The Best of Both
+  // Worlds: a control change that assimilates its target, read/gain_control.js rd.borg)
+  const RV = require('./reveal');
+  const has = (effs, a) => (effs || []).some(e => e && ((e.op === 'reanimate' || e.op === 'return_from_gy') && (RA.read(e, a, def) || {}).assimilate || (e.op === 'reveal' && (RV.read(e, a, def) || {}).form === 'opp_until_assim') || (e.op === 'gain_control' && (require('./gain_control').read(e, a, def) || {}).borg) || ['sub', 'then', 'else'].some(k => e[k] && has([].concat(e[k]), a))));
   let n = 0;
   for (const a of (def.abilities || []).concat(def.spell ? [def.spell] : [])) {
     const t = String(a.text || '').replace(/\([^)]*\)/g, ' ').toLowerCase();

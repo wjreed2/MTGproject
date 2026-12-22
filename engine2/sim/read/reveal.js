@@ -169,6 +169,15 @@ function read(e, a, def, cl) {
       const effs = (a && a.effects) || [], i = effs.indexOf(e), rest = effs.slice(i + 1);
       if (rest.length && rest.every(x => x && (x.op === 'draw' || x.op === 'mill'))) { for (const x of rest) claim(x);
         rd.form = 'piles_down'; rd.who = 'opp_picks'; rd.n = ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 })[pm[1]] || +pm[1]; return rd; } } }
+  // e3 (Phyrexian Portal): "If your library has ten or more cards in it, target opponent looks at the top ten cards of your library and
+  // separates them into two face-down piles. Exile one of those piles. Search the other pile for a card, put it into your hand, then
+  // shuffle the rest of that pile into your library.": all of it (effects.js look_at 'portal'; the library-size condition is checked
+  // there); the exile and the search are its words
+  if (e.op === 'look_at' && /^target opponent looks at the top ten cards of your library and separates them into two face-down piles$/.test(words) && /^(?:\{[^}]+\}: )?if your library has ten or more cards in it, target opponent looks at the top ten cards of your library and separates them into two face-down piles\. exile one of those piles\. search the other pile for a card, put it into your hand, then shuffle the rest of that pile into your library\.?$/.test(lc((a && a.text) || '').trim()) && e.target && e.target.who === 'target_opponent') {
+    const L = listOf(a && a.effects, []), i = L.indexOf(e);
+    if (i >= 0) for (const x of L.slice(i + 1)) if (x && (x.op === 'exile' || x.op === 'search_library')) claim(x);
+    rd.form = 'portal'; rd.pub = false; rd.n = 10; rd.condRead = true; return rd;
+  }
   // T326 (Fortune's Favor): "Target opponent looks at the top four cards of your library and separates them into a face-down pile and a
   // face-up pile. Put one pile into your hand and the other into your graveyard.": Sauron's Ransom's piles with a target opponent
   // (effects.js downPiles 'target_opponent', chosenPlayer); the hand and graveyard steps after it are its words (claimed)
@@ -712,6 +721,14 @@ function classify(e, rd, w0, at, a, def) {
       if (!['aim', 'that', 'owner'].includes(whose) || !A || A.unread || i < 0 || n1 !== 'exile that card, then that player shuffles') return unread(w);
       claim(L[i + 1]);
       return set('until', { whose, find: { alts: RSL.descOf('card').alts, mv: { op: '=', amt: q } }, want: 1, pub: true, hitTo: 'exile', rest: 'shuffle' }); } }
+  // e3 (Gift of Perfection): "Each opponent reveals cards from the top of their library until they reveal a creature card. Assimilate
+  // one of the creature cards revealed this way. Then each opponent puts the other cards they revealed this way on the bottom of their
+  // library in a random order.": all of it (effects.js reveal 'opp_until_assim'); the assimilate, its counter and the tuck are its words
+  if (/^each opponent reveals cards from the top of their library until they reveal a creature card$/.test(w) && /^each opponent reveals cards from the top of their library until they reveal a creature card\. assimilate one of the creature cards revealed this way\. then each opponent puts the other cards they revealed this way on the bottom of their library in a random order\.?(?: \(|$)/.test(lc((a && a.text) || '').trim())) {
+    const L = listOf(a && a.effects, []), i = L.indexOf(e);
+    if (i >= 0) for (const x of L.slice(i + 1)) if (x && (x.op === 'gain_control' || x.op === 'put_counter' || x.op === 'tuck')) claim(x);
+    return set('opp_until_assim', { pub: true });
+  }
   // T326 (Shape Anew): "The controller of target artifact sacrifices it, then reveals cards … until they reveal an artifact card": the
   // subject is the sacrifice's ("its controller": the target's)
   if (/^reveals cards from the top of their library until they reveal an? [a-z]+ card$/.test(w)) { const L = listOf(a && a.effects, []), i = L.indexOf(e), pv = i > 0 ? L[i - 1] : null;

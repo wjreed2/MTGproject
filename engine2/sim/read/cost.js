@@ -847,6 +847,11 @@ function readReduction(e, a, def) {
   // T326 (The Face of Boe): "If you do, pay its suspend cost rather than its mana cost." after "You may cast a spell with suspend from
   // your hand": the cast-now's own alternative cost (read/play_from_zone.js pool 'hand_suspend')
   if (a.kind === 'activated' && /^if you do, pay its suspend cost rather than its mana cost\.?$/i.test(trim(text)) && (a.effects || []).some(x => x && x.op === 'play_from_zone' && (z => z && z.form === 'cast_now' && z.pool === 'hand_suspend')(require('./play_from_zone').read(x, a, def)))) return { scope: 'ability', by: 'play_from_zone' };
+  // t326 (Will Kenrith −2): "Until your next turn, instant, sorcery, and planeswalker spells that player casts cost {2} less to cast." after
+  // "Target player draws two cards.": that player's spells of those types, until your next turn (effects.js cost_reduction tillNext)
+  { const q = /(?:^|[.:\u2014]\s*)until your next turn, ([a-z, ]+?) spells that player casts cost \{(\d+)\} less to cast\.?$/i.exec(trim(at));
+    const ks = q ? q[1].split(/,\s*(?:and |or )?|\s+(?:and|or)\s+/).map(x => x.trim()).filter(Boolean) : [];
+    if (q && !text && e.duration === 'until_your_next_turn' && e.target && e.target.who === 'target_player' && ks.length && ks.every(k => SPELL_TYPES.includes(k))) return { scope: 'turn', n: +q[2], kinds: ks, tillNext: true }; }
   if (a.kind === 'activated' || a.kind === 'mana') return /this ability costs/i.test(both) || !text ? { scope: 'ability', by: 'activated' } : { unread: 'reduction in an activated ability: ' + (text || at).slice(0, 160) };
   // c5c34c (Spellweaver Helix): "If you do, you may cast the copy without paying its mana cost.": the copy's own free cast (read/copy_spell.js helix)
   if (a.kind === 'triggered' && /^you may cast the copy without paying its mana cost\.?$/i.test(trim(text)) && /^whenever a player casts a card, if it has the same name as one of the cards exiled with this artifact, you may copy the other\. if you do, you may cast the copy without paying its mana cost\.?$/i.test(lc(at).trim())) return { scope: 'by', by: 'copy_spell' };
@@ -919,7 +924,7 @@ function readReduction(e, a, def) {
     // stack; effects.js counterFits)
     const ts = !ti && e.condition && /^if it targets a spell or ability that targets a creature you control with power (\d+) or greater\.?$/i.exec(String(e.condition.text || '').trim());
     if (ts) { out.targetIf = { stackPower: +ts[1] }; out.condRead = true; }   // (the condition is this reading's: not asked again as the spell resolves)
-    else if (ti) out.targetIf = ti[1].toLowerCase();
+    else if (ti) { out.targetIf = ti[1].toLowerCase(); out.condRead = true; }   // (trip3, Run Behind: the condition is the cut's, not asked again as the spell resolves)
     else if (!ts && tAim && !tAim.self && !tAim.host) { out.targetIf = { aim: tAim }; if (!condRead(e.condition)) out.condRead = true; }   // (T312: a condition only this reading owns is not asked again as the spell resolves)
     else if (!ts && e.condition && e.condition.text && !/for each|where x is/i.test(e.condition.text)) { out.cond = e.condition; if (!condRead(e.condition)) return { unread: 'cost reduction condition: ' + e.condition.text.slice(0, 120) }; }
     const per = /^\s*\{(\d+)\} less[^.]*for each/i.exec((e.n && e.n.formula) || '');

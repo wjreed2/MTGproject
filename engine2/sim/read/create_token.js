@@ -352,12 +352,16 @@ function read(e, a, def, where, ptext, prev, effs) {
   // eachMay asks them; ctx.madeBy records who did, for "each opponent who doesn't" and "the number of opponents who
   // investigated this way")
   if ((e.target && e.target.who) === 'each_opponent' && /^each opponent may investigate\.?$/i.test(String(e.text || '').trim())) rd.eachMay = 'investigate';
+  // trip3 (Zagorka, Mother of Sanctum): "each player may create a tapped land token named Sanctum …. Each opponent who does can't
+  // attack you during their next turn": each other player's choice (ctx.madeBy, effects.js restriction 'vow' madeBy), and tapped
+  if (/^each player may create a tapped land token named [a-z' ,-]+$/i.test(String(e.text || '').trim())) { rd.eachMay = 'create a ' + String(e.text).trim().replace(/^each player may create a /i, ''); rd.mayTapped = true; }
   // ── tapped / tapped and attacking ──
   // (e2 Season of the Bold: "{P} — Create a tapped Treasure token.": a Season's pawprint mode, its words after the dash)
   const sentence = String(own || pw).replace(/^(?:\{p\})+ — /, '').replace(/^choose target (?:player|opponent)\. /, '').replace(/^when(?:ever)? [^,]+, (?=(?:you )?creates? )/, '');   // (e2 King of the Oathbreakers: the ability's sentence with its trigger head)   // (T326: Wreck Hunter's folded "choose target player.", effects.js handCountKey)
   if (/\btapped and attacking\b/.test(sentence + ' ' + ab)) { rd.tapped = true; rd.attacking = /\bfor each opponent\b/.test(sentence) ? 'each_opp' : 'src'; }
   else if (/^(?:then )?(?:you )?creates? (?:an? |\w+ |a number of |that many |x )?tapped\b|\btokens? (?:that are|that'?s) tapped\b/.test(sentence) || /^(?:then )?(?:target opponent|each opponent|each player|its controller|that player|they) creates? (?:an? |\w+ )?tapped\b/.test(sentence)) rd.tapped = true;
   else if (tok && tok.tapped) rd.tapped = true;
+  else if (rd.mayTapped) rd.tapped = true;
   else if (/^(?:enters )?tapped\.?$/.test(String(ab || '').trim())) rd.tapped = true;
   // T139: "tapped" held only in the amount's words ("Create a tapped Powerstone token." on its own line, Gix's Caress: n.formula
   // 'a tapped Powerstone token', no sentence of its own): it entered untapped

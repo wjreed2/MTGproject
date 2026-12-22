@@ -1817,7 +1817,7 @@ function finishDef(def) {
       const rz = require('./read/activated').read(a, def);
       if (rz.zone === 'hand') { def.handAbilities.push(rec); return; }
       if (rz.zone === 'exile') { rec.gyKeep = true; (def.exileAbilities = def.exileAbilities || []).push(rec); return; }   // T3 (Torrent Elemental; only on a card that has one)
-      if (rz.zone === 'graveyard' || rz.zone === 'command') { if (rz.gyKeep) rec.gyKeep = true; if (rz.gyExileKinds) rec.gyExileKinds = rz.gyExileKinds; (rz.zone === 'command' ? def.cmdAbilities : def.gyAbilities).push(rec); return; }
+      if (rz.zone === 'graveyard' || rz.zone === 'command') { if (rz.gyKeep) rec.gyKeep = true; if (rz.gyExileKinds) rec.gyExileKinds = rz.gyExileKinds; if (rz.gyExileN) rec.gyExileN = rz.gyExileN; (rz.zone === 'command' ? def.cmdAbilities : def.gyAbilities).push(rec); return; }
     }
     // T249 (Clamavus: "Each creature you control gets +1/+1 for each +1/+1 counter on it", its "for each …" filed as the pump's
     // condition): the amount's own words (read/pump.js rd.n counts them), not a true / false
@@ -3181,6 +3181,9 @@ function tokenAbilities(text, name) {
   // colours whose resolution also gains life (the data's own shape for the same words on a land: add_mana "{R} or {G}", gain_life)
   take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): add (\{[WUBRG]\} or \{[WUBRG]\})\. you gain (\d+) life\.?/i, m => ({ kind: 'mana', cost: cost(m[1]),
     effects: [{ op: 'add_mana', mana: m[2].toUpperCase(), target: you }, { op: 'gain_life', n: { kind: 'fixed', value: +m[3] }, target: you }] }));
+  // trip3 (Woodwork Prodigy // Soul Tether's Heartwood): "{T}: Add {R} or {G}.": one of two colours (the data's own shape for a land)
+  take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): add (\{[WUBRGC]\} or \{[WUBRGC]\})\.?(?=\s|$)/i, m => ({ kind: 'mana', cost: cost(m[1]),
+    effects: [{ op: 'add_mana', mana: m[2].toUpperCase(), target: you }] }));
   // mana: "{T}: Add {C}." / "Sacrifice this token: Add {C}." / "{T}, Sacrifice this token: Add three mana of any one color."
   take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact|creature))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact|creature)))*): add ((?:\{[^}]+\})+|(?:one|two|three) mana of any (?:one )?color)\.?( this mana can'?t be spent to cast a nonartifact spell\.?| spend this mana only to [^.]+\.?)?/i, m => {
     const any = /any/.test(m[2]), n = any ? NUM[m[2].split(' ')[0].toLowerCase()] : 1;

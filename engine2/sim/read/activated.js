@@ -544,7 +544,9 @@ function readWith(a, line, selfName) {
       // T291: "Tap three untapped Clerics you control: Return this card from your graveyard to your hand" (Gangrenous Goliath,
       // Otharri, Deathless Ancient): the creatures tapped are on the battlefield; the ability works from the graveyard
       const tapOthers = rd.parts.some(p => p.k === 'tap_others');
-      if (!o || m || sacOther || blightOnly || tapOthers) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); }
+      // trip3 (Despoiler of Souls): "Exile two other creature cards from your graveyard": that many of that kind, never this card
+      const mN = /^exile (two|three|four|five|six|seven) (?:other )?([a-z]+(?: or [a-z]+)?) cards from your graveyard$/.exec(o);   // (trip3 Salvage Titan: "three artifact cards", this card not among them)
+      if (!o || m || mN || sacOther || blightOnly || tapOthers) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); if (mN) { rd.gyExileKinds = mN[2].split(/\s+or\s+/); rd.gyExileN = ['two', 'three', 'four', 'five', 'six', 'seven'].indexOf(mN[1]) + 2; } }
     }
     else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'command' && e.target && e.target.object && e.target.object.or_self)) { rd.zone = 'command'; rd.gyKeep = true; }
     else if (a.emblemAct) { rd.zone = 'command'; rd.gyKeep = true; }   // trip3 (Karn, Living Legacy): an emblem's activated ability works from the command zone (Game#addEmblem cmdAbilities)
@@ -573,6 +575,9 @@ function readWith(a, line, selfName) {
     // T263: "Sacrifice one or more artifacts" (Radiant Lotus): any number from 1 (602.2b: chosen as it is paid), this one too when it is
     // of that kind; sac_x with oneOrMore (Game#activate passes them as ctx.removedAll: "for each artifact sacrificed this way")
     else if (c.sacrifice && /^one or more (artifact|creature|land|enchantment|permanent)s$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) rd.parts.push({ k: 'sac_x', kind: /^one or more ([a-z]+)s$/i.exec(String(c.sacrifice.text).trim())[1].toLowerCase(), oneOrMore: true });
+    // t326 (Krav, the Unredeemed): "{B}, Sacrifice X creatures:" filed as the sacrifice's own text: sac_x (X chosen as it is paid,
+    // Game#activatable sacX), as the same words in the cost's free text are
+    else if (c.sacrifice && /^sacrifice x (artifact|creature|land|enchantment|permanent)s$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) rd.parts.push({ k: 'sac_x', kind: /^sacrifice x ([a-z]+)s$/i.exec(String(c.sacrifice.text).trim())[1].toLowerCase() });
     // T326: "Sacrifice up to three permanents" (Baba Lysaga, Night Witch): any number from 0 to that many, this one too (sac_x upTo;
     // Game#activate passes them as ctx.sacrificedAll)
     else if (c.sacrifice && /^up to (two|three|four|five) (artifact|creature|land|enchantment|permanent)s$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) { const um = /^up to (\w+) ([a-z]+)s$/i.exec(String(c.sacrifice.text).trim()); rd.parts.push({ k: 'sac_x', kind: um[2].toLowerCase(), upTo: num(um[1]) }); }

@@ -166,8 +166,10 @@ function interpretText(text) {
         eat(/\b(?:that |which )?(?:blocking or blocked by|blocked or (?:was|were) blocked by) (?:this creature|it|~|a legendary creature|[a-z][a-z' ,-]*?)(?: this turn)?$/g, (g, o, src) => {
           if (now && !inCombat(g, o)) return false;
           // a name: the source's own (Cromat); any other name is not read
-          if (!/^(?:this creature|it|~|a legendary creature)$/.test(who) && !(src && (lc(src.def.name) === who || lc(src.def.name).split(',')[0] === who))) { if (src) g.skip(src.def.frontName || src.def.name, 'filter: blocked by ' + who); return false; }
-          return paired(g, o).some(x => who === 'a legendary creature' ? !!x.def.isLegendary : x === src); }); } }
+          // trip3 (Time to Reflect): "a Zombie": a creature of that subtype
+          const subM = /^an? ([a-z]+)$/.exec(who), sub = subM && subM[1] !== 'legendary' && subM[1] !== 'creature' ? subM[1] : null;
+          if (!sub && !/^(?:this creature|it|~|a legendary creature)$/.test(who) && !(src && (lc(src.def.name) === who || lc(src.def.name).split(',')[0] === who))) { if (src) g.skip(src.def.frontName || src.def.name, 'filter: blocked by ' + who); return false; }
+          return paired(g, o).some(x => sub ? hasSub(x.home || g, x, sub) : who === 'a legendary creature' ? !!x.def.isLegendary : x === src); }); } }
     eat(/\b(?:that |which )?blocked or (?:was|were) blocked this turn\b/g, (g, o) => paired(g, o).length > 0);
     // T326 (Urza's Engine): "attacking creatures banded with this creature": the band it attacks in this combat (Game#bandOf)
     eat(/\bbanded with (?:this creature|~)$/g, (g, o, src) => { if (!src || !o.attacking) return false; const sg = src.home || g, b = sg.bandOf ? sg.bandOf(src) : null; return !!b && b.includes(o); });
@@ -562,6 +564,10 @@ function interpretText(text) {
   eat(/\battacking or blocking\b/g, (g, o) => !!o.attacking || (!!o.blocking && !!g.table && !!g.table.active && o.blocking === g.table.active.turnKey && !!g.table.active.combat));
   // T158: "target unblocked attacking creature" (Curtain of Light, Trap Runner): an attacker with no block-map entry (509.1h)
   eat(/\bunblocked attacking\b/g, (g, o) => { const h = o.home || g; return !!o.attacking && !(h.combat && h.combat.blocked && h.combat.blocked.has(o)); });
+  // trip3 (Gossamer Chains): "target unblocked creature": an attacking creature no blocker was declared for
+  eat(/\bunblocked\b/g, (g, o) => { const h = o.home || g; return !!o.attacking && !(h.combat && h.combat.blocked && h.combat.blocked.has(o)); });
+  // trip3 (Sacred Excavation): "cards with cycling": any cycling keyword (typecycling and landcycling count, 702.29)
+  eat(/\bwith cycling\b/g, (g, o) => [...((o.def && o.def.keywords) || new Map()).keys()].some(k => /cycling$/.test(k)));
   // T326: "another target nonattacking creature you control" (Spider-Man, To the Rescue): not attacking (before "attacking")
   eat(/\bnon-?attacking\b/g, (g, o) => !o.attacking);
   eat(/\battacking\b/g, (g, o) => !!o.attacking);
@@ -1279,6 +1285,7 @@ function amount274(g, r, ctx) {
     case 'stepStat': { let o = null;
       if (r.step === 'milled') { const L = ctx && ctx.milled; o = L && L.length ? L[L.length - 1] : null; if (!o) return ctx && ctx.milled ? 0 : null; }
       else { const L = (ctx && (ctx.exiledWay || ctx.exiled)) || []; o = L.length ? L[L.length - 1] : null;
+        if (!o && ctx && ctx.costGyExiled && ctx.costGyExiled.length) o = ctx.costGyExiled[ctx.costGyExiled.length - 1];   // (e3 Necropolis: the card its cost exiled)
         if (!o) o = exiledBy(src);
         if (!o) return 0; }
       return o.zone === 'battlefield' ? stat(o, r.stat) : r.stat === 'mv' ? (o.def.mv || 0) : Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0); }
@@ -1398,6 +1405,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'ownExGy') { const mine = o => !o.stolen && !(o.home && o.home !== g); return g.you.exile.concat(g.you.graveyard).filter(o => mine(o) && r.kinds.some(k => o.def.types.has(k))).length; }   // T326 (Beacon Bolt)
   if (r.what === 'cursesOnEnch') { const pl = src && src.enchantsPlayer; if (!pl) return 0; const all = g.table ? g.table.games.flatMap(v => v.bf) : g.bf; return all.filter(o => o.enchantsPlayer === pl && (o.def.subLc || []).includes('curse')).length; }   // T326 (Curse of Surveillance)
   if (r.what === 'craftColours') { const o = ctx && ctx.src; return o ? new Set((o.craftedWith || []).filter(c => c && c.zone === 'exile').flatMap(c => (c.def.colors || []).filter(x => 'WUBRG'.includes(x)))).size : 0; }   // c5c34c (Sunbird Effigy)
+  if (r.what === 'craftMv') { const o = ctx && ctx.src; return o ? (o.craftedWith || []).filter(c => c && c.zone === 'exile').reduce((t, c) => t + (c.def.mv || 0), 0) : 0; }   // trip3 (Jadeheart Attendant)
   if (r.what === 'craftPow') { const o = ctx && ctx.src; return o ? (o.craftedWith || []).filter(c => c && c.zone === 'exile').reduce((t, c) => t + (+c.def.basePower || 0), 0) : 0; }   // T326 (Mastercraft Raptor)
   if (r.what === 'kwAmong') return r.kws.filter(k => g.bf.some(o => o.zone === 'battlefield' && g.isCreature(o) && g.hasKw(o, k))).length;   // T326 (Odric, Blood-Cursed)
   if (r.what === 'colourPairs') { const ps = new Set(); for (const o of g.bf) { const cs = [...new Set(g.chars(o).colors || o.def.colors || [])]; if (cs.length === 2) ps.add(cs.sort().join('')); } return ps.size; }   // T326 (Niv-Mizzet, Guildpact)
@@ -1520,6 +1528,13 @@ function ownAmount(g, r, ctx) {
   // T255: "that card's toughness" / "the milled card's mana value" / "the card's mana value": the card the step before acted on
   // (the milled card for "milled", the exiled one for "exiled", else the last moved / revealed / milled / exiled / discarded /
   // removed card), as it last existed (608.2h); a creature card off the battlefield has its printed power and toughness
+  // e3 (Necropolis): "the exiled card's mana value" of an ability whose cost exiled it (no exile step of its own): the cost's card (ctx.exiledWay / ctx.costGyExiled)
+  { const cx = ctx && [].concat(ctx.exiledWay || [], ctx.costGyExiled || []).filter(o => o && o.def);
+  if (r.what === 'stat' && r.of === 'card' && !r.stepStat && /\bexiled\b/.test(String(r.words || '')) && cx && cx.length && !(ctx.exiled && ctx.exiled.length)) {
+    const o = cx[cx.length - 1];
+    if (r.stat === 'mv') return o.def.mv || 0;
+    return Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0);
+  } }
   if (r.what === 'stat' && r.stepStat) {
     const end = a => (a && a.length ? a[a.length - 1] : null), w = String(r.words || ''), c = ctx || {};
     const o = /\bmilled\b/.test(w) ? end(c.milled) : /\bexiled\b/.test(w) ? end(c.exiled) || (c.last && c.last[0])
@@ -2059,6 +2074,9 @@ function quantity0(g, n, ctx, dflt) {
   if (/for each time it has attacked this turn$/.test(f.trim())) { const o = (ctx && ctx.obj) || null; return o ? (o.attackedKey === g.turnKey ? o.attacksTurn || 0 : 0) : 0; }
   // Tarmogoyf, Nighthawk Scavenger: the card types among the cards in every / each opponent's graveyard
   { const tm = /card types among cards in (all|your opponents'?) graveyards/.exec(f); if (tm) { const gs = (g.table ? g.table.games : [g]).filter(h => tm[1] === 'all' || h !== g); return new Set(gs.flatMap(h => h.you.graveyard).flatMap(o => [...o.def.types])).size; } }
+  // trip3 (Command Chair): "X is the greatest mana value among commanders you control": commanders on the battlefield under your
+  // control (none: 0)
+  if (/^(?:x,? where x is )?the greatest mana value among commanders you control$/.test(f.trim().replace(/\.$/, ''))) { const h = (src && src.home) || g; return Math.max(0, ...h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o.isCommander && (o.home || h) === h).map(o => o.def.mv || 0)); }
   // "the greatest mana value among your commanders" (Cactus Preserve, Majestic Genesis): the commanders you own, wherever they are
   if (/^(?:x, where x is )?the greatest mana value among your commanders$/.test(f.trim().replace(/\.$/, ''))) { const h = (src && src.home) || g; return Math.max(0, ...[h.commander, h.commander2].filter(Boolean).map(o => { const d = o.frontDef || (o.shape ? o.shape.def0 : o.def); return d.mv || 0; })); }
   if (/card types among cards in your graveyard/.test(f)) return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size;
@@ -2214,6 +2232,9 @@ function quantity0(g, n, ctx, dflt) {
       return os.filter(o => hasSub(g, o, String(t).toLowerCase()) || !!o.def.changeling).length * (cm[1] ? +cm[1] : 1);
     } }
   {
+    // trip3 (Urabrask's Anointer): "X is the number of permanents you control with oil counters on them": a counter kind on any permanent
+    { const pm = /^(?:x,? (?:where x is )?)?the number of permanents you control with (?:an? |one or more )?([a-z0-9+\/-]+) counters? on (?:it|them)\.?$/.exec(f.trim());
+      if (pm) return g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && ((o.counters || {})[pm[1]] || 0) > 0).length; }
     // "4 life for each creature you control with power 4 or greater", "+1/+1 for each land you control", "the number of Forests you control"
     const gm = /(?:^|\b)(?:(\d+) (?:life |damage )?)?(?:for each|the number of|equal to the number of|x is the number of) (.+?) you control(?: with power (\d+) or greater)?(?: and (?:each )?(.+?) card in your graveyard)?\.?$/.exec(f.trim());
     if (gm && !/attached|that share|among|counter/.test(gm[2])) {
@@ -3032,6 +3053,9 @@ function evalRd(g, rd, ctx, src) {
     case 'colour_spent': { const o = (src && src.spentAs ? src : null) || evo || src; if (!o || !Array.isArray(o.spentAs)) return rd.neg ? true : false;   // (not cast: nothing was spent)
       const used = new Set(), ok = rd.want.every(c => { const i = o.spentAs.findIndex((u, j) => !used.has(j) && String(u).includes(c)); if (i < 0) return false; used.add(i); return true; });
       return rd.neg ? !ok : ok; }
+    case 'colours_spent_n': { const o = (src && src.spentAs ? src : null) || evo || src; if (!o) return undefined; const ok = new Set((Array.isArray(o.spentAs) ? o.spentAs : []).filter(c => 'WUBRG'.includes(c))).size >= rd.n; return rd.neg ? !ok : ok; }
+    case 'free_or_uncast': { const o = evo || src; if (!o) return undefined; return !o.wasCast || !((o.manaSpent || 0) > 0); }
+    case 'opps_count': { let k = 0; for (const p of g.livingOpps()) { const h = p.game; if (!h) return undefined; k += h.bf.filter(o => !o.phasedOut && (rd.what === 'creature' ? h.isCreature(o) : rd.what === 'land' ? !!o.def.isLand : o.def.types.has(rd.what))).length; } const ok = k >= rd.n; return rd.neg ? !ok : ok; }
     case 'mana_spent': { const o = evo || src; if (!o) return undefined; const ok = (o.manaSpent || 0) >= rd.n; return rd.neg ? !ok : ok; }
     // T326 (Promising Stairs): the names of the unlocked doors of the Rooms this player controls (709.5): a fully unlocked Room's
     // two halves; else the door it was cast as (its def)
