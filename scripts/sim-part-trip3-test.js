@@ -4246,6 +4246,17 @@ row('Seasinger', () => {
   check('Seasinger untapped: Hill Giant goes back', o.bf.some(x => x.def.name === 'Hill Giant'), [H.bf('me'), H.bf('op')]);
   check('Seasinger: no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Oath of Lim-Dûl: for each 1 life lost, sacrifice a permanent other than the Oath unless I discard a card');
+row('Oath of Lim-Dûl', () => {
+  const H = mk({ me: ['Oath of Lim-Dûl', 'Hill Giant', 'Gray Ogre', 'Serra Angel', 'Forest'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Oath of Lim-Dûl'); H.put('me:Hill Giant'); H.put('me:Gray Ogre'); for (const x of g.you.hand.slice()) g.move(x, 'library'); H.put('me:Serra Angel', 'hand'); H.settle();
+  const before = g.bf.length + g.you.hand.length;
+  H.put('op:Lightning Bolt', 'hand'); H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:me' });
+  const after = g.bf.length + g.you.hand.length;
+  check('Oath of Lim-Dûl: 3 life lost, 3 permanents or cards gone', before - after === 3, [before, after, H.bf('me'), g.you.hand.map(x => x.def.name), H.log(/sacrific|discard/i)]);
+  check('Oath of Lim-Dûl: the Oath itself stays', g.bf.some(x => x.def.name === 'Oath of Lim-Dûl'), H.bf('me'));
+  check('Oath of Lim-Dûl: no gaps', H.skips().length === 0, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
