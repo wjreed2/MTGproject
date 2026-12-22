@@ -29772,5 +29772,122 @@ row("no reminder text: stationed by Craw Wurm (6) it's still a noncreature artif
   check('8 counters: a 3/5 flying creature', c2 === 8 && g.isCreature(bb) && ch.power === 3 && ch.toughness === 5 && fl2, [c2, g.isCreature(bb), ch.power, ch.toughness, fl2]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Last Voyage of the _____: "When this enchantment enters, you may put a name sticker on it, then it becomes an Aura with enchant
+// creature. Return a creature card from your graveyard to the battlefield and attach this Aura to it." / "+2/+0 for each name sticker on
+// this Aura with seven or fewer letters." / "When this Aura leaves the battlefield, sacrifice enchanted creature.": no sticker sheet, so
+// no sticker (read/put_counter.js 'sticker', read/amount.js: 0); it becomes an Aura as it attaches (read/attach.js asAura, "this Aura");
+// with no creature back it is an Aura attached to nothing (704.5m)
+console.log("Last Voyage of the _____: returns a creature card and becomes its Aura (no sticker: +0); leaving sacrifices it");
+row("Hill Giant back, enchanted by Last Voyage (an Aura now), still 3/3; destroying Last Voyage sacrifices Hill Giant", () => {
+  const H = mk({ me: ['Last Voyage of the _____', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Hill Giant', 'graveyard');
+  const lv = H.put('me:Last Voyage of the _____'); H.settle();
+  const hg = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('Hill Giant on the battlefield, Last Voyage attached to it as an Aura', !!hg && lv.zone === 'battlefield' && lv.attachedTo === hg && lv.def.isAura, [!!hg, lv.zone, lv.attachedTo && lv.attachedTo.def.name, lv.def.isAura, H.log(/Last Voyage|Hill Giant|sticker/, 8)]);
+  check('no sticker, so +0: Hill Giant 3/3', hg && g.chars(hg).power === 3 && g.chars(hg).toughness === 3, hg && [g.chars(hg).power, g.chars(hg).toughness]);
+  g.move(lv, 'graveyard'); H.settle();
+  check('Last Voyage gone: Hill Giant sacrificed', !g.bf.some(o => o.def.name === 'Hill Giant') && g.you.graveyard.some(o => o.def.name === 'Hill Giant'), [g.bf.map(o => o.def.name), H.log(/Hill Giant|sacrific/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("no creature card in my graveyard: it becomes an Aura with nothing to enchant and goes to the graveyard", () => {
+  const H = mk({ me: ['Last Voyage of the _____'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  g.you.graveyard.length = 0;
+  const lv = H.put('me:Last Voyage of the _____'); H.settle();
+  check('Last Voyage in my graveyard', lv.zone === 'graveyard', [lv.zone, H.log(/Last Voyage/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Dominating Licid: "{1}{U}{U}, {T}: This creature loses this ability and becomes an Aura enchantment with enchant creature. Attach it
+// to target creature. You may pay {U} to end this effect." / "You control enchanted creature.": the Licid wording with a cost of
+// several symbols (read/change_type.js licidEnd); the data files the change as transform_flip (read/transform_flip.js 'licid' →
+// change_type's) and the end clause in the attach's words (read/attach.js licid)
+console.log("Dominating Licid: an Aura on op's creature, which I control; {U} ends it and the creature goes back");
+row("on op's Hill Giant: an Aura, I control Hill Giant; pay {U}: a creature again, Hill Giant back to op", () => {
+  const H = mk({ me: ['Dominating Licid'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const L = H.put('me:Dominating Licid'); const hg = H.put('op:Hill Giant'); L.sick = false; L.summoningSick = false;
+  check('activated ({1}{U}{U}, {T}) at op\'s Hill Giant', H.activate('me:Dominating Licid', 0, { aim: 'op:Hill Giant', pool: ['U', 'U', 'C'] }) === true, H.log(/Licid/, 4));
+  H.settle();
+  const hgNow = () => H.t.games.flatMap(h => h.bf).find(o => o.def.name === 'Hill Giant');
+  check('an Aura on Hill Giant, not a creature, its ability gone', L.def.isAura && L.attachedTo === hgNow() && !g.isCreature(L) && L.def.activated.length === 0, [L.def.isAura, L.attachedTo && L.attachedTo.def.name, g.isCreature(L)]);
+  check('I control Hill Giant', g.bf.some(o => o.def.name === 'Hill Giant') && !op.bf.some(o => o.def.name === 'Hill Giant'), [g.bf.map(o => o.def.name), op.bf.map(o => o.def.name)]);
+  g.you.pool.push('U');
+  const paid = g.licidEnd(L); H.settle();
+  check('pay {U}: a creature again; Hill Giant back under op', paid === true && g.isCreature(L) && !L.attachedTo && op.bf.some(o => o.def.name === 'Hill Giant') && !g.bf.some(o => o.def.name === 'Hill Giant'), [g.isCreature(L), op.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the pilot keeps it on a creature it took (no end-step payment)", () => {
+  const H = mk({ me: ['Dominating Licid', 'Island x3'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  for (const g0 of H.t.games) { if (g0.isHuman) continue; const base = H.sim.makePilot({ interaction: 'fire' }); g0.pilot.respond = (gg, v) => base.respond.call(g0.pilot, gg, v); }
+  const g = H.G('me');
+  const L = H.put('me:Dominating Licid'); const hg = H.put('op:Hill Giant'); H.put('me:Island'); H.put('me:Island'); L.sick = false;
+  H.activate('me:Dominating Licid', 0, { aim: 'op:Hill Giant', pool: ['U', 'U', 'C'] });
+  H.turn('me', { main1: () => {}, attack: [] }); H.settle();
+  check('still an Aura, Hill Giant still mine', L.def.isAura && g.bf.some(o => o.def.name === 'Hill Giant'), [L.def.isAura, g.bf.map(o => o.def.name), H.log(/Licid/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Chaos Moon: "At the beginning of each upkeep, count the number of permanents. If the number is odd, until end of turn, red creatures
+// get +1/+1 and whenever a player taps a Mountain for mana, that player adds an additional {R}. If the number is even, until end of
+// turn, red creatures get -1/-1 and if a player taps a Mountain for mana, that Mountain produces colorless mana instead of any other
+// type.": the parity of every permanent on the battlefield (read/branch.js perm_parity, the data's metric); the odd half High Tide's
+// turn-long mana bonus (read/grant_ability.js temp_mana_bonus), the even half a turn-long land_mana replacement on Mountains
+// (read/restriction.js land_mana_turn, Game#sources)
+console.log("Chaos Moon: odd, red creatures +1/+1 and Mountains make an extra {R}; even, -1/-1 and Mountains make {C}");
+const permCount = H => H.t.games.reduce((k, h) => k + h.bf.length, 0);
+row("odd: Hill Giant 4/4 and my Mountain makes two mana this turn; next turn's count decides again", () => {
+  const H = mk({ me: ['Chaos Moon', 'Hill Giant', 'Mountain'], op: ['Forest'], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  H.put('me:Chaos Moon'); H.put('me:Hill Giant'); H.put('me:Mountain');
+  if (permCount(H) % 2 === 0) H.put('op:Forest');
+  const n0 = permCount(H); let pw = null, av = null;
+  H.turn('me', { main1: () => { const hg = g.bf.find(o => o.def.name === 'Hill Giant'); pw = [g.chars(hg).power, g.chars(hg).toughness]; av = g.available(); } });
+  check('the count was odd (' + n0 + ')', n0 % 2 === 1, n0);
+  check('Hill Giant 4/4 in my main phase', JSON.stringify(pw) === '[4,4]', pw);
+  check('my one Mountain makes two mana', av === 2, [av, H.log(/Chaos Moon|Mountain/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("even: Hill Giant 2/2 and my Mountain makes {C}: Lightning Bolt can't be cast with it", () => {
+  const H = mk({ me: ['Chaos Moon', 'Hill Giant', 'Mountain', 'Lightning Bolt'], op: ['Forest'], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  H.put('me:Chaos Moon'); H.put('me:Hill Giant'); H.put('me:Mountain');
+  if (permCount(H) % 2 === 1) H.put('op:Forest');
+  const bolt = H.put('me:Lightning Bolt', 'hand');
+  const n0 = permCount(H); let pw = null, av = null, canBolt = null;
+  H.turn('me', { main1: () => { const hg = g.bf.find(o => o.def.name === 'Hill Giant'); pw = [g.chars(hg).power, g.chars(hg).toughness]; av = g.available(); canBolt = !!g.castable(bolt, 'hand'); } });
+  check('the count was even (' + n0 + ')', n0 % 2 === 0, n0);
+  check('Hill Giant 2/2 in my main phase', JSON.stringify(pw) === '[2,2]', pw);
+  check('one mana, but colorless: no Lightning Bolt', av === 1 && canBolt === false, [av, canBolt, H.log(/Chaos Moon|Mountain/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("without Chaos Moon the same Mountain casts Lightning Bolt (control)", () => {
+  const H = mk({ me: ['Mountain', 'Lightning Bolt'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Mountain'); const bolt = H.put('me:Lightning Bolt', 'hand');
+  let canBolt = null; H.turn('me', { main1: () => { canBolt = !!g.castable(bolt, 'hand'); } });
+  check('Lightning Bolt castable', canBolt === true, canBolt);
+});
+// (Lineprancers: "When Lineprancers enters, you get {TK}{TK}, then you may put a power and toughness sticker on a creature you own." /
+// "{3}{G}: Target creature you don't control blocks target creature you control with a power and toughness sticker on it other than
+// Lineprancers this turn if able.": no player brings a sticker sheet (read/put_counter.js 'sticker'), so no sticker is put and no
+// creature has one: the ability has no legal second target and is never activated (Game#activatable, 601.2c)
+console.log("Lineprancers: two tickets, no sticker; its block ability has no legal target");
+row("enters: two ticket counters, no sticker put", () => {
+  const H = mk({ me: ['Lineprancers'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Lineprancers', { pool: ['G', 'G', 'C', 'C'] }); H.settle();
+  const tk = (g.you.pcounters && g.you.pcounters.ticket) || 0;
+  check('on the battlefield, two tickets', g.bf.some(o => o.def.name === 'Lineprancers') && tk === 2, [tk, H.log(/Lineprancers|ticket|sticker/, 6)]);
+  check('no sticker put (no sheet)', H.log(/no sticker sheet/).length >= 1, H.log(/sticker/, 3));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("{3}{G} with Hill Giant of mine and op's Gray Ogre: not activatable (no creature has a sticker)", () => {
+  const H = mk({ me: ['Lineprancers', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const L = H.put('me:Lineprancers'); H.put('me:Hill Giant'); H.put('op:Gray Ogre'); H.settle();
+  for (const m of ['G', 'C', 'C', 'C']) g.you.pool.push(m);
+  const rec = L.def.activated.find(r => /blocks target creature/i.test(String((r.a && r.a.text) || '')));
+  check('the ability exists, and is not activatable', !!rec && !g.activatable(L, rec), [!!rec]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

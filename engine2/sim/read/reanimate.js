@@ -349,6 +349,9 @@ const MODS = [
   // T313 (Nim Deathmantle): "return that card to the battlefield and attach this Equipment to it": the data's attach after it is this
   // return's (rdBy, classify); effects.js gyReturn attaches the source to what returned
   [/^(?:and )?attach this equipment to it\b/, rd => { rd.attachSelf = true; }],   // T313 (Heart-Shaped Herb): the become_monarch op after it
+  // T326 (Last Voyage of the _____): "… to the battlefield and attach this Aura to it": the attach op after it (read/attach.js asAura,
+  // host 'it': the card this return put there)
+  [/^(?:and )?attach this aura to it$/, () => {}],
   // T313 (Reincarnation): "under the control of that creature's owner": the owner of the creature the delayed trigger is about
   [/^under the control of that creature'?s owner\b/, rd => { rd.control = 'evtOwner'; }],
   // T326 (Bookwurm): "put this card from your graveyard into your library third from the top" (Game#move fromTop)

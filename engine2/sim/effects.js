@@ -8869,6 +8869,7 @@ const OPS = {
     const rd = RD_TF.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || e.text || '' }, ctx.src && (ctx.src.frontDef || ctx.src.def));
     const src = ctx.src;
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'transform_flip not read: ' + String(rd.unread).slice(0, 80));
+    if (rd.form === 'licid') return OPS.change_type(g, e, ctx);   // T326 (Dominating Licid, read/transform_flip.js): change_type's licid
     if (rd.afterMay && ctx.prevDid === false && !ctx.announcing) return false;   // T41: "you may remove those counters and transform it": the removal (asked) was declined
     // T326 (Vesuvan Shapeshifter, read/transform_flip.js 'face_down'): this permanent turned face down (Game#turnFaceDown), if you choose
     if (rd.form === 'face_down' && rd.upkeepSelf) { if (ctx.announcing) return false; if (!src || src.zone !== 'battlefield' || src.faceDown) return false;
@@ -9042,6 +9043,14 @@ const OPS = {
     const text = e.text || '';
     const rd = GA.of(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
     switch (rd.form) {
+      case 'temp_mana_bonus': {   // T326 (Chaos Moon, read/grant_ability.js): this turn, that land type tapped for mana adds one more (as High Tide's)
+        if (ctx.announcing) return false;
+        const holder = g.table || g, tid = g.table ? g.table.turnId() : g.turnKey;
+        (holder.tempManaBonus = (holder.tempManaBonus || []).filter(x => x.until === tid)).push({ until: tid, home: g, name: cardName(ctx),
+          sp: { text: e.text || '', sub: rd.sub === 'land' ? null : rd.sub, whose: 'any', kind: 'fixed', units: [rd.unit], n: 1 } });
+        g.note(`    until end of turn, ${rd.sub === 'land' ? 'lands' : rd.sub + 's'} tapped for mana add an additional {${rd.unit}}`);
+        return true;
+      }
       case 'in_shape': return ctx.announcing ? false : !!(ctx.shapeDid && ctx.shapeDid.size);   // T190: part of a change_type shape (layers.js)
       case 'by': return false;                                        // a copy's own words (Choreographed Sparks: copyStackSpell)
       case 'aura_lose_kw': {   // T326 (Earthbind, read/grant_ability.js): the host loses the keyword while this Aura is attached to it
@@ -9878,6 +9887,10 @@ const OPS = {
       if (becomes && host && host.zone === 'battlefield' && (host.home || g).isCreature(host)) { const d = w.def;
         w.def = d._asAura || (d._asAura = Object.assign(Object.create(d), { isAura: true, auraNeedsHost: true, subtypes: (d.subtypes || []).concat(['Aura']), subLc: (d.subLc || []).concat(['aura']), keywords: new Map([...d.keywords, ['enchant', 'creature']]), formBase: d.formBase || d, _asAura: null }));
         g.dirty(); }
+      // T326 (Last Voyage of the _____): it became an Aura with enchant creature, but no creature came back to attach it to: an Aura
+      // attached to nothing goes to its owner's graveyard (704.5m; its leaves trigger sacrifices no enchanted creature)
+      else if (becomes && (!host || host.zone !== 'battlefield') && w.zone === 'battlefield' && /^(?:then )?it becomes an aura with enchant creature\. return an? [a-z ]*card from your graveyard to the battlefield and attach this aura to it\b/.test(String(ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || '').toLowerCase().replace(/^.*?, (?:then )?(?=it becomes an aura)/, ''))) {
+        g.note(`    ${w.def.name} became an Aura with nothing to enchant: into its owner's graveyard (704.5m)`); (w.home || g).move(w, 'graveyard'); return false; }
       if (!host || !fits(w, host)) return false;
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
       return put(w, host);
@@ -12420,6 +12433,13 @@ const OPS = {
     let rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
     // (c5c34c, Alchemist's Gambit cast for its cleave cost: the cleaved spell's words, read again as it resolves with no ability text)
     if (rd.unread && !ctx.abilityText && ctx.spell && ctx.src && ctx.src.def && ctx.src.def.cleaved) rd = RS.of(e, { text: ctx.src.def.text }, 'spell');
+    if (rd.form === 'sticker_target') { if (!ctx.announcing) g.note('    no creature has a sticker: no legal target'); return false; }   // T326 (Lineprancers, read/restriction.js)
+    // T326 (Chaos Moon, read/restriction.js 'land_mana_turn'): this turn, that land type's mana is colorless for every player (Game#sources)
+    if (rd.form === 'land_mana_turn') { if (ctx.announcing) return false;
+      const holder = g.table || g, tid = g.table ? g.table.turnId() : g.turnKey;
+      (holder.landManaTurn = (holder.landManaTurn || []).filter(x => x.key === tid)).push({ key: tid, l: { kind: 'land_mana', min: 1, unit: rd.unit, sub: rd.sub } });
+      g.dirty();
+      g.note(`    until end of turn, ${rd.sub}s tapped for mana produce colorless mana instead`); return true; }
     // T326 (Spatial Binding, read/restriction.js 'no_phase_out'): the target can't phase out until this player's next upkeep (Game#phaseOut)
     if (rd.form === 'no_phase_out') { const [o] = chosen(g, e, ctx, () => { const all = g.bf.concat(g.foreignBf ? g.foreignBf() : []).filter(x => x.zone === 'battlefield'); return g.pilot.chooseCreatures ? (g.pilot.chooseCreatures(g, all, 1, 'protect', ctx) || []).slice(0, 1) : all.slice(0, 1); });
       if (ctx.announcing || !o || o.zone !== 'battlefield') return false;

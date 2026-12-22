@@ -1086,6 +1086,13 @@ function read(e, a, def, where) {
   // c5 (Writ of Passage): a forecast ability's effect the data filed with the keyword's timing as its words ("Activate only during your
   // upkeep and only from hand"; read/activated.js forecast holds that rule): read as the ability's own sentence
   if (/^activate only during your upkeep and only from hand\.?$/i.test(String(e.text || '').trim()) && /^forecast\s*[\u2014-]/i.test(at.trim()) && (!a.effects || a.effects.filter(x => x && x.op === 'restriction').length === 1)) e = Object.assign({}, e, { text: at.replace(/^forecast\s*[\u2014-]\s*[^:]*:\s*/i, '').trim() });
+  // T326 (Lineprancers): "… blocks target creature you control with a power and toughness sticker on it …": no sticker sheet, no
+  // creature with a sticker, no legal target (Game#activatable never activates it; effects.js 'sticker_target' does nothing)
+  if (/\btarget [a-z ]*creatures? you control with an? (?:[a-z ]+ )?sticker on it\b/i.test(String(e.text || '') + ' ' + at)) return (e.rd = { key, k: e.restriction_kind || 'other', form: 'sticker_target' });
+  // T326 (Chaos Moon): "until end of turn, … if a player taps a Mountain for mana, that Mountain produces colorless mana instead of any
+  // other type": this turn, that land type's mana is replaced for every player (effects.js 'land_mana_turn': Game#sources land_mana, sub)
+  { const lm = /^if a player taps an? (plains|island|swamp|mountain|forest) for mana, that \1 produces colorless mana instead of any other type\.?$/i.exec(String(e.text || '').trim());
+    if (lm && /\buntil end of turn, [^.]*\bif a player taps an? /i.test(at)) return (e.rd = { key, k: e.restriction_kind || 'other', form: 'land_mana_turn', sub: lm[1].toLowerCase(), unit: 'C' }); }
   const ot = (e.target && e.target.object && e.target.object.text) || '';
   const rd = { key, k: e.restriction_kind || 'other', binds: bindsOf(e, a), dur: durOf(e, a), kws: kwsFor(e, a), st: null, form: null, subject: subjectOf(e) };
   // c5 (Norritt): "Activate only before attackers are declared." filed as an effect of its own ability: that ability's timing

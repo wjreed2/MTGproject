@@ -4022,7 +4022,8 @@ function makePilot(options) {
       if (!v.active) return null;
       // trip3 (Tempting Licid, Game#licidEnd): in our own end step, a Licid of ours enchanting a creature (its lure done for the turn)
       // is a creature again, for {G}, when the mana is there: a blocker for their turns and its ability back for our next
-      if (v.step === 'end' && g === v.active && !v.top) for (const o of g.bf) if (o.def.licid && o.attachedTo && g.licidEnd(o)) break;
+      // (T326 Dominating Licid: never one whose Aura gives us its creature, def.rdSteal: ending it would hand the creature back)
+      if (v.step === 'end' && g === v.active && !v.top) for (const o of g.bf) if (o.def.licid && o.attachedTo && !o.def.rdSteal && g.licidEnd(o)) break;
       { const aa = P.anyActOption(g, v); if (aa) return aa; }
       if (v.step === 'blockers' && v.fights) {
         const fs = v.fights, mine = g === fs.ag;

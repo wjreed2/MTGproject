@@ -1875,7 +1875,9 @@ function read(cond) {
   if (!cond) return null;
   const key = String(cond.text == null ? '' : cond.text);
   if (cond.rd && cond.rd._key === key) return cond.rd;
-  const rd = readText(key);
+  let rd = readText(key);
+  // T326 (Chaos Moon): "count the number of permanents. If the number is odd / even": the data's metric names the count: "if the number of permanents is odd" (filter.js perm_parity)
+  { const pm = rd.k === 'text' && /^if the number is (odd|even)$/i.exec(key.trim()); if (pm && cond.metric === 'permanent_count_' + pm[1].toLowerCase()) rd = { k: 'perm_parity', parity: pm[1].toLowerCase(), instead: false }; }
   try { Object.defineProperty(rd, '_key', { value: key, enumerable: false }); cond.rd = rd; } catch (_) { /* frozen: read again next time */ }
   return rd;
 }
