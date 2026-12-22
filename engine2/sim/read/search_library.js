@@ -209,7 +209,8 @@ function searchWords(s, rd, e) {
   // in your library is one you own
   { const tf = /^your library and\/or outside the game for exactly (two|three|four|five) ([a-z ]+?) cards you own with different names\b/.exec(rest);
     if (tf) rest = 'your library for ' + tf[1] + ' ' + tf[2] + ' cards with different names' + rest.slice(tf[0].length); }
-  rest = rest.replace(/^your library and\/or outside the game\b/, 'your library');   // trip3 (Turtles Forever): the same, the library only
+  rest = rest.replace(/^your library and\/or outside the game\b/, 'your library');
+  rest = rest.replace(/^your graveyard, hand and\/or library\b/, 'your graveyard, hand, and/or library');   // c5 (Agency Outfitter: no serial comma)   // trip3 (Turtles Forever): the same, the library only
   const z = ZONE_RE.exec(rest);
   if (!z) { rd.unread = 'search where: ' + rest.slice(0, 50); return rd; }
   const whoseW = z[1], zoneW = z[2];
@@ -246,7 +247,7 @@ function searchWords(s, rd, e) {
     if (om) { const ws = om[1].split(/,\s*/).filter(Boolean).map(x => x.replace(/^(?:a|an) /, '').replace(/ card$/, '')).concat([om[2]]);
       if (ws.length >= 3 && ws.every(w => { const d = descOf(w); return d && !d.any; })) rest = 'for a ' + ws.join(' or ') + ' card' + rest.slice(om[0].length); } }
   // "a card named Alpine Watchdog and/or a card named Igneous Cur" (Alpine Houndmaster): one of each name (each: { name })
-  if (!each) { const nm = /^for a card named ([a-z0-9 ,'-]+?) and(\/or)? a card named ([a-z0-9 ,'-]+?)(?=,|\.|$| reveal\b)/.exec(rest);
+  if (!each) { const nm = /^for a card named ([a-z0-9 ,'-]+?) and(\/or)? a card named ([a-z0-9 ,'-]+?)(?=,|\.|$| reveal\b| and put\b)/.exec(rest);   // (c5 Agency Outfitter: "… and put them onto the battlefield")
     if (nm) { each = [{ name: nm[1].trim() }, { name: nm[3].trim() }]; rest = 'for ' + (nm[2] ? 'up to ' : '') + 'two cards' + rest.slice(nm[0].length); } }
   // three or more: "a white card, a blue card, a black card, a red card, and a green card" (Conflux), "an Island card, a Swamp
   // card, and a Mountain card" (Gem of Becoming): one of each

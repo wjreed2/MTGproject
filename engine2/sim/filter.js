@@ -2877,6 +2877,7 @@ function evalRd(g, rd, ctx, src) {
     case 'exiled_with_mvs': { const o = src || (ctx && ctx.src); if (!o) return undefined; const mvs = new Set();   // T326 (Azor's Gateway)
       for (const h of (g.table ? g.table.games : [g])) for (const x of h.you.exile) if (x.exiledWith === o) mvs.add((x.def && x.def.mv) || 0);
       return mvs.size >= rd.n; }
+    case 'room_doors': return g.bf.filter(o => o.def && !o.phasedOut && (o.def.isRoom || (o.unlocked && o.frontDef && o.frontDef.isRoom))).reduce((n, o) => n + (o.unlocked ? 2 : 1), 0) >= rd.n;   // c5 (Rampaging Soulrager): unlocked doors of Rooms you control, as count 'unlockedDoors'
     case 'room_door_names': { const ns = new Set(); const half = d => String((d && d.name) || '').split(' // ')[0];
       for (const o of g.bf) { if (!o.def || !(o.def.isRoom || (o.unlocked && o.frontDef && o.frontDef.isRoom)) || o.phasedOut) continue; if (o.unlocked) { const f = o.frontDef || o.def; ns.add(half(f)); if (f.backDef) ns.add(half(f.backDef)); } else ns.add(half(o.def)); }
       return ns.size >= rd.n; }
@@ -2960,6 +2961,7 @@ function evalRd(g, rd, ctx, src) {
         case 'token': return (g.tokensThisTurn || 0) > 0;
         // P33: bloodthirst's record of damage to each opponent this turn (Game#oppDamagedThisTurn); a creature's (o.hurtKey)
         case 'opp_dealt': { const r = g.oppDamagedThisTurn(); return rd.neg ? !r : r; }
+        case 'not_cleaved': return !(src && src.def && src.def.cleaved);   // c5 (Inspired Idea)
         case 'hurt': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; const r = o.hurtKey === g.dmgKey(); return rd.neg ? !r : r; }
         case 'hurt_by': { const o = itOf(g, ctx, src); if (!o || !src || o === src) return undefined;   // T300: the source dealt damage to that creature this turn (Game hurtBy)
           const nm = lc(src.def.name); if (!/^(this creature|~)$/.test(rd.who) && rd.who !== nm && rd.who !== nm.split(',')[0]) return undefined;

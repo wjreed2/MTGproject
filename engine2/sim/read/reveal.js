@@ -372,6 +372,8 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Lens of Clarity): "… and at face-down creatures you don't control any time": information only (the pilot never reasons
   // about another player's face-down identities, so nothing in play changes)
   // (T326, Found Footage: "… face-down creatures your opponents control any time")
+  // c5 (Revealing Wind): "You may look at each face-down creature that's attacking or blocking.": information only, as it resolves
+  if (/^(?:you may )?look at each face-down creature that'?s attacking or blocking$/.test(w)) return set('static', { what: 'face_down_combat', pub: false });
   if (/^(?:you may )?look at face-down creatures (?:you don'?t control|your opponents control) (?:at )?any time$/.test(w)) return set('static', { what: 'face_down_any_time', pub: false });
   if (/^(?:you |players )?play with the top card of (?:your|their) librar(?:y|ies) revealed$/.test(w)) return set('static', { what: 'top_revealed', pub: true });
   // trip3 (Sen Triplets): "… that player … plays with their hand revealed" this turn: information only, as below

@@ -4927,5 +4927,63 @@ row("Mtenda Griffin: in my main phase: not activatable", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Agency Outfitter: flying; when it enters, you may search your graveyard, hand and/or library for a Magnifying Glass and/or a Thinking Cap and put them onto the battlefield; shuffle if the library was searched");
+row("Agency Outfitter: Magnifying Glass in my graveyard, Thinking Cap in my library: both onto the battlefield", () => {
+  const H = mk({ me: ['Agency Outfitter', 'Magnifying Glass', 'Thinking Cap', 'Island x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const mg = g.you.library.find(o => o.def.name === 'Magnifying Glass'); g.move(mg, 'graveyard');
+  const tc = g.you.library.find(o => o.def.name === 'Thinking Cap');
+  H.put('me:Agency Outfitter'); H.settle();
+  check('Magnifying Glass on the battlefield', mg.zone === 'battlefield', [mg.zone, H.log(/search|Glass|Cap/, 6)]);
+  check('Thinking Cap on the battlefield', tc.zone === 'battlefield', tc.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Agency Outfitter: Thinking Cap in my hand only: it goes onto the battlefield", () => {
+  const H = mk({ me: ['Agency Outfitter', 'Thinking Cap', 'Island x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const tc = g.you.library.find(o => o.def.name === 'Thinking Cap'); g.move(tc, 'hand');
+  H.put('me:Agency Outfitter'); H.settle();
+  check('Thinking Cap on the battlefield', tc.zone === 'battlefield', [tc.zone, H.log(/search|Cap/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Rampaging Soulrager: +3/+0 as long as there are two or more unlocked doors among Rooms you control");
+row("Rampaging Soulrager: with Smoky Lounge (one door): base power; fully unlocked (two doors): +3/+0; op's Room doesn't count", () => {
+  const N = 'Smoky Lounge // Misty Salon';
+  const H = mk({ me: ['Rampaging Soulrager', N, 'Mountain x20'], op: [N, 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const rs = H.put('me:Rampaging Soulrager'); const p0 = g.chars(rs).power;
+  const orm = H.put('op:' + N); orm.unlocked = true; op.dirty();
+  check('op\'s two doors: no bonus', g.chars(rs).power === p0, g.chars(rs).power);
+  const rm = H.put('me:' + N); g.dirty();
+  check('one door: no bonus', g.chars(rs).power === p0, g.chars(rs).power);
+  rm.unlocked = true; g.dirty();
+  check('two doors: +3/+0', g.chars(rs).power === p0 + 3, [p0, g.chars(rs).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Revealing Wind: prevent all combat damage that would be dealt this turn; you may look at each face-down creature that's attacking or blocking");
+row("Revealing Wind: cast in my main phase; op's Hill Giant then attacks me unblocked: no damage", () => {
+  const H = mk({ me: ['Revealing Wind', 'Forest x20'], op: ['Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const hg = H.put('op:Hill Giant'); hg.sick = false;
+  const l0 = g.you.life;
+  H.turn('op', { main1: () => { H.cast('me:Revealing Wind', { pool: ['G', 'C', 'C'], keepTurn: true }); H.settle(); }, attack: [['op:Hill Giant', 'me']] }, { me: { blocks: {} } });
+  check('no combat damage', g.you.life === l0, [l0, g.you.life, H.log(/prevent|Hill Giant/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Inspired Idea: cleave {3}{U}{U}; draw three cards; [your maximum hand size is reduced by three for the rest of the game]");
+for (const cleave of [false, true]) row(`Inspired Idea${cleave ? ' (cleave)' : ''}: draws three; maximum hand size ${cleave ? 'stays 7' : '7 → 4 for the rest of the game'}`, () => {
+  const H = mk({ me: ['Inspired Idea', 'Island x30'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const m0 = g.maxHandSize(), h0 = g.you.hand.length;
+  H.cast('me:Inspired Idea', cleave ? { mode: 'cleave', pool: ['U', 'U', 'C', 'C', 'C'] } : { pool: ['U', 'C', 'C'] }); H.settle();
+  check('three cards drawn', g.you.hand.length === h0 + 3, g.you.hand.length - h0);
+  check('max hand size', g.maxHandSize() === (cleave ? m0 : m0 - 3), [m0, g.maxHandSize(), H.log(/maximum|cast/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

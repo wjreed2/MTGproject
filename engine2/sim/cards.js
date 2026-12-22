@@ -3445,7 +3445,8 @@ function cleaveDef(d) {
   const cl = (x, B) => {
     if (Array.isArray(x)) return x.map(y => cl(y, B)).filter(y => y !== undefined);
     if (!x || typeof x !== 'object' || x instanceof Map || x instanceof Set) return x;
-    if (x.op && x.condition && /\bremoved if cleave\b/i.test(String(x.condition.text || ''))) return undefined;   // a sentence that is all bracketed words
+    if (x.op && x.condition && /\bremoved if cleave\b/i.test(String(x.condition.text || ''))) return undefined;
+    if (x.op && x.condition && /^unless this spell was cast for its cleave cost$/i.test(String(x.condition.text || '').trim())) return undefined;   // (c5 Inspired Idea: the data's way of saying the same)   // a sentence that is all bracketed words
     if (x.op && typeof x.text === 'string' && /^\[[^\]]*\]\.?$/.test(x.text.trim())) return undefined;
     const o = {};
     for (const [k, v] of Object.entries(x)) {

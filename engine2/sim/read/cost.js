@@ -442,7 +442,7 @@ function readAlt(a, def) {
   if (sb) return { kind: 'subst', parts: sb.parts, cond: sb.cond, mana: sb.mana || '', evoke: !!sb.evoke };
   if (name === 'bestow') return /^(\{[^}]+\})+$/.test(trim(a.cost || '')) ? { kind: 'mode', mode: 'bestow' } : { unread: 'bestow cost: ' + (a.cost || t) };
   // T326 (Fierce Retribution): cleave's reminder line with a mana cost: Game#cast mode 'cleave' (cards.js cleaveDef)
-  if (name === 'cleave' && /^(\{[^}]+\})+$/.test(trim(a.cost || '')) && (!t || /^(?:you may cast this spell for its cleave cost\. )?if you do, remove the words in square brackets\.?$/i.test(t))) return { kind: 'mode', mode: 'cleave' };   // (c5c34c, Alchemist's Gambit: the data kept only "If you do, …")
+  if (name === 'cleave' && /^(\{[^}]+\})+$/.test(trim(a.cost || '')) && (!t || /^(?:(?:you may cast this spell for its cleave cost\. )?if you do, )?remove the words in square brackets\.?$/i.test(t))) return { kind: 'mode', mode: 'cleave' };   // (c5c34c, Alchemist's Gambit: the data kept only "If you do, …")
   if (MODES.has(name)) {
     if (name === 'evoke' && !/\{/.test(String(a.cost || ''))) return { unread: 'evoke cost: ' + t };
     return { kind: 'mode', mode: name };

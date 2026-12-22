@@ -11930,6 +11930,11 @@ const OPS = {
     }
     // "You have no maximum hand size for the rest of the game / until your next turn" (Wisdom of Ages, Enter the Infinite;
     // 402.2): Game#noMaxHand reads g.noMaxGame / g.noMaxUntil (the turnSeq it lasts through, as lifeLock).
+    if (rd.form === 'hand_game') {   // c5 (Inspired Idea: read/restriction.js; Game#maxHandSize)
+      if (ctx.announcing) return false;
+      g.handGameDelta = (g.handGameDelta || 0) + rd.n; g.note(`    your maximum hand size is ${rd.n < 0 ? 'reduced' : 'increased'} by ${Math.abs(rd.n)} for the rest of the game`);
+      return true;
+    }
     if (rd.form === 'nomax') {
       if (ctx.announcing) return false;
       if (rd.until === 'game') { g.noMaxGame = true; g.note('    you have no maximum hand size for the rest of the game'); }

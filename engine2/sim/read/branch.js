@@ -308,6 +308,7 @@ const READ = [
   [/^if you paid (\w+) or more \{e\} this way$/, m => (num(m[1]) == null ? null : { k: 'energy_paid', n: num(m[1]) })],   // e2 (Vault 112: read/remove_counter.js energy_any)
   [/^if (\w+) or more \{e\} (?:was|were) paid this way$/, m => (num(m[1]) == null ? null : { k: 'energy_paid', n: num(m[1]) })],   // T326 (Wheel of Potential: ctx.energyPaid, filter.js)
   [/^if no (?:creature|permanent) got votes$/, () => ({ k: 'no_votes' })],   // T326 (Vault 11: Voter's Dilemma: the ability's vote, ctx.votes; filter.js)
+  [/^(?:if|as long as) there are (\w+) or more unlocked doors among rooms you control$/, m => (num(m[1]) == null ? null : { k: 'room_doors', n: num(m[1]) })],   // c5 (Rampaging Soulrager: filter.js, 709.5)
   [/^if there are (\w+) or more different names among unlocked doors of rooms you control$/, m => (num(m[1]) == null ? null : { k: 'room_door_names', n: num(m[1]) })],   // T326 (Promising Stairs: filter.js)
   [/^whenever you roll an? (\d+)$/, m => ({ k: 'die_result', n: +m[1], op: '=' })],
   [/^if you roll an? (\d+)$/, m => ({ k: 'die_result', n: +m[1], op: '=' })],   // trip3 ("Lifetime" Pass Holder: the roll to visit that triggered it, ctx.evt)   // T326 (Night Shift of the Living Dead: that roll exactly)
@@ -1030,6 +1031,7 @@ const READ_TAIL = [
   // Assassination), "if you've cast another instant or sorcery spell this turn" (Burrog Barrage), "You've cast four or more
   // instant and sorcery spells this turn" (Case of the Ransacked Lab)
   [/^(if|unless) an opponent was dealt damage this turn$/, m => ({ k: 'turn', what: 'opp_dealt', neg: m[1] === 'unless' })],
+  [/^unless this spell was cast for its cleave cost$/, () => ({ k: 'turn', what: 'not_cleaved' })],   // c5 (Inspired Idea): the cleaved spell (cards.js cleaveDef) drops the effect; true on the uncleaved one
   [/^if (it|that creature) (was|wasn'?t) dealt damage this turn$/, m => ({ k: 'turn', what: 'hurt', neg: m[2] !== 'was' })],
   [/^if you played a land this turn$/, () => ({ k: 'turn', what: 'land_played' })],
   // T107: another player's tally this turn (each seat's own counters, reset at every turn): "if an opponent has drawn four or more

@@ -1286,6 +1286,7 @@ class Game {
     let ts = -Infinity;
     for (const o of this.bf) { if (o.neutered) continue; const r = RS.rdr(o.def), mh = r.maxHandCounter ? ((o.counters || {})[r.maxHandCounter] || 0) : r.maxHand; if (mh != null && Number.isFinite(mh) && (o.ts || 0) >= ts) { n = mh; ts = o.ts || 0; } }   // (T326 Midnight Oil: maxHandCounter)
     for (const o of this.bf) if (!o.neutered && !o.faceDown) n += RS.rdr(o.def).maxHandDelta || 0;   // P54d: Thought Eater -3, Trusted Advisor +2
+    n += this.handGameDelta || 0;   // c5 (Inspired Idea: a spell's change for the rest of the game, effects.js hand_game)
     return Math.max(0, n);
   }
   /**

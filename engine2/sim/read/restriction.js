@@ -750,6 +750,8 @@ function onResolution(e, at, ot, a) {
   // (trip3, Berserker's Frenzy: "… block this turn and how …": every combat this turn, rd.turn)
   { const bm = /^you choose which creatures block this (combat|turn) and how those creatures block\.?$/i.exec(t); if (bm) return bm[1].toLowerCase() === 'turn' ? { form: 'block_chooser', turn: true } : { form: 'block_chooser' }; }
   if (/\byou get an emblem with "you have no maximum hand size\.?"/i.test(t) && who === 'you') return { form: 'emblem_nomax' };
+  // c5 (Inspired Idea): a spell's "Your maximum hand size is reduced by three for the rest of the game." (Game#maxHandSize handGameDelta)
+  { const hm = /^your maximum hand size is reduced by (one|two|three|four|five|\d+) for the rest of the game\.?$/i.exec(String(t || '').trim()); if (hm && (!who || who === 'you')) return { form: 'hand_game', n: -(NUM[hm[1].toLowerCase()] != null ? NUM[hm[1].toLowerCase()] : +hm[1]) }; }
   // A spell's "You have no maximum hand size for the rest of the game" / "until your next turn" (Wisdom of Ages, Praetor's
   // Counsel, Sea Gate Restoration; Enter the Infinite, Deep Space Scan; 402.2): Game#noMaxHand through rd.until. The data
   // often leaves e.text empty: the sentence is found in the ability's words, exactly once.
