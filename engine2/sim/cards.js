@@ -1337,11 +1337,23 @@ function attackingSubjectCond(def) {
     a.effects = a.effects.map(e => (e && e.op === 'grant_keyword' && e.condition && String(e.condition.text || '').trim().toLowerCase() === 'attacking ' + m[1].toLowerCase() + ' you control' ? Object.assign({}, e, { condition: Object.assign({}, e.condition, { text: 'Attacking' }) }) : e));
   }
 }
+// T326 (Quicksilver Dragon): "If target spell has only one target and that target is this creature, change that spell's target to
+// another creature." filed as a branch on the condition holding a restriction: one choose effect on the whole sentence (read/choose.js
+// retarget ifOnlySelf; effects.js checks the condition as it resolves)
+function onlySelfRetargetBranch(def) {
+  for (const a of def.abilities || []) {
+    const t = String((a && a.text) || '').replace(/^[^:]*:\s*/, '').trim().replace(/\.$/, '');
+    if (!a || !Array.isArray(a.effects) || a.effects.length !== 1 || !a.effects[0] || a.effects[0].op !== 'branch') continue;
+    if (!/^if target spell has only one target and that target is (?:this creature|~), change that spell's target to another creature$/i.test(t)) continue;
+    a.effects = [{ op: 'choose', text: t }];
+  }
+}
 function castOptions(def, entry) {
   def.opt = {};
   spreeBranches(def);
   attackingSubjectCond(def);
   enterChoiceBranch(def);
+  onlySelfRetargetBranch(def);
   mayHaveYouDrawBranch(def);
   payWhenBranch(def);
   shareHostAll(def);

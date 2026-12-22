@@ -28999,5 +28999,40 @@ row('X=5: the Hill Giant (mana value 4) is a legal target: my Hill Giant comes i
   check('my Hill Giant is on the battlefield, tapped', mh.zone === 'battlefield' && mh.tapped && (mh.home || g) === g, [mh.zone, mh.tapped, H.log(/March|Hill|search/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Quicksilver Dragon: "{U}: If target spell has only one target and that target is this creature, change that spell's target to another
+// creature." (cards.js onlySelfRetargetBranch: the branch it was filed as is one choose effect; read/choose.js retarget ifOnlySelf +
+// toCreature: effects.js moves the spell's one target to another creature, only if that target is this; the AI aims only at such a spell))
+console.log('Quicksilver Dragon: a Bolt at the Dragon goes to another creature; a Bolt elsewhere stays');
+row("op's Lightning Bolt at the Dragon: moved to another creature (never a player, never the Dragon); the Dragon lives", () => {
+  const H = mk({ me: ['Quicksilver Dragon', 'Gray Ogre'], op: ['Lightning Bolt', 'Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const qd = H.put('me:Quicksilver Dragon'); const go = H.put('me:Gray Ogre'); const hg = H.put('op:Hill Giant'); const l0 = [H.G('op').life, H.G('op2').life, g.life];
+  H.t.running = true; H.cast('op:Lightning Bolt', { pool: ['R'], aim: qd, hold: true, keepTurn: true });
+  const rec = qd.def.activated.find(r => /change that spell's target/i.test(String(r.a.text || ''))); g.you.pool.push('U');
+  const info = g.activatable(qd, rec); if (info) g.activate(qd, rec, info); g.you.pool.length = 0; H.t.running = false; H.settle();
+  check('activated; the Dragon is unharmed', !!info && qd.zone === 'battlefield' && !(qd.damage > 0), [!!info, qd.zone, qd.damage, H.log(/Bolt|target|damage|Quicksilver/i, 8)]);
+  check('the Bolt hit another creature: Gray Ogre or Hill Giant died', (go.zone === 'graveyard') !== (hg.zone === 'graveyard'), [go.zone, hg.zone]);
+  check('no player lost life', H.G('op').life === l0[0] && H.G('op2').life === l0[1] && g.life === l0[2], [H.G('op').life, H.G('op2').life, g.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's Lightning Bolt at my Gray Ogre: no spell for the AI to aim the Dragon's ability at; the Ogre dies", () => {
+  const H = mk({ me: ['Quicksilver Dragon', 'Gray Ogre'], op: ['Lightning Bolt', 'Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const qd = H.put('me:Quicksilver Dragon'); const go = H.put('me:Gray Ogre'); H.put('op:Hill Giant');
+  H.t.running = true; H.cast('op:Lightning Bolt', { pool: ['R'], aim: go, hold: true, keepTurn: true });
+  const rec = qd.def.activated.find(r => /change that spell's target/i.test(String(r.a.text || ''))); g.you.pool.push('U');
+  const info = g.activatable(qd, rec); if (info) g.activate(qd, rec, info); g.you.pool.length = 0; H.t.running = false; H.settle();
+  check('Gray Ogre died, the Dragon stays (no spell for the AI to aim at)', go.zone === 'graveyard' && qd.zone === 'battlefield', [!!info, go.zone, qd.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("a human aims it at a Bolt that targets my Gray Ogre: legal, but nothing changes (the condition fails as it resolves)", () => {
+  const H = mk({ me: ['Quicksilver Dragon', 'Gray Ogre'], op: ['Lightning Bolt', 'Hill Giant'], op2: [] }, { ai: false, cards }); const g = H.G('me');
+  const qd = H.put('me:Quicksilver Dragon'); const go = H.put('me:Gray Ogre'); H.put('op:Hill Giant');
+  H.t.running = true; const lb = H.cast('op:Lightning Bolt', { pool: ['R'], aim: go, hold: true, keepTurn: true });
+  g.pilot.chooseRetargetItem = (gg, opts) => (opts.find(o => o.it.obj && o.it.obj.def.name === 'Lightning Bolt') || {}).it || null;
+  const rec = qd.def.activated.find(r => /change that spell's target/i.test(String(r.a.text || ''))); g.you.pool.push('U');
+  const info = g.activatable(qd, rec); if (info) g.activate(qd, rec, info); g.you.pool.length = 0; H.t.running = false; H.settle();
+  check('activated; the Bolt still killed Gray Ogre', !!info && go.zone === 'graveyard' && qd.zone === 'battlefield', [!!info, go.zone, qd.zone, H.log(/Bolt|target|Quicksilver/i, 8)]);
+  check("noted: the Bolt doesn't target only the Dragon", H.log(/doesn't target only Quicksilver Dragon/, 20).length === 1, H.log(/Quicksilver|target/i, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

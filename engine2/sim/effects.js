@@ -13421,7 +13421,7 @@ const OPS = {
     // [with a single target]": one target of a spell on the stack moves to another the same spell could take.
     { if (rd.form === 'retarget' && g.table) {
         const T = g.table, single = rd.single, kind = rd.kind, may = rd.may;
-        const aims = it => retargetAims(g, it);
+        const aims = it => retargetAims(g, it).map(a => rd.toCreature ? Object.assign({}, a, { cands: a.cands.filter(o => o && o.def && o !== ctx.src && o.zone === 'battlefield' && (o.home || g).isCreature(o)) }) : a);   // (T326 Quicksilver Dragon: "to another creature")
         // e2 (Wyll's Reversal, read/choose.js): "Choose target spell or ability with one or more targets": only held for the rows
         // after it (ctx.heldItem); "You may choose new targets for that spell or ability": that held item, not a new target
         if (rd.hold) {
@@ -13442,6 +13442,8 @@ const OPS = {
         }
         const items = T.stack.filter(it => stackObj(it) && it.obj !== ctx.src && (kind === 'activated ability' ? it.kind === 'ability' && !!(it.ctx && it.ctx.activated) : (it.kind === 'spell' || kind === 'spell or ability')) && (kind !== 'instant or sorcery spell' || (it.kind === 'spell' && (it.obj.def.types.has('instant') || it.obj.def.types.has('sorcery')))) && (() => {
           const xs = aims(it); if (!xs.length) return false;
+          // T326 (Quicksilver Dragon): any spell may be the target (a human's pick); the AI aims only at one whose one target is this
+          if (rd.ifOnlySelf) return g.isHuman || (targetCount(it) === 1 && xs.some(a => a.was === ctx.src && a.cands.length > 0));
           if (single && targetCount(it) !== 1) return false;               // "with a single target" (115.7a): exactly one target, a player counted
           if (rd.onlySelf) return xs.some(a => a.was === ctx.src && a.cands.length > 0);   // trip3 (Torchling): "that targets only this creature"
           if (rd.toSelf) return xs.some(a => a.cands.includes(ctx.src));   // T11 (Spellskite): only a target this could become
@@ -13452,6 +13454,7 @@ const OPS = {
         const [aimed] = chosen(g, e, ctx, () => { if (!items.length) return []; const p = g.pilot.chooseRetargetItem ? g.pilot.chooseRetargetItem(g, opts, ctx.src, ctx.aim || null) : (g.pilot.chooseRetarget ? (g.pilot.chooseRetarget(g, opts, ctx.src, ctx.aim || null) || {}).it : null); return p ? [p] : []; });
         if (ctx.announcing) return false;
         const was0 = ctx.announced && ctx.announced.has(e);
+        if (rd.ifOnlySelf && aimed && T.stack.includes(aimed) && !(targetCount(aimed) === 1 && retargetAims(g, aimed).some(a => a.was === ctx.src))) { g.note(`    ${stackObj(aimed).def.name} doesn't target only ${ctx.src ? ctx.src.def.name : 'this'}: its target stays`); return false; }   // (T326 Quicksilver Dragon)
         const opts1 = was0 ? opts.filter(o => o.it === aimed) : opts;
         if (!opts1.length) { if (was0 && aimed) g.note(`    ${stackObj(aimed).def.name}: no other legal target, its target stays`); return false; }
         if (rd.toSelf) {   // T11: "change a target of target spell or ability to this creature": the target it can take (115.7d)
