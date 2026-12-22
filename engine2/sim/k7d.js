@@ -155,6 +155,10 @@ const VERIFIED = new Set([
   "Saheeli's Lattice", "Saheeli's Lattice // Mastercraft Raptor",
   // T326: scripts/sim-part-t326-test.js (station by Hill Giant's power, a flying artifact creature at 3+; the enters / dies discard-draw)
   'U.S.S. Enterprise-C, Time-Tossed',
+  // T326: scripts/sim-part-t326-test.js (no reminder text: stationed by Craw Wurm then Gray Ogre, 6 then 8, a 3/5 flying artifact
+  // creature at 8 (read/keyword.js: the printed P/T beside the highest striation); its tap's linked exiles, the creature cards I own back
+  // on combat damage)
+  'S.S. Botany Bay',
   // T326: scripts/sim-part-t326-test.js (the craft with two creature cards from the graveyard, the back face's shared-type choice and
   // its free next spell of that type; person and AI)
   'Eye of Ojer Taq', 'Eye of Ojer Taq // Apex Observatory',

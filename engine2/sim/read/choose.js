@@ -92,7 +92,7 @@ function enterLines(def) {
   const nm = lc(def && def.name), out = [];
   for (const line of String((def && def.text) || '').split('\n')) {
     const l = lc(line).trim().split(nm).join('~');
-    { const k = l.search(/(?:^|\. )as (?:this|it|~|[a-z0-9 ,'-]+?) enters\b[^.]*\bchoose\b/); if (k >= 0) out.push(l.slice(k).replace(/^\. /, '')); }
+    { const k = l.search(/(?:^|\. |— )as (?:this|it|~|[a-z0-9 ,'-]+?) enters\b[^.]*\bchoose\b/); if (k >= 0) out.push(l.slice(k).replace(/^(?:\. |— )/, '')); }   // (T326: after an ability word, "Hailing Frequencies — As ~ enters, …", Nyota Uhura, Communications)
   }
   return out;
 }
@@ -130,10 +130,13 @@ function enterChoices(def) {
     // T326 (Traveler's Cloak): "choose a land type" for "has landwalk of the chosen type": one of the basic land types (the walk
     // that matters against the opponents' lands; Game#_entered asks with walk, the pilot names the opponents' most common one)
     if (!r && w && /^a land type$/.test(w) && /\bhas landwalk of the chosen type\b/.test(lc(def.text))) r = { kind: 'basic_land_type', whose: 'walk' };
+    // T326 (Shimmer): "choose a land type" for "Each land of the chosen type has phasing": a basic land type (Game#_entered asks with
+    // phase; the pilot names the type the opponents' lands have most, net of ours); filter.js "of the chosen type" on lands reads it
+    if (!r && w && /^a land type$/.test(w) && /\beach land of the chosen type has phasing\b/.test(lc(def.text))) r = { kind: 'basic_land_type', whose: 'phase' };
     // (e3, Roots of Life: "whenever a land of the chosen type an opponent controls becomes tapped": the type the opponents' lands have most)
     if (r && r.kind === 'basic_land_type' && r.opts && /\ba land of the chosen type an opponent controls\b/.test(lc(def.text))) r.whose = 'walk';
     // the land type chosen as it enters: whose land takes it ("this land is / lands you control are the chosen type": ours; an Aura: the enchanted land's)
-    if (r && r.kind === 'basic_land_type' && r.whose !== 'walk') r = /\benchanted land is the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'enchanted' }) : /\b(?:this land is|lands you control are) the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'yours' }) : { unread: l };
+    if (r && r.kind === 'basic_land_type' && r.whose !== 'walk' && r.whose !== 'phase') r = /\benchanted land is the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'enchanted' }) : /\b(?:this land is|lands you control are) the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'yours' }) : { unread: l };
     if (r && r.kind === 'card_type' && /\bspells you cast of the chosen type\b/.test(lc(def.text))) r.own = true;   // the choice is for our own spells (the AI names our most common type)
     // P48c: what the choice counts as it enters (the AI's purpose). "enters with a -1/-1 counter on it for each creature that
     // player controls" (Canker Abomination): the opponent with the fewest creatures; "… for each creature you control of the

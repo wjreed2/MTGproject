@@ -1852,7 +1852,7 @@ class Game {
       // the first pair in its deck's colours
       else if (c.kind === 'colour_type_pair') { const id = this.identity || []; const pk = c.opts.find(x => id.includes(x.color)) || c.opts[c.opts.length - 1]; obj.chosenColor = pk.color; obj.chosenType = pk.type; this.note(`    ${obj.def.name}: chooses ${pk.color} ${pk.type}`); }
       else if (c.kind === 'card_name') { obj.chosenName = this.pilot.chooseCardName ? this.pilot.chooseCardName(this, obj, c) : null; if (obj.chosenName) this.note(`    ${obj.def.name}: chooses the name ${obj.chosenName}`); }
-      else if (c.kind === 'basic_land_type') { const t = this.pilot.chooseBasicLandType ? this.pilot.chooseBasicLandType(this, c.whose === 'enchanted' ? obj.attachedTo || null : c.whose === 'walk' ? null : obj, c.whose === 'walk' ? { src: obj, walk: true, opts: c.opts || null } : { src: obj, own: c.whose !== 'enchanted', opts: c.opts || null }) : null; obj.chosenLandType = t ? String(t).toLowerCase() : null; if (obj.chosenLandType) this.note(`    ${obj.def.name}: chooses ${obj.chosenLandType}`); else this.skip(obj.def.name, 'basic land type as it enters: none chosen'); }   // read by change_type (sp.chosenL 'src')
+      else if (c.kind === 'basic_land_type') { const t = this.pilot.chooseBasicLandType ? this.pilot.chooseBasicLandType(this, c.whose === 'enchanted' ? obj.attachedTo || null : c.whose === 'walk' || c.whose === 'phase' ? null : obj, c.whose === 'walk' ? { src: obj, walk: true, opts: c.opts || null } : c.whose === 'phase' ? { src: obj, phase: true, opts: c.opts || null } : { src: obj, own: c.whose !== 'enchanted', opts: c.opts || null }) : null; obj.chosenLandType = t ? String(t).toLowerCase() : null; if (obj.chosenLandType) this.note(`    ${obj.def.name}: chooses ${obj.chosenLandType}`); else this.skip(obj.def.name, 'basic land type as it enters: none chosen'); }   // read by change_type (sp.chosenL 'src')
       // T326 day C (Dauntless Bodyguard): "As this creature enters, choose another creature you control": that object, kept with the
       // move count it had (a new object is not the chosen one, 400.7); the AI keeps its most valuable creature safe
       else if (c.kind === 'own_creature') { const cands = this.bf.filter(o => o !== obj && !o.phasedOut && this.isCreature(o));
@@ -6890,9 +6890,10 @@ class Game {
     let sig = (this.bf.some(o => doublesPool(o.def)) ? '|P' + this.you.pool.map(String).join(',') : '') + mb.sig + (this.table && this.bf.some(o => o.def.manaReadsOpp) ? '|' + this.table.epoch : '') + this.you.hand.filter(o => o.def.handMana && o.def.handMana.length).map(o => '|h' + o.id).join('') + this.you.graveyard.filter(o => o.def.gyMana && o.def.gyMana.length).map(o => '|g' + o.id).join('') + (this.bf.some(o => revealsHand(o.def)) ? '|H' + this.you.hand.map(o => o.id + (o.planMode ? 'p' : '')).join(',') : '');
     // T238: land mana replacements from any player's permanent (Table#locksOn land_mana)
     const landMana = this.table ? this.table.locksOn(this).filter(x => x.l.kind === 'land_mana').map(x => x.l) : [];
+    { const tid = this.table ? this.table.turnId() : this.turnKey; for (const x of (this.table || this).landManaTurn || []) if (x.key === tid) landMana.push(x.l); }   // T326 (Chaos Moon: effects.js land_mana_turn, one land type)
     { const lct = (this.table || this).landColourTurn; if (lct && lct.key === (this.table ? this.table.turnId() : this.turnKey)) landMana.push({ kind: 'land_mana', min: 1, unit: lct.unit, coloured: true }); }   // trip3 (Hall of Gemstone): coloured mana only
     { const T_ = this.table || this, k = this.table ? this.table.turnId() : this.turnKey; for (const x of T_.landManaTurns || []) if (x.key === k) landMana.push({ kind: 'land_mana', min: 1, unit: x.unit, sub: x.sub }); }   // c5c34c (Chaos Moon): this turn's, one basic land type
-    if (landMana.length || (c.sourcesSig && /\|lm/.test(c.sourcesSig))) sig += '|lm' + landMana.map(l => l.unit + l.min + (l.amount ? 'a' : '') + (l.coloured ? 'c' : '')).join(',');
+    if (landMana.length || (c.sourcesSig && /\|lm/.test(c.sourcesSig))) sig += '|lm' + landMana.map(l => l.unit + l.min + (l.amount ? 'a' : '') + (l.coloured ? 'c' : '') + (l.sub || '')).join(',');
     // T326 (Mana Cache; read/any_activate.js manaOf): a mana ability any player may activate only during their own turn before the
     // end step: this player's window, and another player's such permanents in it (their counters in the signature)
     const anyWin = (!this.table || this.table.active === this) && this.phase !== 'end' && this.phase !== 'opp';
@@ -10181,6 +10182,9 @@ class Game {
     if (RKW.maxSpeedOff(this, obj.def, rec)) return null;   // K6b: a max speed ability exists only while its controller's speed is 4 (702.178a)
     if (rd.unread) { this.skip(obj.def.name, 'ability cost not modelled: ' + rd.unread); return null; }
     if (!isManaAbility(a) && !this.modesStartable(a.effects, obj, a.text)) return null;            // a modal ability with no mode that can be chosen (602.2b)
+    // T326 (Lineprancers): "… target creature you control with a power and toughness sticker on it …": no player brings a sticker sheet
+    // (read/put_counter.js 'sticker'), so no creature has a sticker: no legal target, never activated (601.2c, 602.2b)
+    if (/\btarget [a-z ]*creatures? you control with an? (?:[a-z ]+ )?sticker on it\b/i.test(String(a.text || ''))) return null;
     // "Remove target attacking creature you control from combat" (Reconnaissance): no legal target outside combat.
     if (rd.aimAttacking && !(rd.aimAttacking.own ? this.bf : this.bf.concat(this.foreignBf())).some(o => o.attacking && this.isCreature(o))) return null;
     // "Equip commander {3}" (Commander's Plate): only while a commander is there to wear it; "Equip legendary creature {3}" likewise.

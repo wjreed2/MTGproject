@@ -51,7 +51,8 @@ const RETURN_VERB = /\b(?:return|returns|put|puts|shuffle|shuffles)\b/;
 // The sentences of an ability's text that return or put a card somewhere (reminder text and the activation cost removed).
 function clausesOf(at) {
   const body = lc(at).replace(/\([^)]*\)/g, '');
-  const sents = body.split(/(?<=\.)\s+|(?<=\.")\s+(?=[a-z])|\s*•\s*|\n/).map(s => s.trim()).filter(Boolean);
+  // T326 (S.S. Botany Bay): dotted initials in a name ("s.s.") end no sentence
+  const sents = body.split(/(?<=\.)(?<!\b[a-z]\.[a-z]\.)\s+|(?<=\.")\s+(?=[a-z])|\s*•\s*|\n/).map(s => s.trim()).filter(Boolean);
   // T20: "…, choose target <card> in <graveyard> [that …]. Put it onto the battlefield …" (Captain N'ghathrod): one clause
   for (let i = 0; i + 1 < sents.length; i++) if (/(?:^|, )choose (?:up to \w+ )?target [^.]*\bgraveyard\b[^.]*\.$/.test(sents[i]) && /^(?:then )?(?:you may )?(?:put|return) (?:it|that card|them)\b/.test(sents[i + 1])) { sents.splice(i, 2, sents[i] + ' ' + sents[i + 1]); }
   const out = [];
@@ -354,6 +355,9 @@ const MODS = [
   // T313 (Nim Deathmantle): "return that card to the battlefield and attach this Equipment to it": the data's attach after it is this
   // return's (rdBy, classify); effects.js gyReturn attaches the source to what returned
   [/^(?:and )?attach this equipment to it\b/, rd => { rd.attachSelf = true; }],   // T313 (Heart-Shaped Herb): the become_monarch op after it
+  // T326 (Last Voyage of the _____): "… to the battlefield and attach this Aura to it": the attach op after it (read/attach.js asAura,
+  // host 'it': the card this return put there)
+  [/^(?:and )?attach this aura to it$/, () => {}],
   // T313 (Reincarnation): "under the control of that creature's owner": the owner of the creature the delayed trigger is about
   [/^under the control of that creature'?s owner\b/, rd => { rd.control = 'evtOwner'; }],
   // T326 (Bookwurm): "put this card from your graveyard into your library third from the top" (Game#move fromTop)
@@ -918,7 +922,8 @@ function classify(e, rd, w, at, def, a) {
     // T215 (silent fault: Asmodeus, Safe Haven …): "return all / each card(s) exiled with <this permanent>" with no exile before it in
     // the same ability is not a blink's second half: every card in exile its source exiled (o.exiledWith), wherever it went in
     // between (effects.js blink rd.withSrc); with an exile before it, the blink pair as before
-    { const i = (a && a.effects || []).indexOf(e); if (/\b(?:all|each) cards? exiled with\b/.test(w) && !(a && a.effects || []).slice(0, Math.max(0, i)).some(x => x && x.op === 'exile')) rd.withSrc = true; }
+    { const i = (a && a.effects || []).indexOf(e); const wk = /\b(?:all|each) (?:(artifact|creature|enchantment|land|planeswalker) )?cards?(?: you own)? exiled with\b/.exec(w); if (wk && !(a && a.effects || []).slice(0, Math.max(0, i)).some(x => x && x.op === 'exile')) { rd.withSrc = true; if (wk[1]) rd.withKind = wk[1]; } }
+    // (T326 S.S. Botany Bay: "return each creature card you own exiled with it": of that card type (rd.withKind), your own (rd.mine))
     if (rd.control == null) rd.control = 'owner';
     return;
   }
