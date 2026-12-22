@@ -29965,5 +29965,35 @@ row("no creature left: it returns as a non-Aura enchantment and deals 1 damage t
   check('still on the battlefield', g.bf.includes(t2));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Idris, Soul of the TARDIS: "Imprint — When Idris enters, exile another artifact you control until Idris leaves the battlefield." /
+// "Idris has all activated and triggered abilities of the exiled card and gets +X/+X, where X is the exiled card's mana value.": the
+// card its imprint holds (read/grant_ability.js inheritOf zone 'exile', trig; Game#inheritFrom), X that card's mana value (read/amount.js
+// fam274 stepStat 'exiled': the step's exiled card, else the one its source holds)
+console.log("Idris, Soul of the TARDIS: has the imprinted artifact's activated and triggered abilities and +X/+X (its mana value)");
+row("imprints Mind Stone: +2/+2, has its draw ability; Idris leaves and Mind Stone comes back", () => {
+  const H = mk({ me: ['Idris, Soul of the TARDIS', 'Mind Stone'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Mind Stone');
+  const id = H.put('me:Idris, Soul of the TARDIS'); H.settle();
+  const ms = g.you.exile.find(o => o.def.name === 'Mind Stone');
+  const bp = +id.def.basePower, bt = +id.def.baseToughness, ch = g.chars(id);
+  check('Mind Stone exiled', !!ms && !g.bf.some(o => o.def.name === 'Mind Stone'), [g.you.exile.map(o => o.def.name), H.log(/Idris|Mind Stone/, 5)]);
+  check('Idris is +2/+2', ch.power === bp + 2 && ch.toughness === bt + 2, [bp, bt, ch.power, ch.toughness]);
+  check('Idris has Mind Stone\'s draw ability', g.grantedAbilities(id).some(r => r.from === 'Mind Stone' && /draw a card/i.test(String((r.a && r.a.text) || ''))), g.grantedAbilities(id).map(r => r.from));
+  g.move(id, 'graveyard'); H.settle();
+  check('Idris gone: Mind Stone back on my battlefield', g.bf.some(o => o.def.name === 'Mind Stone'), [g.bf.map(o => o.def.name), H.log(/Mind Stone/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("imprints Howling Mine: Idris has its draw-step trigger (I draw two at my draw step)", () => {
+  const H = mk({ me: ['Idris, Soul of the TARDIS', 'Howling Mine'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Howling Mine');
+  const id = H.put('me:Idris, Soul of the TARDIS'); H.settle();
+  check('Howling Mine exiled', g.you.exile.some(o => o.def.name === 'Howling Mine'), g.you.exile.map(o => o.def.name));
+  const h0 = g.you.hand.length; let h1 = null;
+  H.turn('me', { main1: () => { h1 = g.you.hand.length; } });
+  check('two cards drawn in my draw step', h1 - h0 === 2, [h0, h1, H.log(/draw|Howling|Idris/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
