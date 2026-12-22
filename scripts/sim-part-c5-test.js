@@ -5602,5 +5602,18 @@ row("Norritt: not activatable after attackers are declared (op's main 2)", () =>
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Spin into Myth: put target creature on top of its owner's library, then fateseal 2");
+row("Spin into Myth: op's Hill Giant to the top of op's library; fateseal 2 on op (30 life): Hill Giant to the bottom, the Forest kept on top", () => {
+  const H = mk({ me: ['Spin into Myth', 'Island x20'], op: ['Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H); op.you.life = 30;
+  const hg = H.put('op:Hill Giant'); const f0 = op.you.library[0];
+  H.cast('me:Spin into Myth', { aim: hg, pool: ['U', 'C', 'C', 'C', 'C'] }); H.settle();
+  const lib = op.you.library;
+  check('Hill Giant on the bottom of op\'s library', hg.zone === 'library' && lib[lib.length - 1] === hg, [hg.zone, lib.indexOf(hg), lib.length, H.log(/Spin|fateseal|top|bottom/, 8)]);
+  check('the Forest on top', lib[0] === f0, lib[0] && lib[0].def.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

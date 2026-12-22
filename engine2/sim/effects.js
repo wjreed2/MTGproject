@@ -1251,7 +1251,7 @@ const wordsSayNoTarget = ctx => { const t = ctx && ((ctx.rec && ctx.rec.a && ctx
 // own words leave out the "target opponent" the ability says (and no earlier effect chose a player): that player is its target
 const restrictAllTp = (e, ctx) => !!(e && e.op === 'restriction' && playerWho(e) && e.target.object && e.target.object.all && ctx && ctx.tpLast === undefined && TP_TEXT.test(String(ctxText(ctx))) && !TP_TEXT.test(e.text || ''));
 // (T180: an effect read as several target players each doing it, rd.tpEach, is chosen by announceTargetPlayers instead)
-const playerTargeted = (e, ctx) => !!playerWho(e) && !(e.rd && e.rd.tpEach) && !drawNotPlayerTarget(e) && !chosenOppEffect(e, ctx) && (TP_TEXT.test(e.text || '') || (e.op === 'reanimate' && rdGy(e, ctx).control === 'tp') /* e2 (Endless Whispers' grant: "choose target opponent" is the ability's, not the effect's words) */ || (!e.text && (!ctx || ctx.tpLast === undefined) && !wordsSayNoTarget(ctx)));
+const playerTargeted = (e, ctx) => !!playerWho(e) && !(e.rd && e.rd.tpEach) && !drawNotPlayerTarget(e) && !chosenOppEffect(e, ctx) && (TP_TEXT.test(e.text || '') || (e.op === 'look_at' && /^fateseal \d+$/i.test(String(e.text || '').trim())) /* c5 (Spin into Myth): fateseal's target opponent */ || (e.op === 'reanimate' && rdGy(e, ctx).control === 'tp') /* e2 (Endless Whispers' grant: "choose target opponent" is the ability's, not the effect's words) */ || (!e.text && (!ctx || ctx.tpLast === undefined) && !wordsSayNoTarget(ctx)));
 // An opponent with hexproof (702.11b) is not a legal target of this player's spells and abilities, on choice or on resolution.
 const playerLegal = (g, p, src) => !!p && !(src && src.zone === 'stack' && src.targetIf && src.targetIf.player && !src.targetIf.player(p.self ? g : p.opp && p.opp.game)) && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() && !(src && g.playerProtFrom(src)) : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof(g) && !(src && p.opp.game.playerProtFrom(src)) && !(src && p.opp.game.playerHexFrom && p.opp.game.playerHexFrom(src)));   // protection from everything (702.16b), shroud (702.18): no target
 /** The player an effect targets: chosen on announce (`ai` gives the AI's pick), read back on resolution. */
@@ -15916,6 +15916,16 @@ function peek(g, e, ctx) {
       const c = h.you.graveyard[Math.floor(h.rng() * h.you.graveyard.length)];
       g.note(`    chooses ${c.def.name} at random from ${h === g ? 'its' : (h.name || 'that player') + "'s"} graveyard`); ctx.last = [c]; ctx.chosen = c;
       return true;
+    }
+    case 'fateseal': {   // c5 (Spin into Myth, read/reveal.js; 701.29a): the target opponent's top N; any number to the bottom, the rest on top
+      if (ctx.announcing) return false;   // (the target opponent: the announce's player pick, playerTargeted)
+      const tp = ctx.tpNow || (ctx.tpPick && ctx.tpPick.get(e)), h = tp && tp.opp && !tp.opp.dead ? tp.opp.game : null; if (!h || h.eliminated) return false;
+      const lib = h.you.library, looked = lib.slice(0, rd.n); if (!looked.length) return false;
+      // the AI sends an opponent's spells to the bottom and keeps their lands on top; the person chooses
+      const down = (g.isHuman && g.pilot.chooseCards ? g.pilot.chooseCards(g, looked, looked.length, 'bottom') || [] : looked.filter(o => !(o.def && o.def.isLand))).filter(o => looked.includes(o));
+      for (const o of down) { lib.splice(lib.indexOf(o), 1); lib.push(o); }
+      if (h.dirty) h.dirty();
+      g.note(`    fateseal ${rd.n}: ${down.length} on the bottom of ${h.name}'s library, ${looked.length - down.length} on top`); return true;
     }
     case 'hand_random': {
       const h = seats[0]; if (!h || !h.you.hand.length) return false;
