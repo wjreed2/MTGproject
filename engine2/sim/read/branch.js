@@ -571,7 +571,13 @@ const READ = [
   [/^([a-z]+) (?:was |is )?chosen; (.+)$/, m => { const b = readText(m[2]); return b.k === 'text' ? null : { k: 'and', parts: [{ k: 'named_mode', mode: m[1] }, b] }; }],
   // T5: "if the amount of mana spent to cast that spell is greater than <this creature>'s power" (Liberator, Urza's Battlethopter)
   [/^if the amount of mana spent to cast (?:that|the) spell is greater than (?:this creature|[a-z][a-z' ,-]*?)'s power$/, () => ({ k: 'spent_gt_power' })],
-  [/^if you lost life this way$/, () => ({ k: 'you_lost_way' })],   // T212: Mister Negative (effects.js exchange sets ctx.lostWay)
+  [/^if you lost life this way$/, () => ({ k: 'you_lost_way' })],
+  // trip3 (meld, 701.42): "if you both own and control <this> and a creature / an artifact / a land named <Y>" (Gisela, Graf Rats, Urza,
+  // Hanweir Battlements, Vanille), "if <this> and a creature named <Y> are attacking, and you both own and control them" (Mishra), with
+  // Titania's "there are four or more land cards in your graveyard and …" before it (filter.js 'meld_pair')
+  [/^if you both own and control (?!.* named .* named ).+? and an? (creature|artifact|land) named (.+)$/, (m, t, text) => ({ k: 'meld_pair', kind: m[1], partner: (/ named (.+)$/i.exec(String(text).trim().replace(/\.$/, '').replace(/, exile them\b.*$/i, '')) || [])[1] || m[2] })],
+  [/^if .+? and a creature named (.+?) are attacking, and you both own and control them$/, (m, t, text) => ({ k: 'meld_pair', kind: 'creature', attacking: true, partner: (/ named (.+?) are attacking/i.exec(String(text)) || [])[1] || m[1] })],
+  [/^if (there are (?:\w+) or more land cards in your graveyard) and you both own and control .+? and an? (creature|artifact|land) named (.+)$/, (m, t, text) => { const a = readText('if ' + m[1]); return a && a.k !== 'text' ? { k: 'both', parts: [a, { k: 'meld_pair', kind: m[2], partner: (/ named (.+)$/i.exec(String(text).trim().replace(/\.$/, '')) || [])[1] || m[3] }] } : null; }],   // T212: Mister Negative (effects.js exchange sets ctx.lostWay)
   [/^if an opponent lost life this turn$/, () => ({ k: 'turn', what: 'opp_lost', n: 1 })],
   [/^if an opponent lost (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'opp_lost', n: num(m[1]) })],
   [/^if a player lost (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'player_lost', n: num(m[1]) })],
@@ -1236,6 +1242,7 @@ const READ_TAIL = [
   [/^if enchanted equipment is attached to a creature$/, () => ({ k: 'host_eq_on' })],
   [/^(?:as long as|if) (?:this (?:equipment|aura|artifact|permanent)|~) is attached to a creature$/, () => ({ k: 'self_on_creature' })],   // T224: Pact Weapon; (T243: also "this artifact" / "~": Summoning Materia, Mirrormind Crown)   // Artificer's Hex
   [/^(?:if|as long as) you(?:'ve| have)? lost life this turn$/, () => ({ k: 'turn', what: 'you_lost', n: 1 })],
+  [/^if you(?:'ve| have)? lost (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'you_lost', n: num(m[1]) })],   // trip3 (The Book of Vile Darkness)
   [/^if you discarded a card this turn$/, () => ({ k: 'turn', what: 'you_discarded' })],
   [/^if you didn'?t play a land this turn$/, () => ({ k: 'turn', what: 'land_played', neg: true })],
   [/^if this creature was dealt damage this turn$/, () => ({ k: 'turn', what: 'hurt', who: 'self' })],

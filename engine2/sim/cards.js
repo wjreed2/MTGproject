@@ -11,7 +11,7 @@ const SUPERTYPES = ['legendary', 'basic', 'snow', 'token', 'world'];
 const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle'];
 
 // Keywords the kernel implements (or that cannot matter with no opposing board).
-const KEYWORDS_MODELLED = new Set(['cleave' /* T326: Game#cast mode 'cleave', cleaveDef */, 'fortify' /* T326: read/attach.js 'fortify', effects.js attach */, 'assimilate' /* e2: read/reanimate.js rd.assimilate, effects.js */, 'provoke', 'job select', 'craft', 'escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'wither', 'modular', 'toxic',
+const KEYWORDS_MODELLED = new Set(['banding' /* trip3: Game#formBands, Table#declareBlocks / #blockShare / #duel bandSplit (702.22) */, 'cleave' /* T326: Game#cast mode 'cleave', cleaveDef */, 'fortify' /* T326: read/attach.js 'fortify', effects.js attach */, 'assimilate' /* e2: read/reanimate.js rd.assimilate, effects.js */, 'provoke', 'job select', 'craft', 'escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'wither', 'modular', 'toxic',
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
   'crew', 'persist', 'undying', 'delve', 'affinity', 'undaunted', 'phasing', 'poisonous', 'frenzy', 'convoke', 'ascend', 'storm', 'gravestorm',
   'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'surge', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
@@ -69,7 +69,7 @@ const KEYWORDS_MOOT = new Set([
 // Game#audit records "keyword: <name>" and the card does not pass the deck check while it would play wrong. The reason
 // beside each is what is missing.
 const KEYWORDS_UNREAD = new Map([
-  ['banding', 'bands when attacking, and the controller of a creature in a band assigns combat damage (702.22)'],
+  // (trip3: banding moved to KEYWORDS_MODELLED: Game#formBands, Table#declareBlocks / #blockShare / #duel bandSplit)
 ]);
 // Keyword abilities the kernel runs only from the card data's own spelled-out ability (an ability of this kind whose
 // text starts with the keyword, "Fabricate 2 (When this creature enters, …)"). A card whose data only names the keyword
@@ -146,6 +146,23 @@ function searchExileRefile(abilities) {
     if (!effs.some(e => e && e.op === 'exile' && !e.condition && SEARCH_EXILE.test(String(e.text || '').trim()))) return a;
     return Object.assign({}, a, { effects: effs.map(e => (e && e.op === 'exile' && !e.condition && SEARCH_EXILE.test(String(e.text || '').trim()) ? { op: 'search_library', target: e.target, text: e.text } : e)) });
   });
+}
+// trip3 (Mishra, Claimed by Gix): the data files "Whenever you attack, … . If ~ and a creature named … are attacking, …, exile them,
+// then meld them into …" as two triggers of one event, the second headed by its "If"; one ability on one line (the drain resolves
+// first): the second becomes a branch at the end of the first (its condition the branch's)
+function ifTriggerJoin(abilities, text) {
+  const lines = String(text || '').split('\n').map(l => l.trim());
+  const out = [];
+  for (const a of abilities) {
+    const p = out[out.length - 1];
+    const t = String((a && a.text) || '').trim(), pt = String((p && p.text) || '').trim();
+    if (a && p && a.kind === 'triggered' && p.kind === 'triggered' && /^If /.test(t) && a.trigger && p.trigger && a.trigger.event === p.trigger.event && a.trigger.condition && a.trigger.condition.text && t && pt && lines.includes(pt + ' ' + t)) {
+      out[out.length - 1] = Object.assign({}, p, { effects: (p.effects || []).concat([{ op: 'branch', condition: { text: a.trigger.condition.text }, sub: (a.effects || []).slice(), text: t }]), text: pt + ' ' + t });
+      continue;
+    }
+    out.push(a);
+  }
+  return out;
 }
 function attachTriggerRefile(abilities) {
   return (abilities || []).map(a => {
@@ -557,7 +574,8 @@ function delayedGrant(a) {
   });
   return ch ? Object.assign({}, a, { effects }) : null;
 }
-const BACK_INDICATOR = { 'Avacyn, the Purifier': ['R'] };   // c5c34c (Archangel Avacyn): see buildDef
+const BACK_INDICATOR = { 'Avacyn, the Purifier': ['R'], 'Ajani, Nacatl Avenger': ['R', 'W'], 'Seafaring Werewolf': ['G', 'U'], 'Moonrage Brute': ['R'],
+  'Ephara, Ever-Sheltering': ['W', 'U'], 'Insidious Mist': ['U'], 'Incited Rabble': ['R'], 'Unholy Fiend': ['B'] };   // c5c34c (Archangel Avacyn, Suspicious Stowaway, Brutal Cathar, Invasion of Theros, Elusive Tormentor, Town Gossipmonger, Cloistered Youth): see buildDef
 function buildDef(entry) {
   const ir = entry.ir || null, row = entry.row || {};
   const face = ir && ir.faces && ir.faces[0];
@@ -566,6 +584,10 @@ function buildDef(entry) {
     roles: new Set((ir && ir.roles) || []), axes: new Set(((ir && ir.provides) || []).map(p => p.axis)),
     wincon: ir && ir.wincon, text: row.oracle_text || ((face && face.abilities) || []).map(x => x.text || '').join('\n'),
   };
+  // trip3 (meld, 701.42): the melded card this one names (lib/sim-snapshot.js entry.meld), built when the pair melds (Game#meld)
+  if (entry.meld && entry.meld.ir) Object.defineProperty(def, 'meldEntry', { value: entry.meld, enumerable: false, configurable: true, writable: true });
+  // c5 (Garth One-Eye): the cards its ability names, carried by the snapshot (lib/sim-snapshot.js entry.named), built as they are copied
+  if (entry.named && entry.named.length) Object.defineProperty(def, 'namedEntries', { value: entry.named, enumerable: false, configurable: true, writable: true });
   // A face's own printed text, from the catalog's faces_json (a double-faced card's row has no oracle_text of its own).
   if (!row.oracle_text && face) { const cf = catalogFace(row, face, entry); if (cf && cf.oracle_text) def.faceText = cf.oracle_text; }
   let tl;
@@ -604,7 +626,7 @@ function buildDef(entry) {
       }
     }
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
-    def.abilities = thisWayFight(spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(attachTriggerRefile(searchExileRefile(splitSpentRider(face.abilities || []))))))), face), { name: def.name || (face && face.name) });   // (T326: Hans Eriksson: thisWayFight)   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
+    def.abilities = thisWayFight(spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(attachTriggerRefile(searchExileRefile(splitSpentRider(ifTriggerJoin(face.abilities || [], row && row.oracle_text)))))))), face), { name: def.name || (face && face.name) });   // (T326: Hans Eriksson: thisWayFight)   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
     def.abilities = def.abilities.map(a => emblemWrap(a) || a).map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => topXExile(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a).map(a => lookKeepRefile(a) || a).map(a => manaDelayTail(a) || a).map(a => spellRedirectShield(a, !!(tl && (tl.types.has('instant') || tl.types.has('sorcery')))) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
@@ -3296,7 +3318,7 @@ function tokenDef(spec) {
     const sym = x => x.split(', ').map(y => '{' + y + '}').join(', ');
     spec = Object.assign({}, spec, { abilities_text: spec.abilities_text.replace(/(^|[.;]\s+)((?:T|\d+)(?:, (?:T|\d+))*): /g, (m0, a, b) => a + sym(b) + ': ').replace(/\b(add) ([WUBRGC])\b(?=[.,]|$)/gi, (m0, a, b) => a + ' {' + b + '}') });
   }
-  const key = JSON.stringify([spec.name, spec.types, spec.pt, spec.abilities_text, spec.colors]);
+  const key = JSON.stringify([spec.name, spec.types, spec.pt, spec.abilities_text, spec.colors].concat(spec._predefKey ? [spec._predefKey] : []));   /* (trip3: a token made with the abilities of the cards exiled, The Book of Vile Darkness) */
   if (tokenCache.has(key)) return tokenCache.get(key);
   // T304: "This token can't block." before the token's other words (Relic Robber's Goblin, Pursued Whale's Pirates): the card rule
   // (Table#canBlock reads def.restrictions) and the rest built as the token's words alone
@@ -3470,4 +3492,19 @@ function cdaNoEffects(def) {
 function attackDiesHalf(a) {
   return !!a && a.kind === 'triggered' && !!a.trigger && a.trigger.event === 'attack' && /^whenever an? [a-z ]*creature you control(?: other than [^,]+)? attacks or dies, /i.test(String(a.text || '').trim());
 }
-module.exports = { attackDiesHalf, entryOf, cleaveDef, TOKEN_KEYWORDS, awakenClause, everyType, keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };
+/** trip3 (Tempting Licid, read/change_type.js 'licid'): the Licid's Aura form: an Aura enchantment with enchant creature, no longer
+ *  a creature, without the ability that made it so; formBase the card (Game#move puts the card back as it leaves; Game#licidEnd). */
+function licidForm(def, a, endCost) {
+  if (!def || def.licid) return null;
+  const isLicid = x => !!x && x.kind === 'activated' && (x.effects || []).some(e => e && e.op === 'change_type' && (require('./read/change_type').read(e, x, def) || {}).form === 'licid');
+  const same = r => r && r.a && (r.a === a || isLicid(r.a));
+  const cache = def._licidForm; if (cache) return cache;
+  const f = Object.assign(Object.create(def), {
+    types: new Set(['enchantment']), subtypes: ['Aura'], subLc: ['aura'], changeling: false, isCreature: false, isAura: true, hasPT: false,
+    keywords: new Map([...def.keywords, ['enchant', 'creature']]), licid: { endCost }, formBase: def, bestowDef: null,
+    activated: (def.activated || []).filter(r => !same(r)), abilities: (def.abilities || []).filter(x => !(x === a || isLicid(x))),
+  });
+  Object.defineProperty(def, '_licidForm', { value: f, enumerable: false, configurable: true, writable: true });
+  return f;
+}
+module.exports = { attackDiesHalf, licidForm, entryOf, cleaveDef, TOKEN_KEYWORDS, awakenClause, everyType, keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };

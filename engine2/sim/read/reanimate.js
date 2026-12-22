@@ -844,6 +844,9 @@ function classify(e, rd, w, at, def, a) {
   // c5c34c (The Borg Queen): "target opponent exiles cards … until they exile a creature card. Assimilate that card.": that creature
   // card onto YOUR battlefield assimilated (effects.js gyReturn 'assim_that'), the rest left for the step after it
   if (rd.assimilate && rd.obj === 'that' && e.zone_from === 'exile' && /\buntil they exile an? creature card\. assimilate that card\b/.test(lc(at || ''))) { rd.form = 'assim_that'; rd.control = 'you'; rd.mine = false; return; }
+  // c5c34c (The Grim Captain): "you may put an exiled creature card used to craft ~ onto the battlefield under your control tapped
+  // and attacking": one of the creature cards its craft exiled (Game craftedWith), still in exile (effects.js blink rd.crafted)
+  if (rd.what === 'exiled creature card used to craft ~' && rd.control === 'you' && rd.to === 'battlefield') { rd.form = 'blink'; rd.crafted = true; rd.mine = true; rd.n = 1; return; }
   if (e.zone_from === 'exile' || rd.obj === 'exiled') {
     rd.form = 'blink'; rd.mine = rd.control === 'you';
     if (/^put all cards from the pile of your choice onto the battlefield under your control$/.test(rd.words || '')) { rd.pile = true; rd.mine = false; }   // T326 (Boneyard Parley: effects.js runList 'opp_piles')

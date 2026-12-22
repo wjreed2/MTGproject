@@ -314,6 +314,10 @@ function inheritOf(at, def) {
   // trip3 (Locus of Enlightenment): "~ has each activated ability of the exiled cards used to craft it. You may activate each of those
   // abilities only once each turn." (702.167c: the cards its craft exiled, Game craftedWith; once: each inherited ability its own idx)
   if (/^(?:this (?:artifact|creature|permanent|land)|it|~) has each activated ability of the exiled cards used to craft it\. you may activate each of those abilities only once each turn$/.test(t)) return { zone: 'crafted', whats: null, once: true };
+  // c5c34c (Koh, the Face Stealer): "~ has all activated and triggered abilities of the last chosen card": the card its "Pay 1 life:
+  // Choose a creature card exiled with ~" chose last (obj.chosenCard, effects.js choose 'exiled_with_pick'), while it is still exiled
+  // with ~ (Game#inheritFrom 'chosenCard'); its triggered abilities too (trig: Game#watchGrantRecs)
+  if (/^~ has all activated and triggered abilities of the last chosen card$/.test(t)) return { zone: 'chosenCard', whats: null, trig: true };
   // trip3 (Nicol Bolas, Dragon-God): "~ has all loyalty abilities of all other planeswalkers on the battlefield.": anyone's
   // (Game#loyaltyAbilitiesOf inherits.loyalty)
   if (/^(?:~|this planeswalker) has all loyalty abilities of all other planeswalkers on the battlefield$/.test(t)) return { zone: 'battlefield', whats: ['planeswalker'], whose: 'any', other: true, loyalty: true };
@@ -888,6 +892,9 @@ function formOf(a, e, def) {
       // spell cast this way …, exile it instead": Jaya Ballard): the emblem holds read/play_from_zone.js's standing permissions
       // (rules.js classifyStatic: lands from the graveyard, cast_from graveyard), Game#rules reads them as its statics
       if (!toOpp) { const ps = emblemGyPerms(em[1]); if (ps) return { form: 'emblem', text: em[1], how: 'grant', grantE: ps }; }
+      // (c5) an activated ability of the emblem itself ("{1}{B}, Sacrifice a creature: You gain X life …": Ob Nixilis of the Black
+      // Oath): its cost and effects are the granted ability's, activated from the command zone (Game#addEmblem em.act)
+      if (!toOpp && gr && gr.kind === 'activated' && sub.length && /^(?:\{[^}]+\}|sacrifice|pay|discard|exile|remove)[^:"]*:\s/i.test(em[1].trim())) return { form: 'emblem', text: em[1], how: 'activated' };
       // T326 (Tibalt, Cosmic Impostor): 'you get an emblem with "You may play cards exiled with Tibalt, Cosmic Impostor, and you may spend
       // mana as though it were mana of any color to cast those spells."': the permanent's own cards exiled with it, for good (the emblem
       // stays linked to the permanent that gave it: Game#addEmblem linkSrc; 607.2a, o.exiledWith), read as read/play_from_zone.js reads a permanent's
@@ -1150,6 +1157,12 @@ function read(e, a, def, where) {
       return rd; } }
   // T326 (Wonder Man, Hollywood Hero): "Each power-up ability of permanents you control can be activated an additional time.": how
   // often a power-up ability may be activated (read/activated.js powerUpMore, Game#activatable), no ability granted
+  // trip3 (Wicker Picker): "Creature spells you cast have sticker kicker {1}. (You may pay an additional {1} as you cast a creature
+  // spell. If you do, you get {TK}, then you may put a sticker on it.)": an optional additional cost those spells have (Game#stickerKickSpec,
+  // Game#castable); paid, its controller gets a ticket counter; no sticker sheet in these games, so no sticker is put
+  { const m = /^(creature|artifact|enchantment|instant|sorcery)? ?spells you cast have sticker kicker ((?:\{[0-9wubrgc]\})+)\.?(?:\s*\(.*)?$/i.exec(String(a.text || '').trim());
+    if (m && (!a.kind || a.kind === 'static') && /^sticker kicker /i.test(String(e.text || '').trim())) { const rd = { key, standing: false, st: null, form: 'sticker_kicker', cost: m[2].toUpperCase(), spell: { type: m[1] ? m[1].toLowerCase() : null, non: null, from: null }, unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
+  if (a.kind === 'static' && require('./change_type').EQUIP_MV.test(String(a.text || '').toLowerCase().trim())) { for (const x of [].concat(e.sub || [])) if (x && typeof x === 'object') Object.defineProperty(x, 'rdBy', { value: 'change_type', enumerable: false, configurable: true, writable: true }); const rd = { key, standing: false, st: null, form: 'by', by: 'change_type', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }   // trip3 (Bludgeon Brawl: layers.js equipMv)
   if (/^each power-up ability of permanents you control can be activated an additional time\.?$/i.test(String(e.text || a.text || '').trim())) { const rd = { key, standing: false, st: null, form: 'by', by: 'activated', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // T326 (Tyvar the Bellicose): 'Each creature you control has "Whenever a mana ability of this creature resolves, put a number of +1/+1
   // counters on it equal to the amount of mana this creature produced. This ability triggers only once each turn."': Game#manaTapped

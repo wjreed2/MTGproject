@@ -244,6 +244,11 @@ function read(e, a, def, where, ptext, prev, effs) {
   const t = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
   const aw = lc(at), pw = lc(ptext);
   const tok = e.token || null, name = lc(tok && tok.name), ab = lc(tok && tok.abilities_text);
+  // trip3 (The Book of Vile Darkness): "Create Vecna, a legendary 8/8 black Zombie God creature token with indestructible and all triggered
+  // abilities of the exiled cards.": the subtypes the data drops, and the abilities of the cards its cost exiled (effects.js create_token
+  // rd.exiledTrigs: ctx.exiledWay)
+  { const vm = tok && ab === 'indestructible and all triggered abilities of the exiled cards' && /^create [a-z ,']+, a legendary \d+\/\d+ [a-z]+ ((?:[a-z]+ )+)creature token with indestructible and all triggered abilities of the exiled cards$/.exec(t);
+    if (vm) { rd.token = Object.assign({}, tok, { types: 'Legendary Creature — ' + vm[1].trim().split(' ').map(w => w[0].toUpperCase() + w.slice(1)).join(' '), abilities_text: 'Indestructible' }); rd.exiledTrigs = true; return rd; } }
   where = where || (a && a.kind === 'replacement' ? 'replacement' : '');
   // the sentence of the ability this effect is ("create …"), when the effect has no words of its own
   const own = t || (() => { const ss = aw.split(/(?<=[.!])\s+/); const hit = ss.filter(s => /\bcreates?\b|\bincubate\b|\bpopulate\b|\binvestigate\b|\bamass\b/.test(s)); return hit.length === 1 ? hit[0].replace(/\.$/, '') : ''; })();

@@ -220,6 +220,12 @@ function costPart(p, selfName) {
   if ((m = new RegExp('^sacrifice ' + N + ' (.+)$').exec(s)) && num(m[1]) > 1) { const f = filterWords(m[2]); if (!f || f.kw) return null; return { k: 'sac_n', n: num(m[1]), f }; }
   if (/^exile this artifact, exile another artifact you control or an artifact card from your graveyard$/.test(s)) return { k: 'craft_art' };
   if (/^exile one or more other artifacts you control with total mana value x$/.test(s)) return { k: 'exile_art_x' };
+  // c5c34c (Baron Helmut Zemo): "Exile any number of black cards from your graveyard with fifteen or more black mana symbols among
+  // their mana costs" (Game#activatable exileGyPips: cards of that colour whose cost symbols of it add up to N or more)
+  if ((m = /^exile any number of (white|blue|black|red|green) cards from your graveyard with ([a-z]+|\d+) or more \1 mana symbols among their mana costs$/.exec(s)) && num(m[2]) > 0) return { k: 'exile_gy_pips', color: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]], min: num(m[2]) };
+  // trip3 (The Book of Vile Darkness): "Exile ~ and artifacts you control named A and B": this permanent and one artifact you control of
+  // each name (Game#activatable exileNamed; the exiled cards are ctx.exiledWay)
+  if ((m = /^exile (.+?) and artifacts you control named (.+?) and (.+)$/.exec(s)) && (m[1] === '~' || m[1] === 'this artifact' || m[1] === 'this permanent' || (selfName && m[1] === String(selfName).toLowerCase()))) return { k: 'exile_named', names: [m[2], m[3]] };
   // trip3 (The Capitoline Triad): "Exile any number of historic cards from your graveyard with total mana value 30 or greater": cards of
   // the graveyard whose mana values add up to at least N (Game#activatable exileGyMv; the AI exiles the fewest, highest first)
   if ((m = /^exile any number of (historic|artifact|creature|legendary) cards from your graveyard with total mana value (\d+) or greater$/.exec(s))) return { k: 'exile_gy_mv', what: m[1], n: +m[2] };
@@ -236,6 +242,9 @@ function costPart(p, selfName) {
   if ((m = /^tap x untapped (.+?) you control$/.exec(s))) { const f = filterWords(m[1]); if (!f || f.kw || f.token && f.nontoken) return null; return { k: 'tap_others', x: true, n: 0, another: false, f }; }
   // (P11b) "Tap enchanted creature" / "Tap enchanted land" (Veteran's Voice, Earthlore): the permanent this Aura is attached to
   if ((m = /^tap enchanted (creature|land|permanent|artifact)$/.exec(s))) return { k: 'tap_host', type: m[1] };
+  // c5 (Weight of Conscience): "Tap two untapped creatures you control that share a creature type": two that have a creature type
+  // in common (Game#activatable tap_others shareType)
+  if ((m = new RegExp('^tap ' + N + ' untapped creatures you control that share a creature type$').exec(s)) && num(m[1]) > 1 && num(m[1]) !== 'x') return { k: 'tap_others', n: num(m[1]), another: false, f: filterWords('creature'), shareType: true };
   const sT = s.replace(/^(tap \S+ (?:other )?untapped .+?) you control named this permanent$/, '$1 named this permanent you control');   // (Templar Knight: the name after "you control")
   if ((m = new RegExp('^tap ' + N + '( other)? untapped (.+?) you control$').exec(sT)) || (m = /^tap (another)( )?untapped (.+?) you control$/.exec(s))) {
     const n = num(m[1]); const f = filterWords(m[3]);
@@ -387,6 +396,10 @@ function cutOf(line) {
   // generic part and coloured symbols (pips), each symbol off one equal symbol of the cost (Game#activatable), only with "if …"
   { const cm = /\bthis ability costs \{(\d+)\}((?:\{[wubrg]\})+) less to activate (if [^.]+?)(?:\.|$)/i.exec(String(line || '').replace(/\s*\([^()]*\)/g, ''));
     if (cm && +cm[1] > 0) return { n: +cm[1], pips: cm[2].toUpperCase().match(/[WUBRG]/g), cond: cm[3].toLowerCase() }; }
+  // (c5 Wayta, Trainer Prodigy: "This ability costs {2} less to activate if it targets two creatures you control": Game#activatable
+  // takes the cut only with both targets ours (obj.abTargetOnly, as Professor Hojo's))
+  { const om = /\bthis ability costs \{(\d+)\} less to activate if it targets two creatures you control\b/i.exec(String(line || ''));
+    if (om) return { n: +om[1], ownPair: true }; }
   const m = CUT.exec(String(line || '').replace(/\s*\([^()]*\)/g, ''));   // (rf1) reminder text after it: Voldaren Estate's Blood token
   if (!m) return null;
   const tail = (m[2] || '').toLowerCase();
@@ -632,6 +645,8 @@ function parse(def) {
     const rd = read(a, def);
     // "This ability costs {1} less to activate for each …": the amount is the card data's own cost_reduction effect (in the
     // ability's effects or a static of its line); none found, the cut is not read.
+    // (c5: the "if it targets two creatures you control" cut is Game#activatable's own: the data's condition is that)
+    if (rd.cut && rd.cut.ownPair) for (const e of a.effects || []) if (e && e.op === 'cost_reduction' && e.condition && /^if it targets two creatures you control\.?$/i.test(String(e.condition.text || '').trim())) e.rdBy = 'activated';
     if (rd.cut && (rd.cut.each || rd.cut.cond) && !rd.cut.eff && !rd.cut.f && !rd.cut.pc && !rd.cut.selfCtr) {
       const own = (a.effects || []).find(e => e && e.op === 'cost_reduction');
       // (T326, Thaumaton Torpedo: the data's effect holds "This ability costs {3} less to activate" and its condition the "if …":

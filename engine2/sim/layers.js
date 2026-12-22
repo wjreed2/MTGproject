@@ -177,6 +177,9 @@ function compute(base, effs) {
   // 613.4b
   for (const ef of effs) { const pt = ef.sp.pt; if (!pt) continue; st.pt = st.pt || { p: null, t: null }; if (pt.p != null) { st.pt.p = pt.p; st.pt.pSrc = ef.src; } if (pt.t != null) { st.pt.t = pt.t; st.pt.tSrc = ef.src; } }
   st.key = [[...st.types].sort().join(','), [...st.supers].sort().join(','), st.subs.join(','), st.every ? '*' : '', st.colors.join(''), st.lost ? 'L' + (st.treasure ? 'T' : '') : '', (st.mana || []).join(''), st.named || '', st.kws.join(','), st.gains || ''].join('|');
+  // trip3 (Bludgeon Brawl, read/change_type.js sp.equipMv): an Equipment by this change, with equip {its mana value} and "Equipped creature
+  // gets +N/+0" (defFor), once for each such effect; not after it lost its abilities
+  { let n = 0; for (const ef of effs) if (ef.sp.equipMv && !(st.lost && ef.ts < st.lost)) n++; if (n && st.subs.includes('equipment') && !st.lost) { st.equipMv = n; st.key += '|E' + n; } }
   return st;
 }
 const baseKey = d => [[...d.types].sort().join(','), [...d.supertypes].sort().join(','), [...new Set((d.subtypes || []).map(lc))].join(','), d.changeling ? '*' : '', (d.colors || []).join(''), '', '', '', '', ''].join('|');
@@ -220,6 +223,11 @@ function defFor(base, st) {
       hasPT: !!base.hasPT || isC,
     });
     if (st.named) d.name = st.named;
+    if (st.equipMv) {   // trip3 (Bludgeon Brawl): its equip and its "Equipped creature gets +N/+0", read from those words (cards.js tokenDef)
+      const N = base.mv || 0, gd = C.tokenDef({ name: base.name, types: 'Artifact — Equipment', abilities_text: Array(st.equipMv).fill(`Equipped creature gets +${N}/+0.\nEquip {${N}}`).join('\n') });
+      const tag = (rs, k) => rs.map((r, i) => Object.assign({}, r, { idx: 'eqmv:' + k + i, eqMv: true }));
+      for (const [k, v] of [['activated', (base.activated || []).concat(tag(gd.activated, 'a'))], ['statics', (base.statics || []).concat(tag(gd.statics, 's'))], ['abilities', (base.abilities || []).concat(gd.abilities || [])]]) Object.defineProperty(d, k, { value: v, writable: true, enumerable: true, configurable: true });
+    }
     if (st.kws.length) { const km = new Map(base.keywords); for (const k of st.kws) if (!km.has(k)) km.set(k, true); Object.defineProperty(d, 'keywords', { value: km, writable: true, enumerable: true, configurable: true }); }
     // (T326 Goddric, Cloaked Reveler: a keyword the data lists but the card names only in the sentence of this change
     // (read/keyword.js notPrinted) is the change's own while it applies: Game#chars keeps it)

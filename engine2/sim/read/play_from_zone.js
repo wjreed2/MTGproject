@@ -1502,6 +1502,9 @@ function readCore(e, a, def, nested) {
       if (st && st.kind === 'lands_from_top') st = { kind: 'cast_from', zone: 'library', lands: true, words: [] };
       if (st && st.kind === 'cast_from' && st.zone === 'library') { rd.form = 'static'; rd.st = Object.assign({}, st, { when: { text: e.condition && lc(e.condition.text).replace(/^level \d+; /, '') === cm[1] ? String(e.condition.text).replace(/^level \d+; /i, '') : cm[1] } }); rd.from = e.zone_from || null; if (e.condition && c.k !== 'text') rd.condRead = true; return rd; } } }
   // e2 (Uba Mask): the permission its draw replacement gives each card it exiles (read/replacement.js EACH_PLAY, Game#drawReplaced play 'while')
+  // trip3 (Shared Fate): "… and they may play lands and cast spells from among those cards.": the cards its draw replacement exiled
+  // (read/replacement.js SHARED_DRAW, Game#oppPlayCards sharedExiled)
+  if (isStatic && /^(?:each player may look at cards they exiled with this enchantment, and )?they may play lands and cast spells from among those cards\.?$/.test(own || at) && require('./replacement').SHARED_DRAW.test(lc(def && def.text))) { rd.form = 'by'; rd.by = 'replacement'; return rd; }
   if (isStatic && require('./replacement').EACH_PLAY.test(own || at) && /\bif a player would draw a card, that player exiles that card face up instead\b/.test(lc(def && def.text))) { rd.form = 'by'; rd.by = 'replacement'; return rd; }
   if (isStatic) { const st = staticOf(own, at, lc(def && def.text), def); if (st) { rd.form = 'static'; rd.st = st; rd.from = e.zone_from || null; return rd; } }
   if (isStatic && (/^you may play lands from the top of your library\.?$/.test(own || at) || /you may play lands from the top of your library\.?$/.test(at) && !own)) { rd.form = 'static'; rd.st = { kind: 'lands_from_top' }; return rd; }
