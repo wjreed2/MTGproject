@@ -2540,8 +2540,9 @@ function discardNow(g, e, ctx, rd) {
   // T163: "of that color" / "with that name" (read/discard.js chosenColour / chosenName): the choice the ability made before
   // (ctx.chosenColor / chosenName, Addle's choose step), else made now by its controller, once, before any card is seen
   const chosenF = (f, h) => {
-    if (!f || !(f.chosenColour || f.chosenName || f.evtMv)) return f;
-    const out = Object.assign({}, f); delete out.chosenColour; delete out.chosenName; delete out.evtMv;
+    if (!f || !(f.chosenColour || f.chosenName || f.evtMv || f.chosenType)) return f;
+    const out = Object.assign({}, f); delete out.chosenColour; delete out.chosenName; delete out.evtMv; delete out.chosenType;
+    if (f.chosenType) { const t = String(ctx.chosenType || (ctx.src && ctx.src.chosenType) || '').toLowerCase(); out.subs = [t || '(none)']; }   // c5 (Tsabo's Decree, read/discard.js)
     if (f.evtMv) { const v = F.quantity(g, { kind: 'variable', formula: "that spell's mana value" }, ctx, null); out.mvMin = out.mvMax = Number.isFinite(v) ? v : -1; }   // T326: Infernal Kirin
     if (f.chosenColour) {
       if (!/^[WUBRG]$/.test(ctx.chosenColor || '')) { const c = g.pilot.chooseColor ? g.pilot.chooseColor(g, ctx.src, Object.assign({}, ctx, { choice: { kind: 'color', harm: true } })) : null; ctx.chosenColor = /^[WUBRG]$/.test(c || '') ? c : 'B'; g.note(`    ${cardName(ctx)}: chooses ${COLOUR_WORD[ctx.chosenColor]}`); }

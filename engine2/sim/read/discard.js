@@ -398,6 +398,9 @@ function classify(e, rd, w0, at, def, a) {
   if ((m = /^half (?:the )?cards in (?:their|your) hand(?:, rounded (up|down))?$/.exec(rest))) return set('n', { who, n: null, half: m[1] || (/\bround (up|down) each time\b/.exec(at || '') || [])[1] || 'down' });
   // T163: "Choose a color. … discards all cards of that color" (Persecute, Crosis), "Choose a nonland card name. … discards all
   // cards with that name" (Cabal Therapy): chosen as it resolves (effects.js discardNow), only when the ability says what is chosen
+  // c5 (Tsabo's Decree): "Choose a creature type. Target player reveals their hand and discards all creature cards of that type.": the
+  // type the choose step before it named (ctx.chosenType; effects.js discardNow chosenF)
+  if (/^all creature cards of that type$/.test(rest) && /\bchoose a creature type\b/.test(at)) return set('all_kind', { who, f: { types: ['creature'], chosenType: true } });
   if ((m = /^all cards (of that colou?r|with that name)$/.exec(rest))) {
     if (/colou?r$/.test(m[1])) { if (!/\bchoose a colou?r\b/.test(at)) return unread(w); return set('all_kind', { who, f: { chosenColour: true } }); }
     const nm = /\bchoose a (nonland )?card name\b/.exec(at); if (!nm) return unread(w);

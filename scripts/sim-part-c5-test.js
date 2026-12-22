@@ -4173,5 +4173,18 @@ row("Astral Confrontation out of combat: three mana is not enough", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Tsabo's Decree: choose a creature type; target player reveals their hand and discards all creature cards of that type; destroy all creatures of that type they control (no regeneration)");
+row("Tsabo's Decree at op (hand: Llanowar Elves, Hill Giant; board: Elvish Mystic, Llanowar Elves, Hill Giant): chooses Elf; the Elves go, the Giants stay", () => {
+  const H = mk({ me: ["Tsabo's Decree", 'Swamp x20'], op: ['Llanowar Elves x2', 'Elvish Mystic', 'Hill Giant x2', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  op.you.hand.length = 0; const e1 = H.put('op:Llanowar Elves', 'hand'), h1 = H.put('op:Hill Giant', 'hand');
+  const em = H.put('op:Elvish Mystic'), e2 = H.put('op:Llanowar Elves'), h2 = H.put('op:Hill Giant');
+  H.cast("me:Tsabo's Decree", { pool: ['B', 'C', 'C', 'C', 'C', 'C'], aim: 'player:op' });
+  check('Elf in hand discarded, Hill Giant kept', e1.zone === 'graveyard' && h1.zone === 'hand', [e1.zone, h1.zone]);
+  check('Elvish Mystic and Llanowar Elves destroyed; Hill Giant lives', em.zone === 'graveyard' && e2.zone === 'graveyard' && h2.zone === 'battlefield', [em.zone, e2.zone, h2.zone, H.log(/Decree|chooses|discard|destroy/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
