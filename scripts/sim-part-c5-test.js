@@ -8994,5 +8994,18 @@ row("Hakim: in my upkeep {U}{U} returns Holy Strength attached to Hakim (3/6); a
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Animate Artifact (c5c34c catalog: \"As long as enchanted artifact isn't a creature, it's an artifact creature with power and toughness each equal to its mana value\")");
+row("Animate Artifact on Millstone makes it a 2/2 artifact creature; on Ornithopter (already a creature) it stays 0/2", () => {
+  for (const tg of ['Millstone', 'Ornithopter']) {
+    const H = mk({ me: ['Animate Artifact', 'Millstone', 'Ornithopter', 'Island x30'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me5(H, g);
+    const t = H.put('me:' + tg); H.settle();
+    g.you.pool.push('U', 'U', 'U', 'U'); H.cast('me:Animate Artifact', { keepTurn: true, aim: t }); H.settle();
+    const a = g.bf.find(o => o.def.name === 'Animate Artifact');
+    if (tg === 'Millstone') check('Millstone: an artifact creature 2/2', !!a && a.attachedTo === t && g.isCreature(t) && g.chars(t).power === 2 && g.chars(t).toughness === 2, [g.isCreature(t), g.chars(t).power]);
+    else check('Ornithopter: still 0/2', !!a && a.attachedTo === t && g.chars(t).power === 0 && g.chars(t).toughness === 2, [g.chars(t).power, g.chars(t).toughness]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

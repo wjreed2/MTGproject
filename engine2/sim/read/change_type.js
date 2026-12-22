@@ -756,6 +756,7 @@ function readAbility(a, def) {
       // P23c: "As long as enchanted permanent is a Vehicle, it's a creature …" (Siege Modification): in a static, the "it" of a
       // condition about the host is the host (the condition is the effect's own, evaluated by layers.js as it applies)
       if (r.dur.k === 'static' && r.scope.k === 'it' && e.condition && /^as long as (?:enchanted|equipped) (?:creature|permanent|artifact|land|vehicle) (?:is|has)\b(?! not)[^,]*, (?:it's|it is|it has)\b/i.test(c.trim())) r.scope = { k: 'host' };
+      if (r.dur.k === 'static' && r.scope.k === 'it' && e.condition && /^as long as enchanted (?:artifact|permanent) isn'?t a creature, (?:it's|it is) an artifact creature\b/i.test(c.trim())) r.scope = { k: 'host' };   // c5c34c (Animate Artifact)
       // T326: "Enchanted creature gets +1/+1 and has flying …. It's a Dragon in addition to its other types." (Draconic Destiny): in
       // an Aura's / Equipment's static whose first sentence is about its host, the next sentence's "it" is that host
       if (r.dur.k === 'static' && r.scope.k === 'it' && !e.condition && idx > 0 && /^(?:it's|it is) /i.test(c.trim()) && /^(?:enchanted|equipped) creature (?:gets|has)\b/i.test(String(sents[0] || '').trim())
