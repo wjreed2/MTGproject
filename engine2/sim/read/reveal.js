@@ -575,6 +575,9 @@ function classify(e, rd, w0, at, a, def) {
   if (/^reveal an? (?:[a-z]+ )?card you own from outside the game and put it into your hand$/.test(w)) return set('outside', {});
   // T326 (Spy Network): "Look at target player's hand, the top card of that player's library, and any face-down creatures they control":
   // the hand look (the rest is information only, as the hand is: nothing moves)
+  // t326 (Kuroki, Thief of Talents): "If they do, look at that player's hand and you may cast a spell from their hand …": the target opponent's
+  // hand, seen by you (the play_from_zone beside it is read/play_from_zone.js 'opp_hand_free')
+  if (e.op === 'look_at' && /\btarget opponent may draw [a-z]+ cards?\. if they do, look at that player'?s hand and you may cast a spell from their hand without paying its mana cost\b/.test(lc(at || ''))) return set('hand', { whose: 'aim', pub: false });
   if (/^look at target player's hand, the top card of that player's library, and any face-down creatures they control$/.test(w)) return set('hand', { whose: WHOSE["target player's"], pub: false, more: true });
   // a whole hand
   if ((m = new RegExp('^(?:have )?(?:' + SUBJ_RE + ' )?(reveals?|looks? at) (?:their|his or her|your) hand$').exec(w)) || (m = /^(?:()(look at) )(target player's|target opponent's|that player's|an opponent's|each opponent's|its controller's|defending player's) hand$/.exec(w))) {

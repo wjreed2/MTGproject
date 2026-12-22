@@ -184,6 +184,10 @@ function read(e, a, def, cl) {
   // e2 (Assimilate the Wounded): "For each opponent, assimilate up to one target creature card from that player's graveyard that was
   // put there from the battlefield this turn.": up to one such card of each opponent's, onto your battlefield assimilated (effects.js
   // gyReturn 'assim_per_opp'; the data files it with target who each_opponent and the reminder as its own words)
+  // t326 (The Weaver King): "Then for each opponent, put a creature card from that player's graveyard that was put there from their library
+  // this turn onto the battlefield under your control.": one per opponent, no target (effects.js reanimate 'per_opp_lib'; Game#move gyFromLib)
+  if (e.target && e.target.who === 'each_opponent' && /^for each opponent, put an? ([a-z]+) card from that player'?s graveyard that was put there from their library this turn onto the battlefield under your control\.?$/.test(lc(e.text || '').trim())) {
+    const r = { key, form: 'per_opp_lib', kind: /^for each opponent, put an? ([a-z]+) card/.exec(lc(e.text).trim())[1], to: 'battlefield', control: 'you', gy: true }; e.rd = r; return r; }
   { const am = /^for each opponent, assimilate up to one target ([a-z]+) card from that player'?s graveyard( that was put there from the battlefield this turn)?\.?$/.exec(lc(a && a.text).replace(/\s*\([^)]*\)/g, '').trim());
     if (am && e.target && e.target.who === 'each_opponent' && (!own || /^assimilate\b/.test(own))) { const r = { key, form: 'assim_per_opp', kind: am[1], thisTurn: !!am[2], to: 'battlefield', control: 'you', assimilate: true, gy: true }; e.rd = r; return r; } }
   // e2 (Borg Cube, Assimilation Assessor): "assimilate a creature card exiled with it": one card this permanent's own exiles marked
