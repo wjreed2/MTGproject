@@ -1416,6 +1416,17 @@ body.glass-mode .glass-menu-item { font-family: var(--glass-font); }
   background: linear-gradient(135deg, rgba(var(--lgx1), 0.30), rgba(var(--lgx2), 0.30));
   color: #fff;
 }
+/* Drill-down rows and checklists inside a glass menu */
+.glass-menu-item--drill { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.glass-menu-item--back { display: flex; align-items: center; gap: 8px; opacity: 0.75; }
+.glass-menu-item--drill svg { opacity: 0.6; }
+.glass-menu-check-actions { display: flex; gap: 4px; }
+.glass-menu-check-actions .glass-menu-item { text-align: center; }
+.glass-menu-check { display: flex; align-items: center; gap: 9px; max-width: min(300px, calc(100vw - 48px)); }
+.glass-menu-check input { width: 15px; height: 15px; margin: 0; accent-color: rgb(var(--lgx1)); flex-shrink: 0; cursor: pointer; }
+.glass-menu-check-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.glass-menu-check-count { opacity: 0.55; font-variant-numeric: tabular-nums; }
+.glass-menu-empty { padding: 8px 14px; color: var(--text3); font-size: 0.82rem; white-space: nowrap; }
 [data-theme="light"] .glass-menu {
   background: rgba(252,253,255,0.94);
   border-color: rgba(90,110,200,0.30);
@@ -5145,7 +5156,7 @@ body.glass-mode .pubdeck-card:hover {
 }
 
 /* Deck list control sizing parity */
-#tab-decks #deckGroupByWrap input,
+#tab-decks #deckGroupByWrap input:not([type="checkbox"]),
 #tab-decks #deckGroupByWrap select,
 #tab-decks #edhrecThemeSelect {
   height: 34px !important;
