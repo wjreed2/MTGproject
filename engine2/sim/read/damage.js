@@ -908,6 +908,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   if (rd.to === 'aim' && rd.aim && rd.aim.creature && !rd.aim.player && /\bdeals damage equal to [^.]* to target creature\. if excess damage would be dealt to that creature this way, instead that damage is dealt to that creature'?s controller\b/.test(at)) rd.excess = 'controller';   // c5 (Megatron)
   if (/\bexcess damage is dealt to (?:that creature'?s|its) controller instead\b/.test(bw)) { rd.excess = 'controller'; if (/\bif the creature you control has trample\b/.test(bw)) rd.excessIf = 'trample'; }
   if (rd.from === 'aim_own' && rd.fromAim && o.controller === 'you' && rd.to === 'aim' && !rd.aim) delete rd.fromAim.filter;
+  // t326 (Lightmine Field): "Whenever one or more creatures attack, ~ deals damage to each of those creatures …": the attacking creatures
+  if (!rd.unread && rd.to === 'each' && rd.each && rd.each.perms && /^each of those creatures$/i.test(String(rd.each.perms.text || '').trim()) && /^whenever one or more creatures attack, /.test(at)) rd.each.perms = Object.assign({}, rd.each.perms, { text: 'attacking creatures' });
   // T326 (a silent misreading found, Shellshock): "For each opponent, choose up to one target creature that player controls. ~ deals
   // X damage to each of those creatures": the creatures chosen per opponent, not each opponent; no per-opponent damage targets yet
   // T326: read now: one target per opponent among that player's creatures, chosen as it goes on the stack (rd.to 'per_opp',

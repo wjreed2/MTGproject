@@ -6095,9 +6095,12 @@ const OPS = {
               return [];
             }
             // (T201: any two of the kind, anyone's: the pilot's chooseExchangeTwo; a person is asked for both, Shifting Grift)
-            if (g.pilot.chooseExchangeTwo) { const r = g.pilot.chooseExchangeTwo(g, cands, src) || []; return r.length === 2 ? r : []; }
+            // c5c34c (Modify Memory "two target creatures controlled by different players"): with none of mine, the AI still targets a pair
+            // of two other players' (the spell needs its two targets; its "if you control neither creature" then draws)
+            const pairTheirs = () => { const th = cands.filter(o => (o.home || g) !== g); for (const a of th) for (const b of th) if (a !== b && (a.home || g) !== (b.home || g)) return [a, b]; return []; };
+            if (g.pilot.chooseExchangeTwo) { const r = g.pilot.chooseExchangeTwo(g, cands, src) || []; return r.length === 2 ? r : g.isHuman || cands.some(o => (o.home || g) === g) ? [] : pairTheirs(); }
             const mine = cands.filter(o => (o.home || g) === g).sort((a, b) => g.chars(a).power - g.chars(b).power), theirs = cands.filter(o => (o.home || g) !== g).sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power);
-            return mine.length && theirs.length ? [mine[0], theirs[0]] : [];
+            return mine.length && theirs.length ? [mine[0], theirs[0]] : g.isHuman || mine.length ? [] : pairTheirs();
           });
           if (ctx.announcing) return false;
           [A, B] = picks;
@@ -14643,7 +14646,7 @@ function restrictOnce(g, e, ctx, rd) {
       if (ctx.announcing || !g.table) return false;
       const T = g.table, who = e.target && e.target.who, list = rd.form === 'life_ban' ? 'lifeBans' : 'lossBans';
       // T18 (rd.that): "they" = the players this ability's damage was dealt to (ctx.dealtTo), else the event's player
-      const thatSeats = () => { const d = (ctx.dealtTo || []).map(x => (x && x.you ? x : x && x.game)).filter(x => x && x.you); if (d.length) return [...new Set(d)]; const p = thatOppOf(g, ctx); return p && p.game ? [p.game] : []; };
+      const thatSeats = () => { const d = (ctx.dealtTo || []).map(x => (x && x.you ? x : x && x.game)).filter(x => x && x.you); if (d.length) return [...new Set(d)]; const p = thatOppOf(g, ctx); if (p && p.game) return [p.game]; const v = ctx.evt && ctx.evt.victim, vg = v && (v.you ? v : v.game); return vg && vg.you && !vg.eliminated ? [vg] : []; };   /* (t326 Stigma Lasher: the damage event's player, damage-events.js victim) */
       const seats = rd.that ? thatSeats() : who === 'you' ? [g] : who === 'each_player' ? T.games.filter(x => !x.eliminated) : who === 'target_player' || who === 'target_opponent' ? [playerPickOf(g, e, ctx)].filter(Boolean) : g.livingOpps().map(p => p.game).filter(Boolean);
       if (rd.that && !seats.length) return skip(g, ctx, "restriction: no player for 'that player / they'");
       (T[list] = (T[list] || []).filter(b => b.turn === T.turnId() || b.turn === 'game')).push({ turn: rd.game ? 'game' : T.turnId(), seats: new Set(seats.map(x => x.seat)), src: cardName(ctx) });
@@ -14760,7 +14763,7 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   }
   // t326 (Incinerate: "A creature dealt damage this way can't be regenerated this turn."; Huatli, Warrior Poet: "Creatures dealt damage
   // this way can't block this turn."): the creatures this resolution's damage was dealt to (dealDamage: ctx.dealtTo)
-  if (/^dealt damage this way$/i.test(String(f.text || '').trim()) || /^(?:an?y? creatures?|each creature|creatures) dealt damage this way\b/i.test(String(e.text || '').trim())) return ctx.announcing ? [] : [...new Set((ctx.dealtTo || []).filter(o => o && o.def && o.zone === 'battlefield' && isC(o)))];
+  if (/^(?:an? creature )?dealt damage this way$/i.test(String(f.text || '').trim()) || /^(?:an?y? creatures?|each creature|creatures) dealt damage this way\b/i.test(String(e.text || '').trim())) return ctx.announcing ? [] : [...new Set((ctx.dealtTo || []).filter(o => o && o.def && o.zone === 'battlefield' && isC(o)))];
   const any = Object.assign({}, f, { controller: null, all: null, text: sj.textTheirs ? null : sj.ftext != null ? sj.ftext : f.text });
   const theirs = f.controller === 'opp' || sj.theirs;
   // T80: "Creatures target opponent controls attack this turn if able. During that player's next untap step, creatures they
@@ -15148,6 +15151,15 @@ function shapeBy(g, e, ctx, rd) {
       const eot = e.duration === 'eot' || /\buntil end of turn\b/i.test(String(ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || ''));
       (o.home || g).addMod(o, { loseKw: [lm[1]], until: eot ? 'eot' : 'permanent' });
       g.note(`    ${o.def.name} loses ${lm[1]}${eot ? ' until end of turn' : ''}`);
+      return true;
+    }
+  }
+  // t326 (Gravity Well): "Whenever a creature with flying attacks, it loses flying until end of turn": the trigger's creature
+  if (rd.by === 'grant_keyword' && !ctx.announcing) {
+    const lm = /^it loses ([a-z ]+?)( until end of turn)?$/.exec(String(e.text || '').toLowerCase().trim()), o = ctx.trigger && ctx.evt && ctx.evt.obj;
+    if (lm && require('./cards').KEYWORDS_MODELLED.has(lm[1]) && o && o.zone === 'battlefield' && o !== ctx.src) {
+      (o.home || g).addMod(o, { loseKw: [lm[1]], until: lm[2] ? 'eot' : 'permanent' });
+      g.note(`    ${o.def.name} loses ${lm[1]}${lm[2] ? ' until end of turn' : ''}`);
       return true;
     }
   }
@@ -15920,7 +15932,7 @@ function exileBy(g, e, ctx, rd) {
     }
     case 'among': {   // T326 (read/exile.js 'among', Durnan): one of the cards just looked at that fits the filter, chosen
       if (ctx.announcing) return false;
-      const looked = (ctx.revealed || []).filter(o => o.zone === 'library' && g.you.library.includes(o));
+      const looked = (ctx.revealed || []).filter(o => o.zone === 'library' && (rd.anyLib ? (g.table ? g.table.games : [g]).some(h => h.you.library.includes(o)) : g.you.library.includes(o)));   // (t326 anyLib: target player's library, Dimir Machinations)
       const ff = Object.assign({}, f || {}, { zone: null, controller: null, all: null, text: rd.ffText || null });
       // ("with mana value X or less", rd.xLook: the X of the look before it, Keldon Flamesage's power)
       const xw = g._runX; if (rd.xLook) { const X = F.quantity(g, rd.xLook, ctx, null); if (X == null) return skip(g, ctx, 'exile from among them: the X of the look'); g._runX = X; }
@@ -15963,7 +15975,10 @@ function exileBy(g, e, ctx, rd) {
       }
       // T99: "the top half of their library, rounded up" (Ulamog, the Defiler): each player's own half (counted below)
       const half = /^the top half of (?:their|your|that player'?s) library, rounded (up|down)$/i.exec(String((e.n && e.n.formula) || '').trim());
-      const n = half ? 0 : rd.untilNonland || rd.untilType ? 1e6 : rd.untilMv ? 1e6 : rd.all ? 1e6 : F.quantity(g, e.n, ctx, 1);
+      // t326 (Shadow Urchin): "Whenever a creature you control with one or more counters on it dies, exile that many cards …": the
+      // counters it had as it last existed (Game#move obj.lastCounters)
+      const ctrDied = /^exile that many cards from the top of your library$/i.test(String(rd.words || '').trim()) && ctx.trigger && ctx.evt && ctx.evt.obj && /\bwith one or more counters on it dies, exile that many\b/i.test(String(ctx.abilityText || '')) && (ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj.counters : ctx.evt.obj.lastCounters);
+      const n = half ? 0 : ctrDied ? Object.values(ctrDied).reduce((k, v) => k + (v > 0 ? v : 0), 0) : rd.untilNonland || rd.untilType ? 1e6 : rd.untilMv ? 1e6 : rd.all ? 1e6 : F.quantity(g, e.n, ctx, 1);
       if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'exile amount: ' + ((e.n && e.n.formula) || rd.words));
       // T56: "until you exile X permanent cards" (the effect's amount) / "… with lesser mana value" (than the spell the trigger is about)
       let ut = rd.untilType, want = 1;
@@ -18944,8 +18959,11 @@ function gyReturn(g, e, ctx) {
   // T326 (Long Rest): "with different mana values" is the pick's rule (rd.differentMv below), not a quality of each card
   if (rd.ofChosen && !/\bchosen type\b/i.test(String(ff.text || ''))) ff.text = ((ff.text ? ff.text + ' ' : '') + 'of the chosen type').trim();   // T326 (Creeping Renaissance)
   if (rd.differentMv && ff.text) ff.text = String(ff.text).replace(/,?\s*(?:(?:with )?different mana values|that each have a different mana value)\b/i, '').trim() || null;
+  if (rd.differentNames && ff.text) ff.text = String(ff.text).replace(/,?\s*(?:with )?different names\b/i, '').trim() || null;   // c5c34c (Behold the Sinister Six!): the same, its names
   // trip3 (Fire Lord Sozin): "any number of target creature cards with total mana value X or less from that player's graveyard": the
   // cap is the pick's rule (choose below) and the graveyard is the pool's (rd.from 'that'), not qualities of each card
+  // (t326 Scout for Survivors: "up to three target creature cards with total mana value 3 or less from your graveyard": the same, any graveyard)
+  if (rd.totalMv && rd.from !== 'that' && ff.text) ff.text = String(ff.text).replace(/\s*with (?:a )?total mana value (?:x|\d+) or less\b/i, '').trim() || null;
   if (rd.totalMv && rd.from === 'that' && ff.text) ff.text = String(ff.text).replace(/^any number of target /i, '').replace(/\s*with (?:a )?total mana value (?:x|\d+) or less\b/i, '').replace(/\s*from that player'?s graveyard$/i, '').trim() || null;
   const cands = pool.filter(o => o !== ctx.src && (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(o.home || holderOf(g, o) || g, ff, o, ctx.src, ctx.evt && ctx.evt.obj));
   // T326 (Sparring Dummy): "You may put a land card milled this way into your hand": the person is asked (only with such a card to put)
@@ -20267,7 +20285,7 @@ function oppIfOk(g, s, c, ctx) {
   if (c.didntSac) { if (!ctx.sacrificedBy || !h) return null; return !(ctx.sacrificedBy.get(h) || []).length; }   // T185 (Fandaniel)
   if (c.didntMake) { if (!ctx.madeBy || !h) return null; return ctx.madeBy.get(h) === false; }   // e2 (Wernog: "each opponent who doesn't" investigate)
   if (c.poisonMin != null) return ((s === g ? g.you.poison : s.poison) || 0) >= c.poisonMin;
-  if (c.voted) { const V = (ctx.evt && ctx.evt.votes) || ctx.votes; if (!V || !h) return null; return RVOTE.votedWith(V, g, h, c.voted === 'same'); }   // T344 (Grudge Keeper)
+  if (c.voted) { const V = (ctx.evt && ctx.evt.votes) || ctx.votes; if (!V && h && ctx.trigger && ctx.evt && ctx.evt.event === 'votes_finished') return false; if (!V || !h) return null;   /* (t326: a votes_finished with no votes recorded: nobody voted, so nobody voted otherwise) */ return RVOTE.votedWith(V, g, h, c.voted === 'same'); }   // T344 (Grudge Keeper)
   if (c.discShareYours) {   // T326 (Creeping Dread, read/lose_life.js): a card type of theirs among the card types of mine
     if (!ctx.discardedBy || !h) return null; const TY = ['artifact', 'creature', 'enchantment', 'instant', 'land', 'planeswalker', 'sorcery', 'battle', 'kindred'];
     const mine = new Set((ctx.discardedBy.get(g) || []).flatMap(o => TY.filter(t => o.def.types.has(t))));
@@ -21524,6 +21542,9 @@ function dealDamage(g, e, ctx) {
 function xAmtOf(g, list, ctx) {
   for (const e of list || []) {
     if (!e) continue;
+    // c5c34c (Emergent Woodwurm "look at the top X cards of your library, where X is its power. You may put a permanent card with mana
+    // value X or less from among them onto the battlefield"): the look's X, defined by its words, is the X of the rest of the ability
+    if (e.op === 'look_at' && e.n && e.n.kind === 'x' && e.n.formula && !/\bx\b/i.test(String(e.n.formula))) { const n = F.quantity(g, e.n, ctx, null); if (n != null && Number.isFinite(n)) return n; }
     if (e.rd && e.rd.xAmt) { const n = F.quantity(g, e.rd.xAmt, ctx, null); if (n == null) { g.skip(cardName(ctx), 'X not counted: ' + e.rd.xAmt.formula); return 0; } return n; }
     const sub = e.sub && xAmtOf(g, e.sub, ctx); if (sub != null) return sub;
   }
@@ -23720,6 +23741,9 @@ function graveyardReady(g, list, ctx, min) {
     const o = e.target && e.target.object, rd = rdGy(e, ctx || {});
     if (!o || !rd || rd.form !== 'pick' && rd.form !== 'this_way' && rd.form !== 'aura') return true;
     const f = Object.assign({}, o, { zone: null, controller: null });
+    // c5c34c (Behold the Sinister Six! "with different names", Seasons Past "with different mana values"): a rule of the pick (the effect
+    // picks them so), not a quality of one card: whether one card is there to pick
+    if (f.text && /\bdifferent (?:names|mana values)\b/i.test(f.text)) f.text = String(f.text).replace(/,?\s*(?:with )?different (?:names|mana values)\b/ig, '').trim() || null;
     if (e.op === 'reanimate' && !(f.types && f.types.length) && !f.sub) f.types = ['creature'];
     // Only your own graveyard is reachable here; a reanimation spell also wants something worth the card (`min` mana value).
     return g.you.graveyard.some(c => c !== src && F.matches(g, f, c, src) && (!min || e.op !== 'reanimate' || c.def.mv >= min));
