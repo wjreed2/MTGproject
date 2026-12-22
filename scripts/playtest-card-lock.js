@@ -966,6 +966,7 @@ function partsOne(def) {
     if (!a) continue;
     if (RKW.ownRecord(def, a)) continue;   // P40b: the data's spelled-out craft ability (never run: k7d.js runs the keyword's own; keyword:craft)
     if (a.kind === 'triggered') {
+      if (RKW.isOutlastTrigger(a.text)) { out.add('keyword:outlast'); continue; }   // e3 (Herald of Anafenza): k7c.js runs it on the keyword's outlast event, not the data's (sim-part-trip3-test.js)
       out.add('trigger:' + ((a.trigger && a.trigger.event) || 'unknown'));
       // A trigger whose head its event's reader leaves unread is never verified by "trigger:<event>": the part words:trigger:<event>
       // (P12 etb, P29 cast_spell, P31 upkeep / draw_step / begin_combat / end_step; one reader per event, read/trigger_<event>.js).

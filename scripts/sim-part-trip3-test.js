@@ -3393,6 +3393,15 @@ row('Lightform: it becomes an Aura on a manifested 2/2 that has flying and lifel
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Herald of Anafenza: activating outlast puts a +1/+1 counter on it and makes a 1/1 Warrior', () => {
+  const H = mk({ me: ['Herald of Anafenza'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const h = H.put('me:Herald of Anafenza'); h.sick = false; H.settle();
+  const rec = h.def.activated[0]; g.you.pool.push('W', 'C', 'C');
+  const info = g.activatable(h, rec); if (info) g.activate(h, rec, info); H.settle();
+  check('a counter and a Warrior', !!info && (h.counters || {})['+1/+1'] === 1 && g.bf.filter(o => o.def.name === 'Warrior').length === 1, [!!info, h.counters, H.log(/./, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
