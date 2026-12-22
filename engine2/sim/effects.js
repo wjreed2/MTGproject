@@ -22919,6 +22919,8 @@ function runList0(g, list, ctx) {
         for (const v of ctx.picked.values()) for (const o of [].concat(v || [])) if (!that && crit(o) && (o.home || g) !== g) that = o;
       if (!that && ctx.last) that = ctx.last.find(crit) || null;
       if (!that && ctx.picked && e.rd && e.rd.whenDies) that = (ctx.picked.get(e) || []).find(crit) || null;   // T226: the effect's own target (Cryptek)
+      /* t326 (Acidic Dagger): "When the targeted creature leaves the battlefield this turn": the creature a turn trigger it granted watches (grant_ability bound 'target', ctx.boundTo) */
+      if (!that && ctx.boundTo && /^when the targeted creature leaves the battlefield this turn$/i.test(String(e.condition.text || '').trim())) that = [].concat(ctx.boundTo).find(crit) || null;
       if (!that && !gone) { ctx.prevDid = false; continue; }
       const clip = t => String(t || '').replace(/^(?:choose (?:another )?target [^.]*\.\s*)?when (?:that creature|it|the (?:creature|permanent) (?:an opponent controls|you don'?t control)) dies(?: under your control)?(?: this turn)?,\s*/i, '').replace(/^when it'?s put into a graveyard this turn,\s*/i, '');
       const ifC = f40 && f40[1] ? { text: f40[1] } : null;
@@ -22934,6 +22936,15 @@ function runList0(g, list, ctx) {
         if (ctrW && !(((dead.zone === 'battlefield' ? dead.counters : dead.lastCounters) || {})[ctrW] > 0)) return;   // T326 (Xira): "if it has an egg counter on it" (603.4, as it last existed)
         g.queueDelayed(src, text, { effects: later, carry: Object.assign({}, carry, { last: [dead] }), evt: { obj: dead, opp: dead.home && dead.home !== g && g.opps ? g.opps.find(p => p.game === dead.home) : null } });
       };
+      /* t326 (Phantasmal Mount): "When this creature / the creature leaves the battlefield this turn": the source, or the creature an
+         earlier step chose; any way it leaves, this turn only (o.whenLeaves, Game#_emit 'ltb') */
+      if (/ leaves the battlefield this turn$/i.test(c27)) {
+        const selfL = /^when this creature\b/i.test(c27), lt = selfL ? (ctx.src && ctx.src.zone === 'battlefield' ? ctx.src : null) : that;
+        if (!lt) { ctx.prevDid = false; continue; }
+        /* ("When this creature leaves …, sacrifice that creature": "that creature" stays the one chosen earlier) */
+        (lt.whenLeaves = lt.whenLeaves || []).push({ fn: o => { if ((g.table ? g.table.turnId() : g.turnKey) !== tid) return; if (g.eliminated || g.over || !src) return; g.queueDelayed(src, text, { effects: later, carry: Object.assign({}, carry, { last: [selfL && that ? that : o] }, selfL && that ? { aimed: [that] } : {}), evt: { obj: o } }); } });
+        ctx.prevDid = true; any = true; continue;
+      }
       if (!that) fn(gone);                                       // it already died as this resolved (Searing Blood's 2 damage)
       else (that.whenDies = that.whenDies || []).push({ turn: ctrW || /^when that (?:token|creature) dies$/i.test(c27) ? 'any' : tid, fn });   // (T326 Tatsumasa: no "this turn")
       ctx.prevDid = true; any = true; continue;
@@ -23096,6 +23107,9 @@ function runList0(g, list, ctx) {
       if (!yes) { g.note(`    ${g.name} declines: ${e.rdMay.words}`); ctx.prevDid = false; break; }
       ctx.mayAsked = e; ctx.mayAskedRd = e.rd || null; ctx.mayYesFor = e; ctx.mayYesSeat = g;
     }
+    /* t326 (Mascot Interception, Out of the Way, Hunter's Mark): "This spell costs {N} less to cast if it targets …": the cut's
+       own condition (read/cost.js targetIf, Game#spellCost as it was cast), nothing to ask as the spell resolves */
+    if (e.op === 'cost_reduction' && e.condition && /^if it targets\b/i.test(String(e.condition.text || '').trim()) && !ctx.trigger && !ctx.activated) e = Object.assign({}, e, { condition: null });
     if (e.condition && !tax && !unlessDone && !(e.rd && e.rd.condRead) && !e.rdCond && !(e.op === 'gain_control' && RGC.of(e, ctx).form === 'turn_swap') && !(ctx.activated && !!RB.flow(e.condition, 31)) && !((e.op === 'create_token' || (e.op === 'branch' && !!RB.flow(e.condition, 32))) && require('./read/keyword').amassOf(e, ctx.rec && ctx.rec.a))) {   // (T216: an amass's no-Army token: its "if you don't control an Army" is the amass action's own, below; T289: also filed as a branch after an effect that did something — Saruman's Trickery's counter — where "if you don't" read as "if you didn't do that")   // ("…and only if", "Activate only during your upkeep": an activation condition, checked as it was activated)
       // "Otherwise" is the other arm of the condition just before it.
       const otherwise = RB.isOtherwise(e.condition);
