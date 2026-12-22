@@ -498,6 +498,10 @@ function classify(e, rd, w, at, def, a) {
   // the player plays it if able, with their lands' mana only, the caster making their choices while it is cast and while it resolves
   // (effects.js word_cmd, Game#wordCommand)
   if (from === 'hand' && /^the player plays that card if able$/.test(w) && WORD_CMD.test(lc(at).trim())) { rd.form = 'word_cmd'; rd.verb = 'play'; return; }
+  // T326 (Cmdr. Troi, Outgoing Empath): "Target opponent whose turn it is may cast a spell from their hand without paying its mana cost. If
+  // they do, you copy that spell. You may choose new targets for the copy.": the active opponent (Game#activatable: only on an opponent's
+  // turn) casts one if they choose; you copy it (effects.js 'opp_turn_free': the data has no effect of its own for the copy)
+  if (from === 'hand' && /^target opponent whose turn it is may cast a spell from their hand without paying its mana cost$/.test(w) && /\. if they do, you copy that spell\. you may choose new targets for the copy\b/.test(lc(at))) { rd.form = 'opp_turn_free'; rd.copy = true; return; }
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }

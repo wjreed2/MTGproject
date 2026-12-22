@@ -333,6 +333,9 @@ function inheritOf(at, def) {
   // Choose a creature card exiled with ~" chose last (obj.chosenCard, effects.js choose 'exiled_with_pick'), while it is still exiled
   // with ~ (Game#inheritFrom 'chosenCard'); its triggered abilities too (trig: Game#watchGrantRecs)
   if (/^~ has all activated and triggered abilities of the last chosen card$/.test(t)) return { zone: 'chosenCard', whats: null, trig: true };
+  // T326 (Idris, Soul of the TARDIS): "~ has all activated and triggered abilities of the exiled card [and gets +X/+X, …]": the card its
+  // imprint exiled (Game#inheritFrom 'exile': exiledWith / imprinted), its triggered abilities too (trig); the pump is the pump effect's
+  if (/^(?:~|this creature) has all activated and triggered abilities of the exiled card(?: and gets \+x\/\+x, where x is the exiled card'?s mana value)?$/.test(t)) return { zone: 'exile', whats: null, trig: true };
   // trip3 (Nicol Bolas, Dragon-God): "~ has all loyalty abilities of all other planeswalkers on the battlefield.": anyone's
   // (Game#loyaltyAbilitiesOf inherits.loyalty)
   if (/^(?:~|this planeswalker) has all loyalty abilities of all other planeswalkers on the battlefield$/.test(t)) return { zone: 'battlefield', whats: ['planeswalker'], whose: 'any', other: true, loyalty: true };
