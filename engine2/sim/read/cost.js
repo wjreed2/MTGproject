@@ -39,6 +39,10 @@ function plainAdd(ac, t, def) {
   // you control to their owner's hand" on a spell with no {X} in its mana cost: X is chosen as it is cast (601.2b) and that
   // many are paid (601.2h; Game#cast payCostX). A mana {X} beside it (Aether Tide) is not this shape: unread.
   { const cx = costX(k, body, ac, def); if (cx) return cx; }
+  // c5 (Kaervek's Spite): "sacrifice all permanents you control and discard your hand": every permanent, the whole hand (none at all
+  // pays it too; Game#cast pays ard.all / ard.hand)
+  if (k === 'sacrifice' && /^sacrifice all permanents you control$/i.test(body)) return { kind: 'sacrifice', n: 1, all: true };
+  if (k === 'discard' && /^discard your hand$/i.test(body)) return { kind: 'discard', n: 1, hand: true };
   if (k === 'sacrifice') {
     { const hm = /^sacrifice half the (lands|creatures|artifacts|permanents) you control, rounded up$/i.exec(body); if (hm) return { kind: 'sacrifice', n: 1, half: hm[1].toLowerCase().replace(/s$/, '') }; }   // T214 (Tectonic Split): Game#addlN counts them as it is cast
     if (/\bany number\b|\bx\b/i.test(body)) return { unread: 'sacrifice X / any number: ' + body };

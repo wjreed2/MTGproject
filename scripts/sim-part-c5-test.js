@@ -5240,5 +5240,25 @@ row("Flash of Insight: flashback with two Counterspells (blue) and a Gray Ogre i
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Kaervek's Spite: as an additional cost, sacrifice all permanents you control and discard your hand; target player loses 5 life");
+row("Kaervek's Spite: op at 5 life: cast at op; my Gray Ogre and Swamp sacrificed, my Hill Giant in hand discarded; op loses 5", () => {
+  const H = mk({ me: ["Kaervek's Spite", 'Gray Ogre', 'Hill Giant', 'Swamp x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const og = H.put('me:Gray Ogre'), sw = H.put('me:Swamp'); const hg = H.put('me:Hill Giant', 'hand');
+  op.you.life = 5;
+  const r = H.cast("me:Kaervek's Spite", { pool: ['B', 'B', 'B'], aim: 'player:op' }); H.settle();
+  check('cast; Ogre and Swamp sacrificed; Hill Giant discarded', !!r && og.zone === 'graveyard' && sw.zone === 'graveyard' && hg.zone === 'graveyard', [!!r, og.zone, sw.zone, hg.zone, H.log(/Spite|sacrifice|discard/, 8)]);
+  check('op at 0 life', op.you.life === 0, op.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Kaervek's Spite: every opponent above 5 life: the AI won't pay it", () => {
+  const H = mk({ me: ["Kaervek's Spite", 'Swamp x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const ks = H.put("me:Kaervek's Spite", 'hand'); g.you.pool.push('B', 'B', 'B');
+  check('not castable for the AI', !g.castable(ks, 'hand'), null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
