@@ -3017,6 +3017,9 @@ function makePilot(options) {
     chooseRevealHandTop(g, hand, top, src) { const best = hand.filter(o => o.def.isCreature).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0] || null; return top && top.def.isCreature && (!best || (top.def.mv || 0) > (best.def.mv || 0)) ? null : best; },   // (Eladamri lets its controller look at the top card any time)
     chooseDrawKind(g, src) { const lands = g.bf.filter(o => (o.home || g) === g && o.def.isLand).length, inHand = g.you.hand.filter(o => o.def.isLand).length; return lands + inHand < 5 ? 'land' : 'nonland'; },
     chooseOptional(g, ctx, may, e) {
+      // trip3 (Elektra, Femme Fatale: "you may have her deal 2 damage to you. When you do, …"): a fixed damage to this seat is paid
+      // only with life to spare (more than it plus 5), even when something rides on it
+      if (e && e.op === 'damage' && e.rd && e.rd.to === 'you' && e.n && e.n.kind === 'fixed' && !(g.you.life > e.n.value + 5)) return false;
       if (!e || (may && may.ifDo)) return true;
       const E = require('./effects');
       // T81: one choice over the whole ability (read/optional.js span 'all': "you may have it deal damage equal to its power to

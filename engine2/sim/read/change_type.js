@@ -405,7 +405,10 @@ function readAbility(a, def) {
   // the quoted grant beside it is this reading's (rdBy)
   { const m = /^when this creature dies, return it to the battlefield\. it'?s an aura enchantment with enchant creature you control and "([^"]+?),?" and it loses all other abilities\.?$/.exec(lc(a.text || '').trim());
     const ct = m && (a.effects || []).filter(x => x && x.op === 'change_type'), ga = m && (a.effects || []).find(x => x && x.op === 'grant_ability');
-    if (m && ct.length === 1 && ga) { put(ct[0], { form: 'aura_return', quoted: m[1] }); try { Object.defineProperty(ga, 'rdBy', { value: 'change_type', enumerable: false, configurable: true, writable: true }); } catch (_) {} return; } }
+    // (t326: when the return beside it reads the Aura itself (read/reanimate.js creatureAura: effects.js putBack enters it as that
+    // Aura, 303.4f), the return is the reading; one way only, never both)
+    const byReturn = m && (a.effects || []).some(x => { if (!x || x.op !== 'reanimate') return false; let r = null; try { r = require('./reanimate').read(x, a, def); } catch (_) {} return !!(r && r.creatureAura); });
+    if (m && ct.length === 1 && ga && !byReturn) { put(ct[0], { form: 'aura_return', quoted: m[1] }); try { Object.defineProperty(ga, 'rdBy', { value: 'change_type', enumerable: false, configurable: true, writable: true }); } catch (_) {} return; } }
   if (a.kind === 'static' && EQUIP_MV.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
     if (ct.length === 1) { put(ct[0], { form: 'shape', scope: { k: 'each', filter: { types: ['artifact'], text: 'noncreature, non-Equipment', all: null }, other: false }, dur: { k: 'static' }, sp: { subs: { add: ['equipment'], kind: 'artifact' }, equipMv: true, harm: false, quoted: null }, _t: (a.text || '').length }); return; } }
   // trip3 (Tempting Licid; the Licids, Tempest): "{G}, {T}: This creature loses this ability and becomes an Aura enchantment with enchant
@@ -450,6 +453,9 @@ function readAbility(a, def) {
     if (list.every(e => e.rd && (e.rd.form || e.rd.unread))) return;
   }
   const { list: sents, quotes } = sentences(a.text || '');
+  // trip3 (Possessed Goat): "Put three +1/+1 counters on this creature and it becomes a black Demon in addition to its other colors
+  // and types.": the counters are read/put_counter.js's; the change is the second clause
+  sents.forEach((s, i) => { const m = /^((?:[^:.]+: )?)put (?:a|an|one|two|three|four|five|\d+) \+1\/\+1 counters? on this creature and (it becomes [^.]+ in addition to its other colou?rs and types\.?)$/i.exec(s.trim()); if (m) sents[i] = m[1] + m[2][0].toUpperCase() + m[2].slice(1); });
   const used = new Map();
   for (const e of list) {
     if (e.rd && e.rd.form && e.rd._t === (a.text || '').length) continue;

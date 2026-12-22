@@ -45,5 +45,5 @@
 {"group": "unread: marks the effect, never ignored", "card": "Tribal Forcemage", "op": "pump", "text": "creature type of your choice", "read": false},
 {"group": "outlaw (700.15; T96: read)", "card": "Dead Before Sunrise", "op": "pump", "text": "outlaw", "read": true, "objs": [["Unliving Psychopath", 0, {}, true], ["Sculptor of Winter", 0, {}, true], ["Hill Giant", 0, {}, false]]},
 {"group": "unread by the filter, read by the effect's own reader (e2: read/goad.js ownQual)", "card": "Popular Entertainer", "op": "goad", "text": "damaged player", "read": false, "ownQual": true},
-{"group": "unread: alternatives each with its own qualifier", "card": "Paradox Surveyor", "op": "reveal", "text": "{x} in its mana cost", "read": false}
+{"group": "unread by the filter, read by the effect's own reader (trip3: read/search_library.js descOf xCost)", "card": "Paradox Surveyor", "op": "reveal", "text": "{x} in its mana cost", "read": false, "ownQual": true}
 ]}

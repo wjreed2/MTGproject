@@ -131,6 +131,10 @@ function classify(e, rd, w0, at, a, def) {
   // object's controller may pay (effects.js removal unlessCtl); the condition is this reader's, not runList's tax
   { const um = / unless its controller pays (\{\d+\})$/.exec(w), cm = /^unless its controller pays (\{\d+\})$/.exec(cond);
     if (um || cm) { if (um) w = w.slice(0, um.index); rd.unlessCtl = (um || cm)[1]; rd.condRead = true; } }
+  // trip3 (Magmatic Sprinter): "return this creature to its owner's hand unless you remove two oil counters from it": the condition
+  // is that "unless" and effects.js runList pays it (read/branch.js unlessPick remove_self)
+  { const ur = / (unless you remove [^,]+ counters? from (?:it|this creature))$/.exec(w);
+    if (ur && cond === ur[1] && require('./branch').unlessPick(cond)) w = w.slice(0, ur.index); }
   // T326 (Blood Clock): "that player returns a permanent they control to its owner's hand unless they pay 2 life": that player
   // may pay the life instead (effects.js removal unlessLife; the AI pays while it keeps 10 or more life, a person is asked)
   { const ul = /^(that player returns an? [a-z ]+ they control to its owner'?s hand) unless they pay (\w+) life$/.exec(w), cl = /^unless they pay (\w+) life$/.exec(cond);

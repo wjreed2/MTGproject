@@ -412,10 +412,17 @@ function classify(e, rd, w0, at, a, def) {
   // that card on top of your library and the rest on the bottom in a random order" (Planar Atlas): one of the cards looked at,
   // chosen (none is a choice) and shown; it stays in the library for the tuck after it (read/tuck.js 'pick_top')
   if ((m = /^reveal up to one (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at)) return set('pick_show', { kind: m[1] });
+  // trip3 (Break Out): "You may reveal a creature card from among them. If that card has mana value 2 or less, …" (the next
+  // sibling a branch on the revealed card): the same up-to-one pick
+  if ((m = /^(?:you may )?reveal an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at) && (() => { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1]; return !!(nx && nx.op === 'branch' && /^if (?:that|the revealed) card\b/i.test(String((nx.condition && nx.condition.text) || ''))); })()) return set('pick_show', { kind: m[1] });
   // T322: the same with any kind read/search_library.js descOf reads ("reveal up to one basic land card from among them", Fertile
   // Thicket): rd.find
   if ((m = /^reveal up to one ([a-z ]+?) card from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at)) {
     const d = RSL.descOf(m[1]); if (d && !d.any && !/ and |,/.test(m[1])) return set('pick_show', { find: { alts: d.alts } }); }
+  // trip3 (Silhana Wayfinder): "You may reveal a creature or land card from among them and put it on top of your library" before "put the
+  // rest on the bottom …": up to one shown; it stays in the library, out of the rest (ctx.revealed), so it ends on top
+  if ((m = /^(?:you may )?reveal an? ([a-z ]+?) card from among them and put it on top of your library$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at) && /\bput the rest on the bottom of your library\b/.test(at)) {
+    const d = RSL.descOf(m[1]); if (d && !d.any) return set('pick_show', { find: { alts: d.alts } }); }
   // e2 (Whiskervale Forerunner): "you may reveal a creature card with mana value 3 or less from among them" (the may is up to one)
   if ((m = /^(?:you may )?reveal an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card with mana value (\d+) or less from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at)) return set('pick_show', { kind: m[1], mvMax: +m[2] });
   // T226: "Look at the top card of your library. You may reveal it if it's a land card. Create … if you revealed it this way."
@@ -840,7 +847,7 @@ function classify(e, rd, w0, at, a, def) {
     // T211: the data files the pick's own noun phrase as the effect's condition ("a colorless card" / "a noncreature, nonland
     // card" + " from among them"): rd.find reads it, so the handler owns that condition (rdCond)
     if (e.condition && e.condition.text && p.find && !p.find.any) { const ct = lc(e.condition.text).replace(/[.\s]+$/, ''); if (ct && /^an? /.test(ct) && w.includes(ct + (/ from among them$/.test(ct) ? '' : ' from among them'))) { try { Object.defineProperty(e, 'rdCond', { value: 'pick', enumerable: false, configurable: true, writable: true }); } catch (_) {} } }
-    return set('pick', { pick: p.form, find: p.find, n: p.n, to: p.to, rest: p.rest || null, tapped: !!p.tapped, upTo: !!p.upTo, reveal: !!p.reveal || e.op === 'reveal', pickMay: !!p.may, chosenType: !!p.chosenType, shareEvt });
+    return set('pick', Object.assign({ pick: p.form, find: p.find, n: p.n, to: p.to, rest: p.rest || null, tapped: !!p.tapped, upTo: !!p.upTo, reveal: !!p.reveal || e.op === 'reveal', pickMay: !!p.may, chosenType: !!p.chosenType, shareEvt }, p.ownQual ? { ownQual: true } : {}));
   }
   return unread(w);
 }

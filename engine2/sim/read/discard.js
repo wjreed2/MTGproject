@@ -204,6 +204,9 @@ function classify(e, rd, w0, at, def, a) {
   for (let k = 0; k < 2; k++) {
   w = w.replace(/^\+ (?:\{[^}]+\})+ — /, '').replace(/^if [^,]+, instead /, '').replace(/^(?:if you do|if they do|then|and|instead),? /, '').replace(/^if [^,]+, (?=(?:you )?(?:may )?draw\b|(?:that|target) player reveals\b)/, '');
   w = w.replace(/^(target opponent|target player|that player|each opponent) reveals their hand and (?=discards\b)/, '$1 ');
+  // trip3 (Unscrupulous Agent: "target opponent exiles a card from their hand"): a discard of their choice that goes to exile instead
+  // (not a discard: no discard event; effects.js discardNow rd.toExile)
+  if (/^(target opponent|target player) exiles a card from their hand$/.test(w)) { w = w.replace(/ exiles a card from their hand$/, ' discards a card'); rd.toExile = true; }
   // T344 (Wheel of Misfortune): "each player who didn't choose the lowest number discards their hand": the players are the
   // repeat's (read/repeat_for_each.js bid_seats: effects.js discardSeats keeps only them), the discard is each one's whole hand
   if (/\bdeterm\w* the highest and lowest numbers\b/.test(at)) w = w.replace(/^each player who didn'?t choose the (?:lowest|highest) number (?=discards\b)/, 'each player ');

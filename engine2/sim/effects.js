@@ -176,7 +176,7 @@ function counterTax(g, e, ctx) {
   }
   if (u.q) n += (u.qk || 1) * Math.max(0, F.quantity(g, u.q, ctx) || 0);
   if (u.times) n *= u.times;
-  return { n };
+  return u.orPip ? { n, orPip: u.orPip } : { n };
 }
 
 // A single-target op against something only an opponent could own.
@@ -1128,7 +1128,7 @@ function csFits(rd, it, g, ctx) {
     const ctl = o => o.home || it.g;
     const hit = a => (a === 'you' ? players.includes(g) : a === 'player' ? players.length > 0
       : a === 'self' ? !!(ctx && ctx.src && objs.includes(ctx.src))
-      : objs.some(o => o.zone === 'battlefield' && (a === 'creature' ? g.isCreature(o) : a === 'planeswalker' ? !!o.def.isPlaneswalker
+      : objs.some(o => o.zone === 'battlefield' && (a === 'creature' ? g.isCreature(o) : a === 'planeswalker' ? !!o.def.isPlaneswalker : a === 'enchantment' ? !!(ctl(o).chars(o).types || o.def.types).has('enchantment')
         : a === 'creature_you' ? ctl(o) === g && g.isCreature(o) : a === 'permanent_you' ? ctl(o) === g : a === 'artifact_you' ? ctl(o) === g && o.def.types.has('artifact') : a === 'land_you' ? ctl(o) === g && o.def.types.has('land') : false)));
     if (!rd.aimsAt.some(hit)) return false;
   }
@@ -1143,6 +1143,7 @@ function onlyIfWhy(rd, it, g, ctx) {
   if (c.colours && !c.colours.some(x => (d.colors || []).includes(x))) return 'not that colour';
   if (c.poisoned && !((h.you.poison || 0) > 0)) return 'its controller is not poisoned';
   if (c.moreCreatures) { const n = x => x.bf.filter(o => x.isCreature(o)).length; if (!(n(g) > n(h))) return `${n(g)} creatures against ${n(h)}`; }
+  if (c.shareYourCreature) { const sc = (d.colors || []).filter(x => 'WUBRG'.includes(x)); if (!g.bf.some(o => g.isCreature(o) && (g.chars(o).colors || o.def.colors || []).some(x => sc.includes(x)))) return 'shares no colour with a creature you control'; }   // trip3 (Jaded Response)
   if (c.mvLeBest) { const best = Math.max(0, ...g.bf.map(o => o.def.mv || 0)); if ((d.mv || 0) > best) return `mana value ${d.mv || 0}, greatest ${best}`; }
   return null;
 }
@@ -2625,6 +2626,7 @@ function discardNow(g, e, ctx, rd) {
     }
     if (k > hand.length || (!picks.length && rd.form !== 'hand' && !rd.upTo && !rd.any && !rd.may)) { couldnt++; couldntWho.push(h); }
     const done = [];
+    if (rd.toExile) { const xs = picks.filter(o => o.zone === 'hand'); for (const o of xs) h.move(o, 'exile'); if (xs.length) g.note(`    ${h.name} exiles ${xs.map(o => o.def.name).join(', ')} from their hand`); by.set(h, []); continue; }   // trip3 (Unscrupulous Agent, read/discard.js toExile): exiled, not discarded
     done.push(...h.discardAll(picks.filter(o => o.zone === 'hand'), { by: g, random: !!rd.random, effect: true }));   // P31d: one batch
     if (done.length) g.note(`    ${h.name} discards ${done.length === 1 ? done[0].def.name : done.length + ' cards'}${rd.random ? ' at random' : ''}`);
     by.set(h, done); all.push(...done);
@@ -4103,6 +4105,13 @@ const OPS = {
       for (const o of picks.slice().reverse()) { g.move(o, 'library'); const L = g.you.library; if (L.includes(o) && L[0] !== o) { L.splice(L.indexOf(o), 1); L.unshift(o); } }
       g.note(`    puts ${picks.length} exiled card${picks.length === 1 ? '' : 's'} on top of their library`);
       return picks.length > 0;
+    }
+    if (rd.form === 'later_bottom') {   // trip3 (U.S.S. Farragut, read/tuck.js): runList's own delay hands it back at the next end step: the creature put there goes to the bottom of its owner's library; then the reflexive draw
+      if (ctx.announcing) return true;
+      let moved = 0;
+      for (const o of [].concat(ctx.last || [])) { if (!o || o.zone !== 'battlefield') continue; (o.home || g).move(o, 'library', { bottom: true }); g.note(`    ${o.def.name} goes to the bottom of its owner's library`); moved++; }
+      if (moved && rd.thenDraw) g.draw(1);
+      return moved > 0;
     }
     if (rd.form === 'hand_pick') {   // e2 (Vendilion Clique, read/tuck.js): you choose a nonland card in the looked-at hand; that player reveals it, puts it on the bottom, then draws a card
       if (ctx.announcing) return false;   // (the look before it chose the player)
@@ -15301,7 +15310,9 @@ function pickLooked(g, e, rd, ctx) {
   let picks = [];
   if (rd.form === 'that' && rd.hits) picks = (ctx.revealHits || []).filter(o => looked.includes(o));   // T138: "put those land cards …": every card the reveal-until found
   else if (rd.form === 'that') {
-    const c = ctx.revealHit && looked.includes(ctx.revealHit) ? ctx.revealHit : looked.length === 1 ? looked[0] : null;
+    // (trip3, Break Out: "put it into your hand" about the card read/reveal.js 'pick_show' showed, kept out of ctx.revealed for the tuck)
+    const sp = ctx.revealPick && ctx.revealPick.zone === 'library' && g.you.library.includes(ctx.revealPick) ? ctx.revealPick : null;
+    const c = ctx.revealHit && looked.includes(ctx.revealHit) ? ctx.revealHit : sp || (looked.length === 1 ? looked[0] : null);
     if (!c) return false;
     if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, { src: ctx.src }, 'put ' + c.def.name + (rd.to === 'hand' ? ' into your hand' : ' onto the battlefield'))) picks = [];
     else picks = [c];
@@ -18197,7 +18208,9 @@ function putOf(g, e, ctx, rd, f) {
     // T20: "put that card onto the battlefield" after a reveal-until: the one card it found, not every revealed permanent
     if (rd.that && ctx.revealHits && ctx.revealHit !== undefined) { const o = ctx.revealHit; ctx.revealHit = null; if (!o || o.zone !== 'library' || !o.def.isPermanent) return false; g.move(o, 'battlefield', { tapped }); g.note(`    put onto the battlefield: ${o.def.name}`); ctx.revealed = ctx.revealed.filter(x => x.zone === 'library'); ctx.putWay = o.zone === 'battlefield' ? [o] : [];   /* (T326 Rohirrim Chargers: attach put_to_evt) */ return o.zone === 'battlefield'; }
     const fx = e.n && e.n.kind === 'count' ? Object.assign({}, e.n.of, { zone: null, controller: null }) : rd.fText ? Object.assign({}, f, { text: rd.fText }) : f;   // (T326 rd.fText: Isolated Watchtower)
-    let picks = ctx.revealed.filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, fx, o, ctx.src));
+    // trip3 (Break Out): "you may put it onto the battlefield" after read/reveal.js 'pick_show': the card it showed, not the rest
+    const rp = ctx.revealPick && /^(?:you may )?put it onto the battlefield\b/.test(String(rd.words || '')) && ctx.revealPick.zone === 'library' && g.you.library.includes(ctx.revealPick) ? ctx.revealPick : null;
+    let picks = (rp ? [rp] : ctx.revealed).filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, fx, o, ctx.src));
     // T326 (Smelting Vat, read/play_from_zone.js rd.totalMvCap): up to rd.upToN of them, mana values summed within the sacrificed
     // permanent's; the AI takes the most mana value it can, the person picks (a pick over the cap: the AI's instead)
     if (rd.totalMvCap === 'sacrificed') {
@@ -18223,6 +18236,7 @@ function putOf(g, e, ctx, rd, f) {
     for (const o of picks) g.move(o, 'battlefield', Object.assign({ tapped }, rd.withCounters ? { withCounters: rd.withCounters } : {}));   // (e2 Elspeth Resplendent: "with a shield counter on it")
     ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
     if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
+    if (rp) ctx.last = picks.filter(o => o.zone === 'battlefield');   // (Break Out: "and it gains haste")
     return picks.length > 0;
   }
   if (rd.pool === 'exiled_with' && rd.elseHand) {
@@ -18945,6 +18959,13 @@ function mayPay(g, ctx, list) {
   const cost = m[1] ? parseCost(m[1].toUpperCase()) : null, life = +m[2] || 0;
   // "Otherwise, you may pay {X}. When you do, …" (Rose Room Treasurer) is the other arm of a condition: runList reads it there.
   if (cost && cost.x && /\botherwise,\s*$/i.test(ctx.abilityText.slice(0, m.index))) return null;
+  // trip3 (Thriving Skyclaw: "you may pay {E}{E}{E}. If you do, put a +1/+1 counter on it" with no remove_counter of its own in the
+  // data): only energy, nothing else pays it: paid here from the player's counters (107.14), when there is enough
+  if (/^(?:\{E\})+$/i.test(m[1] || '') && !life && !m[3] && !(list || []).some(e => e && e.op === 'remove_counter')) {
+    const n = m[1].length / 3, pc = g.you.pcounters = g.you.pcounters || {}, can = (pc.energy || 0) >= n;
+    const yes = can && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: null, life: 0, energy: n }) : true);
+    if (!yes) { g.note(`    ${can ? 'does not pay' : "can't pay"} ${n} energy`); return out; }
+    pc.energy -= n; g.note(`    pays ${n} energy`); out.paid = true; return out; }
   if (/\{E\}/i.test(m[1] || '')) return null;   // energy (107.14) is a player's counters: the remove_counter effect pays it (read/remove_counter.js form 'energy')
   if (cost && cost.x) return null;          // "you may pay {X}. If you do": the X is read by runList's branches (Relentless Dead, Well of Lost Dreams)
   // Live play: the person decides (and pays) for their own ability.
@@ -20643,7 +20664,7 @@ function runList0(g, list, ctx) {
       const tk = e.op !== 'counter_spell' && e.condition && e.condition.text ? String(e.condition.text) : null;
       if (tax.act) { if (g.oppActs(opp, tax.act, { src: ctx.src, spell: aimed && aimed.obj, effect: e })) { ctx.prevDid = false; continue; } }
       else if (tk && ctx.taxOnce && ctx.taxOnce.has(tk)) { if (ctx.taxOnce.get(tk)) { ctx.prevDid = false; continue; } }
-      else { const paid = g.oppPays(opp, tax.n, { kind: e.op === 'counter_spell' ? 'counter' : (ctx.evt && ctx.evt.event === 'cast_spell') ? 'cast' : ctx.evt && ctx.evt.event === 'draw' ? 'draw' : 'other', src: ctx.src, spell: aimed && aimed.obj, effect: e, by: g });
+      else { const paid = g.oppPays(opp, tax.n, { kind: e.op === 'counter_spell' ? 'counter' : (ctx.evt && ctx.evt.event === 'cast_spell') ? 'cast' : ctx.evt && ctx.evt.event === 'draw' ? 'draw' : 'other', src: ctx.src, spell: aimed && aimed.obj, effect: e, by: g, orPip: tax.orPip || null });
         if (tk) (ctx.taxOnce = ctx.taxOnce || new Map()).set(tk, !!paid);
         if (paid) { ctx.prevDid = false; continue; } }
       // e2 (Power Sink, read/counter_spell.js rd.unpaid): the tax unpaid, that player taps all lands with mana abilities they
@@ -20841,6 +20862,11 @@ function runList0(g, list, ctx) {
       if (up) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         unlessDone = true;
+        if (up.act === 'remove_self') {   // trip3 (Magmatic Sprinter, read/branch.js unlessPick): the counters off the permanent that asks, when it has them (the AI keeps it; a person chooses)
+          const o = ctx.src, has = !!(o && o.zone === 'battlefield' && ((o.counters || {})[up.kind] || 0) >= up.n);
+          const yes = has && (g.pilot.chooseUnless ? !!g.pilot.chooseUnless(g, ctx, { pick: up, cands: [o], text: e.condition.text }) : true);
+          if (yes) { o.counters = Object.assign({}, o.counters); o.counters[up.kind] -= up.n; g.note(`    removes ${up.n} ${up.kind} counter${up.n > 1 ? 's' : ''} from ${o.def.name}`); g.dirty(); ctx.prevDid = false; continue; }
+        }
         const fits = o => (!up.type || (up.type === 'permanent' ? true : up.type === 'creature' ? (o.zone === 'battlefield' ? g.isCreature(o) : o.def.types.has('creature')) : up.type === 'land' ? o.def.isLand : o.def.types.has(up.type)))
           && (!up.sub || (o.zone === 'battlefield' ? F.hasSub(g, o, up.sub) : (o.def.subLc || []).includes(up.sub)))
           && (!up.notSub || !(o.def.subLc || []).includes(up.notSub)) && (!up.untapped || !o.tapped);
@@ -21034,6 +21060,10 @@ function runList0(g, list, ctx) {
       if (ctx.picked) for (const b of before) for (const o of ctx.picked.get(b) || []) { if (crit(o)) that = o; else if (o && !o.kind && o.def && o.def.isCreature && o.zone === 'graveyard') gone = o; }
       if (!that && /^choose target creature\b/i.test(String(e.text || ''))) { const all = [g, ...(g.table ? g.table.games.filter(x => x !== g && !x.eliminated) : [])].flatMap(x => x.bf.filter(o => x.isCreature(o)));
         that = all.length ? (g.pilot.chooseDelayedDies ? g.pilot.chooseDelayedDies(g, all, ctx.src) : null) : null; }
+      // trip3 (Time to Feed): "Choose target creature an opponent controls. When that creature dies this turn, …" with the target an
+      // effect after this one's (the fight's second target, read/fight.js): an opponent's creature among those picks
+      if (!that && ctx.picked && list.slice(list.indexOf(e) + 1).some(b => b.op === 'fight') && /^choose target creature (?:you don'?t control|an opponent controls)\. when that creature dies this turn\b/i.test(String(ctx.abilityText || (ctx.src && ctx.src.def && ctx.src.def.text) || '').trim()))
+        for (const v of ctx.picked.values()) for (const o of [].concat(v || [])) if (!that && crit(o) && (o.home || g) !== g) that = o;
       if (!that && ctx.last) that = ctx.last.find(crit) || null;
       if (!that && ctx.picked && e.rd && e.rd.whenDies) that = (ctx.picked.get(e) || []).find(crit) || null;   // T226: the effect's own target (Cryptek)
       if (!that && !gone) { ctx.prevDid = false; continue; }
@@ -21693,7 +21723,7 @@ function runList0(g, list, ctx) {
       }
       // T326 batch E (Karona, False God; cards.js typeChoice): "creatures of the creature type of your choice": chosen as it resolves
       if (!ctx.announcing && ctx.src && e.typeChoice && !ctx.typeChosen) {
-        ctx.typeChosen = true; ctx.src.chosenType = g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, ctx.src, {}) : g.chosenType;
+        ctx.typeChosen = true; ctx.src.chosenType = g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, ctx.src, e.op === 'destroy' ? { harm: true } : {}) : g.chosenType;   // (trip3 Extinction: a destroy picks the type that harms the others most)
         if (ctx.src.chosenType) g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenType}`);
       }
       const t0 = ctx.effText; ctx.effText = e.text || ctx.parentText || t0;

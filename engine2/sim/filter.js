@@ -3137,10 +3137,18 @@ function evalRd(g, rd, ctx, src) {
       if (x > 0 && ctx) ctx.amount = x;
       return x > 0;
     }
+    case 'shown_kept': {   // trip3 (Break Out): the card read/reveal.js 'pick_show' showed is still in the library (not put onto the battlefield)
+      const o = ctx && ctx.revealPick;
+      return !!(o && o.zone === 'library');
+    }
+    case 'dice_turn': {   // trip3 (The Space Family Goblinson): this player's dice this turn (effects.js rollDiceN g.diceTurn)
+      const h = (ctx && ctx.src && ctx.src.home) || g, tk = h.table ? h.table.turnId() : h.turnKey;
+      return ((h.diceTurn && h.diceTurn.key === tk) ? h.diceTurn.n : 0) >= rd.n;
+    }
     case 'pl_unless': {   // "unless they …": the player the trigger is about (an opponent's step, or yours on your own turn)
       const ev = (ctx && ctx.evt) || {}, p = ev.opp || ev.player, h = p ? (p.game || (p.you ? p : null)) : (myTurn(g) ? g : null);
       if (!h) return undefined;
-      const r = rd.cmdr ? h.bf.some(o => o.isCommander) : rd.hand ? rd.hand.includes(h.you.hand.length) : undefined;
+      const r = rd.cmdr ? h.bf.some(o => o.isCommander) : rd.hand ? rd.hand.includes(h.you.hand.length) : rd.basics != null ? h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand && !!(o.def.supertypes && o.def.supertypes.has('basic'))).length >= rd.basics : undefined;
       return r === undefined ? undefined : rd.neg ? !r : r;
     }
     case 'aim_entered': {   // T326 (Malamet Battle Glyph): its target you control entered this turn

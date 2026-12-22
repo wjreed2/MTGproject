@@ -365,6 +365,8 @@ const READ = [
   // T97: "If an Equipment is put onto the battlefield this way" (Armored Skyhunter): what the put before it put onto the
   // battlefield (filter.js 'way' 'put': ctx.enteredWay / ctx.putWay / ctx.last, on the battlefield now)
   [/^if an? ([a-z ,-]+?) (?:is|was) put onto the battlefield this way$/, m => wayOf(m[1], 'put')],
+  // trip3 (Break Out): "If you didn't put the revealed card onto the battlefield this way": the card read/reveal.js 'pick_show' showed (filter.js shown_kept)
+  [/^if you didn'?t put the revealed card onto the battlefield this way$/, () => ({ k: 'shown_kept' })],
   // ---- facts of how the spell was cast
   [/^if (?:this (?:spell|creature)'?s|its) (freerunning|harmonize|impending|spectacle|surge|prowl|mayhem) cost was paid$/, m => ({ k: 'paid', what: m[1] })],   // (K8b: spectacle, Rix Maadi Reveler: the permanent cast for it; POOLB: prowl, Morsel Theft)
   [/^(?:then )?if (?:this spell|it|this creature|[a-z][a-z' ,-]*?) (?:was|is) bargained$|^if it'?s bargained$/, () => ({ k: 'paid', what: 'bargained' })],
@@ -427,6 +429,8 @@ const READ = [
   [/^if (?:it'?s|it was|that card is|it is) an? ([a-z]+) card$/, m => ({ k: 'card_type', sub: m[1] })],
   // T326 (Kellan, Daring Traveler: "If it's a creature card with mana value 3 or less"): the card type and its mana value (filter.js card_type mv)
   [/^if (?:it'?s|that card is|it is) an? (creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent) card with mana value (\w+) or (less|greater)$/, m => (num(m[2]) == null ? null : { k: 'card_type', type: m[1], neg: false, mv: { n: num(m[2]), cmp: m[3] === 'less' ? 'le' : 'ge' } })],
+  // trip3 (Break Out): "If that card has mana value 2 or less": the card just picked (the 'mv' reading of "if it has mana value …")
+  [/^if that card has mana value (\w+) or (less|greater)$/, m => (num(m[1]) == null ? null : { k: 'mv', who: 'it', cmp: m[2] === 'less' ? '<=' : '>=', n: num(m[1]) })],
   // e2 (Grenzo, Dungeon Warden): "If it's a creature card with power less than or equal to Grenzo's power": the card just handled,
   // its power against this creature's (by its name, capitalised in the card's words, or "this creature's"; filter.js card_type powLeSelf)
   [/^if (?:it'?s|that card is|it is) a creature card with power less than or equal to ([a-z][a-z' ,-]*?)'s power$/, (m, t, raw) => { const nm = (/equal to ([A-Z][^']*?)'s power$/.exec(String(raw).trim()) || [])[1]; return nm || m[1] === 'this creature' ? { k: 'card_type', type: 'creature', neg: false, powLeSelf: true } : null; }],
@@ -666,7 +670,8 @@ const READ = [
   [/^level (\d+) or higher$/, m => ({ k: 'class_level', n: +m[1] })],   // T215: a Class level's own line (Bard Class): the source's level
   [/^(.+); class is level (\d+)(?: or higher)?$/, m => (readText(m[1]).k === 'text' ? null : { k: 'with_level', text: m[1], n: +m[2] })],
   [/^(?:during|as long as it'?s|if it'?s) your turn$/, () => ({ k: 'your_turn' })],
-  [/^unless they control a commander$/, () => ({ k: 'pl_unless', cmdr: true, neg: true })],   // Crimson Honor Guard (the player the trigger is about)
+  [/^unless they control a commander$/, () => ({ k: 'pl_unless', cmdr: true, neg: true })],
+  [/^unless they control (\w+) or more basic lands$/, m => (num(m[1]) == null ? null : { k: 'pl_unless', basics: num(m[1]), neg: true })],   // trip3 (Furnace Punisher: the upkeep's player)   // Crimson Honor Guard (the player the trigger is about)
   [/^unless they have exactly (\w+) or exactly (\w+) cards in hand$/, m => (num(m[1]) == null || num(m[2]) == null ? null : { k: 'pl_unless', hand: [num(m[1]), num(m[2])], neg: true })],   // Skullcage
   [/^unless it'?s your turn$/, () => ({ k: 'your_turn', neg: true })],
   // T326: "This spell costs {2} less to cast during your end step" (Closing Statement): your turn, its end step (filter.js)
@@ -690,6 +695,7 @@ const READ = [
   [/^if a modified creature (?:you control died|died under your control) this turn$/, () => ({ k: 'turn', what: 'died_yours_mod' })],   // T300: modified as it died (700.9; Game#move turnLog died .mod)
   // P53 revolt: "if / as long as a permanent left the battlefield under your control this turn" (Game#move leftKey)
   [/^(?:if|as long as) a permanent (?:you controlled )?left the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'left_yours' })],
+  [/^(?:if|as long as) you'?ve rolled (\w+) or more dice this turn$/, m => (num(m[1]) == null ? null : { k: 'dice_turn', n: num(m[1]) })],   // trip3 (The Space Family Goblinson: Game diceTurn, this player's dice this turn)
   // P53c converge: "if its mana value / power is less than or equal to the number of colors of mana spent to cast this spell"
   // (Prismatic Ending, Exert Influence): the one target against the spell's colours spent (filter.js evalRd spent_cmp)
   // T140: the object's power / toughness / mana value against a count or another object's stat: "if its mana value is less than
@@ -2140,6 +2146,9 @@ function unlessPick(text) {
   // (T326: "sacrifice ~ unless you remove a counter from a permanent you control" (Chisei, Heart of Oceans): one counter of any
   // kind from one of your permanents, this one too)
   if (/^unless you remove a counter from a permanent you control$/.test(t)) return { act: 'remove_counter', n: 1 };
+  // trip3 (Magmatic Sprinter): "return this creature to its owner's hand unless you remove two oil counters from it": that many of that
+  // kind from the permanent that asks (effects.js runList remove_self)
+  if ((m = /^unless you remove (a|an|one|two|three|four|five|\d+) ([a-z+\/0-9-]+) counters? from (?:it|this creature|this artifact|this permanent|~)$/.exec(t)) && NUM(m[1])) return { act: 'remove_self', n: NUM(m[1]), kind: m[2] };
   if ((m = /^unless you exile the top (creature )?card of your graveyard$/.exec(t))) return { act: 'exile_gy', n: 1, top: true, type: m[1] ? 'creature' : null };
   return null;
 }

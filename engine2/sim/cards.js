@@ -1774,6 +1774,10 @@ function finishDef(def) {
     if (a.kind === 'static') for (const e of a.effects || []) {
       const ct = e && e.op === 'pump' && e.condition && String(e.condition.text || '').trim().replace(/\.$/, '').toLowerCase();
       if (ct && /^for each [^.]+$/.test(ct) && String(e.text || '').trim().replace(/\.$/, '').toLowerCase().endsWith(' ' + ct)) e.condition = null; }
+    // trip3 (Thriving Skyclaw: "you may pay {E}{E}{E}. If you do, put a +1/+1 counter on it" with the condition filed as "you pay
+    // {E}{E}{E}"): the printed words (read/branch.js "you may pay … if you do"), as its siblings have them
+    for (const e of a.effects || []) { const pm = e && e.condition && /^you pay ((?:\{e\})+)$/i.exec(String(e.condition.text || '').trim());
+      if (pm && new RegExp('\\byou may pay ' + pm[1].replace(/[{}]/g, '\\$&') + '\\. if you do\\b', 'i').test(String(a.text || ''))) e.condition = Object.assign({}, e.condition, { text: 'you may pay ' + pm[1] + '. If you do' }); }
     // trip3 (Beckoning Will-o'-Wisp: "Creatures attacking the last chosen player get +1/+0", its subject filed as the static's condition
     // too): the subject is the applies_to filter's (its text), not a true / false
     if (a.kind === 'static' && a.applies_to && a.applies_to.text) for (const e of a.effects || []) {
@@ -2504,6 +2508,14 @@ function keywordTriggers(def) {
     if (e && e.op === 'pump' && e.target && e.target.object && /^(?:creatures )?of the creature type of your choice$/i.test(String(e.target.object.text || '').trim()) && /\bcreatures of the creature type of your choice get [+-](?:\d+|x)\/[+-](?:\d+|x) until end of turn\b/i.test(String(r.a.text || ''))) {
       e.target = Object.assign({}, e.target, { object: { types: ['creature'], text: 'of the chosen type', all: true } });
       if (e.n && /^creature type of your choice$/i.test(String(e.n.formula || '').trim())) delete e.n;
+      Object.defineProperty(e, 'typeChoice', { value: true, enumerable: false, configurable: true, writable: true });
+    }
+    // trip3 (U.S.S. Farragut, Bold Explorer: "you may put a creature card from your hand onto the battlefield" filed as a reanimate, read
+    // as a graveyard pick): the put from the hand Sneak Attack's data files as play_from_zone (read/play_from_zone.js form 'put')
+    if (e && e.op === 'reanimate' && e.zone_from === 'hand' && e.zone_to === 'battlefield' && /^(?:you may )?put an? [a-z]+ card from your hand onto the battlefield\.?$/i.test(String(e.text || '').trim())) e.op = 'play_from_zone';
+    // trip3 (Extinction: "Destroy all creatures of the creature type of your choice"): the same choice as it resolves, for a destroy
+    if (e && e.op === 'destroy' && e.target && e.target.object && /^(?:creatures )?of the creature type of your choice$/i.test(String(e.target.object.text || '').trim()) && /^destroy all creatures of the creature type of your choice\.?$/i.test(String(e.text || r.a.text || '').trim())) {
+      e.target = Object.assign({}, e.target, { object: Object.assign({}, e.target.object, { types: ['creature'], text: 'of the chosen type', all: true }) });
       Object.defineProperty(e, 'typeChoice', { value: true, enumerable: false, configurable: true, writable: true });
     }
     // T326 (Curse of the Pierced Heart): "this Aura deals 1 damage to that player or a planeswalker that player controls" filed as a
