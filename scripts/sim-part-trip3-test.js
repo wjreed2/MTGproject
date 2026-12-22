@@ -3936,6 +3936,19 @@ row("Comply (Failure // Comply) from my graveyard naming Shock: op can't cast Sh
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Mob Mentality on my Hill Giant (Wall of Stone stays home): Giant and Gray Ogre attack, Giant gets +2/+0; Giant alone gets nothing', () => {
+  const H = mk({ me: ['Mob Mentality', 'Hill Giant', 'Gray Ogre', 'Wall of Stone'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre'); H.put('me:Wall of Stone'); const mm = H.put('me:Mob Mentality'); mm.attachedTo = hg; g.dirty(); H.settle();
+  const og = H.G('op'), l0 = og.you.life;
+  H.turn('me', { attack: [['me:Hill Giant', 'op'], ['me:Gray Ogre', 'op']] });
+  check('the trigger gave +2/+0 (two attackers): 5 + 2 damage', H.log(/Mob Mentality triggers/, 3).length >= 1 && og.you.life === l0 - 7, [l0, og.you.life, H.log(/Mob|Giant/, 6)]);
+  check('trample from the Aura', g.chars(hg).keywords.has('trample'));
+  const n0 = H.log(/Mob Mentality triggers/, 50).length;
+  H.turn('op', {}); H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('Giant alone: no trigger', H.log(/Mob Mentality triggers/, 50).length === n0, H.log(/Mob/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

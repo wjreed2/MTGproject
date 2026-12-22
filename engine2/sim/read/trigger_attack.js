@@ -187,6 +187,9 @@ function readHead(text, def, ev, keyword) {
   // c5c34c (Nihiloor): "whenever you attack with a creature an opponent owns": once for each such attacker (the creature is the
   // event's object; "that player" its owner): a creature you control that attacks, taken from its owner (o.stolen; objOk oppOwns)
   if (head === 'whenever you attack with a creature an opponent owns') { if (!readSubject('a creature you control', rd)) return { unread: head }; rd.oppOwns = true; rd.hear = ['attack']; return rd; }
+  // e3e415 (Mob Mentality): "whenever all non-Wall creatures you control attack": once as you declare attackers, when every non-Wall
+  // creature you control is among them (rd.allNonWall; fits 'you_attack')
+  if (head === 'whenever all non-wall creatures you control attack') { rd.by = 'you'; rd.hear = ['you_attack']; rd.allNonWall = true; return rd; }
   // ---- players: "whenever you attack …"
   if ((m = /^when(?:ever)? you attack(?: (.+))?$/.exec(head))) {
     // "you attack a player or planeswalker with …" (Rigo): any attack but a battle's, the same as "you attack with …"
@@ -381,6 +384,7 @@ function fits(g, rd, evt, src, F, event) {
     if (!mine) return false;
     if (rd.withSelf) { const d = declared(ag); return d.includes(src) && d.some(x => x !== src && objOk(ag, rd, x, src, F)); }
     if (rd.selfOrCommander) return declared(ag).some(x => x === src || !!x.isCommander);   // K5
+    if (rd.allNonWall) { const d = declared(ag); return d.length > 0 && ag.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && (x.home || ag) === ag && ag.isCreature(x) && !F.hasSub(ag, x, 'wall')).every(x => d.includes(x)); }   // e3e415
     if (rd.totalPower) return declared(ag).reduce((s, x) => s + Math.max(0, ag.chars(x).power), 0) >= rd.totalPower;   // K5
     if (rd.n === 1 && !rd.alts) return true;
     const fit = declared(ag).filter(x => objOk(ag, rd, x, src, F)).length;
