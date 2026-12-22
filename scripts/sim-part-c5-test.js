@@ -3660,5 +3660,17 @@ row("Amplifire: Swamp then Shivan Dragon (5/5) on top: Amplifire is 10/10; both 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Blessed Wind: target player's life total becomes 20");
+row("Blessed Wind: op at 40 goes to 20; then I at 7 go to 20", () => {
+  const H = mk({ me: ['Blessed Wind', 'Island x20'], op: ['Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  H.put('me:Blessed Wind', 'hand'); H.cast('me:Blessed Wind', { pool: ['W', 'W', 'C', 'C', 'C', 'C', 'C', 'C', 'C'], aim: 'player:op' });
+  check('op at 20', op.you.life === 20, [op.you.life, H.log(/life|Blessed/, 4)]);
+  const bw = g.you.graveyard.find(o => o.def.name === 'Blessed Wind'); g.move(bw, 'hand'); g.you.life = 7;
+  H.cast('me:Blessed Wind', { pool: ['W', 'W', 'C', 'C', 'C', 'C', 'C', 'C', 'C'], aim: 'player:me' });
+  check('me at 20', g.you.life === 20, [g.you.life, H.log(/life|Blessed/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
