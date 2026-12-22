@@ -2374,7 +2374,7 @@ function quantity0(g, n, ctx, dflt) {
     if (/^(equal to )?the mana value of the discarded card$/.test(ft)) { const d = ctx && ctx.discarded && ctx.discarded[0]; return d ? d.def.mv || 0 : null; }
     if (/^(equal to )?(that (permanent|creature|card|spell)'?s|its) mana value$/.test(ft)) { const dz = ctx && Array.isArray(ctx.discarded) ? ctx.discarded : null;   // (ctx.discarded is a list: the card the discard before it discarded, 0 when none was)
       if (dz && !(ctx.removed || (ctx.last && ctx.last[0]))) return dz.length ? dz[dz.length - 1].def.mv || 0 : 0;
-      const o = (ctx && ctx.removed) || (ctx && ctx.last && ctx.last[0]) || (evt && evt.obj) || null; if (o) return o.def.mv || 0; }
+      const o = (ctx && ctx.removed) || (ctx && ctx.last && ctx.last[0]) || (evt && evt.obj) || null; if (o && o.def) return o.def.mv || 0; }
     // T326 (Morgue Burst): "equal to the power of the card returned this way": the card the return before it moved (ctx.last), its printed power in hand
     if (/^(?:equal to )?the power of the card returned this way$/.test(ft)) { const o = (ctx && ctx.last && ctx.last[0]) || null; if (o) return o.zone === 'hand' ? Math.max(0, +o.def.basePower || 0) : 0;
       return ctx && ctx.announcing ? Math.max(0, ...g.you.graveyard.filter(c => c.def.types.has('creature')).map(c => +c.def.basePower || 0)) : 0; }   // (as it is cast: the best card it could return)
