@@ -255,6 +255,10 @@ function classify(e, rd, w, at, def, a) {
   { const NW = { a: 1, an: 1, one: 1, two: 2, three: 3 };
     const m = /^each (player|opponent) chooses (a|an|one|two|three) ([a-z ,-]+?) they control\. exile (?:them|those (?:creatures|permanents)|it|that (?:creature|permanent))(?: until [^.]+)?$/.exec(w);
     if (m && e.target && /^(?:each_player|each_opponent)$/.test(e.target.who || '') && !require('./filter').qualifierUnread(Object.assign({}, f, { controller: null }))) return set('each_chooses', { scope: m[1] === 'player' ? 'all' : 'opps', n: NW[m[2]], targets: false }); }
+  // e3 (Grinning Totem, Elkin Lair): "if you haven't played it, put it into its owner's graveyard" / "if the player hasn't played the
+  // card, they put it into their graveyard": the card the play permission was for, still in exile (read/branch.js 'unplayed'), to
+  // its owner's graveyard (effects.js 'unplayed_to_gy')
+  if (/^(?:they )?put it into (?:its owner'?s|their) graveyard$/.test(w) && e.zone_from === 'exile' && /\bif (?:you haven'?t|the player hasn'?t|that player hasn'?t) played (?:it|the card|that card), (?:they )?put it into (?:its owner'?s|their) graveyard\b/.test(at)) return set('unplayed_to_gy', {});
   // T326: "put a card exiled with it into its owner's graveyard" (Foreboding Steamboat): one card this permanent exiled (607.2a,
   // o.exiledWith), its controller's choice, to its owner's graveyard; "If you do" after it is whether one went (effects.js)
   { const m = /^put an? (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker) )?card exiled with (?:it|this (?:permanent|creature|artifact|enchantment|vehicle)|~) into its owner'?s graveyard$/.exec(w);

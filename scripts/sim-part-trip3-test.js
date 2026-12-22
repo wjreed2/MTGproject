@@ -4143,6 +4143,34 @@ row('Bill Ferny, Bree Swindler', () => {
   check('Bill Ferny: removed from combat, so it survives the 3/3 blocker', g.bf.some(x => x.def.name === 'Bill Ferny, Bree Swindler'), H.log(/combat|Bill Ferny/));
   check('Bill Ferny: no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Grinning Totem / Elkin Lair: "if you haven\'t played it, put it into its owner\'s graveyard" at the delayed time');
+row('Grinning Totem', () => {
+  const H = mk({ me: ['Grinning Totem'], op: ['Shivan Dragon', 'Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+  H.put('me:Grinning Totem'); H.settle();
+  H.activate('me:Grinning Totem', 0, { pool: 'CC', aim: 'player:op' });
+  const c = o.you.exile[0];
+  check('Grinning Totem: a card of the opponent\'s library exiled, playable by me', !!c && H.log(/may play .* until your next upkeep/).length === 1, H.log(/may play|exile/));
+  H.turn('op'); H.turn('op2');
+  check('Grinning Totem: still exiled before my next upkeep', !!c && c.zone === 'exile', c && c.zone);
+  H.turn('me');
+  check('Grinning Totem: unplayed, it goes to its owner\'s graveyard at my next upkeep (no stand-in left in my exile)', !!c && o.you.graveyard.includes(c) && !g.you.exile.length, [c && c.zone, g.you.exile.map(x => x.def.name)]);
+  check('Grinning Totem: no gaps', H.skips().length === 0, H.skips());
+});
+row('Elkin Lair', () => {
+  { const H = mk({ me: ['Elkin Lair'], op: ['Shivan Dragon', 'Serra Angel'], op2: [] }, { ai: true, cards }); const o = H.G('op');
+    H.put('me:Elkin Lair'); for (const x of o.you.hand.slice()) o.move(x, 'library'); H.put('op:Shivan Dragon', 'hand');
+    H.settle(); H.turn('op');
+    const x = o.you.graveyard.concat(o.you.exile).find(y => y.def.name === 'Shivan Dragon');
+    check('Elkin Lair: the upkeep player exiles a card from their hand, playable this turn', H.log(/exile Shivan Dragon from op's hand/).length === 1, H.log(/Elkin|exile/));
+    check('Elkin Lair: unplayed, it goes to their graveyard at the end step', !!x && x.zone === 'graveyard', x && x.zone);
+    check('Elkin Lair: no gaps', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Elkin Lair', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+    H.put('me:Elkin Lair'); for (const x of g.you.hand.slice()) g.move(x, 'library'); H.put('me:Lightning Bolt', 'hand'); H.settle();
+    const life = o.you.life;
+    H.turn('me', { main1: () => H.cast('me:Lightning Bolt', { from: 'exile', pool: ['R'], aim: 'player:op', keepTurn: true }) });
+    check('Elkin Lair: the exiled card played this turn (Bolt cast from exile)', o.you.life === life - 3 && H.log(/goes from exile/).length === 0, [o.you.life, H.log(/Bolt|exile/)]);
+    check('Elkin Lair played: no gaps', H.skips().length === 0, H.skips()); }
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

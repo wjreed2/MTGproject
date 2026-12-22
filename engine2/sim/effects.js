@@ -3830,6 +3830,17 @@ const OPS = {
       for (const o of picks) { d.move(o, 'exile'); if (o.zone === 'exile') { (ctx.exiled = ctx.exiled || []).push(o); g.note(`    exiles ${d === g ? '' : d.name + "'s "}${o.def.name} from the graveyard`); } }
       return picks.length > 0;
     }
+    // e3 (read/exile.js 'unplayed_to_gy', Grinning Totem, Elkin Lair): the card the play permission was for, if still in exile
+    if (rd.form === 'unplayed_to_gy') {
+      if (ctx.announcing) return false;
+      let c = [].concat(ctx.last || [], ctx.exiled || []).find(o => o && o.def);
+      // (another player's card is played through a stand-in in this player's exile, Game#borrow: it goes too)
+      const px = c ? g.you.exile.find(p => p && p.stolen && (p === c || p.stolen.card === c)) : null; if (px) c = px.stolen.card;
+      const h = c && c.zone === 'exile' ? holderOf(g, c, 'exile') : null;
+      if (!h) { if (px) unborrow(g, px); return false; }
+      if (px) { const i = g.you.exile.indexOf(px); if (i >= 0) g.you.exile.splice(i, 1); px.zone = 'gone'; g.dirty(); }
+      h.move(c, 'graveyard'); g.note(`    ${c.def.name} goes from exile to ${h === g ? 'the' : h.name + "'s"} graveyard`); return c.zone === 'graveyard';
+    }
     // T326 (read/exile.js 'linked_to_gy', Foreboding Steamboat): a card exiled with this permanent to its owner's graveyard
     if (rd.form === 'linked_to_gy') {
       if (ctx.announcing) return false;
@@ -21624,11 +21635,15 @@ function runList0(g, list, ctx) {
         || (!e.condition && !ctx.laterNext && e.op !== 'branch' && e.op !== 'modal' && !(e.op === 'bounce' && rdP20(e, ctx).form === 'later') && !(e.rd && e.rd.gy) && /^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep), /i.exec(String(e.text || '').trim()))
         || ((e.op === 'reanimate' || e.op === 'return_from_gy') && !e.condition && /^(?:end|yourEnd)$/.test(rdGy(e, ctx).delay || '') && rdGy(e, ctx).form !== 'blink' ? ['', rdGy(e, ctx).delay === 'yourEnd' ? 'your' : 'the', 'end step'] : null)
         || ((e.op === 'reanimate' || e.op === 'return_from_gy') && !e.condition && /upkeep/i.test(rdGy(e, ctx).delay || '') && rdGy(e, ctx).form !== 'blink' ? ['', rdGy(e, ctx).delay === 'yourUpkeep' ? 'your' : rdGy(e, ctx).delay === 'ownerUpkeep' ? 'owner' : rdGy(e, ctx).delay === 'tpUpkeep' ? 'tp' : 'the', 'upkeep'] : null)   // P19: "at the beginning of your next upkeep" (Breathkeeper Seraph)   // P19: read/reanimate.js
-        || (e.op === 'draw' && e.rd && e.rd.delay ? ['', e.rd.delay.whose, e.rd.delay.when] : null));   // "…draw up to two cards at the beginning of the next turn's upkeep" (Arcane Denial: read/draw.js)
+        || (e.op === 'draw' && e.rd && e.rd.delay ? ['', e.rd.delay.whose, e.rd.delay.when] : null)
+        // e3 (Grinning Totem, Elkin Lair): "At the beginning of your next upkeep / the next end step, if you haven't played it, …": a
+        // branch delayed by its own words, its condition checked then (read/branch.js 'unplayed')
+        || (e.op === 'branch' && e.condition && (RB.read(e.condition) || {}).k === 'unplayed' && /^at the beginning of (the|your) next (end step|upkeep), /i.exec(String(e.text || '').trim())));   // "…draw up to two cards at the beginning of the next turn's upkeep" (Arcane Denial: read/draw.js)
       if (dl) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         const later = Object.assign({}, e, { condition: null, duration: e.condition ? e.duration : undefined, text: String(e.text || '').trim().replace(/^at the beginning of (?:the|your) next (?:end step|turn'?s upkeep|upkeep), (\w)/i, (m0, c) => c.toUpperCase()).replace(/\s*at the beginning of (?:the|your) next (?:end step|turn'?s upkeep|upkeep)/i, '') });
         if (later.rd && later.rd.delay) later.rd = Object.assign({}, later.rd, { delay: null, leadDelay: false });   // drawn / returned then, not delayed again
+        if (e.op === 'branch') later.condition = e.condition;   // (e3: the delayed branch keeps its condition)
         // T326 day A (Plague Reaver): "Choose target opponent. Return this creature … under that player's control at the beginning of
         // their next upkeep": that opponent (chosen now, ctx.tpNow) is who controls it then; the delayed trigger targets nothing
         // (e2 Endless Whispers: the same at the next end step, rd.control 'tp')

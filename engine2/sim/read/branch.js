@@ -272,6 +272,9 @@ const READ = [
   [/^an opponent separates those cards into two piles$/, () => ({ k: 'opp_piles' })],   // T326 (Boneyard Parley: effects.js runList makes the piles, ctx.pileTake / pileRest)
   [/^if you searched for an? (creature|artifact|land|enchantment) card that doesn'?t have that name$/, m => ({ k: 'searched_not_named', type: m[1] })],   // T326 (Sphinx Ambassador: read/reveal.js tp_names)
   [/^choose a card in your hand\. that player guesses whether the card'?s mana value is greater than (\d+)\. if the player guessed wrong$/, m => ({ k: 'mv_guess', n: +m[1] })],   // T326 (Master of Predicaments: effects.js runList plays it whole)
+  // e3 (Grinning Totem, Elkin Lair): "if you haven't played it" / "if the player hasn't played the card", the card a play permission
+  // was given for from exile: still there (filter.js 'unplayed')
+  [/^if (?:you haven'?t|the player hasn'?t|that player hasn'?t) played (?:it|the card|that card)$/, () => ({ k: 'unplayed' })],
   [/^if you win the bidding$/, () => ({ k: 'bid_won' })],   // T326 (Mages' Contest: effects.js lifeOp 'bid_life', ctx.bidWon)
   [/^if they match$/, () => ({ k: 'secret_match' })],   // T326 (Expert-Level Safe: effects.js reveal 'secret_num', ctx.secretMatch)
   [/^if they guessed right$/, () => ({ k: 'guessed_right' })],
