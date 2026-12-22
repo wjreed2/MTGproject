@@ -858,7 +858,7 @@ class Table {
   hostTaxOf(a, what) {
     let n = 0;
     for (const s of this.games) if (!s.eliminated) for (const o of s.bf) if (o.attachedTo === a && !o.neutered && !o.phasedOut)
-      for (const ab of (o.def.abilities || [])) if (ab && ab.kind === 'static') for (const e of ab.effects || []) if (e && e.op === 'restriction') { const rd = RS.of(e, ab, 'static'); if (rd && rd.form === 'host_tax' && rd.hostTax[what]) n += rd.hostTax.n; }
+      for (const ab of (o.def.abilities || [])) if (ab && ab.kind === 'static') for (const e of ab.effects || []) if (e && e.op === 'restriction') { const rd = RS.of(e, ab, 'static'); if (rd && rd.form === 'host_tax' && rd.hostTax[what]) n += rd.hostTax.perHand ? rd.hostTax.n * s.you.hand.length : rd.hostTax.n; }
     return n;
   }
   /** T326 (Skyseer's Chariot): the tax on `obj`'s mana abilities seat `g` pays (act_tax locks that reach mana abilities, l.mana). */

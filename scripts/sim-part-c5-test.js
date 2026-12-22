@@ -4509,5 +4509,27 @@ row("Writ of Passage on Raging Goblin: it attacks unblockable; on Hill Giant (po
   check('no gaps', H2.skips().length === 0, H2.skips());
 });
 
+
+console.log("Cowed by Wisdom: enchanted creature can't attack or block unless its controller pays {1} for each card in your hand");
+row("Cowed by Wisdom on op's Hill Giant, I hold three cards: {2} keeps it home, {3} lets it attack; with an empty hand it attacks for free", () => {
+  const H = mk({ me: ['Cowed by Wisdom', 'Plains x20'], op: ['Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op');
+  const hg = H.put('op:Hill Giant'); hg.sick = false; myTurn(H);
+  H.cast('me:Cowed by Wisdom', { pool: ['W', 'C'], aim: hg }); H.settle();
+  const cw = g.bf.find(o => o.def.name === 'Cowed by Wisdom');
+  check('on Hill Giant', cw && cw.attachedTo === hg, null);
+  g.you.hand.length = 0; for (let i = 0; i < 3; i++) g.move(g.you.library[0], 'hand');
+  H.t.active = go; go.phase = 'combat';
+  const pool = ms => { go.you.pool.length = 0; for (const m of ms) go.you.pool.push(m); };
+  const atk = () => { go.attackPlan = new Map([[hg, go.opps.find(p => p.game === g)]]); go.walkerPlan = new Map(); return H.t.payAttackTax(go, [hg]); };
+  pool(['G', 'G']);
+  check('{2}: stays home', atk().length === 0 && go.you.pool.length === 2, go.you.pool);
+  pool(['G', 'G', 'G']);
+  check('{3}: attacks, pool spent', atk().length === 1 && go.you.pool.length === 0, go.you.pool);
+  g.you.hand.length = 0; pool([]);
+  check('my hand empty: attacks for {0}', atk().length === 1, null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
