@@ -98,6 +98,7 @@ function unwrap(s) {
     if ((m = /^(two|three|four|five|\d+) mana(?: of [a-z ]+?)? (for each [a-z]+ (?:sacrificed|destroyed|exiled) this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     // T326: "two +1/+1 counters on it for each creature sacrificed this way" (Gluttonous Hellkite; the data keeps "two for each …")
     if ((m = /^(two|three|four|five|\d+) (for each [a-z]+ (?:sacrificed|destroyed|exiled) this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
+    if ((m = /^(one|two|three|four|five|\d+) life (for each [a-z]+ (?:that died|sacrificed|destroyed|exiled) this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // e3 (Reign of Terror: "You lose 2 life for each creature that died this way")
     // trip3 (Mimeoplasm, Revered One): "three +1/+1 counters on it for each creature card exiled this way": N per card counted
     if ((m = /^(two|three|four|five|\d+) \+1\/\+1 counters on it (for each [a-z]+ card exiled this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     // T139: "Add {W}, then add an additional {W} for each charge counter removed this way" (the Mana Batteries): the data files
@@ -523,7 +524,8 @@ function family(s) {
   if ((m = /^(?:for each|the number of|(?:the )?amount of|all|all the) (?:([a-z+/0-9-]+) )?counters? on (it|this [a-z]+|~)$/.exec(s)) || (m = /^()([a-z+/0-9-]+) counters? on (this [a-z]+|~)$/.exec(s))) { const k = m[2] && m[1] === '' ? m[2] : m[1]; return { what: 'count', count: 'counters', of: 'self', kind: k && k !== 'counter' ? k : null, lki: true }; }
   if (/^(?:(?:x, where x is )?the number of |for each )?creatures? in your party$|^in your party$/.test(s)) return { what: 'count', count: 'party', whose: 'you' };   // P35b: 700.8 (Cleric, Rogue, Warrior, Wizard: one each)
   if (/^(?:for each|the number of) (?:creatures?|permanents?) that phased out this way$/.test(s)) return { what: 'count', count: 'step', step: 'phased' };   // e2 (Out of Time): effects.js phase_out ctx.phasedWay
-  { const dw = /^for each (creature|permanent|artifact|land|enchantment|planeswalker|nonland permanent) (destroyed|exiled|sacrificed) this way$/.exec(s); if (dw) return { what: 'count', count: 'step', step: 'removed', noun: dw[1], verb: dw[2] }; }   // P35b: what the step before it removed (ctx.removedAll)
+  { const dw = /^for each (creature|permanent|artifact|land|enchantment|planeswalker|nonland permanent) (destroyed|exiled|sacrificed) this way$/.exec(s); if (dw) return { what: 'count', count: 'step', step: 'removed', noun: dw[1], verb: dw[2] }; }
+  { const dw = /^for each (creature|permanent|artifact|nonland permanent) that died this way$/.exec(s); if (dw) return { what: 'count', count: 'step', step: 'removed', noun: dw[1], verb: 'died' }; }   // e3 (Reign of Terror): the destroyed ones now in a graveyard (filter.js)   // P35b: what the step before it removed (ctx.removedAll)
   // P35e: what the step before it did, by its own record: discarded (ctx.discarded), tapped (ctx.tappedWay) (revealed / exiled /
   // milled this way stay unread: a reveal from the hand records nothing yet); noun: the cards / creatures of that kind (read/discard.js cardKind)
   { const sw = /^(?:\d+ (?:life |damage )?)?(?:for each|the number of) ([a-z -]+?) (discarded|tapped|revealed|exiled) this way$/.exec(s);   // P35f: revealed (ctx.revealedWay), exiled (ctx.exiled)
@@ -975,6 +977,8 @@ function moreFamily(s) {
   if (/^(?:1 |one )?for each of its colou?rs$/.test(s)) return { what: 'colours', of: 'thatPerm' };
   // 'greatest power among creatures you control' written without 'the' (Bighorner Rancher)
   if (/^(?:greatest|highest|least|lowest|total) (?:power|toughness|mana value) among /.test(s)) { const f = family('the ' + s); if (f.what === 'among' && AMONG.test(f.among)) return f; }
+  // e3 (Word of Blasting): "that Wall's mana value" after "Destroy target Wall": the destroyed one's, as 'its mana value'
+  if ((m = /^that ([a-z]+)'s mana value$/.exec(s)) && !/^(?:player|spell|card|opponent|saga)$/.test(m[1])) return { what: 'stat', stat: 'mv', of: 'thatPerm', lki: true };
   if (/^your speed$/.test(s)) return { what: 'speed' };   // T139: Momentum Breaker (Game#speed, start your engines!)
   // T139: 'for each time Spell Contortion was kicked' (its own name): the spell's kicks, as 'for each time it was kicked'
   // T326 batch E (Zethi, Arcane Blademaster): "X is the number of times Zethi was kicked": the same count

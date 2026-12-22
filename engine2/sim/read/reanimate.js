@@ -142,6 +142,13 @@ function read(e, a, def, cl) {
   // e2 (Sivriss, Nightmare Speaker): the return inside "For each opponent, you mill a card, then return that card from your graveyard to
   // your hand unless that player pays 3 life": the for-each's (read/repeat_for_each.js 'opp_mill_return'), its condition too
   if (!own && e.op === 'return_from_gy' && /\bfor each opponent, you mill a card, then return that card from your graveyard to your hand unless that player pays \d+ life\b/.test(lc(a && a.text))) return (e.rd = { key, own, form: 'by', by: 'repeat_for_each', condRead: true });
+  // t326 (Elspeth's Devotee): "search your library and/or graveyard for a card named …, reveal it, and put it into your hand": the data adds a
+  // return "if the card is found in your graveyard"; the search beside it looks in both zones and puts the card into the hand (read/search_library.js zones)
+  if (!own && e.op === 'return_from_gy' && a && /^if the card is found in your graveyard\.?$/.test(lc(e.condition && e.condition.text).trim()) && (a.effects || []).some(x => x && x.op === 'search_library' && /\bsearch your library and\/or graveyard for\b/.test(lc(x.text || a.text || '')))) return (e.rd = { key, own, form: 'by', by: 'search_library', condRead: true });
+  // t326 (Harvest Wurm): "sacrifice it unless you return a basic land card from your graveyard to your hand": the payment of the
+  // sacrifice's "unless" (effects.js runList pays it, read/branch.js unlessPick gy_hand), not a step of its own (as Anurid Scavenger's tuck)
+  if (!own && e.op === 'return_from_gy' && a) { const um = /\bsacrifice (?:it|this creature|~) (unless you return an? (?:basic )?(?:land|creature|artifact|enchantment) card from your graveyard to your hand)\b/.exec(lc(a.text || ''));
+    if (um && require('./clauses').listOf(a.effects || [], []).some(x => x && x.op === 'sacrifice_forced' && x.condition && lc(x.condition.text).trim().replace(/\.$/, '') === um[1])) return (e.rd = { key, own, form: 'by', by: 'unless' }); }
   // T326 (Jeskai Infiltrator): "exile it and the top card of your library in a face-down pile, shuffle that pile, then manifest those
   // cards": the cards those exiles took, each put onto the battlefield face down as a 2/2 (701.40; effects.js gyReturn 'manifest_exiled')
   if (/^then manifest those cards$/.test(own) && /\bexile it and the top (?:card|two cards|three cards) of your library in a face-down pile, shuffle that pile, then manifest those cards\b/.test(lc(a && a.text)) && a && (a.effects || []).filter(x => x && x.op === 'exile').length >= 2) { const r = { key, form: 'manifest_exiled', to: 'battlefield', from: 'you', gy: false }; e.rd = r; return r; }

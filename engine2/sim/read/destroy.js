@@ -131,6 +131,9 @@ function read(e, a, def, cl) {
   // e3 (Musician): '… If it doesn't have "At the beginning of your upkeep, destroy this creature unless you pay {1} for each music counter
   // on it," it gains that ability.': the granted destroy's words, the payment its condition (effects.js runList0 "for each")
   { const mq = !ownDestroys && /\bif it doesn'?t have "at the beginning of your upkeep, (destroy this creature) unless you pay (?:\{\d+\})+ for each [a-z]+ counter on it,?" it gains that ability\.?$/.exec(lc(at)); if (mq && /^unless you pay /.test(lc(e.condition && e.condition.text))) cl = mq[1]; }
+  // t326 (Cosmic Horror): "At the beginning of your upkeep, destroy this creature unless you pay {3}{B}{B}{B}": the payment is the effect's
+  // condition (effects.js runList0 pays it); the destroy is the words before it
+  { const sq = !ownDestroys && /^(destroy this creature) unless you pay (?:\{[^}]+\})+$/.exec(lc(cl || '').trim().replace(/\.$/, '')); if (sq && /^unless you pay /.test(lc(e.condition && e.condition.text))) cl = sq[1]; }
   const words = (ownDestroys ? own : lc(cl || own)).replace(/\.$/, '');
   const rd = { key, own, words, form: null };
   e.rd = rd;
@@ -394,6 +397,9 @@ function classify(e, rd, w0, at, def, a, own) {
   { const cm = /^(destroy target creature) if it shares a colou?r with the most common colou?r among all permanents or a colou?r tied for most common$/.exec(w);
     const ct = e.condition ? lc(e.condition.text).trim().replace(/\.$/, '') : '';
     if (cm && ct === w.slice(cm[1].length + 1) && !f.text && !f.all) { rd.ifCommon = true; rd.condRead = true; w = cm[1]; if (/\ba creature destroyed this way can'?t be regenerated\b/.test(lc(at || ''))) rd.noRegen = true; } }
+  // e3 (Twinstrike): "Hellbent — Destroy those creatures instead if you have no cards in hand" filed under the branch of that condition: the
+  // branch decides it (runList's instead replaces the damage before it)
+  { const tm = /^(destroy (?:that creature|those creatures) instead) (if [^,]+)$/.exec(w); if (tm && lc(at).includes(tm[0])) { w = tm[1]; rd.branchLead = true; } }
   if (/\binstead\b/.test(w)) {
     // c5 (Kellan's Lightblades): "If this spell was bargained, destroy that creature instead." filed under the branch of that
     // condition (the branch decides it; runList's instead replaces the damage before it, 608.2c)
@@ -570,6 +576,8 @@ function classify(e, rd, w0, at, def, a, own) {
   // T326 (Oracle en-Vec): "At the beginning of that turn's end step, destroy each of the chosen creatures that didn't attack this turn":
   // the choice's (read/choose.js PLEDGE, effects.js choose 'attack_pledge')
   if (/^destroy each of the chosen creatures that didn'?t attack this turn$/.test(w) && a && require('./choose').PLEDGE.test(lc(a.text || '').trim())) return set('by', { by: 'choose' });
+  // (e3 Twinstrike: "those creatures" of the branch's instead are the damage's targets: the same picks, runList's instead)
+  if (rd.instead && rd.branchLead && w === 'destroy those creatures' && /^those creatures$/.test(lc(f.text).trim())) { rd.dropText = true; rd.samePick = true; rd.anaphor = 'that'; return set('permanent', { anaphor: 'that' }); }
   if (f.text && !rd.dropText) { const q = qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
   const anaphor = /^(?:then )?(?:you may )?destroy (?:that creature|that land|that artifact|that enchantment|that permanent|that planeswalker)\b/.test(w) ? 'that'
     : /^(?:then )?(?:you may )?destroy (?:it|them)\b/.test(w) ? 'it' : null;
