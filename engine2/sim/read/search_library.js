@@ -927,6 +927,15 @@ function parse(def) {
     const claim = list => { (list || []).forEach((e, i) => { if (!e) return; if (e.op === 'search_library' && e.rd && e.rd.to === 'byType') { const b = list[i + 1];
         if (b && b.op === 'branch' && new RegExp("^if it'?s an? " + e.rd.byType.type + ' card$', 'i').test(String((b.condition && b.condition.text) || '').trim()) && (b.sub || []).length === 1 && b.sub[0].op === 'play_from_zone')
           Object.defineProperty(b, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); }
+      // T326 (Ruin in Their Wake): "… and reveal it. You may put that card onto the battlefield tapped if you control a land named Wastes.
+      // Otherwise, put that card into your hand. Then shuffle." filed as the search and two branches: the search's own destination
+      // (to 'byName': effects.js), both branches claimed
+      if (e.op === 'search_library' && e.rd && e.rd.to == null && e.rd.reveal && !e.rd.unread) { const b1 = list[i + 1], b2 = list[i + 2], ct = b => String((b && b.condition && b.condition.text) || '').trim();
+        const nm = b1 && b1.op === 'branch' && /^if you control a land named ([a-z' -]+)$/i.exec(ct(b1));
+        const ok1 = nm && (b1.sub || []).length === 1 && b1.sub[0].op === 'play_from_zone' && /^you may put that card onto the battlefield tapped\.?$/i.test(String(b1.sub[0].text || '').trim());
+        const ok2 = ok1 && b2 && b2.op === 'branch' && /^otherwise$/i.test(ct(b2)) && (b2.sub || []).length === 1 && /^put that card into your hand\.?(?: then shuffle\.?)?$/i.test(String(b2.sub[0].text || '').trim());
+        if (ok2) { e.rd.to = 'byName'; e.rd.byName = { name: nm[1].toLowerCase(), may: true, tapped: true };
+          for (const x of [b1, b2, b1.sub[0], b2.sub[0]]) Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); } }
       if (e.op === 'search_library' && e.rd && e.rd.to === 'byCtl') { const b = list[i + 1];   // T226
         if (b && b.op === 'branch' && new RegExp('^if you control an? ' + e.rd.byCtl.sub + '$', 'i').test(String((b.condition && b.condition.text) || '').trim()))
           Object.defineProperty(b, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); }

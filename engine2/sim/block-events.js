@@ -237,6 +237,8 @@ const VERIFIED = new Set([
   'Takeno, Samurai General',
   // T326: Bushido 1 when it blocks (scripts/sim-part-t326-test.js, Kentaro row)
   'Kentaro, the Smiling Cat',
+  // T326: Bushido 1 when it blocks and when it becomes blocked (scripts/sim-part-t326-test.js, Brothers Yamazaki rows)
+  'Brothers Yamazaki',
 ]);
 
 /** T126: the missing block half of "whenever ~ attacks or blocks" (Sapphire Dragon: the data holds only the attack trigger). A copy

@@ -110,6 +110,7 @@ function readSpellWords(s0) {
     else if ((m = /\s+that'?s (\w+) or more colou?rs$/.exec(s)) && num(m[1])) out.adj.nColours = { op: '>=', n: num(m[1]) };
     else if ((m = /\s+that'?s exactly (\w+) colou?rs$/.exec(s)) && num(m[1])) out.adj.nColours = { op: '=', n: num(m[1]) };
     else if ((m = /\s+that'?s (white|blue|black|red|green)$/.exec(s))) (out.adj.colours = out.adj.colours || []).push(COLOURS[m[1]]);
+    else if ((m = /\s+that shares a colou?r or mana value with the exiled card$/.exec(s))) out.adj.sharesImprint = true;   // T326 (Thought Prison): the card the source imprinted (src.imprinted)
     else break;
     s = s.slice(0, s.length - m[0].length).trim();
   }
@@ -479,6 +480,7 @@ function adjFits(a, o, src, G) {
   if (a.newType && G && subs.some(s => G.bf.some(x => G.isCreature(x) && F0.hasSub(G, x, s)) || G.you.graveyard.some(x => x.def.isCreature && (x.def.subLc || []).includes(s)))) return false;   // Volo: none of its types is among them
   if (a.newType && !d.isCreature) return false;
   if (a.sharesSrc && !sharesType(G, o, src)) return false;
+  if (a.sharesImprint) { const im = src && src.imprinted; if (!im || im.zone !== 'exile' || !((im.def.colors || []).some(c => cols.includes(c)) || (im.def.mv || 0) === mv)) return false; }   // T326 (Thought Prison)
   if (a.sharesCommander && !(G && G.commander && G.commander.def.subLc.some(s => subs.includes(s)))) return false;
   return true;
 }

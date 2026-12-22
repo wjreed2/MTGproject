@@ -357,6 +357,8 @@ const READ = [
   [/^if no ([a-z]+) cards (?:were|are) revealed this way$/, m => { const r = wayOf(m[1] + ' card', 'revealed'); return r && r.k === 'way' ? Object.assign(r, { none: true }) : null; }],   // T326 (Haunting Imitation)
   [/^(?:then )?(?:if|when) (?:at least one |one or more |an? )?([a-z0-9 ,-]+?) (?:is|was|are|were) (put into (?:a|your|their) graveyard|put into exile|exiled|revealed|sacrificed|dealt damage) this way$/, m => wayOf(m[1], m[2])],
   [/^if an? ([a-z ,-]+?) dies this way$/, m => wayOf(m[1], 'died')],
+  // T326 (Check for Traps): "If an instant card or a card with flash is exiled this way": either (filter.js way orFlash)
+  [/^if an instant card or a card with flash is exiled this way$/, () => Object.assign(wayOf('instant card', 'exiled'), { orFlash: true })],
   [/^if you revealed (?:it|that card) this way$/, () => ({ k: 'revealed_you' })],
   [/^if you revealed an? ([a-z]+) card or chose an? \1 as you cast this spell$/, () => ({ k: 'beheld' })],
   [/^if you revealed an? ([a-z]+) card or controlled an? \1 as you cast this spell$/, () => ({ k: 'beheld', ctl: true })],   // T326 (Silumgar's Scorn, Draconic Roar: Game#cast obj.ctlAtCast)   // T326 (Dragon's Fire: the spell's optional behold, Game#cast obj.revealed)   // T226 (Fisher's Talent): read/reveal.js 'shown' ifKind

@@ -8092,6 +8092,8 @@ const OPS = {
       if (rd.find.diffNames) { const seen = new Set(); cands = cands.filter(o => !seen.has(o.def.name) && seen.add(o.def.name)); }
       if (rd.find.diffPowers) { const seen = new Set(); cands = cands.filter(o => { const p = o.def.basePower; return p != null && !seen.has(p) && !!seen.add(p); }); }   // T326 (Threats Undetected)
       let to = rd.to === 'split' ? rd.split.to : rd.to;
+      if (rd.to === 'byName') { const has = who.bf.some(o => !o.phasedOut && o.def.isLand && String(o.def.name).toLowerCase() === rd.byName.name);   // T326 (Ruin in Their Wake)
+        to = has && (!rd.byName.may || !who.pilot.chooseMay || who.pilot.chooseMay(who, ctx, 'Put it onto the battlefield tapped') !== false) ? 'battlefield' : 'hand'; }
       if (rd.to === 'byCtl') to = who.bf.some(o => !o.phasedOut && (F.hasSub(who, o, rd.byCtl.sub) || o.def.types.has(rd.byCtl.sub))) ? 'hand' : 'top';   // T226 (Loyal Inventor)
       const must = RSL.quality(rd.find) || rd.upTo ? 0 : Math.min(n, cands.length);
       // T344 (Opposition Agent: read/gain_control.js searchAgent): while a player searches their own library, another player who
@@ -8198,7 +8200,7 @@ const OPS = {
         if (picks.length === rd.n && names.size === picks.length) { const o = picks[Math.floor(g.rng() * picks.length)]; g.note(`    at random: ${o.def.name}`); put(o, 'hand', false); }
         else if (picks.length) g.note(`    not ${rd.n} cards with different names: none put into the hand`);
       }
-      else if (to && to !== 'top' && to !== 'choice' && to !== 'byType' && to !== 'oppSplit' && to !== 'randDiff') for (const o of picks) put(o, to, !!rd.tapped);
+      else if (to && to !== 'top' && to !== 'choice' && to !== 'byType' && to !== 'oppSplit' && to !== 'randDiff') for (const o of picks) put(o, to, rd.to === 'byName' ? to === 'battlefield' : !!rd.tapped);
       if (rd.shuffle) {
         const L = lib.you.library, keep = to === 'top' ? picks.filter(o => L.includes(o)) : [];
         for (const o of keep) L.splice(L.indexOf(o), 1);
@@ -15219,6 +15221,7 @@ function exilePermanents(g, e, ctx, rd, f) {
   const e1 = air && rd.spare && e.target && e.target.object && /^all other creatures than the chosen one$/i.test(String(e.target.object.text || '')) ? Object.assign({}, e, { target: Object.assign({}, e.target, { object: Object.assign({}, e.target.object, { text: null, other: false }) }) }) : e;
   const did = removal(g, e1, ctx, (o, h) => {
     if (o === spare) return;
+    if (rd.ifFought) { const oh = o.home || g, k = oh.table ? oh.table.turnId() : oh.turnKey; if (!(o.attackedKey === oh.turnKey || o.blockingKey === k)) { g.note(`    ${o.def.name} didn't attack or block this turn: not exiled`); return; } }   // T326 (Vizier of Deferment)
     const hh = h && h !== g ? h : g;
     if (hh.move(o, 'exile', opts) || o.zone === 'exile') { if (rd.faceDown && o.zone === 'exile') o.exiledFaceDown = true; (ctx.exiled = ctx.exiled || []).push(o); } else ownCard(o);
     blown(o);

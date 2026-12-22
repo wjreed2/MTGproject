@@ -727,6 +727,19 @@ function buildDef(entry) {
       const m = !e.condition && !['branch', 'modal', 'grant_ability', 'repeat_for_each'].includes(e.op) && !(e.sub || []).length && W.exec(String(e.text || '').trim());   // (a grant of a turn trigger reads its own head: read/grant_ability.js turn_trigger)
       if (m && require('./read/branch').read({ text: m[1] }).k === 'turn_when') es[i] = Object.assign({}, e, { condition: { text: m[1].charAt(0).toUpperCase() + m[1].slice(1) }, text: m[2].charAt(0).toUpperCase() + m[2].slice(1) }); } };
     for (const a of def.abilities || []) if (a && a.kind !== 'triggered' && Array.isArray(a.effects) && /\bwhenever (?:a|an|another) [a-z ]+? this turn, /i.test(String(a.text || ''))) fix(a.effects); }
+  // T326 (Mage Hunters' Onslaught): an instant's or sorcery's "Whenever a creature blocks this turn, its controller loses 1 life." filed as
+  // a standing trigger of the card: the spell's own delayed trigger (603.7c), refiled into its effects as Noxious Assault's is (a branch
+  // under the head: read/branch.js turn_when, effects.js turnWhen)
+  if (def.types && (def.types.has('instant') || def.types.has('sorcery'))) for (const r of (def.triggers || []).slice()) {
+    const a = r && r.a, tx = String((a && a.text) || '').trim(), m = /^(Whenever (?:a|an|another) [a-z ]+? this turn), (.+)$/i.exec(tx);
+    if (!m || !Array.isArray(a.effects) || !a.effects.length || a.effects.some(x => !x || x.condition) || require('./read/branch').read({ text: m[1] }).k !== 'turn_when') continue;
+    const sr = (def.statics || []).find(x => x && x.a && Array.isArray(x.a.effects) && x.a.effects.length);
+    if (!sr) continue;
+    const oa = sr.a, na = Object.assign({}, oa, { effects: oa.effects.concat([{ op: 'branch', condition: { text: m[1] }, sub: a.effects.slice(), text: tx }]) });   // (new objects: the card data is shared)
+    def.statics[def.statics.indexOf(sr)] = Object.assign({}, sr, { a: na });
+    if (Array.isArray(def.abilities)) { const i = def.abilities.indexOf(oa); if (i >= 0) def.abilities[i] = na; def.abilities = def.abilities.filter(x => x !== a); }
+    def.triggers = def.triggers.filter(x => x !== r);
+  }
   // T326 (The Cloning of Shredder): a Saga's reminder "(As this Saga enters and after your draw step, add a lore counter. Sacrifice
   // after III.)" filed as a chapter ability of its own: the Saga's rules (714.3, 714.4: Game#_lore and the state-based check), not an ability
   if (def.subLc && def.subLc.includes('saga')) { const rem = a => !!a && a.trigger && a.trigger.event === 'saga_chapter' && /^\(as this saga enters and after your draw step, add a lore counter\. sacrifice after [ivx]+\.\)$/i.test(String(a.text || '').trim());

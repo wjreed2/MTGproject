@@ -227,6 +227,12 @@ function classify(e, rd, w, at, def, a) {
   rd.link = facts.link || null;
   rd.youOwn = /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b(?! and control)/.test(w);   // (T181: 'you own and control' is the filter's, filter.js)
   if (e.target && e.target.n_targets) rd.n = e.target.n_targets;
+  // T326 (Vizier of Deferment): "exile target creature if it attacked or blocked this turn": any creature may be targeted; it is exiled
+  // only if it did, checked as the ability resolves (608.2b; effects.js exilePermanents ifFought), as read/destroy.js's ifMv
+  if (/^if it attacked or blocked this turn$/.test(lc(f.text || '')) && e.target && e.target.n_targets !== undefined && /^(?:you may )?exile target creature if it attacked or blocked this turn$/.test(w)) {
+    if (!e.rdFought) { Object.defineProperty(e, 'rdFought', { value: true, enumerable: false }); const o2 = Object.assign({}, f); delete o2.text; e.target = Object.assign({}, e.target, { object: o2 }); }
+    rd.ifFought = true; }
+  if (e.rdFought) { rd.ifFought = true; rd.ownQual = true; }
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {});
     // P35f (detector, wrong WHO): "from defending player's graveyard" read as your own graveyard (Rysorian Badger): a gap
     if (form === 'graveyard' && rd.whose === 'you' && /\bdefending player'?s graveyard\b/.test(w)) { rd.form = 'unread'; rd.unread = w; }
@@ -657,7 +663,8 @@ function classify(e, rd, w, at, def, a) {
     // as the discard's Blackmail wording); the reveal before it is this one's (read/reveal.js by 'exile')
     { const rv = /^you choose one of those cards\. that player exiles it$/.test(w) && whose !== 'you' && /\breveals (a|one|two|three|four|x|a number of) cards? from their hand\b/.exec(at);
       if (rv) return set('hand', { dropText: true, whose, chooser: 'you', n: 1, revealN: rv[1] === 'x' || rv[1] === 'a number of' ? null : num(rv[1]) }); }
-    const chooser = whose === 'you' ? 'owner' : /\byou choose\b|^you may exile a\b|^for each opponent, exile an? [a-z ]+ card they revealed this way\b/.test(w) || /\byou choose\b|\blook at target opponent's hand\b/.test(at) ? 'you' : 'owner';
+    // (T326 Thought Prison: "If you do, choose a nonland card from it and exile that card": the imperative choose is yours)
+    const chooser = whose === 'you' ? 'owner' : /\byou choose\b|^you may exile a\b|^(?:if you do, )?choose an? [a-z ,]+ card from it and exile that card$|^for each opponent, exile an? [a-z ]+ card they revealed this way\b/.test(w) || /\byou choose\b|\blook at target opponent's hand\b/.test(at) ? 'you' : 'owner';
     const nm = /\bexiles? (\w+) cards?\b/.exec(w);
     const until = rd.until || (/\buntil (?:this|~)(?!\w)[a-z ]*? leaves the battlefield\b/.test(at) && /\bexile\b[^.]*\buntil\b/.test(at) ? 'leaves' : null);
     return set('hand', { dropText: /^(?:(?:a|an|one|two|three|that) )?(?:nonland |nonartifact, nonland |instant or sorcery |creature )?cards? (?:you choose|of their choice|from it)?$|^(?:a|an) nonland card$/.test(lc(f.text)) || !f.text || /^that player exiles (?:a|one) card from their hand\.?$/.test(lc(f.text)), whose, chooser, imprint, n: rd.n || (nm ? num(nm[1]) : null) || 1, anyNumber: /\bany number of cards\b/.test(w), all: /\bexile all (?:the )?cards from\b/.test(w), until, nonland: /\bnonland\b/.test(w + ' ' + lc(f.text)) });

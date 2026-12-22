@@ -761,6 +761,9 @@ function loseShape(e, a, def) {
     || sents.find(x => /\b(?:have|has) q\d+ and los(?:e|es) all other abilities$/i.test(x.replace(/[.]+$/, '')) && (!own || lc(x).includes(own)));
   // T326: an Aura's "It has defender and loses all other abilities." (Spider-Man No More), "it" the enchanted creature its
   // sentence before names: the host loses its abilities; the keyword the sentence gives stays (brought with the loss, layers.js sp.kws)
+  // T326 (Ray of Frost): "As long as enchanted creature is red, it loses all abilities." on an Aura: the host's loss, its condition the
+  // effect's own (read/branch.js 'is' host; parse below keeps e.condition as the entry's cond, layers.js asks it)
+  if (def && def.isAura && e.condition && /^as long as enchanted creature is (?:white|blue|black|red|green), it loses all abilities$/.test(at.replace(/[.]+$/, ''))) return { scope: { k: 'host' }, dur: { k: 'static' }, sp: { loseAbilities: true, kws: null, harm: true } };
   if (!s && def && def.isAura && /^enchanted creature\b/m.test(lc(def.text || ''))) {
     const m = /^it (?:has ([a-z]+) and )?loses all other abilities$/.exec(at.replace(/[.]+$/, ''));
     if (m && (!m[1] || KWS.includes(m[1]))) return { scope: { k: 'host' }, dur: { k: 'static' }, sp: { loseAbilities: true, kws: m[1] ? [m[1]] : null, harm: true } };

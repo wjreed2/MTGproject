@@ -395,6 +395,9 @@ function attackerSpec(w) {
 // are exactly two ... to them") does not match: unread.
 const LEGEND_RULE = /(?:^|\n|\. )the ["\u201c]legend rule["\u201d] doesn'?t apply(?: to ([a-z ]+?) you control)?\.?(?:\n|$)/i;
 function legendRuleOf(text) {
+  // T326 (Brothers Yamazaki): 'If there are exactly two permanents named Brothers Yamazaki on the battlefield, the "legend rule" doesn't
+  // apply to them.': each such permanent, while exactly two with its name are on the battlefield (Game#sba selfPair)
+  { const p = /(?:^|\n|\. )if there are exactly two permanents named ([^.\n]+?) on the battlefield, the ["\u201c]legend rule["\u201d] doesn'?t apply to them\.?(?:\n|$)/i.exec(String(text || '')); if (p) return { all: false, scope: 'self_pair', name: p[1].trim() }; }
   const m = LEGEND_RULE.exec(String(text || '')); if (!m) return null;
   if (!m[1]) return { all: true, scope: 'permanents' };
   const w = lc(m[1]).trim(), S = { permanents: 'permanents', tokens: 'tokens', creatures: 'creatures', 'creature tokens': 'creature_tokens' };

@@ -3639,7 +3639,9 @@ class Game {
       for (const o of this.bf.slice()) {
         if (o.zone !== 'battlefield') continue;
         const d = o.def;
-        if ((d.isLegendary || (!d.isLand && F.legendNow(o))) && !(o.isToken && RS.notLegendTok(d)) && !(lrs.length && lrFree(o))) {   // (T326 batch 13: Leyline of Singularity, F.legendNow)   // (T215: "Aeve isn't legendary if it's a token")
+        // T326 (Brothers Yamazaki, read/restriction.js self_pair): exempt while exactly two permanents with its name are on the battlefield
+        const pairFree = x => { const r = !x.neutered && !x.faceDown && RS.rdr(x.def).noLegendRule; return !!(r && r.scope === 'self_pair' && r.name === x.def.name && (this.table ? this.table.games : [this]).reduce((k, s) => k + s.bf.filter(y => y.zone === 'battlefield' && y.def.name === x.def.name).length, 0) === 2); };
+        if ((d.isLegendary || (!d.isLand && F.legendNow(o))) && !(o.isToken && RS.notLegendTok(d)) && !(lrs.length && lrFree(o)) && !pairFree(o)) {   // (T326 batch 13: Leyline of Singularity, F.legendNow)   // (T215: "Aeve isn't legendary if it's a token")
           if (!seen) seen = new Map();
           if (seen.has(d.name)) {
             // the legend rule (704.5j): of all the legendary permanents with that name a player controls, that player keeps

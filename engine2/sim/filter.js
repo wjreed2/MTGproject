@@ -2849,7 +2849,7 @@ function evalRd(g, rd, ctx, src) {
       // P33h: "a creature you controlled [or a token] was destroyed this way": its controller as it was destroyed (603.10a)
       if (rd.yours) return rec.some(o => !!o && !!o.def && ((rd.orToken && o.isToken) || ((ctx.diedCtl && ctx.diedCtl.get(o)) || o.home || o.controller) === g) && (rd.orToken && o.isToken ? true : RDI.fits(o, rd.kind)));
       if (rd.min) return rec.filter(o => !!o && !!o.def && (!rd.card || !o.isToken) && RDI.fits(o, rd.kind)).length >= rd.min;   // T326 (Long Rest): "eight or more cards"
-      { const r = rec.some(o => (rd.player ? !o.def : !!o.def && (!rd.card || !o.isToken) && RDI.fits(o, rd.kind))); return rd.none ? !r : r; }   // (T326 rd.none: "if no creature cards were revealed this way", Haunting Imitation)
+      { const r = rec.some(o => (rd.player ? !o.def : !!o.def && (!rd.card || !o.isToken) && (RDI.fits(o, rd.kind) || (rd.orFlash && require('./read/keyword').hasFlash(o.def))))); return rd.none ? !r : r; }   // (T326 orFlash: Check for Traps)   // (T326 rd.none: "if no creature cards were revealed this way", Haunting Imitation)
     }
     case 'named_mode': { const o = src || (ctx && ctx.src); return !!(o && o.chosenMode === rd.mode); }   // POOLA (Game#active gates the record too)
     case 'paid': {
