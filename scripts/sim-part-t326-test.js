@@ -30732,5 +30732,168 @@ row('Will Kenrith -8: I get the emblem; my Lightning Bolt is copied', () => {
   check('Bolt and its copy: 6 damage dealt', dealt === 6, [dealt, H.log(/Bolt|cop/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 c5-split 10000-15000, K7c/K7d keywords: partner with (Krav), station and craft on cards whose other sentences already read;
+// each row plays the keyword and every other sentence; k7c.js / k7d.js VERIFIED)
+const chg189 = o => (o.counters && o.counters.charge) || 0;
+const station189 = (H, ship, by) => { const g = H.G('me'); H.t.active = g; g.phase = 'main2'; g.pilot.chooseTap = null;   // (the AI stations before combat only with creatures that would not attack)
+  const st = ship.def.activated.find(r => r.station), i = st && g.activatable(ship, st); if (!i) return false;
+  g.activate(ship, st, Object.assign({}, i, { tapOther: by })); H.settle(); return true; };
+const craft189 = (H, o, pool) => { const g = H.G('me'); H.t.active = g; g.phase = 'main1'; for (const m of pool) g.you.pool.push(m);
+  const r = o.def.activated.find(q => q.craft), i = r && g.activatable(o, r); if (i) { g.activate(o, r, i); g.flush(); H.settle(); } g.you.pool.length = 0; return !!i; };
+
+console.log('Krav, the Unredeemed: partner with Regna; {B}, sacrifice X creatures: target player draws X and gains X life, X +1/+1 counters on Krav');
+partner188('Krav, the Unredeemed', 'Regna, the Redeemer');
+row('Krav: sacrifices two creatures: I draw two, gain 2, Krav gets two counters', () => {
+  const H = mk({ me: ['Krav, the Unredeemed', 'Grizzly Bears', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), k = H.put('me:Krav, the Unredeemed'), gb = H.put('me:Grizzly Bears'), le = H.put('me:Llanowar Elves'); H.settle();
+  H.t.active = g; g.phase = 'main1';
+  const h0 = g.you.hand.length, l0 = g.you.life;
+  const rec = k.def.activated[0]; g.you.pool.push('B');
+  const i = g.activatable(k, rec); check('activatable', !!i);
+  g.pilot.chooseSacX = () => 2; g.pilot.chooseSacrifice = (gg, cs, n) => cs.filter(o => o !== k).slice(0, n);
+  if (i) { g.activate(k, rec, i); H.settle(); }
+  check('two creatures sacrificed', gb.zone !== 'battlefield' && le.zone !== 'battlefield', [gb.zone, le.zone, H.log(/Krav|sacrific/i, 6)]);
+  check('a player drew 2 and gained 2 (me, the AI aiming at itself)', g.you.hand.length === h0 + 2 && g.you.life === l0 + 2, [h0, g.you.hand.length, l0, g.you.life, H.log(/draw|gain/i, 6)]);
+  check('two +1/+1 counters on Krav', p1c188(k) === 2, k.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Synthesizer Labship: station; 2+ at your combat another artifact becomes a 2/2 flyer; 9+ flying, vigilance');
+row('Synthesizer Labship: stationed to 3 (Hill Giant): Wurmwall Sweeper a 2/2 flyer at combat; at 9 a 4/4 flying vigilance creature', () => {
+  const H = mk({ me: ['Synthesizer Labship', 'Hill Giant', 'Wurmwall Sweeper'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ls = H.put('me:Synthesizer Labship'), hg = H.put('me:Hill Giant'), ws = H.put('me:Wurmwall Sweeper'); hg.sick = false; H.settle();
+  check('stationed by Hill Giant: 3 charge', station189(H, ls, hg) && chg189(ls) === 3, [chg189(ls), H.log(/station|charge/i, 4)]);
+  check('not a creature at 3', !g.isCreature(ls));
+  let snap = null;
+  H.turn('me', { main2: () => { snap = [g.isCreature(ws), g.chars(ws).power, g.chars(ws).toughness, g.hasKw(ws, 'flying')]; } });
+  check('Wurmwall Sweeper a 2/2 flying artifact creature this turn', snap && snap[0] && snap[1] === 2 && snap[2] === 2 && snap[3], [snap, H.log(/Labship|Sweeper/i, 6)]);
+  ls.counters.charge = 9; g.dirty();
+  check('at 9: a 4/4 artifact creature with flying and vigilance', g.isCreature(ls) && g.chars(ls).power === 4 && g.hasKw(ls, 'flying') && g.hasKw(ls, 'vigilance'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Wurmwall Sweeper: enters: surveil 2; station; 4+ flying');
+row('Wurmwall Sweeper: surveil 2 on entering; Hill Giant then Grizzly Bears station it to 5: a 2/2 flyer', () => {
+  const H = mk({ me: ['Wurmwall Sweeper', 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), hg = H.put('me:Hill Giant'), gb = H.put('me:Grizzly Bears'); hg.sick = false; gb.sick = false;
+  H.cast('me:Wurmwall Sweeper');
+  check('surveil 2', H.log(/surveil/i, 8).length >= 1, H.log(/./, 8));
+  const ws = g.bf.find(o => o.def.name === 'Wurmwall Sweeper');
+  station189(H, ws, hg);
+  check('3 charge: not a creature', chg189(ws) === 3 && !g.isCreature(ws), chg189(ws));
+  ws.used = {};   // (the AI stations a permanent once a turn: policy)
+  station189(H, ws, gb);
+  check('5 charge: a 2/2 flying artifact creature', chg189(ws) === 5 && g.isCreature(ws) && g.hasKw(ws, 'flying') && g.chars(ws).power === 2, [chg189(ws), g.isCreature(ws)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Fell Gravship: enters: mill three, return a creature or Spacecraft card from your graveyard to hand; station; 8+ flying, lifelink');
+row('Fell Gravship: mills Hill Giant among three and returns it; at 8 a flying lifelink creature', () => {
+  const H = mk({ me: ['Fell Gravship', 'Hill Giant', 'Lightning Bolt', 'Counterspell'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const n of ['Counterspell', 'Hill Giant', 'Lightning Bolt']) top187(H, 'me:' + n);
+  H.cast('me:Fell Gravship');
+  check('three milled', ['Lightning Bolt', 'Counterspell'].every(n => H.z('me', 'graveyard').includes(n)), H.z('me', 'graveyard'));
+  check('Hill Giant returned to hand', H.z('me', 'hand').includes('Hill Giant'), [H.z('me', 'hand'), H.log(/Gravship|return/i, 6)]);
+  const fg = g.bf.find(o => o.def.name === 'Fell Gravship');
+  fg.counters = Object.assign(fg.counters || {}, { charge: 8 }); g.dirty();
+  check('at 8: a 3/2 flying lifelink artifact creature', g.isCreature(fg) && g.hasKw(fg, 'flying') && g.hasKw(fg, 'lifelink') && g.chars(fg).power === 3);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Type-03 Borg Vessel: artifact spells cost {1} less; station; 7+ flying, whenever you cast a spell a 1/1 Borg token');
+row('Type-03 Borg Vessel: Wurmwall Sweeper for {1}; at 7 a spell makes a Borg', () => {
+  const H = mk({ me: ['Type-03 Borg Vessel', 'Wurmwall Sweeper', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), bv = H.put('me:Type-03 Borg Vessel');
+  const ws = H.find('me:Wurmwall Sweeper', ['hand']) || H.put('me:Wurmwall Sweeper', 'hand');
+  check('Wurmwall Sweeper costs {1}', g.spellCost(ws, 'hand').generic === 1, g.spellCost(ws, 'hand'));
+  check('no Borg below 7', (H.cast('me:Wurmwall Sweeper'), !g.bf.some(o => o.isToken && /Borg/.test(o.def.name))), H.bf('me'));
+  bv.counters = Object.assign(bv.counters || {}, { charge: 7 }); g.dirty();
+  check('at 7: a 5/5 flying artifact creature', g.isCreature(bv) && g.hasKw(bv, 'flying') && g.chars(bv).power === 5);
+  H.cast('me:Lightning Bolt', { aim: 'op' });
+  const bs = g.bf.filter(o => o.isToken && /Borg/.test(o.def.name));
+  check('one 1/1 colorless Borg artifact creature token', bs.length === 1 && bs[0].def.types.has('artifact') && g.chars(bs[0]).power === 1, [H.bf('me'), H.log(/Borg/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Starship Enterprise: landfall, four charge counters; station; 16+ flying, combat damage to a player: draw that many');
+row('Starship Enterprise: four lands: 16 charge; it attacks for 4 and I draw four', () => {
+  const H = mk({ me: ['Starship Enterprise'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), se = H.put('me:Starship Enterprise'); H.settle();
+  for (const l of ['Island', 'Forest', 'Plains', 'Swamp']) H.put('me:' + l); H.settle();
+  check('16 charge counters', chg189(se) === 16, [chg189(se), H.log(/Enterprise|charge/i, 6)]);
+  check('a 4/6 flying artifact creature', g.isCreature(se) && g.hasKw(se, 'flying'));
+  se.sick = false; let h0 = null;
+  H.turn('me', { main1: () => { h0 = g.you.hand.length; }, attack: [['me:Starship Enterprise', 'op']] });
+  check('drew four', g.you.hand.length === h0 + 4, [h0, g.you.hand.length, H.log(/Enterprise|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Specimen Freighter: enters: up to two target non-Spacecraft creatures to their owners' hands; station; 9+ flying, attacks: defending player mills four");
+row("Specimen Freighter: bounces op's two creatures; at 9 it attacks and op mills four", () => {
+  const H = mk({ me: ['Specimen Freighter'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('op:Hill Giant'); H.put('op:Gray Ogre');
+  H.cast('me:Specimen Freighter', { aim: 'op:Hill Giant' });
+  check("op's Hill Giant returned to hand", op.you.hand.some(o => o.def.name === 'Hill Giant'), [op.you.hand.map(o => o.def.name), H.log(/Freighter|return/i, 6)]);
+  const sf = g.bf.find(o => o.def.name === 'Specimen Freighter');
+  sf.counters = Object.assign(sf.counters || {}, { charge: 9 }); sf.sick = false; g.dirty();
+  check('at 9: a flying artifact creature', g.isCreature(sf) && g.hasKw(sf, 'flying'));
+  const gy0 = op.you.graveyard.length;
+  H.turn('me', { attack: [['me:Specimen Freighter', 'op']] });
+  check('op milled four', op.you.graveyard.length - gy0 >= 4, [gy0, op.you.graveyard.length, H.log(/mill/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Inverted Iceberg // Iceberg Titan: enters: mill a card, then draw; craft with artifact {4}{U}{U}; the Titan attacks: tap or untap target artifact or creature');
+row("Inverted Iceberg: mill one, draw one; crafted with Ornithopter: Iceberg Titan attacks and taps op's Hill Giant", () => {
+  const H = mk({ me: ['Inverted Iceberg // Iceberg Titan', 'Ornithopter'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), orn = H.put('me:Ornithopter'), hg = H.put('op:Hill Giant');
+  const gy0 = g.you.graveyard.length, h0 = g.you.hand.length;
+  H.cast('me:Inverted Iceberg // Iceberg Titan');
+  check('milled one, drew one', g.you.graveyard.length === gy0 + 1 && g.you.hand.length === h0 + 1, [g.you.graveyard.length - gy0, g.you.hand.length - h0, H.log(/mill|draw/i, 4)]);
+  const ib = g.bf.find(o => /Inverted Iceberg|Iceberg Titan/.test(o.def.name));
+  check('crafted with Ornithopter', craft189(H, ib, ['U', 'U', 'C', 'C', 'C', 'C']) && orn.zone === 'exile', [orn.zone, H.log(/craft|exile/i, 4)]);
+  const tt = g.bf.find(o => o.def.name === 'Iceberg Titan');
+  check('Iceberg Titan, a 6/6', !!tt && g.chars(tt).power === 6, H.bf('me'));
+  if (tt) tt.sick = false;
+  H.turn('me', { attack: [[tt, 'op']].length ? [['me:Iceberg Titan', 'op']] : [] });
+  check('the attack trigger tapped or untapped something', H.log(/Iceberg Titan triggers/, 20).length >= 1 && H.log(/tap op's Hill Giant|untap/, 20).length >= 1, H.log(/Titan|tap/i, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Spring-Loaded Sawblades // Bladewheel Chariot: flash; enters: 5 damage to target tapped creature an opponent controls; craft with artifact {3}{W}; the Chariot: tap two other artifacts: it becomes a creature; crew 1");
+row("Spring-Loaded Sawblades: 5 to op's tapped Hill Giant; crafted: Bladewheel Chariot animated by tapping two artifacts", () => {
+  const H = mk({ me: ['Spring-Loaded Sawblades // Bladewheel Chariot', 'Ornithopter', 'Wurmwall Sweeper', 'Synthesizer Labship'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), hg = H.put('op:Hill Giant'); hg.tapped = true;
+  const orn = H.put('me:Ornithopter');
+  H.cast('me:Spring-Loaded Sawblades // Bladewheel Chariot', { aim: 'op:Hill Giant' });
+  check("op's tapped Hill Giant destroyed by 5 damage", hg.zone !== 'battlefield', [hg.zone, H.log(/Sawblades|damage/i, 6)]);
+  const sb = g.bf.find(o => /Sawblades/.test(o.def.name));
+  check('crafted with Ornithopter', craft189(H, sb, ['W', 'C', 'C', 'C']) && orn.zone === 'exile', [orn.zone, H.log(/craft/i, 4)]);
+  const ch = g.bf.find(o => o.def.name === 'Bladewheel Chariot');
+  check('Bladewheel Chariot: not a creature', !!ch && !g.isCreature(ch), H.bf('me'));
+  const a = H.put('me:Wurmwall Sweeper'), b = H.put('me:Synthesizer Labship'); H.settle();
+  const r = ch && ch.def.activated.find(q => /Tap two other untapped artifacts/i.test(q.a.text || ''));
+  const i = r && g.activatable(ch, r); if (i) { g.activate(ch, r, i); H.settle(); }
+  check('tapped two artifacts: a 5/5 artifact creature', !!ch && g.isCreature(ch) && g.chars(ch).power === 5 && a.tapped && b.tapped, [!!r, !!i, a.tapped, b.tapped, H.log(/Chariot/i, 4)]);
+  check('crew 1 read', !!ch && g.hasKw(ch, 'crew'), ch && ch.def.keywords && [...ch.def.keywords]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Lodestone Needle // Guidestone Compass: flash; enters: tap up to one target artifact or creature, two stun counters; craft with artifact {2}{U}; the Compass: {1}, {T}: target creature you control explores');
+row("Lodestone Needle: op's Hill Giant tapped with two stun counters; crafted: the Compass makes Grizzly Bears explore", () => {
+  const H = mk({ me: ['Lodestone Needle // Guidestone Compass', 'Ornithopter', 'Grizzly Bears', 'Lightning Bolt'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), hg = H.put('op:Hill Giant'), orn = H.put('me:Ornithopter', 'graveyard'), gb = H.put('me:Grizzly Bears');
+  H.cast('me:Lodestone Needle // Guidestone Compass', { aim: 'op:Hill Giant' });
+  check("op's Hill Giant tapped with two stun counters", hg.tapped && (hg.counters || {}).stun === 2, [hg.tapped, hg.counters, H.log(/Needle|stun/i, 6)]);
+  const ln = g.bf.find(o => /Lodestone Needle/.test(o.def.name));
+  check('crafted with Ornithopter from the graveyard', craft189(H, ln, ['U', 'C', 'C']) && orn.zone === 'exile', [orn.zone, H.log(/craft/i, 4)]);
+  const gc = g.bf.find(o => o.def.name === 'Guidestone Compass');
+  check('Guidestone Compass', !!gc, H.bf('me'));
+  top187(H, 'me:Lightning Bolt');
+  H.activate('me:Guidestone Compass', 0, { aim: 'me:Grizzly Bears', pool: ['C'] });
+  check('Grizzly Bears explored: a nonland, a +1/+1 counter', p1c188(gb) === 1, [gb.counters, H.log(/explore/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

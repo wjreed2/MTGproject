@@ -260,6 +260,9 @@ const VERIFIED = new Set([
   "Owen Grady, Raptor Trainer", "Laurine, the Diversion", "Will Kenrith", "Nikara, Lair Scavenger", "Amy Pond", "Silvar, Devourer of the Free",
   // T326: squad paid (once / twice: the token copies), each card's other sentences: scripts/sim-part-t326-test.js (three seats)
   "Roadkill Rodney", "Gary Clone", "Arco-Flagellant",
+  // T326: partner with Regna (person and AI); {B}, sacrifice X creatures (read/activated.js sac_x from the sacrifice's own text): draws X,
+  // gains X, X counters: scripts/sim-part-t326-test.js
+  "Krav, the Unredeemed",
 ]);
 const KEYS = ['fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with'];
 function audit(def) {
