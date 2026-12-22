@@ -4635,6 +4635,7 @@ class Game {
         if (alias === 'mutates' && evt.obj !== src) continue;                // "whenever this creature mutates": only itself
         // "When this creature is turned face up": only itself; "whenever a permanent you control is turned face up": any that fits.
         if (alias === 'turned_face_up' && sub && (sub.or_self ? evt.obj !== src : !F.matches(this, Object.assign({}, sub, { text: null }), evt.obj, src))) continue;
+        if (rec.a.trigger.rdCopyWatch && !evt.copyWatch) continue;   // c5c34c (The Twelfth Doctor "whenever you copy a spell": only copyStackSpell's event, never a cast)
         // trip3 (Endrider Spikespitter): the keyword "Start your engines!" filed as an opponent-loses-life trigger: the speed is Game#loseLife's (702.179)
         if (event === 'lifeloss' && /^start your engines!?$/i.test(String(rec.a.text || '').trim())) continue;
         if (evt.obj && !alias && !gyEvt && !auraAimed) {
@@ -6187,6 +6188,7 @@ class Game {
     return false;
   }
   mayAttackAt(o, p, w) {
+    if (this.onlyAttack && this.onlyAttack.turn === this.turnKey && (this.combatsBegun || 0) === this.onlyAttack.after + 1 && !this.onlyAttack.objs.includes(o)) return false;   // c5c34c (Last Night Together, effects.js)
     { const ban = this.attackBansOf(o); if (ban && p && ban.includes(p.game || p)) return false; }   // Chaos Dragon, Call for Aid
     // Weathered Sentinels: with defender, only a player who attacked this player during their last turn.
     if (p && this.hasKw(o, 'defender') && !this._rdFlag('defAttack') && RS.rdr(o.def).defAttackers && !this.attackedMeLast(p)) return false;
@@ -10727,6 +10729,7 @@ class Game {
     // the hand as the cost is figured (601.2f via 602.2b)
     if (rd.more && rd.more.hand) cost.generic += rd.more.n * this.you.hand.length;
     for (const p of rd.parts || []) if (p && p.k === 'mana_per_counter') cost.generic += p.n * ((obj.counters && obj.counters[p.kind]) || 0);   // c5c34c (Skeleton Scavengers)
+    if (rd.equip && obj.def && obj.def.equipSelfCut) cost.generic = Math.max(0, cost.generic - obj.def.equipSelfCut);   // c5c34c (Firion's token copy: its equip abilities cost {2} less)
     // "Equip abilities you activate that target this creature cost {2} less" (read/cost.js equip_target): the cost follows the
     // creature chosen as the target, as with Dragonfire Blade above (Game#equipHostCost). The AI's host: the cheapest to equip
     // (ties: the pilot's order); the person picks at a live table (driver activateIntent, with equipBase).
@@ -12985,7 +12988,7 @@ class Game {
     this._phase('draw');
     // "Skip your draw step."
     if (this.skipsStep('draw')) this.note('draw step skipped');
-    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); this._othersDraw(); this.drainDraw(); }
+    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); this._othersDraw(); this.drainDraw(); if (this.atDraw && this.atDraw.length) this.runAt(this.atDraw); }   /* (t326 Nafs Asp: "at the beginning of their next draw step", Game atDraw) */
     this.flush();
     if (this.over) return;
     this.phaseQ = ['combat', 'main2'];                                           // the phases after main 1 (500.8); extra ones go in as main 1 makes them
@@ -13141,7 +13144,7 @@ class Game {
     if (this.over) return;
     this._phase('draw');
     if (this.skipsStep('draw')) this.note('draw step skipped');
-    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); this._othersDraw(); this.drainDraw(); }
+    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); this._othersDraw(); this.drainDraw(); if (this.atDraw && this.atDraw.length) this.runAt(this.atDraw); }   /* (t326 Nafs Asp: "at the beginning of their next draw step", Game atDraw) */
     this.flush();
   }
   /**
@@ -13637,18 +13640,11 @@ const PLOT_READ = new Set(['Make Your Own Luck']);   // P41: read/grant_keyword.
 const K2_WRONG = {
   // K7d: found while verifying craft
   // C1 (card-pass tables built from the card's text): parts that now run in the card pass but do the wrong thing (kernel scenarios)
-  'Firion, Wild Rose Warrior': '"Whenever a nontoken Equipment you control enters, create a token that\'s a copy of it …": no token is made',
-  'Sokenzan, Crucible of Defiance': '"Create two 1/1 colorless Spirit creature tokens. They gain haste until end of turn.": the Spirits do not gain haste',
-  'Echoing Assault': '"Create a token that\'s a copy of that creature, except it\'s 1/1": a full-size copy is made as well as a 1/1 one',
   // K7b (harmonize cards): sentences other than harmonize that the kernel does not play right
-  'Winternight Stories': '"Then discard two cards unless you discard a creature card": the choice is made as the spell is cast (a mode), before the three cards are drawn; it is the player\'s choice on resolution, after drawing',
-  'Viewpoint Synchronization': '"Search your library for up to three basic land cards … Put two of them onto the battlefield tapped and the other into your hand": six lands are found (three to hand, then two to the battlefield, then one more to hand)',
   'Petty Larceny': '"You may play those cards for as long as they remain exiled, and mana of any type can be spent to cast them": the two cards exiled from the opponent\'s library are never offered to its caster',
-  'Overpowering Attack': '"If it\'s your main phase, there is an additional combat phase after this phase, followed by an additional main phase": none is given in the second main phase (only before combat)',
   'Glacial Dragonhunt': '"When you discard a nonland card this way, … deals 3 damage to target creature": a reflexive trigger, its target chosen after the discard; here the target is chosen as the spell is cast',
   // K7 (bargain cards): sentences other than bargain that the kernel does not play right
   // Kernel scenarios (scripts/sim-playtest-sonnet-b-test.js) check every sentence of these three, but the card pass cannot yet reach one part, so by the coverage rule they stay flagged
-  'Subira, Tulzidi Caravanner': 'every sentence is checked by a kernel scenario, but the card pass never reaches the "draw a card" part (needs a creature that deals combat damage to a player), so it is not proved to run there',
   'Kyscu Drake': 'every sentence is checked by a kernel scenario, but the card pass has no Spitting Drake to put the +1/+1 counter on, so the counter part is not proved to run there',
   // Cards whose "Exile ... from your graveyard" cost the kernel now pays, but whose other sentences have no scenario yet: kept flagged
   // ('Winter, Cursed Rider': its exhaust X (the cost's exile, -X/-X to every seat's other nonartifact creatures, once) is played by
@@ -13658,15 +13654,12 @@ const K2_WRONG = {
   'Cryptwailing': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
   'Gallia, Tragic Host': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
   // Sonnet B (exile-from-graveyard / discard-hand / sacrifice costs): sentences other than the cost that the kernel does not play right
-  'Psychic Frog': '"Whenever this creature deals combat damage to a player or planeswalker, draw a card": damage to a planeswalker draws nothing (no combat-damage event is emitted for it)',
   'Rubble Rouser': '"{T}, Exile a card from your graveyard: Add {R}. When you do, this creature deals 1 damage to each opponent": a mana ability with a reflexive trigger is not modelled (here it uses the stack and cannot pay a cost as it is paid)',
-  "Sigarda, Heron's Grace": '"You and Humans you control have hexproof": hexproof for the player is not modelled (opponents can still target you)',
   'Blinding Beam': 'mode 2: "creatures don\'t untap during target player\'s next untap step" freezes that player\'s non-creature permanents too',
   'Twisted Reflection': 'mode 2: switching a creature\'s power and toughness is not modelled',
   'Give // Take': 'Take: "remove all +1/+1 counters from target creature you control. Draw that many cards" removes one and draws none',
   'Catch // Release': 'Release: each player sacrifices only one permanent, not one of each type',
   // K3 (splice, cipher, casualty cards): sentences other than the keyword that play wrong, found in kernel scenarios
-  'Hidden Strings': '"You may tap or untap target permanent, then … another target permanent": both may be the same permanent, tap or untap is chosen as it is cast and doing neither is not offered',
 };
 /** Mana units in an optional cost's mana part. */
 const optMv = spec => spec.mana.generic + spec.mana.pips.length;
@@ -14012,7 +14005,7 @@ function aliasOf(rec) {
   else if (/^(whenever )?a player attacks with (\w+) or more creatures$/.test(t.trim())) a = 'player_attacks';      // Aurelia, the Law Above
   else if (/whenever you play a (card|land) from exile\b/i.test(String(rec.a.text || ''))) a = 'play_from_exile';
   else if (rec.a.trigger.event === 'cast_spell' && /^whenever you roll one or more dice\b/i.test(String(rec.a.text || ''))) a = 'die_roll';    // Brazen Dwarf (the data files it as a cast trigger; read/trigger_cast_spell.js alias)
-  else if (/^a spell or ability you control counters a spell$/.test(t.trim())) a = 'countered_spell';   // Prosper: lands count too
+  else if (/^a spell or ability you control counters a spell$/.test(t.trim()) || (rec.a.trigger.event === 'cast_spell' && /^a spell or ability you control that counters a spell$/i.test(String((rec.a.trigger.subject && rec.a.trigger.subject.text) || '').trim()))) a = 'countered_spell';   // Prosper: lands count too   // (c5c34c Lullmage Mentor: the words filed as the subject)   // Prosper: lands count too
   else if (/put into your graveyard from anywhere/i.test(String((rec.a.trigger.subject && rec.a.trigger.subject.text) || '') + ' ' + t)) a = 'to_graveyard';
   else if (/^one or more cards leave your graveyard$/.test(t.trim())) a = 'leaves_gy';
   else if (/^whenever this creature mutates\b/i.test(String(rec.a.text || '').trim())) a = 'mutates';

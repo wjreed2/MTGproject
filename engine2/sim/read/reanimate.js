@@ -142,6 +142,9 @@ function read(e, a, def, cl) {
   // e2 (Sivriss, Nightmare Speaker): the return inside "For each opponent, you mill a card, then return that card from your graveyard to
   // your hand unless that player pays 3 life": the for-each's (read/repeat_for_each.js 'opp_mill_return'), its condition too
   if (!own && e.op === 'return_from_gy' && /\bfor each opponent, you mill a card, then return that card from your graveyard to your hand unless that player pays \d+ life\b/.test(lc(a && a.text))) return (e.rd = { key, own, form: 'by', by: 'repeat_for_each', condRead: true });
+  // t326 (Elspeth's Devotee): "search your library and/or graveyard for a card named …, reveal it, and put it into your hand": the data adds a
+  // return "if the card is found in your graveyard"; the search beside it looks in both zones and puts the card into the hand (read/search_library.js zones)
+  if (!own && e.op === 'return_from_gy' && a && /^if the card is found in your graveyard\.?$/.test(lc(e.condition && e.condition.text).trim()) && (a.effects || []).some(x => x && x.op === 'search_library' && /\bsearch your library and\/or graveyard for\b/.test(lc(x.text || a.text || '')))) return (e.rd = { key, own, form: 'by', by: 'search_library', condRead: true });
   // t326 (Harvest Wurm): "sacrifice it unless you return a basic land card from your graveyard to your hand": the payment of the
   // sacrifice's "unless" (effects.js runList pays it, read/branch.js unlessPick gy_hand), not a step of its own (as Anurid Scavenger's tuck)
   if (!own && e.op === 'return_from_gy' && a) { const um = /\bsacrifice (?:it|this creature|~) (unless you return an? (?:basic )?(?:land|creature|artifact|enchantment) card from your graveyard to your hand)\b/.exec(lc(a.text || ''));
@@ -318,7 +321,8 @@ const MODS = [
   [/^under (?:its|their) owners?'?'? control\b/, rd => { rd.control = 'owner'; }],
   [/^under (?:its|their) owner'?s'? control\b/, rd => { rd.control = 'owner'; }],
   [/^at the beginning of the next end step\b/, rd => { rd.delay = 'end'; }],
-  [/^at the beginning of your next end step\b/, rd => { rd.delay = 'yourEnd'; }],   // T80: the controller's own end step
+  [/^at the beginning of your next end step\b/, rd => { rd.delay = 'yourEnd'; }],
+  [/^at the beginning of that player'?s next end step\b/, rd => { rd.delay = 'ownerEnd'; }],   // c5c34c (The Eternal Wanderer +1: the owner's own next end step)   // T80: the controller's own end step
   [/^at the beginning of your next upkeep\b/, rd => { rd.delay = 'yourUpkeep'; }],   // Obzedat, Kaya, Breathkeeper Seraph, Nahiri's Resolve
   [/^at the beginning of the next upkeep\b/, rd => { rd.delay = 'upkeep'; }],
   // T3 (Meandering Towershell): "… tapped and attacking at the beginning of the declare attackers step on your next turn": a delayed
@@ -458,7 +462,8 @@ function objectOf(rd, o) {
 // The filter words: what the engine's filter can hold (the data's target.object), plus the qualifiers this reader names.
 function fil(rd, s) {
   s = s.replace(/\bat random\b/, () => { rd.random = true; return ''; }).trim();
-  { const t = /\bwith (?:a )?total mana value (x|\d+) or less\b/.exec(s); if (t) rd.totalMv = t[1] === 'x' ? 'x' : +t[1]; }   // the cap itself ("x": the data's amount)
+  { const t = /\bwith (?:a )?total mana value (x|\d+) or less\b/.exec(s); if (t) rd.totalMv = t[1] === 'x' ? 'x' : +t[1]; }
+  { const t = /\bwith (?:a )?total power (\d+) or less\b/.exec(s); if (t) rd.totalPow = +t[1]; }   // c5c34c (Nethroi, Apex of Death: the pick's rule, like totalMv)   // the cap itself ("x": the data's amount)
   if (/\bthat each have a different mana value\b|\bwith different mana values\b/.test(s)) rd.differentMv = true;
   if (/\bcards? of the chosen type\b/.test(s)) rd.ofChosen = true;
   // T326 (Creeping Renaissance): the card type chosen before it (filter.js "of the chosen type")
@@ -765,6 +770,8 @@ function classify(e, rd, w, at, def, a) {
   if (e.op === 'reanimate' && e.zone_from === 'graveyard' && e.zone_to === 'battlefield' && /^(?:if (?:you|they) (?:do|don'?t), )?return (?:that card|it) under your control\b/.test(w)) w = w.replace(/ under your control\b/, ' to the battlefield under your control');
   // T326 (Arden Angel, Tatsumasa): the card's own name as the object ("return Arden Angel from your graveyard"): this card (~)
   if (def && def.name) { const full = lc(def.name), short = full.split(/,| \/\/ /)[0].trim(); for (const nm of [full, short]) if (nm && w.includes(' ' + nm + ' ')) { w = w.split(' ' + nm + ' ').join(' ~ '); break; } }
+  // c5c34c (Hakim, Loreweaver: "… to the battlefield attached to Hakim"): the card's own name as the host is this creature
+  if (def && def.name) { const full = lc(def.name), short = full.split(/,| \/\/ /)[0].trim(); for (const nm of [full, short]) if (nm && w.endsWith(' attached to ' + nm)) { w = w.slice(0, -nm.length) + 'this creature'; break; } }
   // T326 (Ratonhnhaké꞉ton): "…, then attach it to that token": the data's own attach effect after it does that (read/attach.js host 'made')
   if (/, then attach it to that token$/.test(w) && a && (a.effects || []).some(x => x && x !== e && x.op === 'attach' && /^then attach it to that token\.?$/i.test(String(x.text || '').trim()))) w = w.replace(/, then attach it to that token$/, '');
   // e2 (Breach the Multiverse): the data puts "For each player, choose a creature or planeswalker card in that player's graveyard"

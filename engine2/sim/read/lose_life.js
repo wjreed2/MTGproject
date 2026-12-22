@@ -211,6 +211,9 @@ function read(e, a, def, where) {
   // T326 batch K (Brood of Cockroaches): "When …, at the beginning of the next end step, you lose 1 life and …": the whole
   // ability waits for that end step (effects.js run LATER_NEXT), the loss with it
   if (/^(?:when|whenever) [^.]*?, at the beginning of the next end step, /.test(lc(at)) && /^(?:at the beginning of the next end step, )?you lose \w+ life$/.test(w.trim().replace(/\.$/, ''))) return rd;
+  // t326 (Nafs Asp, Glass Asp): "that player loses N life at the beginning of their next draw step unless they pay {M} before that step":
+  // a delayed trigger at that player's next draw step, the payment asked then (effects.js runList, as Sabertooth Cobra's upkeep)
+  if (/^whenever [^.]*?deals (?:combat )?damage to a player, that player loses \w+ life at the beginning of their next draw step unless they pay \{\d+\} before that (?:draw )?step\.?$/.test(lc(at).trim())) { rd.drawTax = true; rd.condRead = true; return rd; }
   if (/\bat the beginning of (?:the|their|your|its controller's) next\b/.test(w) && !rd.unread) rd.unread = 'delayed loss: ' + w.slice(0, 60);
   return rd;
 }

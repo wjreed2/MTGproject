@@ -32185,5 +32185,102 @@ row("Curse Artifact: my upkeep does not trigger it", () => {
   H.turn('me', { main1: () => {} });
   check('op life unchanged', og.you.life === l0, [l0, og.you.life]);
 });
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 76: Lumengrid Augur)
+console.log("Lumengrid Augur: {1},{T}: target player draws a card, then discards a card; if that player discards an artifact card this way, untap this creature");
+const augurRun = (top) => {
+  const H = mk({ me: ['Lumengrid Augur'], op: [top], op2: [] }, { ai: true, cards });
+  const la = H.put('me:Lumengrid Augur'), og = H.G('op'); la.sick = false;
+  for (const o of og.you.hand.slice()) og.move(o, 'library');
+  const c = H.find('op:' + top); og.you.library.splice(og.you.library.indexOf(c), 1); og.you.library.unshift(c);
+  return { H, la, og, c };
+};
+row("Lumengrid Augur at op whose only card drawn is Mind Stone: they discard it, the Augur untaps", () => {
+  const { H, la, og } = augurRun('Mind Stone');
+  H.activate('me:Lumengrid Augur', 0, { pool: ['C'], aim: 'op', keepTurn: true }); H.settle();
+  const gone = og.you.graveyard.some(o => o.def.name === 'Mind Stone');
+  check(gone ? 'Mind Stone discarded and the Augur untapped' : 'setup: Mind Stone not the card discarded', gone && !la.tapped, [gone, la.tapped, og.you.hand.map(o => o.def.name), H.log(/Augur|draw|discard|untap/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Lumengrid Augur at op who discards a Lightning Bolt: the Augur stays tapped", () => {
+  const { H, la, og } = augurRun('Lightning Bolt');
+  H.activate('me:Lumengrid Augur', 0, { pool: ['C'], aim: 'op', keepTurn: true }); H.settle();
+  const gone = og.you.graveyard.some(o => o.def.name === 'Lightning Bolt');
+  check('Bolt discarded, Augur tapped', gone && la.tapped, [gone, la.tapped, og.you.hand.map(o => o.def.name), H.log(/Augur|draw|discard|untap/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 76: Cosmic Horror)
+console.log("Cosmic Horror: at the beginning of your upkeep, destroy this creature unless you pay {3}{B}{B}{B}; if it is destroyed this way, it deals 7 damage to you");
+row("Cosmic Horror with no mana at my upkeep: destroyed, 7 damage to me", () => {
+  const H = mk({ me: ['Cosmic Horror'], op: [], op2: [] }, { ai: true, cards });
+  const ch = H.put('me:Cosmic Horror'), g = H.G('me'), l0 = g.you.life;
+  H.turn('me', { main1: () => {} });
+  check('gone, -7', ch.zone !== 'battlefield' && g.you.life === l0 - 7, [ch.zone, l0, g.you.life, H.log(/Cosmic|destroy|damage|pay/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Cosmic Horror with six Swamps: paid, it stays, no damage", () => {
+  const H = mk({ me: ['Cosmic Horror', 'Swamp'], op: [], op2: [] }, { ai: true, cards });
+  const ch = H.put('me:Cosmic Horror'), g = H.G('me'); for (let i = 0; i < 6; i++) H.put('me:Swamp');
+  const l0 = g.you.life;
+  H.turn('me', { main1: () => {} });
+  check('stays, life same', ch.zone === 'battlefield' && g.you.life === l0, [ch.zone, l0, g.you.life, H.log(/Cosmic|destroy|damage|pay/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 76: Nafs Asp, Glass Asp)
+console.log("Nafs Asp / Glass Asp: whenever it deals (combat) damage to a player, that player loses N life at the beginning of their next draw step unless they pay {M} before that step");
+const aspRow = (asp, n, lands) => {
+  const H = mk({ me: [asp], op: lands ? ['Island'] : [], op2: [] }, { ai: true, cards });
+  const a = H.put('me:' + asp), og = H.G('op'); a.sick = false;
+  if (lands) for (let i = 0; i < lands; i++) H.put('op:Island');
+  const p = (H.G('me').chars(a).power) | 0;
+  const l0 = og.you.life;
+  H.turn('me', { attack: [['me:' + asp, 'op']] });
+  const l1 = og.you.life;
+  H.turn('op', { main1: () => {} });
+  return { H, l0, l1, l2: og.you.life, p };
+};
+row("Nafs Asp hits op with no lands: op loses 1 more at their draw step", () => {
+  const { H, l0, l1, l2, p } = aspRow('Nafs Asp', 1, 0);
+  check('combat damage, then 1 at the draw step', l1 === l0 - p && l2 === l1 - 1, [l0, l1, l2, p, H.log(/Asp|draw step|loses|pay/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Nafs Asp hits op with an Island: op pays {1} at the draw step, no loss", () => {
+  const { H, l0, l1, l2, p } = aspRow('Nafs Asp', 1, 1);
+  check('no further loss', l1 === l0 - p && l2 === l1, [l0, l1, l2, p, H.log(/Asp|draw step|loses|pay/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Glass Asp hits op with no lands: op loses 2 more at their draw step", () => {
+  const { H, l0, l1, l2, p } = aspRow('Glass Asp', 2, 0);
+  check('combat damage, then 2 at the draw step', l1 === l0 - p && l2 === l1 - 2, [l0, l1, l2, p, H.log(/Asp|draw step|loses|pay/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-29583, 22 Dec day, batch 76: Elspeth's Devotee)
+console.log("Elspeth's Devotee: when it enters, you may search your library and/or graveyard for a card named Elspeth, Undaunted Hero, reveal it, and put it into your hand");
+row("Elspeth's Devotee: Elspeth in my graveyard comes to my hand", () => {
+  const H = mk({ me: ["Elspeth's Devotee", 'Elspeth, Undaunted Hero'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), el = H.find('me:Elspeth, Undaunted Hero'); g.move(el, 'graveyard');
+  H.cast("me:Elspeth's Devotee", { keepTurn: true }); H.settle();
+  check('Elspeth in hand', g.you.hand.some(o => o.def.name === 'Elspeth, Undaunted Hero') && !g.you.graveyard.some(o => o.def.name === 'Elspeth, Undaunted Hero'), [H.log(/Devotee|Elspeth|search/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Elspeth's Devotee: Elspeth in my library comes to my hand", () => {
+  const H = mk({ me: ["Elspeth's Devotee", 'Elspeth, Undaunted Hero'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), el = H.find('me:Elspeth, Undaunted Hero'); g.move(el, 'library');
+  H.cast("me:Elspeth's Devotee", { keepTurn: true }); H.settle();
+  check('Elspeth in hand', g.you.hand.some(o => o.def.name === 'Elspeth, Undaunted Hero') && !g.you.library.some(o => o.def.name === 'Elspeth, Undaunted Hero'), [H.log(/Devotee|Elspeth|search/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326, 22 Dec day, batch 77: Pit Imp, released by e3e415)
+console.log("Pit Imp: {B}: +1/+0 until end of turn; activate no more than twice each turn");
+row("Pit Imp: two activations make it 2/1; a third can't be activated; the next turn it can again", () => {
+  const H = mk({ me: ['Pit Imp'], op: [], op2: [] }, { ai: true, cards });
+  const pi = H.put('me:Pit Imp'), g = H.G('me'), rec = pi.def.activated[0];
+  for (let i = 0; i < 2; i++) H.activate('me:Pit Imp', 0, { pool: ['B'], keepTurn: true });
+  const pt = H.pt('me:Pit Imp');
+  g.you.pool.push('B'); const third = !!g.activatable(pi, rec); g.you.pool.length = 0;
+  let again = false;
+  H.turn('me', { main1: () => { g.you.pool.push('B'); again = !!g.activatable(pi, rec); g.you.pool.length = 0; } });
+  check('2/1, no third, again next turn', String(pt).startsWith('2/1') && !third && again, [pt, third, again]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

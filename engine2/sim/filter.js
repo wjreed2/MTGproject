@@ -251,7 +251,11 @@ function interpretText(text) {
     const re = new RegExp('\\bwith ' + KW2 + '\\b', 'g');
     let m;
     while ((m = re.exec(rest))) { const k = m[1]; preds.push((g, o, src, ref) => kwOf(g, o, k, ref)); }
-    rest = rest.replace(re, ' '); }
+    rest = rest.replace(re, ' ');
+    // c5c34c (Rolling Earthquake "X damage to each creature without horsemanship and each player"): the keyword's absence
+    const reN = new RegExp('\\bwithout ' + KW2 + '\\b(?!\\s*(?:,|or\\b|and\\b))', 'g');   // (one keyword only: a list, "without flying or islandwalk", is read elsewhere)
+    while ((m = reN.exec(rest))) { const k = m[1]; preds.push((g, o, src, ref) => !kwOf(g, o, k, ref)); }
+    rest = rest.replace(reN, ' '); }
   // T326: "an Assassin card or card with freerunning" (Jacob Frye): either the subtype (or card type) or the keyword ability
   // (its characteristics: a card in a graveyard has its printed keywords, 702.1)
   { const m = /\b(?:an? )?([a-z]+) cards? or (?:an? )?cards? with ([a-z]+)\b/.exec(rest);
@@ -287,7 +291,12 @@ function interpretText(text) {
     if (!a || !b) return false;
     if (a === 'all') return b === 'all' || b.length > 0; if (b === 'all') return a.length > 0;
     return a.some(x => b.includes(x)); });
-  eat(/\bwith no abilities\b/g, (g, o) => !hasAbilities(g, o));   // T326 (Jasmine Boreal of the Seven)
+  eat(/\bwith no abilities\b/g, (g, o) => !hasAbilities(g, o));
+  eat(/\bwith level up\b/g, (g, o) => !!(o.def && o.def.levelUp));
+  // c5c34c (Hakim, Loreweaver: "Destroy all Auras attached to Hakim"): attached to the source itself, by its (short) name or as
+  // "this creature"
+  eat(/\battached to (?:this creature|~)$/g, (g, o, src) => !!src && o.attachedTo === src);
+  { const am = /\battached to ([a-z][a-z'-]+)$/.exec(rest); if (am && !/^(?:it|that|them|this|target|enchanted|equipped|another|him|her|those|each|a|an|one|any|creatures?|permanents?)$/.test(am[1])) { const w = am[1]; eat(new RegExp('\\battached to ' + w + '$', 'g'), (g, o, src) => !!src && o.attachedTo === src && lc(String(src.def.name || '')).split(/[ ,]/)[0] === w); } }   // c5c34c (Venerated Teacher: k7e.js def.levelUp)   // T326 (Jasmine Boreal of the Seven)
   // trip3 (Bloodbond March): "all cards with the same name as that spell": the spell the event is about (ref)
   eat(/\bwith the same name as that spell\b/g, (g, o, src, ref) => !!ref && !!ref.def && o.def.name === ref.def.name);
   eat(/\bwith the same name as that creature\b/g, (g, o, src) => !!src && o.def.name === src.def.name);   // Mirror Box: src is the creature pumped
@@ -459,6 +468,9 @@ function interpretText(text) {
   // pseudo-keyword lure_all, Table#lures): the words name no other object
   eat(/^\s*all creatures able to block this creature do so\s*$/g, null);
   // c5c34c (Shadow of the Grave): "that you cycled or discarded this turn" (cycling discards: Game#discard obj.discardKey)
+  // c5c34c (Ghost of Ramirez DePietro "return up to one target card in a graveyard that was discarded or put there from a library this
+  // turn"): Game#discard obj.discardKey, or the library trip obj.fromLibTurn, this turn
+  eat(/^\s*(?:cards? in (?:a graveyard|graveyards) )?that (?:was|were) discarded or put there from a library this turn\s*$/g, (g, o) => { const h = o.home || g, tk = h.table ? h.table.turnId() : h.turnKey; return o.zone === 'graveyard' && (o.discardKey === tk || (!!o.fromLibTurn && o.fromLibTurn === tk)); });
   eat(/\b(?:in your graveyard )?that you cycled or discarded this turn\b/g, (g, o) => { const h = o.home || g; return o.zone === 'graveyard' && o.discardKey != null && o.discardKey === (h.table ? h.table.turnId() : h.turnKey); });
   // c5c34c (The Master, Transcendent): "creature card in a graveyard that was milled this turn" (Game#mill obj.milledKey)
   eat(/\b(?:that|which) (?:were|was) milled this turn\b/g, (g, o) => { const h = o.home || g; return o.zone === 'graveyard' && o.milledKey != null && o.milledKey === h.turnKey; });
@@ -578,6 +590,27 @@ function interpretText(text) {
     eat(/\b(?:that'?s|that is) not historic\b/g, (g, o) => !isH(o)); }
   // c5c34c (Glitch Interpreter "one or more colorless creatures you control"): the plural's "-s" taken off "colorless" ("colorles");
   // a face-down permanent is colorless (708.2)
+  // c5c34c (Invasion Tactics "one or more Allies you control"): the plural's "-s" taken off "Allies" ("allie"); (Aragorn, Hornburg Hero)
+  // "a renowned creature" (702.112: Game obj.renowned)
+  // c5c34c (Urianger Augurelt "whenever you play a land from exile or cast a spell from exile", the cast part): a spell cast from exile
+  eat(/^\s*a land you play or a spell you cast from exile\s*$/g, (g, o) => o.castFrom === 'exile' || (!!o.def.isLand && o.zone === 'battlefield'));   // (the land: Game#playLand's play_from_exile, read/trigger_cast_spell.js alias)
+  // c5c34c (Body Launderer "when this creature dies, return another target non-Rogue creature card with equal or lesser power"): the card's
+  // power at most the source's, as it last existed (a card in a graveyard: its printed power)
+  eat(/\bwith equal or lesser power\b/g, (g, o, src) => { if (!src || !src.def) return false; const sp = src.zone === 'battlefield' ? (src.home || g).chars(src).power : (src.lki && src.lki.power != null ? src.lki.power : src.lastPower != null ? src.lastPower : src.def.basePower);
+    const op = o.zone === 'battlefield' ? (o.home || g).chars(o).power : o.def.basePower; return sp != null && op != null && op <= sp; });
+  eat(/\ballie\b/g, (g, o) => hasSub(o.home || g, o, 'ally'));
+  // c5c34c (Invasion of Tolvada "return target nonbattle permanent card from your graveyard to the battlefield")
+  // c5c34c (Localized Destruction "each creature you control with power equal to the amount of {E} paid this way"): effects.js
+  // runList's ctx.energyPaid
+  eat(/\bwith power equal to the amount of \{e\} paid this way\b/g, (g, o) => { const c = (g.table || g).runCtx, k = c && c.energyPaid; return k != null && (o.home || g).chars(o).power === k; });
+  eat(/\bnon-?battle\b/g, (g, o) => !o.def.types.has('battle'));
+  // c5c34c (Colfenor, the Last Yew "whenever Colfenor or another creature you control dies, return up to one other target creature card with
+  // lesser toughness"): less than the toughness the creature that died last had (Game obj.lastToughness; the target chosen as the trigger
+  // goes on the stack: effects.js announce _annCtx)
+  eat(/\bwith lesser toughness\b/g, (g, o) => { const c = (g.table || g).runCtx || (g.table || g)._annCtx, ev = c && c.evt, d = ev && ev.obj; if (!d || !d.def || o === d) return false; const t = d.lastToughness != null ? d.lastToughness : d.def.baseToughness; const ot = (o.home || g).chars(o).toughness; return t != null && ot != null && ot < t; });
+  // c5c34c (Tablet of the Guilds "whenever you cast a spell, if it's at least one of the chosen colors"): one of the source's chosenColors
+  eat(/^\s*at least one of the chosen colou?rs\s*$/g, (g, o, src) => !!(src && src.chosenColors) && ((o.home || g).chars(o).colors || o.def.colors || []).some(c => src.chosenColors.includes(c)));
+  eat(/\brenowned\b/g, (g, o) => !!o.renowned);
   eat(/\bcolorles\b/g, (g, o) => !!o.faceDown || !((o.home || g).chars(o).colors || o.def.colors || []).length);
   eat(/\bhistoric\b/g, (g, o) => legendNow(o) || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'));
   // T96: "goaded creatures" (Bothersome Quasit): goaded now (Game#goad o.goad; an Aura's goad while it is attached; "equipped creature is goaded")
@@ -1638,6 +1671,13 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'stat' && r.of === 'that' && !thatEvt && ctx && ctx.revealHit && ctx.revealHit.def && !ctx.removed && !(ctx.last && ctx.last.length) && /\bthat card'?s\b/.test(String(r.words || ''))) {
     const o = ctx.revealHit; if (r.stat === 'mv') return o.def.mv || 0;
     return Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0); }
+  // c5c34c (Industrial Advancement "you may sacrifice a creature. If you do, look at the top X cards of your library, where X is that
+  // creature's mana value"): the creature the sacrifice took (effects.js runList ctx.sacrificed)
+  if (r.what === 'stat' && r.of === 'that' && ctx && ctx.sacrificed && ctx.sacrificed.def && !ctx.removed && !(ctx.last && ctx.last.length) && /\bthat creature'?s\b/.test(String(r.words || '')) && /\byou may sacrifice an? [a-z ]+?\. if you do\b/i.test(String((ctx.src && ctx.src.def && ctx.src.def.text) || ''))) { const o = ctx.sacrificed;   // (Altar of the Wretched: "where X is that creature's power", as it last existed)
+    if (r.stat === 'mv') return o.def.mv || 0; if (r.stat === 'power' || r.stat === 'toughness') { const v = r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness); return Math.max(0, +v || 0); } }
+  // c5c34c (Summon: Kujata III "Discard a card, then draw two cards. When you discard a card this way, this creature deals damage equal
+  // to that card's mana value to each opponent"): the card the discard discarded (ctx.discarded), the draw between taking none
+  if (r.what === 'stat' && r.of === 'that' && r.stat === 'mv' && ctx && ctx.discarded && ctx.discarded.length && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && /\bthat card'?s\b/.test(String(r.words || '')) && /\bwhen you discard a card this way\b/i.test(String((ctx.src && ctx.src.def && ctx.src.def.text) || ''))) { const o = ctx.discarded[ctx.discarded.length - 1]; return (o && o.def && o.def.mv) || 0; }
   // c5c34c (Energy Tap): "Tap target untapped creature you control. If you do, add … equal to that creature's mana value": the one
   // object the ability targeted, when no step since took or made another (no trigger event object either)
   if (r.what === 'stat' && r.of === 'that' && !thatEvt && ctx && !(ctx.evt && ctx.evt.obj) && ctx.picked && ctx.picked.size && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.last && ctx.last.length) && /\bthat creature'?s\b/.test(String(r.words || ''))) {
@@ -1687,7 +1727,7 @@ function ownAmount(g, r, ctx) {
   // T85: the difference between its power and toughness (Doran: the attacking or blocking creature the trigger is about, else the source)
   if (r.what === 'diff' && r.of === 'lostGap') { const p = ctx && ctx.evt && (ctx.evt.opp || ctx.evt.player || ctx.evt.victim); const h = p && (p.game || (p.you ? p : null)); if (!h || !h.lostThisTurn) return null; return Math.max(0, r.n - h.lostThisTurn()); }   // T191 (Lolth's emblem)
   if (r.what === 'diff' && r.of === 'ptGap') { const e0 = ctx && ctx.evt && ctx.evt.obj; const o = e0 && e0.zone === 'battlefield' && (e0.home || g).isCreature(e0) ? e0 : src; if (!o || o.zone !== 'battlefield') return null; const ch = (o.home || g).chars(o); return Math.abs(ch.power - ch.toughness); }
-  if (r.what === 'diff' && r.of === 'lifePair') { const ps = ctx && ctx.exchanged; if (!ps || ps.length !== 2) return null; const lf = s => (s === g ? g.you.life : s.life); return Math.abs(lf(ps[0]) - lf(ps[1])); }   // T326 (Profane Transfusion)
+  if (r.what === 'diff' && r.of === 'lifePair') { const ps = ctx && ctx.exchanged; if (!ps) return null; if (ps.length !== 2) return 0; const lf = s => (s === g ? g.you.life : s.life); return Math.abs(lf(ps[0]) - lf(ps[1])); }   // T326 (Profane Transfusion)
   if (r.what === 'diff' && r.of === 'spellCardMv') { const sp = ctx && ctx.evt && ctx.evt.obj, c = [].concat((ctx && ctx.last) || []).filter(o => o && o.def && !o.def.types.has('land') && o !== sp).pop(); if (!sp || !sp.def || !c) return null; return Math.abs((sp.def.mv || 0) - (c.def.mv || 0)); }   // Lady Loki
   if (r.what === 'diff' && r.of === 'baseGap') { const o = ctx && ctx.eachObj; if (!o || o.zone !== 'battlefield') return null; return Math.max(0, (o.home || g).chars(o).power - (o.def.basePower || 0)); }
   // T6: the targeted creature's power minus this creature's (Conformer Shuriken: the tap's target, the ability's own creature)
@@ -1829,6 +1869,8 @@ function ownAmount(g, r, ctx) {
   // else the one it was cast as (the same reading as 'room_door_names')
   if (r.t26 && r.count === 'unlockedDoors') return g.bf.filter(o => o.def && !o.phasedOut && (o.def.isRoom || (o.unlocked && o.frontDef && o.frontDef.isRoom))).reduce((n, o) => n + (o.unlocked ? 2 : 1), 0);
   if (r.t26 && r.count === 'pairSpent') { const o = ctx && ctx.src; return o && o.wasCast && Array.isArray(o.spentAs) ? Math.floor(o.spentAs.filter(c => c === r.colour).length / 2) : 0; }   // c5 (Bladecoil Serpent: read/amount.js)
+  if (r.t26 && r.count === 'markedIt') { const o = ctx && ctx.picked ? [...ctx.picked.values()].flat().find(x => x && x.def && x.zone === 'battlefield') : null; return o ? o.damage || 0 : null; }   // c5 (Whipkeeper: read/amount.js)
+  if (r.t26 && r.count === 'subSpent') { const o = ctx && ctx.src; return o && o.wasCast ? (o.manaFromSub || {})[r.sub] || 0 : 0; }   // c5 (Bat Colony: read/amount.js)
   if (r.t26 && r.count === 'treasureSpent') { const o = ctx && ctx.src; return o && o.wasCast ? o.treasureMana || 0 : 0; }   // e2 (Marut: read/amount.js)
   if (r.t26 && r.count === 'snowSpent') { const o = ctx && ctx.src; return o && o.spentSnow ? o.spentSnow.length : 0; }
   // T22 (read/amount.js t22 families)
@@ -1860,6 +1902,7 @@ function ownAmount(g, r, ctx) {
     if (r.count === 'oppsLessLife') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.life < g.you.life).length;   // T222
     if (r.count === 'oppsMoreHand') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hand.length > g.you.hand.length).length;
     if (r.what === 'stat' && r.of === 'castSpell') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return null; if (r.stat === 'mv') return o.def.mv || 0; const ch = (o.home || g).chars ? (o.home || g).chars(o) : null; return Math.max(0, (ch ? ch[r.stat] : r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0); }
+    if (r.what === 'among' && r.among === 'milledThisWay') { const L = (ctx && ctx.milled) || []; const vals = L.map(o => r.stat === 'mv' ? (o.def.mv || 0) : Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0)); return r.agg === 'total' ? vals.reduce((a, b) => a + b, 0) : vals.reduce((a, b) => Math.max(a, b), 0); }   // c5 (Heretic's Punishment)
     if (r.what === 'among' && r.among === 'exiledThisWay') { const L = ((ctx && ctx.exiled) || []).filter(o => o && o.zone === 'exile'); const vals = L.map(o => r.stat === 'mv' ? (o.def.mv || 0) : Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0)); return r.agg === 'total' ? vals.reduce((a, b) => a + b, 0) : vals.length ? Math.max(...vals) : 0; }   // T222
     if (r.what === 'exiledWithSrc') { const sc = ctx && ctx.src; return sc ? all.reduce((k, h) => k + h.you.exile.filter(o => o.exiledWith === sc && (!r.kind || o.def.types.has(r.kind))).reduce((n, o) => n + (r.mv ? (o.def.mv || 0) : 1), 0), 0) : 0; }   // (c5c34c r.mv, Living Lore: their mana value)   // T222 (T326 day C: r.kind, of one card type)
     if (r.what === 'aimedMv') { const os = [...new Set([...((ctx && ctx.picked && ctx.picked.values()) || [])].flat().filter(o => o && o.def))]; return os.length ? os.reduce((k, o) => k + (o.def.mv || 0), 0) : null; }   // trip3 (Song of Inspiration)
@@ -2038,10 +2081,39 @@ function turnTally(g, r, ctx) {
 function carried(ctx) {
   if (ctx && ctx.amount != null) return ctx.amount;
   if (ctx && ctx.evt && ctx.evt.amount != null) return ctx.evt.amount;
+  // c5c34c (Ingenious Artillerist "whenever one or more artifacts you control enter, … that much damage"; Screeching Scorchbeast
+  // "whenever one or more nonland cards are milled, … that many"): the objects of the event's batch the head names (one, alone)
+  const ev = ctx && ctx.evt, rec = ctx && ctx.triggerRec, tr = rec && rec.a && rec.a.trigger;
+  if (ev && ev.obj && tr && (tr.event === 'etb' || tr.event === 'mill') && /^whenever one or more\b/i.test(String(rec.a.text || ''))) {
+    const sub = tr.subject || {}, g = ev.obj.home || (ctx.src && ctx.src.home);
+    const f = Object.assign({}, sub, { text: null, controller: null, all: null }), non = /\bnon(land|creature|artifact)\b/i.exec(String(sub.text || ''));
+    const evs = ev.batch && Array.isArray(ev.batch.events) ? ev.batch.events.filter(x => x && x.event === tr.event && x.obj) : [{ obj: ev.obj }];
+    const fit = evs.filter(x => (!g || matches(x.obj.home || g, f, x.obj, ctx.src)) && !(non && (non[1] === 'land' ? x.obj.def.isLand : x.obj.def.types.has(non[1].toLowerCase()))));
+    return Math.max(fit.length, 1);
+  }
+  // c5 (The Ur-Sphinx "Whenever one or more Sphinxes you control attack, each player mills that many cards"): the attacking creatures
+  // of yours the head names, as it resolves
+  if (ev && tr && tr.event === 'attack' && ctx.src && /^whenever one or more [a-z ]+ you control attack\b/i.test(String(rec.a.text || '').trim())) {
+    const g = ctx.src.home || (ev.obj && ev.obj.home); if (!g || !g.combat) return null;
+    const f = Object.assign({}, tr.subject || {}, { text: null, controller: null, all: null });
+    const at = ((g.combat.declared || g.combat.attackers) || []).filter(o => o.zone === 'battlefield' && o.attacking && (o.home || g) === g && matches(g, f, o, ctx.src));
+    return Math.max(at.length, 1);
+  }
   return null;
 }
 function quantity0(g, n, ctx, dflt) {
   // c5c34c (Starving Revenant): "for each card you put on top of your library" after a scry / surveil: the cards it kept on top (effects.js scryLike ctx.keptTop)
+  // c5c34c (Emrakul, the Promised End "costs {1} less to cast for each card type among cards in your graveyard"): the distinct card types
+  if (n && n.kind === 'count' && n.of && /^card types? among cards in your graveyard$/i.test(String(n.of.text || '').trim())) { const CT = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery']; return CT.filter(t => g.you.graveyard.some(o => o.def.types.has(t) || (t === 'kindred' && o.def.types.has('tribal')))).length; }
+  // c5c34c (Grand Warlord Radha "Whenever one or more creatures you control attack, add that much mana"): the creatures of yours
+  // attacking as it resolves
+  if (n && n.kind === 'variable' && /^that much mana$/i.test(String(n.formula || '').trim()) && ctx && ctx.evt && ctx.evt.event === 'attack' && ctx.src && /\bwhenever one or more creatures you control attack\b/i.test(String(ctx.src.def && ctx.src.def.text || ''))) return g.bf.filter(o => o.zone === 'battlefield' && o.attacking && !(g.isForeign && g.isForeign(o)) && g.isCreature(o)).length;
+  // c5c34c (Pit of Offerings "Add one mana of any of the exiled cards' colors"): the data files the colour words as the amount; one
+  // mana (the colours: read/add_mana.js 'imprinted')
+  if (n && n.kind === 'variable' && /^any of the exiled cards'? colou?rs$/i.test(String(n.formula || '').trim())) return 1;
+  // c5c34c (By Invitation Only "Choose a number between 0 and 13. Each player sacrifices that many creatures"): the number chosen as
+  // the spell resolved (effects.js runList ctx.chosenNumber, read/choose.js spellChoice)
+  if (n && n.kind === 'variable' && /^a number between \d+ and \d+$/i.test(String(n.formula || '').trim())) { const c = ctx && ctx.chosenNumber != null ? ctx.chosenNumber : ctx && ctx.src && ctx.src.chosenNumber; if (c != null) return c; }
   if (n && n.kind === 'count' && n.of && /^cards? you put on top of your library$/i.test(String(n.of.text || '').trim())) return ctx && ctx.keptTop != null ? ctx.keptTop : null;
   // P13 (read/destroy.js): "for each creature [you controlled that was] destroyed this way": what the destroy really destroyed
   if (n && n.kind === 'destroyed_way') {
@@ -2741,6 +2813,9 @@ function evalRd(g, rd, ctx, src) {
     }   // e3 (Musician): the grant's own check (effects.js grant_ability onlyNew)   // e3 (Meddle): the retarget step's own (effects.js crOnly: only such a spell, only to a creature)   // c5c34c (Mavinda: the rider is the cast's, Game#spellCost gyTaxUnlessOwn)
     case 'exiled_way_n': return !!ctx && (ctx.exiledWayN || 0) >= rd.n;   // c5c34c (Portent of Calamity)
     case 'exiled_n': { if (!src) return undefined; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src).length >= rd.n; }
+    // c5c34c (Animate Artifact "As long as enchanted artifact isn't a creature, it's an artifact creature …"): judged on the host's own
+    // printed types, not on what this effect makes it (else it would switch itself off)
+    case 'host_noncr': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const d0 = h.shape ? h.shape.def0 : h.def; return !(d0.types && d0.types.has && d0.types.has('creature')); }
     case 'host_tapped': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; return rd.neg ? !h.tapped : !!h.tapped; }
     case 'top_colour': { const c = g.you.library[0]; return !!c && (c.def.colors || []).includes(rd.c); }
     case 'self_equipped': return src ? (src.home || g).bf.some(o => o.attachedTo === src && o.def.isEquipment) : undefined;
@@ -3134,7 +3209,8 @@ function evalRd(g, rd, ctx, src) {
       return gy.slice(i + 1).filter(o => !rd.aboveKind || o.def.isCreature).length >= rd.above;
     }
     case 'cast_way': return !!(ctx && ctx.castWayDid) && (!rd.type || (ctx.castWayObjs || []).some(o => o.def.types.has(rd.type)));   // (T326: "a creature spell": ctx.castWayObjs)   // T301: "If you cast a spell this way" after a cast-now (read/play_from_zone.js castWayBranch)
-    case 'did': return rd.neg ? !(ctx && ctx.prevDid) : !!(ctx && ctx.prevDid);
+    case 'did': if (rd.who === 'they' && ctx && ctx.taxPaid !== undefined) return rd.neg ? !ctx.taxPaid : !!ctx.taxPaid;   // (c5c34c: after an opponent's "unless … pays": they paid it)
+      return rd.neg ? !(ctx && ctx.prevDid) : !!(ctx && ctx.prevDid);
     case 'that_gy_empty': { const o = ((ctx && ctx.last) || [])[0]; if (!o || o.zone !== 'exile') return null; const T = g.table, h = (T ? T.games : [g]).find(x => x.you.exile.includes(o)); return h ? h.you.graveyard.length === 0 : null; }   // T326 (read/branch.js, Nezumi Graverobber)
     case 'cant_sac': return !(ctx && ((ctx.sacrificedAll && ctx.sacrificedAll.length) || ctx.sacrificed));   // T326 (read/branch.js, Xathrid Demon)
     case 'otherwise': return !(ctx && ctx.prevDid);
@@ -3159,6 +3235,7 @@ function evalRd(g, rd, ctx, src) {
       if (!rec) return ctx.prevDid === false ? false : undefined;   // the step did nothing; no record at all: unread at use
       const RDI = require('./read/discard');
       if (rd.v === 'countered_ab') return rec.some(o => !!o && !!o.def);
+      if (rd.self) { const s = src || ctx.src; return !!s && rec.includes(s); }   // t326 (Cosmic Horror: "if this creature is destroyed this way")
       // P33h: "a creature you controlled [or a token] was destroyed this way": its controller as it was destroyed (603.10a)
       if (rd.yours) return rec.some(o => !!o && !!o.def && ((rd.orToken && o.isToken) || ((ctx.diedCtl && ctx.diedCtl.get(o)) || o.home || o.controller) === g) && (rd.orToken && o.isToken ? true : RDI.fits(o, rd.kind)));
       if (rd.min) return rec.filter(o => !!o && !!o.def && (!rd.card || !o.isToken) && RDI.fits(o, rd.kind)).length >= rd.min;   // T326 (Long Rest): "eight or more cards"
@@ -3323,7 +3400,10 @@ function evalRd(g, rd, ctx, src) {
         case 'cast_names': return rd.names.every(n => (g.you.castLog || []).some(e => e.def && String(e.def.name || '').toLowerCase() === n));   // trip3 (Sift Through Sands)
         case 'token': return (g.tokensThisTurn || 0) > 0;
         // P33: bloodthirst's record of damage to each opponent this turn (Game#oppDamagedThisTurn); a creature's (o.hurtKey)
-        case 'opp_dealt': { const r = g.oppDamagedThisTurn(); return rd.neg ? !r : r; }
+        case 'opp_dealt': {
+          // (c5 Antagonism, rd.their: "one of their opponents": the player the event is about, at a table)
+          const ev = ctx && ctx.evt, h = !rd.their ? g : ev && ev.controller === 'opp' ? (ev.opp && ev.opp.game) || null : g; if (!h) return null;
+          const r = h.oppDamagedThisTurn(); return rd.neg ? !r : r; }
         case 'devoured': { const o = src || (ctx && ctx.obj); return !!o && (o.devoured || []).some(x => x.def && (x.def.types && x.def.types.has(rd.kind) || (x.def.subLc || []).includes(rd.kind))); }   // c5 (Hellkite Hatchling)
         case 'not_cleaved': return !(src && src.def && src.def.cleaved);   // c5 (Inspired Idea)
         case 'hurt': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; const r = o.hurtKey === g.dmgKey(); return rd.neg ? !r : r; }
@@ -3598,7 +3678,7 @@ function evalRd(g, rd, ctx, src) {
       return h.you.hand.length >= rd.n;
     }
     case 'all_life': return (g.table ? g.table.games : [g]).filter(h => !h.dead).every(h => h.you.life <= rd.n);
-    case 'bf_count': { const ev = rd.otherEvt ? ctx && ctx.evt && ctx.evt.obj : null; const n = (g.table ? g.table.games : [g]).filter(h => !h.dead).reduce((k, h) => k + h.bf.filter(o => !(ev && o === ev) && (rd.sub ? hasSub(h, o, rd.sub) : rd.what === 'creature' ? h.isCreature(o) : rd.what === 'permanent' ? true : rd.what === 'nonland' ? !o.def.types.has('land') : o.def.types.has(rd.what))).length, 0); return CMP[rd.cmp](n, rd.n); }
+    case 'bf_count': { const ev = rd.otherEvt ? ctx && ctx.evt && ctx.evt.obj : null; const n = (g.table ? g.table.games : [g]).filter(h => !h.dead).reduce((k, h) => k + h.bf.filter(o => !(ev && o === ev) && (!rd.tok || o.isToken) && (rd.sub ? hasSub(h, o, rd.sub) : rd.what === 'creature' ? h.isCreature(o) : rd.what === 'permanent' ? true : rd.what === 'nonland' ? !o.def.types.has('land') : o.def.types.has(rd.what))).length, 0); return CMP[rd.cmp](n, rd.n); }
     case 'opp_multi': return g.livingOpps().some(p => p.game && p.game.bf.some(o => (o.def.colors || []).length > 1));   // c5c34c (Ghostfire Slice)
     case 'opp_none': return g.livingOpps().every(p => !p.game || !p.game.bf.some(o => rd.what === 'creature' ? p.game.isCreature(o) : o.def.types.has(rd.what)));
     case 'opps_count': return g.livingOpps().reduce((k, p) => k + (p.game ? p.game.bf.filter(o => rd.what === 'creature' ? p.game.isCreature(o) : rd.what === 'permanent' || o.def.types.has(rd.what)).length : 0), 0) >= rd.n;   // T312
@@ -3680,6 +3760,15 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'same_name': { const m = new Map(); for (const o of g.bf) if (o.def.types.has(rd.type)) m.set(o.def.name, (m.get(o.def.name) || 0) + 1); return [...m.values()].some(v => v >= rd.n); }
     case 'life_half': return g.you.life <= Math.floor(STARTING_LIFE / 2);   // 40 in Commander: 20 or less
+    case 'it_attacked': {   // c5 (Aggression): "if it didn't attack this turn"
+      const o = src && src.def && src.def.isAura && src.attachedTo ? src.attachedTo : itOf(g, ctx, src); if (!o) return undefined;
+      const h = o.home || g, r = o.attackedKey != null && o.attackedKey === h.turnKey; return rd.neg ? !r : r;
+    }
+    case 'named_ctl': return g.bf.some(o => !o.phasedOut && rd.names.some(n => String(o.def.name || '').toLowerCase() === n || String(o.def.frontName || '').toLowerCase() === n));   // c5 (Liu Bei, Lord of Shu)
+    case 'it_alone': {   // c5 (Skulking Killer): "if that opponent controls no other creatures": the target's controller, other than it
+      const o = itOf(g, ctx, src); if (!o || o.zone !== 'battlefield') return o ? false : undefined;
+      const h = o.home || g; return !h.bf.some(x => x !== o && !x.phasedOut && h.isCreature(x));
+    }
     case 'ctl': {
       const o = itOf(g, ctx, src); if (!o) return undefined;
       if (!rd.was && o.zone !== 'battlefield') return false;

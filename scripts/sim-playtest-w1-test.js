@@ -515,8 +515,8 @@ console.log('Printed on a back face (Moonrage Brute: Ward—Pay 3 life); the dec
   const { buildDef } = require('../engine2/sim/cards');
   const d = buildDef(row('Brutal Cathar // Moonrage Brute'));
   check('front: no ward; back: Ward—Pay 3 life', !W.printed(d).length && d.backDef && W.printed(d.backDef).map(w => w.text).join() === 'Pay 3 life');
-  check('Nowhere to Run: "Ward abilities of those creatures don\'t trigger" recorded', W.audit(buildDef(row('Nowhere to Run'))).some(r => /not read/.test(r)));
-  check('Shay Cormac: losing ward recorded', W.audit(buildDef(row('Shay Cormac'))).some(r => /not read/.test(r)));
+  check('Nowhere to Run: "Ward abilities of those creatures don\'t trigger" read (no_ward, ward.js trigger; c5 rescan-0930 row)', !W.audit(buildDef(row('Nowhere to Run'))).length, W.audit(buildDef(row('Nowhere to Run'))));
+  check('Shay Cormac: losing ward read (lose:ward, instances() finds none; c5 rescan-0930 row)', !W.audit(buildDef(row('Shay Cormac'))).length, W.audit(buildDef(row('Shay Cormac'))));
 }
 
 console.log('The AI weighs ward when it chooses a target');

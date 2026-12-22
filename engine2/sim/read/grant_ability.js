@@ -852,7 +852,7 @@ function formOf(a, e, def) {
   // T292 (611.2a): with no duration words in the ability ("This creature loses defender."), for good (rd.lasting)
   // T326 batch 11 (Surge Engine: '{U}: This creature loses defender and gains "This creature can't be blocked."'): the permanent's
   // own, as the unblockable flag (Game#continuous), for good with no duration words (611.2a), else until end of turn
-  if (/^this creature can'?t be blocked\.?$/.test(lc(quoted(text)).trim()) && a && (a.kind === 'activated' || a.kind === 'triggered') && (!obj || (obj.or_self && !obj.types && !obj.text)) && !e.condition && (!gr || gr.kind === 'static'))
+  if (/^this creature can'?t be blocked\.?$/.test(lc(quoted(text)).trim()) && a && (a.kind === 'activated' || a.kind === 'triggered') && (!obj || (obj.or_self && !obj.types && !obj.text)) && (!e.condition || /^unless (?:they|that player|that opponent|defending player) sacrifices? (?:a|an|one) [a-z]+ of their choice$/i.test(String(e.condition.text || '').trim())) && (!gr || gr.kind === 'static'))   // (c5c34c, Ogre Marauder: effects.js runList asks the other_sac first)
     return Object.assign({ form: 'gain_self', kws: ['unblockable'] }, e.duration === 'permanent' || require('./grant_keyword').lasting(e, a) ? { lasting: true } : {});
   { const lm = /^(?:this creature|it) loses ([a-z ]+?)( until end of turn)?\.?$/.exec(lc(text).trim());
     if (lm && (lm[2] || require('./grant_keyword').lasting(e, a)) && (!obj || (obj.or_self && !obj.types && !obj.text)) && !e.condition && !gr && require('../cards').KEYWORDS_MODELLED.has(lm[1])) return Object.assign({ form: 'lose_self', kws: [lm[1]] }, lm[2] ? {} : { lasting: true }); }

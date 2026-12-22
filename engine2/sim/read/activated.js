@@ -633,6 +633,13 @@ function readWith(a, line, selfName) {
   const tm = timing(line, a.activation_limit);
   rd.t = tm.t;
   if (tm.unread) bad.push(tm.unread);
+  // c5c34c (Hakim, Loreweaver: "Activate only … if Hakim isn't enchanted"): the card's own name (full or short) in a condition is
+  // this creature (the clause was lowercased above, so the condition reader cannot tell it is a name)
+  if (selfName && rd.t.conds.length) {
+    const full = String(selfName || '').split(' // ')[0].toLowerCase(), short = full.split(',')[0].trim();
+    const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (short) { const re = new RegExp('^if (?:' + esc(full) + '|' + esc(short) + ') (?=is |isn\'t )'); rd.t.conds = rd.t.conds.map(c => c.replace(re, 'if this creature ')); }
+  }
   if (rd.boast) rd.t.onceTurn = true;
   // T15: forecast (702.57b): "Activate only during your upkeep and only once each turn" is the keyword's own rule (the reminder
   // may be missing from the data's text)
