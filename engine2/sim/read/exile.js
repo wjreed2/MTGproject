@@ -789,6 +789,12 @@ function classify(e, rd, w, at, def, a) {
     // with the same name as that permanent until this enchantment leaves the battlefield": the same, the opponents' only, every one
     // back when it leaves (effects.js exile: the until path exiles the others too, so they are its exileUntil)
     if (/^exile target nonland permanent an opponent controls and all other nonland permanents your opponents control with the same name as that permanent until (?:this enchantment|~) leaves the battlefield$/.test(w) && rd.until === 'leaves' && !f.all) return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: true, thatPlayer: false, xTargets: false, sameName: 'opps', sameKind: 'nonland' });
+    // trip3 (Deputy of Detention): "exile target nonland permanent an opponent controls and all other nonland permanents that player
+    // controls with the same name as that permanent until this creature leaves the battlefield", filed as two effects: the first
+    // does it all (that player's only, every one back when it leaves); the tail is its
+    { const DEP = /\bexile target nonland permanent an opponent controls and all other nonland permanents that player controls with the same name as that permanent until (?:this creature|~) leaves the battlefield\b/;
+      if (w === 'exile target nonland permanent an opponent controls' && DEP.test(at) && !f.all) { rd.until = 'leaves'; return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: true, thatPlayer: false, xTargets: false, sameName: 'that_ctl', sameKind: 'nonland' }); }
+      if (/^and all other nonland permanents that player controls with the same name as that permanent until (?:this creature|~) leaves the battlefield$/.test(w) && DEP.test(at)) return set('by', { by: 'exile' }); }
     if (/^(?:you may )?exile target [^.]* and all other\b/.test(w)) { rd.unread = w; return set('unread'); } }
   // T323: "Exile enchanted creature and all Auras attached to it" (Flickerform): the host of this Aura and every Aura on it,
   // this one too (effects.js exile 'host_auras'); ctx.last = the host ("that card"), ctx.exiled = every card exiled this way

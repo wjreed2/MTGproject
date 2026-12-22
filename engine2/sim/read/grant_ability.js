@@ -1174,6 +1174,9 @@ function read(e, a, def, where) {
   a = a || {};
   const key = String(e.text || '') + '|' + String(a.text || '').length + '|' + (where || '') + '|' + ((def && def.name) || '');
   if (e.rd && (e.rd.key === key || !where || e.rd.by === 'copy_spell' || e.rd.by === 'play_from_zone')) return e.rd;   // (a copy's own words: read/copy_spell.js; T326 a cast-now's: read/play_from_zone.js castWayBranch)
+  // trip3 (Volcano Hellion): "This creature has echo {X}, where X is your life total": cards.js keywordTriggers gives the echo trigger
+  if (/^this creature has echo \{x\}, where x is your life total\.?$/.test(lc(a.text || '').trim())) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) {} }
+    const rd = { key, standing: false, st: null, form: 'by', by: 'echo', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // T326 (Bewitching Leechcraft): the untap rule the host gets is Game#untapStep's (read/restriction.js untapPayEnch); its quoted parts too
   if (UNTAP_PAY.test(lc(a.text || '').trim())) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
     const rd = { key, standing: false, st: null, form: 'by', by: 'untap_pay', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }

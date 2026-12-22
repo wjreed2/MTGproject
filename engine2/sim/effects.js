@@ -449,10 +449,15 @@ function removeFromCombat(g, o) {
   g.note(`    ${o.def.name} is removed from combat`);
 }
 function hexBars(g, o) { return (o.home || g).hasKw(o, 'hexproof') && !(g.table && g.table.hexOk(g, o)); }
+function gyShrouded(g, x) {
+  return (g.table ? g.table.games : [g]).some(h => !h.eliminated && h.continuous().some(ce => ce.e && ce.e.op === 'grant_keyword' && ce.e.keyword === 'shroud' && ce.filter && ce.filter.zone === 'graveyard' && F.matches(h, ce.filter, x, ce.src)));
+}
 function legalTarget(g, x, ctx) {
   if (x && x.kind) return !!g.table && g.table.stack.indexOf(x) >= 0;                // a spell on the stack
   if (ctx && ctx.pickMoves && ctx.pickMoves.has(x) && (x.moves || 0) !== ctx.pickMoves.get(x)) return false;                            // it changed zones since it was chosen (400.7)
-  if (x && PICK_ZONE.has(x) && x.zone !== 'battlefield') return x.zone === PICK_ZONE.get(x);   // a card in a graveyard: still there
+  // a card in a graveyard: still there (trip3 Dennick, Pious Apprentice: "Cards in graveyards can't be the targets of spells or abilities":
+  // a static's shroud for graveyard cards, from any player's permanent; Game#chars gives a card in a graveyard no continuous effects)
+  if (x && PICK_ZONE.has(x) && x.zone !== 'battlefield') return x.zone === PICK_ZONE.get(x) && !(x.zone === 'graveyard' && gyShrouded(g, x));
   if (!x || x.zone !== 'battlefield') return false;
   if (ctx && ctx.flashYours && g.isForeign(x)) return false;   // e2 (Flash Photography): cast at instant speed only by targeting a permanent you control
   if (ctx && hexFromBlocks(g, x, ctx.src)) return false;
@@ -1888,6 +1893,12 @@ function ownTargets(g, e, ctx, opts) {
   if (f && f.all && /^those creatures$/i.test(String(f.text || '').trim()) && ctx.trigger && tr && tr.a && tr.a.trigger && tr.a.trigger.event === 'attack' && ctx.src) {
     const TA = require('./read/trigger_attack'), L = TA.attackersAtOpps(g, TA.read(tr, ctx.src.def), ctx.evt);
     if (L) return untargeted(L.filter(o => (o.home || g).isCreature(o))); } }
+  // trip3 (Vulture, Feathered Fiend): "whenever one or more creatures you control with flying deal combat damage to a player, put a
+  // +1/+1 counter on each of those creatures": the sources of the damage records that set it off (damage-events.js evt.records)
+  { const tr = ctx.rec || ctx.triggerRec;
+  if (f && /^(?:each of )?those creatures$/i.test(String(f.text || '').trim()) && ctx.trigger && tr && tr.a && tr.a.trigger && tr.a.trigger.event === 'deal_combat_damage' && ctx.evt && (Array.isArray(ctx.evt.records) || ctx.evt.obj)) {
+    const L = Array.isArray(ctx.evt.records) ? [...new Set(ctx.evt.records.map(r => r.src).filter(Boolean))] : [ctx.evt.obj];
+    return untargeted(L.filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o))); } }
   if (f && f.controller === 'opp') return [];
   // "They gain first strike" / "attacking creatures get…" with no "target": every one of them.
   const everyOne = f && !f.all && !isBolster(e) && !(e.target && e.target.n_targets) && !/\btarget\b/i.test(e.text || '') && (/^(they|those creatures)\b/i.test((e.text || '').trim()) || (/\bcreatures\b/i.test(f.text || '') && !/\btarget\b/i.test(f.text || '')));
@@ -4097,11 +4108,13 @@ const OPS = {
     // "… until this <permanent> leaves the battlefield" (610.3): back under its owner's control (a card from a hand, to that
     // hand) when the source leaves; at once if it has already left.
     const games = g.table ? g.table.games : [g], before = games.map(h => new Set(h.you.exile));
+    // trip3 (Deputy of Detention, rd.sameName 'that_ctl'): the target's controller, as it is chosen, before it leaves
+    const thatCtl = rd.sameName === 'that_ctl' ? (() => { const t0 = ctx.picked && (ctx.picked.get(e) || [])[0]; return t0 && t0.def ? games.find(h => h.bf.includes(t0)) || null : null; })() : null;
     const did = exileBy(g, e, ctx, rd);
     // T326 (Banishment, rd.sameName 'opps'): every other nonland permanent its opponents control with the target's name, exiled here
-    // so they come back with it
-    if (rd.sameName === 'opps' && ctx.removed && ctx.removed.def) { const ref = ctx.removed, nm = ref.def.name;
-      const others = games.filter(h => h !== g && !h.eliminated).flatMap(h => h.bf.filter(o => o !== ref && o.zone === 'battlefield' && !o.phasedOut && o.def.name === nm && !o.def.isLand).map(o => [h, o]));
+    // so they come back with it ('that_ctl': that player's only)
+    if ((rd.sameName === 'opps' || (rd.sameName === 'that_ctl' && thatCtl)) && ctx.removed && ctx.removed.def) { const ref = ctx.removed, nm = ref.def.name;
+      const others = games.filter(h => (rd.sameName === 'that_ctl' ? h === thatCtl : h !== g) && !h.eliminated).flatMap(h => h.bf.filter(o => o !== ref && o.zone === 'battlefield' && !o.phasedOut && o.def.name === nm && !o.def.isLand).map(o => [h, o]));
       for (const [h, o] of others) { h.move(o, 'exile'); (ctx.removedAll = ctx.removedAll || []).push(o); }
       if (others.length) g.note(`    every other ${nm} is exiled too: ${others.length}`); }
     const taken = [];
@@ -12746,6 +12759,20 @@ const OPS = {
       return did;
     }
     // Tempting offer: "For each opponent who searches a library this way, …" — those who took the offer (search_library).
+    // trip3 (Mercadia's Downfall): "Each attacking creature gets +1/+0 until end of turn for each nonbasic land defending player
+    // controls": per attacker, the nonbasic lands of the player it attacks (o.defending, this turn's)
+    { const s0 = (e.sub || [])[0], ob = s0 && s0.target && s0.target.object;
+      if (e.n && e.n.of && /^nonbasic lands? defending player controls$/i.test(String(e.n.of.text || '').trim()) && (e.sub || []).length === 1 && s0.op === 'pump' && s0.pump && ob && ob.all && /^attacking$/i.test(String(ob.text || '').trim())) {
+        if (ctx.announcing) return false;
+        const T = g.table, now = T ? T.turnId() : null; let any = false;
+        for (const h of (T ? T.games : [g])) for (const o of h.bf) {
+          if (!o.attacking || !h.isCreature(o)) continue;
+          const d = o.defending && o.defending.turn === now ? o.defending.game : null; if (!d) continue;
+          const k = d.bf.filter(x => x.def.isLand && !x.def.supertypes.has('basic')).length; if (!k) continue;
+          h.addMod(o, { p: k * (s0.pump.p || 0), t: k * (s0.pump.t || 0), until: 'eot' }); g.note(`    ${o.def.name} gets +${k * (s0.pump.p || 0)}/+${k * (s0.pump.t || 0)} (${k} nonbasic land${k === 1 ? '' : 's'})`); any = true;
+        }
+        return any;
+      } }
     let n = rd.form === 'tempted' ? (ctx.tempted || 0) : rd.among ? null : rd.drawnWay || rd.removedWay ? null : F.quantity(g, e.n, ctx, 1);
     if (rd.drawnWay) { if (ctx.announcing) return false; n = ctx.drawnWay || 0; }   // T309: the cards the draw before it drew (Read the Runes)
     if (rd.removedWay) { if (ctx.announcing) return false; n = ctx.removedCounters || 0; }   // T326 batch K: the counters the removal before it removed (Delaying Shield)
@@ -16697,7 +16724,8 @@ function pickLooked(g, e, rd, ctx) {
       && (!(rd.find && rd.find.sameNamePerm) || (g.table ? g.table.games : [g]).some(h => !h.eliminated && h.bf.some(p => p.def && p.def.name === o.def.name)))   // T326 (read/search_library.js sameNamePerm, Mitotic Manipulation)
       && (!(rd.find && rd.find.nameOf === 'chosen') || (o.frontDef || o.def).name === (ctx.chosenName || (ctx.src && ctx.src.chosenName) || null))   // trip3 (Tamiyo, Collector of Tales): "all cards with the chosen name from among them"
       && (!rd.shareEvt || (!!shareE && (o.def.changeling || (ctx.evt.obj.def && ctx.evt.obj.def.changeling && (o.def.subLc || []).length > 0) || (o.def.subLc || []).some(t => shareE.has(t))))));   // T245 (Conjurer's Mantle)
-    const n = rd.n === 'all' ? cands.length : rd.n;
+    // (trip3 Kayla's Reconstruction: "put up to X … from among them": the X paid)
+    const n = rd.n === 'all' ? cands.length : rd.n === 'x' ? Math.max(0, F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : rd.n;
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'pick: how many');
     const must = rd.may || rd.upTo ? 0 : Math.min(n, cands.length);
     if (rd.find && rd.find.each) {
@@ -20576,6 +20604,9 @@ function refQty(e, ctx) {
   const m = new RegExp('^' + T + '(?: plus ' + T + ')?$').exec(f);
   const o = (ctx.last && ctx.last[0]) || ctx.removed || null;
   if (m && !o && ctx.revealNone) return 0;      // P45: the reveal before found no card (an empty library): "its mana value" is 0
+  // trip3 (Exile: "Exile target nonwhite attacking creature. You gain life equal to its toughness"): a phantom run (the pilot
+  // weighing the spell with no target picked) has no "it": no life, not a gap
+  if (m && !o && ctx.phantom) return 0;
   if (!m || !o) return null;
   const one = k => {
     if (k === 'mana value') return o.def.mv;

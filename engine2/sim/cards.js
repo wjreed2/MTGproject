@@ -2842,6 +2842,10 @@ function keywordTriggers(def) {
     else
     add('upkeep', null, 'Echo', (g, ctx) => !ctx.src.echoDone && ctx.src.zone === 'battlefield', (g, ctx) => { ctx.src.echoDone = true; payOrSacrifice(g, ctx.src, cost, 'echo'); });
   }
+  // trip3 (Volcano Hellion): "This creature has echo {X}, where X is your life total" (a static, not the keyword): echo whose cost is
+  // reckoned as the upkeep trigger resolves (read/grant_ability.js: the static's own grant is this)
+  if (!kw.has('echo') && (def.statics || []).some(r => r && r.a && /^this creature has echo \{x\}, where x is your life total\.?$/i.test(String(r.a.text || '').trim())))
+    add('upkeep', null, 'Echo', (g, ctx) => !ctx.src.echoDone && ctx.src.zone === 'battlefield', (g, ctx) => { ctx.src.echoDone = true; payOrSacrifice(g, ctx.src, parseCost('{' + Math.max(0, g.you.life | 0) + '}'), 'echo'); });
   // Modular N (702.43a): enters with N +1/+1 counters (Game#move); "When this permanent is put into a graveyard from the
   // battlefield, you may put a +1/+1 counter on target artifact creature for each +1/+1 counter on this permanent" —
   // a real targeted trigger (effects.js OPS.modular). Modular—Sunburst is not read: Game#audit leaves it blocking.
