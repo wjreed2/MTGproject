@@ -3484,6 +3484,16 @@ row('Balancing Act: everyone keeps two permanents (op2 has two) and one card in 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Gloom Sower blocked by op\'s Hill Giant: op loses 2, I gain 2, op2 untouched', () => {
+  const H = mk({ me: ['Gloom Sower'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  const gs = H.put('me:Gloom Sower'); gs.sick = false; H.put('op:Hill Giant'); H.settle();
+  const l = [g.you.life, og.you.life, o2.you.life];
+  H.turn('me', { attack: [['me:Gloom Sower', 'op']], blocks: { 'op:Hill Giant': 'me:Gloom Sower' } });
+  const d = [g.you.life - l[0], og.you.life - l[1], o2.you.life - l[2]].join();
+  check('+2, -2, 0', d === '2,-2,0', [d, H.log(/block|life/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

@@ -145,6 +145,9 @@ function eventPlayer(a, e) {
   // trip3 (Flameblade Angel): "deal 1 damage to that source's controller": the controller of the event's source (read/damage.js
   // player 'src_ctl'), no target. Proven: scripts/sim-part-trip3-test.js.
   if (e && e.op === 'damage' && /\bto that source's controller\b/.test(String(e.text || '').toLowerCase()) && (() => { try { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'damage')).read(JSON.parse(JSON.stringify(e)), a, {}); return !!rd && !rd.unread && rd.player === 'src_ctl'; } catch (_) { return false; } })()) return true;
+  // e3 (Gloom Sower): "Whenever this creature becomes blocked by a creature, that creature's controller loses 2 life and you gain 2
+  // life": the blocker's controller (effects.js drain who 'controller' of the event's creature), no target. Proven: scripts/sim-part-trip3-test.js.
+  if (e && e.op === 'drain' && /^whenever this creature becomes blocked by a creature, that creature's controller loses \d+ life and you gain \d+ life\.?$/.test(String(a.text || '').toLowerCase().trim()) && a.trigger.event === 'becomes_blocked') return true;
   const bodyOf = t => unquote(String(t || '')).toLowerCase().replace(/^[^—]*—\s*(?=when|whenever|at\b)/, '').replace(/^(?:when|whenever|at)\b[^,]*,\s*/, '');
   const body = bodyOf((e && e.text) || a.text), all = bodyOf(a.text);   // the effect's clause; the whole ability after its head
   // T202: an effect's OWN words "… to defending player" (Iron Mastiff's d20 rows: "10—19 | … to defending player", "20 | … to
