@@ -1819,6 +1819,7 @@ function ownAmount(g, r, ctx) {
   // else the one it was cast as (the same reading as 'room_door_names')
   if (r.t26 && r.count === 'unlockedDoors') return g.bf.filter(o => o.def && !o.phasedOut && (o.def.isRoom || (o.unlocked && o.frontDef && o.frontDef.isRoom))).reduce((n, o) => n + (o.unlocked ? 2 : 1), 0);
   if (r.t26 && r.count === 'pairSpent') { const o = ctx && ctx.src; return o && o.wasCast && Array.isArray(o.spentAs) ? Math.floor(o.spentAs.filter(c => c === r.colour).length / 2) : 0; }   // c5 (Bladecoil Serpent: read/amount.js)
+  if (r.t26 && r.count === 'subSpent') { const o = ctx && ctx.src; return o && o.wasCast ? (o.manaFromSub || {})[r.sub] || 0 : 0; }   // c5 (Bat Colony: read/amount.js)
   if (r.t26 && r.count === 'treasureSpent') { const o = ctx && ctx.src; return o && o.wasCast ? o.treasureMana || 0 : 0; }   // e2 (Marut: read/amount.js)
   if (r.t26 && r.count === 'snowSpent') { const o = ctx && ctx.src; return o && o.spentSnow ? o.spentSnow.length : 0; }
   // T22 (read/amount.js t22 families)
@@ -2037,6 +2038,14 @@ function carried(ctx) {
     const evs = ev.batch && Array.isArray(ev.batch.events) ? ev.batch.events.filter(x => x && x.event === tr.event && x.obj) : [{ obj: ev.obj }];
     const fit = evs.filter(x => (!g || matches(x.obj.home || g, f, x.obj, ctx.src)) && !(non && (non[1] === 'land' ? x.obj.def.isLand : x.obj.def.types.has(non[1].toLowerCase()))));
     return Math.max(fit.length, 1);
+  }
+  // c5 (The Ur-Sphinx "Whenever one or more Sphinxes you control attack, each player mills that many cards"): the attacking creatures
+  // of yours the head names, as it resolves
+  if (ev && tr && tr.event === 'attack' && ctx.src && /^whenever one or more [a-z ]+ you control attack\b/i.test(String(rec.a.text || '').trim())) {
+    const g = ctx.src.home || (ev.obj && ev.obj.home); if (!g || !g.combat) return null;
+    const f = Object.assign({}, tr.subject || {}, { text: null, controller: null, all: null });
+    const at = ((g.combat.declared || g.combat.attackers) || []).filter(o => o.zone === 'battlefield' && o.attacking && (o.home || g) === g && matches(g, f, o, ctx.src));
+    return Math.max(at.length, 1);
   }
   return null;
 }

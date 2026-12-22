@@ -19727,6 +19727,22 @@ function castNow(g, e, ctx, rd, ff) {
       return k > 0;
     }
     case 'gy': {
+      // c5 (The Ur-Sphinx "each player mills that many cards. For each player, you may cast a card that player milled this way without
+      // paying its mana cost"): one card of each player's milled ones (ctx.milledBy), the AI's best spell; another player's through a
+      // stand-in (Game#borrow), put back when not cast
+      if (rd.free && ctx.milledBy && ctx.milledBy.size && /\ba card that player milled this way\b/i.test(String(rd.words || ''))) {
+        let n = 0;
+        for (const xs of ctx.milledBy.values()) {
+          const cs = (xs || []).filter(o => o && o.zone === 'graveyard' && !o.def.isLand && F.matches(o.home || g, ff, o, ctx.src));
+          const o = cs.slice().sort((a, b) => g.pilot.priority(g, b) - g.pilot.priority(g, a) || (b.def.mv || 0) - (a.def.mv || 0))[0];
+          if (!o) continue;
+          if (!o.home || o.home === g) { n += castFreeNow(g, [o], 1, { force: true }) > 0 ? 1 : 0; continue; }
+          const h = o.home, p = g.borrow(h, o, 'quiet'); if (!p) continue;
+          g.note(`    ${o.def.name} from ${h.name}'s graveyard`);
+          const k = castFreeNow(g, [p], 1, { force: true }); if (!(k > 0)) unborrow(g, p); else n++;
+        }
+        return n > 0;
+      }
       // "You may cast target instant or sorcery card … from your graveyard without paying its mana cost. If that card would
       // be put into your graveyard, exile it instead."
       const pw = rd.pwCap && ctx.src ? g.chars(ctx.src).power : null;

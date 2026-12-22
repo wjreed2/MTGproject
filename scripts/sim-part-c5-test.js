@@ -8716,5 +8716,37 @@ row("Nowhere to Run: its ETB -3/-3 may target op's hexproof Gladecover Scout; op
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Bat Colony (c5c34c scan-1345 top 25k: \"for each mana from a <Sub> spent to cast it\" filed as a count)");
+row("Bat Colony: paid with two Hidden Necropolis (Caves) and a Plains: two 1/1 flying Bats; a Cave entering puts a +1/+1 counter on Grizzly Bears", () => {
+  const H = mk({ me: ['Bat Colony', 'Hidden Necropolis x3', 'Plains x3', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me5(H, g);
+  const cs = [0, 1].map(() => H.put('me:Hidden Necropolis')); H.put('me:Plains'); const gb = H.put('me:Grizzly Bears'); H.settle(); for (const o of g.bf) o.tapped = false;
+  const bc = H.put('me:Bat Colony', 'hand'), info = g.castable(bc); check('castable from the three lands', !!info); if (info) g.cast(bc, info); H.settle();
+  const bats = g.bf.filter(o => o.def.name === 'Bat');
+  check('both Caves tapped; two Bats with flying', cs.every(c => c.tapped) && bats.length === 2 && bats.every(b => g.hasKw(b, 'flying')), [cs.map(c => c.tapped), bats.length]);
+  H.put('me:Hidden Necropolis'); H.settle();
+  check('a Cave enters: a +1/+1 counter on a creature of mine', ((gb.counters || {})['+1/+1'] || 0) + bats.reduce((q, b) => q + ((b.counters || {})['+1/+1'] || 0), 0) === 1, [gb.counters, bats.map(b => b.counters)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Bat Colony: paid with Plains only: no Bats", () => {
+  const H = mk({ me: ['Bat Colony', 'Plains x3'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me5(H, g);
+  for (let i = 0; i < 3; i++) H.put('me:Plains'); H.settle();
+  const bc = H.put('me:Bat Colony', 'hand'), info = g.castable(bc); if (info) g.cast(bc, info); H.settle();
+  check('Bat Colony in play; no Bats', bc.zone === 'battlefield' && !g.bf.some(o => o.def.name === 'Bat'), bc.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("The Ur-Sphinx (c5c34c scan-1345 top 25k: \"that many\" of a one-or-more attack trigger; a card each player milled this way, cast free)");
+row("The Ur-Sphinx: it and Sphinx of Jwar Isle attack: each player mills two; I cast op's and op2's milled Hill Giants free (one per player)", () => {
+  const H = mk({ me: ['The Ur-Sphinx', 'Sphinx of Jwar Isle', 'Forest x10'], op: ['Hill Giant x10'], op2: ['Hill Giant x10'] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  const s = H.put('me:The Ur-Sphinx'), j = H.put('me:Sphinx of Jwar Isle'); s.sick = false; j.sick = false; H.settle();
+  for (const h of [op, op2]) { const L = h.you.library, gs = L.filter(o => o.def.name === 'Hill Giant').slice(0, 2); for (const c of gs) L.splice(L.indexOf(c), 1); L.unshift(...gs); }
+  const lib0 = [op, op2].map(h => h.you.library.length);
+  H.turn('me', { attack: [['me:The Ur-Sphinx', 'op'], ['me:Sphinx of Jwar Isle', 'op']] });
+  check('op and op2 each milled two', op.you.library.length === lib0[0] - 2 - 1 * 0 && op2.you.library.length === lib0[1] - 2, [lib0, op.you.library.length, op2.you.library.length, H.log(/mills/, 4)]);
+  const mine = g.bf.filter(o => o.def.name === 'Hill Giant');
+  check("two Hill Giants cast free under my control, one of op's and one of op2's", mine.length === 2 && op.you.graveyard.filter(o => o.def.name === 'Hill Giant').length === 1 && op2.you.graveyard.filter(o => o.def.name === 'Hill Giant').length === 1, [mine.length, H.log(/Hill Giant/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

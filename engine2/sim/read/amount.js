@@ -593,6 +593,10 @@ function readOf(n) {
   if (n.kind === 'fixed') return { what: 'fixed', value: n.value == null ? 1 : n.value };
   // e2 (Marut): "for each mana from a Treasure spent to cast it" filed as a count of those words (filter.js treasureSpent)
   if (n.kind === 'count' && n.of && /^mana from a treasure spent to cast (?:it|this creature|this spell)$/i.test(String(n.of.text || '').trim())) return { what: 'count', count: 'treasureSpent', words: n.of.text, t26: true };
+  // c5 (Bat Colony): "for each mana from a Cave spent to cast it" filed as a count of those words: its own payment's units from
+  // permanents of that subtype (Game#cast obj.manaFromSub; filter.js subSpent)
+  { const m = n.kind === 'count' && n.of && /^mana from an? ([a-z]+) spent to cast (?:it|this creature|this spell|this enchantment|this artifact)$/i.exec(String(n.of.text || '').trim());
+    if (m && m[1].toLowerCase() !== 'treasure') return { what: 'count', count: 'subSpent', sub: m[1].toLowerCase(), words: n.of.text, t26: true }; }
   if (n.kind === 'destroyed_way') return n.unread ? { what: 'count', count: 'step', unread: 'destroyed this way' } : { what: 'count', count: 'step', words: 'destroyed this way' };
   if (n.kind === 'x' && !n.formula) return { what: 'x', from: 'paid' };
   // T326: "3, or 5 if you've drawn two or more cards this turn" (Galvanize's damage, its "instead" sentence filed as the amount):
