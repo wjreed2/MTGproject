@@ -62,6 +62,8 @@ function unwrap(s) {
     if ((m = /^(?:twice|double) (.+)$/.exec(s)) && !/^double the number of .*\bcounters?\b/.test(s)) { f.mult *= 2; s = m[1]; continue; }
     if ((m = /^half (.+?),? rounded (up|down)$/.exec(s))) { f.mult *= 0.5; f.round = m[2]; s = m[1]; continue; }
     if ((m = /^triple (.+)$/.exec(s))) { f.mult *= 3; s = m[1]; continue; }
+    // c5 (Clay Champion): "three +1/+1 counters on it for each {G}{G} spent to cast it": N for each pair of that colour
+    if ((m = /^(two|three|four|five|\d+) \+1\/\+1 counters on it (for each \{([wubrg])\}\{\3\} spent to cast (?:it|this creature|this spell))$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     // P35b: "five times X", "two times X" (Crackle with Power, Debt to the Deathless)
     if ((m = /^(two|three|four|five|six|seven|eight|nine|ten|\d+) times (x)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     // T326 (Burn at the Stake): "three times the number of creatures tapped this way" (the cost's taps: filter.js, Game#cast obj.sacAnyDone)
@@ -1116,7 +1118,8 @@ const OWN = [
   r => r.what === 'castMv',   // T6
   r => r.what === 'castMaxMv',   // T326
   r => r.what === 'wayAmt',   // T198 (filter.js ownAmount)
-  r => r.what === 'count' && r.count === 'snowSpent' && !!r.t26,   // T198: the snow mana spent on the spell (filter.js obj.spentSnow)
+  r => r.what === 'count' && r.count === 'snowSpent' && !!r.t26,
+  r => r.what === 'count' && r.count === 'pairSpent' && !!r.t26,   // c5 (Clay Champion, Bladecoil Serpent): each pair of that colour spent on the spell (filter.js obj.spentAs)   // T198: the snow mana spent on the spell (filter.js obj.spentSnow)
   r => r.what === 'endeavor',
   r => r.what === 't274' || !!r.t274,   // T274 (filter.js ownAmount)   // T6 (Reckless Endeavor)
   r => r.what === 'stillExiled',   // T6 (Dragonhawk)

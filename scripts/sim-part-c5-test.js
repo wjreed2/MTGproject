@@ -4186,5 +4186,25 @@ row("Tsabo's Decree at op (hand: Llanowar Elves, Hill Giant; board: Elvish Mysti
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Clay Champion: enters with three +1/+1 counters for each {G}{G} spent; ETB up to two other target creatures you control each get a +1/+1 counter for each {W}{W} spent");
+row("Clay Champion for X=3 paid {G}{G}{G}{G}{W}{W}{C}: six counters on it (8/8); one on each Hill Giant", () => {
+  const H = mk({ me: ['Clay Champion', 'Hill Giant x2', 'Forest x20'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const h1 = H.put('me:Hill Giant'), h2 = H.put('me:Hill Giant'), cc = H.put('me:Clay Champion', 'hand');
+  H.cast('me:Clay Champion', { pool: ['G', 'G', 'G', 'G', 'W', 'W', 'C'] });
+  check('6 counters, 8/8', (cc.counters || {})['+1/+1'] === 6 && g.chars(cc).power === 8, [cc.counters, g.chars(cc).power]);
+  check('one counter on each Giant', (h1.counters || {})['+1/+1'] === 1 && (h2.counters || {})['+1/+1'] === 1, [h1.counters, h2.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Clay Champion paid {G}{G}{G}{W}{C}{C}{C} (one {G}{G}, no {W}{W}): three counters; none on the Giant", () => {
+  const H = mk({ me: ['Clay Champion', 'Hill Giant', 'Forest x20'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const h1 = H.put('me:Hill Giant'), cc = H.put('me:Clay Champion', 'hand');
+  H.cast('me:Clay Champion', { pool: ['G', 'G', 'G', 'W', 'C', 'C', 'C'] });
+  check('3 counters; Giant none', (cc.counters || {})['+1/+1'] === 3 && !((h1.counters || {})['+1/+1']), [cc.counters, h1.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
