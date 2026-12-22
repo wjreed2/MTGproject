@@ -156,6 +156,11 @@ function read(e, a, def, cl) {
   if (/(?:^|— )each opponent sacrifices an? (creature|artifact|enchantment|nonland permanent|permanent) of their choice unless they discard a card\.?$/.test(at.trim()) && e.target && e.target.who === 'each_opponent') {
     const k = /each opponent sacrifices an? ([a-z ]+?) of their choice unless/.exec(at)[1];
     e.rd = { key, own, words: own, form: 'sac_unless_discard', who: 'each_opponent', kind: k }; return e.rd; }
+  // e3 (Rishadan Brigand): "each opponent sacrifices a permanent of their choice unless they pay {3}.": each opponent chooses which
+  // (effects.js 'sac_unless_discard' with rd.payN: the mana tax in place of the discard)
+  if (/(?:^|, )each opponent sacrifices an? (creature|artifact|enchantment|nonland permanent|permanent) of their choice unless they pay \{(\d+)\}\.?$/.test(at.trim()) && e.target && e.target.who === 'each_opponent') {
+    const m = /each opponent sacrifices an? ([a-z ]+?) of their choice unless they pay \{(\d+)\}/.exec(at);
+    e.rd = { key, own, words: own, form: 'sac_unless_discard', who: 'each_opponent', kind: m[1], payN: +m[2], condRead: true }; return e.rd; }
   // e3 (Oath of Lim-Dûl): "Whenever you lose life, for each 1 life you lost, sacrifice a permanent other than this enchantment unless
   // you discard a card.": once each time the repeat runs (read/repeat_for_each.js 'count'), you choose: a permanent other than
   // this one, or a card discarded (effects.js 'sac_unless_discard', rd.who 'you', notSrc)

@@ -89,6 +89,9 @@ function classify(e, rd, w0, at, a, def) {
   { const al = /^as long as ([^,]+), (untap .+ during (?:each other player'?s|each opponent'?s) untap steps?)$/.exec(w);
     if (al) { const c = { text: 'if ' + al[1] }; if (!require('./branch').isRead(c)) return unread(w); rd.stepCond = c; w = al[2]; } }
   // "Untap … during each other player's untap step" (Seedborn Muse, Unwinding Clock, Murkfiend Liege): a static rule
+  // trip3 (Thousand Moons Infantry): the data's words are only "during each other player's untap step"; the ability's are the sentence
+  { const aw = lc(at || (a && a.text) || '').replace(/\.$/, '').trim();
+    if (/^during (?:each other player'?s|each opponent'?s) untap steps?$/.test(w) && /^untap (?:this creature|this artifact|this land|this permanent|~) during (?:each other player'?s|each opponent'?s) untap steps?$/.test(aw)) return set('step', { step: { who: /opponent/.test(aw) ? 'opps' : 'others', what: 'self' } }); }
   { const m = /^untap (.+?) during (each other player'?s|each opponent'?s) untap steps?$/.exec(w) || (/^during (each other player'?s|each opponent'?s) untap steps?$/.test(cond) ? [null, w.replace(/^untap /, ''), cond.replace(/^during /, '').replace(/ untap steps?$/, '')] : null);
     if (m) {
       const wh = /opponent/.test(m[2]) ? 'opps' : 'others', what = m[1];

@@ -202,7 +202,10 @@ function read(e, a, def) {
   if (/\b(it|that token|those tokens|the token|except it)\b/i.test(text) || (/^that creature gains\b/i.test(text) && (!f || /^that creature$/i.test(norm(f.text))))) rd.lastRef = true;
   // T326 (Treacherous Urge: "You may put a creature card from it onto the battlefield under your control. That creature gains
   // haste."): the data's object has no words; "that creature" is the card the sentence before put onto the battlefield
-  if (!rd.lastRef && /^that creature gains\b/i.test(text) && f && !f.text && /\bonto the battlefield under your control\.\s*that creature gains\b/i.test(at)) rd.lastRef = true;
+  if (!rd.lastRef && /^that creature gains\b/i.test(text) && f && !f.text && /\bonto the battlefield(?: under your control)?\.\s*that creature gains\b/i.test(at)) rd.lastRef = true;   // (trip3 Swift Warkite: no "under your control")
+  // trip3 (Swift Warkite): no words and no object of its own, after "put a creature card … onto the battlefield. That creature gains
+  // haste": what was just put there (ctx.last)
+  if (!rd.lastRef && !text.trim() && !f && /\bonto the battlefield(?: under your control)?\.\s*that creature gains\b/i.test(at)) rd.lastRef = true;
   // T152: no words of its own and the data's object is "the created token(s)" (Windcrag Siege: "create a 1/1 red Goblin creature
   // token. It gains lifelink and haste"): what the ability just made. Before, a token of that subtype was a target chosen as the
   // trigger went on the stack, before the token existed: nothing gained the keyword.

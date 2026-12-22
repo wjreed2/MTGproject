@@ -217,6 +217,12 @@ function classify(e, rd, w, at, def, a) {
   // (rd.chooseOne, rd.nonland), a permission for as long as it stays exiled
   if (from === 'exile' && /^choose an? (nonland )?card exiled this way\. you may cast that card for as long as it remains exiled(?:, and you may spend mana as though it were mana of any (?:type|colou?r) to cast that spell)?$/.test(w)) {
     rd.form = 'permit'; rd.verb = 'cast'; rd.dur = 'exiled'; rd.chooseOne = true; rd.nonland = /^choose an? nonland/.test(w); rd.anyMana = /spend mana as though/.test(w); return; }
+  // e3 (Ensign Pavel Chekov): "… each opponent exiles the top X cards of their library …. For each opponent, choose a land card that
+  // player owns exiled this way. You may play the chosen cards for as long as they remain exiled.": the data's object words are the
+  // choice (one land card of each opponent's, chosen as it resolves: effects.js permit rd.perOwner), not a qualifier
+  { const f = e.target && e.target.object, ft = f && lc(f.text || '').trim();
+    if (from === 'exile' && /^you may play the chosen cards for as long as they remain exiled$/.test(w) && /^for each opponent, choose an? (land) card that player owns exiled this way$/.test(ft || '') && /\beach opponent exiles the top [a-z0-9]+ cards of their library\b/.test(at)) {
+      rd.form = 'permit'; rd.verb = 'play'; rd.dur = 'exiled'; rd.perOwner = 'land'; f.text = null; return; } }
   // T301: "exile the top eight cards of your library. You may cast an Aura spell from among them without paying its mana cost"
   // (Herald of Amity; the data names no zone): the cards just exiled, one, of the kind the target filter holds
   if ((!from || from === 'exile') && rd.free && /^you may cast an? [a-z]+ spell from among them without paying its mana cost$/.test(w) && /(?:^|[.:,] )exile the top [a-z]+ cards of your library\. you may cast an? [a-z]+ spell from among them without paying its mana cost\b/.test(at)) {
