@@ -102,6 +102,8 @@ const LOCKS = [
   // can't attack with creatures." (Game#castsThisTurn, this table turn's casts; Game#lockAttackWhy)
   [/(?:^|\n|\. )each opponent who attacked with a creature this turn can'?t cast spells\.?(?:$|\n)/i, () => ({ kind: 'no_cast_attacked' })],
   [/(?:^|\n|\. )each opponent who cast a spell this turn can'?t attack with creatures\.?(?:$|\n)/i, () => ({ kind: 'no_attack_cast' })],
+  // e3 (Stabilizer): "Players can't cycle cards." (typecycling is cycling too, 702.29e): Game#handActivatable asks the lock for a cycling record
+  [/(?:^|\n|\. )players can'?t cycle cards\.?(?:$|\n)/i, () => ({ kind: 'no_cycle', all: true })],
   [/(?:^|\n|\. )players can cast spells( and activate abilities)? only during their own turns\.?(?:$|\n)/i, m => ({ kind: 'own_turn', all: true, acts: !!m[1] || undefined })],
   // T150: "Players can't cast spells from graveyards or activate abilities of cards in graveyards." (Ashes of the Abhorrent): the
   // zone lock (cast_from) plus activations of cards in that zone (Table#zoneActBanWhy).
