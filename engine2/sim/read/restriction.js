@@ -2265,6 +2265,10 @@ function otherCard(r, def) {
     if (acts.length && acts.some(a => lc(a.text).includes(w)) && acts.filter(a => lc(a.text).includes(w)).every(xCost)) return { form: 'by', by: 'activated' };
     // T326 (Aladdin's Lamp): the line filed apart from the one X-cost ability it follows in the card's text
     { const xs = acts.filter(xCost); if (xs.length === 1 && lc(def && def.text).includes(lc(xs[0].text).trim().replace(/\.$/, '') + ". x can't be 0")) return { form: 'by', by: 'activated' }; }
+    // c5c34c (Ludevic, Necrogenius): "{X}{U}{U}{B}{B}, Exile X creature cards from your graveyard: … X can't be 0.": the one ability with a
+    // mana X and an exile-X cost, whose X the AI may otherwise take as 0 (Game#activatable: xMinActOf)
+    { const gx = acts.filter(a => { const c = lc(String(a.text || '').split(':')[0]); return /\{x\}/.test(c) && /\bexile x [a-z ]*cards? from your graveyard\b/.test(c); });
+      if (gx.length === 1 && acts.filter(xCost).length === 0) return { form: 'x_min_act', xMin: 1 }; }
     return { unread: text };
   }
   if (/^enchant [a-z ,]+$/.test(t)) return def && def.keywords && def.keywords.has && def.keywords.has('enchant') ? { form: 'by', by: 'keyword:enchant' } : { unread: text };
@@ -2317,6 +2321,7 @@ function noCopyOf(it) {
 }
 /** T326: the least X of an alternative way's X part ("If you cast this spell this way, X can't be 0", Light Up the Night), by mode. */
 function xAltMinOf(def, mode) { return (def && def.restrictions || []).some(r => r && (r.kind || 'other') === 'other' && (cardRead(r, def) || {}).form === 'x_min_alt' && cardRead(r, def).mode === mode) ? 1 : 0; }
+function xMinActOf(def) { return (def && def.restrictions || []).some(r => r && (r.kind || 'other') === 'other' && cardRead(r, def).form === 'x_min_act') ? 1 : 0; }   // c5c34c (Ludevic)
 function xMinOf(def) { return (def && def.restrictions || []).some(r => r && (r.kind || 'other') === 'other' && cardRead(r, def).form === 'x_min') ? 1 : 0; }
 /** A static ability that is only a printed self-lure, "All creatures able to block this creature do so." (Nath's Elite): the data
  *  files it as a must_block restriction effect; cards.js moves it to the card's restrictions (mblkCard reads it). */
@@ -2591,4 +2596,4 @@ function notLegendTok(def) {
   const v = new RegExp('(?:^|\\n)(?:' + nm + '|this creature|~) isn\'?t legendary if it\'?s a token\\.?(?:\\n|$)', 'i').test(String(def.faceText || def.text || ''));
   Object.defineProperty(def, '_nlt', { value: v, writable: true, configurable: true, enumerable: false }); return v;
 }
-module.exports = { tripleCrew, poisonOne, creatureManaOf, lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { xMinActOf, tripleCrew, poisonOne, creatureManaOf, lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

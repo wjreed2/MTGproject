@@ -305,6 +305,15 @@ function read(e, a, def, where, ptext, prev, effs) {
       if (bt[7]) { const x = CT.exceptOf(bt[7]); if (x.unread || Object.keys(x).some(k => !['addTypes', 'notLegendary', 'kw'].includes(k))) return unread('becomes a copy, except: ' + bt[7]); rd.except = x; }
       return rd;
     } }
+  // c5c34c (Olag, Ludevic's Hubris): "As this creature transforms into Olag, it becomes a copy of a creature card exiled with it, except its
+  // name is Olag, …, it's 4/4, and it's a legendary blue and black Zombie in addition to its other colors and types": as it turns up
+  // (Game#transform), a copy of one of the cards exiled with it (effects.js clone 'become_exiled')
+  { const bx = /^it becomes a copy of a creature card exiled with it, except (.+)$/.exec(t);
+    if (bx && a && a.kind === 'replacement' && /^as (?:this creature|~) transforms into /.test(aw)) {
+      const x = CT.exceptOf(bx[1]); if (x.unread) return unread('becomes a copy, except: ' + bx[1]);
+      if (x.addSubs && x.addSubs.includes('legendary')) { x.addSubs = x.addSubs.filter(y => y !== 'legendary'); if (!x.addSubs.length) delete x.addSubs; x.legendary = true; }
+      if (Object.keys(x).some(k => !['name', 'pt', 'addColors', 'addSubs', 'legendary'].includes(k))) return unread('becomes a copy, except: ' + bx[1]);
+      rd.form = 'become_exiled'; rd.except = x; return rd; } }
   // ── T11: the wider "becomes a copy" family (707.2 on itself): the ability's own words when the effect has none (Thespian's
   //    Stage), the card's name as the subject (Irma, Gogo, Sarkhan), "up to one other target", a card in your graveyard
   //    (Shifting Woodland; "with mana value X": Likeness Looter), "a copy of it" (the trigger's object: Sarkhan; the effect's own

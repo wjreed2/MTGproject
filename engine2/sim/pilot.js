@@ -2253,6 +2253,8 @@ function makePilot(options) {
     chooseGyX(g, obj, a, max, gy) {
       const cap = Math.min(max, gySpare(g, gy.cands).length - (gyLossGuard(g) ? 1 : 0));
       if (cap < 1) return 0;
+      // c5c34c (Ludevic, Necrogenius): "Exile X creature cards …: Transform" into a copy with a counter per card exiled: all it can spare
+      if ((a.effects || []).some(x => x && x.op === 'transform_flip') && obj && obj.def.backDef && /\bcounters? on [^.]* equal to the number of creature cards exiled with it\b/i.test(String(obj.def.backDef.text || ''))) return cap;
       const e = (a.effects || []).find(x => x.op === 'pump' && /-X\/-X/i.test(x.text || ''));
       if (!e || !g.table) return 0;
       const left = o => o.home.chars(o).toughness - (o.damage || 0);

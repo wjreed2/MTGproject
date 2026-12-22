@@ -6811,5 +6811,40 @@ row("Sorrow's Path: tapped outside combat? no blockers, no target: it can't be a
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+const LUD = "Ludevic, Necrogenius // Olag, Ludevic's Hubris";
+console.log("Ludevic, Necrogenius: enters or attacks: mill a card; {X}{U}{U}{B}{B}, exile X creature cards from your graveyard (X can't be 0): transform: Olag is a copy of one of them, except named Olag, 4/4, legendary blue and black Zombie too, with a +1/+1 counter per creature card exiled with it");
+row("Ludevic: X=2 exiling Serra Angel and Hill Giant: Olag, Ludevic's Hubris, a copy of Serra Angel: 4/4 + two counters, flying, legendary, Angel Zombie, white blue black", () => {
+  const H = mk({ me: [LUD, 'Serra Angel', 'Hill Giant', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const l = H.put('me:' + LUD); l.sick = false; H.settle();
+  const sa = H.find('me:Serra Angel', ['library', 'hand']), gb = H.find('me:Hill Giant', ['library', 'hand']); g.move(sa, 'graveyard'); g.move(gb, 'graveyard');
+  const r = H.activate('me:' + LUD, 0, { pool: ['C', 'C', 'U', 'U', 'B', 'B'] }); H.settle();
+  check('activated', r != null, r);
+  check('both exiled with it', sa.zone === 'exile' && gb.zone === 'exile' && sa.exiledWith === l && gb.exiledWith === l, [sa.zone, gb.zone, H.log(/exile|Ludevic|Olag/, 8)]);
+  const c = g.chars(l);
+  check('named Olag, Ludevic\'s Hubris', c.name === "Olag, Ludevic's Hubris" || (c.def && c.def.name === "Olag, Ludevic's Hubris") || l.def.name === "Olag, Ludevic's Hubris", [c.name, l.def.name]);
+  check('6/6 (4/4 with two +1/+1 counters)', c.power === 6 && c.toughness === 6 && (l.counters || {})['+1/+1'] === 2, [c.power, c.toughness, l.counters]);
+  check('flying (Serra Angel\'s)', g.hasKw(l, 'flying'), [...(c.keywords || [])]);
+  { const F = require('../engine2/sim/filter'), cs = F.colsOf(g, l);
+    check('legendary, Angel and Zombie, white blue and black', F.legendNow(l) && F.hasSub(g, l, 'zombie') && F.hasSub(g, l, 'angel') && ['W', 'U', 'B'].every(k => cs.includes(k)), [F.legendNow(l), F.hasSub(g, l, 'zombie'), F.hasSub(g, l, 'angel'), cs]); }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Ludevic: X can't be 0: an empty graveyard, all the mana: not activatable", () => {
+  const H = mk({ me: [LUD, 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const l = H.put('me:' + LUD); l.sick = false; H.settle();
+  const r = H.activate('me:' + LUD, 0, { pool: ['C', 'C', 'U', 'U', 'B', 'B'] });
+  check('not activated', r == null && !l.frontDef, [r && Object.keys(r), l.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Ludevic: enters: mill a card", () => {
+  const H = mk({ me: [LUD, 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const n0 = g.you.graveyard.length;
+  H.put('me:' + LUD, 'hand'); H.cast('me:' + LUD, { pool: ['U', 'B'] }); H.settle();
+  check('one card milled', g.you.graveyard.length === n0 + 1, [g.you.graveyard.map(o => o.def.name), H.log(/mill|Ludevic/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -10645,7 +10645,7 @@ class Game {
         if (x < lo) return null;
         cost.pips = cost.pips.concat(Array(x * cost.x).fill(rd.xColour));
       } else {
-      if (x < (gyX && !this.pilot.chooseGyX ? 0 : this.isHuman ? 0 : 1)) return null; cost.generic += x * cost.x;
+      if (x < Math.max(gyX && !this.pilot.chooseGyX ? 0 : this.isHuman ? 0 : 1, RS.xMinActOf(obj.def))) return null; cost.generic += x * cost.x;   // (c5c34c xMinActOf: "X can't be 0", Ludevic)
       }
     }
     else if (gyX) { x = gyX.cands.length; if (this.pilot.chooseGyX) { x = this.pilot.chooseGyX(this, obj, a, x, gyX); if (!(x >= 1)) return null; } }
@@ -10782,7 +10782,10 @@ class Game {
       const picks = n ? (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n) : [];
       for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
       if (picks.length) this.note(`    exile ${picks.map(o => o.def.name).join(', ')} from the graveyard`);
-      for (const o of picks) this.move(o, 'exile');
+      // c5c34c (Ludevic, Necrogenius, 607.2a): "Transform Ludevic" with a back face that is "a copy of a creature card exiled with it": the
+      // cards this cost exiled are the ones exiled with it
+      const lnk = rec && rec.a && (rec.a.effects || []).some(x => x && x.op === 'transform_flip') && obj.def.backDef && /\bcreature cards? exiled with it\b/i.test(String(obj.def.backDef.text || ''));
+      for (const o of picks) { this.move(o, 'exile'); if (lnk && o.zone === 'exile') o.exiledWith = obj; }
       costGyExiled = picks.filter(o => o.zone === 'exile');   // T326 (Ellie and Alan): "the exiled card" of a discover X (effects.js ctx.costGyExiled)
     }
     if (ex0 && ex0.discardHand) this.discardAll(this.you.hand.slice());

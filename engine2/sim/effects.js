@@ -7186,6 +7186,13 @@ const OPS = {
       ctx.last = cs; ctx.suspendOnly = cs;   // ("If it doesn't have suspend, it gains suspend": these, not the lands)
       return cs.length > 0;
     }
+    if (rd.form === 'as_transform_self') {   // c5c34c (Olag, Ludevic's Hubris, read/put_counter.js): the creature cards exiled with it
+      if (ctx.announcing) return false;
+      const self = ctx.src; if (!self || self.zone !== 'battlefield') return false;
+      const n = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === self && o.def.isCreature).length;
+      if (!n) return false;
+      (self.home || g).addCounter(self, '+1/+1', n); g.note(`    ${n} +1/+1 counter${n === 1 ? '' : 's'} on ${self.def.name}`); return true;
+    }
     if (rd.form === 'evt_obj') {   // T326 (Aegis of the Legion, read/put_counter.js): on the event's creature
       if (ctx.announcing) return false;
       const o = ctx.evt && ctx.evt.obj; if (!o || o.zone !== 'battlefield') return false;
@@ -17332,6 +17339,16 @@ function copyPermanent(g, e, ctx) {
     (g.table || g).attachedCopies = true;
     require('./copy-fx').apply(h, host, Object.create(base), base, { attachedBy: au, entry: au.bfEntries || 0, host, whileOnBf: true }, g);
     g.note(`    ${host.def.name} becomes a copy of ${orig.def.name} until ${au.def.name} leaves the battlefield`);
+    return true;
+  }
+  if (rd.form === 'become_exiled') {   // c5c34c (Olag, Ludevic's Hubris, read/copy_permanent.js): a copy of a creature card exiled with it
+    if (ctx.announcing) return false;
+    const self = ctx.src; if (!self || self.zone !== 'battlefield') return false;
+    const ca = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === self && o.def.isCreature);
+    if (!ca.length) { g.note(`    no creature card exiled with ${self.def.name}: it stays itself`); return false; }
+    const orig = (g.isHuman ? (g.pilot.chooseCreatures(g, ca, 1, 'copy', ctx) || []).find(o => ca.includes(o)) : null) || ca.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
+    becomeCopy(g, self, orig, rd, ctx);
+    g.note(`    ${self.def.name} becomes a copy of ${orig.def.name}, except: ${rd.except.name ? 'named ' + rd.except.name + ', ' : ''}${rd.except.pt ? rd.except.pt.join('/') : ''}`);
     return true;
   }
   if (rd.form === 'become_attached') {   // e2 (Assimilation Aegis, read/copy_permanent.js): the equipped creature, while it stays equipped

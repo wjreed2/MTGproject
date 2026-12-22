@@ -376,6 +376,11 @@ function one(rec, def) {
   // riders (choose an opponent, attach, become a copy) stay unread.
   if (/^as ~ transforms into ~, you get an emblem with "[^"]+"$/.test(t) && effs.length && effs.every(e => { if (!e || e.op !== 'grant_ability') return false; let r = null; try { r = require('./grant_ability').read(e, a, def); } catch (_) { r = null; } return !!r && r.form === 'emblem' && !r.unread; }))
     return { form: 'as_transform', cls: { kind: 'read_elsewhere' } };
+  // c5c34c (Olag, Ludevic's Hubris): "As this creature transforms into Olag, …, it becomes a copy of a creature card exiled with it, except …. Put
+  // a number of +1/+1 counters on Olag equal to the number of creature cards exiled with it.": Game#transform runs both as it turns up
+  // (read/copy_permanent.js 'become_exiled', read/put_counter.js 'as_transform_self')
+  if (/^as (?:this creature|~) transforms into [^,]+(?:, [^,]+)?, it becomes a copy of a creature card exiled with it, except .+\. put a number of \+1\/\+1 counters on [a-z~ ,']+ equal to the number of creature cards exiled with it$/.test(t) && effs.length === 2 && effs[0] && effs[0].op === 'clone' && effs[1] && effs[1].op === 'put_counter')
+    return { form: 'as_transform', cls: { kind: 'read_elsewhere' } };
   // T326 (Tibalt, Cosmic Impostor): "As Tibalt enters, you get an emblem with "…"": Game#_entered runs the emblem's grant as it enters
   // (no stack), each effect an emblem grant_ability reads
   if (/^as ~ enters(?: the battlefield)?, you get an emblem with "[^"]+"$/.test(t) && effs.length && effs.every(e => { if (!e || e.op !== 'grant_ability') return false; let r = null; try { r = require('./grant_ability').read(e, a, def); } catch (_) { r = null; } return !!r && r.form === 'emblem' && !r.unread; }))

@@ -527,6 +527,9 @@ function read(e, a, def, where, ptext, prev) {
   // (614.12), one of its controller's permanents of that type gets the counter (effects.js put_counter 'enters_on')
   { const om = where === 'replacement' && /^as (?:this creature|this permanent|~) enters, put an? ([a-z]+) counter on an? (artifact|creature|land|enchantment|permanent) you control\.?$/.exec(aw.trim());
     if (om && om[1] === kind) { rd.form = 'enters_on'; rd.onType = om[2]; return rd; } }
+  // c5c34c (Olag, Ludevic's Hubris): "Put a number of +1/+1 counters on Olag equal to the number of creature cards exiled with it." after its
+  // as-transform copy (read/replacement.js as_transform): on it, as it turns up (effects.js put_counter 'as_transform_self')
+  if (where === 'replacement' && kind === '+1/+1' && /^as (?:this creature|~) transforms into [^.]+\. put a number of \+1\/\+1 counters on [a-z~ ,']+ equal to the number of creature cards exiled with it\.?$/.test(aw.trim())) { rd.form = 'as_transform_self'; return rd; }
   if (where === 'replacement' || selfEnters) {
     const x = extraOf(at) || (text && extraOf(text));
     if (x && x.unread) { rd.unread = 'enters with additional counters, ' + x.unread; return rd; }
