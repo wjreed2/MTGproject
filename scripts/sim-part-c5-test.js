@@ -8871,5 +8871,40 @@ row("Swift Silence: Grizzly Bears and Hill Giant on the stack: both countered; I
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Battlefield Scavenger (c5c34c catalog: \"Whenever you exert a creature\" filed as an attack trigger)");
+row("Battlefield Scavenger: exerted as it attacks (a land-heavy hand): its exert trigger loots, a Mountain discarded and a card drawn; it stays tapped next untap", () => {
+  const H = mk({ me: ['Battlefield Scavenger', 'Hill Giant x5', 'Mountain x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const b = H.put('me:Battlefield Scavenger'); b.sick = false; for (let i = 0; i < 4; i++) H.put('me:Mountain', 'hand'); for (let i = 0; i < 6; i++) H.put('me:Mountain'); H.settle();
+  H.turn('me', { attack: [['me:Battlefield Scavenger', 'op']] });
+  check('exerted; looted (a Mountain discarded, hand size kept)', b.exerted && H.log(/discards Mountain/, 6).length === 1 && g.you.hand.length === 5, [b.exerted, H.log(/discard|exert/, 6), g.you.hand.length]);
+  H.turn('op'); H.turn('me', {});
+  check("exert: it didn't untap in my next untap step", b.tapped === true, b.tapped);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Skyclave Aerialist // Skyclave Invader (c5c34c catalog: \"If it's a land card, you may put it onto the battlefield.\" as a condition)");
+row("Skyclave Aerialist transforms: Skyclave Invader puts a Forest on top onto the battlefield; a Hill Giant on top goes to my hand", () => {
+  for (const top of ['Forest', 'Hill Giant']) {
+    const H = mk({ me: ['Skyclave Aerialist // Skyclave Invader', 'Hill Giant x3', 'Forest x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me5(H, g);
+    const s = H.put('me:Skyclave Aerialist // Skyclave Invader'); s.sick = false; H.settle();
+    const L = g.you.library, c = L.find(o => o.def.name === top); L.splice(L.indexOf(c), 1); L.unshift(c);
+    H.activate('me:Skyclave Aerialist // Skyclave Invader', 0, { pool: ['G', 'G', 'G', 'G', 'G'] });
+    check(`transformed; the ${top} went to ${top === 'Forest' ? 'the battlefield' : 'my hand'}`, s.def.name === 'Skyclave Invader' && c.zone === (top === 'Forest' ? 'battlefield' : 'hand'), [s.def.name, c.zone]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Essence Vortex (c5c34c catalog: \"unless its controller pays life equal to its toughness\")");
+row("Essence Vortex on op's Craw Wurm (toughness 4): at 20 life op pays 4 and keeps it; at 12 life it is destroyed", () => {
+  for (const life of [20, 12]) {
+    const H = mk({ me: ['Essence Vortex', 'Island x10'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op'); c5me5(H, g);
+    const cw = H.put('op:Craw Wurm'); H.settle(); op.you.life = life;
+    g.you.pool.push('U', 'B', 'B'); H.cast('me:Essence Vortex', { keepTurn: true, aim: cw }); H.settle();
+    if (life === 20) check('20 life: op paid 4, the Wurm stays', op.you.life === 16 && cw.zone === 'battlefield', [op.you.life, cw.zone]);
+    else check('12 life: op keeps its life, the Wurm is destroyed', op.you.life === 12 && cw.zone === 'graveyard', [op.you.life, cw.zone]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

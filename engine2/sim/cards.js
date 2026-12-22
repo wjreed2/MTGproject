@@ -1898,6 +1898,9 @@ function finishDef(def) {
       a.trigger = { event: 'activates_ability', subject: { or_self: true, text: 'this Vehicle becomes crewed for the first time each turn' }, controller_scope: 'you', once_each_turn: true, condition: null };   // (Mighty Servant of Leuk-o's shape)
       if (Array.isArray(a.effects)) a.effects = a.effects.map(x => (x && x.condition && /^whenever this vehicle becomes crewed for the first time each turn$/i.test(String(x.condition.text || '').trim()) ? Object.assign({}, x, { condition: undefined }) : x));
     }
+    // c5 (Battlefield Scavenger): 'Whenever you exert a creature, …' filed as an attack trigger with its head as the condition: exerting
+    // (read/trigger_state_trigger.js 'exerts' hears Game's 'exerts')
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event !== 'state_trigger' && /^whenever you exert a creature, /i.test(String(a.text || '').trim())) a.trigger = { event: 'state_trigger', subject: null, condition: null, once_each_turn: false, controller_scope: 'you' };
     // c5c34c (Curator of Sun's Creation): 'Whenever you discover, …' filed under another event: discovering (read/trigger_state_trigger.js
     // 'discovered' hears effects.js discover's 'discovered'), its once-each-turn kept
     if (a.kind === 'triggered' && /^whenever you discover, /i.test(String(a.text || '').trim()) && !(a.trigger && a.trigger.event === 'state_trigger')) a.trigger = { event: 'state_trigger', subject: null, condition: null, once_each_turn: /\bthis ability triggers only once each turn\.?$/i.test(String(a.text || '').trim()) || undefined };

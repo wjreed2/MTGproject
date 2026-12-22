@@ -400,6 +400,10 @@ function classify(e, rd, w0, at, def, a, own) {
   // object's controller may pay (effects.js removal unlessCtl); the condition is this reader's, not runList's tax
   { const um = / unless its controller pays (\{\d+\})$/.exec(w), cm = /^unless its controller pays (\{\d+\})$/.exec(cond);
     if (um || cm) { if (um) w = w.slice(0, um.index); rd.unlessCtl = (um || cm)[1]; rd.condRead = true; } }
+  // c5 (Essence Vortex): "… unless its controller pays life equal to its toughness": the object's controller may pay that much life
+  // (effects.js removal unlessLife 'toughness')
+  { const ut = / unless its controller pays life equal to its toughness$/.exec(w), ct = /^unless its controller pays life equal to its toughness$/.test(cond);
+    if (ut || ct) { if (ut) w = w.slice(0, ut.index); rd.unlessLife = 'toughness'; rd.condRead = true; } }
   // e2 (Combustion Man): "destroy target permanent unless its controller has ~ deal damage to them equal to his power": as it
   // resolves, the object's controller may take that damage from the source instead (effects.js removal unlessDmg); the damage
   // filed under it is this reading's

@@ -16416,10 +16416,10 @@ function removal(g, e, ctx, act) {
       return act0(o, h); }; }
   // T326 (Blood Clock, rd.unlessLife): "… unless they pay N life": the object's controller may pay the life instead (119.4: only
   // with that much life); the AI pays while it keeps 10 or more life, a person is asked
-  if (xr && xr.unlessLife && !ctx.announcing) { const act0 = act, n = xr.unlessLife;
-    act = (o, h) => { const og = (o && o.home) || h || g;
+  if (xr && xr.unlessLife && !ctx.announcing) { const act0 = act, n0 = xr.unlessLife;
+    act = (o, h) => { const og = (o && o.home) || h || g, n = n0 === 'toughness' ? Math.max(0, o ? (og.chars(o).toughness | 0) : 0) : n0;   // (c5 Essence Vortex: its toughness)
       const can = og.you.life >= n && !(og.lifeFrozen && og.lifeFrozen());
-      const yes = can && (og.isHuman && og.pilot.chooseMay ? !!og.pilot.chooseMay(og, ctx, `pay ${n} life rather than return ${o ? o.def.name : 'it'}`) : og.you.life - n >= 10);
+      const yes = can && (og.isHuman && og.pilot.chooseMay ? !!og.pilot.chooseMay(og, ctx, `pay ${n} life rather than ${e.op === 'destroy' ? 'lose' : 'return'} ${o ? o.def.name : 'it'}`) : og.you.life - n >= 10);
       if (yes) { og.loseLife(n, { pay: true }); g.note(`    ${og.name} pays ${n} life`); return false; }
       return act0(o, h); }; }
   // T326 (Capricious Efreet, read/destroy.js rand_of): one target permanent you control and up to N an opponent controls; as it
