@@ -4663,6 +4663,98 @@ row('Master of the Veil: cast face down; turned face up, it turns an opponent\'s
   check('Master of the Veil: face up, it turns the opponent\'s morph creature face down', !!mine && !mine.faceDown && theirs.faceDown, [mine && mine.faceDown, theirs.faceDown, H.log(/Master|face/, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row('Gift of Perfection: op reveals Bolt, Island, Craw Wurm; the Craw Wurm is assimilated (mine, Borg artifact creature 7/5); Bolt and Island to the bottom', () => {
+  const H = mk({ me: ['Gift of Perfection'], op: ['Craw Wurm', 'Lightning Bolt', 'Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.t.active = g; g.phase = 'main1';
+  const L = o.you.library, pick = n => { const i = L.findIndex(x => x.def.name === n); return L.splice(i, 1)[0]; };
+  const bolt = pick('Lightning Bolt'), isl = pick('Island'), cw = pick('Craw Wurm');
+  L.unshift(bolt, isl, cw);
+  H.put('me:Gift of Perfection', 'hand');
+  H.cast('me:Gift of Perfection', { pool: ['U', 'U', 'U', 'C', 'C', 'C', 'C'] });
+  const mine = g.bf.find(x => x.def.name === 'Craw Wurm');
+  check('the Craw Wurm is on my battlefield with a +1/+1 counter', !!mine && (mine.counters || {})['+1/+1'] === 1, [g.bf.map(x => x.def.name), H.log(/Gift|assimilat|reveals/i, 8)]);
+  check('a Borg artifact creature', !!mine && mine.def.types.has('artifact') && (mine.def.subLc || []).includes('borg') && !(mine.def.subLc || []).includes('wurm'), mine && [...mine.def.types]);
+  check('Bolt and Island at the bottom of op\'s library', L.length >= 2 && L.slice(-2).includes(bolt) && L.slice(-2).includes(isl) && L[0] !== bolt, L.map(x => x.def.name));
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Polymorphous Rush: strive paid for two targets: my Grizzly Bears and Gray Ogre each become a copy of op\'s Craw Wurm until end of turn', () => {
+  const H = mk({ me: ['Polymorphous Rush', 'Grizzly Bears', 'Gray Ogre'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const gb = H.put('me:Grizzly Bears'), go = H.put('me:Gray Ogre'), cw = H.put('op:Craw Wurm');
+  H.put('me:Polymorphous Rush', 'hand');
+  H.cast('me:Polymorphous Rush', { pool: ['U', 'U', 'C', 'C', 'C'] });
+  const rush = [].concat(g.you.graveyard).find(x => x.def.name === 'Polymorphous Rush');
+  check('both targets are Craw Wurms', gb.def.name === 'Craw Wurm' && go.def.name === 'Craw Wurm', [gb.def.name, go.def.name, H.log(/Polymorphous|cop(y|ies)|chooses/i, 8)]);
+  check('6/4 each', [gb, go].every(o => { const c = g.chars(o); return c.power === 6 && c.toughness === 4; }), [gb, go].map(o => [g.chars(o).power, g.chars(o).toughness]));
+  check('the Rush resolved', !!rush, g.you.graveyard.map(x => x.def.name));
+  check('no gaps', !H.skips().length, H.skips());
+  H.turn('op', {});
+  check('back to themselves after the turn', gb.def.name === 'Grizzly Bears' && go.def.name === 'Gray Ogre', [gb.def.name, go.def.name]);
+});
+row('Polymorphous Rush: one target (strive not paid): only one creature becomes the copy', () => {
+  const H = mk({ me: ['Polymorphous Rush', 'Grizzly Bears', 'Gray Ogre'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const gb = H.put('me:Grizzly Bears'), go = H.put('me:Gray Ogre'); H.put('op:Craw Wurm');
+  H.put('me:Polymorphous Rush', 'hand');
+  H.cast('me:Polymorphous Rush', { pool: ['U', 'C', 'C'] });
+  const n = [gb, go].filter(o => o.def.name === 'Craw Wurm').length;
+  check('exactly one copy (the weaker Grizzly Bears)', n === 1 && gb.def.name === 'Craw Wurm', [gb.def.name, go.def.name, H.log(/Polymorphous|cop(y|ies)/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('The Best of Both Worlds: I assimilates op\'s Craw Wurm (mine, Borg artifact 7/5); II pumps artifact creatures +2/+2; III exiles it and returns it to op', () => {
+  const H = mk({ me: ['The Best of Both Worlds', 'Grizzly Bears'], op: ['Craw Wurm', 'Ornithopter'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.t.active = g; g.phase = 'main1';
+  const cw = H.put('op:Craw Wurm'); H.put('op:Ornithopter'); H.put('me:Grizzly Bears');
+  const sg = H.put('me:The Best of Both Worlds'); H.settle();
+  if (!((sg.counters || {}).lore)) { g.addCounter(sg, 'lore', 1); H.settle(); }
+  const mine = g.bf.find(x => x.def.name === 'Craw Wurm');
+  check('I: the Craw Wurm (not the Ornithopter, an artifact) is mine', !!mine && !o.bf.some(x => x.def.name === 'Craw Wurm'), [H.bf('me'), H.bf('op'), H.log(/Best of|assimilat|control/i, 8)]);
+  check('I: a Borg artifact creature with a +1/+1 counter, 7/5', !!mine && mine.def.types.has('artifact') && (mine.def.subLc || []).includes('borg') && !(mine.def.subLc || []).includes('wurm') && (mine.counters || {})['+1/+1'] === 1 && g.chars(mine).power === 7, mine && [[...mine.def.types], mine.def.subLc, mine.counters, g.chars(mine).power]);
+  g.addCounter(sg, 'lore', 1); H.settle();
+  check('II: the Borg gets +2/+2 (9/7); the Grizzly Bears does not', !!mine && g.chars(mine).power === 9 && g.chars(mine).toughness === 7 && g.chars(g.bf.find(x => x.def.name === 'Grizzly Bears')).power === 2, mine && [g.chars(mine).power, g.chars(mine).toughness]);
+  g.addCounter(sg, 'lore', 1); H.settle();
+  const back = o.bf.find(x => x.def.name === 'Craw Wurm');
+  check('III: the Craw Wurm is op\'s again, a plain Wurm without the counter', !!back && !g.bf.some(x => x.def.name === 'Craw Wurm') && !back.def.types.has('artifact') && !((back.counters || {})['+1/+1']), [H.bf('me'), H.bf('op'), H.log(/Best of|exile|return/i, 8)]);
+  check('the Ornithopter and Grizzly Bears stay', o.bf.some(x => x.def.name === 'Ornithopter') && g.bf.some(x => x.def.name === 'Grizzly Bears'), [H.bf('me'), H.bf('op')]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Pavel Chekov, First Posting: a draw replaced: land chosen: Bolt and Gray Ogre revealed, the Island to hand, the two to the bottom', () => {
+  const H = mk({ me: ['Pavel Chekov, First Posting', 'Lightning Bolt', 'Gray Ogre', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  H.put('me:Pavel Chekov, First Posting');
+  const L = g.you.library, pick = n => { const i = L.findIndex(x => x.def.name === n); return L.splice(i, 1)[0]; };
+  const bolt = pick('Lightning Bolt'), ogre = pick('Gray Ogre'), isl = pick('Island');
+  L.unshift(bolt, ogre, isl);
+  g.pilot.chooseDrawKind = () => 'land';
+  const h0 = g.you.hand.length, d0 = g.you.drawnThisTurn || 0;
+  g.draw(1);
+  check('the Island is in hand', isl.zone === 'hand' && g.you.hand.length === h0 + 1, [isl.zone, g.you.hand.map(x => x.def.name), H.log(/Pavel|instead/i, 4)]);
+  check('Bolt and Gray Ogre at the bottom', L.slice(-2).includes(bolt) && L.slice(-2).includes(ogre), L.slice(-3).map(x => x.def.name));
+  check('not a draw', (g.you.drawnThisTurn || 0) === d0, [g.you.drawnThisTurn, d0]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Ensign Pavel Chekov: enters with Forest, Island, Plains: op exiles 3 (Bolt, Forest, Mountain); I may play the Mountain (a name I lack) while it stays exiled', () => {
+  const H = mk({ me: ['Ensign Pavel Chekov', 'Forest', 'Island', 'Plains'], op: ['Lightning Bolt', 'Forest', 'Mountain', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.t.active = g; g.phase = 'main1';
+  for (const n of ['Forest', 'Island', 'Plains']) g.move(g.you.library.find(x => x.def.name === n), 'battlefield');
+  const L = o.you.library, pick = n => { const i = L.findIndex(x => x.def.name === n); return L.splice(i, 1)[0]; };
+  const bolt = pick('Lightning Bolt'), fo = pick('Forest'), mo = pick('Mountain'), ogre = pick('Gray Ogre');
+  L.unshift(bolt, fo, mo, ogre);
+  H.put('me:Ensign Pavel Chekov'); H.settle();
+  check('op exiled three: Bolt, Forest, Mountain (the Gray Ogre stays)', [bolt, fo, mo].every(x => x.zone === 'exile') && ogre.zone === 'library', [[bolt, fo, mo, ogre].map(x => x.zone), H.log(/Chekov|exile/i, 6)]);
+  const all = g.you.exile.filter(x => x.playableUntil === Infinity), ex = all.filter(x => x.stolen && x.stolen.from === o);
+  check('of op\'s cards only the Mountain is playable (one land; the Bolt is no land)', ex.length === 1 && ex[0].def.name === 'Mountain', ex.map(x => x.def.name));
+  check('one card of each opponent: op2\'s one too', all.length === 2 && all.some(x => x.stolen && x.stolen.from === H.G('op2')), all.map(x => [x.def.name, x.stolen && x.stolen.from && x.stolen.from.name]));
+  const ok = ex[0] ? g.playLand(ex[0]) : false;
+  check('I play the Mountain from exile', g.bf.some(x => x.def.name === 'Mountain'), [ok, H.bf('me'), H.log(/Mountain/, 4)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

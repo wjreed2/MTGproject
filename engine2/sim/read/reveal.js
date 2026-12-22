@@ -697,6 +697,14 @@ function classify(e, rd, w0, at, a, def) {
       if (!['aim', 'that', 'owner'].includes(whose) || !A || A.unread || i < 0 || n1 !== 'exile that card, then that player shuffles') return unread(w);
       claim(L[i + 1]);
       return set('until', { whose, find: { alts: RSL.descOf('card').alts, mv: { op: '=', amt: q } }, want: 1, pub: true, hitTo: 'exile', rest: 'shuffle' }); } }
+  // e3 (Gift of Perfection): "Each opponent reveals cards from the top of their library until they reveal a creature card. Assimilate
+  // one of the creature cards revealed this way. Then each opponent puts the other cards they revealed this way on the bottom of their
+  // library in a random order.": all of it (effects.js reveal 'opp_until_assim'); the assimilate, its counter and the tuck are its words
+  if (/^each opponent reveals cards from the top of their library until they reveal a creature card$/.test(w) && /^each opponent reveals cards from the top of their library until they reveal a creature card\. assimilate one of the creature cards revealed this way\. then each opponent puts the other cards they revealed this way on the bottom of their library in a random order\.?(?: \(|$)/.test(lc((a && a.text) || '').trim())) {
+    const L = listOf(a && a.effects, []), i = L.indexOf(e);
+    if (i >= 0) for (const x of L.slice(i + 1)) if (x && (x.op === 'gain_control' || x.op === 'put_counter' || x.op === 'tuck')) claim(x);
+    return set('opp_until_assim', { pub: true });
+  }
   // T326 (Shape Anew): "The controller of target artifact sacrifices it, then reveals cards … until they reveal an artifact card": the
   // subject is the sacrifice's ("its controller": the target's)
   if (/^reveals cards from the top of their library until they reveal an? [a-z]+ card$/.test(w)) { const L = listOf(a && a.effects, []), i = L.indexOf(e), pv = i > 0 ? L[i - 1] : null;

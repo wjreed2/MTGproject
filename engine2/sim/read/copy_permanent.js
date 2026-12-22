@@ -393,6 +393,11 @@ function read(e, a, def, where, ptext, prev, effs) {
   // copy of that creature, …" (Echoing Assault): only the target, which the next effect (create_token, copy of 'chosen') copies
   { const nx = (effs || [])[(effs || []).indexOf(e) + 1];
     if (/^choose target (?:nontoken )?creature that'?s attacking that player$/.test(t) && e.target && e.target.n_targets && nx && nx.op === 'create_token' && /^create a token that'?s a copy of that creature\b/i.test(nx.text || '')) { rd.form = 'pick'; rd.forToken = true; return rd; } }
+  // e3 (Polymorphous Rush): strive, "Choose a creature on the battlefield. Any number of target creatures you control each become a copy
+  // of that creature until end of turn.": the targets paid for (ctx.src.striveTargets), the creature chosen as it resolves (any
+  // player's; effects.js clone 'targets_become')
+  { const pr = /^choose a creature on the battlefield\. any number of target creatures you control each become a copy of that creature( until end of turn)?$/.exec(t);
+    if (pr && e.target && e.target.object && def && require('./ability_word').striveOf(def) && (pr[1] || e.duration === 'eot')) { rd.form = 'targets_become'; rd.until = 'eot'; return rd; } }
   // ── other "becomes a copy of" wordings: not read yet (a tail) ──
   if (/\b(?:becomes?|become) (?:a )?cop(?:y|ies) of\b|\bis a copy of\b/.test(t || aw)) return unread('becomes a copy: ' + (t || aw));
   // ── a spell copy is copy_spell's ──

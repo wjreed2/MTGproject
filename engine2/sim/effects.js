@@ -5680,6 +5680,9 @@ const OPS = {
       if (n && ctx.aimed && ctx.aimed.includes(o)) ctx.aimed = ctx.aimed.map(x => (x === o ? n : x));
       if (n && Array.isArray(ctx.last) && ctx.last.includes(o)) ctx.last = ctx.last.map(x => (x === o ? n : x));   // T326: "… Sacrifice it" (Angrath)
       if (n && rd.untap) (ctx.ctlUntapped || (ctx.ctlUntapped = new Set())).add(n);   // (the untap step that points back at it: effects.js untap)
+      // e3 (The Best of Both Worlds, rd.borg): assimilate a permanent: a Borg artifact creature (its +1/+1 counter is the put_counter
+      // after it), marked as assimilated with this source (o.assimWith: "the Borg assimilated with this Saga")
+      if (n && rd.borg) { borgify(n); n.assimWith = ctx.src || null; ctx.blinked = [n]; (n.home || g).dirty(); g.note(`    ${n.def.name} is assimilated: a Borg artifact creature`); }
       return n;
     };
     // T326 (Preacher, read/gain_control.js 'opp_choice'): "gain control of target creature of an opponent's choice they control": you
@@ -8807,6 +8810,35 @@ const OPS = {
       }
       return any;
     }
+    if (e.rd && e.rd.form === 'opp_until_assim') {   // e3 (Gift of Perfection, read/reveal.js)
+      if (ctx.announcing) return false;
+      // each opponent reveals until a creature card; one of the creature cards found is assimilated (the AI: the highest mana value);
+      // each opponent's other revealed cards go to the bottom of their library in a random order
+      const seats = apnap(g, g.livingOpps()).map(s => seatGame(g, s)).filter(h => h && !h.eliminated && h.you && h !== g);
+      const found = [], rest = new Map();
+      for (const h of seats) {
+        const lib = h.you.library, k = lib.findIndex(o => o.def.isCreature || o.def.types.has('creature'));
+        const cs = k < 0 ? lib.slice() : lib.slice(0, k + 1); if (!cs.length) continue;
+        h.revealed(cs, 'library'); g.note(`    ${h.name} reveals ${cs.length} card(s)${k < 0 ? ', no creature card' : ': ' + cs[cs.length - 1].def.name}`);
+        if (k >= 0) found.push({ h, o: cs[cs.length - 1] });
+        rest.set(h, k < 0 ? cs : cs.slice(0, -1));
+      }
+      let pk = null;
+      if (found.length) {
+        if (g.isHuman && g.pilot.chooseCards && found.length > 1) { const os = found.map(f => f.o); const c = [].concat(g.pilot.chooseCards(g, os, 1, null, `${cardName(ctx)}: the creature card to assimilate`) || []).find(o => os.includes(o)); pk = c ? found.find(f => f.o === c) : null; }
+        if (!pk) pk = found.slice().sort((x, y) => (y.o.def.mv || 0) - (x.o.def.mv || 0))[0];
+        for (const f of found) if (f !== pk) rest.get(f.h).push(f.o);
+        putBack(g, pk.o, pk.h, { to: 'battlefield', assimilate: true }, ctx);
+      }
+      for (const [h, cs] of rest) {
+        const left = cs.filter(o => o.zone === 'library');
+        for (const o of left) { const i = h.you.library.indexOf(o); if (i >= 0) h.you.library.splice(i, 1); }
+        for (let i = left.length - 1; i > 0; i--) { const j = Math.floor(g.rng() * (i + 1)); [left[i], left[j]] = [left[j], left[i]]; }
+        h.you.library.push(...left);
+      }
+      ctx.last = pk ? [pk.o] : [];
+      return !!pk;
+    }
     if (e.rd && e.rd.form === 'name_top_each') {   // T326 (Conundrum Sphinx, read/reveal.js)
       if (ctx.announcing) return false;
       // each player names a card (a person is asked; the AI: the name most of its library has, the likeliest top card), then each
@@ -10397,6 +10429,19 @@ const OPS = {
           return true;
         }
         if (rd.nonland) pool = pool.filter(o => !o.def.isLand);   // T301: "Choose a nonland card exiled this way" (Author of Shadows)
+        // e3 (Ensign Pavel Chekov, rd.perOwner 'land'): one land card of each opponent's, chosen as it resolves (the AI: a name it does not
+        // control yet, then any)
+        if (rd.perOwner === 'land') {
+          const ownerOf = o => (o.stolen && o.stolen.card && (o.stolen.card.home || o.stolen.from)) || o.home || g, byOwner = new Map();
+          for (const o of pool) if (o.def.isLand) { const h = ownerOf(o); if (h === g) continue; if (!byOwner.has(h)) byOwner.set(h, []); byOwner.get(h).push(o); }
+          const have = new Set(g.bf.filter(o => o.def.isLand).map(o => o.def.name)), out = [];
+          for (const cs of byOwner.values()) {
+            let one = null;
+            if (g.isHuman && g.pilot.chooseCards && cs.length > 1) one = [].concat(g.pilot.chooseCards(g, cs.slice(), 1, null, `${cardName(ctx)}: the land card you may play`) || []).find(o => cs.includes(o)) || null;
+            out.push(one || cs.find(o => !have.has(o.def.name)) || cs[0]);
+          }
+          pool = out;
+        }
         if (!pool.length) return false;
         // "choose one of them. You may play that card this turn" (Party Thrasher): the chooser picks one
         if (rd.chooseOne && pool.length > 1) { const one = (g.pilot.chooseCards(g, pool, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the card you may play`) || []).filter(o => pool.includes(o))[0] || pool[0]; pool.splice(0, pool.length, one); }
@@ -15982,6 +16027,16 @@ function removal(g, e, ctx, act) {
     for (const o of back) act(o, o.home && o.home !== g ? o.home : undefined);
     return back.length > 0;
   }
+  // e3 (The Best of Both Worlds, read/exile.js anaphor 'assimWith'): the permanent this source assimilated, wherever it is controlled
+  if (e.op === 'exile' && xr && xr.anaphor === 'assimWith') {
+    if (ctx.announcing) return false;
+    const o = g.bf.concat(g.foreignBf()).find(x => x.zone === 'battlefield' && ctx.src && x.assimWith === ctx.src);
+    if (!o) { g.note('    no Borg assimilated with it is on the battlefield'); return false; }
+    const card = (o.stolen && o.stolen.card) || (o.ownerCard && o.ownerCard.card) || o;
+    act(o, o.home && o.home !== g ? o.home : undefined);
+    if (card.zone !== 'exile') return false;
+    (ctx.exiled = ctx.exiled || []).push(card); ctx.last = [card]; return true;
+  }
   // T326 day B (Etrata, Deadly Fugitive's granted "{2}{U}{B}: Turn this creature face up. If you can't, exile it, …"): "it" of an
   // activated ability with no object in the data is the permanent whose ability it is
   // (only when nothing earlier in the resolution is "it": no target, nothing made, moved or revealed before it)
@@ -17165,6 +17220,33 @@ function copyPermanent(g, e, ctx) {
     if (rd.forToken) ctx.copyOrig = picks[0] || null;   // T82: the create_token after it copies 'chosen' (Echoing Assault)
     return !!picks[0];
   }
+  if (rd.form === 'targets_become') {
+    // e3 (Polymorphous Rush, read/copy_permanent.js): strive's targets (creatures you control, as many as were paid for) each become a
+    // copy of a creature chosen as it resolves, until end of turn (707.2). The AI: the best creature on the battlefield (power plus
+    // toughness, then mana value), its own weakest creatures as the targets
+    const val = o => { const c = (o.home || g).chars(o); return ((c.power || 0) + (c.toughness || 0)) * 10 + (o.def.mv || 0); };
+    const best = () => g.bf.concat(g.foreignBf()).filter(o => !o.phasedOut && (o.home || g).isCreature(o)).sort((x, y) => val(y) - val(x))[0] || null;
+    const picks = chosen(g, e, ctx, () => {
+      const cands = g.bf.filter(o => !o.phasedOut && !g.isForeign(o) && g.isCreature(o) && legalTarget(g, o, ctx)); if (!cands.length) return [];
+      const n = Math.max(1, Math.min(cands.length, (ctx.src && ctx.src.striveTargets) || 1));
+      if (g.isHuman && g.pilot.chooseCreatures) return (g.pilot.chooseCreatures(g, cands, n, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, n);
+      const b = best(), bv = b ? val(b) : 0;
+      return cands.filter(o => o !== b).sort((x, y) => val(x) - val(y)).filter(o => val(o) < bv).slice(0, n);
+    });
+    if (ctx.announcing) return false;
+    const live = picks.filter(o => o && o.zone === 'battlefield' && !o.phasedOut && !g.isForeign(o) && g.isCreature(o) && legalTarget(g, o, ctx));
+    if (!live.length) return false;
+    const all = g.bf.concat(g.foreignBf()).filter(o => !o.phasedOut && (o.home || g).isCreature(o));
+    let orig = null;
+    if (g.isHuman && g.pilot.chooseCreatures) orig = [].concat(g.pilot.chooseCreatures(g, all, 1, 'copy', Object.assign({}, ctx, { copyTarget: true })) || []).find(o => all.includes(o)) || null;
+    if (!orig) orig = best();
+    if (!orig) return false;
+    g.note(`    chooses ${orig.def.name}`);
+    const them = live.filter(o => o !== orig);
+    for (const o of them) becomeCopy(g, o, orig, rd, ctx);
+    if (them.length) g.note(`    ${them.length} creature(s) become copies of ${orig.def.name}${untilWords(rd.until)}`);
+    return them.length > 0;
+  }
   if (rd.form === 'each_become') {
     // T11: "Each other creature [you control] becomes a copy of that creature until end of turn[, except it isn't legendary]"
     // (Nanogene Conversion, Naga Fleshcrafter: the creature the effect before chose) / "you may choose a token you control. If
@@ -17431,6 +17513,12 @@ function holderOf(g, o, zone) {
  *  player's card comes onto your battlefield through Game#borrow), or its owner's hand / library (400.3). Returns the object on
  *  the battlefield / in the zone, or null. */
 /** putBack0, with "… transformed" (rd.transformed, 712.14a): a double-faced card comes onto the battlefield with its back face up. */
+/** Assimilate's type change (701.x): a Borg artifact creature that loses all other creature types (this object, while it stays:
+ *  formBase is its own card again when it leaves, Game#move). */
+function borgify(p) {
+  const d = p.def, keep = (d.subtypes || []).filter(t => /^(?:equipment|vehicle|aura|food|clue|treasure)$/i.test(t));   // (a creature card's other subtypes are creature types)
+  p.def = d._borg || (d._borg = Object.assign(Object.create(d), { types: new Set([...d.types, 'artifact', 'creature']), subtypes: keep.concat(['Borg']), subLc: keep.map(t => String(t).toLowerCase()).concat(['borg']), changeling: false, formBase: d.formBase || d }));
+}
 function putBack(g, o, owner, rd, ctx, extra) {
   let turned = false;
   if (rd.to === 'battlefield' && rd.transformed && o.zone !== 'battlefield' && !o.frontDef && o.def.backDef && o.def.layout === 'transform') { o.frontDef = o.def; o.def = o.def.backDef; turned = true; }
@@ -17583,8 +17671,7 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   // e2 (read/reanimate.js assimilate): with a +1/+1 counter; a Borg artifact creature that loses all other creature types (this
   // object, while it stays: formBase is its own card again when it leaves, Game#move)
   if (rd.assimilate && p.zone === 'battlefield') {
-    const d = p.def, keep = (d.subtypes || []).filter(t => /^(?:equipment|vehicle|aura|food|clue|treasure)$/i.test(t));   // (a creature card's other subtypes are creature types)
-    p.def = d._borg || (d._borg = Object.assign(Object.create(d), { types: new Set([...d.types, 'artifact', 'creature']), subtypes: keep.concat(['Borg']), subLc: keep.map(t => String(t).toLowerCase()).concat(['borg']), changeling: false, formBase: d.formBase || d }));
+    borgify(p);
     h.addCounter(p, '+1/+1', 1); h.dirty();
     g.note(`    ${p.def.name} is assimilated: a Borg artifact creature with a +1/+1 counter`);
   }

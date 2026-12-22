@@ -136,7 +136,7 @@ function classify(rec) {
   // T190 (Abundance): "If you would draw a card, you may instead choose land or nonland and reveal cards from the top of your library
   // until you reveal a card of the chosen kind. Put that card into your hand and put all other cards revealed this way on the bottom
   // of your library in any order." (Game#draw: pilot.chooseDrawKind; not a draw, 614.6)
-  if (ABUNDANCE.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { kind: 'draw_kind' };
+  if (ABUNDANCE.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { kind: 'draw_kind', random: /in a random order\.?$/.test(lc(a.text).trim()) };
   // "You may have this enter as a copy of …" / "As this enters, you may have it become a copy of …": read by
   // read/copy_permanent.js (P25b, form 'enter'); Game#_entered applies it. Unread: not classified (a gap).
   // (T326 Protean Raider: "Raid — If you attacked this turn, you may have this creature enter as a copy of …": the data's branch
@@ -691,7 +691,7 @@ function one(rec, def) {
 }
 
 /** Every replacement ability of a card, read once; def.rdRep = what Game reads for a permanent of this card. */
-const ABUNDANCE = /^if you would draw a card, you may instead choose land or nonland and reveal cards from the top of your library until you reveal a card of the chosen kind\. put that card into your hand and put all other cards revealed this way on the bottom of your library in any order\.?$/;
+const ABUNDANCE = /^if you would draw a card, you may instead choose land or nonland and reveal cards from the top of your library until you reveal a card of the chosen kind\. put that card into your hand and put all other cards revealed this way on the bottom of your library in (?:any|a random) order\.?$/;   // (e3 Pavel Chekov, First Posting: a random order, Game#draw)
 function parse(def) {
   if (!def) return def;
   // T190: the effects the data filed under Abundance's replacement (an unread modal) are this replacement's (Game#draw)

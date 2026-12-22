@@ -923,7 +923,7 @@ class Game {
         else if (k.kind === 'damage_mod') { if ((!k.maxSpeed || (this.speed || 0) >= 4) && !k.turn) r.damageMods.push(Object.assign({ obj }, k)); }
         else if (k.kind === 'labman') r.labman = d.name;
         else if (k.kind === 'draw_dig') r.drawDig = Math.max(r.drawDig || 0, k.n);
-        else if (k.kind === 'draw_kind') r.drawKind = r.drawKind || obj;   // T190: Abundance
+        else if (k.kind === 'draw_kind') { if (!r.drawKind) { r.drawKind = obj; r.drawKindRandom = !!k.random; } }   // T190: Abundance (e3 Pavel Chekov, First Posting: the rest in a random order)
         else if (k.kind === 'draw_instead') { if (k.maxSpeed && (this.speed || 0) < 4) continue; if (k.firstEachTurn) r.drawFirst.push({ obj, n: k.n }); else if (k.all) r.drawMultAll *= k.n; else r.drawMult *= k.n; }
         else if (k.kind === 'token_set') r.tokenSets.push(k);
         else if (k.kind === 'enter_attacking') { if (!r.enterAttacking) r.enterAttacking = d.name; }   // c5c34c (Kira Nerys, Firebrand: Game#move)
@@ -2441,7 +2441,8 @@ class Game {
           this.note(`    ${ab.def.name}: instead of a draw, ${kind}: reveals ${seen.length}${hit ? ', ' + hit.def.name + ' to hand' : ', none of that kind'}`);
           if (hit) this.move(hit, 'hand');
           let rest = seen.filter(o => o !== hit && o.zone === 'library');
-          if (rest.length > 1 && this.pilot.chooseOrder) { const o2 = this.pilot.chooseOrder(this, rest.slice(), 'library_bottom'); if (o2 && o2.length === rest.length && o2.every(x => rest.includes(x))) rest = o2; }
+          if (rest.length > 1 && this.rules().drawKindRandom) { for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; } }
+          else if (rest.length > 1 && this.pilot.chooseOrder) { const o2 = this.pilot.chooseOrder(this, rest.slice(), 'library_bottom'); if (o2 && o2.length === rest.length && o2.every(x => rest.includes(x))) rest = o2; }
           for (const o of rest) this.move(o, 'library', { bottom: true });
           continue;
         } }
