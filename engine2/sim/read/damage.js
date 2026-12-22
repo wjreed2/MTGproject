@@ -662,7 +662,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // T326: "…deals twice that much damage instead" (Chocobo Kick, Surtland Flinger): twice what the damage it replaces would deal
   // (that one is not dealt, so it has dealt nothing to count: effects.js dmgAmount works its amount out)
   if (/^twice that much(?: damage)?$/.test(nf) && /\binstead\.?$/.test(lc(e.text)) && prev && prev.op === 'damage' && prev.rd && prev.rd.form === 'deal') { rd.amount = 'twice_prev'; }
-  else if (/^any amount of \{e\} paid$/.test(nf)) rd.amount = 'energy';
+  // (trip3, Harnessed Lightning: the formula "any amount of {E} you pay")
+  else if (/^any amount of \{e\} (?:paid|you pay)$/.test(nf)) rd.amount = 'energy';
   else if (/^an amount of damage of your choice$/.test(nf)) rd.amount = 'choice';   // Volcano Hellion: one number, chosen as it resolves   // Galvanic Discharge: "you may pay any amount of {E}. … deals that much damage"
   else if (/^that much(?: damage)?$|^(?:equal to )?that much damage$/.test(nf) || /\bdeals? that much damage\b/.test(W) && (!e.n || e.n.kind === 'count' || e.n.kind === 'variable')) {
     // what the event counted (Boros Reckoner: "is dealt damage, it deals that much damage") when nothing before it in the
