@@ -259,6 +259,7 @@ const READ = [
   [/^(if|when) (you do|a player does|they do|that player does|an opponent does)\b/, m => ({ k: 'did', when: m[1] === 'when', who: m[2].split(' ')[0] })],
   // K5: "If the player does / doesn't / can't" (Apathy, Web of Inertia, Woebringer Demon): the player the step before named
   [/^if the player does$/, () => ({ k: 'did', when: false, who: 'that' })],
+  [/^if (?:this creature|~) deals damage to you this way$/, () => ({ k: 'did', when: false, who: 'you' })],   // c5c34c (Minion of Leshrac: the damage step before it, not paid off by its "unless")
   // T326: "When it connives this way" (Obscura Interceptor): the reflexive trigger of the connive before it (603.12), as "when you do"
   [/^when (?:it|~|this creature|that creature) connives this way$/, () => ({ k: 'did', when: true, who: 'you' })],
   // T326 (Saruman of Many Colors): "When one or more cards are milled this way": the reflexive trigger of the mill before it (603.12)
@@ -721,6 +722,7 @@ const READ = [
   [/^level (\d+) or higher$/, m => ({ k: 'class_level', n: +m[1] })],   // T215: a Class level's own line (Bard Class): the source's level
   [/^(.+); class is level (\d+)(?: or higher)?$/, m => (readText(m[1]).k === 'text' ? null : { k: 'with_level', text: m[1], n: +m[2] })],
   [/^(?:during|as long as it'?s|if it'?s) your turn$/, () => ({ k: 'your_turn' })],
+  [/^dealt damage by an attacking creature$/, () => ({ k: 'evt_by_attacking' })],   // c5c34c (Glyph of Life: the granted "is dealt damage" trigger's event, filter.js)
   [/^unless they control a commander$/, () => ({ k: 'pl_unless', cmdr: true, neg: true })],
   [/^unless they control (\w+) or more basic lands$/, m => (num(m[1]) == null ? null : { k: 'pl_unless', basics: num(m[1]), neg: true })],   // trip3 (Furnace Punisher: the upkeep's player)   // Crimson Honor Guard (the player the trigger is about)
   [/^unless they have exactly (\w+) or exactly (\w+) cards in hand$/, m => (num(m[1]) == null || num(m[2]) == null ? null : { k: 'pl_unless', hand: [num(m[1]), num(m[2])], neg: true })],   // Skullcage

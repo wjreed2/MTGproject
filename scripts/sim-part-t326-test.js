@@ -27056,7 +27056,7 @@ row("two Mountains: X 0 ({R}): no Goblins", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 // (Rangers' Aetherhive: "Vigilance / Whenever you activate an exhaust ability, create a 1/1 colorless Thopter artifact creature token with
-// flying. / Crew 1" (read/trigger_gains_ability_word_bonus.js hear 'exhausts': Game#actEvent emits it for an exhaust activation))
+// flying. / Crew 1" (read/trigger_gains_ability_word_bonus.js hear 'exhaust_activated', c5's: Game#activate emits it for an exhaust activation))
 console.log("Rangers' Aetherhive: each exhaust activation makes a 1/1 flying Thopter");
 row("Jeong Jeong's exhaust: one Thopter, with flying; Rangers' Refueler (same words, another filing) draws once", () => {
   const H = mk({ me: ["Rangers' Aetherhive", 'Jeong Jeong, the Deserter', "Rangers' Refueler"], op: [], op2: [] }, { ai: true, cards });

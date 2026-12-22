@@ -926,6 +926,7 @@ class Game {
         else if (k.kind === 'draw_kind') r.drawKind = r.drawKind || obj;   // T190: Abundance
         else if (k.kind === 'draw_instead') { if (k.maxSpeed && (this.speed || 0) < 4) continue; if (k.firstEachTurn) r.drawFirst.push({ obj, n: k.n }); else if (k.all) r.drawMultAll *= k.n; else r.drawMult *= k.n; }
         else if (k.kind === 'token_set') r.tokenSets.push(k);
+        else if (k.kind === 'enter_attacking') { if (!r.enterAttacking) r.enterAttacking = d.name; }   // c5c34c (Kira Nerys, Firebrand: Game#move)
         else if (k.kind === 'lands_untapped') { if (k.subs) (r.landsUntappedSubs = r.landsUntappedSubs || []).push(...k.subs); else r.landsUntapped = true; }   // (T2: "Gates you control enter untapped")
         else if (k.kind === 'villain_extra') r.villainExtra = (r.villainExtra || 0) + 1;   // T326 (The Valeyard): effects.js villain
         else if (k.kind === 'proliferate_mult') r.proliferateMult *= k.k;
@@ -1034,9 +1035,10 @@ class Game {
     if (!o.peek) for (const { h, m } of mods) if (m.once && h.turnDamageMods) h.turnDamageMods = h.turnDamageMods.filter(x => x !== m);
     // a floor first ("…less than Ojer Axonil's power … deals damage equal to its power instead"): to opponents only
     for (const { m } of mods) if (m.floorPower && toPlayer && m.obj && m.obj.zone === 'battlefield') n = Math.max(n, (m.obj.home || this).chars(m.obj).power);
+    for (const { m } of mods) if (m.setN != null && n >= 1) n = m.setN;   // c5c34c (Equal Treatment: "it deals 2 damage … instead")
     let add = 0, mult = 1;
     for (const { h, m } of mods) {
-      if (m.floorPower || m.capMin > 0) continue;
+      if (m.floorPower || m.capMin > 0 || m.setN != null) continue;
       add += m.addPower ? (m.obj && m.obj.zone === 'battlefield' ? Math.max(0, (m.obj.home || h).chars(m.obj).power) : 0) : m.addCtr ? (m.obj && m.obj.zone === 'battlefield' ? ((m.obj.counters || {})[m.addCtr] || 0) : 0) : (m.add || 0);   // T97: addCtr, the counters of that kind on it now
       mult *= m.mult || 1;
     }
@@ -2077,6 +2079,13 @@ class Game {
     if (!obj.tapped && !untapLand && this.table && this.table.etTurnRules) { const k = this.table.turnId(); if (this.table.etTurnRules.some(x => (x.untilOf ? (x.untilOf.turnSeq || 0) === x.seq && (!x.oppsOf || x.oppsOf !== this) : x.key === k) && (!x.by || x.by === this) && (!x.types || x.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t)))))) obj.tapped = true; }   // T34: "… enter tapped this turn"
     if (!obj.tapped && !untapLand && this.table) { const et = this.table.locked(this, 'enter_tapped'); if (et && et.some(x => x.o !== obj && (!x.l.whileSrc || (x.l.whileSrc === 'tapped') === !!x.o.tapped) && (!x.l.played || (opts && opts.from === 'stack')) && (!x.l.notParity || (!!x.o.chosenParity && ((obj.def.mv || 0) % 2 === 0 ? 'even' : 'odd') !== x.o.chosenParity)) && (!x.l.nonbasic || !obj.def.supertypes.has('basic')) && (!x.l.snow || obj.def.supertypes.has('snow')) && (!x.l.notSub || !F.hasSub(this, obj, x.l.notSub)) && (!x.l.notType || !obj.def.types.has(x.l.notType)) && (x.l.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))) || (x.l.landsNonbasic && obj.def.isLand && !obj.def.supertypes.has('basic'))))) obj.tapped = true; }
     if (obj.tapped && this.table) { const eu = this.table.locked(this, 'enter_untapped'); if (eu && eu.some(x => x.o !== obj && (!x.l.whileSrc || (x.l.whileSrc === 'tapped') === !!x.o.tapped))) obj.tapped = false; }   // T326 (Archelos: "other permanents enter untapped" while it is untapped)
+    // c5c34c (Kira Nerys, Firebrand: "If a creature you control would enter while you control an attacking creature, instead it enters
+    // tapped and attacking", Game#rules enterAttacking): it attacks the player (or planeswalker) an attacker of yours attacks (508.4)
+    let kiraAtk = false;
+    if (this.combat && this.rules().enterAttacking && (obj.def.isCreature || this.isCreature(obj))) {
+      const ally = (this.combat.attackers || []).find(o => o !== obj && o.zone === 'battlefield' && o.attacking && (o.home || this) === this);
+      if (ally) { obj.tapped = true; obj.attacking = true; obj.ninjutsuKey = this.turnKey; this.combat.attackers.push(obj); const at = this.attackPlan && this.attackPlan.get(ally); if (at) { this.attackPlan.set(obj, at); if (this.walkerPlan && this.walkerPlan.get(ally)) this.walkerPlan.set(obj, this.walkerPlan.get(ally)); this.noteDefending(obj); } kiraAtk = true; this.note(`    ${obj.def.name} enters tapped and attacking (${this.rules().enterAttacking})`); }
+    }
     if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
     // Everything it enters with is one counter event (614.1c, 122.6): gathered here and put once, below (Game#putCounters),
     // so counter replacements (Doubling Season, Hardened Scales) and "enters with an additional counter" apply once.
@@ -2249,6 +2258,7 @@ class Game {
     obj.enteredFrom = opts.from || null; obj.entryBatch = this.table ? this.table.settleSeq || 0 : 0;   // "one of them" (effects copy_permanent)
     { const T = this.table || this; obj.etbGroup = T.etbHold ? T.etbHold.id : null; }      // entered together with others (Game#enterTogether)
     this.emit('etb', { obj, from: opts.from });
+    if (kiraAtk) this.enteredAttacking(obj);   // c5c34c (Kira Nerys)
     if (d.subtypes.includes('Saga')) {
       // Read ahead (702.155a, 714.3a): its controller chooses a chapter; it enters with that many lore counters and only
       // that chapter (none below it) triggers.
@@ -10374,6 +10384,7 @@ class Game {
         X({ revealX: { colour: p.colour, max: cands.length, dflt: cands.length } }); break;
       }
       case 'life_identity': { const n = (this.identity || '').replace(/C/g, '').length; if (this.you.life < n || (!this.isHuman && this.you.life <= n + 10)) return null; X({ life: n }); break; }
+      case 'x_opp_hand': X({ xOppHand: true }); break;   // c5c34c (Bargaining Table)
       case 'life_hand': { const n = this.you.hand.length; if (this.you.life < n || (n > 0 && this.lifeFrozen()) || (!this.isHuman && n > 0 && this.you.life <= n + 10)) return null; X({ life: n }); break; }   // c5c34c (Hand of Vecna's equip)
       case 'return_own': {
         // "Return a land you control to its owner's hand" (Meloku), "Return a Forest you control …" (Quirion Ranger), "…an Elf" (Wirewood Symbiote).
@@ -10584,6 +10595,10 @@ class Game {
       if (extra && extra.discardMvX) { const fit = extra.discardMvX.mvs.filter(k => k <= x && k >= 1); x = fit.length ? fit[0] : 0; extra.discardMvX.st.x = x; extra.discardMvX.fixed = true; }   // T15: {X} and a discarded card of mana value X (Knollspine)
       if (extra && extra.gyMvX) { const fit = extra.gyMvX.mvs.filter(k => k <= x); if (!fit.length) return null; x = fit[0]; extra.gyMvX.st.x = x; }   // T324: {X} and an exiled card of mana value X (Osgir)
       if (extra && extra.lifeX) x = this.lifeFrozen() ? 0 : Math.min(x, this.isHuman ? this.you.life : this.you.life - 10);   // T15: "Pay X life" (119.4)
+      // c5c34c (Bargaining Table: "X is the number of cards in an opponent's hand"): X is that count, for the opponent its controller
+      // names (the fewest cards: the cheapest); not payable: not activatable. X = 0 is a real activation here
+      if (extra && extra.xOppHand) { const hs = (this.table ? this.livingOpps().map(p => p.game).filter(Boolean) : []).map(h => h.you.hand.length); if (!hs.length) return null; const need = Math.min(...hs); if (need > x) return null; x = need; cost.generic += x * cost.x; extra.xOppHand = { n: x }; }
+      else
       // (T27: X may be 0 (107.3; Steel Hellkite's X=0 takes the tokens): the person's seat may choose it; the AI never activates for nothing)
       // "Spend only black mana on X" (read/activated.js rd.xColour, Crypt Rats): X is paid with that colour's pips, as much X as they pay
       if (rd.xColour) {
@@ -10996,7 +11011,8 @@ class Game {
       this.flush();
       return;
     }
-    this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a, info.plan && info.plan.paidAbil, spent, (this.lifePaidTot || 0) - lp0);   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
+    this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a, info.plan && info.plan.paidAbil, spent, (this.lifePaidTot || 0) - lp0);
+    if (rd.exhaust) this.emit('exhaust_activated', { obj, controller: 'you' });   // c5c34c (Rangers' Aetherhive: "whenever you activate an exhaust ability")   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
     const avoidNow = ex && ex.abTax && !ex.abTax.paid ? ex.abTax.fits : null;   // T188 (Kopala): not paid, those may not be targeted
     if (avoidNow) obj.abTargetAvoid = avoidNow;
     const onlyNow = ex && ex.hojo ? ex.hojo.only || null : ex && ex.ownPair ? ex.ownPair.only : null;
@@ -11617,7 +11633,6 @@ class Game {
     this._actGy = null;
     const sacPaid = !!(this._actSac && this._actSac.obj === obj && this._actSac.n > 0); this._actSac = null;
     const actTreasure = this._actTreasure || 0; this._actTreasure = 0;
-    if (kind === 'exhaust') this.emit('exhausts', { obj, controller: 'you' });   // T326 (Rangers' Aetherhive: "whenever you activate an exhaust ability"; read/trigger_gains_ability_word_bonus.js)
     this.emit('activates_ability', { obj, sacPaid, treasureMana: actTreasure, kind: kind || null, mana: effs.length > 0 && effs.every(e => e.op === 'add_mana'), tap: !!(a && a.cost && a.cost.tap), xCost: !!(a && a.cost && /\{X\}/i.test(String(a.cost.mana || ''))), controller: 'you', paidAbil: paidAbil || [], spent: spent || 0, lifePaid: lifePaid || 0, abilText: (a && a.text) || null });   // (T326 spent: the mana paid to activate it, Dynaheir)
   }
   /**
@@ -13789,7 +13804,7 @@ function restatedCond(rec) {
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
 // Every event Game#emit / #_emit is called with (keep in step), plus those read another way: saga chapters
 // (Game#addCounter), "deals damage" / "is dealt damage" (Game#dispatchDamage, damage-events.js).
-const KERNEL_EVENTS = new Set(['stack_put', 'fights', 'exerts', 'exhausts', 'forages', 'gives_gift', 'trains', 'mentors', 'phases_in', 'becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
+const KERNEL_EVENTS = new Set(['stack_put', 'fights', 'exerts', 'forages', 'exhaust_activated', 'gives_gift', 'trains', 'mentors', 'phases_in', 'becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
   'combat_damage_to_you', 'counter_placed', 'countered_spell', 'creature_card_gy', 'creature_leaves_gy', 'daynight', 'deal_combat_damage',
   'connives', 'die_roll', 'dies', 'discard', 'draw', 'draw_step', 'dungeon_completed', 'end_step', 'etb', 'exiled', 'exiled_from_hand', 'foretold',
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
@@ -13822,7 +13837,7 @@ function aliasOf(rec) {
   else if (/^whenever one or more cards are put into exile from your hand\b/i.test(String(rec.a.text || '').trim())) a = 'exiled_from_hand';
   else if (/^whenever you foretell a card\b/i.test(String(rec.a.text || '').trim())) a = 'foretold';
   else if (/^whenever you give a gift\b/i.test(String(rec.a.text || '').trim())) a = 'gives_gift';
-  else if (rec.a.trigger && rec.a.trigger.event === 'gains_ability_word_bonus' && /^whenever you activate an exhaust ability\b/i.test(String(rec.a.text || '').trim())) a = 'exhausts';   // T326 (Rangers' Aetherhive; Game#actEvent)
+  else if (/^whenever you activate an exhaust ability\b/i.test(String(rec.a.text || '').trim())) a = 'exhaust_activated';   // c5c34c (Rangers' Aetherhive; Game#activate)
   else if (/^whenever you forage\b/i.test(String(rec.a.text || '').trim())) a = 'forages';   // T326 (Corpseberry Cultivator; kwaction.js)   // T326 (Jolly Gerbils; gift.js give)
   else if (/^when(?:ever)? the ring tempts you\b/i.test(String(rec.a.text || '').trim())) a = 'ring_tempts';   // (e2: Ringwraiths' graveyard "When …")
   else if (/^(?:[a-z ]+ — )?whenever you roll (a die|one or more dice|a \d+|dice|a natural)/i.test(String(rec.a.text || '').trim()) || /^whenever you roll\b/.test(t.trim())) a = 'die_roll';

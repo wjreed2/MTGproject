@@ -1477,7 +1477,11 @@ function pointsBack(e, ctx) {
   if (!t && n === 1 && e.op === 'put_counter') return /(?:^|[.,]\s*)put an? [a-z0-9+\/-]+ counter on it\b/i.test(at);
   return t ? PRIOR_WORDS.test(t) : n === 1 && /^(?:grant_keyword|grant_ability|pump)$/.test(String(e.op || ''));
 }
-function isAnaphor(e) { const t = String((e && e.text) || '').trim().replace(/^[a-z][a-z' -]* — /i, '');   /* a mode's name first (Jin Sakai's "Standoff — It …") */ return /^(it|that creature)\b/i.test(t) && !/\btarget\b/i.test(t); }
+function isAnaphor(e) { const t = String((e && e.text) || '').trim().replace(/^[a-z][a-z' -]* — /i, '');   /* a mode's name first (Jin Sakai's "Standoff — It …") */
+  // c5c34c (Academic Probation: "Choose target nonland permanent. Until your next turn, it can't attack or block, and its activated abilities
+  // can't be activated": the data's second restriction names its object "the chosen nonland permanent's activated abilities": the mode's target)
+  if (!t && e && e.target && !e.target.n_targets && e.target.object && /^the chosen [a-z]+ permanent'?s activated abilities$/i.test(String(e.target.object.text || '').trim())) return true;
+  return /^(it|that creature)\b/i.test(t) && !/\btarget\b/i.test(t); }
 // ── changing a spell's target (Redirect Lightning, Deflecting Swat; 115.7) ──────────────────────────────────
 // A target is a permanent (ctx.picked) or a player (ctx.tpPick for the AI's "target player", ctx.anyPick for a live any-target
 // pick). A player as a new target is { player: <Game> }.
@@ -1582,7 +1586,7 @@ function counterOnto(g, e, ctx, rd, kind) {
   if (rd.onto === 'self') return ctx.announcing ? [] : [ctx.src].filter(on);
   if (rd.onto === 'evt') return ctx.announcing ? [] : [ctx.evt && ctx.evt.obj].filter(on);
   if (rd.onto === 'aimed') return ctx.announcing ? [] : (ctx.aimed || []).filter(on);
-  if (rd.onto === 'last') return ctx.announcing ? [] : (ctx.last || []).filter(on);
+  if (rd.onto === 'last') return ctx.announcing ? [] : (ctx.last || []).filter(on).filter(o => !rd.lastType || (rd.lastType === 'creature' ? (o.home || g).isCreature(o) : F.hasSub(o.home || g, o, rd.lastType)));   // (c5c34c lastType: Chief Montgomery Scott)
   const f = (e.target && e.target.object) || { types: ['permanent'] };
   if (rd.form === 'move_to' && rd.from === 'prev') {
     const prev = ctx.prevEff, firstPick = prev && ctx.picked ? ctx.picked.get(prev) || [] : [];
@@ -5281,6 +5285,34 @@ const OPS = {
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'gain_control: ' + rd.unread); }
     if (!T) return false;
     if (rd.form === 'aura') return false;                                         // Game#controlEnds reads def.rdSteal
+    if (rd.form === 'juxtapose') {   // c5c34c (Juxtapose, read/gain_control.js): creatures, then artifacts: each side's greatest mana value
+      const kinds = rd.kinds || ['creature', 'artifact'];
+      const of = (h, k) => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === h && (k === 'creature' ? h.isCreature(o) : o.def.types.has(k)));
+      const top = (h, k) => { const c = of(h, k); if (!c.length) return []; const m = Math.max(...c.map(o => o.def.mv || 0)); return c.filter(o => (o.def.mv || 0) === m); };
+      const worth = (h, o) => (o.def.mv || 0) + (h.isCreature(o) ? (h.chars(o).power + h.chars(o).toughness) / 4 : 0);
+      // the AI targets the opponent whose exchange gains it the most (its seat's pick: ctx.tpPick)
+      if (!(ctx.tpPick && ctx.tpPick.get(e))) {
+        const opps = g.livingOpps().filter(p => p.game && !p.game.eliminated && !(p.game.playerHexproof && p.game.playerHexproof(g)));
+        const gain = h => kinds.reduce((n, k) => { const a = top(g, k), b = top(h, k); return a.length && b.length ? n + Math.max(...b.map(o => worth(h, o))) - Math.min(...a.map(o => worth(g, o))) : n; }, 0);
+        const pk = (opps.length > 1 && g.isHuman && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, cardName(ctx) + ': target player') : null) || opps.slice().sort((x, y) => gain(y.game) - gain(x.game))[0];
+        if (!pk) return false;
+        (ctx.tpPick = ctx.tpPick || new Map()).set(e, { opp: pk });
+        if (!ctx.announcing) g.note(`    targeting ${pk.game.name}`);
+      }
+      if (ctx.announcing) return false;
+      const h = playerPickOf(g, e, ctx); if (!h || h === g || h.eliminated) return false;
+      let any = false;
+      for (const k of kinds) {
+        // a tie: its controller chooses (the AI keeps its best: it gives the least worth of the tied)
+        const pick = (who, c) => { if (c.length < 2) return c[0]; if (who.isHuman && who.pilot.chooseCards) { const x = [].concat(who.pilot.chooseCards(who, c.slice(), 1, null, `${cardName(ctx)}: the ${k} you exchange`) || []).find(o => c.includes(o)); if (x) return x; } return c.slice().sort((a, b) => worth(who, a) - worth(who, b))[0]; };
+        const A = pick(g, top(g, k)), B = pick(h, top(h, k));
+        if (!A || !B) { g.note(`    no ${k} exchange (${!A ? g.name : h.name} controls none)`); continue; }
+        const nA = h.takeControl(A, {}), nB = g.takeControl(B, {});
+        if (nA && nB) { any = true; g.note(`    ${g.name} and ${h.name} exchange control of ${A.def.name} and ${B.def.name}`); }
+        if (T) T.settle();
+      }
+      return any;
+    }
     if (rd.form === 'opp_choice_own') {   // c5 (Evangelize, read/gain_control.js): an opponent you choose targets one of their own creatures (the AI: its least valuable)
       const opps = g.livingOpps().filter(p => p.game && !p.game.eliminated);
       const fits = (o, h) => !!o && o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === h && h.isCreature(o) && legalTarget(g, o, ctx);
@@ -7536,7 +7568,7 @@ const OPS = {
     const crOnly = isPT && !subNonCr && !(tyF && tyF.length && !tyF.includes('creature') && !tyF.includes('permanent'));
     // T262 rd.onPrev ("Put a stun counter on each of them"): the targets the effect before it chose, still legal; none of its own
     if (rd.onPrev && ctx.announcing) return false;
-    const targets = rd.onPrev ? ((ctx.picked && ctx.prevEff && ctx.picked.get(ctx.prevEff)) || []).filter(o => o && o.def && o.zone === 'battlefield' && legalTarget(g, o, ctx)) : wideCounterTargets(g, e, ctx, kind, crOnly) || ownTargets(g, e, ctx, { creatures: crOnly, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
+    const targets = rd.lastType ? counterOnto(g, e, ctx, rd, kind) /* (c5c34c, Chief Montgomery Scott: the card put, of that type) */ : rd.onPrev ? ((ctx.picked && ctx.prevEff && ctx.picked.get(ctx.prevEff)) || []).filter(o => o && o.def && o.zone === 'battlefield' && legalTarget(g, o, ctx)) : wideCounterTargets(g, e, ctx, kind, crOnly) || ownTargets(g, e, ctx, { creatures: crOnly, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
     if (ctx.announcing) return false;
     // "Distribute N counters among one, two, or three targets" (601.2d): N in all, at least one on each, divided as the
     // controller chose (pilot.chooseDistribution; the person is asked). Each permanent's own controller's rules apply.
@@ -8049,6 +8081,18 @@ const OPS = {
     const rd = e.rd || RSL.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'search: ' + rd.unread);
     if (rd.form === 'part') return !ctx.announcing && !!ctx.searchDid;
+    if (rd.form === 'same_names') {   // c5c34c (Clarion Ultimatum, read/search_library.js): up to five permanents of yours, one same-named card each
+      if (ctx.announcing) return false;
+      // the AI chooses the permanents whose name a card in the library has (the costliest first); the person is shown the same choice
+      const lib = g.you.library, has = o => lib.some(c => c.def.name === o.def.name && !c.isToken);
+      const mine = g.bf.filter(o => !o.isToken || has(o)).filter(has).sort((p, q) => (q.def.mv || 0) - (p.def.mv || 0));
+      const chosen = g.pilot.chooseSameNames ? (g.pilot.chooseSameNames(g, mine.slice(), rd.n, ctx) || []).filter(o => mine.includes(o)).slice(0, rd.n) : mine.slice(0, rd.n);
+      const got = [];
+      for (const o of chosen) { const c = lib.find(x => x.def.name === o.def.name && !got.includes(x)); if (c) got.push(c); }
+      for (const c of got) { g.move(c, 'battlefield', { tapped: true }); if (c.zone === 'battlefield') g.note(`    puts ${c.def.name} onto the battlefield tapped`); }
+      g.shuffle(g.you.library); ctx.searchDid = got.length > 0; if (!got.length) g.note('    no card with the same name found');
+      return got.length > 0;
+    }
     if (rd.form === 'pile') {   // c5c34c (Parallel Thoughts, read/search_library.js): seven cards, exiled face down as the source's pile, shuffled; then the library
       if (ctx.announcing) return false;
       const lib = g.you.library.slice(), n = Math.min(rd.n || 7, lib.length);
@@ -14081,8 +14125,15 @@ function restrictOnce(g, e, ctx, rd) {
         if (!own) return false;
         ban.only = own; ban.opps = false; ban.name = ref.def.name;
       }
+      // c5c34c (Academic Probation: "Choose a nonland card name. Opponents can't cast spells with the chosen name until your next turn"):
+      // the name chosen as it resolves (the AI: an opponent's card it has seen, Pilot#chooseCardName against), that name only
+      if (/^with the chosen name$/.test(String(f.text || '').toLowerCase().trim()) && rd.chosenNow) {
+        if (!ctx.chosenName) { ctx.chosenName = (g.pilot.chooseCardName ? g.pilot.chooseCardName(g, ctx.src, { kind: 'card_name', nonland: true, against: true }, ctx) : null) || null; if (ctx.chosenName) g.note(`    ${cardName(ctx)}: chooses the name ${ctx.chosenName}`); }
+        if (!ctx.chosenName) { g.note('    no name chosen'); return false; }
+        ban.name = ctx.chosenName;
+      }
       // e3e415 (Comply): "… can't cast spells with the chosen name": the name this spell chose before it (ctx.chosenName, choose)
-      if (/^with the chosen name$/.test(String(f.text || '').toLowerCase().trim())) { if (!ctx.chosenName) return false; ban.name = ctx.chosenName; }
+      else if (/^with the chosen name$/.test(String(f.text || '').toLowerCase().trim())) { if (!ctx.chosenName) return false; ban.name = ctx.chosenName; }
       // T326 (Living Breakthrough): "… with the same mana value as that spell": the spell this cast trigger is about (its mana value on the stack, 202.3e)
       if (/^with the same mana value as that spell$/.test(String(f.text || '').toLowerCase().trim())) {
         const L = ctx.evt && ctx.evt.castLog, sp = ctx.evt && ctx.evt.obj;
@@ -17423,6 +17474,13 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   if (rd.addColour) { const cols = (p.def.colors || []).filter(c => c !== rd.addColour).concat([rd.addColour]); h.recolor(p, cols, null, g); }
   if (rd.addSub) (p.addedSubs = p.addedSubs || []).push({ sub: rd.addSub.toLowerCase(), entry: p.bfEntries || 0 });
   if (rd.addColour || rd.addSub) h.dirty();
+  // c5c34c (Brilliance Unleashed, read/reanimate.js asCreature): a card that isn't a creature card comes back as an N/N <sub> artifact
+  // creature with that keyword (this object, while it stays: formBase is its own card again when it leaves, Game#move)
+  if (rd.asCreature && p.zone === 'battlefield' && !p.def.types.has('creature')) {
+    const d = p.def, ac = rd.asCreature, Sub = ac.sub.charAt(0).toUpperCase() + ac.sub.slice(1), k = '_asCr:' + ac.p + '/' + ac.t + ac.sub + ac.kw;
+    p.def = d[k] || (d[k] = Object.assign(Object.create(d), { types: new Set([...d.types, 'artifact', 'creature']), isCreature: true, basePower: ac.p, baseToughness: ac.t, subtypes: (d.subtypes || []).concat([Sub]), subLc: (d.subLc || []).concat([ac.sub]), keywords: new Map([...d.keywords, [ac.kw, true]]), formBase: d.formBase || d }));
+    h.dirty(); g.note(`    ${p.def.name} is a ${ac.p}/${ac.t} ${Sub} artifact creature with ${ac.kw}`);
+  }
   // e2 (read/reanimate.js assimilate): with a +1/+1 counter; a Borg artifact creature that loses all other creature types (this
   // object, while it stays: formBase is its own card again when it leaves, Game#move)
   if (rd.assimilate && p.zone === 'battlefield') {

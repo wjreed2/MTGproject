@@ -437,6 +437,16 @@ function read(e, a, def, clause) {
   let s = lc(clause != null ? clause : e.text);
   if (!s && a && (a.kind === 'static' || VERB.test(lc(a.text)))) s = lc(a.text);   // an effect filed without words: its ability's
   const at = lc(a && a.text);
+  // c5c34c (Juxtapose): "You and target player exchange control of the creature you each control with the greatest mana value. Then
+  // exchange control of artifacts the same way. …": each kind in turn, the greatest of each side (a tie: its controller chooses);
+  // the first record does both (effects.js gain_control 'juxtapose'), the second is its
+  { const et = lc(e.text).trim();
+    const one = /^you and target player exchange control of the creature you each control with the greatest mana value\.?$/.test(et), two = /^then exchange control of artifacts the same way\. if two or more permanents a player controls are tied for greatest, their controller chooses one of them\.?$/.test(et);
+    if ((one || two) && e.target && /^target_(?:player|opponent)$/.test(e.target.who || '')) {   // (target_opponent: the seat-table copy)
+      const r = one ? { form: 'juxtapose', kinds: ['creature', 'artifact'], key: 'jux|1' } : { form: 'by', by: 'gain_control', key: 'jux|2' };
+      Object.defineProperty(e, 'rd', { value: r, enumerable: false, writable: true, configurable: true }); return r;
+    } }
+
   // T326 (Sudden Substitution): "Exchange control of target noncreature spell and target creature. Then the spell's controller may choose
   // new targets for it.": the data's two records, one per target (the spell: 'exch_spell'; the creature: 'exch_creature', which makes the
   // exchange as it resolves, 701.12b: none when one player controls both); the new targets are the steal's (effects.js stealSpell 'may')

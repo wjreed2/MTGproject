@@ -30,6 +30,9 @@ function interpretText(text) {
   let rest = key;
   const preds = [];
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
+  // c5c34c (Kira Nerys, Firebrand: "Whenever another creature you control enters, it gets +1/+1"): the data's gloss of "it", the
+  // creature the trigger heard enter (effects.js passes it as ref); with no event object, the words choose nothing more
+  eat(/^\s*it \(the entering creature\)\s*$/g, (g, o, src, ref) => !ref || o === ref);
   // (e3 Detention Vortex: "enchanted permanent's activated abilities": the ban's subject is the enchanted permanent; read/restriction.js reads the ban)
   eat(/(?<=\benchanted (?:permanent|creature|artifact|land))'s activated abilities$/g, null);
   // (e3 Treva, the Renewer: "each permanent of that color": the colour its ability chose as it resolved, kept on the source (effects.js choose))
@@ -161,6 +164,9 @@ function interpretText(text) {
           if (!/^(?:this creature|it|~|a legendary creature)$/.test(who) && !(src && (lc(src.def.name) === who || lc(src.def.name).split(',')[0] === who))) { if (src) g.skip(src.def.frontName || src.def.name, 'filter: blocked by ' + who); return false; }
           return paired(g, o).some(x => who === 'a legendary creature' ? !!x.def.isLegendary : x === src); }); } }
     eat(/\b(?:that |which )?blocked or (?:was|were) blocked this turn\b/g, (g, o) => paired(g, o).length > 0);
+    // c5c34c (Arcades Sabboth: "Each untapped creature you control gets +0/+2 as long as it's not attacking"): a vigilance attacker is
+    // untapped and attacking, so the words are a test of their own
+    eat(/,?\s*as long as it'?s not attacking$/g, (g, o) => !o.attacking);
     // c5 (Nettling Imp): "… the active player has controlled continuously since the beginning of the turn": the active player's, not
     // summoning sick (Game#untap clears o.sick for what its controller has held since its turn began; 302.6)
     eat(/\b(?:that )?the active player has controlled continuously since the beginning of the turn\b/g, (g, o) => { const act = g.table ? g.table.active : g; return (o.home || g) === act && !o.sick; });
@@ -369,6 +375,7 @@ function interpretText(text) {
   // "detain each nonland permanent your opponents control …" (Lavinia of the Tenth): the activation ban's own subject ("their
   // activated abilities") filed after the filter's words; read/restriction.js actBanKw reads the ban
   eat(/;\s*(?:its|their) activated abilities$/g, null);
+  eat(/^\s*the chosen nonland permanent'?s activated abilities$/g, (g, o) => !o.def.isLand);   // c5c34c (Academic Probation: effects.js isAnaphor, the mode's target)
   { const nm = /\bnot named ([a-z' -]+?)(?= that\b|$)/.exec(rest); if (nm) { const name = nm[1].trim(); preds.push((g, o) => lc(o.def.name).split(',')[0] !== name && lc(o.def.name) !== name); rest = rest.replace(nm[0], ' '); } }
   eat(/\bthat (each )?have different names\b/g, null);
   eat(/\bthat (doesn'?t|don'?t) have the same name as another (permanent|creature) you control\b/g, (g, o) => !g.bf.some(x => x !== o && x.def.name === o.def.name));
@@ -1168,6 +1175,10 @@ function quantity(g, n, ctx, dflt) {
     const f2 = Object.assign({}, of, { controller: null, all: null, text: null }); v = !h || (p.opp && h.playerHexproof && h.playerHexproof()) ? 0 : h.bf.filter(o => matches(h, f2, o, ctx && ctx.src)).length; }   // (the filter's other words: "tapped creature", Scroll of Isildur)
   else if (rda.what === 't274' && rda.k === 'tpPerms') { const p = ctx && ctx.tpPick && ctx.tpPick.get(n), h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game);   // T295: '<noun> target opponent controls' (effects.js handCountKey)
     v = !h || (p.opp && h.playerHexproof && h.playerHexproof()) ? 0 : h.bf.filter(o => ppFits(h, o, rda.nn, ctx && ctx.src)).length; }
+  // c5c34c (Goblin Lyre): the ability's one target, announced as it was activated (effects.js ctx.anyPick: { opp } a player, { obj } a
+  // planeswalker, its controller), whichever branch resolves
+  else if (rda.what === 't274' && rda.k === 'aimCtlPerms') { const a0 = ctx && ctx.anyPick ? [...ctx.anyPick.values()].find(x => x && (x.opp || x.obj)) : null;
+    const h = !a0 ? null : a0.opp ? (a0.opp.dead ? null : a0.opp.game) : (a0.obj.zone === 'battlefield' ? a0.obj.home : null); v = !h || !h.bf ? 0 : h.bf.filter(o => ppFits(h, o, rda.nn, ctx && ctx.src)).length; }
   else if (it && it.what === 'carry' && it.t6) v = carried(ctx);   // T6: 'that many' filed as a count (Elder Brain)
   else if (rda.what === 'carry' && rda.step === 'counters_removed') v = ctx && ctx.removedCounters != null ? ctx.removedCounters : null;
   // c5 (Jetfire, Ingenious Scientist): "Remove one or more +1/+1 counters from among artifacts you control: Target player adds that much
@@ -3090,6 +3101,7 @@ function evalRd(g, rd, ctx, src) {
       return undefined;
     }
     case 'your_turn': return rd.neg ? !myTurn(g) : myTurn(g);
+    case 'evt_by_attacking': { const ev = ctx && ctx.evt; return !!ev && (ev.records || [ev]).some(r => r && r.src && r.src.attacking && (r.amount || 0) > 0); }   // c5c34c (Glyph of Life: damage dealt by an attacking creature)
     case 'your_step': return myTurn(g) && g.phase === rd.step;   // T326 (Closing Statement)
     case 'ring_tempted': return (g.ringTempted || 0) >= rd.n && (rd.bearer !== 'self' || (!!src && g.ringBearer === src && src.zone === 'battlefield'));   // T96 (read/branch.js)
     case 'attacked_you': return (g.table ? g.table.games : [g]).some(h => h !== g && h.attackPlan && h.bf.some(o => o.attacking && ((p => !!p && p.game === g)(h.attackPlan.get(o)) || (rd.walkers && h.walkerPlan && (w => !!w && w.zone === 'battlefield' && g.bf.includes(w))(h.walkerPlan.get(o))))));   // (T211 walkers: "you and/or a planeswalker you control")

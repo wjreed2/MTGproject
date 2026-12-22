@@ -59,6 +59,8 @@ function readSubject(s, rd) {
     x = [x[0], x[2], x[3]]; const f = TE.readFilter(x[2].replace(/\bcreature\b/, 'creatures')); if (f.unread || f.whose) return false;
     rd.others = { n: num(x[1]), alts: f.alts, adj: f.adj }; return true;
   }
+  // c5c34c (Canal Courier: "this creature and another creature attack different players"): one other attacker (the players: rd.diffPlayers)
+  if (/^(?:this creature|~) and another creature$/.test(s)) { rd.self = true; rd.others = { n: 1, alts: [{ noun: 'creature', all: [] }], adj: {} }; return true; }
   if (/^(?:this(?: [a-z]+)?|~) or a commander you control$/.test(s)) { rd.self = true; rd.orCommander = true; return true; }
   if (/^your commander$/.test(s)) { rd.alts = [{ noun: 'creature', all: [] }]; rd.adj.commander = true; rd.whose = 'you'; return true; }
   // T326 (Jon Irenicus, Shattered One): "a creature you own but don't control": an opponent's attacker whose owner is this player (fits ownedByYou)
@@ -77,6 +79,7 @@ function readSubject(s, rd) {
   if ((x = /^(.+?) crewed by ~ this turn$/.exec(s))) { rd.crewedBySrc = true; s = x[1]; }
   if ((x = /^goaded (.+)$/.exec(s))) { rd.adj.goaded = true; s = x[1]; }
   if ((x = /^modified (.+)$/.exec(s))) { rd.adj.modified = true; s = x[1]; }
+  if ((x = /^suspected (.+)$/.exec(s))) { rd.adj.suspected = true; s = x[1]; }   // c5c34c (Clandestine Meddler: "one or more suspected creatures you control", 701.60)
   if ((x = /^(.+?) that'?s enchanted or equipped$/.exec(s))) { rd.adj.enchOrEquip = true; s = x[1]; }
   // "an enchanted creature or enchantment creature you control" (Kestia): an Aura is attached to it, or it is an enchantment
   if ((x = /^enchanted creature or enchantment creature( you control)?$/.exec(s))) { rd.adj.enchOrEnchantment = true; s = 'creature' + (x[1] || ''); }
@@ -248,7 +251,8 @@ function readHead(text, def, ev, keyword) {
     const subj = m[1], rest = (m[3] || '').trim(); let x0;
     if (!readSubject(subj, rd)) return { unread: head };
     if (m[2] === 'attack' && !(rd.n !== 1 || rd.others || (rd.self && /&| and /.test(lc(def && def.name))))) return { unread: head };   // a plural verb: a plural subject only
-    if (rest === 'alone') { if (rd.n !== 1) return { unread: head }; rd.alone = true; }
+    if (rest === 'different players' && rd.self && rd.others && rd.others.n === 1) rd.diffPlayers = true;   // c5c34c (Canal Courier)
+    else if (rest === 'alone') { if (rd.n !== 1) return { unread: head }; rd.alone = true; }
     else if ((x0 = /^(?:a player|an opponent) who controls (\w+) or more (lands|creatures|artifacts|enchantments)$/.exec(rest)) && num(x0[1])) { rd.at = 'ctrlN'; rd.atN = num(x0[1]); rd.atType = x0[2].slice(0, -1); }   // T228 (Owlbear Cub): what the attacked player controls, as declared
     else if (rest) { const at = atOf(rest); if (!at) return { unread: head }; rd.at = at; }
     rd.hear = [rd.unblocked ? 'unblocked' : 'attack'];
@@ -330,6 +334,7 @@ function objOk(G, rd, o, src, F) {
   if (a.equipped && !(G.bf || []).some(x => x.attachedTo === o && x.def.isEquipment)) return false;
   if (a.manaAb && !(G.manaRecs ? G.manaRecs(o) : o.def.manaAbilities || []).length) return false;   // e2 (Raggadragga)
   if (a.enchanted && !(G.table ? G.table.games.flatMap(h => h.bf) : G.bf || []).some(x => x.attachedTo === o && x.def.isAura)) return false;   // e2
+  if (a.suspected && !o.suspected) return false;   // c5c34c (Clandestine Meddler)
   if (a.goaded && !(o.goad && o.goad.by !== G && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) return false;   // K5
   if (a.modified && !((o.counters && Object.values(o.counters).some(v => v > 0)) || (G.bf || []).some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura)))) return false;   // 700.9
   if (a.enchOrEquip && !(G.table ? G.table.games.flatMap(h => h.bf) : G.bf || []).some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura))) return false;
@@ -373,7 +378,9 @@ function fits(g, rd, evt, src, F, event) {
     }
     if (rd.first && (o.attacksTurn || 0) > 1) return false;
     if (rd.alone) { const d = declared(ag); if (!(d.length === 1 && d[0] === o)) return false; }
-    if (rd.others) { const n = declared(ag).filter(x => x !== o && TE.objFits(ag, { alts: rd.others.alts, adj: rd.others.adj }, x, src, F)).length; if (n < rd.others.n) return false; }
+    // (c5c34c, Canal Courier: rd.diffPlayers: the other attacks a player, and not the player this one attacks; a planeswalker is no player)
+    if (rd.others) { const me = rd.diffPlayers ? (pwOf(ag, o) ? null : defOf(ag, o)) : null; if (rd.diffPlayers && !me) return false;
+      const n = declared(ag).filter(x => x !== o && TE.objFits(ag, { alts: rd.others.alts, adj: rd.others.adj }, x, src, F) && (!rd.diffPlayers || (!pwOf(ag, x) && !!defOf(ag, x) && defOf(ag, x) !== me))).length; if (n < rd.others.n) return false; }
     if (!atFits(g, rd, ag, o, D, src)) return false;
     if (rd.n === 'some') return once('oa' + (src.def && src.def.name) + rd.hear[0] + JSON.stringify(rd.alts || ''));
     if (typeof rd.n === 'number' && rd.n > 1) {

@@ -333,6 +333,9 @@ function one(rec, def) {
   if (def && def.name && / the /.test(def.name) && (def.isLegendary || (def.supertypes && def.supertypes.has && def.supertypes.has('legendary')))) { const sh = lc(String(def.frontName || def.name).split(' // ')[0].split(' the ')[0]); if (sh.length > 2 && !/,/.test(sh)) t = t.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
   const ev = lc(a.replaces && a.replaces.event);
   let m;
+  // c5c34c (Kira Nerys, Firebrand): "If a creature you control would enter while you control an attacking creature, instead it enters
+  // tapped and attacking" (Game#rules enterAttacking, Game#move; ahead of the enters-tapped forms below)
+  if (/^if a creature you control would enter while you control an attacking creature, instead it enters tapped and attacking$/.test(t) && def && def.isPermanent !== false) return { form: 'enter_attacking', cls: { kind: 'enter_attacking' } };
   // c5c34c (Forger's Foundry): "When you spend this mana to cast an instant or sorcery spell with mana value 3 or less, you may exile that
   // spell instead of putting it into its owner's graveyard as it resolves." (Game#resolve, obj.paidWith)
   if (/^when you spend this mana to cast an instant or sorcery spell with mana value (\d+) or less, you may exile that spell instead of putting it into its owner'?s graveyard as it resolves$/.test(t) && def && def.isPermanent) { for (const y of effs) if (y && typeof y === 'object') Object.defineProperty(y, 'rdBy', { value: 'replacement', configurable: true, writable: true, enumerable: false }); return { form: 'foundry', mvMax: +/mana value (\d+)/.exec(t)[1], cls: { kind: 'read_elsewhere' } }; }
@@ -597,7 +600,8 @@ function one(rec, def) {
   // T316: with "~ has protection from the chosen player" on the same line (True-Name Nemesis): read/grant_keyword.js protChosenPlayer plays it
   // T344: "As this creature enters, secretly choose an opponent." (Guardian Archon): the same choice, kept hidden (choose.js secret)
   // (T326 day C: "choose another creature you control", Dauntless Bodyguard: choose.js own_creature)
-  if (/^as ~ enters, (?:secretly )?choose (?:(?:a|an) (?:[a-z ]+|number between \d+ and \d+)|odd or even|another creature you control|\d+, \d+,? or \d+ at random)(?:\.\s*~ has protection from the chosen player)?$/.test(t) && def && effs.every(x => x && (x.op === 'choose' || (x.op === 'branch' && !(x.sub || []).length && !x.then && !x.else) || (x.op === 'grant_keyword' && /protection from the chosen player/.test(t) && x.rd && x.rd.protChosenPlayer)))) {
+  // (c5c34c, Council of the Absolute: "choose a noncreature, nonland card name": read/choose.js card_name nonland noncreature)
+  if (/^as ~ enters, (?:secretly )?choose (?:(?:a|an) (?:[a-z ]+|noncreature, nonland card name|number between \d+ and \d+)|odd or even|another creature you control|\d+, \d+,? or \d+ at random)(?:\.\s*~ has protection from the chosen player)?$/.test(t) && def && effs.every(x => x && (x.op === 'choose' || (x.op === 'branch' && !(x.sub || []).length && !x.then && !x.else) || (x.op === 'grant_keyword' && /protection from the chosen player/.test(t) && x.rd && x.rd.protChosenPlayer)))) {
     let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
     if (RCH && (def.rdChoose || []).length && !RCH.cardParts(def).some(p => /^words:/.test(p))) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
   }

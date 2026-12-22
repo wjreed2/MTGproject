@@ -213,7 +213,8 @@ function searchWords(s, rd, e) {
   { const tf = /^your library and\/or outside the game for exactly (two|three|four|five) ([a-z ]+?) cards you own with different names\b/.exec(rest);
     if (tf) rest = 'your library for ' + tf[1] + ' ' + tf[2] + ' cards with different names' + rest.slice(tf[0].length); }
   rest = rest.replace(/^your library and\/or outside the game\b/, 'your library');
-  rest = rest.replace(/^your graveyard, hand and\/or library\b/, 'your graveyard, hand, and/or library');   // c5 (Agency Outfitter: no serial comma)   // trip3 (Turtles Forever): the same, the library only
+  rest = rest.replace(/^your graveyard, hand and\/or library\b/, 'your graveyard, hand, and/or library');
+  rest = rest.replace(/^your library, hand, and\/or graveyard\b/, 'your graveyard, hand, and/or library');   // c5c34c (Runed Crown: the same three zones, another order)   // c5 (Agency Outfitter: no serial comma)   // trip3 (Turtles Forever): the same, the library only
   const z = ZONE_RE.exec(rest);
   if (!z) { rd.unread = 'search where: ' + rest.slice(0, 50); return rd; }
   const whoseW = z[1], zoneW = z[2];
@@ -350,7 +351,7 @@ function actions(r, rd, form) {
   // trip3 (Arachnus Spinner): "put it onto the battlefield attached to target creature": the Aura enters on the ability's own target
   // creature (effects.js auraOn 'target'; 303.4f), when it is still legal and could wear it
   if (rd.to === 'battlefield' && eat(/\battached to target creature\b/)) rd.auraOn = 'target';
-  if (rd.to === 'battlefield' && eat(/\battached to this creature\b/)) rd.auraOn = 'self';   // trip3 (Boonweaver Giant): onto the source (effects.js auraOn 'self')
+  if (rd.to === 'battlefield' && eat(/\battached to this (?:creature|equipment)\b/)) rd.auraOn = 'self';   // trip3 (Boonweaver Giant): onto the source (effects.js auraOn 'self')
   if (rd.to === 'battlefield' && (m = eat(/\bwith (an additional|an?|one|two|three|four|five|six|seven|eight|nine|ten)(?: additional)? ([a-z0-9+\/-]+) counters? on (?:it|them)\b/))) rd.withCounters = { [m[2]]: m[1] === 'an additional' ? 1 : numOf(m[1]) };
   if (eat(/\b(?:and |, )?(?:then )?(?:that player |the player |they )?(?:shuffles?|shuffle)(?: (?:your|their|that) library)?\b/)) rd.shuffle = true;
   void HAND;
@@ -509,10 +510,16 @@ function read(e, a, def, done) {
   const unbr = t => (t == null ? t : String(t).replace(/[[\]]/g, ''));
   let own = strip(clean(unbr(e.text), def));
   let at = clean(unbr(a && a.text), def);
+  // c5c34c (Invasive Surgery): "search the graveyard, hand, and library of that spell's controller for any number of cards with the same
+  // name as that spell, exile those cards, then that player shuffles": Counterbore's search, in other words (the searcher exiles every one)
+  if (/^search the graveyard, hand, and library of that spell'?s controller for any number of cards with the same name as that spell\.?$/.test(String(own || '').trim()) && /\bexile those cards, then that player shuffles\b/.test(lc(at))) own = "search its controller's graveyard, hand, and library for all cards with the same name as that spell and exile them";
   // c5c34c (Parallel Thoughts): "search your library for seven cards, exile them in a face-down pile, and shuffle that pile. Then shuffle
   // your library.": seven cards of the searcher's choice, exiled face down as this permanent's pile (src.pile, in a random order;
   // effects.js search 'pile'), read by its draw replacement (Game#drawReplaced 'pile_top')
   if (/^search your library for seven cards, exile them in a face-down pile, and shuffle that pile\. then shuffle your library\.?$/.test(String(own || at || '').trim())) return { key: 'pile7', form: 'pile', n: 7, may: false, to: 'exile' };
+  // c5c34c (Clarion Ultimatum): "Choose five permanents you control. For each of those permanents, you may search your library for a
+  // card with the same name as that permanent. Put those cards onto the battlefield tapped, then shuffle." (effects.js search 'same_names')
+  if (/^choose five permanents you control\. for each of those permanents, you may search your library for a card with the same name as that permanent\. put those cards onto the battlefield tapped, then shuffle\.?$/.test(String(at || '').trim())) return { key: 'clarion', form: 'same_names', n: 5, may: true, to: 'battlefield', tapped: true };
   // A keyword that is a search (702.29 typecycling, 702.53 transmute): its reminder text is the search.
   { const kc = /^(basic land|[a-z]+)cycling\b/.exec(at), tm = /^transmute\b/.test(at);
     if (kc && !/\bsearch\b/.test(at)) at = 'search your library for a' + (/^[aeiou]/.test(kc[1]) ? 'n ' : ' ') + kc[1] + ' card, reveal it, put it into your hand, then shuffle.';
@@ -771,7 +778,8 @@ function read(e, a, def, done) {
     // your graveyard, hand, and/or library: the library is always searched (the handler pools all three), so "If you search
     // your library this way, shuffle" shuffles; "attached to this creature" (Boonweaver Giant) is the attach op's, not read here
     if (!rd.unread && rd.zones && rd.zones.includes('hand')) {
-      if (!rd.auraOn && rd.to === 'battlefield' && /\bfor an aura card and put it onto the battlefield attached to this creature\. if you search your library this way, shuffle\.?$/.test(at)) { rd.auraOn = 'self'; rd.shuffle = true; }   // (the data's own words cut short: "attached to this cr")
+      if (!rd.auraOn && rd.to === 'battlefield' && /\bfor an aura card and put it onto the battlefield attached to this creature\. if you search your library this way, shuffle\.?$/.test(at)) { rd.auraOn = 'self'; rd.shuffle = true; }
+      if (!rd.auraOn && rd.to === 'battlefield' && /\bfor a rune card and put it onto the battlefield attached to this equipment\. if you search your library this way, shuffle\.?$/.test(at)) { rd.auraOn = 'self'; rd.shuffle = true; }   // c5c34c (Runed Crown: a Rune Aura onto this Equipment)   // (the data's own words cut short: "attached to this cr")
       if (/\battached to\b/.test(at) && rd.auraOn !== 'self') rd.unread = 'search zones: graveyard, hand, and/or library, then attached';
       else if (/\bif you search your library this way, shuffle\b/.test(at)) rd.shuffle = true;
     }
@@ -803,6 +811,7 @@ function read(e, a, def, done) {
       const before = all.slice(0, all.indexOf(e));
       if (rd.find.sameName === 'target') rd.sameRef = 'target';
       else if (/^whenever [^,]*\bcreature\b[^,]*\bdies\b/.test(at)) rd.sameRef = 'evt';
+      else if (/^whenever you cast an? [a-z ]*spell, you may search your graveyard, hand, and\/or library for a card with the same name as that spell\b/.test(at)) rd.sameRef = 'evt';   // c5c34c (Mishra, Artificer Prodigy: the spell cast, the trigger's object)
       else if (before.some(x => ['exile', 'counter_spell', 'destroy'].includes(x.op) || (x.op === 'choose' && /^choose target card in a graveyard other than a basic land card\.?$/i.test(String(x.text || '').trim())))) rd.sameRef = perExiled ? 'all' : 'done';   // (T326 Extirpate: the choice is Surgical Extraction's exile, read/choose.js as_exile)
       else {
         // T50: "<player> reveals their hand. You choose a nonland card from it. Search that player's … same name as that card"

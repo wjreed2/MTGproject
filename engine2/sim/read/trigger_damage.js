@@ -226,6 +226,9 @@ function readRd(rec, def) {
   // (bound); armed by Game#armLater (g.untilEotWhen), never from the card's own scan
   let later = null, bound = false;
   { const m = /^(.+) this (turn|combat)$/.exec(h); if (m) { later = m[2]; h = m[1]; } }
+  // c5c34c (Glyph of Life: a granted "Whenever that creature is dealt damage by an attacking creature this turn"): the grant itself lasts
+  // the turn (grant_ability eot); "that creature" is the creature holding it, this creature
+  if (later && rec.granted && /^that creature is dealt\b/.test(h)) { h = h.replace(/^that creature/, 'this creature'); later = null; }
   if (later) h = h.replace(/^(?:that creature|either of those creatures|those creatures|one of those creatures) (deals?)\b/, (w, v) => { bound = true; return 'a creature deals'; });
   // T326: "Whenever an instant or sorcery spell you control that targets only a single creature deals damage to that creature"
   // (Imodane, the Pyrohammer): the source side without the target words; each record is asked (damage-events.js onlyTarget) whether
