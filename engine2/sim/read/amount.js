@@ -236,7 +236,7 @@ function family(s) {
   // T212: "the amount of mana spent to cast that spell" (Manaform Hellkite: the cast event's spell, Game#cast obj.manaSpent)
   if (/^the amount of mana spent to cast that spell$/.test(s)) return { what: 'spentThat', t22: true };
   // T326: "enters with … counters on it equal to the amount of mana spent to cast it" (Kurbis): its own payment, 0 when it was not cast (601.2h)
-  if (/^the amount of mana spent to cast (?:it|~|this creature|her|him)$/.test(s)) return { what: 'spentSelf', t22: true };   // (e2: Toph's "her")
+  if (/^the amount of mana spent to cast (?:it|~|this creature|this spell|her|him)$/.test(s)) return { what: 'spentSelf', t22: true };   // (c5c34c Ashaya's Enduring Bond: "this spell")   // (e2: Toph's "her")
   // T212: "the greatest mana value among cards discarded this way" (Ill-Timed Explosion: the discard before it, ctx.discarded)
   if (/^the greatest mana value among cards discarded this way$/.test(s)) return { what: 'discMaxMv', t22: true };
   // T326: "damage equal to the total mana value of the discarded cards" (Nahiri's Wrath: the cards its additional cost discarded,

@@ -7296,5 +7296,23 @@ row("Divert with my own spell as the only one on the stack: no payment asked (it
   check('no gaps', H.skips().length === 0, [H.skips(), H.log(/Divert|Bolt|target/i, 6)]);
 });
 
+console.log("Ashaya's Enduring Bond (c5c34c)");
+row("Ashaya's Enduring Bond: only with a legendary creature; discover 3 (mana spent): skips a Forest, finds Gray Ogre and casts it free", () => {
+  const N = "Ashaya's Enduring Bond";
+  const H = mk({ me: [N, 'Gray Ogre', 'Isamaru, Hound of Konda', 'Forest x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const ab = H.find('me:' + N, ['command', 'library', 'hand']); g.move(ab, 'hand');
+  g.you.pool.push('R', 'G', 'C');
+  check('not castable without a legendary creature or planeswalker', !g.castable(ab, 'hand'), null);
+  H.put('me:Isamaru, Hound of Konda');
+  const L = g.you.library, hg = L.find(o => o.def.name === 'Gray Ogre'), fo = L.find(o => o.def.name === 'Forest');
+  for (const o of [fo, hg].reverse()) { L.splice(L.indexOf(o), 1); L.unshift(o); }
+  const info = g.castable(ab, 'hand'); check('castable with Isamaru', !!info, null);
+  if (info) g.cast(ab, info); g.you.pool.length = 0; H.settle();
+  check('Gray Ogre on the battlefield (or in hand)', hg.zone === 'battlefield' || hg.zone === 'hand', [hg.zone, H.log(/Ashaya|discover|Gray Ogre|exile/i, 8)]);
+  check('the Forest on the bottom', L[L.length - 1] === fo, [L.indexOf(fo), L.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
