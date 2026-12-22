@@ -10035,6 +10035,12 @@ class Game {
         // "Discard a land card" / "Discard a creature card" / "Discard two cards" (Lluwen, Survival of the Fittest).
         const only = o => RA.cardWordsOk(p.words, o) && (!p.sameLegend || this.bf.some(x => !x.phasedOut && x.def.isLegendary && x.def.name === o.def.name));   // (T326 sameLegend: Key to the Side-Door)
         if (this.you.hand.filter(only).length < p.n) return null;
+        if (p.sameName) {   // c5 (Sphinx of the Chimes): n cards of one name; the pair kept least (the lowest mana value) is the one paid
+          const by = new Map(); for (const o of this.you.hand.filter(only)) by.set(o.def.name, (by.get(o.def.name) || []).concat([o]));
+          const pairs = [...by.values()].filter(xs => xs.length >= p.n).sort((x, y) => (x[0].def.mv || 0) - (y[0].def.mv || 0));
+          if (!pairs.length) return null;
+          const nm = pairs[0][0].def.name; X({ discardN: p.n, discardOnly: o => only(o) && o.def.name === nm }); break;
+        }
         X({ discardN: p.n, discardOnly: p.words.length ? only : null });
         break;
       }

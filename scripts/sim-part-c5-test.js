@@ -3822,5 +3822,29 @@ row("Redcap Raiders with only Elite Vanguard (a Human) untapped: nothing tapped,
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Sphinx of the Chimes: discard two nonland cards with the same name: draw four cards");
+function sc(hand) {
+  const H = mk({ me: ['Sphinx of the Chimes', 'Lightning Bolt x2', 'Divination x2', 'Hill Giant', 'Island x20'], op: ['Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  for (const o of g.you.hand.slice()) g.move(o, 'library');
+  const sp = H.put('me:Sphinx of the Chimes');
+  const hs = []; for (const n of hand) { const o = g.you.library.find(x => x.def.name === n && !hs.includes(x)); g.move(o, 'hand'); hs.push(o); }
+  return { H, g, sp, hs };
+}
+row("Sphinx of the Chimes: hand Lightning Bolt x2, Divination x2, Hill Giant: discards the two Bolts (lowest), draws four", () => {
+  const { H, g, sp, hs } = sc(['Lightning Bolt', 'Lightning Bolt', 'Divination', 'Divination', 'Hill Giant']);
+  const rec = sp.def.activated[0], info = g.activatable(sp, rec);
+  check('activatable', !!info, info);
+  g.activate(sp, rec, info); H.settle();
+  check('both Bolts in the graveyard; Divinations and Hill Giant kept', hs[0].zone === 'graveyard' && hs[1].zone === 'graveyard' && hs.slice(2).every(o => o.zone === 'hand'), hs.map(o => o.def.name + ':' + o.zone));
+  check('hand 3 + 4 drawn = 7', g.you.hand.length === 7, [g.you.hand.length, H.log(/draw|discard/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Sphinx of the Chimes: hand Lightning Bolt, Divination, Hill Giant (no pair): not activatable", () => {
+  const { H, g, sp } = sc(['Lightning Bolt', 'Divination', 'Hill Giant']);
+  check('not activatable', !g.activatable(sp, sp.def.activated[0]), 0);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
